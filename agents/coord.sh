@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # File: "coord.sh"
 #
-# Координация нескольких AI-агентов в одном дереве.
-# STATUS (светофор), chat.log (append-only), locks/<путь>.lock.
+# Coordination of multiple AI agents in one worktree.
+# STATUS (traffic light), chat.log (append-only), locks/<path>.lock.
 #
-# Использование:
-#   coord.sh status [WORKING|DONE|WAIT|IDLE] <agent> [текст]
-#   coord.sh done <agent> <итог>          # DONE + снять все лочки агента
-#   coord.sh claim <agent> <путь>
-#   coord.sh release <agent> <путь>
-#   coord.sh lock <путь>                  # кто держит
-#   coord.sh locks                        # все лочки
-#   coord.sh say <agent> <текст>
-#   coord.sh sweep [--hours N] [--apply]  # брошенные лочки
+# Usage:
+#   coord.sh status [WORKING|DONE|WAIT|IDLE] <agent> [text]
+#   coord.sh done <agent> <result>       # DONE + release all agent locks
+#   coord.sh claim <agent> <path>
+#   coord.sh release <agent> <path>
+#   coord.sh lock <path>                 # who holds it
+#   coord.sh locks                       # all locks
+#   coord.sh say <agent> <text>
+#   coord.sh sweep [--hours N] [--apply] # stale locks
 #
-# В git входят STATUS, coord.sh, README; chat.log и locks/*.lock - нет.
+# In git: STATUS, coord.sh, README; chat.log and locks/*.lock are not.
 
 set -uo pipefail
 
@@ -40,7 +40,7 @@ valid_agent() {
 }
 
 lock_name() {
-    # путь -> безопасное имя файла лочки
+    # path -> safe lock file name
     printf '%s' "$1" | sed 's#^/##; s#/#_#g; s#[[:space:]]#_#g'
 }
 
@@ -79,7 +79,7 @@ case "$cmd" in
         ;;
     done)
         agent=${1:-}; shift || true
-        valid_agent "$agent" || { echo "usage: coord.sh done <agent> <итог>" >&2; exit 2; }
+        valid_agent "$agent" || { echo "usage: coord.sh done <agent> <result>" >&2; exit 2; }
         write_status "DONE $agent $(ts) $*"
         while IFS= read -r f; do [ -n "$f" ] && rm -f "$f"; done < <(own_locks "$agent")
         say "$agent" "DONE: $*"
@@ -148,7 +148,7 @@ case "$cmd" in
             printf 'stale: %s (owner=%s, age>%sh)\n' "$(basename "$f" .lock)" "$owner" "$hours"
             if [ "$apply" -eq 1 ]; then
                 rm -f "$f"
-                say sweep "снята брошенная лочка $(basename "$f" .lock) (owner=$owner)"
+                say sweep "removed stale lock $(basename "$f" .lock) (owner=$owner)"
             fi
         done < <(find "$LOCKS" -maxdepth 1 -name '*.lock' -mmin +"$mins" 2>/dev/null | sort)
         [ "$found" -eq 0 ] && echo "no stale locks (>${hours}h)"

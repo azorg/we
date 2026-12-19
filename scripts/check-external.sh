@@ -1,17 +1,19 @@
 #!/usr/bin/env bash
 # File: "check-external.sh"
 #
-# Гейт реестра внешних модулей (REGULATION §2.10):
-#   * go.mod есть -> pkg/EXTERNAL.md обязателен;
-#   * каждая прямая зависимость описана в реестре (область "полный");
-#     при области "значимые" обязательны пины коммитов и replace;
-#   * цели replace, если это внешние модули (не локальные пути), описаны.
-# Локальные дубли внешних пакетов проверяет проект своим списком (у него
-# есть знание, что именно мигрировано в модули).
+# External modules registry gate (REGULATION §2.10):
+#   * go.mod present -> pkg/EXTERNAL.md is mandatory;
+#   * every direct dependency is described in the registry (scope "full");
+#     for scope "significant", commit pins and replace are mandatory;
+#   * replace targets are described when they are external modules
+#     (not local paths).
+# Local duplicates of external packages are checked by the project's own list
+# (it knows what was migrated into modules).
 #
-# Запуск: scripts/check-external.sh [--root DIR] [--self-test]
-# Код возврата: 0 — ок/SKIP, 1 — находка, 2 — ошибка использования.
-# Messages are English, comments are Russian.
+# Usage: scripts/check-external.sh [--root DIR] [--self-test]
+# Exit codes: 0 — ok/SKIP, 1 — finding, 2 — usage error.
+# All messages and comments are English. Russian headings below are data
+# matched against Russian pkg/EXTERNAL.md (D-11).
 
 set -u
 
@@ -19,7 +21,7 @@ REGISTRY=${EXTERNAL_FILE:-pkg/EXTERNAL.md}
 
 usage() { sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//'; }
 
-# direct_modules печатает пути прямых зависимостей из go.mod.
+# direct_modules prints direct dependency paths from go.mod.
 direct_modules() {
     awk '
         /^require[ \t]*\(/ { block = 1; next }
@@ -44,7 +46,7 @@ direct_modules() {
     ' go.mod | sort -u
 }
 
-# replace_targets печатает внешние цели replace (локальные пути пропускает).
+# replace_targets prints external replace targets (skips local paths).
 replace_targets() {
     awk '
         /^replace[ \t]*\(/ { rblock = 1; next }
@@ -65,14 +67,14 @@ replace_targets() {
     ' go.mod | sort -u
 }
 
-# scope_of печатает область реестра: full или significant.
+# scope_of prints registry scope: full or significant (Russian data matched).
 scope_of() {
     local file=$1
     grep -E '^\|[[:space:]]*Область[[:space:]]*\|' "$file" 2>/dev/null \
         | grep -q 'значим' && echo significant || echo full
 }
 
-# pinned_modules печатает зависимости с пином коммита (псевдо-версия).
+# pinned_modules prints dependencies pinned to a commit (pseudo-version).
 pinned_modules() {
     awk '
         /^require[ \t]*\(/ { block = 1; next }
@@ -90,7 +92,7 @@ pinned_modules() {
     ' go.mod | sort -u
 }
 
-# check [root] — основная проверка, печатает результат.
+# check [root] — main check, prints the result.
 check() {
     local root=${1:-.}
     local fail=0 mods missing="" n=0
@@ -121,7 +123,7 @@ check() {
     return "$fail"
 }
 
-# self_test — проверка самого гейта на временных фикстурах.
+# self_test — checks the gate itself on temporary fixtures.
 self_test() {
     local tmp fails=0
     tmp=$(mktemp -d) || return 2
@@ -133,7 +135,7 @@ self_test() {
     cp "$tmp/noreg/go.mod" "$tmp/ok/go.mod"
     printf '# Реестр\n\n- github.com/a/b v1.0.0\n' >"$tmp/ok/pkg/EXTERNAL.md"
 
-    expect() { # ожидаемый_код каталог описание
+    expect() { # expected_exit dir description
         local want=$1 dir=$2 what=$3 got
         ( check "$dir" >/dev/null 2>&1 ); got=$?
         if [ "$got" -ne "$want" ]; then
@@ -182,7 +184,7 @@ if [ "$SELF" -eq 1 ]; then
     exit $?
 fi
 
-# По умолчанию корень проекта — каталог над scripts/.
+# By default the project root is the directory above scripts/.
 if [ -z "$ROOT" ]; then
     ROOT=$(cd "$(dirname "$0")/.." 2>/dev/null && pwd) || ROOT=$(pwd)
 fi

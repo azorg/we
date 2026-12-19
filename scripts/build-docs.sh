@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
 # File: "build-docs.sh"
 #
-# Сборка релизных документов из Markdown: TXT, ODT, PDF.
-# Подстановка версии/продукта/даты, манифест, контрольные суммы.
+# Build release documents from Markdown: TXT, ODT, PDF.
+# Substitute version/product/date, build manifest and checksums.
 #
-# Среда: текущая — Linux; Windows — через WSL/Git Bash или нативные
-# аналоги (проверить GNU date, soffice, пути).
-# Дополнительно: pandoc (TXT/ODT), libreoffice/soffice (PDF из ODT),
-# weasyprint или xelatex (fallback PDF). Отсутствие — SKIP/FAIL по режиму.
+# Environment: Linux (primary); Windows — via WSL/Git Bash or native
+# equivalents (check GNU date, soffice, paths).
+# Requires pandoc (TXT/ODT), libreoffice/soffice (PDF from ODT),
+# weasyprint or xelatex (PDF fallback). Missing tools — SKIP/FAIL by mode.
 #
-# Использование:
+# Usage:
 #   scripts/build-docs.sh [--config FILE] [--formats txt,odt,pdf]
 #                         [--book] [--check] [--strict] [--verbose]
 #                         [--out DIR] [--version X.Y.Z]
 #
-# Коды возврата:
-#   0 — успех (возможны SKIP, перечислены)
-#   1 — ошибка конфигурации/входных данных
-#   2 — не удалось собрать запрошенный формат (strict) или сборка упала
-#   3 — остались неподставленные плейсхолдеры
+# Exit codes:
+#   0 — success (SKIP may be reported)
+#   1 — configuration/input error
+#   2 — failed to build a requested format (strict) or build crashed
+#   3 — unresolved placeholders remain
 #
-# Плейсхолдеры в Markdown: {{VERSION}} {{PRODUCT}} {{DATE}} {{YEAR}} {{BUILD}}
-# Исходники не изменяются: обработка идёт во временном каталоге.
+# Markdown placeholders: {{VERSION}} {{PRODUCT}} {{DATE}} {{YEAR}} {{BUILD}}
+# Sources are never modified: processing happens in a temporary directory.
 
 set -uo pipefail
 
@@ -63,8 +63,8 @@ done
 command -v python3 >/dev/null || die "python3 is required" 1
 command -v git >/dev/null || die "git is required" 1
 
-# --- конфигурация -----------------------------------------------------------
-[ -f "$CONFIG" ] || die "config not found: $CONFIG (см. templates/scripts/release.conf)" 1
+# --- configuration ----------------------------------------------------------
+[ -f "$CONFIG" ] || die "config not found: $CONFIG (see templates/scripts/release.conf)" 1
 # shellcheck disable=SC1090
 . "$CONFIG"
 
@@ -77,7 +77,7 @@ DEFAULT_FORMATS=${FORMATS:-${FORMATS_DEFAULT:-txt,odt,pdf}}
 TITLE=${TITLE:-$PRODUCT — документация}
 LANG_LC=${LANG_LC:-C.UTF-8}
 COLUMNS_TXT=${COLUMNS_TXT:-78}
-MD_LIST_CHECK=${MD_LIST_CHECK:-${AI_RND:-$HOME/work/ai-rnd}/tools/check-md-lists.py}
+MD_LIST_CHECK=${MD_LIST_CHECK:-${AI_RND:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/ai-rnd}/tools/check-md-lists.py}
 
 if [ -n "$VERSION_OVERRIDE" ]; then
     VERSION=$VERSION_OVERRIDE
@@ -104,7 +104,7 @@ export SOURCE_DATE_EPOCH TZ=UTC LC_ALL=$LANG_LC LANG=$LANG_LC
 IFS=',' read -r -a REQ_FORMATS <<< "$DEFAULT_FORMATS"
 [ ${#REQ_FORMATS[@]} -gt 0 ] || die "no formats requested" 1
 
-# --- проверка входных данных ------------------------------------------------
+# --- input validation -------------------------------------------------------
 [ -d "$SOURCE_DIR" ] || die "source dir not found: $SOURCE_DIR" 1
 [ -f "$MANIFEST" ] || die "manifest not found: $MANIFEST" 1
 
@@ -125,7 +125,7 @@ for line in "${LINES[@]}"; do
     FMT_ITEM+=("${fmts:-$DEFAULT_FORMATS}")
 done
 
-# --- инструменты ------------------------------------------------------------
+# --- tools ------------------------------------------------------------------
 have() { command -v "$1" >/dev/null 2>&1; }
 PANDOC=0; SOFFICE=0; WEASY=0; XELATEX=0
 have pandoc && PANDOC=1
@@ -182,7 +182,7 @@ if [ "$CHECK" -eq 1 ]; then
     exit 0
 fi
 
-# --- рабочая область --------------------------------------------------------
+# --- workspace --------------------------------------------------------------
 WORK=$(mktemp -d "${TMPDIR:-/tmp}/build-docs.XXXXXX") || die "mktemp failed" 2
 cleanup() { rm -rf "$WORK"; }
 trap cleanup EXIT INT TERM
@@ -273,7 +273,7 @@ run_odt() { # $1 in $2 out $3 title
 }
 
 run_pdf() { # $1 md $2 odt $3 pdf $4 title
-    # основной путь: ODT -> PDF через LibreOffice (кириллица безопасна)
+    # primary path: ODT -> PDF via LibreOffice (Cyrillic-safe)
     if [ "$SOFFICE" -eq 1 ] && [ -f "$2" ]; then
         local prof="$WORK/lo-profile"
         mkdir -p "$prof"
@@ -282,7 +282,7 @@ run_pdf() { # $1 md $2 odt $3 pdf $4 title
             --convert-to pdf --outdir "$(dirname "$3")" "$2" \
             >>"$WORK/soffice.log" 2>&1 || true
         [ -f "$3" ] && return 0
-        # soffice мог назвать файл иначе
+        # soffice may name the output file differently
         local alt
         alt=$(find "$(dirname "$3")" -maxdepth 1 -name '*.pdf' -newer "$2" | head -n1)
         if [ -n "$alt" ] && [ "$alt" != "$3" ]; then mv "$alt" "$3"; return 0; fi
@@ -304,7 +304,7 @@ run_pdf() { # $1 md $2 odt $3 pdf $4 title
     return 1
 }
 
-# --- сборка ----------------------------------------------------------------
+# --- build ------------------------------------------------------------------
 PRODUCED=(); SKIPPED=(); FAILED=()
 build_one() { # $1 md $2 base $3 title $4 formats
     local md=$1 base=$2 title=$3 fmts=$4 f rc out
@@ -364,7 +364,7 @@ if [ "$BOOK" -eq 1 ]; then
     build_one "$book" "book" "$TITLE" "$DEFAULT_FORMATS"
 fi
 
-# --- манифест и суммы ------------------------------------------------------
+# --- manifest and checksums -------------------------------------------------
 MANIFEST_OUT="$OUT/MANIFEST.txt"
 {
     echo "$PRODUCT — $TITLE"
@@ -392,7 +392,7 @@ MANIFEST_OUT="$OUT/MANIFEST.txt"
 ( cd "$OUT" && sha256sum -- *.txt *.odt *.pdf 2>/dev/null > SHA256SUMS ) || true
 [ -s "$OUT/SHA256SUMS" ] && sed -i '/MANIFEST.txt/d' "$OUT/SHA256SUMS" || true
 
-# --- итог ------------------------------------------------------------------
+# --- summary ----------------------------------------------------------------
 if [ ${#FAILED[@]} -gt 0 ]; then
     warn "failed: ${FAILED[*]}"
     if [ -f "$WORK/pandoc.log" ]; then tail -n 20 "$WORK/pandoc.log" >&2; fi
