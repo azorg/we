@@ -43,6 +43,8 @@ we models --json
 we --list-models local   # быстрый поиск модели (как we models)
 
 # Мастер (credential читается из stdin, без эха и без записи в конфиг)
+we auth check --json        # проверить наличие ключей провайдеров
+we auth print-api-key --provider opencode-go   # явный вывод, без логов
 echo "$OPENAI_API_KEY" | we config wizard \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
 ```

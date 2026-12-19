@@ -314,22 +314,29 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"auth": {
-			Usage:       "we auth <status|set|logout> [options]",
+			Usage:       "we auth <status|set|login|logout|check|print-api-key|print-bearer-token> [options]",
 			Summary:     "Manage provider credentials",
 			Description: "Stores and checks provider API keys in ~/.we/auth.yaml (JSON auth.json is the second format), mode 0600. Environment variables are preferred for automation; stdin avoids exposing secrets in argv.",
 			Commands: [][2]string{
 				{"status", "show env/stored credential presence"},
 				{"set", "store an API key (prefer --api-key-stdin)"},
+				{"login", "store an API key for a provider (alias for set)"},
 				{"logout", "remove stored credentials for a provider"},
+				{"check", "verify credential presence for configured providers"},
+				{"print-api-key", "print the effective API key explicitly"},
+				{"print-bearer-token", "print the effective bearer token explicitly"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
 				{Name: "provider", Type: "string", Default: "opencode-go", Desc: "provider name"},
 				{Name: "api-key", Type: "string", Desc: "API key (prefer --api-key-stdin or env; visible in process args)"},
 				{Name: "api-key-stdin", Type: "bool", Desc: "read API key from stdin"},
+				{Name: "json", Type: "bool", Desc: "print JSON (status/check)"},
 			},
 			Examples: []string{
 				`echo "$OPENCODE_API_KEY" | we auth set --provider opencode-go --api-key-stdin`,
+				`echo "$OPENAI_API_KEY" | we auth login --provider openai --api-key-stdin`,
+				`we auth check --json`,
 				`we auth status --provider local`,
 				`we auth logout --provider opencode-go`,
 			},
@@ -582,7 +589,7 @@ func helpSpecs() map[string]helpSpec {
 			Examples:    []string{`we help`, `we help run`, `we help config provider`, `we help config model`},
 		},
 	}
-	for _, sub := range []string{"status", "set", "logout"} {
+	for _, sub := range []string{"status", "set", "login", "logout", "check", "print-api-key", "print-bearer-token"} {
 		base := specs["auth"]
 		base.Usage = "we auth " + sub + " [options]"
 		base.Summary = "Credential command: auth " + sub
@@ -590,10 +597,14 @@ func helpSpecs() map[string]helpSpec {
 		switch sub {
 		case "status":
 			base.Description = "Shows whether env and stored credentials exist for the provider (never prints the key)."
-		case "set":
-			base.Description = "Stores an API key in auth.json (0600). Prefer --api-key-stdin to avoid argv exposure."
+		case "set", "login":
+			base.Description = "Stores an API key in auth.yaml/auth.json (0600). Prefer --api-key-stdin to avoid argv exposure."
 		case "logout":
-			base.Description = "Removes stored credentials for the provider from auth.json."
+			base.Description = "Removes stored credentials for the provider from the auth store."
+		case "check":
+			base.Description = "Checks credential presence for configured providers without printing secrets; exits 1 when a required credential is missing."
+		case "print-api-key", "print-bearer-token":
+			base.Description = "Prints the effective credential for the provider explicitly; never log or share this output."
 		}
 		specs["auth "+sub] = base
 	}

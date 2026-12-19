@@ -42,6 +42,8 @@ we models --json
 we --list-models local   # one-shot model search, same filters as we models
 
 # Wizard (credential read from stdin, never echoed or written to config)
+we auth check --json        # verify configured provider credentials
+we auth print-api-key --provider opencode-go   # explicit, never logs
 echo "$OPENAI_API_KEY" | we config wizard \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
 ```

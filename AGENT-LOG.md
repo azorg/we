@@ -4,6 +4,17 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 2 / `REQ-LLM-011`, `SPEC-D` §2.3 (`we auth`): завершена поверхность
+  подкоманд `status|set|login|logout|check [--json]|print-api-key|
+  print-bearer-token`; `status/check` учитывают env/API-key-env/auth-ref,
+  `check` проверяет все настроенные провайдеры (exit 1 при отсутствии
+  обязательного ключа), `print-*` — только явный вывод ключа, без логов;
+  обновлены help/man/руководства RU/EN, добавлен `internal/cmd/auth_test.go`.
+- Проверки: `go test ./internal/cmd` PASS, `make check` PASS. Коммит в
+  `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 2 / `SPEC-D` §2.3 (`we config edit`): добавлена подкоманда
   `we config edit [--path FILE]` — открывает существующий конфиг в
   `$VISUAL`/`$EDITOR` (по умолчанию `vi`) и после выхода валидирует файл;
