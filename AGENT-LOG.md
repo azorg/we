@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- TUI-сессии (WE-0039, план 0035): подключён `SessionStore` в `we tui`,
+  флаги `--session-dir`/`--no-session`; команды `/new`, `/session`, `/name`,
+  `/resume`, `/fork`, `/clone`, `/export`, `/import` работают по умолчанию;
+  тесты `TestTUIWiresSessionStore*`; справка; `make check` PASS; коммит в
+  `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - MCP-диагностика в `we doctor` (WE-0038, план 0034): секция `mcp`
   (transport/exposure/enabled/status/tools), `--probe-mcp` (stdio
   initialize+tools/list), предупреждения без секретов, trust-гейт

@@ -14,6 +14,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/internal/tui"
 )
@@ -34,12 +35,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var modelRef, permission string
-	var noMCP, noContextFiles bool
+	var modelRef, permission, sessionDir string
+	var noMCP, noContextFiles, noSession bool
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
+	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default: config session-dir or ~/.we/sessions)")
+	fs.BoolVar(&noSession, "no-session", false, "disable local session persistence in the TUI")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
@@ -139,15 +142,23 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			OnEvent:        onEvent,
 		}, prompt)
 	}
+	if sessionDir == "" {
+		sessionDir = cfg.SessionDir
+	}
+	var store *session.FileStore
+	if !noSession {
+		store = session.NewFileStore(sessionDir)
+	}
 	err = tui.New().Run(ctx, tui.Options{
-		Streams:     tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
-		WorkDir:     workDir,
-		Config:      cfg,
-		Permissions: permSvc,
-		Redaction:   engine,
-		ModelRef:    modelRef,
-		Mode:        mode,
-		Executor:    executor,
+		Streams:      tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
+		WorkDir:      workDir,
+		Config:       cfg,
+		Permissions:  permSvc,
+		Redaction:    engine,
+		ModelRef:     modelRef,
+		Mode:         mode,
+		Executor:     executor,
+		SessionStore: store,
 	})
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)

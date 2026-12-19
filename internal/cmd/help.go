@@ -357,6 +357,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask, accept-edits, full-access"},
 				{Name: "no-mcp", Type: "bool", Desc: "do not start configured MCP servers"},
 				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files"},
+				{Name: "session-dir", Type: "string", Desc: "session storage directory (default: config or ~/.we/sessions)"},
+				{Name: "no-session", Type: "bool", Desc: "disable local session persistence in the TUI"},
 			},
 			Examples: []string{
 				`we tui`,
