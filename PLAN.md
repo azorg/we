@@ -43,5 +43,5 @@ IDEA → SPEC → план → тесты → код → проверки → д
 ## Ссылки
 
 `IDEA.md`, `TODO.md`, `doc/ai/STATE.md`, `doc/SPEC/README.md`,
-`doc/ai/quality/DECISIONS.md` (`D-06`, `D-10`), `ai-rnd-pilots.md`,
+`doc/ai/quality/DECISIONS.md` (`D-06`, `D-10`), закрытый список пилотов `ai-rnd`,
 `ai-rnd/pilot/`.
