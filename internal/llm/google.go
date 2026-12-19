@@ -285,4 +285,150 @@ func mapGoogleFinish(reason string) string {
 	}
 }
 
+// MessagesStream sends a streaming generateContent request (SSE) and invokes
+// onDelta for incremental text/thinking updates.
+func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error) {
+	if c.APIKey == "" {
+		return nil, ErrMissingAPIKey
+	}
+	model := req.Model
+	if model == "" {
+		model = c.Model
+	}
+	if model == "" {
+		return nil, fmt.Errorf("llm: google: model is required")
+	}
+	wire := googleRequest{}
+	if strings.TrimSpace(req.System) != "" {
+		wire.SystemInstruction = &googleContent{Parts: []googlePart{{Text: req.System}}}
+	}
+	if req.MaxTokens > 0 {
+		wire.GenerationConfig = &googleGenerationConfig{MaxOutputTokens: req.MaxTokens}
+	}
+	wire.Contents, wire.Tools = convertGoogleRequest(req.Messages, req.Tools)
+	body, err := json.Marshal(wire)
+	if err != nil {
+		return nil, fmt.Errorf("llm: marshal request: %w", err)
+	}
+	endpoint := strings.Replace(googleEndpoint(c.BaseURL, model), ":generateContent", ":streamGenerateContent", 1) + "?alt=sse"
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("llm: build request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "text/event-stream, application/json")
+	httpReq.Header.Set("x-goog-api-key", c.APIKey)
+	applyHeaders(httpReq, c.Headers)
+	ua := c.UserAgent
+	if ua == "" {
+		ua = "we/" + version.BuildInfo()
+	}
+	httpReq.Header.Set("User-Agent", ua)
+	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("llm: request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if !isEventStream(resp.Header.Get("Content-Type")) {
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		if err != nil {
+			return nil, fmt.Errorf("llm: read response: %w", err)
+		}
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		}
+		var out googleResponse
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, fmt.Errorf("llm: decode response: %w", err)
+		}
+		respOut := convertGoogleResponse(&out, model)
+		respOut.WireBytes = len(raw)
+		return respOut, nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	}
+	var text, thinking strings.Builder
+	var calls []googleCall
+	var usage map[string]any
+	var finish string
+	var streamErr string
+	handle := func(_ string, data string) error {
+		data = strings.TrimSpace(data)
+		if data == "" || data == "[DONE]" {
+			return nil
+		}
+		var chunk struct {
+			googleResponse
+			Error *struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
+			return nil
+		}
+		if chunk.Error != nil && chunk.Error.Message != "" {
+			streamErr = chunk.Error.Message
+			return nil
+		}
+		if chunk.UsageMetadata != nil {
+			usage = chunk.UsageMetadata
+		}
+		if len(chunk.Candidates) == 0 {
+			return nil
+		}
+		cand := chunk.Candidates[0]
+		if cand.FinishReason != "" {
+			finish = cand.FinishReason
+		}
+		for _, part := range cand.Content.Parts {
+			switch {
+			case part.FunctionCall != nil:
+				calls = append(calls, *part.FunctionCall)
+			case part.Thought:
+				if part.Text != "" {
+					thinking.WriteString(part.Text)
+					if onDelta != nil {
+						onDelta(Delta{Type: "thinking", Text: part.Text})
+					}
+				}
+			case part.Text != "":
+				text.WriteString(part.Text)
+				if onDelta != nil {
+					onDelta(Delta{Type: "text", Text: part.Text})
+				}
+			}
+		}
+		return nil
+	}
+	wireBytes, err := readSSE(resp.Body, handle)
+	if err != nil {
+		return nil, err
+	}
+	if streamErr != "" {
+		return nil, fmt.Errorf("llm: stream error: %s", streamErr)
+	}
+	out := &Response{Type: "message", Role: "assistant", Model: model, Usage: usage, WireBytes: wireBytes}
+	if thinking.Len() > 0 {
+		out.Content = append(out.Content, ContentBlock{Type: "thinking", Thinking: thinking.String()})
+	}
+	if text.Len() > 0 {
+		out.Content = append(out.Content, ContentBlock{Type: "text", Text: text.String()})
+	}
+	for i, call := range calls {
+		args := "{}"
+		if call.Args != nil {
+			if data, err := json.Marshal(call.Args); err == nil {
+				args = string(data)
+			}
+		}
+		out.Content = append(out.Content, ContentBlock{
+			Type: "tool_use", ID: fmt.Sprintf("call_%d", i+1), Name: call.Name, Input: json.RawMessage(args),
+		})
+	}
+	out.StopReason = mapGoogleFinish(finish)
+	return out, nil
+}
+
 // EOF: "google.go"

@@ -3,6 +3,7 @@
 package llm
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -77,6 +78,7 @@ type ollamaResponse struct {
 		Thinking  string           `json:"thinking"`
 		ToolCalls []ollamaToolCall `json:"tool_calls"`
 	} `json:"message"`
+	Done          bool   `json:"done"`
 	DoneReason    string `json:"done_reason"`
 	PromptEvalCnt int    `json:"prompt_eval_count"`
 	EvalCount     int    `json:"eval_count"`
@@ -263,6 +265,93 @@ func convertOllamaResponse(out *ollamaResponse, fallbackModel string) *Response 
 		resp.StopReason = "end_turn"
 	}
 	return resp
+}
+
+// MessagesStream sends a streaming Ollama /api/chat request (NDJSON) and
+// invokes onDelta for incremental content/thinking updates.
+func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error) {
+	model := req.Model
+	if model == "" {
+		model = c.Model
+	}
+	if model == "" {
+		return nil, fmt.Errorf("llm: ollama: model is required")
+	}
+	wire := ollamaRequest{
+		Model:    model,
+		Stream:   true,
+		Messages: convertOllamaMessages(req.System, req.Messages),
+		Tools:    convertOllamaTools(req.Tools),
+	}
+	body, err := json.Marshal(wire)
+	if err != nil {
+		return nil, fmt.Errorf("llm: marshal request: %w", err)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, ollamaEndpoint(c.BaseURL), bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("llm: build request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/x-ndjson, application/json")
+	if c.APIKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+c.APIKey)
+	}
+	applyHeaders(httpReq, c.Headers)
+	ua := c.UserAgent
+	if ua == "" {
+		ua = "we/" + version.BuildInfo()
+	}
+	httpReq.Header.Set("User-Agent", ua)
+	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("llm: request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	}
+	cr := &countingReader{r: resp.Body}
+	sc := bufio.NewScanner(cr)
+	sc.Buffer(make([]byte, 0, 64*1024), 2*1024*1024)
+	var text, thinking strings.Builder
+	var toolCalls []ollamaToolCall
+	var final ollamaResponse
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var chunk ollamaResponse
+		if err := json.Unmarshal([]byte(line), &chunk); err != nil {
+			return nil, fmt.Errorf("llm: decode stream: %w", err)
+		}
+		if chunk.Message.Content != "" {
+			text.WriteString(chunk.Message.Content)
+			if onDelta != nil {
+				onDelta(Delta{Type: "text", Text: chunk.Message.Content})
+			}
+		}
+		if chunk.Message.Thinking != "" {
+			thinking.WriteString(chunk.Message.Thinking)
+			if onDelta != nil {
+				onDelta(Delta{Type: "thinking", Text: chunk.Message.Thinking})
+			}
+		}
+		if len(chunk.Message.ToolCalls) > 0 {
+			toolCalls = append(toolCalls, chunk.Message.ToolCalls...)
+		}
+		final = chunk
+	}
+	if err := sc.Err(); err != nil {
+		return nil, fmt.Errorf("llm: read stream: %w", err)
+	}
+	final.Message.Content = text.String()
+	final.Message.Thinking = thinking.String()
+	final.Message.ToolCalls = toolCalls
+	out := convertOllamaResponse(&final, model)
+	out.WireBytes = cr.n
+	return out, nil
 }
 
 // EOF: "ollama.go"

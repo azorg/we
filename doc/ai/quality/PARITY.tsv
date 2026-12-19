@@ -28,7 +28,7 @@ P-026	TUI editor keys	arrows/history/words/multiline	editor	editor	arrows/Home/E
 P-027	TUI hotkeys menu & mouse	/settings keybindings	mouse/settings	settings/mouse	/settings Keybindings + mouse SGR wheel/click	match	D-27 implemented
 P-028	TUI message queue	steering/follow-up/Alt+Up	queue	queue	steering/follow-up queues, Alt+Enter, Alt+Up dequeue, Esc returns queue	match	SPEC-T §5.1; implemented
 P-029	TUI search/tree/overlays	Ctrl+Shift+F, /tree	tree/overlays	search/tree	/search text matches; /tree text; visual tree/overlays planned	planned	SPEC-T; text search implemented
-P-030	Streaming	streaming	streaming	streaming	SSE streaming for Anthropic/OpenAI adapters with core deltas, redaction StreamDecoder, JSONL message_update and raw TUI preview; Google/Ollama stream next	planned	REQ-LLM-001; Anthropic/OpenAI streaming done; Google/Ollama streaming next
+P-030	Streaming	streaming	streaming	streaming	SSE/NDJSON streaming for Anthropic/OpenAI/Google/Ollama with core deltas, redaction StreamDecoder, JSONL message_update and raw TUI preview	match	REQ-LLM-001; all four adapters stream; tool-call streaming display/limits next
 P-031	Doctor/diagnostics	--version	doctor	doctor/doctor	--version, we doctor --json/probes	match	AC-OBS-01; secrets never printed
 P-032	Auth/env/credentials	auth.json	auth store	secret store	we auth + auth.yaml 0600 + env	match	REQ-LLM-011/D-20
 P-033	Telemetry	opt-in?	stats	opt-out default on	none by design, no analytics	match	I-13/REQ-SEC-025; absent completely

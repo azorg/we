@@ -254,6 +254,9 @@
 - Стриминг Anthropic/OpenAI (план 0032): SSE, redaction StreamDecoder,
   core deltas, JSONL `message_update`, TUI preview; Google/Ollama — далее.
 
+- Стриминг всех 4 адаптеров (план 0032): Anthropic/OpenAI SSE + Google
+  SSE + Ollama NDJSON; redaction StreamDecoder; TUI/JSONL/RPC события.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

@@ -4,6 +4,13 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Стриминг всех адаптеров (WE-0036, план 0032): добавлены
+  `GoogleClient.MessagesStream` (SSE `:streamGenerateContent?alt=sse`) и
+  `OllamaClient.MessagesStream` (NDJSON), тесты thinking/text/tool_calls/
+  usage/finish; PARITY P-030 match; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Стриминг LLM (WE-0036, план 0032): SSE `MessagesStream` для
   Anthropic/OpenAI (text/thinking/tool_use/usage/error, JSON fallback),
   `redact.StreamDecoder` для разорванных токенов, `core` delta-события,

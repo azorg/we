@@ -126,3 +126,71 @@ func TestOpenAIMessagesStream(t *testing.T) {
 }
 
 // EOF: "stream_test.go"
+
+func TestOllamaMessagesStream(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var wire ollamaRequest
+		_ = json.NewDecoder(r.Body).Decode(&wire)
+		if !wire.Stream {
+			t.Errorf("stream flag not set")
+		}
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		lines := []string{
+			`{"model":"m1","message":{"role":"assistant","thinking":"plan","content":""}}`,
+			`{"model":"m1","message":{"role":"assistant","content":"Hel"}}`,
+			`{"model":"m1","message":{"role":"assistant","content":"lo"},"done":false}`,
+			`{"model":"m1","message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"echo","arguments":{"x":1}}}]},"done":true,"done_reason":"stop","prompt_eval_count":3,"eval_count":5}`,
+		}
+		_, _ = w.Write([]byte(strings.Join(lines, "\n") + "\n"))
+	}))
+	defer srv.Close()
+	c := &OllamaClient{BaseURL: srv.URL, Model: "m1"}
+	var deltas []Delta
+	resp, err := c.MessagesStream(context.Background(), Request{Model: "m1", Messages: []Message{{Role: "user", Content: "hi"}}}, func(d Delta) { deltas = append(deltas, d) })
+	if err != nil {
+		t.Fatalf("MessagesStream: %v", err)
+	}
+	if len(deltas) != 3 || deltas[0].Type != "thinking" || deltas[1].Text != "Hel" || deltas[2].Text != "lo" {
+		t.Errorf("deltas = %+v", deltas)
+	}
+	if len(resp.Content) != 3 || resp.Content[0].Thinking != "plan" || resp.Content[1].Text != "Hello" || resp.Content[2].Name != "echo" {
+		t.Errorf("content = %+v", resp.Content)
+	}
+	if resp.StopReason != "end_turn" || resp.Usage["completion_tokens"] != 5 {
+		t.Errorf("resp = %+v", resp)
+	}
+}
+
+func TestGoogleMessagesStream(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, ":streamGenerateContent") {
+			t.Errorf("path = %q", r.URL.Path)
+		}
+		if r.URL.Query().Get("alt") != "sse" {
+			t.Errorf("query = %q", r.URL.RawQuery)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		chunks := []string{
+			`data: {"candidates":[{"content":{"role":"model","parts":[{"text":"plan","thought":true}]}}]}`,
+			`data: {"candidates":[{"content":{"role":"model","parts":[{"text":"Hel"}]}}]}`,
+			`data: {"candidates":[{"content":{"role":"model","parts":[{"text":"lo"},{"functionCall":{"name":"echo","args":{"x":1}}}]},"finishReason":"STOP"}],"usageMetadata":{"totalTokenCount":7}}`,
+		}
+		_, _ = w.Write([]byte(strings.Join(chunks, "\n\n") + "\n\n"))
+	}))
+	defer srv.Close()
+	c := &GoogleClient{BaseURL: srv.URL, APIKey: "k", Model: "m1"}
+	var deltas []Delta
+	resp, err := c.MessagesStream(context.Background(), Request{Model: "m1", Messages: []Message{{Role: "user", Content: "hi"}}}, func(d Delta) { deltas = append(deltas, d) })
+	if err != nil {
+		t.Fatalf("MessagesStream: %v", err)
+	}
+	if len(deltas) != 3 || deltas[0].Type != "thinking" || deltas[1].Text != "Hel" || deltas[2].Text != "lo" {
+		t.Errorf("deltas = %+v", deltas)
+	}
+	if len(resp.Content) != 3 || resp.Content[0].Thinking != "plan" || resp.Content[1].Text != "Hello" || resp.Content[2].Name != "echo" {
+		t.Errorf("content = %+v", resp.Content)
+	}
+	if resp.Usage["totalTokenCount"] != float64(7) || resp.StopReason != "end_turn" {
+		t.Errorf("resp = %+v", resp)
+	}
+}
