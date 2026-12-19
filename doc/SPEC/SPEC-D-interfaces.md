@@ -265,9 +265,14 @@ stdio (`command`,`args`,`env`,`cwd`)
 
 ### 5.9. Контракты рантаймов
 
-- **Lua** (`gopher-lua`): скрипт получает `we` (capability API), JSON
-  мост (`json.encode/decode`), `log`, `ctx`; лимиты инструкций/памяти/
-  времени; ошибки — `pcall` → structured error; hot reload по `/reload`.
+- **Lua** (`gopher-lua`): скрипт получает `we` (`we.log`,
+  `we.permission(name)` по манифесту, `we.json`), глобальные `json.encode/
+  decode`, `log`/`print` (в буфер без stdout), `ctx`; окружение
+  deny-by-default: открыты только base/table/string/math/coroutine,
+  `os/io/package/dofile/loadfile/require` отсутствуют; таймаут вызова,
+  лимиты размера скрипта/результата/логов; `Register/Invoke/Event/
+  Shutdown/Reload`; ошибки Lua возвращаются структурированно; hot reload
+  по `/reload`.
 - **Go**: расширение — отдельный бинарь/модуль, запускаемый ядром как
   процесс; протокол JSON-RPC 2.0 поверх stdio: `initialize` (manifest/
   permissions), `register` (tools/commands/hooks), `invoke`, `event`,

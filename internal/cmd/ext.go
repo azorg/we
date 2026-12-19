@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/pkg/ext"
@@ -124,6 +125,13 @@ func runExtLint(streams IO, args []string) int {
 		entry := filepath.Join(dir, filepath.FromSlash(m.Entry))
 		if info, err := os.Stat(entry); err == nil && info.Size() == 0 {
 			ds = append(ds, ext.Diagnostic{Field: "entry", Message: "entry file is empty"})
+		} else if strings.EqualFold(m.Runtime, "lua") {
+			rt, lerr := ext.StartLua(dir, m, ext.LuaOptions{Timeout: 2 * time.Second})
+			if lerr != nil {
+				ds = append(ds, ext.Diagnostic{Field: "runtime", Message: lerr.Error()})
+			} else {
+				rt.Close()
+			}
 		}
 	}
 	ok := len(ds) == 0

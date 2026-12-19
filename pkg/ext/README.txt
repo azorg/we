@@ -86,6 +86,49 @@ func List(roots ...string) []Info
     List discovers extensions in roots (directories containing
     manifest.yaml/json).
 
+type LuaOptions struct {
+	// Timeout limits each initialization/invoke/event call (default 5s).
+	Timeout time.Duration
+	// MaxScriptBytes limits the entry script size (default 1 MiB).
+	MaxScriptBytes int
+	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
+	MaxResultBytes int
+	// MaxLogs caps retained log lines (default 200).
+	MaxLogs int
+}
+    LuaOptions configures the in-process Lua runtime limits.
+
+type LuaRuntime struct {
+	L *lua.LState
+	// Has unexported fields.
+}
+    LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
+    deny-by-default environment (no os/io/package/dofile/loadfile).
+
+func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
+    StartLua launches a Lua extension from its manifest entry.
+
+func (r *LuaRuntime) Close()
+    Close closes the runtime without invoking shutdown().
+
+func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
+    Event calls event(name, payload) if present.
+
+func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
+    Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
+
+func (r *LuaRuntime) Logs() []string
+    Logs returns retained extension log lines.
+
+func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
+    Register calls the script's register() function if present.
+
+func (r *LuaRuntime) Reload(ctx context.Context) error
+    Reload re-initializes the Lua state and re-runs the entry script.
+
+func (r *LuaRuntime) Shutdown(ctx context.Context) error
+    Shutdown calls shutdown() if present and closes the Lua state.
+
 type Manifest struct {
 	// Name is the extension identifier.
 	Name string `yaml:"name" json:"name"`

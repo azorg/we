@@ -28,6 +28,16 @@ import "github.com/azorg/we/pkg/ext"
   - [func LoadState](#LoadState)
 - [type Info](#Info)
   - [func List](#List)
+- [type LuaOptions](#LuaOptions)
+- [type LuaRuntime](#LuaRuntime)
+  - [func StartLua](#StartLua)
+  - [func (*LuaRuntime) Close](#LuaRuntime.Close)
+  - [func (*LuaRuntime) Event](#LuaRuntime.Event)
+  - [func (*LuaRuntime) Invoke](#LuaRuntime.Invoke)
+  - [func (*LuaRuntime) Logs](#LuaRuntime.Logs)
+  - [func (*LuaRuntime) Register](#LuaRuntime.Register)
+  - [func (*LuaRuntime) Reload](#LuaRuntime.Reload)
+  - [func (*LuaRuntime) Shutdown](#LuaRuntime.Shutdown)
 - [type Manifest](#Manifest)
   - [func LoadManifest](#LoadManifest)
   - [func Pack](#Pack)
@@ -244,6 +254,113 @@ List discovers extensions in roots (directories containing manifest.yaml/json).
 
 ```go
 func List(roots ...string) []Info
+```
+
+<a name="LuaOptions"></a>
+## type [LuaOptions](<lua.go#L20-L29>)
+
+LuaOptions configures the in-process Lua runtime limits.
+
+```go
+type LuaOptions struct {
+	// Timeout limits each initialization/invoke/event call (default 5s).
+	Timeout time.Duration
+	// MaxScriptBytes limits the entry script size (default 1 MiB).
+	MaxScriptBytes int
+	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
+	MaxResultBytes int
+	// MaxLogs caps retained log lines (default 200).
+	MaxLogs int
+}
+```
+
+<a name="LuaRuntime"></a>
+## type [LuaRuntime](<lua.go#L33-L40>)
+
+LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
+deny-by-default environment (no os/io/package/dofile/loadfile).
+
+```go
+type LuaRuntime struct {
+	dir  string
+	opts LuaOptions
+	man  Manifest
+	mu   sync.Mutex
+	L    *lua.LState
+	logs []string
+}
+```
+
+<a name="StartLua"></a>
+### func [StartLua](<lua.go#L43-L86>)
+
+StartLua launches a Lua extension from its manifest entry.
+
+```go
+func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
+```
+
+<a name="LuaRuntime.Close"></a>
+### func (*LuaRuntime) [Close](<lua.go#L463-L470>)
+
+Close closes the runtime without invoking shutdown().
+
+```go
+func (r *LuaRuntime) Close()
+```
+
+<a name="LuaRuntime.Event"></a>
+### func (*LuaRuntime) [Event](<lua.go#L412-L426>)
+
+Event calls event(name, payload) if present.
+
+```go
+func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
+```
+
+<a name="LuaRuntime.Invoke"></a>
+### func (*LuaRuntime) [Invoke](<lua.go#L392-L409>)
+
+Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
+
+```go
+func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
+```
+
+<a name="LuaRuntime.Logs"></a>
+### func (*LuaRuntime) [Logs](<lua.go#L440-L444>)
+
+Logs returns retained extension log lines.
+
+```go
+func (r *LuaRuntime) Logs() []string
+```
+
+<a name="LuaRuntime.Register"></a>
+### func (*LuaRuntime) [Register](<lua.go#L367-L389>)
+
+Register calls the script's register() function if present.
+
+```go
+func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
+```
+
+<a name="LuaRuntime.Reload"></a>
+### func (*LuaRuntime) [Reload](<lua.go#L429-L437>)
+
+Reload re-initializes the Lua state and re-runs the entry script.
+
+```go
+func (r *LuaRuntime) Reload(ctx context.Context) error
+```
+
+<a name="LuaRuntime.Shutdown"></a>
+### func (*LuaRuntime) [Shutdown](<lua.go#L447-L460>)
+
+Shutdown calls shutdown() if present and closes the Lua state.
+
+```go
+func (r *LuaRuntime) Shutdown(ctx context.Context) error
 ```
 
 <a name="Manifest"></a>

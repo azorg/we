@@ -158,6 +158,9 @@ available) and `make tui-pty-check`; methodology — SKILL
 ## Extensions
 
 `we ext new|lint|test|pack|install|export|import|list|enable|disable|uninstall`.
+Lua extensions run in the pure-Go embedded `gopher-lua` sandbox (no
+`os/io/require`) with `json.encode/decode`, `we.log`, `we.permission` and a
+call timeout; `we ext test` validates Lua script loading.
 The enabled flag is stored in `~/.we/extensions.yaml` (JSON `extensions.json`
 is the second format; 0600, default enabled). `we ext uninstall <name> --yes
 [--dir]` removes only the installed extension directory after validating the

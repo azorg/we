@@ -294,6 +294,8 @@
 
 - Состояние расширений: `extensions.yaml`, `ext enable/disable/uninstall` (план 0047, D-37).
 
+- Lua-рантайм `pkg/ext` (gopher-lua, план 0048, D-33).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

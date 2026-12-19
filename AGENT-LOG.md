@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Lua-рантайм (WE-0052, план 0048, D-33): gopher-lua v1.1.1 в
+  `pkg/EXTERNAL.md`; `pkg/ext/lua.go` (restricted VM, json/log/we/ctx,
+  Register/Invoke/Event/Shutdown/Reload, таймаут/лимиты, защита entry),
+  `we ext test` smoke для lua; тесты; SPEC-D §5.9; `make check` PASS;
+  коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Состояние расширений (WE-0051, план 0047, D-37): `pkg/ext` state
   (`extensions.yaml`, JSON второй, 0600), `SetEnabled/IsEnabled`,
   `Uninstall` с защитой каталога/манифеста; CLI `we ext enable|disable|
