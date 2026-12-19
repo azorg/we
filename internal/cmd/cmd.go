@@ -109,6 +109,7 @@ func builtinApplets() map[string]App {
 		"version": versionApp{},
 		"run":     runApp{},
 		"config":  configApp{},
+		"models":  modelsApp{},
 		"auth":    authApp{},
 	}
 }

@@ -71,30 +71,33 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
 	}
-	if provider == "" {
-		provider = cfg.Provider
+	ref, err := resolveRunRef(cfg, provider, model)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
 	}
-	if model == "" {
-		model = cfg.Model
+	resolved, err := cfg.Resolve(ref)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
 	}
-	if baseURL == "" {
-		baseURL = cfg.BaseURL
+	if baseURL != "" {
+		resolved.BaseURL = baseURL
 	}
 	if permission == "" {
 		permission = cfg.PermissionMode
 	}
 	if maxTokens <= 0 {
 		maxTokens = cfg.MaxTokens
+		if resolved.MaxTokens > 0 {
+			maxTokens = resolved.MaxTokens
+		}
 	}
 	if maxSteps <= 0 {
 		maxSteps = cfg.MaxSteps
 	}
 	if sessionDir == "" {
 		sessionDir = cfg.SessionDir
-	}
-	if provider != llm.DefaultOpenCodeGoProvider {
-		fmt.Fprintf(streams.Stderr, "we run: unsupported provider %q (supported: %s)\n", provider, llm.DefaultOpenCodeGoProvider)
-		return 2
 	}
 	perm := core.PermissionAcceptEdits
 	switch core.PermissionMode(permission) {
@@ -109,16 +112,19 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	key := apiKey
 	if key == "" {
-		key = os.Getenv("OPENCODE_API_KEY")
-	}
-	if key == "" {
-		stored, err := config.LoadAPIKey(config.DefaultDir(), provider)
-		if err == nil {
-			key = stored
+		resolvedKey, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
+			return 1
 		}
+		key = resolvedKey
 	}
-	if key == "" {
-		fmt.Fprintln(streams.Stderr, "we run: missing API key (set OPENCODE_API_KEY, pass --api-key, or run we auth set)")
+	if key == "" && llm.APIRequiresKey(resolved.API) {
+		envHint := resolved.APIKeyEnv
+		if envHint == "" {
+			envHint = "the provider API key env"
+		}
+		fmt.Fprintf(streams.Stderr, "we run: missing API key (set %s, pass --api-key, or run we auth set)\n", envHint)
 		return 2
 	}
 
@@ -127,9 +133,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: determine working directory: %v\n", err)
 		return 1
 	}
-	client := llm.NewOpenCodeGo(key, model)
-	if baseURL != "" {
-		client.BaseURL = baseURL
+	client, err := llm.NewClient(llm.ProviderSpec{
+		API:     resolved.API,
+		BaseURL: resolved.BaseURL,
+		APIKey:  key,
+		Headers: resolved.Headers,
+	}, resolved.Model)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
 	}
 
 	store := session.NewFileStore(sessionDir)
@@ -156,7 +168,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		if sess != nil {
 			history = sess.Messages
 		} else {
-			sess = &session.Session{Header: session.Header{ID: sessionID, Cwd: workDir, Model: model}}
+			sess = &session.Session{Header: session.Header{ID: sessionID, Cwd: workDir, Model: resolved.Ref}}
 			if sess.Header.ID == "" {
 				sess.Header.ID = session.NewID()
 			}
@@ -167,7 +179,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	defer stop()
 	res, err := core.Run(sigCtx, core.Options{
 		WorkDir:   workDir,
-		Model:     model,
+		Model:     resolved.Model,
 		MaxTokens: maxTokens,
 		MaxSteps:  maxSteps,
 		Mode:      perm,
@@ -186,7 +198,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if !noSession && sess != nil {
 		sess.Header.Cwd = workDir
-		sess.Header.Model = model
+		sess.Header.Model = resolved.Ref
 		sess.Messages = res.Messages
 		if err := store.Save(ctx, sess); err != nil {
 			fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", err)
@@ -195,6 +207,47 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fmt.Fprintln(streams.Stdout, res.Text)
 	return 0
+}
+
+// resolveRunRef builds a provider/model[:thinking] reference from CLI flags
+// and configuration defaults.
+func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
+	provider = strings.TrimSpace(provider)
+	model = strings.TrimSpace(model)
+	if model != "" && strings.Contains(model, "/") {
+		return model, nil
+	}
+	if provider != "" && model != "" {
+		return provider + "/" + model, nil
+	}
+	if model != "" {
+		defaultProvider := strings.TrimSpace(cfg.Provider)
+		if p, _, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil {
+			defaultProvider = p
+		}
+		if defaultProvider == "" {
+			return "", errors.New("cannot determine provider for --model " + model)
+		}
+		return defaultProvider + "/" + model, nil
+	}
+	if provider != "" {
+		if p, m, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil && p == provider {
+			return p + "/" + m, nil
+		}
+		if p, ok := cfg.Providers[provider]; ok && len(p.Models) == 1 {
+			for id := range p.Models {
+				return provider + "/" + id, nil
+			}
+		}
+		return "", fmt.Errorf("provider %q selected without --model", provider)
+	}
+	if strings.TrimSpace(cfg.DefaultModel) != "" {
+		return cfg.DefaultModel, nil
+	}
+	if cfg.Provider != "" && cfg.Model != "" {
+		return cfg.Provider + "/" + cfg.Model, nil
+	}
+	return "", errors.New("no model configured (set default-model or pass --model)")
 }
 
 // EOF: "run.go"

@@ -1,0 +1,266 @@
+// File: "ollama.go"
+
+package llm
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/azorg/we/version"
+)
+
+// OllamaClient calls the native Ollama /api/chat endpoint.
+type OllamaClient struct {
+	// BaseURL is the API base (default http://localhost:11434).
+	BaseURL string
+
+	// APIKey is an optional bearer token for protected Ollama endpoints.
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+
+	// Headers are extra request headers.
+	Headers map[string]string
+}
+
+type ollamaMessage struct {
+	Role      string           `json:"role"`
+	Content   string           `json:"content,omitempty"`
+	Thinking  string           `json:"thinking,omitempty"`
+	ToolCalls []ollamaToolCall `json:"tool_calls,omitempty"`
+}
+
+type ollamaToolCall struct {
+	Function ollamaFunctionCall `json:"function"`
+}
+
+type ollamaFunctionCall struct {
+	Name      string         `json:"name"`
+	Arguments map[string]any `json:"arguments,omitempty"`
+}
+
+type ollamaTool struct {
+	Type     string       `json:"type"`
+	Function ollamaFnSpec `json:"function"`
+}
+
+type ollamaFnSpec struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description,omitempty"`
+	Parameters  map[string]any `json:"parameters,omitempty"`
+}
+
+type ollamaRequest struct {
+	Model    string          `json:"model"`
+	Messages []ollamaMessage `json:"messages"`
+	Stream   bool            `json:"stream"`
+	Tools    []ollamaTool    `json:"tools,omitempty"`
+}
+
+type ollamaResponse struct {
+	Model   string `json:"model"`
+	Message struct {
+		Role      string           `json:"role"`
+		Content   string           `json:"content"`
+		Thinking  string           `json:"thinking"`
+		ToolCalls []ollamaToolCall `json:"tool_calls"`
+	} `json:"message"`
+	DoneReason    string `json:"done_reason"`
+	PromptEvalCnt int    `json:"prompt_eval_count"`
+	EvalCount     int    `json:"eval_count"`
+}
+
+// Send sends one user prompt to the provider.
+func (c *OllamaClient) Send(ctx context.Context, prompt string) (*Response, error) {
+	if strings.TrimSpace(prompt) == "" {
+		return nil, ErrEmptyPrompt
+	}
+	return c.Messages(ctx, Request{
+		Model:     c.Model,
+		MaxTokens: 512,
+		Messages:  []Message{{Role: "user", Content: prompt}},
+	})
+}
+
+// Messages sends an Ollama chat request and decodes the response.
+func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, error) {
+	model := req.Model
+	if model == "" {
+		model = c.Model
+	}
+	if model == "" {
+		return nil, fmt.Errorf("llm: ollama: model is required")
+	}
+	wire := ollamaRequest{
+		Model:    model,
+		Stream:   false,
+		Messages: convertOllamaMessages(req.System, req.Messages),
+		Tools:    convertOllamaTools(req.Tools),
+	}
+	body, err := json.Marshal(wire)
+	if err != nil {
+		return nil, fmt.Errorf("llm: marshal request: %w", err)
+	}
+	endpoint := ollamaEndpoint(c.BaseURL)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("llm: build request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	if c.APIKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+c.APIKey)
+	}
+	applyHeaders(httpReq, c.Headers)
+	ua := c.UserAgent
+	if ua == "" {
+		ua = "we/" + version.BuildInfo()
+	}
+	httpReq.Header.Set("User-Agent", ua)
+	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("llm: request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, fmt.Errorf("llm: read response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	}
+	var out ollamaResponse
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("llm: decode response: %w", err)
+	}
+	return convertOllamaResponse(&out, model), nil
+}
+
+func ollamaEndpoint(base string) string {
+	base = strings.TrimRight(strings.TrimSpace(base), "/")
+	if base == "" {
+		base = DefaultBaseURL(APIOllama)
+	}
+	if strings.HasSuffix(base, "/api/chat") {
+		return base
+	}
+	return base + "/api/chat"
+}
+
+func convertOllamaMessages(system string, messages []Message) []ollamaMessage {
+	var out []ollamaMessage
+	if strings.TrimSpace(system) != "" {
+		out = append(out, ollamaMessage{Role: "system", Content: system})
+	}
+	for _, msg := range messages {
+		switch content := msg.Content.(type) {
+		case string:
+			out = append(out, ollamaMessage{Role: msg.Role, Content: content})
+		case []ContentBlock:
+			var texts []string
+			for _, b := range content {
+				switch b.Type {
+				case "text":
+					if b.Text != "" {
+						texts = append(texts, b.Text)
+					}
+				case "thinking":
+					if b.Thinking != "" {
+						out = append(out, ollamaMessage{Role: "assistant", Thinking: b.Thinking})
+					}
+				case "tool_use":
+					args := map[string]any{}
+					if len(b.Input) > 0 {
+						_ = json.Unmarshal(b.Input, &args)
+					}
+					out = append(out, ollamaMessage{
+						Role: "assistant",
+						ToolCalls: []ollamaToolCall{{
+							Function: ollamaFunctionCall{Name: b.Name, Arguments: args},
+						}},
+					})
+				case "tool_result":
+					out = append(out, ollamaMessage{Role: "tool", Content: b.Content})
+				}
+			}
+			if len(texts) > 0 {
+				out = append(out, ollamaMessage{Role: msg.Role, Content: strings.Join(texts, "\n")})
+			}
+		}
+	}
+	return out
+}
+
+func convertOllamaTools(tools []Tool) []ollamaTool {
+	if len(tools) == 0 {
+		return nil
+	}
+	out := make([]ollamaTool, 0, len(tools))
+	for _, t := range tools {
+		out = append(out, ollamaTool{
+			Type: "function",
+			Function: ollamaFnSpec{
+				Name:        t.Name,
+				Description: t.Description,
+				Parameters:  t.InputSchema,
+			},
+		})
+	}
+	return out
+}
+
+func convertOllamaResponse(out *ollamaResponse, fallbackModel string) *Response {
+	resp := &Response{
+		Type:  "message",
+		Role:  "assistant",
+		Model: out.Model,
+		Usage: map[string]any{
+			"prompt_tokens":     out.PromptEvalCnt,
+			"completion_tokens": out.EvalCount,
+		},
+	}
+	if resp.Model == "" {
+		resp.Model = fallbackModel
+	}
+	if out.Message.Thinking != "" {
+		resp.Content = append(resp.Content, ContentBlock{Type: "thinking", Thinking: out.Message.Thinking})
+	}
+	if out.Message.Content != "" {
+		resp.Content = append(resp.Content, ContentBlock{Type: "text", Text: out.Message.Content})
+	}
+	for i, call := range out.Message.ToolCalls {
+		args := "{}"
+		if call.Function.Arguments != nil {
+			if data, err := json.Marshal(call.Function.Arguments); err == nil {
+				args = string(data)
+			}
+		}
+		resp.Content = append(resp.Content, ContentBlock{
+			Type:  "tool_use",
+			ID:    fmt.Sprintf("call_%d", i+1),
+			Name:  call.Function.Name,
+			Input: json.RawMessage(args),
+		})
+	}
+	switch out.DoneReason {
+	case "length":
+		resp.StopReason = "max_tokens"
+	default:
+		resp.StopReason = "end_turn"
+	}
+	return resp
+}
+
+// EOF: "ollama.go"

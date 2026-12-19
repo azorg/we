@@ -1,0 +1,537 @@
+// File: "config_models.go"
+
+package cmd
+
+import (
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/azorg/we/internal/config"
+)
+
+// headerFlags collects repeated `key=value` HTTP header flags.
+type headerFlags map[string]string
+
+// String implements flag.Value.
+func (h headerFlags) String() string {
+	if len(h) == 0 {
+		return ""
+	}
+	parts := make([]string, 0, len(h))
+	for k, v := range h {
+		parts = append(parts, k+"="+v)
+	}
+	return strings.Join(parts, ",")
+}
+
+// Set implements flag.Value.
+func (h *headerFlags) Set(value string) error {
+	key, val, ok := strings.Cut(value, "=")
+	key = strings.TrimSpace(key)
+	if !ok || key == "" {
+		return fmt.Errorf("header must be key=value, got %q", value)
+	}
+	if *h == nil {
+		*h = map[string]string{}
+	}
+	(*h)[key] = strings.TrimSpace(val)
+	return nil
+}
+
+func printConfigError(streams IO, cmd string, err error) int {
+	fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
+	return 1
+}
+
+// parseInterspersed parses flags that may appear before or after positional
+// arguments (the standard flag package stops at the first positional arg).
+func parseInterspersed(fs *flag.FlagSet, args []string) error {
+	type boolFlag interface{ IsBoolFlag() bool }
+	var flags, pos []string
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			pos = append(pos, args[i+1:]...)
+			break
+		}
+		if strings.HasPrefix(a, "-") && len(a) > 1 {
+			flags = append(flags, a)
+			name := strings.TrimLeft(a, "-")
+			if strings.Contains(name, "=") {
+				continue
+			}
+			f := fs.Lookup(name)
+			if f == nil {
+				continue
+			}
+			if bf, ok := f.Value.(boolFlag); ok && bf.IsBoolFlag() {
+				continue
+			}
+			if i+1 < len(args) {
+				i++
+				flags = append(flags, args[i])
+			}
+			continue
+		}
+		pos = append(pos, a)
+	}
+	return fs.Parse(append(flags, pos...))
+}
+
+func runConfigProvider(streams IO, args []string) int {
+	if len(args) == 0 {
+		fmt.Fprintln(streams.Stderr, "usage: we config provider <add|edit|remove|list> [options]")
+		return 2
+	}
+	sub := args[0]
+	switch sub {
+	case "add", "edit":
+		return runConfigProviderSet(streams, sub, args[1:])
+	case "remove":
+		fs := flag.NewFlagSet("config provider remove", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		var name, path string
+		var noComments bool
+		fs.StringVar(&name, "name", "", "provider name")
+		fs.StringVar(&path, "path", "", "config file path")
+		fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
+		if err := parseInterspersed(fs, args[1:]); err != nil {
+			fmt.Fprintf(streams.Stderr, "we config provider remove: %v\n", err)
+			return 2
+		}
+		if name == "" && len(fs.Args()) > 0 {
+			name = fs.Args()[0]
+		}
+		if strings.TrimSpace(name) == "" {
+			fmt.Fprintln(streams.Stderr, "we config provider remove: provider name is required")
+			return 2
+		}
+		svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
+		if _, err := svc.Update(func(cfg *config.Config) error { return cfg.RemoveProvider(name) }); err != nil {
+			return printConfigError(streams, "we config provider remove", err)
+		}
+		fmt.Fprintf(streams.Stdout, "provider removed: %s\n", name)
+		return 0
+	case "list":
+		fs := flag.NewFlagSet("config provider list", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		var path string
+		var asJSON bool
+		fs.StringVar(&path, "path", "", "config file path")
+		fs.BoolVar(&asJSON, "json", false, "print JSON")
+		if err := parseInterspersed(fs, args[1:]); err != nil {
+			fmt.Fprintf(streams.Stderr, "we config provider list: %v\n", err)
+			return 2
+		}
+		cfg, err := loadConfigForCLI(path)
+		if err != nil {
+			return printConfigError(streams, "we config provider list", err)
+		}
+		rows := cfg.ListProviders()
+		if asJSON {
+			return writeJSON(streams, rows)
+		}
+		if len(rows) == 0 {
+			fmt.Fprintln(streams.Stdout, "no providers configured")
+			return 0
+		}
+		for _, r := range rows {
+			fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\tmodels=%s\n", r.Name, r.API, r.BaseURL, strings.Join(r.Models, ","))
+		}
+		return 0
+	default:
+		fmt.Fprintf(streams.Stderr, "we config provider: unknown subcommand %q\n", sub)
+		return 2
+	}
+}
+
+func runConfigProviderSet(streams IO, sub string, args []string) int {
+	fs := flag.NewFlagSet("config provider "+sub, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var name, api, baseURL, authRef, apiKeyEnv, path string
+	var noComments bool
+	headers := headerFlags{}
+	fs.StringVar(&name, "name", "", "provider name")
+	fs.StringVar(&api, "api", "", "API type: anthropic-messages, openai-completions, google-generative-ai, ollama")
+	fs.StringVar(&baseURL, "base-url", "", "provider API base URL")
+	fs.StringVar(&authRef, "auth-ref", "", "auth.json credential entry name")
+	fs.StringVar(&apiKeyEnv, "api-key-env", "", "credential environment variable name")
+	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
+	fs.StringVar(&path, "path", "", "config file path")
+	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config provider %s: %v\n", sub, err)
+		return 2
+	}
+	if name == "" && len(fs.Args()) > 0 {
+		name = fs.Args()[0]
+	}
+	if strings.TrimSpace(name) == "" {
+		fmt.Fprintf(streams.Stderr, "we config provider %s: provider name is required\n", sub)
+		return 2
+	}
+	visited := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+	svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
+	_, err := svc.Update(func(cfg *config.Config) error {
+		var p config.Provider
+		if sub == "edit" {
+			existing, ok := cfg.Providers[name]
+			if !ok {
+				return fmt.Errorf("unknown provider %q", name)
+			}
+			p = existing
+		}
+		if visited["api"] || sub == "add" {
+			p.API = api
+		}
+		if visited["base-url"] {
+			p.BaseURL = baseURL
+		}
+		if visited["auth-ref"] {
+			p.AuthRef = authRef
+		}
+		if visited["api-key-env"] {
+			p.APIKeyEnv = apiKeyEnv
+		}
+		if len(headers) > 0 {
+			if p.Headers == nil {
+				p.Headers = map[string]string{}
+			}
+			for k, v := range headers {
+				p.Headers[k] = v
+			}
+		}
+		if sub == "add" {
+			return cfg.AddProvider(name, p)
+		}
+		return cfg.UpdateProvider(name, p)
+	})
+	if err != nil {
+		return printConfigError(streams, "we config provider "+sub, err)
+	}
+	fmt.Fprintf(streams.Stdout, "provider %s: %s\n", map[string]string{"add": "added", "edit": "updated"}[sub], name)
+	return 0
+}
+
+func runConfigModel(streams IO, args []string) int {
+	if len(args) == 0 {
+		fmt.Fprintln(streams.Stderr, "usage: we config model <add|edit|remove|list|default> [options]")
+		return 2
+	}
+	sub := args[0]
+	switch sub {
+	case "add", "edit":
+		return runConfigModelSet(streams, sub, args[1:])
+	case "remove":
+		fs := flag.NewFlagSet("config model remove", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		var provider, id, path string
+		fs.StringVar(&provider, "provider", "", "provider name")
+		fs.StringVar(&id, "id", "", "model identifier")
+		fs.StringVar(&path, "path", "", "config file path")
+		if err := parseInterspersed(fs, args[1:]); err != nil {
+			fmt.Fprintf(streams.Stderr, "we config model remove: %v\n", err)
+			return 2
+		}
+		rest := fs.Args()
+		if provider == "" && len(rest) > 0 {
+			provider = rest[0]
+			rest = rest[1:]
+		}
+		if id == "" && len(rest) > 0 {
+			id = rest[0]
+		}
+		if provider == "" || id == "" {
+			fmt.Fprintln(streams.Stderr, "we config model remove: provider and model id are required")
+			return 2
+		}
+		svc := &config.Service{Dir: config.DefaultDir(), Path: path}
+		if _, err := svc.Update(func(cfg *config.Config) error { return cfg.RemoveModel(provider, id) }); err != nil {
+			return printConfigError(streams, "we config model remove", err)
+		}
+		fmt.Fprintf(streams.Stdout, "model removed: %s/%s\n", provider, id)
+		return 0
+	case "list":
+		fs := flag.NewFlagSet("config model list", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		var path, provider string
+		var asJSON bool
+		fs.StringVar(&path, "path", "", "config file path")
+		fs.StringVar(&provider, "provider", "", "filter by provider")
+		fs.BoolVar(&asJSON, "json", false, "print JSON")
+		if err := parseInterspersed(fs, args[1:]); err != nil {
+			fmt.Fprintf(streams.Stderr, "we config model list: %v\n", err)
+			return 2
+		}
+		cfg, err := loadConfigForCLI(path)
+		if err != nil {
+			return printConfigError(streams, "we config model list", err)
+		}
+		entries := config.FilterModels(cfg.ListModels(), strings.Join(fs.Args(), " "))
+		entries = filterModelsByProvider(entries, provider)
+		if asJSON {
+			return writeJSON(streams, entries)
+		}
+		printModelEntries(streams.Stdout, entries)
+		return 0
+	case "default":
+		fs := flag.NewFlagSet("config model default", flag.ContinueOnError)
+		fs.SetOutput(io.Discard)
+		var ref, path string
+		fs.StringVar(&ref, "ref", "", "model reference provider/model[:thinking]")
+		fs.StringVar(&path, "path", "", "config file path")
+		if err := parseInterspersed(fs, args[1:]); err != nil {
+			fmt.Fprintf(streams.Stderr, "we config model default: %v\n", err)
+			return 2
+		}
+		if ref == "" && len(fs.Args()) > 0 {
+			ref = fs.Args()[0]
+		}
+		if strings.TrimSpace(ref) == "" {
+			fmt.Fprintln(streams.Stderr, "we config model default: model reference is required")
+			return 2
+		}
+		svc := &config.Service{Dir: config.DefaultDir(), Path: path}
+		cfg, err := svc.Update(func(cfg *config.Config) error { return cfg.SetDefaultModel(ref) })
+		if err != nil {
+			return printConfigError(streams, "we config model default", err)
+		}
+		fmt.Fprintf(streams.Stdout, "default-model: %s\n", cfg.DefaultModel)
+		return 0
+	default:
+		fmt.Fprintf(streams.Stderr, "we config model: unknown subcommand %q\n", sub)
+		return 2
+	}
+}
+
+func runConfigModelSet(streams IO, sub string, args []string) int {
+	fs := flag.NewFlagSet("config model "+sub, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var provider, id, name, api, baseURL, authRef, apiKeyEnv, path string
+	var contextWindow, maxTokens int
+	var thinking, tools, noComments bool
+	headers := headerFlags{}
+	fs.StringVar(&provider, "provider", "", "provider name")
+	fs.StringVar(&id, "id", "", "model identifier")
+	fs.StringVar(&name, "name", "", "human-readable model name")
+	fs.StringVar(&api, "api", "", "model-specific API override")
+	fs.StringVar(&baseURL, "base-url", "", "model-specific base URL override")
+	fs.StringVar(&authRef, "auth-ref", "", "model-specific auth reference")
+	fs.StringVar(&apiKeyEnv, "api-key-env", "", "model-specific credential env name")
+	fs.IntVar(&contextWindow, "context-window", 0, "context window size in tokens")
+	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum output tokens")
+	fs.BoolVar(&thinking, "thinking", false, "model supports thinking/reasoning")
+	fs.BoolVar(&tools, "tools", false, "model supports tool calls")
+	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
+	fs.StringVar(&path, "path", "", "config file path")
+	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config model %s: %v\n", sub, err)
+		return 2
+	}
+	rest := fs.Args()
+	if provider == "" && len(rest) > 0 {
+		provider = rest[0]
+		rest = rest[1:]
+	}
+	if id == "" && len(rest) > 0 {
+		id = rest[0]
+	}
+	if strings.TrimSpace(provider) == "" || strings.TrimSpace(id) == "" {
+		fmt.Fprintf(streams.Stderr, "we config model %s: provider and model id are required\n", sub)
+		return 2
+	}
+	visited := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+	svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
+	_, err := svc.Update(func(cfg *config.Config) error {
+		var m config.Model
+		if sub == "edit" {
+			p, ok := cfg.Providers[provider]
+			if !ok {
+				return fmt.Errorf("unknown provider %q", provider)
+			}
+			existing, ok := p.Models[id]
+			if !ok {
+				return fmt.Errorf("unknown model %q in provider %q", id, provider)
+			}
+			m = existing
+		}
+		if visited["name"] {
+			m.Name = name
+		}
+		if visited["api"] {
+			m.API = api
+		}
+		if visited["base-url"] {
+			m.BaseURL = baseURL
+		}
+		if visited["auth-ref"] {
+			m.AuthRef = authRef
+		}
+		if visited["api-key-env"] {
+			m.APIKeyEnv = apiKeyEnv
+		}
+		if visited["context-window"] {
+			m.ContextWindow = contextWindow
+		}
+		if visited["max-tokens"] {
+			m.MaxTokens = maxTokens
+		}
+		if visited["thinking"] {
+			m.Thinking = thinking
+		}
+		if visited["tools"] {
+			m.Tools = tools
+		}
+		if len(headers) > 0 {
+			if m.Headers == nil {
+				m.Headers = map[string]string{}
+			}
+			for k, v := range headers {
+				m.Headers[k] = v
+			}
+		}
+		if sub == "add" {
+			return cfg.AddModel(provider, id, m)
+		}
+		return cfg.UpdateModel(provider, id, m)
+	})
+	if err != nil {
+		return printConfigError(streams, "we config model "+sub, err)
+	}
+	fmt.Fprintf(streams.Stdout, "model %s: %s/%s\n", map[string]string{"add": "added", "edit": "updated"}[sub], provider, id)
+	return 0
+}
+
+func runConfigWizard(streams IO, args []string) int {
+	fs := flag.NewFlagSet("config wizard", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var opts config.WizardOptions
+	var path string
+	var noComments, apiKeyStdin, noDefault bool
+	headers := headerFlags{}
+	fs.StringVar(&opts.Provider, "provider", "", "provider name")
+	fs.StringVar(&opts.API, "api", "", "API type (default for a new provider: anthropic-messages)")
+	fs.StringVar(&opts.BaseURL, "base-url", "", "provider API base URL")
+	fs.StringVar(&opts.AuthRef, "auth-ref", "", "auth.json credential entry name")
+	fs.StringVar(&opts.APIKeyEnv, "api-key-env", "", "credential environment variable name")
+	fs.StringVar(&opts.Model, "model", "", "model identifier")
+	fs.StringVar(&opts.Name, "name", "", "human-readable model name")
+	fs.StringVar(&opts.ModelAPI, "model-api", "", "model-specific API override")
+	fs.IntVar(&opts.ContextWindow, "context-window", 0, "context window size in tokens")
+	fs.IntVar(&opts.MaxTokens, "max-tokens", 0, "maximum output tokens")
+	fs.BoolVar(&opts.Thinking, "thinking", false, "model supports thinking/reasoning")
+	fs.BoolVar(&opts.Tools, "tools", false, "model supports tool calls")
+	fs.BoolVar(&opts.SetDefault, "set-default", true, "set the model as default-model")
+	fs.BoolVar(&noDefault, "no-default", false, "do not change default-model")
+	fs.BoolVar(&apiKeyStdin, "api-key-stdin", false, "read the API key from stdin (never echoed)")
+	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
+	fs.StringVar(&path, "path", "", "config file path")
+	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config wizard: %v\n", err)
+		return 2
+	}
+	rest := fs.Args()
+	if opts.Provider == "" && len(rest) > 0 {
+		opts.Provider = rest[0]
+		rest = rest[1:]
+	}
+	if opts.Model == "" && len(rest) > 0 {
+		opts.Model = rest[0]
+	}
+	if strings.TrimSpace(opts.Provider) == "" || strings.TrimSpace(opts.Model) == "" {
+		fmt.Fprintln(streams.Stderr, "we config wizard: --provider and --model are required")
+		return 2
+	}
+	opts.Headers = map[string]string(headers)
+	if noDefault {
+		opts.SetDefault = false
+	}
+	if apiKeyStdin {
+		data, err := io.ReadAll(streams.Stdin)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config wizard: read stdin: %v\n", err)
+			return 1
+		}
+		opts.APIKey = strings.TrimSpace(string(data))
+		if opts.APIKey == "" {
+			fmt.Fprintln(streams.Stderr, "we config wizard: empty API key on stdin")
+			return 2
+		}
+	}
+	svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
+	cfg, err := svc.Wizard(opts)
+	if err != nil {
+		return printConfigError(streams, "we config wizard", err)
+	}
+	fmt.Fprintf(streams.Stdout, "config written: %s\n", svc.FilePath())
+	fmt.Fprintf(streams.Stdout, "provider: %s (%s)\n", opts.Provider, cfg.Providers[opts.Provider].API)
+	fmt.Fprintf(streams.Stdout, "model: %s/%s\n", opts.Provider, opts.Model)
+	fmt.Fprintf(streams.Stdout, "default-model: %s\n", cfg.DefaultModel)
+	if opts.APIKey != "" {
+		authName := opts.AuthRef
+		if authName == "" {
+			authName = opts.Provider
+		}
+		fmt.Fprintf(streams.Stdout, "auth: saved credentials for %s\n", authName)
+	}
+	return 0
+}
+
+func loadConfigForCLI(path string) (config.Config, error) {
+	if strings.TrimSpace(path) != "" {
+		return config.Load(path)
+	}
+	return config.Load("")
+}
+
+func filterModelsByProvider(entries []config.ModelEntry, provider string) []config.ModelEntry {
+	provider = strings.TrimSpace(provider)
+	if provider == "" {
+		return entries
+	}
+	out := make([]config.ModelEntry, 0, len(entries))
+	for _, e := range entries {
+		if strings.EqualFold(e.Provider, provider) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func printModelEntries(w io.Writer, entries []config.ModelEntry) {
+	if len(entries) == 0 {
+		fmt.Fprintln(w, "no models configured")
+		return
+	}
+	for _, e := range entries {
+		mark := ""
+		if e.Default {
+			mark = "*"
+		}
+		extra := ""
+		if e.Name != "" {
+			extra = "  " + e.Name
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\t%s%s\n", e.Ref, e.API, mark, e.BaseURL, extra)
+	}
+}
+
+func writeJSON(streams IO, v any) int {
+	data, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we: encode JSON: %v\n", err)
+		return 1
+	}
+	data = append(data, '\n')
+	_, _ = streams.Stdout.Write(data)
+	return 0
+}
+
+// EOF: "config_models.go"

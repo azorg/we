@@ -22,17 +22,25 @@ func (configApp) Name() string { return "config" }
 
 // Description implements App.
 func (configApp) Description() string {
-	return "inspect or manage configuration (init/show/validate/migrate/path/reset)"
+	return "inspect or manage configuration (init/show/validate/migrate/path/reset/provider/model/wizard)"
 }
 
 // Run implements App.
 func (configApp) Run(_ context.Context, streams IO, args []string) int {
 	dir := config.DefaultDir()
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we config <init|show|validate|migrate|path|reset> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we config <init|show|validate|migrate|path|reset|provider|model|wizard> [options]")
 		return 2
 	}
 	sub := args[0]
+	switch sub {
+	case "provider":
+		return runConfigProvider(streams, args[1:])
+	case "model":
+		return runConfigModel(streams, args[1:])
+	case "wizard":
+		return runConfigWizard(streams, args[1:])
+	}
 	fs := flag.NewFlagSet("config "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var path, format string

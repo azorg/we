@@ -17,14 +17,20 @@ import (
 
 // Config is the effective user configuration for we.
 type Config struct {
-	// Provider is the LLM provider identifier.
+	// Provider is the legacy single-provider identifier (compatibility).
 	Provider string `yaml:"provider" json:"provider"`
 
-	// Model is the default model identifier.
+	// Model is the legacy single-model identifier (compatibility).
 	Model string `yaml:"model" json:"model"`
 
-	// BaseURL overrides the provider API base URL when non-empty.
+	// BaseURL overrides the legacy provider API base URL when non-empty.
 	BaseURL string `yaml:"base-url" json:"base-url"`
+
+	// DefaultModel selects the default model as provider/model[:thinking].
+	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// Providers maps provider names to their API endpoints and models.
+	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
 	// PermissionMode is ask, accept-edits, or full-access.
 	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
@@ -62,6 +68,7 @@ func Default() Config {
 		Provider:       llm.DefaultOpenCodeGoProvider,
 		Model:          llm.DefaultOpenCodeGoModel,
 		BaseURL:        llm.DefaultOpenCodeGoBaseURL,
+		DefaultModel:   llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
 		PermissionMode: "accept-edits",
 		MaxTokens:      2048,
 		MaxSteps:       20,
@@ -103,6 +110,16 @@ func DefaultPath(dir string) string {
 // Load reads effective configuration: defaults + config file + env overrides.
 // A missing file is not an error (zero-config).
 func Load(path string) (Config, error) {
+	return load(path, true)
+}
+
+// LoadFile reads configuration without applying environment overrides.
+// It is used by the configuration service so env values are never persisted.
+func LoadFile(path string) (Config, error) {
+	return load(path, false)
+}
+
+func load(path string, useEnv bool) (Config, error) {
 	cfg := Default()
 	if path == "" {
 		path = Find(DefaultDir())
@@ -114,7 +131,10 @@ func Load(path string) (Config, error) {
 			}
 		}
 	}
-	applyEnv(&cfg)
+	if useEnv {
+		applyEnv(&cfg)
+	}
+	cfg.Normalize()
 	if err := cfg.Validate(); err != nil {
 		return cfg, err
 	}
@@ -129,6 +149,7 @@ func (s *Store) Load(path string) (Config, error) {
 	if path == "" {
 		cfg := Default()
 		applyEnv(&cfg)
+		cfg.Normalize()
 		return cfg, cfg.Validate()
 	}
 	return Load(path)
@@ -136,11 +157,8 @@ func (s *Store) Load(path string) (Config, error) {
 
 // Validate checks configuration values.
 func (c Config) Validate() error {
-	if strings.TrimSpace(c.Provider) == "" {
-		return errors.New("config: provider is required")
-	}
-	if strings.TrimSpace(c.Model) == "" {
-		return errors.New("config: model is required")
+	if err := c.validateModels(); err != nil {
+		return err
 	}
 	switch c.PermissionMode {
 	case "ask", "accept-edits", "full-access":
@@ -167,6 +185,8 @@ func Docs() yconf.DocComments {
 				"Provider":       {"LLM provider identifier (default: opencode-go)."},
 				"Model":          {"Default chat model identifier."},
 				"BaseURL":        {"Provider API base URL (empty: provider default)."},
+				"DefaultModel":   {"Default model reference: provider/model[:thinking]."},
+				"Providers":      {"Configured providers keyed by name (api, base-url, auth-ref, highlighted models)."},
 				"PermissionMode": {"Tool permissions: ask, accept-edits, or full-access."},
 				"MaxTokens":      {"Maximum tokens per model response."},
 				"MaxSteps":       {"Maximum model/tool steps per run."},
@@ -192,7 +212,7 @@ func Save(path string, cfg Config, noComments bool) error {
 	if noComments {
 		docs = yconf.NoComments()
 	}
-	if err := yconf.WriteCommented(cfg, path, docs); err != nil {
+	if err := yconf.RewriteCommented(cfg, path, false, docs); err != nil {
 		return fmt.Errorf("config: write %s: %w", path, err)
 	}
 	return nil
@@ -200,7 +220,11 @@ func Save(path string, cfg Config, noComments bool) error {
 
 // SaveStore saves cfg into the store directory.
 func (s *Store) Save(path string, noComments bool) error {
-	return Save(path, Default(), noComments)
+	cfg, err := s.Load("")
+	if err != nil {
+		cfg = Default()
+	}
+	return Save(path, cfg, noComments)
 }
 
 // Migrate adds new keys to an existing config file while preserving values
@@ -260,11 +284,18 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error) {
 }
 
 func applyEnv(cfg *Config) {
+	providerChanged := false
+	modelChanged := false
 	if v := strings.TrimSpace(os.Getenv("WE_PROVIDER")); v != "" {
 		cfg.Provider = v
+		providerChanged = true
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_MODEL")); v != "" {
 		cfg.Model = v
+		modelChanged = true
+	}
+	if providerChanged || modelChanged {
+		cfg.DefaultModel = cfg.Provider + "/" + cfg.Model
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_BASE_URL")); v != "" {
 		cfg.BaseURL = v

@@ -1,0 +1,131 @@
+// File: "client.go"
+
+package llm
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/azorg/we/version"
+)
+
+// MessagesClient is the provider-neutral messages client contract.
+type MessagesClient interface {
+	// Messages performs one Messages API request.
+	Messages(ctx context.Context, req Request) (*Response, error)
+}
+
+// ProviderSpec configures one provider client created by NewClient.
+type ProviderSpec struct {
+	// API is the API identifier (canonical or alias).
+	API string
+
+	// BaseURL overrides the API base URL; empty uses the API default.
+	BaseURL string
+
+	// APIKey is the provider credential (may be empty for local providers).
+	APIKey string
+
+	// Headers are extra HTTP headers sent with each request.
+	Headers map[string]string
+
+	// SessionID is the optional provider session/routing identifier.
+	SessionID string
+
+	// HTTPClient overrides the default HTTP client (tests/timeouts).
+	HTTPClient *http.Client
+}
+
+// NewClient creates a provider adapter for spec and model.
+func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
+	api, ok := NormalizeAPI(spec.API)
+	if !ok {
+		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)
+	}
+	base := strings.TrimSpace(spec.BaseURL)
+	if base == "" {
+		base = DefaultBaseURL(api)
+	}
+	headers := cloneHeaders(spec.Headers)
+	userAgent := "we/" + version.BuildInfo()
+	switch api {
+	case APIAnthropicMessages:
+		session := spec.SessionID
+		if session == "" {
+			session = newSessionID()
+		}
+		return &AnthropicClient{
+			BaseURL:    base,
+			APIKey:     spec.APIKey,
+			Model:      model,
+			SessionID:  session,
+			UserAgent:  userAgent,
+			HTTPClient: spec.HTTPClient,
+			Headers:    headers,
+		}, nil
+	case APIOpenAICompletions:
+		return &OpenAIClient{
+			BaseURL:    base,
+			APIKey:     spec.APIKey,
+			Model:      model,
+			UserAgent:  userAgent,
+			HTTPClient: spec.HTTPClient,
+			Headers:    headers,
+		}, nil
+	case APIGoogleGenerative:
+		return &GoogleClient{
+			BaseURL:    base,
+			APIKey:     spec.APIKey,
+			Model:      model,
+			UserAgent:  userAgent,
+			HTTPClient: spec.HTTPClient,
+			Headers:    headers,
+		}, nil
+	case APIOllama:
+		return &OllamaClient{
+			BaseURL:    base,
+			APIKey:     spec.APIKey,
+			Model:      model,
+			UserAgent:  userAgent,
+			HTTPClient: spec.HTTPClient,
+			Headers:    headers,
+		}, nil
+	default:
+		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)
+	}
+}
+
+func cloneHeaders(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+func defaultHTTPClient(c *http.Client) *http.Client {
+	if c != nil {
+		return c
+	}
+	return &http.Client{Timeout: 90 * time.Second}
+}
+
+func applyHeaders(req *http.Request, headers map[string]string) {
+	for k, v := range headers {
+		if strings.TrimSpace(k) != "" {
+			req.Header.Set(k, v)
+		}
+	}
+}
+
+// ErrEmptyResponse is returned when a provider response has no usable output.
+var ErrEmptyResponse = errors.New("llm: empty provider response")
+
+// EOF: "client.go"

@@ -37,7 +37,7 @@ we <command> [options] [args...]
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
-| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--help`, `-v/--version` |
+| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--h`, `-help/--help`, `-v/--version` |
 
 `--thinking`: `off|minimal|low|medium|high|xhigh|max` (клампится по
 способностям модели). `--models`: точные ID/`provider/model`, fuzzy/
@@ -66,10 +66,30 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | `help` | справка/`--help` |
 
 Коды возврата: `0` успех; `1` ошибка выполнения/проверки; `2` ошибка
-использования/аргументов (для `--help` — 0; для `--version` — 0).
+использования/аргументов (для `-h/--h`/`-help/--help`/`help` — 0; для
+`--version` — 0).
 В `--mode json/rpc` stdout — только JSONL (`SPEC-D` §7).
 
-### 2.4. Совместимость флагов/расширений
+### 2.4. Справка CLI (два режима)
+
+- **Короткая справка:** `we -h`, `we --h`, `we <команда> -h`,
+  `we <команда> --h` — список опций в стиле пакета `flag`: имя, тип,
+  значение по умолчанию и краткое описание; без разделов описания.
+  Код возврата 0.
+- **Полная справка:** `we -help`, `we --help`, `we help`,
+  `we <команда> -help`, `we <команда> --help`, `we help <команда>` —
+  полноценный текст на английском языке: назначение, описание команд,
+  переменные окружения, все флаги с типами/умолчаниями/описанием,
+  примеры использования. Для каждой подкоманды — своя полная справка.
+  Код возврата 0.
+- Справка работает без конфигурации/сети/секретов; вывод — только
+  stdout; ошибки использования — stderr и код 2.
+- `man`-страницы `we(1)` и подкоманд поставляются на русском и
+  английском языках (`doc/man/we.1`, `doc/man/we.ru.1` или
+  эквивалентная схема RU/EN); исходники — артефакты релиза
+  (`REQ-DOC-001`, `REQ-CLI-005`).
+
+### 2.5. Совместимость флагов/расширений
 
 Расширения могут регистрировать long-флаги через манифест/API
 (`flags`); неизвестные short-флаги — ошибка. `--` завершает разбор.

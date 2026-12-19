@@ -5,6 +5,7 @@ package llm
 import (
 	"context"
 	"encoding/json"
+	"strings"
 )
 
 // Default provider settings for the OpenCode Go endpoint.
@@ -146,3 +147,76 @@ type Provider interface {
 var _ Provider = (*AnthropicClient)(nil)
 
 // EOF: "interface.go"
+
+// API identifiers supported by the built-in provider adapters.
+const (
+	// APIAnthropicMessages is the Anthropic Messages API.
+	APIAnthropicMessages = "anthropic-messages"
+	// APIOpenAICompletions is the OpenAI chat completions API.
+	APIOpenAICompletions = "openai-completions"
+	// APIGoogleGenerative is the Google Generative Language API.
+	APIGoogleGenerative = "google-generative-ai"
+	// APIOllama is the native Ollama chat API.
+	APIOllama = "ollama"
+)
+
+// SupportedAPIs returns the canonical API identifiers in stable order.
+func SupportedAPIs() []string {
+	return []string{APIAnthropicMessages, APIOpenAICompletions, APIGoogleGenerative, APIOllama}
+}
+
+// NormalizeAPI maps an API identifier or alias to its canonical form.
+func NormalizeAPI(api string) (string, bool) {
+	switch strings.ToLower(strings.TrimSpace(api)) {
+	case APIAnthropicMessages, "anthropic":
+		return APIAnthropicMessages, true
+	case APIOpenAICompletions, "openai", "openai-compatible", "openai_chat":
+		return APIOpenAICompletions, true
+	case APIGoogleGenerative, "google", "gemini", "gemini-generative-ai":
+		return APIGoogleGenerative, true
+	case APIOllama, "ollama-chat":
+		return APIOllama, true
+	default:
+		return "", false
+	}
+}
+
+// DefaultBaseURL returns the built-in API base URL for canonical api.
+func DefaultBaseURL(api string) string {
+	switch api {
+	case APIAnthropicMessages:
+		return DefaultOpenCodeGoBaseURL
+	case APIOpenAICompletions:
+		return "https://api.openai.com/v1"
+	case APIGoogleGenerative:
+		return "https://generativelanguage.googleapis.com"
+	case APIOllama:
+		return "http://localhost:11434"
+	default:
+		return ""
+	}
+}
+
+// APIRequiresKey reports whether api requires a non-empty credential.
+func APIRequiresKey(api string) bool {
+	switch api {
+	case APIAnthropicMessages, APIGoogleGenerative:
+		return true
+	default:
+		return false
+	}
+}
+
+// DefaultAPIKeyEnv returns a conventional environment variable name for api.
+func DefaultAPIKeyEnv(api string) string {
+	switch api {
+	case APIAnthropicMessages:
+		return "ANTHROPIC_API_KEY"
+	case APIOpenAICompletions:
+		return "OPENAI_API_KEY"
+	case APIGoogleGenerative:
+		return "GOOGLE_API_KEY"
+	default:
+		return ""
+	}
+}

@@ -63,6 +63,9 @@ type AnthropicClient struct {
 
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
+
+	// Headers are extra request headers (provider/model overrides).
+	Headers map[string]string
 }
 
 // NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
@@ -124,6 +127,11 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 	httpReq.Header.Set("anthropic-version", AnthropicVersion)
 	if c.SessionID != "" {
 		httpReq.Header.Set("x-opencode-session", c.SessionID)
+	}
+	for k, v := range c.Headers {
+		if strings.TrimSpace(k) != "" {
+			httpReq.Header.Set(k, v)
+		}
 	}
 	ua := c.UserAgent
 	if ua == "" {
