@@ -103,9 +103,10 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
     — симметричные операции одной схемы;
   - TUI: `/permissions` (тот же сервис: список/добавить/удалить/сброс),
     `/mode [chat|ask|accept-edits|full-access]`, `/full-access`.
-- Хранение: `~/.we/permissions.json` (0600/0700, проекты по
-  каноническому пути workspace; `once`/`session` не persist); проектный
-  `.we/permissions.*` только deny/ask; managed policy — высший приоритет.
+- Хранение: `~/.we/permissions.yaml` (JSON `permissions.json` — второй
+  вариант; 0600/0700, проекты по каноническому пути workspace;
+  `once`/`session` не persist); проектный `.we/permissions.yaml` (JSON
+  второй) только deny/ask; managed policy — высший приоритет.
 - Простой полный доступ: `--full-access`/`--yolo`/`--auto` (CLI) и
   `/full-access` (TUI) — одношаговое предоставление любых полномочий без
   ритуалов/правки конфигов; отзыв/сброс — теми же командами; факт
@@ -137,10 +138,16 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ## 4. Конфигурация и пути
 
-- Пути: `~/.we/` (config, auth, sessions, ext, history, cache/state),
-  `<project>/.we/` (config, ext, mcp), XDG-состояние/кэш при наличии.
-- Формат/поля/приоритет/миграции — `SPEC-B` §2; `REQ-CFG-001..005`.
-- Секреты: `~/.we/auth.json`/хранилище 0600 или env; в конфиге — только
+- Пути: `~/.we/` (config.yaml, auth.yaml, permissions.yaml, sessions, ext,
+  history, cache/state), `<project>/.we/` (config.yaml, permissions.yaml,
+  ext, mcp.yaml), XDG-состояние/кэш при наличии.
+- Формат: все файлы конфигурации по умолчанию YAML; JSON — второй вариант
+  (`config.json`, `auth.json`, `permissions.json`, `mcp.json` и т.п.);
+  legacy `.json` читается, новые файлы создаются в YAML (`D-26`,
+  `REQ-CFG-008`).
+- Формат/поля/приоритет/миграции — `SPEC-B` §2; `REQ-CFG-001..008`.
+- Секреты: `~/.we/auth.yaml` (JSON `auth.json` — второй вариант)/хранилище
+  0600 или env; в конфиге — только
   ссылки/имена; вывод `auth print-*` — только по явному запросу.
 
 ## 5. API РАСШИРЕНИЙ (основной раздел)
@@ -182,7 +189,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ### 5.4. MCP
 
-Конфиг `mcp.json` (global/project): stdio (`command`,`args`,`env`,`cwd`)
+Конфиг `mcp.yaml` (JSON `mcp.json` — второй вариант; global/project):
+stdio (`command`,`args`,`env`,`cwd`)
 и HTTP/SSE (`url`,`headers`, OAuth); `exposure`:
 `direct|codemode|deferred`; инструменты `mcp__<server>__<tool>`;
 `tool_search` для deferred; команды `we mcp ...`; OAuth login/logout;

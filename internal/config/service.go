@@ -339,7 +339,7 @@ type WizardOptions struct {
 }
 
 // Wizard creates or updates a provider and a model, optionally stores the
-// credential in auth.json (never in the config) and selects default-model.
+// credential in auth.yaml/auth.json (never in the config) and selects default-model.
 func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 	if strings.TrimSpace(opts.Provider) == "" {
 		return Config{}, errors.New("config: wizard: provider is required")

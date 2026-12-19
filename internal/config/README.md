@@ -11,7 +11,7 @@ Package config implements We Extend zero-config configuration and auth.
 Defaults work without any config file. YAML is the default format and JSON
 is supported through yconf; the effective configuration follows the order
 flags > env > config file > defaults. API keys are stored separately in
-~/.we/auth.json (0600), never in config files or logs.
+~/.we/auth.yaml (or auth.json, 0600), never in config files or logs.
 
 ## Index
 
@@ -68,9 +68,10 @@ flags > env > config file > defaults. API keys are stored separately in
 - [type WizardOptions](#WizardOptions)
 
 <a name="AuthPath"></a>
-## func [AuthPath](<auth.go#L20-L25>)
+## func [AuthPath](<auth.go#L27-L38>)
 
-AuthPath returns the auth file path in dir.
+AuthPath returns the existing auth file path in dir (YAML preferred, JSON
+accepted as the second format), or the default auth.yaml path.
 
 ```go
 func AuthPath(dir string) string
@@ -95,7 +96,7 @@ func DefaultPath(dir string) string
 ```
 
 <a name="DeleteAPIKey"></a>
-## func [DeleteAPIKey](<auth.go#L93-L103>)
+## func [DeleteAPIKey](<auth.go#L149-L159>)
 
 DeleteAPIKey removes stored credentials for provider.
 
@@ -122,7 +123,7 @@ func Find(dir string) string
 ```
 
 <a name="HasAPIKey"></a>
-## func [HasAPIKey](<auth.go#L106-L113>)
+## func [HasAPIKey](<auth.go#L162-L169>)
 
 HasAPIKey reports whether credentials are stored for provider.
 
@@ -131,9 +132,9 @@ func HasAPIKey(dir, provider string) (bool, error)
 ```
 
 <a name="LoadAPIKey"></a>
-## func [LoadAPIKey](<auth.go#L68-L74>)
+## func [LoadAPIKey](<auth.go#L123-L129>)
 
-LoadAPIKey returns the stored API key for provider from auth.json.
+LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
 
 ```go
 func LoadAPIKey(dir, provider string) (string, error)
@@ -197,9 +198,10 @@ func Save(path string, cfg Config, noComments bool) error
 ```
 
 <a name="SaveAPIKey"></a>
-## func [SaveAPIKey](<auth.go#L77-L90>)
+## func [SaveAPIKey](<auth.go#L133-L146>)
 
-SaveAPIKey stores a provider API key in auth.json (0600).
+SaveAPIKey stores a provider API key in the auth file (0600). New stores
+default to YAML; an existing JSON file keeps its format.
 
 ```go
 func SaveAPIKey(dir, provider, key string) error
@@ -658,7 +660,7 @@ func (s *Service) Update(fn func(*Config) error) (Config, error)
 ### func (*Service) [Wizard](<service.go#L343-L446>)
 
 Wizard creates or updates a provider and a model, optionally stores the
-credential in auth.json (never in the config) and selects default-model.
+credential in auth.yaml/auth.json (never in the config) and selects default-model.
 
 ```go
 func (s *Service) Wizard(opts WizardOptions) (Config, error)

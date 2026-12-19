@@ -10,7 +10,7 @@
 
 ## 1. Активы и границы доверия
 
-- Активы: API-ключи/токены, auth.json/секреты, конфиги и правила
+- Активы: API-ключи/токены, auth.yaml/auth.json/секреты, конфиги и правила
   агента, сессии/транскрипты, файлы workspace, целостность репозитория и
   системы, исполнение команд, целостность бинаря/расширений/пакетов,
   приватность пользователя (отсутствие телеметрии).
@@ -100,7 +100,7 @@
   правила/инструкции (`AGENTS.md`, `CLAUDE.md`, `*.rules`), hooks,
   MCP/skills/plugins/extensions, CI-конфиги (`.github/workflows`,
   `.gitlab-ci*` и аналоги), секреты (`.env`, `.env.*` кроме
-  `.env.example`, `*.pem`, `*.key`, `id_rsa*`, `auth.json`). Проверка:
+  `.env.example`, `*.pem`, `*.key`, `id_rsa*`, `auth.yaml`/`auth.json`). Проверка:
   негативные тесты symlink/escape/protected path.
 - `REQ-SEC-031 (MUST)` **Запрет повышения привилегий.** По умолчанию
   агент MUST NOT запускать `su`, `sudo`, `doas`, `pkexec`, `runas`,
@@ -200,7 +200,7 @@
   процессам-потребителям.** Агент не может записывать/расширять свои
   конфиги/правила/trust/approval-хранилище/hooks/MCP/skills/plugins/
   CI-конфиги; гранты и разрешения — только через пользовательский
-  контролируемый store (`~/.we/permissions.json`, 0600) и явные
+  контролируемый store (`~/.we/permissions.yaml` (JSON `permissions.json` — второй вариант), 0600) и явные
   команды/UI. Доверенные потребители (Git — hooks/`core.fsmonitor`/
   `diff.external`/textconv/filters/bare repo, IDE tasks/workflows,
   интерпретаторы/caches/venv, package scripts) не должны исполнять
@@ -216,11 +216,12 @@
   результаты/сообщения субагентов считаются недоверенным контентом;
   действия субагентов аудируются и видны пользователю.
 - `REQ-SEC-043 (MUST)` **Хранение и управление правами (единый
-  механизм).** `~/.we/permissions.json` (0600, каталог 0700):
-  `version`, `projects["<canonical-abs-path>"].rules[]`, `user.rules[]`;
-  `once`/`session` не persist; проектный `.we/permissions.*` (после
-  trust) только deny/ask (allow игнорируется/ошибка); managed policy —
-  высший приоритет. Единый сервис/команды: CLI `we permissions
+  механизм).** `~/.we/permissions.yaml` (JSON `permissions.json` — второй
+  вариант; 0600, каталог 0700): `version`,
+  `projects["<canonical-abs-path>"].rules[]`, `user.rules[]`;
+  `once`/`session` не persist; проектный `.we/permissions.yaml` (JSON
+  второй; после trust) только deny/ask (allow игнорируется/ошибка);
+  managed policy — высший приоритет. Единый сервис/команды: CLI `we permissions
   list|allow|deny|revoke|reset|mode` и TUI `/permissions` (просмотр,
   добавление, удаление, сброс, смена режима); выдача и отзыв используют
   одну схему/операции; `list` показывает источник (session/project/user/
@@ -292,7 +293,8 @@
   неразбираемый shell-синтаксис → deny (`AC-SEC-01`).
 - Тесты прав/подтверждений: default `chat` без approver'а → deny;
   `once`/`session`/`project`/`deny`; единый CLI/TUI сервис
-  grant/list/revoke/reset/mode; хранение `~/.we/permissions.json`
+  grant/list/revoke/reset/mode; хранение `~/.we/permissions.yaml` (JSON
+  второй вариант)
   (0600, канонический путь, проектный `.we/` только сужает);
   `--full-access`/`--yolo` one-step обход подтверждений с записью в
   сессию (`AC-SEC-02`).

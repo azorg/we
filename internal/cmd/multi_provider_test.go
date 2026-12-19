@@ -52,9 +52,12 @@ func Test_Main_ConfigWizardModelsAndCRUD(t *testing.T) {
 	if strings.Contains(string(raw), "wizard-secret") {
 		t.Errorf("API key leaked into config file:\n%s", raw)
 	}
-	info, err := os.Stat(filepath.Join(dir, "auth.json"))
+	info, err := os.Stat(config.AuthPath(dir))
 	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("auth.json info=%v err=%v", info, err)
+		t.Errorf("auth file info=%v err=%v", info, err)
+	}
+	if filepath.Base(config.AuthPath(dir)) != "auth.yaml" {
+		t.Errorf("new auth store = %s, want auth.yaml", config.AuthPath(dir))
 	}
 
 	code, out, errOut = runMainWithIO(t, "", "models")

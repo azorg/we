@@ -102,9 +102,9 @@
   `/mode`/`/full-access`. Правило: `{action/tool, resource, effect,
   scope, created}`; `list` показывает источник/эффект; выдача и отзыв
   симметричны (`allow`/`deny`/`revoke`/`reset`).
-- Хранение проектных разрешений: `~/.we/permissions.json` (0600/0700,
-  центральный пользовательский store по каноническому абсолютному пути
-  workspace); репозиторий/проектный `.we/` не расширяют права, только
+- Хранение проектных разрешений: `~/.we/permissions.yaml` (JSON
+  `permissions.json` — второй вариант; 0600/0700, центральный
+  пользовательский store по каноническому абсолютному пути workspace); репозиторий/проектный `.we/` не расширяют права, только
   сужают (deny/ask) после trust; managed policy — выше всего.
 - Режимы: `chat` (default), `ask`, `accept-edits`, `full-access`
   (алиасы `--yolo`, `--auto`; TUI `/full-access`): явный одношаговый

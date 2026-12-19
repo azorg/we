@@ -4,13 +4,14 @@ Package config implements We Extend zero-config configuration and auth.
 
 Defaults work without any config file. YAML is the default format and JSON is
 supported through yconf; the effective configuration follows the order flags >
-env > config file > defaults. API keys are stored separately in ~/.we/auth.json
-(0600), never in config files or logs.
+env > config file > defaults. API keys are stored separately in ~/.we/auth.yaml
+(or auth.json, 0600), never in config files or logs.
 
 FUNCTIONS
 
 func AuthPath(dir string) string
-    AuthPath returns the auth file path in dir.
+    AuthPath returns the existing auth file path in dir (YAML preferred,
+    JSON accepted as the second format), or the default auth.yaml path.
 
 func DefaultDir() string
     DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
@@ -31,7 +32,7 @@ func HasAPIKey(dir, provider string) (bool, error)
     HasAPIKey reports whether credentials are stored for provider.
 
 func LoadAPIKey(dir, provider string) (string, error)
-    LoadAPIKey returns the stored API key for provider from auth.json.
+    LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
 
 func Migrate(path string, backup, noComments bool) error
     Migrate adds new keys to an existing config file while preserving values and
@@ -55,7 +56,8 @@ func Save(path string, cfg Config, noComments bool) error
     Save writes cfg atomically to path (DefaultPath when empty).
 
 func SaveAPIKey(dir, provider, key string) error
-    SaveAPIKey stores a provider API key in auth.json (0600).
+    SaveAPIKey stores a provider API key in the auth file (0600). New stores
+    default to YAML; an existing JSON file keeps its format.
 
 
 TYPES
@@ -330,8 +332,9 @@ func (s *Service) Update(fn func(*Config) error) (Config, error)
     preserving YAML comments/order/unknown keys.
 
 func (s *Service) Wizard(opts WizardOptions) (Config, error)
-    Wizard creates or updates a provider and a model, optionally stores the
-    credential in auth.json (never in the config) and selects default-model.
+    Wizard creates or updates a provider and a model, optionally stores
+    the credential in auth.yaml/auth.json (never in the config) and selects
+    default-model.
 
 type Store struct {
 	// Dir is the agent directory (default ~/.we).

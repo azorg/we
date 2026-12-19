@@ -31,7 +31,7 @@
 | `REQ-PROC-010`, `REQ-QA-010` | ревью/артефакты/гейты | `doc/ai/qa`, `doc/ai/plans`, EVIDENCE |
 | `REQ-PROC-020`, `AC-PROC-020` | ревью/запись в `AGENT-LOG`/плане | отчёт/ссылка на ai-rnd |
 | `REQ-COMPAT-001`, `AC-COMPAT-001` | `make parity`, матрица SPEC-C §5 | отчёт паритета |
-| `REQ-CFG-001/002/003/005/006/007` | тесты config/yconf, `AC-CFG-01/02/03` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
+| `REQ-CFG-001/002/003/005/006/007/008` | тесты config/yconf/auth/permissions YAML/JSON, `AC-CFG-01/02/03/04` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
 | `REQ-LLM-001/010/011` | mock+smoke тесты провайдеров | протоколы |
 | `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
 | `REQ-TUI-001..003`, `AC-TUI-01` | SPEC-T матрица, PTY, снимки | `doc/ai/qa`/снимки |

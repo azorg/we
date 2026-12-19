@@ -94,3 +94,42 @@ func Test_RenderJSON(t *testing.T) {
 }
 
 // EOF: "config_test.go"
+
+func Test_AuthYAMLDefaultAndJSONSecond(t *testing.T) {
+	dir := t.TempDir()
+	if err := SaveAPIKey(dir, "p1", "key-yaml"); err != nil {
+		t.Fatalf("SaveAPIKey: %v", err)
+	}
+	yamlPath := filepath.Join(dir, "auth.yaml")
+	if _, err := os.Stat(yamlPath); err != nil {
+		t.Fatalf("default auth store not YAML: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "auth.json")); !os.IsNotExist(err) {
+		t.Errorf("unexpected auth.json created by default")
+	}
+	data, _ := os.ReadFile(yamlPath)
+	if !strings.Contains(string(data), "key-yaml") && !strings.Contains(string(data), "p1:") {
+		t.Errorf("auth.yaml content = %q", data)
+	}
+	// Legacy/explicit JSON auth file is read and keeps its format on update.
+	dir2 := t.TempDir()
+	legacy := `{"p1":{"type":"api_key","key":"key-json"}}`
+	if err := os.WriteFile(filepath.Join(dir2, "auth.json"), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if key, err := LoadAPIKey(dir2, "p1"); err != nil || key != "key-json" {
+		t.Fatalf("legacy JSON load = %q err=%v", key, err)
+	}
+	if err := SaveAPIKey(dir2, "p2", "key2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir2, "auth.json")); err != nil {
+		t.Errorf("existing auth.json format was not preserved: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir2, "auth.yaml")); !os.IsNotExist(err) {
+		t.Errorf("unexpected auth.yaml alongside existing auth.json")
+	}
+	if key, err := LoadAPIKey(dir2, "p2"); err != nil || key != "key2" {
+		t.Errorf("JSON update load = %q err=%v", key, err)
+	}
+}

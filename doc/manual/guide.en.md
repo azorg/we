@@ -1,0 +1,142 @@
+# We Extend (`we`) 0.0.1 User Guide
+
+## Installation
+
+`we` is one static binary. Install = copy `bin/we` into a directory on
+`PATH` (for example `~/.local/bin`); no installer, mandatory config files or
+external runtimes are required (zero-config).
+
+```bash
+make build
+cp bin/we ~/.local/bin/we
+we --version
+```
+
+## First run and configuration
+
+Without configuration, safe defaults apply: permission mode `chat`, provider
+`opencode-go` (requires `OPENCODE_API_KEY`), and sensitive-data masking enabled.
+
+Create configuration:
+
+```bash
+we config init                    # ~/.we/config.yaml (YAML is the default)
+we config init --format json      # JSON is the second format
+we --genconf                      # YAML template to stdout
+we config validate
+```
+
+All `we` configuration files default to YAML; JSON is supported as the
+second format (`config.json`, `auth.json`, `permissions.json`). An existing
+JSON file is read and keeps its format when updated.
+
+### Providers and models
+
+```bash
+we config provider add local --api ollama --base-url http://localhost:11434
+we config model add local llama3.1 --name "Llama 3.1" --tools
+we config model default local/llama3.1
+we models
+we models --json
+
+# Wizard (credential read from stdin, never echoed or written to config)
+echo "$OPENAI_API_KEY" | we config wizard \
+  --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
+```
+
+Model reference: `provider/model[:thinking]`. Credentials live in
+`~/.we/auth.yaml` (0600) or environment variables (`OPENCODE_API_KEY`,
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
+
+## Running tasks
+
+```bash
+we -p "explain the project structure"
+we run "run the tests and fix failures"
+we run --model local/llama3.1 --auto "clean up the code"  # --auto = full-access
+we run -c "continue the previous session"
+we run --no-session "one-off question"
+```
+
+By default permission mode is `chat`: no tool (read/write/shell/network/
+extensions) runs without explicit approval. In the interactive TUI
+(`we tui`) each action offers: once (`o`), until session end (`s`), for this
+project (`p`), deny (`d`). Non-interactive runs without an approver fail
+closed.
+
+## Permissions and security
+
+```bash
+we permissions list                 # active rules and sources
+we permissions allow read README.md
+we permissions allow bash "git status *" --scope project
+we permissions deny bash "rm -rf *"
+we permissions revoke bash "git status *"
+we permissions reset --scope project
+we permissions mode full-access     # or chat|ask|accept-edits|full-access
+```
+
+- Project grants are stored in `~/.we/permissions.yaml` (0600) keyed by the
+  canonical workspace path; project `.we/permissions.yaml` may only narrow
+  permissions (`deny`/`ask`).
+- One-step full access without editing configs: `we run --full-access` /
+  `--yolo` / `--auto` (CLI) or `/full-access` (TUI). Revoke/reset with the
+  same `we permissions` / `/permissions` commands.
+- Guardrails: no `su`/`sudo`/privilege escalation, no leaving the workspace
+  (including symlinks), no writes to protected configs/rules/hooks/Git/CI/
+  secrets, destructive (`rm -rf`, `dd`, `mkfs`, `git reset --hard`,
+  `git push --force`) and network commands denied by default; sanitized
+  child environment; time/output limits.
+- No telemetry: `we` collects and sends no analytics.
+
+## Sensitive-data masking
+
+Enabled by default (`redaction.enabled: true`): secrets/tokens/passwords,
+email, URLs, full names, SNILS, INN, usernames, absolute file paths and
+custom-tagged values are masked before sending to the LLM and restored on
+receive and before tool execution. The vault is kept locally in memory;
+sessions/logs/audit store masked text.
+
+```bash
+we redaction status
+we redaction preview "mail alice@example.com path /home/alice/project"
+we redaction off    # if it interferes (prints a warning)
+we redaction on
+```
+
+Config keys:
+
+```yaml
+redaction:
+  enabled: true
+  entities: []        # empty = all default entity types
+  allowlist: []       # values that are never masked
+  tags:               # arbitrary literals -> tag
+    "project-codename": CUSTOM
+```
+
+## TUI
+
+`we tui` (or `we` on a TTY) opens the interactive screen
+(header/transcript/editor/footer). Slash commands: `/help`, `/quit`, `/mode`,
+`/full-access`, `/model`, `/permissions`, `/redaction`. Without a TTY, line
+mode is used.
+
+## Help and man pages
+
+```bash
+we -h            # short option list (flag style)
+we --help        # full English help (description/env/flags/examples)
+we help run
+we help config provider
+man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
+```
+
+## Files
+
+- `~/.we/config.yaml` — user configuration (JSON `config.json`);
+- `~/.we/auth.yaml` — provider keys, 0600 (JSON `auth.json`);
+- `~/.we/permissions.yaml` — permission rules, 0600 (JSON `permissions.json`);
+- `~/.we/sessions/` — JSONL sessions;
+- `.we/config.yaml`, `.we/permissions.yaml` — project files (after trust,
+  narrowing only).

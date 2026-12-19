@@ -31,7 +31,7 @@ import "github.com/azorg/we/internal/perm"
   - [func (*Service) Revoke](#Service.Revoke)
 
 <a name="CanonicalWorkspace"></a>
-## func [CanonicalWorkspace](<service.go#L53-L71>)
+## func [CanonicalWorkspace](<service.go#L63-L81>)
 
 CanonicalWorkspace resolves a workspace path to a canonical absolute path
 (following symlinks where the path already exists).
@@ -41,7 +41,7 @@ func CanonicalWorkspace(path string) (string, error)
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<service.go#L20-L29>)
+## func [DefaultDir](<service.go#L22-L31>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -50,9 +50,11 @@ func DefaultDir() string
 ```
 
 <a name="StorePath"></a>
-## func [StorePath](<service.go#L32-L37>)
+## func [StorePath](<service.go#L36-L47>)
 
-StorePath returns the permission store path in dir.
+StorePath returns the permission store path in dir. Existing stores are
+reused in YAML-first order (permissions.yaml/.yml/.json); new stores
+default to YAML (permissions.yaml).
 
 ```go
 func StorePath(dir string) string
@@ -84,7 +86,7 @@ const (
 ```
 
 <a name="ParseEffect"></a>
-### func [ParseEffect](<service.go#L173-L184>)
+### func [ParseEffect](<service.go#L201-L212>)
 
 ParseEffect validates an effect string.
 
@@ -93,15 +95,15 @@ func ParseEffect(value string) (Effect, error)
 ```
 
 <a name="File"></a>
-## type [File](<service.go#L40-L44>)
+## type [File](<service.go#L50-L54>)
 
 File is the persistent permission store format.
 
 ```go
 type File struct {
-	Version  int                     `json:"version"`
-	Projects map[string]ProjectRules `json:"projects,omitempty"`
-	User     ProjectRules            `json:"user"`
+	Version  int                     `json:"version" yaml:"version"`
+	Projects map[string]ProjectRules `json:"projects,omitempty" yaml:"projects,omitempty"`
+	User     ProjectRules            `json:"user" yaml:"user"`
 }
 ```
 
@@ -113,7 +115,7 @@ ListEntry is a rule plus its effective source for CLI/TUI display.
 ```go
 type ListEntry struct {
 	Rule
-	Workspace string `json:"workspace,omitempty"`
+	Workspace string `json:"workspace,omitempty" yaml:"workspace,omitempty"`
 }
 ```
 
@@ -146,7 +148,7 @@ const (
 ```
 
 <a name="ParseMode"></a>
-### func [ParseMode](<service.go#L187-L200>)
+### func [ParseMode](<service.go#L215-L228>)
 
 ParseMode validates a permission mode string.
 
@@ -155,13 +157,13 @@ func ParseMode(value string) (Mode, error)
 ```
 
 <a name="ProjectRules"></a>
-## type [ProjectRules](<service.go#L47-L49>)
+## type [ProjectRules](<service.go#L57-L59>)
 
 ProjectRules is the rule list for a workspace or the user scope.
 
 ```go
 type ProjectRules struct {
-	Rules []Rule `json:"rules"`
+	Rules []Rule `json:"rules" yaml:"rules"`
 }
 ```
 
@@ -173,19 +175,19 @@ Rule is one permission rule.
 ```go
 type Rule struct {
 	// ID uniquely identifies a stored rule.
-	ID string `json:"id,omitempty"`
+	ID string `json:"id,omitempty" yaml:"id,omitempty"`
 	// Tool is the tool/action name (supports * and ? wildcards).
-	Tool string `json:"tool"`
+	Tool string `json:"tool" yaml:"tool"`
 	// Resource is the action resource (command, path, host; * and ? wildcards).
-	Resource string `json:"resource"`
+	Resource string `json:"resource" yaml:"resource"`
 	// Effect is allow, ask, or deny.
-	Effect Effect `json:"effect"`
+	Effect Effect `json:"effect" yaml:"effect"`
 	// Scope is the rule origin (session, project, user, or process-local).
-	Scope Scope `json:"scope,omitempty"`
+	Scope Scope `json:"scope,omitempty" yaml:"scope,omitempty"`
 	// Created is the RFC3339 timestamp when the rule was created.
-	Created string `json:"created,omitempty"`
+	Created string `json:"created,omitempty" yaml:"created,omitempty"`
 	// Source labels the effective rule origin for listings (optional).
-	Source string `json:"source,omitempty"`
+	Source string `json:"source,omitempty" yaml:"source,omitempty"`
 }
 ```
 
@@ -218,7 +220,7 @@ const (
 ```
 
 <a name="ParseScope"></a>
-### func [ParseScope](<service.go#L157-L170>)
+### func [ParseScope](<service.go#L185-L198>)
 
 ParseScope validates a scope string.
 
@@ -227,13 +229,13 @@ func ParseScope(value string) (Scope, error)
 ```
 
 <a name="Service"></a>
-## type [Service](<service.go#L74-L82>)
+## type [Service](<service.go#L84-L92>)
 
 Service manages session, project, and user permission rules.
 
 ```go
 type Service struct {
-	// Dir is the agent directory holding permissions.json.
+	// Dir is the agent directory holding the permission store (permissions.yaml, or permissions.json as the second format).
 	Dir string
 	// Workspace is the canonical absolute workspace root.
 	Workspace string
@@ -244,7 +246,7 @@ type Service struct {
 ```
 
 <a name="NewService"></a>
-### func [NewService](<service.go#L85-L94>)
+### func [NewService](<service.go#L95-L104>)
 
 NewService creates a Service for dir and workspace.
 
@@ -253,7 +255,7 @@ func NewService(dir, workspace string) (*Service, error)
 ```
 
 <a name="NewSessionService"></a>
-### func [NewSessionService](<service.go#L97-L103>)
+### func [NewSessionService](<service.go#L107-L113>)
 
 NewSessionService creates a Service with an in-memory workspace (tests).
 
@@ -262,7 +264,7 @@ func NewSessionService(workspace string) *Service
 ```
 
 <a name="Service.Decide"></a>
-### func (*Service) [Decide](<service.go#L462-L496>)
+### func (*Service) [Decide](<service.go#L507-L541>)
 
 Decide evaluates all active rules for a tool call. Deny always wins over
 ask, and ask wins over allow. A rule with scope Once is never persisted.
@@ -273,7 +275,7 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.Grant"></a>
-### func (*Service) [Grant](<service.go#L211-L265>)
+### func (*Service) [Grant](<service.go#L239-L293>)
 
 Grant adds a rule for tool/resource/effect in scope.
 
@@ -282,7 +284,7 @@ func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule
 ```
 
 <a name="Service.List"></a>
-### func (*Service) [List](<service.go#L423-L457>)
+### func (*Service) [List](<service.go#L468-L502>)
 
 List returns all effective rules for the current workspace.
 
@@ -291,7 +293,7 @@ func (s *Service) List() ([]ListEntry, error)
 ```
 
 <a name="Service.Reset"></a>
-### func (*Service) [Reset](<service.go#L353-L392>)
+### func (*Service) [Reset](<service.go#L381-L420>)
 
 Reset removes all rules in scope for the current workspace (scope empty or
 "all" resets session, project workspace entry, and user rules).
@@ -301,7 +303,7 @@ func (s *Service) Reset(scope Scope) (int, error)
 ```
 
 <a name="Service.Revoke"></a>
-### func (*Service) [Revoke](<service.go#L269-L349>)
+### func (*Service) [Revoke](<service.go#L297-L377>)
 
 Revoke removes rules matching id or tool/resource across the given scope
 (empty scope searches all scopes). It returns the number removed.

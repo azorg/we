@@ -1,15 +1,18 @@
 # We Extend (`we`)
 
-A lightweight local AI coding agent in Go, inspired by pi: a single static
-binary, simple YAML/JSON configuration, familiar commands, extensions
-(prompt/MCP/skill, Go, Lua, Python), cloud and local LLMs, CLI and TUI with
-parity, and RU/EN documentation.
+A lightweight local AI coding agent in Go, inspired by pi: one static binary
+(`CGO_ENABLED=0`), YAML configuration by default (JSON is the second
+format), cloud and local LLMs, tools with permissions and guardrails,
+sensitive-data masking, CLI and TUI, extensions (prompt/MCP/skill, Go, Lua,
+Python — by stages), and RU/EN documentation.
 
 - Concept: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
+- Specification: [`doc/SPEC/README.md`](doc/SPEC/README.md)
+- Guide: [`doc/manual/guide.en.md`](doc/manual/guide.en.md)
+- Man pages: [`doc/man/we.1`](doc/man/we.1), [`doc/man/we.ru.1`](doc/man/we.ru.1)
+- State: [`doc/ai/STATE.md`](doc/ai/STATE.md)
 - Agent rules: [`AGENTS.md`](AGENTS.md)
 - Coding standard: [`CODING-STANDARD.md`](CODING-STANDARD.md)
-- Specification: [`doc/SPEC/README.md`](doc/SPEC/README.md) (core is the next step)
-- State: [`doc/ai/STATE.md`](doc/ai/STATE.md)
 - Русский: [`README.md`](README.md)
 - License: [`LICENSE`](LICENSE) (MIT)
 
@@ -17,19 +20,51 @@ parity, and RU/EN documentation.
 mission is to feed generalized lessons and improvements back into
 `ai-rnd` as separate changes/reports.
 
-## Stage
+## Features (0.0.1, current state)
 
-Scaffold and IDEA version `0.0.1` (product version `we` from `VERSION.txt`,
-not `ai-rnd`). Version `0.0.1` stays until the first working build suitable
-for operation; after that `we` is developed using `we` itself (self-hosting).
-The normative SPEC and Go code are the next steps; until then `make check`
-validates the scaffold, links, version and the IDEA.pdf fingerprint.
+- Providers: Anthropic Messages (including OpenCode Go), OpenAI-compatible
+  (cloud/local), Google Generative AI, Ollama; arbitrary providers/models in
+  configuration (`providers`/`default-model`, `provider/model[:thinking]`).
+- Security: default `chat` mode (nothing runs without explicit approval),
+  once/session/project/deny approvals, unified `we permissions`, workspace/
+  secret/protected-path confinement, su/sudo/destructive/network command
+  guards, sanitized environment, one-step full access `--full-access`/
+  `--yolo`, no telemetry.
+- Sensitive-data masking (enabled by default): secrets, tokens, passwords,
+  email, URLs, full names, SNILS, INN, usernames, absolute paths and custom
+  tags — reversible at the LLM boundary; `we redaction`.
+- Configuration: YAML by default (`~/.we/config.yaml`, `auth.yaml`,
+  `permissions.yaml`), JSON as the second format; `we config ...`,
+  `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`.
+- CLI/TUI: `we run`/`-p`, `we models`, `we permissions`, `we redaction`,
+  `we auth`, `we tui`; help `-h`/`--h` and `-help`/`--help`/`help`; RU/EN man
+  pages.
+- Sessions: JSONL (`--session`, `-c/--continue`, `--no-session`).
 
-## Commands
+## Install and quick start
+
+Install = copy the static `bin/we` binary into a directory on `PATH`
+(zero-config). Example:
+
+```bash
+make build
+cp bin/we ~/.local/bin/we
+we --help
+we config wizard --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we run "explain the project structure"
+we tui
+```
+
+Provider keys live in `~/.we/auth.yaml` (0600) or environment variables;
+they are never written to the configuration file.
+
+## Development
 
 ```bash
 make brief       # state summary
-make check       # scaffold checks (L0/L1)
+make check       # L0/L1 checks (scripts/scaffold/man/go/idea-check)
+make build       # bin/we (CGO_ENABLED=0)
+make test        # go test ./...
+make docs        # release TXT/ODT/PDF + RU/EN man pages
 make idea-pdf    # IDEA.md -> IDEA.pdf
-make hooks       # commit format git hooks
 ```

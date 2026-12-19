@@ -48,25 +48,25 @@ const (
 // Rule is one permission rule.
 type Rule struct {
 	// ID uniquely identifies a stored rule.
-	ID string `json:"id,omitempty"`
+	ID string `json:"id,omitempty" yaml:"id,omitempty"`
 	// Tool is the tool/action name (supports * and ? wildcards).
-	Tool string `json:"tool"`
+	Tool string `json:"tool" yaml:"tool"`
 	// Resource is the action resource (command, path, host; * and ? wildcards).
-	Resource string `json:"resource"`
+	Resource string `json:"resource" yaml:"resource"`
 	// Effect is allow, ask, or deny.
-	Effect Effect `json:"effect"`
+	Effect Effect `json:"effect" yaml:"effect"`
 	// Scope is the rule origin (session, project, user, or process-local).
-	Scope Scope `json:"scope,omitempty"`
+	Scope Scope `json:"scope,omitempty" yaml:"scope,omitempty"`
 	// Created is the RFC3339 timestamp when the rule was created.
-	Created string `json:"created,omitempty"`
+	Created string `json:"created,omitempty" yaml:"created,omitempty"`
 	// Source labels the effective rule origin for listings (optional).
-	Source string `json:"source,omitempty"`
+	Source string `json:"source,omitempty" yaml:"source,omitempty"`
 }
 
 // ListEntry is a rule plus its effective source for CLI/TUI display.
 type ListEntry struct {
 	Rule
-	Workspace string `json:"workspace,omitempty"`
+	Workspace string `json:"workspace,omitempty" yaml:"workspace,omitempty"`
 }
 
 // EOF: "interface.go"

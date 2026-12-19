@@ -141,6 +141,13 @@
   `/redaction`, подтверждения once/session/project/deny, `we tui` =
   no-args на TTY; `we redaction status|preview|on|off`; тесты PASS.
 
+- YAML по умолчанию для всех файлов конфигурации (`D-26`, план 0007):
+  `config.yaml`, `auth.yaml`, `permissions.yaml`, проектные `.we/*.yaml`,
+  а также специфицированные `mcp.yaml`/`trust.yaml`/`keybindings.yaml`;
+  JSON (`config.json`, `auth.json`, `permissions.json`, ...) — второй
+  вариант/legacy с сохранением формата; код и тесты auth/permissions;
+  `pkg/EXTERNAL.md` обновлён.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

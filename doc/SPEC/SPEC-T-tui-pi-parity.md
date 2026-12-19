@@ -109,7 +109,8 @@ we-команд расширений без изменения pi-поведен
   labeledOnly/all/cycle).
 - scoped-models: `Ctrl+A` — включить все; `Ctrl+X` — очистить;
   `Ctrl+P` — провайдер; `Alt+Up/Down` — порядок.
-- Регистрация/переназначение: `keybindings.json` (ID действий,
+- Регистрация/переназначение: `keybindings.yaml` (JSON `keybindings.json`
+  — второй вариант/импорт pi-совместимого формата; ID действий,
   модификаторы `ctrl/shift/alt/super`, `[]` — отключить), `/reload`,
   `/hotkeys`.
 

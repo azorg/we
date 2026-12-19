@@ -9,23 +9,56 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	yaml "github.com/goccy/go-yaml"
 )
 
 type authEntry struct {
-	Type string `json:"type"`
-	Key  string `json:"key"`
+	Type string `json:"type" yaml:"type"`
+	Key  string `json:"key" yaml:"key"`
 }
 
-// AuthPath returns the auth file path in dir.
+func authCandidateNames() []string {
+	return []string{"auth.yaml", "auth.yml", "auth.json"}
+}
+
+// AuthPath returns the existing auth file path in dir (YAML preferred, JSON
+// accepted as the second format), or the default auth.yaml path.
 func AuthPath(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	return filepath.Join(dir, "auth.json")
+	for _, name := range authCandidateNames() {
+		path := filepath.Join(dir, name)
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return path
+		}
+	}
+	return filepath.Join(dir, "auth.yaml")
+}
+
+func findAuthPath(dir string) string {
+	if strings.TrimSpace(dir) == "" {
+		dir = DefaultDir()
+	}
+	for _, name := range authCandidateNames() {
+		path := filepath.Join(dir, name)
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return path
+		}
+	}
+	return ""
+}
+
+func isJSONFile(path string) bool {
+	return strings.HasSuffix(strings.ToLower(path), ".json")
 }
 
 func readAuth(dir string) (map[string]authEntry, error) {
-	path := AuthPath(dir)
+	path := findAuthPath(dir)
+	if path == "" {
+		return map[string]authEntry{}, nil
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -33,9 +66,15 @@ func readAuth(dir string) (map[string]authEntry, error) {
 		}
 		return nil, err
 	}
-	var entries map[string]authEntry
-	if err := json.Unmarshal(data, &entries); err != nil {
-		return nil, fmt.Errorf("auth: decode %s: %w", path, err)
+	entries := map[string]authEntry{}
+	if isJSONFile(path) {
+		if err := json.Unmarshal(data, &entries); err != nil {
+			return nil, fmt.Errorf("auth: decode %s: %w", path, err)
+		}
+	} else {
+		if err := yaml.Unmarshal(data, &entries); err != nil {
+			return nil, fmt.Errorf("auth: decode %s: %w", path, err)
+		}
 	}
 	if entries == nil {
 		entries = map[string]authEntry{}
@@ -47,14 +86,30 @@ func writeAuth(dir string, entries map[string]authEntry) error {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(entries, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
 	path := AuthPath(dir)
+	var data []byte
+	var err error
+	if isJSONFile(path) {
+		data, err = json.MarshalIndent(entries, "", "  ")
+		if err != nil {
+			return err
+		}
+		data = append(data, '\n')
+	} else {
+		data, err = yaml.Marshal(entries)
+		if err != nil {
+			return err
+		}
+		if len(data) == 0 || data[len(data)-1] != '\n' {
+			data = append(data, '\n')
+		}
+	}
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		_ = os.Remove(tmp)
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
@@ -64,7 +119,7 @@ func writeAuth(dir string, entries map[string]authEntry) error {
 	return nil
 }
 
-// LoadAPIKey returns the stored API key for provider from auth.json.
+// LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
 func LoadAPIKey(dir, provider string) (string, error) {
 	entries, err := readAuth(dir)
 	if err != nil {
@@ -73,7 +128,8 @@ func LoadAPIKey(dir, provider string) (string, error) {
 	return entries[provider].Key, nil
 }
 
-// SaveAPIKey stores a provider API key in auth.json (0600).
+// SaveAPIKey stores a provider API key in the auth file (0600). New stores
+// default to YAML; an existing JSON file keeps its format.
 func SaveAPIKey(dir, provider, key string) error {
 	if strings.TrimSpace(provider) == "" {
 		return errors.New("auth: provider is required")

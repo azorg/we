@@ -184,7 +184,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "name", Type: "string", Desc: "provider name (positional for add/edit/remove)"},
 				{Name: "api", Type: "string", Desc: "API type: anthropic-messages, openai-completions, google-generative-ai, ollama"},
 				{Name: "base-url", Type: "string", Desc: "provider API base URL"},
-				{Name: "auth-ref", Type: "string", Desc: "auth.json credential entry name"},
+				{Name: "auth-ref", Type: "string", Desc: "auth.yaml/auth.json credential entry name"},
 				{Name: "api-key-env", Type: "string", Desc: "credential environment variable name"},
 				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
 				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
@@ -240,13 +240,13 @@ func helpSpecs() map[string]helpSpec {
 		"config wizard": {
 			Usage:       "we config wizard --provider NAME --model ID [options]",
 			Summary:     "Configure a provider, model and optional credential in one step",
-			Description: "Creates or updates a provider and model, optionally stores the credential from stdin in auth.json (0600, never echoed and never written to the config file) and optionally selects default-model.",
+			Description: "Creates or updates a provider and model, optionally stores the credential from stdin in auth.yaml (0600, never echoed and never written to the config file) and optionally selects default-model.",
 			Env:         globalEnv,
 			Flags: []helpFlag{
 				{Name: "provider", Type: "string", Desc: "provider name (also positional)"},
 				{Name: "api", Type: "string", Default: "anthropic-messages", Desc: "API type for a new provider"},
 				{Name: "base-url", Type: "string", Desc: "provider API base URL"},
-				{Name: "auth-ref", Type: "string", Desc: "auth.json credential entry name"},
+				{Name: "auth-ref", Type: "string", Desc: "auth.yaml/auth.json credential entry name"},
 				{Name: "api-key-env", Type: "string", Desc: "credential environment variable name"},
 				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
 				{Name: "model", Type: "string", Desc: "model identifier (also positional)"},
@@ -287,7 +287,7 @@ func helpSpecs() map[string]helpSpec {
 		"auth": {
 			Usage:       "we auth <status|set|logout> [options]",
 			Summary:     "Manage provider credentials",
-			Description: "Stores and checks provider API keys in ~/.we/auth.json (0600). Environment variables are preferred for automation; stdin avoids exposing secrets in argv.",
+			Description: "Stores and checks provider API keys in ~/.we/auth.yaml (JSON auth.json is the second format), mode 0600. Environment variables are preferred for automation; stdin avoids exposing secrets in argv.",
 			Commands: [][2]string{
 				{"status", "show env/stored credential presence"},
 				{"set", "store an API key (prefer --api-key-stdin)"},
@@ -355,7 +355,7 @@ func helpSpecs() map[string]helpSpec {
 		"permissions": {
 			Usage:       "we permissions <list|allow|deny|revoke|reset|mode> [options]",
 			Summary:     "View and manage permission rules and the default mode",
-			Description: "Single service for permission grants and revocations used by the CLI and TUI. Rules are stored by scope: session (memory), project (central ~/.we/permissions.json keyed by canonical workspace path), user (global). Project files may only narrow permissions (deny/ask).",
+			Description: "Single service for permission grants and revocations used by the CLI and TUI. Rules are stored by scope: session (memory), project (central ~/.we/permissions.yaml (JSON second format) keyed by canonical workspace path), user (global). Project files may only narrow permissions (deny/ask).",
 			Commands: [][2]string{
 				{"list", "list effective rules with source and workspace"},
 				{"allow", "add an allow rule for tool [resource]"},

@@ -4,6 +4,19 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Директива Автора «все файлы конфигурации по умолчанию YAML, JSON —
+  второй вариант» закреплена в `D-26`, `REQ-CFG-001/002/008`,
+  `AC-CFG-01/04`, `SPEC-B` §2.0a, `SPEC-C/D/F/O/T/H` (план 0007).
+  Реализовано: `internal/config/auth.go` — `~/.we/auth.yaml` по умолчанию
+  (JSON `auth.json` второй/legacy, сохраняет формат), `internal/perm` —
+  `~/.we/permissions.yaml`/`.we/permissions.yaml` по умолчанию (JSON
+  второй/legacy), guard защищает новые имена, `goccy/go-yaml` —
+  прямой модуль в `pkg/EXTERNAL.md`; тесты YAML/JSON/legacy/project
+  narrowing; справка/man/README обновлены. `make check` PASS; коммит
+  локальный (D-07/D-10).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Первый вертикальный срез TUI (`WE-0007`, план 0006): `internal/tui`
   (raw-режим на stdlib/Linux termios без новых зависимостей + line-режим
   для не-TTY/тестов), заголовок/транскрипт/редактор/футер, slash-команды

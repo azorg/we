@@ -11,7 +11,9 @@ func DefaultDir() string
     DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
 func StorePath(dir string) string
-    StorePath returns the permission store path in dir.
+    StorePath returns the permission store path in dir. Existing stores are
+    reused in YAML-first order (permissions.yaml/.yml/.json); new stores default
+    to YAML (permissions.yaml).
 
 
 TYPES
@@ -33,15 +35,15 @@ func ParseEffect(value string) (Effect, error)
     ParseEffect validates an effect string.
 
 type File struct {
-	Version  int                     `json:"version"`
-	Projects map[string]ProjectRules `json:"projects,omitempty"`
-	User     ProjectRules            `json:"user"`
+	Version  int                     `json:"version" yaml:"version"`
+	Projects map[string]ProjectRules `json:"projects,omitempty" yaml:"projects,omitempty"`
+	User     ProjectRules            `json:"user" yaml:"user"`
 }
     File is the persistent permission store format.
 
 type ListEntry struct {
 	Rule
-	Workspace string `json:"workspace,omitempty"`
+	Workspace string `json:"workspace,omitempty" yaml:"workspace,omitempty"`
 }
     ListEntry is a rule plus its effective source for CLI/TUI display.
 
@@ -64,25 +66,25 @@ func ParseMode(value string) (Mode, error)
     ParseMode validates a permission mode string.
 
 type ProjectRules struct {
-	Rules []Rule `json:"rules"`
+	Rules []Rule `json:"rules" yaml:"rules"`
 }
     ProjectRules is the rule list for a workspace or the user scope.
 
 type Rule struct {
 	// ID uniquely identifies a stored rule.
-	ID string `json:"id,omitempty"`
+	ID string `json:"id,omitempty" yaml:"id,omitempty"`
 	// Tool is the tool/action name (supports * and ? wildcards).
-	Tool string `json:"tool"`
+	Tool string `json:"tool" yaml:"tool"`
 	// Resource is the action resource (command, path, host; * and ? wildcards).
-	Resource string `json:"resource"`
+	Resource string `json:"resource" yaml:"resource"`
 	// Effect is allow, ask, or deny.
-	Effect Effect `json:"effect"`
+	Effect Effect `json:"effect" yaml:"effect"`
 	// Scope is the rule origin (session, project, user, or process-local).
-	Scope Scope `json:"scope,omitempty"`
+	Scope Scope `json:"scope,omitempty" yaml:"scope,omitempty"`
 	// Created is the RFC3339 timestamp when the rule was created.
-	Created string `json:"created,omitempty"`
+	Created string `json:"created,omitempty" yaml:"created,omitempty"`
 	// Source labels the effective rule origin for listings (optional).
-	Source string `json:"source,omitempty"`
+	Source string `json:"source,omitempty" yaml:"source,omitempty"`
 }
     Rule is one permission rule.
 
@@ -105,7 +107,7 @@ func ParseScope(value string) (Scope, error)
     ParseScope validates a scope string.
 
 type Service struct {
-	// Dir is the agent directory holding permissions.json.
+	// Dir is the agent directory holding the permission store (permissions.yaml, or permissions.json as the second format).
 	Dir string
 	// Workspace is the canonical absolute workspace root.
 	Workspace string

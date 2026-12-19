@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	yaml "github.com/goccy/go-yaml"
 )
 
 // DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
@@ -28,24 +30,32 @@ func DefaultDir() string {
 	return filepath.Join(home, ".we")
 }
 
-// StorePath returns the permission store path in dir.
+// StorePath returns the permission store path in dir. Existing stores are
+// reused in YAML-first order (permissions.yaml/.yml/.json); new stores
+// default to YAML (permissions.yaml).
 func StorePath(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	return filepath.Join(dir, "permissions.json")
+	for _, name := range []string{"permissions.yaml", "permissions.yml", "permissions.json"} {
+		path := filepath.Join(dir, name)
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return path
+		}
+	}
+	return filepath.Join(dir, "permissions.yaml")
 }
 
 // File is the persistent permission store format.
 type File struct {
-	Version  int                     `json:"version"`
-	Projects map[string]ProjectRules `json:"projects,omitempty"`
-	User     ProjectRules            `json:"user"`
+	Version  int                     `json:"version" yaml:"version"`
+	Projects map[string]ProjectRules `json:"projects,omitempty" yaml:"projects,omitempty"`
+	User     ProjectRules            `json:"user" yaml:"user"`
 }
 
 // ProjectRules is the rule list for a workspace or the user scope.
 type ProjectRules struct {
-	Rules []Rule `json:"rules"`
+	Rules []Rule `json:"rules" yaml:"rules"`
 }
 
 // CanonicalWorkspace resolves a workspace path to a canonical absolute path
@@ -72,7 +82,7 @@ func CanonicalWorkspace(path string) (string, error) {
 
 // Service manages session, project, and user permission rules.
 type Service struct {
-	// Dir is the agent directory holding permissions.json.
+	// Dir is the agent directory holding the permission store (permissions.yaml, or permissions.json as the second format).
 	Dir string
 	// Workspace is the canonical absolute workspace root.
 	Workspace string
@@ -112,8 +122,14 @@ func (s *Service) loadFile() (File, error) {
 		return File{}, fmt.Errorf("perm: read %s: %w", path, err)
 	}
 	var f File
-	if err := json.Unmarshal(data, &f); err != nil {
-		return File{}, fmt.Errorf("perm: decode %s: %w", path, err)
+	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		if err := json.Unmarshal(data, &f); err != nil {
+			return File{}, fmt.Errorf("perm: decode %s: %w", path, err)
+		}
+	} else {
+		if err := yaml.Unmarshal(data, &f); err != nil {
+			return File{}, fmt.Errorf("perm: decode %s: %w", path, err)
+		}
 	}
 	if f.Version == 0 {
 		f.Version = 1
@@ -133,11 +149,23 @@ func (s *Service) saveFile(f File) error {
 	if f.Projects == nil {
 		f.Projects = map[string]ProjectRules{}
 	}
-	data, err := json.MarshalIndent(f, "", "  ")
-	if err != nil {
-		return err
+	var data []byte
+	var err error
+	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		data, err = json.MarshalIndent(f, "", "  ")
+		if err != nil {
+			return err
+		}
+		data = append(data, '\n')
+	} else {
+		data, err = yaml.Marshal(f)
+		if err != nil {
+			return err
+		}
+		if len(data) == 0 || data[len(data)-1] != '\n' {
+			data = append(data, '\n')
+		}
 	}
-	data = append(data, '\n')
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
 		return err
@@ -391,19 +419,36 @@ func (s *Service) Reset(scope Scope) (int, error) {
 	return removed, nil
 }
 
-// loadProjectLocal loads .we/permissions.json in the workspace, accepting
-// only deny/ask rules (project files may narrow, never widen).
+// loadProjectLocal loads .we/permissions.yaml (or .json as the second format)
+// in the workspace, accepting only deny/ask rules (project files may narrow,
+// never widen).
 func (s *Service) loadProjectLocal() []Rule {
-	path := filepath.Join(s.Workspace, ".we", "permissions.json")
+	var path string
+	for _, name := range []string{"permissions.yaml", "permissions.yml", "permissions.json"} {
+		cand := filepath.Join(s.Workspace, ".we", name)
+		if info, err := os.Stat(cand); err == nil && !info.IsDir() {
+			path = cand
+			break
+		}
+	}
+	if path == "" {
+		return nil
+	}
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil
 	}
 	var doc struct {
-		Rules []Rule `json:"rules"`
+		Rules []Rule `json:"rules" yaml:"rules"`
 	}
-	if err := json.Unmarshal(data, &doc); err != nil {
-		return nil
+	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		if err := json.Unmarshal(data, &doc); err != nil {
+			return nil
+		}
+	} else {
+		if err := yaml.Unmarshal(data, &doc); err != nil {
+			return nil
+		}
 	}
 	var out []Rule
 	for _, r := range doc.Rules {

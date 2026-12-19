@@ -207,9 +207,12 @@ func Test_ServiceProviderModelOperationsAndCredential(t *testing.T) {
 	if !strings.Contains(string(raw), "# ") {
 		t.Errorf("config comments missing")
 	}
-	info, err := os.Stat(filepath.Join(dir, "auth.json"))
+	info, err := os.Stat(AuthPath(dir))
 	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("auth.json mode = %v err=%v", info.Mode().Perm(), err)
+		t.Errorf("auth file (%s) mode = %v err=%v", AuthPath(dir), info.Mode().Perm(), err)
+	}
+	if filepath.Base(AuthPath(dir)) != "auth.yaml" {
+		t.Errorf("new auth store should default to YAML, got %s", AuthPath(dir))
 	}
 	if key, err := LoadAPIKey(dir, "local"); err != nil || key != "sekret-key" {
 		t.Errorf("stored key = %q err=%v", key, err)

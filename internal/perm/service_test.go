@@ -3,8 +3,10 @@
 package perm
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -71,7 +73,7 @@ func Test_ServiceGrantListRevokeResetAndPrecedence(t *testing.T) {
 	if err != nil || removed != 1 {
 		t.Errorf("revoke by tool/resource removed=%d err=%v", removed, err)
 	}
-	if eff, _, matched := svc2.Decide("bash", "git status"); matched {
+	if eff, _, matched := svc2.Decide("bash", "git status --short"); matched {
 		t.Errorf("expected no rule after revoke, got %s", eff)
 	}
 	// Reset project only removes workspace rules, keeps user.
@@ -114,7 +116,10 @@ func Test_ServiceStoragePermissionsAndCanonicalWorkspace(t *testing.T) {
 	}
 	info, err := os.Stat(StorePath(dir))
 	if err != nil || info.Mode().Perm() != 0o600 {
-		t.Errorf("permissions.json mode=%v err=%v", info.Mode().Perm(), err)
+		t.Errorf("permissions store mode=%v err=%v", info.Mode().Perm(), err)
+	}
+	if filepath.Base(StorePath(dir)) != "permissions.yaml" {
+		t.Errorf("new permissions store = %s, want permissions.yaml", StorePath(dir))
 	}
 	// Access through the canonical path sees the same project rules.
 	canon, _ := CanonicalWorkspace(ws)
@@ -164,3 +169,69 @@ func Test_ParseHelpers(t *testing.T) {
 }
 
 // EOF: "service_test.go"
+
+func Test_StoreYAMLDefaultAndJSONSecond(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	svc, _ := NewService(dir, ws)
+	if _, err := svc.Grant(Project, "read", "README.md", Allow); err != nil {
+		t.Fatal(err)
+	}
+	path := StorePath(dir)
+	if filepath.Base(path) != "permissions.yaml" {
+		t.Fatalf("default store = %s, want permissions.yaml", path)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "version: 1") || !strings.Contains(text, "rules:") {
+		t.Errorf("permissions.yaml content:\n%s", text)
+	}
+	// Legacy JSON store is read and keeps its format when updated.
+	dir2 := t.TempDir()
+	ws2 := t.TempDir()
+	canon, _ := CanonicalWorkspace(ws2)
+	legacy := `{"version":1,"projects":{` + quoteJSON(canon) + `:{"rules":[{"id":"r-1","tool":"bash","resource":"git status *","effect":"allow"}]}}}`
+	if err := os.WriteFile(filepath.Join(dir2, "permissions.json"), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	svc2, _ := NewService(dir2, ws2)
+	if eff, _, matched := svc2.Decide("bash", "git status --short"); !matched || eff != Allow {
+		t.Fatalf("legacy JSON rule decide = %q matched=%v", eff, matched)
+	}
+	if _, err := svc2.Grant(Project, "read", "README.md", Allow); err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Base(StorePath(dir2)) != "permissions.json" {
+		t.Errorf("existing JSON store should be preserved, got %s", StorePath(dir2))
+	}
+	if _, err := os.Stat(filepath.Join(dir2, "permissions.yaml")); !os.IsNotExist(err) {
+		t.Errorf("unexpected permissions.yaml next to existing JSON store")
+	}
+}
+
+func quoteJSON(s string) string {
+	b, _ := json.Marshal(s)
+	return string(b)
+}
+
+func Test_ProjectLocalYAMLDefault(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(ws, ".we"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	yamlData := "rules:\n  - tool: bash\n    resource: \"rm *\"\n    effect: deny\n  - tool: bash\n    resource: \"*\"\n    effect: allow\n"
+	if err := os.WriteFile(filepath.Join(ws, ".we", "permissions.yaml"), []byte(yamlData), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := NewService(dir, ws)
+	if eff, _, matched := svc.Decide("bash", "rm file"); !matched || eff != Deny {
+		t.Errorf("project YAML deny = %q matched=%v", eff, matched)
+	}
+	if _, _, matched := svc.Decide("bash", "echo hi"); matched {
+		t.Errorf("project YAML allow rule was not ignored")
+	}
+}

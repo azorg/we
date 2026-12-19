@@ -12,7 +12,8 @@
 | AC | Критерий | Метод/артефакт |
 |---|---|---|
 | `AC-ZERO-001` | Установка = копирование `we` в PATH; на пустом HOME работают `--help/--version`, `we -p`, TUI (без конфигов) | чистая среда/лог/протокол |
-| `AC-CFG-01` | YAML/JSON конфиг: precedence, валидация, `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, сохранение комментариев/ключей (yconf), атомарность | тесты + протокол CLI |
+| `AC-CFG-01` | YAML по умолчанию для всех файлов конфигурации (config/auth/permissions/mcp/trust/keybindings), JSON — второй вариант (чтение/запись/legacy); precedence, валидация, `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, сохранение комментариев/ключей (yconf), атомарность | тесты + протокол CLI |
+| `AC-CFG-04` | YAML↔JSON round-trip для config/auth/permissions (включая legacy `.json` и проектный `.we/permissions.yaml`); новые файлы создаются в YAML, существующий JSON сохраняет формат | тесты/протокол |
 | `AC-CFG-02` | TUI-мастер на пустом конфиге подключает облачного и локального провайдера, сохраняет валидный конфиг, секреты не в логах | PTY-сценарий/лог |
 | `AC-CFG-03` | Конфигурация с ≥4 API и ≥16 моделями; CLI-операции и TUI-мастер эквивалентны (round-trip), default-model/ссылки `provider/model[:thinking]` работают | тесты/протокол CLI↔TUI |
 | `AC-CLI-01` | Поверхность CLI/опций из `SPEC-D` §2 парсится и работает (включая `--`, `@files`, stdin, режимы text/json/rpc, коды 0/1/2) | табличные/интеграционные тесты |
@@ -24,7 +25,7 @@
 | `AC-COMPAT-001` | Матрица базовых функций/команд/расширений vs pi/opencode: 0 необъяснённых расхождений | `make parity`/отчёт |
 | `AC-AGENT-01` | Субагент без явной модели использует текущую/родительскую, с явной `model` — заданную (в т.ч. другой API/провайдер); модель фиксируется в логе/сессии | тесты/протокол оркестрации |
 | `AC-SEC-01` | Guardrails: `su`/`sudo`/`doas`/`pkexec`, деструктивные команды (`rm -rf ~/..`, `dd`/`mkfs`, `git reset --hard`/`push --force`), выход за workspace/symlink, защищённые/секретные пути, сеть/env-секреты, неразбираемый shell-синтаксис → запрет/подтверждение; тесты негативные | unit/integration тесты guard, отчёт |
-| `AC-SEC-02` | Default `chat` без approver'а → deny; подтверждения `once`/`session`/`project`/`deny`; единый механизм `we permissions` и TUI `/permissions` (просмотр/выдача/отзыв/сброс/режим), хранение `~/.we/permissions.json` (0600, канонический путь, проектный `.we/` только сужает); `--full-access`/`--yolo` one-step даёт любые полномочия с предупреждением/записью | тесты/round-trip, протокол CLI↔TUI |
+| `AC-SEC-02` | Default `chat` без approver'а → deny; подтверждения `once`/`session`/`project`/`deny`; единый механизм `we permissions` и TUI `/permissions` (просмотр/выдача/отзыв/сброс/режим), хранение `~/.we/permissions.yaml` (JSON второй вариант; 0600, канонический путь, проектный `.we/` только сужает); `--full-access`/`--yolo` one-step даёт любые полномочия с предупреждением/записью | тесты/round-trip, протокол CLI↔TUI |
 | `AC-SEC-03` | Маскирование/демаскирование по умолчанию: секреты/токены/пароли, email, URL, ФИО, СНИЛС/ИНН, username, абсолютные пути и пользовательские теги маскируются в исходящем запросе к LLM (вкл. system/историю/tool results/args) и восстанавливаются в ответе/перед tool calls; vault не утекает в сессии/логи/экспорт; allowlist/отключение работают | unit/core тесты, preview, отчёт |
 | `AC-BUILD-002` | Версия `0.0.1` во всех артефактах; `make check` PASS (включая `idea-check`) | вывод check |
 | `AC-OBS-01` | `--version` (версия+хеш), `we doctor`/логи без секретов, понятные ошибки | тесты/лог |

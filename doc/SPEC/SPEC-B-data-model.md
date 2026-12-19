@@ -18,6 +18,23 @@
 
 ## 2. Конфигурация (YAML по умолчанию, JSON поддерживается)
 
+2.0a. **Формат файлов конфигурации (`D-26`):** все конфигурационные и
+policy/credential-файлы `we` по умолчанию — **YAML**; JSON — второй
+вариант (явный `.json` путь/формат или существующий legacy-файл).
+- `~/.we/config.yaml` (JSON `config.json`), проект `.we/config.yaml`
+  (JSON `config.json`);
+- `~/.we/auth.yaml` (JSON `auth.json`; 0600);
+- `~/.we/permissions.yaml` + проектный `.we/permissions.yaml` (JSON
+  `permissions.json`; 0600);
+- MCP: `mcp.yaml` (JSON `mcp.json`; global/project);
+- trust: `~/.we/trust.yaml` (JSON `trust.json`);
+- keybindings: `keybindings.yaml` (JSON `keybindings.json`, в т.ч. импорт
+  pi-совместимого JSON).
+Правило: новые файлы создаются в YAML; существующий YAML/JSON сохраняет
+свой формат при обновлении (JSON остаётся поддержанным вторым вариантом);
+legacy `.json` читается; писатель по умолчанию — YAML. Данные (сессии —
+JSONL) не являются конфигурацией.
+
 2.0. **Zero-config (D-18):** отсутствие конфиг-файлов — нормальное
 состояние: используются умолчания (+env/флаги). Создание файла — явная
 процедура через `we` (`--genconf[-yaml|-json][=FILE]`, `--mkconf`);
@@ -28,8 +45,9 @@ TUI-мастер — те же операции. Каталоги `~/.we`/`.we` 
 необходимости записи.
 
 
-Файлы: `~/.we/config.yaml` (или `.json`), `<project>/.we/config.yaml`,
-`~/.we/auth.*` (0600). Приоритет: flags > env (`WE_*`) > project > user >
+Файлы: `~/.we/config.yaml` (YAML по умолчанию; JSON `config.json` —
+второй вариант), `<project>/.we/config.yaml` (JSON вторым вариантом),
+`~/.we/auth.yaml` (JSON `auth.json`; 0600). Приоритет: flags > env (`WE_*`) > project > user >
 defaults. Неизвестные ключи — предупреждение (или ошибка в strict);
 некорректные значения — fail-closed.
 
@@ -42,10 +60,11 @@ defaults. Неизвестные ключи — предупреждение (и
   `tags` — обратимое маскирование секретов/PII/абсолютных путей на границе
   LLM (`REQ-SEC-044..047`, ADR-0010); сессии хранят маскированный текст;
 - `permission-mode`: `chat` (по умолчанию, zero-config), `ask`,
-  `accept-edits`, `full-access`; правила/гранты — `~/.we/permissions.json`
-  (0600/0700, ключ по каноническому пути workspace; `once`/`session` не
-  persist); проектный `.we/permissions.*` (после trust) только
-  deny/ask; managed policy — высший приоритет (`REQ-SEC-003/043`);
+  `accept-edits`, `full-access`; правила/гранты — `~/.we/permissions.yaml`
+  (JSON `permissions.json` — второй вариант; 0600/0700, ключ по
+  каноническому пути workspace; `once`/`session` не persist); проектный
+  `.we/permissions.yaml` (JSON второй; после trust) только deny/ask;
+  managed policy — высший приоритет (`REQ-SEC-003/043`);
 - `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny;
 - `sessions`: dir, compaction (`enabled`, `reserveTokens`,
   `keepRecentTokens`), branch summary;

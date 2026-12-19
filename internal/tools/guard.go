@@ -219,7 +219,9 @@ func isProtectedWritePath(rel string, parts []string) bool {
 	switch base {
 	case "agents.md", "claude.md", "agents.override.md", ".cursorrules",
 		".gitlab-ci.yml", ".gitlab-ci.yaml", "jenkinsfile", "auth.json",
-		"permissions.json", "permissions.toml", ".npmrc", ".netrc":
+		"auth.yaml", "auth.yml", "permissions.json", "permissions.yaml",
+		"permissions.yml", "permissions.toml", "mcp.yaml", "mcp.yml",
+		"mcp.json", "trust.yaml", "trust.yml", "trust.json", ".npmrc", ".netrc":
 		return true
 	}
 	if strings.HasSuffix(base, ".rules") {
@@ -247,7 +249,8 @@ func isSecretName(base string) bool {
 	case lower == "id_rsa", lower == "id_ed25519", lower == "id_ecdsa",
 		strings.HasPrefix(lower, "id_rsa."), strings.HasPrefix(lower, "id_ed25519."):
 		return true
-	case lower == "credentials", lower == "credentials.json", lower == "auth.json":
+	case lower == "credentials", lower == "credentials.json", lower == "auth.json",
+		lower == "auth.yaml", lower == "auth.yml":
 		return true
 	}
 	return false

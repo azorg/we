@@ -1,0 +1,143 @@
+# Руководство пользователя We Extend (`we`) 0.0.1
+
+## Установка
+
+`we` — один статический бинарник. Установка = копирование `bin/we` в
+каталог из `PATH` (например `~/.local/bin`); установщик, обязательные
+конфиги и внешние рантаймы не требуются (zero-config).
+
+```bash
+make build
+cp bin/we ~/.local/bin/we
+we --version
+```
+
+## Первый запуск и конфигурация
+
+Без конфигурации используются безопасные умолчания: режим прав `chat`,
+провайдер `opencode-go` (нужен ключ `OPENCODE_API_KEY`), маскирование
+чувствительных данных включено.
+
+Создать конфигурацию:
+
+```bash
+we config init                    # ~/.we/config.yaml (YAML по умолчанию)
+we config init --format json      # JSON — второй вариант
+we --genconf                      # шаблон YAML в stdout
+we config validate
+```
+
+Все конфигурационные файлы `we` по умолчанию YAML; JSON поддерживается как
+второй вариант (`config.json`, `auth.json`, `permissions.json`). Существующий
+JSON читается и сохраняет формат при обновлении.
+
+### Провайдеры и модели
+
+```bash
+we config provider add local --api ollama --base-url http://localhost:11434
+we config model add local llama3.1 --name "Llama 3.1" --tools
+we config model default local/llama3.1
+we models
+we models --json
+
+# Мастер (credential читается из stdin, без эха и без записи в конфиг)
+echo "$OPENAI_API_KEY" | we config wizard \
+  --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
+```
+
+Ссылка на модель: `provider/model[:thinking]`. Секреты хранятся в
+`~/.we/auth.yaml` (0600) или переменных окружения (`OPENCODE_API_KEY`,
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
+
+## Запуск задач
+
+```bash
+we -p "объясни структуру проекта"
+we run "запусти тесты и исправь ошибки"
+we run --model local/llama3.1 --auto "приведи код в порядок"  # --auto = full-access
+we run -c "продолжи последнюю сессию"
+we run --no-session "разовый вопрос"
+```
+
+По умолчанию действует режим `chat`: ни один инструмент (чтение/запись/
+команды/сеть/расширения) не выполняется без явного разрешения. В
+интерактивном TUI (`we tui`) на действие предлагается выбор: разово
+(`o`), до конца сессии (`s`), для проекта (`p`), отказ (`d`). В
+неинтерактивном режиме без подтверждения действия запрещаются.
+
+## Права и безопасность
+
+```bash
+we permissions list                 # активные правила и источник
+we permissions allow read README.md
+we permissions allow bash "git status *" --scope project
+we permissions deny bash "rm -rf *"
+we permissions revoke bash "git status *"
+we permissions reset --scope project
+we permissions mode full-access     # или chat|ask|accept-edits|full-access
+```
+
+- Проектные гранты хранятся в `~/.we/permissions.yaml` (0600) по
+  каноническому пути workspace; проектный `.we/permissions.yaml` может
+  только сужать права (`deny`/`ask`).
+- Простой способ дать агенту любые полномочия без правки конфигов:
+  `we run --full-access` / `--yolo` / `--auto` (CLI) или `/full-access`
+  (TUI). Отзыв/сброс — теми же командами `we permissions`/`/permissions`.
+- Защитные механизмы: запрет `su`/`sudo`/повышения привилегий, выхода за
+  workspace (включая symlink), записи в защищённые конфиги/правила/hooks/
+  Git/CI/секреты, деструктивных (`rm -rf`, `dd`, `mkfs`, `git reset
+  --hard`, `git push --force`) и сетевых команд по умолчанию; санитизация
+  окружения дочерних процессов; лимиты времени/вывода.
+- Телеметрии нет: `we` не собирает и не отправляет аналитику.
+
+## Маскирование чувствительных данных
+
+По умолчанию включено (`redaction.enabled: true`): перед отправкой в LLM
+маскируются секреты/токены/пароли, email, URL, ФИО, СНИЛС, ИНН, username,
+абсолютные файловые пути и значения, помеченные тегом; при получении
+ответа и перед исполнением инструментов значения восстанавливаются.
+Vault хранится только локально в памяти; сессии/логи/аудит — маскированы.
+
+```bash
+we redaction status
+we redaction preview "mail alice@example.com path /home/alice/project"
+we redaction off    # если мешает (с предупреждением)
+we redaction on
+```
+
+Настройки в конфиге:
+
+```yaml
+redaction:
+  enabled: true
+  entities: []        # пусто = все типы по умолчанию
+  allowlist: []       # значения, которые не маскировать
+  tags:               # произвольные значения -> тег
+    "кодовое-имя": CUSTOM
+```
+
+## TUI
+
+`we tui` (или `we` на TTY) открывает интерактивный экран
+(заголовок/транскрипт/редактор/футер). Slash-команды: `/help`, `/quit`,
+`/mode`, `/full-access`, `/model`, `/permissions`, `/redaction`. Без TTY
+используется построчный режим.
+
+## Справка и man
+
+```bash
+we -h            # краткий список опций (flag-стиль)
+we --help        # полная английская справка (описание/env/флаги/примеры)
+we help run
+we help config provider
+man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
+```
+
+## Файлы
+
+- `~/.we/config.yaml` — пользовательская конфигурация (JSON `config.json`);
+- `~/.we/auth.yaml` — ключи провайдеров, 0600 (JSON `auth.json`);
+- `~/.we/permissions.yaml` — правила прав, 0600 (JSON `permissions.json`);
+- `~/.we/sessions/` — сессии JSONL;
+- `.we/config.yaml`, `.we/permissions.yaml` — проектные (после trust,
+  только сужение прав).

@@ -52,7 +52,7 @@ Show or toggle sensitive-data masking (enabled by default) and preview the
 masked form of text without sending it.
 .TP
 .B auth \fR<status|set|logout> [options]
-Manage provider credentials in \fI~/.we/auth.json\fR (mode 0600).
+Manage provider credentials in \fI~/.we/auth.yaml\fR (or \fIauth.json\fR as the second format; mode 0600).
 .TP
 .B version
 Print version, git hash and build time.
@@ -171,9 +171,13 @@ Credential for Google Generative AI providers.
 .SH FILES
 .TP
 .I ~/.we/config.yaml
-User configuration (YAML; JSON is also supported).
+User configuration (YAML is the default; JSON \fIconfig.json\fR is the second format).
 .TP
-.I ~/.we/auth.json
+.I ~/.we/auth.yaml
+Stored API credentials (mode 0600; JSON \fIauth.json\fR is supported as the second format; never stored in the configuration file).
+.TP
+.I ~/.we/permissions.yaml
+Permission rules (mode 0600; JSON \fIpermissions.json\fR is supported; project grants are keyed by canonical workspace path).
 Stored API credentials (mode 0600; never stored in the configuration file).
 .TP
 .I ~/.we/sessions/
@@ -188,7 +192,7 @@ escalation, destructive or network commands denied by default) with sanitized
 environment, timeouts and bounded output. Sensitive data (secrets, email,
 URLs, PII, absolute paths) is reversibly masked before sending to LLM
 providers and restored on receive (redaction.enabled default true). Secrets
-are read from environment variables or \fIauth.json\fR and are not printed.
+are read from environment variables or \fIauth.yaml\fR/\fIauth.json\fR and are not printed.
 Project resources require trust. OS-level sandboxing is planned; until then use
 a container, virtual machine or dedicated user for untrusted or unattended
 work.

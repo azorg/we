@@ -30,7 +30,7 @@
 | Сессии JSONL | `version`/типы записей (`SPEC-B` §3), миграции/чтение старых |
 | Манифест/пакет расширения | `api_version: "1"`; несовместимое — новая версия |
 | Протокол Go/Python-рантайма | JSON-RPC 2.0 (`initialize/register/invoke/event/shutdown`), `api_version` |
-| MCP | спецификация MCP, конфиг mcp.json (global/project) |
+| MCP | спецификация MCP, конфиг mcp.yaml (JSON mcp.json — второй вариант; global/project) |
 | Внешние модули | `pkg/EXTERNAL.md` — единственный реестр; версии в `go.mod` |
 
 ## 3. Внешние модули (минимальный набор по `D-12`/`D-13`)
