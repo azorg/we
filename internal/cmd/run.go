@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 )
 
@@ -31,7 +33,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var provider, model, baseURL, apiKey, mode, permission string
-	var auto bool
+	var sessionDir, sessionID string
+	var auto, continueSession, noSession bool
 	var maxTokens, maxSteps int
 	fs.StringVar(&provider, "provider", llm.DefaultOpenCodeGoProvider, "provider name (default: opencode-go)")
 	fs.StringVar(&model, "model", llm.DefaultOpenCodeGoModel, "model identifier")
@@ -41,6 +44,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&mode, "mode", "text", "output mode: text")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: ask, accept-edits, full-access")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
+	fs.BoolVar(&continueSession, "continue", false, "continue the latest session for this directory")
+	fs.BoolVar(&continueSession, "c", false, "alias for --continue")
+	fs.StringVar(&sessionID, "session", "", "session ID to open or create")
+	fs.StringVar(&sessionID, "session-id", "", "alias for --session")
+	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default ~/.we/sessions)")
+	fs.BoolVar(&noSession, "no-session", false, "do not load or save a session")
 	fs.IntVar(&maxTokens, "max-tokens", 2048, "maximum response tokens per model call")
 	fs.IntVar(&maxSteps, "max-steps", 20, "maximum tool/model steps")
 	if err := fs.Parse(args); err != nil {
@@ -92,9 +101,40 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		client.BaseURL = baseURL
 	}
 
+	store := session.NewFileStore(sessionDir)
+	var sess *session.Session
+	var history []llm.Message
+	if !noSession {
+		if continueSession {
+			loaded, err := store.Latest(ctx, workDir)
+			if err == nil {
+				sess = loaded
+			} else if !errors.Is(err, os.ErrNotExist) {
+				fmt.Fprintf(streams.Stderr, "we run: load session: %v\n", err)
+				return 1
+			}
+		} else if sessionID != "" {
+			loaded, err := store.Load(ctx, sessionID)
+			if err == nil {
+				sess = loaded
+			} else if !errors.Is(err, os.ErrNotExist) {
+				fmt.Fprintf(streams.Stderr, "we run: load session: %v\n", err)
+				return 1
+			}
+		}
+		if sess != nil {
+			history = sess.Messages
+		} else {
+			sess = &session.Session{Header: session.Header{ID: sessionID, Cwd: workDir, Model: model}}
+			if sess.Header.ID == "" {
+				sess.Header.ID = session.NewID()
+			}
+		}
+	}
+
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	final, err := core.Run(sigCtx, core.Options{
+	res, err := core.Run(sigCtx, core.Options{
 		WorkDir:   workDir,
 		Model:     model,
 		MaxTokens: maxTokens,
@@ -102,14 +142,27 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Mode:      perm,
 		Registry:  tools.NewBuiltins(),
 		Client:    client,
-		Stdout:    streams.Stdout,
-		Stderr:    streams.Stderr,
+		History:   history,
+		OnEvent: func(ev core.Event) {
+			if ev.Type == core.EventToolStart {
+				fmt.Fprintf(streams.Stderr, "[tool] %s\n", ev.Tool)
+			}
+		},
 	}, prompt)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
 	}
-	fmt.Fprintln(streams.Stdout, final)
+	if !noSession && sess != nil {
+		sess.Header.Cwd = workDir
+		sess.Header.Model = model
+		sess.Messages = res.Messages
+		if err := store.Save(ctx, sess); err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", err)
+			return 1
+		}
+	}
+	fmt.Fprintln(streams.Stdout, res.Text)
 	return 0
 }
 

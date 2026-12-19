@@ -4,7 +4,6 @@ package core
 
 import (
 	"context"
-	"io"
 
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/tools"
@@ -21,6 +20,43 @@ const (
 	// PermissionFullAccess allows all built-in tools.
 	PermissionFullAccess PermissionMode = "full-access"
 )
+
+// EventType identifies an agent-loop event for UI frontends.
+type EventType string
+
+const (
+	// EventToolStart is emitted before a tool executes.
+	EventToolStart EventType = "tool_start"
+	// EventToolEnd is emitted after a tool finishes.
+	EventToolEnd EventType = "tool_end"
+	// EventError is emitted when a tool fails or is denied.
+	EventError EventType = "error"
+)
+
+// Event is a UI-agnostic notification emitted by the agent loop.
+type Event struct {
+	// Type is the event kind.
+	Type EventType
+
+	// Tool is the tool name for tool events.
+	Tool string
+
+	// Output is the tool result text (tool_end).
+	Output string
+
+	// IsError marks a failed/denied tool result.
+	IsError bool
+}
+
+// Result is the outcome of one agent-loop run.
+type Result struct {
+	// Text is the final assistant text.
+	Text string
+
+	// Messages is the complete conversation transcript, including history,
+	// user prompt, assistant messages, and tool results.
+	Messages []llm.Message
+}
 
 // MessagesClient is the LLM provider component used by the loop.
 type MessagesClient interface {
@@ -54,15 +90,17 @@ type Options struct {
 	// Client is the LLM provider client (required).
 	Client MessagesClient
 
-	// Stdout receives final output; Stderr receives tool status lines.
-	Stdout io.Writer
-	Stderr io.Writer
+	// History is an optional conversation history loaded by a UI/session layer.
+	History []llm.Message
+
+	// OnEvent receives UI-agnostic loop events; may be nil.
+	OnEvent func(Event)
 }
 
 // Loop is the agent-loop component contract.
 type Loop interface {
-	// Run executes one user prompt and returns the final assistant text.
-	Run(ctx context.Context, opts Options, prompt string) (string, error)
+	// Run executes one user prompt and returns the final result.
+	Run(ctx context.Context, opts Options, prompt string) (Result, error)
 }
 
 // Compile-time check for the loop implementation.

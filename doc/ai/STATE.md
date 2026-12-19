@@ -81,6 +81,12 @@
   запустил `main.go` (`fmt.Println("привет")`) — вывод `привет`, rc=0;
   read/write/bash-инструменты работают через агентный цикл.
 
+- Ядро UI-agnostic (`ADR-0007`/`D-19`): `core.Run` возвращает
+  `Result{Text,Messages}` и события `OnEvent`; сессии — `internal/session`
+  (JSONL, `WE_SESSION_DIR`), CLI `run` сохраняет/продолжает сессии
+  (`-c/--continue`, `--session`, `--no-session`). Будущие web/Fyne-GUI
+  используют то же ядро; Fyne только в отдельном GUI-бинаре.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

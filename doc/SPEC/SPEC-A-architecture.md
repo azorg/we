@@ -29,6 +29,15 @@
   границ/контрактов — через ADR/решение (`D-17`). Проверка: ревью,
   наличие ADR/architecture.
 
+- `REQ-ARCH-006 (MUST)` Ядро (`internal/core`, `internal/llm`,
+  `internal/tools`, `internal/session`) MUST быть UI-agnostic и
+  переиспользоваться тремя фронтендами: CLI/TUI (`cmd/we`), web
+  (`cmd/we-web`, позже) и GUI на Fyne (`cmd/we-gui`, позже). Ядро не
+  импортирует UI-пакеты и не пишет в stdout/stderr; взаимодействие — через
+  `Result`/`Event`/`OnEvent` и общий `session`; Fyne/CGO допускается только
+  в отдельном GUI-бинаре (`ADR-0007`, `D-19`). Проверка: arch-check/ревью
+  границ, тесты ядра без UI.
+
 ## 2. Ограничения
 
 - Go 1.27+, `CGO_ENABLED=0`, статический бинарь; Linux первично,

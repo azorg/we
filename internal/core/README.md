@@ -16,45 +16,73 @@ on top of this core in later slices.
 
 ## Index
 
-- [func RawInputString](#RawInputString)
-- [func Run](#Run)
+- [type Event](#Event)
+- [type EventType](#EventType)
 - [type Loop](#Loop)
 - [type MessagesClient](#MessagesClient)
 - [type Options](#Options)
 - [type PermissionMode](#PermissionMode)
+- [type Result](#Result)
+  - [func Run](#Run)
 
-<a name="RawInputString"></a>
-## func [RawInputString](<loop.go#L231-L233>)
+<a name="Event"></a>
+## type [Event](<interface.go#L37-L49>)
 
-RawInputString returns a short string form of raw tool input (for tests).
+Event is a UI-agnostic notification emitted by the agent loop.
 
 ```go
-func RawInputString(raw json.RawMessage) string
+type Event struct {
+	// Type is the event kind.
+	Type EventType
+
+	// Tool is the tool name for tool events.
+	Tool string
+
+	// Output is the tool result text (tool_end).
+	Output string
+
+	// IsError marks a failed/denied tool result.
+	IsError bool
+}
 ```
 
-<a name="Run"></a>
-## func [Run](<loop.go#L28-L30>)
+<a name="EventType"></a>
+## type [EventType](<interface.go#L25>)
 
-Run executes one user prompt through the tool-using agent loop.
+EventType identifies an agent-loop event for UI frontends.
 
 ```go
-func Run(ctx context.Context, opts Options, prompt string) (string, error)
+type EventType string
+```
+
+<a name="EventToolStart"></a>
+<a name="EventToolEnd"></a>
+<a name="EventError"></a>
+```go
+const (
+	// EventToolStart is emitted before a tool executes.
+	EventToolStart EventType = "tool_start"
+	// EventToolEnd is emitted after a tool finishes.
+	EventToolEnd EventType = "tool_end"
+	// EventError is emitted when a tool fails or is denied.
+	EventError EventType = "error"
+)
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L63-L66>)
+## type [Loop](<interface.go#L101-L104>)
 
 Loop is the agent-loop component contract.
 
 ```go
 type Loop interface {
-	// Run executes one user prompt and returns the final assistant text.
-	Run(ctx context.Context, opts Options, prompt string) (string, error)
+	// Run executes one user prompt and returns the final result.
+	Run(ctx context.Context, opts Options, prompt string) (Result, error)
 }
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L26-L29>)
+## type [MessagesClient](<interface.go#L62-L65>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -66,7 +94,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L32-L60>)
+## type [Options](<interface.go#L68-L98>)
 
 Options configures one agent loop run.
 
@@ -96,14 +124,16 @@ type Options struct {
 	// Client is the LLM provider client (required).
 	Client MessagesClient
 
-	// Stdout receives final output; Stderr receives tool status lines.
-	Stdout io.Writer
-	Stderr io.Writer
+	// History is an optional conversation history loaded by a UI/session layer.
+	History []llm.Message
+
+	// OnEvent receives UI-agnostic loop events; may be nil.
+	OnEvent func(Event)
 }
 ```
 
 <a name="PermissionMode"></a>
-## type [PermissionMode](<interface.go#L14>)
+## type [PermissionMode](<interface.go#L13>)
 
 PermissionMode controls which tools may run non-interactively.
 
@@ -123,5 +153,30 @@ const (
 	// PermissionFullAccess allows all built-in tools.
 	PermissionFullAccess PermissionMode = "full-access"
 )
+```
+
+<a name="Result"></a>
+## type [Result](<interface.go#L52-L59>)
+
+Result is the outcome of one agent-loop run.
+
+```go
+type Result struct {
+	// Text is the final assistant text.
+	Text string
+
+	// Messages is the complete conversation transcript, including history,
+	// user prompt, assistant messages, and tool results.
+	Messages []llm.Message
+}
+```
+
+<a name="Run"></a>
+### func [Run](<loop.go#L27-L29>)
+
+Run executes one user prompt through the tool-using agent loop.
+
+```go
+func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 

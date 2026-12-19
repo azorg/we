@@ -38,19 +38,22 @@ func TestRun_ToolLoopWrite(t *testing.T) {
 		}}},
 		{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}},
 	}}
-	var stderr strings.Builder
-	got, err := Run(context.Background(), Options{
+	var events []Event
+	res, err := Run(context.Background(), Options{
 		WorkDir: dir,
 		Model:   "m1",
 		Mode:    PermissionFullAccess,
 		Client:  fc,
-		Stderr:  &stderr,
+		OnEvent: func(ev Event) { events = append(events, ev) },
 	}, "write file")
 	if err != nil {
 		t.Fatalf("Run error: %v", err)
 	}
-	if got != "done" {
-		t.Errorf("final text = %q, want done", got)
+	if res.Text != "done" {
+		t.Errorf("final text = %q, want done", res.Text)
+	}
+	if len(res.Messages) < 3 {
+		t.Errorf("result messages = %d, want >=3", len(res.Messages))
 	}
 	data, err := os.ReadFile(filepath.Join(dir, "out.txt"))
 	if err != nil || string(data) != "hello" {
@@ -73,8 +76,14 @@ func TestRun_ToolLoopWrite(t *testing.T) {
 	if !ok || len(results) != 1 || results[0].Type != "tool_result" || results[0].ToolUseID != "call_1" {
 		t.Errorf("tool result content = %#v", msgs[2].Content)
 	}
-	if !strings.Contains(stderr.String(), "[tool] write") {
-		t.Errorf("stderr = %q, want tool status", stderr.String())
+	sawStart := false
+	for _, ev := range events {
+		if ev.Type == EventToolStart && ev.Tool == "write" {
+			sawStart = true
+		}
+	}
+	if !sawStart {
+		t.Errorf("events = %+v, want tool_start write", events)
 	}
 }
 
@@ -89,11 +98,11 @@ func TestRun_PermissionDenied(t *testing.T) {
 		}}},
 		{Content: []llm.ContentBlock{{Type: "text", Text: "denied"}}},
 	}}
-	got, err := Run(context.Background(), Options{
+	res, err := Run(context.Background(), Options{
 		WorkDir: dir, Model: "m1", Mode: PermissionAsk, Client: fc,
 	}, "write file")
-	if err != nil || got != "denied" {
-		t.Fatalf("Run = %q err=%v", got, err)
+	if err != nil || res.Text != "denied" {
+		t.Fatalf("Run = %q err=%v", res.Text, err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "out.txt")); !os.IsNotExist(err) {
 		t.Errorf("file was created despite permission denial")
@@ -112,12 +121,6 @@ func TestRun_MaxSteps(t *testing.T) {
 	_, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", MaxSteps: 1, Client: fc}, "loop")
 	if err == nil || !strings.Contains(err.Error(), "step limit") {
 		t.Errorf("err = %v, want step limit", err)
-	}
-}
-
-func Test_RawInputString(t *testing.T) {
-	if got := RawInputString(json.RawMessage(`{"a":1}`)); got != `{"a":1}` {
-		t.Errorf("RawInputString = %q", got)
 	}
 }
 

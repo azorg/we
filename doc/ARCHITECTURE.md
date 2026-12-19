@@ -25,8 +25,12 @@ internal/config/         YAML/JSON (yconf/confdoc/genconf), precedence,
                          валидация, миграция, мастер-TUI API
 internal/secrets/        credentials (0600), env, auth-хранилище
 internal/i18n/           каталоги RU/EN, переключение, fallback
-internal/core/           цикл агента, события, контекст/compaction,
-                         сессии (JSONL), права/подтверждения, действия
+internal/core/           UI-agnostic цикл агента: Run(Result/Event),
+                         контекст/compaction, права/подтверждения, действия
+internal/session/        JSONL-сессии (Save/Load/Latest/List), общий для UI
+cmd/we/                  CLI/TUI-фронтенд (CLI; TUI по SPEC-T)
+cmd/we-web/ (позже)      web-фронтенд (HTTP/SSE/WS) над internal/core
+cmd/we-gui/ (позже)      GUI-фронтенд на Fyne (CGO только здесь)
 internal/llm/            интерфейс Provider/Model/Capability, streaming,
                          tool calls, thinking, retry/timeout, реестр
 internal/llm/openai/     OpenAI-совместимый адаптер (облако/локально)
@@ -47,6 +51,22 @@ internal/tui/theme/      темы/цвета
 internal/diag/           doctor/--version/self-check/JSON-диагностика
 pkg/                     публичные контракты (при необходимости)
 ```
+
+## 1a. UI-фронтенды и переиспользование ядра
+
+Ядро (`internal/core`, `internal/llm`, `internal/tools`,
+`internal/session`) не зависит от UI. Фронтенды:
+
+- `cmd/we` — CLI/TUI (сейчас CLI; TUI по `SPEC-T`);
+- `cmd/we-web` (позже) — HTTP/SSE/WS-обёртка над `core.Run`/`Event`/
+  `session`;
+- `cmd/we-gui` (позже) — Fyne GUI, вызывает то же ядро; Fyne/CGO
+  допускается только в GUI-бинаре, не в ядре/CLI/сервере.
+
+Контракт ядра: `core.Run(ctx, Options, prompt) (Result, error)`,
+`Options{History, OnEvent, Mode, Registry, Client, ...}`,
+`Event{Type, Tool, Output, IsError}`; `internal/session` — JSONL
+`Save/Load/Latest/List`. UI не дублирует логику агента.
 
 ## 2. Зависимости слоёв
 

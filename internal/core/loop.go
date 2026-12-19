@@ -4,7 +4,6 @@ package core
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,24 +24,24 @@ const (
 type runner struct{}
 
 // Run executes one user prompt through the tool-using agent loop.
-func Run(ctx context.Context, opts Options, prompt string) (string, error) {
+func Run(ctx context.Context, opts Options, prompt string) (Result, error) {
 	return runner{}.Run(ctx, opts, prompt)
 }
 
 // Run implements Loop.
-func (runner) Run(ctx context.Context, opts Options, prompt string) (string, error) {
+func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, error) {
 	if opts.Client == nil {
-		return "", fmt.Errorf("core: missing LLM client")
+		return Result{}, fmt.Errorf("core: missing LLM client")
 	}
 	if strings.TrimSpace(prompt) == "" {
-		return "", fmt.Errorf("core: empty prompt")
+		return Result{}, fmt.Errorf("core: empty prompt")
 	}
 	if opts.WorkDir == "" {
 		opts.WorkDir = "."
 	}
 	workDir, err := filepath.Abs(opts.WorkDir)
 	if err != nil {
-		return "", fmt.Errorf("core: resolve workdir: %w", err)
+		return Result{}, fmt.Errorf("core: resolve workdir: %w", err)
 	}
 	if opts.Model == "" {
 		opts.Model = llm.DefaultOpenCodeGoModel
@@ -66,8 +65,14 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (string, err
 		system = buildSystemPrompt(workDir)
 	}
 	toolDefs := toolDefinitions(reg)
-	messages := []llm.Message{{Role: "user", Content: prompt}}
+	messages := append([]llm.Message(nil), opts.History...)
+	messages = append(messages, llm.Message{Role: "user", Content: prompt})
 
+	emit := func(ev Event) {
+		if opts.OnEvent != nil {
+			opts.OnEvent(ev)
+		}
+	}
 	for step := 0; step < opts.MaxSteps; step++ {
 		resp, err := opts.Client.Messages(ctx, llm.Request{
 			Model:     opts.Model,
@@ -77,7 +82,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (string, err
 			Tools:     toolDefs,
 		})
 		if err != nil {
-			return "", err
+			return Result{}, err
 		}
 		messages = append(messages, llm.Message{Role: "assistant", Content: resp.Content})
 
@@ -90,18 +95,23 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (string, err
 		if len(toolUses) == 0 {
 			text := resp.Text()
 			if strings.TrimSpace(text) == "" {
-				return "", fmt.Errorf("core: model returned no text content")
+				return Result{}, fmt.Errorf("core: model returned no text content")
 			}
-			return text, nil
+			return Result{Text: text, Messages: messages}, nil
 		}
 
 		var results []llm.ContentBlock
 		for _, call := range toolUses {
-			results = append(results, executeTool(ctx, opts, reg, call))
+			result := executeTool(ctx, opts, reg, call)
+			if result.IsError {
+				emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
+			}
+			emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
+			results = append(results, result)
 		}
 		messages = append(messages, llm.Message{Role: "user", Content: results})
 	}
-	return "", fmt.Errorf("core: step limit (%d) exceeded", opts.MaxSteps)
+	return Result{}, fmt.Errorf("core: step limit (%d) exceeded", opts.MaxSteps)
 }
 
 // executeTool checks permissions and runs one tool_use block.
@@ -110,8 +120,8 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 		Type:      "tool_result",
 		ToolUseID: call.ID,
 	}
-	if opts.Stderr != nil {
-		fmt.Fprintf(opts.Stderr, "[tool] %s\n", call.Name)
+	if opts.OnEvent != nil {
+		opts.OnEvent(Event{Type: EventToolStart, Tool: call.Name})
 	}
 	if !toolAllowed(opts.Mode, call.Name) {
 		result.Content = fmt.Sprintf("permission denied: tool %q is not allowed in mode %q", call.Name, opts.Mode)
@@ -225,11 +235,6 @@ func truncateToolOutput(s string) string {
 		cut--
 	}
 	return s[:cut] + "\n...[truncated]"
-}
-
-// RawInputString returns a short string form of raw tool input (for tests).
-func RawInputString(raw json.RawMessage) string {
-	return string(raw)
 }
 
 // EOF: "loop.go"

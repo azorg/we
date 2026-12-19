@@ -8,20 +8,37 @@ and repeats until the model returns a final text answer or the step limit is
 reached. Session persistence and TUI integration are added on top of this core
 in later slices.
 
-FUNCTIONS
-
-func RawInputString(raw json.RawMessage) string
-    RawInputString returns a short string form of raw tool input (for tests).
-
-func Run(ctx context.Context, opts Options, prompt string) (string, error)
-    Run executes one user prompt through the tool-using agent loop.
-
-
 TYPES
 
+type Event struct {
+	// Type is the event kind.
+	Type EventType
+
+	// Tool is the tool name for tool events.
+	Tool string
+
+	// Output is the tool result text (tool_end).
+	Output string
+
+	// IsError marks a failed/denied tool result.
+	IsError bool
+}
+    Event is a UI-agnostic notification emitted by the agent loop.
+
+type EventType string
+    EventType identifies an agent-loop event for UI frontends.
+
+const (
+	// EventToolStart is emitted before a tool executes.
+	EventToolStart EventType = "tool_start"
+	// EventToolEnd is emitted after a tool finishes.
+	EventToolEnd EventType = "tool_end"
+	// EventError is emitted when a tool fails or is denied.
+	EventError EventType = "error"
+)
 type Loop interface {
-	// Run executes one user prompt and returns the final assistant text.
-	Run(ctx context.Context, opts Options, prompt string) (string, error)
+	// Run executes one user prompt and returns the final result.
+	Run(ctx context.Context, opts Options, prompt string) (Result, error)
 }
     Loop is the agent-loop component contract.
 
@@ -56,9 +73,11 @@ type Options struct {
 	// Client is the LLM provider client (required).
 	Client MessagesClient
 
-	// Stdout receives final output; Stderr receives tool status lines.
-	Stdout io.Writer
-	Stderr io.Writer
+	// History is an optional conversation history loaded by a UI/session layer.
+	History []llm.Message
+
+	// OnEvent receives UI-agnostic loop events; may be nil.
+	OnEvent func(Event)
 }
     Options configures one agent loop run.
 
@@ -73,3 +92,16 @@ const (
 	// PermissionFullAccess allows all built-in tools.
 	PermissionFullAccess PermissionMode = "full-access"
 )
+type Result struct {
+	// Text is the final assistant text.
+	Text string
+
+	// Messages is the complete conversation transcript, including history,
+	// user prompt, assistant messages, and tool results.
+	Messages []llm.Message
+}
+    Result is the outcome of one agent-loop run.
+
+func Run(ctx context.Context, opts Options, prompt string) (Result, error)
+    Run executes one user prompt through the tool-using agent loop.
+

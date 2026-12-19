@@ -323,6 +323,24 @@ bin; zero-config; создание конфигурации — простая �
 `SPEC.md` (`REQ-ZERO-*`), `SPEC-B/C/D/Q`, `SPEC-U`. Источник: указание
 Автора 2026-12-19. Пересмотр: после MVP при развитии конфигурации.
 
+
+`D-19` ПРИНЯТО 2026-12-19. Ядро `we` (`internal/core`, `internal/llm`,
+`internal/tools`, `internal/session`) — UI-agnostic и переиспользуется
+несколькими фронтендами: CLI/TUI (`cmd/we`), в будущем web-версией
+(`cmd/we-web`: HTTP/SSE/WS) и GUI на Fyne (`cmd/we-gui`). Ядро не
+импортирует UI-пакеты, не пишет в stdout/stderr, взаимодействует с UI
+через `Result`, `Event` (`tool_start/tool_end/error`) и `OnEvent`;
+сессии — общий `internal/session` JSONL. Fyne/CGO допускается только в
+отдельном GUI-бинаре, не в ядре/CLI/сервере (уточнение к `D-12`).
+Контекст: указание Автора 2026-12-19 («важно разделение ядра и UI;
+возможно web и GUI на fyne.io; ядро должно переиспользоваться трижды»);
+ADR-0007. Альтернативы: ядро внутри TUI (отвергнуто — дубли для web/GUI),
+Fyne в ядре (отвергнуто — CGO/тяжесть). Последствия: `doc/ARCHITECTURE.md`,
+`SPEC-A` (`REQ-ARCH-006`), `internal/core/interface.go`,
+`internal/session/*`; `internal/cmd/run` подписан на события и сохраняет
+сессии. Источник: указание Автора 2026-12-19. Пересмотр: при добавлении
+web/GUI.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `CODING-STANDARD.md`, `doc/ai/STATE.md`,

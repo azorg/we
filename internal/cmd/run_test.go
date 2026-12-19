@@ -84,3 +84,39 @@ func Test_Main_RunUsageErrors(t *testing.T) {
 }
 
 // EOF: "run_test.go"
+
+func Test_Main_RunSessionContinue(t *testing.T) {
+	var requests [][]llm.Message
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req llm.Request
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		requests = append(requests, req.Messages)
+		text := "first"
+		if len(requests) > 1 {
+			text = "second"
+		}
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"` + text + `"}]}`))
+	}))
+	defer srv.Close()
+
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "run", "--api-key", "k", "--base-url", srv.URL, "--session-id", "test-session-1", "hi"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || strings.TrimSpace(out.String()) != "first" {
+		t.Fatalf("first run: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	code = Main([]string{"we", "run", "--api-key", "k", "--base-url", srv.URL, "--continue", "again"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || strings.TrimSpace(out.String()) != "second" {
+		t.Fatalf("second run: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if len(requests) != 2 {
+		t.Fatalf("requests = %d, want 2", len(requests))
+	}
+	if len(requests[1]) < 3 {
+		t.Errorf("continued request messages = %d, want >= 3", len(requests[1]))
+	}
+	if got := requests[1][0].Role; got != "user" {
+		t.Errorf("first continued role = %q", got)
+	}
+}

@@ -4,6 +4,19 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Ядро отделено от UI (`ADR-0007`, `D-19`): `internal/core` теперь
+  UI-agnostic (`Run` → `Result{Text,Messages}`, `OnEvent(Event)` вместо
+  Stdout/Stderr, `History`), добавлен `internal/session` (JSONL
+  Save/Load/Latest/List, 0600/0700, `WE_SESSION_DIR`); CLI `run` подписан
+  на события и поддерживает `-c/--continue`, `--session/--session-id`,
+  `--session-dir`, `--no-session`. Будущие web/Fyne-GUI фронтенды
+  используют то же ядро; Fyne/CGO — только в отдельном GUI-бинаре.
+- Обновлены `doc/ARCHITECTURE.md`, `SPEC-A` (`REQ-ARCH-006`),
+  `doc/ai/adr/README.md`, тесты (`core`, `session`, `cmd`).
+  `make check` PASS; коммит в `develop` (D-10), push по D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Self-hosting smoke (live opencode.ai, `deepseek-v4.1-flash`): `we run
   --auto` в чистом temp-каталоге создал `main.go` (fmt.Println «привет»),
   запустил `go run main.go`, получил вывод `привет` и подтвердил

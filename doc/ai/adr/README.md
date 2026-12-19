@@ -23,6 +23,7 @@
 | ADR-0004 | `0004-cli-applets-xterm.md` | CLI-апплеты и xterm-слой | ПРИНЯТО | `D-13`, `D-14`, `D-17` |
 | ADR-0005 | `0005-llm-sessions-config.md` | провайдеры, сессии, конфиг | ПРИНЯТО | `D-03`, `D-12`, `D-17` |
 | ADR-0006 | `0006-tui-stack-pi-parity.md` | TUI-стек и паритет pi | ПРИНЯТО | `D-15`, `D-16`, `D-17` |
+| ADR-0007 | `0007-core-ui-separation.md` | ядро без UI; CLI/TUI, web, Fyne GUI | ПРИНЯТО | `D-17`, `D-19` |
 
 ## Правила
 
