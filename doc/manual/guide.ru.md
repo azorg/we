@@ -25,6 +25,7 @@ we config init                    # ~/.we/config.yaml (YAML по умолчан�
 we config init --format json      # JSON — второй вариант
 we --genconf                      # шаблон YAML в stdout
 we config validate
+we config edit                  # открыть $VISUAL/$EDITOR (по умолчанию vi) и проверить
 ```
 
 Все конфигурационные файлы `we` по умолчанию YAML; JSON поддерживается как

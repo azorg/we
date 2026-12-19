@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -22,7 +23,7 @@ func (configApp) Name() string { return "config" }
 
 // Description implements App.
 func (configApp) Description() string {
-	return "inspect or manage configuration (init/show/validate/migrate/path/reset/provider/model/wizard)"
+	return "inspect or manage configuration (init/show/validate/migrate/path/reset/edit/provider/model/wizard)"
 }
 
 // Run implements App.
@@ -32,7 +33,7 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we config <init|show|validate|migrate|path|reset|provider|model|wizard> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we config <init|show|validate|migrate|path|reset|edit|provider|model|wizard> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -51,6 +52,8 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 		return runConfigUnset(streams, args[1:])
 	case "theme":
 		return runConfigTheme(streams, args[1:])
+	case "edit":
+		return runConfigEdit(streams, args[1:])
 	}
 	fs := flag.NewFlagSet("config "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -138,6 +141,64 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we config: unknown subcommand %q\n", sub)
 		return 2
 	}
+}
+
+// runConfigEdit opens an existing configuration file in $VISUAL/$EDITOR (or vi)
+// and validates it after the editor exits. Invalid files are reported without
+// silently rewriting them.
+func runConfigEdit(streams IO, args []string) int {
+	fs := flag.NewFlagSet("config edit", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var path string
+	fs.StringVar(&path, "path", "", "config file path")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config edit: %v\n", err)
+		return 2
+	}
+	if len(fs.Args()) > 0 {
+		if path != "" {
+			fmt.Fprintf(streams.Stderr, "we config edit: unexpected argument %q\n", fs.Args()[0])
+			return 2
+		}
+		path = fs.Args()[0]
+	}
+	if path == "" {
+		path = config.DefaultPath(config.DefaultDir())
+	}
+	if _, err := os.Stat(path); err != nil {
+		if os.IsNotExist(err) {
+			fmt.Fprintf(streams.Stderr, "we config edit: config file not found: %s (run we config init)\n", path)
+			return 1
+		}
+		fmt.Fprintf(streams.Stderr, "we config edit: %v\n", err)
+		return 1
+	}
+	editor := strings.TrimSpace(os.Getenv("VISUAL"))
+	if editor == "" {
+		editor = strings.TrimSpace(os.Getenv("EDITOR"))
+	}
+	if editor == "" {
+		editor = "vi"
+	}
+	parts := strings.Fields(editor)
+	if len(parts) == 0 {
+		fmt.Fprintln(streams.Stderr, "we config edit: empty editor command")
+		return 1
+	}
+	cmd := exec.Command(parts[0], append(parts[1:], path)...)
+	cmd.Stdin = streams.Stdin
+	cmd.Stdout = streams.Stdout
+	cmd.Stderr = streams.Stderr
+	if err := cmd.Run(); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config edit: editor failed: %v\n", err)
+		return 1
+	}
+	if _, err := config.LoadFile(path); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config edit: validation failed: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "config valid: %s\n", path)
+	return 0
 }
 
 // handleConfigFlags implements top-level zero-config flags compatible with

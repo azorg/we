@@ -24,6 +24,7 @@ we config init                    # ~/.we/config.yaml (YAML is the default)
 we config init --format json      # JSON is the second format
 we --genconf                      # YAML template to stdout
 we config validate
+we config edit                  # open $VISUAL/$EDITOR (default vi) and validate
 ```
 
 All `we` configuration files default to YAML; JSON is supported as the

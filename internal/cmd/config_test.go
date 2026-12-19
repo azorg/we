@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/internal/config"
 )
 
 func Test_Main_ConfigFlagsZeroConfig(t *testing.T) {
@@ -155,5 +157,57 @@ func Test_Main_ConfigGetSetUnsetAndTheme(t *testing.T) {
 	code, _, errOut = runMainWithIO(t, "", "config", "set", "max-tokens", "nope")
 	if code != 1 || !strings.Contains(errOut, "integer") {
 		t.Errorf("set max-tokens nope: code=%d err=%q", code, errOut)
+	}
+}
+
+func Test_Main_ConfigEdit(t *testing.T) {
+	dir := t.TempDir()
+	scripts := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("VISUAL", "")
+	code, _, errOut := runMainWithIO(t, "", "config", "edit")
+	if code != 1 || !strings.Contains(errOut, "not found") {
+		t.Fatalf("edit missing: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMainWithIO(t, "", "config", "init")
+	if code != 0 {
+		t.Fatalf("init: code=%d err=%q", code, errOut)
+	}
+	good := filepath.Join(scripts, "good-editor.sh")
+	if err := os.WriteFile(good, []byte("#!/bin/sh\nprintf 'theme: gost\\nmax-tokens: 2048\\n' > \"$1\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EDITOR", good)
+	code, out, errOut := runMainWithIO(t, "", "config", "edit")
+	if code != 0 || !strings.Contains(out, "config valid:") {
+		t.Fatalf("edit good: code=%d out=%q err=%q", code, out, errOut)
+	}
+	cfg, err := config.LoadFile(filepath.Join(dir, "config.yaml"))
+	if err != nil || cfg.Theme != "gost" || cfg.MaxTokens != 2048 {
+		t.Fatalf("edited config = %+v err=%v", cfg, err)
+	}
+	bad := filepath.Join(scripts, "bad-editor.sh")
+	if err := os.WriteFile(bad, []byte("#!/bin/sh\nprintf 'permission-mode: bogus\\n' > \"$1\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EDITOR", bad)
+	code, _, errOut = runMainWithIO(t, "", "config", "edit")
+	if code != 1 || !strings.Contains(errOut, "validation failed") {
+		t.Fatalf("edit invalid: code=%d err=%q", code, errOut)
+	}
+	custom := filepath.Join(dir, "custom.yaml")
+	if err := os.WriteFile(custom, []byte("theme: dark\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(good, []byte("#!/bin/sh\nprintf 'theme: nord\\n' > \"$1\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("EDITOR", good)
+	code, out, errOut = runMainWithIO(t, "", "config", "edit", "--path", custom)
+	if code != 0 || !strings.Contains(out, custom) {
+		t.Fatalf("edit custom: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if cfg, err := config.LoadFile(custom); err != nil || cfg.Theme != "nord" {
+		t.Fatalf("custom config = %+v err=%v", cfg, err)
 	}
 }

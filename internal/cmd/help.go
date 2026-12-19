@@ -157,9 +157,9 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"config": {
-			Usage:       "we config <init|show|validate|migrate|path|reset|get|set|unset|theme|provider|model|wizard> [options]",
+			Usage:       "we config <init|show|validate|migrate|path|reset|edit|get|set|unset|theme|provider|model|wizard> [options]",
 			Summary:     "Inspect or manage YAML/JSON configuration",
-			Description: "Reads, validates, migrates and updates the we configuration. Providers and models are stored in one schema shared by CLI commands and the future TUI wizard.",
+			Description: "Reads, validates, migrates and updates the we configuration. Providers and models are stored in one schema shared by CLI commands and the future TUI wizard. The edit subcommand opens the file in $VISUAL/$EDITOR (default vi) and validates it after the editor exits.",
 			Commands: [][2]string{
 				{"init", "create a configuration file with defaults"},
 				{"show", "print the effective configuration (yaml or json)"},
@@ -167,6 +167,7 @@ func helpSpecs() map[string]helpSpec {
 				{"migrate", "add new keys while preserving values, comments and unknown keys"},
 				{"path", "print the configuration file path"},
 				{"reset", "remove configuration files from the agent directory"},
+				{"edit", "open the configuration file in $VISUAL/$EDITOR and validate the result"},
 				{"get", "print one effective configuration key"},
 				{"set", "set one configuration key (validated, applied on the fly in TUI)"},
 				{"unset", "reset an optional configuration key to its default"},
@@ -184,6 +185,7 @@ func helpSpecs() map[string]helpSpec {
 			},
 			Examples: []string{
 				`we config init --format yaml`,
+				`we config edit`,
 				`we config show`,
 				`we config validate`,
 				`we config get theme`,
