@@ -114,6 +114,21 @@ type Approver interface {
 	Approve(ctx context.Context, req ApprovalRequest) (ApprovalDecision, error)
 }
 
+// SubagentRequest asks a frontend runner to execute a subagent task.
+type SubagentRequest struct {
+	// Role is the optional role name (agents/*.md).
+	Role string
+	// Model is the optional explicit model override provider/model[:thinking].
+	Model string
+	// Prompt is the task given to the subagent.
+	Prompt string
+	// ParentModel is the current parent model reference.
+	ParentModel string
+}
+
+// SubagentRunner executes a subagent task (frontend wiring, model resolution).
+type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
+
 // Options configures one agent loop run.
 type Options struct {
 	// WorkDir is the working directory for tools and context files.
@@ -156,6 +171,10 @@ type Options struct {
 	// Redaction masks sensitive data before sending to the LLM and restores it
 	// on receive; nil uses the default enabled engine.
 	Redaction *redact.Engine
+
+	// Subagents executes the optional "agent" tool for subagents; nil disables
+	// the tool definition.
+	Subagents SubagentRunner
 }
 
 // Loop is the agent-loop component contract.

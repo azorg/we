@@ -216,6 +216,10 @@
   transcript/help/footer wrap, CLI help wrap 80; подписи «pi-compatible»
   убраны из UI.
 
+- Субагенты (`internal/agent`, план 0021): роли `agents/*.md`, выбор
+  модели explicit/role/parent/default, tool `agent` в core, runner в
+  run/TUI; параллельная оркестрация/сессии субагентов — далее.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

@@ -27,6 +27,8 @@ on top of this core in later slices.
 - [type PermissionMode](#PermissionMode)
 - [type Result](#Result)
   - [func Run](#Run)
+- [type SubagentRequest](#SubagentRequest)
+- [type SubagentRunner](#SubagentRunner)
 - [type Usage](#Usage)
 
 <a name="ApprovalDecision"></a>
@@ -131,7 +133,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L162-L165>)
+## type [Loop](<interface.go#L181-L184>)
 
 Loop is the agent-loop component contract.
 
@@ -155,7 +157,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L118-L159>)
+## type [Options](<interface.go#L133-L178>)
 
 Options configures one agent loop run.
 
@@ -201,6 +203,10 @@ type Options struct {
 	// Redaction masks sensitive data before sending to the LLM and restores it
 	// on receive; nil uses the default enabled engine.
 	Redaction *redact.Engine
+
+	// Subagents executes the optional "agent" tool for subagents; nil disables
+	// the tool definition.
+	Subagents SubagentRunner
 }
 ```
 
@@ -258,6 +264,33 @@ Run executes one user prompt through the tool-using agent loop.
 
 ```go
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
+```
+
+<a name="SubagentRequest"></a>
+## type [SubagentRequest](<interface.go#L118-L127>)
+
+SubagentRequest asks a frontend runner to execute a subagent task.
+
+```go
+type SubagentRequest struct {
+	// Role is the optional role name (agents/*.md).
+	Role string
+	// Model is the optional explicit model override provider/model[:thinking].
+	Model string
+	// Prompt is the task given to the subagent.
+	Prompt string
+	// ParentModel is the current parent model reference.
+	ParentModel string
+}
+```
+
+<a name="SubagentRunner"></a>
+## type [SubagentRunner](<interface.go#L130>)
+
+SubagentRunner executes a subagent task (frontend wiring, model resolution).
+
+```go
+type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
 ```
 
 <a name="Usage"></a>

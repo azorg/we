@@ -21,7 +21,7 @@ P-019	Project trust	trust.json, project trust	project config trusted	project ove
 P-020	Extensions manifest API	prompt/MCP/skill + TS extensions	plugins/skills/MCP	prompt/MCP/skill + Lua/Go/Python	pkg/ext manifest/lint/scaffold + we ext new|lint|list|test; runtimes/pack planned	planned	WE-0003/REQ-EXT-*; scaffold+lint+we mcp config done
 P-021	MCP servers	MCP client	MCP client	MCP client	we mcp config (add/list/remove/enable/disable/expose)	match	config done; stdio/HTTP transport planned
 P-022	Skills & prompt templates	skills/prompts	skills/commands	skills/prompts	SKILL.md discovery + /skill:<name>, prompt templates /<name> ($ARGUMENTS/$N), /reload	match	pkg/ext discovery + TUI commands; autocomplete/UI picker & packages planned
-P-023	Subagents/orchestration	no core subagents	agents/subagents	fleets/workflows/subagents	SPEC + model field planned	planned	WE-0008 remainder; agent package not yet
+P-023	Subagents/orchestration	no core subagents	agents/subagents	fleets/workflows/subagents	roles agents/*.md, model priority, agent tool/runner in run+TUI; orchestration/parallel/budgets planned	planned	WE-0025 basic; logging/tree/parallel next
 P-024	Plugins/extension runtimes	TS in-process	plugins	Rust/plugin bundles	Lua/Go/Python JSON-RPC planned	planned	D-04/ADR-0003
 P-025	TUI layout/theme	header/transcript/editor/footer, themes	full TUI	ratatui TUI, themes/colors	TUI raw/line, markdown/diff, footer 2 lines, 13 themes + user YAML	match	D-15/16/27; visual comparison/PTY next
 P-026	TUI editor keys	arrows/history/words/multiline	editor	editor	arrows/Home/End/Ctrl words/history/multiline/Tab complete	match	D-27/keybindings.yaml; menu editing

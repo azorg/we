@@ -11,6 +11,7 @@ import "github.com/azorg/we/pkg/markdown"
 - [func Render](#Render)
 - [func Truncate](#Truncate)
 - [func VisibleWidth](#VisibleWidth)
+- [func Wrap](#Wrap)
 - [type Style](#Style)
   - [func DefaultStyle](#DefaultStyle)
 
@@ -42,6 +43,16 @@ VisibleWidth returns the display width of a line ignoring ANSI SGR escapes.
 
 ```go
 func VisibleWidth(s string) int
+```
+
+<a name="Wrap"></a>
+## func [Wrap](<render.go#L217-L280>)
+
+Wrap splits a (possibly ANSI-styled) line into display lines no wider than
+width visible runes. Long words are broken to fit the width.
+
+```go
+func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>

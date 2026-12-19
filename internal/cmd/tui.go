@@ -73,6 +73,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we tui: permissions: %v\n", err)
 		return 1
 	}
+	roles := loadAgentRoles(workDir)
 	engine := redact.New(redact.Options{
 		Enabled:   cfg.Redaction.Enabled,
 		Entities:  cfg.Redaction.Entities,
@@ -116,6 +117,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Permissions: permSvc,
 			Approver:    approver,
 			Redaction:   engine,
+			Subagents:   makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles),
 		}, prompt)
 	}
 	err = tui.New().Run(ctx, tui.Options{

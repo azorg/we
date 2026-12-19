@@ -120,6 +120,10 @@ type Options struct {
 	// Redaction masks sensitive data before sending to the LLM and restores it
 	// on receive; nil uses the default enabled engine.
 	Redaction *redact.Engine
+
+	// Subagents executes the optional "agent" tool for subagents; nil disables
+	// the tool definition.
+	Subagents SubagentRunner
 }
     Options configures one agent loop run.
 
@@ -153,6 +157,21 @@ type Result struct {
 
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
     Run executes one user prompt through the tool-using agent loop.
+
+type SubagentRequest struct {
+	// Role is the optional role name (agents/*.md).
+	Role string
+	// Model is the optional explicit model override provider/model[:thinking].
+	Model string
+	// Prompt is the task given to the subagent.
+	Prompt string
+	// ParentModel is the current parent model reference.
+	ParentModel string
+}
+    SubagentRequest asks a frontend runner to execute a subagent task.
+
+type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
+    SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
 type Usage struct {
 	InputTokens   int

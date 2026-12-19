@@ -15,6 +15,10 @@ func Truncate(s string, width int) string
 func VisibleWidth(s string) int
     VisibleWidth returns the display width of a line ignoring ANSI SGR escapes.
 
+func Wrap(s string, width int) []string
+    Wrap splits a (possibly ANSI-styled) line into display lines no wider than
+    width visible runes. Long words are broken to fit the width.
+
 
 TYPES
 

@@ -4,6 +4,15 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Субагенты (WE-0025, план 0021): `internal/agent` (agents/*.md роли,
+  приоритет модели explicit > role > parent > default), инструмент `agent`
+  в core (обычная авторизация; chat-deny без approver'а), runner в `we
+  run`/TUI через общий config/auth/llm (другой API/провайдер возможен,
+  вложенность отключена, лимиты max-steps/max-tokens роли). Тесты
+  agent/core PASS; `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Перенос длинных строк (WE-0024, план 0020): `pkg/markdown.Wrap`
   (ANSI-aware), TUI transcript/help/footer/status word-wrap вместо
   обрезания (пересчёт при resize), CLI help word-wrap на 80 колонок;

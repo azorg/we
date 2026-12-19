@@ -71,7 +71,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	if system == "" {
 		system = buildSystemPrompt(workDir)
 	}
-	toolDefs := toolDefinitions(reg)
+	toolDefs := toolDefinitions(reg, opts.Subagents != nil)
 	messages := make([]llm.Message, 0, len(opts.History)+1)
 	for _, msg := range opts.History {
 		messages = append(messages, maskMessage(re, msg))
@@ -158,6 +158,31 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 	if !allow {
 		result.Content = truncateToolOutput(denial)
 		result.IsError = true
+		return result
+	}
+	if call.Name == "agent" && opts.Subagents != nil {
+		var in struct {
+			Prompt string `json:"prompt"`
+			Role   string `json:"role"`
+			Model  string `json:"model"`
+		}
+		if err := json.Unmarshal(call.Input, &in); err != nil || strings.TrimSpace(in.Prompt) == "" {
+			result.Content = "subagent error: prompt is required"
+			result.IsError = true
+			return result
+		}
+		textOut, serr := opts.Subagents(ctx, SubagentRequest{
+			Role: in.Role, Model: in.Model, Prompt: in.Prompt, ParentModel: opts.Model,
+		})
+		if serr != nil {
+			result.Content = truncateToolOutput("subagent error: " + serr.Error())
+			result.IsError = true
+			return result
+		}
+		result.Content = truncateToolOutput(textOut)
+		if opts.OnEvent != nil {
+			opts.OnEvent(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content})
+		}
 		return result
 	}
 	out, err := reg.ExecuteWithPolicy(ctx, opts.WorkDir, call.Name, call.Input, policy)
@@ -249,7 +274,7 @@ func modeAllows(mode PermissionMode, name string) bool {
 }
 
 // toolDefinitions converts registry entries to LLM tool schemas.
-func toolDefinitions(reg *tools.Registry) []llm.Tool {
+func toolDefinitions(reg *tools.Registry, includeAgent bool) []llm.Tool {
 	names := reg.SortedNames()
 	out := make([]llm.Tool, 0, len(names))
 	for _, name := range names {
@@ -261,6 +286,21 @@ func toolDefinitions(reg *tools.Registry) []llm.Tool {
 			Name:        tool.Name,
 			Description: tool.Description,
 			InputSchema: tool.Schema,
+		})
+	}
+	if includeAgent {
+		out = append(out, llm.Tool{
+			Name:        "agent",
+			Description: "Spawn a subagent for a focused subtask. Optional role (agents/*.md) and model override; by default inherits the current model.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"prompt": map[string]any{"type": "string", "description": "Task for the subagent."},
+					"role":   map[string]any{"type": "string", "description": "Optional role name from agents/*.md."},
+					"model":  map[string]any{"type": "string", "description": "Optional model override provider/model[:thinking]."},
+				},
+				"required": []any{"prompt"},
+			},
 		})
 	}
 	return out

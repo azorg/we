@@ -201,6 +201,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if permMode == core.PermissionFullAccess {
 		fmt.Fprintln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
 	}
+	roles := loadAgentRoles(workDir)
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles)
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	res, err := core.Run(sigCtx, core.Options{
@@ -214,6 +216,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		History:     history,
 		Permissions: permSvc,
 		Redaction:   redaction,
+		Subagents:   subagents,
 		OnEvent: func(ev core.Event) {
 			if ev.Type == core.EventToolStart {
 				fmt.Fprintf(streams.Stderr, "[tool] %s\n", ev.Tool)
