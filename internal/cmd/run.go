@@ -48,7 +48,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&model, "m", "", "alias for --model")
 	fs.StringVar(&baseURL, "base-url", "", "provider API base URL override")
 	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer OPENCODE_API_KEY)")
-	fs.StringVar(&mode, "mode", "text", "output mode: text, json (JSONL events; rpc planned)")
+	fs.StringVar(&mode, "mode", "text", "output mode: text, json (JSONL events), rpc (JSONL stdin/stdout)")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
@@ -66,12 +66,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	prompt := strings.Join(fs.Args(), " ")
-	if strings.TrimSpace(prompt) == "" {
-		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
+	if mode != "text" && mode != "json" && mode != "rpc" {
+		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text, json, rpc)\n", mode)
 		return 2
 	}
-	if mode != "text" && mode != "json" {
-		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text, json)\n", mode)
+	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
+		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
 		return 2
 	}
 	cfg, err := config.Load("")
@@ -206,6 +206,20 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles)
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	if mode == "rpc" {
+		var rpcHistory []llm.Message
+		if sess != nil {
+			rpcHistory = sess.Messages
+		}
+		rs := &rpcSession{
+			ctx: sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
+			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
+			client: client, registry: tools.NewBuiltins(), permissions: permSvc,
+			redaction: redaction, subagents: subagents, sess: sess, store: store,
+			noSession: noSession, history: rpcHistory,
+		}
+		return rs.run()
+	}
 	jsonSessionID := ""
 	if sess != nil {
 		jsonSessionID = sess.Header.ID

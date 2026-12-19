@@ -58,6 +58,7 @@ we run --model local/llama3.1 --auto "приведи код в порядок"  
 we run -c "продолжи последнюю сессию"
 we run --no-session "разовый вопрос"
 we run --mode json "дай JSONL-события"  # машиночитаемый вывод (stdout — только JSONL)
+# RPC: JSONL-команды initialize/prompt/abort/shutdown на stdin, ответы/события на stdout
 ```
 
 По умолчанию действует режим `chat`: ни один инструмент (чтение/запись/

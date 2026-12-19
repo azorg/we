@@ -38,6 +38,12 @@ func (j *jsonEventWriter) emit(eventType string, fields map[string]any) {
 
 // event converts a core loop event into a JSONL record.
 func (j *jsonEventWriter) event(ev core.Event) {
+	j.eventFor(ev, nil)
+}
+
+// eventFor converts a core loop event into a JSONL record, adding an optional
+// JSON-RPC request correlation id.
+func (j *jsonEventWriter) eventFor(ev core.Event, requestID any) {
 	switch ev.Type {
 	case core.EventToolStart:
 		rec := map[string]any{"tool": ev.Tool}
@@ -49,16 +55,29 @@ func (j *jsonEventWriter) event(ev core.Event) {
 				rec["input"] = ev.Input
 			}
 		}
-		j.emit("tool_call", rec)
+		j.emitFor("tool_call", rec, requestID)
 	case core.EventToolEnd:
-		j.emit("tool_result", map[string]any{
+		j.emitFor("tool_result", map[string]any{
 			"tool": ev.Tool, "output": ev.Output, "is_error": ev.IsError,
-		})
+		}, requestID)
 	case core.EventError:
-		j.emit("error", map[string]any{
+		j.emitFor("error", map[string]any{
 			"source": "tool", "tool": ev.Tool, "message": ev.Output,
-		})
+		}, requestID)
 	}
+}
+
+func (j *jsonEventWriter) emitFor(eventType string, fields map[string]any, requestID any) {
+	if requestID == nil {
+		j.emit(eventType, fields)
+		return
+	}
+	rec := make(map[string]any, len(fields)+1)
+	for k, v := range fields {
+		rec[k] = v
+	}
+	rec["requestId"] = requestID
+	j.emit(eventType, rec)
 }
 
 // EOF: "run_json.go"

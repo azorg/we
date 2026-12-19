@@ -115,7 +115,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "m", Type: "string", Desc: "alias for --model"},
 				{Name: "base-url", Type: "string", Desc: "provider API base URL override"},
 				{Name: "api-key", Type: "string", Desc: "API key override (prefer env or we auth set)"},
-				{Name: "mode", Type: "string", Default: "text", Desc: "output mode: text or json (JSONL events)"},
+				{Name: "mode", Type: "string", Default: "text", Desc: "output mode: text, json (JSONL events) or rpc (JSONL stdin/stdout)"},
 				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask, accept-edits, full-access"},
 				{Name: "full-access", Type: "bool", Desc: "grant all powers for this run (same as --permission-mode full-access)"},
 				{Name: "yolo", Type: "bool", Desc: "alias for --full-access"},

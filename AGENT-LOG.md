@@ -4,6 +4,15 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- `we run --mode rpc` (WE-0032, план 0028): JSONL-команды stdin
+  initialize/prompt/abort/shutdown, ответы/события stdout с корреляцией
+  `id`/`requestId`, асинхронный prompt, abort/shutdown, история/сессия;
+  исправлено копирование `usage` в emitter; тесты успех/ошибки/abort;
+  справка/руководства RU/EN; PARITY P-003 match; `make check` PASS; коммит
+  в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - `we run --mode json` (WE-0031, план 0027): JSONL-события
   header/message/tool_call/tool_result/error/usage/done; `core.Event.Input`;
   stdout только JSONL, ошибки также в stderr; тесты httptest; справка/

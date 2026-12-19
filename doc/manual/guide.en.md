@@ -57,6 +57,7 @@ we run --model local/llama3.1 --auto "clean up the code"  # --auto = full-access
 we run -c "continue the previous session"
 we run --no-session "one-off question"
 we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on stdout)
+# RPC: JSONL initialize/prompt/abort/shutdown commands on stdin, responses/events on stdout
 ```
 
 By default permission mode is `chat`: no tool (read/write/shell/network/
