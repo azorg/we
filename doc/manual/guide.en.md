@@ -56,6 +56,7 @@ we run "run the tests and fix failures"
 we run --model local/llama3.1 --auto "clean up the code"  # --auto = full-access
 we run -c "continue the previous session"
 we run --no-session "one-off question"
+we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on stdout)
 ```
 
 By default permission mode is `chat`: no tool (read/write/shell/network/

@@ -146,7 +146,7 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 		ToolUseID: call.ID,
 	}
 	if opts.OnEvent != nil {
-		opts.OnEvent(Event{Type: EventToolStart, Tool: call.Name})
+		opts.OnEvent(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
 	}
 	resource := tools.CallResource(call.Name, call.Input)
 	allow, policy, denial, err := authorizeTool(ctx, opts, call, resource)

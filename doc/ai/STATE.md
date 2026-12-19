@@ -235,6 +235,9 @@
 - PTY-смоук TUI (`scripts/tui-pty-test.py`, `make tui-pty-check` в
   `make check`); дефект 0003 (picker cursor panic) закрыт.
 
+- `we run --mode json` (план 0027): JSONL-события, тесты; `--mode rpc` —
+  далее.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

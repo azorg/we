@@ -4,6 +4,13 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- `we run --mode json` (WE-0031, план 0027): JSONL-события
+  header/message/tool_call/tool_result/error/usage/done; `core.Event.Input`;
+  stdout только JSONL, ошибки также в stderr; тесты httptest; справка/
+  руководства RU/EN; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - PTY-смоук TUI (WE-0030, план 0026): `scripts/tui-pty-test.py`,
   `make tui-pty-check` включён в `make check`; сценарий start/help/hotkeys/
   model/redaction/resize/quit. Смоук выявил дефект 0003 (паника

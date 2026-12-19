@@ -48,6 +48,9 @@ type Event struct {
 	// Tool is the tool name for tool events.
 	Tool string
 
+	// Input is the raw JSON tool-call input for tool_start events.
+	Input string
+
 	// Output is the tool result text (tool_end).
 	Output string
 

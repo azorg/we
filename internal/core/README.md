@@ -32,7 +32,7 @@ on top of this core in later slices.
 - [type Usage](#Usage)
 
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L86>)
+## type [ApprovalDecision](<interface.go#L89>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -61,7 +61,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L102-L109>)
+## type [ApprovalRequest](<interface.go#L105-L112>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -77,7 +77,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L113-L115>)
+## type [Approver](<interface.go#L116-L118>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -89,7 +89,7 @@ type Approver interface {
 ```
 
 <a name="Event"></a>
-## type [Event](<interface.go#L43-L55>)
+## type [Event](<interface.go#L43-L58>)
 
 Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -100,6 +100,9 @@ type Event struct {
 
 	// Tool is the tool name for tool events.
 	Tool string
+
+	// Input is the raw JSON tool-call input for tool_start events.
+	Input string
 
 	// Output is the tool result text (tool_end).
 	Output string
@@ -133,7 +136,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L181-L184>)
+## type [Loop](<interface.go#L184-L187>)
 
 Loop is the agent-loop component contract.
 
@@ -145,7 +148,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L80-L83>)
+## type [MessagesClient](<interface.go#L83-L86>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -157,7 +160,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L133-L178>)
+## type [Options](<interface.go#L136-L181>)
 
 Options configures one agent loop run.
 
@@ -239,7 +242,7 @@ const (
 ```
 
 <a name="Result"></a>
-## type [Result](<interface.go#L67-L77>)
+## type [Result](<interface.go#L70-L80>)
 
 Result is the outcome of one agent-loop run.
 
@@ -267,7 +270,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L118-L127>)
+## type [SubagentRequest](<interface.go#L121-L130>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -285,7 +288,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L130>)
+## type [SubagentRunner](<interface.go#L133>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
@@ -294,7 +297,7 @@ type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, erro
 ```
 
 <a name="Usage"></a>
-## type [Usage](<interface.go#L58-L64>)
+## type [Usage](<interface.go#L61-L67>)
 
 Usage holds accumulated token counts for a run when reported by providers.
 

@@ -20,6 +20,7 @@ import (
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/version"
 )
 
 // runApp implements the one-shot prompt command (we run / we -p).
@@ -47,7 +48,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&model, "m", "", "alias for --model")
 	fs.StringVar(&baseURL, "base-url", "", "provider API base URL override")
 	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer OPENCODE_API_KEY)")
-	fs.StringVar(&mode, "mode", "text", "output mode: text")
+	fs.StringVar(&mode, "mode", "text", "output mode: text, json (JSONL events; rpc planned)")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
@@ -69,8 +70,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
 		return 2
 	}
-	if mode != "text" {
-		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text)\n", mode)
+	if mode != "text" && mode != "json" {
+		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text, json)\n", mode)
 		return 2
 	}
 	cfg, err := config.Load("")
@@ -205,6 +206,30 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles)
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	jsonSessionID := ""
+	if sess != nil {
+		jsonSessionID = sess.Header.ID
+	}
+	var jsonOut *jsonEventWriter
+	onEvent := func(ev core.Event) {
+		if jsonOut != nil {
+			jsonOut.event(ev)
+			return
+		}
+		if ev.Type == core.EventToolStart {
+			fmt.Fprintf(streams.Stderr, "[tool] %s\n", ev.Tool)
+		}
+	}
+	if mode == "json" {
+		jsonOut = newJSONEventWriter(streams.Stdout)
+		jsonOut.emit("header", map[string]any{
+			"version":   version.BuildInfo(),
+			"model":     resolved.Ref,
+			"cwd":       workDir,
+			"sessionId": jsonSessionID,
+		})
+		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
+	}
 	res, err := core.Run(sigCtx, core.Options{
 		WorkDir:     workDir,
 		Model:       resolved.Model,
@@ -217,13 +242,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Permissions: permSvc,
 		Redaction:   redaction,
 		Subagents:   subagents,
-		OnEvent: func(ev core.Event) {
-			if ev.Type == core.EventToolStart {
-				fmt.Fprintf(streams.Stderr, "[tool] %s\n", ev.Tool)
-			}
-		},
+		OnEvent:     onEvent,
 	}, prompt)
 	if err != nil {
+		if jsonOut != nil {
+			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error()})
+		}
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
 	}
@@ -232,9 +256,24 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		sess.Header.Model = resolved.Ref
 		sess.Messages = res.Messages
 		if err := store.Save(ctx, sess); err != nil {
+			if jsonOut != nil {
+				jsonOut.emit("error", map[string]any{"source": "session", "message": err.Error()})
+			}
 			fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", err)
 			return 1
 		}
+	}
+	if jsonOut != nil {
+		jsonOut.emit("message", map[string]any{"role": "assistant", "text": res.Text})
+		jsonOut.emit("usage", map[string]any{
+			"input_tokens":   res.Usage.InputTokens,
+			"output_tokens":  res.Usage.OutputTokens,
+			"total_tokens":   res.Usage.TotalTokens,
+			"request_bytes":  res.Usage.RequestBytes,
+			"response_bytes": res.Usage.ResponseBytes,
+		})
+		jsonOut.emit("done", map[string]any{"text": res.Text})
+		return 0
 	}
 	fmt.Fprintln(streams.Stdout, res.Text)
 	return 0
