@@ -1,1 +1,1 @@
-DONE pi 2026-12-19T19:54:19Z TUI residuals closed, LLM retry/thinking, ext state and Lua runtime; make check PASS; tmux 15/15; e2e 16/16
+DONE agent 2026-12-19T20:58:35Z pi TUI deep analysis + SPEC-T/REQ-TUI-011..018; make check PASS; commit 1fc2db3
