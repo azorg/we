@@ -1,1 +1,1 @@
-DONE pi 2026-12-19T16:01:59Z WE-0029..WE-0043: MCP stdio/probe/tools/doctor, TUI PTY+streaming+session store, ext RuntimeClient, trust gating, streaming all adapters, JSON/RPC modes, HTML export, tool filters, @files/stdin, system prompt; make check PASS
+DONE pi 2026-12-19T16:41:09Z TUI pi parity: layout/rules/footer/autocomplete/cursor/scrollbar; SKILL we-tui-testing + tmux harness/registry/pi compare; make check PASS
