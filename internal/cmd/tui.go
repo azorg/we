@@ -41,15 +41,19 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var sessSel sessionSelection
 	var resFlags resourceFlags
 	var noMCP, noContextFiles, noTools, noBuiltinTools bool
-	var approveProject, noApproveProject bool
+	var approveProject, noApproveProject, fullAccess, yolo, auto bool
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
+	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this TUI run (same as --permission-mode full-access)")
+	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
+	fs.BoolVar(&auto, "auto", false, "alias for --full-access")
 	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen (default) or regular (native scrollback)")
 	fs.StringVar(&thinkingFlag, "thinking", "", "initial thinking level: off, minimal, low, medium, high, xhigh, max")
 	fs.StringVar(&modelsPatterns, "models", "", "comma-separated model patterns for /model and Ctrl+P cycling")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
+	fs.BoolVar(&noContextFiles, "nc", false, "alias for --no-context-files")
 	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
 	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default: config session-dir or ~/.we/sessions)")
@@ -130,6 +134,10 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	default:
 		fmt.Fprintf(streams.Stderr, "we tui: invalid --permission-mode %q (chat|ask|accept-edits|full-access)\n", permission)
 		return 2
+	}
+	if fullAccess || yolo || auto {
+		mode = core.PermissionFullAccess
+		fmt.Fprintln(streams.Stderr, "we tui: warning: full-access granted (all tool approvals and guardrails bypassed)")
 	}
 	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
 	if err != nil {

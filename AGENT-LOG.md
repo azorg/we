@@ -1255,3 +1255,15 @@
 - Тесты: `Test_Main_OfflineAndVerboseFlags`.
 - Проверки: `gofmt`, `go vet ./internal/cmd`, `go test ./internal/cmd`
   PASS. Шаг 3.1 плана 0054 закрыт (кроме `--export`, он в шаге 3.3).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- CLI `--export <file> [out]` (`WE-0057`, план 0054, шаг 3.3/3.1):
+  `internal/cmd/export.go` — экспорт сессии по файлу или ID в HTML
+  (по умолчанию, вывод выводится из `.jsonl` в `.html`) или JSONL (по
+  расширению `.jsonl`), запись 0600, поддержка `-` для stdout; добавлены
+  `-nc` и TUI `--full-access/--yolo/--auto`; справка/план/TODO/TRACE
+  обновлены (`REQ-CLI-001` PASS, `REQ-CLI-004` partial — флаги расширений
+  остаются).
+- Тесты: `Test_Main_ExportSessionHTMLAndJSONL`, `Test_Main_ExportErrors`;
+  полный `go test ./internal/cmd` PASS; `make trace`/`trace-check`.

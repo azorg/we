@@ -1231,7 +1231,7 @@ func startupWelcomeLines(colors bool) []string {
 	if version.GitHash != "" {
 		welcomeVersion += "+" + version.GitHash
 	}
-	lines := append([]string{}, version.Banner(colors)...)
+	lines := append([]string{""}, version.Banner(colors)...)
 	lines = append(lines, "",
 		"we "+welcomeVersion,
 		"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
@@ -1393,50 +1393,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// adaptively reduce extra info down to a shortened dir + model name.
 	var footerLines []string
 	if fullLayout {
-		ctxEst := s.contextEstimate()
-		ctxLimit := 0
-		if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
-			ctxLimit = r.ContextWindow
-		}
-		ctxText := fmt.Sprintf("~%d", ctxEst)
-		if ctxLimit > 0 {
-			ctxText += fmt.Sprintf("/%d", ctxLimit)
-		}
-		footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s",
-			sanitize(displayHomePath(s.opts.WorkDir)), displayOr(s.gitBranch(), "-"), s.modelRef)
-		footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:%s  mode:%s  think:%s  rules:%d",
-			s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, formatCost(s.usage), s.mode, s.thinking, s.ruleCount())
-		if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
-			footer2 += fmt.Sprintf("  bytes:%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes)
-		}
-		if s.picker != "" {
-			footer2 = "Up/Down select, Enter confirm, Esc cancel"
-		} else if s.pendingApproval != nil {
-			req := s.pendingApproval.req
-			footer2 = "o/s/p/g=once/session/project/global  d=deny"
-			if cap := core.DirectoryCapability(req.Tool); cap != "" {
-				footer2 = "o/s/p/g=exact  O/S/P/G=dir-" + cap + " subtree  d=deny"
-			}
-		} else if s.busy {
-			frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-			footer2 = fmt.Sprintf("%s Working  RX tokens: %d  TX tokens: %d  RX bytes: %d  TX bytes: %d  [Esc abort]",
-				frames[s.spinner%len(frames)], s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes)
-		}
-		footerLines = append(markdown.Wrap(footer1, cols), markdown.Wrap(footer2, cols)...)
+		footerLines = s.fullFooterLines(cols)
 	} else {
-		var line string
-		switch {
-		case s.picker != "":
-			line = "Up/Down Enter Esc"
-		case s.pendingApproval != nil:
-			line = "o/s/p/g approve  d deny"
-		case s.busy:
-			frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-			line = fmt.Sprintf("%s Working RX:%d TX:%d", frames[s.spinner%len(frames)], s.iterRXToks, s.iterTXToks)
-		default:
-			line = s.compactFooterLine(cols, rows)
-		}
-		footerLines = []string{markdown.Truncate(line, cols)}
+		footerLines = s.compactFooterLines(cols, rows)
 	}
 	footerHeight := len(footerLines)
 
@@ -1651,7 +1610,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		outRows = append(outRows, cl)
 	}
 	for _, fl := range footerLines {
-		outRows = append(outRows, Paint(fl, s.footerCode(), s.colors))
+		if s.colors && !strings.Contains(fl, "\x1b[") {
+			fl = Paint(fl, s.footerCode(), true)
+		}
+		outRows = append(outRows, fl)
 	}
 	if len(outRows) > rows {
 		outRows = outRows[:rows]
@@ -1697,6 +1659,9 @@ func formatCost(u core.Usage) string {
 func (s *session) ruleCode() string {
 	if strings.TrimSpace(s.theme.Rule) != "" {
 		return s.theme.Rule
+	}
+	if strings.TrimSpace(s.theme.Accent) != "" {
+		return s.theme.Accent
 	}
 	return s.theme.Muted
 }

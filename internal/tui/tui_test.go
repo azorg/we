@@ -1007,6 +1007,9 @@ func TestStartupWelcomeBanner(t *testing.T) {
 	version.Version, version.GitHash, version.BuildTime = "9.8.7", "abc1234", "2026-12-19T00:00:00Z"
 	t.Cleanup(func() { version.Version, version.GitHash, version.BuildTime = oldV, oldH, oldT })
 	plain := startupWelcomeLines(false)
+	if len(plain) < 2 || plain[0] != "" || !strings.Contains(plain[1], "██╗") {
+		t.Errorf("welcome must start with a blank line before the banner: %q", plain)
+	}
 	joined := strings.Join(plain, "\n")
 	if !strings.Contains(joined, "We Extend the commons") || !strings.Contains(joined, "██╗") {
 		t.Errorf("plain welcome missing ASCII banner:\n%s", joined)

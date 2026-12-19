@@ -70,6 +70,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen or regular (validated for compatibility)")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
+	fs.BoolVar(&noContextFiles, "nc", false, "alias for --no-context-files")
 	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
 	fs.Var(&toolkit, "tools", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
 	fs.Var(&excludeTools, "xt", "exclude tools by name/glob (repeatable/comma list)")

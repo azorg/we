@@ -64,6 +64,13 @@ func Main(args []string, streams IO) int {
 			rest = rest[1:]
 			continue
 		}
+		if rest[0] == "--export" {
+			return runExportCommand(context.Background(), streams, rest[1:])
+		}
+		if strings.HasPrefix(rest[0], "--export=") {
+			args := append([]string{strings.TrimPrefix(rest[0], "--export=")}, rest[1:]...)
+			return runExportCommand(context.Background(), streams, args)
+		}
 		if rest[0] == "--verbose" {
 			_ = os.Setenv("WE_VERBOSE", "1")
 			_ = os.Setenv("WE_LOG_LEVEL", "debug")

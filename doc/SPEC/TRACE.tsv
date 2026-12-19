@@ -38,10 +38,10 @@ REQ-CFG-008	PASS	YAML по умолчанию, JSON второй/legacy, миг�
 REQ-CFG-009	PARTIAL	`config get/set/unset` только для ограниченного набора ключей; `/settings` не покрывает все секции; нет полного меню/поиска/подсказок	-
 REQ-CFG-010	PARTIAL	`tools/confdocs` и `make confdocs-check` работают для текущих 5 типов; при расширении схемы комментарии должны покрыть все новые поля	-
 REQ-CFG-011	PASS	стоимость/энергия в `models.yaml`, валидация, round-trip, `we models --json`	-
-REQ-CLI-001	PARTIAL	диспетчер, `run/-p`, `--mode`, default-промпт, `--list-models`, `--`, `@files`/stdin, help/version, глобальный `--agent-dir`; нет полного набора опций `SPEC-D` §2.2 (`--models`, `-r/--resume`, `--fork`, `--name`, `-e/--extension`, `--ski...	-
+REQ-CLI-001	PASS	диспетчер, `run/-p`, `--mode`, default-промпт, `--list-models`, `--models`, `-r/--resume`, `--fork`, `--name`, ресурсные флаги (`-e/-ne`, `--skill/-ns`, `--prompt-template/-np`, `--theme/--use-theme/--no-themes`, `-nc`), `--tui-mode`, `--verbose`, `--offline`, `--export`, `-a/-na`, `--`, `@files`/stdin, help/version, глобальный `--agent-dir`; тесты `internal/cmd/cli_flags_test.go`/`export_test.go`	-
 REQ-CLI-002	PASS	`--mode json/rpc` JSONL-протокол и тесты/`e2e`; расширенные RPC-команды — `OPEN`	-
 REQ-CLI-003	PARTIAL	`config/models/permissions/redaction/auth/session/mcp/ext/doctor/trust/tui/run/help`; нет `pack/update/list` и части алиасов	-
-REQ-CLI-004	PARTIAL	CI-сценарии/e2e есть; `--export <file> [out]` и регистрация флагов расширений не завершены	-
+REQ-CLI-004	PARTIAL	CI-сценарии/e2e есть; `--export <file> [out]` (HTML/JSONL, test `Test_Main_ExportSessionHTMLAndJSONL`) реализован; регистрация флагов расширений не завершена	-
 REQ-CLI-005	PASS	`-h/--h` короткая, `-help/--help/help` полная EN, man RU/EN, проверки `make check`; man подкоманд — срез	-
 REQ-CLI-006	PASS	word-wrap help/вывода, golden/тесты ширины	-
 REQ-COMPAT-001	PARTIAL	`PARITY.tsv` 38 строк, `make parity` PASS; 6 строк `planned` и нет дифференциальных прогонов против pi/opencode/codewhale	-

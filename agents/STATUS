@@ -1,1 +1,1 @@
-WORKING agent 2026-12-19T23:13:58Z WE-0057 CLI resource flags: extensions/skills/prompts/themes
+DONE agent 2026-12-19T23:20:18Z WE-0057 CLI --export + resource flags; step 3.1 done; commit 9db7ce2 + export; tests PASS

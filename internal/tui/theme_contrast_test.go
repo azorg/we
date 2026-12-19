@@ -78,6 +78,7 @@ func TestThemeContrastAllBuiltins(t *testing.T) {
 		}
 		rule := th.Rule
 		if rule == "" {
+			t.Errorf("%s.rule empty (explicit theme rule color required)", name)
 			rule = th.Muted
 		}
 		footer := th.Footer
@@ -94,8 +95,12 @@ func TestThemeContrastAllBuiltins(t *testing.T) {
 				t.Errorf("%s.%s empty", name, field)
 				continue
 			}
-			if ratio := sgrContrast(code, bg); ratio < 3.0 {
-				t.Errorf("%s.%s contrast %.2f < 3.0 (code %q)", name, field, ratio, code)
+			minContrast := 3.0
+			if field == "rule" {
+				minContrast = 4.5
+			}
+			if ratio := sgrContrast(code, bg); ratio < minContrast {
+				t.Errorf("%s.%s contrast %.2f < %.1f (code %q)", name, field, ratio, minContrast, code)
 			}
 		}
 	}
