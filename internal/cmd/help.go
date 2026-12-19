@@ -415,7 +415,7 @@ func helpSpecs() map[string]helpSpec {
 				{"new <name>", "create extension scaffold (--runtime, --dir)"},
 				{"lint <path>", "validate manifest/entry/permissions (--json)"},
 				{"list", "list discovered extensions (--dir, --json)"},
-				{"test <path>", "lint plus basic entry smoke checks"},
+				{"test <path>", "lint plus runtime smoke (Lua init/register, Go/Python sandboxed initialize/register)"},
 				{"pack <path> [out]", "create .we-pack (tar.gz + MANIFEST.sha256; optional --sign-key)"},
 				{"install <pack> --yes", "inspect review-hash/signature/permissions, then verify/extract (no execution; --overwrite, --trusted-keys, --review-token)"},
 				{"keygen [--out PREFIX]", "generate Ed25519 signing key pair for .we-pack (PREFIX.key 0600, PREFIX.pub 0644)"},

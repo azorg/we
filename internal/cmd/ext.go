@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -128,12 +129,60 @@ func runExtLint(streams IO, args []string) int {
 		entry := filepath.Join(dir, filepath.FromSlash(m.Entry))
 		if info, err := os.Stat(entry); err == nil && info.Size() == 0 {
 			ds = append(ds, ext.Diagnostic{Field: "entry", Message: "entry file is empty"})
-		} else if strings.EqualFold(m.Runtime, "lua") {
-			rt, lerr := ext.StartLua(dir, m, ext.LuaOptions{Timeout: 2 * time.Second})
-			if lerr != nil {
-				ds = append(ds, ext.Diagnostic{Field: "runtime", Message: lerr.Error()})
-			} else {
-				rt.Close()
+		} else {
+			switch strings.ToLower(strings.TrimSpace(m.Runtime)) {
+			case "lua":
+				rt, lerr := ext.StartLua(dir, m, ext.LuaOptions{Timeout: 2 * time.Second})
+				if lerr != nil {
+					ds = append(ds, ext.Diagnostic{Field: "runtime", Message: lerr.Error()})
+				} else {
+					ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+					_, rerr := rt.Register(ctx)
+					cancel()
+					if rerr != nil {
+						ds = append(ds, ext.Diagnostic{Field: "runtime", Message: rerr.Error()})
+					}
+					rt.Close()
+				}
+			case "python", "go":
+				testManifest := m
+				var tempBin string
+				if strings.EqualFold(m.Runtime, "go") && strings.HasSuffix(strings.ToLower(m.Entry), ".go") {
+					tempBin = filepath.Join(dir, ".we-test-bin")
+					cmd := exec.Command("go", "build", "-o", tempBin, filepath.FromSlash(m.Entry))
+					cmd.Dir = dir
+					cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+					if out, berr := cmd.CombinedOutput(); berr != nil {
+						msg := strings.TrimSpace(string(out))
+						if len(msg) > 400 {
+							msg = msg[len(msg)-400:]
+						}
+						ds = append(ds, ext.Diagnostic{Field: "runtime", Message: "go build failed: " + berr.Error() + ": " + msg})
+						break
+					}
+					_ = os.Chmod(tempBin, 0o755)
+					testManifest.Entry = ".we-test-bin"
+				}
+				defer func() {
+					if tempBin != "" {
+						_ = os.Remove(tempBin)
+					}
+				}()
+				rc, rerr := ext.StartRuntime(dir, testManifest)
+				if rerr != nil {
+					ds = append(ds, ext.Diagnostic{Field: "runtime", Message: rerr.Error()})
+				} else {
+					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					_, ierr := rc.Initialize(ctx)
+					if ierr == nil {
+						_, ierr = rc.Register(ctx)
+					}
+					cancel()
+					if ierr != nil {
+						ds = append(ds, ext.Diagnostic{Field: "runtime", Message: ierr.Error()})
+					}
+					_ = rc.Close()
+				}
 			}
 		}
 	}

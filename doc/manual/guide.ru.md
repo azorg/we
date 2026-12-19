@@ -189,7 +189,7 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 `we ext new|lint|test|pack|install|export|import|list|enable|disable|uninstall`.
 Lua-расширения исполняются встроенным pure-Go `gopher-lua` в песочнице
 (без `os/io/require`), с `json.encode/decode`, `we.log`, `we.permission`
-и таймаутом; `we ext test` проверяет загрузку Lua-скрипта.
+и таймаутом; `we ext test` выполняет lint и runtime smoke: Lua init/register, Go/Python initialize/register внутри sandbox (Go-исходник нужно собрать, например `go build -o main main.go`); шаблоны `we ext new` — рабочие минимальные примеры для всех рантаймов.
 Флаг включения хранится в `~/.we/extensions.yaml` (JSON `extensions.json` —
 второй формат; 0600, по умолчанию enabled). `we ext uninstall <name> --yes
 [--dir]` удаляет только каталог установленного расширения после проверки

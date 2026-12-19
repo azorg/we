@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -185,5 +186,35 @@ func TestRegisterPythonExtensionToolSandboxed(t *testing.T) {
 	res, err := tool.Handler(context.Background(), ws, json.RawMessage(`{"text":"hi"}`), tools.StrictPolicy())
 	if err != nil || res.IsError || !strings.Contains(res.Output, `"text": "hi"`) && !strings.Contains(res.Output, `"text":"hi"`) {
 		t.Fatalf("python tool call = %+v err=%v", res, err)
+	}
+}
+
+func Test_Main_ExtRuntimeScaffoldsSmoke(t *testing.T) {
+	if _, err := os.Stat("/usr/bin/bwrap"); err != nil {
+		t.Skip("bwrap unavailable")
+	}
+	for _, rt := range []string{"lua", "python", "go"} {
+		agent := t.TempDir()
+		t.Setenv("WE_AGENT_DIR", agent)
+		t.Setenv("WE_PROVIDER", "")
+		t.Setenv("WE_MODEL", "")
+		root := filepath.Join(agent, "ext")
+		code, out, errOut := runMainWithIO(t, "", "ext", "new", "--runtime", rt, "--dir", root, "demo"+rt)
+		if code != 0 {
+			t.Fatalf("%s ext new: code=%d out=%q err=%q", rt, code, out, errOut)
+		}
+		dir := filepath.Join(root, "demo"+rt)
+		if rt == "go" {
+			cmd := exec.Command("go", "build", "-o", "main", "main.go")
+			cmd.Dir = dir
+			cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+			if buildOut, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("go scaffold build: %v\n%s", err, buildOut)
+			}
+		}
+		code, out, errOut = runMainWithIO(t, "", "ext", "test", dir)
+		if code != 0 || !strings.Contains(out, "ext ok: demo"+rt) {
+			t.Fatalf("%s ext test: code=%d out=%q err=%q", rt, code, out, errOut)
+		}
 	}
 }

@@ -181,14 +181,149 @@ func New(baseDir, name, runtime string) (string, error) {
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("---\nname: "+name+"\ndescription: "+name+" skill\n---\n\nInstructions for the skill.\n"), 0o644)
 	case "lua":
 		entry = "main.lua"
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte("-- we Lua extension stub\nlocal we = ...\nreturn { name = \""+name+"\" }\n"), 0o644)
+		lua := `-- we Lua extension example (in-process sandbox, D-33)
+-- register() advertises tools/commands/hooks; invoke(name, args) handles tools.
+function register()
+  return {
+    tools = {{
+      name = "` + name + `_echo",
+      description = "Echo text from a Lua extension",
+      schema = {type = "object", properties = {text = {type = "string"}}},
+    }},
+    commands = {},
+    hooks = {},
+  }
+end
+
+function invoke(name, args)
+  log("invoke " .. tostring(name))
+  return {tool = name, text = args.text or ""}
+end
+
+function event(name, payload)
+  log("event: " .. tostring(name))
+end
+
+function shutdown()
+  log("shutdown")
+end
+`
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte(lua), 0o644)
 	case "go":
 		entry = "main.go"
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte("package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Println(`{\"jsonrpc\":\"2.0\",\"result\":{}}`) }\n"), 0o644)
+		goSrc := `// Command main is a minimal we Go extension (JSON-RPC 2.0 over stdio).
+package main
+
+import (
+	"bufio"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+)
+
+func main() {
+	sc := bufio.NewScanner(os.Stdin)
+	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	enc := json.NewEncoder(os.Stdout)
+	for sc.Scan() {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		var req map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(line), &req); err != nil {
+			continue
+		}
+		id := req["id"]
+		if len(id) == 0 || string(id) == "null" {
+			continue
+		}
+		var method string
+		_ = json.Unmarshal(req["method"], &method)
+		var result any = map[string]any{}
+		switch method {
+		case "initialize":
+			result = map[string]any{"name": "` + name + `", "protocol": "we-ext/1"}
+		case "register":
+			result = map[string]any{
+				"tools": []map[string]any{{
+					"name":        "` + name + `_echo",
+					"description": "Echo text from a Go extension",
+					"schema":      map[string]any{"type": "object", "properties": map[string]any{"text": map[string]any{"type": "string"}}},
+				}},
+				"commands": []any{}, "hooks": []any{},
+			}
+		case "invoke":
+			var pm map[string]json.RawMessage
+			_ = json.Unmarshal(req["params"], &pm)
+			var toolName string
+			_ = json.Unmarshal(pm["name"], &toolName)
+			args := map[string]any{}
+			_ = json.Unmarshal(pm["arguments"], &args)
+			result = map[string]any{"tool": toolName, "text": args["text"]}
+		case "shutdown":
+			result = map[string]any{"bye": true}
+		}
+		_ = enc.Encode(map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
+		if method == "shutdown" {
+			return
+		}
+	}
+	fmt.Fprintln(os.Stderr, "we Go extension: stdin closed")
+}
+`
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte(goSrc), 0o644)
 		_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+name+"\n\ngo 1.27\n"), 0o644)
 	case "python":
 		entry = "main.py"
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte("#!/usr/bin/env python3\n\"\"\"we Python extension stub.\"\"\"\n"), 0o644)
+		py := `#!/usr/bin/env python3
+"""Minimal we Python extension (JSON-RPC 2.0 over stdio)."""
+import json
+import sys
+
+
+def main():
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+        except Exception:
+            continue
+        if "id" not in req or req.get("id") is None:
+            continue
+        method = req.get("method", "")
+        params = req.get("params") or {}
+        if method == "initialize":
+            result = {"name": "` + name + `", "protocol": "we-ext/1"}
+        elif method == "register":
+            result = {
+                "tools": [{
+                    "name": "` + name + `_echo",
+                    "description": "Echo text from a Python extension",
+                    "schema": {"type": "object", "properties": {"text": {"type": "string"}}},
+                }],
+                "commands": [],
+                "hooks": [],
+            }
+        elif method == "invoke":
+            result = {"tool": params.get("name"), "text": (params.get("arguments") or {}).get("text", "")}
+        elif method == "shutdown":
+            result = {"bye": True}
+        else:
+            result = {}
+        sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": result}) + "\n")
+        sys.stdout.flush()
+        if method == "shutdown":
+            break
+
+
+if __name__ == "__main__":
+    main()
+`
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte(py), 0o644)
 	case "mcp":
 		entry = "mcp.yaml"
 		_ = os.WriteFile(filepath.Join(dir, entry), []byte("servers: {}\n"), 0o644)

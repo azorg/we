@@ -4,6 +4,18 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 3 / `REQ-EXT-010`, план 0053: шаблоны `we ext new` для Lua,
+  Go и Python заменены рабочими минимальными JSON-RPC/register/invoke
+  примерами; `we ext test` теперь выполняет runtime smoke: Lua
+  init/register, Python initialize/register в bwrap, Go автоматически
+  собирает `.go`-entry (`go build`, CGO=0) и запускает в bwrap с очисткой
+  временного бинаря. Тест `Test_Main_ExtRuntimeScaffoldsSmoke`; обновлены
+  help/guide RU+EN/план 0053.
+- Проверки: targeted `go test ./internal/cmd` PASS, `make check` PASS
+  (tmux 18/18, gates/debt/e2e/trace). Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - План 0050 / `REQ-QA-010`, `SPEC-H`: добавлен генератор трассировки
   `tools/spectrace` (`-write`/`-check`), исходная карта
   `doc/SPEC/TRACE-MAP.tsv` (160 ID из SPEC, статусы из аудита 0049 +
