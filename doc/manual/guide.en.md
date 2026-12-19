@@ -175,8 +175,9 @@ two `─` rules without a `> ` prefix, long editor lines soft-wrap with the
 cursor at the visual cell, and live `/` (commands) and `@` (files)
 autocomplete below the editor: `Tab` accepts, Up/Down select, Esc closes the
 menu, Enter accepts and submits. When the transcript overflows, a scrollbar
-(`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel and is
-hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
+(`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel (the
+wheel step is `scroll-lines` 1..3, default 3; `we config set scroll-lines 2`)
+and is hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
 local models — `power-watts` and `energy-price-kwh` (kWh cost by call
 duration). The footer `cost:` field is shown **only when a tariff is
@@ -188,7 +189,7 @@ without a window — `~<human>`).
 
 The startup greeting consists of five blocks separated by blank lines:
 (1) colored ASCII banner `WE` + `We Extend the commons` and version
-`we <Version>+<GitHash>` (no build time; full metadata via
+`v<Version>+<GitHash>` (no build time; full metadata via
 `we --version`/`-v`); (2) brief help (`/help` and keys); (3) `[Context]`
 (AGENTS.md/CLAUDE.md, roles); (4) `[Extensions]` (extensions and MCP);
 (5) `[Skill]` (SKILL.md). Sections show `user`/`project`/`global` scope or

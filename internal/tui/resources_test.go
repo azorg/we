@@ -64,7 +64,7 @@ func TestStartupResourceSections(t *testing.T) {
 	iCtx := strings.Index(joined, "[Context]")
 	iExt := strings.Index(joined, "[Extensions]")
 	iSkill := strings.Index(joined, "[Skill]")
-	iVer := strings.Index(joined, "we ")
+	iVer := strings.Index(joined, " v")
 	iHelp := strings.Index(joined, "Type /help")
 	if !(iVer < iHelp && iHelp < iCtx && iCtx < iExt && iExt < iSkill) {
 		t.Errorf("startup block order wrong ver=%d help=%d ctx=%d ext=%d skill=%d:\n%s", iVer, iHelp, iCtx, iExt, iSkill, joined)
@@ -118,7 +118,7 @@ func TestStartupResourceSections(t *testing.T) {
 	cfgHeader.QuietStartup = "header"
 	s.cfg = cfgHeader
 	lines = s.startupWelcomeLines(false)
-	if len(lines) != 1 || !strings.Contains(lines[0], "we ") || strings.Contains(strings.Join(lines, "\n"), "[Context]") {
+	if len(lines) != 1 || !strings.HasPrefix(lines[0], "v") || strings.Contains(strings.Join(lines, "\n"), "[Context]") {
 		t.Errorf("quietStartup=header lines = %q", lines)
 	}
 

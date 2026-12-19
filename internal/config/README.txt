@@ -118,6 +118,9 @@ type Config struct {
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 
+	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3).
+	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
+
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
 	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
 

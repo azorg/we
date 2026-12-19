@@ -1017,11 +1017,24 @@ func TestStartupWelcomeBanner(t *testing.T) {
 	if !strings.Contains(joined, "We Extend the commons") || !strings.Contains(joined, "██╗") {
 		t.Errorf("plain welcome missing ASCII banner:\n%s", joined)
 	}
-	if !strings.Contains(joined, "we 9.8.7+abc1234") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
+	if !strings.Contains(joined, "v9.8.7+abc1234") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
 		t.Errorf("plain welcome missing version+githash or brief help:\n%s", joined)
 	}
 	if strings.Contains(joined, "2026-12-19T00:00:00Z") || strings.Contains(joined, "build ") {
 		t.Errorf("welcome must not contain build time:\n%s", joined)
+	}
+	verIdx := -1
+	capIdx := -1
+	for i, l := range plain {
+		if strings.TrimSpace(l) == "v9.8.7+abc1234" {
+			verIdx = i
+		}
+		if strings.TrimSpace(l) == "We Extend the commons" {
+			capIdx = i
+		}
+	}
+	if verIdx < 0 || capIdx < 0 || strings.Index(plain[verIdx], "v") != strings.Index(plain[capIdx], "W") {
+		t.Errorf("version and motto indentation differ: ver=%q motto=%q", plain[verIdx], plain[capIdx])
 	}
 	if strings.Contains(joined, "\x1b[") {
 		t.Errorf("plain welcome contains ANSI escapes:\n%q", joined)
@@ -1153,6 +1166,30 @@ func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 	s4.handleApprovalKey('d')
 	if strings.Join(s4.transcript, "\n") != "denied: bash \"rm x\"" {
 		t.Errorf("denial confirmation = %q", s4.transcript)
+	}
+}
+
+func TestMouseWheelScrollStepConfig(t *testing.T) {
+	cfg := config.Default()
+	cfg.ScrollLines = 2
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "m"}
+	s.handleMouse(64, 10, 5, true, nil)
+	if s.scroll != 2 {
+		t.Fatalf("wheel up step = %d, want 2", s.scroll)
+	}
+	s.handleMouse(64, 10, 5, true, nil)
+	if s.scroll != 4 {
+		t.Fatalf("second wheel up = %d, want 4", s.scroll)
+	}
+	s.handleMouse(65, 10, 5, true, nil)
+	if s.scroll != 2 {
+		t.Fatalf("wheel down = %d, want 2", s.scroll)
+	}
+	// Default fallback when config is zero: 3 lines.
+	s2 := &session{mode: core.PermissionChat, modelRef: "m"}
+	s2.handleMouse(64, 10, 5, true, nil)
+	if s2.scroll != 3 {
+		t.Fatalf("default wheel step = %d, want 3", s2.scroll)
 	}
 }
 

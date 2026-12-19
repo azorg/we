@@ -66,9 +66,9 @@ func Banner(colors bool) []string {
 	}
 	lines = append(lines, "")
 	if colors {
-		lines = append(lines, "  "+bannerPaint("We", bannerGreen, true)+" "+bannerPaint("Extend", bannerRed, true)+bannerPaint(" the commons", bannerCream, true))
+		lines = append(lines, " "+bannerPaint("We", bannerGreen, true)+" "+bannerPaint("Extend", bannerRed, true)+bannerPaint(" the commons", bannerCream, true))
 	} else {
-		lines = append(lines, "  We Extend the commons")
+		lines = append(lines, " We Extend the commons")
 	}
 	return lines
 }

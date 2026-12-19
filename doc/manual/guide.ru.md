@@ -184,8 +184,9 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 живое автодополнение `/` (команды) и `@` (файлы): `Tab` принимает,
 `Up/Down` выбирают, `Esc` закрывает меню, `Enter` принимает и отправляет.
 При переполнении транскрипта справа появляется полоса прокрутки (`│`/`┃`),
-бегунок двигается PageUp/PageDown/колесом; когда всё помещается, полоса
-скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
+бегунок двигается PageUp/PageDown/колесом (шаг колеса —
+`scroll-lines` 1..3, по умолчанию 3; `we config set scroll-lines 2`);
+когда всё помещается, полоса скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
 (по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
 в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс.
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
@@ -200,7 +201,7 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 
 В стартовом приветствии пять блоков, разделённых пустыми строками:
 (1) цветной ASCII-баннер `WE` + `We Extend the commons` и версия
-`we <Version>+<GitHash>` (без времени сборки; полные данные —
+`v<Version>+<GitHash>` (без времени сборки; полные данные —
 `we --version`/`-v`); (2) краткая справка (`/help` и клавиши);
 (3) `[Context]` (AGENTS.md/CLAUDE.md, роли); (4) `[Extensions]`
 (расширения и MCP); (5) `[Skill]` (SKILL.md). В секциях указывается

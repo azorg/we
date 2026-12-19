@@ -47,6 +47,9 @@ type Config struct {
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 
+	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3).
+	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
+
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
 	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
 
@@ -111,6 +114,7 @@ func Default() Config {
 		QuietStartup:        "false",
 		EnableSkillCommands: true,
 		FullscreenScrollbar: "always",
+		ScrollLines:         3,
 		DoubleEscapeAction:  "tree",
 		Mouse:               true,
 		Redaction:           RedactionConfig{Enabled: true},
@@ -417,6 +421,9 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("config: invalid fullscreen-scrollbar %q (auto|always|hidden)", c.FullscreenScrollbar)
 	}
+	if c.ScrollLines < 1 || c.ScrollLines > 3 {
+		return fmt.Errorf("config: invalid scroll-lines %d (want 1..3)", c.ScrollLines)
+	}
 	switch strings.ToLower(strings.TrimSpace(c.DoubleEscapeAction)) {
 	case "", "tree", "fork", "none":
 	default:
@@ -606,6 +613,11 @@ func applyEnv(cfg *Config) {
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_QUIET_STARTUP")); v != "" {
 		cfg.QuietStartup = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_SCROLL_LINES")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.ScrollLines = n
+		}
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_ENABLE_SKILL_COMMANDS")); v != "" {
 		if b, err := strconv.ParseBool(v); err == nil {

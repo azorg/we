@@ -388,7 +388,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   кооперации). Остальные варианты удалены; в `icon/` — единственный набор.
 - Баннер вынесен в пакет `version` (`Banner(colors bool) []string`),
   покрыт `Test_Banner_*`; стартовое приветствие TUI (`startupWelcomeLines`)
-  выводит цветной баннер, версию продукта `we <Version>+<GitHash>` (без времени
+  выводит цветной баннер, версию продукта `v<Version>+<GitHash>` (без времени
   сборки; `--version`/`-v` — полные) и краткую справку (`NO_COLOR`/plain — без
   SGR).
 - SPEC: добавлен `REQ-TUI-019`, обновлены `SPEC-T/Q/G/H/D`, SKILL,
@@ -402,7 +402,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - TUI (`D-57`): линейки редактора контрастно подсвечены цветом `rule`
   (контраст ≥4.5, явные `rule` у всех встроенных тем), футер —
   семантическая многоцветная раскраска по схеме; перед баннером — пустая
-  строка; версия в приветствии `we <Version>+<GitHash>` без времени
+  строка; версия в приветствии `v<Version>+<GitHash>` без времени
   сборки (`D-55`; `--version`/`-v` — полные данные).
 - Сессии и конфиги (`D-56`): явно закреплено `~/.we/sessions/<id>.jsonl`
   (`REQ-SES-001`, `SPEC-B/D`), переопределения `--session-dir` >

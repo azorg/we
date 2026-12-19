@@ -1182,11 +1182,11 @@ func (s *session) runLineLoop(ctx context.Context) error {
 }
 
 func welcomeVersionLine() string {
-	welcomeVersion := version.Version
+	welcomeVersion := "v" + version.Version
 	if version.GitHash != "" {
 		welcomeVersion += "+" + version.GitHash
 	}
-	return "we " + welcomeVersion
+	return welcomeVersion
 }
 
 // startupWelcomeLines builds the default TUI welcome window with empty
@@ -1204,7 +1204,7 @@ func startupWelcomeLines(colors bool) []string {
 // (3) [Context], (4) [Extensions], (5) [Skill].
 func buildStartupWelcome(colors bool, sections []string) []string {
 	lines := append([]string{""}, version.Banner(colors)...)
-	lines = append(lines, welcomeVersionLine(), "",
+	lines = append(lines, " "+welcomeVersionLine(), "",
 		"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
 	)
 	for _, section := range sections {

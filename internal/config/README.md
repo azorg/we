@@ -89,7 +89,7 @@ func AuthPath(dir string) string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L124-L133>)
+## func [DefaultDir](<config.go#L128-L137>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -98,7 +98,7 @@ func DefaultDir() string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L147-L152>)
+## func [DefaultPath](<config.go#L151-L156>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -116,7 +116,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L436-L438>)
+## func [Docs](<config.go#L443-L445>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -125,7 +125,7 @@ func Docs() yconf.DocComments
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L136-L144>)
+## func [Find](<config.go#L140-L148>)
 
 Find returns the first existing config file in dir or "".
 
@@ -173,7 +173,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L493-L529>)
+## func [Migrate](<config.go#L500-L536>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -183,7 +183,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L321-L332>)
+## func [ModelsPath](<config.go#L325-L336>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -193,7 +193,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L335-L350>)
+## func [ModelsPathFor](<config.go#L339-L354>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -221,7 +221,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error)
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L549-L566>)
+## func [Render](<config.go#L556-L573>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -230,7 +230,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L532-L546>)
+## func [Reset](<config.go#L539-L553>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -250,7 +250,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L442-L480>)
+## func [Save](<config.go#L449-L487>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -280,7 +280,7 @@ func SaveOAuthToken(dir, name, accessToken string) error
 ```
 
 <a name="Config"></a>
-## type [Config](<config.go#L19-L73>)
+## type [Config](<config.go#L19-L76>)
 
 Config is the effective user configuration for we.
 
@@ -316,6 +316,9 @@ type Config struct {
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 
+	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3).
+	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
+
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
 	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
 
@@ -343,7 +346,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L102-L121>)
+### func [Default](<config.go#L105-L125>)
 
 Default returns zero-config defaults.
 
@@ -352,7 +355,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L156-L158>)
+### func [Load](<config.go#L160-L162>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -362,7 +365,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L162-L164>)
+### func [LoadFile](<config.go#L166-L168>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -372,7 +375,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L171-L173>)
+### func [LoadWorkspace](<config.go#L175-L177>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -496,7 +499,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L385-L433>)
+### func (Config) [Validate](<config.go#L389-L440>)
 
 Validate checks configuration values.
 
@@ -708,7 +711,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L76-L85>)
+## type [RedactionConfig](<config.go#L79-L88>)
 
 RedactionConfig controls sensitive-data masking sent to LLM providers.
 
@@ -865,7 +868,7 @@ func MissingSetup(cfg Config, agentDir string) *SetupIssue
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L88-L91>)
+## type [Store](<config.go#L91-L94>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -877,7 +880,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L94-L99>)
+### func [NewStore](<config.go#L97-L102>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -886,7 +889,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L371-L382>)
+### func (*Store) [Load](<config.go#L375-L386>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -895,7 +898,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L483-L489>)
+### func (*Store) [Save](<config.go#L490-L496>)
 
 SaveStore saves cfg into the store directory.
 

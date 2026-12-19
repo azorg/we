@@ -153,6 +153,27 @@ func Test_FullscreenScrollbarConfigValidation(t *testing.T) {
 	}
 }
 
+func Test_ScrollLinesConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	cfg, err := Load("")
+	if err != nil || cfg.ScrollLines != 3 {
+		t.Fatalf("default scroll-lines=%d err=%v", cfg.ScrollLines, err)
+	}
+	for _, n := range []int{1, 2, 3} {
+		cfg.ScrollLines = n
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("scroll-lines %d rejected: %v", n, err)
+		}
+	}
+	for _, n := range []int{0, 4, -1} {
+		cfg.ScrollLines = n
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("scroll-lines %d accepted", n)
+		}
+	}
+}
+
 func Test_DoubleEscapeActionConfigValidation(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)

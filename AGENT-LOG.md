@@ -1386,3 +1386,14 @@
   golden `help-80x24.txt`. План 0058 закрыт.
 - Проверки: `make commands-check` (32 commands), `make scripts-check`,
   `make man-check`, `make check` PASS.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- Правки Автора по приветствию (`v<Version>+<GitHash>`, отступ строки
+  версии под слоганом, `icon/we-ascii.*`, golden/тесты) синхронизированы:
+  обновлены `scripts/tui-tmux-test.py` (`UI-019`/`UI-021`), SPEC/SPEC-T,
+  guide RU/EN, TUI-CHECKS/протокол/STATE, уточнение в `DECISIONS` (`D-55`);
+  `go test ./e2e`, `make tui-tmux-check` (22/22) PASS.
+- Включены правки Автора: `scroll-lines` (1..3, default 3) для шага колеса
+  мыши в TUI, конфиг/env/`we config`, тест `Test_ScrollLinesConfigValidation`,
+  guide RU/EN; включены как есть (`D-08`).

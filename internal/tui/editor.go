@@ -723,13 +723,14 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	if !press {
 		return
 	}
-	// Wheel events: 64 = up, 65 = down; ignore motion bit (32).
+	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
+	// configurable (scroll-lines 1..3, default 3) so chat scrolling is gentle.
 	if button&64 != 0 {
 		switch button & 3 {
 		case 0:
-			s.scrollUp()
+			s.scrollWheel(s.scrollStep())
 		case 1:
-			s.scrollDown()
+			s.scrollWheel(-s.scrollStep())
 		}
 		return
 	}
@@ -755,6 +756,28 @@ func (s *session) scrollTop() {
 func (s *session) scrollBottom() {
 	s.touchScrollbar()
 	s.scroll = 0
+}
+
+func (s *session) scrollStep() int {
+	n := s.cfg.ScrollLines
+	if n < 1 {
+		n = 3
+	}
+	if n > 3 {
+		n = 3
+	}
+	return n
+}
+
+func (s *session) scrollWheel(lines int) {
+	if lines == 0 {
+		return
+	}
+	s.touchScrollbar()
+	s.scroll += lines
+	if s.scroll < 0 {
+		s.scroll = 0
+	}
 }
 
 func (s *session) scrollUp() {

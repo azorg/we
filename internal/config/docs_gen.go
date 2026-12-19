@@ -25,6 +25,7 @@ func generatedDocs() yconf.DocComments {
 				"Providers":           {"Providers maps provider names to their API endpoints and models."},
 				"QuietStartup":        {"QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block."},
 				"Redaction":           {"Redaction controls reversible masking of sensitive data at the LLM boundary."},
+				"ScrollLines":         {"ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3)."},
 				"SessionDir":          {"SessionDir overrides the session storage directory when non-empty."},
 				"Theme":               {"Theme selects the TUI color scheme (built-in or user YAML theme)."},
 				"TuiMode":             {"TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI."},

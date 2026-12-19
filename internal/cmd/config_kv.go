@@ -55,6 +55,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = cfg.SessionDir
 	case "fullscreen-scrollbar", "scrollbar":
 		value = cfg.FullscreenScrollbar
+	case "scroll-lines", "scrolllines":
+		value = strconv.Itoa(cfg.ScrollLines)
 	case "double-escape-action", "doubleescapeaction":
 		value = cfg.DoubleEscapeAction
 	case "enable-skill-commands", "enableskillcommands":
@@ -137,6 +139,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("fullscreen-scrollbar must be auto, always or hidden")
 			}
 			c.FullscreenScrollbar = m
+		case "scroll-lines", "scrolllines":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 1 || n > 3 {
+				return fmt.Errorf("scroll-lines must be an integer 1..3")
+			}
+			c.ScrollLines = n
 		case "double-escape-action", "doubleescapeaction":
 			m := strings.ToLower(strings.TrimSpace(value))
 			if m != "tree" && m != "fork" && m != "none" {
@@ -208,6 +216,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.SessionDir = ""
 		case "fullscreen-scrollbar", "scrollbar":
 			c.FullscreenScrollbar = "always"
+		case "scroll-lines", "scrolllines":
+			c.ScrollLines = 3
 		case "double-escape-action", "doubleescapeaction":
 			c.DoubleEscapeAction = "tree"
 		case "enable-skill-commands", "enableskillcommands":
