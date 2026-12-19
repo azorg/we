@@ -315,6 +315,28 @@ func helpSpecs() map[string]helpSpec {
 			},
 			Examples: []string{`we version`, `we --version`},
 		},
+		"redaction": {
+			Usage:       "we redaction <status|preview|on|off> [options]",
+			Summary:     "View or toggle sensitive-data masking and preview masked text",
+			Description: "Reversible masking of secrets, tokens, passwords, email, URLs, username, full names, SNILS, INN, phone numbers, absolute file paths and custom tagged values before sending data to an LLM provider. Enabled by default; secrets are restored when responses/tool calls are received. Disabling prints a warning.",
+			Commands: [][2]string{
+				{"status", "show whether masking is enabled and configured entities/tags"},
+				{"preview", "print the masked form of text without sending it"},
+				{"on", "enable masking in configuration"},
+				{"off", "disable masking in configuration (warning)"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "json", Type: "bool", Desc: "print JSON"},
+			},
+			Examples: []string{
+				`we redaction status`,
+				`we redaction preview "email alice@example.com at /home/alice/project"`,
+				`echo "token sk-..." | we redaction preview --json`,
+				`we redaction off`,
+				`we redaction on`,
+			},
+		},
 		"permissions": {
 			Usage:       "we permissions <list|allow|deny|revoke|reset|mode> [options]",
 			Summary:     "View and manage permission rules and the default mode",

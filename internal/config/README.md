@@ -228,7 +228,7 @@ type Config struct {
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
 	// Redaction controls reversible masking of sensitive data at the LLM boundary.
-	Redaction RedactionConfig `yaml:"redaction,omitempty" json:"redaction,omitempty"`
+	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
 
 	// PermissionMode is chat (default), ask, accept-edits, or full-access.
 	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`

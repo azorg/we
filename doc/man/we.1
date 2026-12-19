@@ -44,6 +44,10 @@ List or search configured models.
 View and manage permission rules (session/project/user) and the default
 permission mode; the same service is used by the TUI /permissions command.
 .TP
+.B redaction \fR<status|preview|on|off> [options]
+Show or toggle sensitive-data masking (enabled by default) and preview the
+masked form of text without sending it.
+.TP
 .B auth \fR<status|set|logout> [options]
 Manage provider credentials in \fI~/.we/auth.json\fR (mode 0600).
 .TP

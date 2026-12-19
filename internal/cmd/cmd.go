@@ -124,6 +124,7 @@ func builtinApplets() map[string]App {
 		"config":      configApp{},
 		"models":      modelsApp{},
 		"permissions": permissionsApp{},
+		"redaction":   redactionApp{},
 		"auth":        authApp{},
 	}
 }
