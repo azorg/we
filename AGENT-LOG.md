@@ -14,8 +14,8 @@
   `doc/ai/bugs/0008.tui-testing-skill-stale-refs.md`; урок возвращён в
   `ai-rnd` (`pilot/2026-12-19-we-skill-drift.md`).
 - Проверки: `bash scripts/check-scaffold.sh` FAIL до / PASS после;
-  `make check` PASS (tmux 15/15, go test, idea-check). Ветка
-  `fix/0008-tui-testing-skill-refs`, коммит в `develop`, без push (D-07).
+  `make check` PASS (tmux 15/15, go test, idea-check). Коммит
+  `554be1f` в `develop`, без push (D-07).
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
