@@ -59,6 +59,7 @@ we run -c "продолжи последнюю сессию"
 we run --no-session "разовый вопрос"
 we run --mode json "дай JSONL-события"  # машиночитаемый вывод (stdout — только JSONL)
 # RPC: JSONL-команды initialize/prompt/abort/shutdown на stdin, ответы/события на stdout
+# В TUI ответы Anthropic/OpenAI приходят потоково (thinking/text видны по мере поступления; /mode json — message_update)
 ```
 
 По умолчанию действует режим `chat`: ни один инструмент (чтение/запись/

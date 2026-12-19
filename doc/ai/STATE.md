@@ -251,6 +251,9 @@
 
 - Trust-гейт проектных skills/prompts в TUI (план 0031).
 
+- Стриминг Anthropic/OpenAI (план 0032): SSE, redaction StreamDecoder,
+  core deltas, JSONL `message_update`, TUI preview; Google/Ollama — далее.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

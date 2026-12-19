@@ -181,4 +181,210 @@ func truncateBody(raw []byte) string {
 	return s
 }
 
+// MessagesStream sends a streaming Messages API request and invokes onDelta
+// for incremental text/thinking updates, returning the finalized response.
+// Servers that ignore stream:true and return JSON are decoded normally.
+func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error) {
+	if c.APIKey == "" {
+		return nil, ErrMissingAPIKey
+	}
+	base := strings.TrimRight(c.BaseURL, "/")
+	if base == "" {
+		base = DefaultOpenCodeGoBaseURL
+	}
+	if req.Model == "" {
+		req.Model = DefaultOpenCodeGoModel
+	}
+	if req.MaxTokens <= 0 {
+		req.MaxTokens = 512
+	}
+	req.Stream = true
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("llm: marshal request: %w", err)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/messages", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("llm: build request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "text/event-stream, application/json")
+	httpReq.Header.Set("x-api-key", c.APIKey)
+	httpReq.Header.Set("anthropic-version", AnthropicVersion)
+	if c.SessionID != "" {
+		httpReq.Header.Set("x-opencode-session", c.SessionID)
+	}
+	for k, v := range c.Headers {
+		if strings.TrimSpace(k) != "" {
+			httpReq.Header.Set(k, v)
+		}
+	}
+	ua := c.UserAgent
+	if ua == "" {
+		ua = "we/" + version.BuildInfo()
+	}
+	httpReq.Header.Set("User-Agent", ua)
+	client := c.HTTPClient
+	if client == nil {
+		client = &http.Client{Timeout: 90 * time.Second}
+	}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("llm: request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if !isEventStream(resp.Header.Get("Content-Type")) {
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		if err != nil {
+			return nil, fmt.Errorf("llm: read response: %w", err)
+		}
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		}
+		var out Response
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, fmt.Errorf("llm: decode response: %w", err)
+		}
+		out.WireBytes = len(raw)
+		return &out, nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	}
+	type blockState struct {
+		kind      string
+		text      strings.Builder
+		thinking  strings.Builder
+		id        string
+		name      string
+		inputJSON strings.Builder
+	}
+	out := &Response{Type: "message", Role: "assistant", Model: req.Model, Usage: map[string]any{}}
+	blocks := map[int]*blockState{}
+	var order []int
+	var errorMessage string
+	handle := func(_ string, data string) error {
+		data = strings.TrimSpace(data)
+		if data == "" {
+			return nil
+		}
+		var env struct {
+			Type    string `json:"type"`
+			Index   int    `json:"index"`
+			Message struct {
+				ID    string         `json:"id"`
+				Model string         `json:"model"`
+				Usage map[string]any `json:"usage"`
+			} `json:"message"`
+			ContentBlock struct {
+				Type     string `json:"type"`
+				ID       string `json:"id"`
+				Name     string `json:"name"`
+				Text     string `json:"text"`
+				Thinking string `json:"thinking"`
+			} `json:"content_block"`
+			Delta struct {
+				Type        string `json:"type"`
+				Text        string `json:"text"`
+				Thinking    string `json:"thinking"`
+				PartialJSON string `json:"partial_json"`
+				StopReason  string `json:"stop_reason"`
+			} `json:"delta"`
+			Usage map[string]any `json:"usage"`
+			Error struct {
+				Type    string `json:"type"`
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(data), &env); err != nil {
+			return nil
+		}
+		switch env.Type {
+		case "message_start":
+			if env.Message.ID != "" {
+				out.ID = env.Message.ID
+			}
+			if env.Message.Model != "" {
+				out.Model = env.Message.Model
+			}
+			for k, v := range env.Message.Usage {
+				out.Usage[k] = v
+			}
+		case "content_block_start":
+			bs := &blockState{kind: env.ContentBlock.Type, id: env.ContentBlock.ID, name: env.ContentBlock.Name}
+			bs.text.WriteString(env.ContentBlock.Text)
+			bs.thinking.WriteString(env.ContentBlock.Thinking)
+			blocks[env.Index] = bs
+			order = append(order, env.Index)
+		case "content_block_delta":
+			bs := blocks[env.Index]
+			if bs == nil {
+				bs = &blockState{kind: "text"}
+				blocks[env.Index] = bs
+				order = append(order, env.Index)
+			}
+			switch env.Delta.Type {
+			case "text_delta":
+				bs.text.WriteString(env.Delta.Text)
+				if onDelta != nil && env.Delta.Text != "" {
+					onDelta(Delta{Type: "text", Text: env.Delta.Text})
+				}
+			case "thinking_delta":
+				bs.thinking.WriteString(env.Delta.Thinking)
+				if onDelta != nil && env.Delta.Thinking != "" {
+					onDelta(Delta{Type: "thinking", Text: env.Delta.Thinking})
+				}
+			case "input_json_delta":
+				bs.inputJSON.WriteString(env.Delta.PartialJSON)
+			}
+		case "content_block_stop":
+			// finalized after stream end
+		case "message_delta":
+			if env.Delta.StopReason != "" {
+				out.StopReason = env.Delta.StopReason
+			}
+			for k, v := range env.Usage {
+				out.Usage[k] = v
+			}
+		case "error":
+			errorMessage = env.Error.Message
+			if errorMessage == "" {
+				errorMessage = "stream error"
+			}
+		}
+		return nil
+	}
+	wire, err := readSSE(resp.Body, handle)
+	out.WireBytes = wire
+	if err != nil {
+		return nil, err
+	}
+	if errorMessage != "" {
+		return nil, fmt.Errorf("llm: stream error: %s", errorMessage)
+	}
+	for _, idx := range order {
+		bs := blocks[idx]
+		switch bs.kind {
+		case "text":
+			if bs.text.Len() > 0 {
+				out.Content = append(out.Content, ContentBlock{Type: "text", Text: bs.text.String()})
+			}
+		case "thinking":
+			if bs.thinking.Len() > 0 {
+				out.Content = append(out.Content, ContentBlock{Type: "thinking", Thinking: bs.thinking.String()})
+			}
+		case "tool_use":
+			args := strings.TrimSpace(bs.inputJSON.String())
+			if args == "" {
+				args = "{}"
+			}
+			out.Content = append(out.Content, ContentBlock{
+				Type: "tool_use", ID: bs.id, Name: bs.name, Input: json.RawMessage(args),
+			})
+		}
+	}
+	return out, nil
+}
+
 // EOF: "anthropic.go"

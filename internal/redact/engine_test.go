@@ -107,4 +107,33 @@ func Test_NoMaskForInvalidINNAndNoCollision(t *testing.T) {
 	}
 }
 
+func TestStreamDecoderSplitTokens(t *testing.T) {
+	e := NewDefault()
+	original := "contact alice@example.com at /home/alice/project and token sk-abcdefghijklmnopqrstuvwx"
+	masked := e.Mask(original)
+	if masked == original || !strings.Contains(masked, "__WE_") {
+		t.Fatalf("masked = %q", masked)
+	}
+	dec := e.StreamDecoder()
+	var out strings.Builder
+	for _, r := range masked {
+		out.WriteString(dec.Write(string(r)))
+	}
+	out.WriteString(dec.Flush())
+	if out.String() != original {
+		t.Fatalf("decoded = %q, want %q", out.String(), original)
+	}
+	// Sparse chunks with longer text around markers.
+	dec = e.StreamDecoder()
+	parts := []string{"prefix ", masked[0 : len(masked)/2], masked[len(masked)/2:], " suffix"}
+	out.Reset()
+	for _, p := range parts {
+		out.WriteString(dec.Write(p))
+	}
+	out.WriteString(dec.Flush())
+	if out.String() != "prefix "+original+" suffix" {
+		t.Fatalf("split decoded = %q", out.String())
+	}
+}
+
 // EOF: "engine_test.go"

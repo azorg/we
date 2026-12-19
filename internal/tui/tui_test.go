@@ -85,7 +85,7 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 	var calls int
 	var gotPrompt, gotMode string
 	var decision core.ApprovalDecision
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		calls++
 		gotPrompt = prompt
 		gotMode = string(mode)
@@ -130,7 +130,7 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	svc, _ := perm.NewService(agentDir, ws)
 	var decision core.ApprovalDecision
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		d, err := approver.Approve(ctx, core.ApprovalRequest{Tool: "read", Resource: "README.md"})
 		decision = d
 		return core.Result{Text: "ok"}, err
@@ -353,7 +353,7 @@ func TestLineModeMarkdownRender(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		return core.Result{Text: "# Heading\n\nHello **bold**\n- item\n```go\nfmt.Println()\n```"}, nil
 	}
 	var out bytes.Buffer
@@ -415,7 +415,7 @@ func TestLineModeCustomSkillAndPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		got = append(got, prompt)
 		return core.Result{Text: "ok"}, nil
 	}
@@ -609,8 +609,6 @@ func TestLoadResourcesProjectTrustGate(t *testing.T) {
 	}
 }
 
-// EOF: "tui_test.go"
-
 func TestThemesAndSettingsMenu(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
@@ -746,3 +744,30 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 		t.Errorf("keybindings.yaml not created: %v", err)
 	}
 }
+
+func TestRawRenderStreamingPreview(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventThinkingDelta, Delta: "plan"})
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "Hello "})
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "stream"})
+	s.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "thinking: plan") {
+		t.Errorf("thinking preview missing: %q", text)
+	}
+	if !strings.Contains(text, "Hello stream") {
+		t.Errorf("text streaming preview missing: %q", text)
+	}
+}
+
+// EOF: "tui_test.go"

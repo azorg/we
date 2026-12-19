@@ -304,4 +304,83 @@ func validINN(s string) bool {
 	return s1%11%10 == d[10] && s2%11%10 == d[11]
 }
 
+// StreamDecoder restores placeholders incrementally across split chunks while
+// never emitting partial "__WE_" marker prefixes. One decoder should be used
+// per streamed text or thinking channel.
+type StreamDecoder struct {
+	engine  *Engine
+	pending string
+}
+
+// StreamDecoder returns a decoder bound to this engine's placeholder vault.
+func (e *Engine) StreamDecoder() *StreamDecoder {
+	return &StreamDecoder{engine: e}
+}
+
+// Write consumes an incremental chunk and returns safe restored text. Any
+// trailing potential placeholder prefix is buffered until the next Write or
+// Flush.
+func (d *StreamDecoder) Write(chunk string) string {
+	if d == nil || d.engine == nil {
+		return chunk
+	}
+	e := d.engine
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.enabled {
+		return chunk
+	}
+	s := d.pending + chunk
+	d.pending = ""
+	for token, value := range e.tokenTo {
+		if strings.Contains(s, token) {
+			s = strings.ReplaceAll(s, token, value)
+		}
+	}
+	const marker = "__WE_"
+	if idx := strings.LastIndex(s, marker); idx >= 0 {
+		tail := s[idx:]
+		if potentialTokenPrefix(tail) {
+			d.pending = tail
+			s = s[:idx]
+		}
+		return s
+	}
+	// Buffer a trailing prefix of the marker ("_", "__", "__W", "__WE") so a
+	// token split at the marker boundary is never emitted partially.
+	for i := len(marker) - 1; i >= 1; i-- {
+		if strings.HasSuffix(s, marker[:i]) {
+			d.pending = s[len(s)-i:]
+			s = s[:len(s)-i]
+			break
+		}
+	}
+	return s
+}
+
+// Flush returns any buffered remainder and resets the decoder.
+func (d *StreamDecoder) Flush() string {
+	if d == nil {
+		return ""
+	}
+	out := d.pending
+	d.pending = ""
+	return out
+}
+
+func potentialTokenPrefix(s string) bool {
+	if !strings.HasPrefix(s, "__WE_") || len(s) > 128 {
+		return false
+	}
+	for _, r := range s {
+		if !((r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_') {
+			return false
+		}
+	}
+	if len(s) > len("__WE_") && strings.HasSuffix(s, "__") {
+		return false
+	}
+	return true
+}
+
 // EOF: "engine.go"

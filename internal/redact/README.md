@@ -15,9 +15,13 @@ import "github.com/azorg/we/internal/redact"
   - [func (*Engine) Entities](#Engine.Entities)
   - [func (*Engine) Mask](#Engine.Mask)
   - [func (*Engine) SetEnabled](#Engine.SetEnabled)
+  - [func (*Engine) StreamDecoder](#Engine.StreamDecoder)
   - [func (*Engine) Unmask](#Engine.Unmask)
 - [type Entity](#Entity)
 - [type Options](#Options)
+- [type StreamDecoder](#StreamDecoder)
+  - [func (*StreamDecoder) Flush](#StreamDecoder.Flush)
+  - [func (*StreamDecoder) Write](#StreamDecoder.Write)
 
 <a name="Engine"></a>
 ## type [Engine](<engine.go#L17-L27>)
@@ -94,6 +98,15 @@ SetEnabled toggles masking for subsequent calls.
 func (e *Engine) SetEnabled(enabled bool)
 ```
 
+<a name="Engine.StreamDecoder"></a>
+### func (*Engine) [StreamDecoder](<engine.go#L316-L318>)
+
+StreamDecoder returns a decoder bound to this engine's placeholder vault.
+
+```go
+func (e *Engine) StreamDecoder() *StreamDecoder
+```
+
 <a name="Engine.Unmask"></a>
 ### func (*Engine) [Unmask](<engine.go#L182-L195>)
 
@@ -131,5 +144,39 @@ type Options struct {
 	// Tags maps literal values to a custom entity tag (masked with that tag).
 	Tags map[string]string
 }
+```
+
+<a name="StreamDecoder"></a>
+## type [StreamDecoder](<engine.go#L310-L313>)
+
+StreamDecoder restores placeholders incrementally across split chunks while
+never emitting partial "__WE_" marker prefixes. One decoder should be used
+per streamed text or thinking channel.
+
+```go
+type StreamDecoder struct {
+	engine  *Engine
+	pending string
+}
+```
+
+<a name="StreamDecoder.Flush"></a>
+### func (*StreamDecoder) [Flush](<engine.go#L362-L369>)
+
+Flush returns any buffered remainder and resets the decoder.
+
+```go
+func (d *StreamDecoder) Flush() string
+```
+
+<a name="StreamDecoder.Write"></a>
+### func (*StreamDecoder) [Write](<engine.go#L323-L359>)
+
+Write consumes an incremental chunk and returns safe restored text. Any
+trailing potential placeholder prefix is buffered until the next Write or
+Flush.
+
+```go
+func (d *StreamDecoder) Write(chunk string) string
 ```
 

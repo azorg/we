@@ -4,6 +4,15 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Стриминг LLM (WE-0036, план 0032): SSE `MessagesStream` для
+  Anthropic/OpenAI (text/thinking/tool_use/usage/error, JSON fallback),
+  `redact.StreamDecoder` для разорванных токенов, `core` delta-события,
+  JSONL/RPC `message_update`, TUI raw streaming-превью и `onEvent` в
+  Executor; тесты SSE/redaction/core/JSONL/TUI; руководства RU/EN;
+  `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Trust-гейт проектных ресурсов TUI (WE-0035, план 0031): проектные
   `.we/skills|ext|prompts` загружаются только при `trust=trusted`,
   глобальные — всегда; `/trust allow` + `/reload` включает; тест

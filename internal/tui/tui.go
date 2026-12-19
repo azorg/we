@@ -79,6 +79,9 @@ type session struct {
 	wizard           bool
 	wizardStep       int
 	wizardData       map[string]string
+	execEvents       chan core.Event
+	streamText       string
+	streamThinking   string
 }
 
 type approvalCall struct {
@@ -504,7 +507,7 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 	}
 	s.say("> " + line)
 	approver := &tuiApprover{session: s}
-	res, err := s.opts.Executor(ctx, line, s.history, s.mode, s.effectiveModelRef(), approver)
+	res, err := s.opts.Executor(ctx, line, s.history, s.mode, s.effectiveModelRef(), approver, nil)
 	if err != nil {
 		s.say("error: " + err.Error())
 		return
@@ -588,14 +591,36 @@ func (s *session) startExec(ctx context.Context, line string) {
 	history := s.history
 	mode := s.mode
 	ref := s.effectiveModelRef()
+	events := make(chan core.Event, 1024)
+	s.execEvents = events
+	s.streamText = ""
+	s.streamThinking = ""
+	onEvent := func(ev core.Event) {
+		select {
+		case events <- ev:
+		case <-execCtx.Done():
+		}
+	}
 	go func() {
-		res, err := s.opts.Executor(execCtx, line, history, mode, ref, approver)
+		res, err := s.opts.Executor(execCtx, line, history, mode, ref, approver, onEvent)
 		s.execDone <- execOutcome{line: line, res: res, err: err}
 	}()
 }
 
+func (s *session) handleStreamEvent(ev core.Event) {
+	switch ev.Type {
+	case core.EventTextDelta:
+		s.streamText += ev.Delta
+	case core.EventThinkingDelta:
+		s.streamThinking += ev.Delta
+	}
+}
+
 func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	s.busy = false
+	s.execEvents = nil
+	s.streamText = ""
+	s.streamThinking = ""
 	if s.execCancel != nil {
 		s.execCancel()
 		s.execCancel = nil
@@ -954,6 +979,12 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 			s.pendingApproval = &call
 			s.renderRaw(out, s.editBuffer)
 			continue
+		case ev := <-s.execEvents:
+			s.handleStreamEvent(ev)
+			if !s.exited {
+				s.renderRaw(out, s.editBuffer)
+			}
+			continue
 		case done := <-s.execDone:
 			s.finishExec(ctx, done)
 			if !s.exited {
@@ -1119,6 +1150,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	var all []string
 	for _, l := range s.transcript {
 		all = append(all, markdown.Wrap(l, cols)...)
+	}
+	if strings.TrimSpace(s.streamThinking) != "" {
+		all = append(all, markdown.Wrap("thinking: "+strings.TrimSpace(s.streamThinking), cols)...)
+	}
+	if s.streamText != "" {
+		all = append(all, markdown.Wrap(s.streamText, cols)...)
 	}
 	end := len(all) - s.scroll
 	if end > len(all) {

@@ -95,7 +95,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Allowlist: cfg.Redaction.Allowlist,
 		Tags:      cfg.Redaction.Tags,
 	})
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
 		resolved, err := cfg.Resolve(ref)
 		if err != nil {
 			return core.Result{}, err
@@ -133,6 +133,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Approver:    approver,
 			Redaction:   engine,
 			Subagents:   makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles),
+			OnEvent:     onEvent,
 		}, prompt)
 	}
 	err = tui.New().Run(ctx, tui.Options{

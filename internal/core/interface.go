@@ -37,6 +37,10 @@ const (
 	EventToolEnd EventType = "tool_end"
 	// EventError is emitted when a tool fails or is denied.
 	EventError EventType = "error"
+	// EventTextDelta is emitted for incremental assistant text during streaming.
+	EventTextDelta EventType = "text_delta"
+	// EventThinkingDelta is emitted for incremental thinking content.
+	EventThinkingDelta EventType = "thinking_delta"
 )
 
 // Event is a UI-agnostic notification emitted by the agent loop.
@@ -52,6 +56,9 @@ type Event struct {
 
 	// Output is the tool result text (tool_end).
 	Output string
+
+	// Delta is incremental text for streaming deltas.
+	Delta string
 
 	// IsError marks a failed/denied tool result.
 	IsError bool

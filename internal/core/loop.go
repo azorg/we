@@ -92,9 +92,45 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			Messages:  messages,
 			Tools:     toolDefs,
 		})
-		resp, err := opts.Client.Messages(ctx, outbound)
+		var textDec, thinkDec *redact.StreamDecoder
+		onDelta := func(d llm.Delta) {
+			if d.Text == "" {
+				return
+			}
+			if d.Type == "thinking" {
+				if thinkDec == nil {
+					thinkDec = re.StreamDecoder()
+				}
+				if out := thinkDec.Write(d.Text); out != "" {
+					emit(Event{Type: EventThinkingDelta, Delta: out})
+				}
+				return
+			}
+			if textDec == nil {
+				textDec = re.StreamDecoder()
+			}
+			if out := textDec.Write(d.Text); out != "" {
+				emit(Event{Type: EventTextDelta, Delta: out})
+			}
+		}
+		var resp *llm.Response
+		if sc, ok := opts.Client.(llm.StreamingClient); ok {
+			resp, err = sc.MessagesStream(ctx, outbound, onDelta)
+		} else {
+			resp, err = opts.Client.Messages(ctx, outbound)
+		}
 		if err != nil {
 			return Result{}, err
+		}
+		if textDec != nil {
+			if rest := textDec.Flush(); rest != "" {
+				emit(Event{Type: EventTextDelta, Delta: rest})
+			}
+		}
+		if thinkDec != nil {
+			if rest := thinkDec.Flush(); rest != "" {
+				emit(Event{Type: EventThinkingDelta, Delta: rest})
+			}
 		}
 		if reqJSON, err := json.Marshal(outbound); err == nil {
 			usage.RequestBytes += len(reqJSON)

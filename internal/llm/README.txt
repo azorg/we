@@ -103,6 +103,11 @@ func NewOpenCodeGo(apiKey, model string) *AnthropicClient
 func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response, error)
     Messages sends a Messages API request and decodes the response.
 
+func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream sends a streaming Messages API request and invokes onDelta
+    for incremental text/thinking updates, returning the finalized response.
+    Servers that ignore stream:true and return JSON are decoded normally.
+
 func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, error)
     Send sends one user prompt to the provider.
 
@@ -138,6 +143,18 @@ type ContentBlock struct {
 	IsError bool `json:"is_error,omitempty"`
 }
     ContentBlock is one block in assistant/tool content.
+
+type Delta struct {
+	// Type is "text" or "thinking".
+	Type string
+
+	// Text is the incremental content.
+	Text string
+}
+    Delta is one incremental streaming update from a provider.
+
+type DeltaHandler func(Delta)
+    DeltaHandler receives incremental streaming updates.
 
 type GoogleClient struct {
 	// BaseURL is the API base (default https://generativelanguage.googleapis.com).
@@ -247,6 +264,10 @@ type OpenAIClient struct {
 func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, error)
     Messages sends an OpenAI chat completions request and decodes the response.
 
+func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream sends a streaming OpenAI chat completions request and invokes
+    onDelta for incremental text/thinking updates.
+
 func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, error)
     Send sends one user prompt to the provider.
 
@@ -292,6 +313,9 @@ type Request struct {
 
 	// Tools are tool definitions exposed to the model.
 	Tools []Tool `json:"tools,omitempty"`
+
+	// Stream requests streaming responses from the provider.
+	Stream bool `json:"stream,omitempty"`
 }
     Request is a provider-neutral Messages request.
 
@@ -324,6 +348,12 @@ type Response struct {
 
 func (r *Response) Text() string
     Text returns all visible text blocks joined with newlines.
+
+type StreamingClient interface {
+	MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+}
+    StreamingClient is implemented by providers that support streaming while
+    returning the same finalized Response shape as Messages.
 
 type Tool struct {
 	// Name is the tool name.

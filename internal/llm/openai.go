@@ -69,6 +69,7 @@ type openAIRequest struct {
 	Messages  []openAIMessage `json:"messages"`
 	Tools     []openAITool    `json:"tools,omitempty"`
 	MaxTokens int             `json:"max_tokens,omitempty"`
+	Stream    bool            `json:"stream,omitempty"`
 }
 
 type openAIResponse struct {
@@ -317,6 +318,192 @@ func mapOpenAIFinish(reason string) string {
 	default:
 		return reason
 	}
+}
+
+// MessagesStream sends a streaming OpenAI chat completions request and
+// invokes onDelta for incremental text/thinking updates.
+func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error) {
+	model := req.Model
+	if model == "" {
+		model = c.Model
+	}
+	if model == "" {
+		return nil, fmt.Errorf("llm: openai: model is required")
+	}
+	maxTokens := req.MaxTokens
+	if maxTokens <= 0 {
+		maxTokens = 512
+	}
+	wire := openAIRequest{
+		Model:     model,
+		MaxTokens: maxTokens,
+		Messages:  convertOpenAIMessages(req.System, req.Messages),
+		Tools:     convertOpenAITools(req.Tools),
+		Stream:    true,
+	}
+	body, err := json.Marshal(wire)
+	if err != nil {
+		return nil, fmt.Errorf("llm: marshal request: %w", err)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, openAIEndpoint(c.BaseURL), bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("llm: build request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "text/event-stream, application/json")
+	if c.APIKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+c.APIKey)
+	}
+	applyHeaders(httpReq, c.Headers)
+	ua := c.UserAgent
+	if ua == "" {
+		ua = "we/" + version.BuildInfo()
+	}
+	httpReq.Header.Set("User-Agent", ua)
+	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("llm: request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	if !isEventStream(resp.Header.Get("Content-Type")) {
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		if err != nil {
+			return nil, fmt.Errorf("llm: read response: %w", err)
+		}
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		}
+		var out openAIResponse
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, fmt.Errorf("llm: decode response: %w", err)
+		}
+		respOut := convertOpenAIResponse(&out, model)
+		respOut.WireBytes = len(raw)
+		return respOut, nil
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	}
+	type callState struct {
+		id   string
+		name string
+		args strings.Builder
+	}
+	out := &Response{Type: "message", Role: "assistant", Model: model, Usage: map[string]any{}}
+	calls := map[int]*callState{}
+	var callOrder []int
+	var text, reasoning strings.Builder
+	var finishReason string
+	var streamErr string
+	handle := func(_ string, data string) error {
+		data = strings.TrimSpace(data)
+		if data == "" || data == "[DONE]" {
+			return nil
+		}
+		var chunk struct {
+			ID      string `json:"id"`
+			Model   string `json:"model"`
+			Choices []struct {
+				Delta struct {
+					Content          string `json:"content"`
+					ReasoningContent string `json:"reasoning_content"`
+					ToolCalls        []struct {
+						Index    int    `json:"index"`
+						ID       string `json:"id"`
+						Function struct {
+							Name      string `json:"name"`
+							Arguments string `json:"arguments"`
+						} `json:"function"`
+					} `json:"tool_calls"`
+				} `json:"delta"`
+				FinishReason string `json:"finish_reason"`
+			} `json:"choices"`
+			Usage map[string]any `json:"usage"`
+			Error *struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
+			return nil
+		}
+		if chunk.Error != nil && chunk.Error.Message != "" {
+			streamErr = chunk.Error.Message
+			return nil
+		}
+		if chunk.ID != "" {
+			out.ID = chunk.ID
+		}
+		if chunk.Model != "" {
+			out.Model = chunk.Model
+		}
+		for k, v := range chunk.Usage {
+			out.Usage[k] = v
+		}
+		if len(chunk.Choices) == 0 {
+			return nil
+		}
+		ch := chunk.Choices[0]
+		if ch.Delta.Content != "" {
+			text.WriteString(ch.Delta.Content)
+			if onDelta != nil {
+				onDelta(Delta{Type: "text", Text: ch.Delta.Content})
+			}
+		}
+		if ch.Delta.ReasoningContent != "" {
+			reasoning.WriteString(ch.Delta.ReasoningContent)
+			if onDelta != nil {
+				onDelta(Delta{Type: "thinking", Text: ch.Delta.ReasoningContent})
+			}
+		}
+		for _, tc := range ch.Delta.ToolCalls {
+			cs := calls[tc.Index]
+			if cs == nil {
+				cs = &callState{}
+				calls[tc.Index] = cs
+				callOrder = append(callOrder, tc.Index)
+			}
+			if tc.ID != "" {
+				cs.id = tc.ID
+			}
+			if tc.Function.Name != "" {
+				cs.name += tc.Function.Name
+			}
+			cs.args.WriteString(tc.Function.Arguments)
+		}
+		if ch.FinishReason != "" {
+			finishReason = ch.FinishReason
+		}
+		return nil
+	}
+	wireBytes, err := readSSE(resp.Body, handle)
+	out.WireBytes = wireBytes
+	if err != nil {
+		return nil, err
+	}
+	if streamErr != "" {
+		return nil, fmt.Errorf("llm: stream error: %s", streamErr)
+	}
+	if reasoning.Len() > 0 {
+		out.Content = append(out.Content, ContentBlock{Type: "thinking", Thinking: reasoning.String()})
+	}
+	if text.Len() > 0 {
+		out.Content = append(out.Content, ContentBlock{Type: "text", Text: text.String()})
+	}
+	for i, idx := range callOrder {
+		cs := calls[idx]
+		id := cs.id
+		if id == "" {
+			id = fmt.Sprintf("call_%d", i+1)
+		}
+		args := strings.TrimSpace(cs.args.String())
+		if args == "" {
+			args = "{}"
+		}
+		out.Content = append(out.Content, ContentBlock{Type: "tool_use", ID: id, Name: cs.name, Input: json.RawMessage(args)})
+	}
+	out.StopReason = mapOpenAIFinish(finishReason)
+	return out, nil
 }
 
 // EOF: "openai.go"

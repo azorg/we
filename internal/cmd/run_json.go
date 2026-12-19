@@ -64,6 +64,14 @@ func (j *jsonEventWriter) eventFor(ev core.Event, requestID any) {
 		j.emitFor("error", map[string]any{
 			"source": "tool", "tool": ev.Tool, "message": ev.Output,
 		}, requestID)
+	case core.EventTextDelta:
+		j.emitFor("message_update", map[string]any{
+			"role": "assistant", "kind": "text", "delta": ev.Delta,
+		}, requestID)
+	case core.EventThinkingDelta:
+		j.emitFor("message_update", map[string]any{
+			"role": "assistant", "kind": "thinking", "delta": ev.Delta,
+		}, requestID)
 	}
 }
 

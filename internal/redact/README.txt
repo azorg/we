@@ -29,6 +29,9 @@ func (e *Engine) Mask(text string) string
 func (e *Engine) SetEnabled(enabled bool)
     SetEnabled toggles masking for subsequent calls.
 
+func (e *Engine) StreamDecoder() *StreamDecoder
+    StreamDecoder returns a decoder bound to this engine's placeholder vault.
+
 func (e *Engine) Unmask(text string) string
     Unmask restores placeholders back to their original values.
 
@@ -49,4 +52,19 @@ type Options struct {
 	Tags map[string]string
 }
     Options configures the sensitive-data masking engine.
+
+type StreamDecoder struct {
+	// Has unexported fields.
+}
+    StreamDecoder restores placeholders incrementally across split chunks while
+    never emitting partial "__WE_" marker prefixes. One decoder should be used
+    per streamed text or thinking channel.
+
+func (d *StreamDecoder) Flush() string
+    Flush returns any buffered remainder and resets the decoder.
+
+func (d *StreamDecoder) Write(chunk string) string
+    Write consumes an incremental chunk and returns safe restored text.
+    Any trailing potential placeholder prefix is buffered until the next Write
+    or Flush.
 

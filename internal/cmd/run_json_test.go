@@ -91,8 +91,6 @@ func Test_Main_RunModeUnknown(t *testing.T) {
 	}
 }
 
-// EOF: "run_json_test.go"
-
 func Test_Main_RunModeRPC(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = w.Write([]byte(`{"id":"m","type":"message","role":"assistant","content":[{"type":"text","text":"rpc ok"}]}`))
@@ -272,3 +270,44 @@ func Test_Main_RunModeRPCAbort(t *testing.T) {
 }
 
 // EOF: "run_json_test.go"
+
+func Test_Main_RunModeJSONStreaming(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"m1\",\"model\":\"m1\"}}\n\n" +
+			"event: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\"}}\n\n" +
+			"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi \"}}\n\n" +
+			"event: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"there\"}}\n\n" +
+			"event: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"}}\n\n" +
+			"event: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"))
+	}))
+	defer srv.Close()
+	var out, errOut strings.Builder
+	code := Main([]string{"we", "run", "--mode", "json", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "hello"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	var deltas strings.Builder
+	foundMessage := false
+	sc := bufio.NewScanner(strings.NewReader(out.String()))
+	for sc.Scan() {
+		var rec map[string]any
+		if err := json.Unmarshal(sc.Bytes(), &rec); err != nil {
+			t.Fatalf("line not JSON: %q", sc.Text())
+		}
+		if rec["type"] == "message_update" {
+			if s, ok := rec["delta"].(string); ok {
+				deltas.WriteString(s)
+			}
+		}
+		if rec["type"] == "message" && rec["role"] == "assistant" && rec["text"] == "Hi there" {
+			foundMessage = true
+		}
+	}
+	if deltas.String() != "Hi there" {
+		t.Errorf("streamed deltas = %q, want Hi there", deltas.String())
+	}
+	if !foundMessage {
+		t.Errorf("final assistant message missing: %s", out.String())
+	}
+}

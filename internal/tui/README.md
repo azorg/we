@@ -89,7 +89,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L95>)
+### func [New](<tui.go#L99>)
 
 New returns the default TUI App implementation.
 
@@ -104,7 +104,7 @@ Executor runs one prompt through the agent core using the requested mode,
 model and approver. It is provided by cmd/we so the TUI reuses the core.
 
 ```go
-type Executor func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error)
+type Executor func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, onEvent func(core.Event)) (core.Result, error)
 ```
 
 <a name="Keybindings"></a>

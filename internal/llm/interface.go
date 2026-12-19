@@ -93,6 +93,27 @@ type Request struct {
 
 	// Tools are tool definitions exposed to the model.
 	Tools []Tool `json:"tools,omitempty"`
+
+	// Stream requests streaming responses from the provider.
+	Stream bool `json:"stream,omitempty"`
+}
+
+// Delta is one incremental streaming update from a provider.
+type Delta struct {
+	// Type is "text" or "thinking".
+	Type string
+
+	// Text is the incremental content.
+	Text string
+}
+
+// DeltaHandler receives incremental streaming updates.
+type DeltaHandler func(Delta)
+
+// StreamingClient is implemented by providers that support streaming while
+// returning the same finalized Response shape as Messages.
+type StreamingClient interface {
+	MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
 }
 
 // Response is a provider-neutral Messages response.
