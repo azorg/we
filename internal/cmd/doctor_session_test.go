@@ -138,7 +138,7 @@ func Test_Main_DoctorReportAndProbe(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &rep); err != nil {
 		t.Fatalf("doctor json decode: %v out=%q", err, out)
 	}
-	if !rep.OK || rep.Version == "" || rep.Platform == "" || rep.Mode != "chat" || !rep.Redaction.Enabled || !strings.Contains(rep.Sandbox, "none") {
+	if !rep.OK || rep.Version == "" || rep.Platform == "" || rep.Mode != "chat" || !rep.Redaction.Enabled || (rep.Sandbox != "linux-bwrap" && rep.Sandbox != "none") {
 		t.Errorf("doctor report = %+v", rep)
 	}
 	foundProbe := false

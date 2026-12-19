@@ -23,7 +23,7 @@ func DeleteAPIKey(dir, provider string) error
     DeleteAPIKey removes stored credentials for provider.
 
 func Docs() yconf.DocComments
-    Docs returns English YAML key comments for Config.
+    Docs returns English YAML key comments generated from Go doc comments.
 
 func Find(dir string) string
     Find returns the first existing config file in dir or "".
@@ -63,7 +63,7 @@ func SaveAPIKey(dir, provider, key string) error
 TYPES
 
 type Config struct {
-	// Provider is the legacy single-provider identifier (compatibility).
+	// Provider is the LLM provider identifier (legacy single-provider compatibility).
 	Provider string `yaml:"provider" json:"provider"`
 
 	// Model is the legacy single-model identifier (compatibility).
@@ -260,9 +260,9 @@ type ProviderInfo struct {
     ProviderInfo is a provider listing row.
 
 type RedactionConfig struct {
-	// Enabled enables reversible masking; default true.
+	// Enabled enables reversible masking of sensitive data (default: true).
 	Enabled bool `yaml:"enabled" json:"enabled"`
-	// Entities limits auto-detected entity types (empty means all defaults).
+	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
 	// Allowlist lists literal values that must never be masked.
 	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`

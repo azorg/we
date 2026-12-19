@@ -4,6 +4,18 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- ОС-песочница Linux `REQ-SEC-040` (WE-0015, план 0010): добавлен
+  `internal/tools/sandbox.go` — probe `/usr/bin/bwrap`, `SandboxKind()`
+  (`linux-bwrap`/`none`), обёртка strict shell-команд (read-only root,
+  rw bind только workspace, private `/tmp`/proc/dev, маскирование
+  `~/.ssh/.aws/.gnupg/.kube/.we/.config/gcloud` и `WE_AGENT_DIR`, сеть в
+  отдельном namespace, `--die-with-parent`); `ApprovedPolicy`/full-access
+  обходят обёртку явным решением; `we doctor` показывает фактический
+  `sandbox`. Тест `Test_OS_SandboxLinuxBwrap` (inside/outside/agent-mask/
+  full-access) PASS; `make check` PASS; коммит локальный.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Закрыт остаток плана 0008 по комментариям: `tools/confdocs` генерирует
   `internal/config/docs_gen.go` из go doc комментариев полей `Config`/
   `RedactionConfig`/`Provider`/`Model`; `Docs()` использует генерацию;

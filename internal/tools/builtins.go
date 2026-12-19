@@ -259,8 +259,11 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	cmd := exec.CommandContext(runCtx, "bash", "-lc", in.Command)
-	cmd.Dir = workDir
+	prog, args := sandboxedCommand(workDir, in.Command, pol)
+	cmd := exec.CommandContext(runCtx, prog, args...)
+	if prog == "bash" {
+		cmd.Dir = workDir
+	}
 	cmd.Env = sanitizedEnv()
 	var buf bytes.Buffer
 	cmd.Stdout = &buf

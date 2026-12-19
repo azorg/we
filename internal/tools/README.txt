@@ -12,6 +12,9 @@ func CallResource(tool string, input json.RawMessage) string
     CallResource extracts the permission resource (command or path) from a tool
     call's JSON input.
 
+func SandboxKind() string
+    SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
+
 
 TYPES
 

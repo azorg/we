@@ -155,4 +155,46 @@ func Test_GuardBashSanitizedEnv(t *testing.T) {
 	}
 }
 
+func Test_OS_SandboxLinuxBwrap(t *testing.T) {
+	if SandboxKind() != "linux-bwrap" {
+		t.Skip("bubblewrap sandbox not available on this host")
+	}
+	dir := t.TempDir()
+	outside := t.TempDir()
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	if err := os.WriteFile(filepath.Join(agentDir, "auth.yaml"), []byte("secret: value\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	reg := NewBuiltins()
+	ctx := context.Background()
+	// Write inside the workspace succeeds.
+	res, err := reg.Execute(ctx, dir, "bash", json.RawMessage(`{"command":"echo inside > inside.txt && cat inside.txt"}`))
+	if err != nil || res.IsError || strings.TrimSpace(res.Output) != "inside" {
+		t.Fatalf("inside write under sandbox: %+v err=%v", res, err)
+	}
+	// Write outside the workspace is blocked by the OS sandbox.
+	target := filepath.Join(outside, "escaped.txt")
+	cmd := `echo escaped > ` + target
+	raw, _ := json.Marshal(map[string]string{"command": cmd})
+	res, err = reg.Execute(ctx, dir, "bash", json.RawMessage(raw))
+	if err == nil && !res.IsError {
+		t.Errorf("outside write unexpectedly succeeded under sandbox: %+v", res)
+	}
+	if _, err := os.Stat(target); err == nil {
+		t.Errorf("outside file was created under sandbox")
+	}
+	// Agent directory (auth/config) is masked from shell reads.
+	raw, _ = json.Marshal(map[string]string{"command": "cat " + filepath.Join(agentDir, "auth.yaml")})
+	res, _ = reg.Execute(ctx, dir, "bash", json.RawMessage(raw))
+	if !res.IsError || strings.Contains(res.Output, "secret: value") {
+		t.Errorf("agent auth file readable under sandbox: %+v", res)
+	}
+	// Explicit full-access policy bypasses both guard and wrapper.
+	res, _ = reg.ExecuteWithPolicy(ctx, dir, "bash", json.RawMessage(raw), AllowAllPolicy())
+	if res.IsError || !strings.Contains(res.Output, "secret: value") {
+		t.Errorf("full-access read under bypass = %+v", res)
+	}
+}
+
 // EOF: "guard_test.go"

@@ -105,9 +105,9 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L203-L232>)
+## func [Docs](<config.go#L203-L205>)
 
-Docs returns English YAML key comments for Config.
+Docs returns English YAML key comments generated from Go doc comments.
 
 ```go
 func Docs() yconf.DocComments
@@ -141,7 +141,7 @@ func LoadAPIKey(dir, provider string) (string, error)
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L266-L281>)
+## func [Migrate](<config.go#L239-L254>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -160,7 +160,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error)
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L301-L318>)
+## func [Render](<config.go#L274-L291>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -169,7 +169,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L284-L298>)
+## func [Reset](<config.go#L257-L271>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -189,7 +189,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L235-L253>)
+## func [Save](<config.go#L208-L226>)
 
 Save writes cfg atomically to path (DefaultPath when empty).
 
@@ -214,7 +214,7 @@ Config is the effective user configuration for we.
 
 ```go
 type Config struct {
-	// Provider is the legacy single-provider identifier (compatibility).
+	// Provider is the LLM provider identifier (legacy single-provider compatibility).
 	Provider string `yaml:"provider" json:"provider"`
 
 	// Model is the legacy single-model identifier (compatibility).
@@ -549,9 +549,9 @@ RedactionConfig controls sensitive-data masking sent to LLM providers.
 
 ```go
 type RedactionConfig struct {
-	// Enabled enables reversible masking; default true.
+	// Enabled enables reversible masking of sensitive data (default: true).
 	Enabled bool `yaml:"enabled" json:"enabled"`
-	// Entities limits auto-detected entity types (empty means all defaults).
+	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
 	// Allowlist lists literal values that must never be masked.
 	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
@@ -700,7 +700,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L256-L262>)
+### func (*Store) [Save](<config.go#L229-L235>)
 
 SaveStore saves cfg into the store directory.
 

@@ -15,6 +15,7 @@ under the active permission mode before calling Execute.
 ## Index
 
 - [func CallResource](#CallResource)
+- [func SandboxKind](#SandboxKind)
 - [type Handler](#Handler)
 - [type Policy](#Policy)
   - [func AllowAllPolicy](#AllowAllPolicy)
@@ -40,6 +41,15 @@ tool call's JSON input.
 
 ```go
 func CallResource(tool string, input json.RawMessage) string
+```
+
+<a name="SandboxKind"></a>
+## func [SandboxKind](<sandbox.go#L20-L26>)
+
+SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
+
+```go
+func SandboxKind() string
 ```
 
 <a name="Handler"></a>

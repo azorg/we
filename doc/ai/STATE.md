@@ -161,6 +161,11 @@
   list/show/export/import/delete/fork/rename; `we doctor` (безопасная
   диагностика, JSON, probes, --strict); тесты PASS.
 
+- ОС-песочница (`WE-0015`, план 0010): Linux bubblewrap для strict
+  shell-команд (workspace-write, read-only root, masked secrets/agent-dir,
+  network unshared), `we doctor` → `sandbox`, тесты PASS; Seatbelt/Windows —
+  далее.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

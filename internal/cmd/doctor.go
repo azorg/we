@@ -17,6 +17,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/session"
+	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/version"
 )
 
@@ -96,7 +97,7 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		Mode:       cfg.PermissionMode,
 		Theme:      cfg.Theme,
 		SessionDir: cfg.SessionDir,
-		Sandbox:    "none (application guardrails only)",
+		Sandbox:    tools.SandboxKind(),
 	}
 	if cfgPath != "" {
 		rep.ConfigPath = cfgPath
