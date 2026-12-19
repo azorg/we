@@ -699,6 +699,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check("We Extend the commons" in text, "welcome banner motto missing")
         check(any("██╗" in l for l in lines[:8]), "welcome ASCII banner missing")
         check(any(l.lstrip().startswith("we ") for l in lines[:14]), "welcome version line missing")
+        check("(build " not in text, "welcome must not include build time")
         check("Type /help for commands, /hotkeys for keys" in text, "welcome brief help missing")
         ansi = "\n".join(tmux.capture("we", ansi=True))
         for code in ("38;5;71", "38;5;160", "38;5;230"):

@@ -52,7 +52,7 @@ func goldenBaseSession() *session {
 
 func TestGoldenFrames(t *testing.T) {
 	oldV, oldH, oldT := version.Version, version.GitHash, version.BuildTime
-	version.Version, version.GitHash, version.BuildTime = "0.0.1", "", ""
+	version.Version, version.GitHash, version.BuildTime = "0.0.1", "abc1234", "2026-12-19T00:00:00Z"
 	t.Cleanup(func() { version.Version, version.GitHash, version.BuildTime = oldV, oldH, oldT })
 	dir := filepath.Join("testdata", "golden")
 	if err := os.MkdirAll(dir, 0o755); err != nil {

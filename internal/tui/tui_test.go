@@ -21,6 +21,7 @@ import (
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/pkg/trust"
+	"github.com/azorg/we/version"
 )
 
 func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
@@ -1002,13 +1003,19 @@ func TestWideEditorWrapCursor(t *testing.T) {
 // TestStartupWelcomeBanner checks the welcome lines: colored ASCII banner,
 // version and brief help; plain mode has no SGR escapes.
 func TestStartupWelcomeBanner(t *testing.T) {
+	oldV, oldH, oldT := version.Version, version.GitHash, version.BuildTime
+	version.Version, version.GitHash, version.BuildTime = "9.8.7", "abc1234", "2026-12-19T00:00:00Z"
+	t.Cleanup(func() { version.Version, version.GitHash, version.BuildTime = oldV, oldH, oldT })
 	plain := startupWelcomeLines(false)
 	joined := strings.Join(plain, "\n")
 	if !strings.Contains(joined, "We Extend the commons") || !strings.Contains(joined, "██╗") {
 		t.Errorf("plain welcome missing ASCII banner:\n%s", joined)
 	}
-	if !strings.Contains(joined, "we ") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
+	if !strings.Contains(joined, "we 9.8.7") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
 		t.Errorf("plain welcome missing version or brief help:\n%s", joined)
+	}
+	if strings.Contains(joined, "abc1234") || strings.Contains(joined, "build ") {
+		t.Errorf("welcome must not contain build metadata:\n%s", joined)
 	}
 	if strings.Contains(joined, "\x1b[") {
 		t.Errorf("plain welcome contains ANSI escapes:\n%q", joined)

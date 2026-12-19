@@ -760,6 +760,15 @@ ASCII-баннер, версию `we <BuildInfo>` и краткую справк
 `scripts/tui-tmux-test.py`, `version/banner.go`/`banner_test.go`,
 `internal/tui/tui.go` (`startupWelcomeLines`), `icon/`.
 
+`D-53` ПРИНЯТО 2026-12-19 (уточнение Автора по приветствию TUI).
+В стартовом приветствии TUI выводится только версия продукта
+`we <Version>` без git-хеша и времени сборки; полные build-данные
+(`Version+GitHash (build Time)`) доступны через `--version`/`-v`.
+Баннер (`version.Banner`) и краткая справка сохраняются. Последствия:
+`REQ-TUI-019`, `SPEC.md` §4.2, `SPEC-T` §2.1.2/§7, `internal/tui`
+(`startupWelcomeLines`), `TestStartupWelcomeBanner`, golden
+`startup-80x24` (`we 0.0.1`), `UI-001`/`UI-019`.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

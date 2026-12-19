@@ -1094,12 +1094,14 @@ func (s *session) runLineLoop(ctx context.Context) error {
 }
 
 // startupWelcomeLines builds the TUI welcome window: the colored ASCII-art
-// banner from the version package, the build version and brief help. Banner
-// colors are emitted only when colors is true (NO_COLOR/TERM=dumb stay plain).
+// banner from the version package, the plain product version and brief help.
+// Build metadata (hash/time) stays in --version/-v rather than the welcome.
+// Banner colors are emitted only when colors is true (NO_COLOR/TERM=dumb stay
+// plain).
 func startupWelcomeLines(colors bool) []string {
 	lines := append([]string{}, version.Banner(colors)...)
 	lines = append(lines, "",
-		fmt.Sprintf("we %s", version.BuildInfo()),
+		"we "+version.Version,
 		"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
 	)
 	return lines

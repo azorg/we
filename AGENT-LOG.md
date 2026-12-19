@@ -1172,3 +1172,18 @@
   `doc/ai/qa/tui-pi-parity.md`.
 - Проверки: `go test ./...` PASS, `make tui-pty-check` PASS,
   `make tui-tmux-check` 19/19 PASS, `make check` PASS.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Приветствие TUI уточнено (`D-53`): в баннере выводится только версия
+  продукта `we <Version>` без хеша/времени сборки (`--version`/`-v`
+  по-прежнему показывают полные build-данные). Обновлены
+  `internal/tui/tui.go` (`startupWelcomeLines`), тесты
+  `TestStartupWelcomeBanner`/golden `startup-80x24` (хеш/время не
+  попадают в welcome), `SPEC.md`/`SPEC-T`/`DECISIONS.md`/`STATE.md`,
+  `UI-001`/`UI-019`.
+- SVG-эмблема `icon/we-icon.svg`: утолщены линии кольца (3.4→4.2) и
+  символов `WE` (3.2→3.8) для лучшей читаемости в малом масштабе;
+  геометрия подогнана под внутренний диаметр кольца.
+- Проверки: `go test ./...`, `make tui-pty-check`, `make tui-tmux-check`
+  (20/20), `make check` PASS.
