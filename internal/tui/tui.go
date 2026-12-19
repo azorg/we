@@ -271,6 +271,9 @@ func (s *session) handleCommand(line string) string {
 		cmd = "/help"
 	}
 	args := fields[1:]
+	if strings.HasPrefix(cmd, "/skill:") && !s.cfg.EnableSkillCommands {
+		return "error: skill commands are disabled (enable-skill-commands: false; enable with `we config set enable-skill-commands true` and /reload)"
+	}
 	if hasHelpFlag(args) {
 		return s.commandHelpText(cmd)
 	}
@@ -642,6 +645,24 @@ func (s *session) loadResources() {
 	basePrompts := ext.LoadPrompts(promptRoots...)
 	s.skills = mergeSkills(baseSkills, ext.LoadSkillPaths(s.skillPaths...))
 	s.prompts = mergePrompts(basePrompts, ext.LoadPromptPaths(s.promptPaths...))
+	validSkills := make([]ext.Skill, 0, len(s.skills))
+	for _, sk := range s.skills {
+		if strings.TrimSpace(sk.Path) != "" {
+			_, ds, err := ext.ValidateSkill(sk.Path)
+			if err != nil || len(ds) > 0 {
+				reason := ""
+				if err != nil {
+					reason = err.Error()
+				} else {
+					reason = ds[0].Field + ": " + ds[0].Message
+				}
+				s.say(fmt.Sprintf("warning: skill %q skipped: %s", sk.Name, reason))
+				continue
+			}
+		}
+		validSkills = append(validSkills, sk)
+	}
+	s.skills = validSkills
 	for _, sk := range s.skills {
 		if isBuiltinCommand("/skill:" + sk.Name) {
 			s.say("warning: custom command /skill:" + sk.Name + " conflicts with a built-in command; built-in wins")
@@ -663,6 +684,9 @@ func (s *session) expandCustomCommand(line string) (string, bool) {
 	cmd := fields[0]
 	args := strings.TrimSpace(strings.TrimPrefix(line, cmd))
 	if strings.HasPrefix(cmd, "/skill:") {
+		if !s.cfg.EnableSkillCommands {
+			return "", false
+		}
 		name := strings.TrimPrefix(cmd, "/skill:")
 		for _, sk := range s.skills {
 			if sk.Name == name {

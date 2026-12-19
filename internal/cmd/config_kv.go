@@ -57,6 +57,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = cfg.FullscreenScrollbar
 	case "double-escape-action", "doubleescapeaction":
 		value = cfg.DoubleEscapeAction
+	case "enable-skill-commands", "enableskillcommands":
+		value = strconv.FormatBool(cfg.EnableSkillCommands)
 	case "redaction.enabled":
 		value = strconv.FormatBool(cfg.Redaction.Enabled)
 	case "redaction.entities":
@@ -141,6 +143,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("double-escape-action must be tree, fork or none")
 			}
 			c.DoubleEscapeAction = m
+		case "enable-skill-commands", "enableskillcommands":
+			b, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("enable-skill-commands must be true or false")
+			}
+			c.EnableSkillCommands = b
 		case "redaction.enabled":
 			b, err := strconv.ParseBool(value)
 			if err != nil {
@@ -202,6 +210,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.FullscreenScrollbar = "always"
 		case "double-escape-action", "doubleescapeaction":
 			c.DoubleEscapeAction = "tree"
+		case "enable-skill-commands", "enableskillcommands":
+			c.EnableSkillCommands = true
 		case "redaction.entities":
 			c.Redaction.Entities = nil
 		case "redaction.allowlist":

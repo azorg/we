@@ -112,6 +112,9 @@ type Config struct {
 	// QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block.
 	QuietStartup string `yaml:"quiet-startup" json:"quiet-startup"`
 
+	// EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true).
+	EnableSkillCommands bool `yaml:"enable-skill-commands" json:"enable-skill-commands"`
+
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 

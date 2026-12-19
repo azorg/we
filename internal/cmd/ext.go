@@ -118,6 +118,34 @@ func runExtLint(streams IO, args []string) int {
 	dir := rest[0]
 	m, ds, err := ext.Lint(dir)
 	if err != nil {
+		// Standalone skills (SKILL.md dirs/files) are validated with the
+		// skill validator when no extension manifest is present.
+		if sk, sds, serr := ext.ValidateSkill(dir); serr == nil {
+			ok := len(sds) == 0
+			if asJSON {
+				payload := map[string]any{"ok": ok, "kind": "skill", "path": sk.Path, "name": sk.Name, "diagnostics": sds}
+				code := writeJSON(streams, payload)
+				if code != 0 {
+					return code
+				}
+				if !ok {
+					return 1
+				}
+				return 0
+			}
+			if ok {
+				fmt.Fprintf(streams.Stdout, "skill ok: %s (%s)\n", sk.Name, sk.Path)
+				return 0
+			}
+			for _, d := range sds {
+				if d.Field != "" {
+					fmt.Fprintf(streams.Stderr, "%s: %s\n", d.Field, d.Message)
+				} else {
+					fmt.Fprintln(streams.Stderr, d.Message)
+				}
+			}
+			return 1
+		}
 		if asJSON {
 			return writeJSON(streams, map[string]any{"ok": false, "path": dir, "error": err.Error()})
 		}

@@ -1354,3 +1354,22 @@
   футер `cost:` только при тарифе + `ctx:<p>/<total>` human-формат,
   порядок блоков приветствия, D-58/SPEC/guide/golden/скрипты — включены
   как есть (`D-08`); `make check` PASS (tmux 22/22).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-SKILL-001` (план 0053, шаг 3.4): `pkg/ext.ValidateSkill`/`ResolveSkillFile`
+  (frontmatter `name`/`description`, имя по правилам, непустое тело, NUL);
+  TUI `loadResources` пропускает невалидные скилы с предупреждением;
+  `enable-skill-commands` в `config.Config` (YAML/JSON, default true,
+  `WE_ENABLE_SKILL_COMMANDS`), `we config get/set/unset enable-skill-commands`;
+  отключение убирает `/skill:<name>` из реестра/исполнения, оставляя скил
+  ресурсом; `we ext lint <skill-dir|SKILL.md>` валидирует standalone-скилы
+  (текст/JSON); guide RU/EN, TRACE/план 0053.
+- Тесты: `TestValidateSkill`,
+  `TestEnableSkillCommandsConfigYAMLJSONAndEnv`,
+  `TestSkillValidationAndEnableSkillCommands`,
+  `Test_Main_SkillLintAndEnableCommandsConfig`.
+- Проверки: `make confdocs`, `go test ./...`, `make trace`, `make check`.
+- В коммит включены новые материалы Автора
+  (`doc/ai/plans/0059.plan-tui-message-highlighting-research.md`,
+  `doc/ai/research/0006.tui-message-highlighting.md`) как есть (`D-08`).

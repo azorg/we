@@ -101,4 +101,59 @@ func TestLoadSkillAndPromptPaths(t *testing.T) {
 	}
 }
 
+func TestValidateSkill(t *testing.T) {
+	root := t.TempDir()
+	validDir := filepath.Join(root, "valid")
+	if err := os.MkdirAll(validDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	validPath := filepath.Join(validDir, "SKILL.md")
+	if err := os.WriteFile(validPath, []byte("---\nname: valid\ndescription: valid skill\nversion: 1.0.0\n---\n\nDo the thing.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sk, ds, err := ValidateSkill(validDir)
+	if err != nil || len(ds) != 0 || sk.Name != "valid" || !strings.Contains(sk.Content, "Do the thing") {
+		t.Fatalf("ValidateSkill valid = %+v ds=%v err=%v", sk, ds, err)
+	}
+	if _, ds, err := ValidateSkill(validPath); err != nil || len(ds) != 0 {
+		t.Errorf("ValidateSkill file = ds=%v err=%v", ds, err)
+	}
+
+	badPath := filepath.Join(root, "bad", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(badPath), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(badPath, []byte("---\nname: Bad Name\n---\n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, ds, err = ValidateSkill(badPath)
+	if err != nil || len(ds) < 3 {
+		t.Errorf("ValidateSkill bad = ds=%v err=%v, want name/description/content diagnostics", ds, err)
+	}
+
+	noFM := filepath.Join(root, "nofm", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(noFM), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(noFM, []byte("body without frontmatter\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ds, _ := ValidateSkill(noFM); len(ds) == 0 || ds[0].Field != "frontmatter" {
+		t.Errorf("no frontmatter diagnostics = %v", ds)
+	}
+	unclosed := filepath.Join(root, "unclosed", "SKILL.md")
+	if err := os.MkdirAll(filepath.Dir(unclosed), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(unclosed, []byte("---\nname: x\nbody\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, ds, _ := ValidateSkill(unclosed); len(ds) == 0 || ds[0].Field != "frontmatter" {
+		t.Errorf("unclosed frontmatter diagnostics = %v", ds)
+	}
+	if _, _, err := ValidateSkill(filepath.Join(root, "missing")); err == nil {
+		t.Errorf("missing skill file should error")
+	}
+}
+
 // EOF: "skills_test.go"

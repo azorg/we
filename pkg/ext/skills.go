@@ -277,6 +277,59 @@ func LoadPromptPaths(paths ...string) []Prompt {
 	return out
 }
 
+// ResolveSkillFile returns the SKILL.md file for a skill directory or the
+// given file path unchanged.
+func ResolveSkillFile(path string) string {
+	if info, err := os.Stat(path); err == nil && info.IsDir() {
+		return filepath.Join(path, "SKILL.md")
+	}
+	return path
+}
+
+// ValidateSkill validates one SKILL.md file or skill directory: YAML
+// frontmatter with a valid name and description plus a non-empty Markdown
+// body. It returns the parsed skill even when diagnostics are present.
+func ValidateSkill(path string) (Skill, []Diagnostic, error) {
+	file := ResolveSkillFile(path)
+	data, err := os.ReadFile(file)
+	if err != nil {
+		return Skill{}, nil, err
+	}
+	raw := strings.ReplaceAll(string(data), "\r\n", "\n")
+	skill := Skill{Path: file}
+	if !strings.HasPrefix(raw, "---\n") {
+		return skill, []Diagnostic{{Field: "frontmatter", Message: "SKILL.md must start with YAML frontmatter (--- ... ---)"}}, nil
+	}
+	rest := raw[4:]
+	idx := strings.Index(rest, "\n---")
+	if idx < 0 {
+		return skill, []Diagnostic{{Field: "frontmatter", Message: "YAML frontmatter is not closed with ---"}}, nil
+	}
+	fields, body, _ := ParseFrontmatter(raw)
+	name := strings.TrimSpace(fields["name"])
+	desc := strings.TrimSpace(fields["description"])
+	content := strings.TrimSpace(body)
+	skill.Name = name
+	skill.Description = desc
+	skill.Content = content
+	var ds []Diagnostic
+	if name == "" {
+		ds = append(ds, Diagnostic{Field: "name", Message: "name is required"})
+	} else if !nameRe.MatchString(name) {
+		ds = append(ds, Diagnostic{Field: "name", Message: "name must match [a-z0-9][a-z0-9._-]*"})
+	}
+	if desc == "" {
+		ds = append(ds, Diagnostic{Field: "description", Message: "description is required"})
+	}
+	if content == "" {
+		ds = append(ds, Diagnostic{Field: "content", Message: "markdown body must not be empty"})
+	}
+	if strings.ContainsRune(raw, '\x00') {
+		ds = append(ds, Diagnostic{Field: "content", Message: "file must not contain NUL bytes"})
+	}
+	return skill, ds, nil
+}
+
 // ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 func ExpandPrompt(content, args string) string {
 	fields := strings.Fields(args)

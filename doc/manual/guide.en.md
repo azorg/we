@@ -148,7 +148,12 @@ subcommands (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`,
 `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`, `/login`,
 `/logout` and more) have live completion; unknown commands suggest nearest
 ones; dynamic `/skill:<name>` and prompt templates use the same registry.
-Without a TTY, line mode is used.
+`SKILL.md` skills are validated (`we ext lint <path>`: frontmatter
+`name`/`description`, non-empty body); invalid skills are skipped with a
+warning; `enable-skill-commands: false` (`WE_ENABLE_SKILL_COMMANDS=false`
+or `we config set enable-skill-commands false`) disables
+`/skill:<name>` registration/execution while keeping skills loaded as a
+resource. Without a TTY, line mode is used.
 
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,

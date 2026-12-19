@@ -479,23 +479,25 @@ func (s *session) commandRegistry() []commandSpec {
 	for _, sp := range specs {
 		builtin[sp.Name] = true
 	}
-	for _, sk := range s.skills {
-		name := "/skill:" + sk.Name
-		if builtin[name] {
-			continue
+	if s.cfg.EnableSkillCommands {
+		for _, sk := range s.skills {
+			name := "/skill:" + sk.Name
+			if builtin[name] {
+				continue
+			}
+			desc := strings.TrimSpace(sk.Description)
+			if desc == "" {
+				desc = "skill " + sk.Name
+			}
+			specs = append(specs, commandSpec{
+				Name: name, Category: "Custom", Short: desc,
+				Description: "Run skill " + sk.Name + ": " + desc,
+				Usage:       name + " [arguments]",
+				Args:        []commandArgHint{{Name: "arguments", Description: "arguments appended to skill instructions"}},
+				Examples:    []string{name},
+				Dynamic:     true,
+			})
 		}
-		desc := strings.TrimSpace(sk.Description)
-		if desc == "" {
-			desc = "skill " + sk.Name
-		}
-		specs = append(specs, commandSpec{
-			Name: name, Category: "Custom", Short: desc,
-			Description: "Run skill " + sk.Name + ": " + desc,
-			Usage:       name + " [arguments]",
-			Args:        []commandArgHint{{Name: "arguments", Description: "arguments appended to skill instructions"}},
-			Examples:    []string{name},
-			Dynamic:     true,
-		})
 	}
 	for _, pr := range s.prompts {
 		name := "/" + pr.Name

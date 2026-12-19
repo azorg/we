@@ -41,6 +41,9 @@ type Config struct {
 	// QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block.
 	QuietStartup string `yaml:"quiet-startup" json:"quiet-startup"`
 
+	// EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true).
+	EnableSkillCommands bool `yaml:"enable-skill-commands" json:"enable-skill-commands"`
+
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 
@@ -106,6 +109,7 @@ func Default() Config {
 		Theme:               "dark",
 		TuiMode:             "fullscreen",
 		QuietStartup:        "false",
+		EnableSkillCommands: true,
 		FullscreenScrollbar: "always",
 		DoubleEscapeAction:  "tree",
 		Mouse:               true,
@@ -602,6 +606,11 @@ func applyEnv(cfg *Config) {
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_QUIET_STARTUP")); v != "" {
 		cfg.QuietStartup = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_ENABLE_SKILL_COMMANDS")); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			cfg.EnableSkillCommands = b
+		}
 	}
 }
 

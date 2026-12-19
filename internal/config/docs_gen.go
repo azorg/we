@@ -13,6 +13,7 @@ func generatedDocs() yconf.DocComments {
 				"BaseURL":             {"BaseURL overrides the legacy provider API base URL when non-empty."},
 				"DefaultModel":        {"DefaultModel selects the default model as provider/model[:thinking]."},
 				"DoubleEscapeAction":  {"DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none."},
+				"EnableSkillCommands": {"EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true)."},
 				"FullscreenScrollbar": {"FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden."},
 				"LogLevel":            {"LogLevel is the logger level for CLI diagnostics."},
 				"MaxSteps":            {"MaxSteps limits agent/tool iterations."},

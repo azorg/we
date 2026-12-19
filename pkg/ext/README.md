@@ -20,12 +20,14 @@ import "github.com/azorg/we/pkg/ext"
 - [func New](#New)
 - [func ParseFrontmatter](#ParseFrontmatter)
 - [func PublicKeyFingerprint](#PublicKeyFingerprint)
+- [func ResolveSkillFile](#ResolveSkillFile)
 - [func Runtimes](#Runtimes)
 - [func SaveState](#SaveState)
 - [func SetEnabled](#SetEnabled)
 - [func StatePath](#StatePath)
 - [func Uninstall](#Uninstall)
 - [func ValidateName](#ValidateName)
+- [func ValidateSkill](#ValidateSkill)
 - [type Diagnostic](#Diagnostic)
   - [func Validate](#Validate)
 - [type ExtensionState](#ExtensionState)
@@ -77,7 +79,7 @@ func DescriptionText(d any) string
 ```
 
 <a name="ExpandPrompt"></a>
-## func [ExpandPrompt](<skills.go#L281-L288>)
+## func [ExpandPrompt](<skills.go#L334-L341>)
 
 ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 
@@ -180,6 +182,16 @@ PublicKeyFingerprint returns the SHA-256 hex fingerprint of an Ed25519 key.
 func PublicKeyFingerprint(pub ed25519.PublicKey) string
 ```
 
+<a name="ResolveSkillFile"></a>
+## func [ResolveSkillFile](<skills.go#L282-L287>)
+
+ResolveSkillFile returns the SKILL.md file for a skill directory or the
+given file path unchanged.
+
+```go
+func ResolveSkillFile(path string) string
+```
+
 <a name="Runtimes"></a>
 ## func [Runtimes](<ext.go#L24-L26>)
 
@@ -234,6 +246,17 @@ ValidateName checks an extension identifier against the manifest rules.
 
 ```go
 func ValidateName(name string) error
+```
+
+<a name="ValidateSkill"></a>
+## func [ValidateSkill](<skills.go#L292-L331>)
+
+ValidateSkill validates one SKILL.md file or skill directory: YAML
+frontmatter with a valid name and description plus a non-empty Markdown
+body. It returns the parsed skill even when diagnostics are present.
+
+```go
+func ValidateSkill(path string) (Skill, []Diagnostic, error)
 ```
 
 <a name="Diagnostic"></a>

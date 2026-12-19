@@ -156,12 +156,12 @@ func TestExplicitResourcePathsAndDisableDiscovery(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	writeFile(filepath.Join(agentDir, "skills", "defaultskill", "SKILL.md"), "---\nname: defaultskill\n---\nDefault skill.\n")
+	writeFile(filepath.Join(agentDir, "skills", "defaultskill", "SKILL.md"), "---\nname: defaultskill\ndescription: default skill\n---\nDefault skill.\n")
 	writeFile(filepath.Join(agentDir, "prompts", "defaultprompt.md"), "Default prompt.\n")
 	writeFile(filepath.Join(agentDir, "themes", "userth.yaml"), "header: \"#112233\"\n")
 	extraRoot := t.TempDir()
 	explicitSkill := filepath.Join(extraRoot, "explicit.md")
-	writeFile(explicitSkill, "---\nname: explicit\n---\nExplicit skill body.\n")
+	writeFile(explicitSkill, "---\nname: explicit\ndescription: explicit skill\n---\nExplicit skill body.\n")
 	explicitPrompt := filepath.Join(extraRoot, "explicitprompt.md")
 	writeFile(explicitPrompt, "Explicit prompt body.\n")
 	explicitTheme := filepath.Join(extraRoot, "explicit-theme.yaml")

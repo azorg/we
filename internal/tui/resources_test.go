@@ -36,8 +36,8 @@ func TestStartupResourceSections(t *testing.T) {
 	if _, err := ext.New(filepath.Join(agentDir, "ext"), "demoext", "lua"); err != nil {
 		t.Fatal(err)
 	}
-	writeResourceFile(t, filepath.Join(agentDir, "skills", "user-skill", "SKILL.md"), "---\nname: user-skill\n---\nUser skill.\n")
-	writeResourceFile(t, filepath.Join(ws, ".we", "skills", "proj-skill", "SKILL.md"), "---\nname: proj-skill\n---\nProject skill.\n")
+	writeResourceFile(t, filepath.Join(agentDir, "skills", "user-skill", "SKILL.md"), "---\nname: user-skill\ndescription: user skill\n---\nUser skill.\n")
+	writeResourceFile(t, filepath.Join(ws, ".we", "skills", "proj-skill", "SKILL.md"), "---\nname: proj-skill\ndescription: project skill\n---\nProject skill.\n")
 
 	cfg := config.Default()
 	s := &session{opts: Options{WorkDir: ws, Config: cfg, MCPResources: []string{"user mcp:remote"}}, cfg: cfg}

@@ -150,7 +150,13 @@ Privacy, Sessions, Context, General, Custom); `/help <команда>` и
 `/redaction`, `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`,
 `/import`, `/login`, `/logout` и др.) поддерживают живое автодополнение;
 неизвестная команда предлагает ближайшие; динамические `/skill:<name>` и
-шаблоны входят в тот же реестр. Без TTY используется построчный режим.
+шаблоны входят в тот же реестр. Скилы `SKILL.md` валидируются
+(`we ext lint <путь>`: frontmatter `name`/`description`, непустое тело);
+невалидные скилы пропускаются с предупреждением; `enable-skill-commands:
+false` (`WE_ENABLE_SKILL_COMMANDS=false` или `we config set
+enable-skill-commands false`) отключает регистрацию/исполнение
+`/skill:<name>`, оставляя скилы загруженными как ресурс. Без TTY
+используется построчный режим.
 
 В raw-режиме во время запроса к LLM строка статуса показывает спиннер и
 `Working` (как в pi) со счётчиками текущей итерации `RX tokens`, `TX tokens`,

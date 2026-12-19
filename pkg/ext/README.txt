@@ -44,6 +44,10 @@ func ParseFrontmatter(text string) (map[string]string, string, error)
 func PublicKeyFingerprint(pub ed25519.PublicKey) string
     PublicKeyFingerprint returns the SHA-256 hex fingerprint of an Ed25519 key.
 
+func ResolveSkillFile(path string) string
+    ResolveSkillFile returns the SKILL.md file for a skill directory or the
+    given file path unchanged.
+
 func Runtimes() []string
     Runtimes lists supported extension runtimes.
 
@@ -64,6 +68,11 @@ func Uninstall(root, name string) error
 
 func ValidateName(name string) error
     ValidateName checks an extension identifier against the manifest rules.
+
+func ValidateSkill(path string) (Skill, []Diagnostic, error)
+    ValidateSkill validates one SKILL.md file or skill directory: YAML
+    frontmatter with a valid name and description plus a non-empty Markdown
+    body. It returns the parsed skill even when diagnostics are present.
 
 
 TYPES

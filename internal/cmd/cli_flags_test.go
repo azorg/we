@@ -222,7 +222,7 @@ func Test_Main_ExplicitExtensionAndResourceFlags(t *testing.T) {
 		t.Fatal(err)
 	}
 	skillFile := filepath.Join(t.TempDir(), "skill.md")
-	if err := os.WriteFile(skillFile, []byte("---\nname: cli-skill\n---\nSkill body.\n"), 0o644); err != nil {
+	if err := os.WriteFile(skillFile, []byte("---\nname: cli-skill\ndescription: cli skill\n---\nSkill body.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	promptFile := filepath.Join(t.TempDir(), "prompt.md")
@@ -291,6 +291,58 @@ func TestMCPResourceSummaryScopes(t *testing.T) {
 	untrusted := mcpResourceSummary(ws, false)
 	if strings.Join(untrusted, ",") != "user mcp:overridden,user mcp:remote" {
 		t.Fatalf("untrusted mcpResourceSummary = %v", untrusted)
+	}
+}
+
+func Test_Main_SkillLintAndEnableCommandsConfig(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	validDir := filepath.Join(t.TempDir(), "review")
+	if err := os.MkdirAll(validDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(validDir, "SKILL.md"), []byte("---\nname: review\ndescription: code review\n---\n\nReview the code.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := runMain(t, "ext", "lint", validDir)
+	if code != 0 || !strings.Contains(out, "skill ok: review") {
+		t.Fatalf("ext lint valid skill: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "ext", "lint", validDir, "--json")
+	if code != 0 || !strings.Contains(out, `"kind": "skill"`) || !strings.Contains(out, `"ok": true`) {
+		t.Fatalf("ext lint valid skill json: code=%d out=%q err=%q", code, out, errOut)
+	}
+	badDir := filepath.Join(t.TempDir(), "bad")
+	if err := os.MkdirAll(badDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(badDir, "SKILL.md"), []byte("---\nname: bad\n---\n\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = runMain(t, "ext", "lint", badDir)
+	if code != 1 || !strings.Contains(errOut, "description: description is required") {
+		t.Fatalf("ext lint bad skill: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "ext", "lint", badDir, "--json")
+	if code != 1 || !strings.Contains(out, `"ok": false`) || !strings.Contains(out, `"field": "description"`) {
+		t.Fatalf("ext lint bad skill json: code=%d out=%q err=%q", code, out, errOut)
+	}
+
+	code, out, errOut = runMain(t, "config", "set", "enable-skill-commands", "false")
+	if code != 0 || !strings.Contains(out, "enable-skill-commands: false") {
+		t.Fatalf("config set enable-skill-commands: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "config", "get", "enable-skill-commands")
+	if code != 0 || strings.TrimSpace(out) != "false" {
+		t.Fatalf("config get enable-skill-commands: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "config", "unset", "enable-skill-commands")
+	if code != 0 || !strings.Contains(out, "reset: enable-skill-commands") {
+		t.Fatalf("config unset enable-skill-commands: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "config", "get", "enable-skill-commands")
+	if code != 0 || strings.TrimSpace(out) != "true" {
+		t.Fatalf("config get default: code=%d out=%q err=%q", code, out, errOut)
 	}
 }
 
