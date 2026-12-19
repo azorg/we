@@ -40,6 +40,7 @@ type rpcSession struct {
 	sess        *session.Session
 	store       session.Store
 	noSession   bool
+	noContext   bool
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -165,18 +166,19 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			s.out.eventFor(ev, reqID)
 		}
 		res, err := core.Run(ctx, core.Options{
-			WorkDir:     s.workDir,
-			Model:       s.model,
-			MaxTokens:   s.maxTokens,
-			MaxSteps:    s.maxSteps,
-			Mode:        s.mode,
-			Registry:    s.registry,
-			Client:      s.client,
-			History:     history,
-			Permissions: s.permissions,
-			Redaction:   s.redaction,
-			Subagents:   s.subagents,
-			OnEvent:     onEvent,
+			WorkDir:        s.workDir,
+			Model:          s.model,
+			MaxTokens:      s.maxTokens,
+			MaxSteps:       s.maxSteps,
+			Mode:           s.mode,
+			Registry:       s.registry,
+			Client:         s.client,
+			History:        history,
+			Permissions:    s.permissions,
+			Redaction:      s.redaction,
+			Subagents:      s.subagents,
+			NoContextFiles: s.noContext,
+			OnEvent:        onEvent,
 		}, prompt)
 		if err != nil {
 			code := "prompt_failed"

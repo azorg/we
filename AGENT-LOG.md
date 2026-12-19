@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Trust-гейт контекста/ролей (WE-0037, план 0033): AGENTS.md/CLAUDE.md
+  проекта и `agents/*.md` загружаются только при `trust=trusted`;
+  `--no-context-files` в run/rpc/tui/субагентах; тест
+  `TestProjectContextAndRolesTrustGate`; справка/руководства RU/EN;
+  `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Стриминг всех адаптеров (WE-0036, план 0032): добавлены
   `GoogleClient.MessagesStream` (SSE `:streamGenerateContent?alt=sse`) и
   `OllamaClient.MessagesStream` (NDJSON), тесты thinking/text/tool_calls/

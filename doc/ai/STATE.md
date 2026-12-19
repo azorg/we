@@ -257,6 +257,9 @@
 - Стриминг всех 4 адаптеров (план 0032): Anthropic/OpenAI SSE + Google
   SSE + Ollama NDJSON; redaction StreamDecoder; TUI/JSONL/RPC события.
 
+- Trust-гейт AGENTS.md/CLAUDE.md и проектных ролей + `--no-context-files`
+  (план 0033).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

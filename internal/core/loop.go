@@ -69,7 +69,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 
 	system := opts.SystemPrompt
 	if system == "" {
-		system = buildSystemPrompt(workDir)
+		system = buildSystemPrompt(workDir, opts.NoContextFiles)
 	}
 	toolDefs := toolDefinitions(reg, opts.Subagents != nil)
 	messages := make([]llm.Message, 0, len(opts.History)+1)
@@ -344,7 +344,7 @@ func toolDefinitions(reg *tools.Registry, includeAgent bool) []llm.Tool {
 
 // buildSystemPrompt returns the default coding-agent instructions plus any
 // AGENTS.md/CLAUDE.md context files found from workDir upwards.
-func buildSystemPrompt(workDir string) string {
+func buildSystemPrompt(workDir string, noContext bool) string {
 	var b strings.Builder
 	b.WriteString("You are we, a lightweight coding agent working in a terminal.\n")
 	b.WriteString("Use the provided tools to inspect and modify files. Read files before editing them; ")
@@ -353,6 +353,9 @@ func buildSystemPrompt(workDir string) string {
 	b.WriteString("Working directory: ")
 	b.WriteString(workDir)
 	b.WriteString("\n")
+	if noContext {
+		return b.String()
+	}
 	context := loadContextFiles(workDir)
 	if context != "" {
 		b.WriteString("\n# Project instructions\n")

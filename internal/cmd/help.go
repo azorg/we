@@ -127,6 +127,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "session-dir", Type: "string", Desc: "session storage directory (default ~/.we/sessions)"},
 				{Name: "no-session", Type: "bool", Desc: "do not load or save a session"},
 				{Name: "no-mcp", Type: "bool", Desc: "do not start configured MCP servers"},
+				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files"},
 				{Name: "max-tokens", Type: "int", Default: "config/default", Desc: "maximum tokens per model response"},
 				{Name: "max-steps", Type: "int", Default: "config/default", Desc: "maximum tool/model steps"},
 			},
@@ -355,6 +356,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "model", Type: "string", Desc: "model reference provider/model[:thinking]"},
 				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask, accept-edits, full-access"},
 				{Name: "no-mcp", Type: "bool", Desc: "do not start configured MCP servers"},
+				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files"},
 			},
 			Examples: []string{
 				`we tui`,

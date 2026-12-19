@@ -35,10 +35,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var modelRef, permission string
-	var noMCP bool
+	var noMCP, noContextFiles bool
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
+	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
@@ -77,6 +78,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 1
 	}
 	roles := loadAgentRoles(workDir)
+	noContext := noContextFiles || !projectTrusted(workDir)
 	registry := tools.NewBuiltins()
 	if !noMCP {
 		cleanup, warnings, err := registerMCPTools(registry, workDir)
@@ -121,19 +123,20 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			maxTokens = resolved.MaxTokens
 		}
 		return core.Run(ctx, core.Options{
-			WorkDir:     workDir,
-			Model:       resolved.Model,
-			MaxTokens:   maxTokens,
-			MaxSteps:    cfg.MaxSteps,
-			Mode:        mode,
-			Registry:    registry,
-			Client:      client,
-			History:     history,
-			Permissions: permSvc,
-			Approver:    approver,
-			Redaction:   engine,
-			Subagents:   makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles),
-			OnEvent:     onEvent,
+			WorkDir:        workDir,
+			Model:          resolved.Model,
+			MaxTokens:      maxTokens,
+			MaxSteps:       cfg.MaxSteps,
+			Mode:           mode,
+			Registry:       registry,
+			Client:         client,
+			History:        history,
+			Permissions:    permSvc,
+			Approver:       approver,
+			Redaction:      engine,
+			Subagents:      makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext),
+			NoContextFiles: noContext,
+			OnEvent:        onEvent,
 		}, prompt)
 	}
 	err = tui.New().Run(ctx, tui.Options{

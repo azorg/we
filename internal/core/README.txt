@@ -105,6 +105,9 @@ type Options struct {
 	// SystemPrompt overrides the built-in system prompt when non-empty.
 	SystemPrompt string
 
+	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
+	NoContextFiles bool
+
 	// Mode is the permission mode.
 	Mode PermissionMode
 

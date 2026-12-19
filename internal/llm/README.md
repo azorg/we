@@ -36,6 +36,7 @@ selection and should not include API keys in error messages or logs.
 - [type DeltaHandler](#DeltaHandler)
 - [type GoogleClient](#GoogleClient)
   - [func (*GoogleClient) Messages](#GoogleClient.Messages)
+  - [func (*GoogleClient) MessagesStream](#GoogleClient.MessagesStream)
   - [func (*GoogleClient) Send](#GoogleClient.Send)
 - [type HTTPError](#HTTPError)
   - [func (*HTTPError) Error](#HTTPError.Error)
@@ -44,6 +45,7 @@ selection and should not include API keys in error messages or logs.
   - [func NewClient](#NewClient)
 - [type OllamaClient](#OllamaClient)
   - [func (*OllamaClient) Messages](#OllamaClient.Messages)
+  - [func (*OllamaClient) MessagesStream](#OllamaClient.MessagesStream)
   - [func (*OllamaClient) Send](#OllamaClient.Send)
 - [type OpenAIClient](#OpenAIClient)
   - [func (*OpenAIClient) Messages](#OpenAIClient.Messages)
@@ -338,6 +340,16 @@ Messages sends a generateContent request and decodes the response.
 func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, error)
 ```
 
+<a name="GoogleClient.MessagesStream"></a>
+### func (*GoogleClient) [MessagesStream](<google.go#L290-L432>)
+
+MessagesStream sends a streaming generateContent request (SSE) and invokes
+onDelta for incremental text/thinking updates.
+
+```go
+func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+```
+
 <a name="GoogleClient.Send"></a>
 ### func (*GoogleClient) [Send](<google.go#L94-L103>)
 
@@ -408,7 +420,7 @@ func NewClient(spec ProviderSpec, model string) (MessagesClient, error)
 ```
 
 <a name="OllamaClient"></a>
-## type [OllamaClient](<ollama.go#L18-L36>)
+## type [OllamaClient](<ollama.go#L19-L37>)
 
 OllamaClient calls the native Ollama /api/chat endpoint.
 
@@ -435,7 +447,7 @@ type OllamaClient struct {
 ```
 
 <a name="OllamaClient.Messages"></a>
-### func (*OllamaClient) [Messages](<ollama.go#L98-L151>)
+### func (*OllamaClient) [Messages](<ollama.go#L100-L153>)
 
 Messages sends an Ollama chat request and decodes the response.
 
@@ -443,8 +455,18 @@ Messages sends an Ollama chat request and decodes the response.
 func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, error)
 ```
 
+<a name="OllamaClient.MessagesStream"></a>
+### func (*OllamaClient) [MessagesStream](<ollama.go#L272-L355>)
+
+MessagesStream sends a streaming Ollama /api/chat request (NDJSON) and
+invokes onDelta for incremental content/thinking updates.
+
+```go
+func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+```
+
 <a name="OllamaClient.Send"></a>
-### func (*OllamaClient) [Send](<ollama.go#L86-L95>)
+### func (*OllamaClient) [Send](<ollama.go#L88-L97>)
 
 Send sends one user prompt to the provider.
 

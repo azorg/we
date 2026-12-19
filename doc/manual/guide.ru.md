@@ -57,6 +57,7 @@ we run "запусти тесты и исправь ошибки"
 we run --model local/llama3.1 --auto "приведи код в порядок"  # --auto = full-access
 we run -c "продолжи последнюю сессию"
 we run --no-session "разовый вопрос"
+we run --no-context-files "вопрос"  # не читать AGENTS.md/CLAUDE.md проекта
 we run --mode json "дай JSONL-события"  # машиночитаемый вывод (stdout — только JSONL)
 # RPC: JSONL-команды initialize/prompt/abort/shutdown на stdin, ответы/события на stdout
 # В TUI ответы Anthropic/OpenAI приходят потоково (thinking/text видны по мере поступления; /mode json — message_update)

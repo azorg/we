@@ -41,7 +41,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.SetOutput(io.Discard)
 	var provider, model, baseURL, apiKey, mode, permission string
 	var sessionDir, sessionID string
-	var auto, fullAccess, yolo, continueSession, noSession, noMCP bool
+	var auto, fullAccess, yolo, continueSession, noSession, noMCP, noContextFiles bool
 	var maxTokens, maxSteps int
 	fs.StringVar(&provider, "provider", "", "provider name (default: config or opencode-go)")
 	fs.StringVar(&model, "model", "", "model identifier (default: config or deepseek-v4.1-flash)")
@@ -60,6 +60,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default ~/.we/sessions)")
 	fs.BoolVar(&noSession, "no-session", false, "do not load or save a session")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
+	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
 	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
 	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
 	if err := fs.Parse(args); err != nil {
@@ -204,7 +205,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
 	}
 	roles := loadAgentRoles(workDir)
-	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles)
+	noContext := noContextFiles || !projectTrusted(workDir)
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext)
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
 	if !noMCP {
@@ -231,7 +233,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
-			noSession: noSession, history: rpcHistory,
+			noSession: noSession, noContext: noContext, history: rpcHistory,
 		}
 		return rs.run()
 	}
@@ -260,18 +262,19 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
 	}
 	res, err := core.Run(sigCtx, core.Options{
-		WorkDir:     workDir,
-		Model:       resolved.Model,
-		MaxTokens:   maxTokens,
-		MaxSteps:    maxSteps,
-		Mode:        permMode,
-		Registry:    registry,
-		Client:      client,
-		History:     history,
-		Permissions: permSvc,
-		Redaction:   redaction,
-		Subagents:   subagents,
-		OnEvent:     onEvent,
+		WorkDir:        workDir,
+		Model:          resolved.Model,
+		MaxTokens:      maxTokens,
+		MaxSteps:       maxSteps,
+		Mode:           permMode,
+		Registry:       registry,
+		Client:         client,
+		History:        history,
+		Permissions:    permSvc,
+		Redaction:      redaction,
+		Subagents:      subagents,
+		NoContextFiles: noContext,
+		OnEvent:        onEvent,
 	}, prompt)
 	if err != nil {
 		if jsonOut != nil {

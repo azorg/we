@@ -15,16 +15,25 @@ import (
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/trust"
 )
 
-func loadAgentRoles(workDir string) []agent.Role {
-	return agent.LoadRoles(
-		filepath.Join(workDir, "agents"),
-		filepath.Join(config.DefaultDir(), "agents"),
-	)
+func projectTrusted(workspace string) bool {
+	decision, err := trust.Get(config.DefaultDir(), workspace)
+	return err == nil && decision == trust.Trusted
 }
 
-func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role) core.SubagentRunner {
+func loadAgentRoles(workDir string) []agent.Role {
+	roots := []string{filepath.Join(config.DefaultDir(), "agents")}
+	// Project roles can override system prompts; only load them from a trusted
+	// workspace (REQ-SEC-021).
+	if projectTrusted(workDir) {
+		roots = append([]string{filepath.Join(workDir, "agents")}, roots...)
+	}
+	return agent.LoadRoles(roots...)
+}
+
+func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role, noContext bool) core.SubagentRunner {
 	return func(ctx context.Context, req core.SubagentRequest) (string, error) {
 		role, _ := agent.FindRole(roles, req.Role)
 		ref := agent.ResolveModel(req.Model, role.Model, req.ParentModel, cfg.DefaultModel)
@@ -60,16 +69,17 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		}
 		system := role.SystemPrompt
 		res, err := core.Run(ctx, core.Options{
-			WorkDir:      workDir,
-			Model:        resolved.Model,
-			MaxTokens:    maxTokens,
-			MaxSteps:     maxSteps,
-			SystemPrompt: system,
-			Mode:         mode,
-			Registry:     tools.NewBuiltins(),
-			Client:       client,
-			Permissions:  perms,
-			Redaction:    red,
+			WorkDir:        workDir,
+			NoContextFiles: noContext || !projectTrusted(workDir),
+			Model:          resolved.Model,
+			MaxTokens:      maxTokens,
+			MaxSteps:       maxSteps,
+			SystemPrompt:   system,
+			Mode:           mode,
+			Registry:       tools.NewBuiltins(),
+			Client:         client,
+			Permissions:    perms,
+			Redaction:      red,
 		}, req.Prompt)
 		if err != nil {
 			return "", err

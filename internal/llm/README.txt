@@ -180,6 +180,10 @@ type GoogleClient struct {
 func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, error)
     Messages sends a generateContent request and decodes the response.
 
+func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream sends a streaming generateContent request (SSE) and invokes
+    onDelta for incremental text/thinking updates.
+
 func (c *GoogleClient) Send(ctx context.Context, prompt string) (*Response, error)
     Send sends one user prompt to the provider.
 
@@ -236,6 +240,10 @@ type OllamaClient struct {
 
 func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, error)
     Messages sends an Ollama chat request and decodes the response.
+
+func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream sends a streaming Ollama /api/chat request (NDJSON) and
+    invokes onDelta for incremental content/thinking updates.
 
 func (c *OllamaClient) Send(ctx context.Context, prompt string) (*Response, error)
     Send sends one user prompt to the provider.
