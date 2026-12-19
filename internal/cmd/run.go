@@ -43,6 +43,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	var appendPrompts stringListFlag
 	var sessionDir, modelsPatterns, tuiMode string
 	var sessSel sessionSelection
+	var resFlags resourceFlags
 	var auto, fullAccess, yolo, noMCP, noContextFiles bool
 	var approveProject, noApproveProject bool
 	var toolkit, excludeTools stringListFlag
@@ -63,6 +64,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
 	sessSel.bind(fs)
+	resFlags.bind(fs)
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default ~/.we/sessions)")
 	fs.StringVar(&modelsPatterns, "models", "", "comma-separated model patterns for /model and Ctrl+P cycling")
 	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen or regular (validated for compatibility)")
@@ -97,6 +99,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	if !sessSel.validate("we run", streams) {
+		return 2
+	}
+	if !resFlags.validate("we run", streams) {
 		return 2
 	}
 	if tuiMode != "" && tuiMode != "fullscreen" && tuiMode != "regular" {
@@ -299,7 +304,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	defer mcpCleanup()
 	if !noTools {
-		extCleanup, extWarnings, extErr := registerExtensionToolsWithTrust(registry, workDir, trustedProject)
+		extCleanup, extWarnings, extErr := registerExtensionToolsWithPaths(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions)
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", extErr)
 			return 1

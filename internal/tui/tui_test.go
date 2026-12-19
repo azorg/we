@@ -1011,11 +1011,11 @@ func TestStartupWelcomeBanner(t *testing.T) {
 	if !strings.Contains(joined, "We Extend the commons") || !strings.Contains(joined, "██╗") {
 		t.Errorf("plain welcome missing ASCII banner:\n%s", joined)
 	}
-	if !strings.Contains(joined, "we 9.8.7") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
-		t.Errorf("plain welcome missing version or brief help:\n%s", joined)
+	if !strings.Contains(joined, "we 9.8.7+abc1234") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
+		t.Errorf("plain welcome missing version+githash or brief help:\n%s", joined)
 	}
-	if strings.Contains(joined, "abc1234") || strings.Contains(joined, "build ") {
-		t.Errorf("welcome must not contain build metadata:\n%s", joined)
+	if strings.Contains(joined, "2026-12-19T00:00:00Z") || strings.Contains(joined, "build ") {
+		t.Errorf("welcome must not contain build time:\n%s", joined)
 	}
 	if strings.Contains(joined, "\x1b[") {
 		t.Errorf("plain welcome contains ANSI escapes:\n%q", joined)

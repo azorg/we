@@ -46,6 +46,24 @@ type Options struct {
 	Resume bool
 	// ModelsPatterns limits the model picker and Ctrl+P cycling to matches.
 	ModelsPatterns []string
+	// ExtensionPaths loads explicit extension paths (--extension/-e).
+	ExtensionPaths []string
+	// NoExtensions disables extension discovery but still honors explicit paths.
+	NoExtensions bool
+	// SkillPaths loads explicit skill files/directories (--skill).
+	SkillPaths []string
+	// NoSkills disables skill discovery but still honors explicit paths.
+	NoSkills bool
+	// PromptPaths loads explicit prompt template files/directories.
+	PromptPaths []string
+	// NoPrompts disables prompt template discovery but honors explicit paths.
+	NoPrompts bool
+	// ThemePaths loads explicit theme files/directories (--theme).
+	ThemePaths []string
+	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
+	NoThemes bool
+	// InitialTheme overrides the initial theme for this run (--use-theme).
+	InitialTheme string
 	// ProjectTrusted overrides the stored project trust decision when non-nil.
 	ProjectTrusted *bool
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.

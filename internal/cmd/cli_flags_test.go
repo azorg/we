@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -159,6 +160,83 @@ func Test_Main_ModelsPatternsListAndTuiModeGlobal(t *testing.T) {
 	code, _, errText = runMain(t, "run", "--tui-mode", "bogus", "hi")
 	if code != 2 || !strings.Contains(errText, "invalid --tui-mode") {
 		t.Fatalf("run --tui-mode: code=%d err=%q", code, errText)
+	}
+}
+
+func Test_Main_ExplicitExtensionAndResourceFlags(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("OPENCODE_API_KEY", "test-key")
+	t.Chdir(ws)
+
+	extraRoot := filepath.Join(t.TempDir(), "ext")
+	writeLuaToolExt(t, extraRoot, "explicitlua", "explicit_echo")
+
+	var tools []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req llm.Request
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		tools = tools[:0]
+		for _, tool := range req.Tools {
+			tools = append(tools, tool.Name)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer srv.Close()
+	hasTool := func(name string) bool {
+		for _, n := range tools {
+			if n == name {
+				return true
+			}
+		}
+		return false
+	}
+
+	code, out, errOut := runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session",
+		"--no-extensions", "-e", filepath.Join(extraRoot, "explicitlua"), "hi")
+	if code != 0 || strings.TrimSpace(out) != "ok" || !hasTool("explicit_echo") {
+		t.Fatalf("explicit extension run: code=%d out=%q err=%q tools=%v", code, out, errOut, tools)
+	}
+	_, _, _ = runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session",
+		"--no-extensions", "hi")
+	if hasTool("explicit_echo") {
+		t.Fatalf("--no-extensions discovery failed: tools=%v", tools)
+	}
+	code, out, errOut = runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session",
+		"-e", filepath.Join(t.TempDir(), "missing"), "hi")
+	if code != 1 || out != "" || !strings.Contains(errOut, "extension path") {
+		t.Fatalf("missing explicit extension: code=%d out=%q err=%q", code, out, errOut)
+	}
+
+	// --use-theme validation and TUI resource flags.
+	code, _, errOut = runMain(t, "tui", "--use-theme", "no-such-theme")
+	if code != 2 || !strings.Contains(errOut, "unknown --use-theme") {
+		t.Fatalf("bad --use-theme: code=%d err=%q", code, errOut)
+	}
+	themeFile := filepath.Join(t.TempDir(), "mytheme.yaml")
+	if err := os.WriteFile(themeFile, []byte("header: \"#010203\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	skillFile := filepath.Join(t.TempDir(), "skill.md")
+	if err := os.WriteFile(skillFile, []byte("---\nname: cli-skill\n---\nSkill body.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	promptFile := filepath.Join(t.TempDir(), "prompt.md")
+	if err := os.WriteFile(promptFile, []byte("---\nname: cli-prompt\n---\nPrompt body.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = runMainWithIO(t, "/theme\n/help\n/quit\n", "tui", "--no-session",
+		"--no-skills", "--skill", skillFile, "--prompt-template", promptFile,
+		"--no-prompt-templates", "--theme", themeFile, "--use-theme", "mytheme", "--no-themes")
+	if code != 0 {
+		t.Fatalf("tui resource flags: code=%d out=%q err=%q", code, out, errOut)
+	}
+	for _, want := range []string{"theme: mytheme", "/skill:cli-skill", "/cli-prompt"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("tui resource output missing %q:\n%s", want, out)
+		}
 	}
 }
 

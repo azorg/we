@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -64,12 +65,89 @@ func registerExtensionTools(reg *tools.Registry, workspace string) (func(), []st
 }
 
 func registerExtensionToolsWithTrust(reg *tools.Registry, workspace string, trusted bool) (func(), []string, error) {
-	agentDir := config.DefaultDir()
-	roots := []string{filepath.Join(agentDir, "ext")}
-	if strings.TrimSpace(workspace) != "" && trusted {
-		roots = append(roots, filepath.Join(workspace, ".we", "ext"))
+	return registerExtensionToolsWithPaths(reg, workspace, trusted, nil, false)
+}
+
+// explicitExtensionInfos validates explicit --extension/-e paths. Each path
+// may be an extension directory (with manifest.yaml/json), its manifest file,
+// or a directory containing extension subdirectories.
+func explicitExtensionInfos(paths []string) ([]ext.Info, error) {
+	var out []ext.Info
+	for _, raw := range paths {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			continue
+		}
+		info, err := os.Stat(p)
+		if err != nil {
+			return nil, fmt.Errorf("extension path %q: %w", raw, err)
+		}
+		if !info.IsDir() {
+			base := strings.ToLower(filepath.Base(p))
+			if base == "manifest.yaml" || base == "manifest.yml" || base == "manifest.json" {
+				p = filepath.Dir(p)
+			} else {
+				return nil, fmt.Errorf("extension path %q: expected directory or manifest file", raw)
+			}
+		}
+		if _, err := os.Stat(ext.ManifestPath(p)); err == nil {
+			m, ds, err := ext.Lint(p)
+			if err != nil {
+				return nil, fmt.Errorf("extension %q: %w", raw, err)
+			}
+			if len(ds) > 0 {
+				return nil, fmt.Errorf("extension %q invalid: %s", raw, ds[0].Message)
+			}
+			out = append(out, ext.Info{Name: m.Name, Version: m.Version, Runtime: m.Runtime, Path: p, Valid: true, Entry: m.Entry})
+			continue
+		}
+		found := ext.List(p)
+		if len(found) == 0 {
+			return nil, fmt.Errorf("extension path %q: manifest not found", raw)
+		}
+		for _, it := range found {
+			if !it.Valid {
+				return nil, fmt.Errorf("extension %q invalid: %s", it.Path, it.ErrorText)
+			}
+			out = append(out, it)
+		}
 	}
-	infoList := ext.List(roots...)
+	return out, nil
+}
+
+// registerExtensionToolsWithPaths discovers enabled extensions in the user
+// store and (for trusted workspaces) the project store unless noDiscovery is
+// set, adds explicit extension paths, starts their runtimes, and registers
+// advertised tools in reg. Explicit paths load even when discovery is disabled
+// or the extension is marked disabled in extensions.yaml.
+func registerExtensionToolsWithPaths(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool) (func(), []string, error) {
+	agentDir := config.DefaultDir()
+	explicitInfos, err := explicitExtensionInfos(explicitPaths)
+	if err != nil {
+		return nil, nil, err
+	}
+	explicitByPath := map[string]bool{}
+	for _, it := range explicitInfos {
+		explicitByPath[it.Path] = true
+	}
+	var infoList []ext.Info
+	if !noDiscovery {
+		roots := []string{filepath.Join(agentDir, "ext")}
+		if strings.TrimSpace(workspace) != "" && trusted {
+			roots = append(roots, filepath.Join(workspace, ".we", "ext"))
+		}
+		infoList = ext.List(roots...)
+	}
+	seenPath := map[string]bool{}
+	for _, it := range infoList {
+		seenPath[it.Path] = true
+	}
+	for _, it := range explicitInfos {
+		if !seenPath[it.Path] {
+			seenPath[it.Path] = true
+			infoList = append(infoList, it)
+		}
+	}
 	var warnings []string
 	var runtimes []extToolRuntime
 	cleanup := func() {
@@ -81,7 +159,7 @@ func registerExtensionToolsWithTrust(reg *tools.Registry, workspace string, trus
 	}
 	used := map[string]bool{}
 	for _, it := range infoList {
-		if !ext.IsEnabled(agentDir, it.Name) {
+		if !explicitByPath[it.Path] && !ext.IsEnabled(agentDir, it.Name) {
 			continue
 		}
 		if !it.Valid {

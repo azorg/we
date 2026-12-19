@@ -40,4 +40,65 @@ func TestLoadSkillsAndPrompts(t *testing.T) {
 	}
 }
 
+func TestLoadSkillAndPromptPaths(t *testing.T) {
+	root := t.TempDir()
+	skillDir := filepath.Join(root, "custom-skill")
+	if err := os.MkdirAll(skillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: custom\ndescription: custom skill\n---\n\nUse this skill.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	singleFile := filepath.Join(root, "solo.md")
+	if err := os.WriteFile(singleFile, []byte("---\nname: solo\n---\nSolo body.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	bundle := filepath.Join(root, "skills")
+	if err := os.MkdirAll(filepath.Join(bundle, "bundle-skill"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bundle, "bundle-skill", "SKILL.md"), []byte("Bundle body.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	skills := LoadSkillPaths(skillDir, singleFile, bundle, filepath.Join(root, "missing"))
+	if len(skills) != 3 {
+		t.Fatalf("LoadSkillPaths = %+v, want 3", skills)
+	}
+	names := map[string]bool{}
+	for _, sk := range skills {
+		names[sk.Name] = true
+		if strings.TrimSpace(sk.Content) == "" {
+			t.Errorf("empty skill content: %+v", sk)
+		}
+	}
+	for _, want := range []string{"custom", "solo", "bundle-skill"} {
+		if !names[want] {
+			t.Errorf("LoadSkillPaths missing %q: %+v", want, skills)
+		}
+	}
+
+	promptFile := filepath.Join(root, "tpl.md")
+	if err := os.WriteFile(promptFile, []byte("---\nname: review\n---\nReview $ARGUMENTS\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	promptDir := filepath.Join(root, "prompts")
+	if err := os.MkdirAll(promptDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(promptDir, "summary.md"), []byte("Summarize $1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	prompts := LoadPromptPaths(promptFile, promptDir, filepath.Join(root, "missing"))
+	if len(prompts) != 2 {
+		t.Fatalf("LoadPromptPaths = %+v, want 2", prompts)
+	}
+	pnames := map[string]bool{}
+	for _, pr := range prompts {
+		pnames[pr.Name] = true
+	}
+	if !pnames["review"] || !pnames["summary"] {
+		t.Errorf("LoadPromptPaths names = %v", pnames)
+	}
+}
+
 // EOF: "skills_test.go"

@@ -39,6 +39,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var modelRef, permission, sessionDir, systemPrompt, tuiMode, thinkingFlag, modelsPatterns string
 	var appendPrompts stringListFlag
 	var sessSel sessionSelection
+	var resFlags resourceFlags
 	var noMCP, noContextFiles, noTools, noBuiltinTools bool
 	var approveProject, noApproveProject bool
 	var toolkit, excludeTools stringListFlag
@@ -53,6 +54,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default: config session-dir or ~/.we/sessions)")
 	sessSel.bind(fs)
+	resFlags.bind(fs)
 	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
 	fs.Var(&toolkit, "tools", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
 	fs.Var(&excludeTools, "xt", "exclude tools by name/glob (repeatable/comma list)")
@@ -74,6 +76,9 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	if !sessSel.validate("we tui", streams) {
+		return 2
+	}
+	if !resFlags.validate("we tui", streams) {
 		return 2
 	}
 	modelPatterns := config.ParseModelPatterns(modelsPatterns)
@@ -155,7 +160,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	if !noTools {
-		extCleanup, extWarnings, extErr := registerExtensionToolsWithTrust(registry, workDir, trustedProject)
+		extCleanup, extWarnings, extErr := registerExtensionToolsWithPaths(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions)
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
 			return 1
@@ -266,6 +271,15 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		SessionName:    sessSel.name,
 		Resume:         sessSel.resume,
 		ModelsPatterns: modelPatterns,
+		ExtensionPaths: []string(resFlags.extensionPaths),
+		NoExtensions:   resFlags.noExtensions,
+		SkillPaths:     []string(resFlags.skillPaths),
+		NoSkills:       resFlags.noSkills,
+		PromptPaths:    []string(resFlags.promptPaths),
+		NoPrompts:      resFlags.noPrompts,
+		ThemePaths:     []string(resFlags.themePaths),
+		NoThemes:       resFlags.noThemes,
+		InitialTheme:   resFlags.useTheme,
 		ProjectTrusted: &trustedProject,
 	})
 	if err != nil {

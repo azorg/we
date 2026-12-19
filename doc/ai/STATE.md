@@ -388,8 +388,9 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   кооперации). Остальные варианты удалены; в `icon/` — единственный набор.
 - Баннер вынесен в пакет `version` (`Banner(colors bool) []string`),
   покрыт `Test_Banner_*`; стартовое приветствие TUI (`startupWelcomeLines`)
-  выводит цветной баннер, версию продукта `we <Version>` (без build-метаданных;
-  `--version`/`-v` — полные) и краткую справку (`NO_COLOR`/plain — без SGR).
+  выводит цветной баннер, версию продукта `we <Version>+<GitHash>` (без времени
+  сборки; `--version`/`-v` — полные) и краткую справку (`NO_COLOR`/plain — без
+  SGR).
 - SPEC: добавлен `REQ-TUI-019`, обновлены `SPEC-T/Q/G/H/D`, SKILL,
   `TUI-CHECKS.tsv` (`UI-019`), `TRACE-MAP/TRACE`, `scripts/tui-tmux-test.py`;
   протокол `doc/ai/qa/tui-pi-parity.md`.

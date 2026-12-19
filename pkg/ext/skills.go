@@ -138,6 +138,145 @@ func LoadPrompts(roots ...string) []Prompt {
 	return out
 }
 
+// loadSkillFromFile parses one SKILL.md or markdown skill file.
+func loadSkillFromFile(path string) (Skill, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Skill{}, false
+	}
+	fields, body, _ := ParseFrontmatter(string(data))
+	name := strings.TrimSpace(fields["name"])
+	if name == "" {
+		base := filepath.Base(path)
+		if strings.EqualFold(base, "SKILL.md") {
+			name = filepath.Base(filepath.Dir(path))
+		} else {
+			name = strings.TrimSuffix(base, ".md")
+		}
+	}
+	content := strings.TrimSpace(body)
+	if content == "" {
+		return Skill{}, false
+	}
+	return Skill{Name: name, Description: strings.TrimSpace(fields["description"]), Content: content, Path: path}, true
+}
+
+// LoadSkillPaths loads explicit skill files or directories (--skill).
+// A path may be a markdown skill file, a directory containing SKILL.md, or a
+// directory of skill subdirectories/markdown files.
+func LoadSkillPaths(paths ...string) []Skill {
+	var out []Skill
+	seenPath := map[string]bool{}
+	add := func(s Skill) {
+		if seenPath[s.Path] {
+			return
+		}
+		seenPath[s.Path] = true
+		out = append(out, s)
+	}
+	for _, root := range paths {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		info, err := os.Stat(root)
+		if err != nil {
+			continue
+		}
+		if !info.IsDir() {
+			if s, ok := loadSkillFromFile(root); ok {
+				add(s)
+			}
+			continue
+		}
+		if s, ok := loadSkillFromFile(filepath.Join(root, "SKILL.md")); ok {
+			add(s)
+			continue
+		}
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			var path string
+			if e.IsDir() {
+				path = filepath.Join(root, e.Name(), "SKILL.md")
+			} else if strings.HasSuffix(e.Name(), ".md") {
+				path = filepath.Join(root, e.Name())
+			} else {
+				continue
+			}
+			if s, ok := loadSkillFromFile(path); ok {
+				add(s)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// loadPromptFromFile parses one markdown prompt template file.
+func loadPromptFromFile(path string) (Prompt, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Prompt{}, false
+	}
+	fields, body, _ := ParseFrontmatter(string(data))
+	name := strings.TrimSpace(fields["name"])
+	if name == "" {
+		name = strings.TrimSuffix(filepath.Base(path), ".md")
+	}
+	content := strings.TrimSpace(body)
+	if content == "" {
+		return Prompt{}, false
+	}
+	return Prompt{Name: name, Content: content, Path: path}, true
+}
+
+// LoadPromptPaths loads explicit prompt template files or directories
+// (--prompt-template). Directories contribute their direct markdown files.
+func LoadPromptPaths(paths ...string) []Prompt {
+	var out []Prompt
+	seenPath := map[string]bool{}
+	add := func(p Prompt) {
+		if seenPath[p.Path] {
+			return
+		}
+		seenPath[p.Path] = true
+		out = append(out, p)
+	}
+	for _, root := range paths {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		info, err := os.Stat(root)
+		if err != nil {
+			continue
+		}
+		if !info.IsDir() {
+			if p, ok := loadPromptFromFile(root); ok {
+				add(p)
+			}
+			continue
+		}
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+				continue
+			}
+			if p, ok := loadPromptFromFile(filepath.Join(root, e.Name())); ok {
+				add(p)
+			}
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
 // ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 func ExpandPrompt(content, args string) string {
 	fields := strings.Fields(args)

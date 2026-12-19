@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -97,6 +98,13 @@ type session struct {
 	undoStack             []editSnapshot
 	redoStack             []editSnapshot
 	modelPatterns         []string
+	skillPaths            []string
+	noSkills              bool
+	promptPaths           []string
+	noPrompts             bool
+	themePaths            []string
+	noThemes              bool
+	extraThemes           map[string]Theme
 }
 
 type editSnapshot struct {
@@ -142,15 +150,6 @@ func (app) Run(ctx context.Context, opts Options) error {
 			Tags:      opts.Config.Redaction.Tags,
 		})
 	}
-	themeName := opts.Config.Theme
-	if themeName == "" {
-		themeName = "dark"
-	}
-	theme, ok := LookupTheme(themeName)
-	if !ok {
-		themeName = "dark"
-		theme, _ = LookupTheme("dark")
-	}
 	s := &session{
 		opts:        opts,
 		out:         opts.Streams.Stdout,
@@ -159,8 +158,6 @@ func (app) Run(ctx context.Context, opts Options) error {
 		cfg:         opts.Config,
 		permissions: opts.Permissions,
 		redaction:   opts.Redaction,
-		themeName:   themeName,
-		theme:       theme,
 		thinking: func() string {
 			if v := strings.TrimSpace(opts.Thinking); v != "" {
 				return v
@@ -173,7 +170,28 @@ func (app) Run(ctx context.Context, opts Options) error {
 		scrollbarMode:      normalizeScrollbarMode(opts.Config.FullscreenScrollbar),
 		doubleEscapeAction: normalizeDoubleEscapeAction(opts.Config.DoubleEscapeAction),
 		modelPatterns:      append([]string(nil), opts.ModelsPatterns...),
+		skillPaths:         append([]string(nil), opts.SkillPaths...),
+		noSkills:           opts.NoSkills,
+		promptPaths:        append([]string(nil), opts.PromptPaths...),
+		noPrompts:          opts.NoPrompts,
+		themePaths:         append([]string(nil), opts.ThemePaths...),
+		noThemes:           opts.NoThemes,
 	}
+	s.loadResources()
+	themeName := opts.Config.Theme
+	if strings.TrimSpace(opts.InitialTheme) != "" {
+		themeName = opts.InitialTheme
+	}
+	if themeName == "" {
+		themeName = "dark"
+	}
+	theme, ok := s.lookupTheme(themeName)
+	if !ok {
+		themeName = "dark"
+		theme, _ = s.lookupTheme("dark")
+	}
+	s.themeName = themeName
+	s.theme = theme
 	if opts.SessionStore != nil {
 		if opts.InitialSession != nil {
 			s.sess = opts.InitialSession
@@ -188,7 +206,6 @@ func (app) Run(ctx context.Context, opts Options) error {
 			s.ensureSession().Header.Name = strings.TrimSpace(opts.SessionName)
 		}
 	}
-	s.loadResources()
 	if opts.Executor != nil && !opts.SkipSetupWizard {
 		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
 			s.say("setup: " + issue.Reason)
@@ -585,32 +602,121 @@ func (s *session) projectTrusted() bool {
 	return err == nil && decision == trust.Trusted
 }
 
+func mergeSkills(base, extra []ext.Skill) []ext.Skill {
+	byName := map[string]ext.Skill{}
+	for _, sk := range base {
+		byName[sk.Name] = sk
+	}
+	for _, sk := range extra {
+		byName[sk.Name] = sk
+	}
+	out := make([]ext.Skill, 0, len(byName))
+	for _, sk := range byName {
+		out = append(out, sk)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+func mergePrompts(base, extra []ext.Prompt) []ext.Prompt {
+	byName := map[string]ext.Prompt{}
+	for _, pr := range base {
+		byName[pr.Name] = pr
+	}
+	for _, pr := range extra {
+		byName[pr.Name] = pr
+	}
+	out := make([]ext.Prompt, 0, len(byName))
+	for _, pr := range byName {
+		out = append(out, pr)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+func (s *session) loadExtraThemes() {
+	extra := map[string]Theme{}
+	for _, t := range LoadThemePaths(s.themePaths...) {
+		if _, exists := extra[t.Name]; !exists {
+			extra[t.Name] = t
+		}
+	}
+	s.extraThemes = extra
+}
+
+func (s *session) lookupTheme(name string) (Theme, bool) {
+	if t, ok := s.extraThemes[name]; ok {
+		return t, true
+	}
+	if s.noThemes {
+		t, ok := builtinThemes[name]
+		return t, ok
+	}
+	return LookupTheme(name)
+}
+
+func (s *session) themeNames() []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(names []string) {
+		for _, n := range names {
+			if n != "" && !seen[n] {
+				seen[n] = true
+				out = append(out, n)
+			}
+		}
+	}
+	if !s.noThemes {
+		add(ThemeNames())
+	} else {
+		add(BuiltinThemeNames)
+	}
+	for n := range s.extraThemes {
+		add([]string{n})
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (s *session) loadResources() {
 	agentDir := config.DefaultDir()
 	ws := s.opts.WorkDir
 	if ws == "" {
 		ws = "."
 	}
-	skillRoots := []string{
-		filepath.Join(agentDir, "skills"),
-		filepath.Join(agentDir, "ext"),
+	var skillRoots []string
+	var promptRoots []string
+	if !s.noSkills {
+		skillRoots = append(skillRoots,
+			filepath.Join(agentDir, "skills"),
+			filepath.Join(agentDir, "ext"),
+		)
+		// Agent Skills (.agents/skills) are compatible with pi. User-level
+		// skills are always available; project-level only for trusted workspaces.
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			skillRoots = append(skillRoots, filepath.Join(home, ".agents", "skills"))
+		}
 	}
-	promptRoots := []string{filepath.Join(agentDir, "prompts")}
-	// Agent Skills (.agents/skills) are compatible with pi. User-level skills
-	// are always available; project-level only for trusted workspaces.
-	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		skillRoots = append(skillRoots, filepath.Join(home, ".agents", "skills"))
+	if !s.noPrompts {
+		promptRoots = append(promptRoots, filepath.Join(agentDir, "prompts"))
 	}
 	if s.projectTrusted() {
-		skillRoots = append(skillRoots,
-			filepath.Join(ws, ".agents", "skills"),
-			filepath.Join(ws, ".we", "skills"),
-			filepath.Join(ws, ".we", "ext"),
-		)
-		promptRoots = append(promptRoots, filepath.Join(ws, ".we", "prompts"))
+		if !s.noSkills {
+			skillRoots = append(skillRoots,
+				filepath.Join(ws, ".agents", "skills"),
+				filepath.Join(ws, ".we", "skills"),
+				filepath.Join(ws, ".we", "ext"),
+			)
+		}
+		if !s.noPrompts {
+			promptRoots = append(promptRoots, filepath.Join(ws, ".we", "prompts"))
+		}
 	}
-	s.skills = ext.LoadSkills(skillRoots...)
-	s.prompts = ext.LoadPrompts(promptRoots...)
+	baseSkills := ext.LoadSkills(skillRoots...)
+	basePrompts := ext.LoadPrompts(promptRoots...)
+	s.skills = mergeSkills(baseSkills, ext.LoadSkillPaths(s.skillPaths...))
+	s.prompts = mergePrompts(basePrompts, ext.LoadPromptPaths(s.promptPaths...))
+	s.loadExtraThemes()
 }
 
 func (s *session) expandCustomCommand(line string) (string, bool) {
@@ -808,12 +914,12 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 
 func (s *session) handleTheme(args []string) string {
 	if len(args) == 0 {
-		return "theme: " + s.themeName + "\navailable: " + strings.Join(ThemeNames(), ", ")
+		return "theme: " + s.themeName + "\navailable: " + strings.Join(s.themeNames(), ", ")
 	}
 	name := strings.TrimSpace(args[0])
-	t, ok := LookupTheme(name)
+	t, ok := s.lookupTheme(name)
 	if !ok {
-		return fmt.Sprintf("error: unknown theme %q (available: %s)", name, strings.Join(ThemeNames(), ", "))
+		return fmt.Sprintf("error: unknown theme %q (available: %s)", name, strings.Join(s.themeNames(), ", "))
 	}
 	s.themeName = name
 	s.theme = t
@@ -833,8 +939,9 @@ func (s *session) reloadConfig() string {
 		return "error: " + err.Error()
 	}
 	s.cfg = cfg
+	s.loadResources()
 	if strings.TrimSpace(cfg.Theme) != "" {
-		if t, ok := LookupTheme(cfg.Theme); ok {
+		if t, ok := s.lookupTheme(cfg.Theme); ok {
 			s.themeName = cfg.Theme
 			s.theme = t
 		}
@@ -850,7 +957,6 @@ func (s *session) reloadConfig() string {
 	}
 	s.scrollbarMode = normalizeScrollbarMode(cfg.FullscreenScrollbar)
 	s.doubleEscapeAction = normalizeDoubleEscapeAction(cfg.DoubleEscapeAction)
-	s.loadResources()
 	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s skills=%d prompts=%d", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef, len(s.skills), len(s.prompts))
 }
 
@@ -949,7 +1055,7 @@ func (s *session) handleMenu(line string) string {
 		return "enter model reference provider/model[:thinking]:"
 	case "3":
 		s.menuStage = "theme"
-		return "select theme (" + strings.Join(ThemeNames(), ", ") + "):"
+		return "select theme (" + strings.Join(s.themeNames(), ", ") + "):"
 	case "4":
 		if s.redaction != nil && s.redaction.Enabled() {
 			return s.handleRedaction([]string{"off"})
@@ -1117,14 +1223,17 @@ func (s *session) runLineLoop(ctx context.Context) error {
 }
 
 // startupWelcomeLines builds the TUI welcome window: the colored ASCII-art
-// banner from the version package, the plain product version and brief help.
-// Build metadata (hash/time) stays in --version/-v rather than the welcome.
-// Banner colors are emitted only when colors is true (NO_COLOR/TERM=dumb stay
-// plain).
+// banner from the version package, the product version with +githash and brief
+// help. Build time stays in --version/-v rather than the welcome. Banner colors
+// are emitted only when colors is true (NO_COLOR/TERM=dumb stay plain).
 func startupWelcomeLines(colors bool) []string {
+	welcomeVersion := version.Version
+	if version.GitHash != "" {
+		welcomeVersion += "+" + version.GitHash
+	}
 	lines := append([]string{}, version.Banner(colors)...)
 	lines = append(lines, "",
-		"we "+version.Version,
+		"we "+welcomeVersion,
 		"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
 	)
 	return lines

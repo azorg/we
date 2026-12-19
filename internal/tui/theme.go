@@ -79,54 +79,109 @@ func LookupTheme(name string) (Theme, bool) {
 	dir := themesDir()
 	for _, ext := range []string{".yaml", ".yml", ".json"} {
 		path := filepath.Join(dir, name+ext)
-		data, err := os.ReadFile(path)
+		if t, ok := parseThemeFile(path, name); ok {
+			return t, true
+		}
+	}
+	return Theme{}, false
+}
+
+// parseThemeFile loads one YAML/JSON theme file into a Theme with fallback
+// defaults applied.
+func parseThemeFile(path, fallbackName string) (Theme, bool) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Theme{}, false
+	}
+	var raw map[string]string
+	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		if err := json.Unmarshal(data, &raw); err != nil {
+			return Theme{}, false
+		}
+	} else {
+		if err := yaml.Unmarshal(data, &raw); err != nil {
+			return Theme{}, false
+		}
+	}
+	t := Theme{Name: fallbackName}
+	for k, v := range raw {
+		code := sgrFromColor(v)
+		switch strings.ToLower(k) {
+		case "name":
+			if v != "" {
+				t.Name = v
+			}
+		case "header":
+			t.Header = code
+		case "accent":
+			t.Accent = code
+		case "muted":
+			t.Muted = code
+		case "error":
+			t.Error = code
+		case "success":
+			t.Success = code
+		case "warning":
+			t.Warning = code
+		case "prompt":
+			t.Prompt = code
+		case "text":
+			t.Text = code
+		case "rule":
+			t.Rule = code
+		case "footer":
+			t.Footer = code
+		}
+	}
+	fillThemeDefaults(&t)
+	return t, true
+}
+
+// LoadThemePaths loads explicit theme files or directories (--theme).
+// Directories contribute direct .yaml/.yml/.json files; the result is sorted
+// by theme name with first definition winning.
+func LoadThemePaths(paths ...string) []Theme {
+	var out []Theme
+	seen := map[string]bool{}
+	add := func(t Theme, ok bool) {
+		if !ok || t.Name == "" || seen[t.Name] {
+			return
+		}
+		seen[t.Name] = true
+		out = append(out, t)
+	}
+	for _, root := range paths {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		info, err := os.Stat(root)
 		if err != nil {
 			continue
 		}
-		var raw map[string]string
-		if ext == ".json" {
-			if err := json.Unmarshal(data, &raw); err != nil {
+		if !info.IsDir() {
+			name := strings.TrimSuffix(filepath.Base(root), filepath.Ext(root))
+			add(parseThemeFile(root, name))
+			continue
+		}
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if e.IsDir() {
 				continue
 			}
-		} else {
-			if err := yaml.Unmarshal(data, &raw); err != nil {
+			ext := strings.ToLower(filepath.Ext(e.Name()))
+			if ext != ".yaml" && ext != ".yml" && ext != ".json" {
 				continue
 			}
+			name := strings.TrimSuffix(e.Name(), filepath.Ext(e.Name()))
+			add(parseThemeFile(filepath.Join(root, e.Name()), name))
 		}
-		t := Theme{Name: name}
-		for k, v := range raw {
-			code := sgrFromColor(v)
-			switch strings.ToLower(k) {
-			case "name":
-				if v != "" {
-					t.Name = v
-				}
-			case "header":
-				t.Header = code
-			case "accent":
-				t.Accent = code
-			case "muted":
-				t.Muted = code
-			case "error":
-				t.Error = code
-			case "success":
-				t.Success = code
-			case "warning":
-				t.Warning = code
-			case "prompt":
-				t.Prompt = code
-			case "text":
-				t.Text = code
-			case "rule":
-				t.Rule = code
-			case "footer":
-				t.Footer = code
-			}
-		}
-		fillThemeDefaults(&t)
-		return t, true
 	}
-	return Theme{}, false
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
 }
 
 func fillThemeDefaults(t *Theme) {

@@ -781,6 +781,15 @@ DEPRECATED и сохранены для истории (не удаляются)
 `REQ-DOC-001`, `SPEC-N`/`SPEC-M`/`SPEC-Q` (`AC-DOC-01`), `README*`,
 `doc/manual/README.md`, `dist/docs` (`make docs`).
 
+`D-55` ПРИНЯТО 2026-12-19 (уточнение Автора к `D-53`).
+В стартовом приветствии TUI версия выводится с git-хешем:
+`we <Version>+<GitHash>` (например `we 0.0.1+4d30aae`), без времени
+сборки; полные build-данные (`... (build <time>)`) показывает
+`--version`/`-v`. Последствия: `REQ-TUI-019`, `SPEC.md` §4.2,
+`SPEC-T` §2.1.2/§7, `internal/tui` (`startupWelcomeLines`),
+`TestStartupWelcomeBanner`, golden `startup-80x24`
+(`we 0.0.1+abc1234`), `UI-001`/`UI-019`.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

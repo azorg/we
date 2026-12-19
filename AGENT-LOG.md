@@ -1208,3 +1208,37 @@
   `go test ./internal/config ./internal/tui ./internal/cmd` PASS.
 - Правки Автора (`D-54`, `REQ-TUI-021`, документация/TRACE/SKILL)
   включены отдельным коммитом как есть (`D-08`).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Приветствие TUI (`D-55`): версия в баннере выводится с git-хешем
+  `we <Version>+<GitHash>` (например `we 0.0.1+abc1234`), без времени
+  сборки; `--version`/`-v` показывают полные build-данные. Обновлены
+  `internal/tui/tui.go`, `TestStartupWelcomeBanner`, golden
+  `startup-80x24`, `scripts/tui-tmux-test.py` (`UI-019`), `SPEC.md`,
+  `SPEC-T`, `DECISIONS.md` (`D-55`), протокол `tui-pi-parity.md`.
+- Эксплуатационная документация (`D-54`): `doc/release/release-docs.tsv`
+  содержит `manual`/`manual.en` (руководство по эксплуатации RU/EN из
+  `doc/manual/guide.*.md`, справочник команд/опций — приложение A внутри);
+  `introduction`/`admin-guide`/`user-guide`/`reference` помечены DEPRECATED
+  и исключены из релизной сборки; `dist/docs` пересобран (`make docs`,
+  6 файлов: manual/manual.en TXT/ODT/PDF).
+- SPEC/гейты: добавлен `REQ-TUI-021` (секции `[Context]`, `[Extensions]`,
+  `[Skill]` после баннера, PLANNED) с обновлением `SPEC-T/Q/G/H/D`, SKILL,
+  `TRACE-MAP/TRACE`; `make check` PASS.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- CLI-поверхность (`WE-0057`, план 0054, шаг 3.1, часть 2): ресурсные
+  флаги `-e/--extension`, `-ne/--no-extensions`, `--skill`, `-ns/--no-skills`,
+  `--prompt-template`, `-np/--no-prompt-templates`, `--theme`,
+  `--use-theme`, `--no-themes` для `run`/`tui`; явные пути расширений
+  (`registerExtensionToolsWithPaths`, `explicitExtensionInfos`) грузятся даже
+  при `--no-extensions` и невалидный путь — ошибка; `ext.LoadSkillPaths`/
+  `LoadPromptPaths` и `tui.LoadThemePaths`; TUI-сессии хранят override-пути,
+  уважают no-* discovery, `--use-theme` валидируется в CLI.
+- Тесты: `TestLoadSkillAndPromptPaths`,
+  `TestExplicitResourcePathsAndDisableDiscovery`,
+  `Test_Main_ExplicitExtensionAndResourceFlags`.
+- Проверки: `gofmt`, `go test ./pkg/ext ./internal/tui ./internal/cmd`
+  PASS.

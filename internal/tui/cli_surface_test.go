@@ -5,6 +5,7 @@ package tui
 import (
 	"bytes"
 	"context"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -139,6 +140,81 @@ func TestSessionPickerResumeAndInitialSessionName(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("initial session output missing %q:\n%s", want, text)
 		}
+	}
+}
+
+func TestExplicitResourcePathsAndDisableDiscovery(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	writeFile := func(path, content string) {
+		t.Helper()
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(filepath.Join(agentDir, "skills", "defaultskill", "SKILL.md"), "---\nname: defaultskill\n---\nDefault skill.\n")
+	writeFile(filepath.Join(agentDir, "prompts", "defaultprompt.md"), "Default prompt.\n")
+	writeFile(filepath.Join(agentDir, "themes", "userth.yaml"), "header: \"#112233\"\n")
+	extraRoot := t.TempDir()
+	explicitSkill := filepath.Join(extraRoot, "explicit.md")
+	writeFile(explicitSkill, "---\nname: explicit\n---\nExplicit skill body.\n")
+	explicitPrompt := filepath.Join(extraRoot, "explicitprompt.md")
+	writeFile(explicitPrompt, "Explicit prompt body.\n")
+	explicitTheme := filepath.Join(extraRoot, "explicit-theme.yaml")
+	writeFile(explicitTheme, "header: \"#010203\"\n")
+
+	runTUI := func(input string, opts Options) string {
+		t.Helper()
+		var out bytes.Buffer
+		opts.Streams = Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out}
+		opts.WorkDir = ws
+		opts.Config = cliSurfaceTestConfig()
+		opts.ModelRef = "p1/m1"
+		opts.Mode = core.PermissionChat
+		opts.SkipSetupWizard = true
+		if err := New().Run(context.Background(), opts); err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		return out.String()
+	}
+
+	text := runTUI("/help\n/theme\n/quit\n", Options{
+		SkillPaths:   []string{explicitSkill},
+		PromptPaths:  []string{explicitPrompt},
+		ThemePaths:   []string{explicitTheme},
+		InitialTheme: "explicit-theme",
+	})
+	for _, want := range []string{"/skill:explicit", "/explicitprompt", "/skill:defaultskill", "/defaultprompt", "theme: explicit-theme"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("explicit resource output missing %q:\n%s", want, text)
+		}
+	}
+
+	text = runTUI("/help\n/theme\n/quit\n", Options{
+		SkillPaths:   []string{explicitSkill},
+		PromptPaths:  []string{explicitPrompt},
+		ThemePaths:   []string{explicitTheme},
+		NoSkills:     true,
+		NoPrompts:    true,
+		NoThemes:     true,
+		InitialTheme: "explicit-theme",
+	})
+	for _, want := range []string{"/skill:explicit", "/explicitprompt", "theme: explicit-theme", "explicit-theme"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no-discovery output missing %q:\n%s", want, text)
+		}
+	}
+	for _, unwanted := range []string{"/skill:defaultskill", "defaultprompt"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("--no-skills/--no-prompt-templates still discovered %q:\n%s", unwanted, text)
+		}
+	}
+	if strings.Contains(text, "userth") {
+		t.Errorf("--no-themes still listed user theme:\n%s", text)
 	}
 }
 
