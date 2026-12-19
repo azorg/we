@@ -27,6 +27,20 @@ type FileStore struct {
 func NewFileStore(dir string) *FileStore
     NewFileStore returns a store in dir (or DefaultDir when dir is empty).
 
+func (s *FileStore) Delete(_ context.Context, id string) error
+    Delete removes a session by ID.
+
+func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error
+    Export writes a session as JSONL to w (payload is exactly the session file
+    format).
+
+func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error)
+    Fork creates a copy of a session with a new ID and the given optional name.
+
+func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*Session, error)
+    Import reads a JSONL session from path and stores it, preserving its ID/cwd.
+    When the ID already exists, a new ID is assigned unless overwrite is true.
+
 func (s *FileStore) Latest(ctx context.Context, cwd string) (*Session, error)
     Latest returns the most recently updated session for cwd.
 
@@ -35,6 +49,9 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error)
 
 func (s *FileStore) Load(_ context.Context, id string) (*Session, error)
     Load reads a session by ID or path.
+
+func (s *FileStore) Rename(ctx context.Context, id, name string) (*Session, error)
+    Rename sets the human-readable name of a session.
 
 func (s *FileStore) Save(_ context.Context, sess *Session) error
     Save writes the session atomically.
@@ -55,6 +72,9 @@ type Header struct {
 	// Model is the last model used in the session.
 	Model string `json:"model,omitempty"`
 
+	// Name is an optional human-readable session name.
+	Name string `json:"name,omitempty"`
+
 	// Created is the creation timestamp (RFC3339Nano).
 	Created string `json:"created"`
 
@@ -65,16 +85,22 @@ type Header struct {
 
 type Info struct {
 	// ID is the session identifier.
-	ID string
+	ID string `json:"id"`
 
 	// Cwd is the session working directory.
-	Cwd string
+	Cwd string `json:"cwd"`
 
 	// Model is the last model used.
-	Model string
+	Model string `json:"model,omitempty"`
+
+	// Name is an optional human-readable session name.
+	Name string `json:"name,omitempty"`
+
+	// Messages is the number of stored messages.
+	Messages int `json:"messages"`
 
 	// Updated is the last update timestamp.
-	Updated time.Time
+	Updated time.Time `json:"updated"`
 }
     Info is lightweight session metadata for lists.
 

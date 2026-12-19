@@ -4,6 +4,18 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Релизные команды (WE-0014, план 0009): расширен `internal/session`
+  (Delete/Rename/Fork/Export/Import, Name/Messages в Info), добавлен CLI
+  `we session list|show|export|import|delete|fork|rename` (--json,
+  --session-dir, --overwrite, --name; экспорт 0600) и `we doctor`
+  (--json, --config, --session-dir, --probe-local/--probe-api, --strict;
+  конфиг/провайдеры/credential presence без значений/permissions/
+  redaction/sandbox/session-dir; ошибки без секретов). Help-спеки,
+  тесты lifecycle/doctor/probe/secret-leak PASS; `make check`/`make build`
+  PASS; коммит локальный (D-07/D-10).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Выполнены указания Автора: `CODING-STANDARD.md` перенесён в
   `doc/CODING-STANDARD.md` (ссылки/гейты обновлены); добавлены корневые
   `FEATURES.md`/`FEATURES.pdf` (оформление по образцу `ai-rnd`, краткий

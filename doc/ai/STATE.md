@@ -157,6 +157,10 @@
 - Остатки плана 0008: полное меню/все секции, `make confdocs-check`,
   PTY/снимки тем, i18n.
 
+- Релизные команды (`WE-0014`, план 0009): `we session`
+  list/show/export/import/delete/fork/rename; `we doctor` (безопасная
+  диагностика, JSON, probes, --strict); тесты PASS.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

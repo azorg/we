@@ -11,7 +11,7 @@
 [ ] WE-0006  Реализовать заявленные REQ-UX-001/AC-UX-001 и проверить в приёмке (D-09)
 [~] WE-0007  Первый вертикальный срез TUI по SPEC-T (нескромное повторение pi), D-16; сделано: raw/line TUI, /permissions /mode /full-access /redaction, подтверждения (план 0006); осталось: полный паритет SPEC-T, PTY, сессии/темы/hotkeys
 [~] WE-0008  Реализовать мульти-провайдерную конфигурацию/модели (≥4 API × ≥16 моделей), CLI+TUI мастер и выбор моделей субагентами (ADR-0008/D-20); сделано: config/API/CLI (план 0002); осталось: TUI-мастер (WE-0007) и субагенты
-```
+
 [~] WE-0010  Ограничение прав агента, guardrails (workspace/sudo/деструктивные/сеть/env), default chat, подтверждения once/session/project, единый `we permissions`, `--full-access/--yolo`; сделано: guard/perm/core/CLI (план 0004); осталось: ОС-песочница, TUI-подтверждения/permissions, managed policy, receipts
 [~] WE-0011  Маскирование/демаскирование чувствительных данных перед LLM по умолчанию (секреты/PII/абсолютные пути/теги); сделано: `internal/redact` + core/config + CLI `we redaction` + TUI `/redaction` (планы 0005/0006); осталось: `/preview-request`, потоковый декодинг, шифрованный vault
 [~] WE-0013  Полное управление конфигурацией из CLI/TUI («на лету»), go doc комментарии YAML, качественные Escape-темы TUI; сделано: config get/set/unset/theme, /theme /settings /reload, 13 тем + пользовательские YAML (план 0008); осталось: полное меню/все секции, confdocs-check, PTY/снимки, i18n

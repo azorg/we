@@ -26,6 +26,9 @@ type Header struct {
 	// Model is the last model used in the session.
 	Model string `json:"model,omitempty"`
 
+	// Name is an optional human-readable session name.
+	Name string `json:"name,omitempty"`
+
 	// Created is the creation timestamp (RFC3339Nano).
 	Created string `json:"created"`
 
@@ -45,16 +48,22 @@ type Session struct {
 // Info is lightweight session metadata for lists.
 type Info struct {
 	// ID is the session identifier.
-	ID string
+	ID string `json:"id"`
 
 	// Cwd is the session working directory.
-	Cwd string
+	Cwd string `json:"cwd"`
 
 	// Model is the last model used.
-	Model string
+	Model string `json:"model,omitempty"`
+
+	// Name is an optional human-readable session name.
+	Name string `json:"name,omitempty"`
+
+	// Messages is the number of stored messages.
+	Messages int `json:"messages"`
 
 	// Updated is the last update timestamp.
-	Updated time.Time
+	Updated time.Time `json:"updated"`
 }
 
 // Store is the session persistence component contract.

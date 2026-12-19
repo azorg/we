@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -184,7 +185,10 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error) {
 			continue
 		}
 		updated, _ := time.Parse(time.RFC3339Nano, sess.Header.Updated)
-		out = append(out, Info{ID: sess.Header.ID, Cwd: sess.Header.Cwd, Model: sess.Header.Model, Updated: updated})
+		out = append(out, Info{
+			ID: sess.Header.ID, Cwd: sess.Header.Cwd, Model: sess.Header.Model,
+			Name: sess.Header.Name, Messages: len(sess.Messages), Updated: updated,
+		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
 	return out, nil
@@ -192,6 +196,92 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error) {
 
 func (s *FileStore) path(id string) string {
 	return filepath.Join(s.Dir, id+".jsonl")
+}
+
+// Delete removes a session by ID.
+func (s *FileStore) Delete(_ context.Context, id string) error {
+	if strings.TrimSpace(id) == "" {
+		return errors.New("session: id is required")
+	}
+	if err := os.Remove(s.path(id)); err != nil {
+		return fmt.Errorf("session: delete: %w", err)
+	}
+	return nil
+}
+
+// Rename sets the human-readable name of a session.
+func (s *FileStore) Rename(ctx context.Context, id, name string) (*Session, error) {
+	sess, err := s.Load(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	sess.Header.Name = strings.TrimSpace(name)
+	if err := s.Save(ctx, sess); err != nil {
+		return nil, err
+	}
+	return sess, nil
+}
+
+// Fork creates a copy of a session with a new ID and the given optional name.
+func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error) {
+	sess, err := s.Load(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	fork := &Session{
+		Header: Header{
+			ID:      NewID(),
+			Cwd:     sess.Header.Cwd,
+			Model:   sess.Header.Model,
+			Name:    strings.TrimSpace(name),
+			Version: sessionVersion,
+		},
+		Messages: append([]llm.Message(nil), sess.Messages...),
+	}
+	if err := s.Save(ctx, fork); err != nil {
+		return nil, err
+	}
+	return fork, nil
+}
+
+// Export writes a session as JSONL to w (payload is exactly the session file format).
+func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error {
+	sess, err := s.Load(ctx, id)
+	if err != nil {
+		return err
+	}
+	if sess.Header.ID == "" {
+		sess.Header.ID = id
+	}
+	enc := json.NewEncoder(w)
+	if err := enc.Encode(sess.Header); err != nil {
+		return err
+	}
+	for _, msg := range sess.Messages {
+		if err := enc.Encode(msg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Import reads a JSONL session from path and stores it, preserving its ID/cwd.
+// When the ID already exists, a new ID is assigned unless overwrite is true.
+func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*Session, error) {
+	sess, err := s.Load(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	if sess.Header.ID == "" {
+		sess.Header.ID = NewID()
+	}
+	if _, statErr := os.Stat(s.path(sess.Header.ID)); statErr == nil && !overwrite {
+		sess.Header.ID = NewID()
+	}
+	if err := s.Save(ctx, sess); err != nil {
+		return nil, err
+	}
+	return sess, nil
 }
 
 // EOF: "store.go"

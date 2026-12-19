@@ -20,9 +20,14 @@ can share it.
 - [func NewID](#NewID)
 - [type FileStore](#FileStore)
   - [func NewFileStore](#NewFileStore)
+  - [func (*FileStore) Delete](#FileStore.Delete)
+  - [func (*FileStore) Export](#FileStore.Export)
+  - [func (*FileStore) Fork](#FileStore.Fork)
+  - [func (*FileStore) Import](#FileStore.Import)
   - [func (*FileStore) Latest](#FileStore.Latest)
   - [func (*FileStore) List](#FileStore.List)
   - [func (*FileStore) Load](#FileStore.Load)
+  - [func (*FileStore) Rename](#FileStore.Rename)
   - [func (*FileStore) Save](#FileStore.Save)
 - [type Header](#Header)
 - [type Info](#Info)
@@ -30,7 +35,7 @@ can share it.
 - [type Store](#Store)
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<store.go#L34-L43>)
+## func [DefaultDir](<store.go#L35-L44>)
 
 DefaultDir returns the session directory (WE_SESSION_DIR or ~/.we/sessions).
 
@@ -39,7 +44,7 @@ func DefaultDir() string
 ```
 
 <a name="NewID"></a>
-## func [NewID](<store.go#L25-L31>)
+## func [NewID](<store.go#L26-L32>)
 
 NewID returns a unique session identifier.
 
@@ -48,7 +53,7 @@ func NewID() string
 ```
 
 <a name="FileStore"></a>
-## type [FileStore](<store.go#L46-L49>)
+## type [FileStore](<store.go#L47-L50>)
 
 FileStore stores one JSONL file per session.
 
@@ -60,7 +65,7 @@ type FileStore struct {
 ```
 
 <a name="NewFileStore"></a>
-### func [NewFileStore](<store.go#L52-L57>)
+### func [NewFileStore](<store.go#L53-L58>)
 
 NewFileStore returns a store in dir (or DefaultDir when dir is empty).
 
@@ -68,8 +73,45 @@ NewFileStore returns a store in dir (or DefaultDir when dir is empty).
 func NewFileStore(dir string) *FileStore
 ```
 
+<a name="FileStore.Delete"></a>
+### func (*FileStore) [Delete](<store.go#L202-L210>)
+
+Delete removes a session by ID.
+
+```go
+func (s *FileStore) Delete(_ context.Context, id string) error
+```
+
+<a name="FileStore.Export"></a>
+### func (*FileStore) [Export](<store.go#L248-L266>)
+
+Export writes a session as JSONL to w (payload is exactly the session file format).
+
+```go
+func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error
+```
+
+<a name="FileStore.Fork"></a>
+### func (*FileStore) [Fork](<store.go#L226-L245>)
+
+Fork creates a copy of a session with a new ID and the given optional name.
+
+```go
+func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error)
+```
+
+<a name="FileStore.Import"></a>
+### func (*FileStore) [Import](<store.go#L270-L285>)
+
+Import reads a JSONL session from path and stores it, preserving its ID/cwd.
+When the ID already exists, a new ID is assigned unless overwrite is true.
+
+```go
+func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*Session, error)
+```
+
 <a name="FileStore.Latest"></a>
-### func (*FileStore) [Latest](<store.go#L145-L165>)
+### func (*FileStore) [Latest](<store.go#L146-L166>)
 
 Latest returns the most recently updated session for cwd.
 
@@ -78,7 +120,7 @@ func (s *FileStore) Latest(ctx context.Context, cwd string) (*Session, error)
 ```
 
 <a name="FileStore.List"></a>
-### func (*FileStore) [List](<store.go#L168-L191>)
+### func (*FileStore) [List](<store.go#L169-L195>)
 
 List returns sessions sorted by Updated descending.
 
@@ -87,7 +129,7 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error)
 ```
 
 <a name="FileStore.Load"></a>
-### func (*FileStore) [Load](<store.go#L100-L142>)
+### func (*FileStore) [Load](<store.go#L101-L143>)
 
 Load reads a session by ID or path.
 
@@ -95,8 +137,17 @@ Load reads a session by ID or path.
 func (s *FileStore) Load(_ context.Context, id string) (*Session, error)
 ```
 
+<a name="FileStore.Rename"></a>
+### func (*FileStore) [Rename](<store.go#L213-L223>)
+
+Rename sets the human-readable name of a session.
+
+```go
+func (s *FileStore) Rename(ctx context.Context, id, name string) (*Session, error)
+```
+
 <a name="FileStore.Save"></a>
-### func (*FileStore) [Save](<store.go#L60-L97>)
+### func (*FileStore) [Save](<store.go#L61-L98>)
 
 Save writes the session atomically.
 
@@ -105,7 +156,7 @@ func (s *FileStore) Save(_ context.Context, sess *Session) error
 ```
 
 <a name="Header"></a>
-## type [Header](<interface.go#L13-L34>)
+## type [Header](<interface.go#L13-L37>)
 
 Header is stored as the first JSONL line of a session file.
 
@@ -126,6 +177,9 @@ type Header struct {
 	// Model is the last model used in the session.
 	Model string `json:"model,omitempty"`
 
+	// Name is an optional human-readable session name.
+	Name string `json:"name,omitempty"`
+
 	// Created is the creation timestamp (RFC3339Nano).
 	Created string `json:"created"`
 
@@ -135,28 +189,34 @@ type Header struct {
 ```
 
 <a name="Info"></a>
-## type [Info](<interface.go#L46-L58>)
+## type [Info](<interface.go#L49-L67>)
 
 Info is lightweight session metadata for lists.
 
 ```go
 type Info struct {
 	// ID is the session identifier.
-	ID string
+	ID string `json:"id"`
 
 	// Cwd is the session working directory.
-	Cwd string
+	Cwd string `json:"cwd"`
 
 	// Model is the last model used.
-	Model string
+	Model string `json:"model,omitempty"`
+
+	// Name is an optional human-readable session name.
+	Name string `json:"name,omitempty"`
+
+	// Messages is the number of stored messages.
+	Messages int `json:"messages"`
 
 	// Updated is the last update timestamp.
-	Updated time.Time
+	Updated time.Time `json:"updated"`
 }
 ```
 
 <a name="Session"></a>
-## type [Session](<interface.go#L37-L43>)
+## type [Session](<interface.go#L40-L46>)
 
 Session is one stored conversation.
 
@@ -171,7 +231,7 @@ type Session struct {
 ```
 
 <a name="Store"></a>
-## type [Store](<interface.go#L61-L73>)
+## type [Store](<interface.go#L70-L82>)
 
 Store is the session persistence component contract.
 

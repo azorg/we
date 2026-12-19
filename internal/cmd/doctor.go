@@ -1,0 +1,230 @@
+// File: "doctor.go"
+
+package cmd
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"runtime"
+	"strings"
+	"time"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/session"
+	"github.com/azorg/we/version"
+)
+
+type doctorApp struct{}
+
+func (doctorApp) Name() string { return "doctor" }
+func (doctorApp) Description() string {
+	return "diagnose configuration, providers, permissions and paths"
+}
+
+type doctorProvider struct {
+	Name       string `json:"name"`
+	API        string `json:"api"`
+	BaseURL    string `json:"base-url,omitempty"`
+	Models     int    `json:"models"`
+	Credential bool   `json:"credential"`
+	Probe      string `json:"probe,omitempty"`
+	ProbeOK    *bool  `json:"probe-ok,omitempty"`
+}
+
+type doctorReport struct {
+	OK          bool             `json:"ok"`
+	Version     string           `json:"version"`
+	Platform    string           `json:"platform"`
+	ConfigPath  string           `json:"config-path,omitempty"`
+	AgentDir    string           `json:"agent-dir"`
+	Mode        string           `json:"permission-mode"`
+	Theme       string           `json:"theme"`
+	Providers   []doctorProvider `json:"providers"`
+	Permissions struct {
+		Path  string `json:"path"`
+		Rules int    `json:"rules"`
+		Mode  string `json:"mode"`
+	} `json:"permissions"`
+	Redaction struct {
+		Enabled   bool `json:"enabled"`
+		Entities  int  `json:"entities"`
+		Allowlist int  `json:"allowlist"`
+		Tags      int  `json:"tags"`
+	} `json:"redaction"`
+	SessionDir string   `json:"session-dir"`
+	Sandbox    string   `json:"sandbox"`
+	Warnings   []string `json:"warnings,omitempty"`
+}
+
+func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "doctor", args); handled {
+		return code
+	}
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var cfgPath, sessionDirFlag string
+	var asJSON, probeLocal, probeAPI, strict bool
+	fs.StringVar(&cfgPath, "config", "", "config file path")
+	fs.StringVar(&sessionDirFlag, "session-dir", "", "session storage directory override")
+	fs.BoolVar(&asJSON, "json", false, "print JSON")
+	fs.BoolVar(&probeLocal, "probe-local", false, "probe local provider endpoints")
+	fs.BoolVar(&probeAPI, "probe-api", false, "probe configured API endpoints (no credentials sent)")
+	fs.BoolVar(&strict, "strict", false, "exit 1 when warnings are present")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we doctor: %v\n", err)
+		return 2
+	}
+	cfg, err := config.Load(cfgPath)
+	if err != nil {
+		if asJSON {
+			_ = writeJSON(streams, map[string]any{"ok": false, "error": err.Error()})
+		}
+		fmt.Fprintf(streams.Stderr, "we doctor: %v\n", err)
+		return 1
+	}
+	rep := doctorReport{
+		OK:         true,
+		Version:    version.BuildInfo(),
+		Platform:   runtime.GOOS + "/" + runtime.GOARCH,
+		AgentDir:   config.DefaultDir(),
+		Mode:       cfg.PermissionMode,
+		Theme:      cfg.Theme,
+		SessionDir: cfg.SessionDir,
+		Sandbox:    "none (application guardrails only)",
+	}
+	if cfgPath != "" {
+		rep.ConfigPath = cfgPath
+	} else if found := config.Find(config.DefaultDir()); found != "" {
+		rep.ConfigPath = found
+	} else {
+		rep.Warnings = append(rep.Warnings, "no configuration file (zero-config defaults in use)")
+	}
+	if strings.TrimSpace(rep.SessionDir) == "" {
+		rep.SessionDir = session.DefaultDir()
+	}
+	if sessionDirFlag != "" {
+		rep.SessionDir = sessionDirFlag
+	}
+	// Providers and credential presence (never values).
+	for _, row := range cfg.ListProviders() {
+		dp := doctorProvider{Name: row.Name, API: row.API, BaseURL: row.BaseURL, Models: len(row.Models)}
+		model := "probe-model"
+		if len(row.Models) > 0 {
+			model = row.Models[0]
+		}
+		if resolved, err := cfg.Resolve(row.Name + "/" + model); err == nil {
+			if key, err := config.ResolveAPIKey(resolved, config.DefaultDir()); err == nil && key != "" {
+				dp.Credential = true
+			}
+			if probeAPI || (probeLocal && isLocalURL(row.BaseURL)) {
+				ok, status := probeEndpoint(ctx, row.BaseURL)
+				dp.Probe = status
+				dp.ProbeOK = &ok
+				if !ok {
+					rep.Warnings = append(rep.Warnings, fmt.Sprintf("provider %s probe failed: %s", row.Name, status))
+				}
+			}
+		}
+		if !dp.Credential && (row.API == "anthropic-messages" || row.API == "google-generative-ai") {
+			rep.Warnings = append(rep.Warnings, fmt.Sprintf("provider %s has no credential configured", row.Name))
+		}
+		rep.Providers = append(rep.Providers, dp)
+	}
+	// Permissions store/effective workspace.
+	wd, _ := os.Getwd()
+	permSvc, permErr := perm.NewService(config.DefaultDir(), wd)
+	if permErr == nil {
+		rep.Permissions.Path = perm.StorePath(config.DefaultDir())
+		rep.Permissions.Mode = string(rep.Mode)
+		if entries, err := permSvc.List(); err == nil {
+			rep.Permissions.Rules = len(entries)
+		}
+	}
+	// Redaction.
+	rep.Redaction.Enabled = cfg.Redaction.Enabled
+	rep.Redaction.Entities = len(cfg.Redaction.Entities)
+	rep.Redaction.Allowlist = len(cfg.Redaction.Allowlist)
+	rep.Redaction.Tags = len(cfg.Redaction.Tags)
+	if !cfg.Redaction.Enabled {
+		rep.Warnings = append(rep.Warnings, "redaction is disabled; sensitive data may be sent to LLM providers")
+	}
+	if len(rep.Warnings) > 0 {
+		rep.OK = true // diagnostics succeeded; warnings are not failures
+	}
+	if asJSON {
+		code := writeJSON(streams, rep)
+		if code == 0 && strict && len(rep.Warnings) > 0 {
+			return 1
+		}
+		return code
+	}
+	fmt.Fprintf(streams.Stdout, "we %s\n", rep.Version)
+	fmt.Fprintf(streams.Stdout, "platform: %s\n", rep.Platform)
+	if rep.ConfigPath != "" {
+		fmt.Fprintf(streams.Stdout, "config: %s\n", rep.ConfigPath)
+	} else {
+		fmt.Fprintln(streams.Stdout, "config: none (zero-config defaults)")
+	}
+	fmt.Fprintf(streams.Stdout, "agent-dir: %s\n", rep.AgentDir)
+	fmt.Fprintf(streams.Stdout, "permission-mode: %s\n", rep.Mode)
+	fmt.Fprintf(streams.Stdout, "theme: %s\n", rep.Theme)
+	fmt.Fprintf(streams.Stdout, "session-dir: %s\n", rep.SessionDir)
+	fmt.Fprintf(streams.Stdout, "redaction: enabled=%v entities=%d allowlist=%d tags=%d\n",
+		rep.Redaction.Enabled, rep.Redaction.Entities, rep.Redaction.Allowlist, rep.Redaction.Tags)
+	fmt.Fprintf(streams.Stdout, "permissions: path=%s rules=%d\n", rep.Permissions.Path, rep.Permissions.Rules)
+	fmt.Fprintf(streams.Stdout, "sandbox: %s\n", rep.Sandbox)
+	fmt.Fprintln(streams.Stdout, "providers:")
+	for _, p := range rep.Providers {
+		probe := ""
+		if p.ProbeOK != nil {
+			probe = fmt.Sprintf(" probe=%v(%s)", *p.ProbeOK, p.Probe)
+		}
+		fmt.Fprintf(streams.Stdout, "  %s api=%s base-url=%s models=%d credential=%v%s\n",
+			p.Name, p.API, p.BaseURL, p.Models, p.Credential, probe)
+	}
+	for _, w := range rep.Warnings {
+		fmt.Fprintf(streams.Stderr, "warning: %s\n", w)
+	}
+	if strict && len(rep.Warnings) > 0 {
+		return 1
+	}
+	return 0
+}
+
+func isLocalURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	host := strings.ToLower(u.Hostname())
+	return host == "localhost" || host == "127.0.0.1" || host == "::1"
+}
+
+func probeEndpoint(ctx context.Context, base string) (bool, string) {
+	if strings.TrimSpace(base) == "" {
+		return false, "empty base-url"
+	}
+	pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(pctx, http.MethodGet, base, nil)
+	if err != nil {
+		return false, "invalid url"
+	}
+	resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req)
+	if err != nil {
+		return false, "unreachable"
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 500 {
+		return false, fmt.Sprintf("HTTP %d", resp.StatusCode)
+	}
+	return true, fmt.Sprintf("HTTP %d", resp.StatusCode)
+}
+
+// EOF: "doctor.go"
