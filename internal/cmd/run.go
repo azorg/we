@@ -39,7 +39,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var provider, model, baseURL, apiKey, mode, permission string
+	var provider, model, baseURL, apiKey, mode, permission, systemPrompt string
+	var appendPrompts stringListFlag
 	var sessionDir, sessionID string
 	var auto, fullAccess, yolo, continueSession, noSession, noMCP, noContextFiles bool
 	var maxTokens, maxSteps int
@@ -49,6 +50,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&baseURL, "base-url", "", "provider API base URL override")
 	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer OPENCODE_API_KEY)")
 	fs.StringVar(&mode, "mode", "text", "output mode: text, json (JSONL events), rpc (JSONL stdin/stdout)")
+	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
+	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
@@ -82,6 +85,16 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	cfg, err := config.Load("")
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 1
+	}
+	systemText, err := loadPromptFlag(systemPrompt)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: system-prompt: %v\n", err)
+		return 1
+	}
+	appendText, err := joinAppendPrompts(appendPrompts)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: append-system-prompt: %v\n", err)
 		return 1
 	}
 	ref, err := resolveRunRef(cfg, provider, model)
@@ -244,7 +257,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
-			noSession: noSession, noContext: noContext, history: rpcHistory,
+			noSession: noSession, noContext: noContext, systemPrompt: systemText,
+			appendSystem: appendText, history: rpcHistory,
 		}
 		return rs.run()
 	}
@@ -273,19 +287,21 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
 	}
 	res, err := core.Run(sigCtx, core.Options{
-		WorkDir:        workDir,
-		Model:          resolved.Model,
-		MaxTokens:      maxTokens,
-		MaxSteps:       maxSteps,
-		Mode:           permMode,
-		Registry:       registry,
-		Client:         client,
-		History:        history,
-		Permissions:    permSvc,
-		Redaction:      redaction,
-		Subagents:      subagents,
-		NoContextFiles: noContext,
-		OnEvent:        onEvent,
+		WorkDir:            workDir,
+		Model:              resolved.Model,
+		MaxTokens:          maxTokens,
+		MaxSteps:           maxSteps,
+		Mode:               permMode,
+		Registry:           registry,
+		Client:             client,
+		History:            history,
+		Permissions:        permSvc,
+		Redaction:          redaction,
+		SystemPrompt:       systemText,
+		AppendSystemPrompt: appendText,
+		Subagents:          subagents,
+		NoContextFiles:     noContext,
+		OnEvent:            onEvent,
 	}, prompt)
 	if err != nil {
 		if jsonOut != nil {

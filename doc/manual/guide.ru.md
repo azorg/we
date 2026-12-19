@@ -58,6 +58,7 @@ we run --model local/llama3.1 --auto "приведи код в порядок"  
 we run -c "продолжи последнюю сессию"
 we run --no-session "разовый вопрос"
 we run @README.md "кратко опиши файл"  # @file и stdin как источник промпта
+we run --system-prompt prompt.txt --append-system-prompt "Be concise" "вопрос"
 we run --no-context-files "вопрос"  # не читать AGENTS.md/CLAUDE.md проекта
 we run --mode json "дай JSONL-события"  # машиночитаемый вывод (stdout — только JSONL)
 # RPC: JSONL-команды initialize/prompt/abort/shutdown на stdin, ответы/события на stdout

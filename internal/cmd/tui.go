@@ -35,12 +35,15 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var modelRef, permission, sessionDir string
+	var modelRef, permission, sessionDir, systemPrompt string
+	var appendPrompts stringListFlag
 	var noMCP, noContextFiles, noSession bool
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
+	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
+	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default: config session-dir or ~/.we/sessions)")
 	fs.BoolVar(&noSession, "no-session", false, "disable local session persistence in the TUI")
 	if err := parseInterspersed(fs, args); err != nil {
@@ -78,6 +81,16 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: permissions: %v\n", err)
+		return 1
+	}
+	systemText, err := loadPromptFlag(systemPrompt)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: system-prompt: %v\n", err)
+		return 1
+	}
+	appendText, err := joinAppendPrompts(appendPrompts)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: append-system-prompt: %v\n", err)
 		return 1
 	}
 	roles := loadAgentRoles(workDir)
@@ -126,20 +139,22 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			maxTokens = resolved.MaxTokens
 		}
 		return core.Run(ctx, core.Options{
-			WorkDir:        workDir,
-			Model:          resolved.Model,
-			MaxTokens:      maxTokens,
-			MaxSteps:       cfg.MaxSteps,
-			Mode:           mode,
-			Registry:       registry,
-			Client:         client,
-			History:        history,
-			Permissions:    permSvc,
-			Approver:       approver,
-			Redaction:      engine,
-			Subagents:      makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext),
-			NoContextFiles: noContext,
-			OnEvent:        onEvent,
+			WorkDir:            workDir,
+			Model:              resolved.Model,
+			MaxTokens:          maxTokens,
+			MaxSteps:           cfg.MaxSteps,
+			Mode:               mode,
+			Registry:           registry,
+			Client:             client,
+			History:            history,
+			Permissions:        permSvc,
+			Approver:           approver,
+			Redaction:          engine,
+			SystemPrompt:       systemText,
+			AppendSystemPrompt: appendText,
+			Subagents:          makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext),
+			NoContextFiles:     noContext,
+			OnEvent:            onEvent,
 		}, prompt)
 	}
 	if sessionDir == "" {

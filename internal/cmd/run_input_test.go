@@ -60,4 +60,43 @@ func TestRunAtFilesAndStdinPrompt(t *testing.T) {
 	}
 }
 
+func TestRunSystemPromptFlags(t *testing.T) {
+	var systems []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req llm.Request
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		systems = append(systems, req.System)
+		_, _ = w.Write([]byte(`{"id":"m","type":"message","role":"assistant","content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	ws := t.TempDir()
+	old, _ := os.Getwd()
+	_ = os.Chdir(ws)
+	defer os.Chdir(old)
+	if err := os.WriteFile(filepath.Join(ws, "append.txt"), []byte("APPEND-FROM-FILE\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "system.txt"), []byte("BASE-FROM-FILE\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session",
+		"--system-prompt", "system.txt", "--append-system-prompt", "APP1", "--append-system-prompt", "append.txt", "hi")
+	if code != 0 || strings.TrimSpace(out) != "ok" {
+		t.Fatalf("run system flags: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if len(systems) != 1 {
+		t.Fatalf("requests = %d", len(systems))
+	}
+	sys := systems[0]
+	for _, want := range []string{"BASE-FROM-FILE", "APP1", "APPEND-FROM-FILE"} {
+		if !strings.Contains(sys, want) {
+			t.Errorf("system prompt missing %q: %q", want, sys)
+		}
+	}
+	if strings.Contains(sys, "You are we") {
+		t.Errorf("override system prompt still contains default: %q", sys)
+	}
+}
+
 // EOF: "run_input_test.go"

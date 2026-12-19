@@ -57,6 +57,7 @@ we run --model local/llama3.1 --auto "clean up the code"  # --auto = full-access
 we run -c "continue the previous session"
 we run --no-session "one-off question"
 we run @README.md "summarize this file"  # @file and stdin prompt input
+we run --system-prompt prompt.txt --append-system-prompt "Be concise" "question"
 we run --no-context-files "question"  # skip project AGENTS.md/CLAUDE.md files
 we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on stdout)
 # RPC: JSONL initialize/prompt/abort/shutdown commands on stdin, responses/events on stdout

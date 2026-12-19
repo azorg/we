@@ -128,6 +128,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "no-session", Type: "bool", Desc: "do not load or save a session"},
 				{Name: "no-mcp", Type: "bool", Desc: "do not start configured MCP servers"},
 				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files"},
+				{Name: "system-prompt", Type: "string", Desc: "system prompt text or file path (overrides default)"},
+				{Name: "append-system-prompt", Type: "string", Desc: "append text or file path to the system prompt (repeatable)"},
 				{Name: "max-tokens", Type: "int", Default: "config/default", Desc: "maximum tokens per model response"},
 				{Name: "max-steps", Type: "int", Default: "config/default", Desc: "maximum tool/model steps"},
 			},
@@ -361,6 +363,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files"},
 				{Name: "session-dir", Type: "string", Desc: "session storage directory (default: config or ~/.we/sessions)"},
 				{Name: "no-session", Type: "bool", Desc: "disable local session persistence in the TUI"},
+				{Name: "system-prompt", Type: "string", Desc: "system prompt text or file path (overrides default)"},
+				{Name: "append-system-prompt", Type: "string", Desc: "append text or file path to the system prompt (repeatable)"},
 			},
 			Examples: []string{
 				`we tui`,

@@ -4,6 +4,13 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- `--system-prompt`/`--append-system-prompt` (WE-0041, план 0037):
+  `core.Options.AppendSystemPrompt`, file-or-text резолвер и повторяемый
+  флаг в `run`/`rpc`/`tui`; справка/руководства RU/EN; тест
+  `TestRunSystemPromptFlags`; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - `@files`/stdin в `we run` (WE-0040, план 0036): раскрытие существующих
   `@path` файлов с лимитами, чтение промпта из не-TTY stdin, отсутствующие
   `@...` остаются литералом; тесты unit/integration; справка/руководства

@@ -267,6 +267,8 @@
 
 - `we run @files` и stdin-промпт (план 0036).
 
+- `--system-prompt`/`--append-system-prompt` (план 0037).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

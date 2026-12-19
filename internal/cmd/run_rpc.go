@@ -23,24 +23,26 @@ import (
 // `we run --mode rpc`. Commands arrive on stdin; responses and prompt events
 // are written to stdout as JSONL with request correlation via `id`.
 type rpcSession struct {
-	ctx         context.Context
-	streams     IO
-	out         *jsonEventWriter
-	model       string
-	modelRef    string
-	workDir     string
-	maxTokens   int
-	maxSteps    int
-	mode        core.PermissionMode
-	client      core.MessagesClient
-	registry    *tools.Registry
-	permissions *perm.Service
-	redaction   *redact.Engine
-	subagents   core.SubagentRunner
-	sess        *session.Session
-	store       session.Store
-	noSession   bool
-	noContext   bool
+	ctx          context.Context
+	streams      IO
+	out          *jsonEventWriter
+	model        string
+	modelRef     string
+	workDir      string
+	maxTokens    int
+	maxSteps     int
+	mode         core.PermissionMode
+	client       core.MessagesClient
+	registry     *tools.Registry
+	permissions  *perm.Service
+	redaction    *redact.Engine
+	subagents    core.SubagentRunner
+	sess         *session.Session
+	store        session.Store
+	noSession    bool
+	noContext    bool
+	systemPrompt string
+	appendSystem string
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -166,19 +168,21 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			s.out.eventFor(ev, reqID)
 		}
 		res, err := core.Run(ctx, core.Options{
-			WorkDir:        s.workDir,
-			Model:          s.model,
-			MaxTokens:      s.maxTokens,
-			MaxSteps:       s.maxSteps,
-			Mode:           s.mode,
-			Registry:       s.registry,
-			Client:         s.client,
-			History:        history,
-			Permissions:    s.permissions,
-			Redaction:      s.redaction,
-			Subagents:      s.subagents,
-			NoContextFiles: s.noContext,
-			OnEvent:        onEvent,
+			WorkDir:            s.workDir,
+			Model:              s.model,
+			MaxTokens:          s.maxTokens,
+			MaxSteps:           s.maxSteps,
+			Mode:               s.mode,
+			Registry:           s.registry,
+			Client:             s.client,
+			History:            history,
+			Permissions:        s.permissions,
+			Redaction:          s.redaction,
+			SystemPrompt:       s.systemPrompt,
+			AppendSystemPrompt: s.appendSystem,
+			Subagents:          s.subagents,
+			NoContextFiles:     s.noContext,
+			OnEvent:            onEvent,
 		}, prompt)
 		if err != nil {
 			code := "prompt_failed"

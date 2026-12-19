@@ -71,6 +71,9 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	if system == "" {
 		system = buildSystemPrompt(workDir, opts.NoContextFiles)
 	}
+	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
+		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
+	}
 	toolDefs := toolDefinitions(reg, opts.Subagents != nil)
 	messages := make([]llm.Message, 0, len(opts.History)+1)
 	for _, msg := range opts.History {
