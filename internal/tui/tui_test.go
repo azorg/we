@@ -192,6 +192,38 @@ func TestRawRenderShowsCursorAtEditor(t *testing.T) {
 	}
 }
 
+func TestRenderRawAdaptsToResize(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"line1", "line2"}}
+	s.renderRawAt(f, []rune("abcd"), 80, 24)
+	small, _ := os.ReadFile(f.Name())
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.renderRawAt(f, []rune("abcd"), 120, 40)
+	large, _ := os.ReadFile(f.Name())
+	smallS, largeS := string(small), string(large)
+	// 24 rows: editor row = 23; 40 rows: editor row = 39.
+	if !strings.Contains(smallS, "\x1b[23;7H") || !strings.Contains(smallS, "\x1b[?25h") {
+		t.Errorf("80x24 render cursor missing: %q", smallS)
+	}
+	if !strings.Contains(largeS, "\x1b[39;7H") || !strings.Contains(largeS, "\x1b[?25h") {
+		t.Errorf("120x40 render did not adapt cursor row: %q", largeS)
+	}
+	if strings.Count(smallS, "─") != 80 || strings.Count(largeS, "─") != 120 {
+		t.Errorf("separator width did not adapt: 80x24=%d 120x40=%d", strings.Count(smallS, "─"), strings.Count(largeS, "─"))
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

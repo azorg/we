@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/azorg/we/internal/config"
@@ -589,12 +590,28 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	defer func() { _, _ = out.WriteString("\x1b[?25h\x1b[?1049l") }()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawReader = bufio.NewReader(in)
+	resizeCh, stopResize := notifyResize()
+	defer stopResize()
 	var input []rune
 	s.renderRaw(out, input)
 	for !s.exited {
-		b, err := s.rawReader.ReadByte()
+		select {
+		case <-resizeCh:
+			s.renderRaw(out, input)
+			continue
+		default:
+		}
+		b, ok, err := readInputByte(s.rawReader, in.Fd(), 150*time.Millisecond)
 		if err != nil {
 			return nil
+		}
+		if !ok {
+			select {
+			case <-resizeCh:
+				s.renderRaw(out, input)
+			default:
+			}
+			continue
 		}
 		switch b {
 		case 3: // Ctrl+C
@@ -661,6 +678,10 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 
 func (s *session) renderRaw(out *os.File, input []rune) {
 	cols, rows := termSize(out)
+	s.renderRawAt(out, input, cols, rows)
+}
+
+func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if cols < 20 {
 		cols = 20
 	}

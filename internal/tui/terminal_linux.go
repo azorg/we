@@ -5,8 +5,11 @@
 package tui
 
 import (
+	"bufio"
 	"os"
+	"os/signal"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -40,6 +43,36 @@ func makeRaw(f *os.File) (func(), error) {
 	return func() {
 		_, _, _ = syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&old)), 0, 0, 0)
 	}, nil
+}
+
+// readInputByte waits up to timeout for one input byte; ok=false means timeout.
+func readInputByte(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte, bool, error) {
+	if in.Buffered() > 0 {
+		b, err := in.ReadByte()
+		return b, err == nil, err
+	}
+	var rfds syscall.FdSet
+	rfds.Bits[fd/64] |= 1 << (uint(fd) % 64)
+	tv := syscall.NsecToTimeval(timeout.Nanoseconds())
+	n, err := syscall.Select(int(fd)+1, &rfds, nil, nil, &tv)
+	if err != nil {
+		if err == syscall.EINTR {
+			return 0, false, nil
+		}
+		return 0, false, err
+	}
+	if n == 0 {
+		return 0, false, nil
+	}
+	b, err := in.ReadByte()
+	return b, err == nil, err
+}
+
+// notifyResize delivers SIGWINCH notifications for terminal redraws.
+func notifyResize() (<-chan os.Signal, func()) {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, syscall.SIGWINCH)
+	return ch, func() { signal.Stop(ch) }
 }
 
 // termSize returns terminal width/height with safe defaults.
