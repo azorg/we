@@ -33,6 +33,9 @@ func Main(args []string, streams IO) int {
 		rest = args[1:]
 	}
 	if len(rest) == 0 {
+		if started, code := maybeStartTUI(context.Background(), streams); started {
+			return code
+		}
 		printTopHelp(streams.Stdout, "full")
 		return 0
 	}
@@ -125,6 +128,7 @@ func builtinApplets() map[string]App {
 		"models":      modelsApp{},
 		"permissions": permissionsApp{},
 		"redaction":   redactionApp{},
+		"tui":         tuiApp{},
 		"auth":        authApp{},
 	}
 }

@@ -337,6 +337,21 @@ func helpSpecs() map[string]helpSpec {
 				`we redaction on`,
 			},
 		},
+		"tui": {
+			Usage:       "we tui [flags]",
+			Summary:     "Start the interactive terminal UI",
+			Description: "Opens the interactive TUI with transcript, editor and footer. Supports slash commands for help, permissions, mode, full-access, model and redaction; falls back to line mode when stdin/stdout is not a TTY. Running we with no arguments on a TTY also starts the TUI.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "model", Type: "string", Desc: "model reference provider/model[:thinking]"},
+				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask, accept-edits, full-access"},
+			},
+			Examples: []string{
+				`we tui`,
+				`we tui --permission-mode full-access`,
+				`we tui --model local/llama3.1`,
+			},
+		},
 		"permissions": {
 			Usage:       "we permissions <list|allow|deny|revoke|reset|mode> [options]",
 			Summary:     "View and manage permission rules and the default mode",

@@ -4,6 +4,23 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Первый вертикальный срез TUI (`WE-0007`, план 0006): `internal/tui`
+  (raw-режим на stdlib/Linux termios без новых зависимостей + line-режим
+  для не-TTY/тестов), заголовок/транскрипт/редактор/футер, slash-команды
+  `/help`, `/quit`, `/mode`, `/full-access`, `/model`, `/permissions
+  list|allow|deny|revoke|reset|mode` (тот же `perm.Service`), `/redaction
+  status|on|off|preview`; `tuiApprover` (once/session/project/deny);
+  applet `we tui`, no-args на TTY запускает TUI, executor использует
+  `core.Run` с правами/redaction/approver. Добавлен CLI `we redaction
+  status|preview|on|off`. Тесты `internal/tui`/`cmd` PASS, `make check`
+  PASS; коммит локальный (D-07/D-10).
+- Телеметрия подтверждена как отсутствующая полностью (`I-13`,
+  `REQ-SEC-025`); маскирование чувствительных данных default-on (`I-20`,
+  `D-25`, ADR-0010); права default-chat и единый механизм (`I-19`,
+  `D-23`/`D-24`, ADR-0009).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Безопасность и права (`D-23`/`D-24`, ADR-0009, research 0003, планы
   0004/0005): верхнеуровневая идея `I-19` в `IDEA.md`; `SPEC-F` расширена
   моделью угроз и `REQ-SEC-030..043` (workspace/symlink, su/sudo/

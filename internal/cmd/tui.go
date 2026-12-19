@@ -1,0 +1,149 @@
+// File: "tui.go"
+
+package cmd
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/tui"
+)
+
+// tuiApp implements the `we tui` (and no-args on a TTY) interactive UI.
+type tuiApp struct{}
+
+// Name implements App.
+func (tuiApp) Name() string { return "tui" }
+
+// Description implements App.
+func (tuiApp) Description() string { return "start the interactive terminal UI" }
+
+// Run implements App.
+func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "tui", args); handled {
+		return code
+	}
+	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var modelRef, permission string
+	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
+	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 1
+	}
+	if modelRef == "" {
+		modelRef = cfg.DefaultModel
+	}
+	if _, err := cfg.Resolve(modelRef); err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	if permission == "" {
+		permission = cfg.PermissionMode
+	}
+	mode := core.PermissionChat
+	switch core.PermissionMode(permission) {
+	case core.PermissionChat, core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
+		mode = core.PermissionMode(permission)
+	default:
+		fmt.Fprintf(streams.Stderr, "we tui: invalid --permission-mode %q (chat|ask|accept-edits|full-access)\n", permission)
+		return 2
+	}
+	workDir, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: determine working directory: %v\n", err)
+		return 1
+	}
+	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: permissions: %v\n", err)
+		return 1
+	}
+	engine := redact.New(redact.Options{
+		Enabled:   cfg.Redaction.Enabled,
+		Entities:  cfg.Redaction.Entities,
+		Allowlist: cfg.Redaction.Allowlist,
+		Tags:      cfg.Redaction.Tags,
+	})
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver) (core.Result, error) {
+		resolved, err := cfg.Resolve(ref)
+		if err != nil {
+			return core.Result{}, err
+		}
+		key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+		if err != nil {
+			return core.Result{}, err
+		}
+		if key == "" && llm.APIRequiresKey(resolved.API) {
+			return core.Result{}, fmt.Errorf("missing API key (set %s or use we auth set)", resolved.APIKeyEnv)
+		}
+		client, err := llm.NewClient(llm.ProviderSpec{
+			API:     resolved.API,
+			BaseURL: resolved.BaseURL,
+			APIKey:  key,
+			Headers: resolved.Headers,
+		}, resolved.Model)
+		if err != nil {
+			return core.Result{}, err
+		}
+		maxTokens := cfg.MaxTokens
+		if resolved.MaxTokens > 0 {
+			maxTokens = resolved.MaxTokens
+		}
+		return core.Run(ctx, core.Options{
+			WorkDir:     workDir,
+			Model:       resolved.Model,
+			MaxTokens:   maxTokens,
+			MaxSteps:    cfg.MaxSteps,
+			Mode:        mode,
+			Registry:    nil,
+			Client:      client,
+			History:     history,
+			Permissions: permSvc,
+			Approver:    approver,
+			Redaction:   engine,
+		}, prompt)
+	}
+	err = tui.New().Run(ctx, tui.Options{
+		Streams:     tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
+		WorkDir:     workDir,
+		Config:      cfg,
+		Permissions: permSvc,
+		Redaction:   engine,
+		ModelRef:    modelRef,
+		Mode:        mode,
+		Executor:    executor,
+	})
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// maybeStartTUI starts the TUI for `we` with no arguments only when both
+// stdin and stdout are terminals; otherwise returns false so help is shown.
+func maybeStartTUI(ctx context.Context, streams IO) (bool, int) {
+	in, ok1 := streams.Stdin.(*os.File)
+	out, ok2 := streams.Stdout.(*os.File)
+	if !ok1 || !ok2 || !tui.IsTerminal(in) || !tui.IsTerminal(out) {
+		return false, 0
+	}
+	return true, tuiApp{}.Run(ctx, streams, nil)
+}
+
+// EOF: "tui.go"

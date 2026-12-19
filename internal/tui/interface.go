@@ -1,0 +1,45 @@
+// File: "interface.go"
+
+package tui
+
+import (
+	"context"
+	"io"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+)
+
+// Streams groups the terminal streams used by the TUI.
+type Streams struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+}
+
+// Executor runs one prompt through the agent core using the requested mode,
+// model and approver. It is provided by cmd/we so the TUI reuses the core.
+type Executor func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error)
+
+// Options configures one TUI session.
+type Options struct {
+	Streams     Streams
+	WorkDir     string
+	Config      config.Config
+	Permissions *perm.Service
+	Redaction   *redact.Engine
+	ModelRef    string
+	Mode        core.PermissionMode
+	Executor    Executor
+}
+
+// App is the TUI component contract.
+type App interface {
+	// Run starts the interactive session and returns when the user exits.
+	Run(ctx context.Context, opts Options) error
+}
+
+// EOF: "interface.go"

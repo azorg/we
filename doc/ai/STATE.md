@@ -136,6 +136,11 @@
 - Телеметрия отсутствует полностью (`IDEA` `I-13`, `REQ-SEC-025`) —
   без opt-in/сбора/отправки.
 
+- Первый срез TUI (`WE-0007`, план 0006): `internal/tui` (raw stdlib
+  termios + line-режим), `/permissions`, `/mode`, `/full-access`, `/model`,
+  `/redaction`, подтверждения once/session/project/deny, `we tui` =
+  no-args на TTY; `we redaction status|preview|on|off`; тесты PASS.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):
