@@ -1,0 +1,46 @@
+package markdown // import "github.com/azorg/we/pkg/markdown"
+
+
+FUNCTIONS
+
+func Render(text string, style Style) []string
+    Render converts markdown text into sanitized display lines, applying ANSI
+    styling when style.Colors is enabled. Fenced code blocks, diff blocks,
+    headings, lists, blockquotes, links, inline code and bold are supported.
+
+func Truncate(s string, width int) string
+    Truncate cuts a styled line to at most width visible runes, preserving ANSI
+    SGR sequences and appending a reset if any escape was emitted.
+
+func VisibleWidth(s string) int
+    VisibleWidth returns the display width of a line ignoring ANSI SGR escapes.
+
+
+TYPES
+
+type Style struct {
+	// Colors enables ANSI SGR wrapping.
+	Colors bool
+	// Heading colors headings (# .. ######).
+	Heading string
+	// Bold colors **bold** text.
+	Bold string
+	// Code colors inline `code`.
+	Code string
+	// CodeBlock is the base style for fenced code blocks.
+	CodeBlock string
+	// Link colors markdown links.
+	Link string
+	// Muted colors blockquotes/rules/indent markers.
+	Muted string
+	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
+	Plus  string
+	Minus string
+	Hunk  string
+}
+    Style configures ANSI styling for markdown rendering.
+
+func DefaultStyle(colors bool) Style
+    DefaultStyle returns a readable style (colors can be disabled for line
+    mode).
+

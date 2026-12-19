@@ -346,6 +346,32 @@ func TestLineModeModelPicker(t *testing.T) {
 	}
 }
 
+func TestLineModeMarkdownRender(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error) {
+		return core.Result{Text: "# Heading\n\nHello **bold**\n- item\n```go\nfmt.Println()\n```"}, nil
+	}
+	var out bytes.Buffer
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader("hi\n/quit\n"), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
+		ModelRef: "m", Mode: core.PermissionChat, Executor: executor,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"Heading", "Hello bold", "• item", "fmt.Println()"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("markdown output missing %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "**") || strings.Contains(text, "\x1b[") {
+		t.Errorf("markdown markers/ANSI leaked in line mode:\n%s", text)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

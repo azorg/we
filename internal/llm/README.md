@@ -121,7 +121,7 @@ var ErrMissingAPIKey = errors.New("llm: missing API key")
 ```
 
 <a name="APIRequiresKey"></a>
-## func [APIRequiresKey](<interface.go#L201-L208>)
+## func [APIRequiresKey](<interface.go#L204-L211>)
 
 APIRequiresKey reports whether api requires a non-empty credential.
 
@@ -130,7 +130,7 @@ func APIRequiresKey(api string) bool
 ```
 
 <a name="DefaultAPIKeyEnv"></a>
-## func [DefaultAPIKeyEnv](<interface.go#L211-L222>)
+## func [DefaultAPIKeyEnv](<interface.go#L214-L225>)
 
 DefaultAPIKeyEnv returns a conventional environment variable name for api.
 
@@ -139,7 +139,7 @@ func DefaultAPIKeyEnv(api string) string
 ```
 
 <a name="DefaultBaseURL"></a>
-## func [DefaultBaseURL](<interface.go#L185-L198>)
+## func [DefaultBaseURL](<interface.go#L188-L201>)
 
 DefaultBaseURL returns the built-in API base URL for canonical api.
 
@@ -148,7 +148,7 @@ func DefaultBaseURL(api string) string
 ```
 
 <a name="NormalizeAPI"></a>
-## func [NormalizeAPI](<interface.go#L169-L182>)
+## func [NormalizeAPI](<interface.go#L172-L185>)
 
 NormalizeAPI maps an API identifier or alias to its canonical form.
 
@@ -157,7 +157,7 @@ func NormalizeAPI(api string) (string, bool)
 ```
 
 <a name="SupportedAPIs"></a>
-## func [SupportedAPIs](<interface.go#L164-L166>)
+## func [SupportedAPIs](<interface.go#L167-L169>)
 
 SupportedAPIs returns the canonical API identifiers in stable order.
 
@@ -206,7 +206,7 @@ func NewOpenCodeGo(apiKey, model string) *AnthropicClient
 ```
 
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L102-L163>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L102-L164>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -290,7 +290,7 @@ type GoogleClient struct {
 ```
 
 <a name="GoogleClient.Messages"></a>
-### func (*GoogleClient) [Messages](<google.go#L106-L160>)
+### func (*GoogleClient) [Messages](<google.go#L106-L162>)
 
 Messages sends a generateContent request and decodes the response.
 
@@ -395,7 +395,7 @@ type OllamaClient struct {
 ```
 
 <a name="OllamaClient.Messages"></a>
-### func (*OllamaClient) [Messages](<ollama.go#L98-L149>)
+### func (*OllamaClient) [Messages](<ollama.go#L98-L151>)
 
 Messages sends an Ollama chat request and decodes the response.
 
@@ -440,7 +440,7 @@ type OpenAIClient struct {
 ```
 
 <a name="OpenAIClient.Messages"></a>
-### func (*OpenAIClient) [Messages](<openai.go#L102-L157>)
+### func (*OpenAIClient) [Messages](<openai.go#L102-L159>)
 
 Messages sends an OpenAI chat completions request and decodes the response.
 
@@ -458,7 +458,7 @@ func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="Provider"></a>
-## type [Provider](<interface.go#L141-L144>)
+## type [Provider](<interface.go#L144-L147>)
 
 Provider is the chat completion component contract.
 
@@ -521,7 +521,7 @@ type Request struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<interface.go#L99-L120>)
+## type [Response](<interface.go#L99-L123>)
 
 Response is a provider-neutral Messages response.
 
@@ -547,11 +547,14 @@ type Response struct {
 
 	// Usage is the raw provider usage object.
 	Usage map[string]any `json:"usage,omitempty"`
+
+	// WireBytes is the raw provider response size in bytes when known.
+	WireBytes int `json:"-"`
 }
 ```
 
 <a name="Response.Text"></a>
-### func (*Response) [Text](<interface.go#L123-L138>)
+### func (*Response) [Text](<interface.go#L126-L141>)
 
 Text returns all visible text blocks joined with newlines.
 

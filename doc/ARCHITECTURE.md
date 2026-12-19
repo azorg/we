@@ -52,7 +52,9 @@ internal/agent/          субагенты/роли, оркестрация, л
 internal/tui/            full-screen TUI (уровень pi, SPEC-T)
 internal/tui/theme/      темы/цвета
 internal/diag/           doctor/--version/self-check/JSON-диагностика
-pkg/                     публичные контракты (при необходимости)
+pkg/markdown/            markdown-рендеринг (ANSI-стили, code/diff, VisibleWidth/Truncate)
+pkg/diff/                раскраска unified diff
+pkg/                     прочие публичные контракты (при необходимости)
 ```
 
 ## 1a. UI-фронтенды и переиспользование ядра

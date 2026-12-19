@@ -18,6 +18,7 @@ import (
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
+	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/version"
 )
 
@@ -148,6 +149,21 @@ func (app) Run(ctx context.Context, opts Options) error {
 func (s *session) say(text string) {
 	for _, line := range strings.Split(text, "\n") {
 		s.transcript = append(s.transcript, sanitize(line))
+	}
+}
+
+func (s *session) sayMarkdown(text string) {
+	style := markdown.DefaultStyle(s.colors && s.rawMode)
+	style.Heading = s.theme.Header
+	style.Code = s.theme.Warning
+	style.CodeBlock = s.theme.Text
+	style.Link = s.theme.Prompt
+	style.Muted = s.theme.Muted
+	style.Plus = s.theme.Success
+	style.Minus = s.theme.Error
+	style.Hunk = s.theme.Prompt
+	for _, line := range markdown.Render(text, style) {
+		s.transcript = append(s.transcript, line)
 	}
 }
 
@@ -519,7 +535,7 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.usage.ResponseBytes += res.Usage.ResponseBytes
 	if res.Text != "" {
 		s.lastResp = res.Text
-		s.say(res.Text)
+		s.sayMarkdown(res.Text)
 	}
 	s.scroll = 0
 	s.saveCurrentSession(ctx)
@@ -935,17 +951,18 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	lines := all[start:end]
 	for _, l := range lines {
-		runes := []rune(l)
-		if len(runes) > cols {
-			l = string(runes[:cols])
+		if markdown.VisibleWidth(l) > cols {
+			l = markdown.Truncate(l, cols)
 		}
-		switch {
-		case strings.HasPrefix(l, "error:"):
-			l = Paint(l, s.theme.Error, s.colors)
-		case strings.HasPrefix(l, "warning:"):
-			l = Paint(l, s.theme.Warning, s.colors)
-		case strings.HasPrefix(l, "> "):
-			l = Paint(l, s.theme.Prompt, s.colors)
+		if !strings.Contains(l, "\x1b[") {
+			switch {
+			case strings.HasPrefix(l, "error:"):
+				l = Paint(l, s.theme.Error, s.colors)
+			case strings.HasPrefix(l, "warning:"):
+				l = Paint(l, s.theme.Warning, s.colors)
+			case strings.HasPrefix(l, "> "):
+				l = Paint(l, s.theme.Prompt, s.colors)
+			}
 		}
 		b.WriteString(l + "\r\n")
 	}

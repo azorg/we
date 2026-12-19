@@ -89,7 +89,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L62>)
+### func [New](<tui.go#L88>)
 
 New returns the default TUI App implementation.
 

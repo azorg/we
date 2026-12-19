@@ -27,9 +27,10 @@ on top of this core in later slices.
 - [type PermissionMode](#PermissionMode)
 - [type Result](#Result)
   - [func Run](#Run)
+- [type Usage](#Usage)
 
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L74>)
+## type [ApprovalDecision](<interface.go#L86>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -58,7 +59,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L90-L97>)
+## type [ApprovalRequest](<interface.go#L102-L109>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -74,7 +75,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L101-L103>)
+## type [Approver](<interface.go#L113-L115>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -130,7 +131,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L150-L153>)
+## type [Loop](<interface.go#L162-L165>)
 
 Loop is the agent-loop component contract.
 
@@ -142,7 +143,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L68-L71>)
+## type [MessagesClient](<interface.go#L80-L83>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -154,7 +155,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L106-L147>)
+## type [Options](<interface.go#L118-L159>)
 
 Options configures one agent loop run.
 
@@ -232,7 +233,7 @@ const (
 ```
 
 <a name="Result"></a>
-## type [Result](<interface.go#L58-L65>)
+## type [Result](<interface.go#L67-L77>)
 
 Result is the outcome of one agent-loop run.
 
@@ -244,6 +245,9 @@ type Result struct {
 	// Messages is the complete conversation transcript, including history,
 	// user prompt, assistant messages, and tool results.
 	Messages []llm.Message
+
+	// Usage is accumulated provider token usage (zero when unknown).
+	Usage Usage
 }
 ```
 
@@ -254,5 +258,20 @@ Run executes one user prompt through the tool-using agent loop.
 
 ```go
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
+```
+
+<a name="Usage"></a>
+## type [Usage](<interface.go#L58-L64>)
+
+Usage holds accumulated token counts for a run when reported by providers.
+
+```go
+type Usage struct {
+	InputTokens   int
+	OutputTokens  int
+	TotalTokens   int
+	RequestBytes  int
+	ResponseBytes int
+}
 ```
 
