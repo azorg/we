@@ -1,1 +1,1 @@
-DONE agent 2026-12-19T23:29:58Z WE-0057 CLI options/export + REQ-TUI-021 startup resource sections; make check PASS (tmux 21/21); commit 2aca73b
+DONE agent 2026-12-19T23:40:01Z WE-0061/REQ-TUI-022 command registry/help/completion + REQ-TUI-021; make check PASS (tmux 22/22); commit d230ea0

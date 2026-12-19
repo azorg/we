@@ -423,12 +423,21 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `resource_flags.go`/`export.go`, `config.FilterModelsByPatterns`,
   `ext.LoadSkillPaths`/`LoadPromptPaths`, `tui.LoadThemePaths`.
 - TUI (`REQ-TUI-021`, `D-57`, `UI-021`): секции `[Context]`/`[Extensions]`/
-  `[Skill]` после баннера до версии (области/`none`, без секретов),
+  `[Skill]` после баннера (области/`none`, без секретов),
   `quiet-startup: false|true|header` (конфиг/env `WE_QUIET_STARTUP`),
   `internal/tui/resources.go`; golden `startup-80x24`, tmux `UI-021`;
   `D-56` приоритет `--session-dir` > `WE_SESSION_DIR` > `config.session-dir`
   (`resolveSessionDir`).
-- Правки Автора (`D-54`, `D-55`, `D-56`, `D-57`, темы/футер/версия)
-  включены в коммиты как есть.
-- Проверки: `go test ./...`, `make tui-tmux-check` (21/21), `make trace`,
-  `make confdocs-check`, `make check` — см. вывод сессии.
+- TUI-команды (`WE-0061`, `REQ-TUI-022`, `D-58`, план 0058, `UI-022`):
+  единый реестр `internal/tui/command_registry.go` управляет исполнением,
+  `/`-меню, аргументным автодополнением и справкой `/help`,
+  `/help <command>`, `/<command> -h|--help` (без выполнения), динамические
+  `/skill:<name>`/шаблоны; неизвестная команда — подсказка ближайшей;
+  `TestCommandRegistry*`, golden `help-80x24`.
+- `we ls`/глобальный `--resume <id>`, `we pack`/`export`/`import`/`list`/
+  `install`/`remove`/`uninstall`/`update` (fail-closed) — `D-58`/план 0054
+  3.2, тесты `session_shortcut_test.go`/`pack_surface_test.go`.
+- Правки Автора (`D-54..D-58`, темы/футер/`cost:`/`ctx:`, approval-диалог,
+  порядок приветствия, golden) включены в коммиты как есть.
+- Проверки: `go test ./...`, `make tui-tmux-check` (22/22), `make trace`,
+  `make confdocs-check`, `make check` PASS.
