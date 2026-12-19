@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -62,6 +63,8 @@ func (extApp) Run(_ context.Context, streams IO, args []string) int {
 		return runExtToggle(streams, sub, args[1:])
 	case "uninstall":
 		return runExtUninstall(streams, args[1:])
+	case "keygen":
+		return runExtKeygen(streams, args[1:])
 	default:
 		fmt.Fprintf(streams.Stderr, "we ext: unknown subcommand %q\n", sub)
 		return 2
@@ -196,8 +199,9 @@ func runExtList(streams IO, args []string) int {
 func runExtPack(streams IO, sub string, args []string) int {
 	fs := flag.NewFlagSet("ext "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var out string
+	var out, signKey string
 	fs.StringVar(&out, "out", "", "output .we-pack path")
+	fs.StringVar(&signKey, "sign-key", "", "Ed25519 private key PEM for detached MANIFEST.sig")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 2
@@ -210,23 +214,37 @@ func runExtPack(streams IO, sub string, args []string) int {
 	if out == "" && len(rest) > 1 {
 		out = rest[1]
 	}
-	path, m, err := ext.Pack(rest[0], out)
+	path, m, err := ext.PackSigned(rest[0], out, signKey)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 1
 	}
+	magic, meta, ierr := ext.InspectPack(path, "")
 	fmt.Fprintf(streams.Stdout, "extension packed: %s (%s %s)\n", path, m.Name, m.Version)
+	if ierr != nil {
+		fmt.Fprintf(streams.Stderr, "we ext %s: inspect: %v\n", sub, ierr)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "review-hash: sha256:%s\n", meta.ReviewHash)
+	if meta.Signed {
+		fmt.Fprintf(streams.Stdout, "signature: %s signer=%s\n", meta.SignatureStatus, meta.SignerFingerprint)
+	} else {
+		fmt.Fprintln(streams.Stdout, "signature: none")
+	}
+	_ = magic
 	return 0
 }
 
 func runExtInstall(streams IO, sub string, args []string) int {
 	fs := flag.NewFlagSet("ext "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var dir string
+	var dir, trustedKeysDir, reviewToken string
 	var yes, overwrite bool
 	fs.StringVar(&dir, "dir", "", "destination extensions root (default ~/.we/ext)")
-	fs.BoolVar(&yes, "yes", false, "confirm install after reviewing permissions")
+	fs.BoolVar(&yes, "yes", false, "confirm install after reviewing hash/permissions/signature")
 	fs.BoolVar(&overwrite, "overwrite", false, "overwrite an existing extension")
+	fs.StringVar(&trustedKeysDir, "trusted-keys", "", "directory with trusted Ed25519 .pub keys (default ~/.we/trusted-keys)")
+	fs.StringVar(&reviewToken, "review-token", "", "expected review hash (sha256:<hex> or <hex>)")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 2
@@ -240,22 +258,91 @@ func runExtInstall(streams IO, sub string, args []string) int {
 	if root == "" {
 		root = filepath.Join(config.DefaultDir(), "ext")
 	}
+	if trustedKeysDir == "" {
+		trustedKeysDir = filepath.Join(config.DefaultDir(), "trusted-keys")
+	}
+	m, meta, err := ext.InspectPack(rest[0], trustedKeysDir)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "package: %s %s (%s)\n", m.Name, m.Version, m.Runtime)
+	fmt.Fprintf(streams.Stdout, "review-hash: sha256:%s\n", meta.ReviewHash)
+	if meta.Signed {
+		fmt.Fprintf(streams.Stdout, "signature: %s signer=%s\n", meta.SignatureStatus, meta.SignerFingerprint)
+	} else {
+		fmt.Fprintln(streams.Stdout, "signature: none")
+	}
+	if len(m.Permissions) > 0 {
+		keys := make([]string, 0, len(m.Permissions))
+		for k := range m.Permissions {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		fmt.Fprintf(streams.Stdout, "permissions declared: %d (%s)\n", len(m.Permissions), strings.Join(keys, ", "))
+	} else {
+		fmt.Fprintln(streams.Stdout, "permissions: none declared (deny-by-default)")
+	}
+	if strings.TrimSpace(reviewToken) != "" {
+		want := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(reviewToken)), "sha256:")
+		if want != strings.ToLower(meta.ReviewHash) {
+			fmt.Fprintln(streams.Stderr, "we ext install: review token does not match package review hash")
+			return 2
+		}
+	}
+	if meta.Signed && meta.SignatureStatus != "verified" {
+		fmt.Fprintln(streams.Stderr, "we ext install: warning: signing key is not in trusted-keys; explicit --yes required")
+	}
 	// Review first without extracting? Install requires --yes after review.
 	if !yes {
 		fmt.Fprintf(streams.Stderr, "we ext %s: review the package and pass --yes to install (no code is executed on install)\n", sub)
 		return 2
 	}
-	info, m, err := ext.Install(rest[0], root, overwrite)
+	info, installed, installedMeta, err := ext.InstallWithOptions(rest[0], root, ext.InstallOptions{Overwrite: overwrite, TrustedKeysDir: trustedKeysDir})
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 1
 	}
 	fmt.Fprintf(streams.Stdout, "extension installed: %s %s (%s) -> %s\n", info.Name, info.Version, info.Runtime, info.Path)
-	if len(m.Permissions) > 0 {
-		fmt.Fprintf(streams.Stdout, "permissions declared: %d (review manifest)\n", len(m.Permissions))
+	fmt.Fprintf(streams.Stdout, "review-hash: sha256:%s signature:%s\n", installedMeta.ReviewHash, installedMeta.SignatureStatus)
+	if len(installed.Permissions) > 0 {
+		fmt.Fprintf(streams.Stdout, "permissions declared: %d (review manifest)\n", len(installed.Permissions))
 	} else {
 		fmt.Fprintln(streams.Stdout, "permissions: none declared (deny-by-default)")
 	}
+	return 0
+}
+
+func runExtKeygen(streams IO, args []string) int {
+	fs := flag.NewFlagSet("ext keygen", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var out string
+	fs.StringVar(&out, "out", "we-signing", "output key prefix (creates <out>.key and <out>.pub)")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		return 2
+	}
+	if len(fs.Args()) > 0 {
+		out = fs.Args()[0]
+	}
+	priv, pub, fp, err := ext.GenerateSigningKey()
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		return 1
+	}
+	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil && filepath.Dir(out) != "." {
+		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		return 1
+	}
+	if err := os.WriteFile(out+".key", priv, 0o600); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		return 1
+	}
+	if err := os.WriteFile(out+".pub", pub, 0o644); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "signing key: %s.key (0600)\npublic key: %s.pub\nfingerprint: %s\n", out, out, fp)
 	return 0
 }
 

@@ -176,6 +176,15 @@ is the second format; 0600, default enabled). `we ext uninstall <name> --yes
 [--dir]` removes only the installed extension directory after validating the
 manifest (symlinks/name mismatch refused).
 
+`.we-pack` verification (D-48): `we ext keygen --out ./signer` creates an
+Ed25519 key pair (`signer.key` 0600, `signer.pub`), `we ext pack <dir>
+--sign-key ./signer.key` adds detached `MANIFEST.sig`, and `we ext install
+<pack>` prints `review-hash`/signature/permissions before requiring `--yes`;
+put trusted `.pub` keys in `~/.we/trusted-keys` (or `--trusted-keys DIR`).
+An untrusted or absent key requires explicit `--yes`; a tampered file or
+invalid signature is rejected. `--review-token sha256:<hash>` pins the
+reviewed package hash.
+
 Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/<name>`) are loaded by `we run` and the TUI: their `register()` tools are registered beside built-in/MCP tools and invoked through `invoke(name, args)` with timeout limits; disabled extensions and conflicting tool names are skipped. Project extensions require `we trust allow`.
 
 ## MCP
