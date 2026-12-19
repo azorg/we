@@ -89,7 +89,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L88>)
+### func [New](<tui.go#L89>)
 
 New returns the default TUI App implementation.
 
@@ -108,7 +108,7 @@ type Executor func(ctx context.Context, prompt string, history []llm.Message, mo
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L105-L108>)
+## type [Keybindings](<keybindings.go#L111-L114>)
 
 Keybindings maps action ids to key combinations.
 
@@ -120,7 +120,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L122-L164>)
+### func [LoadKeybindings](<keybindings.go#L128-L170>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -130,7 +130,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L256-L271>)
+### func (*Keybindings) [Action](<keybindings.go#L262-L277>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -139,7 +139,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L202-L253>)
+### func (*Keybindings) [Save](<keybindings.go#L208-L259>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -149,7 +149,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L274-L280>)
+### func (*Keybindings) [Set](<keybindings.go#L280-L286>)
 
 Set replaces the key list for an action and saves the file.
 

@@ -18,7 +18,7 @@ P-016	Permissions model	no built-in approvals; extensions	permissions/policies	p
 P-017	Sensitive data masking	no built-in	no built-in	credential model-bound redaction + preview	reversible secrets/PII/paths/email/URL/tags default-on + we redaction	match	D-25/ADR-0010; pkg/redact core, TUI/CLI
 P-018	OS sandbox	external containers/sandboxes	permissions only	bubblewrap/Seatbelt	Linux bubblewrap strict shell + honest none fallback	match	REQ-SEC-040 Linux; macOS planned, Windows build+Wine smoke
 P-019	Project trust	trust.json, project trust	project config trusted	project overlay trust	project trust in SPEC; CLI --approve pending	planned	REQ-SEC-021; project resources not yet loaded
-P-020	Extensions manifest API	prompt/MCP/skill + TS extensions	plugins/skills/MCP	prompt/MCP/skill + Lua/Go/Python planned	SPEC API + we mcp config; we ext planned	planned	WE-0003/REQ-EXT-*; MCP config CLI implemented
+P-020	Extensions manifest API	prompt/MCP/skill + TS extensions	plugins/skills/MCP	prompt/MCP/skill + Lua/Go/Python	pkg/ext manifest/lint/scaffold + we ext new|lint|list|test; runtimes/pack planned	planned	WE-0003/REQ-EXT-*; scaffold+lint+we mcp config done
 P-021	MCP servers	MCP client	MCP client	MCP client	we mcp config (add/list/remove/enable/disable/expose)	match	config done; stdio/HTTP transport planned
 P-022	Skills & prompt templates	skills/prompts	skills/commands	skills/prompts	SPEC-D §5.5; /skill planned	planned	WE-0003
 P-023	Subagents/orchestration	no core subagents	agents/subagents	fleets/workflows/subagents	SPEC + model field planned	planned	WE-0008 remainder; agent package not yet

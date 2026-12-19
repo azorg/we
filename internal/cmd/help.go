@@ -360,6 +360,30 @@ func helpSpecs() map[string]helpSpec {
 				`we tui --model local/llama3.1`,
 			},
 		},
+		"ext": {
+			Usage:       "we ext <new|lint|list|test> [options]",
+			Summary:     "Scaffold, lint and list extensions",
+			Description: "Creates and validates extension directories (manifest.yaml/json, runtime prompt|skill|lua|go|python|mcp, deny-by-default permissions). Pack/install/export/import are planned.",
+			Commands: [][2]string{
+				{"new <name>", "create extension scaffold (--runtime, --dir)"},
+				{"lint <path>", "validate manifest/entry/permissions (--json)"},
+				{"list", "list discovered extensions (--dir, --json)"},
+				{"test <path>", "lint plus basic entry smoke checks"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "runtime", Type: "string", Default: "prompt", Desc: "runtime: prompt|skill|lua|go|python|mcp"},
+				{Name: "dir", Type: "string", Desc: "extensions root directory (default ~/.we/ext)"},
+				{Name: "json", Type: "bool", Desc: "print JSON"},
+			},
+			Examples: []string{
+				`we ext new hello --runtime prompt`,
+				`we ext new calc --runtime lua --dir ~/.we/ext`,
+				`we ext lint ~/.we/ext/hello`,
+				`we ext test ~/.we/ext/hello --json`,
+				`we ext list`,
+			},
+		},
 		"session": {
 			Usage:       "we session <list|show|export|import|delete|fork|rename> [options]",
 			Summary:     "Manage saved JSONL sessions",

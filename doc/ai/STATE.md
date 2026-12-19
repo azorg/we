@@ -202,6 +202,10 @@
 - Wine-дым отключён по умолчанию (`D-31`): `make check`/`go test`
   только Linux; дым — явная цель `make wine-smoke`/`WE_WINE_SMOKE=1`.
 
+- Каркас расширений (`pkg/ext`, план 0017): манифест/валидация/скаффолд
+  для prompt/skill/lua/go/python/mcp, `we ext new|lint|list|test`; рантаймы/
+  pack/пилот — далее.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

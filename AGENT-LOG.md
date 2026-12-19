@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Каркас расширений (`WE-0021`, план 0017): `pkg/ext` (Manifest,
+  Validate/Lint/New/List; запрет wildcard-прав; 6 рантаймов) и CLI
+  `we ext new|lint|list|test` (`--json`, `--runtime`, `--dir`), явные
+  заглушки pack/install/export/import. Тесты `pkg/ext`/`cmd` PASS;
+  help-спека/README; `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Wine-дым отключён по умолчанию (`D-31`): `make check`/`go test ./...`
   работают только над Linux; `TestWindowsWineSmoke` делает SKIP без
   `WE_WINE_SMOKE=1`; дым — только явной целью `make wine-smoke`
