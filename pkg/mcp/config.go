@@ -158,6 +158,12 @@ func Validate(name string, s Server) error {
 	default:
 		return fmt.Errorf("server %q: invalid exposure %q (direct|codemode|deferred)", name, s.Exposure)
 	}
+	if s.OAuth != nil && strings.TrimSpace(s.URL) == "" {
+		return fmt.Errorf("server %q: oauth requires url (HTTP transport)", name)
+	}
+	if s.OAuth != nil && s.OAuth.CallbackPort != 0 && (s.OAuth.CallbackPort < 1 || s.OAuth.CallbackPort > 65535) {
+		return fmt.Errorf("server %q: invalid oauth callback-port %d", name, s.OAuth.CallbackPort)
+	}
 	return nil
 }
 

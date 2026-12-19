@@ -25,6 +25,10 @@ type Server struct {
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 	// Exposure controls tool exposure: direct, codemode, or deferred.
 	Exposure string `yaml:"exposure,omitempty" json:"exposure,omitempty"`
+	// OAuth configures browser OAuth for an HTTP server.
+	OAuth *OAuthConfig `yaml:"oauth,omitempty" json:"oauth,omitempty"`
+	// AccessToken is a runtime-only bearer token resolved from auth storage.
+	AccessToken string `yaml:"-" json:"-"`
 }
 
 // IsEnabled reports whether the server is enabled (default true).
@@ -88,6 +92,22 @@ type Client interface {
 	CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
 	// Close releases transport resources.
 	Close() error
+}
+
+// OAuthConfig configures browser OAuth for an HTTP MCP server.
+type OAuthConfig struct {
+	ClientID              string `yaml:"client-id,omitempty" json:"client-id,omitempty"`
+	ClientSecret          string `yaml:"client-secret,omitempty" json:"client-secret,omitempty"`
+	CallbackPort          int    `yaml:"callback-port,omitempty" json:"callback-port,omitempty"`
+	AuthServerMetadataURL string `yaml:"auth-server-metadata-url,omitempty" json:"auth-server-metadata-url,omitempty"`
+	Scope                 string `yaml:"scope,omitempty" json:"scope,omitempty"`
+}
+
+// OAuthToken is the result of a successful MCP OAuth login.
+type OAuthToken struct {
+	AccessToken string
+	TokenType   string
+	Scope       string
 }
 
 // EOF: "interface.go"

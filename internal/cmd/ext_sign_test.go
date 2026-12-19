@@ -77,3 +77,26 @@ func Test_Main_ExtKeygenSignReviewInstall(t *testing.T) {
 		t.Fatalf("untrusted install: code=%d out=%q err=%q", code, out, errOut)
 	}
 }
+
+func Test_Main_ExtPackAutoGeneratesSigningKey(t *testing.T) {
+	agent := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	root := filepath.Join(agent, "ext")
+	if code, _, errOut := runMainWithIO(t, "", "ext", "new", "--runtime", "prompt", "--dir", root, "auto-sign"); code != 0 {
+		t.Fatalf("ext new: %d %s", code, errOut)
+	}
+	packPath := filepath.Join(t.TempDir(), "auto.we-pack")
+	code, out, errOut := runMainWithIO(t, "", "ext", "pack", filepath.Join(root, "auto-sign"), "--out", packPath, "--sign")
+	if code != 0 || !strings.Contains(out, "signature: untrusted") || !strings.Contains(errOut, "generated signing key") {
+		t.Fatalf("auto-sign pack: code=%d out=%q err=%q", code, out, errOut)
+	}
+	keyPath := filepath.Join(agent, "keys", "we-signing.key")
+	if info, err := os.Stat(keyPath); err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("auto key stat: %v %v", info, err)
+	}
+	if _, err := os.Stat(strings.TrimSuffix(keyPath, ".key") + ".pub"); err != nil {
+		t.Fatalf("auto pub missing: %v", err)
+	}
+}

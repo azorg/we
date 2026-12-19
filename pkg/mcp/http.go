@@ -22,14 +22,15 @@ import (
 // HTTPClient is a Streamable HTTP MCP client using JSON-RPC 2.0 over POST
 // with application/json or text/event-stream responses.
 type HTTPClient struct {
-	endpoint  string
-	headers   map[string]string
-	http      *http.Client
-	timeout   time.Duration
-	mu        sync.Mutex
-	nextID    int
-	sessionID string
-	closed    bool
+	endpoint    string
+	headers     map[string]string
+	accessToken string
+	http        *http.Client
+	timeout     time.Duration
+	mu          sync.Mutex
+	nextID      int
+	sessionID   string
+	closed      bool
 }
 
 // StartHTTP creates an HTTP MCP client for server.
@@ -47,10 +48,11 @@ func StartHTTP(server Server) (*HTTPClient, error) {
 		headers[k] = v
 	}
 	return &HTTPClient{
-		endpoint: raw,
-		headers:  headers,
-		http:     &http.Client{Timeout: 15 * time.Second},
-		timeout:  15 * time.Second,
+		endpoint:    raw,
+		headers:     headers,
+		accessToken: strings.TrimSpace(server.AccessToken),
+		http:        &http.Client{Timeout: 15 * time.Second},
+		timeout:     15 * time.Second,
 	}, nil
 }
 
@@ -88,6 +90,9 @@ func (c *HTTPClient) do(ctx context.Context, payload any, wantID int, expectResp
 	req.Header.Set("MCP-Protocol-Version", "2024-11-05")
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
+	}
+	if req.Header.Get("Authorization") == "" && c.accessToken != "" {
+		req.Header.Set("Authorization", "Bearer "+c.accessToken)
 	}
 	if session != "" {
 		req.Header.Set("Mcp-Session-Id", session)

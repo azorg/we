@@ -177,8 +177,10 @@ is the second format; 0600, default enabled). `we ext uninstall <name> --yes
 manifest (symlinks/name mismatch refused).
 
 `.we-pack` verification (D-48): `we ext keygen --out ./signer` creates an
-Ed25519 key pair (`signer.key` 0600, `signer.pub`), `we ext pack <dir>
---sign-key ./signer.key` adds detached `MANIFEST.sig`, and `we ext install
+Ed25519 key pair (`signer.key` 0600, `signer.pub`), `we ext pack <dir> --sign`
+(or `--sign-key ./signer.key`) adds detached `MANIFEST.sig`; with `--sign`
+the default key is auto-generated at `~/.we/keys/we-signing.key` when missing
+and the user is told the paths/fingerprint (zero-config), and `we ext install
 <pack>` prints `review-hash`/signature/permissions before requiring `--yes`;
 put trusted `.pub` keys in `~/.we/trusted-keys` (or `--trusted-keys DIR`).
 An untrusted or absent key requires explicit `--yes`; a tampered file or
@@ -193,8 +195,7 @@ Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/
 configures Streamable HTTP (JSON or SSE responses, custom headers via
 `--header`). Project `.we/mcp.yaml` is loaded only after `we trust allow`.
 `we mcp probe <name>` runs initialize/tools/list; `we run` and TUI register
-direct `mcp__<server>__<tool>` tools. OAuth login is not implemented yet; use
-headers/env when a server requires a token.
+direct `mcp__<server>__<tool>` tools. OAuth login/logout (D-35): `we mcp login <server>` runs an authorization-code + PKCE browser flow with a local callback, auto-registers the OAuth client when no client-id is configured, and stores the access token in `auth.yaml` (0600, never printed); `we mcp logout <server>` removes it. For servers with explicit headers use `--header` instead.
 
 ## Help and man pages
 

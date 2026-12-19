@@ -168,4 +168,31 @@ func HasAPIKey(dir, provider string) (bool, error) {
 	return ok, nil
 }
 
+// SaveOAuthToken stores an MCP/provider OAuth access token (type oauth) in
+// the auth store with 0600 permissions, preserving the file format.
+func SaveOAuthToken(dir, name, accessToken string) error {
+	if strings.TrimSpace(name) == "" || strings.TrimSpace(accessToken) == "" {
+		return errors.New("auth: token name and value are required")
+	}
+	entries, err := readAuth(dir)
+	if err != nil {
+		return err
+	}
+	entries[name] = authEntry{Type: "oauth", Key: strings.TrimSpace(accessToken)}
+	return writeAuth(dir, entries)
+}
+
+// LoadOAuthToken returns a stored OAuth access token for name.
+func LoadOAuthToken(dir, name string) (string, bool, error) {
+	entries, err := readAuth(dir)
+	if err != nil {
+		return "", false, err
+	}
+	e, ok := entries[name]
+	if !ok || e.Type != "oauth" || strings.TrimSpace(e.Key) == "" {
+		return "", false, nil
+	}
+	return e.Key, true, nil
+}
+
 // EOF: "auth.go"

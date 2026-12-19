@@ -4,6 +4,26 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 3 / `D-35`, `REQ-MCP-001`: MCP OAuth — authorization-code + PKCE
+  flow с локальным callback (`pkg/mcp/oauth.go`), discovery metadata,
+  dynamic client registration при отсутствии `oauth.client-id` (zero-config);
+  `we mcp login <server>` (BROWSER/xdg-open), токен в `auth.yaml` 0600
+  (type oauth, не печатается), `logout` удаляет; `mcp add` получил
+  oauth-флаги; HTTP-клиент/probe/doctor/инструменты автоматически
+  подставляют `Authorization: Bearer` из auth-store. Тесты
+  `TestLoginOAuthDynamicClientAndPKCE`, `TestHTTPClientBearerTokenHeader`,
+  `Test_Main_MCPOAuthLoginProbeLogout`.
+- Zero-config ключи: `we ext pack --sign` сам создаёт Ed25519-пару по
+  умолчанию `~/.we/keys/we-signing.key`/`.pub` при отсутствии и сообщает
+  пути/fingerprint; `--sign-key <missing>` также создаёт пару с
+  информированием; `we ext keygen` по умолчанию пишет в `~/.we/keys/`.
+  Тест `Test_Main_ExtPackAutoGeneratesSigningKey`; help/guide RU+EN
+  обновлены.
+- Проверки: targeted `go test ./pkg/mcp ./internal/cmd` PASS, `make check`
+  PASS (tmux 17/17, gates/debt). Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 3 / `D-48`, `REQ-EXT-020`: реализованы review-hash и подпись
   `.we-pack` — `we ext keygen` (Ed25519 `.key` 0600/`.pub` 0644),
   `we ext pack --sign-key` (detached `MANIFEST.sig`, подпись от

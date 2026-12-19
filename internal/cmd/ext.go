@@ -196,12 +196,55 @@ func runExtList(streams IO, args []string) int {
 	return 0
 }
 
+func defaultSigningKeyPath() string {
+	return filepath.Join(config.DefaultDir(), "keys", "we-signing.key")
+}
+
+func publicKeyForPrivate(keyPath string) string {
+	if strings.HasSuffix(keyPath, ".key") {
+		return strings.TrimSuffix(keyPath, ".key") + ".pub"
+	}
+	return keyPath + ".pub"
+}
+
+// ensureSigningKey returns keyPath, generating an Ed25519 key pair when the
+// key is absent (zero-config) and informing the user where the keys are.
+func ensureSigningKey(streams IO, keyPath string) (string, error) {
+	if strings.TrimSpace(keyPath) == "" {
+		keyPath = defaultSigningKeyPath()
+	}
+	if _, err := os.Stat(keyPath); err == nil {
+		return keyPath, nil
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(keyPath), 0o700); err != nil && filepath.Dir(keyPath) != "." {
+		return "", err
+	}
+	priv, pub, fp, err := ext.GenerateSigningKey()
+	if err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(keyPath, priv, 0o600); err != nil {
+		return "", err
+	}
+	pubPath := publicKeyForPrivate(keyPath)
+	if err := os.WriteFile(pubPath, pub, 0o644); err != nil {
+		return "", err
+	}
+	fmt.Fprintf(streams.Stderr, "we: generated signing key %s (0600) and public key %s (0644); fingerprint: %s\n", keyPath, pubPath, fp)
+	fmt.Fprintf(streams.Stderr, "we: copy %s into ~/.we/trusted-keys/ to verify packages signed by this key\n", pubPath)
+	return keyPath, nil
+}
+
 func runExtPack(streams IO, sub string, args []string) int {
 	fs := flag.NewFlagSet("ext "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var out, signKey string
+	var sign bool
 	fs.StringVar(&out, "out", "", "output .we-pack path")
-	fs.StringVar(&signKey, "sign-key", "", "Ed25519 private key PEM for detached MANIFEST.sig")
+	fs.BoolVar(&sign, "sign", false, "sign with the default signing key (auto-generates the key pair when missing)")
+	fs.StringVar(&signKey, "sign-key", "", "Ed25519 private key PEM for detached MANIFEST.sig (auto-generated when missing)")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 2
@@ -213,6 +256,17 @@ func runExtPack(streams IO, sub string, args []string) int {
 	}
 	if out == "" && len(rest) > 1 {
 		out = rest[1]
+	}
+	if sign && signKey == "" {
+		signKey = defaultSigningKeyPath()
+	}
+	if signKey != "" {
+		var err error
+		signKey, err = ensureSigningKey(streams, signKey)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+			return 1
+		}
 	}
 	path, m, err := ext.PackSigned(rest[0], out, signKey)
 	if err != nil {
@@ -317,7 +371,7 @@ func runExtKeygen(streams IO, args []string) int {
 	fs := flag.NewFlagSet("ext keygen", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var out string
-	fs.StringVar(&out, "out", "we-signing", "output key prefix (creates <out>.key and <out>.pub)")
+	fs.StringVar(&out, "out", filepath.Join(config.DefaultDir(), "keys", "we-signing"), "output key prefix (creates <out>.key and <out>.pub)")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
 		return 2

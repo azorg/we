@@ -16,6 +16,19 @@ import (
 
 // effectiveMCPForTools loads user MCP config and includes the project overlay
 // only when the workspace has an explicit trusted decision.
+func attachMCPTokens(cfg mcp.Config) mcp.Config {
+	for name, srv := range cfg.Servers {
+		if strings.TrimSpace(srv.URL) == "" || strings.TrimSpace(srv.AccessToken) != "" {
+			continue
+		}
+		if tok, ok, err := config.LoadOAuthToken(config.DefaultDir(), "mcp:"+name); err == nil && ok {
+			srv.AccessToken = tok
+			cfg.Servers[name] = srv
+		}
+	}
+	return cfg
+}
+
 func effectiveMCPForTools(workspace string) (mcp.Config, error) {
 	return effectiveMCPForToolsTrusted(workspace, projectTrusted(workspace))
 }
@@ -26,13 +39,13 @@ func effectiveMCPForToolsTrusted(workspace string, trusted bool) (mcp.Config, er
 		return mcp.Config{}, err
 	}
 	if !trusted {
-		return user, nil
+		return attachMCPTokens(user), nil
 	}
 	proj, err := mcp.Load(mcp.ProjectPath(workspace))
 	if err != nil {
 		return mcp.Config{}, err
 	}
-	return mcp.Merge(user, proj), nil
+	return attachMCPTokens(mcp.Merge(user, proj)), nil
 }
 
 func sanitizeMCPName(s string) string {

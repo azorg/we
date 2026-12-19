@@ -8,10 +8,13 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/pkg/mcp"
 )
 
@@ -77,19 +80,9 @@ func (mcpApp) Run(_ context.Context, streams IO, args []string) int {
 	case "probe":
 		return runMCPProbe(streams, args[1:])
 	case "login":
-		if len(args) > 1 {
-			fmt.Fprintf(streams.Stderr, "we mcp login: OAuth login for %q is not implemented yet; configure headers/env in mcp.yaml\n", args[1])
-		} else {
-			fmt.Fprintln(streams.Stderr, "we mcp login: OAuth login is not implemented yet; configure headers/env in mcp.yaml")
-		}
-		return 1
+		return runMCPLogin(streams, args[1:])
 	case "logout":
-		if len(args) > 1 {
-			fmt.Fprintf(streams.Stdout, "mcp logout: no stored OAuth tokens for %q (nothing to remove)\n", args[1])
-		} else {
-			fmt.Fprintln(streams.Stdout, "mcp logout: no stored OAuth tokens")
-		}
-		return 0
+		return runMCPLogout(streams, args[1:])
 	default:
 		fmt.Fprintf(streams.Stderr, "we mcp: unknown subcommand %q\n", sub)
 		return 2
@@ -171,6 +164,8 @@ func runMCPAdd(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp add", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var name, command, cwd, url, exposure, scope, project string
+	var oauthClientID, oauthSecret, oauthMeta, oauthScope string
+	var oauthPort int
 	var argList, envList, headerList stringList
 	var disabled bool
 	fs.StringVar(&name, "name", "", "server name")
@@ -181,6 +176,11 @@ func runMCPAdd(streams IO, args []string) int {
 	fs.StringVar(&url, "url", "", "HTTP/SSE endpoint")
 	fs.Var(&headerList, "header", "HTTP header KEY=VALUE (repeatable)")
 	fs.StringVar(&exposure, "exposure", "direct", "tool exposure: direct|codemode|deferred")
+	fs.StringVar(&oauthClientID, "oauth-client-id", "", "OAuth client id (optional; dynamic registration when empty)")
+	fs.StringVar(&oauthSecret, "oauth-client-secret", "", "OAuth client secret (optional)")
+	fs.IntVar(&oauthPort, "oauth-callback-port", 0, "fixed OAuth callback port (0=free port)")
+	fs.StringVar(&oauthMeta, "oauth-auth-server-metadata-url", "", "OAuth authorization server metadata URL")
+	fs.StringVar(&oauthScope, "oauth-scope", "", "OAuth scope")
 	fs.BoolVar(&disabled, "disabled", false, "create disabled")
 	fs.StringVar(&scope, "scope", "global", "configuration scope: global|project")
 	fs.StringVar(&project, "project", "", "workspace path for --scope project")
@@ -203,6 +203,9 @@ func runMCPAdd(streams IO, args []string) int {
 		return 2
 	}
 	srv := mcp.Server{Command: command, Args: argList, Env: env, Cwd: cwd, URL: url, Headers: headers, Exposure: strings.ToLower(strings.TrimSpace(exposure))}
+	if oauthClientID != "" || oauthSecret != "" || oauthPort != 0 || oauthMeta != "" || oauthScope != "" {
+		srv.OAuth = &mcp.OAuthConfig{ClientID: oauthClientID, ClientSecret: oauthSecret, CallbackPort: oauthPort, AuthServerMetadataURL: oauthMeta, Scope: oauthScope}
+	}
 	if disabled {
 		f := false
 		srv.Enabled = &f
@@ -364,6 +367,7 @@ func runMCPProbe(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
 		return 1
 	}
+	cfg = attachMCPTokens(cfg)
 	srv, ok := cfg.Servers[name]
 	if !ok {
 		fmt.Fprintf(streams.Stderr, "we mcp probe: unknown server %q\n", name)
@@ -399,6 +403,109 @@ func runMCPProbe(streams IO, args []string) int {
 	for _, t := range tools {
 		fmt.Fprintf(streams.Stdout, "  %s\t%s\n", t.Name, t.Description)
 	}
+	return 0
+}
+
+func openBrowserURL(raw string) error {
+	if b := strings.TrimSpace(os.Getenv("BROWSER")); b != "" {
+		parts := strings.Fields(b)
+		if len(parts) > 0 {
+			cmd := exec.Command(parts[0], append(parts[1:], raw)...)
+			return cmd.Run()
+		}
+	}
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", raw)
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", raw)
+	default:
+		cmd = exec.Command("xdg-open", raw)
+	}
+	return cmd.Run()
+}
+
+func runMCPLogin(streams IO, args []string) int {
+	fs := flag.NewFlagSet("mcp login", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var project string
+	var timeout int
+	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.IntVar(&timeout, "timeout", 300, "OAuth sign-in timeout in seconds")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		fmt.Fprintln(streams.Stderr, "we mcp login: server name is required")
+		return 2
+	}
+	name := rest[0]
+	if project == "" {
+		project, _ = os.Getwd()
+	}
+	cfg, err := mcp.Effective("", project)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
+		return 1
+	}
+	srv, ok := cfg.Servers[name]
+	if !ok {
+		fmt.Fprintf(streams.Stderr, "we mcp login: unknown server %q\n", name)
+		return 1
+	}
+	if strings.TrimSpace(srv.URL) == "" {
+		fmt.Fprintf(streams.Stderr, "we mcp login: server %q uses stdio transport; OAuth requires an HTTP url\n", name)
+		return 1
+	}
+	if srv.OAuth == nil {
+		srv.OAuth = &mcp.OAuthConfig{}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(timeout)*time.Second)
+	defer cancel()
+	fmt.Fprintf(streams.Stderr, "we mcp login: opening browser for %q (OAuth client credentials are generated/registered when absent)\n", name)
+	tok, err := mcp.LoginOAuth(ctx, srv, mcp.OAuthLoginOptions{OpenURL: openBrowserURL, Timeout: time.Duration(timeout) * time.Second})
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
+		return 1
+	}
+	if err := config.SaveOAuthToken(config.DefaultDir(), "mcp:"+name, tok.AccessToken); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp login: store token: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "mcp login: stored OAuth token for %s in auth store (0600; token not printed)\n", name)
+	return 0
+}
+
+func runMCPLogout(streams IO, args []string) int {
+	fs := flag.NewFlagSet("mcp logout", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		fmt.Fprintln(streams.Stderr, "we mcp logout: server name is required")
+		return 2
+	}
+	name := rest[0]
+	_, ok, err := config.LoadOAuthToken(config.DefaultDir(), "mcp:"+name)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
+		return 1
+	}
+	if !ok {
+		fmt.Fprintf(streams.Stdout, "mcp logout: no stored OAuth tokens for %s (nothing to remove)\n", name)
+		return 0
+	}
+	if err := config.DeleteAPIKey(config.DefaultDir(), "mcp:"+name); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "mcp logout: removed stored OAuth credentials for %s\n", name)
 	return 0
 }
 

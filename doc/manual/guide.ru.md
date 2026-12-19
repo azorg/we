@@ -194,8 +194,10 @@ Lua-расширения исполняются встроенным pure-Go `go
 манифеста (симлинки/чужое имя отклоняются).
 
 Проверка `.we-pack` (`D-48`): `we ext keygen --out ./signer` создаёт пару
-ключей Ed25519 (`signer.key` 0600, `signer.pub`), `we ext pack <dir>
---sign-key ./signer.key` добавляет detached `MANIFEST.sig`, а `we ext install
+ключей Ed25519 (`signer.key` 0600, `signer.pub`), `we ext pack <dir> --sign`
+(или `--sign-key ./signer.key`) добавляет detached `MANIFEST.sig`; при `--sign`
+ключ по умолчанию автоматически создаётся в `~/.we/keys/we-signing.key` при
+отсутствии, а пользователю сообщаются пути/отпечаток (zero-config), а `we ext install
 <pack>` печатает `review-hash`/подпись/permissions до требования `--yes`;
 доверенные `.pub`-ключи кладутся в `~/.we/trusted-keys` (или `--trusted-keys
 DIR`). Без доверенного ключа требуется явный `--yes`; подменённый файл или
@@ -210,8 +212,7 @@ DIR`). Без доверенного ключа требуется явный `-
 — Streamable HTTP (JSON или SSE-ответы, заголовки через `--header`).
 Проектный `.we/mcp.yaml` загружается только после `we trust allow`.
 `we mcp probe <имя>` выполняет initialize/tools/list; `we run` и TUI
-регистрируют прямые инструменты `mcp__<server>__<tool>`. OAuth-вход пока не
-реализован; для токенов используйте заголовки/env.
+регистрируют прямые инструменты `mcp__<server>__<tool>`. OAuth login/logout (`D-35`): `we mcp login <имя>` запускает authorization-code + PKCE flow с локальным callback, при отсутствии client-id автоматически регистрирует клиента и сохраняет access-token в `auth.yaml` (0600, не печатается); `we mcp logout <имя>` удаляет его. Если сервер использует явные заголовки — применяйте `--header`.
 
 ## Справка и man
 
