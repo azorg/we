@@ -1,1 +1,1 @@
-DONE pi 2026-12-19T15:07:46Z WE-0021 pkg/ext and we ext scaffold/lint/list/test; make check PASS
+DONE pi 2026-12-19T15:09:09Z WE-0022 ext pack/install/export/import; make check PASS

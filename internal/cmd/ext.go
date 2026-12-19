@@ -53,7 +53,11 @@ func (extApp) Run(_ context.Context, streams IO, args []string) int {
 		return runExtList(streams, args[1:])
 	case "test":
 		return runExtLint(streams, append([]string{"--test"}, args[1:]...))
-	case "pack", "install", "uninstall", "enable", "disable", "export", "import":
+	case "pack", "export":
+		return runExtPack(streams, sub, args[1:])
+	case "install", "import":
+		return runExtInstall(streams, sub, args[1:])
+	case "uninstall", "enable", "disable":
 		fmt.Fprintf(streams.Stderr, "we ext %s: not implemented yet (planned in SPEC-D §5.7)\n", sub)
 		return 1
 	default:
@@ -172,6 +176,72 @@ func runExtList(streams IO, args []string) int {
 			state = "invalid: " + it.ErrorText
 		}
 		fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", it.Name, it.Version, it.Runtime, state, it.Path)
+	}
+	return 0
+}
+
+func runExtPack(streams IO, sub string, args []string) int {
+	fs := flag.NewFlagSet("ext "+sub, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var out string
+	fs.StringVar(&out, "out", "", "output .we-pack path")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		fmt.Fprintf(streams.Stderr, "we ext %s: path is required\n", sub)
+		return 2
+	}
+	if out == "" && len(rest) > 1 {
+		out = rest[1]
+	}
+	path, m, err := ext.Pack(rest[0], out)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "extension packed: %s (%s %s)\n", path, m.Name, m.Version)
+	return 0
+}
+
+func runExtInstall(streams IO, sub string, args []string) int {
+	fs := flag.NewFlagSet("ext "+sub, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var dir string
+	var yes, overwrite bool
+	fs.StringVar(&dir, "dir", "", "destination extensions root (default ~/.we/ext)")
+	fs.BoolVar(&yes, "yes", false, "confirm install after reviewing permissions")
+	fs.BoolVar(&overwrite, "overwrite", false, "overwrite an existing extension")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		fmt.Fprintf(streams.Stderr, "we ext %s: .we-pack path is required\n", sub)
+		return 2
+	}
+	root := dir
+	if root == "" {
+		root = filepath.Join(config.DefaultDir(), "ext")
+	}
+	// Review first without extracting? Install requires --yes after review.
+	if !yes {
+		fmt.Fprintf(streams.Stderr, "we ext %s: review the package and pass --yes to install (no code is executed on install)\n", sub)
+		return 2
+	}
+	info, m, err := ext.Install(rest[0], root, overwrite)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "extension installed: %s %s (%s) -> %s\n", info.Name, info.Version, info.Runtime, info.Path)
+	if len(m.Permissions) > 0 {
+		fmt.Fprintf(streams.Stdout, "permissions declared: %d (review manifest)\n", len(m.Permissions))
+	} else {
+		fmt.Fprintln(streams.Stdout, "permissions: none declared (deny-by-default)")
 	}
 	return 0
 }

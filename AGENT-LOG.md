@@ -4,6 +4,15 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Упаковка/установка расширений (WE-0022, план 0018): `pkg/ext`
+  Pack/Install (tar.gz + MANIFEST.sha256, защита от traversal/секретов,
+  проверка манифеста/checksums, без исполнения кода), CLI `we ext pack`,
+  `we ext install --yes`, `export`/`import` алиасы; тесты round-trip/
+  overwrite/запрет `.env`/отказ без `--yes`; PARITY P-037 -> match;
+  `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Каркас расширений (`WE-0021`, план 0017): `pkg/ext` (Manifest,
   Validate/Lint/New/List; запрет wildcard-прав; 6 рантаймов) и CLI
   `we ext new|lint|list|test` (`--json`, `--runtime`, `--dir`), явные

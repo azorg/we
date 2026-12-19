@@ -6,6 +6,10 @@ FUNCTIONS
 func DescriptionText(d any) string
     DescriptionText returns a readable description (string or {ru,en}).
 
+func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
+    Install verifies and extracts a .we-pack into destRoot/<name> without
+    executing its contents. Existing destination requires overwrite=true.
+
 func Lint(dir string) (Manifest, []Diagnostic, error)
     Lint validates the manifest and entry file in dir.
 
@@ -69,4 +73,7 @@ type Manifest struct {
 
 func LoadManifest(path string) (Manifest, error)
     LoadManifest reads a manifest.yaml|json file.
+
+func Pack(dir, outPath string) (string, Manifest, error)
+    Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
 

@@ -9,6 +9,7 @@ import "github.com/azorg/we/pkg/ext"
 ## Index
 
 - [func DescriptionText](#DescriptionText)
+- [func Install](#Install)
 - [func Lint](#Lint)
 - [func ManifestPath](#ManifestPath)
 - [func New](#New)
@@ -19,6 +20,7 @@ import "github.com/azorg/we/pkg/ext"
   - [func List](#List)
 - [type Manifest](#Manifest)
   - [func LoadManifest](#LoadManifest)
+  - [func Pack](#Pack)
 
 <a name="DescriptionText"></a>
 ## func [DescriptionText](<ext.go#L59-L77>)
@@ -27,6 +29,16 @@ DescriptionText returns a readable description (string or {ru,en}).
 
 ```go
 func DescriptionText(d any) string
+```
+
+<a name="Install"></a>
+## func [Install](<pack.go#L135-L234>)
+
+Install verifies and extracts a .we-pack into destRoot/<name> without
+executing its contents. Existing destination requires overwrite=true.
+
+```go
+func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
 ```
 
 <a name="Lint"></a>
@@ -147,5 +159,14 @@ LoadManifest reads a manifest.yaml|json file.
 
 ```go
 func LoadManifest(path string) (Manifest, error)
+```
+
+<a name="Pack"></a>
+### func [Pack](<pack.go#L20-L131>)
+
+Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
+
+```go
+func Pack(dir, outPath string) (string, Manifest, error)
 ```
 

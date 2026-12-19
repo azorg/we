@@ -35,5 +35,5 @@ P-033	Telemetry	opt-in?	stats	opt-out default on	none by design, no analytics	ma
 P-034	Docs RU/EN	EN docs	EN docs	EN docs	README/guide/man RU+EN + FEATURES + IDEA/SPEC RU	match	AC-DOC-01/02; extension docs planned
 P-035	Platforms	Linux/macOS/Windows	Linux/macOS/Windows	Linux/macOS/Windows	Linux any modern distro; Windows build+Wine smoke; macOS plan-only	match	D-29; no distro list in docs
 P-036	Bench/parity gate	no	no	no	make parity (this TSV)	match	AC-COMPAT-001 initial gate; runtime differential next
-P-037	Packaging/exchange	packages	plugins	plugin bundles	.we-pack + we pack planned	planned	D-04/REQ-EXT-020
+P-037	Packaging/exchange	packages	plugins	plugin bundles	.we-pack Pack/Install + we ext pack/install/export/import	match	D-04/REQ-EXT-020; checksum/traversal/secret checks; catalog planned
 P-038	News/update/changelog	/update, /changelog	upgrade	update/doctor	we update planned; /changelog message	match	release/MVP update channel open

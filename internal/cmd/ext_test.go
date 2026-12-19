@@ -5,6 +5,7 @@ package cmd
 import (
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -39,9 +40,23 @@ func Test_Main_ExtNewLintList(t *testing.T) {
 	if code != 1 || !strings.Contains(errOut, "invalid extension name") {
 		t.Errorf("bad name: code=%d err=%q", code, errOut)
 	}
-	code, _, errOut = runMainWithIO(t, "", "ext", "pack", "x")
-	if code != 1 || !strings.Contains(errOut, "not implemented") {
-		t.Errorf("pack placeholder: code=%d err=%q", code, errOut)
+	packPath := filepath.Join(t.TempDir(), "hello.we-pack")
+	code, out, errOut = runMainWithIO(t, "", "ext", "pack", dir+"/ext/hello", "--out", packPath)
+	if code != 0 || !strings.Contains(out, "extension packed") {
+		t.Fatalf("ext pack: code=%d out=%q err=%q", code, out, errOut)
+	}
+	installRoot := t.TempDir()
+	code, _, errOut = runMainWithIO(t, "", "ext", "install", packPath, "--dir", installRoot)
+	if code != 2 || !strings.Contains(errOut, "--yes") {
+		t.Errorf("install without --yes: code=%d err=%q", code, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "ext", "install", packPath, "--dir", installRoot, "--yes")
+	if code != 0 || !strings.Contains(out, "extension installed: hello") {
+		t.Errorf("install: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "ext", "list", "--dir", installRoot)
+	if code != 0 || !strings.Contains(out, "hello") {
+		t.Errorf("list installed: code=%d out=%q err=%q", code, out, errOut)
 	}
 	// Invalid manifest diagnostics JSON
 	if err := writeBadManifest(dir + "/ext/hello/manifest.yaml"); err != nil {
