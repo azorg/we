@@ -1,0 +1,113 @@
+# SPEC-B — Данные, конфигурация, сессии, манифесты
+
+| Поле | Значение |
+|---|---|
+| Файл | `doc/SPEC/SPEC-B-data-model.md` |
+| Версия | 0.0.1 |
+| Дата | 2026-12-19 |
+| Статус | DRAFT |
+
+## 1. Общие правила
+
+- Версионирование форматов: поле `version`/`api_version`; обратная
+  совместимость — по возможности, миграции сохраняют данные.
+- Секреты не хранятся в конфигах/сессиях/манифестах в открытом виде;
+  ссылки на секреты — только по имени/ключу (`SPEC-F`).
+- Данные пользователя — в `~/.we/` (user) и `<project>/.we/` (project);
+  состояние/кэш — `~/.local/state/we`/`~/.cache/we` (XDG, при наличии).
+
+## 2. Конфигурация (YAML по умолчанию, JSON поддерживается)
+
+2.0. **Zero-config (D-18):** отсутствие конфиг-файлов — нормальное
+состояние: используются умолчания (+env/флаги). Создание файла — явная
+процедура через `we` (`--genconf[-yaml|-json][=FILE]`, `--mkconf`);
+обновление/миграция (`--updateconf`, `--backup`, `--no-comments`);
+просмотр эффективной конфигурации (`--showconf`); сброс (`--reset` —
+удалить конфиг/состояние с подтверждением/флагом); `we config ...`/
+TUI-мастер — те же операции. Каталоги `~/.we`/`.we` создаются только при
+необходимости записи.
+
+
+Файлы: `~/.we/config.yaml` (или `.json`), `<project>/.we/config.yaml`,
+`~/.we/auth.*` (0600). Приоритет: flags > env (`WE_*`) > project > user >
+defaults. Неизвестные ключи — предупреждение (или ошибка в strict);
+некорректные значения — fail-closed.
+
+Обязательные группы полей MVP (детали — `SPEC-D` §4):
+- `defaultProvider`, `defaultModel`, `defaultThinkingLevel`, `models`
+  (паттерны/список), `thinkingBudgets`, `modelThinkingLevels`;
+- `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
+  headers, capabilities, context/output limits, streaming;
+- `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny;
+- `sessions`: dir, compaction (`enabled`, `reserveTokens`,
+  `keepRecentTokens`), branch summary;
+- `ui`: `tuiMode` (fullscreen|regular), тема, язык (`ru|en|auto`),
+  quietStartup, showImages, scrollback/мышь/вставка;
+- `extensions`: источники/пакеты/каталоги, включение/отключение,
+  permissions по умолчанию;
+- `mcp`: серверы/транспорт/OAuth/exposure;
+- `retry`/`timeout`/`httpProxy`/`offline`/`telemetry` (телеметрия
+  отсутствует/выключена всегда);
+- `paths`: sessionDir, extensionDir, agentDir.
+
+`REQ-CFG-003` (yconf): сохранение комментариев/порядка/неизвестных ключей
+при миграции/перезаписи; атомарная запись; `--mkconf`/`--updateconf`
+аналоги через `we config init/migrate/validate`.
+
+Мастер быстрого старта (TUI): провайдер (облако/локально) → baseUrl/
+credential (без эха) → выбор/проверка модели → язык/тема → запись
+конфига (валидный, с комментариями) → smoke-вызов.
+
+## 3. Сессии и состояние
+
+- Формат хранения: JSONL-файлы (по умолчанию) с заголовком `version`,
+  `id`, `cwd`, `created`, `model`, `entries[]`; типы записей:
+  message, tool_call, tool_result, model_change, thinking_change, usage,
+  compaction, branch_summary, label, custom. Аналог pi session-format
+  (см. исследование 0001), но собственный стабильный контракт.
+- SQLite — опционально/после MVP (`OPEN-03`); экспорт/импорт JSONL
+  обязателен.
+- Действия: continue/resume/session-id/fork/clone/name/import/export/
+  compact; `--no-session` — эфемерная сессия.
+- История/состояние TUI (вкладки, настройки отображения) — локально,
+  без секретов и без обязательной телеметрии.
+
+## 4. Манифест расширения
+
+Каталог расширения (или zip-пакет):
+```text
+manifest.yaml|json        # имя, версия, api_version, runtime, permissions, entry
+prompts/                  # промпты/шаблоны/команды (prompt-рантайм)
+tools/*.lua|*.go|*.py     # скрипты/модули рантаймов
+skills/<name>/SKILL.md    # скилы
+README.md / docs/         # документация RU/EN (для автора/пользователя)
+```
+Поля манифеста (минимум): `name`, `version` (SemVer), `api_version`,
+`runtime` (`prompt|lua|go|python|mcp|skill`), `description` (en/ru),
+`permissions` (fs/net/exec/secrets/model/tools), `limits`, `entry`,
+`capabilities`/`provides`, `dependencies`, `ui` (если есть), `hash`/
+`signature` (в пакете). Схема/валидация — `we ext lint`; неизвестные поля —
+ошибка/предупреждение по api_version.
+
+Права (`permissions`) по умолчанию пустые (deny); записи:
+- `fs`: `read`/`write` с путями/префиксами (только workspace/разрешённые);
+- `net`: домены/адреса/allowlist; по умолчанию нет сети;
+- `exec`: разрешённые команды/аргументы; по умолчанию нет;
+- `secrets`: имена секретов/ключей (не значения);
+- `model`: разрешение обращаться к модели/провайдеру;
+- `tools`: список инструментов/групп;
+- `limits`: cpu/инструкции/память/таймаут/вывод.
+
+## 5. Пакет/обмен
+
+`.we-pack` (tar.gz/zip) с манифестом, содержимым, `MANIFEST.sha256` и
+опциональной подписью; экспорт/импорт без автозапуска; при установке
+показываются права и запрашивается подтверждение; секреты не входят в
+пакет. `api_version` определяет совместимость; каталог/индекс — по
+желанию/позже (`SPEC-I`).
+
+## 6. Миграции
+
+Изменение схемы конфига/сессии/манифеста — новая версия + миграция
+(сохранение/бэкап `.bak`/предпросмотр), тест миграции; старые данные
+читаются; удаление истории запрещено.

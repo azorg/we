@@ -1,0 +1,47 @@
+# SPEC-R — Инструменты, сборка, окружение
+
+| Поле | Значение |
+|---|---|
+| Файл | `doc/SPEC/SPEC-R-tools.md` |
+| Версия | 0.0.1 |
+| Дата | 2026-12-19 |
+| Статус | DRAFT |
+
+## 1. Тулчейн
+
+| Инструмент | Версия/назначение | Обязательность |
+|---|---|---|
+| Go | 1.27+ (сборка, тесты) | обязателен |
+| make | цели/гейты | обязателен |
+| git | версии/ветки/хуки | обязателен |
+| bash | скрипты/гейты (Linux; Windows — WSL/Git Bash) | обязателен |
+| python3 | вспомогательные проверки/локализация/pdf | для гейтов/доков |
+| gofmt/go vet/test/race | качество Go | обязателен |
+| golangci-lint | линтер (если установлен/CI) | обязателен в CI |
+| xlog, yconf/confdoc/genconf, YAML-пакеты, gopher-lua, SQLite, x/term/pty | зависимости по `pkg/EXTERNAL.md` | по этапам |
+| pandoc/weasyprint/libreoffice | PDF/документы | для релизных доков |
+| creack/pty + PTY | тесты CLI/TUI | для тестов |
+
+## 2. Сборка
+
+`CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/we ./cmd/we`;
+кросс-сборка Linux amd64/arm64 + Windows/macOS; артефакты — `bin/`,
+`dist/`; внешние модули — только `pkg/EXTERNAL.md`
+(`make check-external`).
+
+## 3. Гейты
+
+- `make check`: скрипты/каркас/ссылки/версии/`idea-check` (SPEC/IDEA/
+  PDF), `check-external`; после кода — `fmt-check`, `vet`, `test`.
+- `go test ./...`, `go test -race -count=1 ./...`, PTY/TUI/паритет/пилоты
+  расширений, секрет-скан/SAST (по этапам), `plan_check.py`.
+- `make docs` (релизные документы), `make readme`/`readme-check` (после
+  пакетов), `make parity`/`trace-check` (после кода).
+
+## 4. Окружение разработки/эксплуатации
+
+Linux первично; Windows/macOS — переносимость; без Node/Python venv в
+рантайме (Python — только для Python-рантайма расширений при наличии
+системного `python3`); локальные LLM endpoint'ы — через конфиг;
+секреты — вне репозитория; закрытые пилоты/внешние пути/запрещённые
+термины не упоминаются.

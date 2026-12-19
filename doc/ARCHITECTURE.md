@@ -1,0 +1,127 @@
+# Архитектура We Extend (we) 0.0.1
+
+| Поле | Значение |
+|---|---|
+| Дата | 2026-12-19 |
+| Статус | проект архитектуры; решения — ADR `doc/ai/adr/0001..0006` |
+| Основание | `IDEA.md`, `doc/SPEC/SPEC.md`, `doc/ai/research/0002.analog-architectures.md`, `D-02`, `D-12`..`D-16` |
+| Границы | SPEC — требования; здесь — декомпозиция/потоки/пакеты (не нормативные REQ) |
+
+## 1. Стиль и слои
+
+Один статический Go-бинарь (`CGO_ENABLED=0`), слоистая архитектура с
+зависимостями только вниз; общие действия CLI/TUI в ядре; расширения —
+через capability-API. Компоненты — Go-пакеты:
+
+```text
+cmd/we/                  main: вызов internal/cmd.Main
+internal/cmd/            диспетчер команд/апплетов (D-14): App interface,
+                         общие флаги/help/version/pass-through, default
+internal/cliui/          CLI/REPL: ввод/история/TAB/hotkeys/raw/cancel
+                         (адаптация идей cnet/pkg/xterm, D-13)
+internal/log/            обёртка xlog: уровни/формат/ротация/поля
+internal/config/         YAML/JSON (yconf/confdoc/genconf), precedence,
+                         валидация, миграция, мастер-TUI API
+internal/secrets/        credentials (0600), env, auth-хранилище
+internal/i18n/           каталоги RU/EN, переключение, fallback
+internal/core/           цикл агента, события, контекст/compaction,
+                         сессии (JSONL), права/подтверждения, действия
+internal/llm/            интерфейс Provider/Model/Capability, streaming,
+                         tool calls, thinking, retry/timeout, реестр
+internal/llm/openai/     OpenAI-совместимый адаптер (облако/локально)
+internal/llm/anthropic/  Anthropic-адаптер
+internal/llm/...         прочие адаптеры (по мере)
+internal/tools/          read/bash/powershell/edit/write/grep/find/ls,
+                         лимиты/таймауты/вывод, схемы
+internal/ext/            менеджер расширений: манифест, permissions,
+                         реестр capability, пакеты/обмен, lint/test
+internal/ext/prompt/     prompt-манифест, команды, шаблоны, субагенты
+internal/ext/mcp/        MCP-клиент (stdio/http/OAuth, exposure)
+internal/ext/skill/      skills (SKILL.md)
+internal/ext/lua/        gopher-lua sandbox + capability bindings
+internal/ext/rpc/        Go/Python рантаймы через JSON-RPC/stdio
+internal/agent/          субагенты, роли, оркестрация, лимиты/бюджеты
+internal/tui/            full-screen TUI (уровень pi, SPEC-T)
+internal/tui/theme/      темы/цвета
+internal/diag/           doctor/--version/self-check/JSON-диагностика
+pkg/                     публичные контракты (при необходимости)
+```
+
+## 2. Зависимости слоёв
+
+```text
+cmd/we -> internal/cmd
+internal/cmd -> config, secrets, log, i18n, core, ext, llm, tools, tui, cliui, diag
+internal/tui -> core (actions/events), config, i18n, theme, diag
+internal/cliui -> core (commands), i18n, config
+internal/core -> llm, tools, ext (capability), agent, config/state, log
+internal/llm -> (net/http только через адаптеры)
+internal/tools -> (fs/exec только через permission interface)
+internal/ext -> ext/* runtime, core events (без импорта tui/cliui)
+internal/agent -> llm, tools, core (через интерфейсы)
+internal/config -> yconf/confdoc, log
+internal/diag -> config, ext, llm, secrets (read-only)
+```
+
+Запрещено: `core` → `tui/cliui`; `ext` → сырые `os/exec`/`net`/`fs`
+вне capability; `llm` → `tui`; `config` → секреты в открытом виде;
+локальные копии внешних модулей. Проверка — `make arch`/`scripts/arch-check.sh`
+по `doc/ai/quality/ARCH-RULES.tsv` (заполняется при появлении кода).
+
+## 3. Потоки выполнения
+
+1. **CLI:** args → `internal/cmd` (global flags, команда, pass-through) →
+   applet (`core`, `config`, `ext`, `mcp`, `auth`, `session`, `models`,
+   `diag`) → text/JSON/RPC вывод.
+2. **TUI:** `internal/tui` → `internal/core` (действия/события) → `llm/core/
+   tools/ext`; UI-события/стриминг → рендер; ввод/очередь сообщений —
+   в `core`/`tui`.
+3. **LLM-запрос:** `core` → `llm.Provider.Stream` → адаптер (HTTP/SSE/WS) →
+   события (text/thinking/tool_call/usage/error) → `core` →
+   TUI/JSON/CLI; ретраи/таймауты — в `llm`/`core`.
+4. **Инструмент:** модель → `core` tool_call → permission check
+   (режим/подтверждение/права расширения) → `internal/tools` или
+   `ext`-инструмент → результат (лимит вывода) → `core`.
+5. **Расширение:** манифест → валидация/права → рантайм (prompt/MCP/
+   skill/Lua/JSON-RPC) → capability-вызовы → события/регистрации.
+6. **Конфиг/мастер:** `tui` мастер → `config` (yconf; комментарии/
+   атомарно) → `secrets` (0600) → проверка провайдера → сохранение.
+
+## 4. Пакеты и ответственность
+
+| Пакет | Владеет | Не делает |
+|---|---|---|
+| `internal/cmd` | разбор CLI/команды, коды, help | бизнес-логику агента |
+| `internal/tui` | рендер/ввод/оверлеи/themes | вызовы провайдеров напрямую |
+| `internal/cliui` | line-mode ввод/история/REPL | full-screen рендер |
+| `internal/core` | сессии/цикл/события/права | сеть/fs напрямую вне tools/llm |
+| `internal/llm` | протоколы провайдеров | UI/сессии |
+| `internal/tools` | встроенные инструменты | обход permissions |
+| `internal/ext` | манифест/права/рантаймы | импорт tui/cliui |
+| `internal/agent` | субагенты/оркестрация | дублирование core-цикла |
+| `internal/config` | YAML/JSON/precedence | хранение секретов |
+| `internal/secrets` | credentials/0600 | вывод в логи |
+| `internal/compaction`/`internal/session` | история/сжатие/дерево | UI |
+
+## 5. Потоки данных и состояние
+
+- `~/.we/` — config/auth/sessions/extensions; `.we/` — проект;
+  `~/.local/state/we`/`~/.cache/we` — состояние/кэш (XDG).
+- Сессии — JSONL (версия/записи) в `internal/session`; SQLite —
+  опциональный бэкенд (`OPEN-03`).
+- Манифест/пакет расширения — `internal/ext`; исполнение — рантаймы;
+  права — единый `PermissionSet`.
+
+## 6. Переносимость и сборка
+
+- Go 1.27+, `CGO_ENABLED=0`, `-trimpath`, версия из `VERSION.txt`.
+- Linux первично; Windows/macOS — build-теги/пути; PTY/терминал —
+  degraded-режим; внешние модули — `pkg/EXTERNAL.md`.
+- `xlog`, `yconf/confdoc/genconf`, `cterm`-утилиты, `gopher-lua`,
+  `x/term`/`pty` — по `D-12`/`D-13`; Fyne/cgo не используются.
+
+## 7. Ссылки
+
+`doc/SPEC/SPEC-A-architecture.md` (требования к архитектуре),
+`doc/ai/adr/0001..0006`, `doc/ai/research/0002.analog-architectures.md`,
+`D-02`, `D-12`..`D-16`.

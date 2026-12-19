@@ -4,7 +4,7 @@
 |---|---|
 | Дата | 2026-12-19 |
 | Версия | 0.0.1 (из `VERSION.txt`) |
-| Стадия | каркас + IDEA; SPEC — следующий шаг |
+| Стадия | SPEC 0.0.1 DRAFT готова; впереди реализация (TUI по SPEC-T) |
 | Роль | публичный пилот каркаса `ai-rnd` (`D-06`) |
 | Push | только по явному указанию Автора или самим Автором; временно (`D-07`) |
 | Правки Автора | включать в коммиты как есть (`D-08`) |
@@ -15,7 +15,7 @@
 
 ## Сделано
 
-- Инициализирован репозиторий `~/work/we`, подключён `origin`
+- Инициализирован репозиторий we, подключён `origin`
   `git@github.com:azorg/we.git` поверх начального коммита `Initial commit`.
 - Взят каркас `ai-rnd` (сценарий C, greenfield): `AGENTS.md`,
   `CODING-STANDARD.md`, `doc/ai/`, `agents/`, `scripts/`, `.githooks/`,
@@ -45,18 +45,36 @@
   работы совершенствовать `ai-rnd` (правила/шаблоны/гейты/инструменты)
   отдельными изменениями/отчётами.
 
+## SPEC 0.0.1 и архитектура (2026-12-19)
+
+- Создана первая SPEC (`doc/SPEC/SPEC.md`, приложения A–U, включая
+  `SPEC-T` — TUI-паритет pi), план `doc/ai/plans/0001.*`, анализ
+  аналогов/архитектур `doc/ai/research/0001..0002`.
+- Архитектура: `doc/ARCHITECTURE.md` (Go-пакеты/потоки/границы), ADR
+  `doc/ai/adr/0001..0006`; SPEC — только требования (`D-17`).
+- Решения/требования: `D-11` язык (код/сообщения English; SPEC русский, EN
+  отложен), `D-12` xlog/yconf (+ утилиты cterm), `D-13` xterm-слой CLI/REPL,
+  `D-14` идея CLI-апплетов cnet, `D-15/D-16` TUI уровня pi/нескромное
+  повторение pi, `D-18` zero-config (установка — копирование `we` в PATH).
+- Проверки: `make check` (scripts/scaffold/versions/links/idea-check) —
+  PASS; `plan_check.py` — PASS; IDEA.pdf пересобран.
+
+
 ## Проверки
 
-Ожидаемые/выполненные на 2026-12-19:
+На 2026-12-19 (SPEC 0.0.1/архитектура):
 
 ```bash
-make check      # scripts-check + scaffold-check + go-check(SKIP) + idea-check(SKIP)
-make idea-pdf   # IDEA.pdf с IDEA-SHA256
+make check        # PASS: scripts/scaffold/links/versions/idea-check
+make idea-pdf     # IDEA.pdf с IDEA-SHA256 (0.0.1)
+python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 ```
 
-- Go-кода ещё нет: `go-check` и `idea-check` (SPEC) честно печатают SKIP;
-  цели активируются при появлении `*.go` и `doc/SPEC/SPEC.md`.
-- Живые прогоны LLM/расширений не выполнялись (нет реализации).
+- Go-кода ещё нет: `go-check` честно печатает SKIP; живые LLM/расширения/
+  TUI-прогоны не выполнялись (нет реализации).
+- `idea-check`: principles=18, mapped=18 — PASS.
+- Ссылок на закрытые/внешние пути (`work/space`, домашние каталоги) в
+  публичном дереве нет (проверка grep).
 
 ## Открыто / следующий шаг
 

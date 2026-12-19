@@ -4,6 +4,39 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Создана первая SPEC 0.0.1: `doc/SPEC/SPEC.md` + приложения A–U
+  (включая `SPEC-T` — нескромное повторение TUI pi 1.10.0); план 0001 +
+  находки, реестр планов; исследования 0001 (CLI/TUI/API аналогов) и
+  0002 (внутренняя архитектура pi/opencode/codewhale).
+- Архитектура `we`: `doc/ARCHITECTURE.md` (Go-пакеты/потоки/границы),
+  ADR `doc/ai/adr/0001..0006`, `D-17` (ADR отдельно от SPEC);
+  `SPEC-A` — требования к архитектуре.
+- Нормативные добавления: `D-18` zero-config (установка — копирование
+  `we` в PATH; `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/
+  `--no-comments`/`--showconf`/`--reset` по опыту cnet/cchat/cterm);
+  `D-13` xterm-слой, `D-14` идея CLI-апплетов, `D-15/D-16` TUI уровня pi.
+  Подключены источники xlog/yconf/yterm? (xlog, yconf/confdoc/genconf,
+  cterm-утилиты; cnet/pkg/xterm адаптация; cnet/internal/cmd идея).
+- В `CODING-STANDARD.md` §3.3/3.3a внесено правило: `interface.go` —
+  описание структурного компонента/контракта пакета, `doc.go` —
+  пояснительная go doc документация (English).
+- Проверки: `make check` PASS (idea-check PASS), `plan_check.py` PASS;
+  `IDEA.pdf` пересобран; домашние/внешние пути из публичных документов
+  убраны. Коммит(ы) в `develop` (D-10), push — по D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Взяты на борт `github.com/azorg/xlog` и переиспользуемые pure-Go
+  пакеты/паттерны открытых пилотов (`cterm/pkg/yconf`, `confdoc`,
+  `genconf`, `atomicwrite`, `duration`, `expandhome`, `flagoptional`;
+  `cterm/pkg/vt` — кандидат; `cdialog` — PTY/матрица, без runtime).
+  Записано `D-12`, обновлены `IDEA.md`, `pkg/EXTERNAL.md`, DECISIONS;
+  `IDEA.pdf` пересобран; дополнительно решены `D-13` (`cnet/pkg/xterm` —
+  основа CLI/REPL-слоя) и `D-14` (идея CLI-апплетов `cnet`, без импорта и
+  symlink-алиасов). Коммит в `develop` (D-10), не запушен (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Убраны ссылки на закрытый файл со списком пилотов из `IDEA.md`,
   `AGENTS.md`, `PLAN.md`, `doc/ai/quality/DECISIONS.md`; заменены на
   обезличенное «закрытый список пилотов `ai-rnd`»/«правило публичности».
@@ -128,7 +161,7 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
-- Создан публичный репозиторий `~/work/we` (каркас ai-rnd, сценарий C):
+- Создан публичный репозиторий we (каркас ai-rnd, сценарий C):
   `AGENTS.md`, `CODING-STANDARD.md` (адаптирован: комментарии/go doc —
   English, пользовательская документация RU+EN), `IDEA.md`, `IDEA.pdf`,
   `Makefile`, `scripts/check-scaffold.sh`, `README.md`/`README.en.md`,
