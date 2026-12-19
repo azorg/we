@@ -1373,3 +1373,16 @@
 - В коммит включены новые материалы Автора
   (`doc/ai/plans/0059.plan-tui-message-highlighting-research.md`,
   `doc/ai/research/0006.tui-message-highlighting.md`) как есть (`D-08`).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- План 0058 (`REQ-TUI-022`) шаг 3.5: добавлено приложение
+  `doc/SPEC/SPEC-V-tui-commands.md` (полный перечень встроенных
+  TUI-команд по группам), обновлены `doc/SPEC/README.md`, `SPEC.md`
+  (`SPEC-A..V`), guide RU/EN и man-страницы RU/EN (секции TUI COMMANDS /
+  КОМАНДЫ TUI); гейт `scripts/commands-check.sh`
+  (`make commands-check` в `make check`) сверяет реестр
+  `internal/tui/command_registry.go` с SPEC-V, guide RU/EN, man RU/EN и
+  golden `help-80x24.txt`. План 0058 закрыт.
+- Проверки: `make commands-check` (32 commands), `make scripts-check`,
+  `make man-check`, `make check` PASS.

@@ -7,7 +7,7 @@
 | Версия | 0.0.1 (из `VERSION.txt`) |
 | Дата | 2026-12-19 |
 | Автор | Автор + AI-ассистент |
-| Статус | SPEC 0.0.1 DRAFT; см. `SPEC.md` и приложения A–U/T |
+| Статус | SPEC 0.0.1 DRAFT; см. `SPEC.md` и приложения A–V/T |
 
 ## 1. Назначение
 
@@ -46,6 +46,7 @@
 | `T.tui-pi-parity.*` | TUI-паритет pi (`SPEC-T-tui-pi-parity.md`) |
 | `T.*` | резерв (доменное приложение) |
 | `U.normative-refs.*` | каталог внешних источников (редакции, ссылки) |
+| `V.tui-commands.*` | полный перечень команд TUI (`SPEC-V-tui-commands.md`) |
 | `contracts.snapshot` | снимок контрактов (генерируется) |
 | `TRACE.tsv` | матрица REQ → тест → статус |
 
@@ -74,6 +75,7 @@
 | S | `templates/SPEC-S-certification.md` |
 | T | резерв: доменное приложение |
 | U | `templates/SPEC-U-normative-refs.md` |
+| V | TUI-команды: перечень синхронизируется с реестром (`SPEC-V-tui-commands.md`) |
 
 ## 3. Статусы
 

@@ -155,8 +155,15 @@ Privacy, Sessions, Context, General, Custom); `/help <команда>` и
 невалидные скилы пропускаются с предупреждением; `enable-skill-commands:
 false` (`WE_ENABLE_SKILL_COMMANDS=false` или `we config set
 enable-skill-commands false`) отключает регистрацию/исполнение
-`/skill:<name>`, оставляя скилы загруженными как ресурс. Без TTY
-используется построчный режим.
+`/skill:<name>`, оставляя скилы загруженными как ресурс. Полный перечень
+TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
+`/model`, `/thinking`, `/scoped-models`, `/settings`, `/wizard`, `/theme`,
+`/hotkeys`; Permissions — `/permissions`, `/mode`, `/full-access`; Privacy —
+`/redaction`; Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
+`/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
+`/trust`, `/mcp`, `/login`, `/logout`, `/copy`, `/changelog`; General —
+`/help`, `/search`, `/quit`, `/exit`; Custom — `/skill:<name>`,
+`/<prompt-template>`. Без TTY используется построчный режим.
 
 В raw-режиме во время запроса к LLM строка статуса показывает спиннер и
 `Working` (как в pi) со счётчиками текущей итерации `RX tokens`, `TX tokens`,

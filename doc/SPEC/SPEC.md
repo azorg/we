@@ -10,7 +10,7 @@
 | Статус | DRAFT; утверждает Автор |
 | Задача | WE-0001; `doc/ai/plans/0001.plan-first-spec.md` |
 | IDEA | `IDEA.md` (информативный замысел; при расхождении действует SPEC) |
-| Приложения | `doc/SPEC/SPEC-A..U`, `doc/SPEC/README.md` |
+| Приложения | `doc/SPEC/SPEC-A..V`, `doc/SPEC/README.md` |
 
 Документ в RFC-стиле (RFC 2119/8174: MUST/SHOULD/MAY). Нормативные
 требования — только в SPEC и приложениях; IDEA/README/планы требований не

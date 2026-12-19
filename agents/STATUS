@@ -1,1 +1,1 @@
-DONE agent 2026-12-19T23:40:01Z WE-0061/REQ-TUI-022 command registry/help/completion + REQ-TUI-021; make check PASS (tmux 22/22); commit d230ea0
+DONE agent 2026-12-19T23:46:24Z WE-0061 plan 0058 complete: SPEC-V/commands-check/man sync; make check PASS

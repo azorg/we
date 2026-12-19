@@ -153,7 +153,15 @@ ones; dynamic `/skill:<name>` and prompt templates use the same registry.
 warning; `enable-skill-commands: false` (`WE_ENABLE_SKILL_COMMANDS=false`
 or `we config set enable-skill-commands false`) disables
 `/skill:<name>` registration/execution while keeping skills loaded as a
-resource. Without a TTY, line mode is used.
+resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
+Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
+`/wizard`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
+`/full-access`; Privacy — `/redaction`; Sessions — `/new`, `/session`,
+`/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
+`/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
+`/copy`, `/changelog`; General — `/help`, `/search`, `/quit`, `/exit`;
+Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line mode
+is used.
 
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,
