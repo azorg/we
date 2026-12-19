@@ -28,6 +28,9 @@ func (configApp) Description() string {
 // Run implements App.
 func (configApp) Run(_ context.Context, streams IO, args []string) int {
 	dir := config.DefaultDir()
+	if handled, code := handleHierHelp(streams, "config", args); handled {
+		return code
+	}
 	if len(args) == 0 {
 		fmt.Fprintln(streams.Stderr, "usage: we config <init|show|validate|migrate|path|reset|provider|model|wizard> [options]")
 		return 2

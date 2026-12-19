@@ -1,0 +1,191 @@
+.TH WE 1 "2026-12-19" "we 0.0.1" "We Extend (we) Manual"
+.SH NAME
+we \- lightweight local AI coding agent (We Extend)
+.SH SYNOPSIS
+.B we
+[\fIglobal flags\fR] \fIcommand\fR [\fIargs\fR...]
+.br
+.B we
+[\fIglobal flags\fR] \fB-p\fR "\fIprompt\fR"
+.SH DESCRIPTION
+.B we
+is a lightweight, portable AI coding agent written in Go. It works with cloud
+and local LLM providers through a YAML/JSON configuration, runs built-in tools
+with explicit permission modes, stores sessions locally as JSONL, and provides
+both CLI commands and a terminal user interface.
+.PP
+Help has two forms: short
+.BR \-h /\-\-h
+prints the option list in the style of the Go flag package; full
+.BR \-help /\-\-help /\fBwe help\fR
+prints description, commands, environment variables, flags and examples in
+English.
+.SH COMMANDS
+.TP
+.B run \fR[\fIflags\fR] \fIprompt\fR...
+Run one prompt through the tool-using agent loop and print the assistant text.
+.TP
+.B config \fR<subcommand> [options]
+Inspect or manage configuration. Subcommands:
+.BR init ,
+.BR show ,
+.BR validate ,
+.BR migrate ,
+.BR path ,
+.BR reset ,
+.BR provider ,
+.BR model ,
+.BR wizard .
+.TP
+.B models \fR[search] [\-\-provider NAME] [\-\-json]
+List or search configured models.
+.TP
+.B auth \fR<status|set|logout> [options]
+Manage provider credentials in \fI~/.we/auth.json\fR (mode 0600).
+.TP
+.B version
+Print version, git hash and build time.
+.TP
+.B help \fR[command [subcommand...]]
+Print full English help.
+.SH OPTIONS
+.TP
+.BI \-h ", " \-\-h
+Show the short option list for we or a command.
+.TP
+.BI \-help ", " \-\-help
+Show full help with description, environment variables, flags and examples.
+.TP
+.BI \-v ", " \-\-version
+Print version and build metadata.
+.TP
+.BI \-p ", " \-\-print
+Run one prompt and print the assistant text (alias for \fBwe run\fR).
+.TP
+.B \-\-genconf
+Print a commented YAML configuration template to standard output.
+.TP
+.B \-\-genconf\-yaml[=FILE]
+Write a YAML configuration template to FILE (or print to stdout).
+.TP
+.B \-\-genconf\-json[=FILE]
+Write a JSON configuration template to FILE (or print to stdout).
+.TP
+.B \-\-mkconf
+Create the configuration file with defaults.
+.TP
+.B \-\-updateconf
+Add new configuration keys while preserving existing values, comments and
+unknown keys.
+.TP
+.B \-\-backup
+Keep a \fI.bak\fR copy when updating configuration.
+.TP
+.B \-\-no\-comments
+Do not add generated YAML key comments.
+.TP
+.B \-\-showconf
+Print the effective configuration.
+.TP
+.B \-\-reset
+Remove configuration files from the agent directory.
+.TP
+.BI \-\-agent-dir " DIR"
+Override the agent directory (same as \fBWE_AGENT_DIR\fR).
+.SS run options
+.TP
+.BI \-\-provider " NAME"
+Provider name; defaults to the configured default provider.
+.TP
+.BI \-\-model " REF"
+Model identifier or \fIprovider/model[:thinking]\fR.
+.TP
+.BI \-\-api-key " KEY"
+API key override. Prefer environment variables or \fBwe auth set\fR.
+.TP
+.BI \-\-base-url " URL"
+Provider API base URL override.
+.TP
+.BI \-\-permission-mode " MODE"
+Permission mode: \fBask\fR, \fBaccept-edits\fR or \fBfull-access\fR.
+.TP
+.B \-\-auto
+Allow all built-in tools (same as \fB\-\-permission-mode full-access\fR).
+.TP
+.BI \-c ", " \-\-continue
+Continue the latest session for the current directory.
+.TP
+.BI \-\-session " ID"
+Open or create a session with the given ID.
+.TP
+.B \-\-no\-session
+Do not load or save a session.
+.TP
+.BI \-\-max-tokens " N"
+Maximum response tokens per model call.
+.TP
+.BI \-\-max-steps " N"
+Maximum model/tool steps.
+.SH ENVIRONMENT
+.TP
+.B WE_AGENT_DIR
+Agent directory (default \fI~/.we\fR).
+.TP
+.B WE_PROVIDER, WE_MODEL, WE_BASE_URL
+Override default provider, model and API base URL.
+.TP
+.B WE_PERMISSION_MODE
+Default tool permission mode.
+.TP
+.B WE_MAX_TOKENS, WE_MAX_STEPS
+Response token and step limits.
+.TP
+.B WE_SESSION_DIR
+Session storage directory override.
+.TP
+.B WE_LOG_LEVEL
+Logger level: debug, info, warn, error.
+.TP
+.B OPENCODE_API_KEY
+Credential for the opencode-go provider.
+.TP
+.B OPENAI_API_KEY
+Credential for OpenAI-compatible providers.
+.TP
+.B ANTHROPIC_API_KEY
+Credential for Anthropic Messages providers.
+.TP
+.B GOOGLE_API_KEY, GEMINI_API_KEY
+Credential for Google Generative AI providers.
+.SH FILES
+.TP
+.I ~/.we/config.yaml
+User configuration (YAML; JSON is also supported).
+.TP
+.I ~/.we/auth.json
+Stored API credentials (mode 0600; never stored in the configuration file).
+.TP
+.I ~/.we/sessions/
+Saved JSONL sessions.
+.SH SECURITY
+we treats model output as untrusted. Tools run under an explicit permission
+mode; file tools resolve paths and reject access outside the working directory;
+shell commands run with timeouts and bounded output. Secrets are read from
+environment variables or \fIauth.json\fR and are not printed. Project resources
+require trust. OS-level sandboxing is planned; until then use a container,
+virtual machine or dedicated user for untrusted or unattended work.
+.SH EXAMPLES
+.PP
+.nf
+we -p "explain internal/cmd"
+we run --model opencode-go/deepseek-v4.1-flash "list Go files"
+we config wizard --provider local --api ollama --model llama3.1
+we config provider list --json
+we models --json
+we run -h
+we run --help
+.fi
+.SH SEE ALSO
+.BR we-config (1),
+.BR we-auth (1),
+.BR we-run (1)

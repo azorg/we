@@ -24,6 +24,9 @@ func (authApp) Description() string { return "manage provider credentials (statu
 
 // Run implements App.
 func (authApp) Run(_ context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "auth", args); handled {
+		return code
+	}
 	if len(args) == 0 {
 		fmt.Fprintln(streams.Stderr, "usage: we auth <status|set|logout> [options]")
 		return 2

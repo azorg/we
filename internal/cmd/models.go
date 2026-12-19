@@ -23,6 +23,9 @@ func (modelsApp) Description() string { return "list or search configured models
 
 // Run implements App.
 func (modelsApp) Run(_ context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "models", args); handled {
+		return code
+	}
 	fs := flag.NewFlagSet("models", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var path, provider string

@@ -4,6 +4,20 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Реализована директива Автора `D-22` (план 0003, `WE-0009`):
+  `-h|--h` — краткая справка (Usage + flag-стиль список опций);
+  `-help|--help`/`we help` — полная английская справка (Description,
+  Commands, Environment, Flags, Examples) для `we`, `run`, `config`
+  (`provider|model|wizard`), `models`, `auth` (`status|set|logout`),
+  `version`, `help`; работает без конфига/сети/ключей; `we help nope` —
+  код 2. Добавлены man-страницы `doc/man/we.1` (EN) и
+  `doc/man/we.ru.1` (RU), `scripts/check-man.sh`/`make man-check` (в
+  `make check`), копирование man в `dist/docs/<version>/man` (`make
+  docs`), тесты `internal/cmd/help_test.go`. `make check`/`make docs`
+  PASS; коммит локальный (D-07/D-10).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Реализован мульти-провайдерный слой (`WE-0008`, план 0002,
   `ADR-0008`/`D-20`): `internal/config` — `providers`/`models`,
   `default-model`, `provider/model[:thinking]`, валидация, нормализация

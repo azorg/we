@@ -19,7 +19,7 @@ GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './
 export LC_ALL = C
 .DEFAULT_GOAL := help
 
-.PHONY: help brief check scripts-check scaffold-check go-check fmt-check fmt \
+.PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
         simplify vet lint test test-race build clean idea-pdf idea-check \
         docs hooks check-external code-docrefs readme readme-check
 
@@ -30,7 +30,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check go-check idea-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check go-check idea-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -39,6 +39,9 @@ scripts-check: ## bash syntax check for scripts
 
 scaffold-check: ## scaffold, links, IDEA.pdf fingerprint, version match
 	@bash scripts/check-scaffold.sh
+
+man-check: ## man pages RU+EN presence and structure check
+	@bash scripts/check-man.sh .
 
 go-check: ## Go checks (activate when .go files appear)
 	@if [ -n "$(GO_FILES)" ]; then \
@@ -111,8 +114,12 @@ readme-check: ## package README gate (README.md + README.txt)
 	@if [ -f "$(READMES)" ]; then bash "$(READMES)" --check .; \
 	else echo "readme-check: SKIP (no $(READMES))"; fi
 
-docs: ## release documents (TXT/ODT/PDF) — after filling doc/release
+docs: ## release documents (TXT/ODT/PDF) and man pages RU/EN
 	@bash scripts/build-docs.sh
+	@if [ -d doc/man ] && [ -d dist/docs/$(VERSION) ]; then \
+		mkdir -p dist/docs/$(VERSION)/man && cp doc/man/*.1 dist/docs/$(VERSION)/man/; \
+		echo "man pages copied: dist/docs/$(VERSION)/man"; \
+	fi
 
 hooks: ## install git hooks (.githooks)
 	@bash scripts/install-hooks.sh

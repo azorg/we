@@ -31,6 +31,9 @@ func (runApp) Description() string { return "run one prompt (with tools) and pri
 
 // Run implements App.
 func (runApp) Run(ctx context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "run", args); handled {
+		return code
+	}
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var provider, model, baseURL, apiKey, mode, permission string

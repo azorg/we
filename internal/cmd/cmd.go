@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"sort"
 	"strings"
 
 	"github.com/azorg/we/version"
@@ -29,23 +28,22 @@ func Main(args []string, streams IO) int {
 		streams.Stderr = io.Discard
 	}
 
-	name := "we"
 	rest := args
 	if len(args) > 0 && args[0] != "" {
 		rest = args[1:]
 	}
 	if len(rest) == 0 {
-		printUsage(streams.Stdout, name)
+		printTopHelp(streams.Stdout, "full")
 		return 0
-	}
-	if handled, code := handleConfigFlags(streams, rest); handled {
-		return code
 	}
 
 	first := rest[0]
 	switch first {
-	case "-h", "--help":
-		printUsage(streams.Stdout, name)
+	case "-h", "--h":
+		printTopHelp(streams.Stdout, "short")
+		return 0
+	case "-help", "--help":
+		printTopHelp(streams.Stdout, "full")
 		return 0
 	case "help":
 		return runHelpApplet(streams, rest[1:])
@@ -54,6 +52,9 @@ func Main(args []string, streams IO) int {
 		return 0
 	case "-p", "--print":
 		return runApp{}.Run(context.Background(), streams, rest[1:])
+	}
+	if handled, code := handleConfigFlags(streams, rest); handled {
+		return code
 	}
 
 	if strings.HasPrefix(first, "-") {
@@ -71,35 +72,47 @@ func Main(args []string, streams IO) int {
 	return 2
 }
 
-// printUsage writes the top-level help text.
-func printUsage(w io.Writer, name string) {
-	fmt.Fprintf(w, "%s %s\n\n", name, version.BuildInfo())
-	fmt.Fprintf(w, "Usage:\n  %s [--help|-h] [--version|-v] <command> [args...]\n\n", name)
-	fmt.Fprintln(w, "Commands:")
-	apps := builtinApplets()
-	names := make([]string, 0, len(apps))
-	for n := range apps {
-		names = append(names, n)
-	}
-	sort.Strings(names)
-	for _, n := range names {
-		fmt.Fprintf(w, "  %-10s %s\n", n, apps[n].Description())
-	}
-	fmt.Fprintln(w, "  help       show this help")
-}
-
 // printVersion writes the build metadata line.
 func printVersion(w io.Writer) {
 	fmt.Fprintf(w, "we %s\n", version.BuildInfo())
 }
 
-// runHelpApplet handles "we help [args]".
+// runHelpApplet handles "we help [command [subcommand...]]".
 func runHelpApplet(streams IO, args []string) int {
-	if len(args) > 0 {
-		fmt.Fprintf(streams.Stderr, "we help: unexpected argument %q\n", args[0])
+	if len(args) == 0 {
+		printTopHelp(streams.Stdout, "full")
+		return 0
+	}
+	if mode := helpMode(args); mode == "short" {
+		printTopHelp(streams.Stdout, "short")
+		return 0
+	}
+	if args[0] == "we" {
+		printTopHelp(streams.Stdout, "full")
+		return 0
+	}
+	target := resolveHelpTarget("", args[1:])
+	if target != "" {
+		target = strings.TrimSpace(target)
+	}
+	name := strings.Join(args, " ")
+	if _, ok := lookupHelp(name); !ok {
+		// Fall back to the longest known prefix (for example
+		// "help config provider add" -> "config provider").
+		name = ""
+		for i := len(args); i > 0; i-- {
+			cand := strings.Join(args[:i], " ")
+			if _, ok := lookupHelp(cand); ok {
+				name = cand
+				break
+			}
+		}
+	}
+	if name == "" {
+		fmt.Fprintf(streams.Stderr, "we help: unknown command %q\n", args[0])
 		return 2
 	}
-	printUsage(streams.Stdout, "we")
+	printHelp(streams.Stdout, name, "full")
 	return 0
 }
 
@@ -125,6 +138,9 @@ func (versionApp) Description() string { return "print version and build metadat
 
 // Run implements App.
 func (versionApp) Run(_ context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "version", args); handled {
+		return code
+	}
 	if len(args) > 0 {
 		fmt.Fprintf(streams.Stderr, "we version: unexpected argument %q\n", args[0])
 		return 2

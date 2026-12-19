@@ -1,0 +1,510 @@
+// File: "help.go"
+
+package cmd
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+
+	"github.com/azorg/we/version"
+)
+
+// helpMode returns "short" for -h/--h, "full" for -help/--help, or "".
+// Scanning stops at "--".
+func helpMode(args []string) string {
+	for _, a := range args {
+		if a == "--" {
+			return ""
+		}
+		switch a {
+		case "-h", "--h":
+			return "short"
+		case "-help", "--help":
+			return "full"
+		}
+	}
+	return ""
+}
+
+// helpFlag describes one option in the short/full help output.
+type helpFlag struct {
+	// Name is printed after a leading dash (for example "model" or "c").
+	Name string
+	// Type is the option type label (string, int, bool, or empty).
+	Type string
+	// Default is the default value text when meaningful.
+	Default string
+	// Desc is the English one-line description.
+	Desc string
+}
+
+// helpSpec is the complete help metadata for one command or subcommand.
+type helpSpec struct {
+	Usage       string
+	Summary     string
+	Description string
+	Commands    [][2]string
+	Env         [][2]string
+	Flags       []helpFlag
+	Examples    []string
+}
+
+var globalEnv = [][2]string{
+	{"WE_AGENT_DIR", "agent directory (default ~/.we)"},
+	{"WE_PROVIDER", "override default provider name"},
+	{"WE_MODEL", "override default model identifier"},
+	{"WE_BASE_URL", "override provider API base URL"},
+	{"WE_PERMISSION_MODE", "tool permission mode (ask|accept-edits|full-access)"},
+	{"WE_MAX_TOKENS", "maximum tokens per model response"},
+	{"WE_MAX_STEPS", "maximum model/tool steps per run"},
+	{"WE_SESSION_DIR", "session storage directory override"},
+	{"WE_LOG_LEVEL", "logger level (debug|info|warn|error)"},
+	{"OPENCODE_API_KEY", "credential for the opencode-go provider"},
+	{"OPENAI_API_KEY", "credential for OpenAI-compatible providers"},
+	{"ANTHROPIC_API_KEY", "credential for Anthropic Messages providers"},
+	{"GOOGLE_API_KEY", "credential for Google Generative AI providers"},
+	{"GEMINI_API_KEY", "fallback credential for Google Generative AI"},
+}
+
+func helpSpecs() map[string]helpSpec {
+	specs := map[string]helpSpec{
+		"we": {
+			Usage:       "we [global flags] <command> [args...]",
+			Summary:     "We Extend (we) — lightweight local AI coding agent",
+			Description: "we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "h", Desc: "show the short option list"},
+				{Name: "h-alias", Type: "", Desc: "alias: --h"},
+				{Name: "help", Desc: "show full help with description, environment, flags and examples"},
+				{Name: "help-alias", Desc: "alias: --help (also: we help [command])"},
+				{Name: "v", Desc: "print version and build metadata"},
+				{Name: "version", Desc: "print version and build metadata"},
+				{Name: "genconf", Desc: "print a commented YAML configuration template to stdout"},
+				{Name: "genconf-yaml", Type: "FILE", Desc: "write a YAML configuration template to FILE"},
+				{Name: "genconf-json", Type: "FILE", Desc: "write a JSON configuration template to FILE"},
+				{Name: "mkconf", Desc: "create the configuration file with defaults"},
+				{Name: "updateconf", Desc: "add new keys to the configuration file preserving existing values"},
+				{Name: "backup", Desc: "keep a .bak copy with --updateconf"},
+				{Name: "no-comments", Desc: "do not add generated YAML key comments"},
+				{Name: "showconf", Desc: "print the effective configuration"},
+				{Name: "reset", Desc: "remove configuration files from the agent directory"},
+				{Name: "agent-dir", Type: "DIR", Desc: "override the agent directory (same as WE_AGENT_DIR)"},
+				{Name: "p", Desc: "print mode: run one prompt and print the assistant text"},
+				{Name: "print", Desc: "print mode: run one prompt and print the assistant text"},
+			},
+			Examples: []string{
+				`we -p "explain internal/cmd"`,
+				`we run --model opencode-go/deepseek-v4.1-flash "list Go files"`,
+				`we config wizard --provider local --api ollama --model llama3.1`,
+				`we models --json`,
+				`we -h`,
+				`we --help`,
+			},
+		},
+		"run": {
+			Usage:       "we run [flags] <prompt...>",
+			Summary:     "Run one prompt through the tool-using agent loop",
+			Description: "Sends a prompt to the selected provider/model, runs built-in tools when requested by the model, saves the session and prints the final assistant text.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "provider", Type: "string", Desc: "provider name (default: config default provider)"},
+				{Name: "model", Type: "string", Desc: "model identifier or provider/model[:thinking]"},
+				{Name: "m", Type: "string", Desc: "alias for --model"},
+				{Name: "base-url", Type: "string", Desc: "provider API base URL override"},
+				{Name: "api-key", Type: "string", Desc: "API key override (prefer env or we auth set)"},
+				{Name: "mode", Type: "string", Default: "text", Desc: "output mode: text"},
+				{Name: "permission-mode", Type: "string", Desc: "permission mode: ask, accept-edits, full-access"},
+				{Name: "auto", Type: "bool", Desc: "allow all tools (same as --permission-mode full-access)"},
+				{Name: "continue", Type: "bool", Desc: "continue the latest session for this directory"},
+				{Name: "c", Type: "bool", Desc: "alias for --continue"},
+				{Name: "session", Type: "string", Desc: "session ID to open or create"},
+				{Name: "session-id", Type: "string", Desc: "alias for --session"},
+				{Name: "session-dir", Type: "string", Desc: "session storage directory (default ~/.we/sessions)"},
+				{Name: "no-session", Type: "bool", Desc: "do not load or save a session"},
+				{Name: "max-tokens", Type: "int", Default: "config/default", Desc: "maximum tokens per model response"},
+				{Name: "max-steps", Type: "int", Default: "config/default", Desc: "maximum tool/model steps"},
+			},
+			Examples: []string{
+				`we run "read README.md and summarize it"`,
+				`we run --model local/llama3.1 --auto "fix the failing test"`,
+				`we run --provider openai --model gpt-4o-mini "explain go.mod"`,
+				`we run -c "continue the previous session"`,
+			},
+		},
+		"config": {
+			Usage:       "we config <init|show|validate|migrate|path|reset|provider|model|wizard> [options]",
+			Summary:     "Inspect or manage YAML/JSON configuration",
+			Description: "Reads, validates, migrates and updates the we configuration. Providers and models are stored in one schema shared by CLI commands and the future TUI wizard.",
+			Commands: [][2]string{
+				{"init", "create a configuration file with defaults"},
+				{"show", "print the effective configuration (yaml or json)"},
+				{"validate", "validate the configuration file"},
+				{"migrate", "add new keys while preserving values, comments and unknown keys"},
+				{"path", "print the configuration file path"},
+				{"reset", "remove configuration files from the agent directory"},
+				{"provider", "add, edit, remove or list providers"},
+				{"model", "add, edit, remove, list or select the default model"},
+				{"wizard", "configure a provider, model and optional credential in one step"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "format", Type: "string", Desc: "output/init format: yaml|json"},
+				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
+				{Name: "backup", Type: "bool", Desc: "keep previous file as <file>.bak (migrate)"},
+			},
+			Examples: []string{
+				`we config init --format yaml`,
+				`we config show`,
+				`we config validate`,
+				`we config provider add local --api ollama --base-url http://localhost:11434`,
+				`we config model add local llama3.1 --tools`,
+				`we config model default local/llama3.1`,
+				`we config wizard --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin`,
+			},
+		},
+		"config provider": {
+			Usage:       "we config provider <add|edit|remove|list> [options]",
+			Summary:     "Manage configured LLM providers",
+			Description: "Adds, edits, removes or lists providers. Supported API types: anthropic-messages, openai-completions, google-generative-ai, ollama.",
+			Commands: [][2]string{
+				{"add", "add a provider (api and base-url options)"},
+				{"edit", "update fields of an existing provider"},
+				{"remove", "remove a provider that is not the default"},
+				{"list", "list providers (optionally --json)"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "name", Type: "string", Desc: "provider name (positional for add/edit/remove)"},
+				{Name: "api", Type: "string", Desc: "API type: anthropic-messages, openai-completions, google-generative-ai, ollama"},
+				{Name: "base-url", Type: "string", Desc: "provider API base URL"},
+				{Name: "auth-ref", Type: "string", Desc: "auth.json credential entry name"},
+				{Name: "api-key-env", Type: "string", Desc: "credential environment variable name"},
+				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
+				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
+			},
+			Examples: []string{
+				`we config provider add openai --api openai-completions --api-key-env OPENAI_API_KEY`,
+				`we config provider add local --api ollama --base-url http://localhost:11434`,
+				`we config provider edit local --auth-ref local-token`,
+				`we config provider list --json`,
+				`we config provider remove openai`,
+			},
+		},
+		"config model": {
+			Usage:       "we config model <add|edit|remove|list|default> [options]",
+			Summary:     "Manage configured models and the default model",
+			Description: "Adds, edits, removes or lists models inside a provider and selects default-model as provider/model[:thinking].",
+			Commands: [][2]string{
+				{"add", "add a model to a provider"},
+				{"edit", "update fields of an existing model"},
+				{"remove", "remove a model that is not the default"},
+				{"list", "list models (optionally --provider/--json)"},
+				{"default", "set default-model as provider/model[:thinking]"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "provider", Type: "string", Desc: "provider name (also positional for add/edit/remove)"},
+				{Name: "id", Type: "string", Desc: "model identifier (also positional for add/edit/remove)"},
+				{Name: "name", Type: "string", Desc: "human-readable model name"},
+				{Name: "api", Type: "string", Desc: "model-specific API override"},
+				{Name: "base-url", Type: "string", Desc: "model-specific base URL override"},
+				{Name: "auth-ref", Type: "string", Desc: "model-specific auth reference"},
+				{Name: "api-key-env", Type: "string", Desc: "model-specific credential env name"},
+				{Name: "context-window", Type: "int", Desc: "context window size in tokens"},
+				{Name: "max-tokens", Type: "int", Desc: "maximum output tokens"},
+				{Name: "thinking", Type: "bool", Desc: "model supports thinking/reasoning"},
+				{Name: "tools", Type: "bool", Desc: "model supports tool calls"},
+				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
+				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
+				{Name: "ref", Type: "string", Desc: "model reference provider/model[:thinking] for default"},
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
+			},
+			Examples: []string{
+				`we config model add local llama3.1 --tools --context-window 131072`,
+				`we config model edit local llama3.1 --max-tokens 4096`,
+				`we config model default local/llama3.1:medium`,
+				`we config model list --provider local --json`,
+				`we config model remove local old-model`,
+			},
+		},
+		"config wizard": {
+			Usage:       "we config wizard --provider NAME --model ID [options]",
+			Summary:     "Configure a provider, model and optional credential in one step",
+			Description: "Creates or updates a provider and model, optionally stores the credential from stdin in auth.json (0600, never echoed and never written to the config file) and optionally selects default-model.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "provider", Type: "string", Desc: "provider name (also positional)"},
+				{Name: "api", Type: "string", Default: "anthropic-messages", Desc: "API type for a new provider"},
+				{Name: "base-url", Type: "string", Desc: "provider API base URL"},
+				{Name: "auth-ref", Type: "string", Desc: "auth.json credential entry name"},
+				{Name: "api-key-env", Type: "string", Desc: "credential environment variable name"},
+				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
+				{Name: "model", Type: "string", Desc: "model identifier (also positional)"},
+				{Name: "name", Type: "string", Desc: "human-readable model name"},
+				{Name: "model-api", Type: "string", Desc: "model-specific API override"},
+				{Name: "context-window", Type: "int", Desc: "context window size in tokens"},
+				{Name: "max-tokens", Type: "int", Desc: "maximum output tokens"},
+				{Name: "thinking", Type: "bool", Desc: "model supports thinking/reasoning"},
+				{Name: "tools", Type: "bool", Desc: "model supports tool calls"},
+				{Name: "set-default", Type: "bool", Default: "true", Desc: "set the model as default-model"},
+				{Name: "no-default", Type: "bool", Desc: "do not change default-model"},
+				{Name: "api-key-stdin", Type: "bool", Desc: "read the API key from stdin (never echoed)"},
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
+			},
+			Examples: []string{
+				`echo "$OPENAI_API_KEY" | we config wizard --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin`,
+				`we config wizard --provider local --api ollama --base-url http://localhost:11434 --model llama3.1 --tools`,
+				`we config wizard --provider opencode-go --model deepseek-v4.1-flash --api-key-stdin`,
+			},
+		},
+		"models": {
+			Usage:       "we models [search] [flags]",
+			Summary:     "List or search configured models",
+			Description: "Lists models from declared providers (including the implicit legacy provider) with API type, base URL and the default marker. Search matches ref, provider, model and name.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "provider", Type: "string", Desc: "filter by provider name"},
+				{Name: "json", Type: "bool", Desc: "print JSON"},
+			},
+			Examples: []string{
+				`we models`,
+				`we models local`,
+				`we models --provider openai --json`,
+			},
+		},
+		"auth": {
+			Usage:       "we auth <status|set|logout> [options]",
+			Summary:     "Manage provider credentials",
+			Description: "Stores and checks provider API keys in ~/.we/auth.json (0600). Environment variables are preferred for automation; stdin avoids exposing secrets in argv.",
+			Commands: [][2]string{
+				{"status", "show env/stored credential presence"},
+				{"set", "store an API key (prefer --api-key-stdin)"},
+				{"logout", "remove stored credentials for a provider"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "provider", Type: "string", Default: "opencode-go", Desc: "provider name"},
+				{Name: "api-key", Type: "string", Desc: "API key (prefer --api-key-stdin or env; visible in process args)"},
+				{Name: "api-key-stdin", Type: "bool", Desc: "read API key from stdin"},
+			},
+			Examples: []string{
+				`echo "$OPENCODE_API_KEY" | we auth set --provider opencode-go --api-key-stdin`,
+				`we auth status --provider local`,
+				`we auth logout --provider opencode-go`,
+			},
+		},
+		"version": {
+			Usage:       "we version",
+			Summary:     "Print version and build metadata",
+			Description: "Prints the product version, git hash and build time compiled into the binary.",
+			Flags: []helpFlag{
+				{Name: "v", Desc: "alias at top level for we version"},
+				{Name: "version", Desc: "alias at top level for we version"},
+			},
+			Examples: []string{`we version`, `we --version`},
+		},
+		"help": {
+			Usage:       "we help [command [subcommand...]]",
+			Summary:     "Show full help for we or a command",
+			Description: "Prints full English help. Use -h/--h on a command for the short flag list.",
+			Examples:    []string{`we help`, `we help run`, `we help config provider`, `we help config model`},
+		},
+	}
+	for _, sub := range []string{"status", "set", "logout"} {
+		base := specs["auth"]
+		base.Usage = "we auth " + sub + " [options]"
+		base.Summary = "Credential command: auth " + sub
+		base.Commands = nil
+		switch sub {
+		case "status":
+			base.Description = "Shows whether env and stored credentials exist for the provider (never prints the key)."
+		case "set":
+			base.Description = "Stores an API key in auth.json (0600). Prefer --api-key-stdin to avoid argv exposure."
+		case "logout":
+			base.Description = "Removes stored credentials for the provider from auth.json."
+		}
+		specs["auth "+sub] = base
+	}
+	return specs
+}
+
+func lookupHelp(name string) (helpSpec, bool) {
+	specs := helpSpecs()
+	if spec, ok := specs[name]; ok {
+		return spec, true
+	}
+	return helpSpec{}, false
+}
+
+func printHelp(w io.Writer, name, mode string) bool {
+	if name == "we" {
+		return printTopHelp(w, mode)
+	}
+	spec, ok := lookupHelp(name)
+	if !ok {
+		return false
+	}
+	if mode == "short" {
+		fmt.Fprintf(w, "we %s\n\n", version.BuildInfo())
+		fmt.Fprintf(w, "Usage:\n  %s\n\n", spec.Usage)
+		fmt.Fprintln(w, "Flags:")
+		printHelpFlags(w, spec.Flags)
+		return true
+	}
+	fmt.Fprintf(w, "we %s — %s\n\n", version.BuildInfo(), spec.Summary)
+	fmt.Fprintf(w, "Usage:\n  %s\n\n", spec.Usage)
+	if spec.Description != "" {
+		fmt.Fprintf(w, "Description:\n  %s\n\n", spec.Description)
+	}
+	if len(spec.Commands) > 0 {
+		fmt.Fprintln(w, "Commands:")
+		for _, c := range spec.Commands {
+			fmt.Fprintf(w, "  %-12s %s\n", c[0], c[1])
+		}
+		fmt.Fprintln(w)
+	}
+	if len(spec.Env) > 0 {
+		fmt.Fprintln(w, "Environment:")
+		for _, e := range spec.Env {
+			fmt.Fprintf(w, "  %-20s %s\n", e[0], e[1])
+		}
+		fmt.Fprintln(w)
+	}
+	if len(spec.Flags) > 0 {
+		fmt.Fprintln(w, "Flags:")
+		printHelpFlags(w, spec.Flags)
+		fmt.Fprintln(w)
+	}
+	if len(spec.Examples) > 0 {
+		fmt.Fprintln(w, "Examples:")
+		for _, ex := range spec.Examples {
+			fmt.Fprintf(w, "  %s\n", ex)
+		}
+		fmt.Fprintln(w)
+	}
+	return true
+}
+
+func printTopHelp(w io.Writer, mode string) bool {
+	spec := helpSpecs()["we"]
+	if mode == "short" {
+		fmt.Fprintf(w, "we %s\n\n", version.BuildInfo())
+		fmt.Fprintf(w, "Usage:\n  %s\n\n", spec.Usage)
+		fmt.Fprintln(w, "Flags:")
+		printHelpFlags(w, spec.Flags)
+		return true
+	}
+	fmt.Fprintf(w, "we %s — %s\n\n", version.BuildInfo(), spec.Summary)
+	fmt.Fprintf(w, "Usage:\n  %s\n", spec.Usage)
+	fmt.Fprintf(w, "  we [global flags] -p \"<prompt>\"\n\n")
+	fmt.Fprintf(w, "Description:\n  %s\n\n", spec.Description)
+	fmt.Fprintln(w, "Commands:")
+	apps := builtinApplets()
+	names := make([]string, 0, len(apps)+1)
+	for n := range apps {
+		names = append(names, n)
+	}
+	names = append(names, "help")
+	sort.Strings(names)
+	for _, n := range names {
+		desc := "show full help"
+		if app, ok := apps[n]; ok {
+			desc = app.Description()
+		}
+		fmt.Fprintf(w, "  %-10s %s\n", n, desc)
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Environment:")
+	for _, e := range spec.Env {
+		fmt.Fprintf(w, "  %-20s %s\n", e[0], e[1])
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Flags:")
+	printHelpFlags(w, spec.Flags)
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Examples:")
+	for _, ex := range spec.Examples {
+		fmt.Fprintf(w, "  %s\n", ex)
+	}
+	fmt.Fprintln(w)
+	return true
+}
+
+func printHelpFlags(w io.Writer, flags []helpFlag) {
+	for _, f := range flags {
+		head := "  -" + f.Name
+		if f.Type != "" && f.Type != "bool" && f.Type != "string" {
+			head += " " + f.Type
+		} else if f.Type == "string" {
+			head += " string"
+		}
+		fmt.Fprintln(w, head)
+		desc := f.Desc
+		if f.Default != "" {
+			desc += " (default " + f.Default + ")"
+		}
+		fmt.Fprintf(w, "    \t%s\n", desc)
+	}
+}
+
+// helpParts returns non-flag tokens before the first help token.
+func helpParts(args []string) []string {
+	var parts []string
+	for _, a := range args {
+		if a == "--" {
+			break
+		}
+		if a == "-h" || a == "--h" || a == "-help" || a == "--help" {
+			break
+		}
+		if strings.HasPrefix(a, "-") {
+			continue
+		}
+		parts = append(parts, a)
+	}
+	return parts
+}
+
+// resolveHelpTarget resolves hierarchical help names such as
+// "config provider add" from command arguments.
+func resolveHelpTarget(prefix string, args []string) string {
+	parts := helpParts(args)
+	if len(parts) == 0 {
+		return prefix
+	}
+	candidates := []string{prefix + " " + strings.Join(parts, " ")}
+	for i := len(parts); i > 0; i-- {
+		candidates = append(candidates, prefix+" "+strings.Join(parts[:i], " "))
+	}
+	candidates = append(candidates, prefix)
+	for _, c := range candidates {
+		if _, ok := lookupHelp(c); ok {
+			return c
+		}
+	}
+	return prefix
+}
+
+// handleHierHelp intercepts help requests for a command or its subcommands.
+func handleHierHelp(streams IO, prefix string, args []string) (bool, int) {
+	mode := helpMode(args)
+	if mode == "" {
+		return false, 0
+	}
+	target := resolveHelpTarget(prefix, args)
+	if !printHelp(streams.Stdout, target, mode) {
+		printHelp(streams.Stdout, prefix, mode)
+	}
+	return true, 0
+}
+
+// EOF: "help.go"
