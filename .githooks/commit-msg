@@ -14,6 +14,13 @@ case "$subject" in
     ''|'#'*) exit 0 ;;
 esac
 
+# Commit messages must be English ASCII (no Cyrillic/non-ASCII bytes).
+if LC_ALL=C grep -n '[^ -~	]' "$msg" >/dev/null 2>&1; then
+    echo "commit-msg: commit message must be English ASCII (no non-ASCII characters)" >&2
+    LC_ALL=C grep -n '[^ -~	]' "$msg" >&2 || true
+    exit 1
+fi
+
 # Git service messages.
 case "$subject" in
     Merge\ *|Revert\ \"*|fixup!*|squash!*|amend!*) exit 0 ;;
