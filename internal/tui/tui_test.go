@@ -152,6 +152,46 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	}
 }
 
+func TestRawRenderShowsCursorAtEditor(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out:        f,
+		mode:       core.PermissionChat,
+		modelRef:   "m",
+		themeName:  "dark",
+		theme:      theme,
+		redaction:  redact.NewDefault(),
+		opts:       Options{WorkDir: "/tmp"},
+		transcript: []string{"hello", "error: demo"},
+	}
+	s.renderRaw(f, []rune("abc"))
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "\x1b[?25h") {
+		t.Errorf("raw render does not show cursor: %q", text)
+	}
+	if strings.Contains(text, "\x1b[?25l") {
+		t.Errorf("raw render hides cursor")
+	}
+	if !strings.Contains(text, "\x1b[23;6H") {
+		t.Errorf("raw render does not position cursor at editor end: %q", text)
+	}
+	if !strings.Contains(text, "─") {
+		t.Errorf("raw render missing Unicode separator: %q", text)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

@@ -585,7 +585,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 		return err
 	}
 	defer restore()
-	_, _ = out.WriteString("\x1b[?1049h\x1b[?25l")
+	_, _ = out.WriteString("\x1b[?1049h\x1b[?25h")
 	defer func() { _, _ = out.WriteString("\x1b[?25h\x1b[?1049l") }()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawReader = bufio.NewReader(in)
@@ -720,6 +720,13 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 		footer = string([]rune(footer)[:cols])
 	}
 	b.WriteString(Paint(footer, s.theme.Muted, s.colors))
+	// Place a visible cursor at the end of the editor input.
+	cursorRow := visible + 3
+	cursorCol := 3 + len([]rune(string(input)))
+	if cursorCol > cols {
+		cursorCol = cols
+	}
+	fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", cursorRow, cursorCol)
 	_, _ = out.WriteString(b.String())
 }
 
