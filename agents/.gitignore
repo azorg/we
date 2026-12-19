@@ -1,0 +1,5 @@
+# Локальные файлы координации: в git входит только STATUS и правила.
+chat.log
+locks/*.lock
+!locks/.gitkeep
+.watcher.lock

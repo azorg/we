@@ -1,0 +1,35 @@
+#!/bin/sh
+# File: "pre-push"
+#
+# Ограничение размера push-пакета (опция; по умолчанию 16 МиБ).
+# Считается диапазон <local sha> ^<remote sha>; для новой ветки —
+# разность с remote-tracking. Пропуск: git push --no-verify;
+# AI_RND_MAX_MB=N; AI_RND_SKIP_SIZE_CHECK=1.
+
+[ "${AI_RND_SKIP_SIZE_CHECK:-0}" = "1" ] && exit 0
+remote=${1:-}
+limit_mb=${AI_RND_MAX_MB:-16}
+limit=$((limit_mb * 1024 * 1024))
+zero=0000000000000000000000000000000000000000
+status=0
+while read -r lref lsha rref rsha; do
+    [ -n "${lref:-}" ] || continue
+    [ "$lsha" = "$zero" ] && continue
+    if [ "$rsha" != "$zero" ]; then
+        set -- "$lsha" "^$rsha"
+    else
+        set -- "$lsha"
+        for rt in $(git for-each-ref --format='%(objectname)' "refs/remotes/$remote/" 2>/dev/null); do
+            set -- "$@" "^$rt"
+        done
+    fi
+    size=$(printf '%s\n' "$@" | git pack-objects --stdout --revs --delta-base-offset | wc -c | tr -d ' ')
+    [ -n "$size" ] || continue
+    if [ "$size" -gt "$limit" ]; then
+        echo "pre-push: pack $((size / 1024 / 1024)) MiB > ${limit_mb} MiB for $lref -> $rref" >&2
+        echo "pre-push: split push or drop bulky generated files" >&2
+        echo "pre-push: bypass once: git push --no-verify" >&2
+        status=1
+    fi
+done
+exit $status
