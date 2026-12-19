@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Компакция контекста (WE-0026, план 0022): `pkg/compaction` (детерминированный
+  summary + хвост, защита tool_result, инструкции), TUI `/compact
+  [instructions]` с сохранением полного JSONL-архива 0600 и обновлением
+  сессии; тесты `pkg/compaction`/`TestCompactCommandArchives`; PARITY P-014
+  -> match; `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Субагенты (WE-0025, план 0021): `internal/agent` (agents/*.md роли,
   приоритет модели explicit > role > parent > default), инструмент `agent`
   в core (обычная авторизация; chat-deny без approver'а), runner в `we

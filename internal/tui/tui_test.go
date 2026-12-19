@@ -5,6 +5,7 @@ package tui
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -454,6 +455,31 @@ func TestRawRenderWrapsLongLines(t *testing.T) {
 	text := string(data)
 	if !strings.Contains(text, "ENDMARKER") {
 		t.Errorf("long transcript line was truncated instead of wrapped: %q", text)
+	}
+}
+
+func TestCompactCommandArchives(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
+	s := &session{opts: Options{WorkDir: ws}, store: store, sess: &sessionpkg.Session{Header: sessionpkg.Header{Cwd: ws, Model: "m"}}, mode: core.PermissionChat, modelRef: "m"}
+	for i := 0; i < 10; i++ {
+		s.history = append(s.history, llm.Message{Role: "user", Content: fmt.Sprintf("msg-%d", i)})
+	}
+	out := s.handleCompact([]string{"keep decisions"})
+	if !strings.Contains(out, "compacted: removed=4 kept=6") || !strings.Contains(out, "archived=") {
+		t.Fatalf("compact output = %q", out)
+	}
+	if len(s.history) != 7 {
+		t.Errorf("history after compact = %d, want 7", len(s.history))
+	}
+	matches, _ := filepath.Glob(filepath.Join(agentDir, "sessions", "*.archive-*.jsonl"))
+	if len(matches) != 1 {
+		t.Errorf("archive files = %v", matches)
+	}
+	if got := s.handleCompact(nil); !strings.Contains(got, "compacted: removed=1") {
+		t.Errorf("second compact = %q", got)
 	}
 }
 

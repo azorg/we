@@ -232,7 +232,7 @@ func (s *session) handleCommand(line string) string {
 	case "/tree":
 		return s.treeText()
 	case "/compact":
-		return "compact: context compaction is not implemented yet; use /new or /export."
+		return s.handleCompact(args)
 	case "/trust":
 		return "trust: project resources load only after explicit trust (project .we/ files); current session workspace: " + s.opts.WorkDir
 	case "/mcp":

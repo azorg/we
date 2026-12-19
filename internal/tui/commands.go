@@ -9,8 +9,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	sessionpkg "github.com/azorg/we/internal/session"
+	"github.com/azorg/we/pkg/compaction"
 	"github.com/azorg/we/version"
 )
 
@@ -46,7 +48,7 @@ func (s *session) helpText() string {
 		"  Permissions:     /permissions [list|allow|deny|revoke|reset|mode], /mode, /full-access",
 		"  Privacy:         /redaction [status|preview TEXT|on|off]",
 		"  Sessions:        /new, /session, /name [name], /resume [id], /fork, /clone, /export [path], /import <path>",
-		"  Context:         /compact (planned), /tree, /reload, /trust, /mcp, /login, /logout, /copy, /changelog",
+		"  Context:         /compact [instructions], /tree, /reload, /trust, /mcp, /login, /logout, /copy, /changelog",
 		"  General:         /help, /hotkeys, /search <text>, /quit",
 		"",
 		s.customCommandsHelp(),
@@ -390,6 +392,51 @@ func (s *session) customCommandsHelp() string {
 		return "Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)"
 	}
 	return "Custom commands: " + strings.Join(parts, " ")
+}
+
+func (s *session) handleCompact(args []string) string {
+	if s.busy {
+		return "compact: wait for the current request to finish"
+	}
+	before := len(s.history)
+	if before <= 6 {
+		return fmt.Sprintf("compact: nothing to compact (messages: %d, keep: 6)", before)
+	}
+	archive := ""
+	if s.store != nil {
+		cur := s.ensureSession()
+		cur.Header.Cwd = s.opts.WorkDir
+		cur.Header.Model = s.modelRef
+		cur.Messages = s.history
+		if cur.Header.ID == "" {
+			cur.Header.ID = sessionpkg.NewID()
+		}
+		if err := s.store.Save(context.Background(), cur); err != nil {
+			return "compact: save session: " + err.Error()
+		}
+		path := filepath.Join(s.store.Dir, cur.Header.ID+".archive-"+fmt.Sprint(time.Now().Unix())+".jsonl")
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		if err != nil {
+			return "compact: archive: " + err.Error()
+		}
+		err = s.store.Export(context.Background(), cur.Header.ID, f)
+		_ = f.Close()
+		if err != nil {
+			return "compact: archive: " + err.Error()
+		}
+		archive = path
+	}
+	res := compaction.Compact(s.history, compaction.Options{KeepRecent: 6, Instructions: strings.Join(args, " ")})
+	if res.Removed == 0 {
+		return "compact: nothing to compact"
+	}
+	s.history = res.Messages
+	s.scroll = 0
+	s.saveCurrentSession(context.Background())
+	if archive != "" {
+		return fmt.Sprintf("compacted: removed=%d kept=%d archived=%s", res.Removed, res.Kept, archive)
+	}
+	return fmt.Sprintf("compacted: removed=%d kept=%d (no session archive configured)", res.Removed, res.Kept)
 }
 
 // EOF: "commands.go"
