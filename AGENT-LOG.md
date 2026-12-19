@@ -4,6 +4,21 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Дефект 0008 (`we-tui-testing` SKILL отстал от SPEC): после `1fc2db3`
+  SKILL ссылался на `REQ-TUI-004..010` вместо `REQ-TUI-001..018` и не
+  покрывал обязательные проверки `REQ-TUI-011..018`. SKILL синхронизирован
+  (нормативные ссылки, минимум проверок новых REQ, запрет устаревших
+  диапазонов); добавлен гейт дрейфа диапазонов `REQ-TUI`/`UI` в
+  `scripts/check-scaffold.sh` (FAIL ДО / PASS ПОСЛЕ); обновлены протокол
+  `doc/ai/qa/tui-pi-parity.md`, `doc/ai/STATE.md`, заведён
+  `doc/ai/bugs/0008.tui-testing-skill-stale-refs.md`; урок возвращён в
+  `ai-rnd` (`pilot/2026-12-19-we-skill-drift.md`).
+- Проверки: `bash scripts/check-scaffold.sh` FAIL до / PASS после;
+  `make check` PASS (tmux 15/15, go test, idea-check). Ветка
+  `fix/0008-tui-testing-skill-refs`, коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Глубокий анализ TUI pi 1.10.0 (исходники `pi-tui`/`pi-coding-agent`,
   docs; live-прогоны tmux 80x24: старт/меню/аргументы/селекторы/
   настройки/trust/стриминг/tool/thinking/очереди/скроллбар/поиск/выход/

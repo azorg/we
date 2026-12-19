@@ -104,6 +104,48 @@ else
   note "SKIP markdown links (no $AI_RND/tools/check-links.py)"
 fi
 
+# The project TUI testing skill must cover current normative TUI
+# requirements and the current TUI check registry range (drift gate).
+skill_rel=".agents/skills/we-tui-testing/SKILL.md"
+if [ -s "$ROOT/$skill_rel" ] && [ -s "$ROOT/doc/SPEC/SPEC.md" ]; then
+  req_min=$(grep -hoE 'REQ-TUI-[0-9]{3}' "$ROOT"/doc/SPEC/SPEC*.md 2>/dev/null \
+    | sed -E 's/^REQ-TUI-([0-9]{3})$/\1/' | sort -n | head -1 || true)
+  req_max=$(grep -hoE 'REQ-TUI-[0-9]{3}' "$ROOT"/doc/SPEC/SPEC*.md 2>/dev/null \
+    | sed -E 's/^REQ-TUI-([0-9]{3})$/\1/' | sort -n | tail -1 || true)
+  if [ -n "$req_min" ] && [ -n "$req_max" ]; then
+    covered=0
+    while IFS= read -r range; do
+      [ -n "$range" ] || continue
+      lo=$(printf '%s\n' "$range" | sed -E 's/^REQ-TUI-([0-9]{3})\.\..*$/\1/')
+      hi=$(printf '%s\n' "$range" | sed -E 's/^.*\.\.([0-9]{3})$/\1/')
+      if [ "$lo" = "$req_min" ] && [ "$hi" = "$req_max" ]; then
+        covered=1
+      fi
+    done < <(grep -oE 'REQ-TUI-[0-9]{3}\.\.[0-9]{3}' "$ROOT/$skill_rel" 2>/dev/null || true)
+    [ "$covered" -eq 1 ] || err "$skill_rel REQ-TUI range must cover $req_min..$req_max"
+  fi
+fi
+
+if [ -s "$ROOT/$skill_rel" ] && [ -s "$ROOT/doc/ai/qa/TUI-CHECKS.tsv" ]; then
+  ui_min=$(awk -F'\t' 'NR>1 && $1 ~ /^UI-[0-9][0-9][0-9]$/ {print substr($1,4)}' \
+    "$ROOT/doc/ai/qa/TUI-CHECKS.tsv" | sort -n | head -1 || true)
+  ui_max=$(awk -F'\t' 'NR>1 && $1 ~ /^UI-[0-9][0-9][0-9]$/ {print substr($1,4)}' \
+    "$ROOT/doc/ai/qa/TUI-CHECKS.tsv" | sort -n | tail -1 || true)
+  if [ -n "$ui_min" ] && [ -n "$ui_max" ]; then
+    covered=0
+    while IFS= read -r range; do
+      [ -n "$range" ] || continue
+      lo=$(printf '%s\n' "$range" | sed -E 's/^UI-([0-9]{3})\.\..*$/\1/')
+      hi=$(printf '%s\n' "$range" | sed -E 's/^.*\.\.(UI-)?([0-9]{3})$/\2/')
+      if [ "$lo" = "$ui_min" ] && [ "$hi" = "$ui_max" ]; then
+        covered=1
+      fi
+    done < <(grep -oE '(^|[^A-Z-])UI-[0-9]{3}\.\.(UI-)?[0-9]{3}' "$ROOT/$skill_rel" 2>/dev/null \
+      | sed -E 's/^[^U]+//' || true)
+    [ "$covered" -eq 1 ] || err "$skill_rel UI range must cover UI-$ui_min..UI-$ui_max"
+  fi
+fi
+
 # VERSION.txt must be X.Y.Z.
 if [ -s "$ROOT/VERSION.txt" ] && \
    ! grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' "$ROOT/VERSION.txt"; then

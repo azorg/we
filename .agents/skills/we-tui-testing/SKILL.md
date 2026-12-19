@@ -6,9 +6,11 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
 # Тестирование TUI `we` (tmux + pi parity)
 
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
-`REQ-TUI-004..010`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
+`REQ-TUI-001..018`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..UI-015`).
+(`UI-001..UI-015`; новые чеки для `REQ-TUI-011..018` добавляются по мере
+реализации без переиспользования ID). Гейт дрейфа диапазонов
+`REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
 ## Когда использовать
 
@@ -80,8 +82,38 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
   (`UI-014`); медленный mock SSE показывает частичный текст/`working` и
   принимает steering-очередь (`UI-015`); golden-кадры —
   `go test ./internal/tui -run TestGoldenFrames`.
+- **Жизненный цикл/рендер (`REQ-TUI-011`):** дифференциальный вывод и
+  synchronized output (DEC 2026), resize/suspend/exit-output,
+  восстановление alt-screen/курсора/мыши/paste, отсутствие мусора и
+  мерцания; смена fullscreen/regular сохраняет дерево и фокус.
+- **Редактор/semantics (`REQ-TUI-012`):** графемы и широкие символы,
+  kill-ring/yank, история с черновиком, `\`+Enter, bracketed paste и
+  маркеры `[paste #N ...]`, аргументные подсказки `/model`/`/thinking`,
+  `Ctrl+C` дважды/Esc, двойной Esc по `doubleEscapeAction`.
+- **Очереди/статусы/контент (`REQ-TUI-013/017`):** streaming/thinking/
+  tool-компоненты, сворачивание `Ctrl+O`/`Ctrl+T`, pending-зона
+  `Steering:`/`Follow-up:`, `Alt+Up`/`Esc`, индикаторы `Working`/
+  `Retrying`/`Compacting`, `!`/`!!`; markdown/diff/таблицы/ссылки,
+  незакрытый fence при стриминге, `OSC 133` без утечки в пайпы/логи,
+  санитизация ANSI/control-инъекций.
+- **Скролл/поиск (`REQ-TUI-014`):** follow-end и `↓ Jump to latest
+  message`, режимы скроллбара `auto`/`always`/`hidden`, оверлей
+  `Ctrl+Shift+F` с next/prev, переходы по prompt-границам.
+- **Селекторы/settings/trust (`REQ-TUI-015`):** `/settings` (все секции,
+  поиск, go doc, предпросмотр, `Ctrl+S`), `/model`/`/thinking`/
+  `/scoped-models`/`/resume`/`/tree`/`/theme`, trust-модал до загрузки
+  проектных ресурсов.
+- **Темы/токены (`REQ-TUI-016`):** семантические токены, запрос палитры
+  (OSC 10/11/4), truecolor/256/16 fallback, auto-тема/светлая-тёмная,
+  контраст ≥3.0, `NO_COLOR` — читаемый plain.
+- **UI-API расширений (`REQ-TUI-018`):** `select`/`confirm`/`input`/
+  `editor`/`custom`-оверлеи, `notify`/`setStatus`/`setWidget`, стек
+  оверлеев и фокус, ошибка расширения не роняет TUI.
 - **Resize:** 80x24 → 100x30 → 80x24; линейки/футер/курсор/скроллбар
   пересчитываются, старых артефактов нет.
+
+Проверяй реализованные части; для каждой новой части `REQ-TUI-011..018`
+чек `UI-NNN` заводится в том же изменении, что и реализация.
 
 ## Запрещено
 
@@ -91,6 +123,8 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
 - менять `TUI-CHECKS.tsv`/baselines/тесты, чтобы скрыть FAIL;
 - проверять только 100x30 или только happy-path;
 - оставлять баг без нового чека `UI-NNN` и регресса;
+- оставлять SKILL/реестр с устаревшими диапазонами `REQ-TUI`/`UI`
+  (ловит `make check`);
 - игнорировать курсор/переносы/скроллбар как «косметику».
 
 ## Команды

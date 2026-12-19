@@ -1,1 +1,1 @@
-DONE agent 2026-12-19T20:58:35Z pi TUI deep analysis + SPEC-T/REQ-TUI-011..018; make check PASS; commit 1fc2db3
+WORKING agent 2026-12-19T21:33:34Z bug 0008: sync TUI testing SKILL with REQ-TUI-001..018 + drift gate

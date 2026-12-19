@@ -314,6 +314,13 @@
   темы/токены, UI-API, приёмка), синхронизированы `SPEC-D/G/H/Q/I`
   (`OPEN-16/17`), `TODO` (WE-0007), протокол `tui-pi-parity.md`.
 
+## Синхронизация SKILL и гейт дрейфа (2026-12-19)
+
+- Дефект 0008: `.agents/skills/we-tui-testing/SKILL.md` синхронизирован
+  с `REQ-TUI-001..018` (минимум проверок для `REQ-TUI-011..018`);
+  `scripts/check-scaffold.sh` проверяет покрытие диапазонов `REQ-TUI`
+  (SPEC) и `UI` (`TUI-CHECKS.tsv`) в SKILL; `make check` PASS.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):
