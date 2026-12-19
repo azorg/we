@@ -17,15 +17,13 @@ PY           ?= python3
 GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './dist/*' 2>/dev/null)
 
 export LC_ALL = C
-.DEFAULT_GOAL := help
+.DEFAULT_GOAL := build
 
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
         confdocs confdocs-check
-
-all: build
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'

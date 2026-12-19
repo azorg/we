@@ -674,8 +674,10 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
 	s.rawReader = bufio.NewReader(in)
-	s.say(fmt.Sprintf("we %s — %s", version.BuildInfo(), s.opts.WorkDir))
-	s.say(fmt.Sprintf("model:%s mode:%s theme:%s redaction:%s", s.modelRef, s.mode, s.themeName, enabledWord(s.redaction.Enabled())))
+	// Startup line: version/build metadata only (already not kept in the fixed
+	// footer). Working directory, model, mode, theme and redaction live in the
+	// bottom footer and are not duplicated here.
+	s.say(fmt.Sprintf("we %s", version.BuildInfo()))
 	s.say("Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.")
 	resizeCh, stopResize := notifyResize()
 	defer stopResize()
