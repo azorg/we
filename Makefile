@@ -23,8 +23,7 @@ export LC_ALL = C
 
 help: ## эта справка
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
-	@grep -E '^[a-z0-9_-]+:.*##' $(MAKEFILE_LIST) | \
-		sed 's/:.*##/\t/' | column -t -s "$$(printf '\t')"
+	@awk 'BEGIN { FS = ":.*## " } /^[a-z0-9_-]+:.*## / { printf "  %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)
 
 brief: ## сводка состояния для первой реплики агента
 	@bash scripts/brief.sh .
