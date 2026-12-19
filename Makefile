@@ -21,7 +21,8 @@ export LC_ALL = C
 
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
         simplify vet lint test test-race build clean idea-pdf idea-check features-pdf \
-        docs hooks check-external code-docrefs readme readme-check
+        docs hooks check-external code-docrefs readme readme-check \
+        confdocs confdocs-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -30,7 +31,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check go-check idea-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check go-check idea-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -42,6 +43,12 @@ scaffold-check: ## scaffold, links, IDEA.pdf fingerprint, version match
 
 man-check: ## man pages RU+EN presence and structure check
 	@bash scripts/check-man.sh .
+
+confdocs: ## regenerate YAML comments from Go doc comments
+	@$(GO) run ./tools/confdocs -out internal/config/docs_gen.go
+
+confdocs-check: ## verify YAML comment docs match Go doc comments
+	@$(GO) run ./tools/confdocs -check -out internal/config/docs_gen.go
 
 go-check: ## Go checks (activate when .go files appear)
 	@if [ -n "$(GO_FILES)" ]; then \

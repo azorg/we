@@ -17,7 +17,7 @@ import (
 
 // Config is the effective user configuration for we.
 type Config struct {
-	// Provider is the legacy single-provider identifier (compatibility).
+	// Provider is the LLM provider identifier (legacy single-provider compatibility).
 	Provider string `yaml:"provider" json:"provider"`
 
 	// Model is the legacy single-model identifier (compatibility).
@@ -56,9 +56,9 @@ type Config struct {
 
 // RedactionConfig controls sensitive-data masking sent to LLM providers.
 type RedactionConfig struct {
-	// Enabled enables reversible masking; default true.
+	// Enabled enables reversible masking of sensitive data (default: true).
 	Enabled bool `yaml:"enabled" json:"enabled"`
-	// Entities limits auto-detected entity types (empty means all defaults).
+	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
 	// Allowlist lists literal values that must never be masked.
 	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
@@ -199,36 +199,9 @@ func (c Config) Validate() error {
 	return nil
 }
 
-// Docs returns English YAML key comments for Config.
+// Docs returns English YAML key comments generated from Go doc comments.
 func Docs() yconf.DocComments {
-	return yconf.DocComments{
-		"github.com/azorg/we/internal/config.RedactionConfig": {
-			Doc: []string{"Sensitive-data masking before sending to LLM"},
-			Fields: map[string][]string{
-				"Enabled":   {"Enable reversible masking of sensitive data (default: true)."},
-				"Entities":  {"Limit auto-detected entity types (empty: all defaults)."},
-				"Allowlist": {"Literal values that must never be masked."},
-				"Tags":      {"Map literal values to custom entity tags."},
-			},
-		},
-		"github.com/azorg/we/internal/config.Config": {
-			Doc: []string{"We Extend configuration"},
-			Fields: map[string][]string{
-				"Provider":       {"LLM provider identifier (default: opencode-go)."},
-				"Model":          {"Default chat model identifier."},
-				"BaseURL":        {"Provider API base URL (empty: provider default)."},
-				"DefaultModel":   {"Default model reference: provider/model[:thinking]."},
-				"Providers":      {"Configured providers keyed by name (api, base-url, auth-ref, highlighted models)."},
-				"Theme":          {"TUI color scheme name: built-in (dark, light, gost, ...) or user YAML theme."},
-				"Redaction":      {"Reversible masking of secrets, PII and absolute paths before sending to LLM."},
-				"PermissionMode": {"Tool permissions: chat (default), ask, accept-edits, or full-access."},
-				"MaxTokens":      {"Maximum tokens per model response."},
-				"MaxSteps":       {"Maximum model/tool steps per run."},
-				"SessionDir":     {"Session storage directory override."},
-				"LogLevel":       {"Logger level: debug, info, warn, error."},
-			},
-		},
-	}
+	return generatedDocs()
 }
 
 // Save writes cfg atomically to path (DefaultPath when empty).

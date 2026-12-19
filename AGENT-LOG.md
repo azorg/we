@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Закрыт остаток плана 0008 по комментариям: `tools/confdocs` генерирует
+  `internal/config/docs_gen.go` из go doc комментариев полей `Config`/
+  `RedactionConfig`/`Provider`/`Model`; `Docs()` использует генерацию;
+  `make confdocs`/`make confdocs-check`, проверка в `make check`. Тесты и
+  `make check` PASS; коммит локальный.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Релизные команды (WE-0014, план 0009): расширен `internal/session`
   (Delete/Rename/Fork/Export/Import, Name/Messages в Info), добавлен CLI
   `we session list|show|export|import|delete|fork|rename` (--json,
