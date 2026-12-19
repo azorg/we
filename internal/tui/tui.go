@@ -1093,6 +1093,18 @@ func (s *session) runLineLoop(ctx context.Context) error {
 	return nil
 }
 
+// startupWelcomeLines builds the TUI welcome window: the colored ASCII-art
+// banner from the version package, the build version and brief help. Banner
+// colors are emitted only when colors is true (NO_COLOR/TERM=dumb stay plain).
+func startupWelcomeLines(colors bool) []string {
+	lines := append([]string{}, version.Banner(colors)...)
+	lines = append(lines, "",
+		fmt.Sprintf("we %s", version.BuildInfo()),
+		"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
+	)
+	return lines
+}
+
 // runRaw runs the full-screen-ish raw mode (alternate screen, simple render).
 func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	restore, err := makeRaw(in)
@@ -1120,11 +1132,10 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 			s.execCancel()
 		}
 	}()
-	// Startup line: version/build metadata only (already not kept in the fixed
-	// footer). Working directory, model, mode, theme and redaction live in the
-	// bottom footer and are not duplicated here.
-	s.say(fmt.Sprintf("we %s", version.BuildInfo()))
-	s.say("Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.")
+	// Welcome window: colored ASCII-art banner, build version and brief help.
+	// The banner itself lives in the version package; the fixed footer keeps
+	// working directory, model, mode, theme and redaction.
+	s.transcript = append(startupWelcomeLines(s.colors), s.transcript...)
 	resizeCh, stopResize := notifyResize()
 	defer stopResize()
 	s.cursor = 0
@@ -1237,40 +1248,67 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.menu {
 		compItems = nil
 	}
-	compLines := s.completionDisplayLines(compItems, cols)
+	fullLayout := cols >= 80 && rows >= 24
 
-	// Footer: pi-style two lines (directory/model + status).
-	ctxEst := s.contextEstimate()
-	ctxLimit := 0
-	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
-		ctxLimit = r.ContextWindow
-	}
-	ctxText := fmt.Sprintf("~%d", ctxEst)
-	if ctxLimit > 0 {
-		ctxText += fmt.Sprintf("/%d", ctxLimit)
-	}
-	footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s",
-		sanitize(displayHomePath(s.opts.WorkDir)), displayOr(s.gitBranch(), "-"), s.modelRef)
-	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:%s  mode:%s  think:%s  rules:%d",
-		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, formatCost(s.usage), s.mode, s.thinking, s.ruleCount())
-	if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
-		footer2 += fmt.Sprintf("  bytes:%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes)
-	}
-	if s.picker != "" {
-		footer2 = "Up/Down select, Enter confirm, Esc cancel"
-	} else if s.pendingApproval != nil {
-		req := s.pendingApproval.req
-		footer2 = "o/s/p/g=once/session/project/global  d=deny"
-		if cap := core.DirectoryCapability(req.Tool); cap != "" {
-			footer2 = "o/s/p/g=exact  O/S/P/G=dir-" + cap + " subtree  d=deny"
+	// Footer: 80x24+ keeps the two-line pi-style footer; smaller terminals
+	// adaptively reduce extra info down to a shortened dir + model name.
+	var footerLines []string
+	if fullLayout {
+		ctxEst := s.contextEstimate()
+		ctxLimit := 0
+		if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
+			ctxLimit = r.ContextWindow
 		}
-	} else if s.busy {
-		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		footer2 = fmt.Sprintf("%s Working  RX tokens: %d  TX tokens: %d  RX bytes: %d  TX bytes: %d  [Esc abort]",
-			frames[s.spinner%len(frames)], s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes)
+		ctxText := fmt.Sprintf("~%d", ctxEst)
+		if ctxLimit > 0 {
+			ctxText += fmt.Sprintf("/%d", ctxLimit)
+		}
+		footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s",
+			sanitize(displayHomePath(s.opts.WorkDir)), displayOr(s.gitBranch(), "-"), s.modelRef)
+		footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:%s  mode:%s  think:%s  rules:%d",
+			s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, formatCost(s.usage), s.mode, s.thinking, s.ruleCount())
+		if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
+			footer2 += fmt.Sprintf("  bytes:%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes)
+		}
+		if s.picker != "" {
+			footer2 = "Up/Down select, Enter confirm, Esc cancel"
+		} else if s.pendingApproval != nil {
+			req := s.pendingApproval.req
+			footer2 = "o/s/p/g=once/session/project/global  d=deny"
+			if cap := core.DirectoryCapability(req.Tool); cap != "" {
+				footer2 = "o/s/p/g=exact  O/S/P/G=dir-" + cap + " subtree  d=deny"
+			}
+		} else if s.busy {
+			frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+			footer2 = fmt.Sprintf("%s Working  RX tokens: %d  TX tokens: %d  RX bytes: %d  TX bytes: %d  [Esc abort]",
+				frames[s.spinner%len(frames)], s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes)
+		}
+		footerLines = append(markdown.Wrap(footer1, cols), markdown.Wrap(footer2, cols)...)
+	} else {
+		var line string
+		switch {
+		case s.picker != "":
+			line = "Up/Down Enter Esc"
+		case s.pendingApproval != nil:
+			line = "o/s/p/g approve  d deny"
+		case s.busy:
+			frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+			line = fmt.Sprintf("%s Working RX:%d TX:%d", frames[s.spinner%len(frames)], s.iterRXToks, s.iterTXToks)
+		default:
+			line = s.compactFooterLine(cols, rows)
+		}
+		footerLines = []string{markdown.Truncate(line, cols)}
 	}
-	footerLines := append(markdown.Wrap(footer1, cols), markdown.Wrap(footer2, cols)...)
 	footerHeight := len(footerLines)
+
+	compLines := s.completionDisplayLines(compItems, cols)
+	maxComp := rows - (2 + 1 + footerHeight)
+	if maxComp < 0 {
+		maxComp = 0
+	}
+	if len(compLines) > maxComp {
+		compLines = compLines[:maxComp]
+	}
 
 	// Editor visual lines (soft-wrap, correct visual cursor position).
 	editorLines, cursorRow, cursorCol := wrapEditorInput(inputRunes, cur, cols)

@@ -39,6 +39,14 @@ var (
 
 FUNCTIONS
 
+func Banner(colors bool) []string
+    Banner returns the startup ASCII-art banner for we as display lines.
+    The banner contains the block wordmark WE and the single-line motto "We
+    Extend the commons". When colors is true, the wordmark uses the brand
+    palette (green W, red E, cream motto) via SGR 256-color sequences; otherwise
+    plain text without escapes is returned. The result matches icon/we-ascii.ans
+    (colors) and icon/we-ascii.txt (plain).
+
 func BuildInfo() string
     BuildInfo returns build metadata as a single string:
 
@@ -54,6 +62,10 @@ type Interface interface {
 	// BuildInfo returns version, optional git hash, and optional build time
 	// formatted as one human-readable string.
 	BuildInfo() string
+
+	// Banner returns the startup ASCII-art banner as display lines, with
+	// brand SGR colors when colors is true and plain text otherwise.
+	Banner(colors bool) []string
 }
     Interface describes the version component contract implemented by this
     package: it exposes formatted linker-injected build metadata.

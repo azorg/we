@@ -19,6 +19,7 @@ import (
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/pkg/trust"
 )
 
@@ -998,6 +999,28 @@ func TestWideEditorWrapCursor(t *testing.T) {
 	}
 }
 
+// TestStartupWelcomeBanner checks the welcome lines: colored ASCII banner,
+// version and brief help; plain mode has no SGR escapes.
+func TestStartupWelcomeBanner(t *testing.T) {
+	plain := startupWelcomeLines(false)
+	joined := strings.Join(plain, "\n")
+	if !strings.Contains(joined, "We Extend the commons") || !strings.Contains(joined, "██╗") {
+		t.Errorf("plain welcome missing ASCII banner:\n%s", joined)
+	}
+	if !strings.Contains(joined, "we ") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
+		t.Errorf("plain welcome missing version or brief help:\n%s", joined)
+	}
+	if strings.Contains(joined, "\x1b[") {
+		t.Errorf("plain welcome contains ANSI escapes:\n%q", joined)
+	}
+	colored := strings.Join(startupWelcomeLines(true), "\n")
+	for _, sgr := range []string{"38;5;71m", "38;5;160m", "38;5;230m"} {
+		if !strings.Contains(colored, sgr) {
+			t.Errorf("colored welcome missing SGR %q", sgr)
+		}
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestFooterCostFormatting(t *testing.T) {
@@ -1224,5 +1247,70 @@ func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
 	s2.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "12345678"})
 	if s2.iterRXBytes != 8 || s2.iterRXToks != 2 {
 		t.Errorf("stream counters rx bytes/tokens = %d/%d, want 8/2", s2.iterRXBytes, s2.iterRXToks)
+	}
+}
+
+func TestCompactLayout40x10(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "provider/deepseek-v4.1-flash",
+		themeName: "dark", theme: theme, redaction: redact.NewDefault(),
+		opts: Options{WorkDir: "/tmp/very/long/project-name"},
+	}
+	s.transcript = []string{"hello compact world"}
+	s.cursor = len([]rune("hello"))
+	s.renderRawAt(f, []rune("hello"), 40, 10)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "hello") || !strings.Contains(text, "dir:") || !strings.Contains(text, "model:") {
+		t.Fatalf("40x10 compact output missing editor/footer: %q", text)
+	}
+	if strings.Contains(text, "sess:") || strings.Contains(text, "cost:") || strings.Contains(text, "tok:") {
+		t.Errorf("40x10 compact footer must drop extra fields: %q", text)
+	}
+	if !strings.Contains(text, "project-name") || !strings.Contains(text, "deepseek") {
+		t.Errorf("compact footer should keep shortened dir and model name: %q", text)
+	}
+	// Strip SGR and check rows/width fit 40x10.
+	plain := ansiAnyRE.ReplaceAllString(text, "")
+	rows := strings.Split(plain, "\r\n")
+	if len(rows) > 10 {
+		t.Errorf("40x10 rendered %d rows > 10", len(rows))
+	}
+	ruleCount := 0
+	for i, row := range rows {
+		if strings.Contains(row, "\x1b[") {
+			continue
+		}
+		if markdown.VisibleWidth(row) > 40 {
+			t.Errorf("40x10 row %d wider than 40: %q", i, row)
+		}
+		if row == strings.Repeat("─", 40) {
+			ruleCount++
+		}
+	}
+	if ruleCount != 2 {
+		t.Errorf("40x10 rules = %d, want 2; rows=%q", ruleCount, rows)
+	}
+	if !strings.Contains(text, "\x1b[?25h") {
+		t.Errorf("40x10 cursor not shown: %q", text)
+	}
+	if w := markdown.VisibleWidth(s.compactFooterLine(40, 10)); w > 40 {
+		t.Errorf("compactFooterLine width = %d > 40", w)
+	}
+	// Full 80x24 keeps the complete two-line footer.
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.Seek(0, 0)
+	s.renderRawAt(f, []rune("hello"), 80, 24)
+	full, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(full), "sess:") || !strings.Contains(string(full), "cost:") {
+		t.Errorf("80x24 full footer missing fields: %q", string(full))
 	}
 }

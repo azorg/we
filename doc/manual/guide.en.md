@@ -162,7 +162,11 @@ the full path is shown. The built-in `pi` theme is a pi-inspired palette
 with color and background accents (all colors come from the theme; themes
 `dark`…`pi` are available).
 
-TUI automated checks: `make tui-tmux-check` (tmux 80x24, pi comparison when
+The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
+the full two-line footer; small terminals down to 40x10 use a compact
+one-line footer with the shortened directory and model name (extra fields
+are dropped as space shrinks), keeping the editor, cursor, transcript and
+input usable. TUI automated checks: `make tui-tmux-check` (tmux 80x24, pi comparison when
 available) and `make tui-pty-check`; methodology — SKILL
 `.agents/skills/we-tui-testing/SKILL.md`, registry
 `doc/ai/qa/TUI-CHECKS.tsv`, protocol `doc/ai/qa/tui-pi-parity.md`.

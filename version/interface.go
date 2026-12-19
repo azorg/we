@@ -11,6 +11,10 @@ type Interface interface {
 	// BuildInfo returns version, optional git hash, and optional build time
 	// formatted as one human-readable string.
 	BuildInfo() string
+
+	// Banner returns the startup ASCII-art banner as display lines, with
+	// brand SGR colors when colors is true and plain text otherwise.
+	Banner(colors bool) []string
 }
 
 // component is the package's implementation of Interface.
@@ -18,6 +22,9 @@ type component struct{}
 
 // BuildInfo implements Interface by delegating to the package function.
 func (component) BuildInfo() string { return BuildInfo() }
+
+// Banner implements Interface by delegating to the package function.
+func (component) Banner(colors bool) []string { return Banner(colors) }
 
 // Compile-time check that component satisfies Interface.
 var _ Interface = component{}

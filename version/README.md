@@ -28,6 +28,7 @@ dependencies so it can be used by any command in the module.
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func Banner](#Banner)
 - [func BuildInfo](#BuildInfo)
 - [type Interface](#Interface)
 
@@ -62,6 +63,20 @@ var (
 )
 ```
 
+<a name="Banner"></a>
+## func [Banner](<banner.go#L46-L64>)
+
+Banner returns the startup ASCII-art banner for we as display lines.
+The banner contains the block wordmark WE and the single-line motto
+"We Extend the commons". When colors is true, the wordmark uses the brand
+palette (green W, red E, cream motto) via SGR 256-color sequences;
+otherwise plain text without escapes is returned. The result matches
+icon/we-ascii.ans (colors) and icon/we-ascii.txt (plain).
+
+```go
+func Banner(colors bool) []string
+```
+
 <a name="BuildInfo"></a>
 ## func [BuildInfo](<version.go#L26-L35>)
 
@@ -79,7 +94,7 @@ func BuildInfo() string
 ```
 
 <a name="Interface"></a>
-## type [Interface](<interface.go#L10-L14>)
+## type [Interface](<interface.go#L10-L18>)
 
 Interface describes the version component contract implemented by this
 package: it exposes formatted linker-injected build metadata.
@@ -92,6 +107,10 @@ type Interface interface {
 	// BuildInfo returns version, optional git hash, and optional build time
 	// formatted as one human-readable string.
 	BuildInfo() string
+
+	// Banner returns the startup ASCII-art banner as display lines, with
+	// brand SGR colors when colors is true and plain text otherwise.
+	Banner(colors bool) []string
 }
 ```
 

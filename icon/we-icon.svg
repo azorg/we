@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="we">
+  <title>we</title>
+  <defs>
+    <clipPath id="cr-tile"><rect x="2" y="2" width="60" height="60" rx="14"/></clipPath>
+  </defs>
+  <g clip-path="url(#cr-tile)">
+    <rect x="2" y="2" width="60" height="60" fill="#12130F"/>
+    <path d="M8.82 25.79 A 24 24 0 0 1 55.18 25.79" fill="none" stroke="#B3261E" stroke-width="4.2" stroke-linecap="round"/>
+    <path d="M55.18 38.21 A 24 24 0 0 1 8.82 38.21" fill="none" stroke="#2E6B43" stroke-width="4.2" stroke-linecap="round"/>
+    <circle cx="8" cy="32" r="2.3" fill="#F4ECD8"/>
+    <circle cx="56" cy="32" r="2.3" fill="#F4ECD8"/>
+    <g fill="none" stroke="#F4ECD8" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M13.5 23 L18.25 41 L23 31.5 L27.75 41 L32.5 23"/>
+      <path d="M50.5 23 H38.5 V41 H50.5 M38.5 32 H49"/>
+    </g>
+  </g>
+</svg>

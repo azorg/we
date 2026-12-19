@@ -11,6 +11,7 @@ import (
 
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/version"
 )
 
 var ansiAnyRE = regexp.MustCompile(`\x1b\[[0-9;?]*[A-Za-z]`)
@@ -50,6 +51,9 @@ func goldenBaseSession() *session {
 }
 
 func TestGoldenFrames(t *testing.T) {
+	oldV, oldH, oldT := version.Version, version.GitHash, version.BuildTime
+	version.Version, version.GitHash, version.BuildTime = "0.0.1", "", ""
+	t.Cleanup(func() { version.Version, version.GitHash, version.BuildTime = oldV, oldH, oldT })
 	dir := filepath.Join("testdata", "golden")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
@@ -61,10 +65,7 @@ func TestGoldenFrames(t *testing.T) {
 	}{
 		"startup-80x24": {func() *session {
 			s := goldenBaseSession()
-			s.transcript = []string{
-				"we 0.0.1",
-				"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
-			}
+			s.transcript = startupWelcomeLines(false)
 			return s
 		}, 80, 24},
 		"help-80x24": {func() *session {

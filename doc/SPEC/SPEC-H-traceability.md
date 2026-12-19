@@ -38,7 +38,7 @@
 | `REQ-CFG-001/002/003/005/006/007/008/009/010` | тесты config/yconf/auth/permissions YAML/JSON/меню/тем/confdocs, `AC-CFG-01/02/03/04/05` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
 | `REQ-LLM-001/010/011` | mock+smoke тесты провайдеров | протоколы |
 | `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
-| `REQ-TUI-001..018`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала | `doc/ai/qa`/`TUI-CHECKS.tsv`/`tui-pi-parity.md`/`research/0005` |
+| `REQ-TUI-001..019`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, ASCII-арт приветствие/версия/краткая справка | `doc/ai/qa`/`TUI-CHECKS.tsv`/`tui-pi-parity.md`/`research/0005` |
 | `REQ-CFG-011`, `REQ-LLM-012` | тесты pricing/energy/usage/футер | `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*` |
 | `REQ-EXT-001/010/020/030`, `REQ-MCP-001`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01` | тесты/отчёт пилота |
 | `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..047` | негативные тесты guard/прав/песочницы/маскирования/скан/ревью | `AC-SEC-01/02/03`, отчёты |

@@ -357,6 +357,118 @@ func (s *session) touchScrollbar() {
 	}
 }
 
+// compactFooterLine returns one-line footer for small terminals: it keeps
+// the shortened current directory and model name, and adds optional fields
+// only when the terminal is wide enough.
+func (s *session) compactFooterLine(cols, rows int) string {
+	dir := displayHomePath(s.opts.WorkDir)
+	if strings.TrimSpace(dir) == "" {
+		dir = "."
+	}
+	model := s.modelRef
+	if i := strings.LastIndex(model, "/"); i >= 0 && i+1 < len(model) {
+		model = model[i+1:]
+	}
+	if strings.TrimSpace(model) == "" {
+		model = "-"
+	}
+	const prefixes = 4 + 8 // "dir:" + "  model:"
+	avail := cols - prefixes
+	if avail < 2 {
+		return markdown.Truncate("dir:"+dir, cols)
+	}
+	dw := markdown.VisibleWidth(dir)
+	mw := markdown.VisibleWidth(model)
+	dirW, modelW := dw, mw
+	if dw+mw > avail {
+		// Prefer a readable model name and shorten the path first; keep at
+		// least 4 cells for each part when possible.
+		modelW = mw
+		if modelW > avail/2 {
+			modelW = avail / 2
+		}
+		if modelW < 4 && avail >= 8 {
+			modelW = 4
+		}
+		if modelW > avail-4 {
+			modelW = avail - 4
+		}
+		if modelW < 1 {
+			modelW = 1
+		}
+		dirW = avail - modelW
+		if dirW < 1 {
+			dirW = 1
+			modelW = avail - 1
+		}
+	}
+	if dirW < 1 {
+		dirW = 1
+	}
+	dir = shortenFooterPath(dir, dirW)
+	model = markdown.Truncate(model, modelW)
+	line := "dir:" + dir + "  model:" + model
+	if rows >= 10 {
+		extras := []struct {
+			minCols int
+			text    string
+		}{
+			{50, "  mode:" + string(s.mode)},
+			{58, "  think:" + s.thinking},
+			{66, "  sess:" + s.sessionShort()},
+			{72, "  ctx:~" + fmt.Sprintf("%d", s.contextEstimate())},
+			{78, "  cost:" + formatCost(s.usage)},
+		}
+		for _, extra := range extras {
+			if cols < extra.minCols {
+				continue
+			}
+			if markdown.VisibleWidth(line)+markdown.VisibleWidth(extra.text) <= cols {
+				line += extra.text
+			}
+		}
+	}
+	return markdown.Truncate(line, cols)
+}
+
+// shortenFooterPath shortens a directory path from the left while keeping
+// the basename (…/base, or just base when even that is too long).
+func shortenFooterPath(path string, width int) string {
+	if width < 1 {
+		return ""
+	}
+	if markdown.VisibleWidth(path) <= width {
+		return path
+	}
+	base := filepath.Base(path)
+	if base != "" && base != "." && base != string(filepath.Separator) {
+		cand := "…/" + base
+		if markdown.VisibleWidth(cand) <= width {
+			return cand
+		}
+		if markdown.VisibleWidth(base) <= width {
+			return base
+		}
+		runes := []rune(base)
+		if width == 1 {
+			return "…"
+		}
+		take := runes
+		if len(take) > width-1 {
+			take = take[len(take)-(width-1):]
+		}
+		return "…" + string(take)
+	}
+	if width == 1 {
+		return "…"
+	}
+	runes := []rune(path)
+	if len(runes) > width-1 {
+		runes = runes[len(runes)-(width-1):]
+	}
+	return "…" + string(runes)
+}
+
 // displayHomePath abbreviates paths inside the user's home directory with "~"
 // (home itself is "~", descendants "~/rel"); paths outside home stay absolute.
 func displayHomePath(path string) string {

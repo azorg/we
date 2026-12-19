@@ -4,6 +4,25 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- `REQ-TUI-020` / SPEC: зафиксирована адаптивность TUI — 80x24+ полноценный
+  лейаут, 40x10 приемлемый compact-режим; при нехватке места футер
+  сокращается до одной строки с сокращённым каталогом и именем модели,
+  автодополнение ограничивается высотой, resize сохраняет состояние.
+  Реализовано в `internal/tui` (`compactFooterLine`, `shortenFooterPath`,
+  выбор full/compact по `cols>=80 && rows>=24`), обновлены
+  SPEC/SPEC-T/SPEC-E/SPEC-Q, TUI-CHECKS/SKILL/протокол/руководства;
+  Go-тест `TestCompactLayout40x10`, tmux `UI-020` (20/20), `TRACE.tsv`
+  regenerated (`REQ-TUI-020` PASS).
+- Включены намеренные правки Автора в рабочем дереве (ASCII-арт баннер
+  `version.Banner`, `REQ-TUI-019`, `icon/we-ascii.*`, golden/welcome
+  строки, документация/реестры); устранён pad-дефект баннера (2 пробела
+  между `WE` и `E` по иконке), обновлён golden `startup-80x24`.
+- Проверки: `go test ./version ./internal/tui` PASS, `make check` PASS
+  (tmux 20/20, trace-check 162 rows, gates/debt/e2e). Коммит в `develop`,
+  без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 3 / `REQ-EXT-010`, план 0053: шаблоны `we ext new` для Lua,
   Go и Python заменены рабочими минимальными JSON-RPC/register/invoke
   примерами; `we ext test` теперь выполняет runtime smoke: Lua
@@ -1133,3 +1152,23 @@
 - Проверки: `make idea-pdf`, `make check` — PASS (Go-код и SPEC — SKIP,
   следующий шаг); IDEA.pdf содержит отпечаток `IDEA-SHA256`.
 - Код и SPEC не создавались: порядок IDEA → SPEC → код.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Эмблема `we` (`D-52`): выбран ASCII-вариант 4 (блочный `WE` +
+  `We Extend the commons`, без звезды, ESC 256: зелёный `W` 71, красный
+  `E` 160, кремовая подпись 230) и SVG-вариант 6 (кольцо кооперации);
+  финальные файлы — `icon/we-ascii.ans`, `icon/we-ascii.txt`,
+  `icon/we-icon.svg`; каталог `icon/variants/` удалён.
+- Баннер вынесен в пакет `version`: `Banner(colors bool) []string`
+  (`version/banner.go`, `banner_test.go`, `Interface.Banner`), совпадает с
+  `icon/we-ascii.*`. TUI-приветствие (`internal/tui/tui.go`
+  `startupWelcomeLines`) выводит цветной баннер, версию `we <BuildInfo>` и
+  краткую справку; `NO_COLOR`/plain — без SGR.
+- SPEC/гейты: `REQ-TUI-019` (`SPEC.md`), `SPEC-T` §2.1.2/§7, `SPEC-Q`
+  `AC-TUI-01/02`, `SPEC-G/H/D`, SKILL `we-tui-testing` (`REQ-TUI-001..019`,
+  `UI-001..UI-019`), `TUI-CHECKS.tsv` (`UI-019`), `TRACE-MAP/TRACE`,
+  `scripts/tui-tmux-test.py`, golden `startup-80x24`; протокол
+  `doc/ai/qa/tui-pi-parity.md`.
+- Проверки: `go test ./...` PASS, `make tui-pty-check` PASS,
+  `make tui-tmux-check` 19/19 PASS, `make check` PASS.

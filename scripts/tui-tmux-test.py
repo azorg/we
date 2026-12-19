@@ -242,13 +242,16 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     def ui001():
         start_we()
         lines = initial()
-        check(lines[0].lstrip().startswith("we "), f"version line missing: {lines[0]!r}")
-        check("Type /help" in "\n".join(lines[1:4]), "startup help text missing")
+        text = "\n".join(lines)
+        check("We Extend the commons" in text, "welcome banner motto missing")
+        check(any("██╗" in l for l in lines[:8]), "welcome ASCII banner missing")
+        check(any(l.lstrip().startswith("we ") for l in lines[:14]), "version line missing")
+        check("Type /help" in text, "startup help text missing")
         cur = tmux.cursor("we")
         check(cur == (0, 20), f"startup cursor {cur}, want (0, 20) on editor row")
         check(not any(("┃" in l or "│" in l) for l in lines), "scrollbar should be hidden when content fits")
         save_artifact("UI-001", "we")
-        return "80x24 rules 20/22, cursor editor row"
+        return "80x24 rules 20/22, banner/version/help, cursor editor row"
 
     # UI-002 /help wrap and footer integrity
     def ui002():
@@ -688,6 +691,40 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             mock.close()
 
+    # UI-019 colored ASCII welcome banner + version + brief help
+    def ui019():
+        start_we()
+        lines = initial()
+        text = "\n".join(lines)
+        check("We Extend the commons" in text, "welcome banner motto missing")
+        check(any("██╗" in l for l in lines[:8]), "welcome ASCII banner missing")
+        check(any(l.lstrip().startswith("we ") for l in lines[:14]), "welcome version line missing")
+        check("Type /help for commands, /hotkeys for keys" in text, "welcome brief help missing")
+        ansi = "\n".join(tmux.capture("we", ansi=True))
+        for code in ("38;5;71", "38;5;160", "38;5;230"):
+            check(code in ansi, f"welcome banner SGR {code} missing")
+        save_artifact("UI-019", "we")
+        return "colored ASCII banner + version + brief help"
+
+    # UI-020 compact adaptive layout at 40x10
+    def ui020():
+        start_we()
+        tmux.resize("we", 40, 10)
+        tmux.wait_until("we", lambda l: tmux.size("we") == (40, 10), 3, "40x10 size")
+        lines = tmux.wait_until("we", lambda ls: len(ls) == 10 and "dir:" in "\n".join(ls), 3, "40x10 compact redraw")
+        check(len(lines) <= 10, f"40x10 rendered {len(lines)} rows")
+        for i, l in enumerate(lines):
+            check(visible_len(l) <= 40, f"40x10 row {i+1} wider than 40: {l!r}")
+        text = "\n".join(lines)
+        check("dir:" in text and "model:" in text, "40x10 compact footer missing dir/model")
+        check("sess:" not in text and "cost:" not in text and "tok:" not in text, "40x10 footer did not reduce extra fields")
+        check(tmux.cursor("we")[1] <= 9, f"40x10 cursor row out of bounds: {tmux.cursor('we')}")
+        tmux.resize("we", 80, 24)
+        lines2 = tmux.wait_until("we", lambda ls: len(ls) == 24 and "sess:" in "\n".join(ls), 3, "back to full footer 80x24")
+        check(len(lines2) == 24 and "cost:" in "\n".join(lines2), "80x24 full footer not restored")
+        save_artifact("UI-020", "we")
+        return "40x10 compact layout and full 80x24 restore"
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -706,6 +743,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-016", ui016)
     record("UI-017", ui017)
     record("UI-018", ui018)
+    record("UI-019", ui019)
+    record("UI-020", ui020)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
