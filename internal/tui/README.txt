@@ -1,10 +1,29 @@
 package tui // import "github.com/azorg/we/internal/tui"
 
 
+VARIABLES
+
+var BuiltinThemeNames = []string{
+	"dark", "light", "gost", "green-unix", "youth", "cyberpunk", "dracula",
+	"gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half",
+}
+    BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
+
+
 FUNCTIONS
+
+func IsKnownTheme(name string) bool
+    IsKnownTheme reports whether name resolves to a built-in or user theme.
 
 func IsTerminal(f *os.File) bool
     IsTerminal reports whether f is connected to a terminal.
+
+func Paint(text, code string, colors bool) string
+    Paint wraps text in an SGR sequence; it returns plain text when code is
+    empty or colors are disabled.
+
+func ThemeNames() []string
+    ThemeNames lists built-in and user theme names (sorted).
 
 
 TYPES
@@ -40,4 +59,21 @@ type Streams struct {
 	Stderr io.Writer
 }
     Streams groups the terminal streams used by the TUI.
+
+type Theme struct {
+	Name    string `yaml:"name" json:"name"`
+	Header  string `yaml:"header" json:"header"`
+	Accent  string `yaml:"accent" json:"accent"`
+	Muted   string `yaml:"muted" json:"muted"`
+	Error   string `yaml:"error" json:"error"`
+	Success string `yaml:"success" json:"success"`
+	Warning string `yaml:"warning" json:"warning"`
+	Prompt  string `yaml:"prompt" json:"prompt"`
+	Text    string `yaml:"text" json:"text"`
+}
+    Theme is one TUI color scheme expressed as SGR parameter strings.
+
+func LookupTheme(name string) (Theme, bool)
+    LookupTheme resolves a built-in or user theme by name. User themes are YAML
+    files in ~/.we/themes (JSON is accepted as the second format).
 

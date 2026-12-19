@@ -1,0 +1,218 @@
+// File: "theme.go"
+
+package tui
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+
+	yaml "github.com/goccy/go-yaml"
+)
+
+// Theme is one TUI color scheme expressed as SGR parameter strings.
+type Theme struct {
+	Name    string `yaml:"name" json:"name"`
+	Header  string `yaml:"header" json:"header"`
+	Accent  string `yaml:"accent" json:"accent"`
+	Muted   string `yaml:"muted" json:"muted"`
+	Error   string `yaml:"error" json:"error"`
+	Success string `yaml:"success" json:"success"`
+	Warning string `yaml:"warning" json:"warning"`
+	Prompt  string `yaml:"prompt" json:"prompt"`
+	Text    string `yaml:"text" json:"text"`
+}
+
+// BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
+var BuiltinThemeNames = []string{
+	"dark", "light", "gost", "green-unix", "youth", "cyberpunk", "dracula",
+	"gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half",
+}
+
+var builtinThemes = map[string]Theme{
+	"dark":        {Name: "dark", Header: "38;5;39;1", Accent: "38;5;214", Muted: "38;5;244", Error: "38;5;203;1", Success: "38;5;78", Warning: "38;5;221", Prompt: "38;5;45;1", Text: "38;5;252"},
+	"light":       {Name: "light", Header: "38;5;25;1", Accent: "38;5;166", Muted: "38;5;244", Error: "38;5;160;1", Success: "38;5;28", Warning: "38;5;130", Prompt: "38;5;25;1", Text: "38;5;235"},
+	"gost":        {Name: "gost", Header: "38;5;250;1", Accent: "38;5;244", Muted: "38;5;240", Error: "38;5;203;1", Success: "38;5;114", Warning: "38;5;222", Prompt: "38;5;250;1", Text: "38;5;253"},
+	"green-unix":  {Name: "green-unix", Header: "38;5;46;1", Accent: "38;5;34", Muted: "38;5;28", Error: "38;5;196;1", Success: "38;5;46", Warning: "38;5;190", Prompt: "38;5;46;1", Text: "38;5;46"},
+	"youth":       {Name: "youth", Header: "38;5;213;1", Accent: "38;5;117", Muted: "38;5;141", Error: "38;5;204;1", Success: "38;5;120", Warning: "38;5;228", Prompt: "38;5;213;1", Text: "38;5;255"},
+	"cyberpunk":   {Name: "cyberpunk", Header: "38;5;201;1", Accent: "38;5;51", Muted: "38;5;99", Error: "38;5;197;1", Success: "38;5;46", Warning: "38;5;226", Prompt: "38;5;51;1", Text: "38;5;231"},
+	"dracula":     {Name: "dracula", Header: "38;5;141;1", Accent: "38;5;212", Muted: "38;5;103", Error: "38;5;203;1", Success: "38;5;84", Warning: "38;5;228", Prompt: "38;5;117;1", Text: "38;5;255"},
+	"gruvbox":     {Name: "gruvbox", Header: "38;5;214;1", Accent: "38;5;109", Muted: "38;5;243", Error: "38;5;167;1", Success: "38;5;142", Warning: "38;5;214", Prompt: "38;5;214;1", Text: "38;5;223"},
+	"nord":        {Name: "nord", Header: "38;5;111;1", Accent: "38;5;116", Muted: "38;5;245", Error: "38;5;167;1", Success: "38;5;150", Warning: "38;5;222", Prompt: "38;5;111;1", Text: "38;5;255"},
+	"catppuccin":  {Name: "catppuccin", Header: "38;5;183;1", Accent: "38;5;216", Muted: "38;5;146", Error: "38;5;211;1", Success: "38;5;151", Warning: "38;5;223", Prompt: "38;5;117;1", Text: "38;5;189"},
+	"tokyo-night": {Name: "tokyo-night", Header: "38;5;111;1", Accent: "38;5;149", Muted: "38;5;61", Error: "38;5;204;1", Success: "38;5;114", Warning: "38;5;179", Prompt: "38;5;141;1", Text: "38;5;189"},
+	"one-dark":    {Name: "one-dark", Header: "38;5;75;1", Accent: "38;5;173", Muted: "38;5;243", Error: "38;5;204;1", Success: "38;5;107", Warning: "38;5;180", Prompt: "38;5;75;1", Text: "38;5;253"},
+	"one-half":    {Name: "one-half", Header: "38;5;110;1", Accent: "38;5;216", Muted: "38;5;246", Error: "38;5;204;1", Success: "38;5;108", Warning: "38;5;222", Prompt: "38;5;110;1", Text: "38;5;253"},
+}
+
+func themesDir() string {
+	if dir := strings.TrimSpace(os.Getenv("WE_AGENT_DIR")); dir != "" {
+		return filepath.Join(dir, "themes")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return filepath.Join(".we", "themes")
+	}
+	return filepath.Join(home, ".we", "themes")
+}
+
+// LookupTheme resolves a built-in or user theme by name. User themes are
+// YAML files in ~/.we/themes (JSON is accepted as the second format).
+func LookupTheme(name string) (Theme, bool) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "dark"
+	}
+	if t, ok := builtinThemes[name]; ok {
+		return t, true
+	}
+	dir := themesDir()
+	for _, ext := range []string{".yaml", ".yml", ".json"} {
+		path := filepath.Join(dir, name+ext)
+		data, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		var raw map[string]string
+		if ext == ".json" {
+			if err := json.Unmarshal(data, &raw); err != nil {
+				continue
+			}
+		} else {
+			if err := yaml.Unmarshal(data, &raw); err != nil {
+				continue
+			}
+		}
+		t := Theme{Name: name}
+		for k, v := range raw {
+			code := sgrFromColor(v)
+			switch strings.ToLower(k) {
+			case "name":
+				if v != "" {
+					t.Name = v
+				}
+			case "header":
+				t.Header = code
+			case "accent":
+				t.Accent = code
+			case "muted":
+				t.Muted = code
+			case "error":
+				t.Error = code
+			case "success":
+				t.Success = code
+			case "warning":
+				t.Warning = code
+			case "prompt":
+				t.Prompt = code
+			case "text":
+				t.Text = code
+			}
+		}
+		fillThemeDefaults(&t)
+		return t, true
+	}
+	return Theme{}, false
+}
+
+func fillThemeDefaults(t *Theme) {
+	def := builtinThemes["dark"]
+	if t.Header == "" {
+		t.Header = def.Header
+	}
+	if t.Accent == "" {
+		t.Accent = def.Accent
+	}
+	if t.Muted == "" {
+		t.Muted = def.Muted
+	}
+	if t.Error == "" {
+		t.Error = def.Error
+	}
+	if t.Success == "" {
+		t.Success = def.Success
+	}
+	if t.Warning == "" {
+		t.Warning = def.Warning
+	}
+	if t.Prompt == "" {
+		t.Prompt = def.Prompt
+	}
+	if t.Text == "" {
+		t.Text = def.Text
+	}
+}
+
+// sgrFromColor converts a theme color value (256-color number, #rrggbb, or
+// raw SGR parameters) to SGR parameters.
+func sgrFromColor(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return ""
+	}
+	if strings.HasPrefix(v, "#") && len(v) == 7 {
+		r, err1 := strconv.ParseInt(v[1:3], 16, 64)
+		g, err2 := strconv.ParseInt(v[3:5], 16, 64)
+		b, err3 := strconv.ParseInt(v[5:7], 16, 64)
+		if err1 == nil && err2 == nil && err3 == nil {
+			return fmt.Sprintf("38;2;%d;%d;%d", r, g, b)
+		}
+	}
+	if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 255 {
+		return fmt.Sprintf("38;5;%d", n)
+	}
+	return v
+}
+
+// ThemeNames lists built-in and user theme names (sorted).
+func ThemeNames() []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, n := range BuiltinThemeNames {
+		if !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	entries, err := os.ReadDir(themesDir())
+	if err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			name := e.Name()
+			for _, ext := range []string{".yaml", ".yml", ".json"} {
+				if strings.HasSuffix(name, ext) {
+					base := strings.TrimSuffix(name, ext)
+					if base != "" && !seen[base] {
+						seen[base] = true
+						out = append(out, base)
+					}
+				}
+			}
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// IsKnownTheme reports whether name resolves to a built-in or user theme.
+func IsKnownTheme(name string) bool {
+	_, ok := LookupTheme(name)
+	return ok
+}
+
+// Paint wraps text in an SGR sequence; it returns plain text when code is
+// empty or colors are disabled.
+func Paint(text, code string, colors bool) string {
+	if !colors || code == "" {
+		return text
+	}
+	return "\x1b[" + code + "m" + text + "\x1b[0m"
+}
+
+// EOF: "theme.go"

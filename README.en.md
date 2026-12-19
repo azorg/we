@@ -6,13 +6,14 @@ format), cloud and local LLMs, tools with permissions and guardrails,
 sensitive-data masking, CLI and TUI, extensions (prompt/MCP/skill, Go, Lua,
 Python — by stages), and RU/EN documentation.
 
+- Features: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Concept: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
 - Specification: [`doc/SPEC/README.md`](doc/SPEC/README.md)
 - Guide: [`doc/manual/guide.en.md`](doc/manual/guide.en.md)
 - Man pages: [`doc/man/we.1`](doc/man/we.1), [`doc/man/we.ru.1`](doc/man/we.ru.1)
 - State: [`doc/ai/STATE.md`](doc/ai/STATE.md)
 - Agent rules: [`AGENTS.md`](AGENTS.md)
-- Coding standard: [`CODING-STANDARD.md`](CODING-STANDARD.md)
+- Coding standard: [`doc/CODING-STANDARD.md`](doc/CODING-STANDARD.md)
 - Русский: [`README.md`](README.md)
 - License: [`LICENSE`](LICENSE) (MIT)
 

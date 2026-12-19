@@ -32,6 +32,11 @@ type session struct {
 	exited      bool
 	rawReader   *bufio.Reader
 	lineReader  *bufio.Reader
+	themeName   string
+	theme       Theme
+	colors      bool
+	menu        bool
+	menuStage   string
 }
 
 // New returns the default TUI App implementation.
@@ -61,6 +66,15 @@ func (app) Run(ctx context.Context, opts Options) error {
 			Tags:      opts.Config.Redaction.Tags,
 		})
 	}
+	themeName := opts.Config.Theme
+	if themeName == "" {
+		themeName = "dark"
+	}
+	theme, ok := LookupTheme(themeName)
+	if !ok {
+		themeName = "dark"
+		theme, _ = LookupTheme("dark")
+	}
 	s := &session{
 		opts:        opts,
 		out:         opts.Streams.Stdout,
@@ -69,6 +83,8 @@ func (app) Run(ctx context.Context, opts Options) error {
 		cfg:         opts.Config,
 		permissions: opts.Permissions,
 		redaction:   opts.Redaction,
+		themeName:   themeName,
+		theme:       theme,
 	}
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
 	outFile, outOK := opts.Streams.Stdout.(*os.File)
@@ -125,6 +141,9 @@ func (s *session) handleCommand(line string) string {
 			"  /permissions reset [scope]",
 			"  /model [provider/model[:thinking]] show/set model",
 			"  /redaction [status|preview TEXT|on|off]",
+			"  /theme [name]                      show/select TUI color theme",
+			"  /settings                          full configuration menu (apply on the fly)",
+			"  /reload                            reload configuration from disk",
 		}, "\n")
 	case "/full-access":
 		s.mode = core.PermissionFullAccess
@@ -152,6 +171,14 @@ func (s *session) handleCommand(line string) string {
 		return s.handlePermissions(args)
 	case "/redaction":
 		return s.handleRedaction(args)
+	case "/theme":
+		return s.handleTheme(args)
+	case "/reload":
+		return s.reloadConfig()
+	case "/settings":
+		s.menu = true
+		s.menuStage = ""
+		return s.settingsMenuText()
 	default:
 		return fmt.Sprintf("unknown command %q (try /help)", cmd)
 	}
@@ -327,6 +354,12 @@ func (s *session) submit(ctx context.Context, line string) {
 	if line == "" {
 		return
 	}
+	if s.menu {
+		if out := s.handleMenu(line); out != "" {
+			s.say(out)
+		}
+		return
+	}
 	if strings.HasPrefix(line, "/") {
 		if out := s.handleCommand(line); out != "" {
 			s.say(out)
@@ -347,6 +380,139 @@ func (s *session) submit(ctx context.Context, line string) {
 	s.history = res.Messages
 	if res.Text != "" {
 		s.say(res.Text)
+	}
+}
+
+func (s *session) handleTheme(args []string) string {
+	if len(args) == 0 {
+		return "theme: " + s.themeName + "\navailable: " + strings.Join(ThemeNames(), ", ")
+	}
+	name := strings.TrimSpace(args[0])
+	t, ok := LookupTheme(name)
+	if !ok {
+		return fmt.Sprintf("error: unknown theme %q (available: %s)", name, strings.Join(ThemeNames(), ", "))
+	}
+	s.themeName = name
+	s.theme = t
+	svc := &config.Service{Dir: config.DefaultDir()}
+	if _, err := svc.Update(func(c *config.Config) error {
+		c.Theme = name
+		return nil
+	}); err != nil {
+		return "error: " + err.Error()
+	}
+	return "theme: " + name
+}
+
+func (s *session) reloadConfig() string {
+	cfg, err := config.Load("")
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	s.cfg = cfg
+	if strings.TrimSpace(cfg.Theme) != "" {
+		if t, ok := LookupTheme(cfg.Theme); ok {
+			s.themeName = cfg.Theme
+			s.theme = t
+		}
+	}
+	if cfg.DefaultModel != "" {
+		s.modelRef = cfg.DefaultModel
+	}
+	if m, err := perm.ParseMode(cfg.PermissionMode); err == nil {
+		s.mode = core.PermissionMode(m)
+	}
+	if s.redaction != nil {
+		s.redaction.SetEnabled(cfg.Redaction.Enabled)
+	}
+	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef)
+}
+
+func (s *session) settingsMenuText() string {
+	redactState := "disabled"
+	if s.redaction != nil {
+		redactState = enabledWord(s.redaction.Enabled())
+	}
+	return strings.Join([]string{
+		"Settings (type a number, 0/q = back):",
+		"  1  Permission mode  [" + string(s.mode) + "]   chat|ask|accept-edits|full-access",
+		"  2  Default model    [" + s.modelRef + "]   provider/model[:thinking]",
+		"  3  Theme            [" + s.themeName + "]   built-in and user YAML themes",
+		"  4  Toggle redaction [" + redactState + "]",
+		"  5  Show effective configuration (YAML)",
+		"  6  Reload configuration from disk",
+		"  0  Back",
+	}, "\n")
+}
+
+func (s *session) handleMenu(line string) string {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return s.settingsMenuText()
+	}
+	if s.menuStage != "" {
+		stage := s.menuStage
+		s.menuStage = ""
+		switch stage {
+		case "mode":
+			m, err := perm.ParseMode(line)
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.mode = core.PermissionMode(m)
+			svc := &config.Service{Dir: config.DefaultDir()}
+			if _, err := svc.Update(func(c *config.Config) error { c.PermissionMode = string(m); return nil }); err != nil {
+				return "error: " + err.Error()
+			}
+			return "applied: mode=" + string(s.mode)
+		case "model":
+			if _, err := s.cfg.Resolve(line); err != nil {
+				return "error: " + err.Error()
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			if _, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(line) }); err != nil {
+				return "error: " + err.Error()
+			}
+			if resolved, err := s.cfg.Resolve(line); err == nil {
+				s.modelRef = resolved.Ref
+			}
+			return "applied: model=" + s.modelRef
+		case "theme":
+			return s.handleTheme([]string{line})
+		}
+	}
+	switch line {
+	case "0", "q", "back", "/settings":
+		s.menu = false
+		return ""
+	case "1":
+		s.menuStage = "mode"
+		return "select mode [chat|ask|accept-edits|full-access]:"
+	case "2":
+		s.menuStage = "model"
+		return "enter model reference provider/model[:thinking]:"
+	case "3":
+		s.menuStage = "theme"
+		return "select theme (" + strings.Join(ThemeNames(), ", ") + "):"
+	case "4":
+		if s.redaction != nil && s.redaction.Enabled() {
+			return s.handleRedaction([]string{"off"})
+		}
+		return s.handleRedaction([]string{"on"})
+	case "5":
+		cfg, err := config.Load("")
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		data, err := config.Render(cfg, "yaml", false)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return string(data)
+	case "6":
+		return s.reloadConfig()
+	default:
+		return "unknown menu item " + line + "\n" + s.settingsMenuText()
 	}
 }
 
@@ -419,6 +585,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	defer restore()
 	_, _ = out.WriteString("\x1b[?1049h\x1b[?25l")
 	defer func() { _, _ = out.WriteString("\x1b[?25h\x1b[?1049l") }()
+	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawReader = bufio.NewReader(in)
 	var input []rune
 	s.renderRaw(out, input)
@@ -500,12 +667,12 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 	}
 	var b strings.Builder
 	b.WriteString("\x1b[2J\x1b[H")
-	header := fmt.Sprintf("we %s | %s | mode:%s | model:%s | redaction:%s",
-		version.BuildInfo(), sanitize(s.opts.WorkDir), s.mode, s.modelRef, enabledWord(s.redaction.Enabled()))
+	header := fmt.Sprintf("we %s | %s | mode:%s | model:%s | theme:%s | redaction:%s",
+		version.BuildInfo(), sanitize(s.opts.WorkDir), s.mode, s.modelRef, s.themeName, enabledWord(s.redaction.Enabled()))
 	if len([]rune(header)) > cols {
 		header = string([]rune(header)[:cols])
 	}
-	b.WriteString("\x1b[1m" + header + "\x1b[0m\r\n")
+	b.WriteString(Paint(header, s.theme.Header, s.colors) + "\r\n")
 	// Reserve header + 2 editor lines + footer.
 	visible := rows - 4
 	if visible < 1 {
@@ -520,23 +687,37 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 		if len(runes) > cols {
 			l = string(runes[:cols])
 		}
+		switch {
+		case strings.HasPrefix(l, "error:"):
+			l = Paint(l, s.theme.Error, s.colors)
+		case strings.HasPrefix(l, "warning:"):
+			l = Paint(l, s.theme.Warning, s.colors)
+		case strings.HasPrefix(l, "> "):
+			l = Paint(l, s.theme.Prompt, s.colors)
+		}
 		b.WriteString(l + "\r\n")
 	}
 	for i := len(lines); i < visible; i++ {
 		b.WriteString("\r\n")
 	}
-	b.WriteString(strings.Repeat("─", cols) + "\r\n")
-	editor := "> " + string(input)
+	b.WriteString(Paint(strings.Repeat("─", cols), s.theme.Accent, s.colors) + "\r\n")
+	editor := Paint("> ", s.theme.Prompt, s.colors) + Paint(string(input), s.theme.Text, s.colors)
 	er := []rune(editor)
 	if len(er) > cols {
-		editor = string(er[len(er)-cols:])
+		// Trim only the plain input side to avoid cutting SGR sequences.
+		plain := "> " + string(input)
+		pr := []rune(plain)
+		if len(pr) > cols {
+			plain = string(pr[len(pr)-cols:])
+		}
+		editor = Paint("> ", s.theme.Prompt, s.colors) + Paint(strings.TrimPrefix(plain, "> "), s.theme.Text, s.colors)
 	}
 	b.WriteString(editor + "\r\n")
-	footer := fmt.Sprintf("rules:%d  /help  /permissions  /mode  /full-access  /redaction  /quit", s.ruleCount())
+	footer := fmt.Sprintf("rules:%d  /settings  /permissions  /mode  /full-access  /theme  /redaction  /quit", s.ruleCount())
 	if len([]rune(footer)) > cols {
 		footer = string([]rune(footer)[:cols])
 	}
-	b.WriteString("\x1b[2m" + footer + "\x1b[0m")
+	b.WriteString(Paint(footer, s.theme.Muted, s.colors))
 	_, _ = out.WriteString(b.String())
 }
 

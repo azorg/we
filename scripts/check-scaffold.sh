@@ -17,7 +17,9 @@ err()  { echo "scaffold-check: FAIL: $*" >&2; fail=1; }
 
 required=(
   AGENTS.md
-  CODING-STANDARD.md
+  doc/CODING-STANDARD.md
+  FEATURES.md
+  FEATURES.pdf
   IDEA.md
   IDEA.pdf
   LICENSE
@@ -54,6 +56,7 @@ if [ -s "$ROOT/VERSION.txt" ]; then
     fi
   }
   check_version_file "IDEA.md"
+  check_version_file "FEATURES.md"
   check_version_file "doc/SPEC/README.md"
   for spec in "$ROOT"/doc/SPEC/SPEC*.md; do
     [ -f "$spec" ] || continue
@@ -73,8 +76,20 @@ if [ -s "$ROOT/IDEA.md" ] && [ -s "$ROOT/IDEA.pdf" ]; then
   fi
 fi
 
+# FEATURES.pdf must carry the SHA-256 fingerprint of FEATURES.md.
+if [ -s "$ROOT/FEATURES.md" ] && [ -s "$ROOT/FEATURES.pdf" ]; then
+  digest=$(sha256sum "$ROOT/FEATURES.md" | awk '{print $1}')
+  if command -v pdftotext >/dev/null 2>&1; then
+    if ! pdftotext "$ROOT/FEATURES.pdf" - 2>/dev/null | grep -F "FEATURES-SHA256:$digest" >/dev/null; then
+      err "FEATURES.pdf is stale: FEATURES-SHA256 does not match FEATURES.md"
+    fi
+  else
+    note "SKIP FEATURES.pdf fingerprint check (pdftotext not found)"
+  fi
+fi
+
 # Unresolved template placeholders in root documents/STATE.
-for rel in AGENTS.md CODING-STANDARD.md README.md README.en.md \
+for rel in AGENTS.md doc/CODING-STANDARD.md README.md README.en.md \
            doc/ai/STATE.md doc/ai/quality/DECISIONS.md; do
   [ -f "$ROOT/$rel" ] || continue
   if grep -nE '<ПРОЕКТ>|<проект>|ГГГГ-ММ-ДД|<\.\.\.>' "$ROOT/$rel" >/dev/null 2>&1; then

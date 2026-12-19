@@ -20,7 +20,7 @@ export LC_ALL = C
 .DEFAULT_GOAL := help
 
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
-        simplify vet lint test test-race build clean idea-pdf idea-check \
+        simplify vet lint test test-race build clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check
 
 help: ## show this help
@@ -86,6 +86,9 @@ build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 
 idea-pdf: ## generate IDEA.pdf from IDEA.md (version from VERSION.txt, SHA-256 stamp)
 	@$(PY) tools/build_idea_pdf.py --profile idea
+
+features-pdf: ## generate FEATURES.pdf from FEATURES.md (SHA-256 stamp)
+	@$(PY) tools/build_idea_pdf.py --profile features
 
 idea-check: ## check IDEA↔SPEC consistency (after doc/SPEC/SPEC.md exists)
 	@if [ -f doc/SPEC/SPEC.md ]; then \

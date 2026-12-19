@@ -8,12 +8,40 @@ import "github.com/azorg/we/internal/tui"
 
 ## Index
 
+- [Variables](#variables)
+- [func IsKnownTheme](#IsKnownTheme)
 - [func IsTerminal](#IsTerminal)
+- [func Paint](#Paint)
+- [func ThemeNames](#ThemeNames)
 - [type App](#App)
   - [func New](#New)
 - [type Executor](#Executor)
 - [type Options](#Options)
 - [type Streams](#Streams)
+- [type Theme](#Theme)
+  - [func LookupTheme](#LookupTheme)
+
+<a name="variables"></a>
+## Variables
+
+<a name="BuiltinThemeNames"></a>
+BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
+
+```go
+var BuiltinThemeNames = []string{
+	"dark", "light", "gost", "green-unix", "youth", "cyberpunk", "dracula",
+	"gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half",
+}
+```
+
+<a name="IsKnownTheme"></a>
+## func [IsKnownTheme](<theme.go#L204-L207>)
+
+IsKnownTheme reports whether name resolves to a built-in or user theme.
+
+```go
+func IsKnownTheme(name string) bool
+```
 
 <a name="IsTerminal"></a>
 ## func [IsTerminal](<terminal_linux.go#L14-L21>)
@@ -22,6 +50,25 @@ IsTerminal reports whether f is connected to a terminal.
 
 ```go
 func IsTerminal(f *os.File) bool
+```
+
+<a name="Paint"></a>
+## func [Paint](<theme.go#L211-L216>)
+
+Paint wraps text in an SGR sequence; it returns plain text when code is
+empty or colors are disabled.
+
+```go
+func Paint(text, code string, colors bool) string
+```
+
+<a name="ThemeNames"></a>
+## func [ThemeNames](<theme.go#L172-L201>)
+
+ThemeNames lists built-in and user theme names (sorted).
+
+```go
+func ThemeNames() []string
 ```
 
 <a name="App"></a>
@@ -37,7 +84,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L38>)
+### func [New](<tui.go#L43>)
 
 New returns the default TUI App implementation.
 
@@ -84,5 +131,34 @@ type Streams struct {
 	Stdout io.Writer
 	Stderr io.Writer
 }
+```
+
+<a name="Theme"></a>
+## type [Theme](<theme.go#L18-L28>)
+
+Theme is one TUI color scheme expressed as SGR parameter strings.
+
+```go
+type Theme struct {
+	Name    string `yaml:"name" json:"name"`
+	Header  string `yaml:"header" json:"header"`
+	Accent  string `yaml:"accent" json:"accent"`
+	Muted   string `yaml:"muted" json:"muted"`
+	Error   string `yaml:"error" json:"error"`
+	Success string `yaml:"success" json:"success"`
+	Warning string `yaml:"warning" json:"warning"`
+	Prompt  string `yaml:"prompt" json:"prompt"`
+	Text    string `yaml:"text" json:"text"`
+}
+```
+
+<a name="LookupTheme"></a>
+### func [LookupTheme](<theme.go#L65-L120>)
+
+LookupTheme resolves a built-in or user theme by name. User themes are
+YAML files in ~/.we/themes (JSON is accepted as the second format).
+
+```go
+func LookupTheme(name string) (Theme, bool)
 ```
 

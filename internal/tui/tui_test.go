@@ -5,6 +5,8 @@ package tui
 import (
 	"bytes"
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -118,3 +120,76 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 }
 
 // EOF: "tui_test.go"
+
+func TestThemesAndSettingsMenu(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, _ := perm.NewService(agentDir, ws)
+	names := ThemeNames()
+	for _, want := range []string{"dark", "light", "gost", "cyberpunk", "dracula", "gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half"} {
+		found := false
+		for _, n := range names {
+			if n == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("built-in theme %q missing from %v", want, names)
+		}
+	}
+	if th, ok := LookupTheme("gost"); !ok || th.Header == "" || th.Accent == "" {
+		t.Errorf("LookupTheme(gost) = %+v ok=%v", th, ok)
+	}
+	if !strings.Contains(Paint("hi", "38;5;39;1", true), "\x1b[") {
+		t.Errorf("Paint did not emit SGR escape")
+	}
+	if Paint("hi", "38;5;39;1", false) != "hi" {
+		t.Errorf("Paint with colors disabled changed text")
+	}
+	// User YAML theme.
+	themes := filepath.Join(agentDir, "themes")
+	if err := os.MkdirAll(themes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(themes, "custom.yaml"), []byte("header: \"#ff0000\"\naccent: \"214\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !IsKnownTheme("custom") {
+		t.Errorf("user YAML theme not discovered")
+	}
+	if th, ok := LookupTheme("custom"); !ok || !strings.Contains(th.Header, "38;2;255;0;0") || th.Accent != "38;5;214" {
+		t.Errorf("custom theme = %+v ok=%v", th, ok)
+	}
+	// Settings menu and live changes.
+	input := strings.Join([]string{
+		"/settings", "3", "gost", "1", "accept-edits", "4", "6", "0",
+		"/theme cyberpunk", "/reload", "/quit",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	err := New().Run(context.Background(), Options{
+		Streams:     Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:     ws,
+		Config:      config.Default(),
+		Permissions: svc,
+		Redaction:   redact.NewDefault(),
+		ModelRef:    "opencode-go/deepseek-v4.1-flash",
+		Mode:        core.PermissionChat,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"Settings (type a number", "applied: mode=accept-edits", "theme: gost", "warning: redaction disabled", "reloaded:", "theme: cyberpunk"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("settings output missing %q:\n%s", want, text)
+		}
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Theme != "cyberpunk" {
+		t.Errorf("persisted theme = %q, want cyberpunk", cfg.Theme)
+	}
+}

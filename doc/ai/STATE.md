@@ -18,9 +18,9 @@
 - Инициализирован репозиторий we, подключён `origin`
   `git@github.com:azorg/we.git` поверх начального коммита `Initial commit`.
 - Взят каркас `ai-rnd` (сценарий C, greenfield): `AGENTS.md`,
-  `CODING-STANDARD.md`, `doc/ai/`, `agents/`, `scripts/`, `.githooks/`,
+  `doc/CODING-STANDARD.md`, `doc/ai/`, `agents/`, `scripts/`, `.githooks/`,
   `pkg/EXTERNAL.md`, `doc/release/`, лицензия MIT.
-- `CODING-STANDARD.md` адаптирован: комментарии/go doc — English;
+- `doc/CODING-STANDARD.md` адаптирован: комментарии/go doc — English;
   пользовательская документация — RU+EN (i18n); рабочие документы — RU.
 - Написана `IDEA.md` (информативный замысел) по шаблону ai-rnd:
   - принципы `I-01..I-16` (лёгкость/Go/CGO=0, SPEC-first, паритет с
@@ -147,6 +147,15 @@
   JSON (`config.json`, `auth.json`, `permissions.json`, ...) — второй
   вариант/legacy с сохранением формата; код и тесты auth/permissions;
   `pkg/EXTERNAL.md` обновлён.
+
+- Управление конфигурацией/темы (`WE-0013`, план 0008): `D-27`,
+  `REQ-CFG-009/010`, `REQ-TUI-004/005`; CLI `we config get/set/unset/
+  theme`; TUI `theme` (13 встроенных + пользовательские YAML/JSON темы),
+  SGR-окраска, `/theme`, `/settings`, `/reload`; `CODING-STANDARD.md`
+  перенесён в `doc/`; добавлены `FEATURES.md`/`FEATURES.pdf` (`D-28`,
+  `REQ-DOC-030`, `make features-pdf`, `FEATURES-SHA256`).
+- Остатки плана 0008: полное меню/все секции, `make confdocs-check`,
+  PTY/снимки тем, i18n.
 
 ## Проверки
 

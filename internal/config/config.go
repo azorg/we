@@ -32,6 +32,9 @@ type Config struct {
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
+	// Theme selects the TUI color scheme (built-in or user YAML theme).
+	Theme string `yaml:"theme" json:"theme"`
+
 	// Redaction controls reversible masking of sensitive data at the LLM boundary.
 	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
 
@@ -85,6 +88,7 @@ func Default() Config {
 		BaseURL:        llm.DefaultOpenCodeGoBaseURL,
 		DefaultModel:   llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
 		PermissionMode: "chat",
+		Theme:          "dark",
 		Redaction:      RedactionConfig{Enabled: true},
 		MaxTokens:      2048,
 		MaxSteps:       20,
@@ -189,6 +193,9 @@ func (c Config) Validate() error {
 	if c.MaxSteps <= 0 {
 		return fmt.Errorf("config: max-steps must be positive, got %d", c.MaxSteps)
 	}
+	if strings.TrimSpace(c.Theme) == "" {
+		return errors.New("config: theme is required")
+	}
 	return nil
 }
 
@@ -212,6 +219,7 @@ func Docs() yconf.DocComments {
 				"BaseURL":        {"Provider API base URL (empty: provider default)."},
 				"DefaultModel":   {"Default model reference: provider/model[:thinking]."},
 				"Providers":      {"Configured providers keyed by name (api, base-url, auth-ref, highlighted models)."},
+				"Theme":          {"TUI color scheme name: built-in (dark, light, gost, ...) or user YAML theme."},
 				"Redaction":      {"Reversible masking of secrets, PII and absolute paths before sending to LLM."},
 				"PermissionMode": {"Tool permissions: chat (default), ask, accept-edits, or full-access."},
 				"MaxTokens":      {"Maximum tokens per model response."},
@@ -344,6 +352,9 @@ func applyEnv(cfg *Config) {
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_LOG_LEVEL")); v != "" {
 		cfg.LogLevel = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_THEME")); v != "" {
+		cfg.Theme = v
 	}
 }
 

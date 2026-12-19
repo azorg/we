@@ -78,6 +78,9 @@ type Config struct {
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
+	// Theme selects the TUI color scheme (built-in or user YAML theme).
+	Theme string `yaml:"theme" json:"theme"`
+
 	// Redaction controls reversible masking of sensitive data at the LLM boundary.
 	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
 

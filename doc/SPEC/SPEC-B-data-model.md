@@ -56,6 +56,11 @@ defaults. Неизвестные ключи — предупреждение (и
   (паттерны/список), `thinkingBudgets`, `modelThinkingLevels`;
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
+- `theme`: имя встроенной или пользовательской темы TUI (по умолчанию
+  `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
+  gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half; пользовательские
+  темы — YAML `~/.we/themes/*.yaml`, JSON — второй вариант); смена темы
+  применяется «на лету»;
 - `redaction`: `enabled` (по умолчанию `true`), `entities`, `allowlist`,
   `tags` — обратимое маскирование секретов/PII/абсолютных путей на границе
   LLM (`REQ-SEC-044..047`, ADR-0010); сессии хранят маскированный текст;

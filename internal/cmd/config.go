@@ -43,6 +43,14 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 		return runConfigModel(streams, args[1:])
 	case "wizard":
 		return runConfigWizard(streams, args[1:])
+	case "get":
+		return runConfigGet(streams, args[1:])
+	case "set":
+		return runConfigSet(streams, args[1:])
+	case "unset":
+		return runConfigUnset(streams, args[1:])
+	case "theme":
+		return runConfigTheme(streams, args[1:])
 	}
 	fs := flag.NewFlagSet("config "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)

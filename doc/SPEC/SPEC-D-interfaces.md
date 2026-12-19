@@ -53,7 +53,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | Команда | Подкоманды/назначение |
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
-| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `set/get`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера (ADR-0008) |
+| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `get <key>`, `set <key> <value>`, `unset <key>`, `theme list|set|show`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера/`/settings` (ADR-0008/D-27) |
 | `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode` (`--scope project|user|session`, `--project PATH`, `--json`); единый сервис с TUI `/permissions` (ADR-0009) |
 | `models` | список/поиск моделей (`--json`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
@@ -111,6 +111,23 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `/full-access` (TUI) — одношаговое предоставление любых полномочий без
   ритуалов/правки конфигов; отзыв/сброс — теми же командами; факт
   включения и предупреждение фиксируются в сессии/аудите.
+
+### 2.4c. Полное управление конфигурацией из CLI/TUI (D-27)
+
+- CLI: `we config get <key>`, `we config set <key> <value>`,
+  `we config unset <key>` (точечные ключи, списки/валидация/ошибки без
+  секретов), `we config theme list|show|set <name>`, а также все
+  существующие подкоманды провайдеров/моделей/мастера/`--genconf*`.
+- TUI: `/settings` — меню/экраны всех секций (провайдеры/модели, права,
+  redaction, тема/цвета, TUI, сессии, инструменты, расширения/лимиты) с
+  клавиатурной навигацией, выбором из списков, подсказками из go doc,
+  валидацией, сохранением/отменой и применением «на лету»; `/theme
+  [name]`, `/reload`.
+- Ручная правка файла равноправна: комментарии из go doc сохраняются;
+  `make confdocs-check` проверяет дрейф.
+- Тема: `theme` в конфиге/`--theme`/`we config theme`; встроенные темы и
+  пользовательские YAML-темы; Escape-цвета/атрибуты (SGR), fallback
+  256/16/без цвета (`NO_COLOR`, `TERM=dumb`).
 
 ### 2.4b. Маскирование данных (D-25/ADR-0010)
 

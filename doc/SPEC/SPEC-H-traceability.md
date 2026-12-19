@@ -31,16 +31,16 @@
 | `REQ-PROC-010`, `REQ-QA-010` | ревью/артефакты/гейты | `doc/ai/qa`, `doc/ai/plans`, EVIDENCE |
 | `REQ-PROC-020`, `AC-PROC-020` | ревью/запись в `AGENT-LOG`/плане | отчёт/ссылка на ai-rnd |
 | `REQ-COMPAT-001`, `AC-COMPAT-001` | `make parity`, матрица SPEC-C §5 | отчёт паритета |
-| `REQ-CFG-001/002/003/005/006/007/008` | тесты config/yconf/auth/permissions YAML/JSON, `AC-CFG-01/02/03/04` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
+| `REQ-CFG-001/002/003/005/006/007/008/009/010` | тесты config/yconf/auth/permissions YAML/JSON/меню/тем/confdocs, `AC-CFG-01/02/03/04/05` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
 | `REQ-LLM-001/010/011` | mock+smoke тесты провайдеров | протоколы |
 | `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
-| `REQ-TUI-001..003`, `AC-TUI-01` | SPEC-T матрица, PTY, снимки | `doc/ai/qa`/снимки |
+| `REQ-TUI-001..005`, `AC-TUI-01/02` | SPEC-T матрица, PTY, снимки, темы/контраст | `doc/ai/qa`/снимки |
 | `REQ-EXT-001/010/020/030`, `REQ-MCP-001`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01` | тесты/отчёт пилота |
 | `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..047` | негативные тесты guard/прав/песочницы/маскирования/скан/ревью | `AC-SEC-01/02/03`, отчёты |
 | `REQ-OBS-001` | тесты `--version`/doctor/лог | `AC-OBS-01` |
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |
-| `REQ-DOC-001/005/010/020` | линк-чекер/ревью/пилот | отчёт |
+| `REQ-DOC-001/005/010/020/030` | линк-чекер/ревью/пилот/`FEATURES` fingerprint | отчёт, `AC-DOC-02` |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
 
