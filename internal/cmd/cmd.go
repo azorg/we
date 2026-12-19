@@ -133,6 +133,7 @@ func builtinApplets() map[string]App {
 		"doctor":      doctorApp{},
 		"mcp":         mcpApp{},
 		"ext":         extApp{},
+		"trust":       trustApp{},
 		"auth":        authApp{},
 	}
 }

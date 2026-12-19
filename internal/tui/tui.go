@@ -237,7 +237,7 @@ func (s *session) handleCommand(line string) string {
 	case "/compact":
 		return s.handleCompact(args)
 	case "/trust":
-		return "trust: project resources load only after explicit trust (project .we/ files); current session workspace: " + s.opts.WorkDir
+		return s.handleTrust(args)
 	case "/mcp":
 		return "mcp: no MCP servers configured (MCP support is planned)."
 	case "/changelog":

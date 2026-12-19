@@ -392,6 +392,29 @@ func helpSpecs() map[string]helpSpec {
 				`we ext list`,
 			},
 		},
+		"trust": {
+			Usage:       "we trust <status|allow|deny|reset|list> [workspace] [--json]",
+			Summary:     "Manage project trust decisions",
+			Description: "Saves project trust decisions in ~/.we/trust.yaml (JSON trust.json second/legacy) keyed by canonical workspace path. Project resources (.we/ config/ext/mcp) must only load after a trusted decision (overlay loading is the next stage).",
+			Commands: [][2]string{
+				{"status", "show decision for workspace (ask|trusted|denied)"},
+				{"allow", "trust the workspace"},
+				{"deny", "deny the workspace"},
+				{"reset", "remove the saved decision"},
+				{"list", "list saved decisions (--json)"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "json", Type: "bool", Desc: "print JSON"},
+			},
+			Examples: []string{
+				`we trust status`,
+				`we trust allow /path/to/project`,
+				`we trust deny /path/to/project`,
+				`we trust reset /path/to/project`,
+				`we trust list`,
+			},
+		},
 		"session": {
 			Usage:       "we session <list|show|export|import|delete|fork|rename> [options]",
 			Summary:     "Manage saved JSONL sessions",

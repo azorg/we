@@ -14,6 +14,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
+	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
 )
 
@@ -521,6 +522,44 @@ func (s *session) CfgDefault() string {
 		return cfg.DefaultModel
 	}
 	return ""
+}
+
+func (s *session) handleTrust(args []string) string {
+	dir := config.DefaultDir()
+	ws := s.opts.WorkDir
+	if ws == "" {
+		ws = "."
+	}
+	sub := "status"
+	if len(args) > 0 {
+		sub = strings.ToLower(args[0])
+	}
+	switch sub {
+	case "status":
+		d, err := trust.Get(dir, ws)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		canon, _ := trust.Canonical(ws)
+		return fmt.Sprintf("trust: %s (workspace: %s)", d, canon)
+	case "allow", "trust":
+		if err := trust.Set(dir, ws, trust.Trusted); err != nil {
+			return "error: " + err.Error()
+		}
+		return "trust: trusted " + ws
+	case "deny":
+		if err := trust.Set(dir, ws, trust.Denied); err != nil {
+			return "error: " + err.Error()
+		}
+		return "trust: denied " + ws
+	case "reset":
+		if err := trust.Reset(dir, ws); err != nil {
+			return "error: " + err.Error()
+		}
+		return "trust: reset " + ws
+	default:
+		return "usage: /trust [status|allow|deny|reset]"
+	}
 }
 
 // EOF: "commands.go"

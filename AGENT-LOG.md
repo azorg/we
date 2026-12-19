@@ -4,6 +4,13 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Проектное доверие (WE-0028, план 0024): `pkg/trust` (`trust.yaml` по
+  умолчанию, JSON второй/legacy, 0600, канонический путь), CLI `we trust
+  status|allow|deny|reset|list --json`, TUI `/trust`; тесты `pkg/trust`/
+  `trust_test.go`; help; `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - TUI-мастер провайдера/модели (WE-0027, план 0023): `/wizard` и
   `/settings` → 9, шаги provider/api/base-url/model/name/api-key/save,
   credential маскируется в raw и сохраняется через `config.Service` в

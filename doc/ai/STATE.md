@@ -226,6 +226,9 @@
 - TUI `/wizard` (план 0023): мастер провайдера/модели/credential через
   `config.Service`, credential без эха/логирования, live reload; тесты PASS.
 
+- Проектное доверие (`pkg/trust`, план 0024): `trust.yaml`/JSON, `we trust`,
+  TUI `/trust`; gating проектных `.we/` ресурсов — следующий шаг.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):
