@@ -477,6 +477,7 @@ func helpSpecs() map[string]helpSpec {
 				{"enable", "enable a server"},
 				{"disable", "disable a server"},
 				{"expose", "set tool exposure: direct|codemode|deferred"},
+				{"probe <name>", "initialize stdio MCP server and list its tools (no code execution in we)"},
 				{"login", "OAuth login (not implemented yet; explicit error)"},
 				{"logout", "clear stored OAuth tokens (no-op while OAuth is not implemented)"},
 			},

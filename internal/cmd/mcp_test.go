@@ -4,8 +4,12 @@ package cmd
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/pkg/mcp"
 )
 
 func Test_Main_MCPConfigCommands(t *testing.T) {
@@ -77,6 +81,49 @@ func Test_Main_MCPConfigCommands(t *testing.T) {
 	code, out, _ = runMainWithIO(t, "", "mcp", "logout", "remote")
 	if code != 0 || !strings.Contains(out, "no stored OAuth") {
 		t.Errorf("logout: code=%d out=%q", code, out)
+	}
+}
+
+func Test_Main_MCPProbeStdio(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	script := filepath.Join(t.TempDir(), "mock_mcp.py")
+	py := `import sys, json
+for line in sys.stdin:
+    line=line.strip()
+    if not line: continue
+    req=json.loads(line)
+    if "id" not in req: continue
+    m=req.get("method","")
+    if m=="initialize": res={"protocolVersion":"2024-11-05","serverInfo":{"name":"pymock","version":"0.1"}}
+    elif m=="tools/list": res={"tools":[{"name":"echo","description":"echo tool","inputSchema":{"type":"object"}}]}
+    else: res={}
+    sys.stdout.write(json.dumps({"jsonrpc":"2.0","id":req["id"],"result":res})+"\n"); sys.stdout.flush()
+`
+	if err := os.WriteFile(script, []byte(py), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := mcp.Config{Servers: map[string]mcp.Server{"mock": {Command: "python3", Args: []string{script}}}}
+	if err := mcp.Save(mcp.GlobalPath(dir), cfg); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := runMainWithIO(t, "", "mcp", "probe", "mock", "--project", ws, "--json")
+	if code != 0 {
+		t.Fatalf("probe: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, `"name": "echo"`) || !strings.Contains(out, `"serverName": "pymock"`) {
+		t.Errorf("probe json = %q", out)
+	}
+	code, out, _ = runMainWithIO(t, "", "mcp", "probe", "mock", "--project", ws)
+	if code != 0 || !strings.Contains(out, "tools=1") || !strings.Contains(out, "echo") {
+		t.Errorf("probe text: code=%d out=%q", code, out)
+	}
+	code, _, errOut = runMainWithIO(t, "", "mcp", "probe", "missing", "--project", ws)
+	if code != 1 || !strings.Contains(errOut, "unknown server") {
+		t.Errorf("probe missing: code=%d err=%q", code, errOut)
 	}
 }
 

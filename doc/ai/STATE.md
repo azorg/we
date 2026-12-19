@@ -229,6 +229,9 @@
 - Проектное доверие (`pkg/trust`, план 0024): `trust.yaml`/JSON, `we trust`,
   TUI `/trust`; gating проектных `.we/` ресурсов — следующий шаг.
 
+- MCP stdio-клиент (`pkg/mcp`, план 0025): initialize/list/call, `we mcp
+  probe`; HTTP/OAuth/инструменты в ядре — далее.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

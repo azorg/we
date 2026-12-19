@@ -12,13 +12,24 @@ import "github.com/azorg/we/pkg/mcp"
 - [func ProjectPath](#ProjectPath)
 - [func Save](#Save)
 - [func Validate](#Validate)
+- [type CallResult](#CallResult)
+  - [func (CallResult) Text](#CallResult.Text)
 - [type Config](#Config)
   - [func Effective](#Effective)
   - [func Load](#Load)
   - [func Merge](#Merge)
   - [func (Config) Names](#Config.Names)
+- [type ContentItem](#ContentItem)
 - [type Server](#Server)
   - [func (Server) IsEnabled](#Server.IsEnabled)
+- [type ServerInfo](#ServerInfo)
+- [type StdioClient](#StdioClient)
+  - [func StartStdio](#StartStdio)
+  - [func (*StdioClient) CallTool](#StdioClient.CallTool)
+  - [func (*StdioClient) Close](#StdioClient.Close)
+  - [func (*StdioClient) Initialize](#StdioClient.Initialize)
+  - [func (*StdioClient) ListTools](#StdioClient.ListTools)
+- [type Tool](#Tool)
 
 <a name="GlobalPath"></a>
 ## func [GlobalPath](<config.go#L19-L30>)
@@ -57,8 +68,29 @@ Validate checks a server entry.
 func Validate(name string, s Server) error
 ```
 
+<a name="CallResult"></a>
+## type [CallResult](<interface.go#L56-L59>)
+
+CallResult is the normalized outcome of tools/call.
+
+```go
+type CallResult struct {
+	Content []ContentItem `json:"content"`
+	IsError bool          `json:"isError,omitempty"`
+}
+```
+
+<a name="CallResult.Text"></a>
+### func (CallResult) [Text](<interface.go#L68-L76>)
+
+Text returns concatenated text content.
+
+```go
+func (r CallResult) Text() string
+```
+
 <a name="Config"></a>
-## type [Config](<interface.go#L34-L37>)
+## type [Config](<interface.go#L36-L39>)
 
 Config is the mcp.yaml/mcp.json configuration document.
 
@@ -105,8 +137,20 @@ Names returns sorted server names.
 func (c Config) Names() []string
 ```
 
+<a name="ContentItem"></a>
+## type [ContentItem](<interface.go#L62-L65>)
+
+ContentItem is one content block returned by an MCP tool.
+
+```go
+type ContentItem struct {
+	Type string `json:"type"`
+	Text string `json:"text,omitempty"`
+}
+```
+
 <a name="Server"></a>
-## type [Server](<interface.go#L6-L23>)
+## type [Server](<interface.go#L8-L25>)
 
 Server describes one MCP server configuration entry.
 
@@ -132,11 +176,100 @@ type Server struct {
 ```
 
 <a name="Server.IsEnabled"></a>
-### func (Server) [IsEnabled](<interface.go#L26-L31>)
+### func (Server) [IsEnabled](<interface.go#L28-L33>)
 
 IsEnabled reports whether the server is enabled (default true).
 
 ```go
 func (s Server) IsEnabled() bool
+```
+
+<a name="ServerInfo"></a>
+## type [ServerInfo](<interface.go#L42-L46>)
+
+ServerInfo is the initialization result reported by an MCP server.
+
+```go
+type ServerInfo struct {
+	ProtocolVersion string `json:"protocolVersion"`
+	ServerName      string `json:"serverName,omitempty"`
+	ServerVersion   string `json:"serverVersion,omitempty"`
+}
+```
+
+<a name="StdioClient"></a>
+## type [StdioClient](<client.go#L22-L31>)
+
+StdioClient is a minimal MCP client over line-delimited JSON-RPC 2.0 stdio.
+
+```go
+type StdioClient struct {
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	stdout  *bufio.Reader
+	timeout time.Duration
+
+	mu     sync.Mutex
+	nextID int
+	closed bool
+}
+```
+
+<a name="StartStdio"></a>
+### func [StartStdio](<client.go#L54-L84>)
+
+StartStdio launches a configured stdio MCP server.
+
+```go
+func StartStdio(server Server) (*StdioClient, error)
+```
+
+<a name="StdioClient.CallTool"></a>
+### func (*StdioClient) [CallTool](<client.go#L233-L245>)
+
+CallTool calls tools/call with arguments.
+
+```go
+func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
+```
+
+<a name="StdioClient.Close"></a>
+### func (*StdioClient) [Close](<client.go#L87-L106>)
+
+Close shuts down the server process and closes pipes.
+
+```go
+func (c *StdioClient) Close() error
+```
+
+<a name="StdioClient.Initialize"></a>
+### func (*StdioClient) [Initialize](<client.go#L196-L219>)
+
+Initialize performs the MCP initialize handshake and returns server info.
+
+```go
+func (c *StdioClient) Initialize(ctx context.Context) (ServerInfo, error)
+```
+
+<a name="StdioClient.ListTools"></a>
+### func (*StdioClient) [ListTools](<client.go#L222-L230>)
+
+ListTools calls tools/list.
+
+```go
+func (c *StdioClient) ListTools(ctx context.Context) ([]Tool, error)
+```
+
+<a name="Tool"></a>
+## type [Tool](<interface.go#L49-L53>)
+
+Tool is one tool advertised by an MCP server.
+
+```go
+type Tool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description,omitempty"`
+	InputSchema map[string]any `json:"inputSchema,omitempty"`
+}
 ```
 

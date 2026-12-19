@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- MCP stdio-клиент (WE-0029, план 0025): `pkg/mcp.StdioClient`
+  (initialize/tools/list/tools/call, JSON-RPC 2.0 stdio, таймауты, чистое
+  завершение) и CLI `we mcp probe <name> --json`; тесты helper-процесса и
+  Python mock; HTTP/OAuth/интеграция инструментов в ядро — далее;
+  `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Проектное доверие (WE-0028, план 0024): `pkg/trust` (`trust.yaml` по
   умолчанию, JSON второй/legacy, 0600, канонический путь), CLI `we trust
   status|allow|deny|reset|list --json`, TUI `/trust`; тесты `pkg/trust`/

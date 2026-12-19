@@ -10,6 +10,7 @@ import (
 	"os"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/pkg/mcp"
 )
@@ -73,6 +74,8 @@ func (mcpApp) Run(_ context.Context, streams IO, args []string) int {
 		return runMCPEnable(streams, sub, args[1:])
 	case "expose":
 		return runMCPExpose(streams, args[1:])
+	case "probe":
+		return runMCPProbe(streams, args[1:])
 	case "login":
 		if len(args) > 1 {
 			fmt.Fprintf(streams.Stderr, "we mcp login: OAuth login for %q is not implemented yet; configure headers/env in mcp.yaml\n", args[1])
@@ -334,6 +337,73 @@ func parsePairs(items []string) (map[string]string, error) {
 		out[strings.TrimSpace(k)] = v
 	}
 	return out, nil
+}
+
+func runMCPProbe(streams IO, args []string) int {
+	fs := flag.NewFlagSet("mcp probe", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var project string
+	var asJSON bool
+	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.BoolVar(&asJSON, "json", false, "print JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		fmt.Fprintln(streams.Stderr, "we mcp probe: server name is required")
+		return 2
+	}
+	name := rest[0]
+	if project == "" {
+		project, _ = os.Getwd()
+	}
+	cfg, err := mcp.Effective("", project)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
+		return 1
+	}
+	srv, ok := cfg.Servers[name]
+	if !ok {
+		fmt.Fprintf(streams.Stderr, "we mcp probe: unknown server %q\n", name)
+		return 1
+	}
+	if !srv.IsEnabled() {
+		fmt.Fprintf(streams.Stderr, "we mcp probe: server %q is disabled\n", name)
+		return 1
+	}
+	if strings.TrimSpace(srv.URL) != "" {
+		fmt.Fprintf(streams.Stderr, "we mcp probe: HTTP/SSE transport for %q is not implemented yet (stdio only)\n", name)
+		return 1
+	}
+	c, err := mcp.StartStdio(srv)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
+		return 1
+	}
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	info, err := c.Initialize(ctx)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp probe: initialize: %v\n", err)
+		return 1
+	}
+	tools, err := c.ListTools(ctx)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp probe: tools/list: %v\n", err)
+		return 1
+	}
+	if asJSON {
+		return writeJSON(streams, map[string]any{"server": name, "info": info, "tools": tools})
+	}
+	fmt.Fprintf(streams.Stdout, "server: %s protocol=%s name=%s version=%s tools=%d\n",
+		name, info.ProtocolVersion, info.ServerName, info.ServerVersion, len(tools))
+	for _, t := range tools {
+		fmt.Fprintf(streams.Stdout, "  %s\t%s\n", t.Name, t.Description)
+	}
+	return 0
 }
 
 // EOF: "mcp.go"

@@ -19,6 +19,15 @@ func Validate(name string, s Server) error
 
 TYPES
 
+type CallResult struct {
+	Content []ContentItem `json:"content"`
+	IsError bool          `json:"isError,omitempty"`
+}
+    CallResult is the normalized outcome of tools/call.
+
+func (r CallResult) Text() string
+    Text returns concatenated text content.
+
 type Config struct {
 	// Servers maps server names to their configuration.
 	Servers map[string]Server `yaml:"servers,omitempty" json:"servers,omitempty"`
@@ -36,6 +45,12 @@ func Merge(user, project Config) Config
 
 func (c Config) Names() []string
     Names returns sorted server names.
+
+type ContentItem struct {
+	Type string `json:"type"`
+	Text string `json:"text,omitempty"`
+}
+    ContentItem is one content block returned by an MCP tool.
 
 type Server struct {
 	// Command is the stdio executable (for stdio transport).
@@ -59,4 +74,38 @@ type Server struct {
 
 func (s Server) IsEnabled() bool
     IsEnabled reports whether the server is enabled (default true).
+
+type ServerInfo struct {
+	ProtocolVersion string `json:"protocolVersion"`
+	ServerName      string `json:"serverName,omitempty"`
+	ServerVersion   string `json:"serverVersion,omitempty"`
+}
+    ServerInfo is the initialization result reported by an MCP server.
+
+type StdioClient struct {
+	// Has unexported fields.
+}
+    StdioClient is a minimal MCP client over line-delimited JSON-RPC 2.0 stdio.
+
+func StartStdio(server Server) (*StdioClient, error)
+    StartStdio launches a configured stdio MCP server.
+
+func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
+    CallTool calls tools/call with arguments.
+
+func (c *StdioClient) Close() error
+    Close shuts down the server process and closes pipes.
+
+func (c *StdioClient) Initialize(ctx context.Context) (ServerInfo, error)
+    Initialize performs the MCP initialize handshake and returns server info.
+
+func (c *StdioClient) ListTools(ctx context.Context) ([]Tool, error)
+    ListTools calls tools/list.
+
+type Tool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description,omitempty"`
+	InputSchema map[string]any `json:"inputSchema,omitempty"`
+}
+    Tool is one tool advertised by an MCP server.
 

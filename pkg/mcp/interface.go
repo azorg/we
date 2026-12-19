@@ -2,6 +2,8 @@
 
 package mcp
 
+import "strings"
+
 // Server describes one MCP server configuration entry.
 type Server struct {
 	// Command is the stdio executable (for stdio transport).
@@ -34,6 +36,43 @@ func (s Server) IsEnabled() bool {
 type Config struct {
 	// Servers maps server names to their configuration.
 	Servers map[string]Server `yaml:"servers,omitempty" json:"servers,omitempty"`
+}
+
+// ServerInfo is the initialization result reported by an MCP server.
+type ServerInfo struct {
+	ProtocolVersion string `json:"protocolVersion"`
+	ServerName      string `json:"serverName,omitempty"`
+	ServerVersion   string `json:"serverVersion,omitempty"`
+}
+
+// Tool is one tool advertised by an MCP server.
+type Tool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description,omitempty"`
+	InputSchema map[string]any `json:"inputSchema,omitempty"`
+}
+
+// CallResult is the normalized outcome of tools/call.
+type CallResult struct {
+	Content []ContentItem `json:"content"`
+	IsError bool          `json:"isError,omitempty"`
+}
+
+// ContentItem is one content block returned by an MCP tool.
+type ContentItem struct {
+	Type string `json:"type"`
+	Text string `json:"text,omitempty"`
+}
+
+// Text returns concatenated text content.
+func (r CallResult) Text() string {
+	var out []string
+	for _, c := range r.Content {
+		if c.Type == "text" && c.Text != "" {
+			out = append(out, c.Text)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 // EOF: "interface.go"
