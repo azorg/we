@@ -170,13 +170,14 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 показывает `cost:$...`; в JSON/RPC `usage` есть `cost`, `cost_known`,
 `currency`, `energy_kwh`, `duration_ms`.
 
-В стартовом приветствии выводятся цветной ASCII-баннер `WE` +
-`We Extend the commons`, версия `we <Version>+<GitHash>` (без времени
-сборки; полные данные — `we --version`/`-v`) и краткая справка. После
-баннера идут секции загруженных ресурсов `[Context]` (AGENTS.md/CLAUDE.md,
-роли), `[Extensions]` (расширения и MCP) и `[Skill]` (SKILL.md) с
-областью `user`/`project`/`global` или `none` (без содержимого и
-секретов); `quiet-startup: false|true|header` скрывает секции и заголовок
+В стартовом приветствии пять блоков, разделённых пустыми строками:
+(1) цветной ASCII-баннер `WE` + `We Extend the commons` и версия
+`we <Version>+<GitHash>` (без времени сборки; полные данные —
+`we --version`/`-v`); (2) краткая справка (`/help` и клавиши);
+(3) `[Context]` (AGENTS.md/CLAUDE.md, роли); (4) `[Extensions]`
+(расширения и MCP); (5) `[Skill]` (SKILL.md). В секциях указывается
+область `user`/`project`/`global` или `none` (без содержимого и
+секретов); `quiet-startup: false|true|header` скрывает приветствие
 (`header` оставляет только строку версии). В двух
 нижних строках футера: каталог/git/модель и
 сессия/контекст/токены/стоимость/режим/thinking/правила (режим и тема —

@@ -1240,15 +1240,17 @@ func startupWelcomeLines(colors bool) []string {
 	})
 }
 
-// buildStartupWelcome assembles the startup block in the required order:
-// ASCII banner, resource sections, version and brief help.
+// buildStartupWelcome assembles the startup blocks in the required order,
+// separated by blank lines: (1) ASCII banner + version, (2) brief help,
+// (3) [Context], (4) [Extensions], (5) [Skill].
 func buildStartupWelcome(colors bool, sections []string) []string {
 	lines := append([]string{""}, version.Banner(colors)...)
-	lines = append(lines, sections...)
-	lines = append(lines, "",
-		welcomeVersionLine(),
+	lines = append(lines, welcomeVersionLine(), "",
 		"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
 	)
+	for _, section := range sections {
+		lines = append(lines, "", section)
+	}
 	return lines
 }
 

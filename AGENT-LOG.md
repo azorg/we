@@ -1316,3 +1316,17 @@
   через `Options.MCPResources` (граница `arch-check`: TUI не импортирует
   `pkg/mcp`); e2e-сборка получила `-X version.GitHash` для `UI-019`;
   `TestMCPResourceSummaryScopes`; `make check` PASS (tmux 21/21, e2e 17/17).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- CLI-поверхность (`WE-0057`, план 0054, шаг 3.2): добавлены top-level
+  алиасы `we pack [export|import|pack]`, `we list`, `we install`,
+  `we remove`, `we uninstall`, `we update` (`internal/cmd/pack_surface.go`),
+  help-спеки и тесты; `update` в 0.0.1 явно fail-closed (`no update channel
+  configured`), без молчаливого успеха; `REQ-CLI-003` → PASS, план/TODO
+  обновлены; `make readme`.
+- Тесты: `Test_Main_PackListInstallRemoveAliases`,
+  `Test_Main_UpdateFailsClosedAndHelp`.
+- В коммит включены правки Автора (`D-58`, `REQ-TUI-022`/план 0058,
+  `we ls` и глобальный `--resume <id>`, тест `Test_Main_LsAndResumeShortcut`,
+  обновления SPEC/SKILL/протокола) как есть (`D-08`); `make check` PASS.

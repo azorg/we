@@ -152,14 +152,14 @@ cursor at the visual cell, and live `/` (commands) and `@` (files)
 autocomplete below the editor: `Tab` accepts, Up/Down select, Esc closes the
 menu, Enter accepts and submits. When the transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel and is
-hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. The startup greeting shows the colored ASCII banner `WE` +
-`We Extend the commons`, version `we <Version>+<GitHash>` (no build time;
-full metadata via `we --version`/`-v`), and brief help. After the banner come
-loaded resource sections `[Context]` (AGENTS.md/CLAUDE.md, roles),
-`[Extensions]` (extensions and MCP) and `[Skill]` (SKILL.md) with
-`user`/`project`/`global` scope or `none` (no file contents or secrets);
-`quiet-startup: false|true|header` hides the sections and header (`header`
-keeps only the version line). The two bottom
+hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. The startup greeting consists of five blocks separated by blank lines:
+(1) colored ASCII banner `WE` + `We Extend the commons` and version
+`we <Version>+<GitHash>` (no build time; full metadata via
+`we --version`/`-v`); (2) brief help (`/help` and keys); (3) `[Context]`
+(AGENTS.md/CLAUDE.md, roles); (4) `[Extensions]` (extensions and MCP);
+(5) `[Skill]` (SKILL.md). Sections show `user`/`project`/`global` scope or
+`none` (no file contents or secrets); `quiet-startup: false|true|header`
+hides the greeting (`header` keeps only the version line). The two bottom
 footer lines show directory/git/model and
 session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
 `/settings` and `/hotkeys`); footer values are colored with the active

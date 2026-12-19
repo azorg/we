@@ -1,1 +1,1 @@
-DONE agent 2026-12-19T23:20:18Z WE-0057 CLI --export + resource flags; step 3.1 done; commit 9db7ce2 + export; tests PASS
+DONE agent 2026-12-19T23:29:58Z WE-0057 CLI options/export + REQ-TUI-021 startup resource sections; make check PASS (tmux 21/21); commit 2aca73b

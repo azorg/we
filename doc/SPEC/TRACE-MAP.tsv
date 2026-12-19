@@ -39,7 +39,7 @@ REQ-CFG-010	PARTIAL	`tools/confdocs` и `make confdocs-check` работают �
 REQ-CFG-011	PASS	стоимость/энергия в `models.yaml`, валидация, round-trip, `we models --json`	-
 REQ-CLI-001	PASS	диспетчер, `run/-p`, `--mode`, default-промпт, `--list-models`, `--models`, `-r/--resume`, `--fork`, `--name`, ресурсные флаги (`-e/-ne`, `--skill/-ns`, `--prompt-template/-np`, `--theme/--use-theme/--no-themes`, `-nc`), `--tui-mode`, `--verbose`, `--offline`, `--export`, `-a/-na`, `--`, `@files`/stdin, help/version, глобальный `--agent-dir`; тесты `internal/cmd/cli_flags_test.go`/`export_test.go`	-
 REQ-CLI-002	PASS	`--mode json/rpc` JSONL-протокол и тесты/`e2e`; расширенные RPC-команды — `OPEN`	-
-REQ-CLI-003	PARTIAL	`config/models/permissions/redaction/auth/session/mcp/ext/doctor/trust/tui/run/help`; нет `pack/update/list` и части алиасов	-
+REQ-CLI-003	PASS	подкоманды `config/models/permissions/redaction/auth/session/mcp/ext/pack/update/list/install/remove/uninstall/doctor/trust/tui/run/help`; `we pack`/`list`/`install`/`remove`/`uninstall` алиасы (`pack_surface.go`), `update` fail-closed (`no update channel configured`), тесты `pack_surface_test.go`/`cli_flags_test.go`	-
 REQ-CLI-004	PARTIAL	CI-сценарии/e2e есть; `--export <file> [out]` (HTML/JSONL, test `Test_Main_ExportSessionHTMLAndJSONL`) реализован; регистрация флагов расширений не завершена	-
 REQ-CLI-005	PASS	`-h/--h` короткая, `-help/--help/help` полная EN, man RU/EN, проверки `make check`; man подкоманд — срез	-
 REQ-CLI-006	PASS	word-wrap help/вывода, golden/тесты ширины	-
@@ -159,6 +159,7 @@ REQ-TUI-018	PLANNED	UI-API расширений и оверлеи (`select/confi
 REQ-TUI-019	PASS	`version.Banner` + `icon/we-ascii.{ans,txt}`, `internal/tui` welcome (banner+version+brief help), golden `startup-80x24`, `UI-001`/`UI-019`	-
 REQ-TUI-020	PASS	internal/tui TestCompactLayout40x10; scripts/tui-tmux-test.py UI-020	-
 REQ-TUI-021	PASS	`internal/tui/resources.go` секции `[Context]`/`[Extensions]`/`[Skill]` после баннера до версии (области/`none`, без секретов), `quiet-startup` `false|true|header`, `TestStartupResourceSections`, golden `startup-80x24`, tmux `UI-021`/`UI-001`	-
+REQ-TUI-022	PLANNED	SPEC-T §2.1.4/§7; план 0058: единый реестр команд TUI, автодополнение и справка для ВСЕХ команд (REQ-TUI-022)	-
 REQ-UX-001	PARTIAL	zero-config/лицензия/отсутствие телеметрии/ошибки/часть UX есть; нет i18n переключения RU/EN, полного протокола приёмки `AC-UX-001`	-
 REQ-ZERO-001	PARTIAL	копирование бинаря/пустой HOME/`--help/--version` проверены e2e; нет полного приёмочного протокола `AC-ZERO-001` включая `-p`/TUI на пустом HOME	-
 REQ-ZERO-002	PASS	`--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, `config init/migrate/validate/reset/edit`, атомарность/yconf	-

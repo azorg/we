@@ -817,6 +817,25 @@ DEPRECATED и сохранены для истории (не удаляются)
 `TestThemeContrastAllBuiltins`/`TestFooterSemanticColors`,
 `scripts/tui-tmux-test.py` (`UI-010`), golden `startup-80x24`.
 
+`D-58` ПРИНЯТО 2026-12-19 (требование Автора по TUI-командам).
+Все команды TUI (встроенные slash-команды, динамические команды расширений/
+шаблонов/скилов, алиасы и их аргументы) MUST поддерживать живое
+автодополнение и справку; единый реестр команд — источник истины для
+исполнения, completion и help; `/help`, `/help <command>`,
+`/<command> -h|--help` без выполнения; реализация — отдельный план 0058
+(`WE-0061`). Последствия: `REQ-TUI-022`, `SPEC-T` §2.1.4/§7,
+`SPEC-Q`/`G`/`H`, SKILL, TUI-CHECKS (`UI-022`+ при реализации),
+`doc/ai/plans/0058.plan-tui-command-registry-help-completion.md`.
+
+`D-59` ПРИНЯТО 2026-12-19 (уточнение Автора по порядку приветствия TUI).
+Стартовое приветствие выводится пятью блоками, разделёнными пустыми
+строками: (1) ASCII-арт баннер + версия `we <Version>+<GitHash>`;
+(2) краткая справка; (3) `[Context]`; (4) `[Extensions]`; (5) `[Skill]`
+(перед баннером допускается ведущая пустая строка; `quiet-startup`
+скрывает блоки, `header` оставляет версию). Последствия: `REQ-TUI-021`,
+`SPEC-T` §2.1.2/§7, `internal/tui` (`buildStartupWelcome`), golden
+`startup-80x24`, `UI-021`, руководство RU/EN.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

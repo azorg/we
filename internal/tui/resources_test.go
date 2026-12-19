@@ -65,8 +65,31 @@ func TestStartupResourceSections(t *testing.T) {
 	iExt := strings.Index(joined, "[Extensions]")
 	iSkill := strings.Index(joined, "[Skill]")
 	iVer := strings.Index(joined, "we ")
-	if !(iCtx < iExt && iExt < iSkill && iSkill < iVer) {
-		t.Errorf("section order wrong ctx=%d ext=%d skill=%d version=%d:\n%s", iCtx, iExt, iSkill, iVer, joined)
+	iHelp := strings.Index(joined, "Type /help")
+	if !(iVer < iHelp && iHelp < iCtx && iCtx < iExt && iExt < iSkill) {
+		t.Errorf("startup block order wrong ver=%d help=%d ctx=%d ext=%d skill=%d:\n%s", iVer, iHelp, iCtx, iExt, iSkill, joined)
+	}
+	// Blocks are separated by blank lines.
+	idxOf := func(pred func(string) bool) int {
+		for i, l := range lines {
+			if pred(l) {
+				return i
+			}
+		}
+		return -1
+	}
+	for _, check := range []struct {
+		name string
+		idx  int
+	}{
+		{"help", idxOf(func(l string) bool { return strings.HasPrefix(l, "Type /help") })},
+		{"[Context]", idxOf(func(l string) bool { return strings.HasPrefix(l, "[Context]") })},
+		{"[Extensions]", idxOf(func(l string) bool { return strings.HasPrefix(l, "[Extensions]") })},
+		{"[Skill]", idxOf(func(l string) bool { return strings.HasPrefix(l, "[Skill]") })},
+	} {
+		if check.idx <= 0 || lines[check.idx-1] != "" {
+			t.Errorf("startup block %s is not preceded by a blank line: %q", check.name, lines)
+		}
 	}
 	for _, want := range []string{"project AGENTS.md", "user role:helper", "project role:reviewer"} {
 		if !strings.Contains(contextLine, want) {

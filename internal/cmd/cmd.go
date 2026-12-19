@@ -252,6 +252,12 @@ func builtinApplets() map[string]App {
 		"doctor":      doctorApp{},
 		"mcp":         mcpApp{},
 		"ext":         extApp{},
+		"pack":        packApp{},
+		"list":        listApp{},
+		"install":     installApp{},
+		"remove":      removeApp{},
+		"uninstall":   uninstallApp{},
+		"update":      updateApp{},
 		"trust":       trustApp{},
 		"auth":        authApp{},
 	}

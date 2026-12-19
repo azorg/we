@@ -751,13 +751,18 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         i_ext = text.index("[Extensions]")
         i_skill = text.index("[Skill]")
         i_ver = text.index("\n we ")
-        check(i_ctx < i_ext < i_skill < i_ver, f"resource section order wrong: {text}")
+        i_help = text.index("Type /help")
+        check(i_ver < i_help < i_ctx < i_ext < i_skill, f"startup block order wrong: ver={i_ver} help={i_help} ctx={i_ctx} ext={i_ext} skill={i_skill}\n{text}")
         for empty in ("[Context] none", "[Extensions] none", "[Skill] none"):
             check(empty in text, f"empty resource section {empty!r} missing:\n{text}")
+        # Each section block is preceded by a blank line.
+        for header in ("[Context]", "[Extensions]", "[Skill]"):
+            idx = next(i for i, l in enumerate(lines) if l.strip().startswith(header))
+            check(idx > 0 and lines[idx-1].strip() == "", f"{header} block is not separated by a blank line")
         for l in lines:
             check(visible_len(l) <= 80, f"UI-021 row wider than 80: {l!r}")
         save_artifact("UI-021", "we")
-        return "startup [Context]/[Extensions]/[Skill] sections ordered before version"
+        return "startup banner+version, brief help, then blank-separated [Context]/[Extensions]/[Skill]"
 
     record("UI-001", ui001)
     record("UI-002", ui002)

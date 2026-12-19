@@ -21,6 +21,9 @@ func (lsApp) Name() string { return "ls" }
 func (lsApp) Description() string { return "list saved sessions (shortcut for we session list)" }
 
 func (lsApp) Run(ctx context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "ls", args); handled {
+		return code
+	}
 	return sessionApp{}.Run(ctx, streams, append([]string{"list"}, args...))
 }
 
