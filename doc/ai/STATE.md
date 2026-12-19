@@ -379,3 +379,19 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `debt-check` active=3 findings=0.
 - Остаётся: см. планы 0050–0057 / `TODO` (этап 3 расширения, TUI
   `REQ-TUI-011..018`, i18n/документация RU/EN, приёмка 0.0.1).
+
+## Сессия 2026-12-19: эмблема и ASCII-приветствие
+
+- Утверждена эмблема (`D-52`): `icon/we-ascii.ans`/`icon/we-ascii.txt`
+  (блочный `WE` + `We Extend the commons`, без звезды; зелёный/красный/
+  кремовый, ESC 256 цветов) и `icon/we-icon.svg` (круговое кольцо
+  кооперации). Остальные варианты удалены; в `icon/` — единственный набор.
+- Баннер вынесен в пакет `version` (`Banner(colors bool) []string`),
+  покрыт `Test_Banner_*`; стартовое приветствие TUI (`startupWelcomeLines`)
+  выводит цветной баннер, версию `we <BuildInfo>` и краткую справку
+  (`NO_COLOR`/plain — без SGR).
+- SPEC: добавлен `REQ-TUI-019`, обновлены `SPEC-T/Q/G/H/D`, SKILL,
+  `TUI-CHECKS.tsv` (`UI-019`), `TRACE-MAP/TRACE`, `scripts/tui-tmux-test.py`;
+  протокол `doc/ai/qa/tui-pi-parity.md`.
+- Проверки: `go test ./...` PASS, `make tui-pty-check` PASS,
+  `make tui-tmux-check` 19/19 PASS, `make check` — см. вывод сессии.

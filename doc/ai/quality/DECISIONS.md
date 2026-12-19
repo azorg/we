@@ -743,6 +743,23 @@ zero-config/0.0.1 достаточно API-key + MCP OAuth, но help/докум
 (`OPEN-04` закрыт), `SPEC-D` §6, `internal/cmd/help.go`, guide RU/EN,
 план 0053 (MCP OAuth), план 0054 (семантика auth).
 
+`D-52` ПРИНЯТО 2026-12-19 (указания Автора по эмблеме и приветствию).
+Эмблема `we`: выбран ASCII-вариант 4 — блочный `WE` + строка
+`We Extend the commons` без звезды (зелёный `W`/SGR 71, красный `E`/SGR 160,
+кремовая подпись/SGR 230) и SVG-вариант 6 — круговая эмблема-кольцо
+кооперации. В `icon/` размещён единственный финальный набор:
+`we-ascii.ans`, `we-ascii.txt`, `we-icon.svg`; остальные варианты удалены.
+Стартовое приветствие TUI (`fullscreen/raw`) MUST содержать цветной
+ASCII-баннер, версию `we <BuildInfo>` и краткую справку; баннер вынесен в
+пакет `version` (`version.Banner(colors bool) []string`) и совпадает с
+`icon/we-ascii.ans`/`icon/we-ascii.txt`; при `NO_COLOR`/`TERM=dumb`/plain
+тот же баннер выводится без SGR. Последствия: `REQ-TUI-019`, `SPEC.md`
+§4.2, `SPEC-T` §2.1.2/§7, `SPEC-Q` `AC-TUI-01/02`, `SPEC-G`/`SPEC-H`,
+`.agents/skills/we-tui-testing/SKILL.md` (`REQ-TUI-001..019`,
+`UI-001..UI-019`), `doc/ai/qa/TUI-CHECKS.tsv` (`UI-019`),
+`scripts/tui-tmux-test.py`, `version/banner.go`/`banner_test.go`,
+`internal/tui/tui.go` (`startupWelcomeLines`), `icon/`.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,
