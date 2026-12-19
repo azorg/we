@@ -102,6 +102,21 @@
   `commit-msg`; история `main`/`develop` переписана (merge-сообщения
   английские), граф/петли сохранены.
 
+- Мульти-провайдерная конфигурация/модели (`WE-0008` / план 0002):
+  `internal/config` (`providers`/`models`/`default-model`,
+  `provider/model[:thinking]`, валидация, legacy-миграция, `Resolve`,
+  `ListModels`, `ResolveAPIKey`, `Service`/`Wizard`), `internal/llm`
+  (фабрика и адаптеры anthropic-messages / openai-completions /
+  google-generative-ai / ollama), CLI `we config provider|model|wizard`,
+  `we models`, выбор модели в `we run`; тесты ≥4 API × 16 моделей и
+  mock-адаптеров PASS. Осталось: TUI-мастер (в `WE-0007`) и выбор модели
+  субагентами.
+
+- Директива Автора (`D-22`): справка CLI разделена на краткую
+  (`-h`/`--h`, flag-стиль) и полную (`-help`/`--help`/`help`,
+  английский, с описанием/env/флагами/примерами), man-страницы RU+EN;
+  внесено в SPEC (`REQ-CLI-005`, `AC-CLI-04`), реализация — `WE-0009`.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

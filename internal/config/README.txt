@@ -37,11 +37,19 @@ func Migrate(path string, backup, noComments bool) error
     Migrate adds new keys to an existing config file while preserving values and
     YAML comments; a missing file is created.
 
+func ParseModelRef(ref string) (provider, model, thinking string, err error)
+    ParseModelRef parses provider/model[:thinking].
+
 func Render(cfg Config, format string, noComments bool) ([]byte, error)
     Render returns cfg as YAML (commented) or JSON bytes.
 
 func Reset(dir string) ([]string, error)
     Reset removes config files from dir and returns removed paths.
+
+func ResolveAPIKey(r Resolved, dir string) (string, error)
+    ResolveAPIKey returns the credential for a resolved model using the order:
+    explicit env var (APIKeyEnv), conventional env var, auth.json entry.
+    Local providers that do not require credentials may return an empty key.
 
 func Save(path string, cfg Config, noComments bool) error
     Save writes cfg atomically to path (DefaultPath when empty).
@@ -53,14 +61,20 @@ func SaveAPIKey(dir, provider, key string) error
 TYPES
 
 type Config struct {
-	// Provider is the LLM provider identifier.
+	// Provider is the legacy single-provider identifier (compatibility).
 	Provider string `yaml:"provider" json:"provider"`
 
-	// Model is the default model identifier.
+	// Model is the legacy single-model identifier (compatibility).
 	Model string `yaml:"model" json:"model"`
 
-	// BaseURL overrides the provider API base URL when non-empty.
+	// BaseURL overrides the legacy provider API base URL when non-empty.
 	BaseURL string `yaml:"base-url" json:"base-url"`
+
+	// DefaultModel selects the default model as provider/model[:thinking].
+	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// Providers maps provider names to their API endpoints and models.
+	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
 	// PermissionMode is ask, accept-edits, or full-access.
 	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
@@ -86,6 +100,49 @@ func Load(path string) (Config, error)
     Load reads effective configuration: defaults + config file + env overrides.
     A missing file is not an error (zero-config).
 
+func LoadFile(path string) (Config, error)
+    LoadFile reads configuration without applying environment overrides.
+    It is used by the configuration service so env values are never persisted.
+
+func (c *Config) AddModel(provider, id string, m Model) error
+    AddModel adds a model entry to an existing provider.
+
+func (c *Config) AddProvider(name string, p Provider) error
+    AddProvider adds a new provider to the configuration.
+
+func (c Config) ListModels() []ModelEntry
+    ListModels returns sorted configured models (including the implicit legacy
+    provider).
+
+func (c Config) ListProviders() []ProviderInfo
+    ListProviders returns sorted provider rows (including the implicit legacy
+    provider when no explicit providers are configured).
+
+func (c *Config) Normalize()
+    Normalize fills compatibility fields and canonical API aliases in place.
+
+func (c *Config) ProvidersMap() map[string]Provider
+    ProvidersMap returns the provider map, allocating it when nil.
+
+func (c *Config) RemoveModel(provider, id string) error
+    RemoveModel removes a model entry that is not referenced as default.
+
+func (c *Config) RemoveProvider(name string) error
+    RemoveProvider removes a provider that is not referenced as default.
+
+func (c Config) Resolve(ref string) (Resolved, error)
+    Resolve resolves a model reference (empty uses default-model) into a full
+    provider/model/API selection.
+
+func (c *Config) SetDefaultModel(ref string) error
+    SetDefaultModel sets default-model (and legacy provider/model fields).
+
+func (c *Config) UpdateModel(provider, id string, m Model) error
+    UpdateModel replaces an existing model entry.
+
+func (c *Config) UpdateProvider(name string, p Provider) error
+    UpdateProvider replaces fields of an existing provider.
+
 func (c Config) Validate() error
     Validate checks configuration values.
 
@@ -98,6 +155,168 @@ type Loader interface {
 	Save(path string, noComments bool) error
 }
     Loader is the configuration component contract implemented by this package.
+
+type Model struct {
+	// Name is an optional human-readable model name.
+	Name string `yaml:"name,omitempty" json:"name,omitempty"`
+
+	// API overrides the provider API type for this model.
+	API string `yaml:"api,omitempty" json:"api,omitempty"`
+
+	// BaseURL overrides the provider base URL for this model.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
+	// AuthRef overrides the provider auth reference for this model.
+	AuthRef string `yaml:"auth-ref,omitempty" json:"auth-ref,omitempty"`
+
+	// APIKeyEnv overrides the provider credential env variable name.
+	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Headers are extra HTTP headers merged over provider headers.
+	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+
+	// ContextWindow is the model context size in tokens (0: unknown).
+	ContextWindow int `yaml:"context-window,omitempty" json:"context-window,omitempty"`
+
+	// MaxTokens is the maximum output tokens (0: config/default).
+	MaxTokens int `yaml:"max-tokens,omitempty" json:"max-tokens,omitempty"`
+
+	// Input lists supported input modalities (text, image, ...).
+	Input []string `yaml:"input,omitempty" json:"input,omitempty"`
+
+	// Output lists supported output modalities (text, ...).
+	Output []string `yaml:"output,omitempty" json:"output,omitempty"`
+
+	// Thinking reports whether the model supports thinking/reasoning.
+	Thinking bool `yaml:"thinking,omitempty" json:"thinking,omitempty"`
+
+	// Tools reports whether the model supports tool calls.
+	Tools bool `yaml:"tools,omitempty" json:"tools,omitempty"`
+
+	// Compat holds provider-specific compatibility flags.
+	Compat map[string]string `yaml:"compat,omitempty" json:"compat,omitempty"`
+}
+    Model describes one model entry within a provider.
+
+type ModelEntry struct {
+	Provider      string   `json:"provider"`
+	Model         string   `json:"model"`
+	Ref           string   `json:"ref"`
+	Name          string   `json:"name,omitempty"`
+	API           string   `json:"api"`
+	BaseURL       string   `json:"base-url,omitempty"`
+	ContextWindow int      `json:"context-window,omitempty"`
+	MaxTokens     int      `json:"max-tokens,omitempty"`
+	Thinking      bool     `json:"thinking,omitempty"`
+	Tools         bool     `json:"tools,omitempty"`
+	Input         []string `json:"input,omitempty"`
+	Output        []string `json:"output,omitempty"`
+	Default       bool     `json:"default,omitempty"`
+}
+    ModelEntry is one row for model listing and selection UIs.
+
+func FilterModels(entries []ModelEntry, query string) []ModelEntry
+    FilterModels returns entries whose ref/provider/model/name contains query
+    (case-insensitive). An empty query returns all entries.
+
+type Provider struct {
+	// API is the provider API type (anthropic-messages, openai-completions,
+	// google-generative-ai, ollama).
+	API string `yaml:"api" json:"api"`
+
+	// BaseURL overrides the API base URL; empty uses the API default.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
+	// AuthRef names an auth.json credential entry; empty uses the provider name.
+	AuthRef string `yaml:"auth-ref,omitempty" json:"auth-ref,omitempty"`
+
+	// APIKeyEnv names an environment variable holding the credential.
+	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Headers are extra HTTP headers sent to the provider.
+	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+
+	// Models maps model identifiers to model metadata and overrides.
+	Models map[string]Model `yaml:"models,omitempty" json:"models,omitempty"`
+}
+    Provider describes one configured LLM provider endpoint and its models.
+
+type ProviderInfo struct {
+	Name      string   `json:"name"`
+	API       string   `json:"api"`
+	BaseURL   string   `json:"base-url,omitempty"`
+	AuthRef   string   `json:"auth-ref,omitempty"`
+	APIKeyEnv string   `json:"api-key-env,omitempty"`
+	Models    []string `json:"models,omitempty"`
+}
+    ProviderInfo is a provider listing row.
+
+type Resolved struct {
+	// Ref is the normalized provider/model[:thinking] reference.
+	Ref string
+
+	// Provider is the provider name.
+	Provider string
+
+	// Model is the model identifier without the thinking suffix.
+	Model string
+
+	// Thinking is the optional thinking level.
+	Thinking string
+
+	// API is the canonical API identifier.
+	API string
+
+	// BaseURL is the effective endpoint base URL.
+	BaseURL string
+
+	// AuthRef is the effective auth.json reference.
+	AuthRef string
+
+	// APIKeyEnv is the effective credential environment variable name.
+	APIKeyEnv string
+
+	// Headers are the merged provider/model HTTP headers.
+	Headers map[string]string
+
+	// ContextWindow and MaxTokens are effective model limits (0 = unset).
+	ContextWindow int
+	MaxTokens     int
+
+	// ModelConfig is the model metadata (zero value for dynamic models).
+	ModelConfig Model
+}
+    Resolved is a fully resolved model selection.
+
+type Service struct {
+	// Dir is the agent directory (default: DefaultDir()).
+	Dir string
+
+	// Path overrides the config file path; empty uses DefaultPath(Dir).
+	Path string
+
+	// NoComments disables generated YAML comments for new keys.
+	NoComments bool
+}
+    Service is the single configuration mutation service shared by the CLI
+    applets and future TUI wizards.
+
+func NewService(dir string) *Service
+    NewService returns a Service bound to dir.
+
+func (s *Service) FilePath() string
+    FilePath returns the configuration file path used by the service.
+
+func (s *Service) Load() (Config, error)
+    Load reads the configuration file without environment overrides.
+
+func (s *Service) Update(fn func(*Config) error) (Config, error)
+    Update loads the config, applies fn, validates and saves it atomically while
+    preserving YAML comments/order/unknown keys.
+
+func (s *Service) Wizard(opts WizardOptions) (Config, error)
+    Wizard creates or updates a provider and a model, optionally stores the
+    credential in auth.json (never in the config) and selects default-model.
 
 type Store struct {
 	// Dir is the agent directory (default ~/.we).
@@ -113,4 +332,23 @@ func (s *Store) Load(path string) (Config, error)
 
 func (s *Store) Save(path string, noComments bool) error
     SaveStore saves cfg into the store directory.
+
+type WizardOptions struct {
+	Provider      string
+	API           string
+	BaseURL       string
+	AuthRef       string
+	APIKeyEnv     string
+	Headers       map[string]string
+	Model         string
+	Name          string
+	ModelAPI      string
+	ContextWindow int
+	MaxTokens     int
+	Thinking      bool
+	Tools         bool
+	SetDefault    bool
+	APIKey        string
+}
+    WizardOptions describes a CLI/TUI wizard update for one provider/model.
 

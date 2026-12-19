@@ -4,6 +4,31 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Реализован мульти-провайдерный слой (`WE-0008`, план 0002,
+  `ADR-0008`/`D-20`): `internal/config` — `providers`/`models`,
+  `default-model`, `provider/model[:thinking]`, валидация, нормализация
+  legacy, `Resolve`/`ListModels`/`ResolveAPIKey`, сервис конфигурации
+  (`Service` с операциями и `Wizard`, запись с сохранением комментариев/
+  ключей через `yconf.RewriteCommented`); `internal/llm` — фабрика
+  `NewClient` и адаптеры `anthropic-messages`, `openai-completions`,
+  `google-generative-ai`, `ollama`; CLI — `we config provider/model
+  add|edit|remove|list|default`, `we config wizard` (credential через
+  stdin без эха), `we models`, выбор модели в `we run` с явной ошибкой
+  для неизвестной модели; secrets только в env/auth.json (0600).
+- Тесты: ≥4 API × 16 моделей round-trip YAML/JSON, legacy-миграция,
+  CRUD/credential/comment-preservation, mock-адаптеры всех 4 API,
+  CLI-сценарии wizard/models/run. `make check`/`make build`/`go test
+  ./...` PASS; README пакетов обновлены. Планы `0002.*`. Коммиты
+  локальные (D-10), push не выполнялся (D-07).
+- Принята директива Автора по справке CLI (`D-22`): `-h`/`--h` —
+  краткий flag-list, `-help`/`--help`/`help` — полная английская справка
+  с описанием/env/флагами/примерами; man-страницы RU+EN. Обновлены
+  `SPEC.md` (`REQ-CLI-005`), `SPEC-D` §2.2/§2.4, `SPEC-Q` (`AC-CLI-04`),
+  `SPEC-H/N/M`, `DECISIONS.md`; реализация — `WE-0009`/план 0003.
+  Правки Автора в `IDEA.md`/`IDEA.pdf` включены как есть (`D-08`).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - В git-flow закреплён английский текст коммитов (`D-21`): обновлены
   `AGENTS.md` §8, `CODING-STANDARD.md` §2.1, `SPEC-L` `REQ-PROC-005`,
   `.githooks/commit-msg` (запрет не-ASCII/кириллицы). Выполнена правка

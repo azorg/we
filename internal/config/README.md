@@ -24,19 +24,47 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func HasAPIKey](#HasAPIKey)
 - [func LoadAPIKey](#LoadAPIKey)
 - [func Migrate](#Migrate)
+- [func ParseModelRef](#ParseModelRef)
 - [func Render](#Render)
 - [func Reset](#Reset)
+- [func ResolveAPIKey](#ResolveAPIKey)
 - [func Save](#Save)
 - [func SaveAPIKey](#SaveAPIKey)
 - [type Config](#Config)
   - [func Default](#Default)
   - [func Load](#Load)
+  - [func LoadFile](#LoadFile)
+  - [func (*Config) AddModel](#Config.AddModel)
+  - [func (*Config) AddProvider](#Config.AddProvider)
+  - [func (Config) ListModels](#Config.ListModels)
+  - [func (Config) ListProviders](#Config.ListProviders)
+  - [func (*Config) Normalize](#Config.Normalize)
+  - [func (*Config) ProvidersMap](#Config.ProvidersMap)
+  - [func (*Config) RemoveModel](#Config.RemoveModel)
+  - [func (*Config) RemoveProvider](#Config.RemoveProvider)
+  - [func (Config) Resolve](#Config.Resolve)
+  - [func (*Config) SetDefaultModel](#Config.SetDefaultModel)
+  - [func (*Config) UpdateModel](#Config.UpdateModel)
+  - [func (*Config) UpdateProvider](#Config.UpdateProvider)
   - [func (Config) Validate](#Config.Validate)
 - [type Loader](#Loader)
+- [type Model](#Model)
+- [type ModelEntry](#ModelEntry)
+  - [func FilterModels](#FilterModels)
+- [type Provider](#Provider)
+- [type ProviderInfo](#ProviderInfo)
+- [type Resolved](#Resolved)
+- [type Service](#Service)
+  - [func NewService](#NewService)
+  - [func (*Service) FilePath](#Service.FilePath)
+  - [func (*Service) Load](#Service.Load)
+  - [func (*Service) Update](#Service.Update)
+  - [func (*Service) Wizard](#Service.Wizard)
 - [type Store](#Store)
   - [func NewStore](#NewStore)
   - [func (*Store) Load](#Store.Load)
   - [func (*Store) Save](#Store.Save)
+- [type WizardOptions](#WizardOptions)
 
 <a name="AuthPath"></a>
 ## func [AuthPath](<auth.go#L20-L25>)
@@ -48,7 +76,7 @@ func AuthPath(dir string) string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L73-L82>)
+## func [DefaultDir](<config.go#L80-L89>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -57,7 +85,7 @@ func DefaultDir() string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L96-L101>)
+## func [DefaultPath](<config.go#L103-L108>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -75,7 +103,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L162-L178>)
+## func [Docs](<config.go#L180-L198>)
 
 Docs returns English YAML key comments for Config.
 
@@ -84,7 +112,7 @@ func Docs() yconf.DocComments
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L85-L93>)
+## func [Find](<config.go#L92-L100>)
 
 Find returns the first existing config file in dir or "".
 
@@ -111,7 +139,7 @@ func LoadAPIKey(dir, provider string) (string, error)
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L208-L223>)
+## func [Migrate](<config.go#L232-L247>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -120,8 +148,17 @@ and YAML comments; a missing file is created.
 func Migrate(path string, backup, noComments bool) error
 ```
 
+<a name="ParseModelRef"></a>
+## func [ParseModelRef](<models.go#L141-L164>)
+
+ParseModelRef parses provider/model[:thinking].
+
+```go
+func ParseModelRef(ref string) (provider, model, thinking string, err error)
+```
+
 <a name="Render"></a>
-## func [Render](<config.go#L243-L260>)
+## func [Render](<config.go#L267-L284>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -130,7 +167,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L226-L240>)
+## func [Reset](<config.go#L250-L264>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -138,8 +175,19 @@ Reset removes config files from dir and returns removed paths.
 func Reset(dir string) ([]string, error)
 ```
 
+<a name="ResolveAPIKey"></a>
+## func [ResolveAPIKey](<models.go#L426-L456>)
+
+ResolveAPIKey returns the credential for a resolved model using the order:
+explicit env var (APIKeyEnv), conventional env var, auth.json entry.
+Local providers that do not require credentials may return an empty key.
+
+```go
+func ResolveAPIKey(r Resolved, dir string) (string, error)
+```
+
 <a name="Save"></a>
-## func [Save](<config.go#L181-L199>)
+## func [Save](<config.go#L201-L219>)
 
 Save writes cfg atomically to path (DefaultPath when empty).
 
@@ -157,20 +205,26 @@ func SaveAPIKey(dir, provider, key string) error
 ```
 
 <a name="Config"></a>
-## type [Config](<config.go#L19-L43>)
+## type [Config](<config.go#L19-L49>)
 
 Config is the effective user configuration for we.
 
 ```go
 type Config struct {
-	// Provider is the LLM provider identifier.
+	// Provider is the legacy single-provider identifier (compatibility).
 	Provider string `yaml:"provider" json:"provider"`
 
-	// Model is the default model identifier.
+	// Model is the legacy single-model identifier (compatibility).
 	Model string `yaml:"model" json:"model"`
 
-	// BaseURL overrides the provider API base URL when non-empty.
+	// BaseURL overrides the legacy provider API base URL when non-empty.
 	BaseURL string `yaml:"base-url" json:"base-url"`
+
+	// DefaultModel selects the default model as provider/model[:thinking].
+	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// Providers maps provider names to their API endpoints and models.
+	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
 	// PermissionMode is ask, accept-edits, or full-access.
 	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
@@ -190,7 +244,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L60-L70>)
+### func [Default](<config.go#L66-L77>)
 
 Default returns zero-config defaults.
 
@@ -199,7 +253,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L105-L122>)
+### func [Load](<config.go#L112-L114>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -208,8 +262,129 @@ A missing file is not an error (zero-config).
 func Load(path string) (Config, error)
 ```
 
+<a name="LoadFile"></a>
+### func [LoadFile](<config.go#L118-L120>)
+
+LoadFile reads configuration without applying environment overrides.
+It is used by the configuration service so env values are never persisted.
+
+```go
+func LoadFile(path string) (Config, error)
+```
+
+<a name="Config.AddModel"></a>
+### func (*Config) [AddModel](<service.go#L164-L191>)
+
+AddModel adds a model entry to an existing provider.
+
+```go
+func (c *Config) AddModel(provider, id string, m Model) error
+```
+
+<a name="Config.AddProvider"></a>
+### func (*Config) [AddProvider](<service.go#L95-L108>)
+
+AddProvider adds a new provider to the configuration.
+
+```go
+func (c *Config) AddProvider(name string, p Provider) error
+```
+
+<a name="Config.ListModels"></a>
+### func (Config) [ListModels](<models.go#L460-L524>)
+
+ListModels returns sorted configured models (including the implicit
+legacy provider).
+
+```go
+func (c Config) ListModels() []ModelEntry
+```
+
+<a name="Config.ListProviders"></a>
+### func (Config) [ListProviders](<service.go#L266-L320>)
+
+ListProviders returns sorted provider rows (including the implicit legacy
+provider when no explicit providers are configured).
+
+```go
+func (c Config) ListProviders() []ProviderInfo
+```
+
+<a name="Config.Normalize"></a>
+### func (*Config) [Normalize](<models.go#L167-L207>)
+
+Normalize fills compatibility fields and canonical API aliases in place.
+
+```go
+func (c *Config) Normalize()
+```
+
+<a name="Config.ProvidersMap"></a>
+### func (*Config) [ProvidersMap](<service.go#L76-L81>)
+
+ProvidersMap returns the provider map, allocating it when nil.
+
+```go
+func (c *Config) ProvidersMap() map[string]Provider
+```
+
+<a name="Config.RemoveModel"></a>
+### func (*Config) [RemoveModel](<service.go#L218-L232>)
+
+RemoveModel removes a model entry that is not referenced as default.
+
+```go
+func (c *Config) RemoveModel(provider, id string) error
+```
+
+<a name="Config.RemoveProvider"></a>
+### func (*Config) [RemoveProvider](<service.go#L127-L136>)
+
+RemoveProvider removes a provider that is not referenced as default.
+
+```go
+func (c *Config) RemoveProvider(name string) error
+```
+
+<a name="Config.Resolve"></a>
+### func (Config) [Resolve](<models.go#L305-L332>)
+
+Resolve resolves a model reference (empty uses default-model) into a full
+provider/model/API selection.
+
+```go
+func (c Config) Resolve(ref string) (Resolved, error)
+```
+
+<a name="Config.SetDefaultModel"></a>
+### func (*Config) [SetDefaultModel](<service.go#L235-L252>)
+
+SetDefaultModel sets default-model (and legacy provider/model fields).
+
+```go
+func (c *Config) SetDefaultModel(ref string) error
+```
+
+<a name="Config.UpdateModel"></a>
+### func (*Config) [UpdateModel](<service.go#L194-L215>)
+
+UpdateModel replaces an existing model entry.
+
+```go
+func (c *Config) UpdateModel(provider, id string, m Model) error
+```
+
+<a name="Config.UpdateProvider"></a>
+### func (*Config) [UpdateProvider](<service.go#L111-L124>)
+
+UpdateProvider replaces fields of an existing provider.
+
+```go
+func (c *Config) UpdateProvider(name string, p Provider) error
+```
+
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L138-L159>)
+### func (Config) [Validate](<config.go#L159-L177>)
 
 Validate checks configuration values.
 
@@ -233,8 +408,242 @@ type Loader interface {
 }
 ```
 
+<a name="Model"></a>
+## type [Model](<models.go#L39-L78>)
+
+Model describes one model entry within a provider.
+
+```go
+type Model struct {
+	// Name is an optional human-readable model name.
+	Name string `yaml:"name,omitempty" json:"name,omitempty"`
+
+	// API overrides the provider API type for this model.
+	API string `yaml:"api,omitempty" json:"api,omitempty"`
+
+	// BaseURL overrides the provider base URL for this model.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
+	// AuthRef overrides the provider auth reference for this model.
+	AuthRef string `yaml:"auth-ref,omitempty" json:"auth-ref,omitempty"`
+
+	// APIKeyEnv overrides the provider credential env variable name.
+	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Headers are extra HTTP headers merged over provider headers.
+	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+
+	// ContextWindow is the model context size in tokens (0: unknown).
+	ContextWindow int `yaml:"context-window,omitempty" json:"context-window,omitempty"`
+
+	// MaxTokens is the maximum output tokens (0: config/default).
+	MaxTokens int `yaml:"max-tokens,omitempty" json:"max-tokens,omitempty"`
+
+	// Input lists supported input modalities (text, image, ...).
+	Input []string `yaml:"input,omitempty" json:"input,omitempty"`
+
+	// Output lists supported output modalities (text, ...).
+	Output []string `yaml:"output,omitempty" json:"output,omitempty"`
+
+	// Thinking reports whether the model supports thinking/reasoning.
+	Thinking bool `yaml:"thinking,omitempty" json:"thinking,omitempty"`
+
+	// Tools reports whether the model supports tool calls.
+	Tools bool `yaml:"tools,omitempty" json:"tools,omitempty"`
+
+	// Compat holds provider-specific compatibility flags.
+	Compat map[string]string `yaml:"compat,omitempty" json:"compat,omitempty"`
+}
+```
+
+<a name="ModelEntry"></a>
+## type [ModelEntry](<models.go#L118-L132>)
+
+ModelEntry is one row for model listing and selection UIs.
+
+```go
+type ModelEntry struct {
+	Provider      string   `json:"provider"`
+	Model         string   `json:"model"`
+	Ref           string   `json:"ref"`
+	Name          string   `json:"name,omitempty"`
+	API           string   `json:"api"`
+	BaseURL       string   `json:"base-url,omitempty"`
+	ContextWindow int      `json:"context-window,omitempty"`
+	MaxTokens     int      `json:"max-tokens,omitempty"`
+	Thinking      bool     `json:"thinking,omitempty"`
+	Tools         bool     `json:"tools,omitempty"`
+	Input         []string `json:"input,omitempty"`
+	Output        []string `json:"output,omitempty"`
+	Default       bool     `json:"default,omitempty"`
+}
+```
+
+<a name="FilterModels"></a>
+### func [FilterModels](<models.go#L528-L541>)
+
+FilterModels returns entries whose ref/provider/model/name contains query
+(case-insensitive). An empty query returns all entries.
+
+```go
+func FilterModels(entries []ModelEntry, query string) []ModelEntry
+```
+
+<a name="Provider"></a>
+## type [Provider](<models.go#L17-L36>)
+
+Provider describes one configured LLM provider endpoint and its models.
+
+```go
+type Provider struct {
+	// API is the provider API type (anthropic-messages, openai-completions,
+	// google-generative-ai, ollama).
+	API string `yaml:"api" json:"api"`
+
+	// BaseURL overrides the API base URL; empty uses the API default.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
+	// AuthRef names an auth.json credential entry; empty uses the provider name.
+	AuthRef string `yaml:"auth-ref,omitempty" json:"auth-ref,omitempty"`
+
+	// APIKeyEnv names an environment variable holding the credential.
+	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Headers are extra HTTP headers sent to the provider.
+	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+
+	// Models maps model identifiers to model metadata and overrides.
+	Models map[string]Model `yaml:"models,omitempty" json:"models,omitempty"`
+}
+```
+
+<a name="ProviderInfo"></a>
+## type [ProviderInfo](<service.go#L255-L262>)
+
+ProviderInfo is a provider listing row.
+
+```go
+type ProviderInfo struct {
+	Name      string   `json:"name"`
+	API       string   `json:"api"`
+	BaseURL   string   `json:"base-url,omitempty"`
+	AuthRef   string   `json:"auth-ref,omitempty"`
+	APIKeyEnv string   `json:"api-key-env,omitempty"`
+	Models    []string `json:"models,omitempty"`
+}
+```
+
+<a name="Resolved"></a>
+## type [Resolved](<models.go#L81-L115>)
+
+Resolved is a fully resolved model selection.
+
+```go
+type Resolved struct {
+	// Ref is the normalized provider/model[:thinking] reference.
+	Ref string
+
+	// Provider is the provider name.
+	Provider string
+
+	// Model is the model identifier without the thinking suffix.
+	Model string
+
+	// Thinking is the optional thinking level.
+	Thinking string
+
+	// API is the canonical API identifier.
+	API string
+
+	// BaseURL is the effective endpoint base URL.
+	BaseURL string
+
+	// AuthRef is the effective auth.json reference.
+	AuthRef string
+
+	// APIKeyEnv is the effective credential environment variable name.
+	APIKeyEnv string
+
+	// Headers are the merged provider/model HTTP headers.
+	Headers map[string]string
+
+	// ContextWindow and MaxTokens are effective model limits (0 = unset).
+	ContextWindow int
+	MaxTokens     int
+
+	// ModelConfig is the model metadata (zero value for dynamic models).
+	ModelConfig Model
+}
+```
+
+<a name="Service"></a>
+## type [Service](<service.go#L16-L25>)
+
+Service is the single configuration mutation service shared by the CLI
+applets and future TUI wizards.
+
+```go
+type Service struct {
+	// Dir is the agent directory (default: DefaultDir()).
+	Dir string
+
+	// Path overrides the config file path; empty uses DefaultPath(Dir).
+	Path string
+
+	// NoComments disables generated YAML comments for new keys.
+	NoComments bool
+}
+```
+
+<a name="NewService"></a>
+### func [NewService](<service.go#L28-L33>)
+
+NewService returns a Service bound to dir.
+
+```go
+func NewService(dir string) *Service
+```
+
+<a name="Service.FilePath"></a>
+### func (*Service) [FilePath](<service.go#L36-L41>)
+
+FilePath returns the configuration file path used by the service.
+
+```go
+func (s *Service) FilePath() string
+```
+
+<a name="Service.Load"></a>
+### func (*Service) [Load](<service.go#L44-L50>)
+
+Load reads the configuration file without environment overrides.
+
+```go
+func (s *Service) Load() (Config, error)
+```
+
+<a name="Service.Update"></a>
+### func (*Service) [Update](<service.go#L54-L73>)
+
+Update loads the config, applies fn, validates and saves it atomically
+while preserving YAML comments/order/unknown keys.
+
+```go
+func (s *Service) Update(fn func(*Config) error) (Config, error)
+```
+
+<a name="Service.Wizard"></a>
+### func (*Service) [Wizard](<service.go#L343-L446>)
+
+Wizard creates or updates a provider and a model, optionally stores the
+credential in auth.json (never in the config) and selects default-model.
+
+```go
+func (s *Service) Wizard(opts WizardOptions) (Config, error)
+```
+
 <a name="Store"></a>
-## type [Store](<config.go#L46-L49>)
+## type [Store](<config.go#L52-L55>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -246,7 +655,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L52-L57>)
+### func [NewStore](<config.go#L58-L63>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -255,7 +664,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L125-L135>)
+### func (*Store) [Load](<config.go#L145-L156>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -264,11 +673,36 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L202-L204>)
+### func (*Store) [Save](<config.go#L222-L228>)
 
 SaveStore saves cfg into the store directory.
 
 ```go
 func (s *Store) Save(path string, noComments bool) error
+```
+
+<a name="WizardOptions"></a>
+## type [WizardOptions](<service.go#L323-L339>)
+
+WizardOptions describes a CLI/TUI wizard update for one provider/model.
+
+```go
+type WizardOptions struct {
+	Provider      string
+	API           string
+	BaseURL       string
+	AuthRef       string
+	APIKeyEnv     string
+	Headers       map[string]string
+	Model         string
+	Name          string
+	ModelAPI      string
+	ContextWindow int
+	MaxTokens     int
+	Thinking      bool
+	Tools         bool
+	SetDefault    bool
+	APIKey        string
+}
 ```
 

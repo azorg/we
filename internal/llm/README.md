@@ -21,15 +21,32 @@ selection and should not include API keys in error messages or logs.
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func APIRequiresKey](#APIRequiresKey)
+- [func DefaultAPIKeyEnv](#DefaultAPIKeyEnv)
+- [func DefaultBaseURL](#DefaultBaseURL)
+- [func NormalizeAPI](#NormalizeAPI)
+- [func SupportedAPIs](#SupportedAPIs)
 - [type AnthropicClient](#AnthropicClient)
   - [func NewOpenCodeGo](#NewOpenCodeGo)
   - [func (*AnthropicClient) Messages](#AnthropicClient.Messages)
   - [func (*AnthropicClient) Send](#AnthropicClient.Send)
 - [type ContentBlock](#ContentBlock)
+- [type GoogleClient](#GoogleClient)
+  - [func (*GoogleClient) Messages](#GoogleClient.Messages)
+  - [func (*GoogleClient) Send](#GoogleClient.Send)
 - [type HTTPError](#HTTPError)
   - [func (*HTTPError) Error](#HTTPError.Error)
 - [type Message](#Message)
+- [type MessagesClient](#MessagesClient)
+  - [func NewClient](#NewClient)
+- [type OllamaClient](#OllamaClient)
+  - [func (*OllamaClient) Messages](#OllamaClient.Messages)
+  - [func (*OllamaClient) Send](#OllamaClient.Send)
+- [type OpenAIClient](#OpenAIClient)
+  - [func (*OpenAIClient) Messages](#OpenAIClient.Messages)
+  - [func (*OpenAIClient) Send](#OpenAIClient.Send)
 - [type Provider](#Provider)
+- [type ProviderSpec](#ProviderSpec)
 - [type Request](#Request)
 - [type Response](#Response)
   - [func (*Response) Text](#Response.Text)
@@ -60,6 +77,25 @@ const (
 )
 ```
 
+<a name="APIAnthropicMessages"></a>
+<a name="APIOpenAICompletions"></a>
+<a name="APIGoogleGenerative"></a>
+<a name="APIOllama"></a>
+API identifiers supported by the built-in provider adapters.
+
+```go
+const (
+	// APIAnthropicMessages is the Anthropic Messages API.
+	APIAnthropicMessages = "anthropic-messages"
+	// APIOpenAICompletions is the OpenAI chat completions API.
+	APIOpenAICompletions = "openai-completions"
+	// APIGoogleGenerative is the Google Generative Language API.
+	APIGoogleGenerative = "google-generative-ai"
+	// APIOllama is the native Ollama chat API.
+	APIOllama = "ollama"
+)
+```
+
 <a name="variables"></a>
 ## Variables
 
@@ -70,6 +106,13 @@ ErrEmptyPrompt is returned when a prompt is empty.
 var ErrEmptyPrompt = errors.New("llm: empty prompt")
 ```
 
+<a name="ErrEmptyResponse"></a>
+ErrEmptyResponse is returned when a provider response has no usable output.
+
+```go
+var ErrEmptyResponse = errors.New("llm: empty provider response")
+```
+
 <a name="ErrMissingAPIKey"></a>
 ErrMissingAPIKey is returned when no API key is supplied.
 
@@ -77,8 +120,53 @@ ErrMissingAPIKey is returned when no API key is supplied.
 var ErrMissingAPIKey = errors.New("llm: missing API key")
 ```
 
+<a name="APIRequiresKey"></a>
+## func [APIRequiresKey](<interface.go#L201-L208>)
+
+APIRequiresKey reports whether api requires a non-empty credential.
+
+```go
+func APIRequiresKey(api string) bool
+```
+
+<a name="DefaultAPIKeyEnv"></a>
+## func [DefaultAPIKeyEnv](<interface.go#L211-L222>)
+
+DefaultAPIKeyEnv returns a conventional environment variable name for api.
+
+```go
+func DefaultAPIKeyEnv(api string) string
+```
+
+<a name="DefaultBaseURL"></a>
+## func [DefaultBaseURL](<interface.go#L185-L198>)
+
+DefaultBaseURL returns the built-in API base URL for canonical api.
+
+```go
+func DefaultBaseURL(api string) string
+```
+
+<a name="NormalizeAPI"></a>
+## func [NormalizeAPI](<interface.go#L169-L182>)
+
+NormalizeAPI maps an API identifier or alias to its canonical form.
+
+```go
+func NormalizeAPI(api string) (string, bool)
+```
+
+<a name="SupportedAPIs"></a>
+## func [SupportedAPIs](<interface.go#L164-L166>)
+
+SupportedAPIs returns the canonical API identifiers in stable order.
+
+```go
+func SupportedAPIs() []string
+```
+
 <a name="AnthropicClient"></a>
-## type [AnthropicClient](<anthropic.go#L47-L66>)
+## type [AnthropicClient](<anthropic.go#L47-L69>)
 
 AnthropicClient calls an Anthropic Messages-compatible endpoint.
 
@@ -102,11 +190,14 @@ type AnthropicClient struct {
 
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
+
+	// Headers are extra request headers (provider/model overrides).
+	Headers map[string]string
 }
 ```
 
 <a name="NewOpenCodeGo"></a>
-### func [NewOpenCodeGo](<anthropic.go#L69-L80>)
+### func [NewOpenCodeGo](<anthropic.go#L72-L83>)
 
 NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
 
@@ -115,7 +206,7 @@ func NewOpenCodeGo(apiKey, model string) *AnthropicClient
 ```
 
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L99-L155>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L102-L163>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -124,7 +215,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.Send"></a>
-### func (*AnthropicClient) [Send](<anthropic.go#L83-L96>)
+### func (*AnthropicClient) [Send](<anthropic.go#L86-L99>)
 
 Send sends one user prompt to the provider.
 
@@ -133,7 +224,7 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
 ```
 
 <a name="ContentBlock"></a>
-## type [ContentBlock](<interface.go#L47-L77>)
+## type [ContentBlock](<interface.go#L48-L78>)
 
 ContentBlock is one block in assistant/tool content.
 
@@ -171,6 +262,51 @@ type ContentBlock struct {
 }
 ```
 
+<a name="GoogleClient"></a>
+## type [GoogleClient](<google.go#L19-L37>)
+
+GoogleClient calls the Google Generative Language generateContent API.
+
+```go
+type GoogleClient struct {
+	// BaseURL is the API base (default https://generativelanguage.googleapis.com).
+	BaseURL string
+
+	// APIKey is the Google API key (sent as x-goog-api-key).
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+
+	// Headers are extra request headers.
+	Headers map[string]string
+}
+```
+
+<a name="GoogleClient.Messages"></a>
+### func (*GoogleClient) [Messages](<google.go#L106-L160>)
+
+Messages sends a generateContent request and decodes the response.
+
+```go
+func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, error)
+```
+
+<a name="GoogleClient.Send"></a>
+### func (*GoogleClient) [Send](<google.go#L94-L103>)
+
+Send sends one user prompt to the provider.
+
+```go
+func (c *GoogleClient) Send(ctx context.Context, prompt string) (*Response, error)
+```
+
 <a name="HTTPError"></a>
 ## type [HTTPError](<anthropic.go#L30-L36>)
 
@@ -196,7 +332,7 @@ func (e *HTTPError) Error() string
 ```
 
 <a name="Message"></a>
-## type [Message](<interface.go#L26-L32>)
+## type [Message](<interface.go#L27-L33>)
 
 Message is one chat message in an Anthropic Messages request.
 
@@ -210,8 +346,119 @@ type Message struct {
 }
 ```
 
+<a name="MessagesClient"></a>
+## type [MessagesClient](<client.go#L17-L20>)
+
+MessagesClient is the provider-neutral messages client contract.
+
+```go
+type MessagesClient interface {
+	// Messages performs one Messages API request.
+	Messages(ctx context.Context, req Request) (*Response, error)
+}
+```
+
+<a name="NewClient"></a>
+### func [NewClient](<client.go#L44-L100>)
+
+NewClient creates a provider adapter for spec and model.
+
+```go
+func NewClient(spec ProviderSpec, model string) (MessagesClient, error)
+```
+
+<a name="OllamaClient"></a>
+## type [OllamaClient](<ollama.go#L18-L36>)
+
+OllamaClient calls the native Ollama /api/chat endpoint.
+
+```go
+type OllamaClient struct {
+	// BaseURL is the API base (default http://localhost:11434).
+	BaseURL string
+
+	// APIKey is an optional bearer token for protected Ollama endpoints.
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+
+	// Headers are extra request headers.
+	Headers map[string]string
+}
+```
+
+<a name="OllamaClient.Messages"></a>
+### func (*OllamaClient) [Messages](<ollama.go#L98-L149>)
+
+Messages sends an Ollama chat request and decodes the response.
+
+```go
+func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, error)
+```
+
+<a name="OllamaClient.Send"></a>
+### func (*OllamaClient) [Send](<ollama.go#L86-L95>)
+
+Send sends one user prompt to the provider.
+
+```go
+func (c *OllamaClient) Send(ctx context.Context, prompt string) (*Response, error)
+```
+
+<a name="OpenAIClient"></a>
+## type [OpenAIClient](<openai.go#L18-L36>)
+
+OpenAIClient calls an OpenAI-compatible chat completions endpoint.
+
+```go
+type OpenAIClient struct {
+	// BaseURL is the API base (for example https://api.openai.com/v1).
+	BaseURL string
+
+	// APIKey is the optional provider API key (sent as Bearer token).
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+
+	// Headers are extra request headers.
+	Headers map[string]string
+}
+```
+
+<a name="OpenAIClient.Messages"></a>
+### func (*OpenAIClient) [Messages](<openai.go#L102-L157>)
+
+Messages sends an OpenAI chat completions request and decodes the response.
+
+```go
+func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, error)
+```
+
+<a name="OpenAIClient.Send"></a>
+### func (*OpenAIClient) [Send](<openai.go#L90-L99>)
+
+Send sends one user prompt to the provider.
+
+```go
+func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, error)
+```
+
 <a name="Provider"></a>
-## type [Provider](<interface.go#L140-L143>)
+## type [Provider](<interface.go#L141-L144>)
 
 Provider is the chat completion component contract.
 
@@ -222,8 +469,35 @@ type Provider interface {
 }
 ```
 
+<a name="ProviderSpec"></a>
+## type [ProviderSpec](<client.go#L23-L41>)
+
+ProviderSpec configures one provider client created by NewClient.
+
+```go
+type ProviderSpec struct {
+	// API is the API identifier (canonical or alias).
+	API string
+
+	// BaseURL overrides the API base URL; empty uses the API default.
+	BaseURL string
+
+	// APIKey is the provider credential (may be empty for local providers).
+	APIKey string
+
+	// Headers are extra HTTP headers sent with each request.
+	Headers map[string]string
+
+	// SessionID is the optional provider session/routing identifier.
+	SessionID string
+
+	// HTTPClient overrides the default HTTP client (tests/timeouts).
+	HTTPClient *http.Client
+}
+```
+
 <a name="Request"></a>
-## type [Request](<interface.go#L80-L95>)
+## type [Request](<interface.go#L81-L96>)
 
 Request is a provider-neutral Messages request.
 
@@ -247,7 +521,7 @@ type Request struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<interface.go#L98-L119>)
+## type [Response](<interface.go#L99-L120>)
 
 Response is a provider-neutral Messages response.
 
@@ -277,7 +551,7 @@ type Response struct {
 ```
 
 <a name="Response.Text"></a>
-### func (*Response) [Text](<interface.go#L122-L137>)
+### func (*Response) [Text](<interface.go#L123-L138>)
 
 Text returns all visible text blocks joined with newlines.
 
@@ -286,7 +560,7 @@ func (r *Response) Text() string
 ```
 
 <a name="Tool"></a>
-## type [Tool](<interface.go#L35-L44>)
+## type [Tool](<interface.go#L36-L45>)
 
 Tool describes a tool exposed to the model (Anthropic schema).
 
