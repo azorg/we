@@ -39,6 +39,7 @@ we config model add local llama3.1 --name "Llama 3.1" --tools
 we config model default local/llama3.1
 we models
 we models --json
+we --list-models local   # быстрый поиск модели (как we models)
 
 # Мастер (credential читается из stdin, без эха и без записи в конфиг)
 echo "$OPENAI_API_KEY" | we config wizard \

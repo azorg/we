@@ -98,6 +98,7 @@ func helpSpecs() map[string]helpSpec {
 			Examples: []string{
 				`we "explain internal/cmd"`,
 				`we --no-session -- "-leading dash prompt"`,
+				`we --list-models local`,
 				`we -p "explain internal/cmd"`,
 				`we run --model opencode-go/deepseek-v4.1-flash "list Go files"`,
 				`we config wizard --provider local --api ollama --model llama3.1`,
@@ -141,6 +142,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "no-tools", Type: "bool", Desc: "disable all tools"},
 				{Name: "nbt", Type: "bool", Desc: "disable built-in tools (alias --no-builtin-tools)"},
 				{Name: "no-builtin-tools", Type: "bool", Desc: "disable built-in tools (MCP tools remain)"},
+				{Name: "list-models", Type: "bool", Desc: "list configured models matching optional search text and exit"},
 				{Name: "max-tokens", Type: "int", Default: "config/default", Desc: "maximum tokens per model response"},
 				{Name: "max-steps", Type: "int", Default: "config/default", Desc: "maximum tool/model steps"},
 			},

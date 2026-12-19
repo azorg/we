@@ -38,6 +38,7 @@ we config model add local llama3.1 --name "Llama 3.1" --tools
 we config model default local/llama3.1
 we models
 we models --json
+we --list-models local   # one-shot model search, same filters as we models
 
 # Wizard (credential read from stdin, never echoed or written to config)
 echo "$OPENAI_API_KEY" | we config wizard \

@@ -46,6 +46,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	var toolkit, excludeTools stringListFlag
 	var noTools, noBuiltinTools bool
 	var maxTokens, maxSteps int
+	var listModels bool
 	fs.StringVar(&provider, "provider", "", "provider name (default: config or opencode-go)")
 	fs.StringVar(&model, "model", "", "model identifier (default: config or deepseek-v4.1-flash)")
 	fs.StringVar(&model, "m", "", "alias for --model")
@@ -75,6 +76,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noTools, "no-tools", false, "disable all tools")
 	fs.BoolVar(&noBuiltinTools, "nbt", false, "disable built-in tools (MCP tools remain)")
 	fs.BoolVar(&noBuiltinTools, "no-builtin-tools", false, "disable built-in tools (MCP tools remain)")
+	fs.BoolVar(&listModels, "list-models", false, "list configured models matching optional search text and exit")
 	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
 	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
 	if err := fs.Parse(args); err != nil {
@@ -85,6 +87,16 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if mode != "text" && mode != "json" && mode != "rpc" {
 		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text, json, rpc)\n", mode)
 		return 2
+	}
+	if listModels {
+		cfg, err := loadConfigForCLI("")
+		if err != nil {
+			return printConfigError(streams, "we run --list-models", err)
+		}
+		entries := config.FilterModels(cfg.ListModels(), strings.Join(fs.Args(), " "))
+		entries = filterModelsByProvider(entries, provider)
+		printModelEntries(streams.Stdout, entries)
+		return 0
 	}
 	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
 		prompt = readPromptStdin(streams)

@@ -143,3 +143,29 @@ func Test_Main_DefaultPromptCommand(t *testing.T) {
 		t.Errorf("request body = %q, want prompt text", body)
 	}
 }
+
+func Test_Main_RunListModels(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	code := Main([]string{"we", "config", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	if code != 0 {
+		t.Fatalf("provider add code=%d", code)
+	}
+	code = Main([]string{"we", "config", "model", "add", "local", "llama3.1", "--tools"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	if code != 0 {
+		t.Fatalf("model add code=%d", code)
+	}
+	var out, errOut bytes.Buffer
+	code = Main([]string{"we", "--list-models", "llama"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || !strings.Contains(out.String(), "local/llama3.1") || strings.Contains(out.String(), "other") {
+		t.Fatalf("list models: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	code = Main([]string{"we", "run", "--list-models", "--provider", "missing"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || strings.Contains(out.String(), "local/llama3.1") {
+		t.Fatalf("list models provider filter: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
