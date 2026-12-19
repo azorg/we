@@ -20,7 +20,8 @@ export LC_ALL = C
 .DEFAULT_GOAL := help
 
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
-        simplify vet lint test test-race build clean idea-pdf idea-check features-pdf \
+        simplify vet lint test test-race build build-windows windows-check wine-smoke \
+        clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
         confdocs confdocs-check
 
@@ -31,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check go-check idea-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check go-check windows-check idea-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -80,6 +81,19 @@ test: ## unit tests + external modules registry check
 
 test-race: ## tests with the race detector
 	@$(GO) test -race -count=1 ./...
+
+windows-check: build-windows wine-smoke ## Windows cross-build + Wine smoke (SKIP without wine)
+	@echo "windows-check: done"
+
+build-windows: ## cross-build bin/we.exe (Windows amd64, CGO_ENABLED=0)
+	@mkdir -p bin
+	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
+		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
+		-o bin/$(PROJECT).exe ./cmd/$(PROJECT)
+	@ls -lh bin/$(PROJECT).exe | awk '{print ">>> bin/$(PROJECT).exe:", $$5}'
+
+wine-smoke: ## run Windows CLI smoke under Wine (SKIP when wine is absent)
+	@bash scripts/wine-smoke.sh .
 
 build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 	@mkdir -p bin

@@ -15,6 +15,7 @@
 | make | цели/гейты | обязателен |
 | git | версии/ветки/хуки | обязателен |
 | bash | скрипты/гейты (Linux; Windows — WSL/Git Bash) | обязателен |
+| wine | дымовые тесты Windows-сборки (`make wine-smoke`); нет wine — SKIP | опционален |
 | python3 | вспомогательные проверки/локализация/pdf | для гейтов/доков |
 | gofmt/go vet/test/race | качество Go | обязателен |
 | golangci-lint | линтер (если установлен/CI) | обязателен в CI |
@@ -25,8 +26,8 @@
 ## 2. Сборка
 
 `CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/azorg/we/version.Version=$(VERSION)" -o bin/we ./cmd/we`;
-кросс-сборка Linux amd64/arm64 + Windows/macOS; артефакты — `bin/`,
-`dist/`; внешние модули — только `pkg/EXTERNAL.md`
+кросс-сборка Linux amd64/arm64 + Windows amd64 (`bin/we.exe`), дым в Wine
+при наличии (иначе SKIP); macOS — только планы, не цель; артефакты — `bin/`, `dist/`; внешние модули — только `pkg/EXTERNAL.md`
 (`make check-external`).
 
 ## 3. Гейты
@@ -40,7 +41,8 @@
 
 ## 4. Окружение разработки/эксплуатации
 
-Linux первично; Windows/macOS — переносимость; без Node/Python venv в
+Linux (любой современный дистрибутив, без списка в документации); Windows —
+кросс-сборка + Wine smoke (SKIP без wine); macOS — только планы; без Node/Python venv в
 рантайме (Python — только для Python-рантайма расширений при наличии
 системного `python3`); локальные LLM endpoint'ы — через конфиг;
 секреты — вне репозитория; закрытые пилоты/внешние пути/запрещённые

@@ -494,6 +494,8 @@ SPEC (сжато, не дублируя IDEA), с версией из `VERSION.t
 (`REQ-DOC-030`, `SPEC-N`). Источник: указание Автора 2026-12-19.
 Пересмотр: при изменении состава функций/этапов.
 
+`D-29` ПРИНЯТО 2026-12-19. Платформенная политика: Linux — любой современный дистрибутив (Debian и Astra Linux 1.8 поддерживаются в практике; списки дистрибутивов в документации убраны); Windows — проверка кросс-сборки (`make build-windows`, `bin/we.exe`) и дымовые тесты под Wine при наличии Wine (`make wine-smoke`/`TestWindowsWineSmoke`; без wine — SKIP); macOS — только в планах, не цель 0.0.1. Последствия: `AGENTS.md`, `IDEA.md`, `FEATURES.md`, `SPEC.md` §1.5/REQ-BUILD-010, `SPEC-A/E/M/R/I`, `doc/ARCHITECTURE.md`, `doc/release/01-introduction.md`, `Makefile`, `scripts/wine-smoke.sh`, `cmd/we/wine_smoke_test.go`. Источник: указания Автора 2026-12-19. Пересмотр: после 0.0.1.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

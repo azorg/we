@@ -166,6 +166,10 @@
   network unshared), `we doctor` → `sandbox`, тесты PASS; Seatbelt/Windows —
   далее.
 
+- Платформы (`D-29`, план 0011, WE-0016): Linux (любой современный
+  дистрибутив, без списков в доках); Windows — `build-windows` + Wine
+  smoke (SKIP без wine); macOS — планы; README: ПО для сборки.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

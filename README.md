@@ -43,6 +43,20 @@
   man RU/EN.
 - Сессии: JSONL (`--session`, `-c/--continue`, `--no-session`).
 
+## Что нужно для сборки и проверок
+
+- **Go 1.27+** — сборка и тесты (`CGO_ENABLED=0`, статический бинарник);
+- **make** — цели `make build/check/test/docs`;
+- **git** — версия/хеш сборки, хуки, проверки;
+- **bash** — скрипты проверок/хуков;
+- **python3** — вспомогательные проверки и генерация документов;
+- опционально: `pandoc`/`libreoffice`/`weasyprint` — релизные PDF/ODT;
+  `bwrap` (bubblewrap) — ОС-песочница shell-команд в Linux;
+  `wine` — дымовые тесты Windows-сборки (без wine — SKIP);
+  `golangci-lint` — линтер (в CI обязателен).
+- Windows: кросс-сборка (`make build-windows`), дым `make wine-smoke` при
+  наличии wine; macOS — только в планах, не цель.
+
 ## Установка и быстрый старт
 
 Установка — копирование статического бинарника `bin/we` в каталог из

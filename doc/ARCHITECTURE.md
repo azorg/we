@@ -139,7 +139,8 @@ internal/diag -> config, ext, llm, secrets (read-only)
 ## 6. Переносимость и сборка
 
 - Go 1.27+, `CGO_ENABLED=0`, `-trimpath`, версия из `VERSION.txt`.
-- Linux первично; Windows/macOS — build-теги/пути; PTY/терминал —
+- Linux (любой современный дистрибутив); Windows — кросс-сборка + дым в
+  Wine при наличии; macOS — планы; build-теги/пути; PTY/терминал —
   degraded-режим; внешние модули — `pkg/EXTERNAL.md`.
 - `xlog`, `yconf/confdoc/genconf`, `cterm`-утилиты, `gopher-lua`,
   `x/term`/`pty` — по `D-12`/`D-13`; Fyne/cgo не используются.

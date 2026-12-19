@@ -1,0 +1,81 @@
+// File: "wine_smoke_test.go"
+
+package main
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// TestWindowsWineSmoke cross-builds cmd/we for Windows and runs basic CLI
+// checks under Wine when Wine is installed. Without Wine it is SKIP.
+func TestWindowsWineSmoke(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("wine smoke runs only on Linux hosts")
+	}
+	wine := ""
+	for _, name := range []string{"wine", "wine64"} {
+		if p, err := exec.LookPath(name); err == nil {
+			wine = p
+			break
+		}
+	}
+	if wine == "" {
+		t.Skip("wine not installed: SKIP Windows smoke test")
+	}
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go tool not found")
+	}
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tmp := t.TempDir()
+	exe := filepath.Join(tmp, "we.exe")
+	build := exec.Command("go", "build", "-trimpath", "-o", exe, "./cmd/we")
+	build.Dir = root
+	build.Env = append(os.Environ(), "GOOS=windows", "GOARCH=amd64", "CGO_ENABLED=0")
+	if out, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("windows cross build failed: %v\n%s", err, out)
+	}
+	env := append(os.Environ(), "WINEDEBUG=-all", "WINEPREFIX="+filepath.Join(tmp, "wineprefix"))
+	runWine := func(args ...string) string {
+		ctxCmd := exec.Command(wine, append([]string{exe}, args...)...)
+		ctxCmd.Env = env
+		type result struct {
+			out []byte
+			err error
+		}
+		ch := make(chan result, 1)
+		go func() {
+			out, err := ctxCmd.CombinedOutput()
+			ch <- result{out, err}
+		}()
+		select {
+		case r := <-ch:
+			if r.err != nil {
+				t.Fatalf("wine %v failed: %v\n%s", args, r.err, r.out)
+			}
+			return string(r.out)
+		case <-time.After(120 * time.Second):
+			_ = ctxCmd.Process.Kill()
+			t.Fatalf("wine %v timed out", args)
+			return ""
+		}
+	}
+	ver := runWine("--version")
+	if !strings.HasPrefix(strings.TrimSpace(ver), "we ") {
+		t.Errorf("windows --version = %q", ver)
+	}
+	help := runWine("-h")
+	if !strings.Contains(help, "Usage:") || !strings.Contains(help, "version") {
+		t.Errorf("windows -h output missing Usage/version: %q", help)
+	}
+}
+
+// EOF: "wine_smoke_test.go"

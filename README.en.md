@@ -42,6 +42,20 @@ mission is to feed generalized lessons and improvements back into
   pages.
 - Sessions: JSONL (`--session`, `-c/--continue`, `--no-session`).
 
+## Build and test requirements
+
+- **Go 1.27+** — build and tests (`CGO_ENABLED=0`, static binary);
+- **make** — `make build/check/test/docs` targets;
+- **git** — version/hash, hooks, checks;
+- **bash** — check/hook scripts;
+- **python3** — auxiliary checks and document generation;
+- optional: `pandoc`/`libreoffice`/`weasyprint` — release PDF/ODT;
+  `bwrap` (bubblewrap) — Linux shell-command OS sandbox;
+  `wine` — Windows build smoke tests (SKIP when wine is absent);
+  `golangci-lint` — linter (required in CI).
+- Windows: cross-build (`make build-windows`), smoke `make wine-smoke` when
+  wine is installed; macOS is planned only, not a target.
+
 ## Install and quick start
 
 Install = copy the static `bin/we` binary into a directory on `PATH`

@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Платформы (`D-29`, план 0011, WE-0016): Linux — любой современный
+  дистрибутив (списки дистрибутивов из документации убраны); Windows —
+  `make build-windows`, `make wine-smoke`/`TestWindowsWineSmoke` (без wine —
+  SKIP; wine установлен — smoke PASS); macOS — только планы, не цель.
+  README RU/EN: раздел о ПО для сборки. `make check` PASS; коммит локальный.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - В approval-диалог TUI добавлена опция глобального разрешения
   (`ApprovalGlobal`, ключ `g`/`global`/`always`) с сохранением в
   пользовательский scope (`~/.we/permissions.yaml`, `user.rules`);
