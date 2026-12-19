@@ -4,6 +4,17 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Зафиксированы мульти-провайдерная конфигурация и выбор моделей
+  субагентами (`ADR-0008`, `D-20`): произвольное число моделей (без
+  жёсткого лимита; приёмка ≥4 API × ≥16 моделей), разные API,
+  `provider/model[:thinking]` и `default-model`; мастер через CLI-флаги/
+  подкоманды и TUI эквивалентно; субагент без модели наследует текущую,
+  с явной `model` — заданную. Обновлены `SPEC.md`, `SPEC-B/C/D/H/Q`,
+  `doc/ARCHITECTURE.md`, `TODO.md` (`WE-0008`). Коммит в `develop`
+  (D-10), push по D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Zero-config конфигурация и auth по `D-18`/`D-12`: подключены
   `github.com/azorg/cterm/pkg/yconf` и `github.com/azorg/xlog`; добавлен
   `internal/config` (Config, Default, Load/Save/Migrate/Reset, env

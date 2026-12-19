@@ -21,8 +21,9 @@ internal/cmd/            диспетчер команд/апплетов (D-14)
 internal/cliui/          CLI/REPL: ввод/история/TAB/hotkeys/raw/cancel
                          (адаптация идей cnet/pkg/xterm, D-13)
 internal/log/            обёртка xlog: уровни/формат/ротация/поля
-internal/config/         YAML/JSON (yconf/confdoc/genconf), precedence,
-                         валидация, миграция, мастер-TUI API
+internal/config/         YAML/JSON (yconf), providers/models (много, разные
+                         API), precedence, валидация, миграция, мастер CLI/TUI
+                         (ADR-0008/D-20)
 internal/secrets/        credentials (0600), env, auth-хранилище
 internal/i18n/           каталоги RU/EN, переключение, fallback
 internal/core/           UI-agnostic цикл агента: Run(Result/Event),
@@ -31,8 +32,9 @@ internal/session/        JSONL-сессии (Save/Load/Latest/List), общий 
 cmd/we/                  CLI/TUI-фронтенд (CLI; TUI по SPEC-T)
 cmd/we-web/ (позже)      web-фронтенд (HTTP/SSE/WS) над internal/core
 cmd/we-gui/ (позже)      GUI-фронтенд на Fyne (CGO только здесь)
-internal/llm/            интерфейс Provider/Model/Capability, streaming,
-                         tool calls, thinking, retry/timeout, реестр
+internal/llm/            реестр API-адаптеров (anthropic-messages,
+                         openai-completions, локальные и др.), модели/
+                         capabilities, streaming, tool calls, retry/timeout
 internal/llm/openai/     OpenAI-совместимый адаптер (облако/локально)
 internal/llm/anthropic/  Anthropic-адаптер
 internal/llm/...         прочие адаптеры (по мере)
@@ -45,7 +47,8 @@ internal/ext/mcp/        MCP-клиент (stdio/http/OAuth, exposure)
 internal/ext/skill/      skills (SKILL.md)
 internal/ext/lua/        gopher-lua sandbox + capability bindings
 internal/ext/rpc/        Go/Python рантаймы через JSON-RPC/stdio
-internal/agent/          субагенты, роли, оркестрация, лимиты/бюджеты
+internal/agent/          субагенты/роли, оркестрация, лимиты/бюджеты;
+                         выбор модели субагента (явная/текущая/default)
 internal/tui/            full-screen TUI (уровень pi, SPEC-T)
 internal/tui/theme/      темы/цвета
 internal/diag/           doctor/--version/self-check/JSON-диагностика

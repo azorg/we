@@ -50,6 +50,22 @@ defaults. Неизвестные ключи — предупреждение (и
   отсутствует/выключена всегда);
 - `paths`: sessionDir, extensionDir, agentDir.
 
+2.1. **Мульти-провайдеры и модели (ADR-0008/D-20).** Допускается
+произвольное число провайдеров/моделей (без жёсткого лимита; приёмка —
+≥4 типа API и ≥16 моделей). Пример полей:
+
+- `default-model`: `provider/model[:thinking]`;
+- `providers.<name>`: `api` (`anthropic-messages|openai-completions|
+  google-generative-ai|...`), `base-url`, `auth-ref`/`api-key-env`,
+  `headers`, `models` (карта/список: `id`, `name`, `context-window`,
+  `max-tokens`, `input/output/thinking/tools`, `compat`);
+- `models`/`modelThinkingLevels` — совместимые алиасы/настройки;
+- старые `provider`/`model`/`base-url` — совместимое сокращение (миграция
+  `we config migrate`); секреты — только auth-ref/env.
+- `we config provider add|edit|remove|list`, `we config model add|edit|
+  remove|list|default`, `we config wizard ...` и TUI-мастер меняют одну
+  схему эквивалентно (yconf, атомарно, комментарии сохраняются).
+
 `REQ-CFG-003` (yconf): сохранение комментариев/порядка/неизвестных ключей
 при миграции/перезаписи; атомарная запись; `--mkconf`/`--updateconf`
 аналоги через `we config init/migrate/validate`.

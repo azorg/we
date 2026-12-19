@@ -52,7 +52,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | Команда | Подкоманды/назначение |
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
-| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `set/get`, мастер (`--wizard`) |
+| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `set/get`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера (ADR-0008) |
 | `models` | список/поиск моделей (`--json`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
 | `auth` | `login`, `logout`, `check [--json]`, `status`, `print-api-key`, `print-bearer-token` |
