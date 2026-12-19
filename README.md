@@ -52,7 +52,7 @@
 - **python3** — вспомогательные проверки и генерация документов;
 - опционально: `pandoc`/`libreoffice`/`weasyprint` — релизные PDF/ODT;
   `bwrap` (bubblewrap) — ОС-песочница shell-команд в Linux;
-  `wine` — дымовые тесты Windows-сборки (без wine — SKIP);
+  `wine` — дымовые тесты Windows-сборки только отдельной целью `make wine-smoke` (по умолчанию не запускаются);
   `golangci-lint` — линтер (в CI обязателен).
 - Windows: кросс-сборка (`make build-windows`), дым `make wine-smoke` при
   наличии wine; macOS — только в планах, не цель.

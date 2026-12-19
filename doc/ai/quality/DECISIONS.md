@@ -518,6 +518,17 @@ SPEC (сжато, не дублируя IDEA), с версией из `VERSION.t
   `internal/config`, `internal/tui`. Источник: указания Автора
   2026-12-19. Пересмотр: после пилотных тестов TUI.
 
+`D-31` ПРИНЯТО 2026-12-19. Wine-дым Windows-сборки отключён по умолчанию:
+`make check` и обычный `go test ./...` работают только над Linux-версией;
+`TestWindowsWineSmoke` делает SKIP без явного `WE_WINE_SMOKE=1`, а сам дым
+запускается только отдельной целью `make wine-smoke` (и опциональной
+`make windows-check`). Кросс-сборка `make build-windows` остаётся отдельной
+опциональной целью. Контекст: указание Автора 2026-12-19 («запуск wine
+отключим; тест на дым запускается только особой командой (цель make); по
+умолчанию работаем только над linux версией»). Последствия: `Makefile`,
+`cmd/we/wine_smoke_test.go`, `scripts/wine-smoke.sh`, README/SPEC-R/M.
+Источник: указание Автора 2026-12-19.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

@@ -18,6 +18,9 @@ func TestWindowsWineSmoke(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("wine smoke runs only on Linux hosts")
 	}
+	if os.Getenv("WE_WINE_SMOKE") != "1" {
+		t.Skip("wine smoke disabled by default; run make wine-smoke or set WE_WINE_SMOKE=1")
+	}
 	wine := ""
 	for _, name := range []string{"wine", "wine64"} {
 		if p, err := exec.LookPath(name); err == nil {

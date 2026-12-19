@@ -2,6 +2,7 @@
 пока не появится развилка или вопрос к человеку.
 
 Прочитай AGENTS.md, PLAN.md, TODO.md, agents/chat.log, doc/SPEC/SPEC.md.
+
 Бери следующий незавершённый пункт плана и доводи его до конца:
 код, тесты, go build, gofmt, go vet, обнови AGENT-LOG.md.
 

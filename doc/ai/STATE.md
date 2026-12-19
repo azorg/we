@@ -199,6 +199,9 @@
 - TUI-очереди steering/follow-up + dequeue + `/search` (план 0016);
   keybindings/hotkeys обновлены; тесты PASS.
 
+- Wine-дым отключён по умолчанию (`D-31`): `make check`/`go test`
+  только Linux; дым — явная цель `make wine-smoke`/`WE_WINE_SMOKE=1`.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

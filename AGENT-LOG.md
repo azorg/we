@@ -4,6 +4,15 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Wine-дым отключён по умолчанию (`D-31`): `make check`/`go test ./...`
+  работают только над Linux; `TestWindowsWineSmoke` делает SKIP без
+  `WE_WINE_SMOKE=1`; дым — только явной целью `make wine-smoke`
+  (`make windows-check` — опционально), `make build-windows` остаётся
+  отдельной целью. Обновлены Makefile, тест, README/SPEC-R/M, manual,
+  DECISIONS; `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - TUI-очереди и поиск (WE-0020, план 0016): `Enter` во время работы —
   steering, `Alt+Enter` — follow-up, `Alt+Up` — вернуть очередь в
   редактор, `Esc` — прервать и вернуть очередь; действия

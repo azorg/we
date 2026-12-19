@@ -51,7 +51,7 @@ mission is to feed generalized lessons and improvements back into
 - **python3** — auxiliary checks and document generation;
 - optional: `pandoc`/`libreoffice`/`weasyprint` — release PDF/ODT;
   `bwrap` (bubblewrap) — Linux shell-command OS sandbox;
-  `wine` — Windows build smoke tests (SKIP when wine is absent);
+  `wine` — Windows build smoke tests only via explicit target `make wine-smoke` (not run by default);
   `golangci-lint` — linter (required in CI).
 - Windows: cross-build (`make build-windows`), smoke `make wine-smoke` when
   wine is installed; macOS is planned only, not a target.

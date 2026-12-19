@@ -1,0 +1,253 @@
+// File: "ext.go"
+
+package ext
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+
+	yaml "github.com/goccy/go-yaml"
+)
+
+var (
+	nameRe   = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]*$`)
+	semverRe = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(?:[-+][0-9A-Za-z.-]+)?$`)
+)
+
+// Runtimes lists supported extension runtimes.
+func Runtimes() []string {
+	return []string{"prompt", "skill", "lua", "go", "python", "mcp"}
+}
+
+// ManifestPath returns the manifest path in dir (YAML default, JSON second).
+func ManifestPath(dir string) string {
+	for _, name := range []string{"manifest.yaml", "manifest.yml", "manifest.json"} {
+		p := filepath.Join(dir, name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	return filepath.Join(dir, "manifest.yaml")
+}
+
+// LoadManifest reads a manifest.yaml|json file.
+func LoadManifest(path string) (Manifest, error) {
+	var m Manifest
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return m, fmt.Errorf("ext: read manifest: %w", err)
+	}
+	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		if err := json.Unmarshal(data, &m); err != nil {
+			return m, fmt.Errorf("ext: decode manifest: %w", err)
+		}
+	} else {
+		if err := yaml.Unmarshal(data, &m); err != nil {
+			return m, fmt.Errorf("ext: decode manifest: %w", err)
+		}
+	}
+	return m, nil
+}
+
+// DescriptionText returns a readable description (string or {ru,en}).
+func DescriptionText(d any) string {
+	switch v := d.(type) {
+	case string:
+		return strings.TrimSpace(v)
+	case map[string]any:
+		for _, k := range []string{"en", "ru"} {
+			if s, ok := v[k].(string); ok && strings.TrimSpace(s) != "" {
+				return strings.TrimSpace(s)
+			}
+		}
+	case map[string]string:
+		for _, k := range []string{"en", "ru"} {
+			if s := strings.TrimSpace(v[k]); s != "" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+// Validate checks manifest fields and permission safety (deny-by-default).
+func Validate(m Manifest) []Diagnostic {
+	var ds []Diagnostic
+	if !nameRe.MatchString(m.Name) {
+		ds = append(ds, Diagnostic{Field: "name", Message: "name must match [a-z0-9][a-z0-9._-]*"})
+	}
+	if !semverRe.MatchString(m.Version) {
+		ds = append(ds, Diagnostic{Field: "version", Message: "version must be SemVer (X.Y.Z)"})
+	}
+	if strings.TrimSpace(m.APIVersion) != "1" {
+		ds = append(ds, Diagnostic{Field: "api_version", Message: `api_version must be "1"`})
+	}
+	rt := strings.ToLower(strings.TrimSpace(m.Runtime))
+	known := false
+	for _, r := range Runtimes() {
+		if r == rt {
+			known = true
+		}
+	}
+	if !known {
+		ds = append(ds, Diagnostic{Field: "runtime", Message: "runtime must be prompt|skill|lua|go|python|mcp"})
+	}
+	if DescriptionText(m.Description) == "" {
+		ds = append(ds, Diagnostic{Field: "description", Message: "description is required (string or {ru,en})"})
+	}
+	for k, v := range m.Permissions {
+		if isWildcard(v) {
+			if k == "net" || k == "exec" || k == "secrets" || k == "fs" {
+				ds = append(ds, Diagnostic{Field: "permissions." + k, Message: "wildcard '*' permissions are forbidden; list explicit values"})
+			}
+		}
+	}
+	return ds
+}
+
+func isWildcard(v any) bool {
+	switch x := v.(type) {
+	case string:
+		return strings.TrimSpace(x) == "*"
+	case []any:
+		for _, item := range x {
+			if isWildcard(item) {
+				return true
+			}
+		}
+	case []string:
+		for _, item := range x {
+			if strings.TrimSpace(item) == "*" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Lint validates the manifest and entry file in dir.
+func Lint(dir string) (Manifest, []Diagnostic, error) {
+	path := ManifestPath(dir)
+	if _, err := os.Stat(path); err != nil {
+		return Manifest{}, nil, fmt.Errorf("ext: manifest not found in %s", dir)
+	}
+	m, err := LoadManifest(path)
+	if err != nil {
+		return Manifest{}, nil, err
+	}
+	ds := Validate(m)
+	if strings.TrimSpace(m.Entry) != "" {
+		entry := filepath.Join(dir, filepath.FromSlash(m.Entry))
+		if info, err := os.Stat(entry); err != nil || info.IsDir() {
+			ds = append(ds, Diagnostic{Field: "entry", Message: "entry file not found: " + m.Entry})
+		}
+	} else if rt := strings.ToLower(m.Runtime); rt != "" {
+		ds = append(ds, Diagnostic{Field: "entry", Message: "entry is required for runtime " + rt})
+	}
+	return m, ds, nil
+}
+
+// New scaffolds a new extension directory with manifest, entry and README.
+func New(baseDir, name, runtime string) (string, error) {
+	runtime = strings.ToLower(strings.TrimSpace(runtime))
+	if runtime == "" {
+		runtime = "prompt"
+	}
+	if !nameRe.MatchString(name) {
+		return "", errors.New("ext: invalid extension name (use lowercase letters, digits, . _ -)")
+	}
+	dir := filepath.Join(baseDir, name)
+	if _, err := os.Stat(dir); err == nil {
+		return "", fmt.Errorf("ext: directory already exists: %s", dir)
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	entry := "prompt.md"
+	switch runtime {
+	case "prompt":
+		entry = "prompt.md"
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("# "+name+" prompt\n\nDescribe the prompt template or instructions for we.\n"), 0o644)
+		_ = os.MkdirAll(filepath.Join(dir, "prompts"), 0o755)
+		_ = os.WriteFile(filepath.Join(dir, "prompts", "example.md"), []byte("Example prompt template for /example.\n"), 0o644)
+	case "skill":
+		entry = "SKILL.md"
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("---\nname: "+name+"\ndescription: "+name+" skill\n---\n\nInstructions for the skill.\n"), 0o644)
+	case "lua":
+		entry = "main.lua"
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("-- we Lua extension stub\nlocal we = ...\nreturn { name = \""+name+"\" }\n"), 0o644)
+	case "go":
+		entry = "main.go"
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("package main\n\nimport \"fmt\"\n\nfunc main() { fmt.Println(`{\"jsonrpc\":\"2.0\",\"result\":{}}`) }\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+name+"\n\ngo 1.27\n"), 0o644)
+	case "python":
+		entry = "main.py"
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("#!/usr/bin/env python3\n\"\"\"we Python extension stub.\"\"\"\n"), 0o644)
+	case "mcp":
+		entry = "mcp.yaml"
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("servers: {}\n"), 0o644)
+	default:
+		_ = os.RemoveAll(dir)
+		return "", fmt.Errorf("ext: unsupported runtime %q (supported: %s)", runtime, strings.Join(Runtimes(), ", "))
+	}
+	manifest := fmt.Sprintf("name: %s\nversion: 0.1.0\napi_version: \"1\"\nruntime: %s\ndescription:\n  en: %s extension\n  ru: расширение %s\nentry: %s\npermissions: {}\nprovides: {}\n", name, runtime, name, name, entry)
+	if err := os.WriteFile(filepath.Join(dir, "manifest.yaml"), []byte(manifest), 0o644); err != nil {
+		return "", err
+	}
+	_ = os.WriteFile(filepath.Join(dir, "README.md"), []byte("# "+name+"\n\nRuntime: "+runtime+". Security: permissions are deny-by-default (explicit fs/net/exec/secrets only).\n"), 0o644)
+	return dir, nil
+}
+
+// List discovers extensions in roots (directories containing manifest.yaml/json).
+func List(roots ...string) []Info {
+	var out []Info
+	seen := map[string]bool{}
+	for _, root := range roots {
+		if strings.TrimSpace(root) == "" {
+			continue
+		}
+		entries, err := os.ReadDir(root)
+		if err != nil {
+			continue
+		}
+		for _, e := range entries {
+			if !e.IsDir() {
+				continue
+			}
+			dir := filepath.Join(root, e.Name())
+			if seen[dir] {
+				continue
+			}
+			mp := ManifestPath(dir)
+			if _, err := os.Stat(mp); err != nil {
+				continue
+			}
+			seen[dir] = true
+			m, ds, err := Lint(dir)
+			info := Info{Path: dir, Entry: m.Entry}
+			if err != nil {
+				info.Name = e.Name()
+				info.ErrorText = err.Error()
+			} else {
+				info.Name = m.Name
+				info.Version = m.Version
+				info.Runtime = m.Runtime
+				info.Valid = len(ds) == 0
+				if len(ds) > 0 {
+					info.ErrorText = ds[0].Message
+				}
+			}
+			out = append(out, info)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out
+}
+
+// EOF: "ext.go"

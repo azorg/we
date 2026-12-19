@@ -15,7 +15,7 @@
 | make | цели/гейты | обязателен |
 | git | версии/ветки/хуки | обязателен |
 | bash | скрипты/гейты (Linux; Windows — WSL/Git Bash) | обязателен |
-| wine | дымовые тесты Windows-сборки (`make wine-smoke`); нет wine — SKIP | опционален |
+| wine | дымовые тесты Windows-сборки ТОЛЬКО явной целью `make wine-smoke` (по умолчанию выключены; нет wine — SKIP); `make check`/`go test` wine не запускают | опционален |
 | python3 | вспомогательные проверки/локализация/pdf | для гейтов/доков |
 | gofmt/go vet/test/race | качество Go | обязателен |
 | golangci-lint | линтер (если установлен/CI) | обязателен в CI |
