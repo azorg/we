@@ -41,6 +41,8 @@ var keyActions = []string{
 	"app.clear",
 	"app.exit",
 	"app.thinking.cycle",
+	"app.message.followUp",
+	"app.message.dequeue",
 }
 
 var keyActionDesc = map[string]string{
@@ -70,6 +72,8 @@ var keyActionDesc = map[string]string{
 	"app.clear":                     "ctrl+c: clear editor, then exit",
 	"app.exit":                      "ctrl+d: exit when editor empty",
 	"app.thinking.cycle":            "cycle thinking level",
+	"app.message.followUp":          "queue follow-up message (alt+enter)",
+	"app.message.dequeue":           "return queued messages to editor (alt+up)",
 }
 
 var defaultKeybindings = map[string][]string{
@@ -99,6 +103,8 @@ var defaultKeybindings = map[string][]string{
 	"app.clear":                     {"ctrl+c"},
 	"app.exit":                      {"ctrl+d"},
 	"app.thinking.cycle":            {"shift+tab"},
+	"app.message.followUp":          {"alt+enter"},
+	"app.message.dequeue":           {"alt+up"},
 }
 
 // Keybindings maps action ids to key combinations.

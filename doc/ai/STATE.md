@@ -196,6 +196,9 @@
 - Паритет (`WE-0002`, план 0015): `doc/ai/quality/PARITY.tsv` (38 строк)
   и `make parity` в `make check`; дифференциальные живые прогоны — далее.
 
+- TUI-очереди steering/follow-up + dequeue + `/search` (план 0016);
+  keybindings/hotkeys обновлены; тесты PASS.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

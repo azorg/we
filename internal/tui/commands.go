@@ -48,7 +48,7 @@ func (s *session) helpText() string {
 		"  Privacy:         /redaction [status|preview TEXT|on|off]",
 		"  Sessions:        /new, /session, /name [name], /resume [id], /fork, /clone, /export [path], /import <path>",
 		"  Context:         /compact (planned), /tree, /reload, /trust, /mcp, /login, /logout, /copy, /changelog",
-		"  General:         /help, /hotkeys, /quit",
+		"  General:         /help, /hotkeys, /search <text>, /quit",
 		"",
 		"Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort, Ctrl+C=clear/exit, Ctrl+D=delete/exit,",
 		"  arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word, Ctrl+U/K=delete line, Ctrl+Y=yank,",
@@ -80,6 +80,8 @@ func (s *session) hotkeysText() string {
 		"  app.exit                      ctrl+d (empty editor)",
 		"  app.model.select              /model (Ctrl+L planned)",
 		"  app.thinking.cycle            shift+tab",
+		"  app.message.followUp          alt+enter (queue follow-up)",
+		"  app.message.dequeue           alt+up (return queued to editor)",
 	}, "\n")
 }
 
@@ -355,6 +357,24 @@ func (s *session) treeText() string {
 		lines = append(lines, fmt.Sprintf("  %2d %-9s %s", i+1, m.Role, preview))
 	}
 	lines = append(lines, "we "+version.BuildInfo())
+	return strings.Join(lines, "\n")
+}
+
+func (s *session) handleSearch(args []string) string {
+	q := strings.ToLower(strings.TrimSpace(strings.Join(args, " ")))
+	if q == "" {
+		return "usage: /search <text>"
+	}
+	var lines []string
+	for i, l := range s.transcript {
+		if strings.Contains(strings.ToLower(l), q) {
+			lines = append(lines, fmt.Sprintf("%d: %s", i+1, l))
+		}
+	}
+	if len(lines) == 0 {
+		return "search: no matches"
+	}
+	lines = append([]string{fmt.Sprintf("search matches (%d):", len(lines))}, lines...)
 	return strings.Join(lines, "\n")
 }
 

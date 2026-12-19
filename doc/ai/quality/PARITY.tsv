@@ -26,8 +26,8 @@ P-024	Plugins/extension runtimes	TS in-process	plugins	Rust/plugin bundles	Lua/G
 P-025	TUI layout/theme	header/transcript/editor/footer, themes	full TUI	ratatui TUI, themes/colors	TUI raw/line, markdown/diff, footer 2 lines, 13 themes + user YAML	match	D-15/16/27; visual comparison/PTY next
 P-026	TUI editor keys	arrows/history/words/multiline	editor	editor	arrows/Home/End/Ctrl words/history/multiline/Tab complete	match	D-27/keybindings.yaml; menu editing
 P-027	TUI hotkeys menu & mouse	/settings keybindings	mouse/settings	settings/mouse	/settings Keybindings + mouse SGR wheel/click	match	D-27 implemented
-P-028	TUI message queue	steering/follow-up/Alt+Up	queue	queue	async Enter queue while busy; follow-up/Alt+Up planned	planned	SPEC-T §5.1; base queue implemented
-P-029	TUI search/tree/overlays	Ctrl+Shift+F, /tree	tree/overlays	search/tree	linear /tree text; search/visual tree planned	planned	SPEC-T
+P-028	TUI message queue	steering/follow-up/Alt+Up	queue	queue	steering/follow-up queues, Alt+Enter, Alt+Up dequeue, Esc returns queue	match	SPEC-T §5.1; implemented
+P-029	TUI search/tree/overlays	Ctrl+Shift+F, /tree	tree/overlays	search/tree	/search text matches; /tree text; visual tree/overlays planned	planned	SPEC-T; text search implemented
 P-030	Streaming	streaming	streaming	streaming	non-streaming adapters; async activity status	planned	REQ-LLM-001 streaming next
 P-031	Doctor/diagnostics	--version	doctor	doctor/doctor	--version, we doctor --json/probes	match	AC-OBS-01; secrets never printed
 P-032	Auth/env/credentials	auth.json	auth store	secret store	we auth + auth.yaml 0600 + env	match	REQ-LLM-011/D-20

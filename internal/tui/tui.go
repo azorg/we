@@ -68,6 +68,7 @@ type session struct {
 	execCancel       context.CancelFunc
 	pendingApproval  *approvalCall
 	queued           []string
+	followUps        []string
 	picker           string
 	pickerItems      []string
 	pickerIdx        int
@@ -222,6 +223,8 @@ func (s *session) handleCommand(line string) string {
 		return s.handleResume(args)
 	case "/copy":
 		return s.handleCopy()
+	case "/search":
+		return s.handleSearch(args)
 	case "/tree":
 		return s.treeText()
 	case "/compact":
@@ -465,8 +468,7 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	if s.rawMode && s.approvalCh != nil {
 		if s.busy {
-			s.queued = append(s.queued, line)
-			s.say("queued: " + line)
+			s.queueInput(line, false)
 			return
 		}
 		s.startExec(ctx, line)
@@ -522,8 +524,53 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	if len(s.queued) > 0 {
 		next := s.queued[0]
 		s.queued = s.queued[1:]
+		s.say("steering: " + next)
+		s.startExec(ctx, next)
+	} else if len(s.followUps) > 0 {
+		next := s.followUps[0]
+		s.followUps = s.followUps[1:]
+		s.say("follow-up: " + next)
 		s.startExec(ctx, next)
 	}
+}
+
+func (s *session) queueInput(line string, followUp bool) {
+	line = strings.TrimSpace(line)
+	if line == "" {
+		return
+	}
+	if followUp {
+		s.followUps = append(s.followUps, line)
+		s.say("queued follow-up: " + line)
+		return
+	}
+	s.queued = append(s.queued, line)
+	s.say("queued steering: " + line)
+}
+
+func (s *session) dequeueToEditor() string {
+	n := 0
+	var parts []string
+	if len(s.editBuffer) > 0 {
+		parts = append(parts, string(s.editBuffer))
+	}
+	for _, q := range s.queued {
+		parts = append(parts, q)
+		n++
+	}
+	for _, q := range s.followUps {
+		parts = append(parts, q)
+		n++
+	}
+	if n == 0 {
+		return "queue: empty"
+	}
+	s.queued = nil
+	s.followUps = nil
+	text := strings.Join(parts, "\n")
+	s.editBuffer = []rune(text)
+	s.cursor = len(s.editBuffer)
+	return fmt.Sprintf("returned %d queued message(s) to editor", n)
 }
 
 func (s *session) applyExecResult(ctx context.Context, res core.Result) {

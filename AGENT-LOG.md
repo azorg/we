@@ -4,6 +4,15 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- TUI-очереди и поиск (WE-0020, план 0016): `Enter` во время работы —
+  steering, `Alt+Enter` — follow-up, `Alt+Up` — вернуть очередь в
+  редактор, `Esc` — прервать и вернуть очередь; действия
+  `app.message.followUp/dequeue` в keybindings/`/hotkeys`; `/search
+  <text>` по транскрипту. Тест `TestQueueAndSearch`; PARITY P-028 -> match;
+  `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Паритет (`WE-0002`, план 0015): добавлена матрица
   `doc/ai/quality/PARITY.tsv` (38 строк, статусы match/planned/accepted/
   out-of-scope, причины для незакрытых) и гейт `scripts/parity-check.sh`

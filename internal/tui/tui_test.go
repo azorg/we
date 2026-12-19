@@ -372,6 +372,29 @@ func TestLineModeMarkdownRender(t *testing.T) {
 	}
 }
 
+func TestQueueAndSearch(t *testing.T) {
+	s := &session{busy: true, mode: core.PermissionChat}
+	s.queueInput("steer me", false)
+	s.queueInput("follow me", true)
+	if len(s.queued) != 1 || len(s.followUps) != 1 {
+		t.Fatalf("queues = %v / %v", s.queued, s.followUps)
+	}
+	out := s.dequeueToEditor()
+	if !strings.Contains(out, "2 queued") || len(s.queued) != 0 || len(s.followUps) != 0 {
+		t.Errorf("dequeue = %q queues=%v/%v", out, s.queued, s.followUps)
+	}
+	if !strings.Contains(string(s.editBuffer), "steer me") || !strings.Contains(string(s.editBuffer), "follow me") {
+		t.Errorf("editor after dequeue = %q", string(s.editBuffer))
+	}
+	s.transcript = []string{"> hello", "world response", "error: demo"}
+	if got := s.handleSearch([]string{"WORLD"}); !strings.Contains(got, "2: world response") {
+		t.Errorf("search = %q", got)
+	}
+	if got := s.handleSearch([]string{"missing"}); !strings.Contains(got, "no matches") {
+		t.Errorf("search missing = %q", got)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

@@ -19,7 +19,7 @@ var slashCommands = []string{
 	"/help", "/hotkeys", "/settings", "/model", "/thinking", "/scoped-models",
 	"/login", "/logout", "/new", "/resume", "/name", "/session", "/tree",
 	"/fork", "/clone", "/compact", "/import", "/copy", "/export", "/trust",
-	"/mcp", "/reload", "/changelog", "/theme", "/permissions", "/redaction",
+	"/mcp", "/reload", "/changelog", "/theme", "/permissions", "/redaction", "/search",
 	"/mode", "/full-access", "/quit",
 }
 
@@ -482,6 +482,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			if s.execCancel != nil {
 				s.execCancel()
 			}
+			if len(s.queued) > 0 || len(s.followUps) > 0 {
+				s.say(s.dequeueToEditor())
+			}
 			s.say("aborting...")
 			return
 		}
@@ -510,6 +513,25 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "app.thinking.cycle":
 		s.thinking = s.cycleThinking(1)
 		s.say("thinking: " + s.thinking)
+	case "app.message.followUp":
+		line := string(s.editBuffer)
+		s.editBuffer = nil
+		s.cursor = 0
+		if strings.TrimSpace(line) == "" {
+			return
+		}
+		if s.busy {
+			s.queueInput(line, true)
+		} else {
+			s.recordHistory(line)
+			if s.rawMode && s.approvalCh != nil {
+				s.startExec(ctx, line)
+			} else {
+				s.submit(ctx, line)
+			}
+		}
+	case "app.message.dequeue":
+		s.say(s.dequeueToEditor())
 	default:
 		switch key {
 		case "delete":
@@ -617,6 +639,14 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 		key = "shift+up"
 	case "1;2B":
 		key = "shift+down"
+	case "1;3A", "1;4A":
+		key = "alt+up"
+	case "1;3B", "1;4B":
+		key = "alt+down"
+	case "13;2u", "27;2;13~":
+		key = "shift+enter"
+	case "13;3u", "27;3;13~":
+		key = "alt+enter"
 	case "2~":
 		key = "insert"
 	}
