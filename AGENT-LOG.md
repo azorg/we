@@ -4,6 +4,16 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Паритет (`WE-0002`, план 0015): добавлена матрица
+  `doc/ai/quality/PARITY.tsv` (38 строк, статусы match/planned/accepted/
+  out-of-scope, причины для незакрытых) и гейт `scripts/parity-check.sh`
+  (`make parity`, self-test, в `make check`); обновлены SPEC-C/Q, реестр
+  планов (восстановлены строки 0009–0015). `make parity` PASS
+  (match=27 planned=11), `make check` PASS; коммит локальный/запушен по
+  указанию Автора.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Реализована конфигурация MCP (`pkg/mcp`, план 0014, WE-0019):
   `~/.we/mcp.yaml` + `.we/mcp.yaml` (JSON `mcp.json` второй/legacy),
   project overlay, `Validate/Merge/Effective`; CLI `we mcp

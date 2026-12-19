@@ -193,6 +193,9 @@
   `we mcp list|add|remove|enable|disable|expose|login|logout`; транспорт/
   OAuth — далее.
 
+- Паритет (`WE-0002`, план 0015): `doc/ai/quality/PARITY.tsv` (38 строк)
+  и `make parity` в `make check`; дифференциальные живые прогоны — далее.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

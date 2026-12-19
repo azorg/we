@@ -10,6 +10,13 @@
 | 0006 | `0006.plan-tui-first-slice.md` | Первый вертикальный срез TUI (WE-0007) | ВЫПОЛНЕНО (срез) | 2026-12-19 |
 | 0007 | `0007.plan-yaml-default-configs.md` | YAML по умолчанию для всех файлов конфигурации (WE-0012) | ВЫПОЛНЕНО | 2026-12-19 |
 | 0008 | `0008.plan-config-management-tui.md` | Управление конфигурацией CLI/TUI, go doc комментарии и темы (WE-0013) | В РАБОТЕ (срез) | 2026-12-19 |
+| 0009 | `0009.plan-session-doctor.md` | Сессии (`we session`) и диагностика (`we doctor`) (WE-0014) | ВЫПОЛНЕНО | 2026-12-19 |
+| 0010 | `0010.plan-os-sandbox.md` | ОС-песочница Linux bubblewrap для shell (WE-0015) | ВЫПОЛНЕНО | 2026-12-19 |
+| 0011 | `0011.plan-platform-windows.md` | Платформы: Linux/Windows(Wine smoke)/macOS(планы) (WE-0016) | ВЫПОЛНЕНО | 2026-12-19 |
+| 0012 | `0012.plan-tui-parity-models-split.md` | Паритет TUI (ключи/меню/сессии/mouse) и models.yaml (WE-0017) | ВЫПОЛНЕНО (срез) | 2026-12-19 |
+| 0013 | `0013.plan-pkg-markdown-diff.md` | Публичные пакеты markdown/diff и рендер в TUI (WE-0018) | ВЫПОЛНЕНО | 2026-12-19 |
+| 0014 | `0014.plan-mcp-config.md` | Пакет pkg/mcp и CLI we mcp (WE-0019) | ВЫПОЛНЕНО (конфиг) | 2026-12-19 |
+| 0015 | `0015.plan-parity-matrix-gate.md` | Матрица и гейт паритета make parity (WE-0002) | ВЫПОЛНЕНО (начальный) | 2026-12-19 |
 
 Правила: один план — один файл `NNNN.plan-<тема>.md`, находки —
 `NNNN.findings.md`; `NNNN` не переиспользуется; нормативные требования —

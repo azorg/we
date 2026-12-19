@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check
+        confdocs confdocs-check parity
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check go-check windows-check idea-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check parity go-check windows-check idea-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -50,6 +50,9 @@ confdocs: ## regenerate YAML comments from Go doc comments
 
 confdocs-check: ## verify YAML comment docs match Go doc comments
 	@$(GO) run ./tools/confdocs -check -out internal/config/docs_gen.go
+
+parity: ## parity matrix gate (AC-COMPAT-001: classified rows, no open items)
+	@bash scripts/parity-check.sh --root .
 
 go-check: ## Go checks (activate when .go files appear)
 	@if [ -n "$(GO_FILES)" ]; then \

@@ -176,7 +176,10 @@
 
 Каждый пункт матрицы имеет пометку «берём/отложено/не берём» в
 исследовании 0001 §4–7 и `SPEC-I`; `AC-COMPAT-001` — 0 необъяснённых
-расхождений.
+расхождений. Машинная матрица — `doc/ai/quality/PARITY.tsv` (статусы
+`match|planned|accepted|out-of-scope`, `planned`/`accepted`/`out-of-scope`
+обязаны иметь причину/ссылку; `open` запрещён), проверка — `make parity`
+(`scripts/parity-check.sh`, входит в `make check`).
 
 ## 6. Расширения и их доменные правила
 
