@@ -4,6 +4,15 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- TUI-мастер провайдера/модели (WE-0027, план 0023): `/wizard` и
+  `/settings` → 9, шаги provider/api/base-url/model/name/api-key/save,
+  credential маскируется в raw и сохраняется через `config.Service` в
+  `auth.yaml` (в выводе/конфиге ключа нет), после сохранения reload
+  «на лету». Тест `TestLineModeProviderWizard`; WE-0008 закрыт базово;
+  `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Компакция контекста (WE-0026, план 0022): `pkg/compaction` (детерминированный
   summary + хвост, защита tool_result, инструкции), TUI `/compact
   [instructions]` с сохранением полного JSONL-архива 0600 и обновлением

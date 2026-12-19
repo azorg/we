@@ -483,6 +483,39 @@ func TestCompactCommandArchives(t *testing.T) {
 	}
 }
 
+func TestLineModeProviderWizard(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	var out bytes.Buffer
+	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\nwizard-secret\nY\n/quit\n"
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
+		ModelRef: "m", Mode: core.PermissionChat,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	if !strings.Contains(text, "wizard saved: provider=local api=ollama model=llama3.1") {
+		t.Errorf("wizard output = %q", text)
+	}
+	if strings.Contains(text, "wizard-secret") {
+		t.Errorf("wizard leaked API key in output: %q", text)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load config: %v", err)
+	}
+	if cfg.DefaultModel != "local/llama3.1" || cfg.Providers["local"].API != "ollama" {
+		t.Errorf("config after wizard = %+v", cfg)
+	}
+	key, err := config.LoadAPIKey(agentDir, "local")
+	if err != nil || key != "wizard-secret" {
+		t.Errorf("stored key = %q err=%v", key, err)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

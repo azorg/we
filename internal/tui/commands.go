@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/azorg/we/internal/config"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
 	"github.com/azorg/we/version"
@@ -44,7 +45,7 @@ func (s *session) sessionShort() string {
 func (s *session) helpText() string {
 	return strings.Join([]string{
 		"Commands:",
-		"  Models/settings: /model [ref|list], /thinking [level], /scoped-models, /settings, /theme, /hotkeys",
+		"  Models/settings: /model [ref|list], /thinking [level], /scoped-models, /settings, /wizard, /theme, /hotkeys",
 		"  Permissions:     /permissions [list|allow|deny|revoke|reset|mode], /mode, /full-access",
 		"  Privacy:         /redaction [status|preview TEXT|on|off]",
 		"  Sessions:        /new, /session, /name [name], /resume [id], /fork, /clone, /export [path], /import <path>",
@@ -437,6 +438,89 @@ func (s *session) handleCompact(args []string) string {
 		return fmt.Sprintf("compacted: removed=%d kept=%d archived=%s", res.Removed, res.Kept, archive)
 	}
 	return fmt.Sprintf("compacted: removed=%d kept=%d (no session archive configured)", res.Removed, res.Kept)
+}
+
+const wizardKeyStep = 5
+
+type wizardStep struct {
+	key      string
+	prompt   string
+	def      string
+	required bool
+}
+
+var wizardSteps = []wizardStep{
+	{"provider", "Provider name [local]:", "local", true},
+	{"api", "API type: anthropic-messages|openai-completions|google-generative-ai|ollama [ollama]:", "ollama", true},
+	{"base-url", "Base URL [http://localhost:11434]:", "http://localhost:11434", true},
+	{"model", "Model id (e.g. llama3.1):", "", true},
+	{"name", "Model name (optional):", "", false},
+	{"api-key", "API key (optional; masked, saved to auth.yaml; empty=skip):", "", false},
+	{"save", "Save provider/model and set default? [Y/n]:", "Y", false},
+}
+
+func (s *session) startWizard() string {
+	s.wizard = true
+	s.wizardStep = 0
+	s.wizardData = map[string]string{}
+	s.menu = false
+	return wizardSteps[0].prompt
+}
+
+func (s *session) handleWizardInput(line string) string {
+	if s.wizardStep < 0 || s.wizardStep >= len(wizardSteps) {
+		s.wizard = false
+		return ""
+	}
+	step := wizardSteps[s.wizardStep]
+	if strings.EqualFold(strings.TrimSpace(line), "cancel") || strings.TrimSpace(line) == "/cancel" {
+		s.wizard = false
+		return "wizard cancelled"
+	}
+	val := strings.TrimSpace(line)
+	if val == "" {
+		val = step.def
+	}
+	if step.required && val == "" {
+		return "error: value is required\n" + step.prompt
+	}
+	s.wizardData[step.key] = val
+	s.wizardStep++
+	if s.wizardStep < len(wizardSteps) {
+		return wizardSteps[s.wizardStep].prompt
+	}
+	s.wizard = false
+	save := strings.ToLower(s.wizardData["save"])
+	if save == "n" || save == "no" {
+		return "wizard cancelled"
+	}
+	svc := &config.Service{Dir: config.DefaultDir()}
+	opts := config.WizardOptions{
+		Provider:   s.wizardData["provider"],
+		API:        s.wizardData["api"],
+		BaseURL:    s.wizardData["base-url"],
+		Model:      s.wizardData["model"],
+		Name:       s.wizardData["name"],
+		SetDefault: true,
+		APIKey:     s.wizardData["api-key"],
+	}
+	if _, err := svc.Wizard(opts); err != nil {
+		return "error: wizard: " + err.Error()
+	}
+	// Security: never include the API key in output; reload config live.
+	out := s.reloadConfig()
+	if s.CfgDefault() != "" {
+		s.modelRef = s.CfgDefault()
+	}
+	return fmt.Sprintf("wizard saved: provider=%s api=%s model=%s default=%s\n%s",
+		opts.Provider, opts.API, opts.Model, s.modelRef, out)
+}
+
+func (s *session) CfgDefault() string {
+	if cfg, err := config.Load(""); err == nil {
+		return cfg.DefaultModel
+	}
+	return ""
 }
 
 // EOF: "commands.go"

@@ -5,7 +5,7 @@ P-003	JSON/RPC output modes	--mode json/rpc	run --format json	exec --output-form
 P-004	@files and stdin input	@path, stdin	@path, stdin	@path, stdin	@path completion in TUI; stdin in wizard	match	CLI run @files planned; TUI @ completion present
 P-005	Help: short and full	-h/--help	--help	-h/--help	-h/--h short, -help/--help/help full EN, man RU+EN	match	D-22/REQ-CLI-005 implemented
 P-006	Config files default	yaml/json	yaml/json	config.toml	config.yaml + models.yaml (JSON second)	match	D-26/D-30 split; JSON legacy supported
-P-007	Config management CLI+TUI	/settings, JSON	opencode.jsonc, /connect	config/settings	we config get/set/unset/theme/provider/model/wizard, TUI /settings	match	one config.Service; full menu expansion planned
+P-007	Config management CLI+TUI	/settings, JSON	opencode.jsonc, /connect	config/settings	we config get/set/unset/theme/provider/model/wizard, TUI /settings + /wizard live reload	match	one config.Service; full menu expansion planned
 P-008	Config comments from go doc	no	no	comments in config.example	confdoc generation + comments preserved	match	D-27/REQ-CFG-010, make confdocs-check
 P-009	Providers/APIs	pi-ai multi-provider	multi-provider	50+ providers	anthropic-messages, openai-completions, google-generative-ai, ollama	match	4 API adapters, unlimited providers/models config
 P-010	Models selector	TUI selector	/model	TUI/model selector	/model interactive picker + CLI we models	match	arrows/j-k/Enter/Esc and numbered line mode

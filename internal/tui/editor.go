@@ -19,7 +19,7 @@ var slashCommands = []string{
 	"/help", "/hotkeys", "/settings", "/model", "/thinking", "/scoped-models",
 	"/login", "/logout", "/new", "/resume", "/name", "/session", "/tree",
 	"/fork", "/clone", "/compact", "/import", "/copy", "/export", "/trust",
-	"/mcp", "/reload", "/changelog", "/theme", "/permissions", "/redaction", "/search",
+	"/mcp", "/reload", "/changelog", "/theme", "/permissions", "/redaction", "/search", "/wizard",
 	"/mode", "/full-access", "/quit",
 }
 

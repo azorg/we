@@ -75,6 +75,9 @@ type session struct {
 	picker           string
 	pickerItems      []string
 	pickerIdx        int
+	wizard           bool
+	wizardStep       int
+	wizardData       map[string]string
 }
 
 type approvalCall struct {
@@ -273,6 +276,8 @@ func (s *session) handleCommand(line string) string {
 		s.menu = true
 		s.menuStage = ""
 		return s.settingsMenuText()
+	case "/wizard":
+		return s.startWizard()
 	default:
 		return fmt.Sprintf("unknown command %q (try /help)", cmd)
 	}
@@ -446,6 +451,12 @@ func enabledWord(v bool) string {
 func (s *session) submit(ctx context.Context, line string) {
 	line = strings.TrimSpace(line)
 	if line == "" {
+		return
+	}
+	if s.wizard {
+		if out := s.handleWizardInput(line); out != "" {
+			s.say(out)
+		}
 		return
 	}
 	if s.picker != "" {
@@ -721,6 +732,7 @@ func (s *session) settingsMenuText() string {
 		"  6  Reload configuration from disk",
 		"  7  Keybindings      hotkeys/menu editor",
 		"  8  Mouse capture    [" + enabledWord(s.mouse) + "] click/wheel in TUI",
+		"  9  Provider wizard  add provider/model and credential (no echo in raw mode)",
 		"  0  Back",
 	}, "\n")
 }
@@ -797,6 +809,9 @@ func (s *session) handleMenu(line string) string {
 	case "7":
 		s.menuStage = "keys"
 		return s.keybindingsMenuText()
+	case "9":
+		s.menu = false
+		return s.startWizard()
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -999,6 +1014,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if s.pendingApproval != nil {
 		label := fmt.Sprintf("approval: %s %q  [o]nce [s]ession [p]roject [g]lobal [d]eny", s.pendingApproval.req.Tool, s.pendingApproval.req.Resource)
 		input = []rune(label)
+		s.cursor = len(input)
+	}
+	if s.wizard && s.wizardStep == wizardKeyStep {
+		masked := strings.Repeat("*", len([]rune(string(input))))
+		input = []rune(masked)
 		s.cursor = len(input)
 	}
 	inputRunes := []rune(string(input))
