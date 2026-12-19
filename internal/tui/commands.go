@@ -82,7 +82,8 @@ func (s *session) hotkeysText() string {
 		"  app.interrupt                 escape",
 		"  app.clear                     ctrl+c (clear editor, then exit)",
 		"  app.exit                      ctrl+d (empty editor)",
-		"  app.model.select              /model (Ctrl+L planned)",
+		"  app.model.select              /model (Ctrl+P cycles scoped models)",
+		"  app.model.cycle               ctrl+p (models filtered by --models patterns)",
 		"  app.thinking.cycle            shift+tab",
 		"  app.message.followUp          alt+enter (queue follow-up)",
 		"  app.message.dequeue           alt+up (return queued to editor)",
@@ -104,7 +105,7 @@ func (s *session) handleThinking(args []string) string {
 }
 
 func (s *session) handleScopedModels() string {
-	rows := s.cfg.ListModels()
+	rows := s.filteredModels()
 	if len(rows) == 0 {
 		return "models: none configured"
 	}
@@ -298,26 +299,16 @@ func (s *session) handleResume(args []string) string {
 		return "error: session store not configured"
 	}
 	if len(args) == 0 {
-		infos, err := s.store.List(context.Background())
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		var lines []string
-		lines = append(lines, "sessions (use /resume <id>):")
-		if len(infos) == 0 {
-			lines = append(lines, "  none")
-			return strings.Join(lines, "\n")
-		}
-		for _, in := range infos {
-			name := ""
-			if in.Name != "" {
-				name = "  name=" + in.Name
-			}
-			lines = append(lines, fmt.Sprintf("  %s  %s  model=%s  messages=%d%s", in.ID, in.Updated.UTC().Format("2006-01-02T15:04:05Z"), in.Model, in.Messages, name))
-		}
-		return strings.Join(lines, "\n")
+		return s.openSessionPicker()
 	}
-	sess, err := s.store.Load(context.Background(), args[0])
+	return s.loadSessionRef(args[0])
+}
+
+func (s *session) loadSessionRef(ref string) string {
+	if s.store == nil {
+		return "error: session store not configured"
+	}
+	sess, err := s.store.Load(context.Background(), ref)
 	if err != nil {
 		return "error: " + err.Error()
 	}

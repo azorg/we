@@ -47,6 +47,7 @@ var keyActions = []string{
 	"app.thinking.cycle",
 	"app.message.followUp",
 	"app.message.dequeue",
+	"app.model.cycle",
 }
 
 var keyActionDesc = map[string]string{
@@ -82,6 +83,7 @@ var keyActionDesc = map[string]string{
 	"app.thinking.cycle":            "cycle thinking level",
 	"app.message.followUp":          "queue follow-up message (alt+enter)",
 	"app.message.dequeue":           "return queued messages to editor (alt+up)",
+	"app.model.cycle":               "cycle scoped models (ctrl+p)",
 }
 
 var defaultKeybindings = map[string][]string{
@@ -117,6 +119,7 @@ var defaultKeybindings = map[string][]string{
 	"app.thinking.cycle":            {"shift+tab"},
 	"app.message.followUp":          {"alt+enter"},
 	"app.message.dequeue":           {"alt+up"},
+	"app.model.cycle":               {"ctrl+p"},
 }
 
 // Keybindings maps action ids to key combinations.

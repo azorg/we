@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path"
 	"sort"
 	"strings"
 
@@ -588,6 +589,80 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry {
 		hay := strings.ToLower(strings.Join([]string{e.Ref, e.Provider, e.Model, e.Name}, " "))
 		if strings.Contains(hay, q) {
 			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// ParseModelPatterns splits a comma-separated --models pattern list and
+// trims empty entries.
+func ParseModelPatterns(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+// MatchModelPattern reports whether one --models pattern matches entry.
+// Patterns accept provider/model or model globs (*, ?), exact or fuzzy
+// case-insensitive names, and an optional :thinking suffix which is ignored
+// for matching.
+func MatchModelPattern(pattern string, entry ModelEntry) bool {
+	p := strings.ToLower(strings.TrimSpace(pattern))
+	if p == "" {
+		return false
+	}
+	if idx := strings.LastIndex(p, ":"); idx > 0 && idx < len(p)-1 {
+		if thinkingLevels[p[idx+1:]] {
+			p = p[:idx]
+		}
+	}
+	if p == "" {
+		return false
+	}
+	candidates := []string{
+		strings.ToLower(entry.Ref),
+		strings.ToLower(entry.Model),
+		strings.ToLower(entry.Provider + "/" + entry.Model),
+		strings.ToLower(entry.Name),
+	}
+	hasGlob := strings.ContainsAny(p, "*?[")
+	for _, c := range candidates {
+		if c == "" {
+			continue
+		}
+		if ok, err := path.Match(p, c); err == nil && ok {
+			return true
+		}
+	}
+	if hasGlob {
+		return false
+	}
+	for _, c := range candidates {
+		if c != "" && strings.Contains(c, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// FilterModelsByPatterns keeps entries matching any --models pattern. An
+// empty pattern list returns all entries.
+func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntry {
+	if len(patterns) == 0 {
+		return entries
+	}
+	out := make([]ModelEntry, 0, len(entries))
+	for _, e := range entries {
+		for _, p := range patterns {
+			if MatchModelPattern(p, e) {
+				out = append(out, e)
+				break
+			}
 		}
 	}
 	return out

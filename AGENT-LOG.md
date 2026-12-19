@@ -1187,3 +1187,24 @@
   геометрия подогнана под внутренний диаметр кольца.
 - Проверки: `go test ./...`, `make tui-pty-check`, `make tui-tmux-check`
   (20/20), `make check` PASS.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- CLI-поверхность (`WE-0057`, план 0054, шаг 3.1, часть 1): добавлены
+  `-r/--resume`, `--fork <path|id>`, `-n/--name`, раздельные
+  `--session`/`--session-id` с проверкой сочетаний (`SPEC-D` §2.2), общий
+  `sessionSelection`/`forkSession` в `internal/cmd/session_flags.go`;
+  `--models <patterns>` (glob/fuzzy/`:thinking`, `config.FilterModelsByPatterns`)
+  фильтрует `--list-models`, picker `/model` и цикл `Ctrl+P`
+  (`app.model.cycle`); глобальный `--tui-mode` до команды; `/resume` без
+  аргумента открывает picker сессий (строка/raw), `tui` принимает
+  `--continue/--resume/--session/--session-id/--fork/--name/--models`.
+- Тесты: `TestParseModelPatterns`, `TestMatchModelPattern`,
+  `TestFilterModelsByPatterns`, `TestModelPatternsFilterPickerAndCycle`,
+  `TestSessionPickerResumeAndInitialSessionName`,
+  `Test_Main_RunSessionSelectionFlags`, `Test_Main_SessionFlagConflicts`,
+  `Test_Main_ModelsPatternsListAndTuiModeGlobal`.
+- Проверки: `gofmt`, `go vet ./internal/config ./internal/tui ./internal/cmd`,
+  `go test ./internal/config ./internal/tui ./internal/cmd` PASS.
+- Правки Автора (`D-54`, `REQ-TUI-021`, документация/TRACE/SKILL)
+  включены отдельным коммитом как есть (`D-08`).

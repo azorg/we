@@ -38,6 +38,14 @@ type Options struct {
 	Mode         core.PermissionMode
 	Executor     Executor
 	SessionStore *sessionpkg.FileStore
+	// InitialSession preloads an existing or forked session into the TUI.
+	InitialSession *sessionpkg.Session
+	// SessionName sets the display name for a newly started session.
+	SessionName string
+	// Resume opens the interactive session picker on startup.
+	Resume bool
+	// ModelsPatterns limits the model picker and Ctrl+P cycling to matches.
+	ModelsPatterns []string
 	// ProjectTrusted overrides the stored project trust decision when non-nil.
 	ProjectTrusted *bool
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.

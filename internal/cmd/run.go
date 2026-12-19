@@ -41,8 +41,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.SetOutput(io.Discard)
 	var provider, model, baseURL, apiKey, mode, permission, systemPrompt, thinkingFlag string
 	var appendPrompts stringListFlag
-	var sessionDir, sessionID string
-	var auto, fullAccess, yolo, continueSession, noSession, noMCP, noContextFiles bool
+	var sessionDir, modelsPatterns, tuiMode string
+	var sessSel sessionSelection
+	var auto, fullAccess, yolo, noMCP, noContextFiles bool
 	var approveProject, noApproveProject bool
 	var toolkit, excludeTools stringListFlag
 	var noTools, noBuiltinTools bool
@@ -61,12 +62,10 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
-	fs.BoolVar(&continueSession, "continue", false, "continue the latest session for this directory")
-	fs.BoolVar(&continueSession, "c", false, "alias for --continue")
-	fs.StringVar(&sessionID, "session", "", "session ID to open or create")
-	fs.StringVar(&sessionID, "session-id", "", "alias for --session")
+	sessSel.bind(fs)
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default ~/.we/sessions)")
-	fs.BoolVar(&noSession, "no-session", false, "do not load or save a session")
+	fs.StringVar(&modelsPatterns, "models", "", "comma-separated model patterns for /model and Ctrl+P cycling")
+	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen or regular (validated for compatibility)")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
 	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
@@ -97,6 +96,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we run: --approve and --no-approve cannot be combined")
 		return 2
 	}
+	if !sessSel.validate("we run", streams) {
+		return 2
+	}
+	if tuiMode != "" && tuiMode != "fullscreen" && tuiMode != "regular" {
+		fmt.Fprintf(streams.Stderr, "we run: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
+		return 2
+	}
+	modelPatterns := config.ParseModelPatterns(modelsPatterns)
 	workDir, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: determine working directory: %v\n", err)
@@ -114,6 +121,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		entries := config.FilterModels(cfg.ListModels(), strings.Join(fs.Args(), " "))
 		entries = filterModelsByProvider(entries, provider)
+		entries = config.FilterModelsByPatterns(entries, modelPatterns)
 		printModelEntries(streams.Stdout, entries)
 		return 0
 	}
@@ -231,32 +239,27 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	store := session.NewFileStore(sessionDir)
 	var sess *session.Session
 	var history []llm.Message
-	if !noSession {
-		if continueSession {
-			loaded, err := store.Latest(ctx, workDir)
-			if err == nil {
-				sess = loaded
-			} else if !errors.Is(err, os.ErrNotExist) {
-				fmt.Fprintf(streams.Stderr, "we run: load session: %v\n", err)
-				return 1
-			}
-		} else if sessionID != "" {
-			loaded, err := store.Load(ctx, sessionID)
-			if err == nil {
-				sess = loaded
-			} else if !errors.Is(err, os.ErrNotExist) {
-				fmt.Fprintf(streams.Stderr, "we run: load session: %v\n", err)
-				return 1
-			}
+	if !sessSel.noSession {
+		sess, err = resolveSessionSelection(ctx, store, workDir, resolved.Ref, sessSel)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+			return 1
 		}
-		if sess != nil {
-			history = sess.Messages
-		} else {
-			sess = &session.Session{Header: session.Header{ID: sessionID, Cwd: workDir, Model: resolved.Ref}}
+		if sess == nil {
+			sess = &session.Session{Header: session.Header{Cwd: workDir, Model: resolved.Ref}}
+			if sessSel.sessionID != "" {
+				sess.Header.ID = sessSel.sessionID
+			} else if sessSel.session != "" && !strings.ContainsRune(sessSel.session, os.PathSeparator) {
+				sess.Header.ID = sessSel.session
+			}
 			if sess.Header.ID == "" {
 				sess.Header.ID = session.NewID()
 			}
 		}
+		if strings.TrimSpace(sessSel.name) != "" {
+			sess.Header.Name = strings.TrimSpace(sessSel.name)
+		}
+		history = sess.Messages
 	}
 
 	var redaction *redact.Engine
@@ -326,7 +329,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
-			noSession: noSession, noContext: noContext, systemPrompt: systemText,
+			noSession: sessSel.noSession, noContext: noContext, systemPrompt: systemText,
 			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory,
 		}
 		return rs.run()
@@ -381,7 +384,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
 	}
-	if !noSession && sess != nil {
+	if !sessSel.noSession && sess != nil {
 		sess.Header.Cwd = workDir
 		sess.Header.Model = resolved.Ref
 		sess.Messages = res.Messages

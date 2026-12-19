@@ -32,44 +32,62 @@ func Main(args []string, streams IO) int {
 	if len(args) > 0 && args[0] != "" {
 		rest = args[1:]
 	}
+	// Global flags may appear before the command or before the default
+	// action (SPEC-D section 2.5): --agent-dir and --tui-mode.
+	var globalTUIArgs []string
+	for len(rest) > 0 {
+		if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
+			var dir string
+			if rest[0] == "--agent-dir" {
+				if len(rest) < 2 {
+					fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
+					return 2
+				}
+				dir = rest[1]
+				rest = rest[2:]
+			} else {
+				dir = strings.TrimPrefix(rest[0], "--agent-dir=")
+				rest = rest[1:]
+			}
+			if strings.TrimSpace(dir) == "" {
+				fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
+				return 2
+			}
+			if err := os.Setenv("WE_AGENT_DIR", dir); err != nil {
+				fmt.Fprintf(streams.Stderr, "we: set agent dir: %v\n", err)
+				return 1
+			}
+			continue
+		}
+		if rest[0] == "--tui-mode" || strings.HasPrefix(rest[0], "--tui-mode=") {
+			var mode string
+			if rest[0] == "--tui-mode" {
+				if len(rest) < 2 {
+					fmt.Fprintln(streams.Stderr, "we: --tui-mode requires fullscreen or regular")
+					return 2
+				}
+				mode = rest[1]
+				rest = rest[2:]
+			} else {
+				mode = strings.TrimPrefix(rest[0], "--tui-mode=")
+				rest = rest[1:]
+			}
+			mode = strings.ToLower(strings.TrimSpace(mode))
+			if mode != "fullscreen" && mode != "regular" {
+				fmt.Fprintf(streams.Stderr, "we: invalid --tui-mode %q (fullscreen|regular)\n", mode)
+				return 2
+			}
+			globalTUIArgs = append(globalTUIArgs, "--tui-mode", mode)
+			continue
+		}
+		break
+	}
 	if len(rest) == 0 {
-		if started, code := maybeStartTUI(context.Background(), streams); started {
+		if started, code := maybeStartTUI(context.Background(), streams, globalTUIArgs); started {
 			return code
 		}
 		printTopHelp(streams.Stdout, "full")
 		return 0
-	}
-
-	// Global --agent-dir may appear before the command (SPEC-D section 2.5)
-	// and applies to every applet and to the default run command.
-	if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
-		var dir string
-		if rest[0] == "--agent-dir" {
-			if len(rest) < 2 {
-				fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
-				return 2
-			}
-			dir = rest[1]
-			rest = rest[2:]
-		} else {
-			dir = strings.TrimPrefix(rest[0], "--agent-dir=")
-			rest = rest[1:]
-		}
-		if strings.TrimSpace(dir) == "" {
-			fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
-			return 2
-		}
-		if err := os.Setenv("WE_AGENT_DIR", dir); err != nil {
-			fmt.Fprintf(streams.Stderr, "we: set agent dir: %v\n", err)
-			return 1
-		}
-		if len(rest) == 0 {
-			if started, code := maybeStartTUI(context.Background(), streams); started {
-				return code
-			}
-			printTopHelp(streams.Stdout, "full")
-			return 0
-		}
 	}
 
 	first := rest[0]
@@ -95,7 +113,11 @@ func Main(args []string, streams IO) int {
 	apps := builtinApplets()
 	if app, ok := apps[first]; ok {
 		ctx := context.Background()
-		return app.Run(ctx, streams, rest[1:])
+		appArgs := rest[1:]
+		if first == "tui" && len(globalTUIArgs) > 0 {
+			appArgs = append(append([]string(nil), globalTUIArgs...), appArgs...)
+		}
+		return app.Run(ctx, streams, appArgs)
 	}
 
 	// Default command: a first token that is not a registered command is a

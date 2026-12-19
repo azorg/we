@@ -96,6 +96,7 @@ type session struct {
 	editorTop             int
 	undoStack             []editSnapshot
 	redoStack             []editSnapshot
+	modelPatterns         []string
 }
 
 type editSnapshot struct {
@@ -171,9 +172,21 @@ func (app) Run(ctx context.Context, opts Options) error {
 		mouse:              opts.Config.Mouse,
 		scrollbarMode:      normalizeScrollbarMode(opts.Config.FullscreenScrollbar),
 		doubleEscapeAction: normalizeDoubleEscapeAction(opts.Config.DoubleEscapeAction),
+		modelPatterns:      append([]string(nil), opts.ModelsPatterns...),
 	}
 	if opts.SessionStore != nil {
-		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
+		if opts.InitialSession != nil {
+			s.sess = opts.InitialSession
+			s.history = append([]llm.Message(nil), opts.InitialSession.Messages...)
+			if strings.TrimSpace(s.modelRef) == "" && s.sess.Header.Model != "" {
+				s.modelRef = s.sess.Header.Model
+			}
+		} else {
+			s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
+		}
+		if strings.TrimSpace(opts.SessionName) != "" {
+			s.ensureSession().Header.Name = strings.TrimSpace(opts.SessionName)
+		}
 	}
 	s.loadResources()
 	if opts.Executor != nil && !opts.SkipSetupWizard {
@@ -1060,6 +1073,11 @@ func (s *session) runRegular(ctx context.Context, in, out *os.File) error {
 	s.lineReader = bufio.NewReader(in)
 	s.colors = false
 	s.say(fmt.Sprintf("we %s — regular mode (native scrollback); type /help", version.BuildInfo()))
+	if s.opts.Resume {
+		if msg := s.openSessionPicker(); msg != "" {
+			s.say(msg)
+		}
+	}
 	return s.runLineLoop(ctx)
 }
 
@@ -1067,6 +1085,11 @@ func (s *session) runRegular(ctx context.Context, in, out *os.File) error {
 func (s *session) runLine(ctx context.Context) error {
 	s.lineReader = bufio.NewReader(s.opts.Streams.Stdin)
 	s.say(fmt.Sprintf("we %s — line mode (non-TTY); type /help", version.BuildInfo()))
+	if s.opts.Resume {
+		if msg := s.openSessionPicker(); msg != "" {
+			s.say(msg)
+		}
+	}
 	return s.runLineLoop(ctx)
 }
 
@@ -1138,6 +1161,11 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	// The banner itself lives in the version package; the fixed footer keeps
 	// working directory, model, mode, theme and redaction.
 	s.transcript = append(startupWelcomeLines(s.colors), s.transcript...)
+	if s.opts.Resume {
+		if msg := s.openSessionPicker(); msg != "" {
+			s.say(msg)
+		}
+	}
 	resizeCh, stopResize := notifyResize()
 	defer stopResize()
 	s.cursor = 0
@@ -1204,7 +1232,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// Overlays replace the editor display without mutating the edit buffer.
 	displayCursor := -1
 	if s.picker != "" {
-		label := "model> "
+		label := s.pickerLabel()
 		if len(s.pickerItems) > 0 {
 			idx := s.pickerIdx
 			if idx < 0 {

@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 )
 
@@ -314,6 +315,8 @@ func byteKeyName(b byte) string {
 		return "ctrl+k"
 	case 13:
 		return "enter"
+	case 16:
+		return "ctrl+p"
 	case 21:
 		return "ctrl+u"
 	case 23:
@@ -562,6 +565,8 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 	case "app.message.dequeue":
 		s.say(s.dequeueToEditor())
+	case "app.model.cycle":
+		s.say(s.cycleModel(1))
 	default:
 		switch key {
 		case "delete":
@@ -792,8 +797,103 @@ func (s *session) scrollDown() {
 	}
 }
 
-func (s *session) openModelPicker() string {
+func (s *session) filteredModels() []config.ModelEntry {
 	rows := s.cfg.ListModels()
+	if len(s.modelPatterns) > 0 {
+		rows = config.FilterModelsByPatterns(rows, s.modelPatterns)
+	}
+	return rows
+}
+
+func (s *session) cycleModel(dir int) string {
+	rows := s.filteredModels()
+	if len(rows) == 0 {
+		return "error: no models match --models patterns"
+	}
+	cur := 0
+	for i, m := range rows {
+		if m.Ref == s.modelRef {
+			cur = i
+			break
+		}
+	}
+	idx := (cur + dir + len(rows)) % len(rows)
+	s.modelRef = rows[idx].Ref
+	return "model: " + s.modelRef
+}
+
+func (s *session) pickerLabel() string {
+	if s.picker == "session" {
+		return "session> "
+	}
+	return "model> "
+}
+
+func (s *session) pickerPrompt() string {
+	if s.picker == "session" {
+		return "select session (type number or id, 0 cancel):"
+	}
+	return "select model (type number or ref, 0 cancel):"
+}
+
+func (s *session) selectPickerIndex(idx int) string {
+	if idx < 0 || idx >= len(s.pickerItems) {
+		return ""
+	}
+	ref := s.pickerItems[idx]
+	kind := s.picker
+	s.picker = ""
+	if kind == "session" {
+		return s.loadSessionRef(ref)
+	}
+	s.modelRef = ref
+	return "model: " + s.modelRef
+}
+
+func (s *session) openSessionPicker() string {
+	if s.store == nil {
+		return "error: session store not configured"
+	}
+	infos, err := s.store.List(context.Background())
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if len(infos) == 0 {
+		s.picker = ""
+		return "sessions (use /resume <id>):\n  none"
+	}
+	s.picker = "session"
+	s.pickerItems = nil
+	s.pickerIdx = 0
+	for i, in := range infos {
+		s.pickerItems = append(s.pickerItems, in.ID)
+		if s.sess != nil && in.ID == s.sess.Header.ID {
+			s.pickerIdx = i
+		}
+	}
+	if s.rawMode {
+		return ""
+	}
+	var lines []string
+	lines = append(lines, "sessions (use /resume <id>):")
+	for i, in := range infos {
+		mark := " "
+		if i == s.pickerIdx {
+			mark = "*"
+		}
+		name := ""
+		if in.Name != "" {
+			name = "  name=" + in.Name
+		}
+		lines = append(lines, fmt.Sprintf("  %s %d) %s  %s  model=%s  messages=%d%s",
+			mark, i+1, in.ID, in.Updated.UTC().Format("2006-01-02T15:04:05Z"), in.Model, in.Messages, name))
+	}
+	lines = append(lines, "type a number or session id (0 cancels):")
+	return strings.Join(lines, "\n")
+}
+
+func (s *session) openModelPicker() string {
+	rows := s.filteredModels()
 	s.picker = "model"
 	s.pickerItems = nil
 	s.pickerIdx = 0
@@ -805,13 +905,16 @@ func (s *session) openModelPicker() string {
 	}
 	if len(s.pickerItems) == 0 {
 		s.picker = ""
+		if len(s.modelPatterns) > 0 {
+			return "models: none match --models patterns (configured: " + fmt.Sprint(len(s.cfg.ListModels())) + ")"
+		}
 		return "models: none configured"
 	}
 	if s.rawMode {
 		return ""
 	}
 	var lines []string
-	lines = append(lines, "select model (type number or ref, 0 cancel):")
+	lines = append(lines, s.pickerPrompt())
 	for i, ref := range s.pickerItems {
 		mark := " "
 		if i == s.pickerIdx {
@@ -825,14 +928,22 @@ func (s *session) openModelPicker() string {
 func (s *session) handlePickerInput(line string) string {
 	line = strings.TrimSpace(line)
 	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
+		kind := s.picker
 		s.picker = ""
+		if kind == "session" {
+			return "session selection cancelled"
+		}
 		return "model selection cancelled"
 	}
 	var idx int
 	if _, err := fmt.Sscanf(line, "%d", &idx); err == nil && idx >= 1 && idx <= len(s.pickerItems) {
-		s.modelRef = s.pickerItems[idx-1]
+		if out := s.selectPickerIndex(idx - 1); out != "" {
+			return out
+		}
+	}
+	if s.picker == "session" {
 		s.picker = ""
-		return "model: " + s.modelRef
+		return s.loadSessionRef(line)
 	}
 	if _, err := s.cfg.Resolve(line); err != nil {
 		return "error: " + err.Error() + " (use number or provider/model[:thinking])"
@@ -847,9 +958,8 @@ func (s *session) handlePickerRawKey(b byte) {
 	case 27:
 		s.picker = ""
 	case 13:
-		if len(s.pickerItems) > 0 && s.pickerIdx >= 0 && s.pickerIdx < len(s.pickerItems) {
-			s.modelRef = s.pickerItems[s.pickerIdx]
-			s.say("model: " + s.modelRef)
+		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
+			s.say(out)
 		}
 		s.picker = ""
 	case 'k':
@@ -877,9 +987,8 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 			s.pickerIdx++
 		}
 	case "enter":
-		if len(s.pickerItems) > 0 && s.pickerIdx >= 0 && s.pickerIdx < len(s.pickerItems) {
-			s.modelRef = s.pickerItems[s.pickerIdx]
-			s.say("model: " + s.modelRef)
+		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
+			s.say(out)
 		}
 		s.picker = ""
 	case "escape":

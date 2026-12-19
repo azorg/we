@@ -36,21 +36,23 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var modelRef, permission, sessionDir, systemPrompt, tuiMode, thinkingFlag string
+	var modelRef, permission, sessionDir, systemPrompt, tuiMode, thinkingFlag, modelsPatterns string
 	var appendPrompts stringListFlag
-	var noMCP, noContextFiles, noSession, noTools, noBuiltinTools bool
+	var sessSel sessionSelection
+	var noMCP, noContextFiles, noTools, noBuiltinTools bool
 	var approveProject, noApproveProject bool
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen (default) or regular (native scrollback)")
 	fs.StringVar(&thinkingFlag, "thinking", "", "initial thinking level: off, minimal, low, medium, high, xhigh, max")
+	fs.StringVar(&modelsPatterns, "models", "", "comma-separated model patterns for /model and Ctrl+P cycling")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
 	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
 	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default: config session-dir or ~/.we/sessions)")
-	fs.BoolVar(&noSession, "no-session", false, "disable local session persistence in the TUI")
+	sessSel.bind(fs)
 	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
 	fs.Var(&toolkit, "tools", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
 	fs.Var(&excludeTools, "xt", "exclude tools by name/glob (repeatable/comma list)")
@@ -71,6 +73,10 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we tui: --approve and --no-approve cannot be combined")
 		return 2
 	}
+	if !sessSel.validate("we tui", streams) {
+		return 2
+	}
+	modelPatterns := config.ParseModelPatterns(modelsPatterns)
 	workDir, err := os.Getwd()
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: determine working directory: %v\n", err)
@@ -230,8 +236,19 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		sessionDir = cfg.SessionDir
 	}
 	var store *session.FileStore
-	if !noSession {
+	var initialSess *session.Session
+	if !sessSel.noSession {
 		store = session.NewFileStore(sessionDir)
+		if sessSel.fork != "" || sessSel.continueLatest || sessSel.session != "" || sessSel.sessionID != "" {
+			initialSess, err = resolveSessionSelection(ctx, store, workDir, modelRef, sessSel)
+			if err != nil {
+				fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+				return 1
+			}
+			if initialSess != nil && strings.TrimSpace(sessSel.name) != "" {
+				initialSess.Header.Name = strings.TrimSpace(sessSel.name)
+			}
+		}
 	}
 	err = tui.New().Run(ctx, tui.Options{
 		Streams:        tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
@@ -245,6 +262,10 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Mode:           mode,
 		Executor:       executor,
 		SessionStore:   store,
+		InitialSession: initialSess,
+		SessionName:    sessSel.name,
+		Resume:         sessSel.resume,
+		ModelsPatterns: modelPatterns,
 		ProjectTrusted: &trustedProject,
 	})
 	if err != nil {
@@ -256,13 +277,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 
 // maybeStartTUI starts the TUI for `we` with no arguments only when both
 // stdin and stdout are terminals; otherwise returns false so help is shown.
-func maybeStartTUI(ctx context.Context, streams IO) (bool, int) {
+func maybeStartTUI(ctx context.Context, streams IO, args []string) (bool, int) {
 	in, ok1 := streams.Stdin.(*os.File)
 	out, ok2 := streams.Stdout.(*os.File)
 	if !ok1 || !ok2 || !tui.IsTerminal(in) || !tui.IsTerminal(out) {
 		return false, 0
 	}
-	return true, tuiApp{}.Run(ctx, streams, nil)
+	return true, tuiApp{}.Run(ctx, streams, args)
 }
 
 // EOF: "tui.go"
