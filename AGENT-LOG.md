@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Контракт процессных расширений (WE-0033, план 0029): `pkg/ext`
+  `RuntimeClient` (JSON-RPC 2.0 stdio initialize/register/invoke/event/
+  shutdown) для Go (исполняемый бинарь) и Python (`python3`), явные
+  `RuntimeUnavailableError` для Lua/отсутствия python3; тесты полного цикла
+  и негативные; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - `we run --mode rpc` (WE-0032, план 0028): JSONL-команды stdin
   initialize/prompt/abort/shutdown, ответы/события stdout с корреляцией
   `id`/`requestId`, асинхронный prompt, abort/shutdown, история/сессия;

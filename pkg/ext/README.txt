@@ -94,6 +94,60 @@ type Prompt struct {
 func LoadPrompts(roots ...string) []Prompt
     LoadPrompts discovers markdown prompt templates under roots/*.md.
 
+type Registration struct {
+	// Tools are tool definitions advertised by the extension.
+	Tools []any `json:"tools,omitempty"`
+	// Commands are command definitions advertised by the extension.
+	Commands []any `json:"commands,omitempty"`
+	// Hooks are hook names advertised by the extension.
+	Hooks []any `json:"hooks,omitempty"`
+}
+    Registration is the normalized register response from a process extension.
+
+type RuntimeClient struct {
+	// Has unexported fields.
+}
+    RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions (Go and
+    Python runtimes per SPEC-D 5.9). Every call is line-delimited JSON.
+
+func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
+    StartRuntime validates and launches a Go or Python process extension.
+
+    Go extensions must provide an executable entry (a built binary, not a .go
+    source file); Python extensions run with the system python3. Lua and other
+    runtimes return a RuntimeUnavailableError. No permissions are granted
+    implicitly: permissions remain deny-by-default and callers must enforce the
+    declared manifest permissions before invoking the process.
+
+func (c *RuntimeClient) Close() error
+    Close terminates the extension process and closes pipes.
+
+func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) error
+    Event sends a lifecycle notification event to the extension.
+
+func (c *RuntimeClient) File() string
+    File returns the extension directory associated with the client.
+
+func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
+    Initialize performs the initialize handshake with manifest and permissions.
+
+func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
+    Invoke calls one registered tool/command by name with arguments.
+
+func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
+    Register calls register and returns advertised tools/commands/hooks.
+
+func (c *RuntimeClient) Shutdown(ctx context.Context) error
+    Shutdown calls shutdown, closes the process, and waits for exit.
+
+type RuntimeUnavailableError struct {
+	Runtime string
+	Reason  string
+}
+    RuntimeUnavailableError reports a missing or unsupported runtime.
+
+func (e *RuntimeUnavailableError) Error() string
+
 type Skill struct {
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`

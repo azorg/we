@@ -1,0 +1,323 @@
+// File: "runtime.go"
+
+package ext
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Registration is the normalized register response from a process extension.
+type Registration struct {
+	// Tools are tool definitions advertised by the extension.
+	Tools []any `json:"tools,omitempty"`
+	// Commands are command definitions advertised by the extension.
+	Commands []any `json:"commands,omitempty"`
+	// Hooks are hook names advertised by the extension.
+	Hooks []any `json:"hooks,omitempty"`
+}
+
+// RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions
+// (Go and Python runtimes per SPEC-D 5.9). Every call is line-delimited JSON.
+type RuntimeClient struct {
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	stdout  *bufio.Reader
+	timeout time.Duration
+	dir     string
+
+	mu     sync.Mutex
+	nextID int
+	closed bool
+}
+
+type runtimeRequest struct {
+	JSONRPC string `json:"jsonrpc"`
+	ID      int    `json:"id,omitempty"`
+	Method  string `json:"method"`
+	Params  any    `json:"params,omitempty"`
+}
+
+type runtimeResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Result  json.RawMessage `json:"result"`
+	Error   *struct {
+		Code    int    `json:"code"`
+		Message string `json:"message"`
+	} `json:"error"`
+	Method string `json:"method"`
+}
+
+// RuntimeUnavailableError reports a missing or unsupported runtime.
+type RuntimeUnavailableError struct {
+	Runtime string
+	Reason  string
+}
+
+func (e *RuntimeUnavailableError) Error() string {
+	return fmt.Sprintf("runtime unavailable: %s (%s)", e.Runtime, e.Reason)
+}
+
+// StartRuntime validates and launches a Go or Python process extension.
+//
+// Go extensions must provide an executable entry (a built binary, not a .go
+// source file); Python extensions run with the system python3. Lua and other
+// runtimes return a RuntimeUnavailableError. No permissions are granted
+// implicitly: permissions remain deny-by-default and callers must enforce
+// the declared manifest permissions before invoking the process.
+func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
+	if ds := Validate(m); len(ds) > 0 {
+		return nil, fmt.Errorf("ext: invalid manifest: %s: %s", ds[0].Field, ds[0].Message)
+	}
+	if strings.TrimSpace(m.Entry) == "" {
+		return nil, errors.New("ext: runtime entry is required")
+	}
+	entry := filepath.Join(dir, filepath.FromSlash(m.Entry))
+	info, err := os.Stat(entry)
+	if err != nil || info.IsDir() {
+		return nil, fmt.Errorf("ext: entry not found: %s", m.Entry)
+	}
+	runtimeName := strings.ToLower(strings.TrimSpace(m.Runtime))
+	var cmd *exec.Cmd
+	switch runtimeName {
+	case "go":
+		if info.Mode()&0o111 == 0 {
+			return nil, fmt.Errorf("ext: go runtime entry is not executable: %s (build the extension binary first)", m.Entry)
+		}
+		cmd = exec.Command(entry)
+	case "python":
+		py, err := exec.LookPath("python3")
+		if err != nil {
+			return nil, &RuntimeUnavailableError{Runtime: "python", Reason: "python3 not found in PATH"}
+		}
+		cmd = exec.Command(py, entry)
+	case "lua":
+		return nil, &RuntimeUnavailableError{Runtime: "lua", Reason: "in-process lua runtime not enabled in this build"}
+	default:
+		return nil, &RuntimeUnavailableError{Runtime: runtimeName, Reason: "not a process runtime"}
+	}
+	cmd.Dir = dir
+	cmd.Env = os.Environ()
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		_ = stdin.Close()
+		return nil, err
+	}
+	// Extension diagnostics must not leak into protocol stdout.
+	cmd.Stderr = io.Discard
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("ext: start runtime: %w", err)
+	}
+	return &RuntimeClient{
+		cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, 64*1024),
+		timeout: 15 * time.Second, dir: dir,
+	}, nil
+}
+
+// File returns the extension directory associated with the client.
+func (c *RuntimeClient) File() string { return c.dir }
+
+// Close terminates the extension process and closes pipes.
+func (c *RuntimeClient) Close() error {
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return nil
+	}
+	c.closed = true
+	_ = c.stdin.Close()
+	c.mu.Unlock()
+	done := make(chan error, 1)
+	go func() { done <- c.cmd.Wait() }()
+	select {
+	case err := <-done:
+		return err
+	case <-time.After(2 * time.Second):
+		_ = c.cmd.Process.Kill()
+		<-done
+		return nil
+	}
+}
+
+func (c *RuntimeClient) write(req runtimeRequest) error {
+	data, err := json.Marshal(req)
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return errors.New("ext: runtime client closed")
+	}
+	_, err = c.stdin.Write(data)
+	return err
+}
+
+func (c *RuntimeClient) readLine(ctx context.Context) ([]byte, error) {
+	type lineResult struct {
+		data []byte
+		err  error
+	}
+	ch := make(chan lineResult, 1)
+	go func() {
+		line, err := c.stdout.ReadBytes('\n')
+		if err != nil && len(line) == 0 {
+			ch <- lineResult{err: err}
+			return
+		}
+		ch <- lineResult{data: line}
+	}()
+	timeout := c.timeout
+	if timeout <= 0 {
+		timeout = 15 * time.Second
+	}
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case <-time.After(timeout):
+		return nil, errors.New("ext: timeout waiting for runtime response")
+	case res := <-ch:
+		return res.data, res.err
+	}
+}
+
+func (c *RuntimeClient) call(ctx context.Context, method string, params any, out any) error {
+	c.mu.Lock()
+	c.nextID++
+	id := c.nextID
+	c.mu.Unlock()
+	req := runtimeRequest{JSONRPC: "2.0", ID: id, Method: method, Params: params}
+	if err := c.write(req); err != nil {
+		return fmt.Errorf("ext: write %s: %w", method, err)
+	}
+	for {
+		line, err := c.readLine(ctx)
+		if err != nil {
+			return fmt.Errorf("ext: read %s: %w", method, err)
+		}
+		line = []byte(strings.TrimSpace(string(line)))
+		if len(line) == 0 {
+			continue
+		}
+		var resp runtimeResponse
+		if err := json.Unmarshal(line, &resp); err != nil {
+			return fmt.Errorf("ext: decode response: %w", err)
+		}
+		if resp.Method != "" && len(resp.ID) == 0 {
+			continue // server notification
+		}
+		var gotID int
+		if len(resp.ID) > 0 {
+			_ = json.Unmarshal(resp.ID, &gotID)
+		}
+		if gotID != id {
+			continue
+		}
+		if resp.Error != nil {
+			return fmt.Errorf("ext: runtime error %d: %s", resp.Error.Code, resp.Error.Message)
+		}
+		if out != nil && len(resp.Result) > 0 {
+			if err := json.Unmarshal(resp.Result, out); err != nil {
+				return fmt.Errorf("ext: decode result: %w", err)
+			}
+		}
+		return nil
+	}
+}
+
+// Initialize performs the initialize handshake with manifest and permissions.
+func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error) {
+	var out map[string]any
+	params := map[string]any{
+		"manifest":    c.manifestParams(),
+		"permissions": nil,
+	}
+	if err := c.call(ctx, "initialize", params, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *RuntimeClient) manifestParams() map[string]any {
+	// Re-read the manifest to keep Initialize independent from callers.
+	if m, err := LoadManifest(ManifestPath(c.dir)); err == nil {
+		return map[string]any{
+			"name": m.Name, "version": m.Version, "api_version": m.APIVersion,
+			"runtime": m.Runtime, "permissions": m.Permissions, "provides": m.Provides,
+		}
+	}
+	return nil
+}
+
+// Register calls register and returns advertised tools/commands/hooks.
+func (c *RuntimeClient) Register(ctx context.Context) (Registration, error) {
+	var reg Registration
+	if err := c.call(ctx, "register", map[string]any{}, &reg); err != nil {
+		return Registration{}, err
+	}
+	return reg, nil
+}
+
+// Invoke calls one registered tool/command by name with arguments.
+func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error) {
+	if strings.TrimSpace(name) == "" {
+		return nil, errors.New("ext: invoke name is required")
+	}
+	if args == nil {
+		args = map[string]any{}
+	}
+	var out json.RawMessage
+	if err := c.call(ctx, "invoke", map[string]any{"name": name, "arguments": args}, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+// Event sends a lifecycle notification event to the extension.
+func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) error {
+	if strings.TrimSpace(name) == "" {
+		return errors.New("ext: event name is required")
+	}
+	params := map[string]any{"event": name, "payload": payload}
+	// Notifications have no id; still write through the same lock path.
+	data, err := json.Marshal(map[string]any{"jsonrpc": "2.0", "method": "event", "params": params})
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed {
+		return errors.New("ext: runtime client closed")
+	}
+	_, err = c.stdin.Write(data)
+	return err
+}
+
+// Shutdown calls shutdown, closes the process, and waits for exit.
+func (c *RuntimeClient) Shutdown(ctx context.Context) error {
+	err := c.call(ctx, "shutdown", map[string]any{}, nil)
+	closeErr := c.Close()
+	if err != nil {
+		return err
+	}
+	return closeErr
+}
+
+// EOF: "runtime.go"

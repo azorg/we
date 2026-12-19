@@ -25,6 +25,18 @@ import "github.com/azorg/we/pkg/ext"
   - [func Pack](#Pack)
 - [type Prompt](#Prompt)
   - [func LoadPrompts](#LoadPrompts)
+- [type Registration](#Registration)
+- [type RuntimeClient](#RuntimeClient)
+  - [func StartRuntime](#StartRuntime)
+  - [func (*RuntimeClient) Close](#RuntimeClient.Close)
+  - [func (*RuntimeClient) Event](#RuntimeClient.Event)
+  - [func (*RuntimeClient) File](#RuntimeClient.File)
+  - [func (*RuntimeClient) Initialize](#RuntimeClient.Initialize)
+  - [func (*RuntimeClient) Invoke](#RuntimeClient.Invoke)
+  - [func (*RuntimeClient) Register](#RuntimeClient.Register)
+  - [func (*RuntimeClient) Shutdown](#RuntimeClient.Shutdown)
+- [type RuntimeUnavailableError](#RuntimeUnavailableError)
+  - [func (*RuntimeUnavailableError) Error](#RuntimeUnavailableError.Error)
 - [type Skill](#Skill)
   - [func LoadSkills](#LoadSkills)
 
@@ -215,6 +227,139 @@ LoadPrompts discovers markdown prompt templates under roots/*.md.
 
 ```go
 func LoadPrompts(roots ...string) []Prompt
+```
+
+<a name="Registration"></a>
+## type [Registration](<runtime.go#L21-L28>)
+
+Registration is the normalized register response from a process extension.
+
+```go
+type Registration struct {
+	// Tools are tool definitions advertised by the extension.
+	Tools []any `json:"tools,omitempty"`
+	// Commands are command definitions advertised by the extension.
+	Commands []any `json:"commands,omitempty"`
+	// Hooks are hook names advertised by the extension.
+	Hooks []any `json:"hooks,omitempty"`
+}
+```
+
+<a name="RuntimeClient"></a>
+## type [RuntimeClient](<runtime.go#L32-L42>)
+
+RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions
+(Go and Python runtimes per SPEC-D 5.9). Every call is line-delimited JSON.
+
+```go
+type RuntimeClient struct {
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	stdout  *bufio.Reader
+	timeout time.Duration
+	dir     string
+
+	mu     sync.Mutex
+	nextID int
+	closed bool
+}
+```
+
+<a name="StartRuntime"></a>
+### func [StartRuntime](<runtime.go#L79-L130>)
+
+StartRuntime validates and launches a Go or Python process extension.
+
+Go extensions must provide an executable entry (a built binary, not a .go
+source file); Python extensions run with the system python3. Lua and other
+runtimes return a RuntimeUnavailableError. No permissions are granted
+implicitly: permissions remain deny-by-default and callers must enforce
+the declared manifest permissions before invoking the process.
+
+```go
+func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
+```
+
+<a name="RuntimeClient.Close"></a>
+### func (*RuntimeClient) [Close](<runtime.go#L136-L155>)
+
+Close terminates the extension process and closes pipes.
+
+```go
+func (c *RuntimeClient) Close() error
+```
+
+<a name="RuntimeClient.Event"></a>
+### func (*RuntimeClient) [Event](<runtime.go#L293-L311>)
+
+Event sends a lifecycle notification event to the extension.
+
+```go
+func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) error
+```
+
+<a name="RuntimeClient.File"></a>
+### func (*RuntimeClient) [File](<runtime.go#L133>)
+
+File returns the extension directory associated with the client.
+
+```go
+func (c *RuntimeClient) File() string
+```
+
+<a name="RuntimeClient.Initialize"></a>
+### func (*RuntimeClient) [Initialize](<runtime.go#L245-L255>)
+
+Initialize performs the initialize handshake with manifest and permissions.
+
+```go
+func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
+```
+
+<a name="RuntimeClient.Invoke"></a>
+### func (*RuntimeClient) [Invoke](<runtime.go#L278-L290>)
+
+Invoke calls one registered tool/command by name with arguments.
+
+```go
+func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
+```
+
+<a name="RuntimeClient.Register"></a>
+### func (*RuntimeClient) [Register](<runtime.go#L269-L275>)
+
+Register calls register and returns advertised tools/commands/hooks.
+
+```go
+func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
+```
+
+<a name="RuntimeClient.Shutdown"></a>
+### func (*RuntimeClient) [Shutdown](<runtime.go#L314-L321>)
+
+Shutdown calls shutdown, closes the process, and waits for exit.
+
+```go
+func (c *RuntimeClient) Shutdown(ctx context.Context) error
+```
+
+<a name="RuntimeUnavailableError"></a>
+## type [RuntimeUnavailableError](<runtime.go#L63-L66>)
+
+RuntimeUnavailableError reports a missing or unsupported runtime.
+
+```go
+type RuntimeUnavailableError struct {
+	Runtime string
+	Reason  string
+}
+```
+
+<a name="RuntimeUnavailableError.Error"></a>
+### func (*RuntimeUnavailableError) [Error](<runtime.go#L68-L70>)
+
+```go
+func (e *RuntimeUnavailableError) Error() string
 ```
 
 <a name="Skill"></a>
