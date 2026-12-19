@@ -1,23 +1,22 @@
 #!/usr/bin/env bash
 # File: "code-docrefs.sh"
 #
-# Гейт «чистого кода при передаче» (REGULATION §6.12,
-# templates/CODING-STANDARD.md §10.7): в коде продукта (комментарии,
-# doc-комментарии, строки) не должно быть ссылок на исторические
-# документы ИИ-разработки (doc/ai: планы, дефекты, аудиты, журналы,
-# решения). Основание: исходный код может быть передан в испытательную
-# лабораторию или на аудит вместе с SPEC; исторические документы
-# ИИ-разработки не передаются, а ссылка в коде обязывает раскрывать
-# документы. Ссылки на SPEC и нормативные документы проекта допустимы.
+# "Clean code transfer" gate (REGULATION §6.12,
+# templates/CODING-STANDARD.md §10.7): product code (comments, doc
+# comments, string literals) must not reference AI-development historical
+# documents (doc/ai: plans, defects, audits, journals, decisions). Rationale:
+# source code may be transferred to a test lab or audit together with SPEC;
+# AI-development historical documents are not transferred, and a code
+# reference forces exposing them. References to SPEC and project normative
+# documents are allowed.
 #
-# Область — отслеживаемые исходные файлы (расширения SOURCE_EXTS).
-# Инфраструктура сборки (Makefile, CI) вне области; исключения путей —
-# файл code-docrefs.conf (строки-префиксы путей, комментарии — #),
-# с причиной в проекте.
+# Scope: tracked source files (SOURCE_EXTS extensions).
+# Build infrastructure (Makefile, CI) is out of scope; path exceptions live
+# in code-docrefs.conf (path prefixes, # comments), with a reason in the project.
 #
-# Запуск: scripts/code-docrefs.sh [--root DIR] [--self-test]
-# Код возврата: 0 — ок/SKIP, 1 — находка, 2 — ошибка использования.
-# Messages are English, comments are Russian.
+# Usage: scripts/code-docrefs.sh [--root DIR] [--self-test]
+# Exit codes: 0 — ok/SKIP, 1 — finding, 2 — usage error.
+# All messages and comments are English.
 
 set -u
 
@@ -31,8 +30,8 @@ ext_re() {
     printf '%s' "$pat"
 }
 
-# scan <root>: печатает file:line:текст для всех находок.
-# Сам скрипт исключается (гейт не судит себя; инфраструктура).
+# scan <root>: prints file:line:text for every finding.
+# The script itself is excluded (the gate does not judge itself).
 scan() {
     local root=$1 f ln body self_abs
     self_abs=$(readlink -f "${0}" 2>/dev/null || printf '%s' "$0")

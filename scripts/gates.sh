@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# gates.sh [fast|full|night] — уровни гейта (REGULATION §6.3).
-# Бюджет времени — часть гейта: превышение = FAIL. Каждый прогон пишется
-# строкой в doc/ai/quality/GATES-TIME.tsv (append-only, история не
-# перезаписывается). Отсутствующая цель — SKIP с записью, а не ошибка:
-# набор уровней один, состав целей у проекта свой.
+# gates.sh [fast|full|night] — gate levels (REGULATION §6.3).
+# Time budget is part of the gate: exceeding it = FAIL. Each run appends a
+# line to doc/ai/quality/GATES-TIME.tsv (append-only, history is never
+# rewritten). A missing target is SKIP with a record, not an error:
+# level composition is shared, targets are project-specific.
 set -uo pipefail
 LEVEL=${1:-full}
 SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -40,6 +40,6 @@ status=OK
 [ "$sec" -gt "$BUDGET" ] && { status=FAIL; echo "budget: ${sec}s > ${BUDGET}s" >&2; }
 printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
     "$LEVEL" "$sec" "$BUDGET" "$status" >> "$HIST"
-[ -n "$skip" ] && echo "skip (нет цели):$skip"
+[ -n "$skip" ] && echo "skip (missing target):$skip"
 echo "gates[$LEVEL]: $status (${sec}s, budget ${BUDGET}s)"
 [ "$status" = OK ]

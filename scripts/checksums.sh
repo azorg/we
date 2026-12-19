@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# checksums.sh sign|check|verify — контрольные суммы и подпись артефактов
-# (REGULATION §5.9). Суммы — SHA-256 в CHECKSUMS.txt (формат sha256sum);
-# подпись — detached, если найден инструмент (`minisign`, иначе `gpg`).
-# Проверка обязательна перед публикацией: подпись без проверки — ритуал.
-#   checksums.sh sign dist/           # CHECKSUMS.txt + подпись (если есть)
-#   checksums.sh check dist/          # сверить файлы с CHECKSUMS.txt
-#   checksums.sh verify <sum> <file>  # одна строка
+# checksums.sh sign|check|verify — artifact checksums and signatures
+# (REGULATION §5.9). Checksums are SHA-256 in CHECKSUMS.txt (sha256sum
+# format); signature is detached if a tool is found (`minisign`, else `gpg`).
+# Verification is mandatory before publishing: an unchecked signature is a
+# ritual.
+#   checksums.sh sign dist/           # CHECKSUMS.txt + signature (if any)
+#   checksums.sh check dist/          # verify files against CHECKSUMS.txt
+#   checksums.sh verify <sum> <file>  # one line
 set -uo pipefail
 SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$SELF
@@ -28,23 +29,23 @@ case "$cmd" in
                 sha256sum "$p" >> "$OUT"
             fi
         done
-        echo "checksums: $(wc -l < "$OUT") файл(ов) -> $OUT"
+        echo "checksums: $(wc -l < "$OUT") file(s) -> $OUT"
         if command -v minisign >/dev/null 2>&1; then
-            minisign -Sm "$OUT" >/dev/null 2>&1 && echo "checksums: подписано minisign ($OUT.minisig)"
+            minisign -Sm "$OUT" >/dev/null 2>&1 && echo "checksums: signed with minisign ($OUT.minisig)"
         elif command -v gpg >/dev/null 2>&1; then
             gpg --detach-sign --armor --yes "$OUT" 2>/dev/null \
-                && echo "checksums: подписано gpg ($OUT.asc)"
+                && echo "checksums: signed with gpg ($OUT.asc)"
         else
-            echo "checksums: инструмента подписи нет — только суммы (записать в отчёт)"
+            echo "checksums: no signing tool — checksums only (record in report)"
         fi
         ;;
     check)
-        [ -f "$OUT" ] || { echo "checksums: нет $OUT" >&2; exit 2; }
+        [ -f "$OUT" ] || { echo "checksums: missing $OUT" >&2; exit 2; }
         sha256sum -c "$OUT"; rc=$?
         if [ -f "$OUT.minisig" ] && command -v minisign >/dev/null 2>&1; then
-            minisign -Vm "$OUT" -x "$OUT.minisig" >/dev/null && echo "checksums: подпись верна" || rc=1
+            minisign -Vm "$OUT" -x "$OUT.minisig" >/dev/null && echo "checksums: signature valid" || rc=1
         elif [ -f "$OUT.asc" ] && command -v gpg >/dev/null 2>&1; then
-            gpg --verify "$OUT.asc" "$OUT" 2>/dev/null && echo "checksums: подпись верна" || rc=1
+            gpg --verify "$OUT.asc" "$OUT" 2>/dev/null && echo "checksums: signature valid" || rc=1
         fi
         exit "$rc"
         ;;

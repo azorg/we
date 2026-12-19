@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# quality-metrics.sh [--dry-run] — метрики из артефактов (REGULATION §10).
-# Считает числа только из файлов дерева (отчёты, реестры, репозиторий) и
-# дописывает строку в doc/ai/quality/METRICS-HISTORY.tsv. История не
-# перезаписывается: тренд важнее отдельного значения.
+# quality-metrics.sh [--dry-run] — metrics from artifacts (REGULATION §10).
+# Counts numbers only from files in the tree (reports, registries, repo) and
+# appends a line to doc/ai/quality/METRICS-HISTORY.tsv. History is never
+# rewritten: the trend matters more than a single value.
 set -uo pipefail
 SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$SELF
@@ -18,7 +18,8 @@ count_files() { find "$1" -maxdepth 1 -type f \
     \( -name '*.md' -o -name '*.txt' \) ! -name 'README.*' 2>/dev/null \
     | wc -l | tr -d ' '; }
 bugs=$(count_files doc/ai/bugs)
-# открытые: статус в шапке отчёта; закрытые (ИСПРАВЛЕН/ЗАКРЫТ/РЕШЕН) не считаем
+# open bugs: status in the report header; closed (ИСПРАВЛЕН/ЗАКРЫТ/РЕШЕН)
+# markers are Russian because doc/ai documents are Russian (D-11).
 open=0
 while IFS= read -r f; do
     grep -qE 'Статус[:|][^|]*(ИСПРАВЛЕН|ЗАКРЫТ|РЕШЕН)' "$f" || open=$((open + 1))
@@ -34,4 +35,4 @@ row=$(printf '%s\t%s\t%s\t%s\t%s\t%s' "$(date -u +%F)" "$bugs" "$open" "$debt" "
 echo "metrics: $row"
 if [ "${1:-}" = "--dry-run" ]; then exit 0; fi
 printf '%s\n' "$row" >> "$HIST"
-echo "metrics: записано в $HIST (история append-only)"
+echo "metrics: appended to $HIST (history is append-only)"

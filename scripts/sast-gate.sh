@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# sast-gate.sh [--update] — секреты и SAST с базой (REGULATION §6.4, §6.9).
-# Секреты ищутся в ОТСЛЕЖИВАЕМЫХ файлах: локальные (не в git) ключи стенда —
-# не находка гейта, но и в git попадать не должны (§6.9).
-# База doc/ai/quality/SAST-BASELINE.tsv, строки:
-#   <tool>\t<находок>\t<дата>   (tool: secrets | sast)
-# Рост над базой — FAIL; снижение — обновить отдельным коммитом (--update).
-# Известные находки живут с дефектом и сроком (как KNOWN-FAILURES, §6.5).
+# sast-gate.sh [--update] — secrets and SAST with a baseline (REGULATION §6.4, §6.9).
+# Secrets are searched in TRACKED files: local (not in git) stand keys are not
+# a gate finding, but must not get into git either (§6.9).
+# Baseline doc/ai/quality/SAST-BASELINE.tsv, lines:
+#   <tool>\t<findings>\t<date>   (tool: secrets | sast)
+# Growth above the baseline is FAIL; reduction — update in a separate commit (--update).
+# Known findings live with a defect and due date (like KNOWN-FAILURES, §6.5).
 set -uo pipefail
 SELF=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$SELF
@@ -18,11 +18,11 @@ mkdir -p "$(dirname "$BASE")"
 
 files=$(git ls-files 2>/dev/null | grep -vE '^(vendor|node_modules|build|dist|bin)/') \
     || files=$(find . -type f -not -path './.git/*' -not -path './vendor/*')
-[ -n "$files" ] || { echo "sast: skip (нет файлов)"; exit 0; }
+[ -n "$files" ] || { echo "sast: skip (no files)"; exit 0; }
 
-# Исключения (§6.9): именованные отклонения с решением и сроком.
+# Exceptions (§6.9): named deviations with a decision and due date.
 EXC=${SAST_EXCEPTIONS:-doc/ai/quality/SAST-EXCEPTIONS.tsv}
-apply_exceptions() { # stdin: пути находок -> stdout: вне исключений; побочно WARN/FAIL
+apply_exceptions() { # stdin: finding paths -> stdout: non-excepted; side effect WARN/FAIL
     [ -f "$EXC" ] || { cat; return; }
     local f line rx why dec until today
     today=$(date -u +%F)
@@ -35,11 +35,11 @@ apply_exceptions() { # stdin: пути находок -> stdout: вне искл
         dec=$(printf '%s' "$line" | cut -f3)
         until=$(printf '%s' "$line" | cut -f4)
         if [ -n "$until" ] && [ "$until" \< "$today" ]; then
-            echo "FAIL: исключение истекло ($dec, до $until): $f" >&2
+            echo "FAIL: exception expired ($dec, until $until): $f" >&2
             EXC_EXPIRED=1
             continue
         fi
-        echo "EXC: $f — $why ($dec, до ${until:-без срока})" >&2
+        echo "EXC: $f — $why ($dec, until ${until:-no expiry})" >&2
     done
 }
 
@@ -72,26 +72,26 @@ b_secrets=${b_secrets:-0}; b_sast=${b_sast:-0}
 if [ "${1:-}" = "--update" ]; then
     printf 'secrets\t%s\t%s\nsast\t%s\t%s\n' "$secret_count" "$(date -u +%F)" \
         "$sast_count" "$(date -u +%F)" >> "$BASE"
-    echo "sast: база обновлена (secrets=$secret_count sast=$sast_count)"
+    echo "sast: baseline updated (secrets=$secret_count sast=$sast_count)"
     exit 0
 fi
 
 fail=0
 [ "${EXC_EXPIRED:-0}" -eq 1 ] && fail=1
-echo "sast: секретов $secret_count (база $b_secrets), находок SAST $sast_count (база $b_sast)"
+echo "sast: secrets $secret_count (baseline $b_secrets), SAST findings $sast_count (baseline $b_sast)"
 if [ "$secret_count" -gt "$b_secrets" ]; then
-    echo "FAIL: новый секрет в отслеживаемых файлах: $(echo "$secret_hits" | tr '\n' ' ')" >&2
+    echo "FAIL: new secret in tracked files: $(echo "$secret_hits" | tr '\n' ' ')" >&2
     fail=1
 elif [ "$secret_count" -gt 0 ]; then
-    echo "WARN: известные секреты ($secret_count) — дефект с датой, не норма (§6.9)"
+    echo "WARN: known secrets ($secret_count) — defect with a due date, not a norm (§6.9)"
     echo "  $(echo "$secret_hits" | tr '\n' ' ')"
 fi
 if [ "$sast_count" -gt "$b_sast" ]; then
-    echo "FAIL: рост находок SAST ($sast_count > $b_sast) — правится код, не база" >&2
+    echo "FAIL: SAST findings grew ($sast_count > $b_sast) — fix code, not the baseline" >&2
     fail=1
 fi
 if [ "$secret_count" -lt "$b_secrets" ] || [ "$sast_count" -lt "$b_sast" ]; then
-    echo "hint: находок меньше базы — обновить отдельным коммитом (--update)"
+    echo "hint: findings below baseline — update in a separate commit (--update)"
 fi
 [ "$fail" -eq 0 ] && echo "sast: ok"
 exit "$fail"

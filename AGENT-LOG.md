@@ -4,6 +4,78 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Создана первая SPEC 0.0.1: `doc/SPEC/SPEC.md` + приложения A–U
+  (включая `SPEC-T` — нескромное повторение TUI pi 1.10.0); план 0001 +
+  находки, реестр планов; исследования 0001 (CLI/TUI/API аналогов) и
+  0002 (внутренняя архитектура pi/opencode/codewhale).
+- Архитектура `we`: `doc/ARCHITECTURE.md` (Go-пакеты/потоки/границы),
+  ADR `doc/ai/adr/0001..0006`, `D-17` (ADR отдельно от SPEC);
+  `SPEC-A` — требования к архитектуре.
+- Нормативные добавления: `D-18` zero-config (установка — копирование
+  `we` в PATH; `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/
+  `--no-comments`/`--showconf`/`--reset` по опыту cnet/cchat/cterm);
+  `D-13` xterm-слой, `D-14` идея CLI-апплетов, `D-15/D-16` TUI уровня pi.
+  Подключены источники xlog/yconf/yterm? (xlog, yconf/confdoc/genconf,
+  cterm-утилиты; cnet/pkg/xterm адаптация; cnet/internal/cmd идея).
+- В `CODING-STANDARD.md` §3.3/3.3a внесено правило: `interface.go` —
+  описание структурного компонента/контракта пакета, `doc.go` —
+  пояснительная go doc документация (English).
+- Проверки: `make check` PASS (idea-check PASS), `plan_check.py` PASS;
+  `IDEA.pdf` пересобран; домашние/внешние пути из публичных документов
+  убраны. Коммит(ы) в `develop` (D-10), push — по D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Взяты на борт `github.com/azorg/xlog` и переиспользуемые pure-Go
+  пакеты/паттерны открытых пилотов (`cterm/pkg/yconf`, `confdoc`,
+  `genconf`, `atomicwrite`, `duration`, `expandhome`, `flagoptional`;
+  `cterm/pkg/vt` — кандидат; `cdialog` — PTY/матрица, без runtime).
+  Записано `D-12`, обновлены `IDEA.md`, `pkg/EXTERNAL.md`, DECISIONS;
+  `IDEA.pdf` пересобран; дополнительно решены `D-13` (`cnet/pkg/xterm` —
+  основа CLI/REPL-слоя) и `D-14` (идея CLI-апплетов `cnet`, без импорта и
+  symlink-алиасов). Коммит в `develop` (D-10), не запушен (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Убраны ссылки на закрытый файл со списком пилотов из `IDEA.md`,
+  `AGENTS.md`, `PLAN.md`, `doc/ai/quality/DECISIONS.md`; заменены на
+  обезличенное «закрытый список пилотов `ai-rnd`»/«правило публичности».
+  `IDEA.pdf` пересобран, `make check` — PASS. Коммит в `develop` (D-10),
+  не запушен (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Убраны упоминания внешнего пути из `IDEA.md` и `AGENTS.md`; ссылка на
+  сравнительную таблицу оставлена без внешнего пути. `IDEA.pdf` пересобран,
+  `make check` — PASS. Коммит в `develop` (D-10), не запушен (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Убраны домашние/абсолютные пути к `ai-rnd` из документов, Makefile,
+  скриптов и `tools/build_idea_pdf.py`: ссылки — просто `ai-rnd`;
+  дефолты инструментов — относительный сосед `../ai-rnd`/`AI_RND`.
+  `IDEA.md`/`IDEA.pdf` обновлены, `make check` — PASS.
+  Коммит в `develop` (D-10), не запушен (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Языковая политика (`D-11`): все комментарии и сообщения — English
+  (Makefile/скрипты/хуки/агенты переведены); русский — только
+  `IDEA.md`/`doc/SPEC/` (SPEC пока русский, перевод на EN отложен) и
+  рабочие документы `doc/ai/**`/`AGENT-LOG.md`. Обновлены
+  `CODING-STANDARD.md` §2, `AGENTS.md` §2, `doc/ai/STATE.md`,
+  `doc/ai/quality/DECISIONS.md` (`D-11`); `make help` на английском.
+  Коммит в `develop` (D-10), не запушен (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- Исправлен `make help`: вместо `column` (в `LC_ALL=C` экранировал
+  кириллицу как `\xd1...`) используется `awk`-форматирование
+  target/description; вывод снова читаемый UTF-8. Коммит в `develop`
+  (D-10), не запушен (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Введён собственный git-flow `we` (`D-10`): `main` — стабильная линия
   этапов (только merge-коммит из `develop`), `develop` — ветка
   разработки (SPEC, корректировки IDEA, код), MR `develop`→`main` после
@@ -89,7 +161,7 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
-- Создан публичный репозиторий `~/work/we` (каркас ai-rnd, сценарий C):
+- Создан публичный репозиторий we (каркас ai-rnd, сценарий C):
   `AGENTS.md`, `CODING-STANDARD.md` (адаптирован: комментарии/go doc —
   English, пользовательская документация RU+EN), `IDEA.md`, `IDEA.pdf`,
   `Makefile`, `scripts/check-scaffold.sh`, `README.md`/`README.en.md`,

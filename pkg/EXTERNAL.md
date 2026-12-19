@@ -34,10 +34,21 @@
 |---|---|---|---|---|
 | — | — | — | — | — |
 
-Планируемые к обоснованию в SPEC (подключать только после записи здесь):
+Планируемые к обоснованию в SPEC (подключать только после записи здесь,
+D-12; внешние модули — осознанный минимум):
+- `github.com/azorg/xlog` — журналирование (штатный логгер, `D-12`);
+- `github.com/azorg/cterm/pkg/yconf`, `confdoc`, `genconf`,
+  `atomicwrite`, `duration`, `expandhome`, `flagoptional` — YAML/JSON-
+  конфигурация с комментариями/миграцией и утилиты (pure Go; импорт
+  модуля cterm, без Fyne-пакетов; при подключении версия фиксируется);
+- `github.com/goccy/go-yaml`, `go.yaml.in/yaml/v3` — зависимости yconf
+  (если используются через cterm-пакеты);
 - pure-Go SQLite — если сессии/история потребуют SQLite (альтернатива —
   файлы JSONL/JSON);
-- `gopher-lua` (чистый Go, без CGO) — встроенный Lua-рантайм расширений.
+- `github.com/yuin/gopher-lua` (чистый Go, без CGO) — встроенный
+  Lua-рантайм расширений;
+- `golang.org/x/term` (и `github.com/creack/pty` для PTY-тестов) — для
+  адаптированного CLI/REPL-слоя по мотивам `cnet/pkg/xterm` (`D-13`).
 
 ## 3. Форки и локальные правки
 

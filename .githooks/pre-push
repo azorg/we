@@ -1,9 +1,9 @@
 #!/bin/sh
 # File: "pre-push"
 #
-# Ограничение размера push-пакета (опция; по умолчанию 16 МиБ).
-# Считается диапазон <local sha> ^<remote sha>; для новой ветки —
-# разность с remote-tracking. Пропуск: git push --no-verify;
+# Push pack size limit (optional; default 16 MiB).
+# Computes range <local sha> ^<remote sha>; for a new branch — difference
+# with remote-tracking refs. Bypass: git push --no-verify;
 # AI_RND_MAX_MB=N; AI_RND_SKIP_SIZE_CHECK=1.
 
 [ "${AI_RND_SKIP_SIZE_CHECK:-0}" = "1" ] && exit 0

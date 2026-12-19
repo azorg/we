@@ -1,20 +1,20 @@
 #!/bin/sh
 # File: "commit-msg"
 #
-# Проверка сообщения коммита: Conventional Commits 1.0.0 плюс расширения
-# комплекта (release/research/merge). Норма — REGULATION §5.12.1.
-# Служебные коммиты (merge, revert, fixup/squash/amend) пропускаются.
-# Обход разово: git commit --no-verify; систематический обход — дефект.
+# Commit message check: Conventional Commits 1.0.0 plus kit extensions
+# (release/research/merge). Norm — REGULATION §5.12.1.
+# Service commits (merge, revert, fixup/squash/amend) are skipped.
+# One-off bypass: git commit --no-verify; systematic bypass is a defect.
 
 msg=${1:?commit-msg: no message file}
 subject=$(sed -n '1p' "$msg" | sed 's/[[:space:]]*$//')
 
-# Пустое/комментированное сообщение оставляем git (empty message).
+# Empty/commented message: leave it to git (empty message).
 case "$subject" in
     ''|'#'*) exit 0 ;;
 esac
 
-# Служебные сообщения git.
+# Git service messages.
 case "$subject" in
     Merge\ *|Revert\ \"*|fixup!*|squash!*|amend!*) exit 0 ;;
 esac
@@ -24,29 +24,29 @@ pattern="^($types)(\([a-z0-9._/-]+\))?!?: .+"
 
 if ! printf '%s' "$subject" | grep -Eq "$pattern"; then
     cat >&2 <<EOF
-commit-msg: сообщение не по Conventional Commits (REGULATION §5.12.1)
-  формат:   <тип>(<область>)[!]: <тема>
-  типы:     feat fix docs style refactor perf test build ci chore
+commit-msg: subject is not Conventional Commits (REGULATION §5.12.1)
+  format:   <type>(<scope>)[!]: <subject>
+  types:    feat fix docs style refactor perf test build ci chore
             release research merge
-  тема:     72 символа рекомендуется, предел 120
-  пример:   feat(gates): уровни fast/full/night
-  получено: $subject
-  обход разово: git commit --no-verify
+  subject:  72 chars recommended, max 120
+  example:  feat(gates): fast/full/night levels
+  got:      $subject
+  one-off bypass: git commit --no-verify
 EOF
     exit 1
 fi
 
 len=$(printf '%s' "$subject" | wc -m | tr -d ' ')
 if [ "$len" -gt 120 ]; then
-    echo "commit-msg: тема $len символов > 120 (§5.12.1)" >&2
+    echo "commit-msg: subject length $len > 120 (§5.12.1)" >&2
     exit 1
 fi
 if [ "$len" -gt 72 ]; then
-    echo "commit-msg: тема $len > 72 (рекомендуется короче)" >&2
+    echo "commit-msg: subject length $len > 72 (shorter is recommended)" >&2
 fi
 
 case "$subject" in
-    *.) echo "commit-msg: точка в конце темы (§5.12.1)" >&2; exit 1 ;;
+    *.) echo "commit-msg: trailing period in subject (§5.12.1)" >&2; exit 1 ;;
 esac
 
 exit 0

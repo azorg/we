@@ -1,0 +1,44 @@
+# SPEC-A — Требования к архитектуре и границам
+
+| Поле | Значение |
+|---|---|
+| Файл | `doc/SPEC/SPEC-A-architecture.md` |
+| Версия | 0.0.1 |
+| Дата | 2026-12-19 |
+| Статус | DRAFT |
+| Примечание | SPEC — требования; декомпозиция/ADR — `doc/ARCHITECTURE.md`, `doc/ai/adr/` |
+
+## 1. Нормативные требования
+
+- `REQ-ARCH-001 (MUST)` Ядро агента/сессий/действий MUST быть отделено от
+  интерфейсов CLI/TUI и от провайдеров/инструментов интерфейсами; одно
+  действие MUST иметь одну реализацию и одинаковое поведение в CLI/TUI
+  (`INV-TERM-001`). Проверка: arch-check/тесты паритета, ревью ADR.
+- `REQ-ARCH-002 (MUST)` Расширения и инструменты MUST работать только
+  через capability-API и проверку permissions; прямой доступ к ОС/сети/
+  секретам в обход ядра запрещён (`INV-EXT-001/002`). Проверка: arch-check,
+  негативные тесты.
+- `REQ-ARCH-003 (MUST)` Внешние зависимости MUST быть ограничены
+  `pkg/EXTERNAL.md` (xlog, yconf/confdoc/genconf, YAML-пакеты, SQLite,
+  gopher-lua, x/term/pty при необходимости); локальные копии внешних
+  модулей и Fyne/cgo-компоненты MUST NOT использоваться (`REQ-BUILD-001`).
+- `REQ-ARCH-004 (MUST)` Сессии/конфигурация/секреты MUST иметь раздельных
+  владельцев и явные форматы с версией/миграцией (`SPEC-B`).
+- `REQ-ARCH-005 (MUST)` Архитектурные решения MUST оформляться ADR
+  (`doc/ai/adr/NNNN.*`) и отражаться в `doc/ARCHITECTURE.md`; изменение
+  границ/контрактов — через ADR/решение (`D-17`). Проверка: ревью,
+  наличие ADR/architecture.
+
+## 2. Ограничения
+
+- Go 1.27+, `CGO_ENABLED=0`, статический бинарь; Linux первично,
+  Windows/macOS — переносимость.
+- Запрещённые направления зависимостей и правила границ — в
+  `doc/ARCHITECTURE.md` §2 и `doc/ai/quality/ARCH-RULES.tsv` (после кода).
+- Детальная декомпозиция пакетов — `doc/ARCHITECTURE.md` (не нормативный
+  SPEC); решения — ADR-0001..0006.
+
+## 3. Ссылки
+
+`doc/ARCHITECTURE.md`, `doc/ai/adr/README.md`,
+`doc/ai/research/0002.analog-architectures.md`, `SPEC-O-contracts.md`.

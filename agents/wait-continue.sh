@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # File: "wait-continue.sh"
 #
-# Watcher: ждёт STATUS=DONE, сбрасывает IDLE и запускает следующий run.
-# Запускать ВНЕ активной сессии; два watcher'а одновременно запрещены.
+# Watcher: waits for STATUS=DONE, resets IDLE and starts the next run.
+# Run OUTSIDE an active session; two watchers at once are forbidden.
 #
 # env:
-#   POLL=5                 интервал опроса, с
-#   PROMPT="продолжи"      текст задания
-#   CMD='pi -p "$PROMPT"'  команда run (по умолчанию pi -p)
-#   DRY_RUN=1              только показать, не запускать
+#   POLL=5                 polling interval, seconds
+#   PROMPT="continue"      task text
+#   CMD='pi -p "$PROMPT"'  run command (default pi -p)
+#   DRY_RUN=1              print only, do not run
 #
-# Watcher не делает commit/push/clean.
+# Watcher never commits/pushes/cleans.
 
 set -uo pipefail
 
@@ -18,7 +18,7 @@ SELF_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 AGENTS=$SELF_DIR
 STATUS="$AGENTS/STATUS"
 POLL=${POLL:-5}
-PROMPT=${PROMPT:-"продолжи работу по AGENTS.md и последнему отчёту"}
+PROMPT=${PROMPT:-"continue per AGENTS.md and the latest report"}
 CMD=${CMD:-'pi -p "$PROMPT"'}
 DRY_RUN=${DRY_RUN:-0}
 

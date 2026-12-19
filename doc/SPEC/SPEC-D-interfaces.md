@@ -1,0 +1,235 @@
+# SPEC-D — Интерфейсы, CLI, провайдеры и API расширений
+
+| Поле | Значение |
+|---|---|
+| Файл | `doc/SPEC/SPEC-D-interfaces.md` |
+| Версия | 0.0.1 |
+| Дата | 2026-12-19 |
+| Статус | DRAFT |
+| Основание | `IDEA.md`, `SPEC.md` §4, research 0001/0002 |
+
+## 1. Общие положения
+
+CLI/TUI используют общее ядро действий. Сообщения/ошибки/логи/справка —
+English; пользовательские руководства — RU+EN; `IDEA`/SPEC/`doc/ai` —
+русский (`D-11`). Версии контрактов явные (`api_version`, `version`).
+
+## 2. CLI
+
+### 2.1. Запуск
+
+```text
+we [options] [--] [@files...] [messages...]
+we <command> [options] [args...]
+```
+
+Без команды — TUI (при TTY; иначе print/текст). `@path` — файл/изображение
+(относительно cwd); stdin — ввод; `--` — конец опций (сообщение с `-`).
+`we <prompt>` — default-команда, если первый токен не является командой
+и не начинается с `-` (совместимость с pi; `we run ...` — явно).
+
+### 2.2. Опции (pi-совместимые; полный список — эталон pi 1.10.0)
+
+| Группа | Опции |
+|---|---|
+| Режим/вывод | `-p/--print`, `--mode text|json|rpc`, `--export <file> [out]` |
+| Модель | `--provider <name>`, `--model <pattern>`, `--models <patterns>`, `--thinking <level>`, `--api-key <key>`, `--list-models [search]` |
+| Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
+| Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
+| Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
+| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--help`, `-v/--version` |
+
+`--thinking`: `off|minimal|low|medium|high|xhigh|max` (клампится по
+способностям модели). `--models`: точные ID/`provider/model`, fuzzy/
+glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
+(меняет default); MCP-инструменты сохраняются, если нет `mcp__*`;
+`--exclude-tools` — denylist после всего. `--session*`: ограничения
+сочетаний как в pi (`--fork` не с `--session/-c/-r/--no-session`;
+`--session-id` не с `--session/-c/-r`).
+
+### 2.3. Подкоманды `we`
+
+| Команда | Подкоманды/назначение |
+|---|---|
+| `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
+| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `set/get`, мастер (`--wizard`) |
+| `models` | список/поиск моделей (`--json`) |
+| `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
+| `auth` | `login`, `logout`, `check [--json]`, `status`, `print-api-key`, `print-bearer-token` |
+| `mcp` | `add`, `remove`, `list [--json]`, `login`, `logout`, `enable/disable`, `expose` |
+| `ext` | `new`, `lint`, `test`, `pack`, `install`, `uninstall`, `export`, `import`, `list`, `enable`, `disable` |
+| `pack` | пакет/шаринг расширений (`export/import/pack`) |
+| `update` | обновление `we`/расширений/каталога моделей (`--extensions`, `--models`, `--all`, `--force`, `--self`) |
+| `list` | список установленных источников/расширений |
+| `install/remove/uninstall` | алиасы управления расширениями/пакетами |
+| `doctor` | диагностика (`--json`, `--probe-local`, `--probe-api`, без секретов) |
+| `help` | справка/`--help` |
+
+Коды возврата: `0` успех; `1` ошибка выполнения/проверки; `2` ошибка
+использования/аргументов (для `--help` — 0; для `--version` — 0).
+В `--mode json/rpc` stdout — только JSONL (`SPEC-D` §7).
+
+### 2.4. Совместимость флагов/расширений
+
+Расширения могут регистрировать long-флаги через манифест/API
+(`flags`); неизвестные short-флаги — ошибка. `--` завершает разбор.
+Глобальные флаги (`--log-*`, `--version`, `--help`, `--agent-dir`) — до
+команды; флаги команды — после команды; pass-through для `run`/`-p`
+(`SPEC-C` §2).
+
+## 3. TUI
+
+Полный нормативный паритет — `SPEC-T-tui-pi-parity.md`: экран/зоны,
+клавиши (`tui.*`, `app.*`), slash-команды, потоки (очередь, `@`,`!`,
+сессии/дерево, модели/thinking, настройки/доверие/MCP/расширения),
+визуальный язык и приёмка `AC-TUI-01`.
+
+## 4. Конфигурация и пути
+
+- Пути: `~/.we/` (config, auth, sessions, ext, history, cache/state),
+  `<project>/.we/` (config, ext, mcp), XDG-состояние/кэш при наличии.
+- Формат/поля/приоритет/миграции — `SPEC-B` §2; `REQ-CFG-001..005`.
+- Секреты: `~/.we/auth.json`/хранилище 0600 или env; в конфиге — только
+  ссылки/имена; вывод `auth print-*` — только по явному запросу.
+
+## 5. API РАСШИРЕНИЙ (основной раздел)
+
+### 5.1. Манифест (`manifest.yaml|json`)
+
+Поля: `name`, `version` (SemVer), `api_version` (`"1"`), `runtime`
+(`prompt|lua|go|python|mcp|skill`), `description` (`{ru,en}`), `entry`,
+`permissions` (fs/net/exec/secrets/model/tools/limits), `provides`
+(tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
+`config` (схема параметров), `ui` (опционально), `hash`/`signature` в
+пакете. Схема/валидация — `we ext lint` (JSON-вывод ошибок).
+
+### 5.2. Capability-API (единый для всех рантаймов)
+
+Объект контекста/API (имена — стабильные, JSON-совместимые):
+
+| Группа | Методы (минимум) |
+|---|---|
+| Инструменты | `registerTool({name, description, schema(JSON Schema), handler, permissions?, render?})` |
+| Команды | `registerCommand(name, {description, args?, handler, completion?})`; `registerShortcut(key, {handler, description})`; `registerFlag(name, {type, description})` |
+| События | `on(event, handler)`; список событий — §5.6 |
+| Конфиг | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
+| Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав), `exec.run` (командные права) |
+| Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
+| UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
+| Сервис | `we exec/argv` (если разрешено), `storage.get/set` (per-extension), `events.emit` (внутренние) |
+
+Ограничения: никаких прямых `os/exec`/`net`/`fs` вне API; вызовы
+асинхронные; ошибки структурированные (`{code,message,details?}`); таймаут
+и отмена через `ctx.signal`/`ctx.cancel()`; версия API — `api_version`.
+
+### 5.3. Prompt-расширения (декларативные)
+
+Манифест + `prompts/` (Markdown/JSON): системные инструкции/дополнения,
+команды (`/name [args]`), шаблоны промптов, субагенты/роли, правила
+инструментов/моделей (в пределах permissions). Без кода; исполняются
+ядром; ИИ может сгенерировать за один промпт.
+
+### 5.4. MCP
+
+Конфиг `mcp.json` (global/project): stdio (`command`,`args`,`env`,`cwd`)
+и HTTP/SSE (`url`,`headers`, OAuth); `exposure`:
+`direct|codemode|deferred`; инструменты `mcp__<server>__<tool>`;
+`tool_search` для deferred; команды `we mcp ...`; OAuth login/logout;
+ошибки подключения — в `we doctor`/`mcp list`, без секретов.
+
+### 5.5. Skills и шаблоны промптов
+
+- Skill: каталог/файл `SKILL.md` с frontmatter (`name`, `description`,
+  `version`?), Markdown-инструкции/ресурсы; обнаружение в
+  `~/.we/skills`, `.we/skills`, пакетах; `/skill:<name>` (настройка
+  `enableSkillCommands`); валидация/шаринг.
+- Prompt templates: Markdown-файлы (`~/.we/prompts`, `.we/prompts`,
+  пакеты) с аргументами; доступны как `/name`; `/reload`.
+
+### 5.6. События (хуки)
+
+Жизненный цикл: `project_trust`, `resources_discover`, `session_start`,
+`session_info_changed`, `session_before_switch`, `session_before_fork`,
+`session_before_compact`, `session_compact`, `session_compact_failed`,
+`session_before_tree`, `session_tree`, `session_shutdown`.
+Агент/сообщения/инструменты: `before_agent_start`, `agent_start`,
+`agent_end`, `turn_start`, `turn_end`, `message_start`, `message_update`,
+`message_end`, `tool_execution_start`, `tool_execution_update`,
+`tool_execution_end`, `tool_call`, `tool_result`, `user_bash`, `input`,
+`context`, `context_with_system`, `before_provider_request`,
+`after_provider_response`, `provider_stream_event`, `model_select`,
+`thinking_level_select`. Обработчики получают `event` и `ctx`; могут
+изменять/дополнять контекст/результат в пределах контракта; ошибки не
+роняют ядро (лог + событие).
+
+### 5.7. Команды управления расширениями
+
+`we ext new <name> [--runtime prompt|lua|go|python|mcp|skill]` — шаблон;
+`we ext lint <path>` — валидация манифеста/прав/схем (JSON-диагностика);
+`we ext test <path>` — запуск тестов/смоук-вызовов в изоляции;
+`we ext pack <path>` — `.we-pack` + хэш/подпись + манифест;
+`we ext install <pack|dir> [--scope user|project]` — проверка прав,
+подтверждение, установка; `we ext list/enable/disable/uninstall`;
+`we ext export/import` — обмен.
+
+### 5.8. Пакет и обмен
+
+`.we-pack` (tar.gz/zip) с манифестом, файлами, `MANIFEST.sha256`,
+опциональной подписью; установка не исполняет код без подтверждения
+прав; `api_version` проверяется; секреты запрещены в пакете; каталог/
+индекс/репозиторий — `OPEN`/позже; экспорт = тот же формат.
+
+### 5.9. Контракты рантаймов
+
+- **Lua** (`gopher-lua`): скрипт получает `we` (capability API), JSON
+  мост (`json.encode/decode`), `log`, `ctx`; лимиты инструкций/памяти/
+  времени; ошибки — `pcall` → structured error; hot reload по `/reload`.
+- **Go**: расширение — отдельный бинарь/модуль, запускаемый ядром как
+  процесс; протокол JSON-RPC 2.0 поверх stdio: `initialize` (manifest/
+  permissions), `register` (tools/commands/hooks), `invoke`, `event`,
+  `shutdown`; SDK-шаблон/пример; без CGO-плагинов.
+- **Python**: скрипт/пакет запускается системным `python3` как процесс
+  (без обязательного venv); тот же JSON-RPC-контракт; при отсутствии
+  python3 — явная ошибка «runtime unavailable» (ядро работает);
+  `we ext lint` проверяет манифест/entry.
+- **MCP/Skill/Prompt**: см. §5.3–5.5; общий capability-реестр.
+
+### 5.10. Версионирование API
+
+`api_version: "1"` — совместимые расширения; несовместимые изменения —
+`api_version: "2"` и/или поле `min_we_version`; ядро отклоняет
+неподдерживаемые версии с понятной диагностикой.
+
+## 6. Провайдеры LLM
+
+- Адаптеры MVP: OpenAI-совместимый (облако/локально: baseUrl, без
+  токена/с apiKey, stream, tools, reasoning/thinking по capabilities),
+  Anthropic (messages/tool use), при наличии — Google/другие (OPEN).
+- Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
+  `we models [search]`/`--list-models`; `--provider` ограничивает поиск.
+- Аутентификация: env (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` и др.),
+  `~/.we/auth.*`/`we auth`, `--api-key` (не сохраняется); OAuth —
+  OpenCode/Anthropic и др. по мере (OPEN); секреты не в логах.
+- Параметры: `baseUrl`, `headers`, `apiKey`/`secretRef`, `contextWindow`,
+  `maxOutputTokens`, `thinking`/`reasoning`, `toolCall`, `images`,
+  `stream`, `timeout/retries` (`SPEC-E/F`).
+- Ошибки: классификация (auth/rate-limit/network/context/overload/
+  invalid-request), retry/backoff по настройкам, сообщения без секретов.
+
+## 7. Форматы вывода
+
+- `text`: финальный текст ассистента в stdout; ошибки — stderr.
+- `json` (JSONL): записи событий (header/session, message/turn,
+  tool_call/result, usage, compaction, error, done) с `type`/`ts`/полями;
+  стабильные имена/версия (`SPEC-B`/Q).
+- `rpc` (JSONL): команды stdin + ответы/события stdout; корреляция `id`;
+  `initialize`, `prompt`, `abort`, `shutdown` (минимальный набор MVP,
+  расширение — OPEN); без смешивания логов в stdout.
+- `--export`: HTML или JSONL-сессия (по расширению/флагу).
+
+## 8. Требования к совместимости/проверке
+
+- Эталонный список опций/команд — `doc/ai/research/0001` (pi 1.10.0);
+  отличия — матрица `SPEC-C` §5; тесты парсера/справки/JSONL.
+- `REQ-CLI-*`, `REQ-TUI-*`, `REQ-EXT-*`, `REQ-LLM-*` — в `SPEC.md`;
+  приёмочные сценарии — `SPEC-Q`, тесты — `SPEC-G`.

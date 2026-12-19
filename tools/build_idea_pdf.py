@@ -104,7 +104,7 @@ def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     src = os.path.join(root, args.src)
     out = os.path.join(root, args.out)
-    ai_rnd = os.environ.get("AI_RND", os.path.expanduser("~/work/ai-rnd"))
+    ai_rnd = os.environ.get("AI_RND", os.path.expanduser("ai-rnd"))
     checker = os.path.join(ai_rnd, "tools/check-md-lists.py")
     if os.path.isfile(checker):
         run([sys.executable, checker, "--check", src])

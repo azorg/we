@@ -15,7 +15,7 @@ parity, and RU/EN documentation.
 
 `we` is a public pilot of the `ai-rnd` framework (`D-06`): the secondary
 mission is to feed generalized lessons and improvements back into
-`~/work/ai-rnd` as separate changes/reports.
+`ai-rnd` as separate changes/reports.
 
 ## Stage
 

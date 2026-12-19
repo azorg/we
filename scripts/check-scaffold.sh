@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # File: "check-scaffold.sh"
 #
-# Проверка каркаса проекта We Extend: обязательные файлы, ссылки в Markdown,
-# отпечаток IDEA.pdf, отсутствие незаполненных шаблонных маркеров.
-# Сообщения — English; комментарии — Russian.
-# Код возврата: 0 — PASS/SKIP, 1 — находки, 2 — ошибка использования.
+# Project scaffold check for We Extend: required files, Markdown links,
+# IDEA.pdf fingerprint, unresolved template placeholders, version match.
+# All messages and comments are English.
+# Exit codes: 0 — PASS/SKIP, 1 — findings, 2 — usage error.
 
 set -uo pipefail
 
 ROOT=${1:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
-AI_RND=${AI_RND:-$HOME/work/ai-rnd}
+AI_RND=${AI_RND:-$(cd "$ROOT/.." && pwd)/ai-rnd}
 fail=0
 
 note() { echo "scaffold-check: $*"; }
@@ -37,8 +37,9 @@ for rel in "${required[@]}"; do
   [ -s "$ROOT/$rel" ] || err "missing or empty: $rel"
 done
 
-# Версия: IDEA.md, doc/SPEC/README.md и doc/SPEC/SPEC*.md (если есть)
-# должны совпадать с VERSION.txt (версия продукта we, не ai-rnd).
+# Version: IDEA.md, doc/SPEC/README.md and doc/SPEC/SPEC*.md (if present)
+# must match VERSION.txt (product version we, not ai-rnd).
+# The field names below are Russian because the documents are Russian (D-11).
 if [ -s "$ROOT/VERSION.txt" ]; then
   project_ver=$(tr -d '[:space:]' < "$ROOT/VERSION.txt")
   check_version_file() {
@@ -60,7 +61,7 @@ if [ -s "$ROOT/VERSION.txt" ]; then
   done
 fi
 
-# IDEA.pdf должен нести отпечаток SHA-256 исходного IDEA.md.
+# IDEA.pdf must carry the SHA-256 fingerprint of IDEA.md.
 if [ -s "$ROOT/IDEA.md" ] && [ -s "$ROOT/IDEA.pdf" ]; then
   digest=$(sha256sum "$ROOT/IDEA.md" | awk '{print $1}')
   if command -v pdftotext >/dev/null 2>&1; then
@@ -72,7 +73,7 @@ if [ -s "$ROOT/IDEA.md" ] && [ -s "$ROOT/IDEA.pdf" ]; then
   fi
 fi
 
-# Незаполненные шаблонные маркеры в корневых документах/STATE.
+# Unresolved template placeholders in root documents/STATE.
 for rel in AGENTS.md CODING-STANDARD.md README.md README.en.md \
            doc/ai/STATE.md doc/ai/quality/DECISIONS.md; do
   [ -f "$ROOT/$rel" ] || continue
@@ -81,14 +82,14 @@ for rel in AGENTS.md CODING-STANDARD.md README.md README.en.md \
   fi
 done
 
-# Относительные Markdown-ссылки — внешним инструментом ai-rnd, если есть.
+# Relative Markdown links via the ai-rnd tool if present.
 if [ -f "$AI_RND/tools/check-links.py" ]; then
   python3 "$AI_RND/tools/check-links.py" "$ROOT" || fail=1
 else
   note "SKIP markdown links (no $AI_RND/tools/check-links.py)"
 fi
 
-# Версия в VERSION.txt — SemVer-подобная.
+# VERSION.txt must be X.Y.Z.
 if [ -s "$ROOT/VERSION.txt" ] && \
    ! grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' "$ROOT/VERSION.txt"; then
   err "VERSION.txt must be X.Y.Z"

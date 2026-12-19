@@ -1,4 +1,4 @@
-# Локальные файлы координации: в git входит только STATUS и правила.
+# Local coordination files: only STATUS and rules are tracked in git.
 chat.log
 locks/*.lock
 !locks/.gitkeep

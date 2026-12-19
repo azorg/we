@@ -1,15 +1,15 @@
 #!/bin/sh
 # File: "pre-commit"
 #
-# Ограничение упакованного размера коммита (опция; по умолчанию 16 МиБ —
-# типичный потолок push в корпоративный GitLab/GitHub).
-# Staging-дерево превращается во временный коммит, pack-objects считает
-# сжатое приращение — метрика совпадает с лимитом push. Ловит случайное
-# добавление vendor/, бинарников, БД, архивов.
+# Staged commit pack size limit (optional; default 16 MiB — a typical push
+# ceiling for corporate GitLab/GitHub).
+# The staging tree becomes a temporary commit; pack-objects computes the
+# compressed delta — the metric matches the push limit. Catches accidental
+# additions of vendor/, binaries, databases, archives.
 #
-# Пропуск разово:  git commit --no-verify
-# Другой лимит:    AI_RND_MAX_MB=N git commit ...
-# Отключение:      AI_RND_SKIP_SIZE_CHECK=1 git commit ...
+# One-off bypass:  git commit --no-verify
+# Other limit:     AI_RND_MAX_MB=N git commit ...
+# Disable:         AI_RND_SKIP_SIZE_CHECK=1 git commit ...
 
 [ "${AI_RND_SKIP_SIZE_CHECK:-0}" = "1" ] && exit 0
 limit_mb=${AI_RND_MAX_MB:-16}

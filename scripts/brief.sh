@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# brief.sh — сводка состояния проекта для первой реплики агента.
+# brief.sh — project state summary for the agent's first reply.
 #
-# Регламент §5.1: в начале сессии агент читает AGENTS.md и даёт краткую
-# справку по открытым работам, а не начинает с правок. Состав справки:
-# TODO, техдолг, планы, незакрытые аудиты, нереализованные ADR; порядок
-# выбора — §5.14b.
+# REGULATION §5.1: at session start the agent reads AGENTS.md and gives a
+# brief summary of open work instead of starting edits. Summary contents:
+# TODO, tech debt, plans, open audits, unimplemented ADR; priority order —
+# §5.14b.
 #
-#   scripts/brief.sh [путь]        # по умолчанию текущий каталог
+#   scripts/brief.sh [path]        # defaults to the current directory
 #
-# Выход: текст (≤ 12 строк). Код 0 всегда: справка — не гейт.
+# Output: text (<= 12 lines). Exit code is always 0: brief is not a gate.
 
 set -uo pipefail
 ROOT=${1:-.}
-cd "$ROOT" 2>/dev/null || { echo "brief: нет каталога $ROOT"; exit 0; }
+cd "$ROOT" 2>/dev/null || { echo "brief: no such directory $ROOT"; exit 0; }
 
 todo=0; todo_top=""
 if [ -f TODO.md ]; then
-	# пункты: строкой «[ ] …» или строкой таблицы «| [ ] ID …»
+	# items: line "[ ] ..." or table row "| [ ] ID ..."
 	todo=$(grep -cE '^(\|[[:space:]]*)?\[ \]' TODO.md 2>/dev/null || true)
 	todo_top=$(grep -E '^(\|[[:space:]]*)?\[ \]' TODO.md 2>/dev/null \
 		| grep -oE '\[[[:space:]]*\][^A-Za-zА-Яа-я]*[A-Za-zА-Яа-я]+-[0-9]+' \
@@ -25,11 +25,12 @@ fi
 todo=${todo:-0}
 
 debt=0; debt_ids=""; debt_brief=""; debt_flag=""
-for tool in "$ROOT/tools/debt_check.py" "${AI_RND:-$HOME/work/ai-rnd}/tools/debt_check.py" \
+for tool in "$ROOT/tools/debt_check.py" "${AI_RND:-../ai-rnd}/tools/debt_check.py" \
             "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." 2>/dev/null && pwd)/tools/debt_check.py"; do
 	if [ -f "$tool" ] && command -v python3 >/dev/null 2>&1; then
 		line=$(python3 "$tool" --brief --root "$ROOT" 2>/dev/null || true)
 		if [ -n "$line" ]; then
+			# The ai-rnd debt tool prints Russian labels (doc/ai is Russian).
 			debt_brief=$(printf '%s' "$line" | sed 's/^долг: //; s/ | красный флаг:.*//')
 			debt_flag=$(printf '%s' "$line" | sed -n 's/.*красный флаг: //p')
 			debt=$(printf '%s' "$debt_brief" | grep -oE '^[0-9]+' || true)
@@ -43,12 +44,13 @@ for f in doc/ai/debt/TECH-DEBT.md doc/ai/debt/TECH-DEBT.txt doc/ai/debt/*.md; do
 	[ -f "$f" ] || continue
 	ids=$(grep -oE 'TD-[0-9]+' "$f" 2>/dev/null | sort -u | tr '\n' ' ')
 	for id in $ids; do
-		# запись реестра — абзац с ID (до пустой строки): статус в конце
+		# registry entry is a paragraph starting with the ID (up to a blank
+		# line); status at the end
 		line=$(awk -v id="$id" '
 			index($0, id ".") == 1 { p = 1 }
 			p { print; if ($0 ~ /^[[:space:]]*$/) exit }
 			' "$f" 2>/dev/null || true)
-		# нет записи (упоминание/перенос) — не открытый долг
+		# no entry (mention/transfer) — not open debt
 		[ -z "$line" ] && continue
 		if printf '%s' "$line" | grep -qiE \
 			'закрыт|принят|передан|отмен|решён|решен'; then
@@ -65,7 +67,7 @@ plans=0; plans_ids=""; drafts=0
 for f in doc/ai/plans/*.md; do
 	[ -f "$f" ] || continue
 	case "$(basename "$f")" in README*|PLANS-STATUS*|INDEX*) continue ;; esac
-	# статус — в шапке; отдельно «в работе» и «черновик»
+	# status is in the header; "in progress" and "draft" counted separately
 	frag=$(head -10 "$f" 2>/dev/null | grep -m1 -i 'статус' \
 		| sed 's/.*[Сс]татус//' | sed 's/^[[:space:]:|]*//' | cut -d'|' -f1 | cut -d';' -f1 | cut -d',' -f1)
 	[ -z "${frag// /}" ] && continue
@@ -101,13 +103,21 @@ done
 
 debt=${debt:-0}
 [ -n "$debt_ids" ] && debt_ids=$(printf '%s' "$debt_ids" | xargs || true)
-echo "[BRIEF] TODO: $todo${todo_top:+ (${todo_top% })} | долг: $debt${debt_ids:+ [$debt_ids]}${debt_flag:+ | красный флаг: $debt_flag}"
-echo "Планы: $plans${plans_ids:+ [${plans_ids% }]}${drafts:+ +${drafts} черновик} | аудиты: $audits | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
+# The external debt tool prints Russian YES/NO labels; display English.
+debt_flag_disp=""
+case "$debt_flag" in
+	ДА) debt_flag_disp="YES" ;;
+	НЕТ) debt_flag_disp="NO" ;;
+	"") ;;
+	*) debt_flag_disp="$debt_flag" ;;
+esac
+echo "[BRIEF] TODO: $todo${todo_top:+ (${todo_top% })} | debt: $debt${debt_ids:+ [$debt_ids]}${debt_flag_disp:+ | red flag: $debt_flag_disp}"
+echo "Plans: $plans${plans_ids:+ [${plans_ids% }]}${drafts:+ +${drafts} draft} | audits: $audits | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
 if [ "$todo" -gt 6 ]; then
-	echo "Внимание: открытых пунктов больше 6 — §5.14a (список стал хранилищем)"
+	echo "Warning: more than 6 open items — §5.14a (the list became storage)"
 fi
 if [ "$debt_flag" = "ДА" ]; then
-	echo "КРАСНЫЙ ФЛАГ ДОЛГА: новые функции не брать до решения владельца (§5.7.5)."
+	echo "DEBT RED FLAG: do not take new features until the owner decides (§5.7.5)."
 fi
-echo "Порядок: класс I (без решений) → II (§5.14b): TODO, долг, аудит, планы, остатки."
+echo "Order: class I (no decisions) -> II (§5.14b): TODO, debt, audit, plans, leftovers."
 # EOF: "brief.sh"
