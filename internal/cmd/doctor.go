@@ -139,11 +139,15 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 				dp.Credential = true
 			}
 			if probeAPI || (probeLocal && isLocalURL(row.BaseURL)) {
-				ok, status := probeEndpoint(ctx, row.BaseURL)
-				dp.Probe = status
-				dp.ProbeOK = &ok
-				if !ok {
-					rep.Warnings = append(rep.Warnings, fmt.Sprintf("provider %s probe failed: %s", row.Name, status))
+				if offlineMode() {
+					dp.Probe = "offline (skipped)"
+				} else {
+					ok, status := probeEndpoint(ctx, row.BaseURL)
+					dp.Probe = status
+					dp.ProbeOK = &ok
+					if !ok {
+						rep.Warnings = append(rep.Warnings, fmt.Sprintf("provider %s probe failed: %s", row.Name, status))
+					}
 				}
 			}
 		}

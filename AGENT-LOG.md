@@ -1242,3 +1242,16 @@
   `Test_Main_ExplicitExtensionAndResourceFlags`.
 - Проверки: `gofmt`, `go test ./pkg/ext ./internal/tui ./internal/cmd`
   PASS.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- CLI-поверхность (`WE-0057`, план 0054, шаг 3.1, часть 3): `--verbose`
+  (WE_VERBOSE/WE_LOG_LEVEL=debug + startup-диагностика в stderr без секретов
+  и без загрязнения stdout) и `--offline` (WE_OFFLINE=1) для `run`/`tui`,
+  также как глобальные флаги до команды; offline пропускает MCP HTTP
+  серверы с предупреждением и `doctor --probe-api`; правки Автора
+  (`D-55` версия `we <Version>+<GitHash>`, `ChangeLog`) вошли в коммит
+  0907a3f как есть (`D-08`).
+- Тесты: `Test_Main_OfflineAndVerboseFlags`.
+- Проверки: `gofmt`, `go vet ./internal/cmd`, `go test ./internal/cmd`
+  PASS. Шаг 3.1 плана 0054 закрыт (кроме `--export`, он в шаге 3.3).

@@ -5,6 +5,7 @@ package cmd
 import (
 	"flag"
 	"fmt"
+	"os"
 	"strings"
 
 	"github.com/azorg/we/internal/tui"
@@ -22,6 +23,8 @@ type resourceFlags struct {
 	themePaths     stringListFlag
 	useTheme       string
 	noThemes       bool
+	verbose        bool
+	offline        bool
 }
 
 // bind registers the resource flags on fs.
@@ -39,6 +42,47 @@ func (r *resourceFlags) bind(fs *flag.FlagSet) {
 	fs.Var(&r.themePaths, "theme", "load a theme file or directory (repeatable)")
 	fs.StringVar(&r.useTheme, "use-theme", "", "set the initial interactive theme for this run")
 	fs.BoolVar(&r.noThemes, "no-themes", false, "disable user theme discovery (built-ins and explicit --theme paths still load)")
+	fs.BoolVar(&r.verbose, "verbose", false, "force verbose startup diagnostics and debug logging")
+	fs.BoolVar(&r.offline, "offline", false, "disable startup network operations (same as WE_OFFLINE=1)")
+}
+
+// offlineMode reports whether --offline or WE_OFFLINE is set.
+func offlineMode() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("WE_OFFLINE"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+// verboseMode reports whether --verbose or WE_VERBOSE is set.
+func verboseMode() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("WE_VERBOSE"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+// applyProcessFlags exports --offline/--verbose to the process environment so
+// subcomponents (MCP startup, logging, nested helpers) observe the same mode.
+func (r *resourceFlags) applyProcessFlags() {
+	if r.offline {
+		_ = os.Setenv("WE_OFFLINE", "1")
+	}
+	if r.verbose {
+		_ = os.Setenv("WE_VERBOSE", "1")
+		_ = os.Setenv("WE_LOG_LEVEL", "debug")
+	}
+}
+
+// printVerboseStartup emits a verbose startup diagnostic to stderr without
+// leaking credentials or polluting stdout protocol streams.
+func printVerboseStartup(streams IO, cmd, modelRef, workDir string, tools int) {
+	if !verboseMode() {
+		return
+	}
+	fmt.Fprintf(streams.Stderr, "%s: verbose: model=%s workdir=%s tools=%d offline=%v\n", cmd, modelRef, workDir, tools, offlineMode())
 }
 
 // themeExists reports whether name resolves to a built-in theme, an explicit

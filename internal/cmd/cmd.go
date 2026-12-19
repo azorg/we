@@ -59,6 +59,17 @@ func Main(args []string, streams IO) int {
 			}
 			continue
 		}
+		if rest[0] == "--offline" {
+			_ = os.Setenv("WE_OFFLINE", "1")
+			rest = rest[1:]
+			continue
+		}
+		if rest[0] == "--verbose" {
+			_ = os.Setenv("WE_VERBOSE", "1")
+			_ = os.Setenv("WE_LOG_LEVEL", "debug")
+			rest = rest[1:]
+			continue
+		}
 		if rest[0] == "--tui-mode" || strings.HasPrefix(rest[0], "--tui-mode=") {
 			var mode string
 			if rest[0] == "--tui-mode" {

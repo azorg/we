@@ -81,6 +81,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !resFlags.validate("we tui", streams) {
 		return 2
 	}
+	resFlags.applyProcessFlags()
 	modelPatterns := config.ParseModelPatterns(modelsPatterns)
 	workDir, err := os.Getwd()
 	if err != nil {
@@ -175,6 +176,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
+	printVerboseStartup(streams, "we tui", modelRef, workDir, len(registry.SortedNames()))
 	engine := redact.New(redact.Options{
 		Enabled:   cfg.Redaction.Enabled,
 		Entities:  cfg.Redaction.Entities,

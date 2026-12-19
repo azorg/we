@@ -98,6 +98,10 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 			warnings = append(warnings, fmt.Sprintf("mcp server %q: exposure %q not wired into tools yet (use direct)", name, exposure))
 			continue
 		}
+		if offlineMode() && strings.TrimSpace(srv.URL) != "" {
+			warnings = append(warnings, fmt.Sprintf("mcp server %q skipped: offline mode (--offline)", name))
+			continue
+		}
 		client, err := mcp.StartClient(srv)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("mcp server %q: %v", name, err))

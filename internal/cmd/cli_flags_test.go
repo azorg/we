@@ -15,6 +15,7 @@ import (
 
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/session"
+	"github.com/azorg/we/pkg/mcp"
 )
 
 func Test_Main_RunSessionSelectionFlags(t *testing.T) {
@@ -237,6 +238,67 @@ func Test_Main_ExplicitExtensionAndResourceFlags(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("tui resource output missing %q:\n%s", want, out)
 		}
+	}
+}
+
+func Test_Main_OfflineAndVerboseFlags(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_OFFLINE", "")
+	t.Setenv("WE_VERBOSE", "")
+	t.Setenv("WE_LOG_LEVEL", "")
+	t.Setenv("OPENCODE_API_KEY", "test-key")
+	t.Chdir(ws)
+
+	mcpCalls := 0
+	mcpSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mcpCalls++
+		w.WriteHeader(http.StatusNotImplemented)
+	}))
+	defer mcpSrv.Close()
+	cfg := mcp.Config{Servers: map[string]mcp.Server{
+		"remote": {URL: mcpSrv.URL, Exposure: "direct"},
+	}}
+	if err := mcp.Save(mcp.GlobalPath(agentDir), cfg); err != nil {
+		t.Fatal(err)
+	}
+	llmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer llmSrv.Close()
+
+	code, out, errOut := runMain(t, "--offline", "run", "--api-key", "k", "--base-url", llmSrv.URL, "--model", "m1", "--no-session", "hi")
+	if code != 0 || strings.TrimSpace(out) != "ok" {
+		t.Fatalf("offline run: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if mcpCalls != 0 {
+		t.Fatalf("offline mode contacted MCP HTTP server %d times", mcpCalls)
+	}
+	if !strings.Contains(errOut, "offline mode") {
+		t.Errorf("offline run missing MCP skip warning: %q", errOut)
+	}
+	_ = os.Unsetenv("WE_OFFLINE")
+
+	code, out, errOut = runMain(t, "run", "--verbose", "--no-mcp", "--api-key", "k", "--base-url", llmSrv.URL, "--model", "m1", "--no-session", "hi")
+	if code != 0 || strings.TrimSpace(out) != "ok" {
+		t.Fatalf("verbose run: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "verbose: model=") || !strings.Contains(errOut, "m1") || !strings.Contains(errOut, "tools=") {
+		t.Errorf("verbose startup diagnostic missing: %q", errOut)
+	}
+	if strings.Contains(out, "verbose:") {
+		t.Errorf("verbose diagnostic polluted stdout: %q", out)
+	}
+
+	// doctor --probe-api honors offline mode without network access.
+	code, out, errOut = runMain(t, "--offline", "doctor", "--json", "--probe-api")
+	if code != 0 {
+		t.Fatalf("doctor offline: code=%d err=%q", code, errOut)
+	}
+	if !strings.Contains(out, "offline (skipped)") {
+		t.Errorf("doctor offline probe not skipped: %s", out)
 	}
 }
 

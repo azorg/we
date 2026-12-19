@@ -104,6 +104,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !resFlags.validate("we run", streams) {
 		return 2
 	}
+	resFlags.applyProcessFlags()
 	if tuiMode != "" && tuiMode != "fullscreen" && tuiMode != "regular" {
 		fmt.Fprintf(streams.Stderr, "we run: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
 		return 2
@@ -322,6 +323,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if noTools {
 		subagents = nil
 	}
+	printVerboseStartup(streams, "we run", resolved.Ref, workDir, len(registry.SortedNames()))
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if mode == "rpc" {
