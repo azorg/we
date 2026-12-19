@@ -561,7 +561,7 @@ the commons* связывает коллектив и Open Source. Команд�
 
 - идеи и структура pi/opencode/codewhale — поведение команд, форматы
   расширений/провайдеров, функциональные ожидания (документация
-  установленных версий; `~/work/space/llm/AGENT-COMPARE.txt`);
+  установленных версий; сравнительная таблица AGENT-COMPARE (pi/opencode/codewhale));
 - `cnet/cchat` — CLI/TUI-паритет, YAML/JSON-конфиг и i18n, команды
   (`~/work/cnet/cchat`), `internal/tui`, `desktop/tui/terminal_*`;
 - `cterm` — терминальные/PTY-компоненты и двуязычные руководства

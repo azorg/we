@@ -270,5 +270,5 @@ bash agents/coord.sh done <me> "итог"
   урокам `we`, `D-06`).
 - Состояние: `doc/ai/STATE.md`; решения: `doc/ai/quality/DECISIONS.md`.
 - Спецификация: `doc/SPEC/README.md`, `doc/SPEC/SPEC.md` (следующий шаг).
-- Опыт и аналоги: `~/work/space/llm/AGENT-COMPARE.txt`, документация
+- Опыт и аналоги: сравнительная таблица AGENT-COMPARE (pi/opencode/codewhale), документация
   установленных pi/opencode/codewhale; пилоты `cnet`, `cterm`, `cdialog`.
