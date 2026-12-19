@@ -60,19 +60,17 @@ func Main(args []string, streams IO) int {
 		return code
 	}
 
-	if strings.HasPrefix(first, "-") {
-		fmt.Fprintf(streams.Stderr, "we: unknown option %q (try --help)\n", first)
-		return 2
-	}
-
 	apps := builtinApplets()
 	if app, ok := apps[first]; ok {
 		ctx := context.Background()
 		return app.Run(ctx, streams, rest[1:])
 	}
 
-	fmt.Fprintf(streams.Stderr, "we: unknown command %q (try --help)\n", first)
-	return 2
+	// Default command: a first token that is not a registered command is a
+	// prompt (or an option for the default run command), matching pi and
+	// SPEC-D section 2.1. Arguments are passed through unchanged so that
+	// leading run flags and "--" keep their flag-package semantics.
+	return runApp{}.Run(context.Background(), streams, rest)
 }
 
 // printVersion writes the build metadata line.

@@ -122,6 +122,10 @@ redaction:
     "project-codename": CUSTOM
 ```
 
+`we "<prompt>"` is a shortcut for `we run "<prompt>"`: when the first
+argument is not a registered command, it is treated as a prompt (use `--`
+for prompts that start with a dash).
+
 ## TUI
 
 `we tui` (or `we` on a TTY) opens the interactive screen

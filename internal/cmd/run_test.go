@@ -5,6 +5,7 @@ package cmd
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -118,5 +119,27 @@ func Test_Main_RunSessionContinue(t *testing.T) {
 	}
 	if got := requests[1][0].Role; got != "user" {
 		t.Errorf("first continued role = %q", got)
+	}
+}
+
+func Test_Main_DefaultPromptCommand(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		data, _ := io.ReadAll(r.Body)
+		body = string(data)
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"default-ok"}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("OPENCODE_API_KEY", "test-key")
+	t.Setenv("WE_PROVIDER", "opencode-go")
+	t.Setenv("WE_MODEL", "m1")
+	t.Setenv("WE_BASE_URL", srv.URL)
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "--no-session", "--", "-leading-dash prompt"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || strings.TrimSpace(out.String()) != "default-ok" {
+		t.Fatalf("default prompt: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if !strings.Contains(body, "-leading-dash prompt") {
+		t.Errorf("request body = %q, want prompt text", body)
 	}
 }

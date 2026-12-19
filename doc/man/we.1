@@ -3,6 +3,9 @@
 we \- lightweight local AI coding agent (We Extend)
 .SH SYNOPSIS
 .B we
+[\fIoptions\fR] [\fB--\fR] [\fI@files\fR...] [\fImessages\fR...]
+.br
+.B we
 [\fIglobal flags\fR] \fIcommand\fR [\fIargs\fR...]
 .br
 .B we
@@ -12,7 +15,13 @@ we \- lightweight local AI coding agent (We Extend)
 is a lightweight, portable AI coding agent written in Go. It works with cloud
 and local LLM providers through a YAML/JSON configuration, runs built-in tools
 with explicit permission modes, stores sessions locally as JSONL, and provides
-both CLI commands and a terminal user interface.
+both CLI commands and a terminal user interface. Without a registered command,
+the first non-option argument is treated as a prompt for the default run
+command (same as
+.BR "we run" );
+use
+.B \-\-
+before a prompt that starts with a dash.
 .PP
 Help has two forms: short
 .BR \-h /\-\-h
@@ -199,6 +208,8 @@ work.
 .SH EXAMPLES
 .PP
 .nf
+we "explain internal/cmd"
+we --no-session -- "-leading dash prompt"
 we -p "explain internal/cmd"
 we run --model opencode-go/deepseek-v4.1-flash "list Go files"
 we config wizard --provider local --api ollama --model llama3.1

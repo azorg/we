@@ -66,12 +66,17 @@ func Test_Main_NoArgsShowsUsage(t *testing.T) {
 
 func Test_Main_Errors(t *testing.T) {
 	code, out, errOut := runMain(t, "--bogus")
-	if code != 2 || out != "" || !strings.Contains(errOut, "unknown option") {
+	if code != 2 || out != "" || !strings.Contains(errOut, "flag provided but not defined") {
 		t.Errorf("--bogus: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMain(t, "nope")
-	if code != 2 || out != "" || !strings.Contains(errOut, "unknown command") {
-		t.Errorf("nope: code=%d out=%q err=%q", code, out, errOut)
+	t.Setenv("OPENCODE_API_KEY", "")
+	code, out, errOut = runMain(t, "--bogus-run-flag")
+	if code != 2 || out != "" || !strings.Contains(errOut, "flag provided but not defined") {
+		t.Errorf("--bogus-run-flag: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "hello")
+	if code != 2 || !strings.Contains(errOut, "missing API key") {
+		t.Errorf("default prompt: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMain(t, "version", "extra")
 	if code != 2 || out != "" || !strings.Contains(errOut, "unexpected argument") {

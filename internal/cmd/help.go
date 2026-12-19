@@ -71,9 +71,9 @@ var globalEnv = [][2]string{
 func helpSpecs() map[string]helpSpec {
 	specs := map[string]helpSpec{
 		"we": {
-			Usage:       "we [global flags] <command> [args...]",
+			Usage:       "we [options] [--] [@files...] [messages...] | we [global flags] <command> [args...]",
 			Summary:     "We Extend (we) — lightweight local AI coding agent",
-			Description: "we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs.",
+			Description: "we runs cloud and local LLM providers for terminal coding tasks. It supports one-shot prompts with tools, sessions, YAML/JSON configuration, credential storage and multiple provider APIs. Without a registered command, the first non-option argument is treated as a prompt for the default run command (same as we run); use -- to pass a prompt that starts with a dash.",
 			Env:         globalEnv,
 			Flags: []helpFlag{
 				{Name: "h", Desc: "show the short option list"},
@@ -96,6 +96,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "print", Desc: "print mode: run one prompt and print the assistant text"},
 			},
 			Examples: []string{
+				`we "explain internal/cmd"`,
+				`we --no-session -- "-leading dash prompt"`,
 				`we -p "explain internal/cmd"`,
 				`we run --model opencode-go/deepseek-v4.1-flash "list Go files"`,
 				`we config wizard --provider local --api ollama --model llama3.1`,

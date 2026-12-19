@@ -4,6 +4,19 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 2 / `REQ-CLI-001`, `SPEC-D` §2.1: реализован default-запуск
+  `we <prompt...>` — первый токен, не являющийся зарегистрированной
+  командой, передаётся в `run` без изменения аргументов (поддерживаются
+  ведущие опции `run` и `--` для промпта с дефиса). Обновлены
+  `internal/cmd/cmd.go`, golden/help (`internal/cmd/help.go`), man-страницы
+  RU/EN (`doc/man/we.1`, `we.ru.1`) и руководства RU/EN; тесты
+  `Test_Main_Errors`, новый `Test_Main_DefaultPromptCommand`.
+- Проверки: `go test ./internal/cmd ./cmd/we ./e2e -count=1` PASS;
+  `make check` PASS (tmux 15/15, go test, idea-check). Коммит в `develop`,
+  без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Дефект 0008 (`we-tui-testing` SKILL отстал от SPEC): после `1fc2db3`
   SKILL ссылался на `REQ-TUI-004..010` вместо `REQ-TUI-001..018` и не
   покрывал обязательные проверки `REQ-TUI-011..018`. SKILL синхронизирован
