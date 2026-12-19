@@ -12,6 +12,10 @@ FUNCTIONS
 func DefaultDir() string
     DefaultDir returns the session directory (WE_SESSION_DIR or ~/.we/sessions).
 
+func ExportHTML(sess *Session, w io.Writer) error
+    ExportHTML writes a self-contained HTML transcript of sess. All content is
+    HTML-escaped (no scripts or remote assets) so it can be opened offline.
+
 func NewID() string
     NewID returns a unique session identifier.
 

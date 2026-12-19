@@ -448,7 +448,7 @@ func helpSpecs() map[string]helpSpec {
 			Commands: [][2]string{
 				{"list", "list sessions (--json for machine output)"},
 				{"show", "show session metadata/messages (--json)"},
-				{"export", "export a session as JSONL to stdout or a file"},
+				{"export <id> [file]", "export a session as JSONL (default) or HTML (--format html / .html)"},
 				{"import", "import a JSONL session (--overwrite)"},
 				{"delete", "delete a session by id"},
 				{"fork", "fork a session with a new id (--name)"},

@@ -223,6 +223,13 @@ func (s *session) handleExport(args []string) string {
 			return "error: " + err.Error()
 		}
 		defer w.Close()
+		lower := strings.ToLower(path)
+		if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm") {
+			if err := sessionpkg.ExportHTML(cur, w); err != nil {
+				return "error: " + err.Error()
+			}
+			return "session exported (html): " + path
+		}
 		if err := s.store.Export(context.Background(), cur.Header.ID, w); err != nil {
 			return "error: " + err.Error()
 		}

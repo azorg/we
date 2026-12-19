@@ -114,8 +114,9 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 	case "export":
 		fs := flag.NewFlagSet("session export", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
-		var dir string
+		var dir, format string
 		fs.StringVar(&dir, "session-dir", "", "session storage directory")
+		fs.StringVar(&format, "format", "", "export format: jsonl (default) or html (auto by .html extension)")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
 			fmt.Fprintf(streams.Stderr, "we session export: %v\n", err)
 			return 2
@@ -123,6 +124,20 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 		rest := fs.Args()
 		if len(rest) == 0 {
 			fmt.Fprintln(streams.Stderr, "we session export: session id is required")
+			return 2
+		}
+		format = strings.ToLower(strings.TrimSpace(format))
+		if format == "" && len(rest) > 1 {
+			lower := strings.ToLower(rest[1])
+			if strings.HasSuffix(lower, ".html") || strings.HasSuffix(lower, ".htm") {
+				format = "html"
+			}
+		}
+		if format == "" {
+			format = "jsonl"
+		}
+		if format != "jsonl" && format != "html" {
+			fmt.Fprintf(streams.Stderr, "we session export: unknown --format %q (jsonl|html)\n", format)
 			return 2
 		}
 		store, _ := sessionStore(dir)
@@ -137,7 +152,16 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 			file = f
 			w = f
 		}
-		err := store.Export(ctx, rest[0], w)
+		var err error
+		if format == "html" {
+			var sess *session.Session
+			sess, err = store.Load(ctx, rest[0])
+			if err == nil {
+				err = session.ExportHTML(sess, w)
+			}
+		} else {
+			err = store.Export(ctx, rest[0], w)
+		}
 		if file != nil {
 			_ = file.Close()
 		}

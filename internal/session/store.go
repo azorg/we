@@ -131,6 +131,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 		if err := json.Unmarshal([]byte(line), &msg); err != nil {
 			return nil, fmt.Errorf("session: decode message: %w", err)
 		}
+		msg.Content = normalizeMessageContent(msg.Content)
 		sess.Messages = append(sess.Messages, msg)
 	}
 	if err := scanner.Err(); err != nil {
@@ -282,6 +283,27 @@ func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*S
 		return nil, err
 	}
 	return sess, nil
+}
+
+// normalizeMessageContent restores structured content blocks after JSON
+// decoding so history masking/tool handling sees []llm.ContentBlock instead of
+// []any maps.
+func normalizeMessageContent(content any) any {
+	if content == nil {
+		return nil
+	}
+	if _, ok := content.(string); ok {
+		return content
+	}
+	raw, err := json.Marshal(content)
+	if err != nil {
+		return content
+	}
+	var blocks []llm.ContentBlock
+	if err := json.Unmarshal(raw, &blocks); err != nil {
+		return content
+	}
+	return blocks
 }
 
 // EOF: "store.go"

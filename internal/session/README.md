@@ -17,6 +17,7 @@ can share it.
 ## Index
 
 - [func DefaultDir](#DefaultDir)
+- [func ExportHTML](#ExportHTML)
 - [func NewID](#NewID)
 - [type FileStore](#FileStore)
   - [func NewFileStore](#NewFileStore)
@@ -41,6 +42,16 @@ DefaultDir returns the session directory (WE_SESSION_DIR or ~/.we/sessions).
 
 ```go
 func DefaultDir() string
+```
+
+<a name="ExportHTML"></a>
+## func [ExportHTML](<html.go#L17-L68>)
+
+ExportHTML writes a self-contained HTML transcript of sess. All content is
+HTML-escaped (no scripts or remote assets) so it can be opened offline.
+
+```go
+func ExportHTML(sess *Session, w io.Writer) error
 ```
 
 <a name="NewID"></a>
@@ -74,7 +85,7 @@ func NewFileStore(dir string) *FileStore
 ```
 
 <a name="FileStore.Delete"></a>
-### func (*FileStore) [Delete](<store.go#L202-L210>)
+### func (*FileStore) [Delete](<store.go#L203-L211>)
 
 Delete removes a session by ID.
 
@@ -83,7 +94,7 @@ func (s *FileStore) Delete(_ context.Context, id string) error
 ```
 
 <a name="FileStore.Export"></a>
-### func (*FileStore) [Export](<store.go#L248-L266>)
+### func (*FileStore) [Export](<store.go#L249-L267>)
 
 Export writes a session as JSONL to w (payload is exactly the session file format).
 
@@ -92,7 +103,7 @@ func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error
 ```
 
 <a name="FileStore.Fork"></a>
-### func (*FileStore) [Fork](<store.go#L226-L245>)
+### func (*FileStore) [Fork](<store.go#L227-L246>)
 
 Fork creates a copy of a session with a new ID and the given optional name.
 
@@ -101,7 +112,7 @@ func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error)
 ```
 
 <a name="FileStore.Import"></a>
-### func (*FileStore) [Import](<store.go#L270-L285>)
+### func (*FileStore) [Import](<store.go#L271-L286>)
 
 Import reads a JSONL session from path and stores it, preserving its ID/cwd.
 When the ID already exists, a new ID is assigned unless overwrite is true.
@@ -111,7 +122,7 @@ func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*S
 ```
 
 <a name="FileStore.Latest"></a>
-### func (*FileStore) [Latest](<store.go#L146-L166>)
+### func (*FileStore) [Latest](<store.go#L147-L167>)
 
 Latest returns the most recently updated session for cwd.
 
@@ -120,7 +131,7 @@ func (s *FileStore) Latest(ctx context.Context, cwd string) (*Session, error)
 ```
 
 <a name="FileStore.List"></a>
-### func (*FileStore) [List](<store.go#L169-L195>)
+### func (*FileStore) [List](<store.go#L170-L196>)
 
 List returns sessions sorted by Updated descending.
 
@@ -129,7 +140,7 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error)
 ```
 
 <a name="FileStore.Load"></a>
-### func (*FileStore) [Load](<store.go#L101-L143>)
+### func (*FileStore) [Load](<store.go#L101-L144>)
 
 Load reads a session by ID or path.
 
@@ -138,7 +149,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error)
 ```
 
 <a name="FileStore.Rename"></a>
-### func (*FileStore) [Rename](<store.go#L213-L223>)
+### func (*FileStore) [Rename](<store.go#L214-L224>)
 
 Rename sets the human-readable name of a session.
 

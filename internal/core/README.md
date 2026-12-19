@@ -145,7 +145,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L194-L197>)
+## type [Loop](<interface.go#L197-L200>)
 
 Loop is the agent-loop component contract.
 
@@ -169,7 +169,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L143-L191>)
+## type [Options](<interface.go#L143-L194>)
 
 Options configures one agent loop run.
 
@@ -189,6 +189,9 @@ type Options struct {
 
 	// SystemPrompt overrides the built-in system prompt when non-empty.
 	SystemPrompt string
+
+	// AppendSystemPrompt is appended to the effective system prompt.
+	AppendSystemPrompt string
 
 	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
 	NoContextFiles bool

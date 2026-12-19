@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- HTML-экспорт сессий (WE-0043, план 0039): `session.ExportHTML`
+  (экранирование, self-contained CSS), `--format jsonl|html` и авто по
+  `.html` в CLI и TUI, нормализация content blocks при загрузке сессии;
+  тест `TestSessionExportHTML`; справка/руководства RU/EN; `make check`
+  PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Фильтры инструментов (WE-0042, план 0038): `--tools`/`-t`,
   `--exclude-tools`/`-xt`, `--no-tools`/`-nt`, `--no-builtin-tools`/`-nbt`
   в `run`/`tui`; allowlist/+-/glob, сохранение MCP при allowlist,
