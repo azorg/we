@@ -996,6 +996,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// Startup info (version/build) goes to the transcript once; the fixed
 	// bottom area holds service state only. The editor grows with multiline
 	// input (up to a safe limit); the transcript shrinks accordingly.
+	displayCursor := -1
 	if s.picker != "" {
 		label := "model> "
 		if len(s.pickerItems) > 0 {
@@ -1009,20 +1010,23 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			label += fmt.Sprintf("%d/%d %s", idx+1, len(s.pickerItems), s.pickerItems[idx])
 		}
 		input = []rune(label)
-		s.cursor = len(input)
+		displayCursor = len(input)
 	}
 	if s.pendingApproval != nil {
 		label := fmt.Sprintf("approval: %s %q  [o]nce [s]ession [p]roject [g]lobal [d]eny", s.pendingApproval.req.Tool, s.pendingApproval.req.Resource)
 		input = []rune(label)
-		s.cursor = len(input)
+		displayCursor = len(input)
 	}
 	if s.wizard && s.wizardStep == wizardKeyStep {
 		masked := strings.Repeat("*", len([]rune(string(input))))
 		input = []rune(masked)
-		s.cursor = len(input)
+		displayCursor = len(input)
 	}
 	inputRunes := []rune(string(input))
 	cur := s.cursor
+	if displayCursor >= 0 {
+		cur = displayCursor
+	}
 	if cur < 0 {
 		cur = 0
 	}

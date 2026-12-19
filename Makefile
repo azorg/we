@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check parity
+        confdocs confdocs-check parity tui-pty-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check parity go-check idea-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check parity go-check idea-check tui-pty-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -98,6 +98,9 @@ build-windows: ## cross-build bin/we.exe (Windows amd64, CGO_ENABLED=0)
 wine-smoke: ## run Windows CLI smoke under Wine (optional special target; SKIP when wine is absent)
 	@bash scripts/wine-smoke.sh .
 	@WE_WINE_SMOKE=1 $(GO) test ./cmd/we -run TestWindowsWineSmoke -count=1
+
+tui-pty-check: build ## TUI PTY smoke test (start/help/hotkeys/model/redaction/resize/quit)
+	@$(PY) scripts/tui-pty-test.py --bin bin/$(PROJECT)
 
 build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 	@mkdir -p bin

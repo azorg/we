@@ -1,1 +1,1 @@
-DONE pi 2026-12-19T15:26:15Z WE-0029 MCP stdio client and probe; make check PASS
+DONE pi 2026-12-19T15:29:51Z WE-0030 TUI PTY smoke + bug 0003 picker cursor fix; make check PASS

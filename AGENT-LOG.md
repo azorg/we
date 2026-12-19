@@ -4,6 +4,16 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- PTY-смоук TUI (WE-0030, план 0026): `scripts/tui-pty-test.py`,
+  `make tui-pty-check` включён в `make check`; сценарий start/help/hotkeys/
+  model/redaction/resize/quit. Смоук выявил дефект 0003 (паника
+  `insertText` после подтверждения picker: `renderRawAt` мутировал
+  `s.cursor`); исправлен display-only курсором, защитой границ и
+  регресс-тестом `TestRawRenderPickerDoesNotChangeEditorCursor`;
+  `make check` PASS, коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - MCP stdio-клиент (WE-0029, план 0025): `pkg/mcp.StdioClient`
   (initialize/tools/list/tools/call, JSON-RPC 2.0 stdio, таймауты, чистое
   завершение) и CLI `we mcp probe <name> --json`; тесты helper-процесса и

@@ -26,6 +26,12 @@ var slashCommands = []string{
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
 
 func (s *session) insertText(text string) {
+	if s.cursor < 0 {
+		s.cursor = 0
+	}
+	if s.cursor > len(s.editBuffer) {
+		s.cursor = len(s.editBuffer)
+	}
 	rs := []rune(text)
 	out := make([]rune, 0, len(s.editBuffer)+len(rs))
 	out = append(out, s.editBuffer[:s.cursor]...)

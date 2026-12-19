@@ -516,6 +516,36 @@ func TestLineModeProviderWizard(t *testing.T) {
 	}
 }
 
+func TestRawRenderPickerDoesNotChangeEditorCursor(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		picker: "model", pickerItems: []string{"m"}, pickerIdx: 0,
+	}
+	s.renderRawAt(f, nil, 80, 24)
+	if s.cursor != 0 {
+		t.Fatalf("picker render changed editor cursor to %d", s.cursor)
+	}
+	// Closing the picker and typing must not panic or drop text.
+	s.picker = ""
+	s.insertText("ok")
+	if string(s.editBuffer) != "ok" || s.cursor != 2 {
+		t.Fatalf("insertText after picker = %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+	s.editBuffer = nil
+	s.cursor = 99
+	s.insertText("x")
+	if string(s.editBuffer) != "x" || s.cursor != 1 {
+		t.Fatalf("insertText with bad cursor = %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

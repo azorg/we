@@ -232,6 +232,9 @@
 - MCP stdio-клиент (`pkg/mcp`, план 0025): initialize/list/call, `we mcp
   probe`; HTTP/OAuth/инструменты в ядре — далее.
 
+- PTY-смоук TUI (`scripts/tui-pty-test.py`, `make tui-pty-check` в
+  `make check`); дефект 0003 (picker cursor panic) закрыт.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):
