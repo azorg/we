@@ -22,7 +22,7 @@ func TestDoctorMCPReport(t *testing.T) {
 	script := writeMockMCPServer(t, agentDir, "docmcp")
 	cfg := mcp.Config{Servers: map[string]mcp.Server{
 		"ok":     {Command: "python3", Args: []string{script, "docmcp"}},
-		"remote": {URL: "https://example.invalid/mcp", Exposure: "deferred"},
+		"remote": {URL: "http://127.0.0.1:1/mcp", Exposure: "deferred"},
 		"broken": {Command: "/nonexistent/we-mcp-server"},
 	}}
 	if err := mcp.Save(mcp.GlobalPath(agentDir), cfg); err != nil {

@@ -177,11 +177,6 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 				rep.Warnings = append(rep.Warnings, fmt.Sprintf("mcp server %s: %v", name, err))
 			} else if !entry.Enabled {
 				entry.Status = "disabled"
-			} else if entry.Transport == "http" {
-				entry.Status = "not-implemented"
-				if probeMCP {
-					rep.Warnings = append(rep.Warnings, fmt.Sprintf("mcp server %s: HTTP/SSE transport is not implemented yet", name))
-				}
 			} else if probeMCP {
 				entry = probeMCPServer(ctx, entry, srv)
 				if entry.Status != "ok" {
@@ -287,7 +282,7 @@ func probeEndpoint(ctx context.Context, base string) (bool, string) {
 }
 
 func probeMCPServer(ctx context.Context, entry doctorMCP, srv mcp.Server) doctorMCP {
-	client, err := mcp.StartStdio(srv)
+	client, err := mcp.StartClient(srv)
 	if err != nil {
 		entry.Status = "error"
 		entry.Probe = "start failed"

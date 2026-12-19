@@ -4,6 +4,19 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 3 / `REQ-MCP-001` (HTTP-транспорт, `D-35`): добавлен
+  `pkg/mcp.HTTPClient`/`StartClient` — Streamable HTTP JSON-RPC (POST,
+  `application/json` и `text/event-stream`/SSE-ответы, `Mcp-Session-Id`,
+  пользовательские заголовки, таймаут, `notifications/initialized`);
+  `we mcp probe`, `we doctor --probe-mcp` и регистрация инструментов в
+  `run`/TUI теперь поддерживают HTTP-серверы; ошибки статуса без тела
+  (секреты не логируются). Добавлены Go-тесты HTTP JSON/SSE/401 и
+  `Test_Main_MCPProbeHTTP`, обновлены help и руководства RU/EN.
+- Проверки: `go test ./pkg/mcp ./internal/cmd` targeted PASS,
+  `make check` PASS (tmux 16/16). Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 2 / `REQ-TUI-014` (режимы скроллбара): добавлен ключ конфигурации
   `fullscreen-scrollbar: auto|always|hidden` (default `always`,
   валидация, env-совместимый rollout, `we config get/set/unset`,

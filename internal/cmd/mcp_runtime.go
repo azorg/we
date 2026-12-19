@@ -62,7 +62,7 @@ func registerMCPTools(reg *tools.Registry, workspace string) (func(), []string, 
 		return func() {}, nil, err
 	}
 	var warnings []string
-	var clients []*mcp.StdioClient
+	var clients []mcp.Client
 	cleanup := func() {
 		for _, c := range clients {
 			_ = c.Close()
@@ -82,11 +82,7 @@ func registerMCPTools(reg *tools.Registry, workspace string) (func(), []string, 
 			warnings = append(warnings, fmt.Sprintf("mcp server %q: exposure %q not wired into tools yet (use direct)", name, exposure))
 			continue
 		}
-		if strings.TrimSpace(srv.URL) != "" {
-			warnings = append(warnings, fmt.Sprintf("mcp server %q: HTTP/SSE transport is not implemented yet (skipped)", name))
-			continue
-		}
-		client, err := mcp.StartStdio(srv)
+		client, err := mcp.StartClient(srv)
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("mcp server %q: %v", name, err))
 			continue

@@ -4,6 +4,9 @@ package cmd
 
 import (
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -128,3 +131,48 @@ for line in sys.stdin:
 }
 
 // EOF: "mcp_test.go"
+
+func Test_Main_MCPProbeHTTP(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer token" {
+			t.Errorf("missing auth header: %q", r.Header.Get("Authorization"))
+		}
+		body, _ := io.ReadAll(r.Body)
+		var req struct {
+			ID     json.RawMessage `json:"id"`
+			Method string          `json:"method"`
+		}
+		_ = json.Unmarshal(body, &req)
+		if len(req.ID) == 0 || string(req.ID) == "null" {
+			w.WriteHeader(http.StatusAccepted)
+			return
+		}
+		var result any
+		switch req.Method {
+		case "initialize":
+			result = map[string]any{"protocolVersion": "2024-11-05", "serverInfo": map[string]any{"name": "httpmock", "version": "1"}}
+		case "tools/list":
+			result = map[string]any{"tools": []map[string]any{{"name": "echo", "description": "echo"}}}
+		default:
+			result = map[string]any{}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(req.ID), "result": result})
+	}))
+	defer srv.Close()
+	cfg := mcp.Config{Servers: map[string]mcp.Server{"remote": {URL: srv.URL, Headers: map[string]string{"Authorization": "Bearer token"}}}}
+	if err := mcp.Save(mcp.GlobalPath(dir), cfg); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut := runMainWithIO(t, "", "mcp", "probe", "remote", "--project", ws, "--json")
+	if code != 0 {
+		t.Fatalf("probe http: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, `"serverName": "httpmock"`) || !strings.Contains(out, `"name": "echo"`) || strings.Contains(out, "Bearer token") {
+		t.Errorf("probe http json = %q", out)
+	}
+}

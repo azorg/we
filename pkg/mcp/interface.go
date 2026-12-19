@@ -2,7 +2,10 @@
 
 package mcp
 
-import "strings"
+import (
+	"context"
+	"strings"
+)
 
 // Server describes one MCP server configuration entry.
 type Server struct {
@@ -73,6 +76,18 @@ func (r CallResult) Text() string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// Client is the common contract for MCP transports (stdio and HTTP).
+type Client interface {
+	// Initialize performs the initialize handshake.
+	Initialize(ctx context.Context) (ServerInfo, error)
+	// ListTools returns the tools advertised by the server.
+	ListTools(ctx context.Context) ([]Tool, error)
+	// CallTool invokes one tool by name with JSON arguments.
+	CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
+	// Close releases transport resources.
+	Close() error
 }
 
 // EOF: "interface.go"

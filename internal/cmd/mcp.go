@@ -373,11 +373,7 @@ func runMCPProbe(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we mcp probe: server %q is disabled\n", name)
 		return 1
 	}
-	if strings.TrimSpace(srv.URL) != "" {
-		fmt.Fprintf(streams.Stderr, "we mcp probe: HTTP/SSE transport for %q is not implemented yet (stdio only)\n", name)
-		return 1
-	}
-	c, err := mcp.StartStdio(srv)
+	c, err := mcp.StartClient(srv)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
 		return 1

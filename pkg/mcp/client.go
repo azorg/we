@@ -50,6 +50,16 @@ type rpcResponse struct {
 	Method  string          `json:"method"`
 }
 
+var _ Client = (*StdioClient)(nil)
+
+// StartClient launches a stdio or HTTP MCP client based on the server entry.
+func StartClient(server Server) (Client, error) {
+	if strings.TrimSpace(server.URL) != "" {
+		return StartHTTP(server)
+	}
+	return StartStdio(server)
+}
+
 // StartStdio launches a configured stdio MCP server.
 func StartStdio(server Server) (*StdioClient, error) {
 	if strings.TrimSpace(server.Command) == "" {

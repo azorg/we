@@ -174,6 +174,15 @@ is the second format; 0600, default enabled). `we ext uninstall <name> --yes
 [--dir]` removes only the installed extension directory after validating the
 manifest (symlinks/name mismatch refused).
 
+## MCP
+
+`we mcp add <name> --command ...` configures stdio servers; `--url https://...`
+configures Streamable HTTP (JSON or SSE responses, custom headers via
+`--header`). Project `.we/mcp.yaml` is loaded only after `we trust allow`.
+`we mcp probe <name>` runs initialize/tools/list; `we run` and TUI register
+direct `mcp__<server>__<tool>` tools. OAuth login is not implemented yet; use
+headers/env when a server requires a token.
+
 ## Help and man pages
 
 ```bash

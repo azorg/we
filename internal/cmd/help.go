@@ -514,7 +514,7 @@ func helpSpecs() map[string]helpSpec {
 		"mcp": {
 			Usage:       "we mcp <list|add|remove|enable|disable|expose|login|logout> [options]",
 			Summary:     "Manage MCP servers configuration",
-			Description: "Manages MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Secrets/header values are not printed by list.",
+			Description: "Manages MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Supports stdio servers and Streamable HTTP endpoints (JSON or SSE responses with custom headers); secrets/header values are not printed by list.",
 			Commands: [][2]string{
 				{"list", "list effective servers (transport, endpoint, state, exposure; --json)"},
 				{"add", "add a stdio (--command/--arg/--env) or HTTP (--url/--header) server"},
@@ -522,7 +522,7 @@ func helpSpecs() map[string]helpSpec {
 				{"enable", "enable a server"},
 				{"disable", "disable a server"},
 				{"expose", "set tool exposure: direct|codemode|deferred"},
-				{"probe <name>", "initialize stdio MCP server and list its tools (no code execution in we)"},
+				{"probe <name>", "initialize an MCP server (stdio or HTTP) and list its tools"},
 				{"login", "OAuth login (not implemented yet; explicit error)"},
 				{"logout", "clear stored OAuth tokens (no-op while OAuth is not implemented)"},
 			},
