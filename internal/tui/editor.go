@@ -851,6 +851,67 @@ func (s *session) pickerPrompt() string {
 	return "select model (type number or ref, 0 cancel):"
 }
 
+// pickerPanelLines renders a readable picker list in the editor area: the
+// header shows the prompt and position, and up to half the terminal height is
+// used for visible items so model selection shows a fuller list at once.
+func (s *session) pickerPanelLines(cols, rows int) []string {
+	if cols < 20 {
+		cols = 20
+	}
+	if rows < 6 {
+		rows = 6
+	}
+	label := s.pickerLabel()
+	if len(s.pickerItems) == 0 {
+		return []string{label}
+	}
+	idx := s.pickerIdx
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(s.pickerItems) {
+		idx = len(s.pickerItems) - 1
+	}
+	header := fmt.Sprintf("%s%d/%d %s", label, idx+1, len(s.pickerItems), s.pickerItems[idx])
+	header = markdownTruncatePlain(header, cols)
+	maxHeight := rows / 2
+	if maxHeight < 2 {
+		maxHeight = 2
+	}
+	itemRows := maxHeight - 1
+	if itemRows > len(s.pickerItems) {
+		itemRows = len(s.pickerItems)
+	}
+	start := 0
+	if idx >= itemRows {
+		start = idx - itemRows + 1
+	}
+	end := start + itemRows
+	if end > len(s.pickerItems) {
+		end = len(s.pickerItems)
+	}
+	lines := []string{header}
+	for i := start; i < end; i++ {
+		mark := "  "
+		if i == idx {
+			mark = "→ "
+		}
+		lines = append(lines, mark+s.pickerItems[i])
+	}
+	return lines
+}
+
+func markdownTruncatePlain(s string, width int) string {
+	if width <= 0 || len([]rune(s)) <= width {
+		return s
+	}
+	r := []rune(s)
+	if width <= 1 {
+		return "…"
+	}
+	return string(r[:width-1]) + "…"
+}
+
 func (s *session) selectPickerIndex(idx int) string {
 	if idx < 0 || idx >= len(s.pickerItems) {
 		return ""

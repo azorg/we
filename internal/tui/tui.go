@@ -50,6 +50,7 @@ type session struct {
 	scroll                int
 	scrollbarMode         string
 	scrollbarVisibleUntil time.Time
+	welcomeSeparator      bool
 	doubleEscapeAction    string
 	lastEscape            time.Time
 	thinking              string
@@ -224,13 +225,25 @@ func (app) Run(ctx context.Context, opts Options) error {
 	return s.runLine(ctx)
 }
 
+func (s *session) separateWelcome() {
+	if !s.welcomeSeparator {
+		return
+	}
+	s.welcomeSeparator = false
+	if n := len(s.transcript); n > 0 && strings.TrimSpace(s.transcript[n-1]) != "" {
+		s.transcript = append(s.transcript, "")
+	}
+}
+
 func (s *session) say(text string) {
+	s.separateWelcome()
 	for _, line := range strings.Split(text, "\n") {
 		s.transcript = append(s.transcript, sanitize(line))
 	}
 }
 
 func (s *session) sayMarkdown(text string) {
+	s.separateWelcome()
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
 	style.Heading = s.theme.Header
 	style.Code = s.theme.Warning
@@ -938,6 +951,8 @@ func (s *session) settingsMenuText() string {
 		"  9  Provider wizard  add provider/model and credential (no echo in raw mode)",
 		"  10 Scrollbar mode   [" + s.scrollbarMode + "]   auto|always|hidden",
 		"  11 Double Esc       [" + s.doubleEscapeAction + "]   tree|fork|none",
+		"  12 Skill commands   [" + enabledWord(s.cfg.EnableSkillCommands) + "]   /skill:<name>",
+		"  13 Scroll lines     [" + fmt.Sprintf("%d", s.scrollStep()) + "]   wheel step 1..3",
 		"  0  Back",
 	}, "\n")
 }
@@ -1001,6 +1016,17 @@ func (s *session) handleMenu(line string) string {
 				return "error: " + err.Error()
 			}
 			return "applied: double-escape-action=" + m
+		case "scrolllines":
+			n := 0
+			if _, err := fmt.Sscanf(line, "%d", &n); err != nil || n < 1 || n > 3 {
+				return "error: invalid scroll-lines (1|2|3)"
+			}
+			s.cfg.ScrollLines = n
+			svc := &config.Service{Dir: config.DefaultDir()}
+			if _, err := svc.Update(func(c *config.Config) error { c.ScrollLines = n; return nil }); err != nil {
+				return "error: " + err.Error()
+			}
+			return fmt.Sprintf("applied: scroll-lines=%d", n)
 		}
 	}
 	switch line {
@@ -1045,6 +1071,19 @@ func (s *session) handleMenu(line string) string {
 	case "11":
 		s.menuStage = "doubleescape"
 		return "select double Escape action [tree|fork|none]:"
+	case "12":
+		s.cfg.EnableSkillCommands = !s.cfg.EnableSkillCommands
+		svc := &config.Service{Dir: config.DefaultDir()}
+		if _, err := svc.Update(func(c *config.Config) error {
+			c.EnableSkillCommands = s.cfg.EnableSkillCommands
+			return nil
+		}); err != nil {
+			return "error: " + err.Error()
+		}
+		return "skill commands: " + enabledWord(s.cfg.EnableSkillCommands)
+	case "13":
+		s.menuStage = "scrolllines"
+		return "select scroll-lines [1|2|3]:"
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -1256,7 +1295,9 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	// Welcome window: colored ASCII-art banner, build version and brief help.
 	// The banner itself lives in the version package; the fixed footer keeps
 	// working directory, model, mode, theme and redaction.
-	s.transcript = append(s.startupWelcomeLines(s.colors), s.transcript...)
+	welcome := s.startupWelcomeLines(s.colors)
+	s.transcript = append(welcome, s.transcript...)
+	s.welcomeSeparator = len(welcome) > 0
 	if s.opts.Resume {
 		if msg := s.openSessionPicker(); msg != "" {
 			s.say(msg)
@@ -1328,19 +1369,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// Overlays replace the editor display without mutating the edit buffer.
 	displayCursor := -1
 	if s.picker != "" {
-		label := s.pickerLabel()
-		if len(s.pickerItems) > 0 {
-			idx := s.pickerIdx
-			if idx < 0 {
-				idx = 0
-			}
-			if idx >= len(s.pickerItems) {
-				idx = len(s.pickerItems) - 1
-			}
-			label += fmt.Sprintf("%d/%d %s", idx+1, len(s.pickerItems), s.pickerItems[idx])
+		lines := s.pickerPanelLines(cols, rows)
+		input = []rune(strings.Join(lines, "\n"))
+		if len(lines) > 0 {
+			displayCursor = len([]rune(lines[0]))
+		} else {
+			displayCursor = 0
 		}
-		input = []rune(label)
-		displayCursor = len(input)
 	}
 	if s.pendingApproval != nil {
 		label := strings.Join(approvalPromptLines(s.pendingApproval.req), "\n")

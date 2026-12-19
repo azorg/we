@@ -1397,3 +1397,10 @@
 - Включены правки Автора: `scroll-lines` (1..3, default 3) для шага колеса
   мыши в TUI, конфиг/env/`we config`, тест `Test_ScrollLinesConfigValidation`,
   guide RU/EN; включены как есть (`D-08`).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `/settings` TUI: добавлены пункты `12 Skill commands` (переключение
+  `enable-skill-commands` с сохранением в конфиг) и `13 Scroll lines`
+  (выбор 1..3 для `scroll-lines`); тест
+  `TestSettingsMenuSkillCommandsAndScrollLines`, guide RU/EN.

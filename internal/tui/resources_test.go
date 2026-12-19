@@ -139,4 +139,18 @@ func TestStartupResourceSections(t *testing.T) {
 	}
 }
 
+func TestWelcomeSeparatorBeforeFirstMessage(t *testing.T) {
+	s := &session{rawMode: true, transcript: startupWelcomeLines(false), welcomeSeparator: true}
+	s.say("> hello")
+	n := len(s.transcript)
+	if n < 2 || s.transcript[n-2] != "" || s.transcript[n-1] != "> hello" {
+		t.Fatalf("welcome not separated from first message: %q", s.transcript[n-3:])
+	}
+	// Subsequent messages do not add another blank separator.
+	s.say("second")
+	if s.transcript[len(s.transcript)-2] != "> hello" {
+		t.Fatalf("unexpected extra separator: %q", s.transcript[len(s.transcript)-3:])
+	}
+}
+
 // EOF: "resources_test.go"

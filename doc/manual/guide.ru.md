@@ -188,7 +188,7 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 `scroll-lines` 1..3, по умолчанию 3; `we config set scroll-lines 2`);
 когда всё помещается, полоса скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
 (по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
-в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс.
+в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. В `/settings` также переключаются `skill commands` (`enable-skill-commands`) и шаг колеса `scroll-lines` (1..3).
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
 локальных моделей — `power-watts` и `energy-price-kwh` (расчёт кВт·ч по

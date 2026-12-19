@@ -1169,6 +1169,31 @@ func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 	}
 }
 
+func TestModelPickerPanelShowsFullerList(t *testing.T) {
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{"p1": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{}}}
+	for i := 0; i < 12; i++ {
+		cfg.Providers["p1"].Models[fmt.Sprintf("m%02d", i)] = config.Model{Name: fmt.Sprintf("M%02d", i)}
+	}
+	cfg.DefaultModel = "p1/m05"
+	cfg.Normalize()
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "p1/m05", rawMode: true}
+	s.openModelPicker()
+	lines := s.pickerPanelLines(80, 24)
+	if len(lines) < 6 {
+		t.Fatalf("model picker list too short: %d lines: %q", len(lines), lines)
+	}
+	if len(lines) > 12 {
+		t.Fatalf("model picker exceeds half screen height: %d lines", len(lines))
+	}
+	if !strings.Contains(lines[0], "model> 6/12 p1/m05") || !strings.Contains(strings.Join(lines, "\n"), "→ p1/m05") {
+		t.Fatalf("model picker header/selection missing: %q", lines)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "p1/m00") {
+		t.Errorf("model picker list does not show enough models: %q", lines)
+	}
+}
+
 func TestMouseWheelScrollStepConfig(t *testing.T) {
 	cfg := config.Default()
 	cfg.ScrollLines = 2
