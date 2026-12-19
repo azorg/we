@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
@@ -248,6 +249,67 @@ func TestGitBranchRead(t *testing.T) {
 	}
 	if got := s.gitBranch(); got != "develop" {
 		t.Errorf("gitBranch = %q, want develop", got)
+	}
+}
+
+func TestRawRenderMultilineEditor(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}}
+	s.editBuffer = []rune("line1\nline2")
+	s.cursor = len(s.editBuffer)
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "line1") || !strings.Contains(text, "line2") {
+		t.Errorf("multiline lines missing: %q", text)
+	}
+	if strings.Contains(text, "⏎ ") {
+		t.Errorf("multiline still rendered with substitution symbol: %q", text)
+	}
+	// 2 editor lines -> visible 18; separator row 19; editor rows 20-21; cursor on row 21.
+	if !strings.Contains(text, "\x1b[22;8H") {
+		t.Errorf("multiline cursor position missing: %q", text)
+	}
+}
+
+func TestCtrlDExitSemantics(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	s := &session{bindings: LoadKeybindings(""), mode: core.PermissionChat, thinking: "off"}
+	s.handleKeyName(context.Background(), "ctrl+d", 0, nil)
+	if !s.exited {
+		t.Fatalf("Ctrl+D on empty editor did not exit")
+	}
+	s.exited = false
+	s.editBuffer = []rune("abc")
+	s.cursor = 1
+	s.handleKeyName(context.Background(), "ctrl+d", 0, nil)
+	if s.exited {
+		t.Errorf("Ctrl+D on non-empty editor should not exit")
+	}
+	if string(s.editBuffer) != "ac" || s.cursor != 1 {
+		t.Errorf("Ctrl+D non-empty = %q cursor=%d, want ac/1", string(s.editBuffer), s.cursor)
+	}
+	// Double Ctrl+C exits only after clearing (single clears).
+	s.editBuffer = []rune("x")
+	s.cursor = 1
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if s.exited || len(s.editBuffer) != 0 {
+		t.Errorf("first Ctrl+C should clear editor, exited=%v buf=%q", s.exited, string(s.editBuffer))
+	}
+	s.lastCtrlC = time.Now()
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if !s.exited {
+		t.Errorf("second Ctrl+C should exit")
 	}
 }
 

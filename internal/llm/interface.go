@@ -117,6 +117,9 @@ type Response struct {
 
 	// Usage is the raw provider usage object.
 	Usage map[string]any `json:"usage,omitempty"`
+
+	// WireBytes is the raw provider response size in bytes when known.
+	WireBytes int `json:"-"`
 }
 
 // Text returns all visible text blocks joined with newlines.

@@ -156,7 +156,9 @@ func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, er
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("llm: decode response: %w", err)
 	}
-	return convertGoogleResponse(&out, model), nil
+	respOut := convertGoogleResponse(&out, model)
+	respOut.WireBytes = len(raw)
+	return respOut, nil
 }
 
 func googleEndpoint(base, model string) string {

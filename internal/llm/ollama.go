@@ -145,7 +145,9 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("llm: decode response: %w", err)
 	}
-	return convertOllamaResponse(&out, model), nil
+	respOut := convertOllamaResponse(&out, model)
+	respOut.WireBytes = len(raw)
+	return respOut, nil
 }
 
 func ollamaEndpoint(base string) string {

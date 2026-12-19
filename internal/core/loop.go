@@ -96,7 +96,11 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		if err != nil {
 			return Result{}, err
 		}
+		if reqJSON, err := json.Marshal(outbound); err == nil {
+			usage.RequestBytes += len(reqJSON)
+		}
 		usage = addUsage(usage, resp.Usage)
+		usage.ResponseBytes += resp.WireBytes
 		// Keep the model-visible (masked) content in history; decode only the
 		// values needed for tool execution and final user output.
 		maskedAssistant := maskMessage(re, llm.Message{Role: "assistant", Content: resp.Content})

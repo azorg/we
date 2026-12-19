@@ -725,8 +725,51 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	var b strings.Builder
 	b.WriteString("\x1b[2J\x1b[H")
 	// Startup info (version/build) goes to the transcript once; the fixed
-	// bottom area holds service state only.
-	visible := rows - 4 // separator + editor + two footer lines
+	// bottom area holds service state only. The editor grows with multiline
+	// input (up to a safe limit); the transcript shrinks accordingly.
+	inputRunes := []rune(string(input))
+	cur := s.cursor
+	if cur < 0 {
+		cur = 0
+	}
+	if cur > len(inputRunes) {
+		cur = len(inputRunes)
+	}
+	rawLines := strings.Split(string(inputRunes), "\n")
+	if len(rawLines) == 0 {
+		rawLines = []string{""}
+	}
+	cursorLine := 0
+	for i := 0; i < cur; i++ {
+		if inputRunes[i] == '\n' {
+			cursorLine++
+		}
+	}
+	if cursorLine >= len(rawLines) {
+		cursorLine = len(rawLines) - 1
+	}
+	maxEditor := rows - 6
+	if maxEditor < 1 {
+		maxEditor = 1
+	}
+	editorHeight := len(rawLines)
+	if editorHeight > maxEditor {
+		editorHeight = maxEditor
+	}
+	if editorHeight < 1 {
+		editorHeight = 1
+	}
+	winStart := 0
+	if cursorLine >= editorHeight {
+		winStart = cursorLine - editorHeight + 1
+	}
+	if winStart+editorHeight > len(rawLines) {
+		winStart = len(rawLines) - editorHeight
+	}
+	if winStart < 0 {
+		winStart = 0
+	}
+	visible := rows - (1 + editorHeight + 2) // separator + editor + 2 footer lines
 	if visible < 1 {
 		visible = 1
 	}
@@ -762,27 +805,33 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		b.WriteString("\r\n")
 	}
 	b.WriteString(Paint(strings.Repeat("─", cols), s.theme.Accent, s.colors) + "\r\n")
-	display := strings.ReplaceAll(string(input), "\n", "⏎ ")
-	editor := Paint("> ", s.theme.Prompt, s.colors) + Paint(display, s.theme.Text, s.colors)
-	er := []rune(editor)
-	if len(er) > cols {
-		// Trim only the plain input side to avoid cutting SGR sequences.
-		plain := "> " + display
-		pr := []rune(plain)
-		if len(pr) > cols {
-			plain = string(pr[len(pr)-cols:])
+	// Render editor lines (real line breaks from Ctrl+J/Shift+Enter).
+	for i := 0; i < editorHeight; i++ {
+		idx := winStart + i
+		if idx >= len(rawLines) {
+			b.WriteString(Paint("  ", s.theme.Prompt, s.colors) + "\r\n")
+			continue
 		}
-		editor = Paint("> ", s.theme.Prompt, s.colors) + Paint(strings.TrimPrefix(plain, "> "), s.theme.Text, s.colors)
+		text := rawLines[idx]
+		runes := []rune(text)
+		if len(runes) > cols-2 {
+			text = string(runes[:cols-2])
+		}
+		prefix := "  "
+		if idx == 0 {
+			prefix = "> "
+		}
+		line := Paint(prefix, s.theme.Prompt, s.colors) + Paint(text, s.theme.Text, s.colors)
+		b.WriteString(line + "\r\n")
 	}
-	b.WriteString(editor + "\r\n")
-	cur := s.cursor
-	if cur < 0 {
-		cur = 0
+	cursorCol := 3
+	curLineStart := 0
+	for i := 0; i < cur; i++ {
+		if inputRunes[i] == '\n' {
+			curLineStart = i + 1
+		}
 	}
-	if cur > len(input) {
-		cur = len(input)
-	}
-	cursorCol := 3 + len([]rune(strings.ReplaceAll(string(input[:cur]), "\n", "⏎ ")))
+	cursorCol = 3 + (cur - curLineStart)
 	ctxEst := s.contextEstimate()
 	ctxLimit := 0
 	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
@@ -809,7 +858,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	b.WriteString(Paint(footer1, s.theme.Muted, s.colors) + "\r\n")
 	b.WriteString(Paint(footer2, s.theme.Muted, s.colors))
 	// Place a visible cursor at the current editor cursor position.
-	cursorRow := visible + 2
+	cursorRow := visible + 2 + (cursorLine - winStart)
 	if cursorCol > cols {
 		cursorCol = cols
 	}

@@ -390,6 +390,12 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 }
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
+	// Context-sensitive pi semantics: Ctrl+D exits when the editor is empty,
+	// otherwise deletes the character under the cursor (deleteCharForward).
+	if key == "ctrl+d" && len(s.editBuffer) == 0 {
+		s.exited = true
+		return
+	}
 	action := ""
 	if s.bindings != nil {
 		action = s.bindings.Action(key)
@@ -428,10 +434,6 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "tui.editor.deleteCharBackward":
 		s.deleteBack()
 	case "tui.editor.deleteCharForward":
-		if s.cursor >= len(s.editBuffer) && len(s.editBuffer) == 0 {
-			// exit handled by app.exit only when ctrl+d; delete is no-op
-			return
-		}
 		s.deleteForward()
 	case "tui.editor.deleteWordBackward":
 		s.deleteWordBack()

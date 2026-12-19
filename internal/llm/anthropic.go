@@ -159,6 +159,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("llm: decode response: %w", err)
 	}
+	out.WireBytes = len(raw)
 	return &out, nil
 }
 

@@ -153,7 +153,9 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("llm: decode response: %w", err)
 	}
-	return convertOpenAIResponse(&out, model), nil
+	respOut := convertOpenAIResponse(&out, model)
+	respOut.WireBytes = len(raw)
+	return respOut, nil
 }
 
 func openAIEndpoint(base string) string {

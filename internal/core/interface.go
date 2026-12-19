@@ -56,9 +56,11 @@ type Event struct {
 
 // Usage holds accumulated token counts for a run when reported by providers.
 type Usage struct {
-	InputTokens  int
-	OutputTokens int
-	TotalTokens  int
+	InputTokens   int
+	OutputTokens  int
+	TotalTokens   int
+	RequestBytes  int
+	ResponseBytes int
 }
 
 // Result is the outcome of one agent-loop run.
