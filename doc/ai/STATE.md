@@ -56,8 +56,12 @@
   отложен), `D-12` xlog/yconf (+ утилиты cterm), `D-13` xterm-слой CLI/REPL,
   `D-14` идея CLI-апплетов cnet, `D-15/D-16` TUI уровня pi/нескромное
   повторение pi, `D-18` zero-config (установка — копирование `we` в PATH).
-- Проверки: `make check` (scripts/scaffold/versions/links/idea-check) —
-  PASS; `plan_check.py` — PASS; IDEA.pdf пересобран.
+- Первый исполняемый каркас: пакет `version` (`github.com/azorg/we/version`,
+  cterm-style), `cmd/we` + `internal/cmd` (диспетчер CLI-апплетов, `--help`/
+  `--version`, команды `version`/`help`, коды 0/2, IO-потоки, тесты);
+  `make build` → `bin/we` (1.6M), zero-config запуск проверен.
+- Проверки: `make check` (scripts/scaffold/versions/links/idea-check/go test/
+  check-external) — PASS; `plan_check.py` — PASS; IDEA.pdf пересобран.
 
 
 ## Проверки
@@ -73,8 +77,8 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Go-кода ещё нет: `go-check` честно печатает SKIP; живые LLM/расширения/
   TUI-прогоны не выполнялись (нет реализации).
 - `idea-check`: principles=18, mapped=18 — PASS.
-- Ссылок на закрытые/внешние пути (`work/space`, домашние каталоги) в
-  публичном дереве нет (проверка grep).
+- Ссылок на закрытые/внешние пути и домашние каталоги в публичном дереве
+  нет (проверка grep).
 
 ## Открыто / следующий шаг
 

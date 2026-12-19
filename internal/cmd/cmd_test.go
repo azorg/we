@@ -1,0 +1,93 @@
+// File: "cmd_test.go"
+
+package cmd
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func runMain(t *testing.T, args ...string) (int, string, string) {
+	t.Helper()
+	var out, err bytes.Buffer
+	code := Main(append([]string{"we"}, args...), IO{Stdout: &out, Stderr: &err})
+	return code, out.String(), err.String()
+}
+
+func Test_Main_VersionFlag(t *testing.T) {
+	code, out, errOut := runMain(t, "--version")
+	if code != 0 {
+		t.Fatalf("exit code = %d, want 0 (stderr=%q)", code, errOut)
+	}
+	if !strings.HasPrefix(out, "we ") {
+		t.Errorf("stdout = %q, want prefix %q", out, "we ")
+	}
+	if !strings.Contains(out, "0.0.0") && !strings.Contains(out, "0.0.1") {
+		t.Errorf("stdout = %q, want version number", out)
+	}
+	if errOut != "" {
+		t.Errorf("stderr = %q, want empty", errOut)
+	}
+}
+
+func Test_Main_VersionCommand(t *testing.T) {
+	code, out, _ := runMain(t, "version")
+	if code != 0 || !strings.HasPrefix(out, "we ") {
+		t.Fatalf("version command: code=%d out=%q", code, out)
+	}
+	code, out, _ = runMain(t, "-v")
+	if code != 0 || !strings.HasPrefix(out, "we ") {
+		t.Fatalf("-v: code=%d out=%q", code, out)
+	}
+}
+
+func Test_Main_Help(t *testing.T) {
+	for _, arg := range []string{"--help", "-h", "help"} {
+		code, out, errOut := runMain(t, arg)
+		if code != 0 {
+			t.Fatalf("%s: code=%d want 0 (stderr=%q)", arg, code, errOut)
+		}
+		if !strings.Contains(out, "Usage:") || !strings.Contains(out, "version") {
+			t.Errorf("%s: stdout missing usage/version: %q", arg, out)
+		}
+	}
+}
+
+func Test_Main_NoArgsShowsUsage(t *testing.T) {
+	code, out, errOut := runMain(t)
+	if code != 0 || errOut != "" {
+		t.Fatalf("no args: code=%d stderr=%q", code, errOut)
+	}
+	if !strings.Contains(out, "Usage:") {
+		t.Errorf("no args stdout missing Usage: %q", out)
+	}
+}
+
+func Test_Main_Errors(t *testing.T) {
+	code, out, errOut := runMain(t, "--bogus")
+	if code != 2 || out != "" || !strings.Contains(errOut, "unknown option") {
+		t.Errorf("--bogus: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "nope")
+	if code != 2 || out != "" || !strings.Contains(errOut, "unknown command") {
+		t.Errorf("nope: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "version", "extra")
+	if code != 2 || out != "" || !strings.Contains(errOut, "unexpected argument") {
+		t.Errorf("version extra: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+func Test_AppInterface(t *testing.T) {
+	var app App = versionApp{}
+	if app.Name() != "version" || app.Description() == "" {
+		t.Errorf("versionApp metadata = %q / %q", app.Name(), app.Description())
+	}
+	var c App = component{}
+	if c.Name() != "we" {
+		t.Errorf("component.Name() = %q", c.Name())
+	}
+}
+
+// EOF: "cmd_test.go"

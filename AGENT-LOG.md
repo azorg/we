@@ -4,6 +4,17 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Добавлен первый исполняемый каркас `cmd/we` + `internal/cmd` (подход
+  CLI-апплетов `D-14`/ADR-0004): `Main` с `--help/-h`, `--version/-v`,
+  апплетами `version`/`help`, кодами 0/1/2, внедряемыми потоками IO;
+  `doc.go`/`interface.go` по CODING-STANDARD; тесты парсера/команд.
+- Сборка: `make build` → `bin/we` (1.6M), `./bin/we --version` печатает
+  `we 0.0.1+<hash> (build ...)`; zero-config проверен с пустым HOME.
+  Сгенерированы README пакетов `cmd/we`, `internal/cmd` (README.md/.txt);
+  `make check` PASS. Коммит в `develop` (D-10), push по D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Добавлен пакет `version` (`github.com/azorg/we/version`) по образцу
   `cterm/version`: `DEFAULT_VERSION=0.0.0`, `Version/GitHash/BuildTime`,
   `BuildInfo()`, `doc.go` (пояснительная go doc), `interface.go` (контракт
