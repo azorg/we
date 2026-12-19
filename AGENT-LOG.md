@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- MCP-инструменты в ядре (WE-0034, план 0030): `registerMCPTools` запускает
+  stdio/direct серверы и регистрирует `mcp__<server>__<tool>`, проектный
+  `.we/mcp.yaml` только при trust=trusted, `we run`/`we tui --no-mcp`,
+  обычный permission/approval путь; тесты trust-гейта, прямого вызова и
+  end-to-end tool_use; справка; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Контракт процессных расширений (WE-0033, план 0029): `pkg/ext`
   `RuntimeClient` (JSON-RPC 2.0 stdio initialize/register/invoke/event/
   shutdown) для Go (исполняемый бинарь) и Python (`python3`), явные

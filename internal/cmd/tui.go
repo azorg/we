@@ -14,6 +14,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/internal/tui"
 )
 
@@ -34,8 +35,10 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var modelRef, permission string
+	var noMCP bool
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
+	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
@@ -74,6 +77,18 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 1
 	}
 	roles := loadAgentRoles(workDir)
+	registry := tools.NewBuiltins()
+	if !noMCP {
+		cleanup, warnings, err := registerMCPTools(registry, workDir)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we tui: mcp config: %v\n", err)
+			return 1
+		}
+		defer cleanup()
+		for _, w := range warnings {
+			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+		}
+	}
 	engine := redact.New(redact.Options{
 		Enabled:   cfg.Redaction.Enabled,
 		Entities:  cfg.Redaction.Entities,
@@ -111,7 +126,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			MaxTokens:   maxTokens,
 			MaxSteps:    cfg.MaxSteps,
 			Mode:        mode,
-			Registry:    nil,
+			Registry:    registry,
 			Client:      client,
 			History:     history,
 			Permissions: permSvc,

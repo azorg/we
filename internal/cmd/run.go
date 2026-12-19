@@ -41,7 +41,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.SetOutput(io.Discard)
 	var provider, model, baseURL, apiKey, mode, permission string
 	var sessionDir, sessionID string
-	var auto, fullAccess, yolo, continueSession, noSession bool
+	var auto, fullAccess, yolo, continueSession, noSession, noMCP bool
 	var maxTokens, maxSteps int
 	fs.StringVar(&provider, "provider", "", "provider name (default: config or opencode-go)")
 	fs.StringVar(&model, "model", "", "model identifier (default: config or deepseek-v4.1-flash)")
@@ -59,6 +59,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&sessionID, "session-id", "", "alias for --session")
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default ~/.we/sessions)")
 	fs.BoolVar(&noSession, "no-session", false, "do not load or save a session")
+	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
 	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
 	if err := fs.Parse(args); err != nil {
@@ -204,6 +205,20 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	roles := loadAgentRoles(workDir)
 	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles)
+	registry := tools.NewBuiltins()
+	mcpCleanup := func() {}
+	if !noMCP {
+		var mcpWarnings []string
+		mcpCleanup, mcpWarnings, err = registerMCPTools(registry, workDir)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: mcp config: %v\n", err)
+			return 1
+		}
+		for _, w := range mcpWarnings {
+			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+		}
+	}
+	defer mcpCleanup()
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if mode == "rpc" {
@@ -214,7 +229,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		rs := &rpcSession{
 			ctx: sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
 			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
-			client: client, registry: tools.NewBuiltins(), permissions: permSvc,
+			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
 			noSession: noSession, history: rpcHistory,
 		}
@@ -250,7 +265,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		MaxTokens:   maxTokens,
 		MaxSteps:    maxSteps,
 		Mode:        permMode,
-		Registry:    tools.NewBuiltins(),
+		Registry:    registry,
 		Client:      client,
 		History:     history,
 		Permissions: permSvc,
