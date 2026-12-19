@@ -40,6 +40,10 @@ Inspect or manage configuration. Subcommands:
 .B models \fR[search] [\-\-provider NAME] [\-\-json]
 List or search configured models.
 .TP
+.B permissions \fR<list|allow|deny|revoke|reset|mode> [options]
+View and manage permission rules (session/project/user) and the default
+permission mode; the same service is used by the TUI /permissions command.
+.TP
 .B auth \fR<status|set|logout> [options]
 Manage provider credentials in \fI~/.we/auth.json\fR (mode 0600).
 .TP
@@ -168,12 +172,19 @@ Stored API credentials (mode 0600; never stored in the configuration file).
 .I ~/.we/sessions/
 Saved JSONL sessions.
 .SH SECURITY
-we treats model output as untrusted. Tools run under an explicit permission
-mode; file tools resolve paths and reject access outside the working directory;
-shell commands run with timeouts and bounded output. Secrets are read from
-environment variables or \fIauth.json\fR and are not printed. Project resources
-require trust. OS-level sandboxing is planned; until then use a container,
-virtual machine or dedicated user for untrusted or unattended work.
+we treats model output as untrusted. The zero-config default permission mode is
+chat: no tool action runs without explicit approval (once, session, project,
+or deny); --full-access/--yolo grants all powers for one run. File tools
+resolve symlinks and reject paths outside the working directory and protected
+or secret files. Shell commands run under a guard (no su/sudo privilege
+escalation, destructive or network commands denied by default) with sanitized
+environment, timeouts and bounded output. Sensitive data (secrets, email,
+URLs, PII, absolute paths) is reversibly masked before sending to LLM
+providers and restored on receive (redaction.enabled default true). Secrets
+are read from environment variables or \fIauth.json\fR and are not printed.
+Project resources require trust. OS-level sandboxing is planned; until then use
+a container, virtual machine or dedicated user for untrusted or unattended
+work.
 .SH EXAMPLES
 .PP
 .nf

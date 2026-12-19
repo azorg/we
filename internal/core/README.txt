@@ -10,6 +10,35 @@ in later slices.
 
 TYPES
 
+type ApprovalDecision string
+    ApprovalDecision is the user's response to one approval request.
+
+const (
+	// ApprovalOnce allows exactly this call once.
+	ApprovalOnce ApprovalDecision = "once"
+	// ApprovalSession allows matching calls until the session ends.
+	ApprovalSession ApprovalDecision = "session"
+	// ApprovalProject allows matching calls for this project (persisted).
+	ApprovalProject ApprovalDecision = "project"
+	// ApprovalDeny rejects the call.
+	ApprovalDeny ApprovalDecision = "deny"
+)
+type ApprovalRequest struct {
+	Tool     string
+	Resource string
+	WorkDir  string
+	Mode     PermissionMode
+	Input    string
+	Reason   string
+}
+    ApprovalRequest describes an action waiting for explicit user approval.
+
+type Approver interface {
+	Approve(ctx context.Context, req ApprovalRequest) (ApprovalDecision, error)
+}
+    Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
+    implement it; non-interactive runs pass nil (fail-closed).
+
 type Event struct {
 	// Type is the event kind.
 	Type EventType
@@ -78,6 +107,17 @@ type Options struct {
 
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
+
+	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
+	// may be nil (no rules configured).
+	Permissions *perm.Service
+
+	// Approver handles interactive approval prompts; nil means fail-closed.
+	Approver Approver
+
+	// Redaction masks sensitive data before sending to the LLM and restores it
+	// on receive; nil uses the default enabled engine.
+	Redaction *redact.Engine
 }
     Options configures one agent loop run.
 
@@ -85,7 +125,11 @@ type PermissionMode string
     PermissionMode controls which tools may run non-interactively.
 
 const (
-	// PermissionAsk denies writes and shell commands in non-interactive mode.
+	// PermissionChat is the zero-config default: no tool call runs without
+	// explicit approval; non-interactive runs fail closed.
+	PermissionChat PermissionMode = "chat"
+	// PermissionAsk allows read-only workspace tools and denies writes/shell
+	// commands in non-interactive mode.
 	PermissionAsk PermissionMode = "ask"
 	// PermissionAcceptEdits allows writes/edits but denies shell commands.
 	PermissionAcceptEdits PermissionMode = "accept-edits"

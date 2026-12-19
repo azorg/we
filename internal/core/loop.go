@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
 )
 
@@ -53,11 +56,15 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		opts.MaxSteps = defaultMaxSteps
 	}
 	if opts.Mode == "" {
-		opts.Mode = PermissionAcceptEdits
+		opts.Mode = PermissionChat
 	}
 	reg := opts.Registry
 	if reg == nil {
 		reg = tools.NewBuiltins()
+	}
+	re := opts.Redaction
+	if re == nil {
+		re = redact.NewDefault()
 	}
 
 	system := opts.SystemPrompt
@@ -65,8 +72,11 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		system = buildSystemPrompt(workDir)
 	}
 	toolDefs := toolDefinitions(reg)
-	messages := append([]llm.Message(nil), opts.History...)
-	messages = append(messages, llm.Message{Role: "user", Content: prompt})
+	messages := make([]llm.Message, 0, len(opts.History)+1)
+	for _, msg := range opts.History {
+		messages = append(messages, maskMessage(re, msg))
+	}
+	messages = append(messages, llm.Message{Role: "user", Content: re.Mask(prompt)})
 
 	emit := func(ev Event) {
 		if opts.OnEvent != nil {
@@ -74,17 +84,21 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 	}
 	for step := 0; step < opts.MaxSteps; step++ {
-		resp, err := opts.Client.Messages(ctx, llm.Request{
+		outbound := maskRequest(re, llm.Request{
 			Model:     opts.Model,
 			MaxTokens: opts.MaxTokens,
 			System:    system,
 			Messages:  messages,
 			Tools:     toolDefs,
 		})
+		resp, err := opts.Client.Messages(ctx, outbound)
 		if err != nil {
 			return Result{}, err
 		}
-		messages = append(messages, llm.Message{Role: "assistant", Content: resp.Content})
+		// Keep the model-visible (masked) content in history; decode only the
+		// values needed for tool execution and final user output.
+		maskedAssistant := maskMessage(re, llm.Message{Role: "assistant", Content: resp.Content})
+		messages = append(messages, maskedAssistant)
 
 		var toolUses []llm.ContentBlock
 		for _, block := range resp.Content {
@@ -93,7 +107,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			}
 		}
 		if len(toolUses) == 0 {
-			text := resp.Text()
+			text := re.Unmask(resp.Text())
 			if strings.TrimSpace(text) == "" {
 				return Result{}, fmt.Errorf("core: model returned no text content")
 			}
@@ -102,11 +116,16 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 
 		var results []llm.ContentBlock
 		for _, call := range toolUses {
-			result := executeTool(ctx, opts, reg, call)
+			decoded := call
+			decoded.Input = unmaskJSON(re, call.Input)
+			result := executeTool(ctx, opts, reg, decoded)
+			// User-facing events show restored text; stored history keeps the
+			// masked tool output so sessions/logs never persist secrets.
 			if result.IsError {
 				emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
 			}
 			emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
+			result.Content = re.Mask(result.Content)
 			results = append(results, result)
 		}
 		messages = append(messages, llm.Message{Role: "user", Content: results})
@@ -123,12 +142,19 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 	if opts.OnEvent != nil {
 		opts.OnEvent(Event{Type: EventToolStart, Tool: call.Name})
 	}
-	if !toolAllowed(opts.Mode, call.Name) {
-		result.Content = fmt.Sprintf("permission denied: tool %q is not allowed in mode %q", call.Name, opts.Mode)
+	resource := tools.CallResource(call.Name, call.Input)
+	allow, policy, denial, err := authorizeTool(ctx, opts, call, resource)
+	if err != nil {
+		result.Content = truncateToolOutput("permission denied: " + err.Error())
 		result.IsError = true
 		return result
 	}
-	out, err := reg.Execute(ctx, opts.WorkDir, call.Name, call.Input)
+	if !allow {
+		result.Content = truncateToolOutput(denial)
+		result.IsError = true
+		return result
+	}
+	out, err := reg.ExecuteWithPolicy(ctx, opts.WorkDir, call.Name, call.Input, policy)
 	if err != nil {
 		result.Content = truncateToolOutput("tool error: " + err.Error())
 		result.IsError = true
@@ -139,19 +165,77 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 	return result
 }
 
-// toolAllowed enforces the MVP permission modes.
-func toolAllowed(mode PermissionMode, name string) bool {
+// authorizeTool applies full-access, explicit rules, mode policy, and the
+// interactive approver in a deterministic fail-closed order.
+func authorizeTool(ctx context.Context, opts Options, call llm.ContentBlock, resource string) (bool, tools.Policy, string, error) {
+	if opts.Mode == PermissionFullAccess {
+		return true, tools.AllowAllPolicy(), "", nil
+	}
+	if opts.Permissions != nil {
+		effect, rule, matched := opts.Permissions.Decide(call.Name, resource)
+		if matched {
+			switch effect {
+			case perm.Deny:
+				return false, tools.StrictPolicy(), fmt.Sprintf("permission denied: rule %s denies %s %s", rule.Source, call.Name, resource), nil
+			case perm.Allow:
+				return true, tools.ApprovedPolicy(), "", nil
+			case perm.Ask:
+				return askApproval(ctx, opts, call, resource)
+			}
+		}
+	}
+	if modeAllows(opts.Mode, call.Name) {
+		return true, tools.StrictPolicy(), "", nil
+	}
+	return askApproval(ctx, opts, call, resource)
+}
+
+func askApproval(ctx context.Context, opts Options, call llm.ContentBlock, resource string) (bool, tools.Policy, string, error) {
+	if opts.Approver == nil {
+		return false, tools.StrictPolicy(),
+			fmt.Sprintf("permission denied: %s requires explicit approval in mode %s (use --full-access/--yolo or we permissions allow)", call.Name, opts.Mode), nil
+	}
+	decision, err := opts.Approver.Approve(ctx, ApprovalRequest{
+		Tool:     call.Name,
+		Resource: resource,
+		WorkDir:  opts.WorkDir,
+		Mode:     opts.Mode,
+		Input:    string(call.Input),
+	})
+	if err != nil {
+		return false, tools.StrictPolicy(), "permission denied: approval error: " + err.Error(), nil
+	}
+	switch decision {
+	case ApprovalOnce:
+		return true, tools.ApprovedPolicy(), "", nil
+	case ApprovalSession, ApprovalProject:
+		if opts.Permissions != nil {
+			scope := perm.Session
+			if decision == ApprovalProject {
+				scope = perm.Project
+			}
+			if _, err := opts.Permissions.Grant(scope, call.Name, resource, perm.Allow); err != nil {
+				return false, tools.StrictPolicy(), "permission denied: store rule: " + err.Error(), nil
+			}
+		}
+		return true, tools.ApprovedPolicy(), "", nil
+	default:
+		return false, tools.StrictPolicy(), fmt.Sprintf("permission denied: %s %s rejected by user", call.Name, resource), nil
+	}
+}
+
+// modeAllows enforces non-interactive mode policy when no rule matches.
+func modeAllows(mode PermissionMode, name string) bool {
 	switch name {
 	case "read", "grep", "find", "ls":
-		return true
+		return mode == PermissionAsk || mode == PermissionAcceptEdits || mode == PermissionFullAccess
 	case "write", "edit":
 		return mode == PermissionAcceptEdits || mode == PermissionFullAccess
 	case "bash":
 		return mode == PermissionFullAccess
 	default:
-		// Unknown/extension tools are denied until the extension permission
-		// layer is implemented.
-		return mode == PermissionFullAccess
+		// Unknown/extension tools require explicit rules or approval.
+		return false
 	}
 }
 
@@ -235,6 +319,107 @@ func truncateToolOutput(s string) string {
 		cut--
 	}
 	return s[:cut] + "\n...[truncated]"
+}
+
+// maskRequest returns a copy of req with sensitive text replaced by placeholders.
+func maskRequest(re *redact.Engine, req llm.Request) llm.Request {
+	if re == nil || !re.Enabled() {
+		return req
+	}
+	out := req
+	out.System = re.Mask(req.System)
+	if len(req.Messages) > 0 {
+		out.Messages = make([]llm.Message, len(req.Messages))
+		for i, msg := range req.Messages {
+			out.Messages[i] = maskMessage(re, msg)
+		}
+	}
+	if len(req.Tools) > 0 {
+		out.Tools = make([]llm.Tool, len(req.Tools))
+		for i, t := range req.Tools {
+			t.Description = re.Mask(t.Description)
+			out.Tools[i] = t
+		}
+	}
+	return out
+}
+
+func maskMessage(re *redact.Engine, msg llm.Message) llm.Message {
+	out := msg
+	switch content := msg.Content.(type) {
+	case string:
+		out.Content = re.Mask(content)
+	case []llm.ContentBlock:
+		blocks := make([]llm.ContentBlock, len(content))
+		for i, b := range content {
+			if b.Text != "" {
+				b.Text = re.Mask(b.Text)
+			}
+			if b.Thinking != "" {
+				b.Thinking = re.Mask(b.Thinking)
+			}
+			if b.Content != "" {
+				b.Content = re.Mask(b.Content)
+			}
+			if len(b.Input) > 0 {
+				b.Input = maskJSON(re, b.Input)
+			}
+			blocks[i] = b
+		}
+		out.Content = blocks
+	}
+	return out
+}
+
+func maskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
+	if re == nil || !re.Enabled() || len(raw) == 0 {
+		return raw
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return json.RawMessage(re.Mask(string(raw)))
+	}
+	value = mapJSONStrings(value, re.Mask)
+	data, err := json.Marshal(value)
+	if err != nil {
+		return raw
+	}
+	return data
+}
+
+func unmaskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
+	if re == nil || !re.Enabled() || len(raw) == 0 {
+		return raw
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return json.RawMessage(re.Unmask(string(raw)))
+	}
+	value = mapJSONStrings(value, re.Unmask)
+	data, err := json.Marshal(value)
+	if err != nil {
+		return raw
+	}
+	return data
+}
+
+func mapJSONStrings(value any, fn func(string) string) any {
+	switch v := value.(type) {
+	case string:
+		return fn(v)
+	case []any:
+		for i := range v {
+			v[i] = mapJSONStrings(v[i], fn)
+		}
+		return v
+	case map[string]any:
+		for k, item := range v {
+			v[k] = mapJSONStrings(item, fn)
+		}
+		return v
+	default:
+		return value
+	}
 }
 
 // EOF: "loop.go"

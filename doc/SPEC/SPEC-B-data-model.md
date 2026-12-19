@@ -38,6 +38,14 @@ defaults. Неизвестные ключи — предупреждение (и
   (паттерны/список), `thinkingBudgets`, `modelThinkingLevels`;
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
+- `redaction`: `enabled` (по умолчанию `true`), `entities`, `allowlist`,
+  `tags` — обратимое маскирование секретов/PII/абсолютных путей на границе
+  LLM (`REQ-SEC-044..047`, ADR-0010); сессии хранят маскированный текст;
+- `permission-mode`: `chat` (по умолчанию, zero-config), `ask`,
+  `accept-edits`, `full-access`; правила/гранты — `~/.we/permissions.json`
+  (0600/0700, ключ по каноническому пути workspace; `once`/`session` не
+  persist); проектный `.we/permissions.*` (после trust) только
+  deny/ask; managed policy — высший приоритет (`REQ-SEC-003/043`);
 - `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny;
 - `sessions`: dir, compaction (`enabled`, `reserveTokens`,
   `keepRecentTokens`), branch summary;

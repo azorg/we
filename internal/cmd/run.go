@@ -16,6 +16,8 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 )
@@ -38,7 +40,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.SetOutput(io.Discard)
 	var provider, model, baseURL, apiKey, mode, permission string
 	var sessionDir, sessionID string
-	var auto, continueSession, noSession bool
+	var auto, fullAccess, yolo, continueSession, noSession bool
 	var maxTokens, maxSteps int
 	fs.StringVar(&provider, "provider", "", "provider name (default: config or opencode-go)")
 	fs.StringVar(&model, "model", "", "model identifier (default: config or deepseek-v4.1-flash)")
@@ -46,8 +48,10 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&baseURL, "base-url", "", "provider API base URL override")
 	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer OPENCODE_API_KEY)")
 	fs.StringVar(&mode, "mode", "text", "output mode: text")
-	fs.StringVar(&permission, "permission-mode", "", "permission mode: ask, accept-edits, full-access")
+	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
+	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
+	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
 	fs.BoolVar(&continueSession, "continue", false, "continue the latest session for this directory")
 	fs.BoolVar(&continueSession, "c", false, "alias for --continue")
 	fs.StringVar(&sessionID, "session", "", "session ID to open or create")
@@ -102,16 +106,16 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if sessionDir == "" {
 		sessionDir = cfg.SessionDir
 	}
-	perm := core.PermissionAcceptEdits
+	permMode := core.PermissionChat
 	switch core.PermissionMode(permission) {
-	case core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
-		perm = core.PermissionMode(permission)
+	case core.PermissionChat, core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
+		permMode = core.PermissionMode(permission)
 	default:
-		fmt.Fprintf(streams.Stderr, "we run: invalid --permission-mode %q (ask|accept-edits|full-access)\n", permission)
+		fmt.Fprintf(streams.Stderr, "we run: invalid --permission-mode %q (chat|ask|accept-edits|full-access)\n", permission)
 		return 2
 	}
-	if auto {
-		perm = core.PermissionFullAccess
+	if auto || fullAccess || yolo {
+		permMode = core.PermissionFullAccess
 	}
 	key := apiKey
 	if key == "" {
@@ -178,17 +182,38 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 
+	var redaction *redact.Engine
+	if cfg.Redaction.Enabled {
+		redaction = redact.New(redact.Options{
+			Enabled:   true,
+			Entities:  cfg.Redaction.Entities,
+			Allowlist: cfg.Redaction.Allowlist,
+			Tags:      cfg.Redaction.Tags,
+		})
+	} else {
+		redaction = redact.New(redact.Options{Enabled: false})
+	}
+	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: permissions: %v\n", err)
+		return 1
+	}
+	if permMode == core.PermissionFullAccess {
+		fmt.Fprintln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
+	}
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	res, err := core.Run(sigCtx, core.Options{
-		WorkDir:   workDir,
-		Model:     resolved.Model,
-		MaxTokens: maxTokens,
-		MaxSteps:  maxSteps,
-		Mode:      perm,
-		Registry:  tools.NewBuiltins(),
-		Client:    client,
-		History:   history,
+		WorkDir:     workDir,
+		Model:       resolved.Model,
+		MaxTokens:   maxTokens,
+		MaxSteps:    maxSteps,
+		Mode:        permMode,
+		Registry:    tools.NewBuiltins(),
+		Client:      client,
+		History:     history,
+		Permissions: permSvc,
+		Redaction:   redaction,
 		OnEvent: func(ev core.Event) {
 			if ev.Type == core.EventToolStart {
 				fmt.Fprintf(streams.Stderr, "[tool] %s\n", ev.Tool)

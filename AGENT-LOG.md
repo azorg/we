@@ -4,6 +4,35 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Безопасность и права (`D-23`/`D-24`, ADR-0009, research 0003, планы
+  0004/0005): верхнеуровневая идея `I-19` в `IDEA.md`; `SPEC-F` расширена
+  моделью угроз и `REQ-SEC-030..043` (workspace/symlink, su/sudo/
+  привилегии, деструктивные команды, сеть/env/секреты, защищённые
+  конфиги/hooks/Git/CI, порядок авторизации, trust handoff, лимиты,
+  песочница ОС, субагенты, хранение прав). Реализованы `internal/tools`
+  guard (Policy strict/approved/full, symlink-канонизация, protected/
+  secret paths, shell guard, санитизированное env), `internal/perm`
+  (единый сервис/хранение `~/.we/permissions.json` 0600, проектный
+  `.we/permissions.json` только deny/ask), `internal/core` (default
+  `chat`, fail-closed, `Permissions`, `Approver`, scopes once/session/
+  project/deny), CLI `we permissions list|allow|deny|revoke|reset|mode`,
+  флаги `--full-access`/`--yolo`/`--auto` с предупреждением.
+- Маскирование чувствительных данных (`D-25`, ADR-0010, research 0004,
+  план 0005): `I-20`, `REQ-SEC-044..047`; `internal/redact` (обратимые
+  токены, детекторы секретов/email/URL/ФИО/СНИЛС/ИНН/username/абсолютных
+  путей, allowlist/tags/entities, default-on), интеграция в `internal/core`
+  (маскирование исходящих system/history/prompt/tool results/args/tools,
+  восстановление финального текста/tool args/событий, маскированная
+  история/сессии) и `we run`; конфиг `redaction.*`.
+- Тесты: guard/symlink/secrets/env/commands, perm precedence/storage,
+  core default-chat/approver/rules, CLI permissions round-trip, redact
+  round-trip и core boundary/tool-call decode. `go test ./...` PASS;
+  `make idea-pdf`/`idea-check` PASS (принципов 20/20). Каждая
+  сессия/сессия-песочница: отсутствие телеметрии зафиксировано в
+  `IDEA`/`SPEC-F`/`SPEC-B`. Коммиты локальные (D-07/D-10).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Реализована директива Автора `D-22` (план 0003, `WE-0009`):
   `-h|--h` — краткая справка (Usage + flag-стиль список опций);
   `-help|--help`/`we help` — полная английская справка (Description,

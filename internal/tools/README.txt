@@ -6,10 +6,46 @@ The package exposes a small registry of JSON-Schema tools. It performs no
 permission checks itself: core/agent code decides whether a tool is allowed
 under the active permission mode before calling Execute.
 
+FUNCTIONS
+
+func CallResource(tool string, input json.RawMessage) string
+    CallResource extracts the permission resource (command or path) from a tool
+    call's JSON input.
+
+
 TYPES
 
-type Handler func(ctx context.Context, workDir string, input json.RawMessage) (Result, error)
-    Handler executes a tool with raw JSON input.
+type Handler func(ctx context.Context, workDir string, input json.RawMessage, pol Policy) (Result, error)
+    Handler executes a tool with raw JSON input under the given guard policy.
+
+type Policy struct {
+	// AllowOutsideWorkspace permits paths outside the workspace root.
+	AllowOutsideWorkspace bool
+	// AllowProtectedWrites permits writes to agent config/rules/Git/CI paths.
+	AllowProtectedWrites bool
+	// AllowPrivilegeEscalation permits su/sudo/doas/pkexec/setuid actions.
+	AllowPrivilegeEscalation bool
+	// AllowDestructive permits destructive commands (rm -rf, dd, reset --hard).
+	AllowDestructive bool
+	// AllowNetwork permits network/exfiltration commands.
+	AllowNetwork bool
+	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
+	AllowSecretReads bool
+}
+    Policy controls the application-level safety guard for one tool call.
+    The zero value is the strict default deny policy.
+
+func AllowAllPolicy() Policy
+    AllowAllPolicy returns the full-access policy (explicit
+    --full-access/--yolo).
+
+func ApprovedPolicy() Policy
+    ApprovedPolicy returns the policy for an explicitly approved action: paths,
+    network, and destructive commands are allowed, while privilege escalation,
+    protected config writes, and secret reads still require full-access.
+
+func StrictPolicy() Policy
+    StrictPolicy returns the default guard policy (everything restricted).
 
 type Registry struct {
 	// Has unexported fields.
@@ -23,7 +59,10 @@ func NewRegistry() *Registry
     NewRegistry returns an empty tool registry.
 
 func (r *Registry) Execute(ctx context.Context, workDir, name string, input json.RawMessage) (Result, error)
-    Execute runs a tool with raw JSON input.
+    Execute runs a tool with raw JSON input under the strict guard policy.
+
+func (r *Registry) ExecuteWithPolicy(ctx context.Context, workDir, name string, input json.RawMessage, pol Policy) (Result, error)
+    ExecuteWithPolicy runs a tool with raw JSON input under pol.
 
 func (r *Registry) Get(name string) (Tool, bool)
     Get returns a tool by name.

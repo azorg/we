@@ -6,6 +6,8 @@ import (
 	"context"
 
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
 )
 
@@ -13,7 +15,11 @@ import (
 type PermissionMode string
 
 const (
-	// PermissionAsk denies writes and shell commands in non-interactive mode.
+	// PermissionChat is the zero-config default: no tool call runs without
+	// explicit approval; non-interactive runs fail closed.
+	PermissionChat PermissionMode = "chat"
+	// PermissionAsk allows read-only workspace tools and denies writes/shell
+	// commands in non-interactive mode.
 	PermissionAsk PermissionMode = "ask"
 	// PermissionAcceptEdits allows writes/edits but denies shell commands.
 	PermissionAcceptEdits PermissionMode = "accept-edits"
@@ -64,6 +70,36 @@ type MessagesClient interface {
 	Messages(ctx context.Context, req llm.Request) (*llm.Response, error)
 }
 
+// ApprovalDecision is the user's response to one approval request.
+type ApprovalDecision string
+
+const (
+	// ApprovalOnce allows exactly this call once.
+	ApprovalOnce ApprovalDecision = "once"
+	// ApprovalSession allows matching calls until the session ends.
+	ApprovalSession ApprovalDecision = "session"
+	// ApprovalProject allows matching calls for this project (persisted).
+	ApprovalProject ApprovalDecision = "project"
+	// ApprovalDeny rejects the call.
+	ApprovalDeny ApprovalDecision = "deny"
+)
+
+// ApprovalRequest describes an action waiting for explicit user approval.
+type ApprovalRequest struct {
+	Tool     string
+	Resource string
+	WorkDir  string
+	Mode     PermissionMode
+	Input    string
+	Reason   string
+}
+
+// Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
+// implement it; non-interactive runs pass nil (fail-closed).
+type Approver interface {
+	Approve(ctx context.Context, req ApprovalRequest) (ApprovalDecision, error)
+}
+
 // Options configures one agent loop run.
 type Options struct {
 	// WorkDir is the working directory for tools and context files.
@@ -95,6 +131,17 @@ type Options struct {
 
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
+
+	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
+	// may be nil (no rules configured).
+	Permissions *perm.Service
+
+	// Approver handles interactive approval prompts; nil means fail-closed.
+	Approver Approver
+
+	// Redaction masks sensitive data before sending to the LLM and restores it
+	// on receive; nil uses the default enabled engine.
+	Redaction *redact.Engine
 }
 
 // Loop is the agent-loop component contract.

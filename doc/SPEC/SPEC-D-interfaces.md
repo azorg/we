@@ -34,6 +34,7 @@ we <command> [options] [args...]
 |---|---|
 | Режим/вывод | `-p/--print`, `--mode text|json|rpc`, `--export <file> [out]` |
 | Модель | `--provider <name>`, `--model <pattern>`, `--models <patterns>`, `--thinking <level>`, `--api-key <key>`, `--list-models [search]` |
+| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `we permissions ...` |
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
@@ -53,6 +54,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
 | `config` | `init`, `show`, `validate`, `migrate`, `edit`, `set/get`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера (ADR-0008) |
+| `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode` (`--scope project|user|session`, `--project PATH`, `--json`); единый сервис с TUI `/permissions` (ADR-0009) |
 | `models` | список/поиск моделей (`--json`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
 | `auth` | `login`, `logout`, `check [--json]`, `status`, `print-api-key`, `print-bearer-token` |
@@ -88,6 +90,35 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   английском языках (`doc/man/we.1`, `doc/man/we.ru.1` или
   эквивалентная схема RU/EN); исходники — артефакты релиза
   (`REQ-DOC-001`, `REQ-CLI-005`).
+
+### 2.4a. Права, подтверждения и режимы (D-24/ADR-0009)
+
+- По умолчанию (zero-config) — `chat`: действия инструментов требуют
+  явного разрешения; в неинтерактивном режиме без approver'а — deny.
+- Подтверждение: `once` / `session` / `project` / `deny`.
+- Управление правами (просмотр/выдача/отзыв/сброс/режим) — единое:
+  - CLI: `we permissions list|allow|deny|revoke|reset|mode`
+    (`--scope project|user|session`, `--project PATH`, `--json`);
+    `we permissions allow <tool> [resource]` и `revoke <id|tool resource>`
+    — симметричные операции одной схемы;
+  - TUI: `/permissions` (тот же сервис: список/добавить/удалить/сброс),
+    `/mode [chat|ask|accept-edits|full-access]`, `/full-access`.
+- Хранение: `~/.we/permissions.json` (0600/0700, проекты по
+  каноническому пути workspace; `once`/`session` не persist); проектный
+  `.we/permissions.*` только deny/ask; managed policy — высший приоритет.
+- Простой полный доступ: `--full-access`/`--yolo`/`--auto` (CLI) и
+  `/full-access` (TUI) — одношаговое предоставление любых полномочий без
+  ритуалов/правки конфигов; отзыв/сброс — теми же командами; факт
+  включения и предупреждение фиксируются в сессии/аудите.
+
+### 2.4b. Маскирование данных (D-25/ADR-0010)
+
+- Конфиг: `redaction.enabled` (default `true`), `redaction.entities`,
+  `redaction.allowlist`, `redaction.tags`.
+- CLI (по этапам): `we redaction status|preview|on|off` — статус,
+  маскированный предпросмотр без отправки, включение/отключение;
+  TUI: `/redaction`/`/preview-request`. Маскирование действует для всех
+  провайдеров/режимов, включая non-interactive/CI.
 
 ### 2.5. Совместимость флагов/расширений
 

@@ -117,7 +117,7 @@ we-команд расширений без изменения pi-поведен
 
 | Команда | Поведение (как pi) | Этап |
 |---|---|---|
-| `/settings` | открыть экран настроек | MVP |
+| `/settings` | открыть экран настроек (включая права/провайдеры) | MVP |
 | `/model [provider/model]` | выбрать модель (селектор) | MVP |
 | `/thinking [level]` | уровень thinking (`off..max`) | MVP |
 | `/scoped-models` | настроить модели для цикла | MVP |
@@ -128,6 +128,8 @@ we-команд расширений без изменения pi-поведен
 | `/compact [instructions]`, `/import <path>` | сжатие/импорт | MVP |
 | `/copy`, `/export [path]`, `/share`, `/bug` | экспорт/шаринг/баг | `/share`,`/bug` — OPEN |
 | `/trust`, `/mcp`, `/reload`, `/hotkeys`, `/changelog`, `/quit` | среда | MVP (`/changelog` — MVP) |
+| `/permissions [list|allow|deny|revoke|reset|mode]` | единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24) | MVP |
+| `/mode [chat|ask|accept-edits|full-access]`, `/full-access` | смена режима прав; `full-access` — простой полный доступ | MVP |
 | `/help` | справка по командам/клавишам | MVP |
 | команды расширений/шаблонов, `/skill:<name>` | динамические | MVP (prompt/skill), далее MCP/Go/Lua/Python |
 
@@ -151,6 +153,13 @@ we-команд расширений без изменения pi-поведен
 JSONL с сохранением ID/cwd; `/export` — HTML/JSONL; `/session` —
 ID/файл/сообщения/токены/стоимость; `/name` — имя.
 
+5.3a. Права/подтверждения: по умолчанию `chat`; при запросе действия
+показывается точный вызов/риск и выбор «разово / до конца сессии / для
+проекта / отказ»; `/permissions` — список активных правил с источником,
+добавление/удаление/сброс; `/full-access` — one-step выдача любых
+полномочий с предупреждением; факт режима виден в футере/статусе;
+отзыв — тем же `/permissions`/`/mode`.
+
 5.4. Модели/thinking: `/model`/`Ctrl+L` — селектор; `--model` с
 `provider/model[:thinking]`; `/thinking`/`Shift+Tab` — уровни; scope
 моделей; `Ctrl+S` сохраняет выбор в настройки; thinking-блоки
@@ -173,7 +182,7 @@ ID/файл/сообщения/токены/стоимость; `/name` — им
 
 ## 6. Настройки TUI (pi-совместимый минимум)
 
-`defaultProvider`, `defaultModel`, `defaultThinkingLevel`,
+`permissionMode` (`chat` по умолчанию), `defaultProvider`, `defaultModel`, `defaultThinkingLevel`,
 `modelThinkingLevels`, `thinkingBudgets`, `enabledModels`,
 `hideThinkingBlock`, `steeringMode`, `followUpMode`, `externalEditor`,
 `doubleEscapeAction`, `treeFilterMode`, `defaultProjectTrust`,

@@ -16,6 +16,9 @@ on top of this core in later slices.
 
 ## Index
 
+- [type ApprovalDecision](#ApprovalDecision)
+- [type ApprovalRequest](#ApprovalRequest)
+- [type Approver](#Approver)
 - [type Event](#Event)
 - [type EventType](#EventType)
 - [type Loop](#Loop)
@@ -25,8 +28,62 @@ on top of this core in later slices.
 - [type Result](#Result)
   - [func Run](#Run)
 
+<a name="ApprovalDecision"></a>
+## type [ApprovalDecision](<interface.go#L74>)
+
+ApprovalDecision is the user's response to one approval request.
+
+```go
+type ApprovalDecision string
+```
+
+<a name="ApprovalOnce"></a>
+<a name="ApprovalSession"></a>
+<a name="ApprovalProject"></a>
+<a name="ApprovalDeny"></a>
+```go
+const (
+	// ApprovalOnce allows exactly this call once.
+	ApprovalOnce ApprovalDecision = "once"
+	// ApprovalSession allows matching calls until the session ends.
+	ApprovalSession ApprovalDecision = "session"
+	// ApprovalProject allows matching calls for this project (persisted).
+	ApprovalProject ApprovalDecision = "project"
+	// ApprovalDeny rejects the call.
+	ApprovalDeny ApprovalDecision = "deny"
+)
+```
+
+<a name="ApprovalRequest"></a>
+## type [ApprovalRequest](<interface.go#L88-L95>)
+
+ApprovalRequest describes an action waiting for explicit user approval.
+
+```go
+type ApprovalRequest struct {
+	Tool     string
+	Resource string
+	WorkDir  string
+	Mode     PermissionMode
+	Input    string
+	Reason   string
+}
+```
+
+<a name="Approver"></a>
+## type [Approver](<interface.go#L99-L101>)
+
+Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
+implement it; non-interactive runs pass nil (fail-closed).
+
+```go
+type Approver interface {
+	Approve(ctx context.Context, req ApprovalRequest) (ApprovalDecision, error)
+}
+```
+
 <a name="Event"></a>
-## type [Event](<interface.go#L37-L49>)
+## type [Event](<interface.go#L43-L55>)
 
 Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -47,7 +104,7 @@ type Event struct {
 ```
 
 <a name="EventType"></a>
-## type [EventType](<interface.go#L25>)
+## type [EventType](<interface.go#L31>)
 
 EventType identifies an agent-loop event for UI frontends.
 
@@ -70,7 +127,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L101-L104>)
+## type [Loop](<interface.go#L148-L151>)
 
 Loop is the agent-loop component contract.
 
@@ -82,7 +139,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L62-L65>)
+## type [MessagesClient](<interface.go#L68-L71>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -94,7 +151,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L68-L98>)
+## type [Options](<interface.go#L104-L145>)
 
 Options configures one agent loop run.
 
@@ -129,11 +186,22 @@ type Options struct {
 
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
+
+	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
+	// may be nil (no rules configured).
+	Permissions *perm.Service
+
+	// Approver handles interactive approval prompts; nil means fail-closed.
+	Approver Approver
+
+	// Redaction masks sensitive data before sending to the LLM and restores it
+	// on receive; nil uses the default enabled engine.
+	Redaction *redact.Engine
 }
 ```
 
 <a name="PermissionMode"></a>
-## type [PermissionMode](<interface.go#L13>)
+## type [PermissionMode](<interface.go#L15>)
 
 PermissionMode controls which tools may run non-interactively.
 
@@ -141,12 +209,17 @@ PermissionMode controls which tools may run non-interactively.
 type PermissionMode string
 ```
 
+<a name="PermissionChat"></a>
 <a name="PermissionAsk"></a>
 <a name="PermissionAcceptEdits"></a>
 <a name="PermissionFullAccess"></a>
 ```go
 const (
-	// PermissionAsk denies writes and shell commands in non-interactive mode.
+	// PermissionChat is the zero-config default: no tool call runs without
+	// explicit approval; non-interactive runs fail closed.
+	PermissionChat PermissionMode = "chat"
+	// PermissionAsk allows read-only workspace tools and denies writes/shell
+	// commands in non-interactive mode.
 	PermissionAsk PermissionMode = "ask"
 	// PermissionAcceptEdits allows writes/edits but denies shell commands.
 	PermissionAcceptEdits PermissionMode = "accept-edits"
@@ -156,7 +229,7 @@ const (
 ```
 
 <a name="Result"></a>
-## type [Result](<interface.go#L52-L59>)
+## type [Result](<interface.go#L58-L65>)
 
 Result is the outcome of one agent-loop run.
 
@@ -172,7 +245,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<loop.go#L27-L29>)
+### func [Run](<loop.go#L30-L32>)
 
 Run executes one user prompt through the tool-using agent loop.
 

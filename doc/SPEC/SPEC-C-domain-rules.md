@@ -29,7 +29,7 @@
 
 Привычки opencode/codewhale: `run`, `serve` (позже), `session`, `mcp`,
 `plugin`/`ext`, `auth`, `stats` (опционально), `doctor`, `review` (OPEN),
-`--auto`/permission-режимы — взять там, где не противоречат pi.
+`--auto`/permission-режимы и `we permissions` — явные права (см. §4.2).
 
 ## 2. CLI-апплеты (решение D-14)
 
@@ -88,6 +88,44 @@
 - Роутинг/auto (малая локальная + большая облачная) — SHOULD/OPEN.
 
 
+### 4.0. Режимы прав, подтверждения и единый механизм разрешений (D-24/ADR-0009)
+
+- По умолчанию (zero-config) — режим `chat`: ни одно действие
+  инструмента/команды/сети/расширения не выполняется без явного
+  разрешения; в неинтерактивном режиме без approver'а — fail-closed deny.
+- Подтверждение действия предлагает: `once` (разово), `session` (до конца
+  сессии), `project` (для проекта), `deny` (отказ).
+- Единый механизм выдачи и отзыва (та же схема/сервис/операции):
+  CLI `we permissions list|allow|deny|revoke|reset|mode`
+  (`--scope project|user|session`, `--project`, `--json`);
+  TUI `/permissions` (просмотр/добавление/удаление/сброс/смена режима) и
+  `/mode`/`/full-access`. Правило: `{action/tool, resource, effect,
+  scope, created}`; `list` показывает источник/эффект; выдача и отзыв
+  симметричны (`allow`/`deny`/`revoke`/`reset`).
+- Хранение проектных разрешений: `~/.we/permissions.json` (0600/0700,
+  центральный пользовательский store по каноническому абсолютному пути
+  workspace); репозиторий/проектный `.we/` не расширяют права, только
+  сужают (deny/ask) после trust; managed policy — выше всего.
+- Режимы: `chat` (default), `ask`, `accept-edits`, `full-access`
+  (алиасы `--yolo`, `--auto`; TUI `/full-access`): явный одношаговый
+  способ дать любые полномочия без ритуалов/правки конфигов, с
+  предупреждением и записью в сессию; отзыв/сброс — теми же командами.
+- Защитные механизмы (workspace boundary/symlink, запрет su/sudo/
+  повышения прав, деструктивные команды, сеть/env/секреты, защищённые
+  конфиги/hooks/Git/CI, лимиты, sandbox) действуют по `SPEC-F`
+  (`REQ-SEC-030..043`).
+
+### 4.0a. Маскирование чувствительных данных (D-25/ADR-0010)
+
+- Перед отправкой в LLM по умолчанию маскируются секреты/токены/пароли,
+  email, URL, username, ФИО, СНИЛС, ИНН, телефоны и абсолютные пути;
+  токены обратимы, восстанавливаются при приёме ответа и перед tool calls;
+  vault — только локально/в памяти; сессии/логи/аудит — маскированы.
+- Пользователь может помечать произвольные значения тегами, задавать
+  allowlist/типы и отключать маскирование (`redaction.enabled: false`) с
+  предупреждением; preview (`we redaction preview`/`/preview-request`) и
+  список сущностей доступны без отправки.
+
 ### 4.1. Модели и API (ADR-0008/D-20)
 
 - Конфигурация содержит произвольное число провайдеров/моделей (без
@@ -112,7 +150,7 @@
 | Skills | + | + | + | + |
 | Prompt templates/slash commands | + | + | + | + |
 | Субагенты/агенты | нет в ядре | + | + fleets до 128 | + (MVP базово) |
-| Permissions/policies | нет встроенной | + | + (`ask/accept-edits/plan/auto-review/full-access`) | + (ask/accept-edits/full-access MVP) |
+| Permissions/policies | нет встроенной (trust/extensions) | + (permissions/policies) | + (`ask/accept-edits/plan/auto-review/full-access` + sandbox) | + (`chat` default, `ask/accept-edits/full-access`, approvals once/session/project, `we permissions`, guard/sandbox) |
 | Sandbox ОС | нет (рекомендует) | нет по умолчанию | + | нет в MVP (OPEN) |
 | Snapshots/undo | нет | + | + side-git | + минимально/OPEN |
 | Serve/web/desktop/ACP/pair | нет (RPC/SDK) | + | + (web/app-server/ACP) | отложено/OPEN |

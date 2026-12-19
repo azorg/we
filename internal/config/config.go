@@ -32,7 +32,10 @@ type Config struct {
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
-	// PermissionMode is ask, accept-edits, or full-access.
+	// Redaction controls reversible masking of sensitive data at the LLM boundary.
+	Redaction RedactionConfig `yaml:"redaction,omitempty" json:"redaction,omitempty"`
+
+	// PermissionMode is chat (default), ask, accept-edits, or full-access.
 	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
 
 	// MaxTokens limits each model response.
@@ -46,6 +49,18 @@ type Config struct {
 
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
+}
+
+// RedactionConfig controls sensitive-data masking sent to LLM providers.
+type RedactionConfig struct {
+	// Enabled enables reversible masking; default true.
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// Entities limits auto-detected entity types (empty means all defaults).
+	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
+	// Allowlist lists literal values that must never be masked.
+	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
+	// Tags maps literal values to custom entity tags.
+	Tags map[string]string `yaml:"tags,omitempty" json:"tags,omitempty"`
 }
 
 // Store is a file-backed configuration helper bound to an agent directory.
@@ -69,7 +84,8 @@ func Default() Config {
 		Model:          llm.DefaultOpenCodeGoModel,
 		BaseURL:        llm.DefaultOpenCodeGoBaseURL,
 		DefaultModel:   llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
-		PermissionMode: "accept-edits",
+		PermissionMode: "chat",
+		Redaction:      RedactionConfig{Enabled: true},
 		MaxTokens:      2048,
 		MaxSteps:       20,
 		LogLevel:       "info",
@@ -161,11 +177,11 @@ func (c Config) Validate() error {
 		return err
 	}
 	switch c.PermissionMode {
-	case "ask", "accept-edits", "full-access":
+	case "chat", "ask", "accept-edits", "full-access":
 	case "":
 		return errors.New("config: permission-mode is required")
 	default:
-		return fmt.Errorf("config: invalid permission-mode %q (ask|accept-edits|full-access)", c.PermissionMode)
+		return fmt.Errorf("config: invalid permission-mode %q (chat|ask|accept-edits|full-access)", c.PermissionMode)
 	}
 	if c.MaxTokens <= 0 {
 		return fmt.Errorf("config: max-tokens must be positive, got %d", c.MaxTokens)
@@ -179,6 +195,15 @@ func (c Config) Validate() error {
 // Docs returns English YAML key comments for Config.
 func Docs() yconf.DocComments {
 	return yconf.DocComments{
+		"github.com/azorg/we/internal/config.RedactionConfig": {
+			Doc: []string{"Sensitive-data masking before sending to LLM"},
+			Fields: map[string][]string{
+				"Enabled":   {"Enable reversible masking of sensitive data (default: true)."},
+				"Entities":  {"Limit auto-detected entity types (empty: all defaults)."},
+				"Allowlist": {"Literal values that must never be masked."},
+				"Tags":      {"Map literal values to custom entity tags."},
+			},
+		},
 		"github.com/azorg/we/internal/config.Config": {
 			Doc: []string{"We Extend configuration"},
 			Fields: map[string][]string{
@@ -187,7 +212,8 @@ func Docs() yconf.DocComments {
 				"BaseURL":        {"Provider API base URL (empty: provider default)."},
 				"DefaultModel":   {"Default model reference: provider/model[:thinking]."},
 				"Providers":      {"Configured providers keyed by name (api, base-url, auth-ref, highlighted models)."},
-				"PermissionMode": {"Tool permissions: ask, accept-edits, or full-access."},
+				"Redaction":      {"Reversible masking of secrets, PII and absolute paths before sending to LLM."},
+				"PermissionMode": {"Tool permissions: chat (default), ask, accept-edits, or full-access."},
 				"MaxTokens":      {"Maximum tokens per model response."},
 				"MaxSteps":       {"Maximum model/tool steps per run."},
 				"SessionDir":     {"Session storage directory override."},

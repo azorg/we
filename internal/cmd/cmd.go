@@ -119,11 +119,12 @@ func runHelpApplet(streams IO, args []string) int {
 // builtinApplets returns the currently registered built-in applets.
 func builtinApplets() map[string]App {
 	return map[string]App{
-		"version": versionApp{},
-		"run":     runApp{},
-		"config":  configApp{},
-		"models":  modelsApp{},
-		"auth":    authApp{},
+		"version":     versionApp{},
+		"run":         runApp{},
+		"config":      configApp{},
+		"models":      modelsApp{},
+		"permissions": permissionsApp{},
+		"auth":        authApp{},
 	}
 }
 

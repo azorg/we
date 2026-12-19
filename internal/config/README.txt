@@ -76,7 +76,10 @@ type Config struct {
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 
-	// PermissionMode is ask, accept-edits, or full-access.
+	// Redaction controls reversible masking of sensitive data at the LLM boundary.
+	Redaction RedactionConfig `yaml:"redaction,omitempty" json:"redaction,omitempty"`
+
+	// PermissionMode is chat (default), ask, accept-edits, or full-access.
 	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
 
 	// MaxTokens limits each model response.
@@ -250,6 +253,18 @@ type ProviderInfo struct {
 	Models    []string `json:"models,omitempty"`
 }
     ProviderInfo is a provider listing row.
+
+type RedactionConfig struct {
+	// Enabled enables reversible masking; default true.
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// Entities limits auto-detected entity types (empty means all defaults).
+	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
+	// Allowlist lists literal values that must never be masked.
+	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
+	// Tags maps literal values to custom entity tags.
+	Tags map[string]string `yaml:"tags,omitempty" json:"tags,omitempty"`
+}
+    RedactionConfig controls sensitive-data masking sent to LLM providers.
 
 type Resolved struct {
 	// Ref is the normalized provider/model[:thinking] reference.

@@ -122,6 +122,20 @@
   (`doc/man/we.1`, `doc/man/we.ru.1`), `make man-check` в `make check`,
   man в `make docs`; тесты справки PASS.
 
+- Безопасность/права (`WE-0010`, план 0004): `I-19`, `D-23/D-24`,
+  `ADR-0009`, `research 0003`; `internal/tools/guard.go` (symlink,
+  protected/secret paths, su/sudo/деструктивные/сеть/env/полный invocation),
+  `internal/perm` (единый сервис, `~/.we/permissions.json` 0600,
+  проектный `.we/` только deny/ask), `internal/core` (default `chat`,
+  fail-closed, rules/approver once/session/project/deny), CLI
+  `we permissions`; `--full-access/--yolo/--auto`.
+- Маскирование данных (`WE-0011`, план 0005): `I-20`, `D-25`,
+  `ADR-0010`, `research 0004`; `internal/redact` (secret/PII/absolute
+  path/теги, default-on), интеграция в `core`/`run`, маскированные
+  сессии; тесты round-trip/границы PASS.
+- Телеметрия отсутствует полностью (`IDEA` `I-13`, `REQ-SEC-025`) —
+  без opt-in/сбора/отправки.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

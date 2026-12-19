@@ -1,0 +1,532 @@
+// File: "service.go"
+
+package perm
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+)
+
+// DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
+func DefaultDir() string {
+	if dir := strings.TrimSpace(os.Getenv("WE_AGENT_DIR")); dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ".we"
+	}
+	return filepath.Join(home, ".we")
+}
+
+// StorePath returns the permission store path in dir.
+func StorePath(dir string) string {
+	if strings.TrimSpace(dir) == "" {
+		dir = DefaultDir()
+	}
+	return filepath.Join(dir, "permissions.json")
+}
+
+// File is the persistent permission store format.
+type File struct {
+	Version  int                     `json:"version"`
+	Projects map[string]ProjectRules `json:"projects,omitempty"`
+	User     ProjectRules            `json:"user"`
+}
+
+// ProjectRules is the rule list for a workspace or the user scope.
+type ProjectRules struct {
+	Rules []Rule `json:"rules"`
+}
+
+// CanonicalWorkspace resolves a workspace path to a canonical absolute path
+// (following symlinks where the path already exists).
+func CanonicalWorkspace(path string) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		path = wd
+	}
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	if resolved, err := filepath.EvalSymlinks(abs); err == nil {
+		abs = resolved
+	} else if parent, perr := filepath.EvalSymlinks(filepath.Dir(abs)); perr == nil {
+		abs = filepath.Join(parent, filepath.Base(abs))
+	}
+	return filepath.Clean(abs), nil
+}
+
+// Service manages session, project, and user permission rules.
+type Service struct {
+	// Dir is the agent directory holding permissions.json.
+	Dir string
+	// Workspace is the canonical absolute workspace root.
+	Workspace string
+
+	mu           sync.Mutex
+	sessionRules []Rule
+}
+
+// NewService creates a Service for dir and workspace.
+func NewService(dir, workspace string) (*Service, error) {
+	if strings.TrimSpace(dir) == "" {
+		dir = DefaultDir()
+	}
+	ws, err := CanonicalWorkspace(workspace)
+	if err != nil {
+		return nil, err
+	}
+	return &Service{Dir: dir, Workspace: ws}, nil
+}
+
+// NewSessionService creates a Service with an in-memory workspace (tests).
+func NewSessionService(workspace string) *Service {
+	ws, err := CanonicalWorkspace(workspace)
+	if err != nil {
+		ws = filepath.Clean(workspace)
+	}
+	return &Service{Dir: DefaultDir(), Workspace: ws}
+}
+
+func (s *Service) loadFile() (File, error) {
+	path := StorePath(s.Dir)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return File{Version: 1, Projects: map[string]ProjectRules{}}, nil
+		}
+		return File{}, fmt.Errorf("perm: read %s: %w", path, err)
+	}
+	var f File
+	if err := json.Unmarshal(data, &f); err != nil {
+		return File{}, fmt.Errorf("perm: decode %s: %w", path, err)
+	}
+	if f.Version == 0 {
+		f.Version = 1
+	}
+	if f.Projects == nil {
+		f.Projects = map[string]ProjectRules{}
+	}
+	return f, nil
+}
+
+func (s *Service) saveFile(f File) error {
+	path := StorePath(s.Dir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("perm: mkdir: %w", err)
+	}
+	f.Version = 1
+	if f.Projects == nil {
+		f.Projects = map[string]ProjectRules{}
+	}
+	data, err := json.MarshalIndent(f, "", "  ")
+	if err != nil {
+		return err
+	}
+	data = append(data, '\n')
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
+// ParseScope validates a scope string.
+func ParseScope(value string) (Scope, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "once":
+		return Once, nil
+	case "session":
+		return Session, nil
+	case "project", "":
+		return Project, nil
+	case "user", "global":
+		return User, nil
+	default:
+		return "", fmt.Errorf("perm: invalid scope %q (once|session|project|user)", value)
+	}
+}
+
+// ParseEffect validates an effect string.
+func ParseEffect(value string) (Effect, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "allow":
+		return Allow, nil
+	case "ask":
+		return Ask, nil
+	case "deny":
+		return Deny, nil
+	default:
+		return "", fmt.Errorf("perm: invalid effect %q (allow|ask|deny)", value)
+	}
+}
+
+// ParseMode validates a permission mode string.
+func ParseMode(value string) (Mode, error) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "chat":
+		return ModeChat, nil
+	case "ask":
+		return ModeAsk, nil
+	case "accept-edits", "acceptedits":
+		return ModeAcceptEdits, nil
+	case "full-access", "fullaccess", "yolo", "auto":
+		return ModeFullAccess, nil
+	default:
+		return "", fmt.Errorf("perm: invalid mode %q (chat|ask|accept-edits|full-access)", value)
+	}
+}
+
+func newRuleID() string {
+	var b [6]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "rule"
+	}
+	return "r-" + hex.EncodeToString(b[:])
+}
+
+// Grant adds a rule for tool/resource/effect in scope.
+func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule, error) {
+	if s == nil {
+		return Rule{}, errors.New("perm: nil service")
+	}
+	tool = strings.TrimSpace(tool)
+	if tool == "" {
+		return Rule{}, errors.New("perm: tool is required")
+	}
+	if strings.TrimSpace(resource) == "" {
+		resource = "*"
+	}
+	effect = Effect(strings.ToLower(strings.TrimSpace(string(effect))))
+	switch effect {
+	case Allow, Ask, Deny:
+	default:
+		return Rule{}, fmt.Errorf("perm: invalid effect %q", effect)
+	}
+	rule := Rule{
+		ID:       newRuleID(),
+		Tool:     tool,
+		Resource: resource,
+		Effect:   effect,
+		Scope:    scope,
+		Created:  time.Now().UTC().Format(time.RFC3339),
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch scope {
+	case Once:
+		return rule, nil
+	case Session:
+		s.sessionRules = append(s.sessionRules, rule)
+		return rule, nil
+	case Project, User:
+		f, err := s.loadFile()
+		if err != nil {
+			return Rule{}, err
+		}
+		if scope == Project {
+			// A project-local .we policy may only narrow; project grants are
+			// stored centrally in the user-owned file.
+			pr := f.Projects[s.Workspace]
+			pr.Rules = append(pr.Rules, rule)
+			f.Projects[s.Workspace] = pr
+		} else {
+			f.User.Rules = append(f.User.Rules, rule)
+		}
+		if err := s.saveFile(f); err != nil {
+			return Rule{}, err
+		}
+		return rule, nil
+	default:
+		return Rule{}, fmt.Errorf("perm: invalid scope %q", scope)
+	}
+}
+
+// Revoke removes rules matching id or tool/resource across the given scope
+// (empty scope searches all scopes). It returns the number removed.
+func (s *Service) Revoke(scope Scope, id, tool, resource string) (int, error) {
+	if s == nil {
+		return 0, errors.New("perm: nil service")
+	}
+	id = strings.TrimSpace(id)
+	tool = strings.TrimSpace(tool)
+	resource = strings.TrimSpace(resource)
+	if id == "" && tool == "" {
+		return 0, errors.New("perm: revoke requires id or tool")
+	}
+	match := func(r Rule) bool {
+		if id != "" {
+			return r.ID == id
+		}
+		if r.Tool != tool {
+			return false
+		}
+		if resource != "" && r.Resource != resource {
+			return false
+		}
+		return true
+	}
+	all := scope == ""
+	removed := 0
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if all || scope == Session {
+		kept := s.sessionRules[:0]
+		for _, r := range s.sessionRules {
+			if match(r) {
+				removed++
+				continue
+			}
+			kept = append(kept, r)
+		}
+		s.sessionRules = kept
+	}
+	if all || scope == Project || scope == User {
+		f, err := s.loadFile()
+		if err != nil {
+			return removed, err
+		}
+		changed := false
+		if all || scope == Project {
+			pr := f.Projects[s.Workspace]
+			kept := pr.Rules[:0]
+			for _, r := range pr.Rules {
+				if match(r) {
+					removed++
+					changed = true
+					continue
+				}
+				kept = append(kept, r)
+			}
+			pr.Rules = kept
+			if len(pr.Rules) == 0 {
+				delete(f.Projects, s.Workspace)
+			} else {
+				f.Projects[s.Workspace] = pr
+			}
+		}
+		if all || scope == User {
+			kept := f.User.Rules[:0]
+			for _, r := range f.User.Rules {
+				if match(r) {
+					removed++
+					changed = true
+					continue
+				}
+				kept = append(kept, r)
+			}
+			f.User.Rules = kept
+		}
+		if changed {
+			if err := s.saveFile(f); err != nil {
+				return removed, err
+			}
+		}
+	}
+	return removed, nil
+}
+
+// Reset removes all rules in scope for the current workspace (scope empty or
+// "all" resets session, project workspace entry, and user rules).
+func (s *Service) Reset(scope Scope) (int, error) {
+	if s == nil {
+		return 0, errors.New("perm: nil service")
+	}
+	removed := 0
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all := scope == "" || scope == Scope("all")
+	if all || scope == Session {
+		removed += len(s.sessionRules)
+		s.sessionRules = nil
+	}
+	if all || scope == Project || scope == User {
+		f, err := s.loadFile()
+		if err != nil {
+			return removed, err
+		}
+		changed := false
+		if all || scope == Project {
+			if pr, ok := f.Projects[s.Workspace]; ok {
+				removed += len(pr.Rules)
+				delete(f.Projects, s.Workspace)
+				changed = true
+			}
+		}
+		if all || scope == User {
+			if len(f.User.Rules) > 0 {
+				removed += len(f.User.Rules)
+				f.User.Rules = nil
+				changed = true
+			}
+		}
+		if changed {
+			if err := s.saveFile(f); err != nil {
+				return removed, err
+			}
+		}
+	}
+	return removed, nil
+}
+
+// loadProjectLocal loads .we/permissions.json in the workspace, accepting
+// only deny/ask rules (project files may narrow, never widen).
+func (s *Service) loadProjectLocal() []Rule {
+	path := filepath.Join(s.Workspace, ".we", "permissions.json")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	var doc struct {
+		Rules []Rule `json:"rules"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		return nil
+	}
+	var out []Rule
+	for _, r := range doc.Rules {
+		e := Effect(strings.ToLower(strings.TrimSpace(string(r.Effect))))
+		if e != Deny && e != Ask {
+			continue // allow rules in a project file are ignored
+		}
+		r.Effect = e
+		r.Scope = Project
+		r.Source = "project-file"
+		out = append(out, r)
+	}
+	return out
+}
+
+// List returns all effective rules for the current workspace.
+func (s *Service) List() ([]ListEntry, error) {
+	if s == nil {
+		return nil, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []ListEntry
+	add := func(scope Scope, source string, rules []Rule) {
+		for _, r := range rules {
+			r.Scope = scope
+			r.Source = source
+			out = append(out, ListEntry{Rule: r, Workspace: s.Workspace})
+		}
+	}
+	add(Session, "session", append([]Rule(nil), s.sessionRules...))
+	f, err := s.loadFile()
+	if err != nil {
+		return nil, err
+	}
+	if pr, ok := f.Projects[s.Workspace]; ok {
+		add(Project, "project", pr.Rules)
+	}
+	add(User, "user", f.User.Rules)
+	add(Project, "project-file", s.loadProjectLocal())
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Source != out[j].Source {
+			return out[i].Source < out[j].Source
+		}
+		if out[i].Tool != out[j].Tool {
+			return out[i].Tool < out[j].Tool
+		}
+		return out[i].Resource < out[j].Resource
+	})
+	return out, nil
+}
+
+// Decide evaluates all active rules for a tool call. Deny always wins over
+// ask, and ask wins over allow. A rule with scope Once is never persisted.
+// The last matching allow/ask/deny rule is reported for display.
+func (s *Service) Decide(tool, resource string) (Effect, Rule, bool) {
+	if s == nil {
+		return "", Rule{}, false
+	}
+	entries, err := s.List()
+	if err != nil {
+		return Deny, Rule{Tool: tool, Resource: resource, Effect: Deny, Source: "error"}, true
+	}
+	var denyRule, askRule, allowRule Rule
+	hasDeny, hasAsk, hasAllow := false, false, false
+	for _, e := range entries {
+		r := e.Rule
+		if !matchPattern(r.Tool, tool) || !matchPattern(r.Resource, resource) {
+			continue
+		}
+		switch r.Effect {
+		case Deny:
+			denyRule, hasDeny = r, true
+		case Ask:
+			askRule, hasAsk = r, true
+		case Allow:
+			allowRule, hasAllow = r, true
+		}
+	}
+	if hasDeny {
+		return Deny, denyRule, true
+	}
+	if hasAsk {
+		return Ask, askRule, true
+	}
+	if hasAllow {
+		return Allow, allowRule, true
+	}
+	return "", Rule{}, false
+}
+
+// matchPattern matches a whole value using * (zero or more chars, including
+// path separators) and ? (one char), case-insensitively on Windows.
+func matchPattern(pattern, value string) bool {
+	if pattern == "*" || pattern == "" && value == "" {
+		return true
+	}
+	// Dynamic programming wildcard match: * matches any sequence, ? one char.
+	p := []rune(pattern)
+	v := []rune(value)
+	dp := make([][]bool, len(p)+1)
+	for i := range dp {
+		dp[i] = make([]bool, len(v)+1)
+	}
+	dp[0][0] = true
+	for i := 1; i <= len(p); i++ {
+		if p[i-1] == '*' {
+			dp[i][0] = dp[i-1][0]
+		}
+	}
+	for i := 1; i <= len(p); i++ {
+		for j := 1; j <= len(v); j++ {
+			switch p[i-1] {
+			case '*':
+				dp[i][j] = dp[i-1][j] || dp[i][j-1]
+			case '?':
+				dp[i][j] = dp[i-1][j-1]
+			default:
+				dp[i][j] = dp[i-1][j-1] && p[i-1] == v[j-1]
+			}
+		}
+	}
+	return dp[len(p)][len(v)]
+}
+
+// EOF: "service.go"

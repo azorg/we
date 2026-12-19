@@ -24,7 +24,7 @@ of the same contract.
 - [type VersionInfo](#VersionInfo)
 
 <a name="Main"></a>
-## func [Main](<cmd.go#L21-L72>)
+## func [Main](<cmd.go#L20-L73>)
 
 Main runs the we command dispatcher and returns a process exit code.
 

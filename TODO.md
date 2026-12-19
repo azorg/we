@@ -12,3 +12,5 @@
 [ ] WE-0007  Первый вертикальный срез TUI по SPEC-T (нескромное повторение pi), D-16
 [~] WE-0008  Реализовать мульти-провайдерную конфигурацию/модели (≥4 API × ≥16 моделей), CLI+TUI мастер и выбор моделей субагентами (ADR-0008/D-20); сделано: config/API/CLI (план 0002); осталось: TUI-мастер (WE-0007) и субагенты
 ```
+[~] WE-0010  Ограничение прав агента, guardrails (workspace/sudo/деструктивные/сеть/env), default chat, подтверждения once/session/project, единый `we permissions`, `--full-access/--yolo`; сделано: guard/perm/core/CLI (план 0004); осталось: ОС-песочница, TUI-подтверждения/permissions, managed policy, receipts
+[~] WE-0011  Маскирование/демаскирование чувствительных данных перед LLM по умолчанию (секреты/PII/абсолютные пути/теги); сделано: `internal/redact` + интеграция core/config (план 0005); осталось: `we redaction preview`, TUI `/redaction`/`/preview-request`, потоковый декодинг, шифрованный vault

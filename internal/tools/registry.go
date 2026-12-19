@@ -44,8 +44,13 @@ func (r *Registry) SortedNames() []string {
 	return out
 }
 
-// Execute runs a tool with raw JSON input.
+// Execute runs a tool with raw JSON input under the strict guard policy.
 func (r *Registry) Execute(ctx context.Context, workDir, name string, input json.RawMessage) (Result, error) {
+	return r.ExecuteWithPolicy(ctx, workDir, name, input, StrictPolicy())
+}
+
+// ExecuteWithPolicy runs a tool with raw JSON input under pol.
+func (r *Registry) ExecuteWithPolicy(ctx context.Context, workDir, name string, input json.RawMessage, pol Policy) (Result, error) {
 	tool, ok := r.Get(name)
 	if !ok {
 		return Result{Output: fmt.Sprintf("unknown tool: %s", name), IsError: true}, nil
@@ -53,7 +58,7 @@ func (r *Registry) Execute(ctx context.Context, workDir, name string, input json
 	if len(input) == 0 {
 		input = json.RawMessage(`{}`)
 	}
-	return tool.Handler(ctx, workDir, input)
+	return tool.Handler(ctx, workDir, input, pol)
 }
 
 // EOF: "registry.go"

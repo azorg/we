@@ -123,46 +123,18 @@ func NewBuiltins() *Registry {
 	return r
 }
 
-// resolvePath resolves a path relative to workDir and keeps it inside workDir.
-func resolvePath(workDir, path string) (string, error) {
-	if strings.TrimSpace(path) == "" {
-		return "", errors.New("path is required")
-	}
-	if workDir == "" {
-		workDir = "."
-	}
-	absWork, err := filepath.Abs(workDir)
-	if err != nil {
-		return "", err
-	}
-	clean := filepath.Clean(path)
-	target := clean
-	if !filepath.IsAbs(clean) {
-		target = filepath.Join(absWork, clean)
-	}
-	absTarget, err := filepath.Abs(target)
-	if err != nil {
-		return "", err
-	}
-	rel, err := filepath.Rel(absWork, absTarget)
-	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("path escapes working directory: %s", path)
-	}
-	return absTarget, nil
-}
-
 type readInput struct {
 	Path   string `json:"path"`
 	Offset int    `json:"offset"`
 	Limit  int    `json:"limit"`
 }
 
-func handleRead(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+func handleRead(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in readInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
 	}
-	path, err := resolvePath(workDir, in.Path)
+	path, err := resolvePath(workDir, in.Path, pol, false)
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
@@ -197,12 +169,12 @@ type writeInput struct {
 	Content string `json:"content"`
 }
 
-func handleWrite(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+func handleWrite(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in writeInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
 	}
-	path, err := resolvePath(workDir, in.Path)
+	path, err := resolvePath(workDir, in.Path, pol, true)
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
@@ -222,7 +194,7 @@ type editInput struct {
 	ReplaceAll bool   `json:"replace_all"`
 }
 
-func handleEdit(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+func handleEdit(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in editInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
@@ -230,7 +202,7 @@ func handleEdit(_ context.Context, workDir string, raw json.RawMessage) (Result,
 	if in.Old == "" {
 		return Result{Output: "old text is empty", IsError: true}, nil
 	}
-	path, err := resolvePath(workDir, in.Path)
+	path, err := resolvePath(workDir, in.Path, pol, false)
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
@@ -267,13 +239,16 @@ type bashInput struct {
 	TimeoutMS int    `json:"timeout_ms"`
 }
 
-func handleBash(ctx context.Context, workDir string, raw json.RawMessage) (Result, error) {
+func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in bashInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
 	}
 	if strings.TrimSpace(in.Command) == "" {
 		return Result{Output: "command is required", IsError: true}, nil
+	}
+	if err := checkBashCommand(workDir, in.Command, pol); err != nil {
+		return Result{Output: err.Error(), IsError: true}, nil
 	}
 	timeout := 30 * time.Second
 	if in.TimeoutMS > 0 {
@@ -286,6 +261,7 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage) (Resul
 	defer cancel()
 	cmd := exec.CommandContext(runCtx, "bash", "-lc", in.Command)
 	cmd.Dir = workDir
+	cmd.Env = sanitizedEnv()
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
 	cmd.Stderr = &buf
@@ -310,7 +286,7 @@ type grepInput struct {
 	Path    string `json:"path"`
 }
 
-func handleGrep(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+func handleGrep(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in grepInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
@@ -321,7 +297,7 @@ func handleGrep(_ context.Context, workDir string, raw json.RawMessage) (Result,
 	}
 	root := workDir
 	if in.Path != "" {
-		p, err := resolvePath(workDir, in.Path)
+		p, err := resolvePath(workDir, in.Path, pol, false)
 		if err != nil {
 			return Result{Output: err.Error(), IsError: true}, nil
 		}
@@ -355,7 +331,7 @@ type findInput struct {
 	Path    string `json:"path"`
 }
 
-func handleFind(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+func handleFind(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in findInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
@@ -365,7 +341,7 @@ func handleFind(_ context.Context, workDir string, raw json.RawMessage) (Result,
 	}
 	root := workDir
 	if in.Path != "" {
-		p, err := resolvePath(workDir, in.Path)
+		p, err := resolvePath(workDir, in.Path, pol, false)
 		if err != nil {
 			return Result{Output: err.Error(), IsError: true}, nil
 		}
@@ -393,12 +369,12 @@ type lsInput struct {
 	Path string `json:"path"`
 }
 
-func handleLS(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+func handleLS(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in lsInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
 	}
-	path, err := resolvePath(workDir, defaultPath(in.Path, "."))
+	path, err := resolvePath(workDir, defaultPath(in.Path, "."), pol, false)
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}

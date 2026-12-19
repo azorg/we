@@ -14,11 +14,17 @@ under the active permission mode before calling Execute.
 
 ## Index
 
+- [func CallResource](#CallResource)
 - [type Handler](#Handler)
+- [type Policy](#Policy)
+  - [func AllowAllPolicy](#AllowAllPolicy)
+  - [func ApprovedPolicy](#ApprovedPolicy)
+  - [func StrictPolicy](#StrictPolicy)
 - [type Registry](#Registry)
   - [func NewBuiltins](#NewBuiltins)
   - [func NewRegistry](#NewRegistry)
   - [func (*Registry) Execute](#Registry.Execute)
+  - [func (*Registry) ExecuteWithPolicy](#Registry.ExecuteWithPolicy)
   - [func (*Registry) Get](#Registry.Get)
   - [func (*Registry) Names](#Registry.Names)
   - [func (*Registry) Register](#Registry.Register)
@@ -26,13 +32,75 @@ under the active permission mode before calling Execute.
 - [type Result](#Result)
 - [type Tool](#Tool)
 
+<a name="CallResource"></a>
+## func [CallResource](<guard.go#L66-L85>)
+
+CallResource extracts the permission resource (command or path) from a
+tool call's JSON input.
+
+```go
+func CallResource(tool string, input json.RawMessage) string
+```
+
 <a name="Handler"></a>
 ## type [Handler](<interface.go#L20>)
 
-Handler executes a tool with raw JSON input.
+Handler executes a tool with raw JSON input under the given guard policy.
 
 ```go
-type Handler func(ctx context.Context, workDir string, input json.RawMessage) (Result, error)
+type Handler func(ctx context.Context, workDir string, input json.RawMessage, pol Policy) (Result, error)
+```
+
+<a name="Policy"></a>
+## type [Policy](<guard.go#L17-L30>)
+
+Policy controls the application-level safety guard for one tool call.
+The zero value is the strict default deny policy.
+
+```go
+type Policy struct {
+	// AllowOutsideWorkspace permits paths outside the workspace root.
+	AllowOutsideWorkspace bool
+	// AllowProtectedWrites permits writes to agent config/rules/Git/CI paths.
+	AllowProtectedWrites bool
+	// AllowPrivilegeEscalation permits su/sudo/doas/pkexec/setuid actions.
+	AllowPrivilegeEscalation bool
+	// AllowDestructive permits destructive commands (rm -rf, dd, reset --hard).
+	AllowDestructive bool
+	// AllowNetwork permits network/exfiltration commands.
+	AllowNetwork bool
+	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
+	AllowSecretReads bool
+}
+```
+
+<a name="AllowAllPolicy"></a>
+### func [AllowAllPolicy](<guard.go#L36-L45>)
+
+AllowAllPolicy returns the full-access policy (explicit --full-access/--yolo).
+
+```go
+func AllowAllPolicy() Policy
+```
+
+<a name="ApprovedPolicy"></a>
+### func [ApprovedPolicy](<guard.go#L50-L56>)
+
+ApprovedPolicy returns the policy for an explicitly approved action: paths,
+network, and destructive commands are allowed, while privilege escalation,
+protected config writes, and secret reads still require full-access.
+
+```go
+func ApprovedPolicy() Policy
+```
+
+<a name="StrictPolicy"></a>
+### func [StrictPolicy](<guard.go#L33>)
+
+StrictPolicy returns the default guard policy (everything restricted).
+
+```go
+func StrictPolicy() Policy
 ```
 
 <a name="Registry"></a>
@@ -66,12 +134,21 @@ func NewRegistry() *Registry
 ```
 
 <a name="Registry.Execute"></a>
-### func (*Registry) [Execute](<registry.go#L48-L57>)
+### func (*Registry) [Execute](<registry.go#L48-L50>)
 
-Execute runs a tool with raw JSON input.
+Execute runs a tool with raw JSON input under the strict guard policy.
 
 ```go
 func (r *Registry) Execute(ctx context.Context, workDir, name string, input json.RawMessage) (Result, error)
+```
+
+<a name="Registry.ExecuteWithPolicy"></a>
+### func (*Registry) [ExecuteWithPolicy](<registry.go#L53-L62>)
+
+ExecuteWithPolicy runs a tool with raw JSON input under pol.
+
+```go
+func (r *Registry) ExecuteWithPolicy(ctx context.Context, workDir, name string, input json.RawMessage, pol Policy) (Result, error)
 ```
 
 <a name="Registry.Get"></a>

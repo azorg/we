@@ -16,8 +16,8 @@ type Result struct {
 	IsError bool
 }
 
-// Handler executes a tool with raw JSON input.
-type Handler func(ctx context.Context, workDir string, input json.RawMessage) (Result, error)
+// Handler executes a tool with raw JSON input under the given guard policy.
+type Handler func(ctx context.Context, workDir string, input json.RawMessage, pol Policy) (Result, error)
 
 // Tool is one registered tool.
 type Tool struct {
