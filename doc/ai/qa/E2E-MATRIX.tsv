@@ -1,0 +1,17 @@
+ID	Area	Case	Dimensions	Expected	Artifact	Status
+E2E-001	cli	version and help on empty isolated home	--version|-h|--help; zero-config	exit 0; version/help output; no config files needed	E2E-001.json	auto
+E2E-002	run	one-shot text run with mock Anthropic provider	run text; anthropic-messages; no-session	exit 0; assistant text on stdout; no secret leak	E2E-002.json	auto
+E2E-003	run	mode json JSONL events and error record	run --mode json; streaming JSON/SSE; error path	stdout only JSONL; header/message/usage/done events; error JSON + stderr	E2E-003.json	auto
+E2E-004	run	mode rpc initialize/prompt/shutdown correlation	run --mode rpc; stdin JSONL; mock provider	correlated responses; prompt events requestId; shutdown ok	E2E-004.json	auto
+E2E-005	providers	four provider APIs through config default-model	anthropic-messages; openai-completions; google-generative-ai; ollama	each API returns its mocked text; auth headers sent; no secret logs	E2E-005.json	auto
+E2E-006	providers	provider HTTP failure is explicit and secret-free	run; anthropic; HTTP 500; --mode json	exit 1; JSON error event on stdout; human error on stderr; no key leak	E2E-006.json	auto
+E2E-007	sessions	run saves session then show/fork/export HTML+JSONL	session-id; fork; export html/jsonl; list	JSONL session exists; fork has new ID; HTML escaped; JSONL header present	E2E-007.json	auto
+E2E-008	input	@file, stdin prompt and system prompt flags	run @file; stdin; --system-prompt; --append-system-prompt; --no-context-files	mock request contains file body/system prompt; stdin used when no args; context marker gated	E2E-008.json	auto
+E2E-009	permissions	chat denies write tool, full-access allows it	chat default deny; --full-access; write tool; mock tool_use	denied run creates no file; full-access writes file; warning on stderr	E2E-009.json	auto
+E2E-010	redaction	reversible masking on outbound request and restored response	redaction on; email and path; session persistence	outbound masked with __WE_; response restored; session file has no raw email	E2E-010.json	auto
+E2E-011	trust	project context loaded only after trust allow and reset	trust status/allow/reset; AGENTS.md; project workspace	untrusted system omits marker; trusted includes marker; reset omits again; trust.yaml 0600	E2E-011.json	auto
+E2E-012	mcp	stdio MCP server tools called by model	mcp.yaml; python mock stdio; mcp__mock__echo tool_use; anthropic loop	tool call reaches mock LLM conversation; final assistant text returned	E2E-012.json	auto
+E2E-013	extensions	ext scaffold, lint, pack, install lifecycle	ext new/lint/pack/install --yes/list; python runtime	scaffold valid; pack contains manifest hash; install succeeds; no --yes rejected code 2	E2E-013.json	auto
+E2E-014	subagent	role agent tool selects child model and role prompt	agents/helper.md role; model override; mock parent/child	parent m1 and child model both requested; child gets role prompt; final parent text	E2E-014.json	auto
+E2E-015	tui	TUI tmux harness smoke and pi parity layer	tmux 80x24; UI-001..UI-010; isolated agent/home	harness exit 0; report has 0 failed auto checks	E2E-015.json	auto
+E2E-016	config	4 APIs x 16 models config, models JSON, doctor, theme round-trip	models.yaml; config set/get; doctor --json; 4 providers/16 models	16 model entries; 4 providers; doctor ok without secrets; theme persisted	E2E-016.json	auto

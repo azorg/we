@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check parity tui-pty-check tui-tmux-check
+        confdocs confdocs-check parity tui-pty-check tui-tmux-check e2e-matrix-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -104,6 +104,9 @@ tui-pty-check: build ## TUI PTY smoke test (start/help/hotkeys/model/redaction/r
 
 tui-tmux-check: build ## TUI tmux checks (80x24 layout/wrap/cursor/autocomplete/scrollbar/pi parity)
 	@$(PY) scripts/tui-tmux-test.py --bin bin/$(PROJECT) --out build/tui-tmux
+
+e2e-matrix-check: build ## E2E matrix against real binary (mock providers/MCP/TUI)
+	@WE_E2E_BIN=bin/$(PROJECT) WE_E2E_OUT=build/e2e $(GO) test ./e2e -count=1
 
 build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 	@mkdir -p bin
