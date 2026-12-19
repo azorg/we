@@ -1,0 +1,35 @@
+#!/bin/sh
+# File: "pre-commit"
+#
+# Ограничение упакованного размера коммита (опция; по умолчанию 16 МиБ —
+# типичный потолок push в корпоративный GitLab/GitHub).
+# Staging-дерево превращается во временный коммит, pack-objects считает
+# сжатое приращение — метрика совпадает с лимитом push. Ловит случайное
+# добавление vendor/, бинарников, БД, архивов.
+#
+# Пропуск разово:  git commit --no-verify
+# Другой лимит:    AI_RND_MAX_MB=N git commit ...
+# Отключение:      AI_RND_SKIP_SIZE_CHECK=1 git commit ...
+
+[ "${AI_RND_SKIP_SIZE_CHECK:-0}" = "1" ] && exit 0
+limit_mb=${AI_RND_MAX_MB:-16}
+limit=$((limit_mb * 1024 * 1024))
+
+head=$(git rev-parse -q --verify HEAD 2>/dev/null)
+tree=$(git write-tree) || exit 1
+if [ -z "$head" ]; then
+    size=$(printf '%s\n' "$tree" | git pack-objects --stdout --revs --delta-base-offset | wc -c | tr -d ' ')
+    stage="initial commit"
+else
+    idx=$(git commit-tree "$tree" -p "$head" -m "pre-commit size check") || exit 1
+    size=$(printf '%s\n^%s\n' "$idx" "$head" | git pack-objects --stdout --revs --delta-base-offset | wc -c | tr -d ' ')
+    stage=$(git rev-parse --short "$head")
+fi
+[ -n "$size" ] || exit 0
+if [ "$size" -gt "$limit" ]; then
+    echo "pre-commit: staged pack $((size / 1024 / 1024)) MiB > ${limit_mb} MiB (HEAD ${stage})" >&2
+    echo "pre-commit: split commit or drop bulky generated files (vendor/, *.db, dist/)" >&2
+    echo "pre-commit: bypass once: git commit --no-verify" >&2
+    exit 1
+fi
+exit 0

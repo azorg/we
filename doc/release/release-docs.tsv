@@ -1,0 +1,8 @@
+# Манифест релизных документов: source<TAB>basename<TAB>title<TAB>formats
+# source — путь относительно SOURCE_DIR; basename — имя выходного файла;
+# formats — необязательно, иначе FORMATS_DEFAULT.
+# Порядок строк = порядок в книге (--book) и в оглавлении.
+01-introduction.md	introduction	Введение
+02-user-guide.md	user-guide	Руководство пользователя
+03-admin-guide.md	admin-guide	Руководство администратора
+04-reference.md	reference	Справочник
