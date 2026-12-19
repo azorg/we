@@ -40,6 +40,38 @@ func Main(args []string, streams IO) int {
 		return 0
 	}
 
+	// Global --agent-dir may appear before the command (SPEC-D section 2.5)
+	// and applies to every applet and to the default run command.
+	if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
+		var dir string
+		if rest[0] == "--agent-dir" {
+			if len(rest) < 2 {
+				fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
+				return 2
+			}
+			dir = rest[1]
+			rest = rest[2:]
+		} else {
+			dir = strings.TrimPrefix(rest[0], "--agent-dir=")
+			rest = rest[1:]
+		}
+		if strings.TrimSpace(dir) == "" {
+			fmt.Fprintln(streams.Stderr, "we: --agent-dir requires a directory")
+			return 2
+		}
+		if err := os.Setenv("WE_AGENT_DIR", dir); err != nil {
+			fmt.Fprintf(streams.Stderr, "we: set agent dir: %v\n", err)
+			return 1
+		}
+		if len(rest) == 0 {
+			if started, code := maybeStartTUI(context.Background(), streams); started {
+				return code
+			}
+			printTopHelp(streams.Stdout, "full")
+			return 0
+		}
+	}
+
 	first := rest[0]
 	switch first {
 	case "-h", "--h":

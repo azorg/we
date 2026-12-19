@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"bytes"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -96,3 +97,28 @@ func Test_AppInterface(t *testing.T) {
 }
 
 // EOF: "cmd_test.go"
+
+func Test_Main_GlobalAgentDir(t *testing.T) {
+	dir1 := t.TempDir()
+	dir2 := t.TempDir()
+	code, out, errOut := runMain(t, "--agent-dir", dir1, "config", "path")
+	if code != 0 || strings.TrimSpace(out) != filepath.Join(dir1, "config.yaml") {
+		t.Fatalf("global --agent-dir config path: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "--agent-dir="+dir2, "config", "path")
+	if code != 0 || strings.TrimSpace(out) != filepath.Join(dir2, "config.yaml") {
+		t.Fatalf("global --agent-dir= config path: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "--agent-dir")
+	if code != 2 || out != "" || !strings.Contains(errOut, "requires a directory") {
+		t.Fatalf("missing --agent-dir value: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "--agent-dir=", "version")
+	if code != 2 || !strings.Contains(errOut, "requires a directory") {
+		t.Fatalf("empty --agent-dir=: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMain(t, "--agent-dir", dir1, "--version")
+	if code != 0 || !strings.HasPrefix(out, "we ") {
+		t.Fatalf("global --agent-dir version: code=%d out=%q err=%q", code, out, errOut)
+	}
+}

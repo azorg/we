@@ -91,7 +91,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "no-comments", Desc: "do not add generated YAML key comments"},
 				{Name: "showconf", Desc: "print the effective configuration"},
 				{Name: "reset", Desc: "remove configuration files from the agent directory"},
-				{Name: "agent-dir", Type: "DIR", Desc: "override the agent directory (same as WE_AGENT_DIR)"},
+				{Name: "agent-dir", Type: "DIR", Desc: "override the agent directory before the command (same as WE_AGENT_DIR; also --agent-dir=DIR)"},
 				{Name: "p", Desc: "print mode: run one prompt and print the assistant text"},
 				{Name: "print", Desc: "print mode: run one prompt and print the assistant text"},
 			},

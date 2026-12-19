@@ -4,6 +4,16 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 2 / `REQ-CLI-001`, `SPEC-D` §2.5: глобальный `--agent-dir DIR`
+  (и `--agent-dir=DIR`) теперь работает перед любой командой и в
+  default-командe (`we --agent-dir DIR config path`, `... --version`, ...),
+  а не только вместе с config-флагами; пустое значение/без аргумента —
+  код 2. Обновлены help/man RU+EN, тест `Test_Main_GlobalAgentDir`.
+- Проверки: `go test ./internal/cmd` targeted PASS, `make check` PASS
+  (tmux 17/17). Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 2 / `D-34`, `REQ-SEC-021`, `INV-CFG-001`: реализован проектный
   overlay конфигурации `.we/config.yaml` и `.we/models.yaml` через
   `config.LoadWorkspace` — загружается только для доверенного workspace
