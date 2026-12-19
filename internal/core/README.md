@@ -40,6 +40,7 @@ type ApprovalDecision string
 <a name="ApprovalOnce"></a>
 <a name="ApprovalSession"></a>
 <a name="ApprovalProject"></a>
+<a name="ApprovalGlobal"></a>
 <a name="ApprovalDeny"></a>
 ```go
 const (
@@ -49,13 +50,15 @@ const (
 	ApprovalSession ApprovalDecision = "session"
 	// ApprovalProject allows matching calls for this project (persisted).
 	ApprovalProject ApprovalDecision = "project"
+	// ApprovalGlobal allows matching calls globally for this user (persisted).
+	ApprovalGlobal ApprovalDecision = "global"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
 )
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L88-L95>)
+## type [ApprovalRequest](<interface.go#L90-L97>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -71,7 +74,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L99-L101>)
+## type [Approver](<interface.go#L101-L103>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -127,7 +130,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L148-L151>)
+## type [Loop](<interface.go#L150-L153>)
 
 Loop is the agent-loop component contract.
 
@@ -151,7 +154,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L104-L145>)
+## type [Options](<interface.go#L106-L147>)
 
 Options configures one agent loop run.
 

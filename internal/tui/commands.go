@@ -1,0 +1,361 @@
+// File: "commands.go"
+
+package tui
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+
+	sessionpkg "github.com/azorg/we/internal/session"
+	"github.com/azorg/we/version"
+)
+
+func baseName(p string) string {
+	if p == "" {
+		return "."
+	}
+	b := filepath.Base(p)
+	if b == "." || b == "/" {
+		return p
+	}
+	return b
+}
+
+func (s *session) sessionShort() string {
+	if s.sess != nil && s.sess.Header.ID != "" {
+		id := s.sess.Header.ID
+		if len(id) > 12 {
+			id = id[:12]
+		}
+		if s.sess.Header.Name != "" {
+			return s.sess.Header.Name + "(" + id + ")"
+		}
+		return id
+	}
+	return "memory"
+}
+
+func (s *session) helpText() string {
+	return strings.Join([]string{
+		"Commands:",
+		"  (pi-compatible subset)",
+		"  Models/settings: /model [ref|list], /thinking [level], /scoped-models, /settings, /theme, /hotkeys",
+		"  Permissions:     /permissions [list|allow|deny|revoke|reset|mode], /mode, /full-access",
+		"  Privacy:         /redaction [status|preview TEXT|on|off]",
+		"  Sessions:        /new, /session, /name [name], /resume [id], /fork, /clone, /export [path], /import <path>",
+		"  Context:         /compact (planned), /tree, /reload, /trust, /mcp, /login, /logout, /copy, /changelog",
+		"  General:         /help, /hotkeys, /quit",
+		"",
+		"Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort, Ctrl+C=clear/exit, Ctrl+D=delete/exit,",
+		"  arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word, Ctrl+U/K=delete line, Ctrl+Y=yank,",
+		"  Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll transcript, Shift+Tab=thinking.",
+	}, "\n")
+}
+
+func (s *session) hotkeysText() string {
+	return strings.Join([]string{
+		"Active keybindings:",
+		"  tui.editor.cursorLeft       left, ctrl+b",
+		"  tui.editor.cursorRight      right, ctrl+f",
+		"  tui.editor.cursorWordLeft   ctrl+left/alt+b (word delete: ctrl+w, alt+backspace)",
+		"  tui.editor.cursorLineStart  home, ctrl+a",
+		"  tui.editor.cursorLineEnd    end, ctrl+e",
+		"  tui.editor.deleteCharBackward backspace",
+		"  tui.editor.deleteCharForward  delete, ctrl+d",
+		"  tui.editor.deleteWordForward  alt+d",
+		"  tui.editor.deleteToLineStart  ctrl+u",
+		"  tui.editor.deleteToLineEnd    ctrl+k",
+		"  tui.editor.yank               ctrl+y",
+		"  tui.input.submit              enter",
+		"  tui.input.newLine             shift+enter, ctrl+j",
+		"  tui.input.tab                 tab (slash commands, @files)",
+		"  tui.altScreen.pageUp/pageDown pageup, pagedown",
+		"  tui.select.up/down (history)  up, down",
+		"  app.interrupt                 escape",
+		"  app.clear                     ctrl+c (clear editor, then exit)",
+		"  app.exit                      ctrl+d (empty editor)",
+		"  app.model.select              /model (Ctrl+L planned)",
+		"  app.thinking.cycle            shift+tab",
+	}, "\n")
+}
+
+func (s *session) handleThinking(args []string) string {
+	if len(args) == 0 {
+		return "thinking: " + s.thinking + " (available: " + strings.Join(thinkingLevels, "|") + ")"
+	}
+	level := strings.ToLower(strings.TrimSpace(args[0]))
+	for _, l := range thinkingLevels {
+		if l == level {
+			s.thinking = l
+			return "thinking: " + l
+		}
+	}
+	return fmt.Sprintf("error: invalid thinking level %q (available: %s)", args[0], strings.Join(thinkingLevels, "|"))
+}
+
+func (s *session) handleScopedModels() string {
+	rows := s.cfg.ListModels()
+	if len(rows) == 0 {
+		return "models: none configured"
+	}
+	var lines []string
+	lines = append(lines, "models:")
+	for _, m := range rows {
+		mark := " "
+		if m.Ref == s.modelRef {
+			mark = "*"
+		}
+		lines = append(lines, fmt.Sprintf("  %s %s (%s)", mark, m.Ref, m.API))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (s *session) handleNewSession() string {
+	s.history = nil
+	s.scroll = 0
+	if s.store != nil {
+		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
+	}
+	return "new session started (history cleared)"
+}
+
+func (s *session) saveCurrentSession(ctx context.Context) {
+	if s.store == nil || s.sess == nil {
+		return
+	}
+	s.sess.Header.Cwd = s.opts.WorkDir
+	s.sess.Header.Model = s.modelRef
+	s.sess.Messages = s.history
+	if err := s.store.Save(ctx, s.sess); err != nil {
+		s.say("warning: save session: " + err.Error())
+	}
+}
+
+func (s *session) sessionInfo() string {
+	id := "memory"
+	name := ""
+	file := "in-memory (session store not configured)"
+	created, updated := "", ""
+	if s.store != nil {
+		file = filepath.Join(s.store.Dir, "(unsaved until first message or /export)")
+	}
+	if s.sess != nil && s.sess.Header.ID != "" {
+		id = s.sess.Header.ID
+		name = s.sess.Header.Name
+		created, updated = s.sess.Header.Created, s.sess.Header.Updated
+		if s.store != nil {
+			file = filepath.Join(s.store.Dir, id+".jsonl")
+		}
+	}
+	lines := []string{
+		"session: " + id,
+		"file: " + file,
+		"cwd: " + s.opts.WorkDir,
+		"model: " + s.modelRef,
+		"messages: " + fmt.Sprintf("%d", len(s.history)),
+	}
+	if name != "" {
+		lines = append(lines, "name: "+name)
+	}
+	if created != "" {
+		lines = append(lines, "created: "+created)
+	}
+	if updated != "" {
+		lines = append(lines, "updated: "+updated)
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (s *session) handleName(args []string) string {
+	if len(args) == 0 {
+		if s.sess != nil && s.sess.Header.Name != "" {
+			return "name: " + s.sess.Header.Name
+		}
+		return "name: (unnamed)"
+	}
+	if s.sess == nil {
+		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
+	}
+	s.sess.Header.Name = strings.Join(args, " ")
+	return "name: " + s.sess.Header.Name
+}
+
+func (s *session) ensureSession() *sessionpkg.Session {
+	if s.sess == nil {
+		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
+	}
+	return s.sess
+}
+
+func (s *session) handleExport(args []string) string {
+	if s.store == nil {
+		return "error: session store not configured"
+	}
+	cur := s.ensureSession()
+	cur.Header.Cwd = s.opts.WorkDir
+	cur.Header.Model = s.modelRef
+	cur.Messages = s.history
+	if cur.Header.ID == "" {
+		cur.Header.ID = sessionpkg.NewID()
+	}
+	if err := s.store.Save(context.Background(), cur); err != nil {
+		return "error: " + err.Error()
+	}
+	var w *os.File
+	var err error
+	if len(args) > 0 {
+		path := args[0]
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(s.opts.WorkDir, path)
+		}
+		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		defer w.Close()
+		if err := s.store.Export(context.Background(), cur.Header.ID, w); err != nil {
+			return "error: " + err.Error()
+		}
+		return "session exported: " + path
+	}
+	// Without a path export to a default file in the workspace.
+	path := filepath.Join(s.opts.WorkDir, "we-session-"+cur.Header.ID+".jsonl")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	defer f.Close()
+	if err := s.store.Export(context.Background(), cur.Header.ID, f); err != nil {
+		return "error: " + err.Error()
+	}
+	return "session exported: " + path
+}
+
+func (s *session) handleImport(args []string) string {
+	if len(args) == 0 {
+		return "usage: /import <path>"
+	}
+	if s.store == nil {
+		return "error: session store not configured"
+	}
+	path := args[0]
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(s.opts.WorkDir, path)
+	}
+	sess, err := s.store.Import(context.Background(), path, false)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	s.sess = sess
+	s.history = sess.Messages
+	s.modelRef = sess.Header.Model
+	return "session imported: " + sess.Header.ID + " (messages: " + fmt.Sprintf("%d", len(s.history)) + ")"
+}
+
+func (s *session) handleFork(kind string) string {
+	if s.store == nil {
+		return "error: session store not configured"
+	}
+	cur := s.ensureSession()
+	cur.Header.Cwd = s.opts.WorkDir
+	cur.Header.Model = s.modelRef
+	cur.Messages = s.history
+	if err := s.store.Save(context.Background(), cur); err != nil {
+		return "error: " + err.Error()
+	}
+	name := ""
+	if s.sess != nil && s.sess.Header.Name != "" {
+		name = s.sess.Header.Name + " fork"
+	}
+	fork, err := s.store.Fork(context.Background(), cur.Header.ID, name)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	s.sess = fork
+	s.history = fork.Messages
+	return strings.TrimPrefix(kind, "/") + "ed session: " + fork.Header.ID
+}
+
+func (s *session) handleResume(args []string) string {
+	if s.store == nil {
+		return "error: session store not configured"
+	}
+	if len(args) == 0 {
+		infos, err := s.store.List(context.Background())
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		var lines []string
+		lines = append(lines, "sessions (use /resume <id>):")
+		if len(infos) == 0 {
+			lines = append(lines, "  none")
+			return strings.Join(lines, "\n")
+		}
+		for _, in := range infos {
+			name := ""
+			if in.Name != "" {
+				name = "  name=" + in.Name
+			}
+			lines = append(lines, fmt.Sprintf("  %s  %s  model=%s  messages=%d%s", in.ID, in.Updated.UTC().Format("2006-01-02T15:04:05Z"), in.Model, in.Messages, name))
+		}
+		return strings.Join(lines, "\n")
+	}
+	sess, err := s.store.Load(context.Background(), args[0])
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	s.sess = sess
+	s.history = sess.Messages
+	if sess.Header.Model != "" {
+		s.modelRef = sess.Header.Model
+	}
+	if sess.Header.Cwd != "" {
+		s.opts.WorkDir = sess.Header.Cwd
+	}
+	return fmt.Sprintf("resumed session: %s (messages: %d)", sess.Header.ID, len(s.history))
+}
+
+func (s *session) handleCopy() string {
+	if s.lastResp == "" {
+		return "copy: no assistant message yet"
+	}
+	if s.rawMode {
+		// OSC 52 clipboard (supported by many terminals); silently ignored otherwise.
+		enc := base64.StdEncoding.EncodeToString([]byte(s.lastResp))
+		_, _ = fmt.Fprintf(s.out, "\x1b]52;c;%s\x07", enc)
+		return "copied last assistant message (OSC 52)"
+	}
+	return "copy: OSC 52 clipboard is available in TUI raw mode; use /export in line mode"
+}
+
+func (s *session) treeText() string {
+	if len(s.history) == 0 {
+		return "tree: empty session"
+	}
+	var lines []string
+	lines = append(lines, "session tree (linear):")
+	for i, m := range s.history {
+		preview := ""
+		switch c := m.Content.(type) {
+		case string:
+			preview = c
+		default:
+			if len(fmt.Sprint(c)) > 0 {
+				preview = fmt.Sprint(c)
+			}
+		}
+		preview = strings.ReplaceAll(preview, "\n", " ")
+		if len([]rune(preview)) > 60 {
+			preview = string([]rune(preview)[:60]) + "…"
+		}
+		lines = append(lines, fmt.Sprintf("  %2d %-9s %s", i+1, m.Role, preview))
+	}
+	lines = append(lines, "we "+version.BuildInfo())
+	return strings.Join(lines, "\n")
+}
+
+// EOF: "commands.go"

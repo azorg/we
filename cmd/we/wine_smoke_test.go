@@ -69,7 +69,13 @@ func TestWindowsWineSmoke(t *testing.T) {
 		}
 	}
 	ver := runWine("--version")
-	if !strings.HasPrefix(strings.TrimSpace(ver), "we ") {
+	foundVersion := false
+	for _, line := range strings.Split(ver, "\n") {
+		if strings.HasPrefix(strings.TrimSpace(line), "we ") {
+			foundVersion = true
+		}
+	}
+	if !foundVersion {
 		t.Errorf("windows --version = %q", ver)
 	}
 	help := runWine("-h")

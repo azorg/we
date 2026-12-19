@@ -155,7 +155,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ## 4. Конфигурация и пути
 
-- Пути: `~/.we/` (config.yaml, auth.yaml, permissions.yaml, sessions, ext,
+- Пути: `~/.we/` (config.yaml, models.yaml, auth.yaml, permissions.yaml, sessions, ext,
   history, cache/state), `<project>/.we/` (config.yaml, permissions.yaml,
   ext, mcp.yaml), XDG-состояние/кэш при наличии.
 - Формат: все файлы конфигурации по умолчанию YAML; JSON — второй вариант

@@ -4,6 +4,17 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Паритет TUI с pi и models.yaml (`D-30`, план 0012, WE-0017): провайдеры/
+  модели вынесены в `~/.we/models.yaml` (JSON `models.json` второй), миграция
+  старого формата с сохранением комментариев; keybindings (`keybindings.yaml`,
+  меню `/settings` Keybindings), SGR mouse (колесо/клик, `mouse`), редактор
+  (стрелки/Home/End/Ctrl-слова/история/мультистроки/Tab-автодополнение `/` и
+  `@`/PgUp-PgDn/Shift+Tab thinking), slash-команды сессий/`/hotkeys`/
+  `/help`/`/scoped-models`/`/copy`/`/tree`, футер; тесты и `make check`
+  PASS; живой `~/.we` мигрирован (6 провайдеров). Коммит локальный.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Оформлены первые bugs-документы: `doc/ai/bugs/0001.tui-cursor-hidden.md`
   (скрытый курсор, закрыт `29f9d44`) и
   `doc/ai/bugs/0002.tui-resize-no-redraw.md` (нет перерисовки при resize,

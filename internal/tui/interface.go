@@ -11,6 +11,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	sessionpkg "github.com/azorg/we/internal/session"
 )
 
 // Streams groups the terminal streams used by the TUI.
@@ -26,14 +27,15 @@ type Executor func(ctx context.Context, prompt string, history []llm.Message, mo
 
 // Options configures one TUI session.
 type Options struct {
-	Streams     Streams
-	WorkDir     string
-	Config      config.Config
-	Permissions *perm.Service
-	Redaction   *redact.Engine
-	ModelRef    string
-	Mode        core.PermissionMode
-	Executor    Executor
+	Streams      Streams
+	WorkDir      string
+	Config       config.Config
+	Permissions  *perm.Service
+	Redaction    *redact.Engine
+	ModelRef     string
+	Mode         core.PermissionMode
+	Executor     Executor
+	SessionStore *sessionpkg.FileStore
 }
 
 // App is the TUI component contract.

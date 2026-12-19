@@ -15,6 +15,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	sessionpkg "github.com/azorg/we/internal/session"
 )
 
 func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
@@ -169,6 +170,7 @@ func TestRawRenderShowsCursorAtEditor(t *testing.T) {
 		opts:       Options{WorkDir: "/tmp"},
 		transcript: []string{"hello", "error: demo"},
 	}
+	s.cursor = 3
 	s.renderRaw(f, []rune("abc"))
 	if _, err := f.Seek(0, 0); err != nil {
 		t.Fatal(err)
@@ -201,6 +203,7 @@ func TestRenderRawAdaptsToResize(t *testing.T) {
 	theme, _ := LookupTheme("dark")
 	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"line1", "line2"}}
+	s.cursor = 4
 	s.renderRawAt(f, []rune("abcd"), 80, 24)
 	small, _ := os.ReadFile(f.Name())
 	if err := f.Truncate(0); err != nil {
@@ -209,6 +212,7 @@ func TestRenderRawAdaptsToResize(t *testing.T) {
 	if _, err := f.Seek(0, 0); err != nil {
 		t.Fatal(err)
 	}
+	s.cursor = 4
 	s.renderRawAt(f, []rune("abcd"), 120, 40)
 	large, _ := os.ReadFile(f.Name())
 	smallS, largeS := string(small), string(large)
@@ -296,5 +300,68 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	if cfg.Theme != "cyberpunk" {
 		t.Errorf("persisted theme = %q, want cyberpunk", cfg.Theme)
+	}
+}
+
+func TestKeybindingsAndMouseParser(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	kb := LoadKeybindings("")
+	if grid := kb.Bindings["tui.editor.cursorLeft"]; len(grid) == 0 || grid[0] != "left" {
+		t.Errorf("default cursorLeft = %v", grid)
+	}
+	if err := kb.Set("tui.editor.cursorLeft", []string{"ctrl+l", "alt+x"}); err != nil {
+		t.Fatal(err)
+	}
+	kb2 := LoadKeybindings("")
+	if act := kb2.Action("ctrl+l"); act != "tui.editor.cursorLeft" {
+		t.Errorf("Action(ctrl+l) = %q", act)
+	}
+	if act := kb2.Action("alt+x"); act != "tui.editor.cursorLeft" {
+		t.Errorf("Action(alt+x) = %q", act)
+	}
+	b, x, y, press, ok := parseSGRMouse("<64;12;5M")
+	if !ok || b != 64 || x != 12 || y != 5 || !press {
+		t.Errorf("parseSGRMouse = %d %d %d %v %v", b, x, y, press, ok)
+	}
+	if b, x, y, press, ok := parseSGRMouse("<0;4;23M"); !ok || b != 0 || x != 4 || y != 23 || !press {
+		t.Errorf("parseSGRMouse click = %d %d %d %v %v", b, x, y, press, ok)
+	}
+}
+
+func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, _ := perm.NewService(agentDir, ws)
+	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
+	input := strings.Join([]string{
+		"/settings", "7", "3", "ctrl+l, alt+x", "0",
+		"/settings", "8", "0",
+		"/name test session", "/session", "/new", "/hotkeys",
+		"/thinking low", "/resume", "/quit",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	err := New().Run(context.Background(), Options{
+		Streams:      Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:      ws,
+		Config:       config.Default(),
+		Permissions:  svc,
+		Redaction:    redact.NewDefault(),
+		ModelRef:     "opencode-go/deepseek-v4.1-flash",
+		Mode:         core.PermissionChat,
+		SessionStore: store,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"Keybindings (pi-compatible ids", "applied: tui.editor.cursorLeft", "mouse: disabled", "name: test session", "session:", "new session", "Active keybindings", "thinking: low", "sessions (use /resume <id>)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output missing %q:\n%s", want, text)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, "keybindings.yaml")); err != nil {
+		t.Errorf("keybindings.yaml not created: %v", err)
 	}
 }

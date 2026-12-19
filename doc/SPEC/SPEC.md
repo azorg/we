@@ -195,8 +195,9 @@ pi/opencode/codewhale.
   тесты конфигурации, `AC-CFG-01`.
 - `REQ-CFG-002 (MUST)` Пути/файлы: `~/.we/config.yaml` (JSON
   `config.json` — второй вариант), `~/.we/auth.yaml` (JSON `auth.json` —
-  второй вариант; 0600), `~/.we/permissions.yaml` (JSON
-  `permissions.json`; 0600), проект `.we/config.yaml`,
+  второй вариант; 0600), `~/.we/models.yaml` (JSON `models.json` — провайдеры/модели),
+  `~/.we/permissions.yaml` (JSON
+  `permissions.json`; 0600), проект `.we/config.yaml` (`.we/models.yaml`),
   `.we/permissions.yaml` (JSON вторые варианты), `~/.we/sessions/`,
   `~/.we/ext/`; точные имена/поля — `SPEC-B` §2, `SPEC-D` §4. Проверка:
   чтение/запись.

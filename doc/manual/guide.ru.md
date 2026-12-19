@@ -135,7 +135,9 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 
 ## Файлы
 
-- `~/.we/config.yaml` — пользовательская конфигурация (JSON `config.json`);
+- `~/.we/config.yaml` — настройки (JSON `config.json`);
+- `~/.we/models.yaml` — провайдеры и модели (`default-model`, `providers`; JSON `models.json`);
+- `~/.we/keybindings.yaml` — горячие клавиши TUI (редактируются в `/settings` → Keybindings; JSON `keybindings.json`);
 - `~/.we/auth.yaml` — ключи провайдеров, 0600 (JSON `auth.json`);
 - `~/.we/permissions.yaml` — правила прав, 0600 (JSON `permissions.json`);
 - `~/.we/sessions/` — сессии JSONL;

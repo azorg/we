@@ -10,34 +10,52 @@ import (
 	"os"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/version"
 )
 
 type session struct {
-	opts        Options
-	out         io.Writer
-	transcript  []string
-	history     []llm.Message
-	mode        core.PermissionMode
-	modelRef    string
-	cfg         config.Config
-	permissions *perm.Service
-	redaction   *redact.Engine
-	exited      bool
-	rawReader   *bufio.Reader
-	lineReader  *bufio.Reader
-	themeName   string
-	theme       Theme
-	colors      bool
-	menu        bool
-	menuStage   string
+	opts             Options
+	out              io.Writer
+	transcript       []string
+	history          []llm.Message
+	mode             core.PermissionMode
+	modelRef         string
+	cfg              config.Config
+	permissions      *perm.Service
+	redaction        *redact.Engine
+	exited           bool
+	rawReader        *bufio.Reader
+	lineReader       *bufio.Reader
+	themeName        string
+	theme            Theme
+	colors           bool
+	menu             bool
+	menuStage        string
+	cursor           int
+	hist             []string
+	histIdx          int
+	draft            string
+	scroll           int
+	thinking         string
+	rawMode          bool
+	store            *sessionpkg.FileStore
+	sess             *sessionpkg.Session
+	lastResp         string
+	lastCtrlC        time.Time
+	yank             string
+	editBuffer       []rune
+	bindings         *Keybindings
+	mouse            bool
+	editorRow        int
+	editorCol        int
+	pendingKeyAction string
 }
 
 // New returns the default TUI App implementation.
@@ -86,6 +104,13 @@ func (app) Run(ctx context.Context, opts Options) error {
 		redaction:   opts.Redaction,
 		themeName:   themeName,
 		theme:       theme,
+		thinking:    "off",
+		store:       opts.SessionStore,
+		bindings:    LoadKeybindings(""),
+		mouse:       opts.Config.Mouse,
+	}
+	if opts.SessionStore != nil {
+		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
 	}
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
 	outFile, outOK := opts.Streams.Stdout.(*os.File)
@@ -128,24 +153,44 @@ func (s *session) handleCommand(line string) string {
 	case "/quit", "/exit":
 		s.exited = true
 		return ""
-	case "/help":
-		return strings.Join([]string{
-			"Commands:",
-			"  /help                              show this help",
-			"  /quit                              exit",
-			"  /mode [chat|ask|accept-edits|full-access]  show/set permission mode",
-			"  /full-access                       grant all powers for this session",
-			"  /permissions list                  list effective rules",
-			"  /permissions allow <tool> [res] [--scope project|user|session]",
-			"  /permissions deny <tool> [res] [--scope project|user|session]",
-			"  /permissions revoke <id|tool> [res]",
-			"  /permissions reset [scope]",
-			"  /model [provider/model[:thinking]] show/set model",
-			"  /redaction [status|preview TEXT|on|off]",
-			"  /theme [name]                      show/select TUI color theme",
-			"  /settings                          full configuration menu (apply on the fly)",
-			"  /reload                            reload configuration from disk",
-		}, "\n")
+	case "/help", "/?":
+		return s.helpText()
+	case "/hotkeys":
+		return s.hotkeysText()
+	case "/thinking":
+		return s.handleThinking(args)
+	case "/scoped-models":
+		return s.handleScopedModels()
+	case "/login":
+		return "login: use `we auth set --provider <name> --api-key-stdin` or set provider env variables; configured providers are listed by /model."
+	case "/logout":
+		return "logout: use `we auth logout --provider <name>` to remove stored credentials."
+	case "/new":
+		return s.handleNewSession()
+	case "/session":
+		return s.sessionInfo()
+	case "/name":
+		return s.handleName(args)
+	case "/export":
+		return s.handleExport(args)
+	case "/import":
+		return s.handleImport(args)
+	case "/fork", "/clone":
+		return s.handleFork(cmd)
+	case "/resume":
+		return s.handleResume(args)
+	case "/copy":
+		return s.handleCopy()
+	case "/tree":
+		return s.treeText()
+	case "/compact":
+		return "compact: context compaction is not implemented yet; use /new or /export."
+	case "/trust":
+		return "trust: project resources load only after explicit trust (project .we/ files); current session workspace: " + s.opts.WorkDir
+	case "/mcp":
+		return "mcp: no MCP servers configured (MCP support is planned)."
+	case "/changelog":
+		return "we " + version.BuildInfo() + " — see ChangeLog/CHANGELOG.md and doc/ai/STATE.md for history."
 	case "/full-access":
 		s.mode = core.PermissionFullAccess
 		return "warning: full-access granted (all approvals and guardrails bypassed)\nmode: full-access"
@@ -163,8 +208,8 @@ func (s *session) handleCommand(line string) string {
 		}
 		return "mode: " + string(s.mode)
 	case "/model":
-		if len(args) == 0 {
-			return "model: " + s.modelRef
+		if len(args) == 0 || args[0] == "list" {
+			return s.handleScopedModels()
 		}
 		s.modelRef = args[0]
 		return "model: " + s.modelRef
@@ -373,15 +418,18 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	s.say("> " + line)
 	approver := &tuiApprover{session: s}
-	res, err := s.opts.Executor(ctx, line, s.history, s.mode, s.modelRef, approver)
+	res, err := s.opts.Executor(ctx, line, s.history, s.mode, s.effectiveModelRef(), approver)
 	if err != nil {
 		s.say("error: " + err.Error())
 		return
 	}
 	s.history = res.Messages
 	if res.Text != "" {
+		s.lastResp = res.Text
 		s.say(res.Text)
 	}
+	s.scroll = 0
+	s.saveCurrentSession(ctx)
 }
 
 func (s *session) handleTheme(args []string) string {
@@ -442,6 +490,8 @@ func (s *session) settingsMenuText() string {
 		"  4  Toggle redaction [" + redactState + "]",
 		"  5  Show effective configuration (YAML)",
 		"  6  Reload configuration from disk",
+		"  7  Keybindings      hotkeys/menu editor (pi-compatible action ids)",
+		"  8  Mouse capture    [" + enabledWord(s.mouse) + "] click/wheel in TUI",
 		"  0  Back",
 	}, "\n")
 }
@@ -450,6 +500,9 @@ func (s *session) handleMenu(line string) string {
 	line = strings.TrimSpace(line)
 	if line == "" {
 		return s.settingsMenuText()
+	}
+	if s.menuStage == "keys" || s.menuStage == "keyaction" || s.menuStage == "keyedit" {
+		return s.handleKeybindingsMenu(line)
 	}
 	if s.menuStage != "" {
 		stage := s.menuStage
@@ -512,6 +565,23 @@ func (s *session) handleMenu(line string) string {
 		return string(data)
 	case "6":
 		return s.reloadConfig()
+	case "7":
+		s.menuStage = "keys"
+		return s.keybindingsMenuText()
+	case "8":
+		s.mouse = !s.mouse
+		svc := &config.Service{Dir: config.DefaultDir()}
+		if _, err := svc.Update(func(c *config.Config) error { c.Mouse = s.mouse; return nil }); err != nil {
+			return "error: " + err.Error()
+		}
+		if s.rawMode {
+			if s.mouse {
+				_, _ = fmt.Fprint(s.out, "\x1b[?1000h\x1b[?1006h")
+			} else {
+				_, _ = fmt.Fprint(s.out, "\x1b[?1006l\x1b[?1000l")
+			}
+		}
+		return "mouse: " + enabledWord(s.mouse)
 	default:
 		return "unknown menu item " + line + "\n" + s.settingsMenuText()
 	}
@@ -587,17 +657,29 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	}
 	defer restore()
 	_, _ = out.WriteString("\x1b[?1049h\x1b[?25h")
-	defer func() { _, _ = out.WriteString("\x1b[?25h\x1b[?1049l") }()
+	if s.mouse {
+		_, _ = out.WriteString("\x1b[?1000h\x1b[?1006h")
+	}
+	defer func() {
+		if s.mouse {
+			_, _ = out.WriteString("\x1b[?1006l\x1b[?1000l")
+		}
+		_, _ = out.WriteString("\x1b[?25h\x1b[?1049l")
+	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
+	s.rawMode = true
 	s.rawReader = bufio.NewReader(in)
+	s.say(fmt.Sprintf("we %s — %s", version.BuildInfo(), s.opts.WorkDir))
+	s.say(fmt.Sprintf("model:%s mode:%s theme:%s redaction:%s", s.modelRef, s.mode, s.themeName, enabledWord(s.redaction.Enabled())))
+	s.say("Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.")
 	resizeCh, stopResize := notifyResize()
 	defer stopResize()
-	var input []rune
-	s.renderRaw(out, input)
+	s.cursor = 0
+	s.renderRaw(out, nil)
 	for !s.exited {
 		select {
 		case <-resizeCh:
-			s.renderRaw(out, input)
+			s.renderRaw(out, s.editBuffer)
 			continue
 		default:
 		}
@@ -608,70 +690,15 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 		if !ok {
 			select {
 			case <-resizeCh:
-				s.renderRaw(out, input)
+				s.renderRaw(out, s.editBuffer)
 			default:
 			}
 			continue
 		}
-		switch b {
-		case 3: // Ctrl+C
-			if len(input) == 0 {
-				s.exited = true
-			}
-			input = nil
-		case 4: // Ctrl+D
-			if len(input) == 0 {
-				s.exited = true
-			}
-		case 13, 10: // Enter
-			line := string(input)
-			input = nil
-			if strings.HasPrefix(strings.TrimSpace(line), "/") && strings.TrimSpace(line) == "/quit" {
-				s.exited = true
-				break
-			}
-			s.submit(ctx, line)
-		case 8, 127: // Backspace
-			if len(input) > 0 {
-				input = input[:len(input)-1]
-			}
-		case 27: // Esc sequence: consume arrows minimally
-			_, _ = s.rawReader.ReadByte()
-			_, _ = s.rawReader.ReadByte()
-			input = nil
-		default:
-			if b >= 32 && b < 127 || b >= 0xC0 {
-				// Handle UTF-8 continuation bytes via rune decoding from a small buffer.
-				// Collect the byte and try to decode when valid.
-				r := rune(b)
-				if b >= 0xC0 {
-					n := 1
-					switch {
-					case b&0xE0 == 0xC0:
-						n = 1
-					case b&0xF0 == 0xE0:
-						n = 2
-					case b&0xF8 == 0xF0:
-						n = 3
-					}
-					buf := []byte{b}
-					for i := 0; i < n; i++ {
-						cb, err := s.rawReader.ReadByte()
-						if err != nil {
-							break
-						}
-						buf = append(buf, cb)
-					}
-					if rr, size := utf8.DecodeRune(buf); rr != utf8.RuneError || size > 1 {
-						r = rr
-					}
-				}
-				if r >= 32 {
-					input = append(input, r)
-				}
-			}
+		s.handleRawKey(ctx, b, in.Fd(), out)
+		if !s.exited {
+			s.renderRaw(out, s.editBuffer)
 		}
-		s.renderRaw(out, input)
 	}
 	return nil
 }
@@ -701,10 +728,19 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if visible < 1 {
 		visible = 1
 	}
-	lines := s.transcript
-	if len(lines) > visible {
-		lines = lines[len(lines)-visible:]
+	all := s.transcript
+	end := len(all) - s.scroll
+	if end > len(all) {
+		end = len(all)
 	}
+	if end < 0 {
+		end = 0
+	}
+	start := end - visible
+	if start < 0 {
+		start = 0
+	}
+	lines := all[start:end]
 	for _, l := range lines {
 		runes := []rune(l)
 		if len(runes) > cols {
@@ -724,11 +760,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		b.WriteString("\r\n")
 	}
 	b.WriteString(Paint(strings.Repeat("─", cols), s.theme.Accent, s.colors) + "\r\n")
-	editor := Paint("> ", s.theme.Prompt, s.colors) + Paint(string(input), s.theme.Text, s.colors)
+	display := strings.ReplaceAll(string(input), "\n", "⏎ ")
+	editor := Paint("> ", s.theme.Prompt, s.colors) + Paint(display, s.theme.Text, s.colors)
 	er := []rune(editor)
 	if len(er) > cols {
 		// Trim only the plain input side to avoid cutting SGR sequences.
-		plain := "> " + string(input)
+		plain := "> " + display
 		pr := []rune(plain)
 		if len(pr) > cols {
 			plain = string(pr[len(pr)-cols:])
@@ -736,17 +773,34 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		editor = Paint("> ", s.theme.Prompt, s.colors) + Paint(strings.TrimPrefix(plain, "> "), s.theme.Text, s.colors)
 	}
 	b.WriteString(editor + "\r\n")
-	footer := fmt.Sprintf("rules:%d  /settings  /permissions  /mode  /full-access  /theme  /redaction  /quit", s.ruleCount())
+	cur := s.cursor
+	if cur < 0 {
+		cur = 0
+	}
+	if cur > len(input) {
+		cur = len(input)
+	}
+	cursorCol := 3 + len([]rune(strings.ReplaceAll(string(input[:cur]), "\n", "⏎ ")))
+	footer := fmt.Sprintf("dir:%s  sess:%s  model:%s  think:%s  mode:%s  msgs:%d  rules:%d",
+		baseName(s.opts.WorkDir), s.sessionShort(), s.modelRef, s.thinking, s.mode, len(s.history), s.ruleCount())
+	if s.scroll > 0 {
+		footer += fmt.Sprintf("  scroll:+%d", s.scroll)
+	}
+	footer += "  /help /hotkeys"
 	if len([]rune(footer)) > cols {
 		footer = string([]rune(footer)[:cols])
 	}
 	b.WriteString(Paint(footer, s.theme.Muted, s.colors))
-	// Place a visible cursor at the end of the editor input.
+	// Place a visible cursor at the current editor cursor position.
 	cursorRow := visible + 3
-	cursorCol := 3 + len([]rune(string(input)))
 	if cursorCol > cols {
 		cursorCol = cols
 	}
+	if cursorCol < 1 {
+		cursorCol = 1
+	}
+	s.editorRow = cursorRow
+	s.editorCol = cursorCol
 	fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", cursorRow, cursorCol)
 	_, _ = out.WriteString(b.String())
 }

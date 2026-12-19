@@ -38,6 +38,13 @@ func Migrate(path string, backup, noComments bool) error
     Migrate adds new keys to an existing config file while preserving values and
     YAML comments; a missing file is created.
 
+func ModelsPath(dir string) string
+    ModelsPath returns the models configuration file path in dir (YAML default,
+    JSON second/legacy).
+
+func ModelsPathFor(configPath string) string
+    ModelsPathFor returns the models file sibling to configPath.
+
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
     ParseModelRef parses provider/model[:thinking].
 
@@ -53,7 +60,8 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
     Local providers that do not require credentials may return an empty key.
 
 func Save(path string, cfg Config, noComments bool) error
-    Save writes cfg atomically to path (DefaultPath when empty).
+    Save writes cfg atomically: settings go to path (config.yaml|json), while
+    providers/models/default-model are stored in the sibling models.yaml|json.
 
 func SaveAPIKey(dir, provider, key string) error
     SaveAPIKey stores a provider API key in the auth file (0600). New stores
@@ -64,13 +72,13 @@ TYPES
 
 type Config struct {
 	// Provider is the LLM provider identifier (legacy single-provider compatibility).
-	Provider string `yaml:"provider" json:"provider"`
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
 
 	// Model is the legacy single-model identifier (compatibility).
-	Model string `yaml:"model" json:"model"`
+	Model string `yaml:"model,omitempty" json:"model,omitempty"`
 
 	// BaseURL overrides the legacy provider API base URL when non-empty.
-	BaseURL string `yaml:"base-url" json:"base-url"`
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
 
 	// DefaultModel selects the default model as provider/model[:thinking].
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
@@ -80,6 +88,9 @@ type Config struct {
 
 	// Theme selects the TUI color scheme (built-in or user YAML theme).
 	Theme string `yaml:"theme" json:"theme"`
+
+	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
+	Mouse bool `yaml:"mouse" json:"mouse"`
 
 	// Redaction controls reversible masking of sensitive data at the LLM boundary.
 	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
@@ -226,6 +237,20 @@ type ModelEntry struct {
 func FilterModels(entries []ModelEntry, query string) []ModelEntry
     FilterModels returns entries whose ref/provider/model/name contains query
     (case-insensitive). An empty query returns all entries.
+
+type ModelsFile struct {
+	// Provider is the legacy single-provider identifier (compatibility).
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+	// Model is the legacy single-model identifier (compatibility).
+	Model string `yaml:"model,omitempty" json:"model,omitempty"`
+	// BaseURL is the legacy provider API base URL override.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+	// DefaultModel selects the default model as provider/model[:thinking].
+	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+	// Providers maps provider names to their API endpoints and models.
+	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
+}
+    ModelsFile is the persistent models.yaml models/provider configuration.
 
 type Provider struct {
 	// API is the provider API type (anthropic-messages, openai-completions,

@@ -337,9 +337,21 @@ unknown-section:
 		t.Fatalf("read: %v", err)
 	}
 	text := string(raw)
-	for _, want := range []string{"# user comment at top", "# keep this comment", "unknown-section:", "keep: me", "providers:"} {
+	for _, want := range []string{"# user comment at top", "# keep this comment", "unknown-section:", "keep: me"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("saved config missing %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "providers:") || strings.Contains(text, "default-model:") {
+		t.Errorf("model/provider keys still in config.yaml:\n%s", text)
+	}
+	modelsData, err := os.ReadFile(ModelsPathFor(path))
+	if err != nil {
+		t.Fatalf("read models file: %v", err)
+	}
+	for _, want := range []string{"default-model:", "providers:", "local:"} {
+		if !strings.Contains(string(modelsData), want) {
+			t.Errorf("models.yaml missing %q:\n%s", want, modelsData)
 		}
 	}
 }

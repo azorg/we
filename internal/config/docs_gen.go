@@ -16,6 +16,7 @@ func generatedDocs() yconf.DocComments {
 				"MaxSteps":       {"MaxSteps limits agent/tool iterations."},
 				"MaxTokens":      {"MaxTokens limits each model response."},
 				"Model":          {"Model is the legacy single-model identifier (compatibility)."},
+				"Mouse":          {"Mouse enables SGR mouse reporting (click/wheel) in the raw TUI."},
 				"PermissionMode": {"PermissionMode is chat (default), ask, accept-edits, or full-access."},
 				"Provider":       {"Provider is the LLM provider identifier (legacy single-provider compatibility)."},
 				"Providers":      {"Providers maps provider names to their API endpoints and models."},
@@ -31,6 +32,16 @@ func generatedDocs() yconf.DocComments {
 				"Enabled":   {"Enabled enables reversible masking of sensitive data (default: true)."},
 				"Entities":  {"Entities limits auto-detected entity types (empty: all defaults)."},
 				"Tags":      {"Tags maps literal values to custom entity tags."},
+			},
+		},
+		"github.com/azorg/we/internal/config.ModelsFile": {
+			Doc: []string{"ModelsFile is the persistent models.yaml models/provider configuration."},
+			Fields: map[string][]string{
+				"BaseURL":      {"BaseURL is the legacy provider API base URL override."},
+				"DefaultModel": {"DefaultModel selects the default model as provider/model[:thinking]."},
+				"Model":        {"Model is the legacy single-model identifier (compatibility)."},
+				"Provider":     {"Provider is the legacy single-provider identifier (compatibility)."},
+				"Providers":    {"Providers maps provider names to their API endpoints and models."},
 			},
 		},
 		"github.com/azorg/we/internal/config.Provider": {

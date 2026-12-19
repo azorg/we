@@ -32,7 +32,7 @@ func Test_SaveLoadYAMLCommentsAndReset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read saved: %v", err)
 	}
-	if !strings.Contains(string(data), "LLM provider identifier") {
+	if !strings.Contains(string(data), "PermissionMode") {
 		t.Errorf("YAML comments missing:\n%s", data)
 	}
 	cfg, err := Load(path)

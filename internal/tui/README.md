@@ -16,6 +16,11 @@ import "github.com/azorg/we/internal/tui"
 - [type App](#App)
   - [func New](#New)
 - [type Executor](#Executor)
+- [type Keybindings](#Keybindings)
+  - [func LoadKeybindings](#LoadKeybindings)
+  - [func (*Keybindings) Action](#Keybindings.Action)
+  - [func (*Keybindings) Save](#Keybindings.Save)
+  - [func (*Keybindings) Set](#Keybindings.Set)
 - [type Options](#Options)
 - [type Streams](#Streams)
 - [type Theme](#Theme)
@@ -44,7 +49,7 @@ func IsKnownTheme(name string) bool
 ```
 
 <a name="IsTerminal"></a>
-## func [IsTerminal](<terminal_linux.go#L14-L21>)
+## func [IsTerminal](<terminal_linux.go#L17-L24>)
 
 IsTerminal reports whether f is connected to a terminal.
 
@@ -72,7 +77,7 @@ func ThemeNames() []string
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L40-L43>)
+## type [App](<interface.go#L42-L45>)
 
 App is the TUI component contract.
 
@@ -84,7 +89,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L43>)
+### func [New](<tui.go#L62>)
 
 New returns the default TUI App implementation.
 
@@ -93,7 +98,7 @@ func New() App
 ```
 
 <a name="Executor"></a>
-## type [Executor](<interface.go#L25>)
+## type [Executor](<interface.go#L26>)
 
 Executor runs one prompt through the agent core using the requested mode,
 model and approver. It is provided by cmd/we so the TUI reuses the core.
@@ -102,26 +107,77 @@ model and approver. It is provided by cmd/we so the TUI reuses the core.
 type Executor func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error)
 ```
 
+<a name="Keybindings"></a>
+## type [Keybindings](<keybindings.go#L105-L108>)
+
+Keybindings maps action ids to key combinations.
+
+```go
+type Keybindings struct {
+	Bindings map[string][]string
+	Path     string
+}
+```
+
+<a name="LoadKeybindings"></a>
+### func [LoadKeybindings](<keybindings.go#L122-L164>)
+
+LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
+second format) merged over defaults.
+
+```go
+func LoadKeybindings(path string) *Keybindings
+```
+
+<a name="Keybindings.Action"></a>
+### func (*Keybindings) [Action](<keybindings.go#L256-L271>)
+
+Action returns the action bound to a normalized key name, or "".
+
+```go
+func (kb *Keybindings) Action(key string) string
+```
+
+<a name="Keybindings.Save"></a>
+### func (*Keybindings) [Save](<keybindings.go#L202-L253>)
+
+Save writes bindings to the configured path (YAML by default; JSON if path
+ends with .json), creating parent directories with 0700/0600 permissions.
+
+```go
+func (kb *Keybindings) Save() error
+```
+
+<a name="Keybindings.Set"></a>
+### func (*Keybindings) [Set](<keybindings.go#L274-L280>)
+
+Set replaces the key list for an action and saves the file.
+
+```go
+func (kb *Keybindings) Set(action string, keys []string) error
+```
+
 <a name="Options"></a>
-## type [Options](<interface.go#L28-L37>)
+## type [Options](<interface.go#L29-L39>)
 
 Options configures one TUI session.
 
 ```go
 type Options struct {
-	Streams     Streams
-	WorkDir     string
-	Config      config.Config
-	Permissions *perm.Service
-	Redaction   *redact.Engine
-	ModelRef    string
-	Mode        core.PermissionMode
-	Executor    Executor
+	Streams      Streams
+	WorkDir      string
+	Config       config.Config
+	Permissions  *perm.Service
+	Redaction    *redact.Engine
+	ModelRef     string
+	Mode         core.PermissionMode
+	Executor     Executor
+	SessionStore *sessionpkg.FileStore
 }
 ```
 
 <a name="Streams"></a>
-## type [Streams](<interface.go#L17-L21>)
+## type [Streams](<interface.go#L18-L22>)
 
 Streams groups the terminal streams used by the TUI.
 

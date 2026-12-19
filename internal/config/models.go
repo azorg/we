@@ -77,6 +77,20 @@ type Model struct {
 	Compat map[string]string `yaml:"compat,omitempty" json:"compat,omitempty"`
 }
 
+// ModelsFile is the persistent models.yaml models/provider configuration.
+type ModelsFile struct {
+	// Provider is the legacy single-provider identifier (compatibility).
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+	// Model is the legacy single-model identifier (compatibility).
+	Model string `yaml:"model,omitempty" json:"model,omitempty"`
+	// BaseURL is the legacy provider API base URL override.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+	// DefaultModel selects the default model as provider/model[:thinking].
+	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+	// Providers maps provider names to their API endpoints and models.
+	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
+}
+
 // Resolved is a fully resolved model selection.
 type Resolved struct {
 	// Ref is the normalized provider/model[:thinking] reference.

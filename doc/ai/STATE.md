@@ -175,6 +175,10 @@
   (`67adde1`); регресс-тесты `TestRawRenderShowsCursorAtEditor`,
   `TestRenderRawAdaptsToResize` PASS.
 
+- Паритет TUI/model split (`D-30`, план 0012): `models.yaml` (JSON второй)
+  с миграцией; keybindings-файл + меню `/settings`; SGR mouse; редактор
+  pi-клавиши, история, автодополнение, сессии, `/hotkeys`, футер.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

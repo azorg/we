@@ -18,13 +18,13 @@ import (
 // Config is the effective user configuration for we.
 type Config struct {
 	// Provider is the LLM provider identifier (legacy single-provider compatibility).
-	Provider string `yaml:"provider" json:"provider"`
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
 
 	// Model is the legacy single-model identifier (compatibility).
-	Model string `yaml:"model" json:"model"`
+	Model string `yaml:"model,omitempty" json:"model,omitempty"`
 
 	// BaseURL overrides the legacy provider API base URL when non-empty.
-	BaseURL string `yaml:"base-url" json:"base-url"`
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
 
 	// DefaultModel selects the default model as provider/model[:thinking].
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
@@ -34,6 +34,9 @@ type Config struct {
 
 	// Theme selects the TUI color scheme (built-in or user YAML theme).
 	Theme string `yaml:"theme" json:"theme"`
+
+	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
+	Mouse bool `yaml:"mouse" json:"mouse"`
 
 	// Redaction controls reversible masking of sensitive data at the LLM boundary.
 	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
@@ -89,6 +92,7 @@ func Default() Config {
 		DefaultModel:   llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
 		PermissionMode: "chat",
 		Theme:          "dark",
+		Mouse:          true,
 		Redaction:      RedactionConfig{Enabled: true},
 		MaxTokens:      2048,
 		MaxSteps:       20,
@@ -150,6 +154,15 @@ func load(path string, useEnv bool) (Config, error) {
 				return cfg, fmt.Errorf("config: read %s: %w", path, err)
 			}
 		}
+		if mp := ModelsPathFor(path); mp != "" {
+			if _, err := os.Stat(mp); err == nil {
+				var mf ModelsFile
+				if err := yconf.Read(&mf, mp); err != nil {
+					return cfg, fmt.Errorf("config: read models %s: %w", mp, err)
+				}
+				applyModelsFile(&cfg, mf)
+			}
+		}
 	}
 	if useEnv {
 		applyEnv(&cfg)
@@ -159,6 +172,57 @@ func load(path string, useEnv bool) (Config, error) {
 		return cfg, err
 	}
 	return cfg, nil
+}
+
+// ModelsPath returns the models configuration file path in dir (YAML default,
+// JSON second/legacy).
+func ModelsPath(dir string) string {
+	if strings.TrimSpace(dir) == "" {
+		dir = DefaultDir()
+	}
+	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+		p := filepath.Join(dir, name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	return filepath.Join(dir, "models.yaml")
+}
+
+// ModelsPathFor returns the models file sibling to configPath.
+func ModelsPathFor(configPath string) string {
+	if strings.TrimSpace(configPath) == "" {
+		return ""
+	}
+	dir := filepath.Dir(configPath)
+	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+		p := filepath.Join(dir, name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	if strings.HasSuffix(strings.ToLower(configPath), ".json") {
+		return filepath.Join(dir, "models.json")
+	}
+	return filepath.Join(dir, "models.yaml")
+}
+
+func applyModelsFile(cfg *Config, mf ModelsFile) {
+	if mf.Provider != "" {
+		cfg.Provider = mf.Provider
+	}
+	if mf.Model != "" {
+		cfg.Model = mf.Model
+	}
+	if mf.BaseURL != "" {
+		cfg.BaseURL = mf.BaseURL
+	}
+	if mf.DefaultModel != "" {
+		cfg.DefaultModel = mf.DefaultModel
+	}
+	if mf.Providers != nil {
+		cfg.Providers = mf.Providers
+	}
 }
 
 // LoadStore loads configuration for the store's directory.
@@ -204,7 +268,8 @@ func Docs() yconf.DocComments {
 	return generatedDocs()
 }
 
-// Save writes cfg atomically to path (DefaultPath when empty).
+// Save writes cfg atomically: settings go to path (config.yaml|json), while
+// providers/models/default-model are stored in the sibling models.yaml|json.
 func Save(path string, cfg Config, noComments bool) error {
 	if err := cfg.Validate(); err != nil {
 		return err
@@ -219,8 +284,28 @@ func Save(path string, cfg Config, noComments bool) error {
 	if noComments {
 		docs = yconf.NoComments()
 	}
-	if err := yconf.RewriteCommented(cfg, path, false, docs); err != nil {
+	modelsPath := ModelsPathFor(path)
+	mf := ModelsFile{
+		Provider:     cfg.Provider,
+		Model:        cfg.Model,
+		BaseURL:      cfg.BaseURL,
+		DefaultModel: cfg.DefaultModel,
+		Providers:    cfg.Providers,
+	}
+	if err := yconf.RewriteCommented(mf, modelsPath, false, docs); err != nil {
+		return fmt.Errorf("config: write models %s: %w", modelsPath, err)
+	}
+	settings := cfg
+	settings.Provider = ""
+	settings.Model = ""
+	settings.BaseURL = ""
+	settings.DefaultModel = ""
+	settings.Providers = nil
+	if err := yconf.RewriteCommented(settings, path, false, docs); err != nil {
 		return fmt.Errorf("config: write %s: %w", path, err)
+	}
+	if err := stripModelKeys(path); err != nil {
+		return fmt.Errorf("config: migrate %s: %w", path, err)
 	}
 	return nil
 }
@@ -247,7 +332,28 @@ func Migrate(path string, backup, noComments bool) error {
 	if noComments {
 		docs = yconf.NoComments()
 	}
-	if err := yconf.MigrateCommented(Default(), path, backup, docs); err != nil {
+	cfg, err := LoadFile(path)
+	if err != nil {
+		cfg = Default()
+	}
+	settings := cfg
+	settings.Provider = ""
+	settings.Model = ""
+	settings.BaseURL = ""
+	settings.DefaultModel = ""
+	settings.Providers = nil
+	if err := yconf.MigrateCommented(settings, path, backup, docs); err != nil {
+		return fmt.Errorf("config: migrate %s: %w", path, err)
+	}
+	modelsPath := ModelsPathFor(path)
+	mf := ModelsFile{
+		Provider: cfg.Provider, Model: cfg.Model, BaseURL: cfg.BaseURL,
+		DefaultModel: cfg.DefaultModel, Providers: cfg.Providers,
+	}
+	if err := yconf.MigrateCommented(mf, modelsPath, backup, docs); err != nil {
+		return fmt.Errorf("config: migrate models %s: %w", modelsPath, err)
+	}
+	if err := stripModelKeys(path); err != nil {
 		return fmt.Errorf("config: migrate %s: %w", path, err)
 	}
 	return nil

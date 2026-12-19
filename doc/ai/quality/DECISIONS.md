@@ -496,6 +496,28 @@ SPEC (сжато, не дублируя IDEA), с версией из `VERSION.t
 
 `D-29` ПРИНЯТО 2026-12-19. Платформенная политика: Linux — любой современный дистрибутив (Debian и Astra Linux 1.8 поддерживаются в практике; списки дистрибутивов в документации убраны); Windows — проверка кросс-сборки (`make build-windows`, `bin/we.exe`) и дымовые тесты под Wine при наличии Wine (`make wine-smoke`/`TestWindowsWineSmoke`; без wine — SKIP); macOS — только в планах, не цель 0.0.1. Последствия: `AGENTS.md`, `IDEA.md`, `FEATURES.md`, `SPEC.md` §1.5/REQ-BUILD-010, `SPEC-A/E/M/R/I`, `doc/ARCHITECTURE.md`, `doc/release/01-introduction.md`, `Makefile`, `scripts/wine-smoke.sh`, `cmd/we/wine_smoke_test.go`. Источник: указания Автора 2026-12-19. Пересмотр: после 0.0.1.
 
+`D-30` ПРИНЯТО 2026-12-19. Список провайдеров/моделей и выбор модели
+  (`providers`, `default-model`, legacy `provider`/`model`/`base-url`)
+  вынесены из `config.yaml` в отдельный `~/.we/models.yaml` (JSON
+  `models.json` — второй вариант; проектный `.we/models.yaml`); в
+  `config.yaml` остаются настройки (тема, mouse, права, redaction, лимиты,
+  пути). `we config show` показывает эффективную объединённую
+  конфигурацию; `Save`/`Migrate` пишут оба файла и удаляют model-ключи из
+  `config.yaml` (комментарии/неизвестные ключи сохраняются); старый
+  формат с providers в config.yaml читается и мигрирует. Также
+  зафиксировано: keybindings.yaml редактируется через меню `/settings` →
+  Keybindings (pi-совместимые id, YAML/JSON), TUI поддерживает SGR mouse
+  (wheel scroll, click-to-cursor) с переключателем `mouse`; расширен
+  pi-совместимый набор клавиш/редактора (стрелки/Home/End/слова/
+  Ctrl+U/K/Y/ история/автодополнение `/` и `@`, PageUp/Down, Shift+Tab
+  thinking) и slash-команд (sessions/new/name/export/import/fork/clone/
+  resume/hotkeys/thinking/scoped-models/copy/tree). Контекст: указания
+  Автора 2026-12-19 (models.yaml; keybindings через меню; mouse;
+  паритет TUI с pi без шокирующих отличий). Последствия: `SPEC-B`
+  §2.0a, `SPEC.md` `REQ-CFG-002/008`, `SPEC-D` §4, `SPEC-T`,
+  `internal/config`, `internal/tui`. Источник: указания Автора
+  2026-12-19. Пересмотр: после пилотных тестов TUI.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

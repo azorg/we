@@ -21,8 +21,14 @@
 2.0a. **Формат файлов конфигурации (`D-26`):** все конфигурационные и
 policy/credential-файлы `we` по умолчанию — **YAML**; JSON — второй
 вариант (явный `.json` путь/формат или существующий legacy-файл).
-- `~/.we/config.yaml` (JSON `config.json`), проект `.we/config.yaml`
-  (JSON `config.json`);
+- `~/.we/config.yaml` (JSON `config.json`) — настройки (тема, права,
+  redaction, лимиты, пути, UI/mouse); проект `.we/config.yaml` (JSON
+  `config.json`);
+- `~/.we/models.yaml` (JSON `models.json`) — провайдеры/модели
+  (`providers`, `default-model`, legacy `provider`/`model`/`base-url`),
+  проектный `.we/models.yaml` (JSON второй); при `Save`/`Migrate` эти
+  ключи удаляются из `config.yaml` и переносятся в `models.yaml`;
+  `we config show` показывает эффективную объединённую конфигурацию;
 - `~/.we/auth.yaml` (JSON `auth.json`; 0600);
 - `~/.we/permissions.yaml` + проектный `.we/permissions.yaml` (JSON
   `permissions.json`; 0600);
@@ -56,6 +62,8 @@ defaults. Неизвестные ключи — предупреждение (и
   (паттерны/список), `thinkingBudgets`, `modelThinkingLevels`;
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
+- `mouse`: SGR mouse reporting (click/wheel) в raw TUI (по умолчанию
+  `true`, отключается в `/settings` или `we config set mouse false`);
 - `theme`: имя встроенной или пользовательской темы TUI (по умолчанию
   `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
   gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half; пользовательские

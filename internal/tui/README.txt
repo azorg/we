@@ -41,15 +41,36 @@ type Executor func(ctx context.Context, prompt string, history []llm.Message, mo
     Executor runs one prompt through the agent core using the requested mode,
     model and approver. It is provided by cmd/we so the TUI reuses the core.
 
+type Keybindings struct {
+	Bindings map[string][]string
+	Path     string
+}
+    Keybindings maps action ids to key combinations.
+
+func LoadKeybindings(path string) *Keybindings
+    LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as
+    the second format) merged over defaults.
+
+func (kb *Keybindings) Action(key string) string
+    Action returns the action bound to a normalized key name, or "".
+
+func (kb *Keybindings) Save() error
+    Save writes bindings to the configured path (YAML by default; JSON if path
+    ends with .json), creating parent directories with 0700/0600 permissions.
+
+func (kb *Keybindings) Set(action string, keys []string) error
+    Set replaces the key list for an action and saves the file.
+
 type Options struct {
-	Streams     Streams
-	WorkDir     string
-	Config      config.Config
-	Permissions *perm.Service
-	Redaction   *redact.Engine
-	ModelRef    string
-	Mode        core.PermissionMode
-	Executor    Executor
+	Streams      Streams
+	WorkDir      string
+	Config       config.Config
+	Permissions  *perm.Service
+	Redaction    *redact.Engine
+	ModelRef     string
+	Mode         core.PermissionMode
+	Executor     Executor
+	SessionStore *sessionpkg.FileStore
 }
     Options configures one TUI session.
 
