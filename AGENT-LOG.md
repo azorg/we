@@ -4,6 +4,20 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 3 / `REQ-EXT-001/030`, `D-37`: включённые Lua-расширения
+  (`~/.we/ext/<name>`, доверенные `.we/ext/<name>`) загружаются в
+  `we run` и `we tui` — `register()`-инструменты регистрируются в общем
+  `tools.Registry` рядом со встроенными/MCP и вызываются через
+  `invoke(name,args)` с таймаутом 5с; отключённые (`extensions.yaml`),
+  невалидные и конфликтующие имена пропускаются с предупреждением,
+  падение расширения не роняет ядро. Добавлены
+  `internal/cmd/ext_runtime.go` и тесты `TestRegisterExtensionToolsAndState`,
+  `TestMainRunUsesLuaExtensionTool`; обновлены руководства RU/EN.
+- Проверки: `go test ./internal/cmd` targeted PASS, `make check` PASS
+  (tmux 16/16). Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 3 / `REQ-MCP-001` (HTTP-транспорт, `D-35`): добавлен
   `pkg/mcp.HTTPClient`/`StartClient` — Streamable HTTP JSON-RPC (POST,
   `application/json` и `text/event-stream`/SSE-ответы, `Mcp-Session-Id`,

@@ -277,6 +277,17 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	defer mcpCleanup()
+	if !noTools {
+		extCleanup, extWarnings, extErr := registerExtensionTools(registry, workDir)
+		if extErr != nil {
+			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", extErr)
+			return 1
+		}
+		defer extCleanup()
+		for _, w := range extWarnings {
+			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+		}
+	}
 	registry, err = filterToolRegistry(registry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)

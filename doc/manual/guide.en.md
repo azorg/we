@@ -174,6 +174,8 @@ is the second format; 0600, default enabled). `we ext uninstall <name> --yes
 [--dir]` removes only the installed extension directory after validating the
 manifest (symlinks/name mismatch refused).
 
+Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/<name>`) are loaded by `we run` and the TUI: their `register()` tools are registered beside built-in/MCP tools and invoked through `invoke(name, args)` with timeout limits; disabled extensions and conflicting tool names are skipped. Project extensions require `we trust allow`.
+
 ## MCP
 
 `we mcp add <name> --command ...` configures stdio servers; `--url https://...`

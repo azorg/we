@@ -1,0 +1,131 @@
+// File: "ext_runtime_test.go"
+
+package cmd
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/trust"
+)
+
+func writeLuaToolExt(t *testing.T, root, name, toolName string) string {
+	t.Helper()
+	dir, err := ext.New(root, name, "lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `function register()
+  return {tools={{name="` + toolName + `", description="` + toolName + ` lua tool"}}, commands={}, hooks={}}
+end
+function invoke(name, args)
+  return {tool=name, text=args.text}
+end
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.lua"), []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestRegisterExtensionToolsAndState(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	root := filepath.Join(agent, "ext")
+	writeLuaToolExt(t, root, "luatool", "lua_echo")
+
+	reg := tools.NewRegistry()
+	cleanup, warnings, err := registerExtensionTools(reg, ws)
+	if err != nil {
+		t.Fatalf("registerExtensionTools: %v warnings=%v", err, warnings)
+	}
+	defer cleanup()
+	tool, ok := reg.Get("lua_echo")
+	if !ok {
+		t.Fatalf("lua tool missing: %v warnings=%v", reg.SortedNames(), warnings)
+	}
+	res, err := tool.Handler(context.Background(), ws, json.RawMessage(`{"text":"hello"}`), tools.StrictPolicy())
+	if err != nil || res.IsError || !strings.Contains(res.Output, `"text":"hello"`) || !strings.Contains(res.Output, `"tool":"lua_echo"`) {
+		t.Fatalf("lua tool call = %+v err=%v", res, err)
+	}
+	// Disabling the extension removes its tools.
+	if err := ext.SetEnabled(agent, "luatool", false); err != nil {
+		t.Fatal(err)
+	}
+	reg = tools.NewRegistry()
+	cleanup2, _, err := registerExtensionTools(reg, ws)
+	defer cleanup2()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := reg.Get("lua_echo"); ok {
+		t.Errorf("disabled extension tool registered: %v", reg.SortedNames())
+	}
+	// Project extension loads only after trust.
+	if err := ext.SetEnabled(agent, "luatool", true); err != nil {
+		t.Fatal(err)
+	}
+	projRoot := filepath.Join(ws, ".we", "ext")
+	writeLuaToolExt(t, projRoot, "projtool", "proj_echo")
+	reg = tools.NewRegistry()
+	cleanup3, _, err := registerExtensionTools(reg, ws)
+	defer cleanup3()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := reg.Get("proj_echo"); ok {
+		t.Errorf("untrusted project extension loaded")
+	}
+	if err := trust.Set(agent, ws, trust.Trusted); err != nil {
+		t.Fatal(err)
+	}
+	reg = tools.NewRegistry()
+	cleanup4, warnings4, err := registerExtensionTools(reg, ws)
+	defer cleanup4()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := reg.Get("proj_echo"); !ok {
+		t.Errorf("trusted project extension missing: warnings=%v tools=%v", warnings4, reg.SortedNames())
+	}
+}
+
+func TestMainRunUsesLuaExtensionTool(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	writeLuaToolExt(t, filepath.Join(agent, "ext"), "luatool", "lua_echo")
+	calls := 0
+	llmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if calls == 1 {
+			_, _ = w.Write([]byte(`{"id":"m1","type":"message","role":"assistant","content":[{"type":"tool_use","id":"t1","name":"lua_echo","input":{"text":"hi"}}],"stop_reason":"tool_use"}`))
+			return
+		}
+		body, _ := io.ReadAll(r.Body)
+		if !strings.Contains(string(body), `"hi"`) {
+			t.Errorf("tool result not sent to model: %s", body)
+		}
+		_, _ = w.Write([]byte(`{"id":"m2","type":"message","role":"assistant","content":[{"type":"text","text":"done"}]}`))
+	}))
+	defer llmSrv.Close()
+	old, _ := os.Getwd()
+	_ = os.Chdir(ws)
+	defer os.Chdir(old)
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "run", "--api-key", "k", "--base-url", llmSrv.URL, "--model", "m1", "--no-session", "--auto", "use tool"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || strings.TrimSpace(out.String()) != "done" || calls != 2 {
+		t.Fatalf("run ext tool: code=%d out=%q err=%q calls=%d", code, out.String(), errOut.String(), calls)
+	}
+}

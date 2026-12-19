@@ -134,6 +134,17 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
+	if !noTools {
+		extCleanup, extWarnings, extErr := registerExtensionTools(registry, workDir)
+		if extErr != nil {
+			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
+			return 1
+		}
+		defer extCleanup()
+		for _, w := range extWarnings {
+			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+		}
+	}
 	registry, err = filterToolRegistry(registry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
