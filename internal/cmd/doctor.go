@@ -18,6 +18,7 @@ import (
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/mcp"
 	"github.com/azorg/we/version"
 )
 
@@ -36,6 +37,16 @@ type doctorProvider struct {
 	Credential bool   `json:"credential"`
 	Probe      string `json:"probe,omitempty"`
 	ProbeOK    *bool  `json:"probe-ok,omitempty"`
+}
+
+type doctorMCP struct {
+	Name      string `json:"name"`
+	Transport string `json:"transport"`
+	Exposure  string `json:"exposure,omitempty"`
+	Enabled   bool   `json:"enabled"`
+	Status    string `json:"status"`
+	Tools     int    `json:"tools,omitempty"`
+	Probe     string `json:"probe,omitempty"`
 }
 
 type doctorReport struct {
@@ -58,9 +69,10 @@ type doctorReport struct {
 		Allowlist int  `json:"allowlist"`
 		Tags      int  `json:"tags"`
 	} `json:"redaction"`
-	SessionDir string   `json:"session-dir"`
-	Sandbox    string   `json:"sandbox"`
-	Warnings   []string `json:"warnings,omitempty"`
+	SessionDir string      `json:"session-dir"`
+	Sandbox    string      `json:"sandbox"`
+	MCP        []doctorMCP `json:"mcp,omitempty"`
+	Warnings   []string    `json:"warnings,omitempty"`
 }
 
 func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
@@ -70,12 +82,13 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var cfgPath, sessionDirFlag string
-	var asJSON, probeLocal, probeAPI, strict bool
+	var asJSON, probeLocal, probeAPI, probeMCP, strict bool
 	fs.StringVar(&cfgPath, "config", "", "config file path")
 	fs.StringVar(&sessionDirFlag, "session-dir", "", "session storage directory override")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	fs.BoolVar(&probeLocal, "probe-local", false, "probe local provider endpoints")
 	fs.BoolVar(&probeAPI, "probe-api", false, "probe configured API endpoints (no credentials sent)")
+	fs.BoolVar(&probeMCP, "probe-mcp", false, "start and probe configured stdio MCP servers")
 	fs.BoolVar(&strict, "strict", false, "exit 1 when warnings are present")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we doctor: %v\n", err)
@@ -147,6 +160,37 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 			rep.Permissions.Rules = len(entries)
 		}
 	}
+	// MCP servers (project overlay only for trusted workspaces).
+	if mcpCfg, err := effectiveMCPForTools(wd); err != nil {
+		rep.Warnings = append(rep.Warnings, "mcp config: "+err.Error())
+	} else {
+		for _, name := range mcpCfg.Names() {
+			srv := mcpCfg.Servers[name]
+			entry := doctorMCP{Name: name, Enabled: srv.IsEnabled(), Exposure: srv.Exposure, Status: "configured"}
+			if strings.TrimSpace(srv.Command) != "" {
+				entry.Transport = "stdio"
+			} else {
+				entry.Transport = "http"
+			}
+			if err := mcp.Validate(name, srv); err != nil {
+				entry.Status = "invalid"
+				rep.Warnings = append(rep.Warnings, fmt.Sprintf("mcp server %s: %v", name, err))
+			} else if !entry.Enabled {
+				entry.Status = "disabled"
+			} else if entry.Transport == "http" {
+				entry.Status = "not-implemented"
+				if probeMCP {
+					rep.Warnings = append(rep.Warnings, fmt.Sprintf("mcp server %s: HTTP/SSE transport is not implemented yet", name))
+				}
+			} else if probeMCP {
+				entry = probeMCPServer(ctx, entry, srv)
+				if entry.Status != "ok" {
+					rep.Warnings = append(rep.Warnings, fmt.Sprintf("mcp server %s: %s", name, entry.Probe))
+				}
+			}
+			rep.MCP = append(rep.MCP, entry)
+		}
+	}
 	// Redaction.
 	rep.Redaction.Enabled = cfg.Redaction.Enabled
 	rep.Redaction.Entities = len(cfg.Redaction.Entities)
@@ -180,6 +224,20 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		rep.Redaction.Enabled, rep.Redaction.Entities, rep.Redaction.Allowlist, rep.Redaction.Tags)
 	fmt.Fprintf(streams.Stdout, "permissions: path=%s rules=%d\n", rep.Permissions.Path, rep.Permissions.Rules)
 	fmt.Fprintf(streams.Stdout, "sandbox: %s\n", rep.Sandbox)
+	if len(rep.MCP) > 0 {
+		fmt.Fprintln(streams.Stdout, "mcp:")
+		for _, m := range rep.MCP {
+			probe := ""
+			if m.Probe != "" {
+				probe = " probe=" + m.Probe
+			}
+			if m.Tools > 0 {
+				probe += fmt.Sprintf(" tools=%d", m.Tools)
+			}
+			fmt.Fprintf(streams.Stdout, "  %s transport=%s enabled=%v status=%s%s\n",
+				m.Name, m.Transport, m.Enabled, m.Status, probe)
+		}
+	}
 	fmt.Fprintln(streams.Stdout, "providers:")
 	for _, p := range rep.Providers {
 		probe := ""
@@ -226,6 +284,33 @@ func probeEndpoint(ctx context.Context, base string) (bool, string) {
 		return false, fmt.Sprintf("HTTP %d", resp.StatusCode)
 	}
 	return true, fmt.Sprintf("HTTP %d", resp.StatusCode)
+}
+
+func probeMCPServer(ctx context.Context, entry doctorMCP, srv mcp.Server) doctorMCP {
+	client, err := mcp.StartStdio(srv)
+	if err != nil {
+		entry.Status = "error"
+		entry.Probe = "start failed"
+		return entry
+	}
+	defer client.Close()
+	pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	if _, err := client.Initialize(pctx); err != nil {
+		entry.Status = "error"
+		entry.Probe = "initialize failed"
+		return entry
+	}
+	tools, err := client.ListTools(pctx)
+	if err != nil {
+		entry.Status = "error"
+		entry.Probe = "tools/list failed"
+		return entry
+	}
+	entry.Status = "ok"
+	entry.Tools = len(tools)
+	entry.Probe = "initialize+tools/list ok"
+	return entry
 }
 
 // EOF: "doctor.go"

@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- MCP-диагностика в `we doctor` (WE-0038, план 0034): секция `mcp`
+  (transport/exposure/enabled/status/tools), `--probe-mcp` (stdio
+  initialize+tools/list), предупреждения без секретов, trust-гейт
+  проектного overlay, `--strict`; тест `TestDoctorMCPReport`; справка;
+  `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Trust-гейт контекста/ролей (WE-0037, план 0033): AGENTS.md/CLAUDE.md
   проекта и `agents/*.md` загружаются только при `trust=trusted`;
   `--no-context-files` в run/rpc/tui/субагентах; тест
