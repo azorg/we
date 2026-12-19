@@ -688,6 +688,61 @@ hard-guardrails не меняются. Контекст: указание Авт
 `internal/tui`, тесты `TestDirectoryGrantReadAndWrite`,
 `Test_MatchPatternDirectoryGlob`, `TestApprovalDirectoryKeyMappingAndLabel`.
 
+`D-48` ПРИНЯТО 2026-12-19 (ответ Автора на развилку `OPEN-13` для 0.0.1).
+Пакеты расширений `.we-pack`: вариант A — сохранить обязательный
+`MANIFEST.sha256`/review-hash и проверки traversal/секретов; добавить
+опциональную detached Ed25519-подпись (`signature`/`MANIFEST.sig`), доверенные
+ключи хранить локально (`~/.we/trusted-keys/` или конфиг); без доверенного
+ключа установка требует явного `--yes` с показом hash/permissions; каталог
+на 0.0.1 — локальный индекс/файл без хостинга, телеметрии и неявного
+исполнения. Сравнение: pi — npm/git/local пакеты + project trust и ревью,
+opencode — npm/Git specifier через `plugin add`, codewhale — review-token/hash;
+у нас нет Node/npm-рантайма, поэтому self-contained `.we-pack` + hash/подпись.
+Последствия: `REQ-EXT-020`, `SPEC-D` §5.8, `pkg/ext`, план 0053,
+`AC-EXT-01`/негативные тесты подписи/подмены.
+
+`D-49` ПРИНЯТО 2026-12-19 (ответ Автора на развилку `OPEN-06/17` для 0.0.1).
+Отличия TUI `we` от pi 1.10.0 сохраняются и закрываются как осознанные:
+`/share` и `/bug` — вне 0.0.1 (внешние сервисы/приватность; локальный
+аналог — `/export` HTML/JSONL, без скрытой загрузки); `/llama` не
+клонируется (pi-специфичный llama.cpp router; локальные модели — через
+`models.yaml`/Ollama/OpenAI-совместимые endpoint'ы); `/help` остаётся
+we-расширением; подписи футера `dir:`/`sess:` и др. сохраняются
+(`D-16/D-42/D-44`); `fullscreen-scrollbar` по умолчанию `always` (`D-42`),
+режимы `auto|hidden` поддерживаются настройкой. Любое иное отличие —
+дефект паритета. Сравнение: pi `/share` = Radius/GitHub gist, `/bug` =
+private bug report, `/llama` = llama.cpp router, `fullscreenScrollbar`
+default `auto`, `/help` отсутствует; opencode имеет `stats`/`pair`/провайдеров
+и не клонирует эти pi-команды. Последствия: `SPEC-T` §1.2/§6, `SPEC-I`
+(`OPEN-06/17` закрыты), `doc/ai/qa/tui-pi-parity.md`, план 0052.
+
+`D-50` ПРИНЯТО 2026-12-19 (ответ Автора на развилку `OPEN-11` для 0.0.1).
+Авто-роутинг моделей (малая локальная/большая облачная) в 0.0.1 не
+реализуется: `REQ-AGENT-002` (SHOULD) откладывается после 0.0.1 с датой
+пересмотра; в 0.0.1 используется явный выбор модели, `provider/model[:thinking]`,
+`--models`, субагенты/роли с явной/родительской/default моделью
+(`REQ-AGENT-003`). Перспектива после 0.0.1 — hook/virtual-model роутинг по
+образцу pi virtual models/classifier (extension route(request) → physical
+model), а не жёсткая эвристика в ядре. Сравнение: pi — явный `/model`/
+`--models` + virtual models в расширениях; opencode — явный выбор/агенты,
+`--auto` — про permissions, не про выбор модели. Последствия: `SPEC-C` §7,
+`SPEC-I` (`OPEN-11` закрыт), план 0056/план 0053 (hook), документация.
+
+`D-51` ПРИНЯТО 2026-12-19 (ответ Автора на развилку `OPEN-04` для 0.0.1).
+Для LLM-провайдеров в 0.0.1 сохраняется API-key/env/auth-ref (`we auth
+login` = сохранение API-ключа, `status/check/print-api-key/print-bearer-token`
+— эффективный ключ без OAuth-refresh); OAuth-потоки LLM-провайдеров
+(браузер/device/PKCE, refresh, подписки) откладываются после 0.0.1 с датой
+пересмотра. MCP OAuth по `D-35` остаётся обязательным для 0.0.1 и
+реализуется в плане 0053 (Streamable HTTP + локальный callback, токены в
+auth-store 0600). Сравнение: pi — богатые OAuth/подписки и refresh
+(`auth.json`, `print-bearer-token [--min-expiry]`, `check --no-refresh`),
+opencode — интеграции `auth login/list/export/import/switch`; для
+zero-config/0.0.1 достаточно API-key + MCP OAuth, но help/документация
+должны честно описывать API-key семантику. Последствия: `SPEC-I`
+(`OPEN-04` закрыт), `SPEC-D` §6, `internal/cmd/help.go`, guide RU/EN,
+план 0053 (MCP OAuth), план 0054 (семантика auth).
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

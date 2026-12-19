@@ -326,7 +326,7 @@ func helpSpecs() map[string]helpSpec {
 				{"logout", "remove stored credentials for a provider"},
 				{"check", "verify credential presence for configured providers"},
 				{"print-api-key", "print the effective API key explicitly"},
-				{"print-bearer-token", "print the effective bearer token explicitly"},
+				{"print-bearer-token", "print the effective bearer/API-key credential explicitly (no OAuth refresh in 0.0.1)"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
@@ -608,7 +608,7 @@ func helpSpecs() map[string]helpSpec {
 		case "check":
 			base.Description = "Checks credential presence for configured providers without printing secrets; exits 1 when a required credential is missing."
 		case "print-api-key", "print-bearer-token":
-			base.Description = "Prints the effective credential for the provider explicitly; never log or share this output."
+			base.Description = "Prints the effective API-key/bearer credential for the provider explicitly. OAuth provider flows and token refresh are deferred beyond 0.0.1 (D-51); never log or share this output."
 		}
 		specs["auth "+sub] = base
 	}

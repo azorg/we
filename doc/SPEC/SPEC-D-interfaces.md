@@ -315,8 +315,7 @@ stdio (`command`,`args`,`env`,`cwd`)
 - Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
   `we models [search]`/`--list-models`; `--provider` ограничивает поиск.
 - Аутентификация: env (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` и др.),
-  `~/.we/auth.*`/`we auth`, `--api-key` (не сохраняется); OAuth —
-  OpenCode/Anthropic и др. по мере (OPEN); секреты не в логах.
+  `~/.we/auth.*`/`we auth`, `--api-key` (не сохраняется); OAuth провайдеров LLM — после 0.0.1 (`D-51`), MCP OAuth — по `D-35` в 0.0.1; секреты не в логах.
 - Параметры: `baseUrl`, `headers`, `apiKey`/`secretRef`, `contextWindow`,
   `maxOutputTokens`, `thinking`/`reasoning`, `toolCall`, `images`,
   `stream`, `timeout/retries` (`SPEC-E/F`).

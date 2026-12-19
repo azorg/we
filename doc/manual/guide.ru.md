@@ -44,6 +44,7 @@ we --list-models local   # быстрый поиск модели (как we mod
 
 # Мастер (credential читается из stdin, без эха и без записи в конфиг)
 we auth check --json        # проверить наличие ключей провайдеров
+- В 0.0.1 `we auth` управляет API-ключами в `auth.yaml` (0600); `we auth login` сохраняет API-ключ, `print-bearer-token` печатает эффективный ключ. OAuth-потоки LLM-провайдеров и refresh отложены после 0.0.1 (`D-51`); MCP OAuth остаётся по `D-35`.
 we auth print-api-key --provider opencode-go   # явный вывод, без логов
 echo "$OPENAI_API_KEY" | we config wizard \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
