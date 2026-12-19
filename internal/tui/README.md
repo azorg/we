@@ -13,6 +13,7 @@ import "github.com/azorg/we/internal/tui"
 - [func IsTerminal](#IsTerminal)
 - [func Paint](#Paint)
 - [func ThemeNames](#ThemeNames)
+- [func VisibleWidthLine](#VisibleWidthLine)
 - [type App](#App)
   - [func New](#New)
 - [type Executor](#Executor)
@@ -76,6 +77,16 @@ ThemeNames lists built-in and user theme names (sorted).
 func ThemeNames() []string
 ```
 
+<a name="VisibleWidthLine"></a>
+## func [VisibleWidthLine](<layout.go#L269>)
+
+VisibleWidthLine returns visible width of one line (exported wrapper used by
+tests via markdown).
+
+```go
+func VisibleWidthLine(s string) int
+```
+
 <a name="App"></a>
 ## type [App](<interface.go#L42-L45>)
 
@@ -89,7 +100,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L99>)
+### func [New](<tui.go#L103>)
 
 New returns the default TUI App implementation.
 

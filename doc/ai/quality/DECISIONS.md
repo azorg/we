@@ -604,6 +604,26 @@ OpenAI `reasoning_effort`, Google `thinkingConfig`, Ollama `think`;
 выбор Автора 9-A (2026-12-19). Последствия: `internal/llm` retry-обёртка,
 тесты 429/5xx/streaming/context, docs/SPEC-E/F.
 
+
+`D-42` ПРИНЯТО 2026-12-19. Паритет отображения TUI с pi и методика
+тестирования: вариант паритета — pi-стиль fullscreen-лейаута (outputPad 1,
+две линейки вокруг редактора без `> `, мягкий перенос редактора и курсор
+в визуальной позиции, 2-строчный футер, живое автодополнение `/`/`@` с
+Tab/стрелками/Esc/Enter, полоса прокрутки `│`/`┃` при переполнении);
+автоматизированное тестирование — tmux-харнесс 80x24/100x30 с захватом
+plain/ANSI/курсора, реестр `doc/ai/qa/TUI-CHECKS.tsv` с дрейф-гейтом,
+сравнение с pi в изолированном `HOME`/`PI_CODING_AGENT_DIR`, артефакты
+`build/tui-tmux/`, цель `make tui-tmux-check` в `make check`, SKILL
+`.agents/skills/we-tui-testing/SKILL.md`; PASS без артефакта запрещён.
+Контекст: указания Автора 2026-12-19 («Добейся паритета отображения с pi.
+Сейчас паритета НЕТ», «Нам нужна полоса прокрутки», «Нужен SKILL для
+тестирования TUI», «требования по автоматизированному тестированию
+заложи в спецификацию»). Последствия: `REQ-TUI-007/008/009`,
+`REQ-TEST-009`, `AC-TUI-01/02/03`, `SPEC-T/G/Q`, `internal/tui`,
+`pkg/markdown`, `scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`, SKILL,
+`doc/ai/qa/tui-pi-parity.md`, дефекты 0004–0007. Источник: указания
+Автора 2026-12-19. Пересмотр: после стабилизации TUI/сравнения pi.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

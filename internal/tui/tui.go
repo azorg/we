@@ -25,63 +25,67 @@ import (
 )
 
 type session struct {
-	opts             Options
-	out              io.Writer
-	transcript       []string
-	history          []llm.Message
-	mode             core.PermissionMode
-	modelRef         string
-	cfg              config.Config
-	permissions      *perm.Service
-	redaction        *redact.Engine
-	exited           bool
-	rawReader        *bufio.Reader
-	lineReader       *bufio.Reader
-	themeName        string
-	theme            Theme
-	colors           bool
-	menu             bool
-	menuStage        string
-	cursor           int
-	hist             []string
-	histIdx          int
-	draft            string
-	scroll           int
-	thinking         string
-	rawMode          bool
-	store            *sessionpkg.FileStore
-	sess             *sessionpkg.Session
-	lastResp         string
-	lastCtrlC        time.Time
-	yank             string
-	editBuffer       []rune
-	bindings         *Keybindings
-	mouse            bool
-	editorRow        int
-	editorCol        int
-	pendingKeyAction string
-	usage            core.Usage
-	skills           []ext.Skill
-	prompts          []ext.Prompt
-	busy             bool
-	busyStart        time.Time
-	busySent         int
-	spinner          int
-	approvalCh       chan approvalCall
-	execDone         chan execOutcome
-	execCancel       context.CancelFunc
-	pendingApproval  *approvalCall
-	queued           []string
-	followUps        []string
-	picker           string
-	pickerItems      []string
-	pickerIdx        int
-	wizard           bool
-	wizardStep       int
-	wizardData       map[string]string
-	execEvents       chan core.Event
-	streamText       string
-	streamThinking   string
+	opts                Options
+	out                 io.Writer
+	transcript          []string
+	history             []llm.Message
+	mode                core.PermissionMode
+	modelRef            string
+	cfg                 config.Config
+	permissions         *perm.Service
+	redaction           *redact.Engine
+	exited              bool
+	rawReader           *bufio.Reader
+	lineReader          *bufio.Reader
+	themeName           string
+	theme               Theme
+	colors              bool
+	menu                bool
+	menuStage           string
+	cursor              int
+	hist                []string
+	histIdx             int
+	draft               string
+	scroll              int
+	thinking            string
+	rawMode             bool
+	store               *sessionpkg.FileStore
+	sess                *sessionpkg.Session
+	lastResp            string
+	lastCtrlC           time.Time
+	yank                string
+	editBuffer          []rune
+	bindings            *Keybindings
+	mouse               bool
+	editorRow           int
+	editorCol           int
+	pendingKeyAction    string
+	usage               core.Usage
+	skills              []ext.Skill
+	prompts             []ext.Prompt
+	busy                bool
+	busyStart           time.Time
+	busySent            int
+	spinner             int
+	approvalCh          chan approvalCall
+	execDone            chan execOutcome
+	execCancel          context.CancelFunc
+	pendingApproval     *approvalCall
+	queued              []string
+	followUps           []string
+	picker              string
+	pickerItems         []string
+	pickerIdx           int
+	wizard              bool
+	wizardStep          int
+	wizardData          map[string]string
+	execEvents          chan core.Event
+	streamText          string
+	streamThinking      string
+	completionKey       string
+	completionIdx       int
+	completionDismissed bool
+	editorTop           int
 }
 
 type approvalCall struct {
@@ -535,10 +539,14 @@ func (s *session) loadResources() {
 		filepath.Join(agentDir, "ext"),
 	}
 	promptRoots := []string{filepath.Join(agentDir, "prompts")}
-	// Project resources are only discovered after an explicit trusted decision
-	// (REQ-SEC-021): untrusted repositories must not inject prompts or skills.
+	// Agent Skills (.agents/skills) are compatible with pi. User-level skills
+	// are always available; project-level only for trusted workspaces.
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		skillRoots = append(skillRoots, filepath.Join(home, ".agents", "skills"))
+	}
 	if decision, err := trust.Get(agentDir, ws); err == nil && decision == trust.Trusted {
 		skillRoots = append(skillRoots,
+			filepath.Join(ws, ".agents", "skills"),
 			filepath.Join(ws, ".we", "skills"),
 			filepath.Join(ws, ".we", "ext"),
 		)
@@ -1029,11 +1037,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if rows < 6 {
 		rows = 6
 	}
-	var b strings.Builder
-	b.WriteString("\x1b[2J\x1b[H")
-	// Startup info (version/build) goes to the transcript once; the fixed
-	// bottom area holds service state only. The editor grows with multiline
-	// input (up to a safe limit); the transcript shrinks accordingly.
+	// Overlays replace the editor display without mutating the edit buffer.
 	displayCursor := -1
 	if s.picker != "" {
 		label := "model> "
@@ -1071,46 +1075,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if cur > len(inputRunes) {
 		cur = len(inputRunes)
 	}
-	rawLines := strings.Split(string(inputRunes), "\n")
-	if len(rawLines) == 0 {
-		rawLines = []string{""}
+
+	// Completion popup (pi-style live suggestions below the editor box).
+	compItems := s.syncCompletions()
+	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.menu {
+		compItems = nil
 	}
-	cursorLine := 0
-	for i := 0; i < cur; i++ {
-		if inputRunes[i] == '\n' {
-			cursorLine++
-		}
-	}
-	if cursorLine >= len(rawLines) {
-		cursorLine = len(rawLines) - 1
-	}
-	maxEditor := rows - 6
-	if maxEditor < 1 {
-		maxEditor = 1
-	}
-	editorHeight := len(rawLines)
-	if editorHeight > maxEditor {
-		editorHeight = maxEditor
-	}
-	if editorHeight < 1 {
-		editorHeight = 1
-	}
-	winStart := 0
-	if cursorLine >= editorHeight {
-		winStart = cursorLine - editorHeight + 1
-	}
-	if winStart+editorHeight > len(rawLines) {
-		winStart = len(rawLines) - editorHeight
-	}
-	if winStart < 0 {
-		winStart = 0
-	}
-	statusLine := ""
-	if s.busy {
-		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		statusLine = fmt.Sprintf("%s working %.1fs  sent:~%dB  recv:%dB  tok:%d/%d  [Esc abort]",
-			frames[s.spinner%len(frames)], time.Since(s.busyStart).Seconds(), s.busySent, s.usage.ResponseBytes, s.usage.InputTokens, s.usage.OutputTokens)
-	}
+	compLines := s.completionDisplayLines(compItems, cols)
+
+	// Footer: pi-style two lines (directory/model + status).
 	ctxEst := s.contextEstimate()
 	ctxLimit := 0
 	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
@@ -1120,42 +1093,104 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if ctxLimit > 0 {
 		ctxText += fmt.Sprintf("/%d", ctxLimit)
 	}
-	footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s  mode:%s  think:%s",
-		sanitize(s.opts.WorkDir), displayOr(s.gitBranch(), "-"), s.modelRef, s.mode, s.thinking)
-	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:unknown  rules:%d  mouse:%s  theme:%s",
-		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, s.ruleCount(), enabledWord(s.mouse), s.themeName)
+	footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s",
+		sanitize(s.opts.WorkDir), displayOr(s.gitBranch(), "-"), s.modelRef)
+	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:unknown  mode:%s  think:%s  rules:%d",
+		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, s.mode, s.thinking, s.ruleCount())
 	if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
 		footer2 += fmt.Sprintf("  bytes:%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes)
-	}
-	if s.scroll > 0 {
-		footer2 += fmt.Sprintf("  scroll:+%d", s.scroll)
 	}
 	if s.picker != "" {
 		footer2 = "Up/Down select, Enter confirm, Esc cancel"
 	} else if s.pendingApproval != nil {
 		footer2 = "o=once s=session p=project g=global d=deny"
 	} else if s.busy {
-		footer2 = "working...  (type to edit, Enter queues, Esc aborts)"
+		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+		footer2 = fmt.Sprintf("%s working %.1fs  sent:~%dB  recv:%dB  tok:%d/%d  [Esc abort]",
+			frames[s.spinner%len(frames)], time.Since(s.busyStart).Seconds(), s.busySent, s.usage.ResponseBytes, s.usage.InputTokens, s.usage.OutputTokens)
 	}
 	footerLines := append(markdown.Wrap(footer1, cols), markdown.Wrap(footer2, cols)...)
 	footerHeight := len(footerLines)
-	extra := 0
-	if statusLine != "" {
-		extra = 1
+
+	// Editor visual lines (soft-wrap, correct visual cursor position).
+	editorLines, cursorRow, cursorCol := wrapEditorInput(inputRunes, cur, cols)
+	baseFixed := 2 + len(compLines) + footerHeight + 1 // rules + completion + footer + transcript min
+	maxEditor := rows - baseFixed
+	if maxEditor < 1 {
+		maxEditor = 1
 	}
-	visible := rows - (1 + editorHeight + footerHeight + extra)
+	editorHeight := len(editorLines)
+	if editorHeight > maxEditor {
+		editorHeight = maxEditor
+	}
+	if editorHeight < 1 {
+		editorHeight = 1
+	}
+	if cursorRow >= editorHeight {
+		// windowed vertical scroll inside editor
+	}
+	editorWinStart := 0
+	if cursorRow >= editorHeight {
+		editorWinStart = cursorRow - editorHeight + 1
+	}
+	if editorWinStart+editorHeight > len(editorLines) {
+		editorWinStart = len(editorLines) - editorHeight
+	}
+	if editorWinStart < 0 {
+		editorWinStart = 0
+	}
+	visible := rows - (2 + editorHeight + len(compLines) + footerHeight)
 	if visible < 1 {
 		visible = 1
 	}
-	var all []string
-	for _, l := range s.transcript {
-		all = append(all, markdown.Wrap(l, cols)...)
+
+	// Transcript wrapping with output padding 1 and optional scrollbar column.
+	buildTranscript := func(width int) []string {
+		if width < 1 {
+			width = 1
+		}
+		var all []string
+		appendLines := func(text string) {
+			for _, part := range strings.Split(text, "\n") {
+				if part == "" {
+					all = append(all, "")
+					continue
+				}
+				for _, wl := range markdown.Wrap(part, width) {
+					if wl == "" {
+						all = append(all, "")
+					} else {
+						all = append(all, " "+wl)
+					}
+				}
+			}
+		}
+		for _, l := range s.transcript {
+			appendLines(l)
+		}
+		if strings.TrimSpace(s.streamThinking) != "" {
+			appendLines("thinking: " + strings.TrimSpace(s.streamThinking))
+		}
+		if s.streamText != "" {
+			appendLines(s.streamText)
+		}
+		return all
 	}
-	if strings.TrimSpace(s.streamThinking) != "" {
-		all = append(all, markdown.Wrap("thinking: "+strings.TrimSpace(s.streamThinking), cols)...)
+	all := buildTranscript(cols - 1)
+	showScroll := len(all) > visible || s.scroll > 0
+	if showScroll {
+		all = buildTranscript(cols - 2)
+		showScroll = len(all) > visible || s.scroll > 0
 	}
-	if s.streamText != "" {
-		all = append(all, markdown.Wrap(s.streamText, cols)...)
+	maxScroll := len(all) - visible
+	if maxScroll < 0 {
+		maxScroll = 0
+	}
+	if s.scroll < 0 {
+		s.scroll = 0
+	}
+	if s.scroll > maxScroll {
+		s.scroll = maxScroll
 	}
 	end := len(all) - s.scroll
 	if end > len(all) {
@@ -1169,70 +1204,88 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		start = 0
 	}
 	lines := all[start:end]
-	for _, l := range lines {
-		if markdown.VisibleWidth(l) > cols {
-			l = markdown.Wrap(l, cols)[0]
+
+	var outRows []string
+	for i := 0; i < visible; i++ {
+		line := ""
+		if i < len(lines) {
+			line = lines[i]
 		}
-		if !strings.Contains(l, "\x1b[") {
-			switch {
-			case strings.HasPrefix(l, "error:"):
-				l = Paint(l, s.theme.Error, s.colors)
-			case strings.HasPrefix(l, "warning:"):
-				l = Paint(l, s.theme.Warning, s.colors)
-			case strings.HasPrefix(l, "> "):
-				l = Paint(l, s.theme.Prompt, s.colors)
+		if showScroll {
+			gap := cols - 1 - markdown.VisibleWidth(line)
+			if gap > 0 {
+				line += strings.Repeat(" ", gap)
 			}
+			glyph := s.scrollbarGlyph(i, visible, len(all), start)
+			color := s.theme.Muted
+			if glyph == "┃" {
+				color = s.theme.Accent
+			}
+			line = markdown.Truncate(line, cols-1) + Paint(glyph, color, s.colors)
+		} else if markdown.VisibleWidth(line) > cols {
+			line = markdown.Truncate(line, cols)
 		}
-		b.WriteString(l + "\r\n")
+		outRows = append(outRows, line)
 	}
-	for i := len(lines); i < visible; i++ {
-		b.WriteString("\r\n")
-	}
-	b.WriteString(Paint(strings.Repeat("─", cols), s.theme.Accent, s.colors) + "\r\n")
+	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.theme.Muted, s.colors))
 	for i := 0; i < editorHeight; i++ {
-		idx := winStart + i
-		if idx >= len(rawLines) {
-			b.WriteString(Paint("  ", s.theme.Prompt, s.colors) + "\r\n")
-			continue
+		idx := editorWinStart + i
+		text := ""
+		if idx < len(editorLines) {
+			text = editorLines[idx]
 		}
-		text := rawLines[idx]
-		runes := []rune(text)
-		if len(runes) > cols-2 {
-			text = string(runes[:cols-2])
+		if markdown.VisibleWidth(text) > cols {
+			text = markdown.Truncate(text, cols)
 		}
-		prefix := "  "
-		if idx == 0 {
-			prefix = "> "
+		if text != "" {
+			text = Paint(text, s.theme.Text, s.colors)
 		}
-		line := Paint(prefix, s.theme.Prompt, s.colors) + Paint(text, s.theme.Text, s.colors)
-		b.WriteString(line + "\r\n")
+		outRows = append(outRows, text)
 	}
-	if statusLine != "" {
-		statusLines := markdown.Wrap(statusLine, cols)
-		b.WriteString(Paint(statusLines[0], s.theme.Accent, s.colors) + "\r\n")
-	}
-	cursorCol := 3
-	curLineStart := 0
-	for i := 0; i < cur; i++ {
-		if inputRunes[i] == '\n' {
-			curLineStart = i + 1
+	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.theme.Muted, s.colors))
+	for i, cl := range compLines {
+		if markdown.VisibleWidth(cl) > cols {
+			cl = markdown.Truncate(cl, cols)
 		}
+		selected := i == 0 && strings.HasPrefix(cl, "→")
+		if i < len(compLines) {
+			// Selected item may wrap; approximate style by arrow prefix.
+			selected = strings.HasPrefix(cl, "→")
+		}
+		if selected {
+			cl = Paint(cl, s.theme.Prompt, s.colors)
+		} else {
+			cl = Paint(cl, s.theme.Muted, s.colors)
+		}
+		outRows = append(outRows, cl)
 	}
-	cursorCol = 3 + (cur - curLineStart)
 	for _, fl := range footerLines {
-		b.WriteString(Paint(fl, s.theme.Muted, s.colors) + "\r\n")
+		outRows = append(outRows, Paint(fl, s.theme.Muted, s.colors))
 	}
-	// Place a visible cursor at the current editor cursor position.
-	cursorRow := visible + 2 + (cursorLine - winStart)
-	if cursorCol > cols {
-		cursorCol = cols
+	if len(outRows) > rows {
+		outRows = outRows[:rows]
 	}
-	if cursorCol < 1 {
-		cursorCol = 1
+	var b strings.Builder
+	b.WriteString("\x1b[2J\x1b[H")
+	b.WriteString(strings.Join(outRows, "\r\n"))
+	cursorRowAbs := visible + 2 + (cursorRow - editorWinStart)
+	if cursorRowAbs < 1 {
+		cursorRowAbs = 1
 	}
-	s.editorRow = cursorRow
-	s.editorCol = cursorCol
-	fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", cursorRow, cursorCol)
+	if cursorRowAbs > rows {
+		cursorRowAbs = rows
+	}
+	cursorColAbs := 1 + cursorCol
+	if cursorColAbs < 1 {
+		cursorColAbs = 1
+	}
+	if cursorColAbs > cols {
+		cursorColAbs = cols
+	}
+	s.editorRow = cursorRowAbs
+	s.editorCol = cursorColAbs
+	s.editorTop = visible + 2
+	fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", cursorRowAbs, cursorColAbs)
 	_, _ = out.WriteString(b.String())
 }
 

@@ -134,11 +134,21 @@ spinner, elapsed time, estimated sent bytes and received bytes/tokens; typing
 continues (Enter queues a message) and Esc aborts. `/model` opens an
 interactive model picker (arrows or j/k, Enter, Esc).
 
-The version/hash/build time is shown once in the startup transcript; no
-permanent header occupies the screen. Service info sits in the two bottom
-footer lines: directory, git branch, provider/model, permission mode,
-thinking, session, context (~tokens/limit), token in/out, cost (unknown
-without a price table), rules, mouse, theme.
+The layout matches pi: transcript with padding and word wrap, editor framed by
+two `─` rules without a `> ` prefix, long editor lines soft-wrap with the
+cursor at the visual cell, and live `/` (commands) and `@` (files)
+autocomplete below the editor: `Tab` accepts, Up/Down select, Esc closes the
+menu, Enter accepts and submits. When the transcript overflows, a scrollbar
+(`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel and is
+hidden when content fits. Version/hash/build time is shown once in the startup
+transcript. The two bottom footer lines show directory/git/model and
+session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
+`/settings` and `/hotkeys`).
+
+TUI automated checks: `make tui-tmux-check` (tmux 80x24, pi comparison when
+available) and `make tui-pty-check`; methodology — SKILL
+`.agents/skills/we-tui-testing/SKILL.md`, registry
+`doc/ai/qa/TUI-CHECKS.tsv`, protocol `doc/ai/qa/tui-pi-parity.md`.
 
 ## Help and man pages
 

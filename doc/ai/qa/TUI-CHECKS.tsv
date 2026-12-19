@@ -1,0 +1,11 @@
+ID	Area	Action	Expected	Method	Status
+UI-001	layout	Start we tui at 80x24	Two 80-col rules around a 1-line editor, two footer lines, 24 rows, version/help transcript visible, cursor at editor row col1, no scrollbar	we	auto
+UI-002	wrap	Run /help at 80x24	All lines <=80 cols, commands/help words not split mid-token, footer fields complete on 2 lines, scrollbar present	we	auto
+UI-003	cursor	Type multiline (Ctrl+J) and a 100-char soft-wrapped line	Editor grows, text preserved across visual rows, hardware cursor matches visual row/column	we	auto
+UI-004	autocomplete	Type /th, Tab, Down, Esc, Enter over slash command menu	Live suggestions below editor, Tab accepts with trailing space, arrows select, Esc dismisses only, Enter accepts and submits	we	auto
+UI-005	autocomplete	Type @al and Tab in workspace with alpha.txt	Live @file suggestion, Tab completes path and closes menu	we	auto
+UI-006	interactive	Run /redaction status, /thinking low, /mode ask, /model Esc, /hotkeys	Each command renders expected output/footer state; picker opens and closes	we	auto
+UI-007	scrollbar	Overflow transcript with /help and scroll PageUp/PageDown	Right-edge track/thumb appears when overflow, thumb moves on scroll, hidden when content fits	we	auto
+UI-008	resize	Resize 80x24 -> 100x30 -> 80x24	Rules/footer/editor/cursor adapt to pane size; no stale geometry	we	auto
+UI-009	pi-parity	Compare startup/layout, /think autocomplete, multiline cursor and scrollbar with pi at 80x24	Geometry (rules/editor/footer/cursor), live popup, Tab accept and scrollbar match pi behavior	pi	auto
+UI-010	ansi	Capture ANSI with colors enabled	TUI emits SGR color/attribute sequences and styles rules/scrollbar/footer; plain text remains readable	we	auto

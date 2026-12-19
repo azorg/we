@@ -52,6 +52,7 @@
 - **python3** — вспомогательные проверки и генерация документов;
 - опционально: `pandoc`/`libreoffice`/`weasyprint` — релизные PDF/ODT;
   `bwrap` (bubblewrap) — ОС-песочница shell-команд в Linux;
+  `tmux` — автоматизированные TUI-проверки/сравнение с pi (`make tui-tmux-check`, без tmux — SKIP);
   `wine` — дымовые тесты Windows-сборки только отдельной целью `make wine-smoke` (по умолчанию не запускаются);
   `golangci-lint` — линтер (в CI обязателен).
 - Windows: кросс-сборка (`make build-windows`), дым `make wine-smoke` при

@@ -274,6 +274,12 @@
 
 - HTML-экспорт сессий и нормализация content blocks (план 0039).
 
+- TUI-паритет с pi (план 0040): pi-лейаут, word-wrap, редактор/курсор,
+  живое autocomplete `/`/`@`, скроллбар `│`/`┃`; дефекты 0004–0007.
+- TUI-тестирование (план 0041): `scripts/tui-tmux-test.py`, реестр
+  `TUI-CHECKS.tsv`, SKILL `.agents/skills/we-tui-testing`, `make
+  tui-tmux-check` в `make check`, протокол `doc/ai/qa/tui-pi-parity.md`.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

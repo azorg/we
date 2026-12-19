@@ -25,6 +25,10 @@ func Paint(text, code string, colors bool) string
 func ThemeNames() []string
     ThemeNames lists built-in and user theme names (sorted).
 
+func VisibleWidthLine(s string) int
+    VisibleWidthLine returns visible width of one line (exported wrapper used by
+    tests via markdown).
+
 
 TYPES
 

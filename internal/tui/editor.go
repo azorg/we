@@ -6,8 +6,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -236,92 +234,9 @@ func (s *session) effectiveModelRef() string {
 }
 
 func (s *session) complete() {
-	buf := string(s.editBuffer)
-	pos := s.cursor
-	if strings.HasPrefix(buf, "/") && !strings.ContainsAny(strings.TrimPrefix(buf, "/"), " \n") {
-		prefix := buf[:pos]
-		var matches []string
-		for _, c := range slashCommands {
-			if strings.HasPrefix(c, prefix) {
-				matches = append(matches, c)
-			}
-		}
-		s.applyCompletions(prefix, matches)
-		return
+	if items := s.syncCompletions(); len(items) > 0 {
+		s.acceptCompletion(items)
 	}
-	// @file completion in the current token.
-	before := buf[:pos]
-	start := strings.LastIndexAny(before, " \t\n")
-	token := before[start+1:]
-	if !strings.HasPrefix(token, "@") {
-		return
-	}
-	prefix := strings.TrimPrefix(token, "@")
-	baseDir := s.opts.WorkDir
-	if baseDir == "" {
-		baseDir = "."
-	}
-	dirPrefix := ""
-	filePrefix := prefix
-	if idx := strings.LastIndex(prefix, "/"); idx >= 0 {
-		dirPrefix = prefix[:idx+1]
-		filePrefix = prefix[idx+1:]
-	}
-	entries, err := os.ReadDir(filepath.Join(baseDir, filepath.FromSlash(dirPrefix)))
-	if err != nil {
-		return
-	}
-	var matches []string
-	for _, e := range entries {
-		name := e.Name()
-		if strings.HasPrefix(name, ".") && !strings.HasPrefix(filePrefix, ".") {
-			continue
-		}
-		if strings.HasPrefix(name, filePrefix) {
-			m := "@" + dirPrefix + name
-			if e.IsDir() {
-				m += "/"
-			}
-			matches = append(matches, m)
-		}
-	}
-	sort.Strings(matches)
-	s.applyCompletions(token, matches)
-}
-
-func (s *session) applyCompletions(prefix string, matches []string) {
-	if len(matches) == 0 {
-		return
-	}
-	if len(matches) == 1 {
-		s.replaceToken(len([]rune(prefix)), matches[0])
-		return
-	}
-	common := matches[0]
-	for _, m := range matches[1:] {
-		for !strings.HasPrefix(m, common) && len(common) > 0 {
-			common = common[:len(common)-1]
-		}
-	}
-	if len(common) > len(prefix) {
-		s.replaceToken(len([]rune(prefix)), common)
-		return
-	}
-	s.say("completions: " + strings.Join(matches, "  "))
-}
-
-func (s *session) replaceToken(prefixLen int, text string) {
-	start := s.cursor - prefixLen
-	if start < 0 {
-		start = 0
-	}
-	rs := []rune(text)
-	out := make([]rune, 0, len(s.editBuffer)+len(rs))
-	out = append(out, s.editBuffer[:start]...)
-	out = append(out, rs...)
-	out = append(out, s.editBuffer[s.cursor:]...)
-	s.editBuffer = out
-	s.cursor = start + len(rs)
 }
 
 func byteKeyName(b byte) string {
@@ -414,6 +329,31 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	if key == "ctrl+d" && len(s.editBuffer) == 0 {
 		s.exited = true
 		return
+	}
+	// Live completion menu (pi-style): Tab accepts the selected suggestion,
+	// Up/Down moves selection, Esc dismisses without clearing the editor.
+	if comps := s.syncCompletions(); len(comps) > 0 {
+		switch key {
+		case "tab":
+			s.acceptCompletion(comps)
+			return
+		case "up":
+			if s.completionIdx > 0 {
+				s.completionIdx--
+			}
+			return
+		case "down":
+			if s.completionIdx < len(comps)-1 {
+				s.completionIdx++
+			}
+			return
+		case "escape":
+			s.completionDismissed = true
+			return
+		case "enter":
+			// pi accepts the selected suggestion and submits in one step.
+			s.acceptCompletion(comps)
+		}
 	}
 	action := ""
 	if s.bindings != nil {
@@ -700,9 +640,10 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		return
 	}
-	// Left click in the editor row positions the cursor.
+	// Left click in the editor positions the cursor (pi-style editor has no
+	// prompt prefix, so column 1 maps to buffer index 0).
 	if button&3 == 0 && y == s.editorRow && x >= 1 {
-		idx := x - 3
+		idx := x - 1
 		if idx < 0 {
 			idx = 0
 		}

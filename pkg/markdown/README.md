@@ -46,7 +46,7 @@ func VisibleWidth(s string) int
 ```
 
 <a name="Wrap"></a>
-## func [Wrap](<render.go#L217-L280>)
+## func [Wrap](<render.go#L217-L236>)
 
 Wrap splits a (possibly ANSI-styled) line into display lines no wider than
 width visible runes. Long words are broken to fit the width.

@@ -190,7 +190,7 @@ func TestRawRenderShowsCursorAtEditor(t *testing.T) {
 	if strings.Contains(text, "\x1b[?25l") {
 		t.Errorf("raw render hides cursor")
 	}
-	if !strings.Contains(text, "\x1b[22;6H") {
+	if !strings.Contains(text, "\x1b[21;4H") {
 		t.Errorf("raw render does not position cursor at editor end: %q", text)
 	}
 	if !strings.Contains(text, "─") {
@@ -226,14 +226,15 @@ func TestRenderRawAdaptsToResize(t *testing.T) {
 	s.renderRawAt(f, []rune("abcd"), 120, 40)
 	large, _ := os.ReadFile(f.Name())
 	smallS, largeS := string(small), string(large)
-	// 24 rows: editor row = 23; 40 rows: editor row = 39.
-	if !strings.Contains(smallS, "\x1b[22;7H") || !strings.Contains(smallS, "\x1b[?25h") {
+	// pi-style layout: two rules around the editor; 24 rows -> editor row 21;
+	// 40 rows -> editor row 37.
+	if !strings.Contains(smallS, "\x1b[21;5H") || !strings.Contains(smallS, "\x1b[?25h") {
 		t.Errorf("80x24 render cursor missing: %q", smallS)
 	}
-	if !strings.Contains(largeS, "\x1b[38;7H") || !strings.Contains(largeS, "\x1b[?25h") {
+	if !strings.Contains(largeS, "\x1b[37;5H") || !strings.Contains(largeS, "\x1b[?25h") {
 		t.Errorf("120x40 render did not adapt cursor row: %q", largeS)
 	}
-	if strings.Count(smallS, "─") != 80 || strings.Count(largeS, "─") != 120 {
+	if strings.Count(smallS, "─") != 160 || strings.Count(largeS, "─") != 240 {
 		t.Errorf("separator width did not adapt: 80x24=%d 120x40=%d", strings.Count(smallS, "─"), strings.Count(largeS, "─"))
 	}
 }
@@ -278,8 +279,8 @@ func TestRawRenderMultilineEditor(t *testing.T) {
 	if strings.Contains(text, "⏎ ") {
 		t.Errorf("multiline still rendered with substitution symbol: %q", text)
 	}
-	// 2 editor lines -> visible 18; separator row 19; editor rows 20-21; cursor on row 21.
-	if !strings.Contains(text, "\x1b[22;8H") {
+	// 2 editor lines + 2 rules + 2 footer lines -> visible 18; cursor row 21.
+	if !strings.Contains(text, "\x1b[21;6H") {
 		t.Errorf("multiline cursor position missing: %q", text)
 	}
 }
@@ -564,6 +565,7 @@ func TestLoadResourcesProjectTrustGate(t *testing.T) {
 	}
 	writeSkill(filepath.Join(agentDir, "skills"), "global-skill", "global")
 	writeSkill(filepath.Join(ws, ".we", "skills"), "project-skill", "project")
+	writeSkill(filepath.Join(ws, ".agents", "skills"), "agent-skill", "agents")
 	if err := os.MkdirAll(filepath.Join(agentDir, "prompts"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -597,14 +599,14 @@ func TestLoadResourcesProjectTrustGate(t *testing.T) {
 	if !hasSkill(s.skills, "global-skill") || !hasPrompt(s.prompts, "globalp") {
 		t.Fatalf("global resources missing: skills=%v prompts=%v", s.skills, s.prompts)
 	}
-	if hasSkill(s.skills, "project-skill") || hasPrompt(s.prompts, "projp") {
+	if hasSkill(s.skills, "project-skill") || hasSkill(s.skills, "agent-skill") || hasPrompt(s.prompts, "projp") {
 		t.Fatalf("untrusted project resources loaded: skills=%v prompts=%v", s.skills, s.prompts)
 	}
 	if err := trust.Set(agentDir, ws, trust.Trusted); err != nil {
 		t.Fatal(err)
 	}
 	s.loadResources()
-	if !hasSkill(s.skills, "project-skill") || !hasPrompt(s.prompts, "projp") {
+	if !hasSkill(s.skills, "project-skill") || !hasSkill(s.skills, "agent-skill") || !hasPrompt(s.prompts, "projp") {
 		t.Fatalf("trusted project resources missing: skills=%v prompts=%v", s.skills, s.prompts)
 	}
 }
@@ -767,6 +769,141 @@ func TestRawRenderStreamingPreview(t *testing.T) {
 	}
 	if !strings.Contains(text, "Hello stream") {
 		t.Errorf("text streaming preview missing: %q", text)
+	}
+}
+
+func TestPiLayoutScrollbarAndRows(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+	}
+	for i := 0; i < 40; i++ {
+		s.say("transcript line " + strings.Repeat("word ", 12) + "end")
+	}
+	s.cursor = 5
+	s.renderRawAt(f, []rune("hello"), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if strings.HasSuffix(text, "\r\n") || strings.HasSuffix(text, "\n") {
+		t.Errorf("render must not end with newline (would scroll terminal): %q", text[len(text)-10:])
+	}
+	if !strings.Contains(text, "┃") || !strings.Contains(text, "│") {
+		t.Errorf("scrollbar missing when transcript overflows: %q", text)
+	}
+	// Scroll up and ensure thumb moves / footer reports scroll offset.
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.scroll = 20
+	s.cursor = 5
+	s.renderRawAt(f, []rune("hello"), 80, 24)
+	data2, _ := os.ReadFile(f.Name())
+	text2 := string(data2)
+	if !strings.Contains(text, "┃") || text2 == text {
+		t.Errorf("scroll should move the scrollbar thumb")
+	}
+	// Cursor row must point at the editor line (pi layout: visible transcript
+	// rows, top rule, editor row, bottom rule, footer 2 rows).
+	rows := strings.Split(text2[:strings.LastIndex(text2, "\x1b[")], "\r\n")
+	if len(rows) > 24 {
+		t.Errorf("rendered %d rows > 24", len(rows))
+	}
+	if !strings.Contains(text2, "\x1b[21;6H\x1b[?25h") {
+		t.Errorf("editor cursor position wrong at 80x24: %q", text2[len(text2)-60:])
+	}
+	// When everything fits, no scrollbar.
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.transcript = []string{"short"}
+	s.scroll = 0
+	s.renderRawAt(f, nil, 80, 24)
+	data3, _ := os.ReadFile(f.Name())
+	text3 := string(data3)
+	if strings.ContainsAny(text3, "┃│") {
+		t.Errorf("scrollbar shown when content fits: %q", text3)
+	}
+}
+
+func TestEditorSoftWrapCursor(t *testing.T) {
+	long := strings.Repeat("x", 100)
+	lines, row, col := wrapEditorInput([]rune(long), len(long), 80)
+	if len(lines) != 2 || row != 1 || col != 20 {
+		t.Fatalf("wrapEditorInput = %#v row=%d col=%d", lines, row, col)
+	}
+	lines, row, col = wrapEditorInput([]rune("line1\nline2"), len([]rune("line1\nline2")), 80)
+	if len(lines) != 2 || row != 1 || col != 5 {
+		t.Fatalf("multiline wrapEditorInput = %#v row=%d col=%d", lines, row, col)
+	}
+	lines, row, col = wrapEditorInput([]rune("abc"), 1, 80)
+	if len(lines) != 1 || row != 0 || col != 1 {
+		t.Fatalf("cursor move wrapEditorInput = %#v row=%d col=%d", lines, row, col)
+	}
+}
+
+func TestCompletionSuggestionsAndAccept(t *testing.T) {
+	ws := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ws, "alpha.txt"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := &session{opts: Options{WorkDir: ws}, editBuffer: []rune("/thi"), cursor: 4}
+	items := s.syncCompletions()
+	if len(items) == 0 || items[0].Value != "/thinking" {
+		t.Fatalf("slash completions = %+v", items)
+	}
+	if !s.acceptCompletion(items) || string(s.editBuffer) != "/thinking " || s.cursor != len([]rune("/thinking ")) {
+		t.Fatalf("accept = %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+	s.editBuffer = []rune("@al")
+	s.cursor = 3
+	items = s.syncCompletions()
+	if len(items) != 1 || items[0].Value != "@alpha.txt" {
+		t.Fatalf("file completions = %+v", items)
+	}
+	s.completionIdx = 0
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if string(s.editBuffer) != "@alpha.txt " {
+		t.Fatalf("tab accept = %q", string(s.editBuffer))
+	}
+	// Multiple matches: Down selects next, Esc dismisses without clearing.
+	s.editBuffer = []rune("/t")
+	s.cursor = 2
+	items = s.syncCompletions()
+	if len(items) < 2 {
+		t.Fatalf("expected multiple /t matches, got %+v", items)
+	}
+	first := items[0].Value
+	s.handleKeyName(context.Background(), "down", 0, nil)
+	if s.completionIdx != 1 || items[1].Value == first {
+		t.Fatalf("down selection idx=%d", s.completionIdx)
+	}
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if string(s.editBuffer) != "/t" || !s.completionDismissed {
+		t.Fatalf("escape should dismiss menu only: buf=%q dismissed=%v", string(s.editBuffer), s.completionDismissed)
+	}
+}
+
+func TestCompletionCounterLine(t *testing.T) {
+	s := &session{opts: Options{WorkDir: t.TempDir()}, editBuffer: []rune("/"), cursor: 1}
+	items := s.syncCompletions()
+	if len(items) <= 5 {
+		t.Fatalf("expected >5 slash commands, got %d", len(items))
+	}
+	lines := s.completionDisplayLines(items, 80)
+	if len(lines) != 6 || !strings.HasPrefix(lines[5], "(1/") {
+		t.Errorf("completion lines = %q", lines)
 	}
 }
 

@@ -9,7 +9,7 @@
 [ ] WE-0004  Версия 0.0.1: первая рабочая сборка, пригодная для эксплуатации; затем self-hosting (we разрабатывает we, D-05)
 [ ] WE-0005  Вторичная миссия (D-06): по итогам этапов возвращать уроки/шаблоны/гейты we в ai-rnd отдельными изменениями/отчётами
 [ ] WE-0006  Реализовать заявленные REQ-UX-001/AC-UX-001 и проверить в приёмке (D-09)
-[~] WE-0007  Первый вертикальный срез TUI по SPEC-T (нескромное повторение pi), D-16; сделано: raw/line TUI, /permissions /mode /full-access /redaction, keybindings/mouse, модели/сессии, markdown/diff, очереди steering/follow-up, /search (планы 0006/0012/0013/0016); осталось: визуальный tree/поиск/оверлеи, streaming, PTY-снимки
+[~] WE-0007  Первый вертикальный срез TUI по SPEC-T (нескромное повторение pi), D-16; сделано: raw/line TUI, /permissions /mode /full-access /redaction, keybindings/mouse, модели/сессии, markdown/diff, очереди steering/follow-up, /search (планы 0006/0012/0013/0016); сделано: pi-лейаут/курсор/autocomplete/скроллбар, streaming, PTY+tmux-харнесс и SKILL we-tui-testing; осталось: визуальный tree/оверлеи, regular mode, golden-снимки
 
 [~] WE-0010  Ограничение прав агента, guardrails (workspace/sudo/деструктивные/сеть/env), default chat, подтверждения once/session/project, единый `we permissions`, `--full-access/--yolo`; сделано: guard/perm/core/CLI (план 0004); осталось: Seatbelt/Windows sandbox, managed policy, receipts
 [~] WE-0011  Маскирование/демаскирование чувствительных данных перед LLM по умолчанию (секреты/PII/абсолютные пути/теги); сделано: `internal/redact` + core/config + CLI `we redaction` + TUI `/redaction` (планы 0005/0006); осталось: `/preview-request`, потоковый декодинг, шифрованный vault

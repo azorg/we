@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check parity tui-pty-check
+        confdocs confdocs-check parity tui-pty-check tui-tmux-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check parity go-check idea-check tui-pty-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check parity go-check idea-check tui-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -101,6 +101,9 @@ wine-smoke: ## run Windows CLI smoke under Wine (optional special target; SKIP w
 
 tui-pty-check: build ## TUI PTY smoke test (start/help/hotkeys/model/redaction/resize/quit)
 	@$(PY) scripts/tui-pty-test.py --bin bin/$(PROJECT)
+
+tui-tmux-check: build ## TUI tmux checks (80x24 layout/wrap/cursor/autocomplete/scrollbar/pi parity)
+	@$(PY) scripts/tui-tmux-test.py --bin bin/$(PROJECT) --out build/tui-tmux
 
 build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 	@mkdir -p bin

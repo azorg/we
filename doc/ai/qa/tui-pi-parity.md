@@ -1,0 +1,44 @@
+# Протокол TUI-паритета и tmux-проверки `we` ↔ pi
+
+| Поле | Значение |
+|---|---|
+| Файл | `doc/ai/qa/tui-pi-parity.md` |
+| Дата | 2026-12-19 |
+| Ревизия | `01a0257` + текущий этап (D-42, REQ-TUI-007/008, REQ-TEST-009) |
+| Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
+| pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
+| we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
+| Команда | `make tui-tmux-check` / `python3 scripts/tui-tmux-test.py --bin bin/we --compare-pi --out build/tui-tmux` |
+
+## Реестр и результаты
+
+Источник: `doc/ai/qa/TUI-CHECKS.tsv`; машинный отчёт:
+`build/tui-tmux/report.json` (в git не входит), захваты `*.txt`/`*.ansi`.
+
+| ID | Проверка | Результат |
+|---|---|---|
+| UI-001 | Старт 80x24: 24 строки, линейки 20/22, редактор 21, футер 23–24, курсор (0,20), версия видна | PASS |
+| UI-002 | `/help`: ширина <=80, команды/поля не разорваны, скроллбар есть | PASS |
+| UI-003 | Редактор: Ctrl+J, 100 символов → 2 строки, курсор (20, вторая строка) | PASS |
+| UI-004 | Slash autocomplete: `/th` живой список, Down/Up, Tab → `/thinking `, Esc закрывает без очистки | PASS |
+| UI-005 | `@al` → `@alpha.txt`, `@sub` → `@subdir/` (без пробела) | PASS |
+| UI-006 | `/redaction status`, `/thinking low`, `/mode ask`, `/model` Esc, `/hotkeys` | PASS |
+| UI-007 | Скроллбар `│`/`┃` при переполнении, PageUp/PageDown двигают бегунок, скрыт без переполнения | PASS |
+| UI-008 | Resize 80x24 → 100x30 → 80x24: линейки/футер/курсор | PASS |
+| UI-009 | Сравнение с pi: геометрия, `/think` autocomplete + Tab, multiline cursor, scrollbar | PASS |
+| UI-010 | ANSI SGR присутствует, plain читаем | PASS |
+
+## Зафиксированные различия (осознанные / остатки)
+
+- Набор команд `we` шире pi (доп. `/theme`, `/wizard`, `/trust`, `/permissions`,
+  `/redaction`, `/full-access` и др.); стартовый текст/версия — бренд `we`;
+  это допустимое отличие, лейаут/взаимодействие сверены.
+- Индикатор `↓ Jump to latest message` и точная типографика стартового
+  баннера pi не входят в минимум (`OPEN-07/08`).
+- `--tui-mode regular`, проверки очередей/стриминга через mock-LLM в tmux —
+  следующие расширения харнесса (в `TUI-CHECKS.tsv` не заявлены как auto).
+
+## Журнал
+
+- 2026-12-19: харнесс и SKILL добавлены; 10/10 PASS на tmux 80x24 с pi
+  1.10.0; исправлены дефекты 0004–0007; SPEC/решение D-42 обновлены.

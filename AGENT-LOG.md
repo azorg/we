@@ -4,6 +4,24 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- TUI-паритет с pi и методика тестирования (WE-0044/0045, планы
+  0040/0041, `D-42`): `pkg/markdown.Wrap` — ANSI-aware word-wrap по
+  пробелам; TUI переведён на pi-лейаут (outputPad 1, две линейки `─`
+  вокруг редактора без `> `, 2-строчный футер, мягкий перенос редактора
+  и визуальный курсор, устранена прокрутка кадра из-за последнего CRLF),
+  добавлены живое автодополнение `/`/`@` (список до 5 + `(i/N)`,
+  Tab/Up/Down/Esc/Enter, пробел после команд/файлов), полоса прокрутки
+  транскрипта `│`/`┃` с бегунком, `.agents/skills` discovery (проект —
+  после trust); SKILL `.agents/skills/we-tui-testing/SKILL.md`,
+  tmux-харнесс `scripts/tui-tmux-test.py` + реестр
+  `doc/ai/qa/TUI-CHECKS.tsv` (дрейф-гейт) + сравнение с pi 1.10.0 в
+  80x24; `make tui-tmux-check` в `make check`; дефекты 0004–0007;
+  SPEC `REQ-TUI-007/008`, `REQ-TEST-009`, `AC-TUI-01/02/03`, протокол
+  `doc/ai/qa/tui-pi-parity.md`; 10/10 PASS, `make check` PASS; коммит в
+  `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - HTML-экспорт сессий (WE-0043, план 0039): `session.ExportHTML`
   (экранирование, self-contained CSS), `--format jsonl|html` и авто по
   `.html` в CLI и TUI, нормализация content blocks при загрузке сессии;

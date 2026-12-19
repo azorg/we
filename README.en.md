@@ -51,6 +51,7 @@ mission is to feed generalized lessons and improvements back into
 - **python3** — auxiliary checks and document generation;
 - optional: `pandoc`/`libreoffice`/`weasyprint` — release PDF/ODT;
   `bwrap` (bubblewrap) — Linux shell-command OS sandbox;
+  `tmux` — automated TUI checks/pi parity (`make tui-tmux-check`, SKIP without tmux);
   `wine` — Windows build smoke tests only via explicit target `make wine-smoke` (not run by default);
   `golangci-lint` — linter (required in CI).
 - Windows: cross-build (`make build-windows`), smoke `make wine-smoke` when

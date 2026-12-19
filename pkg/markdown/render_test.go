@@ -54,6 +54,31 @@ func TestWrapLongLines(t *testing.T) {
 	if got := strings.Join(Wrap("short", 10), ""); got != "short" {
 		t.Errorf("short wrap = %q", got)
 	}
+	// Word-aware wrap: break at spaces before splitting words.
+	got := Wrap("Press Ctrl+J to insert a new line.", 16)
+	for _, l := range got {
+		if VisibleWidth(l) > 16 {
+			t.Errorf("word wrap line too wide: %q", l)
+		}
+	}
+	if strings.Join(got, " ") != "Press Ctrl+J to insert a new line." {
+		t.Errorf("word wrap lost text: %q", got)
+	}
+	if len(got) < 2 || strings.Contains(got[0], "ne") && strings.HasSuffix(got[0], "li") {
+		t.Errorf("word wrap split word unexpectedly: %q", got)
+	}
+	// Footer fields should not split key:value mid-token when a boundary exists.
+	footer := Wrap("dir:/home/user/work/we  git:develop  model:opencode-go/deepseek-v4.1-flash  mode:chat  think:off", 80)
+	for _, l := range footer {
+		if strings.HasSuffix(l, "mod") || strings.HasSuffix(l, "thi") {
+			t.Errorf("field split mid-token: %q", footer)
+		}
+	}
+	// Very long word still hard-breaks within width.
+	long := Wrap(strings.Repeat("x", 20), 6)
+	if len(long) != 4 || long[0] != "xxxxxx" || long[3] != "xx" {
+		t.Errorf("long word wrap = %q", long)
+	}
 }
 
 // EOF: "render_test.go"
