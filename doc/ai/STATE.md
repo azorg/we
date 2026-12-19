@@ -28,9 +28,14 @@
     альтернативы, ограничения, риски, история, карта `idea:spec-map`.
 - Заведены `README.md` (RU), `README.en.md` (EN), `Makefile`,
   `scripts/check-scaffold.sh`, `TODO.md`, `PLAN.md`, `AGENT-LOG.md`.
+- Версия продукта — `0.0.1` из `VERSION.txt`; IDEA.md/IDEA.pdf/SPEC
+  используют версию `we`, а не `ai-rnd` (`tools/build_idea_pdf.py` берёт её
+  из `VERSION.txt`; проверка в `scripts/check-scaffold.sh`).
 - Решения владельца: `D-01` имя/команда `we` / We Extend; `D-02` Go,
   static `CGO_ENABLED=0`, stdlib-first; `D-03` YAML/JSON + TUI-мастер;
-  `D-04` расширения Go/Lua/Python + prompt/MCP/skill, документация RU/EN.
+  `D-04` расширения Go/Lua/Python + prompt/MCP/skill, документация RU/EN;
+  `D-05` единая версия `0.0.1` до первой пригодной к эксплуатации
+  сборки, затем self-hosting (разработка ведётся самим `we`).
 
 ## Проверки
 
@@ -51,10 +56,13 @@ make idea-pdf   # IDEA.pdf с IDEA-SHA256
    CLI/команды/паритет с pi/opencode, конфигурация+мастер, провайдеры
    облако/локально, расширения prompt/MCP/skill/Go/Lua/Python, сессии,
    субагенты/оркестрация, RU/EN-документация, безопасность, сборка.
+   Версия SPEC — `0.0.1` (как `VERSION.txt`/IDEA).
 2. Приложения SPEC (A–U) по мере необходимости; первый вертикальный срез.
 3. Матрица паритета с pi/opencode и дифференциальный гейт.
 4. Пилот «расширение с одного промпта» (RU/EN, Go/Lua/Python/prompt/MCP).
-5. Решить открытые вопросы §7 IDEA (протокол Go/Python-расширений,
+5. Довести `0.0.1` до первой рабочей сборки, пригодной для эксплуатации;
+   после неё — self-hosting: разработка `we` ведётся самим `we` (`D-05`).
+6. Решить открытые вопросы §7 IDEA (протокол Go/Python-расширений,
    SQLite в MVP, перечень провайдеров MVP, объём TUI, права расширений).
 
 ## Остатки/диспозиция

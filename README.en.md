@@ -15,9 +15,11 @@ parity, and RU/EN documentation.
 
 ## Stage
 
-Scaffold and IDEA (0.0.1). The normative SPEC and Go code are the next steps;
-until then `make check` validates the scaffold, links and the IDEA.pdf
-fingerprint.
+Scaffold and IDEA version `0.0.1` (product version `we` from `VERSION.txt`,
+not `ai-rnd`). Version `0.0.1` stays until the first working build suitable
+for operation; after that `we` is developed using `we` itself (self-hosting).
+The normative SPEC and Go code are the next steps; until then `make check`
+validates the scaffold, links, version and the IDEA.pdf fingerprint.
 
 ## Commands
 

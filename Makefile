@@ -77,9 +77,8 @@ build: ## сборка bin/we (CGO_ENABLED=0, версия+хеш в ldflags)
 		-o bin/$(PROJECT) ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT) | awk '{print ">>> bin/$(PROJECT):", $$5}'
 
-idea-pdf: ## IDEA.md -> IDEA.pdf (производный артефакт с отпечатком)
-	@$(PY) "$(AI_RND)/tools/build_features.py" --profile idea \
-		--src $(CURDIR)/IDEA.md --out $(CURDIR)/IDEA.pdf
+idea-pdf: ## IDEA.md -> IDEA.pdf (версия из VERSION.txt, отпечаток IDEA-SHA256)
+	@$(PY) tools/build_idea_pdf.py --profile idea
 
 idea-check: ## IDEA↔SPEC (после появления doc/SPEC/SPEC.md)
 	@if [ -f doc/SPEC/SPEC.md ]; then \

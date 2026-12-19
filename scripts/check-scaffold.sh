@@ -30,11 +30,35 @@ required=(
   doc/ai/STATE.md
   doc/ai/quality/DECISIONS.md
   pkg/EXTERNAL.md
+  tools/build_idea_pdf.py
 )
 
 for rel in "${required[@]}"; do
   [ -s "$ROOT/$rel" ] || err "missing or empty: $rel"
 done
+
+# Версия: IDEA.md, doc/SPEC/README.md и doc/SPEC/SPEC*.md (если есть)
+# должны совпадать с VERSION.txt (версия продукта we, не ai-rnd).
+if [ -s "$ROOT/VERSION.txt" ]; then
+  project_ver=$(tr -d '[:space:]' < "$ROOT/VERSION.txt")
+  check_version_file() {
+    local rel=$1
+    [ -f "$ROOT/$rel" ] || return 0
+    local got
+    got=$(grep -m1 -E '^\|[[:space:]]*Версия( продукта)?[[:space:]]*\|' "$ROOT/$rel" \
+      | awk -F'|' '{gsub(/^[[:space:]]+|[[:space:]]+$/, "", $3); print $3}' \
+      | grep -oE '^[0-9]+\.[0-9]+\.[0-9]+' || true)
+    if [ "$got" != "$project_ver" ]; then
+      err "$rel version '${got:-missing}' != VERSION.txt '$project_ver'"
+    fi
+  }
+  check_version_file "IDEA.md"
+  check_version_file "doc/SPEC/README.md"
+  for spec in "$ROOT"/doc/SPEC/SPEC*.md; do
+    [ -f "$spec" ] || continue
+    check_version_file "doc/SPEC/$(basename "$spec")"
+  done
+fi
 
 # IDEA.pdf должен нести отпечаток SHA-256 исходного IDEA.md.
 if [ -s "$ROOT/IDEA.md" ] && [ -s "$ROOT/IDEA.pdf" ]; then

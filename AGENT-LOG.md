@@ -4,6 +4,20 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Версия IDEA/PDF исправлена на `0.0.1` продукта `we` (`D-05`):
+  локальный `tools/build_idea_pdf.py` берёт версию из `VERSION.txt` и
+  сверяет поле `Версия` в `IDEA.md`; `scripts/check-scaffold.sh` проверяет
+  `IDEA.md`, `doc/SPEC/README.md` и `doc/SPEC/SPEC*.md` против
+  `VERSION.txt`; PDF пересобран (kicker `WE EXTEND (WE) · IDEA · 0.0.1`,
+  версия `0.0.1`, без версии ai-rnd).
+- Зафиксирован рубеж `0.0.1`: версия не меняется до первой рабочей
+  сборки, пригодной для эксплуатации; после — self-hosting (разработка
+  `we` ведётся самим `we`). Обновлены `IDEA.md`, `AGENTS.md`,
+  `doc/SPEC/README.md`, `doc/ai/STATE.md`, `doc/ai/quality/DECISIONS.md`
+  (`D-05`), `PLAN.md`, `TODO.md`, `README.md`, `README.en.md`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Создан публичный репозиторий `~/work/we` (каркас ai-rnd, сценарий C):
   `AGENTS.md`, `CODING-STANDARD.md` (адаптирован: комментарии/go doc —
   English, пользовательская документация RU+EN), `IDEA.md`, `IDEA.pdf`,
