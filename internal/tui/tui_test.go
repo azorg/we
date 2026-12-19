@@ -18,6 +18,8 @@ import (
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
+	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/trust"
 )
 
 func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
@@ -543,6 +545,67 @@ func TestRawRenderPickerDoesNotChangeEditorCursor(t *testing.T) {
 	s.insertText("x")
 	if string(s.editBuffer) != "x" || s.cursor != 1 {
 		t.Fatalf("insertText with bad cursor = %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+}
+
+func TestLoadResourcesProjectTrustGate(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	writeSkill := func(root, name, desc string) {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		content := "---\nname: " + name + "\ndescription: " + desc + "\n---\n\nbody " + name + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSkill(filepath.Join(agentDir, "skills"), "global-skill", "global")
+	writeSkill(filepath.Join(ws, ".we", "skills"), "project-skill", "project")
+	if err := os.MkdirAll(filepath.Join(agentDir, "prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(ws, ".we", "prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentDir, "prompts", "globalp.md"), []byte("global prompt\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, ".we", "prompts", "projp.md"), []byte("project prompt\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hasSkill := func(skills []ext.Skill, name string) bool {
+		for _, sk := range skills {
+			if sk.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	hasPrompt := func(prompts []ext.Prompt, name string) bool {
+		for _, pr := range prompts {
+			if pr.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	s := &session{opts: Options{WorkDir: ws}}
+	s.loadResources()
+	if !hasSkill(s.skills, "global-skill") || !hasPrompt(s.prompts, "globalp") {
+		t.Fatalf("global resources missing: skills=%v prompts=%v", s.skills, s.prompts)
+	}
+	if hasSkill(s.skills, "project-skill") || hasPrompt(s.prompts, "projp") {
+		t.Fatalf("untrusted project resources loaded: skills=%v prompts=%v", s.skills, s.prompts)
+	}
+	if err := trust.Set(agentDir, ws, trust.Trusted); err != nil {
+		t.Fatal(err)
+	}
+	s.loadResources()
+	if !hasSkill(s.skills, "project-skill") || !hasPrompt(s.prompts, "projp") {
+		t.Fatalf("trusted project resources missing: skills=%v prompts=%v", s.skills, s.prompts)
 	}
 }
 

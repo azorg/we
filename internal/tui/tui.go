@@ -20,6 +20,7 @@ import (
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
 )
 
@@ -526,16 +527,22 @@ func (s *session) loadResources() {
 	if ws == "" {
 		ws = "."
 	}
-	s.skills = ext.LoadSkills(
+	skillRoots := []string{
 		filepath.Join(agentDir, "skills"),
 		filepath.Join(agentDir, "ext"),
-		filepath.Join(ws, ".we", "skills"),
-		filepath.Join(ws, ".we", "ext"),
-	)
-	s.prompts = ext.LoadPrompts(
-		filepath.Join(agentDir, "prompts"),
-		filepath.Join(ws, ".we", "prompts"),
-	)
+	}
+	promptRoots := []string{filepath.Join(agentDir, "prompts")}
+	// Project resources are only discovered after an explicit trusted decision
+	// (REQ-SEC-021): untrusted repositories must not inject prompts or skills.
+	if decision, err := trust.Get(agentDir, ws); err == nil && decision == trust.Trusted {
+		skillRoots = append(skillRoots,
+			filepath.Join(ws, ".we", "skills"),
+			filepath.Join(ws, ".we", "ext"),
+		)
+		promptRoots = append(promptRoots, filepath.Join(ws, ".we", "prompts"))
+	}
+	s.skills = ext.LoadSkills(skillRoots...)
+	s.prompts = ext.LoadPrompts(promptRoots...)
 }
 
 func (s *session) expandCustomCommand(line string) (string, bool) {

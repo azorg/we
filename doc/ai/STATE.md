@@ -249,6 +249,8 @@
   `run`/TUI, trust-гейт проектного `mcp.yaml`, `--no-mcp`; HTTP/OAuth/
   deferred — далее.
 
+- Trust-гейт проектных skills/prompts в TUI (план 0031).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

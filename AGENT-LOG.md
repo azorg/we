@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Trust-гейт проектных ресурсов TUI (WE-0035, план 0031): проектные
+  `.we/skills|ext|prompts` загружаются только при `trust=trusted`,
+  глобальные — всегда; `/trust allow` + `/reload` включает; тест
+  `TestLoadResourcesProjectTrustGate`; `make check` PASS; коммит в
+  `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - MCP-инструменты в ядре (WE-0034, план 0030): `registerMCPTools` запускает
   stdio/direct серверы и регистрирует `mcp__<server>__<tool>`, проектный
   `.we/mcp.yaml` только при trust=trusted, `we run`/`we tui --no-mcp`,
