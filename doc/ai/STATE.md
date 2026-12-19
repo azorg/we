@@ -170,6 +170,11 @@
   дистрибутив, без списков в доках); Windows — `build-windows` + Wine
   smoke (SKIP без wine); macOS — планы; README: ПО для сборки.
 
+- Исправлены и оформлены дефекты TUI: `0001` скрытый курсор
+  (`29f9d44`), `0002` отсутствие перерисовки при resize/SIGWINCH
+  (`67adde1`); регресс-тесты `TestRawRenderShowsCursorAtEditor`,
+  `TestRenderRawAdaptsToResize` PASS.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):
