@@ -769,6 +769,18 @@ ASCII-баннер, версию `we <BuildInfo>` и краткую справк
 (`startupWelcomeLines`), `TestStartupWelcomeBanner`, golden
 `startup-80x24` (`we 0.0.1`), `UI-001`/`UI-019`.
 
+`D-54` ПРИНЯТО 2026-12-19 (указание Автора по эксплуатационной документации).
+Руководство администратора для пользовательской программы излишне;
+introduction и отдельный справочник/`reference` также не выпускаются.
+Эксплуатационная документация = руководство по эксплуатации (`manual`) RU/EN
+(`doc/manual/guide.ru.md`, `guide.en.md`), в котором справочник по командам
+и опциям является приложением A. Манифест `doc/release/release-docs.tsv`
+содержит `manual`/`manual.en`; устаревшие `01-introduction.md`,
+`02-user-guide.md`, `03-admin-guide.md`, `04-reference.md` помечены
+DEPRECATED и сохранены для истории (не удаляются). Последствия:
+`REQ-DOC-001`, `SPEC-N`/`SPEC-M`/`SPEC-Q` (`AC-DOC-01`), `README*`,
+`doc/manual/README.md`, `dist/docs` (`make docs`).
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

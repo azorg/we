@@ -1,4 +1,4 @@
-# We Extend (`we`) 0.0.1 User Guide
+# We Extend (`we`) 0.0.1 Operating Manual
 
 ## Installation
 
@@ -225,3 +225,53 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/sessions/` — JSONL sessions;
 - `.we/config.yaml`, `.we/permissions.yaml` — project files (after trust,
   narrowing only).
+
+## Appendix A. Command and option reference
+
+Quick reference. Full descriptions: `we --help`, `we help <command>`,
+`we <command> -h`/`--help`, and the man pages `doc/man/we.1` / `doc/man/we.ru.1`.
+
+### Commands
+
+| Command | Purpose |
+|---|---|
+| `we [options] [--] [@files...] [prompt...]` | default task (same as `we run`) |
+| `we run [options] <prompt...>` | one tool-using agent run; `-p` — print mode |
+| `we tui` | interactive TUI (`fullscreen`/`regular`) |
+| `we version` | version, git hash and build time |
+| `we models [--json]` | list/search configured models |
+| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
+| `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
+| `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
+| `we redaction ...` | `status/preview TEXT/on/off` |
+| `we trust ...` | `status/allow/deny/reset/list` |
+| `we session ...` | `list/show/export/import/delete/fork/rename` |
+| `we mcp ...` | `list/add/remove/enable/disable/expose/probe/login/logout` |
+| `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
+| `we doctor` | diagnose configuration, providers, permissions and paths |
+| `we help [command]` | full help |
+
+### Main options
+
+| Option | Purpose |
+|---|---|
+| `-h`, `--h` | short option list (flag style) |
+| `-help`, `--help`, `help` | full English help: description, env, flags, examples |
+| `-v`, `--version`, `-version`, `version` | version, git hash and build time |
+| `-p`, `--print` | print mode for one prompt |
+| `--mode text|json|rpc` | `we run` output mode (JSONL for `json`/`rpc`) |
+| `--provider`, `--model` | provider and model (`provider/model[:thinking]`) |
+| `-c`, `--continue`, `--session`, `--no-session` | sessions (continue/select/do not save) |
+| `--approve`, `--no-approve` | one-run project trust/deny |
+| `--auto`, `--full-access`, `--yolo` | full tool access (with warning) |
+| `--tools`, `--exclude-tools`/`-xt`, `--no-tools`/`-nt` | tool allowlist/exclusions/disable |
+| `--no-context-files` | do not read `AGENTS.md`/`CLAUDE.md` |
+| `--system-prompt`, `--append-system-prompt` | system prompt (text/file) |
+| `--list-models [text]` | list models matching text and exit |
+| `--agent-dir DIR` | state/configuration directory before a command |
+| `-genconf`, `-genconf-yaml`, `-genconf-json`, `-mkconf`, `-updateconf`, `-backup`, `-no-comments`, `-showconf`, `-reset` | generate/update/show/reset configuration |
+| `WE_AGENT_DIR` | agent directory (default `~/.we`) |
+| `WE_PROVIDER`, `WE_MODEL`, `WE_BASE_URL` | provider/model/base URL overrides |
+| `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | permission mode and run limits |
+| `WE_SESSION_DIR`, `WE_LOG_LEVEL` | session directory and logger level |
+| `OPENCODE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | provider keys (or `~/.we/auth.yaml`, 0600) |

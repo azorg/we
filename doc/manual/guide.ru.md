@@ -1,4 +1,4 @@
-# Руководство пользователя We Extend (`we`) 0.0.1
+# Руководство по эксплуатации We Extend (`we`) 0.0.1
 
 ## Установка
 
@@ -242,3 +242,53 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/sessions/` — сессии JSONL;
 - `.we/config.yaml`, `.we/permissions.yaml` — проектные (после trust,
   только сужение прав).
+
+## Приложение A. Справочник по командам и опциям
+
+Краткий справочник. Полные описания — `we --help`, `we help <команда>`,
+`we <команда> -h`/`--help` и man-страницы `doc/man/we.ru.1` / `doc/man/we.1`.
+
+### Команды
+
+| Команда | Назначение |
+|---|---|
+| `we [опции] [--] [@files...] [prompt...]` | задача по умолчанию (то же, что `we run`) |
+| `we run [опции] <prompt...>` | один запуск агента с инструментами; `-p` — печатный режим |
+| `we tui` | интерактивный TUI (`fullscreen`/`regular`) |
+| `we version` | версия, git-хеш и время сборки |
+| `we models [--json]` | список/поиск настроенных моделей |
+| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
+| `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
+| `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
+| `we redaction ...` | `status/preview TEXT/on/off` |
+| `we trust ...` | `status/allow/deny/reset/list` |
+| `we session ...` | `list/show/export/import/delete/fork/rename` |
+| `we mcp ...` | `list/add/remove/enable/disable/expose/probe/login/logout` |
+| `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
+| `we doctor` | диагностика конфигурации, провайдеров, прав и путей |
+| `we help [команда]` | полная справка |
+
+### Основные опции
+
+| Опция | Назначение |
+|---|---|
+| `-h`, `--h` | краткий список опций (flag-стиль) |
+| `-help`, `--help`, `help` | полная английская справка: описание, env, флаги, примеры |
+| `-v`, `--version`, `-version`, `version` | версия, git-хеш и время сборки |
+| `-p`, `--print` | печатный режим одного промпта |
+| `--mode text|json|rpc` | формат вывода `we run` (JSONL для `json`/`rpc`) |
+| `--provider`, `--model` | провайдер и модель (`provider/model[:thinking]`) |
+| `-c`, `--continue`, `--session`, `--no-session` | сессии (продолжить/выбрать/не сохранять) |
+| `--approve`, `--no-approve` | доверие проектным ресурсам на запуск (разово) |
+| `--auto`, `--full-access`, `--yolo` | полный доступ к инструментам (с предупреждением) |
+| `--tools`, `--exclude-tools`/`-xt`, `--no-tools`/`-nt` | allowlist/исключения/отключение инструментов |
+| `--no-context-files` | не читать `AGENTS.md`/`CLAUDE.md` |
+| `--system-prompt`, `--append-system-prompt` | системный промпт (текст/файл) |
+| `--list-models [текст]` | список моделей с фильтром и выход |
+| `--agent-dir DIR` | каталог состояния/конфигурации до команды |
+| `-genconf`, `-genconf-yaml`, `-genconf-json`, `-mkconf`, `-updateconf`, `-backup`, `-no-comments`, `-showconf`, `-reset` | генерация/обновление/просмотр/сброс конфигурации |
+| `WE_AGENT_DIR` | каталог агента (по умолчанию `~/.we`) |
+| `WE_PROVIDER`, `WE_MODEL`, `WE_BASE_URL` | переопределение провайдера/модели/URL |
+| `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | режим прав и лимиты запуска |
+| `WE_SESSION_DIR`, `WE_LOG_LEVEL` | каталог сессий и уровень логов |
+| `OPENCODE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | ключи провайдеров (или `~/.we/auth.yaml`, 0600) |

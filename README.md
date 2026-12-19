@@ -9,7 +9,7 @@
 - Возможности: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Замысел: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
 - Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
-- Руководство: [`doc/manual/guide.ru.md`](doc/manual/guide.ru.md)
+- Руководство по эксплуатации: [`doc/manual/guide.ru.md`](doc/manual/guide.ru.md)
 - Man-страницы: [`doc/man/we.ru.1`](doc/man/we.ru.1), [`doc/man/we.1`](doc/man/we.1)
 - Состояние: [`doc/ai/STATE.md`](doc/ai/STATE.md)
 - Правила агента: [`AGENTS.md`](AGENTS.md)

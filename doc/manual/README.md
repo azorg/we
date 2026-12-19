@@ -1,4 +1,4 @@
-# Руководства пользователя / User guides
+# Руководство по эксплуатации / Operating manual
 
 - Русский: [`guide.ru.md`](guide.ru.md)
 - English: [`guide.en.md`](guide.en.md)
