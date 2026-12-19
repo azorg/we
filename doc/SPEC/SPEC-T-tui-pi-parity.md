@@ -259,8 +259,9 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
   (пробел в редакторе).
 - fullscreen-транскрипт (`tui.altScreen.*`): `PageUp/Down` (перекрытие
   4 строки), `halfPageUp/Down`, `lineUp/Down` (по умолчанию без клавиш),
-  `Ctrl+Shift+Up/Down`/`Ctrl+Up/Down` (предыдущий/следующий prompt по
-  OSC 133), `Ctrl+Shift+F`/`Ctrl+F` (поиск), `Enter`/`Ctrl+G` (следующее
+  `Ctrl+Shift+Up/Down` (предыдущий/следующий prompt по OSC 133, план),
+  `Ctrl+Up/Down` — плавная прокрутка на шаг `scroll-lines` (1..3, умолч. 3;
+  тот же шаг, что у колеса мыши), `Ctrl+Shift+F`/`Ctrl+F` (поиск), `Enter`/`Ctrl+G` (следующее
   совпадение), `Shift+Enter`/`Ctrl+Shift+G` (предыдущее), `Esc` (закрыть
   поиск), `Ctrl+Home`/`Ctrl+End` (верх/низ); при открытом оверлее/
   списке прокрутка/выбор идут в него (поиск продолжает работать).
@@ -499,7 +500,7 @@ blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
 `defaultTools`, `sessionDir`, `compaction.*`, `branchSummary.*`, `theme`,
 `quietStartup` (`false`/`true`/`"header"`), `tuiMode` (`fullscreen`/
 `regular`), `fullscreenExitOutput` (`transcript`/`resume-hint`),
-`fullscreenScrollbar` (`auto`/`always`/`hidden`), `fullscreenCopyOnSelect`,
+`fullscreenScrollbar` (`auto`/`always`/`hidden`), `scroll-lines` (1..3, умолч. 3), `fullscreenCopyOnSelect`,
 `fullscreenWheelScrollLines` (`auto`/1..100), `editorPaddingX` (0..3),
 `outputPad` (0/1), `autocompleteMaxVisible` (3..20, умолч. 5),
 `showHardwareCursor`, `clearOnShrink`, `showTerminalProgress`,

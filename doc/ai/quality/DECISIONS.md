@@ -849,6 +849,17 @@ DEPRECATED и сохранены для истории (не удаляются)
 `REQ-LLM-012`/`REQ-CFG-011`, golden/footer/compact-тесты, `UI-001`/`UI-002`/`UI-020`,
 руководство RU/EN.
 
+`D-62` ПРИНЯТО 2026-12-19 (указание Автора по плавной прокрутке TUI).
+Прокрутка истории чата колесом мыши и `Ctrl+Up/Down` — плавная, шаг 1..3
+строки (по умолчанию 3), задаётся ключом `scroll-lines` в `config.yaml`
+(`we config get/set/unset scroll-lines`, `WE_SCROLL_LINES`); `PageUp/Down`
+остаются страничными. Последствия: `internal/config` (`ScrollLines`),
+`internal/tui` (`scrollStep`/`scrollWheel`, keybindings
+`tui.altScreen.lineUp/lineDown` → `ctrl+up`/`ctrl+down`),
+`SPEC-T` §2.1.3/§3.1/§6, `SPEC-B`, `SPEC.md`, руководство RU/EN, тесты
+`Test_ScrollLinesConfigValidation`/`TestMouseWheelScrollStepConfig`/
+`TestCtrlUpDownSmoothScroll`.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

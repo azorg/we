@@ -481,6 +481,10 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.scrollUp()
 	case "tui.altScreen.pageDown":
 		s.scrollDown()
+	case "tui.altScreen.lineUp":
+		s.scrollWheel(s.scrollStep())
+	case "tui.altScreen.lineDown":
+		s.scrollWheel(-s.scrollStep())
 	case "app.interrupt":
 		if s.busy {
 			s.lastEscape = time.Time{}
@@ -664,9 +668,17 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 		key = "ctrl+shift+z"
 	case "3~":
 		key = "delete"
-	case "5~", "1;5A", "1;6A":
+	case "5~":
 		key = "pageup"
-	case "6~", "1;5B", "1;6B":
+	case "6~":
+		key = "pagedown"
+	case "1;5A":
+		key = "ctrl+up"
+	case "1;5B":
+		key = "ctrl+down"
+	case "1;6A":
+		key = "pageup"
+	case "1;6B":
 		key = "pagedown"
 	case "Z":
 		key = "shift+tab"

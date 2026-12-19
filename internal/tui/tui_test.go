@@ -1194,6 +1194,30 @@ func TestModelPickerPanelShowsFullerList(t *testing.T) {
 	}
 }
 
+func TestCtrlUpDownSmoothScroll(t *testing.T) {
+	cfg := config.Default()
+	cfg.ScrollLines = 2
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "m", bindings: LoadKeybindings("")}
+	s.dispatchEscape(context.Background(), "1;5A", 0, nil)
+	if s.scroll != 2 {
+		t.Fatalf("Ctrl+Up step = %d, want 2", s.scroll)
+	}
+	s.dispatchEscape(context.Background(), "1;5A", 0, nil)
+	if s.scroll != 4 {
+		t.Fatalf("second Ctrl+Up = %d, want 4", s.scroll)
+	}
+	s.dispatchEscape(context.Background(), "1;5B", 0, nil)
+	if s.scroll != 2 {
+		t.Fatalf("Ctrl+Down step = %d, want 2", s.scroll)
+	}
+	// PageUp/PageDown remain page-sized, separate from line step.
+	s2 := &session{cfg: config.Default(), mode: core.PermissionChat, modelRef: "m", bindings: LoadKeybindings(""), transcript: make([]string, 100)}
+	s2.dispatchEscape(context.Background(), "5~", 0, nil)
+	if s2.scroll <= 3 {
+		t.Errorf("PageUp should scroll a page, got %d", s2.scroll)
+	}
+}
+
 func TestMouseWheelScrollStepConfig(t *testing.T) {
 	cfg := config.Default()
 	cfg.ScrollLines = 2

@@ -184,8 +184,8 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 живое автодополнение `/` (команды) и `@` (файлы): `Tab` принимает,
 `Up/Down` выбирают, `Esc` закрывает меню, `Enter` принимает и отправляет.
 При переполнении транскрипта справа появляется полоса прокрутки (`│`/`┃`),
-бегунок двигается PageUp/PageDown/колесом (шаг колеса —
-`scroll-lines` 1..3, по умолчанию 3; `we config set scroll-lines 2`);
+бегунок двигается PageUp/PageDown/колесом, а Ctrl+Up/Down — плавно на шаг
+`scroll-lines` (1..3, по умолчанию 3; `we config set scroll-lines 2`);
 когда всё помещается, полоса скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
 (по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
 в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. В `/settings` также переключаются `skill commands` (`enable-skill-commands`) и шаг колеса `scroll-lines` (1..3).

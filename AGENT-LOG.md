@@ -1404,3 +1404,10 @@
   `enable-skill-commands` с сохранением в конфиг) и `13 Scroll lines`
   (выбор 1..3 для `scroll-lines`); тест
   `TestSettingsMenuSkillCommandsAndScrollLines`, guide RU/EN.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- Правки Автора `D-62` (плавная прокрутка `Ctrl+Up/Down` на шаг
+  `scroll-lines`, keybindings `tui.altScreen.lineUp/lineDown`,
+  `TestCtrlUpDownSmoothScroll`, SPEC-B/SPEC-T/DECISIONS) включены как есть
+  (`D-08`); guide RU/EN дополнен; `make check` PASS.
