@@ -540,6 +540,70 @@ compatible subset) — не пиши, это лишнее»). Последств
 `REQ-TUI-006`, `AC-CLI-04`, `AC-TUI-02`, `pkg/markdown.Wrap`, TUI
 renderRawAt, CLI help wrap. Источник: указания Автора 2026-12-19.
 
+
+`D-33` ПРИНЯТО 2026-12-19. Lua-рантайм расширений: вариант A — подключить
+`github.com/yuin/gopher-lua` (разрешён в `pkg/EXTERNAL.md`/SPEC), реализовать
+in-process Lua с capability API (`we`, `json.encode/decode`, `log`, `ctx`),
+лимитами инструкций/памяти/времени, `pcall` → структурированная ошибка и
+hot reload по `/reload`. Контекст: выбор Автора 1-A (2026-12-19).
+Последствия: `go.mod`/`pkg/EXTERNAL.md` (CR зависимости), `pkg/ext`
+Lua-рантайм + тесты, документация автора расширений RU/EN.
+
+`D-34` ПРИНЯТО 2026-12-19. Project overlay конфигурации: вариант A —
+`.we/config.yaml`/`.we/models.yaml` читать только при `trust=trusted`; проект
+может менять не-security настройки (модель/тема/инструменты/UI), а
+security-поля (`permission-mode`, `redaction`) только ужесточать; приоритет
+флаги > env > project > user > defaults; `--approve`/`--no-approve` —
+one-time override на процесс без записи в trust-хранилище. Контекст: выбор
+Автора 2-A (2026-12-19). Последствия: `internal/config`, `we run`/`we tui`,
+`SPEC-B` §2, тесты trust/overlay.
+
+`D-35` ПРИНЯТО 2026-12-19. MCP HTTP/SSE и OAuth: вариант A — Streamable HTTP
+JSON-RPC (POST + SSE-ответы, заголовки/сессии) и OAuth login/logout через
+явный браузерный flow с локальным callback; токены только в auth-хранилище
+0600, без логов/argv. Контекст: выбор Автора 3-A (2026-12-19). Последствия:
+`pkg/mcp` HTTP-клиент/OAuth, `we mcp login/logout`, `we doctor`, тесты.
+
+`D-36` ПРИНЯТО 2026-12-19. Запуск Go/Python-расширений: вариант A — только
+через Linux bubblewrap с профилем по `permissions` (fs/net/exec/secrets),
+deny-by-default; без sandbox — явная ошибка/подтверждение; проектные
+расширения — только после trust. Контекст: выбор Автора 4-A (2026-12-19).
+Последствия: интеграция `pkg/ext.RuntimeClient` в ядро с sandbox, тесты
+прав/негативов, `we ext test --run`.
+
+`D-37` ПРИНЯТО 2026-12-19. Состояние расширений: вариант A — файл
+`~/.we/extensions.yaml` (JSON второй) хранит `enabled` по имени; `uninstall`
+удаляет только каталог внутри `~/.we/ext` после проверки манифеста;
+проектные расширения — только trusted. Контекст: выбор Автора 5-A
+(2026-12-19). Последствия: `pkg/ext` state/install/uninstall, `we ext
+enable/disable/uninstall`, тесты, docs.
+
+`D-38` ПРИНЯТО 2026-12-19. Модель `/tree`: вариант A — линейный JSONL-формат
+без изменения схемы; `/tree` — интерактивный выбор сообщения с фильтрами,
+`/fork` от выбранного префикса; полноценные ветки — аддитивные поля позже.
+Контекст: выбор Автора 6-A (2026-12-19). Последствия: TUI `/tree` picker,
+`/fork <index>`, тесты, `SPEC-T` §5.3.
+
+`D-39` ПРИНЯТО 2026-12-19. Thinking payload провайдерам: вариант A —
+нормализованные уровни → параметры API: Anthropic `thinking.budget_tokens`,
+OpenAI `reasoning_effort`, Google `thinkingConfig`, Ollama `think`;
+бюджеты фиксированные с клампом по `max_tokens`, позже — per-model override.
+Контекст: выбор Автора 7-A (2026-12-19). Последствия: `internal/llm`
+адаптеры и тесты payload.
+
+`D-40` ПРИНЯТО 2026-12-19. i18n TUI/интерфейса: вариант A — `pkg/i18n` +
+`ui.lang: auto|ru|en`, `/lang`, детект `LANG/LC_ALL`; перевод
+пользовательских строк TUI/CLI постепенно с тестами каталогов. Контекст:
+выбор Автора 8-A (2026-12-19). Последствия: `internal/config` поле языка,
+`pkg/i18n`, TUI/CLI строки, тесты, docs.
+
+`D-41` ПРИНЯТО 2026-12-19. Retry/timeout LLM: вариант A — ретраи только до
+получения первых байт ответа для 429/502/503/504 и сетевых ошибок: 2
+попытки, exponential backoff, уважение `context`; после начала streaming —
+без ретрая; таймаут 90s по умолчанию; без логирования секретов. Контекст:
+выбор Автора 9-A (2026-12-19). Последствия: `internal/llm` retry-обёртка,
+тесты 429/5xx/streaming/context, docs/SPEC-E/F.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,
