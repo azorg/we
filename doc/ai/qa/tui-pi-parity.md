@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/ai/qa/tui-pi-parity.md` |
 | Дата | 2026-12-19 |
-| Ревизия | текущая `develop` (D-42/44/45, REQ-TUI-007/008/010, tmux 15/15 PASS) |
+| Ревизия | текущая `develop` (D-42/44/45, REQ-TUI-001..018, research 0005, tmux 15/15 PASS) |
 | Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
 | pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
 | we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
@@ -49,3 +49,7 @@
 
 - 2026-12-19: харнесс и SKILL добавлены; 10/10 PASS на tmux 80x24 с pi
   1.10.0; исправлены дефекты 0004–0007; SPEC/решение D-42 обновлены.
+- 2026-12-19: глубокий анализ TUI pi (research 0005, live tmux/mock SSE/
+  PI_TUI_WRITE_LOG) → `REQ-TUI-011..018` и обновлённая `SPEC-T`
+  (принципы рендера/очередей/селекторов/тем/UI-API); текущие 15/15
+  проверок сохранены, новые чеки добавляются по мере реализации.

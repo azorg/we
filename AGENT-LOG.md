@@ -4,6 +4,27 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Глубокий анализ TUI pi 1.10.0 (исходники `pi-tui`/`pi-coding-agent`,
+  docs; live-прогоны tmux 80x24: старт/меню/аргументы/селекторы/
+  настройки/trust/стриминг/tool/thinking/очереди/скроллбар/поиск/выход/
+  regular; mock OpenAI/SSE; `PI_TUI_WRITE_LOG`): отчёт
+  `doc/ai/research/0005.pi-tui-deep-analysis.md`, артефакты
+  `build/pi-tui-probe/` (не в git). Зафиксированы факты, отличающиеся
+  от прежней SPEC-T: футер pi без `dir:`/`sess:` (we-формат),
+  `/help` не pi-команда, очередь в pending-зоне над редактором,
+  Working/Retry/Compact в рамке редактора, скроллбар pi `auto`
+  транзиентный, `/settings` в доке, trust-модал до TUI.
+- SPEC: добавлены `REQ-TUI-011..018` (движок/рендер/жизненный цикл,
+  редактор/autocomplete, потоки/очереди/статусы, прокрутка/поиск,
+  селекторы/настройки/доверие, семантические токены/палитра, контент/
+  разметка, UI-API расширений); переработана `SPEC-T` (композиция,
+  клавиши, slash-команды, потоки, настройки, приёмка, осознанные
+  отличия), обновлены `SPEC-D/G/H/Q/I` (`OPEN-16/17`), `TODO`
+  (WE-0007), `STATE`, протокол `tui-pi-parity.md`. Ветка `develop`,
+  без push (D-07). Проверки: `make check` PASS (tmux 15/15, go test).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Lua-рантайм (WE-0052, план 0048, D-33): gopher-lua v1.1.1 в
   `pkg/EXTERNAL.md`; `pkg/ext/lua.go` (restricted VM, json/log/we/ctx,
   Register/Invoke/Event/Shutdown/Reload, таймаут/лимиты, защита entry),

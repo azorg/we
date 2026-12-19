@@ -296,6 +296,24 @@
 
 - Lua-рантайм `pkg/ext` (gopher-lua, план 0048, D-33).
 
+## Анализ TUI pi и SPEC-T (2026-12-19)
+
+- Проведён глубокий разбор TUI pi 1.10.0 по исходникам
+  (`@earendil-works/pi-tui`, `@earendil-works/pi-coding-agent`, docs) и
+  live-прогонам в tmux 80x24 (изолированные HOME/agent, PI_OFFLINE,
+  mock OpenAI/SSE, `PI_TUI_WRITE_LOG`): компонентный рендер, differential/
+  synchronized output, два рендерера, документ+док, редактор/
+  autocomplete, очереди/pending-зона, встроенные Working/Retry/Compact,
+  селекторы/settings/trust, footer/header, семантические токены и запрос
+  палитры, content-компоненты, UI-API расширений. Отчёт:
+  `doc/ai/research/0005.pi-tui-deep-analysis.md`, артефакты
+  `build/pi-tui-probe/` (в git не входят).
+- SPEC: добавлены `REQ-TUI-011..018` (`SPEC.md`), расширена `SPEC-T`
+  (факты pi/осознанные отличия, клавиши, slash-команды с пометкой
+  pi-native/we, потоки, очереди/статусы, селекторы/trust, настройки,
+  темы/токены, UI-API, приёмка), синхронизированы `SPEC-D/G/H/Q/I`
+  (`OPEN-16/17`), `TODO` (WE-0007), протокол `tui-pi-parity.md`.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):
@@ -311,6 +329,8 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - `idea-check`: principles=18, mapped=18 — PASS.
 - Ссылок на закрытые/внешние пути и домашние каталоги в публичном дереве
   нет (проверка grep).
+- 2026-12-19 анализ TUI pi/SPEC-T: `make check` PASS (вкл. `idea-check`,
+  tmux-паритет 15/15, `go test ./...`).
 
 ## Открыто / следующий шаг
 
