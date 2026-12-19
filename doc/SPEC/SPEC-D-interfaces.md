@@ -320,7 +320,7 @@ stdio (`command`,`args`,`env`,`cwd`)
 - Стоимость/энергия модели (необязательно): `input-cost`, `output-cost`,
   `cache-read-cost`, `cache-write-cost` (цена/1M токенов), `currency`,
   `power-watts`, `energy-price-kwh`; учитываются в `usage`/футере
-  (`REQ-LLM-012`, `REQ-CFG-011`), при отсутствии — `cost:unknown`.
+  (`REQ-LLM-012`, `REQ-CFG-011`); при отсутствии тарифа поле `cost:` в футере не выводится, в JSON/RPC `cost_known=false`.
 - Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
   `we models [search]`/`--list-models`; `--provider` ограничивает поиск.
 - Аутентификация: env (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` и др.),

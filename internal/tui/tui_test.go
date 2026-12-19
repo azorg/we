@@ -156,8 +156,8 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	if decision != core.ApprovalGlobal {
 		t.Errorf("decision = %q, want global", decision)
 	}
-	if !strings.Contains(out.String(), "[o/s/p/g]=once/session/project/global") {
-		t.Errorf("approval prompt missing global option: %q", out.String())
+	if !strings.Contains(out.String(), "o=once s=session p=project g=global") {
+		t.Errorf("approval prompt missing scope hints: %q", out.String())
 	}
 }
 
@@ -203,8 +203,11 @@ func TestRawRenderShowsCursorAtEditor(t *testing.T) {
 	if strings.Contains(text, "we 0.") {
 		t.Errorf("version should not be kept in raw header: %q", text)
 	}
-	if !strings.Contains(text, "dir:/tmp") || !strings.Contains(text, "ctx:") || !strings.Contains(text, "cost:unknown") {
+	if !strings.Contains(text, "dir:/tmp") || !strings.Contains(text, "ctx:") || !strings.Contains(text, "sess:") {
 		t.Errorf("footer missing service info: %q", text)
+	}
+	if strings.Contains(text, "cost:") {
+		t.Errorf("footer must omit cost when no tariff is configured: %q", text)
 	}
 }
 
@@ -1043,20 +1046,62 @@ func TestFooterCostFormatting(t *testing.T) {
 	if got := formatCost(core.Usage{CostKnown: true, Cost: 0.5, Currency: "EUR"}); got != "0.5000EUR" {
 		t.Errorf("EUR cost = %q", got)
 	}
-	// Footer uses computed cost when known.
+	// Footer omits cost when no tariff is configured, and shows it when
+	// tariff fields are present in model settings.
 	f, err := os.CreateTemp(t.TempDir(), "render-*")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer f.Close()
 	theme, _ := LookupTheme("dark")
-	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+	noTariff := &session{out: f, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
 		usage: core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"}}
-	s.renderRawAt(f, nil, 80, 24)
+	noTariff.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
-	if !strings.Contains(string(data), "cost:$0.0123") {
-		t.Errorf("footer cost missing: %q", string(data))
+	if strings.Contains(string(data), "cost:") {
+		t.Errorf("footer showed cost without configured tariff: %q", string(data))
+	}
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+		"m": {InputCost: 1, OutputCost: 2, Currency: "USD", ContextWindow: 128000},
+	}}}
+	cfg.DefaultModel = "p/m"
+	withTariff := &session{out: f, cfg: cfg, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		usage: core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"}}
+	withTariff.renderRawAt(f, nil, 80, 24)
+	data, _ = os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "cost:$0.0123") {
+		t.Errorf("footer cost missing with configured tariff: %q", text)
+	}
+	if !strings.Contains(text, "ctx:0.0%/128K") {
+		t.Errorf("footer context format missing: %q", text)
+	}
+}
+
+func TestContextUsageFormatting(t *testing.T) {
+	cases := map[int]string{
+		0: "0", 999: "999", 1000: "1K", 1500: "1.5K", 128000: "128K",
+		1000000: "1M", 1500000: "1.5M",
+	}
+	for n, want := range cases {
+		if got := formatTokenCount(n); got != want {
+			t.Errorf("formatTokenCount(%d) = %q, want %q", n, got, want)
+		}
+	}
+	if got := formatContextUsage(16000, 128000); got != "12.5%/128K" {
+		t.Errorf("formatContextUsage = %q, want 12.5%%/128K", got)
+	}
+	if got := formatContextUsage(0, 0); got != "~0" {
+		t.Errorf("formatContextUsage(0,0) = %q, want ~0", got)
 	}
 }
 
@@ -1082,8 +1127,32 @@ func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "ls", Resource: "src"}}}
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
-	if !strings.Contains(string(data), "[O/S/P/G]dir-read") {
-		t.Errorf("directory approval hint missing: %q", string(data))
+	if !strings.Contains(string(data), "[approval] allow ls \"src\"?") || !strings.Contains(string(data), "exact action: o=once s=session p=project g=global") || !strings.Contains(string(data), "dir-read (directory + subdirectories)") || !strings.Contains(string(data), "O=once S=session P=project G=global") {
+		t.Errorf("directory approval two-line hint missing: %q", string(data))
+	}
+	// Feedback after pressing a key: highlighted understanding/action.
+	ch := make(chan core.ApprovalDecision, 1)
+	s2 := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "ls", Resource: "src"}, resp: ch}}
+	s2.handleApprovalKey('S')
+	if strings.Join(s2.transcript, "\n") != "approved: session — ls \"src\" for directory + subdirectories (dir-read)" {
+		t.Errorf("approval confirmation = %q", s2.transcript)
+	}
+	ch2 := make(chan core.ApprovalDecision, 1)
+	s3 := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "read", Resource: "a.txt"}, resp: ch2}}
+	s3.handleApprovalKey('o')
+	if strings.Join(s3.transcript, "\n") != "approved: once — read \"a.txt\" (exact action)" {
+		t.Errorf("approval confirmation exact = %q", s3.transcript)
+	}
+	s4 := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "bash", Resource: "rm x"}, resp: ch2}}
+	s4.handleApprovalKey('d')
+	if strings.Join(s4.transcript, "\n") != "denied: bash \"rm x\"" {
+		t.Errorf("denial confirmation = %q", s4.transcript)
 	}
 }
 
@@ -1320,7 +1389,7 @@ func TestCompactLayout40x10(t *testing.T) {
 	_, _ = f.Seek(0, 0)
 	s.renderRawAt(f, []rune("hello"), 80, 24)
 	full, _ := os.ReadFile(f.Name())
-	if !strings.Contains(string(full), "sess:") || !strings.Contains(string(full), "cost:") {
-		t.Errorf("80x24 full footer missing fields: %q", string(full))
+	if !strings.Contains(string(full), "sess:") || !strings.Contains(string(full), "ctx:") || strings.Contains(string(full), "cost:") {
+		t.Errorf("80x24 full footer fields wrong: %q", string(full))
 	}
 }

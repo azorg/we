@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/ai/qa/tui-pi-parity.md` |
 | Дата | 2026-12-19 |
-| Ревизия | текущая `develop` (D-42/44/45/52/55, REQ-TUI-001..021, research 0005, tmux 21/21 PASS) |
+| Ревизия | текущая `develop` (D-42/44/45/52/55/58, REQ-TUI-001..022, research 0005, tmux 22/22 PASS) |
 | Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
 | pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
 | we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
@@ -37,7 +37,8 @@
 | UI-018 | Спиннер + `Working`, RX/TX tokens/bytes текущей итерации | PASS |
 | UI-019 | Цветной ASCII-баннер `WE` + `We Extend the commons`, версия `we <Version>+<GitHash>` (без времени сборки), краткая справка; SGR 71/160/230 | PASS |
 | UI-020 | Адаптивная раскладка 40x10: строки <=40, высота <=10, компактный футер, восстановление 80x24 | PASS |
-| UI-021 | Стартовые секции ресурсов `[Context]`, `[Extensions]`, `[Skill]` после баннера и до версии, порядок/`none`/области | PASS |
+| UI-021 | Стартовые блоки: баннер+версия, справка, `[Context]`/`[Extensions]`/`[Skill]` (порядок/`none`/области) | PASS |
+| UI-022 | Реестр команд: аргументное автодополнение, `/help <cmd>`, `/<cmd> --help` без выполнения, динамические команды, подсказки неизвестной команды | PASS |
 
 ## Зафиксированные различия (осознанные / остатки)
 
@@ -92,3 +93,8 @@
   `[Extensions]`, `[Skill]` в стартовом приветствии (области/источники или
   `none`, без секретов), `quiet-startup` (`false|true|header`), golden
   `startup-80x24`, Go-тест `TestStartupResourceSections`, tmux `UI-021`.
+- 2026-12-20: `REQ-TUI-022` (`D-58`, план 0058) — единый реестр команд TUI
+  `internal/tui/command_registry.go` (исполнение, completion, help),
+  `/help <command>`, `/<command> -h|--help` без выполнения, аргументные
+  подсказки, динамические `/skill:<name>` и шаблоны, подсказки ближайших
+  команд; unit-тесты `TestCommandRegistry*`, tmux `UI-022`.

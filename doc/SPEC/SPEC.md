@@ -492,7 +492,7 @@ pi/opencode/codewhale.
   `currency`, `power-watts`, `energy-price-kwh`), валидация
   неотрицательных значений, отображение в `we models --json` и
   round-trip YAML/JSON без потери комментариев; отсутствие параметров не
-  меняет поведение (`cost:unknown`). Проверка: `TestModelPricingAndEnergyConfig`,
+  меняет поведение (поле `cost:` в футере не выводится; в JSON/RPC `cost_known=false`). Проверка: `TestModelPricingAndEnergyConfig`,
   `AC-CFG-03`/`AC-E2E-001`.
 - `REQ-CFG-003 (MUST)` Повторное сохранение YAML MUST сохранять
   комментарии/порядок/неизвестные ключи (переиспользование `yconf`,
@@ -550,11 +550,14 @@ pi/opencode/codewhale.
   моделей (энергия = Вт × часы / 1000 × цена/кВт·ч по длительности
   вызовов); при отсутствии параметров стоимость — `unknown`; при наличии
   считаются токены×цена/1M и/или энергия, стоимость отображается в футере
-  TUI (`cost:$x.xxxx`/`unknown`) и в `usage` JSONL/RPC (`cost`,
-  `cost_known`, `currency`, `energy_kwh`, `duration_ms`); значения
-  валидируются (неотрицательные) и переживают YAML/JSON round-trip.
-  Проверка: `TestModelPricingAndEnergyConfig`, `TestCostAccounting*`,
-  `TestFooterCostFormatting`, `AC-E2E-001`.
+  TUI (`cost:$x.xxxx`/валюта **только если тариф указан в настройках
+  модели; без тарифа поле `cost:` не выводится**) и в `usage` JSONL/RPC
+  (`cost`, `cost_known`, `currency`, `energy_kwh`, `duration_ms`);
+  значения валидируются (неотрицательные) и переживают YAML/JSON
+  round-trip. Контекст в футере — `ctx:<used>%/<total>` с human-
+  множителями `K`/`M` (например, `12.5%/128K`). Проверка:
+  `TestModelPricingAndEnergyConfig`, `TestCostAccounting*`,
+  `TestFooterCostFormatting`, `TestContextUsageFormatting`, `AC-E2E-001`.
 
 ### 4.6. Сессии и контекст
 

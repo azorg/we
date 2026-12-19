@@ -18,40 +18,6 @@ type completionItem struct {
 	Desc  string
 }
 
-var commandDescriptions = map[string]string{
-	"/help":          "show commands and keys",
-	"/hotkeys":       "show active keybindings",
-	"/settings":      "open settings menu",
-	"/model":         "select model (provider/model)",
-	"/thinking":      "set thinking level",
-	"/scoped-models": "configure model cycle scope",
-	"/login":         "authenticate provider",
-	"/logout":        "logout provider",
-	"/new":           "start a new session",
-	"/resume":        "resume a saved session",
-	"/session":       "show current session",
-	"/name":          "set session name",
-	"/tree":          "navigate session history",
-	"/fork":          "fork current session",
-	"/clone":         "clone current session",
-	"/compact":       "compact context with archive",
-	"/import":        "import a JSONL session",
-	"/export":        "export session JSONL/HTML",
-	"/copy":          "copy last assistant message",
-	"/search":        "search transcript",
-	"/permissions":   "manage permissions and rules",
-	"/mode":          "set permission mode",
-	"/full-access":   "grant full access (bypasses guards)",
-	"/redaction":     "configure sensitive-data masking",
-	"/theme":         "select TUI color theme",
-	"/wizard":        "provider/model setup wizard",
-	"/trust":         "manage project trust",
-	"/mcp":           "show MCP servers",
-	"/reload":        "reload config and resources",
-	"/changelog":     "show version/changelog pointer",
-	"/quit":          "exit the TUI",
-}
-
 func (s *session) computeCompletions() []completionItem {
 	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.menu {
 		return nil
@@ -67,30 +33,55 @@ func (s *session) computeCompletions() []completionItem {
 	before := buf[:pos]
 	start := strings.LastIndexAny(before, " \t\n") + 1
 	token := before[start:]
+	lineStart := strings.LastIndex(before, "\n") + 1
+	line := before[lineStart:]
+	trimmedLine := strings.TrimLeft(line, " \t")
+	if strings.HasPrefix(trimmedLine, "/") {
+		fields := strings.Fields(trimmedLine)
+		if len(fields) > 0 {
+			cmdToken := fields[0]
+			afterStart := strings.Index(line, cmdToken) + len(cmdToken)
+			rest := line[afterStart:]
+			endsSpace := strings.HasSuffix(rest, " ") || strings.HasSuffix(rest, "\t")
+			if len(fields) == 1 && !endsSpace {
+				var items []completionItem
+				for _, spec := range s.commandRegistry() {
+					if strings.HasPrefix(spec.Name, cmdToken) {
+						items = append(items, completionItem{
+							Value: spec.Name,
+							Label: strings.TrimPrefix(spec.Name, "/"),
+							Desc:  spec.Short,
+						})
+					}
+				}
+				return items
+			}
+			if _, ok := s.lookupCommand(cmdToken); ok {
+				parts := strings.Fields(rest)
+				argIndex := len(parts)
+				prior := parts
+				prefix := ""
+				if !endsSpace && len(parts) > 0 {
+					prefix = parts[len(parts)-1]
+					prior = parts[:len(parts)-1]
+					argIndex = len(parts) - 1
+				}
+				return s.completeCommandArgs(cmdToken, prior, argIndex, prefix)
+			}
+		}
+	}
 	if token == "" {
 		return nil
 	}
 	var items []completionItem
 	if strings.HasPrefix(token, "/") && !strings.ContainsAny(token, " \t\n") {
-		for _, c := range slashCommands {
-			if strings.HasPrefix(c, token) {
+		for _, spec := range s.commandRegistry() {
+			if strings.HasPrefix(spec.Name, token) {
 				items = append(items, completionItem{
-					Value: c,
-					Label: strings.TrimPrefix(c, "/"),
-					Desc:  commandDescriptions[c],
+					Value: spec.Name,
+					Label: strings.TrimPrefix(spec.Name, "/"),
+					Desc:  spec.Short,
 				})
-			}
-		}
-		for _, sk := range s.skills {
-			v := "/skill:" + sk.Name
-			if strings.HasPrefix(v, token) {
-				items = append(items, completionItem{Value: v, Label: strings.TrimPrefix(v, "/"), Desc: "skill"})
-			}
-		}
-		for _, pr := range s.prompts {
-			v := "/" + pr.Name
-			if strings.HasPrefix(v, token) {
-				items = append(items, completionItem{Value: v, Label: pr.Name, Desc: "prompt template"})
 			}
 		}
 	} else if strings.HasPrefix(token, "@") {
@@ -179,8 +170,10 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 	}
 	s.editBuffer = []rune(buf[:start] + replacement + buf[pos:])
 	s.cursor = start + len([]rune(replacement))
-	s.completionKey = ""
-	s.completionDismissed = false
+	// Tab accepts and closes the popup; the next edit re-opens completion
+	// for the new buffer/argument context.
+	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
+	s.completionDismissed = true
 	s.completionIdx = 0
 	return true
 }
@@ -416,8 +409,13 @@ func (s *session) compactFooterLine(cols, rows int) string {
 			{50, "  mode:" + string(s.mode)},
 			{58, "  think:" + s.thinking},
 			{66, "  sess:" + s.sessionShort()},
-			{72, "  ctx:~" + fmt.Sprintf("%d", s.contextEstimate())},
-			{78, "  cost:" + formatCost(s.usage)},
+			{74, "  ctx:" + s.contextUsageText()},
+		}
+		if cost, ok := s.costText(); ok {
+			extras = append(extras, struct {
+				minCols int
+				text    string
+			}{80, "  cost:" + cost})
 		}
 		for _, extra := range extras {
 			if cols < extra.minCols {

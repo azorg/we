@@ -1330,3 +1330,27 @@
 - В коммит включены правки Автора (`D-58`, `REQ-TUI-022`/план 0058,
   `we ls` и глобальный `--resume <id>`, тест `Test_Main_LsAndResumeShortcut`,
   обновления SPEC/SKILL/протокола) как есть (`D-08`); `make check` PASS.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-TUI-022` (`D-58`, план 0058): единый реестр команд TUI
+  (`internal/tui/command_registry.go`) — `commandSpec` (имя, группа,
+  краткое/полное описание, usage, аргументы/подсказки, примеры, обработчик,
+  динамические команды); `handleCommand` и `/help`/`/help <cmd>`/
+  `/<cmd> -h|--help` (без выполнения) работают через реестр; `layout.go`
+  строит `/`-меню и аргументное автодополнение (`/model`, `/thinking`,
+  `/permissions`, `/redaction`, `/theme`, `/mode`, `/trust`, `/mcp`,
+  `/resume`, `/export`, `/import`, `/help`, `/login`, `/logout`) из того же
+  реестра; динамические `/skill:<name>`/`/<prompt>` включены, конфликт с
+  встроенной — приоритет встроенной + предупреждение; неизвестная команда
+  предлагает ближайшие.
+- Тесты: `command_registry_test.go` (`TestCommandRegistryCompleteAndSingleSource`,
+  `TestCommandHelpUnknownAndNoExecution`, `TestCommandArgumentCompletions`,
+  `TestDynamicCommandConflictWarningAndCompletion`), golden `help-80x24`,
+  tmux `UI-022`; `TUI-CHECKS.tsv`/SKILL/протокол/план 0058/TRACE/guide RU+EN.
+- Правки Автора (D-58/REQ-TUI-022, стоимость/контекст в футере, порядок
+  блоков приветствия, golden/SPEC/guide) включены как есть (`D-08`).
+- Правки Автора в этом коммите: `approval.go`/диалог подтверждений,
+  футер `cost:` только при тарифе + `ctx:<p>/<total>` human-формат,
+  порядок блоков приветствия, D-58/SPEC/guide/golden/скрипты — включены
+  как есть (`D-08`); `make check` PASS (tmux 22/22).

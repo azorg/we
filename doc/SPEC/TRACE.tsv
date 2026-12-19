@@ -160,7 +160,7 @@ REQ-TUI-018	PLANNED	UI-API расширений и оверлеи (`select/confi
 REQ-TUI-019	PASS	`version.Banner` + `icon/we-ascii.{ans,txt}`, `internal/tui` welcome (banner+version+brief help), golden `startup-80x24`, `UI-001`/`UI-019`	-
 REQ-TUI-020	PASS	internal/tui TestCompactLayout40x10; scripts/tui-tmux-test.py UI-020	-
 REQ-TUI-021	PASS	`internal/tui/resources.go` секции `[Context]`/`[Extensions]`/`[Skill]` после баннера до версии (области/`none`, без секретов), `quiet-startup` `false|true|header`, `TestStartupResourceSections`, golden `startup-80x24`, tmux `UI-021`/`UI-001`	-
-REQ-TUI-022	PLANNED	SPEC-T §2.1.4/§7; план 0058: единый реестр команд TUI, автодополнение и справка для ВСЕХ команд (REQ-TUI-022)	-
+REQ-TUI-022	PASS	`internal/tui/command_registry.go` единый реестр команд (исполнение/completion/help), `/help <cmd>`/`/<cmd> -h|--help` без выполнения, аргументные подсказки, динамические `/skill:<name>`/шаблоны, подсказки неизвестной команды; `TestCommandRegistry*`, tmux `UI-022`	-
 REQ-UX-001	PARTIAL	zero-config/лицензия/отсутствие телеметрии/ошибки/часть UX есть; нет i18n переключения RU/EN, полного протокола приёмки `AC-UX-001`	-
 REQ-ZERO-001	PARTIAL	копирование бинаря/пустой HOME/`--help/--version` проверены e2e; нет полного приёмочного протокола `AC-ZERO-001` включая `-p`/TUI на пустом HOME	-
 REQ-ZERO-002	PASS	`--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, `config init/migrate/validate/reset/edit`, атомарность/yconf	-

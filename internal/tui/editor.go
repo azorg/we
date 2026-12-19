@@ -14,14 +14,6 @@ import (
 	"github.com/azorg/we/internal/core"
 )
 
-var slashCommands = []string{
-	"/help", "/hotkeys", "/settings", "/model", "/thinking", "/scoped-models",
-	"/login", "/logout", "/new", "/resume", "/name", "/session", "/tree",
-	"/fork", "/clone", "/compact", "/import", "/copy", "/export", "/trust",
-	"/mcp", "/reload", "/changelog", "/theme", "/permissions", "/redaction", "/search", "/wizard",
-	"/mode", "/full-access", "/quit",
-}
-
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
 
 func cloneRunes(in []rune) []rune {
@@ -1022,9 +1014,38 @@ func (s *session) handleApprovalKey(b byte) {
 		d = core.ApprovalDirGlobal
 	}
 	s.pendingApproval = nil
+	s.transcript = append(s.transcript, approvalDecisionLine(d, call.req))
 	select {
 	case call.resp <- d:
 	default:
+	}
+}
+
+// approvalDecisionFromRaw decodes the one-letter line/raw approval answer.
+func approvalDecisionFromRaw(raw string) core.ApprovalDecision {
+	if len(raw) == 0 {
+		return core.ApprovalDeny
+	}
+	switch raw[0] {
+	case 'o', 'y', 'O', 'Y':
+		if raw[0] == 'O' || raw[0] == 'Y' {
+			return core.ApprovalDirOnce
+		}
+		return core.ApprovalOnce
+	case 's':
+		return core.ApprovalSession
+	case 'S':
+		return core.ApprovalDirSession
+	case 'p':
+		return core.ApprovalProject
+	case 'P':
+		return core.ApprovalDirProject
+	case 'g', 'a':
+		return core.ApprovalGlobal
+	case 'G', 'A':
+		return core.ApprovalDirGlobal
+	default:
+		return core.ApprovalDeny
 	}
 }
 

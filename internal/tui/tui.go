@@ -267,90 +267,21 @@ func (s *session) handleCommand(line string) string {
 		return ""
 	}
 	cmd := fields[0]
-	args := fields[1:]
-	switch cmd {
-	case "/quit", "/exit":
-		s.exited = true
-		return ""
-	case "/help", "/?":
-		return s.helpText()
-	case "/hotkeys":
-		return s.hotkeysText()
-	case "/thinking":
-		return s.handleThinking(args)
-	case "/scoped-models":
-		return s.handleScopedModels()
-	case "/login":
-		return "login: use `we auth set --provider <name> --api-key-stdin` or set provider env variables; configured providers are listed by /model."
-	case "/logout":
-		return "logout: use `we auth logout --provider <name>` to remove stored credentials."
-	case "/new":
-		return s.handleNewSession()
-	case "/session":
-		return s.sessionInfo()
-	case "/name":
-		return s.handleName(args)
-	case "/export":
-		return s.handleExport(args)
-	case "/import":
-		return s.handleImport(args)
-	case "/fork", "/clone":
-		return s.handleFork(cmd)
-	case "/resume":
-		return s.handleResume(args)
-	case "/copy":
-		return s.handleCopy()
-	case "/search":
-		return s.handleSearch(args)
-	case "/tree":
-		return s.treeText()
-	case "/compact":
-		return s.handleCompact(args)
-	case "/trust":
-		return s.handleTrust(args)
-	case "/mcp":
-		return "mcp: no MCP servers configured (MCP support is planned)."
-	case "/changelog":
-		return "we " + version.BuildInfo() + " — see ChangeLog/CHANGELOG.md and doc/ for documentation."
-	case "/full-access":
-		s.mode = core.PermissionFullAccess
-		return "warning: full-access granted (all approvals and guardrails bypassed)\nmode: full-access"
-	case "/mode":
-		if len(args) == 0 {
-			return "mode: " + string(s.mode)
-		}
-		m, err := perm.ParseMode(args[0])
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.mode = core.PermissionMode(m)
-		if s.mode == core.PermissionFullAccess {
-			return "warning: full-access granted (all approvals and guardrails bypassed)\nmode: full-access"
-		}
-		return "mode: " + string(s.mode)
-	case "/model":
-		if len(args) == 0 || args[0] == "list" {
-			return s.openModelPicker()
-		}
-		s.modelRef = args[0]
-		return "model: " + s.modelRef
-	case "/permissions":
-		return s.handlePermissions(args)
-	case "/redaction":
-		return s.handleRedaction(args)
-	case "/theme":
-		return s.handleTheme(args)
-	case "/reload":
-		return s.reloadConfig()
-	case "/settings":
-		s.menu = true
-		s.menuStage = ""
-		return s.settingsMenuText()
-	case "/wizard":
-		return s.startWizard()
-	default:
-		return fmt.Sprintf("unknown command %q (try /help)", cmd)
+	if cmd == "/?" {
+		cmd = "/help"
 	}
+	args := fields[1:]
+	if hasHelpFlag(args) {
+		return s.commandHelpText(cmd)
+	}
+	spec, ok := s.lookupCommand(cmd)
+	if !ok {
+		return s.unknownCommandText(cmd)
+	}
+	if spec.Handler == nil {
+		return s.unknownCommandText(cmd)
+	}
+	return spec.Handler(s, args)
 }
 
 func (s *session) handlePermissions(args []string) string {
@@ -543,7 +474,11 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	if strings.HasPrefix(line, "/") {
 		fields := strings.Fields(line)
-		if len(fields) > 0 && !isSlashBuiltin(fields[0]) {
+		if len(fields) > 0 && !isBuiltinCommand(fields[0]) {
+			if spec, ok := s.lookupCommand(fields[0]); ok && spec.Dynamic && hasHelpFlag(fields[1:]) {
+				s.say(s.commandHelpText(fields[0]))
+				return
+			}
 			if expanded, ok := s.expandCustomCommand(line); ok {
 				s.say("> " + line)
 				s.runPrompt(ctx, expanded)
@@ -579,15 +514,6 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		return
 	}
 	s.applyExecResult(ctx, res)
-}
-
-func isSlashBuiltin(cmd string) bool {
-	for _, c := range slashCommands {
-		if c == cmd {
-			return true
-		}
-	}
-	return false
 }
 
 func (s *session) projectTrusted() bool {
@@ -716,6 +642,16 @@ func (s *session) loadResources() {
 	basePrompts := ext.LoadPrompts(promptRoots...)
 	s.skills = mergeSkills(baseSkills, ext.LoadSkillPaths(s.skillPaths...))
 	s.prompts = mergePrompts(basePrompts, ext.LoadPromptPaths(s.promptPaths...))
+	for _, sk := range s.skills {
+		if isBuiltinCommand("/skill:" + sk.Name) {
+			s.say("warning: custom command /skill:" + sk.Name + " conflicts with a built-in command; built-in wins")
+		}
+	}
+	for _, pr := range s.prompts {
+		if isBuiltinCommand("/" + pr.Name) {
+			s.say("warning: custom command /" + pr.Name + " conflicts with a built-in command; built-in wins")
+		}
+	}
 	s.loadExtraThemes()
 }
 
@@ -1121,12 +1057,9 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		}
 		return d, nil
 	}
-	prompt := fmt.Sprintf("[approval] %s %q — [o/s/p/g]=once/session/project/global", req.Tool, req.Resource)
-	if cap := core.DirectoryCapability(req.Tool); cap != "" {
-		prompt += fmt.Sprintf(" [O/S/P/G]=dir-%s", cap)
-	}
-	prompt += " [d]eny: "
-	fmt.Fprint(a.session.out, prompt)
+	lines := approvalPromptLines(req)
+	fmt.Fprintln(a.session.out, lines[0])
+	fmt.Fprint(a.session.out, lines[1]+": ")
 	var answer string
 	if a.session.rawReader != nil {
 		b, err := a.session.rawReader.ReadByte()
@@ -1142,6 +1075,8 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		answer = strings.TrimSpace(line)
 	}
 	raw := strings.TrimSpace(answer)
+	decoded := approvalDecisionFromRaw(raw)
+	a.session.say(approvalDecisionLine(decoded, req))
 	answer = strings.ToLower(raw)
 	fmt.Fprintln(a.session.out)
 	// Uppercase scope keys grant the directory subtree (read tools or write/edit).
@@ -1384,12 +1319,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len(input)
 	}
 	if s.pendingApproval != nil {
-		req := s.pendingApproval.req
-		label := fmt.Sprintf("approval: %s %q  [o/s/p/g]exact", req.Tool, req.Resource)
-		if cap := core.DirectoryCapability(req.Tool); cap != "" {
-			label += fmt.Sprintf("  [O/S/P/G]dir-%s", cap)
-		}
-		label += "  [d]eny"
+		label := strings.Join(approvalPromptLines(s.pendingApproval.req), "\n")
 		input = []rune(label)
 		displayCursor = len(input)
 	}
@@ -1601,6 +1531,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				line = Paint(line, s.theme.Prompt, true)
 			case strings.HasPrefix(trimmed, "thinking:"):
 				line = Paint(line, s.theme.Muted, true)
+			case strings.HasPrefix(trimmed, "approved:"):
+				line = Paint(line, s.theme.Success, true)
+			case strings.HasPrefix(trimmed, "denied:"):
+				line = Paint(line, s.theme.Error, true)
 			}
 		}
 		outRows = append(outRows, line)

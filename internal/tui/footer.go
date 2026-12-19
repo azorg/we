@@ -83,6 +83,79 @@ func (s *session) footerModeFG() string {
 	}
 }
 
+// formatTokenCount formats a token count with K/M multipliers (128K, 1.5M).
+func formatTokenCount(n int) string {
+	if n <= 0 {
+		return "0"
+	}
+	if n >= 1_000_000 {
+		v := float64(n) / 1_000_000
+		if v < 10 {
+			return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0") + "M"
+		}
+		return fmt.Sprintf("%.0fM", v)
+	}
+	if n >= 1_000 {
+		v := float64(n) / 1_000
+		if v < 10 {
+			return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0") + "K"
+		}
+		return fmt.Sprintf("%.0fK", v)
+	}
+	return fmt.Sprintf("%d", n)
+}
+
+// formatContextUsage formats context usage as "used% / total human" (pi
+// style), for example "12.5%/128K"; with no configured window it falls back
+// to "~<human estimate>".
+func formatContextUsage(used, limit int) string {
+	if limit > 0 {
+		pct := float64(used) / float64(limit) * 100
+		return fmt.Sprintf("%.1f%%/%s", pct, formatTokenCount(limit))
+	}
+	return "~" + formatTokenCount(used)
+}
+
+func (s *session) contextUsageText() string {
+	limit := 0
+	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
+		limit = r.ContextWindow
+	}
+	return formatContextUsage(s.contextEstimate(), limit)
+}
+
+func (s *session) pricing() (core.Pricing, bool) {
+	r, err := s.cfg.Resolve(s.effectiveModelRef())
+	if err != nil {
+		return core.Pricing{}, false
+	}
+	m := r.ModelConfig
+	p := core.Pricing{
+		InputCost: m.InputCost, OutputCost: m.OutputCost,
+		CacheReadCost: m.CacheReadCost, CacheWriteCost: m.CacheWriteCost,
+		Currency: m.Currency, PowerWatts: m.PowerWatts, EnergyPriceKWh: m.EnergyPriceKWh,
+	}
+	return p, p.Configured()
+}
+
+// costText returns the footer cost text only when a tariff/pricing is
+// configured in settings; otherwise cost is omitted entirely.
+func (s *session) costText() (string, bool) {
+	p, ok := s.pricing()
+	if !ok {
+		return "", false
+	}
+	u := s.usage
+	if !u.CostKnown {
+		u.CostKnown = true
+		u.Cost = 0
+	}
+	if strings.TrimSpace(u.Currency) == "" {
+		u.Currency = p.CurrencyOrDefault()
+	}
+	return formatCost(u), true
+}
+
 func (s *session) footerCostFG() string {
 	if s.usage.CostKnown {
 		return s.theme.Success
@@ -100,15 +173,7 @@ func (s *session) footerThinkingFG() string {
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
 func (s *session) fullFooterLines(cols int) []string {
-	ctxEst := s.contextEstimate()
-	ctxLimit := 0
-	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
-		ctxLimit = r.ContextWindow
-	}
-	ctxText := fmt.Sprintf("~%d", ctxEst)
-	if ctxLimit > 0 {
-		ctxText += fmt.Sprintf("/%d", ctxLimit)
-	}
+	ctxText := s.contextUsageText()
 	path := sanitize(displayHomePath(s.opts.WorkDir))
 	branch := displayOr(s.gitBranch(), "-")
 	line1 := s.renderFooterLine([]footerSegment{
@@ -121,11 +186,7 @@ func (s *session) fullFooterLines(cols int) []string {
 	case s.picker != "":
 		line2 = s.renderFooterLine([]footerSegment{{"Up/Down select, Enter confirm, Esc cancel", s.theme.Prompt}})
 	case s.pendingApproval != nil:
-		req := s.pendingApproval.req
-		text := "o/s/p/g=once/session/project/global  d=deny"
-		if cap := core.DirectoryCapability(req.Tool); cap != "" {
-			text = "o/s/p/g=exact  O/S/P/G=dir-" + cap + " subtree  d=deny"
-		}
+		text := s.approvalFooterHint(s.pendingApproval.req)
 		line2 = s.renderFooterLine([]footerSegment{{text, s.theme.Warning}})
 	case s.busy:
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
@@ -142,12 +203,16 @@ func (s *session) fullFooterLines(cols int) []string {
 		segs := []footerSegment{
 			{"sess:", s.theme.Muted}, {s.sessionShort(), s.theme.Accent},
 			{"  ctx:", s.theme.Muted}, {ctxText, s.theme.Text},
-			{"  tok:", s.theme.Muted}, {fmt.Sprintf("%d/%d", s.usage.InputTokens, s.usage.OutputTokens), s.theme.Text},
-			{"  cost:", s.theme.Muted}, {formatCost(s.usage), s.footerCostFG()},
-			{"  mode:", s.theme.Muted}, {string(s.mode), s.footerModeFG()},
-			{"  think:", s.theme.Muted}, {s.thinking, s.footerThinkingFG()},
-			{"  rules:", s.theme.Muted}, {fmt.Sprintf("%d", rules), rulesFG},
+			{"  tok:", s.theme.Muted}, {formatTokenCount(s.usage.InputTokens) + "/" + formatTokenCount(s.usage.OutputTokens), s.theme.Text},
 		}
+		if cost, ok := s.costText(); ok {
+			segs = append(segs, footerSegment{"  cost:", s.theme.Muted}, footerSegment{cost, s.footerCostFG()})
+		}
+		segs = append(segs,
+			footerSegment{"  mode:", s.theme.Muted}, footerSegment{string(s.mode), s.footerModeFG()},
+			footerSegment{"  think:", s.theme.Muted}, footerSegment{s.thinking, s.footerThinkingFG()},
+			footerSegment{"  rules:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
+		)
 		if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
 			segs = append(segs,
 				footerSegment{"  bytes:", s.theme.Muted},
@@ -213,7 +278,7 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 	case s.picker != "":
 		line = s.renderFooterLine([]footerSegment{{"Up/Down Enter Esc", s.theme.Prompt}})
 	case s.pendingApproval != nil:
-		line = s.renderFooterLine([]footerSegment{{"o/s/p/g approve  d deny", s.theme.Warning}})
+		line = s.renderFooterLine([]footerSegment{{s.approvalFooterHint(s.pendingApproval.req), s.theme.Warning}})
 	case s.busy:
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		prefix := fmt.Sprintf("%s Working", frames[s.spinner%len(frames)])

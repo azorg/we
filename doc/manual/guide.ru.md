@@ -131,14 +131,26 @@ redaction:
 
 `we "<промпт>"` — сокращение для `we run "<промпт>"`: если первый аргумент
 не является зарегистрированной командой, он считается промптом (для
-промпта, начинающегося с дефиса, используйте `--`).
+промпта, начинающегося с дефиса, используйте `--`). Сессии: `we ls`
+(список сохранённых сессий, `--json`), `we --resume <id> "<промпт>"` или
+`we --resume <id> run ...` (продолжить сохранённую сессию), `we session ...`.
+Пакеты расширений: `we pack`/`export`/`import`, `we list`, `we install`,
+`we remove`/`uninstall`; `we update` в 0.0.1 явно сообщает об отсутствии
+канала обновлений.
 
 ## TUI
 
 `we tui` (или `we` на TTY) открывает интерактивный экран
 (заголовок/транскрипт/редактор/футер). Slash-команды: `/help`, `/quit`,
-`/mode`, `/full-access`, `/model`, `/permissions`, `/redaction`. Без TTY
-используется построчный режим.
+`/mode`, `/full-access`, `/model`, `/permissions`, `/redaction` и др.
+Полный список команд — `/help` (группы Models/settings, Permissions,
+Privacy, Sessions, Context, General, Custom); `/help <команда>` и
+`/<команда> -h|--help` показывают usage/описание/аргументы/примеры без
+выполнения. Аргументы и подкоманды (`/model`, `/thinking`, `/permissions`,
+`/redaction`, `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`,
+`/import`, `/login`, `/logout` и др.) поддерживают живое автодополнение;
+неизвестная команда предлагает ближайшие; динамические `/skill:<name>` и
+шаблоны входят в тот же реестр. Без TTY используется построчный режим.
 
 В raw-режиме во время запроса к LLM строка статуса показывает спиннер и
 `Working` (как в pi) со счётчиками текущей итерации `RX tokens`, `TX tokens`,
@@ -166,9 +178,12 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
 локальных моделей — `power-watts` и `energy-price-kwh` (расчёт кВт·ч по
-времени вызова). Без параметров стоимость — `cost:unknown`, иначе футер
-показывает `cost:$...`; в JSON/RPC `usage` есть `cost`, `cost_known`,
-`currency`, `energy_kwh`, `duration_ms`.
+времени вызова). Поле `cost:` в футере выводится **только если тариф
+указан в настройках модели** (`cost:$...`); без тарифа оно отсутствует.
+В JSON/RPC `usage` есть `cost`, `cost_known`, `currency`, `energy_kwh`,
+`duration_ms`. Контекст в футере показывается как
+`ctx:<использовано>%/<всего>` с множителями `K`/`M` (например,
+`12.5%/128K`; без окна — `~<human>`).
 
 В стартовом приветствии пять блоков, разделённых пустыми строками:
 (1) цветной ASCII-баннер `WE` + `We Extend the commons` и версия

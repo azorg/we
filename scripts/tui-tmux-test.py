@@ -235,7 +235,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(rules == [19, 21], f"rules at rows {rules}, want [19, 21]")
         check(lines[22].startswith("dir:"), f"footer line 1 = {lines[22]!r}")
         check(lines[22].startswith("dir:" + ws), f"outside-home dir should stay absolute: {lines[22]!r}")
-        check("sess:" in lines[23] and "cost:unknown" in lines[23], f"footer line 2 = {lines[23]!r}")
+        check("sess:" in lines[23] and "ctx:" in lines[23] and "cost:" not in lines[23], f"footer line 2 = {lines[23]!r}")
         return lines
 
     # UI-001 startup layout
@@ -267,7 +267,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(visible_len(l) <= 80, f"line {i+1} wider than 80: {l!r}")
         foot = lines[-2:]
         check(foot[0].startswith("dir:") and "model:" in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
-        check(foot[1].startswith("sess:") and "cost:unknown" in foot[1], f"footer line 2 split/bad: {foot[1]!r}")
+        check(foot[1].startswith("sess:") and "ctx:" in foot[1] and "cost:" not in foot[1], f"footer line 2 split/bad: {foot[1]!r}")
         check(not any(l.startswith(":chat") or l.strip() == "gs" for l in lines), "footer/help broke mid-token")
         check(any(("┃" in l or "│" in l) for l in lines[:19]), "scrollbar missing for overflowing /help transcript")
         save_artifact("UI-002", "we")
@@ -736,7 +736,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(tmux.cursor("we")[1] <= 9, f"40x10 cursor row out of bounds: {tmux.cursor('we')}")
         tmux.resize("we", 80, 24)
         lines2 = tmux.wait_until("we", lambda ls: len(ls) == 24 and "sess:" in "\n".join(ls), 3, "back to full footer 80x24")
-        check(len(lines2) == 24 and "cost:" in "\n".join(lines2), "80x24 full footer not restored")
+        check(len(lines2) == 24 and "tok:" in "\n".join(lines2) and "mode:" in "\n".join(lines2), "80x24 full footer not restored")
         save_artifact("UI-020", "we")
         return "40x10 compact layout and full 80x24 restore"
 
@@ -764,6 +764,54 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-021", "we")
         return "startup banner+version, brief help, then blank-separated [Context]/[Extensions]/[Skill]"
 
+    # UI-022 command registry help and argument completion
+    def ui022():
+        skill_dir = os.path.join(agent, "skills", "review")
+        os.makedirs(skill_dir, exist_ok=True)
+        with open(os.path.join(skill_dir, "SKILL.md"), "w") as f:
+            f.write("---\nname: review\ndescription: code review\n---\nReview the code.\n")
+        try:
+            start_we()
+            tmux.send("we", text="/thinking ")
+            lines = tmux.wait_until("we", lambda ls: any("minimal" in l for l in ls), 3, "argument completion /thinking")
+            check(any("high" in l for l in lines), "argument completion missing high")
+            tmux.send("we", key="Escape")
+            clear_editor()
+            tmux.send("we", text="/help /model")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Command: /model")
+            lines = tmux.capture("we")
+            text = "\n".join(lines)
+            for token in ("Usage: /model", "Description:", "Arguments:", "Examples:"):
+                check(token in text, f"/help /model missing {token!r}:\n{text}")
+            clear_editor()
+            tmux.send("we", text="/thinking --help")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Command: /thinking")
+            text = "\n".join(tmux.capture("we"))
+            check("Usage: /thinking" in text, "/thinking --help missing usage")
+            check("think:off" in text, "/thinking --help changed state or footer missing think:off")
+            clear_editor()
+            tmux.send("we", text="/skill:r")
+            tmux.wait_until("we", lambda ls: any("skill:review" in l for l in ls), 3, "dynamic command completion")
+            clear_editor()
+            tmux.send("we", text="/skill:review --help")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Command: /skill:review")
+            check("code review" in "\n".join(tmux.capture("we")), "dynamic command help missing description")
+            clear_editor()
+            tmux.send("we", text="/tehme")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "unknown command")
+            text = "\n".join(tmux.capture("we"))
+            check("Did you mean" in text and "/theme" in text, f"unknown command suggestion missing:\n{text}")
+            for l in tmux.capture("we"):
+                check(visible_len(l) <= 80, f"UI-022 row wider than 80: {l!r}")
+            save_artifact("UI-022", "we")
+            return "help/arg completion/dynamic commands/unknown suggestions"
+        finally:
+            shutil.rmtree(os.path.join(agent, "skills"), ignore_errors=True)
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -785,6 +833,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-019", ui019)
     record("UI-020", ui020)
     record("UI-021", ui021)
+    record("UI-022", ui022)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

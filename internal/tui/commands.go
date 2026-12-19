@@ -44,20 +44,26 @@ func (s *session) sessionShort() string {
 }
 
 func (s *session) helpText() string {
-	return strings.Join([]string{
-		"Commands:",
-		"  Models/settings: /model [ref|list], /thinking [level], /scoped-models, /settings, /wizard, /theme, /hotkeys",
-		"  Permissions:     /permissions [list|allow|deny|revoke|reset|mode], /mode, /full-access",
-		"  Privacy:         /redaction [status|preview TEXT|on|off]",
-		"  Sessions:        /new, /session, /name [name], /resume [id], /fork, /clone, /export [path], /import <path>",
-		"  Context:         /compact [instructions], /tree, /reload, /trust, /mcp, /login, /logout, /copy, /changelog",
-		"  General:         /help, /hotkeys, /search <text>, /quit",
-		"",
-		s.customCommandsHelp(),
+	lines := []string{"Commands:"}
+	specs := s.commandRegistry()
+	for _, category := range commandCategories {
+		var parts []string
+		for _, spec := range specs {
+			if spec.Category == category {
+				parts = append(parts, spec.Name)
+			}
+		}
+		if len(parts) == 0 {
+			continue
+		}
+		lines = append(lines, "  "+category+": "+strings.Join(parts, " "))
+	}
+	lines = append(lines, "", s.customCommandsHelp(), "",
 		"Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort, Ctrl+C=clear/exit, Ctrl+D=delete/exit,",
 		"  arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word, Ctrl+U/K=delete line, Ctrl+Y=yank,",
 		"  Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll transcript, Shift+Tab=thinking.",
-	}, "\n")
+		"Use /help <command> or /<command> --help for command details without executing it.")
+	return strings.Join(lines, "\n")
 }
 
 func (s *session) hotkeysText() string {
@@ -382,11 +388,10 @@ func (s *session) handleSearch(args []string) string {
 
 func (s *session) customCommandsHelp() string {
 	var parts []string
-	for _, sk := range s.skills {
-		parts = append(parts, "/skill:"+sk.Name)
-	}
-	for _, pr := range s.prompts {
-		parts = append(parts, "/"+pr.Name)
+	for _, spec := range s.commandRegistry() {
+		if spec.Dynamic {
+			parts = append(parts, spec.Name)
+		}
 	}
 	if len(parts) == 0 {
 		return "Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)"

@@ -22,5 +22,6 @@
 [~] WE-0057  Полная CLI-поверхность (план 0054); сделано: default prompt, `--list-models`, `config edit`, `auth` surface, глобальный `--agent-dir`, опции `SPEC-D` §2.2 (`--models`, `--resume`, `--fork`, `--name`, ресурсные флаги, `--theme/--use-theme`, `--tui-mode`, `--verbose`, `--offline`), `--export` HTML/JSONL, алиасы `pack/list/install/remove/uninstall`, `update` fail-closed; осталось: `internal/cliui`, man подкоманд, флаги расширений
 [ ] WE-0058  Безопасность/receipts/managed policy/observability/NFR (план 0055)
 [ ] WE-0059  Субагенты/оркестрация/compaction/tree (план 0056)
+[~] WE-0061  Единый реестр команд TUI, автодополнение и справка (план 0058, REQ-TUI-022); сделано: реестр/`/help <cmd>`/`--help`/аргументное completion/динамические команды/tmux `UI-022`; осталось: SPEC-V/`commands-check`, man-синхронизация
 [ ] WE-0060  Документация RU/EN/UX-приёмка/паритет/релиз 0.0.1/ai-rnd (план 0057)
 [ ] WE-0061  TUI: единый реестр команд, автодополнение и справка для ВСЕХ команд (план 0058)

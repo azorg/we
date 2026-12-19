@@ -130,14 +130,25 @@ redaction:
 
 `we "<prompt>"` is a shortcut for `we run "<prompt>"`: when the first
 argument is not a registered command, it is treated as a prompt (use `--`
-for prompts that start with a dash).
+for prompts that start with a dash). Sessions: `we ls` (list saved sessions,
+`--json`), `we --resume <id> "<prompt>"` or `we --resume <id> run ...`
+(continue a saved session), `we session ...`. Extension packages:
+`we pack`/`export`/`import`, `we list`, `we install`, `we remove`/`uninstall`;
+`we update` explicitly reports that no update channel is configured in 0.0.1.
 
 ## TUI
 
 `we tui` (or `we` on a TTY) opens the interactive screen
 (header/transcript/editor/footer). Slash commands: `/help`, `/quit`, `/mode`,
-`/full-access`, `/model`, `/permissions`, `/redaction`. Without a TTY, line
-mode is used.
+`/full-access`, `/model`, `/permissions`, `/redaction` and more. The full
+list is `/help` (groups Models/settings, Permissions, Privacy, Sessions,
+Context, General, Custom); `/help <command>` and `/<command> -h|--help` show
+usage/description/arguments/examples without executing. Arguments and
+subcommands (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`,
+`/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`, `/login`,
+`/logout` and more) have live completion; unknown commands suggest nearest
+ones; dynamic `/skill:<name>` and prompt templates use the same registry.
+Without a TTY, line mode is used.
 
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,
@@ -152,7 +163,17 @@ cursor at the visual cell, and live `/` (commands) and `@` (files)
 autocomplete below the editor: `Tab` accepts, Up/Down select, Esc closes the
 menu, Enter accepts and submits. When the transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel and is
-hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. The startup greeting consists of five blocks separated by blank lines:
+hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
+`cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
+local models — `power-watts` and `energy-price-kwh` (kWh cost by call
+duration). The footer `cost:` field is shown **only when a tariff is
+configured in model settings** (`cost:$...`); without a tariff it is
+omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
+`energy_kwh`, `duration_ms`. Context is shown as
+`ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`;
+without a window — `~<human>`).
+
+The startup greeting consists of five blocks separated by blank lines:
 (1) colored ASCII banner `WE` + `We Extend the commons` and version
 `we <Version>+<GitHash>` (no build time; full metadata via
 `we --version`/`-v`); (2) brief help (`/help` and keys); (3) `[Context]`

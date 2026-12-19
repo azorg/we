@@ -836,6 +836,16 @@ DEPRECATED и сохранены для истории (не удаляются)
 `SPEC-T` §2.1.2/§7, `internal/tui` (`buildStartupWelcome`), golden
 `startup-80x24`, `UI-021`, руководство RU/EN.
 
+`D-60` ПРИНЯТО 2026-12-19 (указания Автора по футеру TUI).
+(1) Контекст выводится как в pi: `ctx:<used>%/<total>` с human-
+множителями `K`/`M` (например, `12.5%/128K`; без окна — `~<human>`).
+(2) Поле `cost:` выводится ТОЛЬКО если тариф (`input-cost`/`output-cost`/
+`cache-*` или `power-watts`+`energy-price-kwh`) указан в настройках
+модели; без тарифа поле отсутствует (не `cost:unknown`). Последствия:
+`internal/tui/footer.go`/`layout.go`, `SPEC-T` §2.1.6,
+`REQ-LLM-012`/`REQ-CFG-011`, golden/footer/compact-тесты, `UI-001`/`UI-002`/`UI-020`,
+руководство RU/EN.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,
