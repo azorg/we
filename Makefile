@@ -25,6 +25,8 @@ export LC_ALL = C
         docs hooks check-external code-docrefs readme readme-check \
         confdocs confdocs-check
 
+all: build
+
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
 	@awk 'BEGIN { FS = ":.*## " } /^[a-z0-9_-]+:.*## / { printf "  %-18s %s\n", $$1, $$2 }' $(MAKEFILE_LIST)

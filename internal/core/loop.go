@@ -78,6 +78,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	}
 	messages = append(messages, llm.Message{Role: "user", Content: re.Mask(prompt)})
 
+	var usage Usage
 	emit := func(ev Event) {
 		if opts.OnEvent != nil {
 			opts.OnEvent(ev)
@@ -95,6 +96,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		if err != nil {
 			return Result{}, err
 		}
+		usage = addUsage(usage, resp.Usage)
 		// Keep the model-visible (masked) content in history; decode only the
 		// values needed for tool execution and final user output.
 		maskedAssistant := maskMessage(re, llm.Message{Role: "assistant", Content: resp.Content})
@@ -111,7 +113,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			if strings.TrimSpace(text) == "" {
 				return Result{}, fmt.Errorf("core: model returned no text content")
 			}
-			return Result{Text: text, Messages: messages}, nil
+			return Result{Text: text, Messages: messages, Usage: usage}, nil
 		}
 
 		var results []llm.ContentBlock
@@ -322,6 +324,35 @@ func truncateToolOutput(s string) string {
 		cut--
 	}
 	return s[:cut] + "\n...[truncated]"
+}
+
+func addUsage(dst Usage, raw map[string]any) Usage {
+	if len(raw) == 0 {
+		return dst
+	}
+	get := func(keys ...string) int {
+		for _, k := range keys {
+			if v, ok := raw[k]; ok {
+				switch n := v.(type) {
+				case float64:
+					return int(n)
+				case int:
+					return n
+				}
+			}
+		}
+		return 0
+	}
+	in := get("input_tokens", "prompt_tokens", "promptTokenCount")
+	out := get("output_tokens", "completion_tokens", "candidatesTokenCount")
+	total := get("total_tokens", "totalTokenCount")
+	if total == 0 {
+		total = in + out
+	}
+	dst.InputTokens += in
+	dst.OutputTokens += out
+	dst.TotalTokens += total
+	return dst
 }
 
 // maskRequest returns a copy of req with sensitive text replaced by placeholders.

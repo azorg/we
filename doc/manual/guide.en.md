@@ -122,6 +122,12 @@ redaction:
 `/full-access`, `/model`, `/permissions`, `/redaction`. Without a TTY, line
 mode is used.
 
+The version/hash/build time is shown once in the startup transcript; no
+permanent header occupies the screen. Service info sits in the two bottom
+footer lines: directory, git branch, provider/model, permission mode,
+thinking, session, context (~tokens/limit), token in/out, cost (unknown
+without a price table), rules, mouse, theme.
+
 ## Help and man pages
 
 ```bash

@@ -186,11 +186,17 @@ func TestRawRenderShowsCursorAtEditor(t *testing.T) {
 	if strings.Contains(text, "\x1b[?25l") {
 		t.Errorf("raw render hides cursor")
 	}
-	if !strings.Contains(text, "\x1b[23;6H") {
+	if !strings.Contains(text, "\x1b[22;6H") {
 		t.Errorf("raw render does not position cursor at editor end: %q", text)
 	}
 	if !strings.Contains(text, "─") {
 		t.Errorf("raw render missing Unicode separator: %q", text)
+	}
+	if strings.Contains(text, "we 0.") {
+		t.Errorf("version should not be kept in raw header: %q", text)
+	}
+	if !strings.Contains(text, "dir:/tmp") || !strings.Contains(text, "ctx:") || !strings.Contains(text, "cost:unknown") {
+		t.Errorf("footer missing service info: %q", text)
 	}
 }
 
@@ -217,14 +223,31 @@ func TestRenderRawAdaptsToResize(t *testing.T) {
 	large, _ := os.ReadFile(f.Name())
 	smallS, largeS := string(small), string(large)
 	// 24 rows: editor row = 23; 40 rows: editor row = 39.
-	if !strings.Contains(smallS, "\x1b[23;7H") || !strings.Contains(smallS, "\x1b[?25h") {
+	if !strings.Contains(smallS, "\x1b[22;7H") || !strings.Contains(smallS, "\x1b[?25h") {
 		t.Errorf("80x24 render cursor missing: %q", smallS)
 	}
-	if !strings.Contains(largeS, "\x1b[39;7H") || !strings.Contains(largeS, "\x1b[?25h") {
+	if !strings.Contains(largeS, "\x1b[38;7H") || !strings.Contains(largeS, "\x1b[?25h") {
 		t.Errorf("120x40 render did not adapt cursor row: %q", largeS)
 	}
 	if strings.Count(smallS, "─") != 80 || strings.Count(largeS, "─") != 120 {
 		t.Errorf("separator width did not adapt: 80x24=%d 120x40=%d", strings.Count(smallS, "─"), strings.Count(largeS, "─"))
+	}
+}
+
+func TestGitBranchRead(t *testing.T) {
+	dir := t.TempDir()
+	s := &session{opts: Options{WorkDir: dir}}
+	if got := s.gitBranch(); got != "" {
+		t.Errorf("non-repo branch = %q, want empty", got)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref: refs/heads/develop\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.gitBranch(); got != "develop" {
+		t.Errorf("gitBranch = %q, want develop", got)
 	}
 }
 

@@ -54,6 +54,13 @@ type Event struct {
 	IsError bool
 }
 
+// Usage holds accumulated token counts for a run when reported by providers.
+type Usage struct {
+	InputTokens  int
+	OutputTokens int
+	TotalTokens  int
+}
+
 // Result is the outcome of one agent-loop run.
 type Result struct {
 	// Text is the final assistant text.
@@ -62,6 +69,9 @@ type Result struct {
 	// Messages is the complete conversation transcript, including history,
 	// user prompt, assistant messages, and tool results.
 	Messages []llm.Message
+
+	// Usage is accumulated provider token usage (zero when unknown).
+	Usage Usage
 }
 
 // MessagesClient is the LLM provider component used by the loop.

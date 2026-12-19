@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -56,6 +57,7 @@ type session struct {
 	editorRow        int
 	editorCol        int
 	pendingKeyAction string
+	usage            core.Usage
 }
 
 // New returns the default TUI App implementation.
@@ -424,6 +426,9 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	s.history = res.Messages
+	s.usage.InputTokens += res.Usage.InputTokens
+	s.usage.OutputTokens += res.Usage.OutputTokens
+	s.usage.TotalTokens += res.Usage.TotalTokens
 	if res.Text != "" {
 		s.lastResp = res.Text
 		s.say(res.Text)
@@ -717,14 +722,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	var b strings.Builder
 	b.WriteString("\x1b[2J\x1b[H")
-	header := fmt.Sprintf("we %s | %s | mode:%s | model:%s | theme:%s | redaction:%s",
-		version.BuildInfo(), sanitize(s.opts.WorkDir), s.mode, s.modelRef, s.themeName, enabledWord(s.redaction.Enabled()))
-	if len([]rune(header)) > cols {
-		header = string([]rune(header)[:cols])
-	}
-	b.WriteString(Paint(header, s.theme.Header, s.colors) + "\r\n")
-	// Reserve header + 2 editor lines + footer.
-	visible := rows - 4
+	// Startup info (version/build) goes to the transcript once; the fixed
+	// bottom area holds service state only.
+	visible := rows - 4 // separator + editor + two footer lines
 	if visible < 1 {
 		visible = 1
 	}
@@ -781,18 +781,33 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cur = len(input)
 	}
 	cursorCol := 3 + len([]rune(strings.ReplaceAll(string(input[:cur]), "\n", "⏎ ")))
-	footer := fmt.Sprintf("dir:%s  sess:%s  model:%s  think:%s  mode:%s  msgs:%d  rules:%d",
-		baseName(s.opts.WorkDir), s.sessionShort(), s.modelRef, s.thinking, s.mode, len(s.history), s.ruleCount())
+	ctxEst := s.contextEstimate()
+	ctxLimit := 0
+	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
+		ctxLimit = r.ContextWindow
+	}
+	ctxText := fmt.Sprintf("~%d", ctxEst)
+	if ctxLimit > 0 {
+		ctxText += fmt.Sprintf("/%d", ctxLimit)
+	}
+	costText := "unknown"
+	footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s  mode:%s  think:%s",
+		sanitize(s.opts.WorkDir), displayOr(s.gitBranch(), "-"), s.modelRef, s.mode, s.thinking)
+	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:%s  rules:%d  mouse:%s  theme:%s",
+		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, costText, s.ruleCount(), enabledWord(s.mouse), s.themeName)
 	if s.scroll > 0 {
-		footer += fmt.Sprintf("  scroll:+%d", s.scroll)
+		footer2 += fmt.Sprintf("  scroll:+%d", s.scroll)
 	}
-	footer += "  /help /hotkeys"
-	if len([]rune(footer)) > cols {
-		footer = string([]rune(footer)[:cols])
+	if len([]rune(footer1)) > cols {
+		footer1 = string([]rune(footer1)[:cols])
 	}
-	b.WriteString(Paint(footer, s.theme.Muted, s.colors))
+	if len([]rune(footer2)) > cols {
+		footer2 = string([]rune(footer2)[:cols])
+	}
+	b.WriteString(Paint(footer1, s.theme.Muted, s.colors) + "\r\n")
+	b.WriteString(Paint(footer2, s.theme.Muted, s.colors))
 	// Place a visible cursor at the current editor cursor position.
-	cursorRow := visible + 3
+	cursorRow := visible + 2
 	if cursorCol > cols {
 		cursorCol = cols
 	}
@@ -814,6 +829,76 @@ func (s *session) ruleCount() int {
 		return 0
 	}
 	return len(entries)
+}
+
+func displayOr(v, fallback string) string {
+	if strings.TrimSpace(v) == "" {
+		return fallback
+	}
+	return v
+}
+
+func (s *session) gitBranch() string {
+	dir := s.opts.WorkDir
+	if dir == "" {
+		dir = "."
+	}
+	cur, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	for {
+		gitPath := filepath.Join(cur, ".git")
+		info, err := os.Stat(gitPath)
+		if err == nil {
+			head := filepath.Join(gitPath, "HEAD")
+			if !info.IsDir() {
+				// Git worktree/submodule: .git is a file with "gitdir: ...".
+				data, rerr := os.ReadFile(gitPath)
+				if rerr != nil {
+					return ""
+				}
+				line := strings.TrimSpace(string(data))
+				if strings.HasPrefix(line, "gitdir:") {
+					gd := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+					if !filepath.IsAbs(gd) {
+						gd = filepath.Join(cur, gd)
+					}
+					head = filepath.Join(gd, "HEAD")
+				}
+			}
+			data, rerr := os.ReadFile(head)
+			if rerr != nil {
+				return ""
+			}
+			ref := strings.TrimSpace(string(data))
+			if strings.HasPrefix(ref, "ref: refs/heads/") {
+				return strings.TrimPrefix(ref, "ref: refs/heads/")
+			}
+			if len(ref) >= 7 {
+				return "detached@" + ref[:7]
+			}
+			return ref
+		}
+		parent := filepath.Dir(cur)
+		if parent == cur {
+			return ""
+		}
+		cur = parent
+	}
+}
+
+func (s *session) contextEstimate() int {
+	chars := 0
+	for _, m := range s.history {
+		switch c := m.Content.(type) {
+		case string:
+			chars += len(c)
+		default:
+			chars += len(fmt.Sprint(c))
+		}
+	}
+	return chars / 4
 }
 
 // EOF: "tui.go"
