@@ -10,7 +10,11 @@ IDEA → SPEC → план → тесты → код → проверки → д
 ## Сейчас
 
 - Этап 0 «Каркас и IDEA» — выполнен: репозиторий, каркас ai-rnd,
-  `IDEA.md`/`IDEA.pdf` (версия `0.0.1`), `D-01..D-06`.
+  `IDEA.md`/`IDEA.pdf` (версия `0.0.1`), `D-01..D-10`.
+- Git-flow проекта (`D-10`): `main` = Initial commit + merge-коммит
+  этапа «первичная IDEA и каркас We Extend (we) готовы»; `develop` —
+  ветка разработки (SPEC, корректировки IDEA, код); MR `develop`→`main`
+  после этапов.
 - `we` — публичный пилот `ai-rnd` (`D-06`); сквозная вторичная миссия:
   обобщаемые уроки/шаблоны/гейты/инструменты передавать в `ai-rnd`.
 - Версия `0.0.1` фиксируется на весь путь до первой рабочей сборки,
@@ -39,5 +43,5 @@ IDEA → SPEC → план → тесты → код → проверки → д
 ## Ссылки
 
 `IDEA.md`, `TODO.md`, `doc/ai/STATE.md`, `doc/SPEC/README.md`,
-`doc/ai/quality/DECISIONS.md` (`D-06`), `~/work/ai-rnd-pilots.md`,
+`doc/ai/quality/DECISIONS.md` (`D-06`, `D-10`), `~/work/ai-rnd-pilots.md`,
 `~/work/ai-rnd/pilot/`.
