@@ -4,6 +4,19 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- План 0050 / `REQ-QA-010`, `SPEC-H`: добавлен генератор трассировки
+  `tools/spectrace` (`-write`/`-check`), исходная карта
+  `doc/SPEC/TRACE-MAP.tsv` (160 ID из SPEC, статусы из аудита 0049 +
+  явные PLANNED/PROC для неаудированных), сгенерированный
+  `doc/SPEC/TRACE.tsv` (PASS 24, PARTIAL 48, PLANNED 80, PROC 7, OPEN 1);
+  `make trace`/`make trace-check` включены в `make check`; обновлены
+  `SPEC-H`, план 0050. Тесты `tools/spectrace`.
+- Проверки: `go test ./tools/spectrace` PASS, `make trace-check` PASS,
+  `make check` PASS (tmux 18/18, gates/debt/e2e). Коммит в `develop`,
+  без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 3 / `D-36`, `REQ-EXT-030`: Go/Python-расширения запускаются
   через `pkg/ext.StartRuntime` внутри Linux bubblewrap (`--unshare-all`,
   ro-root, private `/tmp`/`/proc`, маскирование секретов и agent-store,

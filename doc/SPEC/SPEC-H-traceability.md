@@ -12,8 +12,11 @@
 1.1. Каждый `REQ`/`INV`/`AC` имеет уникальный ID; один ID — один
 проверяемый смысл.
 1.2. Каждый `MUST` имеет способ проверки (`PASS`/`GATE`/`STAND`/`PROC`)
-и запись в матрице `REQ → AC/тест → статус` (`doc/SPEC/TRACE.tsv` или
-`doc/ai/quality/EVIDENCE.tsv` после появления кода/тестов).
+и запись в матрице `REQ → AC/тест → статус`: источник —
+`doc/SPEC/TRACE-MAP.tsv`, производный артефакт — `doc/SPEC/TRACE.tsv`
+(генерируется `tools/spectrace`; `make trace`/`make trace-check` в `make check`).
+В `SPEC-I`/`doc/ai/quality/EVIDENCE.tsv` допускаются дополнительные
+артефакты прогонов.
 1.3. Тесты/артефакты ссылаются на ID (`spec:`/`AC-*`), а не наоборот
 через внешние документы; код продукта НЕ ссылается на `doc/ai`.
 1.4. Изменение требования — через SPEC/CR; IDEA остаётся информативной;
@@ -55,5 +58,5 @@
 ## 4. Инструменты
 
 `make idea-check` (IDEA↔SPEC), `python3 ai-rnd/tools/plan_check.py`,
-`make check` (ссылки/версии), дальнейшее — `make trace-check`/матрица
-`TRACE.tsv` (заводится при появлении тестов).
+`make check` (ссылки/версии), `make trace`/`make trace-check` — покрытие
+`TRACE-MAP.tsv` и актуальность сгенерированного `TRACE.tsv`.

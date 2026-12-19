@@ -1,0 +1,161 @@
+ID	Status	Evidence	Notes
+AC-BUILD-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+AC-COMPAT-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+AC-E2E-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+AC-PROC-020	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+AC-REL-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+AC-UX-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+AC-ZERO-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+INV-BUILD-001	PASS	`CGO_ENABLED=0`, 5 внешних модулей в `pkg/EXTERNAL.md`, `check-external` PASS	-
+INV-BUILD-002	PASS	версия только из `VERSION.txt`, проверяется `check-scaffold.sh`	-
+INV-CFG-001	PASS	YAML/JSON, env, валидация; проектный overlay `D-34` реализован (`LoadWorkspace`, `--approve/--no-approve`), но полный набор ключей схемы ещё не покрыт	-
+INV-EXT-001	PARTIAL	манифест/permissions/рантаймы есть; единый capability/events/commands API в ядре не завершён	-
+INV-EXT-002	PARTIAL	Lua sandbox; Go/Python-процессы пока без bwrap-профиля `D-36`, capability fs/net/secrets не реализован	-
+INV-PROC-001	PROC	SPEC/решения/планы ведутся; трасса `TRACE.tsv` пока отсутствует	-
+INV-SEC-001	PARTIAL	0600 auth/permissions, trust, redaction; нет receipts/managed policy/секрет-сканирования в `make check`	-
+INV-TERM-001	PARTIAL	общее ядро/сервис конфигурации; отдельного паритетного теста CLI↔TUI действий мало	-
+REQ-AGENT-001	PARTIAL	роли `agents/*.md`, выбор модели, tool `agent`, runner в `run/TUI`, наследование limits из роли; нет бюджетов/параллельной оркестрации/наблюдаемости/ограничения рекурсии/сессий субагентов	-
+REQ-AGENT-002	OPEN	auto-роутинг (малая локальная/большая облачная) не реализован (`SHOULD`, `OPEN-11`)	-
+REQ-AGENT-003	PASS	явная/родительская/default модель субагента, недоступная модель — ошибка, тесты	-
+REQ-ARCH-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ARCH-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ARCH-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ARCH-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ARCH-005	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ARCH-006	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-BUILD-001	PASS	статическая сборка, `pkg/EXTERNAL.md`, версия из `VERSION.txt`, `make check`	-
+REQ-BUILD-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-BUILD-010	PARTIAL	Linux, Windows cross-build/Wine smoke (SKIP без wine), macOS планы; arm64-сборка не в гейте	-
+REQ-CERT-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-CFG-001	PARTIAL	YAML/JSON, env, валидация, проектный overlay `D-34`; нет полного schema-поля и строгого режима неизвестных ключей	-
+REQ-CFG-002	PASS	пути config/models/auth/permissions/mcp/trust/keybindings/extensions/sessions/ext	-
+REQ-CFG-003	PASS	yconf сохраняет комментарии/порядок/неизвестные ключи, атомарная запись; тесты	-
+REQ-CFG-005	PARTIAL	`/wizard` и `config wizard` работают, credential без эха/логов; нет полного приёмочного сценария облако+локально на чистом конфиге	-
+REQ-CFG-006	PASS	≥4 API × ≥16 моделей, произвольное число, `provider/model[:thinking]`, тесты	-
+REQ-CFG-007	PARTIAL	CLI/TUI wizard используют один сервис; проверка подключения и полная эквивалентность операций не покрыты	-
+REQ-CFG-008	PASS	YAML по умолчанию, JSON второй/legacy, миграции, тесты	-
+REQ-CFG-009	PARTIAL	`config get/set/unset` только для ограниченного набора ключей; `/settings` не покрывает все секции; нет полного меню/поиска/подсказок	-
+REQ-CFG-010	PARTIAL	`tools/confdocs` и `make confdocs-check` работают для текущих 5 типов; при расширении схемы комментарии должны покрыть все новые поля	-
+REQ-CFG-011	PASS	стоимость/энергия в `models.yaml`, валидация, round-trip, `we models --json`	-
+REQ-CLI-001	PARTIAL	диспетчер, `run/-p`, `--mode`, default-промпт, `--list-models`, `--`, `@files`/stdin, help/version, глобальный `--agent-dir`; нет полного набора опций `SPEC-D` §2.2 (`--models`, `-r/--resume`, `--fork`, `--name`, `-e/--extension`, `--ski...	-
+REQ-CLI-002	PASS	`--mode json/rpc` JSONL-протокол и тесты/`e2e`; расширенные RPC-команды — `OPEN`	-
+REQ-CLI-003	PARTIAL	`config/models/permissions/redaction/auth/session/mcp/ext/doctor/trust/tui/run/help`; нет `pack/update/list` и части алиасов	-
+REQ-CLI-004	PARTIAL	CI-сценарии/e2e есть; `--export <file> [out]` и регистрация флагов расширений не завершены	-
+REQ-CLI-005	PASS	`-h/--h` короткая, `-help/--help/help` полная EN, man RU/EN, проверки `make check`; man подкоманд — срез	-
+REQ-CLI-006	PASS	word-wrap help/вывода, golden/тесты ширины	-
+REQ-COMPAT-001	PARTIAL	`PARITY.tsv` 38 строк, `make parity` PASS; 6 строк `planned` и нет дифференциальных прогонов против pi/opencode/codewhale	-
+REQ-CONTR-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-DOC-001	PARTIAL	README RU/EN, guide RU/EN, man RU/EN, FEATURES; нет полных руководств по CLI/TUI, конфигурации, провайдерам, безопасности, администрированию, расширениям; `docs-i18n-check` не заведён	-
+REQ-DOC-005	PARTIAL	часть документов устарела (`STATE`, `SPEC-C` матрица sandbox, `FEATURES`), глоссарий неполон, автопроверка полноты/соответствия не полная	-
+REQ-DOC-010	PLANNED	полная двуязычная документация автора расширений (API, примеры всех рантаймов, рецепты, диагностика) отсутствует	-
+REQ-DOC-020	PARTIAL	`SPEC-U`/`pkg/EXTERNAL.md`/ADR упоминают источники, но единого реестра происхождения с ревизиями/лицензиями/заимствованием нет	-
+REQ-DOC-030	PASS	`FEATURES.md`/`FEATURES.pdf` с `FEATURES-SHA256`, проверка `check-scaffold.sh`	-
+REQ-E-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-010	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-011	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-012	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-020	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-021	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-022	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-030	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-031	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-032	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-040	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-041	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-EXT-001	PARTIAL	манифест/валидация/scaffold/lint/state, Lua runtime, Go/Python JSON-RPC клиент, MCP, skills/prompts; Lua tools загружаются в `run/TUI`; нет единого capability-API/событий/hooks/команд/флагов/провайдеров/рендереров и загрузки Go/Python в ...	-
+REQ-EXT-010	PARTIAL	`we ext new	-
+REQ-EXT-020	PARTIAL	`.we-pack`, `MANIFEST.sha256`, traversal/secret-защиты, `install --yes`, `enable/disable/uninstall`, export/import алиасы; нет подписи/review token/каталога (`OPEN-13`)	-
+REQ-EXT-030	PARTIAL	Lua sandbox и Go/Python `RuntimeClient` (JSON-RPC stdio); нет запуска Go/Python-расширений в ядре с bwrap-профилем `D-36` и `we ext test --run`	-
+REQ-LLM-001	PARTIAL	4 адаптера, stream/tools/thinking payload, конфиг без лимита; нет image content blocks (`@files` только текст), часть capabilities/timeout/offline	-
+REQ-LLM-010	PARTIAL	retry 429/502/503/504 до дельты, timeout 90s? (проверить/настроить), ошибки без секретов; `--offline`/proxy/redirect hardening не завершены	-
+REQ-LLM-011	PASS	`we auth login/set/logout/status/check [--json]/print-api-key/print-bearer-token`, env/auth-ref, без логов; OAuth провайдеров — `OPEN-04`	-
+REQ-LLM-012	PASS	cost/energy accounting, `usage` JSONL/RPC, футер `cost:...`/`unknown`, тесты	-
+REQ-MCP-001	PARTIAL	stdio + Streamable HTTP JSON/SSE, headers/session, config add/remove/list/enable/disable/expose/probe, direct tools, doctor probe; нет OAuth login/logout (заглушки), `codemode`/`deferred`/`tool_search`, rug-pull проверки hash	-
+REQ-OBS-001	PARTIAL	`--version` с хешем, `doctor --json`, xlog-обёртка, структурированные JSON-ошибки; нет `--verbose`/`--log-level` поведения в CLI/TUI, ротации/уровней в реальных командах, отдельного `doc/ai/qa` протокола	-
+REQ-PROC-001	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-PROC-002	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-PROC-003	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-PROC-004	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-PROC-005	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-PROC-010	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-PROC-020	PARTIAL	записи об уроках есть (D-06), но нет систематического отчёта возврата в `ai-rnd` по этапам	-
+REQ-QA-010	PARTIAL	процесс/планы/`idea-check` есть; нет `TRACE.tsv`/`EVIDENCE.tsv`, трассировки каждого MUST на тест/AC, `plan_check`/`code-docrefs`/`test-race`/`arch-check`/`sast-gate` не все в `make check`	-
+REQ-REL-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-REL-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ROLE-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ROLE-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ROLE-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-ROLE-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-010	PARTIAL	permissions в манифесте deny-by-default, валидация wildcard; нет принудительного capability fs/net/exec/secrets/model/tools/limits в рантаймах и аудита	-
+REQ-SEC-020	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-021	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-022	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-023	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-024	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-025	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-026	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-027	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-030	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-031	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-032	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-033	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-034	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-035	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-036	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-037	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-038	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-039	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-040	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-041	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-042	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-043	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-044	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-045	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-046	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-047	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SES-001	PASS	JSONL `~/.we/sessions`, continue/resume/session-id/fork/name/import/export/compact/stats, HTML/JSONL export; секреты маскируются	-
+REQ-SES-002	PARTIAL	локальный compaction + архив истории; нет конфигурации `compaction.*`, LLM-summary/auto-threshold, branch summary; visual `/tree` — `D-38`/план 0056	-
+REQ-SKILL-001	PARTIAL	`SKILL.md` discovery, `/skill:<name>`, prompt templates `$ARGUMENTS/$N`, `/reload`; нет полной валидации/включения-отключения `enableSkillCommands` и документации	-
+REQ-TERM-001	PARTIAL	TUI raw/line и идеи xterm; пакет `internal/cliui` и явная адаптация с источником/ревизией не оформлены	-
+REQ-TERM-002	PASS	CLI-апплеты `internal/cmd`, коды 0/1/2, pass-through, тесты; `we <prompt>` default	-
+REQ-TEST-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-005	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-006	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-007	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-008	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-009	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-010	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TOOL-001	PASS	read/bash/edit/write/grep/find/ls, `--tools/-xt/-nt/-nbt`, `defaultTools` в схеме пока отсутствует (флаги работают)	-
+REQ-TOOL-002	PARTIAL	chat/ask/accept-edits/full-access, approvals once/session/project/global/deny, dir-subtree, guard/sandbox Linux bwrap, project trust; нет managed policy/receipts/Seatbelt/Windows sandbox (`OPEN-01/15`)	-
+REQ-TOOL-003	PARTIAL	лимиты/таймауты вывода bash/инструментов и структурированные ошибки; нет полного набора конфигурируемых лимитов и capability-API для всех рантаймов	-
+REQ-TUI-001	PARTIAL	большинство slash-команд и клавиш есть; `/settings`/`/tree`/`/resume`/`/login`/`/logout` — упрощённые, нет `/debug`, `/lang`, `/preview-request`	-
+REQ-TUI-002	PARTIAL	fullscreen/regular, редактор/перенос/autocomplete/скроллбар/темы/история; нет полного pi-уровня `011..018` и i18n RU/EN	-
+REQ-TUI-003	PARTIAL	общий сервис конфигурации/core; матрица паритета действий CLI↔TUI не оформлена тестами	-
+REQ-TUI-004	PARTIAL	14 тем (`dark..pi`), SGR, `NO_COLOR`/`TERM=dumb`, контраст-тест; нет полного набора семантических токенов/запроса палитры	-
+REQ-TUI-005	PARTIAL	`/settings` (числовое меню) + live-тема/режим/redaction/модель/скроллбар/double-Esc; нет всех секций/schema, поиска, go-doc подсказок, preview/rollback, `Ctrl+S`	-
+REQ-TUI-006	PASS	ANSI-aware wrap транскрипта/справки/футера/статуса, тесты/golden	-
+REQ-TUI-007	PASS	полоса `│`/`┃`, пересчёт, скрытие при fit; режимы `auto/always/hidden` (2026-12-19)	-
+REQ-TUI-008	PASS	pi-лейаут: 2 линейки, outputPad, мягкий перенос/курсор, 2-строчный футер, autocomplete, 80x24; tmux `UI-001..009`	-
+REQ-TUI-009	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TUI-010	PASS	`dir:~`/`~/...` внутри `$HOME`, абсолютный вне; тесты/`UI-011`	-
+REQ-TUI-011	PARTIAL	сырой построчный рендер, resize/alt-screen есть; нет компонентного дерева `render(width)`, дифференциального вывода/DEC 2026, стека оверлеев/фокуса, suspend/восстановления при сигналах, bracketed paste/Kitty-protocol, `fullscreenExitOutput`	-
+REQ-TUI-012	PARTIAL	мягкий перенос/курсор, undo/redo, история, kill-word, `Ctrl+C` 500мс, double-Esc `tree	-
+REQ-TUI-013	PARTIAL	streaming/Working/очереди steering/follow-up/`Alt+Up`/Esc-abort; нет сворачиваемых tool/thinking-компонентов (`Ctrl+O`/`Ctrl+T`), `Retrying`/`Compacting` индикаторов, `!`/`!!` bash-компонента, полной pending-зоны	-
+REQ-TUI-014	PARTIAL	follow-tail, jump-to-latest, PageUp/Down, `/search`, scrollbar modes; нет `Ctrl+Shift+F` оверлея с живой подсветкой, `half/line` навигации, prompt-границ OSC 133, drag/selection/copy-on-select/OSC 8, regular fallback	-
+REQ-TUI-015	PARTIAL	`/model` picker, `/trust` команда; `/resume`/`/tree`/`/scoped-models`/`/thinking` — упрощены, нет trust-модала при старте и полного `/settings`	-
+REQ-TUI-016	PARTIAL	темы/контраст/truecolor-hex; нет запроса палитры (OSC 10/11/4/DA1), авто-светлой/тёмной (OSC 2031), полной fallback-цепочки 256/16, dim-токенов	-
+REQ-TUI-017	PARTIAL	`pkg/markdown`/`pkg/diff`, sanitize, thinking preview; нет полного набора компонентов (tool/bash/compaction/branch/custom), стабильных незакрытых fences, ссылок/OSC 8, синтаксической подсветки, OSC 133 без утечки, LaTeX/Mermaid fallback	-
+REQ-TUI-018	PLANNED	UI-API расширений и оверлеи (`select/confirm/input/editor/custom`, `setStatus`/`setWidget`/рендереры) не реализованы	-
+REQ-UX-001	PARTIAL	zero-config/лицензия/отсутствие телеметрии/ошибки/часть UX есть; нет i18n переключения RU/EN, полного протокола приёмки `AC-UX-001`	-
+REQ-ZERO-001	PARTIAL	копирование бинаря/пустой HOME/`--help/--version` проверены e2e; нет полного приёмочного протокола `AC-ZERO-001` включая `-p`/TUI на пустом HOME	-
+REQ-ZERO-002	PASS	`--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, `config init/migrate/validate/reset/edit`, атомарность/yconf	-
