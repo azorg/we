@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
@@ -1206,15 +1207,14 @@ func (s *session) runLineLoop(ctx context.Context) error {
 	}
 	flush()
 	for !s.exited {
-		fmt.Fprint(s.out, "> ")
-		line, err := s.lineReader.ReadString('\n')
-		if err != nil && line == "" {
+		line, err := cliui.ReadLine(s.lineReader, "> ", s.out)
+		if err != nil {
 			if err == io.EOF {
 				break
 			}
 			return err
 		}
-		s.submit(ctx, strings.TrimRight(line, "\r\n"))
+		s.submit(ctx, line)
 		flush()
 	}
 	return nil

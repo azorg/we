@@ -43,7 +43,7 @@ we --list-models local   # one-shot model search, same filters as we models
 
 # Wizard (credential read from stdin, never echoed or written to config)
 we auth check --json        # verify configured provider credentials
-- In 0.0.1 `we auth` manages API-key credentials in `auth.yaml` (0600); `we auth login` stores an API key and `print-bearer-token` prints the effective key. OAuth flows for LLM providers and refresh are deferred beyond 0.0.1 (`D-51`); MCP OAuth remains per `D-35`.
+- In 0.0.1 `we auth` manages API-key credentials in `auth.yaml` (0600); `we auth login` stores an API key and `print-bearer-token` prints the effective key. On a TTY `we auth set/login` prompts for the key with hidden input (no echo via `internal/cliui.ReadSecret`); use `--api-key-stdin` for pipes. OAuth flows for LLM providers and refresh are deferred beyond 0.0.1 (`D-51`); MCP OAuth remains per `D-35`.
 we auth print-api-key --provider opencode-go   # explicit, never logs
 echo "$OPENAI_API_KEY" | we config wizard \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin

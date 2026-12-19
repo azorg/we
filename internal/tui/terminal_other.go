@@ -8,23 +8,22 @@ import (
 	"bufio"
 	"os"
 	"time"
+
+	"github.com/azorg/we/internal/cliui"
 )
 
 // IsTerminal reports whether f is connected to a terminal (not implemented on
 // this platform; line mode is used).
-func IsTerminal(f *os.File) bool { return false }
+func IsTerminal(f *os.File) bool { return cliui.IsTerminal(f) }
 
-func makeRaw(f *os.File) (func(), error) {
-	return func() {}, nil
-}
+func makeRaw(f *os.File) (func(), error) { return cliui.MakeRaw(f) }
 
-func termSize(f *os.File) (int, int) { return 80, 24 }
+func termSize(f *os.File) (int, int) { return cliui.TermSize(f) }
 
 func readInputByte(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte, bool, error) {
-	b, err := in.ReadByte()
-	return b, err == nil, err
+	return cliui.ReadByteTimeout(in, fd, timeout)
 }
 
-func notifyResize() (<-chan os.Signal, func()) { return nil, func() {} }
+func notifyResize() (<-chan os.Signal, func()) { return cliui.NotifyResize() }
 
 // EOF: "terminal_other.go"

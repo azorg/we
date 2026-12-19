@@ -52,7 +52,7 @@ func IsKnownTheme(name string) bool
 ```
 
 <a name="IsTerminal"></a>
-## func [IsTerminal](<terminal_linux.go#L17-L24>)
+## func [IsTerminal](<terminal_linux.go#L16>)
 
 IsTerminal reports whether f is connected to a terminal.
 
@@ -102,7 +102,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L127>)
+### func [New](<tui.go#L129>)
 
 New returns the default TUI App implementation.
 
@@ -121,7 +121,7 @@ type Executor func(ctx context.Context, prompt string, history []llm.Message, mo
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L126-L129>)
+## type [Keybindings](<keybindings.go#L132-L135>)
 
 Keybindings maps action ids to key combinations.
 
@@ -133,7 +133,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L143-L185>)
+### func [LoadKeybindings](<keybindings.go#L149-L191>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -143,7 +143,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L277-L292>)
+### func (*Keybindings) [Action](<keybindings.go#L283-L298>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -152,7 +152,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L223-L274>)
+### func (*Keybindings) [Save](<keybindings.go#L229-L280>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -162,7 +162,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L295-L301>)
+### func (*Keybindings) [Set](<keybindings.go#L301-L307>)
 
 Set replaces the key list for an action and saves the file.
 

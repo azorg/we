@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check tui-tmux-check e2e-matrix-check commands-check
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check parity debt-check trace-check arch-check code-docrefs sast-gate go-check idea-check tui-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check parity debt-check trace-check arch-check code-docrefs sast-gate go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -109,6 +109,9 @@ wine-smoke: ## run Windows CLI smoke under Wine (optional special target; SKIP w
 
 tui-pty-check: build ## TUI PTY smoke test (start/help/hotkeys/model/redaction/resize/quit)
 	@$(PY) scripts/tui-pty-test.py --bin bin/$(PROJECT)
+
+cli-pty-check: build ## CLI PTY test (hidden secret prompt, no echo, saved credential)
+	@$(PY) scripts/cli-pty-test.py --bin bin/$(PROJECT)
 
 tui-tmux-check: build ## TUI tmux checks (80x24 layout/wrap/cursor/autocomplete/scrollbar/pi parity)
 	@$(PY) scripts/tui-tmux-test.py --bin bin/$(PROJECT) --out build/tui-tmux

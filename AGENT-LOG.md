@@ -1411,3 +1411,15 @@
   `scroll-lines`, keybindings `tui.altScreen.lineUp/lineDown`,
   `TestCtrlUpDownSmoothScroll`, SPEC-B/SPEC-T/DECISIONS) включены как есть
   (`D-08`); guide RU/EN дополнен; `make check` PASS.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-TERM-001` / план 0054 шаг 3.4 (срез): новый пакет
+  `internal/cliui` (stdlib, идеи cnet/pkg/xterm): `IsTerminal`, `MakeRaw`,
+  `TermSize`, `ReadByteTimeout`, `NotifyResize`, `ReadLine`, `ReadSecret`
+  (скрытый ввод без эха на TTY), `History`; TUI `terminal_*` стали тонкими
+  обёртками над `cliui`, line-mode использует `cliui.ReadLine`, CLI
+  `we auth set/login` на TTY запрашивает API-ключ без эха (пайп —
+  `--api-key-stdin`); тесты `internal/cliui/cliui_test.go`,
+  PTY-смоук `scripts/cli-pty-test.py` (`make cli-pty-check` в `make check`);
+  guide RU/EN, TRACE/план 0054.

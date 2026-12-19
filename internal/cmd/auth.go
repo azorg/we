@@ -10,6 +10,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/llm"
 )
@@ -188,7 +189,19 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 		return 0
 	case "set", "login":
 		key := apiKey
-		if stdinKey || key == "" {
+		prompted := false
+		if key == "" && !stdinKey {
+			if f, ok := streams.Stdin.(*os.File); ok && cliui.IsTerminal(f) {
+				prompted = true
+				k, err := cliui.ReadSecret(f, streams.Stderr, fmt.Sprintf("API key for %s (input hidden): ", provider))
+				if err != nil {
+					fmt.Fprintf(streams.Stderr, "we auth %s: read secret: %v\n", sub, err)
+					return 1
+				}
+				key = k
+			}
+		}
+		if !prompted && (stdinKey || key == "") {
 			data, err := io.ReadAll(streams.Stdin)
 			if err != nil {
 				fmt.Fprintf(streams.Stderr, "we auth %s: read stdin: %v\n", sub, err)

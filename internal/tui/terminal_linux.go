@@ -7,87 +7,26 @@ package tui
 import (
 	"bufio"
 	"os"
-	"os/signal"
-	"syscall"
 	"time"
-	"unsafe"
+
+	"github.com/azorg/we/internal/cliui"
 )
 
 // IsTerminal reports whether f is connected to a terminal.
-func IsTerminal(f *os.File) bool {
-	if f == nil {
-		return false
-	}
-	var termios syscall.Termios
-	_, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&termios)), 0, 0, 0)
-	return errno == 0
-}
+func IsTerminal(f *os.File) bool { return cliui.IsTerminal(f) }
 
 // makeRaw switches f into raw mode and returns a restore function.
-func makeRaw(f *os.File) (func(), error) {
-	var old syscall.Termios
-	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCGETS, uintptr(unsafe.Pointer(&old)), 0, 0, 0); errno != 0 {
-		return nil, errno
-	}
-	raw := old
-	raw.Iflag &^= syscall.IGNBRK | syscall.BRKINT | syscall.PARMRK | syscall.ISTRIP | syscall.INLCR | syscall.IGNCR | syscall.ICRNL | syscall.IXON
-	raw.Oflag &^= syscall.OPOST
-	raw.Lflag &^= syscall.ECHO | syscall.ECHONL | syscall.ICANON | syscall.ISIG | syscall.IEXTEN
-	raw.Cflag &^= syscall.CSIZE | syscall.PARENB
-	raw.Cflag |= syscall.CS8
-	raw.Cc[syscall.VMIN] = 1
-	raw.Cc[syscall.VTIME] = 0
-	if _, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&raw)), 0, 0, 0); errno != 0 {
-		return nil, errno
-	}
-	return func() {
-		_, _, _ = syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TCSETS, uintptr(unsafe.Pointer(&old)), 0, 0, 0)
-	}, nil
-}
+func makeRaw(f *os.File) (func(), error) { return cliui.MakeRaw(f) }
 
 // readInputByte waits up to timeout for one input byte; ok=false means timeout.
 func readInputByte(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte, bool, error) {
-	if in.Buffered() > 0 {
-		b, err := in.ReadByte()
-		return b, err == nil, err
-	}
-	var rfds syscall.FdSet
-	rfds.Bits[fd/64] |= 1 << (uint(fd) % 64)
-	tv := syscall.NsecToTimeval(timeout.Nanoseconds())
-	n, err := syscall.Select(int(fd)+1, &rfds, nil, nil, &tv)
-	if err != nil {
-		if err == syscall.EINTR {
-			return 0, false, nil
-		}
-		return 0, false, err
-	}
-	if n == 0 {
-		return 0, false, nil
-	}
-	b, err := in.ReadByte()
-	return b, err == nil, err
+	return cliui.ReadByteTimeout(in, fd, timeout)
 }
 
 // notifyResize delivers SIGWINCH notifications for terminal redraws.
-func notifyResize() (<-chan os.Signal, func()) {
-	ch := make(chan os.Signal, 1)
-	signal.Notify(ch, syscall.SIGWINCH)
-	return ch, func() { signal.Stop(ch) }
-}
+func notifyResize() (<-chan os.Signal, func()) { return cliui.NotifyResize() }
 
 // termSize returns terminal width/height with safe defaults.
-func termSize(f *os.File) (int, int) {
-	type winsize struct {
-		Row, Col, X, Y uint16
-	}
-	var ws winsize
-	if f != nil {
-		_, _, errno := syscall.Syscall6(syscall.SYS_IOCTL, f.Fd(), syscall.TIOCGWINSZ, uintptr(unsafe.Pointer(&ws)), 0, 0, 0)
-		if errno == 0 && ws.Col > 0 && ws.Row > 0 {
-			return int(ws.Col), int(ws.Row)
-		}
-	}
-	return 80, 24
-}
+func termSize(f *os.File) (int, int) { return cliui.TermSize(f) }
 
 // EOF: "terminal_linux.go"
