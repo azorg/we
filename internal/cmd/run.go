@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/session"
@@ -36,9 +37,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	var sessionDir, sessionID string
 	var auto, continueSession, noSession bool
 	var maxTokens, maxSteps int
-	fs.StringVar(&provider, "provider", llm.DefaultOpenCodeGoProvider, "provider name (default: opencode-go)")
-	fs.StringVar(&model, "model", llm.DefaultOpenCodeGoModel, "model identifier")
-	fs.StringVar(&model, "m", llm.DefaultOpenCodeGoModel, "alias for --model")
+	fs.StringVar(&provider, "provider", "", "provider name (default: config or opencode-go)")
+	fs.StringVar(&model, "model", "", "model identifier (default: config or deepseek-v4.1-flash)")
+	fs.StringVar(&model, "m", "", "alias for --model")
 	fs.StringVar(&baseURL, "base-url", "", "provider API base URL override")
 	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer OPENCODE_API_KEY)")
 	fs.StringVar(&mode, "mode", "text", "output mode: text")
@@ -50,8 +51,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&sessionID, "session-id", "", "alias for --session")
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default ~/.we/sessions)")
 	fs.BoolVar(&noSession, "no-session", false, "do not load or save a session")
-	fs.IntVar(&maxTokens, "max-tokens", 2048, "maximum response tokens per model call")
-	fs.IntVar(&maxSteps, "max-steps", 20, "maximum tool/model steps")
+	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
+	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
 	if err := fs.Parse(args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v (try --help)\n", err)
 		return 2
@@ -65,19 +66,43 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text)\n", mode)
 		return 2
 	}
+	cfg, err := config.Load("")
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 1
+	}
+	if provider == "" {
+		provider = cfg.Provider
+	}
+	if model == "" {
+		model = cfg.Model
+	}
+	if baseURL == "" {
+		baseURL = cfg.BaseURL
+	}
+	if permission == "" {
+		permission = cfg.PermissionMode
+	}
+	if maxTokens <= 0 {
+		maxTokens = cfg.MaxTokens
+	}
+	if maxSteps <= 0 {
+		maxSteps = cfg.MaxSteps
+	}
+	if sessionDir == "" {
+		sessionDir = cfg.SessionDir
+	}
 	if provider != llm.DefaultOpenCodeGoProvider {
 		fmt.Fprintf(streams.Stderr, "we run: unsupported provider %q (supported: %s)\n", provider, llm.DefaultOpenCodeGoProvider)
 		return 2
 	}
 	perm := core.PermissionAcceptEdits
-	if permission != "" {
-		switch core.PermissionMode(permission) {
-		case core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
-			perm = core.PermissionMode(permission)
-		default:
-			fmt.Fprintf(streams.Stderr, "we run: invalid --permission-mode %q (ask|accept-edits|full-access)\n", permission)
-			return 2
-		}
+	switch core.PermissionMode(permission) {
+	case core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
+		perm = core.PermissionMode(permission)
+	default:
+		fmt.Fprintf(streams.Stderr, "we run: invalid --permission-mode %q (ask|accept-edits|full-access)\n", permission)
+		return 2
 	}
 	if auto {
 		perm = core.PermissionFullAccess
@@ -87,7 +112,13 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		key = os.Getenv("OPENCODE_API_KEY")
 	}
 	if key == "" {
-		fmt.Fprintln(streams.Stderr, "we run: missing API key (set OPENCODE_API_KEY or pass --api-key)")
+		stored, err := config.LoadAPIKey(config.DefaultDir(), provider)
+		if err == nil {
+			key = stored
+		}
+	}
+	if key == "" {
+		fmt.Fprintln(streams.Stderr, "we run: missing API key (set OPENCODE_API_KEY, pass --api-key, or run we auth set)")
 		return 2
 	}
 

@@ -4,6 +4,21 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Zero-config конфигурация и auth по `D-18`/`D-12`: подключены
+  `github.com/azorg/cterm/pkg/yconf` и `github.com/azorg/xlog`; добавлен
+  `internal/config` (Config, Default, Load/Save/Migrate/Reset, env
+  `WE_*`, YAML-комментарии, JSON), `auth.json` (0600, `save/load/delete`),
+  `internal/log` (обёртка xlog).
+- CLI: `we config init/show/validate/migrate/path/reset`,
+  `we auth status/set/logout`; top-level zero-config флаги `--genconf`,
+  `--genconf-yaml[=FILE]`, `--genconf-json[=FILE]`, `--showconf`,
+  `--mkconf`, `--updateconf`, `--backup`, `--no-comments`, `--reset`,
+  `--agent-dir`; `we run` берёт defaults/конфиг/`~/.we/auth.json`, если
+  нет env/флага. Тесты config/auth/CLI PASS, `make check` PASS;
+  коммит в `develop` (D-10), push по D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Ядро отделено от UI (`ADR-0007`, `D-19`): `internal/core` теперь
   UI-agnostic (`Run` → `Result{Text,Messages}`, `OnEvent(Event)` вместо
   Stdout/Stderr, `History`), добавлен `internal/session` (JSONL

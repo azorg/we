@@ -38,6 +38,9 @@ func Main(args []string, streams IO) int {
 		printUsage(streams.Stdout, name)
 		return 0
 	}
+	if handled, code := handleConfigFlags(streams, rest); handled {
+		return code
+	}
 
 	first := rest[0]
 	switch first {
@@ -105,6 +108,8 @@ func builtinApplets() map[string]App {
 	return map[string]App{
 		"version": versionApp{},
 		"run":     runApp{},
+		"config":  configApp{},
+		"auth":    authApp{},
 	}
 }
 

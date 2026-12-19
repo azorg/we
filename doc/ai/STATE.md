@@ -87,6 +87,12 @@
   (`-c/--continue`, `--session`, `--no-session`). Будущие web/Fyne-GUI
   используют то же ядро; Fyne только в отдельном GUI-бинаре.
 
+- Zero-config конфигурация/auth (`D-18`, `D-12`): `internal/config`
+  (yconf YAML/JSON + комментарии, env `WE_*`, `auth.json` 0600),
+  `internal/log` (xlog); CLI `we config ...`, `we auth ...`, top-level
+  `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--no-comments`/
+  `--showconf`/`--reset`/`--agent-dir`; `we run` читает конфиг и auth.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

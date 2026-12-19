@@ -34,17 +34,18 @@
 |---|---|---|---|---|
 | — | — | — | — | — |
 
-Планируемые к обоснованию в SPEC (подключать только после записи здесь,
-D-12; внешние модули — осознанный минимум):
-- `github.com/azorg/xlog` — журналирование (штатный логгер, `D-12`);
-- `github.com/azorg/cterm/pkg/yconf`, `confdoc`, `genconf`,
-  `atomicwrite`, `duration`, `expandhome`, `flagoptional` — YAML/JSON-
-  конфигурация с комментариями/миграцией и утилиты (pure Go; импорт
-  модуля cterm, без Fyne-пакетов; при подключении версия фиксируется);
-- `github.com/goccy/go-yaml`, `go.yaml.in/yaml/v3` — зависимости yconf
-  (если используются через cterm-пакеты);
-- pure-Go SQLite — если сессии/история потребуют SQLite (альтернатива —
-  файлы JSONL/JSON);
+Подключённые внешние модули ( D-12; внешние модули — осознанный минимум):
+- `github.com/azorg/xlog` v1.5.0 — журналирование (штатный логгер, `D-12`);
+- `github.com/azorg/cterm` v0.0.6 — используется `pkg/yconf` для
+  YAML/JSON-конфигурации с комментариями и миграцией (импорт только
+  нужных пакетов, без Fyne);
+- `github.com/goccy/go-yaml` v1.19.2, `go.yaml.in/yaml/v3` v3.0.6 —
+  зависимости yconf (косвенные);
+- `gopkg.in/natefinch/lumberjack.v2` v2.2.1 — ротация логов xlog
+  (косвенная).
+
+Планируемые к обоснованию в SPEC (подключать только после записи здесь):
+- pure-Go SQLite — если сессии/история потребуют SQLite (сейчас JSONL);
 - `github.com/yuin/gopher-lua` (чистый Go, без CGO) — встроенный
   Lua-рантайм расширений;
 - `golang.org/x/term` (и `github.com/creack/pty` для PTY-тестов) — для
