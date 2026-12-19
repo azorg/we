@@ -395,6 +395,50 @@ func TestQueueAndSearch(t *testing.T) {
 	}
 }
 
+func TestLineModeCustomSkillAndPrompt(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	if err := os.MkdirAll(filepath.Join(agentDir, "skills", "review"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentDir, "skills", "review", "SKILL.md"), []byte("---\nname: review\ndescription: review\n---\n\nCheck carefully.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(agentDir, "prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentDir, "prompts", "summarize.md"), []byte("Summarize $ARGUMENTS using $1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error) {
+		got = append(got, prompt)
+		return core.Result{Text: "ok"}, nil
+	}
+	var out bytes.Buffer
+	input := "/skill:review focus on security\n/summarize title body\n/help\n/quit\n"
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
+		ModelRef: "m", Mode: core.PermissionChat, Executor: executor,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("executor prompts = %d (%v)", len(got), got)
+	}
+	if !strings.Contains(got[0], "Check carefully.") || !strings.Contains(got[0], "focus on security") {
+		t.Errorf("skill prompt = %q", got[0])
+	}
+	if got[1] != "Summarize title body using title" {
+		t.Errorf("prompt expansion = %q", got[1])
+	}
+	if !strings.Contains(out.String(), "Custom commands:") {
+		t.Errorf("help custom commands missing: %q", out.String())
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

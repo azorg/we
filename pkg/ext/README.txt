@@ -6,6 +6,9 @@ FUNCTIONS
 func DescriptionText(d any) string
     DescriptionText returns a readable description (string or {ru,en}).
 
+func ExpandPrompt(content, args string) string
+    ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
+
 func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
     Install verifies and extracts a .we-pack into destRoot/<name> without
     executing its contents. Existing destination requires overwrite=true.
@@ -18,6 +21,10 @@ func ManifestPath(dir string) string
 
 func New(baseDir, name, runtime string) (string, error)
     New scaffolds a new extension directory with manifest, entry and README.
+
+func ParseFrontmatter(text string) (map[string]string, string, error)
+    ParseFrontmatter splits optional YAML-like frontmatter (--- ... ---) from
+    markdown content and returns simple key:value fields.
 
 func Runtimes() []string
     Runtimes lists supported extension runtimes.
@@ -76,4 +83,26 @@ func LoadManifest(path string) (Manifest, error)
 
 func Pack(dir, outPath string) (string, Manifest, error)
     Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
+
+type Prompt struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
+	Path    string `json:"path"`
+}
+    Prompt is a loaded markdown prompt template (/name).
+
+func LoadPrompts(roots ...string) []Prompt
+    LoadPrompts discovers markdown prompt templates under roots/*.md.
+
+type Skill struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Content     string `json:"content"`
+	Path        string `json:"path"`
+}
+    Skill is a loaded SKILL.md resource.
+
+func LoadSkills(roots ...string) []Skill
+    LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
+    root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
 

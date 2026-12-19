@@ -9,10 +9,12 @@ import "github.com/azorg/we/pkg/ext"
 ## Index
 
 - [func DescriptionText](#DescriptionText)
+- [func ExpandPrompt](#ExpandPrompt)
 - [func Install](#Install)
 - [func Lint](#Lint)
 - [func ManifestPath](#ManifestPath)
 - [func New](#New)
+- [func ParseFrontmatter](#ParseFrontmatter)
 - [func Runtimes](#Runtimes)
 - [type Diagnostic](#Diagnostic)
   - [func Validate](#Validate)
@@ -21,6 +23,10 @@ import "github.com/azorg/we/pkg/ext"
 - [type Manifest](#Manifest)
   - [func LoadManifest](#LoadManifest)
   - [func Pack](#Pack)
+- [type Prompt](#Prompt)
+  - [func LoadPrompts](#LoadPrompts)
+- [type Skill](#Skill)
+  - [func LoadSkills](#LoadSkills)
 
 <a name="DescriptionText"></a>
 ## func [DescriptionText](<ext.go#L59-L77>)
@@ -29,6 +35,15 @@ DescriptionText returns a readable description (string or {ru,en}).
 
 ```go
 func DescriptionText(d any) string
+```
+
+<a name="ExpandPrompt"></a>
+## func [ExpandPrompt](<skills.go#L142-L149>)
+
+ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
+
+```go
+func ExpandPrompt(content, args string) string
 ```
 
 <a name="Install"></a>
@@ -66,6 +81,16 @@ New scaffolds a new extension directory with manifest, entry and README.
 
 ```go
 func New(baseDir, name, runtime string) (string, error)
+```
+
+<a name="ParseFrontmatter"></a>
+## func [ParseFrontmatter](<skills.go#L29-L55>)
+
+ParseFrontmatter splits optional YAML-like frontmatter (--- ... ---) from
+markdown content and returns simple key:value fields.
+
+```go
+func ParseFrontmatter(text string) (map[string]string, string, error)
 ```
 
 <a name="Runtimes"></a>
@@ -168,5 +193,51 @@ Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
 
 ```go
 func Pack(dir, outPath string) (string, Manifest, error)
+```
+
+<a name="Prompt"></a>
+## type [Prompt](<skills.go#L21-L25>)
+
+Prompt is a loaded markdown prompt template (/name).
+
+```go
+type Prompt struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
+	Path    string `json:"path"`
+}
+```
+
+<a name="LoadPrompts"></a>
+### func [LoadPrompts](<skills.go#L101-L139>)
+
+LoadPrompts discovers markdown prompt templates under roots/*.md.
+
+```go
+func LoadPrompts(roots ...string) []Prompt
+```
+
+<a name="Skill"></a>
+## type [Skill](<skills.go#L13-L18>)
+
+Skill is a loaded SKILL.md resource.
+
+```go
+type Skill struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Content     string `json:"content"`
+	Path        string `json:"path"`
+}
+```
+
+<a name="LoadSkills"></a>
+### func [LoadSkills](<skills.go#L59-L98>)
+
+LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
+root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
+
+```go
+func LoadSkills(roots ...string) []Skill
 ```
 

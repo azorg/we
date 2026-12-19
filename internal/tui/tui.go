@@ -18,6 +18,7 @@ import (
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
+	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/version"
 )
@@ -59,6 +60,8 @@ type session struct {
 	editorCol        int
 	pendingKeyAction string
 	usage            core.Usage
+	skills           []ext.Skill
+	prompts          []ext.Prompt
 	busy             bool
 	busyStart        time.Time
 	busySent         int
@@ -139,6 +142,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if opts.SessionStore != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
 	}
+	s.loadResources()
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
 	outFile, outOK := opts.Streams.Stdout.(*os.File)
 	if inOK && outOK && IsTerminal(inFile) && IsTerminal(outFile) {
@@ -457,11 +461,23 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	if strings.HasPrefix(line, "/") {
+		fields := strings.Fields(line)
+		if len(fields) > 0 && !isSlashBuiltin(fields[0]) {
+			if expanded, ok := s.expandCustomCommand(line); ok {
+				s.say("> " + line)
+				s.runPrompt(ctx, expanded)
+				return
+			}
+		}
 		if out := s.handleCommand(line); out != "" {
 			s.say(out)
 		}
 		return
 	}
+	s.runPrompt(ctx, line)
+}
+
+func (s *session) runPrompt(ctx context.Context, line string) {
 	if s.opts.Executor == nil {
 		s.say("error: no executor configured")
 		return
@@ -482,6 +498,62 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	s.applyExecResult(ctx, res)
+}
+
+func isSlashBuiltin(cmd string) bool {
+	for _, c := range slashCommands {
+		if c == cmd {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *session) loadResources() {
+	agentDir := config.DefaultDir()
+	ws := s.opts.WorkDir
+	if ws == "" {
+		ws = "."
+	}
+	s.skills = ext.LoadSkills(
+		filepath.Join(agentDir, "skills"),
+		filepath.Join(agentDir, "ext"),
+		filepath.Join(ws, ".we", "skills"),
+		filepath.Join(ws, ".we", "ext"),
+	)
+	s.prompts = ext.LoadPrompts(
+		filepath.Join(agentDir, "prompts"),
+		filepath.Join(ws, ".we", "prompts"),
+	)
+}
+
+func (s *session) expandCustomCommand(line string) (string, bool) {
+	fields := strings.Fields(line)
+	if len(fields) == 0 {
+		return "", false
+	}
+	cmd := fields[0]
+	args := strings.TrimSpace(strings.TrimPrefix(line, cmd))
+	if strings.HasPrefix(cmd, "/skill:") {
+		name := strings.TrimPrefix(cmd, "/skill:")
+		for _, sk := range s.skills {
+			if sk.Name == name {
+				text := sk.Content
+				if args != "" {
+					text += "\n\n" + args
+				}
+				return text, true
+			}
+		}
+		return "", false
+	}
+	name := strings.TrimPrefix(cmd, "/")
+	for _, pr := range s.prompts {
+		if pr.Name == name {
+			return ext.ExpandPrompt(pr.Content, args), true
+		}
+	}
+	return "", false
 }
 
 func (s *session) startExec(ctx context.Context, line string) {
@@ -630,7 +702,8 @@ func (s *session) reloadConfig() string {
 	if s.redaction != nil {
 		s.redaction.SetEnabled(cfg.Redaction.Enabled)
 	}
-	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef)
+	s.loadResources()
+	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s skills=%d prompts=%d", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef, len(s.skills), len(s.prompts))
 }
 
 func (s *session) settingsMenuText() string {

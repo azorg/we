@@ -50,6 +50,7 @@ func (s *session) helpText() string {
 		"  Context:         /compact (planned), /tree, /reload, /trust, /mcp, /login, /logout, /copy, /changelog",
 		"  General:         /help, /hotkeys, /search <text>, /quit",
 		"",
+		s.customCommandsHelp(),
 		"Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort, Ctrl+C=clear/exit, Ctrl+D=delete/exit,",
 		"  arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word, Ctrl+U/K=delete line, Ctrl+Y=yank,",
 		"  Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll transcript, Shift+Tab=thinking.",
@@ -376,6 +377,20 @@ func (s *session) handleSearch(args []string) string {
 	}
 	lines = append([]string{fmt.Sprintf("search matches (%d):", len(lines))}, lines...)
 	return strings.Join(lines, "\n")
+}
+
+func (s *session) customCommandsHelp() string {
+	var parts []string
+	for _, sk := range s.skills {
+		parts = append(parts, "/skill:"+sk.Name)
+	}
+	for _, pr := range s.prompts {
+		parts = append(parts, "/"+pr.Name)
+	}
+	if len(parts) == 0 {
+		return "Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)"
+	}
+	return "Custom commands: " + strings.Join(parts, " ")
 }
 
 // EOF: "commands.go"

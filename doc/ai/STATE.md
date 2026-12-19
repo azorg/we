@@ -209,6 +209,9 @@
 - Упаковка расширений (план 0018): `.we-pack` Pack/Install,
   checksum/traversal/secret-защиты, `we ext pack/install --yes`; тесты PASS.
 
+- Skills/prompt discovery в `pkg/ext` и TUI `/skill:<name>`/`/<template>`
+  (план 0019); `/reload`; тесты PASS.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

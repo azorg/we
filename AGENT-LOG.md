@@ -4,6 +4,16 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Skills/prompt-шаблоны (WE-0023, план 0019): `pkg/ext`
+  ParseFrontmatter/LoadSkills/LoadPrompts/ExpandPrompt; TUI загружает
+  `~/.we/skills|ext`, `.we/skills|ext`, `~/.we/prompts`, `.we/prompts`,
+  поддерживает `/skill:<name> [args]` и `/<template> [args]`, `/reload`
+  перечитывает ресурсы, `/help` показывает Custom commands; тесты
+  `TestLineModeCustomSkillAndPrompt`/`pkg/ext`; PARITY P-022 -> match;
+  `make check` PASS; коммит и push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Упаковка/установка расширений (WE-0022, план 0018): `pkg/ext`
   Pack/Install (tar.gz + MANIFEST.sha256, защита от traversal/секретов,
   проверка манифеста/checksums, без исполнения кода), CLI `we ext pack`,
