@@ -24,7 +24,7 @@
 
 ## 2. Сборка
 
-`CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=$(VERSION)" -o bin/we ./cmd/we`;
+`CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/azorg/we/version.Version=$(VERSION)" -o bin/we ./cmd/we`;
 кросс-сборка Linux amd64/arm64 + Windows/macOS; артефакты — `bin/`,
 `dist/`; внешние модули — только `pkg/EXTERNAL.md`
 (`make check-external`).

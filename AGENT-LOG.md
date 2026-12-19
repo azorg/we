@@ -4,6 +4,18 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Добавлен пакет `version` (`github.com/azorg/we/version`) по образцу
+  `cterm/version`: `DEFAULT_VERSION=0.0.0`, `Version/GitHash/BuildTime`,
+  `BuildInfo()`, `doc.go` (пояснительная go doc), `interface.go` (контракт
+  компонента), тесты; README.md/README.txt генерируются из go doc.
+- Исправлен `go.mod` (добавлен `module`), Makefile `build` передаёт
+  `-X github.com/azorg/we/version.{Version,GitHash,BuildTime}`, `readme`/
+  `readme-check` проверяют оба README; обновлены `doc/ARCHITECTURE.md`,
+  `SPEC-M`, `SPEC-R`. Проверки: `go test ./...`, `go vet ./...`, `gofmt`,
+  `make check` — PASS. Коммит в `develop` (D-10), push по D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Создана первая SPEC 0.0.1: `doc/SPEC/SPEC.md` + приложения A–U
   (включая `SPEC-T` — нескромное повторение TUI pi 1.10.0); план 0001 +
   находки, реестр планов; исследования 0001 (CLI/TUI/API аналогов) и

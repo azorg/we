@@ -9,7 +9,9 @@ MODULE       := github.com/azorg/we
 VERSION      := $(shell cat VERSION.txt 2>/dev/null | tr -d '[:space:]')
 GIT_HASH     := $(shell git rev-parse --short=7 HEAD 2>/dev/null)
 VERSION_STR  := $(VERSION)$(if $(GIT_HASH),+$(GIT_HASH))
+BUILD_TIME   ?= $(shell date -u '+%Y-%m-%dT%H:%M:%SZ')
 AI_RND       ?= ../ai-rnd
+READMES      ?= $(AI_RND)/tools/readme-txt.sh
 GO           ?= go
 PY           ?= python3
 GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './dist/*' 2>/dev/null)
@@ -72,7 +74,10 @@ test-race: ## tests with the race detector
 build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 	@mkdir -p bin
 	@CGO_ENABLED=0 $(GO) build -trimpath \
-		-ldflags "-s -w -X main.version=$(VERSION_STR)" \
+		-ldflags "-s -w \
+		-X $(MODULE)/version.Version=$(VERSION) \
+		-X $(MODULE)/version.GitHash=$(GIT_HASH) \
+		-X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
 		-o bin/$(PROJECT) ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT) | awk '{print ">>> bin/$(PROJECT):", $$5}'
 
@@ -92,15 +97,19 @@ check-external: ## check external modules registry pkg/EXTERNAL.md
 code-docrefs: ## check that product code has no doc/ai references
 	@bash scripts/code-docrefs.sh
 
-readme: ## generate package READMEs from go doc (after packages appear)
+readme: ## generate package READMEs (README.md + README.txt) from go doc
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
 		"$(AI_RND)/bin/godocmd" -all -outdir . -links relative; \
 	else echo "readme: SKIP (no $(AI_RND)/bin/godocmd)"; fi
+	@if [ -f "$(READMES)" ]; then bash "$(READMES)" .; \
+	else echo "readme: SKIP (no $(READMES))"; fi
 
-readme-check: ## package README gate
+readme-check: ## package README gate (README.md + README.txt)
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
 		"$(AI_RND)/bin/godocmd" -all -outdir . -links relative -check; \
 	else echo "readme-check: SKIP (no $(AI_RND)/bin/godocmd)"; fi
+	@if [ -f "$(READMES)" ]; then bash "$(READMES)" --check .; \
+	else echo "readme-check: SKIP (no $(READMES))"; fi
 
 docs: ## release documents (TXT/ODT/PDF) — after filling doc/release
 	@bash scripts/build-docs.sh

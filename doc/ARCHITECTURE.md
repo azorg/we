@@ -14,6 +14,7 @@
 через capability-API. Компоненты — Go-пакеты:
 
 ```text
+version/                 build metadata package (Version/GitHash/BuildTime, BuildInfo)
 cmd/we/                  main: вызов internal/cmd.Main
 internal/cmd/            диспетчер команд/апплетов (D-14): App interface,
                          общие флаги/help/version/pass-through, default

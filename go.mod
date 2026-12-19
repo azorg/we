@@ -1,3 +1,3 @@
-github.com/azorg/we
+module github.com/azorg/we
 
 go 1.27.0
