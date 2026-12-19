@@ -288,6 +288,8 @@
 - TUI-остатки (план 0044): jump-to-latest, regular mode, undo/redo,
   RuneWidth/контраст, golden-снимки, mock streaming/queue; tmux 15/15.
 
+- Retry LLM `RetryClient` (план 0045, D-41).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

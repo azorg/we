@@ -4,6 +4,13 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Retry LLM (WE-0049, план 0045, D-41): `llm.RetryClient` (2 повтора,
+  backoff, 429/502/503/504/сеть, запрет retry после streaming delta,
+  context-aware) оборачивает `NewClient`; тесты `TestRetry*`; SPEC
+  `REQ-LLM-010`; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Закрыты TUI-остатки (WE-0048, план 0044): jump-to-latest + Ctrl+Home/
   End, `--tui-mode regular`/`tui-mode` (native scrollback), undo/redo
   (Ctrl+Z/Ctrl+-/Ctrl+Shift+Z), RuneWidth/кириллица/широкие символы,

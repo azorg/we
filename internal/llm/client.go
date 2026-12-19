@@ -41,7 +41,7 @@ type ProviderSpec struct {
 }
 
 // NewClient creates a provider adapter for spec and model.
-func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
+func newRawClient(spec ProviderSpec, model string) (MessagesClient, error) {
 	api, ok := NormalizeAPI(spec.API)
 	if !ok {
 		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)
@@ -127,5 +127,15 @@ func applyHeaders(req *http.Request, headers map[string]string) {
 
 // ErrEmptyResponse is returned when a provider response has no usable output.
 var ErrEmptyResponse = errors.New("llm: empty provider response")
+
+// NewClient constructs the provider client and wraps it with the bounded
+// transient-retry policy (429/502/503/504 and network errors before output).
+func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
+	inner, err := newRawClient(spec, model)
+	if err != nil {
+		return nil, err
+	}
+	return NewRetryClient(inner), nil
+}
 
 // EOF: "client.go"
