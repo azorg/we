@@ -4,6 +4,17 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Self-hosting smoke (live opencode.ai, `deepseek-v4.1-flash`): `we run
+  --auto` в чистом temp-каталоге создал `main.go` (fmt.Println «привет»),
+  запустил `go run main.go`, получил вывод `привет` и подтвердил
+  отсутствие лишних файлов — код 0. Агентный CLI-контур пригоден для
+  продолжения разработки через `we run`/`we -p` (`--auto` для shell).
+  Остающийся паритет pi (TUI `SPEC-T`, сессии/`--continue`, конфиг-мастер,
+  расширения) — следующие этапы; коммит не требуется (изменений в
+  репозитории нет).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Агентный цикл и инструменты для self-hosting: `internal/tools` (read,
   write, edit, bash, grep, find, ls; JSON Schema; защита выхода из workdir;
   лимиты вывода/таймауты), `internal/core` (цикл LLM↔инструменты,

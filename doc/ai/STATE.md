@@ -77,6 +77,10 @@
   `we run/-p` работает как tool-using агент; live smoke opencode.ai:
   «привет» и сценарий read note.txt → write result.txt — PASS.
 
+- Self-hosting smoke (live): `we run --auto` в temp-каталоге создал и
+  запустил `main.go` (`fmt.Println("привет")`) — вывод `привет`, rc=0;
+  read/write/bash-инструменты работают через агентный цикл.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):
