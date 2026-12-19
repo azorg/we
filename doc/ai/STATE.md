@@ -189,6 +189,10 @@
 - Публичные пакеты `pkg/markdown`/`pkg/diff` (план 0013): markdown/diff
   рендер для TUI, ANSI-safe ширина/обрезка, санитизация; тесты PASS.
 
+- MCP-конфигурация (`pkg/mcp`, план 0014): `mcp.yaml`/`.we` overlay, CLI
+  `we mcp list|add|remove|enable|disable|expose|login|logout`; транспорт/
+  OAuth — далее.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

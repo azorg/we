@@ -4,6 +4,16 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Реализована конфигурация MCP (`pkg/mcp`, план 0014, WE-0019):
+  `~/.we/mcp.yaml` + `.we/mcp.yaml` (JSON `mcp.json` второй/legacy),
+  project overlay, `Validate/Merge/Effective`; CLI `we mcp
+  list|add|remove|enable|disable|expose|login|logout` (stdio/HTTP,
+  `--exposure`, `--scope`, `--json`; `list` не печатает значения
+  env/headers). Тесты `pkg/mcp`/`cmd` PASS; help-спека и README пакета;
+  `make check` PASS; коммит локальный.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Выделены публичные пакеты `pkg/markdown` и `pkg/diff` (WE-0018, план
   0013): markdown-рендер (заголовки/bold/code/ссылки/списки/цитаты/
   fenced code+diff), ANSI-aware `VisibleWidth`/`Truncate`, санитизация

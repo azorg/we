@@ -131,6 +131,7 @@ func builtinApplets() map[string]App {
 		"tui":         tuiApp{},
 		"session":     sessionApp{},
 		"doctor":      doctorApp{},
+		"mcp":         mcpApp{},
 		"auth":        authApp{},
 	}
 }

@@ -1,0 +1,339 @@
+// File: "mcp.go"
+
+package cmd
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"sort"
+	"strings"
+
+	"github.com/azorg/we/pkg/mcp"
+)
+
+type mcpApp struct{}
+
+func (mcpApp) Name() string { return "mcp" }
+func (mcpApp) Description() string {
+	return "manage MCP servers configuration (add/remove/list/enable/disable/expose)"
+}
+
+type stringList []string
+
+func (s *stringList) String() string { return strings.Join(*s, ",") }
+func (s *stringList) Set(v string) error {
+	*s = append(*s, v)
+	return nil
+}
+
+type mcpListEntry struct {
+	Name       string   `json:"name"`
+	Transport  string   `json:"transport"`
+	Command    string   `json:"command,omitempty"`
+	Args       []string `json:"args,omitempty"`
+	URL        string   `json:"url,omitempty"`
+	Cwd        string   `json:"cwd,omitempty"`
+	Enabled    bool     `json:"enabled"`
+	Exposure   string   `json:"exposure"`
+	EnvKeys    []string `json:"env-keys,omitempty"`
+	HeaderKeys []string `json:"header-keys,omitempty"`
+}
+
+func mcpTargetPath(scope, projectFlag string) string {
+	if strings.EqualFold(scope, "project") {
+		ws := projectFlag
+		if ws == "" {
+			ws, _ = os.Getwd()
+		}
+		return mcp.ProjectPath(ws)
+	}
+	return mcp.GlobalPath("")
+}
+
+func (mcpApp) Run(_ context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "mcp", args); handled {
+		return code
+	}
+	if len(args) == 0 {
+		fmt.Fprintln(streams.Stderr, "usage: we mcp <list|add|remove|enable|disable|expose|login|logout> [options]")
+		return 2
+	}
+	sub := args[0]
+	switch sub {
+	case "list", "ls":
+		return runMCPList(streams, args[1:])
+	case "add":
+		return runMCPAdd(streams, args[1:])
+	case "remove", "rm":
+		return runMCPRemove(streams, args[1:])
+	case "enable", "disable":
+		return runMCPEnable(streams, sub, args[1:])
+	case "expose":
+		return runMCPExpose(streams, args[1:])
+	case "login":
+		if len(args) > 1 {
+			fmt.Fprintf(streams.Stderr, "we mcp login: OAuth login for %q is not implemented yet; configure headers/env in mcp.yaml\n", args[1])
+		} else {
+			fmt.Fprintln(streams.Stderr, "we mcp login: OAuth login is not implemented yet; configure headers/env in mcp.yaml")
+		}
+		return 1
+	case "logout":
+		if len(args) > 1 {
+			fmt.Fprintf(streams.Stdout, "mcp logout: no stored OAuth tokens for %q (nothing to remove)\n", args[1])
+		} else {
+			fmt.Fprintln(streams.Stdout, "mcp logout: no stored OAuth tokens")
+		}
+		return 0
+	default:
+		fmt.Fprintf(streams.Stderr, "we mcp: unknown subcommand %q\n", sub)
+		return 2
+	}
+}
+
+func runMCPList(streams IO, args []string) int {
+	fs := flag.NewFlagSet("mcp list", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var project string
+	var asJSON bool
+	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.BoolVar(&asJSON, "json", false, "print JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp list: %v\n", err)
+		return 2
+	}
+	if project == "" {
+		project, _ = os.Getwd()
+	}
+	cfg, err := mcp.Effective("", project)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp list: %v\n", err)
+		return 1
+	}
+	names := cfg.Names()
+	var entries []mcpListEntry
+	for _, name := range names {
+		s := cfg.Servers[name]
+		transport := "stdio"
+		if s.URL != "" {
+			transport = "http"
+		}
+		exp := s.Exposure
+		if exp == "" {
+			exp = "direct"
+		}
+		envKeys := make([]string, 0, len(s.Env))
+		for k := range s.Env {
+			envKeys = append(envKeys, k)
+		}
+		sort.Strings(envKeys)
+		headerKeys := make([]string, 0, len(s.Headers))
+		for k := range s.Headers {
+			headerKeys = append(headerKeys, k)
+		}
+		sort.Strings(headerKeys)
+		entries = append(entries, mcpListEntry{
+			Name: name, Transport: transport, Command: s.Command, Args: s.Args,
+			URL: s.URL, Cwd: s.Cwd, Enabled: s.IsEnabled(), Exposure: exp,
+			EnvKeys: envKeys, HeaderKeys: headerKeys,
+		})
+	}
+	if asJSON {
+		return writeJSON(streams, entries)
+	}
+	if len(entries) == 0 {
+		fmt.Fprintln(streams.Stdout, "no MCP servers configured")
+		return 0
+	}
+	for _, e := range entries {
+		state := "enabled"
+		if !e.Enabled {
+			state = "disabled"
+		}
+		endpoint := e.Command
+		if e.Transport == "http" {
+			endpoint = e.URL
+		}
+		if len(e.Args) > 0 {
+			endpoint += " " + strings.Join(e.Args, " ")
+		}
+		fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", e.Name, e.Transport, endpoint, state, e.Exposure)
+	}
+	return 0
+}
+
+func runMCPAdd(streams IO, args []string) int {
+	fs := flag.NewFlagSet("mcp add", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var name, command, cwd, url, exposure, scope, project string
+	var argList, envList, headerList stringList
+	var disabled bool
+	fs.StringVar(&name, "name", "", "server name")
+	fs.StringVar(&command, "command", "", "stdio executable")
+	fs.Var(&argList, "arg", "stdio argument (repeatable)")
+	fs.Var(&envList, "env", "environment variable KEY=VALUE (repeatable)")
+	fs.StringVar(&cwd, "cwd", "", "stdio working directory")
+	fs.StringVar(&url, "url", "", "HTTP/SSE endpoint")
+	fs.Var(&headerList, "header", "HTTP header KEY=VALUE (repeatable)")
+	fs.StringVar(&exposure, "exposure", "direct", "tool exposure: direct|codemode|deferred")
+	fs.BoolVar(&disabled, "disabled", false, "create disabled")
+	fs.StringVar(&scope, "scope", "global", "configuration scope: global|project")
+	fs.StringVar(&project, "project", "", "workspace path for --scope project")
+	fs.StringVar(&name, "server", "", "server name (alias)")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		return 2
+	}
+	if name == "" && len(fs.Args()) > 0 {
+		name = fs.Args()[0]
+	}
+	env, err := parsePairs(envList)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		return 2
+	}
+	headers, err := parsePairs(headerList)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		return 2
+	}
+	srv := mcp.Server{Command: command, Args: argList, Env: env, Cwd: cwd, URL: url, Headers: headers, Exposure: strings.ToLower(strings.TrimSpace(exposure))}
+	if disabled {
+		f := false
+		srv.Enabled = &f
+	}
+	if err := mcp.Validate(name, srv); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		return 2
+	}
+	path := mcpTargetPath(scope, project)
+	cfg, err := mcp.Load(path)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		return 1
+	}
+	cfg.Servers[name] = srv
+	if err := mcp.Save(path, cfg); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp add: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "mcp server added: %s (%s)\n", name, path)
+	return 0
+}
+
+func loadMCPTarget(streams IO, cmd, name, scope, project string) (string, mcp.Config, int) {
+	if strings.TrimSpace(name) == "" {
+		fmt.Fprintf(streams.Stderr, "%s: server name is required\n", cmd)
+		return "", mcp.Config{}, 2
+	}
+	path := mcpTargetPath(scope, project)
+	cfg, err := mcp.Load(path)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
+		return "", mcp.Config{}, 1
+	}
+	if _, ok := cfg.Servers[name]; !ok {
+		fmt.Fprintf(streams.Stderr, "%s: unknown server %q\n", cmd, name)
+		return "", mcp.Config{}, 1
+	}
+	return path, cfg, 0
+}
+
+func mcpNameAndScope(fs *flag.FlagSet, args []string) (string, string, string) {
+	var name, scope, project string
+	fs.StringVar(&name, "name", "", "server name")
+	fs.StringVar(&scope, "scope", "global", "configuration scope: global|project")
+	fs.StringVar(&project, "project", "", "workspace path for --scope project")
+	if err := parseInterspersed(fs, args); err != nil {
+		return "", "", err.Error()
+	}
+	if name == "" && len(fs.Args()) > 0 {
+		name = fs.Args()[0]
+	}
+	return name, scope, project
+}
+
+func runMCPRemove(streams IO, args []string) int {
+	fs := flag.NewFlagSet("mcp remove", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	name, scope, project := mcpNameAndScope(fs, args)
+	path, cfg, code := loadMCPTarget(streams, "we mcp remove", name, scope, project)
+	if code != 0 {
+		return code
+	}
+	delete(cfg.Servers, name)
+	if err := mcp.Save(path, cfg); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp remove: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "mcp server removed: %s\n", name)
+	return 0
+}
+
+func runMCPEnable(streams IO, sub string, args []string) int {
+	fs := flag.NewFlagSet("mcp "+sub, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	name, scope, project := mcpNameAndScope(fs, args)
+	path, cfg, code := loadMCPTarget(streams, "we mcp "+sub, name, scope, project)
+	if code != 0 {
+		return code
+	}
+	s := cfg.Servers[name]
+	v := sub == "enable"
+	s.Enabled = &v
+	cfg.Servers[name] = s
+	if err := mcp.Save(path, cfg); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp %s: %v\n", sub, err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "mcp server %s: %s\n", name, map[bool]string{true: "enabled", false: "disabled"}[v])
+	return 0
+}
+
+func runMCPExpose(streams IO, args []string) int {
+	fs := flag.NewFlagSet("mcp expose", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	name, scope, project := mcpNameAndScope(fs, args)
+	rest := fs.Args()
+	if name == "" || len(rest) < 2 {
+		fmt.Fprintln(streams.Stderr, "we mcp expose: usage: we mcp expose <name> <direct|codemode|deferred>")
+		return 2
+	}
+	exposure := strings.ToLower(strings.TrimSpace(rest[1]))
+	path, cfg, code := loadMCPTarget(streams, "we mcp expose", name, scope, project)
+	if code != 0 {
+		return code
+	}
+	s := cfg.Servers[name]
+	s.Exposure = exposure
+	if err := mcp.Validate(name, s); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp expose: %v\n", err)
+		return 2
+	}
+	cfg.Servers[name] = s
+	if err := mcp.Save(path, cfg); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp expose: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "mcp server %s exposure: %s\n", name, exposure)
+	return 0
+}
+
+func parsePairs(items []string) (map[string]string, error) {
+	if len(items) == 0 {
+		return nil, nil
+	}
+	out := map[string]string{}
+	for _, item := range items {
+		k, v, ok := strings.Cut(item, "=")
+		if !ok || strings.TrimSpace(k) == "" {
+			return nil, fmt.Errorf("expected KEY=VALUE, got %q", item)
+		}
+		out[strings.TrimSpace(k)] = v
+	}
+	return out, nil
+}
+
+// EOF: "mcp.go"
