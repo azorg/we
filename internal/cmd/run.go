@@ -43,6 +43,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	var appendPrompts stringListFlag
 	var sessionDir, sessionID string
 	var auto, fullAccess, yolo, continueSession, noSession, noMCP, noContextFiles bool
+	var approveProject, noApproveProject bool
 	var toolkit, excludeTools stringListFlag
 	var noTools, noBuiltinTools bool
 	var maxTokens, maxSteps int
@@ -77,6 +78,10 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noBuiltinTools, "nbt", false, "disable built-in tools (MCP tools remain)")
 	fs.BoolVar(&noBuiltinTools, "no-builtin-tools", false, "disable built-in tools (MCP tools remain)")
 	fs.BoolVar(&listModels, "list-models", false, "list configured models matching optional search text and exit")
+	fs.BoolVar(&approveProject, "approve", false, "trust project resources for this run only (no trust store write)")
+	fs.BoolVar(&approveProject, "a", false, "alias for --approve")
+	fs.BoolVar(&noApproveProject, "no-approve", false, "do not trust project resources for this run only")
+	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
 	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
 	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
 	if err := fs.Parse(args); err != nil {
@@ -88,8 +93,22 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text, json, rpc)\n", mode)
 		return 2
 	}
+	if approveProject && noApproveProject {
+		fmt.Fprintln(streams.Stderr, "we run: --approve and --no-approve cannot be combined")
+		return 2
+	}
+	workDir, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: determine working directory: %v\n", err)
+		return 1
+	}
+	trustedProject, err := resolveProjectTrust(workDir, approveProject, noApproveProject)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
 	if listModels {
-		cfg, err := loadConfigForCLI("")
+		cfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
 			return printConfigError(streams, "we run --list-models", err)
 		}
@@ -105,7 +124,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
 		return 2
 	}
-	cfg, err := config.Load("")
+	cfg, err := config.LoadWorkspace("", workDir, trustedProject)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
@@ -186,11 +205,6 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 
-	workDir, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: determine working directory: %v\n", err)
-		return 1
-	}
 	if mode != "rpc" {
 		expanded, err := expandAtFiles(prompt, workDir)
 		if err != nil {
@@ -260,14 +274,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if permMode == core.PermissionFullAccess {
 		fmt.Fprintln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
 	}
-	roles := loadAgentRoles(workDir)
-	noContext := noContextFiles || !projectTrusted(workDir)
-	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext)
+	roles := loadAgentRolesWithTrust(workDir, trustedProject)
+	noContext := noContextFiles || !trustedProject
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext, trustedProject)
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
 	if !noMCP && !noTools {
 		var mcpWarnings []string
-		mcpCleanup, mcpWarnings, err = registerMCPTools(registry, workDir)
+		mcpCleanup, mcpWarnings, err = registerMCPToolsWithTrust(registry, workDir, trustedProject)
 		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we run: mcp config: %v\n", err)
 			return 1
@@ -278,7 +292,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	defer mcpCleanup()
 	if !noTools {
-		extCleanup, extWarnings, extErr := registerExtensionTools(registry, workDir)
+		extCleanup, extWarnings, extErr := registerExtensionToolsWithTrust(registry, workDir, trustedProject)
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", extErr)
 			return 1

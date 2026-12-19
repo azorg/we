@@ -131,6 +131,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "no-session", Type: "bool", Desc: "do not load or save a session"},
 				{Name: "no-mcp", Type: "bool", Desc: "do not start configured MCP servers"},
 				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files"},
+				{Name: "approve", Type: "bool", Desc: "trust project resources for this run only (no trust store write); alias -a"},
+				{Name: "no-approve", Type: "bool", Desc: "do not trust project resources for this run only; alias -na"},
 				{Name: "system-prompt", Type: "string", Desc: "system prompt text or file path (overrides default)"},
 				{Name: "thinking", Type: "string", Desc: "thinking level: off, minimal, low, medium, high, xhigh, max"},
 				{Name: "append-system-prompt", Type: "string", Desc: "append text or file path to the system prompt (repeatable)"},
@@ -385,6 +387,8 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "thinking", Type: "string", Desc: "initial thinking level: off, minimal, low, medium, high, xhigh, max"},
 				{Name: "no-mcp", Type: "bool", Desc: "do not start configured MCP servers"},
 				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files"},
+				{Name: "approve", Type: "bool", Desc: "trust project resources for this TUI run only (no trust store write); alias -a"},
+				{Name: "no-approve", Type: "bool", Desc: "do not trust project resources for this TUI run only; alias -na"},
 				{Name: "session-dir", Type: "string", Desc: "session storage directory (default: config or ~/.we/sessions)"},
 				{Name: "no-session", Type: "bool", Desc: "disable local session persistence in the TUI"},
 				{Name: "system-prompt", Type: "string", Desc: "system prompt text or file path (overrides default)"},
@@ -440,7 +444,7 @@ func helpSpecs() map[string]helpSpec {
 		"trust": {
 			Usage:       "we trust <status|allow|deny|reset|list> [workspace] [--json]",
 			Summary:     "Manage project trust decisions",
-			Description: "Saves project trust decisions in ~/.we/trust.yaml (JSON trust.json second/legacy) keyed by canonical workspace path. Project resources (.we/ config/ext/mcp) must only load after a trusted decision (overlay loading is the next stage).",
+			Description: "Saves project trust decisions in ~/.we/trust.yaml (JSON trust.json second/legacy) keyed by canonical workspace path. Project resources (.we/ config/models/mcp/ext/skills/prompts/AGENTS.md/roles) load only after a trusted decision; --approve/-a and --no-approve/-na override it for one run without writing the trust store.",
 			Commands: [][2]string{
 				{"status", "show decision for workspace (ask|trusted|denied)"},
 				{"allow", "trust the workspace"},

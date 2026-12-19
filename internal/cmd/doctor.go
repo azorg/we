@@ -94,7 +94,9 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we doctor: %v\n", err)
 		return 2
 	}
-	cfg, err := config.Load(cfgPath)
+	wd, _ := os.Getwd()
+	trustedProject := projectTrusted(wd)
+	cfg, err := config.LoadWorkspace(cfgPath, wd, trustedProject)
 	if err != nil {
 		if asJSON {
 			_ = writeJSON(streams, map[string]any{"ok": false, "error": err.Error()})
@@ -151,7 +153,6 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		rep.Providers = append(rep.Providers, dp)
 	}
 	// Permissions store/effective workspace.
-	wd, _ := os.Getwd()
 	permSvc, permErr := perm.NewService(config.DefaultDir(), wd)
 	if permErr == nil {
 		rep.Permissions.Path = perm.StorePath(config.DefaultDir())
@@ -161,7 +162,7 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	// MCP servers (project overlay only for trusted workspaces).
-	if mcpCfg, err := effectiveMCPForTools(wd); err != nil {
+	if mcpCfg, err := effectiveMCPForToolsTrusted(wd, trustedProject); err != nil {
 		rep.Warnings = append(rep.Warnings, "mcp config: "+err.Error())
 	} else {
 		for _, name := range mcpCfg.Names() {

@@ -39,6 +39,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var modelRef, permission, sessionDir, systemPrompt, tuiMode, thinkingFlag string
 	var appendPrompts stringListFlag
 	var noMCP, noContextFiles, noSession, noTools, noBuiltinTools bool
+	var approveProject, noApproveProject bool
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
@@ -58,11 +59,29 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noTools, "no-tools", false, "disable all tools")
 	fs.BoolVar(&noBuiltinTools, "nbt", false, "disable built-in tools (MCP tools remain)")
 	fs.BoolVar(&noBuiltinTools, "no-builtin-tools", false, "disable built-in tools (MCP tools remain)")
+	fs.BoolVar(&approveProject, "approve", false, "trust project resources for this TUI run only (no trust store write)")
+	fs.BoolVar(&approveProject, "a", false, "alias for --approve")
+	fs.BoolVar(&noApproveProject, "no-approve", false, "do not trust project resources for this TUI run only")
+	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
-	cfg, err := config.Load("")
+	if approveProject && noApproveProject {
+		fmt.Fprintln(streams.Stderr, "we tui: --approve and --no-approve cannot be combined")
+		return 2
+	}
+	workDir, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: determine working directory: %v\n", err)
+		return 1
+	}
+	trustedProject, err := resolveProjectTrust(workDir, approveProject, noApproveProject)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	cfg, err := config.LoadWorkspace("", workDir, trustedProject)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 1
@@ -100,11 +119,6 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we tui: invalid --permission-mode %q (chat|ask|accept-edits|full-access)\n", permission)
 		return 2
 	}
-	workDir, err := os.Getwd()
-	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: determine working directory: %v\n", err)
-		return 1
-	}
 	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: permissions: %v\n", err)
@@ -120,11 +134,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we tui: append-system-prompt: %v\n", err)
 		return 1
 	}
-	roles := loadAgentRoles(workDir)
-	noContext := noContextFiles || !projectTrusted(workDir)
+	roles := loadAgentRolesWithTrust(workDir, trustedProject)
+	noContext := noContextFiles || !trustedProject
 	registry := tools.NewBuiltins()
 	if !noMCP && !noTools {
-		cleanup, warnings, err := registerMCPTools(registry, workDir)
+		cleanup, warnings, err := registerMCPToolsWithTrust(registry, workDir, trustedProject)
 		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: mcp config: %v\n", err)
 			return 1
@@ -135,7 +149,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	if !noTools {
-		extCleanup, extWarnings, extErr := registerExtensionTools(registry, workDir)
+		extCleanup, extWarnings, extErr := registerExtensionToolsWithTrust(registry, workDir, trustedProject)
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
 			return 1
@@ -199,7 +213,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 				if noTools {
 					return nil
 				}
-				return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext)
+				return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject)
 			}(),
 			NoContextFiles: noContext,
 			Pricing:        pricingFromModel(resolved.ModelConfig),
@@ -215,17 +229,18 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		store = session.NewFileStore(sessionDir)
 	}
 	err = tui.New().Run(ctx, tui.Options{
-		Streams:      tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
-		WorkDir:      workDir,
-		Config:       cfg,
-		Permissions:  permSvc,
-		Redaction:    engine,
-		ModelRef:     modelRef,
-		TuiMode:      tuiMode,
-		Thinking:     llm.NormalizeThinking(thinkingFlag),
-		Mode:         mode,
-		Executor:     executor,
-		SessionStore: store,
+		Streams:        tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
+		WorkDir:        workDir,
+		Config:         cfg,
+		Permissions:    permSvc,
+		Redaction:      engine,
+		ModelRef:       modelRef,
+		TuiMode:        tuiMode,
+		Thinking:       llm.NormalizeThinking(thinkingFlag),
+		Mode:           mode,
+		Executor:       executor,
+		SessionStore:   store,
+		ProjectTrusted: &trustedProject,
 	})
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)

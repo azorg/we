@@ -99,6 +99,7 @@ we permissions mode full-access     # или chat|ask|accept-edits|full-access
   Git/CI/секреты, деструктивных (`rm -rf`, `dd`, `mkfs`, `git reset
   --hard`, `git push --force`) и сетевых команд по умолчанию; санитизация
   окружения дочерних процессов; лимиты времени/вывода.
+- Проектные ресурсы (`.we/`, `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, skills/prompts/AGENTS.md/роли) загружаются только после `we trust allow <путь>`; разовый override — `--approve/-a` (доверять на запуск) или `--no-approve/-na` (не доверять), без записи в trust. Приоритет конфигурации: флаги > env > проект > пользователь > defaults; проектные `permission-mode` и `redaction` могут только ужесточать эффективные пользовательские настройки.
 - Телеметрии нет: `we` не собирает и не отправляет аналитику.
 
 ## Маскирование чувствительных данных

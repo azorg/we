@@ -86,7 +86,8 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stdout, "config written: %s\n", path)
 		return 0
 	case "show":
-		cfg, err := config.Load(path)
+		wd, _ := os.Getwd()
+		cfg, err := config.LoadWorkspace(path, wd, path == "" && projectTrusted(wd))
 		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
 			return 1
@@ -107,7 +108,8 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 		_, _ = streams.Stdout.Write(data)
 		return 0
 	case "validate":
-		if _, err := config.Load(path); err != nil {
+		wd, _ := os.Getwd()
+		if _, err := config.LoadWorkspace(path, wd, path == "" && projectTrusted(wd)); err != nil {
 			fmt.Fprintf(streams.Stderr, "we config validate: %v\n", err)
 			return 1
 		}

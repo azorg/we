@@ -54,9 +54,13 @@ func parseExtTools(items []any) []extLuaTool {
 // registers their advertised tools in reg. Failures of one extension are
 // returned as warnings so the agent still runs (REQ-E-031).
 func registerExtensionTools(reg *tools.Registry, workspace string) (func(), []string, error) {
+	return registerExtensionToolsWithTrust(reg, workspace, projectTrusted(workspace))
+}
+
+func registerExtensionToolsWithTrust(reg *tools.Registry, workspace string, trusted bool) (func(), []string, error) {
 	agentDir := config.DefaultDir()
 	roots := []string{filepath.Join(agentDir, "ext")}
-	if strings.TrimSpace(workspace) != "" && projectTrusted(workspace) {
+	if strings.TrimSpace(workspace) != "" && trusted {
 		roots = append(roots, filepath.Join(workspace, ".we", "ext"))
 	}
 	infoList := ext.List(roots...)

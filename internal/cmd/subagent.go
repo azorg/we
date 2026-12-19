@@ -23,17 +23,36 @@ func projectTrusted(workspace string) bool {
 	return err == nil && decision == trust.Trusted
 }
 
+// resolveProjectTrust applies the one-time --approve/--no-approve overrides
+// without writing trust storage (D-34). A conflicting pair is an error.
+func resolveProjectTrust(workspace string, approve, noApprove bool) (bool, error) {
+	if approve && noApprove {
+		return false, fmt.Errorf("--approve and --no-approve cannot be combined")
+	}
+	if approve {
+		return true, nil
+	}
+	if noApprove {
+		return false, nil
+	}
+	return projectTrusted(workspace), nil
+}
+
 func loadAgentRoles(workDir string) []agent.Role {
+	return loadAgentRolesWithTrust(workDir, projectTrusted(workDir))
+}
+
+func loadAgentRolesWithTrust(workDir string, trusted bool) []agent.Role {
 	roots := []string{filepath.Join(config.DefaultDir(), "agents")}
 	// Project roles can override system prompts; only load them from a trusted
 	// workspace (REQ-SEC-021).
-	if projectTrusted(workDir) {
+	if trusted {
 		roots = append([]string{filepath.Join(workDir, "agents")}, roots...)
 	}
 	return agent.LoadRoles(roots...)
 }
 
-func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role, noContext bool) core.SubagentRunner {
+func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role, noContext, trusted bool) core.SubagentRunner {
 	return func(ctx context.Context, req core.SubagentRequest) (string, error) {
 		role, _ := agent.FindRole(roles, req.Role)
 		ref := agent.ResolveModel(req.Model, role.Model, req.ParentModel, cfg.DefaultModel)
@@ -70,7 +89,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		system := role.SystemPrompt
 		res, err := core.Run(ctx, core.Options{
 			WorkDir:        workDir,
-			NoContextFiles: noContext || !projectTrusted(workDir),
+			NoContextFiles: noContext || !trusted,
 			Model:          resolved.Model,
 			MaxTokens:      maxTokens,
 			MaxSteps:       maxSteps,

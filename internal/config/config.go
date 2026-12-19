@@ -146,16 +146,110 @@ func DefaultPath(dir string) string {
 // Load reads effective configuration: defaults + config file + env overrides.
 // A missing file is not an error (zero-config).
 func Load(path string) (Config, error) {
-	return load(path, true)
+	return loadScoped(path, "", false, true)
 }
 
 // LoadFile reads configuration without applying environment overrides.
 // It is used by the configuration service so env values are never persisted.
 func LoadFile(path string) (Config, error) {
-	return load(path, false)
+	return loadScoped(path, "", false, false)
 }
 
-func load(path string, useEnv bool) (Config, error) {
+// LoadWorkspace reads effective configuration for a workspace with the
+// precedence flags > env > project > user > defaults (D-34). Project overlay
+// files (.we/config.yaml and .we/models.yaml) are loaded only when trusted;
+// project security settings (permission-mode, redaction) can only narrow the
+// effective user settings.
+func LoadWorkspace(path, workspace string, trusted bool) (Config, error) {
+	return loadScoped(path, workspace, trusted, true)
+}
+
+func projectConfigFind(workspace string) string {
+	return Find(filepath.Join(strings.TrimSpace(workspace), ".we"))
+}
+
+func projectModelsFind(workspace string) string {
+	dir := filepath.Join(strings.TrimSpace(workspace), ".we")
+	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+		p := filepath.Join(dir, name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	return ""
+}
+
+func permissionStrictness(mode string) int {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "full-access":
+		return 3
+	case "accept-edits":
+		return 2
+	case "ask":
+		return 1
+	default:
+		return 0 // chat is the strictest zero-config mode
+	}
+}
+
+func narrowerPermissionMode(current, project string) string {
+	if strings.TrimSpace(project) == "" {
+		return current
+	}
+	if permissionStrictness(project) <= permissionStrictness(current) {
+		return project
+	}
+	return current
+}
+
+func containsString(list []string, v string) bool {
+	for _, item := range list {
+		if item == v {
+			return true
+		}
+	}
+	return false
+}
+
+func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
+	out := project
+	out.Enabled = current.Enabled || project.Enabled
+	// Empty entities means all defaults (strongest). A project may only keep
+	// or widen the effective entity set, never narrow it.
+	if current.Entities == nil || len(current.Entities) == 0 {
+		if len(project.Entities) > 0 {
+			out.Entities = current.Entities
+		}
+	} else {
+		for _, ent := range current.Entities {
+			if !containsString(project.Entities, ent) {
+				out.Entities = current.Entities
+				break
+			}
+		}
+	}
+	// Adding allowlist entries weakens masking; only a subset of the current
+	// allowlist is allowed.
+	for _, item := range project.Allowlist {
+		if !containsString(current.Allowlist, item) {
+			out.Allowlist = current.Allowlist
+			break
+		}
+	}
+	if len(project.Tags) > 0 {
+		merged := map[string]string{}
+		for k, v := range current.Tags {
+			merged[k] = v
+		}
+		for k, v := range project.Tags {
+			merged[k] = v
+		}
+		out.Tags = merged
+	}
+	return out
+}
+
+func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
 	cfg := Default()
 	if path == "" {
 		path = Find(DefaultDir())
@@ -174,6 +268,24 @@ func load(path string, useEnv bool) (Config, error) {
 				}
 				applyModelsFile(&cfg, mf)
 			}
+		}
+	}
+	if trusted && strings.TrimSpace(workspace) != "" {
+		if projPath := projectConfigFind(workspace); projPath != "" {
+			proj := cfg
+			if err := yconf.Read(&proj, projPath); err != nil {
+				return cfg, fmt.Errorf("config: read project %s: %w", projPath, err)
+			}
+			proj.PermissionMode = narrowerPermissionMode(cfg.PermissionMode, proj.PermissionMode)
+			proj.Redaction = narrowerRedaction(cfg.Redaction, proj.Redaction)
+			cfg = proj
+		}
+		if projModels := projectModelsFind(workspace); projModels != "" {
+			var mf ModelsFile
+			if err := yconf.Read(&mf, projModels); err != nil {
+				return cfg, fmt.Errorf("config: read project models %s: %w", projModels, err)
+			}
+			applyModelsFile(&cfg, mf)
 		}
 	}
 	if useEnv {

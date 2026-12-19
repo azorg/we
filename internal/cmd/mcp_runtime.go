@@ -12,21 +12,20 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/mcp"
-	"github.com/azorg/we/pkg/trust"
 )
 
 // effectiveMCPForTools loads user MCP config and includes the project overlay
 // only when the workspace has an explicit trusted decision.
 func effectiveMCPForTools(workspace string) (mcp.Config, error) {
+	return effectiveMCPForToolsTrusted(workspace, projectTrusted(workspace))
+}
+
+func effectiveMCPForToolsTrusted(workspace string, trusted bool) (mcp.Config, error) {
 	user, err := mcp.Load(mcp.GlobalPath(config.DefaultDir()))
 	if err != nil {
 		return mcp.Config{}, err
 	}
-	decision, err := trust.Get(config.DefaultDir(), workspace)
-	if err != nil {
-		return mcp.Config{}, err
-	}
-	if decision != trust.Trusted {
+	if !trusted {
 		return user, nil
 	}
 	proj, err := mcp.Load(mcp.ProjectPath(workspace))
@@ -57,7 +56,11 @@ func sanitizeMCPName(s string) string {
 // warnings so one bad server does not prevent the agent from running.
 // The returned cleanup function must be called to close server processes.
 func registerMCPTools(reg *tools.Registry, workspace string) (func(), []string, error) {
-	cfg, err := effectiveMCPForTools(workspace)
+	return registerMCPToolsWithTrust(reg, workspace, projectTrusted(workspace))
+}
+
+func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bool) (func(), []string, error) {
+	cfg, err := effectiveMCPForToolsTrusted(workspace, trusted)
 	if err != nil {
 		return func() {}, nil, err
 	}

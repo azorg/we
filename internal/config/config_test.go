@@ -171,3 +171,76 @@ func Test_DoubleEscapeActionConfigValidation(t *testing.T) {
 		t.Fatal("invalid double-escape-action accepted")
 	}
 }
+
+func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	userPath := filepath.Join(agent, "config.yaml")
+	user := Default()
+	user.Theme = "dark"
+	user.MaxTokens = 1000
+	user.PermissionMode = "full-access"
+	user.Redaction.Enabled = true
+	if err := Save(userPath, user, false); err != nil {
+		t.Fatalf("save user: %v", err)
+	}
+	projDir := filepath.Join(ws, ".we")
+	if err := os.MkdirAll(projDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	proj := "theme: gost\nmax-tokens: 2000\npermission-mode: ask\nredaction:\n  enabled: false\n"
+	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte(proj), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	models := "default-model: proj/m1\nproviders:\n  proj:\n    api: openai-completions\n    base-url: http://127.0.0.1:1\n    models:\n      m1: {}\n"
+	if err := os.WriteFile(filepath.Join(projDir, "models.yaml"), []byte(models), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Untrusted: project files are ignored.
+	cfg, err := LoadWorkspace("", ws, false)
+	if err != nil {
+		t.Fatalf("untrusted load: %v", err)
+	}
+	if cfg.Theme != "dark" || cfg.MaxTokens != 1000 || cfg.PermissionMode != "full-access" || cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
+		t.Errorf("untrusted config = %+v", cfg)
+	}
+	// Trusted: non-security settings apply, permission mode narrows, redaction
+	// cannot be disabled by the project.
+	cfg, err = LoadWorkspace("", ws, true)
+	if err != nil {
+		t.Fatalf("trusted load: %v", err)
+	}
+	if cfg.Theme != "gost" || cfg.MaxTokens != 2000 || cfg.PermissionMode != "ask" || !cfg.Redaction.Enabled || cfg.DefaultModel != "proj/m1" {
+		t.Errorf("trusted config = %+v", cfg)
+	}
+	// Project cannot escalate a stricter user permission mode.
+	user.PermissionMode = "chat"
+	if err := Save(userPath, user, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte("permission-mode: full-access\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = LoadWorkspace("", ws, true)
+	if err != nil {
+		t.Fatalf("escalation load: %v", err)
+	}
+	if cfg.PermissionMode != "chat" {
+		t.Errorf("project escalated permission mode to %q", cfg.PermissionMode)
+	}
+	// Environment has priority over project settings.
+	t.Setenv("WE_THEME", "nord")
+	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte("theme: gost\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = LoadWorkspace("", ws, true)
+	if err != nil {
+		t.Fatalf("env load: %v", err)
+	}
+	if cfg.Theme != "nord" {
+		t.Errorf("env theme = %q, want nord", cfg.Theme)
+	}
+}

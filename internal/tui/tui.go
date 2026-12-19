@@ -549,6 +549,18 @@ func isSlashBuiltin(cmd string) bool {
 	return false
 }
 
+func (s *session) projectTrusted() bool {
+	ws := s.opts.WorkDir
+	if ws == "" {
+		ws = "."
+	}
+	if s.opts.ProjectTrusted != nil {
+		return *s.opts.ProjectTrusted
+	}
+	decision, err := trust.Get(config.DefaultDir(), ws)
+	return err == nil && decision == trust.Trusted
+}
+
 func (s *session) loadResources() {
 	agentDir := config.DefaultDir()
 	ws := s.opts.WorkDir
@@ -565,7 +577,7 @@ func (s *session) loadResources() {
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
 		skillRoots = append(skillRoots, filepath.Join(home, ".agents", "skills"))
 	}
-	if decision, err := trust.Get(agentDir, ws); err == nil && decision == trust.Trusted {
+	if s.projectTrusted() {
 		skillRoots = append(skillRoots,
 			filepath.Join(ws, ".agents", "skills"),
 			filepath.Join(ws, ".we", "skills"),
@@ -761,7 +773,7 @@ func (s *session) handleTheme(args []string) string {
 }
 
 func (s *session) reloadConfig() string {
-	cfg, err := config.Load("")
+	cfg, err := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted())
 	if err != nil {
 		return "error: " + err.Error()
 	}
@@ -889,7 +901,7 @@ func (s *session) handleMenu(line string) string {
 		}
 		return s.handleRedaction([]string{"on"})
 	case "5":
-		cfg, err := config.Load("")
+		cfg, err := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted())
 		if err != nil {
 			return "error: " + err.Error()
 		}

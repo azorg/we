@@ -4,6 +4,24 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 2 / `D-34`, `REQ-SEC-021`, `INV-CFG-001`: реализован проектный
+  overlay конфигурации `.we/config.yaml` и `.we/models.yaml` через
+  `config.LoadWorkspace` — загружается только для доверенного workspace
+  (`we trust allow` либо разовые `--approve/-a`, `--no-approve/-na` в
+  `run`/`tui`, без записи в trust); приоритет flags > env > project > user >
+  defaults; проектные `permission-mode` и `redaction` могут только
+  ужесточать (эскалация режима и отключение redaction/сужение entities/
+  расширение allowlist игнорируются), невалидные значения fail-closed.
+  Overlay подключён в `run`, `tui` (включая `/reload`, `/settings`,
+  resources/roles/MCP/extensions/subagents по trusted-флагу), `doctor`,
+  `config show/validate`; обновлены help/man/руководства RU/EN, тесты
+  `TestLoadWorkspaceProjectOverlayTrustAndNarrowing`,
+  `TestRunProjectConfigOverlayApproveOverride`, `TestProjectContextAndRolesTrustGate`.
+- Проверки: `go test` targeted PASS, `make check` PASS (tmux 17/17).
+  Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 2 / `REQ-TUI-012`: добавлен `double-escape-action: tree|fork|none`
   (default `tree`, валидация, `we config get/set/unset`, `/settings`
   пункт 11) и поведение двойного Esc на пустом редакторе (tree/fork/none);

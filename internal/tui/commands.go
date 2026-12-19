@@ -525,7 +525,7 @@ func (s *session) handleWizardInput(line string) string {
 }
 
 func (s *session) CfgDefault() string {
-	if cfg, err := config.Load(""); err == nil {
+	if cfg, err := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted()); err == nil {
 		return cfg.DefaultModel
 	}
 	return ""

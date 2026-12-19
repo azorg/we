@@ -98,6 +98,7 @@ we permissions mode full-access     # or chat|ask|accept-edits|full-access
   secrets, destructive (`rm -rf`, `dd`, `mkfs`, `git reset --hard`,
   `git push --force`) and network commands denied by default; sanitized
   child environment; time/output limits.
+- Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, skills/prompts/AGENTS.md/roles) load only after `we trust allow <path>`; use `--approve/-a` (trust for this run) or `--no-approve/-na` (do not trust) as one-time overrides without writing the trust store. Configuration precedence: flags > env > project > user > defaults; project `permission-mode` and `redaction` can only tighten effective user settings.
 - No telemetry: `we` collects and sends no analytics.
 
 ## Sensitive-data masking

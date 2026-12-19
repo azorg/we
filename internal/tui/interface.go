@@ -38,6 +38,8 @@ type Options struct {
 	Mode         core.PermissionMode
 	Executor     Executor
 	SessionStore *sessionpkg.FileStore
+	// ProjectTrusted overrides the stored project trust decision when non-nil.
+	ProjectTrusted *bool
 }
 
 // App is the TUI component contract.
