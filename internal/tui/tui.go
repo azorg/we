@@ -270,7 +270,7 @@ func (s *session) handleCommand(line string) string {
 	case "/mcp":
 		return "mcp: no MCP servers configured (MCP support is planned)."
 	case "/changelog":
-		return "we " + version.BuildInfo() + " — see ChangeLog/CHANGELOG.md and doc/ai/STATE.md for history."
+		return "we " + version.BuildInfo() + " — see ChangeLog/CHANGELOG.md and doc/ for documentation."
 	case "/full-access":
 		s.mode = core.PermissionFullAccess
 		return "warning: full-access granted (all approvals and guardrails bypassed)\nmode: full-access"

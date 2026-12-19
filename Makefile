@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check parity debt-check tui-pty-check tui-tmux-check e2e-matrix-check
+        confdocs confdocs-check parity debt-check arch-check code-docrefs sast-gate itest tui-pty-check tui-tmux-check e2e-matrix-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check parity debt-check go-check idea-check tui-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check parity debt-check arch-check code-docrefs sast-gate go-check idea-check tui-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -141,6 +141,15 @@ check-external: ## check external modules registry pkg/EXTERNAL.md
 
 code-docrefs: ## check that product code has no doc/ai references
 	@bash scripts/code-docrefs.sh
+
+arch-check: ## architecture boundary gate (doc/ai/quality/ARCH-RULES.tsv)
+	@bash scripts/arch-check.sh
+
+sast-gate: ## secret scan and SAST baseline gate
+	@bash scripts/sast-gate.sh
+
+itest: ## integration suite runner (SKIP when no tests/itest/<suite>.sh)
+	@bash scripts/itest.sh
 
 readme: ## generate package READMEs (README.md + README.txt) from go doc
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \

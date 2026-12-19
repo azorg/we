@@ -4,6 +4,18 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- План 0050 / гейты: убрана ссылка на `doc/ai/STATE.md` из продуктного
+  сообщения `/changelog` (`internal/tui/tui.go`), заполнен
+  `doc/ai/quality/ARCH-RULES.tsv` (6 правил границ) + `code-docrefs.conf`
+  для инфраструктурных `scripts/`/`tools/`; в Makefile добавлены цели
+  `arch-check`, `sast-gate`, `itest` и в `make check` включены `arch-check`,
+  `code-docrefs`, `sast-gate`.
+- Проверки: `make arch-check` (6 rules) PASS, `make code-docrefs` PASS,
+  `make sast-gate` (0/0) PASS, `make check` PASS (tmux 17/17,
+  debt-check findings=0). Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Зафиксированы решения Автора по 4 развилкам для 0.0.1:
   `D-48` (`OPEN-13`: `.we-pack` hash/review + optional Ed25519 + локальный
   индекс), `D-49` (`OPEN-06/17`: `/share`,`/bug` вне 0.0.1, `/llama` не
