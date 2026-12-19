@@ -4,6 +4,23 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 3 / `D-48`, `REQ-EXT-020`: реализованы review-hash и подпись
+  `.we-pack` — `we ext keygen` (Ed25519 `.key` 0600/`.pub` 0644),
+  `we ext pack --sign-key` (detached `MANIFEST.sig`, подпись от
+  `MANIFEST.sha256`), `we ext install` печатает review-hash/подпись/
+  permissions до `--yes`, поддерживает `--trusted-keys` (verified/
+  untrusted) и `--review-token`; tampered file (checksum mismatch) и
+  invalid signature отклоняются; установка не исполняет код, режимы
+  файлов сохраняются. Добавлены pkg/ext-тесты
+  `TestPackSignedReviewHashAndTrustedKeys`, `TestPackTamperAndInvalidSignatureRejected`
+  и CLI `Test_Main_ExtKeygenSignReviewInstall`; обновлены help/guide RU+EN/
+  SPEC-D/план 0053.
+- Проверки: `go test ./pkg/ext ./internal/cmd` targeted PASS, `make check`
+  PASS (tmux 17/17, gates arch/code-docrefs/sast/debt). Коммит `0fda927` в
+  `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - План 0050 / гейты: убрана ссылка на `doc/ai/STATE.md` из продуктного
   сообщения `/changelog` (`internal/tui/tui.go`), заполнен
   `doc/ai/quality/ARCH-RULES.tsv` (6 правил границ) + `code-docrefs.conf`
