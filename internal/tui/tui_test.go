@@ -101,14 +101,15 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 	input := "hello world\no\n/quit\n"
 	var out bytes.Buffer
 	err := New().Run(context.Background(), Options{
-		Streams:     Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
-		WorkDir:     ws,
-		Config:      config.Default(),
-		Permissions: svc,
-		Redaction:   redact.NewDefault(),
-		ModelRef:    "m",
-		Mode:        core.PermissionChat,
-		Executor:    executor,
+		Streams:         Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:         ws,
+		Config:          config.Default(),
+		Permissions:     svc,
+		Redaction:       redact.NewDefault(),
+		ModelRef:        "m",
+		Mode:            core.PermissionChat,
+		Executor:        executor,
+		SkipSetupWizard: true,
 	})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -138,14 +139,15 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	input := "hello\ng\n/quit\n"
 	var out bytes.Buffer
 	if err := New().Run(context.Background(), Options{
-		Streams:     Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
-		WorkDir:     ws,
-		Config:      config.Default(),
-		Permissions: svc,
-		Redaction:   redact.NewDefault(),
-		ModelRef:    "m",
-		Mode:        core.PermissionChat,
-		Executor:    executor,
+		Streams:         Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:         ws,
+		Config:          config.Default(),
+		Permissions:     svc,
+		Redaction:       redact.NewDefault(),
+		ModelRef:        "m",
+		Mode:            core.PermissionChat,
+		Executor:        executor,
+		SkipSetupWizard: true,
 	}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -361,7 +363,7 @@ func TestLineModeMarkdownRender(t *testing.T) {
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader("hi\n/quit\n"), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
-		ModelRef: "m", Mode: core.PermissionChat, Executor: executor,
+		ModelRef: "m", Mode: core.PermissionChat, Executor: executor, SkipSetupWizard: true,
 	}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -425,7 +427,7 @@ func TestLineModeCustomSkillAndPrompt(t *testing.T) {
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
-		ModelRef: "m", Mode: core.PermissionChat, Executor: executor,
+		ModelRef: "m", Mode: core.PermissionChat, Executor: executor, SkipSetupWizard: true,
 	}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -1157,5 +1159,70 @@ func TestDoubleEscapeActionAndCtrlCTiming(t *testing.T) {
 	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
 	if !s.exited {
 		t.Errorf("fast second Ctrl+C should exit")
+	}
+}
+
+func TestTUIStartsSetupWizardWhenUnconfigured(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	t.Setenv("OPENCODE_API_KEY", "")
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+		return core.Result{Text: "ok"}, nil
+	}
+	input := strings.Join([]string{
+		"local", "ollama", "http://127.0.0.1:11434", "llama3.1", "Llama 3.1", "", "Y", "/quit",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
+		ModelRef: "opencode-go/deepseek-v4.1-flash", Mode: core.PermissionChat, Executor: executor,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"No provider/model credential is configured", "Provider name [local]:", "wizard saved: provider=local api=ollama model=llama3.1"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("auto wizard output missing %q:\n%s", want, text)
+		}
+	}
+	cfg, err := config.Load("")
+	if err != nil || cfg.DefaultModel != "local/llama3.1" {
+		t.Fatalf("config after auto wizard = %+v err=%v", cfg, err)
+	}
+}
+
+func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		busy: true, busyStart: time.Now(), iterRXToks: 12, iterTXToks: 34, iterRXBytes: 56, iterTXBytes: 78,
+		usage: core.Usage{InputTokens: 900, OutputTokens: 800, ResponseBytes: 700},
+	}
+	s.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	for _, want := range []string{"Working", "RX tokens: 12", "TX tokens: 34", "RX bytes: 56", "TX bytes: 78", "Esc abort"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("working status missing %q", want)
+		}
+	}
+	if strings.Contains(text, "working ") || strings.Contains(text, "tok:900") {
+		t.Errorf("busy status must use capitalized Working and per-iteration counters, not cumulative usage")
+	}
+	// Streaming deltas update the current iteration RX counters.
+	s2 := &session{bindings: LoadKeybindings(""), mode: core.PermissionChat, thinking: "off"}
+	s2.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "12345678"})
+	if s2.iterRXBytes != 8 || s2.iterRXToks != 2 {
+		t.Errorf("stream counters rx bytes/tokens = %d/%d, want 8/2", s2.iterRXBytes, s2.iterRXToks)
 	}
 }

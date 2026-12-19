@@ -9,11 +9,23 @@ import (
 	"testing"
 )
 
+func writeKeylessLocalModels(t *testing.T, agentDir string) {
+	t.Helper()
+	if err := os.MkdirAll(agentDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	data := "default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n"
+	if err := os.WriteFile(filepath.Join(agentDir, "models.yaml"), []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestTUIWiresSessionStore(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	sessionDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
+	writeKeylessLocalModels(t, agentDir)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
 	defer os.Chdir(old)
@@ -42,6 +54,7 @@ func TestTUIWiresSessionStoreDisabled(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
+	writeKeylessLocalModels(t, agentDir)
 	old, _ := os.Getwd()
 	_ = os.Chdir(ws)
 	defer os.Chdir(old)

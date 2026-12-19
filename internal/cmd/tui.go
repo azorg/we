@@ -171,7 +171,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Tags:      cfg.Redaction.Tags,
 	})
 	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
-		resolved, err := cfg.Resolve(ref)
+		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
+		if err != nil {
+			return core.Result{}, err
+		}
+		resolved, err := curCfg.Resolve(ref)
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -180,8 +184,9 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return core.Result{}, err
 		}
 		if key == "" && llm.APIRequiresKey(resolved.API) {
-			return core.Result{}, fmt.Errorf("missing API key (set %s or use we auth set)", resolved.APIKeyEnv)
+			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /wizard to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
+		cfg = curCfg
 		client, err := llm.NewClient(llm.ProviderSpec{
 			API:     resolved.API,
 			BaseURL: resolved.BaseURL,

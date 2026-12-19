@@ -62,6 +62,10 @@ def main():
     })
     env.pop("WE_PROVIDER", None)
     env.pop("WE_MODEL", None)
+    agent_dir = os.path.join(tmp, "agent")
+    os.makedirs(agent_dir, exist_ok=True)
+    with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+        f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
     proc = subprocess.Popen(
         [os.path.abspath(args.bin), "tui"],
         stdin=slave, stdout=slave, stderr=slave,

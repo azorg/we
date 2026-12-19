@@ -147,6 +147,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	resolved, err := cfg.Resolve(ref)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		if len(cfg.ListModels()) == 0 {
+			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we config wizard` or `we tui` to open the setup wizard")
+		}
 		return 2
 	}
 	if baseURL != "" {
@@ -201,7 +204,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		if envHint == "" {
 			envHint = "the provider API key env"
 		}
-		fmt.Fprintf(streams.Stderr, "we run: missing API key (set %s, pass --api-key, or run we auth set)\n", envHint)
+		fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
+		fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config wizard` (CLI), `we tui` (opens the setup wizard on dialogs), or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
 		return 2
 	}
 

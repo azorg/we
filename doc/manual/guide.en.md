@@ -139,9 +139,11 @@ for prompts that start with a dash).
 `/full-access`, `/model`, `/permissions`, `/redaction`. Without a TTY, line
 mode is used.
 
-In raw mode, while an LLM request is running, a `working` status shows a
-spinner, elapsed time, estimated sent bytes and received bytes/tokens; typing
-continues (Enter queues a message) and Esc aborts. `/model` opens an
+In raw mode, while an LLM request is running, the status line shows a spinner
+and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,
+`RX bytes`, `TX bytes` counters (reset for every request/iteration; cumulative
+session totals stay in the footer); typing continues (Enter queues a message)
+and Esc aborts. `/model` opens an
 interactive model picker (arrows or j/k, Enter, Esc).
 
 The layout matches pi: transcript with padding and word wrap, editor framed by

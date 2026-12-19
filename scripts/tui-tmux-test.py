@@ -179,6 +179,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     ws = os.path.join(work, "ws")
     os.makedirs(home)
     os.makedirs(agent)
+    # Preconfigure a keyless local provider so existing UI checks start without
+    # the zero-config setup wizard; dedicated UI checks cover the wizard.
+    with open(os.path.join(agent, "models.yaml"), "w") as f:
+        f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
     os.makedirs(os.path.join(ws, "subdir"))
     with open(os.path.join(ws, "alpha.txt"), "w") as f:
         f.write("alpha\n")
@@ -514,7 +518,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_text("westream", "dir:", 6)
             tmux.send("westream", text="first")
             tmux.send("westream", key="Enter")
-            tmux.wait_until("westream", lambda ls: "working" in "\n".join(ls) or "part1" in "\n".join(ls), 4, "streaming started")
+            tmux.wait_until("westream", lambda ls: "Working" in "\n".join(ls) or "part1" in "\n".join(ls), 4, "streaming started")
             tmux.wait_text("westream", "part1", 4)
             tmux.send("westream", text="second")
             tmux.send("westream", key="Enter")
@@ -652,6 +656,38 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-017", "we")
         return "double Escape triggers configured action"
 
+    # UI-018 Working status + per-iteration RX/TX counters
+    def ui018():
+        mock = MockLLM()
+        try:
+            status_agent = os.path.join(work, "agent_status")
+            os.makedirs(status_agent, exist_ok=True)
+            with open(os.path.join(status_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\ntheme: dark\n")
+            with open(os.path.join(status_agent, "models.yaml"), "w") as f:
+                f.write(f"default-model: mock/m1\nproviders:\n  mock:\n    api: openai-completions\n    base-url: http://127.0.0.1:{mock.port}/v1\n    models:\n      m1: {{}}\n")
+            if tmux.has_session("westatus"):
+                tmux.kill_session("westatus")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(status_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("westatus", cmd, ws, 80, 24)
+            tmux.wait_text("westatus", "dir:", 6)
+            tmux.send("westatus", text="status check")
+            tmux.send("westatus", key="Enter")
+            lines = tmux.wait_until("westatus", lambda ls: any("Working" in l for l in ls), 4, "Working status")
+            text = "\n".join(lines)
+            for token in ["Working", "RX tokens:", "TX tokens:", "RX bytes:", "TX bytes:"]:
+                check(token in text, f"Working status missing {token!r}:\n{text}")
+            check("working " not in text, "lowercase working status must not be rendered")
+            tmux.send("westatus", key="Escape")
+            tmux.kill_session("westatus")
+            save_artifact("UI-018", "westatus")
+            return "spinner + Working and RX/TX tokens/bytes shown"
+        finally:
+            mock.close()
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -669,6 +705,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-015", ui015)
     record("UI-016", ui016)
     record("UI-017", ui017)
+    record("UI-018", ui018)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

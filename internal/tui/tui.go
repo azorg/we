@@ -70,6 +70,10 @@ type session struct {
 	busy                  bool
 	busyStart             time.Time
 	busySent              int
+	iterTXBytes           int
+	iterRXBytes           int
+	iterTXToks            int
+	iterRXToks            int
 	spinner               int
 	approvalCh            chan approvalCall
 	execDone              chan execOutcome
@@ -172,6 +176,13 @@ func (app) Run(ctx context.Context, opts Options) error {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
 	}
 	s.loadResources()
+	if opts.Executor != nil && !opts.SkipSetupWizard {
+		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
+			s.say("setup: " + issue.Reason)
+			s.say("No provider/model credential is configured. Opening the setup wizard; type 'cancel' to skip.")
+			s.say(s.startWizard())
+		}
+	}
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
 	outFile, outOK := opts.Streams.Stdout.(*os.File)
 	if inOK && outOK && IsTerminal(inFile) && IsTerminal(outFile) {
@@ -626,6 +637,10 @@ func (s *session) startExec(ctx context.Context, line string) {
 	for _, m := range s.history {
 		s.busySent += len([]byte(fmt.Sprint(m.Content)))
 	}
+	s.iterTXBytes = s.busySent
+	s.iterRXBytes = 0
+	s.iterTXToks = s.approxTokens(s.busySent)
+	s.iterRXToks = 0
 	execCtx, cancel := context.WithCancel(ctx)
 	s.execCancel = cancel
 	approver := &tuiApprover{session: s}
@@ -648,6 +663,13 @@ func (s *session) startExec(ctx context.Context, line string) {
 	}()
 }
 
+func (s *session) approxTokens(bytes int) int {
+	if bytes <= 0 {
+		return 0
+	}
+	return (bytes + 3) / 4
+}
+
 func (s *session) handleStreamEvent(ev core.Event) {
 	switch ev.Type {
 	case core.EventTextDelta:
@@ -655,9 +677,29 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	case core.EventThinkingDelta:
 		s.streamThinking += ev.Delta
 	}
+	if ev.Delta != "" {
+		s.iterRXBytes += len([]byte(ev.Delta))
+		s.iterRXToks = s.approxTokens(len([]byte(s.streamText + s.streamThinking)))
+	}
 }
 
 func (s *session) finishExec(ctx context.Context, out execOutcome) {
+	if out.err == nil {
+		if out.res.Usage.RequestBytes > 0 {
+			s.iterTXBytes = out.res.Usage.RequestBytes
+		}
+		if out.res.Usage.ResponseBytes > 0 {
+			s.iterRXBytes = out.res.Usage.ResponseBytes
+		}
+		if out.res.Usage.InputTokens > 0 {
+			s.iterTXToks = out.res.Usage.InputTokens
+		} else if s.iterTXToks == 0 {
+			s.iterTXToks = s.approxTokens(s.iterTXBytes)
+		}
+		if out.res.Usage.OutputTokens > 0 {
+			s.iterRXToks = out.res.Usage.OutputTokens
+		}
+	}
 	s.busy = false
 	s.execEvents = nil
 	s.streamText = ""
@@ -1224,8 +1266,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	} else if s.busy {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
-		footer2 = fmt.Sprintf("%s working %.1fs  sent:~%dB  recv:%dB  tok:%d/%d  [Esc abort]",
-			frames[s.spinner%len(frames)], time.Since(s.busyStart).Seconds(), s.busySent, s.usage.ResponseBytes, s.usage.InputTokens, s.usage.OutputTokens)
+		footer2 = fmt.Sprintf("%s Working  RX tokens: %d  TX tokens: %d  RX bytes: %d  TX bytes: %d  [Esc abort]",
+			frames[s.spinner%len(frames)], s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes)
 	}
 	footerLines := append(markdown.Wrap(footer1, cols), markdown.Wrap(footer2, cols)...)
 	footerHeight := len(footerLines)

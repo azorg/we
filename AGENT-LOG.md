@@ -4,6 +4,26 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Zero-config при отсутствии провайдеров/моделей/ключей: `config.MissingSetup`
+  определяет `models|model|credential`; CLI `we run` сообщает причину и даёт
+  подсказки (`we config wizard`, `we tui`, `we auth set`); TUI при старте с
+  executor автоматически открывает `/wizard` (диалоги ввода недостающих
+  данных, `cancel` для пропуска), сохраняет конфиг и перезагружает его для
+  последующих запросов; `config.LoadWorkspace` читает `models.yaml` даже без
+  `config.yaml`. Обновлены harness-скрипты (keyless local provider) и тесты
+  `TestTUIStartsSetupWizardWhenUnconfigured`, `Test_Main_RunMissingSetupHints`,
+  `TestMissingSetupZeroConfigAndLocalProvider`.
+- `REQ-TUI-013` / SPEC: статус работы — спиннер + ровно `Working` (как pi) и
+  счётчики текущей итерации `RX tokens`, `TX tokens`, `RX bytes`, `TX bytes`
+  (сбрасываются на каждый запрос, не cumulative session); реализовано в
+  `internal/tui`, golden-тест `TestWorkingStatusShowsCurrentIterationCounters`,
+  tmux `UI-018` (18/18), обновлены SPEC/SPEC-T/TUI-CHECKS/SKILL/протокол/
+  руководства RU+EN.
+- Проверки: `make check` PASS (tmux 18/18, gates/debt, e2e). Коммит в
+  `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 3 / `D-35`, `REQ-MCP-001`: MCP OAuth — authorization-code + PKCE
   flow с локальным callback (`pkg/mcp/oauth.go`), discovery metadata,
   dynamic client registration при отсутствии `oauth.client-id` (zero-config);

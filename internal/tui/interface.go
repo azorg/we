@@ -40,6 +40,8 @@ type Options struct {
 	SessionStore *sessionpkg.FileStore
 	// ProjectTrusted overrides the stored project trust decision when non-nil.
 	ProjectTrusted *bool
+	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
+	SkipSetupWizard bool
 }
 
 // App is the TUI component contract.

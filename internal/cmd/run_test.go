@@ -169,3 +169,16 @@ func Test_Main_RunListModels(t *testing.T) {
 		t.Fatalf("list models provider filter: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }
+
+func Test_Main_RunMissingSetupHints(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "run", "hello"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 2 || !strings.Contains(errOut.String(), "missing API key") || !strings.Contains(errOut.String(), "we config wizard") || !strings.Contains(errOut.String(), "setup wizard") {
+		t.Fatalf("missing setup hints: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}

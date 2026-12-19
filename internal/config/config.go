@@ -269,6 +269,16 @@ func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
 				applyModelsFile(&cfg, mf)
 			}
 		}
+	} else {
+		// Zero-config may provide only models.yaml without config.yaml.
+		mp := ModelsPath(DefaultDir())
+		if _, err := os.Stat(mp); err == nil {
+			var mf ModelsFile
+			if err := yconf.Read(&mf, mp); err != nil {
+				return cfg, fmt.Errorf("config: read models %s: %w", mp, err)
+			}
+			applyModelsFile(&cfg, mf)
+		}
 	}
 	if trusted && strings.TrimSpace(workspace) != "" {
 		if projPath := projectConfigFind(workspace); projPath != "" {
