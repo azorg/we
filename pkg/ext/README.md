@@ -11,13 +11,21 @@ import "github.com/azorg/we/pkg/ext"
 - [func DescriptionText](#DescriptionText)
 - [func ExpandPrompt](#ExpandPrompt)
 - [func Install](#Install)
+- [func IsEnabled](#IsEnabled)
 - [func Lint](#Lint)
 - [func ManifestPath](#ManifestPath)
 - [func New](#New)
 - [func ParseFrontmatter](#ParseFrontmatter)
 - [func Runtimes](#Runtimes)
+- [func SaveState](#SaveState)
+- [func SetEnabled](#SetEnabled)
+- [func StatePath](#StatePath)
+- [func Uninstall](#Uninstall)
+- [func ValidateName](#ValidateName)
 - [type Diagnostic](#Diagnostic)
   - [func Validate](#Validate)
+- [type ExtensionState](#ExtensionState)
+  - [func LoadState](#LoadState)
 - [type Info](#Info)
   - [func List](#List)
 - [type Manifest](#Manifest)
@@ -68,6 +76,15 @@ executing its contents. Existing destination requires overwrite=true.
 func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
 ```
 
+<a name="IsEnabled"></a>
+## func [IsEnabled](<state.go#L136-L146>)
+
+IsEnabled reports whether name is enabled (unset defaults to true).
+
+```go
+func IsEnabled(dir, name string) bool
+```
+
 <a name="Lint"></a>
 ## func [Lint](<ext.go#L135-L154>)
 
@@ -114,6 +131,53 @@ Runtimes lists supported extension runtimes.
 func Runtimes() []string
 ```
 
+<a name="SaveState"></a>
+## func [SaveState](<state.go#L77-L111>)
+
+SaveState writes extension state atomically with 0600 permissions.
+
+```go
+func SaveState(dir string, st ExtensionState) error
+```
+
+<a name="SetEnabled"></a>
+## func [SetEnabled](<state.go#L122-L133>)
+
+SetEnabled persists the enabled flag for name.
+
+```go
+func SetEnabled(dir, name string, enabled bool) error
+```
+
+<a name="StatePath"></a>
+## func [StatePath](<state.go#L18-L29>)
+
+StatePath returns the extension state store path in dir (extensions.yaml
+default; extensions.json is the second/legacy format when present).
+
+```go
+func StatePath(dir string) string
+```
+
+<a name="Uninstall"></a>
+## func [Uninstall](<state.go#L150-L187>)
+
+Uninstall removes an installed extension directory under root after
+validating its name and manifest. It refuses symlinks and paths outside root.
+
+```go
+func Uninstall(root, name string) error
+```
+
+<a name="ValidateName"></a>
+## func [ValidateName](<state.go#L114-L119>)
+
+ValidateName checks an extension identifier against the manifest rules.
+
+```go
+func ValidateName(name string) error
+```
+
 <a name="Diagnostic"></a>
 ## type [Diagnostic](<interface.go#L28-L31>)
 
@@ -133,6 +197,27 @@ Validate checks manifest fields and permission safety (deny-by-default).
 
 ```go
 func Validate(m Manifest) []Diagnostic
+```
+
+<a name="ExtensionState"></a>
+## type [ExtensionState](<state.go#L42-L45>)
+
+ExtensionState stores per-extension enabled flags by name (default true).
+
+```go
+type ExtensionState struct {
+	// Extensions maps extension name to enabled state.
+	Extensions map[string]bool `yaml:"extensions,omitempty" json:"extensions,omitempty"`
+}
+```
+
+<a name="LoadState"></a>
+### func [LoadState](<state.go#L48-L74>)
+
+LoadState reads extension state (missing file => empty/default states).
+
+```go
+func LoadState(dir string) (ExtensionState, error)
 ```
 
 <a name="Info"></a>

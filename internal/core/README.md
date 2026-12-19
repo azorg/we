@@ -37,7 +37,7 @@ on top of this core in later slices.
 - [type Usage](#Usage)
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L331-L340>)
+## func [DirectoryCapability](<loop.go#L332-L341>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -47,7 +47,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L346-L383>)
+## func [DirectoryGrantPlan](<loop.go#L347-L384>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -183,7 +183,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L240-L243>)
+## type [Loop](<interface.go#L243-L246>)
 
 Loop is the agent-loop component contract.
 
@@ -207,7 +207,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L183-L237>)
+## type [Options](<interface.go#L183-L240>)
 
 Options configures one agent loop run.
 
@@ -218,6 +218,9 @@ type Options struct {
 
 	// Model is the provider model identifier.
 	Model string
+
+	// Thinking is the normalized thinking level (off..max) sent to providers.
+	Thinking string
 
 	// MaxTokens limits each model response.
 	MaxTokens int

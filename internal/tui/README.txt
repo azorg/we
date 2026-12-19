@@ -74,6 +74,7 @@ type Options struct {
 	Redaction    *redact.Engine
 	ModelRef     string
 	TuiMode      string
+	Thinking     string
 	Mode         core.PermissionMode
 	Executor     Executor
 	SessionStore *sessionpkg.FileStore

@@ -169,6 +169,14 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 `.agents/skills/we-tui-testing/SKILL.md`, реестр `doc/ai/qa/TUI-CHECKS.tsv`,
 протокол `doc/ai/qa/tui-pi-parity.md`.
 
+## Расширения
+
+`we ext new|lint|test|pack|install|export|import|list|enable|disable|uninstall`.
+Флаг включения хранится в `~/.we/extensions.yaml` (JSON `extensions.json` —
+второй формат; 0600, по умолчанию enabled). `we ext uninstall <name> --yes
+[--dir]` удаляет только каталог установленного расширения после проверки
+манифеста (симлинки/чужое имя отклоняются).
+
 ## Справка и man
 
 ```bash

@@ -391,7 +391,7 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"ext": {
-			Usage:       "we ext <new|lint|list|test> [options]",
+			Usage:       "we ext <new|lint|test|list|pack|install|enable|disable|uninstall> [options]",
 			Summary:     "Scaffold, lint and list extensions",
 			Description: "Creates and validates extension directories (manifest.yaml/json, runtime prompt|skill|lua|go|python|mcp, deny-by-default permissions). Pack/install/export/import are planned.",
 			Commands: [][2]string{
@@ -402,6 +402,8 @@ func helpSpecs() map[string]helpSpec {
 				{"pack <path> [out]", "create .we-pack (tar.gz + MANIFEST.sha256)"},
 				{"install <pack> --yes", "verify/extract .we-pack into ~/.we/ext (no execution; --overwrite)"},
 				{"export/import", "aliases for pack/install"},
+				{"enable/disable <name>", "persist enabled flag in ~/.we/extensions.yaml"},
+				{"uninstall <name> --yes", "remove installed extension directory (~/.we/ext, --dir override)"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{

@@ -89,7 +89,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L43-L46>)
+## type [App](<interface.go#L44-L47>)
 
 App is the TUI component contract.
 
@@ -170,7 +170,7 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L29-L40>)
+## type [Options](<interface.go#L29-L41>)
 
 Options configures one TUI session.
 
@@ -183,6 +183,7 @@ type Options struct {
 	Redaction    *redact.Engine
 	ModelRef     string
 	TuiMode      string
+	Thinking     string
 	Mode         core.PermissionMode
 	Executor     Executor
 	SessionStore *sessionpkg.FileStore

@@ -13,6 +13,9 @@ func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
     Install verifies and extracts a .we-pack into destRoot/<name> without
     executing its contents. Existing destination requires overwrite=true.
 
+func IsEnabled(dir, name string) bool
+    IsEnabled reports whether name is enabled (unset defaults to true).
+
 func Lint(dir string) (Manifest, []Diagnostic, error)
     Lint validates the manifest and entry file in dir.
 
@@ -29,6 +32,24 @@ func ParseFrontmatter(text string) (map[string]string, string, error)
 func Runtimes() []string
     Runtimes lists supported extension runtimes.
 
+func SaveState(dir string, st ExtensionState) error
+    SaveState writes extension state atomically with 0600 permissions.
+
+func SetEnabled(dir, name string, enabled bool) error
+    SetEnabled persists the enabled flag for name.
+
+func StatePath(dir string) string
+    StatePath returns the extension state store path in dir (extensions.yaml
+    default; extensions.json is the second/legacy format when present).
+
+func Uninstall(root, name string) error
+    Uninstall removes an installed extension directory under root after
+    validating its name and manifest. It refuses symlinks and paths outside
+    root.
+
+func ValidateName(name string) error
+    ValidateName checks an extension identifier against the manifest rules.
+
 
 TYPES
 
@@ -40,6 +61,15 @@ type Diagnostic struct {
 
 func Validate(m Manifest) []Diagnostic
     Validate checks manifest fields and permission safety (deny-by-default).
+
+type ExtensionState struct {
+	// Extensions maps extension name to enabled state.
+	Extensions map[string]bool `yaml:"extensions,omitempty" json:"extensions,omitempty"`
+}
+    ExtensionState stores per-extension enabled flags by name (default true).
+
+func LoadState(dir string) (ExtensionState, error)
+    LoadState reads extension state (missing file => empty/default states).
 
 type Info struct {
 	Name      string `json:"name"`

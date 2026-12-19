@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Состояние расширений (WE-0051, план 0047, D-37): `pkg/ext` state
+  (`extensions.yaml`, JSON второй, 0600), `SetEnabled/IsEnabled`,
+  `Uninstall` с защитой каталога/манифеста; CLI `we ext enable|disable|
+  uninstall --yes`, `list` показывает `disabled`; тесты; SPEC-D/B,
+  руководства RU/EN; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Thinking payload (WE-0050, план 0046, D-39): `--thinking`/суффикс модели
   → Anthropic budget_tokens (кламп), OpenAI reasoning_effort, Google
   thinkingConfig, Ollama think; core.Thinking + run/rpc/tui/субагенты;

@@ -292,6 +292,8 @@
 
 - Thinking payload провайдерам и `--thinking` (план 0046, D-39).
 
+- Состояние расширений: `extensions.yaml`, `ext enable/disable/uninstall` (план 0047, D-37).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

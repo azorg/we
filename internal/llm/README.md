@@ -25,7 +25,10 @@ selection and should not include API keys in error messages or logs.
 - [func DefaultAPIKeyEnv](#DefaultAPIKeyEnv)
 - [func DefaultBaseURL](#DefaultBaseURL)
 - [func NormalizeAPI](#NormalizeAPI)
+- [func NormalizeThinking](#NormalizeThinking)
+- [func Retryable](#Retryable)
 - [func SupportedAPIs](#SupportedAPIs)
+- [func ThinkingBudget](#ThinkingBudget)
 - [type AnthropicClient](#AnthropicClient)
   - [func NewOpenCodeGo](#NewOpenCodeGo)
   - [func (*AnthropicClient) Messages](#AnthropicClient.Messages)
@@ -56,6 +59,10 @@ selection and should not include API keys in error messages or logs.
 - [type Request](#Request)
 - [type Response](#Response)
   - [func (*Response) Text](#Response.Text)
+- [type RetryClient](#RetryClient)
+  - [func NewRetryClient](#NewRetryClient)
+  - [func (*RetryClient) Messages](#RetryClient.Messages)
+  - [func (*RetryClient) MessagesStream](#RetryClient.MessagesStream)
 - [type StreamingClient](#StreamingClient)
 - [type Tool](#Tool)
 
@@ -103,6 +110,17 @@ const (
 )
 ```
 
+<a name="DefaultMaxRetries"></a>
+<a name="DefaultRetryBaseDelay"></a>
+```go
+const (
+	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
+	DefaultMaxRetries = 2
+	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
+	DefaultRetryBaseDelay = 500 * time.Millisecond
+)
+```
+
 <a name="variables"></a>
 ## Variables
 
@@ -128,7 +146,7 @@ var ErrMissingAPIKey = errors.New("llm: missing API key")
 ```
 
 <a name="APIRequiresKey"></a>
-## func [APIRequiresKey](<interface.go#L225-L232>)
+## func [APIRequiresKey](<interface.go#L229-L236>)
 
 APIRequiresKey reports whether api requires a non-empty credential.
 
@@ -137,7 +155,7 @@ func APIRequiresKey(api string) bool
 ```
 
 <a name="DefaultAPIKeyEnv"></a>
-## func [DefaultAPIKeyEnv](<interface.go#L235-L246>)
+## func [DefaultAPIKeyEnv](<interface.go#L239-L250>)
 
 DefaultAPIKeyEnv returns a conventional environment variable name for api.
 
@@ -146,7 +164,7 @@ func DefaultAPIKeyEnv(api string) string
 ```
 
 <a name="DefaultBaseURL"></a>
-## func [DefaultBaseURL](<interface.go#L209-L222>)
+## func [DefaultBaseURL](<interface.go#L213-L226>)
 
 DefaultBaseURL returns the built-in API base URL for canonical api.
 
@@ -155,7 +173,7 @@ func DefaultBaseURL(api string) string
 ```
 
 <a name="NormalizeAPI"></a>
-## func [NormalizeAPI](<interface.go#L193-L206>)
+## func [NormalizeAPI](<interface.go#L197-L210>)
 
 NormalizeAPI maps an API identifier or alias to its canonical form.
 
@@ -163,13 +181,42 @@ NormalizeAPI maps an API identifier or alias to its canonical form.
 func NormalizeAPI(api string) (string, bool)
 ```
 
+<a name="NormalizeThinking"></a>
+## func [NormalizeThinking](<thinking.go#L9-L28>)
+
+NormalizeThinking maps a thinking level (off/minimal/low/medium/high/xhigh/max)
+to its canonical lowercase form; unknown/empty returns "".
+
+```go
+func NormalizeThinking(level string) string
+```
+
+<a name="Retryable"></a>
+## func [Retryable](<retry.go#L69-L97>)
+
+Retryable reports whether err is a transient provider/network failure that
+may be retried before response bytes are received.
+
+```go
+func Retryable(err error) bool
+```
+
 <a name="SupportedAPIs"></a>
-## func [SupportedAPIs](<interface.go#L188-L190>)
+## func [SupportedAPIs](<interface.go#L192-L194>)
 
 SupportedAPIs returns the canonical API identifiers in stable order.
 
 ```go
 func SupportedAPIs() []string
+```
+
+<a name="ThinkingBudget"></a>
+## func [ThinkingBudget](<thinking.go#L31-L48>)
+
+ThinkingBudget returns the provider thinking budget for a level (0 = off).
+
+```go
+func ThinkingBudget(level string) int
 ```
 
 <a name="AnthropicClient"></a>
@@ -213,7 +260,7 @@ func NewOpenCodeGo(apiKey, model string) *AnthropicClient
 ```
 
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L102-L164>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L102-L177>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -222,7 +269,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L187-L388>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L200-L414>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -281,7 +328,7 @@ type ContentBlock struct {
 ```
 
 <a name="Delta"></a>
-## type [Delta](<interface.go#L102-L108>)
+## type [Delta](<interface.go#L106-L112>)
 
 Delta is one incremental streaming update from a provider.
 
@@ -296,7 +343,7 @@ type Delta struct {
 ```
 
 <a name="DeltaHandler"></a>
-## type [DeltaHandler](<interface.go#L111>)
+## type [DeltaHandler](<interface.go#L115>)
 
 DeltaHandler receives incremental streaming updates.
 
@@ -332,7 +379,7 @@ type GoogleClient struct {
 ```
 
 <a name="GoogleClient.Messages"></a>
-### func (*GoogleClient) [Messages](<google.go#L106-L162>)
+### func (*GoogleClient) [Messages](<google.go#L111-L179>)
 
 Messages sends a generateContent request and decodes the response.
 
@@ -341,7 +388,7 @@ func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="GoogleClient.MessagesStream"></a>
-### func (*GoogleClient) [MessagesStream](<google.go#L290-L432>)
+### func (*GoogleClient) [MessagesStream](<google.go#L307-L461>)
 
 MessagesStream sends a streaming generateContent request (SSE) and invokes
 onDelta for incremental text/thinking updates.
@@ -351,7 +398,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="GoogleClient.Send"></a>
-### func (*GoogleClient) [Send](<google.go#L94-L103>)
+### func (*GoogleClient) [Send](<google.go#L99-L108>)
 
 Send sends one user prompt to the provider.
 
@@ -411,9 +458,10 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L44-L100>)
+### func [NewClient](<client.go#L133-L139>)
 
-NewClient creates a provider adapter for spec and model.
+NewClient constructs the provider client and wraps it with the bounded
+transient-retry policy (429/502/503/504 and network errors before output).
 
 ```go
 func NewClient(spec ProviderSpec, model string) (MessagesClient, error)
@@ -447,7 +495,7 @@ type OllamaClient struct {
 ```
 
 <a name="OllamaClient.Messages"></a>
-### func (*OllamaClient) [Messages](<ollama.go#L100-L153>)
+### func (*OllamaClient) [Messages](<ollama.go#L101-L155>)
 
 Messages sends an Ollama chat request and decodes the response.
 
@@ -456,7 +504,7 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OllamaClient.MessagesStream"></a>
-### func (*OllamaClient) [MessagesStream](<ollama.go#L272-L355>)
+### func (*OllamaClient) [MessagesStream](<ollama.go#L274-L358>)
 
 MessagesStream sends a streaming Ollama /api/chat request (NDJSON) and
 invokes onDelta for incremental content/thinking updates.
@@ -466,7 +514,7 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OllamaClient.Send"></a>
-### func (*OllamaClient) [Send](<ollama.go#L88-L97>)
+### func (*OllamaClient) [Send](<ollama.go#L89-L98>)
 
 Send sends one user prompt to the provider.
 
@@ -502,7 +550,7 @@ type OpenAIClient struct {
 ```
 
 <a name="OpenAIClient.Messages"></a>
-### func (*OpenAIClient) [Messages](<openai.go#L103-L160>)
+### func (*OpenAIClient) [Messages](<openai.go#L104-L162>)
 
 Messages sends an OpenAI chat completions request and decodes the response.
 
@@ -511,7 +559,7 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OpenAIClient.MessagesStream"></a>
-### func (*OpenAIClient) [MessagesStream](<openai.go#L325-L507>)
+### func (*OpenAIClient) [MessagesStream](<openai.go#L327-L510>)
 
 MessagesStream sends a streaming OpenAI chat completions request and
 invokes onDelta for incremental text/thinking updates.
@@ -521,7 +569,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OpenAIClient.Send"></a>
-### func (*OpenAIClient) [Send](<openai.go#L91-L100>)
+### func (*OpenAIClient) [Send](<openai.go#L92-L101>)
 
 Send sends one user prompt to the provider.
 
@@ -530,7 +578,7 @@ func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="Provider"></a>
-## type [Provider](<interface.go#L165-L168>)
+## type [Provider](<interface.go#L169-L172>)
 
 Provider is the chat completion component contract.
 
@@ -569,7 +617,7 @@ type ProviderSpec struct {
 ```
 
 <a name="Request"></a>
-## type [Request](<interface.go#L81-L99>)
+## type [Request](<interface.go#L81-L103>)
 
 Request is a provider-neutral Messages request.
 
@@ -592,11 +640,15 @@ type Request struct {
 
 	// Stream requests streaming responses from the provider.
 	Stream bool `json:"stream,omitempty"`
+
+	// Thinking is the normalized thinking level (off..max; provider-specific
+	// payloads are built by adapters and not serialized directly).
+	Thinking string `json:"-"`
 }
 ```
 
 <a name="Response"></a>
-## type [Response](<interface.go#L120-L144>)
+## type [Response](<interface.go#L124-L148>)
 
 Response is a provider-neutral Messages response.
 
@@ -629,7 +681,7 @@ type Response struct {
 ```
 
 <a name="Response.Text"></a>
-### func (*Response) [Text](<interface.go#L147-L162>)
+### func (*Response) [Text](<interface.go#L151-L166>)
 
 Text returns all visible text blocks joined with newlines.
 
@@ -637,8 +689,54 @@ Text returns all visible text blocks joined with newlines.
 func (r *Response) Text() string
 ```
 
+<a name="RetryClient"></a>
+## type [RetryClient](<retry.go#L22-L29>)
+
+RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
+transient failures before any response bytes are emitted.
+
+```go
+type RetryClient struct {
+	// Inner is the wrapped provider client.
+	Inner MessagesClient
+	// MaxRetries is the number of additional attempts (default 2).
+	MaxRetries int
+	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
+	BaseDelay time.Duration
+}
+```
+
+<a name="NewRetryClient"></a>
+### func [NewRetryClient](<retry.go#L32-L34>)
+
+NewRetryClient wraps inner with the default retry policy.
+
+```go
+func NewRetryClient(inner MessagesClient) *RetryClient
+```
+
+<a name="RetryClient.Messages"></a>
+### func (*RetryClient) [Messages](<retry.go#L100-L116>)
+
+Messages sends req with retries for transient errors.
+
+```go
+func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, error)
+```
+
+<a name="RetryClient.MessagesStream"></a>
+### func (*RetryClient) [MessagesStream](<retry.go#L121-L148>)
+
+MessagesStream streams req with retries only while no delta has been
+emitted. Once any text/thinking delta was delivered, errors are returned
+immediately (no duplicate content).
+
+```go
+func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+```
+
 <a name="StreamingClient"></a>
-## type [StreamingClient](<interface.go#L115-L117>)
+## type [StreamingClient](<interface.go#L119-L121>)
 
 StreamingClient is implemented by providers that support streaming while
 returning the same finalized Response shape as Messages.

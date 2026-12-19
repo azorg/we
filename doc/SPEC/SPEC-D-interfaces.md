@@ -251,7 +251,10 @@ stdio (`command`,`args`,`env`,`cwd`)
 `we ext pack <path>` — `.we-pack` + хэш/подпись + манифест;
 `we ext install <pack|dir> [--scope user|project]` — проверка прав,
 подтверждение, установка; `we ext list/enable/disable/uninstall`;
-`we ext export/import` — обмен.
+`disable/enable` хранят флаг по имени в `~/.we/extensions.yaml` (JSON
+второй, 0600, дефолт enabled); `uninstall <name> --yes` удаляет только
+каталог под `~/.we/ext` после проверки манифеста (symlink/чужое имя
+отклоняются); `we ext export/import` — обмен.
 
 ### 5.8. Пакет и обмен
 

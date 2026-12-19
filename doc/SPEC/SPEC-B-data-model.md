@@ -84,8 +84,9 @@ defaults. Неизвестные ключи — предупреждение (и
   `keepRecentTokens`), branch summary;
 - `ui`: `tuiMode` (fullscreen|regular), тема, язык (`ru|en|auto`),
   quietStartup, showImages, scrollback/мышь/вставка;
-- `extensions`: источники/пакеты/каталоги, включение/отключение,
-  permissions по умолчанию;
+- `extensions`: источники/пакеты/каталоги, включение/отключение
+  (`~/.we/extensions.yaml`, JSON второй, enabled по имени), permissions по
+  умолчанию;
 - `mcp`: серверы/транспорт/OAuth/exposure;
 - `retry`/`timeout`/`httpProxy`/`offline`/`telemetry` (телеметрия
   отсутствует/выключена всегда);

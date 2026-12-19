@@ -39,6 +39,12 @@ const (
 )
     API identifiers supported by the built-in provider adapters.
 
+const (
+	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
+	DefaultMaxRetries = 2
+	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
+	DefaultRetryBaseDelay = 500 * time.Millisecond
+)
 
 VARIABLES
 
@@ -66,8 +72,20 @@ func DefaultBaseURL(api string) string
 func NormalizeAPI(api string) (string, bool)
     NormalizeAPI maps an API identifier or alias to its canonical form.
 
+func NormalizeThinking(level string) string
+    NormalizeThinking maps a thinking level
+    (off/minimal/low/medium/high/xhigh/max) to its canonical lowercase form;
+    unknown/empty returns "".
+
+func Retryable(err error) bool
+    Retryable reports whether err is a transient provider/network failure that
+    may be retried before response bytes are received.
+
 func SupportedAPIs() []string
     SupportedAPIs returns the canonical API identifiers in stable order.
+
+func ThinkingBudget(level string) int
+    ThinkingBudget returns the provider thinking budget for a level (0 = off).
 
 
 TYPES
@@ -215,7 +233,8 @@ type MessagesClient interface {
     MessagesClient is the provider-neutral messages client contract.
 
 func NewClient(spec ProviderSpec, model string) (MessagesClient, error)
-    NewClient creates a provider adapter for spec and model.
+    NewClient constructs the provider client and wraps it with the bounded
+    transient-retry policy (429/502/503/504 and network errors before output).
 
 type OllamaClient struct {
 	// BaseURL is the API base (default http://localhost:11434).
@@ -324,6 +343,10 @@ type Request struct {
 
 	// Stream requests streaming responses from the provider.
 	Stream bool `json:"stream,omitempty"`
+
+	// Thinking is the normalized thinking level (off..max; provider-specific
+	// payloads are built by adapters and not serialized directly).
+	Thinking string `json:"-"`
 }
     Request is a provider-neutral Messages request.
 
@@ -356,6 +379,28 @@ type Response struct {
 
 func (r *Response) Text() string
     Text returns all visible text blocks joined with newlines.
+
+type RetryClient struct {
+	// Inner is the wrapped provider client.
+	Inner MessagesClient
+	// MaxRetries is the number of additional attempts (default 2).
+	MaxRetries int
+	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
+	BaseDelay time.Duration
+}
+    RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
+    transient failures before any response bytes are emitted.
+
+func NewRetryClient(inner MessagesClient) *RetryClient
+    NewRetryClient wraps inner with the default retry policy.
+
+func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, error)
+    Messages sends req with retries for transient errors.
+
+func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream streams req with retries only while no delta has been
+    emitted. Once any text/thinking delta was delivered, errors are returned
+    immediately (no duplicate content).
 
 type StreamingClient interface {
 	MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)

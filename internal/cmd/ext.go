@@ -57,9 +57,10 @@ func (extApp) Run(_ context.Context, streams IO, args []string) int {
 		return runExtPack(streams, sub, args[1:])
 	case "install", "import":
 		return runExtInstall(streams, sub, args[1:])
-	case "uninstall", "enable", "disable":
-		fmt.Fprintf(streams.Stderr, "we ext %s: not implemented yet (planned in SPEC-D §5.7)\n", sub)
-		return 1
+	case "enable", "disable":
+		return runExtToggle(streams, sub, args[1:])
+	case "uninstall":
+		return runExtUninstall(streams, args[1:])
 	default:
 		fmt.Fprintf(streams.Stderr, "we ext: unknown subcommand %q\n", sub)
 		return 2
@@ -163,6 +164,7 @@ func runExtList(streams IO, args []string) int {
 		return 2
 	}
 	items := ext.List(extRoots(dir)...)
+	state, _ := ext.LoadState(config.DefaultDir())
 	if asJSON {
 		return writeJSON(streams, items)
 	}
@@ -171,11 +173,14 @@ func runExtList(streams IO, args []string) int {
 		return 0
 	}
 	for _, it := range items {
-		state := "ok"
+		status := "ok"
 		if !it.Valid {
-			state = "invalid: " + it.ErrorText
+			status = "invalid: " + it.ErrorText
 		}
-		fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", it.Name, it.Version, it.Runtime, state, it.Path)
+		if en, ok := state.Extensions[it.Name]; ok && !en {
+			status = "disabled"
+		}
+		fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", it.Name, it.Version, it.Runtime, status, it.Path)
 	}
 	return 0
 }
@@ -243,6 +248,72 @@ func runExtInstall(streams IO, sub string, args []string) int {
 	} else {
 		fmt.Fprintln(streams.Stdout, "permissions: none declared (deny-by-default)")
 	}
+	return 0
+}
+
+func runExtToggle(streams IO, sub string, args []string) int {
+	fs := flag.NewFlagSet("ext "+sub, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		fmt.Fprintf(streams.Stderr, "we ext %s: extension name is required\n", sub)
+		return 2
+	}
+	name := strings.TrimSpace(rest[0])
+	enable := sub == "enable"
+	if err := ext.SetEnabled(config.DefaultDir(), name, enable); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
+		return 1
+	}
+	if enable {
+		fmt.Fprintf(streams.Stdout, "extension enabled: %s\n", name)
+	} else {
+		fmt.Fprintf(streams.Stdout, "extension disabled: %s\n", name)
+	}
+	return 0
+}
+
+func runExtUninstall(streams IO, args []string) int {
+	fs := flag.NewFlagSet("ext uninstall", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var dir string
+	var yes bool
+	fs.StringVar(&dir, "dir", "", "extensions root directory (default ~/.we/ext)")
+	fs.BoolVar(&yes, "yes", false, "confirm removing the extension directory")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext uninstall: %v\n", err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) == 0 {
+		fmt.Fprintln(streams.Stderr, "we ext uninstall: extension name is required")
+		return 2
+	}
+	name := strings.TrimSpace(rest[0])
+	if !yes {
+		fmt.Fprintln(streams.Stderr, "we ext uninstall: pass --yes to remove the installed extension directory")
+		return 2
+	}
+	root := dir
+	if root == "" {
+		root = filepath.Join(config.DefaultDir(), "ext")
+	}
+	if err := ext.Uninstall(root, name); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext uninstall: %v\n", err)
+		return 1
+	}
+	// Drop any leftover enabled/disabled state for a removed extension.
+	if st, err := ext.LoadState(config.DefaultDir()); err == nil {
+		if _, ok := st.Extensions[name]; ok {
+			delete(st.Extensions, name)
+			_ = ext.SaveState(config.DefaultDir(), st)
+		}
+	}
+	fmt.Fprintf(streams.Stdout, "extension uninstalled: %s\n", name)
 	return 0
 }
 
