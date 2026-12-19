@@ -13,6 +13,10 @@ parity, and RU/EN documentation.
 - Русский: [`README.md`](README.md)
 - License: [`LICENSE`](LICENSE) (MIT)
 
+`we` is a public pilot of the `ai-rnd` framework (`D-06`): the secondary
+mission is to feed generalized lessons and improvements back into
+`~/work/ai-rnd` as separate changes/reports.
+
 ## Stage
 
 Scaffold and IDEA version `0.0.1` (product version `we` from `VERSION.txt`,
