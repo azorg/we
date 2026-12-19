@@ -95,6 +95,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "reset", Desc: "remove configuration files from the agent directory"},
 				{Name: "agent-dir", Type: "DIR", Desc: "override the agent directory before the command (same as WE_AGENT_DIR; also --agent-dir=DIR)"},
 				{Name: "tui-mode", Type: "string", Desc: "TUI mode before the command: fullscreen (default) or regular"},
+				{Name: "resume", Type: "ID", Desc: "resume a saved session by ID: opens the TUI by default, or runs a prompt/command on it"},
 				{Name: "verbose", Desc: "force verbose startup diagnostics and debug logging"},
 				{Name: "offline", Desc: "disable startup network operations (same as WE_OFFLINE=1)"},
 				{Name: "export", Type: "FILE [out]", Desc: "export a session file or ID to HTML (or JSONL by .jsonl extension) and exit"},
@@ -109,6 +110,8 @@ func helpSpecs() map[string]helpSpec {
 				`we run --model opencode-go/deepseek-v4.1-flash "list Go files"`,
 				`we config wizard --provider local --api ollama --model llama3.1`,
 				`we models --json`,
+				`we ls`,
+				`we --resume <session-id>`,
 				`we --export session.jsonl out.html`,
 				`we --export session.jsonl`,
 				`we -h`,
@@ -454,7 +457,7 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"ext": {
-			Usage:       "we ext <new|lint|test|list|pack|install|enable|disable|uninstall> [options]",
+			Usage:       "we ext <new|lint|test|list|pack|install|export|import|enable|disable|uninstall|keygen> [options]",
 			Summary:     "Scaffold, lint and list extensions",
 			Description: "Creates, validates, verifies and installs extension directories (manifest.yaml/json, runtime prompt|skill|lua|go|python|mcp, deny-by-default permissions). .we-pack carries MANIFEST.sha256/review-hash, optional detached Ed25519 MANIFEST.sig and is installed without executing its code; trusted keys live in ~/.we/trusted-keys (--trusted-keys). Enabled Lua extensions run in-process; Go/Python extensions run as JSON-RPC stdio processes inside Linux bubblewrap (D-36).",
 			Commands: [][2]string{
@@ -517,12 +520,30 @@ func helpSpecs() map[string]helpSpec {
 				`we trust list`,
 			},
 		},
+		"ls": {
+			Usage:       "we ls [--json] [--session-dir DIR]",
+			Summary:     "List saved sessions",
+			Description: "Lists saved JSONL sessions (shortcut for we session list) with ID, updated time, model, message count, working directory and optional name. The default session directory is ~/.we/sessions.",
+			Commands: [][2]string{
+				{"list", "list all saved sessions (alias: we session list)"},
+			},
+			Flags: []helpFlag{
+				{Name: "json", Type: "bool", Desc: "print JSON"},
+				{Name: "session-dir", Type: "string", Desc: "session storage directory"},
+			},
+			Examples: []string{
+				`we ls`,
+				`we ls --json`,
+				`we --resume <session-id>`,
+			},
+		},
 		"session": {
-			Usage:       "we session <list|show|export|import|delete|fork|rename> [options]",
+			Usage:       "we session <list|ls|show|export|import|delete|fork|rename> [options]",
 			Summary:     "Manage saved JSONL sessions",
 			Description: "Lists, shows, exports, imports, deletes, forks and renames local sessions stored as JSONL (default ~/.we/sessions, overridden by WE_SESSION_DIR/config session-dir/--session-dir).",
 			Commands: [][2]string{
 				{"list", "list sessions (--json for machine output)"},
+				{"ls", "alias for list (shortcut: we ls)"},
 				{"show", "show session metadata/messages (--json)"},
 				{"export <id> [file]", "export a session as JSONL (default) or HTML (--format html / .html)"},
 				{"import", "import a JSONL session (--overwrite)"},
@@ -539,6 +560,7 @@ func helpSpecs() map[string]helpSpec {
 			},
 			Examples: []string{
 				`we session list`,
+				`we ls`,
 				`we session list --json`,
 				`we session show <id> --json`,
 				`we session export <id> session.jsonl`,
@@ -569,7 +591,7 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"mcp": {
-			Usage:       "we mcp <list|add|remove|enable|disable|expose|login|logout> [options]",
+			Usage:       "we mcp <list|add|remove|enable|disable|expose|probe|login|logout> [options]",
 			Summary:     "Manage MCP servers configuration",
 			Description: "Manages MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Supports stdio servers and Streamable HTTP endpoints (JSON or SSE responses with custom headers); secrets/header values are not printed by list.",
 			Commands: [][2]string{

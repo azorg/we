@@ -170,10 +170,18 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 показывает `cost:$...`; в JSON/RPC `usage` есть `cost`, `cost_known`,
 `currency`, `energy_kwh`, `duration_ms`.
 
-Версия/хеш/время сборки показываются один раз в стартовом
-транскрипте. В двух нижних строках футера: каталог/git/модель и
+В стартовом приветствии выводятся цветной ASCII-баннер `WE` +
+`We Extend the commons`, версия `we <Version>+<GitHash>` (без времени
+сборки; полные данные — `we --version`/`-v`) и краткая справка. После
+баннера идут секции загруженных ресурсов `[Context]` (AGENTS.md/CLAUDE.md,
+роли), `[Extensions]` (расширения и MCP) и `[Skill]` (SKILL.md) с
+областью `user`/`project`/`global` или `none` (без содержимого и
+секретов); `quiet-startup: false|true|header` скрывает секции и заголовок
+(`header` оставляет только строку версии). В двух
+нижних строках футера: каталог/git/модель и
 сессия/контекст/токены/стоимость/режим/thinking/правила (режим и тема —
-в `/settings` и `/hotkeys`).
+в `/settings` и `/hotkeys`); значения футера раскрашены семантическими
+цветами активной темы, а линейки редактора — контрастным цветом `rule`.
 
 В футере путь внутри `$HOME` показывается как `~`/`~/...`, вне дома —
 полный путь. Встроенная тема `pi` — pi-вдохновлённая палитра с цветовыми
@@ -234,14 +242,39 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 
 ## Файлы
 
-- `~/.we/config.yaml` — настройки (JSON `config.json`);
-- `~/.we/models.yaml` — провайдеры и модели (`default-model`, `providers`; JSON `models.json`);
-- `~/.we/keybindings.yaml` — горячие клавиши TUI (редактируются в `/settings` → Keybindings; JSON `keybindings.json`);
-- `~/.we/auth.yaml` — ключи провайдеров, 0600 (JSON `auth.json`);
-- `~/.we/permissions.yaml` — правила прав, 0600 (JSON `permissions.json`);
-- `~/.we/sessions/` — сессии JSONL;
-- `.we/config.yaml`, `.we/permissions.yaml` — проектные (после trust,
-  только сужение прав).
+Каталог агента по умолчанию — `~/.we/` (переопределяется `WE_AGENT_DIR`
+или глобальным `--agent-dir`). Все файлы конфигурации — YAML по
+умолчанию; JSON — второй вариант (файл `*.json`). Точные списки ключей —
+`we --genconf` / `SPEC-B` §2.
+
+- `~/.we/config.yaml` (`config.json`) — настройки: тема, права,
+  маскирование, лимиты, TUI/мышь, `session-dir`;
+- `~/.we/models.yaml` (`models.json`) — провайдеры и модели
+  (`default-model`, `providers`, цены/энергия);
+- `~/.we/auth.yaml` (`auth.json`, 0600) — ключи/токены провайдеров и MCP;
+- `~/.we/permissions.yaml` (`permissions.json`, 0600) — правила и гранты
+  прав (ключ — канонический путь workspace);
+- `~/.we/mcp.yaml` (`mcp.json`) — MCP-серверы (stdio/HTTP/OAuth);
+- `~/.we/trust.yaml` (`trust.json`) — решения доверия проектам;
+- `~/.we/keybindings.yaml` (`keybindings.json`) — горячие клавиши TUI;
+- `~/.we/extensions.yaml` (`extensions.json`) — флаги включения
+  расширений;
+- `~/.we/themes/*.yaml` (`*.json`) — пользовательские темы TUI;
+- `~/.we/sessions/` — **сессии JSONL** (`<id>.jsonl`); каталог
+  переопределяется `WE_SESSION_DIR`, `--session-dir` или ключом
+  `session-dir` в `config.yaml`; `--no-session` отключает сохранение
+  сессии;
+- `~/.we/ext/<name>/` — установленные расширения; `~/.we/keys/we-signing.key` —
+  ключ подписи Ed25519 (0600); `~/.we/trusted-keys/*.pub` — доверенные
+  ключи проверки пакетов;
+- `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/` — пользовательские
+  скилы, шаблоны промптов и роли субагентов (также совместимый каталог
+  `~/.agents/skills/`);
+- проектные файлы (загружаются только после `we trust allow`): `.we/config.yaml`,
+  `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
+  `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
+  проектные `permission-mode` и `redaction` могут только сужать
+  пользовательские настройки.
 
 ## Приложение A. Справочник по командам и опциям
 

@@ -22,6 +22,7 @@ func generatedDocs() yconf.DocComments {
 				"PermissionMode":      {"PermissionMode is chat (default), ask, accept-edits, or full-access."},
 				"Provider":            {"Provider is the LLM provider identifier (legacy single-provider compatibility)."},
 				"Providers":           {"Providers maps provider names to their API endpoints and models."},
+				"QuietStartup":        {"QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block."},
 				"Redaction":           {"Redaction controls reversible masking of sensitive data at the LLM boundary."},
 				"SessionDir":          {"SessionDir overrides the session storage directory when non-empty."},
 				"Theme":               {"Theme selects the TUI color scheme (built-in or user YAML theme)."},

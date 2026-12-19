@@ -191,9 +191,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if maxSteps <= 0 {
 		maxSteps = cfg.MaxSteps
 	}
-	if sessionDir == "" {
-		sessionDir = cfg.SessionDir
-	}
+	sessionDir = resolveSessionDir(sessionDir, cfg)
 	permMode := core.PermissionChat
 	switch core.PermissionMode(permission) {
 	case core.PermissionChat, core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:

@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/ai/qa/tui-pi-parity.md` |
 | Дата | 2026-12-19 |
-| Ревизия | текущая `develop` (D-42/44/45/52, REQ-TUI-001..019, research 0005, tmux 19/19 PASS) |
+| Ревизия | текущая `develop` (D-42/44/45/52/55, REQ-TUI-001..021, research 0005, tmux 21/21 PASS) |
 | Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
 | pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
 | we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
@@ -36,6 +36,8 @@
 | UI-017 | Двойной Esc на пустом редакторе открывает `tree` | PASS |
 | UI-018 | Спиннер + `Working`, RX/TX tokens/bytes текущей итерации | PASS |
 | UI-019 | Цветной ASCII-баннер `WE` + `We Extend the commons`, версия `we <Version>+<GitHash>` (без времени сборки), краткая справка; SGR 71/160/230 | PASS |
+| UI-020 | Адаптивная раскладка 40x10: строки <=40, высота <=10, компактный футер, восстановление 80x24 | PASS |
+| UI-021 | Стартовые секции ресурсов `[Context]`, `[Extensions]`, `[Skill]` после баннера и до версии, порядок/`none`/области | PASS |
 
 ## Зафиксированные различия (осознанные / остатки)
 
@@ -86,3 +88,7 @@
   двухстрочный футер; 40x10 compact-футер (сокращённый каталог + имя
   модели, без лишних полей), ограничение автодополнения/строк; tmux
   `UI-020`.
+- 2026-12-20: `REQ-TUI-021` — секции загруженных ресурсов `[Context]`,
+  `[Extensions]`, `[Skill]` в стартовом приветствии (области/источники или
+  `none`, без секретов), `quiet-startup` (`false|true|header`), golden
+  `startup-80x24`, Go-тест `TestStartupResourceSections`, tmux `UI-021`.

@@ -35,7 +35,28 @@ func Main(args []string, streams IO) int {
 	// Global flags may appear before the command or before the default
 	// action (SPEC-D section 2.5): --agent-dir and --tui-mode.
 	var globalTUIArgs []string
+	var globalResumeID string
 	for len(rest) > 0 {
+		if rest[0] == "--resume" || strings.HasPrefix(rest[0], "--resume=") {
+			var id string
+			if rest[0] == "--resume" {
+				if len(rest) < 2 {
+					fmt.Fprintln(streams.Stderr, "we: --resume requires a session id")
+					return 2
+				}
+				id = strings.TrimSpace(rest[1])
+				rest = rest[2:]
+			} else {
+				id = strings.TrimSpace(strings.TrimPrefix(rest[0], "--resume="))
+				rest = rest[1:]
+			}
+			if id == "" {
+				fmt.Fprintln(streams.Stderr, "we: --resume requires a session id")
+				return 2
+			}
+			globalResumeID = id
+			continue
+		}
 		if rest[0] == "--agent-dir" || strings.HasPrefix(rest[0], "--agent-dir=") {
 			var dir string
 			if rest[0] == "--agent-dir" {
@@ -101,6 +122,11 @@ func Main(args []string, streams IO) int {
 		break
 	}
 	if len(rest) == 0 {
+		if globalResumeID != "" {
+			tuiArgs := append([]string{}, globalTUIArgs...)
+			tuiArgs = append(tuiArgs, "--session", globalResumeID)
+			return tuiApp{}.Run(context.Background(), streams, tuiArgs)
+		}
 		if started, code := maybeStartTUI(context.Background(), streams, globalTUIArgs); started {
 			return code
 		}
@@ -109,6 +135,28 @@ func Main(args []string, streams IO) int {
 	}
 
 	first := rest[0]
+	if globalResumeID != "" {
+		switch first {
+		case "run":
+			return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest[1:]...))
+		case "tui":
+			args := append([]string{}, globalTUIArgs...)
+			args = append(args, "--session", globalResumeID)
+			args = append(args, rest[1:]...)
+			return tuiApp{}.Run(context.Background(), streams, args)
+		case "-p", "--print":
+			return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest[1:]...))
+		case "-h", "--h", "-help", "--help", "help", "-v", "--version", "version", "ls", "session":
+			fmt.Fprintf(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
+			return 2
+		}
+		if _, ok := builtinApplets()[first]; ok {
+			fmt.Fprintf(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
+			return 2
+		}
+		// Default action: one-shot prompt on the resumed session.
+		return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest...))
+	}
 	switch first {
 	case "-h", "--h":
 		printTopHelp(streams.Stdout, "short")
@@ -200,6 +248,7 @@ func builtinApplets() map[string]App {
 		"redaction":   redactionApp{},
 		"tui":         tuiApp{},
 		"session":     sessionApp{},
+		"ls":          lsApp{},
 		"doctor":      doctorApp{},
 		"mcp":         mcpApp{},
 		"ext":         extApp{},

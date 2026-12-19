@@ -9,9 +9,21 @@ func DescriptionText(d any) string
 func ExpandPrompt(content, args string) string
     ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 
+func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error)
+    GenerateSigningKey creates an Ed25519 private/public key pair in PEM form
+    and returns the SHA-256 fingerprint of the public key.
+
+func InspectPack(packPath, trustedKeysDir string) (Manifest, PackMeta, error)
+    InspectPack verifies pack checksums/signature, parses the manifest,
+    and reports the review hash and signature trust status without extracting.
+
 func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
     Install verifies and extracts a .we-pack into destRoot/<name> without
     executing its contents. Existing destination requires overwrite=true.
+
+func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, Manifest, PackMeta, error)
+    InstallWithOptions verifies, extracts and installs a .we-pack without
+    executing its contents.
 
 func IsEnabled(dir, name string) bool
     IsEnabled reports whether name is enabled (unset defaults to true).
@@ -28,6 +40,9 @@ func New(baseDir, name, runtime string) (string, error)
 func ParseFrontmatter(text string) (map[string]string, string, error)
     ParseFrontmatter splits optional YAML-like frontmatter (--- ... ---) from
     markdown content and returns simple key:value fields.
+
+func PublicKeyFingerprint(pub ed25519.PublicKey) string
+    PublicKeyFingerprint returns the SHA-256 hex fingerprint of an Ed25519 key.
 
 func Runtimes() []string
     Runtimes lists supported extension runtimes.
@@ -85,6 +100,12 @@ type Info struct {
 func List(roots ...string) []Info
     List discovers extensions in roots (directories containing
     manifest.yaml/json).
+
+type InstallOptions struct {
+	Overwrite      bool
+	TrustedKeysDir string
+}
+    InstallOptions controls pack installation.
 
 type LuaOptions struct {
 	// Timeout limits each initialization/invoke/event call (default 5s).
@@ -157,12 +178,28 @@ func LoadManifest(path string) (Manifest, error)
 func Pack(dir, outPath string) (string, Manifest, error)
     Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
 
+func PackSigned(dir, outPath, keyPath string) (string, Manifest, error)
+    PackSigned writes a .we-pack and adds MANIFEST.sig signed by the Ed25519
+    private key in keyPath.
+
+type PackMeta struct {
+	ReviewHash        string `json:"review-hash"`
+	Signed            bool   `json:"signed"`
+	SignatureStatus   string `json:"signature-status"` // none|verified|untrusted
+	SignerFingerprint string `json:"signer-fingerprint,omitempty"`
+}
+    PackMeta describes the review hash and signature of a .we-pack.
+
 type Prompt struct {
 	Name    string `json:"name"`
 	Content string `json:"content"`
 	Path    string `json:"path"`
 }
     Prompt is a loaded markdown prompt template (/name).
+
+func LoadPromptPaths(paths ...string) []Prompt
+    LoadPromptPaths loads explicit prompt template files or directories
+    (--prompt-template). Directories contribute their direct markdown files.
 
 func LoadPrompts(roots ...string) []Prompt
     LoadPrompts discovers markdown prompt templates under roots/*.md.
@@ -228,6 +265,11 @@ type Skill struct {
 	Path        string `json:"path"`
 }
     Skill is a loaded SKILL.md resource.
+
+func LoadSkillPaths(paths ...string) []Skill
+    LoadSkillPaths loads explicit skill files or directories (--skill).
+    A path may be a markdown skill file, a directory containing SKILL.md,
+    or a directory of skill subdirectories/markdown files.
 
 func LoadSkills(roots ...string) []Skill
     LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and

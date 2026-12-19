@@ -7,13 +7,13 @@
      ╚══╝╚══╝  ╚══════╝
 
    We Extend the commons
+ [Context] none
+ [Extensions] none
+ [Skill] none
 
  we 0.0.1+abc1234
  Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J
  newline, Esc clear, Ctrl+C/Ctrl+D exit.
-
-
-
 
 
 

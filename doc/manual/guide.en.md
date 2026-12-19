@@ -152,10 +152,19 @@ cursor at the visual cell, and live `/` (commands) and `@` (files)
 autocomplete below the editor: `Tab` accepts, Up/Down select, Esc closes the
 menu, Enter accepts and submits. When the transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel and is
-hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. Version/hash/build time is shown once in the startup
-transcript. The two bottom footer lines show directory/git/model and
+hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. The startup greeting shows the colored ASCII banner `WE` +
+`We Extend the commons`, version `we <Version>+<GitHash>` (no build time;
+full metadata via `we --version`/`-v`), and brief help. After the banner come
+loaded resource sections `[Context]` (AGENTS.md/CLAUDE.md, roles),
+`[Extensions]` (extensions and MCP) and `[Skill]` (SKILL.md) with
+`user`/`project`/`global` scope or `none` (no file contents or secrets);
+`quiet-startup: false|true|header` hides the sections and header (`header`
+keeps only the version line). The two bottom
+footer lines show directory/git/model and
 session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
-`/settings` and `/hotkeys`).
+`/settings` and `/hotkeys`); footer values are colored with the active
+theme's semantic colors, and the editor rules use the contrast `rule`
+color.
 
 Inside `$HOME` the footer directory is shown as `~`/`~/...`; outside home
 the full path is shown. The built-in `pi` theme is a pi-inspired palette
@@ -217,14 +226,35 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 
 ## Files
 
-- `~/.we/config.yaml` — settings (JSON `config.json`);
-- `~/.we/models.yaml` — providers and models (`default-model`, `providers`; JSON `models.json`);
-- `~/.we/keybindings.yaml` — TUI hotkeys (edited via `/settings` → Keybindings; JSON `keybindings.json`);
-- `~/.we/auth.yaml` — provider keys, 0600 (JSON `auth.json`);
-- `~/.we/permissions.yaml` — permission rules, 0600 (JSON `permissions.json`);
-- `~/.we/sessions/` — JSONL sessions;
-- `.we/config.yaml`, `.we/permissions.yaml` — project files (after trust,
-  narrowing only).
+The default agent directory is `~/.we/` (overridden by `WE_AGENT_DIR` or
+the global `--agent-dir`). All configuration files are YAML by default;
+JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
+/ `SPEC-B` §2.
+
+- `~/.we/config.yaml` (`config.json`) — settings: theme, permissions,
+  redaction, limits, TUI/mouse, `session-dir`;
+- `~/.we/models.yaml` (`models.json`) — providers and models
+  (`default-model`, `providers`, cost/energy);
+- `~/.we/auth.yaml` (`auth.json`, 0600) — provider and MCP keys/tokens;
+- `~/.we/permissions.yaml` (`permissions.json`, 0600) — permission rules
+  and grants (keyed by canonical workspace path);
+- `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
+- `~/.we/trust.yaml` (`trust.json`) — project trust decisions;
+- `~/.we/keybindings.yaml` (`keybindings.json`) — TUI hotkeys;
+- `~/.we/extensions.yaml` (`extensions.json`) — extension enabled flags;
+- `~/.we/themes/*.yaml` (`*.json`) — user TUI themes;
+- `~/.we/sessions/` — **JSONL sessions** (`<id>.jsonl`); the directory is
+  overridden by `WE_SESSION_DIR`, `--session-dir`, or the `session-dir` key
+  in `config.yaml`; `--no-session` disables session persistence;
+- `~/.we/ext/<name>/` — installed extensions; `~/.we/keys/we-signing.key` —
+  Ed25519 signing key (0600); `~/.we/trusted-keys/*.pub` — trusted package
+  verification keys;
+- `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/` — user skills,
+  prompt templates and subagent roles (plus compatible `~/.agents/skills/`);
+- project files (loaded only after `we trust allow`): `.we/config.yaml`,
+  `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
+  `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
+  project `permission-mode` and `redaction` can only narrow user settings.
 
 ## Appendix A. Command and option reference
 

@@ -64,7 +64,7 @@ var (
 ```
 
 <a name="Banner"></a>
-## func [Banner](<banner.go#L46-L64>)
+## func [Banner](<banner.go#L49-L74>)
 
 Banner returns the startup ASCII-art banner for we as display lines.
 The banner contains the block wordmark WE and the single-line motto

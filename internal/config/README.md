@@ -23,19 +23,24 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func Find](#Find)
 - [func HasAPIKey](#HasAPIKey)
 - [func LoadAPIKey](#LoadAPIKey)
+- [func LoadOAuthToken](#LoadOAuthToken)
+- [func MatchModelPattern](#MatchModelPattern)
 - [func Migrate](#Migrate)
 - [func ModelsPath](#ModelsPath)
 - [func ModelsPathFor](#ModelsPathFor)
+- [func ParseModelPatterns](#ParseModelPatterns)
 - [func ParseModelRef](#ParseModelRef)
 - [func Render](#Render)
 - [func Reset](#Reset)
 - [func ResolveAPIKey](#ResolveAPIKey)
 - [func Save](#Save)
 - [func SaveAPIKey](#SaveAPIKey)
+- [func SaveOAuthToken](#SaveOAuthToken)
 - [type Config](#Config)
   - [func Default](#Default)
   - [func Load](#Load)
   - [func LoadFile](#LoadFile)
+  - [func LoadWorkspace](#LoadWorkspace)
   - [func (*Config) AddModel](#Config.AddModel)
   - [func (*Config) AddProvider](#Config.AddProvider)
   - [func (Config) ListModels](#Config.ListModels)
@@ -53,6 +58,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [type Model](#Model)
 - [type ModelEntry](#ModelEntry)
   - [func FilterModels](#FilterModels)
+  - [func FilterModelsByPatterns](#FilterModelsByPatterns)
 - [type ModelsFile](#ModelsFile)
 - [type Provider](#Provider)
 - [type ProviderInfo](#ProviderInfo)
@@ -64,6 +70,8 @@ flags > env > config file > defaults. API keys are stored separately in
   - [func (*Service) Load](#Service.Load)
   - [func (*Service) Update](#Service.Update)
   - [func (*Service) Wizard](#Service.Wizard)
+- [type SetupIssue](#SetupIssue)
+  - [func MissingSetup](#MissingSetup)
 - [type Store](#Store)
   - [func NewStore](#NewStore)
   - [func (*Store) Load](#Store.Load)
@@ -81,7 +89,7 @@ func AuthPath(dir string) string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L108-L117>)
+## func [DefaultDir](<config.go#L120-L129>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -90,7 +98,7 @@ func DefaultDir() string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L131-L136>)
+## func [DefaultPath](<config.go#L143-L148>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -108,7 +116,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L283-L285>)
+## func [Docs](<config.go#L432-L434>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -117,7 +125,7 @@ func Docs() yconf.DocComments
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L120-L128>)
+## func [Find](<config.go#L132-L140>)
 
 Find returns the first existing config file in dir or "".
 
@@ -143,8 +151,29 @@ LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
 func LoadAPIKey(dir, provider string) (string, error)
 ```
 
+<a name="LoadOAuthToken"></a>
+## func [LoadOAuthToken](<auth.go#L186-L196>)
+
+LoadOAuthToken returns a stored OAuth access token for name.
+
+```go
+func LoadOAuthToken(dir, name string) (string, bool, error)
+```
+
+<a name="MatchModelPattern"></a>
+## func [MatchModelPattern](<models.go#L614-L651>)
+
+MatchModelPattern reports whether one --models pattern matches entry.
+Patterns accept provider/model or model globs (*, ?), exact or fuzzy
+case-insensitive names, and an optional :thinking suffix which is ignored
+for matching.
+
+```go
+func MatchModelPattern(pattern string, entry ModelEntry) bool
+```
+
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L340-L376>)
+## func [Migrate](<config.go#L489-L525>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -154,7 +183,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L183-L194>)
+## func [ModelsPath](<config.go#L317-L328>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -164,7 +193,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L197-L212>)
+## func [ModelsPathFor](<config.go#L331-L346>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -172,8 +201,18 @@ ModelsPathFor returns the models file sibling to configPath.
 func ModelsPathFor(configPath string) string
 ```
 
+<a name="ParseModelPatterns"></a>
+## func [ParseModelPatterns](<models.go#L599-L608>)
+
+ParseModelPatterns splits a comma-separated --models pattern list and
+trims empty entries.
+
+```go
+func ParseModelPatterns(raw string) []string
+```
+
 <a name="ParseModelRef"></a>
-## func [ParseModelRef](<models.go#L187-L210>)
+## func [ParseModelRef](<models.go#L188-L211>)
 
 ParseModelRef parses provider/model[:thinking].
 
@@ -182,7 +221,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error)
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L396-L413>)
+## func [Render](<config.go#L545-L562>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -191,7 +230,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L379-L393>)
+## func [Reset](<config.go#L528-L542>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -200,7 +239,7 @@ func Reset(dir string) ([]string, error)
 ```
 
 <a name="ResolveAPIKey"></a>
-## func [ResolveAPIKey](<models.go#L472-L502>)
+## func [ResolveAPIKey](<models.go#L473-L503>)
 
 ResolveAPIKey returns the credential for a resolved model using the order:
 explicit env var (APIKeyEnv), conventional env var, auth.json entry.
@@ -211,7 +250,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L289-L327>)
+## func [Save](<config.go#L438-L476>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -230,8 +269,18 @@ default to YAML; an existing JSON file keeps its format.
 func SaveAPIKey(dir, provider, key string) error
 ```
 
+<a name="SaveOAuthToken"></a>
+## func [SaveOAuthToken](<auth.go#L173-L183>)
+
+SaveOAuthToken stores an MCP/provider OAuth access token (type oauth) in
+the auth store with 0600 permissions, preserving the file format.
+
+```go
+func SaveOAuthToken(dir, name, accessToken string) error
+```
+
 <a name="Config"></a>
-## type [Config](<config.go#L19-L61>)
+## type [Config](<config.go#L19-L70>)
 
 Config is the effective user configuration for we.
 
@@ -258,6 +307,15 @@ type Config struct {
 	// TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI.
 	TuiMode string `yaml:"tui-mode" json:"tui-mode"`
 
+	// QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block.
+	QuietStartup string `yaml:"quiet-startup" json:"quiet-startup"`
+
+	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
+	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
+
+	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
+	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 
@@ -282,7 +340,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L90-L105>)
+### func [Default](<config.go#L99-L117>)
 
 Default returns zero-config defaults.
 
@@ -291,7 +349,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L140-L142>)
+### func [Load](<config.go#L152-L154>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -301,13 +359,26 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L146-L148>)
+### func [LoadFile](<config.go#L158-L160>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
 
 ```go
 func LoadFile(path string) (Config, error)
+```
+
+<a name="LoadWorkspace"></a>
+### func [LoadWorkspace](<config.go#L167-L169>)
+
+LoadWorkspace reads effective configuration for a workspace with the
+precedence flags > env > project > user > defaults (D-34). Project overlay
+files (.we/config.yaml and .we/models.yaml) are loaded only when trusted;
+project security settings (permission-mode, redaction) can only narrow the
+effective user settings.
+
+```go
+func LoadWorkspace(path, workspace string, trusted bool) (Config, error)
 ```
 
 <a name="Config.AddModel"></a>
@@ -329,7 +400,7 @@ func (c *Config) AddProvider(name string, p Provider) error
 ```
 
 <a name="Config.ListModels"></a>
-### func (Config) [ListModels](<models.go#L506-L577>)
+### func (Config) [ListModels](<models.go#L507-L578>)
 
 ListModels returns sorted configured models (including the implicit
 legacy provider).
@@ -349,7 +420,7 @@ func (c Config) ListProviders() []ProviderInfo
 ```
 
 <a name="Config.Normalize"></a>
-### func (*Config) [Normalize](<models.go#L213-L253>)
+### func (*Config) [Normalize](<models.go#L214-L254>)
 
 Normalize fills compatibility fields and canonical API aliases in place.
 
@@ -385,7 +456,7 @@ func (c *Config) RemoveProvider(name string) error
 ```
 
 <a name="Config.Resolve"></a>
-### func (Config) [Resolve](<models.go#L351-L378>)
+### func (Config) [Resolve](<models.go#L352-L379>)
 
 Resolve resolves a model reference (empty uses default-model) into a full
 provider/model/API selection.
@@ -422,7 +493,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L247-L280>)
+### func (Config) [Validate](<config.go#L381-L429>)
 
 Validate checks configuration values.
 
@@ -447,7 +518,7 @@ type Loader interface {
 ```
 
 <a name="Model"></a>
-## type [Model](<models.go#L39-L99>)
+## type [Model](<models.go#L40-L100>)
 
 Model describes one model entry within a provider.
 
@@ -516,7 +587,7 @@ type Model struct {
 ```
 
 <a name="ModelEntry"></a>
-## type [ModelEntry](<models.go#L153-L178>)
+## type [ModelEntry](<models.go#L154-L179>)
 
 ModelEntry is one row for model listing and selection UIs.
 
@@ -550,7 +621,7 @@ type ModelEntry struct {
 ```
 
 <a name="FilterModels"></a>
-### func [FilterModels](<models.go#L581-L594>)
+### func [FilterModels](<models.go#L582-L595>)
 
 FilterModels returns entries whose ref/provider/model/name contains query
 (case-insensitive). An empty query returns all entries.
@@ -559,8 +630,18 @@ FilterModels returns entries whose ref/provider/model/name contains query
 func FilterModels(entries []ModelEntry, query string) []ModelEntry
 ```
 
+<a name="FilterModelsByPatterns"></a>
+### func [FilterModelsByPatterns](<models.go#L655-L669>)
+
+FilterModelsByPatterns keeps entries matching any --models pattern. An
+empty pattern list returns all entries.
+
+```go
+func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntry
+```
+
 <a name="ModelsFile"></a>
-## type [ModelsFile](<models.go#L102-L113>)
+## type [ModelsFile](<models.go#L103-L114>)
 
 ModelsFile is the persistent models.yaml models/provider configuration.
 
@@ -580,7 +661,7 @@ type ModelsFile struct {
 ```
 
 <a name="Provider"></a>
-## type [Provider](<models.go#L17-L36>)
+## type [Provider](<models.go#L18-L37>)
 
 Provider describes one configured LLM provider endpoint and its models.
 
@@ -624,7 +705,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L64-L73>)
+## type [RedactionConfig](<config.go#L73-L82>)
 
 RedactionConfig controls sensitive-data masking sent to LLM providers.
 
@@ -642,7 +723,7 @@ type RedactionConfig struct {
 ```
 
 <a name="Resolved"></a>
-## type [Resolved](<models.go#L116-L150>)
+## type [Resolved](<models.go#L117-L151>)
 
 Resolved is a fully resolved model selection.
 
@@ -750,8 +831,38 @@ credential in auth.yaml/auth.json (never in the config) and selects default-mode
 func (s *Service) Wizard(opts WizardOptions) (Config, error)
 ```
 
+<a name="SetupIssue"></a>
+## type [SetupIssue](<setup.go#L13-L24>)
+
+SetupIssue describes missing provider/model/credential setup in zero-config.
+
+```go
+type SetupIssue struct {
+	// Kind is "models", "model", or "credential".
+	Kind string
+	// Reason is a short human-readable explanation without secrets.
+	Reason string
+	// Ref is the resolved model reference, when available.
+	Ref string
+	// Provider is the provider name, when available.
+	Provider string
+	// Env is the credential env variable name, when available.
+	Env string
+}
+```
+
+<a name="MissingSetup"></a>
+### func [MissingSetup](<setup.go#L28-L55>)
+
+MissingSetup reports whether the effective configuration cannot run a
+model request because providers/models or a required credential are absent.
+
+```go
+func MissingSetup(cfg Config, agentDir string) *SetupIssue
+```
+
 <a name="Store"></a>
-## type [Store](<config.go#L76-L79>)
+## type [Store](<config.go#L85-L88>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -763,7 +874,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L82-L87>)
+### func [NewStore](<config.go#L91-L96>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -772,7 +883,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L233-L244>)
+### func (*Store) [Load](<config.go#L367-L378>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -781,7 +892,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L330-L336>)
+### func (*Store) [Save](<config.go#L479-L485>)
 
 SaveStore saves cfg into the store directory.
 

@@ -78,6 +78,44 @@ type Options struct {
 	Mode         core.PermissionMode
 	Executor     Executor
 	SessionStore *sessionpkg.FileStore
+	// InitialSession preloads an existing or forked session into the TUI.
+	InitialSession *sessionpkg.Session
+	// SessionName sets the display name for a newly started session.
+	SessionName string
+	// Resume opens the interactive session picker on startup.
+	Resume bool
+	// ModelsPatterns limits the model picker and Ctrl+P cycling to matches.
+	ModelsPatterns []string
+	// ExtensionPaths loads explicit extension paths (--extension/-e).
+	ExtensionPaths []string
+	// NoExtensions disables extension discovery but still honors explicit paths.
+	NoExtensions bool
+	// SkillPaths loads explicit skill files/directories (--skill).
+	SkillPaths []string
+	// NoSkills disables skill discovery but still honors explicit paths.
+	NoSkills bool
+	// PromptPaths loads explicit prompt template files/directories.
+	PromptPaths []string
+	// NoPrompts disables prompt template discovery but honors explicit paths.
+	NoPrompts bool
+	// ThemePaths loads explicit theme files/directories (--theme).
+	ThemePaths []string
+	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
+	NoThemes bool
+	// InitialTheme overrides the initial theme for this run (--use-theme).
+	InitialTheme string
+	// NoMCP disables MCP startup and hides MCP from startup resource sections.
+	NoMCP bool
+	// NoTools disables extension/tool loading and hides tool extensions.
+	NoTools bool
+	// NoContextFiles excludes AGENTS.md/CLAUDE.md context instructions.
+	NoContextFiles bool
+	// MCPResources lists loaded MCP servers with scope for startup sections.
+	MCPResources []string
+	// ProjectTrusted overrides the stored project trust decision when non-nil.
+	ProjectTrusted *bool
+	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
+	SkipSetupWizard bool
 }
     Options configures one TUI session.
 
@@ -102,6 +140,11 @@ type Theme struct {
 	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
 }
     Theme is one TUI color scheme expressed as SGR parameter strings.
+
+func LoadThemePaths(paths ...string) []Theme
+    LoadThemePaths loads explicit theme files or directories (--theme).
+    Directories contribute direct .yaml/.yml/.json files; the result is sorted
+    by theme name with first definition winning.
 
 func LookupTheme(name string) (Theme, bool)
     LookupTheme resolves a built-in or user theme by name. User themes are YAML

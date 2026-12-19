@@ -13,6 +13,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/mcp"
@@ -238,6 +239,58 @@ func Test_Main_ExplicitExtensionAndResourceFlags(t *testing.T) {
 		if !strings.Contains(out, want) {
 			t.Errorf("tui resource output missing %q:\n%s", want, out)
 		}
+	}
+}
+
+func TestResolveSessionDirPrecedence(t *testing.T) {
+	t.Setenv("WE_SESSION_DIR", "/env/sess")
+	cfg := config.Default()
+	cfg.SessionDir = "/cfg/sess"
+	if got := resolveSessionDir("/flag/sess", cfg); got != "/flag/sess" {
+		t.Errorf("flag precedence = %q", got)
+	}
+	if got := resolveSessionDir("", cfg); got != "/env/sess" {
+		t.Errorf("env precedence = %q", got)
+	}
+	t.Setenv("WE_SESSION_DIR", "")
+	if got := resolveSessionDir("", cfg); got != "/cfg/sess" {
+		t.Errorf("config precedence = %q", got)
+	}
+	cfg.SessionDir = ""
+	if got := resolveSessionDir("", cfg); got != session.DefaultDir() {
+		t.Errorf("default precedence = %q, want %q", got, session.DefaultDir())
+	}
+}
+
+func TestMCPResourceSummaryScopes(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	disabled := false
+	if err := mcp.Save(mcp.GlobalPath(agentDir), mcp.Config{Servers: map[string]mcp.Server{
+		"remote":     {URL: "http://127.0.0.1:1"},
+		"disabled":   {URL: "http://127.0.0.1:2", Enabled: &disabled},
+		"overridden": {URL: "http://127.0.0.1:3"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(ws, ".we"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := mcp.Save(mcp.ProjectPath(ws), mcp.Config{Servers: map[string]mcp.Server{
+		"overridden": {URL: "http://127.0.0.1:4"},
+		"project":    {Command: "true"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	got := mcpResourceSummary(ws, true)
+	want := []string{"project mcp:overridden", "project mcp:project", "user mcp:remote"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Fatalf("mcpResourceSummary = %v, want %v", got, want)
+	}
+	untrusted := mcpResourceSummary(ws, false)
+	if strings.Join(untrusted, ",") != "user mcp:overridden,user mcp:remote" {
+		t.Fatalf("untrusted mcpResourceSummary = %v", untrusted)
 	}
 }
 

@@ -461,7 +461,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         ansi = tmux.capture("wepi", ansi=True)
         joined = "\n".join(ansi)
         check("48;5;" in joined, "pi theme background SGR missing")
-        for code in ("38;5;75", "48;5;236", "38;5;248", "48;5;235"):
+        for code in ("38;5;75", "48;5;236", "38;5;213", "48;5;235"):
             check(code in joined, f"pi theme SGR {code} missing")
         plain = tmux.capture("wepi")
         check(all(visible_len(l) <= 80 for l in plain), "pi theme plain content exceeds 80")
@@ -547,8 +547,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         os.makedirs(piagent, exist_ok=True)
         if tmux.has_session("pi"):
             tmux.kill_session("pi")
+        xdg_data = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
         cmd = (
             f"env HOME={shlex.quote(pihome)} PI_CODING_AGENT_DIR={shlex.quote(piagent)} "
+            f"XDG_DATA_HOME={shlex.quote(xdg_data)} "
             f"PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 TERM=xterm-256color LANG=C.UTF-8 {shlex.quote(pi_path)}"
         )
         tmux.new_session("pi", cmd, ws, 80, 24)
@@ -616,17 +618,27 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     # UI-010 ANSI
     def ui010():
         start_we()
+        # A redraw after typing avoids tmux capture-pane -e dropping SGR on
+        # the line following a blank row in the first frame.
+        tmux.send("we", text="x")
+        tmux.wait_until("we", lambda ls: tmux.cursor("we")[0] == 1, 2, "typed x")
         ansi = tmux.capture("we", ansi=True)
         joined = "\n".join(ansi)
         check("\x1b[" in joined, "no ANSI SGR sequences in colored TUI output")
         lines = tmux.capture("we")
         # Plain capture must remain readable and within 80.
         check(all(visible_len(l) <= 80 for l in lines), "plain lines exceed 80 columns")
-        # Rules should be styled (ANSI) and footer readable.
+        # Rules should be styled (ANSI) with the theme rule color and the
+        # footer should use multiple semantic colors.
         rules = [l for l in ansi if strip_ansi(l) == "─" * 80]
-        check(rules and any("\x1b[" in l for l in rules), "rules are not ANSI-styled")
+        check(len(rules) >= 2 and all("\x1b[" in l for l in rules), "editor rules are not ANSI-styled")
+        for l in rules:
+            check("38;5;214" in l and ("\x1b[1m" in l or "214;1" in l), f"editor rule is not dark-theme accent/bold: {l!r}")
+        footer_ansi = "\n".join(ansi[-2:])
+        codes = set(re.findall(r"38;5;[0-9]+", footer_ansi))
+        check(len(codes) >= 3, f"footer is not semantically multi-colored: {sorted(codes)}")
         save_artifact("UI-010", "we")
-        return "SGR styling present, plain layout readable"
+        return "SGR styling present, multi-color footer + contrast rules, plain readable"
 
     # UI-016 scrollbar hidden mode via config
     def ui016():
@@ -728,6 +740,25 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-020", "we")
         return "40x10 compact layout and full 80x24 restore"
 
+    # UI-021 resource sections in startup welcome
+    def ui021():
+        start_we()
+        lines = initial()
+        text = "\n".join(lines)
+        for header in ("[Context]", "[Extensions]", "[Skill]"):
+            check(header in text, f"startup resource section {header} missing:\n{text}")
+        i_ctx = text.index("[Context]")
+        i_ext = text.index("[Extensions]")
+        i_skill = text.index("[Skill]")
+        i_ver = text.index("\n we ")
+        check(i_ctx < i_ext < i_skill < i_ver, f"resource section order wrong: {text}")
+        for empty in ("[Context] none", "[Extensions] none", "[Skill] none"):
+            check(empty in text, f"empty resource section {empty!r} missing:\n{text}")
+        for l in lines:
+            check(visible_len(l) <= 80, f"UI-021 row wider than 80: {l!r}")
+        save_artifact("UI-021", "we")
+        return "startup [Context]/[Extensions]/[Skill] sections ordered before version"
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -748,6 +779,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-018", ui018)
     record("UI-019", ui019)
     record("UI-020", ui020)
+    record("UI-021", ui021)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

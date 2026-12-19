@@ -38,6 +38,9 @@ type Config struct {
 	// TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI.
 	TuiMode string `yaml:"tui-mode" json:"tui-mode"`
 
+	// QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block.
+	QuietStartup string `yaml:"quiet-startup" json:"quiet-startup"`
+
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 
@@ -102,6 +105,7 @@ func Default() Config {
 		PermissionMode:      "chat",
 		Theme:               "dark",
 		TuiMode:             "fullscreen",
+		QuietStartup:        "false",
 		FullscreenScrollbar: "always",
 		DoubleEscapeAction:  "tree",
 		Mouse:               true,
@@ -399,6 +403,11 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("config: invalid tui-mode %q (fullscreen|regular)", c.TuiMode)
 	}
+	switch strings.ToLower(strings.TrimSpace(c.QuietStartup)) {
+	case "", "false", "true", "header":
+	default:
+		return fmt.Errorf("config: invalid quiet-startup %q (false|true|header)", c.QuietStartup)
+	}
 	switch strings.ToLower(strings.TrimSpace(c.FullscreenScrollbar)) {
 	case "", "auto", "always", "hidden":
 	default:
@@ -590,6 +599,9 @@ func applyEnv(cfg *Config) {
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_THEME")); v != "" {
 		cfg.Theme = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_QUIET_STARTUP")); v != "" {
+		cfg.QuietStartup = v
 	}
 }
 

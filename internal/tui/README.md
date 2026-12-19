@@ -25,6 +25,7 @@ import "github.com/azorg/we/internal/tui"
 - [type Options](#Options)
 - [type Streams](#Streams)
 - [type Theme](#Theme)
+  - [func LoadThemePaths](#LoadThemePaths)
   - [func LookupTheme](#LookupTheme)
 
 <a name="variables"></a>
@@ -42,7 +43,7 @@ var BuiltinThemeNames = []string{
 ```
 
 <a name="IsKnownTheme"></a>
-## func [IsKnownTheme](<theme.go#L220-L223>)
+## func [IsKnownTheme](<theme.go#L279-L282>)
 
 IsKnownTheme reports whether name resolves to a built-in or user theme.
 
@@ -60,7 +61,7 @@ func IsTerminal(f *os.File) bool
 ```
 
 <a name="Paint"></a>
-## func [Paint](<theme.go#L227-L232>)
+## func [Paint](<theme.go#L286-L291>)
 
 Paint wraps text in an SGR sequence; it returns plain text when code is
 empty or colors are disabled.
@@ -70,7 +71,7 @@ func Paint(text, code string, colors bool) string
 ```
 
 <a name="ThemeNames"></a>
-## func [ThemeNames](<theme.go#L188-L217>)
+## func [ThemeNames](<theme.go#L247-L276>)
 
 ThemeNames lists built-in and user theme names (sorted).
 
@@ -79,7 +80,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L267>)
+## func [VisibleWidthLine](<layout.go#L268>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -89,7 +90,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L44-L47>)
+## type [App](<interface.go#L82-L85>)
 
 App is the TUI component contract.
 
@@ -101,7 +102,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L110>)
+### func [New](<tui.go#L127>)
 
 New returns the default TUI App implementation.
 
@@ -120,7 +121,7 @@ type Executor func(ctx context.Context, prompt string, history []llm.Message, mo
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L123-L126>)
+## type [Keybindings](<keybindings.go#L126-L129>)
 
 Keybindings maps action ids to key combinations.
 
@@ -132,7 +133,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L140-L182>)
+### func [LoadKeybindings](<keybindings.go#L143-L185>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -142,7 +143,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L274-L289>)
+### func (*Keybindings) [Action](<keybindings.go#L277-L292>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -151,7 +152,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L220-L271>)
+### func (*Keybindings) [Save](<keybindings.go#L223-L274>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -161,7 +162,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L292-L298>)
+### func (*Keybindings) [Set](<keybindings.go#L295-L301>)
 
 Set replaces the key list for an action and saves the file.
 
@@ -170,7 +171,7 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L29-L41>)
+## type [Options](<interface.go#L29-L79>)
 
 Options configures one TUI session.
 
@@ -187,6 +188,44 @@ type Options struct {
 	Mode         core.PermissionMode
 	Executor     Executor
 	SessionStore *sessionpkg.FileStore
+	// InitialSession preloads an existing or forked session into the TUI.
+	InitialSession *sessionpkg.Session
+	// SessionName sets the display name for a newly started session.
+	SessionName string
+	// Resume opens the interactive session picker on startup.
+	Resume bool
+	// ModelsPatterns limits the model picker and Ctrl+P cycling to matches.
+	ModelsPatterns []string
+	// ExtensionPaths loads explicit extension paths (--extension/-e).
+	ExtensionPaths []string
+	// NoExtensions disables extension discovery but still honors explicit paths.
+	NoExtensions bool
+	// SkillPaths loads explicit skill files/directories (--skill).
+	SkillPaths []string
+	// NoSkills disables skill discovery but still honors explicit paths.
+	NoSkills bool
+	// PromptPaths loads explicit prompt template files/directories.
+	PromptPaths []string
+	// NoPrompts disables prompt template discovery but honors explicit paths.
+	NoPrompts bool
+	// ThemePaths loads explicit theme files/directories (--theme).
+	ThemePaths []string
+	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
+	NoThemes bool
+	// InitialTheme overrides the initial theme for this run (--use-theme).
+	InitialTheme string
+	// NoMCP disables MCP startup and hides MCP from startup resource sections.
+	NoMCP bool
+	// NoTools disables extension/tool loading and hides tool extensions.
+	NoTools bool
+	// NoContextFiles excludes AGENTS.md/CLAUDE.md context instructions.
+	NoContextFiles bool
+	// MCPResources lists loaded MCP servers with scope for startup sections.
+	MCPResources []string
+	// ProjectTrusted overrides the stored project trust decision when non-nil.
+	ProjectTrusted *bool
+	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
+	SkipSetupWizard bool
 }
 ```
 
@@ -224,8 +263,19 @@ type Theme struct {
 }
 ```
 
+<a name="LoadThemePaths"></a>
+### func [LoadThemePaths](<theme.go#L143-L185>)
+
+LoadThemePaths loads explicit theme files or directories (--theme).
+Directories contribute direct .yaml/.yml/.json files; the result is sorted
+by theme name with first definition winning.
+
+```go
+func LoadThemePaths(paths ...string) []Theme
+```
+
 <a name="LookupTheme"></a>
-### func [LookupTheme](<theme.go#L71-L130>)
+### func [LookupTheme](<theme.go#L71-L87>)
 
 LookupTheme resolves a built-in or user theme by name. User themes are
 YAML files in ~/.we/themes (JSON is accepted as the second format).

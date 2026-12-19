@@ -10,12 +10,16 @@ import "github.com/azorg/we/pkg/ext"
 
 - [func DescriptionText](#DescriptionText)
 - [func ExpandPrompt](#ExpandPrompt)
+- [func GenerateSigningKey](#GenerateSigningKey)
+- [func InspectPack](#InspectPack)
 - [func Install](#Install)
+- [func InstallWithOptions](#InstallWithOptions)
 - [func IsEnabled](#IsEnabled)
 - [func Lint](#Lint)
 - [func ManifestPath](#ManifestPath)
 - [func New](#New)
 - [func ParseFrontmatter](#ParseFrontmatter)
+- [func PublicKeyFingerprint](#PublicKeyFingerprint)
 - [func Runtimes](#Runtimes)
 - [func SaveState](#SaveState)
 - [func SetEnabled](#SetEnabled)
@@ -28,6 +32,7 @@ import "github.com/azorg/we/pkg/ext"
   - [func LoadState](#LoadState)
 - [type Info](#Info)
   - [func List](#List)
+- [type InstallOptions](#InstallOptions)
 - [type LuaOptions](#LuaOptions)
 - [type LuaRuntime](#LuaRuntime)
   - [func StartLua](#StartLua)
@@ -41,7 +46,10 @@ import "github.com/azorg/we/pkg/ext"
 - [type Manifest](#Manifest)
   - [func LoadManifest](#LoadManifest)
   - [func Pack](#Pack)
+  - [func PackSigned](#PackSigned)
+- [type PackMeta](#PackMeta)
 - [type Prompt](#Prompt)
+  - [func LoadPromptPaths](#LoadPromptPaths)
   - [func LoadPrompts](#LoadPrompts)
 - [type Registration](#Registration)
 - [type RuntimeClient](#RuntimeClient)
@@ -56,6 +64,7 @@ import "github.com/azorg/we/pkg/ext"
 - [type RuntimeUnavailableError](#RuntimeUnavailableError)
   - [func (*RuntimeUnavailableError) Error](#RuntimeUnavailableError.Error)
 - [type Skill](#Skill)
+  - [func LoadSkillPaths](#LoadSkillPaths)
   - [func LoadSkills](#LoadSkills)
 
 <a name="DescriptionText"></a>
@@ -68,7 +77,7 @@ func DescriptionText(d any) string
 ```
 
 <a name="ExpandPrompt"></a>
-## func [ExpandPrompt](<skills.go#L142-L149>)
+## func [ExpandPrompt](<skills.go#L281-L288>)
 
 ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 
@@ -76,14 +85,44 @@ ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
 func ExpandPrompt(content, args string) string
 ```
 
+<a name="GenerateSigningKey"></a>
+## func [GenerateSigningKey](<pack.go#L43-L59>)
+
+GenerateSigningKey creates an Ed25519 private/public key pair in PEM form
+and returns the SHA-256 fingerprint of the public key.
+
+```go
+func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error)
+```
+
+<a name="InspectPack"></a>
+## func [InspectPack](<pack.go#L438-L444>)
+
+InspectPack verifies pack checksums/signature, parses the manifest, and
+reports the review hash and signature trust status without extracting.
+
+```go
+func InspectPack(packPath, trustedKeysDir string) (Manifest, PackMeta, error)
+```
+
 <a name="Install"></a>
-## func [Install](<pack.go#L135-L234>)
+## func [Install](<pack.go#L516-L519>)
 
 Install verifies and extracts a .we-pack into destRoot/<name> without
 executing its contents. Existing destination requires overwrite=true.
 
 ```go
 func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
+```
+
+<a name="InstallWithOptions"></a>
+## func [InstallWithOptions](<pack.go#L454-L512>)
+
+InstallWithOptions verifies, extracts and installs a .we-pack without
+executing its contents.
+
+```go
+func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, Manifest, PackMeta, error)
 ```
 
 <a name="IsEnabled"></a>
@@ -114,7 +153,7 @@ func ManifestPath(dir string) string
 ```
 
 <a name="New"></a>
-## func [New](<ext.go#L157-L205>)
+## func [New](<ext.go#L157-L340>)
 
 New scaffolds a new extension directory with manifest, entry and README.
 
@@ -130,6 +169,15 @@ markdown content and returns simple key:value fields.
 
 ```go
 func ParseFrontmatter(text string) (map[string]string, string, error)
+```
+
+<a name="PublicKeyFingerprint"></a>
+## func [PublicKeyFingerprint](<pack.go#L62-L65>)
+
+PublicKeyFingerprint returns the SHA-256 hex fingerprint of an Ed25519 key.
+
+```go
+func PublicKeyFingerprint(pub ed25519.PublicKey) string
 ```
 
 <a name="Runtimes"></a>
@@ -248,12 +296,24 @@ type Info struct {
 ```
 
 <a name="List"></a>
-### func [List](<ext.go#L208-L251>)
+### func [List](<ext.go#L343-L386>)
 
 List discovers extensions in roots (directories containing manifest.yaml/json).
 
 ```go
 func List(roots ...string) []Info
+```
+
+<a name="InstallOptions"></a>
+## type [InstallOptions](<pack.go#L447-L450>)
+
+InstallOptions controls pack installation.
+
+```go
+type InstallOptions struct {
+	Overwrite      bool
+	TrustedKeysDir string
+}
 ```
 
 <a name="LuaOptions"></a>
@@ -401,12 +461,36 @@ func LoadManifest(path string) (Manifest, error)
 ```
 
 <a name="Pack"></a>
-### func [Pack](<pack.go#L20-L131>)
+### func [Pack](<pack.go#L267-L269>)
 
 Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
 
 ```go
 func Pack(dir, outPath string) (string, Manifest, error)
+```
+
+<a name="PackSigned"></a>
+### func [PackSigned](<pack.go#L273-L275>)
+
+PackSigned writes a .we-pack and adds MANIFEST.sig signed by the Ed25519
+private key in keyPath.
+
+```go
+func PackSigned(dir, outPath, keyPath string) (string, Manifest, error)
+```
+
+<a name="PackMeta"></a>
+## type [PackMeta](<pack.go#L28-L33>)
+
+PackMeta describes the review hash and signature of a .we-pack.
+
+```go
+type PackMeta struct {
+	ReviewHash        string `json:"review-hash"`
+	Signed            bool   `json:"signed"`
+	SignatureStatus   string `json:"signature-status"` // none|verified|untrusted
+	SignerFingerprint string `json:"signer-fingerprint,omitempty"`
+}
 ```
 
 <a name="Prompt"></a>
@@ -422,6 +506,16 @@ type Prompt struct {
 }
 ```
 
+<a name="LoadPromptPaths"></a>
+### func [LoadPromptPaths](<skills.go#L238-L278>)
+
+LoadPromptPaths loads explicit prompt template files or directories
+(--prompt-template). Directories contribute their direct markdown files.
+
+```go
+func LoadPromptPaths(paths ...string) []Prompt
+```
+
 <a name="LoadPrompts"></a>
 ### func [LoadPrompts](<skills.go#L101-L139>)
 
@@ -432,7 +526,7 @@ func LoadPrompts(roots ...string) []Prompt
 ```
 
 <a name="Registration"></a>
-## type [Registration](<runtime.go#L21-L28>)
+## type [Registration](<runtime.go#L22-L29>)
 
 Registration is the normalized register response from a process extension.
 
@@ -448,7 +542,7 @@ type Registration struct {
 ```
 
 <a name="RuntimeClient"></a>
-## type [RuntimeClient](<runtime.go#L32-L42>)
+## type [RuntimeClient](<runtime.go#L33-L43>)
 
 RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions
 (Go and Python runtimes per SPEC-D 5.9). Every call is line-delimited JSON.
@@ -468,7 +562,7 @@ type RuntimeClient struct {
 ```
 
 <a name="StartRuntime"></a>
-### func [StartRuntime](<runtime.go#L79-L130>)
+### func [StartRuntime](<runtime.go#L80-L148>)
 
 StartRuntime validates and launches a Go or Python process extension.
 
@@ -483,7 +577,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
 ```
 
 <a name="RuntimeClient.Close"></a>
-### func (*RuntimeClient) [Close](<runtime.go#L136-L155>)
+### func (*RuntimeClient) [Close](<runtime.go#L250-L269>)
 
 Close terminates the extension process and closes pipes.
 
@@ -492,7 +586,7 @@ func (c *RuntimeClient) Close() error
 ```
 
 <a name="RuntimeClient.Event"></a>
-### func (*RuntimeClient) [Event](<runtime.go#L293-L311>)
+### func (*RuntimeClient) [Event](<runtime.go#L407-L425>)
 
 Event sends a lifecycle notification event to the extension.
 
@@ -501,7 +595,7 @@ func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) err
 ```
 
 <a name="RuntimeClient.File"></a>
-### func (*RuntimeClient) [File](<runtime.go#L133>)
+### func (*RuntimeClient) [File](<runtime.go#L247>)
 
 File returns the extension directory associated with the client.
 
@@ -510,7 +604,7 @@ func (c *RuntimeClient) File() string
 ```
 
 <a name="RuntimeClient.Initialize"></a>
-### func (*RuntimeClient) [Initialize](<runtime.go#L245-L255>)
+### func (*RuntimeClient) [Initialize](<runtime.go#L359-L369>)
 
 Initialize performs the initialize handshake with manifest and permissions.
 
@@ -519,7 +613,7 @@ func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
 ```
 
 <a name="RuntimeClient.Invoke"></a>
-### func (*RuntimeClient) [Invoke](<runtime.go#L278-L290>)
+### func (*RuntimeClient) [Invoke](<runtime.go#L392-L404>)
 
 Invoke calls one registered tool/command by name with arguments.
 
@@ -528,7 +622,7 @@ func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string
 ```
 
 <a name="RuntimeClient.Register"></a>
-### func (*RuntimeClient) [Register](<runtime.go#L269-L275>)
+### func (*RuntimeClient) [Register](<runtime.go#L383-L389>)
 
 Register calls register and returns advertised tools/commands/hooks.
 
@@ -537,7 +631,7 @@ func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="RuntimeClient.Shutdown"></a>
-### func (*RuntimeClient) [Shutdown](<runtime.go#L314-L321>)
+### func (*RuntimeClient) [Shutdown](<runtime.go#L428-L435>)
 
 Shutdown calls shutdown, closes the process, and waits for exit.
 
@@ -546,7 +640,7 @@ func (c *RuntimeClient) Shutdown(ctx context.Context) error
 ```
 
 <a name="RuntimeUnavailableError"></a>
-## type [RuntimeUnavailableError](<runtime.go#L63-L66>)
+## type [RuntimeUnavailableError](<runtime.go#L64-L67>)
 
 RuntimeUnavailableError reports a missing or unsupported runtime.
 
@@ -558,7 +652,7 @@ type RuntimeUnavailableError struct {
 ```
 
 <a name="RuntimeUnavailableError.Error"></a>
-### func (*RuntimeUnavailableError) [Error](<runtime.go#L68-L70>)
+### func (*RuntimeUnavailableError) [Error](<runtime.go#L69-L71>)
 
 ```go
 func (e *RuntimeUnavailableError) Error() string
@@ -576,6 +670,17 @@ type Skill struct {
 	Content     string `json:"content"`
 	Path        string `json:"path"`
 }
+```
+
+<a name="LoadSkillPaths"></a>
+### func [LoadSkillPaths](<skills.go#L167-L216>)
+
+LoadSkillPaths loads explicit skill files or directories (--skill).
+A path may be a markdown skill file, a directory containing SKILL.md, or a
+directory of skill subdirectories/markdown files.
+
+```go
+func LoadSkillPaths(paths ...string) []Skill
 ```
 
 <a name="LoadSkills"></a>

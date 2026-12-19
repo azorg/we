@@ -396,3 +396,39 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   протокол `doc/ai/qa/tui-pi-parity.md`.
 - Проверки: `go test ./...` PASS, `make tui-pty-check` PASS,
   `make tui-tmux-check` 19/19 PASS, `make check` — см. вывод сессии.
+
+## Сессия 2026-12-19: TUI-оформление, сессии и эксплуатационная документация
+
+- TUI (`D-57`): линейки редактора контрастно подсвечены цветом `rule`
+  (контраст ≥4.5, явные `rule` у всех встроенных тем), футер —
+  семантическая многоцветная раскраска по схеме; перед баннером — пустая
+  строка; версия в приветствии `we <Version>+<GitHash>` без времени
+  сборки (`D-55`; `--version`/`-v` — полные данные).
+- Сессии и конфиги (`D-56`): явно закреплено `~/.we/sessions/<id>.jsonl`
+  (`REQ-SES-001`, `SPEC-B/D`), переопределения `--session-dir` >
+  `WE_SESSION_DIR` > `config.session-dir`; руководство по эксплуатации
+  RU/EN документирует сессии и все файлы конфигурации/состояния (`Файлы`).
+- Проверки: `go test ./...`, `make tui-pty-check`, `make tui-tmux-check`
+  (20/20), `make docs` (manual/manual.en), `make check`.
+
+## Сессия 2026-12-20: CLI-поверхность, `--export` и секции ресурсов TUI
+
+- CLI (`WE-0057`, план 0054): реализован полный набор опций `SPEC-D` §2.2
+  (`--models`, `-r/--resume`, `--fork`, `-n/--name`, `-e/--extension`,
+  `-ne/--no-extensions`, `--skill`, `-ns/--no-skills`, `--prompt-template`,
+  `-np/--no-prompt-templates`, `--theme`, `--use-theme`, `--no-themes`,
+  `-nc`, `--tui-mode`, `--verbose`, `--offline`, `-a/-na`), глобальный
+  `--tui-mode`, `--export <file> [out]` (HTML/JSONL), фильтрация моделей и
+  `Ctrl+P`, сессии `/resume` picker, `internal/cmd/session_flags.go`,
+  `resource_flags.go`/`export.go`, `config.FilterModelsByPatterns`,
+  `ext.LoadSkillPaths`/`LoadPromptPaths`, `tui.LoadThemePaths`.
+- TUI (`REQ-TUI-021`, `D-57`, `UI-021`): секции `[Context]`/`[Extensions]`/
+  `[Skill]` после баннера до версии (области/`none`, без секретов),
+  `quiet-startup: false|true|header` (конфиг/env `WE_QUIET_STARTUP`),
+  `internal/tui/resources.go`; golden `startup-80x24`, tmux `UI-021`;
+  `D-56` приоритет `--session-dir` > `WE_SESSION_DIR` > `config.session-dir`
+  (`resolveSessionDir`).
+- Правки Автора (`D-54`, `D-55`, `D-56`, `D-57`, темы/футер/версия)
+  включены в коммиты как есть.
+- Проверки: `go test ./...`, `make tui-tmux-check` (21/21), `make trace`,
+  `make confdocs-check`, `make check` — см. вывод сессии.

@@ -14,12 +14,24 @@ import "github.com/azorg/we/pkg/mcp"
 - [func Validate](#Validate)
 - [type CallResult](#CallResult)
   - [func (CallResult) Text](#CallResult.Text)
+- [type Client](#Client)
+  - [func StartClient](#StartClient)
 - [type Config](#Config)
   - [func Effective](#Effective)
   - [func Load](#Load)
   - [func Merge](#Merge)
   - [func (Config) Names](#Config.Names)
 - [type ContentItem](#ContentItem)
+- [type HTTPClient](#HTTPClient)
+  - [func StartHTTP](#StartHTTP)
+  - [func (*HTTPClient) CallTool](#HTTPClient.CallTool)
+  - [func (*HTTPClient) Close](#HTTPClient.Close)
+  - [func (*HTTPClient) Initialize](#HTTPClient.Initialize)
+  - [func (*HTTPClient) ListTools](#HTTPClient.ListTools)
+- [type OAuthConfig](#OAuthConfig)
+- [type OAuthLoginOptions](#OAuthLoginOptions)
+- [type OAuthToken](#OAuthToken)
+  - [func LoginOAuth](#LoginOAuth)
 - [type Server](#Server)
   - [func (Server) IsEnabled](#Server.IsEnabled)
 - [type ServerInfo](#ServerInfo)
@@ -60,7 +72,7 @@ func Save(path string, cfg Config) error
 ```
 
 <a name="Validate"></a>
-## func [Validate](<config.go#L146-L162>)
+## func [Validate](<config.go#L146-L168>)
 
 Validate checks a server entry.
 
@@ -69,7 +81,7 @@ func Validate(name string, s Server) error
 ```
 
 <a name="CallResult"></a>
-## type [CallResult](<interface.go#L56-L59>)
+## type [CallResult](<interface.go#L63-L66>)
 
 CallResult is the normalized outcome of tools/call.
 
@@ -81,7 +93,7 @@ type CallResult struct {
 ```
 
 <a name="CallResult.Text"></a>
-### func (CallResult) [Text](<interface.go#L68-L76>)
+### func (CallResult) [Text](<interface.go#L75-L83>)
 
 Text returns concatenated text content.
 
@@ -89,8 +101,35 @@ Text returns concatenated text content.
 func (r CallResult) Text() string
 ```
 
+<a name="Client"></a>
+## type [Client](<interface.go#L86-L95>)
+
+Client is the common contract for MCP transports (stdio and HTTP).
+
+```go
+type Client interface {
+	// Initialize performs the initialize handshake.
+	Initialize(ctx context.Context) (ServerInfo, error)
+	// ListTools returns the tools advertised by the server.
+	ListTools(ctx context.Context) ([]Tool, error)
+	// CallTool invokes one tool by name with JSON arguments.
+	CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
+	// Close releases transport resources.
+	Close() error
+}
+```
+
+<a name="StartClient"></a>
+### func [StartClient](<client.go#L56-L61>)
+
+StartClient launches a stdio or HTTP MCP client based on the server entry.
+
+```go
+func StartClient(server Server) (Client, error)
+```
+
 <a name="Config"></a>
-## type [Config](<interface.go#L36-L39>)
+## type [Config](<interface.go#L43-L46>)
 
 Config is the mcp.yaml/mcp.json configuration document.
 
@@ -129,7 +168,7 @@ func Merge(user, project Config) Config
 ```
 
 <a name="Config.Names"></a>
-### func (Config) [Names](<config.go#L165-L172>)
+### func (Config) [Names](<config.go#L171-L178>)
 
 Names returns sorted server names.
 
@@ -138,7 +177,7 @@ func (c Config) Names() []string
 ```
 
 <a name="ContentItem"></a>
-## type [ContentItem](<interface.go#L62-L65>)
+## type [ContentItem](<interface.go#L69-L72>)
 
 ContentItem is one content block returned by an MCP tool.
 
@@ -149,8 +188,123 @@ type ContentItem struct {
 }
 ```
 
+<a name="HTTPClient"></a>
+## type [HTTPClient](<http.go#L24-L34>)
+
+HTTPClient is a Streamable HTTP MCP client using JSON-RPC 2.0 over POST
+with application/json or text/event-stream responses.
+
+```go
+type HTTPClient struct {
+	endpoint    string
+	headers     map[string]string
+	accessToken string
+	http        *http.Client
+	timeout     time.Duration
+	mu          sync.Mutex
+	nextID      int
+	sessionID   string
+	closed      bool
+}
+```
+
+<a name="StartHTTP"></a>
+### func [StartHTTP](<http.go#L37-L57>)
+
+StartHTTP creates an HTTP MCP client for server.
+
+```go
+func StartHTTP(server Server) (*HTTPClient, error)
+```
+
+<a name="HTTPClient.CallTool"></a>
+### func (*HTTPClient) [CallTool](<http.go#L267-L279>)
+
+CallTool calls tools/call with arguments.
+
+```go
+func (c *HTTPClient) CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
+```
+
+<a name="HTTPClient.Close"></a>
+### func (*HTTPClient) [Close](<http.go#L60-L65>)
+
+Close marks the client closed. Streamable HTTP servers keep no local process.
+
+```go
+func (c *HTTPClient) Close() error
+```
+
+<a name="HTTPClient.Initialize"></a>
+### func (*HTTPClient) [Initialize](<http.go#L228-L253>)
+
+Initialize performs the MCP initialize handshake and returns server info.
+
+```go
+func (c *HTTPClient) Initialize(ctx context.Context) (ServerInfo, error)
+```
+
+<a name="HTTPClient.ListTools"></a>
+### func (*HTTPClient) [ListTools](<http.go#L256-L264>)
+
+ListTools calls tools/list.
+
+```go
+func (c *HTTPClient) ListTools(ctx context.Context) ([]Tool, error)
+```
+
+<a name="OAuthConfig"></a>
+## type [OAuthConfig](<interface.go#L98-L104>)
+
+OAuthConfig configures browser OAuth for an HTTP MCP server.
+
+```go
+type OAuthConfig struct {
+	ClientID              string `yaml:"client-id,omitempty" json:"client-id,omitempty"`
+	ClientSecret          string `yaml:"client-secret,omitempty" json:"client-secret,omitempty"`
+	CallbackPort          int    `yaml:"callback-port,omitempty" json:"callback-port,omitempty"`
+	AuthServerMetadataURL string `yaml:"auth-server-metadata-url,omitempty" json:"auth-server-metadata-url,omitempty"`
+	Scope                 string `yaml:"scope,omitempty" json:"scope,omitempty"`
+}
+```
+
+<a name="OAuthLoginOptions"></a>
+## type [OAuthLoginOptions](<oauth.go#L25-L28>)
+
+OAuthLoginOptions controls the browser flow.
+
+```go
+type OAuthLoginOptions struct {
+	OpenURL func(string) error
+	Timeout time.Duration
+}
+```
+
+<a name="OAuthToken"></a>
+## type [OAuthToken](<interface.go#L107-L111>)
+
+OAuthToken is the result of a successful MCP OAuth login.
+
+```go
+type OAuthToken struct {
+	AccessToken string
+	TokenType   string
+	Scope       string
+}
+```
+
+<a name="LoginOAuth"></a>
+### func [LoginOAuth](<oauth.go#L60-L265>)
+
+LoginOAuth runs an authorization-code + PKCE browser flow with a local
+callback server and returns the issued access token (D-35).
+
+```go
+func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAuthToken, error)
+```
+
 <a name="Server"></a>
-## type [Server](<interface.go#L8-L25>)
+## type [Server](<interface.go#L11-L32>)
 
 Server describes one MCP server configuration entry.
 
@@ -172,11 +326,15 @@ type Server struct {
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 	// Exposure controls tool exposure: direct, codemode, or deferred.
 	Exposure string `yaml:"exposure,omitempty" json:"exposure,omitempty"`
+	// OAuth configures browser OAuth for an HTTP server.
+	OAuth *OAuthConfig `yaml:"oauth,omitempty" json:"oauth,omitempty"`
+	// AccessToken is a runtime-only bearer token resolved from auth storage.
+	AccessToken string `yaml:"-" json:"-"`
 }
 ```
 
 <a name="Server.IsEnabled"></a>
-### func (Server) [IsEnabled](<interface.go#L28-L33>)
+### func (Server) [IsEnabled](<interface.go#L35-L40>)
 
 IsEnabled reports whether the server is enabled (default true).
 
@@ -185,7 +343,7 @@ func (s Server) IsEnabled() bool
 ```
 
 <a name="ServerInfo"></a>
-## type [ServerInfo](<interface.go#L42-L46>)
+## type [ServerInfo](<interface.go#L49-L53>)
 
 ServerInfo is the initialization result reported by an MCP server.
 
@@ -216,7 +374,7 @@ type StdioClient struct {
 ```
 
 <a name="StartStdio"></a>
-### func [StartStdio](<client.go#L54-L84>)
+### func [StartStdio](<client.go#L64-L94>)
 
 StartStdio launches a configured stdio MCP server.
 
@@ -225,7 +383,7 @@ func StartStdio(server Server) (*StdioClient, error)
 ```
 
 <a name="StdioClient.CallTool"></a>
-### func (*StdioClient) [CallTool](<client.go#L233-L245>)
+### func (*StdioClient) [CallTool](<client.go#L243-L255>)
 
 CallTool calls tools/call with arguments.
 
@@ -234,7 +392,7 @@ func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string
 ```
 
 <a name="StdioClient.Close"></a>
-### func (*StdioClient) [Close](<client.go#L87-L106>)
+### func (*StdioClient) [Close](<client.go#L97-L116>)
 
 Close shuts down the server process and closes pipes.
 
@@ -243,7 +401,7 @@ func (c *StdioClient) Close() error
 ```
 
 <a name="StdioClient.Initialize"></a>
-### func (*StdioClient) [Initialize](<client.go#L196-L219>)
+### func (*StdioClient) [Initialize](<client.go#L206-L229>)
 
 Initialize performs the MCP initialize handshake and returns server info.
 
@@ -252,7 +410,7 @@ func (c *StdioClient) Initialize(ctx context.Context) (ServerInfo, error)
 ```
 
 <a name="StdioClient.ListTools"></a>
-### func (*StdioClient) [ListTools](<client.go#L222-L230>)
+### func (*StdioClient) [ListTools](<client.go#L232-L240>)
 
 ListTools calls tools/list.
 
@@ -261,7 +419,7 @@ func (c *StdioClient) ListTools(ctx context.Context) ([]Tool, error)
 ```
 
 <a name="Tool"></a>
-## type [Tool](<interface.go#L49-L53>)
+## type [Tool](<interface.go#L56-L60>)
 
 Tool is one tool advertised by an MCP server.
 

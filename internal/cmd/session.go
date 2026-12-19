@@ -14,6 +14,16 @@ import (
 	"github.com/azorg/we/internal/session"
 )
 
+type lsApp struct{}
+
+func (lsApp) Name() string { return "ls" }
+
+func (lsApp) Description() string { return "list saved sessions (shortcut for we session list)" }
+
+func (lsApp) Run(ctx context.Context, streams IO, args []string) int {
+	return sessionApp{}.Run(ctx, streams, append([]string{"list"}, args...))
+}
+
 type sessionApp struct{}
 
 func (sessionApp) Name() string { return "session" }
@@ -21,17 +31,24 @@ func (sessionApp) Description() string {
 	return "manage saved sessions (list/show/export/import/delete/fork/rename)"
 }
 
+// resolveSessionDir applies the SPEC-B precedence: explicit --session-dir >
+// WE_SESSION_DIR > config session-dir > ~/.we/sessions.
+func resolveSessionDir(flagDir string, cfg config.Config) string {
+	if dir := strings.TrimSpace(flagDir); dir != "" {
+		return dir
+	}
+	if env := strings.TrimSpace(os.Getenv("WE_SESSION_DIR")); env != "" {
+		return env
+	}
+	if dir := strings.TrimSpace(cfg.SessionDir); dir != "" {
+		return dir
+	}
+	return session.DefaultDir()
+}
+
 func sessionStore(flagDir string) (*session.FileStore, error) {
-	dir := strings.TrimSpace(flagDir)
-	if dir == "" {
-		if cfg, err := config.Load(""); err == nil {
-			dir = cfg.SessionDir
-		}
-	}
-	if dir == "" {
-		dir = session.DefaultDir()
-	}
-	return session.NewFileStore(dir), nil
+	cfg, _ := config.Load("")
+	return session.NewFileStore(resolveSessionDir(flagDir, cfg)), nil
 }
 
 func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
@@ -39,7 +56,7 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we session <list|show|export|import|delete|fork|rename> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we session <list|show|export|import|delete|fork|rename> [options]  (shortcut: we ls)")
 		return 2
 	}
 	sub := args[0]
@@ -73,8 +90,8 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 			if in.Name != "" {
 				name = "  name=" + in.Name
 			}
-			fmt.Fprintf(streams.Stdout, "%s  %s  model=%s  messages=%d%s\n",
-				in.ID, in.Updated.UTC().Format("2006-01-02T15:04:05Z"), in.Model, in.Messages, name)
+			fmt.Fprintf(streams.Stdout, "%s  %s  model=%s  messages=%d  cwd=%s%s\n",
+				in.ID, in.Updated.UTC().Format("2006-01-02T15:04:05Z"), in.Model, in.Messages, in.Cwd, name)
 		}
 		return 0
 	case "show":

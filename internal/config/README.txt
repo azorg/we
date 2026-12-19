@@ -34,6 +34,15 @@ func HasAPIKey(dir, provider string) (bool, error)
 func LoadAPIKey(dir, provider string) (string, error)
     LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
 
+func LoadOAuthToken(dir, name string) (string, bool, error)
+    LoadOAuthToken returns a stored OAuth access token for name.
+
+func MatchModelPattern(pattern string, entry ModelEntry) bool
+    MatchModelPattern reports whether one --models pattern matches entry.
+    Patterns accept provider/model or model globs (*, ?), exact or fuzzy
+    case-insensitive names, and an optional :thinking suffix which is ignored
+    for matching.
+
 func Migrate(path string, backup, noComments bool) error
     Migrate adds new keys to an existing config file while preserving values and
     YAML comments; a missing file is created.
@@ -44,6 +53,10 @@ func ModelsPath(dir string) string
 
 func ModelsPathFor(configPath string) string
     ModelsPathFor returns the models file sibling to configPath.
+
+func ParseModelPatterns(raw string) []string
+    ParseModelPatterns splits a comma-separated --models pattern list and trims
+    empty entries.
 
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
     ParseModelRef parses provider/model[:thinking].
@@ -66,6 +79,10 @@ func Save(path string, cfg Config, noComments bool) error
 func SaveAPIKey(dir, provider, key string) error
     SaveAPIKey stores a provider API key in the auth file (0600). New stores
     default to YAML; an existing JSON file keeps its format.
+
+func SaveOAuthToken(dir, name, accessToken string) error
+    SaveOAuthToken stores an MCP/provider OAuth access token (type oauth) in the
+    auth store with 0600 permissions, preserving the file format.
 
 
 TYPES
@@ -91,6 +108,15 @@ type Config struct {
 
 	// TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI.
 	TuiMode string `yaml:"tui-mode" json:"tui-mode"`
+
+	// QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block.
+	QuietStartup string `yaml:"quiet-startup" json:"quiet-startup"`
+
+	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
+	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
+
+	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
+	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
 
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
@@ -125,6 +151,13 @@ func Load(path string) (Config, error)
 func LoadFile(path string) (Config, error)
     LoadFile reads configuration without applying environment overrides.
     It is used by the configuration service so env values are never persisted.
+
+func LoadWorkspace(path, workspace string, trusted bool) (Config, error)
+    LoadWorkspace reads effective configuration for a workspace with the
+    precedence flags > env > project > user > defaults (D-34). Project overlay
+    files (.we/config.yaml and .we/models.yaml) are loaded only when trusted;
+    project security settings (permission-mode, redaction) can only narrow the
+    effective user settings.
 
 func (c *Config) AddModel(provider, id string, m Model) error
     AddModel adds a model entry to an existing provider.
@@ -273,6 +306,10 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry
     FilterModels returns entries whose ref/provider/model/name contains query
     (case-insensitive). An empty query returns all entries.
 
+func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntry
+    FilterModelsByPatterns keeps entries matching any --models pattern. An empty
+    pattern list returns all entries.
+
 type ModelsFile struct {
 	// Provider is the legacy single-provider identifier (compatibility).
 	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
@@ -398,6 +435,24 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error)
     Wizard creates or updates a provider and a model, optionally stores
     the credential in auth.yaml/auth.json (never in the config) and selects
     default-model.
+
+type SetupIssue struct {
+	// Kind is "models", "model", or "credential".
+	Kind string
+	// Reason is a short human-readable explanation without secrets.
+	Reason string
+	// Ref is the resolved model reference, when available.
+	Ref string
+	// Provider is the provider name, when available.
+	Provider string
+	// Env is the credential env variable name, when available.
+	Env string
+}
+    SetupIssue describes missing provider/model/credential setup in zero-config.
+
+func MissingSetup(cfg Config, agentDir string) *SetupIssue
+    MissingSetup reports whether the effective configuration cannot run a model
+    request because providers/models or a required credential are absent.
 
 type Store struct {
 	// Dir is the agent directory (default ~/.we).

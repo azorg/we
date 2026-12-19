@@ -70,7 +70,15 @@ func TestMain(m *testing.M) {
 				ver = v
 			}
 		}
-		cmd := exec.Command("go", "build", "-ldflags", "-X github.com/azorg/we/version.Version="+ver, "-o", e2eBin, "github.com/azorg/we/cmd/we")
+		ldflags := "-X github.com/azorg/we/version.Version=" + ver
+		gitHash := ""
+		if out, err := exec.Command("git", "-C", "..", "rev-parse", "--short=7", "HEAD").Output(); err == nil {
+			gitHash = strings.TrimSpace(string(out))
+		}
+		if gitHash != "" {
+			ldflags += " -X github.com/azorg/we/version.GitHash=" + gitHash
+		}
+		cmd := exec.Command("go", "build", "-ldflags", ldflags, "-o", e2eBin, "github.com/azorg/we/cmd/we")
 		cmd.Dir = ".."
 		if out, err := cmd.CombinedOutput(); err != nil {
 			fmt.Fprintf(os.Stderr, "e2e: build binary: %v\n%s", err, out)

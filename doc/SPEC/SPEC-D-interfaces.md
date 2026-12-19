@@ -165,9 +165,15 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 ## 4. Конфигурация и пути
 
-- Пути: `~/.we/` (config.yaml, models.yaml, auth.yaml, permissions.yaml, sessions, ext,
-  history, cache/state), `<project>/.we/` (config.yaml, permissions.yaml,
-  ext, mcp.yaml), XDG-состояние/кэш при наличии.
+- Пути: `~/.we/` — config.yaml, models.yaml, auth.yaml, permissions.yaml,
+  mcp.yaml, trust.yaml, keybindings.yaml, extensions.yaml, themes/*.yaml,
+  sessions/ (сессии `<id>.jsonl`), ext/, keys/, trusted-keys/, skills/,
+  prompts/, agents/; `<project>/.we/` — config.yaml, models.yaml,
+  permissions.yaml, mcp.yaml, ext/, skills/, prompts/, а также `agents/`
+  (после trust); XDG-состояние/кэш при наличии.
+- Сессии по умолчанию — `~/.we/sessions/<id>.jsonl`; каталог
+  переопределяется `WE_SESSION_DIR`/`--session-dir`/`session-dir`
+  (`SPEC-B` §3).
 - Формат: все файлы конфигурации по умолчанию YAML; JSON — второй вариант
   (`config.json`, `auth.json`, `permissions.json`, `mcp.json` и т.п.);
   legacy `.json` читается, новые файлы создаются в YAML (`D-26`,

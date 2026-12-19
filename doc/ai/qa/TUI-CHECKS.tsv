@@ -8,7 +8,7 @@ UI-006	interactive	Run /redaction status, /thinking low, /mode ask, /model Esc, 
 UI-007	scrollbar	Overflow transcript with /help and scroll PageUp/PageDown	Right-edge track/thumb appears when overflow, thumb moves on scroll, hidden when content fits	we	auto
 UI-008	resize	Resize 80x24 -> 100x30 -> 80x24	Rules/footer/editor/cursor adapt to pane size; no stale geometry	we	auto
 UI-009	pi-parity	Compare startup/layout, /think autocomplete, multiline cursor and scrollbar with pi at 80x24	Geometry (rules/editor/footer/cursor), live popup, Tab accept and scrollbar match pi behavior	pi	auto
-UI-010	ansi	Capture ANSI with colors enabled	TUI emits SGR color/attribute sequences and styles rules/scrollbar/footer; plain text remains readable	we	auto
+UI-010	ansi	Capture ANSI with colors enabled	TUI emits SGR color/attribute sequences; editor rules use contrast theme rule color; footer uses multiple semantic colors; plain text remains readable	we	auto
 UI-011	layout	Start we tui with workspace under HOME and outside HOME	Footer shows ~/proj under HOME; outside HOME shows full absolute path	we	auto
 UI-012	theme	Start we tui with WE_THEME=pi	pi theme emits colored SGR and background highlights on header/rules/footer; plain layout <=80	we	auto
 UI-013	regular	Start we tui --tui-mode regular in tmux	Native scrollback banner/prompt, no fullscreen rules; slash command works; /quit exits	we	auto
@@ -19,3 +19,4 @@ UI-017	editor	Press Escape twice on an empty editor	Configured double-escape-act
 UI-018	status	Stream a mock LLM response in we tui	Status line shows spinner + capitalized Working and current-iteration RX/TX tokens and RX/TX bytes, resets per request	we	auto
 UI-019	startup	Start we tui with colors enabled at 80x24	Colored ASCII banner WE + "We Extend the commons", version line "we ...", brief help "Type /help..." visible; brand SGR 71/160/230 present; NO_COLOR/plain has no escapes	we	auto
 UI-020	layout	Resize we tui to 40x10 and render compact layout	Rows <=10, widths <=40, transcript/editor/cursor/footer visible; footer reduces to shortened dir + model name (no sess/cost/tok), input preserved	we	auto
+UI-021	startup	Start we tui at 80x24	Startup block shows [Context], [Extensions], [Skill] sections after banner and before version in that order (none when empty, scoped items when loaded, no secrets); layout/cursor/footer intact	we	auto

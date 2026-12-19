@@ -148,13 +148,19 @@ pi/opencode/codewhale.
   green-unix, youth, cyberpunk, dracula, gruvbox, nord, catppuccin,
   tokyo-night, one-dark, one-half и тему `pi` — pi-вдохновлённую палитру
   с яркими акцентами и фоновыми выделениями заголовка/промпта/правил/
-  футера; цвета задаются темой отдельно, необязательные поля `rule`/
-  `footer` (SGR с фоном) с fallback на `muted`), переключение темы через конфиг/CLI/TUI
-  с предпросмотром; качественная типографика/отступы/разделители
-  (Unicode box/text с fallback), состояния streaming/tool/error/thinking
-  различимы цветом и атрибутами, а не только символами `+`, `-`, `|`;
-  контраст/доступность, работа в 80x24, отсутствие визуального шума и
-  ANSI-инъекций. `cdialog` — только опыт, не прямое использование;
+  футера; цвета задаются темой отдельно; поля `rule`/`footer` — SGR-цвета
+  темы, fallback `rule` — `accent`/яркий цвет схемы, `footer` сохраняет
+  фон темы), переключение темы через конфиг/CLI/TUI с предпросмотром;
+  **линейки редактора (`─`) MUST быть контрастно подсвечены цветом `rule`
+  активной темы (не `muted`; контраст ≥4.5 на фоне темы), а справочные
+  данные футера (путь/git/модель/сессия/контекст/токены/стоимость/режим/
+  thinking/правила) MUST иметь семантическую многоцветную раскраску по
+  схеме (метки — `muted`, значения — `header`/`success`/`prompt`/`accent`/
+  `warning`/`error`/`text`, фон темы сохраняется)**; качественная
+  типографика/отступы/разделители (Unicode box/text с fallback), состояния
+  streaming/tool/error/thinking различимы цветом и атрибутами, а не только
+  символами `+`, `-`, `|`; контраст/доступность, работа в 80x24,
+  отсутствие визуального шума и ANSI-инъекций. `cdialog` — только опыт, не прямое использование;
   заимствование идей `cterm` — с указанием источника (`D-12`, `D-13`).
   Проверка: `AC-TUI-01/02`, снимки/PTY, чек-лист тем/контраста.
 - `REQ-TUI-005 (MUST)` **Экран настроек `/settings` и применение «на
@@ -415,14 +421,22 @@ pi/opencode/codewhale.
   второй поддерживаемый формат; неизвестные ключи — предупреждение/ошибка
   по режиму; секреты не хранятся в конфиге в открытом виде. Проверка:
   тесты конфигурации, `AC-CFG-01`.
-- `REQ-CFG-002 (MUST)` Пути/файлы: `~/.we/config.yaml` (JSON
-  `config.json` — второй вариант), `~/.we/auth.yaml` (JSON `auth.json` —
-  второй вариант; 0600), `~/.we/models.yaml` (JSON `models.json` — провайдеры/модели),
-  `~/.we/permissions.yaml` (JSON
-  `permissions.json`; 0600), проект `.we/config.yaml` (`.we/models.yaml`),
-  `.we/permissions.yaml` (JSON вторые варианты), `~/.we/sessions/`,
-  `~/.we/ext/`; точные имена/поля — `SPEC-B` §2, `SPEC-D` §4. Проверка:
-  чтение/запись.
+- `REQ-CFG-002 (MUST)` **Пути и все файлы конфигурации.** Пользовательский
+  каталог по умолчанию — `~/.we/` (`WE_AGENT_DIR`/`--agent-dir`), проектный
+  — `<project>/.we/`. Файлы конфигурации/политик (YAML по умолчанию, JSON
+  — второй вариант): `~/.we/config.yaml` (`config.json`), `models.yaml`
+  (`models.json`), `auth.yaml` (`auth.json`; 0600), `permissions.yaml`
+  (`permissions.json`; 0600), `mcp.yaml` (`mcp.json`), `trust.yaml`
+  (`trust.json`), `keybindings.yaml` (`keybindings.json`),
+  `extensions.yaml` (`extensions.json`), `themes/*.yaml` (`*.json`);
+  проектные `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`,
+  `.we/mcp.yaml` (JSON вторые варианты). Данные/каталоги состояния:
+  `~/.we/sessions/` (сессии `<id>.jsonl`), `~/.we/ext/`,
+  `~/.we/keys/we-signing.key`, `~/.we/trusted-keys/`, `~/.we/skills/`,
+  `~/.we/prompts/`, `~/.we/agents/`; проектные `.we/ext/`, `.we/skills/`,
+  `.we/prompts/`, `agents/` (после trust). Точные имена/поля — `SPEC-B`
+  §2, `SPEC-D` §4. Проверка: чтение/запись, руководство по эксплуатации
+  (раздел «Файлы»).
 - `REQ-CFG-008 (MUST)` **YAML — формат по умолчанию для всех
   конфигурационных файлов `we`** (`config`, `auth`, `permissions`,
   `mcp`, `trust`, `keybindings` и проектные аналоги); JSON поддерживается
@@ -523,10 +537,14 @@ pi/opencode/codewhale.
 
 ### 4.6. Сессии и контекст
 
-- `REQ-SES-001 (MUST)` Сессии MUST сохраняться локально (JSONL; опционально
-  SQLite, `OPEN`), поддерживать continue/resume/session-id/fork/name/
-  import/export/compact и просмотр статистики (`/session`); формат — в
-  `SPEC-B` §3; секреты не сохраняются. Проверка: round-trip/миграции.
+- `REQ-SES-001 (MUST)` **Сессии MUST сохраняться локально в
+  `~/.we/sessions/` (файлы `<id>.jsonl`, 0600; JSONL)**; каталог
+  переопределяется `--session-dir` > `WE_SESSION_DIR` >
+  `config.session-dir` > `~/.we/sessions/`; `--no-session` — эфемерная
+  сессия без записи файла. Поддерживаются continue/resume/session-id/fork/
+  name/import/export/compact и просмотр статистики (`/session`); формат —
+  в `SPEC-B` §3; секреты не сохраняются. Проверка: round-trip/миграции,
+  путь по умолчанию, руководство по эксплуатации (раздел «Файлы»).
 - `REQ-SES-002 (MUST)` Автосжатие контекста (compaction) и ветвление
   (tree/fork/clone) MUST сохранять историю и не терять данные; настройки
   compaction — по `SPEC-B`/`SPEC-C`. Проверка: сценарии/тесты.

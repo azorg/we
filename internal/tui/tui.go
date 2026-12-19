@@ -1222,21 +1222,47 @@ func (s *session) runLineLoop(ctx context.Context) error {
 	return nil
 }
 
-// startupWelcomeLines builds the TUI welcome window: the colored ASCII-art
-// banner from the version package, the product version with +githash and brief
-// help. Build time stays in --version/-v rather than the welcome. Banner colors
-// are emitted only when colors is true (NO_COLOR/TERM=dumb stay plain).
-func startupWelcomeLines(colors bool) []string {
+func welcomeVersionLine() string {
 	welcomeVersion := version.Version
 	if version.GitHash != "" {
 		welcomeVersion += "+" + version.GitHash
 	}
+	return "we " + welcomeVersion
+}
+
+// startupWelcomeLines builds the default TUI welcome window with empty
+// resource sections (used by golden tests and compatibility helpers).
+func startupWelcomeLines(colors bool) []string {
+	return buildStartupWelcome(colors, []string{
+		"[Context] none",
+		"[Extensions] none",
+		"[Skill] none",
+	})
+}
+
+// buildStartupWelcome assembles the startup block in the required order:
+// ASCII banner, resource sections, version and brief help.
+func buildStartupWelcome(colors bool, sections []string) []string {
 	lines := append([]string{""}, version.Banner(colors)...)
+	lines = append(lines, sections...)
 	lines = append(lines, "",
-		"we "+welcomeVersion,
+		welcomeVersionLine(),
 		"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
 	)
 	return lines
+}
+
+// startupWelcomeLines returns the session startup block honoring quietStartup
+// and listing loaded resources (REQ-TUI-021).
+func (s *session) startupWelcomeLines(colors bool) []string {
+	switch strings.ToLower(strings.TrimSpace(s.cfg.QuietStartup)) {
+	case "true", "1", "yes", "on":
+		return nil
+	case "header":
+		return []string{welcomeVersionLine()}
+	default:
+		return buildStartupWelcome(colors, s.resourceSections())
+	}
 }
 
 // runRaw runs the full-screen-ish raw mode (alternate screen, simple render).
@@ -1269,7 +1295,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	// Welcome window: colored ASCII-art banner, build version and brief help.
 	// The banner itself lives in the version package; the fixed footer keeps
 	// working directory, model, mode, theme and redaction.
-	s.transcript = append(startupWelcomeLines(s.colors), s.transcript...)
+	s.transcript = append(s.startupWelcomeLines(s.colors), s.transcript...)
 	if s.opts.Resume {
 		if msg := s.openSessionPicker(); msg != "" {
 			s.say(msg)

@@ -247,9 +247,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			OnEvent:        onEvent,
 		}, prompt)
 	}
-	if sessionDir == "" {
-		sessionDir = cfg.SessionDir
-	}
+	sessionDir = resolveSessionDir(sessionDir, cfg)
 	var store *session.FileStore
 	var initialSess *session.Session
 	if !sessSel.noSession {
@@ -264,6 +262,10 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 				initialSess.Header.Name = strings.TrimSpace(sessSel.name)
 			}
 		}
+	}
+	var mcpResources []string
+	if !noMCP && !noTools {
+		mcpResources = mcpResourceSummary(workDir, trustedProject)
 	}
 	err = tui.New().Run(ctx, tui.Options{
 		Streams:        tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
@@ -290,6 +292,10 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		ThemePaths:     []string(resFlags.themePaths),
 		NoThemes:       resFlags.noThemes,
 		InitialTheme:   resFlags.useTheme,
+		NoMCP:          noMCP,
+		NoTools:        noTools,
+		NoContextFiles: noContextFiles,
+		MCPResources:   mcpResources,
 		ProjectTrusted: &trustedProject,
 	})
 	if err != nil {

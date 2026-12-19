@@ -790,6 +790,33 @@ DEPRECATED и сохранены для истории (не удаляются)
 `TestStartupWelcomeBanner`, golden `startup-80x24`
 (`we 0.0.1+abc1234`), `UI-001`/`UI-019`.
 
+`D-56` ПРИНЯТО 2026-12-19 (указания Автора по сессиям и эксплуатационной
+документации). Сессии `we` хранятся внутри каталога агента — по умолчанию
+`~/.we/sessions/<id>.jsonl` (0600; JSONL); путь явно закреплён в SPEC
+(`REQ-SES-001`, `SPEC-B` §3, `SPEC-D` §4) и переопределяется
+`--session-dir` > `WE_SESSION_DIR` > `config.session-dir` >
+`~/.we/sessions/`; `--no-session` отключает запись. В руководстве по
+эксплуатации (manual RU/EN) раздел «Файлы» документирует путь сессий и
+все файлы конфигурации/состояния (`config`, `models`, `auth`,
+`permissions`, `mcp`, `trust`, `keybindings`, `extensions`, `themes`,
+`sessions/`, `ext/`, `keys/`, `trusted-keys/`, `skills/`, `prompts/`,
+`agents/`, проектные `.we/...`). Последствия: `SPEC.md` (`REQ-CFG-002`,
+`REQ-SES-001`), `SPEC-B/D/T`, `doc/manual/guide.ru.md`/`guide.en.md`.
+
+`D-57` ПРИНЯТО 2026-12-19 (указания Автора по оформлению TUI).
+Линейки редактора (`─`) MUST быть контрастно подсвечены цветом `rule`
+активной темы (не `muted`; контраст ≥4.5 на фоне схемы); у всех встроенных
+тем `rule` задан явно, fallback для пользовательских тем — `accent`.
+Справочные данные футера MUST иметь семантическую многоцветную раскраску
+по схеме (метки `muted`, значения — `header`/`success`/`prompt`/`accent`/
+`warning`/`error`/`text`; фон `footer` темы сохраняется). Перед ASCII-арт
+баннером в приветствии выводится пустая строка; версия — `we
+<Version>+<GitHash>` без времени сборки (`D-55`). Последствия:
+`REQ-TUI-004`, `SPEC-T` §2.1.2/§2.1.4/§2.1.6, `AC-TUI-02`,
+`internal/tui/theme.go`/`footer.go`/`tui.go`,
+`TestThemeContrastAllBuiltins`/`TestFooterSemanticColors`,
+`scripts/tui-tmux-test.py` (`UI-010`), golden `startup-80x24`.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

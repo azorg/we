@@ -29,13 +29,21 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   проектный `.we/models.yaml` (JSON второй); при `Save`/`Migrate` эти
   ключи удаляются из `config.yaml` и переносятся в `models.yaml`;
   `we config show` показывает эффективную объединённую конфигурацию;
-- `~/.we/auth.yaml` (JSON `auth.json`; 0600);
+- `~/.we/auth.yaml` (JSON `auth.json`; 0600) — ключи/токены провайдеров
+  и MCP OAuth;
 - `~/.we/permissions.yaml` + проектный `.we/permissions.yaml` (JSON
   `permissions.json`; 0600);
-- MCP: `mcp.yaml` (JSON `mcp.json`; global/project);
+- MCP: `~/.we/mcp.yaml` + проектный `.we/mcp.yaml` (JSON `mcp.json`);
 - trust: `~/.we/trust.yaml` (JSON `trust.json`);
-- keybindings: `keybindings.yaml` (JSON `keybindings.json`, в т.ч. импорт
-  pi-совместимого JSON).
+- keybindings: `~/.we/keybindings.yaml` (JSON `keybindings.json`, в т.ч.
+  импорт pi-совместимого JSON);
+- extensions state: `~/.we/extensions.yaml` (JSON `extensions.json`;
+  enabled-флаги по имени);
+- темы: `~/.we/themes/*.yaml` (JSON `*.json` — второй вариант);
+- данные/каталоги состояния (не конфиги): `~/.we/sessions/`,
+  `~/.we/ext/<name>/`, `~/.we/keys/we-signing.key`, `~/.we/trusted-keys/`,
+  `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/`; проектные
+  `.we/ext/`, `.we/skills/`, `.we/prompts/`, `agents/` (после trust).
 Правило: новые файлы создаются в YAML; существующий YAML/JSON сохраняет
 свой формат при обновлении (JSON остаётся поддержанным вторым вариантом);
 legacy `.json` читается; писатель по умолчанию — YAML. Данные (сессии —
@@ -121,6 +129,12 @@ credential (без эха) → выбор/проверка модели → яз
 
 ## 3. Сессии и состояние
 
+- **Путь хранения сессий (явно):** по умолчанию каталог
+  `~/.we/sessions/`, файлы `<id>.jsonl` (один файл на сессию, 0600).
+  Каталог переопределяется `WE_SESSION_DIR`, флагом `--session-dir` или
+  ключом `session-dir` в `config.yaml` (приоритет: `--session-dir` >
+  `WE_SESSION_DIR` > `config.session-dir` > `~/.we/sessions/`); при
+  `--no-session` сессия эфемерна и файл не создаётся.
 - Формат хранения: JSONL-файлы (по умолчанию) с заголовком `version`,
   `id`, `cwd`, `created`, `model`, `entries[]`; типы записей:
   message, tool_call, tool_result, model_change, thinking_change, usage,

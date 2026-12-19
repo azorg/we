@@ -1267,3 +1267,52 @@
   остаются).
 - Тесты: `Test_Main_ExportSessionHTMLAndJSONL`, `Test_Main_ExportErrors`;
   полный `go test ./internal/cmd` PASS; `make trace`/`trace-check`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
+- TUI-оформление (`D-57`): линейки редактора используют контрастный
+  `rule`-цвет темы (все встроенные темы получили явный `rule`, fallback
+  `accent`, контраст ≥4.5); футер — семантическая многоцветная раскраска
+  (`internal/tui/footer.go`), тесты `TestFooterSemanticColors`,
+  `TestCompactFooterColored`, `TestThemeContrastAllBuiltins`; перед
+  баннером добавлена пустая строка; версия в приветствии
+  `we <Version>+<GitHash>` без времени сборки (`D-55`).
+- Сессии/документация (`D-56`): явно закреплено хранение сессий в
+  `~/.we/sessions/<id>.jsonl` (`REQ-SES-001`, `SPEC-B` §3, `SPEC-D` §4),
+  переопределения `--session-dir` > `WE_SESSION_DIR` >
+  `config.session-dir`; руководство по эксплуатации RU/EN дополнено
+  полным перечнем файлов конфигурации/состояния и путём сессий.
+- Обновлены `SPEC.md` (`REQ-CFG-002`, `REQ-TUI-004`, `REQ-SES-001`),
+  `SPEC-B/D/T/Q`, `TUI-CHECKS.tsv` (`UI-010`), SKILL, DECISIONS
+  (`D-56`, `D-57`), `doc/manual/guide.{ru,en}.md`, `scripts/tui-tmux-test.py`;
+  `make docs` пересобран.
+- Проверки: `go test ./...` PASS, `make tui-tmux-check` 20/20 PASS,
+  `make check` PASS.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-TUI-021` (секции загруженных ресурсов в стартовом приветствии,
+  `D-57`): `internal/tui/resources.go` — `[Context]` (AGENTS.md/CLAUDE.md,
+  роли), `[Extensions]` (расширения `~/.we/ext`/`.we/ext`/явные пути и MCP),
+  `[Skill]` (SKILL.md) после баннера до версии; область
+  `user/project/global`, путь, `none` при пустоте, без содержимого/секретов;
+  `quiet-startup: false|true|header` (`config.Config`, env
+  `WE_QUIET_STARTUP`, валидация/confdocs), `header` — компактная строка
+  версии; `NoMCP`/`NoTools`/`NoContextFiles` учитываются.
+- Тесты: `TestStartupResourceSections`, `TestQuietStartupConfigYAMLJSONAndEnv`,
+  golden `startup-80x24` (`[Context]/[Extensions]/[Skill] none`), tmux
+  `UI-021` (21/21); `TUI-CHECKS.tsv`/SKILL/протокол/TRACE/STATE/guide RU+EN.
+- `D-56`: приоритет каталога сессий исправлен на `--session-dir` >
+  `WE_SESSION_DIR` > `config.session-dir` > `~/.we/sessions`
+  (`resolveSessionDir`), тест `TestResolveSessionDirPrecedence`.
+- `D-57` правки Автора (темы/футер/пустая строка перед баннером, новые
+  ожидания `UI-010`/`UI-012`); tmux-скрипт: `UI-010` после redraw и
+  нормализованный SGR, `UI-012` новые цвета `pi`, `UI-009` передаёт
+  `XDG_DATA_HOME` для managed node pi.
+- Проверки: `go test ./...`, `make tui-tmux-check` (21/21), `make trace`,
+  `make confdocs-check`, `make check`.
+- Дополнение: MCP-сводка для секции `[Extensions]` перенесена в
+  `internal/cmd/mcp_runtime.go` (`mcpResourceSummary`) и передаётся в TUI
+  через `Options.MCPResources` (граница `arch-check`: TUI не импортирует
+  `pkg/mcp`); e2e-сборка получила `-X version.GitHash` для `UI-019`;
+  `TestMCPResourceSummaryScopes`; `make check` PASS (tmux 21/21, e2e 17/17).

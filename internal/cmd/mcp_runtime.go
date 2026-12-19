@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -46,6 +47,37 @@ func effectiveMCPForToolsTrusted(workspace string, trusted bool) (mcp.Config, er
 		return mcp.Config{}, err
 	}
 	return attachMCPTokens(mcp.Merge(user, proj)), nil
+}
+
+// mcpResourceSummary lists configured enabled MCP servers with scope for the
+// TUI startup resource section.
+func mcpResourceSummary(workspace string, trusted bool) []string {
+	agentDir := config.DefaultDir()
+	userCfg, _ := mcp.Load(mcp.GlobalPath(agentDir))
+	var projCfg mcp.Config
+	if trusted {
+		projCfg, _ = mcp.Load(mcp.ProjectPath(workspace))
+	}
+	var items []string
+	for _, name := range userCfg.Names() {
+		srv := userCfg.Servers[name]
+		if !srv.IsEnabled() {
+			continue
+		}
+		if _, overridden := projCfg.Servers[name]; overridden {
+			continue
+		}
+		items = append(items, "user mcp:"+name)
+	}
+	for _, name := range projCfg.Names() {
+		srv := projCfg.Servers[name]
+		if !srv.IsEnabled() {
+			continue
+		}
+		items = append(items, "project mcp:"+name)
+	}
+	sort.Strings(items)
+	return items
 }
 
 func sanitizeMCPName(s string) string {

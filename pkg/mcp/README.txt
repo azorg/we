@@ -28,6 +28,21 @@ type CallResult struct {
 func (r CallResult) Text() string
     Text returns concatenated text content.
 
+type Client interface {
+	// Initialize performs the initialize handshake.
+	Initialize(ctx context.Context) (ServerInfo, error)
+	// ListTools returns the tools advertised by the server.
+	ListTools(ctx context.Context) ([]Tool, error)
+	// CallTool invokes one tool by name with JSON arguments.
+	CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
+	// Close releases transport resources.
+	Close() error
+}
+    Client is the common contract for MCP transports (stdio and HTTP).
+
+func StartClient(server Server) (Client, error)
+    StartClient launches a stdio or HTTP MCP client based on the server entry.
+
 type Config struct {
 	// Servers maps server names to their configuration.
 	Servers map[string]Server `yaml:"servers,omitempty" json:"servers,omitempty"`
@@ -52,6 +67,54 @@ type ContentItem struct {
 }
     ContentItem is one content block returned by an MCP tool.
 
+type HTTPClient struct {
+	// Has unexported fields.
+}
+    HTTPClient is a Streamable HTTP MCP client using JSON-RPC 2.0 over POST with
+    application/json or text/event-stream responses.
+
+func StartHTTP(server Server) (*HTTPClient, error)
+    StartHTTP creates an HTTP MCP client for server.
+
+func (c *HTTPClient) CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
+    CallTool calls tools/call with arguments.
+
+func (c *HTTPClient) Close() error
+    Close marks the client closed. Streamable HTTP servers keep no local
+    process.
+
+func (c *HTTPClient) Initialize(ctx context.Context) (ServerInfo, error)
+    Initialize performs the MCP initialize handshake and returns server info.
+
+func (c *HTTPClient) ListTools(ctx context.Context) ([]Tool, error)
+    ListTools calls tools/list.
+
+type OAuthConfig struct {
+	ClientID              string `yaml:"client-id,omitempty" json:"client-id,omitempty"`
+	ClientSecret          string `yaml:"client-secret,omitempty" json:"client-secret,omitempty"`
+	CallbackPort          int    `yaml:"callback-port,omitempty" json:"callback-port,omitempty"`
+	AuthServerMetadataURL string `yaml:"auth-server-metadata-url,omitempty" json:"auth-server-metadata-url,omitempty"`
+	Scope                 string `yaml:"scope,omitempty" json:"scope,omitempty"`
+}
+    OAuthConfig configures browser OAuth for an HTTP MCP server.
+
+type OAuthLoginOptions struct {
+	OpenURL func(string) error
+	Timeout time.Duration
+}
+    OAuthLoginOptions controls the browser flow.
+
+type OAuthToken struct {
+	AccessToken string
+	TokenType   string
+	Scope       string
+}
+    OAuthToken is the result of a successful MCP OAuth login.
+
+func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAuthToken, error)
+    LoginOAuth runs an authorization-code + PKCE browser flow with a local
+    callback server and returns the issued access token (D-35).
+
 type Server struct {
 	// Command is the stdio executable (for stdio transport).
 	Command string `yaml:"command,omitempty" json:"command,omitempty"`
@@ -69,6 +132,10 @@ type Server struct {
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
 	// Exposure controls tool exposure: direct, codemode, or deferred.
 	Exposure string `yaml:"exposure,omitempty" json:"exposure,omitempty"`
+	// OAuth configures browser OAuth for an HTTP server.
+	OAuth *OAuthConfig `yaml:"oauth,omitempty" json:"oauth,omitempty"`
+	// AccessToken is a runtime-only bearer token resolved from auth storage.
+	AccessToken string `yaml:"-" json:"-"`
 }
     Server describes one MCP server configuration entry.
 

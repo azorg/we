@@ -64,6 +64,14 @@ type Options struct {
 	NoThemes bool
 	// InitialTheme overrides the initial theme for this run (--use-theme).
 	InitialTheme string
+	// NoMCP disables MCP startup and hides MCP from startup resource sections.
+	NoMCP bool
+	// NoTools disables extension/tool loading and hides tool extensions.
+	NoTools bool
+	// NoContextFiles excludes AGENTS.md/CLAUDE.md context instructions.
+	NoContextFiles bool
+	// MCPResources lists loaded MCP servers with scope for startup sections.
+	MCPResources []string
 	// ProjectTrusted overrides the stored project trust decision when non-nil.
 	ProjectTrusted *bool
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
