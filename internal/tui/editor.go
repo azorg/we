@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/azorg/we/internal/core"
 )
 
 var slashCommands = []string{
@@ -351,6 +353,14 @@ func byteKeyName(b byte) string {
 }
 
 func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.File) {
+	if s.picker != "" {
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		s.handlePickerRawKey(b)
+		return
+	}
 	if key := byteKeyName(b); key != "" {
 		s.handleKeyName(ctx, key, fd, out)
 		return
@@ -390,6 +400,9 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 }
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
+	if s.handlePickerRawKeySeq(key) {
+		return
+	}
 	// Context-sensitive pi semantics: Ctrl+D exits when the editor is empty,
 	// otherwise deletes the character under the cursor (deleteCharForward).
 	if key == "ctrl+d" && len(s.editBuffer) == 0 {
@@ -465,6 +478,13 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "tui.altScreen.pageDown":
 		s.scrollDown()
 	case "app.interrupt":
+		if s.busy {
+			if s.execCancel != nil {
+				s.execCancel()
+			}
+			s.say("aborting...")
+			return
+		}
 		s.editBuffer = nil
 		s.cursor = 0
 		s.menu = false
@@ -684,6 +704,125 @@ func (s *session) scrollDown() {
 	s.scroll -= page
 	if s.scroll < 0 {
 		s.scroll = 0
+	}
+}
+
+func (s *session) openModelPicker() string {
+	rows := s.cfg.ListModels()
+	s.picker = "model"
+	s.pickerItems = nil
+	s.pickerIdx = 0
+	for i, m := range rows {
+		s.pickerItems = append(s.pickerItems, m.Ref)
+		if m.Ref == s.modelRef {
+			s.pickerIdx = i
+		}
+	}
+	if len(s.pickerItems) == 0 {
+		s.picker = ""
+		return "models: none configured"
+	}
+	if s.rawMode {
+		return ""
+	}
+	var lines []string
+	lines = append(lines, "select model (type number or ref, 0 cancel):")
+	for i, ref := range s.pickerItems {
+		mark := " "
+		if i == s.pickerIdx {
+			mark = "*"
+		}
+		lines = append(lines, fmt.Sprintf("  %s %d) %s", mark, i+1, ref))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (s *session) handlePickerInput(line string) string {
+	line = strings.TrimSpace(line)
+	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
+		s.picker = ""
+		return "model selection cancelled"
+	}
+	var idx int
+	if _, err := fmt.Sscanf(line, "%d", &idx); err == nil && idx >= 1 && idx <= len(s.pickerItems) {
+		s.modelRef = s.pickerItems[idx-1]
+		s.picker = ""
+		return "model: " + s.modelRef
+	}
+	if _, err := s.cfg.Resolve(line); err != nil {
+		return "error: " + err.Error() + " (use number or provider/model[:thinking])"
+	}
+	s.modelRef = line
+	s.picker = ""
+	return "model: " + s.modelRef
+}
+
+func (s *session) handlePickerRawKey(b byte) {
+	switch b {
+	case 27:
+		s.picker = ""
+	case 13:
+		if len(s.pickerItems) > 0 && s.pickerIdx >= 0 && s.pickerIdx < len(s.pickerItems) {
+			s.modelRef = s.pickerItems[s.pickerIdx]
+			s.say("model: " + s.modelRef)
+		}
+		s.picker = ""
+	case 'k':
+		if s.pickerIdx > 0 {
+			s.pickerIdx--
+		}
+	case 'j':
+		if s.pickerIdx < len(s.pickerItems)-1 {
+			s.pickerIdx++
+		}
+	}
+}
+
+func (s *session) handlePickerRawKeySeq(key string) bool {
+	if s.picker == "" {
+		return false
+	}
+	switch key {
+	case "up":
+		if s.pickerIdx > 0 {
+			s.pickerIdx--
+		}
+	case "down":
+		if s.pickerIdx < len(s.pickerItems)-1 {
+			s.pickerIdx++
+		}
+	case "enter":
+		if len(s.pickerItems) > 0 && s.pickerIdx >= 0 && s.pickerIdx < len(s.pickerItems) {
+			s.modelRef = s.pickerItems[s.pickerIdx]
+			s.say("model: " + s.modelRef)
+		}
+		s.picker = ""
+	case "escape":
+		s.picker = ""
+	}
+	return true
+}
+
+func (s *session) handleApprovalKey(b byte) {
+	call := s.pendingApproval
+	if call == nil {
+		return
+	}
+	d := core.ApprovalDeny
+	switch b {
+	case 'o', 'y':
+		d = core.ApprovalOnce
+	case 's':
+		d = core.ApprovalSession
+	case 'p':
+		d = core.ApprovalProject
+	case 'g', 'a':
+		d = core.ApprovalGlobal
+	}
+	s.pendingApproval = nil
+	select {
+	case call.resp <- d:
+	default:
 	}
 }
 

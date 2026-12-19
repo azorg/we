@@ -122,6 +122,11 @@ redaction:
 `/full-access`, `/model`, `/permissions`, `/redaction`. Without a TTY, line
 mode is used.
 
+In raw mode, while an LLM request is running, a `working` status shows a
+spinner, elapsed time, estimated sent bytes and received bytes/tokens; typing
+continues (Enter queues a message) and Esc aborts. `/model` opens an
+interactive model picker (arrows or j/k, Enter, Esc).
+
 The version/hash/build time is shown once in the startup transcript; no
 permanent header occupies the screen. Service info sits in the two bottom
 footer lines: directory, git branch, provider/model, permission mode,

@@ -313,6 +313,39 @@ func TestCtrlDExitSemantics(t *testing.T) {
 	}
 }
 
+func TestLineModeModelPicker(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p1": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m1": {Name: "M1"}, "m2": {Name: "M2"},
+		}},
+	}
+	cfg.DefaultModel = "p1/m1"
+	cfg.Normalize()
+	input := "/model\n2\n/model\n0\n/quit\n"
+	var out bytes.Buffer
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: cfg, Permissions: nil, Redaction: redact.NewDefault(),
+		ModelRef: "p1/m1", Mode: core.PermissionChat,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	if !strings.Contains(text, "select model") || !strings.Contains(text, "2) p1/m2") {
+		t.Errorf("model picker list missing: %q", text)
+	}
+	if !strings.Contains(text, "model: p1/m2") {
+		t.Errorf("model selection by number failed: %q", text)
+	}
+	if !strings.Contains(text, "model selection cancelled") {
+		t.Errorf("model picker cancel missing: %q", text)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

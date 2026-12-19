@@ -58,6 +58,29 @@ type session struct {
 	editorCol        int
 	pendingKeyAction string
 	usage            core.Usage
+	busy             bool
+	busyStart        time.Time
+	busySent         int
+	spinner          int
+	approvalCh       chan approvalCall
+	execDone         chan execOutcome
+	execCancel       context.CancelFunc
+	pendingApproval  *approvalCall
+	queued           []string
+	picker           string
+	pickerItems      []string
+	pickerIdx        int
+}
+
+type approvalCall struct {
+	req  core.ApprovalRequest
+	resp chan core.ApprovalDecision
+}
+
+type execOutcome struct {
+	line string
+	res  core.Result
+	err  error
 }
 
 // New returns the default TUI App implementation.
@@ -211,7 +234,7 @@ func (s *session) handleCommand(line string) string {
 		return "mode: " + string(s.mode)
 	case "/model":
 		if len(args) == 0 || args[0] == "list" {
-			return s.handleScopedModels()
+			return s.openModelPicker()
 		}
 		s.modelRef = args[0]
 		return "model: " + s.modelRef
@@ -402,6 +425,12 @@ func (s *session) submit(ctx context.Context, line string) {
 	if line == "" {
 		return
 	}
+	if s.picker != "" {
+		if out := s.handlePickerInput(line); out != "" {
+			s.say(out)
+		}
+		return
+	}
 	if s.menu {
 		if out := s.handleMenu(line); out != "" {
 			s.say(out)
@@ -418,6 +447,15 @@ func (s *session) submit(ctx context.Context, line string) {
 		s.say("error: no executor configured")
 		return
 	}
+	if s.rawMode && s.approvalCh != nil {
+		if s.busy {
+			s.queued = append(s.queued, line)
+			s.say("queued: " + line)
+			return
+		}
+		s.startExec(ctx, line)
+		return
+	}
 	s.say("> " + line)
 	approver := &tuiApprover{session: s}
 	res, err := s.opts.Executor(ctx, line, s.history, s.mode, s.effectiveModelRef(), approver)
@@ -425,10 +463,60 @@ func (s *session) submit(ctx context.Context, line string) {
 		s.say("error: " + err.Error())
 		return
 	}
+	s.applyExecResult(ctx, res)
+}
+
+func (s *session) startExec(ctx context.Context, line string) {
+	s.say("> " + line)
+	s.busy = true
+	s.busyStart = time.Now()
+	s.busySent = len([]byte(line))
+	for _, m := range s.history {
+		s.busySent += len([]byte(fmt.Sprint(m.Content)))
+	}
+	execCtx, cancel := context.WithCancel(ctx)
+	s.execCancel = cancel
+	approver := &tuiApprover{session: s}
+	history := s.history
+	mode := s.mode
+	ref := s.effectiveModelRef()
+	go func() {
+		res, err := s.opts.Executor(execCtx, line, history, mode, ref, approver)
+		s.execDone <- execOutcome{line: line, res: res, err: err}
+	}()
+}
+
+func (s *session) finishExec(ctx context.Context, out execOutcome) {
+	s.busy = false
+	if s.execCancel != nil {
+		s.execCancel()
+		s.execCancel = nil
+	}
+	s.pendingApproval = nil
+	if out.err != nil {
+		if strings.Contains(out.err.Error(), "context canceled") {
+			s.say("aborted")
+		} else {
+			s.say("error: " + out.err.Error())
+		}
+	} else {
+		s.applyExecResult(ctx, out.res)
+	}
+	s.scroll = 0
+	if len(s.queued) > 0 {
+		next := s.queued[0]
+		s.queued = s.queued[1:]
+		s.startExec(ctx, next)
+	}
+}
+
+func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.history = res.Messages
 	s.usage.InputTokens += res.Usage.InputTokens
 	s.usage.OutputTokens += res.Usage.OutputTokens
 	s.usage.TotalTokens += res.Usage.TotalTokens
+	s.usage.RequestBytes += res.Usage.RequestBytes
+	s.usage.ResponseBytes += res.Usage.ResponseBytes
 	if res.Text != "" {
 		s.lastResp = res.Text
 		s.say(res.Text)
@@ -600,6 +688,15 @@ type tuiApprover struct {
 // Approve implements core.Approver. In raw mode it reads one key; in line
 // mode it asks for a one-letter answer on stdin.
 func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core.ApprovalDecision, error) {
+	if a.session.approvalCh != nil {
+		resp := make(chan core.ApprovalDecision, 1)
+		a.session.approvalCh <- approvalCall{req: req, resp: resp}
+		d, ok := <-resp
+		if !ok {
+			return core.ApprovalDeny, nil
+		}
+		return d, nil
+	}
 	prompt := fmt.Sprintf("[approval] %s %q — [o]nce [s]ession [p]roject [g]lobal [d]eny: ", req.Tool, req.Resource)
 	fmt.Fprint(a.session.out, prompt)
 	var answer string
@@ -674,6 +771,13 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
 	s.rawReader = bufio.NewReader(in)
+	s.approvalCh = make(chan approvalCall, 1)
+	s.execDone = make(chan execOutcome, 1)
+	defer func() {
+		if s.execCancel != nil {
+			s.execCancel()
+		}
+	}()
 	// Startup line: version/build metadata only (already not kept in the fixed
 	// footer). Working directory, model, mode, theme and redaction live in the
 	// bottom footer and are not duplicated here.
@@ -688,18 +792,32 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 		case <-resizeCh:
 			s.renderRaw(out, s.editBuffer)
 			continue
+		case call := <-s.approvalCh:
+			s.pendingApproval = &call
+			s.renderRaw(out, s.editBuffer)
+			continue
+		case done := <-s.execDone:
+			s.finishExec(ctx, done)
+			if !s.exited {
+				s.renderRaw(out, s.editBuffer)
+			}
+			continue
 		default:
 		}
-		b, ok, err := readInputByte(s.rawReader, in.Fd(), 150*time.Millisecond)
+		b, ok, err := readInputByte(s.rawReader, in.Fd(), 100*time.Millisecond)
 		if err != nil {
 			return nil
 		}
 		if !ok {
-			select {
-			case <-resizeCh:
+			if s.busy || s.pendingApproval != nil {
+				s.spinner++
 				s.renderRaw(out, s.editBuffer)
-			default:
 			}
+			continue
+		}
+		if s.pendingApproval != nil {
+			s.handleApprovalKey(b)
+			s.renderRaw(out, s.editBuffer)
 			continue
 		}
 		s.handleRawKey(ctx, b, in.Fd(), out)
@@ -727,6 +845,26 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// Startup info (version/build) goes to the transcript once; the fixed
 	// bottom area holds service state only. The editor grows with multiline
 	// input (up to a safe limit); the transcript shrinks accordingly.
+	if s.picker != "" {
+		label := "model> "
+		if len(s.pickerItems) > 0 {
+			idx := s.pickerIdx
+			if idx < 0 {
+				idx = 0
+			}
+			if idx >= len(s.pickerItems) {
+				idx = len(s.pickerItems) - 1
+			}
+			label += fmt.Sprintf("%d/%d %s", idx+1, len(s.pickerItems), s.pickerItems[idx])
+		}
+		input = []rune(label)
+		s.cursor = len(input)
+	}
+	if s.pendingApproval != nil {
+		label := fmt.Sprintf("approval: %s %q  [o]nce [s]ession [p]roject [g]lobal [d]eny", s.pendingApproval.req.Tool, s.pendingApproval.req.Resource)
+		input = []rune(label)
+		s.cursor = len(input)
+	}
 	inputRunes := []rune(string(input))
 	cur := s.cursor
 	if cur < 0 {
@@ -769,7 +907,17 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if winStart < 0 {
 		winStart = 0
 	}
-	visible := rows - (1 + editorHeight + 2) // separator + editor + 2 footer lines
+	statusLine := ""
+	if s.busy {
+		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
+		statusLine = fmt.Sprintf("%s working %.1fs  sent:~%dB  recv:%dB  tok:%d/%d  [Esc abort]",
+			frames[s.spinner%len(frames)], time.Since(s.busyStart).Seconds(), s.busySent, s.usage.ResponseBytes, s.usage.InputTokens, s.usage.OutputTokens)
+	}
+	extra := 0
+	if statusLine != "" {
+		extra = 1
+	}
+	visible := rows - (1 + editorHeight + 2 + extra)
 	if visible < 1 {
 		visible = 1
 	}
@@ -824,6 +972,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		line := Paint(prefix, s.theme.Prompt, s.colors) + Paint(text, s.theme.Text, s.colors)
 		b.WriteString(line + "\r\n")
 	}
+	if statusLine != "" {
+		if len([]rune(statusLine)) > cols {
+			statusLine = string([]rune(statusLine)[:cols])
+		}
+		b.WriteString(Paint(statusLine, s.theme.Accent, s.colors) + "\r\n")
+	}
 	cursorCol := 3
 	curLineStart := 0
 	for i := 0; i < cur; i++ {
@@ -846,8 +1000,18 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		sanitize(s.opts.WorkDir), displayOr(s.gitBranch(), "-"), s.modelRef, s.mode, s.thinking)
 	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:%s  rules:%d  mouse:%s  theme:%s",
 		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, costText, s.ruleCount(), enabledWord(s.mouse), s.themeName)
+	if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
+		footer2 += fmt.Sprintf("  bytes:%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes)
+	}
 	if s.scroll > 0 {
 		footer2 += fmt.Sprintf("  scroll:+%d", s.scroll)
+	}
+	if s.picker != "" {
+		footer2 = "Up/Down select, Enter confirm, Esc cancel"
+	} else if s.pendingApproval != nil {
+		footer2 = "o=once s=session p=project g=global d=deny"
+	} else if s.busy {
+		footer2 = "working...  (type to edit, Enter queues, Esc aborts)"
 	}
 	if len([]rune(footer1)) > cols {
 		footer1 = string([]rune(footer1)[:cols])
