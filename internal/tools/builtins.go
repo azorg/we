@@ -1,0 +1,475 @@
+// File: "builtins.go"
+
+package tools
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strings"
+	"time"
+)
+
+const (
+	maxReadBytes   = 256 * 1024
+	maxOutputBytes = 64 * 1024
+	maxSearchLines = 200
+	maxWalkFiles   = 5000
+)
+
+// NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls.
+func NewBuiltins() *Registry {
+	r := NewRegistry()
+	r.Register(Tool{
+		Name:        "read",
+		Description: "Read a text file from the working directory. Paths are relative to the working directory.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"path":   map[string]any{"type": "string", "description": "File path relative to cwd."},
+				"offset": map[string]any{"type": "integer", "description": "Optional 1-based first line."},
+				"limit":  map[string]any{"type": "integer", "description": "Optional maximum number of lines."},
+			},
+			"required": []any{"path"},
+		},
+		Handler: handleRead,
+	})
+	r.Register(Tool{
+		Name:        "write",
+		Description: "Write a file (create parent directories and overwrite existing content).",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"path":    map[string]any{"type": "string", "description": "File path relative to cwd."},
+				"content": map[string]any{"type": "string", "description": "File content."},
+			},
+			"required": []any{"path", "content"},
+		},
+		Handler: handleWrite,
+	})
+	r.Register(Tool{
+		Name:        "edit",
+		Description: "Replace an exact text fragment in a file. Fails if the old text is missing or ambiguous.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"path":        map[string]any{"type": "string", "description": "File path relative to cwd."},
+				"old":         map[string]any{"type": "string", "description": "Exact text to replace."},
+				"new":         map[string]any{"type": "string", "description": "Replacement text."},
+				"replace_all": map[string]any{"type": "boolean", "description": "Replace all occurrences."},
+			},
+			"required": []any{"path", "old", "new"},
+		},
+		Handler: handleEdit,
+	})
+	r.Register(Tool{
+		Name:        "bash",
+		Description: "Run a shell command in the working directory and return combined stdout/stderr and exit code.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"command":    map[string]any{"type": "string", "description": "Shell command to run."},
+				"timeout_ms": map[string]any{"type": "integer", "description": "Timeout in milliseconds (default 30000)."},
+			},
+			"required": []any{"command"},
+		},
+		Handler: handleBash,
+	})
+	r.Register(Tool{
+		Name:        "grep",
+		Description: "Search file contents with a regular expression from the working directory.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"pattern": map[string]any{"type": "string", "description": "Go regular expression."},
+				"path":    map[string]any{"type": "string", "description": "Optional subdirectory or file."},
+			},
+			"required": []any{"pattern"},
+		},
+		Handler: handleGrep,
+	})
+	r.Register(Tool{
+		Name:        "find",
+		Description: "Find file paths under the working directory matching a substring or glob pattern.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"pattern": map[string]any{"type": "string", "description": "Substring or glob matched against relative path."},
+				"path":    map[string]any{"type": "string", "description": "Optional subdirectory."},
+			},
+			"required": []any{"pattern"},
+		},
+		Handler: handleFind,
+	})
+	r.Register(Tool{
+		Name:        "ls",
+		Description: "List directory entries under the working directory.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"path": map[string]any{"type": "string", "description": "Optional directory path relative to cwd."},
+			},
+		},
+		Handler: handleLS,
+	})
+	return r
+}
+
+// resolvePath resolves a path relative to workDir and keeps it inside workDir.
+func resolvePath(workDir, path string) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		return "", errors.New("path is required")
+	}
+	if workDir == "" {
+		workDir = "."
+	}
+	absWork, err := filepath.Abs(workDir)
+	if err != nil {
+		return "", err
+	}
+	clean := filepath.Clean(path)
+	target := clean
+	if !filepath.IsAbs(clean) {
+		target = filepath.Join(absWork, clean)
+	}
+	absTarget, err := filepath.Abs(target)
+	if err != nil {
+		return "", err
+	}
+	rel, err := filepath.Rel(absWork, absTarget)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", fmt.Errorf("path escapes working directory: %s", path)
+	}
+	return absTarget, nil
+}
+
+type readInput struct {
+	Path   string `json:"path"`
+	Offset int    `json:"offset"`
+	Limit  int    `json:"limit"`
+}
+
+func handleRead(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+	var in readInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
+	}
+	path, err := resolvePath(workDir, in.Path)
+	if err != nil {
+		return Result{Output: err.Error(), IsError: true}, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Result{Output: fmt.Sprintf("read %s: %v", in.Path, err), IsError: true}, nil
+	}
+	text := string(data)
+	if len(data) > maxReadBytes {
+		text = string(data[:maxReadBytes]) + "\n...[truncated]"
+	}
+	if in.Offset > 1 || in.Limit > 0 {
+		lines := strings.Split(text, "\n")
+		start := in.Offset - 1
+		if start < 0 {
+			start = 0
+		}
+		if start > len(lines) {
+			start = len(lines)
+		}
+		end := len(lines)
+		if in.Limit > 0 && start+in.Limit < end {
+			end = start + in.Limit
+		}
+		text = strings.Join(lines[start:end], "\n")
+	}
+	return Result{Output: text}, nil
+}
+
+type writeInput struct {
+	Path    string `json:"path"`
+	Content string `json:"content"`
+}
+
+func handleWrite(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+	var in writeInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
+	}
+	path, err := resolvePath(workDir, in.Path)
+	if err != nil {
+		return Result{Output: err.Error(), IsError: true}, nil
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return Result{Output: fmt.Sprintf("mkdir %s: %v", in.Path, err), IsError: true}, nil
+	}
+	if err := os.WriteFile(path, []byte(in.Content), 0o644); err != nil {
+		return Result{Output: fmt.Sprintf("write %s: %v", in.Path, err), IsError: true}, nil
+	}
+	return Result{Output: fmt.Sprintf("wrote %d bytes to %s", len(in.Content), in.Path)}, nil
+}
+
+type editInput struct {
+	Path       string `json:"path"`
+	Old        string `json:"old"`
+	New        string `json:"new"`
+	ReplaceAll bool   `json:"replace_all"`
+}
+
+func handleEdit(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+	var in editInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
+	}
+	if in.Old == "" {
+		return Result{Output: "old text is empty", IsError: true}, nil
+	}
+	path, err := resolvePath(workDir, in.Path)
+	if err != nil {
+		return Result{Output: err.Error(), IsError: true}, nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return Result{Output: fmt.Sprintf("read %s: %v", in.Path, err), IsError: true}, nil
+	}
+	text := string(data)
+	count := strings.Count(text, in.Old)
+	if count == 0 {
+		return Result{Output: fmt.Sprintf("edit %s: old text not found", in.Path), IsError: true}, nil
+	}
+	if count > 1 && !in.ReplaceAll {
+		return Result{Output: fmt.Sprintf("edit %s: old text occurs %d times (use replace_all)", in.Path, count), IsError: true}, nil
+	}
+	if in.ReplaceAll {
+		text = strings.ReplaceAll(text, in.Old, in.New)
+	} else {
+		text = strings.Replace(text, in.Old, in.New, 1)
+	}
+	info, _ := os.Stat(path)
+	perm := os.FileMode(0o644)
+	if info != nil {
+		perm = info.Mode().Perm()
+	}
+	if err := os.WriteFile(path, []byte(text), perm); err != nil {
+		return Result{Output: fmt.Sprintf("write %s: %v", in.Path, err), IsError: true}, nil
+	}
+	return Result{Output: fmt.Sprintf("edited %s (%d replacement(s))", in.Path, count)}, nil
+}
+
+type bashInput struct {
+	Command   string `json:"command"`
+	TimeoutMS int    `json:"timeout_ms"`
+}
+
+func handleBash(ctx context.Context, workDir string, raw json.RawMessage) (Result, error) {
+	var in bashInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
+	}
+	if strings.TrimSpace(in.Command) == "" {
+		return Result{Output: "command is required", IsError: true}, nil
+	}
+	timeout := 30 * time.Second
+	if in.TimeoutMS > 0 {
+		timeout = time.Duration(in.TimeoutMS) * time.Millisecond
+		if timeout > 10*time.Minute {
+			timeout = 10 * time.Minute
+		}
+	}
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	cmd := exec.CommandContext(runCtx, "bash", "-lc", in.Command)
+	cmd.Dir = workDir
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	output := truncateOutput(buf.String())
+	if runCtx.Err() == context.DeadlineExceeded {
+		return Result{Output: fmt.Sprintf("command timed out after %s\n%s", timeout, output), IsError: true}, nil
+	}
+	if err != nil {
+		code := -1
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			code = ee.ExitCode()
+		}
+		return Result{Output: fmt.Sprintf("exit code %d\n%s", code, output), IsError: true}, nil
+	}
+	return Result{Output: output}, nil
+}
+
+type grepInput struct {
+	Pattern string `json:"pattern"`
+	Path    string `json:"path"`
+}
+
+func handleGrep(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+	var in grepInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
+	}
+	re, err := regexp.Compile(in.Pattern)
+	if err != nil {
+		return Result{Output: "invalid regexp: " + err.Error(), IsError: true}, nil
+	}
+	root := workDir
+	if in.Path != "" {
+		p, err := resolvePath(workDir, in.Path)
+		if err != nil {
+			return Result{Output: err.Error(), IsError: true}, nil
+		}
+		root = p
+	}
+	var out []string
+	walkFiles(root, func(path string) bool {
+		data, err := os.ReadFile(path)
+		if err != nil || bytes.IndexByte(data, 0) >= 0 {
+			return true
+		}
+		rel, _ := filepath.Rel(workDir, path)
+		for i, line := range strings.Split(string(data), "\n") {
+			if re.MatchString(line) {
+				out = append(out, fmt.Sprintf("%s:%d:%s", rel, i+1, line))
+				if len(out) >= maxSearchLines {
+					return false
+				}
+			}
+		}
+		return true
+	})
+	if len(out) == 0 {
+		return Result{Output: "no matches"}, nil
+	}
+	return Result{Output: strings.Join(out, "\n")}, nil
+}
+
+type findInput struct {
+	Pattern string `json:"pattern"`
+	Path    string `json:"path"`
+}
+
+func handleFind(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+	var in findInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
+	}
+	if in.Pattern == "" {
+		return Result{Output: "pattern is required", IsError: true}, nil
+	}
+	root := workDir
+	if in.Path != "" {
+		p, err := resolvePath(workDir, in.Path)
+		if err != nil {
+			return Result{Output: err.Error(), IsError: true}, nil
+		}
+		root = p
+	}
+	var out []string
+	walkPaths(root, func(path string) {
+		rel, _ := filepath.Rel(workDir, path)
+		if strings.Contains(rel, in.Pattern) {
+			out = append(out, rel)
+		} else if ok, _ := filepath.Match(in.Pattern, filepath.Base(path)); ok {
+			out = append(out, rel)
+		}
+		if len(out) >= maxSearchLines {
+			return
+		}
+	})
+	if len(out) == 0 {
+		return Result{Output: "no matches"}, nil
+	}
+	return Result{Output: strings.Join(out, "\n")}, nil
+}
+
+type lsInput struct {
+	Path string `json:"path"`
+}
+
+func handleLS(_ context.Context, workDir string, raw json.RawMessage) (Result, error) {
+	var in lsInput
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
+	}
+	path, err := resolvePath(workDir, defaultPath(in.Path, "."))
+	if err != nil {
+		return Result{Output: err.Error(), IsError: true}, nil
+	}
+	entries, err := os.ReadDir(path)
+	if err != nil {
+		return Result{Output: fmt.Sprintf("ls %s: %v", path, err), IsError: true}, nil
+	}
+	names := make([]string, 0, len(entries))
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() {
+			name += "/"
+		}
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	if len(names) == 0 {
+		return Result{Output: "(empty directory)"}, nil
+	}
+	return Result{Output: strings.Join(names, "\n")}, nil
+}
+
+func defaultPath(value, fallback string) string {
+	if strings.TrimSpace(value) == "" {
+		return fallback
+	}
+	return value
+}
+
+func truncateOutput(s string) string {
+	if len(s) > maxOutputBytes {
+		return s[:maxOutputBytes] + "\n...[truncated]"
+	}
+	return s
+}
+
+func shouldSkipDir(name string) bool {
+	switch name {
+	case ".git", "node_modules", "bin", "dist", "vendor", ".cache":
+		return true
+	default:
+		return false
+	}
+}
+
+func walkFiles(root string, visit func(path string) bool) {
+	walkPaths(root, func(path string) {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			visit(path)
+		}
+	})
+}
+
+func walkPaths(root string, visit func(path string)) {
+	visited := 0
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() && shouldSkipDir(d.Name()) {
+			return filepath.SkipDir
+		}
+		visited++
+		if visited > maxWalkFiles {
+			return fs.SkipAll
+		}
+		if path != root {
+			visit(path)
+		}
+		return nil
+	})
+}
+
+// EOF: "builtins.go"

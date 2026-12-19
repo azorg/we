@@ -71,16 +71,37 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
     Send sends one user prompt to the provider.
 
 type ContentBlock struct {
-	// Type is "text", "thinking", or another provider block type.
+	// Type is "text", "thinking", "tool_use", or "tool_result".
 	Type string `json:"type"`
 
-	// Text is the visible assistant text for text blocks.
+	// Text is visible assistant text for text blocks.
 	Text string `json:"text,omitempty"`
 
-	// Thinking is the reasoning text for thinking blocks.
+	// Thinking is reasoning text for thinking blocks.
 	Thinking string `json:"thinking,omitempty"`
+
+	// Signature preserves provider thinking signatures.
+	Signature string `json:"signature,omitempty"`
+
+	// ID is a tool_use block identifier.
+	ID string `json:"id,omitempty"`
+
+	// Name is a tool name for tool_use blocks.
+	Name string `json:"name,omitempty"`
+
+	// Input is raw JSON input for tool_use blocks.
+	Input json.RawMessage `json:"input,omitempty"`
+
+	// ToolUseID links a tool_result to a tool_use block.
+	ToolUseID string `json:"tool_use_id,omitempty"`
+
+	// Content is text output for tool_result blocks.
+	Content string `json:"content,omitempty"`
+
+	// IsError marks a failed tool_result.
+	IsError bool `json:"is_error,omitempty"`
 }
-    ContentBlock is one block in an assistant response.
+    ContentBlock is one block in assistant/tool content.
 
 type HTTPError struct {
 	// StatusCode is the HTTP status code.
@@ -98,8 +119,8 @@ type Message struct {
 	// Role is "user" or "assistant".
 	Role string `json:"role"`
 
-	// Content is the text content of the message.
-	Content string `json:"content"`
+	// Content is either a string or a list of content blocks.
+	Content any `json:"content"`
 }
     Message is one chat message in an Anthropic Messages request.
 
@@ -116,8 +137,14 @@ type Request struct {
 	// MaxTokens limits the generated response length.
 	MaxTokens int `json:"max_tokens"`
 
+	// System is the optional system prompt.
+	System string `json:"system,omitempty"`
+
 	// Messages is the conversation transcript.
 	Messages []Message `json:"messages"`
+
+	// Tools are tool definitions exposed to the model.
+	Tools []Tool `json:"tools,omitempty"`
 }
     Request is a provider-neutral Messages request.
 
@@ -147,4 +174,16 @@ type Response struct {
 
 func (r *Response) Text() string
     Text returns all visible text blocks joined with newlines.
+
+type Tool struct {
+	// Name is the tool name.
+	Name string `json:"name"`
+
+	// Description explains what the tool does.
+	Description string `json:"description,omitempty"`
+
+	// InputSchema is a JSON Schema for tool arguments.
+	InputSchema map[string]any `json:"input_schema"`
+}
+    Tool describes a tool exposed to the model (Anthropic schema).
 

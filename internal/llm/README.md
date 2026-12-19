@@ -33,6 +33,7 @@ selection and should not include API keys in error messages or logs.
 - [type Request](#Request)
 - [type Response](#Response)
   - [func (*Response) Text](#Response.Text)
+- [type Tool](#Tool)
 
 <a name="constants"></a>
 ## Constants
@@ -132,20 +133,41 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
 ```
 
 <a name="ContentBlock"></a>
-## type [ContentBlock](<interface.go#L32-L41>)
+## type [ContentBlock](<interface.go#L47-L77>)
 
-ContentBlock is one block in an assistant response.
+ContentBlock is one block in assistant/tool content.
 
 ```go
 type ContentBlock struct {
-	// Type is "text", "thinking", or another provider block type.
+	// Type is "text", "thinking", "tool_use", or "tool_result".
 	Type string `json:"type"`
 
-	// Text is the visible assistant text for text blocks.
+	// Text is visible assistant text for text blocks.
 	Text string `json:"text,omitempty"`
 
-	// Thinking is the reasoning text for thinking blocks.
+	// Thinking is reasoning text for thinking blocks.
 	Thinking string `json:"thinking,omitempty"`
+
+	// Signature preserves provider thinking signatures.
+	Signature string `json:"signature,omitempty"`
+
+	// ID is a tool_use block identifier.
+	ID string `json:"id,omitempty"`
+
+	// Name is a tool name for tool_use blocks.
+	Name string `json:"name,omitempty"`
+
+	// Input is raw JSON input for tool_use blocks.
+	Input json.RawMessage `json:"input,omitempty"`
+
+	// ToolUseID links a tool_result to a tool_use block.
+	ToolUseID string `json:"tool_use_id,omitempty"`
+
+	// Content is text output for tool_result blocks.
+	Content string `json:"content,omitempty"`
+
+	// IsError marks a failed tool_result.
+	IsError bool `json:"is_error,omitempty"`
 }
 ```
 
@@ -174,7 +196,7 @@ func (e *HTTPError) Error() string
 ```
 
 <a name="Message"></a>
-## type [Message](<interface.go#L23-L29>)
+## type [Message](<interface.go#L26-L32>)
 
 Message is one chat message in an Anthropic Messages request.
 
@@ -183,13 +205,13 @@ type Message struct {
 	// Role is "user" or "assistant".
 	Role string `json:"role"`
 
-	// Content is the text content of the message.
-	Content string `json:"content"`
+	// Content is either a string or a list of content blocks.
+	Content any `json:"content"`
 }
 ```
 
 <a name="Provider"></a>
-## type [Provider](<interface.go#L98-L101>)
+## type [Provider](<interface.go#L140-L143>)
 
 Provider is the chat completion component contract.
 
@@ -201,7 +223,7 @@ type Provider interface {
 ```
 
 <a name="Request"></a>
-## type [Request](<interface.go#L44-L53>)
+## type [Request](<interface.go#L80-L95>)
 
 Request is a provider-neutral Messages request.
 
@@ -213,13 +235,19 @@ type Request struct {
 	// MaxTokens limits the generated response length.
 	MaxTokens int `json:"max_tokens"`
 
+	// System is the optional system prompt.
+	System string `json:"system,omitempty"`
+
 	// Messages is the conversation transcript.
 	Messages []Message `json:"messages"`
+
+	// Tools are tool definitions exposed to the model.
+	Tools []Tool `json:"tools,omitempty"`
 }
 ```
 
 <a name="Response"></a>
-## type [Response](<interface.go#L56-L77>)
+## type [Response](<interface.go#L98-L119>)
 
 Response is a provider-neutral Messages response.
 
@@ -249,11 +277,29 @@ type Response struct {
 ```
 
 <a name="Response.Text"></a>
-### func (*Response) [Text](<interface.go#L80-L95>)
+### func (*Response) [Text](<interface.go#L122-L137>)
 
 Text returns all visible text blocks joined with newlines.
 
 ```go
 func (r *Response) Text() string
+```
+
+<a name="Tool"></a>
+## type [Tool](<interface.go#L35-L44>)
+
+Tool describes a tool exposed to the model (Anthropic schema).
+
+```go
+type Tool struct {
+	// Name is the tool name.
+	Name string `json:"name"`
+
+	// Description explains what the tool does.
+	Description string `json:"description,omitempty"`
+
+	// InputSchema is a JSON Schema for tool arguments.
+	InputSchema map[string]any `json:"input_schema"`
+}
 ```
 

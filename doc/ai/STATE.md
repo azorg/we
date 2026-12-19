@@ -72,6 +72,11 @@
 - `make build` → `bin/we` (~6.4M); `make check` PASS; README пакетов
   обновлены (`make readme`).
 
+- Агентный цикл: `internal/tools` (read/write/edit/bash/grep/find/ls) +
+  `internal/core` (tool_use/tool_result, permissions, AGENTS.md-контекст);
+  `we run/-p` работает как tool-using агент; live smoke opencode.ai:
+  «привет» и сценарий read note.txt → write result.txt — PASS.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

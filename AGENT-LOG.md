@@ -4,6 +4,20 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Агентный цикл и инструменты для self-hosting: `internal/tools` (read,
+  write, edit, bash, grep, find, ls; JSON Schema; защита выхода из workdir;
+  лимиты вывода/таймауты), `internal/core` (цикл LLM↔инструменты,
+  tool_use/tool_result, permissions ask/accept-edits/full-access,
+  контекст AGENTS.md/CLAUDE.md, лимит шагов), `internal/cmd/run` переведён
+  на цикл (`--auto`/`--permission-mode`, `--max-steps`, `--max-tokens`).
+- Живые smoke на opencode.ai (`deepseek-v4.1-flash`): `we run --auto
+  "привет"` — ответ получен; в temp-каталоге `read note.txt` → `write
+  result.txt` — файл создан с содержимым `hello-from-note`. Тесты:
+  `internal/tools`, `internal/core`, `internal/llm`, `internal/cmd` PASS
+  (`-race` PASS), `make check` PASS. Коммит в `develop` (D-10), push D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Первый рабочий вертикальный срез LLM: `internal/llm` (Anthropic
   Messages-совместимый клиент OpenCode Go: `x-api-key`, `x-opencode-session`,
   `anthropic-version`, разбор `text`/`thinking`, ошибки без секретов,
