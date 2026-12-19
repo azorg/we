@@ -6,8 +6,9 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
 # Тестирование TUI `we` (tmux + pi parity)
 
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
-`REQ-TUI-004..009`, `REQ-TEST-006/009`, `AC-TUI-01/02`, `SPEC-G` §1/§3.
-Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`.
+`REQ-TUI-004..010`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
+Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
+(`UI-001..UI-015`).
 
 ## Когда использовать
 
@@ -22,8 +23,9 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
    (ID `UI-NNN`) и в SPEC (`SPEC-T`/`SPEC-G`/`SPEC-Q`). Новый элемент
    поведения = новый ID чека (ID не переиспользуются и не удаляются).
 2. **Дефект → новый чек + регресс.** Воспроизведи в tmux 80x24, заведи
-   `doc/ai/bugs/NNNN.<тема>.md` (пакеты, воспроизведение, первопричина,
-   исправление, регресс, остаток), добавь/обнови чек `UI-NNN` и
+   `doc/ai/bugs/NNNN.<тема>.md` (обязательны «Пакеты», «Происхождение»,
+   «Воспроизведение», «Первопричина», «Исправление», «Регресс»,
+   «Влияние и риск», «Остаток»), добавь/обнови чек `UI-NNN` и
    автоматическую проверку. Регресс должен падать ДО и проходить ПОСЛЕ.
 3. **Прогон харнесса.** `make tui-tmux-check` (или
    `python3 scripts/tui-tmux-test.py --bin bin/we --compare-pi --out build/tui-tmux`).
@@ -31,7 +33,8 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
    ждёт состояние (поллинг, без `sleep`-эвристик), снимает plain/ANSI и
    координаты курсора `#{cursor_x} #{cursor_y}`.
 4. **Сравнение с pi.** pi запускается в изолированном
-   `HOME`/`PI_CODING_AGENT_DIR` (`PI_OFFLINE=1`, 80x24). Сверяй:
+   `HOME`/`PI_CODING_AGENT_DIR` (`PI_OFFLINE=1`, 80x24); при отсутствии
+   `pi` — SKIP с причиной. Сверяй:
    геометрию (две линейки вокруг редактора, 2 строки футера, позиция
    курсора), живое автодополнение и Tab-принятие (с пробелом), мягкий
    перенос редактора, поведение PageUp/PageDown и полосу прокрутки
@@ -66,15 +69,17 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
 - **Скроллбар:** при переполнении транскрипта справа видны `│` (трек) и
   `┃` (бегунок); PageUp/PageDown/колесо двигают бегунок и содержимое;
   при помещающемся тексте полосы нет; после resize пересчитывается.
-- **ANSI/темы:** `capture-pane -p -e` содержит SGR-последовательности;
-  цвета не мешают читаемости; `NO_COLOR=1`/plain остаётся чистым; тема
-  `pi` даёт фоновые акценты (`48;5;...`) и читаемый контраст.
+- **ANSI/темы:** `capture-pane -p -e` содержит SGR-последовательности
+  (`UI-010`); цвета не мешают читаемости; `NO_COLOR=1`/plain остаётся
+  чистым; тема `pi` даёт фоновые акценты (`48;5;...`) и читаемый
+  контраст (`UI-012`).
 - **Футер `dir:`:** внутри `$HOME` — `~`/`~/...`, вне дома — полный
   абсолютный путь (`UI-011`).
 - **Regular/undo/stream:** `--tui-mode regular` без alternate screen;
-  Ctrl+Z откатывает ввод и курсор; медленный mock SSE показывает частичный
-  текст/`working` и принимает steering-очередь (`UI-013..UI-015`);
-  golden-кадры — `go test ./internal/tui -run TestGoldenFrames`.
+  Ctrl+Z/`Ctrl+-` откатывает ввод и курсор, `Ctrl+Shift+Z` — redo
+  (`UI-014`); медленный mock SSE показывает частичный текст/`working` и
+  принимает steering-очередь (`UI-015`); golden-кадры —
+  `go test ./internal/tui -run TestGoldenFrames`.
 - **Resize:** 80x24 → 100x30 → 80x24; линейки/футер/курсор/скроллбар
   пересчитываются, старых артефактов нет.
 
@@ -95,8 +100,10 @@ make build
 make tui-tmux-check          # tmux 80x24 + pi comparison (если pi есть)
 python3 scripts/tui-tmux-test.py --list-checks
 python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux
+go test ./internal/tui -run TestGoldenFrames
 ```
 
-Артефакты: `build/tui-tmux/` (в git не входит), протоколы: `doc/ai/qa/`.
-Связанные: `scripts/tui-pty-test.py`, `internal/tui/tui_test.go`,
-`doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/quality/TUI-*`.
+Артефакты: `build/tui-tmux/` (в git не входит), протоколы: `doc/ai/qa/`
+(`tui-pi-parity.md`, `TUI-CHECKS.tsv`). Связанные:
+`scripts/tui-pty-test.py`, `internal/tui/tui_test.go`,
+`doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/quality/DECISIONS.md`.
