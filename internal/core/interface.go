@@ -187,6 +187,9 @@ type Options struct {
 	// Model is the provider model identifier.
 	Model string
 
+	// Thinking is the normalized thinking level (off..max) sent to providers.
+	Thinking string
+
 	// MaxTokens limits each model response.
 	MaxTokens int
 

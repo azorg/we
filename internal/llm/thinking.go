@@ -1,0 +1,111 @@
+// File: "thinking.go"
+
+package llm
+
+import "strings"
+
+// NormalizeThinking maps a thinking level (off/minimal/low/medium/high/xhigh/max)
+// to its canonical lowercase form; unknown/empty returns "".
+func NormalizeThinking(level string) string {
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "off":
+		return "off"
+	case "minimal":
+		return "minimal"
+	case "low":
+		return "low"
+	case "medium":
+		return "medium"
+	case "high":
+		return "high"
+	case "xhigh":
+		return "xhigh"
+	case "max":
+		return "max"
+	default:
+		return ""
+	}
+}
+
+// ThinkingBudget returns the provider thinking budget for a level (0 = off).
+func ThinkingBudget(level string) int {
+	switch NormalizeThinking(level) {
+	case "minimal":
+		return 1024
+	case "low":
+		return 2048
+	case "medium":
+		return 4096
+	case "high":
+		return 8192
+	case "xhigh":
+		return 16384
+	case "max":
+		return 32768
+	default:
+		return 0
+	}
+}
+
+func anthropicThinking(level string, maxTokens int) map[string]any {
+	budget := ThinkingBudget(level)
+	if budget <= 0 {
+		return nil
+	}
+	if maxTokens > 1024 {
+		if max := maxTokens - 1024; budget > max {
+			budget = max
+		}
+	} else {
+		return nil
+	}
+	if budget < 1024 {
+		budget = 1024
+	}
+	return map[string]any{"type": "enabled", "budget_tokens": budget}
+}
+
+func openAIReasoningEffort(level string) string {
+	switch NormalizeThinking(level) {
+	case "minimal":
+		return "minimal"
+	case "low":
+		return "low"
+	case "medium":
+		return "medium"
+	case "high", "xhigh", "max":
+		return "high"
+	default:
+		return ""
+	}
+}
+
+func googleThinkingBudget(level string, maxTokens int) int {
+	budget := ThinkingBudget(level)
+	if budget <= 0 {
+		return 0
+	}
+	if maxTokens > 512 {
+		if max := maxTokens / 2; budget > max {
+			budget = max
+		}
+	}
+	return budget
+}
+
+func ollamaThink(level string) any {
+	switch NormalizeThinking(level) {
+	case "off", "":
+		return nil
+	case "minimal", "low":
+		return "low"
+	case "medium":
+		return "medium"
+	case "high", "xhigh", "max":
+		return "high"
+	default:
+		return nil
+	}
+}
+
+// EOF: "thinking.go"

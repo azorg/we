@@ -137,6 +137,8 @@ redaction:
 построчный ввод/prompt); Ctrl+Z отменяет правку редактора, Ctrl+Shift+Z
 повторяет; Ctrl+Home/End — в начало/конец транскрипта; при прокрутке внизу
 виден индикатор `↓ Jump to latest message · Ctrl+End`.
+`--thinking high` (или суффикс модели `provider/model:high`) включает
+reasoning/thinking payload провайдера; уровни `off|minimal|low|medium|high|xhigh|max`.
 `/model` открывает интерактивный выбор модели (стрелки/vim j/k, Enter, Esc).
 
 Лейаут соответствует pi: транскрипт с отступом и переносом по словам,

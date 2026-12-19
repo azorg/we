@@ -315,8 +315,10 @@ pi/opencode/codewhale.
   llama.cpp/Ollama/vLLM без токена), Anthropic и др. из `SPEC-D` §6;
   выбор модели по `provider/model[:thinking]`, список/фильтр моделей,
   переопределение `baseUrl`/`apiKey`, стриминг, tool calls, thinking/
-  reasoning-режимы, изображения — по возможностям модели. Проверка:
-  матрица провайдеров + smoke-тесты.
+  reasoning-режимы (payload по `D-39`: Anthropic budget_tokens, OpenAI
+  reasoning_effort, Google thinkingConfig, Ollama think; кламп по
+  max_tokens), изображения — по возможностям модели. Проверка:
+  матрица провайдеров + smoke/unit-тесты `TestThinkingPayload*`.
 - `REQ-LLM-010 (MUST)` Ошибки/лимиты/ретраи/timeout'ы MUST быть явными
   (`SPEC-E`/`SPEC-F`), ошибки провайдера классифицированы, секреты не
   попадают в логи; офлайн/локальный режим работает без сети. Ретраи —

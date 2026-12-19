@@ -96,6 +96,10 @@ type Request struct {
 
 	// Stream requests streaming responses from the provider.
 	Stream bool `json:"stream,omitempty"`
+
+	// Thinking is the normalized thinking level (off..max; provider-specific
+	// payloads are built by adapters and not serialized directly).
+	Thinking string `json:"-"`
 }
 
 // Delta is one incremental streaming update from a provider.

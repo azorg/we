@@ -36,13 +36,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var modelRef, permission, sessionDir, systemPrompt, tuiMode string
+	var modelRef, permission, sessionDir, systemPrompt, tuiMode, thinkingFlag string
 	var appendPrompts stringListFlag
 	var noMCP, noContextFiles, noSession, noTools, noBuiltinTools bool
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen (default) or regular (native scrollback)")
+	fs.StringVar(&thinkingFlag, "thinking", "", "initial thinking level: off, minimal, low, medium, high, xhigh, max")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
 	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
@@ -71,6 +72,10 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if _, err := cfg.Resolve(modelRef); err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	if thinkingFlag != "" && llm.NormalizeThinking(thinkingFlag) == "" {
+		fmt.Fprintf(streams.Stderr, "we tui: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
 		return 2
 	}
 	if tuiMode == "" {
@@ -187,6 +192,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			}(),
 			NoContextFiles: noContext,
 			Pricing:        pricingFromModel(resolved.ModelConfig),
+			Thinking:       resolved.Thinking,
 			OnEvent:        onEvent,
 		}, prompt)
 	}
@@ -205,6 +211,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Redaction:    engine,
 		ModelRef:     modelRef,
 		TuiMode:      tuiMode,
+		Thinking:     llm.NormalizeThinking(thinkingFlag),
 		Mode:         mode,
 		Executor:     executor,
 		SessionStore: store,

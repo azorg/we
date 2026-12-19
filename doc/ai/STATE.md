@@ -290,6 +290,8 @@
 
 - Retry LLM `RetryClient` (план 0045, D-41).
 
+- Thinking payload провайдерам и `--thinking` (план 0046, D-39).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

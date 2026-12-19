@@ -113,7 +113,20 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 	if req.MaxTokens <= 0 {
 		req.MaxTokens = 512
 	}
-	body, err := json.Marshal(req)
+	wire := struct {
+		Model     string         `json:"model"`
+		MaxTokens int            `json:"max_tokens"`
+		System    string         `json:"system,omitempty"`
+		Messages  []Message      `json:"messages"`
+		Tools     []Tool         `json:"tools,omitempty"`
+		Stream    bool           `json:"stream,omitempty"`
+		Thinking  map[string]any `json:"thinking,omitempty"`
+	}{
+		Model: req.Model, MaxTokens: req.MaxTokens, System: req.System,
+		Messages: req.Messages, Tools: req.Tools, Stream: req.Stream,
+		Thinking: anthropicThinking(req.Thinking, req.MaxTokens),
+	}
+	body, err := json.Marshal(wire)
 	if err != nil {
 		return nil, fmt.Errorf("llm: marshal request: %w", err)
 	}
@@ -199,7 +212,20 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		req.MaxTokens = 512
 	}
 	req.Stream = true
-	body, err := json.Marshal(req)
+	reqWire := struct {
+		Model     string         `json:"model"`
+		MaxTokens int            `json:"max_tokens"`
+		System    string         `json:"system,omitempty"`
+		Messages  []Message      `json:"messages"`
+		Tools     []Tool         `json:"tools,omitempty"`
+		Stream    bool           `json:"stream,omitempty"`
+		Thinking  map[string]any `json:"thinking,omitempty"`
+	}{
+		Model: req.Model, MaxTokens: req.MaxTokens, System: req.System,
+		Messages: req.Messages, Tools: req.Tools, Stream: true,
+		Thinking: anthropicThinking(req.Thinking, req.MaxTokens),
+	}
+	body, err := json.Marshal(reqWire)
 	if err != nil {
 		return nil, fmt.Errorf("llm: marshal request: %w", err)
 	}

@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Thinking payload (WE-0050, план 0046, D-39): `--thinking`/суффикс модели
+  → Anthropic budget_tokens (кламп), OpenAI reasoning_effort, Google
+  thinkingConfig, Ollama think; core.Thinking + run/rpc/tui/субагенты;
+  тесты payload/CLI/core; справка/руководства; `make check` PASS; коммит
+  в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Retry LLM (WE-0049, план 0045, D-41): `llm.RetryClient` (2 повтора,
   backoff, 429/502/503/504/сеть, запрет retry после streaming delta,
   context-aware) оборачивает `NewClient`; тесты `TestRetry*`; SPEC

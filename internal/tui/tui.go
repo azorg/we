@@ -152,10 +152,15 @@ func (app) Run(ctx context.Context, opts Options) error {
 		redaction:   opts.Redaction,
 		themeName:   themeName,
 		theme:       theme,
-		thinking:    "off",
-		store:       opts.SessionStore,
-		bindings:    LoadKeybindings(""),
-		mouse:       opts.Config.Mouse,
+		thinking: func() string {
+			if v := strings.TrimSpace(opts.Thinking); v != "" {
+				return v
+			}
+			return "off"
+		}(),
+		store:    opts.SessionStore,
+		bindings: LoadKeybindings(""),
+		mouse:    opts.Config.Mouse,
 	}
 	if opts.SessionStore != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}

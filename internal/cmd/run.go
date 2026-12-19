@@ -39,7 +39,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var provider, model, baseURL, apiKey, mode, permission, systemPrompt string
+	var provider, model, baseURL, apiKey, mode, permission, systemPrompt, thinkingFlag string
 	var appendPrompts stringListFlag
 	var sessionDir, sessionID string
 	var auto, fullAccess, yolo, continueSession, noSession, noMCP, noContextFiles bool
@@ -53,6 +53,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer OPENCODE_API_KEY)")
 	fs.StringVar(&mode, "mode", "text", "output mode: text, json (JSONL events), rpc (JSONL stdin/stdout)")
 	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
+	fs.StringVar(&thinkingFlag, "thinking", "", "thinking level: off, minimal, low, medium, high, xhigh, max")
 	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
@@ -119,6 +120,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if baseURL != "" {
 		resolved.BaseURL = baseURL
+	}
+	thinking := resolved.Thinking
+	if thinkingFlag != "" {
+		norm := llm.NormalizeThinking(thinkingFlag)
+		if norm == "" {
+			fmt.Fprintf(streams.Stderr, "we run: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
+			return 2
+		}
+		thinking = norm
 	}
 	if permission == "" {
 		permission = cfg.PermissionMode
@@ -276,7 +286,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
 			noSession: noSession, noContext: noContext, systemPrompt: systemText,
-			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), history: rpcHistory,
+			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory,
 		}
 		return rs.run()
 	}
@@ -320,6 +330,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Subagents:          subagents,
 		NoContextFiles:     noContext,
 		Pricing:            pricingFromModel(resolved.ModelConfig),
+		Thinking:           thinking,
 		OnEvent:            onEvent,
 	}, prompt)
 	if err != nil {

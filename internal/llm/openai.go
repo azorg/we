@@ -65,11 +65,12 @@ type openAIFunction struct {
 }
 
 type openAIRequest struct {
-	Model     string          `json:"model"`
-	Messages  []openAIMessage `json:"messages"`
-	Tools     []openAITool    `json:"tools,omitempty"`
-	MaxTokens int             `json:"max_tokens,omitempty"`
-	Stream    bool            `json:"stream,omitempty"`
+	Model           string          `json:"model"`
+	Messages        []openAIMessage `json:"messages"`
+	Tools           []openAITool    `json:"tools,omitempty"`
+	MaxTokens       int             `json:"max_tokens,omitempty"`
+	Stream          bool            `json:"stream,omitempty"`
+	ReasoningEffort string          `json:"reasoning_effort,omitempty"`
 }
 
 type openAIResponse struct {
@@ -113,10 +114,11 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 		maxTokens = 512
 	}
 	wire := openAIRequest{
-		Model:     model,
-		MaxTokens: maxTokens,
-		Messages:  convertOpenAIMessages(req.System, req.Messages),
-		Tools:     convertOpenAITools(req.Tools),
+		Model:           model,
+		MaxTokens:       maxTokens,
+		Messages:        convertOpenAIMessages(req.System, req.Messages),
+		Tools:           convertOpenAITools(req.Tools),
+		ReasoningEffort: openAIReasoningEffort(req.Thinking),
 	}
 	body, err := json.Marshal(wire)
 	if err != nil {
@@ -335,11 +337,12 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		maxTokens = 512
 	}
 	wire := openAIRequest{
-		Model:     model,
-		MaxTokens: maxTokens,
-		Messages:  convertOpenAIMessages(req.System, req.Messages),
-		Tools:     convertOpenAITools(req.Tools),
-		Stream:    true,
+		Model:           model,
+		MaxTokens:       maxTokens,
+		Messages:        convertOpenAIMessages(req.System, req.Messages),
+		Tools:           convertOpenAITools(req.Tools),
+		Stream:          true,
+		ReasoningEffort: openAIReasoningEffort(req.Thinking),
 	}
 	body, err := json.Marshal(wire)
 	if err != nil {

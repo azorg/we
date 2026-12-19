@@ -290,6 +290,11 @@ stdio (`command`,`args`,`env`,`cwd`)
   endpoint `https://opencode.ai/inference/go/anthropic`, обязательный
   `x-opencode-session`, ключ `OPENCODE_API_KEY`, модель по умолчанию
   `deepseek-v4.1-flash`).
+- Thinking: суффикс `provider/model[:level]` или `--thinking`/`/thinking`
+  (`off|minimal|low|medium|high|xhigh|max`) маппится адаптерами:
+  Anthropic `thinking.budget_tokens` (1024..32768, кламп по max_tokens−1024),
+  OpenAI `reasoning_effort`, Google `thinkingConfig.thinkingBudget`, Ollama
+  `think`; `off` — поля не отправляются (`D-39`, `REQ-LLM-001`).
 - Стоимость/энергия модели (необязательно): `input-cost`, `output-cost`,
   `cache-read-cost`, `cache-write-cost` (цена/1M токенов), `currency`,
   `power-watts`, `energy-price-kwh`; учитываются в `usage`/футере

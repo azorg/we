@@ -44,6 +44,7 @@ type rpcSession struct {
 	systemPrompt string
 	appendSystem string
 	pricing      core.Pricing
+	thinking     string
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -184,6 +185,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			Subagents:          s.subagents,
 			NoContextFiles:     s.noContext,
 			Pricing:            s.pricing,
+			Thinking:           s.thinking,
 			OnEvent:            onEvent,
 		}, prompt)
 		if err != nil {

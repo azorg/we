@@ -59,7 +59,12 @@ type googleContent struct {
 }
 
 type googleGenerationConfig struct {
-	MaxOutputTokens int `json:"maxOutputTokens,omitempty"`
+	MaxOutputTokens int                   `json:"maxOutputTokens,omitempty"`
+	ThinkingConfig  *googleThinkingConfig `json:"thinkingConfig,omitempty"`
+}
+
+type googleThinkingConfig struct {
+	ThinkingBudget int `json:"thinkingBudget,omitempty"`
 }
 
 type googleFunctionDecl struct {
@@ -120,6 +125,18 @@ func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, er
 	}
 	if req.MaxTokens > 0 {
 		wire.GenerationConfig = &googleGenerationConfig{MaxOutputTokens: req.MaxTokens}
+	}
+	if budget := googleThinkingBudget(req.Thinking, req.MaxTokens); budget > 0 {
+		if wire.GenerationConfig == nil {
+			wire.GenerationConfig = &googleGenerationConfig{}
+		}
+		wire.GenerationConfig.ThinkingConfig = &googleThinkingConfig{ThinkingBudget: budget}
+	}
+	if budget := googleThinkingBudget(req.Thinking, req.MaxTokens); budget > 0 {
+		if wire.GenerationConfig == nil {
+			wire.GenerationConfig = &googleGenerationConfig{}
+		}
+		wire.GenerationConfig.ThinkingConfig = &googleThinkingConfig{ThinkingBudget: budget}
 	}
 	wire.Contents, wire.Tools = convertGoogleRequest(req.Messages, req.Tools)
 	body, err := json.Marshal(wire)
@@ -304,6 +321,18 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	}
 	if req.MaxTokens > 0 {
 		wire.GenerationConfig = &googleGenerationConfig{MaxOutputTokens: req.MaxTokens}
+	}
+	if budget := googleThinkingBudget(req.Thinking, req.MaxTokens); budget > 0 {
+		if wire.GenerationConfig == nil {
+			wire.GenerationConfig = &googleGenerationConfig{}
+		}
+		wire.GenerationConfig.ThinkingConfig = &googleThinkingConfig{ThinkingBudget: budget}
+	}
+	if budget := googleThinkingBudget(req.Thinking, req.MaxTokens); budget > 0 {
+		if wire.GenerationConfig == nil {
+			wire.GenerationConfig = &googleGenerationConfig{}
+		}
+		wire.GenerationConfig.ThinkingConfig = &googleThinkingConfig{ThinkingBudget: budget}
 	}
 	wire.Contents, wire.Tools = convertGoogleRequest(req.Messages, req.Tools)
 	body, err := json.Marshal(wire)

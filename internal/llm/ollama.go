@@ -68,6 +68,7 @@ type ollamaRequest struct {
 	Messages []ollamaMessage `json:"messages"`
 	Stream   bool            `json:"stream"`
 	Tools    []ollamaTool    `json:"tools,omitempty"`
+	Think    any             `json:"think,omitempty"`
 }
 
 type ollamaResponse struct {
@@ -110,6 +111,7 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 		Stream:   false,
 		Messages: convertOllamaMessages(req.System, req.Messages),
 		Tools:    convertOllamaTools(req.Tools),
+		Think:    ollamaThink(req.Thinking),
 	}
 	body, err := json.Marshal(wire)
 	if err != nil {
@@ -282,6 +284,7 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		Stream:   true,
 		Messages: convertOllamaMessages(req.System, req.Messages),
 		Tools:    convertOllamaTools(req.Tools),
+		Think:    ollamaThink(req.Thinking),
 	}
 	body, err := json.Marshal(wire)
 	if err != nil {

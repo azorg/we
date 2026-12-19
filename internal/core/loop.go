@@ -95,6 +95,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			System:    system,
 			Messages:  messages,
 			Tools:     toolDefs,
+			Thinking:  opts.Thinking,
 		})
 		var textDec, thinkDec *redact.StreamDecoder
 		onDelta := func(d llm.Delta) {
