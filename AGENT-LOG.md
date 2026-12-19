@@ -4,6 +4,19 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Первый рабочий вертикальный срез LLM: `internal/llm` (Anthropic
+  Messages-совместимый клиент OpenCode Go: `x-api-key`, `x-opencode-session`,
+  `anthropic-version`, разбор `text`/`thinking`, ошибки без секретов,
+  таймаут/лимит тела), `internal/cmd/run` (`we run` и `-p/--print`,
+  `--provider/--model/-m/--base-url/--api-key/--mode/--max-tokens`), тесты.
+- Живой smoke: `we run --max-tokens 512 "привет"` к
+  `https://opencode.ai/inference/go/anthropic` (модель
+  `deepseek-v4.1-flash`) — ответ получен («Привет! ...»), код 0.
+  `make build` → `bin/we` (6.4M), `make check` PASS. Коммит в `develop`
+  (D-10), push по D-07.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Добавлен первый исполняемый каркас `cmd/we` + `internal/cmd` (подход
   CLI-апплетов `D-14`/ADR-0004): `Main` с `--help/-h`, `--version/-v`,
   апплетами `version`/`help`, кодами 0/1/2, внедряемыми потоками IO;

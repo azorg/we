@@ -1,0 +1,175 @@
+// File: "anthropic.go"
+
+package llm
+
+import (
+	"bytes"
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/azorg/we/version"
+)
+
+const maxErrorBody = 512
+
+// ErrMissingAPIKey is returned when no API key is supplied.
+var ErrMissingAPIKey = errors.New("llm: missing API key")
+
+// ErrEmptyPrompt is returned when a prompt is empty.
+var ErrEmptyPrompt = errors.New("llm: empty prompt")
+
+// HTTPError describes a non-2xx provider response without exposing secrets.
+type HTTPError struct {
+	// StatusCode is the HTTP status code.
+	StatusCode int
+
+	// Body is a truncated, safe excerpt of the provider error body.
+	Body string
+}
+
+// Error implements error.
+func (e *HTTPError) Error() string {
+	if e.Body == "" {
+		return fmt.Sprintf("llm: provider returned HTTP %d", e.StatusCode)
+	}
+	return fmt.Sprintf("llm: provider returned HTTP %d: %s", e.StatusCode, e.Body)
+}
+
+// AnthropicClient calls an Anthropic Messages-compatible endpoint.
+type AnthropicClient struct {
+	// BaseURL is the API base (for OpenCode Go:
+	// https://opencode.ai/inference/go/anthropic).
+	BaseURL string
+
+	// APIKey is the provider API key (sent as x-api-key).
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// SessionID is sent as x-opencode-session for routing.
+	SessionID string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+}
+
+// NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
+func NewOpenCodeGo(apiKey, model string) *AnthropicClient {
+	if model == "" {
+		model = DefaultOpenCodeGoModel
+	}
+	return &AnthropicClient{
+		BaseURL:   DefaultOpenCodeGoBaseURL,
+		APIKey:    apiKey,
+		Model:     model,
+		SessionID: newSessionID(),
+		UserAgent: "we/" + version.BuildInfo(),
+	}
+}
+
+// Send sends one user prompt to the provider.
+func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, error) {
+	if strings.TrimSpace(prompt) == "" {
+		return nil, ErrEmptyPrompt
+	}
+	model := c.Model
+	if model == "" {
+		model = DefaultOpenCodeGoModel
+	}
+	return c.Messages(ctx, Request{
+		Model:     model,
+		MaxTokens: 512,
+		Messages:  []Message{{Role: "user", Content: prompt}},
+	})
+}
+
+// Messages sends a Messages API request and decodes the response.
+func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response, error) {
+	if c.APIKey == "" {
+		return nil, ErrMissingAPIKey
+	}
+	base := strings.TrimRight(c.BaseURL, "/")
+	if base == "" {
+		base = DefaultOpenCodeGoBaseURL
+	}
+	if req.Model == "" {
+		req.Model = DefaultOpenCodeGoModel
+	}
+	if req.MaxTokens <= 0 {
+		req.MaxTokens = 512
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("llm: marshal request: %w", err)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/v1/messages", bytes.NewReader(body))
+	if err != nil {
+		return nil, fmt.Errorf("llm: build request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Accept", "application/json")
+	httpReq.Header.Set("x-api-key", c.APIKey)
+	httpReq.Header.Set("anthropic-version", AnthropicVersion)
+	if c.SessionID != "" {
+		httpReq.Header.Set("x-opencode-session", c.SessionID)
+	}
+	ua := c.UserAgent
+	if ua == "" {
+		ua = "we/" + version.BuildInfo()
+	}
+	httpReq.Header.Set("User-Agent", ua)
+
+	client := c.HTTPClient
+	if client == nil {
+		client = &http.Client{Timeout: 90 * time.Second}
+	}
+	resp, err := client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("llm: request failed: %w", err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	if err != nil {
+		return nil, fmt.Errorf("llm: read response: %w", err)
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	}
+	var out Response
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("llm: decode response: %w", err)
+	}
+	return &out, nil
+}
+
+// newSessionID returns a random 128-bit hex session identifier.
+func newSessionID() string {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "we-session"
+	}
+	return hex.EncodeToString(b[:])
+}
+
+// truncateBody returns a short printable error excerpt.
+func truncateBody(raw []byte) string {
+	s := strings.TrimSpace(string(raw))
+	if len(s) > maxErrorBody {
+		s = s[:maxErrorBody]
+	}
+	return s
+}
+
+// EOF: "anthropic.go"

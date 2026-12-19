@@ -64,6 +64,14 @@
   check-external) — PASS; `plan_check.py` — PASS; IDEA.pdf пересобран.
 
 
+- Первый рабочий вертикальный срез LLM: `internal/llm` (OpenCode Go
+  Anthropic-compatible client: `x-api-key`, `x-opencode-session`, разбор
+  text/thinking, ошибки без секретов) и `internal/cmd/run` (`we run`/`-p`,
+  `--provider/--model/--base-url/--api-key/--max-tokens`); живой smoke
+  opencode.ai (`deepseek-v4.1-flash`, «привет») — ответ получен, код 0.
+- `make build` → `bin/we` (~6.4M); `make check` PASS; README пакетов
+  обновлены (`make readme`).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

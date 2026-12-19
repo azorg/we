@@ -49,6 +49,8 @@ func Main(args []string, streams IO) int {
 	case "-v", "--version":
 		printVersion(streams.Stdout)
 		return 0
+	case "-p", "--print":
+		return runApp{}.Run(context.Background(), streams, rest[1:])
 	}
 
 	if strings.HasPrefix(first, "-") {
@@ -102,6 +104,7 @@ func runHelpApplet(streams IO, args []string) int {
 func builtinApplets() map[string]App {
 	return map[string]App{
 		"version": versionApp{},
+		"run":     runApp{},
 	}
 }
 

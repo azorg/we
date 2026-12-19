@@ -205,6 +205,10 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 - Адаптеры MVP: OpenAI-совместимый (облако/локально: baseUrl, без
   токена/с apiKey, stream, tools, reasoning/thinking по capabilities),
   Anthropic (messages/tool use), при наличии — Google/другие (OPEN).
+  Первый провайдер 0.0.1 — `opencode-go` (Anthropic Messages-совместимый
+  endpoint `https://opencode.ai/inference/go/anthropic`, обязательный
+  `x-opencode-session`, ключ `OPENCODE_API_KEY`, модель по умолчанию
+  `deepseek-v4.1-flash`).
 - Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
   `we models [search]`/`--list-models`; `--provider` ограничивает поиск.
 - Аутентификация: env (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` и др.),

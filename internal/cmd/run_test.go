@@ -1,0 +1,86 @@
+// File: "run_test.go"
+
+package cmd
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/azorg/we/internal/llm"
+)
+
+func Test_Main_RunCommand(t *testing.T) {
+	var gotPath string
+	var gotReq llm.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		if r.Header.Get("x-api-key") != "test-key" {
+			t.Errorf("x-api-key = %q", r.Header.Get("x-api-key"))
+		}
+		if r.Header.Get("x-opencode-session") == "" {
+			t.Errorf("missing x-opencode-session")
+		}
+		_ = json.NewDecoder(r.Body).Decode(&gotReq)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"msg_1","type":"message","role":"assistant","model":"m1","content":[{"type":"text","text":"Привет!"}]}`))
+	}))
+	defer srv.Close()
+
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "run", "--api-key", "test-key", "--base-url", srv.URL, "--model", "m1", "привет"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 {
+		t.Fatalf("code=%d stderr=%q", code, errOut.String())
+	}
+	if strings.TrimSpace(out.String()) != "Привет!" {
+		t.Errorf("stdout = %q, want Привет!", out.String())
+	}
+	if gotPath != "/v1/messages" || gotReq.Model != "m1" || len(gotReq.Messages) != 1 {
+		t.Errorf("request: path=%q req=%+v", gotPath, gotReq)
+	}
+}
+
+func Test_Main_PrintAlias(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer srv.Close()
+	t.Setenv("OPENCODE_API_KEY", "env-key")
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "-p", "--base-url", srv.URL, "привет"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || strings.TrimSpace(out.String()) != "ok" {
+		t.Fatalf("-p: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
+
+func Test_Main_RunMissingKey(t *testing.T) {
+	t.Setenv("OPENCODE_API_KEY", "")
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "run", "привет"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 2 || !strings.Contains(errOut.String(), "missing API key") {
+		t.Errorf("missing key: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+}
+
+func Test_Main_RunUsageErrors(t *testing.T) {
+	var out, errOut bytes.Buffer
+	code := Main([]string{"we", "run"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 2 || !strings.Contains(errOut.String(), "missing prompt") {
+		t.Errorf("no prompt: code=%d err=%q", code, errOut.String())
+	}
+	out.Reset()
+	errOut.Reset()
+	code = Main([]string{"we", "run", "hi"}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 2 || !strings.Contains(errOut.String(), "missing API key") {
+		// OPENCODE_API_KEY may be set in the caller's environment; only check
+		// the usage paths that do not depend on it here.
+		if code != 2 && code != 1 {
+			t.Errorf("run hi: unexpected code=%d err=%q", code, errOut.String())
+		}
+	}
+}
+
+// EOF: "run_test.go"
