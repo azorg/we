@@ -11,3 +11,6 @@ UI-009	pi-parity	Compare startup/layout, /think autocomplete, multiline cursor a
 UI-010	ansi	Capture ANSI with colors enabled	TUI emits SGR color/attribute sequences and styles rules/scrollbar/footer; plain text remains readable	we	auto
 UI-011	layout	Start we tui with workspace under HOME and outside HOME	Footer shows ~/proj under HOME; outside HOME shows full absolute path	we	auto
 UI-012	theme	Start we tui with WE_THEME=pi	pi theme emits colored SGR and background highlights on header/rules/footer; plain layout <=80	we	auto
+UI-013	regular	Start we tui --tui-mode regular in tmux	Native scrollback banner/prompt, no fullscreen rules; slash command works; /quit exits	we	auto
+UI-014	undo	Type abc and press Ctrl+Z twice	Editor restores ab then a with matching cursor coordinates	we	auto
+UI-015	stream	Mock slow SSE LLM: type prompt, then steering message while busy	Partial stream visible, queued steering accepted and second request runs after first	we	auto

@@ -285,6 +285,9 @@
 - Стоимость LLM/энергии, тема `pi`, `~` в футере, directory-права
   (план 0043, D-44..D-47); tmux 12/12.
 
+- TUI-остатки (план 0044): jump-to-latest, regular mode, undo/redo,
+  RuneWidth/контраст, golden-снимки, mock streaming/queue; tmux 15/15.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

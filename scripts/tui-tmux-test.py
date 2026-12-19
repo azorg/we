@@ -7,6 +7,7 @@ Usage:
 """
 import argparse
 import json
+import http.server
 import os
 import re
 import shlex
@@ -14,6 +15,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -386,10 +388,16 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         thumb_before = [i for i, l in enumerate(lines[:19]) if "┃" in l]
         tmux.send("we", key="PageUp")
         lines2 = tmux.wait_until("we", lambda ls: "\n".join(ls) != first, 2, "PageUp scroll")
-        thumb_after = [i for i, l in enumerate(lines2[:19]) if "┃" in l]
+        check(any("↓ Jump to latest message · Ctrl+End" in l for l in lines2[:19]), "jump-to-latest indicator missing")
+        check(all(("│" in l or "┃" in l) for l in lines2[:18]), "scrollbar missing on scrolled rows")
+        thumb_after = [i for i, l in enumerate(lines2[:18]) if "┃" in l]
         check(thumb_before != thumb_after, f"scrollbar thumb did not move: {thumb_before} -> {thumb_after}")
+        tmux.send("we", key="C-End")
+        lines3 = tmux.wait_until("we", lambda ls: "\n".join(ls) == first, 2, "Ctrl+End returns to bottom")
+        tmux.send("we", key="PageUp")
+        tmux.wait_until("we", lambda ls: any("↓ Jump to latest message" in l for l in ls), 2, "PageUp again")
         tmux.send("we", key="PageDown")
-        lines3 = tmux.wait_until("we", lambda ls: "\n".join(ls) == first, 2, "PageDown returns to bottom")
+        tmux.wait_until("we", lambda ls: "\n".join(ls) == first, 2, "PageDown returns to bottom")
         # Fresh session: no scrollbar when content fits.
         start_we()
         lines = initial()
@@ -444,12 +452,81 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         ansi = tmux.capture("wepi", ansi=True)
         joined = "\n".join(ansi)
         check("48;5;" in joined, "pi theme background SGR missing")
-        for code in ("38;5;75", "48;5;236", "38;5;240", "48;5;235"):
+        for code in ("38;5;75", "48;5;236", "38;5;248", "48;5;235"):
             check(code in joined, f"pi theme SGR {code} missing")
         plain = tmux.capture("wepi")
         check(all(visible_len(l) <= 80 for l in plain), "pi theme plain content exceeds 80")
         tmux.kill_session("wepi")
         return "pi theme colors/background SGR applied"
+
+    # UI-013 regular mode (no alt-screen, native scrollback)
+    def ui013():
+        if tmux.has_session("wereg"):
+            tmux.kill_session("wereg")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui --tui-mode regular"
+        )
+        tmux.new_session("wereg", cmd, ws, 80, 24)
+        lines = tmux.wait_until("wereg", lambda ls: any("regular mode (native scrollback)" in l for l in ls), 6, "regular banner")
+        check(not any(l.strip() == "─" * 80 for l in lines), "regular mode should not draw fullscreen rules")
+        tmux.send("wereg", text="/redaction status")
+        tmux.send("wereg", key="Enter")
+        tmux.wait_text("wereg", "redaction:", 4)
+        tmux.send("wereg", text="/quit")
+        tmux.send("wereg", key="Enter")
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline and tmux.has_session("wereg"):
+            time.sleep(0.05)
+        check(not tmux.has_session("wereg"), "regular mode did not exit on /quit")
+        return "regular mode native scrollback/commands/quit"
+
+    # UI-014 editor undo/redo keys
+    def ui014():
+        start_we()
+        tmux.send("we", text="abc")
+        tmux.wait_until("we", lambda ls: tmux.cursor("we")[0] == 3, 2, "typed abc")
+        tmux.send("we", key="C-z")
+        tmux.wait_until("we", lambda ls: any("ab" in l and "abc" not in l for l in ls[18:22]) and tmux.cursor("we")[0] == 2, 2, "undo abc")
+        tmux.send("we", key="C-z")
+        tmux.wait_until("we", lambda ls: any(l.strip() == "a" for l in ls[18:22]) and tmux.cursor("we")[0] == 1, 2, "undo ab")
+        return "Ctrl+Z undo restores editor/cursor"
+
+    # UI-015 streaming + steering queue with mock LLM
+    def ui015():
+        mock = MockLLM()
+        try:
+            stream_agent = os.path.join(work, "agent_stream")
+            os.makedirs(stream_agent, exist_ok=True)
+            with open(os.path.join(stream_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\ntheme: dark\n")
+            with open(os.path.join(stream_agent, "models.yaml"), "w") as f:
+                f.write(f"default-model: mock/m1\nproviders:\n  mock:\n    api: openai-completions\n    base-url: http://127.0.0.1:{mock.port}/v1\n    models:\n      m1: {{}}\n")
+            if tmux.has_session("westream"):
+                tmux.kill_session("westream")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(stream_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("westream", cmd, ws, 80, 24)
+            tmux.wait_text("westream", "dir:", 6)
+            tmux.send("westream", text="first")
+            tmux.send("westream", key="Enter")
+            tmux.wait_until("westream", lambda ls: "working" in "\n".join(ls) or "part1" in "\n".join(ls), 4, "streaming started")
+            tmux.wait_text("westream", "part1", 4)
+            tmux.send("westream", text="second")
+            tmux.send("westream", key="Enter")
+            tmux.wait_text("westream", "queued steering:", 3)
+            tmux.wait_until("westream", lambda ls: mock.count >= 2 and "-part2" in "\n".join(ls), 8, "steered response completed")
+            lines = tmux.capture("westream")
+            text = "\n".join(lines)
+            check("steering: second" in text, "queued steering message not started after first stream")
+            check(mock.count >= 2, f"mock LLM requests={mock.count}, want >=2")
+            tmux.send("westream", key="Escape")
+            tmux.kill_session("westream")
+            return f"stream partial/working + steering queue ({mock.count} requests)"
+        finally:
+            mock.close()
 
     # UI-009 pi parity
     def ui009():
@@ -554,8 +631,59 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-010", ui010)
     record("UI-011", ui011)
     record("UI-012", ui012)
+    record("UI-013", ui013)
+    record("UI-014", ui014)
+    record("UI-015", ui015)
     shutil.rmtree(work, ignore_errors=True)
     return results
+
+
+class MockLLM:
+    """Minimal OpenAI-compatible SSE server with slow streaming for TUI tests."""
+
+    def __init__(self):
+        self.count = 0
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(n)
+                with outer.lock:
+                    outer.count += 1
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                chunks = [
+                    'data: {"id":"c1","model":"m1","choices":[{"delta":{"content":"part1"}}]}\n\n',
+                    'data: {"id":"c2","model":"m1","choices":[{"delta":{"content":"-part2"}}]}\n\n',
+                ]
+                try:
+                    self.wfile.write(chunks[0].encode())
+                    self.wfile.flush()
+                    time.sleep(0.8)
+                    self.wfile.write(chunks[1].encode())
+                    self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n')
+                    self.wfile.write(b"data: [DONE]\n\n")
+                    self.wfile.flush()
+                except OSError:
+                    pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
 
 
 def load_registry():

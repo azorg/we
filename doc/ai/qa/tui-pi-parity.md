@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/ai/qa/tui-pi-parity.md` |
 | Дата | 2026-12-19 |
-| Ревизия | текущая `develop` (D-42/44/45, REQ-TUI-007/008/010, tmux 12/12 PASS) |
+| Ревизия | текущая `develop` (D-42/44/45, REQ-TUI-007/008/010, tmux 15/15 PASS) |
 | Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
 | pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
 | we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
@@ -28,6 +28,9 @@
 | UI-009 | Сравнение с pi: геометрия, `/think` autocomplete + Tab, multiline cursor, scrollbar | PASS |
 | UI-010 | ANSI SGR присутствует, plain читаем | PASS |
 | UI-011 | `dir:` в футере: `~/proj` внутри HOME, абсолютный путь вне HOME | PASS |
+| UI-013 | `--tui-mode regular`: нативный scrollback без fullscreen-правил, команды, `/quit` | PASS |
+| UI-014 | Ctrl+Z: откат `abc`→`ab`→`a` с курсором | PASS |
+| UI-015 | Медленный mock SSE: частичный стриминг + `working` + очередь steering (2 запроса) | PASS |
 | UI-012 | Тема `pi`: SGR-акценты и фоновые выделения правил/футера/заголовка | PASS |
 
 ## Зафиксированные различия (осознанные / остатки)
@@ -38,8 +41,9 @@
   это допустимое отличие, лейаут/взаимодействие сверены.
 - Индикатор `↓ Jump to latest message` и точная типографика стартового
   баннера pi не входят в минимум (`OPEN-07/08`).
-- `--tui-mode regular`, проверки очередей/стриминга через mock-LLM в tmux —
-  следующие расширения харнесса (в `TUI-CHECKS.tsv` не заявлены как auto).
+- `--tui-mode regular`, mock-LLM очередь/стриминг (`UI-013..UI-015`),
+  jump-to-latest и Ctrl+Home/End закрыты; golden-кадры проверяются Go-тестом
+  `TestGoldenFrames` (`internal/tui/testdata/golden`).
 
 ## Журнал
 

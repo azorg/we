@@ -367,6 +367,7 @@ func helpSpecs() map[string]helpSpec {
 			Flags: []helpFlag{
 				{Name: "model", Type: "string", Desc: "model reference provider/model[:thinking]"},
 				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask, accept-edits, full-access"},
+				{Name: "tui-mode", Type: "string", Default: "fullscreen", Desc: "TUI mode: fullscreen (alternate screen) or regular (native scrollback)"},
 				{Name: "no-mcp", Type: "bool", Desc: "do not start configured MCP servers"},
 				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files"},
 				{Name: "session-dir", Type: "string", Desc: "session storage directory (default: config or ~/.we/sessions)"},

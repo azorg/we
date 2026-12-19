@@ -8,6 +8,10 @@ func Render(text string, style Style) []string
     styling when style.Colors is enabled. Fenced code blocks, diff blocks,
     headings, lists, blockquotes, links, inline code and bold are supported.
 
+func RuneWidth(r rune) int
+    RuneWidth returns the display cell width of one rune: 0 for combining and
+    format controls, 2 for East Asian wide/emoji, 4 for tab, otherwise 1.
+
 func Truncate(s string, width int) string
     Truncate cuts a styled line to at most width visible runes, preserving ANSI
     SGR sequences and appending a reset if any escape was emitted.

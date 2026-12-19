@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
@@ -35,12 +36,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var modelRef, permission, sessionDir, systemPrompt string
+	var modelRef, permission, sessionDir, systemPrompt, tuiMode string
 	var appendPrompts stringListFlag
 	var noMCP, noContextFiles, noSession, noTools, noBuiltinTools bool
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
+	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen (default) or regular (native scrollback)")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
 	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
@@ -69,6 +71,17 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if _, err := cfg.Resolve(modelRef); err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	if tuiMode == "" {
+		tuiMode = cfg.TuiMode
+		if tuiMode == "" {
+			tuiMode = "fullscreen"
+		}
+	}
+	tuiMode = strings.ToLower(strings.TrimSpace(tuiMode))
+	if tuiMode != "fullscreen" && tuiMode != "regular" {
+		fmt.Fprintf(streams.Stderr, "we tui: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
 		return 2
 	}
 	if permission == "" {
@@ -191,6 +204,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Permissions:  permSvc,
 		Redaction:    engine,
 		ModelRef:     modelRef,
+		TuiMode:      tuiMode,
 		Mode:         mode,
 		Executor:     executor,
 		SessionStore: store,

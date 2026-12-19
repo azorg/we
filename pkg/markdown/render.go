@@ -163,11 +163,11 @@ func VisibleWidth(s string) int {
 				continue
 			}
 		}
-		_, size := utf8.DecodeRuneInString(s[i:])
+		r, size := utf8.DecodeRuneInString(s[i:])
 		if size == 0 {
 			size = 1
 		}
-		n++
+		n += RuneWidth(r)
 		i += size
 	}
 	return n
@@ -199,11 +199,12 @@ func Truncate(s string, width int) string {
 		if size == 0 {
 			size = 1
 		}
-		if visible >= width {
+		rw := RuneWidth(r)
+		if visible+rw > width {
 			break
 		}
 		b.WriteRune(r)
-		visible++
+		visible += rw
 		i += size
 	}
 	if sawANSI {
@@ -260,11 +261,8 @@ func wrapAtoms(line string) []wrapAtom {
 		if size == 0 {
 			size = 1
 		}
-		w := 1
-		if r == '\t' {
-			w = 4
-		}
-		if r < 32 {
+		w := RuneWidth(r)
+		if r < 32 && r != '\t' {
 			i += size
 			continue
 		}

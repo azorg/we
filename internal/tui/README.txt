@@ -73,6 +73,7 @@ type Options struct {
 	Permissions  *perm.Service
 	Redaction    *redact.Engine
 	ModelRef     string
+	TuiMode      string
 	Mode         core.PermissionMode
 	Executor     Executor
 	SessionStore *sessionpkg.FileStore

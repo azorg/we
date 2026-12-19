@@ -23,12 +23,57 @@ var slashCommands = []string{
 
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
 
+func cloneRunes(in []rune) []rune {
+	if len(in) == 0 {
+		return nil
+	}
+	return append([]rune(nil), in...)
+}
+
+func (s *session) pushUndo() {
+	snapshot := editSnapshot{buf: cloneRunes(s.editBuffer), cursor: s.cursor}
+	s.undoStack = append(s.undoStack, snapshot)
+	if len(s.undoStack) > 100 {
+		s.undoStack = s.undoStack[len(s.undoStack)-100:]
+	}
+	s.redoStack = nil
+}
+
+func (s *session) undoEdit() bool {
+	if len(s.undoStack) == 0 {
+		return false
+	}
+	s.redoStack = append(s.redoStack, editSnapshot{buf: cloneRunes(s.editBuffer), cursor: s.cursor})
+	last := s.undoStack[len(s.undoStack)-1]
+	s.undoStack = s.undoStack[:len(s.undoStack)-1]
+	s.editBuffer = cloneRunes(last.buf)
+	s.cursor = last.cursor
+	s.completionKey = ""
+	return true
+}
+
+func (s *session) redoEdit() bool {
+	if len(s.redoStack) == 0 {
+		return false
+	}
+	s.undoStack = append(s.undoStack, editSnapshot{buf: cloneRunes(s.editBuffer), cursor: s.cursor})
+	last := s.redoStack[len(s.redoStack)-1]
+	s.redoStack = s.redoStack[:len(s.redoStack)-1]
+	s.editBuffer = cloneRunes(last.buf)
+	s.cursor = last.cursor
+	s.completionKey = ""
+	return true
+}
+
 func (s *session) insertText(text string) {
 	if s.cursor < 0 {
 		s.cursor = 0
 	}
 	if s.cursor > len(s.editBuffer) {
 		s.cursor = len(s.editBuffer)
+	}
+	if text != "" {
+		s.pushUndo()
 	}
 	rs := []rune(text)
 	out := make([]rune, 0, len(s.editBuffer)+len(rs))
@@ -43,6 +88,7 @@ func (s *session) deleteBack() {
 	if s.cursor <= 0 {
 		return
 	}
+	s.pushUndo()
 	s.yank = string(s.editBuffer[s.cursor-1])
 	s.editBuffer = append(s.editBuffer[:s.cursor-1], s.editBuffer[s.cursor:]...)
 	s.cursor--
@@ -52,6 +98,7 @@ func (s *session) deleteForward() {
 	if s.cursor >= len(s.editBuffer) {
 		return
 	}
+	s.pushUndo()
 	s.yank = string(s.editBuffer[s.cursor])
 	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[s.cursor+1:]...)
 }
@@ -79,6 +126,7 @@ func (s *session) deleteToStart() {
 	if start == s.cursor {
 		return
 	}
+	s.pushUndo()
 	s.yank = string(s.editBuffer[start:s.cursor])
 	s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
 	s.cursor = start
@@ -89,6 +137,7 @@ func (s *session) deleteToEnd() {
 	if end == s.cursor {
 		return
 	}
+	s.pushUndo()
 	s.yank = string(s.editBuffer[s.cursor:end])
 	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[end:]...)
 }
@@ -120,6 +169,7 @@ func (s *session) deleteWordBack() {
 	if start == s.cursor {
 		return
 	}
+	s.pushUndo()
 	s.yank = string(s.editBuffer[start:s.cursor])
 	s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
 	s.cursor = start
@@ -130,6 +180,7 @@ func (s *session) deleteWordForward() {
 	if end == s.cursor {
 		return
 	}
+	s.pushUndo()
 	s.yank = string(s.editBuffer[s.cursor:end])
 	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[end:]...)
 }
@@ -269,6 +320,10 @@ func byteKeyName(b byte) string {
 		return "ctrl+w"
 	case 25:
 		return "ctrl+y"
+	case 26:
+		return "ctrl+z"
+	case 31:
+		return "ctrl+-"
 	}
 	return ""
 }
@@ -406,6 +461,14 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		if s.yank != "" {
 			s.insertText(s.yank)
 		}
+	case "tui.editor.undo":
+		s.undoEdit()
+	case "tui.editor.redo":
+		s.redoEdit()
+	case "app.scroll.top":
+		s.scrollTop()
+	case "app.scroll.bottom":
+		s.scrollBottom()
 	case "tui.input.submit":
 		line := string(s.editBuffer)
 		s.editBuffer = nil
@@ -565,10 +628,16 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 		key = "right"
 	case "D":
 		key = "left"
-	case "H", "1~", "7~", "1;5H":
+	case "1;5H":
+		key = "ctrl+home"
+	case "1;5F":
+		key = "ctrl+end"
+	case "H", "1~", "7~":
 		key = "home"
-	case "F", "4~", "8~", "1;5F":
+	case "F", "4~", "8~":
 		key = "end"
+	case "90;6u", "1;6Z":
+		key = "ctrl+shift+z"
 	case "3~":
 		key = "delete"
 	case "5~", "1;5A", "1;6A":
@@ -652,6 +721,14 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		s.cursor = idx
 	}
+}
+
+func (s *session) scrollTop() {
+	s.scroll = 1 << 30
+}
+
+func (s *session) scrollBottom() {
+	s.scroll = 0
 }
 
 func (s *session) scrollUp() {

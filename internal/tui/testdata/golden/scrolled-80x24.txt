@@ -1,0 +1,25 @@
+ transcript line 001                                                           ┃
+ transcript line 002                                                           ┃
+ transcript line 003                                                           ┃
+ transcript line 004                                                           ┃
+ transcript line 005                                                           ┃
+ transcript line 006                                                           ┃
+ transcript line 007                                                           ┃
+ transcript line 008                                                           ┃
+ transcript line 009                                                           ┃
+ transcript line 010                                                           ┃
+ transcript line 011                                                           │
+ transcript line 012                                                           │
+ transcript line 013                                                           │
+ transcript line 014                                                           │
+ transcript line 015                                                           │
+ transcript line 016                                                           │
+ transcript line 017                                                           │
+ transcript line 018                                                           │
+                      ↓ Jump to latest message · Ctrl+End
+────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────
+dir:/tmp/we-golden-ws  git:-  model:m
+sess:memory  ctx:~0  tok:0/0  cost:unknown  mode:chat  think:  rules:0
+cursor=21,1

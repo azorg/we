@@ -9,6 +9,7 @@ import "github.com/azorg/we/pkg/markdown"
 ## Index
 
 - [func Render](#Render)
+- [func RuneWidth](#RuneWidth)
 - [func Truncate](#Truncate)
 - [func VisibleWidth](#VisibleWidth)
 - [func Wrap](#Wrap)
@@ -26,8 +27,18 @@ headings, lists, blockquotes, links, inline code and bold are supported.
 func Render(text string, style Style) []string
 ```
 
+<a name="RuneWidth"></a>
+## func [RuneWidth](<width.go#L9-L37>)
+
+RuneWidth returns the display cell width of one rune: 0 for combining and
+format controls, 2 for East Asian wide/emoji, 4 for tab, otherwise 1.
+
+```go
+func RuneWidth(r rune) int
+```
+
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L178-L213>)
+## func [Truncate](<render.go#L178-L214>)
 
 Truncate cuts a styled line to at most width visible runes, preserving
 ANSI SGR sequences and appending a reset if any escape was emitted.
@@ -46,7 +57,7 @@ func VisibleWidth(s string) int
 ```
 
 <a name="Wrap"></a>
-## func [Wrap](<render.go#L217-L236>)
+## func [Wrap](<render.go#L218-L237>)
 
 Wrap splits a (possibly ANSI-styled) line into display lines no wider than
 width visible runes. Long words are broken to fit the width.

@@ -35,6 +35,9 @@ type Config struct {
 	// Theme selects the TUI color scheme (built-in or user YAML theme).
 	Theme string `yaml:"theme" json:"theme"`
 
+	// TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI.
+	TuiMode string `yaml:"tui-mode" json:"tui-mode"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 
@@ -92,6 +95,7 @@ func Default() Config {
 		DefaultModel:   llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
 		PermissionMode: "chat",
 		Theme:          "dark",
+		TuiMode:        "fullscreen",
 		Mouse:          true,
 		Redaction:      RedactionConfig{Enabled: true},
 		MaxTokens:      2048,
@@ -259,6 +263,11 @@ func (c Config) Validate() error {
 	}
 	if strings.TrimSpace(c.Theme) == "" {
 		return errors.New("config: theme is required")
+	}
+	switch strings.ToLower(strings.TrimSpace(c.TuiMode)) {
+	case "", "fullscreen", "regular":
+	default:
+		return fmt.Errorf("config: invalid tui-mode %q (fullscreen|regular)", c.TuiMode)
 	}
 	for pname, p := range c.Providers {
 		for mname, m := range p.Models {

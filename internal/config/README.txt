@@ -89,6 +89,9 @@ type Config struct {
 	// Theme selects the TUI color scheme (built-in or user YAML theme).
 	Theme string `yaml:"theme" json:"theme"`
 
+	// TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI.
+	TuiMode string `yaml:"tui-mode" json:"tui-mode"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 

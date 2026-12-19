@@ -23,6 +23,7 @@ func generatedDocs() yconf.DocComments {
 				"Redaction":      {"Redaction controls reversible masking of sensitive data at the LLM boundary."},
 				"SessionDir":     {"SessionDir overrides the session storage directory when non-empty."},
 				"Theme":          {"Theme selects the TUI color scheme (built-in or user YAML theme)."},
+				"TuiMode":        {"TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI."},
 			},
 		},
 		"github.com/azorg/we/internal/config.RedactionConfig": {

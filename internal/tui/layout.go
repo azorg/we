@@ -169,6 +169,7 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 	}
 	before := buf[:pos]
 	start := strings.LastIndexAny(before, " \t\n") + 1
+	s.pushUndo()
 	replacement := item.Value
 	// pi accepts a completion with a trailing space (except directories) so
 	// the suggestion list closes and arguments can be typed directly.
@@ -184,12 +185,9 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 }
 
 func displayWidthRune(r rune) int {
-	if r == '\t' {
-		return 4
-	}
-	w := markdown.VisibleWidth(string(r))
-	if w <= 0 {
-		return 1
+	w := markdown.RuneWidth(r)
+	if w < 0 {
+		return 0
 	}
 	return w
 }

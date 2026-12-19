@@ -79,7 +79,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L269>)
+## func [VisibleWidthLine](<layout.go#L267>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -89,7 +89,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L42-L45>)
+## type [App](<interface.go#L43-L46>)
 
 App is the TUI component contract.
 
@@ -101,7 +101,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L103>)
+### func [New](<tui.go#L110>)
 
 New returns the default TUI App implementation.
 
@@ -120,7 +120,7 @@ type Executor func(ctx context.Context, prompt string, history []llm.Message, mo
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L111-L114>)
+## type [Keybindings](<keybindings.go#L123-L126>)
 
 Keybindings maps action ids to key combinations.
 
@@ -132,7 +132,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L128-L170>)
+### func [LoadKeybindings](<keybindings.go#L140-L182>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -142,7 +142,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L262-L277>)
+### func (*Keybindings) [Action](<keybindings.go#L274-L289>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -151,7 +151,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L208-L259>)
+### func (*Keybindings) [Save](<keybindings.go#L220-L271>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -161,7 +161,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L280-L286>)
+### func (*Keybindings) [Set](<keybindings.go#L292-L298>)
 
 Set replaces the key list for an action and saves the file.
 
@@ -170,7 +170,7 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L29-L39>)
+## type [Options](<interface.go#L29-L40>)
 
 Options configures one TUI session.
 
@@ -182,6 +182,7 @@ type Options struct {
 	Permissions  *perm.Service
 	Redaction    *redact.Engine
 	ModelRef     string
+	TuiMode      string
 	Mode         core.PermissionMode
 	Executor     Executor
 	SessionStore *sessionpkg.FileStore

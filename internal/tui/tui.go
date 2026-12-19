@@ -86,6 +86,13 @@ type session struct {
 	completionIdx       int
 	completionDismissed bool
 	editorTop           int
+	undoStack           []editSnapshot
+	redoStack           []editSnapshot
+}
+
+type editSnapshot struct {
+	buf    []rune
+	cursor int
 }
 
 type approvalCall struct {
@@ -157,6 +164,9 @@ func (app) Run(ctx context.Context, opts Options) error {
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
 	outFile, outOK := opts.Streams.Stdout.(*os.File)
 	if inOK && outOK && IsTerminal(inFile) && IsTerminal(outFile) {
+		if strings.EqualFold(strings.TrimSpace(opts.TuiMode), "regular") {
+			return s.runRegular(ctx, inFile, outFile)
+		}
 		return s.runRaw(ctx, inFile, outFile)
 	}
 	return s.runLine(ctx)
@@ -943,10 +953,34 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 	}
 }
 
+// runRegular runs the interactive regular TUI mode on a TTY without the
+// alternate screen: native terminal scrollback, plain prompt, slash commands
+// and line-oriented approvals/pickers.
+func (s *session) runRegular(ctx context.Context, in, out *os.File) error {
+	if out != nil {
+		s.out = out
+	}
+	s.lineReader = bufio.NewReader(in)
+	s.colors = false
+	s.say(fmt.Sprintf("we %s — regular mode (native scrollback); type /help", version.BuildInfo()))
+	return s.runLineLoop(ctx)
+}
+
 // runLine runs the degraded/scriptable line mode (no TTY).
 func (s *session) runLine(ctx context.Context) error {
 	s.lineReader = bufio.NewReader(s.opts.Streams.Stdin)
 	s.say(fmt.Sprintf("we %s — line mode (non-TTY); type /help", version.BuildInfo()))
+	return s.runLineLoop(ctx)
+}
+
+func (s *session) runLineLoop(ctx context.Context) error {
+	flush := func() {
+		for _, t := range s.transcript {
+			fmt.Fprintln(s.out, t)
+		}
+		s.transcript = nil
+	}
+	flush()
 	for !s.exited {
 		fmt.Fprint(s.out, "> ")
 		line, err := s.lineReader.ReadString('\n')
@@ -957,10 +991,7 @@ func (s *session) runLine(ctx context.Context) error {
 			return err
 		}
 		s.submit(ctx, strings.TrimRight(line, "\r\n"))
-		for _, t := range s.transcript {
-			fmt.Fprintln(s.out, t)
-		}
-		s.transcript = nil
+		flush()
 	}
 	return nil
 }
@@ -1238,17 +1269,45 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	lines := all[start:end]
 
 	var outRows []string
+	showJump := s.scroll > 0 && visible >= 2
+	viewForBar := visible
+	if showJump {
+		viewForBar = visible - 1
+	}
 	for i := 0; i < visible; i++ {
+		if showJump && i == visible-1 {
+			jump := "↓ Jump to latest message · Ctrl+End"
+			if markdown.VisibleWidth(jump) > cols {
+				jump = markdown.Truncate(jump, cols)
+			}
+			pad := (cols - markdown.VisibleWidth(jump)) / 2
+			if pad < 0 {
+				pad = 0
+			}
+			line := strings.Repeat(" ", pad) + jump
+			if s.colors {
+				line = Paint(line, s.theme.Muted, true)
+			}
+			outRows = append(outRows, line)
+			continue
+		}
 		line := ""
 		if i < len(lines) {
 			line = lines[i]
 		}
 		if showScroll {
+			barView := visible
+			if showJump {
+				barView = viewForBar
+			}
+			if barView < 1 {
+				barView = 1
+			}
 			gap := cols - 1 - markdown.VisibleWidth(line)
 			if gap > 0 {
 				line += strings.Repeat(" ", gap)
 			}
-			glyph := s.scrollbarGlyph(i, visible, len(all), start)
+			glyph := s.scrollbarGlyph(i, barView, len(all), start)
 			color := s.theme.Muted
 			if glyph == "┃" {
 				color = s.theme.Accent

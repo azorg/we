@@ -957,6 +957,45 @@ func TestFooterHomeTildeAndPiTheme(t *testing.T) {
 	}
 }
 
+func TestEditorUndoRedo(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	s := &session{opts: Options{WorkDir: t.TempDir()}, bindings: LoadKeybindings("")}
+	s.insertText("a")
+	s.insertText("b")
+	s.insertText("c")
+	if string(s.editBuffer) != "abc" || !s.undoEdit() || string(s.editBuffer) != "ab" {
+		t.Fatalf("undo1 buffer=%q", string(s.editBuffer))
+	}
+	s.handleKeyName(context.Background(), "ctrl+z", 0, nil)
+	if string(s.editBuffer) != "a" {
+		t.Fatalf("ctrl+z buffer=%q", string(s.editBuffer))
+	}
+	if !s.redoEdit() || string(s.editBuffer) != "ab" {
+		t.Fatalf("redo buffer=%q", string(s.editBuffer))
+	}
+	s.deleteBack()
+	if string(s.editBuffer) != "a" {
+		t.Fatalf("deleteBack buffer=%q", string(s.editBuffer))
+	}
+	if !s.undoEdit() || string(s.editBuffer) != "ab" {
+		t.Fatalf("undo delete buffer=%q", string(s.editBuffer))
+	}
+	if s.redoEdit() && string(s.editBuffer) != "a" {
+		t.Fatalf("redo delete buffer=%q", string(s.editBuffer))
+	}
+}
+
+func TestWideEditorWrapCursor(t *testing.T) {
+	lines, row, col := wrapEditorInput([]rune("界界界"), 3, 4)
+	if len(lines) != 2 || row != 1 || col != 2 {
+		t.Fatalf("wide editor wrap = %q row=%d col=%d", lines, row, col)
+	}
+	lines, row, col = wrapEditorInput([]rune("Привет"), 6, 80)
+	if len(lines) != 1 || row != 0 || col != 6 {
+		t.Fatalf("cyrillic wrap = %q row=%d col=%d", lines, row, col)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestFooterCostFormatting(t *testing.T) {

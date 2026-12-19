@@ -4,6 +4,15 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Закрыты TUI-остатки (WE-0048, план 0044): jump-to-latest + Ctrl+Home/
+  End, `--tui-mode regular`/`tui-mode` (native scrollback), undo/redo
+  (Ctrl+Z/Ctrl+-/Ctrl+Shift+Z), RuneWidth/кириллица/широкие символы,
+  контраст всех тем (≥3.0), golden-снимки 80x24 (`TestGoldenFrames`),
+  mock-LLM SSE streaming/steering в tmux (`UI-013..UI-015`); tmux 15/15
+  PASS, `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - E2E-матрица (WE-0046, план 0042, `D-43`): Go-пакет `e2e/` с реальным
   бинарём, mock HTTP/SSE/MCP, реестр `doc/ai/qa/E2E-MATRIX.tsv` (16
   сценариев) + дрейф-гейт, `make e2e-matrix-check`, протокол

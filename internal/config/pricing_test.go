@@ -58,3 +58,20 @@ func TestModelPricingAndEnergyConfig(t *testing.T) {
 		t.Errorf("api/m missing from ListModels")
 	}
 }
+
+func TestTuiModeConfigValidation(t *testing.T) {
+	cfg := Default()
+	if cfg.TuiMode != "fullscreen" {
+		t.Fatalf("default TuiMode = %q", cfg.TuiMode)
+	}
+	for _, mode := range []string{"fullscreen", "regular", ""} {
+		cfg.TuiMode = mode
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("TuiMode %q rejected: %v", mode, err)
+		}
+	}
+	cfg.TuiMode = "weird"
+	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "tui-mode") {
+		t.Fatalf("invalid TuiMode Validate = %v", err)
+	}
+}

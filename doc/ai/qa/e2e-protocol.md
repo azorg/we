@@ -28,8 +28,8 @@
 
 ## Результаты и остатки
 
-- Первый срез: 16/16 PASS (TUI 12/12 PASS); артефакты в `build/e2e`.
-- TUI-слой: 12/12 (`UI-001..UI-012`, включая `~` в футере и тему `pi`).
+- Первый срез: 16/16 PASS (TUI 15/15 PASS); артефакты в `build/e2e`.
+- TUI-слой: 15/15 (`UI-001..UI-015`, включая `~`, тему `pi`, regular, undo, streaming/queue).
 - Остатки: TUI approvals/очереди/стриминг через mock-LLM в e2e-матрице,
   retry/429/timeout, MCP HTTP/OAuth, реальные Go/Lua/Python runtime
   вызовы, regular TUI mode, живые smoke (SKIP с причиной).
