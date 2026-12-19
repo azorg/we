@@ -538,6 +538,41 @@ func helpSpecs() map[string]helpSpec {
 	return specs
 }
 
+func wrapWords(text string, width int) []string {
+	if width <= 0 {
+		return []string{text}
+	}
+	words := strings.Fields(text)
+	if len(words) == 0 {
+		return []string{""}
+	}
+	var lines []string
+	cur := words[0]
+	for _, w := range words[1:] {
+		if len([]rune(cur))+1+len([]rune(w)) <= width {
+			cur += " " + w
+		} else {
+			lines = append(lines, cur)
+			cur = w
+		}
+	}
+	lines = append(lines, cur)
+	return lines
+}
+
+func printWrappedRow(w io.Writer, left, text string, width int) {
+	avail := width - len([]rune(left))
+	if avail < 10 {
+		avail = 10
+	}
+	parts := wrapWords(text, avail)
+	fmt.Fprintf(w, "%s%s\n", left, parts[0])
+	pad := strings.Repeat(" ", len([]rune(left)))
+	for _, p := range parts[1:] {
+		fmt.Fprintf(w, "%s%s\n", pad, p)
+	}
+}
+
 func lookupHelp(name string) (helpSpec, bool) {
 	specs := helpSpecs()
 	if spec, ok := specs[name]; ok {
@@ -561,22 +596,28 @@ func printHelp(w io.Writer, name, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	fmt.Fprintf(w, "we %s — %s\n\n", version.BuildInfo(), spec.Summary)
-	fmt.Fprintf(w, "Usage:\n  %s\n\n", spec.Usage)
+	for _, l := range wrapWords(fmt.Sprintf("we %s — %s", version.BuildInfo(), spec.Summary), 80) {
+		fmt.Fprintln(w, l)
+	}
+	fmt.Fprintf(w, "\nUsage:\n  %s\n\n", spec.Usage)
 	if spec.Description != "" {
-		fmt.Fprintf(w, "Description:\n  %s\n\n", spec.Description)
+		fmt.Fprintln(w, "Description:")
+		for _, l := range wrapWords(spec.Description, 78) {
+			fmt.Fprintf(w, "  %s\n", l)
+		}
+		fmt.Fprintln(w)
 	}
 	if len(spec.Commands) > 0 {
 		fmt.Fprintln(w, "Commands:")
 		for _, c := range spec.Commands {
-			fmt.Fprintf(w, "  %-12s %s\n", c[0], c[1])
+			printWrappedRow(w, fmt.Sprintf("  %-12s ", c[0]), c[1], 80)
 		}
 		fmt.Fprintln(w)
 	}
 	if len(spec.Env) > 0 {
 		fmt.Fprintln(w, "Environment:")
 		for _, e := range spec.Env {
-			fmt.Fprintf(w, "  %-20s %s\n", e[0], e[1])
+			printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], 80)
 		}
 		fmt.Fprintln(w)
 	}
@@ -588,7 +629,7 @@ func printHelp(w io.Writer, name, mode string) bool {
 	if len(spec.Examples) > 0 {
 		fmt.Fprintln(w, "Examples:")
 		for _, ex := range spec.Examples {
-			fmt.Fprintf(w, "  %s\n", ex)
+			printWrappedRow(w, "  ", ex, 80)
 		}
 		fmt.Fprintln(w)
 	}
@@ -604,10 +645,17 @@ func printTopHelp(w io.Writer, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	fmt.Fprintf(w, "we %s — %s\n\n", version.BuildInfo(), spec.Summary)
+	for _, l := range wrapWords(fmt.Sprintf("we %s — %s", version.BuildInfo(), spec.Summary), 80) {
+		fmt.Fprintln(w, l)
+	}
+	fmt.Fprintln(w)
 	fmt.Fprintf(w, "Usage:\n  %s\n", spec.Usage)
 	fmt.Fprintf(w, "  we [global flags] -p \"<prompt>\"\n\n")
-	fmt.Fprintf(w, "Description:\n  %s\n\n", spec.Description)
+	fmt.Fprintln(w, "Description:")
+	for _, l := range wrapWords(spec.Description, 78) {
+		fmt.Fprintf(w, "  %s\n", l)
+	}
+	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Commands:")
 	apps := builtinApplets()
 	names := make([]string, 0, len(apps)+1)
@@ -621,12 +669,12 @@ func printTopHelp(w io.Writer, mode string) bool {
 		if app, ok := apps[n]; ok {
 			desc = app.Description()
 		}
-		fmt.Fprintf(w, "  %-10s %s\n", n, desc)
+		printWrappedRow(w, fmt.Sprintf("  %-10s ", n), desc, 80)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Environment:")
 	for _, e := range spec.Env {
-		fmt.Fprintf(w, "  %-20s %s\n", e[0], e[1])
+		printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], 80)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Flags:")
@@ -634,7 +682,7 @@ func printTopHelp(w io.Writer, mode string) bool {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Examples:")
 	for _, ex := range spec.Examples {
-		fmt.Fprintf(w, "  %s\n", ex)
+		printWrappedRow(w, "  ", ex, 80)
 	}
 	fmt.Fprintln(w)
 	return true
@@ -653,7 +701,9 @@ func printHelpFlags(w io.Writer, flags []helpFlag) {
 		if f.Default != "" {
 			desc += " (default " + f.Default + ")"
 		}
-		fmt.Fprintf(w, "    \t%s\n", desc)
+		for _, l := range wrapWords(desc, 72) {
+			fmt.Fprintf(w, "    \t%s\n", l)
+		}
 	}
 }
 

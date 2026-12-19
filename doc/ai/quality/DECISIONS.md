@@ -529,6 +529,17 @@ SPEC (сжато, не дублируя IDEA), с версией из `VERSION.t
 `cmd/we/wine_smoke_test.go`, `scripts/wine-smoke.sh`, README/SPEC-R/M.
 Источник: указание Автора 2026-12-19.
 
+`D-32` ПРИНЯТО 2026-12-19. Длинные строки в TUI/CLI MUST переноситься по
+строкам (word-wrap; ширина терминала или 80 колонок для CLI), а не
+обрезаться: транскрипт/справка/футер/статус TUI (ANSI-aware, пересчёт при
+resize) и справка/вывод CLI. Пользовательские подписи вида
+«pi-compatible subset» в справке/UI запрещены — паритет внутреннее
+свойство, не ярлык. Контекст: указания Автора 2026-12-19 («длинные строки
+в TUI/CLI переносить по строкам; сейчас строка справки обрезается»; «(pi-
+compatible subset) — не пиши, это лишнее»). Последствия: `REQ-CLI-006`,
+`REQ-TUI-006`, `AC-CLI-04`, `AC-TUI-02`, `pkg/markdown.Wrap`, TUI
+renderRawAt, CLI help wrap. Источник: указания Автора 2026-12-19.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

@@ -212,4 +212,71 @@ func Truncate(s string, width int) string {
 	return b.String()
 }
 
+// Wrap splits a (possibly ANSI-styled) line into display lines no wider than
+// width visible runes. Long words are broken to fit the width.
+func Wrap(s string, width int) []string {
+	if width <= 0 || VisibleWidth(s) <= width {
+		return []string{s}
+	}
+	var out []string
+	var cur strings.Builder
+	curWidth := 0
+	active := ""
+	i := 0
+	for i < len(s) {
+		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
+			j := i + 2
+			for j < len(s) && s[j] != 'm' {
+				j++
+			}
+			if j < len(s) {
+				seq := s[i : j+1]
+				cur.WriteString(seq)
+				if strings.HasSuffix(seq, "m") {
+					if seq == "\x1b[0m" || seq == "\x1b[m" {
+						active = ""
+					} else {
+						active = seq
+					}
+				}
+				i = j + 1
+				continue
+			}
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if size == 0 {
+			size = 1
+		}
+		rw := 1
+		if r == '\t' {
+			rw = 4
+		}
+		if curWidth+rw > width {
+			out = append(out, cur.String())
+			cur.Reset()
+			curWidth = 0
+			if active != "" {
+				cur.WriteString(active)
+			}
+		}
+		if r == '\n' {
+			out = append(out, cur.String())
+			cur.Reset()
+			curWidth = 0
+			if active != "" {
+				cur.WriteString(active)
+			}
+			i += size
+			continue
+		}
+		cur.WriteRune(r)
+		curWidth += rw
+		i += size
+	}
+	if cur.Len() > 0 {
+		out = append(out, cur.String())
+	}
+	return out
+}
+
 // EOF: "render.go"

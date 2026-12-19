@@ -42,7 +42,6 @@ func (s *session) sessionShort() string {
 func (s *session) helpText() string {
 	return strings.Join([]string{
 		"Commands:",
-		"  (pi-compatible subset)",
 		"  Models/settings: /model [ref|list], /thinking [level], /scoped-models, /settings, /theme, /hotkeys",
 		"  Permissions:     /permissions [list|allow|deny|revoke|reset|mode], /mode, /full-access",
 		"  Privacy:         /redaction [status|preview TEXT|on|off]",

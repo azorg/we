@@ -212,6 +212,10 @@
 - Skills/prompt discovery в `pkg/ext` и TUI `/skill:<name>`/`/<template>`
   (план 0019); `/reload`; тесты PASS.
 
+- Перенос длинных строк TUI/CLI (план 0020, `D-32`): `pkg/markdown.Wrap`,
+  transcript/help/footer wrap, CLI help wrap 80; подписи «pi-compatible»
+  убраны из UI.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

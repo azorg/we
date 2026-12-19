@@ -41,4 +41,19 @@ func TestVisibleWidthAndTruncate(t *testing.T) {
 	}
 }
 
+func TestWrapLongLines(t *testing.T) {
+	lines := Wrap("abcdefghij", 4)
+	if len(lines) != 3 || strings.Join(lines, "") != "abcdefghij" {
+		t.Errorf("plain wrap = %q", lines)
+	}
+	styled := "\x1b[38;5;39;1mabcdef\x1b[0m"
+	wrapped := Wrap(styled, 3)
+	if len(wrapped) != 2 || VisibleWidth(wrapped[0]) != 3 || VisibleWidth(wrapped[1]) != 3 {
+		t.Errorf("styled wrap = %q widths=%d/%d", wrapped, VisibleWidth(wrapped[0]), VisibleWidth(wrapped[1]))
+	}
+	if got := strings.Join(Wrap("short", 10), ""); got != "short" {
+		t.Errorf("short wrap = %q", got)
+	}
+}
+
 // EOF: "render_test.go"

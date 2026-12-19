@@ -13,7 +13,7 @@ import (
 	yaml "github.com/goccy/go-yaml"
 )
 
-// keyActions is the ordered list of configurable actions (pi-compatible ids).
+// keyActions is the ordered list of configurable actions.
 var keyActions = []string{
 	"tui.editor.cursorUp",
 	"tui.editor.cursorDown",
@@ -239,7 +239,7 @@ func (kb *Keybindings) Save() error {
 		data, err = yaml.Marshal(out)
 		if err == nil {
 			var b strings.Builder
-			b.WriteString("# we keybindings (pi-compatible action ids; empty list disables)\n")
+			b.WriteString("# we keybindings (action ids; empty list disables)\n")
 			b.Write(data)
 			data = []byte(b.String())
 		}
@@ -295,7 +295,7 @@ func (kb *Keybindings) keysText(action string) string {
 
 func (s *session) keybindingsMenuText() string {
 	var b strings.Builder
-	b.WriteString("Keybindings (pi-compatible ids; edit action -> keys):\n")
+	b.WriteString("Keybindings (edit action -> keys):\n")
 	for i, action := range keyActions {
 		fmt.Fprintf(&b, "  %2d  %-34s %-34s %s\n", i+1, action, s.bindings.keysText(action), keyActionDesc[action])
 	}

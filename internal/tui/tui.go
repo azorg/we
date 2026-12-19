@@ -719,7 +719,7 @@ func (s *session) settingsMenuText() string {
 		"  4  Toggle redaction [" + redactState + "]",
 		"  5  Show effective configuration (YAML)",
 		"  6  Reload configuration from disk",
-		"  7  Keybindings      hotkeys/menu editor (pi-compatible action ids)",
+		"  7  Keybindings      hotkeys/menu editor",
 		"  8  Mouse capture    [" + enabledWord(s.mouse) + "] click/wheel in TUI",
 		"  0  Back",
 	}, "\n")
@@ -1049,15 +1049,46 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		statusLine = fmt.Sprintf("%s working %.1fs  sent:~%dB  recv:%dB  tok:%d/%d  [Esc abort]",
 			frames[s.spinner%len(frames)], time.Since(s.busyStart).Seconds(), s.busySent, s.usage.ResponseBytes, s.usage.InputTokens, s.usage.OutputTokens)
 	}
+	ctxEst := s.contextEstimate()
+	ctxLimit := 0
+	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
+		ctxLimit = r.ContextWindow
+	}
+	ctxText := fmt.Sprintf("~%d", ctxEst)
+	if ctxLimit > 0 {
+		ctxText += fmt.Sprintf("/%d", ctxLimit)
+	}
+	footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s  mode:%s  think:%s",
+		sanitize(s.opts.WorkDir), displayOr(s.gitBranch(), "-"), s.modelRef, s.mode, s.thinking)
+	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:unknown  rules:%d  mouse:%s  theme:%s",
+		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, s.ruleCount(), enabledWord(s.mouse), s.themeName)
+	if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
+		footer2 += fmt.Sprintf("  bytes:%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes)
+	}
+	if s.scroll > 0 {
+		footer2 += fmt.Sprintf("  scroll:+%d", s.scroll)
+	}
+	if s.picker != "" {
+		footer2 = "Up/Down select, Enter confirm, Esc cancel"
+	} else if s.pendingApproval != nil {
+		footer2 = "o=once s=session p=project g=global d=deny"
+	} else if s.busy {
+		footer2 = "working...  (type to edit, Enter queues, Esc aborts)"
+	}
+	footerLines := append(markdown.Wrap(footer1, cols), markdown.Wrap(footer2, cols)...)
+	footerHeight := len(footerLines)
 	extra := 0
 	if statusLine != "" {
 		extra = 1
 	}
-	visible := rows - (1 + editorHeight + 2 + extra)
+	visible := rows - (1 + editorHeight + footerHeight + extra)
 	if visible < 1 {
 		visible = 1
 	}
-	all := s.transcript
+	var all []string
+	for _, l := range s.transcript {
+		all = append(all, markdown.Wrap(l, cols)...)
+	}
 	end := len(all) - s.scroll
 	if end > len(all) {
 		end = len(all)
@@ -1072,7 +1103,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	lines := all[start:end]
 	for _, l := range lines {
 		if markdown.VisibleWidth(l) > cols {
-			l = markdown.Truncate(l, cols)
+			l = markdown.Wrap(l, cols)[0]
 		}
 		if !strings.Contains(l, "\x1b[") {
 			switch {
@@ -1090,7 +1121,6 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		b.WriteString("\r\n")
 	}
 	b.WriteString(Paint(strings.Repeat("─", cols), s.theme.Accent, s.colors) + "\r\n")
-	// Render editor lines (real line breaks from Ctrl+J/Shift+Enter).
 	for i := 0; i < editorHeight; i++ {
 		idx := winStart + i
 		if idx >= len(rawLines) {
@@ -1110,10 +1140,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		b.WriteString(line + "\r\n")
 	}
 	if statusLine != "" {
-		if len([]rune(statusLine)) > cols {
-			statusLine = string([]rune(statusLine)[:cols])
-		}
-		b.WriteString(Paint(statusLine, s.theme.Accent, s.colors) + "\r\n")
+		statusLines := markdown.Wrap(statusLine, cols)
+		b.WriteString(Paint(statusLines[0], s.theme.Accent, s.colors) + "\r\n")
 	}
 	cursorCol := 3
 	curLineStart := 0
@@ -1123,41 +1151,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	cursorCol = 3 + (cur - curLineStart)
-	ctxEst := s.contextEstimate()
-	ctxLimit := 0
-	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
-		ctxLimit = r.ContextWindow
+	for _, fl := range footerLines {
+		b.WriteString(Paint(fl, s.theme.Muted, s.colors) + "\r\n")
 	}
-	ctxText := fmt.Sprintf("~%d", ctxEst)
-	if ctxLimit > 0 {
-		ctxText += fmt.Sprintf("/%d", ctxLimit)
-	}
-	costText := "unknown"
-	footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s  mode:%s  think:%s",
-		sanitize(s.opts.WorkDir), displayOr(s.gitBranch(), "-"), s.modelRef, s.mode, s.thinking)
-	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:%s  rules:%d  mouse:%s  theme:%s",
-		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, costText, s.ruleCount(), enabledWord(s.mouse), s.themeName)
-	if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
-		footer2 += fmt.Sprintf("  bytes:%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes)
-	}
-	if s.scroll > 0 {
-		footer2 += fmt.Sprintf("  scroll:+%d", s.scroll)
-	}
-	if s.picker != "" {
-		footer2 = "Up/Down select, Enter confirm, Esc cancel"
-	} else if s.pendingApproval != nil {
-		footer2 = "o=once s=session p=project g=global d=deny"
-	} else if s.busy {
-		footer2 = "working...  (type to edit, Enter queues, Esc aborts)"
-	}
-	if len([]rune(footer1)) > cols {
-		footer1 = string([]rune(footer1)[:cols])
-	}
-	if len([]rune(footer2)) > cols {
-		footer2 = string([]rune(footer2)[:cols])
-	}
-	b.WriteString(Paint(footer1, s.theme.Muted, s.colors) + "\r\n")
-	b.WriteString(Paint(footer2, s.theme.Muted, s.colors))
 	// Place a visible cursor at the current editor cursor position.
 	cursorRow := visible + 2 + (cursorLine - winStart)
 	if cursorCol > cols {

@@ -4,6 +4,16 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Перенос длинных строк (WE-0024, план 0020): `pkg/markdown.Wrap`
+  (ANSI-aware), TUI transcript/help/footer/status word-wrap вместо
+  обрезания (пересчёт при resize), CLI help word-wrap на 80 колонок;
+  убраны пользовательские подписи «pi-compatible» из справки/UI.
+  Тесты `TestWrapLongLines`, `TestRawRenderWrapsLongLines`, help PASS;
+  SPEC `REQ-CLI-006`/`REQ-TUI-006`, `D-32`; `make check` PASS; коммит и
+  push в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Skills/prompt-шаблоны (WE-0023, план 0019): `pkg/ext`
   ParseFrontmatter/LoadSkills/LoadPrompts/ExpandPrompt; TUI загружает
   `~/.we/skills|ext`, `.we/skills|ext`, `~/.we/prompts`, `.we/prompts`,

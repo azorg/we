@@ -439,6 +439,24 @@ func TestLineModeCustomSkillAndPrompt(t *testing.T) {
 	}
 }
 
+func TestRawRenderWrapsLongLines(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	long := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-ENDMARKER"
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{long}}
+	s.renderRawAt(f, nil, 40, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "ENDMARKER") {
+		t.Errorf("long transcript line was truncated instead of wrapped: %q", text)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {
@@ -567,7 +585,7 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"Keybindings (pi-compatible ids", "applied: tui.editor.cursorLeft", "mouse: disabled", "name: test session", "session:", "new session", "Active keybindings", "thinking: low", "sessions (use /resume <id>)"} {
+	for _, want := range []string{"Keybindings (edit action -> keys)", "applied: tui.editor.cursorLeft", "mouse: disabled", "name: test session", "session:", "new session", "Active keybindings", "thinking: low", "sessions (use /resume <id>)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)
 		}
