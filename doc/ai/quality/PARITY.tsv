@@ -2,7 +2,7 @@ ID	Area	Pi	Opencode	Codewhale	We	Status	Reason
 P-001	CLI dispatcher & applets	pi [command]	opencode <subcommand>	codewhale <command>	we <command> (run/config/models/permissions/redaction/auth/session/doctor/mcp/tui)	match	core CLI shape matches pi-style subcommands
 P-002	Print one-shot mode	-p/--print	run	exec	-p/--print, run	match	same semantics; we default permission chat
 P-003	JSON/RPC output modes	--mode json/rpc	run --format json	exec --output-format stream-json	--mode text, --mode json (JSONL events), --mode rpc (initialize/prompt/abort/shutdown, correlation id)	match	SPEC-CLI-002; REQ-CLI-001/002; json/rpc done; extended RPC commands OPEN
-P-004	@files and stdin input	@path, stdin	@path, stdin	@path, stdin	@path completion in TUI; stdin in wizard	match	CLI run @files planned; TUI @ completion present
+P-004	@files and stdin input	@path, stdin	@path, stdin	@path, stdin	@path expansion in run (text files) + stdin prompt + TUI @ completion	match	CLI @files/stdin text done; image content blocks/-- semantics next
 P-005	Help: short and full	-h/--help	--help	-h/--help	-h/--h short, -help/--help/help full EN, man RU+EN	match	D-22/REQ-CLI-005 implemented
 P-006	Config files default	yaml/json	yaml/json	config.toml	config.yaml + models.yaml (JSON second)	match	D-26/D-30 split; JSON legacy supported
 P-007	Config management CLI+TUI	/settings, JSON	opencode.jsonc, /connect	config/settings	we config get/set/unset/theme/provider/model/wizard, TUI /settings + /wizard live reload	match	one config.Service; full menu expansion planned

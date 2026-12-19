@@ -137,6 +137,8 @@ func helpSpecs() map[string]helpSpec {
 				`we run --yolo "run the full test suite and clean up"`,
 				`we run --provider openai --model gpt-4o-mini "explain go.mod"`,
 				`we run -c "continue the previous session"`,
+				`we run @README.md "summarize this file"`,
+				`printf "explain go.mod" | we run`,
 			},
 		},
 		"config": {

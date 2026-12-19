@@ -57,6 +57,7 @@ we run "запусти тесты и исправь ошибки"
 we run --model local/llama3.1 --auto "приведи код в порядок"  # --auto = full-access
 we run -c "продолжи последнюю сессию"
 we run --no-session "разовый вопрос"
+we run @README.md "кратко опиши файл"  # @file и stdin как источник промпта
 we run --no-context-files "вопрос"  # не читать AGENTS.md/CLAUDE.md проекта
 we run --mode json "дай JSONL-события"  # машиночитаемый вывод (stdout — только JSONL)
 # RPC: JSONL-команды initialize/prompt/abort/shutdown на stdin, ответы/события на stdout

@@ -4,6 +4,13 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- `@files`/stdin в `we run` (WE-0040, план 0036): раскрытие существующих
+  `@path` файлов с лимитами, чтение промпта из не-TTY stdin, отсутствующие
+  `@...` остаются литералом; тесты unit/integration; справка/руководства
+  RU/EN; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - TUI-сессии (WE-0039, план 0035): подключён `SessionStore` в `we tui`,
   флаги `--session-dir`/`--no-session`; команды `/new`, `/session`, `/name`,
   `/resume`, `/fork`, `/clone`, `/export`, `/import` работают по умолчанию;

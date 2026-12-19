@@ -73,6 +73,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
+		prompt = readPromptStdin(streams)
+	}
+	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
 		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
 		return 2
 	}
@@ -142,6 +145,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: determine working directory: %v\n", err)
 		return 1
+	}
+	if mode != "rpc" {
+		expanded, err := expandAtFiles(prompt, workDir)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+			return 1
+		}
+		prompt = expanded
 	}
 	client, err := llm.NewClient(llm.ProviderSpec{
 		API:     resolved.API,
