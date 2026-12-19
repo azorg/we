@@ -524,7 +524,7 @@ type tuiApprover struct {
 // Approve implements core.Approver. In raw mode it reads one key; in line
 // mode it asks for a one-letter answer on stdin.
 func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core.ApprovalDecision, error) {
-	prompt := fmt.Sprintf("[approval] %s %q — [o]nce [s]ession [p]roject [d]eny: ", req.Tool, req.Resource)
+	prompt := fmt.Sprintf("[approval] %s %q — [o]nce [s]ession [p]roject [g]lobal [d]eny: ", req.Tool, req.Resource)
 	fmt.Fprint(a.session.out, prompt)
 	var answer string
 	if a.session.rawReader != nil {
@@ -549,6 +549,8 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		return core.ApprovalSession, nil
 	case "p", "project":
 		return core.ApprovalProject, nil
+	case "g", "global", "a", "always":
+		return core.ApprovalGlobal, nil
 	default:
 		return core.ApprovalDeny, nil
 	}

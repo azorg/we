@@ -80,6 +80,8 @@ const (
 	ApprovalSession ApprovalDecision = "session"
 	// ApprovalProject allows matching calls for this project (persisted).
 	ApprovalProject ApprovalDecision = "project"
+	// ApprovalGlobal allows matching calls globally for this user (persisted).
+	ApprovalGlobal ApprovalDecision = "global"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
 )

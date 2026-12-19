@@ -128,4 +128,32 @@ func TestRun_ApproverScopes(t *testing.T) {
 	}
 }
 
+func TestRun_ApproverGlobalStoresUserRule(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	agentDir := t.TempDir()
+	svc, _ := perm.NewService(agentDir, dir)
+	approver := &fakeApprover{decision: ApprovalGlobal}
+	fc := &fakeClient{responses: []*llm.Response{
+		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "c1", Name: "read", Input: json.RawMessage(`{"path":"note.txt"}`)}}},
+		{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}},
+	}}
+	res, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", Client: fc, Permissions: svc, Approver: approver}, "read")
+	if err != nil || res.Text != "ok" {
+		t.Fatalf("Run = %q err=%v", res.Text, err)
+	}
+	entries, _ := svc.List()
+	foundGlobal := false
+	for _, e := range entries {
+		if e.Scope == perm.User && e.Tool == "read" && e.Resource == "note.txt" && e.Effect == perm.Allow {
+			foundGlobal = true
+		}
+	}
+	if !foundGlobal {
+		t.Errorf("global grant not persisted: %+v", entries)
+	}
+}
+
 // EOF: "permissions_test.go"

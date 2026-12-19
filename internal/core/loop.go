@@ -208,11 +208,14 @@ func askApproval(ctx context.Context, opts Options, call llm.ContentBlock, resou
 	switch decision {
 	case ApprovalOnce:
 		return true, tools.ApprovedPolicy(), "", nil
-	case ApprovalSession, ApprovalProject:
+	case ApprovalSession, ApprovalProject, ApprovalGlobal:
 		if opts.Permissions != nil {
 			scope := perm.Session
-			if decision == ApprovalProject {
+			switch decision {
+			case ApprovalProject:
 				scope = perm.Project
+			case ApprovalGlobal:
+				scope = perm.User
 			}
 			if _, err := opts.Permissions.Grant(scope, call.Name, resource, perm.Allow); err != nil {
 				return false, tools.StrictPolicy(), "permission denied: store rule: " + err.Error(), nil

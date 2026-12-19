@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- В approval-диалог TUI добавлена опция глобального разрешения
+  (`ApprovalGlobal`, ключ `g`/`global`/`always`) с сохранением в
+  пользовательский scope (`~/.we/permissions.yaml`, `user.rules`);
+  обновлены core/TUI/спеки/руководства, тесты global grant PASS; `make
+  check` PASS; коммит локальный.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - ОС-песочница Linux `REQ-SEC-040` (WE-0015, план 0010): добавлен
   `internal/tools/sandbox.go` — probe `/usr/bin/bwrap`, `SandboxKind()`
   (`linux-bwrap`/`none`), обёртка strict shell-команд (read-only root,

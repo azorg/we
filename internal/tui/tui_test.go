@@ -119,6 +119,39 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 	}
 }
 
+func TestLineModeApprovalGlobalOption(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, _ := perm.NewService(agentDir, ws)
+	var decision core.ApprovalDecision
+	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver) (core.Result, error) {
+		d, err := approver.Approve(ctx, core.ApprovalRequest{Tool: "read", Resource: "README.md"})
+		decision = d
+		return core.Result{Text: "ok"}, err
+	}
+	input := "hello\ng\n/quit\n"
+	var out bytes.Buffer
+	if err := New().Run(context.Background(), Options{
+		Streams:     Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:     ws,
+		Config:      config.Default(),
+		Permissions: svc,
+		Redaction:   redact.NewDefault(),
+		ModelRef:    "m",
+		Mode:        core.PermissionChat,
+		Executor:    executor,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if decision != core.ApprovalGlobal {
+		t.Errorf("decision = %q, want global", decision)
+	}
+	if !strings.Contains(out.String(), "[g]lobal") {
+		t.Errorf("approval prompt missing global option: %q", out.String())
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestThemesAndSettingsMenu(t *testing.T) {

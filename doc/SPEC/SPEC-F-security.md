@@ -292,7 +292,7 @@
   symlink escape, protected/secret paths, сеть/env-секреты, лимиты,
   неразбираемый shell-синтаксис → deny (`AC-SEC-01`).
 - Тесты прав/подтверждений: default `chat` без approver'а → deny;
-  `once`/`session`/`project`/`deny`; единый CLI/TUI сервис
+  `once`/`session`/`project`/`global`/`deny`; единый CLI/TUI сервис
   grant/list/revoke/reset/mode; хранение `~/.we/permissions.yaml` (JSON
   второй вариант)
   (0600, канонический путь, проектный `.we/` только сужает);
