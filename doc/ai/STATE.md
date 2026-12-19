@@ -361,3 +361,21 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 
 - Техдолг: открытого нет (каркас без кода).
 - Закрытых дефектов/аудитов нет.
+
+## Сессия 2026-12-19: анализ SPEC, планы и продвижение этапа 2–3
+
+- Проведён аудит соответствия SPEC → `doc/ai/audit/0049.spec-compliance-gap.md`;
+  заведены планы `0050..0057`, техдолг `doc/ai/debt/TECH-DEBT.md`
+  (`TD-001..003`, `make debt-check`), обновлены `TODO`/`plans/README`.
+- Реализовано и проверено (каждый атомарный коммит в `develop`, без push):
+  default-промпт `we <prompt>` и `--list-models`; `we config edit`;
+  `we auth login/check/print-api-key/print-bearer-token`; TUI-режимы
+  скроллбара `auto/always/hidden` (`UI-016`); `double-escape-action` и
+  Ctrl+C 500мс (`UI-017`); MCP Streamable HTTP (JSON/SSE/session/headers);
+  Lua-инструменты расширений в `run/TUI`; проектный overlay конфигурации
+  `D-34` (`LoadWorkspace`, narrowing `permission-mode`/`redaction`,
+  `--approve/-a`, `--no-approve/-na`); глобальный `--agent-dir`.
+- Проверки: `make check` PASS, `go test ./...` PASS, tmux 17/17,
+  `debt-check` active=3 findings=0.
+- Остаётся: см. планы 0050–0057 / `TODO` (этап 3 расширения, TUI
+  `REQ-TUI-011..018`, i18n/документация RU/EN, приёмка 0.0.1).

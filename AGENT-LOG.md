@@ -4,6 +4,18 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Оформлены анализ/планы/техдолг по запросам Автора: аудит
+  `doc/ai/audit/0049.spec-compliance-gap.md` (матрица INV/REQ/AC, факты,
+  разрывы), планы `0050..0057` (`WE-0053..WE-0060`) с тестами и
+  документацией, реестр `doc/ai/debt/TECH-DEBT.md` (`TD-001..003`, статус
+  В РАБОТЕ, сводка сгенерирована `debt_check.py`), цель `make debt-check`
+  в `Makefile`/`make check`, обновлены `TODO`, `STATE`, `plans/README`.
+- Проверки: `python3 ../ai-rnd/tools/debt_check.py --check --root .` —
+  active=3 findings=0; `make check` PASS (tmux 17/17). Коммит в `develop`,
+  без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 2 / `REQ-CLI-001`, `SPEC-D` §2.5: глобальный `--agent-dir DIR`
   (и `--agent-dir=DIR`) теперь работает перед любой командой и в
   default-командe (`we --agent-dir DIR config path`, `... --version`, ...),

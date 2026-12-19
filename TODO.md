@@ -14,3 +14,12 @@
 [~] WE-0010  Ограничение прав агента, guardrails (workspace/sudo/деструктивные/сеть/env), default chat, подтверждения once/session/project, единый `we permissions`, `--full-access/--yolo`; сделано: guard/perm/core/CLI (план 0004); осталось: Seatbelt/Windows sandbox, managed policy, receipts
 [~] WE-0011  Маскирование/демаскирование чувствительных данных перед LLM по умолчанию (секреты/PII/абсолютные пути/теги); сделано: `internal/redact` + core/config + CLI `we redaction` + TUI `/redaction` (планы 0005/0006); осталось: `/preview-request`, потоковый декодинг, шифрованный vault
 [~] WE-0013  Полное управление конфигурацией из CLI/TUI («на лету»), go doc комментарии YAML, качественные Escape-темы TUI; сделано: config get/set/unset/theme, /theme /settings /reload, 13 тем + пользовательские YAML (план 0008); осталось: полное меню/все секции, confdocs-check, PTY/снимки, i18n
+
+[~] WE-0053  Трассировка SPEC (`TRACE.tsv`), гейты и программа 0050–0057; сделано: аудит 0049, планы 0050–0057, `debt-check`; осталось: `tools/spectrace`, `TRACE-MAP/TRACE.tsv`, ARCH-RULES, гейты
+[~] WE-0054  Полная схема конфигурации, `/settings`, i18n RU/EN, UX-приёмка (план 0051); сделано: overlay D-34, scrollbar/double-esc поля, `config edit`, auth surface; осталось: схема всех секций, меню/поиск/go doc, `pkg/i18n`/`/lang`, `AC-UX-001`
+[~] WE-0055  Движок TUI pi `REQ-TUI-011..018` (план 0052); сделано: scrollbar modes, double-Esc/Ctrl+C, tmux 17/17, Lua tools; осталось: компоненты/дифф/оверлеи/редактор-семантика/tool-компоненты/поиск/токены/UI-API
+[~] WE-0056  Платформа расширений и MCP (план 0053); сделано: Lua tools в run/TUI, MCP HTTP JSON/SSE, state/pack/install; осталось: capability/events, Go/Python bwrap, MCP OAuth/exposure/tool_search, подпись, docs RU/EN, пилот `AC-EXT-01`
+[~] WE-0057  Полная CLI-поверхность (план 0054); сделано: default prompt, `--list-models`, `config edit`, `auth` surface, глобальный `--agent-dir`; осталось: `--models`/resume/fork/ресурсные флаги, `pack/update/list`, `internal/cliui`, man подкоманд
+[ ] WE-0058  Безопасность/receipts/managed policy/observability/NFR (план 0055)
+[ ] WE-0059  Субагенты/оркестрация/compaction/tree (план 0056)
+[ ] WE-0060  Документация RU/EN/UX-приёмка/паритет/релиз 0.0.1/ai-rnd (план 0057)

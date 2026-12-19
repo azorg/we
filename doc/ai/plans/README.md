@@ -21,3 +21,13 @@
 Правила: один план — один файл `NNNN.plan-<тема>.md`, находки —
 `NNNN.findings.md`; `NNNN` не переиспользуется; нормативные требования —
 только в `doc/SPEC/`; архитектурные решения — в `doc/ai/adr/`.
+| 0050 | `0050.plan-spec-traceability-gates.md` | Трассировка SPEC, доказательства, гейты и программа 0050–0057 (WE-0053) | ЧЕРНОВИК | 2026-12-19 |
+| 0051 | `0051.plan-config-settings-i18n.md` | Полная конфигурация, `/settings`, i18n RU/EN и UX-приёмка (WE-0054) | В РАБОТЕ | 2026-12-19 |
+| 0052 | `0052.plan-tui-engine-pi-parity.md` | Движок TUI pi, редактор/контент, селекторы, токены, UI-API (WE-0055) | В РАБОТЕ | 2026-12-19 |
+| 0053 | `0053.plan-extensions-capabilities-mcp.md` | Расширения, capability-API, рантаймы, MCP, пилот (WE-0056) | В РАБОТЕ | 2026-12-19 |
+| 0054 | `0054.plan-cli-surface.md` | Полная CLI-поверхность, вывод, man и `internal/cliui` (WE-0057) | В РАБОТЕ | 2026-12-19 |
+| 0055 | `0055.plan-security-observability-nfr.md` | Безопасность, receipts/managed policy, наблюдаемость, NFR (WE-0058) | ЧЕРНОВИК | 2026-12-19 |
+| 0056 | `0056.plan-subagents-sessions-compaction.md` | Субагенты/оркестрация, сессии, compaction и дерево (WE-0059) | ЧЕРНОВИК | 2026-12-19 |
+| 0057 | `0057.plan-docs-ux-parity-release.md` | Документация RU/EN, UX, паритет, релиз 0.0.1 и ai-rnd (WE-0060) | ЧЕРНОВИК | 2026-12-19 |
+
+Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).
