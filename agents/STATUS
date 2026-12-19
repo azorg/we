@@ -1,1 +1,1 @@
-DONE pi 2026-12-19T19:14:06Z TUI residuals closed (jump/regular/undo/wide/golden/contrast/mock queue), retry D-41, thinking payload D-39, ext state/uninstall D-37; make check PASS; tmux 15/15; e2e 16/16
+DONE pi 2026-12-19T19:54:19Z TUI residuals closed, LLM retry/thinking, ext state and Lua runtime; make check PASS; tmux 15/15; e2e 16/16
