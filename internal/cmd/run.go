@@ -43,6 +43,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	var appendPrompts stringListFlag
 	var sessionDir, sessionID string
 	var auto, fullAccess, yolo, continueSession, noSession, noMCP, noContextFiles bool
+	var toolkit, excludeTools stringListFlag
+	var noTools, noBuiltinTools bool
 	var maxTokens, maxSteps int
 	fs.StringVar(&provider, "provider", "", "provider name (default: config or opencode-go)")
 	fs.StringVar(&model, "model", "", "model identifier (default: config or deepseek-v4.1-flash)")
@@ -64,6 +66,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noSession, "no-session", false, "do not load or save a session")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
+	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
+	fs.Var(&toolkit, "tools", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
+	fs.Var(&excludeTools, "xt", "exclude tools by name/glob (repeatable/comma list)")
+	fs.Var(&excludeTools, "exclude-tools", "exclude tools by name/glob (repeatable/comma list)")
+	fs.BoolVar(&noTools, "nt", false, "disable all tools")
+	fs.BoolVar(&noTools, "no-tools", false, "disable all tools")
+	fs.BoolVar(&noBuiltinTools, "nbt", false, "disable built-in tools (MCP tools remain)")
+	fs.BoolVar(&noBuiltinTools, "no-builtin-tools", false, "disable built-in tools (MCP tools remain)")
 	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
 	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
 	if err := fs.Parse(args); err != nil {
@@ -233,7 +243,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext)
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
-	if !noMCP {
+	if !noMCP && !noTools {
 		var mcpWarnings []string
 		mcpCleanup, mcpWarnings, err = registerMCPTools(registry, workDir)
 		if err != nil {
@@ -245,6 +255,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	defer mcpCleanup()
+	registry, err = filterToolRegistry(registry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
+	if noTools {
+		subagents = nil
+	}
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if mode == "rpc" {

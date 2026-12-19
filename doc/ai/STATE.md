@@ -269,6 +269,9 @@
 
 - `--system-prompt`/`--append-system-prompt` (план 0037).
 
+- Фильтры инструментов `--tools`/`--exclude-tools`/`--no-tools`/
+  `--no-builtin-tools` (план 0038).
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

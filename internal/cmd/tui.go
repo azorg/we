@@ -37,7 +37,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.SetOutput(io.Discard)
 	var modelRef, permission, sessionDir, systemPrompt string
 	var appendPrompts stringListFlag
-	var noMCP, noContextFiles, noSession bool
+	var noMCP, noContextFiles, noSession, noTools, noBuiltinTools bool
+	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
@@ -46,6 +47,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default: config session-dir or ~/.we/sessions)")
 	fs.BoolVar(&noSession, "no-session", false, "disable local session persistence in the TUI")
+	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
+	fs.Var(&toolkit, "tools", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
+	fs.Var(&excludeTools, "xt", "exclude tools by name/glob (repeatable/comma list)")
+	fs.Var(&excludeTools, "exclude-tools", "exclude tools by name/glob (repeatable/comma list)")
+	fs.BoolVar(&noTools, "nt", false, "disable all tools")
+	fs.BoolVar(&noTools, "no-tools", false, "disable all tools")
+	fs.BoolVar(&noBuiltinTools, "nbt", false, "disable built-in tools (MCP tools remain)")
+	fs.BoolVar(&noBuiltinTools, "no-builtin-tools", false, "disable built-in tools (MCP tools remain)")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
@@ -96,7 +105,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	roles := loadAgentRoles(workDir)
 	noContext := noContextFiles || !projectTrusted(workDir)
 	registry := tools.NewBuiltins()
-	if !noMCP {
+	if !noMCP && !noTools {
 		cleanup, warnings, err := registerMCPTools(registry, workDir)
 		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: mcp config: %v\n", err)
@@ -106,6 +115,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		for _, w := range warnings {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
+	}
+	registry, err = filterToolRegistry(registry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
 	}
 	engine := redact.New(redact.Options{
 		Enabled:   cfg.Redaction.Enabled,
@@ -152,9 +166,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:          engine,
 			SystemPrompt:       systemText,
 			AppendSystemPrompt: appendText,
-			Subagents:          makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext),
-			NoContextFiles:     noContext,
-			OnEvent:            onEvent,
+			Subagents: func() core.SubagentRunner {
+				if noTools {
+					return nil
+				}
+				return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext)
+			}(),
+			NoContextFiles: noContext,
+			OnEvent:        onEvent,
 		}, prompt)
 	}
 	if sessionDir == "" {

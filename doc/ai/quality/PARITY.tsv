@@ -13,7 +13,7 @@ P-011	Thinking levels	off..max / Shift+Tab	model thinking	Ctrl+T / levels	/think
 P-012	Sessions persistence	JSONL	storage	JSONL/sqlite-like	JSONL ~/.we/sessions; TUI wired to file store (--session-dir/--no-session)	match	store Save/Load/Latest/List; CLI + TUI /new /resume /fork /name /export /import/compact wired
 P-013	Sessions tree/fork/clone	/tree /fork /clone	/fork /session	fork	resume/fork/clone/resume/export/import	match	linear history; tree navigator visual UI planned
 P-014	Compaction	/compact	compaction config	compaction	/compact local summary + full history archive; LLM summary/config planned	match	REQ-SES-002; pkg/compaction + TUI /compact + archive 0600
-P-015	Tool set	read/bash/edit/write/grep/find/ls	read/edit/shell/glob/grep	read/write/edit/bash/search	read/write/edit/bash/grep/find/ls	match	built-in tool set + limits/timeouts
+P-015	Tool set	read/bash/edit/write/grep/find/ls	read/edit/shell/glob/grep	read/write/edit/bash/search	read/write/edit/bash/grep/find/ls; --tools/--exclude-tools/--no-tools/--no-builtin-tools filtering	match	built-in tool set + limits/timeouts + CLI tool filters
 P-016	Permissions model	no built-in approvals; extensions	permissions/policies	permissions.toml + approval modes	chat default, once/session/project/global/deny, we permissions	match	D-24/ADR-0009; central ~/.we/permissions.yaml
 P-017	Sensitive data masking	no built-in	no built-in	credential model-bound redaction + preview	reversible secrets/PII/paths/email/URL/tags default-on + we redaction	match	D-25/ADR-0010; pkg/redact core, TUI/CLI
 P-018	OS sandbox	external containers/sandboxes	permissions only	bubblewrap/Seatbelt	Linux bubblewrap strict shell + honest none fallback	match	REQ-SEC-040 Linux; macOS planned, Windows build+Wine smoke

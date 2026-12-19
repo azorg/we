@@ -4,6 +4,14 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Фильтры инструментов (WE-0042, план 0038): `--tools`/`-t`,
+  `--exclude-tools`/`-xt`, `--no-tools`/`-nt`, `--no-builtin-tools`/`-nbt`
+  в `run`/`tui`; allowlist/+-/glob, сохранение MCP при allowlist,
+  отключение agent при no-tools; справка/руководства RU/EN; тесты
+  фильтра и CLI; `make check` PASS; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - `--system-prompt`/`--append-system-prompt` (WE-0041, план 0037):
   `core.Options.AppendSystemPrompt`, file-or-text резолвер и повторяемый
   флаг в `run`/`rpc`/`tui`; справка/руководства RU/EN; тест
