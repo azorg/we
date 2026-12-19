@@ -25,12 +25,15 @@ type Theme struct {
 	Warning string `yaml:"warning" json:"warning"`
 	Prompt  string `yaml:"prompt" json:"prompt"`
 	Text    string `yaml:"text" json:"text"`
+	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
+	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
 }
 
 // BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
 var BuiltinThemeNames = []string{
 	"dark", "light", "gost", "green-unix", "youth", "cyberpunk", "dracula",
 	"gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half",
+	"pi",
 }
 
 var builtinThemes = map[string]Theme{
@@ -47,6 +50,9 @@ var builtinThemes = map[string]Theme{
 	"tokyo-night": {Name: "tokyo-night", Header: "38;5;111;1", Accent: "38;5;149", Muted: "38;5;61", Error: "38;5;204;1", Success: "38;5;114", Warning: "38;5;179", Prompt: "38;5;141;1", Text: "38;5;189"},
 	"one-dark":    {Name: "one-dark", Header: "38;5;75;1", Accent: "38;5;173", Muted: "38;5;243", Error: "38;5;204;1", Success: "38;5;107", Warning: "38;5;180", Prompt: "38;5;75;1", Text: "38;5;253"},
 	"one-half":    {Name: "one-half", Header: "38;5;110;1", Accent: "38;5;216", Muted: "38;5;246", Error: "38;5;204;1", Success: "38;5;108", Warning: "38;5;222", Prompt: "38;5;110;1", Text: "38;5;253"},
+	// pi is a pi-inspired palette (not a byte-for-byte copy): bright accents,
+	// occasional background highlights for header/prompt/rules/footer.
+	"pi": {Name: "pi", Header: "38;5;75;48;5;236;1", Accent: "38;5;213;1", Muted: "38;5;245", Error: "38;5;203;48;5;236;1", Success: "38;5;114", Warning: "38;5;221", Prompt: "38;5;39;48;5;236;1", Text: "38;5;252", Rule: "38;5;240;48;5;235", Footer: "38;5;250;48;5;235"},
 }
 
 func themesDir() string {
@@ -111,6 +117,10 @@ func LookupTheme(name string) (Theme, bool) {
 				t.Prompt = code
 			case "text":
 				t.Text = code
+			case "rule":
+				t.Rule = code
+			case "footer":
+				t.Footer = code
 			}
 		}
 		fillThemeDefaults(&t)
@@ -144,6 +154,12 @@ func fillThemeDefaults(t *Theme) {
 	}
 	if t.Text == "" {
 		t.Text = def.Text
+	}
+	if t.Rule == "" {
+		t.Rule = def.Muted
+	}
+	if t.Footer == "" {
+		t.Footer = def.Muted
 	}
 }
 

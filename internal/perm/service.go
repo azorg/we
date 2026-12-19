@@ -541,10 +541,18 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool) {
 }
 
 // matchPattern matches a whole value using * (zero or more chars, including
-// path separators) and ? (one char), case-insensitively on Windows.
+// path separators) and ? (one char), case-insensitively on Windows. A
+// trailing "/**" additionally matches the directory itself ("dir" and
+// "dir/...").
 func matchPattern(pattern, value string) bool {
 	if pattern == "*" || pattern == "" && value == "" {
 		return true
+	}
+	if strings.HasSuffix(pattern, "/**") {
+		prefix := strings.TrimSuffix(pattern, "/**")
+		if value == prefix || strings.HasPrefix(value, prefix+"/") {
+			return true
+		}
 	}
 	// Dynamic programming wildcard match: * matches any sequence, ? one char.
 	p := []rune(pattern)

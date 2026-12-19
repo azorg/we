@@ -276,7 +276,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
 			noSession: noSession, noContext: noContext, systemPrompt: systemText,
-			appendSystem: appendText, history: rpcHistory,
+			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), history: rpcHistory,
 		}
 		return rs.run()
 	}
@@ -319,6 +319,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		AppendSystemPrompt: appendText,
 		Subagents:          subagents,
 		NoContextFiles:     noContext,
+		Pricing:            pricingFromModel(resolved.ModelConfig),
 		OnEvent:            onEvent,
 	}, prompt)
 	if err != nil {
@@ -342,13 +343,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if jsonOut != nil {
 		jsonOut.emit("message", map[string]any{"role": "assistant", "text": res.Text})
-		jsonOut.emit("usage", map[string]any{
-			"input_tokens":   res.Usage.InputTokens,
-			"output_tokens":  res.Usage.OutputTokens,
-			"total_tokens":   res.Usage.TotalTokens,
-			"request_bytes":  res.Usage.RequestBytes,
-			"response_bytes": res.Usage.ResponseBytes,
-		})
+		jsonOut.emit("usage", usageJSON(res.Usage))
 		jsonOut.emit("done", map[string]any{"text": res.Text})
 		return 0
 	}

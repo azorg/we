@@ -146,7 +146,10 @@ pi/opencode/codewhale.
   инверсию, читаемые цветовые схемы/темы (встроенные + пользовательские
   YAML-темы; пример — набор тем `cterm`, включая dark, light, gost,
   green-unix, youth, cyberpunk, dracula, gruvbox, nord, catppuccin,
-  tokyo-night, one-dark, one-half), переключение темы через конфиг/CLI/TUI
+  tokyo-night, one-dark, one-half и тему `pi` — pi-вдохновлённую палитру
+  с яркими акцентами и фоновыми выделениями заголовка/промпта/правил/
+  футера; цвета задаются темой отдельно, необязательные поля `rule`/
+  `footer` (SGR с фоном) с fallback на `muted`), переключение темы через конфиг/CLI/TUI
   с предпросмотром; качественная типографика/отступы/разделители
   (Unicode box/text с fallback), состояния streaming/tool/error/thinking
   различимы цветом и атрибутами, а не только символами `+`, `-`, `|`;
@@ -194,7 +197,12 @@ pi/opencode/codewhale.
   Tab принимает с пробелом для команд/файлов и закрывает меню; Up/Down
   меняют выбор; Esc закрывает меню, не очищая ввод; Enter принимает и
   отправляет); 80x24 без прокрутки экрана и потери верхней строки.
-  Проверка: `UI-001..UI-010`, `AC-TUI-01/02`, сравнение с pi в tmux.
+  Проверка: `UI-001..UI-012`, `AC-TUI-01/02`, сравнение с pi в tmux.
+- `REQ-TUI-010 (MUST)` **Домашний каталог в футере.** В строке `dir:`
+  футера путь внутри `$HOME` MUST сокращаться до `~` (`~` для самого
+  дома, `~/<относительный путь>` для вложенных каталогов), а вне `$HOME` —
+  отображаться полным абсолютным путём без сокращений. Проверка:
+  `TestFooterHomeTildeAndPiTheme`, `UI-011`, `AC-TUI-02`.
 
 ### 4.3. Совместимость и паритет с аналогами
 
@@ -265,6 +273,14 @@ pi/opencode/codewhale.
   сохраняться при перезаписи/миграции (`yconf`); дрейф комментариев
   ловится гейтом (`make confdocs-check`); JSON-комментариев не содержит.
   Проверка: `AC-CFG-01/05`, тест дрейфа.
+- `REQ-CFG-011 (MUST)` В `models.yaml` (`providers.<p>.models.<m>`) MUST
+  поддерживаться необязательные параметры стоимости/энергии
+  (`input-cost`, `output-cost`, `cache-read-cost`, `cache-write-cost`,
+  `currency`, `power-watts`, `energy-price-kwh`), валидация
+  неотрицательных значений, отображение в `we models --json` и
+  round-trip YAML/JSON без потери комментариев; отсутствие параметров не
+  меняет поведение (`cost:unknown`). Проверка: `TestModelPricingAndEnergyConfig`,
+  `AC-CFG-03`/`AC-E2E-001`.
 - `REQ-CFG-003 (MUST)` Повторное сохранение YAML MUST сохранять
   комментарии/порядок/неизвестные ключи (переиспользование `yconf`,
   `D-12`), запись атомарная; `--mkconf`/`--updateconf`-эквиваленты
@@ -308,6 +324,18 @@ pi/opencode/codewhale.
 - `REQ-LLM-011 (SHOULD)` Поддержка команды `we auth` (login/logout/status/
   api-key) и env-переменных провайдеров; экспорт credentials — только по
   явному запросу и без логов. Проверка: тесты/сценарии.
+- `REQ-LLM-012 (MUST)` Учёт стоимости LLM MUST использовать необязательные
+  параметры модели в `models.yaml`: `input-cost`, `output-cost`,
+  `cache-read-cost`, `cache-write-cost`, `currency` (цена за 1M токенов;
+  по умолчанию USD) и `power-watts`/`energy-price-kwh` для локальных
+  моделей (энергия = Вт × часы / 1000 × цена/кВт·ч по длительности
+  вызовов); при отсутствии параметров стоимость — `unknown`; при наличии
+  считаются токены×цена/1M и/или энергия, стоимость отображается в футере
+  TUI (`cost:$x.xxxx`/`unknown`) и в `usage` JSONL/RPC (`cost`,
+  `cost_known`, `currency`, `energy_kwh`, `duration_ms`); значения
+  валидируются (неотрицательные) и переживают YAML/JSON round-trip.
+  Проверка: `TestModelPricingAndEnergyConfig`, `TestCostAccounting*`,
+  `TestFooterCostFormatting`, `AC-E2E-001`.
 
 ### 4.6. Сессии и контекст
 
@@ -509,7 +537,11 @@ pi/opencode/codewhale.
 - `REQ-SEC-003 (MUST)` **Ограничение прав по умолчанию и явные
   разрешения:** zero-config режим `chat` не исполняет действий без
   явного разрешения; на действие предлагаются «разово / до конца
-  сессии / для проекта / отказ»; выдача и отзыв прав — единый механизм
+  сессии / для проекта / отказ», а для путевых read-инструментов
+  (`read/grep/find/ls`) и write/edit — дополнительный выбор «на весь
+  каталог и подкаталоги» (read- или write-capability; ключи O/S/P/G для
+  once/session/project/global; правило хранится как `dir/**` для
+  соответствующих инструментов); выдача и отзыв прав — единый механизм
   с просмотром в CLI и TUI (правила session/project/user, центральный
   пользовательский store `~/.we/permissions.json`, проектные настройки
   только сужают); простой одношаговый `--full-access`/`--yolo`/`--auto`

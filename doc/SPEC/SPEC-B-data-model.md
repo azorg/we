@@ -66,8 +66,9 @@ defaults. Неизвестные ключи — предупреждение (и
   `true`, отключается в `/settings` или `we config set mouse false`);
 - `theme`: имя встроенной или пользовательской темы TUI (по умолчанию
   `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
-  gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half; пользовательские
-  темы — YAML `~/.we/themes/*.yaml`, JSON — второй вариант); смена темы
+  gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half/pi; пользовательские
+  темы — YAML `~/.we/themes/*.yaml`, JSON — второй вариант; необязательные
+  `rule`/`footer` SGR с фоном); смена темы
   применяется «на лету»;
 - `redaction`: `enabled` (по умолчанию `true`), `entities`, `allowlist`,
   `tags` — обратимое маскирование секретов/PII/абсолютных путей на границе
@@ -98,7 +99,10 @@ defaults. Неизвестные ключи — предупреждение (и
 - `providers.<name>`: `api` (`anthropic-messages|openai-completions|
   google-generative-ai|...`), `base-url`, `auth-ref`/`api-key-env`,
   `headers`, `models` (карта/список: `id`, `name`, `context-window`,
-  `max-tokens`, `input/output/thinking/tools`, `compat`);
+  `max-tokens`, `input/output/thinking/tools`, `compat`,
+  `input-cost`/`output-cost`/`cache-read-cost`/`cache-write-cost` (цена за
+  1M токенов), `currency` (USD по умолчанию), `power-watts`/
+  `energy-price-kwh` (кВт·ч для локальных моделей));
 - `models`/`modelThinkingLevels` — совместимые алиасы/настройки;
 - старые `provider`/`model`/`base-url` — совместимое сокращение (миграция
   `we config migrate`); секреты — только auth-ref/env.

@@ -226,6 +226,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check(len(rules) == 2, f"expected 2 rules of width 80, got rows {rules}")
         check(rules == [19, 21], f"rules at rows {rules}, want [19, 21]")
         check(lines[22].startswith("dir:"), f"footer line 1 = {lines[22]!r}")
+        check(lines[22].startswith("dir:" + ws), f"outside-home dir should stay absolute: {lines[22]!r}")
         check("sess:" in lines[23] and "cost:unknown" in lines[23], f"footer line 2 = {lines[23]!r}")
         return lines
 
@@ -413,6 +414,43 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-008", "we")
         return "layout/rules/footer/cursor adapt to resize"
 
+    # UI-011 home abbreviation in footer (~ vs absolute)
+    def ui011():
+        proj = os.path.join(home, "proj")
+        os.makedirs(proj, exist_ok=True)
+        if tmux.has_session("wehome"):
+            tmux.kill_session("wehome")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("wehome", cmd, proj, 80, 24)
+        lines = tmux.wait_until("wehome", lambda ls: any(l.startswith("dir:") for l in ls), 6, "home footer")
+        foot = next(l for l in lines if l.startswith("dir:"))
+        check(foot.startswith("dir:~/proj  git:"), f"home project footer = {foot!r}")
+        tmux.kill_session("wehome")
+        return "home cwd shown as ~/proj; outside stays absolute"
+
+    # UI-012 pi theme colors/backgrounds
+    def ui012():
+        if tmux.has_session("wepi"):
+            tmux.kill_session("wepi")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} WE_THEME=pi "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("wepi", cmd, ws, 80, 24)
+        tmux.wait_text("wepi", "dir:", 6)
+        ansi = tmux.capture("wepi", ansi=True)
+        joined = "\n".join(ansi)
+        check("48;5;" in joined, "pi theme background SGR missing")
+        for code in ("38;5;75", "48;5;236", "38;5;240", "48;5;235"):
+            check(code in joined, f"pi theme SGR {code} missing")
+        plain = tmux.capture("wepi")
+        check(all(visible_len(l) <= 80 for l in plain), "pi theme plain content exceeds 80")
+        tmux.kill_session("wepi")
+        return "pi theme colors/background SGR applied"
+
     # UI-009 pi parity
     def ui009():
         if not pi_path:
@@ -514,6 +552,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-008", ui008)
     record("UI-009", ui009)
     record("UI-010", ui010)
+    record("UI-011", ui011)
+    record("UI-012", ui012)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

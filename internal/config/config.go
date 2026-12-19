@@ -260,6 +260,13 @@ func (c Config) Validate() error {
 	if strings.TrimSpace(c.Theme) == "" {
 		return errors.New("config: theme is required")
 	}
+	for pname, p := range c.Providers {
+		for mname, m := range p.Models {
+			if m.InputCost < 0 || m.OutputCost < 0 || m.CacheReadCost < 0 || m.CacheWriteCost < 0 || m.PowerWatts < 0 || m.EnergyPriceKWh < 0 {
+				return fmt.Errorf("config: provider %s model %s: pricing/energy values must be non-negative", pname, mname)
+			}
+		}
+	}
 	return nil
 }
 

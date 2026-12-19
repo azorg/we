@@ -703,6 +703,13 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.usage.TotalTokens += res.Usage.TotalTokens
 	s.usage.RequestBytes += res.Usage.RequestBytes
 	s.usage.ResponseBytes += res.Usage.ResponseBytes
+	s.usage.DurationMs += res.Usage.DurationMs
+	s.usage.EnergyKWh += res.Usage.EnergyKWh
+	s.usage.Cost += res.Usage.Cost
+	if res.Usage.CostKnown {
+		s.usage.CostKnown = true
+		s.usage.Currency = res.Usage.Currency
+	}
 	if res.Text != "" {
 		s.lastResp = res.Text
 		s.sayMarkdown(res.Text)
@@ -888,7 +895,11 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		}
 		return d, nil
 	}
-	prompt := fmt.Sprintf("[approval] %s %q — [o]nce [s]ession [p]roject [g]lobal [d]eny: ", req.Tool, req.Resource)
+	prompt := fmt.Sprintf("[approval] %s %q — [o/s/p/g]=once/session/project/global", req.Tool, req.Resource)
+	if cap := core.DirectoryCapability(req.Tool); cap != "" {
+		prompt += fmt.Sprintf(" [O/S/P/G]=dir-%s", cap)
+	}
+	prompt += " [d]eny: "
 	fmt.Fprint(a.session.out, prompt)
 	var answer string
 	if a.session.rawReader != nil {
@@ -904,8 +915,20 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		}
 		answer = strings.TrimSpace(line)
 	}
-	answer = strings.ToLower(strings.TrimSpace(answer))
+	raw := strings.TrimSpace(answer)
+	answer = strings.ToLower(raw)
 	fmt.Fprintln(a.session.out)
+	// Uppercase scope keys grant the directory subtree (read tools or write/edit).
+	switch raw {
+	case "O":
+		return core.ApprovalDirOnce, nil
+	case "S":
+		return core.ApprovalDirSession, nil
+	case "P":
+		return core.ApprovalDirProject, nil
+	case "G":
+		return core.ApprovalDirGlobal, nil
+	}
 	switch answer {
 	case "o", "once", "y", "yes":
 		return core.ApprovalOnce, nil
@@ -1055,7 +1078,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len(input)
 	}
 	if s.pendingApproval != nil {
-		label := fmt.Sprintf("approval: %s %q  [o]nce [s]ession [p]roject [g]lobal [d]eny", s.pendingApproval.req.Tool, s.pendingApproval.req.Resource)
+		req := s.pendingApproval.req
+		label := fmt.Sprintf("approval: %s %q  [o/s/p/g]exact", req.Tool, req.Resource)
+		if cap := core.DirectoryCapability(req.Tool); cap != "" {
+			label += fmt.Sprintf("  [O/S/P/G]dir-%s", cap)
+		}
+		label += "  [d]eny"
 		input = []rune(label)
 		displayCursor = len(input)
 	}
@@ -1094,16 +1122,20 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		ctxText += fmt.Sprintf("/%d", ctxLimit)
 	}
 	footer1 := fmt.Sprintf("dir:%s  git:%s  model:%s",
-		sanitize(s.opts.WorkDir), displayOr(s.gitBranch(), "-"), s.modelRef)
-	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:unknown  mode:%s  think:%s  rules:%d",
-		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, s.mode, s.thinking, s.ruleCount())
+		sanitize(displayHomePath(s.opts.WorkDir)), displayOr(s.gitBranch(), "-"), s.modelRef)
+	footer2 := fmt.Sprintf("sess:%s  ctx:%s  tok:%d/%d  cost:%s  mode:%s  think:%s  rules:%d",
+		s.sessionShort(), ctxText, s.usage.InputTokens, s.usage.OutputTokens, formatCost(s.usage), s.mode, s.thinking, s.ruleCount())
 	if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
 		footer2 += fmt.Sprintf("  bytes:%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes)
 	}
 	if s.picker != "" {
 		footer2 = "Up/Down select, Enter confirm, Esc cancel"
 	} else if s.pendingApproval != nil {
-		footer2 = "o=once s=session p=project g=global d=deny"
+		req := s.pendingApproval.req
+		footer2 = "o/s/p/g=once/session/project/global  d=deny"
+		if cap := core.DirectoryCapability(req.Tool); cap != "" {
+			footer2 = "o/s/p/g=exact  O/S/P/G=dir-" + cap + " subtree  d=deny"
+		}
 	} else if s.busy {
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		footer2 = fmt.Sprintf("%s working %.1fs  sent:~%dB  recv:%dB  tok:%d/%d  [Esc abort]",
@@ -1225,9 +1257,24 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		} else if markdown.VisibleWidth(line) > cols {
 			line = markdown.Truncate(line, cols)
 		}
+		if line != "" && !strings.Contains(line, "\x1b[") && s.colors {
+			trimmed := strings.TrimLeft(line, " ")
+			switch {
+			case strings.HasPrefix(trimmed, "we "):
+				line = Paint(line, s.theme.Header, true)
+			case strings.HasPrefix(trimmed, "error:"):
+				line = Paint(line, s.theme.Error, true)
+			case strings.HasPrefix(trimmed, "warning:"):
+				line = Paint(line, s.theme.Warning, true)
+			case strings.HasPrefix(trimmed, "> "):
+				line = Paint(line, s.theme.Prompt, true)
+			case strings.HasPrefix(trimmed, "thinking:"):
+				line = Paint(line, s.theme.Muted, true)
+			}
+		}
 		outRows = append(outRows, line)
 	}
-	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.theme.Muted, s.colors))
+	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.ruleCode(), s.colors))
 	for i := 0; i < editorHeight; i++ {
 		idx := editorWinStart + i
 		text := ""
@@ -1242,7 +1289,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		outRows = append(outRows, text)
 	}
-	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.theme.Muted, s.colors))
+	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.ruleCode(), s.colors))
 	for i, cl := range compLines {
 		if markdown.VisibleWidth(cl) > cols {
 			cl = markdown.Truncate(cl, cols)
@@ -1260,7 +1307,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		outRows = append(outRows, cl)
 	}
 	for _, fl := range footerLines {
-		outRows = append(outRows, Paint(fl, s.theme.Muted, s.colors))
+		outRows = append(outRows, Paint(fl, s.footerCode(), s.colors))
 	}
 	if len(outRows) > rows {
 		outRows = outRows[:rows]
@@ -1287,6 +1334,34 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.editorTop = visible + 2
 	fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", cursorRowAbs, cursorColAbs)
 	_, _ = out.WriteString(b.String())
+}
+
+func formatCost(u core.Usage) string {
+	if !u.CostKnown {
+		return "unknown"
+	}
+	cur := strings.ToUpper(strings.TrimSpace(u.Currency))
+	if cur == "" {
+		cur = "USD"
+	}
+	if cur == "USD" {
+		return fmt.Sprintf("$%.4f", u.Cost)
+	}
+	return fmt.Sprintf("%.4f%s", u.Cost, cur)
+}
+
+func (s *session) ruleCode() string {
+	if strings.TrimSpace(s.theme.Rule) != "" {
+		return s.theme.Rule
+	}
+	return s.theme.Muted
+}
+
+func (s *session) footerCode() string {
+	if strings.TrimSpace(s.theme.Footer) != "" {
+		return s.theme.Footer
+	}
+	return s.theme.Muted
 }
 
 func (s *session) ruleCount() int {

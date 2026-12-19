@@ -4,6 +4,22 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- E2E-матрица (WE-0046, план 0042, `D-43`): Go-пакет `e2e/` с реальным
+  бинарём, mock HTTP/SSE/MCP, реестр `doc/ai/qa/E2E-MATRIX.tsv` (16
+  сценариев) + дрейф-гейт, `make e2e-matrix-check`, протокол
+  `doc/ai/qa/e2e-protocol.md`; 16/16 PASS.
+- Стоимость/энергия, тема `pi`, `~` в футере, directory-права (WE-0047,
+  план 0043, `D-44..D-47`): поля pricing/energy в `models.yaml`,
+  `core.Usage` cost/energy/duration + расчёт, JSON/RPC usage и футер;
+  live `~/.we/models.yaml` (DeepSeek $0.30/$1.20/$0.006 peak; OpenCode Go
+  $0.30/$1.20); `pi`-тема с фоновыми SGR `rule`/`footer`; `displayHomePath`
+  (`~`/`~/...`/абсолют вне HOME); directory approvals read/write
+  (`dir/**`, клавиши O/S/P/G); тесты; спеки
+  `REQ-CFG-011`/`REQ-LLM-012`/`REQ-TUI-004,008,010`/`REQ-SEC-003`/
+  `SPEC-B/C/D/F/T/Q/H`; `make check` PASS, tmux 12/12; коммит в `develop`.
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - TUI-паритет с pi и методика тестирования (WE-0044/0045, планы
   0040/0041, `D-42`): `pkg/markdown.Wrap` — ANSI-aware word-wrap по
   пробелам; TUI переведён на pi-лейаут (outputPad 1, две линейки `─`

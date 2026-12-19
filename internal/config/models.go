@@ -75,6 +75,27 @@ type Model struct {
 
 	// Compat holds provider-specific compatibility flags.
 	Compat map[string]string `yaml:"compat,omitempty" json:"compat,omitempty"`
+
+	// InputCost is the API price per 1M uncached input tokens (currency units).
+	InputCost float64 `yaml:"input-cost,omitempty" json:"input-cost,omitempty"`
+
+	// OutputCost is the API price per 1M output tokens (currency units).
+	OutputCost float64 `yaml:"output-cost,omitempty" json:"output-cost,omitempty"`
+
+	// CacheReadCost is the API price per 1M cache-hit input tokens.
+	CacheReadCost float64 `yaml:"cache-read-cost,omitempty" json:"cache-read-cost,omitempty"`
+
+	// CacheWriteCost is the API price per 1M cache-write input tokens.
+	CacheWriteCost float64 `yaml:"cache-write-cost,omitempty" json:"cache-write-cost,omitempty"`
+
+	// Currency is the pricing currency code (default USD).
+	Currency string `yaml:"currency,omitempty" json:"currency,omitempty"`
+
+	// PowerWatts is the local model power draw for kWh energy-cost accounting.
+	PowerWatts float64 `yaml:"power-watts,omitempty" json:"power-watts,omitempty"`
+
+	// EnergyPriceKWh is the electricity price per kWh for local models.
+	EnergyPriceKWh float64 `yaml:"energy-price-kwh,omitempty" json:"energy-price-kwh,omitempty"`
 }
 
 // ModelsFile is the persistent models.yaml models/provider configuration.
@@ -143,6 +164,17 @@ type ModelEntry struct {
 	Input         []string `json:"input,omitempty"`
 	Output        []string `json:"output,omitempty"`
 	Default       bool     `json:"default,omitempty"`
+
+	// InputCost/OutputCost/CacheReadCost/CacheWriteCost are prices per 1M tokens.
+	InputCost      float64 `json:"input-cost,omitempty"`
+	OutputCost     float64 `json:"output-cost,omitempty"`
+	CacheReadCost  float64 `json:"cache-read-cost,omitempty"`
+	CacheWriteCost float64 `json:"cache-write-cost,omitempty"`
+	Currency       string  `json:"currency,omitempty"`
+
+	// PowerWatts/EnergyPriceKWh configure local energy-cost accounting.
+	PowerWatts     float64 `json:"power-watts,omitempty"`
+	EnergyPriceKWh float64 `json:"energy-price-kwh,omitempty"`
 }
 
 // thinkingLevels lists the accepted thinking suffix values.
@@ -512,19 +544,26 @@ func (c Config) ListModels() []ModelEntry {
 				mbase = m.BaseURL
 			}
 			out = append(out, ModelEntry{
-				Provider:      name,
-				Model:         id,
-				Ref:           name + "/" + id,
-				Name:          m.Name,
-				API:           mapi,
-				BaseURL:       mbase,
-				ContextWindow: m.ContextWindow,
-				MaxTokens:     m.MaxTokens,
-				Thinking:      m.Thinking,
-				Tools:         m.Tools,
-				Input:         m.Input,
-				Output:        m.Output,
-				Default:       defaultRef == name+"/"+id,
+				Provider:       name,
+				Model:          id,
+				Ref:            name + "/" + id,
+				Name:           m.Name,
+				API:            mapi,
+				BaseURL:        mbase,
+				ContextWindow:  m.ContextWindow,
+				MaxTokens:      m.MaxTokens,
+				Thinking:       m.Thinking,
+				Tools:          m.Tools,
+				Input:          m.Input,
+				Output:         m.Output,
+				Default:        defaultRef == name+"/"+id,
+				InputCost:      m.InputCost,
+				OutputCost:     m.OutputCost,
+				CacheReadCost:  m.CacheReadCost,
+				CacheWriteCost: m.CacheWriteCost,
+				Currency:       m.Currency,
+				PowerWatts:     m.PowerWatts,
+				EnergyPriceKWh: m.EnergyPriceKWh,
 			})
 		}
 	}

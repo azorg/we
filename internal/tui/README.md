@@ -37,11 +37,12 @@ BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
 var BuiltinThemeNames = []string{
 	"dark", "light", "gost", "green-unix", "youth", "cyberpunk", "dracula",
 	"gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half",
+	"pi",
 }
 ```
 
 <a name="IsKnownTheme"></a>
-## func [IsKnownTheme](<theme.go#L204-L207>)
+## func [IsKnownTheme](<theme.go#L220-L223>)
 
 IsKnownTheme reports whether name resolves to a built-in or user theme.
 
@@ -59,7 +60,7 @@ func IsTerminal(f *os.File) bool
 ```
 
 <a name="Paint"></a>
-## func [Paint](<theme.go#L211-L216>)
+## func [Paint](<theme.go#L227-L232>)
 
 Paint wraps text in an SGR sequence; it returns plain text when code is
 empty or colors are disabled.
@@ -69,7 +70,7 @@ func Paint(text, code string, colors bool) string
 ```
 
 <a name="ThemeNames"></a>
-## func [ThemeNames](<theme.go#L172-L201>)
+## func [ThemeNames](<theme.go#L188-L217>)
 
 ThemeNames lists built-in and user theme names (sorted).
 
@@ -201,7 +202,7 @@ type Streams struct {
 ```
 
 <a name="Theme"></a>
-## type [Theme](<theme.go#L18-L28>)
+## type [Theme](<theme.go#L18-L30>)
 
 Theme is one TUI color scheme expressed as SGR parameter strings.
 
@@ -216,11 +217,13 @@ type Theme struct {
 	Warning string `yaml:"warning" json:"warning"`
 	Prompt  string `yaml:"prompt" json:"prompt"`
 	Text    string `yaml:"text" json:"text"`
+	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
+	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
 }
 ```
 
 <a name="LookupTheme"></a>
-### func [LookupTheme](<theme.go#L65-L120>)
+### func [LookupTheme](<theme.go#L71-L130>)
 
 LookupTheme resolves a built-in or user theme by name. User themes are
 YAML files in ~/.we/themes (JSON is accepted as the second format).

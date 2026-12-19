@@ -327,4 +327,29 @@ func (s *session) scrollbarGlyph(row, view, total, start int) string {
 	return "│"
 }
 
+// displayHomePath abbreviates paths inside the user's home directory with "~"
+// (home itself is "~", descendants "~/rel"); paths outside home stay absolute.
+func displayHomePath(path string) string {
+	if strings.TrimSpace(path) == "" {
+		return path
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || strings.TrimSpace(home) == "" {
+		return path
+	}
+	cleanHome := filepath.Clean(home)
+	cleanPath := filepath.Clean(path)
+	rel, err := filepath.Rel(cleanHome, cleanPath)
+	if err != nil || filepath.IsAbs(rel) {
+		return path
+	}
+	if rel == "." {
+		return "~"
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return path
+	}
+	return "~" + string(filepath.Separator) + rel
+}
+
 // EOF: "layout.go"

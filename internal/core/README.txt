@@ -8,6 +8,19 @@ and repeats until the model returns a final text answer or the step limit is
 reached. Session persistence and TUI integration are added on top of this core
 in later slices.
 
+FUNCTIONS
+
+func DirectoryCapability(tool string) string
+    DirectoryCapability reports the directory-subtree capability for a tool:
+    "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
+
+func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
+    DirectoryGrantPlan normalizes a tool call resource into a directory glob
+    pattern ("dir/**", or "*" for the workspace root) and the list of tools
+    sharing that capability. Read grants cover read/grep/find/ls; write grants
+    cover write/edit. Other tools cannot receive directory grants.
+
+
 TYPES
 
 type ApprovalDecision string
@@ -24,6 +37,13 @@ const (
 	ApprovalGlobal ApprovalDecision = "global"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
+
+	// ApprovalDir* decisions grant directory-subtree capabilities (read tools
+	// or write/edit tools) on the resource's directory and all subdirectories.
+	ApprovalDirOnce    ApprovalDecision = "dir-once"
+	ApprovalDirSession ApprovalDecision = "dir-session"
+	ApprovalDirProject ApprovalDecision = "dir-project"
+	ApprovalDirGlobal  ApprovalDecision = "dir-global"
 )
 type ApprovalRequest struct {
 	Tool     string
@@ -140,6 +160,9 @@ type Options struct {
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
+
+	// Pricing configures optional token/energy cost accounting for this run.
+	Pricing Pricing
 }
     Options configures one agent loop run.
 
@@ -158,6 +181,25 @@ const (
 	// PermissionFullAccess allows all built-in tools.
 	PermissionFullAccess PermissionMode = "full-access"
 )
+type Pricing struct {
+	InputCost      float64
+	OutputCost     float64
+	CacheReadCost  float64
+	CacheWriteCost float64
+	Currency       string
+	PowerWatts     float64
+	EnergyPriceKWh float64
+}
+    Pricing configures optional per-model API token prices (per 1M tokens) and
+    local energy-cost accounting (watts and price per kWh). Zero values leave
+    cost unknown unless another pricing/energy field is configured.
+
+func (p Pricing) Configured() bool
+    Configured reports whether any cost or energy accounting input is present.
+
+func (p Pricing) CurrencyOrDefault() string
+    CurrencyOrDefault returns the configured currency or USD.
+
 type Result struct {
 	// Text is the final assistant text.
 	Text string
@@ -195,6 +237,11 @@ type Usage struct {
 	TotalTokens   int
 	RequestBytes  int
 	ResponseBytes int
+	DurationMs    int64
+	EnergyKWh     float64
+	Cost          float64
+	CostKnown     bool
+	Currency      string
 }
-    Usage holds accumulated token counts for a run when reported by providers.
+    Usage holds accumulated token counts, latency and computed cost for a run.
 

@@ -97,7 +97,10 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 - По умолчанию (zero-config) — `chat`: действия инструментов требуют
   явного разрешения; в неинтерактивном режиме без approver'а — deny.
-- Подтверждение: `once` / `session` / `project` / `deny`.
+- Подтверждение: `once` / `session` / `project` / `global` / `deny`;
+  для путевых read (`read/grep/find/ls`) и write/edit — также каталог и
+  подкаталоги (`dir/**`) с выбором read/write-capability и scope
+  O/S/P/G (once/session/project/global).
 - Управление правами (просмотр/выдача/отзыв/сброс/режим) — единое:
   - CLI: `we permissions list|allow|deny|revoke|reset|mode`
     (`--scope project|user|session`, `--project PATH`, `--json`);
@@ -287,6 +290,10 @@ stdio (`command`,`args`,`env`,`cwd`)
   endpoint `https://opencode.ai/inference/go/anthropic`, обязательный
   `x-opencode-session`, ключ `OPENCODE_API_KEY`, модель по умолчанию
   `deepseek-v4.1-flash`).
+- Стоимость/энергия модели (необязательно): `input-cost`, `output-cost`,
+  `cache-read-cost`, `cache-write-cost` (цена/1M токенов), `currency`,
+  `power-watts`, `energy-price-kwh`; учитываются в `usage`/футере
+  (`REQ-LLM-012`, `REQ-CFG-011`), при отсутствии — `cost:unknown`.
 - Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
   `we models [search]`/`--list-models`; `--provider` ограничивает поиск.
 - Аутентификация: env (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` и др.),

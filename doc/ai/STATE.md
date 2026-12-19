@@ -280,6 +280,11 @@
   `TUI-CHECKS.tsv`, SKILL `.agents/skills/we-tui-testing`, `make
   tui-tmux-check` в `make check`, протокол `doc/ai/qa/tui-pi-parity.md`.
 
+- E2E-матрица (план 0042, D-43): `e2e/`, 16 сценариев, `E2E-MATRIX.tsv`,
+  `make e2e-matrix-check`, `e2e-protocol.md`; 16/16 PASS.
+- Стоимость LLM/энергии, тема `pi`, `~` в футере, directory-права
+  (план 0043, D-44..D-47); tmux 12/12.
+
 ## Проверки
 
 На 2026-12-19 (SPEC 0.0.1/архитектура):

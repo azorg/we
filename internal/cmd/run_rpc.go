@@ -43,6 +43,7 @@ type rpcSession struct {
 	noContext    bool
 	systemPrompt string
 	appendSystem string
+	pricing      core.Pricing
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -182,6 +183,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			AppendSystemPrompt: s.appendSystem,
 			Subagents:          s.subagents,
 			NoContextFiles:     s.noContext,
+			Pricing:            s.pricing,
 			OnEvent:            onEvent,
 		}, prompt)
 		if err != nil {
@@ -208,13 +210,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			}
 		}
 		s.out.emitFor("message", map[string]any{"role": "assistant", "text": res.Text}, reqID)
-		usage := map[string]any{
-			"input_tokens":   res.Usage.InputTokens,
-			"output_tokens":  res.Usage.OutputTokens,
-			"total_tokens":   res.Usage.TotalTokens,
-			"request_bytes":  res.Usage.RequestBytes,
-			"response_bytes": res.Usage.ResponseBytes,
-		}
+		usage := usageJSON(res.Usage)
 		s.out.emitFor("usage", usage, reqID)
 		s.out.emitFor("done", map[string]any{"text": res.Text}, reqID)
 		s.respond(req.ID, map[string]any{"text": res.Text, "usage": usage})

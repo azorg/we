@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"strings"
 
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
@@ -64,13 +65,45 @@ type Event struct {
 	IsError bool
 }
 
-// Usage holds accumulated token counts for a run when reported by providers.
+// Pricing configures optional per-model API token prices (per 1M tokens) and
+// local energy-cost accounting (watts and price per kWh). Zero values leave
+// cost unknown unless another pricing/energy field is configured.
+type Pricing struct {
+	InputCost      float64
+	OutputCost     float64
+	CacheReadCost  float64
+	CacheWriteCost float64
+	Currency       string
+	PowerWatts     float64
+	EnergyPriceKWh float64
+}
+
+// Configured reports whether any cost or energy accounting input is present.
+func (p Pricing) Configured() bool {
+	return p.InputCost != 0 || p.OutputCost != 0 || p.CacheReadCost != 0 || p.CacheWriteCost != 0 ||
+		(p.PowerWatts > 0 && p.EnergyPriceKWh > 0)
+}
+
+// CurrencyOrDefault returns the configured currency or USD.
+func (p Pricing) CurrencyOrDefault() string {
+	if v := strings.ToUpper(strings.TrimSpace(p.Currency)); v != "" {
+		return v
+	}
+	return "USD"
+}
+
+// Usage holds accumulated token counts, latency and computed cost for a run.
 type Usage struct {
 	InputTokens   int
 	OutputTokens  int
 	TotalTokens   int
 	RequestBytes  int
 	ResponseBytes int
+	DurationMs    int64
+	EnergyKWh     float64
+	Cost          float64
+	CostKnown     bool
+	Currency      string
 }
 
 // Result is the outcome of one agent-loop run.
@@ -106,6 +139,13 @@ const (
 	ApprovalGlobal ApprovalDecision = "global"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
+
+	// ApprovalDir* decisions grant directory-subtree capabilities (read tools
+	// or write/edit tools) on the resource's directory and all subdirectories.
+	ApprovalDirOnce    ApprovalDecision = "dir-once"
+	ApprovalDirSession ApprovalDecision = "dir-session"
+	ApprovalDirProject ApprovalDecision = "dir-project"
+	ApprovalDirGlobal  ApprovalDecision = "dir-global"
 )
 
 // ApprovalRequest describes an action waiting for explicit user approval.
@@ -191,6 +231,9 @@ type Options struct {
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
+
+	// Pricing configures optional token/energy cost accounting for this run.
+	Pricing Pricing
 }
 
 // Loop is the agent-loop component contract.

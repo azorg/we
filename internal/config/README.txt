@@ -214,6 +214,27 @@ type Model struct {
 
 	// Compat holds provider-specific compatibility flags.
 	Compat map[string]string `yaml:"compat,omitempty" json:"compat,omitempty"`
+
+	// InputCost is the API price per 1M uncached input tokens (currency units).
+	InputCost float64 `yaml:"input-cost,omitempty" json:"input-cost,omitempty"`
+
+	// OutputCost is the API price per 1M output tokens (currency units).
+	OutputCost float64 `yaml:"output-cost,omitempty" json:"output-cost,omitempty"`
+
+	// CacheReadCost is the API price per 1M cache-hit input tokens.
+	CacheReadCost float64 `yaml:"cache-read-cost,omitempty" json:"cache-read-cost,omitempty"`
+
+	// CacheWriteCost is the API price per 1M cache-write input tokens.
+	CacheWriteCost float64 `yaml:"cache-write-cost,omitempty" json:"cache-write-cost,omitempty"`
+
+	// Currency is the pricing currency code (default USD).
+	Currency string `yaml:"currency,omitempty" json:"currency,omitempty"`
+
+	// PowerWatts is the local model power draw for kWh energy-cost accounting.
+	PowerWatts float64 `yaml:"power-watts,omitempty" json:"power-watts,omitempty"`
+
+	// EnergyPriceKWh is the electricity price per kWh for local models.
+	EnergyPriceKWh float64 `yaml:"energy-price-kwh,omitempty" json:"energy-price-kwh,omitempty"`
 }
     Model describes one model entry within a provider.
 
@@ -231,6 +252,17 @@ type ModelEntry struct {
 	Input         []string `json:"input,omitempty"`
 	Output        []string `json:"output,omitempty"`
 	Default       bool     `json:"default,omitempty"`
+
+	// InputCost/OutputCost/CacheReadCost/CacheWriteCost are prices per 1M tokens.
+	InputCost      float64 `json:"input-cost,omitempty"`
+	OutputCost     float64 `json:"output-cost,omitempty"`
+	CacheReadCost  float64 `json:"cache-read-cost,omitempty"`
+	CacheWriteCost float64 `json:"cache-write-cost,omitempty"`
+	Currency       string  `json:"currency,omitempty"`
+
+	// PowerWatts/EnergyPriceKWh configure local energy-cost accounting.
+	PowerWatts     float64 `json:"power-watts,omitempty"`
+	EnergyPriceKWh float64 `json:"energy-price-kwh,omitempty"`
 }
     ModelEntry is one row for model listing and selection UIs.
 

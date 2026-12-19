@@ -624,6 +624,70 @@ plain/ANSI/курсора, реестр `doc/ai/qa/TUI-CHECKS.tsv` с дрейф
 `doc/ai/qa/tui-pi-parity.md`, дефекты 0004–0007. Источник: указания
 Автора 2026-12-19. Пересмотр: после стабилизации TUI/сравнения pi.
 
+
+`D-43` ПРИНЯТО 2026-12-19. E2E-матрица: вариант A — Go-пакет `e2e/`
+запускает собранный реальный бинарь `we` в изолированных
+`HOME`/`WE_AGENT_DIR`/`WE_SESSION_DIR`/workspace против локальных mock
+HTTP/SSE-провайдеров и mock MCP; реестр `doc/ai/qa/E2E-MATRIX.tsv`
+(`E2E-NNN`) с дрейф-гейтом ID↔тесты; артефакты `build/e2e/`
+(`report.json`, `E2E-*.json`), цель `make e2e-matrix-check` и вхождение в
+`go test ./...`; TUI-слой переиспользует `scripts/tui-tmux-test.py`.
+Контекст: выбор Автора A (2026-12-19) на вопрос о e2e-матрице.
+Последствия: `REQ-TEST-010`, `AC-E2E-001`, `SPEC-G/Q/H`, `e2e/`,
+`doc/ai/qa/e2e-protocol.md`, план 0042.
+
+`D-44` ПРИНЯТО 2026-12-19. Отображение домашнего каталога в футере:
+если рабочая папка равна `$HOME` — `dir:~`; если внутри `$HOME` —
+`dir:~/<отн. путь>`; вне домашнего каталога — полный абсолютный путь без
+сокращений. Контекст: указание Автора 2026-12-19 («Домашний каталог в
+футере предлагаю в стиле ~, а не /home/user (зафиксируй). Если мы вне
+домашней папки, тогда без выбора - полный путь»). Последствия:
+`REQ-TUI-010`, `internal/tui/layout.go` (`displayHomePath`), тесты
+`TestFooterHomeTildeAndPiTheme`, `UI-011`, `SPEC-T` §2.1, `AC-TUI-02`.
+
+`D-45` ПРИНЯТО 2026-12-19. Встроенная тема `pi`: вдохновлённая палитрой
+pi (яркие акценты, цветовой/фоновый акцент для заголовка, промпта,
+разделителей и футера; не побайтовая копия). Цвета задаются темой
+отдельно; добавлены необязательные поля `rule`/`footer` (SGR-параметры,
+включая фон) с fallback на `muted`; пользовательские YAML-темы могут их
+задавать. Контекст: указание Автора 2026-12-19 («У pi достаточно пёстрая
+тема... Можно одну из тем так и назвать — pi»). Последствия:
+`REQ-TUI-004`, `internal/tui/theme.go`, `tui.go`, `TestThemesAndSettingsMenu`,
+`TestFooterHomeTildeAndPiTheme`, `UI-012`, `SPEC-B`/`SPEC-T`/`SPEC-Q`.
+
+`D-46` ПРИНЯТО 2026-12-19. Стоимость LLM в `models.yaml`: у модели
+необязательные цены за 1M токенов (`input-cost`, `output-cost`,
+`cache-read-cost`, `cache-write-cost`) и валюта (`currency`, default USD),
+а для локальных моделей — энергопараметры (`power-watts`,
+`energy-price-kwh`): расход = токены×цена/1M (API) и/или `Вт × часы / 1000
+× цена/кВт·ч` (по длительности вызовов); при отсутствии параметров —
+`cost:unknown`. Текущие показатели для live `~/.we/models.yaml`
+(источники на 2026-12-19): DeepSeek API `deepseek-flash` — peak
+$0.30/1M input (cache miss), $1.20/1M output, cache-hit $0.006/1M
+(off-peak ×0.5); OpenCode Go `deepseek-v4.1-flash` — $0.30/1M input,
+$1.20/1M output (OpenCode Data / Go docs). Контекст: указание Автора
+2026-12-19. Последствия: `REQ-CFG-011`, `REQ-LLM-012`, `SPEC-B/D/T`,
+`internal/config`, `internal/core`, `internal/cmd`, `internal/tui`.
+
+
+`D-47` ПРИНЯТО 2026-12-19. Подтверждения прав для путевых инструментов:
+для read-класса (`read/grep/find/ls`) и write/edit добавляется выбор
+разрешения на весь каталог и подкаталоги (read/write capability), с
+областью once/session/project/global (клавиши `O`/`S`/`P`/`G` в
+TUI/строковом approval; обычные `o/s/p/g` — точный ресурс); правило
+хранится как `<dir>/**` для всех инструментов capability (read:
+read/grep/find/ls; write: write/edit), `**` матчит каталог и потомков;
+`approval` показывает подсказку `[O/S/P/G]dir-read|dir-write`, футер —
+`O/S/P/G=dir-... subtree`; default `chat`, deny/scope-политика и
+hard-guardrails не меняются. Контекст: указание Автора 2026-12-19
+(«Когда меня спрашивают разрешить ли мне ls или еще чего... выбор прав
+доступа на чтение или запись на ВЕСЬ каталог и подкаталоги»).
+Последствия: `REQ-SEC-003`, `SPEC-C` §4.0, `SPEC-D` §2.4a, `SPEC-F`,
+`SPEC-T` §5.3a, `AC-SEC-02`, `internal/core` (`ApprovalDir*`,
+`DirectoryCapability/Plan`), `internal/perm` (`matchPattern` `/**`),
+`internal/tui`, тесты `TestDirectoryGrantReadAndWrite`,
+`Test_MatchPatternDirectoryGlob`, `TestApprovalDirectoryKeyMappingAndLabel`.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

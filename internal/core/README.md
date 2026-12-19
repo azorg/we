@@ -16,6 +16,8 @@ on top of this core in later slices.
 
 ## Index
 
+- [func DirectoryCapability](#DirectoryCapability)
+- [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [type ApprovalDecision](#ApprovalDecision)
 - [type ApprovalRequest](#ApprovalRequest)
 - [type Approver](#Approver)
@@ -25,14 +27,39 @@ on top of this core in later slices.
 - [type MessagesClient](#MessagesClient)
 - [type Options](#Options)
 - [type PermissionMode](#PermissionMode)
+- [type Pricing](#Pricing)
+  - [func (Pricing) Configured](#Pricing.Configured)
+  - [func (Pricing) CurrencyOrDefault](#Pricing.CurrencyOrDefault)
 - [type Result](#Result)
   - [func Run](#Run)
 - [type SubagentRequest](#SubagentRequest)
 - [type SubagentRunner](#SubagentRunner)
 - [type Usage](#Usage)
 
+<a name="DirectoryCapability"></a>
+## func [DirectoryCapability](<loop.go#L331-L340>)
+
+DirectoryCapability reports the directory-subtree capability for a tool:
+"read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
+
+```go
+func DirectoryCapability(tool string) string
+```
+
+<a name="DirectoryGrantPlan"></a>
+## func [DirectoryGrantPlan](<loop.go#L346-L383>)
+
+DirectoryGrantPlan normalizes a tool call resource into a directory glob
+pattern ("dir/**", or "*" for the workspace root) and the list of tools
+sharing that capability. Read grants cover read/grep/find/ls; write grants
+cover write/edit. Other tools cannot receive directory grants.
+
+```go
+func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
+```
+
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L96>)
+## type [ApprovalDecision](<interface.go#L129>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -45,6 +72,10 @@ type ApprovalDecision string
 <a name="ApprovalProject"></a>
 <a name="ApprovalGlobal"></a>
 <a name="ApprovalDeny"></a>
+<a name="ApprovalDirOnce"></a>
+<a name="ApprovalDirSession"></a>
+<a name="ApprovalDirProject"></a>
+<a name="ApprovalDirGlobal"></a>
 ```go
 const (
 	// ApprovalOnce allows exactly this call once.
@@ -57,11 +88,18 @@ const (
 	ApprovalGlobal ApprovalDecision = "global"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
+
+	// ApprovalDir* decisions grant directory-subtree capabilities (read tools
+	// or write/edit tools) on the resource's directory and all subdirectories.
+	ApprovalDirOnce    ApprovalDecision = "dir-once"
+	ApprovalDirSession ApprovalDecision = "dir-session"
+	ApprovalDirProject ApprovalDecision = "dir-project"
+	ApprovalDirGlobal  ApprovalDecision = "dir-global"
 )
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L112-L119>)
+## type [ApprovalRequest](<interface.go#L152-L159>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -77,7 +115,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L123-L125>)
+## type [Approver](<interface.go#L163-L165>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -89,7 +127,7 @@ type Approver interface {
 ```
 
 <a name="Event"></a>
-## type [Event](<interface.go#L47-L65>)
+## type [Event](<interface.go#L48-L66>)
 
 Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -116,7 +154,7 @@ type Event struct {
 ```
 
 <a name="EventType"></a>
-## type [EventType](<interface.go#L31>)
+## type [EventType](<interface.go#L32>)
 
 EventType identifies an agent-loop event for UI frontends.
 
@@ -145,7 +183,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L197-L200>)
+## type [Loop](<interface.go#L240-L243>)
 
 Loop is the agent-loop component contract.
 
@@ -157,7 +195,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L90-L93>)
+## type [MessagesClient](<interface.go#L123-L126>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -169,7 +207,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L143-L194>)
+## type [Options](<interface.go#L183-L237>)
 
 Options configures one agent loop run.
 
@@ -225,11 +263,14 @@ type Options struct {
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
+
+	// Pricing configures optional token/energy cost accounting for this run.
+	Pricing Pricing
 }
 ```
 
 <a name="PermissionMode"></a>
-## type [PermissionMode](<interface.go#L15>)
+## type [PermissionMode](<interface.go#L16>)
 
 PermissionMode controls which tools may run non-interactively.
 
@@ -256,8 +297,45 @@ const (
 )
 ```
 
+<a name="Pricing"></a>
+## type [Pricing](<interface.go#L71-L79>)
+
+Pricing configures optional per-model API token prices (per 1M tokens) and
+local energy-cost accounting (watts and price per kWh). Zero values leave
+cost unknown unless another pricing/energy field is configured.
+
+```go
+type Pricing struct {
+	InputCost      float64
+	OutputCost     float64
+	CacheReadCost  float64
+	CacheWriteCost float64
+	Currency       string
+	PowerWatts     float64
+	EnergyPriceKWh float64
+}
+```
+
+<a name="Pricing.Configured"></a>
+### func (Pricing) [Configured](<interface.go#L82-L85>)
+
+Configured reports whether any cost or energy accounting input is present.
+
+```go
+func (p Pricing) Configured() bool
+```
+
+<a name="Pricing.CurrencyOrDefault"></a>
+### func (Pricing) [CurrencyOrDefault](<interface.go#L88-L93>)
+
+CurrencyOrDefault returns the configured currency or USD.
+
+```go
+func (p Pricing) CurrencyOrDefault() string
+```
+
 <a name="Result"></a>
-## type [Result](<interface.go#L77-L87>)
+## type [Result](<interface.go#L110-L120>)
 
 Result is the outcome of one agent-loop run.
 
@@ -276,7 +354,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<loop.go#L30-L32>)
+### func [Run](<loop.go#L31-L33>)
 
 Run executes one user prompt through the tool-using agent loop.
 
@@ -285,7 +363,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L128-L137>)
+## type [SubagentRequest](<interface.go#L168-L177>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -303,7 +381,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L140>)
+## type [SubagentRunner](<interface.go#L180>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
@@ -312,9 +390,9 @@ type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, erro
 ```
 
 <a name="Usage"></a>
-## type [Usage](<interface.go#L68-L74>)
+## type [Usage](<interface.go#L96-L107>)
 
-Usage holds accumulated token counts for a run when reported by providers.
+Usage holds accumulated token counts, latency and computed cost for a run.
 
 ```go
 type Usage struct {
@@ -323,6 +401,11 @@ type Usage struct {
 	TotalTokens   int
 	RequestBytes  int
 	ResponseBytes int
+	DurationMs    int64
+	EnergyKWh     float64
+	Cost          float64
+	CostKnown     bool
+	Currency      string
 }
 ```
 

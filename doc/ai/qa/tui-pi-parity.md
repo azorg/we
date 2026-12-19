@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/ai/qa/tui-pi-parity.md` |
 | Дата | 2026-12-19 |
-| Ревизия | `5fe1bf8` (D-42, REQ-TUI-007/008, REQ-TEST-009, tmux 10/10 PASS) |
+| Ревизия | текущая `develop` (D-42/44/45, REQ-TUI-007/008/010, tmux 12/12 PASS) |
 | Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
 | pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
 | we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
@@ -27,9 +27,12 @@
 | UI-008 | Resize 80x24 → 100x30 → 80x24: линейки/футер/курсор | PASS |
 | UI-009 | Сравнение с pi: геометрия, `/think` autocomplete + Tab, multiline cursor, scrollbar | PASS |
 | UI-010 | ANSI SGR присутствует, plain читаем | PASS |
+| UI-011 | `dir:` в футере: `~/proj` внутри HOME, абсолютный путь вне HOME | PASS |
+| UI-012 | Тема `pi`: SGR-акценты и фоновые выделения правил/футера/заголовка | PASS |
 
 ## Зафиксированные различия (осознанные / остатки)
 
+- Тема `pi` — pi-вдохновлённая (не побайтовая копия), цвета/фоны задаются темой.
 - Набор команд `we` шире pi (доп. `/theme`, `/wizard`, `/trust`, `/permissions`,
   `/redaction`, `/full-access` и др.); стартовый текст/версия — бренд `we`;
   это допустимое отличие, лейаут/взаимодействие сверены.

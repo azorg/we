@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/azorg/we/internal/llm"
@@ -116,12 +117,14 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 				emit(Event{Type: EventTextDelta, Delta: out})
 			}
 		}
+		callStart := time.Now()
 		var resp *llm.Response
 		if sc, ok := opts.Client.(llm.StreamingClient); ok {
 			resp, err = sc.MessagesStream(ctx, outbound, onDelta)
 		} else {
 			resp, err = opts.Client.Messages(ctx, outbound)
 		}
+		callDur := time.Since(callStart)
 		if err != nil {
 			return Result{}, err
 		}
@@ -140,6 +143,8 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 		usage = addUsage(usage, resp.Usage)
 		usage.ResponseBytes += resp.WireBytes
+		usage.DurationMs += callDur.Milliseconds()
+		usage = accountCost(usage, opts.Pricing, resp.Usage, callDur)
 		// Keep the model-visible (masked) content in history; decode only the
 		// values needed for tool execution and final user output.
 		maskedAssistant := maskMessage(re, llm.Message{Role: "assistant", Content: resp.Content})
@@ -292,9 +297,89 @@ func askApproval(ctx context.Context, opts Options, call llm.ContentBlock, resou
 			}
 		}
 		return true, tools.ApprovedPolicy(), "", nil
+	case ApprovalDirOnce, ApprovalDirSession, ApprovalDirProject, ApprovalDirGlobal:
+		if decision == ApprovalDirOnce {
+			return true, tools.ApprovedPolicy(), "", nil
+		}
+		scope := perm.Session
+		switch decision {
+		case ApprovalDirProject:
+			scope = perm.Project
+		case ApprovalDirGlobal:
+			scope = perm.User
+		}
+		if opts.Permissions == nil {
+			return false, tools.StrictPolicy(), "permission denied: directory grant requires permission store", nil
+		}
+		pattern, allowTools, ok := DirectoryGrantPlan(opts.WorkDir, call.Name, resource)
+		if !ok {
+			return false, tools.StrictPolicy(), "permission denied: directory grants are only available for path read/write tools", nil
+		}
+		for _, tool := range allowTools {
+			if _, err := opts.Permissions.Grant(scope, tool, pattern, perm.Allow); err != nil {
+				return false, tools.StrictPolicy(), "permission denied: store directory rule: " + err.Error(), nil
+			}
+		}
+		return true, tools.ApprovedPolicy(), "", nil
 	default:
 		return false, tools.StrictPolicy(), fmt.Sprintf("permission denied: %s %s rejected by user", call.Name, resource), nil
 	}
+}
+
+// DirectoryCapability reports the directory-subtree capability for a tool:
+// "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
+func DirectoryCapability(tool string) string {
+	switch tool {
+	case "read", "grep", "find", "ls":
+		return "read"
+	case "write", "edit":
+		return "write"
+	default:
+		return ""
+	}
+}
+
+// DirectoryGrantPlan normalizes a tool call resource into a directory glob
+// pattern ("dir/**", or "*" for the workspace root) and the list of tools
+// sharing that capability. Read grants cover read/grep/find/ls; write grants
+// cover write/edit. Other tools cannot receive directory grants.
+func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool) {
+	switch DirectoryCapability(tool) {
+	case "read":
+		allowTools = []string{"read", "grep", "find", "ls"}
+	case "write":
+		allowTools = []string{"write", "edit"}
+	default:
+		return "", nil, false
+	}
+	if workDir == "" {
+		workDir = "."
+	}
+	res := strings.TrimSpace(resource)
+	if res == "" {
+		res = "."
+	}
+	res = filepath.ToSlash(filepath.Clean(res))
+	dir := res
+	// For a concrete file inside workDir, grant the containing directory; for
+	// directories (ls/grep path, existing dir) grant the directory itself.
+	full := res
+	if !filepath.IsAbs(res) {
+		full = filepath.Join(workDir, filepath.FromSlash(res))
+	}
+	if info, err := os.Stat(full); err == nil {
+		if !info.IsDir() {
+			dir = filepath.ToSlash(filepath.Dir(res))
+		}
+	} else if tool != "ls" && filepath.Ext(res) != "" {
+		dir = filepath.ToSlash(filepath.Dir(res))
+	}
+	dir = strings.TrimPrefix(dir, "./")
+	dir = strings.TrimSuffix(dir, "/")
+	if dir == "." || dir == "" || dir == "/" {
+		return "*", allowTools, true
+	}
+	return dir + "/**", allowTools, true
 }
 
 // modeAllows enforces non-interactive mode policy when no rule matches.
@@ -412,26 +497,101 @@ func truncateToolOutput(s string) string {
 	return s[:cut] + "\n...[truncated]"
 }
 
+func findUsageInt(raw map[string]any, keys ...string) int {
+	var walk func(v any, depth int) (int, bool)
+	walk = func(v any, depth int) (int, bool) {
+		if depth > 4 {
+			return 0, false
+		}
+		m, ok := v.(map[string]any)
+		if !ok {
+			return 0, false
+		}
+		for _, k := range keys {
+			if val, ok := m[k]; ok {
+				switch n := val.(type) {
+				case float64:
+					return int(n), true
+				case int:
+					return n, true
+				case int64:
+					return int(n), true
+				case uint64:
+					return int(n), true
+				case json.Number:
+					if x, err := n.Int64(); err == nil {
+						return int(x), true
+					}
+				}
+			}
+		}
+		for _, val := range m {
+			if n, ok := walk(val, depth+1); ok {
+				return n, true
+			}
+		}
+		return 0, false
+	}
+	n, _ := walk(raw, 0)
+	return n
+}
+
+func hasUsageKey(raw map[string]any, key string) bool {
+	if _, ok := raw[key]; ok {
+		return true
+	}
+	for _, v := range raw {
+		if m, ok := v.(map[string]any); ok {
+			if hasUsageKey(m, key) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func usageCounts(raw map[string]any) (in, out, cached, cacheWrite int) {
+	in = findUsageInt(raw, "input_tokens", "prompt_tokens", "promptTokenCount")
+	out = findUsageInt(raw, "output_tokens", "completion_tokens", "candidatesTokenCount")
+	cached = findUsageInt(raw, "cache_read_input_tokens", "cache_read_tokens", "prompt_cache_hit_tokens", "cached_tokens", "cachedContentTokenCount")
+	cacheWrite = findUsageInt(raw, "cache_creation_input_tokens", "cache_write_tokens", "cache_creation_tokens")
+	return
+}
+
+func accountCost(u Usage, p Pricing, raw map[string]any, dur time.Duration) Usage {
+	if !p.Configured() {
+		return u
+	}
+	in, out, cached, cacheWrite := usageCounts(raw)
+	billableIn := in
+	// OpenAI/DeepSeek prompt_tokens include cached tokens; Anthropic
+	// input_tokens exclude cache_* counters, so only subtract when the
+	// provider reports prompt_tokens-style totals.
+	if cached > 0 && hasUsageKey(raw, "prompt_tokens") {
+		billableIn -= cached
+		if billableIn < 0 {
+			billableIn = 0
+		}
+	}
+	cost := (float64(billableIn)*p.InputCost + float64(out)*p.OutputCost +
+		float64(cached)*p.CacheReadCost + float64(cacheWrite)*p.CacheWriteCost) / 1e6
+	if p.PowerWatts > 0 && p.EnergyPriceKWh > 0 {
+		kwh := p.PowerWatts * dur.Seconds() / 3600 / 1000
+		u.EnergyKWh += kwh
+		cost += kwh * p.EnergyPriceKWh
+	}
+	u.Cost += cost
+	u.CostKnown = true
+	u.Currency = p.CurrencyOrDefault()
+	return u
+}
+
 func addUsage(dst Usage, raw map[string]any) Usage {
 	if len(raw) == 0 {
 		return dst
 	}
-	get := func(keys ...string) int {
-		for _, k := range keys {
-			if v, ok := raw[k]; ok {
-				switch n := v.(type) {
-				case float64:
-					return int(n)
-				case int:
-					return n
-				}
-			}
-		}
-		return 0
-	}
-	in := get("input_tokens", "prompt_tokens", "promptTokenCount")
-	out := get("output_tokens", "completion_tokens", "candidatesTokenCount")
-	total := get("total_tokens", "totalTokenCount")
+	in, out, _, _ := usageCounts(raw)
+	total := findUsageInt(raw, "total_tokens", "totalTokenCount")
 	if total == 0 {
 		total = in + out
 	}

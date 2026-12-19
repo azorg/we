@@ -145,6 +145,11 @@ transcript. The two bottom footer lines show directory/git/model and
 session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
 `/settings` and `/hotkeys`).
 
+Inside `$HOME` the footer directory is shown as `~`/`~/...`; outside home
+the full path is shown. The built-in `pi` theme is a pi-inspired palette
+with color and background accents (all colors come from the theme; themes
+`dark`…`pi` are available).
+
 TUI automated checks: `make tui-tmux-check` (tmux 80x24, pi comparison when
 available) and `make tui-pty-check`; methodology — SKILL
 `.agents/skills/we-tui-testing/SKILL.md`, registry

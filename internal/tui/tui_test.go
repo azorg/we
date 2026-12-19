@@ -152,7 +152,7 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	if decision != core.ApprovalGlobal {
 		t.Errorf("decision = %q, want global", decision)
 	}
-	if !strings.Contains(out.String(), "[g]lobal") {
+	if !strings.Contains(out.String(), "[o/s/p/g]=once/session/project/global") {
 		t.Errorf("approval prompt missing global option: %q", out.String())
 	}
 }
@@ -617,7 +617,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	svc, _ := perm.NewService(agentDir, ws)
 	names := ThemeNames()
-	for _, want := range []string{"dark", "light", "gost", "cyberpunk", "dracula", "gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half"} {
+	for _, want := range []string{"dark", "light", "gost", "cyberpunk", "dracula", "gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half", "pi"} {
 		found := false
 		for _, n := range names {
 			if n == want {
@@ -630,6 +630,9 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	if th, ok := LookupTheme("gost"); !ok || th.Header == "" || th.Accent == "" {
 		t.Errorf("LookupTheme(gost) = %+v ok=%v", th, ok)
+	}
+	if th, ok := LookupTheme("pi"); !ok || th.Rule == "" || th.Footer == "" || !strings.Contains(th.Footer, "48;5;") {
+		t.Errorf("LookupTheme(pi) = %+v ok=%v", th, ok)
 	}
 	if !strings.Contains(Paint("hi", "38;5;39;1", true), "\x1b[") {
 		t.Errorf("Paint did not emit SGR escape")
@@ -907,4 +910,105 @@ func TestCompletionCounterLine(t *testing.T) {
 	}
 }
 
+func TestFooterHomeTildeAndPiTheme(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	sub := filepath.Join(home, "proj", "app")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	theme, _ := LookupTheme("pi")
+	render := func(workDir string, colors bool) string {
+		f, err := os.CreateTemp(t.TempDir(), "render-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		th := theme
+		s := &session{
+			out: f, mode: core.PermissionChat, modelRef: "m", themeName: "pi", theme: th,
+			redaction: redact.NewDefault(), opts: Options{WorkDir: workDir}, colors: colors,
+			transcript: []string{"we 0.0.1"},
+		}
+		s.renderRawAt(f, nil, 80, 24)
+		data, _ := os.ReadFile(f.Name())
+		return string(data)
+	}
+	inHome := render(home, false)
+	if !strings.Contains(inHome, "dir:~  git:") {
+		t.Errorf("home footer not ~ : %q", inHome[strings.Index(inHome, "dir:"):])
+	}
+	inSub := render(sub, false)
+	if !strings.Contains(inSub, "dir:~/proj/app  git:") {
+		t.Errorf("home subdir footer not ~/proj/app: %q", inSub[strings.Index(inSub, "dir:"):])
+	}
+	outside := t.TempDir()
+	inOut := render(outside, false)
+	if !strings.Contains(inOut, "dir:"+outside+"  git:") {
+		t.Errorf("outside-home footer changed: %q", inOut[strings.Index(inOut, "dir:"):])
+	}
+	colored := render(home, true)
+	if !strings.Contains(colored, "48;5;") {
+		t.Errorf("pi theme did not render background highlights: %q", colored)
+	}
+	if !strings.Contains(colored, "38;5;75;48;5;236;1m") {
+		t.Errorf("pi theme startup/header color missing")
+	}
+}
+
 // EOF: "tui_test.go"
+
+func TestFooterCostFormatting(t *testing.T) {
+	if got := formatCost(core.Usage{}); got != "unknown" {
+		t.Errorf("unknown cost = %q", got)
+	}
+	if got := formatCost(core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"}); got != "$0.0123" {
+		t.Errorf("USD cost = %q", got)
+	}
+	if got := formatCost(core.Usage{CostKnown: true, Cost: 0.5, Currency: "EUR"}); got != "0.5000EUR" {
+		t.Errorf("EUR cost = %q", got)
+	}
+	// Footer uses computed cost when known.
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		usage: core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"}}
+	s.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(data), "cost:$0.0123") {
+		t.Errorf("footer cost missing: %q", string(data))
+	}
+}
+
+func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
+	cases := map[byte]core.ApprovalDecision{
+		'O': core.ApprovalDirOnce, 'S': core.ApprovalDirSession,
+		'P': core.ApprovalDirProject, 'G': core.ApprovalDirGlobal,
+		'o': core.ApprovalOnce, 'p': core.ApprovalProject, 'd': core.ApprovalDeny,
+	}
+	for key, want := range cases {
+		ch := make(chan core.ApprovalDecision, 1)
+		s := &session{pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "read", Resource: "src/a.txt"}, resp: ch}}
+		s.handleApprovalKey(key)
+		if got := <-ch; got != want {
+			t.Errorf("key %q -> %q want %q", key, got, want)
+		}
+	}
+	f, _ := os.CreateTemp(t.TempDir(), "render-*")
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "ls", Resource: "src"}}}
+	s.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(data), "[O/S/P/G]dir-read") {
+		t.Errorf("directory approval hint missing: %q", string(data))
+	}
+}

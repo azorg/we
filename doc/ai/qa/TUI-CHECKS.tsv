@@ -9,3 +9,5 @@ UI-007	scrollbar	Overflow transcript with /help and scroll PageUp/PageDown	Right
 UI-008	resize	Resize 80x24 -> 100x30 -> 80x24	Rules/footer/editor/cursor adapt to pane size; no stale geometry	we	auto
 UI-009	pi-parity	Compare startup/layout, /think autocomplete, multiline cursor and scrollbar with pi at 80x24	Geometry (rules/editor/footer/cursor), live popup, Tab accept and scrollbar match pi behavior	pi	auto
 UI-010	ansi	Capture ANSI with colors enabled	TUI emits SGR color/attribute sequences and styles rules/scrollbar/footer; plain text remains readable	we	auto
+UI-011	layout	Start we tui with workspace under HOME and outside HOME	Footer shows ~/proj under HOME; outside HOME shows full absolute path	we	auto
+UI-012	theme	Start we tui with WE_THEME=pi	pi theme emits colored SGR and background highlights on header/rules/footer; plain layout <=80	we	auto

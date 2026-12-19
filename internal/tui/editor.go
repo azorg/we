@@ -795,6 +795,14 @@ func (s *session) handleApprovalKey(b byte) {
 		d = core.ApprovalProject
 	case 'g', 'a':
 		d = core.ApprovalGlobal
+	case 'O':
+		d = core.ApprovalDirOnce
+	case 'S':
+		d = core.ApprovalDirSession
+	case 'P':
+		d = core.ApprovalDirProject
+	case 'G':
+		d = core.ApprovalDirGlobal
 	}
 	s.pendingApproval = nil
 	select {

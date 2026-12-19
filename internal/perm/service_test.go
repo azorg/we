@@ -168,8 +168,6 @@ func Test_ParseHelpers(t *testing.T) {
 	}
 }
 
-// EOF: "service_test.go"
-
 func Test_StoreYAMLDefaultAndJSONSecond(t *testing.T) {
 	dir := t.TempDir()
 	ws := t.TempDir()
@@ -235,3 +233,21 @@ func Test_ProjectLocalYAMLDefault(t *testing.T) {
 		t.Errorf("project YAML allow rule was not ignored")
 	}
 }
+
+func Test_MatchPatternDirectoryGlob(t *testing.T) {
+	for _, v := range []string{"src", "src/a.go", "src/nested/b.go"} {
+		if !matchPattern("src/**", v) {
+			t.Errorf("pattern src/** should match %q", v)
+		}
+	}
+	for _, v := range []string{"src2/a.go", "other/src/a.go", "sr"} {
+		if matchPattern("src/**", v) {
+			t.Errorf("pattern src/** should not match %q", v)
+		}
+	}
+	if !matchPattern("*", "any/path") {
+		t.Errorf("wildcard * should match any path")
+	}
+}
+
+// EOF: "service_test.go"

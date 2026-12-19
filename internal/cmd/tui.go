@@ -173,6 +173,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 				return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext)
 			}(),
 			NoContextFiles: noContext,
+			Pricing:        pricingFromModel(resolved.ModelConfig),
 			OnEvent:        onEvent,
 		}, prompt)
 	}

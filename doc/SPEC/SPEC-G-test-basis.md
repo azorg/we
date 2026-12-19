@@ -21,6 +21,7 @@
 | Безопасность | секреты/права/trust/изоляция/нет телеметрии | негативные тесты + SAST/секрет-скан |
 | Документация | ссылки/структура/полнота RU-EN/ключи | `check-links`, `docs-i18n-check` |
 | Нагрузка | стриминг/флуд вывода/память/старт | бенчмарки/PTY-стресс |
+| E2E-матрица | реальный бинарь: CLI/конфиг/провайдеры/сессии/права/MCP/расширения/субагенты/trust/redaction/TUI | Go `e2e/` + mock HTTP + tmux + реестр `E2E-MATRIX.tsv` (`AC-E2E-001`) |
 
 ## 2. Требования к тестам
 
@@ -55,6 +56,13 @@
   0 необъяснённых расхождений (`AC-COMPAT-001`).
 - `REQ-TEST-008 (SHOULD)` Fuzz для парсеров CLI/конфига/JSONL/manifest
   (Go fuzz), mutation — по возможности/этапам.
+- `REQ-TEST-010 (MUST)` E2E-матрица MUST запускать собранный бинарь `we` в
+  изолированных `HOME`/`WE_AGENT_DIR`/workspace против локальных mock
+  HTTP/SSE-провайдеров и mock MCP, проверять exit code/stdout/stderr/файлы
+  состояния и негативы; реестр `doc/ai/qa/E2E-MATRIX.tsv` (`E2E-NNN`) с
+  дрейф-гейтом ID↔тесты; артефакты `build/e2e/{report.json,E2E-*.json}`;
+  `make e2e-matrix-check`/`go test ./...`; TUI-слой переиспользует
+  tmux-харнесс (`REQ-TEST-009`).
 
 ## 3. Стенды и артефакты
 

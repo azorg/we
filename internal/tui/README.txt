@@ -6,6 +6,7 @@ VARIABLES
 var BuiltinThemeNames = []string{
 	"dark", "light", "gost", "green-unix", "youth", "cyberpunk", "dracula",
 	"gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half",
+	"pi",
 }
     BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
 
@@ -95,6 +96,8 @@ type Theme struct {
 	Warning string `yaml:"warning" json:"warning"`
 	Prompt  string `yaml:"prompt" json:"prompt"`
 	Text    string `yaml:"text" json:"text"`
+	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
+	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
 }
     Theme is one TUI color scheme expressed as SGR parameter strings.
 

@@ -108,7 +108,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L267-L269>)
+## func [Docs](<config.go#L274-L276>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -144,7 +144,7 @@ func LoadAPIKey(dir, provider string) (string, error)
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L324-L360>)
+## func [Migrate](<config.go#L331-L367>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -173,7 +173,7 @@ func ModelsPathFor(configPath string) string
 ```
 
 <a name="ParseModelRef"></a>
-## func [ParseModelRef](<models.go#L155-L178>)
+## func [ParseModelRef](<models.go#L187-L210>)
 
 ParseModelRef parses provider/model[:thinking].
 
@@ -182,7 +182,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error)
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L380-L397>)
+## func [Render](<config.go#L387-L404>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -191,7 +191,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L363-L377>)
+## func [Reset](<config.go#L370-L384>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -200,7 +200,7 @@ func Reset(dir string) ([]string, error)
 ```
 
 <a name="ResolveAPIKey"></a>
-## func [ResolveAPIKey](<models.go#L440-L470>)
+## func [ResolveAPIKey](<models.go#L472-L502>)
 
 ResolveAPIKey returns the credential for a resolved model using the order:
 explicit env var (APIKeyEnv), conventional env var, auth.json entry.
@@ -211,7 +211,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L273-L311>)
+## func [Save](<config.go#L280-L318>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -326,7 +326,7 @@ func (c *Config) AddProvider(name string, p Provider) error
 ```
 
 <a name="Config.ListModels"></a>
-### func (Config) [ListModels](<models.go#L474-L538>)
+### func (Config) [ListModels](<models.go#L506-L577>)
 
 ListModels returns sorted configured models (including the implicit
 legacy provider).
@@ -346,7 +346,7 @@ func (c Config) ListProviders() []ProviderInfo
 ```
 
 <a name="Config.Normalize"></a>
-### func (*Config) [Normalize](<models.go#L181-L221>)
+### func (*Config) [Normalize](<models.go#L213-L253>)
 
 Normalize fills compatibility fields and canonical API aliases in place.
 
@@ -382,7 +382,7 @@ func (c *Config) RemoveProvider(name string) error
 ```
 
 <a name="Config.Resolve"></a>
-### func (Config) [Resolve](<models.go#L319-L346>)
+### func (Config) [Resolve](<models.go#L351-L378>)
 
 Resolve resolves a model reference (empty uses default-model) into a full
 provider/model/API selection.
@@ -419,7 +419,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L243-L264>)
+### func (Config) [Validate](<config.go#L243-L271>)
 
 Validate checks configuration values.
 
@@ -444,7 +444,7 @@ type Loader interface {
 ```
 
 <a name="Model"></a>
-## type [Model](<models.go#L39-L78>)
+## type [Model](<models.go#L39-L99>)
 
 Model describes one model entry within a provider.
 
@@ -488,11 +488,32 @@ type Model struct {
 
 	// Compat holds provider-specific compatibility flags.
 	Compat map[string]string `yaml:"compat,omitempty" json:"compat,omitempty"`
+
+	// InputCost is the API price per 1M uncached input tokens (currency units).
+	InputCost float64 `yaml:"input-cost,omitempty" json:"input-cost,omitempty"`
+
+	// OutputCost is the API price per 1M output tokens (currency units).
+	OutputCost float64 `yaml:"output-cost,omitempty" json:"output-cost,omitempty"`
+
+	// CacheReadCost is the API price per 1M cache-hit input tokens.
+	CacheReadCost float64 `yaml:"cache-read-cost,omitempty" json:"cache-read-cost,omitempty"`
+
+	// CacheWriteCost is the API price per 1M cache-write input tokens.
+	CacheWriteCost float64 `yaml:"cache-write-cost,omitempty" json:"cache-write-cost,omitempty"`
+
+	// Currency is the pricing currency code (default USD).
+	Currency string `yaml:"currency,omitempty" json:"currency,omitempty"`
+
+	// PowerWatts is the local model power draw for kWh energy-cost accounting.
+	PowerWatts float64 `yaml:"power-watts,omitempty" json:"power-watts,omitempty"`
+
+	// EnergyPriceKWh is the electricity price per kWh for local models.
+	EnergyPriceKWh float64 `yaml:"energy-price-kwh,omitempty" json:"energy-price-kwh,omitempty"`
 }
 ```
 
 <a name="ModelEntry"></a>
-## type [ModelEntry](<models.go#L132-L146>)
+## type [ModelEntry](<models.go#L153-L178>)
 
 ModelEntry is one row for model listing and selection UIs.
 
@@ -511,11 +532,22 @@ type ModelEntry struct {
 	Input         []string `json:"input,omitempty"`
 	Output        []string `json:"output,omitempty"`
 	Default       bool     `json:"default,omitempty"`
+
+	// InputCost/OutputCost/CacheReadCost/CacheWriteCost are prices per 1M tokens.
+	InputCost      float64 `json:"input-cost,omitempty"`
+	OutputCost     float64 `json:"output-cost,omitempty"`
+	CacheReadCost  float64 `json:"cache-read-cost,omitempty"`
+	CacheWriteCost float64 `json:"cache-write-cost,omitempty"`
+	Currency       string  `json:"currency,omitempty"`
+
+	// PowerWatts/EnergyPriceKWh configure local energy-cost accounting.
+	PowerWatts     float64 `json:"power-watts,omitempty"`
+	EnergyPriceKWh float64 `json:"energy-price-kwh,omitempty"`
 }
 ```
 
 <a name="FilterModels"></a>
-### func [FilterModels](<models.go#L542-L555>)
+### func [FilterModels](<models.go#L581-L594>)
 
 FilterModels returns entries whose ref/provider/model/name contains query
 (case-insensitive). An empty query returns all entries.
@@ -525,7 +557,7 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry
 ```
 
 <a name="ModelsFile"></a>
-## type [ModelsFile](<models.go#L81-L92>)
+## type [ModelsFile](<models.go#L102-L113>)
 
 ModelsFile is the persistent models.yaml models/provider configuration.
 
@@ -607,7 +639,7 @@ type RedactionConfig struct {
 ```
 
 <a name="Resolved"></a>
-## type [Resolved](<models.go#L95-L129>)
+## type [Resolved](<models.go#L116-L150>)
 
 Resolved is a fully resolved model selection.
 
@@ -746,7 +778,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L314-L320>)
+### func (*Store) [Save](<config.go#L321-L327>)
 
 SaveStore saves cfg into the store directory.
 
