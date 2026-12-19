@@ -133,3 +133,22 @@ func Test_AuthYAMLDefaultAndJSONSecond(t *testing.T) {
 		t.Errorf("JSON update load = %q err=%v", key, err)
 	}
 }
+
+func Test_FullscreenScrollbarConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	cfg, err := Load("")
+	if err != nil || cfg.FullscreenScrollbar != "always" {
+		t.Fatalf("default scrollbar=%q err=%v", cfg.FullscreenScrollbar, err)
+	}
+	for _, mode := range []string{"auto", "always", "hidden"} {
+		cfg.FullscreenScrollbar = mode
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("mode %q rejected: %v", mode, err)
+		}
+	}
+	cfg.FullscreenScrollbar = "bogus"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("invalid fullscreen-scrollbar accepted")
+	}
+}

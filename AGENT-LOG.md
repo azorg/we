@@ -4,6 +4,20 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 2 / `REQ-TUI-014` (режимы скроллбара): добавлен ключ конфигурации
+  `fullscreen-scrollbar: auto|always|hidden` (default `always`,
+  валидация, env-совместимый rollout, `we config get/set/unset`,
+  `/settings` пункт 10); TUI учитывает режим (`always` — при переполнении,
+  `hidden` — скрыт, `auto` — кратковременно после прокрутки с таймером 1с и
+  перерисовкой), при скрытой полосе транскрипт использует полную ширину;
+  обновлены confdocs, руководства RU/EN, протокол `tui-pi-parity.md`;
+  тесты `TestScrollbarModes`, `Test_FullscreenScrollbarConfigValidation`,
+  `TestThemesAndSettingsMenu`, tmux `UI-016` (16/16).
+- Проверки: `go test` targeted PASS, `make check` PASS (tmux 16/16).
+  Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 2 / `REQ-LLM-011`, `SPEC-D` §2.3 (`we auth`): завершена поверхность
   подкоманд `status|set|login|logout|check [--json]|print-api-key|
   print-bearer-token`; `status/check` учитывают env/API-key-env/auth-ref,

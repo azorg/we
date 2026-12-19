@@ -53,6 +53,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = cfg.LogLevel
 	case "session-dir":
 		value = cfg.SessionDir
+	case "fullscreen-scrollbar", "scrollbar":
+		value = cfg.FullscreenScrollbar
 	case "redaction.enabled":
 		value = strconv.FormatBool(cfg.Redaction.Enabled)
 	case "redaction.entities":
@@ -125,6 +127,12 @@ func runConfigSet(streams IO, args []string) int {
 			c.LogLevel = value
 		case "session-dir":
 			c.SessionDir = value
+		case "fullscreen-scrollbar", "scrollbar":
+			m := strings.ToLower(strings.TrimSpace(value))
+			if m != "auto" && m != "always" && m != "hidden" {
+				return fmt.Errorf("fullscreen-scrollbar must be auto, always or hidden")
+			}
+			c.FullscreenScrollbar = m
 		case "redaction.enabled":
 			b, err := strconv.ParseBool(value)
 			if err != nil {
@@ -182,6 +190,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.Theme = "dark"
 		case "session-dir":
 			c.SessionDir = ""
+		case "fullscreen-scrollbar", "scrollbar":
+			c.FullscreenScrollbar = "always"
 		case "redaction.entities":
 			c.Redaction.Entities = nil
 		case "redaction.allowlist":

@@ -8,7 +8,7 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..018`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..UI-015`; новые чеки для `REQ-TUI-011..018` добавляются по мере
+(`UI-001..UI-016`; новые чеки для `REQ-TUI-011..018` добавляются по мере
 реализации без переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -97,7 +97,7 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
   незакрытый fence при стриминге, `OSC 133` без утечки в пайпы/логи,
   санитизация ANSI/control-инъекций.
 - **Скролл/поиск (`REQ-TUI-014`):** follow-end и `↓ Jump to latest
-  message`, режимы скроллбара `auto`/`always`/`hidden`, оверлей
+  message`, режимы скроллбара `auto`/`always`/`hidden` (`UI-016`), оверлей
   `Ctrl+Shift+F` с next/prev, переходы по prompt-границам.
 - **Селекторы/settings/trust (`REQ-TUI-015`):** `/settings` (все секции,
   поиск, go doc, предпросмотр, `Ctrl+S`), `/model`/`/thinking`/

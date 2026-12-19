@@ -619,6 +619,26 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-010", "we")
         return "SGR styling present, plain layout readable"
 
+    # UI-016 scrollbar hidden mode via config
+    def ui016():
+        cfg_path = os.path.join(agent, "config.yaml")
+        with open(cfg_path, "w") as f:
+            f.write("fullscreen-scrollbar: hidden\n")
+        try:
+            start_we()
+            for _ in range(3):
+                tmux.send("we", text="/help")
+                tmux.send("we", key="Enter")
+                tmux.wait_text("we", "Editor keys:")
+                clear_editor()
+            lines = tmux.capture("we")
+            check(not any(("┃" in l or "│" in l) for l in lines[:19]), "hidden scrollbar mode renders track or thumb")
+            check(all(visible_len(l) <= 80 for l in lines), "hidden scrollbar mode exceeds 80 columns")
+            save_artifact("UI-016", "we")
+            return "hidden scrollbar mode hides track/thumb on overflow"
+        finally:
+            os.remove(cfg_path)
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -634,6 +654,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-013", ui013)
     record("UI-014", ui014)
     record("UI-015", ui015)
+    record("UI-016", ui016)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

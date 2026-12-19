@@ -656,7 +656,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	// Settings menu and live changes.
 	input := strings.Join([]string{
-		"/settings", "3", "gost", "1", "accept-edits", "4", "6", "0",
+		"/settings", "3", "gost", "1", "accept-edits", "4", "6", "10", "hidden", "0",
 		"/theme cyberpunk", "/reload", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -673,7 +673,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"Settings (type a number", "applied: mode=accept-edits", "theme: gost", "warning: redaction disabled", "reloaded:", "theme: cyberpunk"} {
+	for _, want := range []string{"Settings (type a number", "applied: mode=accept-edits", "theme: gost", "applied: scrollbar=hidden", "warning: redaction disabled", "reloaded:", "theme: cyberpunk"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("settings output missing %q:\n%s", want, text)
 		}
@@ -682,8 +682,8 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Theme != "cyberpunk" {
-		t.Errorf("persisted theme = %q, want cyberpunk", cfg.Theme)
+	if cfg.Theme != "cyberpunk" || cfg.FullscreenScrollbar != "hidden" {
+		t.Errorf("persisted theme/scrollbar = %q/%q", cfg.Theme, cfg.FullscreenScrollbar)
 	}
 }
 
@@ -1050,4 +1050,58 @@ func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 	if !strings.Contains(string(data), "[O/S/P/G]dir-read") {
 		t.Errorf("directory approval hint missing: %q", string(data))
 	}
+}
+
+func TestScrollbarModes(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+	}
+	for i := 0; i < 40; i++ {
+		s.say("transcript line " + strings.Repeat("word ", 12) + "end")
+	}
+	render := func() string {
+		if err := f.Truncate(0); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Seek(0, 0); err != nil {
+			t.Fatal(err)
+		}
+		s.cursor = 0
+		s.renderRawAt(f, nil, 80, 24)
+		data, _ := os.ReadFile(f.Name())
+		return string(data)
+	}
+	s.scrollbarMode = "always"
+	if text := render(); !strings.Contains(text, "┃") || !strings.Contains(text, "│") {
+		t.Errorf("always mode should show scrollbar: %q", text)
+	}
+	s.scrollbarMode = "hidden"
+	if text := render(); strings.ContainsAny(text, "┃│") {
+		t.Errorf("hidden mode should not show scrollbar: %q", text)
+	}
+	s.scrollbarMode = "auto"
+	s.scrollbarVisibleUntil = time.Time{}
+	if text := render(); strings.ContainsAny(text, "┃│") {
+		t.Errorf("auto mode should start hidden: %q", text)
+	}
+	s.scrollUp()
+	if s.scrollbarVisibleUntil.IsZero() {
+		t.Errorf("auto mode scroll should touch scrollbar timer")
+	}
+	if text := render(); !strings.Contains(text, "┃") || !strings.Contains(text, "│") {
+		t.Errorf("auto mode should show scrollbar after scroll: %q", text)
+	}
+	s.scrollbarVisibleUntil = time.Now().Add(-time.Second)
+	if text := render(); strings.ContainsAny(text, "┃│") {
+		t.Errorf("auto mode should hide scrollbar after timeout: %q", text)
+	}
+	s.scrollbarMode = "always"
+	s.scroll = 0
 }

@@ -56,3 +56,7 @@
 - 2026-12-19: дефект 0008 — SKILL синхронизирован с `REQ-TUI-001..018`,
   добавлен гейт дрейфа диапазонов `REQ-TUI`/`UI` в `check-scaffold.sh`;
   `make check` PASS, tmux 15/15 PASS.
+- 2026-12-19: `REQ-TUI-014` — режимы полосы прокрутки `fullscreen-scrollbar`
+  (`auto`/`always`/`hidden`, default `always`), настройка в `/settings` и
+  `we config`; добавлены Go-тесты `TestScrollbarModes` и tmux `UI-016`
+  (16/16 PASS).

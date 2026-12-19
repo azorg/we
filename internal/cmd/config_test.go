@@ -158,6 +158,22 @@ func Test_Main_ConfigGetSetUnsetAndTheme(t *testing.T) {
 	if code != 1 || !strings.Contains(errOut, "integer") {
 		t.Errorf("set max-tokens nope: code=%d err=%q", code, errOut)
 	}
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "fullscreen-scrollbar", "hidden")
+	if code != 0 || !strings.Contains(out, "hidden") {
+		t.Fatalf("set scrollbar: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, _ = runMainWithIO(t, "", "config", "get", "fullscreen-scrollbar")
+	if code != 0 || strings.TrimSpace(out) != "hidden" {
+		t.Errorf("get scrollbar = %q", out)
+	}
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "fullscreen-scrollbar", "bogus")
+	if code != 1 || !strings.Contains(errOut, "must be auto") {
+		t.Errorf("set bad scrollbar: code=%d err=%q", code, errOut)
+	}
+	code, out, _ = runMainWithIO(t, "", "config", "unset", "fullscreen-scrollbar")
+	if code != 0 || !strings.Contains(out, "reset: fullscreen-scrollbar") {
+		t.Errorf("unset scrollbar = %q", out)
+	}
 }
 
 func Test_Main_ConfigEdit(t *testing.T) {

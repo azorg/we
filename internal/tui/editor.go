@@ -724,14 +724,17 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 }
 
 func (s *session) scrollTop() {
+	s.touchScrollbar()
 	s.scroll = 1 << 30
 }
 
 func (s *session) scrollBottom() {
+	s.touchScrollbar()
 	s.scroll = 0
 }
 
 func (s *session) scrollUp() {
+	s.touchScrollbar()
 	page := 10
 	if f, ok := s.out.(*os.File); ok {
 		_, rows := termSize(f)
@@ -747,6 +750,7 @@ func (s *session) scrollUp() {
 }
 
 func (s *session) scrollDown() {
+	s.touchScrollbar()
 	page := 10
 	if f, ok := s.out.(*os.File); ok {
 		_, rows := termSize(f)

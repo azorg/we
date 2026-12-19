@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/pkg/markdown"
 )
@@ -323,6 +324,28 @@ func (s *session) scrollbarGlyph(row, view, total, start int) string {
 		return "┃"
 	}
 	return "│"
+}
+
+func normalizeScrollbarMode(mode string) string {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "auto", "always", "hidden":
+		return strings.ToLower(strings.TrimSpace(mode))
+	default:
+		return "always"
+	}
+}
+
+func (s *session) scrollbarExpired() bool {
+	if normalizeScrollbarMode(s.scrollbarMode) != "auto" {
+		return false
+	}
+	return !s.scrollbarVisibleUntil.IsZero() && !time.Now().Before(s.scrollbarVisibleUntil)
+}
+
+func (s *session) touchScrollbar() {
+	if normalizeScrollbarMode(s.scrollbarMode) == "auto" {
+		s.scrollbarVisibleUntil = time.Now().Add(time.Second)
+	}
 }
 
 // displayHomePath abbreviates paths inside the user's home directory with "~"

@@ -38,6 +38,9 @@ type Config struct {
 	// TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI.
 	TuiMode string `yaml:"tui-mode" json:"tui-mode"`
 
+	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
+	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 
@@ -89,18 +92,19 @@ func NewStore(dir string) *Store {
 // Default returns zero-config defaults.
 func Default() Config {
 	return Config{
-		Provider:       llm.DefaultOpenCodeGoProvider,
-		Model:          llm.DefaultOpenCodeGoModel,
-		BaseURL:        llm.DefaultOpenCodeGoBaseURL,
-		DefaultModel:   llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
-		PermissionMode: "chat",
-		Theme:          "dark",
-		TuiMode:        "fullscreen",
-		Mouse:          true,
-		Redaction:      RedactionConfig{Enabled: true},
-		MaxTokens:      2048,
-		MaxSteps:       20,
-		LogLevel:       "info",
+		Provider:            llm.DefaultOpenCodeGoProvider,
+		Model:               llm.DefaultOpenCodeGoModel,
+		BaseURL:             llm.DefaultOpenCodeGoBaseURL,
+		DefaultModel:        llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
+		PermissionMode:      "chat",
+		Theme:               "dark",
+		TuiMode:             "fullscreen",
+		FullscreenScrollbar: "always",
+		Mouse:               true,
+		Redaction:           RedactionConfig{Enabled: true},
+		MaxTokens:           2048,
+		MaxSteps:            20,
+		LogLevel:            "info",
 	}
 }
 
@@ -268,6 +272,11 @@ func (c Config) Validate() error {
 	case "", "fullscreen", "regular":
 	default:
 		return fmt.Errorf("config: invalid tui-mode %q (fullscreen|regular)", c.TuiMode)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.FullscreenScrollbar)) {
+	case "", "auto", "always", "hidden":
+	default:
+		return fmt.Errorf("config: invalid fullscreen-scrollbar %q (auto|always|hidden)", c.FullscreenScrollbar)
 	}
 	for pname, p := range c.Providers {
 		for mname, m := range p.Models {

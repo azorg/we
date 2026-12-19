@@ -156,7 +156,10 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 `Up/Down` выбирают, `Esc` закрывает меню, `Enter` принимает и отправляет.
 При переполнении транскрипта справа появляется полоса прокрутки (`│`/`┃`),
 бегунок двигается PageUp/PageDown/колесом; когда всё помещается, полоса
-скрыта. Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
+скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
+(по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
+в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`.
+Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
 локальных моделей — `power-watts` и `energy-price-kwh` (расчёт кВт·ч по
 времени вызова). Без параметров стоимость — `cost:unknown`, иначе футер

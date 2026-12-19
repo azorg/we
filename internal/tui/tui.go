@@ -25,69 +25,71 @@ import (
 )
 
 type session struct {
-	opts                Options
-	out                 io.Writer
-	transcript          []string
-	history             []llm.Message
-	mode                core.PermissionMode
-	modelRef            string
-	cfg                 config.Config
-	permissions         *perm.Service
-	redaction           *redact.Engine
-	exited              bool
-	rawReader           *bufio.Reader
-	lineReader          *bufio.Reader
-	themeName           string
-	theme               Theme
-	colors              bool
-	menu                bool
-	menuStage           string
-	cursor              int
-	hist                []string
-	histIdx             int
-	draft               string
-	scroll              int
-	thinking            string
-	rawMode             bool
-	store               *sessionpkg.FileStore
-	sess                *sessionpkg.Session
-	lastResp            string
-	lastCtrlC           time.Time
-	yank                string
-	editBuffer          []rune
-	bindings            *Keybindings
-	mouse               bool
-	editorRow           int
-	editorCol           int
-	pendingKeyAction    string
-	usage               core.Usage
-	skills              []ext.Skill
-	prompts             []ext.Prompt
-	busy                bool
-	busyStart           time.Time
-	busySent            int
-	spinner             int
-	approvalCh          chan approvalCall
-	execDone            chan execOutcome
-	execCancel          context.CancelFunc
-	pendingApproval     *approvalCall
-	queued              []string
-	followUps           []string
-	picker              string
-	pickerItems         []string
-	pickerIdx           int
-	wizard              bool
-	wizardStep          int
-	wizardData          map[string]string
-	execEvents          chan core.Event
-	streamText          string
-	streamThinking      string
-	completionKey       string
-	completionIdx       int
-	completionDismissed bool
-	editorTop           int
-	undoStack           []editSnapshot
-	redoStack           []editSnapshot
+	opts                  Options
+	out                   io.Writer
+	transcript            []string
+	history               []llm.Message
+	mode                  core.PermissionMode
+	modelRef              string
+	cfg                   config.Config
+	permissions           *perm.Service
+	redaction             *redact.Engine
+	exited                bool
+	rawReader             *bufio.Reader
+	lineReader            *bufio.Reader
+	themeName             string
+	theme                 Theme
+	colors                bool
+	menu                  bool
+	menuStage             string
+	cursor                int
+	hist                  []string
+	histIdx               int
+	draft                 string
+	scroll                int
+	scrollbarMode         string
+	scrollbarVisibleUntil time.Time
+	thinking              string
+	rawMode               bool
+	store                 *sessionpkg.FileStore
+	sess                  *sessionpkg.Session
+	lastResp              string
+	lastCtrlC             time.Time
+	yank                  string
+	editBuffer            []rune
+	bindings              *Keybindings
+	mouse                 bool
+	editorRow             int
+	editorCol             int
+	pendingKeyAction      string
+	usage                 core.Usage
+	skills                []ext.Skill
+	prompts               []ext.Prompt
+	busy                  bool
+	busyStart             time.Time
+	busySent              int
+	spinner               int
+	approvalCh            chan approvalCall
+	execDone              chan execOutcome
+	execCancel            context.CancelFunc
+	pendingApproval       *approvalCall
+	queued                []string
+	followUps             []string
+	picker                string
+	pickerItems           []string
+	pickerIdx             int
+	wizard                bool
+	wizardStep            int
+	wizardData            map[string]string
+	execEvents            chan core.Event
+	streamText            string
+	streamThinking        string
+	completionKey         string
+	completionIdx         int
+	completionDismissed   bool
+	editorTop             int
+	undoStack             []editSnapshot
+	redoStack             []editSnapshot
 }
 
 type editSnapshot struct {
@@ -158,9 +160,10 @@ func (app) Run(ctx context.Context, opts Options) error {
 			}
 			return "off"
 		}(),
-		store:    opts.SessionStore,
-		bindings: LoadKeybindings(""),
-		mouse:    opts.Config.Mouse,
+		store:         opts.SessionStore,
+		bindings:      LoadKeybindings(""),
+		mouse:         opts.Config.Mouse,
+		scrollbarMode: normalizeScrollbarMode(opts.Config.FullscreenScrollbar),
 	}
 	if opts.SessionStore != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
@@ -775,6 +778,7 @@ func (s *session) reloadConfig() string {
 	if s.redaction != nil {
 		s.redaction.SetEnabled(cfg.Redaction.Enabled)
 	}
+	s.scrollbarMode = normalizeScrollbarMode(cfg.FullscreenScrollbar)
 	s.loadResources()
 	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s skills=%d prompts=%d", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef, len(s.skills), len(s.prompts))
 }
@@ -795,6 +799,7 @@ func (s *session) settingsMenuText() string {
 		"  7  Keybindings      hotkeys/menu editor",
 		"  8  Mouse capture    [" + enabledWord(s.mouse) + "] click/wheel in TUI",
 		"  9  Provider wizard  add provider/model and credential (no echo in raw mode)",
+		"  10 Scrollbar mode   [" + s.scrollbarMode + "]   auto|always|hidden",
 		"  0  Back",
 	}, "\n")
 }
@@ -836,6 +841,17 @@ func (s *session) handleMenu(line string) string {
 			return "applied: model=" + s.modelRef
 		case "theme":
 			return s.handleTheme([]string{line})
+		case "scrollbar":
+			m := normalizeScrollbarMode(line)
+			if m != "auto" && m != "always" && m != "hidden" {
+				return "error: invalid scrollbar mode (auto|always|hidden)"
+			}
+			s.scrollbarMode = m
+			svc := &config.Service{Dir: config.DefaultDir()}
+			if _, err := svc.Update(func(c *config.Config) error { c.FullscreenScrollbar = m; return nil }); err != nil {
+				return "error: " + err.Error()
+			}
+			return "applied: scrollbar=" + m
 		}
 	}
 	switch line {
@@ -874,6 +890,9 @@ func (s *session) handleMenu(line string) string {
 	case "9":
 		s.menu = false
 		return s.startWizard()
+	case "10", "s":
+		s.menuStage = "scrollbar"
+		return "select scrollbar mode [auto|always|hidden]:"
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -1065,7 +1084,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 			return nil
 		}
 		if !ok {
-			if s.busy || s.pendingApproval != nil {
+			if s.busy || s.pendingApproval != nil || s.scrollbarExpired() {
 				s.spinner++
 				s.renderRaw(out, s.editBuffer)
 			}
@@ -1244,11 +1263,22 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		return all
 	}
+	mode := normalizeScrollbarMode(s.scrollbarMode)
 	all := buildTranscript(cols - 1)
-	showScroll := len(all) > visible || s.scroll > 0
+	overflow := len(all) > visible || s.scroll > 0
+	showScroll := overflow && mode != "hidden"
+	if showScroll && mode == "auto" {
+		showScroll = !s.scrollbarVisibleUntil.IsZero() && time.Now().Before(s.scrollbarVisibleUntil)
+		if !showScroll {
+			s.scrollbarVisibleUntil = time.Time{}
+		}
+	}
 	if showScroll {
 		all = buildTranscript(cols - 2)
 		showScroll = len(all) > visible || s.scroll > 0
+	} else if overflow {
+		// Without a visible scrollbar use the full transcript width.
+		all = buildTranscript(cols)
 	}
 	maxScroll := len(all) - visible
 	if maxScroll < 0 {
