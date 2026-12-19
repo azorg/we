@@ -60,3 +60,7 @@
   (`auto`/`always`/`hidden`, default `always`), настройка в `/settings` и
   `we config`; добавлены Go-тесты `TestScrollbarModes` и tmux `UI-016`
   (16/16 PASS).
+- 2026-12-19: `REQ-TUI-012` — `double-escape-action` (`tree|fork|none`,
+  default `tree`) на пустом редакторе, Ctrl+C выход только при двух нажатиях
+  в пределах 500 мс; таймаут, парсер двойного ESC-байта, `/settings` и
+  `we config`; Go-тесты и tmux `UI-017` (17/17 PASS).

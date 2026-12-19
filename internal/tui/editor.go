@@ -488,6 +488,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.scrollDown()
 	case "app.interrupt":
 		if s.busy {
+			s.lastEscape = time.Time{}
 			if s.execCancel != nil {
 				s.execCancel()
 			}
@@ -497,20 +498,40 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.say("aborting...")
 			return
 		}
-		s.editBuffer = nil
-		s.cursor = 0
-		s.menu = false
-		s.menuStage = ""
+		if len(s.editBuffer) > 0 || s.menuStage != "" {
+			s.editBuffer = nil
+			s.cursor = 0
+			s.menu = false
+			s.menuStage = ""
+			s.lastEscape = time.Time{}
+			return
+		}
+		now := time.Now()
+		if !s.lastEscape.IsZero() && now.Sub(s.lastEscape) <= 500*time.Millisecond {
+			s.lastEscape = time.Time{}
+			switch normalizeDoubleEscapeAction(s.doubleEscapeAction) {
+			case "tree":
+				s.say(s.handleCommand("/tree"))
+			case "fork":
+				s.say(s.handleFork("fork"))
+			case "none":
+				// Double Escape intentionally does nothing.
+			}
+			return
+		}
+		s.lastEscape = now
 	case "app.clear":
+		now := time.Now()
+		if !s.lastCtrlC.IsZero() && now.Sub(s.lastCtrlC) <= 500*time.Millisecond {
+			s.exited = true
+			return
+		}
+		s.lastCtrlC = now
 		if len(s.editBuffer) > 0 || s.menuStage != "" {
 			s.editBuffer = nil
 			s.cursor = 0
 			s.menuStage = ""
-			s.lastCtrlC = time.Now()
-		} else if time.Since(s.lastCtrlC) < 2*time.Second {
-			s.exited = true
 		} else {
-			s.lastCtrlC = time.Now()
 			s.say("Press Ctrl+C again or Ctrl+D to exit.")
 		}
 	case "app.exit":
@@ -576,6 +597,12 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 		return
 	}
 	switch next {
+	case 27:
+		// Two back-to-back Escape bytes: process both presses so the
+		// doubleEscapeAction threshold sees them.
+		s.handleKeyName(ctx, "escape", fd, out)
+		s.handleKeyName(ctx, "escape", fd, out)
+		return
 	case '\r', '\n':
 		s.handleKeyName(ctx, "shift+enter", fd, out)
 		return

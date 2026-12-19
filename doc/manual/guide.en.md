@@ -148,7 +148,7 @@ cursor at the visual cell, and live `/` (commands) and `@` (files)
 autocomplete below the editor: `Tab` accepts, Up/Down select, Esc closes the
 menu, Enter accepts and submits. When the transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel and is
-hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. Version/hash/build time is shown once in the startup
+hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. Version/hash/build time is shown once in the startup
 transcript. The two bottom footer lines show directory/git/model and
 session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
 `/settings` and `/hotkeys`).

@@ -158,7 +158,7 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 бегунок двигается PageUp/PageDown/колесом; когда всё помещается, полоса
 скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
 (по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
-в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`.
+в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс.
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
 локальных моделей — `power-watts` и `energy-price-kwh` (расчёт кВт·ч по

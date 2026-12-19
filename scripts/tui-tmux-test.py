@@ -211,10 +211,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     def clear_editor(name="we"):
         if name == "we":
-            # Esc closes an active completion menu, second Esc clears editor.
-            tmux.send("we", key="Escape")
-            time.sleep(0.03)
-            tmux.send("we", key="Escape")
+            # Clear input line-by-line without simulating Escape (mapped to
+            # doubleEscapeAction). Completion menus are closed by submit/Tab.
+            for _ in range(4):
+                tmux.send("we", key="C-u")
+                tmux.send("we", key="C-k")
+                tmux.send("we", key="BSpace")
             time.sleep(0.03)
         else:
             # pi clears the multiline editor on C-c (first press, no exit).
@@ -639,6 +641,17 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             os.remove(cfg_path)
 
+    # UI-017 double Escape action tree
+    def ui017():
+        start_we()
+        tmux.send("we", key="Escape")
+        tmux.send("we", key="Escape")
+        tmux.wait_text("we", "tree: empty session")
+        lines = tmux.capture("we")
+        check(any("tree: empty session" in l for l in lines), "double Escape tree action missing")
+        save_artifact("UI-017", "we")
+        return "double Escape triggers configured action"
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -655,6 +668,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-014", ui014)
     record("UI-015", ui015)
     record("UI-016", ui016)
+    record("UI-017", ui017)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

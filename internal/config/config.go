@@ -41,6 +41,9 @@ type Config struct {
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 
+	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
+	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 
@@ -100,6 +103,7 @@ func Default() Config {
 		Theme:               "dark",
 		TuiMode:             "fullscreen",
 		FullscreenScrollbar: "always",
+		DoubleEscapeAction:  "tree",
 		Mouse:               true,
 		Redaction:           RedactionConfig{Enabled: true},
 		MaxTokens:           2048,
@@ -277,6 +281,11 @@ func (c Config) Validate() error {
 	case "", "auto", "always", "hidden":
 	default:
 		return fmt.Errorf("config: invalid fullscreen-scrollbar %q (auto|always|hidden)", c.FullscreenScrollbar)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.DoubleEscapeAction)) {
+	case "", "tree", "fork", "none":
+	default:
+		return fmt.Errorf("config: invalid double-escape-action %q (tree|fork|none)", c.DoubleEscapeAction)
 	}
 	for pname, p := range c.Providers {
 		for mname, m := range p.Models {

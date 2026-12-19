@@ -174,6 +174,22 @@ func Test_Main_ConfigGetSetUnsetAndTheme(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "reset: fullscreen-scrollbar") {
 		t.Errorf("unset scrollbar = %q", out)
 	}
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "double-escape-action", "fork")
+	if code != 0 || !strings.Contains(out, "fork") {
+		t.Fatalf("set double-escape: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, _ = runMainWithIO(t, "", "config", "get", "double-escape-action")
+	if code != 0 || strings.TrimSpace(out) != "fork" {
+		t.Errorf("get double-escape = %q", out)
+	}
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "double-escape-action", "bogus")
+	if code != 1 || !strings.Contains(errOut, "must be tree") {
+		t.Errorf("set bad double-escape: code=%d err=%q", code, errOut)
+	}
+	code, out, _ = runMainWithIO(t, "", "config", "unset", "double-escape-action")
+	if code != 0 || !strings.Contains(out, "reset: double-escape-action") {
+		t.Errorf("unset double-escape = %q", out)
+	}
 }
 
 func Test_Main_ConfigEdit(t *testing.T) {

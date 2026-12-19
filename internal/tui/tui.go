@@ -49,6 +49,8 @@ type session struct {
 	scroll                int
 	scrollbarMode         string
 	scrollbarVisibleUntil time.Time
+	doubleEscapeAction    string
+	lastEscape            time.Time
 	thinking              string
 	rawMode               bool
 	store                 *sessionpkg.FileStore
@@ -160,10 +162,11 @@ func (app) Run(ctx context.Context, opts Options) error {
 			}
 			return "off"
 		}(),
-		store:         opts.SessionStore,
-		bindings:      LoadKeybindings(""),
-		mouse:         opts.Config.Mouse,
-		scrollbarMode: normalizeScrollbarMode(opts.Config.FullscreenScrollbar),
+		store:              opts.SessionStore,
+		bindings:           LoadKeybindings(""),
+		mouse:              opts.Config.Mouse,
+		scrollbarMode:      normalizeScrollbarMode(opts.Config.FullscreenScrollbar),
+		doubleEscapeAction: normalizeDoubleEscapeAction(opts.Config.DoubleEscapeAction),
 	}
 	if opts.SessionStore != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: opts.WorkDir, Model: opts.ModelRef}}
@@ -779,6 +782,7 @@ func (s *session) reloadConfig() string {
 		s.redaction.SetEnabled(cfg.Redaction.Enabled)
 	}
 	s.scrollbarMode = normalizeScrollbarMode(cfg.FullscreenScrollbar)
+	s.doubleEscapeAction = normalizeDoubleEscapeAction(cfg.DoubleEscapeAction)
 	s.loadResources()
 	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s skills=%d prompts=%d", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef, len(s.skills), len(s.prompts))
 }
@@ -800,6 +804,7 @@ func (s *session) settingsMenuText() string {
 		"  8  Mouse capture    [" + enabledWord(s.mouse) + "] click/wheel in TUI",
 		"  9  Provider wizard  add provider/model and credential (no echo in raw mode)",
 		"  10 Scrollbar mode   [" + s.scrollbarMode + "]   auto|always|hidden",
+		"  11 Double Esc       [" + s.doubleEscapeAction + "]   tree|fork|none",
 		"  0  Back",
 	}, "\n")
 }
@@ -852,6 +857,17 @@ func (s *session) handleMenu(line string) string {
 				return "error: " + err.Error()
 			}
 			return "applied: scrollbar=" + m
+		case "doubleescape":
+			m := strings.ToLower(strings.TrimSpace(line))
+			if m != "tree" && m != "fork" && m != "none" {
+				return "error: invalid double-escape-action (tree|fork|none)"
+			}
+			s.doubleEscapeAction = m
+			svc := &config.Service{Dir: config.DefaultDir()}
+			if _, err := svc.Update(func(c *config.Config) error { c.DoubleEscapeAction = m; return nil }); err != nil {
+				return "error: " + err.Error()
+			}
+			return "applied: double-escape-action=" + m
 		}
 	}
 	switch line {
@@ -893,6 +909,9 @@ func (s *session) handleMenu(line string) string {
 	case "10", "s":
 		s.menuStage = "scrollbar"
 		return "select scrollbar mode [auto|always|hidden]:"
+	case "11":
+		s.menuStage = "doubleescape"
+		return "select double Escape action [tree|fork|none]:"
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}

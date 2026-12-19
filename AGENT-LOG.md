@@ -4,6 +4,19 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 2 / `REQ-TUI-012`: добавлен `double-escape-action: tree|fork|none`
+  (default `tree`, валидация, `we config get/set/unset`, `/settings`
+  пункт 11) и поведение двойного Esc на пустом редакторе (tree/fork/none);
+  Ctrl+C завершает только при двух нажатиях в пределах 500 мс (было 2с);
+  исправлен raw-парсер двух подряд ESC-байтов; обновлены confdocs,
+  руководства RU/EN, протокол; Go-тесты `TestDoubleEscapeActionAndCtrlCTiming`,
+  `Test_DoubleEscapeActionConfigValidation`, tmux `UI-017` и harness
+  `clear_editor` (без двойного Esc).
+- Проверки: `go test` targeted PASS, `make check` PASS (tmux 17/17).
+  Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Этап 3 / `REQ-EXT-001/030`, `D-37`: включённые Lua-расширения
   (`~/.we/ext/<name>`, доверенные `.we/ext/<name>`) загружаются в
   `we run` и `we tui` — `register()`-инструменты регистрируются в общем

@@ -656,7 +656,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	// Settings menu and live changes.
 	input := strings.Join([]string{
-		"/settings", "3", "gost", "1", "accept-edits", "4", "6", "10", "hidden", "0",
+		"/settings", "3", "gost", "1", "accept-edits", "4", "6", "10", "hidden", "11", "fork", "0",
 		"/theme cyberpunk", "/reload", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -673,7 +673,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"Settings (type a number", "applied: mode=accept-edits", "theme: gost", "applied: scrollbar=hidden", "warning: redaction disabled", "reloaded:", "theme: cyberpunk"} {
+	for _, want := range []string{"Settings (type a number", "applied: mode=accept-edits", "theme: gost", "applied: scrollbar=hidden", "applied: double-escape-action=fork", "warning: redaction disabled", "reloaded:", "theme: cyberpunk"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("settings output missing %q:\n%s", want, text)
 		}
@@ -682,8 +682,8 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Theme != "cyberpunk" || cfg.FullscreenScrollbar != "hidden" {
-		t.Errorf("persisted theme/scrollbar = %q/%q", cfg.Theme, cfg.FullscreenScrollbar)
+	if cfg.Theme != "cyberpunk" || cfg.FullscreenScrollbar != "hidden" || cfg.DoubleEscapeAction != "fork" {
+		t.Errorf("persisted theme/scrollbar/double-escape = %q/%q/%q", cfg.Theme, cfg.FullscreenScrollbar, cfg.DoubleEscapeAction)
 	}
 }
 
@@ -1104,4 +1104,58 @@ func TestScrollbarModes(t *testing.T) {
 	}
 	s.scrollbarMode = "always"
 	s.scroll = 0
+}
+
+func TestDoubleEscapeActionAndCtrlCTiming(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	base := func() *session {
+		return &session{bindings: LoadKeybindings(""), mode: core.PermissionChat, thinking: "off", doubleEscapeAction: "tree"}
+	}
+	// Tree action on double Escape within 500ms.
+	s := base()
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if !strings.Contains(strings.Join(s.transcript, "\n"), "tree: empty session") {
+		t.Errorf("double Escape tree action missing: %v", s.transcript)
+	}
+	// Slow second Escape does not trigger the action.
+	s = base()
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	s.lastEscape = time.Now().Add(-time.Second)
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if strings.Contains(strings.Join(s.transcript, "\n"), "tree:") {
+		t.Errorf("slow double Escape triggered action: %v", s.transcript)
+	}
+	// None action is silent; fork action reports missing store.
+	s = base()
+	s.doubleEscapeAction = "none"
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if len(s.transcript) != 0 {
+		t.Errorf("none double Escape appended output: %v", s.transcript)
+	}
+	s = base()
+	s.doubleEscapeAction = "fork"
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if !strings.Contains(strings.Join(s.transcript, "\n"), "session store not configured") {
+		t.Errorf("fork double Escape output = %v", s.transcript)
+	}
+	// Ctrl+C: slow second press does not exit; fast second press exits.
+	s = base()
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if s.exited {
+		t.Fatalf("first Ctrl+C should not exit")
+	}
+	s.lastCtrlC = time.Now().Add(-time.Second)
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if s.exited {
+		t.Errorf("slow second Ctrl+C should not exit")
+	}
+	s.lastCtrlC = time.Now()
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if !s.exited {
+		t.Errorf("fast second Ctrl+C should exit")
+	}
 }

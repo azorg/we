@@ -326,6 +326,15 @@ func (s *session) scrollbarGlyph(row, view, total, start int) string {
 	return "│"
 }
 
+func normalizeDoubleEscapeAction(action string) string {
+	switch strings.ToLower(strings.TrimSpace(action)) {
+	case "tree", "fork", "none":
+		return strings.ToLower(strings.TrimSpace(action))
+	default:
+		return "tree"
+	}
+}
+
 func normalizeScrollbarMode(mode string) string {
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "auto", "always", "hidden":

@@ -12,6 +12,7 @@ func generatedDocs() yconf.DocComments {
 			Fields: map[string][]string{
 				"BaseURL":             {"BaseURL overrides the legacy provider API base URL when non-empty."},
 				"DefaultModel":        {"DefaultModel selects the default model as provider/model[:thinking]."},
+				"DoubleEscapeAction":  {"DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none."},
 				"FullscreenScrollbar": {"FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden."},
 				"LogLevel":            {"LogLevel is the logger level for CLI diagnostics."},
 				"MaxSteps":            {"MaxSteps limits agent/tool iterations."},

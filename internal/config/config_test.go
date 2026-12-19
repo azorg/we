@@ -152,3 +152,22 @@ func Test_FullscreenScrollbarConfigValidation(t *testing.T) {
 		t.Fatal("invalid fullscreen-scrollbar accepted")
 	}
 }
+
+func Test_DoubleEscapeActionConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	cfg, err := Load("")
+	if err != nil || cfg.DoubleEscapeAction != "tree" {
+		t.Fatalf("default double-escape=%q err=%v", cfg.DoubleEscapeAction, err)
+	}
+	for _, action := range []string{"tree", "fork", "none"} {
+		cfg.DoubleEscapeAction = action
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("action %q rejected: %v", action, err)
+		}
+	}
+	cfg.DoubleEscapeAction = "bogus"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("invalid double-escape-action accepted")
+	}
+}

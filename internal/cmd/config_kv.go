@@ -55,6 +55,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = cfg.SessionDir
 	case "fullscreen-scrollbar", "scrollbar":
 		value = cfg.FullscreenScrollbar
+	case "double-escape-action", "doubleescapeaction":
+		value = cfg.DoubleEscapeAction
 	case "redaction.enabled":
 		value = strconv.FormatBool(cfg.Redaction.Enabled)
 	case "redaction.entities":
@@ -133,6 +135,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("fullscreen-scrollbar must be auto, always or hidden")
 			}
 			c.FullscreenScrollbar = m
+		case "double-escape-action", "doubleescapeaction":
+			m := strings.ToLower(strings.TrimSpace(value))
+			if m != "tree" && m != "fork" && m != "none" {
+				return fmt.Errorf("double-escape-action must be tree, fork or none")
+			}
+			c.DoubleEscapeAction = m
 		case "redaction.enabled":
 			b, err := strconv.ParseBool(value)
 			if err != nil {
@@ -192,6 +200,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.SessionDir = ""
 		case "fullscreen-scrollbar", "scrollbar":
 			c.FullscreenScrollbar = "always"
+		case "double-escape-action", "doubleescapeaction":
+			c.DoubleEscapeAction = "tree"
 		case "redaction.entities":
 			c.Redaction.Entities = nil
 		case "redaction.allowlist":
