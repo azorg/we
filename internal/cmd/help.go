@@ -410,7 +410,7 @@ func helpSpecs() map[string]helpSpec {
 		"ext": {
 			Usage:       "we ext <new|lint|test|list|pack|install|enable|disable|uninstall> [options]",
 			Summary:     "Scaffold, lint and list extensions",
-			Description: "Creates, validates, verifies and installs extension directories (manifest.yaml/json, runtime prompt|skill|lua|go|python|mcp, deny-by-default permissions). .we-pack carries MANIFEST.sha256/review-hash, optional detached Ed25519 MANIFEST.sig and is installed without executing its code; trusted keys live in ~/.we/trusted-keys (--trusted-keys).",
+			Description: "Creates, validates, verifies and installs extension directories (manifest.yaml/json, runtime prompt|skill|lua|go|python|mcp, deny-by-default permissions). .we-pack carries MANIFEST.sha256/review-hash, optional detached Ed25519 MANIFEST.sig and is installed without executing its code; trusted keys live in ~/.we/trusted-keys (--trusted-keys). Enabled Lua extensions run in-process; Go/Python extensions run as JSON-RPC stdio processes inside Linux bubblewrap (D-36).",
 			Commands: [][2]string{
 				{"new <name>", "create extension scaffold (--runtime, --dir)"},
 				{"lint <path>", "validate manifest/entry/permissions (--json)"},

@@ -4,6 +4,20 @@
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
+- Этап 3 / `D-36`, `REQ-EXT-030`: Go/Python-расширения запускаются
+  через `pkg/ext.StartRuntime` внутри Linux bubblewrap (`--unshare-all`,
+  ro-root, private `/tmp`/`/proc`, маскирование секретов и agent-store,
+  сеть только при `permissions.net`, очищенный env); без bwrap/на
+  не-Linux — явная `RuntimeUnavailableError`; `registerExtensionTools`
+  запускает Go/Python, выполняет initialize/register и регистрирует их
+  tools в `run`/TUI наравне с Lua. Тест
+  `TestRegisterPythonExtensionToolSandboxed`; существующие runtime-тесты
+  проходят под bwrap. Обновлены help/guide RU+EN/план 0053.
+- Проверки: targeted `go test ./pkg/ext ./internal/cmd` PASS, `make check`
+  PASS (tmux 18/18, gates/debt). Коммит в `develop`, без push (D-07).
+
+## 2026-12-19 [Сб] (AI-ассистент) <agent>
+
 - Zero-config при отсутствии провайдеров/моделей/ключей: `config.MissingSetup`
   определяет `models|model|credential`; CLI `we run` сообщает причину и даёт
   подсказки (`we config wizard`, `we tui`, `we auth set`); TUI при старте с

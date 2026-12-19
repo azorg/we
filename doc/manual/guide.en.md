@@ -189,6 +189,8 @@ An untrusted or absent key requires explicit `--yes`; a tampered file or
 invalid signature is rejected. `--review-token sha256:<hash>` pins the
 reviewed package hash.
 
+Go and Python extensions are JSON-RPC 2.0 stdio processes launched by `we run`/TUI inside Linux bubblewrap with sanitized env, host secret/agent-store masking and network disabled unless declared (`D-36`); without bubblewrap they are unavailable with an explicit error. `we ext test` validates manifests/entries and Lua loading.
+
 Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/<name>`) are loaded by `we run` and the TUI: their `register()` tools are registered beside built-in/MCP tools and invoked through `invoke(name, args)` with timeout limits; disabled extensions and conflicting tool names are skipped. Project extensions require `we trust allow`.
 
 ## MCP

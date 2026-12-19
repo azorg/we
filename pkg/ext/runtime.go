@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -89,26 +90,43 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 		return nil, fmt.Errorf("ext: entry not found: %s", m.Entry)
 	}
 	runtimeName := strings.ToLower(strings.TrimSpace(m.Runtime))
-	var cmd *exec.Cmd
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return nil, err
+	}
+	absEntry := filepath.Join(absDir, filepath.FromSlash(m.Entry))
+	var execName string
+	var execArgs []string
 	switch runtimeName {
 	case "go":
 		if info.Mode()&0o111 == 0 {
 			return nil, fmt.Errorf("ext: go runtime entry is not executable: %s (build the extension binary first)", m.Entry)
 		}
-		cmd = exec.Command(entry)
+		execName = absEntry
 	case "python":
 		py, err := exec.LookPath("python3")
 		if err != nil {
 			return nil, &RuntimeUnavailableError{Runtime: "python", Reason: "python3 not found in PATH"}
 		}
-		cmd = exec.Command(py, entry)
+		execName = py
+		execArgs = []string{absEntry}
 	case "lua":
 		return nil, &RuntimeUnavailableError{Runtime: "lua", Reason: "in-process lua runtime not enabled in this build"}
 	default:
 		return nil, &RuntimeUnavailableError{Runtime: runtimeName, Reason: "not a process runtime"}
 	}
-	cmd.Dir = dir
-	cmd.Env = os.Environ()
+	var cmd *exec.Cmd
+	if runtime.GOOS != "linux" {
+		return nil, &RuntimeUnavailableError{Runtime: runtimeName, Reason: "extension process sandbox requires Linux bubblewrap (D-36)"}
+	}
+	bwrap, err := findBwrap()
+	if err != nil {
+		return nil, &RuntimeUnavailableError{Runtime: runtimeName, Reason: "no OS sandbox (bubblewrap) available: " + err.Error()}
+	}
+	args := extensionSandboxArgs(absDir, m, execName, execArgs)
+	cmd = exec.Command(bwrap, args...)
+	cmd.Dir = absDir
+	cmd.Env = sanitizedRuntimeEnv()
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -127,6 +145,102 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 		cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, 64*1024),
 		timeout: 15 * time.Second, dir: dir,
 	}, nil
+}
+
+func findBwrap() (string, error) {
+	if path := os.Getenv("WE_BWRAP"); path != "" {
+		if info, err := os.Stat(path); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return path, nil
+		}
+	}
+	for _, p := range []string{"/usr/bin/bwrap", "/bin/bwrap"} {
+		if info, err := os.Stat(p); err == nil && !info.IsDir() && info.Mode()&0o111 != 0 {
+			return p, nil
+		}
+	}
+	path, err := exec.LookPath("bwrap")
+	if err != nil {
+		return "", errors.New("bwrap not found in PATH")
+	}
+	return path, nil
+}
+
+func sanitizedRuntimeEnv() []string {
+	path := os.Getenv("PATH")
+	if path == "" {
+		path = "/usr/local/bin:/usr/bin:/bin"
+	}
+	return []string{
+		"PATH=" + path,
+		"HOME=/tmp/we-home",
+		"TMPDIR=/tmp",
+		"LANG=C.UTF-8",
+		"WE_EXTENSION_SANDBOX=1",
+	}
+}
+
+func extensionSandboxArgs(absDir string, m Manifest, execName string, execArgs []string) []string {
+	args := []string{
+		"--unshare-all", "--die-with-parent",
+		"--ro-bind", "/", "/",
+		"--dev", "/dev", "--proc", "/proc", "--tmpfs", "/tmp",
+		"--dir", "/tmp/we-home",
+		"--setenv", "HOME", "/tmp/we-home",
+		"--setenv", "TMPDIR", "/tmp",
+		"--ro-bind", absDir, absDir,
+		"--chdir", absDir,
+	}
+	if permissionPresent(m.Permissions, "net") {
+		args = append(args, "--share-net")
+	}
+	// Mask known host credentials and the agent store while keeping the
+	// extension directory readable above.
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		for _, rel := range []string{".ssh", ".aws", ".gnupg", ".kube", ".config/gcloud"} {
+			p := filepath.Join(home, rel)
+			if info, err := os.Stat(p); err == nil && info.IsDir() {
+				args = append(args, "--tmpfs", p)
+			}
+		}
+	}
+	if agent := os.Getenv("WE_AGENT_DIR"); agent != "" {
+		for _, name := range []string{"auth.yaml", "auth.json", "permissions.yaml", "permissions.json", "trust.yaml", "trust.json", "extensions.yaml", "extensions.json", "config.yaml", "config.json", "models.yaml", "models.json"} {
+			p := filepath.Join(agent, name)
+			if info, err := os.Stat(p); err == nil && !info.IsDir() {
+				args = append(args, "--ro-bind", "/dev/null", p)
+			}
+		}
+		for _, name := range []string{"sessions"} {
+			p := filepath.Join(agent, name)
+			if info, err := os.Stat(p); err == nil && info.IsDir() {
+				args = append(args, "--tmpfs", p)
+			}
+		}
+	}
+	args = append(args, "--", execName)
+	args = append(args, execArgs...)
+	return args
+}
+
+func permissionPresent(perms map[string]any, name string) bool {
+	v, ok := perms[name]
+	if !ok || v == nil {
+		return false
+	}
+	switch x := v.(type) {
+	case bool:
+		return x
+	case string:
+		return strings.TrimSpace(x) != ""
+	case []any:
+		return len(x) > 0
+	case []string:
+		return len(x) > 0
+	case map[string]any:
+		return len(x) > 0
+	default:
+		return true
+	}
 }
 
 // File returns the extension directory associated with the client.

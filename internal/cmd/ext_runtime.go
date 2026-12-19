@@ -21,6 +21,12 @@ type extLuaTool struct {
 	Schema      map[string]any
 }
 
+type extToolRuntime interface {
+	Register(context.Context) (ext.Registration, error)
+	Invoke(context.Context, string, map[string]any) (json.RawMessage, error)
+	Shutdown(context.Context) error
+}
+
 func parseExtTools(items []any) []extLuaTool {
 	var out []extLuaTool
 	for _, raw := range items {
@@ -65,7 +71,7 @@ func registerExtensionToolsWithTrust(reg *tools.Registry, workspace string, trus
 	}
 	infoList := ext.List(roots...)
 	var warnings []string
-	var runtimes []*ext.LuaRuntime
+	var runtimes []extToolRuntime
 	cleanup := func() {
 		for _, rt := range runtimes {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
@@ -89,12 +95,32 @@ func registerExtensionToolsWithTrust(reg *tools.Registry, workspace string, trus
 			warnings = append(warnings, fmt.Sprintf("extension %q manifest: %v", it.Name, err))
 			continue
 		}
-		if strings.ToLower(strings.TrimSpace(m.Runtime)) != "lua" {
-			continue
-		}
-		rt, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: 5 * time.Second})
-		if err != nil {
-			warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
+		runtimeName := strings.ToLower(strings.TrimSpace(m.Runtime))
+		var rt extToolRuntime
+		switch runtimeName {
+		case "lua":
+			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: 5 * time.Second})
+			if err != nil {
+				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
+				continue
+			}
+			rt = lr
+		case "go", "python":
+			rc, err := ext.StartRuntime(it.Path, m)
+			if err != nil {
+				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
+				continue
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			_, err = rc.Initialize(ctx)
+			cancel()
+			if err != nil {
+				warnings = append(warnings, fmt.Sprintf("extension %q initialize: %v", it.Name, err))
+				_ = rc.Close()
+				continue
+			}
+			rt = rc
+		default:
 			continue
 		}
 		runtimes = append(runtimes, rt)

@@ -129,3 +129,61 @@ func TestMainRunUsesLuaExtensionTool(t *testing.T) {
 		t.Fatalf("run ext tool: code=%d out=%q err=%q calls=%d", code, out.String(), errOut.String(), calls)
 	}
 }
+
+func writePythonToolExt(t *testing.T, root, name, toolName string) string {
+	t.Helper()
+	dir, err := ext.New(root, name, "python")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `import sys, json
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    req = json.loads(line)
+    if "id" not in req:
+        continue
+    m = req.get("method", "")
+    if m == "initialize":
+        res = {"name": "` + name + `", "protocol": "we-ext/1"}
+    elif m == "register":
+        res = {"tools": [{"name": "` + toolName + `", "description": "python echo"}]}
+    elif m == "invoke":
+        p = req.get("params", {})
+        args = p.get("arguments", {})
+        res = {"tool": p.get("name"), "text": args.get("text", "")}
+    else:
+        res = {}
+    sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": res}) + "\n")
+    sys.stdout.flush()
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.py"), []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func TestRegisterPythonExtensionToolSandboxed(t *testing.T) {
+	if _, err := os.Stat("/usr/bin/bwrap"); err != nil {
+		t.Skip("bwrap unavailable")
+	}
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	writePythonToolExt(t, filepath.Join(agent, "ext"), "pytool", "py_echo")
+	reg := tools.NewRegistry()
+	cleanup, warnings, err := registerExtensionTools(reg, ws)
+	if err != nil {
+		t.Fatalf("registerExtensionTools: %v warnings=%v", err, warnings)
+	}
+	defer cleanup()
+	tool, ok := reg.Get("py_echo")
+	if !ok {
+		t.Fatalf("python tool missing: %v warnings=%v", reg.SortedNames(), warnings)
+	}
+	res, err := tool.Handler(context.Background(), ws, json.RawMessage(`{"text":"hi"}`), tools.StrictPolicy())
+	if err != nil || res.IsError || !strings.Contains(res.Output, `"text": "hi"`) && !strings.Contains(res.Output, `"text":"hi"`) {
+		t.Fatalf("python tool call = %+v err=%v", res, err)
+	}
+}
