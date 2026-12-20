@@ -60,6 +60,13 @@ func (e *Engine) StreamDecoder() *StreamDecoder
 func (e *Engine) Unmask(text string) string
     Unmask restores placeholders back to their original values.
 
+func (e *Engine) Unresolved(text string) []string
+    Unresolved returns placeholder-shaped tokens in text that are not present
+    in the vault, in order of first appearance. Known tokens are ignored,
+    so callers can check for leftovers after Unmask (for example placeholders
+    from a resumed session whose in-memory vault was not persisted, or invented
+    by the model).
+
 type Entity struct {
 	Type  string `json:"type"`
 	Token string `json:"token"`

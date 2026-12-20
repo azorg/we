@@ -144,6 +144,9 @@ type Event struct {
 	RetryAttempt int
 	RetryTotal   int
 	DelayMs      int64
+
+	// DurationMs is the elapsed tool execution time for tool events.
+	DurationMs int64
 }
     Event is a UI-agnostic notification emitted by the agent loop.
 
