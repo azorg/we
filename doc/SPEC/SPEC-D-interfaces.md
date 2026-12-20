@@ -34,7 +34,7 @@ we <command> [options] [args...]
 |---|---|
 | Режим/вывод | `-p/--print`, `--mode text|json|rpc`, `--export <file> [out]` |
 | Модель | `--provider <name>`, `--model <pattern>`, `--models <patterns>`, `--thinking <level>`, `--api-key <key>`, `--list-models [search]` |
-| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `we permissions ...` |
+| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `we perm ...` |
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
@@ -54,7 +54,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
 | `config` | `init`, `show`, `validate`, `migrate`, `edit`, `get <key>`, `set <key> <value>`, `unset <key>`, `theme list|set|show`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера/`/settings` (ADR-0008/D-27) |
-| `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode`, `read-all`, `all` (`--scope project|user|session`, `--project PATH`, `--json`, `--resource`); директивы `read-all`/`all` раскрываются в правила с ресурсом `**`, `mode` принимает алиасы `read-all`/`all`; единый сервис с TUI `/permissions` (ADR-0009/ADR-0015) |
+| `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode`, `read-all`, `all` (`--scope project|user|session`, `--project PATH`, `--json`, `--resource`); директивы `read-all`/`all` раскрываются в правила с ресурсом `**`, `mode` принимает алиасы `read-all`/`all`; единый сервис с TUI `/perm` (ADR-0009/ADR-0015) |
 | `models` | список/поиск моделей (`--json`); `energy <ref>` — просмотр/установка/очистка энергополей; `calibrate <ref>` — needle-benchmark и сохранение `energy-j-per-token` (`REQ-CFG-013/014`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
 | `auth` | `login`, `logout`, `check [--json]`, `status`, `print-api-key`, `print-bearer-token` |
@@ -102,19 +102,19 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   подкаталоги (`dir/**`) с выбором read/write-capability и scope
   O/S/P/G (once/session/project/global).
 - Управление правами (просмотр/выдача/отзыв/сброс/режим) — единое:
-  - CLI: `we permissions list|allow|deny|revoke|reset|mode|read-all|all`
+  - CLI: `we perm list|allow|deny|revoke|reset|mode|read-all|all`
     (`--scope project|user|session`, `--project PATH`, `--json`);
-    `we permissions allow <tool> [resource]` и `revoke <id|tool resource>`
+    `we perm allow <tool> [resource]` и `revoke <id|tool resource>`
     — симметричные операции одной схемы; директивы `read-all`/`all`
     работают как подкоманды и как аргумент `allow`/`deny`/`revoke`
     (развёртка в правила `**` для read-инструментов или всех встроенных
     инструментов, `REQ-SEC-048`);
-  - TUI: `/permissions` (тот же сервис: список/добавить/удалить/сброс,
+  - TUI: `/perm` (тот же сервис: список/добавить/удалить/сброс,
     директивы `read-all`/`all`), `/mode [chat|ask|read-all|accept-edits|full-access|all]`,
     `/full-access`.
-- Хранение: `~/.we/permissions.yaml` (JSON `permissions.json` — второй
+- Хранение: `~/.we/perm.yaml` (JSON `permissions.json` — второй
   вариант; 0600/0700, проекты по каноническому пути workspace;
-  `once`/`session` не persist); проектный `.we/permissions.yaml` (JSON
+  `once`/`session` не persist); проектный `.we/perm.yaml` (JSON
   второй) только deny/ask; managed policy — высший приоритет.
 - Простой полный доступ: `--full-access`/`--yolo`/`--auto` (CLI) и
   `/full-access` (TUI) — одношаговое предоставление любых полномочий без
@@ -290,7 +290,7 @@ stdio (`command`,`args`,`env`,`cwd`)
 `.we-pack` (tar.gz/zip) с манифестом, файлами, `MANIFEST.sha256`
 (review-hash = SHA-256 от него), опциональной detached Ed25519-подписью
 `MANIFEST.sig` и доверенными ключами в `~/.we/trusted-keys/` (`D-48`);
-установка печатает review-hash/подпись/permissions, требует `--yes` без
+установка печатает review-hash/подпись/perm, требует `--yes` без
 доверенного ключа и не исполняет код; `api_version` проверяется; секреты
 запрещены в пакете; каталог/индекс/репозиторий — локальный индекс в 0.0.1
 (`D-48`), хостинг позже; экспорт = тот же формат.

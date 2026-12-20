@@ -81,7 +81,7 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
   динамические, аргументы) используют единый реестр и имеют
   автодополнение и справку `/help`, `/help <command>`,
   `/<command> -h|--help` без выполнения; аргументы/подкоманды
-  (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`,
+  (`/model`, `/thinking`, `/perm`, `/redaction`, `/theme`,
   `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import` и др.)
   подсказываются живьём; неизвестная команда предлагает ближайшие
   (`REQ-TUI-022`, `UI-022`, unit-тесты `TestCommandRegistry*`).

@@ -37,11 +37,11 @@ func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
 	engine := redact.NewDefault()
 	input := strings.Join([]string{
 		"/help",
-		"/permissions allow read README.md",
-		"/permissions list",
-		"/permissions deny bash rm -rf *",
-		"/permissions revoke bash",
-		"/permissions list",
+		"/perm allow read README.md",
+		"/perm list",
+		"/perm deny bash rm -rf *",
+		"/perm revoke bash",
+		"/perm list",
 		"/mode full-access",
 		"/full-access",
 		"/redaction status",
@@ -100,12 +100,12 @@ func TestLineModePermissionDirectivesAndModeAliases(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := strings.Join([]string{
-		"/permissions read-all",
-		"/permissions list",
-		"/permissions revoke read-all",
-		"/permissions allow read-all",
-		"/permissions revoke read-all",
-		"/permissions mode read-all",
+		"/perm read-all",
+		"/perm list",
+		"/perm revoke read-all",
+		"/perm allow read-all",
+		"/perm revoke read-all",
+		"/perm mode read-all",
 		"/mode read-all",
 		"/mode all",
 		"/quit",
@@ -217,7 +217,7 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	if decision != core.ApprovalGlobal {
 		t.Errorf("decision = %q, want global", decision)
 	}
-	if !strings.Contains(out.String(), "o=once s=session p=project g=global") {
+	if !strings.Contains(out.String(), "allow: Enter/P=dir-project o/s/p/g=once/session/project/global O/S/G=dir") || !strings.Contains(out.String(), "deny: d or Esc") {
 		t.Errorf("approval prompt missing scope hints: %q", out.String())
 	}
 }
@@ -1405,6 +1405,72 @@ func TestApprovalUppercaseOnNonFileToolUsesExactScope(t *testing.T) {
 	}
 }
 
+func TestApprovalEnterKeyMatchesProject(t *testing.T) {
+	for _, tc := range []struct {
+		tool string
+		want core.ApprovalDecision
+	}{
+		{"read", core.ApprovalDirProject},
+		{"bash", core.ApprovalProject},
+	} {
+		ch := make(chan core.ApprovalDecision, 1)
+		s := &session{pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: tc.tool, Resource: "x"}, resp: ch}}
+		s.handleApprovalInput('\r', 0, nil)
+		if got := <-ch; got != tc.want {
+			t.Errorf("Enter on %s -> %q, want %q", tc.tool, got, tc.want)
+		}
+	}
+}
+
+func TestApprovalBashPromptIsTwoLines(t *testing.T) {
+	lines := approvalPromptLines(core.ApprovalRequest{Tool: "bash", Resource: "git diff --stat"})
+	if len(lines) != 3 || lines[1] != "allow: Enter/P=project o=once s=session p=project g=global" || lines[2] != "deny: d or Esc | ?=help" {
+		t.Errorf("bash approval prompt = %#v", lines)
+	}
+	for _, l := range lines {
+		if len([]rune(l)) > 80 {
+			t.Errorf("approval line >80: %q", l)
+		}
+	}
+}
+
+func TestApprovalHelpKeyAndText(t *testing.T) {
+	ch := make(chan core.ApprovalDecision, 1)
+	req := core.ApprovalRequest{Tool: "bash", Resource: "git status"}
+	s := &session{pendingApproval: &approvalCall{req: req, resp: ch}}
+	s.handleApprovalInput('?', 0, nil)
+	select {
+	case d := <-ch:
+		t.Fatalf("? resolved approval as %s", d)
+	default:
+	}
+	if s.pendingApproval == nil {
+		t.Fatalf("? cleared pending approval")
+	}
+	text := strings.Join(s.transcript, "\n")
+	for _, want := range []string{
+		"Approval help — bash \"git status\"",
+		"Exact action scopes:",
+		"/perm allow bash --scope session",
+		"/perm read-all --scope project",
+		"/full-access",
+		"/help /perm",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("approval help missing %q:\n%s", want, text)
+		}
+	}
+	for _, l := range strings.Split(approvalHelpText(req), "\n") {
+		if len([]rune(l)) > 80 {
+			t.Errorf("approval help line >80: %q", l)
+		}
+	}
+	s.handleApprovalInput('p', 0, nil)
+	if got := <-ch; got != core.ApprovalProject {
+		t.Errorf("p after help = %q, want ApprovalProject", got)
+	}
+}
+
 func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 	cases := map[byte]core.ApprovalDecision{
 		'O': core.ApprovalDirOnce, 'S': core.ApprovalDirSession,
@@ -1427,7 +1493,7 @@ func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "ls", Resource: "src"}}}
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
-	if !strings.Contains(string(data), "[approval] allow ls \"src\"?") || !strings.Contains(string(data), "Press a key (exact action): o=once s=session p=project g=global d=deny") || !strings.Contains(string(data), "Press a key (dir-read + subdirs): O=once S=session P=project G=global") {
+	if !strings.Contains(string(data), "[approval] allow ls \"src\"?") || !strings.Contains(string(data), "allow: Enter/P=dir-project o/s/p/g=once/session/project/global O/S/G=dir") || !strings.Contains(string(data), "deny: d or Esc") {
 		t.Errorf("directory approval two-line hint missing: %q", string(data))
 	}
 	if !strings.Contains(string(data), "\x1b[?25l") {

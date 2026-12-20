@@ -155,6 +155,9 @@ func Main(args []string, streams IO) int {
 	}
 
 	first := rest[0]
+	if first == "permissions" {
+		first = "perm"
+	}
 	if globalResumeID != "" {
 		switch first {
 		case "run":
@@ -232,6 +235,9 @@ func runHelpApplet(streams IO, args []string) int {
 		printTopHelp(streams.Stdout, "full")
 		return 0
 	}
+	if args[0] == "permissions" {
+		args = append([]string{"perm"}, args[1:]...)
+	}
 	target := resolveHelpTarget("", args[1:])
 	if target != "" {
 		target = strings.TrimSpace(target)
@@ -260,29 +266,29 @@ func runHelpApplet(streams IO, args []string) int {
 // builtinApplets returns the currently registered built-in applets.
 func builtinApplets() map[string]App {
 	return map[string]App{
-		"version":     versionApp{},
-		"run":         runApp{},
-		"config":      configApp{},
-		"models":      modelsApp{},
-		"permissions": permissionsApp{},
-		"redaction":   redactionApp{},
-		"tui":         tuiApp{},
-		"session":     sessionApp{},
-		"ls":          lsApp{},
-		"doctor":      doctorApp{},
-		"mcp":         mcpApp{},
-		"ext":         extApp{},
-		"pack":        packApp{},
-		"list":        listApp{},
-		"install":     installApp{},
-		"remove":      removeApp{},
-		"uninstall":   uninstallApp{},
-		"update":      updateApp{},
-		"trust":       trustApp{},
-		"auth":        authApp{},
-		"audit":       auditApp{},
-		"diag":        diagApp{},
-		"snapshot":    snapshotApp{},
+		"version":   versionApp{},
+		"run":       runApp{},
+		"config":    configApp{},
+		"models":    modelsApp{},
+		"perm":      permissionsApp{},
+		"redaction": redactionApp{},
+		"tui":       tuiApp{},
+		"session":   sessionApp{},
+		"ls":        lsApp{},
+		"doctor":    doctorApp{},
+		"mcp":       mcpApp{},
+		"ext":       extApp{},
+		"pack":      packApp{},
+		"list":      listApp{},
+		"install":   installApp{},
+		"remove":    removeApp{},
+		"uninstall": uninstallApp{},
+		"update":    updateApp{},
+		"trust":     trustApp{},
+		"auth":      authApp{},
+		"audit":     auditApp{},
+		"diag":      diagApp{},
+		"snapshot":  snapshotApp{},
 	}
 }
 

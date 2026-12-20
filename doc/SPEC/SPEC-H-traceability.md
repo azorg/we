@@ -35,7 +35,7 @@
 | `REQ-PROC-020`, `AC-PROC-020` | ревью/запись в `AGENT-LOG`/плане | отчёт/ссылка на ai-rnd |
 | `REQ-COMPAT-001`, `AC-COMPAT-001` | `make parity`, матрица SPEC-C §5 | отчёт паритета |
 | `REQ-TEST-001..010`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, tmux/PTY | `build/e2e/report.json`, `E2E-MATRIX.tsv`, `e2e-protocol.md` |
-| `REQ-CFG-001/002/003/005/006/007/008/009/010` | тесты config/yconf/auth/permissions YAML/JSON/меню/тем/confdocs, `AC-CFG-01/02/03/04/05` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
+| `REQ-CFG-001/002/003/005/006/007/008/009/010` | тесты config/yconf/auth/perm YAML/JSON/меню/тем/confdocs, `AC-CFG-01/02/03/04/05` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
 | `REQ-LLM-001/010/011` | mock+smoke тесты провайдеров | протоколы |
 | `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
 | `REQ-TUI-001..022`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI | `doc/ai/qa`/`TUI-CHECKS.tsv`/`tui-pi-parity.md`/`research/0005` |

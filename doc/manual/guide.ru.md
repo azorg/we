@@ -26,7 +26,7 @@ CLI — дополнительный интерфейс для сценарие�
 | Модель и мастер | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` |
 | Тарифы и энергия | `/energy` | `we models energy`, `we models calibrate` |
 | Постановка задачи | ввод в редакторе TUI | `we run "<промпт>"`, `we -p "<промпт>"` |
-| Права и режим | `/permissions`, `/mode`, `/full-access` | `we permissions ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
+| Права и режим | `/perm`, `/mode`, `/full-access` | `we perm ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
 | Доверие проекту | `/trust` | `we trust ...`, `--approve`/`--no-approve` |
 | Маскирование | `/redaction`, `/preview-request` | `we redaction ...`, `we run --preview-request` |
 | MCP | `/mcp` | `we mcp ...` |
@@ -77,7 +77,7 @@ we --version
    `d` — запретить. Для файловых инструментов заглавные `O`/`S`/`P`/`G`
    выдают доступ к каталогу и подкаталогам.
 5. Основные команды TUI: `/help` (справка), `/model` (выбор модели),
-   `/mode` (режим прав), `/permissions` (правила), `/trust` (доверие),
+   `/mode` (режим прав), `/perm` (правила), `/trust` (доверие),
    `/settings` (настройки).
 6. Для сценария или пакетной работы используйте CLI, например:
 
@@ -235,15 +235,15 @@ CLI; настройки и правила можно смотреть и мен�
 
 Режим задается так:
 
-- в TUI: `/mode <режим>` меняет режим текущей сессии, `/permissions mode
+- в TUI: `/mode <режим>` меняет режим текущей сессии, `/perm mode
   <режим>` сохраняет его в файл конфигурации, `/full-access` включает
   `full-access` на сессию; пункт 1 `/settings` также меняет режим;
-- в CLI: `we permissions mode <режим>` сохраняет `permission-mode`,
+- в CLI: `we perm mode <режим>` сохраняет `permission-mode`,
   `we run --permission-mode <режим>` и `we tui --permission-mode <режим>`
   задают режим запуска; `--full-access`, `--yolo` и `--auto` равны
   `full-access` для запуска (с предупреждением);
 - алиасы-директивы: `read-all` равен `ask`, `all` равен `full-access`;
-  они принимаются в `/mode`, `we permissions mode`, `--permission-mode`,
+  они принимаются в `/mode`, `we perm mode`, `--permission-mode`,
   `WE_PERMISSION_MODE` и `permission-mode` файла конфигурации (в
   конфигурации нормализуются к `ask`/`full-access`);
 - переменная `WE_PERMISSION_MODE` переопределяет режим для запуска;
@@ -257,7 +257,7 @@ CLI; настройки и правила можно смотреть и мен�
 
 - `o` — разрешить точное действие один раз, `s` — до конца сессии
   (совпадающие вызовы), `p` — для этого проекта (сохраняется в
-  `~/.we/permissions.yaml`), `g` — для всех проектов пользователя;
+  `~/.we/perm.yaml`), `g` — для всех проектов пользователя;
 - `d` — запретить вызов;
 - для `read`/`grep`/`find`/`ls` и `write`/`edit` доступны заглавные
   `O`/`S`/`P`/`G` — доступ к каталогу и подкаталогам.
@@ -279,12 +279,12 @@ workspace); изменение аргументов требует нового 
 - `once` — только один вызов (в файл не пишется);
 - `session` — до конца текущей сессии (в памяти);
 - `project` — для конкретного workspace (канонический путь) в
-  `~/.we/permissions.yaml` (`permissions.json`, 0600);
+  `~/.we/perm.yaml` (`permissions.json`, 0600);
 - `user` — для всех проектов пользователя (там же).
 
 Короткие директивы для типовой работы:
-`we permissions read-all` и `we permissions all` (те же имена работают
-как аргумент `allow`/`deny`/`revoke` и в TUI `/permissions read-all`/`all`).
+`we perm read-all` и `we perm all` (те же имена работают
+как аргумент `allow`/`deny`/`revoke` и в TUI `/perm read-all`/`all`).
 `read-all` раскрывается в `allow`-правила для `read`, `grep`, `find`, `ls`
 с ресурсом `**` (все файлы и подкаталоги workspace); `all` — для всех
 встроенных инструментов (`read`, `write`, `edit`, `bash`, `grep`, `find`,
@@ -294,7 +294,7 @@ workspace); изменение аргументов требует нового 
 повышение привилегий) и managed policy продолжают действовать; для
 полного обхода используйте режим `all`/`full-access` с предупреждением.
 
-Проектный `.we/permissions.yaml` (после доверия проекту) может только
+Проектный `.we/perm.yaml` (после доверия проекту) может только
 сужать права: допустимы `deny`/`ask`, правила `allow` игнорируются.
 Managed policy имеет высший приоритет и перекрывает пользовательские и
 проектные правила и `full-access`; проектные `permission-mode` и
@@ -302,30 +302,30 @@ Managed policy имеет высший приоритет и перекрыва�
 
 В TUI:
 
-- `/permissions` или `/permissions list` — показать workspace, режим и
+- `/perm` или `/perm list` — показать workspace, режим и
   правила с источником;
-- `/permissions allow read README.md` и `/permissions deny bash "rm -rf *"`
+- `/perm allow read README.md` и `/perm deny bash "rm -rf *"`
   — добавить правило (по умолчанию область `project`);
-- `/permissions read-all` и `/permissions all` — выдать директиву (все
+- `/perm read-all` и `/perm all` — выдать директиву (все
   чтения или все встроенные инструменты на файлы и подкаталоги `**`);
-- `/permissions revoke <id|tool> [resource]` и `/permissions reset [scope]`
+- `/perm revoke <id|tool> [resource]` и `/perm reset [scope]`
   — отозвать или сбросить (область `--scope session|project|user`);
-- `/permissions mode <режим>` — сохранить режим; `/mode` меняет режим
+- `/perm mode <режим>` — сохранить режим; `/mode` меняет режим
   текущей сессии; `/full-access` — полный доступ на сессию.
 
-В CLI те же операции выполняет `we permissions`:
+В CLI те же операции выполняет `we perm`:
 
 ```bash
-we permissions list                 # активные правила и источник
-we permissions allow read README.md
-we permissions allow bash "git status *" --scope project
-we permissions deny bash "rm -rf *"
-we permissions revoke bash "git status *"
-we permissions reset --scope project
-we permissions mode full-access     # или chat|ask|read-all|accept-edits|full-access|all
-we permissions read-all             # read/grep/find/ls на все файлы и подкаталоги
-we permissions all --scope session  # все встроенные инструменты на файлы и подкаталоги
-we permissions revoke read-all
+we perm list                 # активные правила и источник
+we perm allow read README.md
+we perm allow bash "git status *" --scope project
+we perm deny bash "rm -rf *"
+we perm revoke bash "git status *"
+we perm reset --scope project
+we perm mode full-access     # или chat|ask|read-all|accept-edits|full-access|all
+we perm read-all             # read/grep/find/ls на все файлы и подкаталоги
+we perm all --scope session  # все встроенные инструменты на файлы и подкаталоги
+we perm revoke read-all
 ```
 
 ### Границы workspace и защитные механизмы
@@ -356,7 +356,7 @@ Shell-команды выполняются в санитизированном 
 ### Доверие к проекту
 
 Проектные ресурсы (`.we/`, `.we/config.yaml`, `.we/models.yaml`,
-`.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
+`.we/perm.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
 `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`) считаются
 недоверенными до решения пользователя и загружаются только после
 доверия. Это защищает от инструкций и правил из чужого репозитория.
@@ -394,7 +394,7 @@ tool-call-before:
   timeout-seconds: 5
 ```
 
-`we permissions list` и `/permissions` показывают правила `managed`;
+`we perm list` и `/perm` показывают правила `managed`;
 попытка поднять режим выше cap отклоняется в CLI и TUI. Ошибка чтения
 или неверный файл политики — fail-closed.
 
@@ -538,11 +538,11 @@ redaction:
 TUI — основной пользовательский интерфейс; паритет его команд с CLI
 описан во «Введении». `we tui` (или `we` на TTY) открывает интерактивный экран
 (заголовок/транскрипт/редактор/футер). Slash-команды: `/help`, `/quit`,
-`/mode`, `/full-access`, `/model`, `/permissions`, `/redaction` и др.
+`/mode`, `/full-access`, `/model`, `/perm`, `/redaction` и др.
 Полный список команд — `/help` (группы Models/settings, Permissions,
 Privacy, Sessions, Context, General, Custom); `/help <команда>` и
 `/<команда> -h|--help` показывают usage/описание/аргументы/примеры без
-выполнения. Аргументы и подкоманды (`/model`, `/thinking`, `/permissions`,
+выполнения. Аргументы и подкоманды (`/model`, `/thinking`, `/perm`,
 `/redaction`, `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`,
 `/import`, `/login`, `/logout`, `/energy` и др.) поддерживают живое автодополнение;
 неизвестная команда предлагает ближайшие; динамические `/skill:<name>` и
@@ -554,7 +554,7 @@ enable-skill-commands false`) отключает регистрацию/испо
 `/skill:<name>`, оставляя скилы загруженными как ресурс. Полный перечень
 TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
 `/model`, `/thinking`, `/scoped-models`, `/settings`, `/lang`, `/wizard`, `/energy`, `/theme`,
-`/hotkeys`; Permissions — `/permissions`, `/mode`, `/full-access`; Privacy —
+`/hotkeys`; Permissions — `/perm`, `/mode`, `/full-access`; Privacy —
 `/redaction`, `/preview-request`; Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
 `/trust`, `/mcp`, `/login`, `/logout`, `/copy`, `/changelog`; General —
@@ -658,7 +658,7 @@ Lua-расширения исполняются встроенным pure-Go `go
 (или `--sign-key ./signer.key`) добавляет detached `MANIFEST.sig`; при `--sign`
 ключ по умолчанию автоматически создаётся в `~/.we/keys/we-signing.key` при
 отсутствии, а пользователю сообщаются пути/отпечаток (zero-config), а `we ext install
-<pack>` печатает `review-hash`/подпись/permissions до требования `--yes`;
+<pack>` печатает `review-hash`/подпись/perm до требования `--yes`;
 доверенные `.pub`-ключи кладутся в `~/.we/trusted-keys` (или `--trusted-keys
 DIR`). Без доверенного ключа требуется явный `--yes`; подменённый файл или
 неверная подпись отклоняются. `--review-token sha256:<hash>` фиксирует
@@ -699,7 +699,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
   (`default-model`, `last-model`, `providers`, цены/энергия); `default-model`
   принимает `provider/model[:thinking]`, `last`, `default` или `auto`;
 - `~/.we/auth.yaml` (`auth.json`, 0600) — ключи/токены провайдеров и MCP;
-- `~/.we/permissions.yaml` (`permissions.json`, 0600) — правила и гранты
+- `~/.we/perm.yaml` (`permissions.json`, 0600) — правила и гранты
   прав (ключ — канонический путь workspace);
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP-серверы (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — хэши определений инструментов MCP для
@@ -709,7 +709,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/audit/audit.jsonl` (0600) — append-only журнал аудита
   нормализованных решений инструментов (digest аргументов/ресурса, режим,
   правило, подтвердивший, результат), запусков субагентов и изменений
-  безопасности (configuration/redaction/trust/permissions); сырые аргументы и
+  безопасности (configuration/redaction/trust/perm); сырые аргументы и
   секреты не хранятся; просмотр/экспорт — `we audit list|export`
   (`WE_AUDIT_DIR` переопределяет каталог);
 - `~/.we/trust.yaml` (`trust.json`) — решения доверия проектам;
@@ -729,7 +729,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
   `max-steps`, `max-tokens`, `max-duration`; также совместимый каталог
   `~/.agents/skills/`);
 - проектные файлы (загружаются только после `we trust allow`): `.we/config.yaml`,
-  `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
+  `.we/models.yaml`, `.we/perm.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
   проектные `permission-mode` и `redaction` могут только сужать
   пользовательские настройки.
@@ -750,7 +750,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we models [--json]` | список/поиск настроенных моделей; `energy <ref>` и `calibrate <ref>` — энергопараметры и калибровка |
 | `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
-| `we permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
+| `we perm ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
 | `we audit ...` | `list/export/path` (локальный журнал аудита) |
 | `we diag` | `--output FILE` (диагностический пакет без секретов) |
 | `we snapshot ...` | `list/restore <id>` (снимки файлов до изменения) |

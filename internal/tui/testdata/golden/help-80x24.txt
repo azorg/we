@@ -1,7 +1,7 @@
  Commands:
    Models/settings: /model /thinking /scoped-models /settings /lang /wizard
  /energy /theme /hotkeys
-   Permissions: /permissions /mode /full-access
+   Permissions: /perm /mode /full-access
    Privacy: /redaction /preview-request
    Sessions: /new /session /name /resume /fork /clone /export /import
    Context: /compact /tree /reload /trust /mcp /login /logout /copy /changelog

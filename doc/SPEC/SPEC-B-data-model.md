@@ -31,7 +31,7 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   `we config show` показывает эффективную объединённую конфигурацию;
 - `~/.we/auth.yaml` (JSON `auth.json`; 0600) — ключи/токены провайдеров
   и MCP OAuth;
-- `~/.we/permissions.yaml` + проектный `.we/permissions.yaml` (JSON
+- `~/.we/perm.yaml` + проектный `.we/perm.yaml` (JSON
   `permissions.json`; 0600);
 - MCP: `~/.we/mcp.yaml` + проектный `.we/mcp.yaml` (JSON `mcp.json`);
 - trust: `~/.we/trust.yaml` (JSON `trust.json`);
@@ -88,10 +88,10 @@ defaults. Неизвестные ключи — предупреждение (и
 - `permission-mode`: `chat` (по умолчанию, zero-config), `ask`
   (алиас-директива `read-all`), `accept-edits`, `full-access`
   (алиас-директива `all`; при чтении алиасы нормализуются к
-  `ask`/`full-access`); правила/гранты — `~/.we/permissions.yaml`
+  `ask`/`full-access`); правила/гранты — `~/.we/perm.yaml`
   (JSON `permissions.json` — второй вариант; 0600/0700, ключ по
   каноническому пути workspace; `once`/`session` не persist); проектный
-  `.we/permissions.yaml` (JSON второй; после trust) только deny/ask;
+  `.we/perm.yaml` (JSON второй; после trust) только deny/ask;
   managed policy — высший приоритет (`REQ-SEC-003/043`);
 - `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny;
 - `sessions`: dir, compaction (`enabled`, `reserveTokens`,

@@ -24,7 +24,7 @@
 - отсутствие/отложенность pi-специфичных внешних сервисов (`/share`,
   `/bug` — `OPEN-06`), `/llama` — адаптация/`OPEN-06`;
 - we-мастер провайдеров (`/wizard`), `/theme` (в pi тема выбирается
-  в `/settings`), `/permissions`, `/mode`, `/full-access`, `/redaction`,
+  в `/settings`), `/perm`, `/mode`, `/full-access`, `/redaction`,
   `/energy` (энергопараметры/калибровка локальных моделей),
   `/search`, `/help`, `/trust`, `/mcp` и иные we-дополнения — не
   заменяют pi-потоки;
@@ -342,7 +342,7 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 | `/compact [instructions]`, `/import <path>` | pi | сжатие/импорт JSONL (ID/cwd) — MVP |
 | `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
 | `/trust`, `/mcp`, `/reload`, `/hotkeys`, `/changelog`, `/quit` | pi | среда/ресурсы/выход — MVP |
-| `/permissions [list|allow|deny|revoke|reset|mode|read-all|all]` | we | единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015) — MVP |
+| `/perm [list|allow|deny|revoke|reset|mode|read-all|all]` | we | единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015) — MVP |
 | `/mode [chat|ask|read-all|accept-edits|full-access|all]`, `/full-access` | we | смена режима прав; `read-all` — алиас `ask`, `all`/`full-access` — one-step полный доступ — MVP |
 | `/redaction [status|preview|on|off]` | we | управление маскированием — MVP |
 | `/search <text>`, `/help` | we | поиск по транскрипту/справка по командам и клавишам — MVP |
@@ -402,13 +402,13 @@ pi (в интерактивном режиме), без молчаливой п�
 write/edit дополнительно доступен выбор каталога и подкаталогов
 (`dir/**`) с read/write-capability (клавиши O/S/P/G для
 once/session/project/global; подсказка в approval-строке/футере);
-`/permissions` — список активных правил с источником,
+`/perm` — список активных правил с источником,
 добавление/удаление/сброс, короткие директивы `read-all`/`all` (`all`
 раскрывается в allow-правила `**` для всех встроенных инструментов,
 `read-all` — для read-инструментов; hard-deny guard сохраняются);
 `/full-access` — one-step выдача любых полномочий с предупреждением;
 факт режима виден в футере/статусе; режимы-алиасы `read-all`=`ask`,
-`all`=`full-access`; отзыв — тем же `/permissions`/`/mode`.
+`all`=`full-access`; отзыв — тем же `/perm`/`/mode`.
 
 5.3b. Управление конфигурацией в TUI: `/settings` — меню настроек в
 доке (все секции конфигурации: провайдеры/модели, права, redaction,
@@ -611,7 +611,8 @@ plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestI
 `TestSetupHint*`, `TestHelpCommandsHighlighted*`,
 `TestTUIOnboardingAsksLLMFirstThenTrust`, `TestWizardInlinePromptEchoAndEsc`,
 `TestWizardTabCompletion`, `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
-`TestApprovalUppercaseOnNonFileToolUsesExactScope`.
+`TestApprovalUppercaseOnNonFileToolUsesExactScope`, `TestApprovalEnterKeyMatchesProject`,
+`TestApprovalBashPromptIsTwoLines`.
 Вопросы мастера `/wizard` и `/energy` показываются префиксом в строке
 ввода перед `: `, введённый ответ — строкой выше; `Enter=ok`,
 `Esc=cancel`; на шагах с вариантами (`api`, `pricing`, `save`, `currency`)

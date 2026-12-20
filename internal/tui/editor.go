@@ -1730,6 +1730,16 @@ func (s *session) handleApprovalInput(b byte, fd uintptr, out *os.File) {
 		}
 		return
 	}
+	if b == '?' || b == 'h' || b == 'H' {
+		if s.pendingApproval != nil {
+			s.say(approvalHelpText(s.pendingApproval.req))
+		}
+		return
+	}
+	if b == '\r' || b == '\n' {
+		s.handleApprovalKey('P')
+		return
+	}
 	if b < 32 || b == 127 {
 		return
 	}

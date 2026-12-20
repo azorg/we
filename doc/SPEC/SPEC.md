@@ -166,7 +166,7 @@ pi/opencode/codewhale.
   Проверка: `AC-TUI-01/02`, снимки/PTY, чек-лист тем/контраста.
 - `REQ-TUI-005 (MUST)` **Экран настроек `/settings` и применение «на
   лету».** TUI MUST предоставлять меню/экраны `/settings` (и команды
-  `/theme`, `/permissions`, `/redaction`, `/model` и др.) для полного
+  `/theme`, `/perm`, `/redaction`, `/model` и др.) для полного
   управления конфигурацией без ручной правки файла: навигация с
   клавиатуры, подсказки/описания из go doc, списки выбора (провайдеры/
   модели/темы/режимы), ввод секретов без эха, валидация и понятные
@@ -401,7 +401,7 @@ pi/opencode/codewhale.
   `/help <command>` и `/<command> -h`/`--help` MUST показывать справку по
   команде (usage/описание/аргументы/примеры) без выполнения действия;
   аргументы/подкоманды команд MUST иметь автодополнение/подсказки
-  (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`, `/mode`,
+  (`/model`, `/thinking`, `/perm`, `/redaction`, `/theme`, `/mode`,
   `/trust`, `/mcp`, `/resume`, `/tree`, `/fork`, `/search`, `/wizard` и
   др.); неизвестная команда — понятная ошибка с подсказкой; дублирующие
   списки команд/описаний не допускаются; справка/меню синхронизированы с
@@ -466,17 +466,19 @@ pi/opencode/codewhale.
   `save`, `currency`) MUST работать автодополнение по `Tab` (повторный
   `Tab` циклически перебирает совпадения), подсказка `Tab=complete`
   показывается в строке режима. В режиме approval клавиши
-  `o/s/p/g/d/O/S/P/G` работают без Enter; для не-файловых инструментов
-  (например `bash`) заглавные клавиши работают как точные scope
-  (`O`/`S`/`P`/`G` = once/session/project/global), не создавая
-  недопустимый directory grant; мышь и escape-последовательности MUST
-  поглощаться (не вставлять символы в редактор и не трактоваться как
+  `o/s/p/g/d/O/S/P/G` работают без Enter, `Enter` эквивалентен `P`
+  (project/dir-project); подсказка Approval — две строки `allow:` и
+  `deny:`; для не-файловых инструментов (например `bash`) заглавные
+  клавиши работают как точные scope (`O`/`S`/`P`/`G` =
+  once/session/project/global), не создавая недопустимый directory grant;
+  курсор ввода в Approval MUST быть скрыт, мышь и escape-последовательности
+  MUST поглощаться (не вставлять символы в редактор и не трактоваться как
   отказ). Проверка: unit/PTY/tmux (`UI-025`),
   golden, `TestTrustPrompt*`/`TestSetupHint*`/
   `TestHelpCommandsHighlighted*`, `TestTUIOnboardingAsksLLMFirstThenTrust`,
   `TestWizardInlinePromptEchoAndEsc`, `TestWizardTabCompletion`,
   `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
-  `TestApprovalUppercaseOnNonFileToolUsesExactScope`, `AC-TUI-01/02`.
+  `TestApprovalUppercaseOnNonFileToolUsesExactScope`, `TestApprovalEnterKeyMatchesProject`, `TestApprovalBashPromptIsTwoLines`, `AC-TUI-01/02`.
 
 ### 4.3. Совместимость и паритет с аналогами
 
@@ -521,7 +523,7 @@ pi/opencode/codewhale.
   (`permissions.json`; 0600), `mcp.yaml` (`mcp.json`), `trust.yaml`
   (`trust.json`), `keybindings.yaml` (`keybindings.json`),
   `extensions.yaml` (`extensions.json`), `themes/*.yaml` (`*.json`);
-  проектные `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`,
+  проектные `.we/config.yaml`, `.we/models.yaml`, `.we/perm.yaml`,
   `.we/mcp.yaml` (JSON вторые варианты). Данные/каталоги состояния:
   `~/.we/sessions/` (сессии `<id>.jsonl`), `~/.we/ext/`,
   `~/.we/keys/we-signing.key`, `~/.we/trusted-keys/`, `~/.we/skills/`,
@@ -781,7 +783,7 @@ pi/opencode/codewhale.
 
 - `REQ-EXT-001 (MUST)` Должна быть единая модель расширений: prompt-
   манифест, MCP, skills, Go, Lua, Python; единый манифест/`api_version`,
-  capability/permissions, жизненный цикл, обработчики событий, команды,
+  capability/perm, жизненный цикл, обработчики событий, команды,
   инструменты, провайдеры/рендереры — по `SPEC-D` §5. Проверка:
   conformance-тесты рантаймов.
 - `REQ-EXT-010 (MUST)` ИИ-агент MUST уметь создать рабочее расширение
@@ -972,7 +974,7 @@ pi/opencode/codewhale.
   once/session/project/global; правило хранится как `dir/**` для
   соответствующих инструментов); выдача и отзыв прав — единый механизм
   с просмотром в CLI и TUI (правила session/project/user, центральный
-  пользовательский store `~/.we/permissions.json`, проектные настройки
+  пользовательский store `~/.we/perm.json`, проектные настройки
   только сужают); простой одношаговый `--full-access`/`--yolo`/`--auto`
   (TUI `/full-access`) даёт любые полномочия без ритуалов и правки
   файлов конфигурации; короткие директивы прав `read-all` (read-инструменты

@@ -451,7 +451,7 @@ func (s *session) inputModeIndicator() (string, string) {
 	case s.picker != "":
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.pendingApproval != nil:
-		return "Approval · press o/s/p/g/d or O/S/P/G", s.theme.Warning
+		return "Approval · Enter/o/s/p/g/d/O/S/P/G · ?=help", s.theme.Warning
 	case s.searchOpen:
 		return "Search · Enter next, Esc close", s.theme.Accent
 	case s.menuStage != "":
@@ -560,6 +560,9 @@ func (s *session) handlePermissions(args []string) string {
 	if s.permissions == nil {
 		return "error: permissions service unavailable"
 	}
+	if len(args) > 0 && args[0] == "help" {
+		return s.commandHelpText("/perm")
+	}
 	if len(args) == 0 || args[0] == "list" {
 		entries, err := s.permissions.List()
 		if err != nil {
@@ -608,7 +611,7 @@ func (s *session) handlePermissions(args []string) string {
 	switch sub {
 	case "allow", "deny":
 		if len(rest) == 0 {
-			return "usage: /permissions " + sub + " <tool|read-all|all> [resource] [--scope project|user|session]"
+			return "usage: /perm " + sub + " <tool|read-all|all> [resource] [--scope project|user|session]"
 		}
 		tool := rest[0]
 		resource := ""
@@ -656,7 +659,7 @@ func (s *session) handlePermissions(args []string) string {
 		return strings.Join(lines, "\n")
 	case "revoke":
 		if len(rest) == 0 {
-			return "usage: /permissions revoke <id|tool> [resource]"
+			return "usage: /perm revoke <id|tool> [resource]"
 		}
 		target := rest[0]
 		resource := ""
@@ -727,7 +730,7 @@ func (s *session) handlePermissions(args []string) string {
 		}
 		return "permission-mode: " + string(s.mode)
 	default:
-		return fmt.Sprintf("unknown /permissions subcommand %q", sub)
+		return fmt.Sprintf("unknown /perm subcommand %q", sub)
 	}
 }
 
@@ -2361,23 +2364,36 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		return d, nil
 	}
 	lines := approvalPromptLines(req)
-	fmt.Fprintln(a.session.out, lines[0])
-	fmt.Fprint(a.session.out, lines[1]+": ")
+	for _, line := range lines {
+		fmt.Fprintln(a.session.out, line)
+	}
 	var answer string
 	if a.session.rawReader != nil {
+		fmt.Fprint(a.session.out, "approval> ")
 		b, err := a.session.rawReader.ReadByte()
 		if err != nil {
 			return core.ApprovalDeny, err
 		}
 		answer = string(b)
 	} else {
-		line, err := a.session.lineReader.ReadString('\n')
-		if err != nil && line == "" {
-			return core.ApprovalDeny, err
+		for {
+			fmt.Fprint(a.session.out, "approval> ")
+			line, err := a.session.lineReader.ReadString('\n')
+			if err != nil && line == "" {
+				return core.ApprovalDeny, err
+			}
+			answer = strings.TrimSpace(line)
+			if answer == "?" || strings.EqualFold(answer, "help") {
+				fmt.Fprintln(a.session.out, approvalHelpText(req))
+				continue
+			}
+			break
 		}
-		answer = strings.TrimSpace(line)
 	}
 	raw := strings.TrimSpace(answer)
+	if raw == "" {
+		raw = "P"
+	}
 	decoded := approvalDecisionFromRaw(raw, req)
 	a.session.say(approvalDecisionLine(decoded, req))
 	answer = strings.ToLower(raw)

@@ -59,9 +59,9 @@ Run the needle benchmark, verify the answer, compute median J/token and save ene
 .B tui \fR[flags]
 Start the interactive terminal UI (also started by running we on a TTY).
 .TP
-.B permissions \fR<list|allow|deny|revoke|reset|mode|read-all|all> [options]
+.B perm \fR<list|allow|deny|revoke|reset|mode|read-all|all> [options]
 View and manage permission rules (session/project/user) and the default
-permission mode; the same service is used by the TUI /permissions command.
+permission mode; the same service is used by the TUI /perm command.
 The read-all and all directives expand to allow/deny/revoke rules with
 resource ** for all read tools (read/grep/find/ls) or all built-in tools;
 guard hard-denies and managed policy still apply.
@@ -215,7 +215,7 @@ User configuration (YAML is the default; JSON \fIconfig.json\fR is the second fo
 .I ~/.we/auth.yaml
 Stored API credentials (mode 0600; JSON \fIauth.json\fR is supported as the second format; never stored in the configuration fileuration file).
 .TP
-.I ~/.we/permissions.yaml
+.I ~/.we/perm.yaml
 Permission rules (mode 0600; JSON \fIpermissions.json\fR is supported; project grants are keyed by canonical workspace path).
 Stored API credentials (mode 0600; never stored in the configuration fileuration file).
 .TP
@@ -254,9 +254,9 @@ we config provider list --json
 we models --json
 we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15
 we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
-we permissions read-all
-we permissions all --scope session
-we permissions revoke read-all
+we perm read-all
+we perm all --scope session
+we perm revoke read-all
 we run -h
 we run --help
 .fi
@@ -266,7 +266,7 @@ live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 \fB/<command> \-h\fR/\fB\-\-help\fR (without executing the action):
 .PP
 Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/settings\fR, \fB/lang\fR, \fB/wizard\fR, \fB/energy\fR, \fB/theme\fR, \fB/hotkeys\fR.
-Permissions: \fB/permissions\fR, \fB/mode\fR, \fB/full-access\fR.
+Permissions: \fB/perm\fR, \fB/mode\fR, \fB/full-access\fR.
 Privacy: \fB/redaction\fR, \fB/preview-request\fR.
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
 Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/trust\fR, \fB/mcp\fR, \fB/login\fR, \fB/logout\fR, \fB/copy\fR, \fB/changelog\fR.

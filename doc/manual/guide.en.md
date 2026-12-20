@@ -25,7 +25,7 @@ Most capabilities are equivalent in the TUI and CLI:
 | Model and wizard | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` |
 | Pricing and energy | `/energy` | `we models energy`, `we models calibrate` |
 | Task input | typing in the TUI editor | `we run "<prompt>"`, `we -p "<prompt>"` |
-| Permissions and mode | `/permissions`, `/mode`, `/full-access` | `we permissions ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
+| Permissions and mode | `/perm`, `/mode`, `/full-access` | `we perm ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
 | Project trust | `/trust` | `we trust ...`, `--approve`/`--no-approve` |
 | Masking | `/redaction`, `/preview-request` | `we redaction ...`, `we run --preview-request` |
 | MCP | `/mcp` | `we mcp ...` |
@@ -76,7 +76,7 @@ The shortest path from an installed `we` to the first task in the TUI:
    For file tools, uppercase `O`/`S`/`P`/`G` grant the directory and its
    subdirectories.
 5. Core TUI commands: `/help` (help), `/model` (model selection),
-   `/mode` (permission mode), `/permissions` (rules), `/trust` (trust),
+   `/mode` (permission mode), `/perm` (rules), `/trust` (trust),
    `/settings` (settings).
 6. For scripts or batch work use the CLI, for example:
 
@@ -233,9 +233,9 @@ settings can be inspected and changed in both interfaces.
 
 The mode can be set as follows:
 
-- in the TUI: `/mode <mode>` changes the current session mode, `/permissions mode <mode>` persists it to the configuration file, `/full-access` enables `full-access` for the session; `/settings` item 1 also changes the mode;
-- in the CLI: `we permissions mode <mode>` persists `permission-mode`, `we run --permission-mode <mode>` and `we tui --permission-mode <mode>` set the run mode; `--full-access`, `--yolo` and `--auto` mean `full-access` for the run (with a warning);
-- mode aliases: `read-all` equals `ask`, `all` equals `full-access`; they are accepted in `/mode`, `we permissions mode`, `--permission-mode`, `WE_PERMISSION_MODE` and the `permission-mode` configuration key (normalized to `ask`/`full-access` in configuration);
+- in the TUI: `/mode <mode>` changes the current session mode, `/perm mode <mode>` persists it to the configuration file, `/full-access` enables `full-access` for the session; `/settings` item 1 also changes the mode;
+- in the CLI: `we perm mode <mode>` persists `permission-mode`, `we run --permission-mode <mode>` and `we tui --permission-mode <mode>` set the run mode; `--full-access`, `--yolo` and `--auto` mean `full-access` for the run (with a warning);
+- mode aliases: `read-all` equals `ask`, `all` equals `full-access`; they are accepted in `/mode`, `we perm mode`, `--permission-mode`, `WE_PERMISSION_MODE` and the `permission-mode` configuration key (normalized to `ask`/`full-access` in configuration);
 - the `WE_PERMISSION_MODE` environment variable overrides the mode for a run;
 - `we config get/set/unset permission-mode` accepts the same values and aliases.
 
@@ -244,7 +244,7 @@ The mode can be set as follows:
 When the selected mode or a rule requires approval, the TUI shows
 `[approval] allow <tool> "<resource>"?` and waits for a key:
 
-- `o` grants the exact action once, `s` until the end of the session (matching calls), `p` for this project (persisted in `~/.we/permissions.yaml`), `g` for all user projects;
+- `o` grants the exact action once, `s` until the end of the session (matching calls), `p` for this project (persisted in `~/.we/perm.yaml`), `g` for all user projects;
 - `d` denies the call;
 - for `read`/`grep`/`find`/`ls` and `write`/`edit`, uppercase `O`/`S`/`P`/`G` grant access to the directory and its subdirectories.
 
@@ -263,12 +263,12 @@ asks, `deny` blocks. When several rules match, precedence is `deny` > `ask`
 
 - `once` — one call only (never written to disk);
 - `session` — until the end of the current session (in memory);
-- `project` — for one workspace (canonical path) in `~/.we/permissions.yaml` (`permissions.json`, 0600);
+- `project` — for one workspace (canonical path) in `~/.we/perm.yaml` (`permissions.json`, 0600);
 - `user` — for all user projects (same store).
 
 Short directives for typical work:
-`we permissions read-all` and `we permissions all` (the same names work
-as an argument of `allow`/`deny`/`revoke` and in the TUI `/permissions read-all`/`all`).
+`we perm read-all` and `we perm all` (the same names work
+as an argument of `allow`/`deny`/`revoke` and in the TUI `/perm read-all`/`all`).
 `read-all` expands to `allow` rules for `read`, `grep`, `find`, `ls` with
 resource `**` (all workspace files and subdirectories); `all` covers all
 built-in tools (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`)
@@ -278,7 +278,7 @@ denials. Guard hard-denies (secrets, protected paths, privilege escalation)
 and managed policy still apply; use the `all`/`full-access` mode with a
 warning to bypass guards completely.
 
-The project-local `.we/permissions.yaml` (after trusting the project) may
+The project-local `.we/perm.yaml` (after trusting the project) may
 only narrow permissions: it accepts `deny`/`ask`, while `allow` rules are
 ignored. Managed policy has the highest priority and overrides user and
 project rules and `full-access`; project `permission-mode` and `redaction`
@@ -286,25 +286,25 @@ can only tighten user settings.
 
 In the TUI:
 
-- `/permissions` or `/permissions list` shows the workspace, mode and rules with their source;
-- `/permissions allow read README.md` and `/permissions deny bash "rm -rf *"` add a rule (default scope `project`);
-- `/permissions read-all` and `/permissions all` grant a directive (all reads or all built-in tools on files and subdirectories `**`);
-- `/permissions revoke <id|tool> [resource]` and `/permissions reset [scope]` remove or reset rules (`--scope session|project|user`);
-- `/permissions mode <mode>` persists the mode; `/mode` changes the current session mode; `/full-access` grants full access for the session.
+- `/perm` or `/perm list` shows the workspace, mode and rules with their source;
+- `/perm allow read README.md` and `/perm deny bash "rm -rf *"` add a rule (default scope `project`);
+- `/perm read-all` and `/perm all` grant a directive (all reads or all built-in tools on files and subdirectories `**`);
+- `/perm revoke <id|tool> [resource]` and `/perm reset [scope]` remove or reset rules (`--scope session|project|user`);
+- `/perm mode <mode>` persists the mode; `/mode` changes the current session mode; `/full-access` grants full access for the session.
 
-The CLI provides the same operations through `we permissions`:
+The CLI provides the same operations through `we perm`:
 
 ```bash
-we permissions list                 # active rules and sources
-we permissions allow read README.md
-we permissions allow bash "git status *" --scope project
-we permissions deny bash "rm -rf *"
-we permissions revoke bash "git status *"
-we permissions reset --scope project
-we permissions mode full-access     # or chat|ask|read-all|accept-edits|full-access|all
-we permissions read-all             # read/grep/find/ls on all files and subdirectories
-we permissions all --scope session  # all built-in tools on files and subdirectories
-we permissions revoke read-all
+we perm list                 # active rules and sources
+we perm allow read README.md
+we perm allow bash "git status *" --scope project
+we perm deny bash "rm -rf *"
+we perm revoke bash "git status *"
+we perm reset --scope project
+we perm mode full-access     # or chat|ask|read-all|accept-edits|full-access|all
+we perm read-all             # read/grep/find/ls on all files and subdirectories
+we perm all --scope session  # all built-in tools on files and subdirectories
+we perm revoke read-all
 ```
 
 ### Workspace boundaries and guardrails
@@ -327,7 +327,7 @@ the process tree is terminated on limit exceedance or cancellation.
 ### Project trust
 
 Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`,
-`.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
+`.we/perm.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
 `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`) are untrusted until
 the user decides and are loaded only after trust. This protects against
 instructions and rules from a foreign repository.
@@ -357,7 +357,7 @@ tool-call-before:
   timeout-seconds: 5
 ```
 
-`we permissions list` and `/permissions` show `managed` rules; CLI and TUI
+`we perm list` and `/perm` show `managed` rules; CLI and TUI
 reject raising the mode above the cap. An unreadable or invalid policy file
 is fail-closed.
 
@@ -466,11 +466,11 @@ metrics are logged without prompt contents.
 The TUI is the primary user interface; parity of its commands with the CLI
 is described in "Introduction". `we tui` (or `we` on a TTY) opens the interactive screen
 (header/transcript/editor/footer). Slash commands: `/help`, `/quit`, `/mode`,
-`/full-access`, `/model`, `/permissions`, `/redaction` and more. The full
+`/full-access`, `/model`, `/perm`, `/redaction` and more. The full
 list is `/help` (groups Models/settings, Permissions, Privacy, Sessions,
 Context, General, Custom); `/help <command>` and `/<command> -h|--help` show
 usage/description/arguments/examples without executing. Arguments and
-subcommands (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`,
+subcommands (`/model`, `/thinking`, `/perm`, `/redaction`, `/theme`,
 `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`, `/login`,
 `/logout`, `/energy` and more) have live completion; unknown commands suggest nearest
 ones; dynamic `/skill:<name>` and prompt templates use the same registry.
@@ -481,7 +481,7 @@ or `we config set enable-skill-commands false`) disables
 `/skill:<name>` registration/execution while keeping skills loaded as a
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
 Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
-`/lang`, `/wizard`, `/energy`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
+`/lang`, `/wizard`, `/energy`, `/theme`, `/hotkeys`; Permissions — `/perm`, `/mode`,
 `/full-access`; Privacy — `/redaction`, `/preview-request`; Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
@@ -574,7 +574,7 @@ Ed25519 key pair (`signer.key` 0600, `signer.pub`), `we ext pack <dir> --sign`
 (or `--sign-key ./signer.key`) adds detached `MANIFEST.sig`; with `--sign`
 the default key is auto-generated at `~/.we/keys/we-signing.key` when missing
 and the user is told the paths/fingerprint (zero-config), and `we ext install
-<pack>` prints `review-hash`/signature/permissions before requiring `--yes`;
+<pack>` prints `review-hash`/signature/perm before requiring `--yes`;
 put trusted `.pub` keys in `~/.we/trusted-keys` (or `--trusted-keys DIR`).
 An untrusted or absent key requires explicit `--yes`; a tampered file or
 invalid signature is rejected. `--review-token sha256:<hash>` pins the
@@ -615,7 +615,7 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
   (`default-model`, `last-model`, `providers`, cost/energy); `default-model`
   accepts `provider/model[:thinking]`, `last`, `default` or `auto`;
 - `~/.we/auth.yaml` (`auth.json`, 0600) — provider and MCP keys/tokens;
-- `~/.we/permissions.yaml` (`permissions.json`, 0600) — permission rules
+- `~/.we/perm.yaml` (`permissions.json`, 0600) — permission rules
   and grants (keyed by canonical workspace path);
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — MCP tool-definition hashes for rug-pull checks
@@ -641,7 +641,7 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
   prompt templates and subagent roles (`agents/*.md` with `model`,
   `max-steps`, `max-tokens`, `max-duration`; plus compatible `~/.agents/skills/`);
 - project files (loaded only after `we trust allow`): `.we/config.yaml`,
-  `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
+  `.we/models.yaml`, `.we/perm.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
   project `permission-mode` and `redaction` can only narrow user settings.
 
@@ -661,7 +661,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we models [--json]` | list/search configured models; `energy <ref>` and `calibrate <ref>` manage energy and calibration |
 | `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
-| `we permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
+| `we perm ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
 | `we audit ...` | `list/export/path` (local audit journal) |
 | `we diag` | `--output FILE` (secret-free diagnostic bundle) |
 | `we snapshot ...` | `list/restore <id>` (pre-change file snapshots) |

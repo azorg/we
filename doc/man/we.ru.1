@@ -53,9 +53,9 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 Запустить интерактивный терминальный интерфейс (также запускается при
 вызове we на TTY).
 .TP
-.B permissions \fR<list|allow|deny|revoke|reset|mode|read-all|all> [опции]
+.B perm \fR<list|allow|deny|revoke|reset|mode|read-all|all> [опции]
 Просмотр и управление правилами прав (session/project/user) и режимом прав
-по умолчанию; тот же сервис используется TUI-командой /permissions.
+по умолчанию; тот же сервис используется TUI-командой /perm.
 Директивы read-all и all раскрываются в правила allow/deny/revoke с ресурсом
 ** для всех read-инструментов (read/grep/find/ls) или всех встроенных
 инструментов; guard hard-deny и managed policy продолжают действовать.
@@ -199,7 +199,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .I ~/.we/auth.yaml
 Сохранённые API-ключи (права 0600; JSON \fIauth.json\fR поддерживается как второй формат; в конфигурацию не записываются).
 .TP
-.I ~/.we/permissions.yaml
+.I ~/.we/perm.yaml
 Правила прав (права 0600; JSON \fIpermissions.json\fR поддерживается; проектные гранты привязаны к каноническому пути workspace).
 Сохранённые API-ключи (права 0600; в конфигурацию не записываются).
 .TP
@@ -239,9 +239,9 @@ we config provider list --json
 we models --json
 we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15
 we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
-we permissions read-all
-we permissions all --scope session
-we permissions revoke read-all
+we perm read-all
+we perm all --scope session
+we perm revoke read-all
 we run -h
 we run --help
 .fi
@@ -251,7 +251,7 @@ we run --help
 \fB/help <команда>\fR и \fB/<команда> \-h\fR/\fB\-\-help\fR (без выполнения):
 .PP
 Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/settings\fR, \fB/lang\fR, \fB/wizard\fR, \fB/energy\fR, \fB/theme\fR, \fB/hotkeys\fR.
-Permissions: \fB/permissions\fR, \fB/mode\fR, \fB/full-access\fR.
+Permissions: \fB/perm\fR, \fB/mode\fR, \fB/full-access\fR.
 Privacy: \fB/redaction\fR, \fB/preview-request\fR.
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
 Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/trust\fR, \fB/mcp\fR, \fB/login\fR, \fB/logout\fR, \fB/copy\fR, \fB/changelog\fR.

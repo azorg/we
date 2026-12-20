@@ -516,7 +516,7 @@ func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBloc
 	if opts.Approver == nil {
 		return authOutcome{
 			policy: tools.StrictPolicy(),
-			denial: fmt.Sprintf("permission denied: %s requires explicit approval in mode %s (use --full-access/--yolo or we permissions allow)", call.Name, opts.Mode),
+			denial: fmt.Sprintf("permission denied: %s requires explicit approval in mode %s (use --full-access/--yolo or we perm allow)", call.Name, opts.Mode),
 			rule:   "mode:" + string(opts.Mode),
 			code:   "approval_required",
 		}

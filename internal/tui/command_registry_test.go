@@ -92,7 +92,7 @@ func TestCommandRegistryCompleteAndSingleSource(t *testing.T) {
 		}
 	}
 	requiredArgs := []string{
-		"/model", "/thinking", "/permissions", "/redaction", "/theme", "/mode",
+		"/model", "/thinking", "/perm", "/redaction", "/theme", "/mode",
 		"/trust", "/mcp", "/resume", "/export", "/import", "/help", "/name",
 		"/compact", "/search", "/login", "/logout",
 	}
@@ -209,8 +209,8 @@ func TestCommandArgumentCompletions(t *testing.T) {
 	hasValue(set("/trust "), "status", "allow", "deny", "reset")
 	hasValue(set("/mcp "), "list", "add", "remove", "probe", "login", "logout")
 	hasValue(set("/redaction "), "status", "preview", "on", "off")
-	hasValue(set("/permissions "), "list", "allow", "deny", "revoke", "reset", "mode", "read-all", "all")
-	hasValue(set("/permissions allow "), "read", "write", "edit", "bash", "grep", "find", "ls", "read-all", "all")
+	hasValue(set("/perm "), "list", "allow", "deny", "revoke", "reset", "mode", "read-all", "all")
+	hasValue(set("/perm allow "), "read", "write", "edit", "bash", "grep", "find", "ls", "read-all", "all")
 	hasValue(set("/resume "), "saved-one")
 	hasValue(set("/export "), "alpha.txt")
 	hasValue(set("/help /mo"), "/model", "/mode")

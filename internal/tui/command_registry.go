@@ -139,7 +139,7 @@ func permissionToolValues(s *session, prior []string) []completionItem {
 	// First argument selects a permissions subcommand.
 	if len(prior) == 0 {
 		var out []completionItem
-		for _, sub := range []string{"list", "allow", "deny", "revoke", "reset", "mode", "read-all", "all"} {
+		for _, sub := range []string{"help", "list", "allow", "deny", "revoke", "reset", "mode", "read-all", "all"} {
 			out = append(out, commandItem(sub, "permissions subcommand"))
 		}
 		return out
@@ -277,14 +277,14 @@ func builtinCommandSpecs() []commandSpec {
 			Handler: func(s *session, _ []string) string { return s.hotkeysText() },
 		},
 		{
-			Name: "/permissions", Category: "Permissions", Short: "manage permissions and rules",
-			Description: "List, allow, deny, revoke or reset permission rules, or set the permission mode. The directives read-all and all grant all read tools or all built-in tools on every file and subdirectory (guard hard-denies remain).",
-			Usage:       "/permissions [list|allow <tool|read-all|all> [resource]|deny <tool|read-all|all> [resource]|revoke <id|tool|read-all|all> [resource]|reset [scope]|mode [chat|ask|read-all|accept-edits|full-access|all]|read-all [resource]|all [resource]] [--scope project|user|session]",
+			Name: "/perm", Category: "Permissions", Short: "manage permissions and rules",
+			Description: "List, allow, deny, revoke or reset permission rules, set the permission mode, or inspect approval scopes (help). Directives read-all and all grant all read tools or all built-in tools on every file and subdirectory (guard hard-denies remain).",
+			Usage:       "/perm [help|list|allow <tool|read-all|all> [resource]|deny <tool|read-all|all> [resource]|revoke <id|tool|read-all|all> [resource]|reset [scope]|mode [chat|ask|read-all|accept-edits|full-access|all]|read-all [resource]|all [resource]] [--scope project|user|session]",
 			Args: []commandArgHint{
 				{Name: "subcommand", Description: "list|allow|deny|revoke|reset|mode|read-all|all", Values: permissionToolValues},
 				{Name: "tool|id|scope", Description: "tool name, directive, rule id, or scope", Values: permissionToolValues},
 			},
-			Examples: []string{"/permissions", "/permissions allow read README.md", "/permissions read-all", "/permissions all", "/permissions mode read-all", "/permissions mode all"},
+			Examples: []string{"/perm", "/perm help", "/perm allow read README.md", "/perm allow bash --scope session", "/perm read-all", "/perm all", "/perm mode read-all", "/perm mode all"},
 			Handler:  func(s *session, args []string) string { return s.handlePermissions(args) },
 		},
 		{
@@ -633,11 +633,19 @@ func firstLine(text string) string {
 	return ""
 }
 
+func canonicalCommandName(name string) string {
+	if name == "/permissions" {
+		return "/perm"
+	}
+	return name
+}
+
 func (s *session) lookupCommand(name string) (commandSpec, bool) {
 	name = strings.TrimSpace(name)
 	if name != "" && !strings.HasPrefix(name, "/") {
 		name = "/" + name
 	}
+	name = canonicalCommandName(name)
 	for _, spec := range s.commandRegistry() {
 		if spec.Name == name {
 			return spec, true
@@ -647,6 +655,7 @@ func (s *session) lookupCommand(name string) (commandSpec, bool) {
 }
 
 func isBuiltinCommand(name string) bool {
+	name = canonicalCommandName(name)
 	for _, spec := range builtinCommandSpecs() {
 		if spec.Name == name {
 			return true

@@ -33,11 +33,11 @@
   сети/расширения не выполняется без явного разрешения; в неинтерактивном
   режиме без подтверждения — fail-closed (`REQ-SEC-003`).
 - **Явные подтверждения:** разово / до конца сессии / для проекта / отказ;
-  проектные гранты — в пользовательском `~/.we/permissions.yaml` (0600) по
+  проектные гранты — в пользовательском `~/.we/perm.yaml` (0600) по
   каноническому пути workspace; репозиторий не может выдать себе права
   (`REQ-SEC-043`).
 - **Единый механизм выдачи и отзыва:** одна схема/сервис, CLI
-  `we permissions list|allow|deny|revoke|reset|mode` и TUI `/permissions`,
+  `we perm list|allow|deny|revoke|reset|mode` и TUI `/perm`,
   `/mode`, `/full-access`; просмотр источника правил.
 - **Простой полный доступ:** `--full-access`/`--yolo`/`--auto` (CLI) или
   `/full-access` (TUI) — любые полномочия без ритуалов и правки файлов конфигурации;
@@ -139,7 +139,7 @@
 ### 2.8. Расширяемость и паритет (этапы 3–5)
 
 - Единая модель расширений: prompt/MCP/skill + Go/Lua/Python (Lua —
-  pure-Go sandbox, Go/Python — JSON-RPC-процессы); capability/permissions,
+  pure-Go sandbox, Go/Python — JSON-RPC-процессы); capability/perm,
   упаковка `.we-pack`, обмен, документация автора RU/EN (`REQ-EXT-*`).
 - Субагенты/оркестрация разнородных LLM (облако+локально), лимиты и
   наблюдаемость (`REQ-AGENT-001/003`).
@@ -161,9 +161,9 @@
 | Конфигурация YAML (JSON второй), комментарии go doc, zero-config | `REQ-CFG-001..010`, `D-03`, `D-18`, `D-26`, `D-27` | YAML/JSON/мастер/подкоманды реализованы; `/settings` и confdocs — этап 0008 |
 | Провайдеры/модели (≥4 API × ≥16 моделей) | `REQ-CFG-006/007`, `REQ-LLM-001`, `ADR-0008` | реализовано (4 адаптера, CLI/wizard) |
 | Инструменты read/write/edit/bash/grep/find/ls | `REQ-TOOL-001..003` | реализовано + guardrails |
-| Права: chat default, approvals, `we permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
+| Права: chat default, approvals, `we perm`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
 | Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро/CLI/TUI `/redaction`, маркеры/escape, config/CLI/TUI-настройка, streaming-декодер |
-| TUI (raw/line, `/permissions`, `/mode`, `/full-access`, `/redaction`) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi + темы/`/settings` — далее |
+| TUI (raw/line, `/perm`, `/mode`, `/full-access`, `/redaction`) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi + темы/`/settings` — далее |
 | Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | базовая реализация; `we session`, fork/tree/compact — далее |
 | Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | этап 3 (план/пилот) |
 | Субагенты/оркестрация, выбор модели субагентом | `REQ-AGENT-001/003`, `D-20` | этап 4 |

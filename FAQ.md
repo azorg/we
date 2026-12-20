@@ -52,7 +52,7 @@ we tui
 
 CLI: `we config get/set/unset`, `we config wizard`, `we config model
 add|edit`, `we models energy`, `we auth`. TUI: `/settings`, `/wizard`,
-`/model`, `/theme`, `/permissions`, `/redaction`, `/energy`. Ручная
+`/model`, `/theme`, `/perm`, `/redaction`, `/energy`. Ручная
 правка файла конфигурации также поддерживается; изменения применяются
 командами или перезагрузкой (`/reload`).
 
@@ -69,7 +69,7 @@ OpenAI-совместимый сервер) в `we config wizard`/`we config`, �
 
 По умолчанию действует режим прав `chat`: без явного разрешения ничего
 не запускается. Подтвердите действие (`once`/`session`/`project`) или
-настройте правила через `we permissions`/`/permissions`. Для полного
+настройте правила через `we perm`/`/perm`. Для полного
 доступа на один запуск есть `--full-access`/`--yolo` (CLI) и
 `/full-access` (TUI), но защитные ограничения и внешняя политика
 сохраняются.
@@ -78,8 +78,8 @@ OpenAI-совместимый сервер) в `we config wizard`/`we config`, �
 
 Короткие имена для выдачи прав: `read-all` разрешает чтение
 (`read`/`grep`/`find`/`ls`) на файлы и подкаталоги `**`, `all` — все
-встроенные инструменты на `**`. Используются в `we permissions
-read-all|all`, `allow|deny|revoke read-all|all`, `/permissions
+встроенные инструменты на `**`. Используются в `we perm
+read-all|all`, `allow|deny|revoke read-all|all`, `/perm
 read-all|all`; отзыв — теми же командами. Режимы-алиасы:
 `read-all` → `ask`, `all` → `full-access`.
 
@@ -206,7 +206,7 @@ explicit trust. Key comments are preserved.
 
 CLI: `we config get/set/unset`, `we config wizard`, `we config model
 add|edit`, `we models energy`, `we auth`. TUI: `/settings`, `/wizard`,
-`/model`, `/theme`, `/permissions`, `/redaction`, `/energy`. Manual
+`/model`, `/theme`, `/perm`, `/redaction`, `/energy`. Manual
 edits of the configuration file are also supported; changes apply via
 commands or `/reload`.
 
@@ -222,7 +222,7 @@ server) in `we config wizard`/`we config`, then select a model as
 
 The default permission mode is `chat`: nothing runs without explicit
 approval. Approve a call (`once`/`session`/`project`) or configure rules
-with `we permissions`/`/permissions`. One-step full access is available
+with `we perm`/`/perm`. One-step full access is available
 via `--full-access`/`--yolo` (CLI) and `/full-access` (TUI), while
 guardrails and managed policy still apply.
 
@@ -230,8 +230,8 @@ guardrails and managed policy still apply.
 
 Short permission names: `read-all` grants read tools
 (`read`/`grep`/`find`/`ls`) on files and subdirectories `**`, `all`
-grants all built-in tools on `**`. Use them in `we permissions
-read-all|all`, `allow|deny|revoke read-all|all`, `/permissions
+grants all built-in tools on `**`. Use them in `we perm
+read-all|all`, `allow|deny|revoke read-all|all`, `/perm
 read-all|all`; revoke with the same commands. Mode aliases: `read-all`
 → `ask`, `all` → `full-access`.
 

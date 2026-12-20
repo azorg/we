@@ -29,7 +29,7 @@
 
 Привычки opencode/codewhale: `run`, `serve` (позже), `session`, `mcp`,
 `plugin`/`ext`, `auth`, `stats` (опционально), `doctor`, `review` (OPEN),
-`--auto`/permission-режимы и `we permissions` — явные права (см. §4.2).
+`--auto`/permission-режимы и `we perm` — явные права (см. §4.2).
 
 ## 2. CLI-апплеты (решение D-14)
 
@@ -99,13 +99,13 @@
 `dir-read`/`dir-write` на весь каталог и подкаталоги (`dir/**`) в том же
 scope (O/S/P/G).
 - Единый механизм выдачи и отзыва (та же схема/сервис/операции):
-  CLI `we permissions list|allow|deny|revoke|reset|mode`
+  CLI `we perm list|allow|deny|revoke|reset|mode`
   (`--scope project|user|session`, `--project`, `--json`);
-  TUI `/permissions` (просмотр/добавление/удаление/сброс/смена режима) и
+  TUI `/perm` (просмотр/добавление/удаление/сброс/смена режима) и
   `/mode`/`/full-access`. Правило: `{action/tool, resource, effect,
   scope, created}`; `list` показывает источник/эффект; выдача и отзыв
   симметричны (`allow`/`deny`/`revoke`/`reset`).
-- Хранение проектных разрешений: `~/.we/permissions.yaml` (JSON
+- Хранение проектных разрешений: `~/.we/perm.yaml` (JSON
   `permissions.json` — второй вариант; 0600/0700, центральный
   пользовательский store по каноническому абсолютному пути workspace); репозиторий/проектный `.we/` не расширяют права, только
   сужают (deny/ask) после trust; managed policy — выше всего.
@@ -117,7 +117,7 @@ scope (O/S/P/G).
   allow-правила для `read`/`grep`/`find`/`ls` на все файлы и подкаталоги
   (`**`), `all` — для всех встроенных инструментов (`read`/`write`/`edit`/
   `bash`/`grep`/`find`/`ls`) с `**`; те же имена для `deny`/`revoke`,
-  отдельные подкоманды `we permissions read-all|all` и `/permissions
+  отдельные подкоманды `we perm read-all|all` и `/perm
   read-all|all`; режимы-алиасы `read-all`=`ask` и `all`=`full-access`
   (`mode`, `--permission-mode`, `/mode`, `permission-mode` в файле
   конфигурации с нормализацией к `ask`/`full-access`); guard hard-deny и
@@ -185,7 +185,7 @@ scope (O/S/P/G).
 | Skills | + | + | + | + |
 | Prompt templates/slash commands | + | + | + | + |
 | Субагенты/агенты | нет в ядре | + | + fleets до 128 | + (MVP базово) |
-| Permissions/policies | нет встроенной (trust/extensions) | + (permissions/policies) | + (`ask/accept-edits/plan/auto-review/full-access` + sandbox) | + (`chat` default, `ask/accept-edits/full-access`, approvals once/session/project, `we permissions`, guard/sandbox) |
+| Permissions/policies | нет встроенной (trust/extensions) | + (permissions/policies) | + (`ask/accept-edits/plan/auto-review/full-access` + sandbox) | + (`chat` default, `ask/accept-edits/full-access`, approvals once/session/project, `we perm`, guard/sandbox) |
 | Sandbox ОС | нет (рекомендует) | нет по умолчанию | + | нет в MVP (OPEN) |
 | Snapshots/undo | нет | + | + side-git | + минимально/OPEN |
 | Serve/web/desktop/ACP/pair | нет (RPC/SDK) | + | + (web/app-server/ACP) | отложено/OPEN |
