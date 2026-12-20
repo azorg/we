@@ -228,7 +228,7 @@ func helpSpecs() map[string]helpSpec {
 				`we config get theme`,
 				`we config set theme gost`,
 				`we config theme list`,
-				`we config set redaction.enabled false`,
+				`we config set redaction.disable true`,
 				`we config set quiet-startup header`,
 				`we config set tui-mode regular`,
 				`we config set compaction.keep-recent-tokens 20000`,

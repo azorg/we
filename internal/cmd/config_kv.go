@@ -72,8 +72,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.FormatBool(cfg.HideThinkingBlock)
 	case "enable-skill-commands", "enableskillcommands":
 		value = strconv.FormatBool(cfg.EnableSkillCommands)
-	case "redaction.enabled":
-		value = strconv.FormatBool(cfg.Redaction.Enabled)
+	case "redaction.disable":
+		value = strconv.FormatBool(cfg.Redaction.Disable)
 	case "redaction.entities":
 		value = strings.Join(cfg.Redaction.Entities, ",")
 	case "redaction.allowlist":
@@ -262,12 +262,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("enable-skill-commands must be true or false")
 			}
 			c.EnableSkillCommands = b
-		case "redaction.enabled":
+		case "redaction.disable":
 			b, err := strconv.ParseBool(value)
 			if err != nil {
-				return fmt.Errorf("redaction.enabled must be true or false")
+				return fmt.Errorf("redaction.disable must be true or false")
 			}
-			c.Redaction.Enabled = b
+			c.Redaction.Disable = b
 		case "redaction.entities":
 			c.Redaction.Entities = splitCSV(value)
 		case "redaction.allowlist":
@@ -433,7 +433,7 @@ func runConfigSet(streams IO, args []string) int {
 	}
 	fmt.Fprintf(streams.Stdout, "%s: %s\n", key, value)
 	recordAuditEvent("config", key, "config_set", "info")
-	if key == "redaction.enabled" && strings.EqualFold(value, "false") {
+	if key == "redaction.disable" && strings.EqualFold(value, "true") {
 		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction disabled; sensitive data may be sent to the LLM provider")
 	}
 	if (key == "redaction.markers.prefix" || key == "redaction.markers") &&
@@ -504,8 +504,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.Redaction.Allowlist = nil
 		case "redaction.tags":
 			c.Redaction.Tags = nil
-		case "redaction.enabled":
-			c.Redaction.Enabled = true
+		case "redaction.disable":
+			c.Redaction.Disable = false
 		case "redaction.style":
 			c.Redaction.Style = ""
 		case "redaction.markers":

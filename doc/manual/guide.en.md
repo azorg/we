@@ -383,7 +383,7 @@ is fail-closed.
 
 ## Sensitive-data masking
 
-Enabled by default (`redaction.enabled: true`): secrets/tokens/passwords/
+Enabled by default (`redaction.disable: false`): secrets/tokens/passwords/
 keys, logins/usernames, email, URLs and domain names, phones, full names,
 addresses, GPS coordinates, passports, SNILS (checksum), INN (checksum),
 bank details (IBAN/BIK/account), bank cards (Luhn), absolute file paths and
@@ -419,7 +419,7 @@ Configuration keys:
 
 ```yaml
 redaction:
-  enabled: true
+  disable: false
   style: placeholder   # or surrogate
   entities: []         # empty = all default entity types
   allowlist: []        # values that are never masked

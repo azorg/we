@@ -721,3 +721,26 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `IDEA.pdf` пересобраны.
 - Тесты/проверки: `go test ./...` PASS; `make check` PASS; протокол
   `doc/ai/qa/sensitive-data.md`.
+
+## Сессия 2026-12-20: инверсия ключа маскирования `redaction.disable` (D-72)
+
+- По указанию Автора ключ отключения маскирования инвертирован:
+  `redaction.enabled` → `redaction.disable` (`RedactionConfig.Disable
+  bool`, default `false` — маскирование включено); `config.Default()`
+  больше не задаёт поле явно — нулевое значение Go означает
+  default-on. `we redaction on|off`, `/redaction on|off`, `we config
+  get/set/unset`, предупреждение при отключении и аудит переведены на
+  `disable`; диагностические поля `enabled` показывают эффективное
+  состояние (`!Disable`). Проектный overlay может только сужать:
+  маскирование отключено, только если его отключили и пользователь, и
+  проект (`current.Disable && project.Disable`).
+- Обновлены `internal/config` (структура, unknown keys, docs_gen),
+  `internal/cmd` (config_kv, redaction, doctor, diag, run, help),
+  `internal/tui` (redaction options, `/redaction`), SPEC B/C/D/F,
+  `FAQ.md`, `FEATURES.md`, руководство RU/EN, справка, тесты
+  (`config_test`, `config_keys_test`, `redaction_markers_test`,
+  `unknown_test`, fuzz).
+- Решение: `D-72`, ADR-0018; протокол не требуется (изменение схемы
+  конфигурации проверено модульными тестами и `make check`).
+- Проверки: `go test -count=1 ./...` PASS, `make readme`, `make
+  features-pdf`, `make index`, `make check` PASS.

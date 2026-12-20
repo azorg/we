@@ -22,7 +22,7 @@ var configTopKeys = map[string]bool{
 }
 
 var configNestedKeys = map[string]map[string]bool{
-	"redaction":  {"enabled": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true},
+	"redaction":  {"disable": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true},
 	"compaction": {"enabled": true, "reserve-tokens": true, "keep-recent-tokens": true, "branch-summary": true},
 	"ui":         {"lang": true},
 	"limits": {"bash-timeout-ms": true, "bash-max-output-bytes": true, "read-max-bytes": true,

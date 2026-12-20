@@ -51,7 +51,7 @@ func (redactionApp) Run(_ context.Context, streams IO, args []string) int {
 		}
 		markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 		payload := map[string]any{
-			"enabled":   cfg.Redaction.Enabled,
+			"enabled":   !cfg.Redaction.Disable,
 			"entities":  cfg.Redaction.Entities,
 			"allowlist": len(cfg.Redaction.Allowlist),
 			"tags":      len(cfg.Redaction.Tags),
@@ -66,7 +66,7 @@ func (redactionApp) Run(_ context.Context, streams IO, args []string) int {
 		if asJSON {
 			return writeJSON(streams, payload)
 		}
-		fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(cfg.Redaction.Enabled))
+		fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(!cfg.Redaction.Disable))
 		fmt.Fprintf(streams.Stdout, "entities: %s\n", strings.Join(cfg.Redaction.Entities, ","))
 		fmt.Fprintf(streams.Stdout, "allowlist: %d\n", len(cfg.Redaction.Allowlist))
 		fmt.Fprintf(streams.Stdout, "tags: %d\n", len(cfg.Redaction.Tags))
@@ -105,7 +105,7 @@ func (redactionApp) Run(_ context.Context, streams IO, args []string) int {
 		masked := engine.MaskForProvider(text)
 		if asJSON {
 			return writeJSON(streams, map[string]any{
-				"enabled":  cfg.Redaction.Enabled,
+				"enabled":  !cfg.Redaction.Disable,
 				"masked":   masked,
 				"entities": engine.Entities(),
 			})
@@ -153,7 +153,7 @@ func (redactionApp) Run(_ context.Context, streams IO, args []string) int {
 		svc := &config.Service{Dir: config.DefaultDir()}
 		enabled := sub == "on"
 		cfg, err := svc.Update(func(c *config.Config) error {
-			c.Redaction.Enabled = enabled
+			c.Redaction.Disable = !enabled
 			return nil
 		})
 		if err != nil {
@@ -167,12 +167,12 @@ func (redactionApp) Run(_ context.Context, streams IO, args []string) int {
 		if !enabled {
 			code = "redaction_disabled"
 		}
-		recordAuditEvent("redaction", "redaction.enabled", code, "info")
-		payload := map[string]any{"enabled": cfg.Redaction.Enabled}
+		recordAuditEvent("redaction", "redaction.disable", code, "info")
+		payload := map[string]any{"enabled": !cfg.Redaction.Disable}
 		if asJSON {
 			return writeJSON(streams, payload)
 		}
-		fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(cfg.Redaction.Enabled))
+		fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(!cfg.Redaction.Disable))
 		return 0
 	default:
 		fmt.Fprintf(streams.Stderr, "we redaction: unknown subcommand %q\n", sub)

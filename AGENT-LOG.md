@@ -1833,3 +1833,27 @@
   план/находки 0005, протокол `doc/ai/qa/sensitive-data.md`.
 - Проверки: `go test ./...` PASS, `make check` PASS, `make glossary-check`
   PASS, `make readme`, `make confdocs`, `make trace`, `make index`.
+
+## Сессия 2026-12-20: инверсия ключа маскирования `redaction.disable` (AI-ассистент)
+
+- По указанию Автора `redaction.enabled` → `redaction.disable`:
+  `RedactionConfig.Disable bool` (YAML/JSON `disable`, default `false`)
+  вместо `Enabled`; `config.Default()` не переопределяет поле — нулевое
+  значение Go соответствует default-on маскированию. Проектный слой
+  сужает: маскирование отключено, только если `Disable` задан и у
+  пользователя, и у проекта (`current.Disable && project.Disable`).
+- `internal/cmd`: `config_kv` (`get/set/unset redaction.disable`,
+  предупреждение при `true`), `redaction` (`on/off` пишет
+  `Disable = !enabled`, аудит-ключ `redaction.disable`), `doctor`/`diag`
+  сообщают эффективное `enabled = !Disable`, `run` учитывает `!Disable`,
+  `help` обновлён; TUI `/redaction on|off` и options используют
+  инвертированное поле. `internal/config/unknown.go` и `docs_gen.go`
+  обновлены.
+- Документы: SPEC B/C/D/F, `FAQ.md`, `FEATURES.md`/`FEATURES.pdf`,
+  руководство RU/EN, ADR-0018, `D-72`, `adr/README.md`, `STATE.md`,
+  `doc/ai/index` (`make index`), тесты default/round-trip/проектного
+  сужения/unknown.
+- Проверки: `go test -count=1 ./...` PASS, `make readme`, `make
+  features-pdf`, `make index`, `make check` PASS (tmux 24/24, PTY,
+  docs-i18n, commands-check, confdocs, trace, glossary, arch, secdev,
+  safe-go-scan).

@@ -10,7 +10,7 @@ import (
 func redactionOptionsFromConfig(cfg config.Config) redact.Options {
 	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 	return redact.Options{
-		Enabled:   cfg.Redaction.Enabled,
+		Enabled:   !cfg.Redaction.Disable,
 		Entities:  cfg.Redaction.Entities,
 		Allowlist: cfg.Redaction.Allowlist,
 		Tags:      cfg.Redaction.Tags,

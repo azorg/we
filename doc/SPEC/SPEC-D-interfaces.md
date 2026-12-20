@@ -146,7 +146,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ### 2.4b. Маскирование данных (D-25/ADR-0010)
 
-- Файл конфигурации: `redaction.enabled` (default `true`), `redaction.entities`,
+- Файл конфигурации: `redaction.disable` (default `false` — маскирование
+  включено), `redaction.entities`,
   `redaction.allowlist`, `redaction.tags`, `redaction.style`
   (`placeholder` default | `surrogate`), `redaction.markers.{enabled,prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`).

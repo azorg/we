@@ -34,6 +34,7 @@
 | ADR-0015 | `0015-permission-directives.md` | короткие директивы прав `read-all`/`all` | ПРИНЯТО | `D-69` |
 | ADR-0016 | `0016-empty-default-config.md` | пустая конфигурация по умолчанию (без встроенных провайдера/модели) | ПРИНЯТО | `D-70` |
 | ADR-0017 | `0017-sensitive-masking-markers.md` | inline-маркеры `#hide[...]`, escaping и стиль подстановки | ПРИНЯТО | `D-71` |
+| ADR-0018 | `0018-redaction-disable-key.md` | инверсия ключа отключения маскирования на `redaction.disable` | ПРИНЯТО | `D-72` |
 
 ## Правила
 

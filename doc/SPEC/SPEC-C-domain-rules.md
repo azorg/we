@@ -140,7 +140,7 @@ scope (O/S/P/G).
   маркер буквально без разбора, авто-детекторы продолжают работать.
 - Пользователь может помечать произвольные значения тегами, задавать
   allowlist/типы, `redaction.style`, маркеры (файл конфигурации/CLI/TUI) и отключать
-  маскирование (`redaction.enabled: false`/`we redaction off`/`/redaction off`)
+  маскирование (`redaction.disable: true`/`we redaction off`/`/redaction off`)
   с предупреждением; preview (`we redaction preview`/`/redaction preview`/
   `/preview-request`) и список сущностей доступны без отправки.
 

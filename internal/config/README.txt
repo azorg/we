@@ -500,8 +500,8 @@ type ProviderInfo struct {
     ProviderInfo is a provider listing row.
 
 type RedactionConfig struct {
-	// Enabled enables reversible masking of sensitive data (default: true).
-	Enabled bool `yaml:"enabled" json:"enabled"`
+	// Disable disables reversible masking of sensitive data (default: false).
+	Disable bool `yaml:"disable" json:"disable"`
 	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
 	// Allowlist lists literal values that must never be masked.

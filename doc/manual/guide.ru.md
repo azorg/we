@@ -454,7 +454,7 @@ tool-call-before:
 
 ## Маскирование чувствительных данных
 
-По умолчанию включено (`redaction.enabled: true`): перед отправкой в LLM
+По умолчанию включено (`redaction.disable: false`): перед отправкой в LLM
 маскируются секреты/токены/пароли/ключи, логины/username, email, URL и
 доменные имена, телефоны, ФИО, адреса, GPS-координаты, паспорт, СНИЛС
 (контрольное число), ИНН (checksum), банковские реквизиты (IBAN/БИК/счёт),
@@ -491,7 +491,7 @@ we run --preview-request "проверь @README.md"   # маскированн�
 
 ```yaml
 redaction:
-  enabled: true
+  disable: false
   style: placeholder   # или surrogate
   entities: []         # пусто = все типы по умолчанию
   allowlist: []        # значения, которые не маскировать

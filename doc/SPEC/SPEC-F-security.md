@@ -270,7 +270,7 @@
   выводе пользователю и перед исполнением инструментов подстановки
   восстанавливаются. Маскирование включено по умолчанию в zero-config/
   CLI/TUI/CI и может быть отключено пользователем явно
-  (`redaction.enabled: false`, `we redaction off`, `/redaction off`) с
+  (`redaction.disable: true`, `we redaction off`, `/redaction off`) с
   предупреждением/записью в сессию/аудит. Проверка: `AC-SEC-03`,
   негативные тесты checksum/Luhn/IBAN и классов сущностей.
 - `REQ-SEC-045 (MUST)` **Vault и отсутствие утечек.** Обратный mapping

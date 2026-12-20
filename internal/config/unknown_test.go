@@ -12,7 +12,7 @@ import (
 func TestUnknownKeysWarnAndStrictFails(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	data := "theme: dark\nunknown-section:\n  keep: me\nredaction:\n  enabled: true\n  bogus: 1\nui:\n  lang: en\n"
+	data := "theme: dark\nunknown-section:\n  keep: me\nredaction:\n  disable: false\n  bogus: 1\nui:\n  lang: en\n"
 	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestUnknownKeysWarnAndStrictFails(t *testing.T) {
 func TestUnknownKeysModelsAndKnownOnly(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
-	if err := os.WriteFile(path, []byte("theme: dark\nredaction:\n  enabled: true\n  tags:\n    x: CUSTOM\ncompaction:\n  enabled: true\nui:\n  lang: auto\n"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("theme: dark\nredaction:\n  disable: false\n  tags:\n    x: CUSTOM\ncompaction:\n  enabled: true\nui:\n  lang: auto\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	cfg, err := Load(path)

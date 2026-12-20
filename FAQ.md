@@ -85,7 +85,7 @@ read-all|all`; отзыв — теми же командами. Режимы-а�
 
 ### 8. Как замаскировать чувствительную информацию (телефон, логин, пароль, токен)?
 
-Маскирование включено по умолчанию (`redaction.enabled: true`) и
+Маскирование включено по умолчанию (`redaction.disable: false`) и
 работает на границе LLM: провайдер видит обратимую подмену, а в ответе
 пользователю и перед вызовами инструментов восстанавливается исходное
 значение. Vault хранится только локально в памяти; сессии/логи/аудит
@@ -125,7 +125,7 @@ tool call подставляется исходное значение. `#hide[.
   обратимые токены) или `surrogate` (формат-сохраняющая обратимая подмена);
   переключается в файле конфигурации, `we redaction style`, `/redaction style`.
 - Отключение: `we redaction off`, `/redaction off` или
-  `redaction.enabled: false` (с предупреждением и записью в аудит).
+  `redaction.disable: true` (с предупреждением и записью в аудит).
 - Предпросмотр: `we redaction preview "..."`, `/redaction preview ...`,
   `we run --preview-request ...` — без отправки запроса провайдеру.
 - Управление тегами/типами/исключениями: `redaction.tags`,
@@ -237,7 +237,7 @@ read-all|all`; revoke with the same commands. Mode aliases: `read-all`
 
 ### 8. How do I mask sensitive information (phone, login, password, token)?
 
-Masking is enabled by default (`redaction.enabled: true`) and works at the
+Masking is enabled by default (`redaction.disable: false`) and works at the
 LLM boundary: the provider sees a reversible substitution, while the
 original value is restored in the response and before tool calls. The
 vault stays local in memory; sessions/logs/audit keep masked text.
@@ -277,7 +277,7 @@ recognized sensitive types.
   substitution); switch via config, `we redaction style`, `/redaction
   style`.
 - Disable: `we redaction off`, `/redaction off`, or
-  `redaction.enabled: false` (with warning and audit record).
+  `redaction.disable: true` (with warning and audit record).
 - Preview: `we redaction preview "..."`, `/redaction preview ...`,
   `we run --preview-request ...` — without sending to the provider.
 - Tags/types/exclusions: `redaction.tags`, `redaction.entities`,

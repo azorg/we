@@ -734,7 +734,7 @@ func (s *session) handleRedaction(args []string) string {
 		s.redaction.SetEnabled(enabled)
 		svc := &config.Service{Dir: config.DefaultDir()}
 		if _, err := svc.Update(func(c *config.Config) error {
-			c.Redaction.Enabled = enabled
+			c.Redaction.Disable = !enabled
 			return nil
 		}); err != nil {
 			return "error: " + err.Error()

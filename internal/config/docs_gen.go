@@ -44,7 +44,7 @@ func generatedDocs() yconf.DocComments {
 			Doc: []string{"RedactionConfig controls sensitive-data masking sent to LLM providers."},
 			Fields: map[string][]string{
 				"Allowlist": {"Allowlist lists literal values that must never be masked."},
-				"Enabled":   {"Enabled enables reversible masking of sensitive data (default: true)."},
+				"Disable":   {"Disable disables reversible masking of sensitive data (default: false)."},
 				"Entities":  {"Entities limits auto-detected entity types (empty: all defaults)."},
 				"Markers":   {"Markers configures explicit inline masking markers."},
 				"Style":     {"Style selects replacement style: placeholder (default) or surrogate."},

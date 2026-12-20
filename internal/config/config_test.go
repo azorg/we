@@ -19,6 +19,9 @@ func Test_DefaultAndLoadMissing(t *testing.T) {
 	if cfg.Provider != "" || cfg.Model != "" || cfg.BaseURL != "" || cfg.DefaultModel != "" || cfg.MaxTokens != 2048 {
 		t.Errorf("defaults must have empty model config: %+v", cfg)
 	}
+	if cfg.Redaction.Disable {
+		t.Errorf("redaction must be enabled by default (disable=false): %+v", cfg.Redaction)
+	}
 }
 
 func Test_SaveLoadYAMLCommentsAndReset(t *testing.T) {
@@ -261,7 +264,6 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	user.Theme = "dark"
 	user.MaxTokens = 1000
 	user.PermissionMode = "full-access"
-	user.Redaction.Enabled = true
 	if err := Save(userPath, user, false); err != nil {
 		t.Fatalf("save user: %v", err)
 	}
@@ -269,7 +271,7 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	if err := os.MkdirAll(projDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	proj := "theme: gost\nmax-tokens: 2000\npermission-mode: ask\nredaction:\n  enabled: false\n"
+	proj := "theme: gost\nmax-tokens: 2000\npermission-mode: ask\nredaction:\n  disable: true\n"
 	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte(proj), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +293,7 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("trusted load: %v", err)
 	}
-	if cfg.Theme != "gost" || cfg.MaxTokens != 2000 || cfg.PermissionMode != "ask" || !cfg.Redaction.Enabled || cfg.DefaultModel != "proj/m1" {
+	if cfg.Theme != "gost" || cfg.MaxTokens != 2000 || cfg.PermissionMode != "ask" || cfg.Redaction.Disable || cfg.DefaultModel != "proj/m1" {
 		t.Errorf("trusted config = %+v", cfg)
 	}
 	// Project cannot escalate a stricter user permission mode.

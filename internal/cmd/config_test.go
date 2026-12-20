@@ -134,13 +134,13 @@ func Test_Main_ConfigGetSetUnsetAndTheme(t *testing.T) {
 	if code != 0 || strings.TrimSpace(out) != "accept-edits" {
 		t.Errorf("get permission-mode = %q", out)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "redaction.enabled", "false")
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "redaction.disable", "true")
 	if code != 0 || !strings.Contains(errOut, "warning") {
 		t.Errorf("set redaction false: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "get", "redaction.enabled")
-	if code != 0 || strings.TrimSpace(out) != "false" {
-		t.Errorf("get redaction.enabled = %q", out)
+	code, out, _ = runMainWithIO(t, "", "config", "get", "redaction.disable")
+	if code != 0 || strings.TrimSpace(out) != "true" {
+		t.Errorf("get redaction.disable = %q", out)
 	}
 	code, out, _ = runMainWithIO(t, "", "config", "unset", "theme")
 	if code != 0 || !strings.Contains(out, "reset: theme") {

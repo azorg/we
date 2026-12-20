@@ -277,7 +277,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 
 	var redaction *redact.Engine
-	if cfg.Redaction.Enabled {
+	if !cfg.Redaction.Disable {
 		redaction = redact.New(redactionOptions(cfg))
 	} else {
 		redaction = redact.New(redact.Options{Enabled: false})

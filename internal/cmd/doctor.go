@@ -192,11 +192,11 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	// Redaction.
-	rep.Redaction.Enabled = cfg.Redaction.Enabled
+	rep.Redaction.Enabled = !cfg.Redaction.Disable
 	rep.Redaction.Entities = len(cfg.Redaction.Entities)
 	rep.Redaction.Allowlist = len(cfg.Redaction.Allowlist)
 	rep.Redaction.Tags = len(cfg.Redaction.Tags)
-	if !cfg.Redaction.Enabled {
+	if cfg.Redaction.Disable {
 		rep.Warnings = append(rep.Warnings, "redaction is disabled; sensitive data may be sent to LLM providers")
 	}
 	if len(rep.Warnings) > 0 {

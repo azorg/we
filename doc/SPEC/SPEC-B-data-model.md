@@ -78,7 +78,8 @@ defaults. Неизвестные ключи — предупреждение (и
   темы — YAML `~/.we/themes/*.yaml`, JSON — второй вариант; необязательные
   `rule`/`footer` SGR с фоном); смена темы
   применяется «на лету»;
-- `redaction`: `enabled` (по умолчанию `true`), `entities`, `allowlist`,
+- `redaction`: `disable` (по умолчанию `false` — маскирование включено),
+  `entities`, `allowlist`,
   `tags`, `style` (`placeholder` default | `surrogate`),
   `markers.{enabled,prefix,close,escape}` (default `true`/`#hide[`/`]`/`\`)
   — обратимое маскирование секретов/PII/абсолютных путей и inline-маркеры

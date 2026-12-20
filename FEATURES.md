@@ -56,7 +56,7 @@
 ### 2.2. Обратимое маскирование чувствительных данных по умолчанию
 (`I-20`, `D-25`, ADR-0010)
 
-- **Default-on** (`redaction.enabled: true`): секреты/токены/пароли/
+- **Default-on** (`redaction.disable: false`): секреты/токены/пароли/
   приватные ключи, логины, username, email, URL и доменные имена, телефоны,
   ФИО, адреса, GPS-координаты, паспорт, СНИЛС (checksum), ИНН (checksum),
   банковские реквизиты/IBAN/БИК/счёт, банковские карты (Luhn), абсолютные
@@ -73,7 +73,7 @@
   (телефон/email/путь/URL/карта и др.) с проверкой коллизий.
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
   маскированный текст; allowlist/теги/отключение (`we redaction off`,
-  `/redaction off`, `redaction.enabled: false`) с предупреждением и аудитом;
+  `/redaction off`, `redaction.disable: true`) с предупреждением и аудитом;
   preview (`we redaction preview`, `/redaction preview`,
   `we run --preview-request`) без отправки; escaping и inline-маркеры не
   отключают авто-детекторы.

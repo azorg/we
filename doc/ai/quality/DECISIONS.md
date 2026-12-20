@@ -989,3 +989,17 @@ false` с предупреждением и аудитом. `#[...]` досту�
 затрагивается. Последствия: `internal/redact/config/core/cmd/tui`,
 `REQ-SEC-044..047`, `AC-SEC-03`, `IDEA.md` `I-20`, `FEATURES.md`,
 `FAQ.md`, руководство/man RU+EN, тесты, протокол `doc/ai/qa/sensitive-data.md`.
+
+`D-72` ПРИНЯТО 2026-12-20 (указание Автора; ADR-0018). Ключ отключения
+маскирования инвертирован: `redaction.enabled` → `redaction.disable`
+(`RedactionConfig.Disable bool`, default `false` — маскирование
+включено). Нулевое значение Go теперь означает включённое по умолчанию
+маскирование; `config.Default()` поле явно не задаёт. `we redaction
+on|off`, `/redaction on|off`, `we config get/set/unset`, предупреждение
+при отключении и аудит используют `disable`/`!enabled`; диагностические
+поля `enabled` по-прежнему показывают эффективное состояние. Проектный
+overlay может только сужать настройки: маскирование отключено, только
+если его отключили и пользователь, и проект (`Disable &&
+project.Disable`). Старый ключ удалён (версия 0.0.1 не выпущена).
+Последствия: `internal/config/cmd/tui`, SPEC B/C/D/F, FAQ/FEATURES/
+руководство RU/EN, тесты default/round-trip/проектного сужения.

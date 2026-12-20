@@ -155,8 +155,8 @@ type LimitsConfig struct {
 
 // RedactionConfig controls sensitive-data masking sent to LLM providers.
 type RedactionConfig struct {
-	// Enabled enables reversible masking of sensitive data (default: true).
-	Enabled bool `yaml:"enabled" json:"enabled"`
+	// Disable disables reversible masking of sensitive data (default: false).
+	Disable bool `yaml:"disable" json:"disable"`
 	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
 	// Allowlist lists literal values that must never be masked.
@@ -228,7 +228,6 @@ func Default() Config {
 		ScrollLines:         3,
 		DoubleEscapeAction:  "tree",
 		Mouse:               true,
-		Redaction:           RedactionConfig{Enabled: true},
 		Compaction:          CompactionConfig{Enabled: true, ReserveTokens: 16384},
 		UI:                  UIConfig{Lang: "en"},
 		DefaultProjectTrust: "ask",
@@ -356,7 +355,9 @@ func containsString(list []string, v string) bool {
 
 func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
 	out := project
-	out.Enabled = current.Enabled || project.Enabled
+	// Project settings may only narrow user settings: masking stays disabled
+	// only when both the user and the project disable it.
+	out.Disable = current.Disable && project.Disable
 	out.Markers = current.Markers
 	out.Style = current.Style
 	// Empty entities means all defaults (strongest). A project may only keep
