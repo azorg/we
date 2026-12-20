@@ -71,7 +71,7 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	executor := func(context.Context, string, []llm.ContentBlock, []llm.Message, core.PermissionMode, string, core.Approver, func(core.Event)) (core.Result, error) {
 		return core.Result{Text: "ok"}, nil
 	}
-	input := "cancel\n/quit\n"
+	input := "/quit\n"
 	var out strings.Builder
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
@@ -87,11 +87,17 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 		"CLI: we config wizard --provider opencode-go --model deepseek-v4.1-flash",
 		"--api-key-stdin",
 		"CLI: we auth set --provider opencode-go --api-key-stdin",
-		"Opening the setup wizard now; type cancel to skip.",
+		"Type /wizard to start the setup wizard, or /help to list all commands.",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("setup hint missing %q:\n%s", want, text)
 		}
+	}
+	if strings.Contains(text, "Provider name [local]:") {
+		t.Errorf("wizard must not auto-start on missing setup:\n%s", text)
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, "models.yaml")); !os.IsNotExist(err) {
+		t.Errorf("missing setup must not create models.yaml: err=%v", err)
 	}
 	theme, _ := LookupTheme("dark")
 	s := &session{colors: true, theme: theme}
@@ -102,6 +108,58 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	line = s.highlightHintLine("  CLI: we config wizard --provider opencode-go --model deepseek-v4.1-flash")
 	if !strings.Contains(line, Paint("we config wizard", theme.Accent, true)) {
 		t.Errorf("CLI wizard command not highlighted: %q", line)
+	}
+	line = s.highlightHintLine("Type /wizard to start the setup wizard, or /help to list all commands.")
+	if !strings.Contains(line, Paint("/help", theme.Prompt, true)) {
+		t.Errorf("/help hint not highlighted: %q", line)
+	}
+}
+
+func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
+	theme, _ := LookupTheme("dark")
+	s := &session{colors: true, theme: theme, opts: Options{WorkDir: t.TempDir()}}
+	if label, _ := s.inputModeIndicator(); label != "" {
+		t.Fatalf("normal mode label = %q, want empty", label)
+	}
+	s.wizard = true
+	s.wizardSteps = append([]wizardStep(nil), wizardSteps...)
+	s.wizardStep = 0
+	label, color := s.inputModeIndicator()
+	if !strings.Contains(label, "Setup wizard 1/8 · provider") || color != theme.Prompt {
+		t.Fatalf("wizard indicator = %q color=%q", label, color)
+	}
+	s.wizard = false
+	s.energyWizard = true
+	s.energyMode = "set"
+	s.energySteps = []energyPrompt{{key: "power-watts"}, {key: "currency"}}
+	s.energyStep = 0
+	label, _ = s.inputModeIndicator()
+	if !strings.Contains(label, "Energy set 1/2 · power-watts") {
+		t.Fatalf("energy indicator = %q", label)
+	}
+	s.energyWizard = false
+	s.trustPrompt = true
+	label, color = s.inputModeIndicator()
+	if !strings.Contains(label, "Trust project · type y<ENTER> or n<ENTER>") || color != theme.Warning {
+		t.Fatalf("trust indicator = %q color=%q", label, color)
+	}
+	s.trustPrompt = false
+	s.wizard = true
+	s.wizardStep = 0
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s.out = f
+	s.renderRawAt(f, []rune("opencode-go"), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "Setup wizard 1/8 · provider") {
+		t.Errorf("wizard rule label missing in render: %q", text)
+	}
+	if !strings.Contains(text, "\x1b["+theme.Prompt+"m") {
+		t.Errorf("wizard mode color missing in render")
 	}
 }
 

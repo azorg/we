@@ -843,6 +843,53 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             except OSError:
                 pass
 
+    # UI-025 input modes, setup hint, and footer model state
+    def ui025():
+        # Configured workspace: /wizard must visibly switch the editor frame.
+        start_we()
+        tmux.send("we", text="/wizard")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "Provider name [local]:")
+        lines = tmux.capture("we")
+        rule = next((l for l in lines[18:22] if "Setup wizard 1/8 · provider" in l), "")
+        check(rule != "", f"wizard mode indicator missing from top rule:\n" + "\n".join(lines[17:22]))
+        for l in lines:
+            check(visible_len(l) <= 80, f"UI-025 wizard row wider than 80: {l!r}")
+        tmux.send("we", text="cancel")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "wizard cancelled")
+        tmux.wait_gone("we", "Setup wizard 1/8 · provider")
+        save_artifact("UI-025", "we")
+
+        # Unconfigured agent dir: warn + hints only, no auto-start, footer model.
+        empty_agent = os.path.join(work, "agent_empty")
+        os.makedirs(empty_agent, exist_ok=True)
+        if tmux.has_session("we"):
+            tmux.kill_session("we")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(empty_agent)} "
+            f"OPENCODE_API_KEY= TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("we", cmd, ws, 80, 24)
+        tmux.wait_text("we", "No provider/model credential is configured", 8)
+        lines = tmux.wait_until("we", lambda ls: any("Type /wizard to start the setup wizard" in l for l in ls), 3, "setup hint")
+        text = "\n".join(lines)
+        check("TUI: /wizard" in text and "CLI: we config wizard" in text, f"setup hint incomplete:\n{text}")
+        check("Provider name [local]:" not in text, "missing setup auto-started the wizard")
+        footer_text = "\n".join(lines[-2:])
+        check("model:not configured" in footer_text, f"footer must not show built-in model:\n{footer_text}")
+        check("deepseek-v4.1-flash" not in footer_text, f"footer leaked built-in model:\n{footer_text}")
+        tmux.send("we", text="/wizard")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "Provider name [local]:")
+        lines = tmux.capture("we")
+        rule = next((l for l in lines[18:22] if "Setup wizard 1/8 · provider" in l), "")
+        check(rule != "", f"manual /wizard indicator missing:\n" + "\n".join(lines[17:22]))
+        tmux.send("we", text="cancel")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "wizard cancelled")
+        return "setup warning without auto-start, model:not configured, wizard mode indicator"
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -866,6 +913,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-021", ui021)
     record("UI-022", ui022)
     record("UI-024", ui024)
+    record("UI-025", ui025)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

@@ -172,16 +172,30 @@ func (s *session) footerThinkingFG() string {
 	return s.theme.Prompt
 }
 
+// footerModel returns the model label shown in the footer. Until setup is
+// complete the built-in default model is not usable, so the footer must not
+// present it as the active model.
+func (s *session) footerModel() (string, string) {
+	if s.setupIncomplete {
+		return "not configured", s.theme.Warning
+	}
+	if strings.TrimSpace(s.modelRef) == "" {
+		return "not configured", s.theme.Warning
+	}
+	return s.modelRef, s.theme.Prompt
+}
+
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
 func (s *session) fullFooterLines(cols int) []string {
 	ctxText := s.contextUsageText()
 	path := sanitize(displayHomePath(s.opts.WorkDir))
 	branch := displayOr(s.gitBranch(), "-")
+	modelText, modelFG := s.footerModel()
 	line1 := s.renderFooterLine([]footerSegment{
 		{"dir:", s.theme.Muted}, {path, s.theme.Header},
 		{"  git:", s.theme.Muted}, {branch, s.theme.Success},
-		{"  model:", s.theme.Muted}, {s.modelRef, s.theme.Prompt},
+		{"  model:", s.theme.Muted}, {modelText, modelFG},
 	})
 	var line2 string
 	switch {
@@ -235,6 +249,9 @@ func (s *session) compactFooterValueFG(label string) string {
 	case "dir:":
 		return s.theme.Header
 	case "model:":
+		if s.setupIncomplete {
+			return s.theme.Warning
+		}
 		return s.theme.Prompt
 	case "mode:":
 		return s.footerModeFG()

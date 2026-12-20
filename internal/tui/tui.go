@@ -39,6 +39,7 @@ type session struct {
 	history               []llm.Message
 	mode                  core.PermissionMode
 	modelRef              string
+	setupIncomplete       bool
 	lang                  i18n.Lang
 	cfg                   config.Config
 	permissions           *perm.Service
@@ -268,6 +269,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
 		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
+			s.setupIncomplete = true
 			s.say("No provider/model credential is configured.")
 			if issue.Reason != "" {
 				for _, line := range markdown.Wrap("Reason: "+issue.Reason+".", 78) {
@@ -280,8 +282,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 			s.say("       --api-key-stdin")
 			s.say("  CLI: we auth set --provider opencode-go --api-key-stdin")
 			s.say("  CLI: we config provider add ...; we config model add ...")
-			s.say("Opening the setup wizard now; type cancel to skip.")
-			s.say(s.startWizard())
+			s.say("Type /wizard to start the setup wizard, or /help to list all commands.")
 		}
 	}
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
@@ -339,6 +340,9 @@ func (s *session) highlightHintLine(line string) string {
 	}
 	if strings.Contains(line, "/wizard") {
 		line = strings.ReplaceAll(line, "/wizard", Paint("/wizard", s.theme.Prompt, true))
+	}
+	if strings.Contains(line, "/help") {
+		line = strings.ReplaceAll(line, "/help", Paint("/help", s.theme.Prompt, true))
 	}
 	for _, cmd := range []string{"we config wizard", "we auth set", "we config provider add", "we config model add"} {
 		if strings.Contains(line, cmd) {
@@ -400,6 +404,55 @@ func (s *session) sayHighlightedCommands(text string) {
 			clean = s.highlightSlashCommands(clean)
 		}
 		s.transcript = append(s.transcript, clean)
+	}
+}
+
+// inputModeIndicator returns the mode label and theme color for the editor
+// frame so modal input modes are visibly distinct from the normal prompt.
+func (s *session) inputModeIndicator() (string, string) {
+	switch {
+	case s.wizard:
+		key := "question"
+		total := len(s.wizardSteps)
+		step := s.wizardStep + 1
+		if total > 0 && s.wizardStep >= 0 && s.wizardStep < total {
+			if s.wizardSteps[s.wizardStep].key != "" {
+				key = s.wizardSteps[s.wizardStep].key
+			}
+		} else {
+			total = 1
+			step = 1
+		}
+		return fmt.Sprintf("Setup wizard %d/%d · %s · Enter=next, cancel=cancel", step, total, key), s.theme.Prompt
+	case s.energyWizard:
+		key := "question"
+		total := len(s.energySteps)
+		step := s.energyStep + 1
+		if total > 0 && s.energyStep >= 0 && s.energyStep < total {
+			if s.energySteps[s.energyStep].key != "" {
+				key = s.energySteps[s.energyStep].key
+			}
+		} else {
+			total = 1
+			step = 1
+		}
+		mode := s.energyMode
+		if mode == "" {
+			mode = "setup"
+		}
+		return fmt.Sprintf("Energy %s %d/%d · %s · Enter=next, cancel=cancel", mode, step, total, key), s.theme.Prompt
+	case s.trustPrompt:
+		return "Trust project · type y<ENTER> or n<ENTER>", s.theme.Warning
+	case s.picker != "":
+		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
+	case s.pendingApproval != nil:
+		return "Approval · o/s/p/g/d or O/S/P/G", s.theme.Warning
+	case s.searchOpen:
+		return "Search · Enter next, Esc close", s.theme.Accent
+	case s.menuStage != "":
+		return "Settings · " + s.menuStage, s.theme.Accent
+	default:
+		return "", ""
 	}
 }
 
@@ -1448,6 +1501,7 @@ func (s *session) reloadConfig() string {
 	} else if cfg.DefaultModel != "" {
 		s.modelRef = cfg.DefaultModel
 	}
+	s.setupIncomplete = config.MissingSetup(cfg, config.DefaultDir()) != nil
 	if m, err := perm.ParseMode(cfg.PermissionMode); err == nil {
 		s.mode = core.PermissionMode(m)
 	}
@@ -2803,27 +2857,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		if i < len(lines) {
 			line = lines[i]
 		}
-		if showScroll {
-			barView := visible
-			if showJump {
-				barView = viewForBar
-			}
-			if barView < 1 {
-				barView = 1
-			}
-			gap := cols - 1 - markdown.VisibleWidth(line)
-			if gap > 0 {
-				line += strings.Repeat(" ", gap)
-			}
-			glyph := s.scrollbarGlyph(i, barView, len(all), start)
-			color := s.theme.Muted
-			if glyph == "┃" {
-				color = s.theme.Accent
-			}
-			line = markdown.Truncate(line, cols-1) + Paint(glyph, color, s.colors)
-		} else if markdown.VisibleWidth(line) > cols {
-			line = markdown.Truncate(line, cols)
-		}
+		// Style transcript text before appending scrollbar escapes: the
+		// scrollbar SGR must not hide plain lines from the styling switch.
 		if line != "" && !strings.Contains(line, "\x1b[") && s.colors {
 			trimmed := strings.TrimLeft(line, " ")
 			switch {
@@ -2853,6 +2888,27 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				line = Paint(line, s.theme.Muted, true)
 			}
 		}
+		if showScroll {
+			barView := visible
+			if showJump {
+				barView = viewForBar
+			}
+			if barView < 1 {
+				barView = 1
+			}
+			gap := cols - 1 - markdown.VisibleWidth(line)
+			if gap > 0 {
+				line += strings.Repeat(" ", gap)
+			}
+			glyph := s.scrollbarGlyph(i, barView, len(all), start)
+			color := s.theme.Muted
+			if glyph == "┃" {
+				color = s.theme.Accent
+			}
+			line = markdown.Truncate(line, cols-1) + Paint(glyph, color, s.colors)
+		} else if markdown.VisibleWidth(line) > cols {
+			line = markdown.Truncate(line, cols)
+		}
 		outRows = append(outRows, line)
 	}
 	for _, pl := range pendingLines {
@@ -2863,7 +2919,25 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			outRows = append(outRows, wl)
 		}
 	}
-	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.ruleCode(), s.colors))
+	modeLabel, modeColor := s.inputModeIndicator()
+	ruleColor := s.ruleCode()
+	topRule := strings.Repeat("─", cols)
+	if modeLabel != "" {
+		prefix := "─ " + modeLabel + " "
+		if markdown.VisibleWidth(prefix) >= cols {
+			topRule = markdown.Truncate(prefix, cols)
+		} else {
+			topRule = prefix + strings.Repeat("─", cols-markdown.VisibleWidth(prefix))
+		}
+		if modeColor != "" {
+			ruleColor = modeColor
+		}
+	}
+	editorColor := s.theme.Text
+	if modeColor != "" {
+		editorColor = modeColor
+	}
+	outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
 	for i := 0; i < editorHeight; i++ {
 		idx := editorWinStart + i
 		text := ""
@@ -2874,11 +2948,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			text = markdown.Truncate(text, cols)
 		}
 		if text != "" {
-			text = Paint(text, s.theme.Text, s.colors)
+			text = Paint(text, editorColor, s.colors)
 		}
 		outRows = append(outRows, text)
 	}
-	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.ruleCode(), s.colors))
+	outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
 	if uiSnap.widgetBelow != "" {
 		for _, wl := range strings.Split(uiSnap.widgetBelow, "\n") {
 			outRows = append(outRows, wl)

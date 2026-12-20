@@ -1218,6 +1218,49 @@ func TestWelcomeVersionHighlight(t *testing.T) {
 	}
 }
 
+// TestWelcomeVersionHighlightWithScrollbar is a regression test for the
+// startup version line losing its theme header color while wheel scrolling
+// shows the transient scrollbar (the appended scrollbar SGR previously
+// suppressed line styling in renderRawAt).
+func TestWelcomeVersionHighlightWithScrollbar(t *testing.T) {
+	oldV, oldH, oldT := version.Version, version.GitHash, version.BuildTime
+	version.Version, version.GitHash, version.BuildTime = "9.8.7", "abc1234", "2026-12-19T00:00:00Z"
+	t.Cleanup(func() { version.Version, version.GitHash, version.BuildTime = oldV, oldH, oldT })
+	th, _ := LookupTheme("dark")
+	f, err := os.CreateTemp(t.TempDir(), "welcome-scroll-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	transcript := startupWelcomeLines(false)
+	for i := 0; i < 40; i++ {
+		transcript = append(transcript, fmt.Sprintf("transcript line %02d", i))
+	}
+	s := &session{
+		rawMode:       true,
+		colors:        true,
+		themeName:     "dark",
+		theme:         th,
+		transcript:    transcript,
+		scrollbarMode: "auto",
+		out:           f,
+	}
+	s.scrollWheel(3)
+	s.scrollTop()
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.ContainsAny(string(data), "┃│") {
+		t.Fatalf("test setup: scrollbar is not visible:\n%q", string(data))
+	}
+	want := Paint("  "+welcomeVersionLine(), th.Header, true)
+	if !strings.Contains(string(data), want) {
+		t.Errorf("welcome version line lost header highlight while scrollbar is visible; want %q in render", want)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestFooterCostFormatting(t *testing.T) {
@@ -1531,9 +1574,7 @@ func TestTUIStartsSetupWizardWhenUnconfigured(t *testing.T) {
 	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		return core.Result{Text: "ok"}, nil
 	}
-	input := strings.Join([]string{
-		"local", "ollama", "http://127.0.0.1:11434", "llama3.1", "Llama 3.1", "", "3", "Y", "/quit",
-	}, "\n") + "\n"
+	input := "/quit\n"
 	var out bytes.Buffer
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
@@ -1543,14 +1584,16 @@ func TestTUIStartsSetupWizardWhenUnconfigured(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"No provider/model credential is configured", "Provider name [local]:", "wizard saved: provider=local api=ollama model=llama3.1"} {
+	for _, want := range []string{"No provider/model credential is configured", "TUI: /wizard", "Type /wizard to start the setup wizard"} {
 		if !strings.Contains(text, want) {
-			t.Errorf("auto wizard output missing %q:\n%s", want, text)
+			t.Errorf("missing setup output missing %q:\n%s", want, text)
 		}
 	}
-	cfg, err := config.Load("")
-	if err != nil || cfg.DefaultModel != "local/llama3.1" {
-		t.Fatalf("config after auto wizard = %+v err=%v", cfg, err)
+	if strings.Contains(text, "Provider name [local]:") {
+		t.Errorf("missing setup must not auto-start wizard:\n%s", text)
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, "models.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("missing setup must not write models.yaml: err=%v", err)
 	}
 }
 

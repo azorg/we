@@ -486,7 +486,7 @@ func (s *session) compactFooterLine(cols, rows int) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = "."
 	}
-	model := s.modelRef
+	model, _ := s.footerModel()
 	if i := strings.LastIndex(model, "/"); i >= 0 && i+1 < len(model) {
 		model = model[i+1:]
 	}
