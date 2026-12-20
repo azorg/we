@@ -923,6 +923,20 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 		s.handlePickerRawKey(b)
 		return
 	}
+	if s.observing != "" {
+		// Read-only observation: navigation/scroll/toggle keys are handled by
+		// handleKeyName, but typed input never reaches the main editor or the
+		// subagent (SPEC-T §2.1.9 г).
+		if key := byteKeyName(b); key != "" {
+			s.handleKeyName(ctx, key, fd, out)
+			return
+		}
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		return
+	}
 	if key := byteKeyName(b); key != "" {
 		s.handleKeyName(ctx, key, fd, out)
 		return
@@ -976,6 +990,10 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	if s.handlePickerRawKeySeq(key) {
 		return
 	}
+	if s.observing != "" && (key == "escape" || key == "esc") {
+		s.selectSubagentTab("")
+		return
+	}
 	// Context-sensitive pi semantics: Ctrl+D exits when the editor is empty,
 	// otherwise deletes the character under the cursor (deleteCharForward).
 	if key == "ctrl+d" && len(s.editBuffer) == 0 {
@@ -1002,7 +1020,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
 	// Up/Down moves selection, Esc dismisses without clearing the editor.
-	if comps := s.syncCompletions(); len(comps) > 0 {
+	if comps := s.syncCompletions(); s.observing == "" && len(comps) > 0 {
 		switch key {
 		case "tab":
 			s.cycleCompletion(true)
@@ -1055,6 +1073,24 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 					action = a
 				}
 			}
+		}
+	}
+	if s.observing != "" {
+		switch action {
+		case "app.subagent.picker", "app.subagent.next", "app.subagent.prev",
+			"app.subagent.tab1", "app.subagent.tab2", "app.subagent.tab3",
+			"app.subagent.tab4", "app.subagent.tab5", "app.subagent.tab6",
+			"app.subagent.tab7", "app.subagent.tab8", "app.subagent.tab9",
+			"app.tool.toggle", "app.thinking.toggle", "app.search",
+			"app.scroll.top", "app.scroll.bottom",
+			"tui.altScreen.pageUp", "tui.altScreen.pageDown",
+			"tui.altScreen.lineUp", "tui.altScreen.lineDown",
+			"app.clear", "app.exit":
+		case "app.interrupt":
+			s.selectSubagentTab("")
+			return
+		default:
+			return
 		}
 	}
 	if action != "" && action != "tui.editor.yank" {
@@ -1247,6 +1283,30 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		} else {
 			s.sayService("usage: /search <text>")
 		}
+	case "app.subagent.picker":
+		s.openSubagentPicker()
+	case "app.subagent.next":
+		s.cycleSubagentTab(1)
+	case "app.subagent.prev":
+		s.cycleSubagentTab(-1)
+	case "app.subagent.tab1":
+		s.selectSubagentTabNumber(1)
+	case "app.subagent.tab2":
+		s.selectSubagentTabNumber(2)
+	case "app.subagent.tab3":
+		s.selectSubagentTabNumber(3)
+	case "app.subagent.tab4":
+		s.selectSubagentTabNumber(4)
+	case "app.subagent.tab5":
+		s.selectSubagentTabNumber(5)
+	case "app.subagent.tab6":
+		s.selectSubagentTabNumber(6)
+	case "app.subagent.tab7":
+		s.selectSubagentTabNumber(7)
+	case "app.subagent.tab8":
+		s.selectSubagentTabNumber(8)
+	case "app.subagent.tab9":
+		s.selectSubagentTabNumber(9)
 	default:
 		if key != "up" && key != "down" {
 			s.resetPreferredCol()
@@ -1537,6 +1597,20 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	if button&32 != 0 {
 		return
 	}
+	if button&3 == 0 {
+		// Left click on the sub: footer badge opens the subagent picker.
+		if s.subBadgeWidth > 0 && y == s.subBadgeRow && x >= s.subBadgeCol && x < s.subBadgeCol+s.subBadgeWidth {
+			s.openSubagentPicker()
+			return
+		}
+		// Click on a subagent tab switches the observed tab.
+		for _, z := range s.tabHits {
+			if y == z.Row && x >= z.Col && x < z.Col+z.Width {
+				s.selectSubagentTab(z.ID)
+				return
+			}
+		}
+	}
 	// Left click on the jump-to-latest indicator returns to the live tail
 	// (pi behavior).
 	if button&3 == 0 && s.jumpWidth > 0 && y == s.jumpRow && x >= s.jumpCol && x < s.jumpCol+s.jumpWidth {
@@ -1545,7 +1619,7 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	}
 	// Left click in the editor positions the cursor (pi-style editor has no
 	// prompt prefix, so column 1 maps to buffer index 0).
-	if button&3 == 0 && y == s.editorRow && x >= 1 {
+	if button&3 == 0 && s.observing == "" && s.editorRow > 0 && y == s.editorRow && x >= 1 {
 		idx := x - 1
 		if idx < 0 {
 			idx = 0
@@ -1702,6 +1776,8 @@ func (s *session) pickerLabel() string {
 		return "session> "
 	case "tree":
 		return "tree> "
+	case "subagents":
+		return "subagents> "
 	}
 	return "picker> "
 }
@@ -1712,6 +1788,8 @@ func (s *session) pickerPrompt() string {
 		return "select session (type number or id, 0 cancel):"
 	case "tree":
 		return "select message to fork from (type number or 0 cancel):"
+	case "subagents":
+		return "select subagent (type number or 0 cancel):"
 	}
 	return "select item (type number or 0 cancel):"
 }
@@ -1727,6 +1805,9 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 		rows = minLayoutRows
 	}
 	label := s.pickerLabel()
+	if s.picker == "subagents" {
+		return s.subagentPickerPanelLines(cols, rows)
+	}
 	if len(s.pickerItems) == 0 {
 		return []string{label}
 	}
@@ -1787,15 +1868,83 @@ func (s *session) selectPickerIndex(idx int) string {
 	if kind == "tree" && idx < len(s.pickerTree) {
 		keep = s.pickerTree[idx]
 	}
+	subagentID := ""
+	if kind == "subagents" && idx < len(s.pickerSubagentIDs) {
+		subagentID = s.pickerSubagentIDs[idx]
+	}
 	s.picker = ""
 	s.pickerTree = nil
+	s.pickerSubagentIDs = nil
+	s.pickerItems = nil
 	switch kind {
 	case "session":
 		return s.loadSessionRef(ref)
 	case "tree":
 		return s.forkSessionPrefix("fork", keep)
+	case "subagents":
+		s.selectSubagentTab(subagentID)
+		return ""
 	}
 	return ""
+}
+
+// subagentPickerPanelLines renders the subagent picker dock list with its
+// header, hint and live items (REQ-TUI-031, SPEC-T §2.1.9 в).
+func (s *session) subagentPickerPanelLines(cols, rows int) []string {
+	label := "subagents> "
+	hint := s.pickerPrompt()
+	maxHeight := rows / maxPopupHeightDivisor
+	if maxHeight < minPopupHeight {
+		maxHeight = minPopupHeight
+	}
+	itemRows := maxHeight - 2
+	if itemRows < 1 {
+		itemRows = 1
+	}
+	lines := []string{truncateWithEllipsis(label, cols)}
+	if len(s.pickerItems) == 0 {
+		if itemRows >= 1 {
+			lines = append(lines, truncateWithEllipsis("no subagents", cols))
+		}
+		if len(lines) < maxHeight {
+			lines = append(lines, truncateWithEllipsis(hint, cols))
+		}
+		return lines
+	}
+	idx := s.pickerIdx
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(s.pickerItems) {
+		idx = len(s.pickerItems) - 1
+	}
+	if len(lines) < maxHeight {
+		lines = append(lines, truncateWithEllipsis(hint, cols))
+	}
+	itemRows = maxHeight - len(lines)
+	if itemRows < 1 {
+		itemRows = 1
+	}
+	start := 0
+	if idx >= itemRows {
+		start = idx - itemRows + 1
+	}
+	end := start + itemRows
+	if end > len(s.pickerItems) {
+		end = len(s.pickerItems)
+	}
+	for i := start; i < end; i++ {
+		mark := "  "
+		if i == idx {
+			mark = "→ "
+		}
+		width := cols - 2
+		if width < 0 {
+			width = 0
+		}
+		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], width))
+	}
+	return lines
 }
 
 func (s *session) openSessionPicker() string {
@@ -1843,8 +1992,35 @@ func (s *session) openSessionPicker() string {
 
 func (s *session) handlePickerInput(line string) string {
 	line = strings.TrimSpace(line)
+	kind := s.picker
+	if kind == "subagents" {
+		if strings.EqualFold(line, "main") {
+			s.picker = ""
+			s.pickerSubagentIDs = nil
+			s.pickerItems = nil
+			s.selectSubagentTab("")
+			return ""
+		}
+		if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") || strings.EqualFold(line, "esc") || strings.EqualFold(line, "escape") {
+			s.picker = ""
+			s.pickerSubagentIDs = nil
+			s.pickerItems = nil
+			if s.observing != "" {
+				s.selectSubagentTab("")
+			}
+			return "subagent selection cancelled"
+		}
+		var idx int
+		if _, err := fmt.Sscanf(line, "%d", &idx); err == nil && idx >= 1 && idx <= len(s.pickerItems) {
+			s.selectPickerIndex(idx - 1)
+			return ""
+		}
+		s.picker = ""
+		s.pickerSubagentIDs = nil
+		s.pickerItems = nil
+		return "error: invalid subagent selection (use number or 0 cancel)"
+	}
 	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
-		kind := s.picker
 		s.picker = ""
 		s.pickerTree = nil
 		switch kind {
@@ -1861,11 +2037,11 @@ func (s *session) handlePickerInput(line string) string {
 			return out
 		}
 	}
-	if s.picker == "session" {
+	if kind == "session" {
 		s.picker = ""
 		return s.loadSessionRef(line)
 	}
-	if s.picker == "tree" {
+	if kind == "tree" {
 		s.picker = ""
 		s.pickerTree = nil
 		return "error: invalid message selection (use number or 0 cancel)"
@@ -1874,16 +2050,28 @@ func (s *session) handlePickerInput(line string) string {
 	return "error: unknown picker"
 }
 
+func (s *session) closePicker() {
+	kind := s.picker
+	s.picker = ""
+	s.pickerTree = nil
+	s.pickerSubagentIDs = nil
+	s.pickerItems = nil
+	if kind == "subagents" && s.observing != "" {
+		s.selectSubagentTab("")
+	}
+}
+
 func (s *session) handlePickerRawKey(b byte) {
 	switch b {
 	case 27:
-		s.picker = ""
-		s.pickerTree = nil
+		s.closePicker()
 	case 13:
-		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
-			s.sayService(out)
+		if len(s.pickerItems) > 0 {
+			if out := s.selectPickerIndex(s.pickerIdx); out != "" {
+				s.sayService(out)
+			}
 		}
-		s.picker = ""
+		s.closePicker()
 	case 'k':
 		if s.pickerIdx > 0 {
 			s.pickerIdx--
@@ -1909,12 +2097,14 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 			s.pickerIdx++
 		}
 	case "enter":
-		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
-			s.sayService(out)
+		if len(s.pickerItems) > 0 {
+			if out := s.selectPickerIndex(s.pickerIdx); out != "" {
+				s.sayService(out)
+			}
 		}
-		s.picker = ""
+		s.closePicker()
 	case "escape":
-		s.picker = ""
+		s.closePicker()
 	}
 	return true
 }

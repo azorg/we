@@ -1,0 +1,521 @@
+// File: "subagent_test.go"
+
+package tui
+
+import (
+	"bufio"
+	"context"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/bytesize"
+	"github.com/azorg/we/pkg/markdown"
+)
+
+func newSubagentTestSession(t *testing.T) *session {
+	t.Helper()
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	th, ok := LookupTheme("dark")
+	if !ok {
+		t.Fatal("dark theme missing")
+	}
+	cfg := config.Default()
+	return &session{
+		cfg: cfg, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: th,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp/project"},
+		bindings: LoadKeybindings(""), rawMode: true, rawReader: bufio.NewReader(strings.NewReader("")),
+	}
+}
+
+func startSubagent(t *testing.T, s *session, info core.SubagentInfo) {
+	t.Helper()
+	if info.Status == "" {
+		info.Status = "running"
+	}
+	if info.Role == "" {
+		info.Role = "helper"
+	}
+	if info.Model == "" {
+		info.Model = "p/m"
+	}
+	if info.MaxSteps == 0 {
+		info.MaxSteps = 10
+	}
+	if info.Depth == 0 {
+		info.Depth = 1
+	}
+	s.handleStreamEvent(core.Event{
+		Type: core.EventSubagentStart, AgentID: info.ID, AgentRole: info.Role, Subagent: &info,
+	})
+}
+
+func TestFooterSubagentBadgeBusyInputAndFit(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	s.handleStreamEvent(core.Event{
+		Type: core.EventSubagentEnd, AgentID: "s2",
+		Subagent: &core.SubagentInfo{ID: "s2", Role: "reviewer", Model: "p/m", Depth: 1, Status: "done", MaxSteps: 10},
+	})
+	s.busy = true
+	lines := s.fullFooterLines(200)
+	if len(lines) != 2 {
+		t.Fatalf("busy footer lines = %d, want 2: %q", len(lines), lines)
+	}
+	if !strings.Contains(lines[1], "  sub:1/2") || strings.Index(lines[1], "sub:1/2") > strings.Index(lines[1], "[Esc abort]") {
+		t.Errorf("busy footer badge missing or misplaced: %q", lines[1])
+	}
+	// Running > 0 uses the accent color for the badge value.
+	s.colors = true
+	th, _ := LookupTheme("dark")
+	coloredBusy := s.fullFooterLines(200)[1]
+	if !strings.Contains(coloredBusy, th.Accent+"m1/2") {
+		t.Errorf("busy badge value is not accent-colored: %q", coloredBusy)
+	}
+	s.colors = false
+
+	s.busy = false
+	lines = s.fullFooterLines(200)
+	if !strings.Contains(lines[1], "rules:0  sub:2") {
+		t.Errorf("input footer badge missing after rules: %q", lines[1])
+	}
+	if strings.Contains(strings.Join(lines, "\n"), "sub:2/2") {
+		t.Errorf("input footer must show total only: %q", lines)
+	}
+
+	// Without subagents the badge is absent (zero noise).
+	empty := newSubagentTestSession(t)
+	empty.busy = true
+	if strings.Contains(strings.Join(empty.fullFooterLines(200), "\n"), "sub:") {
+		t.Errorf("footer shows sub: without subagents")
+	}
+	empty.busy = false
+	if strings.Contains(strings.Join(empty.fullFooterLines(200), "\n"), "sub:") {
+		t.Errorf("idle footer shows sub: without subagents")
+	}
+
+	// Fit-or-drop: base line fits exactly, badge would overflow -> omitted.
+	noBadge := newSubagentTestSession(t)
+	noBadge.busy = true
+	baseBusyLine := strings.Split(strings.Join(noBadge.fullFooterLines(200), "\n"), "\n")[1]
+	widthBusy := markdown.VisibleWidth(baseBusyLine)
+	full := s.fullFooterLines(widthBusy)
+	if strings.Contains(strings.Join(full, "\n"), "sub:") {
+		t.Errorf("busy badge did not drop at exact base width %d: %q", widthBusy, full)
+	}
+	noBadge.busy = false
+	baseInputLine := strings.Split(strings.Join(noBadge.fullFooterLines(200), "\n"), "\n")[1]
+	widthInput := markdown.VisibleWidth(baseInputLine)
+	full = s.fullFooterLines(widthInput)
+	if strings.Contains(strings.Join(full, "\n"), "sub:") {
+		t.Errorf("input badge did not drop at exact base width %d: %q", widthInput, full)
+	}
+
+	// Compact footer omits the badge.
+	s.busy = true
+	if strings.Contains(s.compactFooterLines(40, 10)[0], "sub:") {
+		t.Errorf("compact footer must omit sub: badge")
+	}
+}
+
+func TestSubagentResetOnNewTurn(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1"})
+	s.observing = "s1"
+	called := false
+	s.opts.Executor = func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
+		called = true
+		return core.Result{Text: "ok"}, nil
+	}
+	s.runPrompt(context.Background(), "new prompt")
+	if !called {
+		t.Fatal("executor not called")
+	}
+	if len(s.subagentOrder) != 0 || s.observing != "" || s.subagents != nil {
+		t.Errorf("new main turn did not reset subagents: order=%v observing=%q", s.subagentOrder, s.observing)
+	}
+}
+
+func TestSubagentTabBarAndObservationFooter(t *testing.T) {
+	s := newSubagentTestSession(t)
+	now := time.Now()
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Step: 2, MaxSteps: 5, Depth: 1})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer", Model: "p/m", Depth: 1})
+	s.handleStreamEvent(core.Event{
+		Type: core.EventSubagentEnd, AgentID: "s2",
+		Subagent: &core.SubagentInfo{ID: "s2", Role: "reviewer", Model: "p/m", Depth: 1, Status: "done", Step: 4, MaxSteps: 5},
+	})
+	st1 := s.subagentByID("s1")
+	st1.startedAt = now.Add(-65 * time.Second)
+	st1.usage = core.Usage{InputTokens: 1234, OutputTokens: 567, RequestBytes: 2048, ResponseBytes: 1024, Cost: 0.0012, CostKnown: true, Currency: "USD"}
+	st1.tps.samples = []tokenRateSample{{at: now.Add(-2 * time.Second), tokens: 20}}
+
+	line, zones := s.buildSubagentTabBar(200)
+	if line != "1 main | 2 s1 helper ● | 3 s2 reviewer ✓" {
+		t.Errorf("tab bar = %q", line)
+	}
+	if len(zones) != 3 || zones[0].ID != "" || zones[1].ID != "s1" || zones[2].ID != "s2" {
+		t.Errorf("tab hit zones = %+v", zones)
+	}
+	s.selectSubagentTab("s1")
+	if s.observing != "s1" {
+		t.Fatalf("observing = %q", s.observing)
+	}
+	line, _ = s.buildSubagentTabBar(200)
+	if line != "1 main | 2 s1 helper ● | 3 s2 reviewer ✓" {
+		t.Errorf("tab bar after select = %q", line)
+	}
+	// Active tab is accent+bold in colored mode.
+	s.colors = true
+	th, _ := LookupTheme("dark")
+	colored, _ := s.buildSubagentTabBar(200)
+	if !strings.Contains(colored, joinSGR(th.Accent, "1")+"m2 s1 helper") {
+		t.Errorf("active tab is not accent+bold: %q", colored)
+	}
+	s.colors = false
+
+	// Narrow tab bar keeps active and neighbors, collapses the rest, <= cols.
+	narrow, nz := s.buildSubagentTabBar(24)
+	if markdown.VisibleWidth(narrow) > 24 {
+		t.Errorf("narrow tab bar width %d > 24: %q", markdown.VisibleWidth(narrow), narrow)
+	}
+	if !strings.Contains(narrow, "s1 helper") {
+		t.Errorf("narrow tab bar lost active tab: %q", narrow)
+	}
+	for _, z := range nz {
+		if z.Col+z.Width-1 > 24 {
+			t.Errorf("tab hit zone exceeds width: %+v", z)
+		}
+	}
+
+	// Full observation footer line 1 has the fixed order and all fields.
+	line1 := s.fullObservationFooterLine1(st1, 200)
+	want1 := "sub:s1  role:helper  model:p/m  status:running  step:2/5  time:1:05"
+	if line1 != want1 {
+		t.Errorf("observation footer line1 = %q, want %q", line1, want1)
+	}
+	// Dropping order time -> step -> role; sub/model/status stay.
+	baseNoExtra := "sub:s1  model:p/m  status:running"
+	if got := s.fullObservationFooterLine1(st1, markdown.VisibleWidth(baseNoExtra)); got != baseNoExtra {
+		t.Errorf("observation footer line1 drop-all = %q, want %q", got, baseNoExtra)
+	}
+	withoutTime := "sub:s1  role:helper  model:p/m  status:running  step:2/5"
+	if got := s.fullObservationFooterLine1(st1, markdown.VisibleWidth(withoutTime)); got != withoutTime {
+		t.Errorf("observation footer line1 drop-time = %q, want %q", got, withoutTime)
+	}
+
+	line2 := s.fullObservationFooterLine2(st1, 200)
+	for _, want := range []string{
+		"RXtok:567", "TXtok:1.2K", "TX:" + bytesize.Format(2048), "RX:" + bytesize.Format(1024),
+		"tok/s", "cost:$0.0012", "read-only  Esc:back  Alt+[/] tab",
+	} {
+		if !strings.Contains(line2, want) {
+			t.Errorf("observation footer line2 missing %q: %q", want, line2)
+		}
+	}
+	idx := func(sub string) int { return strings.Index(line2, sub) }
+	if !(idx("RXtok:") < idx("TXtok:") && idx("TXtok:") < idx("TX:") && idx("TX:") < idx("RX:") &&
+		idx("RX:") < idx("tok/s") && idx("tok/s") < idx("cost:") && idx("cost:") < idx("read-only")) {
+		t.Errorf("observation footer line2 field order wrong: %q", line2)
+	}
+	// Narrow full footer drops optional tail fields but keeps the hint.
+	hint := "  read-only  Esc:back  Alt+[/] tab"
+	minWithTokens := "RXtok:567  TXtok:1.2K" + hint
+	if got := s.fullObservationFooterLine2(st1, markdown.VisibleWidth(minWithTokens)); got != minWithTokens {
+		t.Errorf("narrow observation line2 = %q, want %q", got, minWithTokens)
+	}
+	// Compact footer keeps identity and tokens, drops TXtok then RXtok, no hint.
+	compact := s.observationFooterLines(60, 20)
+	if len(compact) != 1 || !strings.Contains(compact[0], "sub:s1 helper running") {
+		t.Errorf("compact observation footer = %q", compact)
+	}
+	if strings.Contains(compact[0], "read-only") || !strings.Contains(compact[0], "RXtok:567") || !strings.Contains(compact[0], "TXtok:1.2K") {
+		t.Errorf("compact observation footer content wrong: %q", compact[0])
+	}
+	compactNarrow := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running RXtok:567"))
+	if compactNarrow != "sub:s1 helper running RXtok:567" {
+		t.Errorf("compact drop TXtok = %q", compactNarrow)
+	}
+	compactTiny := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running"))
+	if compactTiny != "sub:s1 helper running" {
+		t.Errorf("compact drop both tokens = %q", compactTiny)
+	}
+	// Finished subagent: status/time final and no rate.
+	s.handleStreamEvent(core.Event{
+		Type: core.EventSubagentEnd, AgentID: "s1",
+		Subagent: &core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Depth: 1, Status: "done", Step: 3, MaxSteps: 5, Usage: st1.usage},
+	})
+	st1.finishedAt = st1.startedAt.Add(70 * time.Second)
+	line1 = s.fullObservationFooterLine1(st1, 200)
+	if !strings.Contains(line1, "status:done") || !strings.Contains(line1, "time:1:10") {
+		t.Errorf("finished observation line1 = %q", line1)
+	}
+	line2 = s.fullObservationFooterLine2(st1, 200)
+	if strings.Contains(line2, "tok/s") {
+		t.Errorf("finished observation line2 still shows rate: %q", line2)
+	}
+}
+
+func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", MaxSteps: 5})
+	s.handleStreamEvent(core.Event{Type: core.EventThinkingDelta, AgentID: "s1", AgentRole: "helper", Delta: "plan step"})
+	s.handleStreamEvent(core.Event{Type: core.EventTurnEnd, AgentID: "s1", AgentRole: "helper", Delta: "working"})
+	s.handleStreamEvent(core.Event{Type: core.EventToolStart, AgentID: "s1", AgentRole: "helper", Tool: "read", Input: `{"path":"a.txt"}`})
+	s.handleStreamEvent(core.Event{Type: core.EventToolEnd, AgentID: "s1", AgentRole: "helper", Tool: "read", Output: "content-ok", DurationMs: 12})
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, AgentID: "s1", AgentRole: "helper", Delta: "sub text"})
+	s.handleStreamEvent(core.Event{Type: core.EventTurnEnd, AgentID: "s1", AgentRole: "helper", Delta: "sub text"})
+	st := s.subagentByID("s1")
+	joined := strings.Join(st.lines, "\n")
+	for _, want := range []string{"thinking: plan step", "[tool] read (ok)", "content-ok", "sub text"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("subagent transcript missing %q: %q", want, joined)
+		}
+	}
+	if st.info.Step == 0 {
+		t.Errorf("subagent step did not advance on turn_end")
+	}
+
+	// Selecting tab and rendering in raw mode shows subagent view, tab bar,
+	// observation footer, hidden cursor, and no editor.
+	s.selectSubagentTab("s1")
+	s.editBuffer = []rune("main draft")
+	s.cursor = len(s.editBuffer)
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s.out = f
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	screen := string(data)
+	for _, want := range []string{"1 main | 2 s1 helper", "sub:s1  role:helper", "read-only  Esc:back  Alt+[/] tab", "sub text"} {
+		if !strings.Contains(screen, want) {
+			t.Errorf("observation render missing %q: %q", want, screen)
+		}
+	}
+	if strings.Contains(screen, "main draft") {
+		t.Errorf("observation view rendered the hidden editor: %q", screen)
+	}
+	if !strings.Contains(screen, "\x1b[?25l") {
+		t.Errorf("observation view did not hide the cursor")
+	}
+	if s.tabHits == nil || len(s.tabHits) < 2 {
+		t.Errorf("tab hit zones not recorded: %+v", s.tabHits)
+	}
+	// Bounded buffer keeps the newest 2000 lines.
+	st.appendLines(func() []string {
+		out := make([]string, 2100)
+		for i := range out {
+			out[i] = "line"
+		}
+		return out
+	}()...)
+	if len(st.lines) != maxSubagentTranscriptLines {
+		t.Errorf("subagent transcript lines = %d, want %d", len(st.lines), maxSubagentTranscriptLines)
+	}
+	// Restore a small transcript for the next render.
+	st.lines = []string{"sub text"}
+
+	// Clicking a tab switches observation; clicking the sub: badge opens the picker.
+	s.editBuffer = []rune("draft")
+	s.cursor = 5
+	s.selectSubagentTab("")
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer", Model: "p/m", MaxSteps: 5})
+	s.busy = true
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	if s.subBadgeWidth <= 0 || s.subBadgeRow <= 0 {
+		t.Fatalf("badge hit zone not recorded: row=%d col=%d w=%d", s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth)
+	}
+	s.handleMouse(0, s.subBadgeCol, s.subBadgeRow, true, nil)
+	if s.picker != "subagents" {
+		t.Errorf("badge click did not open subagent picker: picker=%q", s.picker)
+	}
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if s.picker != "" {
+		t.Errorf("Esc did not close picker")
+	}
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	var target *tabHitZone
+	for i := range s.tabHits {
+		if s.tabHits[i].ID == "s2" {
+			target = &s.tabHits[i]
+		}
+	}
+	if target == nil {
+		t.Fatalf("no hit zone for s2: %+v", s.tabHits)
+	}
+	s.handleMouse(0, target.Col, target.Row, true, nil)
+	if s.observing != "s2" {
+		t.Errorf("tab click observing = %q, want s2", s.observing)
+	}
+
+	// Read-only: typing, Enter, paste and completion never reach the editor or executor.
+	executed := false
+	s.opts.Executor = func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
+		executed = true
+		return core.Result{}, nil
+	}
+	s.editBuffer = []rune("draft")
+	s.cursor = len(s.editBuffer)
+	s.handleRawKey(context.Background(), 'x', 0, nil)
+	s.handleRawKey(context.Background(), '1', 0, nil)
+	s.handleKeyName(context.Background(), "enter", 0, nil)
+	if string(s.editBuffer) != "draft" || s.cursor != len([]rune("draft")) {
+		t.Errorf("observation input changed editor: %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+	if executed {
+		t.Errorf("observation input reached the executor")
+	}
+	s.handleKeyName(context.Background(), "ctrl+o", 0, nil)
+	if !s.toolExpanded {
+		t.Errorf("Ctrl+O did not toggle tool expansion in observation")
+	}
+	s.handleKeyName(context.Background(), "alt+1", 0, nil)
+	if s.observing != "" {
+		t.Errorf("alt+1 did not return to main: observing=%q", s.observing)
+	}
+	// Tab cycling keys.
+	s.handleKeyName(context.Background(), "alt+]", 0, nil)
+	if s.observing != "s1" {
+		t.Errorf("alt+] observing=%q, want s1", s.observing)
+	}
+	s.handleKeyName(context.Background(), "alt+]", 0, nil)
+	if s.observing != "s2" {
+		t.Errorf("second alt+] observing=%q, want s2", s.observing)
+	}
+	s.handleKeyName(context.Background(), "alt+[", 0, nil)
+	if s.observing != "s1" {
+		t.Errorf("alt+[ observing=%q, want s1", s.observing)
+	}
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if s.observing != "" {
+		t.Errorf("Esc did not return to main: observing=%q", s.observing)
+	}
+}
+
+func TestSubagentPickerLiveAndEmpty(t *testing.T) {
+	s := newSubagentTestSession(t)
+	s.handleKeyName(context.Background(), "alt+a", 0, nil)
+	if s.picker != "subagents" {
+		t.Fatalf("alt+a did not open subagent picker: %q", s.picker)
+	}
+	panel := strings.Join(s.pickerPanelLines(80, 24), "\n")
+	for _, want := range []string{"subagents> ", "no subagents", "select subagent (type number or 0 cancel):"} {
+		if !strings.Contains(panel, want) {
+			t.Errorf("empty subagent picker missing %q: %q", want, panel)
+		}
+	}
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if s.picker != "" {
+		t.Errorf("Esc did not close empty picker")
+	}
+
+	// Items expose the fixed fields and omit optional ones when absent.
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Step: 1, MaxSteps: 4, Depth: 1})
+	st1 := s.subagentByID("s1")
+	st1.startedAt = time.Now().Add(-3 * time.Second)
+	st1.usage = core.Usage{InputTokens: 1000, OutputTokens: 200}
+	item := s.subagentPickerItem(st1, time.Now())
+	for _, want := range []string{"s1 helper  running  step:1/4  ", "RXtok:200  TXtok:1K", "depth:1"} {
+		if !strings.Contains(item, want) {
+			t.Errorf("picker item missing %q: %q", want, item)
+		}
+	}
+	for _, unwanted := range []string{"tok/s", "TX:", "RX:", "cost:", "tool:"} {
+		if strings.Contains(item, unwanted) {
+			t.Errorf("picker item has unexpected optional %q: %q", unwanted, item)
+		}
+	}
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer", Step: 0, MaxSteps: 4, Depth: 1})
+	s.openSubagentPicker()
+	s.pickerIdx = 0
+	// Live updates keep the selection on the same subagent id.
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, AgentID: "s2", AgentRole: "reviewer", Usage: core.Usage{InputTokens: 50, OutputTokens: 10}})
+	s.handleStreamEvent(core.Event{Type: core.EventToolStart, AgentID: "s2", AgentRole: "reviewer", Tool: "bash", Input: `{"command":"ls"}`})
+	if s.pickerIdx != 0 || len(s.pickerSubagentIDs) != 2 || s.pickerSubagentIDs[0] != "s1" {
+		t.Errorf("live picker update changed selection: idx=%d ids=%v", s.pickerIdx, s.pickerSubagentIDs)
+	}
+	if !strings.Contains(s.pickerItems[1], "tool:bash") {
+		t.Errorf("live picker item not updated: %q", s.pickerItems[1])
+	}
+	// Down selects s2, Enter opens read-only observation.
+	s.handleKeyName(context.Background(), "down", 0, nil)
+	s.handleKeyName(context.Background(), "enter", 0, nil)
+	if s.picker != "" || s.observing != "s2" {
+		t.Errorf("picker Enter picker=%q observing=%q", s.picker, s.observing)
+	}
+	// Picker in observation: Esc returns to main.
+	startSubagent(t, s, core.SubagentInfo{ID: "s3", Role: "helper"})
+	s.handleKeyName(context.Background(), "alt+a", 0, nil)
+	if s.picker != "subagents" {
+		t.Fatalf("picker did not open in observation")
+	}
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if s.picker != "" || s.observing != "" {
+		t.Errorf("Esc in observation picker picker=%q observing=%q", s.picker, s.observing)
+	}
+	// Line-mode number selection and cancel/main.
+	s.openSubagentPicker()
+	if out := s.handlePickerInput("2"); out != "" {
+		t.Errorf("line picker select message = %q", out)
+	}
+	if s.observing != "s2" {
+		t.Errorf("line picker selected observing=%q, want s2", s.observing)
+	}
+	s.openSubagentPicker()
+	if out := s.handlePickerInput("main"); out != "" {
+		t.Errorf("line picker main message = %q", out)
+	}
+	if s.observing != "" {
+		t.Errorf("line picker main observing=%q", s.observing)
+	}
+	s.openSubagentPicker()
+	panel = strings.Join(s.pickerPanelLines(30, 24), "\n")
+	for _, line := range strings.Split(panel, "\n") {
+		if markdown.VisibleWidth(line) > 30 {
+			t.Errorf("picker line wider than 30: %q", line)
+		}
+	}
+	_ = s.handlePickerInput("0")
+	if s.picker != "" {
+		t.Errorf("line picker cancel left picker=%q", s.picker)
+	}
+}
+
+func TestSubagentKeybindingDefaults(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	kb := LoadKeybindings("")
+	for key, action := range map[string]string{
+		"alt+a": "app.subagent.picker",
+		"alt+]": "app.subagent.next",
+		"alt+[": "app.subagent.prev",
+		"alt+1": "app.subagent.tab1",
+		"alt+2": "app.subagent.tab2",
+		"alt+9": "app.subagent.tab9",
+	} {
+		if got := kb.Action(key); got != action {
+			t.Errorf("%s = %q, want %q", key, got, action)
+		}
+	}
+	for _, action := range keyActions {
+		if strings.HasPrefix(action, "app.subagent.") {
+			if strings.TrimSpace(keyActionDesc[action]) == "" {
+				t.Errorf("action %q has no description", action)
+			}
+		}
+	}
+}
+
+// EOF: "subagent_test.go"

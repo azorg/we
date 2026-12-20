@@ -273,6 +273,8 @@ func footerSegmentsWidth(segs []footerSegment) int {
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
 func (s *session) fullFooterLines(cols int) []string {
+	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
+	s.subBadgeFooterLine = 0
 	ctxText := s.contextUsageText()
 	path := sanitize(displayHomePath(s.opts.WorkDir))
 	branch := displayOr(s.gitBranch(), "-")
@@ -291,6 +293,18 @@ func (s *session) fullFooterLines(cols int) []string {
 		}
 	}
 	line1 := s.renderFooterLine(line1Segs)
+	badgeCol := 0
+	badgeWidth := 0
+	subBadgeSegs := func(running, total int) []footerSegment {
+		valueFG := s.theme.Text
+		if running > 0 {
+			valueFG = s.theme.Accent
+		}
+		return []footerSegment{
+			{"  sub:", s.theme.Muted},
+			{fmt.Sprintf("%d/%d", running, total), valueFG},
+		}
+	}
 	var line2 string
 	switch {
 	case s.picker != "":
@@ -304,7 +318,7 @@ func (s *session) fullFooterLines(cols int) []string {
 		if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
-		rest := fmt.Sprintf("  RXtok:%s  TXtok:%s  TX:%s  RX:%s  [Esc abort]",
+		rest := fmt.Sprintf("  RXtok:%s  TXtok:%s  TX:%s  RX:%s",
 			formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks),
 			bytesize.Format(int64(s.iterTXBytes)), bytesize.Format(int64(s.iterRXBytes)))
 		segs := []footerSegment{{prefix, s.theme.Accent}}
@@ -312,6 +326,19 @@ func (s *session) fullFooterLines(cols int) []string {
 			segs = append(segs, footerSegment{"  " + rate, s.theme.Text})
 		}
 		segs = append(segs, footerSegment{rest, s.theme.Text})
+		abortSeg := footerSegment{"  [Esc abort]", s.theme.Text}
+		total := len(s.subagentOrder)
+		if total > 0 {
+			badge := subBadgeSegs(s.subagentRunningCount(), total)
+			bw := footerSegmentsWidth(badge)
+			aw := markdown.VisibleWidth(abortSeg.text)
+			if footerSegmentsWidth(segs)+bw+aw <= cols {
+				badgeCol = footerSegmentsWidth(segs) + 1
+				badgeWidth = bw
+				segs = append(segs, badge...)
+			}
+		}
+		segs = append(segs, abortSeg)
 		line2 = s.renderFooterLine(segs)
 	default:
 		rules := s.ruleCount()
@@ -339,9 +366,32 @@ func (s *session) fullFooterLines(cols int) []string {
 			footerSegment{"  think:", s.theme.Muted}, footerSegment{s.thinking, s.footerThinkingFG()},
 			footerSegment{"  rules:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
 		)
+		total := len(s.subagentOrder)
+		if total > 0 {
+			valueFG := s.theme.Text
+			if s.subagentRunningCount() > 0 {
+				valueFG = s.theme.Accent
+			}
+			badge := []footerSegment{
+				{"  sub:", s.theme.Muted},
+				{fmt.Sprintf("%d", total), valueFG},
+			}
+			if footerSegmentsWidth(segs)+footerSegmentsWidth(badge) <= cols {
+				badgeCol = footerSegmentsWidth(segs) + 1
+				badgeWidth = footerSegmentsWidth(badge)
+				segs = append(segs, badge...)
+			}
+		}
 		line2 = s.renderFooterLine(segs)
 	}
-	lines := append(markdown.Wrap(line1, cols), markdown.Wrap(line2, cols)...)
+	line1Wrapped := markdown.Wrap(line1, cols)
+	line2Wrapped := markdown.Wrap(line2, cols)
+	if badgeWidth > 0 {
+		s.subBadgeFooterLine = len(line1Wrapped)
+		s.subBadgeCol = badgeCol
+		s.subBadgeWidth = badgeWidth
+	}
+	lines := append(line1Wrapped, line2Wrapped...)
 	return footerResetLines(lines, s.colors)
 }
 
@@ -396,6 +446,8 @@ func (s *session) styleFooterCompact(line string) string {
 // compactFooterLines builds the adaptive single-line footer for small
 // terminals with semantic colors.
 func (s *session) compactFooterLines(cols, rows int) []string {
+	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
+	s.subBadgeFooterLine = 0
 	var line string
 	switch {
 	case s.picker != "":
