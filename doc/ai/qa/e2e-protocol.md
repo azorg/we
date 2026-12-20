@@ -28,8 +28,12 @@
 
 ## Результаты и остатки
 
-- Первый срез: 16/16 PASS (TUI 15/15 PASS); артефакты в `build/e2e`.
-- TUI-слой: 15/15 (`UI-001..UI-015`, включая `~`, тему `pi`, regular, undo, streaming/queue).
-- Остатки: TUI approvals/очереди/стриминг через mock-LLM в e2e-матрице,
-  retry/429/timeout, MCP HTTP/OAuth, реальные Go/Lua/Python runtime
-  вызовы, regular TUI mode, живые smoke (SKIP с причиной).
+- Актуальный прогон 2026-12-20 (`make e2e-matrix-check`): 16/16 PASS,
+  0 FAIL, 0 SKIP; `build/e2e/report.json` (`passed=16`).
+- TUI-слой: `UI-001..UI-024` (23 проверки) в `make tui-tmux-check`, включая
+  `~`, тему `pi`, regular, undo, streaming/queue, scrollbar modes, 40x10,
+  команды/help/completion, `@` attachments.
+- Исправлено в Makefile: `WE_E2E_BIN`/`WE_E2E_OUT` передаются абсолютными
+  путями (`$(CURDIR)/...`), иначе `go test ./e2e` искал `e2e/bin/we`.
+- Остатки: живые smoke облачных провайдеров (по наличию ключей, SKIP с
+  причиной); детерминированная матрица покрывает mock HTTP/SSE/MCP/TUI.

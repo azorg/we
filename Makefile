@@ -123,7 +123,7 @@ ext-pilot-check: build ## Extension authoring pilot (12 tasks, RU/EN, all runtim
 	@WE_BIN=bin/$(PROJECT) bash scripts/ext-pilot.sh
 
 e2e-matrix-check: build ## E2E matrix against real binary (mock providers/MCP/TUI)
-	@WE_E2E_BIN=bin/$(PROJECT) WE_E2E_OUT=build/e2e $(GO) test ./e2e -count=1
+	@WE_E2E_BIN=$(CURDIR)/bin/$(PROJECT) WE_E2E_OUT=$(CURDIR)/build/e2e $(GO) test ./e2e -count=1
 
 build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 	@mkdir -p bin
