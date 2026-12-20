@@ -458,9 +458,14 @@ pi/opencode/codewhale.
   команд (`/help <cmd>`, `/<cmd> --help`) все slash-команды MUST
   подсвечиваться отдельным семантическим цветом темы, а ключевые клавиши
   (`y`/`n`, `/wizard`, `/help`) — в подсказках; длинные строки
-  переносятся без обрезания. Проверка: unit/PTY/tmux (`UI-025`), golden,
+  переносятся без обрезания. В мастере `/wizard` и `/energy` текущий
+  вопрос MUST показываться в строке ввода перед `: ` (префиксом), а
+  введённый ответ — строкой выше в транскрипте (секрет маскируется);
+  `Enter=ok`, `Esc=cancel` отменяет мастер; вопрос не дублируется вверху
+  транскрипта. Проверка: unit/PTY/tmux (`UI-025`), golden,
   `TestTrustPrompt*`/`TestSetupHint*`/`TestHelpCommandsHighlighted*`,
-  `TestTUIOnboardingAsksLLMFirstThenTrust`, `AC-TUI-01/02`.
+  `TestTUIOnboardingAsksLLMFirstThenTrust`,
+  `TestWizardInlinePromptEchoAndEsc`, `AC-TUI-01/02`.
 
 ### 4.3. Совместимость и паритет с аналогами
 

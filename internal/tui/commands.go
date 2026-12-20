@@ -684,13 +684,13 @@ type wizardStep struct {
 
 var wizardSteps = []wizardStep{
 	{"provider", "Provider name [local]:", "local", true},
-	{"api", "API type: anthropic-messages|openai-completions|google-generative-ai|ollama [ollama]:", "ollama", true},
+	{"api", "API (anthropic|openai|google|ollama) [ollama]:", "ollama", true},
 	{"base-url", "Base URL [http://localhost:11434]:", "http://localhost:11434", true},
 	{"model", "Model id (e.g. llama3.1):", "", true},
 	{"name", "Model name (optional):", "", false},
-	{"api-key", "API key (optional; masked, saved to auth.yaml; empty=skip):", "", false},
-	{"pricing", "Pricing/energy: 1 cloud token prices, 2 local energy, 3 skip [3]:", "3", false},
-	{"save", "Save provider/model and set default? [Y/last/default/auto/n]:", "Y", false},
+	{"api-key", "API key (optional, hidden; empty=skip):", "", false},
+	{"pricing", "Pricing (1=cloud, 2=local, 3=skip) [3]:", "3", false},
+	{"save", "Save and set default? [Y/last/default/auto/n]:", "Y", false},
 }
 
 var cloudPricingSteps = []wizardStep{
@@ -698,14 +698,14 @@ var cloudPricingSteps = []wizardStep{
 	{"output-cost", "Output cost per 1M tokens (optional):", "", false},
 	{"cache-read-cost", "Cache read cost per 1M tokens (optional):", "", false},
 	{"cache-write-cost", "Cache write cost per 1M tokens (optional):", "", false},
-	{"currency", "Currency code [USD]:", "USD", false},
+	{"currency", "Currency [USD]:", "USD", false},
 }
 
 var localEnergySteps = []wizardStep{
-	{"power-watts", "Power draw in watts (GPU/CPU TDP or measured, optional):", "", false},
+	{"power-watts", "Power draw watts (optional):", "", false},
 	{"energy-price-kwh", "Electricity price per kWh (optional):", "", false},
-	{"currency", "Currency code [USD]:", "USD", false},
-	{"energy-j-per-token", "Energy in J/token (optional; use /energy calibrate):", "", false},
+	{"currency", "Currency [USD]:", "USD", false},
+	{"energy-j-per-token", "Energy J/token (optional):", "", false},
 }
 
 func (s *session) startWizard() string {
@@ -714,7 +714,24 @@ func (s *session) startWizard() string {
 	s.wizardData = map[string]string{}
 	s.wizardSteps = append([]wizardStep(nil), wizardSteps...)
 	s.menu = false
-	return s.wizardSteps[0].prompt
+	s.editBuffer = nil
+	s.cursor = 0
+	return ""
+}
+
+// wizardEcho formats the answered wizard line shown in the transcript; the
+// API key is never echoed.
+func wizardEcho(prompt, key, val string) string {
+	if key == "api-key" {
+		if strings.TrimSpace(val) == "" {
+			return prompt + " (skipped)"
+		}
+		return prompt + " ********"
+	}
+	if strings.TrimSpace(val) == "" {
+		return prompt + " (empty)"
+	}
+	return prompt + " " + val
 }
 
 func insertWizardSteps(steps []wizardStep, at int, extra []wizardStep) []wizardStep {
@@ -754,16 +771,20 @@ func (s *session) handleWizardInput(line string) string {
 		val = step.def
 	}
 	if step.required && val == "" {
-		return "error: value is required\n" + step.prompt
+		return "error: value is required"
 	}
 	switch step.key {
 	case "input-cost", "output-cost", "cache-read-cost", "cache-write-cost",
 		"power-watts", "energy-price-kwh", "energy-j-per-token":
 		if _, ok := parseWizardFloat(step.key, val); !ok {
-			return "error: " + step.key + " must be a non-negative number\n" + step.prompt
+			return "error: " + step.key + " must be a non-negative number"
 		}
 	}
 	s.wizardData[step.key] = val
+	echo := ""
+	if s.rawMode {
+		echo = wizardEcho(step.prompt, step.key, val)
+	}
 	s.wizardStep++
 	if step.key == "pricing" {
 		switch val {
@@ -774,7 +795,7 @@ func (s *session) handleWizardInput(line string) string {
 		}
 	}
 	if s.wizardStep < len(s.wizardSteps) {
-		return s.wizardSteps[s.wizardStep].prompt
+		return echo
 	}
 	s.wizard = false
 	save := strings.ToLower(s.wizardData["save"])
@@ -819,6 +840,9 @@ func (s *session) handleWizardInput(line string) string {
 		}
 	}
 	if _, err := svc.Wizard(opts); err != nil {
+		if echo != "" {
+			return echo + "\nerror: wizard: " + err.Error()
+		}
 		return "error: wizard: " + err.Error()
 	}
 	// Security: never include the API key in output; reload config live.
@@ -835,8 +859,12 @@ func (s *session) handleWizardInput(line string) string {
 		}
 		probeLine = fmt.Sprintf("\nprobe: %s (%s)", status, detail)
 	}
-	return fmt.Sprintf("wizard saved: provider=%s api=%s model=%s default=%s%s\n%s",
-		opts.Provider, opts.API, opts.Model, s.modelRef, probeLine, out)
+	prefix := ""
+	if echo != "" {
+		prefix = echo + "\n"
+	}
+	return fmt.Sprintf("%swizard saved: provider=%s api=%s model=%s default=%s%s\n%s",
+		prefix, opts.Provider, opts.API, opts.Model, s.modelRef, probeLine, out)
 }
 
 func (s *session) CfgDefault() string {

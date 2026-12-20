@@ -818,6 +818,18 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.exited = true
 		return
 	}
+	if key == "escape" && (s.wizard || s.energyWizard) {
+		s.editBuffer = nil
+		s.cursor = 0
+		if s.wizard {
+			s.wizard = false
+			s.say("wizard cancelled")
+		} else {
+			s.energyWizard = false
+			s.say("energy cancelled")
+		}
+		return
+	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
 	// Up/Down moves selection, Esc dismisses without clearing the editor.
 	if comps := s.syncCompletions(); len(comps) > 0 {

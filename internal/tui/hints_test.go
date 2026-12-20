@@ -124,7 +124,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	s.wizardSteps = append([]wizardStep(nil), wizardSteps...)
 	s.wizardStep = 0
 	label, color := s.inputModeIndicator()
-	if !strings.Contains(label, "Setup wizard 1/8 · provider") || color != theme.Prompt {
+	if !strings.Contains(label, "Setup wizard 1/8 · provider · Enter=ok, Esc=cancel") || color != theme.Prompt {
 		t.Fatalf("wizard indicator = %q color=%q", label, color)
 	}
 	s.wizard = false
@@ -154,8 +154,14 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	s.renderRawAt(f, []rune("local"), 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	if !strings.Contains(text, "Setup wizard 1/8 · provider") {
+	if !strings.Contains(text, "Setup wizard 1/8 · provider · Enter=ok, Esc=cancel") {
 		t.Errorf("wizard rule label missing in render: %q", text)
+	}
+	if !strings.Contains(text, "Provider name [local]: local") {
+		t.Errorf("wizard prompt prefix missing in editor: %q", text)
+	}
+	if strings.Contains(text, "cancel=cancel") {
+		t.Errorf("wizard hint must not use cancel=cancel: %q", text)
 	}
 	if !strings.Contains(text, "\x1b["+theme.Prompt+"m") {
 		t.Errorf("wizard mode color missing in render")
@@ -204,6 +210,59 @@ func TestTUIOnboardingAsksLLMFirstThenTrust(t *testing.T) {
 	}
 	if !strings.Contains(text, "trust: trusted "+ws) {
 		t.Errorf("trust answer y was not applied:\n%s", text)
+	}
+}
+
+func TestWizardInlinePromptEchoAndEsc(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	theme, _ := LookupTheme("dark")
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := &session{
+		rawMode: true, out: f, mode: core.PermissionChat, modelRef: "m",
+		themeName: "dark", theme: theme, cfg: config.Default(),
+		opts: Options{WorkDir: t.TempDir()},
+	}
+	if out := s.startWizard(); out != "" {
+		t.Fatalf("startWizard printed prompt to transcript: %q", out)
+	}
+	s.renderRawAt(f, []rune("local"), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(data), "Provider name [local]: local") {
+		t.Fatalf("inline wizard prompt missing: %q", string(data))
+	}
+	s.submit(context.Background(), "local")
+	joined := strings.Join(s.transcript, "\n")
+	if !strings.Contains(joined, "Provider name [local]: local") {
+		t.Errorf("answered value not echoed above: %q", joined)
+	}
+	if strings.Contains(joined, "API (anthropic|openai|google|ollama)") {
+		t.Errorf("next question must not be printed into transcript: %q", joined)
+	}
+	if got := s.inputPromptPrefix(); got != "API (anthropic|openai|google|ollama) [ollama]: " {
+		t.Errorf("next inline prompt = %q", got)
+	}
+	// API key input is masked inline and never echoed.
+	s.wizardStep = wizardKeyStep
+	s.renderRawAt(f, []rune("secret-token"), 80, 24)
+	data, _ = os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "API key (optional, hidden; empty=skip): ************") {
+		t.Errorf("masked inline API key missing: %q", text)
+	}
+	if strings.Contains(text, "secret-token") {
+		t.Errorf("API key leaked in render: %q", text)
+	}
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if s.wizard {
+		t.Errorf("Esc did not cancel wizard")
+	}
+	if !strings.Contains(strings.Join(s.transcript, "\n"), "wizard cancelled") {
+		t.Errorf("wizard cancel message missing: %v", s.transcript)
 	}
 }
 

@@ -421,7 +421,7 @@ func (s *session) inputModeIndicator() (string, string) {
 			total = 1
 			step = 1
 		}
-		return fmt.Sprintf("Setup wizard %d/%d · %s · Enter=next, cancel=cancel", step, total, key), s.theme.Prompt
+		return fmt.Sprintf("Setup wizard %d/%d · %s · Enter=ok, Esc=cancel", step, total, key), s.theme.Prompt
 	case s.energyWizard:
 		key := "question"
 		total := len(s.energySteps)
@@ -438,7 +438,7 @@ func (s *session) inputModeIndicator() (string, string) {
 		if mode == "" {
 			mode = "setup"
 		}
-		return fmt.Sprintf("Energy %s %d/%d · %s · Enter=next, cancel=cancel", mode, step, total, key), s.theme.Prompt
+		return fmt.Sprintf("Energy %s %d/%d · %s · Enter=ok, Esc=cancel", mode, step, total, key), s.theme.Prompt
 	case s.trustPrompt:
 		return "Trust project · type y or n", s.theme.Warning
 	case s.picker != "":
@@ -452,6 +452,27 @@ func (s *session) inputModeIndicator() (string, string) {
 	default:
 		return "", ""
 	}
+}
+
+// inputPromptPrefix returns the active wizard question shown before the
+// input text in the editor (and as the line-mode prompt). Questions are
+// displayed inline at the input line instead of at the top of the transcript.
+func (s *session) inputPromptPrefix() string {
+	var prompt string
+	switch {
+	case s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps):
+		prompt = s.wizardSteps[s.wizardStep].prompt
+	case s.energyWizard && s.energyStep >= 0 && s.energyStep < len(s.energySteps):
+		prompt = s.energySteps[s.energyStep].prompt
+	}
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" {
+		return ""
+	}
+	if !strings.HasSuffix(prompt, " ") {
+		prompt += " "
+	}
+	return prompt
 }
 
 func (s *session) sayMarkdown(text string) {
@@ -870,7 +891,7 @@ func (s *session) submit(ctx context.Context, line string) {
 		if out != "" {
 			s.say(out)
 		}
-		if strings.HasPrefix(out, "wizard saved:") && !s.setupIncomplete {
+		if strings.Contains(out, "wizard saved:") && !s.setupIncomplete {
 			s.maybeTrustPrompt()
 		}
 		return
@@ -2427,10 +2448,14 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 			line string
 			err  error
 		)
+		prompt := "> "
+		if p := s.inputPromptPrefix(); p != "" {
+			prompt = p
+		}
 		if inFile != nil {
-			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, "> ", history, s.completeLine)
+			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, prompt, history, s.completeLine)
 		} else {
-			line, err = cliui.ReadLine(s.lineReader, "> ", s.out)
+			line, err = cliui.ReadLine(s.lineReader, prompt, s.out)
 		}
 		if err != nil {
 			if errors.Is(err, cliui.ErrInterrupted) {
@@ -2733,10 +2758,19 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		input = []rune(strings.Join(lines, "\n"))
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
+	prefix := ""
+	if (s.wizard || s.energyWizard) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
+		prefix = s.inputPromptPrefix()
+	}
+	prefixRunes := []rune(prefix)
 	inputRunes := []rune(string(input))
 	cur := s.cursor
 	if displayCursor >= 0 {
 		cur = displayCursor
+	}
+	if len(prefixRunes) > 0 {
+		inputRunes = append(append([]rune(nil), prefixRunes...), inputRunes...)
+		cur += len(prefixRunes)
 	}
 	if cur < 0 {
 		cur = 0
