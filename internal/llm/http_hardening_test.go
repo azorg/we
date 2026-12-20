@@ -90,4 +90,25 @@ func TestDefaultHTTPClientRedirectLimit(t *testing.T) {
 	}
 }
 
+func TestDefaultHTTPClientOfflineBlocksRemoteAllowsLoopback(t *testing.T) {
+	t.Setenv("WE_OFFLINE", "1")
+	client := defaultHTTPClient(nil)
+	req, err := http.NewRequest(http.MethodGet, "http://example.invalid/", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.Do(req); err == nil || !strings.Contains(err.Error(), "offline mode blocks network request") {
+		t.Fatalf("offline remote request error = %v", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte("local"))
+	}))
+	defer srv.Close()
+	resp, err := client.Get(srv.URL)
+	if err != nil {
+		t.Fatalf("offline loopback request failed: %v", err)
+	}
+	resp.Body.Close()
+}
+
 // EOF: "http_hardening_test.go"

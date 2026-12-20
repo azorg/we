@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -117,11 +119,49 @@ func defaultHTTPClient(c *http.Client) *http.Client {
 	// DefaultTransport (used when Transport is nil) honours HTTP(S)_PROXY,
 	// NO_PROXY and system TLS settings. Redirects are bounded and cross-host
 	// redirects are refused so credentials/custom headers never leak to a
-	// foreign domain (REQ-SEC-024).
+	// foreign domain (REQ-SEC-024). Offline mode blocks non-loopback hosts.
 	return &http.Client{
 		Timeout:       90 * time.Second,
+		Transport:     offlineTransport{base: http.DefaultTransport},
 		CheckRedirect: safeRedirectPolicy,
 	}
+}
+
+type offlineTransport struct {
+	base http.RoundTripper
+}
+
+func (t offlineTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if offlineModeEnabled() && !isLoopbackHost(req.URL.Hostname()) {
+		return nil, fmt.Errorf("llm: offline mode blocks network request to %s", req.URL.Host)
+	}
+	base := t.base
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return base.RoundTrip(req)
+}
+
+func offlineModeEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("WE_OFFLINE"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+func isLoopbackHost(host string) bool {
+	host = strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	if host == "" {
+		return false
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
 }
 
 func safeRedirectPolicy(req *http.Request, via []*http.Request) error {
