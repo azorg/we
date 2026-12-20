@@ -119,7 +119,7 @@ func AuthPath(dir string) string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L213-L222>)
+## func [DefaultDir](<config.go#L216-L225>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -128,7 +128,7 @@ func DefaultDir() string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L236-L241>)
+## func [DefaultPath](<config.go#L239-L244>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -146,7 +146,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L573-L575>)
+## func [Docs](<config.go#L577-L579>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -155,7 +155,7 @@ func Docs() yconf.DocComments
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L225-L233>)
+## func [Find](<config.go#L228-L236>)
 
 Find returns the first existing config file in dir or "".
 
@@ -212,7 +212,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L652-L689>)
+## func [Migrate](<config.go#L656-L693>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -222,7 +222,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L424-L435>)
+## func [ModelsPath](<config.go#L427-L438>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -232,7 +232,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L438-L453>)
+## func [ModelsPathFor](<config.go#L441-L456>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -290,7 +290,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L709-L726>)
+## func [Render](<config.go#L713-L730>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -299,7 +299,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L692-L706>)
+## func [Reset](<config.go#L696-L710>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -319,7 +319,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L579-L639>)
+## func [Save](<config.go#L583-L643>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -461,7 +461,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L174-L210>)
+### func [Default](<config.go#L176-L213>)
 
 Default returns zero-config defaults.
 
@@ -470,7 +470,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L245-L247>)
+### func [Load](<config.go#L248-L250>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -480,7 +480,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L251-L253>)
+### func [LoadFile](<config.go#L254-L256>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -490,7 +490,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L260-L262>)
+### func [LoadWorkspace](<config.go#L263-L265>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -626,7 +626,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L491-L570>)
+### func (Config) [Validate](<config.go#L494-L574>)
 
 Validate checks configuration values.
 
@@ -635,7 +635,7 @@ func (c Config) Validate() error
 ```
 
 <a name="LimitsConfig"></a>
-## type [LimitsConfig](<config.go#L126-L145>)
+## type [LimitsConfig](<config.go#L126-L147>)
 
 LimitsConfig controls configurable resource limits for tools, providers,
 extensions and sessions (0 for session caps means unlimited).
@@ -660,6 +660,8 @@ type LimitsConfig struct {
 	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
 	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
 	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
+	// ParallelSubagents limits concurrent subagent tool calls (default 4).
+	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
 }
 ```
 
@@ -870,7 +872,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L148-L157>)
+## type [RedactionConfig](<config.go#L150-L159>)
 
 RedactionConfig controls sensitive-data masking sent to LLM providers.
 
@@ -1027,7 +1029,7 @@ func MissingSetup(cfg Config, agentDir string) *SetupIssue
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L160-L163>)
+## type [Store](<config.go#L162-L165>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -1039,7 +1041,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L166-L171>)
+### func [NewStore](<config.go#L168-L173>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -1048,7 +1050,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L477-L488>)
+### func (*Store) [Load](<config.go#L480-L491>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -1057,7 +1059,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L642-L648>)
+### func (*Store) [Save](<config.go#L646-L652>)
 
 SaveStore saves cfg into the store directory.
 

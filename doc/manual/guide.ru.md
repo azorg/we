@@ -77,6 +77,7 @@ limits:
   session-max-tokens: 0           # 0 = без лимита; остановка с явной ошибкой
   session-max-cost: 0             # 0 = без лимита (в настроенной валюте)
   session-max-duration-seconds: 0 # 0 = без лимита wall-clock
+  parallel-subagents: 4           # параллельные вызовы agent (1 = последовательно)
 ```
 
 ## Запуск задач

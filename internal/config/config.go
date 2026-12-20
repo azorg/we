@@ -142,6 +142,8 @@ type LimitsConfig struct {
 	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
 	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
 	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
+	// ParallelSubagents limits concurrent subagent tool calls (default 4).
+	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
 }
 
 // RedactionConfig controls sensitive-data masking sent to LLM providers.
@@ -200,6 +202,7 @@ func Default() Config {
 			SessionMaxTokens:          0,
 			SessionMaxCost:            0,
 			SessionMaxDurationSeconds: 0,
+			ParallelSubagents:         4,
 		},
 		SubagentMaxDepth: 1,
 		MaxTokens:        2048,
@@ -543,7 +546,8 @@ func (c Config) Validate() error {
 		return fmt.Errorf("config: subagent-max-depth must be >= 1, got %d", c.SubagentMaxDepth)
 	}
 	if c.Limits.BashTimeoutMS < 1 || c.Limits.BashMaxOutputBytes < 1 || c.Limits.ReadMaxBytes < 1 ||
-		c.Limits.SearchMaxLines < 1 || c.Limits.LLMTimeoutSeconds < 1 || c.Limits.ExtensionTimeoutSeconds < 1 {
+		c.Limits.SearchMaxLines < 1 || c.Limits.LLMTimeoutSeconds < 1 || c.Limits.ExtensionTimeoutSeconds < 1 ||
+		c.Limits.ParallelSubagents < 1 {
 		return fmt.Errorf("config: limits timeouts/byte/line limits must be positive")
 	}
 	if c.Limits.SessionMaxTokens < 0 || c.Limits.SessionMaxCost < 0 || c.Limits.SessionMaxDurationSeconds < 0 {

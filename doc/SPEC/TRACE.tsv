@@ -15,7 +15,7 @@ INV-EXT-002	PARTIAL	Lua sandbox + capability fs/exec/secrets по permissions; G
 INV-PROC-001	PROC	SPEC/решения/планы ведутся; трасса `TRACE.tsv` пока отсутствует	-
 INV-SEC-001	PASS	fail-closed права/trust/redaction/0600/audit/secret scan/managed policy; телеметрии нет; гейты sast-gate/trace-check	-
 INV-TERM-001	PASS	общее ядро/сервис конфигурации; паритет CLI↔TUI действий подтверждён тестами `settings_all_test`/`config_keys_test`/`components_test`, guide/SPEC-C матрицей; `internal/cliui` общий терминальный слой	-
-REQ-AGENT-001	PARTIAL	роли `agents/*.md` (model/max-steps/max-tokens/max-duration), tool `agent`, отдельный контекст, наследование прав/redaction/guardrails, рекурсия по `subagent-max-depth`, debug-логи start/finish/tokens/duration без промпта, таймаут роли; тесты `subagent_runner_test.go`; нет параллельной оркестрации и сессий субагентов	-
+REQ-AGENT-001	PASS	роли `agents/*.md` (model/max-steps/max-tokens/max-duration), tool `agent`, отдельный контекст, наследование прав/redaction/guardrails/limits, рекурсия `subagent-max-depth`, таймаут роли, debug/audit логи, параллельные вызовы agent (`limits.parallel-subagents`, тест `TestRun_ParallelSubagents`), разнородные API через `config.Resolve`; остаточная оркестрация расширяема	-
 REQ-AGENT-002	OPEN	auto-роутинг (малая локальная/большая облачная) не реализован (`SHOULD`, `OPEN-11`)	-
 REQ-AGENT-003	PASS	явная/роль/родительская/default модель субагента, другой API/провайдер, фиксация модели в debug-логе, недоступная модель — ошибка; тесты `TestRun_Subagent*`/`TestSubagentRunnerBudgetsAndDepthAndLogs`	-
 REQ-ARCH-001	PASS	`arch-check`/`ARCH-RULES.tsv` запрещают core→tui/cmd/config/mcp и tui→cmd/mcp; общий core/config Service; ADR-0007; тесты core без UI	-

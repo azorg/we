@@ -88,6 +88,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		{"7", "100000", "applied: limits.session-max-tokens=100000"},
 		{"8", "1.5", "applied: limits.session-max-cost=1.5"},
 		{"9", "300", "applied: limits.session-max-duration-seconds=300"},
+		{"10", "3", "applied: limits.parallel-subagents=3"},
 	}
 	for _, st := range limitSteps {
 		if out := s.handleMenu("29"); !strings.Contains(out, "Resource limits") {
@@ -115,7 +116,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		loadedLimits.Limits.ReadMaxBytes != 131072 || loadedLimits.Limits.SearchMaxLines != 100 ||
 		loadedLimits.Limits.LLMTimeoutSeconds != 60 || loadedLimits.Limits.ExtensionTimeoutSeconds != 7 ||
 		loadedLimits.Limits.SessionMaxTokens != 100000 || loadedLimits.Limits.SessionMaxCost != 1.5 ||
-		loadedLimits.Limits.SessionMaxDurationSeconds != 300 || loadedLimits.StrictConfig || loadedLimits.DefaultProjectTrust != "trusted" {
+		loadedLimits.Limits.SessionMaxDurationSeconds != 300 || loadedLimits.Limits.ParallelSubagents != 3 || loadedLimits.StrictConfig || loadedLimits.DefaultProjectTrust != "trusted" {
 		t.Errorf("persisted limits = %+v", loadedLimits)
 	}
 	// Invalid limit values are rejected fail-closed.

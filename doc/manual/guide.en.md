@@ -76,6 +76,7 @@ limits:
   session-max-tokens: 0           # 0 = unlimited; stops the run with a clear error
   session-max-cost: 0             # 0 = unlimited (configured currency)
   session-max-duration-seconds: 0 # 0 = unlimited wall-clock cap
+  parallel-subagents: 4           # concurrent agent tool calls (1 = sequential)
 ```
 
 ## Running tasks

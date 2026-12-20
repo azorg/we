@@ -114,6 +114,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.FormatFloat(cfg.Limits.SessionMaxCost, 'f', -1, 64)
 	case "limits.session-max-duration-seconds":
 		value = strconv.Itoa(cfg.Limits.SessionMaxDurationSeconds)
+	case "limits.parallel-subagents":
+		value = strconv.Itoa(cfg.Limits.ParallelSubagents)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
 		return 2
@@ -305,7 +307,7 @@ func runConfigSet(streams IO, args []string) int {
 			}
 			c.DefaultProjectTrust = m
 		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
-			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds":
+			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds", "limits.parallel-subagents":
 			n, err := strconv.Atoi(value)
 			if err != nil || n < 1 {
 				return fmt.Errorf("%s must be a positive integer", key)
@@ -323,6 +325,8 @@ func runConfigSet(streams IO, args []string) int {
 				c.Limits.LLMTimeoutSeconds = n
 			case "limits.extension-timeout-seconds":
 				c.Limits.ExtensionTimeoutSeconds = n
+			case "limits.parallel-subagents":
+				c.Limits.ParallelSubagents = n
 			}
 		case "limits.session-max-tokens":
 			n, err := strconv.Atoi(value)
@@ -438,7 +442,7 @@ func runConfigUnset(streams IO, args []string) int {
 		case "default-project-trust":
 			c.DefaultProjectTrust = config.Default().DefaultProjectTrust
 		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
-			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds",
+			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds", "limits.parallel-subagents",
 			"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds":
 			c.Limits = config.Default().Limits
 		default:

@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -212,19 +213,51 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			return Result{Text: text, Messages: messages, Usage: usage}, nil
 		}
 
-		var results []llm.ContentBlock
+		results := make([]llm.ContentBlock, len(toolUses))
+		allAgents := len(toolUses) > 0
 		for _, call := range toolUses {
-			decoded := call
-			decoded.Input = unmaskJSON(re, call.Input)
-			result := executeTool(ctx, opts, reg, decoded)
-			// User-facing events show restored text; stored history keeps the
-			// masked tool output so sessions/logs never persist secrets.
-			if result.IsError {
-				emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
+			if call.Name != "agent" {
+				allAgents = false
+				break
 			}
-			emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
-			result.Content = re.Mask(result.Content)
-			results = append(results, result)
+		}
+		if allAgents && opts.MaxParallelSubagents > 1 && len(toolUses) > 1 && opts.Approver == nil {
+			sem := make(chan struct{}, opts.MaxParallelSubagents)
+			var wg sync.WaitGroup
+			for i, call := range toolUses {
+				i, call := i, call
+				wg.Add(1)
+				go func() {
+					defer wg.Done()
+					sem <- struct{}{}
+					defer func() { <-sem }()
+					decoded := call
+					decoded.Input = unmaskJSON(re, call.Input)
+					results[i] = executeTool(ctx, opts, reg, decoded)
+				}()
+			}
+			wg.Wait()
+			for i, call := range toolUses {
+				result := results[i]
+				if result.IsError {
+					emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
+				}
+				emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
+				result.Content = re.Mask(result.Content)
+				results[i] = result
+			}
+		} else {
+			for i, call := range toolUses {
+				decoded := call
+				decoded.Input = unmaskJSON(re, call.Input)
+				result := executeTool(ctx, opts, reg, decoded)
+				if result.IsError {
+					emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
+				}
+				emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
+				result.Content = re.Mask(result.Content)
+				results[i] = result
+			}
 		}
 		messages = append(messages, llm.Message{Role: "user", Content: results})
 	}

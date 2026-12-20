@@ -1357,6 +1357,9 @@ func (s *session) handleMenu(line string) string {
 		case "9":
 			s.menuStage = "limit_session_duration"
 			return "enter limits.session-max-duration-seconds (0 = unlimited):"
+		case "10":
+			s.menuStage = "limit_parallel_subagents"
+			return "enter limits.parallel-subagents (positive integer):"
 		default:
 			return "unknown limit item " + line
 		}
@@ -1767,6 +1770,7 @@ func (s *session) limitsMenuText() string {
 		"  7  session-max-tokens           [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
 		"  8  session-max-cost             [" + fmt.Sprintf("%g", s.cfg.Limits.SessionMaxCost) + "]",
 		"  9  session-max-duration-seconds [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxDurationSeconds) + "]",
+		"  10 parallel-subagents          [" + fmt.Sprintf("%d", s.cfg.Limits.ParallelSubagents) + "]",
 		"  0  Back",
 	}, "\n")
 }
@@ -1841,6 +1845,13 @@ func (s *session) applyLimitSetting(stage, line string) (string, bool) {
 		}
 		key = "limits.session-max-duration-seconds"
 		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxDurationSeconds = n; return nil })
+	case "limit_parallel_subagents":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 1 {
+			return "error: limits.parallel-subagents must be a positive integer", true
+		}
+		key = "limits.parallel-subagents"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ParallelSubagents = n; return nil })
 	default:
 		return "", false
 	}

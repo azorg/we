@@ -302,6 +302,8 @@ type LimitsConfig struct {
 	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
 	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
 	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
+	// ParallelSubagents limits concurrent subagent tool calls (default 4).
+	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
 }
     LimitsConfig controls configurable resource limits for tools, providers,
     extensions and sessions (0 for session caps means unlimited).

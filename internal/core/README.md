@@ -38,7 +38,7 @@ on top of this core in later slices.
 - [type Usage](#Usage)
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L552-L561>)
+## func [DirectoryCapability](<loop.go#L585-L594>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -48,7 +48,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L567-L604>)
+## func [DirectoryGrantPlan](<loop.go#L600-L637>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -60,7 +60,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L274-L333>)
+## func [PreviewRequest](<loop.go#L307-L366>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -194,7 +194,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L278-L281>)
+## type [Loop](<interface.go#L281-L284>)
 
 Loop is the agent-loop component contract.
 
@@ -218,7 +218,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L186-L275>)
+## type [Options](<interface.go#L186-L278>)
 
 Options configures one agent loop run.
 
@@ -312,6 +312,9 @@ type Options struct {
 
 	// ManagedPolicy is the highest-priority system policy (nil when none).
 	ManagedPolicy *policy.Policy
+
+	// MaxParallelSubagents limits concurrent agent tool calls (<=1 sequential).
+	MaxParallelSubagents int
 }
 ```
 
@@ -400,7 +403,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<loop.go#L34-L36>)
+### func [Run](<loop.go#L35-L37>)
 
 Run executes one user prompt through the tool-using agent loop.
 

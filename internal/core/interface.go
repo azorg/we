@@ -272,6 +272,9 @@ type Options struct {
 
 	// ManagedPolicy is the highest-priority system policy (nil when none).
 	ManagedPolicy *policy.Policy
+
+	// MaxParallelSubagents limits concurrent agent tool calls (<=1 sequential).
+	MaxParallelSubagents int
 }
 
 // Loop is the agent-loop component contract.
