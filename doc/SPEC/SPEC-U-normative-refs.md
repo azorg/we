@@ -14,7 +14,7 @@
 | pi (установленный пакет) | 1.10.0, `@earendil-works/pi-coding-agent`, docs/ (49 md) | главный ориентир CLI/TUI/API, паритет |
 | pi docs web | `https://docs.pi.dev/`, `/cli`, `/slash-commands`, `/keybindings`, `/settings`, `/extensions`, `/mcp`, `/rpc`, `/sdk` | сверка/ссылки |
 | opencode (исполняемый файл/help) | v2.4.6 | CLI/субкоманды/фичи (что берём) |
-| opencode docs web | `https://opencode.ai/docs/`, `/docs/cli/`, `/docs/agents/`, `/docs/perm/`, `/docs/plugins/`, `/docs/config/` | сверка/ссылки |
+| opencode docs web | `https://opencode.ai/docs/`, `/docs/cli/`, `/docs/agents/`, `/docs/permissions/`, `/docs/plugins/`, `/docs/config/` | сверка/ссылки |
 | codewhale (пакет/исполняемый файл) | 0.10.4 | permission-mode/receipts/doctor/файл конфигурации |
 | codewhale README | `https://github.com/codewhale-hq/Codewhale` (raw README) | обзор возможностей |
 | `ai-rnd` | установленный локально (REGULATION/шаблоны) | регламент/каркас/ADR/планы |

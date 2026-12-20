@@ -22,6 +22,13 @@ func approvalPromptLines(req core.ApprovalRequest) []string {
 			"deny: d or Esc | ?=help",
 		}
 	}
+	if req.Tool == "bash" {
+		return []string{
+			head,
+			"allow exact: o=once s=session p=project g=global | P=p",
+			"allow all bash: b=session B/Enter=project | deny: d/Esc ?=help",
+		}
+	}
 	return []string{
 		head,
 		"allow exact: o=once s=session p=project g=global | P/Enter=p",
@@ -40,12 +47,15 @@ func approvalHelpText(req core.ApprovalRequest) string {
 		"  s       allow for this session (memory)",
 		"  p       allow for this project (~/.we/permissions.yaml)",
 		"  g       allow for all user projects",
+		"  b       allow all bash commands this session (current project)",
+		"  B/Enter allow all bash commands this project (incl. subdirs), saved",
 		"  d, Esc  deny this call",
 		"Directory grants (file tools read/grep/find/ls/write/edit only):",
 		"  O/S/P/G allow the directory + subdirectories (once/session/project/global)",
 		"  p = exact action only; P = directory + subdirectories (file tools)",
-		"  Enter = P: dir-project for file tools; project for bash/other tools",
+		"  Enter = P for file tools (dir-project); Enter = B for bash (all project)",
 		"  For bash/other non-file tools O/S/P/G act as o/s/p/g exact scopes.",
+		"  For bash, b/B allow all shell commands (session/project).",
 		"Broader trust schemes (TUI; CLI: we perm ...):",
 		fmt.Sprintf("  /perm allow %s --scope session    all %s calls this session", req.Tool, req.Tool),
 		fmt.Sprintf("  /perm allow %s --scope project    all %s calls in this project", req.Tool, req.Tool),
@@ -67,7 +77,7 @@ func (s *session) approvalFooterHint(req core.ApprovalRequest) string {
 	if cap := core.DirectoryCapability(req.Tool); cap != "" {
 		return fmt.Sprintf("allow exact o/s/p/g | dir-%s O/S/P/G | Enter=P | deny d/Esc", cap)
 	}
-	return "allow exact o/s/p/g | P/Enter=p | deny d/Esc"
+	return "allow exact o/s/p/g | b=all bash session B/Enter=project | deny d/Esc"
 }
 
 func approvalDecisionLine(d core.ApprovalDecision, req core.ApprovalRequest) string {
@@ -91,6 +101,10 @@ func approvalDecisionLine(d core.ApprovalDecision, req core.ApprovalRequest) str
 		scope, dir = "project", true
 	case core.ApprovalDirGlobal:
 		scope, dir = "global", true
+	case core.ApprovalShellSession:
+		return fmt.Sprintf("approved: all bash commands this session — %s", what)
+	case core.ApprovalShellProject:
+		return fmt.Sprintf("approved: all bash commands this project — %s", what)
 	default:
 		return fmt.Sprintf("denied: %s", what)
 	}

@@ -200,7 +200,7 @@
   процессам-потребителям.** Агент не может записывать/расширять свои
   файлы конфигурации/правила/trust/approval-хранилище/hooks/MCP/skills/plugins/
   CI-файлы конфигурации; гранты и разрешения — только через пользовательский
-  контролируемый store (`~/.we/perm.yaml` (JSON `permissions.json` — второй вариант), 0600) и явные
+  контролируемый store (`~/.we/permissions.yaml` (JSON `permissions.json` — второй вариант), 0600) и явные
   команды/UI. Доверенные потребители (Git — hooks/`core.fsmonitor`/
   `diff.external`/textconv/filters/bare repo, IDE tasks/workflows,
   интерпретаторы/caches/venv, package scripts) не должны исполнять
@@ -216,10 +216,10 @@
   результаты/сообщения субагентов считаются недоверенным контентом;
   действия субагентов аудируются и видны пользователю.
 - `REQ-SEC-043 (MUST)` **Хранение и управление правами (единый
-  механизм).** `~/.we/perm.yaml` (JSON `permissions.json` — второй
+  механизм).** `~/.we/permissions.yaml` (JSON `permissions.json` — второй
   вариант; 0600, каталог 0700): `version`,
   `projects["<canonical-abs-path>"].rules[]`, `user.rules[]`;
-  `once`/`session` не persist; проектный `.we/perm.yaml` (JSON
+  `once`/`session` не persist; проектный `.we/permissions.yaml` (JSON
   второй; после trust) только deny/ask (allow игнорируется/ошибка);
   managed policy — высший приоритет. Единый сервис/команды: CLI `we perm
   list|allow|deny|revoke|reset|mode` и TUI `/perm` (просмотр,
@@ -343,14 +343,14 @@
   `once`/`session`/`project`/`global`/`deny`; для read/write путевых
   инструментов — каталог и подкаталоги (`dir/**`, read/write capability);
   единый CLI/TUI сервис
-  grant/list/revoke/reset/mode; хранение `~/.we/perm.yaml` (JSON
+  grant/list/revoke/reset/mode; хранение `~/.we/permissions.yaml` (JSON
   второй вариант)
   (0600, канонический путь, проектный `.we/` только сужает);
   `--full-access`/`--yolo` one-step обход подтверждений с записью в
   сессию (`AC-SEC-02`); директивы `read-all`/`all` (развёртка в правила
   `**`, `allow`/`deny`/`revoke`, алиасы режимов `ask`/`full-access`,
   CLI/TUI/конфигурация, round-trip и негативы) — `AC-SEC-04`.
-- Секрет-скан/SAST (гейт), тесты trust/perm/расширений/песочницы
+- Секрет-скан/SAST (гейт), тесты trust/permissions/расширений/песочницы
   (bwrap/Seatbelt при наличии; `sandbox.kind`), ревью безопасности,
   отсутствие секретов в `doc/ai` и артефактах; негативные сценарии —
   `SPEC-G`.

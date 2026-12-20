@@ -2392,7 +2392,11 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 	}
 	raw := strings.TrimSpace(answer)
 	if raw == "" {
-		raw = "P"
+		if req.Tool == "bash" {
+			raw = "B"
+		} else {
+			raw = "P"
+		}
 	}
 	decoded := approvalDecisionFromRaw(raw, req)
 	a.session.say(approvalDecisionLine(decoded, req))

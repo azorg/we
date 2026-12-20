@@ -244,12 +244,14 @@ The mode can be set as follows:
 When the selected mode or a rule requires approval, the TUI shows
 `[approval] allow <tool> "<resource>"?` and waits for a key:
 
-- `o` grants the exact action once, `s` until the end of the session (matching calls), `p` for this project (persisted in `~/.we/perm.yaml`), `g` for all user projects;
-- `d` denies the call;
-- for `read`/`grep`/`find`/`ls` and `write`/`edit`, uppercase `O`/`S`/`P`/`G` grant access to the directory and its subdirectories.
+- `o` grants the exact action once, `s` until the end of the session (matching calls), `p` for this project (persisted in `~/.we/permissions.yaml`), `g` for all user projects;
+- `d` or `Esc` denies the call; `?` or `h` shows full approval help;
+- for `read`/`grep`/`find`/`ls` and `write`/`edit`, uppercase `O`/`S`/`P`/`G` grant access to the directory and its subdirectories; `Enter` = `P` (project directory);
+- for `bash`, `P`/`Enter`/`p` grant the exact project action, while `b` allows all shell commands this session and `B`/`Enter` allows all shell commands in this project including subdirectories (persisted).
 
 An approval is bound to the exact call (tool, arguments, workspace);
-changing arguments requires a new approval. In a non-interactive run
+changing arguments requires a new approval. Use `b`/`B` for `bash` or
+`/perm allow <tool> --scope session|project` for a broader trust scheme. In a non-interactive run
 (`we run`, redirected input) there is no one to approve, so actions
 requiring `ask` are denied (fail-closed): define an `allow` rule, select
 a suitable mode, or use `--full-access`.
@@ -263,7 +265,7 @@ asks, `deny` blocks. When several rules match, precedence is `deny` > `ask`
 
 - `once` — one call only (never written to disk);
 - `session` — until the end of the current session (in memory);
-- `project` — for one workspace (canonical path) in `~/.we/perm.yaml` (`permissions.json`, 0600);
+- `project` — for one workspace (canonical path) in `~/.we/permissions.yaml` (`permissions.json`, 0600);
 - `user` — for all user projects (same store).
 
 Short directives for typical work:
@@ -278,7 +280,7 @@ denials. Guard hard-denies (secrets, protected paths, privilege escalation)
 and managed policy still apply; use the `all`/`full-access` mode with a
 warning to bypass guards completely.
 
-The project-local `.we/perm.yaml` (after trusting the project) may
+The project-local `.we/permissions.yaml` (after trusting the project) may
 only narrow permissions: it accepts `deny`/`ask`, while `allow` rules are
 ignored. Managed policy has the highest priority and overrides user and
 project rules and `full-access`; project `permission-mode` and `redaction`
@@ -327,7 +329,7 @@ the process tree is terminated on limit exceedance or cancellation.
 ### Project trust
 
 Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`,
-`.we/perm.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
+`.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
 `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`) are untrusted until
 the user decides and are loaded only after trust. This protects against
 instructions and rules from a foreign repository.
@@ -574,7 +576,7 @@ Ed25519 key pair (`signer.key` 0600, `signer.pub`), `we ext pack <dir> --sign`
 (or `--sign-key ./signer.key`) adds detached `MANIFEST.sig`; with `--sign`
 the default key is auto-generated at `~/.we/keys/we-signing.key` when missing
 and the user is told the paths/fingerprint (zero-config), and `we ext install
-<pack>` prints `review-hash`/signature/perm before requiring `--yes`;
+<pack>` prints `review-hash`/signature/permissions before requiring `--yes`;
 put trusted `.pub` keys in `~/.we/trusted-keys` (or `--trusted-keys DIR`).
 An untrusted or absent key requires explicit `--yes`; a tampered file or
 invalid signature is rejected. `--review-token sha256:<hash>` pins the
@@ -615,7 +617,7 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
   (`default-model`, `last-model`, `providers`, cost/energy); `default-model`
   accepts `provider/model[:thinking]`, `last`, `default` or `auto`;
 - `~/.we/auth.yaml` (`auth.json`, 0600) — provider and MCP keys/tokens;
-- `~/.we/perm.yaml` (`permissions.json`, 0600) — permission rules
+- `~/.we/permissions.yaml` (`permissions.json`, 0600) — permission rules
   and grants (keyed by canonical workspace path);
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — MCP tool-definition hashes for rug-pull checks
@@ -641,7 +643,7 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
   prompt templates and subagent roles (`agents/*.md` with `model`,
   `max-steps`, `max-tokens`, `max-duration`; plus compatible `~/.agents/skills/`);
 - project files (loaded only after `we trust allow`): `.we/config.yaml`,
-  `.we/models.yaml`, `.we/perm.yaml`, `.we/mcp.yaml`, `.we/ext/`,
+  `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
   project `permission-mode` and `redaction` can only narrow user settings.
 

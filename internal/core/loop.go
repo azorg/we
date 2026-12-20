@@ -551,6 +551,19 @@ func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBloc
 			}
 		}
 		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:" + label, approver: "user"}
+	case ApprovalShellSession, ApprovalShellProject:
+		scope := perm.Session
+		label := "shell-session"
+		if decision == ApprovalShellProject {
+			scope = perm.Project
+			label = "shell-project"
+		}
+		if opts.Permissions != nil {
+			if _, err := opts.Permissions.Grant(scope, call.Name, "*", perm.Allow); err != nil {
+				return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: store shell rule: " + err.Error(), rule: "approval:" + label, code: "store_error"}
+			}
+		}
+		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:" + label, approver: "user"}
 	case ApprovalDirOnce:
 		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:dir-once", approver: "user"}
 	case ApprovalDirSession, ApprovalDirProject, ApprovalDirGlobal:

@@ -257,13 +257,19 @@ CLI; настройки и правила можно смотреть и мен�
 
 - `o` — разрешить точное действие один раз, `s` — до конца сессии
   (совпадающие вызовы), `p` — для этого проекта (сохраняется в
-  `~/.we/perm.yaml`), `g` — для всех проектов пользователя;
-- `d` — запретить вызов;
+  `~/.we/permissions.yaml`), `g` — для всех проектов пользователя;
+- `d` или `Esc` — запретить вызов; `?` или `h` — полная справка Approval;
 - для `read`/`grep`/`find`/`ls` и `write`/`edit` доступны заглавные
-  `O`/`S`/`P`/`G` — доступ к каталогу и подкаталогам.
+  `O`/`S`/`P`/`G` — доступ к каталогу и подкаталогам; `Enter` = `P`
+  (каталог проекта);
+- для `bash` `P`/`Enter`/`p` разрешают точное действие проекта, `b` —
+  все shell-команды на сессию, `B`/`Enter` — все shell-команды проекта
+  и подкаталогов (сохраняется).
 
 Подтверждение привязано к точному вызову (инструмент, аргументы,
-workspace); изменение аргументов требует нового подтверждения. В
+workspace); изменение аргументов требует нового подтверждения. Для
+более широкой схемы доверия используйте `b`/`B` для `bash` или
+`/perm allow <tool> --scope session|project`. В
 неинтерактивном запуске (`we run`, перенаправленный ввод) подтверждать
 некому, поэтому действия, которым нужен `ask`, запрещаются
 (fail-closed): задайте правило `allow`, выберите подходящий режим или
@@ -279,7 +285,7 @@ workspace); изменение аргументов требует нового 
 - `once` — только один вызов (в файл не пишется);
 - `session` — до конца текущей сессии (в памяти);
 - `project` — для конкретного workspace (канонический путь) в
-  `~/.we/perm.yaml` (`permissions.json`, 0600);
+  `~/.we/permissions.yaml` (`permissions.json`, 0600);
 - `user` — для всех проектов пользователя (там же).
 
 Короткие директивы для типовой работы:
@@ -294,7 +300,7 @@ workspace); изменение аргументов требует нового 
 повышение привилегий) и managed policy продолжают действовать; для
 полного обхода используйте режим `all`/`full-access` с предупреждением.
 
-Проектный `.we/perm.yaml` (после доверия проекту) может только
+Проектный `.we/permissions.yaml` (после доверия проекту) может только
 сужать права: допустимы `deny`/`ask`, правила `allow` игнорируются.
 Managed policy имеет высший приоритет и перекрывает пользовательские и
 проектные правила и `full-access`; проектные `permission-mode` и
@@ -356,7 +362,7 @@ Shell-команды выполняются в санитизированном 
 ### Доверие к проекту
 
 Проектные ресурсы (`.we/`, `.we/config.yaml`, `.we/models.yaml`,
-`.we/perm.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
+`.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
 `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`) считаются
 недоверенными до решения пользователя и загружаются только после
 доверия. Это защищает от инструкций и правил из чужого репозитория.
@@ -658,7 +664,7 @@ Lua-расширения исполняются встроенным pure-Go `go
 (или `--sign-key ./signer.key`) добавляет detached `MANIFEST.sig`; при `--sign`
 ключ по умолчанию автоматически создаётся в `~/.we/keys/we-signing.key` при
 отсутствии, а пользователю сообщаются пути/отпечаток (zero-config), а `we ext install
-<pack>` печатает `review-hash`/подпись/perm до требования `--yes`;
+<pack>` печатает `review-hash`/подпись/permissions до требования `--yes`;
 доверенные `.pub`-ключи кладутся в `~/.we/trusted-keys` (или `--trusted-keys
 DIR`). Без доверенного ключа требуется явный `--yes`; подменённый файл или
 неверная подпись отклоняются. `--review-token sha256:<hash>` фиксирует
@@ -699,7 +705,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
   (`default-model`, `last-model`, `providers`, цены/энергия); `default-model`
   принимает `provider/model[:thinking]`, `last`, `default` или `auto`;
 - `~/.we/auth.yaml` (`auth.json`, 0600) — ключи/токены провайдеров и MCP;
-- `~/.we/perm.yaml` (`permissions.json`, 0600) — правила и гранты
+- `~/.we/permissions.yaml` (`permissions.json`, 0600) — правила и гранты
   прав (ключ — канонический путь workspace);
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP-серверы (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — хэши определений инструментов MCP для
@@ -709,7 +715,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/audit/audit.jsonl` (0600) — append-only журнал аудита
   нормализованных решений инструментов (digest аргументов/ресурса, режим,
   правило, подтвердивший, результат), запусков субагентов и изменений
-  безопасности (configuration/redaction/trust/perm); сырые аргументы и
+  безопасности (configuration/redaction/trust/permissions); сырые аргументы и
   секреты не хранятся; просмотр/экспорт — `we audit list|export`
   (`WE_AUDIT_DIR` переопределяет каталог);
 - `~/.we/trust.yaml` (`trust.json`) — решения доверия проектам;
@@ -729,7 +735,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
   `max-steps`, `max-tokens`, `max-duration`; также совместимый каталог
   `~/.agents/skills/`);
 - проектные файлы (загружаются только после `we trust allow`): `.we/config.yaml`,
-  `.we/models.yaml`, `.we/perm.yaml`, `.we/mcp.yaml`, `.we/ext/`,
+  `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
   проектные `permission-mode` и `redaction` могут только сужать
   пользовательские настройки.

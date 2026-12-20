@@ -1737,7 +1737,11 @@ func (s *session) handleApprovalInput(b byte, fd uintptr, out *os.File) {
 		return
 	}
 	if b == '\r' || b == '\n' {
-		s.handleApprovalKey('P')
+		if s.pendingApproval != nil && s.pendingApproval.req.Tool == "bash" {
+			s.handleApprovalKey('B')
+		} else {
+			s.handleApprovalKey('P')
+		}
 		return
 	}
 	if b < 32 || b == 127 {
@@ -1769,6 +1773,14 @@ func approvalDecisionFromRaw(raw string, req core.ApprovalRequest) core.Approval
 		return core.ApprovalDeny
 	}
 	dirCapable := core.DirectoryCapability(req.Tool) != ""
+	if req.Tool == "bash" {
+		switch raw[0] {
+		case 'b':
+			return core.ApprovalShellSession
+		case 'B':
+			return core.ApprovalShellProject
+		}
+	}
 	switch raw[0] {
 	case 'o', 'y':
 		return core.ApprovalOnce

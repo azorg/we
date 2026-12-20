@@ -54,7 +54,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
 | `config` | `init`, `show`, `validate`, `migrate`, `edit`, `get <key>`, `set <key> <value>`, `unset <key>`, `theme list|set|show`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера/`/settings` (ADR-0008/D-27) |
-| `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode`, `read-all`, `all` (`--scope project|user|session`, `--project PATH`, `--json`, `--resource`); директивы `read-all`/`all` раскрываются в правила с ресурсом `**`, `mode` принимает алиасы `read-all`/`all`; единый сервис с TUI `/perm` (ADR-0009/ADR-0015) |
+| `perm` | `help`, `list`, `allow`, `deny`, `revoke`, `reset`, `mode`, `read-all`, `all` (`--scope project|user|session`, `--project PATH`, `--json`, `--resource`); директивы `read-all`/`all` раскрываются в правила с ресурсом `**`, `mode` принимает алиасы `read-all`/`all`; единый сервис с TUI `/perm` (ADR-0009/ADR-0015) |
 | `models` | список/поиск моделей (`--json`); `energy <ref>` — просмотр/установка/очистка энергополей; `calibrate <ref>` — needle-benchmark и сохранение `energy-j-per-token` (`REQ-CFG-013/014`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
 | `auth` | `login`, `logout`, `check [--json]`, `status`, `print-api-key`, `print-bearer-token` |
@@ -112,9 +112,9 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   - TUI: `/perm` (тот же сервис: список/добавить/удалить/сброс,
     директивы `read-all`/`all`), `/mode [chat|ask|read-all|accept-edits|full-access|all]`,
     `/full-access`.
-- Хранение: `~/.we/perm.yaml` (JSON `permissions.json` — второй
+- Хранение: `~/.we/permissions.yaml` (JSON `permissions.json` — второй
   вариант; 0600/0700, проекты по каноническому пути workspace;
-  `once`/`session` не persist); проектный `.we/perm.yaml` (JSON
+  `once`/`session` не persist); проектный `.we/permissions.yaml` (JSON
   второй) только deny/ask; managed policy — высший приоритет.
 - Простой полный доступ: `--full-access`/`--yolo`/`--auto` (CLI) и
   `/full-access` (TUI) — одношаговое предоставление любых полномочий без
@@ -290,7 +290,7 @@ stdio (`command`,`args`,`env`,`cwd`)
 `.we-pack` (tar.gz/zip) с манифестом, файлами, `MANIFEST.sha256`
 (review-hash = SHA-256 от него), опциональной detached Ed25519-подписью
 `MANIFEST.sig` и доверенными ключами в `~/.we/trusted-keys/` (`D-48`);
-установка печатает review-hash/подпись/perm, требует `--yes` без
+установка печатает review-hash/подпись/permissions, требует `--yes` без
 доверенного ключа и не исполняет код; `api_version` проверяется; секреты
 запрещены в пакете; каталог/индекс/репозиторий — локальный индекс в 0.0.1
 (`D-48`), хостинг позже; экспорт = тот же формат.

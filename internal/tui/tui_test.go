@@ -1411,7 +1411,7 @@ func TestApprovalEnterKeyMatchesProject(t *testing.T) {
 		want core.ApprovalDecision
 	}{
 		{"read", core.ApprovalDirProject},
-		{"bash", core.ApprovalProject},
+		{"bash", core.ApprovalShellProject},
 	} {
 		ch := make(chan core.ApprovalDecision, 1)
 		s := &session{pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: tc.tool, Resource: "x"}, resp: ch}}
@@ -1422,9 +1422,20 @@ func TestApprovalEnterKeyMatchesProject(t *testing.T) {
 	}
 }
 
+func TestApprovalBashAllKeys(t *testing.T) {
+	for key, want := range map[byte]core.ApprovalDecision{'b': core.ApprovalShellSession, 'B': core.ApprovalShellProject} {
+		ch := make(chan core.ApprovalDecision, 1)
+		s := &session{pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "bash", Resource: "echo hi"}, resp: ch}}
+		s.handleApprovalInput(key, 0, nil)
+		if got := <-ch; got != want {
+			t.Errorf("bash key %q -> %q, want %q", key, got, want)
+		}
+	}
+}
+
 func TestApprovalBashPromptIsTwoLines(t *testing.T) {
 	lines := approvalPromptLines(core.ApprovalRequest{Tool: "bash", Resource: "git diff --stat"})
-	if len(lines) != 3 || lines[1] != "allow exact: o=once s=session p=project g=global | P/Enter=p" || lines[2] != "deny: d or Esc | ?=help" {
+	if len(lines) != 3 || lines[1] != "allow exact: o=once s=session p=project g=global | P=p" || lines[2] != "allow all bash: b=session B/Enter=project | deny: d/Esc ?=help" {
 		t.Errorf("bash approval prompt = %#v", lines)
 	}
 	for _, l := range lines {
