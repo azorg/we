@@ -469,8 +469,13 @@ pi/opencode/codewhale.
   вывод MUST быть приглушён менее контрастной раскраской темы
   (`intermediateText/Bg`; fallback `muted`), не теряя смысловые маркеры;
   смысл не зависит только от цвета, `NO_COLOR`/plain сохраняют читаемость
-  и границы; проверка — golden/PTY/tmux, `TestChatThreeGroupsWithBlankSeparators`,
-  `TestChatGroupsUseThemeMessageStyles`, `research/0006`, `D-66`.
+  и границы; промежуточный вывод MUST предшествовать итоговому ответу
+  (`Assistant:`): tool-компоненты/служебные блоки сбрасываются в
+  `Intermediate:` до фиксации ответа (в т.ч. при завершении executor);
+  проверка — golden/PTY/tmux, `TestChatThreeGroupsWithBlankSeparators`,
+  `TestChatGroupsUseThemeMessageStyles`,
+  `TestToolEntriesPrecedeAssistantAnswer`,
+  `TestFinishExecDrainsQueuedEventsInOrder`, `UI-035`, `research/0006`, `D-66`.
 - `REQ-TUI-024 (MUST)` **Символ `@` в чате — паритет с pi/opencode.**
   В чате TUI символ `@` MUST работать так же, как в pi 1.10.0 и opencode:
   на границе токена (в начале строки или после пробела/разделителя/

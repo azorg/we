@@ -1341,6 +1341,56 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("wetps"):
                 tmux.kill_session("wetps")
 
+    # UI-035 tool entries stay before the final assistant answer
+    def ui035():
+        mock = MockToolFinalLLM()
+        try:
+            order_agent = os.path.join(work, "agent_order")
+            os.makedirs(order_agent, exist_ok=True)
+            sessions_dir = os.path.join(work, "sessions_order")
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(order_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\n")
+            with open(os.path.join(order_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("weorder"):
+                tmux.kill_session("weorder")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(order_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("weorder", cmd, ws, 80, 24)
+            tmux.wait_text("weorder", "dir:", 8)
+            tmux.send("weorder", text="Hi")
+            tmux.send("weorder", key="Enter")
+            tmux.wait_text("weorder", "FINAL-AFTER-TOOLS", 10)
+            lines = tmux.capture("weorder")
+            text = "\n".join(lines)
+            markers = ["You:", "> Hi", "Intermediate:", "[tool] bash", "Assistant:", "FINAL-AFTER-TOOLS"]
+            idx = []
+            for marker in markers:
+                pos = text.find(marker)
+                check(pos >= 0, f"UI-035 transcript missing {marker!r}:\n{text}")
+                idx.append(pos)
+            check(idx == sorted(idx) and len(set(idx)) == len(idx),
+                  f"UI-035 markers out of order {list(zip(markers, idx))}:\n{text}")
+            reqs = mock.request_bodies()
+            check(len(reqs) == 2, f"UI-035 mock requests={len(reqs)}, want 2")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-035 row wider than 80")
+            save_artifact("UI-035", "weorder")
+            return "transcript order You -> Intermediate tool -> Assistant final"
+        finally:
+            mock.close()
+            if tmux.has_session("weorder"):
+                tmux.kill_session("weorder")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1374,6 +1424,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-032", ui032)
     record("UI-033", ui033)
     record("UI-034", ui034)
+    record("UI-035", ui035)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -1641,6 +1692,59 @@ class MockUsageLimitLLM:
     def count(self):
         with self.lock:
             return len(self.requests)
+
+    def request_bodies(self):
+        with self.lock:
+            return list(self.requests)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockToolFinalLLM:
+    """Anthropic JSON mock: one tool_use turn followed by a final text answer."""
+
+    def __init__(self):
+        self.requests = []
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                with outer.lock:
+                    outer.requests.append(body)
+                    count = len(outer.requests)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                if count == 1:
+                    payload = (
+                        '{"id":"msg_1","type":"message","role":"assistant","model":"m1",'
+                        '"content":[{"type":"tool_use","id":"tool_1","name":"bash",'
+                        '"input":{"command":"echo TOOL-OUT"}}],'
+                        '"stop_reason":"tool_use"}'
+                    )
+                else:
+                    payload = (
+                        '{"id":"msg_2","type":"message","role":"assistant","model":"m1",'
+                        '"content":[{"type":"text","text":"FINAL-AFTER-TOOLS"}],'
+                        '"stop_reason":"end_turn"}'
+                    )
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
 
     def request_bodies(self):
         with self.lock:

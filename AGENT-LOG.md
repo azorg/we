@@ -2614,3 +2614,22 @@
 - Проверки: targeted `go test ./internal/redact ./internal/core
   ./internal/tools ./internal/cmd ./internal/tui ./internal/session
   -count=1` PASS; `make check` PASS (см. отчёт сессии).
+
+## Сессия 2026-12-20: дефект 0026 — tool-вывод после итогового ответа (ИСПРАВЛЕН)
+
+- По сообщению Автора: в TUI служебный вывод (`[tool] ...`) появлялся после
+  ответа `Assistant:`; ожидаемый порядок — `You:` → `Intermediate:` (tools/
+  thinking/статусы) → `Assistant:`.
+- Первопричина: `EventTurnEnd` фиксировал `Assistant:`-ответ до сброса
+  `s.toolEntries` (он делался только в `finishExec`); плюс при готовности
+  `execDone` раньше буферизованных `execEvents` очередь событий инструмента
+  не вычитывалась. Исправление `fix(tui): keep tool entries before final answer`:
+  `flushToolEntries()` в `EventTurnEnd`/`EventUserMessage`, `drainExecEvents()`
+  в начале `finishExec`.
+- Регрессы: `TestToolEntriesPrecedeAssistantAnswer`,
+  `TestFinishExecDrainsQueuedEventsInOrder`, tmux `UI-035`; артефакты
+  `build/bugs/0026/test.log`, `build/tui-tmux/UI-035.txt`; протокол
+  `doc/ai/qa/0001.tui-pi-parity.md` (34/34 PASS), `TUI-CHECKS.tsv`,
+  `SKILL.md` (UI-001..035), `REQ-TUI-023`; дефект
+  `doc/ai/bugs/0026.tui-tool-output-after-answer.md` (P1, ИСПРАВЛЕН).
+- Проверки: `make tui-tmux-check` PASS (34/34), `make check` PASS.

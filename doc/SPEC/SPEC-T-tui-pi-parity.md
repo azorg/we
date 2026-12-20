@@ -722,10 +722,15 @@ unit-тесты реестра, golden/PTY/tmux `UI-004/006/022`,
 `/config keys`, статусы/ошибки, подтверждения) MUST отделяться пустой
 строкой от соседних блоков транскрипта, а статус создания/заголовок
 многострочного служебного блока — пустой строкой от его содержимого;
-проверка — golden/PTY/tmux, `TestChatThreeGroupsWithBlankSeparators`,
+промежуточный вывод MUST предшествовать итоговому ответу (`Assistant:`):
+tool-компоненты сбрасываются в `Intermediate:` до фиксации ответа и
+обработки `execDone`; проверка — golden/PTY/tmux,
+`TestChatThreeGroupsWithBlankSeparators`,
 `TestChatGroupsUseThemeMessageStyles`,
-`TestServiceMessagesSeparatedByBlankLines`, `UI-029`, `research/0006`,
-`D-66`.
+`TestServiceMessagesSeparatedByBlankLines`,
+`TestToolEntriesPrecedeAssistantAnswer`,
+`TestFinishExecDrainsQueuedEventsInOrder`, `UI-029`, `UI-035`,
+`research/0006`, `D-66`.
 `REQ-TUI-024 (MUST)` — `@` в чате работает как в pi/opencode: живое
 fuzzy-автодополнение путей на границе токена, меню/навигация/Tab/Esc,
 несколько `@`, прикрепление содержимого файла/изображения при отправке;

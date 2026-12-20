@@ -1473,6 +1473,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.streamThinking += ev.Delta
 	case core.EventTurnEnd:
 		s.clearRetryStatus()
+		s.flushToolEntries()
 		text := s.streamText
 		if strings.TrimSpace(text) == "" {
 			text = ev.Delta
@@ -1487,6 +1488,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 			s.streamCommitted = true
 		}
 	case core.EventUserMessage:
+		s.flushToolEntries()
 		if strings.TrimSpace(ev.Delta) != "" {
 			s.beginUserGroup(ev.Delta)
 		}
@@ -1517,7 +1519,21 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	}
 }
 
+func (s *session) drainExecEvents() {
+	for s.execEvents != nil {
+		select {
+		case ev := <-s.execEvents:
+			s.handleStreamEvent(ev)
+		default:
+			return
+		}
+	}
+}
+
 func (s *session) finishExec(ctx context.Context, out execOutcome) {
+	// All executor events are sent before execDone; drain any queued events
+	// first so tool entries and streamed text keep their chronological order.
+	s.drainExecEvents()
 	if out.err == nil {
 		if out.res.Usage.RequestBytes > 0 {
 			s.iterTXBytes = out.res.Usage.RequestBytes

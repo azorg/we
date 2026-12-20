@@ -32,3 +32,4 @@ UI-031	stream	Mock LLM streams a sustained delta burst; type TYPED into the edit
 UI-032	errors	Mock LLM returns HTTP 429 usage-limit for transient retries with auto-continue-at-usage-limit enabled	Retrying status is shown, the wait is bounded, and the same request resumes automatically without an error; layout <=80	we	auto
 UI-033	hotkeys	Start we tui in a workspace with AGENTS.md, capture inline trust prompt, then run /perm menu	Hotkey glyphs (y/n in trust prompt and r/w/b/1..4/d/Esc/? in menus) are highlighted with SGR colors from the active theme; plain text remains readable and rows <=80	we	auto
 UI-034	stream	Mock LLM streams a sustained output delta burst in we tui	Working status shows <N.N>tok/s (one decimal) after Working and before RXtok; layout <=80	we	auto
+UI-035	messages	Mock LLM calls bash tool then answers in we tui	Transcript order is You -> Intermediate tool entry -> Assistant final answer; no tool entry after final answer; layout <=80	we	auto

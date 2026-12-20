@@ -1295,3 +1295,14 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Проверки: `go test ./internal/redact ./internal/core ./internal/tools
   ./internal/cmd ./internal/tui ./internal/session -count=1` PASS;
   `build/bugs/0024/test.log`; `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0026 — tool-вывод после итогового ответа (ИСПРАВЛЕН)
+
+- `TUI`: `EventTurnEnd`/`EventUserMessage` сбрасывают накопленные
+  `toolEntries` в `Intermediate:` до фиксации `Assistant:`-ответа;
+  `finishExec` вычитывает очередь `execEvents` (`drainExecEvents`), чтобы
+  события инструмента не терялись при гонке с `execDone`.
+- Регрессы: `TestToolEntriesPrecedeAssistantAnswer`,
+  `TestFinishExecDrainsQueuedEventsInOrder`, tmux `UI-035`; `REQ-TUI-023`,
+  `SPEC-T` §2.1.3/§5.10 обновлены; протокол `0001` — 34/34 PASS.
+- Дефект `doc/ai/bugs/0026.tui-tool-output-after-answer.md` (P1, ИСПРАВЛЕН).
