@@ -844,21 +844,28 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.exited = true
 		return
 	}
-	if key == "tab" && s.wizard {
+	if key == "tab" && (s.wizard || s.setupActive()) {
 		if s.completeWizardInput() {
 			return
 		}
 	}
-	if key == "escape" && (s.wizard || s.energyWizard) {
+	if key == "escape" && (s.wizard || s.energyWizard || s.setupActive()) {
 		s.editBuffer = nil
 		s.cursor = 0
-		if s.wizard {
+		switch {
+		case s.wizard:
 			s.wizard = false
 			s.say("wizard cancelled")
-		} else {
+		case s.energyWizard:
 			s.energyWizard = false
 			s.say("energy cancelled")
+		default:
+			s.cancelSetup()
+			s.say("setup cancelled")
 		}
+		return
+	}
+	if s.setupWizardActive() && len(s.editBuffer) == 0 && s.captureSetupKey(key) {
 		return
 	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
@@ -1503,6 +1510,12 @@ func (s *session) completeLine(line string, cursor int) (string, int, bool) {
 	s.completionKey = ""
 	s.completionDismissed = false
 	s.completionIdx = 0
+	if s.wizard || s.setupActive() {
+		if s.completeWizardInput() {
+			return string(s.editBuffer), len(s.editBuffer), true
+		}
+		return line, cursor, false
+	}
 	items := s.computeCompletions()
 	if len(items) == 0 {
 		return line, cursor, false

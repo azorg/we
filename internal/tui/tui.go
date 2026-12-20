@@ -121,6 +121,11 @@ type session struct {
 	wizardTabMatches      []string
 	wizardTabIdx          int
 	wizardTabLast         string
+	setupAreaPrompt       bool
+	setupArea             string
+	setupSteps            []setupStep
+	setupStep             int
+	setupData             map[string]string
 	energyWizard          bool
 	energyMode            string
 	energyModelRef        string
@@ -419,6 +424,16 @@ func (s *session) sayHighlightedCommands(text string) {
 // frame so modal input modes are visibly distinct from the normal prompt.
 func (s *session) inputModeIndicator() (string, string) {
 	switch {
+	case s.setupAreaPrompt:
+		return "Setup area · Enter=ok, Esc=cancel, Tab=complete", s.theme.Prompt
+	case s.setupWizardActive():
+		step := s.setupSteps[s.setupStep]
+		label := fmt.Sprintf("Setup wizard %s %d/%d · %s · Enter=ok, Esc=cancel",
+			s.setupArea, s.setupStep+1, len(s.setupSteps), step.Key)
+		if len(step.Choices) > 0 {
+			label += ", Tab=complete"
+		}
+		return label, s.theme.Prompt
 	case s.wizard:
 		key := "question"
 		total := len(s.wizardSteps)
@@ -479,6 +494,10 @@ func (s *session) inputModeIndicator() (string, string) {
 func (s *session) inputPromptPrefix() string {
 	var prompt string
 	switch {
+	case s.setupAreaPrompt:
+		prompt = "Setup area (Tab=complete, Enter=select, Esc=cancel):"
+	case s.setupWizardActive():
+		prompt = s.setupStepPrompt(s.setupSteps[s.setupStep])
 	case s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps):
 		prompt = s.wizardSteps[s.wizardStep].prompt
 	case s.energyWizard && s.energyStep >= 0 && s.energyStep < len(s.energySteps):
@@ -975,7 +994,7 @@ func (s *session) answerTrust(line string) {
 
 func (s *session) submit(ctx context.Context, line string) {
 	line = strings.TrimSpace(line)
-	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil {
+	if line == "" && !s.wizard && !s.energyWizard && !s.setupActive() && s.trustMenu == nil {
 		return
 	}
 	line = s.expandPastes(line)
@@ -1009,6 +1028,12 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	if s.energyWizard {
 		if out := s.handleEnergyInput(line); out != "" {
+			s.say(out)
+		}
+		return
+	}
+	if s.setupActive() {
+		if out := s.handleSetupInput(line); out != "" {
 			s.say(out)
 		}
 		return
@@ -2883,7 +2908,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
 	prefix := ""
-	if (s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.wizard || s.energyWizard || s.setupActive() || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
@@ -2905,7 +2930,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.menu {
+	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.setupActive() || s.menu {
 		compItems = nil
 	}
 	fullLayout := cols >= 80 && rows >= 24

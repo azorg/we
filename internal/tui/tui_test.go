@@ -823,9 +823,10 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	if th, ok := LookupTheme("custom"); !ok || !strings.Contains(th.Header, "38;2;255;0;0") || th.Accent != "38;5;214" {
 		t.Errorf("custom theme = %+v ok=%v", th, ok)
 	}
-	// Settings menu and live changes.
+	// Settings areas and live changes.
 	input := strings.Join([]string{
-		"/setup", "3", "gost", "1", "accept-edits", "4", "6", "10", "hidden", "11", "fork", "0",
+		"/setup theme gost", "/setup mode accept-edits", "/setup redaction disable true",
+		"/setup scrollbar hidden", "/setup double-escape fork",
 		"/theme cyberpunk", "/reload", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -842,7 +843,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"Settings (type a number", "applied: mode=accept-edits", "theme: gost", "applied: scrollbar=hidden", "applied: double-escape-action=fork", "warning: redaction disabled", "reloaded:", "theme: cyberpunk"} {
+	for _, want := range []string{"applied: theme=gost", "applied: permission-mode=accept-edits", "applied: fullscreen-scrollbar=hidden", "applied: double-escape-action=fork", "warning: redaction disabled", "applied: redaction.disable=true", "reloaded:", "theme: cyberpunk"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("settings output missing %q:\n%s", want, text)
 		}
@@ -859,14 +860,15 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 func TestSetupCommandAndHiddenSettingsAlias(t *testing.T) {
 	s := &session{cfg: config.Default(), bindings: LoadKeybindings("")}
 	outSetup := s.handleCommand("/setup")
-	if !strings.Contains(outSetup, "Settings") {
-		t.Fatalf("/setup output = %q", outSetup)
+	if !strings.Contains(outSetup, "Setup areas") || !s.setupAreaPrompt {
+		t.Fatalf("/setup output = %q prompt=%v", outSetup, s.setupAreaPrompt)
 	}
-	s.menu = false
+	s.cancelSetup()
 	outAlias := s.handleCommand("/settings")
-	if !strings.Contains(outAlias, "Settings") {
-		t.Fatalf("/settings alias output = %q", outAlias)
+	if !strings.Contains(outAlias, "Setup areas") || !s.setupAreaPrompt {
+		t.Fatalf("/settings alias output = %q prompt=%v", outAlias, s.setupAreaPrompt)
 	}
+	s.cancelSetup()
 	if _, ok := s.lookupCommand("/settings"); !ok {
 		t.Fatalf("/settings hidden alias not resolvable")
 	}
@@ -1069,8 +1071,8 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 	svc, _ := perm.NewService(agentDir, ws)
 	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
 	input := strings.Join([]string{
-		"/setup", "7", "3", "ctrl+l, alt+x", "0",
-		"/setup", "8", "0",
+		"/setup keys tui.editor.cursorLeft ctrl+l, alt+x",
+		"/setup mouse false",
 		"/name test session", "/session", "/new", "/hotkeys",
 		"/thinking low", "/resume", "/quit",
 	}, "\n") + "\n"
@@ -1089,7 +1091,7 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"Keybindings (edit action -> keys)", "applied: tui.editor.cursorLeft", "mouse: disabled", "name: test session", "session:", "new session", "Active keybindings", "thinking: low", "sessions (use /resume <id>)"} {
+	for _, want := range []string{"applied: keybindings tui.editor.cursorLeft=ctrl+l, alt+x", "applied: mouse=false", "name: test session", "session:", "new session", "Active keybindings", "thinking: low", "sessions (use /resume <id>)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)
 		}

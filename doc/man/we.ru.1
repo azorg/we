@@ -251,6 +251,8 @@ we run --help
 \fB/help <команда>\fR и \fB/<команда> \-h\fR/\fB\-\-help\fR (без выполнения):
 .PP
 Models/setup: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/setup\fR, \fB/lang\fR, \fB/wizard\fR, \fB/energy\fR, \fB/theme\fR, \fB/hotkeys\fR.
+.PP
+\fB/setup [<area> [<param>] [<value>]]\fR настраивает параметры по областям: \fB/setup\fR без аргументов запрашивает область с TAB-дополнением и подсказками; \fB/setup <area>\fR запускает пошаговый мастер (Enter сохраняет текущее значение/значение по умолчанию, TAB дополняет, Esc отменяет); \fB/setup <area> <value>\fR и \fB/setup <area> <param> <value>\fR применяют значение сразу (например \fB/setup lang ru\fR, \fB/setup limits bash-timeout-ms 60000\fR); \fB/setup keys\fR настраивает все горячие клавиши в \fB~/.we/keybindings.yaml\fR (создаётся при первом вызове; символические имена или захват комбинации), \fB/setup keys --defaults\fR создаёт/сбрасывает файл умолчаниями без мастера.
 Permissions: \fB/perm\fR, \fB/mode\fR, \fB/full-access\fR.
 Privacy: \fB/redaction\fR, \fB/preview-request\fR.
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.

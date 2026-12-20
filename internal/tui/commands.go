@@ -127,7 +127,7 @@ func (s *session) hotkeysText() string {
 		kb = LoadKeybindings("")
 	}
 	var b strings.Builder
-	b.WriteString("Active keybindings (edit in /setup -> Keybindings or ~/.we/keybindings.yaml):")
+	b.WriteString("Active keybindings (edit in /setup keys or ~/.we/keybindings.yaml):")
 	for _, action := range keyActions {
 		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.keysText(action), keyActionDesc[action])
 	}
@@ -923,6 +923,12 @@ func wizardChoices(key string) []string {
 }
 
 func (s *session) currentInputChoices() []string {
+	if s.setupAreaPrompt {
+		return setupPromptChoices()
+	}
+	if s.setupWizardActive() {
+		return s.setupSteps[s.setupStep].Choices
+	}
 	if s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps) {
 		return wizardChoices(s.wizardSteps[s.wizardStep].key)
 	}
@@ -937,9 +943,6 @@ func (s *session) completeWizardInput() bool {
 		return false
 	}
 	cur := strings.TrimSpace(string(s.editBuffer))
-	if cur == "" {
-		return false
-	}
 	var matches []string
 	if cur == s.wizardTabLast && len(s.wizardTabMatches) > 0 {
 		matches = s.wizardTabMatches

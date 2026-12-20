@@ -1905,3 +1905,37 @@
   PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
 - Остаток: локальный `~/.we/config.yaml` Автора хранит явный
   `max-steps: 20`; для dogfood — `we config set max-steps 100`.
+
+## 2026-12-20 — `/setup` по областям, мастер и `/setup keys` (AI-ассистент)
+
+- Реализован интерактивный `/setup` по SPEC/`D-85`–`D-87`
+  (`doc/ai/plans/0064.plan-setup-area-wizard.md`): `/setup` запрашивает
+  область с `TAB`-автодополнением и подсказкой вариантов; `/setup
+  <area>` — пошаговый мастер в духе `/wizard` (`Enter` принимает
+  текущее/значение по умолчанию, `TAB` циклически дополняет варианты,
+  ошибки fail-closed без записи, `Esc`/`cancel` отменяет область);
+  `/setup <area> <value>` и `/setup <area> <param> <value>` применяют
+  значение сразу через `config.Service` с live-обновлением сессии.
+- Все области/параметры покрыты: `lang`, `mode`, `model`, `theme`,
+  `redaction`, `keys`, `mouse`, `provider`, `scrollbar`, `double-escape`,
+  `skills`, `scroll-lines`, `quiet-startup`, `tui-mode`, `log-level`,
+  `max-tokens`, `max-steps`, `session-dir`, `compaction`,
+  `subagent-max-depth`, `limits`, `strict-config`, `project-trust`,
+  `hide-thinking`; аргументные подсказки `/setup` в реестре команд и
+  `/help`.
+- `/setup keys` (алиас `keybindings`): при первом вызове создаёт
+  `~/.we/keybindings.yaml` с текущими/встроенными привязками, печатает
+  все действия с текущими клавишами/описаниями, мастер проходит по ВСЕМ
+  действиям; поддержан ввод символических имён через запятую (`Ctrl+L,
+  Alt+X`) и захват нажатой комбинации при пустом поле ввода; `default`,
+  `disable`/`-`; прямой ввод `/setup keys <action> <keys>` и
+  `/setup keys --defaults` (создать/перезаписать файл умолчаниями без
+  мастера). Горячие клавиши не дублируются в `config.yaml`.
+- Обновлены `internal/tui/setup.go` (новый), `setup_test.go` (новый),
+  `tui.go`, `editor.go`, `commands.go`, `layout.go`,
+  `command_registry.go`, `tui_test.go`, `command_registry_test.go`;
+  SPEC (`SPEC.md`, B/C/D/Q/T/V), `D-85`–`D-87`, план 0064, руководство
+  RU/EN, man-страницы RU/EN, `TRACE-MAP.tsv`/`TRACE.tsv`.
+- Проверки: `go test ./...` PASS, `make check` PASS, `make trace`,
+  `make glossary-check`, `make docs-i18n-check`, `make commands-check`,
+  `make man-check`, `make trace-check` — PASS.

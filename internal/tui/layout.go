@@ -22,7 +22,7 @@ type completionItem struct {
 }
 
 func (s *session) computeCompletions() []completionItem {
-	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.menu {
+	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.setupActive() || s.menu {
 		return nil
 	}
 	buf := string(s.editBuffer)

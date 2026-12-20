@@ -764,3 +764,17 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `max-steps: 20`; для dogfood — `we config set max-steps 100`.
 - Проверки: `go test -count=1 ./...`, `make check` (tmux 25/25, PTY,
   trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan) PASS.
+
+- `/setup` переработан в интерактивный интерфейс по областям (план
+  0064, `D-85`–`D-87`, `REQ-TUI-005`): запрос области с `TAB`-подсказками,
+  мастер области в духе `/wizard` (`Enter`=текущее/умолчание, `TAB`,
+  fail-closed, `Esc`/`cancel`), прямой ввод `/setup <area> <value>` и
+  `/setup <area> <param> <value>`; все области/параметры конфигурации
+  покрыты, аргументное автодополнение `/setup` в реестре команд.
+- `/setup keys` (алиас `keybindings`): первый вызов создаёт
+  `~/.we/keybindings.yaml`; мастер по всем действиям с просмотром
+  привязок/описаний, вводом символических имён через запятую или
+  захватом нажатой комбинации; `default`/`disable`, прямой ввод
+  `/setup keys <action> <keys|default|disable>`,
+  `/setup keys --defaults` без мастера; горячие клавиши не хранятся в
+  `config.yaml`. Тесты `internal/tui/setup_test.go`; `make check` PASS.
