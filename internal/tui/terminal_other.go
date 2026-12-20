@@ -26,4 +26,13 @@ func readInputByte(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte, b
 
 func notifyResize() (<-chan os.Signal, func()) { return cliui.NotifyResize() }
 
+// notifyTerminate is a no-op on platforms without POSIX signals.
+func notifyTerminate() (<-chan os.Signal, func()) {
+	ch := make(chan os.Signal, 1)
+	return ch, func() {}
+}
+
+// suspendProcess is a no-op on platforms without POSIX job control.
+func suspendProcess() {}
+
 // EOF: "terminal_other.go"

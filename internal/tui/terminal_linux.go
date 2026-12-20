@@ -7,6 +7,8 @@ package tui
 import (
 	"bufio"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/azorg/we/internal/cliui"
@@ -28,5 +30,17 @@ func notifyResize() (<-chan os.Signal, func()) { return cliui.NotifyResize() }
 
 // termSize returns terminal width/height with safe defaults.
 func termSize(f *os.File) (int, int) { return cliui.TermSize(f) }
+
+// notifyTerminate delivers SIGTERM/SIGHUP so the TUI restores the terminal.
+func notifyTerminate() (<-chan os.Signal, func()) {
+	ch := make(chan os.Signal, 1)
+	signal.Notify(ch, syscall.SIGTERM, syscall.SIGHUP)
+	return ch, func() { signal.Stop(ch) }
+}
+
+// suspendProcess stops the current process until it is continued (SIGCONT).
+func suspendProcess() {
+	_ = syscall.Kill(os.Getpid(), syscall.SIGTSTP)
+}
 
 // EOF: "terminal_linux.go"

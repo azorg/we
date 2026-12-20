@@ -1,0 +1,108 @@
+// File: "lifecycle.go"
+
+package tui
+
+import (
+	"bufio"
+	"strings"
+	"time"
+)
+
+// queryTerminalCapabilities sends the combined Kitty/palette query and waits
+// briefly for replies; late responses are applied by handleRawEscape.
+func (s *session) queryTerminalCapabilities() {
+	if s.rawIn == nil || s.rawOut == nil || s.rawReader == nil {
+		return
+	}
+	_, _ = s.rawOut.WriteString(TerminalCapabilitiesQuery())
+	deadline := time.Now().Add(80 * time.Millisecond)
+	var buf strings.Builder
+	for time.Now().Before(deadline) {
+		b, ok, err := readInputByte(s.rawReader, s.rawIn.Fd(), 20*time.Millisecond)
+		if err != nil || !ok {
+			continue
+		}
+		buf.WriteByte(b)
+		if buf.Len() > 8192 {
+			break
+		}
+		data := buf.String()
+		if strings.Contains(data, "\x1b[?") && strings.HasSuffix(data, "c") {
+			break
+		}
+	}
+	pal, kitty := ParseTerminalCapabilities(buf.String())
+	s.kittyKeys = kitty
+	s.terminalPalette = pal
+	_, _ = s.rawOut.WriteString(KeyProtocolEnable(kitty))
+	if strings.TrimSpace(s.themeName) == "auto" || strings.TrimSpace(s.themeName) == "automatic" {
+		resolved := ResolveAutomaticTheme(s.themeName, pal)
+		if th, ok := s.lookupTheme(resolved); ok {
+			s.themeName = resolved
+			s.theme = th
+		}
+	}
+	if strings.TrimSpace(s.themeName) == "auto" || strings.TrimSpace(s.themeName) == "automatic" {
+		// Fallback if theme lookup failed.
+		s.themeName = ResolveAutomaticTheme(s.themeName, pal)
+	}
+}
+
+func (s *session) applyLatePaletteResponses(data string) {
+	if strings.TrimSpace(data) == "" {
+		return
+	}
+	pal, kitty := ParseTerminalCapabilities(data)
+	if kitty {
+		s.kittyKeys = true
+	}
+	if pal.Detected {
+		s.terminalPalette = pal
+		if strings.TrimSpace(s.themeName) == "auto" || strings.TrimSpace(s.themeName) == "automatic" {
+			resolved := ResolveAutomaticTheme(s.themeName, pal)
+			if th, ok := s.lookupTheme(resolved); ok {
+				s.themeName = resolved
+				s.theme = th
+				s.lastFrame = nil
+			}
+		}
+	}
+}
+
+// suspendTerminal restores the terminal, stops the process with SIGTSTP and
+// re-enters the TUI modes on resume, redrawing a fresh frame.
+func (s *session) suspendTerminal() {
+	if s.rawIn == nil || s.rawOut == nil {
+		return
+	}
+	_, _ = s.rawOut.WriteString(KeyProtocolDisable(s.kittyKeys))
+	if s.rawMode {
+		_, _ = s.rawOut.WriteString("\x1b[?2004l")
+		if s.mouse {
+			_, _ = s.rawOut.WriteString("\x1b[?1006l\x1b[?1000l")
+		}
+		_, _ = s.rawOut.WriteString("\x1b[?25h\x1b[?1049l")
+	}
+	if s.restoreTerminal != nil {
+		s.restoreTerminal()
+	}
+	suspendProcess()
+	restore, err := makeRaw(s.rawIn)
+	if err == nil {
+		s.restoreTerminal = restore
+	}
+	s.rawReader = bufio.NewReader(s.rawIn)
+	if s.rawMode {
+		_, _ = s.rawOut.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+		if s.mouse {
+			_, _ = s.rawOut.WriteString("\x1b[?1000h\x1b[?1006h")
+		}
+	}
+	_, _ = s.rawOut.WriteString(KeyProtocolEnable(s.kittyKeys))
+	s.lastFrame = nil
+	if s.rawOut != nil {
+		s.renderRaw(s.rawOut, s.editBuffer)
+	}
+}
+
+// EOF: "lifecycle.go"
