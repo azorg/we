@@ -6,14 +6,51 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/mcp"
 )
+
+type mcpHashState struct {
+	Hashes map[string]string `yaml:"hashes,omitempty" json:"hashes,omitempty"`
+}
+
+func mcpHashesPath(dir string) string {
+	if strings.TrimSpace(dir) == "" {
+		dir = config.DefaultDir()
+	}
+	return filepath.Join(dir, "mcp-hashes.yaml")
+}
+
+func loadMCPHashes(dir string) (map[string]string, error) {
+	path := mcpHashesPath(dir)
+	var st mcpHashState
+	if err := yconf.Read(&st, path); err != nil {
+		if os.IsNotExist(err) {
+			return map[string]string{}, nil
+		}
+		return nil, err
+	}
+	if st.Hashes == nil {
+		st.Hashes = map[string]string{}
+	}
+	return st.Hashes, nil
+}
+
+func saveMCPHashes(dir string, hashes map[string]string) error {
+	path := mcpHashesPath(dir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return yconf.Write(mcpHashState{Hashes: hashes}, path)
+}
 
 // effectiveMCPForTools loads user MCP config and includes the project overlay
 // only when the workspace has an explicit trusted decision.
@@ -157,6 +194,12 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 	used := map[string]bool{}
 	registered := map[string]bool{}
 	var deferred []mcpToolEntry
+	hashes, hashErr := loadMCPHashes(config.DefaultDir())
+	if hashErr != nil {
+		warnings = append(warnings, fmt.Sprintf("mcp tool hash state: %v", hashErr))
+		hashes = map[string]string{}
+	}
+	hashesChanged := false
 	for _, name := range cfg.Names() {
 		srv := cfg.Servers[name]
 		if !srv.IsEnabled() {
@@ -193,6 +236,15 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 		if err != nil {
 			warnings = append(warnings, fmt.Sprintf("mcp server %q: tools/list: %v", name, err))
 			continue
+		}
+		toolHash := mcp.ToolsHash(mcpTools)
+		if prev, ok := hashes[name]; ok && prev != "" && prev != toolHash {
+			warnings = append(warnings, fmt.Sprintf("mcp server %q: tool definitions changed since last run (rug-pull check failed; remove %s from mcp-hashes.yaml to re-approve)", name, name))
+			continue
+		}
+		if hashes[name] != toolHash {
+			hashes[name] = toolHash
+			hashesChanged = true
 		}
 		for _, mt := range mcpTools {
 			if strings.TrimSpace(mt.Name) == "" {
@@ -274,6 +326,11 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 					return tools.Result{Output: strings.Join(lines, "\n")}, nil
 				},
 			})
+		}
+	}
+	if hashesChanged {
+		if err := saveMCPHashes(config.DefaultDir(), hashes); err != nil {
+			warnings = append(warnings, fmt.Sprintf("mcp tool hash state: %v", err))
 		}
 	}
 	return cleanup, warnings, nil

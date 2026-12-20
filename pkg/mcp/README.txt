@@ -13,6 +13,10 @@ func ProjectPath(workspace string) string
 func Save(path string, cfg Config) error
     Save writes cfg to path atomically (YAML default; JSON if path ends .json).
 
+func ToolsHash(tools []Tool) string
+    ToolsHash returns a stable SHA-256 hex digest of tool definitions (name,
+    description, input schema), used for MCP rug-pull detection.
+
 func Validate(name string, s Server) error
     Validate checks a server entry.
 

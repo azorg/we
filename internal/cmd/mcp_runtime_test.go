@@ -191,4 +191,67 @@ func TestRegisterMCPDeferredToolSearch(t *testing.T) {
 	}
 }
 
+func TestRegisterMCPRugPullHash(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 unavailable")
+	}
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	script := writeMockMCPServer(t, agentDir, "rug")
+	if err := mcp.Save(mcp.GlobalPath(agentDir), mcp.Config{Servers: map[string]mcp.Server{
+		"mock": {Command: "python3", Args: []string{script, "rug"}},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	reg := tools.NewRegistry()
+	cleanup, warnings, err := registerMCPTools(reg, ws)
+	if err != nil {
+		t.Fatalf("first register: %v warnings=%v", err, warnings)
+	}
+	cleanup()
+	if _, ok := reg.Get("mcp__mock__echo"); !ok {
+		t.Fatalf("initial tool missing: %v", reg.SortedNames())
+	}
+	if _, err := os.Stat(mcpHashesPath(agentDir)); err != nil {
+		t.Fatalf("hash state not written: %v", err)
+	}
+	// Change the advertised tool description; the next run must fail closed.
+	data, _ := os.ReadFile(script)
+	if err := os.WriteFile(script, []byte(strings.Replace(string(data), "echo tool", "changed tool", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg2 := tools.NewRegistry()
+	cleanup2, warnings2, err := registerMCPTools(reg2, ws)
+	if err != nil {
+		t.Fatalf("second register: %v", err)
+	}
+	defer cleanup2()
+	if _, ok := reg2.Get("mcp__mock__echo"); ok {
+		t.Errorf("changed tool was registered despite rug-pull check: %v", reg2.SortedNames())
+	}
+	found := false
+	for _, w := range warnings2 {
+		if strings.Contains(w, "rug-pull") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("rug-pull warning missing: %v", warnings2)
+	}
+	// Removing the stored hash allows explicit re-approval.
+	if err := os.Remove(mcpHashesPath(agentDir)); err != nil {
+		t.Fatal(err)
+	}
+	reg3 := tools.NewRegistry()
+	cleanup3, warnings3, err := registerMCPTools(reg3, ws)
+	if err != nil {
+		t.Fatalf("re-approve register: %v", err)
+	}
+	defer cleanup3()
+	if _, ok := reg3.Get("mcp__mock__echo"); !ok {
+		t.Errorf("re-approved tool missing: %v warnings=%v", reg3.SortedNames(), warnings3)
+	}
+}
+
 // EOF: "mcp_runtime_test.go"

@@ -11,6 +11,7 @@ import "github.com/azorg/we/pkg/mcp"
 - [func GlobalPath](#GlobalPath)
 - [func ProjectPath](#ProjectPath)
 - [func Save](#Save)
+- [func ToolsHash](#ToolsHash)
 - [func Validate](#Validate)
 - [type CallResult](#CallResult)
   - [func (CallResult) Text](#CallResult.Text)
@@ -69,6 +70,16 @@ Save writes cfg to path atomically (YAML default; JSON if path ends .json).
 
 ```go
 func Save(path string, cfg Config) error
+```
+
+<a name="ToolsHash"></a>
+## func [ToolsHash](<hash.go#L14-L32>)
+
+ToolsHash returns a stable SHA-256 hex digest of tool definitions
+(name, description, input schema), used for MCP rug-pull detection.
+
+```go
+func ToolsHash(tools []Tool) string
 ```
 
 <a name="Validate"></a>

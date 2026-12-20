@@ -306,6 +306,8 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/permissions.yaml` (`permissions.json`, 0600) — правила и гранты
   прав (ключ — канонический путь workspace);
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP-серверы (stdio/HTTP/OAuth);
+- `~/.we/mcp-hashes.yaml` — хэши определений инструментов MCP для
+  rug-pull проверки (удалите запись сервера для повторного одобрения);
 - `~/.we/trust.yaml` (`trust.json`) — решения доверия проектам;
 - `~/.we/keybindings.yaml` (`keybindings.json`) — горячие клавиши TUI;
 - `~/.we/extensions.yaml` (`extensions.json`) — флаги включения

@@ -293,6 +293,8 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 - `~/.we/permissions.yaml` (`permissions.json`, 0600) — permission rules
   and grants (keyed by canonical workspace path);
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
+- `~/.we/mcp-hashes.yaml` — MCP tool-definition hashes for rug-pull checks
+  (remove a server entry to re-approve changed tools);
 - `~/.we/trust.yaml` (`trust.json`) — project trust decisions;
 - `~/.we/keybindings.yaml` (`keybindings.json`) — TUI hotkeys;
 - `~/.we/extensions.yaml` (`extensions.json`) — extension enabled flags;
