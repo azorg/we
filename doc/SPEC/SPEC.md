@@ -1186,6 +1186,34 @@ pi/opencode/codewhale.
   `WE_OFFLINE` MUST по-прежнему блокировать не-loopback цели до прокси.
   Проверка: `TestConfigResolveProxyPriority`, mock HTTP- и SOCKS5-прокси
   (авторизация/анонимно/ошибки), `AC-CFG-10`.
+- `REQ-LLM-016 (MUST)` **Текстовые tool-call конверты не завершают ход
+  молча.** Если ответ модели не содержит структурированных `tool_use`
+  блоков, но весь его текст (без учёта ведущих/замыкающих пробелов)
+  представляет собой распознаваемый текстовый конверт вызова
+  инструментов `<tool_calls><tool_invoke name="..."><parameter
+  name="...">...</parameter></tool_invoke></tool_calls>`, ядро MUST NOT
+  принимать этот текст за финальный ответ и завершать ход: валидные
+  вызовы MUST нормализоваться в структурированные `tool_use` блоки
+  с уникальными `id`, JSON-аргументами (значения параметров с XML-
+  сущностями `&lt;`/`&gt;`/`&amp;`/`&quot;`/`&apos;`, типы по JSON
+  Schema инструмента) и проходить обычные permission/approval,
+  redaction и лимиты; сырой конверт MUST NOT попадать в историю как
+  финальный текст (в `EventTurnEnd.Delta` для такого хода пусто), а
+  TUI MUST NOT сохранять уже стримленный текст конверта как ответ.
+  Если конверт распознан, но неполон/некорректен/неподдерживается
+  (нет закрывающего тега, нет `name`, дубли параметров, неизвестный
+  корневой тег, превышение лимитов размера/числа вызовов/параметров),
+  ядро MUST вернуть явную ошибку (`error: core: model returned textual
+  tool-call markup ...; not executed: ...`) без исполнения вызовов,
+  сохраняя usage и частичную историю. Текст, где такие теги являются
+  обычным примером/фрагментом (не весь ответ — конверт), MUST
+  обрабатываться как обычный финальный ответ. Проверка:
+  `TestParseTextualToolCallEnvelope`,
+  `TestParseTextualToolCallEnvelopeBoundaries`,
+  `TestCoerceTextualParameter`, `TestRunRecoversTextualToolCalls`,
+  `TestRunMalformedTextualToolCallIsExplicitError`,
+  `TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, `UI-046`,
+  `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`.
 
 ### 4.6. Сессии и контекст
 

@@ -498,19 +498,31 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			continue
 		}
 		truncations = 0
-		a.messages = append(a.messages, maskedAssistant)
 		text := a.re.Unmask(resp.Text())
 		if continuingText {
 			text = truncatedText.String() + text
 			truncatedText.Reset()
 			continuingText = false
 		}
+		assistantMessage := maskedAssistant
+		if len(toolUses) == 0 {
+			recovered, detected, recoverErr := a.parseRecoveredTextualToolCalls(text)
+			if detected {
+				if recoverErr != nil {
+					return a.result("", usage), fmt.Errorf("core: model returned textual tool-call markup instead of structured tool_use; not executed: %w", recoverErr)
+				}
+				toolUses = recovered
+				assistantMessage = a.assistantMessageWithTextualToolCalls(resp.Content, recovered)
+				text = ""
+			}
+		}
+		a.messages = append(a.messages, assistantMessage)
 		emit(Event{Type: EventTurnEnd, Delta: text})
 		if len(toolUses) == 0 {
 			if strings.TrimSpace(text) == "" {
 				return a.result("", usage), fmt.Errorf("core: model returned no text content")
 			}
-			decision, err := a.finishTurn(ctx, maskedAssistant, nil, usage)
+			decision, err := a.finishTurn(ctx, assistantMessage, nil, usage)
 			if err != nil {
 				return a.result("", usage), err
 			}
@@ -528,7 +540,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		results := a.executeToolBatch(ctx, toolUses, emit)
 		a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
-		decision, err := a.finishTurn(ctx, maskedAssistant, results, usage)
+		decision, err := a.finishTurn(ctx, assistantMessage, results, usage)
 		if err != nil {
 			return a.result("", usage), err
 		}

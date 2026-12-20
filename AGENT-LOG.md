@@ -3383,3 +3383,33 @@
   pending-зоны); дополнительно проверены `Alt+Up` dequeue и `Esc`
   abort+dequeue (`build/bugs/0040/probe-altup-after.log`) — курсор в
   редакторе во всех состояниях.
+## Сессия 2026-12-21: текстовые tool-call конверты и запрет «тихой остановки» (WE-0076)
+
+- По указанию Автора: «нужна доработка ядра. "Тихая остановка" - плохой
+  путь» (разбор сессий `20261220-183929-13f435cf2d3d` и
+  `20261220-184831-f3d6e4dfa28a`: модель вернула
+  `<tool_calls><tool_invoke ...>` текстом, ядро приняло это за финальный
+  ответ и завершило ход; вторая сессия была жива и выполняла субагента).
+- SPEC/решение: `REQ-LLM-016`, `D-106`, `SPEC-T` §5.7, `SPEC-F`
+  (`REQ-SEC-038`), `TRACE-MAP.tsv`/`TRACE.tsv` (191 строка), план `0074`,
+  bug `0041`, `TUI-CHECKS.tsv` (`UI-046`), SKILL `we-tui-testing`,
+  протокол `0001.tui-pi-parity.md`, руководства RU/EN.
+- Код: `internal/core/text_tool_calls.go` — узкий парсер
+  `<tool_calls>`/`<tool_invoke name="...">`/`<parameter name="...">`
+  (XML-сущности, лимиты 1 MiB/64/128, типы по JSON Schema, `tool_use` с
+  id `call_text_<n>_<i>`); `internal/core/agent.go` — восстановление до
+  `EventTurnEnd`/исполнения, malformed → явная ошибка
+  `error: core: model returned textual tool-call markup ...; not executed:
+  ...` без исполнения; `internal/tui/tui.go` — `EventTurnEnd` использует
+  `Delta` (пустой очищает стримленный конверт и не коммитит его).
+- Тесты: `TestParseTextualToolCallEnvelope`,
+  `TestParseTextualToolCallEnvelopeBoundaries`,
+  `TestCoerceTextualParameter`, `TestRunRecoversTextualToolCalls`,
+  `TestRunMalformedTextualToolCallIsExplicitError`,
+  `TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, tmux `UI-046`
+  (mock SSE с конвертом, затем финальный ответ; `write` исполнен, сырые
+  теги не попали в транскрипт).
+- Проверки: `go test ./internal/core ./internal/tui -count=1` PASS;
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` —
+  45/45 PASS; `AI_RND=/home/user/work/ai-rnd make check` PASS;
+  `make trace-check` PASS. Пуш не выполнялся (`D-07`).

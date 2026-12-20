@@ -2498,6 +2498,57 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             mock.close()
         return "max-tokens: text continues without error, truncated tool_use not executed and re-issued, budget 8 bounded error"
 
+    # UI-046 textual <tool_calls> envelope is recovered into a real tool call
+    def ui046():
+        mock = MockTextualToolCallLLM()
+        session = "we046"
+        agent_dir = os.path.join(work, "agent_textual")
+        os.makedirs(agent_dir, exist_ok=True)
+        with open(os.path.join(agent_dir, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\n")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: openai-completions\n"
+                f"    base-url: http://127.0.0.1:{mock.port}/v1\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        try:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="recover textual tool call")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("RECOVERED-OK" in l for l in ls) and any("[tool] write" in l for l in ls),
+                10,
+                "recovered textual tool call",
+            )
+            text = "\n".join(lines)
+            for leaked in ("<tool_calls", "<tool_invoke", "<parameter"):
+                check(leaked not in text, f"UI-046 raw textual tool envelope leaked into transcript ({leaked}):\n{text}")
+            check("[tool] write" in text, f"UI-046 recovered write tool entry missing:\n{text}")
+            check("RECOVERED-OK" in text, f"UI-046 final answer after recovery missing:\n{text}")
+            out_file = os.path.join(ws, "recovered.txt")
+            with open(out_file, encoding="utf-8") as f:
+                content = f.read()
+            check(content == "recovered-by-textual-toolcall",
+                  f"UI-046 recovered file content = {content!r}")
+            check(mock.requests >= 2, f"UI-046 provider requests={mock.requests}, want >=2")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-046 row wider than 80")
+            save_artifact("UI-046", session)
+            return "textual tool_call recovered, executed, raw envelope not committed"
+        finally:
+            if tmux.has_session("we046"):
+                tmux.kill_session("we046")
+            mock.close()
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -2542,6 +2593,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-043", ui043)
     record("UI-044", ui044)
     record("UI-045", ui045)
+    record("UI-046", ui046)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -2945,6 +2997,71 @@ class MockMaxTokensRecoveryLLM:
     def request_bodies(self):
         with self.lock:
             return list(self.requests)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockTextualToolCallLLM:
+    """OpenAI-compatible SSE mock: textual <tool_calls> envelope, then final answer."""
+
+    def __init__(self):
+        self.requests = 0
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                if n:
+                    self.rfile.read(n)
+                with outer.lock:
+                    outer.requests += 1
+                    num = outer.requests
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                if num == 1:
+                    envelope = (
+                        "\n\n<tool_calls>\n"
+                        '<tool_invoke name="write">\n'
+                        '<parameter name="path">recovered.txt</parameter>\n'
+                        '<parameter name="content">recovered-by-textual-toolcall</parameter>\n'
+                        "</tool_invoke>\n"
+                        "</tool_calls>\n"
+                    )
+                    mid = len(envelope) // 2
+                    chunks = [envelope[:mid], envelope[mid:]]
+                else:
+                    chunks = ["RECOVERED-OK"]
+                try:
+                    for i, chunk in enumerate(chunks):
+                        payload = {
+                            "id": "c%d" % (i + 1),
+                            "model": "m1",
+                            "choices": [{"delta": {"content": chunk}}],
+                        }
+                        self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
+                    self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n')
+                    self.wfile.write(b"data: [DONE]\n\n")
+                    self.wfile.flush()
+                except OSError:
+                    pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port_value = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    @property
+    def port(self):
+        return self.port_value
 
     def close(self):
         self.server.shutdown()

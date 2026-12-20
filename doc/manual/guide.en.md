@@ -686,7 +686,12 @@ it is `sess:`/`ctx:`/`RXtok:`/`TXtok:`, optional `TX:`/`RX:` for traffic,
 `cost:` with a tariff, then `mode:`/`think:`/`rules:`. The compact footer is
 one line: while working `Working`/`Retrying` + `tok/s` + `RXtok:`/`TXtok:`
 (no `model:`/`cost:`), in input mode shortened `dir:`/`model:` plus extra
-fields as width allows. For an explicitly configured model with `thinking: false` in
+fields as width allows.
+If the model returns a tool call as text in a `<tool_calls>...</tool_calls>`
+envelope instead of a structured `tool_use`, core recovers those calls and
+runs them through the normal permission/limit checks; a malformed or
+incomplete envelope produces an explicit `error:` without executing
+anything instead of silently ending the turn. For an explicitly configured model with `thinking: false` in
 `models.yaml`, the requested level is clamped to `off` and no thinking payload
 is sent (`thinking: true` enables it). `/model` opens the interactive
 active-session model picker (shared `pkg/menu` selection: `TAB`/`Shift+Tab`

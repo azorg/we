@@ -1251,10 +1251,9 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	case core.EventTurnEnd:
 		s.clearRetryStatus()
 		s.flushToolEntries()
-		text := s.streamText
-		if strings.TrimSpace(text) == "" {
-			text = ev.Delta
-		}
+		// EventTurnEnd.Delta is authoritative: an empty delta deliberately
+		// suppresses streamed text that the core normalized into tool calls.
+		text := ev.Delta
 		s.streamText = ""
 		s.streamThinking = ""
 		if strings.TrimSpace(text) != "" {

@@ -1504,3 +1504,27 @@ default `max-tokens` поднят 8192→32768 (согласовано с мас
 реализация — `internal/tui/footer.go` (`fullFooterLines`,
 `footerSegmentsWidth`), тест
 `TestBusyFooterShowsCostAfterModelOnlyWhenItFits`, tmux `UI-040`.
+
+
+`D-106` ПРИНЯТО 2026-12-21 (указание Автора: «Я думаю нужна доработка
+ядра. "Тихая остановка" - плохой путь» после разбора сессии
+`20261220-183929-13f435cf2d3d`: модель вернула tool-call в тексте
+`<tool_calls><tool_invoke name="..."><parameter ...>` вместо
+структурированного `tool_use`, ядро приняло это за финальный ответ и
+молча завершило ход). Ядро MUST NOT считать весь текст такого
+распознаваемого конверта финальным ответом: валидные вызовы
+нормализуются в структурированные `tool_use` (XML-сущности, типы по JSON
+Schema, уникальные id), проходят обычные права/approval/redaction/лимиты
+и продолжают цикл; некорректный/неполный/неподдерживаемый конверт даёт
+явную ошибку `core: model returned textual tool-call markup ...; not
+executed: ...` без исполнения, с сохранением usage/частичной истории.
+Обычный текст с упоминанием тегов (не весь ответ — конверт) остаётся
+финальным ответом. TUI использует `EventTurnEnd.Delta` как источник
+истины: пустой Delta снимает стримленный конверт и не коммитит его в
+транскрипт. Решение: `REQ-LLM-016`, `REQ-SEC-038`, `SPEC-T` §5.7,
+`TRACE*.tsv`, `TUI-CHECKS.tsv` (`UI-046`), план `0074`, bug `0041`;
+реализация — `internal/core/text_tool_calls.go`, `internal/core/agent.go`,
+`internal/tui/tui.go`; тесты `TestParseTextualToolCallEnvelope*`,
+`TestCoerceTextualParameter`, `TestRunRecoversTextualToolCalls`,
+`TestRunMalformedTextualToolCallIsExplicitError`,
+`TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, tmux `UI-046`.

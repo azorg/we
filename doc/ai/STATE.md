@@ -1819,3 +1819,30 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `(0,20)`). Регресс `TestCursorRowWithPendingZoneAndWidgetAbove`; документ
   `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, артефакты
   `build/bugs/0040/repro-{before,after}.log`; `go test ./...` PASS.
+## Сессия 2026-12-21: текстовые tool-call конверты и запрет «тихой остановки» (WE-0076)
+
+- По указанию Автора доработано ядро: ответ модели без структурированных
+  `tool_use`, весь текст которого — распознаваемый конверт
+  `<tool_calls><tool_invoke name="..."><parameter name="...">`, больше не
+  становится молча финальным ответом.
+- Валидные вызовы нормализуются в структурированные `tool_use`
+  (`internal/core/text_tool_calls.go`, XML-сущности, типы по JSON Schema,
+  лимиты 1 MiB/64/128, уникальные id) и исполняются через обычные
+  права/approval/redaction/лимиты; некорректный/неполный/неподдерживаемый
+  конверт даёт явную ошибку `error: core: model returned textual tool-call
+  markup ...; not executed: ...` без исполнения с сохранением
+  usage/частичной истории. Обычный текст с тегами (не весь ответ —
+  конверт) остаётся финальным ответом.
+- TUI `EventTurnEnd` использует `ev.Delta` как источник истины: пустой
+  Delta снимает стримленный конверт и не коммитит его в транскрипт.
+- SPEC/учёт: `REQ-LLM-016`, `D-106`, `SPEC-T` §5.7, `SPEC-F`
+  (`REQ-SEC-038`), `TRACE*.tsv` (191 строка: 184 PASS/7 PROC),
+  `TUI-CHECKS.tsv` (`UI-046`), SKILL, протокол `0001.tui-pi-parity.md`
+  (45/45), план `0074`, bug `0041`, руководства RU/EN, `plans/README.md`.
+- Проверки: `go test ./internal/core ./internal/tui -count=1`,
+  `go test ./... -count=1`, tmux 45/45 PASS (`UI-046`),
+  `AI_RND=/home/user/work/ai-rnd make check` PASS, `make trace-check` PASS.
+  Пуш не выполнялся (`D-07`).
+- Остаток: иные форматы текстовых конвертов (кроме `<tool_calls>`/
+  `<tool_invoke>`) дают явную ошибку; восстановление только когда весь
+  ответ — конверт.
