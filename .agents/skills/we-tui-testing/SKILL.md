@@ -43,7 +43,7 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
    (правый столбец `│`/`┃`). Различия командного набора допустимы только
    документированные; визуальный лейаут и взаимодействие — нет.
 5. **Артефакты.** `build/tui-tmux/report.json` + захваты `*.txt`/`*.ansi`;
-   для этапа/релиза — протокол `doc/ai/qa/tui-pi-parity.md` с ревизией,
+   для этапа/релиза — протокол `doc/ai/qa/0001.tui-pi-parity.md` с ревизией,
    командами, результатами и остатками. PASS без артефакта запрещён.
 6. **Запись.** `AGENT-LOG.md`, план/баг, при изменении требований —
    SPEC/решение (`D-*`), затем `make check`.
@@ -186,6 +186,6 @@ go test ./internal/tui -run TestGoldenFrames
 ```
 
 Артефакты: `build/tui-tmux/` (в git не входит), протоколы: `doc/ai/qa/`
-(`tui-pi-parity.md`, `TUI-CHECKS.tsv`). Связанные:
+(`0001.tui-pi-parity.md`, `TUI-CHECKS.tsv`). Связанные:
 `scripts/tui-pty-test.py`, `internal/tui/tui_test.go`,
 `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/quality/DECISIONS.md`.

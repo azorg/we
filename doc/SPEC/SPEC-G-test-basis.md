@@ -53,7 +53,7 @@
   с дрейф-гейтом, сравнение с pi (SKIP с причиной при отсутствии pi),
   артефакты `build/tui-tmux/`, цель `make tui-tmux-check` в `make check`,
   SKILL `.agents/skills/we-tui-testing/SKILL.md` и протокол
-  `doc/ai/qa/tui-pi-parity.md`. Новые чеки `REQ-TUI-011..022`
+  `doc/ai/qa/0001.tui-pi-parity.md`. Новые чеки `REQ-TUI-011..022`
   добавляются в реестр по мере реализации (ID не переиспользуются).
 - `REQ-TEST-007 (MUST)` Паритет: автоматизированная/полуавтоматическая
   сверка `SPEC-C` §5 (команды/опции/TUI-команды/клавиши/расширения);

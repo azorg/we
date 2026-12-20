@@ -34,18 +34,18 @@
 | `REQ-PROC-010`, `REQ-QA-010` | ревью/артефакты/гейты | `doc/ai/qa`, `doc/ai/plans`, EVIDENCE |
 | `REQ-PROC-020`, `AC-PROC-020` | ревью/запись в `AGENT-LOG`/плане | отчёт/ссылка на ai-rnd |
 | `REQ-COMPAT-001`, `AC-COMPAT-001` | `make parity`, матрица SPEC-C §5 | отчёт паритета |
-| `REQ-TEST-001..010`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, tmux/PTY | `build/e2e/report.json`, `E2E-MATRIX.tsv`, `e2e-protocol.md` |
+| `REQ-TEST-001..010`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, tmux/PTY | `build/e2e/report.json`, `E2E-MATRIX.tsv`, `0002.e2e-protocol.md` |
 | `REQ-CFG-001/002/003/005/006/007/008/009/010` | тесты config/yconf/auth/perm YAML/JSON/меню/тем/confdocs, `AC-CFG-01/02/03/04/05` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
 | `REQ-LLM-001/010/011` | mock+smoke тесты провайдеров | протоколы |
 | `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
-| `REQ-TUI-001..022`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI | `doc/ai/qa`/`TUI-CHECKS.tsv`/`tui-pi-parity.md`/`research/0005` |
+| `REQ-TUI-001..022`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI | `doc/ai/qa`/`TUI-CHECKS.tsv`/`0001.tui-pi-parity.md`/`research/0005` |
 | `REQ-CFG-011/013/014`, `REQ-LLM-012/014` | тесты pricing/energy/usage/футер, CLI/TUI настройка и калибровка | `AC-CFG-06`, `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*`, `TestEnergy*`, `TestCalibrate*` |
 | `REQ-EXT-001/010/020/030`, `REQ-MCP-001`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01` | тесты/отчёт пилота |
 | `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..048` | негативные тесты guard/прав/песочницы/маскирования/директив/скан/ревью | `AC-SEC-01/02/03/04`, отчёты |
 | `REQ-OBS-001` | тесты `--version`/doctor/лог | `AC-OBS-01` |
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |
-| `REQ-DOC-001/005/010/020/030/031/032` | линк-чекер/`glossary-check`/ревью/пилот/`FEATURES` fingerprint/FAQ | отчёт, `AC-DOC-02/03/04`, `doc/ai/qa/glossary.md`, `doc/ai/qa/faq.md` |
+| `REQ-DOC-001/005/010/020/030/031/032` | линк-чекер/`glossary-check`/ревью/пилот/`FEATURES` fingerprint/FAQ | отчёт, `AC-DOC-02/03/04`, `doc/ai/qa/0010.glossary.md`, `doc/ai/qa/0013.faq.md` |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
 

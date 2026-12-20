@@ -230,7 +230,7 @@
   `/settings` пункт 10); TUI учитывает режим (`always` — при переполнении,
   `hidden` — скрыт, `auto` — кратковременно после прокрутки с таймером 1с и
   перерисовкой), при скрытой полосе транскрипт использует полную ширину;
-  обновлены confdocs, руководства RU/EN, протокол `tui-pi-parity.md`;
+  обновлены confdocs, руководства RU/EN, протокол `0001.tui-pi-parity.md`;
   тесты `TestScrollbarModes`, `Test_FullscreenScrollbarConfigValidation`,
   `TestThemesAndSettingsMenu`, tmux `UI-016` (16/16).
 - Проверки: `go test` targeted PASS, `make check` PASS (tmux 16/16).
@@ -289,7 +289,7 @@
   (нормативные ссылки, минимум проверок новых REQ, запрет устаревших
   диапазонов); добавлен гейт дрейфа диапазонов `REQ-TUI`/`UI` в
   `scripts/check-scaffold.sh` (FAIL ДО / PASS ПОСЛЕ); обновлены протокол
-  `doc/ai/qa/tui-pi-parity.md`, `doc/ai/STATE.md`, заведён
+  `doc/ai/qa/0001.tui-pi-parity.md`, `doc/ai/STATE.md`, заведён
   `doc/ai/bugs/0008.tui-testing-skill-stale-refs.md`; урок возвращён в
   `ai-rnd` (`pilot/2026-12-19-we-skill-drift.md`).
 - Проверки: `bash scripts/check-scaffold.sh` FAIL до / PASS после;
@@ -314,7 +314,7 @@
   разметка, UI-API расширений); переработана `SPEC-T` (композиция,
   клавиши, slash-команды, потоки, настройки, приёмка, осознанные
   отличия), обновлены `SPEC-D/G/H/Q/I` (`OPEN-16/17`), `TODO`
-  (WE-0007), `STATE`, протокол `tui-pi-parity.md`. Ветка `develop`,
+  (WE-0007), `STATE`, протокол `0001.tui-pi-parity.md`. Ветка `develop`,
   без push (D-07). Проверки: `make check` PASS (tmux 15/15, go test).
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
@@ -362,7 +362,7 @@
 - E2E-матрица (WE-0046, план 0042, `D-43`): Go-пакет `e2e/` с реальным
   бинарём, mock HTTP/SSE/MCP, реестр `doc/ai/qa/E2E-MATRIX.tsv` (16
   сценариев) + дрейф-гейт, `make e2e-matrix-check`, протокол
-  `doc/ai/qa/e2e-protocol.md`; 16/16 PASS.
+  `doc/ai/qa/0002.e2e-protocol.md`; 16/16 PASS.
 - Стоимость/энергия, тема `pi`, `~` в футере, directory-права (WE-0047,
   план 0043, `D-44..D-47`): поля pricing/energy в `models.yaml`,
   `core.Usage` cost/energy/duration + расчёт, JSON/RPC usage и футер;
@@ -388,7 +388,7 @@
   `doc/ai/qa/TUI-CHECKS.tsv` (дрейф-гейт) + сравнение с pi 1.10.0 в
   80x24; `make tui-tmux-check` в `make check`; дефекты 0004–0007;
   SPEC `REQ-TUI-007/008`, `REQ-TEST-009`, `AC-TUI-01/02/03`, протокол
-  `doc/ai/qa/tui-pi-parity.md`; 10/10 PASS, `make check` PASS; коммит в
+  `doc/ai/qa/0001.tui-pi-parity.md`; 10/10 PASS, `make check` PASS; коммит в
   `develop`.
 
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
@@ -1169,7 +1169,7 @@
   `AC-TUI-01/02`, `SPEC-G/H/D`, SKILL `we-tui-testing` (`REQ-TUI-001..019`,
   `UI-001..UI-019`), `TUI-CHECKS.tsv` (`UI-019`), `TRACE-MAP/TRACE`,
   `scripts/tui-tmux-test.py`, golden `startup-80x24`; протокол
-  `doc/ai/qa/tui-pi-parity.md`.
+  `doc/ai/qa/0001.tui-pi-parity.md`.
 - Проверки: `go test ./...` PASS, `make tui-pty-check` PASS,
   `make tui-tmux-check` 19/19 PASS, `make check` PASS.
 
@@ -1216,7 +1216,7 @@
   сборки; `--version`/`-v` показывают полные build-данные. Обновлены
   `internal/tui/tui.go`, `TestStartupWelcomeBanner`, golden
   `startup-80x24`, `scripts/tui-tmux-test.py` (`UI-019`), `SPEC.md`,
-  `SPEC-T`, `DECISIONS.md` (`D-55`), протокол `tui-pi-parity.md`.
+  `SPEC-T`, `DECISIONS.md` (`D-55`), протокол `0001.tui-pi-parity.md`.
 - Эксплуатационная документация (`D-54`): `doc/release/release-docs.tsv`
   содержит `manual`/`manual.en` (руководство по эксплуатации RU/EN из
   `doc/manual/guide.*.md`, справочник команд/опций — приложение A внутри);
@@ -1522,7 +1522,7 @@
   `run`/`tui`), `WE_LOG_LEVEL`, `config log-level` с валидацией; исправлен
   дефект `internal/log.New` (xlog fallback на stdout при `Pipe=""` — теперь
   `Pipe="null"`, только переданный writer); тесты `logging_test.go`,
-  `internal/log/log_test.go`, протокол `doc/ai/qa/observability.md`,
+  `internal/log/log_test.go`, протокол `doc/ai/qa/0003.observability.md`,
   TRACE/guide/plan 0055.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
@@ -1587,9 +1587,9 @@
   `make e2e-matrix-check` 16/16 PASS, `make ext-pilot-check` 12/12 PASS,
   `make windows-check` PASS (Wine), `make docs` + `dist/CHECKSUMS.txt`
   check PASS, `TRACE.tsv` 168 rows (161 PASS/7 PROC).
-- Релиз 0.0.1 подготовлен (`doc/ai/qa/release-0.0.1.md`), локальный тег
+- Релиз 0.0.1 подготовлен (`doc/ai/qa/0009.release-0.0.1.md`), локальный тег
   `v0.0.1`; push/merge в main — по решению Автора (`D-07`/`D-10`).
-- Уроки возвращены в `ai-rnd`: `doc/ai/qa/ai-rnd-return.md` и копия
+- Уроки возвращены в `ai-rnd`: `doc/ai/qa/0005.ai-rnd-return.md` и копия
   `ai-rnd/pilot/2026-12-20-we-stage-report.md`.
 
 ## 2026-12-20 — подготовка коридорного тестирования (AI-ассистент)
@@ -1679,7 +1679,7 @@
   FAIL, в коде — PASS), `--validate` машинного блока; документация RU/EN
   очищена (README/FEATURES/IDEA/AGENTS/PLAN/SPEC/manual/man/release);
   `IDEA.pdf`/`FEATURES.pdf` актуальны; план 0062, протокол
-  `doc/ai/qa/glossary.md`.
+  `doc/ai/qa/0010.glossary.md`.
 - Урок возвращён в `ai-rnd`: шаблоны `SPEC-P-glossary.md`/`GLOSSARY.md`,
   `templates/scripts/check-glossary.py`, `glossary-check` в шаблоне
   Makefile, `P-19`/`Э1а`/`REQ-SELF-025`, `C-greenfield` C3a, чек-листы,
@@ -1703,7 +1703,7 @@
   `~/.cache/we-idx/index.json` 0600 вне git, redaction, O_NOFOLLOW),
   цели `make index`/`make index-test`, карты `doc/ai/index/*.txt`.
 - Обновлены `AGENTS.md`, `SPEC-R`, `CODING-STANDARD`; протокол
-  `doc/ai/qa/secdev-index.md`.
+  `doc/ai/qa/0011.secdev-index.md`.
 - Урок и исправление плейбука возвращены в `ai-rnd`
   (`pilot/2026-12-20-we-secdev-index-lesson.md`, `doc/ai/bugs/0017`,
   `playbooks/C-greenfield.md`, `templates/Makefile`,
@@ -1711,7 +1711,7 @@
 - Проверки: `make index`, `make index-test`, `make secdev-check`,
   `make safe-go-scan`, `make glossary-check`, `go run ./tools/weidx check`,
   прочие цели `make check` (кроме затронутых параллельной работой /energy)
-  — PASS; протокол `doc/ai/qa/secdev-index.md` (полный `make check` в
+  — PASS; протокол `doc/ai/qa/0011.secdev-index.md` (полный `make check` в
   общем дереве ждёт завершения параллельной ветки /energy).
 
 ## 2026-12-20 — короткие директивы прав `read-all`/`all` (AI-ассистент)
@@ -1733,7 +1733,7 @@
   — с предупреждением.
 - SPEC: `REQ-SEC-048`, `AC-SEC-04`, правки `SPEC.md`, `SPEC-B/C/D/F/H/P/Q/T/V`,
   `TRACE-MAP.tsv`/`TRACE.tsv`; руководство и man RU/EN; план 0063,
-  ADR-0015, решение `D-69`, протокол `doc/ai/qa/permissions-directives.md`.
+  ADR-0015, решение `D-69`, протокол `doc/ai/qa/0012.permissions-directives.md`.
 - Тесты: perm/config/policy/core/cmd/tui (директивы, алиасы режимов,
   round-trip конфигурации, дополнения TUI). Проверки: `make readme`,
   `make index`, `make trace`, `go test -count=1 ./...` PASS, `make check`
@@ -1761,7 +1761,7 @@
   `README.md`/`README.en.md`, `scripts/check-glossary.py` (кандидат по
   умолчанию `doc/GLOSSARY.md`, self-test), `scripts/check-scaffold.sh`
   (обязательный файл), `TRACE-MAP.tsv`/`TRACE.tsv`, `D-67`, протокол
-  `doc/ai/qa/glossary.md`, `doc/ai/STATE.md`.
+  `doc/ai/qa/0010.glossary.md`, `doc/ai/STATE.md`.
 - Проверки: `make glossary-check` PASS (self-test ok, docs=45, rules=9),
   `make check` PASS (tmux 23/23, PTY, glossary, trace 174 строки,
   scaffold/links, docs-i18n), `make index`.
@@ -1778,7 +1778,7 @@
 - Гейты: `scripts/check-scaffold.sh` требует `FAQ.md`;
   `scripts/check-glossary.py` сканирует его; ссылки добавлены в
   `README.md`/`README.en.md`; `FAQ` внесён в сокращения
-  `doc/GLOSSARY.md`; план 0057 дополнен, протокол `doc/ai/qa/faq.md`,
+  `doc/GLOSSARY.md`; план 0057 дополнен, протокол `doc/ai/qa/0013.faq.md`,
   `doc/ai/STATE.md`.
 - Проверки: `make glossary-check` PASS (docs=46, rules=9), `make check`
   PASS, `make trace` (175 строк), `make index`.
@@ -1830,7 +1830,7 @@
   (`/redaction markers|style`).
 - Документация: IDEA (`I-20`), SPEC-F/C/D/B/Q, TRACE, FEATURES.md/pdf,
   FAQ.md (раздел как маскировать), guide/man RU+EN, ADR-0017, D-71,
-  план/находки 0005, протокол `doc/ai/qa/sensitive-data.md`.
+  план/находки 0005, протокол `doc/ai/qa/0014.sensitive-data.md`.
 - Проверки: `go test ./...` PASS, `make check` PASS, `make glossary-check`
   PASS, `make readme`, `make confdocs`, `make trace`, `make index`.
 
@@ -1900,7 +1900,7 @@
   `TestLineModeErrorKeepsPartialHistory`, `Test_Main_RunErrorSavesPartialSession`
   (падали до фикса), tmux `UI-026`; `doc/ai/bugs/0010.step-limit-loses-session.md`.
 - Документы: SPEC-F `REQ-SEC-038`, SPEC-T `REQ-TUI-013`, TRACE-MAP/TRACE,
-  `TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL `UI-001..026`, `STATE.md`.
+  `TUI-CHECKS.tsv`, `0001.tui-pi-parity.md`, SKILL `UI-001..026`, `STATE.md`.
 - Проверки: `go test -count=1 ./...` PASS; `make check` PASS (tmux 25/25,
   PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
 - Остаток: локальный `~/.we/config.yaml` Автора хранит явный
@@ -1982,7 +1982,7 @@
   фикса в отдельном worktree), tmux `UI-027`; дефект
   `doc/ai/bugs/0011.max-tokens-truncation-stops-task.md`.
 - Документы: SPEC-F `REQ-SEC-038`, SPEC-T `REQ-TUI-013`,
-  TRACE-MAP/TRACE, `TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL
+  TRACE-MAP/TRACE, `TUI-CHECKS.tsv`, `0001.tui-pi-parity.md`, SKILL
   `UI-001..027`, `STATE.md`.
 - Проверки: `go test ./...` PASS; `make check` PASS (tmux 26/26, PTY,
   trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
@@ -2019,7 +2019,7 @@
   (проверяет пустые строки между `/redaction status`, `/config theme`,
   `/hotkeys`, `/config keys --defaults`); `doc/ai/bugs/0013.*`,
   SPEC-T `REQ-TUI-023`, TRACE-MAP/TRACE, SKILL `UI-001..029`, протокол
-  `tui-pi-parity.md`.
+  `0001.tui-pi-parity.md`.
 - Проверки: `go test ./internal/tui ./internal/cmd` PASS; tmux 27/27
   PASS; `make check` PASS.
 
@@ -2037,7 +2037,7 @@
   строки. Артефакты: `build/bugs/0012/`, `build/bugs/0012-fixed/`.
 - Документы: `doc/ai/bugs/0012.external-editor-blank-tui.md` (ИСПРАВЛЕН,
   остатка нет), `TUI-CHECKS.tsv` (`UI-028`), `scripts/tui-tmux-test.py`,
-  SKILL, SPEC-T `REQ-TUI-012`, `doc/ai/qa/tui-pi-parity.md` (28/28),
+  SKILL, SPEC-T `REQ-TUI-012`, `doc/ai/qa/0001.tui-pi-parity.md` (28/28),
   TRACE-MAP/TRACE, `STATE.md`.
 - Проверки: `go test ./internal/tui` PASS; `make check` PASS (tmux 28/28,
   PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
@@ -2048,7 +2048,7 @@
   план 0052 выполнен, `REQ-TUI-011..018` — PASS в `TRACE-MAP.tsv`,
   `make tui-tmux-check` — 28/28 PASS, 0 FAIL (`UI-001..022`,
   `UI-024..029`, артефакты `build/tui-tmux/`), `make check` PASS на
-  ревизии `4563d23`, протокол `doc/ai/qa/tui-pi-parity.md` (28/28),
+  ревизии `4563d23`, протокол `doc/ai/qa/0001.tui-pi-parity.md` (28/28),
   `AC-TUI-01/02/03` подтверждены протоколом/трассировкой.
 - Документы: запись `TD-001` и журнал реестра (сводка перегенерирована
   `debt_check.py --update`), план 0052 и `plans/README.md` —
@@ -2076,7 +2076,7 @@
   tmux `UI-030`; артефакты `build/tui-tmux/UI-030.*`; дефект
   `doc/ai/bugs/0014.trust-prompt-inline-input.md`.
 - Документы: SPEC `REQ-TUI-015`, SPEC-T §2.1.7/§5.5, TRACE-MAP/TRACE,
-  `TUI-CHECKS.tsv`, `tui-pi-parity.md` (29/29), SKILL `UI-001..030`,
+  `TUI-CHECKS.tsv`, `0001.tui-pi-parity.md` (29/29), SKILL `UI-001..030`,
   `STATE.md`.
 - Проверки: `go test ./...` PASS; `make check` PASS (tmux 29/29, PTY,
   trace, docs-i18n, glossary, secdev, safe-go-scan).
@@ -2168,7 +2168,7 @@
   6 кадров, layout <=80); tmux 30/30 PASS; `go test ./internal/tui`
   PASS (`-race` PASS).
 - Документы: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md`,
-  `doc/ai/qa/TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL, `TRACE-MAP/TRACE`
+  `doc/ai/qa/TUI-CHECKS.tsv`, `0001.tui-pi-parity.md`, SKILL, `TRACE-MAP/TRACE`
   (`make trace`), `STATE.md`, `AGENT-LOG.md`.
 
 ## Сессия 2026-12-20: research 0009 — сравнение расхода токенов we/pi/opencode на HumanEval (AI-ассистент)
@@ -2205,7 +2205,7 @@
   calls / 6730 токенов против 41.9 с / 23 / 12855 до фикса;
   `HumanEval/1`: 24.0 с → 8.3 с, 8374 → 2239 токенов.
 - Обновлены research 0009 (раздел после исправления) и протокол
-  `doc/ai/qa/sensitive-data.md`.
+  `doc/ai/qa/0014.sensitive-data.md`.
 
 ## Сессия 2026-12-20: D-90 — финализация на лимите шагов вместо ошибки (AI-ассистент)
 
@@ -2227,7 +2227,7 @@
 ## Сессия 2026-12-20: процесс сравнения агентов (we/pi/opencode/codewhale) (AI-ассистент)
 
 - По указанию Автора сравнение четырёх агентов — постоянный процесс, а
-  не разовый замер. Создан протокол `doc/ai/qa/agent-benchmark.md`
+  не разовый замер. Создан протокол `doc/ai/qa/0015.agent-benchmark.md`
   (изоляция, задачи, метрики, артефакты, журнал сессий, `--runs`,
   timestamp-каталоги, `meta.json`); research
   `doc/ai/research/0011.agent-long-task-persistence.md` с разбором кода

@@ -621,7 +621,7 @@ plain/ANSI/курсора, реестр `doc/ai/qa/TUI-CHECKS.tsv` с дрейф
 заложи в спецификацию»). Последствия: `REQ-TUI-007/008/009`,
 `REQ-TEST-009`, `AC-TUI-01/02/03`, `SPEC-T/G/Q`, `internal/tui`,
 `pkg/markdown`, `scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`, SKILL,
-`doc/ai/qa/tui-pi-parity.md`, дефекты 0004–0007. Источник: указания
+`doc/ai/qa/0001.tui-pi-parity.md`, дефекты 0004–0007. Источник: указания
 Автора 2026-12-19. Пересмотр: после стабилизации TUI/сравнения pi.
 
 
@@ -634,7 +634,7 @@ HTTP/SSE-провайдеров и mock MCP; реестр `doc/ai/qa/E2E-MATRIX.
 `go test ./...`; TUI-слой переиспользует `scripts/tui-tmux-test.py`.
 Контекст: выбор Автора A (2026-12-19) на вопрос о e2e-матрице.
 Последствия: `REQ-TEST-010`, `AC-E2E-001`, `SPEC-G/Q/H`, `e2e/`,
-`doc/ai/qa/e2e-protocol.md`, план 0042.
+`doc/ai/qa/0002.e2e-protocol.md`, план 0042.
 
 `D-44` ПРИНЯТО 2026-12-19. Отображение домашнего каталога в футере:
 если рабочая папка равна `$HOME` — `dir:~`; если внутри `$HOME` —
@@ -714,7 +714,7 @@ we-расширением; подписи футера `dir:`/`sess:` и др. �
 private bug report, `/llama` = llama.cpp router, `fullscreenScrollbar`
 default `auto`, `/help` отсутствует; opencode имеет `stats`/`pair`/провайдеров
 и не клонирует эти pi-команды. Последствия: `SPEC-T` §1.2/§6, `SPEC-I`
-(`OPEN-06/17` закрыты), `doc/ai/qa/tui-pi-parity.md`, план 0052.
+(`OPEN-06/17` закрыты), `doc/ai/qa/0001.tui-pi-parity.md`, план 0052.
 
 `D-50` ПРИНЯТО 2026-12-19 (ответ Автора на развилку `OPEN-11` для 0.0.1).
 Авто-роутинг моделей (малая локальная/большая облачная) в 0.0.1 не
@@ -913,7 +913,7 @@ Managed policy реализована как внешний `/etc/we/policy.yaml
 `scripts/check-glossary.py`/`make glossary-check` (скан документации и
 self-test; входит в `make check`). Гейт и `REQ-DOC-031`/`AC-DOC-03`
 интегрированы в SPEC/Makefile 2026-12-20; доказательства —
-`doc/ai/qa/glossary.md`. Дополнено 2026-12-20: глоссарий RU/EN ведётся в
+`doc/ai/qa/0010.glossary.md`. Дополнено 2026-12-20: глоссарий RU/EN ведётся в
 `doc/GLOSSARY.md` — заявленном артефакте SPEC (`SPEC-N`,
 `REQ-DOC-031`, `AC-DOC-03`), машинный блок перенесён туда; `SPEC-P`
 задаёт нормативные правила и ссылки.
@@ -988,7 +988,7 @@ false` с предупреждением и аудитом. `#[...]` досту�
 `prefix: "#["` с предупреждением о Rust; Rust-код по умолчанию не
 затрагивается. Последствия: `internal/redact/config/core/cmd/tui`,
 `REQ-SEC-044..047`, `AC-SEC-03`, `IDEA.md` `I-20`, `FEATURES.md`,
-`FAQ.md`, руководство/man RU+EN, тесты, протокол `doc/ai/qa/sensitive-data.md`.
+`FAQ.md`, руководство/man RU+EN, тесты, протокол `doc/ai/qa/0014.sensitive-data.md`.
 
 `D-72` ПРИНЯТО 2026-12-20 (указание Автора; ADR-0018). Ключ отключения
 маскирования инвертирован: `redaction.enabled` → `redaction.disable`

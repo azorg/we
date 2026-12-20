@@ -101,7 +101,7 @@ streaming-декодер и идемпотентный `Mask`.
 - Документация: `IDEA.md` `I-20`, `FEATURES.md`, `FAQ.md` (раздел
   «как маскировать чувствительную информацию»), `doc/manual/guide.ru/en`,
   `doc/man/we.ru.1`/`we.1`, research 0008, план 0005, протокол
-  `doc/ai/qa/sensitive-data.md`.
+  `doc/ai/qa/0014.sensitive-data.md`.
 - Безопасность: vault не покидает процесс; экранирование не отключает
   авто-детекторы; маркеры не ломают Rust/JSON/шаблоны.
 

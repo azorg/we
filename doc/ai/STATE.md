@@ -278,10 +278,10 @@
   живое autocomplete `/`/`@`, скроллбар `│`/`┃`; дефекты 0004–0007.
 - TUI-тестирование (план 0041): `scripts/tui-tmux-test.py`, реестр
   `TUI-CHECKS.tsv`, SKILL `.agents/skills/we-tui-testing`, `make
-  tui-tmux-check` в `make check`, протокол `doc/ai/qa/tui-pi-parity.md`.
+  tui-tmux-check` в `make check`, протокол `doc/ai/qa/0001.tui-pi-parity.md`.
 
 - E2E-матрица (план 0042, D-43): `e2e/`, 16 сценариев, `E2E-MATRIX.tsv`,
-  `make e2e-matrix-check`, `e2e-protocol.md`; 16/16 PASS.
+  `make e2e-matrix-check`, `0002.e2e-protocol.md`; 16/16 PASS.
 - Стоимость LLM/энергии, тема `pi`, `~` в футере, directory-права
   (план 0043, D-44..D-47); tmux 12/12.
 
@@ -312,7 +312,7 @@
   (факты pi/осознанные отличия, клавиши, slash-команды с пометкой
   pi-native/we, потоки, очереди/статусы, селекторы/trust, настройки,
   темы/токены, UI-API, приёмка), синхронизированы `SPEC-D/G/H/Q/I`
-  (`OPEN-16/17`), `TODO` (WE-0007), протокол `tui-pi-parity.md`.
+  (`OPEN-16/17`), `TODO` (WE-0007), протокол `0001.tui-pi-parity.md`.
 
 ## Синхронизация SKILL и гейт дрейфа (2026-12-19)
 
@@ -393,7 +393,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   SGR).
 - SPEC: добавлен `REQ-TUI-019`, обновлены `SPEC-T/Q/G/H/D`, SKILL,
   `TUI-CHECKS.tsv` (`UI-019`), `TRACE-MAP/TRACE`, `scripts/tui-tmux-test.py`;
-  протокол `doc/ai/qa/tui-pi-parity.md`.
+  протокол `doc/ai/qa/0001.tui-pi-parity.md`.
 - Проверки: `go test ./...` PASS, `make tui-pty-check` PASS,
   `make tui-tmux-check` 19/19 PASS, `make check` — см. вывод сессии.
 
@@ -478,7 +478,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - `REQ-OBS-001`/`REQ-E-040` (срез): xlog debug-логи `run`/`tui` в stderr
   через `--verbose`/`--log-level` (глобально и команды), `WE_LOG_LEVEL`,
   `config log-level` с валидацией; исправлен stdout-fallback `internal/log`;
-  протокол `doc/ai/qa/observability.md`.
+  протокол `doc/ai/qa/0003.observability.md`.
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
 
 ## Сессия 2026-12-20: полный `config get/set/unset` и `/settings` 14–22
@@ -527,7 +527,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   trace, arch, code-docrefs, sast, idea-check), `make test-race` PASS,
   `make e2e-matrix-check` 16/16 PASS, `make ext-pilot-check` 12/12 PASS,
   `make windows-check` PASS (Wine smoke), `make build-linux-arm64` PASS.
-- Релиз 0.0.1: `doc/ai/qa/release-0.0.1.md`, артефакты/контрольные суммы в
+- Релиз 0.0.1: `doc/ai/qa/0009.release-0.0.1.md`, артефакты/контрольные суммы в
   `dist/`, локальный тег `v0.0.1`; push/merge `develop`→`main` — по
   решению Автора (`D-07`, `D-10`).
 - Отложено решениями SPEC-I: `OPEN-01` (Seatbelt/Windows sandbox),
@@ -596,7 +596,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Документация RU/EN очищена от жаргонизмов (`README`, `FEATURES`,
   `IDEA`, `AGENTS`, `PLAN`, `SPEC-*`, manual/man/release);
   `IDEA.pdf`/`FEATURES.pdf` соответствуют источникам; план 0062,
-  протокол `doc/ai/qa/glossary.md`, решение `D-67`.
+  протокол `doc/ai/qa/0010.glossary.md`, решение `D-67`.
 - Урок передан в `ai-rnd`: шаблон `SPEC-P-glossary.md`, скрипт
   `check-glossary.py`, цель Makefile, `P-19`/`Э1a`/`REQ-SELF-025`,
   плейбук C (C3a), чек-листы, FAQ §10.15, отчёт пилота.
@@ -613,7 +613,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - `scripts/check-glossary.py`: кандидат по умолчанию — `doc/GLOSSARY.md`
   (fallback `SPEC-P`), self-test обновлён; `scripts/check-scaffold.sh`
   требует `doc/GLOSSARY.md`; ссылки `README.md`/`README.en.md` обновлены;
-  план 0062 дополнен разделом 6, протокол `doc/ai/qa/glossary.md`,
+  план 0062 дополнен разделом 6, протокол `doc/ai/qa/0010.glossary.md`,
   `TRACE-MAP.tsv`/`TRACE.tsv`, `D-67` дополнено.
 - Проверки: `make glossary-check` PASS (self-test ok, docs=45, rules=9),
   `make trace-check`, `check-scaffold.sh`, `docs-i18n-check` PASS;
@@ -630,7 +630,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `TRACE-MAP.tsv`/`TRACE.tsv`; `scripts/check-scaffold.sh` требует
   файл, `scripts/check-glossary.py` сканирует его, ссылки добавлены в
   `README.md`/`README.en.md`, `FAQ` внесён в сокращения
-  `doc/GLOSSARY.md`; план 0057 дополнен, протокол `doc/ai/qa/faq.md`.
+  `doc/GLOSSARY.md`; план 0057 дополнен, протокол `doc/ai/qa/0013.faq.md`.
 - Проверки: `make check` PASS, `make glossary-check` PASS, `make index`.
 
 ## Руководство пользователя 0.0.1 (2026-12-20)
@@ -666,7 +666,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Проверки: `make secdev-check`, `make safe-go-scan`, `make index-test`,
   `make glossary-check`, `go run ./tools/weidx check`, цели
   `make check` (кроме затронутых параллельной работой /energy) — PASS;
-  протокол `doc/ai/qa/secdev-index.md` (полный `make check` в общем
+  протокол `doc/ai/qa/0011.secdev-index.md` (полный `make check` в общем
   дереве ждёт завершения параллельной ветки /energy).
 
 ## Сессия 2026-12-20: короткие директивы прав `read-all`/`all` (WE-0066)
@@ -686,7 +686,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   read-all|all`, `/mode read-all|all`, справка/автодополнение/`/settings`.
 - SPEC: `REQ-SEC-048`, `AC-SEC-04`, `SPEC.md`/`SPEC-B/C/D/F/H/P/Q/T/V`,
   `TRACE-MAP.tsv`/`TRACE.tsv`; руководство и man RU/EN; план 0063, ADR-0015,
-  решение `D-69`, протокол `doc/ai/qa/permissions-directives.md`.
+  решение `D-69`, протокол `doc/ai/qa/0012.permissions-directives.md`.
 - Тесты: `Test_ParseDirectivesAndModeAliases`,
   `Test_ServiceGrantRevokeDirectives`, `Test_PermissionModeDirectiveAliases`,
   `TestLoadDirectiveModeAliases`, `TestRun_ModeDirectiveAliases`,
@@ -720,7 +720,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   guide RU/EN, IDEA/SPEC/FEATURES/FAQ обновлены; `FEATURES.pdf`/
   `IDEA.pdf` пересобраны.
 - Тесты/проверки: `go test ./...` PASS; `make check` PASS; протокол
-  `doc/ai/qa/sensitive-data.md`.
+  `doc/ai/qa/0014.sensitive-data.md`.
 
 ## Сессия 2026-12-20: инверсия ключа маскирования `redaction.disable` (D-72)
 
@@ -759,7 +759,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   после), tmux `UI-026` (шаг-лимит mock, сохранение JSONL, продолжение
   с `tool_result`); `doc/ai/bugs/0010.step-limit-loses-session.md`;
   SPEC-F/SPEC-T, TRACE-MAP/TRACE, SKILL `UI-001..026`, протокол
-  `tui-pi-parity.md` (25/25).
+  `0001.tui-pi-parity.md` (25/25).
 - Остаток: в пользовательском `~/.we/config.yaml` сохранён явный
   `max-steps: 20`; для dogfood — `we config set max-steps 100`.
 - Проверки: `go test -count=1 ./...`, `make check` (tmux 25/25, PTY,
@@ -811,7 +811,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   фикса), tmux `UI-027`; дефект
   `doc/ai/bugs/0011.max-tokens-truncation-stops-task.md`.
 - Документы: SPEC-F/SPEC-T, TRACE-MAP/TRACE, `TUI-CHECKS.tsv`,
-  `tui-pi-parity.md` (26/26), SKILL `UI-001..027`.
+  `0001.tui-pi-parity.md` (26/26), SKILL `UI-001..027`.
 - Проверки: `go test ./...` PASS, `make check` PASS (tmux 26/26, PTY,
   trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
 - Остаток: локальный `~/.we/config.yaml` содержит явный
@@ -833,7 +833,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `commands.go`.
 - Тесты: `TestServiceMessagesSeparatedByBlankLines`, tmux `UI-029`
   (27/27 PASS); `doc/ai/bugs/0013.*`, `REQ-TUI-023`, TRACE, SKILL,
-  протокол `tui-pi-parity.md`.
+  протокол `0001.tui-pi-parity.md`.
 
 ## Сессия 2026-12-20: дефект 0012 — пустой TUI после Ctrl+G/vim (ИСПРАВЛЕН)
 
@@ -845,7 +845,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   []`, PASS ПОСЛЕ; 28/28); ручной tmux 80x24 с `EDITOR=vim`.
 - Документы: `doc/ai/bugs/0012.external-editor-blank-tui.md`
   (ИСПРАВЛЕН, остатка нет), `TUI-CHECKS.tsv` (`UI-028`), SKILL,
-  SPEC-T `REQ-TUI-012`, `tui-pi-parity.md`, TRACE-MAP/TRACE.
+  SPEC-T `REQ-TUI-012`, `0001.tui-pi-parity.md`, TRACE-MAP/TRACE.
 - Проверки: `go test ./internal/tui` PASS; `make check` PASS (tmux 28/28,
   PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
 
@@ -856,7 +856,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   tmux 28/28 PASS, `make check` PASS на ревизии `4563d23`).
 - План 0052 и `plans/README.md` — `ВЫПОЛНЕНО`; `REQ-TUI-011..018` и
   `AC-TUI-01/02/03` — PASS в `doc/SPEC/TRACE-MAP.tsv`, протокол
-  `doc/ai/qa/tui-pi-parity.md` (28/28).
+  `doc/ai/qa/0001.tui-pi-parity.md` (28/28).
 - Терминальные расширения вне объёма закрытия — `OPEN-08`/`OPEN-16`
   (`SPEC-I`); активная очередь долга — `TD-002`, `TD-003`.
 - Проверки: `make tui-tmux-check` 28/28 PASS; `make debt-check` PASS;
@@ -876,7 +876,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `TestTrustPromptQuestionInlineAtEditorNotTranscript`, tmux `UI-030`
   (29/29 PASS); `doc/ai/bugs/0014.trust-prompt-inline-input.md`;
   SPEC `REQ-TUI-015`, TRACE-MAP/TRACE, `TUI-CHECKS.tsv`, SKILL,
-  `tui-pi-parity.md`.
+  `0001.tui-pi-parity.md`.
 - Проверки: `go test ./...` PASS; `make check` PASS.
 
 ## Сессия 2026-12-20: дефект 0015 — `step limit (100) exceeded` после выполненной задачи
@@ -942,7 +942,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `UI-031` (`MockBurstStreamLLM`) — до фикса FAIL (эхо >1 с, 1 кадр),
   после PASS (эхо ~12 мс, 6 кадров); `go test ./internal/tui` PASS,
   `-race` PASS, tmux 30/30 PASS.
-- Документы: `TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL
+- Документы: `TUI-CHECKS.tsv`, `0001.tui-pi-parity.md`, SKILL
   `we-tui-testing`, `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-E-003`,
   `REQ-TUI-013`), `make trace` PASS.
 
@@ -988,7 +988,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 
 ## Сессия 2026-12-20: постоянный процесс сравнения агентов
 
-- Создан `doc/ai/qa/agent-benchmark.md`: протокол многосессионного
+- Создан `doc/ai/qa/0015.agent-benchmark.md`: протокол многосессионного
   сравнения `we`/`pi`/`opencode`/`codewhale` (HumanEval-подвыборка,
   единая модель, изоляция, метрики, `--runs`, журнал сессий, артефакты).
 - Research `doc/ai/research/0011.agent-long-task-persistence.md`:

@@ -627,7 +627,7 @@ are dropped as space shrinks), keeping the editor, cursor, transcript and
 input usable. TUI automated checks: `make tui-tmux-check` (tmux 80x24, pi comparison when
 available) and `make tui-pty-check`; methodology — SKILL
 `.agents/skills/we-tui-testing/SKILL.md`, registry
-`doc/ai/qa/TUI-CHECKS.tsv`, protocol `doc/ai/qa/tui-pi-parity.md`.
+`doc/ai/qa/TUI-CHECKS.tsv`, protocol `doc/ai/qa/0001.tui-pi-parity.md`.
 
 ## Extensions
 

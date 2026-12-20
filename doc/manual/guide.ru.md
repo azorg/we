@@ -714,7 +714,7 @@ approval, статусы, ошибки, очереди) и итоговый от
 редактор, курсор, транскрипт и ввод. Автопроверки TUI: `make tui-tmux-check` (tmux 80x24, сравнение с pi при
 наличии) и `make tui-pty-check`; методика — SKILL
 `.agents/skills/we-tui-testing/SKILL.md`, реестр `doc/ai/qa/TUI-CHECKS.tsv`,
-протокол `doc/ai/qa/tui-pi-parity.md`.
+протокол `doc/ai/qa/0001.tui-pi-parity.md`.
 
 ## Расширения
 
