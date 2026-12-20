@@ -15,6 +15,7 @@ import "github.com/azorg/we/internal/redact"
   - [func (*Engine) Entities](#Engine.Entities)
   - [func (*Engine) Mask](#Engine.Mask)
   - [func (*Engine) SetEnabled](#Engine.SetEnabled)
+  - [func (*Engine) SetOptions](#Engine.SetOptions)
   - [func (*Engine) StreamDecoder](#Engine.StreamDecoder)
   - [func (*Engine) Unmask](#Engine.Unmask)
 - [type Entity](#Entity)
@@ -72,7 +73,7 @@ func (e *Engine) Enabled() bool
 ```
 
 <a name="Engine.Entities"></a>
-### func (*Engine) [Entities](<engine.go#L198-L228>)
+### func (*Engine) [Entities](<engine.go#L230-L260>)
 
 Entities returns the masked values seen so far (type + token, no raw values).
 
@@ -81,7 +82,7 @@ func (e *Engine) Entities() []Entity
 ```
 
 <a name="Engine.Mask"></a>
-### func (*Engine) [Mask](<engine.go#L111-L179>)
+### func (*Engine) [Mask](<engine.go#L143-L211>)
 
 Mask replaces sensitive values with stable, format-safe placeholders.
 
@@ -98,8 +99,18 @@ SetEnabled toggles masking for subsequent calls.
 func (e *Engine) SetEnabled(enabled bool)
 ```
 
+<a name="Engine.SetOptions"></a>
+### func (*Engine) [SetOptions](<engine.go#L112-L140>)
+
+SetOptions replaces masking options for subsequent calls while preserving
+the in-memory token vault.
+
+```go
+func (e *Engine) SetOptions(opts Options)
+```
+
 <a name="Engine.StreamDecoder"></a>
-### func (*Engine) [StreamDecoder](<engine.go#L316-L318>)
+### func (*Engine) [StreamDecoder](<engine.go#L348-L350>)
 
 StreamDecoder returns a decoder bound to this engine's placeholder vault.
 
@@ -108,7 +119,7 @@ func (e *Engine) StreamDecoder() *StreamDecoder
 ```
 
 <a name="Engine.Unmask"></a>
-### func (*Engine) [Unmask](<engine.go#L182-L195>)
+### func (*Engine) [Unmask](<engine.go#L214-L227>)
 
 Unmask restores placeholders back to their original values.
 
@@ -147,7 +158,7 @@ type Options struct {
 ```
 
 <a name="StreamDecoder"></a>
-## type [StreamDecoder](<engine.go#L310-L313>)
+## type [StreamDecoder](<engine.go#L342-L345>)
 
 StreamDecoder restores placeholders incrementally across split chunks while
 never emitting partial "__WE_" marker prefixes. One decoder should be used
@@ -161,7 +172,7 @@ type StreamDecoder struct {
 ```
 
 <a name="StreamDecoder.Flush"></a>
-### func (*StreamDecoder) [Flush](<engine.go#L362-L369>)
+### func (*StreamDecoder) [Flush](<engine.go#L394-L401>)
 
 Flush returns any buffered remainder and resets the decoder.
 
@@ -170,7 +181,7 @@ func (d *StreamDecoder) Flush() string
 ```
 
 <a name="StreamDecoder.Write"></a>
-### func (*StreamDecoder) [Write](<engine.go#L323-L359>)
+### func (*StreamDecoder) [Write](<engine.go#L355-L391>)
 
 Write consumes an incremental chunk and returns safe restored text. Any
 trailing potential placeholder prefix is buffered until the next Write or

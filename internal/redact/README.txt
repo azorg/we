@@ -29,6 +29,10 @@ func (e *Engine) Mask(text string) string
 func (e *Engine) SetEnabled(enabled bool)
     SetEnabled toggles masking for subsequent calls.
 
+func (e *Engine) SetOptions(opts Options)
+    SetOptions replaces masking options for subsequent calls while preserving
+    the in-memory token vault.
+
 func (e *Engine) StreamDecoder() *StreamDecoder
     StreamDecoder returns a decoder bound to this engine's placeholder vault.
 
