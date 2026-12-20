@@ -2080,3 +2080,26 @@
   `STATE.md`.
 - Проверки: `go test ./...` PASS; `make check` PASS (tmux 29/29, PTY,
   trace, docs-i18n, glossary, secdev, safe-go-scan).
+
+## Сессия 2026-12-20: дефект 0015 — `step limit (100) exceeded` после выполненной задачи (AI-ассистент)
+
+- По сообщению Автора: dogfood-сессия `we` по задаче 0014 завершилась
+  `error: core: step limit (100) exceeded`, хотя правки/коммиты
+  `6f0e7b2`/`4733218` уже были сделаны; итоговый ответ модели не
+  запрашивался. Разбор сессии
+  `~/.we/sessions/20261220-123017-b9bbe609897d.jsonl`: 100
+  assistant-шагов, 124 tool call (чтение/grep 57, edit 15, python3 26,
+  git 8, проверки 6), последний шаг — `git commit`; лимит достигнут
+  впритык, зацикливания нет. В `~/.we/config.yaml` явный
+  `max-steps: 100`.
+- Заведён `doc/ai/bugs/0015.step-limit-100-stops-completed-task.md`
+  (статус ОТКРЫТ, P1): первопричина — счётчик `internal/core/loop.go`
+  выходит после `MaxSteps` итераций без финального шага/подсказки
+  продолжения; связан с остатком 0010. Артефакты разбора:
+  `build/bugs/0015/`.
+- Предложены варианты исправления (A — резерв финального шага без
+  tools; B — явная подсказка «partial work saved; send continue»;
+  C — пересмотр default `max-steps`/индикатор бюджета); код пока не
+  менялся, нужно решение Автора.
+- Проверки: `go test ./internal/core -run TestRun_MaxSteps -count=1` PASS
+  (воспроизведение текущего поведения).

@@ -878,3 +878,19 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   SPEC `REQ-TUI-015`, TRACE-MAP/TRACE, `TUI-CHECKS.tsv`, SKILL,
   `tui-pi-parity.md`.
 - Проверки: `go test ./...` PASS; `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0015 — `step limit (100) exceeded` после выполненной задачи
+
+- По сообщению Автора: dogfood-сессия `we` по задаче 0014 упала с
+  `error: core: step limit (100) exceeded` после выполнения правок и
+  коммитов `6f0e7b2`/`4733218`; пользователь не получил итоговый ответ.
+- Разбор сохранённой сессии `~/.we/sessions/20261220-123017-b9bbe609897d.jsonl`:
+  100 assistant-шагов, 124 tool call, последний шаг — `git commit`;
+  зацикливания/повторяющихся ошибок нет; локальный
+  `~/.we/config.yaml` содержит `max-steps: 100`.
+- Заведён `doc/ai/bugs/0015.step-limit-100-stops-completed-task.md`
+  (ОТКРЫТ, P1): `internal/core/loop.go:119,274` завершает цикл после
+  `MaxSteps` без финального ответа/подсказки продолжения; связано с
+  0010. Артефакты: `build/bugs/0015/`. Код не менялся — нужен выбор
+  варианта исправления (A/B/C).
+- Проверки: `go test ./internal/core -run TestRun_MaxSteps -count=1` PASS.
