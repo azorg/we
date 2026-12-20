@@ -1713,3 +1713,29 @@
   прочие цели `make check` (кроме затронутых параллельной работой /energy)
   — PASS; протокол `doc/ai/qa/secdev-index.md` (полный `make check` в
   общем дереве ждёт завершения параллельной ветки /energy).
+
+## 2026-12-20 — короткие директивы прав `read-all`/`all` (AI-ассистент)
+
+- Указание Автора: для типовой работы нужны простые директивы выдачи
+  прав `read-all` (все операции чтения `read`/`grep`/`find`/`ls` и
+  полный доступ к файлам и подкаталогам) и `all` (все операции); сохранить
+  лимитированную выдачу прав.
+- Реализовано: `internal/perm` — `ParseDirective`, `GrantDirective`,
+  `RevokeDirective`, алиасы `ParseMode` (`read-all`→`ask`,
+  `all`→`full-access`), ресурс `**`; `internal/config`/`internal/policy` —
+  нормализация/валидация и проектная строгость с алиасами;
+  `internal/core` — нормализация режима запуска; CLI `we permissions
+  read-all|all`, `allow|deny|revoke read-all|all`, `mode read-all|all`,
+  `--permission-mode read-all|all`; TUI `/permissions read-all|all`,
+  `allow|deny|revoke`, `mode`, `/mode read-all|all`, `/settings`,
+  автодополнение и справка; `we config get/set/unset permission-mode`.
+  Guard hard-deny и managed policy сохраняются; режим `full-access`/`all`
+  — с предупреждением.
+- SPEC: `REQ-SEC-048`, `AC-SEC-04`, правки `SPEC.md`, `SPEC-B/C/D/F/H/P/Q/T/V`,
+  `TRACE-MAP.tsv`/`TRACE.tsv`; руководство и man RU/EN; план 0063,
+  ADR-0015, решение `D-69`, протокол `doc/ai/qa/permissions-directives.md`.
+- Тесты: perm/config/policy/core/cmd/tui (директивы, алиасы режимов,
+  round-trip конфигурации, дополнения TUI). Проверки: `make readme`,
+  `make index`, `make trace`, `go test -count=1 ./...` PASS, `make check`
+  PASS (tmux 23/23, PTY, docs-i18n, commands-check, confdocs-check,
+  trace 174 строки, glossary, arch, secdev, safe-go-scan); `we 0.0.1`.

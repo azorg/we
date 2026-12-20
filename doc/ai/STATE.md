@@ -638,3 +638,32 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `make check` (кроме затронутых параллельной работой /energy) — PASS;
   протокол `doc/ai/qa/secdev-index.md` (полный `make check` в общем
   дереве ждёт завершения параллельной ветки /energy).
+
+## Сессия 2026-12-20: короткие директивы прав `read-all`/`all` (WE-0066)
+
+- По указанию Автора добавлены простые директивы выдачи прав:
+  `read-all` (allow-правила `read`/`grep`/`find`/`ls` с ресурсом `**` на
+  все файлы и подкаталоги) и `all` (все встроенные инструменты
+  `read`/`write`/`edit`/`bash`/`grep`/`find`/`ls` с `**`); симметричные
+  `deny`/`revoke`; режимы-алиасы `read-all`=`ask`, `all`=`full-access`.
+  Guard hard-deny и managed policy сохраняются; полный доступ — режим
+  `full-access`/`all` с предупреждением и ограничением managed policy.
+- `internal/perm`: `ParseDirective`, `GrantDirective`, `RevokeDirective`,
+  алиасы `ParseMode`; `internal/config`: нормализация `permission-mode`
+  (`read-all`→`ask`, `all`→`full-access`), строгость проектных настроек;
+  `internal/policy`: алиасы в managed policy; `internal/core`: нормализация
+  режима запуска; CLI/TUI: подкоманды/аргументы директив, `/permissions
+  read-all|all`, `/mode read-all|all`, справка/автодополнение/`/settings`.
+- SPEC: `REQ-SEC-048`, `AC-SEC-04`, `SPEC.md`/`SPEC-B/C/D/F/H/P/Q/T/V`,
+  `TRACE-MAP.tsv`/`TRACE.tsv`; руководство и man RU/EN; план 0063, ADR-0015,
+  решение `D-69`, протокол `doc/ai/qa/permissions-directives.md`.
+- Тесты: `Test_ParseDirectivesAndModeAliases`,
+  `Test_ServiceGrantRevokeDirectives`, `Test_PermissionModeDirectiveAliases`,
+  `TestLoadDirectiveModeAliases`, `TestRun_ModeDirectiveAliases`,
+  `Test_Main_PermissionsDirectivesAndModeAliases`,
+  `TestLineModePermissionDirectivesAndModeAliases`,
+  `TestCommandArgumentCompletions` (дополнения).
+- Проверки: `go test -count=1 ./...` PASS (все пакеты, включая e2e),
+  `make check` PASS (tmux 23/23, PTY, docs-i18n, commands-check,
+  confdocs-check, trace 174 строки, glossary, arch, secdev, safe-go-scan),
+  `make readme`, `make index`, `make trace` — PASS.
