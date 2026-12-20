@@ -231,6 +231,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			OnEvent:                    onEvent,
 			Audit:                      auditRec,
 			AuditActor:                 role.Name,
+			Pricing:                    pricingFromModel(resolved.ModelConfig),
 			ToolLimits:                 toolLimitsFromConfig(cfg),
 			SessionMaxTokens:           cfg.Limits.SessionMaxTokens,
 			SessionMaxCost:             cfg.Limits.SessionMaxCost,

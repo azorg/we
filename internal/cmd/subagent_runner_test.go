@@ -180,4 +180,43 @@ func TestSubagentRunnerReportsUsage(t *testing.T) {
 	}
 }
 
+// TestSubagentRunnerReportsPricedUsage checks that a subagent running on a
+// model with a configured tariff reports cost/energy in the same units as the
+// main agent (REQ-AGENT-004: cost of the subagent is part of session usage).
+func TestSubagentRunnerReportsPricedUsage(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"sub done"},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":7,"total_tokens":18}}`))
+	}))
+	defer srv.Close()
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"mock": {API: "openai-completions", BaseURL: srv.URL + "/v1", Models: map[string]config.Model{
+			"m1": {InputCost: 1.0, OutputCost: 2.0, Currency: "USD"},
+		}},
+	}
+	cfg.DefaultModel = "mock/m1"
+	cfg.SubagentMaxDepth = 1
+	roles := []agent.Role{{Name: "helper"}}
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	var got core.Usage
+	if _, err := runner(context.Background(), core.SubagentRequest{
+		Role: "helper", Prompt: "x", ParentModel: "mock/m1",
+		ReportUsage: func(u core.Usage) { got = u },
+	}); err != nil {
+		t.Fatalf("subagent error: %v", err)
+	}
+	// (11 input tokens * $1.0 + 7 output tokens * $2.0) / 1e6 = $0.000025.
+	const wantCost = 0.000025
+	if !got.CostKnown || got.Currency != "USD" {
+		t.Fatalf("reported cost known=%v currency=%q, want known USD", got.CostKnown, got.Currency)
+	}
+	if diff := got.Cost - wantCost; diff > 1e-12 || diff < -1e-12 {
+		t.Errorf("reported cost = %.9f, want %.9f", got.Cost, wantCost)
+	}
+}
+
 // EOF: "subagent_runner_test.go"
