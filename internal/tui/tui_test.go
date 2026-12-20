@@ -2029,13 +2029,13 @@ func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
-		busy: true, busyStart: time.Now(), iterRXToks: 12, iterTXToks: 34, iterRXBytes: 56, iterTXBytes: 78,
+		busy: true, busyStart: time.Now(), iterRXToks: 12, iterTXToks: 34, iterRXBytes: 1048576, iterTXBytes: 1536,
 		usage: core.Usage{InputTokens: 900, OutputTokens: 800, ResponseBytes: 700},
 	}
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	for _, want := range []string{"Working", "RX tokens: 12", "TX tokens: 34", "RX bytes: 56", "TX bytes: 78", "Esc abort"} {
+	for _, want := range []string{"Working", "RX tokens: 12", "TX tokens: 34", "TX: 1.50 K", "RX: 1.00 M", "Esc abort"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("working status missing %q", want)
 		}

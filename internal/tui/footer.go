@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/pkg/bytesize"
 	"github.com/azorg/we/pkg/markdown"
 )
 
@@ -218,8 +219,8 @@ func (s *session) fullFooterLines(cols int) []string {
 		if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
-		rest := fmt.Sprintf("  RX tokens: %d  TX tokens: %d  RX bytes: %d  TX bytes: %d  [Esc abort]",
-			s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes)
+		rest := fmt.Sprintf("  RX tokens: %d  TX tokens: %d  TX: %s  RX: %s  [Esc abort]",
+			s.iterRXToks, s.iterTXToks, bytesize.Format(int64(s.iterTXBytes)), bytesize.Format(int64(s.iterRXBytes)))
 		line2 = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
 	default:
 		rules := s.ruleCount()

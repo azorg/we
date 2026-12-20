@@ -157,6 +157,16 @@ type Theme struct {
 	Text    string `yaml:"text" json:"text"`
 	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
 	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
+
+	// Message group styles. Text is a foreground SGR code, Bg is a
+	// background SGR code. Empty values fall back to Prompt/Text/Muted
+	// (and no background) so existing user themes keep working.
+	UserMessageText      string `yaml:"userMessageText,omitempty" json:"userMessageText,omitempty"`
+	UserMessageBg        string `yaml:"userMessageBg,omitempty" json:"userMessageBg,omitempty"`
+	AssistantMessageText string `yaml:"assistantMessageText,omitempty" json:"assistantMessageText,omitempty"`
+	AssistantMessageBg   string `yaml:"assistantMessageBg,omitempty" json:"assistantMessageBg,omitempty"`
+	IntermediateText     string `yaml:"intermediateText,omitempty" json:"intermediateText,omitempty"`
+	IntermediateBg       string `yaml:"intermediateBg,omitempty" json:"intermediateBg,omitempty"`
 }
     Theme is one TUI color scheme expressed as SGR parameter strings.
 

@@ -85,6 +85,11 @@ func ParseModelPatterns(raw string) []string
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
     ParseModelRef parses provider/model[:thinking].
 
+func ParseTokenCount(raw string) (int, error)
+    ParseTokenCount parses a token count or human-readable size such as
+    "1000000", "130K" or "1M". K/M suffixes are case-insensitive and may be
+    fractional (e.g. 1.5M); a zero value is allowed for clearing limits.
+
 func ProbeEndpoint(baseURL string) (bool, string)
     ProbeEndpoint performs a short unauthenticated HTTP GET against baseURL and
     reports reachability without sending credentials. It is used by the setup

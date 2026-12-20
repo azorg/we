@@ -1119,3 +1119,13 @@ credential, селекторы `last`/`default`/`auto` сохраняются). 
 `alt+<char>`. Последствия: `REQ-TUI-002`, `SPEC-T` §3.2,
 `internal/tui/keybindings.go`/`editor.go`/`commands.go`, руководство
 RU/EN, тест `TestPiHotkeysAndKeybindingRemapping`.
+
+`D-84` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1). В
+статусной строке `Working` счётчики байтов переименованы из
+`RX bytes`/`TX bytes` в `TX: <human>`/`RX: <human>`; human-формат вынесен
+в микропакет `pkg/bytesize` (адаптирован алгоритм `cnet/pkg/system`:
+1024-основание, суффиксы `B`/`K`/`M`/`G`/`T`/`P`/`E`, для байтов целое
+`B`, для масштабированных — 2 знака после запятой). Пакет имеет `doc.go`,
+`interface.go`, unit-тесты и сгенерированные README. Последствия:
+`REQ-TUI-013`, `internal/tui/footer.go`, `pkg/bytesize`, руководство
+RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`.

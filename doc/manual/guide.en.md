@@ -538,7 +538,8 @@ session from that prefix, and `/fork <index>` forks explicitly.
 
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,
-`RX bytes`, `TX bytes` counters (reset for every request/iteration; cumulative
+`TX:` and `RX:` human-readable byte counters (`B`/`K`/`M`, 1024-based, two
+decimal places; reset for every request/iteration; cumulative
 session totals stay in the footer); typing continues (Enter queues a message)
 and Esc aborts. `/model` opens an
 interactive model picker (arrows or j/k, Enter, Esc).

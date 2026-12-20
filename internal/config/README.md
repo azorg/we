@@ -34,6 +34,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func NormalizeDefaultModelSpecial](#NormalizeDefaultModelSpecial)
 - [func ParseModelPatterns](#ParseModelPatterns)
 - [func ParseModelRef](#ParseModelRef)
+- [func ParseTokenCount](#ParseTokenCount)
 - [func ProbeEndpoint](#ProbeEndpoint)
 - [func RecordLastModel](#RecordLastModel)
 - [func Render](#Render)
@@ -179,7 +180,7 @@ func HasAPIKey(dir, provider string) (bool, error)
 ```
 
 <a name="IsDefaultModelSpecial"></a>
-## func [IsDefaultModelSpecial](<models.go#L214-L217>)
+## func [IsDefaultModelSpecial](<models.go#L248-L251>)
 
 IsDefaultModelSpecial reports whether ref is last, default or auto.
 
@@ -206,7 +207,7 @@ func LoadOAuthToken(dir, name string) (string, bool, error)
 ```
 
 <a name="MatchModelPattern"></a>
-## func [MatchModelPattern](<models.go#L790-L827>)
+## func [MatchModelPattern](<models.go#L824-L861>)
 
 MatchModelPattern reports whether one --models pattern matches entry.
 Patterns accept provider/model or model globs (*, ?), exact or fuzzy
@@ -256,7 +257,7 @@ func NormalizeCurrency(raw string) (string, error)
 ```
 
 <a name="NormalizeDefaultModelSpecial"></a>
-## func [NormalizeDefaultModelSpecial](<models.go#L204-L211>)
+## func [NormalizeDefaultModelSpecial](<models.go#L238-L245>)
 
 NormalizeDefaultModelSpecial returns the canonical special selector value.
 
@@ -265,7 +266,7 @@ func NormalizeDefaultModelSpecial(ref string) (string, bool)
 ```
 
 <a name="ParseModelPatterns"></a>
-## func [ParseModelPatterns](<models.go#L775-L784>)
+## func [ParseModelPatterns](<models.go#L809-L818>)
 
 ParseModelPatterns splits a comma-separated --models pattern list and
 trims empty entries.
@@ -275,12 +276,23 @@ func ParseModelPatterns(raw string) []string
 ```
 
 <a name="ParseModelRef"></a>
-## func [ParseModelRef](<models.go#L306-L329>)
+## func [ParseModelRef](<models.go#L340-L363>)
 
 ParseModelRef parses provider/model[:thinking].
 
 ```go
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
+```
+
+<a name="ParseTokenCount"></a>
+## func [ParseTokenCount](<models.go#L46-L73>)
+
+ParseTokenCount parses a token count or human-readable size such as
+"1000000", "130K" or "1M". K/M suffixes are case-insensitive and may be
+fractional (e.g. 1.5M); a zero value is allowed for clearing limits.
+
+```go
+func ParseTokenCount(raw string) (int, error)
 ```
 
 <a name="ProbeEndpoint"></a>
@@ -295,7 +307,7 @@ func ProbeEndpoint(baseURL string) (bool, string)
 ```
 
 <a name="RecordLastModel"></a>
-## func [RecordLastModel](<models.go#L271-L297>)
+## func [RecordLastModel](<models.go#L305-L331>)
 
 RecordLastModel persists ref as the last user-selected model in the models
 file under dir. default-model: last resolves it on later launches.
@@ -323,7 +335,7 @@ func Reset(dir string) ([]string, error)
 ```
 
 <a name="ResolveAPIKey"></a>
-## func [ResolveAPIKey](<models.go#L653-L678>)
+## func [ResolveAPIKey](<models.go#L687-L712>)
 
 ResolveAPIKey returns the credential for a resolved model using the order:
 explicit env var (APIKeyEnv), conventional env var, auth.json entry.
@@ -536,7 +548,7 @@ func (c *Config) AddProvider(name string, p Provider) error
 ```
 
 <a name="Config.DefaultModelRef"></a>
-### func (Config) [DefaultModelRef](<models.go#L261-L267>)
+### func (Config) [DefaultModelRef](<models.go#L295-L301>)
 
 DefaultModelRef resolves default-model (including last/default/auto) into a
 concrete provider/model[:thinking] reference.
@@ -546,7 +558,7 @@ func (c Config) DefaultModelRef() (string, error)
 ```
 
 <a name="Config.ListModels"></a>
-### func (Config) [ListModels](<models.go#L682-L754>)
+### func (Config) [ListModels](<models.go#L716-L788>)
 
 ListModels returns sorted configured models (including the implicit
 legacy provider).
@@ -576,7 +588,7 @@ func (c *Config) MutateModel(ref string, fn func(*Model) error) error
 ```
 
 <a name="Config.Normalize"></a>
-### func (*Config) [Normalize](<models.go#L332-L377>)
+### func (*Config) [Normalize](<models.go#L366-L411>)
 
 Normalize fills compatibility fields and canonical API aliases in place.
 
@@ -621,7 +633,7 @@ func (c *Config) RemoveProvider(name string) error
 ```
 
 <a name="Config.Resolve"></a>
-### func (Config) [Resolve](<models.go#L498-L521>)
+### func (Config) [Resolve](<models.go#L532-L555>)
 
 Resolve resolves a model reference (empty uses default-model) into a full
 provider/model/API selection.
@@ -740,7 +752,7 @@ type Loader interface {
 ```
 
 <a name="Model"></a>
-## type [Model](<models.go#L42-L106>)
+## type [Model](<models.go#L76-L140>)
 
 Model describes one model entry within a provider.
 
@@ -813,7 +825,7 @@ type Model struct {
 ```
 
 <a name="ModelEntry"></a>
-## type [ModelEntry](<models.go#L163-L189>)
+## type [ModelEntry](<models.go#L197-L223>)
 
 ModelEntry is one row for model listing and selection UIs.
 
@@ -848,7 +860,7 @@ type ModelEntry struct {
 ```
 
 <a name="FilterModels"></a>
-### func [FilterModels](<models.go#L758-L771>)
+### func [FilterModels](<models.go#L792-L805>)
 
 FilterModels returns entries whose ref/provider/model/name contains query
 (case-insensitive). An empty query returns all entries.
@@ -858,7 +870,7 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry
 ```
 
 <a name="FilterModelsByPatterns"></a>
-### func [FilterModelsByPatterns](<models.go#L831-L845>)
+### func [FilterModelsByPatterns](<models.go#L865-L879>)
 
 FilterModelsByPatterns keeps entries matching any --models pattern. An
 empty pattern list returns all entries.
@@ -868,7 +880,7 @@ func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntr
 ```
 
 <a name="ModelsFile"></a>
-## type [ModelsFile](<models.go#L109-L123>)
+## type [ModelsFile](<models.go#L143-L157>)
 
 ModelsFile is the persistent models.yaml models/provider configuration.
 
@@ -891,7 +903,7 @@ type ModelsFile struct {
 ```
 
 <a name="Provider"></a>
-## type [Provider](<models.go#L20-L39>)
+## type [Provider](<models.go#L22-L41>)
 
 Provider describes one configured LLM provider endpoint and its models.
 
@@ -984,7 +996,7 @@ type RedactionMarkersConfig struct {
 ```
 
 <a name="Resolved"></a>
-## type [Resolved](<models.go#L126-L160>)
+## type [Resolved](<models.go#L160-L194>)
 
 Resolved is a fully resolved model selection.
 

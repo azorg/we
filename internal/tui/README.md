@@ -60,7 +60,7 @@ var BuiltinThemeNames = []string{
 ```
 
 <a name="IsKnownTheme"></a>
-## func [IsKnownTheme](<theme.go#L279-L282>)
+## func [IsKnownTheme](<theme.go#L344-L347>)
 
 IsKnownTheme reports whether name resolves to a built-in or user theme.
 
@@ -78,7 +78,7 @@ func IsTerminal(f *os.File) bool
 ```
 
 <a name="Paint"></a>
-## func [Paint](<theme.go#L286-L291>)
+## func [Paint](<theme.go#L351-L356>)
 
 Paint wraps text in an SGR sequence; it returns plain text when code is
 empty or colors are disabled.
@@ -88,7 +88,7 @@ func Paint(text, code string, colors bool) string
 ```
 
 <a name="ThemeNames"></a>
-## func [ThemeNames](<theme.go#L247-L276>)
+## func [ThemeNames](<theme.go#L312-L341>)
 
 ThemeNames lists built-in and user theme names (sorted).
 
@@ -119,7 +119,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L181>)
+### func [New](<tui.go#L191>)
 
 New returns the default TUI App implementation.
 
@@ -151,7 +151,7 @@ type ExtensionCommand struct {
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L147-L150>)
+## type [Keybindings](<keybindings.go#L168-L171>)
 
 Keybindings maps action ids to key combinations.
 
@@ -163,7 +163,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L164-L206>)
+### func [LoadKeybindings](<keybindings.go#L185-L227>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -173,7 +173,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L298-L313>)
+### func (*Keybindings) [Action](<keybindings.go#L379-L394>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -182,7 +182,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L244-L295>)
+### func (*Keybindings) [Save](<keybindings.go#L325-L376>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -192,7 +192,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L316-L322>)
+### func (*Keybindings) [Set](<keybindings.go#L397-L409>)
 
 Set replaces the key list for an action and saves the file.
 
@@ -297,7 +297,7 @@ type Summarizer func(ctx context.Context, modelRef, prompt string) (string, erro
 ```
 
 <a name="Theme"></a>
-## type [Theme](<theme.go#L18-L30>)
+## type [Theme](<theme.go#L18-L40>)
 
 Theme is one TUI color scheme expressed as SGR parameter strings.
 
@@ -314,11 +314,21 @@ type Theme struct {
 	Text    string `yaml:"text" json:"text"`
 	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
 	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
+
+	// Message group styles. Text is a foreground SGR code, Bg is a
+	// background SGR code. Empty values fall back to Prompt/Text/Muted
+	// (and no background) so existing user themes keep working.
+	UserMessageText      string `yaml:"userMessageText,omitempty" json:"userMessageText,omitempty"`
+	UserMessageBg        string `yaml:"userMessageBg,omitempty" json:"userMessageBg,omitempty"`
+	AssistantMessageText string `yaml:"assistantMessageText,omitempty" json:"assistantMessageText,omitempty"`
+	AssistantMessageBg   string `yaml:"assistantMessageBg,omitempty" json:"assistantMessageBg,omitempty"`
+	IntermediateText     string `yaml:"intermediateText,omitempty" json:"intermediateText,omitempty"`
+	IntermediateBg       string `yaml:"intermediateBg,omitempty" json:"intermediateBg,omitempty"`
 }
 ```
 
 <a name="LoadThemePaths"></a>
-### func [LoadThemePaths](<theme.go#L143-L185>)
+### func [LoadThemePaths](<theme.go#L166-L208>)
 
 LoadThemePaths loads explicit theme files or directories (--theme).
 Directories contribute direct .yaml/.yml/.json files; the result is sorted
@@ -329,7 +339,7 @@ func LoadThemePaths(paths ...string) []Theme
 ```
 
 <a name="LookupTheme"></a>
-### func [LookupTheme](<theme.go#L71-L87>)
+### func [LookupTheme](<theme.go#L81-L98>)
 
 LookupTheme resolves a built-in or user theme by name. User themes are
 YAML files in ~/.we/themes (JSON is accepted as the second format).

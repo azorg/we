@@ -41,7 +41,7 @@ on top of this core in later slices.
 - [type Usage](#Usage)
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L587-L596>)
+## func [DirectoryCapability](<loop.go#L600-L609>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -51,7 +51,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L602-L639>)
+## func [DirectoryGrantPlan](<loop.go#L615-L652>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -85,6 +85,8 @@ type ApprovalDecision string
 <a name="ApprovalSession"></a>
 <a name="ApprovalProject"></a>
 <a name="ApprovalGlobal"></a>
+<a name="ApprovalShellSession"></a>
+<a name="ApprovalShellProject"></a>
 <a name="ApprovalDeny"></a>
 <a name="ApprovalDirOnce"></a>
 <a name="ApprovalDirSession"></a>
@@ -100,6 +102,10 @@ const (
 	ApprovalProject ApprovalDecision = "project"
 	// ApprovalGlobal allows matching calls globally for this user (persisted).
 	ApprovalGlobal ApprovalDecision = "global"
+	// ApprovalShellSession allows all shell (bash) commands for this session.
+	ApprovalShellSession ApprovalDecision = "shell-session"
+	// ApprovalShellProject allows all shell (bash) commands for this project.
+	ApprovalShellProject ApprovalDecision = "shell-project"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
 
@@ -113,7 +119,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L177-L184>)
+## type [ApprovalRequest](<interface.go#L181-L188>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -129,7 +135,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L188-L190>)
+## type [Approver](<interface.go#L192-L194>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -205,7 +211,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L303-L306>)
+## type [Loop](<interface.go#L307-L310>)
 
 Loop is the agent-loop component contract.
 
@@ -229,7 +235,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L208-L300>)
+## type [Options](<interface.go#L212-L304>)
 
 Options configures one agent loop run.
 
@@ -451,7 +457,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L193-L202>)
+## type [SubagentRequest](<interface.go#L197-L206>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -469,7 +475,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L205>)
+## type [SubagentRunner](<interface.go#L209>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 

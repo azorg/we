@@ -39,6 +39,10 @@ const (
 	ApprovalProject ApprovalDecision = "project"
 	// ApprovalGlobal allows matching calls globally for this user (persisted).
 	ApprovalGlobal ApprovalDecision = "global"
+	// ApprovalShellSession allows all shell (bash) commands for this session.
+	ApprovalShellSession ApprovalDecision = "shell-session"
+	// ApprovalShellProject allows all shell (bash) commands for this project.
+	ApprovalShellProject ApprovalDecision = "shell-project"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
 

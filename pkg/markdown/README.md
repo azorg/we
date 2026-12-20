@@ -28,7 +28,7 @@ func HiddenRune(r rune) bool
 ```
 
 <a name="Render"></a>
-## func [Render](<render.go#L24-L96>)
+## func [Render](<render.go#L24-L103>)
 
 Render converts markdown text into sanitized display lines, applying ANSI
 styling when style.Colors is enabled. Fenced code blocks, diff blocks,
@@ -49,7 +49,7 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L178-L214>)
+## func [Truncate](<render.go#L200-L236>)
 
 Truncate cuts a styled line to at most width visible runes, preserving
 ANSI SGR sequences and appending a reset if any escape was emitted.
@@ -59,7 +59,7 @@ func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L153-L174>)
+## func [VisibleWidth](<render.go#L175-L196>)
 
 VisibleWidth returns the display width of a line ignoring ANSI SGR escapes.
 
@@ -68,7 +68,7 @@ func VisibleWidth(s string) int
 ```
 
 <a name="Wrap"></a>
-## func [Wrap](<render.go#L218-L237>)
+## func [Wrap](<render.go#L240-L259>)
 
 Wrap splits a (possibly ANSI-styled) line into display lines no wider than
 width visible runes. Long words are broken to fit the width.
@@ -78,7 +78,7 @@ func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L25>)
+## type [Style](<interface.go#L6-L29>)
 
 Style configures ANSI styling for markdown rendering.
 
@@ -86,6 +86,10 @@ Style configures ANSI styling for markdown rendering.
 type Style struct {
 	// Colors enables ANSI SGR wrapping.
 	Colors bool
+	// Text colors plain text not matched by inline rules.
+	Text string
+	// Background sets a base background SGR for every rendered line.
+	Background string
 	// Heading colors headings (# .. ######).
 	Heading string
 	// Bold colors **bold** text.
@@ -106,7 +110,7 @@ type Style struct {
 ````
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L28-L41>)
+### func [DefaultStyle](<interface.go#L32-L45>)
 
 DefaultStyle returns a readable style (colors can be disabled for line mode).
 
