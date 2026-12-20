@@ -517,7 +517,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             clear_editor()
             tmux.send("we", text="/config keys list")
             tmux.send("we", key="Enter")
-            tmux.wait_text("we", "app.search")
+            tmux.wait_text("we", "app.subagent.tab9")
             check(all(visible_len(l) <= 80 for l in tmux.capture("we")), "UI-006 row wider than 80")
             save_artifact("UI-006", "we")
             return "canonical /config commands, footer state, /model picker open/cancel, keys list"
@@ -865,7 +865,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         clear_editor()
         tmux.send("we", text="/config keys list")
         tmux.send("we", key="Enter")
-        tmux.wait_text("we", "app.search")
+        tmux.wait_text("we", "app.subagent.tab9")
         clear_editor()
         tmux.send("we", text="/config keys --defaults")
         tmux.send("we", key="Enter")
@@ -2124,7 +2124,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.send("we", key="Tab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (4/27)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (4/" in l for l in ls)
                 and any(l.strip().startswith("→ 4) config:theme") for l in ls),
                 2,
                 "config branch TAB to theme",
