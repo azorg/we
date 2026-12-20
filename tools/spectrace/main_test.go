@@ -62,3 +62,27 @@ func TestCollectSpecIDsAndRender(t *testing.T) {
 		t.Fatalf("render = %q", out)
 	}
 }
+
+func TestCollectSpecIDsTwoDigitACAndNoFalsePositives(t *testing.T) {
+	dir := t.TempDir()
+	content := "`AC-TUI-01` `AC-CFG-10` `REQ-X-001` `UI-001` `AC-X-0001` `AC-X-1` `XAC-X-01`"
+	_ = os.WriteFile(filepath.Join(dir, "SPEC.md"), []byte(content), 0o644)
+	ids, err := collectSpecIDs(dir)
+	if err != nil {
+		t.Fatalf("collect err=%v", err)
+	}
+	want := map[string]bool{"AC-TUI-01": true, "AC-CFG-10": true, "REQ-X-001": true}
+	if len(ids) != len(want) {
+		t.Fatalf("collect = %v, want %v", ids, want)
+	}
+	for id := range want {
+		if !ids[id] {
+			t.Fatalf("missing %s in %v", id, ids)
+		}
+	}
+	for _, id := range []string{"UI-001", "AC-X-0001", "AC-X-1"} {
+		if ids[id] {
+			t.Fatalf("unexpected id %s in %v", id, ids)
+		}
+	}
+}
