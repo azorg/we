@@ -816,3 +816,9 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
 - Остаток: локальный `~/.we/config.yaml` содержит явный
   `max-tokens: 2048`; для dogfood — `we config set max-tokens 8192`.
+
+- Дефект 0012 (ОТКРЫТ, P1): после `Ctrl+G` → vim → выход TUI остаётся
+  пустым — `restoreTUI` не сбрасывает `lastFrame`, дифференциальный
+  рендер пропускает неизменённые строки; воспроизведено в tmux 80x24
+  (`build/bugs/0012/`), файл
+  `doc/ai/bugs/0012.external-editor-blank-tui.md`.

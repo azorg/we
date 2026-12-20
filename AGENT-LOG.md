@@ -1988,3 +1988,19 @@
   trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
 - Остаток: локальный `~/.we/config.yaml` Автора содержит явный
   `max-tokens: 2048`; для dogfood — `we config set max-tokens 8192`.
+
+## Сессия 2026-12-20: заведён дефект 0012 — пустой TUI после Ctrl+G/vim
+
+- По сообщению Автора: после запуска vim через `Ctrl+G` и выхода из vim
+  раскладка TUI `we` не отображается корректно. Воспроизведено в tmux
+  80x24 на `e73843f` (изолированные `HOME`/`WE_AGENT_DIR`,
+  `EDITOR=vim`): после `:q!` экран пуст (0 непустых строк,
+  `build/bugs/0012/after.txt`), курсор `0 20` сохраняется.
+- Первопричина: `restoreTUI` в `internal/tui/editor.go:321-333` заново
+  входит в alt-screen, но не сбрасывает кеш дифференциального кадра
+  `lastFrame`; `renderRaw` (`internal/tui/tui.go:3309-3329`) считает все
+  строки неизменёнными и не выводит их в новый пустой буфер.
+- Заведён `doc/ai/bugs/0012.external-editor-blank-tui.md` (статус
+  ОТКРЫТ, P1); план исправления/регресса: сброс кеша кадра при
+  release/restore, unit-регресс и tmux `UI-028`. Код не менялся.
+- Артефакты: `build/bugs/0012/before.*`, `vim.txt`, `after.*`.
