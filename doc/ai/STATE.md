@@ -894,3 +894,19 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   0010. Артефакты: `build/bugs/0015/`. Код не менялся — нужен выбор
   варианта исправления (A/B/C).
 - Проверки: `go test ./internal/core -run TestRun_MaxSteps -count=1` PASS.
+
+## Сессия 2026-12-20: дефект 0015 — архитектурная причина подтверждена (pi/opencode)
+
+- Сравнение с pi 1.10.0/opencode v2.4.6: у opencode `steps` — «Maximum
+  number of agentic iterations before forcing text-only response»; у pi
+  stateful turn-loop без жёсткого `maxSteps` с хуками
+  `prepareRequest`/`transformContext`/`finishTurn`, очередями
+  steering/follow-up и авто-компакцией между ходами; в `we` —
+  stateless `core.Run` с жёстким `MaxSteps` (`internal/core/loop.go:119,274`),
+  очереди/компакция в TUI, а не в ядре.
+- Обновлён `doc/ai/bugs/0015.*` (§3.6, §5.1D, §10); создан проект
+  `doc/ai/adr/0019-stateful-agent-core-loop.md` (ПРЕДЛОЖЕНО, проект
+  `D-90`) и запись в `doc/ai/adr/README.md`; артефакт
+  `build/bugs/0015/arch-comparison.txt`.
+- Код не менялся: требуется решение Автора по ADR-0019 (этап 1 —
+  финализация text-only, этап 2 — stateful turn-loop в ядре).

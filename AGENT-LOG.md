@@ -2103,3 +2103,26 @@
   менялся, нужно решение Автора.
 - Проверки: `go test ./internal/core -run TestRun_MaxSteps -count=1` PASS
   (воспроизведение текущего поведения).
+
+## Сессия 2026-12-20: дефект 0015 — архитектурная причина (pi/opencode) (AI-ассистент)
+
+- По замечанию Автора проверено, что именно не реализовано в ядре.
+  Подтверждено сравнением:
+  * opencode v2.4.6 (`AgentConfig.steps`): «Maximum number of agentic
+    iterations before forcing text-only response» — лимит шагов является
+    бюджетом финализации, а не ошибкой;
+  * pi 1.10.0 (`pi-agent-core/dist/agent-loop.js:92-211`): stateful
+    turn-loop без жёсткого `maxSteps`, хуки `prepareRequest`/
+    `transformContext`/`finishTurn`, очереди steering/follow-up;
+    `pi-coding-agent/dist/core/agent-session.js:489-504,606-625` —
+    авто-компакция между ходами;
+  * we: stateless `core.Run`, `internal/core/loop.go:119,274` —
+    жёсткий `MaxSteps` с ошибкой после tool-batch; очереди/компакция
+    находятся в TUI, а не в UI-agnostic ядре.
+- Обновлён `doc/ai/bugs/0015.*` (§3.6, §5.1 вариант D, §10), создан
+  проект ADR `doc/ai/adr/0019-stateful-agent-core-loop.md`
+  (ПРЕДЛОЖЕНО, проект `D-90`), запись в `doc/ai/adr/README.md`;
+  артефакт `build/bugs/0015/arch-comparison.txt`.
+- Код не менялся: архитектурное изменение требует решения Автора
+  (ADR/`D-90`); этап 1 — opencode-подобная финализация, этап 2 —
+  stateful turn-loop в ядре.
