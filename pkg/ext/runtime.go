@@ -137,7 +137,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 	args := extensionSandboxArgs(absDir, m, execName, execArgs)
 	cmd = exec.Command(bwrap, args...)
 	cmd.Dir = absDir
-	cmd.Env = sanitizedRuntimeEnv()
+	cmd.Env = runtimeEnvWithSecrets(m)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -174,6 +174,35 @@ func findBwrap() (string, error) {
 		return "", errors.New("bwrap not found in PATH")
 	}
 	return path, nil
+}
+
+func runtimeEnvWithSecrets(m Manifest) []string {
+	env := sanitizedRuntimeEnv()
+	v, ok := m.Permissions["secrets"]
+	if !ok || v == nil {
+		return env
+	}
+	var names []string
+	switch x := v.(type) {
+	case string:
+		names = []string{x}
+	case []any:
+		for _, item := range x {
+			names = append(names, fmt.Sprint(item))
+		}
+	case []string:
+		names = append(names, x...)
+	}
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if val, ok := os.LookupEnv(name); ok {
+			env = append(env, name+"="+val)
+		}
+	}
+	return env
 }
 
 func sanitizedRuntimeEnv() []string {

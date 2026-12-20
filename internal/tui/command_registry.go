@@ -542,6 +542,32 @@ func (s *session) commandRegistry() []commandSpec {
 			})
 		}
 	}
+	for _, ec := range s.opts.ExtensionCommands {
+		name := "/" + strings.TrimPrefix(strings.TrimSpace(ec.Name), "/")
+		if name == "/" || builtin[name] {
+			continue
+		}
+		desc := strings.TrimSpace(ec.Description)
+		if desc == "" {
+			desc = "extension command " + name
+		}
+		cmd := ec
+		specs = append(specs, commandSpec{
+			Name: name, Category: "Custom", Short: desc,
+			Description: "Run extension command " + name + ": " + desc,
+			Usage:       name + " [arguments]",
+			Args:        []commandArgHint{{Name: "arguments", Description: "extension command arguments"}},
+			Examples:    []string{name},
+			Dynamic:     true,
+			Handler: func(_ *session, args []string) string {
+				out, err := cmd.Run(args)
+				if err != nil {
+					return "error: " + err.Error()
+				}
+				return out
+			},
+		})
+	}
 	for _, pr := range s.prompts {
 		name := "/" + pr.Name
 		if builtin[name] {

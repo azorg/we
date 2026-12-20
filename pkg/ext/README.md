@@ -340,7 +340,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaOptions"></a>
-## type [LuaOptions](<lua.go#L20-L29>)
+## type [LuaOptions](<lua.go#L21-L32>)
 
 LuaOptions configures the in-process Lua runtime limits.
 
@@ -354,11 +354,13 @@ type LuaOptions struct {
 	MaxResultBytes int
 	// MaxLogs caps retained log lines (default 200).
 	MaxLogs int
+	// WorkDir is the workspace root used by capability APIs (fs/exec).
+	WorkDir string
 }
 ```
 
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L33-L40>)
+## type [LuaRuntime](<lua.go#L36-L43>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
@@ -375,7 +377,7 @@ type LuaRuntime struct {
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L43-L86>)
+### func [StartLua](<lua.go#L46-L89>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -384,7 +386,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L463-L470>)
+### func (*LuaRuntime) [Close](<lua.go#L674-L681>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -393,7 +395,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L412-L426>)
+### func (*LuaRuntime) [Event](<lua.go#L623-L637>)
 
 Event calls event(name, payload) if present.
 
@@ -402,7 +404,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L392-L409>)
+### func (*LuaRuntime) [Invoke](<lua.go#L603-L620>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -411,7 +413,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L440-L444>)
+### func (*LuaRuntime) [Logs](<lua.go#L651-L655>)
 
 Logs returns retained extension log lines.
 
@@ -420,7 +422,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L367-L389>)
+### func (*LuaRuntime) [Register](<lua.go#L578-L600>)
 
 Register calls the script's register() function if present.
 
@@ -429,7 +431,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L429-L437>)
+### func (*LuaRuntime) [Reload](<lua.go#L640-L648>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -438,7 +440,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L447-L460>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L658-L671>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -600,7 +602,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
 ```
 
 <a name="RuntimeClient.Close"></a>
-### func (*RuntimeClient) [Close](<runtime.go#L261-L280>)
+### func (*RuntimeClient) [Close](<runtime.go#L290-L309>)
 
 Close terminates the extension process and closes pipes.
 
@@ -609,7 +611,7 @@ func (c *RuntimeClient) Close() error
 ```
 
 <a name="RuntimeClient.Event"></a>
-### func (*RuntimeClient) [Event](<runtime.go#L418-L436>)
+### func (*RuntimeClient) [Event](<runtime.go#L447-L465>)
 
 Event sends a lifecycle notification event to the extension.
 
@@ -618,7 +620,7 @@ func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) err
 ```
 
 <a name="RuntimeClient.File"></a>
-### func (*RuntimeClient) [File](<runtime.go#L258>)
+### func (*RuntimeClient) [File](<runtime.go#L287>)
 
 File returns the extension directory associated with the client.
 
@@ -627,7 +629,7 @@ func (c *RuntimeClient) File() string
 ```
 
 <a name="RuntimeClient.Initialize"></a>
-### func (*RuntimeClient) [Initialize](<runtime.go#L370-L380>)
+### func (*RuntimeClient) [Initialize](<runtime.go#L399-L409>)
 
 Initialize performs the initialize handshake with manifest and permissions.
 
@@ -636,7 +638,7 @@ func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
 ```
 
 <a name="RuntimeClient.Invoke"></a>
-### func (*RuntimeClient) [Invoke](<runtime.go#L403-L415>)
+### func (*RuntimeClient) [Invoke](<runtime.go#L432-L444>)
 
 Invoke calls one registered tool/command by name with arguments.
 
@@ -645,7 +647,7 @@ func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string
 ```
 
 <a name="RuntimeClient.Register"></a>
-### func (*RuntimeClient) [Register](<runtime.go#L394-L400>)
+### func (*RuntimeClient) [Register](<runtime.go#L423-L429>)
 
 Register calls register and returns advertised tools/commands/hooks.
 
@@ -654,7 +656,7 @@ func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="RuntimeClient.Shutdown"></a>
-### func (*RuntimeClient) [Shutdown](<runtime.go#L439-L446>)
+### func (*RuntimeClient) [Shutdown](<runtime.go#L468-L475>)
 
 Shutdown calls shutdown, closes the process, and waits for exit.
 

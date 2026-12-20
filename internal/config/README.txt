@@ -82,6 +82,11 @@ func ParseModelPatterns(raw string) []string
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
     ParseModelRef parses provider/model[:thinking].
 
+func ProbeEndpoint(baseURL string) (bool, string)
+    ProbeEndpoint performs a short unauthenticated HTTP GET against baseURL and
+    reports reachability without sending credentials. It is used by the setup
+    wizard connection check (REQ-CFG-007).
+
 func RecordLastModel(dir, ref string) error
     RecordLastModel persists ref as the last user-selected model in the models
     file under dir. default-model: last resolves it on later launches.

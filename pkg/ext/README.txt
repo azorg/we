@@ -125,6 +125,8 @@ type LuaOptions struct {
 	MaxResultBytes int
 	// MaxLogs caps retained log lines (default 200).
 	MaxLogs int
+	// WorkDir is the workspace root used by capability APIs (fs/exec).
+	WorkDir string
 }
     LuaOptions configures the in-process Lua runtime limits.
 

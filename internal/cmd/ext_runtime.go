@@ -23,11 +23,44 @@ type extLuaTool struct {
 	Schema      map[string]any
 }
 
+type extCommand struct {
+	Name        string
+	Description string
+	Run         func(args []string) (string, error)
+}
+
 type extToolRuntime interface {
 	Register(context.Context) (ext.Registration, error)
 	Invoke(context.Context, string, map[string]any) (json.RawMessage, error)
 	Event(context.Context, string, any) error
 	Shutdown(context.Context) error
+}
+
+func parseExtCommands(items []any) []extCommand {
+	var out []extCommand
+	for _, raw := range items {
+		m, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		name, _ := m["name"].(string)
+		name = strings.TrimSpace(strings.TrimPrefix(name, "/"))
+		if name == "" {
+			continue
+		}
+		desc, _ := m["description"].(string)
+		out = append(out, extCommand{Name: name, Description: desc})
+	}
+	return out
+}
+
+func hasExtCommand(commands []extCommand, name string) bool {
+	for _, c := range commands {
+		if c.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 func parseExtHookNames(items []any) map[string]bool {
@@ -173,13 +206,18 @@ func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, tr
 // dispatcher: extensions that advertised hooks in register() receive lifecycle
 // and agent events via Event(). Hook errors are isolated and never crash core.
 func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, func(context.Context, string, any), error) {
+	cleanup, warnings, dispatch, _, err := registerExtensionToolsFull(reg, workspace, trusted, explicitPaths, noDiscovery, timeout)
+	return cleanup, warnings, dispatch, err
+}
+
+func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, func(context.Context, string, any), []extCommand, error) {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
 	agentDir := config.DefaultDir()
 	explicitInfos, err := explicitExtensionInfos(explicitPaths)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	explicitByPath := map[string]bool{}
 	for _, it := range explicitInfos {
@@ -204,6 +242,7 @@ func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, tru
 		}
 	}
 	var warnings []string
+	var commands []extCommand
 	var runtimes []extToolRuntime
 	type hookTarget struct {
 		name  string
@@ -248,7 +287,7 @@ func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, tru
 		var rt extToolRuntime
 		switch runtimeName {
 		case "lua":
-			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout})
+			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace})
 			if err != nil {
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
 				continue
@@ -282,6 +321,26 @@ func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, tru
 		}
 		if hooks := parseExtHookNames(regResp.Hooks); len(hooks) > 0 {
 			hookTargets = append(hookTargets, hookTarget{name: m.Name, rt: rt, hooks: hooks})
+		}
+		for _, cmd := range parseExtCommands(regResp.Commands) {
+			if cmd.Name == "" || hasExtCommand(commands, cmd.Name) {
+				continue
+			}
+			cmdRuntime := rt
+			cmdName := cmd.Name
+			commands = append(commands, extCommand{Name: cmdName, Description: cmd.Description, Run: func(args []string) (string, error) {
+				ctx, cancel := context.WithTimeout(context.Background(), timeout)
+				defer cancel()
+				raw, err := cmdRuntime.Invoke(ctx, "command:"+cmdName, map[string]any{"args": args})
+				if err != nil {
+					return "", err
+				}
+				var s string
+				if json.Unmarshal(raw, &s) == nil {
+					return s, nil
+				}
+				return string(raw), nil
+			}})
 		}
 		for _, t := range parseExtTools(regResp.Tools) {
 			if used[t.Name] {
@@ -323,7 +382,7 @@ func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, tru
 			})
 		}
 	}
-	return cleanup, warnings, dispatch, nil
+	return cleanup, warnings, dispatch, commands, nil
 }
 
 // EOF: "ext_runtime.go"

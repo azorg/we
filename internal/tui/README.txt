@@ -46,6 +46,13 @@ type Executor func(ctx context.Context, prompt string, attachments []llm.Content
     Executor runs one prompt through the agent core using the requested mode,
     model and approver. It is provided by cmd/we so the TUI reuses the core.
 
+type ExtensionCommand struct {
+	Name        string
+	Description string
+	Run         func(args []string) (string, error)
+}
+    ExtensionCommand is a dynamic slash command contributed by an extension.
+
 type Keybindings struct {
 	Bindings map[string][]string
 	Path     string
@@ -67,19 +74,21 @@ func (kb *Keybindings) Set(action string, keys []string) error
     Set replaces the key list for an action and saves the file.
 
 type Options struct {
-	Streams      Streams
-	WorkDir      string
-	Config       config.Config
-	Permissions  *perm.Service
-	Redaction    *redact.Engine
-	ModelRef     string
-	TuiMode      string
-	Thinking     string
-	Mode         core.PermissionMode
-	Executor     Executor
-	Previewer    Previewer
-	Summarizer   Summarizer
-	SessionStore *sessionpkg.FileStore
+	Streams     Streams
+	WorkDir     string
+	Config      config.Config
+	Permissions *perm.Service
+	Redaction   *redact.Engine
+	ModelRef    string
+	TuiMode     string
+	Thinking    string
+	Mode        core.PermissionMode
+	Executor    Executor
+	Previewer   Previewer
+	Summarizer  Summarizer
+	// ExtensionCommands are dynamic slash commands advertised by extensions.
+	ExtensionCommands []ExtensionCommand
+	SessionStore      *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
 	// SessionName sets the display name for a newly started session.

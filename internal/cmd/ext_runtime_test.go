@@ -283,3 +283,44 @@ end
 		t.Fatalf("hook count = %+v err=%v", res, err)
 	}
 }
+
+func TestRegisterExtensionCommands(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	dir := filepath.Join(agent, "ext", "cmdext")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := "name: cmdext\nversion: 0.1.0\napi_version: \"1\"\nruntime: lua\ndescription: cmd test\nentry: main.lua\npermissions: {}\n"
+	luaSrc := `function register()
+  return {tools = {}, commands = {{name = "hello", description = "say hello"}}}
+end
+function invoke(name, args)
+  if name == "command:hello" then
+    local a = args.args or {}
+    return "cmd:" .. tostring(a[1] or "") .. ":" .. tostring(a[2] or "")
+  end
+  return {}
+end
+`
+	if err := os.WriteFile(filepath.Join(dir, "manifest.yaml"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.lua"), []byte(luaSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg := tools.NewRegistry()
+	cleanup, warnings, _, commands, err := registerExtensionToolsFull(reg, ws, false, nil, false, 2*time.Second)
+	if err != nil {
+		t.Fatalf("register: %v warnings=%v", err, warnings)
+	}
+	defer cleanup()
+	if len(commands) != 1 || commands[0].Name != "hello" {
+		t.Fatalf("commands = %+v warnings=%v", commands, warnings)
+	}
+	out, err := commands[0].Run([]string{"one", "two"})
+	if err != nil || out != "cmd:one:two" {
+		t.Fatalf("command output = %q err=%v", out, err)
+	}
+}

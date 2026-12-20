@@ -187,11 +187,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	extDispatch := func(context.Context, string, any) {}
+	var extCommands []extCommand
 	if !noTools {
 		var extCleanup func()
 		var extWarnings []string
 		var extErr error
-		extCleanup, extWarnings, extDispatch, extErr = registerExtensionToolsWithEvents(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
+		extCleanup, extWarnings, extDispatch, extCommands, extErr = registerExtensionToolsFull(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
 			return 1
@@ -398,18 +399,25 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		mcpResources = mcpResourceSummary(workDir, trustedProject)
 	}
 	err = tui.New().Run(ctx, tui.Options{
-		Streams:        tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
-		WorkDir:        workDir,
-		Config:         cfg,
-		Permissions:    permSvc,
-		Redaction:      engine,
-		ModelRef:       modelRef,
-		TuiMode:        tuiMode,
-		Thinking:       llm.NormalizeThinking(thinkingFlag),
-		Mode:           mode,
-		Executor:       executor,
-		Previewer:      previewer,
-		Summarizer:     summarizer,
+		Streams:     tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
+		WorkDir:     workDir,
+		Config:      cfg,
+		Permissions: permSvc,
+		Redaction:   engine,
+		ModelRef:    modelRef,
+		TuiMode:     tuiMode,
+		Thinking:    llm.NormalizeThinking(thinkingFlag),
+		Mode:        mode,
+		Executor:    executor,
+		Previewer:   previewer,
+		Summarizer:  summarizer,
+		ExtensionCommands: func() []tui.ExtensionCommand {
+			out := make([]tui.ExtensionCommand, 0, len(extCommands))
+			for _, c := range extCommands {
+				out = append(out, tui.ExtensionCommand{Name: c.Name, Description: c.Description, Run: c.Run})
+			}
+			return out
+		}(),
 		SessionStore:   store,
 		InitialSession: initialSess,
 		SessionName:    sessSel.name,

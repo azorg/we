@@ -72,6 +72,27 @@ permissions:
 
 ## Runtime API
 
+### Capability API
+
+Lua extensions receive deny-by-default capability helpers checked against
+`manifest.permissions`:
+
+- `we.fs.read(path)` / `we.fs.write(path, content)` / `we.fs.list(path)`:
+  paths must be inside the workspace and listed in `permissions.fs.read` or
+  `permissions.fs.write` (relative paths are resolved against the workspace);
+- `we.exec.run(command, argsTable)`: the command must be listed in
+  `permissions.exec`; runs with a sanitized environment and timeout;
+- `we.secrets.get(name)`: returns the environment value only when `name` is
+  listed in `permissions.secrets`;
+- `we.permission(name)` reports declared permissions; `we.log`/`json` stay
+  as described below.
+
+Go/Python extensions receive declared `permissions.secrets` environment
+variables inside their sandbox; network is enabled only when `permissions.net`
+is declared. Registered `commands` appear as TUI `/<name>` commands; invoking
+one sends `invoke` with `name = "command:<name>"` and `arguments = {"args":
+[...]}`.
+
 ### Lua API
 
 A Lua extension entry file defines lifecycle globals. `register()` returns

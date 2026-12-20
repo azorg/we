@@ -31,21 +31,30 @@ type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm
 // Summarizer asks the selected model for a compaction summary.
 type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)
 
+// ExtensionCommand is a dynamic slash command contributed by an extension.
+type ExtensionCommand struct {
+	Name        string
+	Description string
+	Run         func(args []string) (string, error)
+}
+
 // Options configures one TUI session.
 type Options struct {
-	Streams      Streams
-	WorkDir      string
-	Config       config.Config
-	Permissions  *perm.Service
-	Redaction    *redact.Engine
-	ModelRef     string
-	TuiMode      string
-	Thinking     string
-	Mode         core.PermissionMode
-	Executor     Executor
-	Previewer    Previewer
-	Summarizer   Summarizer
-	SessionStore *sessionpkg.FileStore
+	Streams     Streams
+	WorkDir     string
+	Config      config.Config
+	Permissions *perm.Service
+	Redaction   *redact.Engine
+	ModelRef    string
+	TuiMode     string
+	Thinking    string
+	Mode        core.PermissionMode
+	Executor    Executor
+	Previewer   Previewer
+	Summarizer  Summarizer
+	// ExtensionCommands are dynamic slash commands advertised by extensions.
+	ExtensionCommands []ExtensionCommand
+	SessionStore      *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
 	// SessionName sets the display name for a newly started session.

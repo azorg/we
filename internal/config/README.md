@@ -33,6 +33,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func NormalizeDefaultModelSpecial](#NormalizeDefaultModelSpecial)
 - [func ParseModelPatterns](#ParseModelPatterns)
 - [func ParseModelRef](#ParseModelRef)
+- [func ProbeEndpoint](#ProbeEndpoint)
 - [func RecordLastModel](#RecordLastModel)
 - [func Render](#Render)
 - [func Reset](#Reset)
@@ -265,6 +266,17 @@ ParseModelRef parses provider/model[:thinking].
 
 ```go
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
+```
+
+<a name="ProbeEndpoint"></a>
+## func [ProbeEndpoint](<probe.go#L17-L41>)
+
+ProbeEndpoint performs a short unauthenticated HTTP GET against baseURL and
+reports reachability without sending credentials. It is used by the setup
+wizard connection check (REQ-CFG-007).
+
+```go
+func ProbeEndpoint(baseURL string) (bool, string)
 ```
 
 <a name="RecordLastModel"></a>

@@ -17,6 +17,7 @@ import "github.com/azorg/we/internal/tui"
 - [type App](#App)
   - [func New](#New)
 - [type Executor](#Executor)
+- [type ExtensionCommand](#ExtensionCommand)
 - [type Keybindings](#Keybindings)
   - [func LoadKeybindings](#LoadKeybindings)
   - [func (*Keybindings) Action](#Keybindings.Action)
@@ -92,7 +93,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L90-L93>)
+## type [App](<interface.go#L99-L102>)
 
 App is the TUI component contract.
 
@@ -120,6 +121,19 @@ model and approver. It is provided by cmd/we so the TUI reuses the core.
 
 ```go
 type Executor func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, onEvent func(core.Event)) (core.Result, error)
+```
+
+<a name="ExtensionCommand"></a>
+## type [ExtensionCommand](<interface.go#L35-L39>)
+
+ExtensionCommand is a dynamic slash command contributed by an extension.
+
+```go
+type ExtensionCommand struct {
+	Name        string
+	Description string
+	Run         func(args []string) (string, error)
+}
 ```
 
 <a name="Keybindings"></a>
@@ -173,25 +187,27 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L35-L87>)
+## type [Options](<interface.go#L42-L96>)
 
 Options configures one TUI session.
 
 ```go
 type Options struct {
-	Streams      Streams
-	WorkDir      string
-	Config       config.Config
-	Permissions  *perm.Service
-	Redaction    *redact.Engine
-	ModelRef     string
-	TuiMode      string
-	Thinking     string
-	Mode         core.PermissionMode
-	Executor     Executor
-	Previewer    Previewer
-	Summarizer   Summarizer
-	SessionStore *sessionpkg.FileStore
+	Streams     Streams
+	WorkDir     string
+	Config      config.Config
+	Permissions *perm.Service
+	Redaction   *redact.Engine
+	ModelRef    string
+	TuiMode     string
+	Thinking    string
+	Mode        core.PermissionMode
+	Executor    Executor
+	Previewer   Previewer
+	Summarizer  Summarizer
+	// ExtensionCommands are dynamic slash commands advertised by extensions.
+	ExtensionCommands []ExtensionCommand
+	SessionStore      *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
 	// SessionName sets the display name for a newly started session.

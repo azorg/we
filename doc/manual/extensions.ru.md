@@ -73,6 +73,27 @@ permissions:
 
 ## API рантаймов
 
+### Capability API
+
+Lua-расширения получают deny-by-default помощники возможностей с проверкой
+по `manifest.permissions`:
+
+- `we.fs.read(path)` / `we.fs.write(path, content)` / `we.fs.list(path)`:
+  путь должен быть внутри workspace и указан в `permissions.fs.read` или
+  `permissions.fs.write` (относительные пути разрешаются от workspace);
+- `we.exec.run(command, argsTable)`: команда должна быть в
+  `permissions.exec`; запуск с очищенным окружением и таймаутом;
+- `we.secrets.get(name)`: возвращает значение окружения только если `name`
+  указан в `permissions.secrets`;
+- `we.permission(name)` сообщает объявленные права; `we.log`/`json` — как
+  описано ниже.
+
+Go/Python-расширения получают объявленные в `permissions.secrets`
+переменные окружения внутри песочницы; сеть включается только при
+`permissions.net`. Зарегистрированные `commands` появляются как TUI-команды
+`/<name>`; вызов отправляет `invoke` с `name = "command:<name>"` и
+`arguments = {"args": [...]}`.
+
 ### Lua API
 
 Файл входа Lua-расширения определяет глобальные функции жизненного цикла.

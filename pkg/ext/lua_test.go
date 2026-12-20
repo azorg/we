@@ -161,3 +161,74 @@ func TestLuaEntryEscapeRejected(t *testing.T) {
 }
 
 // EOF: "lua_test.go"
+
+func TestLuaCapabilityAPIs(t *testing.T) {
+	ws := t.TempDir()
+	base := t.TempDir()
+	dir, err := New(base, "capdemo", "lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `
+function register()
+  return {tools={{name="cap", description="capability test"}}}
+end
+function invoke(name, args)
+  local out = {}
+  local ok, err = pcall(function() return we.fs.write("out.txt", "hello") end)
+  out.write = ok
+  ok, err = pcall(function() return we.fs.read("out.txt") end)
+  out.read = ok and err == "hello"
+  ok, err = pcall(function() return we.fs.read("secret.txt") end)
+  out.denied = not ok
+  ok, err = pcall(function() return we.fs.list("sub") end)
+  out.list = ok
+  out.secret = we.secrets.get("WE_TEST_SECRET")
+  ok, err = pcall(function() return we.exec.run("echo", {"ok"}) end)
+  out.exec = ok and string.find(err, "ok") ~= nil
+  ok, err = pcall(function() return we.exec.run("false", {}) end)
+  out.exec_denied = not ok
+  return out
+end
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.lua"), []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, "secret.txt"), []byte("no"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(ws, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Permissions = map[string]any{
+		"fs":      map[string]any{"read": []any{"out.txt", "sub"}, "write": []any{"out.txt"}},
+		"secrets": []any{"WE_TEST_SECRET"},
+		"exec":    []any{"echo"},
+	}
+	t.Setenv("WE_TEST_SECRET", "s3cr3t")
+	rt, err := StartLua(dir, m, LuaOptions{Timeout: 2 * time.Second, WorkDir: ws})
+	if err != nil {
+		t.Fatalf("StartLua: %v", err)
+	}
+	defer rt.Close()
+	raw, err := rt.Invoke(context.Background(), "cap", nil)
+	if err != nil {
+		t.Fatalf("Invoke: %v", err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"write", "read", "denied", "list", "exec", "exec_denied"} {
+		if out[key] != true {
+			t.Errorf("capability %s = %v (full=%v)", key, out[key], out)
+		}
+	}
+	if out["secret"] != "s3cr3t" {
+		t.Errorf("secret = %v", out["secret"])
+	}
+}

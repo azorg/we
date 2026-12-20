@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -26,6 +27,8 @@ type LuaOptions struct {
 	MaxResultBytes int
 	// MaxLogs caps retained log lines (default 200).
 	MaxLogs int
+	// WorkDir is the workspace root used by capability APIs (fs/exec).
+	WorkDir string
 }
 
 // LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
@@ -171,6 +174,119 @@ func (r *LuaRuntime) installAPI() {
 			L.Push(lua.LBool(permissionGranted(r.man.Permissions, name)))
 			return 1
 		}),
+		"secrets": L.NewTable(),
+		"fs":      L.NewTable(),
+		"exec":    L.NewTable(),
+	})
+	secretsTable := weTable.RawGetString("secrets").(*lua.LTable)
+	setLuaFields(secretsTable, map[string]lua.LValue{
+		"get": L.NewFunction(func(L *lua.LState) int {
+			name := strings.TrimSpace(L.CheckString(1))
+			if name == "" || !permissionAllowsName(r.man.Permissions, "secrets", name) {
+				L.RaiseError("permission denied: secrets.get(%s)", name)
+				return 0
+			}
+			L.Push(lua.LString(os.Getenv(name)))
+			return 1
+		}),
+	})
+	fsTable := weTable.RawGetString("fs").(*lua.LTable)
+	setLuaFields(fsTable, map[string]lua.LValue{
+		"read": L.NewFunction(func(L *lua.LState) int {
+			path, err := r.luaFSPath(L.CheckString(1), false)
+			if err != nil {
+				L.RaiseError("fs.read: %v", err)
+				return 0
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				L.RaiseError("fs.read: %v", err)
+				return 0
+			}
+			if len(data) > r.opts.MaxResultBytes {
+				L.RaiseError("fs.read: file exceeds %d bytes", r.opts.MaxResultBytes)
+				return 0
+			}
+			L.Push(lua.LString(string(data)))
+			return 1
+		}),
+		"write": L.NewFunction(func(L *lua.LState) int {
+			path, err := r.luaFSPath(L.CheckString(1), true)
+			if err != nil {
+				L.RaiseError("fs.write: %v", err)
+				return 0
+			}
+			data := L.CheckString(2)
+			if len(data) > r.opts.MaxResultBytes {
+				L.RaiseError("fs.write: content exceeds %d bytes", r.opts.MaxResultBytes)
+				return 0
+			}
+			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+				L.RaiseError("fs.write: %v", err)
+				return 0
+			}
+			if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+				L.RaiseError("fs.write: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
+		"list": L.NewFunction(func(L *lua.LState) int {
+			path, err := r.luaFSPath(L.CheckString(1), false)
+			if err != nil {
+				L.RaiseError("fs.list: %v", err)
+				return 0
+			}
+			entries, err := os.ReadDir(path)
+			if err != nil {
+				L.RaiseError("fs.list: %v", err)
+				return 0
+			}
+			names := make([]string, 0, len(entries))
+			for _, e := range entries {
+				names = append(names, e.Name())
+			}
+			L.Push(goToLua(L, names, 0))
+			return 1
+		}),
+	})
+	execTable := weTable.RawGetString("exec").(*lua.LTable)
+	setLuaFields(execTable, map[string]lua.LValue{
+		"run": L.NewFunction(func(L *lua.LState) int {
+			cmdName := strings.TrimSpace(L.CheckString(1))
+			if cmdName == "" || !permissionAllowsName(r.man.Permissions, "exec", cmdName) {
+				L.RaiseError("permission denied: exec.run(%s)", cmdName)
+				return 0
+			}
+			var args []string
+			if L.GetTop() >= 2 && L.Get(2) != lua.LNil {
+				if v, ok := luaToGo(L.Get(2), 0).([]any); ok {
+					for _, a := range v {
+						args = append(args, fmt.Sprint(a))
+					}
+				}
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), r.opts.Timeout)
+			defer cancel()
+			cmd := exec.CommandContext(ctx, cmdName, args...)
+			cmd.Dir = r.workDir()
+			path := os.Getenv("PATH")
+			if path == "" {
+				path = "/usr/local/bin:/usr/bin:/bin"
+			}
+			cmd.Env = []string{"PATH=" + path, "HOME=/tmp", "TMPDIR=/tmp", "LANG=C.UTF-8"}
+			out, err := cmd.CombinedOutput()
+			if len(out) > r.opts.MaxResultBytes {
+				out = out[:r.opts.MaxResultBytes]
+			}
+			if err != nil {
+				L.RaiseError("exec.run: %v: %s", err, strings.TrimSpace(string(out)))
+				return 0
+			}
+			L.Push(lua.LString(string(out)))
+			return 1
+		}),
 	})
 	ctxTable := L.NewTable()
 	ctxTable.RawSetString("timeout_ms", lua.LNumber(r.opts.Timeout.Milliseconds()))
@@ -185,6 +301,101 @@ func setLuaFields(t *lua.LTable, fields map[string]lua.LValue) {
 	for k, v := range fields {
 		t.RawSetString(k, v)
 	}
+}
+
+func permissionAllowsName(perms map[string]any, kind, name string) bool {
+	v, ok := perms[kind]
+	if !ok || v == nil {
+		return false
+	}
+	switch x := v.(type) {
+	case bool:
+		return x
+	case string:
+		return strings.TrimSpace(x) == name
+	case []any:
+		for _, item := range x {
+			if strings.TrimSpace(fmt.Sprint(item)) == name {
+				return true
+			}
+		}
+	case []string:
+		for _, item := range x {
+			if strings.TrimSpace(item) == name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (r *LuaRuntime) workDir() string {
+	if strings.TrimSpace(r.opts.WorkDir) != "" {
+		return r.opts.WorkDir
+	}
+	return r.dir
+}
+
+func (r *LuaRuntime) luaFSPath(raw string, write bool) (string, error) {
+	base, err := filepath.Abs(r.workDir())
+	if err != nil {
+		base = r.workDir()
+	}
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", errors.New("path is required")
+	}
+	cand := raw
+	if !filepath.IsAbs(cand) {
+		cand = filepath.Join(base, cand)
+	}
+	cand = filepath.Clean(cand)
+	kind := "read"
+	if write {
+		kind = "write"
+	}
+	if !permissionPathAllowed(r.man.Permissions, kind, base, cand) {
+		return "", fmt.Errorf("permission denied: %s %s", kind, raw)
+	}
+	return cand, nil
+}
+
+func permissionPathAllowed(perms map[string]any, kind, base, cand string) bool {
+	v, ok := perms["fs"]
+	if !ok || v == nil {
+		return false
+	}
+	m, ok := v.(map[string]any)
+	if !ok {
+		return false
+	}
+	list := m[kind]
+	var roots []string
+	switch x := list.(type) {
+	case string:
+		roots = []string{x}
+	case []any:
+		for _, item := range x {
+			roots = append(roots, fmt.Sprint(item))
+		}
+	case []string:
+		roots = append(roots, x...)
+	}
+	for _, root := range roots {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		absRoot := root
+		if !filepath.IsAbs(absRoot) {
+			absRoot = filepath.Join(base, absRoot)
+		}
+		absRoot = filepath.Clean(absRoot)
+		if cand == absRoot || strings.HasPrefix(cand, absRoot+string(filepath.Separator)) {
+			return true
+		}
+	}
+	return false
 }
 
 func permissionGranted(perms map[string]any, name string) bool {
