@@ -910,3 +910,23 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `build/bugs/0015/arch-comparison.txt`.
 - Код не менялся: требуется решение Автора по ADR-0019 (этап 1 —
   финализация text-only, этап 2 — stateful turn-loop в ядре).
+
+## Сессия 2026-12-20: дефект 0016 — ввод и спиннер Working под потоком дельт (AI-ассистент)
+
+- По сообщению Автора о подвисании ввода и застывшем спиннере при
+  обработке запроса заведён
+  `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md` (P1, ИСПРАВЛЕН):
+  цикл `runRaw` обрабатывал по одному событию `execEvents` с полной
+  перерисовкой и инкрементировал спиннер только по таймауту
+  `readInputByte(100ms)`.
+- Исправление `internal/tui/tui.go`: батчи событий (64), троттлинг
+  потоковых кадров 50 мс, опрос ввода 30 мс при активной работе,
+  `advanceWorkingSpinner` по wall-clock 100 мс; эхо ввода/resize/
+  approval/`execDone` рендерятся сразу.
+- Регресс: `TestWorkingSpinnerAdvancesByWallClockWhileBusy`; tmux
+  `UI-031` (`MockBurstStreamLLM`) — до фикса FAIL (эхо >1 с, 1 кадр),
+  после PASS (эхо ~12 мс, 6 кадров); `go test ./internal/tui` PASS,
+  `-race` PASS, tmux 30/30 PASS.
+- Документы: `TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL
+  `we-tui-testing`, `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-E-003`,
+  `REQ-TUI-013`), `make trace` PASS.

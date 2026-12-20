@@ -2126,3 +2126,25 @@
 - Код не менялся: архитектурное изменение требует решения Автора
   (ADR/`D-90`); этап 1 — opencode-подобная финализация, этап 2 —
   stateful turn-loop в ядре.
+
+## Сессия 2026-12-20: дефект 0016 — подвисание ввода/спиннер TUI под потоком (AI-ассистент)
+
+- По сообщению Автора: во время запроса TUI подвисает, ввод затруднён,
+  спиннер `Working` застывает при растущих `RXtok`/`RX`.
+- Воспроизведено в tmux 80x24 с mock SSE (поток 20 дельт/5 мс): при
+  бурсте 4000 дельт ввод `TYPED` не отображался за 6 с (виден `T`),
+  спиннер 1 кадр; `UI-031` до фикса FAIL, 29 PASS / 1 FAIL.
+- Первопричина в `internal/tui/tui.go:runRaw`: одно событие + полный
+  рендер за итерацию, starvation ввода; спиннер инкрементировался только
+  в ветке таймаута `!ok` опроса 100 мс.
+- Исправление: батчи событий (64), троттлинг потоковых перерисовок
+  50 мс, опрос ввода 30 мс при активной работе, `advanceWorkingSpinner`
+  по wall-clock 100 мс; немедленный рендер для эха/resize/approval/
+  `execDone`. Контракты/парсер/лейаут не менялись.
+- Регресс: `TestWorkingSpinnerAdvancesByWallClockWhileBusy`,
+  `MockBurstStreamLLM` + tmux `UI-031`; до/после: FAIL→PASS (эхо ~12 мс,
+  6 кадров, layout <=80); tmux 30/30 PASS; `go test ./internal/tui`
+  PASS (`-race` PASS).
+- Документы: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md`,
+  `doc/ai/qa/TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL, `TRACE-MAP/TRACE`
+  (`make trace`), `STATE.md`, `AGENT-LOG.md`.
