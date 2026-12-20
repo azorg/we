@@ -378,7 +378,7 @@ func (s *session) highlightHintLine(line string) string {
 }
 
 func isHelpInvocation(line string) bool {
-	fields := strings.Fields(strings.TrimSpace(line))
+	fields := splitCommandFields(strings.TrimSpace(line))
 	if len(fields) == 0 {
 		return false
 	}
@@ -690,7 +690,7 @@ func sanitize(s string) string {
 }
 
 func (s *session) handleCommand(line string) string {
-	fields := strings.Fields(line)
+	fields := splitCommandFields(line)
 	if len(fields) == 0 {
 		return ""
 	}
@@ -1113,7 +1113,7 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	if strings.HasPrefix(line, "/") {
-		fields := strings.Fields(line)
+		fields := splitCommandFields(line)
 		if len(fields) > 0 && !isBuiltinCommand(fields[0]) {
 			if spec, ok := s.lookupCommand(fields[0]); ok && spec.Dynamic && hasHelpFlag(fields[1:]) {
 				s.sayService(s.commandHelpText(fields[0]))
