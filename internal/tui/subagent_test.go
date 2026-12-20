@@ -730,4 +730,48 @@ func TestSubagentOrderStableAcrossParallelArrival(t *testing.T) {
 	}
 }
 
+func TestSubagentParallelInterleavedEvents(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	s.busy = true
+	lines := s.fullFooterLines(200)
+	if !strings.Contains(strings.Join(lines, "\n"), "sub:2/2") {
+		t.Fatalf("parallel badge missing: %q", lines)
+	}
+	tabLine, _ := s.buildSubagentTabBar(200)
+	if tabLine != "1 main | 2 s1 helper ● | 3 s2 reviewer ●" {
+		t.Errorf("parallel tab bar = %q", tabLine)
+	}
+	s.openSubagentPicker()
+	s.pickerIdx = 0
+	// Interleaved events for both workers keep independent state and picker selection.
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, AgentID: "s2", AgentRole: "reviewer", Delta: "two"})
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, AgentID: "s2", AgentRole: "reviewer", Usage: core.Usage{InputTokens: 10, OutputTokens: 4}})
+	s.handleStreamEvent(core.Event{Type: core.EventToolStart, AgentID: "s1", AgentRole: "helper", Tool: "read", Input: `{"path":"a"}`})
+	s.handleStreamEvent(core.Event{Type: core.EventToolEnd, AgentID: "s1", AgentRole: "helper", Tool: "read", Output: "ok"})
+	s.handleStreamEvent(core.Event{Type: core.EventSubagentEnd, AgentID: "s1", AgentRole: "helper", Subagent: &core.SubagentInfo{
+		ID: "s1", Role: "helper", Model: "p/m", Depth: 1, Status: "done", Step: 2, MaxSteps: 10,
+		Usage: core.Usage{InputTokens: 3, OutputTokens: 2},
+	}})
+	if s.pickerIdx != 0 || s.pickerSubagentIDs[0] != "s1" {
+		t.Errorf("live parallel update lost picker selection: idx=%d ids=%v", s.pickerIdx, s.pickerSubagentIDs)
+	}
+	if !strings.Contains(s.pickerItems[1], "RXtok:4") || !strings.Contains(s.pickerItems[1], "TXtok:10") {
+		t.Errorf("s2 live metrics missing: %q", s.pickerItems[1])
+	}
+	s.closePicker()
+	lines = s.fullFooterLines(200)
+	if !strings.Contains(strings.Join(lines, "\n"), "sub:1/2") {
+		t.Errorf("badge after s1 done = %q", lines)
+	}
+	tabLine, _ = s.buildSubagentTabBar(200)
+	if tabLine != "1 main | 2 s1 helper ✓ | 3 s2 reviewer ●" {
+		t.Errorf("tab bar after s1 done = %q", tabLine)
+	}
+	if s.subagentByID("s1").info.Step != 2 || s.subagentByID("s2").info.Step != 0 {
+		t.Errorf("independent steps wrong: s1=%d s2=%d", s.subagentByID("s1").info.Step, s.subagentByID("s2").info.Step)
+	}
+}
+
 // EOF: "subagent_test.go"
