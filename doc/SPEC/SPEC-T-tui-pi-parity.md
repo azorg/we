@@ -431,7 +431,9 @@ all/scoped, список, `Enter` — выбрать на сессию, `Ctrl+S`
 до `Ctrl+S`); per-model `modelThinkingLevels`; thinking-блоки
 сворачиваются `Ctrl+T`, отображение — по `hideThinkingBlock`.
 
-5.5. Доверие/ресурсы: при старте — проверка project trust
+5.5. Доверие/ресурсы: при старте — проверка project trust после
+завершения настройки доступа к LLM (при неполной конфигурации вопрос
+доверия откладывается до успешной настройки)
 (`--approve`/`--no-approve`, `defaultProjectTrust` ask/always/never);
 если решает пользователь — модальный экран `Trust project folder?` с
 путём, объяснением и выбором `Trust`/`Trust parent folder`/
@@ -598,14 +600,16 @@ fuzzy-автодополнение путей на границе токена, 
 проверка — unit/PTY/tmux тесты, сравнение с pi/opencode, `AC-TUI-01/02`.
 `REQ-TUI-025 (MUST)` — режимы ввода различимы: при неполной конфигурации
 TUI показывает предупреждение и явные команды настройки (`/wizard`, CLI,
-`/help`), но не запускает мастер автоматически; для мастера `/wizard`,
-`/energy`, доверия `y<ENTER>`/`n<ENTER>`, picker/approval/поиска/
-`/settings` линейка редактора содержит название режима/шаг и подсказку
-клавиш, рамка/поле используют семантический цвет темы; пока настройка не завершена,
-футер показывает `model:not configured`, пока модель не настроена; команды в
-`/help` и подсказках подсвечиваются отдельным цветом темы; plain/NO_COLOR
-читаем; проверка — unit/PTY/tmux `UI-025`, `TestInputMode*`,
-`TestSetupHint*`, `TestHelpCommandsHighlighted*`.
+`/help`), но не запускает мастер автоматически; доступ к LLM идёт первым,
+вопрос доверия проекту не смешивается с настройкой LLM и задаётся после
+неё; для мастера `/wizard`, `/energy`, доверия `y`/`n`,
+picker/approval/поиска/`/settings` линейка редактора содержит название
+режима/шаг и подсказку клавиш, рамка/поле используют семантический цвет
+темы; пока настройка не завершена, футер показывает `model:not configured`;
+команды в `/help` и подсказках подсвечиваются отдельным цветом темы;
+plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestInputMode*`,
+`TestSetupHint*`, `TestHelpCommandsHighlighted*`,
+`TestTUIOnboardingAsksLLMFirstThenTrust`.
 
 ## 8. Открытые вопросы TUI
 

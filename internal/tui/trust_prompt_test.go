@@ -49,3 +49,25 @@ func TestTrustPromptOnStartup(t *testing.T) {
 }
 
 // EOF: "trust_prompt_test.go"
+
+func TestTrustPromptRawYNAcceptsKeyWithoutEnter(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	if err := os.WriteFile(filepath.Join(ws, "AGENTS.md"), []byte("rules"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := &session{cfg: config.Default(), mode: core.PermissionChat, opts: Options{WorkDir: ws}, redaction: redact.NewDefault()}
+	s.maybeTrustPrompt()
+	if !s.trustPrompt {
+		t.Fatalf("trust prompt not activated")
+	}
+	s.handleRawKey(context.Background(), 'y', 0, nil)
+	if s.trustPrompt {
+		t.Fatalf("raw y did not resolve trust prompt")
+	}
+	dec, err := trust.Get(agent, ws)
+	if err != nil || dec != trust.Trusted {
+		t.Fatalf("trust decision = %q err=%v", dec, err)
+	}
+}

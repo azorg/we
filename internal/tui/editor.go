@@ -752,6 +752,16 @@ func byteKeyName(b byte) string {
 }
 
 func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.File) {
+	if s.trustPrompt && len(s.editBuffer) == 0 {
+		switch b {
+		case 'y', 'Y':
+			s.answerTrust("y")
+			return
+		case 'n', 'N':
+			s.answerTrust("n")
+			return
+		}
+	}
 	if s.picker != "" {
 		if b == 27 {
 			s.handleRawEscape(ctx, fd, out)

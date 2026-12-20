@@ -46,7 +46,7 @@ func TestTrustPromptExplicitKeysAndHighlight(t *testing.T) {
 	for _, want := range []string{
 		"Project resources found in " + ws + ":",
 		".we/, AGENTS.md/CLAUDE.md, agents/",
-		"Trust this project? Type y<ENTER> to allow, or n<ENTER> to deny.",
+		"Trust this project? Type y to allow, or n to deny.",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("trust output missing %q:\n%s", want, text)
@@ -54,11 +54,11 @@ func TestTrustPromptExplicitKeysAndHighlight(t *testing.T) {
 	}
 	theme, _ := LookupTheme("dark")
 	s := &session{colors: true, theme: theme}
-	line := s.highlightHintLine("Trust this project? Type y<ENTER> to allow, or n<ENTER> to deny.")
-	if !strings.Contains(line, Paint("y", theme.Success, true)+"<ENTER>") {
+	line := s.highlightHintLine("Trust this project? Type y to allow, or n to deny.")
+	if !strings.Contains(line, Paint("y", theme.Success, true)+" to allow") {
 		t.Errorf("y key not highlighted: %q", line)
 	}
-	if !strings.Contains(line, Paint("n", theme.Error, true)+"<ENTER>") {
+	if !strings.Contains(line, Paint("n", theme.Error, true)+" to deny") {
 		t.Errorf("n key not highlighted: %q", line)
 	}
 }
@@ -82,12 +82,11 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	}
 	text := out.String()
 	for _, want := range []string{
-		"No provider/model credential is configured.",
-		"Reason: no providers or models configured.",
-		"TUI: /wizard",
+		"warning: LLM is not configured.",
+		"TUI: /wizard — connect a provider and model (cancel to skip)",
 		"CLI: we config wizard --provider <name> --model <id> --api-key-stdin",
 		"CLI: we auth set --provider <name> --api-key-stdin",
-		"Type /wizard to start the setup wizard, or /help to list all commands.",
+		"Type /wizard to start, or /help for all commands.",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("setup hint missing %q:\n%s", want, text)
@@ -101,7 +100,7 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	}
 	theme, _ := LookupTheme("dark")
 	s := &session{colors: true, theme: theme}
-	line := s.highlightHintLine("  TUI: /wizard — interactive provider/model wizard (type cancel to skip)")
+	line := s.highlightHintLine("  TUI: /wizard — connect a provider and model (cancel to skip)")
 	if !strings.Contains(line, Paint("/wizard", theme.Prompt, true)) {
 		t.Errorf("/wizard not highlighted: %q", line)
 	}
@@ -109,7 +108,7 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	if !strings.Contains(line, Paint("we config wizard", theme.Accent, true)) {
 		t.Errorf("CLI wizard command not highlighted: %q", line)
 	}
-	line = s.highlightHintLine("Type /wizard to start the setup wizard, or /help to list all commands.")
+	line = s.highlightHintLine("Type /wizard to start, or /help for all commands.")
 	if !strings.Contains(line, Paint("/help", theme.Prompt, true)) {
 		t.Errorf("/help hint not highlighted: %q", line)
 	}
@@ -140,7 +139,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	s.energyWizard = false
 	s.trustPrompt = true
 	label, color = s.inputModeIndicator()
-	if !strings.Contains(label, "Trust project · type y<ENTER> or n<ENTER>") || color != theme.Warning {
+	if !strings.Contains(label, "Trust project · type y or n") || color != theme.Warning {
 		t.Fatalf("trust indicator = %q color=%q", label, color)
 	}
 	s.trustPrompt = false
@@ -160,6 +159,51 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	}
 	if !strings.Contains(text, "\x1b["+theme.Prompt+"m") {
 		t.Errorf("wizard mode color missing in render")
+	}
+}
+
+func TestTUIOnboardingAsksLLMFirstThenTrust(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	if err := os.WriteFile(filepath.Join(ws, "AGENTS.md"), []byte("project rules"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	executor := func(context.Context, string, []llm.ContentBlock, []llm.Message, core.PermissionMode, string, core.Approver, func(core.Event)) (core.Result, error) {
+		return core.Result{Text: "ok"}, nil
+	}
+	input := strings.Join([]string{
+		"/wizard", "local", "ollama", "http://127.0.0.1:1", "llama3.1", "Llama 3.1", "", "3", "Y", "y", "/quit",
+	}, "\n") + "\n"
+	var out strings.Builder
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), ModelRef: "",
+		Mode: core.PermissionChat, Executor: executor,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	if !strings.Contains(text, "warning: LLM is not configured.") {
+		t.Fatalf("missing LLM setup warning:\n%s", text)
+	}
+	iWarn := strings.Index(text, "warning: LLM is not configured.")
+	iSaved := strings.Index(text, "wizard saved: provider=local")
+	iTrust := strings.Index(text, "Trust this project? Type y to allow, or n to deny.")
+	if iSaved < 0 || iTrust < 0 {
+		t.Fatalf("expected wizard save and trust prompt, got:\n%s", text)
+	}
+	if !(iWarn < iSaved && iSaved < iTrust) {
+		t.Fatalf("expected LLM setup then trust, indexes warn=%d saved=%d trust=%d:\n%s", iWarn, iSaved, iTrust, text)
+	}
+	if strings.Contains(text[:iSaved], "Trust this project?") {
+		t.Errorf("trust prompt shown before LLM setup completed:\n%s", text[:iSaved])
+	}
+	if !strings.Contains(text, "trust: trusted "+ws) {
+		t.Errorf("trust answer y was not applied:\n%s", text)
 	}
 }
 

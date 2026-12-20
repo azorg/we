@@ -862,8 +862,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-025", "we")
 
         # Unconfigured agent dir: warn + hints only, no auto-start, footer model.
+        # Project resources exist, but trust must not be mixed into LLM setup.
         empty_agent = os.path.join(work, "agent_empty")
         os.makedirs(empty_agent, exist_ok=True)
+        agents_md = os.path.join(ws, "AGENTS.md")
+        with open(agents_md, "w") as f:
+            f.write("project rules\n")
         if tmux.has_session("we"):
             tmux.kill_session("we")
         cmd = (
@@ -871,11 +875,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             f"ANTHROPIC_API_KEY= TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
         tmux.new_session("we", cmd, ws, 80, 24)
-        tmux.wait_text("we", "No provider/model credential is configured", 8)
-        lines = tmux.wait_until("we", lambda ls: any("Type /wizard to start the setup wizard" in l for l in ls), 3, "setup hint")
+        tmux.wait_text("we", "warning: LLM is not configured.", 8)
+        lines = tmux.wait_until("we", lambda ls: any("Type /wizard to start, or /help" in l for l in ls), 3, "setup hint")
         text = "\n".join(lines)
         check("TUI: /wizard" in text and "CLI: we config wizard" in text, f"setup hint incomplete:\n{text}")
         check("Provider name [local]:" not in text, "missing setup auto-started the wizard")
+        check("Trust this project?" not in text and "Project resources found" not in text, f"trust prompt mixed into LLM setup:\n{text}")
         footer_text = "\n".join(lines[-2:])
         check("model:not configured" in footer_text, f"footer must not show a model before setup:\n{footer_text}")
         check("model:opencode" not in footer_text and "model:deepseek" not in footer_text, f"footer leaked built-in model:\n{footer_text}")
@@ -888,7 +893,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.send("we", text="cancel")
         tmux.send("we", key="Enter")
         tmux.wait_text("we", "wizard cancelled")
-        return "setup warning without auto-start, model:not configured, wizard mode indicator"
+        try:
+            os.remove(agents_md)
+        except OSError:
+            pass
+        return "LLM setup first without trust mixing, no auto-start, model:not configured, wizard mode indicator"
 
     record("UI-001", ui001)
     record("UI-002", ui002)

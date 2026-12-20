@@ -1584,7 +1584,7 @@ func TestTUIMissingSetupDoesNotAutoStartWizard(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"No provider/model credential is configured", "TUI: /wizard", "Type /wizard to start the setup wizard"} {
+	for _, want := range []string{"warning: LLM is not configured.", "TUI: /wizard", "Type /wizard to start"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing setup output missing %q:\n%s", want, text)
 		}

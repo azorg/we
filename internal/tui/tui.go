@@ -238,7 +238,6 @@ func (app) Run(ctx context.Context, opts Options) error {
 		s.ui = NewUIHost()
 	}
 	s.loadResources()
-	s.maybeTrustPrompt()
 	themeName := opts.Config.Theme
 	if strings.TrimSpace(opts.InitialTheme) != "" {
 		themeName = opts.InitialTheme
@@ -270,19 +269,23 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if opts.Executor != nil && !opts.SkipSetupWizard {
 		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
 			s.setupIncomplete = true
-			s.say("No provider/model credential is configured.")
-			if issue.Reason != "" {
-				for _, line := range markdown.Wrap("Reason: "+issue.Reason+".", 78) {
+			s.say("warning: LLM is not configured.")
+			if issue.Kind != "models" && issue.Reason != "" {
+				for _, line := range markdown.Wrap("  Reason: "+issue.Reason+".", 78) {
 					s.say(line)
 				}
 			}
-			s.say("Configure it with one of:")
-			s.say("  TUI: /wizard — interactive provider/model wizard (type cancel to skip)")
+			s.say("  TUI: /wizard — connect a provider and model (cancel to skip)")
 			s.say("  CLI: we config wizard --provider <name> --model <id> --api-key-stdin")
 			s.say("  CLI: we auth set --provider <name> --api-key-stdin")
-			s.say("  CLI: we config provider add ...; we config model add ...")
-			s.say("Type /wizard to start the setup wizard, or /help to list all commands.")
+			s.say("Type /wizard to start, or /help for all commands.")
 		}
+	}
+	// LLM access comes first: do not mix the project trust question into
+	// first-run setup. It is asked after setup completes (for example after
+	// /wizard saves a working provider/model).
+	if !s.setupIncomplete {
+		s.maybeTrustPrompt()
 	}
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
 	outFile, outOK := opts.Streams.Stdout.(*os.File)
@@ -334,8 +337,9 @@ func (s *session) highlightHintLine(line string) string {
 		return line
 	}
 	if strings.Contains(line, "Trust this project?") {
-		line = strings.ReplaceAll(line, "y<ENTER>", Paint("y", s.theme.Success, true)+"<ENTER>")
-		line = strings.ReplaceAll(line, "n<ENTER>", Paint("n", s.theme.Error, true)+"<ENTER>")
+		line = strings.ReplaceAll(line,
+			"Type y to allow, or n to deny.",
+			"Type "+Paint("y", s.theme.Success, true)+" to allow, or "+Paint("n", s.theme.Error, true)+" to deny.")
 	}
 	if strings.Contains(line, "/wizard") {
 		line = strings.ReplaceAll(line, "/wizard", Paint("/wizard", s.theme.Prompt, true))
@@ -441,7 +445,7 @@ func (s *session) inputModeIndicator() (string, string) {
 		}
 		return fmt.Sprintf("Energy %s %d/%d · %s · Enter=next, cancel=cancel", mode, step, total, key), s.theme.Prompt
 	case s.trustPrompt:
-		return "Trust project · type y<ENTER> or n<ENTER>", s.theme.Warning
+		return "Trust project · type y or n", s.theme.Warning
 	case s.picker != "":
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.pendingApproval != nil:
@@ -741,6 +745,32 @@ func enabledWord(v bool) string {
 	return "disabled"
 }
 
+// answerTrust resolves the project trust prompt from a typed line or a raw
+// y/n key press.
+func (s *session) answerTrust(line string) {
+	ans := strings.ToLower(strings.TrimSpace(line))
+	switch ans {
+	case "y", "yes", "allow", "trust":
+		if err := trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Trusted); err != nil {
+			s.say("error: trust: " + err.Error())
+			return
+		}
+		v := true
+		s.opts.ProjectTrusted = &v
+		s.trustPrompt = false
+		s.say(s.reloadConfig())
+		s.say("trust: trusted " + s.opts.WorkDir)
+	case "n", "no", "deny":
+		_ = trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Denied)
+		v := false
+		s.opts.ProjectTrusted = &v
+		s.trustPrompt = false
+		s.say("trust: denied " + s.opts.WorkDir)
+	default:
+		s.say("Please answer y (trust) or n (deny).")
+	}
+}
+
 func (s *session) submit(ctx context.Context, line string) {
 	line = strings.TrimSpace(line)
 	if line == "" && !s.wizard && !s.energyWizard {
@@ -752,32 +782,16 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	if s.trustPrompt {
-		ans := strings.ToLower(strings.TrimSpace(line))
-		switch ans {
-		case "y", "yes", "allow", "trust":
-			if err := trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Trusted); err != nil {
-				s.say("error: trust: " + err.Error())
-				return
-			}
-			v := true
-			s.opts.ProjectTrusted = &v
-			s.trustPrompt = false
-			s.say(s.reloadConfig())
-			s.say("trust: trusted " + s.opts.WorkDir)
-		case "n", "no", "deny":
-			_ = trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Denied)
-			v := false
-			s.opts.ProjectTrusted = &v
-			s.trustPrompt = false
-			s.say("trust: denied " + s.opts.WorkDir)
-		default:
-			s.say("Please answer y (trust) or n (deny).")
-		}
+		s.answerTrust(line)
 		return
 	}
 	if s.wizard {
-		if out := s.handleWizardInput(line); out != "" {
+		out := s.handleWizardInput(line)
+		if out != "" {
 			s.say(out)
+		}
+		if strings.HasPrefix(out, "wizard saved:") && !s.setupIncomplete {
+			s.maybeTrustPrompt()
 		}
 		return
 	}
@@ -1010,7 +1024,7 @@ func (s *session) maybeTrustPrompt() {
 	s.trustPrompt = true
 	s.say("Project resources found in " + s.opts.WorkDir + ":")
 	s.say("  .we/, AGENTS.md/CLAUDE.md, agents/")
-	s.say("Trust this project? Type y<ENTER> to allow, or n<ENTER> to deny.")
+	s.say("Trust this project? Type y to allow, or n to deny.")
 }
 
 func mergeSkills(base, extra []ext.Skill) []ext.Skill {
