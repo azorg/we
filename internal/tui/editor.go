@@ -677,8 +677,14 @@ func byteKeyName(b byte) string {
 		return "ctrl+k"
 	case 13:
 		return "enter"
+	case 15:
+		return "ctrl+o"
 	case 16:
 		return "ctrl+p"
+	case 19:
+		return "ctrl+s"
+	case 20:
+		return "ctrl+t"
 	case 21:
 		return "ctrl+u"
 	case 23:
@@ -949,6 +955,25 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "app.editor.external":
 		if err := s.editExternally(); err != nil {
 			s.say("error: external editor: " + err.Error())
+		}
+	case "app.tool.toggle":
+		s.toolExpanded = !s.toolExpanded
+		s.say("tool output: " + map[bool]string{true: "expanded", false: "collapsed"}[s.toolExpanded])
+	case "app.thinking.toggle":
+		s.thinkingExpanded = !s.thinkingExpanded
+		if s.hideThinking {
+			s.hideThinking = false
+		}
+		s.say("thinking: " + map[bool]string{true: "expanded", false: "collapsed"}[s.thinkingExpanded])
+	case "app.model.save":
+		ref := s.effectiveModelRef()
+		svc := &config.Service{Dir: config.DefaultDir()}
+		updated, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(ref) })
+		if err != nil {
+			s.say("error: " + err.Error())
+		} else {
+			s.cfg = updated
+			s.say("saved default-model: " + updated.DefaultModel)
 		}
 	default:
 		s.resetYankCycle()

@@ -165,6 +165,9 @@ type Config struct {
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
 	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
 
+	// HideThinkingBlock hides streaming thinking blocks in the TUI (default false).
+	HideThinkingBlock bool `yaml:"hide-thinking-block" json:"hide-thinking-block"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 

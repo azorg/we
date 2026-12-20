@@ -5,6 +5,7 @@ package tui
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -23,6 +24,7 @@ import (
 	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
+	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
@@ -109,6 +111,10 @@ type session struct {
 	execEvents            chan core.Event
 	streamText            string
 	streamThinking        string
+	toolEntries           []toolEntry
+	toolExpanded          bool
+	thinkingExpanded      bool
+	hideThinking          bool
 	completionKey         string
 	completionIdx         int
 	completionDismissed   bool
@@ -123,6 +129,16 @@ type session struct {
 	themePaths            []string
 	noThemes              bool
 	extraThemes           map[string]Theme
+}
+
+type toolEntry struct {
+	Name     string
+	Input    string
+	Output   string
+	IsError  bool
+	Running  bool
+	Start    time.Time
+	Duration time.Duration
 }
 
 type editSnapshot struct {
@@ -184,6 +200,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 			return "off"
 		}(),
 		store:              opts.SessionStore,
+		hideThinking:       opts.Config.HideThinkingBlock,
 		bindings:           LoadKeybindings(""),
 		mouse:              opts.Config.Mouse,
 		scrollbarMode:      normalizeScrollbarMode(opts.Config.FullscreenScrollbar),
@@ -534,6 +551,10 @@ func (s *session) submit(ctx context.Context, line string) {
 		}
 		return
 	}
+	if strings.HasPrefix(line, "!") {
+		s.runUserBash(ctx, line)
+		return
+	}
 	if strings.HasPrefix(line, "/") {
 		fields := strings.Fields(line)
 		if len(fields) > 0 && !isBuiltinCommand(fields[0]) {
@@ -553,6 +574,49 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	s.runPrompt(ctx, line)
+}
+
+func (s *session) runUserBash(ctx context.Context, line string) {
+	cmd := strings.TrimPrefix(line, "!")
+	sendToModel := false
+	if strings.HasPrefix(cmd, "!") {
+		sendToModel = true
+		cmd = strings.TrimPrefix(cmd, "!")
+	}
+	cmd = strings.TrimSpace(cmd)
+	if cmd == "" {
+		return
+	}
+	timeout := time.Duration(s.cfg.Limits.BashTimeoutMS) * time.Millisecond
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+	runCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	raw, _ := json.Marshal(map[string]string{"command": cmd})
+	limits := tools.Limits{
+		BashTimeout:    timeout,
+		MaxOutputBytes: s.cfg.Limits.BashMaxOutputBytes,
+		MaxReadBytes:   s.cfg.Limits.ReadMaxBytes,
+		MaxSearchLines: s.cfg.Limits.SearchMaxLines,
+	}
+	start := time.Now()
+	res, err := tools.NewBuiltins().ExecuteWithPolicy(tools.WithLimits(runCtx, limits), s.opts.WorkDir, "bash", raw, tools.StrictPolicy())
+	e := toolEntry{Name: "bash (!)", Input: cmd, Start: start}
+	if err != nil {
+		e.Output = err.Error()
+		e.IsError = true
+	} else {
+		e.Output = res.Output
+		e.IsError = res.IsError
+	}
+	e.Running = false
+	e.Duration = time.Since(start)
+	s.toolEntries = append(s.toolEntries, e)
+	s.flushToolEntries()
+	if sendToModel && !e.IsError {
+		s.runPrompt(ctx, "Shell output:\n"+e.Output)
+	}
 }
 
 func estimateCompactTokens(text string) int {
@@ -892,6 +956,19 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.streamText += ev.Delta
 	case core.EventThinkingDelta:
 		s.streamThinking += ev.Delta
+	case core.EventToolStart:
+		s.toolEntries = append(s.toolEntries, toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()})
+	case core.EventToolEnd:
+		for i := len(s.toolEntries) - 1; i >= 0; i-- {
+			e := &s.toolEntries[i]
+			if e.Name == ev.Tool && e.Running {
+				e.Output = ev.Output
+				e.IsError = ev.IsError
+				e.Running = false
+				e.Duration = time.Since(e.Start)
+				break
+			}
+		}
 	}
 	if ev.Delta != "" {
 		s.iterRXBytes += len([]byte(ev.Delta))
@@ -925,6 +1002,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		s.execCancel = nil
 	}
 	s.pendingApproval = nil
+	s.flushToolEntries()
 	if out.err != nil {
 		if strings.Contains(out.err.Error(), "context canceled") {
 			s.say("aborted")
@@ -985,6 +1063,60 @@ func (s *session) dequeueToEditor() string {
 	s.editBuffer = []rune(text)
 	s.cursor = len(s.editBuffer)
 	return fmt.Sprintf("returned %d queued message(s) to editor", n)
+}
+
+func truncateLine(s string, max int) string {
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r", ""), "\n", " ")
+	if max > 0 && len([]rune(s)) > max {
+		return string([]rune(s)[:max-1]) + "…"
+	}
+	return s
+}
+
+func (s *session) renderToolEntry(e toolEntry) []string {
+	status := "running"
+	if !e.Running {
+		if e.IsError {
+			status = "error"
+		} else {
+			status = "ok"
+		}
+	}
+	head := "[tool] " + e.Name + " (" + status + ")"
+	if !e.Running && e.Duration > 0 {
+		head += fmt.Sprintf(" %dms", e.Duration.Milliseconds())
+	}
+	if strings.TrimSpace(e.Input) != "" {
+		head += " " + truncateLine(sanitize(e.Input), 100)
+	}
+	lines := []string{head}
+	if strings.TrimSpace(e.Output) == "" {
+		return lines
+	}
+	body := strings.Split(strings.TrimRight(e.Output, "\n"), "\n")
+	limit := 8
+	if s.toolExpanded {
+		limit = len(body)
+	}
+	for i := 0; i < len(body) && i < limit; i++ {
+		lines = append(lines, "  "+sanitize(body[i]))
+	}
+	if len(body) > limit {
+		lines = append(lines, fmt.Sprintf("  ... %d more lines (Ctrl+O to expand)", len(body)-limit))
+	}
+	return lines
+}
+
+func (s *session) flushToolEntries() {
+	if len(s.toolEntries) == 0 {
+		return
+	}
+	for _, e := range s.toolEntries {
+		for _, line := range s.renderToolEntry(e) {
+			s.transcript = append(s.transcript, line)
+		}
+	}
+	s.toolEntries = nil
 }
 
 func (s *session) applyExecResult(ctx context.Context, res core.Result) {
@@ -1068,6 +1200,7 @@ func (s *session) reloadConfig() string {
 	}
 	s.scrollbarMode = normalizeScrollbarMode(cfg.FullscreenScrollbar)
 	s.doubleEscapeAction = normalizeDoubleEscapeAction(cfg.DoubleEscapeAction)
+	s.hideThinking = cfg.HideThinkingBlock
 	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s skills=%d prompts=%d", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef, len(s.skills), len(s.prompts))
 }
 
@@ -1113,6 +1246,7 @@ func (s *session) settingsMenuText() string {
 		"  29 Resource limits    [bash=" + fmt.Sprintf("%d", s.cfg.Limits.BashTimeoutMS) + "ms, llm=" + fmt.Sprintf("%d", s.cfg.Limits.LLMTimeoutSeconds) + "s, session-tokens=" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
 		"  30 Strict config     [" + enabledWord(s.cfg.StrictConfig) + "]   unknown keys fail closed",
 		"  31 Project trust     [" + s.cfg.DefaultProjectTrust + "]   ask|trusted|denied",
+		"  32 Hide thinking     [" + enabledWord(s.cfg.HideThinkingBlock) + "]   hide streaming thinking blocks",
 		"  0  Back",
 	}, "\n")
 }
@@ -1518,6 +1652,15 @@ func (s *session) handleMenu(line string) string {
 	case "31":
 		s.menuStage = "projecttrust"
 		return "select default-project-trust [ask|trusted|denied]:"
+	case "32":
+		s.hideThinking = !s.hideThinking
+		svc := &config.Service{Dir: config.DefaultDir()}
+		updated, err := svc.Update(func(c *config.Config) error { c.HideThinkingBlock = s.hideThinking; return nil })
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		s.cfg = updated
+		return "hide-thinking-block: " + enabledWord(s.hideThinking)
 	case "30":
 		s.cfg.StrictConfig = !s.cfg.StrictConfig
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -2119,8 +2262,18 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		for _, l := range s.transcript {
 			appendLines(l)
 		}
-		if strings.TrimSpace(s.streamThinking) != "" {
-			appendLines("thinking: " + strings.TrimSpace(s.streamThinking))
+		for _, e := range s.toolEntries {
+			for _, l := range s.renderToolEntry(e) {
+				appendLines(l)
+			}
+		}
+		if strings.TrimSpace(s.streamThinking) != "" && !s.hideThinking {
+			tlines := strings.Split(strings.TrimSpace(s.streamThinking), "\n")
+			if !s.thinkingExpanded && len(tlines) > 4 {
+				hidden := len(tlines) - 4
+				tlines = append(tlines[:4], fmt.Sprintf("... %d more lines (Ctrl+T to expand)", hidden))
+			}
+			appendLines("thinking: " + strings.Join(tlines, "\n"))
 		}
 		if s.streamText != "" {
 			appendLines(s.streamText)

@@ -68,6 +68,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.Itoa(cfg.ScrollLines)
 	case "double-escape-action", "doubleescapeaction":
 		value = cfg.DoubleEscapeAction
+	case "hide-thinking-block", "hidethinkingblock":
+		value = strconv.FormatBool(cfg.HideThinkingBlock)
 	case "enable-skill-commands", "enableskillcommands":
 		value = strconv.FormatBool(cfg.EnableSkillCommands)
 	case "redaction.enabled":
@@ -226,6 +228,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("double-escape-action must be tree, fork or none")
 			}
 			c.DoubleEscapeAction = m
+		case "hide-thinking-block", "hidethinkingblock":
+			b, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("hide-thinking-block must be true or false")
+			}
+			c.HideThinkingBlock = b
 		case "enable-skill-commands", "enableskillcommands":
 			b, err := strconv.ParseBool(value)
 			if err != nil {
@@ -401,6 +409,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.ScrollLines = 3
 		case "double-escape-action", "doubleescapeaction":
 			c.DoubleEscapeAction = "tree"
+		case "hide-thinking-block", "hidethinkingblock":
+			c.HideThinkingBlock = false
 		case "enable-skill-commands", "enableskillcommands":
 			c.EnableSkillCommands = true
 		case "redaction.entities":

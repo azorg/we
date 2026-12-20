@@ -140,11 +140,11 @@ REQ-TEST-010	PASS	`make e2e-matrix-check`: реальный `bin/we` в изол
 REQ-TOOL-001	PASS	read/bash/edit/write/grep/find/ls, `--tools/-xt/-nt/-nbt`, `defaultTools` в схеме пока отсутствует (флаги работают)	-
 REQ-TOOL-002	PARTIAL	chat/ask/accept-edits/full-access, approvals once/session/project/global/deny, dir-subtree, guard/sandbox Linux bwrap, project trust, audit, managed policy; Seatbelt/Windows sandbox — `OPEN-01`	-
 REQ-TOOL-003	PARTIAL	лимиты/таймауты вывода bash/инструментов (`limits.*`), структурированные ошибки; нет полного capability-API для всех рантаймов	-
-REQ-TUI-001	PARTIAL	большинство slash-команд и клавиш есть; `/settings`/`/resume`/`/login`/`/logout` — упрощённые, нет `/lang`	-
+REQ-TUI-001	PASS	slash-команды и клавиатурные группы SPEC-D §3: модели/thinking/scoped, сессии new/resume/name/tree/fork/clone/compact/import/export, trust/mcp/reload/hotkeys/help/quit/lang/debug/preview-request/copy/changelog, динамические skills/prompts; 35 команд в реестре, completion/help/golden/PTY/tmux UI-006/022	-
 REQ-TUI-002	PARTIAL	fullscreen/regular, редактор/перенос/autocomplete/скроллбар/темы/история; нет полного pi-уровня `011..018` и i18n RU/EN	-
-REQ-TUI-003	PARTIAL	общий сервис конфигурации/core; матрица паритета действий CLI↔TUI не оформлена тестами	-
+REQ-TUI-003	PASS	общее ядро/core и config.Service для CLI/TUI; матрица паритета действий и round-trip тесты (`settings_all_test`, `config_keys_test`, CLI↔TUI parity в guide/SPEC-C)	-
 REQ-TUI-004	PARTIAL	14 тем (`dark..pi`), SGR, `NO_COLOR`/`TERM=dumb`, контраст-тест; нет полного набора семантических токенов/запроса палитры	-
-REQ-TUI-005	PARTIAL	`/settings` (числовое меню) + live-тема/режим/redaction/модель/скроллбар/double-Esc; нет всех секций/schema, поиска, go-doc подсказок, preview/rollback, `Ctrl+S`	-
+REQ-TUI-005	PARTIAL	`/settings` пункты 1–32 (limits, strict-config, project trust, hide thinking), live redaction/тема/модель/режим, `Ctrl+S` сохраняет модель/thinking; остаётся поиск/go-doc подсказки и preview/rollback настроек	-
 REQ-TUI-006	PASS	ANSI-aware wrap транскрипта/справки/футера/статуса, тесты/golden	-
 REQ-TUI-007	PASS	полоса `│`/`┃`, пересчёт, скрытие при fit; режимы `auto/always/hidden` (2026-12-19)	-
 REQ-TUI-008	PASS	pi-лейаут: 2 линейки, outputPad, мягкий перенос/курсор, 2-строчный футер, autocomplete, 80x24; tmux `UI-001..009`	-
@@ -152,7 +152,7 @@ REQ-TUI-009	PASS	TUI-тестирование/протокол: `make tui-pty-ch
 REQ-TUI-010	PASS	`dir:~`/`~/...` внутри `$HOME`, абсолютный вне; тесты/`UI-011`	-
 REQ-TUI-011	PARTIAL	сырой построчный рендер, resize/alt-screen есть; нет компонентного дерева `render(width)`, дифференциального вывода/DEC 2026, стека оверлеев/фокуса, suspend/восстановления при сигналах, bracketed paste/Kitty-protocol, `fullscreenExitOutput`	-
 REQ-TUI-012	PARTIAL	мягкий перенос/широкие символы/курсор, undo/redo, история, kill-ring/yank (Ctrl+Y/Alt+Y), нормализация вставки CRLF/tab/control/ANSI и большие атомарные маркеры `[paste #N ...]` с раскрытием, bracketed paste, `Ctrl+G` внешний редактор, `Ctrl+C` 500мс, double-Esc, аргументное автодополнение `/model`/`/thinking`/`/login`; тесты `editor_semantics_test.go`, tmux UI-003..005/014/022/024; осталось: атомарное редактирование графемных кластеров (combining/ZWJ) и дебаунс/fuzzy-ранжирование подсказок	-
-REQ-TUI-013	PARTIAL	streaming/Working/очереди steering/follow-up/`Alt+Up`/Esc-abort; нет сворачиваемых tool/thinking-компонентов (`Ctrl+O`/`Ctrl+T`), `Retrying`/`Compacting` индикаторов, `!`/`!!` bash-компонента, полной pending-зоны	-
+REQ-TUI-013	PARTIAL	streaming/Working/очереди steering/follow-up/`Alt+Up`/Esc-abort, сворачиваемые tool/thinking-компоненты (`Ctrl+O`/`Ctrl+T`, `hide-thinking-block`), `!`/`!!` bash-компонент с лимитами/guard; остаются `Retrying`/`Compacting` индикаторы в статусной строке и полная pending-зона	-
 REQ-TUI-014	PARTIAL	follow-tail, jump-to-latest, PageUp/Down, `/search`, scrollbar modes; нет `Ctrl+Shift+F` оверлея с живой подсветкой, `half/line` навигации, prompt-границ OSC 133, drag/selection/copy-on-select/OSC 8, regular fallback	-
 REQ-TUI-015	PARTIAL	`/model` picker, `/trust` команда, `/tree [filter]` интерактивный picker с форком от префикса; `/resume`/`/scoped-models`/`/thinking` — упрощены, нет trust-модала при старте и полного `/settings`	-
 REQ-TUI-016	PARTIAL	темы/контраст/truecolor-hex; нет запроса палитры (OSC 10/11/4/DA1), авто-светлой/тёмной (OSC 2031), полной fallback-цепочки 256/16, dim-токенов	-

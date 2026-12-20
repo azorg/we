@@ -22,6 +22,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	}{
 		{"tui-mode", "regular", "regular"},
 		{"quiet-startup", "header", "header"},
+		{"hide-thinking-block", "true", "true"},
 		{"mouse", "false", "false"},
 		{"log-level", "warn", "warn"},
 		{"max-tokens", "4096", "4096"},
@@ -63,7 +64,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadFile: %v", err)
 	}
-	if cfg.TuiMode != "regular" || cfg.QuietStartup != "header" || cfg.Mouse || cfg.LogLevel != "warn" ||
+	if cfg.TuiMode != "regular" || cfg.QuietStartup != "header" || !cfg.HideThinkingBlock || cfg.Mouse || cfg.LogLevel != "warn" ||
 		cfg.MaxTokens != 4096 || cfg.MaxSteps != 12 || cfg.SessionDir != "/tmp/we-sessions" ||
 		cfg.LastModel != "local/llama3.1" || cfg.Redaction.Tags["SECRETWORD"] != "CUSTOM" ||
 		cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != 4096 || cfg.Compaction.KeepRecentTokens != 1000 || !cfg.Compaction.BranchSummary ||
@@ -78,7 +79,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	for _, key := range []string{"tui-mode", "quiet-startup", "mouse", "log-level", "max-tokens", "max-steps",
 		"session-dir", "redaction.entities", "redaction.allowlist", "redaction.tags", "last-model",
 		"compaction.enabled", "compaction.reserve-tokens", "compaction.keep-recent-tokens", "compaction.branch-summary",
-		"ui.lang", "subagent-max-depth", "strict-config", "default-project-trust",
+		"ui.lang", "subagent-max-depth", "strict-config", "default-project-trust", "hide-thinking-block",
 		"limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
 		"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds",
 		"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds"} {
@@ -91,7 +92,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("LoadFile after unset: %v", err)
 	}
-	if cfg.TuiMode != "fullscreen" || cfg.QuietStartup != "false" || !cfg.Mouse || cfg.LogLevel != "info" ||
+	if cfg.TuiMode != "fullscreen" || cfg.QuietStartup != "false" || cfg.HideThinkingBlock || !cfg.Mouse || cfg.LogLevel != "info" ||
 		cfg.MaxTokens != config.Default().MaxTokens || cfg.MaxSteps != config.Default().MaxSteps ||
 		cfg.SessionDir != "" || cfg.LastModel != "" || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 ||
 		!cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != config.Default().Compaction.ReserveTokens ||
@@ -107,6 +108,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config", "set", "tui-mode", "bogus"},
 		{"config", "set", "quiet-startup", "bogus"},
 		{"config", "set", "mouse", "maybe"},
+		{"config", "set", "hide-thinking-block", "maybe"},
 		{"config", "set", "max-tokens", "0"},
 		{"config", "set", "max-steps", "-1"},
 		{"config", "set", "last-model", "not-a-ref"},

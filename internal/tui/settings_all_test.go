@@ -26,7 +26,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		"18 Max steps", "19 Session dir", "20 Redaction entities",
 		"21 Redaction allowlist", "22 Redaction tags", "23 Compaction",
 		"24 Compaction reserve", "25 Compaction keep", "26 Branch summary",
-		"27 Language", "28 Subagent max depth", "29 Resource limits", "30 Strict config", "31 Project trust",
+		"27 Language", "28 Subagent max depth", "29 Resource limits", "30 Strict config", "31 Project trust", "32 Hide thinking",
 	} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("settings menu missing %q:\n%s", want, menu)
@@ -134,6 +134,12 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 	}
 	if out := s.handleMenu("30"); !strings.Contains(out, "strict-config: disabled") {
 		t.Errorf("strict config toggle back = %q", out)
+	}
+	if out := s.handleMenu("32"); !strings.Contains(out, "hide-thinking-block: enabled") {
+		t.Errorf("hide thinking toggle = %q", out)
+	}
+	if out := s.handleMenu("32"); !strings.Contains(out, "hide-thinking-block: disabled") {
+		t.Errorf("hide thinking toggle back = %q", out)
 	}
 	if out := s.handleMenu("27"); !strings.Contains(out, "select language") {
 		t.Errorf("language prompt = %q", out)

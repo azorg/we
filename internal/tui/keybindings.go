@@ -51,6 +51,9 @@ var keyActions = []string{
 	"app.message.dequeue",
 	"app.model.cycle",
 	"app.editor.external",
+	"app.tool.toggle",
+	"app.thinking.toggle",
+	"app.model.save",
 }
 
 var keyActionDesc = map[string]string{
@@ -90,6 +93,9 @@ var keyActionDesc = map[string]string{
 	"app.message.dequeue":           "return queued messages to editor (alt+up)",
 	"app.model.cycle":               "cycle scoped models (ctrl+p)",
 	"app.editor.external":           "edit buffer in external editor ($VISUAL/$EDITOR)",
+	"app.tool.toggle":               "toggle tool output expansion (ctrl+o)",
+	"app.thinking.toggle":           "toggle thinking block expansion (ctrl+t)",
+	"app.model.save":                "save current model/thinking as default (ctrl+s)",
 }
 
 var defaultKeybindings = map[string][]string{
@@ -129,6 +135,9 @@ var defaultKeybindings = map[string][]string{
 	"app.message.dequeue":           {"alt+up"},
 	"app.model.cycle":               {"ctrl+p"},
 	"app.editor.external":           {"ctrl+g"},
+	"app.tool.toggle":               {"ctrl+o"},
+	"app.thinking.toggle":           {"ctrl+t"},
+	"app.model.save":                {"ctrl+s"},
 }
 
 // Keybindings maps action ids to key combinations.

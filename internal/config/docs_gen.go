@@ -17,6 +17,7 @@ func generatedDocs() yconf.DocComments {
 				"DoubleEscapeAction":  {"DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none."},
 				"EnableSkillCommands": {"EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true)."},
 				"FullscreenScrollbar": {"FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden."},
+				"HideThinkingBlock":   {"HideThinkingBlock hides streaming thinking blocks in the TUI (default false)."},
 				"LastModel":           {"LastModel records the last user-selected model reference for default-model: last."},
 				"Limits":              {"Limits configures tool, provider, extension and session resource limits (SPEC-E/F)."},
 				"LogLevel":            {"LogLevel is the logger level for CLI diagnostics."},
