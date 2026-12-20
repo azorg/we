@@ -65,6 +65,16 @@ type session struct {
 	lastResp              string
 	lastCtrlC             time.Time
 	yank                  string
+	killRing              []string
+	yankIdx               int
+	yankStart             int
+	yankLen               int
+	yankActive            bool
+	pastes                map[int]string
+	pasteSeq              int
+	rawIn                 *os.File
+	rawOut                *os.File
+	restoreTerminal       func()
 	editBuffer            []rune
 	bindings              *Keybindings
 	mouse                 bool
@@ -477,6 +487,7 @@ func (s *session) submit(ctx context.Context, line string) {
 	if line == "" {
 		return
 	}
+	line = s.expandPastes(line)
 	if s.wizard {
 		if out := s.handleWizardInput(line); out != "" {
 			s.say(out)
@@ -1695,11 +1706,12 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 		return err
 	}
 	defer restore()
-	_, _ = out.WriteString("\x1b[?1049h\x1b[?25h")
+	_, _ = out.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
 	if s.mouse {
 		_, _ = out.WriteString("\x1b[?1000h\x1b[?1006h")
 	}
 	defer func() {
+		_, _ = out.WriteString("\x1b[?2004l")
 		if s.mouse {
 			_, _ = out.WriteString("\x1b[?1006l\x1b[?1000l")
 		}
@@ -1708,6 +1720,9 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
 	s.rawReader = bufio.NewReader(in)
+	s.rawIn = in
+	s.rawOut = out
+	s.restoreTerminal = restore
 	s.approvalCh = make(chan approvalCall, 1)
 	s.execDone = make(chan execOutcome, 1)
 	defer func() {

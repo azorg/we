@@ -293,6 +293,7 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
 	s.completionDismissed = true
 	s.completionIdx = 0
+	s.resetYankCycle()
 	return true
 }
 

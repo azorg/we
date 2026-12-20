@@ -133,7 +133,7 @@ func (s *session) hotkeysText() string {
 		"  tui.editor.deleteWordForward  alt+d",
 		"  tui.editor.deleteToLineStart  ctrl+u",
 		"  tui.editor.deleteToLineEnd    ctrl+k",
-		"  tui.editor.yank               ctrl+y",
+		"  tui.editor.yank               ctrl+y, alt+y (repeat cycles kill ring)",
 		"  tui.input.submit              enter",
 		"  tui.input.newLine             shift+enter, ctrl+j",
 		"  tui.input.tab                 tab (slash commands, @files)",
@@ -147,6 +147,7 @@ func (s *session) hotkeysText() string {
 		"  app.thinking.cycle            shift+tab",
 		"  app.message.followUp          alt+enter (queue follow-up)",
 		"  app.message.dequeue           alt+up (return queued to editor)",
+		"  app.editor.external           ctrl+g ($VISUAL/$EDITOR)",
 	}, "\n")
 }
 

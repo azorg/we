@@ -6,8 +6,10 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/azorg/we/internal/config"
@@ -21,6 +23,342 @@ func cloneRunes(in []rune) []rune {
 		return nil
 	}
 	return append([]rune(nil), in...)
+}
+
+const maxKillRing = 50
+
+// normalizePastedText converts pasted line endings to LF, expands tabs to
+// spaces and strips control characters and ANSI escape sequences while keeping
+// newlines.
+func normalizePastedText(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	rs := []rune(text)
+	var b strings.Builder
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
+		switch {
+		case r == '\n':
+			b.WriteRune('\n')
+		case r == '\t':
+			b.WriteString("    ")
+		case r == 0x1b:
+			// Drop ANSI CSI/OSC sequences and stray escapes entirely.
+			if i+1 < len(rs) {
+				switch rs[i+1] {
+				case '[':
+					i += 2
+					for i < len(rs) && !(rs[i] >= 0x40 && rs[i] <= 0x7e) {
+						i++
+					}
+				case ']':
+					i += 2
+					for i < len(rs) {
+						if rs[i] == 0x07 {
+							break
+						}
+						if rs[i] == 0x1b && i+1 < len(rs) && rs[i+1] == '\\' {
+							i++
+							break
+						}
+						i++
+					}
+				default:
+					i++
+				}
+			}
+		case unicode.IsControl(r):
+			// Drop NUL, DEL, C1 and other control characters from the paste.
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func pasteLineCount(text string) int {
+	if text == "" {
+		return 0
+	}
+	n := strings.Count(text, "\n")
+	if strings.HasSuffix(text, "\n") {
+		return n
+	}
+	return n + 1
+}
+
+func isLargePaste(text string) bool {
+	return pasteLineCount(text) > 10 || utf8.RuneCountInString(text) > 1000
+}
+
+// parsePasteMarkerAt parses "[paste #<seq> <lines> lines]" at rune index i and
+// returns the paste sequence number and marker length in runes.
+func parsePasteMarkerAt(rs []rune, i int) (seq, length int, ok bool) {
+	const prefix = "[paste #"
+	if i < 0 || i+len(prefix) > len(rs) {
+		return 0, 0, false
+	}
+	for k := 0; k < len(prefix); k++ {
+		if rs[i+k] != rune(prefix[k]) {
+			return 0, 0, false
+		}
+	}
+	j := i + len(prefix)
+	digits := 0
+	for j < len(rs) && rs[j] >= '0' && rs[j] <= '9' {
+		seq = seq*10 + int(rs[j]-'0')
+		j++
+		digits++
+	}
+	if digits == 0 || j >= len(rs) || rs[j] != ' ' {
+		return 0, 0, false
+	}
+	j++
+	lineDigits := 0
+	for j < len(rs) && rs[j] >= '0' && rs[j] <= '9' {
+		j++
+		lineDigits++
+	}
+	if lineDigits == 0 {
+		return 0, 0, false
+	}
+	suffix := []rune(" lines]")
+	if j+len(suffix) > len(rs) {
+		return 0, 0, false
+	}
+	for k, r := range suffix {
+		if rs[j+k] != r {
+			return 0, 0, false
+		}
+	}
+	return seq, j + len(suffix) - i, true
+}
+
+func pasteMarkerEndingAt(rs []rune, end int) (int, bool) {
+	if end > len(rs) {
+		end = len(rs)
+	}
+	for i := end - 1; i >= 0 && end-i <= 64; i-- {
+		if rs[i] != '[' {
+			continue
+		}
+		if _, n, ok := parsePasteMarkerAt(rs, i); ok && i+n == end {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// expandPastes replaces atomic paste markers with their original normalized
+// content when the line is submitted.
+func (s *session) expandPastes(text string) string {
+	if len(s.pastes) == 0 || !strings.Contains(text, "[paste #") {
+		return text
+	}
+	rs := []rune(text)
+	var b strings.Builder
+	for i := 0; i < len(rs); {
+		if rs[i] == '[' {
+			if seq, n, ok := parsePasteMarkerAt(rs, i); ok {
+				if content, found := s.pastes[seq]; found {
+					b.WriteString(content)
+					i += n
+					continue
+				}
+			}
+		}
+		b.WriteRune(rs[i])
+		i++
+	}
+	return b.String()
+}
+
+// insertPaste normalizes pasted text and inserts it literally when small or as
+// an atomic expandable marker when it exceeds 10 lines or 1000 runes.
+func (s *session) insertPaste(text string) {
+	norm := normalizePastedText(text)
+	if norm == "" {
+		return
+	}
+	if !isLargePaste(norm) {
+		s.insertText(norm)
+		return
+	}
+	s.pasteSeq++
+	if s.pastes == nil {
+		s.pastes = map[int]string{}
+	}
+	s.pastes[s.pasteSeq] = norm
+	marker := fmt.Sprintf("[paste #%d %d lines]", s.pasteSeq, pasteLineCount(norm))
+	s.insertText(marker)
+}
+
+func (s *session) resetYankCycle() {
+	s.yankActive = false
+	s.yankIdx = 0
+	s.yankStart = 0
+	s.yankLen = 0
+}
+
+func (s *session) pushKill(text string) {
+	if text == "" {
+		return
+	}
+	s.yank = text
+	s.killRing = append(s.killRing, text)
+	if len(s.killRing) > maxKillRing {
+		s.killRing = s.killRing[len(s.killRing)-maxKillRing:]
+	}
+	s.resetYankCycle()
+}
+
+func (s *session) yankFromRing() {
+	if len(s.killRing) == 0 {
+		if s.yank != "" {
+			s.insertText(s.yank)
+		}
+		return
+	}
+	if s.yankActive && s.yankStart >= 0 && s.yankStart+s.yankLen <= len(s.editBuffer) {
+		idx := s.yankIdx - 1
+		if idx < 0 {
+			idx = len(s.killRing) - 1
+		}
+		if s.yankIdx < 0 || s.yankIdx >= len(s.killRing) {
+			s.yankIdx = len(s.killRing) - 1
+		}
+		s.yankIdx = idx
+		entry := []rune(s.killRing[idx])
+		s.pushUndo()
+		out := make([]rune, 0, len(s.editBuffer)-s.yankLen+len(entry))
+		out = append(out, s.editBuffer[:s.yankStart]...)
+		out = append(out, entry...)
+		out = append(out, s.editBuffer[s.yankStart+s.yankLen:]...)
+		s.editBuffer = out
+		s.cursor = s.yankStart + len(entry)
+		s.yankLen = len(entry)
+		s.yank = s.killRing[idx]
+		return
+	}
+	idx := len(s.killRing) - 1
+	entry := []rune(s.killRing[idx])
+	s.pushUndo()
+	at := s.cursor
+	out := make([]rune, 0, len(s.editBuffer)+len(entry))
+	out = append(out, s.editBuffer[:at]...)
+	out = append(out, entry...)
+	out = append(out, s.editBuffer[at:]...)
+	s.editBuffer = out
+	s.cursor = at + len(entry)
+	s.yankStart = at
+	s.yankLen = len(entry)
+	s.yankIdx = idx
+	s.yankActive = true
+	s.yank = s.killRing[idx]
+}
+
+// externalEditorCommand resolves $VISUAL/$EDITOR (fallback vi) and reports
+// whether an explicit editor was configured.
+func externalEditorCommand() (parts []string, explicit bool, err error) {
+	editor := strings.TrimSpace(os.Getenv("VISUAL"))
+	if editor != "" {
+		explicit = true
+	} else {
+		editor = strings.TrimSpace(os.Getenv("EDITOR"))
+		if editor != "" {
+			explicit = true
+		} else {
+			editor = "vi"
+		}
+	}
+	parts = strings.Fields(editor)
+	if len(parts) == 0 {
+		return nil, false, fmt.Errorf("empty editor command")
+	}
+	return parts, explicit, nil
+}
+
+// editExternally opens the current editor buffer in $VISUAL/$EDITOR using a
+// 0600 temp file, releasing the TUI terminal while the editor runs and
+// replacing the buffer/cursor only on success.
+func (s *session) editExternally() error {
+	parts, explicit, err := externalEditorCommand()
+	if err != nil {
+		return err
+	}
+	if !explicit && s.rawIn == nil {
+		return fmt.Errorf("no terminal available (set $VISUAL or $EDITOR)")
+	}
+	tmp, err := os.CreateTemp("", "we-editor-*.md")
+	if err != nil {
+		return err
+	}
+	path := tmp.Name()
+	defer os.Remove(path)
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.WriteString(string(s.editBuffer)); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	released := false
+	if s.rawMode && s.rawOut != nil {
+		_, _ = s.rawOut.WriteString("\x1b[?2004l")
+		if s.mouse {
+			_, _ = s.rawOut.WriteString("\x1b[?1006l\x1b[?1000l")
+		}
+		_, _ = s.rawOut.WriteString("\x1b[?25h\x1b[?1049l")
+		if s.restoreTerminal != nil {
+			s.restoreTerminal()
+		}
+		released = true
+	}
+	restoreTUI := func() {
+		if !released {
+			return
+		}
+		if s.rawIn != nil {
+			_, _ = makeRaw(s.rawIn)
+		}
+		if s.rawOut != nil {
+			_, _ = s.rawOut.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+			if s.mouse {
+				_, _ = s.rawOut.WriteString("\x1b[?1000h\x1b[?1006h")
+			}
+		}
+	}
+	cmd := exec.Command(parts[0], append(parts[1:], path)...)
+	if s.rawIn != nil {
+		cmd.Stdin = s.rawIn
+	} else if f, ok := s.opts.Streams.Stdin.(*os.File); ok {
+		cmd.Stdin = f
+	}
+	if s.rawOut != nil {
+		cmd.Stdout = s.rawOut
+		cmd.Stderr = s.rawOut
+	}
+	runErr := cmd.Run()
+	restoreTUI()
+	if runErr != nil {
+		return fmt.Errorf("%s: %w", parts[0], runErr)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	content := strings.ReplaceAll(strings.ReplaceAll(string(data), "\r\n", "\n"), "\r", "\n")
+	s.pushUndo()
+	s.editBuffer = []rune(content)
+	s.cursor = len(s.editBuffer)
+	s.completionKey = ""
+	s.completionDismissed = false
+	s.resetYankCycle()
+	return nil
 }
 
 func (s *session) pushUndo() {
@@ -42,6 +380,7 @@ func (s *session) undoEdit() bool {
 	s.editBuffer = cloneRunes(last.buf)
 	s.cursor = last.cursor
 	s.completionKey = ""
+	s.resetYankCycle()
 	return true
 }
 
@@ -55,6 +394,7 @@ func (s *session) redoEdit() bool {
 	s.editBuffer = cloneRunes(last.buf)
 	s.cursor = last.cursor
 	s.completionKey = ""
+	s.resetYankCycle()
 	return true
 }
 
@@ -65,6 +405,7 @@ func (s *session) insertText(text string) {
 	if s.cursor > len(s.editBuffer) {
 		s.cursor = len(s.editBuffer)
 	}
+	s.resetYankCycle()
 	if text != "" {
 		s.pushUndo()
 	}
@@ -81,19 +422,36 @@ func (s *session) deleteBack() {
 	if s.cursor <= 0 {
 		return
 	}
+	if start, ok := pasteMarkerEndingAt(s.editBuffer, s.cursor); ok {
+		s.pushUndo()
+		deleted := string(s.editBuffer[start:s.cursor])
+		s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
+		s.cursor = start
+		s.pushKill(deleted)
+		return
+	}
 	s.pushUndo()
-	s.yank = string(s.editBuffer[s.cursor-1])
+	deleted := string(s.editBuffer[s.cursor-1])
 	s.editBuffer = append(s.editBuffer[:s.cursor-1], s.editBuffer[s.cursor:]...)
 	s.cursor--
+	s.pushKill(deleted)
 }
 
 func (s *session) deleteForward() {
 	if s.cursor >= len(s.editBuffer) {
 		return
 	}
+	if _, n, ok := parsePasteMarkerAt(s.editBuffer, s.cursor); ok {
+		s.pushUndo()
+		deleted := string(s.editBuffer[s.cursor : s.cursor+n])
+		s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[s.cursor+n:]...)
+		s.pushKill(deleted)
+		return
+	}
 	s.pushUndo()
-	s.yank = string(s.editBuffer[s.cursor])
+	deleted := string(s.editBuffer[s.cursor])
 	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[s.cursor+1:]...)
+	s.pushKill(deleted)
 }
 
 func (s *session) lineStart() int {
@@ -120,9 +478,10 @@ func (s *session) deleteToStart() {
 		return
 	}
 	s.pushUndo()
-	s.yank = string(s.editBuffer[start:s.cursor])
+	deleted := string(s.editBuffer[start:s.cursor])
 	s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
 	s.cursor = start
+	s.pushKill(deleted)
 }
 
 func (s *session) deleteToEnd() {
@@ -131,8 +490,9 @@ func (s *session) deleteToEnd() {
 		return
 	}
 	s.pushUndo()
-	s.yank = string(s.editBuffer[s.cursor:end])
+	deleted := string(s.editBuffer[s.cursor:end])
 	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[end:]...)
+	s.pushKill(deleted)
 }
 
 func (s *session) wordLeft() int {
@@ -163,9 +523,10 @@ func (s *session) deleteWordBack() {
 		return
 	}
 	s.pushUndo()
-	s.yank = string(s.editBuffer[start:s.cursor])
+	deleted := string(s.editBuffer[start:s.cursor])
 	s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
 	s.cursor = start
+	s.pushKill(deleted)
 }
 
 func (s *session) deleteWordForward() {
@@ -174,11 +535,13 @@ func (s *session) deleteWordForward() {
 		return
 	}
 	s.pushUndo()
-	s.yank = string(s.editBuffer[s.cursor:end])
+	deleted := string(s.editBuffer[s.cursor:end])
 	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[end:]...)
+	s.pushKill(deleted)
 }
 
 func (s *session) moveUp() {
+	s.resetYankCycle()
 	// If multiline, move to the previous line preserving the column.
 	start := s.lineStart()
 	if start > 0 {
@@ -212,6 +575,7 @@ func (s *session) moveUp() {
 }
 
 func (s *session) moveDown() {
+	s.resetYankCycle()
 	start := s.lineStart()
 	end := s.lineEnd()
 	if end < len(s.editBuffer) {
@@ -301,6 +665,8 @@ func byteKeyName(b byte) string {
 		return "ctrl+e"
 	case 6:
 		return "ctrl+f"
+	case 7:
+		return "ctrl+g"
 	case 8, 127:
 		return "backspace"
 	case 9:
@@ -435,6 +801,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			}
 		}
 	}
+	if action != "" && action != "tui.editor.yank" {
+		s.resetYankCycle()
+	}
 	switch action {
 	case "tui.editor.cursorUp", "tui.select.up":
 		s.moveUp()
@@ -469,9 +838,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "tui.editor.deleteToLineEnd":
 		s.deleteToEnd()
 	case "tui.editor.yank":
-		if s.yank != "" {
-			s.insertText(s.yank)
-		}
+		s.yankFromRing()
 	case "tui.editor.undo":
 		s.undoEdit()
 	case "tui.editor.redo":
@@ -559,7 +926,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.thinking = s.cycleThinking(1)
 		s.say("thinking: " + s.thinking)
 	case "app.message.followUp":
-		line := string(s.editBuffer)
+		line := s.expandPastes(string(s.editBuffer))
 		s.editBuffer = nil
 		s.cursor = 0
 		if strings.TrimSpace(line) == "" {
@@ -579,7 +946,12 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.say(s.dequeueToEditor())
 	case "app.model.cycle":
 		s.say(s.cycleModel(1))
+	case "app.editor.external":
+		if err := s.editExternally(); err != nil {
+			s.say("error: external editor: " + err.Error())
+		}
 	default:
+		s.resetYankCycle()
 		switch key {
 		case "delete":
 			s.deleteForward()
@@ -635,7 +1007,7 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 	case 'd':
 		s.handleKeyName(ctx, "alt+d", fd, out)
 		return
-	case 'y':
+	case 'y', 'Y':
 		s.handleKeyName(ctx, "alt+y", fd, out)
 		return
 	case '[', 'O':
@@ -656,6 +1028,10 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 }
 
 func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, out *os.File) {
+	if seq == "200~" {
+		s.insertPaste(s.readBracketedPaste(fd))
+		return
+	}
 	if strings.HasPrefix(seq, "<") {
 		if b, x, y, press, ok := parseSGRMouse(seq); ok {
 			s.handleMouse(b, x, y, press, out)
@@ -723,6 +1099,24 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 	if key != "" {
 		s.handleKeyName(ctx, key, fd, out)
 	}
+}
+
+// readBracketedPaste reads a bracketed paste payload until ESC[201~ and
+// returns the raw text.
+func (s *session) readBracketedPaste(fd uintptr) string {
+	const end = "\x1b[201~"
+	buf := make([]byte, 0, 256)
+	for {
+		cb, ok, err := readInputByte(s.rawReader, fd, 250*time.Millisecond)
+		if err != nil || !ok {
+			break
+		}
+		buf = append(buf, cb)
+		if len(buf) >= len(end) && string(buf[len(buf)-len(end):]) == end {
+			return string(buf[:len(buf)-len(end)])
+		}
+	}
+	return string(buf)
 }
 
 // parseSGRMouse parses SGR mouse sequence "<b;x;yM/m".

@@ -50,6 +50,7 @@ var keyActions = []string{
 	"app.message.followUp",
 	"app.message.dequeue",
 	"app.model.cycle",
+	"app.editor.external",
 }
 
 var keyActionDesc = map[string]string{
@@ -67,7 +68,7 @@ var keyActionDesc = map[string]string{
 	"tui.editor.deleteWordForward":  "delete word forward",
 	"tui.editor.deleteToLineStart":  "delete to line start",
 	"tui.editor.deleteToLineEnd":    "delete to line end",
-	"tui.editor.yank":               "paste most recently deleted text",
+	"tui.editor.yank":               "yank deleted text (repeat/alt+y cycles kill ring)",
 	"tui.editor.undo":               "undo editor change",
 	"tui.editor.redo":               "redo editor change",
 	"tui.input.submit":              "submit input",
@@ -88,6 +89,7 @@ var keyActionDesc = map[string]string{
 	"app.message.followUp":          "queue follow-up message (alt+enter)",
 	"app.message.dequeue":           "return queued messages to editor (alt+up)",
 	"app.model.cycle":               "cycle scoped models (ctrl+p)",
+	"app.editor.external":           "edit buffer in external editor ($VISUAL/$EDITOR)",
 }
 
 var defaultKeybindings = map[string][]string{
@@ -105,7 +107,7 @@ var defaultKeybindings = map[string][]string{
 	"tui.editor.deleteWordForward":  {"alt+d", "alt+delete"},
 	"tui.editor.deleteToLineStart":  {"ctrl+u"},
 	"tui.editor.deleteToLineEnd":    {"ctrl+k"},
-	"tui.editor.yank":               {"ctrl+y"},
+	"tui.editor.yank":               {"ctrl+y", "alt+y"},
 	"tui.editor.undo":               {"ctrl+z", "ctrl+-"},
 	"tui.editor.redo":               {"ctrl+shift+z"},
 	"tui.input.submit":              {"enter"},
@@ -126,6 +128,7 @@ var defaultKeybindings = map[string][]string{
 	"app.message.followUp":          {"alt+enter"},
 	"app.message.dequeue":           {"alt+up"},
 	"app.model.cycle":               {"ctrl+p"},
+	"app.editor.external":           {"ctrl+g"},
 }
 
 // Keybindings maps action ids to key combinations.
