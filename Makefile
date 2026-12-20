@@ -119,6 +119,9 @@ cli-pty-check: build ## CLI PTY test (hidden secret prompt, no echo, saved crede
 tui-tmux-check: build ## TUI tmux checks (80x24 layout/wrap/cursor/autocomplete/scrollbar/pi parity)
 	@$(PY) scripts/tui-tmux-test.py --bin bin/$(PROJECT) --out build/tui-tmux
 
+ext-pilot-check: build ## Extension authoring pilot (12 tasks, RU/EN, all runtimes)
+	@WE_BIN=bin/$(PROJECT) bash scripts/ext-pilot.sh
+
 e2e-matrix-check: build ## E2E matrix against real binary (mock providers/MCP/TUI)
 	@WE_E2E_BIN=bin/$(PROJECT) WE_E2E_OUT=build/e2e $(GO) test ./e2e -count=1
 

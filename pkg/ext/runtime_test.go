@@ -116,6 +116,45 @@ func TestRuntimeGoRequiresExecutable(t *testing.T) {
 	}
 }
 
+func TestRuntimeGoUsesBuiltSiblingBinary(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell wrapper test is POSIX-only")
+	}
+	base := t.TempDir()
+	dir, err := New(base, "gobuilt", "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate `go build -o main main.go` with a tiny executable wrapper.
+	script := `import sys, json
+for line in sys.stdin:
+    req = json.loads(line) if line.strip() else {}
+    if "id" not in req: continue
+    res = {"name":"gobuilt","protocol":"we-ext/1"} if req.get("method")=="initialize" else {}
+    sys.stdout.write(json.dumps({"jsonrpc":"2.0","id":req["id"],"result":res})+"\n"); sys.stdout.flush()
+`
+	py := filepath.Join(dir, "server.py")
+	if err := os.WriteFile(py, []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main := filepath.Join(dir, "main")
+	if err := os.WriteFile(main, []byte("#!/bin/sh\nexec python3 "+py+" \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := StartRuntime(dir, m)
+	if err != nil {
+		t.Skipf("python3 unavailable: %v", err)
+	}
+	defer c.Close()
+	if _, err := c.Initialize(context.Background()); err != nil {
+		t.Fatalf("Initialize via built main: %v", err)
+	}
+}
+
 func TestRuntimeGoExecutableWrapper(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell wrapper test is POSIX-only")

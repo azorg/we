@@ -308,7 +308,7 @@ DIR`). Без доверенного ключа требуется явный `-
 неверная подпись отклоняются. `--review-token sha256:<hash>` фиксирует
 проверенный хэш пакета.
 
-Go- и Python-расширения — JSON-RPC 2.0 stdio-процессы, запускаемые `we run`/TUI внутри Linux bubblewrap с очищенным env, маскированием секретов/agent-store и сетью только при явном разрешении (`D-36`); без bubblewrap они недоступны с явной ошибкой. `we ext test` проверяет манифесты/entry и загрузку Lua.
+Go- и Python-расширения — JSON-RPC 2.0 stdio-процессы, запускаемые `we run`/TUI внутри Linux bubblewrap с очищенным env, маскированием секретов/agent-store и сетью только при явном разрешении (`D-36`); без bubblewrap они недоступны с явной ошибкой. Для Go соберите `go build -o main main.go`; собранный соседний `main` используется автоматически, если entry манифеста — `main.go`. `we ext test` проверяет манифесты/entry и загрузку Lua; `we ext invoke <path> <tool> [json]` напрямую вызывает зарегистрированный Lua/Go/Python инструмент.
 
 Включённые Lua-расширения из `~/.we/ext/<name>` (и доверенных `.we/ext/<name>`) загружаются в `we run` и TUI: инструменты из `register()` регистрируются рядом со встроенными/MCP и вызываются через `invoke(name, args)` с таймаутом; отключённые расширения и конфликты имён пропускаются. Проектные расширения требуют `we trust allow`.
 
@@ -317,7 +317,7 @@ Go- и Python-расширения — JSON-RPC 2.0 stdio-процессы, за
 `we mcp add <имя> --command ...` настраивает stdio-серверы; `--url https://...`
 — Streamable HTTP (JSON или SSE-ответы, заголовки через `--header`).
 Проектный `.we/mcp.yaml` загружается только после `we trust allow`.
-`we mcp probe <имя>` выполняет initialize/tools/list; `we run` и TUI
+`we mcp probe <имя>` выполняет initialize/tools/list, а `we mcp call <имя> <tool> [json]` вызывает инструмент; `we run` и TUI
 регистрируют прямые инструменты `mcp__<server>__<tool>`; серверы с `exposure: deferred`/`codemode` доступны через мета-инструмент `tool_search`, который включает найденные инструменты для следующего шага модели. OAuth login/logout (`D-35`): `we mcp login <имя>` запускает authorization-code + PKCE flow с локальным callback, при отсутствии client-id автоматически регистрирует клиента и сохраняет access-token в `auth.yaml` (0600, не печатается); `we mcp logout <имя>` удаляет его. Если сервер использует явные заголовки — применяйте `--header`.
 
 ## Справка и man

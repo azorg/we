@@ -48,8 +48,8 @@ REQ-COMPAT-001	PARTIAL	`PARITY.tsv` 38 строк, `make parity` PASS; 6 стр�
 REQ-CONTR-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-DOC-001	PARTIAL	README RU/EN, guide RU/EN, man RU/EN, FEATURES; `make docs-i18n-check` (пары, структура заголовков/секций/fences/таблиц/списков/ссылок, паритет ключей env/config/путей/slash-команд, man-структура, self-test); осталось: полные отдельные руководства по расширениям/администрированию	-
 REQ-DOC-005	PARTIAL	часть документов устарела (`STATE`, `SPEC-C` матрица sandbox, `FEATURES`), глоссарий неполон; `docs-i18n-check` проверяет пары/структуру/ключи/ссылки, но не полноту соответствия поведению	-
-REQ-DOC-010	PLANNED	полная двуязычная документация автора расширений (API, примеры всех рантаймов, рецепты, диагностика) отсутствует	-
-REQ-DOC-020	PARTIAL	`SPEC-U`/`pkg/EXTERNAL.md`/ADR упоминают источники, но единого реестра происхождения с ревизиями/лицензиями/заимствованием нет	-
+REQ-DOC-010	PASS	полное двуязычное руководство автора расширений `doc/manual/extensions.{ru,en}.md` (манифест, permissions, Lua/Go/Python/prompt/skill/MCP API, упаковка/подпись, рецепты, диагностика), подключено к `docs-i18n-check` и пилоту	-
+REQ-DOC-020	PASS	реестр происхождения `doc/ai/quality/PROVENANCE.md`: аналоги/версии/ревизии/лицензии/заимствование, внешние модули с проверенными лицензиями, правила обновления; согласован с `SPEC-U`/`pkg/EXTERNAL.md`	-
 REQ-DOC-030	PASS	`FEATURES.md`/`FEATURES.pdf` с `FEATURES-SHA256`, проверка `check-scaffold.sh`	-
 REQ-E-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-E-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
@@ -67,9 +67,9 @@ REQ-E-032	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-E-040	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-E-041	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-EXT-001	PARTIAL	манифест/валидация/scaffold/lint/state, Lua runtime, Go/Python JSON-RPC клиент, MCP, skills/prompts; Lua tools загружаются в `run/TUI`; нет единого capability-API/событий/hooks/команд/флагов/провайдеров/рендереров и загрузки Go/Python в ...	-
-REQ-EXT-010	PARTIAL	`we ext new	-
-REQ-EXT-020	PARTIAL	`.we-pack`, `MANIFEST.sha256`, traversal/secret-защиты, `install --yes`, `enable/disable/uninstall`, export/import алиасы; нет подписи/review token/каталога (`OPEN-13`)	-
-REQ-EXT-030	PARTIAL	Lua sandbox и Go/Python `RuntimeClient` (JSON-RPC stdio); нет запуска Go/Python-расширений в ядре с bwrap-профилем `D-36` и `we ext test --run`	-
+REQ-EXT-010	PASS	документация автора RU/EN (`doc/manual/extensions.{ru,en}.md`), `we ext new/lint/test/invoke` с машиночитаемой `--json` диагностикой, пилот 12/12 PASS (`AC-EXT-01`)	-
+REQ-EXT-020	PASS	`.we-pack`, `MANIFEST.sha256`, traversal/secret-защиты, `install --yes` без исполнения, Ed25519 `MANIFEST.sig`, `--trusted-keys`, `--review-token`, tamper/invalid signature reject, `enable/disable/uninstall`, export/import алиасы; тесты `pkg/ext/pack_test.go`; внешний хостинг каталога отложен `D-48`/`OPEN-13`	-
+REQ-EXT-030	PASS	Lua pure-Go sandbox с лимитами; Go/Python JSON-RPC stdio в Linux bubblewrap (ro-root, private /tmp/proc, sanitized env, net только по permissions), явная ошибка без bwrap, `we ext test`/`invoke`, интеграционные тесты `pkg/ext/*runtime_test.go`, `internal/cmd/ext_runtime_test.go`, пилот 12/12	-
 REQ-LLM-001	PARTIAL	4 адаптера, stream/tools/thinking payload, image content blocks (`REQ-LLM-013`), конфиг без лимита; часть capabilities/timeout/offline	-
 REQ-LLM-010	PASS	retry 429/502/503/504 до дельты (не более 2, backoff, context), timeout 90s, ошибки без секретов; HTTP-клиент по умолчанию учитывает proxy/NO_PROXY через DefaultTransport, ограничивает редиректы и запрещает cross-host редиректы (`safeRedirectPolicy`); `--offline` пропускает MCP HTTP/doctor probes; тесты `TestRetry*`, `TestDefaultHTTPClient*`, `Test_Main_OfflineAndVerboseFlags`	-
 REQ-LLM-011	PASS	`we auth login/set/logout/status/check [--json]/print-api-key/print-bearer-token`, env/auth-ref, без логов; OAuth провайдеров — `OPEN-04`	-
@@ -131,7 +131,7 @@ REQ-TEST-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TEST-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TEST-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TEST-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-TEST-005	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-TEST-005	PASS	пилот расширений ≥12 задач RU/EN по всем рантаймам: `scripts/ext-pilot.sh` 12/12 PASS (`we ext new/lint/test/invoke`, `we mcp add/probe/call`), отчёт `doc/ai/qa/ext-pilot.md`, `make ext-pilot-check`	-
 REQ-TEST-006	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TEST-007	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TEST-008	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-

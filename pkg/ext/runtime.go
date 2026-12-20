@@ -100,7 +100,18 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 	switch runtimeName {
 	case "go":
 		if info.Mode()&0o111 == 0 {
-			return nil, fmt.Errorf("ext: go runtime entry is not executable: %s (build the extension binary first)", m.Entry)
+			// Go scaffolds keep entry: main.go; once built with
+			// `go build -o main main.go` the sibling executable is used.
+			fallback := filepath.Join(absDir, "main")
+			if strings.HasSuffix(strings.ToLower(m.Entry), ".go") {
+				if finfo, ferr := os.Stat(fallback); ferr == nil && !finfo.IsDir() && finfo.Mode()&0o111 != 0 {
+					absEntry = fallback
+					info = finfo
+				}
+			}
+			if info.Mode()&0o111 == 0 {
+				return nil, fmt.Errorf("ext: go runtime entry is not executable: %s (build the extension binary first, e.g. go build -o main main.go)", m.Entry)
+			}
 		}
 		execName = absEntry
 	case "python":

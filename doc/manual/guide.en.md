@@ -296,7 +296,7 @@ An untrusted or absent key requires explicit `--yes`; a tampered file or
 invalid signature is rejected. `--review-token sha256:<hash>` pins the
 reviewed package hash.
 
-Go and Python extensions are JSON-RPC 2.0 stdio processes launched by `we run`/TUI inside Linux bubblewrap with sanitized env, host secret/agent-store masking and network disabled unless declared (`D-36`); without bubblewrap they are unavailable with an explicit error. `we ext test` validates manifests/entries and Lua loading.
+Go and Python extensions are JSON-RPC 2.0 stdio processes launched by `we run`/TUI inside Linux bubblewrap with sanitized env, host secret/agent-store masking and network disabled unless declared (`D-36`); without bubblewrap they are unavailable with an explicit error. For Go, build `go build -o main main.go`; the built sibling `main` is used automatically when the manifest entry is `main.go`. `we ext test` validates manifests/entries and Lua loading; `we ext invoke <path> <tool> [json]` calls a registered Lua/Go/Python tool directly.
 
 Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/<name>`) are loaded by `we run` and the TUI: their `register()` tools are registered beside built-in/MCP tools and invoked through `invoke(name, args)` with timeout limits; disabled extensions and conflicting tool names are skipped. Project extensions require `we trust allow`.
 
@@ -305,7 +305,7 @@ Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/
 `we mcp add <name> --command ...` configures stdio servers; `--url https://...`
 configures Streamable HTTP (JSON or SSE responses, custom headers via
 `--header`). Project `.we/mcp.yaml` is loaded only after `we trust allow`.
-`we mcp probe <name>` runs initialize/tools/list; `we run` and TUI register
+`we mcp probe <name>` runs initialize/tools/list and `we mcp call <name> <tool> [json]` invokes one tool; `we run` and TUI register
 direct `mcp__<server>__<tool>` tools; `exposure: deferred`/`codemode` servers are searchable through the `tool_search` meta-tool, which enables matching tools for the next model step. OAuth login/logout (D-35): `we mcp login <server>` runs an authorization-code + PKCE browser flow with a local callback, auto-registers the OAuth client when no client-id is configured, and stores the access token in `auth.yaml` (0600, never printed); `we mcp logout <server>` removes it. For servers with explicit headers use `--header` instead.
 
 ## Help and man pages

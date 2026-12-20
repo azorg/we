@@ -690,7 +690,7 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"mcp": {
-			Usage:       "we mcp <list|add|remove|enable|disable|expose|probe|login|logout> [options]",
+			Usage:       "we mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> [options]",
 			Summary:     "Manage MCP servers configuration",
 			Description: "Manages MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Supports stdio servers and Streamable HTTP endpoints (JSON or SSE responses with custom headers); secrets/header values are not printed by list.",
 			Commands: [][2]string{
@@ -701,6 +701,7 @@ func helpSpecs() map[string]helpSpec {
 				{"disable", "disable a server"},
 				{"expose", "set tool exposure: direct|codemode|deferred"},
 				{"probe <name>", "initialize an MCP server (stdio or HTTP) and list its tools"},
+				{"call <name> <tool> [json]", "initialize the server and invoke one tool (--json)"},
 				{"login <server>", "OAuth PKCE browser login with local callback (auto-registers client when absent; token in auth store 0600)"},
 				{"logout <server>", "remove stored OAuth credentials for a server"},
 			},

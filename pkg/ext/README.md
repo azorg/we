@@ -585,7 +585,7 @@ type RuntimeClient struct {
 ```
 
 <a name="StartRuntime"></a>
-### func [StartRuntime](<runtime.go#L80-L148>)
+### func [StartRuntime](<runtime.go#L80-L159>)
 
 StartRuntime validates and launches a Go or Python process extension.
 
@@ -600,7 +600,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
 ```
 
 <a name="RuntimeClient.Close"></a>
-### func (*RuntimeClient) [Close](<runtime.go#L250-L269>)
+### func (*RuntimeClient) [Close](<runtime.go#L261-L280>)
 
 Close terminates the extension process and closes pipes.
 
@@ -609,7 +609,7 @@ func (c *RuntimeClient) Close() error
 ```
 
 <a name="RuntimeClient.Event"></a>
-### func (*RuntimeClient) [Event](<runtime.go#L407-L425>)
+### func (*RuntimeClient) [Event](<runtime.go#L418-L436>)
 
 Event sends a lifecycle notification event to the extension.
 
@@ -618,7 +618,7 @@ func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) err
 ```
 
 <a name="RuntimeClient.File"></a>
-### func (*RuntimeClient) [File](<runtime.go#L247>)
+### func (*RuntimeClient) [File](<runtime.go#L258>)
 
 File returns the extension directory associated with the client.
 
@@ -627,7 +627,7 @@ func (c *RuntimeClient) File() string
 ```
 
 <a name="RuntimeClient.Initialize"></a>
-### func (*RuntimeClient) [Initialize](<runtime.go#L359-L369>)
+### func (*RuntimeClient) [Initialize](<runtime.go#L370-L380>)
 
 Initialize performs the initialize handshake with manifest and permissions.
 
@@ -636,7 +636,7 @@ func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
 ```
 
 <a name="RuntimeClient.Invoke"></a>
-### func (*RuntimeClient) [Invoke](<runtime.go#L392-L404>)
+### func (*RuntimeClient) [Invoke](<runtime.go#L403-L415>)
 
 Invoke calls one registered tool/command by name with arguments.
 
@@ -645,7 +645,7 @@ func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string
 ```
 
 <a name="RuntimeClient.Register"></a>
-### func (*RuntimeClient) [Register](<runtime.go#L383-L389>)
+### func (*RuntimeClient) [Register](<runtime.go#L394-L400>)
 
 Register calls register and returns advertised tools/commands/hooks.
 
@@ -654,7 +654,7 @@ func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="RuntimeClient.Shutdown"></a>
-### func (*RuntimeClient) [Shutdown](<runtime.go#L428-L435>)
+### func (*RuntimeClient) [Shutdown](<runtime.go#L439-L446>)
 
 Shutdown calls shutdown, closes the process, and waits for exit.
 

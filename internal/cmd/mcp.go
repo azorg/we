@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -79,6 +80,8 @@ func (mcpApp) Run(_ context.Context, streams IO, args []string) int {
 		return runMCPExpose(streams, args[1:])
 	case "probe":
 		return runMCPProbe(streams, args[1:])
+	case "call":
+		return runMCPCall(streams, args[1:])
 	case "login":
 		return runMCPLogin(streams, args[1:])
 	case "logout":
@@ -402,6 +405,77 @@ func runMCPProbe(streams IO, args []string) int {
 		name, info.ProtocolVersion, info.ServerName, info.ServerVersion, len(tools))
 	for _, t := range tools {
 		fmt.Fprintf(streams.Stdout, "  %s\t%s\n", t.Name, t.Description)
+	}
+	return 0
+}
+
+func runMCPCall(streams IO, args []string) int {
+	fs := flag.NewFlagSet("mcp call", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var project string
+	var asJSON bool
+	fs.StringVar(&project, "project", "", "workspace path for project overlay")
+	fs.BoolVar(&asJSON, "json", false, "print JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) < 2 {
+		fmt.Fprintln(streams.Stderr, "we mcp call: usage: we mcp call <server> <tool> [json-args]")
+		return 2
+	}
+	name, toolName := rest[0], rest[1]
+	rawArgs := "{}"
+	if len(rest) > 2 {
+		rawArgs = strings.Join(rest[2:], " ")
+	}
+	argsMap := map[string]any{}
+	if err := json.Unmarshal([]byte(rawArgs), &argsMap); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp call: invalid json arguments: %v\n", err)
+		return 2
+	}
+	if project == "" {
+		project, _ = os.Getwd()
+	}
+	cfg, err := mcp.Effective("", project)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
+		return 1
+	}
+	cfg = attachMCPTokens(cfg)
+	srv, ok := cfg.Servers[name]
+	if !ok {
+		fmt.Fprintf(streams.Stderr, "we mcp call: unknown server %q\n", name)
+		return 1
+	}
+	if !srv.IsEnabled() {
+		fmt.Fprintf(streams.Stderr, "we mcp call: server %q is disabled\n", name)
+		return 1
+	}
+	c, err := mcp.StartClient(srv)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
+		return 1
+	}
+	defer c.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := c.Initialize(ctx); err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp call: initialize: %v\n", err)
+		return 1
+	}
+	res, err := c.CallTool(ctx, toolName, argsMap)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
+		return 1
+	}
+	if asJSON {
+		return writeJSON(streams, res)
+	}
+	fmt.Fprintln(streams.Stdout, res.Text())
+	if res.IsError {
+		return 1
 	}
 	return 0
 }

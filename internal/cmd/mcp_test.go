@@ -103,6 +103,7 @@ for line in sys.stdin:
     m=req.get("method","")
     if m=="initialize": res={"protocolVersion":"2024-11-05","serverInfo":{"name":"pymock","version":"0.1"}}
     elif m=="tools/list": res={"tools":[{"name":"echo","description":"echo tool","inputSchema":{"type":"object"}}]}
+    elif m=="tools/call": res={"content":[{"type":"text","text":"echo:"+str(req.get("params",{}).get("arguments",{}).get("text",""))}]}
     else: res={}
     sys.stdout.write(json.dumps({"jsonrpc":"2.0","id":req["id"],"result":res})+"\n"); sys.stdout.flush()
 `
@@ -127,6 +128,14 @@ for line in sys.stdin:
 	code, _, errOut = runMainWithIO(t, "", "mcp", "probe", "missing", "--project", ws)
 	if code != 1 || !strings.Contains(errOut, "unknown server") {
 		t.Errorf("probe missing: code=%d err=%q", code, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "mcp", "call", "mock", "echo", `{"text":"hi"}`, "--project", ws)
+	if code != 0 || strings.TrimSpace(out) != "echo:hi" {
+		t.Errorf("mcp call: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "mcp", "call", "mock", "echo", `{"text":"hi"}`, "--project", ws, "--json")
+	if code != 0 || !strings.Contains(out, `"text": "echo:hi"`) {
+		t.Errorf("mcp call json: code=%d out=%q err=%q", code, out, errOut)
 	}
 }
 
