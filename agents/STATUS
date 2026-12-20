@@ -1,1 +1,1 @@
-DONE agent 2026-12-19T23:59:16Z REQ-TERM-001 cliui shared layer + hidden auth prompt; make check PASS (cli-pty-check, tmux 22/22)
+DONE agent 2026-12-20T00:00:55Z REQ-LLM-010 HTTP hardening; make check PASS (cli/tui pty, tmux 22/22)
