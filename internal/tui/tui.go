@@ -361,11 +361,10 @@ func (s *session) highlightHintLine(line string) string {
 			"Type y to allow, or n to deny.",
 			"Type "+Paint("y", s.theme.Success, true)+" to allow, or "+Paint("n", s.theme.Error, true)+" to deny.")
 	}
-	if strings.Contains(line, "/wizard") {
-		line = strings.ReplaceAll(line, "/wizard", Paint("/wizard", s.theme.Prompt, true))
-	}
-	if strings.Contains(line, "/help") {
-		line = strings.ReplaceAll(line, "/help", Paint("/help", s.theme.Prompt, true))
+	for _, cmd := range []string{"/wizard", "/help", "/hotkeys"} {
+		if strings.Contains(line, cmd) {
+			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Prompt, true))
+		}
 	}
 	for _, cmd := range []string{"we config wizard", "we auth set", "we config provider add", "we config model add"} {
 		if strings.Contains(line, cmd) {

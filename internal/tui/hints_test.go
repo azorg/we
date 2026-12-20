@@ -114,6 +114,21 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	}
 }
 
+func TestStartupBriefHighlightsHelpAndHotkeys(t *testing.T) {
+	theme, _ := LookupTheme("dark")
+	s := &session{colors: true, theme: theme}
+	line := s.highlightHintLine("Type /help for commands, /hotkeys for keys")
+	for _, cmd := range []string{"/help", "/hotkeys"} {
+		if !strings.Contains(line, Paint(cmd, theme.Prompt, true)) {
+			t.Errorf("startup brief %s not highlighted: %q", cmd, line)
+		}
+	}
+	plain := (&session{}).highlightHintLine("Type /help for commands, /hotkeys for keys")
+	if strings.Contains(plain, "\x1b[") {
+		t.Errorf("plain startup brief must stay unstyled: %q", plain)
+	}
+}
+
 func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	theme, _ := LookupTheme("dark")
 	s := &session{colors: true, theme: theme, opts: Options{WorkDir: t.TempDir()}}
