@@ -145,7 +145,10 @@ Cloud model prices and local model energy parameters are stored in
 measured power; `energy-price-kwh` — electricity price per kWh;
 `energy-j-per-token` — calibrated energy in joules per token. Set fields
 with `we config model add|edit` flags, the optional `/wizard` step,
-`we models energy`, or TUI `/energy`. Calibration `we models calibrate`
+`we models energy`, or TUI `/energy`. The `/wizard` also asks optional
+`context-window` (tokens) and `max-tokens` (max output tokens); empty
+input leaves them unset, and pricing prompts explicitly mean price per
+1M tokens (not the context window). Calibration `we models calibrate`
 runs a deterministic needle benchmark, verifies the answer, computes the
 median `power-watts × duration / total_tokens`, and saves it to
 `models.yaml`. When `energy-j-per-token` is set, energy is computed from

@@ -22,9 +22,9 @@ func TestTUIWizardPricingAndLocalEnergySteps(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	input := strings.Join([]string{
-		"/wizard", "cloud", "openai-completions", "https://example.invalid/v1", "m", "Cloud M", "",
+		"/wizard", "cloud", "openai-completions", "https://example.invalid/v1", "m", "Cloud M", "1000000", "32768", "",
 		"1", "0.30", "1.20", "0.006", "", "USD", "Y",
-		"/wizard", "local", "openai-completions", "http://127.0.0.1:18030/v1", "q", "Local Q", "",
+		"/wizard", "local", "openai-completions", "http://127.0.0.1:18030/v1", "q", "Local Q", "131072", "8192", "",
 		"2", "220", "0.15", "USD", "4.2", "n",
 		"/quit",
 	}, "\n") + "\n"
@@ -43,11 +43,11 @@ func TestTUIWizardPricingAndLocalEnergySteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	cm := cfg.Providers["cloud"].Models["m"]
-	if cm.InputCost != 0.30 || cm.OutputCost != 1.20 || cm.CacheReadCost != 0.006 || cm.Currency != "USD" {
+	if cm.InputCost != 0.30 || cm.OutputCost != 1.20 || cm.CacheReadCost != 0.006 || cm.Currency != "USD" || cm.ContextWindow != 1000000 || cm.MaxTokens != 32768 {
 		t.Fatalf("cloud wizard model = %+v", cm)
 	}
 	lm := cfg.Providers["local"].Models["q"]
-	if lm.PowerWatts != 220 || lm.EnergyPriceKWh != 0.15 || lm.EnergyJPerToken != 4.2 || lm.Currency != "USD" {
+	if lm.PowerWatts != 220 || lm.EnergyPriceKWh != 0.15 || lm.EnergyJPerToken != 4.2 || lm.Currency != "USD" || lm.ContextWindow != 131072 || lm.MaxTokens != 8192 {
 		t.Fatalf("local wizard model = %+v", lm)
 	}
 	if cfg.DefaultModel != "cloud/m" {

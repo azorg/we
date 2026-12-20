@@ -673,7 +673,7 @@ func (s *session) handleCompact(args []string) string {
 	return fmt.Sprintf("compacted: removed=%d kept=%d (no session archive configured)", res.Removed, res.Kept)
 }
 
-const wizardKeyStep = 5
+const wizardKeyStep = 7
 
 type wizardStep struct {
 	key      string
@@ -688,16 +688,18 @@ var wizardSteps = []wizardStep{
 	{"base-url", "Base URL [http://localhost:11434]:", "http://localhost:11434", true},
 	{"model", "Model id (e.g. llama3.1):", "", true},
 	{"name", "Model name (optional):", "", false},
+	{"context-window", "Context window tokens (optional; empty=unset, e.g. 1000000):", "", false},
+	{"max-tokens", "Max output tokens (optional; empty=unset, e.g. 32768):", "", false},
 	{"api-key", "API key (optional, hidden; empty=skip):", "", false},
 	{"pricing", "Pricing (1=cloud, 2=local, 3=skip) [3]:", "3", false},
 	{"save", "Save and set default? [Y/last/default/auto/n]:", "Y", false},
 }
 
 var cloudPricingSteps = []wizardStep{
-	{"input-cost", "Input cost per 1M tokens (optional):", "", false},
-	{"output-cost", "Output cost per 1M tokens (optional):", "", false},
-	{"cache-read-cost", "Cache read cost per 1M tokens (optional):", "", false},
-	{"cache-write-cost", "Cache write cost per 1M tokens (optional):", "", false},
+	{"input-cost", "Input price per 1M tokens (optional; empty=skip):", "", false},
+	{"output-cost", "Output price per 1M tokens (optional; empty=skip):", "", false},
+	{"cache-read-cost", "Cache read price per 1M tokens (optional; empty=skip):", "", false},
+	{"cache-write-cost", "Cache write price per 1M tokens (optional; empty=skip):", "", false},
 	{"currency", "Currency [USD]:", "USD", false},
 }
 
@@ -818,6 +820,17 @@ func parseWizardFloat(key, value string) (float64, bool) {
 	return v, true
 }
 
+func parseWizardPositiveInt(value string) (int, bool) {
+	if strings.TrimSpace(value) == "" {
+		return 0, true
+	}
+	v, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || v <= 0 {
+		return 0, false
+	}
+	return v, true
+}
+
 func (s *session) handleWizardInput(line string) string {
 	if s.wizardStep < 0 || s.wizardStep >= len(s.wizardSteps) {
 		s.wizard = false
@@ -840,6 +853,10 @@ func (s *session) handleWizardInput(line string) string {
 		"power-watts", "energy-price-kwh", "energy-j-per-token":
 		if _, ok := parseWizardFloat(step.key, val); !ok {
 			return "error: " + step.key + " must be a non-negative number"
+		}
+	case "context-window", "max-tokens":
+		if _, ok := parseWizardPositiveInt(val); !ok {
+			return "error: " + step.key + " must be a positive integer"
 		}
 	}
 	s.wizardData[step.key] = val
@@ -878,6 +895,12 @@ func (s *session) handleWizardInput(line string) string {
 		SetDefault: !noDefault,
 		APIKey:     s.wizardData["api-key"],
 		Currency:   strings.ToUpper(strings.TrimSpace(s.wizardData["currency"])),
+	}
+	if v, ok := parseWizardPositiveInt(s.wizardData["context-window"]); ok {
+		opts.ContextWindow = v
+	}
+	if v, ok := parseWizardPositiveInt(s.wizardData["max-tokens"]); ok {
+		opts.MaxTokens = v
 	}
 	for _, key := range []string{"input-cost", "output-cost", "cache-read-cost", "cache-write-cost", "power-watts", "energy-price-kwh", "energy-j-per-token"} {
 		if v, ok := parseWizardFloat(key, s.wizardData[key]); ok {

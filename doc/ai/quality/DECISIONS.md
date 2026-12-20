@@ -1047,3 +1047,13 @@ bash-команды; workspace и подкаталоги, `global` — все п
 Последствия: `REQ-TUI-026`, `REQ-SEC-003`, SPEC-C/D/F/Q/T,
 `internal/tui/approval.go`/`trust_menu.go`, руководство RU/EN, тесты
 подсказок.
+
+`D-77` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). TUI
+`/wizard` не спрашивал `context-window`/`max-tokens`, из-за чего поля
+оставались незаданными, а подсказки «cost per 1M tokens» могли быть
+неверно прочитаны как окно контекста. Добавлены необязательные шаги
+`context-window` и `max-tokens` (положительные целые; пустой ввод не
+задаёт поле), подсказки цен переформулированы как «price per 1M tokens»,
+значения передаются в `WizardOptions`. Последствия: `REQ-CFG-013`,
+`internal/tui/commands.go`, руководство RU/EN, план 0060, тесты
+`TestTUIWizardPricingAndLocalEnergySteps` и wizard-сценарии.

@@ -124,7 +124,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	s.wizardSteps = append([]wizardStep(nil), wizardSteps...)
 	s.wizardStep = 0
 	label, color := s.inputModeIndicator()
-	if !strings.Contains(label, "Setup wizard 1/8 · provider · Enter=ok, Esc=cancel") || color != theme.Prompt {
+	if !strings.Contains(label, "Setup wizard 1/10 · provider · Enter=ok, Esc=cancel") || color != theme.Prompt {
 		t.Fatalf("wizard indicator = %q color=%q", label, color)
 	}
 	s.wizard = false
@@ -154,7 +154,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	s.renderRawAt(f, []rune("local"), 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	if !strings.Contains(text, "Setup wizard 1/8 · provider · Enter=ok, Esc=cancel") {
+	if !strings.Contains(text, "Setup wizard 1/10 · provider · Enter=ok, Esc=cancel") {
 		t.Errorf("wizard rule label missing in render: %q", text)
 	}
 	if !strings.Contains(text, "Provider name [local]: local") {
@@ -182,7 +182,7 @@ func TestTUIOnboardingAsksLLMFirstThenTrust(t *testing.T) {
 		return core.Result{Text: "ok"}, nil
 	}
 	input := strings.Join([]string{
-		"/wizard", "local", "ollama", "http://127.0.0.1:1", "llama3.1", "Llama 3.1", "", "3", "Y", "y", "/quit",
+		"/wizard", "local", "ollama", "http://127.0.0.1:1", "llama3.1", "Llama 3.1", "", "", "", "3", "Y", "y", "/quit",
 	}, "\n") + "\n"
 	var out strings.Builder
 	if err := New().Run(context.Background(), Options{
