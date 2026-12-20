@@ -2124,7 +2124,7 @@ func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	for _, want := range []string{"Working", "RX tokens: 12", "TX tokens: 34", "TX: 1.50 K", "RX: 1.00 M", "Esc abort"} {
+	for _, want := range []string{"Working", "RXtok:12", "TXtok:34", "TX:1.50K", "RX:1.00M", "Esc abort"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("working status missing %q", want)
 		}

@@ -747,7 +747,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("westatus", key="Enter")
             lines = tmux.wait_until("westatus", lambda ls: any("Working" in l for l in ls), 4, "Working status")
             text = "\n".join(lines)
-            for token in ["Working", "RX tokens:", "TX tokens:", "TX:", "RX:"]:
+            for token in ["Working", "RXtok:", "TXtok:", "TX:", "RX:"]:
                 check(token in text, f"Working status missing {token!r}:\n{text}")
             check("working " not in text, "lowercase working status must not be rendered")
             tmux.send("westatus", key="Escape")

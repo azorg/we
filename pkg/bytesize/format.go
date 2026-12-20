@@ -14,7 +14,7 @@ var units = [...]string{"B", "K", "M", "G", "T", "P", "E"}
 // K/M/G/T/P/E with two decimal places.
 func FormatUint(n uint64) string {
 	if n < Base {
-		return fmt.Sprintf("%d B", n)
+		return fmt.Sprintf("%d%s", n, units[0])
 	}
 	value := float64(n)
 	unit := 0
@@ -27,7 +27,7 @@ func FormatUint(n uint64) string {
 		value /= Base
 		unit++
 	}
-	return fmt.Sprintf("%.2f %s", value, units[unit])
+	return fmt.Sprintf("%.2f%s", value, units[unit])
 }
 
 // Format formats a signed byte count with human-readable units. Negative

@@ -1122,10 +1122,12 @@ RU/EN, тест `TestPiHotkeysAndKeybindingRemapping`.
 
 `D-84` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1). В
 статусной строке `Working` счётчики байтов переименованы из
-`RX bytes`/`TX bytes` в `TX: <human>`/`RX: <human>`; human-формат вынесен
-в микропакет `pkg/bytesize` (адаптирован алгоритм `cnet/pkg/system`:
-1024-основание, суффиксы `B`/`K`/`M`/`G`/`T`/`P`/`E`, для байтов целое
-`B`, для масштабированных — 2 знака после запятой). Пакет имеет `doc.go`,
+`RX bytes`/`TX bytes` в `TX:<human>`/`RX:<human>`, а `RX tokens`/`TX tokens`
+в `RXtok:`/`TXtok:` (без пробела после `:` и перед суффиксом);
+human-формат вынесен в микропакет `pkg/bytesize` (адаптирован алгоритм
+`cnet/pkg/system`: 1024-основание, суффиксы `B`/`K`/`M`/`G`/`T`/`P`/`E`,
+для байтов целое `B`, для масштабированных — 2 знака после запятой, без
+пробела перед суффиксом). Пакет имеет `doc.go`,
 `interface.go`, unit-тесты и сгенерированные README. Последствия:
 `REQ-TUI-013`, `internal/tui/footer.go`, `pkg/bytesize`, руководство
 RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`.

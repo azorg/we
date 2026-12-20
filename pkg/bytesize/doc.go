@@ -6,7 +6,7 @@
 // cnet/pkg/system formatter, with short B/K/M/G/T/P/E labels and two decimal
 // places for scaled units. Values below 1024 are printed as integer bytes.
 //
-// Example outputs: 0 B, 512 B, 1.50 K, 2.25 M, 1.00 G.
+// Example outputs: 0B, 512B, 1.50K, 2.25M, 1.00G.
 package bytesize
 
 // EOF: "doc.go"
