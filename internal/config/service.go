@@ -3,6 +3,7 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
@@ -49,12 +50,39 @@ func (s *Service) Load() (Config, error) {
 	return cfg, nil
 }
 
-// Update loads the config, applies fn, validates and saves it atomically
-// while preserving YAML comments/order/unknown keys.
+// modelsPart returns the models-file portion of cfg for change detection.
+func modelsPart(c Config) ModelsFile {
+	return ModelsFile{
+		DefaultModel: c.DefaultModel,
+		DefaultRef:   c.DefaultRef,
+		LastModel:    c.LastModel,
+		Providers:    c.Providers,
+	}
+}
+
+// settingsPart returns the settings-file portion of cfg for change detection.
+func settingsPart(c Config) Config {
+	c.DefaultModel = ""
+	c.DefaultRef = ""
+	c.LastModel = ""
+	c.Providers = nil
+	return c
+}
+
+// Update loads the config, applies fn, validates and saves only the changed
+// file scope atomically while preserving YAML comments/order/unknown keys:
+// model/provider changes rewrite only models.yaml, settings changes rewrite
+// only config.yaml.
 func (s *Service) Update(fn func(*Config) error) (Config, error) {
 	cfg, err := s.Load()
 	if err != nil {
 		return cfg, err
+	}
+	cfg.Normalize()
+	modelsBefore, merr := json.Marshal(modelsPart(cfg))
+	settingsBefore, serr := json.Marshal(settingsPart(cfg))
+	if merr != nil || serr != nil {
+		return cfg, errors.New("config: snapshot update state")
 	}
 	if fn != nil {
 		if err := fn(&cfg); err != nil {
@@ -65,8 +93,23 @@ func (s *Service) Update(fn func(*Config) error) (Config, error) {
 	if err := cfg.Validate(); err != nil {
 		return cfg, err
 	}
+	modelsAfter, merr := json.Marshal(modelsPart(cfg))
+	settingsAfter, serr := json.Marshal(settingsPart(cfg))
+	if merr != nil || serr != nil {
+		return cfg, errors.New("config: snapshot update state")
+	}
 	noComments := s.NoComments
-	if err := Save(s.FilePath(), cfg, noComments); err != nil {
+	modelsChanged := string(modelsBefore) != string(modelsAfter)
+	settingsChanged := string(settingsBefore) != string(settingsAfter)
+	switch {
+	case modelsChanged && settingsChanged:
+		err = Save(s.FilePath(), cfg, noComments)
+	case modelsChanged:
+		err = SaveModels(s.FilePath(), cfg, noComments)
+	case settingsChanged:
+		err = SaveSettings(s.FilePath(), cfg, noComments)
+	}
+	if err != nil {
 		return cfg, err
 	}
 	return cfg, nil

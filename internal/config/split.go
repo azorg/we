@@ -35,13 +35,20 @@ func stripModelKeys(path string) error {
 		perm = info.Mode().Perm()
 	}
 	var out []byte
+	changed := false
 	if strings.HasSuffix(strings.ToLower(path), ".json") {
 		root := map[string]any{}
 		if err := json.Unmarshal(data, &root); err != nil {
 			return err
 		}
 		for _, k := range modelKeys {
-			delete(root, k)
+			if _, ok := root[k]; ok {
+				delete(root, k)
+				changed = true
+			}
+		}
+		if !changed {
+			return nil
 		}
 		out, err = json.MarshalIndent(root, "", "  ")
 		if err != nil {
@@ -68,6 +75,7 @@ func stripModelKeys(path string) error {
 					}
 				}
 				if remove {
+					changed = true
 					if c := keepUserComment(keyNode.HeadComment); c != "" {
 						if pending != "" {
 							pending += "\n"
@@ -87,6 +95,9 @@ func stripModelKeys(path string) error {
 				kept = append(kept, keyNode, m.Content[i+1])
 			}
 			m.Content = kept
+		}
+		if !changed {
+			return nil
 		}
 		var buf strings.Builder
 		enc := yamlv3.NewEncoder(&buf)

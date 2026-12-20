@@ -196,7 +196,7 @@ func runConfigWizardWithPrompter(streams IO, p *cliPrompter, path string, noComm
 			}
 			fmt.Fprintf(streams.Stdout, "probe: %s (%s)\n", status, detail)
 		}
-		fmt.Fprintf(streams.Stdout, "config written: %s\n", svc.FilePath())
+		fmt.Fprintf(streams.Stdout, "config written: %s\n", config.ModelsPathFor(svc.FilePath()))
 		return 0
 	}
 	return 0

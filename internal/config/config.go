@@ -724,6 +724,37 @@ func Save(path string, cfg Config, noComments bool) error {
 	if path == "" {
 		path = DefaultPath(DefaultDir())
 	}
+	if err := saveModelsFile(path, cfg, noComments); err != nil {
+		return err
+	}
+	return saveSettingsFile(path, cfg, noComments)
+}
+
+// SaveModels writes only the models file (providers, default-model/default-ref,
+// last-model) sibling to path; the settings file is not created or touched.
+func SaveModels(path string, cfg Config, noComments bool) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	if path == "" {
+		path = DefaultPath(DefaultDir())
+	}
+	return saveModelsFile(path, cfg, noComments)
+}
+
+// SaveSettings writes only the settings file at path (config.yaml/json); the
+// sibling models file is not created or touched.
+func SaveSettings(path string, cfg Config, noComments bool) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	if path == "" {
+		path = DefaultPath(DefaultDir())
+	}
+	return saveSettingsFile(path, cfg, noComments)
+}
+
+func saveModelsFile(path string, cfg Config, noComments bool) error {
 	if err := os.MkdirAll(filepath.Dir(path), AgentDirPerm); err != nil {
 		return fmt.Errorf("config: mkdir: %w", err)
 	}
@@ -751,6 +782,22 @@ func Save(path string, cfg Config, noComments bool) error {
 		if err := removeKeyPaths(modelsPath, "last-model"); err != nil {
 			return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
 		}
+	}
+	if strings.TrimSpace(cfg.DefaultRef) == "" {
+		if err := removeKeyPaths(modelsPath, "default-ref"); err != nil {
+			return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+		}
+	}
+	return nil
+}
+
+func saveSettingsFile(path string, cfg Config, noComments bool) error {
+	if err := os.MkdirAll(filepath.Dir(path), AgentDirPerm); err != nil {
+		return fmt.Errorf("config: mkdir: %w", err)
+	}
+	docs := Docs()
+	if noComments {
+		docs = yconf.NoComments()
 	}
 	settings := cfg
 	settings.DefaultModel = ""

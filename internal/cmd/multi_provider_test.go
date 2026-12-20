@@ -78,12 +78,15 @@ func Test_Main_ConfigWizardModelsAndCRUD(t *testing.T) {
 	if !strings.Contains(out, "default-model: local/llama3.1") {
 		t.Errorf("wizard output = %q", out)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); !os.IsNotExist(err) {
+		t.Errorf("wizard created config.yaml (err=%v)", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "models.yaml"))
 	if err != nil {
-		t.Fatalf("read config: %v", err)
+		t.Fatalf("read models: %v", err)
 	}
 	if strings.Contains(string(raw), "wizard-secret") {
-		t.Errorf("API key leaked into config file:\n%s", raw)
+		t.Errorf("API key leaked into models file:\n%s", raw)
 	}
 	info, err := os.Stat(config.AuthPath(dir))
 	if err != nil || info.Mode().Perm() != 0o600 {

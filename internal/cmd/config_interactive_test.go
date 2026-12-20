@@ -49,12 +49,15 @@ func TestConfigWizardInteractiveCreatesCloudModelAndSecret(t *testing.T) {
 	if cfg.DefaultModel != "cloud/m1" {
 		t.Fatalf("default-model = %q", cfg.DefaultModel)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); !os.IsNotExist(err) {
+		t.Errorf("interactive wizard created config.yaml (err=%v)", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "models.yaml"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(raw), secret) {
-		t.Errorf("API key leaked into config.yaml")
+		t.Errorf("API key leaked into models.yaml")
 	}
 	info, err := os.Stat(config.AuthPath(dir))
 	if err != nil || info.Mode().Perm() != 0o600 {
@@ -441,6 +444,48 @@ func TestConfigWizardFlagsThinkingToolsSetAndClear(t *testing.T) {
 	raw, _ := os.ReadFile(filepath.Join(dir, "models.yaml"))
 	if strings.Contains(string(raw), "thinking:") || strings.Contains(string(raw), "tools:") {
 		t.Errorf("cleared caps remain in models.yaml:\n%s", raw)
+	}
+}
+
+func TestConfigWizardFlagsWriteOnlyModels(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	code, out, errOut := runMainWithIO(t, "", "config", "wizard",
+		"--provider", "local", "--api", "ollama",
+		"--base-url", "http://127.0.0.1:1", "--model", "m1",
+		"--default-model", "local/m1")
+	if code != 0 {
+		t.Fatalf("wizard flags: code=%d out=%q err=%q", code, out, errOut)
+	}
+	configPath := filepath.Join(dir, "config.yaml")
+	modelsPath := filepath.Join(dir, "models.yaml")
+	if _, err := os.Stat(configPath); !os.IsNotExist(err) {
+		t.Errorf("wizard flags created config.yaml (err=%v)", err)
+	}
+	if _, err := os.Stat(modelsPath); err != nil {
+		t.Fatalf("wizard flags did not create models.yaml: %v", err)
+	}
+	if !strings.Contains(out, "config written: "+modelsPath) {
+		t.Errorf("wizard output must name models file %s:\n%s", modelsPath, out)
+	}
+}
+
+func TestConfigSetDoesNotCreateModelsYAML(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	code, out, errOut := runMainWithIO(t, "", "config", "set", "theme", "light")
+	if code != 0 {
+		t.Fatalf("config set theme: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "models.yaml")); !os.IsNotExist(err) {
+		t.Errorf("config set theme created models.yaml (err=%v)", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if err != nil {
+		t.Fatalf("config.yaml missing: %v", err)
+	}
+	if !strings.Contains(string(raw), "theme: light") {
+		t.Errorf("config.yaml missing theme: %s", raw)
 	}
 }
 

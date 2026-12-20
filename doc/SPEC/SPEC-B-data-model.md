@@ -28,6 +28,11 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   (`providers`, `default-model`, `default-ref`, `last-model`),
   проектный `.we/models.yaml` (JSON второй); при `Save`/`Migrate` эти
   ключи удаляются из `config.yaml` и переносятся в `models.yaml`;
+  модельные операции (`provider`/`model`/`wizard`/`energy`/селекторы
+  `default-model`/`last-model`) MUST записывать только `models.yaml` и не
+  создавать/не менять `config.yaml`; операции настроек (`config set/
+  unset`, `/config`, `/settings`, redaction/permissions) MUST записывать
+  только `config.yaml` и не создавать/не менять `models.yaml`;
   `we config show` показывает эффективную объединённую конфигурацию;
 - `~/.we/auth.yaml` (JSON `auth.json`; 0600) — ключи/токены провайдеров
   и MCP OAuth;

@@ -89,9 +89,11 @@ def main():
             return 1
         if not wizard_provider_tab_pty_check(args.bin, tmp):
             return 1
+        if not wizard_scope_clean_check(args.bin, tmp):
+            return 1
         if not setup_wrap_tmux_check(args.bin, tmp):
             return 1
-        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; CLI /wizard TTY; provider TAB; setup prompt wrap)")
+        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; CLI /wizard TTY; provider TAB; write scope; setup prompt wrap)")
         return 0
     finally:
         try:
@@ -185,6 +187,10 @@ def wizard_pty_check(bin_path, tmp):
     """Verify `we config wizard` starts interactively on a TTY and hides the key."""
     agent = os.path.join(tmp, "wizard-agent")
     os.makedirs(agent, exist_ok=True)
+    config_path = os.path.join(agent, "config.yaml")
+    with open(config_path, "w") as f:
+        f.write("theme: dark\n")
+    config_before = open(config_path, "rb").read()
     master, slave = pty.openpty()
     env = os.environ.copy()
     env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
@@ -243,6 +249,12 @@ def wizard_pty_check(bin_path, tmp):
             return False
         if rc != 0:
             print(f"cli-pty-check: FAIL: CLI wizard exit code {rc}")
+            return False
+        if not os.path.exists(os.path.join(agent, "models.yaml")):
+            print("cli-pty-check: FAIL: CLI wizard did not create models.yaml")
+            return False
+        if open(config_path, "rb").read() != config_before:
+            print("cli-pty-check: FAIL: CLI wizard modified existing config.yaml")
             return False
         return True
     finally:
@@ -338,6 +350,35 @@ def wizard_provider_tab_pty_check(bin_path, tmp):
                 os.close(slave)
             except OSError:
                 pass
+
+
+def wizard_scope_clean_check(bin_path, tmp):
+    """Verify CLI wizard writes only models.yaml when config.yaml is absent."""
+    agent = os.path.join(tmp, "wizard-clean-agent")
+    os.makedirs(agent, exist_ok=True)
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    res = subprocess.run(
+        [os.path.abspath(bin_path), "config", "wizard",
+         "--provider", "local", "--api", "ollama",
+         "--base-url", "http://127.0.0.1:1", "--model", "m1",
+         "--default-model", "local/m1"],
+        env=env, capture_output=True, text=True,
+    )
+    if res.returncode != 0:
+        print(f"cli-pty-check: FAIL: wizard clean scope rc={res.returncode} out={res.stdout!r} err={res.stderr!r}")
+        return False
+    if os.path.exists(os.path.join(agent, "config.yaml")):
+        print("cli-pty-check: FAIL: wizard created config.yaml in clean agent dir")
+        return False
+    models_path = os.path.join(agent, "models.yaml")
+    if not os.path.exists(models_path):
+        print("cli-pty-check: FAIL: wizard did not create models.yaml in clean agent dir")
+        return False
+    if ("config written: " + models_path) not in res.stdout:
+        print(f"cli-pty-check: FAIL: wizard output must name models.yaml: {res.stdout!r}")
+        return False
+    return True
 
 
 def setup_wrap_tmux_check(bin_path, tmp):

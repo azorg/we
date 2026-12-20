@@ -569,7 +569,7 @@ func runConfigWizard(streams IO, args []string) int {
 	if err != nil {
 		return printConfigError(streams, "we config wizard", err)
 	}
-	fmt.Fprintf(streams.Stdout, "config written: %s\n", svc.FilePath())
+	fmt.Fprintf(streams.Stdout, "config written: %s\n", config.ModelsPathFor(svc.FilePath()))
 	fmt.Fprintf(streams.Stdout, "provider: %s (%s)\n", opts.Provider, cfg.Providers[opts.Provider].API)
 	fmt.Fprintf(streams.Stdout, "model: %s/%s\n", opts.Provider, opts.Model)
 	fmt.Fprintf(streams.Stdout, "default-model: %s\n", cfg.DefaultModel)

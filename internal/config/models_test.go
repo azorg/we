@@ -269,15 +269,18 @@ func Test_ServiceProviderModelOperationsAndCredential(t *testing.T) {
 	if cfg.DefaultModel != "local/llama3.1" {
 		t.Errorf("DefaultModel = %q", cfg.DefaultModel)
 	}
-	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); !os.IsNotExist(err) {
+		t.Errorf("wizard created config.yaml (err=%v)", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "models.yaml"))
 	if err != nil {
-		t.Fatalf("read config: %v", err)
+		t.Fatalf("read models: %v", err)
 	}
 	if strings.Contains(string(raw), "sekret-key") {
-		t.Errorf("API key leaked into config file")
+		t.Errorf("API key leaked into models file")
 	}
 	if !strings.Contains(string(raw), "# ") {
-		t.Errorf("config comments missing")
+		t.Errorf("models comments missing")
 	}
 	info, err := os.Stat(AuthPath(dir))
 	if err != nil || info.Mode().Perm() != 0o600 {
