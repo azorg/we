@@ -141,9 +141,31 @@ func (s *Session) childrenFiltered() []*Node {
 	if s.current == nil {
 		return nil
 	}
+	children := s.current.Children
+	if len(children) == 0 {
+		if provider, ok := s.source.(ChildrenProvider); ok {
+			if dynamic, err := provider.Children(s.current.Path); err == nil {
+				for i := range dynamic {
+					child := dynamic[i]
+					if strings.TrimSpace(child.ID) == "" {
+						continue
+					}
+					if child.Kind == "" {
+						child.Kind = KindOption
+					}
+					if child.Path == "" {
+						child.Path = computePath(s.current, child.ID)
+					}
+					child.Parent = s.current
+					child.Children = nil
+					children = append(children, &child)
+				}
+			}
+		}
+	}
 	filter := strings.ToLower(strings.TrimSpace(s.input))
 	var out []*Node
-	for _, child := range s.current.Children {
+	for _, child := range children {
 		if filter == "" {
 			out = append(out, child)
 			continue
@@ -345,6 +367,16 @@ func (s *Session) Enter() (View, error) {
 	}
 	switch s.current.Kind {
 	case KindOperation:
+		if runner, ok := s.source.(ArgActioner); ok {
+			msg, err := runner.RunActionArgs(s.current.Path, nil)
+			if err != nil {
+				s.errMsg = err.Error()
+				return s.View(), err
+			}
+			s.message = msg
+			s.done = true
+			return s.View(), nil
+		}
 		if runner, ok := s.source.(Actioner); ok {
 			msg, err := runner.RunAction(s.current.Path)
 			if err != nil {
@@ -487,6 +519,18 @@ func (s *Session) Submit() (View, error) {
 	}
 	s.message = "applied: " + s.current.Path
 	return s.View(), nil
+}
+
+// Form returns an optional form description for the current node.
+func (s *Session) Form() (*Form, error) {
+	if s == nil || s.current == nil {
+		return nil, errors.New("menu: nil session")
+	}
+	provider, ok := s.source.(FormProvider)
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return provider.Form(s.current.Path)
 }
 
 // Unset resets the current option via Source without showing secret values.

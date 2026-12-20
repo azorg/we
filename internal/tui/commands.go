@@ -129,7 +129,7 @@ func (s *session) hotkeysText() string {
 	var b strings.Builder
 	b.WriteString("Active keybindings (edit in /config keys or ~/.we/keybindings.yaml):")
 	for _, action := range keyActions {
-		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.keysText(action), keyActionDesc[action])
+		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.KeysText(action), keyActionDesc[action])
 	}
 	return b.String()
 }

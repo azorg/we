@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	yaml "github.com/goccy/go-yaml"
@@ -193,6 +194,74 @@ func LoadOAuthToken(dir, name string) (string, bool, error) {
 		return "", false, nil
 	}
 	return e.Key, true, nil
+}
+
+// AuthStatusEntry describes one stored credential without exposing its secret.
+type AuthStatusEntry struct {
+	// Provider is the credential entry name.
+	Provider string `json:"provider"`
+
+	// Type is the credential type (api_key or oauth).
+	Type string `json:"type"`
+
+	// Present reports whether a non-empty secret is stored.
+	Present bool `json:"present"`
+}
+
+// AuthStatus returns sorted credential status rows without secret values.
+func AuthStatus(dir string) ([]AuthStatusEntry, error) {
+	entries, err := readAuth(dir)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]AuthStatusEntry, 0, len(entries))
+	for name, e := range entries {
+		typ := strings.TrimSpace(e.Type)
+		if typ == "" {
+			typ = "api_key"
+		}
+		out = append(out, AuthStatusEntry{
+			Provider: name,
+			Type:     typ,
+			Present:  strings.TrimSpace(e.Key) != "",
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Provider < out[j].Provider })
+	return out, nil
+}
+
+// GetAuthStatus returns the credential status row for provider, if present.
+func GetAuthStatus(dir, provider string) (AuthStatusEntry, bool, error) {
+	rows, err := AuthStatus(dir)
+	if err != nil {
+		return AuthStatusEntry{}, false, err
+	}
+	for _, row := range rows {
+		if row.Provider == provider {
+			return row, true, nil
+		}
+	}
+	return AuthStatusEntry{}, false, nil
+}
+
+// SaveAuthEntry stores a credential of type api_key or oauth without returning
+// or logging the secret.
+func SaveAuthEntry(dir, provider, typ, secret string) error {
+	provider = strings.TrimSpace(provider)
+	if provider == "" {
+		return errors.New("auth: provider is required")
+	}
+	if strings.TrimSpace(secret) == "" {
+		return errors.New("auth: secret is empty")
+	}
+	switch strings.ToLower(strings.TrimSpace(typ)) {
+	case "", "api_key", "api-key", "key":
+		return SaveAPIKey(dir, provider, secret)
+	case "oauth", "token", "bearer":
+		return SaveOAuthToken(dir, provider, secret)
+	default:
+		return fmt.Errorf("auth: invalid credential type %q (api_key|oauth)", typ)
+	}
 }
 
 // EOF: "auth.go"

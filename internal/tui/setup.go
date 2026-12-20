@@ -3,10 +3,8 @@
 package tui
 
 import (
-	"errors"
 	"fmt"
 	"os"
-	"strconv"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
@@ -669,78 +667,6 @@ func keybindingsText(keys []string) string {
 		return "(disabled)"
 	}
 	return strings.Join(keys, ", ")
-}
-
-func parseSetupKeyList(action, raw string) ([]string, error) {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return nil, fmt.Errorf("empty key list (use default, disable, or keys like ctrl+l, alt+x)")
-	}
-	switch strings.ToLower(raw) {
-	case "default", "defaults":
-		return append([]string(nil), defaultKeybindings[action]...), nil
-	case "disable", "disabled", "-", "none":
-		return nil, nil
-	}
-	var out []string
-	seen := map[string]bool{}
-	for _, part := range strings.Split(raw, ",") {
-		p := strings.TrimSpace(part)
-		if p == "" {
-			continue
-		}
-		norm := normalizeKeyName(p)
-		if err := validateSetupKeyCombo(norm); err != nil {
-			return nil, fmt.Errorf("invalid key %q: %v", p, err)
-		}
-		if !seen[norm] {
-			seen[norm] = true
-			out = append(out, norm)
-		}
-	}
-	if len(out) == 0 {
-		return nil, fmt.Errorf("empty key list (use default, disable, or keys like ctrl+l, alt+x)")
-	}
-	return out, nil
-}
-
-func validateSetupKeyCombo(norm string) error {
-	if strings.TrimSpace(norm) == "" {
-		return errors.New("empty key")
-	}
-	parts := strings.Split(norm, "+")
-	main := parts[len(parts)-1]
-	for _, mod := range parts[:len(parts)-1] {
-		switch mod {
-		case "ctrl", "alt", "shift", "super":
-		default:
-			return fmt.Errorf("unknown modifier %q", mod)
-		}
-	}
-	if main == "" {
-		return errors.New("missing key")
-	}
-	if isKnownSetupMainKey(main) {
-		return nil
-	}
-	return fmt.Errorf("unknown key %q", main)
-}
-
-func isKnownSetupMainKey(main string) bool {
-	switch main {
-	case "up", "down", "left", "right", "home", "end", "pageup", "pagedown",
-		"backspace", "delete", "insert", "enter", "tab", "escape", "space":
-		return true
-	}
-	if len([]rune(main)) == 1 {
-		return true
-	}
-	if strings.HasPrefix(main, "f") {
-		if n, err := strconv.Atoi(strings.TrimPrefix(main, "f")); err == nil && n >= 1 && n <= 24 {
-			return true
-		}
-	}
-	return false
 }
 
 // isCapturableSetupKey reports whether a raw key event can be captured as a

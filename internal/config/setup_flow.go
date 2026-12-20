@@ -485,6 +485,45 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 		c.Redaction.Allowlist = SplitList(raw)
 	case "redaction.tags":
 		c.Redaction.Tags = ParseRedactionTags(raw)
+	case "redaction.style":
+		v, err := ParseEnum(key, raw, []string{"placeholder", "surrogate"})
+		if err != nil {
+			return err
+		}
+		c.Redaction.Style = v
+	case "redaction.markers.enabled":
+		b, err := ParseBool(key, raw)
+		if err != nil {
+			return err
+		}
+		if c.Redaction.Markers == nil {
+			c.Redaction.Markers = &RedactionMarkersConfig{}
+		}
+		c.Redaction.Markers.Enabled = &b
+	case "redaction.markers.prefix":
+		if raw == "" {
+			return fmt.Errorf("%s must be non-empty", key)
+		}
+		if c.Redaction.Markers == nil {
+			c.Redaction.Markers = &RedactionMarkersConfig{}
+		}
+		c.Redaction.Markers.Prefix = raw
+	case "redaction.markers.close":
+		if raw == "" {
+			return fmt.Errorf("%s must be non-empty", key)
+		}
+		if c.Redaction.Markers == nil {
+			c.Redaction.Markers = &RedactionMarkersConfig{}
+		}
+		c.Redaction.Markers.Close = raw
+	case "redaction.markers.escape":
+		if raw == "" {
+			return fmt.Errorf("%s must be non-empty", key)
+		}
+		if c.Redaction.Markers == nil {
+			c.Redaction.Markers = &RedactionMarkersConfig{}
+		}
+		c.Redaction.Markers.Escape = raw
 	case "mouse":
 		b, err := ParseBool(key, raw)
 		if err != nil {
@@ -714,6 +753,23 @@ func SetupConfigValue(cfg Config, key string) string {
 		return strings.Join(cfg.Redaction.Allowlist, ",")
 	case "redaction.tags":
 		return FormatRedactionTags(cfg.Redaction.Tags)
+	case "redaction.style":
+		if strings.TrimSpace(cfg.Redaction.Style) == "" {
+			return "placeholder"
+		}
+		return cfg.Redaction.Style
+	case "redaction.markers.enabled":
+		enabled, _, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		return strconv.FormatBool(enabled)
+	case "redaction.markers.prefix":
+		_, prefix, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		return prefix
+	case "redaction.markers.close":
+		_, _, closeSeq, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		return closeSeq
+	case "redaction.markers.escape":
+		_, _, _, escape := cfg.Redaction.EffectiveRedactionMarkers()
+		return escape
 	case "mouse":
 		return strconv.FormatBool(cfg.Mouse)
 	case "fullscreen-scrollbar":
@@ -787,6 +843,138 @@ func SetupConfigValue(cfg Config, key string) string {
 		return strconv.Itoa(cfg.Limits.BashFileSizeMB)
 	default:
 		return ""
+	}
+}
+
+// UnsetSetupKey resets one canonical configuration key to its default value.
+func UnsetSetupKey(c *Config, key string) error {
+	if c == nil {
+		return errors.New("config: nil config")
+	}
+	def := Default()
+	switch key {
+	case "ui.lang":
+		c.UI.Lang = def.UI.Lang
+	case "permission-mode":
+		c.PermissionMode = def.PermissionMode
+	case "default-model":
+		c.DefaultModel = def.DefaultModel
+		c.DefaultRef = def.DefaultRef
+	case "theme":
+		c.Theme = def.Theme
+	case "redaction.disable":
+		c.Redaction.Disable = def.Redaction.Disable
+	case "redaction.entities":
+		c.Redaction.Entities = nil
+	case "redaction.allowlist":
+		c.Redaction.Allowlist = nil
+	case "redaction.tags":
+		c.Redaction.Tags = nil
+	case "redaction.style":
+		c.Redaction.Style = ""
+	case "redaction.markers":
+		c.Redaction.Markers = nil
+	case "redaction.markers.enabled":
+		if c.Redaction.Markers != nil {
+			c.Redaction.Markers.Enabled = nil
+			c.clearEmptyRedactionMarkers()
+		}
+	case "redaction.markers.prefix":
+		if c.Redaction.Markers != nil {
+			c.Redaction.Markers.Prefix = ""
+			c.clearEmptyRedactionMarkers()
+		}
+	case "redaction.markers.close":
+		if c.Redaction.Markers != nil {
+			c.Redaction.Markers.Close = ""
+			c.clearEmptyRedactionMarkers()
+		}
+	case "redaction.markers.escape":
+		if c.Redaction.Markers != nil {
+			c.Redaction.Markers.Escape = ""
+			c.clearEmptyRedactionMarkers()
+		}
+	case "mouse":
+		c.Mouse = def.Mouse
+	case "fullscreen-scrollbar":
+		c.FullscreenScrollbar = def.FullscreenScrollbar
+	case "double-escape-action":
+		c.DoubleEscapeAction = def.DoubleEscapeAction
+	case "enable-skill-commands":
+		c.EnableSkillCommands = def.EnableSkillCommands
+	case "scroll-lines":
+		c.ScrollLines = def.ScrollLines
+	case "tps-window-seconds":
+		c.TpsWindowSeconds = def.TpsWindowSeconds
+	case "quiet-startup":
+		c.QuietStartup = def.QuietStartup
+	case "tui-mode":
+		c.TuiMode = def.TuiMode
+	case "log-level":
+		c.LogLevel = def.LogLevel
+	case "max-tokens":
+		c.MaxTokens = def.MaxTokens
+	case "max-steps":
+		c.MaxSteps = def.MaxSteps
+	case "auto-continue-at-usage-limit":
+		c.AutoContinueAtUsageLimit = def.AutoContinueAtUsageLimit
+	case "session-dir":
+		c.SessionDir = ""
+	case "compaction.enabled":
+		c.Compaction.Enabled = def.Compaction.Enabled
+	case "compaction.reserve-tokens":
+		c.Compaction.ReserveTokens = def.Compaction.ReserveTokens
+	case "compaction.keep-recent-tokens":
+		c.Compaction.KeepRecentTokens = def.Compaction.KeepRecentTokens
+	case "compaction.branch-summary":
+		c.Compaction.BranchSummary = def.Compaction.BranchSummary
+	case "subagent-max-depth":
+		c.SubagentMaxDepth = def.SubagentMaxDepth
+	case "strict-config":
+		c.StrictConfig = def.StrictConfig
+	case "default-project-trust":
+		c.DefaultProjectTrust = def.DefaultProjectTrust
+	case "hide-thinking-block":
+		c.HideThinkingBlock = def.HideThinkingBlock
+	case "limits.bash-timeout-ms":
+		c.Limits.BashTimeoutMS = def.Limits.BashTimeoutMS
+	case "limits.bash-max-output-bytes":
+		c.Limits.BashMaxOutputBytes = def.Limits.BashMaxOutputBytes
+	case "limits.read-max-bytes":
+		c.Limits.ReadMaxBytes = def.Limits.ReadMaxBytes
+	case "limits.search-max-lines":
+		c.Limits.SearchMaxLines = def.Limits.SearchMaxLines
+	case "limits.llm-timeout-seconds":
+		c.Limits.LLMTimeoutSeconds = def.Limits.LLMTimeoutSeconds
+	case "limits.extension-timeout-seconds":
+		c.Limits.ExtensionTimeoutSeconds = def.Limits.ExtensionTimeoutSeconds
+	case "limits.session-max-tokens":
+		c.Limits.SessionMaxTokens = def.Limits.SessionMaxTokens
+	case "limits.session-max-cost":
+		c.Limits.SessionMaxCost = def.Limits.SessionMaxCost
+	case "limits.session-max-duration-seconds":
+		c.Limits.SessionMaxDurationSeconds = def.Limits.SessionMaxDurationSeconds
+	case "limits.parallel-subagents":
+		c.Limits.ParallelSubagents = def.Limits.ParallelSubagents
+	case "limits.bash-memory-mb":
+		c.Limits.BashMemoryMB = def.Limits.BashMemoryMB
+	case "limits.bash-process-max":
+		c.Limits.BashProcessMax = def.Limits.BashProcessMax
+	case "limits.bash-file-size-mb":
+		c.Limits.BashFileSizeMB = def.Limits.BashFileSizeMB
+	default:
+		return fmt.Errorf("unknown configuration key %q", key)
+	}
+	return nil
+}
+
+func (c *Config) clearEmptyRedactionMarkers() {
+	m := c.Redaction.Markers
+	if m == nil {
+		return
+	}
+	if m.Enabled == nil && m.Prefix == "" && m.Close == "" && m.Escape == "" {
+		c.Redaction.Markers = nil
 	}
 }
 
