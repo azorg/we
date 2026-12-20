@@ -38,6 +38,7 @@
 | ADR-0019 | `0019-stateful-agent-core-loop.md` | stateful turn-based агент в ядре: финализация, хуки, очереди, компакция | ПРИНЯТО (этапы 1–3 выполнены) | `D-90`, `D-93` |
 | ADR-0020 | `0020-shared-interactive-config-cli.md` | общий движок интерактивного управления конфигурацией для CLI и TUI | ПРИНЯТО | `D-94` |
 | ADR-0021 | `0021-remove-legacy-single-provider.md` | удаление legacy single-provider полей `provider`/`model`/`base-url` | ПРИНЯТО | `D-96` |
+| ADR-0022 | `0022-schema-addressed-config-command.md` | единый `config`, адресуемый путём по схеме файлов, для CLI и TUI | ПРЕДЛОЖЕНО (ожидает Автора) | `D-99` (проект) |
 
 ## Правила
 

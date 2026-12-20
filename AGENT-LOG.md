@@ -2796,3 +2796,38 @@
   RU/EN, `TUI-CHECKS.tsv`, `SKILL.md` (UI-001..039), протокол `0001`.
 - Дефект `doc/ai/bugs/0034.light-theme-input-invisible.md` (P1,
   ИСПРАВЛЕН); `make check` PASS.
+
+## Сессия 2026-12-20: план 0067 и ADR-0022 — единый `config` по схеме файлов
+
+- По указаниям Автора (один путь на настройку; паритет CLI/TUI; путь к
+  опции совпадает в TUI, CLI и файле `файл→секция→опция`; `setup` и
+  `wizard` не нужны отдельно; `TAB`/`Enter`/`Esc`; без обратной
+  совместимости) подготовлены `doc/ai/adr/0022-schema-addressed-config-command.md`
+  (ПРЕДЛОЖЕНО, `D-99` проект) и
+  `doc/ai/plans/0067.plan-config-schema-unified-commands.md` (ЧЕРНОВИК,
+  WE-0070) с тремя проходами критического анализа.
+- Ключевые решения: канонический адрес `<файл>:<путь YAML>`
+  (`config.yaml:theme`, `config.yaml:ui.lang`, `models.yaml:default-model`,
+  `models.yaml:providers`, `keybindings.yaml`); один `config` (CLI/TUI),
+  без `setup`/`wizard`/`/theme`/`/lang`/`/mode`/`/full-access`/алиасов;
+  каталог `OptionDef`/`SectionDef` в `internal/config`, общий flow и
+  `CompletionCycle` в `internal/cliui`; меню повторяет схему файлов;
+  `set <адрес> [<значение>]` — единственный путь изменения опции;
+  основные действия (сессии, активная модель, правила прав, доверие,
+  redaction preview, MCP, расширения) остаются отдельными командами.
+- Уточнения Автора в ходе работы: меню — **дерево** с одним стволом
+  `config` и ветками по файлам (`config`, `models`, `keys`, `mcp`,
+  `permissions`, `trust`, `auth`); путь к любому листу идёт через ствол/
+  ветку; `/config models` заменяет `/wizard` и `/config provider`;
+  `/theme` не становится даже алиасом; полный `TAB` на любом уровне
+  дерева — знать нужно только `/config`, далее `TAB`/`Enter`/`Esc` ведёт
+  к любой опции (зафиксировать в SPEC).
+- Подготовлена полная карта опций и способов get/set/list/show:
+  `doc/ai/qa/CONFIG-SURFACE.tsv` (173 строки: config.yaml 51,
+  models.yaml 33, keybindings.yaml 48, mcp.yaml 15, permissions.yaml 19,
+  trust.yaml 4, auth.yaml 3) и пояснение
+  `doc/ai/qa/0017.config-surface.md`. Найдены дубли `/theme`/`/lang`/
+  `/mode`/`/wizard`/`/config provider` и пробелы (input/output/compat,
+  CLI list ключей, TUI `/mcp` заглушка и др.).
+- Статус: ожидает утверждения Автора; реализация не начата; `make check`
+  и индексы обновляются; push не выполнялся (`D-07`).

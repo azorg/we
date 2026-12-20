@@ -1430,3 +1430,24 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `TRACE*.tsv`, руководства RU/EN, `TUI-CHECKS.tsv`, `SKILL.md`; дефект
   `doc/ai/bugs/0034.light-theme-input-invisible.md` (P1, ИСПРАВЛЕН);
   `make check` PASS.
+
+## Сессия 2026-12-20: план 0067 / ADR-0022 — единый `config` по схеме файлов (ПРЕДЛОЖЕНО)
+
+- Указания Автора: одна настройка — один способ ввода; путь к опции
+  одинаков в TUI, CLI и файле (`файл→секция→опция`); `setup`/`wizard`
+  отдельно не нужны; `TAB`/`Enter`/`Esc`; паритет CLI/TUI; без обратной
+  совместимости; сокращать код за счёт общих решений.
+- Подготовлены `doc/ai/adr/0022-schema-addressed-config-command.md`
+  (ПРЕДЛОЖЕНО) и `doc/ai/plans/0067.plan-config-schema-unified-commands.md`
+  (WE-0070, ЧЕРНОВИК) с 3 проходами критического анализа; ADR/план в
+  реестрах. Решение: меню — дерево с одним стволом `config` и ветками
+  по файлам (`config`, `models`, `keys`, `mcp`, `permissions`, `trust`,
+  `auth`), путь `<ветка>:<путь>`; `/config models` вместо `/wizard`;
+  полный `TAB` на любом уровне (от голого `/config`), `Enter`/`Esc`;
+  алиасы (включая `/theme`) удаляются; единый каталог/обход/
+  `CompletionCycle`, паритет CLI/TUI, сокращение кода.
+- Карта поверхности: `doc/ai/qa/CONFIG-SURFACE.tsv` (173 строки) +
+  `doc/ai/qa/0017.config-surface.md` — все опции/поля и текущие/целевые
+  способы get/set/list/show. Реализация не начата; ожидает утверждения
+  Автора; SPEC-требование полного `TAB` будет внесено после завершения
+  параллельной задачи lockdir (`REQ-TUI-028`/`REQ-CFG-019`).
