@@ -1082,6 +1082,8 @@ func (s *session) settingsMenuText() string {
 		"  26 Branch summary     [" + enabledWord(s.cfg.Compaction.BranchSummary) + "]   on fork",
 		"  27 Language           [" + s.cfg.UI.Lang + "]   auto|ru|en",
 		"  28 Subagent max depth [" + fmt.Sprintf("%d", s.cfg.SubagentMaxDepth) + "]",
+		"  29 Resource limits    [bash=" + fmt.Sprintf("%d", s.cfg.Limits.BashTimeoutMS) + "ms, llm=" + fmt.Sprintf("%d", s.cfg.Limits.LLMTimeoutSeconds) + "s, session-tokens=" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
+		"  30 Strict config     [" + enabledWord(s.cfg.StrictConfig) + "]   unknown keys fail closed",
 		"  0  Back",
 	}, "\n")
 }
@@ -1093,6 +1095,49 @@ func (s *session) handleMenu(line string) string {
 	}
 	if s.menuStage == "keys" || s.menuStage == "keyaction" || s.menuStage == "keyedit" {
 		return s.handleKeybindingsMenu(line)
+	}
+	if s.menuStage == "limits" {
+		s.menuStage = ""
+		switch line {
+		case "0", "q", "back":
+			return s.settingsMenuText()
+		case "1":
+			s.menuStage = "limit_bash_timeout"
+			return "enter limits.bash-timeout-ms (positive integer):"
+		case "2":
+			s.menuStage = "limit_bash_output"
+			return "enter limits.bash-max-output-bytes (positive integer):"
+		case "3":
+			s.menuStage = "limit_read_bytes"
+			return "enter limits.read-max-bytes (positive integer):"
+		case "4":
+			s.menuStage = "limit_search_lines"
+			return "enter limits.search-max-lines (positive integer):"
+		case "5":
+			s.menuStage = "limit_llm_timeout"
+			return "enter limits.llm-timeout-seconds (positive integer):"
+		case "6":
+			s.menuStage = "limit_ext_timeout"
+			return "enter limits.extension-timeout-seconds (positive integer):"
+		case "7":
+			s.menuStage = "limit_session_tokens"
+			return "enter limits.session-max-tokens (0 = unlimited):"
+		case "8":
+			s.menuStage = "limit_session_cost"
+			return "enter limits.session-max-cost (0 = unlimited):"
+		case "9":
+			s.menuStage = "limit_session_duration"
+			return "enter limits.session-max-duration-seconds (0 = unlimited):"
+		default:
+			return "unknown limit item " + line
+		}
+	}
+	if strings.HasPrefix(s.menuStage, "limit_") {
+		stage := s.menuStage
+		s.menuStage = ""
+		if out, ok := s.applyLimitSetting(stage, line); ok {
+			return out
+		}
 	}
 	if s.menuStage != "" {
 		stage := s.menuStage
@@ -1423,6 +1468,18 @@ func (s *session) handleMenu(line string) string {
 	case "28":
 		s.menuStage = "subagentdepth"
 		return "enter subagent-max-depth (>= 1):"
+	case "29":
+		s.menuStage = "limits"
+		return s.limitsMenuText()
+	case "30":
+		s.cfg.StrictConfig = !s.cfg.StrictConfig
+		svc := &config.Service{Dir: config.DefaultDir()}
+		updated, err := svc.Update(func(c *config.Config) error { c.StrictConfig = s.cfg.StrictConfig; return nil })
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		s.cfg = updated
+		return "strict-config: " + enabledWord(s.cfg.StrictConfig)
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -1440,6 +1497,102 @@ func (s *session) handleMenu(line string) string {
 	default:
 		return "unknown menu item " + line + "\n" + s.settingsMenuText()
 	}
+}
+
+func (s *session) limitsMenuText() string {
+	return strings.Join([]string{
+		"Resource limits:",
+		"  1  bash-timeout-ms              [" + fmt.Sprintf("%d", s.cfg.Limits.BashTimeoutMS) + "]",
+		"  2  bash-max-output-bytes        [" + fmt.Sprintf("%d", s.cfg.Limits.BashMaxOutputBytes) + "]",
+		"  3  read-max-bytes               [" + fmt.Sprintf("%d", s.cfg.Limits.ReadMaxBytes) + "]",
+		"  4  search-max-lines             [" + fmt.Sprintf("%d", s.cfg.Limits.SearchMaxLines) + "]",
+		"  5  llm-timeout-seconds          [" + fmt.Sprintf("%d", s.cfg.Limits.LLMTimeoutSeconds) + "]",
+		"  6  extension-timeout-seconds    [" + fmt.Sprintf("%d", s.cfg.Limits.ExtensionTimeoutSeconds) + "]",
+		"  7  session-max-tokens           [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
+		"  8  session-max-cost             [" + fmt.Sprintf("%g", s.cfg.Limits.SessionMaxCost) + "]",
+		"  9  session-max-duration-seconds [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxDurationSeconds) + "]",
+		"  0  Back",
+	}, "\n")
+}
+
+func (s *session) applyLimitSetting(stage, line string) (string, bool) {
+	line = strings.TrimSpace(line)
+	svc := &config.Service{Dir: config.DefaultDir()}
+	var updated config.Config
+	var err error
+	key := ""
+	switch stage {
+	case "limit_bash_timeout":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 1 {
+			return "error: limits.bash-timeout-ms must be a positive integer", true
+		}
+		key = "limits.bash-timeout-ms"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashTimeoutMS = n; return nil })
+	case "limit_bash_output":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 1 {
+			return "error: limits.bash-max-output-bytes must be a positive integer", true
+		}
+		key = "limits.bash-max-output-bytes"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashMaxOutputBytes = n; return nil })
+	case "limit_read_bytes":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 1 {
+			return "error: limits.read-max-bytes must be a positive integer", true
+		}
+		key = "limits.read-max-bytes"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ReadMaxBytes = n; return nil })
+	case "limit_search_lines":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 1 {
+			return "error: limits.search-max-lines must be a positive integer", true
+		}
+		key = "limits.search-max-lines"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SearchMaxLines = n; return nil })
+	case "limit_llm_timeout":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 1 {
+			return "error: limits.llm-timeout-seconds must be a positive integer", true
+		}
+		key = "limits.llm-timeout-seconds"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.LLMTimeoutSeconds = n; return nil })
+	case "limit_ext_timeout":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 1 {
+			return "error: limits.extension-timeout-seconds must be a positive integer", true
+		}
+		key = "limits.extension-timeout-seconds"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ExtensionTimeoutSeconds = n; return nil })
+	case "limit_session_tokens":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 0 {
+			return "error: limits.session-max-tokens must be a non-negative integer", true
+		}
+		key = "limits.session-max-tokens"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxTokens = n; return nil })
+	case "limit_session_cost":
+		f, perr := strconv.ParseFloat(line, 64)
+		if perr != nil || f < 0 {
+			return "error: limits.session-max-cost must be a non-negative number", true
+		}
+		key = "limits.session-max-cost"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxCost = f; return nil })
+	case "limit_session_duration":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 0 {
+			return "error: limits.session-max-duration-seconds must be a non-negative integer", true
+		}
+		key = "limits.session-max-duration-seconds"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxDurationSeconds = n; return nil })
+	default:
+		return "", false
+	}
+	if err != nil {
+		return "error: " + err.Error(), true
+	}
+	s.cfg = updated
+	return "applied: " + key + "=" + line, true
 }
 
 func (s *session) applyRedactionOptions(cfg config.Config) {

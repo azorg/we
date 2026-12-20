@@ -26,7 +26,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		"18 Max steps", "19 Session dir", "20 Redaction entities",
 		"21 Redaction allowlist", "22 Redaction tags", "23 Compaction",
 		"24 Compaction reserve", "25 Compaction keep", "26 Branch summary",
-		"27 Language", "28 Subagent max depth",
+		"27 Language", "28 Subagent max depth", "29 Resource limits", "30 Strict config",
 	} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("settings menu missing %q:\n%s", want, menu)
@@ -74,6 +74,60 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 	}
 	if out := s.handleMenu("26"); !strings.Contains(out, "branch summary: enabled") {
 		t.Errorf("toggle branch summary = %q", out)
+	}
+	// Resource limits submenu and strict config toggle.
+	limitSteps := []struct {
+		item, value, want string
+	}{
+		{"1", "45000", "applied: limits.bash-timeout-ms=45000"},
+		{"2", "32768", "applied: limits.bash-max-output-bytes=32768"},
+		{"3", "131072", "applied: limits.read-max-bytes=131072"},
+		{"4", "100", "applied: limits.search-max-lines=100"},
+		{"5", "60", "applied: limits.llm-timeout-seconds=60"},
+		{"6", "7", "applied: limits.extension-timeout-seconds=7"},
+		{"7", "100000", "applied: limits.session-max-tokens=100000"},
+		{"8", "1.5", "applied: limits.session-max-cost=1.5"},
+		{"9", "300", "applied: limits.session-max-duration-seconds=300"},
+	}
+	for _, st := range limitSteps {
+		if out := s.handleMenu("29"); !strings.Contains(out, "Resource limits") {
+			t.Fatalf("limits menu = %q", out)
+		}
+		prompt := s.handleMenu(st.item)
+		if !strings.Contains(prompt, "enter limits.") {
+			t.Fatalf("limit item %s prompt = %q", st.item, prompt)
+		}
+		if out := s.handleMenu(st.value); !strings.Contains(out, st.want) {
+			t.Errorf("limit item %s value %q -> %q want %q", st.item, st.value, out, st.want)
+		}
+	}
+	loadedLimits, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loadedLimits.Limits.BashTimeoutMS != 45000 || loadedLimits.Limits.BashMaxOutputBytes != 32768 ||
+		loadedLimits.Limits.ReadMaxBytes != 131072 || loadedLimits.Limits.SearchMaxLines != 100 ||
+		loadedLimits.Limits.LLMTimeoutSeconds != 60 || loadedLimits.Limits.ExtensionTimeoutSeconds != 7 ||
+		loadedLimits.Limits.SessionMaxTokens != 100000 || loadedLimits.Limits.SessionMaxCost != 1.5 ||
+		loadedLimits.Limits.SessionMaxDurationSeconds != 300 || loadedLimits.StrictConfig {
+		t.Errorf("persisted limits = %+v", loadedLimits)
+	}
+	// Invalid limit values are rejected fail-closed.
+	s.handleMenu("29")
+	s.handleMenu("1")
+	if out := s.handleMenu("0"); !strings.Contains(out, "error:") {
+		t.Errorf("invalid bash timeout = %q", out)
+	}
+	s.handleMenu("29")
+	s.handleMenu("8")
+	if out := s.handleMenu("-1"); !strings.Contains(out, "error:") {
+		t.Errorf("invalid session cost = %q", out)
+	}
+	if out := s.handleMenu("30"); !strings.Contains(out, "strict-config: enabled") {
+		t.Errorf("strict config toggle = %q", out)
+	}
+	if out := s.handleMenu("30"); !strings.Contains(out, "strict-config: disabled") {
+		t.Errorf("strict config toggle back = %q", out)
 	}
 	if out := s.handleMenu("27"); !strings.Contains(out, "select language") {
 		t.Errorf("language prompt = %q", out)
