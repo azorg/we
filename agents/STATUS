@@ -1,1 +1,1 @@
-DONE agent 2026-12-20T00:21:25Z REQ-TERM-001 line-mode TAB/history/cancel; make check PASS (tmux 23/23)
+DONE agent 2026-12-20T00:24:39Z REQ-OBS-001 logging slice + log-level flags; make check PASS (tmux 23/23)
