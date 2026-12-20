@@ -2260,3 +2260,46 @@
   ./internal/cmd -count=1` PASS на чистом worktree коммита.
 - Следующий срез этапа 2: перевести TUI на `Agent.Steer`/`FollowUp`/
   `QueuedPrompts` и убрать дублирующие очереди/компакцию из TUI.
+
+
+## Сессия 2026-12-20: scroll-lines (1..8, default 2) и стандарт defaults.go/const.go/пустые строки (AI-ассистент)
+
+- По указанию Автора изменены параметры `scroll-lines`: по умолчанию 2,
+  минимум 1, максимум 8 (`D-91`). Значения вынесены в
+  `internal/config/defaults.go`/`const.go`; валидация, env, CLI/TUI,
+  `Choices` и подсказки используют константы; обновлены `SPEC-T`,
+  `SPEC-B`, руководства RU/EN, `DECISIONS.md`; тесты
+  `Test_ScrollLinesConfigValidation`, `TestScrollLinesBounds`,
+  `TestMouseWheelScrollStepConfig`, `TestCtrlUpDownSmoothScroll`.
+- В `doc/CODING-STANDARD.md` внесены 3.1a/3.1b (значения по умолчанию в
+  `defaults.go`, неизменяемые константы в `const.go`, запрет магических
+  чисел) и раздел 17 «Пустые строки перед комментариями» (заимствован из
+  `cnet/doc/CODING-STANDARD.md` §14); `D-92`. Заголовок стандарта —
+  версия 0.2 от 2026-12-20.
+- Код приведён в соответствие: пакеты получили `defaults.go`/`const.go`,
+  fallback-литералы и таймауты/лимиты/права/имена файлов заменены
+  константами, убраны дубли значений; исправлены пустые строки перед
+  doc-комментариями (23 файла). Добавлен `tools/blanklines` и цель
+  `make blanklines-check` (входит в `make check`).
+- Проверки: `go test ./...` PASS; `make check` PASS (включая
+  `blanklines-check`, tui-tmux 30/30, e2e, readme/confdocs-check).
+- В дереве присутствовал внешний untracked-файл
+  `internal/core/agent_queue.go` — включён в коммит без изменений.
+
+## Сессия 2026-12-20: этап 2 — TUI на очередях core.Agent (AI-ассистент)
+
+- Коммит `2287ab9`: TUI использует `QueueController` (`cmd/tui_queue.go`)
+  поверх `core.Agent` (`Steer`/`FollowUp`/`QueuedPrompts`/
+  `DequeueQueues`); удалены собственные поля `queued`/`followUps` из
+  TUI; `Alt+Enter`/`Alt+Up`/`Esc` работают через очередь ядра.
+- В ядро добавлены `EventTurnEnd`/`EventUserMessage`
+  (`internal/core/agent_events.go`): TUI фиксирует каждый потоковый
+  ответ и доставленные очередь-сообщения по порядку; `finishExec`
+  больше не запускает следующий Run для очереди.
+- Регресс: `TestStreamTurnEndAndQueuedUserMessage`,
+  `TestQueueAndSearch`, `TestRetryAndPendingZoneRender`;
+  `go test ./internal/core ./internal/cmd ./internal/tui -count=1` PASS
+  на чистом worktree; tmux `UI-015` PASS (steering в одном Run).
+- Следующий шаг: свести TUI-суммаризацию компакции к
+  `TransformContext`/ядру; добавить retry/overflow/autoContinue по
+  образцу opencode.

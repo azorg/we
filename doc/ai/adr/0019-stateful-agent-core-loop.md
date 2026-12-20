@@ -6,7 +6,7 @@
 | Файл | `doc/ai/adr/0019-stateful-agent-core-loop.md` |
 | Дата | 2026-12-20 |
 | Автор | AI-ассистент |
-| Статус | ПРИНЯТО (этап 1 и ядро этапа 2 реализованы; миграция TUI/CLI очередей/компакции — следующий срез) |
+| Статус | ПРИНЯТО (этап 1 и этап 2 реализованы; остаётся унификация TUI-компакции/расширенные retry) |
 | Решение | `D-90` (этап 1) |
 | Область | `internal/core`, `internal/tui`, `internal/cmd`, `internal/config`, `internal/compaction`, SPEC/ARCHITECTURE |
 | Заменяет | — (уточняет ADR-0007 в части контракта ядра) |
@@ -141,6 +141,19 @@ ADR-0007/OPEN), смена формата сессий, замена прова�
 передаются из CLI/RPC/TUI/subagent. Следующий срез — перевести TUI на
 `Agent.Steer`/`FollowUp`/`QueuedPrompts` и убрать дублирующие очереди/
 компакцию из TUI; тесты ядра — `internal/core/agent_test.go`.
+
+3.1c. **Статус реализации TUI-среза этапа 2 (2026-12-20):** коммит
+`2287ab9` (`feat(tui): use core agent queues and turn events`): TUI больше
+не хранит собственные `queued`/`followUps`; `QueueController` в
+`cmd/tui_queue.go` адаптирует `Agent.Steer`/`FollowUp`/`QueuedPrompts`/
+`DequeueQueues`; ядро эмитит `EventTurnEnd`/`EventUserMessage` для
+последовательной фиксации потоковых ответов и доставленных очередь-
+сообщений; `Alt+Enter`/`Alt+Up`/`Esc` работают через очереди ядра;
+`TestStreamTurnEndAndQueuedUserMessage` и tmux `UI-015` подтверждают
+steering в одном Run. Встроенная компакция ядра включена в CLI/TUI/
+RPC/subagent; TUI-метод `maybeAutoCompact` с LLM-суммаризацией пока
+остаётся для ручного/существующего сценария и может быть сведён к
+`TransformContext`-хуку следующим срезом.
 
 3.1a. **Статус реализации (2026-12-20):** этап 1 реализован коммитом
 `c59fe1b` (`fix(core): finalize gracefully at step limit instead of
