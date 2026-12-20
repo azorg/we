@@ -25,6 +25,9 @@
 | ADR-0006 | `0006-tui-stack-pi-parity.md` | TUI-стек и паритет pi | ПРИНЯТО | `D-15`, `D-16`, `D-17` |
 | ADR-0007 | `0007-core-ui-separation.md` | ядро без UI; CLI/TUI, web, Fyne GUI | ПРИНЯТО | `D-17`, `D-19` |
 | ADR-0008 | `0008-multi-provider-models.md` | мульти-провайдеры/модели, разные API, субагенты | ПРИНЯТО | `D-20` |
+| ADR-0009 | `0009-permissions-and-approval.md` | права и подтверждения | ПРИНЯТО | `D-21` |
+| ADR-0010 | `0010-sensitive-data-masking.md` | обратимое маскирование на границе LLM | ПРИНЯТО | `D-25` |
+| ADR-0011 | `0011-multimodal-image-content-blocks.md` | image content blocks и вложения `@path` | ПРИНЯТО | `D-63` |
 
 ## Правила
 

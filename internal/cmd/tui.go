@@ -191,7 +191,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Allowlist: cfg.Redaction.Allowlist,
 		Tags:      cfg.Redaction.Tags,
 	})
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
 			return core.Result{}, err
@@ -245,6 +245,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Pricing:        pricingFromModel(resolved.ModelConfig),
 			Thinking:       resolved.Thinking,
 			OnEvent:        onEvent,
+			Attachments:    attachments,
+			ModelInput:     resolved.ModelConfig.Input,
 		}, prompt)
 	}
 	sessionDir = resolveSessionDir(sessionDir, cfg)

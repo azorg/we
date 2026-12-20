@@ -54,9 +54,38 @@ func TestRunAtFilesAndStdinPrompt(t *testing.T) {
 	if code != 0 || len(prompts) != 3 || !strings.HasSuffix(prompts[2], ".txt") || strings.Contains(prompts[2], "FILE-BODY") {
 		t.Errorf("missing @file should remain literal: code=%d out=%q err=%q prompts=%q", code, out, errOut, prompts)
 	}
-	raw, err := expandAtFiles("@missing.txt", ws)
-	if err != nil || raw != "@missing.txt" {
-		t.Errorf("expandAtFiles missing = %q err=%v", raw, err)
+	raw, att, err := expandAtInput("@missing.txt", ws)
+	if err != nil || raw != "@missing.txt" || len(att) != 0 {
+		t.Errorf("expandAtInput missing = %q att=%v err=%v", raw, att, err)
+	}
+
+	// Image @path becomes an attachment while the text token stays visible.
+	if err := os.WriteFile(filepath.Join(ws, "pic.png"), []byte("PNGDATA"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var gotBody map[string]any
+	srvImg := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotBody = nil
+		_ = json.NewDecoder(r.Body).Decode(&gotBody)
+		_, _ = w.Write([]byte(`{"id":"m","type":"message","role":"assistant","content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer srvImg.Close()
+	code, out, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srvImg.URL, "--model", "m1", "--no-session", "@pic.png", "describe")
+	if code != 0 || strings.TrimSpace(out) != "ok" {
+		t.Fatalf("@image run: code=%d out=%q err=%q", code, out, errOut)
+	}
+	msgs, _ := gotBody["messages"].([]any)
+	if len(msgs) != 1 {
+		t.Fatalf("image request messages = %#v", gotBody)
+	}
+	blocks, _ := msgs[0].(map[string]any)["content"].([]any)
+	if len(blocks) != 2 {
+		t.Fatalf("image request content = %#v", blocks)
+	}
+	imgBlock, _ := blocks[1].(map[string]any)
+	src, _ := imgBlock["source"].(map[string]any)
+	if imgBlock["type"] != "image" || src["media_type"] != "image/png" || src["data"] != "UE5HREFUQQ==" {
+		t.Errorf("image block = %#v", imgBlock)
 	}
 }
 

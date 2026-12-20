@@ -237,6 +237,14 @@ type Options struct {
 
 	// Pricing configures optional token/energy cost accounting for this run.
 	Pricing Pricing
+
+	// Attachments are extra content blocks (for example images) appended to
+	// the user prompt message.
+	Attachments []llm.ContentBlock
+
+	// ModelInput lists the selected model's supported input modalities
+	// (text, image, ...). Empty means unknown capabilities.
+	ModelInput []string
 }
 
 // Loop is the agent-loop component contract.

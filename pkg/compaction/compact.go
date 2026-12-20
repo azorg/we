@@ -100,6 +100,8 @@ func messageText(m llm.Message) string {
 				if b.Thinking != "" {
 					parts = append(parts, b.Thinking)
 				}
+			case "image":
+				parts = append(parts, "[image "+b.MediaType+"]")
 			}
 		}
 		return strings.Join(parts, " ")

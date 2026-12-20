@@ -8,20 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+
+	"github.com/azorg/we/internal/llm"
 )
 
 const maxAtFileBytes = 256 * 1024
 
 func isAtBoundary(r rune) bool {
 	return unicode.IsSpace(r) || strings.ContainsRune("([{<`", r)
-}
-
-func isImageAttachment(path string) bool {
-	switch strings.ToLower(filepath.Ext(path)) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp":
-		return true
-	}
-	return false
 }
 
 func resolveAtPath(raw, workDir string) string {
@@ -46,16 +40,17 @@ func resolveAtPath(raw, workDir string) string {
 }
 
 // expandAtMentions replaces @path mentions on token boundaries with file
-// contents (bounded), supports quoted @"path with spaces" and ~/ paths,
-// multiple mentions, and returns a clear error for missing paths. Image
-// files currently return an explicit error because multimodal content blocks
-// are not part of the LLM contract yet.
-func expandAtMentions(prompt, workDir string) (string, error) {
+// contents (bounded) or image attachments, supports quoted @"path with
+// spaces" and ~/ paths, multiple mentions, and returns a clear error for
+// missing paths. Image files become llm image content blocks (bounded by
+// llm.MaxImageBytes); text files are inlined into the prompt.
+func expandAtMentions(prompt, workDir string) (string, []llm.ContentBlock, error) {
 	if !strings.Contains(prompt, "@") {
-		return prompt, nil
+		return prompt, nil, nil
 	}
 	runes := []rune(prompt)
 	var out strings.Builder
+	var attachments []llm.ContentBlock
 	for i := 0; i < len(runes); {
 		if runes[i] != '@' || (i > 0 && !isAtBoundary(runes[i-1])) {
 			out.WriteRune(runes[i])
@@ -72,7 +67,7 @@ func expandAtMentions(prompt, workDir string) (string, error) {
 				j++
 			}
 			if j >= len(runes) || runes[j] != '"' {
-				return "", fmt.Errorf("unterminated quoted @path")
+				return "", nil, fmt.Errorf("unterminated quoted @path")
 			}
 			raw = string(runes[qs:j])
 			j++
@@ -92,9 +87,9 @@ func expandAtMentions(prompt, workDir string) (string, error) {
 		info, err := os.Stat(path)
 		if err != nil {
 			if os.IsNotExist(err) {
-				return "", fmt.Errorf("@%s: file not found", raw)
+				return "", nil, fmt.Errorf("@%s: file not found", raw)
 			}
-			return "", fmt.Errorf("@%s: %w", raw, err)
+			return "", nil, fmt.Errorf("@%s: %w", raw, err)
 		}
 		if info.IsDir() {
 			// Directories stay literal on submit; completion appends a slash.
@@ -103,14 +98,28 @@ func expandAtMentions(prompt, workDir string) (string, error) {
 			continue
 		}
 		if !info.Mode().IsRegular() {
-			return "", fmt.Errorf("@%s: not a regular file", raw)
+			return "", nil, fmt.Errorf("@%s: not a regular file", raw)
 		}
-		if isImageAttachment(path) {
-			return "", fmt.Errorf("@%s: image attachments require multimodal content blocks (not supported by the current LLM client)", raw)
+		if mediaType, ok := llm.ImageMediaType(path); ok {
+			if info.Size() > llm.MaxImageBytes {
+				return "", nil, fmt.Errorf("@%s: image exceeds %d bytes", raw, llm.MaxImageBytes)
+			}
+			data, err := os.ReadFile(path)
+			if err != nil {
+				return "", nil, fmt.Errorf("@%s: %w", raw, err)
+			}
+			if len(data) > llm.MaxImageBytes {
+				return "", nil, fmt.Errorf("@%s: image exceeds %d bytes", raw, llm.MaxImageBytes)
+			}
+			attachments = append(attachments, llm.ImageBlock(mediaType, data))
+			// Keep the mention as a visible filename label alongside the image.
+			out.WriteString(string(runes[start:j]))
+			i = j
+			continue
 		}
 		data, err := os.ReadFile(path)
 		if err != nil {
-			return "", fmt.Errorf("@%s: %w", raw, err)
+			return "", nil, fmt.Errorf("@%s: %w", raw, err)
 		}
 		content := string(data)
 		if len(content) > maxAtFileBytes {
@@ -125,7 +134,7 @@ func expandAtMentions(prompt, workDir string) (string, error) {
 		out.WriteString(" ---\n\n")
 		i = j
 	}
-	return strings.TrimSpace(out.String()), nil
+	return strings.TrimSpace(out.String()), attachments, nil
 }
 
 // EOF: "attachments.go"

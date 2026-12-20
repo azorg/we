@@ -37,10 +37,16 @@ type GoogleClient struct {
 }
 
 type googlePart struct {
-	Text         string        `json:"text,omitempty"`
-	Thought      bool          `json:"thought,omitempty"`
-	FunctionCall *googleCall   `json:"functionCall,omitempty"`
-	FunctionResp *googleFnResp `json:"functionResponse,omitempty"`
+	Text         string            `json:"text,omitempty"`
+	Thought      bool              `json:"thought,omitempty"`
+	FunctionCall *googleCall       `json:"functionCall,omitempty"`
+	FunctionResp *googleFnResp     `json:"functionResponse,omitempty"`
+	InlineData   *googleInlineData `json:"inlineData,omitempty"`
+}
+
+type googleInlineData struct {
+	MimeType string `json:"mimeType"`
+	Data     string `json:"data"`
 }
 
 type googleCall struct {
@@ -209,6 +215,12 @@ func convertGoogleRequest(messages []Message, tools []Tool) ([]googleContent, []
 				case "text":
 					if b.Text != "" {
 						content.Parts = append(content.Parts, googlePart{Text: b.Text})
+					}
+				case "image":
+					if b.Data != "" {
+						content.Parts = append(content.Parts, googlePart{
+							InlineData: &googleInlineData{MimeType: b.MediaType, Data: b.Data},
+						})
 					}
 				case "tool_use":
 					toolNames[b.ID] = b.Name

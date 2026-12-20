@@ -4,7 +4,9 @@ package llm
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"path/filepath"
 	"strings"
 )
 
@@ -44,13 +46,20 @@ type Tool struct {
 	InputSchema map[string]any `json:"input_schema"`
 }
 
-// ContentBlock is one block in assistant/tool content.
+// ContentBlock is one block in user/assistant/tool content. Image blocks
+// carry base64 data and a media type (for example "image/png").
 type ContentBlock struct {
-	// Type is "text", "thinking", "tool_use", or "tool_result".
+	// Type is "text", "thinking", "tool_use", "tool_result", or "image".
 	Type string `json:"type"`
 
-	// Text is visible assistant text for text blocks.
+	// Text is visible text for text blocks.
 	Text string `json:"text,omitempty"`
+
+	// MediaType is the image MIME type for image blocks (for example "image/png").
+	MediaType string `json:"media_type,omitempty"`
+
+	// Data is base64-encoded image data for image blocks.
+	Data string `json:"data,omitempty"`
 
 	// Thinking is reasoning text for thinking blocks.
 	Thinking string `json:"thinking,omitempty"`
@@ -75,6 +84,36 @@ type ContentBlock struct {
 
 	// IsError marks a failed tool_result.
 	IsError bool `json:"is_error,omitempty"`
+}
+
+// MaxImageBytes is the maximum raw image size accepted for image attachments.
+const MaxImageBytes = 5 << 20
+
+// ImageMediaType returns the image MIME type for a supported image extension.
+func ImageMediaType(path string) (string, bool) {
+	switch strings.ToLower(filepath.Ext(path)) {
+	case ".png":
+		return "image/png", true
+	case ".jpg", ".jpeg":
+		return "image/jpeg", true
+	case ".gif":
+		return "image/gif", true
+	case ".webp":
+		return "image/webp", true
+	case ".bmp":
+		return "image/bmp", true
+	default:
+		return "", false
+	}
+}
+
+// ImageBlock returns an image ContentBlock with base64-encoded data.
+func ImageBlock(mediaType string, data []byte) ContentBlock {
+	return ContentBlock{
+		Type:      "image",
+		MediaType: mediaType,
+		Data:      base64.StdEncoding.EncodeToString(data),
+	}
 }
 
 // Request is a provider-neutral Messages request.

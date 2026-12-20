@@ -36,9 +36,12 @@ func TestExpandAtMentions(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	out, err := expandAtMentions("see @note.txt and @\"my file.txt\" plus @~/home.txt", ws)
+	out, atts, err := expandAtMentions("see @note.txt and @\"my file.txt\" plus @~/home.txt", ws)
 	if err != nil {
 		t.Fatalf("expandAtMentions: %v", err)
+	}
+	if len(atts) != 0 {
+		t.Errorf("text mentions attachments = %+v", atts)
 	}
 	for _, want := range []string{"NOTE-BODY", "SPACE-BODY", "HOME-BODY", "--- file: note.txt ---", `--- file: my file.txt ---`} {
 		if !strings.Contains(out, want) {
@@ -47,17 +50,24 @@ func TestExpandAtMentions(t *testing.T) {
 	}
 	// Email-like @ is not a token boundary and stays literal.
 	email := "contact a@b.com about @note.txt"
-	out, err = expandAtMentions(email, ws)
+	out, _, err = expandAtMentions(email, ws)
 	if err != nil || !strings.Contains(out, "a@b.com") || !strings.Contains(out, "NOTE-BODY") {
 		t.Errorf("email expansion = %q err=%v", out, err)
 	}
-	if _, err := expandAtMentions("see @missing.txt", ws); err == nil || !strings.Contains(err.Error(), "file not found") {
+	if _, _, err := expandAtMentions("see @missing.txt", ws); err == nil || !strings.Contains(err.Error(), "file not found") {
 		t.Errorf("missing file err = %v", err)
 	}
-	if _, err := expandAtMentions("see @pic.png", ws); err == nil || !strings.Contains(err.Error(), "image attachments") {
-		t.Errorf("image err = %v", err)
+	out, atts, err = expandAtMentions("see @pic.png", ws)
+	if err != nil {
+		t.Fatalf("image mention err = %v", err)
 	}
-	out, err = expandAtMentions("dir @sub here", ws)
+	if !strings.Contains(out, "@pic.png") {
+		t.Errorf("image mention prompt = %q, want visible @pic.png label", out)
+	}
+	if len(atts) != 1 || atts[0].Type != "image" || atts[0].MediaType != "image/png" || atts[0].Data != "UE5HREFUQQ==" {
+		t.Errorf("image attachments = %+v", atts)
+	}
+	out, _, err = expandAtMentions("dir @sub here", ws)
 	if err != nil || !strings.Contains(out, "@sub") {
 		t.Errorf("directory mention = %q err=%v", out, err)
 	}
@@ -70,12 +80,17 @@ func TestLineModeAtExpansionAndMissingError(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ws, "note.txt"), []byte("LINE-NOTE-BODY"), 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(ws, "pic.png"), []byte("PNGDATA"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	var got []string
-	executor := func(_ context.Context, prompt string, _ []llm.Message, _ core.PermissionMode, _ string, _ core.Approver, _ func(core.Event)) (core.Result, error) {
+	var gotAtts [][]llm.ContentBlock
+	executor := func(_ context.Context, prompt string, attachments []llm.ContentBlock, _ []llm.Message, _ core.PermissionMode, _ string, _ core.Approver, _ func(core.Event)) (core.Result, error) {
 		got = append(got, prompt)
+		gotAtts = append(gotAtts, attachments)
 		return core.Result{Text: "ok"}, nil
 	}
-	input := "@note.txt explain this\n@missing.txt oops\n/quit\n"
+	input := "@note.txt explain this\n@pic.png describe\n@missing.txt oops\n/quit\n"
 	var out bytes.Buffer
 	err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
@@ -85,8 +100,14 @@ func TestLineModeAtExpansionAndMissingError(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if len(got) != 1 || !strings.Contains(got[0], "LINE-NOTE-BODY") || !strings.Contains(got[0], "explain this") {
+	if len(got) != 2 || !strings.Contains(got[0], "LINE-NOTE-BODY") || !strings.Contains(got[0], "explain this") {
 		t.Fatalf("executor prompts = %q", got)
+	}
+	if len(gotAtts) != 2 || len(gotAtts[0]) != 0 {
+		t.Fatalf("first attachments = %+v", gotAtts)
+	}
+	if !strings.Contains(got[1], "@pic.png") || len(gotAtts[1]) != 1 || gotAtts[1][0].Type != "image" || gotAtts[1][0].Data != "UE5HREFUQQ==" {
+		t.Fatalf("image prompt/attachments = %q / %+v", got[1], gotAtts[1])
 	}
 	text := out.String()
 	if !strings.Contains(text, "> @note.txt explain this") {

@@ -421,7 +421,8 @@ pi/opencode/codewhale.
   выбор; `Tab` при закрытом меню запускает подсказку; несколько
   `@`-упоминаний в одном сообщении MUST поддерживаться; при отправке
   `@path` MUST прикреплять содержимое существующего текстового файла или
-  изображение к сообщению/контексту модели, а не только оставлять литерал
+  изображение (image content block, ≤5 MiB, `REQ-LLM-013`) к
+  сообщению/контексту модели, а не только оставлять литерал
   `@path`; несуществующий путь — понятная ошибка/без молчаливого
   раскрытия; `@` внутри обычного текста/email не обязан открывать меню
   вне границы токена. Проверка: unit/PTY/tmux-тесты автодополнения и
@@ -591,6 +592,20 @@ pi/opencode/codewhale.
   множителями `K`/`M` (например, `12.5%/128K`). Проверка:
   `TestModelPricingAndEnergyConfig`, `TestCostAccounting*`,
   `TestFooterCostFormatting`, `TestContextUsageFormatting`, `AC-E2E-001`.
+- `REQ-LLM-013 (MUST)` **Мультимодальные image content blocks.**
+  `llm.ContentBlock` MUST поддерживать блок `type:"image"` с `media_type`
+  и base64 `data`; `core.Options` MUST принимать вложения
+  (`attachments`) и проверять их размер (≤5 MiB), MIME/данные и
+  совместимость с `model.input` (если список задан без `image` — понятная
+  ошибка); адаптеры Anthropic (`image.source` base64), OpenAI
+  (`image_url` data URL), Google (`inlineData`) и Ollama (`images`)
+  MUST передавать изображения как в обычных, так и в streaming-запросах;
+  redaction MUST маскировать текст, не изменяя base64-данные; сессии
+  MUST сохранять/загружать image-блоки, а HTML-экспорт/compaction — не
+  встраивать base64. Проверка: `TestAdapters_ImageContentBlocks`,
+  `TestRun_ImageAttachmentsAndModelInputCheck`,
+  `TestFileStore_SaveLoadImageMessage`, `TestExpandAtMentions`,
+  `AC-TUI-01/02`, `REQ-TUI-024`.
 
 ### 4.6. Сессии и контекст
 

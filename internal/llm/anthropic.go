@@ -122,7 +122,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 		Thinking  map[string]any `json:"thinking,omitempty"`
 	}{
 		Model: req.Model, MaxTokens: req.MaxTokens, System: req.System,
-		Messages: req.Messages, Tools: req.Tools, Stream: req.Stream,
+		Messages: convertAnthropicMessages(req.Messages), Tools: req.Tools, Stream: req.Stream,
 		Thinking: anthropicThinking(req.Thinking, req.MaxTokens),
 	}
 	body, err := json.Marshal(wire)
@@ -172,6 +172,36 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 	return &out, nil
 }
 
+// convertAnthropicMessages converts provider-neutral image blocks into the
+// Anthropic Messages base64 source shape.
+func convertAnthropicMessages(messages []Message) []Message {
+	out := make([]Message, len(messages))
+	for i, msg := range messages {
+		out[i] = msg
+		blocks, ok := msg.Content.([]ContentBlock)
+		if !ok {
+			continue
+		}
+		wire := make([]any, 0, len(blocks))
+		for _, b := range blocks {
+			if b.Type == "image" {
+				wire = append(wire, map[string]any{
+					"type": "image",
+					"source": map[string]any{
+						"type":       "base64",
+						"media_type": b.MediaType,
+						"data":       b.Data,
+					},
+				})
+				continue
+			}
+			wire = append(wire, b)
+		}
+		out[i].Content = wire
+	}
+	return out
+}
+
 // newSessionID returns a random 128-bit hex session identifier.
 func newSessionID() string {
 	var b [16]byte
@@ -218,7 +248,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		Thinking  map[string]any `json:"thinking,omitempty"`
 	}{
 		Model: req.Model, MaxTokens: req.MaxTokens, System: req.System,
-		Messages: req.Messages, Tools: req.Tools, Stream: true,
+		Messages: convertAnthropicMessages(req.Messages), Tools: req.Tools, Stream: true,
 		Thinking: anthropicThinking(req.Thinking, req.MaxTokens),
 	}
 	body, err := json.Marshal(reqWire)

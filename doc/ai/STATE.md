@@ -441,3 +441,15 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   порядок приветствия, golden) включены в коммиты как есть.
 - Проверки: `go test ./...`, `make tui-tmux-check` (22/22), `make trace`,
   `make confdocs-check`, `make check` PASS.
+
+## Сессия 2026-12-20: мультимодальные `@path`/изображения
+
+- `REQ-TUI-024`/`REQ-LLM-013` (`D-63`, ADR-0011): image content blocks в
+  `internal/llm` (`ContentBlock{Type:"image",MediaType,Data}`), конвертация
+  в Anthropic/OpenAI/Google/Ollama (обычные и streaming), лимит 5 MiB,
+  `core.Options.Attachments`/`ModelInput`, вложения через `tui.Executor`
+  и CLI `@path`, сохранение image-блоков в сессиях, HTML/compaction
+  `[image <media>]`; тесты `image_test.go`/`attachments_test.go`/CLI.
+- Включены правки Автора: `REQ-CFG-012` (`default-model` last/default/auto
+  — SPEC/TRACE, реализация планируется) и README (WIP/ключевые слова).
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).

@@ -1,5 +1,9 @@
 # We Extend (`we`)
 
+> **PROJECT IS UNDER DEVELOPMENT (WIP).** APIs, configuration, CLI/TUI and
+> behavior may change without backward compatibility; this is not a stable
+> production-ready product — use with caution.
+
 A lightweight local AI coding agent in Go, inspired by pi: one static binary
 (`CGO_ENABLED=0`), YAML configuration by default (JSON is the second
 format), cloud and local LLMs, tools with permissions and guardrails,
@@ -20,6 +24,16 @@ Python — by stages), and RU/EN documentation.
 `we` is a public pilot of the `ai-rnd` framework (`D-06`): the secondary
 mission is to feed generalized lessons and improvements back into
 `ai-rnd` as separate changes/reports.
+
+## Search keywords
+
+`we`, `We Extend`, `AI agent`, `AI coding agent`, `local AI agent`,
+`terminal agent`, `LLM`, `LLM agent`, `Go`, `Golang`, `CLI`, `TUI`,
+`static binary`, `zero-config`, `YAML`, `JSONL`, `OpenAI-compatible`,
+`Anthropic`, `Google Generative AI`, `Ollama`, `MCP`, `extensions`,
+`Lua`, `Python`, `prompt`, `skill`, `sessions`, `subagents`,
+`permissions`, `redaction`, `data masking`, `privacy`, `ai-rnd`,
+`ИИ-агент`, `локальный ИИ-агент`.
 
 ## Features (0.0.1, current state)
 

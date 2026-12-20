@@ -39,6 +39,7 @@ type OllamaClient struct {
 type ollamaMessage struct {
 	Role      string           `json:"role"`
 	Content   string           `json:"content,omitempty"`
+	Images    []string         `json:"images,omitempty"`
 	Thinking  string           `json:"thinking,omitempty"`
 	ToolCalls []ollamaToolCall `json:"tool_calls,omitempty"`
 }
@@ -176,11 +177,16 @@ func convertOllamaMessages(system string, messages []Message) []ollamaMessage {
 			out = append(out, ollamaMessage{Role: msg.Role, Content: content})
 		case []ContentBlock:
 			var texts []string
+			var images []string
 			for _, b := range content {
 				switch b.Type {
 				case "text":
 					if b.Text != "" {
 						texts = append(texts, b.Text)
+					}
+				case "image":
+					if b.Data != "" {
+						images = append(images, b.Data)
 					}
 				case "thinking":
 					if b.Thinking != "" {
@@ -201,8 +207,8 @@ func convertOllamaMessages(system string, messages []Message) []ollamaMessage {
 					out = append(out, ollamaMessage{Role: "tool", Content: b.Content})
 				}
 			}
-			if len(texts) > 0 {
-				out = append(out, ollamaMessage{Role: msg.Role, Content: strings.Join(texts, "\n")})
+			if len(texts) > 0 || len(images) > 0 {
+				out = append(out, ollamaMessage{Role: msg.Role, Content: strings.Join(texts, "\n"), Images: images})
 			}
 		}
 	}

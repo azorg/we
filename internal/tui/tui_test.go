@@ -87,7 +87,7 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 	var calls int
 	var gotPrompt, gotMode string
 	var decision core.ApprovalDecision
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		calls++
 		gotPrompt = prompt
 		gotMode = string(mode)
@@ -133,7 +133,7 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	svc, _ := perm.NewService(agentDir, ws)
 	var decision core.ApprovalDecision
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		d, err := approver.Approve(ctx, core.ApprovalRequest{Tool: "read", Resource: "README.md"})
 		decision = d
 		return core.Result{Text: "ok"}, err
@@ -361,7 +361,7 @@ func TestLineModeMarkdownRender(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		return core.Result{Text: "# Heading\n\nHello **bold**\n- item\n```go\nfmt.Println()\n```"}, nil
 	}
 	var out bytes.Buffer
@@ -423,7 +423,7 @@ func TestLineModeCustomSkillAndPrompt(t *testing.T) {
 		t.Fatal(err)
 	}
 	var got []string
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		got = append(got, prompt)
 		return core.Result{Text: "ok"}, nil
 	}
@@ -1388,7 +1388,7 @@ func TestTUIStartsSetupWizardWhenUnconfigured(t *testing.T) {
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
 	t.Setenv("OPENCODE_API_KEY", "")
-	executor := func(ctx context.Context, prompt string, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		return core.Result{Text: "ok"}, nil
 	}
 	input := strings.Join([]string{

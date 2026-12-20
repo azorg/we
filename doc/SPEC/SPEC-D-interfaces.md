@@ -328,6 +328,11 @@ stdio (`command`,`args`,`env`,`cwd`)
 - Параметры: `baseUrl`, `headers`, `apiKey`/`secretRef`, `contextWindow`,
   `maxOutputTokens`, `thinking`/`reasoning`, `toolCall`, `images`,
   `stream`, `timeout/retries` (`SPEC-E/F`).
+- Изображения (`REQ-LLM-013`, `D-63`): `@image.png` в CLI/TUI
+  прикрепляет image content block (base64, MIME по расширению, ≤5 MiB);
+  Anthropic — `image.source` (`base64`), OpenAI — `image_url` с data URL,
+  Google — `inlineData`, Ollama — `images`; при `model.input` без
+  `image` вложение отклоняется понятной ошибкой.
 - Ошибки: классификация (auth/rate-limit/network/context/overload/
   invalid-request), retry/backoff по настройкам, сообщения без секретов.
 

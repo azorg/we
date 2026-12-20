@@ -523,7 +523,7 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		s.startExec(ctx, line)
 		return
 	}
-	expanded, err := expandAtMentions(line, s.opts.WorkDir)
+	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
 	if err != nil {
 		s.say("> " + line)
 		s.say("error: " + err.Error())
@@ -531,7 +531,7 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 	}
 	s.say("> " + line)
 	approver := &tuiApprover{session: s}
-	res, err := s.opts.Executor(ctx, expanded, s.history, s.mode, s.effectiveModelRef(), approver, nil)
+	res, err := s.opts.Executor(ctx, expanded, attachments, s.history, s.mode, s.effectiveModelRef(), approver, nil)
 	if err != nil {
 		s.say("error: " + err.Error())
 		return
@@ -729,7 +729,7 @@ func (s *session) expandCustomCommand(line string) (string, bool) {
 }
 
 func (s *session) startExec(ctx context.Context, line string) {
-	expanded, err := expandAtMentions(line, s.opts.WorkDir)
+	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
 	s.say("> " + line)
 	if err != nil {
 		s.say("error: " + err.Error())
@@ -738,6 +738,9 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.busy = true
 	s.busyStart = time.Now()
 	s.busySent = len([]byte(expanded))
+	for _, a := range attachments {
+		s.busySent += len([]byte(a.Data))
+	}
 	for _, m := range s.history {
 		s.busySent += len([]byte(fmt.Sprint(m.Content)))
 	}
@@ -762,7 +765,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 		}
 	}
 	go func() {
-		res, err := s.opts.Executor(execCtx, expanded, history, mode, ref, approver, onEvent)
+		res, err := s.opts.Executor(execCtx, expanded, attachments, history, mode, ref, approver, onEvent)
 		s.execDone <- execOutcome{line: line, res: res, err: err}
 	}()
 }

@@ -87,6 +87,8 @@ func messageText(msg llm.Message) string {
 				parts = append(parts, fmt.Sprintf("[tool_use %s] %s", block.Name, string(block.Input)))
 			case "tool_result":
 				parts = append(parts, fmt.Sprintf("[tool_result%s]\n%s", map[bool]string{true: " error", false: ""}[block.IsError], block.Content))
+			case "image":
+				parts = append(parts, fmt.Sprintf("[image %s]", block.MediaType))
 			default:
 				if data, err := json.Marshal(block); err == nil {
 					parts = append(parts, string(data))

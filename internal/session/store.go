@@ -109,7 +109,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 	}
 	defer f.Close()
 	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
+	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	var sess *Session
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())

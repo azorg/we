@@ -1458,3 +1458,26 @@
 - Остаток `REQ-TUI-024`: вложение изображений требует расширения контракта
   LLM `ContentBlock`/`core.Options` (мультимодальные content blocks) —
   нужно решение Автора.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-TUI-024`/`REQ-LLM-013` (вариант 1 Автора): мультимодальные
+  изображения — `llm.ContentBlock` image (`MediaType`/`Data` base64),
+  `llm.MaxImageBytes` 5 MiB, `ImageMediaType`/`ImageBlock`,
+  `core.Options.Attachments`/`ModelInput` (проверка `input` на `image`,
+  лимит/base64), `tui.Executor` передаёт вложения; адаптеры Anthropic
+  (`image.source`), OpenAI (`image_url` data URL), Google (`inlineData`),
+  Ollama (`images`) в обычных и streaming-запросах; `@image.png` в TUI
+  (`expandAtMentions`) и CLI (`expandAtInput`) прикрепляет изображение,
+  текст `@path` встраивается как раньше; сессии сохраняют image-блоки
+  (scanner 16 MiB), HTML-экспорт/compaction показывают `[image <media>]`;
+  redaction не меняет base64.
+- Оформлено: ADR-0011, `D-63`, `REQ-LLM-013`/`REQ-TUI-024` (PASS),
+  `REQ-LLM-001` (обновлено), `SPEC-D` §6, guide RU/EN, TRACE.
+- Тесты: `internal/llm/image_test.go`, `internal/core/attachments_test.go`,
+  `TestFileStore_SaveLoadImageMessage`, `TestExpandAtMentions`,
+  `TestLineModeAtExpansionAndMissingError`, CLI `@pic.png`; включены
+  правки Автора `REQ-CFG-012` (SPEC/TRACE, коммит `7f931ee`) и README
+  (WIP/ключевые слова) как есть (`D-08`).
+- Проверки: `go vet ./...`, `go test ./...`, `make build`, `make trace`,
+  `make readme`, `make check` PASS (tmux 23/23, cli/tui PTY).

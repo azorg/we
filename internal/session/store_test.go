@@ -46,6 +46,32 @@ func TestFileStore_SaveLoadLatest(t *testing.T) {
 	}
 }
 
+func TestFileStore_SaveLoadImageMessage(t *testing.T) {
+	store := NewFileStore(t.TempDir())
+	ctx := context.Background()
+	sess := &Session{
+		Header: Header{Cwd: "/a", Model: "m1"},
+		Messages: []llm.Message{{
+			Role: "user",
+			Content: []llm.ContentBlock{
+				{Type: "text", Text: "see image"},
+				{Type: "image", MediaType: "image/png", Data: "UE5HREFUQQ=="},
+			},
+		}},
+	}
+	if err := store.Save(ctx, sess); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	loaded, err := store.Load(ctx, sess.Header.ID)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	blocks, ok := loaded.Messages[0].Content.([]llm.ContentBlock)
+	if !ok || len(blocks) != 2 || blocks[1].Type != "image" || blocks[1].MediaType != "image/png" || blocks[1].Data != "UE5HREFUQQ==" {
+		t.Errorf("loaded image blocks = %#v", loaded.Messages[0].Content)
+	}
+}
+
 func TestFileStore_EmptyDir(t *testing.T) {
 	store := NewFileStore(t.TempDir())
 	infos, err := store.List(context.Background())

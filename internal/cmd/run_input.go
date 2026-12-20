@@ -10,6 +10,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/azorg/we/internal/llm"
 )
 
 func readPromptStdin(streams IO) string {
@@ -28,13 +30,16 @@ func readPromptStdin(streams IO) string {
 	return strings.TrimSpace(string(data))
 }
 
-// expandAtFiles replaces @path tokens that point to existing regular files
-// with the file contents (bounded) while preserving other prompt text.
-func expandAtFiles(prompt, workDir string) (string, error) {
+// expandAtInput replaces @path tokens that point to existing regular text
+// files with their contents (bounded), attaches existing image files as
+// image content blocks (bounded by llm.MaxImageBytes), and preserves other
+// prompt text.
+func expandAtInput(prompt, workDir string) (string, []llm.ContentBlock, error) {
 	if !strings.Contains(prompt, "@") {
-		return prompt, nil
+		return prompt, nil, nil
 	}
 	var out strings.Builder
+	var attachments []llm.ContentBlock
 	i := 0
 	for i < len(prompt) {
 		r, size := utf8.DecodeRuneInString(prompt[i:])
@@ -59,9 +64,24 @@ func expandAtFiles(prompt, workDir string) (string, error) {
 				path = filepath.Join(workDir, path)
 			}
 			if info, err := os.Stat(path); err == nil && info.Mode().IsRegular() {
+				if mediaType, ok := llm.ImageMediaType(path); ok {
+					if info.Size() > llm.MaxImageBytes {
+						return "", nil, fmt.Errorf("@%s: image exceeds %d bytes", rel, llm.MaxImageBytes)
+					}
+					data, err := os.ReadFile(path)
+					if err != nil {
+						return "", nil, fmt.Errorf("read %s: %w", rel, err)
+					}
+					if len(data) > llm.MaxImageBytes {
+						return "", nil, fmt.Errorf("@%s: image exceeds %d bytes", rel, llm.MaxImageBytes)
+					}
+					attachments = append(attachments, llm.ImageBlock(mediaType, data))
+					out.WriteString(token)
+					continue
+				}
 				data, err := os.ReadFile(path)
 				if err != nil {
-					return "", fmt.Errorf("read %s: %w", rel, err)
+					return "", nil, fmt.Errorf("read %s: %w", rel, err)
 				}
 				content := string(data)
 				if len(content) > 256*1024 {
@@ -79,7 +99,7 @@ func expandAtFiles(prompt, workDir string) (string, error) {
 		}
 		out.WriteString(token)
 	}
-	return strings.TrimSpace(out.String()), nil
+	return strings.TrimSpace(out.String()), attachments, nil
 }
 
 // EOF: "run_input.go"

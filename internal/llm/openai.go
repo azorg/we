@@ -64,6 +64,16 @@ type openAIFunction struct {
 	Parameters  map[string]any `json:"parameters,omitempty"`
 }
 
+type openAIContentPart struct {
+	Type     string          `json:"type"`
+	Text     string          `json:"text,omitempty"`
+	ImageURL *openAIImageURL `json:"image_url,omitempty"`
+}
+
+type openAIImageURL struct {
+	URL string `json:"url"`
+}
+
 type openAIRequest struct {
 	Model           string          `json:"model"`
 	Messages        []openAIMessage `json:"messages"`
@@ -230,24 +240,48 @@ func convertOpenAIBlocks(role string, blocks []ContentBlock, out *[]openAIMessag
 		}
 		return
 	}
-	var texts []string
+	var parts []openAIContentPart
+	hasImage := false
+	flush := func() {
+		if len(parts) == 0 {
+			return
+		}
+		var content any
+		if hasImage {
+			content = parts
+		} else {
+			var texts []string
+			for _, p := range parts {
+				if p.Text != "" {
+					texts = append(texts, p.Text)
+				}
+			}
+			content = strings.Join(texts, "\n")
+		}
+		*out = append(*out, openAIMessage{Role: role, Content: content})
+		parts = nil
+		hasImage = false
+	}
 	for _, b := range blocks {
 		switch b.Type {
 		case "tool_result":
-			if len(texts) > 0 {
-				*out = append(*out, openAIMessage{Role: role, Content: strings.Join(texts, "\n")})
-				texts = nil
-			}
+			flush()
 			*out = append(*out, openAIMessage{Role: "tool", ToolCallID: b.ToolUseID, Content: b.Content})
 		case "text":
 			if b.Text != "" {
-				texts = append(texts, b.Text)
+				parts = append(parts, openAIContentPart{Type: "text", Text: b.Text})
+			}
+		case "image":
+			if b.Data != "" {
+				parts = append(parts, openAIContentPart{
+					Type:     "image_url",
+					ImageURL: &openAIImageURL{URL: "data:" + b.MediaType + ";base64," + b.Data},
+				})
+				hasImage = true
 			}
 		}
 	}
-	if len(texts) > 0 {
-		*out = append(*out, openAIMessage{Role: role, Content: strings.Join(texts, "\n")})
-	}
+	flush()
 }
 
 func convertOpenAITools(tools []Tool) []openAITool {

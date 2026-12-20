@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -59,6 +60,9 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	if opts.Mode == "" {
 		opts.Mode = PermissionChat
 	}
+	if err := validateAttachments(opts); err != nil {
+		return Result{}, err
+	}
 	reg := opts.Registry
 	if reg == nil {
 		reg = tools.NewBuiltins()
@@ -80,7 +84,14 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	for _, msg := range opts.History {
 		messages = append(messages, maskMessage(re, msg))
 	}
-	messages = append(messages, llm.Message{Role: "user", Content: re.Mask(prompt)})
+	var userContent any = re.Mask(prompt)
+	if len(opts.Attachments) > 0 {
+		blocks := make([]llm.ContentBlock, 0, len(opts.Attachments)+1)
+		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: re.Mask(prompt)})
+		blocks = append(blocks, opts.Attachments...)
+		userContent = blocks
+	}
+	messages = append(messages, llm.Message{Role: "user", Content: userContent})
 
 	var usage Usage
 	emit := func(ev Event) {
@@ -182,6 +193,44 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		messages = append(messages, llm.Message{Role: "user", Content: results})
 	}
 	return Result{}, fmt.Errorf("core: step limit (%d) exceeded", opts.MaxSteps)
+}
+
+// validateAttachments checks image attachments and model input capabilities.
+func validateAttachments(opts Options) error {
+	if len(opts.Attachments) == 0 {
+		return nil
+	}
+	for _, b := range opts.Attachments {
+		if b.Type != "image" {
+			return fmt.Errorf("core: unsupported attachment type %q", b.Type)
+		}
+		if strings.TrimSpace(b.MediaType) == "" {
+			return fmt.Errorf("core: image attachment missing media type")
+		}
+		if strings.TrimSpace(b.Data) == "" {
+			return fmt.Errorf("core: image attachment missing data")
+		}
+		decoded, err := base64.StdEncoding.DecodeString(b.Data)
+		if err != nil {
+			return fmt.Errorf("core: image attachment invalid base64: %w", err)
+		}
+		if len(decoded) > llm.MaxImageBytes {
+			return fmt.Errorf("core: image attachment exceeds %d bytes", llm.MaxImageBytes)
+		}
+	}
+	if len(opts.ModelInput) > 0 {
+		hasImage := false
+		for _, in := range opts.ModelInput {
+			if strings.EqualFold(strings.TrimSpace(in), "image") {
+				hasImage = true
+				break
+			}
+		}
+		if !hasImage {
+			return fmt.Errorf("core: model %s does not support image input (input: %s)", opts.Model, strings.Join(opts.ModelInput, ", "))
+		}
+	}
+	return nil
 }
 
 // executeTool checks permissions and runs one tool_use block.

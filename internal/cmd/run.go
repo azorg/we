@@ -222,13 +222,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 
+	var attachments []llm.ContentBlock
 	if mode != "rpc" {
-		expanded, err := expandAtFiles(prompt, workDir)
+		expanded, att, err := expandAtInput(prompt, workDir)
 		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 			return 1
 		}
 		prompt = expanded
+		attachments = att
 	}
 	client, err := llm.NewClient(llm.ProviderSpec{
 		API:     resolved.API,
@@ -382,6 +384,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Pricing:            pricingFromModel(resolved.ModelConfig),
 		Thinking:           thinking,
 		OnEvent:            onEvent,
+		Attachments:        attachments,
+		ModelInput:         resolved.ModelConfig.Input,
 	}, prompt)
 	if err != nil {
 		if jsonOut != nil {

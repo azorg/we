@@ -860,6 +860,18 @@ DEPRECATED и сохранены для истории (не удаляются)
 `Test_ScrollLinesConfigValidation`/`TestMouseWheelScrollStepConfig`/
 `TestCtrlUpDownSmoothScroll`.
 
+`D-63` ПРИНЯТО 2026-12-20 (ответ Автора на развилку `REQ-TUI-024`:
+вариант 1). Мультимодальные изображения реализуются сейчас как image
+content blocks: `llm.ContentBlock` получает `MediaType`/`Data` (base64),
+`core.Options` — `Attachments`/`ModelInput`, `tui.Executor` — вложения;
+`@image.png` в CLI/TUI прикрепляет изображение (лимит `llm.MaxImageBytes`
+= 5 MiB), текст `@path` встраивается как прежде; адаптеры Anthropic/
+OpenAI/Google/Ollama сериализуют изображения по своим схемам; модель с
+`input` без `image` отклоняет вложения понятной ошибкой. Последствия:
+ADR-0011, `REQ-LLM-013`, `REQ-TUI-024`, `REQ-LLM-001`, `SPEC-D` §6,
+`SPEC-T`, `TRACE`, тесты `image_test.go`/`attachments_test.go`,
+руководства RU/EN.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

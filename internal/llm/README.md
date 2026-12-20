@@ -24,6 +24,7 @@ selection and should not include API keys in error messages or logs.
 - [func APIRequiresKey](#APIRequiresKey)
 - [func DefaultAPIKeyEnv](#DefaultAPIKeyEnv)
 - [func DefaultBaseURL](#DefaultBaseURL)
+- [func ImageMediaType](#ImageMediaType)
 - [func NormalizeAPI](#NormalizeAPI)
 - [func NormalizeThinking](#NormalizeThinking)
 - [func Retryable](#Retryable)
@@ -35,6 +36,7 @@ selection and should not include API keys in error messages or logs.
   - [func (*AnthropicClient) MessagesStream](#AnthropicClient.MessagesStream)
   - [func (*AnthropicClient) Send](#AnthropicClient.Send)
 - [type ContentBlock](#ContentBlock)
+  - [func ImageBlock](#ImageBlock)
 - [type Delta](#Delta)
 - [type DeltaHandler](#DeltaHandler)
 - [type GoogleClient](#GoogleClient)
@@ -121,6 +123,13 @@ const (
 )
 ```
 
+<a name="MaxImageBytes"></a>
+MaxImageBytes is the maximum raw image size accepted for image attachments.
+
+```go
+const MaxImageBytes = 5 << 20
+```
+
 <a name="variables"></a>
 ## Variables
 
@@ -146,7 +155,7 @@ var ErrMissingAPIKey = errors.New("llm: missing API key")
 ```
 
 <a name="APIRequiresKey"></a>
-## func [APIRequiresKey](<interface.go#L229-L236>)
+## func [APIRequiresKey](<interface.go#L268-L275>)
 
 APIRequiresKey reports whether api requires a non-empty credential.
 
@@ -155,7 +164,7 @@ func APIRequiresKey(api string) bool
 ```
 
 <a name="DefaultAPIKeyEnv"></a>
-## func [DefaultAPIKeyEnv](<interface.go#L239-L250>)
+## func [DefaultAPIKeyEnv](<interface.go#L278-L289>)
 
 DefaultAPIKeyEnv returns a conventional environment variable name for api.
 
@@ -164,7 +173,7 @@ func DefaultAPIKeyEnv(api string) string
 ```
 
 <a name="DefaultBaseURL"></a>
-## func [DefaultBaseURL](<interface.go#L213-L226>)
+## func [DefaultBaseURL](<interface.go#L252-L265>)
 
 DefaultBaseURL returns the built-in API base URL for canonical api.
 
@@ -172,8 +181,17 @@ DefaultBaseURL returns the built-in API base URL for canonical api.
 func DefaultBaseURL(api string) string
 ```
 
+<a name="ImageMediaType"></a>
+## func [ImageMediaType](<interface.go#L93-L108>)
+
+ImageMediaType returns the image MIME type for a supported image extension.
+
+```go
+func ImageMediaType(path string) (string, bool)
+```
+
 <a name="NormalizeAPI"></a>
-## func [NormalizeAPI](<interface.go#L197-L210>)
+## func [NormalizeAPI](<interface.go#L236-L249>)
 
 NormalizeAPI maps an API identifier or alias to its canonical form.
 
@@ -202,7 +220,7 @@ func Retryable(err error) bool
 ```
 
 <a name="SupportedAPIs"></a>
-## func [SupportedAPIs](<interface.go#L192-L194>)
+## func [SupportedAPIs](<interface.go#L231-L233>)
 
 SupportedAPIs returns the canonical API identifiers in stable order.
 
@@ -269,7 +287,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L196-L407>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L226-L437>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -289,17 +307,24 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
 ```
 
 <a name="ContentBlock"></a>
-## type [ContentBlock](<interface.go#L48-L78>)
+## type [ContentBlock](<interface.go#L51-L87>)
 
-ContentBlock is one block in assistant/tool content.
+ContentBlock is one block in user/assistant/tool content. Image blocks
+carry base64 data and a media type (for example "image/png").
 
 ```go
 type ContentBlock struct {
-	// Type is "text", "thinking", "tool_use", or "tool_result".
+	// Type is "text", "thinking", "tool_use", "tool_result", or "image".
 	Type string `json:"type"`
 
-	// Text is visible assistant text for text blocks.
+	// Text is visible text for text blocks.
 	Text string `json:"text,omitempty"`
+
+	// MediaType is the image MIME type for image blocks (for example "image/png").
+	MediaType string `json:"media_type,omitempty"`
+
+	// Data is base64-encoded image data for image blocks.
+	Data string `json:"data,omitempty"`
 
 	// Thinking is reasoning text for thinking blocks.
 	Thinking string `json:"thinking,omitempty"`
@@ -327,8 +352,17 @@ type ContentBlock struct {
 }
 ```
 
+<a name="ImageBlock"></a>
+### func [ImageBlock](<interface.go#L111-L117>)
+
+ImageBlock returns an image ContentBlock with base64-encoded data.
+
+```go
+func ImageBlock(mediaType string, data []byte) ContentBlock
+```
+
 <a name="Delta"></a>
-## type [Delta](<interface.go#L106-L112>)
+## type [Delta](<interface.go#L145-L151>)
 
 Delta is one incremental streaming update from a provider.
 
@@ -343,7 +377,7 @@ type Delta struct {
 ```
 
 <a name="DeltaHandler"></a>
-## type [DeltaHandler](<interface.go#L115>)
+## type [DeltaHandler](<interface.go#L154>)
 
 DeltaHandler receives incremental streaming updates.
 
@@ -379,7 +413,7 @@ type GoogleClient struct {
 ```
 
 <a name="GoogleClient.Messages"></a>
-### func (*GoogleClient) [Messages](<google.go#L111-L179>)
+### func (*GoogleClient) [Messages](<google.go#L117-L185>)
 
 Messages sends a generateContent request and decodes the response.
 
@@ -388,7 +422,7 @@ func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="GoogleClient.MessagesStream"></a>
-### func (*GoogleClient) [MessagesStream](<google.go#L307-L461>)
+### func (*GoogleClient) [MessagesStream](<google.go#L319-L473>)
 
 MessagesStream sends a streaming generateContent request (SSE) and invokes
 onDelta for incremental text/thinking updates.
@@ -398,7 +432,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="GoogleClient.Send"></a>
-### func (*GoogleClient) [Send](<google.go#L99-L108>)
+### func (*GoogleClient) [Send](<google.go#L105-L114>)
 
 Send sends one user prompt to the provider.
 
@@ -431,7 +465,7 @@ func (e *HTTPError) Error() string
 ```
 
 <a name="Message"></a>
-## type [Message](<interface.go#L27-L33>)
+## type [Message](<interface.go#L29-L35>)
 
 Message is one chat message in an Anthropic Messages request.
 
@@ -495,7 +529,7 @@ type OllamaClient struct {
 ```
 
 <a name="OllamaClient.Messages"></a>
-### func (*OllamaClient) [Messages](<ollama.go#L101-L155>)
+### func (*OllamaClient) [Messages](<ollama.go#L102-L156>)
 
 Messages sends an Ollama chat request and decodes the response.
 
@@ -504,7 +538,7 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OllamaClient.MessagesStream"></a>
-### func (*OllamaClient) [MessagesStream](<ollama.go#L274-L358>)
+### func (*OllamaClient) [MessagesStream](<ollama.go#L280-L364>)
 
 MessagesStream sends a streaming Ollama /api/chat request (NDJSON) and
 invokes onDelta for incremental content/thinking updates.
@@ -514,7 +548,7 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OllamaClient.Send"></a>
-### func (*OllamaClient) [Send](<ollama.go#L89-L98>)
+### func (*OllamaClient) [Send](<ollama.go#L90-L99>)
 
 Send sends one user prompt to the provider.
 
@@ -550,7 +584,7 @@ type OpenAIClient struct {
 ```
 
 <a name="OpenAIClient.Messages"></a>
-### func (*OpenAIClient) [Messages](<openai.go#L104-L162>)
+### func (*OpenAIClient) [Messages](<openai.go#L114-L172>)
 
 Messages sends an OpenAI chat completions request and decodes the response.
 
@@ -559,7 +593,7 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OpenAIClient.MessagesStream"></a>
-### func (*OpenAIClient) [MessagesStream](<openai.go#L327-L510>)
+### func (*OpenAIClient) [MessagesStream](<openai.go#L361-L544>)
 
 MessagesStream sends a streaming OpenAI chat completions request and
 invokes onDelta for incremental text/thinking updates.
@@ -569,7 +603,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OpenAIClient.Send"></a>
-### func (*OpenAIClient) [Send](<openai.go#L92-L101>)
+### func (*OpenAIClient) [Send](<openai.go#L102-L111>)
 
 Send sends one user prompt to the provider.
 
@@ -578,7 +612,7 @@ func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="Provider"></a>
-## type [Provider](<interface.go#L169-L172>)
+## type [Provider](<interface.go#L208-L211>)
 
 Provider is the chat completion component contract.
 
@@ -617,7 +651,7 @@ type ProviderSpec struct {
 ```
 
 <a name="Request"></a>
-## type [Request](<interface.go#L81-L103>)
+## type [Request](<interface.go#L120-L142>)
 
 Request is a provider-neutral Messages request.
 
@@ -648,7 +682,7 @@ type Request struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<interface.go#L124-L148>)
+## type [Response](<interface.go#L163-L187>)
 
 Response is a provider-neutral Messages response.
 
@@ -681,7 +715,7 @@ type Response struct {
 ```
 
 <a name="Response.Text"></a>
-### func (*Response) [Text](<interface.go#L151-L166>)
+### func (*Response) [Text](<interface.go#L190-L205>)
 
 Text returns all visible text blocks joined with newlines.
 
@@ -736,7 +770,7 @@ func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta D
 ```
 
 <a name="StreamingClient"></a>
-## type [StreamingClient](<interface.go#L119-L121>)
+## type [StreamingClient](<interface.go#L158-L160>)
 
 StreamingClient is implemented by providers that support streaming while
 returning the same finalized Response shape as Messages.
@@ -748,7 +782,7 @@ type StreamingClient interface {
 ```
 
 <a name="Tool"></a>
-## type [Tool](<interface.go#L36-L45>)
+## type [Tool](<interface.go#L38-L47>)
 
 Tool describes a tool exposed to the model (Anthropic schema).
 

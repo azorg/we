@@ -37,7 +37,7 @@ on top of this core in later slices.
 - [type Usage](#Usage)
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L332-L341>)
+## func [DirectoryCapability](<loop.go#L381-L390>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -47,7 +47,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L347-L384>)
+## func [DirectoryGrantPlan](<loop.go#L396-L433>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -183,7 +183,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L243-L246>)
+## type [Loop](<interface.go#L251-L254>)
 
 Loop is the agent-loop component contract.
 
@@ -207,7 +207,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L183-L240>)
+## type [Options](<interface.go#L183-L248>)
 
 Options configures one agent loop run.
 
@@ -269,6 +269,14 @@ type Options struct {
 
 	// Pricing configures optional token/energy cost accounting for this run.
 	Pricing Pricing
+
+	// Attachments are extra content blocks (for example images) appended to
+	// the user prompt message.
+	Attachments []llm.ContentBlock
+
+	// ModelInput lists the selected model's supported input modalities
+	// (text, image, ...). Empty means unknown capabilities.
+	ModelInput []string
 }
 ```
 
@@ -357,7 +365,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<loop.go#L31-L33>)
+### func [Run](<loop.go#L32-L34>)
 
 Run executes one user prompt through the tool-using agent loop.
 
