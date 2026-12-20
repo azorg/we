@@ -408,9 +408,46 @@ func (s *session) handleResume(args []string) string {
 		return "error: session store not configured"
 	}
 	if len(args) == 0 {
-		return s.openSessionPicker()
+		return s.openSessionPickerQuery("")
 	}
-	return s.loadSessionRef(args[0])
+	switch args[0] {
+	case "rename":
+		if len(args) < 3 {
+			return "usage: /resume rename <id> <name>"
+		}
+		id := args[1]
+		name := strings.Join(args[2:], " ")
+		sess, err := s.store.Rename(context.Background(), id, name)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		if s.sess != nil && s.sess.Header.ID == id {
+			s.sess.Header.Name = sess.Header.Name
+		}
+		return "renamed session: " + id
+	case "delete":
+		if len(args) < 2 {
+			return "usage: /resume delete <id> --yes"
+		}
+		id := args[1]
+		confirmed := len(args) >= 3 && (args[2] == "--yes" || args[2] == "-y")
+		if !confirmed {
+			return fmt.Sprintf("confirm: run `/resume delete %s --yes`", id)
+		}
+		if err := s.store.Delete(context.Background(), id); err != nil {
+			return "error: " + err.Error()
+		}
+		if s.sess != nil && s.sess.Header.ID == id {
+			s.sess = nil
+			s.history = nil
+		}
+		return "deleted session: " + id
+	}
+	ref := strings.Join(args, " ")
+	if strings.HasPrefix(ref, "re:") || strings.HasPrefix(ref, `"`) || strings.Contains(ref, " ") || strings.HasPrefix(ref, "-") {
+		return s.openSessionPickerQuery(ref)
+	}
+	return s.loadSessionRef(ref)
 }
 
 func (s *session) loadSessionRef(ref string) string {
@@ -500,43 +537,25 @@ func messageHasToolBlock(m llm.Message) bool {
 }
 
 func (s *session) treeEntries(filter string) ([]int, []string, error) {
-	f := strings.ToLower(strings.TrimSpace(filter))
-	switch f {
-	case "", "default", "all", "user", "useronly", "assistant", "notools", "tools":
-	default:
-		return nil, nil, fmt.Errorf("unknown tree filter %q (default|all|user|assistant|noTools|tools)", filter)
-	}
-	var indices []int
-	var entries []string
-	for i, m := range s.history {
-		include := true
-		switch f {
-		case "user", "useronly":
-			include = m.Role == "user" && !messageHasToolBlock(m)
-		case "assistant":
-			include = m.Role == "assistant"
-		case "notools":
-			include = !messageHasToolBlock(m)
-		case "tools":
-			include = messageHasToolBlock(m)
-		}
-		if !include {
-			continue
-		}
-		indices = append(indices, i+1)
-		entries = append(entries, fmt.Sprintf("%d %-9s %s", i+1, m.Role, messageTreePreview(m)))
-	}
-	return indices, entries, nil
+	return s.treeEntriesFiltered(filter)
 }
 
 func (s *session) treeText() string {
 	if len(s.history) == 0 {
 		return "tree: empty session"
 	}
+	indices, entries, err := s.treeEntriesFiltered(s.effectiveTreeFilter(""))
+	if err != nil {
+		return "error: " + err.Error()
+	}
 	var lines []string
 	lines = append(lines, "session tree (linear):")
-	for i, m := range s.history {
-		lines = append(lines, fmt.Sprintf("  %2d %-9s %s", i+1, m.Role, messageTreePreview(m)))
+	for i, entry := range entries {
+		idx := i + 1
+		if i < len(indices) {
+			idx = indices[i]
+		}
+		lines = append(lines, fmt.Sprintf("  %2d %s", idx, entry))
 	}
 	lines = append(lines, "we "+version.BuildInfo())
 	return strings.Join(lines, "\n")
@@ -546,11 +565,16 @@ func (s *session) openTreePicker(filter string) string {
 	if len(s.history) == 0 {
 		return "tree: empty session"
 	}
-	indices, entries, err := s.treeEntries(filter)
+	effective := s.effectiveTreeFilter(filter)
+	s.treeFilterMode = effective
+	indices, entries, err := s.treeEntriesFiltered(effective)
 	if err != nil {
 		return "error: " + err.Error()
 	}
 	if len(entries) == 0 {
+		s.picker = ""
+		s.pickerItems = nil
+		s.pickerTree = nil
 		return "tree: no matching messages"
 	}
 	s.picker = "tree"

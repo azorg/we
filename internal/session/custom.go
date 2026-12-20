@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 )
 
 // SetCustom appends a custom session state record with the given type and
@@ -60,6 +61,37 @@ func (s *Session) WebToolsEnabled() bool {
 // SetWebToolsEnabled records the session-scoped web tools state.
 func (s *Session) SetWebToolsEnabled(enabled bool) error {
 	return s.SetCustom(CustomWebToolsState, WebToolsState{Enabled: enabled})
+}
+
+// SetLabel sets or clears a tree label for a 1-based message index.
+func (s *Session) SetLabel(index int, label string) error {
+	if index <= 0 {
+		return errors.New("session: label index must be positive")
+	}
+	return s.SetCustom(CustomLabel, Label{Index: index, Label: strings.TrimSpace(label), Time: time.Now().UTC().Format(time.RFC3339)})
+}
+
+// Labels returns the effective tree labels by 1-based message index.
+func (s *Session) Labels() map[int]Label {
+	out := map[int]Label{}
+	if s == nil {
+		return out
+	}
+	for _, e := range s.Custom {
+		if e.CustomType != CustomLabel || len(e.Data) == 0 {
+			continue
+		}
+		var l Label
+		if err := json.Unmarshal(e.Data, &l); err != nil || l.Index <= 0 {
+			continue
+		}
+		if strings.TrimSpace(l.Label) == "" {
+			delete(out, l.Index)
+			continue
+		}
+		out[l.Index] = l
+	}
+	return out
 }
 
 // CopyCustom returns a deep copy of custom entries.

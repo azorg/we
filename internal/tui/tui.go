@@ -125,6 +125,12 @@ type session struct {
 	pickerRenameID        string
 	pickerRenameInput     []rune
 	pickerNotice          string
+	treeFilterMode        string
+	treeFold              bool
+	treeShowTime          bool
+	treeQuery             string
+	treeLabels            map[int]string
+	treeLabelTimes        map[int]string
 	subagents             map[string]*subagentState
 	subagentOrder         []string
 	observing             string

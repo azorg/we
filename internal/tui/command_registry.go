@@ -208,12 +208,12 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/resume", Category: "Sessions", Short: "resume a saved session",
-			Description: "Open the session picker or resume a saved session by ID.",
-			Usage:       "/resume [id]",
-			Args: []commandArgHint{{Name: "id", Description: "saved session ID", Values: func(s *session, _ []string) []completionItem {
+			Description: "Open the searchable session picker (re:/\"phrase\", Tab scope current/all, Ctrl+P path, Ctrl+S sort, Ctrl+N named, Ctrl+R rename, Ctrl+D delete with confirmation) or resume a saved session by ID; rename/delete also via /resume rename <id> <name> and /resume delete <id> --yes.",
+			Usage:       "/resume [id|query|rename <id> <name>|delete <id> --yes]",
+			Args: []commandArgHint{{Name: "id", Description: "saved session ID or filter", Values: func(s *session, _ []string) []completionItem {
 				return sessionValues(s)
 			}}},
-			Examples: []string{"/resume"},
+			Examples: []string{"/resume", "/resume re:^2026", "/resume \"refactor\"", "/resume rename <id> New name", "/resume delete <id> --yes"},
 			Handler:  func(s *session, args []string) string { return s.handleResume(args) },
 		},
 		{
@@ -262,11 +262,11 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/tree", Category: "Context", Short: "navigate session history",
-			Description: "Open the interactive session history picker (or print it in non-interactive mode); selecting a message forks the session from that prefix. Filters: default, all, user, assistant, noTools, tools.",
+			Description: "Open the interactive session history picker (or print it in non-interactive mode); selecting a message forks the session from that prefix. Keys: Shift+L label, Shift+T label time, Ctrl+Left/Right fold/unfold, Ctrl+D/T/U/L/A/O filter (default/noTools/userOnly/labeledOnly/all/cycle), typing searches; filters: default, all, user, assistant, noTools, labeledOnly, tools, cycle.",
 			Usage:       "/tree [filter]",
-			Args: []commandArgHint{{Name: "filter", Description: "default|all|user|assistant|noTools|tools", Values: func(s *session, _ []string) []completionItem {
+			Args: []commandArgHint{{Name: "filter", Description: "default|all|user|assistant|noTools|labeledOnly|tools|cycle", Values: func(s *session, _ []string) []completionItem {
 				var out []completionItem
-				for _, f := range []string{"default", "all", "user", "assistant", "noTools", "tools"} {
+				for _, f := range []string{"default", "all", "user", "assistant", "noTools", "labeledOnly", "tools", "cycle"} {
 					out = append(out, commandItem(f, "tree filter"))
 				}
 				return out

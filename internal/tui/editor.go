@@ -1825,6 +1825,12 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 	if s.picker == "subagents" {
 		return s.subagentPickerPanelLines(cols, rows)
 	}
+	if s.picker == "session" {
+		return s.sessionPickerPanelLines(cols, rows)
+	}
+	if s.picker == "tree" {
+		return s.treePickerPanelLines(cols, rows)
+	}
 	if len(s.pickerItems) == 0 {
 		return []string{label}
 	}
@@ -1881,6 +1887,9 @@ func (s *session) selectPickerIndex(idx int) string {
 	}
 	ref := s.pickerItems[idx]
 	kind := s.picker
+	if kind == "session" && idx < len(s.pickerRefs) {
+		ref = s.pickerRefs[idx]
+	}
 	var keep int
 	if kind == "tree" && idx < len(s.pickerTree) {
 		keep = s.pickerTree[idx]
@@ -1893,6 +1902,11 @@ func (s *session) selectPickerIndex(idx int) string {
 	s.pickerTree = nil
 	s.pickerSubagentIDs = nil
 	s.pickerItems = nil
+	s.pickerRefs = nil
+	s.pickerMode = ""
+	s.pickerConfirmID = ""
+	s.pickerRenameID = ""
+	s.pickerRenameInput = nil
 	switch kind {
 	case "session":
 		return s.loadSessionRef(ref)
@@ -1965,46 +1979,7 @@ func (s *session) subagentPickerPanelLines(cols, rows int) []string {
 }
 
 func (s *session) openSessionPicker() string {
-	if s.store == nil {
-		return "error: session store not configured"
-	}
-	infos, err := s.store.List(context.Background())
-	if err != nil {
-		return "error: " + err.Error()
-	}
-	if len(infos) == 0 {
-		s.picker = ""
-		return "sessions (use /resume <id>):\n  none"
-	}
-	s.picker = "session"
-	s.pickerItems = nil
-	s.pickerTree = nil
-	s.pickerIdx = 0
-	for i, in := range infos {
-		s.pickerItems = append(s.pickerItems, in.ID)
-		if s.sess != nil && in.ID == s.sess.Header.ID {
-			s.pickerIdx = i
-		}
-	}
-	if s.rawMode {
-		return ""
-	}
-	var lines []string
-	lines = append(lines, "sessions (use /resume <id>):")
-	for i, in := range infos {
-		mark := " "
-		if i == s.pickerIdx {
-			mark = "*"
-		}
-		name := ""
-		if in.Name != "" {
-			name = "  name=" + in.Name
-		}
-		lines = append(lines, fmt.Sprintf("  %s %d) %s  %s  model=%s  messages=%d%s",
-			mark, i+1, in.ID, in.Updated.UTC().Format("2006-01-02T15:04:05Z"), in.Model, in.Messages, name))
-	}
-	lines = append(lines, "type a number or session id (0 cancels):")
-	return strings.Join(lines, "\n")
+	return s.openSessionPickerQuery("")
 }
 
 func (s *session) handlePickerInput(line string) string {
@@ -2073,12 +2048,30 @@ func (s *session) closePicker() {
 	s.pickerTree = nil
 	s.pickerSubagentIDs = nil
 	s.pickerItems = nil
+	s.pickerRefs = nil
+	s.pickerMode = ""
+	s.pickerConfirmID = ""
+	s.pickerRenameID = ""
+	s.pickerRenameInput = nil
+	if kind == "session" {
+		s.pickerSessionQuery = ""
+		s.pickerNotice = ""
+	}
+	if kind == "tree" {
+		s.treeQuery = ""
+	}
 	if kind == "subagents" && s.observing != "" {
 		s.selectSubagentTab("")
 	}
 }
 
 func (s *session) handlePickerRawKey(b byte) {
+	if s.picker == "session" && s.handleSessionPickerByte(b) {
+		return
+	}
+	if s.picker == "tree" && s.handleTreePickerByte(b) {
+		return
+	}
 	switch b {
 	case 27:
 		s.closePicker()
@@ -2103,6 +2096,12 @@ func (s *session) handlePickerRawKey(b byte) {
 func (s *session) handlePickerRawKeySeq(key string) bool {
 	if s.picker == "" {
 		return false
+	}
+	if s.picker == "session" && s.handleSessionPickerKey(key) {
+		return true
+	}
+	if s.picker == "tree" && s.handleTreePickerKey(key) {
+		return true
 	}
 	switch key {
 	case "up":

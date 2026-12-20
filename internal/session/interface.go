@@ -71,6 +71,21 @@ type WebToolsState struct {
 // CustomWebToolsState is the session custom entry type for web tool state.
 const CustomWebToolsState = "web-tools-state"
 
+// CustomLabel is the session custom entry type for tree message labels.
+const CustomLabel = "label"
+
+// Label marks one message index in the session tree.
+type Label struct {
+	// Index is the 1-based message index.
+	Index int `json:"index"`
+
+	// Label is the display marker; empty removes the label.
+	Label string `json:"label"`
+
+	// Time is the label timestamp (RFC3339).
+	Time string `json:"time,omitempty"`
+}
+
 // Info is lightweight session metadata for lists.
 type Info struct {
 	// ID is the session identifier.
