@@ -228,6 +228,23 @@ func TestCommandArgumentCompletions(t *testing.T) {
 	}
 }
 
+func TestDebugCommandShowsDiagnosticsWithoutSecrets(t *testing.T) {
+	s := registryTestSession(t)
+	s.cfg = config.Default()
+	s.cfg.ScrollLines = 2
+	s.mode = core.PermissionChat
+	s.opts.WorkDir = "/tmp/we-debug-ws"
+	out := s.handleCommand("/debug")
+	for _, want := range []string{"debug:", "version:", "model:", "session:", "cwd:", "mode:", "theme:", "redaction:", "scroll-lines: 2", "trust:", "skills:", "prompts:"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("/debug missing %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "API_KEY") || strings.Contains(out, "secret") {
+		t.Errorf("/debug leaked secret-like data:\n%s", out)
+	}
+}
+
 func TestDynamicCommandConflictWarningAndCompletion(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)

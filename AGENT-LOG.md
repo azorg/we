@@ -1433,3 +1433,15 @@
   чужому домену); тесты `TestDefaultHTTPClientTimeoutAndSameHostRedirect`,
   `TestDefaultHTTPClientRefusesCrossHostRedirect`,
   `TestDefaultHTTPClientRedirectLimit`; TRACE `REQ-LLM-010` → PASS.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- TUI `/debug` (SPEC-T §4.2, `REQ-TUI-001`): команда в реестре
+  (`internal/tui/command_registry.go`) выводит отладочную диагностику без
+  секретов (version/model/session/cwd/mode/theme/thinking/redaction/
+  scroll-lines/trust/skills/prompts); тест
+  `TestDebugCommandShowsDiagnosticsWithoutSecrets`; SPEC-V, guide RU/EN,
+  man RU/EN, golden `help-80x24`, `commands-check` (33 команды).
+- Включены правки Автора: `REQ-TUI-023/024`/SPEC-T/SPEC-C/SKILL,
+  подсветка строки версии `v...` в приветствии (`TestWelcomeVersionHighlight`)
+  как есть (`D-08`).

@@ -27,7 +27,7 @@ man-страниц RU/EN. Единственный источник истины
 | Privacy | `/redaction` | маскирование чувствительных данных |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
 | Context | `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`, `/copy`, `/changelog` | контекст, доверие, MCP, вход, копирование, версия |
-| General | `/help`, `/search`, `/quit`, `/exit` | справка, поиск, выход |
+| General | `/help`, `/search`, `/debug`, `/quit`, `/exit` | справка, поиск, отладочная диагностика, выход |
 | Custom | `/skill:<name>`, `/<prompt-template>` | динамические команды скилов и шаблонов промптов |
 
 ## 3. Справка и автодополнение

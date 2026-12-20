@@ -159,9 +159,9 @@ Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
 `/full-access`; Privacy — `/redaction`; Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
-`/copy`, `/changelog`; General — `/help`, `/search`, `/quit`, `/exit`;
-Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line mode
-is used.
+`/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/quit`,
+`/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line
+mode is used.
 
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,

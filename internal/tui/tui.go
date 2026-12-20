@@ -1228,6 +1228,13 @@ func welcomeVersionLine() string {
 	return welcomeVersion
 }
 
+// isWelcomeVersionLine reports whether line is the startup version line.
+// The version is highlighted with the theme header color like the former
+// "we <version>" welcome line.
+func isWelcomeVersionLine(line string) bool {
+	return strings.TrimSpace(line) == welcomeVersionLine()
+}
+
 // startupWelcomeLines builds the default TUI welcome window with empty
 // resource sections (used by golden tests and compatibility helpers).
 func startupWelcomeLines(colors bool) []string {
@@ -1580,7 +1587,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		if line != "" && !strings.Contains(line, "\x1b[") && s.colors {
 			trimmed := strings.TrimLeft(line, " ")
 			switch {
-			case strings.HasPrefix(trimmed, "we "):
+			case strings.HasPrefix(trimmed, "we "), isWelcomeVersionLine(trimmed):
 				line = Paint(line, s.theme.Header, true)
 			case strings.HasPrefix(trimmed, "error:"):
 				line = Paint(line, s.theme.Error, true)

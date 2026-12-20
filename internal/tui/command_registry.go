@@ -449,6 +449,12 @@ func builtinCommandSpecs() []commandSpec {
 			Handler:  func(s *session, args []string) string { return s.handleHelpCommand(args) },
 		},
 		{
+			Name: "/debug", Category: "General", Short: "show debug diagnostics",
+			Description: "Show non-secret debug diagnostics: version, model, session, working directory, permission mode, theme, thinking level, redaction, scroll step, trust and loaded resource counts.",
+			Usage:       "/debug", Examples: []string{"/debug"},
+			Handler: func(s *session, _ []string) string { return s.debugText() },
+		},
+		{
 			Name: "/search", Category: "General", Short: "search transcript",
 			Description: "Search the transcript case-insensitively and list matching lines.",
 			Usage:       "/search <text>",

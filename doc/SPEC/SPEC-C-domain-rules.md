@@ -17,7 +17,7 @@
 - Режимы: интерактивный TUI; `-p/--print` (одноразовый текст);
   `--mode text` (TUI при TTY, иначе текст); `--mode json` (JSONL-события);
   `--mode rpc` (JSONL-команды/события, stdin/stdout); `--export`.
-- Ввод: `@path` (файлы/изображения), stdin, `--` для сообщений с `-`.
+- Ввод: `@path` (файлы/изображения), stdin, `--` для сообщений с `-`; в чате TUI `@` работает как в pi/opencode (`REQ-TUI-024`).
 - Команды управления: `ext`, `config`, `models`, `auth`, `mcp`, `session`,
   `pack`, `update`, `doctor`, `list`; алиасы (по мере совместимости):
   `install/remove/uninstall` для расширений/пакетов.

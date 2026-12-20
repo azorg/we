@@ -161,6 +161,7 @@ REQ-TUI-019	PASS	`version.Banner` + `icon/we-ascii.{ans,txt}`, `internal/tui` we
 REQ-TUI-020	PASS	internal/tui TestCompactLayout40x10; scripts/tui-tmux-test.py UI-020	-
 REQ-TUI-021	PASS	`internal/tui/resources.go` секции `[Context]`/`[Extensions]`/`[Skill]` после баннера до версии (области/`none`, без секретов), `quiet-startup` `false|true|header`, `TestStartupResourceSections`, golden `startup-80x24`, tmux `UI-021`/`UI-001`	-
 REQ-TUI-022	PASS	`internal/tui/command_registry.go` единый реестр команд (исполнение/completion/help), `/help <cmd>`/`/<cmd> -h|--help` без выполнения, аргументные подсказки, динамические `/skill:<name>`/шаблоны, подсказки неизвестной команды; `TestCommandRegistry*`, tmux `UI-022`	-
+REQ-TUI-024	PARTIAL	`internal/tui/layout.go` autocomplete `@`/paths, `internal/cmd/run_input.go` раскрытие CLI `@path`; нет полного паритета TUI с pi/opencode (вложения в контекст сообщения, кавычки/несколько `@`, тесты/UI-024+)	-
 REQ-UX-001	PARTIAL	zero-config/лицензия/отсутствие телеметрии/ошибки/часть UX есть; нет i18n переключения RU/EN, полного протокола приёмки `AC-UX-001`	-
 REQ-ZERO-001	PARTIAL	копирование бинаря/пустой HOME/`--help/--version` проверены e2e; нет полного приёмочного протокола `AC-ZERO-001` включая `-p`/TUI на пустом HOME	-
 REQ-ZERO-002	PASS	`--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, `config init/migrate/validate/reset/edit`, атомарность/yconf	-

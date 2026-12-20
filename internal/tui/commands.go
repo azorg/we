@@ -66,6 +66,40 @@ func (s *session) helpText() string {
 	return strings.Join(lines, "\n")
 }
 
+func (s *session) debugText() string {
+	trustState := "ask"
+	if s.projectTrusted() {
+		trustState = "trusted"
+	} else if s.opts.WorkDir != "" {
+		if d, err := trust.Get(config.DefaultDir(), s.opts.WorkDir); err == nil && d == trust.Denied {
+			trustState = "denied"
+		}
+	}
+	redaction := "disabled"
+	if s.redaction != nil && s.redaction.Enabled() {
+		redaction = "enabled"
+	}
+	sessionID := "memory"
+	if s.sess != nil && s.sess.Header.ID != "" {
+		sessionID = s.sess.Header.ID
+	}
+	return strings.Join([]string{
+		"debug:",
+		"  version: " + version.BuildInfo(),
+		"  model: " + s.modelRef,
+		"  session: " + sessionID,
+		"  cwd: " + s.opts.WorkDir,
+		"  mode: " + string(s.mode),
+		"  theme: " + s.themeName,
+		"  thinking: " + s.thinking,
+		"  redaction: " + redaction,
+		"  scroll-lines: " + fmt.Sprintf("%d", s.scrollStep()),
+		"  trust: " + trustState,
+		"  skills: " + fmt.Sprintf("%d", len(s.skills)),
+		"  prompts: " + fmt.Sprintf("%d", len(s.prompts)),
+	}, "\n")
+}
+
 func (s *session) hotkeysText() string {
 	return strings.Join([]string{
 		"Active keybindings:",

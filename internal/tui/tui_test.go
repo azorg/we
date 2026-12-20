@@ -1047,6 +1047,37 @@ func TestStartupWelcomeBanner(t *testing.T) {
 	}
 }
 
+// TestWelcomeVersionHighlight checks that the startup version line keeps
+// the theme header color after the format changed to v<Version>+<GitHash>.
+func TestWelcomeVersionHighlight(t *testing.T) {
+	oldV, oldH, oldT := version.Version, version.GitHash, version.BuildTime
+	version.Version, version.GitHash, version.BuildTime = "9.8.7", "abc1234", "2026-12-19T00:00:00Z"
+	t.Cleanup(func() { version.Version, version.GitHash, version.BuildTime = oldV, oldH, oldT })
+	th, _ := LookupTheme("dark")
+	f, err := os.CreateTemp(t.TempDir(), "welcome-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := &session{
+		rawMode:    true,
+		colors:     true,
+		themeName:  "dark",
+		theme:      th,
+		transcript: startupWelcomeLines(false),
+		out:        f,
+	}
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Paint("  "+welcomeVersionLine(), th.Header, true)
+	if !strings.Contains(string(data), want) {
+		t.Errorf("welcome version line is not highlighted with theme header color %q; want %q", th.Header, want)
+	}
+}
+
 // EOF: "tui_test.go"
 
 func TestFooterCostFormatting(t *testing.T) {
