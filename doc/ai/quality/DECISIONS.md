@@ -1329,3 +1329,21 @@ Top-level legacy-поля `provider`/`model`/`base-url` удалены из сх
 `providers`/`default-model`. Решение: `ADR-0021`, `SPEC-B` §2.0a/2.1,
 `REQ-CFG-012/015`, `SPEC-D` §6; тесты `Test_LegacySingleProviderKeysRejected`,
 `TestDefaultModelSpecialSelectors`, `TestRecordLastModelPersistenceAndRoundTrip`.
+
+`D-98` ПРИНЯТО 2026-12-20 (указание Автора: иерархия «кто говорит»/вопрос —
+промежуточный вывод — ответ; фон выделения — на всю строку; промежуточные
+сообщения не должны быть контрастными). Иерархия контраста истории TUI:
+(1) ВОПРОС пользователя — достаточно контрастный; (2) ПРОМЕЖУТОЧНЫЙ ВЫВОД
+(thinking/tool/approval/statuses/queues) — более бледный и менее заметный,
+muted/low-contrast без ярких акцентов и контрастного фона, не конкурирует с
+вопросом/ответом; (3) ОТВЕТ модели — снова достаточно контрастный и
+отличимый от промежуточного (тело — обычный читаемый текст темы без
+принудительной жирности). Метки говорящего `You:` и `Assistant:` — единый
+яркий жирный цветной стиль категории «кто говорит» на фоне своей группы.
+При наличии фона у группы фон применяется безусловно ко всей строке целиком
+(включая пробелы после текста и ячейку полосы прокрутки). Реализация:
+`internal/tui/tui.go` (`speakerLabelText`, `fillMessageBackground`,
+`renderRawAt`), `internal/tui/theme.go`; нормативно `REQ-TUI-023`, `SPEC-T`
+§2.1.3/§5.10, `TRACE*.tsv`; тесты `TestSpeakerLabelsShareBrightStyle`,
+`TestMessageContrastHierarchy`, `TestMessageBackgroundFillsFullWidth`,
+tmux `UI-037`; bug `0031`.

@@ -621,6 +621,26 @@ func (s *session) messageGroupCodes(group string) (string, string) {
 	return "", ""
 }
 
+func boldSGR(code string) string {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return "1"
+	}
+	for _, p := range strings.Split(code, ";") {
+		if strings.TrimSpace(p) == "1" {
+			return code
+		}
+	}
+	return code + ";1"
+}
+
+// speakerLabelText returns the bright bold foreground shared by the You: and
+// Assistant: speaker labels (the same "who is speaking" category).
+func (s *session) speakerLabelText() string {
+	text, _ := s.userMessageCodes()
+	return boldSGR(text)
+}
+
 // fillMessageBackground extends an already ANSI-styled line with background
 // spaces up to width so the highlight reaches the end of the row.
 func (s *session) fillMessageBackground(line, bg string, width int) string {
@@ -3246,19 +3266,27 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		// Style transcript text before appending scrollbar escapes: the
 		// scrollbar SGR must not hide plain lines from the styling switch.
+		rowBG := ""
 		if line != "" && s.colors {
 			availWidth := cols
-			if showScroll {
-				availWidth = cols - 1
+			if _, bg := s.messageGroupCodes(group); bg != "" {
+				rowBG = bg
 			}
 			if strings.Contains(line, "\x1b[") {
-				if _, bg := s.messageGroupCodes(group); bg != "" {
-					line = s.fillMessageBackground(line, bg, availWidth)
+				if rowBG != "" {
+					line = s.fillMessageBackground(line, rowBG, availWidth)
 				}
 			} else {
 				trimmed := strings.TrimLeft(line, " ")
-				switch group {
-				case "user", "assistant", "intermediate":
+				label := strings.TrimSpace(line)
+				switch {
+				case label == "You:" || label == "Assistant:":
+					if _, bg := s.messageGroupCodes(group); bg != "" {
+						line = s.paintMessageLine(line, s.speakerLabelText(), bg, availWidth)
+					} else {
+						line = Paint(line, s.speakerLabelText(), true)
+					}
+				case group == "user" || group == "assistant" || group == "intermediate":
 					text, bg := s.messageGroupCodes(group)
 					line = s.paintMessageLine(line, text, bg, availWidth)
 				default:
@@ -3314,7 +3342,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if glyph == "┃" {
 				color = s.theme.Accent
 			}
-			line = markdown.Truncate(line, cols-1) + Paint(glyph, color, s.colors)
+			glyphCode := color
+			if rowBG != "" {
+				glyphCode = joinSGR(color, rowBG)
+			}
+			line = markdown.Truncate(line, cols-1) + Paint(glyph, glyphCode, s.colors)
 		} else if markdown.VisibleWidth(line) > cols {
 			line = markdown.Truncate(line, cols)
 		}

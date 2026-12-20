@@ -2700,3 +2700,19 @@
   ИСПРАВЛЕН); проверки: `go test ./internal/cmd`,
   `scripts/cli-pty-test.py`, `UI-038` PASS; коммит в `develop`, без push
   (`D-07`).
+
+## Сессия 2026-12-20: дефект 0031 — регресс стиля Assistant после 0029 (ИСПРАВЛЕН)
+
+- `doc/ai/bugs/0031.assistant-style-regression.md` (P1, ИСПРАВЛЕН):
+  регресс после 0029 — весь ответ стал жирным/ярким; стиль меток
+  говорящего `You:`/`Assistant:` отделён от обычного тела ответа; фон
+  группы применяется безусловно ко всей строке целиком (включая
+  хвостовые пробелы и полосу прокрутки). Иерархия контраста: ВОПРОС →
+  бледный ПРОМЕЖУТОЧНЫЙ ВЫВОД → контрастный ОТВЕТ.
+- Нормативно: `D-98`, `REQ-TUI-023`, `SPEC-T` §2.1.3/§5.10, `TRACE*.tsv`,
+  руководства RU/EN, `TUI-CHECKS.tsv` (`UI-037`), `SKILL.md`,
+  протокол `0001`; тесты `TestSpeakerLabelsShareBrightStyle`,
+  `TestMessageContrastHierarchy`, `TestMessageBackgroundFillsFullWidth`,
+  tmux `UI-037`; артефакты `build/bugs/0031/`.
+- Проверки: `go test ./internal/tui -count=1` PASS; `make tui-tmux-check`
+  PASS (37/37); `make check` PASS.

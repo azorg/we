@@ -1357,3 +1357,22 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Регрессы: `TestConfigureSlogSinkSuppressesTerminalLibraryLogs`, tmux
   `UI-038`; `REQ-TUI-011`, `SPEC-T` §2.2, `TRACE*.tsv`, `TUI-CHECKS.tsv`,
   `SKILL.md` (UI-001..038), протокол `0001`.
+
+## Сессия 2026-12-20: дефект 0031 — регресс стиля Assistant после 0029 (ИСПРАВЛЕН)
+
+- `doc/ai/bugs/0031.assistant-style-regression.md` (P1, ИСПРАВЛЕН):
+  после 0029 весь ответ стал жирным `38;5;231;1` на фоне `48;5;237`;
+  `Assistant:` не отличался от тела.
+- Метки говорящего `You:`/`Assistant:` — общий яркий жирный стиль
+  (`speakerLabelText`, цвет `UserMessageText`/`Prompt`) на фоне своей
+  группы; тело ответа — обычный `assistantMessageText/Bg` без bold.
+- `D-98`/`REQ-TUI-023`: иерархия ВОПРОС (контрастно) → ПРОМЕЖУТОЧНЫЙ
+  ВЫВОД (бледно, muted, не контрастно) → ОТВЕТ (контрастно и отличимо);
+  фон группы безусловно на всю строку целиком (пробелы + ячейка полосы
+  прокрутки).
+- Регрессы: `TestSpeakerLabelsShareBrightStyle`,
+  `TestMessageContrastHierarchy`, `TestMessageBackgroundFillsFullWidth`,
+  tmux `UI-037`; протокол `0001` (37/37 PASS); `SPEC-T`, `TRACE*.tsv`,
+  `TUI-CHECKS.tsv`, `SKILL.md`, руководства RU/EN; артефакты
+  `build/bugs/0031/`.
+- `make check` PASS; коммит в `develop`, без push (`D-07`).

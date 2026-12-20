@@ -1491,21 +1491,31 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             you_line = find_line("You:")
             check("38;5;45" in you_line and "48;5;236" in you_line and "\x1b[1m" in you_line,
                   f"UI-037 You label is not bright cyan on background: {you_line!r}")
-            check(re.search(r"You: +\x1b\[0m", you_line) is not None,
-                  f"UI-037 You label background does not extend past label: {you_line!r}")
+            check(re.search(r"You: +\x1b\[0m", you_line) is not None and you_line.rstrip().endswith("┃"),
+                  f"UI-037 You label background does not cover the full row: {you_line!r}")
+            you_tail = you_line.split("You:", 1)[1]
+            check("48;5;236" in you_tail and "┃" in you_tail,
+                  f"UI-037 You scrollbar cell lost row background: {you_line!r}")
+            intermediate_line = find_line("Intermediate:")
+            check("38;5;244" in intermediate_line and "\x1b[1m" not in intermediate_line and "48;5;" not in intermediate_line,
+                  f"UI-037 Intermediate line is not muted/low-contrast: {intermediate_line!r}")
             assistant_line = find_line("Assistant:")
-            check("38;5;231" in assistant_line and "48;5;237" in assistant_line and "\x1b[1m" in assistant_line,
-                  f"UI-037 Assistant label is not bright bold highlighted: {assistant_line!r}")
+            check("38;5;45" in assistant_line and "48;5;235" in assistant_line and "\x1b[1m" in assistant_line,
+                  f"UI-037 Assistant label does not match bright speaker style: {assistant_line!r}")
             check(re.search(r"Assistant: +\x1b\[0m", assistant_line) is not None,
                   f"UI-037 Assistant label background does not extend past label: {assistant_line!r}")
+            assistant_tail = assistant_line.split("Assistant:", 1)[1]
+            check("48;5;235" in assistant_tail and "┃" in assistant_tail,
+                  f"UI-037 Assistant scrollbar cell lost row background: {assistant_line!r}")
             answer_line = find_line("FINAL-AFTER-TOOLS")
-            check("38;5;231" in answer_line and "48;5;237" in answer_line and "\x1b[1m" in answer_line,
-                  f"UI-037 answer text is not bright bold highlighted: {answer_line!r}")
-            check(re.search(r"FINAL-AFTER-TOOLS\x1b\[0m\x1b\[48;5;237m {10,}", answer_line) is not None,
-                  f"UI-037 answer background does not cover trailing spaces: {answer_line!r}")
+            check("38;5;252" in answer_line and "48;5;235" in answer_line and "\x1b[1m" not in answer_line,
+                  f"UI-037 answer text must be normal contrast, not bold: {answer_line!r}")
+            answer_tail = answer_line.split("FINAL-AFTER-TOOLS", 1)[1]
+            check(" " * 10 in answer_tail and "┃" in answer_tail and re.search(r"\x1b\[(?:0|49)m", answer_tail) is None,
+                  f"UI-037 answer background does not cover trailing spaces to the row end: {answer_line!r}")
             check(all(visible_len(l) <= 80 for l in plain), "UI-037 row wider than 80")
             save_artifact("UI-037", "westyle")
-            return "You/Assistant labels bright bold on bg; answer background fills row to end"
+            return "speaker labels bright; intermediate muted; answer normal; background covers full row"
         finally:
             mock.close()
             if tmux.has_session("westyle"):

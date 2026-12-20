@@ -644,10 +644,15 @@ three groups separated by blank lines — your question (`You:` + `> `),
 intermediate output between question and answer (thinking, tools, approval,
 statuses, errors, queues) and the final assistant answer (`Assistant:` +
 markdown). The theme sets tone and background for question and answer
-(`userMessageText`/`userMessageBg`, `assistantMessageText`/`assistantMessageBg`);
-background highlights span the full row to the right edge (including spaces
-after the text), and the speaker labels `You:` and `Assistant:` are bright,
-bold and highlighted on their group background;
+(`userMessageText`/`userMessageBg`, `assistantMessageText`/`assistantMessageBg`).
+Contrast hierarchy: the user question is clearly contrasting; intermediate
+output (thinking, tools, approvals, statuses, queues) is muted and less
+prominent, never contrasting; the final model answer is clearly contrasting
+and distinguishable from intermediate output (normal readable theme text, no
+forced bold). The speaker labels `You:` and `Assistant:` share one bright
+bold colored style for the "who is speaking" category on their group
+background. When a group has a background, it covers the entire row —
+including trailing spaces and the scrollbar cell;
 intermediate output is muted with a lower-contrast theme color
 (`intermediateText`/`intermediateBg`, fallback `muted`). Markers stay
 readable without color; plain/`NO_COLOR` remains readable. The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep

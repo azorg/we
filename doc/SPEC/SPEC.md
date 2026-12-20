@@ -467,23 +467,34 @@ pi/opencode/codewhale.
   `thinking:`-блок, tool/bash-компоненты, approval/denied, статусы/ошибки,
   очереди), (3) итоговый ответ ассистента (`Assistant:` + markdown).
   Тон/фон запроса и ответа MUST задаваться темой (`userMessageText/Bg`,
-  `assistantMessageText/Bg`; fallback `prompt`/`text`), а промежуточный
-  вывод MUST быть приглушён менее контрастной раскраской темы
-  (`intermediateText/Bg`; fallback `muted`), не теряя смысловые маркеры;
-  смысл не зависит только от цвета, `NO_COLOR`/plain сохраняют читаемость
-  и границы; промежуточный вывод MUST предшествовать итоговому ответу
-  (`Assistant:`): tool-компоненты/служебные блоки сбрасываются в
+  `assistantMessageText/Bg`; fallback `prompt`/`text`); при наличии фона у
+  группы фон MUST применяться безусловно ко всей строке целиком — включая
+  пробелы после текста, пустые участки до правого края терминала и ячейку
+  полосы прокрутки, — а не только под символами. Метки говорящего `You:` и
+  `Assistant:` MUST быть яркими (жирными) и цветными на фоне своей группы
+  (единый стиль категории «кто говорит»); текст сообщения пользователя
+  MUST быть достаточно контрастным. Промежуточный вывод (`Intermediate:`:
+  thinking/reasoning, tool/bash-компоненты, approval/denied, статусы/ошибки,
+  очереди) MUST быть более бледным и менее заметным, чем вопрос и ответ:
+  приглушённая низкоконтрастная раскраска темы (`intermediateText/Bg`;
+  fallback `muted`), без ярких акцентов и контрастного фона; промежуточные
+  сообщения MUST NOT быть контрастными и не должны конкурировать с
+  вопросом/ответом, сохраняя смысловые маркеры. Итоговый ответ модели
+  (`Assistant:` + markdown) MUST быть достаточно контрастным и отличимым от
+  промежуточного вывода; тело ответа — обычный читаемый текст темы (без
+  принудительной жирности). Принцип иерархии:
+  ВОПРОС (контрастно) → ПРОМЕЖУТОЧНЫЙ ВЫВОД (бледно) → ОТВЕТ (контрастно
+  и отличимо). Смысл не зависит только от цвета, `NO_COLOR`/plain сохраняют
+  читаемость и границы; промежуточный вывод MUST предшествовать итоговому
+  ответу (`Assistant:`): tool-компоненты/служебные блоки сбрасываются в
   `Intermediate:` до фиксации ответа (в т.ч. при завершении executor).
-  Фон групп MUST заполнять строку до правого края (включая пробелы после
-  текста), а метки `You:` и `Assistant:` MUST быть яркими (жирными) и
-  подсвеченными на фоне своей группы; проверка — golden/PTY/tmux,
-  `TestChatThreeGroupsWithBlankSeparators`,
+  Проверка — golden/PTY/tmux, `TestChatThreeGroupsWithBlankSeparators`,
   `TestChatGroupsUseThemeMessageStyles`,
   `TestToolEntriesPrecedeAssistantAnswer`,
   `TestFinishExecDrainsQueuedEventsInOrder`,
-  `TestAssistantThemeBrightHighlighted`,
+  `TestSpeakerLabelsShareBrightStyle`, `TestMessageContrastHierarchy`,
   `TestMessageBackgroundFillsFullWidth`, `UI-035`, `UI-037`,
-  `research/0006`, `D-66`.
+  `research/0006`, `D-66`, `D-98`.
 - `REQ-TUI-024 (MUST)` **Символ `@` в чате — паритет с pi/opencode.**
   В чате TUI символ `@` MUST работать так же, как в pi 1.10.0 и opencode:
   на границе токена (в начале строки или после пробела/разделителя/
