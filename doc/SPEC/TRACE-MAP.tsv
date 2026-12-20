@@ -82,6 +82,7 @@ REQ-PROC-002	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-PROC-003	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-PROC-004	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-PROC-005	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-PROC-006	PASS	`SPEC-P-glossary.md` (RU/EN, синонимы, жаргонизмы чата, машинный блок), `scripts/check-glossary.py --self-test`/`make glossary-check` в `make check`, протокол `doc/ai/qa/glossary.md`; `D-67`, `AC-DOC-03`	-
 REQ-PROC-010	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-PROC-020	PASS	`doc/ai/qa/ai-rnd-return.md` + отчёт в `ai-rnd/pilot/` (уроки этапа: guard, audit digests, docs-i18n, pilot script, release gates); `D-06`	-
 REQ-QA-010	PASS	`TRACE-MAP.tsv`→`TRACE.tsv` (`make trace-check` в check), `arch-check`/`code-docrefs`/`sast-gate`/`docs-i18n-check`/`parity`/`trace-check` в check, протоколы `doc/ai/qa/*`, `make test-race` PASS; остаточные PARTIAL/OPEN отражены в TRACE	-
@@ -167,7 +168,7 @@ REQ-TUI-024	PASS	`internal/tui/layout.go` autocomplete `@` на границе �
 REQ-UX-001	PASS	`doc/ai/qa/ux-acceptance.md`: установка копированием, пустой HOME, wizard cloud+local, RU/EN, доступность/ошибки, переносимые данные; `pkg/i18n` каталоги + `/lang`; финальное утверждение Автора	-
 REQ-ZERO-001	PASS	`doc/ai/qa/zero-config.md`: копирование бинаря в PATH, пустой HOME, `--version/--help`, `we -p` с mock env, TUI старт/wizard cancel/quit; E2E-001	-
 REQ-ZERO-002	PASS	`--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, `config init/migrate/validate/reset/edit`, атомарность/yconf	-
-REQ-DOC-031	PLANNED	глоссарий RU/EN и запрет жаргонизмов (`SPEC-P-glossary.md`), `scripts/check-glossary.py`; интеграция `make glossary-check`/`REQ-DOC-031` в SPEC.md — в работе Автора (2026-12-20)	-
+REQ-DOC-031	PASS	глоссарий RU/EN и запрет жаргонизмов (`SPEC-P-glossary.md`), `scripts/check-glossary.py --self-test` + `make glossary-check` (в `make check`), документация очищена; протокол `doc/ai/qa/glossary.md`, `D-67`, `AC-DOC-03` (2026-12-20)	-
 REQ-CFG-013	PLANNED	план 0061/ADR-0014: схема и управление тарифами/энергией из CLI/TUI/wizard; `TestModelPricingAndEnergyConfig`, round-trip, `AC-CFG-06`	-
 REQ-CFG-014	PLANNED	план 0061/ADR-0014: `we models energy|calibrate`, TUI `/energy`, needle-benchmark, mock-тесты, `AC-CFG-06`	-
 REQ-LLM-014	PLANNED	план 0061/ADR-0014: J/token приоритет, W×duration fallback, energy_kwh/cost_known/футер, `TestCostAccounting*`, `AC-CFG-06`	-

@@ -54,7 +54,7 @@ REQ-DOC-005	PASS	docs-i18n-check (структура/ключи/ссылки/sel
 REQ-DOC-010	PASS	полное двуязычное руководство автора расширений `doc/manual/extensions.{ru,en}.md` (манифест, permissions, Lua/Go/Python/prompt/skill/MCP API, упаковка/подпись, рецепты, диагностика), подключено к `docs-i18n-check` и пилоту	-
 REQ-DOC-020	PASS	реестр происхождения `doc/ai/quality/PROVENANCE.md`: аналоги/версии/ревизии/лицензии/заимствование, внешние модули с проверенными лицензиями, правила обновления; согласован с `SPEC-U`/`pkg/EXTERNAL.md`	-
 REQ-DOC-030	PASS	`FEATURES.md`/`FEATURES.pdf` с `FEATURES-SHA256`, проверка `check-scaffold.sh`	-
-REQ-DOC-031	PLANNED	глоссарий RU/EN и запрет жаргонизмов (`SPEC-P-glossary.md`), `scripts/check-glossary.py`; интеграция `make glossary-check`/`REQ-DOC-031` в SPEC.md — в работе Автора (2026-12-20)	-
+REQ-DOC-031	PASS	глоссарий RU/EN и запрет жаргонизмов (`SPEC-P-glossary.md`), `scripts/check-glossary.py --self-test` + `make glossary-check` (в `make check`), документация очищена; протокол `doc/ai/qa/glossary.md`, `D-67`, `AC-DOC-03` (2026-12-20)	-
 REQ-E-001	PASS	`doc/ai/qa/nfr.md`: `--version` median 3.97мс/p95 5.22мс, `--help` 4.08мс (≤150мс), TUI старт 28.3мс (≤500мс)	-
 REQ-E-002	PASS	`doc/ai/qa/nfr.md`: бинарь 12 546 208 байт (~12.0 МиБ ≤20МБ), TUI VmRSS ~17.5МБ (≤100МБ)	-
 REQ-E-003	PASS	стриминг/ввод/очереди под нагрузкой: UI-015/UI-018, bounded output buffer bash, streaming deltas/redaction; PTY/tmux проверки	-
@@ -87,6 +87,7 @@ REQ-PROC-002	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-PROC-003	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-PROC-004	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-PROC-005	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-PROC-006	PASS	`SPEC-P-glossary.md` (RU/EN, синонимы, жаргонизмы чата, машинный блок), `scripts/check-glossary.py --self-test`/`make glossary-check` в `make check`, протокол `doc/ai/qa/glossary.md`; `D-67`, `AC-DOC-03`	-
 REQ-PROC-010	PROC	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-PROC-020	PASS	`doc/ai/qa/ai-rnd-return.md` + отчёт в `ai-rnd/pilot/` (уроки этапа: guard, audit digests, docs-i18n, pilot script, release gates); `D-06`	-
 REQ-QA-010	PASS	`TRACE-MAP.tsv`→`TRACE.tsv` (`make trace-check` в check), `arch-check`/`code-docrefs`/`sast-gate`/`docs-i18n-check`/`parity`/`trace-check` в check, протоколы `doc/ai/qa/*`, `make test-race` PASS; остаточные PARTIAL/OPEN отражены в TRACE	-

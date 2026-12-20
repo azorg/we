@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check parity debt-check trace-check arch-check code-docrefs sast-gate go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs sast-gate go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -59,6 +59,9 @@ commands-check: ## TUI command registry vs SPEC-V/manual/man/help golden
 
 docs-i18n-check: ## RU/EN docs pairs, structure, fences/tables/keys/links
 	@bash scripts/check-docs-i18n.sh --root .
+
+glossary-check: ## RU/EN glossary: forbidden jargon gate + negative self-test
+	@$(PY) scripts/check-glossary.py --root . --self-test
 
 debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd tool)
 	@if [ -f "$(AI_RND)/tools/debt_check.py" ]; then \

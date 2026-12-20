@@ -555,3 +555,24 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `doc/ai/plans/0061.plan-model-cost-energy.md` (реализация до старта).
 - Тег `v0.0.1` снят Автором; merge `develop`→`main` (`fac8fcd`)
   остаётся локально, push не выполнялся (`D-07`).
+
+## Сессия 2026-12-20: глоссарий RU/EN и запрет жаргонизмов
+
+- По требованию Автора оформлен `doc/SPEC/SPEC-P-glossary.md`: пары
+  терминов RU/EN, определения, допустимые синонимы, жаргонизмы чата
+  (запрещены в документации), машинный блок; ключевые термины —
+  «исполняемый файл», «файл конфигурации», «конфигурация», «управление
+  конфигурацией», «опция», «флаг», «значение по умолчанию».
+- Добавлен гейт `scripts/check-glossary.py`/`make glossary-check`
+  (скан документации вне кода/команд + негативный `--self-test`), включён
+  в `make check`; SPEC: `REQ-DOC-031`, `REQ-PROC-006`, `AC-DOC-03`,
+  правила `SPEC-N/G/L/H`, `TRACE-MAP.tsv`/`TRACE.tsv` обновлены.
+- Документация RU/EN очищена от жаргонизмов (`README`, `FEATURES`,
+  `IDEA`, `AGENTS`, `PLAN`, `SPEC-*`, manual/man/release);
+  `IDEA.pdf`/`FEATURES.pdf` соответствуют источникам; план 0062,
+  протокол `doc/ai/qa/glossary.md`, решение `D-67`.
+- Урок передан в `ai-rnd`: шаблон `SPEC-P-glossary.md`, скрипт
+  `check-glossary.py`, цель Makefile, `P-19`/`Э1a`/`REQ-SELF-025`,
+  плейбук C (C3a), чек-листы, FAQ §10.15, отчёт пилота.
+- Проверки: `make glossary-check` PASS (self-test ok, docs=44, rules=9),
+  `make check` PASS (tmux 23/23, trace 173 rows), `make trace-check` PASS.

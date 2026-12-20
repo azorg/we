@@ -23,8 +23,8 @@ import sys
 import tempfile
 
 BLOCK_RE = re.compile(
-    r"<!--\s*glossary:jargon\s*-->(.*?)<!--\s*/glossary:jargon\s*-->",
-    re.S)
+    r"^<!--\s*glossary:jargon\s*-->\s*$(.*?)^<!--\s*/glossary:jargon\s*-->\s*$",
+    re.S | re.M)
 
 DOC_FILES = (
     "README.md", "README.en.md", "FEATURES.md", "IDEA.md", "AGENTS.md",
@@ -232,9 +232,19 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--root", default=None)
     ap.add_argument("--glossary", default=None)
+    ap.add_argument("--validate", default=None,
+                    help="validate glossary machine block and exit")
     ap.add_argument("--self-test", action="store_true")
     args = ap.parse_args(argv)
 
+    if args.validate:
+        try:
+            rules = load_rules(args.validate)
+        except (OSError, ValueError) as exc:
+            print(f"glossary-check: {exc}", file=sys.stderr)
+            return 2
+        print(f"glossary-check: block ok (rules={len(rules)})")
+        return 0
     if args.self_test:
         rc = self_test()
         if rc or args.root is None:

@@ -1618,3 +1618,30 @@
   `make check` PASS (tmux 23/23, PTY, links/scaffold/man/confdocs/commands/
   docs-i18n/parity/debt/trace/arch/code-docrefs/sast/idea-check); PDF
   `IDEA.pdf`/`FEATURES.pdf` пересобраны после правок Автора.
+
+## 2026-12-20 — глоссарий RU/EN и запрет жаргонизмов (AI-ассистент)
+
+- Требование Автора: слова «бинарник» и «конфиг» уместны в чате, но не в
+  документации; верные термины — «исполняемый файл», «файл конфигурации»;
+  управление конфигурацией — изменение файлов конфигурации или поведения
+  через опции; глоссарий — обязательный этап проектирования с контролем
+  качества.
+- `doc/SPEC/SPEC-P-glossary.md`: RU/EN-пары, определения, синонимы,
+  жаргонизмы чата (запрещены в документации), машинный блок; добавлены
+  термины «конфигурация», «управление конфигурацией», «опция», «флаг»,
+  «значение по умолчанию», «исходный код», «сборка», «мастер», «жёстко
+  заданный». `D-67`, `REQ-DOC-031`, `REQ-PROC-006`, `AC-DOC-03`;
+  обновлены `SPEC.md`/`SPEC-N/G/L/H/Q`, `TRACE-MAP.tsv`/`TRACE.tsv`.
+- Гейт `scripts/check-glossary.py` + `make glossary-check` (в `make check`):
+  скан документации вне кода/команд, `--self-test` (жаргонизм в тексте —
+  FAIL, в коде — PASS), `--validate` машинного блока; документация RU/EN
+  очищена (README/FEATURES/IDEA/AGENTS/PLAN/SPEC/manual/man/release);
+  `IDEA.pdf`/`FEATURES.pdf` актуальны; план 0062, протокол
+  `doc/ai/qa/glossary.md`.
+- Урок возвращён в `ai-rnd`: шаблоны `SPEC-P-glossary.md`/`GLOSSARY.md`,
+  `templates/scripts/check-glossary.py`, `glossary-check` в шаблоне
+  Makefile, `P-19`/`Э1а`/`REQ-SELF-025`, `C-greenfield` C3a, чек-листы,
+  FAQ §10.15, `pilot/2026-12-20-we-glossary-lesson.md`.
+- Проверки: `make glossary-check` PASS (self-test ok, docs=44, rules=9),
+  `make check` PASS (tmux 23/23, PTY, docs-i18n, trace 173 rows), `make
+  trace-check` PASS. Коммит в `develop`, без push (`D-07`).

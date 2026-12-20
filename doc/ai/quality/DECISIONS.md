@@ -911,9 +911,8 @@ Managed policy реализована как внешний `/etc/we/policy.yaml
 исходники, дефолт, билд, визард, хардкод, config/binary), нормативные
 замены — в SPEC-P; контроль — `scripts/check-glossary.py`/`make
 glossary-check` (скан документации и self-test; входит в `make check`).
-Правки Автора в `SPEC-P-glossary.md`/`scripts/check-glossary.py`
-включены в дерево как есть; интеграция гейта/`REQ-DOC-031` в SPEC.md —
-в работе Автора.
+Гейт и `REQ-DOC-031`/`AC-DOC-03` интегрированы в SPEC/Makefile
+2026-12-20; доказательства — `doc/ai/qa/glossary.md`.
 
 `D-68` ПРЕДЛОЖЕНО 2026-12-20 (ожидает утверждения Автора; research 0007,
 ADR-0014). Тарифы облачных моделей и энергия локальных моделей:
