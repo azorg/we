@@ -91,37 +91,37 @@ REQ-ROLE-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-ROLE-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-ROLE-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-ROLE-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-001	PARTIAL	fail-closed permissions/trust/redaction/0600/secret scan в make check (sast-gate); нет receipts/managed policy и полного secret-scan контента	-
+REQ-SEC-002	PASS	pkg/EXTERNAL.md + check-external, .we-pack SHA-256/Ed25519/review-hash/install --yes без исполнения; тесты TestPack*	-
+REQ-SEC-003	PASS	default chat, approvals once/session/project/global/deny + dir-subtree, единый CLI/TUI сервис, --full-access/--yolo/--auto с предупреждением; тесты perm/core/AC-SEC-02	-
+REQ-SEC-004	PASS	guard/workspace/protected paths/sandbox/permissions, project overlay только сужает, агент не расширяет права; тесты guard/perm/trust	-
 REQ-SEC-010	PARTIAL	permissions в манифесте deny-by-default, валидация wildcard; нет принудительного capability fs/net/exec/secrets/model/tools/limits в рантаймах и аудита	-
-REQ-SEC-020	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-021	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-022	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-023	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-020	PASS	auth.yaml 0600/env/redaction, print-* только явно, секреты не в конфиге/логах/argv; тесты Test_Auth*, Test_ResolveAPIKeyPrecedence, TestDefaultMasking*	-
+REQ-SEC-021	PARTIAL	project trust store/CLI/TUI, resource gating и narrowing overlay; нет поля defaultProjectTrust (ask)	-
+REQ-SEC-022	PASS	permissions/approvals/guard/workspace boundary, shell-ошибки без секретов; тесты perm/core/guard	-
+REQ-SEC-023	PASS	manifest/wildcard validation, Lua sandbox, Go/Python bwrap, MCP trust+rug-pull hash, pack review-hash/Ed25519; тесты pkg/ext, mcp, cmd	-
 REQ-SEC-024	PASS	HTTP-клиент по умолчанию: proxy/NO_PROXY через DefaultTransport, TLS по умолчанию, редиректы ≤10 и запрет cross-host, таймаут 90s, секреты не логируются; `--offline`/`WE_OFFLINE` блокирует не-loopback сеть в LLM-транспорте, MCP HTTP и doctor probe; тесты `TestDefaultHTTPClient*`, `Test_Main_OfflineAndVerboseFlags`	-
-REQ-SEC-025	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-026	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-027	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-030	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-031	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-032	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-033	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-034	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-035	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-036	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-037	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-038	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-039	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-040	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-041	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-042	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-043	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-044	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-045	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-046	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-047	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-025	PASS	телеметрия/аналитика отсутствуют, скрытых сетевых вызовов нет (только явные provider/MCP/update fail-closed); sast-gate	-
+REQ-SEC-026	PARTIAL	хэш/подпись .we-pack, pkg/EXTERNAL.md, sast-gate секрет-скан; нет подписанного канала обновлений we	-
+REQ-SEC-027	PARTIAL	permission-режимы+guard+bwrap для bash/расширений; Seatbelt/Windows sandbox — после 0.0.1 (OPEN-01)	-
+REQ-SEC-030	PASS	канонический workspace, symlink/escape deny, защищённые/секретные пути hard-deny; тесты Test_GuardSymlinkAndProtectedPaths	-
+REQ-SEC-031	PASS	su/sudo/doas/pkexec/runas/gosu/setpriv/mount/umount и обёртки/группировки/shell -c/eval; тесты Test_GuardBash*	-
+REQ-SEC-032	PASS	полный разбор invocation (wrappers/пайпы/редиректы/подстановки/обфускация hex/base64/xxd/metadata/sockets), rm/dd/mkfs/git/packages; тесты Test_GuardBash*	-
+REQ-SEC-033	PARTIAL	санитизированное env, network/privileged socket/SSH-agent deny, timeout/WaitDelay/output limit; нет kill process group и полного набора конфигурируемых лимитов	-
+REQ-SEC-034	PARTIAL	порядок mode/guard/rules/approval, fail-closed неизвестный инструмент; нет managed policy/hooks tool_call_before/receipts	-
+REQ-SEC-035	PARTIAL	secret paths deny, redaction исходящих данных, --preview-request/`/preview-request`; нет полного content-secret-скана в tool read	-
+REQ-SEC-036	PARTIAL	trust/protected config, sanitize ANSI/control в markdown/TUI; нет полной фильтрации скрытых Unicode/bidi и показа источника каждого действия	-
+REQ-SEC-037	PARTIAL	pkg/EXTERNAL, pack signature/review-token, install no-exec, protected config; нет trust handoff/Git safe-flags проверки	-
+REQ-SEC-038	PARTIAL	max-steps/max-tokens, bash timeout/output, subagent max-depth/duration; нет полного набора конфигурируемых лимитов стоимости/wall-clock/процессов/памяти	-
+REQ-SEC-039	PLANNED	журнал квитанций/аудита вне workspace и просмотр/экспорт не реализованы (требуется ADR/решение по формату)	-
+REQ-SEC-040	PARTIAL	Linux bwrap strict shell/расширения, private /tmp/proc, ro-root, network по permissions, sandbox.kind в doctor; нет fail-closed managed policy и Seatbelt/Windows	-
+REQ-SEC-041	PARTIAL	guard защищает .we/.git/AGENTS/CI/hooks/config от записи; нет полного trust handoff/Git safe-flags для недоверенных потребителей	-
+REQ-SEC-042	PARTIAL	субагенты наследуют mode/permissions/redaction/limits, max-depth/max-duration/logs; нет аудита-квитанций и видимости в сессии	-
+REQ-SEC-043	PARTIAL	permissions.yaml 0600/0700, CLI/TUI единый сервис, project только deny/ask, once/session не persist; нет managed policy	-
+REQ-SEC-044	PASS	redaction default-on на границе LLM (system/history/user/tool args/results/descriptions) + streaming; тесты TestRun_Redaction*, TestDefaultMasking*	-
+REQ-SEC-045	PASS	vault только в памяти, стабильные неповторяемые токены, сессии/логи/preview без сырых значений; тесты redaction/core	-
+REQ-SEC-046	PASS	redaction.tags/entities/allowlist, CLI/TUI preview (`we redaction preview`, `/redaction preview`, `/preview-request`); тесты config/redaction/cmd/tui	-
+REQ-SEC-047	PARTIAL	маскирование tool args/results и streaming split-token, JSON-safe; нет аудита отключения/перенастройки	-
 REQ-SES-001	PASS	JSONL `~/.we/sessions`, continue/resume/session-id/fork/name/import/export/compact/stats, HTML/JSONL export; секреты маскируются	-
 REQ-SES-002	PARTIAL	локальный compaction + архив; `compaction.*` config (enabled/reserve-tokens/keep-recent-tokens/branch-summary), token-budget keep, LLM-summary через `Summarizer` с откатом, авто-порог в TUI, `/tree [filter]` picker с форком от префикса, `/fork <index>` (`FileStore.ForkPrefix`); осталось: метки/время/фильтры labeledOnly/cycle, branch summary на форке	-
 REQ-SKILL-001	PASS	`SKILL.md`/frontmatter validation (`ext.ValidateSkill`, `we ext lint`), discovery, `/skill:<name>`, `enable-skill-commands` (`config`/env/`we config set|get|unset`), invalid skills skipped with warning, prompt templates `$ARGUMENTS/$N`, `/reload`, guide RU/EN; tests `TestValidateSkill`, `TestSkillValidationAndEnableSkillCommands`, `Test_Main_SkillLintAndEnableCommandsConfig`	-

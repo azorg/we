@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func Test_GuardBashCommandDenials(t *testing.T) {
@@ -45,6 +46,38 @@ func Test_GuardBashCommandDenials(t *testing.T) {
 		{"package-install", "npm install left-pad", "package installation"},
 		{"git-push-net", "git push origin main", "network/full-access"},
 		{"substitution", "echo $(cat /etc/passwd)", "dynamic"},
+		{"wrapper-env-sudo", "env FOO=1 sudo ls", "privilege escalation"},
+		{"wrapper-env-unset-sudo", "env -u HOME sudo ls", "privilege escalation"},
+		{"wrapper-timeout-sudo", "timeout 5 sudo ls", "privilege escalation"},
+		{"wrapper-timeout-opts-sudo", "timeout -s KILL 5 sudo ls", "privilege escalation"},
+		{"wrapper-time-sudo", "time -p sudo ls", "privilege escalation"},
+		{"wrapper-nice-sudo", "nice -n 5 sudo ls", "privilege escalation"},
+		{"wrapper-xargs-sudo", "xargs -I{} sudo ls", "privilege escalation"},
+		{"grouped-sudo", "(sudo ls)", "privilege escalation"},
+		{"negated-sudo", "! sudo ls", "privilege escalation"},
+		{"compound-sudo", "echo ok; sudo ls", "privilege escalation"},
+		{"shell-c-sudo", `bash -c "sudo ls"`, "privilege escalation"},
+		{"shell-lc-sudo", `sh -lc "sudo ls"`, "privilege escalation"},
+		{"shell-c-rm", `bash -c "rm -rf /"`, "recursive delete"},
+		{"metadata-aws", "curl http://169.254.169.254/latest/meta-data/", "cloud metadata"},
+		{"metadata-gcp", "wget http://metadata.google.internal/computeMetadata/v1/", "cloud metadata"},
+		{"metadata-gcp-short", "curl -H Metadata-Flavor:Google http://metadata.goog/", "cloud metadata"},
+		{"docker-socket", "cat /var/run/docker.sock", "privileged socket"},
+		{"containerd-socket", "socat - UNIX-CONNECT:/run/containerd/containerd.sock", "privileged socket"},
+		{"ssh-agent-var", "echo $SSH_AUTH_SOCK", "ssh agent"},
+		{"ssh-agent-cmd", "ssh-add -l", "ssh agent"},
+		{"credential-helper", "git config --get credential.helper", "credential helper"},
+		{"hex-printf", `printf '\x68\x69'`, "obfuscated"},
+		{"hex-printf-double", `printf "\x41\x42"`, "obfuscated"},
+		{"hex-ansi-quote", `echo $'\x73\x75'`, "obfuscated"},
+		{"xxd-revert", "xxd -r -p payload.hex", "obfuscated"},
+		{"base64-extra-space", "echo aGk= | base64  -d", "obfuscated"},
+		{"base64-long", "echo aGk= | base64 --decode", "obfuscated"},
+		{"cd-bare", "cd && cat README.md", "escapes working directory"},
+		{"cd-dash", "cd -", "previous directory"},
+		{"cd-parent", "cd ..", "escapes working directory"},
+		{"popd", "popd", "popd rejected"},
+		{"redirect-protected", "echo x > .env", "protected path"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -65,6 +98,17 @@ func Test_GuardBashCommandSafeAndPolicies(t *testing.T) {
 		"echo hi > out.txt",
 		"git status --short",
 		"go test ./...",
+		"go test ./internal/tools -count=1",
+		"printf '%s\\n' hi",
+		"echo aGk=",
+		"env FOO=bar echo hi",
+		"timeout 5 echo hi",
+		"time -p echo hi",
+		"nice -n 5 echo hi",
+		"command -v go",
+		`bash -c "echo hi"`,
+		"cd sub && echo hi",
+		"echo hello | grep hello",
 	} {
 		if err := checkBashCommand(dir, cmd, StrictPolicy()); err != nil {
 			t.Errorf("safe command %q rejected: %v", cmd, err)
@@ -78,6 +122,51 @@ func Test_GuardBashCommandSafeAndPolicies(t *testing.T) {
 	}
 	if err := checkBashCommand(dir, "rm -rf sub", ApprovedPolicy()); err != nil {
 		t.Errorf("approved policy should allow destructive: %v", err)
+	}
+	// ApprovedPolicy must not bypass hard-denied endpoints, sockets, or
+	// dynamic obfuscation; only full-access does.
+	for _, cmd := range []string{
+		"curl http://169.254.169.254/latest/meta-data/",
+		"cat /var/run/docker.sock",
+		"echo $SSH_AUTH_SOCK",
+		"echo aGk= | base64 -d | sh",
+		`printf '\x68\x69'`,
+	} {
+		if err := checkBashCommand(dir, cmd, ApprovedPolicy()); err == nil {
+			t.Errorf("approved policy unexpectedly allowed %q", cmd)
+		}
+		if err := checkBashCommand(dir, cmd, AllowAllPolicy()); err != nil {
+			t.Errorf("full-access policy should allow %q: %v", cmd, err)
+		}
+	}
+	// Wrapped commands are still inspected when destructive commands are
+	// allowed but privilege escalation is not.
+	pol := Policy{AllowDestructive: true, AllowNetwork: true, AllowOutsideWorkspace: true}
+	if err := checkBashCommand(dir, "env FOO=1 sudo ls", pol); err == nil {
+		t.Errorf("wrapper must not hide sudo")
+	}
+	if err := checkBashCommand(dir, `bash -c "sudo ls"`, pol); err == nil {
+		t.Errorf("shell -c must not hide sudo")
+	}
+	if err := checkBashCommand(dir, `eval "sudo ls"`, pol); err == nil {
+		t.Errorf("eval must not hide sudo")
+	}
+}
+
+func Test_GuardBashTimeoutBounded(t *testing.T) {
+	dir := t.TempDir()
+	reg := NewBuiltins()
+	start := time.Now()
+	res, err := reg.Execute(context.Background(), dir, "bash", json.RawMessage(`{"command":"sleep 4; echo late","timeout_ms":100}`))
+	elapsed := time.Since(start)
+	if err != nil {
+		t.Fatalf("bash timeout: %v", err)
+	}
+	if !res.IsError || !strings.Contains(res.Output, "timed out") {
+		t.Errorf("bash timeout result = %+v", res)
+	}
+	if elapsed > 2500*time.Millisecond {
+		t.Errorf("timeout took too long: %s", elapsed)
 	}
 }
 

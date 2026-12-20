@@ -261,6 +261,9 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	defer cancel()
 	prog, args := sandboxedCommand(workDir, in.Command, pol)
 	cmd := exec.CommandContext(runCtx, prog, args...)
+	// Bound the wait for inherited stdout/stderr pipes after cancellation so
+	// background children cannot keep the tool call hanging past its timeout.
+	cmd.WaitDelay = 500 * time.Millisecond
 	if prog == "bash" {
 		cmd.Dir = workDir
 	}
@@ -270,8 +273,11 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	cmd.Stderr = &buf
 	err := cmd.Run()
 	output := truncateOutput(buf.String())
-	if runCtx.Err() == context.DeadlineExceeded {
+	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
 		return Result{Output: fmt.Sprintf("command timed out after %s\n%s", timeout, output), IsError: true}, nil
+	}
+	if runCtx.Err() != nil {
+		return Result{Output: fmt.Sprintf("command canceled\n%s", output), IsError: true}, nil
 	}
 	if err != nil {
 		code := -1

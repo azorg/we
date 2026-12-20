@@ -455,6 +455,308 @@ func baseCmd(token string) string {
 	return t
 }
 
+func isAssignmentToken(tok string) bool {
+	idx := strings.Index(tok, "=")
+	return idx > 0 && !strings.ContainsAny(tok[:idx], "/\\")
+}
+
+// shellCmdName strips shell grouping/negation punctuation around a command
+// token before reducing it to a command basename.
+func shellCmdName(tok string) string {
+	t := strings.TrimSpace(tok)
+	t = strings.TrimLeft(t, "({!")
+	t = strings.TrimRight(t, ")}")
+	return baseCmd(t)
+}
+
+var wrapperCommands = map[string]bool{
+	"time": true, "nohup": true, "command": true, "builtin": true,
+	"exec": true, "env": true, "nice": true, "timeout": true,
+	"setsid": true, "stdbuf": true, "ionice": true, "xargs": true,
+	"busybox": true, "sudo": true, "doas": true, "runas": true,
+	"gosu": true, "setpriv": true, "chroot": true, "nsenter": true,
+	"unshare": true,
+}
+
+var shellCommands = map[string]bool{
+	"bash": true, "sh": true, "zsh": true, "dash": true,
+	"ksh": true, "ash": true, "fish": true,
+}
+
+func obfuscatedShellError(construct string) error {
+	return fmt.Errorf("command rejected: dynamic/obfuscated shell construct %q requires explicit approval or full-access", construct)
+}
+
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+func hasHexEscape(s string) bool {
+	for i := 0; i+3 < len(s); i++ {
+		if s[i] == '\\' && (s[i+1] == 'x' || s[i+1] == 'X') &&
+			isHexDigit(s[i+2]) && isHexDigit(s[i+3]) {
+			return true
+		}
+	}
+	return false
+}
+
+func checkForbiddenShellTargets(command string) error {
+	lower := strings.ToLower(command)
+	targets := []struct {
+		pat   string
+		label string
+	}{
+		{"169.254.169.254", "cloud metadata endpoint"},
+		{"169.254.170.2", "cloud metadata endpoint"},
+		{"100.100.100.200", "cloud metadata endpoint"},
+		{"fd00:ec2::254", "cloud metadata endpoint"},
+		{"metadata.google.internal", "cloud metadata endpoint"},
+		{"metadata.goog", "cloud metadata endpoint"},
+		{"/var/run/docker.sock", "privileged socket"},
+		{"/run/docker.sock", "privileged socket"},
+		{"/var/run/podman/podman.sock", "privileged socket"},
+		{"/run/podman/podman.sock", "privileged socket"},
+		{"/var/run/containerd/containerd.sock", "privileged socket"},
+		{"/run/containerd/containerd.sock", "privileged socket"},
+		{"ssh_auth_sock", "ssh agent reference"},
+		{"ssh-agent", "ssh agent reference"},
+		{"ssh-add", "ssh agent reference"},
+		{"credential.helper", "credential helper reference"},
+		{"git credential", "credential helper reference"},
+	}
+	for _, t := range targets {
+		if strings.Contains(lower, t.pat) {
+			return fmt.Errorf("command rejected: %s %q is denied (use --full-access only if intended)", t.label, t.pat)
+		}
+	}
+	return nil
+}
+
+func checkShellObfuscation(lower, original string) error {
+	patterns := []string{
+		"base64 -d", "base64 --decode", "base32 -d",
+		"xxd -r", "xxd --revert",
+		"| sh", "|sh", "| bash", "|bash", "| zsh", "|zsh",
+		"$(", "`", "<(", "$'",
+	}
+	for _, pat := range patterns {
+		if strings.Contains(lower, pat) {
+			return obfuscatedShellError(pat)
+		}
+	}
+	if (strings.Contains(lower, "printf") || strings.Contains(lower, "echo -e")) && hasHexEscape(original) {
+		return obfuscatedShellError(`\xNN hex escape`)
+	}
+	return nil
+}
+
+func isObfuscationDecoder(cmdName string, args []string) bool {
+	switch cmdName {
+	case "base64", "base32":
+		for _, a := range args {
+			if a == "--decode" || a == "-d" || a == "-D" {
+				return true
+			}
+			if strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") &&
+				len(a) > 1 && strings.ContainsAny(a[1:], "dD") {
+				return true
+			}
+		}
+	case "xxd":
+		for _, a := range args {
+			if a == "--revert" || a == "-r" {
+				return true
+			}
+			if strings.HasPrefix(a, "-") && !strings.HasPrefix(a, "--") &&
+				len(a) > 1 && strings.Contains(a[1:], "r") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hasCommandQueryFlag(tokens []string) bool {
+	for _, t := range tokens {
+		if t == "--" {
+			return false
+		}
+		if t == "-v" || t == "-V" {
+			return true
+		}
+		if strings.HasPrefix(t, "-") && !strings.HasPrefix(t, "--") &&
+			len(t) > 1 && strings.ContainsAny(t[1:], "vV") {
+			return true
+		}
+	}
+	return false
+}
+
+// advanceWrapper skips options and assignments belonging to a wrapper command
+// and returns the index of the wrapped command token.
+func advanceWrapper(name string, tokens []string, idx int) int {
+	takesValue := func(arg string) bool {
+		if strings.HasPrefix(arg, "--") && strings.Contains(arg, "=") {
+			return false
+		}
+		switch name {
+		case "env":
+			switch arg {
+			case "-u", "-C", "-S", "--unset", "--chdir", "--split-string":
+				return true
+			}
+		case "timeout":
+			switch arg {
+			case "-s", "-k", "--signal", "--kill-after":
+				return true
+			}
+		case "time":
+			switch arg {
+			case "-o", "--output", "--format":
+				return true
+			}
+		case "nice":
+			switch arg {
+			case "-n", "--adjustment":
+				return true
+			}
+		case "sudo":
+			switch arg {
+			case "-u", "-g", "-C", "-h", "-p", "-r", "-t", "-T", "-U", "-D", "-R", "-a":
+				return true
+			}
+		case "doas":
+			switch arg {
+			case "-C", "-u":
+				return true
+			}
+		case "exec":
+			if arg == "-a" {
+				return true
+			}
+		case "ionice":
+			switch arg {
+			case "-c", "-n":
+				return true
+			}
+		case "xargs":
+			switch arg {
+			case "-I", "-n", "-P", "-L", "-s", "-d", "-E", "-a", "-R",
+				"--arg-file", "--delimiter", "--eof", "--max-args",
+				"--max-procs", "--max-chars", "--replace":
+				return true
+			}
+		case "chroot":
+			switch arg {
+			case "--userspec", "--groups":
+				return true
+			}
+		case "setpriv":
+			switch arg {
+			case "--reuid", "--regid", "--ruid", "--rgid", "--groups",
+				"--inh-caps", "--ambient-caps", "--bounding-set", "--securebits":
+				return true
+			}
+		case "stdbuf":
+			switch arg {
+			case "-i", "-o", "-e", "--input", "--output", "--error":
+				return true
+			}
+		case "nsenter":
+			switch arg {
+			case "-t", "--target", "-S", "--setuid", "-G", "--setgid",
+				"-r", "--root", "-w", "--wd":
+				return true
+			}
+		case "unshare":
+			switch arg {
+			case "--propagation", "--setgroups", "--map-user", "--map-group",
+				"--map-users", "--map-groups", "-S", "-G", "-R", "-w":
+				return true
+			}
+		}
+		return false
+	}
+	for idx < len(tokens) {
+		t := tokens[idx]
+		if t == "--" {
+			return idx + 1
+		}
+		if isAssignmentToken(t) {
+			idx++
+			continue
+		}
+		if strings.HasPrefix(t, "-") && t != "-" {
+			idx++
+			if takesValue(t) {
+				idx++
+			}
+			continue
+		}
+		break
+	}
+	if name == "timeout" && idx < len(tokens) {
+		// timeout DURATION COMMAND...
+		idx++
+	}
+	return idx
+}
+
+func shellCommandString(args []string) (string, bool, error) {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" || a == "-" {
+			return "", false, nil
+		}
+		if strings.HasPrefix(a, "--") {
+			if a == "--command" {
+				if i+1 < len(args) {
+					return args[i+1], true, nil
+				}
+				return "", true, errors.New("missing command string after --command")
+			}
+			if strings.HasPrefix(a, "--command=") {
+				return strings.TrimPrefix(a, "--command="), true, nil
+			}
+			continue
+		}
+		if strings.HasPrefix(a, "-") && len(a) > 1 {
+			switch a {
+			case "-o", "+o", "-O", "+O", "--rcfile", "--init-file":
+				i++
+				continue
+			}
+			if strings.Contains(a[1:], "c") {
+				if i+1 < len(args) {
+					return args[i+1], true, nil
+				}
+				return "", true, errors.New("missing command string after -c")
+			}
+			continue
+		}
+		return "", false, nil
+	}
+	return "", false, nil
+}
+
+func shellFlagValue(args []string, names ...string) (string, bool) {
+	for i, a := range args {
+		for _, n := range names {
+			if a == n {
+				if i+1 < len(args) {
+					return args[i+1], true
+				}
+				return "", true
+			}
+			if strings.HasPrefix(a, n+"=") {
+				return strings.TrimPrefix(a, n+"="), true
+			}
+		}
+	}
+	return "", false
+}
+
 var privilegeCommands = map[string]bool{
 	"sudo": true, "sudoedit": true, "su": true, "doas": true, "pkexec": true,
 	"runas": true, "gosu": true, "setpriv": true, "chroot": true,
@@ -485,14 +787,16 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 		return nil
 	}
 	lowerRaw := strings.ToLower(command)
+	// Cloud metadata endpoints, privileged sockets, and agent/credential
+	// references are denied even under one-shot approval; only full-access
+	// bypasses the guard.
+	if err := checkForbiddenShellTargets(command); err != nil {
+		return err
+	}
 	// Decode/obfuscation patterns and command substitution are not safely
-	// inspectable; fail closed unless destructive/full access covers them.
-	if !pol.AllowDestructive {
-		for _, pat := range []string{"base64 -d", "base64 --decode", "base64 -D", "| sh", "| bash", "| zsh", "$(", "`"} {
-			if strings.Contains(lowerRaw, strings.ToLower(pat)) {
-				return fmt.Errorf("command rejected: dynamic/obfuscated shell construct %q requires explicit approval or full-access", pat)
-			}
-		}
+	// inspectable; fail closed unless full access.
+	if err := checkShellObfuscation(lowerRaw, command); err != nil {
+		return err
 	}
 	segments := splitShellSegments(command)
 	if len(segments) == 0 {
@@ -501,33 +805,45 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 	absWork, _ := filepath.Abs(workDir)
 	canonWork := canonicalPath(absWork)
 	for _, seg := range segments {
-		// Handle leading env assignments and wrappers.
+		// Handle leading env assignments, grouping punctuation, and wrappers.
 		tokens := seg.tokens
 		idx := 0
-		for idx < len(tokens) && strings.Contains(tokens[idx], "=") && !strings.HasPrefix(tokens[idx], "-") {
-			idx++
-		}
-		for idx < len(tokens) {
-			b := baseCmd(tokens[idx])
-			switch b {
-			case "time", "nohup", "command", "builtin", "exec", "env", "nice":
+		for {
+			for idx < len(tokens) && (isAssignmentToken(tokens[idx]) || shellCmdName(tokens[idx]) == "") {
 				idx++
-				// skip env flags/assignments
-				for idx < len(tokens) && (strings.HasPrefix(tokens[idx], "-") || strings.Contains(tokens[idx], "=")) {
-					idx++
-				}
-				continue
-			case "timeout":
-				idx += 2
-				continue
 			}
-			break
+			if idx >= len(tokens) {
+				break
+			}
+			name := shellCmdName(tokens[idx])
+			if privilegeCommands[name] && !pol.AllowPrivilegeEscalation {
+				return fmt.Errorf("command rejected: privilege escalation %q is denied (use --full-access only if intended)", name)
+			}
+			if name == "command" && hasCommandQueryFlag(tokens[idx+1:]) {
+				break
+			}
+			if !wrapperCommands[name] {
+				break
+			}
+			next := advanceWrapper(name, tokens, idx+1)
+			if next <= idx {
+				break
+			}
+			idx = next
 		}
 		if idx >= len(tokens) {
+			for _, r := range seg.redirect {
+				if err := checkShellPath(canonWork, workDir, r, true, pol); err != nil {
+					return fmt.Errorf("redirection rejected: %w", err)
+				}
+			}
 			continue
 		}
-		cmdName := baseCmd(tokens[idx])
+		cmdName := shellCmdName(tokens[idx])
 		args := tokens[idx+1:]
+		if isObfuscationDecoder(cmdName, args) {
+			return obfuscatedShellError(cmdName + " decode flag")
+		}
 
 		if privilegeCommands[cmdName] {
 			if !pol.AllowPrivilegeEscalation {
@@ -542,6 +858,39 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 		if networkCommands[cmdName] {
 			if !pol.AllowNetwork {
 				return fmt.Errorf("command rejected: network command %q is denied by default", cmdName)
+			}
+		}
+		if shellCommands[cmdName] {
+			script, hasScript, err := shellCommandString(args)
+			if err != nil {
+				return fmt.Errorf("%s rejected: %w", cmdName, err)
+			}
+			if hasScript {
+				if err := checkBashCommand(workDir, script, pol); err != nil {
+					return fmt.Errorf("%s -c rejected: %w", cmdName, err)
+				}
+			}
+		}
+		if cmdName == "eval" {
+			script := strings.Join(args, " ")
+			if strings.TrimSpace(script) != "" {
+				if err := checkBashCommand(workDir, script, pol); err != nil {
+					return fmt.Errorf("eval rejected: %w", err)
+				}
+			}
+		}
+		if cmdName == "su" {
+			if script, ok := shellFlagValue(args, "-c", "--command"); ok {
+				if err := checkBashCommand(workDir, script, pol); err != nil {
+					return fmt.Errorf("su rejected: %w", err)
+				}
+			}
+		}
+		if cmdName == "printf" {
+			for _, a := range args {
+				if hasHexEscape(a) {
+					return obfuscatedShellError(`\xNN hex escape`)
+				}
 			}
 		}
 		switch cmdName {
@@ -578,6 +927,30 @@ func checkBashCommand(workDir, command string, pol Policy) error {
 						return fmt.Errorf("command rejected: setuid/setgid change via %s is denied", cmdName)
 					}
 				}
+			}
+		case "cd", "pushd":
+			targets := 0
+			for _, a := range args {
+				if a == "--" || (strings.HasPrefix(a, "-") && a != "-") {
+					continue
+				}
+				if a == "-" {
+					if !pol.AllowOutsideWorkspace {
+						return fmt.Errorf("%s rejected: previous directory is outside workspace control", cmdName)
+					}
+					targets++
+					continue
+				}
+				targets++
+			}
+			if targets == 0 {
+				if err := checkShellPath(canonWork, workDir, "~", false, pol); err != nil {
+					return fmt.Errorf("%s rejected: %w", cmdName, err)
+				}
+			}
+		case "popd":
+			if !pol.AllowOutsideWorkspace {
+				return errors.New("popd rejected: directory stack change requires approval or full-access")
 			}
 		case "git":
 			if len(args) > 0 {
