@@ -45,7 +45,7 @@ REQ-CLI-003	-	test	PASS	подкоманды `config`/`run`/`tui`/`session`/`ext
 REQ-CLI-004	-	gate	PARTIAL	CI/e2e сценарии (`make e2e-matrix-check` 16/17, PTY/tmux), `--export <file> [out]` HTML/JSONL; флаги расширений декларируются в манифесте (`flags`) и валидируются `we ext lint`, исполнение long-флагов в CLI отсутствует — план 0073 S4
 REQ-CLI-005	-	gate	PARTIAL	`-h/--h` короткая, `-help/--help/help` полная EN, man RU/EN `we(1)`/`we.ru.1`, проверки `make check`; man-страницы подкоманд RU/EN отсутствуют — план 0073 S5
 REQ-CLI-006	-	test	PASS	word-wrap help/вывода, golden/тесты ширины
-REQ-COMPAT-001	-	gate	PASS	`PARITY.tsv` 38 строк: 35 match, 2 planned с причиной (параллельная оркестрация/полный поиск-оверлей), 1 accepted (update channel); `make parity` PASS 0 open/unclassified
+REQ-COMPAT-001	-	gate	PASS	`PARITY.tsv` 39 строк: 38 match, 0 planned, 1 accepted (update channel); `make parity` PASS 0 open/unclassified; S1 закрыл устаревшие P-014/018/020/021/023/024/029
 REQ-CONTR-001	-	gate	PASS	`scripts/arch-check.sh` + `ARCH-RULES.tsv` в `make check`, `doc/ARCHITECTURE.md`/`SPEC-O` описывают направления/контракты; нарушения — гейт
 REQ-DOC-001	-	gate	PASS	README RU/EN, guide RU/EN, extensions RU/EN, man RU/EN, FEATURES; `make docs-i18n-check` проверяет пары/структуру/ключи/ссылки/manifest; `doc/manual/README.md`
 REQ-DOC-005	-	gate	PASS	docs-i18n-check (структура/ключи/ссылки/self-test), глоссарий SPEC-P дополнен (audit/snapshot/managed policy/UIHost/limits/hook), исторический аудит 0049 помечен, STATE/TODO/AGENT-LOG актуализируются; пользовательские руководства RU/EN соответствуют поведению

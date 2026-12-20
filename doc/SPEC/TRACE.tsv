@@ -16,7 +16,7 @@ AC-CLI-01	PASS	опции SPEC-D §2 парсятся и работают (`--`,
 AC-CLI-02	PASS	JSON/RPC stdout — только JSONL, ошибки в stderr, корреляция id; тесты `run_json_test.go`/`run_rpc_test.go`/`e2e`, протокол `0002.e2e-protocol.md`	-
 AC-CLI-03	PASS	подкоманды `config/run/tui/session/ext/pack/doctor` доступны, ветки config, удалённые верхнеуровневые команды дают подсказку без исполнения; тесты `pack_surface_test.go`/`config_surface_test.go`/`cli_flags_test.go`	-
 AC-CLI-04	PARTIAL	`-h/--h` короткий flag-стиль, `-help/--help/help` полная EN для `we` и подкоманд, перенос строк, golden-тесты help, man RU/EN `we(1)`/`we.ru.1`; man-страницы подкоманд RU/EN отсутствуют — план 0073 S5	PARTIAL: man подкоманд отсутствуют
-AC-COMPAT-001	PASS	`PARITY.tsv` 39 строк: 36 match, 2 planned с причиной, 1 accepted; `make parity` PASS (0 open/unclassified); матрица SPEC-C §5/research 0001	-
+AC-COMPAT-001	PASS	`PARITY.tsv` 39 строк: 38 match, 0 planned, 1 accepted (update channel, D-49); `make parity` PASS (0 open/unclassified); матрица SPEC-C §5/research 0001; P-018 sandbox/P-023 parallel/P-029 search overlay актуализированы (S1)	-
 AC-DOC-01	PASS	руководство `doc/manual/guide.{ru,en}.md` с приложением команд/опций, extensions RU/EN, man RU/EN; `make docs-i18n-check`/`make commands-check`, протоколы `0010/0013`	-
 AC-DOC-02	PASS	`FEATURES.md`/`FEATURES.pdf` с `FEATURES-SHA256`, версия 0.0.1, ссылки на REQ/принципы; `check-scaffold.sh`/`make features-pdf` PASS	-
 AC-DOC-03	PASS	`doc/GLOSSARY.md` RU/EN с машинным блоком и правилами `SPEC-P-glossary.md`, `scripts/check-glossary.py --self-test`/`make glossary-check` PASS; протокол `0010.glossary.md`	-
@@ -82,7 +82,7 @@ REQ-CLI-003	PASS	подкоманды `config`/`run`/`tui`/`session`/`ext`/`pack
 REQ-CLI-004	PARTIAL	CI/e2e сценарии (`make e2e-matrix-check` 16/17, PTY/tmux), `--export <file> [out]` HTML/JSONL; флаги расширений декларируются в манифесте (`flags`) и валидируются `we ext lint`, исполнение long-флагов в CLI отсутствует — план 0073 S4	long-флаги расширений не исполняются в CLI (SHOULD)
 REQ-CLI-005	PARTIAL	`-h/--h` короткая, `-help/--help/help` полная EN, man RU/EN `we(1)`/`we.ru.1`, проверки `make check`; man-страницы подкоманд RU/EN отсутствуют — план 0073 S5	doc/man содержит только we.1/we.ru.1 (SPEC-D §2.4)
 REQ-CLI-006	PASS	word-wrap help/вывода, golden/тесты ширины	-
-REQ-COMPAT-001	PASS	`PARITY.tsv` 38 строк: 35 match, 2 planned с причиной (параллельная оркестрация/полный поиск-оверлей), 1 accepted (update channel); `make parity` PASS 0 open/unclassified	-
+REQ-COMPAT-001	PASS	`PARITY.tsv` 39 строк: 38 match, 0 planned, 1 accepted (update channel); `make parity` PASS 0 open/unclassified; S1 закрыл устаревшие P-014/018/020/021/023/024/029	-
 REQ-CONTR-001	PASS	`scripts/arch-check.sh` + `ARCH-RULES.tsv` в `make check`, `doc/ARCHITECTURE.md`/`SPEC-O` описывают направления/контракты; нарушения — гейт	-
 REQ-DOC-001	PASS	README RU/EN, guide RU/EN, extensions RU/EN, man RU/EN, FEATURES; `make docs-i18n-check` проверяет пары/структуру/ключи/ссылки/manifest; `doc/manual/README.md`	-
 REQ-DOC-005	PASS	docs-i18n-check (структура/ключи/ссылки/self-test), глоссарий SPEC-P дополнен (audit/snapshot/managed policy/UIHost/limits/hook), исторический аудит 0049 помечен, STATE/TODO/AGENT-LOG актуализируются; пользовательские руководства RU/EN соответствуют поведению	-

@@ -1528,3 +1528,9 @@ executed: ...` без исполнения, с сохранением usage/ча
 `TestCoerceTextualParameter`, `TestRunRecoversTextualToolCalls`,
 `TestRunMalformedTextualToolCallIsExplicitError`,
 `TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, tmux `UI-046`.
+
+`D-107` ПРИНЯТО 2026-12-21 (указание Автора выполнить догонный план 0073
+полностью). `OPEN-03` закрыт для 0.0.1: формат сессий — JSONL с
+обязательным экспортом/импортом, SQLite не входит в MVP и может быть
+добавлен после 0.0.1 при необходимости. Затрагивает `SPEC-B` §3
+(«SQLite — опционально/после MVP») и `SPEC-I`; реализация не требуется.
