@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-test go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-test go-check idea-check config-matrix-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -98,6 +98,16 @@ test: ## unit tests + external modules registry check
 
 test-race: ## tests with the race detector
 	@$(GO) test -race -count=1 ./...
+
+fuzz-smoke: ## short fuzz smoke for parsers, state machines and line editor (TD-004)
+	@set -e; for spec in ./internal/config:FuzzConfigLoad ./internal/config:FuzzWizardSubmit ./internal/cliui:FuzzLineEditorHandleKey ./pkg/menu:FuzzResolve ./internal/session:FuzzSessionImport ./pkg/ext:FuzzManifestAndFrontmatter; do \
+		pkg=$${spec%%:*}; fn=$${spec##*:}; \
+		echo "fuzz-smoke: $$fn"; \
+		$(GO) test -run=^$$ -fuzz=$$fn -fuzztime=1s $$pkg >/dev/null || { echo "fuzz-smoke: FAIL $$fn" >&2; exit 1; }; \
+	done; echo "fuzz-smoke: ok (6 targets)"
+
+config-matrix-check: ## verify TD-004 configuration test coverage matrix
+	@bash scripts/check-config-test-matrix.sh .
 
 windows-check: build-windows wine-smoke ## Windows cross-build + Wine smoke (SKIP without wine)
 	@echo "windows-check: done"

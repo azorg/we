@@ -2311,6 +2311,193 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("we"):
                 tmux.kill_session("we")
 
+    # UI-045 max-tokens recovery: text continuation, truncated tool_use retry, budget 8
+    def ui045():
+        def run_scenario(mode, prompt, wait_needle, timeout=20):
+            mock = MockMaxTokensRecoveryLLM(mode)
+            session = "wetrunc45_" + mode
+            agent_dir = os.path.join(work, "agent_trunc45_" + mode)
+            sessions_dir = os.path.join(work, "sessions_trunc45_" + mode)
+            os.makedirs(agent_dir, exist_ok=True)
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(agent_dir, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\nmax-tokens: 2048\n")
+            with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            try:
+                tmux.wait_text(session, "dir:", 8)
+                tmux.send(session, text=prompt)
+                tmux.send(session, key="Enter")
+                tmux.wait_text(session, wait_needle, timeout)
+                lines = tmux.capture(session)
+                check(all(visible_len(l) <= 80 for l in lines), f"UI-045 {mode} row wider than 80")
+                save_artifact("UI-045-" + mode, session)
+                return mock, "\n".join(lines)
+            finally:
+                if tmux.has_session(session):
+                    tmux.kill_session(session)
+                mock.close()
+
+        for path in ("ui045_bad.txt", "ui045_good.txt"):
+            p = os.path.join(ws, path)
+            if os.path.exists(p):
+                os.remove(p)
+
+        # 1. Truncated text continues in the same turn without an error.
+        mock = MockMaxTokensRecoveryLLM("text")
+        session = "wetrunc45_text"
+        agent_dir = os.path.join(work, "agent_trunc45_text")
+        sessions_dir = os.path.join(work, "sessions_trunc45_text")
+        os.makedirs(agent_dir, exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(agent_dir, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-tokens: 2048\n")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="long answer")
+            tmux.send(session, key="Enter")
+            tmux.wait_text(session, "trunc-text-part2", 15)
+            lines = tmux.capture(session)
+            text = "\n".join(lines)
+            check("trunc-text-part1" in text and "trunc-text-part2" in text,
+                  "text continuation parts missing in transcript")
+            check("error:" not in text, "text continuation must not report an error")
+            reqs = mock.request_bodies()
+            check(len(reqs) == 2, f"text continuation requests={len(reqs)}, want 2")
+            check("trunc-text-part1" in reqs[1], "continuation request missing partial assistant text")
+            check('"tools"' not in reqs[1], "text continuation request exposed tools")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-045 text row wider than 80")
+            save_artifact("UI-045-text", session)
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+
+        # 2. Truncated tool_use is not executed; model gets an error tool_result
+        # and re-issues a complete tool call, then finishes.
+        mock = MockMaxTokensRecoveryLLM("tool")
+        session = "wetrunc45_tool"
+        agent_dir = os.path.join(work, "agent_trunc45_tool")
+        sessions_dir = os.path.join(work, "sessions_trunc45_tool")
+        os.makedirs(agent_dir, exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(agent_dir, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-tokens: 2048\n")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="write file")
+            tmux.send(session, key="Enter")
+            tmux.wait_text(session, "trunc-tool-done", 20)
+            lines = tmux.capture(session)
+            check(not os.path.exists(os.path.join(ws, "ui045_bad.txt")),
+                  "truncated tool_use was executed (ui045_bad.txt exists)")
+            with open(os.path.join(ws, "ui045_good.txt")) as f:
+                good = f.read()
+            check(good == "ok", f"re-issued tool content = {good!r}, want ok")
+            reqs = mock.request_bodies()
+            check(len(reqs) >= 3, f"tool recovery requests={len(reqs)}, want >=3")
+            check("output token limit" in reqs[1] and "Re-issue" in reqs[1] and '"is_error"' in reqs[1],
+                  "retry request missing error tool_result for truncated tool_use")
+            check('"tools"' in reqs[1], "tool retry request exposed no tools")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-045 tool row wider than 80")
+            save_artifact("UI-045-tool", session)
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+
+        # 3. Repeated truncation is bounded by the continuation limit and reported.
+        mock = MockMaxTokensRecoveryLLM("budget")
+        session = "wetrunc45_budget"
+        agent_dir = os.path.join(work, "agent_trunc45_budget")
+        sessions_dir = os.path.join(work, "sessions_trunc45_budget")
+        os.makedirs(agent_dir, exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(agent_dir, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-tokens: 2048\n")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="loop")
+            tmux.send(session, key="Enter")
+            def norm_screen(ls):
+                return " ".join(" ".join(ls).replace("┃", " ").replace("│", " ").split())
+            tmux.wait_until(session, lambda ls: "continuation limit" in norm_screen(ls), 20, "continuation budget error")
+            lines = tmux.capture(session)
+            norm = norm_screen(lines)
+            check("error:" in norm and "max-tokens limit (2048)" in norm and "continuation limit (8) reached" in norm,
+                  "bounded continuation error missing actionable limit message")
+            reqs = mock.request_bodies()
+            check(len(reqs) == 9, f"bounded continuation requests={len(reqs)}, want 9")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-045 budget row wider than 80")
+            save_artifact("UI-045-budget", session)
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+        return "max-tokens: text continues without error, truncated tool_use not executed and re-issued, budget 8 bounded error"
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -2354,6 +2541,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-042", ui042)
     record("UI-043", ui043)
     record("UI-044", ui044)
+    record("UI-045", ui045)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -2673,6 +2861,77 @@ class MockToolFinalLLM:
                         "content": [{"type": "text", "text": "FINAL-AFTER-TOOLS"}],
                         "stop_reason": "end_turn",
                     })
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def request_bodies(self):
+        with self.lock:
+            return list(self.requests)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockMaxTokensRecoveryLLM:
+    """Anthropic JSON mock for max-tokens continuation scenarios (text/tool/budget)."""
+
+    def __init__(self, mode):
+        self.mode = mode
+        self.requests = []
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                with outer.lock:
+                    outer.requests.append(body)
+                    count = len(outer.requests)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                if outer.mode == "text":
+                    if count == 1:
+                        content = [{"type": "text", "text": "trunc-text-part1 "}]
+                        stop = "max_tokens"
+                    else:
+                        content = [{"type": "text", "text": "trunc-text-part2"}]
+                        stop = "end_turn"
+                elif outer.mode == "tool":
+                    if count == 1:
+                        content = [{
+                            "type": "tool_use", "id": "call_partial", "name": "write",
+                            "input": {"path": "ui045_bad.txt", "content": "truncated"},
+                        }]
+                        stop = "max_tokens"
+                    elif count == 2:
+                        content = [{
+                            "type": "tool_use", "id": "call_ok", "name": "write",
+                            "input": {"path": "ui045_good.txt", "content": "ok"},
+                        }]
+                        stop = "tool_use"
+                    else:
+                        content = [{"type": "text", "text": "trunc-tool-done"}]
+                        stop = "end_turn"
+                else:
+                    content = [{"type": "text", "text": f"trunc-chunk{count} "}]
+                    stop = "max_tokens"
+                payload = json.dumps({
+                    "id": f"msg_rt_{count}", "type": "message", "role": "assistant",
+                    "model": "m1", "content": content, "stop_reason": stop,
+                })
                 self.wfile.write(payload.encode())
 
         self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
