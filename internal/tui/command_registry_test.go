@@ -92,7 +92,7 @@ func TestCommandRegistryCompleteAndSingleSource(t *testing.T) {
 		}
 	}
 	requiredArgs := []string{
-		"/model", "/thinking", "/setup", "/perm", "/redaction", "/theme", "/mode",
+		"/model", "/thinking", "/config", "/perm", "/redaction", "/theme", "/mode",
 		"/trust", "/mcp", "/resume", "/export", "/import", "/help", "/name",
 		"/compact", "/search", "/login", "/logout",
 	}

@@ -78,7 +78,7 @@ The shortest path from an installed `we` to the first task in the TUI:
    `Esc` goes back, `?` shows help. See "Action approvals in TUI".
 5. Core TUI commands: `/help` (help), `/model` (model selection),
    `/mode` (permission mode), `/perm` (rules), `/trust` (trust),
-   `/setup` (settings).
+   `/config` (settings).
 6. For scripts or batch work use the CLI, for example:
 
    ```bash
@@ -243,7 +243,7 @@ settings can be inspected and changed in both interfaces.
 
 The mode can be set as follows:
 
-- in the TUI: `/mode <mode>` changes the current session mode, `/perm mode <mode>` persists it to the configuration file, `/full-access` enables `full-access` for the session; `/setup mode <mode>` also changes the mode;
+- in the TUI: `/mode <mode>` changes the current session mode, `/perm mode <mode>` persists it to the configuration file, `/full-access` enables `full-access` for the session; `/config mode <mode>` also changes the mode;
 - in the CLI: `we perm mode <mode>` persists `permission-mode`, `we run --permission-mode <mode>` and `we tui --permission-mode <mode>` set the run mode; `--full-access`, `--yolo` and `--auto` mean `full-access` for the run (with a warning);
 - mode aliases: `read-all` equals `ask`, `all` equals `full-access`; they are accepted in `/mode`, `we perm mode`, `--permission-mode`, `WE_PERMISSION_MODE` and the `permission-mode` configuration key (normalized to `ask`/`full-access` in configuration);
 - the `WE_PERMISSION_MODE` environment variable overrides the mode for a run;
@@ -377,7 +377,7 @@ instructions and rules from a foreign repository.
 
 - In the TUI, startup in a project with such files prompts for trust: `y` trusts, `n` denies; later use `/trust [status|allow|deny|reset]`.
 - In the CLI: `we trust status|allow|deny|reset|list` (the decision is stored in `~/.we/trust.yaml`/`trust.json`); one-run flags are `--approve` (`-a`) to trust and `--no-approve` (`-na`) to deny without writing the store.
-- The `default-project-trust: ask|trusted|denied` setting (default `ask`) controls behavior without a stored decision; `/setup project-trust <value>` or `we config set default-project-trust <value>`.
+- The `default-project-trust: ask|trusted|denied` setting (default `ask`) controls behavior without a stored decision; `/config project-trust <value>` or `we config set default-project-trust <value>`.
 
 ### Managed policy
 
@@ -510,7 +510,7 @@ The TUI is the primary user interface; parity of its commands with the CLI
 is described in "Introduction". `we tui` (or `we` on a TTY) opens the interactive screen
 (header/transcript/editor/footer). Slash commands: `/help`, `/quit`, `/mode`,
 `/full-access`, `/model`, `/perm`, `/redaction` and more. The full
-list is `/help` (groups Models/setup, Permissions, Privacy, Sessions,
+list is `/help` (groups Models/settings, Permissions, Privacy, Sessions,
 Context, General, Custom); `/help <command>` and `/<command> -h|--help` show
 usage/description/arguments/examples without executing. Arguments and
 subcommands (`/model`, `/thinking`, `/perm`, `/redaction`, `/theme`,
@@ -523,7 +523,7 @@ warning; `enable-skill-commands: false` (`WE_ENABLE_SKILL_COMMANDS=false`
 or `we config set enable-skill-commands false`) disables
 `/skill:<name>` registration/execution while keeping skills loaded as a
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
-Models/setup — `/model`, `/thinking`, `/scoped-models`, `/setup`,
+Models/settings — `/model`, `/thinking`, `/scoped-models`, `/config`,
 `/lang`, `/wizard`, `/energy`, `/theme`, `/hotkeys`; Permissions — `/perm`, `/mode`,
 `/full-access`; Privacy — `/redaction`, `/preview-request`; Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
@@ -532,7 +532,7 @@ Models/setup — `/model`, `/thinking`, `/scoped-models`, `/setup`,
 `/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down), TAB completion of commands/arguments/`@` paths
-and Ctrl+C cancellation. `/lang [auto|ru|en]` switches the TUI language (`ui.lang`, default `en`; `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), and `/setup lang` (or `/setup lang ru`) sets it; `/tree [filter]` opens the session history picker
+and Ctrl+C cancellation. `/lang [auto|ru|en]` switches the TUI language (`ui.lang`, default `en`; `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), and `/config lang` (or `/config lang ru`) sets it; `/tree [filter]` opens the session history picker
 (`default|all|user|assistant|noTools|tools`); selecting a message forks the
 session from that prefix, and `/fork <index>` forks explicitly.
 
@@ -562,11 +562,11 @@ message, `Ctrl+G` opens the external editor, `Shift+Tab` cycles thinking,
 `Alt+Enter` queues a follow-up and `Alt+Up` returns the queue to the editor.
 Session actions `app.session.new`/`tree`/`fork`/`resume` are available for
 assignment (unbound by default). Run `/hotkeys` to see the active bindings;
-change them interactively in `/setup keys` or in
+change them interactively in `/config keys` or in
 `~/.we/keybindings.yaml` (`keybindings.json`), using keys such as `ctrl+l`,
 `ctrl+shift+p` or `alt+x`; modifier order is normalized and `/reload`
-applies changes. The first `/setup keys` creates `~/.we/keybindings.yaml`
-(built-in defaults); `/setup keys --defaults` creates or resets the file to
+applies changes. The first `/config keys` creates `~/.we/keybindings.yaml`
+(built-in defaults); `/config keys --defaults` creates or resets the file to
 defaults without starting the wizard. The wizard walks every action:
 `Enter` keeps the binding, symbolic comma-separated names (for example
 `Ctrl+L, Alt+X`) or pressing a key combination with an empty input replace
@@ -580,7 +580,7 @@ the model supports `image` in `input`) is attached to the message/context
 (missing path is an error). When the transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel, while
 Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..3, default 3;
-`we config set scroll-lines 2`), and is hidden when content fits. When scrolled away from the tail, the `↓ Jump to latest message · Ctrl+End` indicator is shown; click it or press `Ctrl+End` to return to the latest message. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the configuration file, via `we config set fullscreen-scrollbar <mode>` or via `/setup scrollbar <mode>`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/setup` configures settings by area: bare `/setup` prompts for an area (`TAB` completion and variant hints), `/setup <area>` runs a `/wizard`-style step-by-step master (`Enter` keeps the current/default value, typed input replaces it, `TAB` completes, `Esc`/`cancel` cancels without writing), `/setup <area> <value>` (for example `/setup lang ru`, `/setup theme pi`, `/setup scrollbar hidden`) and `/setup <area> <param> <value>` (for example `/setup limits bash-timeout-ms 60000`) apply immediately. Areas: `lang`, `mode`, `model` (`provider/model[:thinking]|last|default|auto`), `theme`, `redaction` (`disable`, `entities`, `allowlist`, `tags`), `keys`, `mouse`, `provider` (provider wizard), `scrollbar`, `double-escape`, `skills` (`enable-skill-commands`), `scroll-lines`, `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir`, `compaction` (`enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`), `subagent-max-depth`, `limits` (`limits.*`), `strict-config`, `project-trust` (`default-project-trust`), `hide-thinking` (`hide-thinking-block`); `/setup keys` is the all-hotkeys master. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), `Ctrl+S` saves the current model/thinking as `default-model`, and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config get/set/unset` supports the same keys and applies redaction changes live; automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
+`we config set scroll-lines 2`), and is hidden when content fits. When scrolled away from the tail, the `↓ Jump to latest message · Ctrl+End` indicator is shown; click it or press `Ctrl+End` to return to the latest message. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the configuration file, via `we config set fullscreen-scrollbar <mode>` or via `/config scrollbar <mode>`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/config` configures settings by area: bare `/config` prompts for an area (`TAB` completion and variant hints), `/config <area>` runs a `/wizard`-style step-by-step master (`Enter` keeps the current/default value, typed input replaces it, `TAB` completes, `Esc`/`cancel` cancels without writing), `/config <area> <value>` (for example `/config lang ru`, `/config theme pi`, `/config scrollbar hidden`) and `/config <area> <param> <value>` (for example `/config limits bash-timeout-ms 60000`) apply immediately. Areas: `lang`, `mode`, `model` (`provider/model[:thinking]|last|default|auto`), `theme`, `redaction` (`disable`, `entities`, `allowlist`, `tags`), `keys`, `mouse`, `provider` (provider wizard), `scrollbar`, `double-escape`, `skills` (`enable-skill-commands`), `scroll-lines`, `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir`, `compaction` (`enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`), `subagent-max-depth`, `limits` (`limits.*`), `strict-config`, `project-trust` (`default-project-trust`), `hide-thinking` (`hide-thinking-block`); `/config keys` is the all-hotkeys master. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), `Ctrl+S` saves the current model/thinking as `default-model`, and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config get/set/unset` supports the same keys and applies redaction changes live; automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
 local models — `power-watts`, `energy-price-kwh` and
 `energy-j-per-token` (`we models energy`, `we models calibrate`, TUI
@@ -602,7 +602,7 @@ The startup greeting consists of five blocks separated by blank lines:
 hides the greeting (`header` keeps only the version line). The two bottom
 footer lines show directory/git/model and
 session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
-`/setup mouse`/`/setup theme` and `/hotkeys`); footer values are colored with the active
+`/config mouse`/`/config theme` and `/hotkeys`); footer values are colored with the active
 theme's semantic colors, and the editor rules use the contrast `rule`
 color.
 
@@ -699,7 +699,7 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
   `we audit list|export` (`WE_AUDIT_DIR` overrides);
 - `~/.we/trust.yaml` (`trust.json`) — project trust decisions;
 - `~/.we/keybindings.yaml` (`keybindings.json`) — TUI hotkeys (created
-  on the first `/setup keys` or `/setup keys --defaults`; built-in
+  on the first `/config keys` or `/config keys --defaults`; built-in
   defaults apply until then);
 - `~/.we/extensions.yaml` (`extensions.json`) — extension enabled flags;
 - `~/.we/themes/*.yaml` (`*.json`) — user TUI themes;

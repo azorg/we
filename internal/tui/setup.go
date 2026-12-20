@@ -16,7 +16,7 @@ import (
 	"github.com/azorg/we/pkg/i18n"
 )
 
-// setupParamDef describes one configurable parameter of a /setup area.
+// setupParamDef describes one configurable parameter of a /config area.
 type setupParamDef struct {
 	Name    string
 	Key     string
@@ -25,7 +25,7 @@ type setupParamDef struct {
 	Kind    string
 }
 
-// setupAreaDef groups configurable parameters under a /setup area.
+// setupAreaDef groups configurable parameters under a /config area.
 type setupAreaDef struct {
 	Name    string
 	Aliases []string
@@ -34,7 +34,7 @@ type setupAreaDef struct {
 	Special string
 }
 
-// setupStep is one prompt of an interactive /setup area wizard.
+// setupStep is one prompt of an interactive /config area wizard.
 type setupStep struct {
 	Area    string
 	Key     string
@@ -201,7 +201,7 @@ func setupPromptChoices() []string {
 
 func setupAreaOverview() string {
 	var b strings.Builder
-	b.WriteString("Setup areas (type an area, Tab=complete, Enter=select, Esc=cancel):")
+	b.WriteString("Config areas (type an area, Tab=complete, Enter=select, Esc=cancel):")
 	for _, area := range setupAreaDefs {
 		fmt.Fprintf(&b, "\n  %-19s %s", area.Name, area.Desc)
 	}
@@ -280,7 +280,7 @@ func setupParamNames(area setupAreaDef) string {
 	return strings.Join(names, ", ")
 }
 
-// setupActive reports whether /setup owns the input line (area prompt or wizard).
+// setupActive reports whether /config owns the input line (area prompt or wizard).
 func (s *session) setupActive() bool {
 	return s.setupAreaPrompt || s.setupWizardActive()
 }
@@ -304,7 +304,7 @@ func (s *session) cancelSetup() {
 	s.resetSetupTabs()
 }
 
-// startSetup implements the /setup [<area> [<param>] [<value>]] command.
+// startSetup implements the /config [<area> [<param>] [<value>]] command.
 func (s *session) startSetup(args []string) string {
 	s.menu = false
 	s.menuStage = ""
@@ -320,16 +320,16 @@ func (s *session) startSetup(args []string) string {
 	case "reload":
 		return s.reloadConfig()
 	case "cancel":
-		return "setup cancelled"
+		return "config cancelled"
 	}
 	area, ok := lookupSetupArea(name)
 	if !ok {
-		return fmt.Sprintf("error: unknown setup area %q%s\navailable: %s",
+		return fmt.Sprintf("error: unknown config area %q%s\navailable: %s",
 			args[0], setupSuggestionSuffix(args[0]), strings.Join(setupAreaNames(), ", "))
 	}
 	if area.Special == "provider" {
 		if len(args) > 1 {
-			return "error: usage: /setup provider"
+			return "error: usage: /config provider"
 		}
 		return s.startWizard()
 	}
@@ -363,7 +363,7 @@ func (s *session) startSetup(args []string) string {
 			args[1], area.Name, setupParamNames(area))
 	}
 	if len(args) < 3 {
-		return fmt.Sprintf("error: missing value for %s.%s; usage: /setup %s %s <value>",
+		return fmt.Sprintf("error: missing value for %s.%s; usage: /config %s %s <value>",
 			area.Name, param.Name, area.Name, param.Name)
 	}
 	return s.applySetupDirect(area, param, strings.Join(args[2:], " "))
@@ -484,7 +484,7 @@ func (s *session) setupStepEcho(step setupStep, val string) string {
 	return s.setupStepPrompt(step) + " " + val
 }
 
-// handleSetupInput processes one line while the /setup area prompt or wizard is active.
+// handleSetupInput processes one line while the /config area prompt or wizard is active.
 func (s *session) handleSetupInput(line string) string {
 	line = strings.TrimSpace(line)
 	if s.setupAreaPrompt {
@@ -494,7 +494,7 @@ func (s *session) handleSetupInput(line string) string {
 		switch strings.ToLower(line) {
 		case "cancel", "/cancel":
 			s.cancelSetup()
-			return "setup cancelled"
+			return "config cancelled"
 		case "show":
 			return s.setupShowConfig()
 		case "reload":
@@ -502,7 +502,7 @@ func (s *session) handleSetupInput(line string) string {
 		}
 		area, ok := lookupSetupArea(line)
 		if !ok {
-			return fmt.Sprintf("error: unknown setup area %q%s\navailable: %s",
+			return fmt.Sprintf("error: unknown config area %q%s\navailable: %s",
 				line, setupSuggestionSuffix(line), strings.Join(setupAreaNames(), ", "))
 		}
 		return s.openSetupArea(area)
@@ -512,7 +512,7 @@ func (s *session) handleSetupInput(line string) string {
 	}
 	if strings.EqualFold(line, "cancel") || line == "/cancel" {
 		s.cancelSetup()
-		return "setup cancelled"
+		return "config cancelled"
 	}
 	step := s.setupSteps[s.setupStep]
 	val := line
@@ -527,7 +527,7 @@ func (s *session) handleSetupInput(line string) string {
 }
 
 // answerSetupStep stores the normalized answer and advances or applies the
-// active /setup wizard.
+// active /config wizard.
 func (s *session) answerSetupStep(normalized, display string) string {
 	step := s.setupSteps[s.setupStep]
 	echo := ""
@@ -1058,7 +1058,7 @@ func setupConfigValue(cfg config.Config, key string) string {
 	}
 }
 
-// completeSetupArgs provides slash-command argument completions for /setup.
+// completeSetupArgs provides slash-command argument completions for /config.
 func (s *session) completeSetupArgs(prior []string, prefix string) []completionItem {
 	if len(prior) == 0 {
 		return setupAreaCompletions()
@@ -1125,13 +1125,13 @@ func (s *session) startSetupKeys(args []string) string {
 		return s.setupKeysDefaults()
 	}
 	if len(args) > 0 && strings.HasPrefix(args[0], "-") {
-		return "error: usage: /setup keys [--defaults|<action> <keys|default|disable>]"
+		return "error: usage: /config keys [--defaults|<action> <keys|default|disable>]"
 	}
 	if len(args) == 0 {
 		return s.openSetupKeys()
 	}
 	if len(args) < 2 {
-		return "error: missing keys for action; usage: /setup keys <action> <keys|default|disable>"
+		return "error: missing keys for action; usage: /config keys <action> <keys|default|disable>"
 	}
 	return s.applySetupKeysDirect(args[0], strings.Join(args[1:], " "))
 }

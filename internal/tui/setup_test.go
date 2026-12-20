@@ -39,17 +39,17 @@ func TestSetupBarePromptAreaTabAndWizard(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
 
-	out := s.handleCommand("/setup")
-	if !strings.Contains(out, "Setup areas") || !strings.Contains(out, "keys") {
-		t.Fatalf("/setup overview = %q", out)
+	out := s.handleCommand("/config")
+	if !strings.Contains(out, "Config areas") || !strings.Contains(out, "keys") {
+		t.Fatalf("/config overview = %q", out)
 	}
 	if !s.setupAreaPrompt {
-		t.Fatalf("/setup did not activate area prompt")
+		t.Fatalf("/config did not activate area prompt")
 	}
-	if got := s.inputPromptPrefix(); !strings.Contains(got, "Setup area") {
+	if got := s.inputPromptPrefix(); !strings.Contains(got, "Config area") {
 		t.Errorf("area prompt prefix = %q", got)
 	}
-	if label, _ := s.inputModeIndicator(); !strings.Contains(label, "Setup area") || !strings.Contains(label, "Tab=complete") {
+	if label, _ := s.inputModeIndicator(); !strings.Contains(label, "Config area") || !strings.Contains(label, "Tab=complete") {
 		t.Errorf("area mode indicator = %q", label)
 	}
 	// TAB completes areas even from empty input and cycles through matches.
@@ -128,44 +128,44 @@ func TestSetupDirectValuesAndLiveApply(t *testing.T) {
 		cmd  string
 		want string
 	}{
-		{"/setup theme gost", "applied: theme=gost"},
-		{"/setup mode ask", "applied: permission-mode=ask"},
-		{"/setup scrollbar hidden", "applied: fullscreen-scrollbar=hidden"},
-		{"/setup double-escape fork", "applied: double-escape-action=fork"},
-		{"/setup skills false", "applied: enable-skill-commands=false"},
-		{"/setup scroll-lines 2", "applied: scroll-lines=2"},
-		{"/setup quiet-startup header", "applied: quiet-startup=header"},
-		{"/setup tui-mode regular", "applied: tui-mode=regular"},
-		{"/setup log-level debug", "applied: log-level=debug"},
-		{"/setup max-tokens 4096", "applied: max-tokens=4096"},
-		{"/setup max-steps 12", "applied: max-steps=12"},
-		{"/setup session-dir /tmp/we-sess", "applied: session-dir=/tmp/we-sess"},
-		{"/setup session-dir default", "applied: session-dir=default"},
-		{"/setup redaction entities EMAIL,URL", "applied: redaction.entities=EMAIL,URL"},
-		{"/setup redaction allowlist alice@example.com", "applied: redaction.allowlist=alice@example.com"},
-		{"/setup redaction tags SECRETWORD:CUSTOM", "applied: redaction.tags=SECRETWORD:CUSTOM"},
-		{"/setup compaction enabled false", "applied: compaction.enabled=false"},
-		{"/setup compaction reserve-tokens 8192", "applied: compaction.reserve-tokens=8192"},
-		{"/setup compaction keep-recent-tokens 500", "applied: compaction.keep-recent-tokens=500"},
-		{"/setup compaction branch-summary true", "applied: compaction.branch-summary=true"},
-		{"/setup subagent-max-depth 2", "applied: subagent-max-depth=2"},
-		{"/setup limits bash-timeout-ms 45000", "applied: limits.bash-timeout-ms=45000"},
-		{"/setup limits bash-max-output-bytes 32768", "applied: limits.bash-max-output-bytes=32768"},
-		{"/setup limits read-max-bytes 131072", "applied: limits.read-max-bytes=131072"},
-		{"/setup limits search-max-lines 100", "applied: limits.search-max-lines=100"},
-		{"/setup limits llm-timeout-seconds 60", "applied: limits.llm-timeout-seconds=60"},
-		{"/setup limits extension-timeout-seconds 7", "applied: limits.extension-timeout-seconds=7"},
-		{"/setup limits session-max-tokens 100000", "applied: limits.session-max-tokens=100000"},
-		{"/setup limits session-max-cost 1.5", "applied: limits.session-max-cost=1.5"},
-		{"/setup limits session-max-duration-seconds 300", "applied: limits.session-max-duration-seconds=300"},
-		{"/setup limits parallel-subagents 3", "applied: limits.parallel-subagents=3"},
-		{"/setup limits bash-memory-mb 256", "applied: limits.bash-memory-mb=256"},
-		{"/setup limits bash-process-max 64", "applied: limits.bash-process-max=64"},
-		{"/setup limits bash-file-size-mb 10", "applied: limits.bash-file-size-mb=10"},
-		{"/setup strict-config true", "applied: strict-config=true"},
-		{"/setup project-trust trusted", "applied: default-project-trust=trusted"},
-		{"/setup hide-thinking true", "applied: hide-thinking-block=true"},
-		{"/setup mouse false", "applied: mouse=false"},
+		{"/config theme gost", "applied: theme=gost"},
+		{"/config mode ask", "applied: permission-mode=ask"},
+		{"/config scrollbar hidden", "applied: fullscreen-scrollbar=hidden"},
+		{"/config double-escape fork", "applied: double-escape-action=fork"},
+		{"/config skills false", "applied: enable-skill-commands=false"},
+		{"/config scroll-lines 2", "applied: scroll-lines=2"},
+		{"/config quiet-startup header", "applied: quiet-startup=header"},
+		{"/config tui-mode regular", "applied: tui-mode=regular"},
+		{"/config log-level debug", "applied: log-level=debug"},
+		{"/config max-tokens 4096", "applied: max-tokens=4096"},
+		{"/config max-steps 12", "applied: max-steps=12"},
+		{"/config session-dir /tmp/we-sess", "applied: session-dir=/tmp/we-sess"},
+		{"/config session-dir default", "applied: session-dir=default"},
+		{"/config redaction entities EMAIL,URL", "applied: redaction.entities=EMAIL,URL"},
+		{"/config redaction allowlist alice@example.com", "applied: redaction.allowlist=alice@example.com"},
+		{"/config redaction tags SECRETWORD:CUSTOM", "applied: redaction.tags=SECRETWORD:CUSTOM"},
+		{"/config compaction enabled false", "applied: compaction.enabled=false"},
+		{"/config compaction reserve-tokens 8192", "applied: compaction.reserve-tokens=8192"},
+		{"/config compaction keep-recent-tokens 500", "applied: compaction.keep-recent-tokens=500"},
+		{"/config compaction branch-summary true", "applied: compaction.branch-summary=true"},
+		{"/config subagent-max-depth 2", "applied: subagent-max-depth=2"},
+		{"/config limits bash-timeout-ms 45000", "applied: limits.bash-timeout-ms=45000"},
+		{"/config limits bash-max-output-bytes 32768", "applied: limits.bash-max-output-bytes=32768"},
+		{"/config limits read-max-bytes 131072", "applied: limits.read-max-bytes=131072"},
+		{"/config limits search-max-lines 100", "applied: limits.search-max-lines=100"},
+		{"/config limits llm-timeout-seconds 60", "applied: limits.llm-timeout-seconds=60"},
+		{"/config limits extension-timeout-seconds 7", "applied: limits.extension-timeout-seconds=7"},
+		{"/config limits session-max-tokens 100000", "applied: limits.session-max-tokens=100000"},
+		{"/config limits session-max-cost 1.5", "applied: limits.session-max-cost=1.5"},
+		{"/config limits session-max-duration-seconds 300", "applied: limits.session-max-duration-seconds=300"},
+		{"/config limits parallel-subagents 3", "applied: limits.parallel-subagents=3"},
+		{"/config limits bash-memory-mb 256", "applied: limits.bash-memory-mb=256"},
+		{"/config limits bash-process-max 64", "applied: limits.bash-process-max=64"},
+		{"/config limits bash-file-size-mb 10", "applied: limits.bash-file-size-mb=10"},
+		{"/config strict-config true", "applied: strict-config=true"},
+		{"/config project-trust trusted", "applied: default-project-trust=trusted"},
+		{"/config hide-thinking true", "applied: hide-thinking-block=true"},
+		{"/config mouse false", "applied: mouse=false"},
 	}
 	for _, st := range steps {
 		out := s.handleCommand(st.cmd)
@@ -178,7 +178,7 @@ func TestSetupDirectValuesAndLiveApply(t *testing.T) {
 	if !strings.HasPrefix(masked, "__WE_") {
 		t.Errorf("live redaction tag not applied: %q", masked)
 	}
-	out := s.handleCommand("/setup redaction disable true")
+	out := s.handleCommand("/config redaction disable true")
 	if !strings.Contains(out, "warning: redaction disabled") || !strings.Contains(out, "applied: redaction.disable=true") {
 		t.Errorf("redaction disable output = %q", out)
 	}
@@ -213,10 +213,10 @@ func TestSetupDirectValuesAndLiveApply(t *testing.T) {
 	}
 	// Invalid values are rejected fail-closed and do not change the file.
 	before, _ := os.ReadFile(filepath.Join(os.Getenv("WE_AGENT_DIR"), "config.yaml"))
-	if out := s.handleCommand("/setup max-tokens 0"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config max-tokens 0"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid max-tokens = %q", out)
 	}
-	if out := s.handleCommand("/setup lang xx"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config lang xx"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid lang = %q", out)
 	}
 	after, _ := os.ReadFile(filepath.Join(os.Getenv("WE_AGENT_DIR"), "config.yaml"))
@@ -251,7 +251,7 @@ func TestSetupModelDirectAndWizard(t *testing.T) {
 		bindings:  LoadKeybindings(filepath.Join(dir, "keybindings.yaml")),
 	}
 	// Wizard offers models plus special selectors and Enter keeps the current value.
-	out := s.handleCommand("/setup model")
+	out := s.handleCommand("/config model")
 	if !s.setupWizardActive() {
 		t.Fatalf("model wizard not opened: %q", out)
 	}
@@ -285,13 +285,13 @@ func TestSetupModelDirectAndWizard(t *testing.T) {
 		t.Fatalf("DefaultModel = %q, want auto", loaded.DefaultModel)
 	}
 	// Direct special selector via area value form.
-	if out := s.handleCommand("/setup model last"); !strings.Contains(out, "applied: default-model=last") {
+	if out := s.handleCommand("/config model last"); !strings.Contains(out, "applied: default-model=last") {
 		t.Errorf("direct model last = %q", out)
 	}
 	if r, err := config.Load(""); err != nil || r.DefaultModel != "last" {
 		t.Errorf("DefaultModel after direct = %q err=%v", r.DefaultModel, err)
 	}
-	if out := s.handleCommand("/setup model missing/x"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config model missing/x"); !strings.Contains(out, "error:") {
 		t.Errorf("unknown model accepted: %q", out)
 	}
 }
@@ -301,7 +301,7 @@ func TestSetupWizardEnterDefaultsCancelAndFailClosed(t *testing.T) {
 	ctx := context.Background()
 
 	// Multi-step wizard: Enter keeps defaults, typed values replace.
-	s.handleCommand("/setup compaction")
+	s.handleCommand("/config compaction")
 	if !s.setupWizardActive() || len(s.setupSteps) != 4 {
 		t.Fatalf("compaction wizard steps = %d active=%v", len(s.setupSteps), s.setupWizardActive())
 	}
@@ -325,7 +325,7 @@ func TestSetupWizardEnterDefaultsCancelAndFailClosed(t *testing.T) {
 	}
 
 	// Fail-closed wizard validation keeps the same step and changes nothing.
-	s.handleCommand("/setup max-tokens")
+	s.handleCommand("/config max-tokens")
 	out := s.handleSetupInput("0")
 	if !strings.Contains(out, "error:") {
 		t.Fatalf("invalid wizard value = %q", out)
@@ -342,13 +342,13 @@ func TestSetupWizardEnterDefaultsCancelAndFailClosed(t *testing.T) {
 	}
 
 	// Esc cancels the whole area without writing partial changes.
-	s.handleCommand("/setup compaction")
+	s.handleCommand("/config compaction")
 	s.submit(ctx, "false")
 	s.handleKeyName(ctx, "escape", 0, nil)
 	if s.setupActive() {
 		t.Errorf("Esc did not cancel setup wizard")
 	}
-	if !strings.Contains(strings.Join(s.transcript, "\n"), "setup cancelled") {
+	if !strings.Contains(strings.Join(s.transcript, "\n"), "config cancelled") {
 		t.Errorf("setup cancel message missing")
 	}
 	afterCancel, _ := config.Load("")
@@ -357,24 +357,24 @@ func TestSetupWizardEnterDefaultsCancelAndFailClosed(t *testing.T) {
 	}
 
 	// Unknown area and typo suggestions.
-	if out := s.handleCommand("/setup bogus"); !strings.Contains(out, "unknown setup area") || !strings.Contains(out, "Did you mean") {
-		t.Errorf("unknown setup area = %q", out)
+	if out := s.handleCommand("/config bogus"); !strings.Contains(out, "unknown config area") || !strings.Contains(out, "Did you mean") {
+		t.Errorf("unknown config area = %q", out)
 	}
-	out = s.handleCommand("/setup")
-	if !strings.Contains(out, "Setup areas") {
-		t.Fatalf("bare /setup = %q", out)
+	out = s.handleCommand("/config")
+	if !strings.Contains(out, "Config areas") {
+		t.Fatalf("bare /config = %q", out)
 	}
-	if out := s.handleSetupInput("lagn"); !strings.Contains(out, "unknown setup area") || !strings.Contains(out, "Did you mean: lang") {
+	if out := s.handleSetupInput("lagn"); !strings.Contains(out, "unknown config area") || !strings.Contains(out, "Did you mean: lang") {
 		t.Errorf("area typo suggestion = %q", out)
 	}
-	if out := s.handleSetupInput("cancel"); !strings.Contains(out, "setup cancelled") || s.setupActive() {
+	if out := s.handleSetupInput("cancel"); !strings.Contains(out, "config cancelled") || s.setupActive() {
 		t.Errorf("area cancel = %q active=%v", out, s.setupActive())
 	}
 	// Direct multi-param errors.
-	if out := s.handleCommand("/setup limits nope 1"); !strings.Contains(out, "unknown parameter") {
+	if out := s.handleCommand("/config limits nope 1"); !strings.Contains(out, "unknown parameter") {
 		t.Errorf("unknown param = %q", out)
 	}
-	if out := s.handleCommand("/setup limits bash-timeout-ms"); !strings.Contains(out, "missing value") {
+	if out := s.handleCommand("/config limits bash-timeout-ms"); !strings.Contains(out, "missing value") {
 		t.Errorf("missing value = %q", out)
 	}
 }
@@ -384,14 +384,14 @@ func TestSetupKeysFirstCallCreatesFileAndWizard(t *testing.T) {
 	dir := os.Getenv("WE_AGENT_DIR")
 	kbPath := filepath.Join(dir, "keybindings.yaml")
 	if _, err := os.Stat(kbPath); err == nil {
-		t.Fatalf("keybindings.yaml unexpectedly exists before /setup keys")
+		t.Fatalf("keybindings.yaml unexpectedly exists before /config keys")
 	}
-	out := s.handleCommand("/setup keys")
+	out := s.handleCommand("/config keys")
 	if !strings.Contains(out, "keybindings created:") || !strings.Contains(out, "Active keybindings") {
-		t.Fatalf("/setup keys output = %q", out)
+		t.Fatalf("/config keys output = %q", out)
 	}
 	if _, err := os.Stat(kbPath); err != nil {
-		t.Fatalf("keybindings.yaml was not created on first /setup keys: %v", err)
+		t.Fatalf("keybindings.yaml was not created on first /config keys: %v", err)
 	}
 	data, _ := os.ReadFile(kbPath)
 	if !strings.Contains(string(data), "app.model.select") {
@@ -434,9 +434,9 @@ func TestSetupKeysCaptureDirectDefaultsAndPreserveExisting(t *testing.T) {
 	kbPath := filepath.Join(dir, "keybindings.yaml")
 
 	// Pressing a key combination at an empty key step captures it.
-	out := s.handleCommand("/setup keys")
+	out := s.handleCommand("/config keys")
 	if !strings.Contains(out, "keybindings created:") {
-		t.Fatalf("first /setup keys = %q", out)
+		t.Fatalf("first /config keys = %q", out)
 	}
 	s.rawMode = true
 	target := 0
@@ -472,21 +472,21 @@ func TestSetupKeysCaptureDirectDefaultsAndPreserveExisting(t *testing.T) {
 	if got := kb.Action("ctrl+shift+k"); got != "app.model.select" {
 		t.Errorf("captured ctrl+shift+k action = %q, want app.model.select", got)
 	}
-	// Existing file is preserved by the next /setup keys (no overwrite on open).
+	// Existing file is preserved by the next /config keys (no overwrite on open).
 	s2 := &session{opts: s.opts, cfg: config.Default(), themeName: "dark", theme: s.theme,
 		bindings: LoadKeybindings(kbPath), redaction: redact.NewDefault()}
-	out = s2.handleCommand("/setup keys")
+	out = s2.handleCommand("/config keys")
 	if strings.Contains(out, "keybindings created:") {
 		t.Errorf("existing keybindings.yaml reported as created: %q", out)
 	}
 	s2.cancelSetup()
 	kb = LoadKeybindings(kbPath)
 	if got := kb.Action("ctrl+shift+k"); got != "app.model.select" {
-		t.Errorf("existing custom binding lost after /setup keys: %q", got)
+		t.Errorf("existing custom binding lost after /config keys: %q", got)
 	}
 
 	// Direct symbolic input with normalization.
-	out = s2.handleCommand("/setup keys tui.editor.cursorLeft Ctrl+L, Alt+X")
+	out = s2.handleCommand("/config keys tui.editor.cursorLeft Ctrl+L, Alt+X")
 	if !strings.Contains(out, "applied: keybindings tui.editor.cursorLeft=ctrl+l, alt+x") {
 		t.Errorf("direct keys output = %q", out)
 	}
@@ -498,14 +498,14 @@ func TestSetupKeysCaptureDirectDefaultsAndPreserveExisting(t *testing.T) {
 		t.Errorf("direct normalized alt+x = %q", got)
 	}
 
-	// /setup keys --defaults creates/resets the file without starting a wizard.
-	out = s2.handleCommand("/setup keys tui.editor.cursorLeft alt+z")
+	// /config keys --defaults creates/resets the file without starting a wizard.
+	out = s2.handleCommand("/config keys tui.editor.cursorLeft alt+z")
 	if !strings.Contains(out, "applied: keybindings") {
 		t.Errorf("direct disable setup failed: %q", out)
 	}
-	out = s2.handleCommand("/setup keys --defaults")
+	out = s2.handleCommand("/config keys --defaults")
 	if !strings.Contains(out, "keybindings defaults written:") {
-		t.Fatalf("/setup keys --defaults = %q", out)
+		t.Fatalf("/config keys --defaults = %q", out)
 	}
 	if s2.setupActive() {
 		t.Errorf("--defaults started a wizard/prompt")
@@ -522,7 +522,7 @@ func TestSetupKeysCaptureDirectDefaultsAndPreserveExisting(t *testing.T) {
 	if err := os.Remove(kbPath); err != nil {
 		t.Fatal(err)
 	}
-	out = s2.handleCommand("/setup keys --defaults")
+	out = s2.handleCommand("/config keys --defaults")
 	if !strings.Contains(out, "keybindings defaults written:") {
 		t.Errorf("--defaults create output = %q", out)
 	}
@@ -531,14 +531,14 @@ func TestSetupKeysCaptureDirectDefaultsAndPreserveExisting(t *testing.T) {
 	}
 	// Invalid key syntax rejected fail-closed.
 	before, _ := os.ReadFile(kbPath)
-	if out := s2.handleCommand("/setup keys tui.editor.cursorLeft hyper+k"); !strings.Contains(out, "error:") {
+	if out := s2.handleCommand("/config keys tui.editor.cursorLeft hyper+k"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid key accepted: %q", out)
 	}
 	after, _ := os.ReadFile(kbPath)
 	if string(before) != string(after) {
 		t.Errorf("invalid key modified keybindings.yaml")
 	}
-	if out := s2.handleCommand("/setup keys --defaults extra"); !strings.Contains(out, "error:") {
+	if out := s2.handleCommand("/config keys --defaults extra"); !strings.Contains(out, "error:") {
 		t.Errorf("extra --defaults arg accepted: %q", out)
 	}
 }
@@ -564,19 +564,19 @@ func TestSetupCommandArgsCompletion(t *testing.T) {
 			}
 		}
 	}
-	has(set("/setup "), "lang", "mode", "model", "theme", "redaction", "keys", "limits", "show", "reload", "cancel")
-	has(set("/setup lang "), "auto", "ru", "en")
-	has(set("/setup mode "), "chat", "ask", "read-all", "accept-edits", "full-access", "all")
-	has(set("/setup redaction "), "disable", "entities", "allowlist", "tags")
-	has(set("/setup redaction disable "), "true", "false")
-	has(set("/setup compaction "), "enabled", "reserve-tokens", "keep-recent-tokens", "branch-summary")
-	has(set("/setup limits "), "bash-timeout-ms", "session-max-cost", "parallel-subagents")
-	has(set("/setup keys "), "--defaults", "app.model.select")
-	has(set("/setup keys app.model.select "), "default", "disable")
-	help := s.commandHelpText("/setup")
-	for _, want := range []string{"Usage: /setup [<area> [<param>] [<value>]]", "Arguments:", "/setup keys --defaults"} {
+	has(set("/config "), "lang", "mode", "model", "theme", "redaction", "keys", "limits", "show", "reload", "cancel")
+	has(set("/config lang "), "auto", "ru", "en")
+	has(set("/config mode "), "chat", "ask", "read-all", "accept-edits", "full-access", "all")
+	has(set("/config redaction "), "disable", "entities", "allowlist", "tags")
+	has(set("/config redaction disable "), "true", "false")
+	has(set("/config compaction "), "enabled", "reserve-tokens", "keep-recent-tokens", "branch-summary")
+	has(set("/config limits "), "bash-timeout-ms", "session-max-cost", "parallel-subagents")
+	has(set("/config keys "), "--defaults", "app.model.select")
+	has(set("/config keys app.model.select "), "default", "disable")
+	help := s.commandHelpText("/config")
+	for _, want := range []string{"Usage: /config [<area> [<param>] [<value>]]", "Arguments:", "/config keys --defaults"} {
 		if !strings.Contains(help, want) {
-			t.Errorf("/setup help missing %q:\n%s", want, help)
+			t.Errorf("/config help missing %q:\n%s", want, help)
 		}
 	}
 }

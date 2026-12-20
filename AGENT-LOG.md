@@ -1939,3 +1939,22 @@
 - Проверки: `go test ./...` PASS, `make check` PASS, `make trace`,
   `make glossary-check`, `make docs-i18n-check`, `make commands-check`,
   `make man-check`, `make trace-check` — PASS.
+
+## Сессия 2026-12-20: паритет имени TUI `/config` ↔ CLI `we config` (AI-ассистент)
+
+- По замечанию Автора: CLI использует `we config`, TUI — `/setup`;
+  нарушен паритет имён CLI/TUI. Каноническая TUI-команда настроек
+  переименована в `/config` (полный синтаксис `/config [<area>
+  [<param>] [<value>]]`), `/setup` и `/settings` оставлены скрытыми
+  алиасами без рекламы в `/help` и автодополнении.
+- Обновлены `internal/tui/command_registry.go` (Name `/config`,
+  canonical aliases), пользовательские строки `setup.go`/`tui.go`/
+  `editor.go`/`commands.go` (`Config areas`/`Config wizard`/`config
+  cancelled`, сообщения `usage: /config ...`), тесты `setup_test.go`,
+  `tui_test.go`, `command_registry_test.go`, golden `help-80x24`,
+  tmux `UI-002` (`/config` в `/help`).
+- Документы: SPEC B/C/D/Q/T/V/SPEC.md, man RU/EN, guide RU/EN,
+  план 0064, `D-88`, TRACE-MAP/TRACE; исправлена категория
+  `Models/settings`.
+- Проверки: `go test ./internal/tui ./internal/cmd` PASS;
+  `make build`; tmux 25/25 PASS (UI-002 с `/config`, UI-009 SKIP без pi).

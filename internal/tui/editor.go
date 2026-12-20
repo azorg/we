@@ -861,7 +861,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.say("energy cancelled")
 		default:
 			s.cancelSetup()
-			s.say("setup cancelled")
+			s.say("config cancelled")
 		}
 		return
 	}

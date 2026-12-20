@@ -778,3 +778,17 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `/setup keys <action> <keys|default|disable>`,
   `/setup keys --defaults` без мастера; горячие клавиши не хранятся в
   `config.yaml`. Тесты `internal/tui/setup_test.go`; `make check` PASS.
+
+## Сессия 2026-12-20: паритет TUI `/config` ↔ CLI `we config` (D-88)
+
+- По замечанию Автора исправлен паритет имён: TUI-команда настроек —
+  `/config` (эквивалент CLI `we config`), `/setup` и `/settings` —
+  скрытые алиасы (`command_registry.go`, `setup.go`, `tui.go`,
+  `editor.go`, `commands.go`); `/help` и автодополнение показывают
+  только `/config`.
+- Обновлены тесты (`TestSetupCommandAndHiddenSettingsAlias`,
+  `TestCommandRegistry*`, `setup_test.go`), golden `help-80x24`,
+  tmux `UI-002`, SPEC B/C/D/Q/T/V/SPEC.md, guide/man RU/EN, план 0064,
+  `D-88`, TRACE-MAP/TRACE.
+- Проверки: `go test ./internal/tui ./internal/cmd` PASS; tmux 25/25
+  PASS (UI-009 SKIP без pi в PATH).

@@ -825,8 +825,8 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	// Settings areas and live changes.
 	input := strings.Join([]string{
-		"/setup theme gost", "/setup mode accept-edits", "/setup redaction disable true",
-		"/setup scrollbar hidden", "/setup double-escape fork",
+		"/config theme gost", "/config mode accept-edits", "/config redaction disable true",
+		"/config scrollbar hidden", "/config double-escape fork",
 		"/theme cyberpunk", "/reload", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -859,30 +859,32 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 
 func TestSetupCommandAndHiddenSettingsAlias(t *testing.T) {
 	s := &session{cfg: config.Default(), bindings: LoadKeybindings("")}
-	outSetup := s.handleCommand("/setup")
-	if !strings.Contains(outSetup, "Setup areas") || !s.setupAreaPrompt {
-		t.Fatalf("/setup output = %q prompt=%v", outSetup, s.setupAreaPrompt)
+	outConfig := s.handleCommand("/config")
+	if !strings.Contains(outConfig, "Config areas") || !s.setupAreaPrompt {
+		t.Fatalf("/config output = %q prompt=%v", outConfig, s.setupAreaPrompt)
 	}
 	s.cancelSetup()
-	outAlias := s.handleCommand("/settings")
-	if !strings.Contains(outAlias, "Setup areas") || !s.setupAreaPrompt {
-		t.Fatalf("/settings alias output = %q prompt=%v", outAlias, s.setupAreaPrompt)
+	for _, alias := range []string{"/setup", "/settings"} {
+		outAlias := s.handleCommand(alias)
+		if !strings.Contains(outAlias, "Config areas") || !s.setupAreaPrompt {
+			t.Fatalf("%s alias output = %q prompt=%v", alias, outAlias, s.setupAreaPrompt)
+		}
+		s.cancelSetup()
+		if _, ok := s.lookupCommand(alias); !ok {
+			t.Fatalf("%s hidden alias not resolvable", alias)
+		}
 	}
-	s.cancelSetup()
-	if _, ok := s.lookupCommand("/settings"); !ok {
-		t.Fatalf("/settings hidden alias not resolvable")
-	}
-	foundSetup := false
+	foundConfig := false
 	for _, spec := range s.commandRegistry() {
-		if spec.Name == "/setup" {
-			foundSetup = true
+		if spec.Name == "/config" {
+			foundConfig = true
 		}
-		if spec.Name == "/settings" {
-			t.Errorf("/settings must not be advertised as a primary command")
+		if spec.Name == "/setup" || spec.Name == "/settings" {
+			t.Errorf("%s must not be advertised as a primary command", spec.Name)
 		}
 	}
-	if !foundSetup {
-		t.Errorf("/setup missing from command registry")
+	if !foundConfig {
+		t.Errorf("/config missing from command registry")
 	}
 }
 
@@ -1071,8 +1073,8 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 	svc, _ := perm.NewService(agentDir, ws)
 	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
 	input := strings.Join([]string{
-		"/setup keys tui.editor.cursorLeft ctrl+l, alt+x",
-		"/setup mouse false",
+		"/config keys tui.editor.cursorLeft ctrl+l, alt+x",
+		"/config mouse false",
 		"/name test session", "/session", "/new", "/hotkeys",
 		"/thinking low", "/resume", "/quit",
 	}, "\n") + "\n"

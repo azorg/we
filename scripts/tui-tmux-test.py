@@ -262,7 +262,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.wait_text("we", "Editor keys:")
         lines = tmux.capture("we")
         text = "\n".join(lines)
-        for token in ["/model", "/thinking", "/scoped-models", "/setup", "/perm", "/full-access", "/redaction", "/compact", "/reload", "/trust", "/mcp", "/hotkeys", "/search"]:
+        for token in ["/model", "/thinking", "/scoped-models", "/config", "/perm", "/full-access", "/redaction", "/compact", "/reload", "/trust", "/mcp", "/hotkeys", "/search"]:
             check(token in text, f"help token split or missing: {token}\n{text}")
         for i, l in enumerate(lines):
             check(visible_len(l) <= 80, f"line {i+1} wider than 80: {l!r}")

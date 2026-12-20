@@ -38,9 +38,9 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
 - keybindings: `~/.we/keybindings.yaml` (JSON `keybindings.json`, в т.ч.
   импорт pi-совместимого JSON) — отдельный файл для горячих клавиш;
   они MUST NOT храниться/дублироваться в `config.yaml`, настройка и
-  просмотр — `/setup keys`, `/hotkeys`, `/hotkeys` читает активные
-  привязки из этого файла; при первом `/setup keys` файл создаётся с
-  текущими/встроенными привязками, `/setup keys --defaults` создаёт или
+  просмотр — `/config keys`, `/hotkeys`, `/hotkeys` читает активные
+  привязки из этого файла; при первом `/config keys` файл создаётся с
+  текущими/встроенными привязками, `/config keys --defaults` создаёт или
   перезаписывает его встроенными значениями по умолчанию без мастера;
   до создания файла действуют встроенные значения по умолчанию;
 - extensions state: `~/.we/extensions.yaml` (JSON `extensions.json`;
@@ -77,7 +77,7 @@ defaults. Неизвестные ключи — предупреждение (и
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
 - `mouse`: SGR mouse reporting (click/wheel) в raw TUI (по умолчанию
-  `true`, отключается в `/setup` или `we config set mouse false`);
+  `true`, отключается в `/config` или `we config set mouse false`);
 - `theme`: имя встроенной или пользовательской темы TUI (по умолчанию
   `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
   gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half/pi; пользовательские

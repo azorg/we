@@ -203,9 +203,9 @@ func builtinCommandSpecs() []commandSpec {
 			Handler: func(s *session, _ []string) string { return s.handleScopedModels() },
 		},
 		{
-			Name: "/setup", Category: "Models/settings", Short: "open settings by area (wizard/direct)",
-			Description: "Configure we by area with a /wizard-style interactive master or direct values. Bare /setup prompts for an area with Tab completion; /setup <area> runs the area wizard (Enter keeps the default/current value); /setup <area> <value> and /setup <area> <param> <value> apply directly (equivalent to we config set); /setup keys edits all hotkeys (created in keybindings.yaml) and /setup keys --defaults writes defaults without the wizard. /settings is kept as a hidden alias.",
-			Usage:       "/setup [<area> [<param>] [<value>]]",
+			Name: "/config", Category: "Models/settings", Short: "open settings by area (wizard/direct)",
+			Description: "Configure we by area with a /wizard-style interactive master or direct values. Bare /config prompts for an area with Tab completion; /config <area> runs the area wizard (Enter keeps the default/current value); /config <area> <value> and /config <area> <param> <value> apply directly (equivalent to we config set); /config keys edits all hotkeys (created in keybindings.yaml) and /config keys --defaults writes defaults without the wizard. /setup and /settings are kept as hidden aliases.",
+			Usage:       "/config [<area> [<param>] [<value>]]",
 			Args: []commandArgHint{
 				{Name: "area", Description: "settings area (lang, mode, model, theme, redaction, keys, limits, ...)"},
 				{Name: "param|value", Description: "parameter name for multi-parameter areas or a value for single-parameter areas"},
@@ -215,9 +215,9 @@ func builtinCommandSpecs() []commandSpec {
 				return s.completeSetupArgs(prior, "")
 			},
 			Examples: []string{
-				"/setup", "/setup lang", "/setup lang ru", "/setup theme pi",
-				"/setup limits bash-timeout-ms 60000", "/setup keys",
-				"/setup keys --defaults", "/setup keys app.model.select ctrl+l",
+				"/config", "/config lang", "/config lang ru", "/config theme pi",
+				"/config limits bash-timeout-ms 60000", "/config keys",
+				"/config keys --defaults", "/config keys app.model.select ctrl+l",
 			},
 			Handler: func(s *session, args []string) string { return s.startSetup(args) },
 		},
@@ -281,7 +281,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/hotkeys", Category: "Models/settings", Short: "show active keybindings",
-			Description: "List active keybindings (editor, navigation, models, sessions, queues) from keybindings.yaml; edit them in /setup keys or ~/.we/keybindings.yaml.",
+			Description: "List active keybindings (editor, navigation, models, sessions, queues) from keybindings.yaml; edit them in /config keys or ~/.we/keybindings.yaml.",
 			Usage:       "/hotkeys", Examples: []string{"/hotkeys"},
 			Handler: func(s *session, _ []string) string { return s.hotkeysText() },
 		},
@@ -646,8 +646,8 @@ func canonicalCommandName(name string) string {
 	switch name {
 	case "/permissions":
 		return "/perm"
-	case "/settings":
-		return "/setup"
+	case "/setup", "/settings":
+		return "/config"
 	}
 	return name
 }

@@ -80,7 +80,7 @@ we --version
    действий в TUI».
 5. Основные команды TUI: `/help` (справка), `/model` (выбор модели),
    `/mode` (режим прав), `/perm` (правила), `/trust` (доверие),
-   `/setup` (настройки).
+   `/config` (настройки).
 6. Для сценария или пакетной работы используйте CLI, например:
 
    ```bash
@@ -249,7 +249,7 @@ CLI; настройки и правила можно смотреть и мен�
 
 - в TUI: `/mode <режим>` меняет режим текущей сессии, `/perm mode
   <режим>` сохраняет его в файл конфигурации, `/full-access` включает
-  `full-access` на сессию; `/setup mode <режим>` также меняет режим;
+  `full-access` на сессию; `/config mode <режим>` также меняет режим;
 - в CLI: `we perm mode <режим>` сохраняет `permission-mode`,
   `we run --permission-mode <режим>` и `we tui --permission-mode <режим>`
   задают режим запуска; `--full-access`, `--yolo` и `--auto` равны
@@ -410,7 +410,7 @@ Shell-команды выполняются в санитизированном 
   хранилище.
 - Настройка `default-project-trust: ask|trusted|denied` (по умолчанию
   `ask`) задает поведение при отсутствии сохраненного решения;
-  `/setup project-trust <значение>` или `we config set default-project-trust <значение>`.
+  `/config project-trust <значение>` или `we config set default-project-trust <значение>`.
 
 ### Управляемая политика (managed policy)
 
@@ -579,7 +579,7 @@ TUI — основной пользовательский интерфейс; п
 описан во «Введении». `we tui` (или `we` на TTY) открывает интерактивный экран
 (заголовок/транскрипт/редактор/футер). Slash-команды: `/help`, `/quit`,
 `/mode`, `/full-access`, `/model`, `/perm`, `/redaction` и др.
-Полный список команд — `/help` (группы Models/setup, Permissions,
+Полный список команд — `/help` (группы Models/settings, Permissions,
 Privacy, Sessions, Context, General, Custom); `/help <команда>` и
 `/<команда> -h|--help` показывают usage/описание/аргументы/примеры без
 выполнения. Аргументы и подкоманды (`/model`, `/thinking`, `/perm`,
@@ -592,8 +592,8 @@ Privacy, Sessions, Context, General, Custom); `/help <команда>` и
 false` (`WE_ENABLE_SKILL_COMMANDS=false` или `we config set
 enable-skill-commands false`) отключает регистрацию/исполнение
 `/skill:<name>`, оставляя скилы загруженными как ресурс. Полный перечень
-TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/setup —
-`/model`, `/thinking`, `/scoped-models`, `/setup`, `/lang`, `/wizard`, `/energy`, `/theme`,
+TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
+`/model`, `/thinking`, `/scoped-models`, `/config`, `/lang`, `/wizard`, `/energy`, `/theme`,
 `/hotkeys`; Permissions — `/perm`, `/mode`, `/full-access`; Privacy —
 `/redaction`, `/preview-request`; Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
@@ -602,7 +602,7 @@ TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/setup —
 `/<prompt-template>`. Без TTY используется построчный режим; при TTY на
 stdin построчный/regular-редактор поддерживает правку курсором, историю
 (Up/Down), TAB-дополнение команд/аргументов/`@`-путей и отмену по Ctrl+C.
-`/lang [auto|ru|en]` переключает язык TUI (`ui.lang`, по умолчанию `en`; `auto` определяет по `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), `/setup lang` (или `/setup lang ru`) задаёт его; `/tree [фильтр]` открывает интерактивный выбор сообщения истории
+`/lang [auto|ru|en]` переключает язык TUI (`ui.lang`, по умолчанию `en`; `auto` определяет по `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), `/config lang` (или `/config lang ru`) задаёт его; `/tree [фильтр]` открывает интерактивный выбор сообщения истории
 (`default|all|user|assistant|noTools|tools`); выбор сообщения форкает
 сессию от этого префикса, `/fork <index>` форкает явно.
 
@@ -644,11 +644,11 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 в очередь, `Alt+Up` возвращает очередь в редактор. Действия сессий
 `app.session.new`/`tree`/`fork`/`resume` доступны для назначения (по
 умолчанию без клавиш). `/hotkeys` показывает фактические привязки; менять
-их можно в `/setup keys` или в `~/.we/keybindings.yaml`
+их можно в `/config keys` или в `~/.we/keybindings.yaml`
 (`keybindings.json`), например `ctrl+l`, `ctrl+shift+p`, `alt+x`; порядок
 модификаторов нормализуется, `/reload` применяет изменения. Первый вызов
-`/setup keys` создаёт `~/.we/keybindings.yaml` (встроенные привязки по
-умолчанию); `/setup keys --defaults` создаёт или перезаписывает файл
+`/config keys` создаёт `~/.we/keybindings.yaml` (встроенные привязки по
+умолчанию); `/config keys --defaults` создаёт или перезаписывает файл
 умолчаниями без запуска мастера. Мастер проходит по всем действиям:
 `Enter` оставляет привязку, символические имена через запятую (например
 `Ctrl+L, Alt+X`) или нажатие комбинации при пустом поле ввода заменяют
@@ -665,7 +665,7 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 `scroll-lines` (1..3, по умолчанию 3; `we config set scroll-lines 2`);
 когда всё помещается, полоса скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
 (по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
-в файле конфигурации, командой `we config set fullscreen-scrollbar <mode>` или `/setup scrollbar <mode>`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. `/setup` настраивает параметры по областям: `/setup` без аргументов запрашивает область (`TAB` — автодополнение и подсказка вариантов), `/setup <область>` запускает пошаговый мастер в духе `/wizard` (`Enter` принимает текущее значение/значение по умолчанию, ввод заменяет, `TAB` дополняет, `Esc`/`cancel` отменяет без записи), `/setup <область> <значение>` (например `/setup lang ru`, `/setup theme pi`, `/setup scrollbar hidden`) и `/setup <область> <параметр> <значение>` (например `/setup limits bash-timeout-ms 60000`) применяют сразу. Области: `lang`, `mode`, `model` (`provider/model[:thinking]|last|default|auto`), `theme`, `redaction` (`disable`, `entities`, `allowlist`, `tags`), `keys`, `mouse`, `provider` (мастер провайдера), `scrollbar`, `double-escape`, `skills` (`enable-skill-commands`), `scroll-lines`, `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir`, `compaction` (`enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`), `subagent-max-depth`, `limits` (`limits.*`), `strict-config`, `project-trust` (`default-project-trust`), `hide-thinking` (`hide-thinking-block`); `/setup keys` — мастер всех горячих клавиш. Вызовы/результаты инструментов показываются сворачиваемыми компонентами (`Ctrl+O` разворачивает вывод инструмента), thinking-блоки сворачиваются/разворачиваются `Ctrl+T` (или скрываются `hide-thinking-block: true`), `Ctrl+S` сохраняет текущую модель/thinking как `default-model`, а `!команда`/`!!команда` выполняют ограниченный пользовательский shell-компонент (`!!` также отправляет вывод модели). `we config get/set/unset` поддерживает те же ключи и применяет redaction на лету; авто-компакция срабатывает перед запросом при превышении `context-window − reserve-tokens`, а `/compact` использует LLM-суммаризацию (с архивом и откатом при ошибке).
+в файле конфигурации, командой `we config set fullscreen-scrollbar <mode>` или `/config scrollbar <mode>`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. `/config` настраивает параметры по областям: `/config` без аргументов запрашивает область (`TAB` — автодополнение и подсказка вариантов), `/config <область>` запускает пошаговый мастер в духе `/wizard` (`Enter` принимает текущее значение/значение по умолчанию, ввод заменяет, `TAB` дополняет, `Esc`/`cancel` отменяет без записи), `/config <область> <значение>` (например `/config lang ru`, `/config theme pi`, `/config scrollbar hidden`) и `/config <область> <параметр> <значение>` (например `/config limits bash-timeout-ms 60000`) применяют сразу. Области: `lang`, `mode`, `model` (`provider/model[:thinking]|last|default|auto`), `theme`, `redaction` (`disable`, `entities`, `allowlist`, `tags`), `keys`, `mouse`, `provider` (мастер провайдера), `scrollbar`, `double-escape`, `skills` (`enable-skill-commands`), `scroll-lines`, `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir`, `compaction` (`enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`), `subagent-max-depth`, `limits` (`limits.*`), `strict-config`, `project-trust` (`default-project-trust`), `hide-thinking` (`hide-thinking-block`); `/config keys` — мастер всех горячих клавиш. Вызовы/результаты инструментов показываются сворачиваемыми компонентами (`Ctrl+O` разворачивает вывод инструмента), thinking-блоки сворачиваются/разворачиваются `Ctrl+T` (или скрываются `hide-thinking-block: true`), `Ctrl+S` сохраняет текущую модель/thinking как `default-model`, а `!команда`/`!!команда` выполняют ограниченный пользовательский shell-компонент (`!!` также отправляет вывод модели). `we config get/set/unset` поддерживает те же ключи и применяет redaction на лету; авто-компакция срабатывает перед запросом при превышении `context-window − reserve-tokens`, а `/compact` использует LLM-суммаризацию (с архивом и откатом при ошибке).
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
 локальных моделей — `power-watts`, `energy-price-kwh` и
@@ -691,7 +691,7 @@ TUI `/energy`; приоритет Дж/токен над мощностью × �
 (`header` оставляет только строку версии). В двух
 нижних строках футера: каталог/git/модель и
 сессия/контекст/токены/стоимость/режим/thinking/правила (режим и тема —
-в `/setup mode`/`/setup theme` и `/hotkeys`); значения футера раскрашены семантическими
+в `/config mode`/`/config theme` и `/hotkeys`); значения футера раскрашены семантическими
 цветами активной темы, а линейки редактора — контрастным цветом `rule`.
 
 В футере путь внутри `$HOME` показывается как `~`/`~/...`, вне дома —
@@ -787,7 +787,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
   (`WE_AUDIT_DIR` переопределяет каталог);
 - `~/.we/trust.yaml` (`trust.json`) — решения доверия проектам;
 - `~/.we/keybindings.yaml` (`keybindings.json`) — горячие клавиши TUI
-  (создаётся при первом `/setup keys` или `/setup keys --defaults`; до
+  (создаётся при первом `/config keys` или `/config keys --defaults`; до
   этого действуют встроенные умолчания);
 - `~/.we/extensions.yaml` (`extensions.json`) — флаги включения
   расширений;

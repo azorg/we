@@ -425,10 +425,10 @@ func (s *session) sayHighlightedCommands(text string) {
 func (s *session) inputModeIndicator() (string, string) {
 	switch {
 	case s.setupAreaPrompt:
-		return "Setup area · Enter=ok, Esc=cancel, Tab=complete", s.theme.Prompt
+		return "Config area · Enter=ok, Esc=cancel, Tab=complete", s.theme.Prompt
 	case s.setupWizardActive():
 		step := s.setupSteps[s.setupStep]
-		label := fmt.Sprintf("Setup wizard %s %d/%d · %s · Enter=ok, Esc=cancel",
+		label := fmt.Sprintf("Config wizard %s %d/%d · %s · Enter=ok, Esc=cancel",
 			s.setupArea, s.setupStep+1, len(s.setupSteps), step.Key)
 		if len(step.Choices) > 0 {
 			label += ", Tab=complete"
@@ -495,7 +495,7 @@ func (s *session) inputPromptPrefix() string {
 	var prompt string
 	switch {
 	case s.setupAreaPrompt:
-		prompt = "Setup area (Tab=complete, Enter=select, Esc=cancel):"
+		prompt = "Config area (Tab=complete, Enter=select, Esc=cancel):"
 	case s.setupWizardActive():
 		prompt = s.setupStepPrompt(s.setupSteps[s.setupStep])
 	case s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps):
@@ -2157,7 +2157,7 @@ func (s *session) handleMenu(line string) string {
 		}
 	}
 	switch line {
-	case "0", "q", "back", "/setup", "/settings":
+	case "0", "q", "back", "/config", "/setup", "/settings":
 		s.menu = false
 		return ""
 	case "1":
