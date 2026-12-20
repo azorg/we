@@ -134,6 +134,16 @@ Go-расширения должны предоставлять собранны
 `register`. Для структурированной диагностики используйте
 `we ext lint --json`.
 
+### События и хуки
+
+Расширения объявляют имена хуков в `register()` (массив `hooks` для Lua,
+`hooks` в результате process `register`). Поддерживаемые события жизненного
+цикла: `agent_start`, `agent_end`, `tool_call`, `tool_execution_start`,
+`tool_execution_end`, `tool_result`, `message_update` и `error`.
+Lua-расширения получают их через `event(name, payload)`; Go/Python —
+JSON-RPC запросом `event` с `{name, payload}`. Ошибки хуков изолированы и
+не роняют ядро; хуки не расширяют права родителя.
+
 ### Prompt- и skill-рантаймы
 
 Prompt-расширения предоставляют `prompt.md` и необязательные шаблоны в

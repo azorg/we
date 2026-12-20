@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
@@ -233,5 +234,52 @@ func Test_Main_ExtInvokeLua(t *testing.T) {
 	}
 	if code, _, _ := runMainWithIO(t, "", "ext", "invoke", dir, "lua_echo", `{bad`); code != 2 {
 		t.Errorf("invalid json invoke code = %d, want 2", code)
+	}
+}
+
+func TestRegisterExtensionHookDispatch(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	dir := filepath.Join(agent, "ext", "hookext")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	manifest := "name: hookext\nversion: 0.1.0\napi_version: \"1\"\nruntime: lua\ndescription: hook test\nentry: main.lua\npermissions: {}\n"
+	luaSrc := `local count = 0
+function register()
+  return {
+    tools = {{name = "hook_count", description = "count events", schema = {type = "object"}}},
+    hooks = {"tool_execution_end"},
+  }
+end
+function invoke(name, args)
+  return {count = count}
+end
+function event(name, payload)
+  if name == "tool_execution_end" then count = count + 1 end
+end
+`
+	if err := os.WriteFile(filepath.Join(dir, "manifest.yaml"), []byte(manifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "main.lua"), []byte(luaSrc), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	reg := tools.NewRegistry()
+	cleanup, warnings, dispatch, err := registerExtensionToolsWithEvents(reg, ws, false, nil, false, 2*time.Second)
+	if err != nil {
+		t.Fatalf("register: %v warnings=%v", err, warnings)
+	}
+	defer cleanup()
+	dispatch(context.Background(), "tool_execution_end", map[string]any{"tool": "x"})
+	dispatch(context.Background(), "agent_start", map[string]any{})
+	tool, ok := reg.Get("hook_count")
+	if !ok {
+		t.Fatalf("hook_count tool missing: %v warnings=%v", reg.SortedNames(), warnings)
+	}
+	res, err := tool.Handler(context.Background(), ws, json.RawMessage(`{}`), tools.StrictPolicy())
+	if err != nil || res.IsError || !strings.Contains(res.Output, `"count":1`) {
+		t.Fatalf("hook count = %+v err=%v", res, err)
 	}
 }

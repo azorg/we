@@ -9,7 +9,7 @@ AC-ZERO-001	PASS	`doc/ai/qa/zero-config.md`: копирование бинаря
 INV-BUILD-001	PASS	`CGO_ENABLED=0`, 5 внешних модулей в `pkg/EXTERNAL.md`, `check-external` PASS	-
 INV-BUILD-002	PASS	версия только из `VERSION.txt`, проверяется `check-scaffold.sh`	-
 INV-CFG-001	PASS	YAML/JSON, env, валидация; проектный overlay `D-34` реализован (`LoadWorkspace`, `--approve/--no-approve`), но полный набор ключей схемы ещё не покрыт	-
-INV-EXT-001	PARTIAL	манифест/permissions/рантаймы/audit есть; единый capability/events/commands API в ядре не завершён	-
+INV-EXT-001	PARTIAL	манифест/permissions/рантаймы/audit/hooks-events есть; единый capability/commands/flags/providers/renderers API в ядре не завершён	-
 INV-EXT-002	PARTIAL	Lua sandbox; Go/Python-процессы в bwrap с сетевым allowlist по permissions и маскированием секретов; capability fs/exec/secrets/model/tools декларируются, но не все принудительно ограничены в рантаймах	-
 INV-PROC-001	PROC	SPEC/решения/планы ведутся; трасса `TRACE.tsv` пока отсутствует	-
 INV-SEC-001	PASS	fail-closed права/trust/redaction/0600/audit/secret scan/managed policy; телеметрии нет; гейты sast-gate/trace-check	-
@@ -66,7 +66,7 @@ REQ-E-031	PASS	Lua timeout/sandbox, Go/Python bwrap/таймауты, ошибк
 REQ-E-032	PASS	`make test-race` PASS по всем пакетам 2026-12-20; отмена/таймауты/завершение горутин покрыты тестами core/llm/tools	-
 REQ-E-040	PASS	xlog logfmt уровни/формат/ротация (`WE_LOG_FILE`), stderr по умолчанию и при TUI/JSON, без секретов/PII, `we doctor`/`we diag`, телеметрии нет; тесты `internal/log`, `internal/cmd/logging_test.go`	-
 REQ-E-041	PASS	`we diag [--output FILE]` только по явному действию, предупреждение о содержимом, bundle 0600 без секретов/промптов/сырых аргументов/сессий/логов; тест `TestDiagBundleSanitized`	-
-REQ-EXT-001	PARTIAL	манифест/валидация/scaffold/lint/state, Lua/Go/Python runtime в bwrap, MCP, skills/prompts, tools в run/TUI; нет единого capability/events/hooks/commands/flags/providers/renderers API в ядре	-
+REQ-EXT-001	PARTIAL	манифест/валидация/scaffold/lint/state, Lua/Go/Python runtime в bwrap, MCP, skills/prompts, tools и hooks/events (agent/tool/message) в run/TUI/RPC; нет единого capability/commands/flags/providers/renderers API и принудительного fs/exec/secrets для всех рантаймов	-
 REQ-EXT-010	PASS	документация автора RU/EN (`doc/manual/extensions.{ru,en}.md`), `we ext new/lint/test/invoke` с машиночитаемой `--json` диагностикой, пилот 12/12 PASS (`AC-EXT-01`)	-
 REQ-EXT-020	PASS	`.we-pack`, `MANIFEST.sha256`, traversal/secret-защиты, `install --yes` без исполнения, Ed25519 `MANIFEST.sig`, `--trusted-keys`, `--review-token`, tamper/invalid signature reject, `enable/disable/uninstall`, export/import алиасы; тесты `pkg/ext/pack_test.go`; внешний хостинг каталога отложен `D-48`/`OPEN-13`	-
 REQ-EXT-030	PASS	Lua pure-Go sandbox с лимитами; Go/Python JSON-RPC stdio в Linux bubblewrap (ro-root, private /tmp/proc, sanitized env, net только по permissions), явная ошибка без bwrap, `we ext test`/`invoke`, интеграционные тесты `pkg/ext/*runtime_test.go`, `internal/cmd/ext_runtime_test.go`, пилот 12/12	-
@@ -108,7 +108,7 @@ REQ-SEC-030	PASS	канонический workspace, symlink/escape deny, защ
 REQ-SEC-031	PASS	su/sudo/doas/pkexec/runas/gosu/setpriv/mount/umount и обёртки/группировки/shell -c/eval; тесты Test_GuardBash*	-
 REQ-SEC-032	PASS	полный разбор invocation (wrappers/пайпы/редиректы/подстановки/обфускация hex/base64/xxd/metadata/sockets), rm/dd/mkfs/git/packages; тесты Test_GuardBash*	-
 REQ-SEC-033	PARTIAL	санитизированное env + safe Git defaults, network/privileged socket/SSH-agent deny, timeout/WaitDelay/bounded output, kill process group на Linux, настраиваемые лимиты `limits.*`; нет memory/process-count caps	-
-REQ-SEC-034	PASS	детерминированный конвейер mode→managed deny/hook→guard/rules (deny>ask>allow, project только сужает)→approval (точный tool+resource, once/session/project/global/deny)→sandbox; managed policy перекрывает full-access, hook fail-closed, неизвестный инструмент/неразбираемый ввод deny, audit фиксирует правило/подтвердившего; тесты core/cmd/policy	-
+REQ-SEC-034	PASS	детерминированный конвейер mode→managed deny/hook→guard/rules (deny>ask>allow, project только сужает)→approval (точный tool+resource, once/session/project/global/deny)→sandbox; managed policy перекрывает full-access, tool_call_before fail-closed, extension hooks изолированы, неизвестный инструмент/неразбираемый ввод deny, audit фиксирует правило/подтвердившего; тесты core/cmd/policy	-
 REQ-SEC-035	PASS	secret paths deny, content-secret scan при read/grep (PEM/ключи/токены), redaction исходящих данных, `--preview-request`/`/preview-request`, сессии/экспорт/логи без секретов; тесты `security_test.go`/redaction	-
 REQ-SEC-036	PARTIAL	trust/protected config, sanitize ANSI/control/bidi/zero-width Unicode в markdown/TUI, prompt injection отделён от политики; нет явного показа источника каждого действия в UI	-
 REQ-SEC-037	PARTIAL	pkg/EXTERNAL, pack signature/review-token, install no-exec, protected config; нет trust handoff/Git safe-flags проверки	-

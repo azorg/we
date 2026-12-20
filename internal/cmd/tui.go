@@ -186,8 +186,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
+	extDispatch := func(context.Context, string, any) {}
 	if !noTools {
-		extCleanup, extWarnings, extErr := registerExtensionToolsWithTimeout(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
+		var extCleanup func()
+		var extWarnings []string
+		var extErr error
+		extCleanup, extWarnings, extDispatch, extErr = registerExtensionToolsWithEvents(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
 			return 1
@@ -329,6 +333,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		logger.Debug("tui request", "model", resolved.Ref, "mode", string(mode), "history", len(history), "attachments", len(attachments))
 		wrappedEvent := func(ev core.Event) {
+			dispatchCoreEvent(ctx, extDispatch, ev)
 			switch ev.Type {
 			case core.EventToolStart:
 				logger.Debug("tool start", "tool", ev.Tool)
@@ -339,7 +344,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 				onEvent(ev)
 			}
 		}
-		return core.Run(ctx, core.Options{
+		extDispatch(ctx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
+		res, runErr := core.Run(ctx, core.Options{
 			WorkDir:            workDir,
 			Model:              resolved.Model,
 			MaxTokens:          maxTokens,
@@ -368,6 +374,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			SessionMaxCost:     cfg.Limits.SessionMaxCost,
 			SessionMaxDuration: sessionMaxDurationFromConfig(cfg),
 		}, prompt)
+		extDispatch(ctx, "agent_end", map[string]any{"model": resolved.Ref, "error": runErr != nil})
+		return res, runErr
 	}
 	sessionDir = resolveSessionDir(sessionDir, cfg)
 	var store *session.FileStore
@@ -420,7 +428,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		NoTools:        noTools,
 		NoContextFiles: noContextFiles,
 		MCPResources:   mcpResources,
-		ProjectTrusted: &trustedProject,
+		ProjectTrusted: func() *bool {
+			if approveProject || noApproveProject {
+				v := trustedProject
+				return &v
+			}
+			return nil
+		}(),
 	})
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)

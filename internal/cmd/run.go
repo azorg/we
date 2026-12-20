@@ -320,8 +320,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	defer mcpCleanup()
+	extDispatch := func(context.Context, string, any) {}
 	if !noTools {
-		extCleanup, extWarnings, extErr := registerExtensionToolsWithTimeout(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
+		var extCleanup func()
+		var extWarnings []string
+		var extErr error
+		extCleanup, extWarnings, extDispatch, extErr = registerExtensionToolsWithEvents(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", extErr)
 			return 1
@@ -396,7 +400,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			noSession: sessSel.noSession, noContext: noContext, systemPrompt: systemText,
 			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory, audit: auditRec,
 			toolLimits: toolLimitsFromConfig(cfg), maxSessionTokens: cfg.Limits.SessionMaxTokens,
-			maxSessionCost: cfg.Limits.SessionMaxCost, maxSessionDuration: sessionMaxDurationFromConfig(cfg), managed: managed,
+			maxSessionCost: cfg.Limits.SessionMaxCost, maxSessionDuration: sessionMaxDurationFromConfig(cfg), managed: managed, extDispatch: extDispatch,
 		}
 		return rs.run()
 	}
@@ -406,6 +410,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	var jsonOut *jsonEventWriter
 	onEvent := func(ev core.Event) {
+		dispatchCoreEvent(sigCtx, extDispatch, ev)
 		switch ev.Type {
 		case core.EventToolStart:
 			logger.Debug("tool start", "tool", ev.Tool)
@@ -430,6 +435,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		})
 		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
 	}
+	extDispatch(sigCtx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
 	res, err := core.Run(sigCtx, core.Options{
 		WorkDir:            workDir,
 		Model:              resolved.Model,
@@ -459,6 +465,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		SessionMaxCost:     cfg.Limits.SessionMaxCost,
 		SessionMaxDuration: sessionMaxDurationFromConfig(cfg),
 	}, prompt)
+	extDispatch(sigCtx, "agent_end", map[string]any{"model": resolved.Ref, "error": err != nil})
 	if err != nil {
 		logger.Debug("run error", "model", resolved.Ref)
 		if jsonOut != nil {

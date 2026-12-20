@@ -50,6 +50,7 @@ type rpcSession struct {
 	thinking           string
 	audit              *audit.Recorder
 	managed            *policy.Policy
+	extDispatch        func(context.Context, string, any)
 	toolLimits         tools.Limits
 	maxSessionTokens   int
 	maxSessionCost     float64
@@ -176,6 +177,9 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 		}()
 		s.out.emitFor("message", map[string]any{"role": "user", "text": prompt}, reqID)
 		onEvent := func(ev core.Event) {
+			if s.extDispatch != nil {
+				dispatchCoreEvent(ctx, s.extDispatch, ev)
+			}
 			s.out.eventFor(ev, reqID)
 		}
 		res, err := core.Run(ctx, core.Options{

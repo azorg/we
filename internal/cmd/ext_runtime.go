@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 )
@@ -25,7 +26,46 @@ type extLuaTool struct {
 type extToolRuntime interface {
 	Register(context.Context) (ext.Registration, error)
 	Invoke(context.Context, string, map[string]any) (json.RawMessage, error)
+	Event(context.Context, string, any) error
 	Shutdown(context.Context) error
+}
+
+func parseExtHookNames(items []any) map[string]bool {
+	out := map[string]bool{}
+	for _, raw := range items {
+		switch v := raw.(type) {
+		case string:
+			if name := strings.TrimSpace(v); name != "" {
+				out[name] = true
+			}
+		case map[string]any:
+			if name, _ := v["name"].(string); strings.TrimSpace(name) != "" {
+				out[strings.TrimSpace(name)] = true
+			}
+		}
+	}
+	return out
+}
+
+func dispatchCoreEvent(ctx context.Context, dispatch func(context.Context, string, any), ev core.Event) {
+	if dispatch == nil {
+		return
+	}
+	payload := map[string]any{"tool": ev.Tool, "input": ev.Input, "output": ev.Output, "is_error": ev.IsError, "delta": ev.Delta}
+	switch ev.Type {
+	case core.EventToolStart:
+		dispatch(ctx, "tool_call", payload)
+		dispatch(ctx, "tool_execution_start", payload)
+	case core.EventToolEnd:
+		dispatch(ctx, "tool_result", payload)
+		dispatch(ctx, "tool_execution_end", payload)
+	case core.EventError:
+		dispatch(ctx, "error", payload)
+	case core.EventThinkingDelta:
+		dispatch(ctx, "message_update", payload)
+	case core.EventTextDelta:
+		dispatch(ctx, "message_update", payload)
+	}
 }
 
 func parseExtTools(items []any) []extLuaTool {
@@ -125,13 +165,21 @@ func registerExtensionToolsWithPaths(reg *tools.Registry, workspace string, trus
 }
 
 func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, error) {
+	cleanup, warnings, _, err := registerExtensionToolsWithEvents(reg, workspace, trusted, explicitPaths, noDiscovery, timeout)
+	return cleanup, warnings, err
+}
+
+// registerExtensionToolsWithEvents is the extension loader with a hook
+// dispatcher: extensions that advertised hooks in register() receive lifecycle
+// and agent events via Event(). Hook errors are isolated and never crash core.
+func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, func(context.Context, string, any), error) {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
 	agentDir := config.DefaultDir()
 	explicitInfos, err := explicitExtensionInfos(explicitPaths)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	explicitByPath := map[string]bool{}
 	for _, it := range explicitInfos {
@@ -157,10 +205,26 @@ func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, tr
 	}
 	var warnings []string
 	var runtimes []extToolRuntime
+	type hookTarget struct {
+		name  string
+		rt    extToolRuntime
+		hooks map[string]bool
+	}
+	var hookTargets []hookTarget
 	cleanup := func() {
 		for _, rt := range runtimes {
 			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 			_ = rt.Shutdown(ctx)
+			cancel()
+		}
+	}
+	dispatch := func(ctx context.Context, event string, payload any) {
+		for _, ht := range hookTargets {
+			if !ht.hooks[event] {
+				continue
+			}
+			callCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			_ = ht.rt.Event(callCtx, event, payload)
 			cancel()
 		}
 	}
@@ -216,6 +280,9 @@ func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, tr
 			warnings = append(warnings, fmt.Sprintf("extension %q register: %v", it.Name, err))
 			continue
 		}
+		if hooks := parseExtHookNames(regResp.Hooks); len(hooks) > 0 {
+			hookTargets = append(hookTargets, hookTarget{name: m.Name, rt: rt, hooks: hooks})
+		}
 		for _, t := range parseExtTools(regResp.Tools) {
 			if used[t.Name] {
 				warnings = append(warnings, fmt.Sprintf("extension %q: duplicate tool name %q skipped", it.Name, t.Name))
@@ -256,7 +323,7 @@ func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, tr
 			})
 		}
 	}
-	return cleanup, warnings, nil
+	return cleanup, warnings, dispatch, nil
 }
 
 // EOF: "ext_runtime.go"

@@ -131,6 +131,17 @@ from `main.go`); Python extensions use system `python3` and the entry script.
 sandboxed `initialize` and `register` smoke checks. Use `we ext lint --json`
 for structured diagnostics.
 
+### Events and hooks
+
+Extensions advertise hook names in `register()` (`hooks` array for Lua,
+`hooks` in the process `register` result). Supported lifecycle events are
+`agent_start`, `agent_end`, `tool_call`, `tool_execution_start`,
+`tool_execution_end`, `tool_result`, `message_update` and `error`. Lua
+extensions receive them through `event(name, payload)`; Go/Python extensions
+receive an `event` JSON-RPC request with `{name, payload}`. Hook errors are
+isolated and never crash the core, and hooks cannot expand parent
+permissions.
+
 ### Prompt and skill runtimes
 
 Prompt extensions provide `prompt.md` plus optional templates in

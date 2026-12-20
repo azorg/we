@@ -121,6 +121,7 @@ type session struct {
 	editorTop             int
 	undoStack             []editSnapshot
 	redoStack             []editSnapshot
+	trustPrompt           bool
 	modelPatterns         []string
 	skillPaths            []string
 	noSkills              bool
@@ -214,6 +215,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		noThemes:           opts.NoThemes,
 	}
 	s.loadResources()
+	s.maybeTrustPrompt()
 	themeName := opts.Config.Theme
 	if strings.TrimSpace(opts.InitialTheme) != "" {
 		themeName = opts.InitialTheme
@@ -533,6 +535,30 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	line = s.expandPastes(line)
+	if s.trustPrompt {
+		ans := strings.ToLower(strings.TrimSpace(line))
+		switch ans {
+		case "y", "yes", "allow", "trust":
+			if err := trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Trusted); err != nil {
+				s.say("error: trust: " + err.Error())
+				return
+			}
+			v := true
+			s.opts.ProjectTrusted = &v
+			s.trustPrompt = false
+			s.say(s.reloadConfig())
+			s.say("trust: trusted " + s.opts.WorkDir)
+		case "n", "no", "deny":
+			_ = trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Denied)
+			v := false
+			s.opts.ProjectTrusted = &v
+			s.trustPrompt = false
+			s.say("trust: denied " + s.opts.WorkDir)
+		default:
+			s.say("Please answer y (trust) or n (deny).")
+		}
+		return
+	}
 	if s.wizard {
 		if out := s.handleWizardInput(line); out != "" {
 			s.say(out)
@@ -716,7 +742,47 @@ func (s *session) projectTrusted() bool {
 		return *s.opts.ProjectTrusted
 	}
 	decision, err := trust.Get(config.DefaultDir(), ws)
-	return err == nil && decision == trust.Trusted
+	if err == nil && decision == trust.Trusted {
+		return true
+	}
+	if err != nil || decision == trust.Ask {
+		if cfg, cerr := config.Load(""); cerr == nil {
+			switch strings.ToLower(strings.TrimSpace(cfg.DefaultProjectTrust)) {
+			case "trusted":
+				return true
+			case "denied":
+				return false
+			}
+		}
+	}
+	return false
+}
+
+func projectHasResources(workDir string) bool {
+	if strings.TrimSpace(workDir) == "" {
+		return false
+	}
+	for _, rel := range []string{".we", "AGENTS.md", "CLAUDE.md", "agents"} {
+		if _, err := os.Stat(filepath.Join(workDir, rel)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *session) maybeTrustPrompt() {
+	if s.opts.ProjectTrusted != nil || !projectHasResources(s.opts.WorkDir) {
+		return
+	}
+	decision, err := trust.Get(config.DefaultDir(), s.opts.WorkDir)
+	if err != nil || decision != trust.Ask {
+		return
+	}
+	if cfg, cerr := config.Load(""); cerr == nil && strings.TrimSpace(cfg.DefaultProjectTrust) != "" && strings.ToLower(strings.TrimSpace(cfg.DefaultProjectTrust)) != "ask" {
+		return
+	}
+	s.trustPrompt = true
+	s.say("Project resources found in " + s.opts.WorkDir + " (.we/, AGENTS.md/CLAUDE.md, agents/). Trust this project? Type y to allow or n to deny.")
 }
 
 func mergeSkills(base, extra []ext.Skill) []ext.Skill {
