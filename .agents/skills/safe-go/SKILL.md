@@ -1,6 +1,6 @@
 ---
 name: safe-go
-description: Safe Go development: safety, security, boundaries, filesystem, FFI, crypto and secrets; use for any trusted-boundary Go change, review, or before tagging.
+description: 'Safe Go development: safety, security, boundaries, filesystem, FFI, crypto and secrets; use for any trusted-boundary Go change, review, or before tagging.'
 ---
 
 # Safe Go development (safety + security)

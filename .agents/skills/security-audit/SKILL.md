@@ -1,6 +1,6 @@
 ---
 name: security-audit
-description: Security audit of code and requirements: error classes, evidence, internal audit of all defects; use before release, after an incident or when checking audit readiness.
+description: 'Security audit of code and requirements: error classes, evidence, internal audit of all defects; use before release, after an incident or when checking audit readiness.'
 ---
 
 # Security audit of code and requirements

@@ -1,6 +1,6 @@
 ---
 name: context-index
-description: Navigate the repository through the weidx index: build, check freshness, search sym/refs/file/map, and read only the needed range; use before reading code and when searching "where is this".
+description: 'Navigate the repository through the weidx index: build, check freshness, search sym/refs/file/map, and read only the needed range; use before reading code and when searching "where is this".'
 ---
 
 # Context and index
