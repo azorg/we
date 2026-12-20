@@ -38,7 +38,7 @@ we <command> [options] [args...]
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
-| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--h`, `-help/--help`, `-v/--version` |
+| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--preview-request`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--h`, `-help/--help`, `-v/--version` |
 
 `--thinking`: `off|minimal|low|medium|high|xhigh|max` (клампится по
 способностям модели). `--models`: точные ID/`provider/model`, fuzzy/

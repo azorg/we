@@ -23,6 +23,7 @@ import "github.com/azorg/we/internal/tui"
   - [func (*Keybindings) Save](#Keybindings.Save)
   - [func (*Keybindings) Set](#Keybindings.Set)
 - [type Options](#Options)
+- [type Previewer](#Previewer)
 - [type Streams](#Streams)
 - [type Theme](#Theme)
   - [func LoadThemePaths](#LoadThemePaths)
@@ -90,7 +91,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L82-L85>)
+## type [App](<interface.go#L86-L89>)
 
 App is the TUI component contract.
 
@@ -171,7 +172,7 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L29-L79>)
+## type [Options](<interface.go#L32-L83>)
 
 Options configures one TUI session.
 
@@ -187,6 +188,7 @@ type Options struct {
 	Thinking     string
 	Mode         core.PermissionMode
 	Executor     Executor
+	Previewer    Previewer
 	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
@@ -227,6 +229,15 @@ type Options struct {
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
 	SkipSetupWizard bool
 }
+```
+
+<a name="Previewer"></a>
+## type [Previewer](<interface.go#L29>)
+
+Previewer builds a masked provider request preview without sending it.
+
+```go
+type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
 ```
 
 <a name="Streams"></a>

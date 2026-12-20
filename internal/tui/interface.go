@@ -25,6 +25,9 @@ type Streams struct {
 // model and approver. It is provided by cmd/we so the TUI reuses the core.
 type Executor func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, onEvent func(core.Event)) (core.Result, error)
 
+// Previewer builds a masked provider request preview without sending it.
+type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
+
 // Options configures one TUI session.
 type Options struct {
 	Streams      Streams
@@ -37,6 +40,7 @@ type Options struct {
 	Thinking     string
 	Mode         core.PermissionMode
 	Executor     Executor
+	Previewer    Previewer
 	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session

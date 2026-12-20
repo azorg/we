@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -44,7 +45,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	var sessionDir, modelsPatterns, tuiMode string
 	var sessSel sessionSelection
 	var resFlags resourceFlags
-	var auto, fullAccess, yolo, noMCP, noContextFiles bool
+	var auto, fullAccess, yolo, noMCP, noContextFiles, previewRequest bool
 	var approveProject, noApproveProject bool
 	var toolkit, excludeTools stringListFlag
 	var noTools, noBuiltinTools bool
@@ -71,6 +72,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
 	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
 	fs.BoolVar(&noContextFiles, "nc", false, "alias for --no-context-files")
+	fs.BoolVar(&previewRequest, "preview-request", false, "print the masked provider request and exit without sending")
 	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
 	fs.Var(&toolkit, "tools", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
 	fs.Var(&excludeTools, "xt", "exclude tools by name/glob (repeatable/comma list)")
@@ -207,22 +209,24 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		permMode = core.PermissionFullAccess
 	}
 	key := apiKey
-	if key == "" {
-		resolvedKey, err := config.ResolveAPIKey(resolved, config.DefaultDir())
-		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
-			return 1
+	if !previewRequest {
+		if key == "" {
+			resolvedKey, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+			if err != nil {
+				fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
+				return 1
+			}
+			key = resolvedKey
 		}
-		key = resolvedKey
-	}
-	if key == "" && llm.APIRequiresKey(resolved.API) {
-		envHint := resolved.APIKeyEnv
-		if envHint == "" {
-			envHint = "the provider API key env"
+		if key == "" && llm.APIRequiresKey(resolved.API) {
+			envHint := resolved.APIKeyEnv
+			if envHint == "" {
+				envHint = "the provider API key env"
+			}
+			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
+			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config wizard` (CLI), `we tui` (opens the setup wizard on dialogs), or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
+			return 2
 		}
-		fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
-		fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config wizard` (CLI), `we tui` (opens the setup wizard on dialogs), or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
-		return 2
 	}
 
 	var attachments []llm.ContentBlock
@@ -234,16 +238,6 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		prompt = expanded
 		attachments = att
-	}
-	client, err := llm.NewClient(llm.ProviderSpec{
-		API:     resolved.API,
-		BaseURL: resolved.BaseURL,
-		APIKey:  key,
-		Headers: resolved.Headers,
-	}, resolved.Model)
-	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
-		return 2
 	}
 
 	store := session.NewFileStore(sessionDir)
@@ -330,6 +324,45 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	printVerboseStartup(streams, "we run", resolved.Ref, workDir, len(registry.SortedNames()))
 	logger := newStderrLogger(cfg, streams.Stderr)
 	logger.Debug("run start", "model", resolved.Ref, "workdir", workDir, "mode", string(permMode), "tools", len(registry.SortedNames()), "offline", offlineMode())
+	if previewRequest {
+		req, err := core.PreviewRequest(core.Options{
+			WorkDir:            workDir,
+			Model:              resolved.Model,
+			MaxTokens:          maxTokens,
+			Mode:               permMode,
+			Registry:           registry,
+			History:            history,
+			Redaction:          redaction,
+			SystemPrompt:       systemText,
+			AppendSystemPrompt: appendText,
+			Subagents:          subagents,
+			NoContextFiles:     noContext,
+			Thinking:           thinking,
+			Attachments:        attachments,
+			ModelInput:         resolved.ModelConfig.Input,
+		}, prompt)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: preview: %v\n", err)
+			return 1
+		}
+		data, err := json.MarshalIndent(req, "", "  ")
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: preview: %v\n", err)
+			return 1
+		}
+		fmt.Fprintln(streams.Stdout, string(data))
+		return 0
+	}
+	client, err := llm.NewClient(llm.ProviderSpec{
+		API:     resolved.API,
+		BaseURL: resolved.BaseURL,
+		APIKey:  key,
+		Headers: resolved.Headers,
+	}, resolved.Model)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if mode == "rpc" {

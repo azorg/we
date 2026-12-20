@@ -286,6 +286,14 @@ func builtinCommandSpecs() []commandSpec {
 			Handler:  func(s *session, args []string) string { return s.handleRedaction(args) },
 		},
 		{
+			Name: "/preview-request", Category: "Privacy", Short: "preview masked provider request",
+			Description: "Build and print the masked provider request for the prompt (including history, system prompt, tools and @path attachments) without sending it.",
+			Usage:       "/preview-request <prompt...>",
+			Args:        []commandArgHint{{Name: "prompt", Description: "prompt text (supports @path mentions)"}},
+			Examples:    []string{"/preview-request explain internal/cmd"},
+			Handler:     func(s *session, args []string) string { return s.handlePreviewRequest(args) },
+		},
+		{
 			Name: "/new", Category: "Sessions", Short: "start a new session",
 			Description: "Clear the transcript/history and start a fresh session while keeping configuration and resources.",
 			Usage:       "/new", Examples: []string{"/new"},

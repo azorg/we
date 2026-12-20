@@ -141,7 +141,7 @@ REQ-TEST-010	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TOOL-001	PASS	read/bash/edit/write/grep/find/ls, `--tools/-xt/-nt/-nbt`, `defaultTools` в схеме пока отсутствует (флаги работают)	-
 REQ-TOOL-002	PARTIAL	chat/ask/accept-edits/full-access, approvals once/session/project/global/deny, dir-subtree, guard/sandbox Linux bwrap, project trust; нет managed policy/receipts/Seatbelt/Windows sandbox (`OPEN-01/15`)	-
 REQ-TOOL-003	PARTIAL	лимиты/таймауты вывода bash/инструментов и структурированные ошибки; нет полного набора конфигурируемых лимитов и capability-API для всех рантаймов	-
-REQ-TUI-001	PARTIAL	большинство slash-команд и клавиш есть; `/settings`/`/tree`/`/resume`/`/login`/`/logout` — упрощённые, нет `/debug`, `/lang`, `/preview-request`	-
+REQ-TUI-001	PARTIAL	большинство slash-команд и клавиш есть; `/settings`/`/resume`/`/login`/`/logout` — упрощённые, нет `/lang`	-
 REQ-TUI-002	PARTIAL	fullscreen/regular, редактор/перенос/autocomplete/скроллбар/темы/история; нет полного pi-уровня `011..018` и i18n RU/EN	-
 REQ-TUI-003	PARTIAL	общий сервис конфигурации/core; матрица паритета действий CLI↔TUI не оформлена тестами	-
 REQ-TUI-004	PARTIAL	14 тем (`dark..pi`), SGR, `NO_COLOR`/`TERM=dumb`, контраст-тест; нет полного набора семантических токенов/запроса палитры	-

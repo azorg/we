@@ -18,6 +18,7 @@ on top of this core in later slices.
 
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
+- [func PreviewRequest](#PreviewRequest)
 - [type ApprovalDecision](#ApprovalDecision)
 - [type ApprovalRequest](#ApprovalRequest)
 - [type Approver](#Approver)
@@ -37,7 +38,7 @@ on top of this core in later slices.
 - [type Usage](#Usage)
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L381-L390>)
+## func [DirectoryCapability](<loop.go#L444-L453>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -47,7 +48,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L396-L433>)
+## func [DirectoryGrantPlan](<loop.go#L459-L496>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -56,6 +57,16 @@ cover write/edit. Other tools cannot receive directory grants.
 
 ```go
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
+```
+
+<a name="PreviewRequest"></a>
+## func [PreviewRequest](<loop.go#L238-L297>)
+
+PreviewRequest builds the first provider request for prompt with the same
+system prompt, history, tools and redaction as Run, without sending it.
+
+```go
+func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
 <a name="ApprovalDecision"></a>

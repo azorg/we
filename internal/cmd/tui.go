@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -198,6 +199,50 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Tags:      cfg.Redaction.Tags,
 	})
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
+	newSubagents := func(mode core.PermissionMode) core.SubagentRunner {
+		if noTools {
+			return nil
+		}
+		return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject)
+	}
+	previewer := func(prompt string, attachments []llm.ContentBlock, history []llm.Message, ref string) (string, error) {
+		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
+		if err != nil {
+			return "", err
+		}
+		resolved, err := curCfg.Resolve(ref)
+		if err != nil {
+			return "", err
+		}
+		maxTokens := curCfg.MaxTokens
+		if resolved.MaxTokens > 0 {
+			maxTokens = resolved.MaxTokens
+		}
+		req, err := core.PreviewRequest(core.Options{
+			WorkDir:            workDir,
+			Model:              resolved.Model,
+			MaxTokens:          maxTokens,
+			Mode:               core.PermissionChat,
+			Registry:           registry,
+			History:            history,
+			Redaction:          engine,
+			SystemPrompt:       systemText,
+			AppendSystemPrompt: appendText,
+			Subagents:          newSubagents(core.PermissionChat),
+			NoContextFiles:     noContext,
+			Thinking:           resolved.Thinking,
+			Attachments:        attachments,
+			ModelInput:         resolved.ModelConfig.Input,
+		}, prompt)
+		if err != nil {
+			return "", err
+		}
+		data, err := json.MarshalIndent(req, "", "  ")
+		if err != nil {
+			return "", err
+		}
+		return string(data), nil
+	}
 	executor := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
@@ -254,18 +299,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:          engine,
 			SystemPrompt:       systemText,
 			AppendSystemPrompt: appendText,
-			Subagents: func() core.SubagentRunner {
-				if noTools {
-					return nil
-				}
-				return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject)
-			}(),
-			NoContextFiles: noContext,
-			Pricing:        pricingFromModel(resolved.ModelConfig),
-			Thinking:       resolved.Thinking,
-			OnEvent:        wrappedEvent,
-			Attachments:    attachments,
-			ModelInput:     resolved.ModelConfig.Input,
+			Subagents:          newSubagents(mode),
+			NoContextFiles:     noContext,
+			Pricing:            pricingFromModel(resolved.ModelConfig),
+			Thinking:           resolved.Thinking,
+			OnEvent:            wrappedEvent,
+			Attachments:        attachments,
+			ModelInput:         resolved.ModelConfig.Input,
 		}, prompt)
 	}
 	sessionDir = resolveSessionDir(sessionDir, cfg)
@@ -299,6 +339,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Thinking:       llm.NormalizeThinking(thinkingFlag),
 		Mode:           mode,
 		Executor:       executor,
+		Previewer:      previewer,
 		SessionStore:   store,
 		InitialSession: initialSess,
 		SessionName:    sessSel.name,

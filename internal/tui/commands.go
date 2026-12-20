@@ -549,6 +549,25 @@ func (s *session) customCommandsHelp() string {
 	return "Custom commands: " + strings.Join(parts, " ")
 }
 
+func (s *session) handlePreviewRequest(args []string) string {
+	text := strings.Join(args, " ")
+	if strings.TrimSpace(text) == "" {
+		return "usage: /preview-request <prompt...>"
+	}
+	if s.opts.Previewer == nil {
+		return "error: request preview is not configured"
+	}
+	expanded, attachments, err := expandAtMentions(text, s.opts.WorkDir)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	out, err := s.opts.Previewer(expanded, attachments, s.history, s.effectiveModelRef())
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	return out
+}
+
 func (s *session) handleCompact(args []string) string {
 	if s.busy {
 		return "compact: wait for the current request to finish"

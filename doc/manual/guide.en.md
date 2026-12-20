@@ -123,6 +123,7 @@ we redaction status
 we redaction preview "mail alice@example.com path /home/alice/project"
 we redaction off    # if it interferes (prints a warning)
 we redaction on
+we run --preview-request "check @README.md"   # masked provider request, no send
 ```
 
 Config keys:
@@ -164,7 +165,7 @@ or `we config set enable-skill-commands false`) disables
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
 Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
 `/wizard`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
-`/full-access`; Privacy — `/redaction`; Sessions — `/new`, `/session`,
+`/full-access`; Privacy — `/redaction`, `/preview-request`; Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
 `/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/quit`,

@@ -20,6 +20,10 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
     sharing that capability. Read grants cover read/grep/find/ls; write grants
     cover write/edit. Other tools cannot receive directory grants.
 
+func PreviewRequest(opts Options, prompt string) (llm.Request, error)
+    PreviewRequest builds the first provider request for prompt with the same
+    system prompt, history, tools and redaction as Run, without sending it.
+
 
 TYPES
 

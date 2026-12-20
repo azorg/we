@@ -233,6 +233,69 @@ func validateAttachments(opts Options) error {
 	return nil
 }
 
+// PreviewRequest builds the first provider request for prompt with the same
+// system prompt, history, tools and redaction as Run, without sending it.
+func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
+	if strings.TrimSpace(prompt) == "" {
+		return llm.Request{}, fmt.Errorf("core: empty prompt")
+	}
+	if opts.WorkDir == "" {
+		opts.WorkDir = "."
+	}
+	workDir, err := filepath.Abs(opts.WorkDir)
+	if err != nil {
+		return llm.Request{}, fmt.Errorf("core: resolve workdir: %w", err)
+	}
+	if opts.Model == "" {
+		opts.Model = llm.DefaultOpenCodeGoModel
+	}
+	if opts.MaxTokens <= 0 {
+		opts.MaxTokens = defaultMaxTokens
+	}
+	if opts.Mode == "" {
+		opts.Mode = PermissionChat
+	}
+	if err := validateAttachments(opts); err != nil {
+		return llm.Request{}, err
+	}
+	reg := opts.Registry
+	if reg == nil {
+		reg = tools.NewBuiltins()
+	}
+	re := opts.Redaction
+	if re == nil {
+		re = redact.NewDefault()
+	}
+	system := opts.SystemPrompt
+	if system == "" {
+		system = buildSystemPrompt(workDir, opts.NoContextFiles)
+	}
+	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
+		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
+	}
+	toolDefs := toolDefinitions(reg, opts.Subagents != nil)
+	messages := make([]llm.Message, 0, len(opts.History)+1)
+	for _, msg := range opts.History {
+		messages = append(messages, maskMessage(re, msg))
+	}
+	var userContent any = re.Mask(prompt)
+	if len(opts.Attachments) > 0 {
+		blocks := make([]llm.ContentBlock, 0, len(opts.Attachments)+1)
+		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: re.Mask(prompt)})
+		blocks = append(blocks, opts.Attachments...)
+		userContent = blocks
+	}
+	messages = append(messages, llm.Message{Role: "user", Content: userContent})
+	return maskRequest(re, llm.Request{
+		Model:     opts.Model,
+		MaxTokens: opts.MaxTokens,
+		System:    system,
+		Messages:  messages,
+		Tools:     toolDefs,
+		Thinking:  opts.Thinking,
+	}), nil
+}
+
 // executeTool checks permissions and runs one tool_use block.
 func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock) llm.ContentBlock {
 	result := llm.ContentBlock{

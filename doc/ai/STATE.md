@@ -495,3 +495,11 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   picker с форком от выбранного сообщения, `/fork [message-index]`,
   `/clone`; тесты store/tree/registry; guide RU/EN, TRACE, план 0056.
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: preview-request CLI/TUI
+
+- `REQ-SEC-035` (срез): `core.PreviewRequest`, CLI `we run --preview-request`,
+  TUI `/preview-request <prompt>` (маскированный запрос без отправки,
+  `@path` вложения, без API-ключа); тесты core/cmd/tui; docs/SPEC-V/man/
+  golden (34 команды).
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).

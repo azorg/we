@@ -77,6 +77,7 @@ type Options struct {
 	Thinking     string
 	Mode         core.PermissionMode
 	Executor     Executor
+	Previewer    Previewer
 	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
@@ -118,6 +119,9 @@ type Options struct {
 	SkipSetupWizard bool
 }
     Options configures one TUI session.
+
+type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
+    Previewer builds a masked provider request preview without sending it.
 
 type Streams struct {
 	Stdin  io.Reader

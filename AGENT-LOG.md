@@ -1553,3 +1553,17 @@
   `command_registry_test.go`; TRACE/guide RU+EN/plan 0056.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-SEC-035/044/046`/план 0055 (срез 3.4): `core.PreviewRequest` —
+  маскированный первый запрос провайдера (system/history/user/tools/
+  attachments) без отправки; CLI `we run --preview-request` (работает без
+  API-ключа, не создаёт клиент/сессию, JSON в stdout); TUI
+  `/preview-request <prompt...>` через `tui.Options.Previewer` (с `@path`
+  вложениями и маскированием); тесты `internal/core/preview_test.go`,
+  `internal/cmd/preview_test.go`, `TestTUIPreviewRequestCommand`; SPEC-D,
+  SPEC-V, guide RU/EN, man, golden `help-80x24`, `commands-check` (34
+  команды), TRACE/план 0055.
+- Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
+  `make readme`, `make check` PASS (cli-pty, tmux 23/23).
