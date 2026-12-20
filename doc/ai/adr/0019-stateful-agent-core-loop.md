@@ -6,7 +6,7 @@
 | Файл | `doc/ai/adr/0019-stateful-agent-core-loop.md` |
 | Дата | 2026-12-20 |
 | Автор | AI-ассистент |
-| Статус | ПРИНЯТО (этап 1 и этап 2 реализованы; остаётся унификация TUI-компакции/расширенные retry) |
+| Статус | ПРИНЯТО (этап 1 и этап 2 реализованы; autoContinue usage-limit — отдельный следующий шаг) |
 | Решение | `D-90` (этап 1) |
 | Область | `internal/core`, `internal/tui`, `internal/cmd`, `internal/config`, `internal/compaction`, SPEC/ARCHITECTURE |
 | Заменяет | — (уточняет ADR-0007 в части контракта ядра) |
@@ -154,6 +154,20 @@ steering в одном Run. Встроенная компакция ядра в�
 RPC/subagent; TUI-метод `maybeAutoCompact` с LLM-суммаризацией пока
 остаётся для ручного/существующего сценария и может быть сведён к
 `TransformContext`-хуку следующим срезом.
+
+3.1d. **Статус завершения этапа 2 (2026-12-20):** коммит `7b9d30b`
+(`feat(core): recover from context overflow and rely on core compaction`)
+убирает дублирующую авто-компакцию из TUI (`maybeAutoCompact` удалён,
+`TestAutoCompactionThreshold` заменён ядровым
+`TestAgentBuiltInCompactionBetweenRequests`), включает встроенную
+компакцию ядра через `Options` и добавляет однократное
+overflow-восстановление в `core.Agent` (`agent_model.go`:
+`contextOverflowError`/`compactForOverflow`, повтор запроса после
+компакции только если дельты ещё не отправлены; тесты
+`TestAgentOverflowRecoveryCompactsAndRetriesOnce`/
+`TestAgentOverflowRecoveryStopsAfterOneRetry`). Провайдерские
+retry-ошибки уже покрывает `llm.RetryClient`; `autoContinue` при
+исчерпании usage-limit остаётся отдельным следующим шагом.
 
 3.1a. **Статус реализации (2026-12-20):** этап 1 реализован коммитом
 `c59fe1b` (`fix(core): finalize gracefully at step limit instead of

@@ -2303,3 +2303,21 @@
 - Следующий шаг: свести TUI-суммаризацию компакции к
   `TransformContext`/ядру; добавить retry/overflow/autoContinue по
   образцу opencode.
+
+## Сессия 2026-12-20: этап 2 — overflow-recovery и единая компакция ядра (AI-ассистент)
+
+- Коммит `7b9d30b`: из TUI удалена дублирующая авто-компакция
+  (`maybeAutoCompact`/`estimateContextTokens`); авто-компакция теперь
+  выполняется в `core.Agent` по `Options.Compaction*` (передаются из
+  CLI/TUI/RPC/subagent), ручной `/compact` с LLM-суммаризацией остаётся.
+- В `internal/core/agent_model.go` добавлено однократное
+  overflow-восстановление: при `context length/window/...` ошибке
+  (HTTP 400/413/422) и отсутствии отправленных дельт история сжимается
+  `compaction.Compact`, запрос повторяется один раз; повторная ошибка
+  возвращается явно. Тесты:
+  `TestAgentOverflowRecoveryCompactsAndRetriesOnce`,
+  `TestAgentOverflowRecoveryStopsAfterOneRetry`.
+- Проверки: `go test ./internal/core ./internal/cmd ./internal/tui
+  -count=1` PASS; `make check` PASS (`we 0.0.1+7b9d30b`, tmux 30/30).
+- Остаток: `autoContinue` при usage-limit (как у opencode) — отдельный
+  следующий шаг.

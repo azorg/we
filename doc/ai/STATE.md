@@ -1054,3 +1054,16 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   tmux `UI-015` PASS.
 - Остаток этапа 2: свести TUI-суммаризацию компакции к
   `TransformContext`; retry/overflow/autoContinue по образцу opencode.
+
+## Сессия 2026-12-20: этап 2 — overflow-recovery и единая компакция ядра
+
+- Коммит `7b9d30b`: TUI-дублирующая авто-компакция удалена; встроенная
+  компакция ядра включена через `Options.Compaction*`; ручной `/compact`
+  с LLM-суммаризацией сохранён.
+- В `internal/core/agent_model.go` добавлено однократное
+  overflow-восстановление (компакция + повтор запроса без отправленных
+  дельт); `llm.RetryClient` покрывает transient provider retry.
+- Тесты: `TestAgentOverflowRecoveryCompactsAndRetriesOnce`,
+  `TestAgentOverflowRecoveryStopsAfterOneRetry`; `make check` PASS
+  (`we 0.0.1+7b9d30b`, tmux 30/30).
+- Остаток: `autoContinue` при usage-limit — следующий шаг.
