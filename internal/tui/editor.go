@@ -278,6 +278,10 @@ func (s *session) effectiveModelRef() string {
 }
 
 func (s *session) complete() {
+	if s.completionDismissed {
+		s.completionDismissed = false
+		s.completionKey = ""
+	}
 	if items := s.syncCompletions(); len(items) > 0 {
 		s.acceptCompletion(items)
 	}
@@ -395,6 +399,18 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		case "down":
 			if s.completionIdx < len(comps)-1 {
 				s.completionIdx++
+			}
+			return
+		case "pageup":
+			s.completionIdx -= 5
+			if s.completionIdx < 0 {
+				s.completionIdx = 0
+			}
+			return
+		case "pagedown":
+			s.completionIdx += 5
+			if s.completionIdx >= len(comps) {
+				s.completionIdx = len(comps) - 1
 			}
 			return
 		case "escape":

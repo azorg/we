@@ -6,8 +6,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/azorg/we/pkg/markdown"
 )
@@ -70,6 +73,9 @@ func (s *session) computeCompletions() []completionItem {
 			}
 		}
 	}
+	if prefix, quoted, ok := atCompletionContext(before); ok {
+		return s.fileCompletions(prefix, quoted)
+	}
 	if token == "" {
 		return nil
 	}
@@ -84,36 +90,136 @@ func (s *session) computeCompletions() []completionItem {
 				})
 			}
 		}
-	} else if strings.HasPrefix(token, "@") {
-		prefix := strings.TrimPrefix(token, "@")
-		baseDir := s.opts.WorkDir
-		if baseDir == "" {
-			baseDir = "."
+	}
+	return items
+}
+
+// atCompletionContext detects an active @path token at the cursor. It returns
+// the path prefix typed so far and whether the token is inside @"...".
+func atCompletionContext(before string) (prefix string, quoted bool, ok bool) {
+	lineStart := strings.LastIndex(before, "\n") + 1
+	line := before[lineStart:]
+	if q := strings.LastIndex(line, `@"`); q >= 0 {
+		after := line[q+2:]
+		if !strings.Contains(after, `"`) {
+			return after, true, true
 		}
-		dirPrefix, filePrefix := "", prefix
-		if idx := strings.LastIndex(prefix, "/"); idx >= 0 {
-			dirPrefix = prefix[:idx+1]
-			filePrefix = prefix[idx+1:]
+	}
+	end := len(line)
+	start := end
+	for start > 0 {
+		r, size := utf8.DecodeLastRuneInString(line[:start])
+		if unicode.IsSpace(r) || strings.ContainsRune("([{<`", r) {
+			break
 		}
-		entries, err := os.ReadDir(filepath.Join(baseDir, filepath.FromSlash(dirPrefix)))
-		if err == nil {
-			for _, e := range entries {
-				name := e.Name()
-				if strings.HasPrefix(name, ".") && !strings.HasPrefix(filePrefix, ".") {
-					continue
-				}
-				if !strings.HasPrefix(name, filePrefix) {
-					continue
-				}
-				val := "@" + dirPrefix + name
-				desc := "file"
-				if e.IsDir() {
-					val += "/"
-					desc = "dir"
-				}
-				items = append(items, completionItem{Value: val, Label: val, Desc: desc})
+		start -= size
+	}
+	token := line[start:]
+	if !strings.HasPrefix(token, "@") {
+		return "", false, false
+	}
+	if strings.HasPrefix(token, `@"`) {
+		if strings.Contains(token[2:], `"`) {
+			return "", false, false
+		}
+		return token[2:], true, true
+	}
+	return token[1:], false, true
+}
+
+// fuzzyMatchRank reports whether query matches name fuzzily: exact prefix
+// (0), substring (1), or ordered subsequence (2).
+func fuzzyMatchRank(name, query string) (int, bool) {
+	name = strings.ToLower(name)
+	query = strings.ToLower(query)
+	if query == "" {
+		return 0, true
+	}
+	if strings.HasPrefix(name, query) {
+		return 0, true
+	}
+	if strings.Contains(name, query) {
+		return 1, true
+	}
+	qi := 0
+	for _, r := range name {
+		if qi < len(query) && byte(r) == query[qi] {
+			qi++
+		}
+	}
+	if qi == len(query) {
+		return 2, true
+	}
+	return 0, false
+}
+
+func (s *session) fileCompletions(prefix string, quoted bool) []completionItem {
+	baseDir := s.opts.WorkDir
+	if baseDir == "" {
+		baseDir = "."
+	}
+	expanded := prefix
+	if prefix == "~" || strings.HasPrefix(prefix, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			expanded = home + strings.TrimPrefix(prefix, "~")
+		}
+	}
+	origDirPrefix := ""
+	if idx := strings.LastIndex(prefix, "/"); idx >= 0 {
+		origDirPrefix = prefix[:idx+1]
+	}
+	dirPrefix, filePrefix := "", expanded
+	if idx := strings.LastIndex(expanded, "/"); idx >= 0 {
+		dirPrefix = expanded[:idx+1]
+		filePrefix = expanded[idx+1:]
+	}
+	fsDir := filepath.FromSlash(dirPrefix)
+	if !filepath.IsAbs(fsDir) {
+		fsDir = filepath.Join(baseDir, fsDir)
+	}
+	entries, err := os.ReadDir(fsDir)
+	if err != nil {
+		return nil
+	}
+	type ranked struct {
+		item completionItem
+		rank int
+	}
+	var matches []ranked
+	for _, e := range entries {
+		name := e.Name()
+		if strings.HasPrefix(name, ".") && !strings.HasPrefix(filePrefix, ".") {
+			continue
+		}
+		rank, ok := fuzzyMatchRank(name, filePrefix)
+		if !ok {
+			continue
+		}
+		base := "@" + origDirPrefix + name
+		if quoted {
+			base = `@"` + origDirPrefix + name
+			if e.IsDir() {
+				base += "/"
 			}
+			base += `"`
+		} else if e.IsDir() {
+			base += "/"
 		}
+		desc := "file"
+		if e.IsDir() {
+			desc = "dir"
+		}
+		matches = append(matches, ranked{item: completionItem{Value: base, Label: base, Desc: desc}, rank: rank})
+	}
+	sort.SliceStable(matches, func(i, j int) bool {
+		if matches[i].rank != matches[j].rank {
+			return matches[i].rank < matches[j].rank
+		}
+		return matches[i].item.Value < matches[j].item.Value
+	})
+	items := make([]completionItem, 0, len(matches))
+	for _, m := range matches {
+		items = append(items, m.item)
 	}
 	return items
 }
@@ -143,6 +249,18 @@ func (s *session) syncCompletions() []completionItem {
 	return items
 }
 
+func tokenStartBefore(before string) int {
+	start := len(before)
+	for start > 0 {
+		r, size := utf8.DecodeLastRuneInString(before[:start])
+		if unicode.IsSpace(r) || strings.ContainsRune("([{<`", r) {
+			break
+		}
+		start -= size
+	}
+	return start
+}
+
 func (s *session) acceptCompletion(items []completionItem) bool {
 	if len(items) == 0 {
 		return false
@@ -160,12 +278,12 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 		pos = len(buf)
 	}
 	before := buf[:pos]
-	start := strings.LastIndexAny(before, " \t\n") + 1
+	start := tokenStartBefore(before)
 	s.pushUndo()
 	replacement := item.Value
 	// pi accepts a completion with a trailing space (except directories) so
 	// the suggestion list closes and arguments can be typed directly.
-	if !strings.HasSuffix(replacement, "/") {
+	if !strings.HasSuffix(replacement, "/") && !strings.HasSuffix(replacement, "/\"") {
 		replacement += " "
 	}
 	s.editBuffer = []rune(buf[:start] + replacement + buf[pos:])

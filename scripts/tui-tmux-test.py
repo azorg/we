@@ -812,6 +812,37 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             shutil.rmtree(os.path.join(agent, "skills"), ignore_errors=True)
 
+    # UI-024 @ mention completion and expansion/error handling
+    def ui024():
+        spaced = os.path.join(ws, "my file.txt")
+        with open(spaced, "w") as f:
+            f.write("spaced\n")
+        try:
+            start_we()
+            tmux.send("we", text="(@al")
+            tmux.wait_until("we", lambda ls: any("@alpha.txt" in l for l in ls), 3, "@ boundary completion")
+            tmux.send("we", key="Tab")
+            tmux.wait_until("we", lambda ls: any("(@alpha.txt" in l for l in ls) and tmux.cursor("we")[0] == len("(@alpha.txt "), 2, "@ file Tab accept")
+            clear_editor()
+            tmux.send("we", text='@"my')
+            tmux.wait_until("we", lambda ls: any('@"my file.txt"' in l for l in ls), 3, "quoted @ completion")
+            tmux.send("we", key="Escape")
+            clear_editor()
+            tmux.send("we", text="@missing.txt")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "file not found")
+            text = "\n".join(tmux.capture("we"))
+            check("@missing.txt: file not found" in text, f"missing @ error not shown:\n{text}")
+            for l in tmux.capture("we"):
+                check(visible_len(l) <= 80, f"UI-024 row wider than 80: {l!r}")
+            save_artifact("UI-024", "we")
+            return "@ boundary/quoted completion, Tab accept, missing path error"
+        finally:
+            try:
+                os.remove(spaced)
+            except OSError:
+                pass
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -834,6 +865,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-020", ui020)
     record("UI-021", ui021)
     record("UI-022", ui022)
+    record("UI-024", ui024)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
