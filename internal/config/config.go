@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
 )
 
 // Config is the effective user configuration for we.
@@ -66,7 +68,7 @@ type Config struct {
 	// Redaction controls reversible masking of sensitive data at the LLM boundary.
 	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
 
-	// PermissionMode is chat (default), ask, accept-edits, or full-access.
+	// PermissionMode is chat (default), ask (or directive read-all), accept-edits, or full-access (or directive all).
 	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
 
 	// MaxTokens limits each model response.
@@ -286,6 +288,9 @@ func projectModelsFind(workspace string) string {
 }
 
 func permissionStrictness(mode string) int {
+	if m, err := perm.ParseMode(mode); err == nil {
+		mode = string(m)
+	}
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "full-access":
 		return 3
@@ -501,12 +506,11 @@ func (c Config) Validate() error {
 	if err := c.validateModels(); err != nil {
 		return err
 	}
-	switch c.PermissionMode {
-	case "chat", "ask", "accept-edits", "full-access":
-	case "":
+	if strings.TrimSpace(c.PermissionMode) == "" {
 		return errors.New("config: permission-mode is required")
-	default:
-		return fmt.Errorf("config: invalid permission-mode %q (chat|ask|accept-edits|full-access)", c.PermissionMode)
+	}
+	if _, err := perm.ParseMode(c.PermissionMode); err != nil {
+		return fmt.Errorf("config: invalid permission-mode %q (chat|ask|read-all|accept-edits|full-access|all)", c.PermissionMode)
 	}
 	if c.MaxTokens <= 0 {
 		return fmt.Errorf("config: max-tokens must be positive, got %d", c.MaxTokens)
@@ -572,9 +576,43 @@ func (c Config) Validate() error {
 	}
 	for pname, p := range c.Providers {
 		for mname, m := range p.Models {
-			if m.InputCost < 0 || m.OutputCost < 0 || m.CacheReadCost < 0 || m.CacheWriteCost < 0 || m.PowerWatts < 0 || m.EnergyPriceKWh < 0 {
-				return fmt.Errorf("config: provider %s model %s: pricing/energy values must be non-negative", pname, mname)
+			if !validNonNegative(m.InputCost) || !validNonNegative(m.OutputCost) || !validNonNegative(m.CacheReadCost) || !validNonNegative(m.CacheWriteCost) ||
+				!validNonNegative(m.PowerWatts) || !validNonNegative(m.EnergyPriceKWh) || !validNonNegative(m.EnergyJPerToken) {
+				return fmt.Errorf("config: provider %s model %s: pricing/energy values must be non-negative finite numbers", pname, mname)
 			}
+			if err := validateCurrency(m.Currency); err != nil {
+				return fmt.Errorf("config: provider %s model %s: %w", pname, mname, err)
+			}
+		}
+	}
+	return nil
+}
+
+// validNonNegative reports whether v is a finite non-negative number.
+func validNonNegative(v float64) bool {
+	return v >= 0 && !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+// NormalizeCurrency validates and upper-cases an optional ASCII currency code.
+func NormalizeCurrency(raw string) (string, error) {
+	if err := validateCurrency(raw); err != nil {
+		return "", err
+	}
+	return strings.ToUpper(strings.TrimSpace(raw)), nil
+}
+
+// validateCurrency accepts an empty value or a short ASCII currency code.
+func validateCurrency(raw string) error {
+	v := strings.TrimSpace(raw)
+	if v == "" {
+		return nil
+	}
+	if v != raw || len(v) > 16 {
+		return fmt.Errorf("invalid currency %q (expected an ASCII code such as USD or EUR)", raw)
+	}
+	for _, r := range v {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-') {
+			return fmt.Errorf("invalid currency %q (expected an ASCII code such as USD or EUR)", raw)
 		}
 	}
 	return nil

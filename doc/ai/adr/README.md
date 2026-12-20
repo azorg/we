@@ -30,7 +30,8 @@
 | ADR-0011 | `0011-multimodal-image-content-blocks.md` | image content blocks и вложения `@path` | ПРИНЯТО | `D-63` |
 | ADR-0012 | `0012-default-model-selectors.md` | селекторы `default-model` (`last`/`default`/`auto`) и `last-model` | ПРИНЯТО | `D-64` |
 | ADR-0013 | `0013-managed-policy.md` | managed policy и fail-closed hooks | ПРИНЯТО | `D-65` |
-| ADR-0014 | `0014-model-cost-energy.md` | тарифы моделей и энергия локальных LLM | ПРЕДЛОЖЕНО | `D-68` (проект) |
+| ADR-0014 | `0014-model-cost-energy.md` | тарифы моделей и энергия локальных LLM | ПРИНЯТО | `D-68` |
+| ADR-0015 | `0015-permission-directives.md` | короткие директивы прав `read-all`/`all` | ПРИНЯТО | `D-69` |
 
 ## Правила
 

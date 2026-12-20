@@ -1,2 +1,1 @@
-DONE agent 2026-12-20 release-0.0.1 prepared; make check/test-race/e2e/ext-pilot/windows-check PASS; tag v0.0.1; push/merge by Author
-DONE agent 2026-12-20T00:33:39Z preview-request CLI/TUI slice; make check PASS (tmux 23/23, 34 commands)
+DONE opencode 2026-12-20T07:55:12Z secdev/index transfer: commit cec41da

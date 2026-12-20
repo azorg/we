@@ -50,12 +50,21 @@ Inspect or manage configuration. Subcommands:
 .B models \fR[search] [\-\-provider NAME] [\-\-json]
 List or search configured models.
 .TP
+.B models energy \fR<provider/model> [options]
+Show, set or clear local energy fields: power-watts, energy-price-kwh, energy-j-per-token and currency (--clear, --json).
+.TP
+.B models calibrate \fR<provider/model> [options]
+Run the needle benchmark, verify the answer, compute median J/token and save energy-j-per-token (--power-watts, --energy-price-kwh, --currency, --benchmark, --context-tokens, --runs, --json).
+.TP
 .B tui \fR[flags]
 Start the interactive terminal UI (also started by running we on a TTY).
 .TP
-.B permissions \fR<list|allow|deny|revoke|reset|mode> [options]
+.B permissions \fR<list|allow|deny|revoke|reset|mode|read-all|all> [options]
 View and manage permission rules (session/project/user) and the default
 permission mode; the same service is used by the TUI /permissions command.
+The read-all and all directives expand to allow/deny/revoke rules with
+resource ** for all read tools (read/grep/find/ls) or all built-in tools;
+guard hard-denies and managed policy still apply.
 .TP
 .B audit \fR<list|export|path> [options]
 View or export the local append-only audit journal (\fI~/.we/audit/audit.jsonl\fR,
@@ -142,7 +151,7 @@ API key override. Prefer environment variables or \fBwe auth set\fR.
 Provider API base URL override.
 .TP
 .BI \-\-permission-mode " MODE"
-Permission mode: \fBask\fR, \fBaccept-edits\fR or \fBfull-access\fR.
+Permission mode: \fBchat\fR, \fBask\fR (alias \fBread-all\fR), \fBaccept-edits\fR or \fBfull-access\fR (alias \fBall\fR).
 .TP
 .B \-\-auto
 Allow all built-in tools (same as \fB\-\-permission-mode full-access\fR).
@@ -221,7 +230,10 @@ Append-only local audit journal (mode 0600; override with WE_AUDIT_DIR).
 .SH SECURITY
 we treats model output as untrusted. The zero-config default permission mode is
 chat: no tool action runs without explicit approval (once, session, project,
-or deny); --full-access/--yolo grants all powers for one run. File tools
+or deny); --full-access/--yolo grants all powers for one run. Short
+directives read-all (alias ask: read/grep/find/ls without approval) and all
+(alias full-access) are accepted by CLI, TUI and the permission-mode key;
+allow/deny/revoke read-all|all expand to rules with resource **. File tools
 resolve symlinks and reject paths outside the working directory and protected
 or secret files. Shell commands run under a guard (no su/sudo privilege
 escalation, destructive or network commands denied by default) with sanitized
@@ -243,6 +255,11 @@ we config model default last
 we config wizard --provider local --api ollama --model llama3.1
 we config provider list --json
 we models --json
+we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15
+we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
+we permissions read-all
+we permissions all --scope session
+we permissions revoke read-all
 we run -h
 we run --help
 .fi
@@ -251,7 +268,7 @@ The interactive TUI uses one command registry; every command below supports
 live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 \fB/<command> \-h\fR/\fB\-\-help\fR (without executing the action):
 .PP
-Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/settings\fR, \fB/lang\fR, \fB/wizard\fR, \fB/theme\fR, \fB/hotkeys\fR.
+Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/settings\fR, \fB/lang\fR, \fB/wizard\fR, \fB/energy\fR, \fB/theme\fR, \fB/hotkeys\fR.
 Permissions: \fB/permissions\fR, \fB/mode\fR, \fB/full-access\fR.
 Privacy: \fB/redaction\fR, \fB/preview-request\fR.
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.

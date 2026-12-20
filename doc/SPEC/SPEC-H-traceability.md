@@ -41,7 +41,7 @@
 | `REQ-TUI-001..022`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI | `doc/ai/qa`/`TUI-CHECKS.tsv`/`tui-pi-parity.md`/`research/0005` |
 | `REQ-CFG-011/013/014`, `REQ-LLM-012/014` | тесты pricing/energy/usage/футер, CLI/TUI настройка и калибровка | `AC-CFG-06`, `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*`, `TestEnergy*`, `TestCalibrate*` |
 | `REQ-EXT-001/010/020/030`, `REQ-MCP-001`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01` | тесты/отчёт пилота |
-| `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..047` | негативные тесты guard/прав/песочницы/маскирования/скан/ревью | `AC-SEC-01/02/03`, отчёты |
+| `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..048` | негативные тесты guard/прав/песочницы/маскирования/директив/скан/ревью | `AC-SEC-01/02/03/04`, отчёты |
 | `REQ-OBS-001` | тесты `--version`/doctor/лог | `AC-OBS-01` |
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |

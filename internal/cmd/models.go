@@ -22,9 +22,17 @@ func (modelsApp) Name() string { return "models" }
 func (modelsApp) Description() string { return "list or search configured models" }
 
 // Run implements App.
-func (modelsApp) Run(_ context.Context, streams IO, args []string) int {
+func (modelsApp) Run(ctx context.Context, streams IO, args []string) int {
 	if handled, code := handleHierHelp(streams, "models", args); handled {
 		return code
+	}
+	if len(args) > 0 {
+		switch args[0] {
+		case "energy":
+			return runModelsEnergy(streams, args[1:])
+		case "calibrate":
+			return runModelsCalibrate(ctx, streams, args[1:])
+		}
 	}
 	fs := flag.NewFlagSet("models", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)

@@ -342,8 +342,8 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 | `/compact [instructions]`, `/import <path>` | pi | сжатие/импорт JSONL (ID/cwd) — MVP |
 | `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
 | `/trust`, `/mcp`, `/reload`, `/hotkeys`, `/changelog`, `/quit` | pi | среда/ресурсы/выход — MVP |
-| `/permissions [list|allow|deny|revoke|reset|mode]` | we | единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24) — MVP |
-| `/mode [chat|ask|accept-edits|full-access]`, `/full-access` | we | смена режима прав; `full-access` — one-step полный доступ — MVP |
+| `/permissions [list|allow|deny|revoke|reset|mode|read-all|all]` | we | единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015) — MVP |
+| `/mode [chat|ask|read-all|accept-edits|full-access|all]`, `/full-access` | we | смена режима прав; `read-all` — алиас `ask`, `all`/`full-access` — one-step полный доступ — MVP |
 | `/redaction [status|preview|on|off]` | we | управление маскированием — MVP |
 | `/search <text>`, `/help` | we | поиск по транскрипту/справка по командам и клавишам — MVP |
 | `/wizard` | we | мастер провайдера/модели/секрета и опционального шага тарифов/энергии — MVP |
@@ -403,9 +403,12 @@ write/edit дополнительно доступен выбор каталог
 (`dir/**`) с read/write-capability (клавиши O/S/P/G для
 once/session/project/global; подсказка в approval-строке/футере);
 `/permissions` — список активных правил с источником,
-добавление/удаление/сброс; `/full-access` — one-step выдача любых
-полномочий с предупреждением; факт режима виден в футере/статусе;
-отзыв — тем же `/permissions`/`/mode`.
+добавление/удаление/сброс, короткие директивы `read-all`/`all` (`all`
+раскрывается в allow-правила `**` для всех встроенных инструментов,
+`read-all` — для read-инструментов; hard-deny guard сохраняются);
+`/full-access` — one-step выдача любых полномочий с предупреждением;
+факт режима виден в футере/статусе; режимы-алиасы `read-all`=`ask`,
+`all`=`full-access`; отзыв — тем же `/permissions`/`/mode`.
 
 5.3b. Управление конфигурацией в TUI: `/settings` — меню настроек в
 доке (все секции конфигурации: провайдеры/модели, права, redaction,

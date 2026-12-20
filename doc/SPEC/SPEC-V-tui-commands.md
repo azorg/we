@@ -23,7 +23,7 @@ man-страниц RU/EN. Единственный источник истины
 | Группа | Команды | Назначение |
 |---|---|---|
 | Models/settings | `/model`, `/thinking`, `/scoped-models`, `/settings`, `/lang`, `/wizard`, `/theme`, `/hotkeys`, `/energy` | выбор модели/thinking, область моделей, настройки, язык, мастер, тема, горячие клавиши, энергопараметры/калибровка |
-| Permissions | `/permissions`, `/mode`, `/full-access` | правила прав, режим прав, полный доступ |
+| Permissions | `/permissions`, `/mode`, `/full-access` | правила прав (включая директивы `read-all`/`all`), режим прав (алиасы `read-all`=`ask`, `all`=`full-access`), полный доступ |
 | Privacy | `/redaction`, `/preview-request` | маскирование чувствительных данных, предпросмотр запроса без отправки |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
 | Context | `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`, `/copy`, `/changelog` | контекст, доверие, MCP, вход, копирование, версия |
@@ -39,6 +39,10 @@ man-страниц RU/EN. Единственный источник истины
   и подкоманды (`/model`, `/thinking`, `/permissions`, `/redaction`,
   `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`,
   `/energy`, `/help`, `/login`, `/logout` и др.) подсказываются по мере ввода.
+- Для `/permissions` и `/mode` подсказываются директивы `read-all` и
+  `all` (наряду с инструментами, правилами и режимами); `/permissions
+  read-all`, `/permissions all`, `/permissions allow|deny|revoke read-all|all`
+  работают как в CLI (`REQ-SEC-048`).
 - Неизвестная команда выдаёт понятную ошибку с ближайшими командами.
 - Динамические команды `/skill:<name>` (при `enable-skill-commands: true`)
   и шаблоны промптов входят в тот же реестр; при конфликте имён

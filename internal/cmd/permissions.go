@@ -23,7 +23,7 @@ func (permissionsApp) Name() string { return "permissions" }
 
 // Description implements App.
 func (permissionsApp) Description() string {
-	return "view and manage permission rules (list/allow/deny/revoke/reset/mode)"
+	return "view and manage permission rules (list/allow/deny/revoke/reset/mode/read-all/all)"
 }
 
 func permissionsService(project string) (*perm.Service, error) {
@@ -60,7 +60,7 @@ func (permissionsApp) Run(_ context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we permissions <list|allow|deny|revoke|reset|mode> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we permissions <list|allow|deny|revoke|reset|mode|read-all|all> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -69,6 +69,8 @@ func (permissionsApp) Run(_ context.Context, streams IO, args []string) int {
 		return runPermissionsList(streams, args[1:])
 	case "allow", "deny":
 		return runPermissionsGrant(streams, sub, args[1:])
+	case "read-all", "all":
+		return runPermissionsDirective(streams, sub, args[1:])
 	case "revoke":
 		return runPermissionsRevoke(streams, args[1:])
 	case "reset":
@@ -186,6 +188,21 @@ func runPermissionsGrant(streams IO, effect string, args []string) int {
 	if effect == "deny" {
 		ruleEffect = perm.Deny
 	}
+	if _, ok := perm.ParseDirective(tool); ok {
+		rules, derr := svc.GrantDirective(parsedScope, tool, resource, ruleEffect)
+		if derr != nil {
+			fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", effect, derr)
+			return 1
+		}
+		recordAuditEvent("permission", effect, "permission_grant", "info")
+		if asJSON {
+			return writeJSON(streams, rules)
+		}
+		for _, rule := range rules {
+			fmt.Fprintf(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
+		}
+		return 0
+	}
 	rule, err := svc.Grant(parsedScope, tool, resource, ruleEffect)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", effect, err)
@@ -196,6 +213,49 @@ func runPermissionsGrant(streams IO, effect string, args []string) int {
 		return writeJSON(streams, rule)
 	}
 	fmt.Fprintf(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
+	return 0
+}
+
+// runPermissionsDirective grants a permission directive (read-all or all)
+// with allow effect in the selected scope.
+func runPermissionsDirective(streams IO, directive string, args []string) int {
+	fs := flag.NewFlagSet("permissions "+directive, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var project, resource, scope string
+	var asJSON bool
+	fs.StringVar(&project, "project", "", "workspace path (default: current directory)")
+	fs.StringVar(&resource, "resource", "", "resource pattern (default **)")
+	fs.StringVar(&scope, "scope", "project", "rule scope: session, project, user")
+	fs.BoolVar(&asJSON, "json", false, "print JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", directive, err)
+		return 2
+	}
+	if rest := fs.Args(); len(rest) > 0 && resource == "" {
+		resource = rest[0]
+	}
+	parsedScope, err := parseScopeFlag(scope, false)
+	if err != nil || parsedScope == perm.Once {
+		fmt.Fprintf(streams.Stderr, "we permissions %s: --scope must be session, project, or user\n", directive)
+		return 2
+	}
+	svc, err := permissionsService(project)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", directive, err)
+		return 1
+	}
+	rules, err := svc.GrantDirective(parsedScope, directive, resource, perm.Allow)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", directive, err)
+		return 1
+	}
+	recordAuditEvent("permission", "allow", "permission_grant", "info")
+	if asJSON {
+		return writeJSON(streams, rules)
+	}
+	for _, rule := range rules {
+		fmt.Fprintf(streams.Stdout, "rule added: [%s] %s %s %q id=%s\n", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
+	}
 	return 0
 }
 
@@ -249,7 +309,16 @@ func runPermissionsRevoke(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we permissions revoke: %v\n", err)
 		return 1
 	}
-	removed, err := svc.Revoke(parsedScope, id, tool, resource)
+	var removed int
+	if id == "" {
+		if _, ok := perm.ParseDirective(tool); ok {
+			removed, err = svc.RevokeDirective(parsedScope, tool, resource)
+		} else {
+			removed, err = svc.Revoke(parsedScope, id, tool, resource)
+		}
+	} else {
+		removed, err = svc.Revoke(parsedScope, id, tool, resource)
+	}
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we permissions revoke: %v\n", err)
 		return 1

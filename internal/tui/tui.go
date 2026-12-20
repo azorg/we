@@ -111,6 +111,13 @@ type session struct {
 	wizard                bool
 	wizardStep            int
 	wizardData            map[string]string
+	wizardSteps           []wizardStep
+	energyWizard          bool
+	energyMode            string
+	energyModelRef        string
+	energyData            map[string]string
+	energySteps           []energyPrompt
+	energyStep            int
 	execEvents            chan core.Event
 	streamText            string
 	streamThinking        string
@@ -420,22 +427,52 @@ func (s *session) handlePermissions(args []string) string {
 	switch sub {
 	case "allow", "deny":
 		if len(rest) == 0 {
-			return "usage: /permissions " + sub + " <tool> [resource] [--scope project|user|session]"
+			return "usage: /permissions " + sub + " <tool|read-all|all> [resource] [--scope project|user|session]"
 		}
 		tool := rest[0]
-		resource := "*"
+		resource := ""
+		explicitResource := false
 		if len(rest) > 1 {
 			resource = rest[1]
+			explicitResource = true
 		}
 		effect := perm.Allow
 		if sub == "deny" {
 			effect = perm.Deny
+		}
+		if _, ok := perm.ParseDirective(tool); ok {
+			rules, err := s.permissions.GrantDirective(scope, tool, resource, effect)
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			lines := make([]string, 0, len(rules))
+			for _, rule := range rules {
+				lines = append(lines, fmt.Sprintf("rule added: [%s] %s %s %q id=%s", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID))
+			}
+			return strings.Join(lines, "\n")
+		}
+		if !explicitResource {
+			resource = "*"
 		}
 		rule, err := s.permissions.Grant(scope, tool, resource, effect)
 		if err != nil {
 			return "error: " + err.Error()
 		}
 		return fmt.Sprintf("rule added: [%s] %s %s %q id=%s", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
+	case "read-all", "all":
+		resource := ""
+		if len(rest) > 0 {
+			resource = rest[0]
+		}
+		rules, err := s.permissions.GrantDirective(scope, sub, resource, perm.Allow)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		lines := make([]string, 0, len(rules))
+		for _, rule := range rules {
+			lines = append(lines, fmt.Sprintf("rule added: [%s] %s %s %q id=%s", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID))
+		}
+		return strings.Join(lines, "\n")
 	case "revoke":
 		if len(rest) == 0 {
 			return "usage: /permissions revoke <id|tool> [resource]"
@@ -461,7 +498,13 @@ func (s *session) handlePermissions(args []string) string {
 				}
 			}
 		}
-		removed, err := s.permissions.Revoke(scopeArg, "", tool, resource)
+		var removed int
+		var err error
+		if _, ok := perm.ParseDirective(tool); ok {
+			removed, err = s.permissions.RevokeDirective(scopeArg, tool, resource)
+		} else {
+			removed, err = s.permissions.Revoke(scopeArg, "", tool, resource)
+		}
 		if err != nil {
 			return "error: " + err.Error()
 		}
@@ -546,7 +589,7 @@ func enabledWord(v bool) string {
 
 func (s *session) submit(ctx context.Context, line string) {
 	line = strings.TrimSpace(line)
-	if line == "" {
+	if line == "" && !s.wizard && !s.energyWizard {
 		return
 	}
 	line = s.expandPastes(line)
@@ -580,6 +623,12 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	if s.wizard {
 		if out := s.handleWizardInput(line); out != "" {
+			s.say(out)
+		}
+		return
+	}
+	if s.energyWizard {
+		if out := s.handleEnergyInput(line); out != "" {
 			s.say(out)
 		}
 		return
@@ -1314,7 +1363,7 @@ func (s *session) settingsMenuText() string {
 	}
 	return strings.Join([]string{
 		s.tr("settings.title"),
-		"  1  Permission mode  [" + string(s.mode) + "]   chat|ask|accept-edits|full-access",
+		"  1  Permission mode  [" + string(s.mode) + "]   chat|ask|read-all|accept-edits|full-access|all",
 		"  2  Default model    [" + selector + "]   provider/model[:thinking]|last|default|auto",
 		"  3  Theme            [" + s.themeName + "]   built-in and user YAML themes",
 		"  4  Toggle redaction [" + redactState + "]",
@@ -1668,7 +1717,7 @@ func (s *session) handleMenu(line string) string {
 		return ""
 	case "1":
 		s.menuStage = "mode"
-		return "select mode [chat|ask|accept-edits|full-access]:"
+		return "select mode [chat|ask|read-all|accept-edits|full-access|all]:"
 	case "2":
 		s.menuStage = "model"
 		return "enter default-model (provider/model[:thinking]|last|default|auto):"

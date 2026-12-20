@@ -75,7 +75,8 @@
 | skill (`SKILL.md`) | Переносимый навык-инструкция с frontmatter. | — | — |
 | шаблон промпта (prompt template) | Шаблон команды/промпта в Markdown. | prompt template | — |
 | субагент / оркестрация (subagent/orchestration) | Дочерний агент/роль и управление несколькими LLM (облако и локально). | — | — |
-| режим прав (permission mode) | `chat` / `ask` / `accept-edits` / `full-access` в MVP; `plan`/`auto-review` — `OPEN`. | permission-режим | — |
+| режим прав (permission mode) | `chat` / `ask` (алиас `read-all`) / `accept-edits` / `full-access` (алиас `all`) в MVP; `plan`/`auto-review` — `OPEN`. | permission-режим | — |
+| директива прав (permission directive) | Короткое имя `read-all` (все read-инструменты `read`/`grep`/`find`/`ls` на файлы и подкаталоги `**`) или `all` (все встроенные инструменты на `**`), раскрываемое в правила `allow`/`deny`/`revoke` в области session/project/user (`REQ-SEC-048`, ADR-0015). | директивы `read-all`/`all` | — |
 | доверие проекту (project trust) | Решение о доверии проектным ресурсам `.we/`. | trust | — |
 | диагностика (doctor) | Проверка конфигурации, провайдеров, прав и расширений без секретов. | `we doctor` | — |
 | паритет (parity) | Соответствие функций, команд и расширений pi/opencode по матрице. | — | — |

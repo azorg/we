@@ -79,6 +79,55 @@ func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
 	}
 }
 
+func TestLineModePermissionDirectivesAndModeAliases(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, err := perm.NewService(agentDir, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := strings.Join([]string{
+		"/permissions read-all",
+		"/permissions list",
+		"/permissions revoke read-all",
+		"/permissions allow read-all",
+		"/permissions revoke read-all",
+		"/permissions mode read-all",
+		"/mode read-all",
+		"/mode all",
+		"/quit",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	err = New().Run(context.Background(), Options{
+		Streams:     Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:     ws,
+		Config:      config.Default(),
+		Permissions: svc,
+		Redaction:   redact.NewDefault(),
+		ModelRef:    "opencode-go/deepseek-v4.1-flash",
+		Mode:        core.PermissionChat,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	if strings.Count(text, "rule added:") != 8 {
+		t.Errorf("expected 8 directive rule lines (read-all + allow read-all):\n%s", text)
+	}
+	if strings.Count(text, "rules removed: 4") != 2 {
+		t.Errorf("expected 2 revokes of 4 rules:\n%s", text)
+	}
+	for _, want := range []string{`allow grep "**"`, "permission-mode: ask", "mode: ask", "warning: full-access granted", "mode: full-access"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output missing %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "/mode all") {
+		t.Errorf("unexpected echo in output:\n%s", text)
+	}
+}
+
 func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
@@ -589,7 +638,7 @@ func TestLineModeProviderWizard(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	var out bytes.Buffer
-	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\nwizard-secret\nY\n/quit\n"
+	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\nwizard-secret\n3\nY\n/quit\n"
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
@@ -1483,7 +1532,7 @@ func TestTUIStartsSetupWizardWhenUnconfigured(t *testing.T) {
 		return core.Result{Text: "ok"}, nil
 	}
 	input := strings.Join([]string{
-		"local", "ollama", "http://127.0.0.1:11434", "llama3.1", "Llama 3.1", "", "Y", "/quit",
+		"local", "ollama", "http://127.0.0.1:11434", "llama3.1", "Llama 3.1", "", "3", "Y", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
 	if err := New().Run(context.Background(), Options{

@@ -54,7 +54,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
 | `config` | `init`, `show`, `validate`, `migrate`, `edit`, `get <key>`, `set <key> <value>`, `unset <key>`, `theme list|set|show`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера/`/settings` (ADR-0008/D-27) |
-| `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode` (`--scope project|user|session`, `--project PATH`, `--json`); единый сервис с TUI `/permissions` (ADR-0009) |
+| `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode`, `read-all`, `all` (`--scope project|user|session`, `--project PATH`, `--json`, `--resource`); директивы `read-all`/`all` раскрываются в правила с ресурсом `**`, `mode` принимает алиасы `read-all`/`all`; единый сервис с TUI `/permissions` (ADR-0009/ADR-0015) |
 | `models` | список/поиск моделей (`--json`); `energy <ref>` — просмотр/установка/очистка энергополей; `calibrate <ref>` — needle-benchmark и сохранение `energy-j-per-token` (`REQ-CFG-013/014`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
 | `auth` | `login`, `logout`, `check [--json]`, `status`, `print-api-key`, `print-bearer-token` |
@@ -102,12 +102,16 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   подкаталоги (`dir/**`) с выбором read/write-capability и scope
   O/S/P/G (once/session/project/global).
 - Управление правами (просмотр/выдача/отзыв/сброс/режим) — единое:
-  - CLI: `we permissions list|allow|deny|revoke|reset|mode`
+  - CLI: `we permissions list|allow|deny|revoke|reset|mode|read-all|all`
     (`--scope project|user|session`, `--project PATH`, `--json`);
     `we permissions allow <tool> [resource]` и `revoke <id|tool resource>`
-    — симметричные операции одной схемы;
-  - TUI: `/permissions` (тот же сервис: список/добавить/удалить/сброс),
-    `/mode [chat|ask|accept-edits|full-access]`, `/full-access`.
+    — симметричные операции одной схемы; директивы `read-all`/`all`
+    работают как подкоманды и как аргумент `allow`/`deny`/`revoke`
+    (развёртка в правила `**` для read-инструментов или всех встроенных
+    инструментов, `REQ-SEC-048`);
+  - TUI: `/permissions` (тот же сервис: список/добавить/удалить/сброс,
+    директивы `read-all`/`all`), `/mode [chat|ask|read-all|accept-edits|full-access|all]`,
+    `/full-access`.
 - Хранение: `~/.we/permissions.yaml` (JSON `permissions.json` — второй
   вариант; 0600/0700, проекты по каноническому пути workspace;
   `once`/`session` не persist); проектный `.we/permissions.yaml` (JSON

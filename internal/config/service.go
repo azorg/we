@@ -217,6 +217,76 @@ func (c *Config) UpdateModel(provider, id string, m Model) error {
 	return nil
 }
 
+// EnergyPatch describes optional changes to a model's local energy fields.
+type EnergyPatch struct {
+	// Clear resets power-watts, energy-price-kwh and energy-j-per-token to zero.
+	Clear bool
+	// PowerWatts, EnergyPriceKWh and EnergyJPerToken set fields when non-nil.
+	PowerWatts      *float64
+	EnergyPriceKWh  *float64
+	EnergyJPerToken *float64
+	// Currency optionally updates the model currency code.
+	Currency *string
+}
+
+// PatchModelEnergy applies patch to an explicit configured model.
+func (c *Config) PatchModelEnergy(ref string, patch EnergyPatch) error {
+	currency := ""
+	if patch.Currency != nil {
+		norm, err := NormalizeCurrency(*patch.Currency)
+		if err != nil {
+			return err
+		}
+		currency = norm
+	}
+	return c.MutateModel(ref, func(m *Model) error {
+		if patch.Clear {
+			m.PowerWatts = 0
+			m.EnergyPriceKWh = 0
+			m.EnergyJPerToken = 0
+		}
+		if patch.PowerWatts != nil {
+			m.PowerWatts = *patch.PowerWatts
+		}
+		if patch.EnergyPriceKWh != nil {
+			m.EnergyPriceKWh = *patch.EnergyPriceKWh
+		}
+		if patch.EnergyJPerToken != nil {
+			m.EnergyJPerToken = *patch.EnergyJPerToken
+		}
+		if patch.Currency != nil {
+			m.Currency = currency
+		}
+		return nil
+	})
+}
+
+// MutateModel resolves ref, applies fn to the explicit provider/model entry,
+// and stores the updated model back into the configuration.
+func (c *Config) MutateModel(ref string, fn func(*Model) error) error {
+	if fn == nil {
+		return errors.New("config: mutate model: callback is required")
+	}
+	r, err := c.Resolve(ref)
+	if err != nil {
+		return err
+	}
+	p, ok := c.Providers[r.Provider]
+	if !ok {
+		return fmt.Errorf("config: model %q is not an explicit configured model", ref)
+	}
+	m, ok := p.Models[r.Model]
+	if !ok {
+		return fmt.Errorf("config: unknown model %q in provider %q", r.Model, r.Provider)
+	}
+	if err := fn(&m); err != nil {
+		return err
+	}
+	p.Models[r.Model] = m
+	c.Providers[r.Provider] = p
+	return nil
+}
+
 // RemoveModel removes a model entry that is not referenced as default.
 func (c *Config) RemoveModel(provider, id string) error {
 	p, ok := c.Providers[provider]
@@ -342,20 +412,28 @@ func (c Config) ListProviders() []ProviderInfo {
 
 // WizardOptions describes a CLI/TUI wizard update for one provider/model.
 type WizardOptions struct {
-	Provider      string
-	API           string
-	BaseURL       string
-	AuthRef       string
-	APIKeyEnv     string
-	Headers       map[string]string
-	Model         string
-	Name          string
-	ModelAPI      string
-	ContextWindow int
-	MaxTokens     int
-	Thinking      bool
-	Tools         bool
-	SetDefault    bool
+	Provider        string
+	API             string
+	BaseURL         string
+	AuthRef         string
+	APIKeyEnv       string
+	Headers         map[string]string
+	Model           string
+	Name            string
+	ModelAPI        string
+	ContextWindow   int
+	MaxTokens       int
+	Thinking        bool
+	Tools           bool
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
+	SetDefault      bool
 	// DefaultModel optionally overrides default-model (provider/model[:thinking],
 	// last, default or auto) when SetDefault is true.
 	DefaultModel string
@@ -428,6 +506,30 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 		}
 		if opts.Tools {
 			m.Tools = true
+		}
+		if opts.InputCost > 0 {
+			m.InputCost = opts.InputCost
+		}
+		if opts.OutputCost > 0 {
+			m.OutputCost = opts.OutputCost
+		}
+		if opts.CacheReadCost > 0 {
+			m.CacheReadCost = opts.CacheReadCost
+		}
+		if opts.CacheWriteCost > 0 {
+			m.CacheWriteCost = opts.CacheWriteCost
+		}
+		if strings.TrimSpace(opts.Currency) != "" {
+			m.Currency = strings.ToUpper(strings.TrimSpace(opts.Currency))
+		}
+		if opts.PowerWatts > 0 {
+			m.PowerWatts = opts.PowerWatts
+		}
+		if opts.EnergyPriceKWh > 0 {
+			m.EnergyPriceKWh = opts.EnergyPriceKWh
+		}
+		if opts.EnergyJPerToken > 0 {
+			m.EnergyJPerToken = opts.EnergyJPerToken
 		}
 		if p.Models == nil {
 			p.Models = map[string]Model{}

@@ -706,7 +706,7 @@ pi/opencode/codewhale.
   `--no-builtin-tools/-nbt` и `defaultTools` (pi-совместимые правила).
   Проверка: тесты выбора инструментов.
 - `REQ-TOOL-002 (MUST)` Действия инструментов подчиняются permission-
-  режимам (`chat`, `ask`, `accept-edits`, `full-access` в MVP;
+  режимам (`chat`, `ask`/`read-all`, `accept-edits`, `full-access`/`all` в MVP;
   `plan`/`auto-review` — `OPEN`), явным правилам/подтверждениям
   (`once`/`session`/`project`/`deny`) и project trust; режим по
   умолчанию (`chat`) не исполняет действий без явного разрешения,
@@ -904,8 +904,12 @@ pi/opencode/codewhale.
   пользовательский store `~/.we/permissions.json`, проектные настройки
   только сужают); простой одношаговый `--full-access`/`--yolo`/`--auto`
   (TUI `/full-access`) даёт любые полномочия без ритуалов и правки
-  файлов конфигурации. Детали — `SPEC-F` `REQ-SEC-043`, ADR-0009 (`D-24`).
-  Проверка: `AC-SEC-02`.
+  файлов конфигурации; короткие директивы прав `read-all` (read-инструменты
+  `read`/`grep`/`find`/`ls` на файлы и подкаталоги `**`; алиас режима `ask`)
+  и `all` (все встроенные инструменты на `**`; алиас режима `full-access`) —
+  в CLI/TUI/конфигурации (`REQ-SEC-048`, `AC-SEC-04`). Детали — `SPEC-F`
+  `REQ-SEC-043`, ADR-0009 (`D-24`), ADR-0015 (`D-69`).
+  Проверка: `AC-SEC-02/04`.
 - `REQ-SEC-004 (MUST)` **Least privilege и защитные механизмы:**
   доступ к `su`/`sudo`/повышению привилегий, выход за workspace,
   деструктивные команды, сеть/эксфильтрация, секреты, защищённые

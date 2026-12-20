@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -688,23 +689,62 @@ var wizardSteps = []wizardStep{
 	{"model", "Model id (e.g. llama3.1):", "", true},
 	{"name", "Model name (optional):", "", false},
 	{"api-key", "API key (optional; masked, saved to auth.yaml; empty=skip):", "", false},
+	{"pricing", "Pricing/energy: 1 cloud token prices, 2 local energy, 3 skip [3]:", "3", false},
 	{"save", "Save provider/model and set default? [Y/last/default/auto/n]:", "Y", false},
+}
+
+var cloudPricingSteps = []wizardStep{
+	{"input-cost", "Input cost per 1M tokens (optional):", "", false},
+	{"output-cost", "Output cost per 1M tokens (optional):", "", false},
+	{"cache-read-cost", "Cache read cost per 1M tokens (optional):", "", false},
+	{"cache-write-cost", "Cache write cost per 1M tokens (optional):", "", false},
+	{"currency", "Currency code [USD]:", "USD", false},
+}
+
+var localEnergySteps = []wizardStep{
+	{"power-watts", "Power draw in watts (GPU/CPU TDP or measured, optional):", "", false},
+	{"energy-price-kwh", "Electricity price per kWh (optional):", "", false},
+	{"currency", "Currency code [USD]:", "USD", false},
+	{"energy-j-per-token", "Energy in J/token (optional; use /energy calibrate):", "", false},
 }
 
 func (s *session) startWizard() string {
 	s.wizard = true
 	s.wizardStep = 0
 	s.wizardData = map[string]string{}
+	s.wizardSteps = append([]wizardStep(nil), wizardSteps...)
 	s.menu = false
-	return wizardSteps[0].prompt
+	return s.wizardSteps[0].prompt
+}
+
+func insertWizardSteps(steps []wizardStep, at int, extra []wizardStep) []wizardStep {
+	if at < 0 || at > len(steps) {
+		at = len(steps)
+	}
+	out := make([]wizardStep, 0, len(steps)+len(extra))
+	out = append(out, steps[:at]...)
+	out = append(out, extra...)
+	out = append(out, steps[at:]...)
+	return out
+}
+
+func parseWizardFloat(key, value string) (float64, bool) {
+	if strings.TrimSpace(value) == "" {
+		return 0, true
+	}
+	v, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+	if err != nil || v < 0 {
+		return 0, false
+	}
+	return v, true
 }
 
 func (s *session) handleWizardInput(line string) string {
-	if s.wizardStep < 0 || s.wizardStep >= len(wizardSteps) {
+	if s.wizardStep < 0 || s.wizardStep >= len(s.wizardSteps) {
 		s.wizard = false
 		return ""
 	}
-	step := wizardSteps[s.wizardStep]
+	step := s.wizardSteps[s.wizardStep]
 	if strings.EqualFold(strings.TrimSpace(line), "cancel") || strings.TrimSpace(line) == "/cancel" {
 		s.wizard = false
 		return "wizard cancelled"
@@ -716,15 +756,31 @@ func (s *session) handleWizardInput(line string) string {
 	if step.required && val == "" {
 		return "error: value is required\n" + step.prompt
 	}
+	switch step.key {
+	case "input-cost", "output-cost", "cache-read-cost", "cache-write-cost",
+		"power-watts", "energy-price-kwh", "energy-j-per-token":
+		if _, ok := parseWizardFloat(step.key, val); !ok {
+			return "error: " + step.key + " must be a non-negative number\n" + step.prompt
+		}
+	}
 	s.wizardData[step.key] = val
 	s.wizardStep++
-	if s.wizardStep < len(wizardSteps) {
-		return wizardSteps[s.wizardStep].prompt
+	if step.key == "pricing" {
+		switch val {
+		case "1":
+			s.wizardSteps = insertWizardSteps(s.wizardSteps, s.wizardStep, cloudPricingSteps)
+		case "2":
+			s.wizardSteps = insertWizardSteps(s.wizardSteps, s.wizardStep, localEnergySteps)
+		}
+	}
+	if s.wizardStep < len(s.wizardSteps) {
+		return s.wizardSteps[s.wizardStep].prompt
 	}
 	s.wizard = false
 	save := strings.ToLower(s.wizardData["save"])
-	if save == "n" || save == "no" {
-		return "wizard cancelled"
+	noDefault := save == "n" || save == "no"
+	if save == "" {
+		noDefault = false
 	}
 	svc := &config.Service{Dir: config.DefaultDir()}
 	opts := config.WizardOptions{
@@ -733,11 +789,34 @@ func (s *session) handleWizardInput(line string) string {
 		BaseURL:    s.wizardData["base-url"],
 		Model:      s.wizardData["model"],
 		Name:       s.wizardData["name"],
-		SetDefault: true,
+		SetDefault: !noDefault,
 		APIKey:     s.wizardData["api-key"],
+		Currency:   strings.ToUpper(strings.TrimSpace(s.wizardData["currency"])),
 	}
-	if special := strings.ToLower(strings.TrimSpace(s.wizardData["save"])); special == config.DefaultModelLast || special == config.DefaultModelDefault || special == config.DefaultModelAuto {
-		opts.DefaultModel = special
+	for _, key := range []string{"input-cost", "output-cost", "cache-read-cost", "cache-write-cost", "power-watts", "energy-price-kwh", "energy-j-per-token"} {
+		if v, ok := parseWizardFloat(key, s.wizardData[key]); ok {
+			switch key {
+			case "input-cost":
+				opts.InputCost = v
+			case "output-cost":
+				opts.OutputCost = v
+			case "cache-read-cost":
+				opts.CacheReadCost = v
+			case "cache-write-cost":
+				opts.CacheWriteCost = v
+			case "power-watts":
+				opts.PowerWatts = v
+			case "energy-price-kwh":
+				opts.EnergyPriceKWh = v
+			case "energy-j-per-token":
+				opts.EnergyJPerToken = v
+			}
+		}
+	}
+	if !noDefault {
+		if special := strings.ToLower(strings.TrimSpace(s.wizardData["save"])); special == config.DefaultModelLast || special == config.DefaultModelDefault || special == config.DefaultModelAuto {
+			opts.DefaultModel = special
+		}
 	}
 	if _, err := svc.Wizard(opts); err != nil {
 		return "error: wizard: " + err.Error()

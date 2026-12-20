@@ -62,6 +62,8 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	}
 	if opts.Mode == "" {
 		opts.Mode = PermissionChat
+	} else if m, err := perm.ParseMode(string(opts.Mode)); err == nil {
+		opts.Mode = PermissionMode(m)
 	}
 	if opts.ManagedPolicy != nil {
 		if opts.ManagedPolicy.RequireSandbox && tools.SandboxKind() == "none" {
@@ -829,15 +831,47 @@ func accountCost(u Usage, p Pricing, raw map[string]any, dur time.Duration) Usag
 	}
 	cost := (float64(billableIn)*p.InputCost + float64(out)*p.OutputCost +
 		float64(cached)*p.CacheReadCost + float64(cacheWrite)*p.CacheWriteCost) / 1e6
-	if p.PowerWatts > 0 && p.EnergyPriceKWh > 0 {
-		kwh := p.PowerWatts * dur.Seconds() / 3600 / 1000
-		u.EnergyKWh += kwh
-		cost += kwh * p.EnergyPriceKWh
+	var kwh float64
+	if p.EnergyJPerToken > 0 {
+		if total := energyTokenCount(raw, in, out, cached, cacheWrite); total > 0 {
+			kwh = float64(total) * p.EnergyJPerToken / 3_600_000
+		}
+	} else if p.PowerWatts > 0 && dur > 0 {
+		kwh = p.PowerWatts * dur.Seconds() / 3_600_000
 	}
-	u.Cost += cost
-	u.CostKnown = true
+	if kwh > 0 {
+		u.EnergyKWh += kwh
+		if p.EnergyPriceKWh > 0 {
+			cost += kwh * p.EnergyPriceKWh
+		}
+	}
+	if p.HasMonetaryTariff() {
+		u.Cost += cost
+		u.CostKnown = true
+	}
 	u.Currency = p.CurrencyOrDefault()
 	return u
+}
+
+// energyTokenCount returns the total processed tokens for one call: input
+// (including cached input once, without double counting) plus output.
+func energyTokenCount(raw map[string]any, in, out, cached, cacheWrite int) int {
+	if len(raw) == 0 {
+		return in + out
+	}
+	prompt := in
+	if hasUsageKey(raw, "prompt_tokens") {
+		if cached > prompt {
+			prompt = cached
+		}
+	} else {
+		prompt = in + cached + cacheWrite
+	}
+	total := prompt + out
+	if total == 0 {
+		total = findUsageInt(raw, "total_tokens", "totalTokenCount")
+	}
+	return total
 }
 
 func addUsage(dst Usage, raw map[string]any) Usage {

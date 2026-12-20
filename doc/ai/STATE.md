@@ -556,6 +556,32 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Тег `v0.0.1` снят Автором; merge `develop`→`main` (`fac8fcd`)
   остаётся локально, push не выполнялся (`D-07`).
 
+## Реализация плана 0061: тарифы/энергия и калибровка (2026-12-20)
+
+- `D-68`/ADR-0014 приняты и реализованы: поле `energy-j-per-token`,
+  приоритет J/token над `power-watts × duration`, `energy_kwh`/`cost_known`/
+  футер (`REQ-CFG-013/014`, `REQ-LLM-014`, `AC-CFG-06`).
+- CLI: флаги `we config model add|edit`/`config wizard` (`--input-cost`,
+  `--output-cost`, `--cache-read-cost`, `--cache-write-cost`, `--currency`,
+  `--power-watts`, `--energy-price-kwh`, `--energy-j-per-token`);
+  `we models energy <ref>` (show/set/clear/`--json`); `we models calibrate
+  <ref>` (needle-benchmark, проверка иглы, медиана, `--runs`,
+  `--context-tokens`, `--benchmark`, `--json`).
+- Сервис `internal/calibrate`: детерминированный needle-промпт,
+  проверка ответа, usage input+output, медиана J/token, атомарная запись
+  в `models.yaml` с комментариями; live smoke на `backpc` PASS.
+- TUI: `/wizard` получил необязательный шаг Pricing/energy (облако/
+  локально/пропуск; `n` сохраняет без смены default; пустой ввод
+  обрабатывается), `/energy` — show/set/clear/calibrate и интерактивный
+  ввод; registry/help/golden/guide/man обновлены (36 команд).
+- Документация: guide RU/EN, man RU/EN, help, README пакетов, findings
+  0061; `TRACE.tsv` 174 строки (167 PASS/7 PROC).
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23, PTY,
+  docs-i18n, glossary, trace, safe-go-scan, index-test); live smoke
+  `we models calibrate` на `qwen4-35b-a3b` (backpc) PASS.
+- В дерево включены параллельные правки Автора (директивы прав
+  `read-all`/`all`, secdev/index/глоссарий) как есть.
+
 ## Сессия 2026-12-20: глоссарий RU/EN и запрет жаргонизмов
 
 - По требованию Автора оформлен `doc/SPEC/SPEC-P-glossary.md`: пары
@@ -576,6 +602,17 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   плейбук C (C3a), чек-листы, FAQ §10.15, отчёт пилота.
 - Проверки: `make glossary-check` PASS (self-test ok, docs=44, rules=9),
   `make check` PASS (tmux 23/23, trace 173 rows), `make trace-check` PASS.
+
+## Руководство пользователя 0.0.1 (2026-12-20)
+
+- `doc/manual/guide.ru.md` и `doc/manual/guide.en.md`: добавлены
+  «Введение» с паритетом TUI/CLI (TUI основной, CLI для сценариев и
+  пакетной работы), «Быстрый старт» и раздел «Права доступа агента к
+  ресурсам хоста» (режимы, подтверждения, правила/области, guardrails,
+  trust, managed policy, песочница/сеть, аудит/снимки, логи); обновлены
+  «Запуск задач» и вводный абзац «TUI».
+- Проверки: `scripts/check-docs-i18n.sh --root .`,
+  `scripts/commands-check.sh .`, `make check` — PASS.
 
 ## Сессия 2026-12-20: безопасная разработка на Go и индекс (перенос из ai-rnd)
 

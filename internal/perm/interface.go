@@ -38,12 +38,37 @@ const (
 	// ModeChat is the zero-config default: no action runs without approval.
 	ModeChat Mode = "chat"
 	// ModeAsk allows read-only workspace tools and asks for the rest.
+	// The short directive "read-all" is an alias for ask.
 	ModeAsk Mode = "ask"
 	// ModeAcceptEdits allows workspace edits and asks for commands/outside.
 	ModeAcceptEdits Mode = "accept-edits"
 	// ModeFullAccess grants all powers for this process/session.
+	// The short directive "all" is an alias for full-access.
 	ModeFullAccess Mode = "full-access"
 )
+
+// Permission directive names accepted as shorthands by CLI, TUI and config.
+const (
+	// DirectiveReadAll grants all read tools (read, grep, find, ls) on every
+	// file and subdirectory pattern ("**") in the selected scope.
+	DirectiveReadAll = "read-all"
+	// DirectiveAll grants all built-in tools (read, write, edit, bash, grep,
+	// find, ls) on every file and subdirectory pattern ("**") in the selected scope.
+	DirectiveAll = "all"
+	// DirectiveResource is the default resource pattern covering all files and
+	// subdirectories for permission directives.
+	DirectiveResource = "**"
+)
+
+// Directive is an expanded permission preset.
+type Directive struct {
+	// Name is the canonical directive name (read-all or all).
+	Name string
+	// Tools lists the built-in tools covered by the directive.
+	Tools []string
+	// Resource is the default resource pattern for the directive.
+	Resource string
+}
 
 // Rule is one permission rule.
 type Rule struct {

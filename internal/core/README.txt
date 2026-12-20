@@ -231,23 +231,34 @@ const (
 	PermissionFullAccess PermissionMode = "full-access"
 )
 type Pricing struct {
-	InputCost      float64
-	OutputCost     float64
-	CacheReadCost  float64
-	CacheWriteCost float64
-	Currency       string
-	PowerWatts     float64
-	EnergyPriceKWh float64
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
 }
     Pricing configures optional per-model API token prices (per 1M tokens) and
-    local energy-cost accounting (watts and price per kWh). Zero values leave
-    cost unknown unless another pricing/energy field is configured.
+    local energy accounting: calibrated joules per token, or power in watts
+    multiplied by call duration, converted with price per kWh.
 
 func (p Pricing) Configured() bool
     Configured reports whether any cost or energy accounting input is present.
 
 func (p Pricing) CurrencyOrDefault() string
     CurrencyOrDefault returns the configured currency or USD.
+
+func (p Pricing) HasEnergyInput() bool
+    HasEnergyInput reports whether energy can be estimated from tokens or power.
+
+func (p Pricing) HasMonetaryTariff() bool
+    HasMonetaryTariff reports whether a configured tariff yields a currency
+    cost.
+
+func (p Pricing) HasTokenPricing() bool
+    HasTokenPricing reports whether any per-token price is configured.
 
 type Result struct {
 	// Text is the final assistant text.

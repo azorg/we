@@ -93,6 +93,59 @@ func Test_RenderJSON(t *testing.T) {
 	}
 }
 
+func Test_PermissionModeDirectiveAliases(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte("theme: dark\npermission-mode: read-all\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadFile(path)
+	if err != nil || cfg.PermissionMode != "ask" {
+		t.Fatalf("read-all load = %q err=%v", cfg.PermissionMode, err)
+	}
+	if err := os.WriteFile(path, []byte("theme: dark\npermission-mode: all\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = LoadFile(path)
+	if err != nil || cfg.PermissionMode != "full-access" {
+		t.Fatalf("all load = %q err=%v", cfg.PermissionMode, err)
+	}
+	raw := Default()
+	raw.PermissionMode = "read-all"
+	if err := raw.Validate(); err != nil {
+		t.Errorf("Validate read-all: %v", err)
+	}
+	raw.PermissionMode = "all"
+	if err := raw.Validate(); err != nil {
+		t.Errorf("Validate all: %v", err)
+	}
+	// Project overlay using directives may only narrow.
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	userPath := filepath.Join(agent, "config.yaml")
+	if err := os.WriteFile(userPath, []byte("theme: dark\npermission-mode: chat\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(ws, ".we"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, ".we", "config.yaml"), []byte("permission-mode: read-all\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eff, err := LoadWorkspace("", ws, true)
+	if err != nil || eff.PermissionMode != "chat" {
+		t.Fatalf("project read-all escalated chat: mode=%q err=%v", eff.PermissionMode, err)
+	}
+	if err := os.WriteFile(userPath, []byte("theme: dark\npermission-mode: full-access\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eff, err = LoadWorkspace("", ws, true)
+	if err != nil || eff.PermissionMode != "ask" {
+		t.Fatalf("project read-all narrowing = %q err=%v", eff.PermissionMode, err)
+	}
+}
+
 // EOF: "config_test.go"
 
 func Test_AuthYAMLDefaultAndJSONSecond(t *testing.T) {

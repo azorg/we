@@ -76,22 +76,37 @@ type Event struct {
 }
 
 // Pricing configures optional per-model API token prices (per 1M tokens) and
-// local energy-cost accounting (watts and price per kWh). Zero values leave
-// cost unknown unless another pricing/energy field is configured.
+// local energy accounting: calibrated joules per token, or power in watts
+// multiplied by call duration, converted with price per kWh.
 type Pricing struct {
-	InputCost      float64
-	OutputCost     float64
-	CacheReadCost  float64
-	CacheWriteCost float64
-	Currency       string
-	PowerWatts     float64
-	EnergyPriceKWh float64
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
+}
+
+// HasTokenPricing reports whether any per-token price is configured.
+func (p Pricing) HasTokenPricing() bool {
+	return p.InputCost != 0 || p.OutputCost != 0 || p.CacheReadCost != 0 || p.CacheWriteCost != 0
+}
+
+// HasEnergyInput reports whether energy can be estimated from tokens or power.
+func (p Pricing) HasEnergyInput() bool {
+	return p.EnergyJPerToken > 0 || p.PowerWatts > 0
+}
+
+// HasMonetaryTariff reports whether a configured tariff yields a currency cost.
+func (p Pricing) HasMonetaryTariff() bool {
+	return p.HasTokenPricing() || (p.EnergyPriceKWh > 0 && p.HasEnergyInput())
 }
 
 // Configured reports whether any cost or energy accounting input is present.
 func (p Pricing) Configured() bool {
-	return p.InputCost != 0 || p.OutputCost != 0 || p.CacheReadCost != 0 || p.CacheWriteCost != 0 ||
-		(p.PowerWatts > 0 && p.EnergyPriceKWh > 0)
+	return p.HasTokenPricing() || p.HasEnergyInput() || p.EnergyPriceKWh > 0
 }
 
 // CurrencyOrDefault returns the configured currency or USD.

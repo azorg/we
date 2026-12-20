@@ -8,9 +8,12 @@ import "github.com/azorg/we/internal/perm"
 
 ## Index
 
+- [Constants](#constants)
 - [func CanonicalWorkspace](#CanonicalWorkspace)
 - [func DefaultDir](#DefaultDir)
 - [func StorePath](#StorePath)
+- [type Directive](#Directive)
+  - [func ParseDirective](#ParseDirective)
 - [type Effect](#Effect)
   - [func ParseEffect](#ParseEffect)
 - [type File](#File)
@@ -26,9 +29,33 @@ import "github.com/azorg/we/internal/perm"
   - [func NewSessionService](#NewSessionService)
   - [func (*Service) Decide](#Service.Decide)
   - [func (*Service) Grant](#Service.Grant)
+  - [func (*Service) GrantDirective](#Service.GrantDirective)
   - [func (*Service) List](#Service.List)
   - [func (*Service) Reset](#Service.Reset)
   - [func (*Service) Revoke](#Service.Revoke)
+  - [func (*Service) RevokeDirective](#Service.RevokeDirective)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DirectiveReadAll"></a>
+<a name="DirectiveAll"></a>
+<a name="DirectiveResource"></a>
+Permission directive names accepted as shorthands by CLI, TUI and config.
+
+```go
+const (
+	// DirectiveReadAll grants all read tools (read, grep, find, ls) on every
+	// file and subdirectory pattern ("**") in the selected scope.
+	DirectiveReadAll = "read-all"
+	// DirectiveAll grants all built-in tools (read, write, edit, bash, grep,
+	// find, ls) on every file and subdirectory pattern ("**") in the selected scope.
+	DirectiveAll = "all"
+	// DirectiveResource is the default resource pattern covering all files and
+	// subdirectories for permission directives.
+	DirectiveResource = "**"
+)
+```
 
 <a name="CanonicalWorkspace"></a>
 ## func [CanonicalWorkspace](<service.go#L63-L81>)
@@ -58,6 +85,31 @@ default to YAML (permissions.yaml).
 
 ```go
 func StorePath(dir string) string
+```
+
+<a name="Directive"></a>
+## type [Directive](<interface.go#L64-L71>)
+
+Directive is an expanded permission preset.
+
+```go
+type Directive struct {
+	// Name is the canonical directive name (read-all or all).
+	Name string
+	// Tools lists the built-in tools covered by the directive.
+	Tools []string
+	// Resource is the default resource pattern for the directive.
+	Resource string
+}
+```
+
+<a name="ParseDirective"></a>
+### func [ParseDirective](<service.go#L233-L250>)
+
+ParseDirective parses a permission directive name (read-all or all).
+
+```go
+func ParseDirective(value string) (Directive, bool)
 ```
 
 <a name="Effect"></a>
@@ -108,7 +160,7 @@ type File struct {
 ```
 
 <a name="ListEntry"></a>
-## type [ListEntry](<interface.go#L67-L70>)
+## type [ListEntry](<interface.go#L92-L95>)
 
 ListEntry is a rule plus its effective source for CLI/TUI display.
 
@@ -139,18 +191,22 @@ const (
 	// ModeChat is the zero-config default: no action runs without approval.
 	ModeChat Mode = "chat"
 	// ModeAsk allows read-only workspace tools and asks for the rest.
+	// The short directive "read-all" is an alias for ask.
 	ModeAsk Mode = "ask"
 	// ModeAcceptEdits allows workspace edits and asks for commands/outside.
 	ModeAcceptEdits Mode = "accept-edits"
 	// ModeFullAccess grants all powers for this process/session.
+	// The short directive "all" is an alias for full-access.
 	ModeFullAccess Mode = "full-access"
 )
 ```
 
 <a name="ParseMode"></a>
-### func [ParseMode](<service.go#L215-L228>)
+### func [ParseMode](<service.go#L217-L230>)
 
-ParseMode validates a permission mode string.
+ParseMode validates a permission mode string. The short directives
+"read-all" (alias ask) and "all" (alias full-access) normalize to the
+canonical mode values.
 
 ```go
 func ParseMode(value string) (Mode, error)
@@ -168,7 +224,7 @@ type ProjectRules struct {
 ```
 
 <a name="Rule"></a>
-## type [Rule](<interface.go#L49-L64>)
+## type [Rule](<interface.go#L74-L89>)
 
 Rule is one permission rule.
 
@@ -264,7 +320,7 @@ func NewSessionService(workspace string) *Service
 ```
 
 <a name="Service.Decide"></a>
-### func (*Service) [Decide](<service.go#L507-L541>)
+### func (*Service) [Decide](<service.go#L617-L651>)
 
 Decide evaluates all active rules for a tool call. Deny always wins over
 ask, and ask wins over allow. A rule with scope Once is never persisted.
@@ -275,7 +331,7 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.Grant"></a>
-### func (*Service) [Grant](<service.go#L239-L293>)
+### func (*Service) [Grant](<service.go#L261-L315>)
 
 Grant adds a rule for tool/resource/effect in scope.
 
@@ -283,8 +339,19 @@ Grant adds a rule for tool/resource/effect in scope.
 func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule, error)
 ```
 
+<a name="Service.GrantDirective"></a>
+### func (*Service) [GrantDirective](<service.go#L320-L377>)
+
+GrantDirective adds all rules of a permission directive (read-all or all)
+atomically to scope. An empty resource uses the directive's recursive
+default ("**": all files and subdirectories). It returns the added rules.
+
+```go
+func (s *Service) GrantDirective(scope Scope, directive, resource string, effect Effect) ([]Rule, error)
+```
+
 <a name="Service.List"></a>
-### func (*Service) [List](<service.go#L468-L502>)
+### func (*Service) [List](<service.go#L578-L612>)
 
 List returns all effective rules for the current workspace.
 
@@ -293,7 +360,7 @@ func (s *Service) List() ([]ListEntry, error)
 ```
 
 <a name="Service.Reset"></a>
-### func (*Service) [Reset](<service.go#L381-L420>)
+### func (*Service) [Reset](<service.go#L491-L530>)
 
 Reset removes all rules in scope for the current workspace (scope empty or
 "all" resets session, project workspace entry, and user rules).
@@ -303,12 +370,23 @@ func (s *Service) Reset(scope Scope) (int, error)
 ```
 
 <a name="Service.Revoke"></a>
-### func (*Service) [Revoke](<service.go#L297-L377>)
+### func (*Service) [Revoke](<service.go#L407-L487>)
 
 Revoke removes rules matching id or tool/resource across the given scope
 (empty scope searches all scopes). It returns the number removed.
 
 ```go
 func (s *Service) Revoke(scope Scope, id, tool, resource string) (int, error)
+```
+
+<a name="Service.RevokeDirective"></a>
+### func (*Service) [RevokeDirective](<service.go#L382-L403>)
+
+RevokeDirective removes the rules created by a permission directive in scope
+(empty scope searches all scopes). A custom resource pattern may be given;
+empty uses the directive default ("**"). It returns the number removed.
+
+```go
+func (s *Service) RevokeDirective(scope Scope, directive, resource string) (int, error)
 ```
 

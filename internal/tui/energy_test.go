@@ -1,0 +1,188 @@
+// File: "energy_test.go"
+
+package tui
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/azorg/we/internal/calibrate"
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+)
+
+func TestTUIWizardPricingAndLocalEnergySteps(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	input := strings.Join([]string{
+		"/wizard", "cloud", "openai-completions", "https://example.invalid/v1", "m", "Cloud M", "",
+		"1", "0.30", "1.20", "0.006", "", "USD", "Y",
+		"/wizard", "local", "openai-completions", "http://127.0.0.1:18030/v1", "q", "Local Q", "",
+		"2", "220", "0.15", "USD", "4.2", "n",
+		"/quit",
+	}, "\n") + "\n"
+	var out strings.Builder
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), ModelRef: "m", Mode: core.PermissionChat,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !strings.Contains(out.String(), "wizard saved: provider=cloud") || !strings.Contains(out.String(), "wizard saved: provider=local") {
+		t.Fatalf("wizard output = %q", out.String())
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cm := cfg.Providers["cloud"].Models["m"]
+	if cm.InputCost != 0.30 || cm.OutputCost != 1.20 || cm.CacheReadCost != 0.006 || cm.Currency != "USD" {
+		t.Fatalf("cloud wizard model = %+v", cm)
+	}
+	lm := cfg.Providers["local"].Models["q"]
+	if lm.PowerWatts != 220 || lm.EnergyPriceKWh != 0.15 || lm.EnergyJPerToken != 4.2 || lm.Currency != "USD" {
+		t.Fatalf("local wizard model = %+v", lm)
+	}
+	if cfg.DefaultModel != "cloud/m" {
+		t.Fatalf("wizard n changed default-model: %q", cfg.DefaultModel)
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, "models.yaml")); err != nil {
+		t.Fatalf("models.yaml missing: %v", err)
+	}
+}
+
+func TestTUIEnergySetShowClearAndCalibrate(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req struct {
+			Messages []struct {
+				Content string `json:"content"`
+			} `json:"messages"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		if len(req.Messages) == 0 || !strings.Contains(req.Messages[0].Content, calibrate.NeedleCode) {
+			http.Error(w, "missing needle", http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"id": "mock", "model": "q",
+			"choices": []map[string]any{{"message": map[string]any{"role": "assistant", "content": calibrate.NeedleCode}, "finish_reason": "stop"}},
+			"usage":   map[string]any{"prompt_tokens": 40, "completion_tokens": 10, "total_tokens": 50},
+		})
+	}))
+	defer srv.Close()
+	svc := &config.Service{Dir: agentDir}
+	if _, err := svc.Update(func(c *config.Config) error {
+		c.Providers = map[string]config.Provider{
+			"local": {API: "openai-completions", BaseURL: srv.URL + "/v1", Models: map[string]config.Model{
+				"q": {Name: "Q", ContextWindow: 8192, MaxTokens: 512},
+			}},
+		}
+		c.DefaultModel = "local/q"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	loadedCfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := strings.Join([]string{
+		"/energy show local/q",
+		"/energy set local/q --power-watts 220 --energy-price-kwh 0.15 --energy-j-per-token 4.2 --currency usd",
+		"/energy",
+		"/energy calibrate local/q --power-watts 100 --runs 1 --context-tokens 128",
+		"/energy clear local/q",
+		"/quit",
+	}, "\n") + "\n"
+	var out strings.Builder
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: loadedCfg, ModelRef: "local/q", Mode: core.PermissionChat,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"energy: local/q", "power-watts:", "220", "method:", "j-per-token", "calibrated: local/q", "energy-j-per-token: 0", "unset"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output missing %q:\n%s", want, text)
+		}
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["local"].Models["q"]
+	if m.PowerWatts != 0 || m.EnergyPriceKWh != 0 || m.EnergyJPerToken != 0 {
+		t.Fatalf("energy after clear = %+v", m)
+	}
+}
+
+func TestTUIEnergyInteractiveSet(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc := &config.Service{Dir: agentDir}
+	if _, err := svc.Update(func(c *config.Config) error {
+		c.Providers = map[string]config.Provider{
+			"local": {API: "openai-completions", BaseURL: "http://127.0.0.1:18030/v1", Models: map[string]config.Model{"q": {Name: "Q"}}},
+		}
+		c.DefaultModel = "local/q"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	loadedCfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := "/energy set local/q\n300\n0.20\nEUR\n5.5\n/energy show local/q\n/quit\n"
+	var out strings.Builder
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: loadedCfg, ModelRef: "local/q", Mode: core.PermissionChat,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if !strings.Contains(out.String(), "300") || !strings.Contains(out.String(), "EUR") || !strings.Contains(out.String(), "5.5") {
+		t.Fatalf("interactive set output = %q", out.String())
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["local"].Models["q"]
+	if m.PowerWatts != 300 || m.EnergyPriceKWh != 0.2 || m.EnergyJPerToken != 5.5 || m.Currency != "EUR" {
+		t.Fatalf("interactive energy = %+v", m)
+	}
+}
+
+func TestFooterEnergyJPerTokenCostVisibility(t *testing.T) {
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"local": {API: "ollama", BaseURL: "http://127.0.0.1:11434", Models: map[string]config.Model{
+			"q": {PowerWatts: 220, EnergyJPerToken: 2.5, EnergyPriceKWh: 0.15, Currency: "USD"},
+		}},
+	}
+	cfg.DefaultModel = "local/q"
+	s := &session{cfg: cfg, modelRef: "local/q", usage: core.Usage{CostKnown: true, Cost: 0.001, Currency: "USD"}}
+	if cost, ok := s.costText(); !ok || !strings.Contains(cost, "$0.0010") {
+		t.Fatalf("footer cost with energy tariff = %q ok=%v", cost, ok)
+	}
+	// Power only without an electricity price must not show a cost field.
+	cfg.Providers["local"].Models["q"] = config.Model{PowerWatts: 220, Currency: "USD"}
+	s.cfg = cfg
+	if cost, ok := s.costText(); ok || cost != "" {
+		t.Fatalf("footer cost without price = %q ok=%v", cost, ok)
+	}
+}

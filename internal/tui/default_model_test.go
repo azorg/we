@@ -85,7 +85,7 @@ func TestTUIWizardAcceptsLastSelector(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\nkey\nlast\n/quit\n"
+	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\nkey\n3\nlast\n/quit\n"
 	var out strings.Builder
 	if err := New().Run(t.Context(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},

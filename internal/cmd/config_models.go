@@ -311,9 +311,11 @@ func runConfigModel(streams IO, args []string) int {
 func runConfigModelSet(streams IO, sub string, args []string) int {
 	fs := flag.NewFlagSet("config model "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var provider, id, name, api, baseURL, authRef, apiKeyEnv, path string
+	var provider, id, name, api, baseURL, authRef, apiKeyEnv, path, currency string
 	var contextWindow, maxTokens int
 	var thinking, tools, noComments bool
+	var inputCost, outputCost, cacheReadCost, cacheWriteCost float64
+	var powerWatts, energyPriceKWh, energyJPerToken float64
 	headers := headerFlags{}
 	fs.StringVar(&provider, "provider", "", "provider name")
 	fs.StringVar(&id, "id", "", "model identifier")
@@ -326,6 +328,14 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum output tokens")
 	fs.BoolVar(&thinking, "thinking", false, "model supports thinking/reasoning")
 	fs.BoolVar(&tools, "tools", false, "model supports tool calls")
+	fs.Float64Var(&inputCost, "input-cost", 0, "API price per 1M uncached input tokens")
+	fs.Float64Var(&outputCost, "output-cost", 0, "API price per 1M output tokens")
+	fs.Float64Var(&cacheReadCost, "cache-read-cost", 0, "API price per 1M cache-hit input tokens")
+	fs.Float64Var(&cacheWriteCost, "cache-write-cost", 0, "API price per 1M cache-write input tokens")
+	fs.StringVar(&currency, "currency", "", "pricing currency code (default USD)")
+	fs.Float64Var(&powerWatts, "power-watts", 0, "local model power draw in watts (TDP or measured)")
+	fs.Float64Var(&energyPriceKWh, "energy-price-kwh", 0, "electricity price per kWh for local models")
+	fs.Float64Var(&energyJPerToken, "energy-j-per-token", 0, "calibrated energy per token in joules (local models)")
 	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
@@ -388,6 +398,30 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 		if visited["tools"] {
 			m.Tools = tools
 		}
+		if visited["input-cost"] {
+			m.InputCost = inputCost
+		}
+		if visited["output-cost"] {
+			m.OutputCost = outputCost
+		}
+		if visited["cache-read-cost"] {
+			m.CacheReadCost = cacheReadCost
+		}
+		if visited["cache-write-cost"] {
+			m.CacheWriteCost = cacheWriteCost
+		}
+		if visited["currency"] {
+			m.Currency = strings.ToUpper(strings.TrimSpace(currency))
+		}
+		if visited["power-watts"] {
+			m.PowerWatts = powerWatts
+		}
+		if visited["energy-price-kwh"] {
+			m.EnergyPriceKWh = energyPriceKWh
+		}
+		if visited["energy-j-per-token"] {
+			m.EnergyJPerToken = energyJPerToken
+		}
 		if len(headers) > 0 {
 			if m.Headers == nil {
 				m.Headers = map[string]string{}
@@ -427,6 +461,14 @@ func runConfigWizard(streams IO, args []string) int {
 	fs.IntVar(&opts.MaxTokens, "max-tokens", 0, "maximum output tokens")
 	fs.BoolVar(&opts.Thinking, "thinking", false, "model supports thinking/reasoning")
 	fs.BoolVar(&opts.Tools, "tools", false, "model supports tool calls")
+	fs.Float64Var(&opts.InputCost, "input-cost", 0, "API price per 1M uncached input tokens")
+	fs.Float64Var(&opts.OutputCost, "output-cost", 0, "API price per 1M output tokens")
+	fs.Float64Var(&opts.CacheReadCost, "cache-read-cost", 0, "API price per 1M cache-hit input tokens")
+	fs.Float64Var(&opts.CacheWriteCost, "cache-write-cost", 0, "API price per 1M cache-write input tokens")
+	fs.StringVar(&opts.Currency, "currency", "", "pricing currency code (default USD)")
+	fs.Float64Var(&opts.PowerWatts, "power-watts", 0, "local model power draw in watts (TDP or measured)")
+	fs.Float64Var(&opts.EnergyPriceKWh, "energy-price-kwh", 0, "electricity price per kWh for local models")
+	fs.Float64Var(&opts.EnergyJPerToken, "energy-j-per-token", 0, "calibrated energy per token in joules (local models)")
 	fs.BoolVar(&opts.SetDefault, "set-default", true, "set the model as default-model")
 	fs.BoolVar(&noDefault, "no-default", false, "do not change default-model")
 	fs.StringVar(&opts.DefaultModel, "default-model", "", "default-model value: provider/model[:thinking], last, default or auto")

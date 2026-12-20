@@ -31,6 +31,9 @@ on top of this core in later slices.
 - [type Pricing](#Pricing)
   - [func (Pricing) Configured](#Pricing.Configured)
   - [func (Pricing) CurrencyOrDefault](#Pricing.CurrencyOrDefault)
+  - [func (Pricing) HasEnergyInput](#Pricing.HasEnergyInput)
+  - [func (Pricing) HasMonetaryTariff](#Pricing.HasMonetaryTariff)
+  - [func (Pricing) HasTokenPricing](#Pricing.HasTokenPricing)
 - [type Result](#Result)
   - [func Run](#Run)
 - [type SubagentRequest](#SubagentRequest)
@@ -38,7 +41,7 @@ on top of this core in later slices.
 - [type Usage](#Usage)
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L585-L594>)
+## func [DirectoryCapability](<loop.go#L587-L596>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -48,7 +51,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L600-L637>)
+## func [DirectoryGrantPlan](<loop.go#L602-L639>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -60,7 +63,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L307-L366>)
+## func [PreviewRequest](<loop.go#L309-L368>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -70,7 +73,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L139>)
+## type [ApprovalDecision](<interface.go#L154>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -110,7 +113,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L162-L169>)
+## type [ApprovalRequest](<interface.go#L177-L184>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -126,7 +129,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L173-L175>)
+## type [Approver](<interface.go#L188-L190>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -202,7 +205,7 @@ const (
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L288-L291>)
+## type [Loop](<interface.go#L303-L306>)
 
 Loop is the agent-loop component contract.
 
@@ -214,7 +217,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L133-L136>)
+## type [MessagesClient](<interface.go#L148-L151>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -226,7 +229,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L193-L285>)
+## type [Options](<interface.go#L208-L300>)
 
 Options configures one agent loop run.
 
@@ -355,26 +358,27 @@ const (
 ```
 
 <a name="Pricing"></a>
-## type [Pricing](<interface.go#L81-L89>)
+## type [Pricing](<interface.go#L81-L90>)
 
 Pricing configures optional per-model API token prices (per 1M tokens) and
-local energy-cost accounting (watts and price per kWh). Zero values leave
-cost unknown unless another pricing/energy field is configured.
+local energy accounting: calibrated joules per token, or power in watts
+multiplied by call duration, converted with price per kWh.
 
 ```go
 type Pricing struct {
-	InputCost      float64
-	OutputCost     float64
-	CacheReadCost  float64
-	CacheWriteCost float64
-	Currency       string
-	PowerWatts     float64
-	EnergyPriceKWh float64
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
 }
 ```
 
 <a name="Pricing.Configured"></a>
-### func (Pricing) [Configured](<interface.go#L92-L95>)
+### func (Pricing) [Configured](<interface.go#L108-L110>)
 
 Configured reports whether any cost or energy accounting input is present.
 
@@ -383,7 +387,7 @@ func (p Pricing) Configured() bool
 ```
 
 <a name="Pricing.CurrencyOrDefault"></a>
-### func (Pricing) [CurrencyOrDefault](<interface.go#L98-L103>)
+### func (Pricing) [CurrencyOrDefault](<interface.go#L113-L118>)
 
 CurrencyOrDefault returns the configured currency or USD.
 
@@ -391,8 +395,35 @@ CurrencyOrDefault returns the configured currency or USD.
 func (p Pricing) CurrencyOrDefault() string
 ```
 
+<a name="Pricing.HasEnergyInput"></a>
+### func (Pricing) [HasEnergyInput](<interface.go#L98-L100>)
+
+HasEnergyInput reports whether energy can be estimated from tokens or power.
+
+```go
+func (p Pricing) HasEnergyInput() bool
+```
+
+<a name="Pricing.HasMonetaryTariff"></a>
+### func (Pricing) [HasMonetaryTariff](<interface.go#L103-L105>)
+
+HasMonetaryTariff reports whether a configured tariff yields a currency cost.
+
+```go
+func (p Pricing) HasMonetaryTariff() bool
+```
+
+<a name="Pricing.HasTokenPricing"></a>
+### func (Pricing) [HasTokenPricing](<interface.go#L93-L95>)
+
+HasTokenPricing reports whether any per-token price is configured.
+
+```go
+func (p Pricing) HasTokenPricing() bool
+```
+
 <a name="Result"></a>
-## type [Result](<interface.go#L120-L130>)
+## type [Result](<interface.go#L135-L145>)
 
 Result is the outcome of one agent-loop run.
 
@@ -420,7 +451,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L178-L187>)
+## type [SubagentRequest](<interface.go#L193-L202>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -438,7 +469,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L190>)
+## type [SubagentRunner](<interface.go#L205>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
@@ -447,7 +478,7 @@ type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, erro
 ```
 
 <a name="Usage"></a>
-## type [Usage](<interface.go#L106-L117>)
+## type [Usage](<interface.go#L121-L132>)
 
 Usage holds accumulated token counts, latency and computed cost for a run.
 

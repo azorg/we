@@ -1619,6 +1619,48 @@
   docs-i18n/parity/debt/trace/arch/code-docrefs/sast/idea-check); PDF
   `IDEA.pdf`/`FEATURES.pdf` пересобраны после правок Автора.
 
+## 2026-12-20 — реализация плана 0061 (AI-ассистент)
+
+- Подтверждены `D-68`/ADR-0014; реализованы `REQ-CFG-013/014`,
+  `REQ-LLM-014`, `AC-CFG-06`:
+  - `internal/config`: `EnergyJPerToken`, валидация finite/currency,
+    `PatchModelEnergy`/`MutateModel`, флаги `config model add|edit` и
+    `config wizard`, yconf/round-trip/confdocs.
+  - `internal/core`: приоритет J/token, fallback W×duration, нормализация
+    cached-токенов OpenAI/Anthropic, `energy_kwh` без цены, additive
+    token+energy, `cost_known`/футер (`HasMonetaryTariff`).
+  - `internal/calibrate`: needle-benchmark, проверка кода, usage,
+    медиана, атомарная запись; live smoke на backpc PASS.
+  - `internal/cmd`: `we models energy|calibrate`, help/man/guide; `models
+    energy --clear` пишет 0 (убраны omitempty у энергополей Model).
+  - `internal/tui`: шаг Pricing/energy в `/wizard` (облако/локально/
+    пропуск; `n` сохраняет без смены default), `/energy` show/set/clear/
+    calibrate + интерактивный ввод; пустой ввод доходит до wizard/energy;
+    registry/help/golden (36 команд).
+- Тесты: `go test ./...` PASS (config/core/calibrate/cmd/tui + новые
+  `energy_test.go`, `calibrate_test.go`); `make check` PASS (tmux 23/23,
+  PTY, docs-i18n, glossary, trace 174 rows=167 PASS/7 PROC,
+  safe-go-scan, index-test). `make readme`/`make index` обновлены.
+- Включены параллельные правки Автора: директивы прав
+  `read-all`/`all` (`internal/perm`, `permissions`, TUI, help/tests),
+  обновления `run.go`/`tui.go`, `agents/STATUS` — как есть.
+
+## 2026-12-20 — руководство пользователя: введение, быстрый старт, права доступа (AI-ассистент)
+
+- `doc/manual/guide.ru.md` и `guide.en.md` дополнены по образцу структуры
+  руководства cchat (не эталон): раздел «Введение» с явным паритетом
+  TUI/CLI (TUI — основной интерфейс, CLI — для сценариев/пакетной
+  работы; таблица соответствия команд), раздел «Быстрый старт» (TUI,
+  мастер, доверие, подтверждения, `/help`, CLI JSONL) и отдельный
+  раздел «Права доступа агента к ресурсам хоста» (режимы прав,
+  подтверждения `o/s/p/g`/`O/S/P/G`/`d`, правила и области, guardrails
+  workspace, доверие проекту, managed policy, песочница/сеть/расширения,
+  аудит/снимки/диагностика, логи и телеметрия). Раздел «TUI» ссылается
+  на паритет интерфейсов; «Запуск задач» упоминает `g` и новый раздел.
+- Проверки: `scripts/check-docs-i18n.sh --root .` (98 headings, 34
+  fences, 12 tables, 282 keys), `scripts/commands-check.sh .` (35
+  команд), `make check` (tmux 23/23, PTY, glossary/trace/sast) — PASS.
+
 ## 2026-12-20 — глоссарий RU/EN и запрет жаргонизмов (AI-ассистент)
 
 - Требование Автора: слова «бинарник» и «конфиг» уместны в чате, но не в

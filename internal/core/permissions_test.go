@@ -156,4 +156,43 @@ func TestRun_ApproverGlobalStoresUserRule(t *testing.T) {
 	}
 }
 
+func TestRun_ModeDirectiveAliases(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// read-all alias allows workspace reads like ask without approval.
+	fc := &fakeClient{responses: []*llm.Response{
+		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "c1", Name: "read", Input: json.RawMessage(`{"path":"sub/note.txt"}`)}}},
+		{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}},
+	}}
+	if err := os.MkdirAll(filepath.Join(dir, "sub"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "sub", "note.txt"), []byte("nested"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	res, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", Mode: PermissionMode("read-all"), Client: fc}, "read")
+	if err != nil || res.Text != "done" {
+		t.Fatalf("read-all Run = %q err=%v", res.Text, err)
+	}
+	result := fc.reqs[1].Messages[2].Content.([]llm.ContentBlock)[0]
+	if result.IsError || result.Content != "nested" {
+		t.Errorf("read-all read result = %+v", result)
+	}
+	// all alias grants full access including shell commands.
+	all := &fakeClient{responses: []*llm.Response{
+		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "c1", Name: "bash", Input: json.RawMessage(`{"command":"printf ok"}`)}}},
+		{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}},
+	}}
+	res, err = Run(context.Background(), Options{WorkDir: dir, Model: "m1", Mode: PermissionMode("all"), Client: all}, "run")
+	if err != nil || res.Text != "done" {
+		t.Fatalf("all Run = %q err=%v", res.Text, err)
+	}
+	result = all.reqs[1].Messages[2].Content.([]llm.ContentBlock)[0]
+	if result.IsError || result.Content != "ok" {
+		t.Errorf("all bash result = %+v", result)
+	}
+}
+
 // EOF: "permissions_test.go"

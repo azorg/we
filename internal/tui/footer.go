@@ -135,8 +135,9 @@ func (s *session) pricing() (core.Pricing, bool) {
 		InputCost: m.InputCost, OutputCost: m.OutputCost,
 		CacheReadCost: m.CacheReadCost, CacheWriteCost: m.CacheWriteCost,
 		Currency: m.Currency, PowerWatts: m.PowerWatts, EnergyPriceKWh: m.EnergyPriceKWh,
+		EnergyJPerToken: m.EnergyJPerToken,
 	}
-	return p, p.Configured()
+	return p, p.HasMonetaryTariff()
 }
 
 // costText returns the footer cost text only when a tariff/pricing is

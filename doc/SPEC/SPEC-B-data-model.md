@@ -81,8 +81,10 @@ defaults. Неизвестные ключи — предупреждение (и
 - `redaction`: `enabled` (по умолчанию `true`), `entities`, `allowlist`,
   `tags` — обратимое маскирование секретов/PII/абсолютных путей на границе
   LLM (`REQ-SEC-044..047`, ADR-0010); сессии хранят маскированный текст;
-- `permission-mode`: `chat` (по умолчанию, zero-config), `ask`,
-  `accept-edits`, `full-access`; правила/гранты — `~/.we/permissions.yaml`
+- `permission-mode`: `chat` (по умолчанию, zero-config), `ask`
+  (алиас-директива `read-all`), `accept-edits`, `full-access`
+  (алиас-директива `all`; при чтении алиасы нормализуются к
+  `ask`/`full-access`); правила/гранты — `~/.we/permissions.yaml`
   (JSON `permissions.json` — второй вариант; 0600/0700, ключ по
   каноническому пути workspace; `once`/`session` не persist); проектный
   `.we/permissions.yaml` (JSON второй; после trust) только deny/ask;

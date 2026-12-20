@@ -23,6 +23,7 @@ Most capabilities are equivalent in the TUI and CLI:
 |---|---|---|
 | Help | `/help`, `/help <command>` | `we --help`, `we help <command>` |
 | Model and wizard | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` |
+| Pricing and energy | `/energy` | `we models energy`, `we models calibrate` |
 | Task input | typing in the TUI editor | `we run "<prompt>"`, `we -p "<prompt>"` |
 | Permissions and mode | `/permissions`, `/mode`, `/full-access` | `we permissions ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
 | Project trust | `/trust` | `we trust ...`, `--approve`/`--no-approve` |
@@ -131,6 +132,38 @@ Model reference: `provider/model[:thinking]`. Credentials live in
 `~/.we/auth.yaml` (0600) or environment variables (`OPENCODE_API_KEY`,
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
 
+### Model pricing and energy
+
+Cloud model prices and local model energy parameters are stored in
+`models.yaml` (and exposed by `we models --json`): `input-cost`,
+`output-cost`, `cache-read-cost`, `cache-write-cost` — price per 1M tokens;
+`currency` — currency code (USD by default); `power-watts` — GPU/CPU or
+measured power; `energy-price-kwh` — electricity price per kWh;
+`energy-j-per-token` — calibrated energy in joules per token. Set fields
+with `we config model add|edit` flags, the optional `/wizard` step,
+`we models energy`, or TUI `/energy`. Calibration `we models calibrate`
+runs a deterministic needle benchmark, verifies the answer, computes the
+median `power-watts × duration / total_tokens`, and saves it to
+`models.yaml`. When `energy-j-per-token` is set, energy is computed from
+tokens and takes precedence over `power-watts`; with `energy-price-kwh`
+energy is converted to currency. For cloud models calibration duration
+includes network latency, so it is intended for local models.
+
+```bash
+we config model add opencode-go deepseek-v4-pro --input-cost 1.32 --output-cost 3.96 --cache-read-cost 0.044 --currency USD
+we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15 --currency USD
+we models energy backpc-q4/qwen4-35b-a3b --energy-j-per-token 4.2
+we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
+```
+
+| Field | Purpose |
+|---|---|
+| `input-cost`, `output-cost`, `cache-read-cost`, `cache-write-cost` | price per 1M tokens (input, output, cache read/write) |
+| `currency` | currency code for cost accounting (USD by default) |
+| `power-watts` | power used to estimate energy from call duration |
+| `energy-price-kwh` | electricity price per kWh |
+| `energy-j-per-token` | calibrated energy per token (J/token) |
+
 ### Resource limits
 
 Configurable limits live under `limits` in `config.yaml` and can be changed
@@ -192,12 +225,16 @@ settings can be inspected and changed in both interfaces.
 | `ask` | workspace reads (`read`, `grep`, `find`, `ls`) | exploring and reading code |
 | `accept-edits` | workspace reads and edits (`write`, `edit`) | active coding, commands still ask |
 | `full-access` | all tools, approvals and guardrails bypassed (except managed policy) | deliberately, in an isolated environment |
+| `all` | same as `full-access` | short directive alias for `full-access` |
+| `read-all` | same as `ask`: all reads (`read`, `grep`, `find`, `ls`) without approval, writes/commands still ask | short directive alias for `ask` |
 
 The mode can be set as follows:
 
 - in the TUI: `/mode <mode>` changes the current session mode, `/permissions mode <mode>` persists it to the configuration file, `/full-access` enables `full-access` for the session; `/settings` item 1 also changes the mode;
 - in the CLI: `we permissions mode <mode>` persists `permission-mode`, `we run --permission-mode <mode>` and `we tui --permission-mode <mode>` set the run mode; `--full-access`, `--yolo` and `--auto` mean `full-access` for the run (with a warning);
-- the `WE_PERMISSION_MODE` environment variable overrides the mode for a run.
+- mode aliases: `read-all` equals `ask`, `all` equals `full-access`; they are accepted in `/mode`, `we permissions mode`, `--permission-mode`, `WE_PERMISSION_MODE` and the `permission-mode` configuration key (normalized to `ask`/`full-access` in configuration);
+- the `WE_PERMISSION_MODE` environment variable overrides the mode for a run;
+- `we config get/set/unset permission-mode` accepts the same values and aliases.
 
 ### Action approvals in TUI
 
@@ -226,6 +263,18 @@ asks, `deny` blocks. When several rules match, precedence is `deny` > `ask`
 - `project` — for one workspace (canonical path) in `~/.we/permissions.yaml` (`permissions.json`, 0600);
 - `user` — for all user projects (same store).
 
+Short directives for typical work:
+`we permissions read-all` and `we permissions all` (the same names work
+as an argument of `allow`/`deny`/`revoke` and in the TUI `/permissions read-all`/`all`).
+`read-all` expands to `allow` rules for `read`, `grep`, `find`, `ls` with
+resource `**` (all workspace files and subdirectories); `all` covers all
+built-in tools (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`)
+with `**`. The scope is set by `--scope session|project|user` (default
+`project`); `revoke read-all`/`all` removes such rules, `deny` creates
+denials. Guard hard-denies (secrets, protected paths, privilege escalation)
+and managed policy still apply; use the `all`/`full-access` mode with a
+warning to bypass guards completely.
+
 The project-local `.we/permissions.yaml` (after trusting the project) may
 only narrow permissions: it accepts `deny`/`ask`, while `allow` rules are
 ignored. Managed policy has the highest priority and overrides user and
@@ -236,6 +285,7 @@ In the TUI:
 
 - `/permissions` or `/permissions list` shows the workspace, mode and rules with their source;
 - `/permissions allow read README.md` and `/permissions deny bash "rm -rf *"` add a rule (default scope `project`);
+- `/permissions read-all` and `/permissions all` grant a directive (all reads or all built-in tools on files and subdirectories `**`);
 - `/permissions revoke <id|tool> [resource]` and `/permissions reset [scope]` remove or reset rules (`--scope session|project|user`);
 - `/permissions mode <mode>` persists the mode; `/mode` changes the current session mode; `/full-access` grants full access for the session.
 
@@ -248,7 +298,10 @@ we permissions allow bash "git status *" --scope project
 we permissions deny bash "rm -rf *"
 we permissions revoke bash "git status *"
 we permissions reset --scope project
-we permissions mode full-access     # or chat|ask|accept-edits|full-access
+we permissions mode full-access     # or chat|ask|read-all|accept-edits|full-access|all
+we permissions read-all             # read/grep/find/ls on all files and subdirectories
+we permissions all --scope session  # all built-in tools on files and subdirectories
+we permissions revoke read-all
 ```
 
 ### Workspace boundaries and guardrails
@@ -387,7 +440,7 @@ Context, General, Custom); `/help <command>` and `/<command> -h|--help` show
 usage/description/arguments/examples without executing. Arguments and
 subcommands (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`,
 `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`, `/login`,
-`/logout` and more) have live completion; unknown commands suggest nearest
+`/logout`, `/energy` and more) have live completion; unknown commands suggest nearest
 ones; dynamic `/skill:<name>` and prompt templates use the same registry.
 `SKILL.md` skills are validated (`we ext lint <path>`: frontmatter
 `name`/`description`, non-empty body); invalid skills are skipped with a
@@ -396,7 +449,7 @@ or `we config set enable-skill-commands false`) disables
 `/skill:<name>` registration/execution while keeping skills loaded as a
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
 Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
-`/lang`, `/wizard`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
+`/lang`, `/wizard`, `/energy`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
 `/full-access`; Privacy — `/redaction`, `/preview-request`; Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
@@ -433,10 +486,11 @@ the model supports `image` in `input`) is attached to the message/context
 Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..3, default 3;
 `we config set scroll-lines 2`), and is hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the configuration file or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/settings` also toggles `skill commands` (`enable-skill-commands`) and the wheel step `scroll-lines` (1..3). Item 2 edits `default-model` and accepts `provider/model[:thinking]`, `last`, `default` or `auto`; the wizard save prompt also accepts `last`/`default`/`auto`, and model selection in CLI/TUI updates `last-model`. Items 14–22 cover `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir` and redaction entities/allowlist/tags; items 23–26 cover compaction (`compaction.enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`); item 27 edits `ui.lang`, item 28 `subagent-max-depth`, item 29 opens the resource-limits submenu (`limits.*`), item 30 toggles `strict-config`, item 31 edits `default-project-trust` (`ask|trusted|denied`, default `ask`), item 32 toggles `hide-thinking-block`, and `search <text>` filters the settings menu by keyword. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), `Ctrl+S` saves the current model/thinking as `default-model`, and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config get/set/unset` supports the same keys and applies redaction changes live; automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
-local models — `power-watts` and `energy-price-kwh` (kWh cost by call
-duration). The footer `cost:` field is shown **only when a tariff is
-configured in model settings** (`cost:$...`); without a tariff it is
-omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
+local models — `power-watts`, `energy-price-kwh` and
+`energy-j-per-token` (`we models energy`, `we models calibrate`, TUI
+`/energy`; J/token takes precedence over power × duration). The footer
+`cost:` field is shown **only when a tariff is configured in model
+settings** (`cost:$...`); without a tariff it is omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
 `energy_kwh`, `duration_ms`. Context is shown as
 `ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`;
 without a window — `~<human>`).
@@ -572,10 +626,10 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we run [options] <prompt...>` | one tool-using agent run; `-p` — print mode |
 | `we tui` | interactive TUI (`fullscreen`/`regular`) |
 | `we version` | version, git hash and build time |
-| `we models [--json]` | list/search configured models |
+| `we models [--json]` | list/search configured models; `energy <ref>` and `calibrate <ref>` manage energy and calibration |
 | `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
-| `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
+| `we permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
 | `we audit ...` | `list/export/path` (local audit journal) |
 | `we diag` | `--output FILE` (secret-free diagnostic bundle) |
 | `we snapshot ...` | `list/restore <id>` (pre-change file snapshots) |

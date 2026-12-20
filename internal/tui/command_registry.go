@@ -128,8 +128,10 @@ func modeValues(s *session, _ []string) []completionItem {
 	return []completionItem{
 		commandItem("chat", "require approval"),
 		commandItem("ask", "ask before actions"),
+		commandItem("read-all", "allow all read tools (alias ask)"),
 		commandItem("accept-edits", "accept edits"),
 		commandItem("full-access", "bypass approvals/guards"),
+		commandItem("all", "full access (alias full-access)"),
 	}
 }
 
@@ -137,7 +139,7 @@ func permissionToolValues(s *session, prior []string) []completionItem {
 	// First argument selects a permissions subcommand.
 	if len(prior) == 0 {
 		var out []completionItem
-		for _, sub := range []string{"list", "allow", "deny", "revoke", "reset", "mode"} {
+		for _, sub := range []string{"list", "allow", "deny", "revoke", "reset", "mode", "read-all", "all"} {
 			out = append(out, commandItem(sub, "permissions subcommand"))
 		}
 		return out
@@ -145,9 +147,15 @@ func permissionToolValues(s *session, prior []string) []completionItem {
 	if prior[0] == "mode" {
 		return modeValues(s, prior)
 	}
+	if prior[0] == "read-all" || prior[0] == "all" {
+		return nil
+	}
 	var out []completionItem
 	for _, tool := range []string{"read", "write", "edit", "bash", "grep", "find", "ls"} {
 		out = append(out, commandItem(tool, "tool"))
+	}
+	for _, dir := range []string{perm.DirectiveReadAll, perm.DirectiveAll} {
+		out = append(out, commandItem(dir, "permission directive"))
 	}
 	return out
 }
@@ -225,6 +233,30 @@ func builtinCommandSpecs() []commandSpec {
 			Handler: func(s *session, _ []string) string { return s.startWizard() },
 		},
 		{
+			Name: "/energy", Category: "Models/settings", Short: "show, set or calibrate local energy",
+			Description: "Show, set or clear local model energy fields (power-watts, energy-price-kwh, energy-j-per-token, currency) or run the deterministic needle-in-a-haystack calibration benchmark; uses the same configuration service as we models energy|calibrate.",
+			Usage:       "/energy [show [ref]|set [ref] [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]|clear [ref]|calibrate [ref] [--power-watts N] [--runs N] [--context-tokens N]]",
+			Args: []commandArgHint{{Name: "subcommand|ref", Description: "show|set|clear|calibrate and optional model reference", Values: func(s *session, prior []string) []completionItem {
+				if len(prior) == 0 {
+					var out []completionItem
+					for _, sub := range []string{"show", "set", "clear", "calibrate"} {
+						out = append(out, commandItem(sub, "energy subcommand"))
+					}
+					return out
+				}
+				if prior[0] == "show" || prior[0] == "set" || prior[0] == "clear" || prior[0] == "calibrate" {
+					var out []completionItem
+					for _, m := range s.filteredModels() {
+						out = append(out, commandItem(m.Ref, m.API))
+					}
+					return out
+				}
+				return nil
+			}}},
+			Examples: []string{"/energy", "/energy set local/q --power-watts 220 --energy-price-kwh 0.15", "/energy calibrate local/q --power-watts 220 --runs 1"},
+			Handler:  func(s *session, args []string) string { return s.handleEnergy(args) },
+		},
+		{
 			Name: "/theme", Category: "Models/settings", Short: "select TUI color theme",
 			Description: "Show the current theme and available built-in/user/explicit themes, or switch to another theme.",
 			Usage:       "/theme [name]",
@@ -246,21 +278,21 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/permissions", Category: "Permissions", Short: "manage permissions and rules",
-			Description: "List, allow, deny, revoke or reset permission rules, or set the permission mode.",
-			Usage:       "/permissions [list|allow <tool> [resource]|deny <tool> [resource]|revoke <id|tool> [resource]|reset [scope]|mode [chat|ask|accept-edits|full-access]] [--scope project|user|session]",
+			Description: "List, allow, deny, revoke or reset permission rules, or set the permission mode. The directives read-all and all grant all read tools or all built-in tools on every file and subdirectory (guard hard-denies remain).",
+			Usage:       "/permissions [list|allow <tool|read-all|all> [resource]|deny <tool|read-all|all> [resource]|revoke <id|tool|read-all|all> [resource]|reset [scope]|mode [chat|ask|read-all|accept-edits|full-access|all]|read-all [resource]|all [resource]] [--scope project|user|session]",
 			Args: []commandArgHint{
-				{Name: "subcommand", Description: "list|allow|deny|revoke|reset|mode", Values: permissionToolValues},
-				{Name: "tool|id|scope", Description: "tool name, rule id, or scope", Values: permissionToolValues},
+				{Name: "subcommand", Description: "list|allow|deny|revoke|reset|mode|read-all|all", Values: permissionToolValues},
+				{Name: "tool|id|scope", Description: "tool name, directive, rule id, or scope", Values: permissionToolValues},
 			},
-			Examples: []string{"/permissions", "/permissions allow read README.md", "/permissions mode ask"},
+			Examples: []string{"/permissions", "/permissions allow read README.md", "/permissions read-all", "/permissions all", "/permissions mode read-all", "/permissions mode all"},
 			Handler:  func(s *session, args []string) string { return s.handlePermissions(args) },
 		},
 		{
 			Name: "/mode", Category: "Permissions", Short: "set permission mode",
-			Description: "Show or set the permission mode: chat, ask, accept-edits or full-access.",
-			Usage:       "/mode [chat|ask|accept-edits|full-access]",
-			Args:        []commandArgHint{{Name: "mode", Description: "permission mode", Values: modeValues}},
-			Examples:    []string{"/mode", "/mode ask"},
+			Description: "Show or set the permission mode: chat, ask (alias read-all), accept-edits or full-access (alias all).",
+			Usage:       "/mode [chat|ask|read-all|accept-edits|full-access|all]",
+			Args:        []commandArgHint{{Name: "mode", Description: "permission mode or directive", Values: modeValues}},
+			Examples:    []string{"/mode", "/mode ask", "/mode read-all", "/mode all"},
 			Handler: func(s *session, args []string) string {
 				if len(args) == 0 {
 					return "mode: " + string(s.mode)

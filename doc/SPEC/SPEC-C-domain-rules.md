@@ -113,6 +113,15 @@ scope (O/S/P/G).
   (алиасы `--yolo`, `--auto`; TUI `/full-access`): явный одношаговый
   способ дать любые полномочия без ритуалов/правки файлов конфигурации, с
   предупреждением и записью в сессию; отзыв/сброс — теми же командами.
+- Короткие директивы прав (`REQ-SEC-048`, `AC-SEC-04`): `read-all` —
+  allow-правила для `read`/`grep`/`find`/`ls` на все файлы и подкаталоги
+  (`**`), `all` — для всех встроенных инструментов (`read`/`write`/`edit`/
+  `bash`/`grep`/`find`/`ls`) с `**`; те же имена для `deny`/`revoke`,
+  отдельные подкоманды `we permissions read-all|all` и `/permissions
+  read-all|all`; режимы-алиасы `read-all`=`ask` и `all`=`full-access`
+  (`mode`, `--permission-mode`, `/mode`, `permission-mode` в файле
+  конфигурации с нормализацией к `ask`/`full-access`); guard hard-deny и
+  managed policy сохраняются.
 - Защитные механизмы (workspace boundary/symlink, запрет su/sudo/
   повышения прав, деструктивные команды, сеть/env/секреты, защищённые
   файлы конфигурации/hooks/Git/CI, лимиты, sandbox) действуют по `SPEC-F`

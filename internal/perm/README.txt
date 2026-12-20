@@ -1,6 +1,22 @@
 package perm // import "github.com/azorg/we/internal/perm"
 
 
+CONSTANTS
+
+const (
+	// DirectiveReadAll grants all read tools (read, grep, find, ls) on every
+	// file and subdirectory pattern ("**") in the selected scope.
+	DirectiveReadAll = "read-all"
+	// DirectiveAll grants all built-in tools (read, write, edit, bash, grep,
+	// find, ls) on every file and subdirectory pattern ("**") in the selected scope.
+	DirectiveAll = "all"
+	// DirectiveResource is the default resource pattern covering all files and
+	// subdirectories for permission directives.
+	DirectiveResource = "**"
+)
+    Permission directive names accepted as shorthands by CLI, TUI and config.
+
+
 FUNCTIONS
 
 func CanonicalWorkspace(path string) (string, error)
@@ -17,6 +33,19 @@ func StorePath(dir string) string
 
 
 TYPES
+
+type Directive struct {
+	// Name is the canonical directive name (read-all or all).
+	Name string
+	// Tools lists the built-in tools covered by the directive.
+	Tools []string
+	// Resource is the default resource pattern for the directive.
+	Resource string
+}
+    Directive is an expanded permission preset.
+
+func ParseDirective(value string) (Directive, bool)
+    ParseDirective parses a permission directive name (read-all or all).
 
 type Effect string
     Effect is the outcome of a permission rule.
@@ -54,16 +83,20 @@ const (
 	// ModeChat is the zero-config default: no action runs without approval.
 	ModeChat Mode = "chat"
 	// ModeAsk allows read-only workspace tools and asks for the rest.
+	// The short directive "read-all" is an alias for ask.
 	ModeAsk Mode = "ask"
 	// ModeAcceptEdits allows workspace edits and asks for commands/outside.
 	ModeAcceptEdits Mode = "accept-edits"
 	// ModeFullAccess grants all powers for this process/session.
+	// The short directive "all" is an alias for full-access.
 	ModeFullAccess Mode = "full-access"
 )
     Permission modes.
 
 func ParseMode(value string) (Mode, error)
-    ParseMode validates a permission mode string.
+    ParseMode validates a permission mode string. The short directives
+    "read-all" (alias ask) and "all" (alias full-access) normalize to the
+    canonical mode values.
 
 type ProjectRules struct {
 	Rules []Rule `json:"rules" yaml:"rules"`
@@ -130,6 +163,11 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
 func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule, error)
     Grant adds a rule for tool/resource/effect in scope.
 
+func (s *Service) GrantDirective(scope Scope, directive, resource string, effect Effect) ([]Rule, error)
+    GrantDirective adds all rules of a permission directive (read-all or all)
+    atomically to scope. An empty resource uses the directive's recursive
+    default ("**": all files and subdirectories). It returns the added rules.
+
 func (s *Service) List() ([]ListEntry, error)
     List returns all effective rules for the current workspace.
 
@@ -140,4 +178,9 @@ func (s *Service) Reset(scope Scope) (int, error)
 func (s *Service) Revoke(scope Scope, id, tool, resource string) (int, error)
     Revoke removes rules matching id or tool/resource across the given scope
     (empty scope searches all scopes). It returns the number removed.
+
+func (s *Service) RevokeDirective(scope Scope, directive, resource string) (int, error)
+    RevokeDirective removes the rules created by a permission directive in scope
+    (empty scope searches all scopes). A custom resource pattern may be given;
+    empty uses the directive default ("**"). It returns the number removed.
 

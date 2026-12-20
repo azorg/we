@@ -61,7 +61,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
 	fs.StringVar(&thinkingFlag, "thinking", "", "thinking level: off, minimal, low, medium, high, xhigh, max")
 	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
-	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
+	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
@@ -199,13 +199,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	sessionDir = resolveSessionDir(sessionDir, cfg)
 	permMode := core.PermissionChat
-	switch core.PermissionMode(permission) {
-	case core.PermissionChat, core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
-		permMode = core.PermissionMode(permission)
-	default:
-		fmt.Fprintf(streams.Stderr, "we run: invalid --permission-mode %q (chat|ask|accept-edits|full-access)\n", permission)
+	parsedMode, modeErr := perm.ParseMode(permission)
+	if modeErr != nil {
+		fmt.Fprintf(streams.Stderr, "we run: invalid --permission-mode %q (chat|ask|read-all|accept-edits|full-access|all)\n", permission)
 		return 2
 	}
+	permMode = core.PermissionMode(parsedMode)
 	if auto || fullAccess || yolo {
 		permMode = core.PermissionFullAccess
 	}

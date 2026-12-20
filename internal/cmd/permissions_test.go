@@ -108,4 +108,99 @@ func Test_Main_PermissionsUnifiedCLI(t *testing.T) {
 	}
 }
 
+func Test_Main_PermissionsDirectivesAndModeAliases(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+
+	code, out, errOut := runMainWithIO(t, "", "permissions", "read-all", "--project", ws)
+	if code != 0 || strings.Count(out, "rule added:") != 4 || !strings.Contains(out, `"**"`) {
+		t.Fatalf("read-all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	decoded := func(raw string) []struct {
+		Tool     string `json:"tool"`
+		Resource string `json:"resource"`
+		Effect   string `json:"effect"`
+		Scope    string `json:"scope"`
+	} {
+		var payload struct {
+			Rules []struct {
+				Tool     string `json:"tool"`
+				Resource string `json:"resource"`
+				Effect   string `json:"effect"`
+				Scope    string `json:"scope"`
+			} `json:"rules"`
+		}
+		if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+			t.Fatalf("list decode: %v raw=%q", err, raw)
+		}
+		return payload.Rules
+	}
+	code, raw, errOut := runMainWithIO(t, "", "permissions", "list", "--project", ws, "--json")
+	if code != 0 {
+		t.Fatalf("list: code=%d err=%q", code, errOut)
+	}
+	rules := decoded(raw)
+	if len(rules) != 4 {
+		t.Fatalf("read-all rules = %d, want 4: %+v", len(rules), rules)
+	}
+	for _, r := range rules {
+		if r.Resource != "**" || r.Effect != "allow" {
+			t.Errorf("read-all rule = %+v", r)
+		}
+	}
+	code, out, errOut = runMainWithIO(t, "", "permissions", "revoke", "read-all", "--project", ws)
+	if code != 0 || !strings.Contains(out, "rules removed: 4") {
+		t.Fatalf("revoke read-all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "permissions", "all", "--scope", "user", "--project", ws)
+	if code != 0 || strings.Count(out, "rule added:") != 7 {
+		t.Fatalf("all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, raw, errOut = runMainWithIO(t, "", "permissions", "list", "--project", ws, "--json")
+	if code != 0 || len(decoded(raw)) != 7 {
+		t.Fatalf("list all: code=%d raw=%q err=%q", code, raw, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "permissions", "revoke", "all", "--project", ws)
+	if code != 0 || !strings.Contains(out, "rules removed: 7") {
+		t.Fatalf("revoke all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	// allow/deny expand directives in the same service.
+	code, out, errOut = runMainWithIO(t, "", "permissions", "allow", "read-all", "--scope", "session", "--project", ws)
+	if code != 0 || strings.Count(out, "rule added:") != 4 {
+		t.Fatalf("allow read-all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "permissions", "deny", "all", "--scope", "project", "--project", ws)
+	if code != 0 || strings.Count(out, "rule added:") != 7 || !strings.Contains(out, "deny") {
+		t.Fatalf("deny all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, raw, errOut = runMainWithIO(t, "", "permissions", "list", "--project", ws, "--json")
+	if code != 0 || len(decoded(raw)) != 7 || decoded(raw)[0].Effect != "deny" {
+		t.Fatalf("list deny all: code=%d raw=%q err=%q", code, raw, errOut)
+	}
+	// Mode aliases normalize to canonical ask/full-access and persist.
+	code, out, errOut = runMainWithIO(t, "", "permissions", "mode", "read-all")
+	if code != 0 || !strings.Contains(out, "permission-mode: ask") {
+		t.Fatalf("mode read-all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "permissions", "mode", "all")
+	if code != 0 || !strings.Contains(out, "permission-mode: full-access") {
+		t.Fatalf("mode all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	rawCfg, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if err != nil || !strings.Contains(string(rawCfg), "permission-mode: full-access") {
+		t.Errorf("config permission-mode = %q err=%v", rawCfg, err)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "permission-mode", "read-all")
+	if code != 0 {
+		t.Fatalf("config set read-all: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "get", "permission-mode")
+	if code != 0 || strings.TrimSpace(out) != "ask" {
+		t.Fatalf("config get read-all: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
 // EOF: "permissions_test.go"

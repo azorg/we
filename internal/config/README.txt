@@ -72,6 +72,9 @@ func ModelsPath(dir string) string
 func ModelsPathFor(configPath string) string
     ModelsPathFor returns the models file sibling to configPath.
 
+func NormalizeCurrency(raw string) (string, error)
+    NormalizeCurrency validates and upper-cases an optional ASCII currency code.
+
 func NormalizeDefaultModelSpecial(ref string) (string, bool)
     NormalizeDefaultModelSpecial returns the canonical special selector value.
 
@@ -179,7 +182,7 @@ type Config struct {
 	// Redaction controls reversible masking of sensitive data at the LLM boundary.
 	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
 
-	// PermissionMode is chat (default), ask, accept-edits, or full-access.
+	// PermissionMode is chat (default), ask (or directive read-all), accept-edits, or full-access (or directive all).
 	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
 
 	// MaxTokens limits each model response.
@@ -253,8 +256,15 @@ func (c Config) ListProviders() []ProviderInfo
     ListProviders returns sorted provider rows (including the implicit legacy
     provider when no explicit providers are configured).
 
+func (c *Config) MutateModel(ref string, fn func(*Model) error) error
+    MutateModel resolves ref, applies fn to the explicit provider/model entry,
+    and stores the updated model back into the configuration.
+
 func (c *Config) Normalize()
     Normalize fills compatibility fields and canonical API aliases in place.
+
+func (c *Config) PatchModelEnergy(ref string, patch EnergyPatch) error
+    PatchModelEnergy applies patch to an explicit configured model.
 
 func (c *Config) ProvidersMap() map[string]Provider
     ProvidersMap returns the provider map, allocating it when nil.
@@ -282,6 +292,18 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 
 func (c Config) Validate() error
     Validate checks configuration values.
+
+type EnergyPatch struct {
+	// Clear resets power-watts, energy-price-kwh and energy-j-per-token to zero.
+	Clear bool
+	// PowerWatts, EnergyPriceKWh and EnergyJPerToken set fields when non-nil.
+	PowerWatts      *float64
+	EnergyPriceKWh  *float64
+	EnergyJPerToken *float64
+	// Currency optionally updates the model currency code.
+	Currency *string
+}
+    EnergyPatch describes optional changes to a model's local energy fields.
 
 type LimitsConfig struct {
 	// BashTimeoutMS is the default shell command timeout in milliseconds (default 30000).
@@ -380,10 +402,14 @@ type Model struct {
 	Currency string `yaml:"currency,omitempty" json:"currency,omitempty"`
 
 	// PowerWatts is the local model power draw for kWh energy-cost accounting.
-	PowerWatts float64 `yaml:"power-watts,omitempty" json:"power-watts,omitempty"`
+	PowerWatts float64 `yaml:"power-watts" json:"power-watts"`
 
 	// EnergyPriceKWh is the electricity price per kWh for local models.
-	EnergyPriceKWh float64 `yaml:"energy-price-kwh,omitempty" json:"energy-price-kwh,omitempty"`
+	EnergyPriceKWh float64 `yaml:"energy-price-kwh" json:"energy-price-kwh"`
+
+	// EnergyJPerToken is the calibrated energy per token in joules (blended
+	// input+output tokens); when positive it takes precedence over PowerWatts.
+	EnergyJPerToken float64 `yaml:"energy-j-per-token" json:"energy-j-per-token"`
 }
     Model describes one model entry within a provider.
 
@@ -409,9 +435,10 @@ type ModelEntry struct {
 	CacheWriteCost float64 `json:"cache-write-cost,omitempty"`
 	Currency       string  `json:"currency,omitempty"`
 
-	// PowerWatts/EnergyPriceKWh configure local energy-cost accounting.
-	PowerWatts     float64 `json:"power-watts,omitempty"`
-	EnergyPriceKWh float64 `json:"energy-price-kwh,omitempty"`
+	// PowerWatts/EnergyPriceKWh/EnergyJPerToken configure local energy accounting.
+	PowerWatts      float64 `json:"power-watts,omitempty"`
+	EnergyPriceKWh  float64 `json:"energy-price-kwh,omitempty"`
+	EnergyJPerToken float64 `json:"energy-j-per-token,omitempty"`
 }
     ModelEntry is one row for model listing and selection UIs.
 
@@ -592,20 +619,28 @@ type UIConfig struct {
     UIConfig groups interface settings.
 
 type WizardOptions struct {
-	Provider      string
-	API           string
-	BaseURL       string
-	AuthRef       string
-	APIKeyEnv     string
-	Headers       map[string]string
-	Model         string
-	Name          string
-	ModelAPI      string
-	ContextWindow int
-	MaxTokens     int
-	Thinking      bool
-	Tools         bool
-	SetDefault    bool
+	Provider        string
+	API             string
+	BaseURL         string
+	AuthRef         string
+	APIKeyEnv       string
+	Headers         map[string]string
+	Model           string
+	Name            string
+	ModelAPI        string
+	ContextWindow   int
+	MaxTokens       int
+	Thinking        bool
+	Tools           bool
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
+	SetDefault      bool
 	// DefaultModel optionally overrides default-model (provider/model[:thinking],
 	// last, default or auto) when SetDefault is true.
 	DefaultModel string

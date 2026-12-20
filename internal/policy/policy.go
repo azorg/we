@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/azorg/we/internal/perm"
 	yaml "github.com/goccy/go-yaml"
 )
 
@@ -85,12 +86,11 @@ func LoadPath(path string) (*Policy, error) {
 		return nil, fmt.Errorf("policy: unsupported version %d (want 1)", p.Version)
 	}
 	if p.PermissionMode != "" {
-		switch strings.ToLower(strings.TrimSpace(p.PermissionMode)) {
-		case "chat", "ask", "accept-edits", "full-access":
-			p.PermissionMode = strings.ToLower(strings.TrimSpace(p.PermissionMode))
-		default:
+		m, err := perm.ParseMode(p.PermissionMode)
+		if err != nil {
 			return nil, fmt.Errorf("policy: invalid permission-mode %q", p.PermissionMode)
 		}
+		p.PermissionMode = string(m)
 	}
 	if p.ToolCallBefore != nil && strings.TrimSpace(p.ToolCallBefore.Command) == "" {
 		return nil, errors.New("policy: tool-call-before.command is required")
@@ -103,6 +103,9 @@ func LoadPath(path string) (*Policy, error) {
 }
 
 func modeRank(mode string) int {
+	if m, err := perm.ParseMode(mode); err == nil {
+		mode = string(m)
+	}
 	switch strings.ToLower(strings.TrimSpace(mode)) {
 	case "chat":
 		return 0
@@ -123,8 +126,15 @@ func (p *Policy) CapMode(current string) string {
 	if p == nil || strings.TrimSpace(p.PermissionMode) == "" {
 		return current
 	}
-	if modeRank(current) > modeRank(p.PermissionMode) {
-		return p.PermissionMode
+	if m, err := perm.ParseMode(current); err == nil {
+		current = string(m)
+	}
+	capMode := p.PermissionMode
+	if m, err := perm.ParseMode(capMode); err == nil {
+		capMode = string(m)
+	}
+	if modeRank(current) > modeRank(capMode) {
+		return capMode
 	}
 	return current
 }

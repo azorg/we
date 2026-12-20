@@ -13,6 +13,7 @@ import (
 
 	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
 )
 
 // Provider describes one configured LLM provider endpoint and its models.
@@ -94,10 +95,14 @@ type Model struct {
 	Currency string `yaml:"currency,omitempty" json:"currency,omitempty"`
 
 	// PowerWatts is the local model power draw for kWh energy-cost accounting.
-	PowerWatts float64 `yaml:"power-watts,omitempty" json:"power-watts,omitempty"`
+	PowerWatts float64 `yaml:"power-watts" json:"power-watts"`
 
 	// EnergyPriceKWh is the electricity price per kWh for local models.
-	EnergyPriceKWh float64 `yaml:"energy-price-kwh,omitempty" json:"energy-price-kwh,omitempty"`
+	EnergyPriceKWh float64 `yaml:"energy-price-kwh" json:"energy-price-kwh"`
+
+	// EnergyJPerToken is the calibrated energy per token in joules (blended
+	// input+output tokens); when positive it takes precedence over PowerWatts.
+	EnergyJPerToken float64 `yaml:"energy-j-per-token" json:"energy-j-per-token"`
 }
 
 // ModelsFile is the persistent models.yaml models/provider configuration.
@@ -177,9 +182,10 @@ type ModelEntry struct {
 	CacheWriteCost float64 `json:"cache-write-cost,omitempty"`
 	Currency       string  `json:"currency,omitempty"`
 
-	// PowerWatts/EnergyPriceKWh configure local energy-cost accounting.
-	PowerWatts     float64 `json:"power-watts,omitempty"`
-	EnergyPriceKWh float64 `json:"energy-price-kwh,omitempty"`
+	// PowerWatts/EnergyPriceKWh/EnergyJPerToken configure local energy accounting.
+	PowerWatts      float64 `json:"power-watts,omitempty"`
+	EnergyPriceKWh  float64 `json:"energy-price-kwh,omitempty"`
+	EnergyJPerToken float64 `json:"energy-j-per-token,omitempty"`
 }
 
 // Special default-model selectors (REQ-CFG-012).
@@ -328,6 +334,11 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error) {
 
 // Normalize fills compatibility fields and canonical API aliases in place.
 func (c *Config) Normalize() {
+	if strings.TrimSpace(c.PermissionMode) != "" {
+		if m, err := perm.ParseMode(c.PermissionMode); err == nil {
+			c.PermissionMode = string(m)
+		}
+	}
 	if strings.TrimSpace(c.DefaultModel) == "" {
 		if strings.TrimSpace(c.Provider) != "" && strings.TrimSpace(c.Model) != "" {
 			c.DefaultModel = c.Provider + "/" + c.Model
@@ -690,26 +701,27 @@ func (c Config) ListModels() []ModelEntry {
 				mbase = m.BaseURL
 			}
 			out = append(out, ModelEntry{
-				Provider:       name,
-				Model:          id,
-				Ref:            name + "/" + id,
-				Name:           m.Name,
-				API:            mapi,
-				BaseURL:        mbase,
-				ContextWindow:  m.ContextWindow,
-				MaxTokens:      m.MaxTokens,
-				Thinking:       m.Thinking,
-				Tools:          m.Tools,
-				Input:          m.Input,
-				Output:         m.Output,
-				Default:        defaultRef == name+"/"+id,
-				InputCost:      m.InputCost,
-				OutputCost:     m.OutputCost,
-				CacheReadCost:  m.CacheReadCost,
-				CacheWriteCost: m.CacheWriteCost,
-				Currency:       m.Currency,
-				PowerWatts:     m.PowerWatts,
-				EnergyPriceKWh: m.EnergyPriceKWh,
+				Provider:        name,
+				Model:           id,
+				Ref:             name + "/" + id,
+				Name:            m.Name,
+				API:             mapi,
+				BaseURL:         mbase,
+				ContextWindow:   m.ContextWindow,
+				MaxTokens:       m.MaxTokens,
+				Thinking:        m.Thinking,
+				Tools:           m.Tools,
+				Input:           m.Input,
+				Output:          m.Output,
+				Default:         defaultRef == name+"/"+id,
+				InputCost:       m.InputCost,
+				OutputCost:      m.OutputCost,
+				CacheReadCost:   m.CacheReadCost,
+				CacheWriteCost:  m.CacheWriteCost,
+				Currency:        m.Currency,
+				PowerWatts:      m.PowerWatts,
+				EnergyPriceKWh:  m.EnergyPriceKWh,
+				EnergyJPerToken: m.EnergyJPerToken,
 			})
 		}
 	}

@@ -914,8 +914,9 @@ glossary-check` (скан документации и self-test; входит в
 Гейт и `REQ-DOC-031`/`AC-DOC-03` интегрированы в SPEC/Makefile
 2026-12-20; доказательства — `doc/ai/qa/glossary.md`.
 
-`D-68` ПРЕДЛОЖЕНО 2026-12-20 (ожидает утверждения Автора; research 0007,
-ADR-0014). Тарифы облачных моделей и энергия локальных моделей:
+`D-68` ПРИНЯТО 2026-12-20 (подтверждено Автором; research 0007,
+ADR-0014; реализовано по плану 0061). Тарифы облачных моделей и энергия
+локальных моделей:
 - облачные цены/кэш/валюта задаются в `models.yaml` и управляются
   эквивалентно из CLI (`we config model add|edit` флаги, `we config
   wizard`, `we models energy`) и TUI (`/wizard` опциональный шаг,
@@ -936,3 +937,19 @@ ADR-0014). Тарифы облачных моделей и энергия лок
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,
 `pkg/EXTERNAL.md`, `doc/SPEC/`.
+
+`D-69` ПРИНЯТО 2026-12-20 (указание Автора: простые директивы выдачи
+прав для типовой работы). Введены директивы `read-all` (allow-правила для
+всех read-инструментов `read`/`grep`/`find`/`ls` на все файлы и
+подкаталоги, ресурс `**`) и `all` (для всех встроенных инструментов:
+`read`/`write`/`edit`/`bash`/`grep`/`find`/`ls`), с симметричными
+`deny`/`revoke` и областями `session`/`project`/`user` (по умолчанию
+`project`); режимы-алиасы `read-all`=`ask`, `all`=`full-access`
+принимаются в CLI (`we permissions read-all|all`, `allow|deny|revoke`,
+`mode`), TUI (`/permissions`, `/mode`), флагах `--permission-mode` и
+`permission-mode` файла конфигурации (нормализуются к `ask`/`full-access`),
+эквивалентно в `we config get/set/unset`; проектные настройки только
+сужают, hard-deny guard и managed policy сохраняются, выдача/отзыв
+аудируются. Последствия: `REQ-SEC-048`, `AC-SEC-04`, ADR-0015,
+`internal/perm/config/policy/core/cmd/tui`, SPEC/руководство/man RU+EN,
+план 0063, тесты round-trip/негативы.

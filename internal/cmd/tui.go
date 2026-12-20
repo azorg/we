@@ -46,7 +46,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	var approveProject, noApproveProject, fullAccess, yolo, auto bool
 	var toolkit, excludeTools stringListFlag
 	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
-	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
+	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this TUI run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
 	fs.BoolVar(&auto, "auto", false, "alias for --full-access")
@@ -136,13 +136,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		permission = cfg.PermissionMode
 	}
 	mode := core.PermissionChat
-	switch core.PermissionMode(permission) {
-	case core.PermissionChat, core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
-		mode = core.PermissionMode(permission)
-	default:
-		fmt.Fprintf(streams.Stderr, "we tui: invalid --permission-mode %q (chat|ask|accept-edits|full-access)\n", permission)
+	parsedMode, modeErr := perm.ParseMode(permission)
+	if modeErr != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: invalid --permission-mode %q (chat|ask|read-all|accept-edits|full-access|all)\n", permission)
 		return 2
 	}
+	mode = core.PermissionMode(parsedMode)
 	if fullAccess || yolo || auto {
 		mode = core.PermissionFullAccess
 		fmt.Fprintln(streams.Stderr, "we tui: warning: full-access granted (all tool approvals and guardrails bypassed)")

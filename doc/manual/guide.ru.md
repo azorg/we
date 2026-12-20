@@ -24,6 +24,7 @@ CLI — дополнительный интерфейс для сценарие�
 |---|---|---|
 | Справка | `/help`, `/help <команда>` | `we --help`, `we help <команда>` |
 | Модель и мастер | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` |
+| Тарифы и энергия | `/energy` | `we models energy`, `we models calibrate` |
 | Постановка задачи | ввод в редакторе TUI | `we run "<промпт>"`, `we -p "<промпт>"` |
 | Права и режим | `/permissions`, `/mode`, `/full-access` | `we permissions ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
 | Доверие проекту | `/trust` | `we trust ...`, `--approve`/`--no-approve` |
@@ -133,6 +134,39 @@ we config wizard ... --probe   # опциональная проверка до�
 `~/.we/auth.yaml` (0600) или переменных окружения (`OPENCODE_API_KEY`,
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
 
+### Тарифы и энергия моделей
+
+Цены облачных моделей и параметры энергии локальных моделей задаются в
+`models.yaml` (и дублируются в `we models --json`): `input-cost`,
+`output-cost`, `cache-read-cost`, `cache-write-cost` — цена за 1M токенов;
+`currency` — код валюты (по умолчанию USD); `power-watts` — мощность
+GPU/CPU или измеренная мощность; `energy-price-kwh` — цена электроэнергии
+за кВт·ч; `energy-j-per-token` — калиброванное потребление в Дж/токен.
+Поля можно задать флагами `we config model add|edit` или опциональным
+шагом мастера `/wizard`, а также командами `we models energy` и `/energy`.
+Калибровка `we models calibrate` выполняет детерминированный
+needle-benchmark, проверяет ответ, считает медиану
+`power-watts × duration / total_tokens` и сохраняет её в `models.yaml`.
+Если задан `energy-j-per-token`, энергия считается по токенам и имеет
+приоритет над `power-watts`; при наличии `energy-price-kwh` энергия
+переводится в валюту. Для облачных моделей длительность калибровки
+включает сеть, поэтому она предназначена для локальных моделей.
+
+```bash
+we config model add opencode-go deepseek-v4-pro --input-cost 1.32 --output-cost 3.96 --cache-read-cost 0.044 --currency USD
+we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15 --currency USD
+we models energy backpc-q4/qwen4-35b-a3b --energy-j-per-token 4.2
+we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
+```
+
+| Поле | Назначение |
+|---|---|
+| `input-cost`, `output-cost`, `cache-read-cost`, `cache-write-cost` | цена за 1M токенов (вход, выход, чтение/запись кэша) |
+| `currency` | код валюты для расчёта стоимости (по умолчанию `USD`) |
+| `power-watts` | мощность для оценки энергии по длительности вызова |
+| `energy-price-kwh` | цена электроэнергии за кВт·ч |
+| `energy-j-per-token` | калиброванная энергия на токен (Дж/токен) |
+
 ### Лимиты ресурсов
 
 Настраиваемые лимиты задаются секцией `limits` в `config.yaml` и меняются
@@ -194,6 +228,8 @@ CLI; настройки и правила можно смотреть и мен�
 | `ask` | чтение в workspace (`read`, `grep`, `find`, `ls`) | исследование и чтение кода |
 | `accept-edits` | чтение и правка файлов (`write`, `edit`) в workspace | активная работа с кодом, команды под подтверждением |
 | `full-access` | все инструменты, подтверждения и guardrails обходятся (кроме managed policy) | только осознанно, в изолированном окружении |
+| `all` | то же, что `full-access` | краткая директива-алиас `full-access` |
+| `read-all` | то же, что `ask`: все операции чтения (`read`, `grep`, `find`, `ls`) без подтверждения, запись/команды требуют подтверждения | краткая директива-алиас `ask` |
 
 Режим задается так:
 
@@ -204,7 +240,13 @@ CLI; настройки и правила можно смотреть и мен�
   `we run --permission-mode <режим>` и `we tui --permission-mode <режим>`
   задают режим запуска; `--full-access`, `--yolo` и `--auto` равны
   `full-access` для запуска (с предупреждением);
-- переменная `WE_PERMISSION_MODE` переопределяет режим для запуска.
+- алиасы-директивы: `read-all` равен `ask`, `all` равен `full-access`;
+  они принимаются в `/mode`, `we permissions mode`, `--permission-mode`,
+  `WE_PERMISSION_MODE` и `permission-mode` файла конфигурации (в
+  конфигурации нормализуются к `ask`/`full-access`);
+- переменная `WE_PERMISSION_MODE` переопределяет режим для запуска;
+- `we config get/set/unset permission-mode` работает с теми же
+  значениями и алиасами.
 
 ### Подтверждения действий в TUI
 
@@ -238,6 +280,18 @@ workspace); изменение аргументов требует нового 
   `~/.we/permissions.yaml` (`permissions.json`, 0600);
 - `user` — для всех проектов пользователя (там же).
 
+Короткие директивы для типовой работы:
+`we permissions read-all` и `we permissions all` (те же имена работают
+как аргумент `allow`/`deny`/`revoke` и в TUI `/permissions read-all`/`all`).
+`read-all` раскрывается в `allow`-правила для `read`, `grep`, `find`, `ls`
+с ресурсом `**` (все файлы и подкаталоги workspace); `all` — для всех
+встроенных инструментов (`read`, `write`, `edit`, `bash`, `grep`, `find`,
+`ls`) с `**`. Область задаётся `--scope session|project|user` (по
+умолчанию `project`); `revoke read-all`/`all` удаляет такие правила,
+`deny` создаёт запреты. Guard hard-deny (секреты, защищённые пути,
+повышение привилегий) и managed policy продолжают действовать; для
+полного обхода используйте режим `all`/`full-access` с предупреждением.
+
 Проектный `.we/permissions.yaml` (после доверия проекту) может только
 сужать права: допустимы `deny`/`ask`, правила `allow` игнорируются.
 Managed policy имеет высший приоритет и перекрывает пользовательские и
@@ -250,6 +304,8 @@ Managed policy имеет высший приоритет и перекрыва�
   правила с источником;
 - `/permissions allow read README.md` и `/permissions deny bash "rm -rf *"`
   — добавить правило (по умолчанию область `project`);
+- `/permissions read-all` и `/permissions all` — выдать директиву (все
+  чтения или все встроенные инструменты на файлы и подкаталоги `**`);
 - `/permissions revoke <id|tool> [resource]` и `/permissions reset [scope]`
   — отозвать или сбросить (область `--scope session|project|user`);
 - `/permissions mode <режим>` — сохранить режим; `/mode` меняет режим
@@ -264,7 +320,10 @@ we permissions allow bash "git status *" --scope project
 we permissions deny bash "rm -rf *"
 we permissions revoke bash "git status *"
 we permissions reset --scope project
-we permissions mode full-access     # или chat|ask|accept-edits|full-access
+we permissions mode full-access     # или chat|ask|read-all|accept-edits|full-access|all
+we permissions read-all             # read/grep/find/ls на все файлы и подкаталоги
+we permissions all --scope session  # все встроенные инструменты на файлы и подкаталоги
+we permissions revoke read-all
 ```
 
 ### Границы workspace и защитные механизмы
@@ -453,7 +512,7 @@ Privacy, Sessions, Context, General, Custom); `/help <команда>` и
 `/<команда> -h|--help` показывают usage/описание/аргументы/примеры без
 выполнения. Аргументы и подкоманды (`/model`, `/thinking`, `/permissions`,
 `/redaction`, `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`,
-`/import`, `/login`, `/logout` и др.) поддерживают живое автодополнение;
+`/import`, `/login`, `/logout`, `/energy` и др.) поддерживают живое автодополнение;
 неизвестная команда предлагает ближайшие; динамические `/skill:<name>` и
 шаблоны входят в тот же реестр. Скилы `SKILL.md` валидируются
 (`we ext lint <путь>`: frontmatter `name`/`description`, непустое тело);
@@ -462,7 +521,7 @@ false` (`WE_ENABLE_SKILL_COMMANDS=false` или `we config set
 enable-skill-commands false`) отключает регистрацию/исполнение
 `/skill:<name>`, оставляя скилы загруженными как ресурс. Полный перечень
 TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
-`/model`, `/thinking`, `/scoped-models`, `/settings`, `/lang`, `/wizard`, `/theme`,
+`/model`, `/thinking`, `/scoped-models`, `/settings`, `/lang`, `/wizard`, `/energy`, `/theme`,
 `/hotkeys`; Permissions — `/permissions`, `/mode`, `/full-access`; Privacy —
 `/redaction`, `/preview-request`; Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
@@ -514,9 +573,11 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 в файле конфигурации или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. В `/settings` также переключаются `skill commands` (`enable-skill-commands`) и шаг колеса `scroll-lines` (1..3). Пункт 2 редактирует `default-model` и принимает `provider/model[:thinking]`, `last`, `default` или `auto`; мастер в ответе о сохранении также принимает `last`/`default`/`auto`, а выбор модели в CLI/TUI обновляет `last-model`. Пункты 14–22 задают `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir` и redaction entities/allowlist/tags; пункты 23–26 — compaction (`compaction.enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`); пункт 27 — `ui.lang`, пункт 28 — `subagent-max-depth`, пункт 29 открывает подменю лимитов ресурсов (`limits.*`), пункт 30 переключает `strict-config`, пункт 31 задаёт `default-project-trust` (`ask|trusted|denied`, по умолчанию `ask`), пункт 32 переключает `hide-thinking-block`, а `search <text>` фильтрует меню настроек по ключевому слову. Вызовы/результаты инструментов показываются сворачиваемыми компонентами (`Ctrl+O` разворачивает вывод инструмента), thinking-блоки сворачиваются/разворачиваются `Ctrl+T` (или скрываются `hide-thinking-block: true`), `Ctrl+S` сохраняет текущую модель/thinking как `default-model`, а `!команда`/`!!команда` выполняют ограниченный пользовательский shell-компонент (`!!` также отправляет вывод модели). `we config get/set/unset` поддерживает те же ключи и применяет redaction на лету; авто-компакция срабатывает перед запросом при превышении `context-window − reserve-tokens`, а `/compact` использует LLM-суммаризацию (с архивом и откатом при ошибке).
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
-локальных моделей — `power-watts` и `energy-price-kwh` (расчёт кВт·ч по
-времени вызова). Поле `cost:` в футере выводится **только если тариф
-указан в настройках модели** (`cost:$...`); без тарифа оно отсутствует.
+локальных моделей — `power-watts`, `energy-price-kwh` и
+`energy-j-per-token` (команды `we models energy`, `we models calibrate`,
+TUI `/energy`; приоритет Дж/токен над мощностью × время). Поле `cost:` в
+футере выводится **только если тариф указан в настройках модели**
+(`cost:$...`); без тарифа оно отсутствует.
 В JSON/RPC `usage` есть `cost`, `cost_known`, `currency`, `energy_kwh`,
 `duration_ms`. Контекст в футере показывается как
 `ctx:<использовано>%/<всего>` с множителями `K`/`M` (например,
@@ -654,10 +715,10 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we run [опции] <prompt...>` | один запуск агента с инструментами; `-p` — печатный режим |
 | `we tui` | интерактивный TUI (`fullscreen`/`regular`) |
 | `we version` | версия, git-хеш и время сборки |
-| `we models [--json]` | список/поиск настроенных моделей |
+| `we models [--json]` | список/поиск настроенных моделей; `energy <ref>` и `calibrate <ref>` — энергопараметры и калибровка |
 | `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
-| `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
+| `we permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
 | `we audit ...` | `list/export/path` (локальный журнал аудита) |
 | `we diag` | `--output FILE` (диагностический пакет без секретов) |
 | `we snapshot ...` | `list/restore <id>` (снимки файлов до изменения) |
