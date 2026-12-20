@@ -1,1 +1,1 @@
-DONE opencode 2026-12-20T17:16:10Z plan 0067/ADR-0022 + 173-row CONFIG-SURFACE map + SPEC tree/TAB contract committed; make check PASS (38/38 tmux); no push
+DONE opencode 2026-12-20T17:22:28Z ADR-0022/plan 0067 updated: reusable pkg/menu engine incl. /model selection; docs/ARCHITECTURE synced; checks passe; no push
