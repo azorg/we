@@ -229,7 +229,9 @@ func (s *session) copyToClipboard(text string) {
 		return
 	}
 	enc := base64Encode([]byte(text))
-	_, _ = s.out.Write([]byte("\x1b]52;c;" + enc + "\x07"))
+	if _, err := s.out.Write([]byte("\x1b]52;c;" + enc + "\x07")); err != nil {
+		return
+	}
 }
 
 func (s *session) selectedAt(line, col int) bool {

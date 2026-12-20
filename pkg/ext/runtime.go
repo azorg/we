@@ -739,15 +739,21 @@ func (c *RuntimeClient) call(ctx context.Context, method string, params any, out
 			if hasID {
 				result, herr := c.handleServerMethod(ctx, resp.Method, params)
 				if herr != nil {
-					_ = c.writeJSON(map[string]any{
+					if err := c.writeJSON(map[string]any{
 						"jsonrpc": "2.0", "id": resp.ID,
 						"error": map[string]any{"code": -32000, "message": herr.Error()},
-					})
+					}); err != nil {
+						return fmt.Errorf("ext: write response: %w", err)
+					}
 				} else {
-					_ = c.writeJSON(map[string]any{"jsonrpc": "2.0", "id": resp.ID, "result": result})
+					if err := c.writeJSON(map[string]any{"jsonrpc": "2.0", "id": resp.ID, "result": result}); err != nil {
+						return fmt.Errorf("ext: write response: %w", err)
+					}
 				}
 			} else {
-				_, _ = c.handleServerMethod(ctx, resp.Method, params)
+				if _, err := c.handleServerMethod(ctx, resp.Method, params); err != nil {
+					continue
+				}
 			}
 			continue
 		}

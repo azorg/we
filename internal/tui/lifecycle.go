@@ -14,7 +14,9 @@ func (s *session) queryTerminalCapabilities() {
 	if s.rawIn == nil || s.rawOut == nil || s.rawReader == nil {
 		return
 	}
-	_, _ = s.rawOut.WriteString(TerminalCapabilitiesQuery())
+	if err := s.writeRawOut(TerminalCapabilitiesQuery()); err != nil {
+		return
+	}
 	deadline := time.Now().Add(80 * time.Millisecond)
 	var buf strings.Builder
 	for time.Now().Before(deadline) {
@@ -34,7 +36,9 @@ func (s *session) queryTerminalCapabilities() {
 	pal, kitty := ParseTerminalCapabilities(buf.String())
 	s.kittyKeys = kitty
 	s.terminalPalette = pal
-	_, _ = s.rawOut.WriteString(KeyProtocolEnable(kitty))
+	if err := s.writeRawOut(KeyProtocolEnable(kitty)); err != nil {
+		return
+	}
 	if strings.TrimSpace(s.themeName) == "auto" || strings.TrimSpace(s.themeName) == "automatic" {
 		resolved := ResolveAutomaticTheme(s.themeName, pal)
 		if th, ok := s.lookupTheme(resolved); ok {
@@ -75,13 +79,21 @@ func (s *session) suspendTerminal() {
 	if s.rawIn == nil || s.rawOut == nil {
 		return
 	}
-	_, _ = s.rawOut.WriteString(KeyProtocolDisable(s.kittyKeys))
+	if err := s.writeRawOut(KeyProtocolDisable(s.kittyKeys)); err != nil {
+		return
+	}
 	if s.rawMode {
-		_, _ = s.rawOut.WriteString("\x1b[?2004l")
-		if s.mouse {
-			_, _ = s.rawOut.WriteString("\x1b[?1006l\x1b[?1000l")
+		if err := s.writeRawOut("\x1b[?2004l"); err != nil {
+			return
 		}
-		_, _ = s.rawOut.WriteString("\x1b[?25h\x1b[?1049l")
+		if s.mouse {
+			if err := s.writeRawOut("\x1b[?1006l\x1b[?1000l"); err != nil {
+				return
+			}
+		}
+		if err := s.writeRawOut("\x1b[?25h\x1b[?1049l"); err != nil {
+			return
+		}
 	}
 	if s.restoreTerminal != nil {
 		s.restoreTerminal()
@@ -93,16 +105,30 @@ func (s *session) suspendTerminal() {
 	}
 	s.rawReader = bufio.NewReader(s.rawIn)
 	if s.rawMode {
-		_, _ = s.rawOut.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+		if err := s.writeRawOut("\x1b[?1049h\x1b[?25h\x1b[?2004h"); err != nil {
+			return
+		}
 		if s.mouse {
-			_, _ = s.rawOut.WriteString("\x1b[?1000h\x1b[?1006h")
+			if err := s.writeRawOut("\x1b[?1000h\x1b[?1006h"); err != nil {
+				return
+			}
 		}
 	}
-	_, _ = s.rawOut.WriteString(KeyProtocolEnable(s.kittyKeys))
+	if err := s.writeRawOut(KeyProtocolEnable(s.kittyKeys)); err != nil {
+		return
+	}
 	s.lastFrame = nil
 	if s.rawOut != nil {
 		s.renderRaw(s.rawOut, s.editBuffer)
 	}
+}
+
+func (s *session) writeRawOut(text string) error {
+	if s.rawOut == nil {
+		return nil
+	}
+	_, err := s.rawOut.WriteString(text)
+	return err
 }
 
 // EOF: "lifecycle.go"
