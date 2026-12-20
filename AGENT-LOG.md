@@ -3309,3 +3309,29 @@
   ./internal/cmd ./internal/tui ./internal/calibrate` PASS,
   `go test -race ./pkg/proxy ./internal/config ./internal/llm` PASS,
   `make check` PASS (tmux 43/43, e2e 17/17). Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: переделка методики/протокола коридора 0.0.1 и автопрогон (WE-0063)
+
+- По указанию Автора переписаны без устаревших команд план
+  `doc/ai/plans/0060.plan-corridor-testing-0.0.1.md` и протокол
+  `doc/ai/qa/0016.corridor-0.0.1.md` под единое дерево ADR-0022;
+  прежние редакции заменены (история — git).
+- Добавлен автоматический прогон `scripts/corridor-test.py` (Python 3,
+  stdlib + tmux 80x24): чистое состояние агента, 3 облачные + 4 локальные
+  модели (TUI-мастер `/config models add` и CLI `config models add`),
+  селекторы и `/model`, темы, права, калибровка энергии, живой smoke,
+  финальные проверки и скан утечек секретов; ключи передаются только
+  через stdin `config auth set --api-key-stdin`.
+- Выполнен чистый автопрогон `build/corridor/2026-12-21-auto`:
+  `CORRIDOR: PASS (26.1s)` на чистой сборке `we 0.0.1+0129bd5`; 7 моделей
+  в 6 провайдерах, `default-model`/`last-model` =
+  `opencode-go/deepseek-v4.1-flash`, 6 project-правил `**`, светлая/тёмная
+  темы, 4 локальные модели откалиброваны (`energy-j-per-token` > 0,
+  `secret_leaks: []`).
+- Живой smoke: OpenCode Go Flash/Pro и 4 локальные модели — `OK`;
+  `deepseek/deepseek-flash` — внешний HTTP 402 `Insufficient Balance`
+  (аккаунт DeepSeek API, не дефект `we`; модель настроена и валидна).
+- Обновлены `TODO.md` (WE-0063 закрыт), `doc/ai/plans/README.md`,
+  `doc/ai/STATE.md`; старые `~/.we` убран из рабочего пути, новый
+  `~/.we` содержит итоговую конфигурацию 7 моделей. Push/тег/merge не
+  выполнялись (`D-07`).

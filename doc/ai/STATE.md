@@ -1778,3 +1778,23 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `doc/ai/qa/0019.http-socks5-proxy.md` обновлён: полный `make check`
   PASS (tmux 43/43, e2e 17/17), профильные тесты и race PASS,
   `debt-check` PASS (`active=3`, `findings=0`).
+
+## Сессия 2026-12-21: автоматический коридорный прогон 0.0.1 (ADR-0022)
+
+- По указанию Автора методика (план 0060) и протокол 0016 переписаны
+  заново под единое дерево `config` без устаревших команд; прежние
+  редакции — в истории git.
+- Добавлен `scripts/corridor-test.py`: чистый старт, 3 облачные + 4
+  локальные модели (TUI `/config models add` + CLI `config models add`),
+  `default`/`last`/`auto` + `/model`, темы, права, энергия, живой smoke,
+  финальная приёмка и скан секретов; ключи — только stdin.
+- Автопрогон `build/corridor/2026-12-21-auto` — `CORRIDOR: PASS (26.1s)`
+  на чистой сборке `we 0.0.1+0129bd5`: 7 моделей / 6 провайдеров,
+  `default-model`/`last-model` = `opencode-go/deepseek-v4.1-flash`, 6
+  project-правил `**`, темы light/dark, 4 локальные калибровки
+  `energy-j-per-token > 0`, `secret_leaks: []`.
+- Наблюдение: `deepseek/deepseek-flash` настроен и валиден, живой запрос
+  вернул внешний HTTP 402 `Insufficient Balance`; OpenCode Go Flash/Pro и
+  все 4 локальные модели ответили `OK`.
+- Обновлены `TODO.md` (WE-0063 закрыт), `doc/ai/plans/README.md`,
+  `AGENT-LOG.md`; push/тег/merge не выполнялись (`D-07`).
