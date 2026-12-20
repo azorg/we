@@ -392,6 +392,19 @@ func (c Config) ListProviders() []ProviderInfo {
 	return out
 }
 
+// ProviderNames returns the sorted names of configured providers.
+func (c Config) ProviderNames() []string {
+	rows := c.ListProviders()
+	if len(rows) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(rows))
+	for _, row := range rows {
+		names = append(names, row.Name)
+	}
+	return names
+}
+
 // WizardOptions describes a CLI/TUI wizard update for one provider/model.
 type WizardOptions struct {
 	Provider        string

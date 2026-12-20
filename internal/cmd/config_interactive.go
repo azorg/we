@@ -53,27 +53,28 @@ type cliCompleter struct {
 	choices []string
 	last    string
 	idx     int
+	matches []string
 }
 
 func (c *cliCompleter) complete(line string, cursor int) (string, int, bool) {
 	cur := strings.TrimSpace(line)
-	var matches []string
-	for _, choice := range c.choices {
-		if strings.HasPrefix(strings.ToLower(choice), strings.ToLower(cur)) {
-			matches = append(matches, choice)
-		}
-	}
-	if len(matches) == 0 {
-		c.last = ""
-		c.idx = 0
-		return line, cursor, false
-	}
-	if cur == c.last && len(matches) > 1 {
-		c.idx = (c.idx + 1) % len(matches)
+	if c.last != "" && cur == c.last && len(c.matches) > 0 {
+		c.idx = (c.idx + 1) % len(c.matches)
 	} else {
+		c.matches = nil
+		for _, choice := range c.choices {
+			if strings.HasPrefix(strings.ToLower(choice), strings.ToLower(cur)) {
+				c.matches = append(c.matches, choice)
+			}
+		}
+		if len(c.matches) == 0 {
+			c.last = ""
+			c.idx = 0
+			return line, cursor, false
+		}
 		c.idx = 0
 	}
-	next := matches[c.idx]
+	next := c.matches[c.idx]
 	c.last = next
 	return next, len(next), true
 }
@@ -141,7 +142,7 @@ func runConfigWizardWithPrompter(streams IO, p *cliPrompter, path string, noComm
 	if resolved, rerr := cfg.Resolve(""); rerr == nil {
 		ref = resolved.Ref
 	}
-	flow := config.NewWizardState(config.WizardDefaults(cfg, ref))
+	flow := config.NewWizardStateForConfig(cfg, ref)
 	for {
 		step, ok := flow.Current()
 		if !ok {

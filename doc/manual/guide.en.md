@@ -96,7 +96,8 @@ The interactive CLI mirrors the TUI wizards on the same shared engine: on
 a TTY `we config wizard` without flags (or with `--interactive`) runs the
 same steps as `/wizard` (prefilled values, `Enter` keeps the current
 value, `K/M` suffix sizes, hidden API-key input, pricing/energy steps,
-default selector, probe); `we config setup` prompts for an area and runs
+default selector, probe; on the `provider` step `TAB` cycles configured
+providers, and a new name can still be typed); `we config setup` prompts for an area and runs
 its wizard, while `we config setup <area> <value>` and
 `we config setup <area> <param> <value>` apply a value directly (like
 `/config`); `we config setup keys --defaults` resets `keybindings.yaml`,

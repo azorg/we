@@ -330,6 +330,25 @@ func TestConfigSetupInteractiveJSONRoundTrip(t *testing.T) {
 	}
 }
 
+func TestCLICompleterCyclesMatchesFromEmptyPrefix(t *testing.T) {
+	c := &cliCompleter{choices: []string{"alpha", "beta", "zeta"}}
+	if got, cursor, ok := c.complete("", 0); !ok || got != "alpha" || cursor != len("alpha") {
+		t.Fatalf("first empty Tab = %q cursor=%d ok=%v, want alpha", got, cursor, ok)
+	}
+	if got, _, _ := c.complete("alpha", len("alpha")); got != "beta" {
+		t.Fatalf("second Tab = %q, want beta", got)
+	}
+	if got, _, _ := c.complete("beta", len("beta")); got != "zeta" {
+		t.Fatalf("third Tab = %q, want zeta", got)
+	}
+	if got, _, _ := c.complete("zeta", len("zeta")); got != "alpha" {
+		t.Fatalf("cycle Tab = %q, want alpha", got)
+	}
+	if got, _, _ := c.complete("be", 2); got != "beta" {
+		t.Fatalf("prefix Tab = %q, want beta", got)
+	}
+}
+
 func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)

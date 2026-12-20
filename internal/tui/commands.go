@@ -680,22 +680,30 @@ func (s *session) prepareWizardSteps(base []wizardStep) []wizardStep {
 	return config.PrepareWizardSteps(base, s.wizardDefaults)
 }
 
-func (s *session) wizardDefaultsFromConfig() map[string]string {
+func (s *session) wizardConfig() config.Config {
 	cfg := s.cfg
 	if _, err := cfg.Resolve(s.effectiveModelRef()); err != nil {
 		if loaded, lerr := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted()); lerr == nil {
 			cfg = loaded
 		}
 	}
-	return config.WizardDefaults(cfg, s.effectiveModelRef())
+	return cfg
+}
+
+func (s *session) wizardDefaultsFromConfig() map[string]string {
+	return config.WizardDefaults(s.wizardConfig(), s.effectiveModelRef())
+}
+
+func (s *session) wizardProviderNames() []string {
+	return s.wizardConfig().ProviderNames()
 }
 
 func wizardPrompt(key, def string) string {
 	return config.WizardPrompt(key, def)
 }
 
-func wizardChoices(key string) []string {
-	return config.WizardChoices(key)
+func wizardChoices(key string, providers ...string) []string {
+	return config.WizardChoices(key, providers...)
 }
 
 func wizardEcho(prompt, key, val string) string {
@@ -710,7 +718,7 @@ func (s *session) currentInputChoices() []string {
 		return s.setupSteps[s.setupStep].Choices
 	}
 	if s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps) {
-		return wizardChoices(s.wizardSteps[s.wizardStep].Key)
+		return wizardChoices(s.wizardSteps[s.wizardStep].Key, s.wizardProviderNames()...)
 	}
 	return nil
 }
@@ -750,10 +758,11 @@ func (s *session) completeWizardInput() bool {
 
 func (s *session) handleWizardInput(line string) string {
 	state := &config.WizardState{
-		Steps:    s.wizardSteps,
-		Step:     s.wizardStep,
-		Data:     s.wizardData,
-		Defaults: s.wizardDefaults,
+		Steps:     s.wizardSteps,
+		Step:      s.wizardStep,
+		Data:      s.wizardData,
+		Defaults:  s.wizardDefaults,
+		Providers: s.wizardProviderNames(),
 	}
 	if state.Data == nil {
 		state.Data = map[string]string{}

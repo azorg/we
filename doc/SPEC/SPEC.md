@@ -812,16 +812,25 @@ pi/opencode/codewhale.
   запись атомарна, комментарии/порядок/неизвестные ключи сохраняются;
   секреты не эхоятся и не попадают в argv/логи/файл конфигурации/вывод.
   TUI `/wizard`/`/config` MUST использовать тот же общий движок без
-  дублирования шагов/значений по умолчанию/валидации. Проверка:
+  дублирования шагов/значений по умолчанию/валидации. Шаг `provider`
+  общего мастера MUST по `TAB` перебирать имена настроенных провайдеров
+  из конфигурации (сортированные, без дублей; свободный ввод нового имени
+  сохраняется) в TUI `/wizard`/`/config provider` и в CLI
+  `we config wizard` на TTY/`--interactive`; ввод `TAB` в CLI MUST
+  начинать с первого совпадения и циклически перебирать все совпадения.
+  Проверка:
   `TestWizardStateFlowPricingValidationAndOptions`,
   `TestWizardDefaultsKeepExistingValues`,
+  `TestWizardChoicesProvidersFromConfig`,
+  `TestWizardProviderTabCompletionFromConfig`,
+  `TestCLICompleterCyclesMatchesFromEmptyPrefix`,
   `TestSetupFlowApplyNormalizeAndThemes`,
   `TestConfigWizardInteractiveCreatesCloudModelAndSecret`,
   `TestConfigWizardInteractiveEnterKeepsExistingAndSelector`,
   `TestConfigWizardInteractiveValidationCancelAndEOF`,
   `TestConfigSetupInteractiveAreasDirectAndFailClosed`,
   `TestConfigSetupKeysCLIAndWizard`, `TestConfigSetupInteractiveJSONRoundTrip`;
-  `AC-CFG-05/08`.
+  `AC-CFG-05/08`, tmux `UI-036`.
 - `REQ-CFG-014 (MUST)` **Команда калибровки удельного энергопотребления
   локальной модели.** CLI `we models energy <provider/model>` MUST
   показывать/задавать/очищать энергополя (`--power-watts`,

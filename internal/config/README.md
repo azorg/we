@@ -84,6 +84,7 @@ flags > env > config file > defaults. API keys are stored separately in
   - [func (*Config) MutateModel](#Config.MutateModel)
   - [func (*Config) Normalize](#Config.Normalize)
   - [func (*Config) PatchModelEnergy](#Config.PatchModelEnergy)
+  - [func (Config) ProviderNames](#Config.ProviderNames)
   - [func (*Config) ProvidersMap](#Config.ProvidersMap)
   - [func (*Config) RemoveModel](#Config.RemoveModel)
   - [func (*Config) RemoveProvider](#Config.RemoveProvider)
@@ -130,6 +131,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [type WizardOptions](#WizardOptions)
 - [type WizardState](#WizardState)
   - [func NewWizardState](#NewWizardState)
+  - [func NewWizardStateForConfig](#NewWizardStateForConfig)
   - [func (*WizardState) Choices](#WizardState.Choices)
   - [func (*WizardState) Current](#WizardState.Current)
   - [func (*WizardState) Options](#WizardState.Options)
@@ -867,16 +869,18 @@ func SplitList(raw string) []string
 ```
 
 <a name="WizardChoices"></a>
-## func [WizardChoices](<wizard_flow.go#L269-L284>)
+## func [WizardChoices](<wizard_flow.go#L272-L303>)
 
-WizardChoices returns Tab-completion candidates for one wizard step.
+WizardChoices returns Tab-completion candidates for one wizard step. The
+provider step returns the supplied configured provider names (deduplicated
+and sorted) so Tab can cycle through them without blocking new provider IDs.
 
 ```go
-func WizardChoices(key string) []string
+func WizardChoices(key string, providers ...string) []string
 ```
 
 <a name="WizardDefaults"></a>
-## func [WizardDefaults](<wizard_flow.go#L99-L153>)
+## func [WizardDefaults](<wizard_flow.go#L100-L154>)
 
 WizardDefaults builds the default wizard answers for the supplied
 configuration and current model reference so Enter keeps existing values
@@ -887,7 +891,7 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string
 ```
 
 <a name="WizardEcho"></a>
-## func [WizardEcho](<wizard_flow.go#L287-L298>)
+## func [WizardEcho](<wizard_flow.go#L306-L317>)
 
 WizardEcho formats one answered wizard line; API keys are never echoed.
 
@@ -896,7 +900,7 @@ func WizardEcho(prompt, key, val string) string
 ```
 
 <a name="WizardPrompt"></a>
-## func [WizardPrompt](<wizard_flow.go#L164-L266>)
+## func [WizardPrompt](<wizard_flow.go#L165-L267>)
 
 WizardPrompt renders the prompt for one wizard step, showing the effective
 default/current value when one exists.
@@ -1138,6 +1142,15 @@ PatchModelEnergy applies patch to an explicit configured model.
 
 ```go
 func (c *Config) PatchModelEnergy(ref string, patch EnergyPatch) error
+```
+
+<a name="Config.ProviderNames"></a>
+### func (Config) [ProviderNames](<service.go#L396-L406>)
+
+ProviderNames returns the sorted names of configured providers.
+
+```go
+func (c Config) ProviderNames() []string
 ```
 
 <a name="Config.ProvidersMap"></a>
@@ -1652,7 +1665,7 @@ func (s *Service) Update(fn func(*Config) error) (Config, error)
 ```
 
 <a name="Service.Wizard"></a>
-### func (*Service) [Wizard](<service.go#L430-L568>)
+### func (*Service) [Wizard](<service.go#L443-L581>)
 
 Wizard creates or updates a provider and a model, optionally stores the
 credential in auth.yaml/auth.json (never in the config) and selects default-model.
@@ -1846,7 +1859,7 @@ type UIConfig struct {
 ```
 
 <a name="WizardOptions"></a>
-## type [WizardOptions](<service.go#L396-L426>)
+## type [WizardOptions](<service.go#L409-L439>)
 
 WizardOptions describes a CLI/TUI wizard update for one provider/model.
 
@@ -1885,7 +1898,7 @@ type WizardOptions struct {
 ```
 
 <a name="WizardState"></a>
-## type [WizardState](<wizard_flow.go#L316-L328>)
+## type [WizardState](<wizard_flow.go#L335-L350>)
 
 WizardState holds the shared step state for the interactive wizard used by
 both the TUI and the CLI.
@@ -1903,11 +1916,14 @@ type WizardState struct {
 
 	// Defaults is the prefill map used for inserted pricing steps.
 	Defaults map[string]string
+
+	// Providers lists configured provider names for provider-step Tab completion.
+	Providers []string
 }
 ```
 
 <a name="NewWizardState"></a>
-### func [NewWizardState](<wizard_flow.go#L331-L340>)
+### func [NewWizardState](<wizard_flow.go#L353-L362>)
 
 NewWizardState creates a wizard state pre-filled from defaults.
 
@@ -1915,8 +1931,18 @@ NewWizardState creates a wizard state pre-filled from defaults.
 func NewWizardState(defaults map[string]string) *WizardState
 ```
 
+<a name="NewWizardStateForConfig"></a>
+### func [NewWizardStateForConfig](<wizard_flow.go#L366-L370>)
+
+NewWizardStateForConfig creates a wizard state pre-filled from cfg and the
+current model reference, including configured provider completion choices.
+
+```go
+func NewWizardStateForConfig(cfg Config, modelRef string) *WizardState
+```
+
 <a name="WizardState.Choices"></a>
-### func (*WizardState) [Choices](<wizard_flow.go#L351-L357>)
+### func (*WizardState) [Choices](<wizard_flow.go#L381-L387>)
 
 Choices returns completion candidates for the active step.
 
@@ -1925,7 +1951,7 @@ func (st *WizardState) Choices() []string
 ```
 
 <a name="WizardState.Current"></a>
-### func (*WizardState) [Current](<wizard_flow.go#L343-L348>)
+### func (*WizardState) [Current](<wizard_flow.go#L373-L378>)
 
 Current returns the active step.
 
@@ -1934,7 +1960,7 @@ func (st *WizardState) Current() (WizardStep, bool)
 ```
 
 <a name="WizardState.Options"></a>
-### func (*WizardState) [Options](<wizard_flow.go#L469-L529>)
+### func (*WizardState) [Options](<wizard_flow.go#L499-L559>)
 
 Options builds the service options from collected answers.
 
@@ -1943,7 +1969,7 @@ func (st *WizardState) Options() WizardOptions
 ```
 
 <a name="WizardState.Submit"></a>
-### func (*WizardState) [Submit](<wizard_flow.go#L362-L425>)
+### func (*WizardState) [Submit](<wizard_flow.go#L392-L455>)
 
 Submit applies one line answer, inserts conditional pricing steps when
 needed and reports the TUI-style echo. Empty answers keep the step default.
@@ -1954,7 +1980,7 @@ func (st *WizardState) Submit(line string) (echo string, done bool, err error)
 ```
 
 <a name="WizardStep"></a>
-## type [WizardStep](<wizard_flow.go#L17-L29>)
+## type [WizardStep](<wizard_flow.go#L18-L30>)
 
 WizardStep is one prompt of the shared provider/model wizard engine.
 
@@ -1975,7 +2001,7 @@ type WizardStep struct {
 ```
 
 <a name="BaseWizardSteps"></a>
-### func [BaseWizardSteps](<wizard_flow.go#L33-L48>)
+### func [BaseWizardSteps](<wizard_flow.go#L34-L49>)
 
 BaseWizardSteps returns the base provider/model wizard steps shared by the
 TUI and the interactive CLI.
@@ -1985,7 +2011,7 @@ func BaseWizardSteps() []WizardStep
 ```
 
 <a name="CloudPricingSteps"></a>
-### func [CloudPricingSteps](<wizard_flow.go#L51-L59>)
+### func [CloudPricingSteps](<wizard_flow.go#L52-L60>)
 
 CloudPricingSteps returns the optional cloud pricing wizard steps.
 
@@ -1994,7 +2020,7 @@ func CloudPricingSteps() []WizardStep
 ```
 
 <a name="LocalEnergySteps"></a>
-### func [LocalEnergySteps](<wizard_flow.go#L62-L69>)
+### func [LocalEnergySteps](<wizard_flow.go#L63-L70>)
 
 LocalEnergySteps returns the optional local energy wizard steps.
 
@@ -2003,7 +2029,7 @@ func LocalEnergySteps() []WizardStep
 ```
 
 <a name="PrepareWizardSteps"></a>
-### func [PrepareWizardSteps](<wizard_flow.go#L302-L312>)
+### func [PrepareWizardSteps](<wizard_flow.go#L321-L331>)
 
 PrepareWizardSteps copies base steps with defaults and prompts filled from
 the current configuration.

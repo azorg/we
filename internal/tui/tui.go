@@ -463,7 +463,7 @@ func (s *session) inputModeIndicator() (string, string) {
 			step = 1
 		}
 		label := fmt.Sprintf("Setup wizard %d/%d · %s · Enter=ok, Esc=cancel", step, total, key)
-		if len(wizardChoices(key)) > 0 {
+		if len(wizardChoices(key, s.wizardProviderNames()...)) > 0 {
 			label += ", Tab=complete"
 		}
 		return label, s.theme.Prompt

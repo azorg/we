@@ -1391,6 +1391,64 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("weorder"):
                 tmux.kill_session("weorder")
 
+    # UI-036 /wizard provider step Tab-cycles configured providers
+    def ui036():
+        prov_agent = os.path.join(work, "agent_wizard_providers")
+        os.makedirs(prov_agent, exist_ok=True)
+        with open(os.path.join(prov_agent, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: opencode-go/deepseek-v4.1-flash\n"
+                "providers:\n"
+                "  opencode-go:\n"
+                "    api: anthropic-messages\n"
+                "    base-url: https://opencode.ai/inference/go/anthropic\n"
+                "    models:\n"
+                "      deepseek-v4.1-flash: {}\n"
+                "  bigpc-q4:\n"
+                "    api: openai-completions\n"
+                "    base-url: http://127.0.0.1:18020/v1\n"
+                "    models:\n"
+                "      qwen4-35b-a3b: {}\n"
+                "  backpc-q4:\n"
+                "    api: openai-completions\n"
+                "    base-url: http://127.0.0.1:18030/v1\n"
+                "    models:\n"
+                "      qwen4-35b-a3b: {}\n"
+            )
+        if tmux.has_session("weprov"):
+            tmux.kill_session("weprov")
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(prov_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("weprov", cmd, ws, 80, 24)
+            tmux.wait_text("weprov", "dir:", 8)
+            tmux.send("weprov", text="/wizard")
+            tmux.send("weprov", key="Enter")
+            lines = tmux.wait_until(
+                "weprov", lambda ls: any("Provider name [opencode-go]:" in l for l in ls), 3,
+                "provider wizard prompt")
+            rule = next((l for l in lines[18:22] if
+                         "Setup wizard 1/12 · provider · Enter=ok, Esc=cancel, Tab=complete" in l), "")
+            check(rule != "", "UI-036 provider Tab hint missing from top rule:\n" + "\n".join(lines[17:22]))
+            tmux.send("weprov", key="Tab")
+            lines = tmux.wait_until(
+                "weprov", lambda ls: any("Provider name [opencode-go]: backpc-q4" in l for l in ls), 2,
+                "first provider Tab completion")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-036 row wider than 80")
+            tmux.send("weprov", key="Tab")
+            tmux.wait_until(
+                "weprov", lambda ls: any("Provider name [opencode-go]: bigpc-q4" in l for l in ls), 2,
+                "second provider Tab completion")
+            save_artifact("UI-036", "weprov")
+            tmux.send("weprov", key="Escape")
+            tmux.wait_text("weprov", "wizard cancelled")
+            return "provider Tab cycles backpc-q4 -> bigpc-q4 -> opencode-go with Tab=complete"
+        finally:
+            if tmux.has_session("weprov"):
+                tmux.kill_session("weprov")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1425,6 +1483,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-033", ui033)
     record("UI-034", ui034)
     record("UI-035", ui035)
+    record("UI-036", ui036)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

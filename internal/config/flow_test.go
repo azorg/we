@@ -62,6 +62,31 @@ func TestWizardStateFlowPricingValidationAndOptions(t *testing.T) {
 	}
 }
 
+func TestWizardChoicesProvidersFromConfig(t *testing.T) {
+	cfg := Default()
+	cfg.Providers = map[string]Provider{
+		"zeta":  {API: "ollama", BaseURL: "http://127.0.0.1:1", Models: map[string]Model{"m": {}}},
+		"alpha": {API: "ollama", BaseURL: "http://127.0.0.1:2", Models: map[string]Model{"m": {}}},
+	}
+	cfg.DefaultModel = "zeta/m"
+	st := NewWizardStateForConfig(cfg, "zeta/m")
+	step, ok := st.Current()
+	if !ok || step.Key != "provider" {
+		t.Fatalf("first step = %+v ok=%v", step, ok)
+	}
+	got := st.Choices()
+	if len(got) != 2 || got[0] != "alpha" || got[1] != "zeta" {
+		t.Fatalf("provider choices = %v, want [alpha zeta]", got)
+	}
+	got = WizardChoices("provider", "beta", "alpha", "beta", " ")
+	if len(got) != 2 || got[0] != "alpha" || got[1] != "beta" {
+		t.Fatalf("provider choices dedup/sort = %v", got)
+	}
+	if got := WizardChoices("provider"); got != nil {
+		t.Fatalf("provider choices without providers = %v, want nil", got)
+	}
+}
+
 func TestWizardDefaultsKeepExistingValues(t *testing.T) {
 	cfg := Default()
 	cfg.Providers = map[string]Provider{

@@ -750,12 +750,17 @@ inline-вопросе доверия (`y`/`n`) подсвечиваются ко
 отдельным цветом темы; plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestInputMode*`,
 `TestSetupHint*`, `TestHelpCommandsHighlighted*`,
 `TestTUIOnboardingAsksLLMFirstThenTrust`, `TestWizardInlinePromptEchoAndEsc`,
-`TestWizardTabCompletion`, `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
-`TestApprovalUppercaseOnNonFileToolUsesExactScope`, `TestApprovalTrustMenuFlowAndManageMenu`.
+`TestWizardTabCompletion`, `TestWizardProviderTabCompletionFromConfig`,
+`TestApprovalRawInputIgnoresMouseAndAcceptsP`,
+`TestApprovalUppercaseOnNonFileToolUsesExactScope`,
+`TestApprovalTrustMenuFlowAndManageMenu`, `UI-036`.
 Вопросы мастера `/wizard` и `/energy` показываются префиксом в строке
 ввода перед `: `, введённый ответ — строкой выше; `Enter=ok`,
-`Esc=cancel`; на шагах с вариантами (`api`, `pricing`, `save`, `currency`)
-работает автодополнение по `Tab` с подсказкой `Tab=complete`.
+`Esc=cancel`; на шагах с вариантами (`provider` — имена настроенных
+провайдеров из конфигурации, сортированные и без дублей; свободный ввод
+нового имени сохраняется; `api`, `thinking`, `tools`, `pricing`, `save`,
+`currency`) работает автодополнение по `Tab` с подсказкой `Tab=complete`
+(в TUI и интерактивном CLI).
 `REQ-TUI-026 (MUST)` — интуитивный TUI с интерактивными подсказками:
 каждый шаг/меню показывает доступные клавиши и последствия без чтения
 документации; клавиши в самом меню и в справке `?` подсвечиваются

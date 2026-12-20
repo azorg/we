@@ -282,6 +282,7 @@ func TestWizardInlinePromptEchoAndEsc(t *testing.T) {
 }
 
 func TestWizardTabCompletion(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
 	theme, _ := LookupTheme("dark")
 	s := &session{rawMode: true, colors: false, theme: theme, cfg: config.Default(), opts: Options{WorkDir: t.TempDir()}}
 	s.startWizard()
@@ -312,10 +313,54 @@ func TestWizardTabCompletion(t *testing.T) {
 	if got := string(s.editBuffer); got != "ollama" {
 		t.Fatalf("second cycle = %q, want ollama", got)
 	}
-	// Provider step has no choices and does not advertise Tab completion.
+	// Provider step without configured providers has no choices and does not advertise Tab completion.
 	s.wizardStep = 0
 	if label, _ := s.inputModeIndicator(); strings.Contains(label, "Tab=complete") {
-		t.Errorf("provider step must not advertise Tab=complete: %q", label)
+		t.Errorf("provider step must not advertise Tab=complete without configured providers: %q", label)
+	}
+}
+
+func TestWizardProviderTabCompletionFromConfig(t *testing.T) {
+	theme, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"opencode-go": {
+			API: "anthropic-messages", BaseURL: "https://opencode.ai/inference/go/anthropic",
+			Models: map[string]config.Model{"deepseek-v4.1-flash": {}},
+		},
+		"bigpc-q4": {
+			API: "openai-completions", BaseURL: "http://127.0.0.1:1/v1",
+			Models: map[string]config.Model{"qwen4-35b-a3b": {}},
+		},
+	}
+	cfg.DefaultModel = "opencode-go/deepseek-v4.1-flash"
+	s := &session{
+		rawMode: true, colors: false, theme: theme, cfg: cfg,
+		modelRef: cfg.DefaultModel, opts: Options{WorkDir: t.TempDir()},
+	}
+	s.startWizard()
+	if s.wizardStep != 0 || s.wizardSteps[0].Key != "provider" {
+		t.Fatalf("wizard first step = %d %+v", s.wizardStep, s.wizardSteps[0])
+	}
+	if label, _ := s.inputModeIndicator(); !strings.Contains(label, "Tab=complete") {
+		t.Errorf("provider step with configured providers missing Tab=complete hint: %q", label)
+	}
+	if got := s.currentInputChoices(); len(got) != 2 || got[0] != "bigpc-q4" || got[1] != "opencode-go" {
+		t.Fatalf("provider choices = %v, want [bigpc-q4 opencode-go]", got)
+	}
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "bigpc-q4" {
+		t.Fatalf("first provider Tab = %q, want bigpc-q4", got)
+	}
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "opencode-go" {
+		t.Fatalf("second provider Tab = %q, want opencode-go", got)
+	}
+	s.editBuffer = []rune("bi")
+	s.cursor = len(s.editBuffer)
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "bigpc-q4" {
+		t.Fatalf("prefix provider Tab = %q, want bigpc-q4", got)
 	}
 }
 

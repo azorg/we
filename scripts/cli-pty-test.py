@@ -87,9 +87,11 @@ def main():
             return 1
         if not wizard_pty_check(args.bin, tmp):
             return 1
+        if not wizard_provider_tab_pty_check(args.bin, tmp):
+            return 1
         if not setup_wrap_tmux_check(args.bin, tmp):
             return 1
-        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; CLI /wizard TTY; setup prompt wrap)")
+        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; CLI /wizard TTY; provider TAB; setup prompt wrap)")
         return 0
     finally:
         try:
@@ -241,6 +243,84 @@ def wizard_pty_check(bin_path, tmp):
             return False
         if rc != 0:
             print(f"cli-pty-check: FAIL: CLI wizard exit code {rc}")
+            return False
+        return True
+    finally:
+        try:
+            if proc is not None and proc.poll() is None:
+                proc.kill()
+        except Exception:
+            pass
+        try:
+            os.close(master)
+        except OSError:
+            pass
+        if slave != -1:
+            try:
+                os.close(slave)
+            except OSError:
+                pass
+
+
+def wizard_provider_tab_pty_check(bin_path, tmp):
+    """Verify `we config wizard` TAB-cycles configured providers on a TTY."""
+    agent = os.path.join(tmp, "wizard-tab-agent")
+    os.makedirs(agent, exist_ok=True)
+    with open(os.path.join(agent, "models.yaml"), "w") as f:
+        f.write(
+            "default-model: zeta/m\n"
+            "providers:\n"
+            "  zeta:\n"
+            "    api: ollama\n"
+            "    base-url: http://127.0.0.1:1\n"
+            "    models:\n"
+            "      m: {}\n"
+            "  alpha:\n"
+            "    api: ollama\n"
+            "    base-url: http://127.0.0.1:2\n"
+            "    models:\n"
+            "      m: {}\n"
+        )
+    master, slave = pty.openpty()
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    proc = None
+    try:
+        proc = subprocess.Popen(
+            [os.path.abspath(bin_path), "config", "wizard"],
+            stdin=slave, stdout=slave, stderr=slave, env=env,
+            close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(slave)
+        slave = -1
+        total = read_until(master, "Provider name [zeta]:", 6)
+        if "Provider name [zeta]:" not in total:
+            print(f"cli-pty-check: FAIL: provider TAB prompt not shown: {total[-1200:]!r}")
+            return False
+        os.write(master, b"\t")
+        chunk = read_until(master, "Provider name [zeta]:alpha", 4)
+        total += chunk
+        if "Provider name [zeta]:alpha" not in total:
+            print(f"cli-pty-check: FAIL: provider TAB did not offer alpha: {total[-1200:]!r}")
+            return False
+        os.write(master, b"\n")
+        total += read_until(master, "API (anthropic|openai|google|ollama) [ollama]:", 4)
+        if "API (anthropic|openai|google|ollama) [ollama]:" not in total:
+            print(f"cli-pty-check: FAIL: provider TAB selection did not advance: {total[-1200:]!r}")
+            return False
+        os.write(master, b"cancel\n")
+        total += read_until(master, "wizard cancelled", 4)
+        if "wizard cancelled" not in total:
+            print(f"cli-pty-check: FAIL: provider TAB wizard did not cancel: {total[-1200:]!r}")
+            return False
+        try:
+            rc = proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            print("cli-pty-check: FAIL: provider TAB wizard did not exit")
+            return False
+        if rc != 0:
+            print(f"cli-pty-check: FAIL: provider TAB wizard exit code {rc}")
             return False
         return True
     finally:

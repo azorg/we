@@ -352,8 +352,10 @@ func SetupStepPrompt(step SetupStep) string
 func SplitList(raw string) []string
     SplitList splits a comma-separated list; none/-/empty yield nil.
 
-func WizardChoices(key string) []string
-    WizardChoices returns Tab-completion candidates for one wizard step.
+func WizardChoices(key string, providers ...string) []string
+    WizardChoices returns Tab-completion candidates for one wizard step. The
+    provider step returns the supplied configured provider names (deduplicated
+    and sorted) so Tab can cycle through them without blocking new provider IDs.
 
 func WizardDefaults(cfg Config, modelRef string) map[string]string
     WizardDefaults builds the default wizard answers for the supplied
@@ -519,6 +521,9 @@ func (c *Config) Normalize()
 
 func (c *Config) PatchModelEnergy(ref string, patch EnergyPatch) error
     PatchModelEnergy applies patch to an explicit configured model.
+
+func (c Config) ProviderNames() []string
+    ProviderNames returns the sorted names of configured providers.
 
 func (c *Config) ProvidersMap() map[string]Provider
     ProvidersMap returns the provider map, allocating it when nil.
@@ -1013,12 +1018,19 @@ type WizardState struct {
 
 	// Defaults is the prefill map used for inserted pricing steps.
 	Defaults map[string]string
+
+	// Providers lists configured provider names for provider-step Tab completion.
+	Providers []string
 }
     WizardState holds the shared step state for the interactive wizard used by
     both the TUI and the CLI.
 
 func NewWizardState(defaults map[string]string) *WizardState
     NewWizardState creates a wizard state pre-filled from defaults.
+
+func NewWizardStateForConfig(cfg Config, modelRef string) *WizardState
+    NewWizardStateForConfig creates a wizard state pre-filled from cfg and the
+    current model reference, including configured provider completion choices.
 
 func (st *WizardState) Choices() []string
     Choices returns completion candidates for the active step.

@@ -5,6 +5,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -265,9 +266,27 @@ func WizardPrompt(key, def string) string {
 	}
 }
 
-// WizardChoices returns Tab-completion candidates for one wizard step.
-func WizardChoices(key string) []string {
+// WizardChoices returns Tab-completion candidates for one wizard step. The
+// provider step returns the supplied configured provider names (deduplicated
+// and sorted) so Tab can cycle through them without blocking new provider IDs.
+func WizardChoices(key string, providers ...string) []string {
 	switch key {
+	case "provider":
+		seen := map[string]bool{}
+		out := make([]string, 0, len(providers))
+		for _, raw := range providers {
+			name := strings.TrimSpace(raw)
+			if name == "" || seen[name] {
+				continue
+			}
+			seen[name] = true
+			out = append(out, name)
+		}
+		sort.Strings(out)
+		if len(out) == 0 {
+			return nil
+		}
+		return out
 	case "api":
 		return []string{"anthropic-messages", "openai-completions", "google-generative-ai", "ollama"}
 	case "pricing":
@@ -325,6 +344,9 @@ type WizardState struct {
 
 	// Defaults is the prefill map used for inserted pricing steps.
 	Defaults map[string]string
+
+	// Providers lists configured provider names for provider-step Tab completion.
+	Providers []string
 }
 
 // NewWizardState creates a wizard state pre-filled from defaults.
@@ -337,6 +359,14 @@ func NewWizardState(defaults map[string]string) *WizardState {
 		Data:     map[string]string{},
 		Defaults: defaults,
 	}
+}
+
+// NewWizardStateForConfig creates a wizard state pre-filled from cfg and the
+// current model reference, including configured provider completion choices.
+func NewWizardStateForConfig(cfg Config, modelRef string) *WizardState {
+	st := NewWizardState(WizardDefaults(cfg, modelRef))
+	st.Providers = cfg.ProviderNames()
+	return st
 }
 
 // Current returns the active step.
@@ -353,7 +383,7 @@ func (st *WizardState) Choices() []string {
 	if !ok {
 		return nil
 	}
-	return WizardChoices(step.Key)
+	return WizardChoices(step.Key, st.Providers...)
 }
 
 // Submit applies one line answer, inserts conditional pricing steps when
