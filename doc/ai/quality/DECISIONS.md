@@ -1025,3 +1025,12 @@ golden/tmux/PTY и unit-тесты.
 `ctx:~<human>` не используется). Тот же fallback применяется к порогу
 авто-компакции. Последствия: `REQ-LLM-012`, `SPEC-T` §2.1.6,
 `internal/tui/footer.go`/`tui.go`, golden/тесты, руководство RU/EN.
+
+`D-75` ПРИНЯТО 2026-12-20 (указание Автора, паритет с pi). Индикатор
+`↓ Jump to latest message · <клавиша>` в нижней строке транскрипта
+обрабатывает левый клик мыши: попадание в прямоугольник текста индикатора
+возвращает к последнему сообщению (follow-end), как в pi; клик вне
+индикатора, отпускание и motion-события игнорируются. Последствия:
+`REQ-TUI-014`, `SPEC-T` §2.1.3/5.9, `internal/tui` (`jumpRow/Col/Width`,
+`handleMouse`), руководство RU/EN, тест
+`TestJumpToLatestIndicatorMouseClick`.

@@ -1699,6 +1699,51 @@ func TestMouseWheelScrollStepConfig(t *testing.T) {
 	}
 }
 
+func TestJumpToLatestIndicatorMouseClick(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+	}
+	for i := 0; i < 40; i++ {
+		s.say("transcript line " + strings.Repeat("word ", 12) + "end")
+	}
+	s.scroll = 5
+	s.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(data), "↓ Jump to latest message · Ctrl+End") {
+		t.Fatalf("jump indicator missing from render")
+	}
+	if s.jumpWidth <= 0 || s.jumpRow <= 0 || s.jumpCol <= 0 {
+		t.Fatalf("jump rect not recorded: row=%d col=%d width=%d", s.jumpRow, s.jumpCol, s.jumpWidth)
+	}
+	// Clicking outside the indicator does not jump.
+	s.handleMouse(0, s.jumpCol-1, s.jumpRow, true, nil)
+	if s.scroll != 5 {
+		t.Errorf("click left of indicator jumped: scroll=%d", s.scroll)
+	}
+	s.handleMouse(0, s.jumpCol+s.jumpWidth, s.jumpRow, true, nil)
+	if s.scroll != 5 {
+		t.Errorf("click right of indicator jumped: scroll=%d", s.scroll)
+	}
+	// Release and motion events do not jump.
+	s.handleMouse(0, s.jumpCol, s.jumpRow, false, nil)
+	s.handleMouse(32, s.jumpCol, s.jumpRow, true, nil)
+	if s.scroll != 5 {
+		t.Errorf("release/motion jumped: scroll=%d", s.scroll)
+	}
+	// Left click on the indicator returns to the latest message.
+	s.handleMouse(0, s.jumpCol+2, s.jumpRow, true, nil)
+	if s.scroll != 0 {
+		t.Errorf("click on indicator did not jump to bottom: scroll=%d", s.scroll)
+	}
+}
+
 func TestScrollbarModes(t *testing.T) {
 	f, err := os.CreateTemp(t.TempDir(), "render-*")
 	if err != nil {

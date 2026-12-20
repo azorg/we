@@ -84,6 +84,9 @@ type session struct {
 	mouse                 bool
 	editorRow             int
 	editorCol             int
+	jumpRow               int
+	jumpCol               int
+	jumpWidth             int
 	pendingKeyAction      string
 	usage                 core.Usage
 	skills                []ext.Skill
@@ -2810,6 +2813,7 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 }
 
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
+	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	if cols < 20 {
 		cols = 20
 	}
@@ -3097,6 +3101,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if s.colors {
 				line = Paint(line, s.theme.Muted, true)
 			}
+			s.jumpRow = visible
+			s.jumpCol = pad + 1
+			s.jumpWidth = markdown.VisibleWidth(jump)
 			outRows = append(outRows, line)
 			continue
 		}

@@ -1284,6 +1284,16 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		return
 	}
+	// Motion events (bit 32) are not clicks.
+	if button&32 != 0 {
+		return
+	}
+	// Left click on the jump-to-latest indicator returns to the live tail
+	// (pi behavior).
+	if button&3 == 0 && s.jumpWidth > 0 && y == s.jumpRow && x >= s.jumpCol && x < s.jumpCol+s.jumpWidth {
+		s.scrollBottom()
+		return
+	}
 	// Left click in the editor positions the cursor (pi-style editor has no
 	// prompt prefix, so column 1 maps to buffer index 0).
 	if button&3 == 0 && y == s.editorRow && x >= 1 {
