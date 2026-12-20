@@ -43,6 +43,80 @@ type Theme struct {
 	AssistantMessageBg   string `yaml:"assistantMessageBg,omitempty" json:"assistantMessageBg,omitempty"`
 	IntermediateText     string `yaml:"intermediateText,omitempty" json:"intermediateText,omitempty"`
 	IntermediateBg       string `yaml:"intermediateBg,omitempty" json:"intermediateBg,omitempty"`
+
+	// Dim is the subdued secondary foreground token.
+	Dim string `yaml:"dim,omitempty" json:"dim,omitempty"`
+
+	// Border, BorderAccent and BorderMuted are the frame/border tokens.
+	Border       string `yaml:"border,omitempty" json:"border,omitempty"`
+	BorderAccent string `yaml:"borderAccent,omitempty" json:"borderAccent,omitempty"`
+	BorderMuted  string `yaml:"borderMuted,omitempty" json:"borderMuted,omitempty"`
+
+	// ThinkingText colors reasoning/thinking runs.
+	ThinkingText string `yaml:"thinkingText,omitempty" json:"thinkingText,omitempty"`
+
+	// SelectedBg is the selected-list-item background.
+	SelectedBg string `yaml:"selectedBg,omitempty" json:"selectedBg,omitempty"`
+
+	// SearchMatch and SearchMatchCurrent highlight search matches.
+	SearchMatch        string `yaml:"searchMatch,omitempty" json:"searchMatch,omitempty"`
+	SearchMatchCurrent string `yaml:"searchMatchCurrent,omitempty" json:"searchMatchCurrent,omitempty"`
+
+	// ScrollbarTrack and ScrollbarThumb style the transcript scrollbar.
+	ScrollbarTrack string `yaml:"scrollbarTrack,omitempty" json:"scrollbarTrack,omitempty"`
+	ScrollbarThumb string `yaml:"scrollbarThumb,omitempty" json:"scrollbarThumb,omitempty"`
+
+	// CustomMessageText/Bg style custom extension messages.
+	CustomMessageText string `yaml:"customMessageText,omitempty" json:"customMessageText,omitempty"`
+	CustomMessageBg   string `yaml:"customMessageBg,omitempty" json:"customMessageBg,omitempty"`
+
+	// Tool component tokens for pending/success/error states, title and output.
+	ToolPendingBg string `yaml:"toolPendingBg,omitempty" json:"toolPendingBg,omitempty"`
+	ToolSuccessBg string `yaml:"toolSuccessBg,omitempty" json:"toolSuccessBg,omitempty"`
+	ToolErrorBg   string `yaml:"toolErrorBg,omitempty" json:"toolErrorBg,omitempty"`
+	ToolTitle     string `yaml:"toolTitle,omitempty" json:"toolTitle,omitempty"`
+	ToolOutput    string `yaml:"toolOutput,omitempty" json:"toolOutput,omitempty"`
+
+	// Markdown tokens.
+	MDHeading     string `yaml:"mdHeading,omitempty" json:"mdHeading,omitempty"`
+	MDBold        string `yaml:"mdBold,omitempty" json:"mdBold,omitempty"`
+	MDItalic      string `yaml:"mdItalic,omitempty" json:"mdItalic,omitempty"`
+	MDStrike      string `yaml:"mdStrike,omitempty" json:"mdStrike,omitempty"`
+	MDCode        string `yaml:"mdCode,omitempty" json:"mdCode,omitempty"`
+	MDCodeBlock   string `yaml:"mdCodeBlock,omitempty" json:"mdCodeBlock,omitempty"`
+	MDLink        string `yaml:"mdLink,omitempty" json:"mdLink,omitempty"`
+	MDQuote       string `yaml:"mdQuote,omitempty" json:"mdQuote,omitempty"`
+	MDList        string `yaml:"mdList,omitempty" json:"mdList,omitempty"`
+	MDTableBorder string `yaml:"mdTableBorder,omitempty" json:"mdTableBorder,omitempty"`
+	MDHr          string `yaml:"mdHr,omitempty" json:"mdHr,omitempty"`
+
+	// Tool diff tokens.
+	ToolDiffAdded   string `yaml:"toolDiffAdded,omitempty" json:"toolDiffAdded,omitempty"`
+	ToolDiffRemoved string `yaml:"toolDiffRemoved,omitempty" json:"toolDiffRemoved,omitempty"`
+	ToolDiffContext string `yaml:"toolDiffContext,omitempty" json:"toolDiffContext,omitempty"`
+
+	// Code syntax highlighting tokens.
+	SyntaxKeyword     string `yaml:"syntaxKeyword,omitempty" json:"syntaxKeyword,omitempty"`
+	SyntaxString      string `yaml:"syntaxString,omitempty" json:"syntaxString,omitempty"`
+	SyntaxComment     string `yaml:"syntaxComment,omitempty" json:"syntaxComment,omitempty"`
+	SyntaxNumber      string `yaml:"syntaxNumber,omitempty" json:"syntaxNumber,omitempty"`
+	SyntaxFunction    string `yaml:"syntaxFunction,omitempty" json:"syntaxFunction,omitempty"`
+	SyntaxVariable    string `yaml:"syntaxVariable,omitempty" json:"syntaxVariable,omitempty"`
+	SyntaxOperator    string `yaml:"syntaxOperator,omitempty" json:"syntaxOperator,omitempty"`
+	SyntaxType        string `yaml:"syntaxType,omitempty" json:"syntaxType,omitempty"`
+	SyntaxPunctuation string `yaml:"syntaxPunctuation,omitempty" json:"syntaxPunctuation,omitempty"`
+
+	// Thinking level tokens (off..max).
+	ThinkingOff     string `yaml:"thinkingOff,omitempty" json:"thinkingOff,omitempty"`
+	ThinkingMinimal string `yaml:"thinkingMinimal,omitempty" json:"thinkingMinimal,omitempty"`
+	ThinkingLow     string `yaml:"thinkingLow,omitempty" json:"thinkingLow,omitempty"`
+	ThinkingMedium  string `yaml:"thinkingMedium,omitempty" json:"thinkingMedium,omitempty"`
+	ThinkingHigh    string `yaml:"thinkingHigh,omitempty" json:"thinkingHigh,omitempty"`
+	ThinkingXHigh   string `yaml:"thinkingXHigh,omitempty" json:"thinkingXHigh,omitempty"`
+	ThinkingMax     string `yaml:"thinkingMax,omitempty" json:"thinkingMax,omitempty"`
+
+	// BashMode colors the editor frame in !/!! bash input mode.
+	BashMode string `yaml:"bashMode,omitempty" json:"bashMode,omitempty"`
 }
 
 // BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
@@ -155,6 +229,102 @@ func parseThemeFile(path, fallbackName string) (Theme, bool) {
 			t.IntermediateText = code
 		case "intermediatebg":
 			t.IntermediateBg = sgrBgFromColor(v)
+		case "dim":
+			t.Dim = code
+		case "border":
+			t.Border = code
+		case "borderaccent":
+			t.BorderAccent = code
+		case "bordermuted":
+			t.BorderMuted = code
+		case "thinkingtext":
+			t.ThinkingText = code
+		case "selectedbg":
+			t.SelectedBg = sgrBgFromColor(v)
+		case "searchmatch":
+			t.SearchMatch = code
+		case "searchmatchcurrent":
+			t.SearchMatchCurrent = code
+		case "scrollbartrack":
+			t.ScrollbarTrack = code
+		case "scrollbarthumb":
+			t.ScrollbarThumb = code
+		case "custommessagetext":
+			t.CustomMessageText = code
+		case "custommessagebg":
+			t.CustomMessageBg = sgrBgFromColor(v)
+		case "toolpendingbg":
+			t.ToolPendingBg = sgrBgFromColor(v)
+		case "toolsuccessbg":
+			t.ToolSuccessBg = sgrBgFromColor(v)
+		case "toolerrorbg":
+			t.ToolErrorBg = sgrBgFromColor(v)
+		case "tooltitle":
+			t.ToolTitle = code
+		case "tooloutput":
+			t.ToolOutput = code
+		case "mdheading":
+			t.MDHeading = code
+		case "mdbold":
+			t.MDBold = code
+		case "mditalic":
+			t.MDItalic = code
+		case "mdstrike":
+			t.MDStrike = code
+		case "mdcode":
+			t.MDCode = code
+		case "mdcodeblock":
+			t.MDCodeBlock = code
+		case "mdlink":
+			t.MDLink = code
+		case "mdquote":
+			t.MDQuote = code
+		case "mdlist":
+			t.MDList = code
+		case "mdtableborder":
+			t.MDTableBorder = code
+		case "mdhr":
+			t.MDHr = code
+		case "tooldiffadded":
+			t.ToolDiffAdded = code
+		case "tooldiffremoved":
+			t.ToolDiffRemoved = code
+		case "tooldiffcontext":
+			t.ToolDiffContext = code
+		case "syntaxkeyword":
+			t.SyntaxKeyword = code
+		case "syntaxstring":
+			t.SyntaxString = code
+		case "syntaxcomment":
+			t.SyntaxComment = code
+		case "syntaxnumber":
+			t.SyntaxNumber = code
+		case "syntaxfunction":
+			t.SyntaxFunction = code
+		case "syntaxvariable":
+			t.SyntaxVariable = code
+		case "syntaxoperator":
+			t.SyntaxOperator = code
+		case "syntaxtype":
+			t.SyntaxType = code
+		case "syntaxpunctuation":
+			t.SyntaxPunctuation = code
+		case "thinkingoff":
+			t.ThinkingOff = code
+		case "thinkingminimal":
+			t.ThinkingMinimal = code
+		case "thinkinglow":
+			t.ThinkingLow = code
+		case "thinkingmedium":
+			t.ThinkingMedium = code
+		case "thinkinghigh":
+			t.ThinkingHigh = code
+		case "thinkingxhigh":
+			t.ThinkingXHigh = code
+		case "thinkingmax":
+			t.ThinkingMax = code
+		case "bashmode":
+			t.BashMode = code
 		}
 	}
 	fillThemeDefaults(&t)
@@ -210,6 +380,7 @@ func LoadThemePaths(paths ...string) []Theme {
 
 func fillThemeDefaults(t *Theme) {
 	def := builtinThemes["dark"]
+	fillBaseExtendedTokens(&def)
 	if t.Header == "" {
 		t.Header = def.Header
 	}
@@ -253,6 +424,125 @@ func fillThemeDefaults(t *Theme) {
 	if t.IntermediateText == "" {
 		t.IntermediateText = t.Muted
 	}
+	fillExtendedThemeTokens(t, def)
+}
+
+func fillBaseExtendedTokens(t *Theme) {
+	set := func(dst *string, v string) {
+		if strings.TrimSpace(*dst) == "" {
+			*dst = v
+		}
+	}
+	set(&t.Dim, "38;5;240")
+	set(&t.Border, "38;5;214;1")
+	set(&t.BorderAccent, "38;5;39;1")
+	set(&t.BorderMuted, "38;5;244")
+	set(&t.ThinkingText, "38;5;244")
+	set(&t.SelectedBg, "48;5;238")
+	set(&t.SearchMatch, "38;5;16;48;5;221")
+	set(&t.SearchMatchCurrent, "38;5;16;48;5;214;1")
+	set(&t.ScrollbarTrack, "38;5;244")
+	set(&t.ScrollbarThumb, "38;5;214")
+	set(&t.CustomMessageText, "38;5;221")
+	set(&t.CustomMessageBg, "48;5;236")
+	set(&t.ToolPendingBg, "48;5;236")
+	set(&t.ToolSuccessBg, "48;5;22")
+	set(&t.ToolErrorBg, "48;5;52")
+	set(&t.ToolTitle, "38;5;39;1")
+	set(&t.ToolOutput, "38;5;252")
+	set(&t.MDHeading, "38;5;39;1")
+	set(&t.MDBold, "1")
+	set(&t.MDItalic, "3")
+	set(&t.MDStrike, "9")
+	set(&t.MDCode, "38;5;221")
+	set(&t.MDCodeBlock, "38;5;252")
+	set(&t.MDLink, "38;5;45")
+	set(&t.MDQuote, "38;5;244")
+	set(&t.MDList, "38;5;244")
+	set(&t.MDTableBorder, "38;5;244")
+	set(&t.MDHr, "38;5;244")
+	set(&t.ToolDiffAdded, "38;5;78")
+	set(&t.ToolDiffRemoved, "38;5;203")
+	set(&t.ToolDiffContext, "38;5;244")
+	set(&t.SyntaxKeyword, "38;5;141")
+	set(&t.SyntaxString, "38;5;114")
+	set(&t.SyntaxComment, "38;5;244")
+	set(&t.SyntaxNumber, "38;5;179")
+	set(&t.SyntaxFunction, "38;5;45")
+	set(&t.SyntaxVariable, "38;5;252")
+	set(&t.SyntaxOperator, "38;5;214")
+	set(&t.SyntaxType, "38;5;39;1")
+	set(&t.SyntaxPunctuation, "38;5;244")
+	set(&t.ThinkingOff, "38;5;244")
+	set(&t.ThinkingMinimal, "38;5;244")
+	set(&t.ThinkingLow, "38;5;39;1")
+	set(&t.ThinkingMedium, "38;5;45;1")
+	set(&t.ThinkingHigh, "38;5;214")
+	set(&t.ThinkingXHigh, "38;5;221")
+	set(&t.ThinkingMax, "38;5;203;1")
+	set(&t.BashMode, "38;5;221")
+}
+
+func fillExtendedThemeTokens(t *Theme, def Theme) {
+	fallback := func(dst *string, vals ...string) {
+		if strings.TrimSpace(*dst) != "" {
+			return
+		}
+		for _, v := range vals {
+			if strings.TrimSpace(v) != "" {
+				*dst = v
+				return
+			}
+		}
+	}
+	fallback(&t.Dim, t.Muted, def.Dim)
+	fallback(&t.Border, t.Rule, def.Border)
+	fallback(&t.BorderAccent, t.Accent, def.BorderAccent)
+	fallback(&t.BorderMuted, t.Muted, def.BorderMuted)
+	fallback(&t.ThinkingText, t.Muted, def.ThinkingText)
+	fallback(&t.SelectedBg, t.UserMessageBg, def.SelectedBg)
+	fallback(&t.SearchMatch, def.SearchMatch)
+	fallback(&t.SearchMatchCurrent, def.SearchMatchCurrent)
+	fallback(&t.ScrollbarTrack, t.Muted, def.ScrollbarTrack)
+	fallback(&t.ScrollbarThumb, t.Accent, def.ScrollbarThumb)
+	fallback(&t.CustomMessageText, t.Warning, def.CustomMessageText)
+	fallback(&t.CustomMessageBg, t.UserMessageBg, def.CustomMessageBg)
+	fallback(&t.ToolPendingBg, def.ToolPendingBg)
+	fallback(&t.ToolSuccessBg, def.ToolSuccessBg)
+	fallback(&t.ToolErrorBg, def.ToolErrorBg)
+	fallback(&t.ToolTitle, t.Accent, def.ToolTitle)
+	fallback(&t.ToolOutput, t.Text, def.ToolOutput)
+	fallback(&t.MDHeading, t.Header, def.MDHeading)
+	fallback(&t.MDBold, "1", def.MDBold)
+	fallback(&t.MDItalic, "3", def.MDItalic)
+	fallback(&t.MDStrike, "9", def.MDStrike)
+	fallback(&t.MDCode, t.Warning, def.MDCode)
+	fallback(&t.MDCodeBlock, t.Text, def.MDCodeBlock)
+	fallback(&t.MDLink, t.Prompt, def.MDLink)
+	fallback(&t.MDQuote, t.Muted, def.MDQuote)
+	fallback(&t.MDList, t.Muted, def.MDList)
+	fallback(&t.MDTableBorder, t.Muted, def.MDTableBorder)
+	fallback(&t.MDHr, t.Muted, def.MDHr)
+	fallback(&t.ToolDiffAdded, t.Success, def.ToolDiffAdded)
+	fallback(&t.ToolDiffRemoved, t.Error, def.ToolDiffRemoved)
+	fallback(&t.ToolDiffContext, t.Muted, def.ToolDiffContext)
+	fallback(&t.SyntaxKeyword, def.SyntaxKeyword)
+	fallback(&t.SyntaxString, def.SyntaxString)
+	fallback(&t.SyntaxComment, t.Muted, def.SyntaxComment)
+	fallback(&t.SyntaxNumber, def.SyntaxNumber)
+	fallback(&t.SyntaxFunction, t.Prompt, def.SyntaxFunction)
+	fallback(&t.SyntaxVariable, t.Text, def.SyntaxVariable)
+	fallback(&t.SyntaxOperator, t.Accent, def.SyntaxOperator)
+	fallback(&t.SyntaxType, t.Header, def.SyntaxType)
+	fallback(&t.SyntaxPunctuation, t.Muted, def.SyntaxPunctuation)
+	fallback(&t.ThinkingOff, t.Muted, def.ThinkingOff)
+	fallback(&t.ThinkingMinimal, t.Muted, def.ThinkingMinimal)
+	fallback(&t.ThinkingLow, t.Header, def.ThinkingLow)
+	fallback(&t.ThinkingMedium, t.Prompt, def.ThinkingMedium)
+	fallback(&t.ThinkingHigh, t.Accent, def.ThinkingHigh)
+	fallback(&t.ThinkingXHigh, t.Warning, def.ThinkingXHigh)
+	fallback(&t.ThinkingMax, t.Error, def.ThinkingMax)
+	fallback(&t.BashMode, t.Warning, def.BashMode)
 }
 
 // sgrBgFromColor converts a theme background value (256-color number, #rrggbb,
