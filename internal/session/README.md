@@ -24,6 +24,7 @@ can share it.
   - [func (*FileStore) Delete](#FileStore.Delete)
   - [func (*FileStore) Export](#FileStore.Export)
   - [func (*FileStore) Fork](#FileStore.Fork)
+  - [func (*FileStore) ForkPrefix](#FileStore.ForkPrefix)
   - [func (*FileStore) Import](#FileStore.Import)
   - [func (*FileStore) Latest](#FileStore.Latest)
   - [func (*FileStore) List](#FileStore.List)
@@ -94,7 +95,7 @@ func (s *FileStore) Delete(_ context.Context, id string) error
 ```
 
 <a name="FileStore.Export"></a>
-### func (*FileStore) [Export](<store.go#L249-L267>)
+### func (*FileStore) [Export](<store.go#L260-L278>)
 
 Export writes a session as JSONL to w (payload is exactly the session file format).
 
@@ -103,16 +104,27 @@ func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error
 ```
 
 <a name="FileStore.Fork"></a>
-### func (*FileStore) [Fork](<store.go#L227-L246>)
+### func (*FileStore) [Fork](<store.go#L228-L230>)
 
 Fork creates a copy of a session with a new ID and the given optional name.
+Fork copies a session into a new ID with all messages.
 
 ```go
 func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error)
 ```
 
+<a name="FileStore.ForkPrefix"></a>
+### func (*FileStore) [ForkPrefix](<store.go#L234-L257>)
+
+ForkPrefix copies a session into a new ID keeping only the first keep
+messages (keep <= 0 keeps the full history).
+
+```go
+func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (*Session, error)
+```
+
 <a name="FileStore.Import"></a>
-### func (*FileStore) [Import](<store.go#L271-L286>)
+### func (*FileStore) [Import](<store.go#L282-L297>)
 
 Import reads a JSONL session from path and stores it, preserving its ID/cwd.
 When the ID already exists, a new ID is assigned unless overwrite is true.

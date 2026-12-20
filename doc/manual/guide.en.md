@@ -171,7 +171,9 @@ Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
 `/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down), TAB completion of commands/arguments/`@` paths
-and Ctrl+C cancellation.
+and Ctrl+C cancellation. `/tree [filter]` opens the session history picker
+(`default|all|user|assistant|noTools|tools`); selecting a message forks the
+session from that prefix, and `/fork <index>` forks explicitly.
 
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,

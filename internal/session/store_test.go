@@ -72,6 +72,38 @@ func TestFileStore_SaveLoadImageMessage(t *testing.T) {
 	}
 }
 
+func TestFileStore_ForkPrefix(t *testing.T) {
+	store := NewFileStore(t.TempDir())
+	ctx := context.Background()
+	sess := &Session{
+		Header: Header{Cwd: "/a", Model: "m1"},
+		Messages: []llm.Message{
+			{Role: "user", Content: "one"},
+			{Role: "assistant", Content: "two"},
+			{Role: "user", Content: "three"},
+			{Role: "assistant", Content: "four"},
+		},
+	}
+	if err := store.Save(ctx, sess); err != nil {
+		t.Fatal(err)
+	}
+	fork, err := store.ForkPrefix(ctx, sess.Header.ID, "prefix fork", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fork.Header.ID == sess.Header.ID || fork.Header.Name != "prefix fork" || len(fork.Messages) != 2 {
+		t.Errorf("fork = %+v", fork)
+	}
+	loaded, err := store.Load(ctx, fork.Header.ID)
+	if err != nil || len(loaded.Messages) != 2 {
+		t.Errorf("loaded fork = %+v err=%v", loaded, err)
+	}
+	full, err := store.ForkPrefix(ctx, sess.Header.ID, "", 0)
+	if err != nil || len(full.Messages) != 4 {
+		t.Errorf("full fork = %+v err=%v", full, err)
+	}
+}
+
 func TestFileStore_EmptyDir(t *testing.T) {
 	store := NewFileStore(t.TempDir())
 	infos, err := store.List(context.Background())

@@ -88,6 +88,7 @@ type session struct {
 	followUps             []string
 	picker                string
 	pickerItems           []string
+	pickerTree            []int
 	pickerIdx             int
 	wizard                bool
 	wizardStep            int

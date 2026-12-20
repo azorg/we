@@ -488,3 +488,10 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `last-model`, `redaction.*`), `/settings` пункты 14–22, live
   `redact.Engine.SetOptions`, очистка omitempty-ключей в `Save`.
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: интерактивный `/tree` и форк от префикса
+
+- `REQ-SES-002`/`D-38` (срез): `FileStore.ForkPrefix`, `/tree [filter]`
+  picker с форком от выбранного сообщения, `/fork [message-index]`,
+  `/clone`; тесты store/tree/registry; guide RU/EN, TRACE, план 0056.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).

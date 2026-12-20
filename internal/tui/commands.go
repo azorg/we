@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/llm"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
 	"github.com/azorg/we/pkg/trust"
@@ -310,7 +311,22 @@ func (s *session) handleImport(args []string) string {
 	return "session imported: " + sess.Header.ID + " (messages: " + fmt.Sprintf("%d", len(s.history)) + ")"
 }
 
-func (s *session) handleFork(kind string) string {
+func (s *session) handleFork(kind string, args []string) string {
+	keep := 0
+	if kind == "fork" && len(args) > 0 {
+		idx := 0
+		if _, err := fmt.Sscanf(strings.TrimSpace(args[0]), "%d", &idx); err != nil {
+			return "usage: /fork [message-index]"
+		}
+		if idx < 1 || idx > len(s.history) {
+			return fmt.Sprintf("fork: message index out of range (1..%d)", len(s.history))
+		}
+		keep = idx
+	}
+	return s.forkSessionPrefix(kind, keep)
+}
+
+func (s *session) forkSessionPrefix(kind string, keep int) string {
 	if s.store == nil {
 		return "error: session store not configured"
 	}
@@ -325,13 +341,17 @@ func (s *session) handleFork(kind string) string {
 	if s.sess != nil && s.sess.Header.Name != "" {
 		name = s.sess.Header.Name + " fork"
 	}
-	fork, err := s.store.Fork(context.Background(), cur.Header.ID, name)
+	fork, err := s.store.ForkPrefix(context.Background(), cur.Header.ID, name, keep)
 	if err != nil {
 		return "error: " + err.Error()
 	}
 	s.sess = fork
 	s.history = fork.Messages
-	return strings.TrimPrefix(kind, "/") + "ed session: " + fork.Header.ID
+	action := "forked"
+	if kind == "clone" {
+		action = "cloned"
+	}
+	return action + " session: " + fork.Header.ID
 }
 
 func (s *session) handleResume(args []string) string {
@@ -376,6 +396,89 @@ func (s *session) handleCopy() string {
 	return "copy: OSC 52 clipboard is available in TUI raw mode; use /export in line mode"
 }
 
+func messageTreePreview(m llm.Message) string {
+	preview := ""
+	switch c := m.Content.(type) {
+	case string:
+		preview = c
+	case []llm.ContentBlock:
+		var parts []string
+		for _, b := range c {
+			switch b.Type {
+			case "text":
+				if b.Text != "" {
+					parts = append(parts, b.Text)
+				}
+			case "thinking":
+				if b.Thinking != "" {
+					parts = append(parts, "thinking: "+b.Thinking)
+				}
+			case "tool_use":
+				parts = append(parts, "tool:"+b.Name)
+			case "tool_result":
+				if b.Content != "" {
+					parts = append(parts, "result: "+b.Content)
+				}
+			case "image":
+				parts = append(parts, "[image "+b.MediaType+"]")
+			}
+		}
+		preview = strings.Join(parts, " ")
+	default:
+		if len(fmt.Sprint(c)) > 0 {
+			preview = fmt.Sprint(c)
+		}
+	}
+	preview = strings.Join(strings.Fields(preview), " ")
+	if len([]rune(preview)) > 60 {
+		preview = string([]rune(preview)[:60]) + "…"
+	}
+	return preview
+}
+
+func messageHasToolBlock(m llm.Message) bool {
+	blocks, ok := m.Content.([]llm.ContentBlock)
+	if !ok {
+		return false
+	}
+	for _, b := range blocks {
+		if b.Type == "tool_use" || b.Type == "tool_result" {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *session) treeEntries(filter string) ([]int, []string, error) {
+	f := strings.ToLower(strings.TrimSpace(filter))
+	switch f {
+	case "", "default", "all", "user", "useronly", "assistant", "notools", "tools":
+	default:
+		return nil, nil, fmt.Errorf("unknown tree filter %q (default|all|user|assistant|noTools|tools)", filter)
+	}
+	var indices []int
+	var entries []string
+	for i, m := range s.history {
+		include := true
+		switch f {
+		case "user", "useronly":
+			include = m.Role == "user" && !messageHasToolBlock(m)
+		case "assistant":
+			include = m.Role == "assistant"
+		case "notools":
+			include = !messageHasToolBlock(m)
+		case "tools":
+			include = messageHasToolBlock(m)
+		}
+		if !include {
+			continue
+		}
+		indices = append(indices, i+1)
+		entries = append(entries, fmt.Sprintf("%d %-9s %s", i+1, m.Role, messageTreePreview(m)))
+	}
+	return indices, entries, nil
+}
+
 func (s *session) treeText() string {
 	if len(s.history) == 0 {
 		return "tree: empty session"
@@ -383,22 +486,35 @@ func (s *session) treeText() string {
 	var lines []string
 	lines = append(lines, "session tree (linear):")
 	for i, m := range s.history {
-		preview := ""
-		switch c := m.Content.(type) {
-		case string:
-			preview = c
-		default:
-			if len(fmt.Sprint(c)) > 0 {
-				preview = fmt.Sprint(c)
-			}
-		}
-		preview = strings.ReplaceAll(preview, "\n", " ")
-		if len([]rune(preview)) > 60 {
-			preview = string([]rune(preview)[:60]) + "…"
-		}
-		lines = append(lines, fmt.Sprintf("  %2d %-9s %s", i+1, m.Role, preview))
+		lines = append(lines, fmt.Sprintf("  %2d %-9s %s", i+1, m.Role, messageTreePreview(m)))
 	}
 	lines = append(lines, "we "+version.BuildInfo())
+	return strings.Join(lines, "\n")
+}
+
+func (s *session) openTreePicker(filter string) string {
+	if len(s.history) == 0 {
+		return "tree: empty session"
+	}
+	indices, entries, err := s.treeEntries(filter)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if len(entries) == 0 {
+		return "tree: no matching messages"
+	}
+	s.picker = "tree"
+	s.pickerItems = entries
+	s.pickerTree = indices
+	s.pickerIdx = 0
+	if s.rawMode {
+		return ""
+	}
+	var lines []string
+	lines = append(lines, s.pickerPrompt())
+	for i, item := range entries {
+		lines = append(lines, fmt.Sprintf("  %d) %s", i+1, item))
+	}
 	return strings.Join(lines, "\n")
 }
 

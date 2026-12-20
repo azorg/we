@@ -109,9 +109,14 @@ func TestCommandRegistryCompleteAndSingleSource(t *testing.T) {
 			t.Errorf("%s help reports no arguments", name)
 		}
 	}
-	for _, name := range []string{"/tree", "/fork", "/wizard"} {
+	for _, name := range []string{"/wizard"} {
 		if help := s.commandHelpText(name); !strings.Contains(help, "Arguments: none") {
 			t.Errorf("%s help should document no arguments:\n%s", name, help)
+		}
+	}
+	for _, name := range []string{"/tree", "/fork"} {
+		if help := s.commandHelpText(name); strings.Contains(help, "Arguments: none") {
+			t.Errorf("%s help should document optional arguments:\n%s", name, help)
 		}
 	}
 	helpAll := s.helpText()

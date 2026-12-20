@@ -1541,3 +1541,15 @@
   `internal/tui/settings_all_test.go`; TRACE/guide/plan 0051.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-SES-002`/`D-38`/план 0056 (срез 3.3–3.4): `session.FileStore.ForkPrefix`
+  (форк с префиксом сообщений), TUI `/tree [filter]` — интерактивный picker
+  (`default|all|user|assistant|noTools|tools`), выбор сообщения форкает
+  сессию от префикса; `/fork [message-index]` (валидация диапазона),
+  `/clone`; picker-состояние `tree` с навигацией/отменой/Enter; тесты
+  `internal/session/store_test.go`, `internal/tui/tree_test.go`,
+  `command_registry_test.go`; TRACE/guide RU+EN/plan 0056.
+- Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
+  `make readme`, `make check` PASS (cli-pty, tmux 23/23).

@@ -528,7 +528,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			case "tree":
 				s.say(s.handleCommand("/tree"))
 			case "fork":
-				s.say(s.handleFork("fork"))
+				s.say(s.handleFork("fork", nil))
 			case "none":
 				// Double Escape intentionally does nothing.
 			}
@@ -928,15 +928,21 @@ func (s *session) cycleModel(dir int) string {
 }
 
 func (s *session) pickerLabel() string {
-	if s.picker == "session" {
+	switch s.picker {
+	case "session":
 		return "session> "
+	case "tree":
+		return "tree> "
 	}
 	return "model> "
 }
 
 func (s *session) pickerPrompt() string {
-	if s.picker == "session" {
+	switch s.picker {
+	case "session":
 		return "select session (type number or id, 0 cancel):"
+	case "tree":
+		return "select message to fork from (type number or 0 cancel):"
 	}
 	return "select model (type number or ref, 0 cancel):"
 }
@@ -1008,9 +1014,17 @@ func (s *session) selectPickerIndex(idx int) string {
 	}
 	ref := s.pickerItems[idx]
 	kind := s.picker
+	var keep int
+	if kind == "tree" && idx < len(s.pickerTree) {
+		keep = s.pickerTree[idx]
+	}
 	s.picker = ""
-	if kind == "session" {
+	s.pickerTree = nil
+	switch kind {
+	case "session":
 		return s.loadSessionRef(ref)
+	case "tree":
+		return s.forkSessionPrefix("fork", keep)
 	}
 	s.modelRef = ref
 	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
@@ -1033,6 +1047,7 @@ func (s *session) openSessionPicker() string {
 	}
 	s.picker = "session"
 	s.pickerItems = nil
+	s.pickerTree = nil
 	s.pickerIdx = 0
 	for i, in := range infos {
 		s.pickerItems = append(s.pickerItems, in.ID)
@@ -1065,6 +1080,7 @@ func (s *session) openModelPicker() string {
 	rows := s.filteredModels()
 	s.picker = "model"
 	s.pickerItems = nil
+	s.pickerTree = nil
 	s.pickerIdx = 0
 	for i, m := range rows {
 		s.pickerItems = append(s.pickerItems, m.Ref)
@@ -1099,8 +1115,12 @@ func (s *session) handlePickerInput(line string) string {
 	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
 		kind := s.picker
 		s.picker = ""
-		if kind == "session" {
+		s.pickerTree = nil
+		switch kind {
+		case "session":
 			return "session selection cancelled"
+		case "tree":
+			return "tree selection cancelled"
 		}
 		return "model selection cancelled"
 	}
@@ -1114,6 +1134,11 @@ func (s *session) handlePickerInput(line string) string {
 		s.picker = ""
 		return s.loadSessionRef(line)
 	}
+	if s.picker == "tree" {
+		s.picker = ""
+		s.pickerTree = nil
+		return "error: invalid message selection (use number or 0 cancel)"
+	}
 	out := s.selectModel(line)
 	s.picker = ""
 	return out
@@ -1123,6 +1148,7 @@ func (s *session) handlePickerRawKey(b byte) {
 	switch b {
 	case 27:
 		s.picker = ""
+		s.pickerTree = nil
 	case 13:
 		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
 			s.say(out)

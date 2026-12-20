@@ -123,7 +123,7 @@ REQ-SEC-045	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SEC-046	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SEC-047	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SES-001	PASS	JSONL `~/.we/sessions`, continue/resume/session-id/fork/name/import/export/compact/stats, HTML/JSONL export; секреты маскируются	-
-REQ-SES-002	PARTIAL	локальный compaction + архив истории; нет конфигурации `compaction.*`, LLM-summary/auto-threshold, branch summary; visual `/tree` — `D-38`/план 0056	-
+REQ-SES-002	PARTIAL	локальный compaction + архив истории; `/tree [filter]` интерактивный picker (`default|all|user|assistant|noTools|tools`) с форком от префикса, `/fork <index>` (`FileStore.ForkPrefix`); нет конфигурации `compaction.*`, LLM-summary/auto-threshold, branch summary, меток/времени дерева	-
 REQ-SKILL-001	PASS	`SKILL.md`/frontmatter validation (`ext.ValidateSkill`, `we ext lint`), discovery, `/skill:<name>`, `enable-skill-commands` (`config`/env/`we config set|get|unset`), invalid skills skipped with warning, prompt templates `$ARGUMENTS/$N`, `/reload`, guide RU/EN; tests `TestValidateSkill`, `TestSkillValidationAndEnableSkillCommands`, `Test_Main_SkillLintAndEnableCommandsConfig`	-
 REQ-TERM-001	PARTIAL	`internal/cliui` (stdlib-адаптация идей cnet/pkg/xterm: IsTerminal/MakeRaw/TermSize/ReadByteTimeout/NotifyResize/ReadLine/ReadSecret/History/ReadInteractiveLine с TAB-дополнением, историей и Ctrl+C-cancel), TUI raw/line/regular и CLI `we auth set` используют слой, `make cli-pty-check`; `cterm/pkg/vt` (OPEN) — остаётся	-
 REQ-TERM-002	PASS	CLI-апплеты `internal/cmd`, коды 0/1/2, pass-through, тесты; `we <prompt>` default	-
@@ -154,7 +154,7 @@ REQ-TUI-011	PARTIAL	сырой построчный рендер, resize/alt-scr
 REQ-TUI-012	PARTIAL	мягкий перенос/курсор, undo/redo, история, kill-word, `Ctrl+C` 500мс, double-Esc `tree	-
 REQ-TUI-013	PARTIAL	streaming/Working/очереди steering/follow-up/`Alt+Up`/Esc-abort; нет сворачиваемых tool/thinking-компонентов (`Ctrl+O`/`Ctrl+T`), `Retrying`/`Compacting` индикаторов, `!`/`!!` bash-компонента, полной pending-зоны	-
 REQ-TUI-014	PARTIAL	follow-tail, jump-to-latest, PageUp/Down, `/search`, scrollbar modes; нет `Ctrl+Shift+F` оверлея с живой подсветкой, `half/line` навигации, prompt-границ OSC 133, drag/selection/copy-on-select/OSC 8, regular fallback	-
-REQ-TUI-015	PARTIAL	`/model` picker, `/trust` команда; `/resume`/`/tree`/`/scoped-models`/`/thinking` — упрощены, нет trust-модала при старте и полного `/settings`	-
+REQ-TUI-015	PARTIAL	`/model` picker, `/trust` команда, `/tree [filter]` интерактивный picker с форком от префикса; `/resume`/`/scoped-models`/`/thinking` — упрощены, нет trust-модала при старте и полного `/settings`	-
 REQ-TUI-016	PARTIAL	темы/контраст/truecolor-hex; нет запроса палитры (OSC 10/11/4/DA1), авто-светлой/тёмной (OSC 2031), полной fallback-цепочки 256/16, dim-токенов	-
 REQ-TUI-017	PARTIAL	`pkg/markdown`/`pkg/diff`, sanitize, thinking preview; нет полного набора компонентов (tool/bash/compaction/branch/custom), стабильных незакрытых fences, ссылок/OSC 8, синтаксической подсветки, OSC 133 без утечки, LaTeX/Mermaid fallback	-
 REQ-TUI-018	PLANNED	UI-API расширений и оверлеи (`select/confirm/input/editor/custom`, `setStatus`/`setWidget`/рендереры) не реализованы	-

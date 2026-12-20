@@ -317,15 +317,17 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/fork", Category: "Sessions", Short: "fork current session",
-			Description: "Save the current session and fork it into a new session with copied history.",
-			Usage:       "/fork", Examples: []string{"/fork"},
-			Handler: func(s *session, _ []string) string { return s.handleFork("fork") },
+			Description: "Save the current session and fork it into a new session with copied history; /fork <index> keeps the prefix up to message index.",
+			Usage:       "/fork [message-index]",
+			Args:        []commandArgHint{{Name: "message-index", Description: "1-based message index prefix to keep"}},
+			Examples:    []string{"/fork", "/fork 2"},
+			Handler:     func(s *session, args []string) string { return s.handleFork("fork", args) },
 		},
 		{
 			Name: "/clone", Category: "Sessions", Short: "clone current session",
 			Description: "Alias for /fork: save the current session and fork it into a new session.",
 			Usage:       "/clone", Examples: []string{"/clone"},
-			Handler: func(s *session, _ []string) string { return s.handleFork("clone") },
+			Handler: func(s *session, args []string) string { return s.handleFork("clone", args) },
 		},
 		{
 			Name: "/export", Category: "Sessions", Short: "export session JSONL/HTML",
@@ -359,9 +361,17 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/tree", Category: "Context", Short: "navigate session history",
-			Description: "Show the current session history tree/messages.",
-			Usage:       "/tree", Examples: []string{"/tree"},
-			Handler: func(s *session, _ []string) string { return s.treeText() },
+			Description: "Open the interactive session history picker (or print it in non-interactive mode); selecting a message forks the session from that prefix. Filters: default, all, user, assistant, noTools, tools.",
+			Usage:       "/tree [filter]",
+			Args: []commandArgHint{{Name: "filter", Description: "default|all|user|assistant|noTools|tools", Values: func(s *session, _ []string) []completionItem {
+				var out []completionItem
+				for _, f := range []string{"default", "all", "user", "assistant", "noTools", "tools"} {
+					out = append(out, commandItem(f, "tree filter"))
+				}
+				return out
+			}}},
+			Examples: []string{"/tree", "/tree user"},
+			Handler:  func(s *session, args []string) string { return s.openTreePicker(strings.Join(args, " ")) },
 		},
 		{
 			Name: "/reload", Category: "Context", Short: "reload config and resources",

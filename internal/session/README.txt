@@ -40,6 +40,11 @@ func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error
 
 func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error)
     Fork creates a copy of a session with a new ID and the given optional name.
+    Fork copies a session into a new ID with all messages.
+
+func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (*Session, error)
+    ForkPrefix copies a session into a new ID keeping only the first keep
+    messages (keep <= 0 keeps the full history).
 
 func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*Session, error)
     Import reads a JSONL session from path and stores it, preserving its ID/cwd.

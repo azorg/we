@@ -224,10 +224,21 @@ func (s *FileStore) Rename(ctx context.Context, id, name string) (*Session, erro
 }
 
 // Fork creates a copy of a session with a new ID and the given optional name.
+// Fork copies a session into a new ID with all messages.
 func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error) {
+	return s.ForkPrefix(ctx, id, name, 0)
+}
+
+// ForkPrefix copies a session into a new ID keeping only the first keep
+// messages (keep <= 0 keeps the full history).
+func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (*Session, error) {
 	sess, err := s.Load(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	msgs := append([]llm.Message(nil), sess.Messages...)
+	if keep > 0 && keep < len(msgs) {
+		msgs = msgs[:keep]
 	}
 	fork := &Session{
 		Header: Header{
@@ -237,7 +248,7 @@ func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error)
 			Name:    strings.TrimSpace(name),
 			Version: sessionVersion,
 		},
-		Messages: append([]llm.Message(nil), sess.Messages...),
+		Messages: msgs,
 	}
 	if err := s.Save(ctx, fork); err != nil {
 		return nil, err
