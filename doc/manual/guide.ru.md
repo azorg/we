@@ -23,13 +23,15 @@ CLI — дополнительный интерфейс для сценарие�
 | Задача | TUI | CLI |
 |---|---|---|
 | Справка | `/help`, `/help <команда>` | `we --help`, `we help <команда>` |
-| Модель и мастер | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` (интерактивно на TTY или с `--interactive`) |
-| Тарифы и энергия | `/energy` | `we models energy`, `we models calibrate` |
+| Дерево настроек | `/config` | `we config` (интерактивно на TTY), `we config get/set/unset <ветка:путь>`, `we config show\|validate\|reload` |
+| Модель и мастер | `/model`, `/config models` | `we config models`, `we config models list`, `we config set models:default-model <ref>` |
+| Тарифы и энергия | `/config models energy`, `/config models calibrate` | `we config models energy`, `we config models calibrate` |
 | Постановка задачи | ввод в редакторе TUI | `we run "<промпт>"`, `we -p "<промпт>"` |
-| Права и режим | `/perm`, `/mode`, `/full-access` | `we perm ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
-| Доверие проекту | `/trust` | `we trust ...`, `--approve`/`--no-approve` |
-| Маскирование | `/redaction`, `/preview-request` | `we redaction ...`, `we run --preview-request` |
-| MCP | `/mcp` | `we mcp ...` |
+| Права и режим | `/config permissions`, `/config set config:permission-mode <режим>` | `we config permissions ...`, `we config set config:permission-mode <режим>`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
+| Доверие проекту | `/config trust` | `we config trust ...`, `--approve`/`--no-approve` |
+| Маскирование | `/config config redaction`, `/preview-request` | `we config config redaction ...`, `we run --preview-request` |
+| MCP | `/config mcp` | `we config mcp ...` |
+| Ключи | `/config keys` | `we config keys ...` |
 | Сессии | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
 
 Различия — в представлении и интерактивности: TUI показывает диалоги,
@@ -65,9 +67,10 @@ we --version
    ```
 
    На TTY без аргументов `we` открывает TUI. При пустой конфигурации TUI
-   показывает предупреждение и подсказки; выполните `/wizard` (или
-   `we config wizard ...`), чтобы настроить провайдера и модель. Мастер не
-   запускается автоматически; `/help` доступен сразу.
+   показывает предупреждение и подсказки; выполните `/config models`,
+   чтобы настроить провайдера и модель (интерактивный мастер, ключ
+   вводится скрыто). Мастер не запускается автоматически; `/help` доступен
+   сразу.
 3. Если в проекте есть `.we/`, `AGENTS.md`/`CLAUDE.md` или `agents/`,
    TUI спросит, доверять ли проекту: введите `y` или `n` (см. «Доверие к
    проекту»). Проектные ресурсы не загружаются без доверия.
@@ -78,9 +81,9 @@ we --version
    (только этот ресурс) или `a` (все файлы и подкаталоги `**`).
    `d` запрещает, `Esc` назад, `?` справка. Подробнее — «Подтверждения
    действий в TUI».
-5. Основные команды TUI: `/help` (справка), `/model` (выбор модели),
-   `/mode` (режим прав), `/perm` (правила), `/trust` (доверие),
-   `/config` (настройки).
+5. Основные команды TUI: `/help` (справка), `/model` (активная модель
+   сессии), `/config` (единое дерево настроек: модели, ключи, права,
+   доверие, MCP, credentials).
 6. Для сценария или пакетной работы используйте CLI, например:
 
    ```bash
@@ -91,32 +94,71 @@ we --version
 
 Без конфигурации используются безопасные умолчания: режим прав `chat`,
 маскирование чувствительных данных включено, а провайдер и модель не
-заданы (конфигурация пустая). Выполните `we config wizard` или `/wizard` в
-TUI, чтобы добавить провайдера и модель.
+заданы (конфигурация пустая). Выполните `/config models` в TUI или
+`we config models` в CLI, чтобы добавить провайдера и модель.
 
-Интерактивный CLI повторяет мастера TUI на общем движке: на TTY
-`we config wizard` без флагов (или с `--interactive`) проходит те же шаги,
-что `/wizard` (предзаполнение, `Enter` сохраняет текущее значение, `K/M`,
-скрытый ввод API key, цены/энергия, селектор по умолчанию, probe; на шаге
-`provider` `TAB` циклически подставляет настроенные провайдеры, новое имя
-можно ввести свободно);
-`we config setup` запрашивает область и ведёт мастер области, а
-`we config setup <область> <значение>` и
-`we config setup <область> <параметр> <значение>` применяют значение сразу
-(как `/config`); `we config setup keys --defaults` сбрасывает
-`keybindings.yaml`, `we config setup keys` — мастер горячих клавиш (в CLI
-— символические имена, захват комбинации остаётся в TUI). Вне TTY
-без `--interactive` команды не ждут ввода и возвращают ошибку.
+Все настройки и состояние собраны в одно дерево `config`: корень
+открывается `we config` (на TTY — интерактивный обход; без TTY команда
+печатает usage и не зависает) и `/config` в TUI. Ветки соответствуют
+файлам: `config` (`config.yaml`), `models` (`models.yaml`), `keys`
+(`keybindings.yaml`), `mcp` (`mcp.yaml`), `permissions`
+(`permissions.yaml`), `trust` (`trust.yaml`), `auth` (`auth.yaml`).
+Канонический путь листа — `<ветка>:<путь>` (необязательный ведущий `/`
+допускается), ровно по схеме файла: `config:theme`, `config:ui.lang`,
+`config:permission-mode`, `config:limits.bash-timeout-ms`,
+`config:redaction.disable`, `config:http-proxy`, `models:default-model`,
+`models:providers.<name>.api`, `keys:app.model.select`,
+`mcp:servers.<name>.url`, `permissions:user.rules[].effect`,
+`trust:decisions.<workspace>.decision`, `auth:entries.<provider>.type`.
+В TUI и CLI на каждом уровне `TAB`/`Shift+Tab` циклически перебирают
+варианты с `(i/N)`, `Enter` открывает/применяет, `Esc` возвращает/отменяет
+без записи, ввод фильтрует. Старые команды и алиасы не активны:
+неизвестное имя возвращает ошибку с подсказкой канонического пути без
+выполнения; движок поддерживает явные алиасы для возможного будущего
+включения отдельным решением.
+
+Прямые формы CLI: `we config get|set|unset <ветка:путь>` (для `set` без
+значения на TTY открывается интерактивный ввод с циклическим `TAB`, для
+секретных листьев — скрытый ввод; со значением — прямая запись),
+`we config show [ветка|ветка:путь|файл]`, `we config validate [цель]`,
+`we config reload`. Операции веток: `we config config
+show|validate|reload|redaction ...`; `we config models
+list|add|edit|remove|provider|model|energy|calibrate`; `we config keys
+list|reset|--defaults|<action> <keys|default|disable>`; `we config mcp
+list|add|edit|remove|enable|disable|expose|probe|call|login|logout`;
+`we config permissions list|allow|deny|revoke|reset|read-all|all|mode`;
+`we config trust status|allow|deny|reset|list`; `we config auth
+status|set|login|logout|check|print-api-key|print-bearer-token`. Секреты
+`auth` и `mcp` не показываются в общем `get`/`show`/`list`; явный вывод
+credential — только операции `print-api-key`/`print-bearer-token`.
+
+Интерактивный CLI повторяет мастер TUI на общем движке: на TTY
+`we config models` без аргументов (или с `--interactive`) проходит шаги
+настройки провайдера и модели (предзаполнение, `Enter` сохраняет текущее
+значение, `K/M`, скрытый ввод API key, цены/энергия, селектор по
+умолчанию, probe; на шаге `provider` `TAB` циклически подставляет
+настроенные провайдеры, новое имя можно ввести свободно). На TTY
+`we config keys` без аргументов открывает интерактивный редактор
+привязок. Вне TTY без `--interactive` команды не ждут ввода и возвращают
+ошибку.
 
 Создать конфигурацию:
 
 ```bash
 we config init                    # ~/.we/config.yaml (YAML по умолчанию)
 we config init --format json      # JSON — второй вариант
+we config path                    # путь файла конфигурации
 we --genconf                      # шаблон YAML в stdout
+we config migrate                 # добавить новые ключи, сохранив значения и комментарии
 we config validate
 we config edit                  # открыть $VISUAL/$EDITOR (по умолчанию vi) и проверить
+we config reset                   # удалить файлы конфигурации из каталога агента
 ```
+
+Файловые операции (`init`, `path`, `migrate`, `edit`, `reset`) остаются в
+CLI как обслуживание файлов; операции над опциями и ветками доступны в
+CLI и TUI. Глобальные флаги (`--agent-dir`, `--tui-mode`, `--offline`,
+`--verbose`, `--log-level`, `--resume`) работают до команды.
 
 Все конфигурационные файлы `we` по умолчанию YAML; JSON поддерживается как
 второй вариант (`config.json`, `auth.json`, `permissions.json`). Существующий
@@ -128,57 +170,88 @@ JSON читается и сохраняет формат при обновлен
 ### Провайдеры и модели
 
 ```bash
-we config provider add local --api ollama --base-url http://localhost:11434
-we config model add local llama3.1 --name "Llama 3.1" --tools
-we config model default local/llama3.1
-we config model default last       # последняя выбранная модель (хранится как last-model)
-we config model default default    # явная ссылка по умолчанию (без встроенной модели)
-we config model default auto       # первая настроенная модель в детерминированном порядке
-we models
-we models --json
-we --list-models local   # быстрый поиск модели (как we models)
+we config models provider add local --api ollama --base-url http://localhost:11434
+we config models model add local llama3.1 --name "Llama 3.1" --tools
+we config models model default local/llama3.1
+we config set models:default-model last       # последняя выбранная модель (last-model)
+we config set models:default-model default    # явная ссылка по умолчанию (без встроенной модели)
+we config set models:default-model auto       # первая настроенная модель в детерминированном порядке
+we config models list
+we config models list --json
+we --list-models local   # быстрый поиск модели (как we config models list)
 
-# Мастер (credential читается из stdin, без эха и без записи в файл конфигурации)
-we auth check --json        # проверить наличие ключей провайдеров
-- В 0.0.1 `we auth` управляет API-ключами в `auth.yaml` (0600); `we auth login` сохраняет API-ключ, `print-bearer-token` печатает эффективный ключ. На TTY `we auth set/login` запрашивает ключ скрыто (без эха, `internal/cliui.ReadSecret`); для пайпа используйте `--api-key-stdin`. OAuth-потоки LLM-провайдеров и refresh отложены после 0.0.1 (`D-51`); MCP OAuth остаётся по `D-35`.
-we auth print-api-key --provider anthropic   # явный вывод, без логов
-echo "$OPENAI_API_KEY" | we config wizard \
+# Мастер и credentials (секрет читается скрыто или из stdin, без эха и без записи в файл конфигурации)
+we config auth status --json       # статус ключей провайдеров
+we config auth check --json        # проверить наличие ключей провайдеров
+echo "$OPENAI_API_KEY" | we config auth set --provider openai --api-key-stdin
+we config auth print-api-key --provider anthropic   # явный вывод, без логов
+echo "$OPENAI_API_KEY" | we config models add \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
-we config wizard ... --probe   # опциональная проверка доступности после сохранения (TUI-мастер тоже проверяет)
+we config models add ... --probe   # опциональная проверка доступности после сохранения (TUI-мастер тоже проверяет)
 ```
+
+В 0.0.1 ветка `auth` управляет API-ключами в `auth.yaml` (0600);
+`we config auth set`/`login` сохраняет API-ключ, `print-bearer-token`
+печатает эффективный ключ, `print-api-key` — API-ключ. На TTY `set`/`login`
+запрашивает ключ скрыто (без эха, `internal/cliui.ReadSecret`); для пайпа
+используйте `--api-key-stdin`; `status`/`check` и общий `show`/`list`
+секреты не показывают. В TUI секреты вводятся скрыто через `/config auth`.
+OAuth-потоки LLM-провайдеров и refresh отложены после 0.0.1 (`D-51`); MCP
+OAuth остаётся по `D-35`.
 
 Ссылка на модель: `provider/model[:thinking]`. Секреты хранятся в
 `~/.we/auth.yaml` (0600) или переменных окружения провайдеров
 (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`
 или собственной `api-key-env`).
 
+### HTTP и SOCKS5 прокси
+
+Прокси можно задать глобально (`http-proxy` в `config.yaml`), для
+провайдера (`providers.<name>.proxy`) или для модели
+(`providers.<name>.models.<id>.proxy`); приоритет: модель > провайдер >
+глобальный, пустое значение наследует следующий уровень. Форматы:
+`http://user:password@host:port` (порт по умолчанию 3128) и
+`socks5://user:password@host:port` (порт по умолчанию 1080); анонимный
+прокси — без `user:password@`. Если прокси не задан, действуют
+`HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`. В TUI `/config models` и `/config`
+показывают форматы и порты по умолчанию, пароль не эхоится.
+
+```bash
+we config set config:http-proxy http://user:password@proxy.example:3128
+we config models provider edit cloud --proxy socks5://user:password@proxy.example:1080
+we config models model edit cloud gpt-4o-mini --proxy http://127.0.0.1:3128
+we config models add --provider cloud --model gpt-4o-mini --proxy socks5://127.0.0.1:1080
+```
+
 ### Тарифы и энергия моделей
 
 Цены облачных моделей и параметры энергии локальных моделей задаются в
-`models.yaml` (и дублируются в `we models --json`): `input-cost`,
+`models.yaml` (и дублируются в `we config models list --json`): `input-cost`,
 `output-cost`, `cache-read-cost`, `cache-write-cost` — цена за 1M токенов;
 `currency` — код валюты (по умолчанию USD); `power-watts` — мощность
 GPU/CPU или измеренная мощность; `energy-price-kwh` — цена электроэнергии
 за кВт·ч; `energy-j-per-token` — калиброванное потребление в Дж/токен.
-Поля можно задать флагами `we config model add|edit` или опциональным
-шагом мастера `/wizard`, а также командами `we models energy` и `/energy`.
-Мастер `/wizard` также спрашивает необязательные `context-window`
+Поля можно задать флагами `we config models model add|edit` (или
+`we config models add|edit`), интерактивным мастером `/config models` и
+командами `we config models energy` и `/config models energy`.
+Мастер `/config models` также спрашивает необязательные `context-window`
 (токены контекста), `max-tokens` (максимум выхода), `thinking` и `tools`
 (булевы способности); размеры принимают суффиксы `K`/`M` без учёта
-регистра (например `130K`, `1M`, `1.5M`) в мастере и в флагах
-`we config model add|edit`/`we config wizard`. Для новой модели
+регистра (например `130K`, `1M`, `1.5M`) в мастере и во флагах
+`we config models model add|edit`/`we config models add|edit`. Для новой модели
 `context-window`/`max-tokens` показывают значения по умолчанию
 `131072`/`32768` в скобках — `Enter` принимает их, а `0`/`none`/`-`
 оставляет поле незаданным; `thinking`/`tools` по умолчанию `false`,
 `Enter` принимает значение, явный `true`/`false` задаёт/снимает
 способность. Для существующей модели поля предзаполнены текущими
 значениями (`Enter` сохраняет). Подсказки цен явно означают цену за 1M
-токенов (не окно контекста). Повторный `/wizard` редактирует текущую модель: поля
+токенов (не окно контекста). Повторный `/config models` (или
+`/config models edit`) редактирует текущую модель: поля
 предзаполнены текущими значениями, `Enter` сохраняет старое значение,
 новый ввод обновляет только это поле, пустой API key сохраняет
 существующий credential, а селектор `last`/`default`/`auto` при `Enter`
 не заменяется явной ссылкой.
-Калибровка `we models calibrate` выполняет детерминированный
+Калибровка `we config models calibrate` выполняет детерминированный
 needle-benchmark, проверяет ответ, считает медиану
 `power-watts × duration / total_tokens` и сохраняет её в `models.yaml`.
 Если задан `energy-j-per-token`, энергия считается по токенам и имеет
@@ -187,10 +260,10 @@ needle-benchmark, проверяет ответ, считает медиану
 включает сеть, поэтому она предназначена для локальных моделей.
 
 ```bash
-we config model add cloud m1 --input-cost 0.30 --output-cost 1.20 --currency USD
-we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15 --currency USD
-we models energy backpc-q4/qwen4-35b-a3b --energy-j-per-token 4.2
-we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
+we config models model add cloud m1 --input-cost 0.30 --output-cost 1.20 --currency USD
+we config models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15 --currency USD
+we config models energy backpc-q4/qwen4-35b-a3b --energy-j-per-token 4.2
+we config models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
 ```
 
 | Поле | Назначение |
@@ -204,7 +277,7 @@ we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
 ### Лимиты ресурсов
 
 Настраиваемые лимиты задаются секцией `limits` в `config.yaml` и меняются
-через `we config get/set/unset limits.<ключ>`:
+через `we config get/set/unset config:limits.<ключ>`:
 
 ```yaml
 limits:
@@ -237,7 +310,7 @@ we run --tools read,grep "вопрос"  # allowlist; -bash / --exclude-tools; -
 we run --no-context-files "вопрос"  # не читать AGENTS.md/CLAUDE.md проекта
 we run --mode json "дай JSONL-события"  # машиночитаемый вывод (stdout — только JSONL)
 # RPC: JSONL-команды initialize/prompt/abort/shutdown на stdin, ответы/события на stdout
-# В TUI ответы Anthropic/OpenAI приходят потоково (thinking/text видны по мере поступления; /mode json — message_update)
+# В TUI ответы Anthropic/OpenAI приходят потоково (thinking/text видны по мере поступления; при --mode json — message_update)
 ```
 
 По умолчанию действует режим `chat`: ни один инструмент (чтение/запись/
@@ -265,21 +338,23 @@ CLI; настройки и правила можно смотреть и мен�
 | `all` | то же, что `full-access` | краткая директива-алиас `full-access` |
 | `read-all` | то же, что `ask`: все операции чтения (`read`, `grep`, `find`, `ls`) без подтверждения, запись/команды требуют подтверждения | краткая директива-алиас `ask` |
 
-Режим задается так:
+Режим задаётся так:
 
-- в TUI: `/mode <режим>` меняет режим текущей сессии, `/perm mode
-  <режим>` сохраняет его в файл конфигурации, `/full-access` включает
-  `full-access` на сессию; `/config mode <режим>` также меняет режим;
-- в CLI: `we perm mode <режим>` сохраняет `permission-mode`,
-  `we run --permission-mode <режим>` и `we tui --permission-mode <режим>`
-  задают режим запуска; `--full-access`, `--yolo` и `--auto` равны
-  `full-access` для запуска (с предупреждением);
+- в TUI: `/config set config:permission-mode <режим>` сохраняет и сразу
+  применяет режим (та же настройка доступна в ветке `/config config`);
+- в CLI: `we config permissions mode <режим>` и
+  `we config set config:permission-mode <режим>` сохраняют
+  `permission-mode`, `we run --permission-mode <режим>` и
+  `we tui --permission-mode <режим>` задают режим запуска;
+  `--full-access`, `--yolo` и `--auto` равны `full-access` для запуска
+  (с предупреждением);
 - алиасы-директивы: `read-all` равен `ask`, `all` равен `full-access`;
-  они принимаются в `/mode`, `we perm mode`, `--permission-mode`,
-  `WE_PERMISSION_MODE` и `permission-mode` файла конфигурации (в
-  конфигурации нормализуются к `ask`/`full-access`);
+  они принимаются в `--permission-mode`, `we config permissions mode`,
+  `we config set config:permission-mode`, `WE_PERMISSION_MODE` и
+  `permission-mode` файла конфигурации (в конфигурации нормализуются к
+  `ask`/`full-access`);
 - переменная `WE_PERMISSION_MODE` переопределяет режим для запуска;
-- `we config get/set/unset permission-mode` работает с теми же
+- `we config get/set/unset config:permission-mode` работает с теми же
   значениями и алиасами.
 
 ### Подтверждения действий в TUI
@@ -321,8 +396,8 @@ CLI; настройки и правила можно смотреть и мен�
 - Guard hard-deny и managed policy продолжают действовать; проектный
   `.we/permissions.yaml` может только сужать права.
 
-`/perm` без аргументов открывает то же меню для управления правилами
-(`l`=список, `x`=отзыв, `0`=сброс, `m`=режим); ответ Approval показывает
+`/config permissions` открывает ветку правил в дереве `/config`
+(`list|allow|deny|revoke|reset|read-all|all`); ответ Approval показывает
 выбранную схему и применяет её через тот же сервис, поэтому следующий
 подходящий вызов не спрашивает снова.
 
@@ -345,8 +420,9 @@ CLI; настройки и правила можно смотреть и мен�
 - `user` — для всех проектов пользователя (там же).
 
 Короткие директивы для типовой работы:
-`we perm read-all` и `we perm all` (те же имена работают
-как аргумент `allow`/`deny`/`revoke` и в TUI `/perm read-all`/`all`).
+`we config permissions read-all` и `we config permissions all` (те же имена
+работают как аргумент `allow`/`deny`/`revoke` и в TUI
+`/config permissions read-all`/`all`).
 `read-all` раскрывается в `allow`-правила для `read`, `grep`, `find`, `ls`
 с ресурсом `**` (все файлы и подкаталоги workspace); `all` — для всех
 встроенных инструментов (`read`, `write`, `edit`, `bash`, `grep`, `find`,
@@ -364,30 +440,33 @@ Managed policy имеет высший приоритет и перекрыва�
 
 В TUI:
 
-- `/perm` или `/perm list` — показать workspace, режим и
-  правила с источником;
-- `/perm allow read README.md` и `/perm deny bash "rm -rf *"`
-  — добавить правило (по умолчанию область `project`);
-- `/perm read-all` и `/perm all` — выдать директиву (все
-  чтения или все встроенные инструменты на файлы и подкаталоги `**`);
-- `/perm revoke <id|tool> [resource]` и `/perm reset [scope]`
-  — отозвать или сбросить (область `--scope session|project|user`);
-- `/perm mode <режим>` — сохранить режим; `/mode` меняет режим
-  текущей сессии; `/full-access` — полный доступ на сессию.
+- `/config permissions list` (или ветка `/config permissions`) — показать
+  workspace, режим и правила с источником;
+- `/config permissions allow read README.md` и
+  `/config permissions deny bash "rm -rf *"` — добавить правило (по
+  умолчанию область `project`);
+- `/config permissions read-all` и `/config permissions all` — выдать
+  директиву (все чтения или все встроенные инструменты на файлы и
+  подкаталоги `**`);
+- `/config permissions revoke <id|tool> [resource]` и
+  `/config permissions reset [scope]` — отозвать или сбросить (область
+  `--scope session|project|user`);
+- `/config set config:permission-mode <режим>` — сохранить и применить
+  режим (в том числе `full-access`; с предупреждением).
 
-В CLI те же операции выполняет `we perm`:
+В CLI те же операции выполняет ветка `we config permissions`:
 
 ```bash
-we perm list                 # активные правила и источник
-we perm allow read README.md
-we perm allow bash "git status *" --scope project
-we perm deny bash "rm -rf *"
-we perm revoke bash "git status *"
-we perm reset --scope project
-we perm mode full-access     # или chat|ask|read-all|accept-edits|full-access|all
-we perm read-all             # read/grep/find/ls на все файлы и подкаталоги
-we perm all --scope session  # все встроенные инструменты на файлы и подкаталоги
-we perm revoke read-all
+we config permissions list                 # активные правила и источник
+we config permissions allow read README.md
+we config permissions allow bash "git status *" --scope project
+we config permissions deny bash "rm -rf *"
+we config permissions revoke bash "git status *"
+we config permissions reset --scope project
+we config permissions mode full-access     # или chat|ask|read-all|accept-edits|full-access|all
+we config permissions read-all             # read/grep/find/ls на все файлы и подкаталоги
+we config permissions all --scope session  # все встроенные инструменты на файлы и подкаталоги
+we config permissions revoke read-all
 ```
 
 ### Границы workspace и защитные механизмы
@@ -425,14 +504,15 @@ Shell-команды выполняются в санитизированном 
 
 - В TUI при старте в проекте с такими файлами появляется запрос доверия:
   `y` — доверять, `n` — запретить; позже доступно
-  `/trust [status|allow|deny|reset]`.
-- В CLI: `we trust status|allow|deny|reset|list` (решение хранится в
+  `/config trust status|allow|deny|reset|list` (ветка `/config trust`).
+- В CLI: `we config trust status|allow|deny|reset|list` (решение хранится в
   `~/.we/trust.yaml`/`trust.json`); разовые флаги запуска — `--approve`
   (`-a`) доверять и `--no-approve` (`-na`) не доверять без записи в
   хранилище.
 - Настройка `default-project-trust: ask|trusted|denied` (по умолчанию
   `ask`) задает поведение при отсутствии сохраненного решения;
-  `/config project-trust <значение>` или `we config set default-project-trust <значение>`.
+  `/config set config:default-project-trust <значение>` или
+  `we config set config:default-project-trust <значение>`.
 
 ### Управляемая политика (managed policy)
 
@@ -456,9 +536,9 @@ tool-call-before:
   timeout-seconds: 5
 ```
 
-`we perm list` и `/perm` показывают правила `managed`;
-попытка поднять режим выше cap отклоняется в CLI и TUI. Ошибка чтения
-или неверный файл политики — fail-closed.
+`we config permissions list` и ветка `/config permissions` показывают
+правила `managed`; попытка поднять режим выше cap отклоняется в CLI и
+TUI. Ошибка чтения или неверный файл политики — fail-closed.
 
 ### Сеть, песочница и расширения
 
@@ -537,15 +617,15 @@ tool-call-before:
 (формат-сохраняющая подмена).
 
 ```bash
-we redaction status
-we redaction preview "mail alice@example.com path /home/alice/project"
-we redaction preview "use #hide[my-login] and \#hide[literal]"
-we redaction markers prefix "#["   # с предупреждением о Rust
-we redaction markers close "]"
-we redaction markers escape "\"
-we redaction style surrogate
-we redaction off    # если мешает (с предупреждением)
-we redaction on
+we config config redaction status
+we config config redaction preview "mail alice@example.com path /home/alice/project"
+we config config redaction preview "use #hide[my-login] and \#hide[literal]"
+we config set config:redaction.markers.prefix "#["   # с предупреждением о Rust
+we config set config:redaction.markers.close "]"
+we config set config:redaction.markers.escape "\"
+we config set config:redaction.style surrogate
+we config set config:redaction.disable true    # если мешает (с предупреждением)
+we config set config:redaction.disable false
 we run --preview-request "проверь @README.md"   # маскированный запрос без отправки
 ```
 
@@ -566,10 +646,13 @@ redaction:
     escape: "\\"
 ```
 
-В TUI: `/redaction [status|preview TEXT|on|off|markers ...|style ...]`,
-`/preview-request`. Те же ключи доступны через
-`we config get/set/unset redaction.markers.*` и `redaction.style`;
-проектные настройки redaction только сужают пользовательские.
+В TUI: `/config config redaction status|preview TEXT`,
+`/config get config:redaction.disable` (или `/config set
+config:redaction.disable true|false`; все листья `config:redaction.*`
+доступны в дереве `/config config`), `/preview-request`. Те же ключи
+доступны через `we config get/set/unset config:redaction.markers.*` и
+`config:redaction.style`; проектные настройки redaction только сужают
+пользовательские.
 
 `we "<промпт>"` — сокращение для `we run "<промпт>"`: если первый аргумент
 не является зарегистрированной командой, он считается промптом (для
@@ -600,33 +683,59 @@ redaction:
 TUI — основной пользовательский интерфейс; паритет его команд с CLI
 описан во «Введении». `we tui` (или `we` на TTY) открывает интерактивный экран
 (заголовок/транскрипт/редактор/футер). Slash-команды: `/help`, `/quit`,
-`/mode`, `/full-access`, `/model`, `/perm`, `/redaction` и др.
-Полный список команд — `/help` (группы Models/settings, Permissions,
-Privacy, Sessions, Context, General, Custom); `/help <команда>` и
+`/model`, `/config`, `/web` и др.
+Полный список команд — `/help` (группы Models/settings, Privacy, Web,
+Sessions, Context, General, Custom); `/help <команда>` и
 `/<команда> -h|--help` показывают usage/описание/аргументы/примеры без
-выполнения. Аргументы и подкоманды (`/model`, `/thinking`, `/perm`,
-`/redaction`, `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`,
-`/import`, `/login`, `/logout`, `/energy` и др.) поддерживают живое автодополнение;
-неизвестная команда предлагает ближайшие; динамические `/skill:<name>` и
-шаблоны входят в тот же реестр. Скилы `SKILL.md` валидируются
-(`we ext lint <путь>`: frontmatter `name`/`description`, непустое тело);
-невалидные скилы пропускаются с предупреждением; `enable-skill-commands:
-false` (`WE_ENABLE_SKILL_COMMANDS=false` или `we config set
-enable-skill-commands false`) отключает регистрацию/исполнение
+выполнения. Аргументы и подкоманды (`/model`, `/thinking`, `/config`,
+`/resume`, `/export`, `/import`, `/tree`, `/help`, `/web` и др.)
+поддерживают живое автодополнение; неизвестная команда предлагает ближайшие;
+динамические `/skill:<name>` и шаблоны входят в тот же реестр. Скилы
+`SKILL.md` валидируются (`we ext lint <путь>`: frontmatter
+`name`/`description`, непустое тело); невалидные скилы пропускаются с
+предупреждением; `enable-skill-commands: false`
+(`WE_ENABLE_SKILL_COMMANDS=false` или `we config set
+config:enable-skill-commands false`) отключает регистрацию/исполнение
 `/skill:<name>`, оставляя скилы загруженными как ресурс. Полный перечень
 TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
-`/model`, `/thinking`, `/scoped-models`, `/config`, `/lang`, `/wizard`, `/energy`, `/theme`,
-`/hotkeys`; Permissions — `/perm`, `/mode`, `/full-access`; Privacy —
-`/redaction`, `/preview-request`; Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
+`/model`, `/thinking`, `/scoped-models`, `/config`; Privacy —
+`/preview-request`; Web — `/web` (`/web on` включает
+встроенные `web_search`/`web_fetch` в текущей сессии, `/web off`
+выключает; по умолчанию при старте выключено); Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
-`/trust`, `/mcp`, `/login`, `/logout`, `/copy`, `/changelog`; General —
-`/help`, `/search`, `/debug`, `/quit`, `/exit`; Custom — `/skill:<name>`,
-`/<prompt-template>`. Без TTY используется построчный режим; при TTY на
+`/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/quit`,
+`/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Без TTY используется построчный режим; при TTY на
 stdin построчный/regular-редактор поддерживает правку курсором, историю
 (Up/Down), TAB-дополнение команд/аргументов/`@`-путей и отмену по Ctrl+C.
-`/lang [auto|ru|en]` переключает язык TUI (`ui.lang`, по умолчанию `en`; `auto` определяет по `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), `/config lang` (или `/config lang ru`) задаёт его; `/tree [фильтр]` открывает интерактивный выбор сообщения истории
+Язык TUI (`config:ui.lang`, по умолчанию `en`; `auto` определяет по
+`WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`) задаётся через
+`/config set config:ui.lang <auto|ru|en>` или
+`we config set config:ui.lang ru`; `/tree [фильтр]` открывает интерактивный выбор сообщения истории
 (`default|all|user|assistant|noTools|tools`); выбор сообщения форкает
 сессию от этого префикса, `/fork <index>` форкает явно.
+
+Дерево `/config` — единый способ настройки: `/config` без аргументов
+открывает корень (ветки `config`, `models`, `keys`, `mcp`, `permissions`,
+`trust`, `auth`), `/config <ветка>` входит в ветку,
+`/config get|set|unset <ветка:путь> [значение]`,
+`/config show [ветка|ветка:путь]`, `/config validate`, `/config reload`
+работают как в CLI. Полный `TAB` на любом уровне: `TAB`/`Shift+Tab`
+циклически перебирают детей и кандидатов с `(i/N)` без автопробела и
+закрытия, `Enter` открывает/применяет, `Esc` возвращает/отменяет без
+записи, ввод фильтрует. В строке `/config` подсказываются действия,
+ветки, канонические пути и значения из каталога схемы (включая
+`config:theme`, `config:ui.lang`, `config:permission-mode`,
+`config:redaction.*`, `config:limits.*`, `config:http-proxy`,
+`models:default-model`, `keys:<action>`, `mcp:servers.<name>.*`).
+`/config models` — единый вход ветки моделей: интерактивный мастер, CRUD
+провайдеров и моделей, `energy`/`calibrate`, default-model и credentials
+(секрет вводится скрыто); `/config keys` — список, правка, `--defaults` и
+захват комбинации (`keybindings.yaml` создаётся при первом вызове);
+`/config auth` — статус/set/login/logout/check со скрытым вводом
+(явный вывод credential — только операциями `print-api-key`/
+`print-bearer-token`); `/config config redaction status|preview ...` и
+`/config get config:redaction.disable` — не меняющие настройку проверки;
+секретные листья `auth`/`mcp` в общем `get`/`show`/`list` не показываются.
 
 В raw-режиме во время запроса к LLM строка статуса показывает спиннер и
 `Working` (как в pi) со счётчиками текущей итерации `RXtok:`/`TXtok:` в
@@ -636,7 +745,7 @@ human-токенах (`K`/`M`) и `TX:`/`RX:` в human-байтах (`B`/`K`/`M`
 после `Working` показывается текущая скорость вывода `<rate>tok/s` (одно
 десятичное, например `12.3tok/s`) по скользящему окну
 `tps-window-seconds` (1..60, по умолчанию 5; `we config set
-tps-window-seconds 5`, `/config tps-window 5`) в полном и компактном
+config:tps-window-seconds 5`, `/config set config:tps-window-seconds 5`) в полном и компактном
 футере; накопленные итоги
 сессии — в футере с теми же подписями и в том же human-формате; ввод можно продолжать (Enter ставит сообщение в
 очередь), Esc прерывает. В полном футере (80x24+) первая строка содержит
@@ -660,7 +769,13 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 Для явно настроенной модели с `thinking: false` в `models.yaml` запрошенный
 уровень клампится к `off` и thinking-payload не отправляется (`thinking: true`
 разрешает его).
-`/model` открывает интерактивный выбор модели (стрелки/vim j/k, Enter, Esc).
+`/model` открывает интерактивный выбор активной модели сессии (общее
+меню выбора `pkg/menu`: `TAB`/`Shift+Tab` циклически перебирают
+варианты с `(i/N)`, `Enter` выбирает, `Esc` отменяет, ввод фильтрует);
+он переключает только активную модель сессии и runtime `last-model` и не
+меняет `models:default-model` (значение по умолчанию задаётся через
+`/config set models:default-model <ref>` или ветку `/config models`).
+Сохранение модели по умолчанию через Ctrl+S удалено.
 
 Выделение истории (`REQ-TUI-023`, `D-66`, `D-98`) различает запросы
 пользователя (`> `), сворачиваемые thinking-блоки, markdown ассистента,
@@ -688,22 +803,24 @@ plain/`NO_COLOR` читаем. Лейаут соответствует pi: тр�
 
 Горячие клавиши следуют умолчаниям pi: `Ctrl+L` открывает выбор модели
 (`/model`), `Ctrl+P` переключает модели вперёд, `Ctrl+Shift+P`/`Alt+P` —
-назад, `Ctrl+S` сохраняет текущую модель/thinking по умолчанию, `Ctrl+O`
+назад, `Ctrl+O`
 разворачивает вывод инструментов, `Ctrl+T` переключает thinking, `Ctrl+X`
 копирует последний ответ ассистента, `Ctrl+G` открывает внешний
 редактор, `Shift+Tab` переключает thinking, `Alt+Enter` ставит follow-up
 в очередь, `Alt+Up` возвращает очередь в редактор. Действия сессий
 `app.session.new`/`tree`/`fork`/`resume` доступны для назначения (по
-умолчанию без клавиш). `/hotkeys` показывает фактические привязки; менять
-их можно в `/config keys` или в `~/.we/keybindings.yaml`
+умолчанию без клавиш). `/config keys list` показывает фактические
+привязки; менять их можно в `/config keys` или в `~/.we/keybindings.yaml`
 (`keybindings.json`), например `ctrl+l`, `ctrl+shift+p`, `alt+x`; порядок
 модификаторов нормализуется, `/reload` применяет изменения. Первый вызов
 `/config keys` создаёт `~/.we/keybindings.yaml` (встроенные привязки по
 умолчанию); `/config keys --defaults` создаёт или перезаписывает файл
-умолчаниями без запуска мастера. Мастер проходит по всем действиям:
-`Enter` оставляет привязку, символические имена через запятую (например
-`Ctrl+L, Alt+X`) или нажатие комбинации при пустом поле ввода заменяют
-её, `default` сбрасывает, `disable`/`-` отключает; `Esc` отменяет.
+умолчаниями без запуска мастера. В дереве `/config keys` действия
+редактируются по одному: `Enter` открывает лист, символические имена через
+запятую (например `Ctrl+L, Alt+X`) или нажатие комбинации при пустом поле
+ввода заменяют привязку, `default` сбрасывает, `disable`/`-` отключает;
+`Esc` отменяет без записи. В CLI те же действия выполняет
+`we config keys <action> <keys|default|disable>`.
 
 `@` срабатывает на границе токена (начало/пробел/
 `([{<``), поддерживает fuzzy-поиск, `~/`, кавычки `@"путь с пробелами"` и
@@ -713,15 +830,16 @@ plain/`NO_COLOR` читаем. Лейаут соответствует pi: тр�
 модели (отсутствующий путь — ошибка).
 При переполнении транскрипта справа появляется полоса прокрутки (`│`/`┃`),
 бегунок двигается PageUp/PageDown/колесом, а Ctrl+Up/Down — плавно на шаг
-`scroll-lines` (1..8, по умолчанию 2; `we config set scroll-lines 2`);
+`scroll-lines` (1..8, по умолчанию 2; `we config set config:scroll-lines 2`);
 когда всё помещается, полоса скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
 (по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
-в файле конфигурации, командой `we config set fullscreen-scrollbar <mode>` или `/config scrollbar <mode>`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. `/config` настраивает параметры по областям: `/config` без аргументов запрашивает область (`TAB` — автодополнение и подсказка вариантов), `/config <область>` запускает пошаговый мастер в духе `/wizard` (`Enter` принимает текущее значение/значение по умолчанию, ввод заменяет, `TAB` дополняет, `Esc`/`cancel` отменяет без записи), `/config <область> <значение>` (например `/config lang ru`, `/config theme pi`, `/config scrollbar hidden`) и `/config <область> <параметр> <значение>` (например `/config limits bash-timeout-ms 60000`) применяют сразу. Области: `lang`, `mode`, `model` (`provider/model[:thinking]|last|default|auto`), `theme`, `redaction` (`disable`, `entities`, `allowlist`, `tags`), `keys`, `mouse`, `provider` (мастер провайдера), `scrollbar`, `double-escape`, `skills` (`enable-skill-commands`), `scroll-lines`, `tps-window` (`tps-window-seconds`, 1..60, по умолчанию 5), `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `auto-continue` (`auto-continue-at-usage-limit`), `session-dir`, `compaction` (`enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`), `subagent-max-depth`, `limits` (`limits.*`), `strict-config`, `project-trust` (`default-project-trust`), `hide-thinking` (`hide-thinking-block`); `/config keys` — мастер всех горячих клавиш. Вызовы/результаты инструментов показываются сворачиваемыми компонентами (`Ctrl+O` разворачивает вывод инструмента), thinking-блоки сворачиваются/разворачиваются `Ctrl+T` (или скрываются `hide-thinking-block: true`), `Ctrl+S` сохраняет текущую модель/thinking как `default-model`, а `!команда`/`!!команда` выполняют ограниченный пользовательский shell-компонент (`!!` также отправляет вывод модели). `we config get/set/unset` поддерживает те же ключи и применяет redaction на лету; при исчерпании `max-steps` выполняется один финальный text-only вызов без инструментов и показывается его итог (или обычный статус с подсказкой `continue`), а не ошибка; обрыв ответа по `max-tokens` обрабатывается как восстановимый ход: оборванный видимый текст продолжается в том же ходе без инструментов (не более 8 продолжений), неполный `tool_use` не исполняется — модель получает ошибку `tool_result` и переиздаёт вызов частями, thinking-only обрыв остаётся явной ошибкой (по умолчанию `max-tokens: 32768`); авто-компакция срабатывает перед запросом при превышении `context-window − reserve-tokens`, а `/compact` использует LLM-суммаризацию (с архивом и откатом при ошибке). Параметр `auto-continue-at-usage-limit: true` (по умолчанию `false`, `we config set auto-continue-at-usage-limit true`, `/config auto-continue true`) заставляет `we` дождаться сброса лимита провайдера (из `Retry-After`, заголовков reset или текста ошибки; ожидание ограничено и отменяется `Esc`) и автоматически повторить тот же запрос вместо ошибки; статусная строка показывает `Retrying (i/n) in Ns...`.
+в файле конфигурации или через `we config set config:fullscreen-scrollbar <mode>` (в TUI — `/config set config:fullscreen-scrollbar <mode>`). `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. `/config` настраивает параметры через единое дерево: `/config` без аргументов открывает корень (`TAB`/`Shift+Tab` циклически перебирают ветки/секции/листья с `(i/N)`, `Enter` открывает/применяет, `Esc` возвращает/отменяет без записи, ввод фильтрует), `/config set config:<путь> [значение]` и `/config get|unset config:<путь>` работают напрямую, `/config show`, `/config validate`, `/config reload` проверяют и перечитывают настройки. Вызовы/результаты инструментов показываются сворачиваемыми компонентами (`Ctrl+O` разворачивает вывод инструмента), thinking-блоки сворачиваются/разворачиваются `Ctrl+T` (или скрываются `hide-thinking-block: true`), а `!команда`/`!!команда` выполняют ограниченный пользовательский shell-компонент (`!!` также отправляет вывод модели). `we config get/set/unset` в CLI и `/config get/set/unset` в TUI работают с каноническими путями и применяют redaction на лету; при исчерпании `max-steps` выполняется один финальный text-only вызов без инструментов и показывается его итог (или обычный статус с подсказкой `continue`), а не ошибка; обрыв ответа по `max-tokens` обрабатывается как восстановимый ход: оборванный видимый текст продолжается в том же ходе без инструментов (не более 8 продолжений), неполный `tool_use` не исполняется — модель получает ошибку `tool_result` и переиздаёт вызов частями, thinking-only обрыв остаётся явной ошибкой (по умолчанию `max-tokens: 32768`); авто-компакция срабатывает перед запросом при превышении `context-window − reserve-tokens`, а `/compact` использует LLM-суммаризацию (с архивом и откатом при ошибке). Параметр `auto-continue-at-usage-limit: true` (по умолчанию `false`, `we config set config:auto-continue-at-usage-limit true`, `/config set config:auto-continue-at-usage-limit true`) заставляет `we` дождаться сброса лимита провайдера (из `Retry-After`, заголовков reset или текста ошибки; ожидание ограничено и отменяется `Esc`) и автоматически повторить тот же запрос вместо ошибки; статусная строка показывает `Retrying (i/n) in Ns...`.
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
 локальных моделей — `power-watts`, `energy-price-kwh` и
-`energy-j-per-token` (команды `we models energy`, `we models calibrate`,
-TUI `/energy`; приоритет Дж/токен над мощностью × время). Поле `cost:` в
+`energy-j-per-token` (команды `we config models energy`,
+`we config models calibrate`, TUI `/config models energy`/`calibrate`;
+приоритет Дж/токен над мощностью × время). Поле `cost:` в
 футере выводится **только если тариф указан в настройках модели**
 (`cost:$...`); без тарифа оно отсутствует.
 В JSON/RPC `usage` есть `cost`, `cost_known`, `currency`, `energy_kwh`,
@@ -742,7 +860,7 @@ TUI `/energy`; приоритет Дж/токен над мощностью × �
 (`header` оставляет только строку версии). В двух
 нижних строках футера: каталог/git/модель и
 сессия/контекст/`RXtok:`/`TXtok:`/`TX:`/`RX:`/стоимость/режим/thinking/правила (режим и тема —
-в `/config mode`/`/config theme` и `/hotkeys`); значения футера раскрашены семантическими
+в `/config set config:permission-mode`/`/config set config:theme` и `/config keys list`); значения футера раскрашены семантическими
 цветами активной темы, а линейки редактора — контрастным цветом `rule`.
 
 В футере путь внутри `$HOME` показывается как `~`/`~/...`, вне дома —
@@ -790,15 +908,17 @@ DIR`). Без доверенного ключа требуется явный `-
 
 Go- и Python-расширения — JSON-RPC 2.0 stdio-процессы, запускаемые `we run`/TUI внутри Linux bubblewrap с очищенным env, маскированием секретов/agent-store и сетью только при явном разрешении (`D-36`); без bubblewrap они недоступны с явной ошибкой. Для Go соберите `go build -o main main.go`; собранный соседний `main` используется автоматически, если entry манифеста — `main.go`. `we ext test` проверяет манифесты/entry и загрузку Lua; `we ext invoke <path> <tool> [json]` напрямую вызывает зарегистрированный Lua/Go/Python инструмент.
 
-Включённые Lua-расширения из `~/.we/ext/<name>` (и доверенных `.we/ext/<name>`) загружаются в `we run` и TUI: инструменты из `register()` регистрируются рядом со встроенными/MCP и вызываются через `invoke(name, args)` с таймаутом; объявленные `hooks` получают события жизненного цикла/агента (`agent_start/end`, `tool_call`, `tool_execution_start/end`, `tool_result`, `message_update`, `error`) с изоляцией ошибок, а объявленные `commands` появляются как TUI-команды `/<name>`; Lua capability-помощники `we.fs`/`we.exec`/`we.secrets` проверяют права манифеста. Отключённые расширения и конфликты имён пропускаются. Проектные расширения требуют `we trust allow`.
+Включённые Lua-расширения из `~/.we/ext/<name>` (и доверенных `.we/ext/<name>`) загружаются в `we run` и TUI: инструменты из `register()` регистрируются рядом со встроенными/MCP и вызываются через `invoke(name, args)` с таймаутом; объявленные `hooks` получают события жизненного цикла/агента (`agent_start/end`, `tool_call`, `tool_execution_start/end`, `tool_result`, `message_update`, `error`) с изоляцией ошибок, а объявленные `commands` появляются как TUI-команды `/<name>`; Lua capability-помощники `we.fs`/`we.exec`/`we.secrets` проверяют права манифеста. Отключённые расширения и конфликты имён пропускаются. Проектные расширения требуют `we config trust allow`.
 
 ## MCP
 
-`we mcp add <имя> --command ...` настраивает stdio-серверы; `--url https://...`
+`we config mcp add <имя> --command ...` настраивает stdio-серверы; `--url https://...`
 — Streamable HTTP (JSON или SSE-ответы, заголовки через `--header`).
-Проектный `.we/mcp.yaml` загружается только после `we trust allow`.
-`we mcp probe <имя>` выполняет initialize/tools/list, а `we mcp call <имя> <tool> [json]` вызывает инструмент; `we run` и TUI
-регистрируют прямые инструменты `mcp__<server>__<tool>`; серверы с `exposure: deferred`/`codemode` доступны через мета-инструмент `tool_search`, который включает найденные инструменты для следующего шага модели. OAuth login/logout (`D-35`): `we mcp login <имя>` запускает authorization-code + PKCE flow с локальным callback, при отсутствии client-id автоматически регистрирует клиента и сохраняет access-token в `auth.yaml` (0600, не печатается); `we mcp logout <имя>` удаляет его. Если сервер использует явные заголовки — применяйте `--header`.
+Ветка `mcp` поддерживает операции `list|add|edit|remove|enable|disable|expose|probe|call|login|logout`
+(в TUI — `/config mcp`).
+Проектный `.we/mcp.yaml` загружается только после `we config trust allow`.
+`we config mcp probe <имя>` выполняет initialize/tools/list, а `we config mcp call <имя> <tool> [json]` вызывает инструмент; `we run` и TUI
+регистрируют прямые инструменты `mcp__<server>__<tool>`; серверы с `exposure: deferred`/`codemode` доступны через мета-инструмент `tool_search`, который включает найденные инструменты для следующего шага модели. OAuth login/logout (`D-35`): `we config mcp login <имя>` запускает authorization-code + PKCE flow с локальным callback, при отсутствии client-id автоматически регистрирует клиента и сохраняет access-token в `auth.yaml` (0600, не печатается); `we config mcp logout <имя>` удаляет его. Если сервер использует явные заголовки — применяйте `--header`; секреты в общем `get`/`show`/`list` не показываются.
 
 ## Справка и man
 
@@ -806,7 +926,7 @@ Go- и Python-расширения — JSON-RPC 2.0 stdio-процессы, за
 we -h            # краткий список опций (flag-стиль)
 we --help        # полная английская справка (описание/env/флаги/примеры)
 we help run
-we help config provider
+we help config models
 man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 ```
 
@@ -859,7 +979,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
   скилы, шаблоны промптов и роли субагентов (`agents/*.md` с `model`,
   `max-steps`, `max-tokens`, `max-duration`; также совместимый каталог
   `~/.agents/skills/`);
-- проектные файлы (загружаются только после `we trust allow`): `.we/config.yaml`,
+- проектные файлы (загружаются только после `we config trust allow`): `.we/config.yaml`,
   `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
   проектные `permission-mode` и `redaction` могут только сужать
@@ -878,17 +998,18 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we run [опции] <prompt...>` | один запуск агента с инструментами; `-p` — печатный режим |
 | `we tui` | интерактивный TUI (`fullscreen`/`regular`) |
 | `we version` | версия, git-хеш и время сборки |
-| `we models [--json]` | список/поиск настроенных моделей; `energy <ref>` и `calibrate <ref>` — энергопараметры и калибровка |
-| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard/setup` |
-| `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
-| `we perm ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
+| `we config ...` | единое дерево: `get/set/unset <ветка:путь>`, `show\|validate\|reload`; файловые `init/path/migrate/edit/reset`; без аргументов на TTY — интерактивное дерево |
+| `we config config ...` | `show\|validate\|reload/redaction status\|preview` (настройки — листья `config:redaction.*`) |
+| `we config models ...` | мастер на TTY или с `--interactive`; `list/add/edit/remove/provider/model/energy/calibrate` |
+| `we config keys ...` | `list/reset/--defaults/<action> <keys\|default\|disable>`; на TTY — интерактивный редактор |
+| `we config mcp ...` | `list/add/edit/remove/enable/disable/expose/probe/call/login/logout` |
+| `we config permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
+| `we config trust ...` | `status/allow/deny/reset/list` |
+| `we config auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` (секреты скрыты) |
 | `we audit ...` | `list/export/path` (локальный журнал аудита) |
 | `we diag` | `--output FILE` (диагностический пакет без секретов) |
 | `we snapshot ...` | `list/restore <id>` (снимки файлов до изменения) |
-| `we redaction ...` | `status/preview TEXT/on/off/markers/style` |
-| `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |
-| `we mcp ...` | `list/add/remove/enable/disable/expose/probe/login/logout` |
 | `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
 | `we doctor` | диагностика конфигурации, провайдеров, прав и путей |
 | `we help [команда]` | полная справка |
@@ -901,7 +1022,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `-help`, `--help`, `help` | полная английская справка: описание, env, флаги, примеры |
 | `-v`, `--version`, `-version`, `version` | версия, git-хеш и время сборки |
 | `-p`, `--print` | печатный режим одного промпта |
-| `--mode text|json|rpc` | формат вывода `we run` (JSONL для `json`/`rpc`) |
+| `--mode text\|json\|rpc` | формат вывода `we run` (JSONL для `json`/`rpc`) |
 | `--provider`, `--model` | провайдер и модель (`provider/model[:thinking]`) |
 | `-c`, `--continue`, `--session`, `--no-session` | сессии (продолжить/выбрать/не сохранять) |
 | `--approve`, `--no-approve` | доверие проектным ресурсам на запуск (разово) |
@@ -910,8 +1031,14 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `--no-context-files` | не читать `AGENTS.md`/`CLAUDE.md` |
 | `--system-prompt`, `--append-system-prompt` | системный промпт (текст/файл) |
 | `--list-models [текст]` | список моделей с фильтром и выход |
-| `--agent-dir DIR` | каталог состояния/конфигурации до команды |
-| `-genconf`, `-genconf-yaml`, `-genconf-json`, `-mkconf`, `-updateconf`, `-backup`, `-no-comments`, `-showconf`, `-reset` | генерация/обновление/просмотр/сброс конфигурации |
+| `--agent-dir DIR` | глобальный каталог состояния/конфигурации до команды |
+| `--tui-mode fullscreen\|regular` | глобальный режим TUI до команды |
+| `--offline` | отключить сетевые операции запуска (как `WE_OFFLINE=1`) |
+| `--verbose` | включить подробную диагностику и debug-логи |
+| `--log-level debug\|info\|warn\|error` | глобальный уровень логов до команды |
+| `--resume ID` | продолжить сессию (TUI или промпт/команда) |
+| `--export FILE [out]` | экспорт сессии в HTML/JSONL и выход |
+| `--genconf`, `--genconf-yaml`, `--genconf-json`, `--mkconf`, `--updateconf`, `--backup`, `--no-comments`, `--showconf`, `--reset` | генерация/обновление/просмотр/сброс конфигурации |
 | `WE_AGENT_DIR` | каталог агента (по умолчанию `~/.we`) |
 | `WE_PROVIDER`, `WE_MODEL`, `WE_BASE_URL` | переопределение провайдера/модели/URL |
 | `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | режим прав и лимиты запуска |

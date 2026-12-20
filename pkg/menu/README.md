@@ -20,7 +20,11 @@ terminal rendering, ANSI, YAML, networking, or secrets storage.
 - [Variables](#variables)
 - [func NormalizeToken](#NormalizeToken)
 - [type Actioner](#Actioner)
+- [type ArgActioner](#ArgActioner)
+- [type ChildrenProvider](#ChildrenProvider)
 - [type Choice](#Choice)
+- [type Form](#Form)
+- [type FormProvider](#FormProvider)
 - [type Item](#Item)
 - [type Kind](#Kind)
 - [type Node](#Node)
@@ -33,6 +37,7 @@ terminal rendering, ANSI, YAML, networking, or secrets storage.
   - [func (*Session) Current](#Session.Current)
   - [func (*Session) Cycle](#Session.Cycle)
   - [func (*Session) Enter](#Session.Enter)
+  - [func (*Session) Form](#Session.Form)
   - [func (*Session) Goto](#Session.Goto)
   - [func (*Session) Input](#Session.Input)
   - [func (*Session) Resolve](#Session.Resolve)
@@ -44,6 +49,7 @@ terminal rendering, ANSI, YAML, networking, or secrets storage.
   - [func (*Session) Unset](#Session.Unset)
   - [func (*Session) View](#Session.View)
 - [type Source](#Source)
+- [type Step](#Step)
 - [type Tree](#Tree)
   - [func NewTree](#NewTree)
   - [func (*Tree) Add](#Tree.Add)
@@ -101,6 +107,32 @@ type Actioner interface {
 }
 ```
 
+<a name="ArgActioner"></a>
+## type [ArgActioner](<source.go#L53-L55>)
+
+ArgActioner is an optional extension of Actioner for operations that accept
+structured arguments. Session calls RunActionArgs with nil arguments when
+no interactive form was used.
+
+```go
+type ArgActioner interface {
+	RunActionArgs(path string, args []string) (string, error)
+}
+```
+
+<a name="ChildrenProvider"></a>
+## type [ChildrenProvider](<source.go#L60-L62>)
+
+ChildrenProvider is an optional interface for sources that expose dynamic
+child nodes under a node without static children. Returned nodes may omit
+Parent/Path; the session fills them in.
+
+```go
+type ChildrenProvider interface {
+	Children(path string) ([]Node, error)
+}
+```
+
 <a name="Choice"></a>
 ## type [Choice](<source.go#L31-L36>)
 
@@ -112,6 +144,31 @@ type Choice struct {
 	Label       string
 	Description string
 	Current     bool
+}
+```
+
+<a name="Form"></a>
+## type [Form](<source.go#L77-L82>)
+
+Form describes an optional multi-step operation form for a node.
+
+```go
+type Form struct {
+	Path        string
+	Title       string
+	Description string
+	Steps       []Step
+}
+```
+
+<a name="FormProvider"></a>
+## type [FormProvider](<source.go#L85-L87>)
+
+FormProvider is an optional interface for sources that expose forms.
+
+```go
+type FormProvider interface {
+	Form(path string) (*Form, error)
 }
 ```
 
@@ -258,7 +315,7 @@ func NewSession(tree *Tree, source Source) (*Session, error)
 ```
 
 <a name="Session.Back"></a>
-### func (*Session) [Back](<session.go#L400-L428>)
+### func (*Session) [Back](<session.go#L432-L460>)
 
 Back moves to the parent, cancels editing, or stays at the root. It never
 writes through Source.
@@ -268,7 +325,7 @@ func (s *Session) Back() View
 ```
 
 <a name="Session.Cancel"></a>
-### func (*Session) [Cancel](<session.go#L431-L443>)
+### func (*Session) [Cancel](<session.go#L463-L475>)
 
 Cancel cancels editing/selection or resets to the root without applying.
 
@@ -295,7 +352,7 @@ func (s *Session) Current() *Node
 ```
 
 <a name="Session.Cycle"></a>
-### func (*Session) [Cycle](<session.go#L287-L325>)
+### func (*Session) [Cycle](<session.go#L309-L347>)
 
 Cycle moves the current selection by delta (+1 for TAB, -1 for Shift+Tab),
 wrapping at both ends. On option leaves with choices it updates the input
@@ -306,7 +363,7 @@ func (s *Session) Cycle(forward bool) View
 ```
 
 <a name="Session.Enter"></a>
-### func (*Session) [Enter](<session.go#L338-L396>)
+### func (*Session) [Enter](<session.go#L360-L428>)
 
 Enter descends into the selected child, starts editing a leaf, opens a
 collection/selection, or runs an operation. It does not submit an edited
@@ -314,6 +371,15 @@ value; use Submit for that.
 
 ```go
 func (s *Session) Enter() (View, error)
+```
+
+<a name="Session.Form"></a>
+### func (*Session) [Form](<session.go#L525-L534>)
+
+Form returns an optional form description for the current node.
+
+```go
+func (s *Session) Form() (*Form, error)
 ```
 
 <a name="Session.Goto"></a>
@@ -326,7 +392,7 @@ func (s *Session) Goto(token string) (View, error)
 ```
 
 <a name="Session.Input"></a>
-### func (*Session) [Input](<session.go#L328-L333>)
+### func (*Session) [Input](<session.go#L350-L355>)
 
 Input replaces the filter/editor value and resets the cycle position.
 
@@ -354,7 +420,7 @@ func (s *Session) Root() View
 ```
 
 <a name="Session.Select"></a>
-### func (*Session) [Select](<session.go#L509-L524>)
+### func (*Session) [Select](<session.go#L553-L568>)
 
 Select navigates directly to a path/alias and applies value when provided
 through the same validation path as interactive editing.
@@ -364,7 +430,7 @@ func (s *Session) Select(token string) (View, error)
 ```
 
 <a name="Session.SortedPaths"></a>
-### func (*Session) [SortedPaths](<session.go#L593-L600>)
+### func (*Session) [SortedPaths](<session.go#L637-L644>)
 
 SortedPaths returns sorted canonical paths of all non-root nodes.
 
@@ -373,7 +439,7 @@ func (s *Session) SortedPaths() []string
 ```
 
 <a name="Session.Submit"></a>
-### func (*Session) [Submit](<session.go#L448-L490>)
+### func (*Session) [Submit](<session.go#L480-L522>)
 
 Submit validates and applies the current input for an option/selection, or
 descends/runs the selected item when not editing. Source errors are
@@ -393,7 +459,7 @@ func (s *Session) Tree() *Tree
 ```
 
 <a name="Session.Unset"></a>
-### func (*Session) [Unset](<session.go#L493-L505>)
+### func (*Session) [Unset](<session.go#L537-L549>)
 
 Unset resets the current option via Source without showing secret values.
 
@@ -402,7 +468,7 @@ func (s *Session) Unset() (View, error)
 ```
 
 <a name="Session.View"></a>
-### func (*Session) [View](<session.go#L528-L583>)
+### func (*Session) [View](<session.go#L572-L627>)
 
 View returns a structured snapshot safe for plain CLI or themed TUI
 rendering. Sensitive input is never exposed in View.
@@ -431,6 +497,24 @@ type Source interface {
 
 	// Choices returns candidates for a leaf or selection node.
 	Choices(path string) ([]Choice, error)
+}
+```
+
+<a name="Step"></a>
+## type [Step](<source.go#L65-L74>)
+
+Step is one prompt step of a generic operation form.
+
+```go
+type Step struct {
+	ID          string
+	Title       string
+	Description string
+	Prompt      string
+	Placeholder string
+	ValueKind   ValueKind
+	Sensitive   bool
+	Choices     []Choice
 }
 ```
 

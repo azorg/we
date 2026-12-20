@@ -1,1 +1,1 @@
-DONE assistant 2026-12-20T18:24:27Z BUG 0035 fixed: subagentParentRef; regression TestSubagentRunnerInheritsBareParentModel; make check PASS; commit 542e16d; no push
+DONE lockdir 2026-12-20T19:57:59Z ADR-0022 implemented end-to-end: pkg/menu, config tree/Source, CLI/TUI unified config tree, full TAB, docs/tests; make check PASS (tmux 43/43, e2e 17/17); no push

@@ -16,11 +16,11 @@ import (
 func TestModelPricingAndEnergyFlags(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, out, errOut := runMainWithIO(t, "", "config", "provider", "add", "local", "--api", "openai-completions", "--base-url", "http://127.0.0.1:18030/v1")
+	code, out, errOut := runMainWithIO(t, "", "config", "models", "provider", "add", "local", "--api", "openai-completions", "--base-url", "http://127.0.0.1:18030/v1")
 	if code != 0 {
 		t.Fatalf("provider add code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "model", "add", "local", "qwen4",
+	code, out, errOut = runMainWithIO(t, "", "config", "models", "model", "add", "local", "qwen4",
 		"--name", "Qwen", "--context-window", "131072", "--max-tokens", "32768",
 		"--input-cost", "0.30", "--output-cost", "1.20", "--cache-read-cost", "0.006",
 		"--power-watts", "220", "--energy-price-kwh", "0.15", "--energy-j-per-token", "4.2",
@@ -37,7 +37,7 @@ func TestModelPricingAndEnergyFlags(t *testing.T) {
 		m.PowerWatts != 220 || m.EnergyPriceKWh != 0.15 || m.EnergyJPerToken != 4.2 || m.Currency != "USD" {
 		t.Fatalf("model after add = %+v", m)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "model", "edit", "local", "qwen4", "--energy-j-per-token", "3.5", "--currency", "EUR")
+	code, out, errOut = runMainWithIO(t, "", "config", "models", "model", "edit", "local", "qwen4", "--energy-j-per-token", "3.5", "--currency", "EUR")
 	if code != 0 {
 		t.Fatalf("model edit code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -50,12 +50,12 @@ func TestModelPricingAndEnergyFlags(t *testing.T) {
 		t.Fatalf("model after edit = %+v", m)
 	}
 	// Invalid values fail closed.
-	code, _, _ = runMainWithIO(t, "", "config", "model", "edit", "local", "qwen4", "--power-watts", "-1")
+	code, _, _ = runMainWithIO(t, "", "config", "models", "model", "edit", "local", "qwen4", "--power-watts", "-1")
 	if code == 0 {
 		t.Fatalf("negative power-watts accepted")
 	}
 	// Wizard accepts pricing/energy flags.
-	code, out, errOut = runMainWithIO(t, "", "config", "wizard", "--provider", "cloud", "--api", "openai-completions", "--base-url", "https://example.invalid/v1", "--model", "m", "--input-cost", "0.3", "--output-cost", "1.2", "--currency", "usd", "--no-default")
+	code, out, errOut = runMainWithIO(t, "", "config", "models", "add", "--provider", "cloud", "--api", "openai-completions", "--base-url", "https://example.invalid/v1", "--model", "m", "--input-cost", "0.3", "--output-cost", "1.2", "--currency", "usd", "--no-default")
 	if code != 0 {
 		t.Fatalf("wizard pricing code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -72,15 +72,15 @@ func TestModelPricingAndEnergyFlags(t *testing.T) {
 func TestModelsEnergyCommand(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, _, errOut := runMainWithIO(t, "", "config", "provider", "add", "local", "--api", "openai-completions", "--base-url", "http://127.0.0.1:18030/v1")
+	code, _, errOut := runMainWithIO(t, "", "config", "models", "provider", "add", "local", "--api", "openai-completions", "--base-url", "http://127.0.0.1:18030/v1")
 	if code != 0 {
 		t.Fatalf("provider add: %s", errOut)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "model", "add", "local", "q", "--name", "Q")
+	code, _, errOut = runMainWithIO(t, "", "config", "models", "model", "add", "local", "q", "--name", "Q")
 	if code != 0 {
 		t.Fatalf("model add: %s", errOut)
 	}
-	code, out, errOut := runMainWithIO(t, "", "models", "energy", "local/q", "--power-watts", "220", "--energy-price-kwh", "0.15", "--currency", "usd", "--json")
+	code, out, errOut := runMainWithIO(t, "", "config", "models", "energy", "local/q", "--power-watts", "220", "--energy-price-kwh", "0.15", "--currency", "usd", "--json")
 	if code != 0 {
 		t.Fatalf("energy set code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -91,11 +91,11 @@ func TestModelsEnergyCommand(t *testing.T) {
 	if view.Ref != "local/q" || view.PowerWatts != 220 || view.EnergyPriceKWh != 0.15 || view.Currency != "USD" || view.Method != "power-duration" {
 		t.Fatalf("energy view = %+v", view)
 	}
-	code, out, _ = runMainWithIO(t, "", "models", "energy", "local/q", "--energy-j-per-token", "4.2")
+	code, out, _ = runMainWithIO(t, "", "config", "models", "energy", "local/q", "--energy-j-per-token", "4.2")
 	if code != 0 || !strings.Contains(out, "energy-j-per-token: 4.2") || !strings.Contains(out, "method: j-per-token") {
 		t.Fatalf("energy show code=%d out=%q", code, out)
 	}
-	code, out, _ = runMainWithIO(t, "", "models", "energy", "local/q", "--clear", "--json")
+	code, out, _ = runMainWithIO(t, "", "config", "models", "energy", "local/q", "--clear", "--json")
 	if code != 0 {
 		t.Fatalf("energy clear code=%d out=%q", code, out)
 	}
@@ -106,11 +106,11 @@ func TestModelsEnergyCommand(t *testing.T) {
 	if cleared.PowerWatts != 0 || cleared.EnergyPriceKWh != 0 || cleared.EnergyJPerToken != 0 || cleared.Method != "unset" {
 		t.Fatalf("energy after clear = %+v", cleared)
 	}
-	code, _, _ = runMainWithIO(t, "", "models", "energy", "local/q", "--clear", "--power-watts", "1")
+	code, _, _ = runMainWithIO(t, "", "config", "models", "energy", "local/q", "--clear", "--power-watts", "1")
 	if code != 2 {
 		t.Fatalf("clear+set code=%d want 2", code)
 	}
-	code, _, _ = runMainWithIO(t, "", "models", "energy", "missing/q")
+	code, _, _ = runMainWithIO(t, "", "config", "models", "energy", "missing/q")
 	if code == 0 {
 		t.Fatalf("unknown model accepted")
 	}
@@ -138,15 +138,15 @@ func TestModelsCalibrateCommand(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	code, _, errOut := runMainWithIO(t, "", "config", "provider", "add", "local", "--api", "openai-completions", "--base-url", srv.URL+"/v1")
+	code, _, errOut := runMainWithIO(t, "", "config", "models", "provider", "add", "local", "--api", "openai-completions", "--base-url", srv.URL+"/v1")
 	if code != 0 {
 		t.Fatalf("provider add: %s", errOut)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "model", "add", "local", "q", "--context-window", "8192", "--max-tokens", "512", "--power-watts", "220", "--energy-price-kwh", "0.15", "--currency", "USD")
+	code, _, errOut = runMainWithIO(t, "", "config", "models", "model", "add", "local", "q", "--context-window", "8192", "--max-tokens", "512", "--power-watts", "220", "--energy-price-kwh", "0.15", "--currency", "USD")
 	if code != 0 {
 		t.Fatalf("model add: %s", errOut)
 	}
-	code, out, errOut := runMainWithIO(t, "", "models", "calibrate", "local/q", "--context-tokens", "128", "--runs", "1", "--json")
+	code, out, errOut := runMainWithIO(t, "", "config", "models", "calibrate", "local/q", "--context-tokens", "128", "--runs", "1", "--json")
 	if code != 0 {
 		t.Fatalf("calibrate code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -166,11 +166,11 @@ func TestModelsCalibrateCommand(t *testing.T) {
 		t.Fatalf("saved model = %+v result=%+v", m, res)
 	}
 	// Missing power on a model and missing --power-watts fails closed.
-	code, _, _ = runMainWithIO(t, "", "config", "model", "add", "local", "nopower", "--context-window", "8192", "--max-tokens", "512")
+	code, _, _ = runMainWithIO(t, "", "config", "models", "model", "add", "local", "nopower", "--context-window", "8192", "--max-tokens", "512")
 	if code != 0 {
 		t.Fatalf("model nopower add failed")
 	}
-	code, _, errOut = runMainWithIO(t, "", "models", "calibrate", "local/nopower", "--context-tokens", "128", "--runs", "1")
+	code, _, errOut = runMainWithIO(t, "", "config", "models", "calibrate", "local/nopower", "--context-tokens", "128", "--runs", "1")
 	if code == 0 || !strings.Contains(errOut, "power-watts") {
 		t.Fatalf("calibrate without power code=%d err=%q", code, errOut)
 	}

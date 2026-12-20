@@ -18,6 +18,7 @@ func generatedDocs() yconf.DocComments {
 				"DoubleEscapeAction":       {"DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none."},
 				"EnableSkillCommands":      {"EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true)."},
 				"FullscreenScrollbar":      {"FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden."},
+				"HTTPProxy":                {"HTTPProxy is the optional global HTTP/SOCKS5 proxy for LLM requests in", "the format http://[user:password@]host[:port] (default port 3128) or", "socks5://[user:password@]host[:port] (default port 1080); anonymous", "proxies omit user:password@. Provider/model proxies take precedence;", "empty inherits environment HTTP_PROXY/HTTPS_PROXY/NO_PROXY behavior."},
 				"HideThinkingBlock":        {"HideThinkingBlock hides streaming thinking blocks in the TUI (default false)."},
 				"LastModel":                {"LastModel records the last user-selected model reference for default-model: last."},
 				"Limits":                   {"Limits configures tool, provider, extension and session resource limits (SPEC-E/F)."},
@@ -84,6 +85,7 @@ func generatedDocs() yconf.DocComments {
 				"BaseURL":   {"BaseURL overrides the API base URL; empty uses the API default."},
 				"Headers":   {"Headers are extra HTTP headers sent to the provider."},
 				"Models":    {"Models maps model identifiers to model metadata and overrides."},
+				"Proxy":     {"Proxy is the optional provider-level HTTP/SOCKS5 proxy URL", "(http://[user:password@]host[:port] default port 3128 or", "socks5://[user:password@]host[:port] default port 1080; anonymous omits", "credentials). Empty inherits the global http-proxy."},
 			},
 		},
 		"github.com/azorg/we/internal/config.Model": {
@@ -108,6 +110,7 @@ func generatedDocs() yconf.DocComments {
 				"Output":          {"Output lists supported output modalities (text, ...)."},
 				"OutputCost":      {"OutputCost is the API price per 1M output tokens (currency units)."},
 				"PowerWatts":      {"PowerWatts is the local model power draw for kWh energy-cost accounting."},
+				"Proxy":           {"Proxy is the optional model-level HTTP/SOCKS5 proxy URL", "(http://[user:password@]host[:port] default port 3128 or", "socks5://[user:password@]host[:port] default port 1080; anonymous omits", "credentials). Empty inherits the provider proxy, then the global http-proxy."},
 				"Thinking":        {"Thinking reports whether the model supports thinking/reasoning."},
 				"Tools":           {"Tools reports whether the model supports tool calls."},
 			},

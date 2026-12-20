@@ -45,18 +45,21 @@
   `provider/model[:thinking]`).
 - Безопасность: режим по умолчанию `chat` (ничего без явного разрешения),
   подтверждения разово/сессия/проект/отказ, единый механизм
-  `we permissions`, защита workspace/secret/protected-путей, запрет
+  `we config permissions`, защита workspace/secret/protected-путей, запрет
   `su`/`sudo`/деструктивных/сетевых команд по умолчанию, санитизация env,
   простой полный доступ `--full-access`/`--yolo`, отсутствие телеметрии.
 - Маскирование чувствительных данных (по умолчанию включено): секреты,
   токены, пароли, email, URL, ФИО, СНИЛС, ИНН, username, абсолютные пути и
-  пользовательские теги — обратимо на границе LLM; `we redaction`.
+  пользовательские теги — обратимо на границе LLM; настройки
+  `config:redaction.*` в едином дереве `we config`.
 - Конфигурация: YAML по умолчанию (`~/.we/config.yaml`, `auth.yaml`,
-  `permissions.yaml`), JSON — второй вариант; `we config ...`,
-  `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`.
-- CLI/TUI: `we run`/`-p`, `we models`, `we permissions`, `we redaction`,
-  `we auth`, `we tui`; справка `-h`/`--h` и `-help`/`--help`/`help`;
-  man RU/EN.
+  `permissions.yaml`), JSON — второй вариант; единое дерево `we config`
+  (ветки `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`;
+  пути `<ветка>:<путь>`, интерактивный обход по TTY, `get|set|unset`,
+  `show|validate|reload`), `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`.
+- CLI/TUI: `we run`/`-p`, `we config`, `we tui`; в TUI то же дерево
+  `/config` и активный выбор модели `/model`; справка `-h`/`--h` и
+  `-help`/`--help`/`help`; man RU/EN.
 - Сессии: JSONL (`--session`, `-c/--continue`, `--no-session`).
 
 ## Что нужно для сборки и проверок
@@ -83,7 +86,7 @@
 make build
 cp bin/we ~/.local/bin/we
 we --help
-we config wizard --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
 we run "объясни структуру проекта"
 we tui
 ```

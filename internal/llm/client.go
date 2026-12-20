@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/azorg/we/pkg/proxy"
 	"github.com/azorg/we/version"
 )
 
@@ -43,6 +44,10 @@ type ProviderSpec struct {
 
 	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
 	Timeout time.Duration
+
+	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
+	// configuration; empty uses environment proxy behavior via DefaultTransport.
+	Proxy string
 }
 
 // NewClient creates a provider adapter for spec and model.
@@ -198,10 +203,22 @@ var ErrEmptyResponse = errors.New("llm: empty provider response")
 // NewClient constructs the provider client and wraps it with the bounded
 // transient-retry policy (429/502/503/504 and network errors before output).
 func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
-	if spec.HTTPClient == nil && spec.Timeout > 0 {
+	if spec.HTTPClient == nil && (spec.Timeout > 0 || strings.TrimSpace(spec.Proxy) != "") {
+		timeout := spec.Timeout
+		if timeout <= 0 {
+			timeout = DefaultHTTPTimeout
+		}
+		var base http.RoundTripper = http.DefaultTransport
+		if raw := strings.TrimSpace(spec.Proxy); raw != "" {
+			transport, err := proxy.NewTransport(raw)
+			if err != nil {
+				return nil, fmt.Errorf("llm: invalid proxy: %w", err)
+			}
+			base = transport
+		}
 		spec.HTTPClient = &http.Client{
-			Timeout:       spec.Timeout,
-			Transport:     offlineTransport{base: http.DefaultTransport},
+			Timeout:       timeout,
+			Transport:     offlineTransport{base: base},
 			CheckRedirect: safeRedirectPolicy,
 		}
 	}

@@ -45,6 +45,9 @@ func TestFilterToolRegistry(t *testing.T) {
 	if strings.Contains(got, "bash") || !strings.Contains(got, "read") || !strings.Contains(got, "write") {
 		t.Errorf("minus bash = %s", got)
 	}
+	if strings.Contains(got, "web_search") || strings.Contains(got, "web_fetch") {
+		t.Errorf("default tool set exposed optional web tools: %s", got)
+	}
 	if _, err := filterToolRegistry(base, builtins, []string{"+nope"}, nil, false, false); err == nil {
 		t.Errorf("unknown +tool should error")
 	}
@@ -69,6 +72,27 @@ func TestFilterToolRegistry(t *testing.T) {
 	}
 	if len(r.Names()) != 0 {
 		t.Errorf("no-tools = %v", r.Names())
+	}
+	r, err = filterToolRegistry(base, builtins, []string{"+web_search,+web_fetch"}, nil, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(r); !strings.Contains(got, "web_search") || !strings.Contains(got, "web_fetch") || !strings.Contains(got, "read") {
+		t.Errorf("explicit web tools = %s", got)
+	}
+	r, err = filterToolRegistry(base, builtins, []string{"web_fetch"}, nil, false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(r); !strings.Contains(got, "web_fetch") || strings.Contains(got, "web_search") || strings.Contains(got, "read") {
+		t.Errorf("plain web allowlist = %s", got)
+	}
+	r, err = filterToolRegistry(base, builtins, []string{"+web_search,+web_fetch"}, nil, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := names(r); strings.Contains(got, "web_search") || strings.Contains(got, "web_fetch") {
+		t.Errorf("no-builtin-tools must remove web tools: %s", got)
 	}
 }
 

@@ -132,6 +132,7 @@ func forkSession(ctx context.Context, store *session.FileStore, ref, workDir, mo
 			Name:  forkName,
 		},
 		Messages: append([]llm.Message(nil), src.Messages...),
+		Custom:   session.CopyCustom(src.Custom),
 	}
 	if err := store.Save(ctx, fork); err != nil {
 		return nil, fmt.Errorf("save forked session: %w", err)

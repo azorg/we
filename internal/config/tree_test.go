@@ -61,7 +61,7 @@ func TestBuildMenuTreeBranchesPathsAndSchema(t *testing.T) {
 		"models:providers.<name>.models.<id>.power-watts",
 		"models:providers.<name>.models.<id>.energy-price-kwh",
 		"models:providers.<name>.models.<id>.energy-j-per-token",
-		"keys:list", "keys:reset", "keys:app.model.save", "keys:tui.editor.cursorUp",
+		"keys:list", "keys:reset", "keys:app.model.select", "keys:tui.editor.cursorUp",
 		"mcp:list", "mcp:add", "mcp:edit", "mcp:remove",
 		"mcp:servers.<name>.command", "mcp:servers.<name>.args",
 		"mcp:servers.<name>.env", "mcp:servers.<name>.cwd",

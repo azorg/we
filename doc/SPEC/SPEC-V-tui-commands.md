@@ -7,7 +7,7 @@
 | Версия | 0.0.1 |
 | Дата | 2026-12-20 |
 | Статус | DRAFT |
-| Задача | `WE-0061`, `REQ-TUI-022`, план 0058 |
+| Задача | `WE-0061`, `REQ-TUI-022`, план 0058; единое дерево `config` — ADR-0022 |
 
 ## 1. Назначение
 
@@ -22,13 +22,19 @@ man-страниц RU/EN. Единственный источник истины
 
 | Группа | Команды | Назначение |
 |---|---|---|
-| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/config`, `/lang`, `/wizard`, `/theme`, `/hotkeys`, `/energy` | выбор модели/thinking, область моделей, настройки по областям (`/config [<area> [<param>] [<value>]]`), язык, мастер, тема, горячие клавиши, энергопараметры/калибровка |
-| Permissions | `/perm`, `/mode`, `/full-access` | правила прав (включая директивы `read-all`/`all`), режим прав (алиасы `read-all`=`ask`, `all`=`full-access`), полный доступ |
-| Privacy | `/redaction`, `/preview-request` | маскирование чувствительных данных, предпросмотр запроса без отправки |
+| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/config` | активная модель сессии (выбор через `pkg/menu`, без сохранения `models:default-model`), thinking, область моделей, единое дерево конфигурации/состояния (`/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|<branch> [<operation> [args...]]]`): ветки `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth` |
+| Privacy | `/preview-request` | предпросмотр маскированного запроса провайдеру без отправки |
+| Web | `/web` | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии (по умолчанию при старте выключено; `REQ-TOOL-004`) |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
-| Context | `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`, `/copy`, `/changelog` | контекст, доверие, MCP, вход, копирование, версия |
-| General | `/help`, `/search`, `/debug`, `/quit`, `/exit` | справка, поиск, отладочная диагностика, выход |
+| Context | `/compact`, `/tree`, `/reload`, `/copy`, `/changelog` | контекст, история, перезагрузка, копирование, версия |
+| General | `/help`, `/debug`, `/search`, `/quit`, `/exit` | справка, отладочная диагностика, поиск, выход |
 | Custom | `/skill:<name>`, `/<prompt-template>` | динамические команды скилов и шаблонов промптов |
+
+Права, режим прав, доверие, MCP, credential, ключи клавиш, redaction и
+темы не имеют отдельных slash-команд: они доступны только как листья и
+операции веток единого дерева `/config` (и эквивалентно через CLI
+`we config`). Approval/trust prompt при старте/действии сохраняется и не
+является slash-командой.
 
 ## 3. Справка и автодополнение
 
@@ -36,24 +42,51 @@ man-страниц RU/EN. Единственный источник истины
 - `/help <command>` и `/<command> -h|--help` — usage, описание,
   аргументы и примеры без выполнения действия.
 - Живое автодополнение `/` показывает все команды с описанием; аргументы
-  и подкоманды (`/model`, `/thinking`, `/config`, `/perm`, `/redaction`,
-  `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`,
-  `/energy`, `/help`, `/login`, `/logout` и др.) подсказываются по мере ввода.
-- Для `/config` подсказываются области (`lang`, `mode`, `model`, `theme`,
-  `keys`, `limits` и др.), параметры и допустимые значения; в поле
-  ввода и в мастере области `TAB` циклически дополняет варианты, а
-  подсказка показывает допустимые варианты и текущее значение по
-  умолчанию (`/config lang` — мастер области, `/config lang ru` — прямой
-  ввод, `/config keys` — мастер всех горячих клавиш с просмотром
-  текущих привязок, вводом символических имён или захватом нажатой
-  комбинации и созданием `keybindings.yaml` при первом вызове,
-  `/config keys --defaults` — создать/перезаписать файл привязок
-  умолчаниями без мастера; `REQ-TUI-005`, `SPEC-T` §5.3b).
-- Для `/perm` и `/mode` подсказываются директивы `read-all` и
-  `all` (наряду с инструментами, правилами и режимами); `/perm
-  read-all`, `/perm all`, `/perm allow|deny|revoke read-all|all`
-  работают как в CLI (`REQ-SEC-048`).
-- Неизвестная команда выдаёт понятную ошибку с ближайшими командами.
+  и подкоманды (`/model`, `/thinking`, `/config`, `/resume`, `/export`,
+  `/import`, `/tree`, `/help`, `/web` и др.) подсказываются по мере ввода.
+- Для `/config` подсказываются действия (`get`, `set`, `unset`, `show`,
+  `validate`, `reload`), ветки (`config`, `models`, `keys`, `mcp`,
+  `permissions`, `trust`, `auth`), канонические пути
+  `<branch>:<path>` (например, `config:theme`, `config:ui.lang`,
+  `config:permission-mode`, `config:redaction.*`, `config:limits.*`,
+  `config:http-proxy`, `models:default-model`,
+  `models:providers.<name>.models.<id>.context-window`,
+  `keys:<action>`, `mcp:servers.<name>.*`,
+  `permissions:user.rules[].effect`,
+  `trust:decisions.<workspace>.decision`, `auth:entries.<provider>.type`)
+  и допустимые значения/операции из каталога схемы; токен пути допускает
+  необязательный ведущий `/`.
+- Полный `TAB` на любом уровне дерева `/config`: `TAB`/`Shift+Tab`
+  циклически перебирают детей/кандидатов и показывают `(i/N)` без
+  автопробела и закрытия меню после первого кандидата; ввод символов
+  фильтрует/сбрасывает цикл; `Enter` — спуститься в ветку/секцию, открыть
+  лист/редактор или применить; `Esc` — вернуться на уровень вверх/отменить
+  без записи. В строке команды `TAB` работает по сегментам пути и
+  значения (например, `/config set config:theme <TAB>` циклит темы,
+  `/config models <TAB>` — операции/провайдеры/модели); полный путь можно
+  набрать или собрать `TAB`-ом (`REQ-TUI-005`, `REQ-TUI-028`, `SPEC-T`
+  §5.3b).
+- `/config models` — единый вход ветки `models`: интерактивный мастер/CRUD
+  провайдеров и моделей, credential/default, энергия и калибровка;
+  `/config keys` — список, правка, `--defaults` и захват комбинаций
+  (`keybindings.yaml` создаётся при первом вызове); `/config auth` —
+  статус/set/login/logout/check со скрытым вводом секрета (печать
+  credential — только явными операциями `print-api-key`/
+  `print-bearer-token`); `/config` не показывает секретные листья в
+  общем get/show.
+- `/model` использует общий `pkg/menu` в режиме выбора активной модели
+  сессии: список моделей с поиском/маркером текущей, `TAB`/`Enter`/`Esc`;
+  переключает только активную модель сессии и runtime `last-model`, не
+  сохраняет `models:default-model` (значение по умолчанию меняется через
+  `/config set models:default-model <ref>` или ветку `/config models`);
+  сохранение через `Ctrl+S`/действие `app.model.save` удалено.
+- Для `/web` подсказываются аргументы `on` и `off`; `/web on` включает
+  встроенные `web_search`/`web_fetch` в текущей сессии, `/web off`
+  выключает их (по умолчанию при старте/новой сессии выключены;
+  `REQ-TOOL-004`, `AC-TOOL-001`).
+- Неизвестная команда выдаёт понятную ошибку с ближайшими командами; для
+  прежнего настроечного имени — подсказку канонической ветки/пути
+  `/config` без выполнения действия.
 - Динамические команды `/skill:<name>` (при `enable-skill-commands: true`)
   и шаблоны промптов входят в тот же реестр; при конфликте имён
   приоритет у встроенной команды.

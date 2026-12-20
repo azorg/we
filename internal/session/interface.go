@@ -4,6 +4,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/azorg/we/internal/llm"
@@ -36,6 +37,19 @@ type Header struct {
 	Updated string `json:"updated"`
 }
 
+// CustomEntry is an opaque session-scoped state record (for example the
+// built-in web-tools-state toggle, REQ-TOOL-004).
+type CustomEntry struct {
+	// Type is always "custom".
+	Type string `json:"type"`
+
+	// CustomType identifies the record kind.
+	CustomType string `json:"customType"`
+
+	// Data is the JSON-encoded state payload.
+	Data json.RawMessage `json:"data,omitempty"`
+}
+
 // Session is one stored conversation.
 type Session struct {
 	// Header is the session metadata.
@@ -43,7 +57,19 @@ type Session struct {
 
 	// Messages is the conversation transcript.
 	Messages []llm.Message
+
+	// Custom holds optional session-scoped custom state entries.
+	Custom []CustomEntry
 }
+
+// WebToolsState is the payload of the web-tools-state custom entry.
+type WebToolsState struct {
+	// Enabled reports whether built-in web tools are active in the session.
+	Enabled bool `json:"enabled"`
+}
+
+// CustomWebToolsState is the session custom entry type for web tool state.
+const CustomWebToolsState = "web-tools-state"
 
 // Info is lightweight session metadata for lists.
 type Info struct {

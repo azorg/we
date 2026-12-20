@@ -11,7 +11,7 @@ import (
 func TestWizardStateFlowPricingValidationAndOptions(t *testing.T) {
 	st := NewWizardState(map[string]string{})
 	answers := []string{
-		"cloud", "openai-completions", "http://127.0.0.1:1/v1", "m1", "Cloud M",
+		"cloud", "openai-completions", "http://127.0.0.1:1/v1", "", "m1", "", "Cloud M",
 		"1M", "32K", "true", "true", "secret", "1", "0.30", "1.20", "0.006", "", "USD", "Y",
 	}
 	steps := 0
@@ -39,13 +39,14 @@ func TestWizardStateFlowPricingValidationAndOptions(t *testing.T) {
 		opts.ContextWindow != 1000000 || opts.MaxTokens != 32000 ||
 		opts.InputCost != 0.30 || opts.OutputCost != 1.20 || opts.CacheReadCost != 0.006 ||
 		opts.Currency != "USD" || opts.APIKey != "secret" || !opts.SetDefault ||
-		!opts.Thinking || !opts.ThinkingSet || !opts.Tools || !opts.ToolsSet {
+		!opts.Thinking || !opts.ThinkingSet || !opts.Tools || !opts.ToolsSet ||
+		!opts.ProviderProxySet || opts.ProviderProxy != "" || !opts.ProxySet || opts.Proxy != "" {
 		t.Fatalf("wizard options = %+v", opts)
 	}
 
 	// Validation rejects invalid values without advancing or changing data.
 	bad := NewWizardState(map[string]string{})
-	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "m1", "", "bad", "1024", "", "", "", "", "9"} {
+	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "", "m1", "", "", "bad", "1024", "", "", "", "", "9"} {
 		if _, _, err := bad.Submit(answer); err != nil && answer != "bad" && answer != "9" {
 			t.Fatalf("unexpected early error for %q: %v", answer, err)
 		}
@@ -105,8 +106,8 @@ func TestWizardDefaultsKeepExistingValues(t *testing.T) {
 		t.Fatalf("wizard defaults = %+v", d)
 	}
 	st := NewWizardState(d)
-	if len(st.Steps) != 12 {
-		t.Fatalf("base steps = %d, want 12", len(st.Steps))
+	if len(st.Steps) != 14 {
+		t.Fatalf("base steps = %d, want 14", len(st.Steps))
 	}
 	for i := 0; i < 30; i++ {
 		_, done, err := st.Submit("")
@@ -237,7 +238,9 @@ func TestWizardStateProviderChangeResetsOldModelPrefill(t *testing.T) {
 	want := map[string]string{
 		"api":                DefaultWizardAPI,
 		"base-url":           DefaultWizardBaseURL,
+		"provider-proxy":     "",
 		"model":              "",
+		"proxy":              "",
 		"name":               "",
 		"context-window":     "131072",
 		"max-tokens":         "32768",
@@ -272,6 +275,12 @@ func TestWizardStateProviderChangeResetsOldModelPrefill(t *testing.T) {
 			t.Fatalf("Accept default %s: %v", key, err)
 		}
 	}
+	if step, ok := fresh.Current(); !ok || step.Key != "provider-proxy" || step.Default != "" {
+		t.Fatalf("expected empty provider-proxy step, got %+v ok=%v", step, ok)
+	}
+	if _, _, err := fresh.Submit(""); err != nil {
+		t.Fatalf("empty provider-proxy after provider change rejected: %v", err)
+	}
 	if step, ok := fresh.Current(); !ok || step.Key != "model" || step.Default != "" {
 		t.Fatalf("expected empty model step, got %+v ok=%v", step, ok)
 	}
@@ -280,6 +289,12 @@ func TestWizardStateProviderChangeResetsOldModelPrefill(t *testing.T) {
 	}
 	if _, _, err := fresh.Submit("qwen4-35b-a3b"); err != nil {
 		t.Fatalf("new model id rejected: %v", err)
+	}
+	if step, ok := fresh.Current(); !ok || step.Key != "proxy" || step.Default != "" {
+		t.Fatalf("expected empty proxy step, got %+v ok=%v", step, ok)
+	}
+	if _, _, err := fresh.Submit(""); err != nil {
+		t.Fatalf("empty proxy after provider change rejected: %v", err)
 	}
 	if _, _, err := fresh.Submit(""); err != nil {
 		t.Fatalf("empty name rejected: %v", err)
@@ -309,7 +324,8 @@ func TestWizardStateProviderChangeResetsOldModelPrefill(t *testing.T) {
 	if opts.Provider != "bigpc-q4" || opts.Model != "qwen4-35b-a3b" || opts.API != DefaultWizardAPI ||
 		opts.BaseURL != DefaultWizardBaseURL || opts.Name != "" || opts.InputCost != 0 || opts.SetDefault ||
 		opts.ContextWindow != DefaultWizardContextWindow || opts.MaxTokens != DefaultWizardMaxTokens ||
-		opts.Thinking || !opts.ThinkingSet || opts.Tools || !opts.ToolsSet {
+		opts.Thinking || !opts.ThinkingSet || opts.Tools || !opts.ToolsSet ||
+		!opts.ProviderProxySet || opts.ProviderProxy != "" || !opts.ProxySet || opts.Proxy != "" {
 		t.Fatalf("new-provider options = %+v", opts)
 	}
 }
@@ -360,7 +376,7 @@ func TestWizardNewModelDefaultsAndExplicitUnset(t *testing.T) {
 		}
 	}
 	// Enter accepts the indicated context-window/max-tokens defaults.
-	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "m1", "", "", "", "true", "true", "", "3", "Y"} {
+	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "", "m1", "", "", "", "", "true", "true", "", "3", "Y"} {
 		if _, done, err := st.Submit(answer); err != nil {
 			t.Fatalf("Submit(%q): %v", answer, err)
 		} else if done {
@@ -374,7 +390,7 @@ func TestWizardNewModelDefaultsAndExplicitUnset(t *testing.T) {
 	}
 	// Explicit 0/none/- leaves limits unset and false clears bool prompts.
 	unset := NewWizardState(WizardDefaults(Default(), ""))
-	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "m1", "", "0", "none", "false", "false", "", "3", "Y"} {
+	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "", "m1", "", "", "0", "none", "false", "false", "", "3", "Y"} {
 		if _, done, err := unset.Submit(answer); err != nil {
 			t.Fatalf("Submit(%q): %v", answer, err)
 		} else if done {

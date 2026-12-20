@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PTY smoke test for the we TUI (start/help/hotkeys/model picker/redaction/resize/quit).
+"""PTY smoke test for the we TUI (start/help/keys/config tree/model picker/redaction/resize/quit).
 
 Usage: scripts/tui-pty-test.py [--bin bin/we]
 Exit codes: 0 PASS/SKIP, 1 FAIL, 2 usage. Requires Linux + python3 pty.
@@ -65,7 +65,7 @@ def main():
     agent_dir = os.path.join(tmp, "agent")
     os.makedirs(agent_dir, exist_ok=True)
     with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
-        f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
+        f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n      m2: {}\n")
     proc = subprocess.Popen(
         [os.path.abspath(args.bin), "tui", "--no-approve"],
         stdin=slave, stdout=slave, stderr=slave,
@@ -87,23 +87,65 @@ def main():
         if "pi-compatible" in out:
             print("tui-pty-check: FAIL: unexpected pi-compatible label in UI")
             return 1
-        os.write(master, b"/hotkeys\r")
+        os.write(master, b"/config keys list\r")
         out += read_until(master, "app.search", 5)
         if "app.search" not in out:
-            print("tui-pty-check: FAIL: /hotkeys not rendered")
+            print("tui-pty-check: FAIL: /config keys list not rendered")
             print(out[-3000:])
+            return 1
+        os.write(master, b"/config\r")
+        out += read_until(master, "[config] config", 5)
+        if "[config] config" not in out:
+            print("tui-pty-check: FAIL: /config tree root not opened")
+            print(out[-3000:])
+            return 1
+        os.write(master, b"\t")
+        out += read_until(master, "\u2192 1)", 5)
+        if "\u2192 1)" not in out:
+            print("tui-pty-check: FAIL: /config root TAB did not highlight first branch")
+            print(out[-3000:])
+            return 1
+        os.write(master, b"\t")
+        out += read_until(master, "(2/7)", 5)
+        if "(2/7)" not in out:
+            print("tui-pty-check: FAIL: /config root TAB did not cycle branches")
+            print(out[-3000:])
+            return 1
+        os.write(master, b"\x1b")
+        out += read_until(master, "config cancelled", 5)
+        if "config cancelled" not in out:
+            print("tui-pty-check: FAIL: /config tree Esc did not cancel")
             return 1
         os.write(master, b"/model\r")
         out += read_until(master, "model> ", 5)
         if "model> " not in out:
             print("tui-pty-check: FAIL: model picker not opened")
             return 1
-        os.write(master, b"\r")  # confirm current model
-        out += read_until(master, "model: ", 5)
-        os.write(master, b"/redaction status\r")
-        out += read_until(master, "redaction:", 5)
-        if "redaction:" not in out:
-            print("tui-pty-check: FAIL: /redaction status not rendered")
+        os.write(master, b"\t\t")
+        out += read_until(master, "(2/2)", 5)
+        if "(2/2)" not in out:
+            print("tui-pty-check: FAIL: model picker TAB did not cycle")
+            print(out[-2500:])
+            return 1
+        os.write(master, b"\x1b")
+        out += read_until(master, "model selection cancelled", 5)
+        if "model selection cancelled" not in out:
+            print("tui-pty-check: FAIL: model picker Esc did not cancel")
+            return 1
+        os.write(master, b"/model\r")
+        out += read_until(master, "model> ", 5)
+        os.write(master, b"\t\t")
+        out += read_until(master, "(2/2)", 5)
+        os.write(master, b"\r")  # confirm selected model
+        out += read_until(master, "model: local/m2", 5)
+        if "model: local/m2" not in out:
+            print("tui-pty-check: FAIL: model picker Enter did not select model")
+            print(out[-2500:])
+            return 1
+        os.write(master, b"/config get config:redaction.disable\r")
+        out += read_until(master, "config:redaction.disable=", 5)
+        if "config:redaction.disable=false" not in out:
+            print("tui-pty-check: FAIL: /config get config:redaction.disable not rendered")
             print(out[-2500:])
             return 1
         # Resize 80x24 -> 40x20 triggers SIGWINCH redraw.
@@ -124,7 +166,7 @@ def main():
         if rc != 0:
             print(f"tui-pty-check: FAIL: exit code {rc}")
             return 1
-        print("tui-pty-check: ok (start/help/hotkeys/model/redaction/resize/quit)")
+        print("tui-pty-check: ok (start/help/config keys/config tree/model picker/redaction/resize/quit)")
         return 0
     finally:
         try:

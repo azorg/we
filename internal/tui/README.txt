@@ -82,25 +82,12 @@ type ExtensionCommand struct {
 }
     ExtensionCommand is a dynamic slash command contributed by an extension.
 
-type Keybindings struct {
-	Bindings map[string][]string
-	Path     string
-}
+type Keybindings = config.Keybindings
     Keybindings maps action ids to key combinations.
 
 func LoadKeybindings(path string) *Keybindings
     LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as
     the second format) merged over defaults.
-
-func (kb *Keybindings) Action(key string) string
-    Action returns the action bound to a normalized key name, or "".
-
-func (kb *Keybindings) Save() error
-    Save writes bindings to the configured path (YAML by default; JSON if path
-    ends with .json), creating parent directories with 0700/0600 permissions.
-
-func (kb *Keybindings) Set(action string, keys []string) error
-    Set replaces the key list for an action and saves the file.
 
 type Options struct {
 	Streams     Streams
@@ -183,7 +170,7 @@ type Options struct {
 }
     Options configures one TUI session.
 
-type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
+type Previewer func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
     Previewer builds a masked provider request preview without sending it.
 
 type QueueController interface {

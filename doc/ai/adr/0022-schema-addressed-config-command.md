@@ -6,7 +6,7 @@
 | Файл | `doc/ai/adr/0022-schema-addressed-config-command.md` |
 | Дата | 2026-12-20 |
 | Автор | AI-ассистент |
-| Статус | ПРИНЯТО (указание Автора 2026-12-20: «Давай возьмём реализацию»; этапы реализации — по плану 0067) |
+| Статус | ПРИНЯТО; этапы 4.2–4.7 реализованы 2026-12-20 (`make check` PASS) |
 | Решение | `D-99` |
 | Область | `pkg/menu`, `internal/config`, `internal/cliui`, `internal/tui`, `internal/cmd`, SPEC/документация |
 | Заменяет | часть ADR-0020 в части дублирующих точек входа (общий движок сохраняется) |
@@ -469,6 +469,42 @@ flow переиспользуются) или если меню окажется
   `View`/`TAB`-цикл/выбор/операции/алиасы/`NormalizeToken`), покрыт
   black-box/fuzz-тестами; интеграция в `internal/config`/CLI/TUI —
   следующие этапы плана 0067.
+- Этапы 4.3–4.6 реализованы 2026-12-20 (код, без изменения формата
+  данных): в `internal/config` — каталог схемы `we` (`tree.go`),
+  `MenuSource` (`source.go`, `source_branches.go`) и wiring `Service`;
+  CLI `we config` — единое дерево (`we config` на TTY — интерактивный
+  обход; `get|set|unset <branch:path>` с необязательным ведущим `/`,
+  `show|validate|reload [target]`, ветки `config`/`models`/`keys`/`mcp`/
+  `permissions`/`trust`/`auth` с операциями); TUI `/config` — тот же
+  корень/ветки/прямые формы/операции с полным циклом `TAB`/`Shift+Tab`
+  (`(i/N)`), `Enter` (вход/применение), `Esc` (назад/отмена) и
+  фильтрацией; `/config models` сохраняет мастер/CRUD/credential/
+  default/энергию/калибровку, `/config keys` — список/правку/defaults/
+  захват комбинации. Вне дерева сохранены действия сессий/контекста/
+  общего, `/thinking`, `/scoped-models`, `/preview-request`, расширения;
+  `/model` использует `pkg/menu` в режиме выбора активной модели сессии
+  (runtime `last-model`, не `models:default-model`), сохранение default
+  через Ctrl+S и действие `app.model.save` удалены; approval/trust prompt
+  сохранён. Верхнеуровневые команды изменения конфигурации/состояния и
+  старые slash-команды/скрытые алиасы/плоские алиасы ключей удалены;
+  неизвестное старое имя возвращает подсказку канонического пути/ветки
+  без исполнения. Файловые операции (`init`/`path`/`migrate`/`edit`/
+  `reset`) и глобальные `--genconf*`/`--mkconf`/`--updateconf`/
+  `--showconf`/`--reset` остаются CLI-only; секретные листья скрыты в
+  общем get/show/list, явный вывод credential — только операции
+  `auth print-api-key`/`print-bearer-token`.
+- Этап 4.7 (выполнен): синхронизированы `SPEC.md`/`SPEC-T`/`SPEC-Q`/
+  `SPEC-H`/`TRACE-MAP.tsv`/`TRACE.tsv`, `CONFIG-SURFACE.tsv`, `PARITY.tsv`,
+  руководства RU+EN, man RU+EN, `TUI-CHECKS.tsv`/протоколы; `commands-check`
+  PASS (включая negative-check старых команд); tmux 43/43 PASS (UI-043/044),
+  CLI/TUI PTY PASS, `go test ./...` (e2e 17/17) PASS, `make check` PASS.
+  Отчёт до/после и остатки — в плане 0067 §9; активные алиасы остаются
+  пустыми (движок и тесты готовы к явным алиасам).
+- Активные алиасы: карта `pkg/menu` по умолчанию пуста; движок
+  поддерживает явные алиасы (`Tree.AddAlias`/`ResolveAlias`/`Resolve`)
+  для возможного будущего включения `/theme`→`config:theme`,
+  `/lang`→`config:ui.lang` отдельным решением; CLI и TUI используют
+  общий `NormalizeToken` с необязательным ведущим `/`.
 
 ## Раунды ревью
 

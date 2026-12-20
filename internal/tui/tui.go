@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"time"
 
@@ -21,7 +20,6 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
@@ -39,6 +37,7 @@ type session struct {
 	history               []llm.Message
 	mode                  core.PermissionMode
 	modelRef              string
+	webToolsEnabled       bool
 	setupIncomplete       bool
 	lang                  i18n.Lang
 	cfg                   config.Config
@@ -50,9 +49,9 @@ type session struct {
 	themeName             string
 	theme                 Theme
 	colors                bool
-	menu                  bool
-	menuStage             string
 	cursor                int
+	preferredVisualCol    int
+	preferredVisualSet    bool
 	hist                  []string
 	histIdx               int
 	draft                 string
@@ -121,11 +120,6 @@ type session struct {
 	wizardTabMatches      []string
 	wizardTabIdx          int
 	wizardTabLast         string
-	setupAreaPrompt       bool
-	setupArea             string
-	setupSteps            []setupStep
-	setupStep             int
-	setupData             map[string]string
 	energyWizard          bool
 	energyMode            string
 	energyModelRef        string
@@ -145,6 +139,17 @@ type session struct {
 	completionKey         string
 	completionIdx         int
 	completionDismissed   bool
+	completionCycle       cliui.CompletionCycle
+	completionCycleActive bool
+	completionCyclePrefix string
+	completionCycleBase   string
+	completionCycleSuffix string
+	completionCycleStart  int
+	completionCycleToken  string
+	completionCycleItems  []completionItem
+	completionCycleAll    []completionItem
+	cfgMenu               *configMenuState
+	modelMenu             *modelMenuState
 	editorTop             int
 	undoStack             []editSnapshot
 	redoStack             []editSnapshot
@@ -278,6 +283,9 @@ func (app) Run(ctx context.Context, opts Options) error {
 		if strings.TrimSpace(opts.SessionName) != "" {
 			s.ensureSession().Header.Name = strings.TrimSpace(opts.SessionName)
 		}
+		if s.sess != nil {
+			s.webToolsEnabled = s.sess.WebToolsEnabled()
+		}
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
 		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
@@ -288,15 +296,15 @@ func (app) Run(ctx context.Context, opts Options) error {
 					s.say(line)
 				}
 			}
-			s.say("  TUI: /wizard — connect a provider and model (cancel to skip)")
-			s.say("  CLI: we config wizard --provider <name> --model <id> --api-key-stdin")
-			s.say("  CLI: we auth set --provider <name> --api-key-stdin")
-			s.say("Type /wizard to start, or /help for all commands.")
+			s.say("  TUI: /config models — connect a provider and model (cancel to skip)")
+			s.say("  CLI: we config models add --provider <name> --model <id> --api-key-stdin")
+			s.say("  CLI: we config auth set --provider <name> --api-key-stdin")
+			s.say("Type /config models to start, or /help for all commands.")
 		}
 	}
 	// LLM access comes first: do not mix the project trust question into
 	// first-run setup. It is asked after setup completes (for example after
-	// /wizard saves a working provider/model).
+	// /config models saves a working provider/model).
 	if !s.setupIncomplete {
 		s.maybeTrustPrompt()
 	}
@@ -364,12 +372,12 @@ func (s *session) highlightHintLine(line string) string {
 			"Type y to allow, or n to deny.",
 			"Type "+Paint("y", s.theme.Success, true)+" to allow, or "+Paint("n", s.theme.Error, true)+" to deny.")
 	}
-	for _, cmd := range []string{"/wizard", "/help", "/hotkeys"} {
+	for _, cmd := range []string{"/config", "/help"} {
 		if strings.Contains(line, cmd) {
 			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Prompt, true))
 		}
 	}
-	for _, cmd := range []string{"we config wizard", "we auth set", "we config provider add", "we config model add"} {
+	for _, cmd := range []string{"we config models", "we config auth", "we config set"} {
 		if strings.Contains(line, cmd) {
 			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Accent, true))
 		}
@@ -440,16 +448,20 @@ func (s *session) sayHighlightedCommands(text string) {
 // frame so modal input modes are visibly distinct from the normal prompt.
 func (s *session) inputModeIndicator() (string, string) {
 	switch {
-	case s.setupAreaPrompt:
-		return "Config area · Enter=ok, Esc=cancel, Tab=complete", s.theme.Prompt
-	case s.setupWizardActive():
-		step := s.setupSteps[s.setupStep]
-		label := fmt.Sprintf("Config wizard %s %d/%d · %s · Enter=ok, Esc=cancel",
-			s.setupArea, s.setupStep+1, len(s.setupSteps), step.Key)
-		if len(step.Choices) > 0 {
-			label += ", Tab=complete"
+	case s.cfgMenu != nil:
+		view := s.configMenuView()
+		label := "Config"
+		if view.Path != "" {
+			label += " " + view.Path
 		}
-		return label, s.theme.Prompt
+		if view.Editing {
+			label += " · TAB cycle, Enter apply, Esc cancel"
+		} else {
+			label += " · TAB cycle, Enter open, Esc back"
+		}
+		return label, s.theme.Accent
+	case s.modelMenu != nil:
+		return "Model · TAB cycle, Enter select, Esc cancel", s.theme.Accent
 	case s.wizard:
 		key := "question"
 		total := len(s.wizardSteps)
@@ -489,16 +501,11 @@ func (s *session) inputModeIndicator() (string, string) {
 	case s.picker != "":
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.trustMenu != nil:
-		if s.trustMenu.mode == "approval" {
-			return "Approval · " + s.trustMenu.stage + " · ?=help", s.theme.Warning
-		}
-		return "Permissions · " + s.trustMenu.stage + " · ?=help", s.theme.Accent
+		return "Approval · " + s.trustMenu.stage + " · ?=help", s.theme.Warning
 	case s.pendingApproval != nil:
 		return "Approval · ?=help", s.theme.Warning
 	case s.searchOpen:
 		return "Search · Enter next, Esc close", s.theme.Accent
-	case s.menuStage != "":
-		return "Settings · " + s.menuStage, s.theme.Accent
 	default:
 		return "", ""
 	}
@@ -510,10 +517,17 @@ func (s *session) inputModeIndicator() (string, string) {
 func (s *session) inputPromptPrefix() string {
 	var prompt string
 	switch {
-	case s.setupAreaPrompt:
-		prompt = "Config area (Tab=complete, Enter=select, Esc=cancel):"
-	case s.setupWizardActive():
-		prompt = s.setupStepPrompt(s.setupSteps[s.setupStep])
+	case s.cfgMenu != nil:
+		view := s.configMenuView()
+		if view.Editing {
+			prompt = fmt.Sprintf("config %s value (TAB cycle, Enter=apply, Esc=cancel):", view.Path)
+		} else if view.Path != "" {
+			prompt = fmt.Sprintf("config %s>", view.Path)
+		} else {
+			prompt = "config>"
+		}
+	case s.modelMenu != nil:
+		prompt = "model>"
 	case s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps):
 		prompt = s.wizardSteps[s.wizardStep].Prompt
 	case s.energyWizard && s.energyStep >= 0 && s.energyStep < len(s.energySteps):
@@ -523,8 +537,6 @@ func (s *session) inputPromptPrefix() string {
 		if s.trustRetry {
 			prompt = "Please answer y (trust) or n (deny). " + prompt
 		}
-	case s.trustMenu != nil && s.trustMenu.stage == "resource":
-		prompt = fmt.Sprintf("resource for %s %s [empty=cancel]:", trustAccessLabel(s.trustMenu.access), trustScopeLabel(s.trustMenu.scope))
 	case s.trustMenu != nil:
 		if s.trustMenu.mode == "approval" {
 			prompt = "approval>"
@@ -716,7 +728,7 @@ func (s *session) handleCommand(line string) string {
 	}
 	args := fields[1:]
 	if strings.HasPrefix(cmd, "/skill:") && !s.cfg.EnableSkillCommands {
-		return "error: skill commands are disabled (enable-skill-commands: false; enable with `we config set enable-skill-commands true` and /reload)"
+		return "error: skill commands are disabled (enable-skill-commands: false; enable with `we config set config:enable-skill-commands true` and /config reload)"
 	}
 	if hasHelpFlag(args) {
 		return s.commandHelpText(cmd)
@@ -729,306 +741,6 @@ func (s *session) handleCommand(line string) string {
 		return s.unknownCommandText(cmd)
 	}
 	return spec.Handler(s, args)
-}
-
-func managedModeError(mode string) string {
-	return config.ManagedModeError(mode)
-}
-
-func (s *session) handlePermissions(args []string) string {
-	if s.permissions == nil {
-		return "error: permissions service unavailable"
-	}
-	if len(args) > 0 && args[0] == "help" {
-		return s.commandHelpText("/perm")
-	}
-	if len(args) == 0 || args[0] == "menu" {
-		return s.openManageTrustMenu()
-	}
-	if args[0] == "list" {
-		entries, err := s.permissions.List()
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		if mp, perr := policy.Load(); perr == nil && mp != nil {
-			for _, tool := range mp.DenyTools {
-				entries = append(entries, perm.ListEntry{Rule: perm.Rule{Tool: tool, Resource: "*", Effect: perm.Deny, Scope: perm.Scope("managed"), Source: "managed", Created: mp.Source}})
-			}
-			for _, rule := range mp.DenyResources {
-				entries = append(entries, perm.ListEntry{Rule: perm.Rule{Tool: rule.Tool, Resource: rule.Resource, Effect: perm.Deny, Scope: perm.Scope("managed"), Source: "managed", Created: mp.Source}})
-			}
-		}
-		var lines []string
-		lines = append(lines, "workspace: "+s.permissions.Workspace)
-		lines = append(lines, "mode: "+string(s.mode))
-		if len(entries) == 0 {
-			lines = append(lines, "rules: none")
-			return strings.Join(lines, "\n")
-		}
-		lines = append(lines, "rules:")
-		for _, e := range entries {
-			lines = append(lines, fmt.Sprintf("  [%s] %s %s %q id=%s", e.Source, e.Effect, e.Tool, e.Resource, e.ID))
-		}
-		return strings.Join(lines, "\n")
-	}
-	sub := args[0]
-	rest := args[1:]
-	scope := perm.Project
-	scopeSet := false
-	var filtered []string
-	for i := 0; i < len(rest); i++ {
-		if rest[i] == "--scope" && i+1 < len(rest) {
-			sc, err := perm.ParseScope(rest[i+1])
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			scope = sc
-			scopeSet = true
-			i++
-			continue
-		}
-		filtered = append(filtered, rest[i])
-	}
-	rest = filtered
-	switch sub {
-	case "allow", "deny":
-		if len(rest) == 0 {
-			return "usage: /perm " + sub + " <tool|read-all|all> [resource] [--scope project|user|session]"
-		}
-		tool := rest[0]
-		resource := ""
-		explicitResource := false
-		if len(rest) > 1 {
-			resource = rest[1]
-			explicitResource = true
-		}
-		effect := perm.Allow
-		if sub == "deny" {
-			effect = perm.Deny
-		}
-		if _, ok := perm.ParseDirective(tool); ok {
-			rules, err := s.permissions.GrantDirective(scope, tool, resource, effect)
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			lines := make([]string, 0, len(rules))
-			for _, rule := range rules {
-				lines = append(lines, fmt.Sprintf("rule added: [%s] %s %s %q id=%s", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID))
-			}
-			return strings.Join(lines, "\n")
-		}
-		if !explicitResource {
-			resource = "*"
-		}
-		rule, err := s.permissions.Grant(scope, tool, resource, effect)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return fmt.Sprintf("rule added: [%s] %s %s %q id=%s", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
-	case "read-all", "all":
-		resource := ""
-		if len(rest) > 0 {
-			resource = rest[0]
-		}
-		rules, err := s.permissions.GrantDirective(scope, sub, resource, perm.Allow)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		lines := make([]string, 0, len(rules))
-		for _, rule := range rules {
-			lines = append(lines, fmt.Sprintf("rule added: [%s] %s %s %q id=%s", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID))
-		}
-		return strings.Join(lines, "\n")
-	case "revoke":
-		if len(rest) == 0 {
-			return "usage: /perm revoke <id|tool> [resource]"
-		}
-		target := rest[0]
-		resource := ""
-		if len(rest) > 1 {
-			resource = rest[1]
-		}
-		var scopeArg perm.Scope
-		if scopeSet {
-			scopeArg = scope
-		}
-		tool := target
-		if entries, err := s.permissions.List(); err == nil {
-			for _, e := range entries {
-				if e.ID == target {
-					removed, err := s.permissions.Revoke(scopeArg, target, "", "")
-					if err != nil {
-						return "error: " + err.Error()
-					}
-					return fmt.Sprintf("rules removed: %d", removed)
-				}
-			}
-		}
-		var removed int
-		var err error
-		if _, ok := perm.ParseDirective(tool); ok {
-			removed, err = s.permissions.RevokeDirective(scopeArg, tool, resource)
-		} else {
-			removed, err = s.permissions.Revoke(scopeArg, "", tool, resource)
-		}
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return fmt.Sprintf("rules removed: %d", removed)
-	case "reset":
-		scopeArg := scope
-		if len(rest) > 0 {
-			if strings.EqualFold(rest[0], "all") {
-				scopeArg = ""
-			} else if sc, err := perm.ParseScope(rest[0]); err == nil {
-				scopeArg = sc
-			} else {
-				return "error: " + err.Error()
-			}
-		}
-		removed, err := s.permissions.Reset(scopeArg)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return fmt.Sprintf("rules reset: %d", removed)
-	case "mode":
-		if len(rest) == 0 {
-			return "mode: " + string(s.mode)
-		}
-		m, err := perm.ParseMode(rest[0])
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		if msg := managedModeError(string(m)); msg != "" {
-			return msg
-		}
-		s.mode = core.PermissionMode(m)
-		svc := &config.Service{Dir: config.DefaultDir()}
-		if _, err := svc.Update(func(c *config.Config) error {
-			c.PermissionMode = string(m)
-			return nil
-		}); err != nil {
-			return "error: " + err.Error()
-		}
-		return "permission-mode: " + string(s.mode)
-	default:
-		return fmt.Sprintf("unknown /perm subcommand %q", sub)
-	}
-}
-
-func (s *session) handleRedaction(args []string) string {
-	if len(args) == 0 || args[0] == "status" {
-		return fmt.Sprintf("redaction: %s", enabledWord(s.redaction.Enabled()))
-	}
-	switch args[0] {
-	case "on", "off":
-		enabled := args[0] == "on"
-		s.redaction.SetEnabled(enabled)
-		svc := &config.Service{Dir: config.DefaultDir()}
-		if _, err := svc.Update(func(c *config.Config) error {
-			c.Redaction.Disable = !enabled
-			return nil
-		}); err != nil {
-			return "error: " + err.Error()
-		}
-		if !enabled {
-			return "warning: redaction disabled; sensitive data may be sent to the LLM provider\nredaction: disabled"
-		}
-		return "redaction: enabled"
-	case "preview":
-		text := strings.Join(args[1:], " ")
-		if text == "" {
-			return "usage: /redaction preview TEXT"
-		}
-		return s.redaction.MaskForProvider(text)
-	case "style":
-		if len(args) < 2 {
-			return "redaction.style: " + effectiveRedactionStyle(s.cfg.Redaction.Style)
-		}
-		st := strings.ToLower(strings.TrimSpace(args[1]))
-		if st != "placeholder" && st != "surrogate" {
-			return "error: usage: /redaction style placeholder|surrogate"
-		}
-		updated, err := s.updateRedactionConfig(func(c *config.Config) {
-			c.Redaction.Style = st
-		})
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		s.applyRedactionOptions(updated)
-		return "redaction.style: " + effectiveRedactionStyle(updated.Redaction.Style)
-	case "markers":
-		return s.handleRedactionMarkers(args[1:])
-	default:
-		return fmt.Sprintf("unknown /redaction subcommand %q", args[0])
-	}
-}
-
-func effectiveRedactionStyle(style string) string {
-	style = strings.ToLower(strings.TrimSpace(style))
-	if style == "surrogate" || style == "format" {
-		return "surrogate"
-	}
-	return "placeholder"
-}
-
-func (s *session) updateRedactionConfig(fn func(*config.Config)) (config.Config, error) {
-	svc := &config.Service{Dir: config.DefaultDir()}
-	return svc.Update(func(c *config.Config) error {
-		fn(c)
-		return nil
-	})
-}
-
-func (s *session) handleRedactionMarkers(args []string) string {
-	sub := "show"
-	if len(args) > 0 {
-		sub = strings.ToLower(strings.TrimSpace(args[0]))
-	}
-	show := func() string {
-		enabled, prefix, closeSeq, escape := s.cfg.Redaction.EffectiveRedactionMarkers()
-		return fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q", enabledWord(enabled), prefix, closeSeq, escape)
-	}
-	if sub == "show" || sub == "" {
-		return show()
-	}
-	value := ""
-	if len(args) > 1 {
-		value = strings.Join(args[1:], " ")
-	}
-	updated, err := s.updateRedactionConfig(func(c *config.Config) {
-		if c.Redaction.Markers == nil {
-			c.Redaction.Markers = &config.RedactionMarkersConfig{}
-		}
-		switch sub {
-		case "on", "off":
-			b := sub == "on"
-			c.Redaction.Markers.Enabled = &b
-		case "prefix":
-			c.Redaction.Markers.Prefix = value
-		case "close":
-			c.Redaction.Markers.Close = value
-		case "escape":
-			c.Redaction.Markers.Escape = value
-		}
-	})
-	if err != nil || (sub != "on" && sub != "off" && value == "") {
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return "error: usage: /redaction markers [show|on|off|prefix X|close X|escape X]"
-	}
-	if sub != "on" && sub != "off" && sub != "prefix" && sub != "close" && sub != "escape" {
-		return fmt.Sprintf("unknown /redaction markers subcommand %q", sub)
-	}
-	s.cfg = updated
-	s.applyRedactionOptions(updated)
-	out := show()
-	if sub == "prefix" && (updated.Redaction.Markers.Prefix == "#[" || updated.Redaction.Markers.Prefix == "#") {
-		out = "warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\\\\n" + out
-	}
-	return out
 }
 
 func enabledWord(v bool) string {
@@ -1068,7 +780,7 @@ func (s *session) answerTrust(line string) {
 
 func (s *session) submit(ctx context.Context, line string) {
 	line = strings.TrimSpace(line)
-	if line == "" && !s.wizard && !s.energyWizard && !s.setupActive() && s.trustMenu == nil {
+	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil {
 		return
 	}
 	line = s.expandPastes(line)
@@ -1076,12 +788,19 @@ func (s *session) submit(ctx context.Context, line string) {
 		s.ui.handleDialogLine(line)
 		return
 	}
-	if s.trustMenu != nil {
-		if s.trustMenu.stage == "resource" {
-			out, done, decision, close := s.handleTrustMenuResource(line)
-			s.applyTrustMenuResult(done, decision, out, close, line)
-			return
+	if s.cfgMenu != nil {
+		if out := s.handleConfigMenuLine(line); out != "" {
+			s.sayService(out)
 		}
+		return
+	}
+	if s.modelMenu != nil {
+		if out := s.handleModelMenuLine(line); out != "" {
+			s.sayService(out)
+		}
+		return
+	}
+	if s.trustMenu != nil {
 		done, decision, output, close := s.handleTrustMenuKey(line)
 		s.applyTrustMenuResult(done, decision, output, close, line)
 		return
@@ -1106,20 +825,8 @@ func (s *session) submit(ctx context.Context, line string) {
 		}
 		return
 	}
-	if s.setupActive() {
-		if out := s.handleSetupInput(line); out != "" {
-			s.sayService(out)
-		}
-		return
-	}
 	if s.picker != "" {
 		if out := s.handlePickerInput(line); out != "" {
-			s.sayService(out)
-		}
-		return
-	}
-	if s.menu {
-		if out := s.handleMenu(line); out != "" {
 			s.sayService(out)
 		}
 		return
@@ -1218,6 +925,7 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 	}
 	s.beginUserGroup(line)
 	approver := &tuiApprover{session: s}
+	ctx = s.webContext(ctx)
 	res, err := s.opts.Executor(ctx, expanded, attachments, s.history, s.mode, s.effectiveModelRef(), approver, nil)
 	if err != nil {
 		s.applyExecPartialResult(ctx, res)
@@ -1226,6 +934,10 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		return
 	}
 	s.applyExecResult(ctx, res)
+}
+
+func (s *session) webContext(ctx context.Context) context.Context {
+	return tools.WithWebTools(ctx, s.webToolsEnabled)
 }
 
 func (s *session) projectTrusted() bool {
@@ -1480,6 +1192,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.iterRXToks = 0
 	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
+	execCtx = s.webContext(execCtx)
 	s.execCancel = cancel
 	approver := &tuiApprover{session: s}
 	history := s.history
@@ -1813,27 +1526,6 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.saveCurrentSession(ctx)
 }
 
-func (s *session) handleTheme(args []string) string {
-	if len(args) == 0 {
-		return "theme: " + s.themeName + "\navailable: " + strings.Join(s.themeNames(), ", ")
-	}
-	name := strings.TrimSpace(args[0])
-	t, ok := s.lookupTheme(name)
-	if !ok {
-		return fmt.Sprintf("error: unknown theme %q (available: %s)", name, strings.Join(s.themeNames(), ", "))
-	}
-	s.themeName = name
-	s.theme = t
-	svc := &config.Service{Dir: config.DefaultDir()}
-	if _, err := svc.Update(func(c *config.Config) error {
-		c.Theme = name
-		return nil
-	}); err != nil {
-		return "error: " + err.Error()
-	}
-	return "theme: " + name
-}
-
 func (s *session) language() i18n.Lang {
 	if s.lang == "" {
 		return i18n.EN
@@ -1875,674 +1567,6 @@ func (s *session) reloadConfig() string {
 	s.doubleEscapeAction = normalizeDoubleEscapeAction(cfg.DoubleEscapeAction)
 	s.hideThinking = cfg.HideThinkingBlock
 	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s skills=%d prompts=%d", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef, len(s.skills), len(s.prompts))
-}
-
-func (s *session) settingsMenuText() string {
-	redactState := "disabled"
-	if s.redaction != nil {
-		redactState = enabledWord(s.redaction.Enabled())
-	}
-	selector := s.cfg.DefaultModel
-	if selector == "" {
-		selector = s.modelRef
-	}
-	return strings.Join([]string{
-		s.tr("settings.title"),
-		"  1  Permission mode  [" + string(s.mode) + "]   chat|ask|read-all|accept-edits|full-access|all",
-		"  2  Default model    [" + selector + "]   provider/model[:thinking]|last|default|auto",
-		"  3  Theme            [" + s.themeName + "]   built-in and user YAML themes",
-		"  4  Toggle redaction [" + redactState + "]",
-		"  5  Show effective configuration (YAML)",
-		"  6  Reload configuration from disk",
-		"  7  Keybindings      hotkeys/menu editor",
-		"  8  Mouse capture    [" + enabledWord(s.mouse) + "] click/wheel in TUI",
-		"  9  Provider wizard  add provider/model and credential (no echo in raw mode)",
-		"  10 Scrollbar mode   [" + s.scrollbarMode + "]   auto|always|hidden",
-		"  11 Double Esc       [" + s.doubleEscapeAction + "]   tree|fork|none",
-		"  12 Skill commands   [" + enabledWord(s.cfg.EnableSkillCommands) + "]   /skill:<name>",
-		"  13 Scroll lines     [" + fmt.Sprintf("%d", s.scrollStep()) + "]   wheel step " + fmt.Sprintf("%d..%d", config.MinScrollLines, config.MaxScrollLines),
-		"  14 Quiet startup    [" + s.cfg.QuietStartup + "]   false|true|header",
-		"  15 TUI mode         [" + s.cfg.TuiMode + "]   fullscreen|regular",
-		"  16 Log level        [" + s.cfg.LogLevel + "]   debug|info|warn|error",
-		"  17 Max tokens       [" + fmt.Sprintf("%d", s.cfg.MaxTokens) + "]",
-		"  18 Max steps        [" + fmt.Sprintf("%d", s.cfg.MaxSteps) + "]",
-		"  19 Session dir      [" + s.cfg.SessionDir + "]",
-		"  20 Redaction entities  [" + strings.Join(s.cfg.Redaction.Entities, ",") + "]",
-		"  21 Redaction allowlist [" + strings.Join(s.cfg.Redaction.Allowlist, ",") + "]",
-		"  22 Redaction tags      [" + formatRedactionTags(s.cfg.Redaction.Tags) + "]",
-		"  23 Compaction         [" + enabledWord(s.cfg.Compaction.Enabled) + "]   auto context compaction",
-		"  24 Compaction reserve [" + fmt.Sprintf("%d", s.cfg.Compaction.ReserveTokens) + "]   tokens",
-		"  25 Compaction keep    [" + fmt.Sprintf("%d", s.cfg.Compaction.KeepRecentTokens) + "]   recent tokens (0=6 msgs)",
-		"  26 Branch summary     [" + enabledWord(s.cfg.Compaction.BranchSummary) + "]   on fork",
-		"  27 Language           [" + s.cfg.UI.Lang + "]   auto|ru|en",
-		"  28 Subagent max depth [" + fmt.Sprintf("%d", s.cfg.SubagentMaxDepth) + "]",
-		"  29 Resource limits    [bash=" + fmt.Sprintf("%d", s.cfg.Limits.BashTimeoutMS) + "ms, llm=" + fmt.Sprintf("%d", s.cfg.Limits.LLMTimeoutSeconds) + "s, session-tokens=" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
-		"  30 Strict config     [" + enabledWord(s.cfg.StrictConfig) + "]   unknown keys fail closed",
-		"  31 Project trust     [" + s.cfg.DefaultProjectTrust + "]   ask|trusted|denied",
-		"  32 Hide thinking     [" + enabledWord(s.cfg.HideThinkingBlock) + "]   hide streaming thinking blocks",
-		"  33 Auto-continue     [" + enabledWord(s.cfg.AutoContinueAtUsageLimit) + "]   wait for usage-limit reset and continue",
-		"  34 Tokens/sec window [" + fmt.Sprintf("%d", s.cfg.TpsWindowSeconds) + "]   Working tok/s sliding window " + fmt.Sprintf("%d..%d", config.MinTpsWindowSeconds, config.MaxTpsWindowSeconds) + "s",
-		"  search <text>       filter settings by keyword",
-		"  0  Back",
-	}, "\n")
-}
-
-func (s *session) handleMenu(line string) string {
-	line = strings.TrimSpace(line)
-	if line == "" {
-		return s.settingsMenuText()
-	}
-	if strings.HasPrefix(strings.ToLower(line), "search ") {
-		q := strings.ToLower(strings.TrimSpace(line[len("search "):]))
-		if q == "" {
-			return "usage: search <keyword>"
-		}
-		var matches []string
-		for _, l := range strings.Split(s.settingsMenuText(), "\n") {
-			if strings.Contains(strings.ToLower(l), q) {
-				matches = append(matches, l)
-			}
-		}
-		if len(matches) == 0 {
-			return "settings search: no matches"
-		}
-		return "settings matches:\n" + strings.Join(matches, "\n")
-	}
-	if s.menuStage == "keys" || s.menuStage == "keyaction" || s.menuStage == "keyedit" {
-		return s.handleKeybindingsMenu(line)
-	}
-	if s.menuStage == "limits" {
-		s.menuStage = ""
-		switch line {
-		case "0", "q", "back":
-			return s.settingsMenuText()
-		case "1":
-			s.menuStage = "limit_bash_timeout"
-			return "enter limits.bash-timeout-ms (positive integer):"
-		case "2":
-			s.menuStage = "limit_bash_output"
-			return "enter limits.bash-max-output-bytes (positive integer):"
-		case "3":
-			s.menuStage = "limit_read_bytes"
-			return "enter limits.read-max-bytes (positive integer):"
-		case "4":
-			s.menuStage = "limit_search_lines"
-			return "enter limits.search-max-lines (positive integer):"
-		case "5":
-			s.menuStage = "limit_llm_timeout"
-			return "enter limits.llm-timeout-seconds (positive integer):"
-		case "6":
-			s.menuStage = "limit_ext_timeout"
-			return "enter limits.extension-timeout-seconds (positive integer):"
-		case "7":
-			s.menuStage = "limit_session_tokens"
-			return "enter limits.session-max-tokens (0 = unlimited):"
-		case "8":
-			s.menuStage = "limit_session_cost"
-			return "enter limits.session-max-cost (0 = unlimited):"
-		case "9":
-			s.menuStage = "limit_session_duration"
-			return "enter limits.session-max-duration-seconds (0 = unlimited):"
-		case "10":
-			s.menuStage = "limit_parallel_subagents"
-			return "enter limits.parallel-subagents (positive integer):"
-		case "11":
-			s.menuStage = "limit_bash_memory"
-			return "enter limits.bash-memory-mb (0 = unlimited):"
-		case "12":
-			s.menuStage = "limit_bash_processes"
-			return "enter limits.bash-process-max (0 = unlimited):"
-		case "13":
-			s.menuStage = "limit_bash_file_size"
-			return "enter limits.bash-file-size-mb (0 = unlimited):"
-		default:
-			return "unknown limit item " + line
-		}
-	}
-	if strings.HasPrefix(s.menuStage, "limit_") {
-		stage := s.menuStage
-		s.menuStage = ""
-		if out, ok := s.applyLimitSetting(stage, line); ok {
-			return out
-		}
-	}
-	if s.menuStage != "" {
-		stage := s.menuStage
-		s.menuStage = ""
-		switch stage {
-		case "mode":
-			m, err := perm.ParseMode(line)
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			if msg := managedModeError(string(m)); msg != "" {
-				return msg
-			}
-			s.mode = core.PermissionMode(m)
-			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { c.PermissionMode = string(m); return nil }); err != nil {
-				return "error: " + err.Error()
-			}
-			return "applied: mode=" + string(s.mode)
-		case "model":
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(line) })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			if ref, err := updated.DefaultModelRef(); err == nil {
-				s.modelRef = ref
-			}
-			return "applied: model=" + s.modelRef
-		case "theme":
-			return s.handleTheme([]string{line})
-		case "scrollbar":
-			m := normalizeScrollbarMode(line)
-			if m != "auto" && m != "always" && m != "hidden" {
-				return "error: invalid scrollbar mode (auto|always|hidden)"
-			}
-			s.scrollbarMode = m
-			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { c.FullscreenScrollbar = m; return nil }); err != nil {
-				return "error: " + err.Error()
-			}
-			return "applied: scrollbar=" + m
-		case "doubleescape":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "tree" && m != "fork" && m != "none" {
-				return "error: invalid double-escape-action (tree|fork|none)"
-			}
-			s.doubleEscapeAction = m
-			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { c.DoubleEscapeAction = m; return nil }); err != nil {
-				return "error: " + err.Error()
-			}
-			return "applied: double-escape-action=" + m
-		case "scrolllines":
-			n := 0
-			if _, err := fmt.Sscanf(line, "%d", &n); err != nil || n < config.MinScrollLines || n > config.MaxScrollLines {
-				return fmt.Sprintf("error: invalid scroll-lines (%d..%d)", config.MinScrollLines, config.MaxScrollLines)
-			}
-			s.cfg.ScrollLines = n
-			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { c.ScrollLines = n; return nil }); err != nil {
-				return "error: " + err.Error()
-			}
-			return fmt.Sprintf("applied: scroll-lines=%d", n)
-		case "tpswindow":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n < config.MinTpsWindowSeconds || n > config.MaxTpsWindowSeconds {
-				return fmt.Sprintf("error: invalid tps-window-seconds (%d..%d)", config.MinTpsWindowSeconds, config.MaxTpsWindowSeconds)
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.TpsWindowSeconds = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: tps-window-seconds=%d", n)
-		case "quietstartup":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "false" && m != "true" && m != "header" {
-				return "error: invalid quiet-startup (false|true|header)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.QuietStartup = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return "applied: quiet-startup=" + m
-		case "tuimode":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "fullscreen" && m != "regular" {
-				return "error: invalid tui-mode (fullscreen|regular)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.TuiMode = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return "applied: tui-mode=" + m + " (next start)"
-		case "loglevel":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "debug" && m != "info" && m != "warn" && m != "error" {
-				return "error: invalid log-level (debug|info|warn|error)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.LogLevel = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return "applied: log-level=" + m
-		case "maxtokens":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n <= 0 {
-				return "error: max-tokens must be a positive integer"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.MaxTokens = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: max-tokens=%d", n)
-		case "maxsteps":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n <= 0 {
-				return "error: max-steps must be a positive integer"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.MaxSteps = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: max-steps=%d", n)
-		case "sessiondir":
-			dir := strings.TrimSpace(line)
-			if strings.EqualFold(dir, "default") || dir == "-" {
-				dir = ""
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.SessionDir = dir; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			if dir == "" {
-				dir = "default"
-			}
-			return "applied: session-dir=" + dir + " (next start)"
-		case "redentities":
-			list := splitSettingList(line)
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Entities = list; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			s.applyRedactionOptions(updated)
-			return "applied: redaction.entities=" + strings.Join(list, ",")
-		case "redallowlist":
-			list := splitSettingList(line)
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Allowlist = list; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			s.applyRedactionOptions(updated)
-			return "applied: redaction.allowlist=" + strings.Join(list, ",")
-		case "redtags":
-			tags := parseRedactionTags(line)
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Tags = tags; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			s.applyRedactionOptions(updated)
-			return "applied: redaction.tags=" + formatRedactionTags(tags)
-		case "compactionreserve":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n < 0 {
-				return "error: compaction reserve-tokens must be a non-negative integer"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Compaction.ReserveTokens = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: compaction.reserve-tokens=%d", n)
-		case "compactionkeep":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n < 0 {
-				return "error: compaction keep-recent-tokens must be a non-negative integer"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Compaction.KeepRecentTokens = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: compaction.keep-recent-tokens=%d", n)
-		case "lang":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "auto" && m != "ru" && m != "en" {
-				return "error: invalid language (auto|ru|en)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.UI.Lang = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			s.lang = i18n.Resolve(m)
-			return s.tr("lang.applied", m)
-		case "projecttrust":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "ask" && m != "trusted" && m != "denied" {
-				return "error: invalid default-project-trust (ask|trusted|denied)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.DefaultProjectTrust = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return "applied: default-project-trust=" + m
-		case "subagentdepth":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n < 1 {
-				return "error: subagent-max-depth must be >= 1"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.SubagentMaxDepth = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: subagent-max-depth=%d", n)
-		}
-	}
-	switch line {
-	case "0", "q", "back", "/config", "/setup", "/settings":
-		s.menu = false
-		return ""
-	case "1":
-		s.menuStage = "mode"
-		return "select mode [chat|ask|read-all|accept-edits|full-access|all]:"
-	case "2":
-		s.menuStage = "model"
-		return "enter default-model (provider/model[:thinking]|last|default|auto):"
-	case "3":
-		s.menuStage = "theme"
-		return "select theme (" + strings.Join(s.themeNames(), ", ") + "):"
-	case "4":
-		if s.redaction != nil && s.redaction.Enabled() {
-			return s.handleRedaction([]string{"off"})
-		}
-		return s.handleRedaction([]string{"on"})
-	case "5":
-		cfg, err := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted())
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		data, err := config.Render(cfg, "yaml", false)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return string(data)
-	case "6":
-		return s.reloadConfig()
-	case "7":
-		s.menuStage = "keys"
-		return s.keybindingsMenuText()
-	case "9":
-		s.menu = false
-		return s.startWizard()
-	case "10", "s":
-		s.menuStage = "scrollbar"
-		return "select scrollbar mode [auto|always|hidden]:"
-	case "11":
-		s.menuStage = "doubleescape"
-		return "select double Escape action [tree|fork|none]:"
-	case "12":
-		s.cfg.EnableSkillCommands = !s.cfg.EnableSkillCommands
-		svc := &config.Service{Dir: config.DefaultDir()}
-		if _, err := svc.Update(func(c *config.Config) error {
-			c.EnableSkillCommands = s.cfg.EnableSkillCommands
-			return nil
-		}); err != nil {
-			return "error: " + err.Error()
-		}
-		return "skill commands: " + enabledWord(s.cfg.EnableSkillCommands)
-	case "13":
-		s.menuStage = "scrolllines"
-		return fmt.Sprintf("select scroll-lines [%d..%d]:", config.MinScrollLines, config.MaxScrollLines)
-	case "14":
-		s.menuStage = "quietstartup"
-		return "select quiet-startup [false|true|header]:"
-	case "15":
-		s.menuStage = "tuimode"
-		return "select tui-mode [fullscreen|regular]:"
-	case "16":
-		s.menuStage = "loglevel"
-		return "select log-level [debug|info|warn|error]:"
-	case "17":
-		s.menuStage = "maxtokens"
-		return "enter max-tokens (positive integer):"
-	case "18":
-		s.menuStage = "maxsteps"
-		return "enter max-steps (positive integer):"
-	case "19":
-		s.menuStage = "sessiondir"
-		return "enter session directory (or 'default' to clear):"
-	case "20":
-		s.menuStage = "redentities"
-		return "enter redaction entities (comma-separated, 'none' to clear):"
-	case "21":
-		s.menuStage = "redallowlist"
-		return "enter redaction allowlist (comma-separated, 'none' to clear):"
-	case "22":
-		s.menuStage = "redtags"
-		return "enter redaction tags (literal:TAG, comma-separated, 'none' to clear):"
-	case "23":
-		s.cfg.Compaction.Enabled = !s.cfg.Compaction.Enabled
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.Compaction.Enabled = s.cfg.Compaction.Enabled; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "compaction: " + enabledWord(s.cfg.Compaction.Enabled)
-	case "24":
-		s.menuStage = "compactionreserve"
-		return "enter compaction reserve-tokens (non-negative integer):"
-	case "25":
-		s.menuStage = "compactionkeep"
-		return "enter compaction keep-recent-tokens (0 = keep 6 messages):"
-	case "26":
-		s.cfg.Compaction.BranchSummary = !s.cfg.Compaction.BranchSummary
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.Compaction.BranchSummary = s.cfg.Compaction.BranchSummary; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "branch summary: " + enabledWord(s.cfg.Compaction.BranchSummary)
-	case "27":
-		s.menuStage = "lang"
-		return "select language [auto|ru|en]:"
-	case "28":
-		s.menuStage = "subagentdepth"
-		return "enter subagent-max-depth (>= 1):"
-	case "29":
-		s.menuStage = "limits"
-		return s.limitsMenuText()
-	case "31":
-		s.menuStage = "projecttrust"
-		return "select default-project-trust [ask|trusted|denied]:"
-	case "32":
-		s.hideThinking = !s.hideThinking
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.HideThinkingBlock = s.hideThinking; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "hide-thinking-block: " + enabledWord(s.hideThinking)
-	case "33":
-		s.cfg.AutoContinueAtUsageLimit = !s.cfg.AutoContinueAtUsageLimit
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.AutoContinueAtUsageLimit = s.cfg.AutoContinueAtUsageLimit; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "auto-continue-at-usage-limit: " + enabledWord(s.cfg.AutoContinueAtUsageLimit)
-	case "34":
-		s.menuStage = "tpswindow"
-		return fmt.Sprintf("enter tps-window-seconds (%d..%d):", config.MinTpsWindowSeconds, config.MaxTpsWindowSeconds)
-	case "30":
-		s.cfg.StrictConfig = !s.cfg.StrictConfig
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.StrictConfig = s.cfg.StrictConfig; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "strict-config: " + enabledWord(s.cfg.StrictConfig)
-	case "8":
-		s.mouse = !s.mouse
-		svc := &config.Service{Dir: config.DefaultDir()}
-		if _, err := svc.Update(func(c *config.Config) error { c.Mouse = s.mouse; return nil }); err != nil {
-			return "error: " + err.Error()
-		}
-		if s.rawMode {
-			if s.mouse {
-				_, _ = fmt.Fprint(s.out, "\x1b[?1000h\x1b[?1006h")
-			} else {
-				_, _ = fmt.Fprint(s.out, "\x1b[?1006l\x1b[?1000l")
-			}
-		}
-		return "mouse: " + enabledWord(s.mouse)
-	default:
-		return "unknown menu item " + line + "\n" + s.settingsMenuText()
-	}
-}
-
-func (s *session) limitsMenuText() string {
-	return strings.Join([]string{
-		"Resource limits:",
-		"  1  bash-timeout-ms              [" + fmt.Sprintf("%d", s.cfg.Limits.BashTimeoutMS) + "]",
-		"  2  bash-max-output-bytes        [" + fmt.Sprintf("%d", s.cfg.Limits.BashMaxOutputBytes) + "]",
-		"  3  read-max-bytes               [" + fmt.Sprintf("%d", s.cfg.Limits.ReadMaxBytes) + "]",
-		"  4  search-max-lines             [" + fmt.Sprintf("%d", s.cfg.Limits.SearchMaxLines) + "]",
-		"  5  llm-timeout-seconds          [" + fmt.Sprintf("%d", s.cfg.Limits.LLMTimeoutSeconds) + "]",
-		"  6  extension-timeout-seconds    [" + fmt.Sprintf("%d", s.cfg.Limits.ExtensionTimeoutSeconds) + "]",
-		"  7  session-max-tokens           [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
-		"  8  session-max-cost             [" + fmt.Sprintf("%g", s.cfg.Limits.SessionMaxCost) + "]",
-		"  9  session-max-duration-seconds [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxDurationSeconds) + "]",
-		"  10 parallel-subagents          [" + fmt.Sprintf("%d", s.cfg.Limits.ParallelSubagents) + "]",
-		"  11 bash-memory-mb              [" + fmt.Sprintf("%d", s.cfg.Limits.BashMemoryMB) + "]",
-		"  12 bash-process-max            [" + fmt.Sprintf("%d", s.cfg.Limits.BashProcessMax) + "]",
-		"  13 bash-file-size-mb           [" + fmt.Sprintf("%d", s.cfg.Limits.BashFileSizeMB) + "]",
-		"  0  Back",
-	}, "\n")
-}
-
-func (s *session) applyLimitSetting(stage, line string) (string, bool) {
-	line = strings.TrimSpace(line)
-	svc := &config.Service{Dir: config.DefaultDir()}
-	var updated config.Config
-	var err error
-	key := ""
-	switch stage {
-	case "limit_bash_timeout":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.bash-timeout-ms must be a positive integer", true
-		}
-		key = "limits.bash-timeout-ms"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashTimeoutMS = n; return nil })
-	case "limit_bash_output":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.bash-max-output-bytes must be a positive integer", true
-		}
-		key = "limits.bash-max-output-bytes"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashMaxOutputBytes = n; return nil })
-	case "limit_read_bytes":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.read-max-bytes must be a positive integer", true
-		}
-		key = "limits.read-max-bytes"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ReadMaxBytes = n; return nil })
-	case "limit_search_lines":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.search-max-lines must be a positive integer", true
-		}
-		key = "limits.search-max-lines"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SearchMaxLines = n; return nil })
-	case "limit_llm_timeout":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.llm-timeout-seconds must be a positive integer", true
-		}
-		key = "limits.llm-timeout-seconds"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.LLMTimeoutSeconds = n; return nil })
-	case "limit_ext_timeout":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.extension-timeout-seconds must be a positive integer", true
-		}
-		key = "limits.extension-timeout-seconds"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ExtensionTimeoutSeconds = n; return nil })
-	case "limit_session_tokens":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.session-max-tokens must be a non-negative integer", true
-		}
-		key = "limits.session-max-tokens"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxTokens = n; return nil })
-	case "limit_session_cost":
-		f, perr := strconv.ParseFloat(line, 64)
-		if perr != nil || f < 0 {
-			return "error: limits.session-max-cost must be a non-negative number", true
-		}
-		key = "limits.session-max-cost"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxCost = f; return nil })
-	case "limit_session_duration":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.session-max-duration-seconds must be a non-negative integer", true
-		}
-		key = "limits.session-max-duration-seconds"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxDurationSeconds = n; return nil })
-	case "limit_parallel_subagents":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.parallel-subagents must be a positive integer", true
-		}
-		key = "limits.parallel-subagents"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ParallelSubagents = n; return nil })
-	case "limit_bash_memory":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.bash-memory-mb must be a non-negative integer", true
-		}
-		key = "limits.bash-memory-mb"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashMemoryMB = n; return nil })
-	case "limit_bash_processes":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.bash-process-max must be a non-negative integer", true
-		}
-		key = "limits.bash-process-max"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashProcessMax = n; return nil })
-	case "limit_bash_file_size":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.bash-file-size-mb must be a non-negative integer", true
-		}
-		key = "limits.bash-file-size-mb"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashFileSizeMB = n; return nil })
-	default:
-		return "", false
-	}
-	if err != nil {
-		return "error: " + err.Error(), true
-	}
-	s.cfg = updated
-	return "applied: " + key + "=" + line, true
 }
 
 func (s *session) applyRedactionOptions(cfg config.Config) {
@@ -2709,9 +1733,16 @@ func buildStartupWelcome(colors bool, sections []string) []string {
 	return buildStartupWelcomeLang(colors, sections, i18n.EN)
 }
 
+func startupBrief(lang i18n.Lang) string {
+	if i18n.Resolve(string(lang)) == i18n.RU {
+		return "Введите /help для команд, /config для настроек; Enter — отправить, Shift+Enter/Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
+	}
+	return "Type /help for commands, /config for settings; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit."
+}
+
 func buildStartupWelcomeLang(colors bool, sections []string, lang i18n.Lang) []string {
 	lines := append([]string{""}, version.Banner(colors)...)
-	lines = append(lines, " "+welcomeVersionLine(), "", i18n.T(lang, "welcome.brief"))
+	lines = append(lines, " "+welcomeVersionLine(), "", startupBrief(lang))
 	for _, section := range sections {
 		lines = append(lines, "", section)
 	}
@@ -2984,7 +2015,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	// Overlays replace the editor display without mutating the edit buffer.
 	displayCursor := -1
-	if s.picker != "" {
+	if s.cfgMenu != nil {
+		lines := s.configMenuPanelLines(s.configMenuView(), cols, rows)
+		input = []rune(strings.Join(lines, "\n"))
+		displayCursor = len(input)
+	} else if s.modelMenu != nil {
+		lines := s.modelMenuPanelLines(s.modelMenuView(), cols, rows)
+		input = []rune(strings.Join(lines, "\n"))
+		displayCursor = len(input)
+	} else if s.picker != "" {
 		lines := s.pickerPanelLines(cols, rows)
 		input = []rune(strings.Join(lines, "\n"))
 		if len(lines) > 0 {
@@ -3005,7 +2044,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len(input)
 		menuOverlay = true
 	}
-	if s.wizard && s.wizardStep == wizardKeyStep {
+	if s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps) && wizardStepIsSecret(s.wizardSteps[s.wizardStep].Key) {
 		masked := strings.Repeat("*", len([]rune(string(input))))
 		input = []rune(masked)
 		displayCursor = len(input)
@@ -3033,7 +2072,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
 	prefix := ""
-	if (s.trustPrompt || s.wizard || s.energyWizard || s.setupActive() || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
@@ -3055,7 +2094,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.setupActive() || s.menu {
+	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -3505,8 +2544,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 // filterExitTranscriptLines drops startup help/resource sections from the
 // exit transcript while keeping the banner/version and conversation.
 func filterExitTranscriptLines(lines []string) []string {
-	briefEN := i18n.T(i18n.EN, "welcome.brief")
-	briefRU := i18n.T(i18n.RU, "welcome.brief")
+	briefEN := startupBrief(i18n.EN)
+	briefRU := startupBrief(i18n.RU)
 	out := make([]string, 0, len(lines))
 	for _, l := range lines {
 		t := strings.TrimSpace(l)

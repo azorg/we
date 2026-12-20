@@ -52,8 +52,8 @@ func (s *session) energyStatus(ref string) string {
 		"  energy-j-per-token: " + strconv.FormatFloat(m.EnergyJPerToken, 'f', -1, 64),
 		"  currency:           " + currency,
 		"  method:             " + method,
-		"hints: /energy set <ref> [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]",
-		"       /energy calibrate <ref> [--power-watts N] [--runs N] [--context-tokens N]",
+		"hints: /config models energy set <ref> [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]",
+		"       /config models calibrate <ref> [--power-watts N] [--runs N] [--context-tokens N]",
 	}
 	return strings.Join(lines, "\n")
 }
@@ -287,7 +287,7 @@ func (s *session) applyEnergyCalibrate(ref string, flags map[string]string) stri
 		return "error: " + err.Error()
 	}
 	if key == "" && llm.APIRequiresKey(resolved.API) {
-		return fmt.Sprintf("error: missing API key for %s (set %s or run /wizard)", resolved.Ref, resolved.APIKeyEnv)
+		return fmt.Sprintf("error: missing API key for %s (set %s or run /config models add)", resolved.Ref, resolved.APIKeyEnv)
 	}
 	opts := calibrate.Options{
 		Cfg: curCfg, Resolved: resolved, APIKey: key,
@@ -363,7 +363,7 @@ func formatEnergyCalibration(res calibrate.Result) string {
 	return strings.Join(lines, "\n")
 }
 
-func (s *session) handleEnergy(args []string) string {
+func (s *session) runEnergyArgs(args []string) string {
 	if len(args) == 0 {
 		return s.energyStatus("")
 	}
@@ -399,7 +399,7 @@ func (s *session) handleEnergy(args []string) string {
 			return "error: " + err.Error()
 		}
 		if len(flags) > 0 {
-			return "error: /energy clear does not accept options"
+			return "error: /config models energy clear does not accept options"
 		}
 		ref := ""
 		if len(pos) > 0 {
@@ -420,8 +420,30 @@ func (s *session) handleEnergy(args []string) string {
 		}
 		return s.applyEnergyCalibrate(s.energyRef(ref), flags)
 	default:
-		return "usage: /energy [show [ref]|set [ref] [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]|clear [ref]|calibrate [ref] [--power-watts N] [--runs N] [--context-tokens N]]"
+		return "usage: /config models energy [show [ref]|set [ref] [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]|clear [ref]] | /config models calibrate [ref] [--power-watts N] [--runs N] [--context-tokens N]"
 	}
+}
+
+// runModelsEnergyBranch routes models energy operations to MenuSource when
+// --provider/--model flags are given and preserves the TUI energy helpers for
+// show/set/clear/calibrate flows.
+func (s *session) runModelsEnergyBranch(base *config.MenuSource, args []string) string {
+	if len(args) > 0 {
+		first := strings.TrimSpace(args[0])
+		if strings.HasPrefix(first, "-") {
+			out, err := base.RunActionArgs("models:energy", args)
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.refreshConfigFromDisk("models:")
+			return out
+		}
+	}
+	return s.runEnergyArgs(args)
+}
+
+func (s *session) runModelsCalibrateBranch(args []string) string {
+	return s.runEnergyArgs(append([]string{"calibrate"}, args...))
 }
 
 // EOF: "energy.go"

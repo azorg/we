@@ -108,10 +108,14 @@ pi/opencode/codewhale.
 - `REQ-CLI-002 (MUST)` В `--mode json`/`--mode rpc` stdout MUST содержать
   только протокольные записи JSONL; диагностика — в stderr; ошибки имеют
   машинный код и человекочитаемое сообщение. Проверка: `AC-CLI-02`.
-- `REQ-CLI-003 (MUST)` Должны быть подкоманды управления `we ext`,
-  `we config`, `we models`, `we mcp`, `we auth`, `we session`, `we pack`,
-  `we doctor` с поведением из `SPEC-C`/`SPEC-D`; коды возврата 0/1/2.
-  Проверка: `AC-CLI-03`.
+- `REQ-CLI-003 (MUST)` Должны быть подкоманды управления `we config`
+  (единое дерево с ветками `config`, `models`, `keys`, `mcp`,
+  `permissions`, `trust`, `auth`; `get/set/unset <ветка:путь>`,
+  `show/validate/reload` и операции веток), `we ext`, `we session`,
+  `we pack`, `we doctor` с поведением из `SPEC-C`/`SPEC-D`; коды возврата
+  0/1/2. Верхнеуровневые `we models`, `we perm`, `we trust`, `we auth`,
+  `we mcp`, `we redaction` удалены и заменены ветками `we config`
+  (ошибка подсказывает канонический путь/ветку). Проверка: `AC-CLI-03`.
 - `REQ-CLI-004 (SHOULD)` CLI поддерживает `--export <file> [out]` и
   неинтерактивные сценарии CI; регистрация флагов расширениями — через
   манифест/API (`SPEC-D` §5). Проверка: сценарии CLI.
@@ -133,8 +137,9 @@ pi/opencode/codewhale.
 
 - `REQ-TUI-001 (MUST)` TUI MUST реализовать slash-команды и клавиатурные
   группы из `SPEC-D` §3 (pi-совместимые имена/поведение: модели, сессии,
-  экспорт, среда, `/reload`, `/hotkeys`, `/help`, `/quit`, динамические
-  команды расширений/шаблонов/скилов). Проверка: `AC-TUI-01`, PTY-тесты.
+  экспорт, среда, `/reload`, `/config keys` (просмотр активных привязок
+  вместо удалённого `/hotkeys`), `/help`, `/quit`, динамические команды
+  расширений/шаблонов/скилов). Проверка: `AC-TUI-01`, PTY-тесты.
 - `REQ-TUI-002 (MUST)` TUI MUST соответствовать уровню pi (`D-15`):
   fullscreen и regular, транскрипт/скролл/поиск, редактор с
   многострочностью и внешним редактором, футер (папка/сессия/модель/
@@ -142,15 +147,18 @@ pi/opencode/codewhale.
   `/`/`@`, очередь steering/follow-up, Esc-прерывание, темы, настраиваемые
   клавиши (pi-совместимые действия: `Ctrl+L` — выбор модели `/model`,
   `Ctrl+P`/`Ctrl+Shift+P`/`Alt+P` — цикл моделей, `Ctrl+X` — копировать
-  последний ответ, `Ctrl+S` — сохранить модель/thinking, сессии
-  `app.session.new|tree|fork|resume`; горячие клавиши MUST храниться в
-  отдельном `~/.we/keybindings.yaml` (`keybindings.json` — второй
-  вариант) и не дублироваться в `config.yaml`; первый `/config keys`
-  создаёт файл, `/config keys --defaults` создаёт/перезаписывает его
-  встроенными значениями по умолчанию без мастера; переназначение через
-  `~/.we/keybindings.yaml`/`/config keys`, `/hotkeys` показывает
-  фактические привязки), `/hotkeys`, RU/EN i18n. Проверка: чек-лист TUI +
-  снимки/PTY, `TestPiHotkeysAndKeybindingRemapping`.
+  последний ответ, сессии `app.session.new|tree|fork|resume`; горячие
+  клавиши MUST храниться в отдельном `~/.we/keybindings.yaml`
+  (`keybindings.json` — второй вариант) и не дублироваться в
+  `config.yaml`; первый `/config keys` создаёт файл, `/config keys
+  --defaults` создаёт/перезаписывает его встроенными значениями по
+  умолчанию без мастера; переназначение через
+  `~/.we/keybindings.yaml`/`/config keys`; `/config keys` показывает
+  фактические привязки), RU/EN i18n. Сохранение `default-model` по
+  `Ctrl+S` и действие `app.model.save` удалены (ADR-0022): default
+  меняется только через `config set models:default-model`/ветку
+  `models`. Проверка: чек-лист TUI + снимки/PTY,
+  `TestPiHotkeysAndKeybindingRemapping`.
 - `REQ-TUI-003 (MUST)` Действия TUI MUST быть доступны в CLI (и наоборот)
   через общее ядро (`INV-TERM-001`); вставка/выделение/копирование и
   работа без TTY/dumb-терминал — по `SPEC-E`. Проверка: матрица паритета.
@@ -189,7 +197,7 @@ pi/opencode/codewhale.
   CLI и файле: `<ветка>:<путь-по-схеме>` (например `config:theme`,
   `config:limits.bash-timeout-ms`, `models:default-model`,
   `models:providers.<name>.models.<id>.context-window`,
-  `keys:app.model.save`, `mcp:servers.<name>.url`,
+  `keys:app.model.select`, `mcp:servers.<name>.url`,
   `permissions:user.rules[].effect`,
   `trust:decisions.<workspace>.decision`, `auth:entries.<provider>.type`).
   - `/config`/`we config` без аргументов MUST открывать корень дерева;
@@ -322,7 +330,7 @@ pi/opencode/codewhale.
   control-символы) и большие вставки (>10 строк или >1000 символов) как
   атомарные маркеры `[paste #N ...]` с раскрытием при отправке; живое
   автодополнение `/` (в начале сообщения), `@`/путей (граница токена,
-  `~/`, кавычки) и аргументов `/model`, `/thinking`, `/login` с
+  `~/`, кавычки) и аргументов `/model`, `/thinking`, `/config` с
   fuzzy-ранжированием, асинхронной отменой/дебаунсом, меню под нижней
   линейкой (до 5 видимых, `→`, описание, `(i/N)`), `Tab` — принять
   (команды/файлы с пробелом, каталоги без), `Esc` — закрыть без очистки,
@@ -376,21 +384,26 @@ pi/opencode/codewhale.
   в `regular` — нативный scrollback/fallback; 80x24 без потери строк.
   Проверка: `UI-007`, `UI-009`, tmux/PTY-сценарии, `AC-TUI-01/02`.
 - `REQ-TUI-015 (MUST)` **Селекторы, настройки и доверие.** Селекторы
-  (`/config`, `/model`, `/thinking`, `/scoped-models`, `/resume`,
-  `/tree`, `/trust`, `/login`/`/logout`, `/theme`, `/wizard` и др.) MUST
-  открываться в области редактора (сохраняя транскрипт) с рамками,
-  поиском/фильтром (где применимо), выбранным `→`, видимой частью
-  списка (~10), счётчиком `(i/N)` и подсказкой клавиш; `Esc`/`Ctrl+C`
-  закрывают без побочных эффектов и возвращают редактор. `/config`
-  MUST покрывать все секции конфигурации we (провайдеры/модели, права,
-  redaction, тема/цвета, TUI-режимы/скроллбар/редактор/autocomplete,
-  сессии/доверие/уведомления, инструменты/расширения/лимиты) через
-  области и пошаговый мастер (`REQ-TUI-005`) с подсказками go
-  doc, выборами/подменю (тема single/automatic, per-model thinking,
-  провайдеры/мастер), немедленным предпросмотром, явным сохранением
-  (`Ctrl+S`) или откатом, сохранением комментариев YAML;
-  `/model`/`/thinking` сохраняют default по `Ctrl+S`,
-  `/scoped-models` — все/очистить/провайдер/порядок/сохранить,
+  (`/config` и его ветки `/config models|keys|permissions|trust|auth|mcp`,
+  `/model`, `/thinking`, `/scoped-models`, `/resume`, `/tree`, `/web` и
+  др.) MUST открываться в области редактора (сохраняя транскрипт) с
+  рамками, поиском/фильтром (где применимо), выбранным `→`, видимой
+  частью списка (~10), счётчиком `(i/N)` и подсказкой клавиш;
+  `Esc`/`Ctrl+C` закрывают без побочных эффектов и возвращают редактор.
+  `/config` MUST покрывать все секции конфигурации we
+  (провайдеры/модели, права, redaction, тема/цвета, TUI-режимы/
+  скроллбар/редактор/autocomplete, сессии/доверие/уведомления,
+  инструменты/расширения/лимиты) через единое дерево с ветками по файлам
+  (`REQ-TUI-005`) с подсказками go doc, выборами/подменю (тема,
+  per-model thinking, провайдеры/мастер `/config models`), немедленным
+  предпросмотром, явным применением (`Enter`) или откатом (`Esc` без
+  записи), сохранением комментариев YAML; секретные листья `auth`
+  вводятся скрыто и не показываются. `/model` выбирает активную модель
+  сессии и runtime `last-model` и MUST NOT менять
+  `models:default-model` (default меняется только через
+  `/config set models:default-model`/ветку `models`); `/thinking`
+  задаёт уровень reasoning текущей сессии; `/scoped-models` — область
+  цикла моделей (без сохранения default по `Ctrl+S`);
   `/resume` — поиск `re:`/`"phrase"`, scope Tab current/all, named
   filter, сортировку, path, rename, delete с подтверждением; `/tree` —
   fold/unfold, метки/время, фильтры и цикл; trust при старте —
@@ -567,18 +580,19 @@ pi/opencode/codewhale.
 - `REQ-TUI-025 (MUST)` **Режимы ввода, стартовая подсказка настройки и
   подсветка команд.** При отсутствии валидной конфигурации/credential TUI
   MUST показать явное предупреждение о неполной конфигурации и конкретные
-  команды настройки (`/wizard` в TUI, `we config wizard ...`,
-  `we auth set ...`, `we config provider/model add ...`) с подсказкой
-  `/help`, но MUST NOT автоматически запускать мастер `/wizard` — запуск
-  только по явной команде пользователя. Доступ к LLM MUST быть первым:
-  вопрос доверия проекту MUST NOT показываться одновременно с
-  предупреждением о неполной конфигурации; доверие запрашивается после
-  успешной настройки LLM (например, после сохранения `/wizard`). Вопрос
-  доверия в строке ввода не требует упоминания `<ENTER>`: достаточно
-  `y`/`n` (в raw-режиме одиночные `y`/`n` принимаются сразу, в
-  line-режиме — с Enter). Любой модальный режим ввода
-  (мастер `/wizard`, `/energy`, доверие проекту `y`/`n`,
-  picker, approval, поиск, `/config`) MUST визуально отличаться от
+  команды настройки (`/config models` и ветки `/config` в TUI,
+  `we config models`/`we config auth set ...` в CLI) с подсказкой
+  `/help`, но MUST NOT автоматически запускать `/config models`/мастер
+  настройки — запуск только по явной команде пользователя. Доступ к LLM
+  MUST быть первым: вопрос доверия проекту MUST NOT показываться
+  одновременно с предупреждением о неполной конфигурации; доверие
+  запрашивается после успешной настройки LLM (например, после сохранения
+  в `/config models`). Вопрос доверия в строке ввода не требует
+  упоминания `<ENTER>`: достаточно `y`/`n` (в raw-режиме одиночные
+  `y`/`n` принимаются сразу, в line-режиме — с Enter). Любой модальный
+  режим ввода (мастер ветки `models` `/config models`, доверие проекту
+  `y`/`n`, picker, approval, поиск, `/config`) MUST визуально
+  отличаться от
   обычного промпта: в строке горизонтальной линейки редактора
   показываются название режима/шаг и подсказка клавиш, рамка и поле ввода
   используют семантический цвет темы; обычный промпт сохраняет штатный
@@ -586,19 +600,21 @@ pi/opencode/codewhale.
   футер MUST показывать `model:not configured`, пока модель не настроена. В выводе `/help` и справки
   команд (`/help <cmd>`, `/<cmd> --help`) все slash-команды MUST
   подсвечиваться отдельным семантическим цветом темы, а ключевые клавиши
-  (`y`/`n`, `/wizard`, `/help`) — в подсказках. Горячие клавиши в
-  интерактивных меню Approval/`/perm` и в inline-вопросе доверия (`y`/`n`)
+  (`y`/`n`, `/config`, `/help`) — в подсказках. Горячие клавиши в
+  интерактивном меню Approval и в inline-вопросе доверия (`y`/`n`)
   MUST подсвечиваться контрастным цветом активной темы (меню — жирный
   `accent`, `y`/`n` — `success`/`error`); plain/`NO_COLOR` остаётся без
-  ANSI; длинные строки переносятся без обрезания. В мастере `/wizard` и `/energy` текущий
+  ANSI; длинные строки переносятся без обрезания. В мастере ветки
+  `models` (`/config models`, включая энергию/калибровку) текущий
   вопрос MUST показываться в строке ввода перед `: ` (префиксом), а
   введённый ответ — строкой выше в транскрипте (секрет маскируется);
   `Enter=ok`, `Esc=cancel` отменяет мастер; вопрос не дублируется вверху
   транскрипта; для шагов с фиксированными вариантами (`api`, `pricing`,
   `save`, `currency`) MUST работать автодополнение по `Tab` (повторный
   `Tab` циклически перебирает совпадения), подсказка `Tab=complete`
-  показывается в строке режима. Approval и `/perm` используют общее интерактивное меню доверия (см.
-  `REQ-TUI-026`); курсор ввода в Approval MUST быть скрыт, мышь и
+  показывается в строке режима. Approval использует общее интерактивное
+  меню доверия (см. `REQ-TUI-026`), а управление правилами — ветку
+  `/config permissions`; курсор ввода в Approval MUST быть скрыт, мышь и
   escape-последовательности MUST поглощаться (не вставлять символы в
   редактор и не трактоваться как отказ). Проверка: unit/PTY/tmux
   (`UI-025`), golden,
@@ -608,12 +624,15 @@ pi/opencode/codewhale.
   `TestApprovalRawInputIgnoresMouseAndAcceptsP`, `AC-TUI-01/02`.
 - `REQ-TUI-026 (MUST)` **Интуитивный TUI и интерактивные подсказки без
   обучения.** TUI MUST обеспечивать discoverable-интерфейс с
-  интерактивными подсказками на каждом шаге и в каждом меню (wizard,
-  approval, `/perm`, trust, pickers, ошибки): показывать текущий шаг,
-  доступные клавиши, выбранные значения и последствия действия прямо в
-  строке ввода/режима/меню, не требуя чтения документации или обучения
-  персонала для первого запуска и типовых действий. Approval и `/perm`
-  MUST использовать одно общее меню доверия и один `perm.Service`:
+  интерактивными подсказками на каждом шаге и в каждом меню (мастер
+  `/config models`, approval, `/config permissions`, `/config trust`,
+  pickers, ошибки): показывать текущий шаг, доступные клавиши, выбранные
+  значения и последствия действия прямо в строке ввода/режима/меню, не
+  требуя чтения документации или обучения персонала для первого запуска
+  и типовых действий. Approval MUST использовать общее меню доверия и
+  общий `perm.Service`, а управление правилами — ветку
+  `/config permissions` (`list`/`allow`/`deny`/`revoke`/`reset`/
+  `read-all`/`all`/`mode`) через тот же сервис:
   выбор доступа (`r`=read-only `read/grep/find/ls`, `w`=read+write
   `+write/edit`, `b`=shell `bash`; недоступные для текущего инструмента
   варианты не показываются: для `bash` сразу scope, для `write/edit`
@@ -621,8 +640,7 @@ pi/opencode/codewhale.
   `2`=session, `3`=project, `4`=global), покрытия файлов для `r`/`w`
   (`c`=только точный ресурс из запроса, без других файлов/подкаталогов;
   `a`=`**` — все файлы и подкаталоги безусловно в выбранной области);
-  `d`=deny, `Esc`=назад/закрыть, `?`=полная справка; для `/perm`
-  дополнительно `l`=list, `x`=revoke, `0`=reset, `m`=mode. Выбор
+  `d`=deny, `Esc`=назад/закрыть, `?`=полная справка. Выбор
   применяет правило через общий сервис (once — только текущий вызов;
   session/project/global — `~/.we/permissions.yaml` для project/global),
   показывает понятный итог и не приводит к approval loop; `bash`+scope
@@ -630,9 +648,9 @@ pi/opencode/codewhale.
   `bash` шаг файлов отсутствует), `r`/`w`+`a` — `**`. В меню/справке
   Approval MUST явно показываться это покрытие (`c` — только ресурс
   запроса, `a` — все файлы и подкаталоги, `b` — все bash-команды).
-  В интерактивной справке Approval/`/perm` (`?`) и в строках самого
-  интерактивного меню Approval/`/perm` клавиши (`r`/`w`/`b`, `1..4`,
-  `c`/`a`, `d`, `Esc`, `?`, `l`/`x`/`0`/`m` и др.) MUST выделяться
+  В интерактивной справке Approval (`?`) и в строках самого
+  интерактивного меню Approval клавиши (`r`/`w`/`b`, `1..4`,
+  `c`/`a`, `d`, `Esc`, `?` и др.) MUST выделяться
   контрастным семантическим цветом активной темы (жирный accent), а
   plain/`NO_COLOR` остаётся читаемым без ANSI; цвет задаётся темой, а не
   фиксируется в коде. Проверка: `TestTrustMenuAndPromptHotkeysHighlightedByTheme`,
@@ -640,7 +658,7 @@ pi/opencode/codewhale.
   Проверка: unit/PTY/tmux, golden,
   `TestApprovalTrustMenuFlowAndManageMenu`,
   `TestLineModeExecutorAndApprovalPrompt`,
-  `TestLineModeApprovalGlobalOption`, `/help /perm`, `AC-TUI-01/02`.
+  `TestLineModeApprovalGlobalOption`, `/help /config`, `AC-TUI-01/02`.
 - `REQ-TUI-027 (MUST)` **Индикатор скорости вывода токенов (`tok/s`)
   в статусе работы.** Во время работы модели TUI MUST показывать после
   индикатора `Working` текущую скорость вывода `<rate>tok/s` (одно
@@ -648,8 +666,9 @@ pi/opencode/codewhale.
   ломая перенос/ширину; скорость — среднее оценённых выходных токенов
   (text+thinking дельты, 1 токен ≈ 4 байта, как в счётчиках итерации) по
   скользящему окну `tps-window-seconds` (целое 1..60, по умолчанию 5,
-  настраивается в конфигурации, `we config get/set/unset`,
-  `/config tps-window`, пункт меню настроек); окно сбрасывается на новый
+  настраивается в конфигурации, `we config get/set/unset
+  config:tps-window-seconds`, ветка `/config` → `config:tps-window-seconds`,
+  пункт меню настроек); окно сбрасывается на новый
   запрос/завершение, показатель скрыт без токенов в окне, plain/`NO_COLOR`
   без ANSI, значение окрашено семантически темой. Проверка:
   unit-тесты `internal/tui`/`internal/config`, golden/PTY без регресса,
@@ -748,10 +767,11 @@ pi/opencode/codewhale.
   (включая «на лету»).** Любой ключ/секция конфигурации `we` (провайдеры/
   модели, права, маскирование, тема, TUI/сессии/инструменты/расширения/
   лимиты) MUST быть доступен для просмотра и изменения и через CLI
-  (`we config show/get/set/unset/...`, флаги, мастер), и через TUI
-  (`/config` — области и пошаговый мастер настроек с `TAB`-подсказками,
-  валидацией, выбором из списка), при этом ручная правка файла остаётся
-  поддержанной.
+  (`we config show/get/set/unset <ветка:путь> ...`, `we config <ветка>`
+  и операции веток), и через TUI (единое дерево `/config` с корнем
+  `config`, ветками по файлам и полным `TAB`/`Enter`/`Esc` на каждом
+  уровне, валидацией и выбоpом из списка по `REQ-TUI-005`), при этом
+  ручная правка файла остаётся поддержанной.
   Операции эквивалентны (один сервис/схема/валидация), запись атомарна,
   комментарии/порядок/неизвестные ключи сохраняются; изменения применяются
   «на лету» без перезапуска, где возможно (иначе — явный `/reload`/
@@ -769,7 +789,7 @@ pi/opencode/codewhale.
   поддерживаться необязательные параметры стоимости/энергии
   (`input-cost`, `output-cost`, `cache-read-cost`, `cache-write-cost`,
   `currency`, `power-watts`, `energy-price-kwh`, `energy-j-per-token`),
-  валидация неотрицательных значений, отображение в `we models --json` и
+  валидация неотрицательных значений, отображение в `we config models list --json` и
   round-trip YAML/JSON без потери комментариев; отсутствие параметров не
   меняет поведение (поле `cost:` в футере не выводится; в JSON/RPC `cost_known=false`). Проверка: `TestModelPricingAndEnergyConfig`,
   `AC-CFG-03`/`AC-CFG-06`/`AC-E2E-001`.
@@ -792,12 +812,12 @@ pi/opencode/codewhale.
   `default-model` задаёт модель по умолчанию; секреты в файл конфигурации не
   пишутся. Проверка: `AC-CFG-03`, round-trip/migration-тесты.
 - `REQ-CFG-007 (MUST)` Мастер изменения конфигурации MUST быть доступен
-  **эквивалентно** через CLI-опции/подкоманды и через TUI-мастер
-  (добавление/изменение/удаление провайдера/модели, выбор default,
-  проверка подключения, credential без эха); один сервис конфигурации,
-  одна схема и валидация; запись атомарна, комментарии/ключи
-  сохраняются; ни одна операция не является «только TUI» или «только
-  флагом». Проверка: `AC-CFG-02/03`, round-trip CLI↔TUI.
+  **эквивалентно** через CLI-ветку `we config models` и TUI-ветку
+  `/config models` (добавление/изменение/удаление провайдера/модели,
+  выбор default, проверка подключения, credential без эха); один сервис
+  конфигурации, одна схема и валидация; запись атомарна, комментарии/
+  ключи сохраняются; ни одна операция не является «только TUI» или
+  «только флагом». Проверка: `AC-CFG-02/03`, round-trip CLI↔TUI.
 - `REQ-CFG-012 (MUST)` **Опция `default-model`: явная ссылка, `last` или
   `auto`.** `default-model` MUST поддерживать явную ссылку
   `provider/model[:thinking]` (фиксированная модель по умолчанию) и
@@ -820,11 +840,13 @@ pi/opencode/codewhale.
   `currency` (USD по умолчанию), `power-watts` (Вт; TDP/предполагаемая
   мощность GPU+CPU или измеренная мощность), `energy-price-kwh`
   (цена/кВт·ч) и `energy-j-per-token` (Дж/токен; blended-оценка).
-  `we config model add|edit` MUST принимать соответствующие флаги
+  `we config models model add|edit` (и `we config models add|edit`) MUST
+  принимать соответствующие флаги
   (`--input-cost`, `--output-cost`, `--cache-read-cost`,
   `--cache-write-cost`, `--currency`, `--power-watts`,
-  `--energy-price-kwh`, `--energy-j-per-token`); `we config wizard` —
-  те же необязательные опции. TUI `/wizard` MUST предлагать
+  `--energy-price-kwh`, `--energy-j-per-token`); `we config models`
+  (интерактивный мастер на TTY/`we config models --interactive`) —
+  те же необязательные опции. TUI `/config models` MUST предлагать
   необязательные шаги `context-window` (окно контекста модели, токены),
   `max-tokens` (максимум выхода), `thinking` и `tools` (булевы
   способности модели) с явными подсказками: для новой модели
@@ -838,8 +860,9 @@ pi/opencode/codewhale.
   «Pricing/energy» (облачные цены за 1M токенов / локальная энергия /
   пропустить; подсказка цен MUST явно говорить «price per 1M tokens», а не
   окно контекста), пустой ввод не задаёт поле; TUI
-  `/energy` MUST показывать, задавать и очищать энергопараметры модели
-  через тот же сервис, что CLI. При повторном `/wizard` для текущей
+  `/config models energy` MUST показывать, задавать и очищать
+  энергопараметры модели через тот же сервис, что CLI. При повторном
+  входе в мастер `/config models` для текущей
   модели мастер MUST предзаполнять поля из текущей конфигурации
   (provider/api/base-url/model/name/context-window/max-tokens/thinking/tools/
   цены/энергия/валюта, а также `save` с учётом текущего `default-model`): `Enter`
@@ -848,20 +871,22 @@ pi/opencode/codewhale.
   `last`/`default`/`auto` при `Enter` не заменяются явной ссылкой. Все значения валидируются
   (неотрицательные числа, непустая валюта), ошибки понятны и без
   секретов; запись атомарна и сохраняет комментарии/порядок/неизвестные
-  ключи (`yconf`); `we models --json` отражает поля; справка/подсказки
-  обязательны; эквивалентность CLI↔TUI (`REQ-CFG-009`). Проверка:
-  `TestModelPricingAndEnergyConfig`, тесты config/CLI/TUI round-trip,
-  `AC-CFG-06`.
+  ключи (`yconf`); `we config models list --json` отражает поля;
+  справка/подсказки обязательны; эквивалентность CLI↔TUI
+  (`REQ-CFG-009`). Проверка: `TestModelPricingAndEnergyConfig`, тесты
+  config/CLI/TUI round-trip, `AC-CFG-06`.
 - `REQ-CFG-016 (MUST)` **Редактирование существующего профиля через
-  `/wizard` и ввод размеров токенов.** TUI `/wizard` MUST поддерживать не
+  `/config models` и ввод размеров токенов.** TUI `/config models` MUST
+  поддерживать не
   только создание, но и обновление текущего профиля (provider/model) без
   ручной правки YAML: поля предзаполняются текущими значениями из
   конфигурации; `Enter` сохраняет старое значение, ввод нового обновляет
   только это поле; пустой API key сохраняет существующий credential;
   селекторы `default-model` `last`/`default`/`auto` при `Enter` не
   заменяются явной ссылкой; для не-default модели шаг сохранения по
-  умолчанию `n`. В полях `context-window` и `max-tokens` (TUI `/wizard`,
-  `we config model add|edit`, `we config wizard`) MUST приниматься
+  умолчанию `n`. В полях `context-window` и `max-tokens` (TUI
+  `/config models`, `we config models model add|edit`, `we config models
+  --interactive`) MUST приниматься
   размеры токенов с суффиксами `K`/`M` без учёта регистра (например
   `130K`, `1M`, `1.5M`), подсказки MUST отражать эту возможность; пустой
   ввод в мастере для существующей модели сохраняет текущее значение (в том
@@ -877,7 +902,7 @@ pi/opencode/codewhale.
   `name`, `thinking`, `tools`, лимиты, цены/энергия, `save`) MUST
   сбрасываться к базовым значениям нового мастера, чтобы новая модель не
   предзаполнялась старой моделью/URL/ценами чужого провайдера (TUI
-  `/wizard` и `we config wizard`). Проверка:
+  `/config models` и `we config models --interactive`). Проверка:
   `TestTUIWizardUpdatesExistingModelOnEnterAndEdit`,
   `TestTUIWizardNewProviderResetsOldModelDefaults`,
   `TestWizardStateProviderChangeResetsOldModelPrefill`,
@@ -887,36 +912,46 @@ pi/opencode/codewhale.
   `TestParseTokenCount`, `TestConfigModelAcceptsTokenSizeSuffixes`,
   `AC-CFG-03/06/08`.
 - `REQ-CFG-017 (MUST)` **Интерактивный CLI управления
-  конфигурацией на общем движке с TUI.** CLI `we config wizard` MUST при
-  stdin-TTY и отсутствии value-флагов, а также при `--interactive`,
-  запускать пошаговый мастер, эквивалентный TUI `/wizard` (те же шаги и
-  предзаполнение из текущей конфигурации, `Enter` сохраняет
-  текущее/значение по умолчанию, `K/M`-суффиксы, скрытый ввод API key,
-  опциональные pricing/energy-шаги, селекторы `last`/`default`/`auto`,
-  probe и запись через `config.Service.Wizard`). Смешивание
-  `--interactive` с value-флагами/позиционными provider/model MUST
-  отклоняться; не-TTY без `--interactive` MUST сохранять понятную
-  ошибку без зависания. CLI `we config setup [<area> [<param>]
-  [<value>]]` MUST использовать тот же UI-независимый движок
-  областей/валидации/применения, что TUI `/config`: без аргументов
-  (TTY/`--interactive`) запрашивать область (`show`/`reload`/`cancel`,
-  подсказки, `TAB`), `<area>` — пошаговый мастер с `Enter`=текущее и
-  fail-closed повтором при ошибке, `<area> <value>` и
-  `<area> <param> <value>` — прямой ввод, эквивалентный `we config set`;
-  `keys` MUST поддерживать мастер, прямой ввод и `--defaults` в
-  `keybindings.yaml` (символический ввод; захват комбинации остаётся
-  TUI). Ввод и скрытый секрет MUST использовать `internal/cliui`;
+  конфигурацией на общем движке с TUI.** CLI `we config` MUST при
+  stdin-TTY без аргументов открывать тот же обход дерева, что TUI
+  `/config` (`TAB`/`Shift+Tab`, `Enter`, `Esc`, подсказки, фильтрация,
+  `(i/N)`), а `we config get/set/unset <ветка:путь>` (включая
+  необязательный ведущий `/`) MUST использовать то же дерево, валидацию и
+  применение, что TUI `/config get/set/unset`; `we config <ветка>` —
+  ветку/операции дерева (`config`, `models`, `keys`, `mcp`,
+  `permissions`, `trust`, `auth`), эквивалентные TUI; без TTY
+  `we config` MUST возвращать понятную ошибку без зависания.
+  CLI `we config models` MUST при stdin-TTY и отсутствии value-флагов, а
+  также при `--interactive`, запускать пошаговый мастер, эквивалентный
+  TUI `/config models` (те же шаги и предзаполнение из текущей
+  конфигурации, `Enter` сохраняет текущее/значение по умолчанию,
+  `K/M`-суффиксы, скрытый ввод API key, опциональные pricing/energy-шаги,
+  селекторы `last`/`default`/`auto`, probe и запись через
+  `config.Service.Wizard`). Смешивание `--interactive` с
+  value-флагами/позиционными provider/model MUST отклоняться; не-TTY без
+  `--interactive` MUST сохранять понятную ошибку без зависания. CLI
+  `we config keys` (ветка `keys`) MUST поддерживать интерактивный
+  обзор/мастер, прямой ввод (`<action> <keys|default|disable>`), `list`,
+  `reset` и `--defaults` в `keybindings.yaml` (символический ввод;
+  захват комбинации остаётся TUI), эквивалентно TUI `/config keys`.
+  Ввод и скрытый секрет MUST использовать `internal/cliui`;
   отмена/EOF MUST не изменять файлы (EOF — ненулевой код возврата);
   запись атомарна, комментарии/порядок/неизвестные ключи сохраняются;
   секреты не эхоятся и не попадают в argv/логи/файл конфигурации/вывод.
-  TUI `/wizard`/`/config` MUST использовать тот же общий движок без
+  TUI `/config models`/`/config` MUST использовать тот же общий движок без
   дублирования шагов/значений по умолчанию/валидации. Шаг `provider`
   общего мастера MUST по `TAB` перебирать имена настроенных провайдеров
   из конфигурации (сортированные, без дублей; свободный ввод нового имени
-  сохраняется) в TUI `/wizard`/`/config provider` и в CLI
-  `we config wizard` на TTY/`--interactive`; ввод `TAB` в CLI MUST
-  начинать с первого совпадения и циклически перебирать все совпадения.
+  сохраняется) в TUI `/config models` и в CLI `we config models` на
+  TTY/`--interactive`; ввод `TAB` в CLI MUST начинать с первого
+  совпадения и циклически перебирать все совпадения.
   Проверка:
+  `TestConfigTreeInteractiveSessionFilteringAndHiddenSecret`,
+  `TestConfigValueInteractiveTABCycleAndCancel`,
+  `TestConfigBranchParityAndSecretNonLeak`,
+  `TestConfigOldSurfaceAndAliasesRejected`,
+  `TestConfigCanonicalSetAndLegacySetupRejection`,
+  `TestConfigKeysBranchCLIAndWizard`,
   `TestWizardStateFlowPricingValidationAndOptions`,
   `TestWizardDefaultsKeepExistingValues`,
   `TestWizardChoicesProvidersFromConfig`,
@@ -926,8 +961,7 @@ pi/opencode/codewhale.
   `TestConfigWizardInteractiveCreatesCloudModelAndSecret`,
   `TestConfigWizardInteractiveEnterKeepsExistingAndSelector`,
   `TestConfigWizardInteractiveValidationCancelAndEOF`,
-  `TestConfigSetupInteractiveAreasDirectAndFailClosed`,
-  `TestConfigSetupKeysCLIAndWizard`, `TestConfigSetupInteractiveJSONRoundTrip`;
+  `TestConfigBranchJSONRoundTrip`;
   `AC-CFG-05/08`, tmux `UI-036`.
 - `REQ-CFG-018 (MUST)` **Отдельный каталог файлов блокировки конфигурации.**
   Межпроцессная блокировка записи файла конфигурации `we` `<dir>/<file>`
@@ -963,12 +997,42 @@ pi/opencode/codewhale.
   `internal/config`, рендер/ввод — в `internal/cliui`/`internal/tui`/
   `internal/cmd`. Проверка: `go test ./pkg/menu` (black-box, fuzz
   `FuzzResolve`), `make arch-check`/`make check-external`.
+- `REQ-CFG-020 (MUST)` **HTTP/SOCKS5 прокси: глобально, на провайдера и
+  модель.** Конфигурация MUST поддерживать глобальный прокси `http-proxy`
+  в `config.yaml` (JSON `http-proxy`), прокси провайдера
+  `providers.<name>.proxy` и прокси модели
+  `providers.<name>.models.<id>.proxy` в `models.yaml` (JSON те же
+  ключи). Допустимые схемы — `http` и `socks5`; URL имеет вид
+  `http://[user:password@]host[:port]` или
+  `socks5://[user:password@]host[:port]`; при отсутствии порта
+  HTTP-прокси использует 3128, SOCKS5 — 1080; анонимный прокси (без
+  userinfo) и авторизация логином/паролем (`user:password@`; для SOCKS5 —
+  username/password RFC 1929) MUST поддерживаться. Приоритет прокси:
+  модели > провайдера > глобальный `http-proxy`; пустое значение
+  наследует следующий уровень; при всех пустых значениях сохраняется
+  штатное поведение HTTP-клиента (`HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`,
+  `REQ-SEC-024`). Некорректная схема/URL/порт/частичные credentials MUST
+  отклоняться fail-closed с сообщением, не содержащим пароль или URL
+  целиком; пароль прокси MUST NOT попадать в логи, сообщения об ошибках и
+  echo TUI/CLI. Прокси применяется ко всем LLM-запросам (CLI/TUI,
+  субагенты, калибровка, компакция). Глобальный ключ и `proxy`
+  провайдера/модели MUST быть доступны эквивалентно из CLI
+  (`we config set/get/unset config:http-proxy`, `we config models
+  provider|model add|edit --proxy`, `we config models`
+  (`--proxy`/`--provider-proxy`) и `/config`) и TUI (`/config`,
+  `/config config:http-proxy`, `/config set config:http-proxy`,
+  ветка `/config models`); TUI MUST показывать подсказку
+  форматов `http://user:password@host:port` /
+  `socks5://user:password@host:port`, анонимного варианта, портов по
+  умолчанию 3128/1080 и того, что прокси по умолчанию не нужен.
+  Проверка: `AC-CFG-10`, unit/CLI/TUI-тесты, mock HTTP- и SOCKS5-прокси
+  (с авторизацией и без), приоритет/валидация/секреты.
 - `REQ-CFG-014 (MUST)` **Команда калибровки удельного энергопотребления
-  локальной модели.** CLI `we models energy <provider/model>` MUST
+  локальной модели.** CLI `we config models energy <provider/model>` MUST
   показывать/задавать/очищать энергополя (`--power-watts`,
   `--energy-price-kwh`, `--energy-j-per-token`, `--currency`, `--clear`,
-  `--json`); CLI `we models calibrate <provider/model>` и TUI
-  `/energy calibrate` MUST использовать единый сервис: параметры
+  `--json`); CLI `we config models calibrate <provider/model>` и TUI
+  `/config models calibrate` MUST использовать единый сервис: параметры
   `--power-watts N` (если не задан — взять из модели, иначе понятная
   ошибка), `--energy-price-kwh N`, `--currency CUR`,
   `--benchmark needle` (в v1 — needle-in-a-haystack),
@@ -1040,9 +1104,11 @@ pi/opencode/codewhale.
   тесты `TestRetry*`, `TestNewHTTPErrorParsesRetryAndResetHeaders`,
   `TestUsageLimitClassificationAndBodyReset`,
   `TestAgentAutoContinueUsageLimit*`, tmux `UI-032`.
-- `REQ-LLM-011 (SHOULD)` Поддержка команды `we auth` (login/logout/status/
-  api-key) и env-переменных провайдеров; экспорт credentials — только по
-  явному запросу и без логов. Проверка: тесты/сценарии.
+- `REQ-LLM-011 (SHOULD)` Поддержка ветки `we config auth` (login/logout/
+  status/api-key/set, скрытый ввод и явные `print-api-key`/
+  `print-bearer-token`) и env-переменных провайдеров; экспорт
+  credentials — только по явному запросу и без логов. Проверка:
+  тесты/сценарии.
 - `REQ-LLM-012 (MUST)` Учёт стоимости LLM MUST использовать необязательные
   параметры модели в `models.yaml`: `input-cost`, `output-cost`,
   `cache-read-cost`, `cache-write-cost`, `currency` (цена за 1M токенов;
@@ -1099,6 +1165,21 @@ pi/opencode/codewhale.
   `TestRun_ImageAttachmentsAndModelInputCheck`,
   `TestFileStore_SaveLoadImageMessage`, `TestExpandAtMentions`,
   `AC-TUI-01/02`, `REQ-TUI-024`.
+- `REQ-LLM-015 (MUST)` **Транспорт LLM через HTTP/SOCKS5 прокси.**
+  HTTP-клиент LLM MUST использовать эффективный прокси из
+  `Resolved.Proxy` (`REQ-CFG-020`) для всех адаптеров (Anthropic,
+  OpenAI-compatible, Google, Ollama) и всех путей вызова (CLI/TUI,
+  субагенты, калибровка, компакция). Для `http://` MUST применяться
+  HTTP-прокси (обычные запросы и `CONNECT` для HTTPS) с
+  `Proxy-Authorization: Basic` при credentials и без него для анонимного
+  прокси; для `socks5://` MUST выполняться SOCKS5 `CONNECT` (RFC 1928) с
+  согласованием no-auth или username/password (RFC 1929), доменные имена
+  передаются прокси для удалённого разрешения (ATYP=domain). Прокси-клиент
+  MUST соблюдать `context`/таймауты, не отключать TLS-проверку, не
+  логировать пароль/заголовок авторизации, возвращать ошибки без пароля;
+  `WE_OFFLINE` MUST по-прежнему блокировать не-loopback цели до прокси.
+  Проверка: `TestConfigResolveProxyPriority`, mock HTTP- и SOCKS5-прокси
+  (авторизация/анонимно/ошибки), `AC-CFG-10`.
 
 ### 4.6. Сессии и контекст
 
@@ -1135,6 +1216,26 @@ pi/opencode/codewhale.
   (файл конфигурации), ошибки инструментов структурированы и не содержат секретов;
   расширения получают инструменты только через capability-API. Проверка:
   тесты лимитов/ошибок.
+- `REQ-TOOL-004 (MUST)` **Встроенные веб-поиск и чтение страниц «из
+  коробки».** В базовом Go-коде MUST быть встроены инструменты
+  `web_search` (поиск: заголовки, URL, сниппеты) и `web_fetch` (загрузка
+  http/https-страницы и извлечение читаемого текста), доступные без
+  установки расширения. По умолчанию при старте/новой сессии инструменты
+  MUST быть выключены и не попадать в набор инструментов/системный промпт
+  модели (ноль токенов), пока не включены явно. В TUI `/web on` MUST
+  включать оба инструмента в текущей сессии, `/web off` MUST выключать;
+  состояние сессии хранится в ветке сессии (`web-tools-state`), новая
+  сессия начинает выключенной, продолженная восстанавливает выбранное
+  состояние; глобальная конфигурация при этом не меняется. `web_search`
+  MUST работать без API-ключей (DuckDuckGo HTML по умолчанию; локальный
+  SearXNG endpoint MAY использоваться при настройке); `web_fetch` MUST
+  принимать только http/https и текстовый контент (HTML/текст/JSON/XML),
+  отклонять бинарные типы/PDF, иметь таймаут и лимиты результатов/символов
+  (`REQ-SEC-049`). Инструменты подчиняются правам/подтверждениям,
+  `--offline`, прокси/`NO_PROXY` и маскированию (`REQ-TOOL-002`,
+  `REQ-SEC-003/024/044`). В CLI/headless они по умолчанию выключены;
+  явное включение — `--tools +web_search,+web_fetch` (или allowlist).
+  Проверка: `AC-TOOL-001`, unit/CLI/TUI/mock HTTP/DNS-тесты.
 
 ### 4.8. Расширения (API — обязательно)
 
@@ -1332,10 +1433,12 @@ pi/opencode/codewhale.
   безусловно в выбранной области); для `bash` шага файлов нет — область
   `2/3/4` даёт `bash *` (все команды, workspace и подкаталоги; `4` — все
   проекты); выдача и отзыв прав — единый механизм
-  с просмотром в CLI и TUI (правила session/project/user, центральный
+  с просмотром в CLI и TUI (`we config permissions`/`/config permissions`,
+  правила session/project/user, центральный
   пользовательский store `~/.we/permissions.json`, проектные настройки
   только сужают); простой одношаговый `--full-access`/`--yolo`/`--auto`
-  (TUI `/full-access`) даёт любые полномочия без ритуалов и правки
+  (TUI `/config set config:permission-mode full-access`) даёт любые
+  полномочия без ритуалов и правки
   файлов конфигурации; короткие директивы прав `read-all` (read-инструменты
   `read`/`grep`/`find`/`ls` на файлы и подкаталоги `**`; алиас режима `ask`)
   и `all` (все встроенные инструменты на `**`; алиас режима `full-access`) —

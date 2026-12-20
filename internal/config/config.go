@@ -14,6 +14,7 @@ import (
 
 	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/pkg/proxy"
 )
 
 // Config is the effective user configuration for we.
@@ -28,6 +29,13 @@ type Config struct {
 
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+
+	// HTTPProxy is the optional global HTTP/SOCKS5 proxy for LLM requests in
+	// the format http://[user:password@]host[:port] (default port 3128) or
+	// socks5://[user:password@]host[:port] (default port 1080); anonymous
+	// proxies omit user:password@. Provider/model proxies take precedence;
+	// empty inherits environment HTTP_PROXY/HTTPS_PROXY/NO_PROXY behavior.
+	HTTPProxy string `yaml:"http-proxy,omitempty" json:"http-proxy,omitempty"`
 
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
@@ -579,6 +587,11 @@ func (c Config) Validate() error {
 	if err := c.validateModels(); err != nil {
 		return err
 	}
+	if raw := strings.TrimSpace(c.HTTPProxy); raw != "" {
+		if _, err := proxy.Parse(raw); err != nil {
+			return fmt.Errorf("config: http-proxy: %w", err)
+		}
+	}
 	if strings.TrimSpace(c.PermissionMode) == "" {
 		return errors.New("config: permission-mode is required")
 	}
@@ -789,6 +802,20 @@ func saveModelsFile(path string, cfg Config, noComments bool) error {
 				return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
 			}
 		}
+		for pname, p := range cfg.Providers {
+			if strings.TrimSpace(p.Proxy) == "" {
+				if err := removeKeyPathParts(modelsPath, "providers", pname, "proxy"); err != nil {
+					return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+				}
+			}
+			for mid, m := range p.Models {
+				if strings.TrimSpace(m.Proxy) == "" {
+					if err := removeKeyPathParts(modelsPath, "providers", pname, "models", mid, "proxy"); err != nil {
+						return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+					}
+				}
+			}
+		}
 		return nil
 	})
 }
@@ -841,6 +868,9 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 		}
 		if strings.TrimSpace(cfg.Redaction.Style) == "" {
 			clearPaths = append(clearPaths, "redaction.style")
+		}
+		if strings.TrimSpace(cfg.HTTPProxy) == "" {
+			clearPaths = append(clearPaths, "http-proxy")
 		}
 		if len(clearPaths) > 0 {
 			if err := removeKeyPaths(path, clearPaths...); err != nil {

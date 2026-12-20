@@ -569,7 +569,7 @@ type Message struct {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<client.go#L19-L22>)
+## type [MessagesClient](<client.go#L20-L23>)
 
 MessagesClient is the provider-neutral messages client contract.
 
@@ -581,7 +581,7 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L200-L213>)
+### func [NewClient](<client.go#L205-L230>)
 
 NewClient constructs the provider client and wraps it with the bounded
 transient-retry policy (429/502/503/504 and network errors before output).
@@ -713,7 +713,7 @@ type Provider interface {
 ```
 
 <a name="ProviderSpec"></a>
-## type [ProviderSpec](<client.go#L25-L46>)
+## type [ProviderSpec](<client.go#L26-L51>)
 
 ProviderSpec configures one provider client created by NewClient.
 
@@ -739,6 +739,10 @@ type ProviderSpec struct {
 
 	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
 	Timeout time.Duration
+
+	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
+	// configuration; empty uses environment proxy behavior via DefaultTransport.
+	Proxy string
 }
 ```
 

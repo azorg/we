@@ -316,13 +316,13 @@ func TestMenuSourceModelsFieldsChoicesOperationsAndWriteScope(t *testing.T) {
 
 func TestMenuSourceKeysActionsChoicesAndFailClosed(t *testing.T) {
 	src, dir := newTestMenuSource(t)
-	if got, err := src.Get("keys:app.model.save"); err != nil || got != "ctrl+s" {
-		t.Fatalf("default app.model.save = %q err=%v", got, err)
+	if got, err := src.Get("keys:app.model.select"); err != nil || got != "ctrl+l" {
+		t.Fatalf("default app.model.select = %q err=%v", got, err)
 	}
-	if err := src.Set("keys:app.model.save", "Ctrl+Shift+X, alt+x"); err != nil {
+	if err := src.Set("keys:app.model.select", "Ctrl+Shift+X, alt+x"); err != nil {
 		t.Fatal(err)
 	}
-	if got, err := src.Get("keys:app.model.save"); err != nil || got != "ctrl+shift+x, alt+x" {
+	if got, err := src.Get("keys:app.model.select"); err != nil || got != "ctrl+shift+x, alt+x" {
 		t.Fatalf("set keybinding get = %q err=%v", got, err)
 	}
 	kbPath := filepath.Join(dir, "keybindings.yaml")
@@ -330,35 +330,35 @@ func TestMenuSourceKeysActionsChoicesAndFailClosed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("keybindings.yaml missing: %v", err)
 	}
-	if err := src.Set("keys:app.model.save", "hyper+k"); err == nil {
+	if err := src.Set("keys:app.model.select", "hyper+k"); err == nil {
 		t.Fatal("invalid keybinding accepted")
 	}
 	if after, _ := os.ReadFile(kbPath); string(after) != string(raw) {
 		t.Fatal("invalid keybinding modified file")
 	}
-	choices, err := src.Choices("keys:app.model.save")
+	choices, err := src.Choices("keys:app.model.select")
 	if err != nil || len(choices) != 2 || orChoiceValueMissing(choices, "default") || orChoiceValueMissing(choices, "disable") {
 		t.Fatalf("key choices = %v err=%v", choices, err)
 	}
-	if err := src.Unset("keys:app.model.save"); err != nil {
+	if err := src.Unset("keys:app.model.select"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := src.Get("keys:app.model.save"); got != "ctrl+s" {
+	if got, _ := src.Get("keys:app.model.select"); got != "ctrl+l" {
 		t.Fatalf("after unset = %q", got)
 	}
-	if err := src.Set("keys:app.model.save", "disable"); err != nil {
+	if err := src.Set("keys:app.model.select", "disable"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := src.Get("keys:app.model.save"); got != "" {
+	if got, _ := src.Get("keys:app.model.select"); got != "" {
 		t.Fatalf("disabled keybinding get = %q", got)
 	}
-	if out, err := src.RunAction("keys:list"); err != nil || !strings.Contains(out, "app.model.save") {
+	if out, err := src.RunAction("keys:list"); err != nil || !strings.Contains(out, "app.model.select") {
 		t.Fatalf("keys list = %q err=%v", out, err)
 	}
 	if _, err := src.RunAction("keys:reset"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ := src.Get("keys:app.model.save"); got != "ctrl+s" {
+	if got, _ := src.Get("keys:app.model.select"); got != "ctrl+l" {
 		t.Fatalf("reset keybinding get = %q", got)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); !os.IsNotExist(err) {

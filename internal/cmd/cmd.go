@@ -155,9 +155,6 @@ func Main(args []string, streams IO) int {
 	}
 
 	first := rest[0]
-	if first == "permissions" {
-		first = "perm"
-	}
 	if globalResumeID != "" {
 		switch first {
 		case "run":
@@ -175,6 +172,10 @@ func Main(args []string, streams IO) int {
 		}
 		if _, ok := builtinApplets()[first]; ok {
 			fmt.Fprintf(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
+			return 2
+		}
+		if hint, ok := legacyTopLevelHint(first); ok {
+			fmt.Fprintf(streams.Stderr, "we %s: command removed (ADR-0022); use: %s\n", first, hint)
 			return 2
 		}
 		// Default action: one-shot prompt on the resumed session.
@@ -208,6 +209,10 @@ func Main(args []string, streams IO) int {
 		}
 		return app.Run(ctx, streams, appArgs)
 	}
+	if hint, ok := legacyTopLevelHint(first); ok {
+		fmt.Fprintf(streams.Stderr, "we %s: command removed (ADR-0022); use: %s\n", first, hint)
+		return 2
+	}
 
 	// Default command: a first token that is not a registered command is a
 	// prompt (or an option for the default run command), matching pi and
@@ -235,9 +240,6 @@ func runHelpApplet(streams IO, args []string) int {
 		printTopHelp(streams.Stdout, "full")
 		return 0
 	}
-	if args[0] == "permissions" {
-		args = append([]string{"perm"}, args[1:]...)
-	}
 	target := resolveHelpTarget("", args[1:])
 	if target != "" {
 		target = strings.TrimSpace(target)
@@ -245,7 +247,7 @@ func runHelpApplet(streams IO, args []string) int {
 	name := strings.Join(args, " ")
 	if _, ok := lookupHelp(name); !ok {
 		// Fall back to the longest known prefix (for example
-		// "help config provider add" -> "config provider").
+		// "help config models add" -> "config models").
 		name = ""
 		for i := len(args); i > 0; i-- {
 			cand := strings.Join(args[:i], " ")
@@ -263,20 +265,36 @@ func runHelpApplet(streams IO, args []string) int {
 	return 0
 }
 
+// legacyTopLevelHint maps removed top-level commands to canonical config
+// branches; removed commands never execute.
+func legacyTopLevelHint(name string) (string, bool) {
+	switch name {
+	case "models":
+		return "we config models", true
+	case "perm", "permissions":
+		return "we config permissions", true
+	case "trust":
+		return "we config trust", true
+	case "auth":
+		return "we config auth", true
+	case "mcp":
+		return "we config mcp", true
+	case "redaction":
+		return "we config config redaction <status|preview> or we config set config:redaction.*", true
+	}
+	return "", false
+}
+
 // builtinApplets returns the currently registered built-in applets.
 func builtinApplets() map[string]App {
 	return map[string]App{
 		"version":   versionApp{},
 		"run":       runApp{},
 		"config":    configApp{},
-		"models":    modelsApp{},
-		"perm":      permissionsApp{},
-		"redaction": redactionApp{},
 		"tui":       tuiApp{},
 		"session":   sessionApp{},
 		"ls":        lsApp{},
 		"doctor":    doctorApp{},
-		"mcp":       mcpApp{},
 		"ext":       extApp{},
 		"pack":      packApp{},
 		"list":      listApp{},
@@ -284,8 +302,6 @@ func builtinApplets() map[string]App {
 		"remove":    removeApp{},
 		"uninstall": uninstallApp{},
 		"update":    updateApp{},
-		"trust":     trustApp{},
-		"auth":      authApp{},
 		"audit":     auditApp{},
 		"diag":      diagApp{},
 		"snapshot":  snapshotApp{},

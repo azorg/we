@@ -8,6 +8,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/azorg/we/pkg/proxy"
 )
 
 // ErrFlowCancelled reports that an interactive wizard or setup prompt was
@@ -36,7 +38,9 @@ func BaseWizardSteps() []WizardStep {
 		{Key: "provider", Prompt: "Provider name [local]:", Default: DefaultWizardProvider, Required: true},
 		{Key: "api", Prompt: "API (anthropic|openai|google|ollama) [ollama]:", Default: DefaultWizardAPI, Required: true},
 		{Key: "base-url", Prompt: "Base URL [http://localhost:11434]:", Default: DefaultWizardBaseURL, Required: true},
+		{Key: "provider-proxy", Prompt: "Provider proxy (optional; formats http://user:password@host:port or socks5://user:password@host:port; anonymous: omit user:password@; default ports 3128/1080; empty=none; not needed by default; inherits global http-proxy):"},
 		{Key: "model", Prompt: "Model id (e.g. llama3.1):", Required: true},
+		{Key: "proxy", Prompt: "Model proxy (optional; formats http://user:password@host:port or socks5://user:password@host:port; anonymous: omit user:password@; default ports 3128/1080; empty=none; not needed by default; inherits provider/global proxy):"},
 		{Key: "name", Prompt: "Model name (optional):"},
 		{Key: "context-window", Prompt: "Context window tokens (optional; empty=unset, e.g. 1000000):"},
 		{Key: "max-tokens", Prompt: "Max output tokens (optional; empty=unset, e.g. 32768):"},
@@ -74,7 +78,9 @@ func defaultWizardDefaults() map[string]string {
 		"provider":           DefaultWizardProvider,
 		"api":                DefaultWizardAPI,
 		"base-url":           DefaultWizardBaseURL,
+		"provider-proxy":     "",
 		"model":              "",
+		"proxy":              "",
 		"name":               "",
 		"context-window":     strconv.Itoa(DefaultWizardContextWindow),
 		"max-tokens":         strconv.Itoa(DefaultWizardMaxTokens),
@@ -110,6 +116,17 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string {
 	d["api"] = r.API
 	if strings.TrimSpace(r.BaseURL) != "" {
 		d["base-url"] = r.BaseURL
+	}
+	if p, ok := cfg.Providers[r.Provider]; ok {
+		if v := strings.TrimSpace(p.Proxy); v != "" {
+			d["provider-proxy"] = v
+		}
+		if m, ok := p.Models[r.Model]; ok && strings.TrimSpace(m.Proxy) != "" {
+			d["proxy"] = strings.TrimSpace(m.Proxy)
+		}
+	}
+	if strings.TrimSpace(r.ModelConfig.Proxy) != "" {
+		d["proxy"] = strings.TrimSpace(r.ModelConfig.Proxy)
 	}
 	d["model"] = r.Model
 	m := r.ModelConfig
@@ -179,6 +196,18 @@ func WizardPrompt(key, def string) string {
 			def = DefaultWizardBaseURL
 		}
 		return fmt.Sprintf("Base URL [%s]:", def)
+	case "provider-proxy":
+		base := "Provider proxy (optional; formats http://user:password@host:port or socks5://user:password@host:port; anonymous: omit user:password@; default ports 3128/1080; empty=none; not needed by default; inherits global http-proxy)"
+		if safe := proxy.Redact(def); safe != "" {
+			return fmt.Sprintf("%s [%s]:", base, safe)
+		}
+		return base + ":"
+	case "proxy":
+		base := "Model proxy (optional; formats http://user:password@host:port or socks5://user:password@host:port; anonymous: omit user:password@; default ports 3128/1080; empty=none; not needed by default; inherits provider/global proxy)"
+		if safe := proxy.Redact(def); safe != "" {
+			return fmt.Sprintf("%s [%s]:", base, safe)
+		}
+		return base + ":"
 	case "model":
 		if def != "" {
 			return fmt.Sprintf("Model id [%s]:", def)
@@ -302,13 +331,20 @@ func WizardChoices(key string, providers ...string) []string {
 	}
 }
 
-// WizardEcho formats one answered wizard line; API keys are never echoed.
+// WizardEcho formats one answered wizard line; API keys, proxy passwords and
+// other secret values are never echoed.
 func WizardEcho(prompt, key, val string) string {
 	if key == "api-key" {
 		if strings.TrimSpace(val) == "" {
 			return prompt + " (skipped)"
 		}
 		return prompt + " " + WizardMaskedSecret
+	}
+	if key == "provider-proxy" || key == "proxy" {
+		if strings.TrimSpace(val) == "" {
+			return prompt + " (empty)"
+		}
+		return prompt + " " + proxy.Redact(val)
 	}
 	if strings.TrimSpace(val) == "" {
 		return prompt + " (empty)"
@@ -406,6 +442,16 @@ func (st *WizardState) Submit(line string) (echo string, done bool, err error) {
 		return "", false, errors.New("value is required")
 	}
 	switch step.Key {
+	case "provider-proxy", "proxy":
+		switch strings.ToLower(val) {
+		case "-", "none", "unset":
+			val = ""
+		}
+		if val != "" {
+			if _, perr := proxy.Parse(val); perr != nil {
+				return "", false, perr
+			}
+		}
 	case "input-cost", "output-cost", "cache-read-cost", "cache-write-cost",
 		"power-watts", "energy-price-kwh", "energy-j-per-token":
 		if _, ok := parseWizardFloat(val); !ok {
@@ -503,14 +549,24 @@ func (st *WizardState) Options() WizardOptions {
 		noDefault = false
 	}
 	opts := WizardOptions{
-		Provider:   st.Data["provider"],
-		API:        st.Data["api"],
-		BaseURL:    st.Data["base-url"],
-		Model:      st.Data["model"],
-		Name:       st.Data["name"],
-		SetDefault: !noDefault,
-		APIKey:     st.Data["api-key"],
-		Currency:   strings.ToUpper(strings.TrimSpace(st.Data["currency"])),
+		Provider:         st.Data["provider"],
+		API:              st.Data["api"],
+		BaseURL:          st.Data["base-url"],
+		ProviderProxy:    st.Data["provider-proxy"],
+		ProviderProxySet: true,
+		Model:            st.Data["model"],
+		Proxy:            st.Data["proxy"],
+		ProxySet:         true,
+		Name:             st.Data["name"],
+		SetDefault:       !noDefault,
+		APIKey:           st.Data["api-key"],
+		Currency:         strings.ToUpper(strings.TrimSpace(st.Data["currency"])),
+	}
+	if _, ok := st.Data["provider-proxy"]; !ok {
+		opts.ProviderProxySet = false
+	}
+	if _, ok := st.Data["proxy"]; !ok {
+		opts.ProxySet = false
 	}
 	if v, ok := parseWizardPositiveInt(st.Data["context-window"]); ok {
 		opts.ContextWindow = v

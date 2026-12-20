@@ -74,15 +74,15 @@ func TestLogLevelFlagAndStructuredLogs(t *testing.T) {
 	}
 
 	// Config validation covers log-level too.
-	code, _, errOut = runMainWithIO(t, "", "config", "set", "log-level", "bogus")
-	if code != 1 || !strings.Contains(errOut, "invalid log-level") {
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "config:log-level", "bogus")
+	if code != 1 || !strings.Contains(errOut, "log-level must be") {
 		t.Errorf("config invalid log-level: code=%d err=%q", code, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "log-level", "debug")
-	if code != 0 || !strings.Contains(out, "log-level: debug") {
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:log-level", "debug")
+	if code != 0 || !strings.Contains(out, "config:log-level: debug") {
 		t.Fatalf("config set log-level: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "get", "log-level")
+	code, out, errOut = runMainWithIO(t, "", "config", "get", "config:log-level")
 	if code != 0 || strings.TrimSpace(out) != "debug" {
 		t.Errorf("config get log-level: code=%d out=%q err=%q", code, out, errOut)
 	}

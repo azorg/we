@@ -370,6 +370,10 @@ type ProviderSpec struct {
 
 	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
 	Timeout time.Duration
+
+	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
+	// configuration; empty uses environment proxy behavior via DefaultTransport.
+	Proxy string
 }
     ProviderSpec configures one provider client created by NewClient.
 

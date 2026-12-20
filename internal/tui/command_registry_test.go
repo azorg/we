@@ -92,9 +92,8 @@ func TestCommandRegistryCompleteAndSingleSource(t *testing.T) {
 		}
 	}
 	requiredArgs := []string{
-		"/model", "/thinking", "/config", "/perm", "/redaction", "/theme", "/mode",
-		"/trust", "/mcp", "/resume", "/export", "/import", "/help", "/name",
-		"/compact", "/search", "/login", "/logout",
+		"/model", "/thinking", "/config", "/resume", "/export", "/import",
+		"/help", "/name", "/compact", "/search",
 	}
 	for _, name := range requiredArgs {
 		spec, ok := s.lookupCommand(name)
@@ -109,7 +108,7 @@ func TestCommandRegistryCompleteAndSingleSource(t *testing.T) {
 			t.Errorf("%s help reports no arguments", name)
 		}
 	}
-	for _, name := range []string{"/wizard"} {
+	for _, name := range []string{"/quit", "/new"} {
 		if help := s.commandHelpText(name); !strings.Contains(help, "Arguments: none") {
 			t.Errorf("%s help should document no arguments:\n%s", name, help)
 		}
@@ -156,17 +155,28 @@ func TestCommandHelpUnknownAndNoExecution(t *testing.T) {
 	if !strings.Contains(out, "Command: /thinking") || s.thinking != "" {
 		t.Errorf("/thinking -h = %q thinking=%q", out, s.thinking)
 	}
-	out = s.handleCommand("/help /mode")
-	if !strings.Contains(out, "Command: /mode") || !strings.Contains(out, "chat") {
-		t.Errorf("/help /mode = %q", out)
+	for _, old := range []string{"/mode", "/theme", "/lang", "/wizard", "/energy", "/hotkeys", "/perm", "/redaction", "/trust", "/mcp", "/login", "/logout", "/full-access"} {
+		out = s.handleCommand(old)
+		if !strings.Contains(out, "unknown command") || !strings.Contains(out, "/config") {
+			t.Errorf("removed command %s = %q, want unknown with canonical hint", old, out)
+		}
 	}
-	out = s.handleCommand("/help mode")
-	if !strings.Contains(out, "Command: /mode") {
-		t.Errorf("/help mode = %q", out)
+	if _, ok := s.lookupCommand("/setup"); ok {
+		t.Errorf("/setup hidden alias still resolvable")
 	}
-	out = s.handleCommand("/tehme")
-	if !strings.Contains(out, "unknown command") || !strings.Contains(out, "Did you mean") || !strings.Contains(out, "/theme") {
-		t.Errorf("unknown command suggestion = %q", out)
+	if _, ok := s.lookupCommand("/settings"); ok {
+		t.Errorf("/settings hidden alias still resolvable")
+	}
+	if _, ok := s.lookupCommand("/permissions"); ok {
+		t.Errorf("/permissions hidden alias still resolvable")
+	}
+	out = s.handleCommand("/help /config")
+	if !strings.Contains(out, "Command: /config") || !strings.Contains(out, "/config set") {
+		t.Errorf("/help /config = %q", out)
+	}
+	out = s.handleCommand("/help config")
+	if !strings.Contains(out, "Command: /config") {
+		t.Errorf("/help config = %q", out)
 	}
 	out = s.handleCommand("/skill:review --help")
 	if !strings.Contains(out, "Command: /skill:review") || !strings.Contains(out, "code review") {
@@ -204,16 +214,15 @@ func TestCommandArgumentCompletions(t *testing.T) {
 		t.Errorf("/thinking h completions = %v, want only high", got)
 	}
 	hasValue(set("/model "), "list", "p1/m1", "p1/m2")
-	hasValue(set("/mode "), "chat", "ask", "read-all", "accept-edits", "full-access", "all")
-	hasValue(set("/theme "), "dark", "gost", "pi")
-	hasValue(set("/trust "), "status", "allow", "deny", "reset")
-	hasValue(set("/mcp "), "list", "add", "remove", "probe", "login", "logout")
-	hasValue(set("/redaction "), "status", "preview", "on", "off")
-	hasValue(set("/perm "), "list", "allow", "deny", "revoke", "reset", "mode", "read-all", "all")
-	hasValue(set("/perm allow "), "read", "write", "edit", "bash", "grep", "find", "ls", "read-all", "all")
+	hasValue(set("/config "), "config", "models", "keys", "mcp", "permissions", "trust", "auth", "get", "set", "unset", "show", "validate", "reload")
+	hasValue(set("/config set config:theme "), "dark", "gost", "pi")
+	hasValue(set("/config config "), "theme", "ui", "permission-mode", "redaction")
+	hasValue(set("/config models "), "list", "add", "edit", "remove", "energy", "calibrate")
+	hasValue(set("/config keys "), "list", "reset", "app.model.select")
+	hasValue(set("/config permissions "), "list", "allow", "deny", "revoke", "reset", "read-all", "all")
 	hasValue(set("/resume "), "saved-one")
 	hasValue(set("/export "), "alpha.txt")
-	hasValue(set("/help /mo"), "/model", "/mode")
+	hasValue(set("/help /mo"), "/model")
 	hasValue(set("/skill:r"), "/skill:review")
 	if got := set("/summarize "); len(got) != 0 {
 		t.Errorf("/summarize free-text args should have no completions: %v", got)
@@ -228,7 +237,7 @@ func TestCommandArgumentCompletions(t *testing.T) {
 	if len(items) != 1 || items[0].Value != "high" {
 		t.Fatalf("/thinking hi completions = %+v", items)
 	}
-	if !s.acceptCompletion(items) || string(s.editBuffer) != "/thinking high " {
+	if !s.acceptCompletion(items) || string(s.editBuffer) != "/thinking high" {
 		t.Errorf("accepted argument completion = %q", string(s.editBuffer))
 	}
 }

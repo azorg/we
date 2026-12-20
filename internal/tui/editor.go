@@ -402,6 +402,9 @@ func (s *session) redoEdit() bool {
 }
 
 func (s *session) insertText(text string) {
+	if text != "" {
+		s.stopCompletionCycle()
+	}
 	if s.cursor < 0 {
 		s.cursor = 0
 	}
@@ -409,6 +412,7 @@ func (s *session) insertText(text string) {
 		s.cursor = len(s.editBuffer)
 	}
 	s.resetYankCycle()
+	s.resetPreferredCol()
 	if text != "" {
 		s.pushUndo()
 	}
@@ -475,6 +479,7 @@ func (s *session) deleteBack() {
 	if s.cursor <= 0 {
 		return
 	}
+	s.stopCompletionCycle()
 	if start, ok := pasteMarkerEndingAt(s.editBuffer, s.cursor); ok {
 		s.pushUndo()
 		deleted := string(s.editBuffer[start:s.cursor])
@@ -495,6 +500,7 @@ func (s *session) deleteForward() {
 	if s.cursor >= len(s.editBuffer) {
 		return
 	}
+	s.stopCompletionCycle()
 	if _, n, ok := parsePasteMarkerAt(s.editBuffer, s.cursor); ok {
 		s.pushUndo()
 		deleted := string(s.editBuffer[s.cursor : s.cursor+n])
@@ -595,27 +601,70 @@ func (s *session) deleteWordForward() {
 	s.pushKill(deleted)
 }
 
-func (s *session) moveUp() {
-	s.resetYankCycle()
-	// If multiline, move to the previous line preserving the column.
-	start := s.lineStart()
-	if start > 0 {
-		col := s.cursor - start
-		prevEnd := start - 1
-		prevStart := 0
-		for i := prevEnd - 1; i >= 0; i-- {
-			if s.editBuffer[i] == '\n' {
-				prevStart = i + 1
-				break
-			}
+// resetPreferredCol clears the sticky visual column remembered across vertical
+// cursor movement; pi resets it on every non-vertical movement.
+func (s *session) resetPreferredCol() {
+	s.preferredVisualCol = 0
+	s.preferredVisualSet = false
+}
+
+// editorWrapWidth is the terminal width used for editor soft wrapping. It
+// mirrors the width of the last rendered frame (pi uses lastWidth) and falls
+// back to the live terminal size before the first frame.
+func (s *session) editorWrapWidth() int {
+	if s.lastFrameCols >= minTerminalCols {
+		return s.lastFrameCols
+	}
+	if s.rawOut != nil {
+		if cols, _ := termSize(s.rawOut); cols >= minTerminalCols {
+			return cols
 		}
-		if prevStart+col > prevEnd {
-			col = prevEnd - prevStart
-		}
-		s.cursor = prevStart + col
+	}
+	return fullTerminalCols
+}
+
+// editorVisualCursor returns the visual rows of the editor buffer together
+// with the cursor's visual position for the current wrap width.
+func (s *session) editorVisualCursor() (rows []editorVisualRow, row, col int, virtual bool) {
+	return editorCursorLayout(s.editBuffer, s.cursor, s.editorWrapWidth())
+}
+
+// moveToVisualRow moves the cursor to targetRow preserving the sticky visual
+// column with the same decision table as pi (preferred column survives a
+// clamped move and is restored when a later row is wide enough).
+func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow int) {
+	if targetRow < 0 || targetRow >= len(rows) {
 		return
 	}
-	// Browsing history at the top.
+	sourceMax := 0
+	if row >= 0 && row < len(rows) {
+		sourceMax = editorRowMaxVisualCol(s.editBuffer, rows, row)
+	}
+	targetMax := editorRowMaxVisualCol(s.editBuffer, rows, targetRow)
+	targetTooShort := targetMax < col
+	moveCol := col
+	switch {
+	case !s.preferredVisualSet || col < sourceMax:
+		if targetTooShort {
+			s.preferredVisualCol = col
+			s.preferredVisualSet = true
+			moveCol = targetMax
+		} else {
+			s.resetPreferredCol()
+			moveCol = col
+		}
+	case targetTooShort || targetMax < s.preferredVisualCol:
+		moveCol = targetMax
+	default:
+		moveCol = s.preferredVisualCol
+		s.resetPreferredCol()
+	}
+	target := rows[targetRow]
+	s.cursor = target.start + editorRuneIndexAtVisualCol(s.editBuffer[target.start:target.end], moveCol)
+}
+
+// historyPrevious loads the previous history entry into the editor.
+func (s *session) historyPrevious() {
 	if len(s.hist) == 0 {
 		return
 	}
@@ -627,39 +676,64 @@ func (s *session) moveUp() {
 		s.editBuffer = []rune(s.hist[s.histIdx])
 		s.cursor = len(s.editBuffer)
 	}
+	s.resetPreferredCol()
 }
 
-func (s *session) moveDown() {
-	s.resetYankCycle()
-	start := s.lineStart()
-	end := s.lineEnd()
-	if end < len(s.editBuffer) {
-		col := s.cursor - start
-		nextStart := end + 1
-		nextEnd := len(s.editBuffer)
-		for i := nextStart; i < len(s.editBuffer); i++ {
-			if s.editBuffer[i] == '\n' {
-				nextEnd = i
-				break
-			}
-		}
-		if nextStart+col > nextEnd {
-			col = nextEnd - nextStart
-		}
-		s.cursor = nextStart + col
-		return
-	}
+// historyNext loads the next history entry or restores the draft.
+func (s *session) historyNext() {
 	if s.histIdx < len(s.hist)-1 {
 		s.histIdx++
 		s.editBuffer = []rune(s.hist[s.histIdx])
 		s.cursor = len(s.editBuffer)
+		s.resetPreferredCol()
 		return
 	}
 	if s.histIdx < len(s.hist) {
 		s.histIdx = len(s.hist)
 		s.editBuffer = []rune(s.draft)
 		s.cursor = len(s.editBuffer)
+		s.resetPreferredCol()
 	}
+}
+
+func (s *session) moveUp() {
+	s.resetYankCycle()
+	rows, row, col, virtual := s.editorVisualCursor()
+	if virtual || row > 0 {
+		s.moveToVisualRow(rows, row, col, row-1)
+		return
+	}
+	// First visual line: browse history when the cursor has no column left to
+	// move to (or history browsing is active), otherwise jump to the start of
+	// the logical line, as pi does.
+	if col == 0 || s.histIdx < len(s.hist) {
+		s.historyPrevious()
+		return
+	}
+	s.cursor = s.lineStart()
+	s.resetPreferredCol()
+}
+
+func (s *session) moveDown() {
+	s.resetYankCycle()
+	rows, row, col, virtual := s.editorVisualCursor()
+	lastRow := len(rows) - 1
+	if virtual {
+		lastRow = len(rows)
+	}
+	if row < lastRow {
+		s.moveToVisualRow(rows, row, col, row+1)
+		return
+	}
+	if s.histIdx < len(s.hist) {
+		s.historyNext()
+		return
+	}
+	// Last visual line: move to the end of the logical line (as pi does).
+	if s.cursor != s.lineEnd() {
+		s.cursor = s.lineEnd()
+	}
+	s.resetPreferredCol()
 }
 
 func (s *session) recordHistory(text string) {
@@ -697,13 +771,7 @@ func (s *session) effectiveModelRef() string {
 }
 
 func (s *session) complete() {
-	if s.completionDismissed {
-		s.completionDismissed = false
-		s.completionKey = ""
-	}
-	if items := s.syncCompletions(); len(items) > 0 {
-		s.acceptCompletion(items)
-	}
+	s.cycleCompletion(true)
 }
 
 func byteKeyName(b byte) string {
@@ -766,7 +834,64 @@ func byteKeyName(b byte) string {
 	return ""
 }
 
+func decodeRawRune(s *session, b byte) (rune, bool) {
+	if b >= 32 && b < 127 {
+		return rune(b), true
+	}
+	if b >= 0xC0 {
+		n := 0
+		switch {
+		case b&0xE0 == 0xC0:
+			n = 1
+		case b&0xF0 == 0xE0:
+			n = 2
+		case b&0xF8 == 0xF0:
+			n = 3
+		}
+		buf := []byte{b}
+		for i := 0; i < n; i++ {
+			cb, err := s.rawReader.ReadByte()
+			if err != nil {
+				break
+			}
+			buf = append(buf, cb)
+		}
+		if rr, size := utf8.DecodeRune(buf); rr != utf8.RuneError || size > 1 {
+			return rr, true
+		}
+	}
+	return 0, false
+}
+
 func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.File) {
+	if s.cfgMenu != nil {
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		if key := byteKeyName(b); key != "" {
+			s.handleKeyName(ctx, key, fd, out)
+			return
+		}
+		if r, ok := decodeRawRune(s, b); ok {
+			s.configMenuChar(r)
+		}
+		return
+	}
+	if s.modelMenu != nil {
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		if key := byteKeyName(b); key != "" {
+			s.handleKeyName(ctx, key, fd, out)
+			return
+		}
+		if r, ok := decodeRawRune(s, b); ok {
+			s.modelMenuChar(r)
+		}
+		return
+	}
 	if s.trustPrompt && len(s.editBuffer) == 0 {
 		switch b {
 		case 'y', 'Y':
@@ -838,6 +963,16 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
+	if s.cfgMenu != nil {
+		s.handleConfigMenuKey(key)
+		return
+	}
+	if s.modelMenu != nil {
+		if out := s.modelMenuKey(key); out != "" {
+			s.sayService(out)
+		}
+		return
+	}
 	if s.handlePickerRawKeySeq(key) {
 		return
 	}
@@ -847,12 +982,12 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.exited = true
 		return
 	}
-	if key == "tab" && (s.wizard || s.setupActive()) {
+	if key == "tab" && s.wizard {
 		if s.completeWizardInput() {
 			return
 		}
 	}
-	if key == "escape" && (s.wizard || s.energyWizard || s.setupActive()) {
+	if key == "escape" && (s.wizard || s.energyWizard) {
 		s.editBuffer = nil
 		s.cursor = 0
 		switch {
@@ -862,13 +997,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		case s.energyWizard:
 			s.energyWizard = false
 			s.sayService("energy cancelled")
-		default:
-			s.cancelSetup()
-			s.sayService("config cancelled")
 		}
-		return
-	}
-	if s.setupWizardActive() && len(s.editBuffer) == 0 && s.captureSetupKey(key) {
 		return
 	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
@@ -876,8 +1005,12 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	if comps := s.syncCompletions(); len(comps) > 0 {
 		switch key {
 		case "tab":
-			s.acceptCompletion(comps)
+			s.cycleCompletion(true)
 			return
+		case "shift+tab":
+			if s.cycleCompletion(false) {
+				return
+			}
 		case "up":
 			if s.completionIdx > 0 {
 				s.completionIdx--
@@ -902,9 +1035,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			return
 		case "escape":
 			s.completionDismissed = true
+			s.completionCycleActive = false
+			s.completionCycle.Reset()
 			return
 		case "enter":
-			// pi accepts the selected suggestion and submits in one step.
+			// Accept the selected suggestion and submit in one step.
 			s.acceptCompletion(comps)
 		}
 	}
@@ -924,6 +1059,10 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	}
 	if action != "" && action != "tui.editor.yank" {
 		s.resetYankCycle()
+	}
+	if action != "tui.editor.cursorUp" && action != "tui.editor.cursorDown" &&
+		action != "tui.select.up" && action != "tui.select.down" {
+		s.resetPreferredCol()
 	}
 	switch action {
 	case "tui.editor.cursorUp", "tui.select.up":
@@ -976,7 +1115,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "tui.input.newLine":
 		s.insertText("\n")
 	case "tui.input.tab":
-		s.complete()
+		if !s.cycleCompletion(true) {
+			s.syncCompletions()
+		}
 	case "tui.altScreen.pageUp":
 		s.scrollUp()
 	case "tui.altScreen.pageDown":
@@ -997,11 +1138,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.sayService("aborting...")
 			return
 		}
-		if len(s.editBuffer) > 0 || s.menuStage != "" {
+		if len(s.editBuffer) > 0 {
 			s.editBuffer = nil
 			s.cursor = 0
-			s.menu = false
-			s.menuStage = ""
 			s.lastEscape = time.Time{}
 			return
 		}
@@ -1026,10 +1165,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			return
 		}
 		s.lastCtrlC = now
-		if len(s.editBuffer) > 0 || s.menuStage != "" {
+		if len(s.editBuffer) > 0 {
 			s.editBuffer = nil
 			s.cursor = 0
-			s.menuStage = ""
 		} else {
 			s.sayService("Press Ctrl+C again or Ctrl+D to exit.")
 		}
@@ -1109,17 +1247,10 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		} else {
 			s.sayService("usage: /search <text>")
 		}
-	case "app.model.save":
-		ref := s.effectiveModelRef()
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(ref) })
-		if err != nil {
-			s.sayService("error: " + err.Error())
-		} else {
-			s.cfg = updated
-			s.sayService("saved default-model: " + updated.DefaultModel)
-		}
 	default:
+		if key != "up" && key != "down" {
+			s.resetPreferredCol()
+		}
 		s.resetYankCycle()
 		switch key {
 		case "delete":
@@ -1495,8 +1626,9 @@ func (s *session) filteredModels() []config.ModelEntry {
 	return rows
 }
 
-// completeLine applies the first completion for the line-mode editor at the
-// rune cursor position (TAB completion over commands, arguments and @paths).
+// completeLine cycles completions for the line-mode editor at the rune cursor
+// position using the shared CompletionCycle (commands, arguments, /config tree
+// paths/values and @paths); TAB does not append a space or close the menu.
 func (s *session) completeLine(line string, cursor int) (string, int, bool) {
 	runes := []rune(line)
 	if cursor < 0 {
@@ -1506,33 +1638,17 @@ func (s *session) completeLine(line string, cursor int) (string, int, bool) {
 		cursor = len(runes)
 	}
 	s.editBuffer = runes
-	s.cursor = len(string(runes[:cursor]))
-	s.completionKey = ""
-	s.completionDismissed = false
-	s.completionIdx = 0
-	if s.wizard || s.setupActive() {
+	s.cursor = cursor
+	if s.wizard {
 		if s.completeWizardInput() {
 			return string(s.editBuffer), len(s.editBuffer), true
 		}
 		return line, cursor, false
 	}
-	items := s.computeCompletions()
-	if len(items) == 0 {
+	if !s.cycleCompletion(true) {
 		return line, cursor, false
 	}
-	before := string(runes[:cursor])
-	startByte := tokenStartBefore(before)
-	start := len([]rune(before[:startByte]))
-	replacement := items[0].Value
-	if !strings.HasSuffix(replacement, "/") && !strings.HasSuffix(replacement, "/\"") {
-		replacement += " "
-	}
-	out := make([]rune, 0, len(runes)+len([]rune(replacement)))
-	out = append(out, runes[:start]...)
-	out = append(out, []rune(replacement)...)
-	out = append(out, runes[cursor:]...)
-	newCursor := start + len([]rune(replacement))
-	return string(out), newCursor, true
+	return string(s.editBuffer), s.cursor, true
 }
 
 func (s *session) selectModel(ref string) string {
@@ -1587,7 +1703,7 @@ func (s *session) pickerLabel() string {
 	case "tree":
 		return "tree> "
 	}
-	return "model> "
+	return "picker> "
 }
 
 func (s *session) pickerPrompt() string {
@@ -1597,7 +1713,7 @@ func (s *session) pickerPrompt() string {
 	case "tree":
 		return "select message to fork from (type number or 0 cancel):"
 	}
-	return "select model (type number or ref, 0 cancel):"
+	return "select item (type number or 0 cancel):"
 }
 
 // pickerPanelLines renders a readable picker list in the editor area: the
@@ -1679,11 +1795,7 @@ func (s *session) selectPickerIndex(idx int) string {
 	case "tree":
 		return s.forkSessionPrefix("fork", keep)
 	}
-	s.modelRef = ref
-	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
-		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
-	}
-	return "model: " + s.modelRef
+	return ""
 }
 
 func (s *session) openSessionPicker() string {
@@ -1729,40 +1841,6 @@ func (s *session) openSessionPicker() string {
 	return strings.Join(lines, "\n")
 }
 
-func (s *session) openModelPicker() string {
-	rows := s.filteredModels()
-	s.picker = "model"
-	s.pickerItems = nil
-	s.pickerTree = nil
-	s.pickerIdx = 0
-	for i, m := range rows {
-		s.pickerItems = append(s.pickerItems, m.Ref)
-		if m.Ref == s.modelRef {
-			s.pickerIdx = i
-		}
-	}
-	if len(s.pickerItems) == 0 {
-		s.picker = ""
-		if len(s.modelPatterns) > 0 {
-			return "models: none match --models patterns (configured: " + fmt.Sprint(len(s.cfg.ListModels())) + ")"
-		}
-		return "models: none configured"
-	}
-	if s.rawMode {
-		return ""
-	}
-	var lines []string
-	lines = append(lines, s.pickerPrompt())
-	for i, ref := range s.pickerItems {
-		mark := " "
-		if i == s.pickerIdx {
-			mark = "*"
-		}
-		lines = append(lines, fmt.Sprintf("  %s %d) %s", mark, i+1, ref))
-	}
-	return strings.Join(lines, "\n")
-}
-
 func (s *session) handlePickerInput(line string) string {
 	line = strings.TrimSpace(line)
 	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
@@ -1792,9 +1870,8 @@ func (s *session) handlePickerInput(line string) string {
 		s.pickerTree = nil
 		return "error: invalid message selection (use number or 0 cancel)"
 	}
-	out := s.selectModel(line)
 	s.picker = ""
-	return out
+	return "error: unknown picker"
 }
 
 func (s *session) handlePickerRawKey(b byte) {

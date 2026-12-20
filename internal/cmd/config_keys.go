@@ -7,18 +7,14 @@ import (
 	"os"
 	"strings"
 
-	"github.com/azorg/we/internal/tui"
+	"github.com/azorg/we/internal/config"
 )
 
-func keybindingsListText(kb *tui.Keybindings) string {
+func keybindingsListText(kb *config.Keybindings) string {
 	var b strings.Builder
-	b.WriteString("Active keybindings (edit in CLI setup keys or ~/.we/keybindings.yaml):")
-	for _, action := range tui.KeyActions() {
-		keys := "(disabled)"
-		if len(kb.Bindings[action]) > 0 {
-			keys = strings.Join(kb.Bindings[action], ", ")
-		}
-		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, keys, tui.KeyActionDesc(action))
+	b.WriteString("Active keybindings (edit with we config keys <action> <keys|default|disable> or ~/.we/keybindings.yaml):")
+	for _, action := range config.KeyActions() {
+		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.KeysText(action), config.KeyActionDesc(action))
 	}
 	return b.String()
 }
@@ -35,76 +31,45 @@ func keysEqual(a, b []string) bool {
 	return true
 }
 
-func cloneKeybindingsDefaults(kb *tui.Keybindings) *tui.Keybindings {
-	out := &tui.Keybindings{Bindings: tui.DefaultKeybindings(), Path: kb.Path}
+func cloneKeybindingsDefaults(kb *config.Keybindings) *config.Keybindings {
+	out := &config.Keybindings{Bindings: config.DefaultKeybindings(), Path: kb.Path}
 	for action, keys := range kb.Bindings {
-		if tui.IsKeyAction(action) {
+		if config.IsKeyAction(action) {
 			out.Bindings[action] = append([]string(nil), keys...)
 		}
 	}
 	return out
 }
 
-func runConfigSetupKeys(streams IO, p *cliPrompter, args []string, interactive, tty bool) int {
-	if len(args) > 0 && args[0] == "--defaults" {
-		if len(args) > 1 {
-			fmt.Fprintln(streams.Stderr, "we config setup keys: --defaults takes no arguments")
-			return 2
-		}
-		kb := tui.LoadKeybindings("")
-		kb.Bindings = tui.DefaultKeybindings()
-		if err := kb.Save(); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config setup keys: %v\n", err)
-			return 1
-		}
-		fmt.Fprintf(streams.Stdout, "keybindings defaults written: %s\n", kb.Path)
-		return 0
+func runConfigKeysDefaults(streams IO) int {
+	kbPath := config.KeybindingsPathForDir(config.DefaultDir())
+	kb := config.LoadKeybindings(kbPath)
+	kb.Path = kbPath
+	kb.Bindings = config.DefaultKeybindings()
+	if err := kb.Save(); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config keys: %v\n", err)
+		return 1
 	}
-	if len(args) >= 2 {
-		action := strings.TrimSpace(args[0])
-		if !tui.IsKeyAction(action) {
-			fmt.Fprintf(streams.Stderr, "we config setup keys: error: unknown keybinding action %q (use TUI /hotkeys to list actions)\n", action)
-			return 2
-		}
-		keys, err := tui.ParseKeybindingList(action, strings.Join(args[1:], " "))
-		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config setup keys: error: %v\n", err)
-			return 1
-		}
-		kb := tui.LoadKeybindings("")
-		kb.Bindings[action] = keys
-		if err := kb.Save(); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config setup keys: %v\n", err)
-			return 1
-		}
-		text := "(disabled)"
-		if len(keys) > 0 {
-			text = strings.Join(keys, ", ")
-		}
-		fmt.Fprintf(streams.Stdout, "applied: keybindings %s=%s\n", action, text)
-		return 0
-	}
-	if len(args) == 1 {
-		if !tui.IsKeyAction(strings.TrimSpace(args[0])) {
-			fmt.Fprintf(streams.Stderr, "we config setup keys: error: unknown keybinding action %q\n", args[0])
-			return 2
-		}
-		fmt.Fprintln(streams.Stderr, "we config setup keys: error: missing keys for action; usage: we config setup keys <action> <keys|default|disable>")
-		return 2
-	}
-	if !interactive && !tty {
-		fmt.Fprintln(streams.Stderr, "we config setup keys: interactive keybindings wizard requires a TTY; use --interactive or we config setup keys <action> <keys|default|disable>")
+	fmt.Fprintf(streams.Stdout, "keybindings defaults written: %s\n", kb.Path)
+	return 0
+}
+
+func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
+	if requireTTY && !streamIsTerminal(streams) {
+		fmt.Fprintln(streams.Stderr, "we config keys: interactive keybindings editor requires a TTY; use: we config keys <action> <keys|default|disable>")
 		return 2
 	}
 	if p == nil {
 		p = newCLIPrompter(streams)
 	}
-	kb := tui.LoadKeybindings("")
+	kbPath := config.KeybindingsPathForDir(config.DefaultDir())
+	kb := config.LoadKeybindings(kbPath)
+	kb.Path = kbPath
 	created := false
 	if _, err := os.Stat(kb.Path); err != nil {
 		created = true
 		if err := kb.Save(); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config setup keys: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config keys: %v\n", err)
 			return 1
 		}
 	}
@@ -114,13 +79,13 @@ func runConfigSetupKeys(streams IO, p *cliPrompter, args []string, interactive, 
 	fmt.Fprintln(streams.Stdout, keybindingsListText(kb))
 	clone := cloneKeybindingsDefaults(kb)
 	changed := 0
-	for _, action := range tui.KeyActions() {
+	for _, action := range config.KeyActions() {
 		current := clone.Bindings[action]
 		def := "(disabled)"
 		if len(current) > 0 {
 			def = strings.Join(current, ", ")
 		}
-		prompt := fmt.Sprintf("%s (%s; type keys, default, disable) [%s]:", action, tui.KeyActionDesc(action), def)
+		prompt := fmt.Sprintf("%s (%s; type keys, default, disable) [%s]:", action, config.KeyActionDesc(action), def)
 		for {
 			line, err := p.Line(prompt, []string{"default", "disable"})
 			if err != nil {
@@ -134,7 +99,7 @@ func runConfigSetupKeys(streams IO, p *cliPrompter, args []string, interactive, 
 			if trimmed == "" {
 				break
 			}
-			keys, perr := tui.ParseKeybindingList(action, trimmed)
+			keys, perr := config.ParseKeybindingList(action, trimmed)
 			if perr != nil {
 				fmt.Fprintf(streams.Stderr, "error: %v\n", perr)
 				continue
@@ -151,7 +116,7 @@ func runConfigSetupKeys(streams IO, p *cliPrompter, args []string, interactive, 
 		return 0
 	}
 	if err := clone.Save(); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config setup keys: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we config keys: %v\n", err)
 		return 1
 	}
 	fmt.Fprintf(streams.Stdout, "applied: keybindings changed=%d path=%s\n", changed, clone.Path)

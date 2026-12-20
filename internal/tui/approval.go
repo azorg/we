@@ -37,7 +37,7 @@ func approvalPromptLines(req core.ApprovalRequest) []string {
 }
 
 // approvalHelpText returns the complete in-TUI explanation of the shared
-// approval/perm trust menu for the current request.
+// approval/trust menu for the current request.
 func approvalHelpText(req core.ApprovalRequest) string {
 	lines := []string{
 		"Approval help — " + req.Tool + " " + fmt.Sprintf("%q", req.Resource),
@@ -52,10 +52,11 @@ func approvalHelpText(req core.ApprovalRequest) string {
 		"Scopes: session=memory; project=~/.we/permissions.yaml; global=all projects",
 		"Coverage: c=exact resource only; a=all files/subdirs in scope",
 		"For bash: scope 2/3/4 = bash * (all commands; workspace+subdirs)",
-		"Same menu manages rules: /perm (Esc closes, l=list, x=revoke, 0=reset, m=mode).",
-		"CLI: we perm list|allow|deny|revoke|reset|mode|read-all|all; /help /perm",
-		"Examples: /perm allow bash --scope session; /perm read-all --scope project;",
-		"          /perm all --scope session; /full-access; /mode ask|read-all",
+		"Manage rules in the /config permissions branch (list=allow|deny|revoke|reset).",
+		"Direct: /config set config:permission-mode <mode>; /help /config",
+		"Examples: /config permissions allow bash --scope session;",
+		"          /config permissions read-all --scope project;",
+		"          /config permissions all --scope session",
 	}
 	return strings.Join(lines, "\n")
 }

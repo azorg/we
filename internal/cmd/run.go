@@ -166,7 +166,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		if len(cfg.ListModels()) == 0 {
-			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we config wizard` or `we tui` to open the setup wizard")
+			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we config models` or `we tui`")
 		}
 		return 2
 	}
@@ -234,8 +234,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			if envHint == "" {
 				envHint = "the provider API key env"
 			}
-			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
-			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config wizard` (CLI), `we tui` (opens the setup wizard on dialogs), or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
+			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we config auth set)\n", resolved.Ref, envHint)
+			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config models` (CLI), `we tui`, or `we config auth set --provider %s --api-key-stdin`\n", resolved.Provider)
 			return 2
 		}
 	}
@@ -275,6 +275,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			sess.Header.Name = strings.TrimSpace(sessSel.name)
 		}
 		history = sess.Messages
+		if sess.WebToolsEnabled() && len(splitToolSpecs(toolkit)) == 0 {
+			toolkit = append(toolkit, "+web_search,+web_fetch")
+		}
 	}
 
 	var redaction *redact.Engine
@@ -374,6 +377,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		BaseURL: resolved.BaseURL,
 		APIKey:  key,
 		Headers: resolved.Headers,
+		Proxy:   resolved.Proxy,
 		Timeout: llmTimeoutFromConfig(cfg),
 	}, resolved.Model)
 	if err != nil {
@@ -382,6 +386,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	sigCtx, err = withWebTransport(sigCtx, cfg)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
 	if mode == "rpc" {
 		var rpcHistory []llm.Message
 		if sess != nil {
@@ -558,7 +567,7 @@ func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 	if strings.TrimSpace(cfg.DefaultModel) != "" {
 		return cfg.DefaultModel, nil
 	}
-	return "", errors.New("no model configured (set default-model, pass --model, or run `we config wizard` / `we tui` setup wizard)")
+	return "", errors.New("no model configured (set default-model, pass --model, or run `we config models` / `we tui`)")
 }
 
 // EOF: "run.go"

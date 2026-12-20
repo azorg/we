@@ -16,7 +16,7 @@ we ext list
 
 Extensions created by `we ext new` live in `~/.we/ext/<name>` by default and
 are enabled unless disabled in `~/.we/extensions.yaml`. Project extensions
-under `.we/ext/<name>` load only after `we trust allow <path>`. Use
+under `.we/ext/<name>` load only after `we config trust allow <path>`. Use
 `we ext disable <name>` / `we ext enable <name>` to toggle an extension and
 `we ext uninstall <name> --yes` to remove its directory.
 
@@ -182,9 +182,9 @@ registering commands. Project skills/prompts require project trust.
 
 ### MCP and templates
 
-MCP servers are configured separately with `we mcp add` and expose tools as
+MCP servers are configured separately with `we config mcp add` and expose tools as
 `mcp__<server>__<tool>` (direct) or through `tool_search` for `deferred` and
-`codemode` exposure. MCP OAuth uses `we mcp login`/`logout`. Prompt templates,
+`codemode` exposure. MCP OAuth uses `we config mcp login`/`logout`. Prompt templates,
 skills and extension tools share the same `/reload` discovery path in `we run`
 and the TUI.
 
@@ -217,8 +217,9 @@ rejected; untrusted signatures require explicit `--yes`. `we ext export` /
   the tool from `register`.
 - Python tool: `we ext new --runtime python pytool`, edit `main.py`, run
   `we ext test pytool` (requires bubblewrap and `python3`).
-- MCP server: `we mcp add docs --url https://example.invalid/mcp
-  --exposure deferred`, then `we mcp probe docs` and use `tool_search`.
+- MCP server: configure with
+  `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
+  then `we config mcp probe docs` and use `tool_search`.
 
 ## Diagnostics and troubleshooting
 
@@ -230,7 +231,7 @@ rejected; untrusted signatures require explicit `--yes`. `we ext export` /
   arguments or secrets.
 - Missing bubblewrap: install `bwrap` or set `WE_BWRAP`; process extensions
   stay unavailable otherwise.
-- Project extension skipped: run `we trust allow <workspace>` or pass
+- Project extension skipped: run `we config trust allow <workspace>` or pass
   `--approve` for a single run.
 - Duplicate tool skipped: rename the tool or disable the conflicting
   extension; the warning names both sides.

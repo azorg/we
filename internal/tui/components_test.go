@@ -94,9 +94,9 @@ func TestUserBashBangComponent(t *testing.T) {
 	}
 }
 
-func TestComponentKeybindingsAndModelSave(t *testing.T) {
+func TestComponentKeybindingsAndNoDefaultModelSave(t *testing.T) {
 	kb := LoadKeybindings("")
-	for key, action := range map[string]string{"ctrl+o": "app.tool.toggle", "ctrl+t": "app.thinking.toggle", "ctrl+s": "app.model.save"} {
+	for key, action := range map[string]string{"ctrl+o": "app.tool.toggle", "ctrl+t": "app.thinking.toggle"} {
 		if got := kb.Action(key); got != action {
 			t.Errorf("binding %s = %q, want %q", key, got, action)
 		}
@@ -115,8 +115,8 @@ func TestComponentKeybindingsAndModelSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.DefaultModel != "mock/m1" {
-		t.Errorf("saved default-model = %q, transcript=%v", loaded.DefaultModel, s.transcript)
+	if loaded.DefaultModel != "mock/other" {
+		t.Errorf("Ctrl+S changed default-model to %q, transcript=%v", loaded.DefaultModel, s.transcript)
 	}
 }
 
@@ -153,20 +153,20 @@ func TestServiceMessagesSeparatedByBlankLines(t *testing.T) {
 	}
 
 	s2 := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
-	s2.submit(context.Background(), "/redaction status")
-	s2.submit(context.Background(), "/hotkeys")
+	s2.submit(context.Background(), "/config get config:redaction.disable")
+	s2.submit(context.Background(), "/config keys list")
 	text = strings.Join(s2.transcript, "\n")
-	if !strings.Contains(text, "redaction: enabled\n\nActive keybindings") {
+	if !strings.Contains(text, "config:redaction.disable=false\n\nKeybindings:") {
 		t.Fatalf("slash command outputs are not separated:\n%s", text)
 	}
 
 	s3 := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
 	s3.submit(context.Background(), "/config keys")
 	text = strings.Join(s3.transcript, "\n")
-	if !strings.Contains(text, "keybindings created:") || !strings.Contains(text, "\n\nActive keybindings") {
-		t.Fatalf("keybindings creation status is not separated from overview:\n%s", text)
+	if !strings.Contains(text, "keybindings created:") || !strings.Contains(text, "\n\n[config] Keybindings (keys)") {
+		t.Fatalf("keybindings creation status is not separated from branch view:\n%s", text)
 	}
-	s3.cancelSetup()
+	s3.closeConfigMenu()
 }
 
 func TestChatGroupsUseThemeMessageStyles(t *testing.T) {
@@ -224,7 +224,7 @@ func TestFullscreenExitOutputBlankLineBeforeResume(t *testing.T) {
 }
 
 func TestFullscreenExitOutputDropsStartupHelpAndSections(t *testing.T) {
-	brief := i18n.T(i18n.EN, "welcome.brief")
+	brief := startupBrief(i18n.EN)
 	lines := []string{
 		"", " ██╗  ██╗", " We Extend the commons", " v0.0.1+abc", "",
 		brief, "", "[Context] none", "", "[Extensions] none", "", "[Skill] none", "",
@@ -312,7 +312,7 @@ func TestFuzzyCommandCompletion(t *testing.T) {
 	s.editBuffer = []rune("/th")
 	s.cursor = len(s.editBuffer)
 	items := s.computeCompletions()
-	if len(items) < 2 || items[0].Value != "/thinking" {
+	if len(items) == 0 || items[0].Value != "/thinking" {
 		t.Fatalf("prefix completion order = %+v", items)
 	}
 	s.editBuffer = []rune("/skll")

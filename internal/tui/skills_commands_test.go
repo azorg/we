@@ -71,17 +71,18 @@ func TestSkillValidationAndEnableSkillCommands(t *testing.T) {
 	}
 }
 
-func TestSettingsMenuSkillCommandsAndScrollLines(t *testing.T) {
+func TestConfigTreeSkillCommandsAndScrollLines(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	cfg := config.Default()
 	s := &session{opts: Options{WorkDir: t.TempDir(), Config: cfg}, cfg: cfg}
-	menu := s.settingsMenuText()
-	if !strings.Contains(menu, "12 Skill commands") || !strings.Contains(menu, "13 Scroll lines") {
-		t.Fatalf("settings menu missing new items:\n%s", menu)
+	out := s.handleCommand("/config config")
+	if !strings.Contains(out, "config:enable-skill-commands") || !strings.Contains(out, "config:scroll-lines") {
+		t.Fatalf("config branch missing skill/scroll options:\n%s", out)
 	}
-	if out := s.handleMenu("12"); !strings.Contains(out, "skill commands: disabled") || s.cfg.EnableSkillCommands {
-		t.Fatalf("toggle skill commands = %q cfg=%v", out, s.cfg.EnableSkillCommands)
+	s.closeConfigMenu()
+	if out := s.handleCommand("/config set config:enable-skill-commands false"); !strings.Contains(out, "applied: config:enable-skill-commands=false") || s.cfg.EnableSkillCommands {
+		t.Fatalf("set skill commands = %q cfg=%v", out, s.cfg.EnableSkillCommands)
 	}
 	loaded, err := config.LoadFile("")
 	if err != nil {
@@ -90,16 +91,10 @@ func TestSettingsMenuSkillCommandsAndScrollLines(t *testing.T) {
 	if loaded.EnableSkillCommands {
 		t.Errorf("enable-skill-commands not persisted: %+v", loaded.EnableSkillCommands)
 	}
-	if out := s.handleMenu("13"); !strings.Contains(out, "select scroll-lines") {
-		t.Fatalf("scroll-lines prompt = %q", out)
-	}
-	if out := s.handleMenu("2"); !strings.Contains(out, "applied: scroll-lines=2") || s.cfg.ScrollLines != 2 {
+	if out := s.handleCommand("/config set config:scroll-lines 2"); !strings.Contains(out, "applied: config:scroll-lines=2") || s.cfg.ScrollLines != 2 {
 		t.Fatalf("set scroll-lines = %q cfg=%d", out, s.cfg.ScrollLines)
 	}
-	if out := s.handleMenu("13"); !strings.Contains(out, "select scroll-lines") {
-		t.Fatalf("scroll-lines prompt again = %q", out)
-	}
-	if out := s.handleMenu("9"); !strings.Contains(out, "error: invalid scroll-lines") {
+	if out := s.handleCommand("/config set config:scroll-lines 9"); !strings.Contains(out, "error:") {
 		t.Fatalf("invalid scroll-lines = %q", out)
 	}
 }

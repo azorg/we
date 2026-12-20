@@ -125,19 +125,19 @@ func Test_Main_ModelsPatternsListAndTuiModeGlobal(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	var out, errOut bytes.Buffer
-	code := Main([]string{"we", "config", "provider", "add", "p1", "--api", "ollama"}, IO{Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "config", "models", "provider", "add", "p1", "--api", "ollama"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("add p1: %d %q", code, errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "config", "model", "add", "p1", "m1", "--tools"}, IO{Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "config", "models", "model", "add", "p1", "m1", "--tools"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("add p1/m1: %d %q", code, errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "config", "model", "add", "p1", "m2", "--tools"}, IO{Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "config", "models", "model", "add", "p1", "m2", "--tools"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("add p1/m2: %d %q", code, errOut.String())
 	}
@@ -229,7 +229,7 @@ func Test_Main_ExplicitExtensionAndResourceFlags(t *testing.T) {
 	if err := os.WriteFile(promptFile, []byte("---\nname: cli-prompt\n---\nPrompt body.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errOut = runMainWithIO(t, "/theme\n/help\n/quit\n", "tui", "--no-session",
+	code, out, errOut = runMainWithIO(t, "/debug\n/help\n/quit\n", "tui", "--no-session",
 		"--no-skills", "--skill", skillFile, "--prompt-template", promptFile,
 		"--no-prompt-templates", "--theme", themeFile, "--use-theme", "mytheme", "--no-themes")
 	if code != 0 {
@@ -328,19 +328,19 @@ func Test_Main_SkillLintAndEnableCommandsConfig(t *testing.T) {
 		t.Fatalf("ext lint bad skill json: code=%d out=%q err=%q", code, out, errOut)
 	}
 
-	code, out, errOut = runMain(t, "config", "set", "enable-skill-commands", "false")
-	if code != 0 || !strings.Contains(out, "enable-skill-commands: false") {
+	code, out, errOut = runMain(t, "config", "set", "config:enable-skill-commands", "false")
+	if code != 0 || !strings.Contains(out, "config:enable-skill-commands: false") {
 		t.Fatalf("config set enable-skill-commands: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMain(t, "config", "get", "enable-skill-commands")
+	code, out, errOut = runMain(t, "config", "get", "config:enable-skill-commands")
 	if code != 0 || strings.TrimSpace(out) != "false" {
 		t.Fatalf("config get enable-skill-commands: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMain(t, "config", "unset", "enable-skill-commands")
-	if code != 0 || !strings.Contains(out, "reset: enable-skill-commands") {
+	code, out, errOut = runMain(t, "config", "unset", "config:enable-skill-commands")
+	if code != 0 || !strings.Contains(out, "reset: config:enable-skill-commands") {
 		t.Fatalf("config unset enable-skill-commands: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMain(t, "config", "get", "enable-skill-commands")
+	code, out, errOut = runMain(t, "config", "get", "config:enable-skill-commands")
 	if code != 0 || strings.TrimSpace(out) != "true" {
 		t.Fatalf("config get default: code=%d out=%q err=%q", code, out, errOut)
 	}

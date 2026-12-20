@@ -17,8 +17,13 @@ under the active permission mode before calling Execute.
 - [Constants](#constants)
 - [func CallResource](#CallResource)
 - [func ContainsSecretContent](#ContainsSecretContent)
+- [func OptionalBuiltinNames](#OptionalBuiltinNames)
 - [func SandboxKind](#SandboxKind)
+- [func WebToolsEnabled](#WebToolsEnabled)
 - [func WithLimits](#WithLimits)
+- [func WithWebAllowPrivate](#WithWebAllowPrivate)
+- [func WithWebTools](#WithWebTools)
+- [func WithWebTransport](#WithWebTransport)
 - [type Handler](#Handler)
 - [type Limits](#Limits)
 - [type Policy](#Policy)
@@ -27,6 +32,7 @@ under the active permission mode before calling Execute.
   - [func StrictPolicy](#StrictPolicy)
 - [type Registry](#Registry)
   - [func NewBuiltins](#NewBuiltins)
+  - [func NewDefaultBuiltins](#NewDefaultBuiltins)
   - [func NewRegistry](#NewRegistry)
   - [func (*Registry) Execute](#Registry.Execute)
   - [func (*Registry) ExecuteWithPolicy](#Registry.ExecuteWithPolicy)
@@ -62,8 +68,40 @@ const (
 )
 ```
 
+<a name="WebSearchToolName"></a>
+<a name="WebFetchToolName"></a>
+```go
+const (
+	// WebSearchToolName is the built-in web search tool name.
+	WebSearchToolName = "web_search"
+
+	// WebFetchToolName is the built-in web fetch tool name.
+	WebFetchToolName = "web_fetch"
+
+	// defaultWebTimeout is the default timeout for one web request.
+	defaultWebTimeout = 15 * time.Second
+
+	// defaultWebMaxResults and maxWebResults bound web_search output.
+	defaultWebMaxResults = 5
+	maxWebResults        = 10
+
+	// defaultWebFetchChars and maxWebFetchChars bound web_fetch output.
+	defaultWebFetchChars = 8000
+	maxWebFetchChars     = 50000
+
+	// maxWebResponseBytes bounds a fetched response body before parsing.
+	maxWebResponseBytes = 2 * 1024 * 1024
+
+	// maxWebRedirects bounds redirect chains for web_fetch.
+	maxWebRedirects = 10
+
+	// webUserAgent identifies we web requests.
+	webUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 we-web/1.0"
+)
+```
+
 <a name="CallResource"></a>
-## func [CallResource](<guard.go#L71-L90>)
+## func [CallResource](<guard.go#L71-L96>)
 
 CallResource extracts the permission resource (command or path) from a
 tool call's JSON input.
@@ -83,6 +121,16 @@ even when the file name looks harmless (REQ-SEC-035).
 func ContainsSecretContent(data []byte) bool
 ```
 
+<a name="OptionalBuiltinNames"></a>
+## func [OptionalBuiltinNames](<web.go#L52-L54>)
+
+OptionalBuiltinNames lists built-in tools that are registered but inactive
+by default until explicitly enabled (for example via /web on or --tools).
+
+```go
+func OptionalBuiltinNames() []string
+```
+
 <a name="SandboxKind"></a>
 ## func [SandboxKind](<sandbox.go#L20-L26>)
 
@@ -92,6 +140,15 @@ SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 func SandboxKind() string
 ```
 
+<a name="WebToolsEnabled"></a>
+## func [WebToolsEnabled](<web.go#L78-L84>)
+
+WebToolsEnabled reports whether built-in web tools are enabled in ctx.
+
+```go
+func WebToolsEnabled(ctx context.Context) bool
+```
+
 <a name="WithLimits"></a>
 ## func [WithLimits](<limits.go#L41-L43>)
 
@@ -99,6 +156,35 @@ WithLimits attaches tool limits to ctx.
 
 ```go
 func WithLimits(ctx context.Context, l Limits) context.Context
+```
+
+<a name="WithWebAllowPrivate"></a>
+## func [WithWebAllowPrivate](<web.go#L88-L93>)
+
+WithWebAllowPrivate permits private/local web_fetch targets for this call.
+By default private, loopback and metadata addresses are refused (SSRF).
+
+```go
+func WithWebAllowPrivate(ctx context.Context, allow bool) context.Context
+```
+
+<a name="WithWebTools"></a>
+## func [WithWebTools](<web.go#L68-L73>)
+
+WithWebTools marks whether built-in web tools are enabled for this call/session.
+
+```go
+func WithWebTools(ctx context.Context, enabled bool) context.Context
+```
+
+<a name="WithWebTransport"></a>
+## func [WithWebTransport](<web.go#L58-L63>)
+
+WithWebTransport attaches an HTTP transport (for example a configured proxy
+transport) for web tools. Nil keeps http.DefaultTransport.
+
+```go
+func WithWebTransport(ctx context.Context, rt http.RoundTripper) context.Context
 ```
 
 <a name="Handler"></a>
@@ -214,12 +300,24 @@ type Registry struct {
 ```
 
 <a name="NewBuiltins"></a>
-### func [NewBuiltins](<builtins.go#L22-L117>)
+### func [NewBuiltins](<builtins.go#L24-L120>)
 
-NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls.
+NewBuiltins returns a registry with read, write, edit, bash, grep, find,
+ls, web_search and web_fetch. Web tools are optional and inactive by
+default; use NewDefaultBuiltins when only default-active tools are wanted.
 
 ```go
 func NewBuiltins() *Registry
+```
+
+<a name="NewDefaultBuiltins"></a>
+### func [NewDefaultBuiltins](<builtins.go#L124-L140>)
+
+NewDefaultBuiltins returns the default-active built-in tools without
+optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).
+
+```go
+func NewDefaultBuiltins() *Registry
 ```
 
 <a name="NewRegistry"></a>

@@ -116,6 +116,7 @@ func BuildMenuTree() *menu.Tree {
 	addOption(BranchConfig, "subagent-max-depth", "Subagent max depth", "nested subagent recursion depth", menu.ValueInt, false, true, false)
 	addOption(BranchConfig, "log-level", "Log level", "CLI diagnostics log level", menu.ValueEnum, false, true, false)
 	addOption(BranchConfig, "strict-config", "Strict config", "treat unknown keys as errors", menu.ValueBool, false, true, false)
+	addOption(BranchConfig, "http-proxy", "HTTP proxy", "global HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits environment; not needed by default)", menu.ValueString, false, true, true)
 
 	addSection(BranchConfig, "ui", "UI", "interface settings", true, false)
 	addOption("config:ui", "lang", "Language", "interface language: auto, ru or en", menu.ValueEnum, true, false, false)
@@ -170,6 +171,7 @@ func BuildMenuTree() *menu.Tree {
 		{"base-url", "Base URL", "provider API base URL override", menu.ValueString, false},
 		{"auth-ref", "Auth reference", "credential entry name in auth.yaml", menu.ValueString, false},
 		{"api-key-env", "API key env", "environment variable holding credential", menu.ValueString, false},
+		{"proxy", "Proxy", "provider HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits global http-proxy; not needed by default)", menu.ValueString, true},
 		{"headers", "Headers", "extra HTTP headers (sensitive values)", menu.ValueMap, true},
 	} {
 		addOption("models:providers.<name>", id.id, id.title, id.desc, id.kind, false, true, id.sensitive)
@@ -311,6 +313,7 @@ func modelTreeOptions() []optionSpec {
 		{"base-url", "Base URL", "model API base URL override", menu.ValueString, false},
 		{"auth-ref", "Auth reference", "credential entry override", menu.ValueString, false},
 		{"api-key-env", "API key env", "credential env override", menu.ValueString, false},
+		{"proxy", "Proxy", "model HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits provider/global http-proxy; priority model > provider > global; not needed by default)", menu.ValueString, true},
 		{"headers", "Headers", "extra HTTP headers (sensitive values)", menu.ValueMap, true},
 		{"context-window", "Context window", "model context size in tokens", menu.ValueInt, false},
 		{"max-tokens", "Max tokens", "model output limit", menu.ValueInt, false},

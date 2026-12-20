@@ -191,7 +191,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
-	registry := tools.NewBuiltins()
+	fullRegistry := tools.NewBuiltins()
+	registry := fullRegistry
 	if !noMCP && !noTools {
 		cleanup, warnings, err := registerMCPToolsWithTrust(registry, workDir, trustedProject)
 		if err != nil {
@@ -220,11 +221,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
-	registry, err = filterToolRegistry(registry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
+	registry, err = filterToolRegistry(fullRegistry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
+	webRegistry := withOptionalWebTools(registry, fullRegistry, toolkit, excludeTools, noTools, noBuiltinTools)
 	printVerboseStartup(streams, "we tui", modelRef, workDir, len(registry.SortedNames()))
 	engine := redact.New(redactionOptions(cfg))
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
@@ -240,10 +242,18 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject, logger, auditRec)
 	}
-	previewer := func(prompt string, attachments []llm.ContentBlock, history []llm.Message, ref string) (string, error) {
+	previewer := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, ref string) (string, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
 			return "", err
+		}
+		ctx, err = withWebTransport(ctx, curCfg)
+		if err != nil {
+			return "", err
+		}
+		activeRegistry := registry
+		if tools.WebToolsEnabled(ctx) {
+			activeRegistry = webRegistry
 		}
 		resolved, err := curCfg.Resolve(ref)
 		if err != nil {
@@ -258,7 +268,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Model:              resolved.Model,
 			MaxTokens:          maxTokens,
 			Mode:               core.PermissionChat,
-			Registry:           registry,
+			Registry:           activeRegistry,
 			History:            history,
 			Redaction:          engine,
 			SystemPrompt:       systemText,
@@ -292,13 +302,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return "", err
 		}
 		if key == "" && llm.APIRequiresKey(resolved.API) {
-			return "", fmt.Errorf("missing API key for %s (set %s or run /wizard to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
+			return "", fmt.Errorf("missing API key for %s (set %s or run /config models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		client, err := llm.NewClient(llm.ProviderSpec{
 			API:     resolved.API,
 			BaseURL: resolved.BaseURL,
 			APIKey:  key,
 			Headers: resolved.Headers,
+			Proxy:   resolved.Proxy,
 			Timeout: llmTimeoutFromConfig(curCfg),
 		}, resolved.Model)
 		if err != nil {
@@ -320,6 +331,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if err != nil {
 			return core.Result{}, err
 		}
+		ctx, err = withWebTransport(ctx, curCfg)
+		if err != nil {
+			return core.Result{}, err
+		}
+		activeRegistry := registry
+		if tools.WebToolsEnabled(ctx) {
+			activeRegistry = webRegistry
+		}
 		resolved, err := curCfg.Resolve(ref)
 		if err != nil {
 			return core.Result{}, err
@@ -329,7 +348,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return core.Result{}, err
 		}
 		if key == "" && llm.APIRequiresKey(resolved.API) {
-			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /wizard to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
+			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /config models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		cfg = curCfg
 		client, err := llm.NewClient(llm.ProviderSpec{
@@ -337,6 +356,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			BaseURL: resolved.BaseURL,
 			APIKey:  key,
 			Headers: resolved.Headers,
+			Proxy:   resolved.Proxy,
 			Timeout: llmTimeoutFromConfig(curCfg),
 		}, resolved.Model)
 		if err != nil {
@@ -370,7 +390,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			MaxTokens:                  maxTokens,
 			MaxSteps:                   cfg.MaxSteps,
 			Mode:                       mode,
-			Registry:                   registry,
+			Registry:                   activeRegistry,
 			Client:                     client,
 			History:                    history,
 			Permissions:                permSvc,

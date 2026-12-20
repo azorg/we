@@ -20,6 +20,13 @@ const (
 )
     Default runtime limits used when Limits leaves a field zero.
 
+const (
+	// WebSearchToolName is the built-in web search tool name.
+	WebSearchToolName = "web_search"
+
+	// WebFetchToolName is the built-in web fetch tool name.
+	WebFetchToolName = "web_fetch"
+)
 
 FUNCTIONS
 
@@ -32,11 +39,30 @@ func ContainsSecretContent(data []byte) bool
     value (private key block, cloud/API token) that must not be read by default
     even when the file name looks harmless (REQ-SEC-035).
 
+func OptionalBuiltinNames() []string
+    OptionalBuiltinNames lists built-in tools that are registered but inactive
+    by default until explicitly enabled (for example via /web on or --tools).
+
 func SandboxKind() string
     SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 
+func WebToolsEnabled(ctx context.Context) bool
+    WebToolsEnabled reports whether built-in web tools are enabled in ctx.
+
 func WithLimits(ctx context.Context, l Limits) context.Context
     WithLimits attaches tool limits to ctx.
+
+func WithWebAllowPrivate(ctx context.Context, allow bool) context.Context
+    WithWebAllowPrivate permits private/local web_fetch targets for this call.
+    By default private, loopback and metadata addresses are refused (SSRF).
+
+func WithWebTools(ctx context.Context, enabled bool) context.Context
+    WithWebTools marks whether built-in web tools are enabled for this
+    call/session.
+
+func WithWebTransport(ctx context.Context, rt http.RoundTripper) context.Context
+    WithWebTransport attaches an HTTP transport (for example a configured proxy
+    transport) for web tools. Nil keeps http.DefaultTransport.
 
 
 TYPES
@@ -112,7 +138,13 @@ type Registry struct {
     Registry is the tool registry component used by the agent loop.
 
 func NewBuiltins() *Registry
-    NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls.
+    NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls,
+    web_search and web_fetch. Web tools are optional and inactive by default;
+    use NewDefaultBuiltins when only default-active tools are wanted.
+
+func NewDefaultBuiltins() *Registry
+    NewDefaultBuiltins returns the default-active built-in tools without
+    optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).
 
 func NewRegistry() *Registry
     NewRegistry returns an empty tool registry.

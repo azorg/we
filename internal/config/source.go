@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/proxy"
 )
 
 // MenuSource implements menu.Source, menu.Selector and menu.Actioner for the
@@ -292,6 +293,7 @@ var configScalarKeys = map[string]bool{
 	"compaction.keep-recent-tokens": true, "compaction.branch-summary": true,
 	"subagent-max-depth": true, "strict-config": true, "default-project-trust": true,
 	"hide-thinking-block":    true,
+	"http-proxy":             true,
 	"limits.bash-timeout-ms": true, "limits.bash-max-output-bytes": true,
 	"limits.read-max-bytes": true, "limits.search-max-lines": true,
 	"limits.llm-timeout-seconds": true, "limits.extension-timeout-seconds": true,
@@ -308,6 +310,9 @@ func (s *MenuSource) getConfig(key string) (string, error) {
 	cfg, err := s.service().Load()
 	if err != nil {
 		return "", err
+	}
+	if key == "http-proxy" {
+		return proxy.Redact(cfg.HTTPProxy), nil
 	}
 	return SetupConfigValue(cfg, key), nil
 }
@@ -431,12 +436,12 @@ func (s *MenuSource) runConfigAction(op string, args []string) (string, error) {
 
 var providerFieldKinds = map[string]string{
 	"api": "string", "base-url": "string", "auth-ref": "string",
-	"api-key-env": "string", "headers": "map",
+	"api-key-env": "string", "proxy": "string", "headers": "map",
 }
 
 var modelFieldKinds = map[string]string{
 	"name": "string", "api": "string", "base-url": "string", "auth-ref": "string",
-	"api-key-env": "string", "headers": "map", "context-window": "tokens",
+	"api-key-env": "string", "proxy": "string", "headers": "map", "context-window": "tokens",
 	"max-tokens": "tokens", "input": "list", "output": "list",
 	"thinking": "bool", "tools": "bool", "compat": "map",
 	"input-cost": "float", "output-cost": "float", "cache-read-cost": "float",
@@ -562,6 +567,8 @@ func getProviderField(cfg Config, provider, field string) (string, error) {
 		return p.AuthRef, nil
 	case "api-key-env":
 		return p.APIKeyEnv, nil
+	case "proxy":
+		return proxy.Redact(p.Proxy), nil
 	case "headers":
 		return "", nil
 	default:
@@ -630,6 +637,8 @@ func formatModelField(m Model, field string) (string, error) {
 		return m.AuthRef, nil
 	case "api-key-env":
 		return m.APIKeyEnv, nil
+	case "proxy":
+		return proxy.Redact(m.Proxy), nil
 	case "headers":
 		return "", nil
 	case "context-window":
@@ -748,6 +757,14 @@ func (s *MenuSource) setProviderField(provider, field, value string) error {
 			p.AuthRef = value
 		case "api-key-env":
 			p.APIKeyEnv = value
+		case "proxy":
+			raw := strings.TrimSpace(value)
+			if raw != "" {
+				if _, perr := proxy.Parse(raw); perr != nil {
+					return fmt.Errorf("config: provider %q: invalid proxy: %w", provider, perr)
+				}
+			}
+			p.Proxy = raw
 		case "headers":
 			m, err := parseStringMap(value)
 			if err != nil {
@@ -781,6 +798,8 @@ func providerFieldEmpty(p Provider, field string) bool {
 		return p.AuthRef == ""
 	case "api-key-env":
 		return p.APIKeyEnv == ""
+	case "proxy":
+		return p.Proxy == ""
 	case "headers":
 		return len(p.Headers) == 0
 	default:
@@ -799,6 +818,9 @@ func (s *MenuSource) setModelFieldValue(provider, model, field, value string) er
 			return fmt.Errorf("config: unknown model %q in provider %q", model, provider)
 		}
 		if err := applyModelField(&m, field, value); err != nil {
+			if field == "proxy" {
+				return fmt.Errorf("config: provider %q model %q: %w", provider, model, err)
+			}
 			return err
 		}
 		return c.UpdateModel(provider, model, m)
@@ -821,7 +843,7 @@ func (s *MenuSource) setModelFieldValue(provider, model, field, value string) er
 
 func modelFieldEmpty(m Model, field string) bool {
 	switch field {
-	case "name", "api", "base-url", "auth-ref", "api-key-env", "currency":
+	case "name", "api", "base-url", "auth-ref", "api-key-env", "proxy", "currency":
 		switch field {
 		case "name":
 			return m.Name == ""
@@ -833,6 +855,8 @@ func modelFieldEmpty(m Model, field string) bool {
 			return m.AuthRef == ""
 		case "api-key-env":
 			return m.APIKeyEnv == ""
+		case "proxy":
+			return m.Proxy == ""
 		case "currency":
 			return m.Currency == ""
 		}
@@ -882,6 +906,14 @@ func applyModelField(m *Model, field, value string) error {
 		m.AuthRef = value
 	case "api-key-env":
 		m.APIKeyEnv = value
+	case "proxy":
+		raw := strings.TrimSpace(value)
+		if raw != "" {
+			if _, perr := proxy.Parse(raw); perr != nil {
+				return perr
+			}
+		}
+		m.Proxy = raw
 	case "headers":
 		mm, err := parseStringMap(value)
 		if err != nil {
@@ -958,7 +990,7 @@ func applyModelField(m *Model, field, value string) error {
 
 func resetModelField(m *Model, field string) error {
 	switch field {
-	case "name", "api", "base-url", "auth-ref", "api-key-env", "currency":
+	case "name", "api", "base-url", "auth-ref", "api-key-env", "proxy", "currency":
 		switch field {
 		case "name":
 			m.Name = ""
@@ -970,6 +1002,8 @@ func resetModelField(m *Model, field string) error {
 			m.AuthRef = ""
 		case "api-key-env":
 			m.APIKeyEnv = ""
+		case "proxy":
+			m.Proxy = ""
 		case "currency":
 			m.Currency = ""
 		}
@@ -1051,6 +1085,8 @@ func (s *MenuSource) unsetProviderField(provider, field string) error {
 			p.AuthRef = ""
 		case "api-key-env":
 			p.APIKeyEnv = ""
+		case "proxy":
+			p.Proxy = ""
 		case "headers":
 			p.Headers = nil
 		default:
@@ -1385,6 +1421,14 @@ func (s *MenuSource) modelsMutation(op string, args []string) (string, error) {
 		}
 		if v, ok := values["default-model"]; ok {
 			opts.DefaultModel = v
+		}
+		if v, ok := values["proxy"]; ok {
+			opts.Proxy = strings.TrimSpace(v)
+			opts.ProxySet = true
+		}
+		if v, ok := values["provider-proxy"]; ok {
+			opts.ProviderProxy = strings.TrimSpace(v)
+			opts.ProviderProxySet = true
 		}
 		opts.SetDefault = values["set-default"] == "true" || op == "add" && len(values) == 0
 		if err := s.wizardUpdate(op, opts); err != nil {

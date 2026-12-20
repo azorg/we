@@ -83,10 +83,10 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"warning: LLM is not configured.",
-		"TUI: /wizard — connect a provider and model (cancel to skip)",
-		"CLI: we config wizard --provider <name> --model <id> --api-key-stdin",
-		"CLI: we auth set --provider <name> --api-key-stdin",
-		"Type /wizard to start, or /help for all commands.",
+		"TUI: /config models — connect a provider and model (cancel to skip)",
+		"CLI: we config models add --provider <name> --model <id> --api-key-stdin",
+		"CLI: we config auth set --provider <name> --api-key-stdin",
+		"Type /config models to start, or /help for all commands.",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("setup hint missing %q:\n%s", want, text)
@@ -100,15 +100,15 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	}
 	theme, _ := LookupTheme("dark")
 	s := &session{colors: true, theme: theme}
-	line := s.highlightHintLine("  TUI: /wizard — connect a provider and model (cancel to skip)")
-	if !strings.Contains(line, Paint("/wizard", theme.Prompt, true)) {
-		t.Errorf("/wizard not highlighted: %q", line)
+	line := s.highlightHintLine("  TUI: /config models — connect a provider and model (cancel to skip)")
+	if !strings.Contains(line, Paint("/config", theme.Prompt, true)) {
+		t.Errorf("/config not highlighted: %q", line)
 	}
-	line = s.highlightHintLine("  CLI: we config wizard --provider <name> --model <id> --api-key-stdin")
-	if !strings.Contains(line, Paint("we config wizard", theme.Accent, true)) {
-		t.Errorf("CLI wizard command not highlighted: %q", line)
+	line = s.highlightHintLine("  CLI: we config models add --provider <name> --model <id> --api-key-stdin")
+	if !strings.Contains(line, Paint("we config models", theme.Accent, true)) {
+		t.Errorf("CLI models command not highlighted: %q", line)
 	}
-	line = s.highlightHintLine("Type /wizard to start, or /help for all commands.")
+	line = s.highlightHintLine("Type /config models to start, or /help for all commands.")
 	if !strings.Contains(line, Paint("/help", theme.Prompt, true)) {
 		t.Errorf("/help hint not highlighted: %q", line)
 	}
@@ -117,13 +117,13 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 func TestStartupBriefHighlightsHelpAndHotkeys(t *testing.T) {
 	theme, _ := LookupTheme("dark")
 	s := &session{colors: true, theme: theme}
-	line := s.highlightHintLine("Type /help for commands, /hotkeys for keys")
-	for _, cmd := range []string{"/help", "/hotkeys"} {
+	line := s.highlightHintLine("Type /help for commands, /config for settings")
+	for _, cmd := range []string{"/help", "/config"} {
 		if !strings.Contains(line, Paint(cmd, theme.Prompt, true)) {
 			t.Errorf("startup brief %s not highlighted: %q", cmd, line)
 		}
 	}
-	plain := (&session{}).highlightHintLine("Type /help for commands, /hotkeys for keys")
+	plain := (&session{}).highlightHintLine("Type /help for commands, /config for settings")
 	if strings.Contains(plain, "\x1b[") {
 		t.Errorf("plain startup brief must stay unstyled: %q", plain)
 	}
@@ -139,7 +139,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	s.wizardSteps = append([]wizardStep(nil), wizardSteps...)
 	s.wizardStep = 0
 	label, color := s.inputModeIndicator()
-	if !strings.Contains(label, "Setup wizard 1/12 · provider · Enter=ok, Esc=cancel") || color != theme.Prompt {
+	if !strings.Contains(label, "Setup wizard 1/") || !strings.Contains(label, " · provider · Enter=ok, Esc=cancel") || color != theme.Prompt {
 		t.Fatalf("wizard indicator = %q color=%q", label, color)
 	}
 	s.wizard = false
@@ -169,7 +169,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	s.renderRawAt(f, []rune("local"), 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	if !strings.Contains(text, "Setup wizard 1/12 · provider · Enter=ok, Esc=cancel") {
+	if !strings.Contains(text, "Setup wizard 1/") {
 		t.Errorf("wizard rule label missing in render: %q", text)
 	}
 	if !strings.Contains(text, "Provider name [local]: local") {
@@ -197,7 +197,7 @@ func TestTUIOnboardingAsksLLMFirstThenTrust(t *testing.T) {
 		return core.Result{Text: "ok"}, nil
 	}
 	input := strings.Join([]string{
-		"/wizard", "local", "ollama", "http://127.0.0.1:1", "llama3.1", "Llama 3.1", "", "", "", "", "", "3", "Y", "y", "/quit",
+		"/config models add", "local", "ollama", "http://127.0.0.1:1", "", "llama3.1", "", "Llama 3.1", "", "", "", "", "", "3", "Y", "y", "/quit",
 	}, "\n") + "\n"
 	var out strings.Builder
 	if err := New().Run(context.Background(), Options{
@@ -262,7 +262,12 @@ func TestWizardInlinePromptEchoAndEsc(t *testing.T) {
 		t.Errorf("next inline prompt = %q", got)
 	}
 	// API key input is masked inline and never echoed.
-	s.wizardStep = wizardKeyStep
+	for i, st := range s.wizardSteps {
+		if st.Key == "api-key" {
+			s.wizardStep = i
+			break
+		}
+	}
 	s.renderRawAt(f, []rune("secret-token"), 80, 24)
 	data, _ = os.ReadFile(f.Name())
 	text := string(data)
@@ -369,7 +374,7 @@ func TestHelpCommandsHighlightedWithThemeColor(t *testing.T) {
 	s := &session{colors: true, theme: theme, opts: Options{WorkDir: t.TempDir()}}
 	s.sayHighlightedCommands(s.helpText())
 	text := strings.Join(s.transcript, "\n")
-	for _, cmd := range []string{"/help", "/hotkeys", "/model", "/wizard", "/energy"} {
+	for _, cmd := range []string{"/help", "/config", "/model", "/preview-request"} {
 		if !strings.Contains(text, Paint(cmd, theme.Accent, true)) {
 			t.Errorf("help output missing highlighted command %s:\n%s", cmd, text)
 		}

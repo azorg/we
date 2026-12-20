@@ -35,7 +35,7 @@ type QueueController interface {
 }
 
 // Previewer builds a masked provider request preview without sending it.
-type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
+type Previewer func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
 
 // Summarizer asks the selected model for a compaction summary.
 type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)

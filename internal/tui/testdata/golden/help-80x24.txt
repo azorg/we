@@ -1,10 +1,9 @@
  Commands:
-   Models/settings: /model /thinking /scoped-models /config /lang /wizard
- /energy /theme /hotkeys
-   Permissions: /perm /mode /full-access
-   Privacy: /redaction /preview-request
+   Models/settings: /model /thinking /scoped-models /config
+   Privacy: /preview-request
+   Web: /web
    Sessions: /new /session /name /resume /fork /clone /export /import
-   Context: /compact /tree /reload /trust /mcp /login /logout /copy /changelog
+   Context: /compact /tree /reload /copy /changelog
    General: /help /debug /search /quit /exit
 
  Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)
@@ -17,6 +16,7 @@
  transcript, Shift+Tab=thinking.
  Use /help <command> or /<command> --help for command details without executing
  it.
+
 ────────────────────────────────────────────────────────────────────────────────
 
 ────────────────────────────────────────────────────────────────────────────────

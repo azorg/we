@@ -146,11 +146,11 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			return "", err
 		}
 		if key == "" && llm.APIRequiresKey(resolved.API) {
-			return "", fmt.Errorf("missing API key for subagent model %s (set %s or run we auth set)", resolved.Ref, resolved.APIKeyEnv)
+			return "", fmt.Errorf("missing API key for subagent model %s (set %s or run we config auth set)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		client, err := llm.NewClient(llm.ProviderSpec{
 			API: resolved.API, BaseURL: resolved.BaseURL, APIKey: key, Headers: resolved.Headers,
-			Timeout: llmTimeoutFromConfig(cfg),
+			Proxy: resolved.Proxy, Timeout: llmTimeoutFromConfig(cfg),
 		}, resolved.Model)
 		if err != nil {
 			return "", err
@@ -223,7 +223,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			MaxSteps:                   maxSteps,
 			SystemPrompt:               system,
 			Mode:                       mode,
-			Registry:                   tools.NewBuiltins(),
+			Registry:                   tools.NewDefaultBuiltins(),
 			Client:                     client,
 			Permissions:                perms,
 			Redaction:                  red,

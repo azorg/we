@@ -1,0 +1,367 @@
+// File: "config_branch.go"
+
+package cmd
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/azorg/we/internal/config"
+)
+
+func newConfigService(path string, noComments bool) *config.Service {
+	return &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
+}
+
+// extractCommonConfigFlags pulls --path and --no-comments out of branch
+// arguments so the branch dispatcher can bind the menu source to the right
+// service while still forwarding operation flags to domain handlers.
+func extractCommonConfigFlags(args []string) (rest []string, path string, noComments bool, err error) {
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--path":
+			if i+1 >= len(args) {
+				return nil, "", false, errors.New("--path requires a value")
+			}
+			i++
+			path = args[i]
+		case strings.HasPrefix(a, "--path="):
+			path = strings.TrimPrefix(a, "--path=")
+		case a == "--no-comments":
+			noComments = true
+		default:
+			rest = append(rest, a)
+		}
+	}
+	return rest, path, noComments, nil
+}
+
+func appendConfigPathFlag(args []string, path string) []string {
+	if strings.TrimSpace(path) == "" {
+		return args
+	}
+	return append(append([]string(nil), args...), "--path="+path)
+}
+
+func appendConfigCommonFlags(args []string, path string, noComments bool) []string {
+	out := appendConfigPathFlag(args, path)
+	if noComments {
+		out = append(out, "--no-comments")
+	}
+	return out
+}
+
+func branchUsage(streams IO, branch, usage string) int {
+	fmt.Fprintf(streams.Stderr, "we config %s: usage: %s\n", branch, usage)
+	return 2
+}
+
+func runConfigBranch(ctx context.Context, streams IO, branch string, args []string) int {
+	rest, path, noComments, err := extractCommonConfigFlags(args)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we config %s: %v\n", branch, err)
+		return 2
+	}
+	switch branch {
+	case config.BranchConfig:
+		return runConfigConfigBranch(streams, rest, path, noComments)
+	case config.BranchModels:
+		return runConfigModelsBranch(ctx, streams, rest, path, noComments)
+	case config.BranchKeys:
+		return runConfigKeysBranch(streams, rest, path)
+	case config.BranchMCP:
+		return runConfigMCPBranch(ctx, streams, rest, path, noComments)
+	case config.BranchPermissions:
+		return runConfigPermissionsBranch(ctx, streams, rest)
+	case config.BranchTrust:
+		return runConfigTrustBranch(ctx, streams, rest)
+	case config.BranchAuth:
+		return runConfigAuthBranch(ctx, streams, rest)
+	default:
+		fmt.Fprintf(streams.Stderr, "we config: unknown branch %q\n", branch)
+		return 2
+	}
+}
+
+func runConfigConfigBranch(streams IO, args []string, path string, noComments bool) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			return branchUsage(streams, config.BranchConfig, "we config config <show|validate|reload|redaction> ...")
+		}
+		return runConfigTreeInteractive(streams, newConfigService(path, noComments), config.BranchConfig)
+	}
+	op := strings.ToLower(strings.TrimSpace(args[0]))
+	rest := args[1:]
+	switch op {
+	case "show":
+		return runConfigShow(streams, appendConfigCommonFlags(rest, path, noComments))
+	case "validate":
+		return runConfigValidate(streams, appendConfigPathFlag(rest, path))
+	case "reload":
+		return runConfigReload(streams, appendConfigCommonFlags(rest, path, noComments))
+	case "redaction":
+		return runConfigRedactionBranch(streams, rest)
+	default:
+		fmt.Fprintf(streams.Stderr, "we config config: unknown operation %q (operations: show, validate, reload, redaction)\n", args[0])
+		return 2
+	}
+}
+
+func runConfigModelsBranch(ctx context.Context, streams IO, args []string, path string, noComments bool) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			return branchUsage(streams, config.BranchModels, "we config models <list|add|edit|remove|provider|model|energy|calibrate> ... (interactive wizard on a TTY)")
+		}
+		return runConfigWizardInteractive(streams, path, noComments, true)
+	}
+	if strings.HasPrefix(args[0], "-") {
+		if args[0] == "--interactive" {
+			if len(args) > 1 {
+				fmt.Fprintln(streams.Stderr, "we config models: --interactive cannot be combined with wizard value flags or positional provider/model")
+				return 2
+			}
+			return runConfigWizardInteractive(streams, path, noComments, true)
+		}
+		fmt.Fprintf(streams.Stderr, "we config models: unknown option %q (operations: list, add, edit, remove, provider, model, energy, calibrate)\n", args[0])
+		return 2
+	}
+	op := strings.ToLower(strings.TrimSpace(args[0]))
+	rest := args[1:]
+	switch op {
+	case "list":
+		return runConfigModelsList(streams, "we config models list", appendConfigPathFlag(rest, path))
+	case "add", "edit":
+		return runConfigModelsSave(streams, "we config models "+op, op, appendConfigCommonFlags(rest, path, noComments))
+	case "remove":
+		return runConfigModelsRemove(streams, rest, path, noComments)
+	case "provider":
+		return runConfigProvider(streams, appendConfigCommonFlags(rest, path, noComments))
+	case "model":
+		return runConfigModel(streams, appendConfigCommonFlags(rest, path, noComments))
+	case "energy":
+		return runModelsEnergy(streams, appendConfigPathFlag(rest, path))
+	case "calibrate":
+		return runModelsCalibrate(ctx, streams, appendConfigPathFlag(rest, path))
+	default:
+		fmt.Fprintf(streams.Stderr, "we config models: unknown operation %q (operations: list, add, edit, remove, provider, model, energy, calibrate)\n", args[0])
+		return 2
+	}
+}
+
+func runConfigModelsList(streams IO, cmd string, args []string) int {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var path, provider string
+	var asJSON bool
+	fs.StringVar(&path, "path", "", "config file path")
+	fs.StringVar(&provider, "provider", "", "filter by provider name")
+	fs.BoolVar(&asJSON, "json", false, "print JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
+		return 2
+	}
+	cfg, err := loadConfigForCLI(path)
+	if err != nil {
+		return printConfigError(streams, cmd, err)
+	}
+	query := strings.Join(fs.Args(), " ")
+	entries := config.FilterModels(cfg.ListModels(), query)
+	entries = filterModelsByProvider(entries, provider)
+	if asJSON {
+		return writeJSON(streams, entries)
+	}
+	printModelEntries(streams.Stdout, entries)
+	return 0
+}
+
+func runConfigModelsRemove(streams IO, args []string, path string, noComments bool) int {
+	if len(args) == 0 {
+		return branchUsage(streams, "models remove", "we config models remove <provider> [model] | --provider NAME [--model ID]")
+	}
+	if strings.HasPrefix(args[0], "-") {
+		src := config.NewMenuSource(newConfigService(path, noComments))
+		out, err := src.RunActionArgs("models:remove", args)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config models remove: %v\n", err)
+			return 1
+		}
+		fmt.Fprintln(streams.Stdout, out)
+		return 0
+	}
+	rest := args
+	if len(rest) == 1 {
+		return runConfigProvider(streams, appendConfigCommonFlags([]string{"remove", rest[0]}, path, noComments))
+	}
+	if len(rest) == 2 {
+		return runConfigModel(streams, appendConfigCommonFlags([]string{"remove", rest[0], rest[1]}, path, noComments))
+	}
+	return branchUsage(streams, "models remove", "we config models remove <provider> [model]")
+}
+
+func runConfigKeysBranch(streams IO, args []string, path string) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			return branchUsage(streams, config.BranchKeys, "we config keys <list|reset|--defaults|<action> <keys|default|disable>> ... (interactive editor on a TTY)")
+		}
+		return runConfigKeysInteractive(streams, nil, true)
+	}
+	first := strings.TrimSpace(args[0])
+	switch first {
+	case "--defaults", "defaults":
+		if len(args) > 1 {
+			fmt.Fprintln(streams.Stderr, "we config keys --defaults takes no arguments")
+			return 2
+		}
+		return runConfigKeysDefaults(streams)
+	case "--interactive":
+		if len(args) > 1 {
+			fmt.Fprintln(streams.Stderr, "we config keys --interactive takes no arguments")
+			return 2
+		}
+		return runConfigKeysInteractive(streams, nil, false)
+	case "list":
+		src := config.NewMenuSource(newConfigService(path, false))
+		out, err := src.RunActionArgs("keys:list", args[1:])
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config keys list: %v\n", err)
+			return 1
+		}
+		fmt.Fprintln(streams.Stdout, out)
+		return 0
+	case "reset":
+		if len(args) > 1 {
+			fmt.Fprintf(streams.Stderr, "we config keys reset: unexpected argument %q\n", args[1])
+			return 2
+		}
+		src := config.NewMenuSource(newConfigService(path, false))
+		out, err := src.RunAction("keys:reset")
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config keys reset: %v\n", err)
+			return 1
+		}
+		fmt.Fprintln(streams.Stdout, out)
+		return 0
+	}
+	action := first
+	if !config.IsKeyAction(action) {
+		fmt.Fprintf(streams.Stderr, "we config keys: unknown operation or keybinding action %q (operations: list, reset; or <action> <keys|default|disable>)\n", action)
+		return 2
+	}
+	if len(args) < 2 {
+		fmt.Fprintln(streams.Stderr, "we config keys: missing keys for action; usage: we config keys <action> <keys|default|disable>")
+		return 2
+	}
+	keys, err := config.ParseKeybindingList(action, strings.Join(args[1:], " "))
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we config keys: error: %v\n", err)
+		return 1
+	}
+	kbPath := config.KeybindingsPathForDir(config.DefaultDir())
+	kb := config.LoadKeybindings(kbPath)
+	kb.Path = kbPath
+	kb.Bindings[action] = keys
+	if err := kb.Save(); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config keys: %v\n", err)
+		return 1
+	}
+	text := "(disabled)"
+	if len(keys) > 0 {
+		text = strings.Join(keys, ", ")
+	}
+	fmt.Fprintf(streams.Stdout, "applied: keybindings %s=%s\n", action, text)
+	return 0
+}
+
+func runConfigMCPBranch(ctx context.Context, streams IO, args []string, path string, noComments bool) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			return branchUsage(streams, config.BranchMCP, "we config mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> ...")
+		}
+		return runConfigTreeInteractive(streams, newConfigService(path, noComments), config.BranchMCP)
+	}
+	op := strings.ToLower(strings.TrimSpace(args[0]))
+	rest := args[1:]
+	switch op {
+	case "list", "add", "remove", "enable", "disable", "expose", "probe", "call", "login", "logout":
+		return mcpApp{}.Run(ctx, streams, append([]string{op}, rest...))
+	case "edit":
+		src := config.NewMenuSource(newConfigService(path, noComments))
+		out, err := src.RunActionArgs("mcp:edit", rest)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config mcp edit: %v\n", err)
+			return 1
+		}
+		fmt.Fprintln(streams.Stdout, out)
+		return 0
+	default:
+		fmt.Fprintf(streams.Stderr, "we config mcp: unknown operation %q (operations: list, add, remove, enable, disable, expose, probe, call, login, logout)\n", args[0])
+		return 2
+	}
+}
+
+func runConfigPermissionsBranch(ctx context.Context, streams IO, args []string) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			return branchUsage(streams, config.BranchPermissions, "we config permissions <list|allow|deny|revoke|reset|read-all|all|mode> ...")
+		}
+		return runConfigTreeInteractive(streams, newConfigService("", false), config.BranchPermissions)
+	}
+	op := strings.ToLower(strings.TrimSpace(args[0]))
+	switch op {
+	case "list", "allow", "deny", "revoke", "reset", "read-all", "all", "mode":
+		return permissionsApp{}.Run(ctx, streams, append([]string{op}, args[1:]...))
+	case "help":
+		printHelp(streams.Stdout, "config permissions", "full")
+		return 0
+	default:
+		fmt.Fprintf(streams.Stderr, "we config permissions: unknown operation %q (operations: list, allow, deny, revoke, reset, read-all, all, mode)\n", args[0])
+		return 2
+	}
+}
+
+func runConfigTrustBranch(ctx context.Context, streams IO, args []string) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			return branchUsage(streams, config.BranchTrust, "we config trust <status|allow|deny|reset|list> [workspace] [--json]")
+		}
+		return runConfigTreeInteractive(streams, newConfigService("", false), config.BranchTrust)
+	}
+	op := strings.ToLower(strings.TrimSpace(args[0]))
+	switch op {
+	case "status", "allow", "deny", "reset", "list":
+		return trustApp{}.Run(ctx, streams, append([]string{op}, args[1:]...))
+	case "help":
+		printHelp(streams.Stdout, "config trust", "full")
+		return 0
+	default:
+		fmt.Fprintf(streams.Stderr, "we config trust: unknown operation %q (operations: status, allow, deny, reset, list)\n", args[0])
+		return 2
+	}
+}
+
+func runConfigAuthBranch(ctx context.Context, streams IO, args []string) int {
+	if len(args) == 0 {
+		if !streamIsTerminal(streams) {
+			return branchUsage(streams, config.BranchAuth, "we config auth <status|set|login|logout|check|print-api-key|print-bearer-token> --provider NAME ...")
+		}
+		return runConfigTreeInteractive(streams, newConfigService("", false), config.BranchAuth)
+	}
+	op := strings.ToLower(strings.TrimSpace(args[0]))
+	switch op {
+	case "status", "set", "login", "logout", "check", "print-api-key", "print-bearer-token":
+		return authApp{}.Run(ctx, streams, append([]string{op}, args[1:]...))
+	case "help":
+		printHelp(streams.Stdout, "config auth", "full")
+		return 0
+	default:
+		fmt.Fprintf(streams.Stderr, "we config auth: unknown operation %q (operations: status, set, login, logout, check, print-api-key, print-bearer-token)\n", args[0])
+		return 2
+	}
+}
+
+// EOF: "config_branch.go"

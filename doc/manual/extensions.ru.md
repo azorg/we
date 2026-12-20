@@ -17,7 +17,7 @@ we ext list
 Расширения, созданные `we ext new`, по умолчанию находятся в
 `~/.we/ext/<name>` и включены, если не отключены в `~/.we/extensions.yaml`.
 Проектные расширения из `.we/ext/<name>` загружаются только после
-`we trust allow <path>`. Для переключения используйте
+`we config trust allow <path>`. Для переключения используйте
 `we ext disable <name>` / `we ext enable <name>`, для удаления каталога —
 `we ext uninstall <name> --yes`.
 
@@ -184,9 +184,9 @@ Prompt-расширения предоставляют `prompt.md` и необя
 
 ### MCP и шаблоны
 
-MCP-серверы настраиваются отдельно через `we mcp add` и предоставляют
+MCP-серверы настраиваются отдельно через `we config mcp add` и предоставляют
 инструменты как `mcp__<server>__<tool>` (direct) или через `tool_search` для
-exposure `deferred` и `codemode`. MCP OAuth использует `we mcp login`/`logout`.
+exposure `deferred` и `codemode`. MCP OAuth использует `we config mcp login`/`logout`.
 Шаблоны промптов, скилы и инструменты расширений используют общий путь
 обнаружения `/reload` в `we run` и TUI.
 
@@ -220,8 +220,9 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   зарегистрирует инструмент из `register`.
 - Python-инструмент: `we ext new --runtime python pytool`, отредактируйте
   `main.py`, выполните `we ext test pytool` (нужны bubblewrap и `python3`).
-- MCP-сервер: `we mcp add docs --url https://example.invalid/mcp
-  --exposure deferred`, затем `we mcp probe docs` и используйте `tool_search`.
+- MCP-сервер: настройте
+  `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
+  затем `we config mcp probe docs` и используйте `tool_search`.
 
 ## Диагностика и устранение проблем
 
@@ -233,7 +234,7 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   субагентов без сырых аргументов и секретов.
 - Нет bubblewrap: установите `bwrap` или задайте `WE_BWRAP`; процессные
   расширения иначе недоступны.
-- Проектное расширение пропущено: выполните `we trust allow <workspace>` или
+- Проектное расширение пропущено: выполните `we config trust allow <workspace>` или
   передайте `--approve` на один запуск.
 - Дублирующийся инструмент пропущен: переименуйте инструмент или отключите
   конфликтующее расширение; предупреждение называет обе стороны.

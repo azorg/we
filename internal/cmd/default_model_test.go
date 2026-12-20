@@ -27,20 +27,20 @@ func TestConfigCLIDefaultModelSpecialValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, value := range []string{"last", "default", "auto"} {
-		code, out, errOut := runMainWithIO(t, "", "config", "model", "default", value)
+		code, out, errOut := runMainWithIO(t, "", "config", "models", "model", "default", value)
 		if code != 0 || !strings.Contains(out, "default-model: "+value) {
 			t.Fatalf("config model default %s: code=%d out=%q err=%q", value, code, out, errOut)
 		}
-		code, out, errOut = runMainWithIO(t, "", "config", "get", "default-model")
+		code, out, errOut = runMainWithIO(t, "", "config", "get", "models:default-model")
 		if code != 0 || strings.TrimSpace(out) != value {
 			t.Fatalf("config get default-model after %s: code=%d out=%q err=%q", value, code, out, errOut)
 		}
 	}
-	code, out, errOut := runMainWithIO(t, "", "config", "set", "default-model", "last")
+	code, out, errOut := runMainWithIO(t, "", "config", "set", "models:default-model", "last")
 	if code != 0 || !strings.Contains(out, "default-model: last") {
 		t.Fatalf("config set default-model last: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "model", "default", "bogus")
+	code, _, errOut = runMainWithIO(t, "", "config", "models", "model", "default", "bogus")
 	if code == 0 || !strings.Contains(errOut, "last, default, or auto") {
 		t.Fatalf("invalid default-model: code=%d err=%q", code, errOut)
 	}
@@ -93,17 +93,17 @@ func TestRunRecordsLastModelAndUsesLastSelector(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"chatcmpl","model":"m","choices":[{"message":{"role":"assistant","content":"ok"},"finish_reason":"stop"}]}`))
 	}))
 	defer srv.Close()
-	code, out, errOut := runMainWithIO(t, "", "config", "wizard",
+	code, out, errOut := runMainWithIO(t, "", "config", "models", "add",
 		"--provider", "mock", "--api", "openai-completions",
 		"--base-url", srv.URL+"/v1", "--model", "m1")
 	if code != 0 {
 		t.Fatalf("wizard: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "model", "add", "mock", "m2")
+	code, out, errOut = runMainWithIO(t, "", "config", "models", "model", "add", "mock", "m2")
 	if code != 0 {
 		t.Fatalf("model add: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "model", "default", "last")
+	code, out, errOut = runMainWithIO(t, "", "config", "models", "model", "default", "last")
 	if code != 0 || !strings.Contains(out, "default-model: last") {
 		t.Fatalf("default last: code=%d out=%q err=%q", code, out, errOut)
 	}

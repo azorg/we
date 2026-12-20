@@ -16,7 +16,6 @@ import (
 	"github.com/azorg/we/internal/llm"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
-	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
 )
@@ -67,24 +66,6 @@ func (s *session) helpText() string {
 		s.tr("help.editor_keys_3"),
 		s.tr("help.help_hint"))
 	return strings.Join(lines, "\n")
-}
-
-func (s *session) handleLang(args []string) string {
-	if len(args) == 0 {
-		return s.tr("lang.status", s.cfg.UI.Lang, string(i18n.Resolve(s.cfg.UI.Lang)))
-	}
-	m := strings.ToLower(strings.TrimSpace(args[0]))
-	if m != "auto" && m != "ru" && m != "en" {
-		return s.tr("lang.invalid", args[0])
-	}
-	svc := &config.Service{Dir: config.DefaultDir()}
-	updated, err := svc.Update(func(c *config.Config) error { c.UI.Lang = m; return nil })
-	if err != nil {
-		return "error: " + err.Error()
-	}
-	s.cfg = updated
-	s.lang = i18n.Resolve(m)
-	return s.tr("lang.applied", m)
 }
 
 func (s *session) debugText() string {
@@ -168,10 +149,55 @@ func (s *session) handleScopedModels() string {
 func (s *session) handleNewSession() string {
 	s.history = nil
 	s.scroll = 0
+	s.webToolsEnabled = false
 	if s.store != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
 	}
 	return "new session started (history cleared)"
+}
+
+func (s *session) handleWebCommand(args []string) string {
+	if len(args) == 0 || strings.EqualFold(args[0], "status") {
+		if s.webToolsEnabled {
+			return "web tools: ON (web_search, web_fetch)"
+		}
+		return "web tools: OFF (default). Use /web on to enable web_search, web_fetch"
+	}
+	var enabled bool
+	switch strings.ToLower(strings.TrimSpace(args[0])) {
+	case "on", "enable":
+		enabled = true
+	case "off", "disable":
+		enabled = false
+	default:
+		return "usage: /web on|off"
+	}
+	s.webToolsEnabled = enabled
+	cur := s.ensureSession()
+	if !enabled {
+		cur.Custom = removeLastCustom(cur.Custom, sessionpkg.CustomWebToolsState)
+	}
+	if err := cur.SetWebToolsEnabled(enabled); err != nil {
+		return "error: save web tools state: " + err.Error()
+	}
+	if s.store != nil {
+		s.saveCurrentSession(context.Background())
+	}
+	if enabled {
+		return "web tools ON: web_search + web_fetch enabled for this session (network permissions still apply)"
+	}
+	return "web tools OFF: web_search + web_fetch disabled for this session"
+}
+
+func removeLastCustom(entries []sessionpkg.CustomEntry, customType string) []sessionpkg.CustomEntry {
+	out := make([]sessionpkg.CustomEntry, 0, len(entries))
+	for _, e := range entries {
+		if e.CustomType == customType {
+			continue
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 func (s *session) saveCurrentSession(ctx context.Context) {
@@ -311,6 +337,7 @@ func (s *session) handleImport(args []string) string {
 	s.sess = sess
 	s.history = sess.Messages
 	s.modelRef = sess.Header.Model
+	s.webToolsEnabled = sess.WebToolsEnabled()
 	return "session imported: " + sess.Header.ID + " (messages: " + fmt.Sprintf("%d", len(s.history)) + ")"
 }
 
@@ -368,6 +395,7 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	}
 	s.sess = fork
 	s.history = fork.Messages
+	s.webToolsEnabled = fork.WebToolsEnabled()
 	action := "forked"
 	if kind == "clone" {
 		action = "cloned"
@@ -395,6 +423,7 @@ func (s *session) loadSessionRef(ref string) string {
 	}
 	s.sess = sess
 	s.history = sess.Messages
+	s.webToolsEnabled = sess.WebToolsEnabled()
 	if sess.Header.Model != "" {
 		s.modelRef = sess.Header.Model
 	}
@@ -582,7 +611,7 @@ func (s *session) handlePreviewRequest(args []string) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	out, err := s.opts.Previewer(expanded, attachments, s.history, s.effectiveModelRef())
+	out, err := s.opts.Previewer(s.webContext(context.Background()), expanded, attachments, s.history, s.effectiveModelRef())
 	if err != nil {
 		return "error: " + err.Error()
 	}
@@ -657,17 +686,24 @@ func (s *session) handleCompact(args []string) string {
 
 type wizardStep = config.WizardStep
 
+func wizardStepIsSecret(key string) bool {
+	return key == "api-key" || key == "provider-proxy" || key == "proxy"
+}
+
 var wizardSteps = config.BaseWizardSteps()
 var cloudPricingSteps = config.CloudPricingSteps()
 var localEnergySteps = config.LocalEnergySteps()
 
 func (s *session) startWizard() string {
+	return s.startWizardForRef("")
+}
+
+func (s *session) startWizardForRef(ref string) string {
 	s.wizard = true
 	s.wizardStep = 0
 	s.wizardData = map[string]string{}
-	s.wizardDefaults = s.wizardDefaultsFromConfig()
+	s.wizardDefaults = s.wizardDefaultsFromConfigForRef(ref)
 	s.wizardSteps = s.prepareWizardSteps(wizardSteps)
-	s.menu = false
 	s.editBuffer = nil
 	s.cursor = 0
 	s.wizardTabMatches = nil
@@ -691,7 +727,14 @@ func (s *session) wizardConfig() config.Config {
 }
 
 func (s *session) wizardDefaultsFromConfig() map[string]string {
-	return config.WizardDefaults(s.wizardConfig(), s.effectiveModelRef())
+	return s.wizardDefaultsFromConfigForRef("")
+}
+
+func (s *session) wizardDefaultsFromConfigForRef(ref string) map[string]string {
+	if strings.TrimSpace(ref) == "" {
+		ref = s.effectiveModelRef()
+	}
+	return config.WizardDefaults(s.wizardConfig(), ref)
 }
 
 func (s *session) wizardProviderNames() []string {
@@ -711,14 +754,11 @@ func wizardEcho(prompt, key, val string) string {
 }
 
 func (s *session) currentInputChoices() []string {
-	if s.setupAreaPrompt {
-		return setupPromptChoices()
-	}
-	if s.setupWizardActive() {
-		return s.setupSteps[s.setupStep].Choices
-	}
 	if s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps) {
 		return wizardChoices(s.wizardSteps[s.wizardStep].Key, s.wizardProviderNames()...)
+	}
+	if s.energyWizard && s.energyStep >= 0 && s.energyStep < len(s.energySteps) {
+		return nil
 	}
 	return nil
 }
@@ -731,11 +771,11 @@ func (s *session) completeWizardInput() bool {
 		return false
 	}
 	cur := strings.TrimSpace(string(s.editBuffer))
-	var matches []string
 	if cur == s.wizardTabLast && len(s.wizardTabMatches) > 0 {
-		matches = s.wizardTabMatches
+		matches := s.wizardTabMatches
 		s.wizardTabIdx = (s.wizardTabIdx + 1) % len(matches)
 	} else {
+		var matches []string
 		for _, c := range choices {
 			if strings.HasPrefix(strings.ToLower(c), strings.ToLower(cur)) {
 				matches = append(matches, c)
@@ -749,7 +789,7 @@ func (s *session) completeWizardInput() bool {
 		s.wizardTabMatches = matches
 		s.wizardTabIdx = 0
 	}
-	next := matches[s.wizardTabIdx]
+	next := s.wizardTabMatches[s.wizardTabIdx]
 	s.editBuffer = []rune(next)
 	s.cursor = len(s.editBuffer)
 	s.wizardTabLast = next
@@ -821,44 +861,6 @@ func (s *session) CfgDefault() string {
 		return cfg.DefaultModel
 	}
 	return ""
-}
-
-func (s *session) handleTrust(args []string) string {
-	dir := config.DefaultDir()
-	ws := s.opts.WorkDir
-	if ws == "" {
-		ws = "."
-	}
-	sub := "status"
-	if len(args) > 0 {
-		sub = strings.ToLower(args[0])
-	}
-	switch sub {
-	case "status":
-		d, err := trust.Get(dir, ws)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		canon, _ := trust.Canonical(ws)
-		return fmt.Sprintf("trust: %s (workspace: %s)", d, canon)
-	case "allow", "trust":
-		if err := trust.Set(dir, ws, trust.Trusted); err != nil {
-			return "error: " + err.Error()
-		}
-		return "trust: trusted " + ws
-	case "deny":
-		if err := trust.Set(dir, ws, trust.Denied); err != nil {
-			return "error: " + err.Error()
-		}
-		return "trust: denied " + ws
-	case "reset":
-		if err := trust.Reset(dir, ws); err != nil {
-			return "error: " + err.Error()
-		}
-		return "trust: reset " + ws
-	default:
-		return "usage: /trust [status|allow|deny|reset]"
-	}
 }
 
 // EOF: "commands.go"

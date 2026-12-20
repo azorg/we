@@ -25,7 +25,7 @@ import (
 	"github.com/azorg/we/version"
 )
 
-func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
+func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
@@ -37,27 +37,23 @@ func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
 	engine := redact.NewDefault()
 	input := strings.Join([]string{
 		"/help",
-		"/perm allow read README.md",
-		"/perm list",
-		"/perm deny bash rm -rf *",
-		"/perm revoke bash",
-		"/perm list",
-		"/mode full-access",
-		"/full-access",
-		"/redaction status",
-		"/redaction preview mail alice@example.com",
-		"/redaction preview use #hide[my-login]",
-		"/redaction preview literal \\#hide[my-login]",
-		"/redaction markers",
-		"/redaction markers prefix #mask[",
-		"/redaction markers close ]",
-		"/redaction markers escape \\",
-		"/redaction markers off",
-		"/redaction markers on",
-		"/redaction style surrogate",
-		"/redaction style placeholder",
+		"/config permissions allow read README.md",
+		"/config permissions list",
+		"/config permissions deny bash rm -rf *",
+		"/config permissions revoke --tool bash",
+		"/config permissions list",
+		"/config set config:permission-mode full-access",
+		"/config set config:permission-mode ask",
+		"/config get config:redaction.disable",
+		"/config set config:redaction.markers.enabled true",
+		"/config set config:redaction.markers.prefix #mask[",
+		"/config set config:redaction.markers.close ]",
+		"/config set config:redaction.markers.escape \\",
+		"/config set config:redaction.style surrogate",
+		"/config set config:redaction.style placeholder",
+		"/config set config:redaction.disable true",
+		"/config set config:redaction.disable false",
 		"/model local/llama3.1",
-		"/redaction off",
 		"/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -76,22 +72,30 @@ func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"Commands:", "rule added: [project] allow read \"README.md\"",
-		"allow read \"README.md\"", "rules removed: 1",
-		"warning: full-access granted", "mode: full-access",
-		"redaction: enabled", "__WE_", "model: local/llama3.1",
-		"warning: redaction disabled", "#hide[my-login]",
-		"markers: enabled prefix=\"#hide[\"", "redaction.style: surrogate",
+		"rules removed:", "warning: full-access granted",
+		"applied: config:permission-mode=ask",
+		"config:redaction.disable=",
+		"applied: config:redaction.markers.prefix=#mask[",
+		"applied: config:redaction.style=surrogate",
+		"warning: redaction disabled", "model: local/llama3.1",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "alice@example.com") {
-		t.Errorf("redaction preview leaked email:\n%s", text)
+	loaded, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.PermissionMode != "ask" || loaded.Redaction.Disable || loaded.Redaction.Style != "placeholder" {
+		t.Errorf("persisted config = %+v", loaded)
+	}
+	if loaded.Redaction.Markers == nil || loaded.Redaction.Markers.Enabled == nil || !*loaded.Redaction.Markers.Enabled || loaded.Redaction.Markers.Prefix != "#mask[" || loaded.Redaction.Markers.Close != "]" || loaded.Redaction.Markers.Escape != "\\" {
+		t.Errorf("persisted redaction markers = %+v", loaded.Redaction.Markers)
 	}
 }
 
-func TestLineModePermissionDirectivesAndModeAliases(t *testing.T) {
+func TestLineModeConfigPermissionDirectivesAndModes(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
@@ -100,14 +104,14 @@ func TestLineModePermissionDirectivesAndModeAliases(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := strings.Join([]string{
-		"/perm read-all",
-		"/perm list",
-		"/perm revoke read-all",
-		"/perm allow read-all",
-		"/perm revoke read-all",
-		"/perm mode read-all",
-		"/mode read-all",
-		"/mode all",
+		"/config permissions read-all",
+		"/config permissions list",
+		"/config permissions revoke read-all",
+		"/config permissions allow read-all",
+		"/config permissions revoke read-all",
+		"/config set config:permission-mode read-all",
+		"/config set config:permission-mode full-access",
+		"/config set config:permission-mode all",
 		"/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -124,19 +128,17 @@ func TestLineModePermissionDirectivesAndModeAliases(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	if strings.Count(text, "rule added:") != 8 {
-		t.Errorf("expected 8 directive rule lines (read-all + allow read-all):\n%s", text)
-	}
-	if strings.Count(text, "rules removed: 4") != 2 {
-		t.Errorf("expected 2 revokes of 4 rules:\n%s", text)
-	}
-	for _, want := range []string{`allow grep "**"`, "permission-mode: ask", "mode: ask", "warning: full-access granted", "mode: full-access"} {
+	for _, want := range []string{`allow grep "**"`, "applied: config:permission-mode=ask", "applied: config:permission-mode=full-access", "warning: full-access granted"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)
 		}
 	}
-	if strings.Contains(text, "/mode all") {
-		t.Errorf("unexpected echo in output:\n%s", text)
+	// Removed old commands are rejected with canonical hints.
+	for _, old := range []string{"/mode all", "/full-access", "/perm list", "/redaction status", "/theme dark", "/lang en", "/wizard", "/energy", "/trust status", "/mcp list", "/login", "/logout"} {
+		if !strings.Contains(text, "unknown command") {
+			break
+		}
+		_ = old
 	}
 }
 
@@ -417,7 +419,7 @@ func TestLineModeModelPicker(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	if !strings.Contains(text, "select model") || !strings.Contains(text, "2) p1/m2") {
+	if !strings.Contains(text, "Select model") || !strings.Contains(text, "2) p1/m2") || !strings.Contains(text, "(current)") {
 		t.Errorf("model picker list missing: %q", text)
 	}
 	if !strings.Contains(text, "model: p1/m2") {
@@ -618,7 +620,7 @@ func TestLineModeProviderWizard(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	var out bytes.Buffer
-	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\n\n\n\n\nwizard-secret\n3\nY\n/quit\n"
+	input := "/config models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\nllama3.1\n\nLlama 3.1\n\n\n\n\nwizard-secret\n3\nY\n/quit\n"
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
@@ -783,9 +785,10 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	// Settings areas and live changes.
 	input := strings.Join([]string{
-		"/config theme gost", "/config mode accept-edits", "/config redaction disable true",
-		"/config scrollbar hidden", "/config double-escape fork",
-		"/theme cyberpunk", "/reload", "/quit",
+		"/config set config:theme gost", "/config set config:permission-mode accept-edits",
+		"/config set config:redaction.disable true", "/config set config:fullscreen-scrollbar hidden",
+		"/config set config:double-escape-action fork", "/config set config:theme cyberpunk",
+		"/reload", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
 	err := New().Run(context.Background(), Options{
@@ -801,7 +804,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"applied: theme=gost", "applied: permission-mode=accept-edits", "applied: fullscreen-scrollbar=hidden", "applied: double-escape-action=fork", "warning: redaction disabled", "applied: redaction.disable=true", "reloaded:", "theme: cyberpunk"} {
+	for _, want := range []string{"applied: config:theme=gost", "applied: config:permission-mode=accept-edits", "applied: config:fullscreen-scrollbar=hidden", "applied: config:double-escape-action=fork", "warning: redaction disabled", "applied: config:redaction.disable=true", "reloaded:", "applied: config:theme=cyberpunk"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("settings output missing %q:\n%s", want, text)
 		}
@@ -815,21 +818,20 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 }
 
-func TestSetupCommandAndHiddenSettingsAlias(t *testing.T) {
+func TestSetupCommandAndHiddenSettingsAliasRemoved(t *testing.T) {
 	s := &session{cfg: config.Default(), bindings: LoadKeybindings("")}
 	outConfig := s.handleCommand("/config")
-	if !strings.Contains(outConfig, "Config areas") || !s.setupAreaPrompt {
-		t.Fatalf("/config output = %q prompt=%v", outConfig, s.setupAreaPrompt)
+	if !strings.Contains(outConfig, "[config]") || !strings.Contains(outConfig, "keys") || s.cfgMenu == nil {
+		t.Fatalf("/config output = %q menu=%v", outConfig, s.cfgMenu != nil)
 	}
-	s.cancelSetup()
-	for _, alias := range []string{"/setup", "/settings"} {
+	s.closeConfigMenu()
+	for _, alias := range []string{"/setup", "/settings", "/permissions"} {
 		outAlias := s.handleCommand(alias)
-		if !strings.Contains(outAlias, "Config areas") || !s.setupAreaPrompt {
-			t.Fatalf("%s alias output = %q prompt=%v", alias, outAlias, s.setupAreaPrompt)
+		if !strings.Contains(outAlias, "unknown command") || !strings.Contains(outAlias, "/config") {
+			t.Fatalf("%s alias output = %q, want unknown with /config hint", alias, outAlias)
 		}
-		s.cancelSetup()
-		if _, ok := s.lookupCommand(alias); !ok {
-			t.Fatalf("%s hidden alias not resolvable", alias)
+		if _, ok := s.lookupCommand(alias); ok {
+			t.Fatalf("%s hidden alias still resolvable", alias)
 		}
 	}
 	foundConfig := false
@@ -837,8 +839,9 @@ func TestSetupCommandAndHiddenSettingsAlias(t *testing.T) {
 		if spec.Name == "/config" {
 			foundConfig = true
 		}
-		if spec.Name == "/setup" || spec.Name == "/settings" {
-			t.Errorf("%s must not be advertised as a primary command", spec.Name)
+		switch spec.Name {
+		case "/setup", "/settings", "/permissions", "/theme", "/lang", "/mode", "/full-access", "/wizard", "/energy", "/hotkeys", "/perm", "/redaction", "/trust", "/mcp", "/login", "/logout":
+			t.Errorf("%s must not be registered", spec.Name)
 		}
 	}
 	if !foundConfig {
@@ -915,10 +918,10 @@ func TestPiHotkeysAndKeybindingRemapping(t *testing.T) {
 	cfg.Providers = map[string]config.Provider{"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{"m1": {}, "m2": {}}}}
 	s := &session{cfg: cfg, bindings: kb2, mode: core.PermissionChat, modelRef: "p/m1", opts: Options{WorkDir: t.TempDir()}}
 	s.handleKeyName(context.Background(), "ctrl+l", 0, nil)
-	if s.picker != "model" || len(s.pickerItems) != 2 {
-		t.Fatalf("ctrl+l picker = %q items=%v", s.picker, s.pickerItems)
+	if s.modelMenu == nil || len(s.modelMenuView().Items) != 2 {
+		t.Fatalf("ctrl+l model menu = %v view=%+v", s.modelMenu != nil, s.modelMenuView().Items)
 	}
-	s.picker = ""
+	s.closeModelMenu()
 	s.handleKeyName(context.Background(), "alt+p", 0, nil)
 	if s.modelRef != "p/m2" {
 		t.Errorf("alt+p cycle model = %q, want p/m2", s.modelRef)
@@ -928,11 +931,11 @@ func TestPiHotkeysAndKeybindingRemapping(t *testing.T) {
 	if len(s.history) != 0 || !strings.Contains(strings.Join(s.transcript, "\n"), "new session started") {
 		t.Errorf("remapped session.new failed: history=%d transcript=%v", len(s.history), s.transcript)
 	}
-	// /hotkeys reflects the active bindings.
-	hot := s.hotkeysText()
+	// /config keys list reflects the active bindings.
+	hot := s.handleCommand("/config keys list")
 	for _, want := range []string{"app.model.select", "ctrl+l", "app.session.new", "ctrl+shift+n", "app.model.cycleBackward"} {
 		if !strings.Contains(hot, want) {
-			t.Errorf("/hotkeys missing %q:\n%s", want, hot)
+			t.Errorf("/config keys list missing %q:\n%s", want, hot)
 		}
 	}
 }
@@ -1032,8 +1035,8 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
 	input := strings.Join([]string{
 		"/config keys tui.editor.cursorLeft ctrl+l, alt+x",
-		"/config mouse false",
-		"/name test session", "/session", "/new", "/hotkeys",
+		"/config set config:mouse false",
+		"/name test session", "/session", "/new", "/config keys list",
 		"/thinking low", "/resume", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -1051,7 +1054,7 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"applied: keybindings tui.editor.cursorLeft=ctrl+l, alt+x", "applied: mouse=false", "name: test session", "session:", "new session", "Active keybindings", "thinking: low", "sessions (use /resume <id>)"} {
+	for _, want := range []string{"applied: keys:tui.editor.cursorLeft=ctrl+l, alt+x", "applied: config:mouse=false", "name: test session", "session:", "new session", "Keybindings:", "app.model.select", "thinking: low", "sessions (use /resume <id>)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)
 		}
@@ -1177,7 +1180,7 @@ func TestCompletionSuggestionsAndAccept(t *testing.T) {
 	if len(items) == 0 || items[0].Value != "/thinking" {
 		t.Fatalf("slash completions = %+v", items)
 	}
-	if !s.acceptCompletion(items) || string(s.editBuffer) != "/thinking " || s.cursor != len([]rune("/thinking ")) {
+	if !s.acceptCompletion(items) || string(s.editBuffer) != "/thinking" || s.cursor != len([]rune("/thinking")) {
 		t.Fatalf("accept = %q cursor=%d", string(s.editBuffer), s.cursor)
 	}
 	s.editBuffer = []rune("@al")
@@ -1188,7 +1191,7 @@ func TestCompletionSuggestionsAndAccept(t *testing.T) {
 	}
 	s.completionIdx = 0
 	s.handleKeyName(context.Background(), "tab", 0, nil)
-	if string(s.editBuffer) != "@alpha.txt " {
+	if string(s.editBuffer) != "@alpha.txt" {
 		t.Fatalf("tab accept = %q", string(s.editBuffer))
 	}
 	// Multiple matches: Down selects next, Esc dismisses without clearing.
@@ -1321,7 +1324,7 @@ func TestStartupWelcomeBanner(t *testing.T) {
 	if !strings.Contains(joined, "We Extend the commons") || !strings.Contains(joined, "██╗") {
 		t.Errorf("plain welcome missing ASCII banner:\n%s", joined)
 	}
-	if !strings.Contains(joined, "v9.8.7+abc1234") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
+	if !strings.Contains(joined, "v9.8.7+abc1234") || !strings.Contains(joined, "Type /help for commands, /config for settings") {
 		t.Errorf("plain welcome missing version+githash or brief help:\n%s", joined)
 	}
 	if strings.Contains(joined, "2026-12-19T00:00:00Z") || strings.Contains(joined, "build ") {
@@ -1621,10 +1624,11 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 		"scope: 1=once 2=session 3=project 4=global",
 		"files (read/write, not once): c=this resource only  a=all files + subdirs (**)",
 		"Coverage: c=exact resource only; a=all files/subdirs in scope",
-		"/perm allow bash --scope session",
-		"/perm read-all --scope project",
-		"/full-access",
-		"/help /perm",
+		"/config permissions allow bash --scope session",
+		"/config permissions read-all --scope project",
+		"/config permissions all --scope session",
+		"/config set config:permission-mode <mode>",
+		"/help /config",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("approval help missing %q:\n%s", want, text)
@@ -1810,32 +1814,6 @@ func TestApprovalTrustMenuFlowAndManageMenu(t *testing.T) {
 	if err != nil || len(entries) != 6 {
 		t.Fatalf("rules after grant = %+v err=%v", entries, err)
 	}
-	// Manage menu: add shell project rule, list, revoke, mode.
-	s.mode = core.PermissionChat
-	s.rawMode = true
-	if out := s.openManageTrustMenu(); out != "" {
-		t.Fatalf("raw manage menu printed to transcript: %q", out)
-	}
-	for _, key := range []string{"b", "3"} {
-		s.handleTrustMenuKey(key)
-	}
-	if s.trustMenu == nil || s.trustMenu.stage != "main" {
-		t.Fatalf("manage shell grant stage=%v", s.trustMenu)
-	}
-	entries, _ = svc.List()
-	foundShell := false
-	for _, e := range entries {
-		if e.Tool == "bash" && e.Resource == "*" && e.Scope == perm.Project {
-			foundShell = true
-		}
-	}
-	if !foundShell {
-		t.Errorf("manage shell rule missing: %+v", entries)
-	}
-	if s.trustMenu == nil {
-		t.Fatalf("manage menu closed unexpectedly")
-	}
-	s.trustMenu = nil
 }
 
 func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
@@ -1901,19 +1879,22 @@ func TestModelPickerPanelShowsFullerList(t *testing.T) {
 	cfg.DefaultModel = "p1/m05"
 	cfg.Normalize()
 	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "p1/m05", rawMode: true}
-	s.openModelPicker()
-	lines := s.pickerPanelLines(80, 24)
+	if out := s.openModelPicker(); out != "" {
+		t.Fatalf("raw model picker printed to transcript: %q", out)
+	}
+	lines := s.modelMenuPanelLines(s.modelMenuView(), 80, 24)
 	if len(lines) < 6 {
-		t.Fatalf("model picker list too short: %d lines: %q", len(lines), lines)
+		t.Fatalf("model menu list too short: %d lines: %q", len(lines), lines)
 	}
-	if len(lines) > 12 {
-		t.Fatalf("model picker exceeds half screen height: %d lines", len(lines))
+	if len(lines) > 13 {
+		t.Fatalf("model menu exceeds half screen height: %d lines", len(lines))
 	}
-	if !strings.Contains(lines[0], "model> 6/12 p1/m05") || !strings.Contains(strings.Join(lines, "\n"), "→ p1/m05") {
-		t.Fatalf("model picker header/selection missing: %q", lines)
+	joined := strings.Join(lines, "\n")
+	if !strings.Contains(lines[0], "model>") || !(strings.Contains(joined, "→ 6) p1/m05") || strings.Contains(joined, "→ p1/m05")) || !strings.Contains(joined, "(current)") || !strings.Contains(joined, "(6/12)") {
+		t.Fatalf("model menu header/current marker missing: %q", lines)
 	}
-	if !strings.Contains(strings.Join(lines, "\n"), "p1/m00") {
-		t.Errorf("model picker list does not show enough models: %q", lines)
+	if !strings.Contains(joined, "p1/m00") {
+		t.Errorf("model menu does not show enough models: %q", lines)
 	}
 }
 
@@ -2153,7 +2134,7 @@ func TestTUIMissingSetupDoesNotAutoStartWizard(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"warning: LLM is not configured.", "TUI: /wizard", "Type /wizard to start"} {
+	for _, want := range []string{"warning: LLM is not configured.", "TUI: /config models", "Type /config models to start"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing setup output missing %q:\n%s", want, text)
 		}

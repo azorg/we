@@ -11,6 +11,7 @@ import (
 
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/policy"
+	"github.com/azorg/we/pkg/proxy"
 )
 
 // setupActionNames lists the pseudo-areas accepted at the area prompt.
@@ -140,6 +141,10 @@ var setupAreaDefs = []SetupAreaDef{
 	{
 		Name: "session-dir", Desc: "session directory",
 		Params: []SetupParamDef{{Name: "session-dir", Key: "session-dir", Label: "Session directory (default/- to clear)", Kind: "string"}},
+	},
+	{
+		Name: "http-proxy", Aliases: []string{"proxy"}, Desc: "global LLM HTTP/SOCKS5 proxy (http://user:password@host:port or socks5://user:password@host:port; anonymous omit credentials; default ports 3128/1080; empty=none; not needed by default)",
+		Params: []SetupParamDef{{Name: "http-proxy", Key: "http-proxy", Label: "HTTP proxy (formats http://user:password@host:port or socks5://user:password@host:port; anonymous omit user:password@; default ports 3128/1080; empty=none; not needed by default)", Kind: "string"}},
 	},
 	{
 		Name: "compaction", Desc: "automatic context compaction",
@@ -407,6 +412,9 @@ func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep {
 // SetupStepPrompt renders the prompt for one area wizard step.
 func SetupStepPrompt(step SetupStep) string {
 	def := step.Def
+	if step.Key == "http-proxy" {
+		def = proxy.Redact(def)
+	}
 	if def == "" {
 		if step.Kind == "keylist" {
 			def = "disabled"
@@ -431,6 +439,8 @@ func SetupStepEcho(step SetupStep, val string) string {
 		} else {
 			val = "(empty)"
 		}
+	} else if step.Key == "http-proxy" {
+		val = proxy.Redact(val)
 	}
 	return SetupStepPrompt(step) + " " + val
 }
@@ -601,6 +611,15 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 			c.SessionDir = ""
 		} else {
 			c.SessionDir = raw
+		}
+	case "http-proxy":
+		if raw == "" || raw == "-" || strings.EqualFold(raw, "none") || strings.EqualFold(raw, "unset") {
+			c.HTTPProxy = ""
+		} else {
+			if _, perr := proxy.Parse(raw); perr != nil {
+				return fmt.Errorf("http-proxy: %w", perr)
+			}
+			c.HTTPProxy = raw
 		}
 	case "compaction.enabled":
 		b, err := ParseBool(key, raw)
@@ -799,6 +818,8 @@ func SetupConfigValue(cfg Config, key string) string {
 			return "default"
 		}
 		return cfg.SessionDir
+	case "http-proxy":
+		return cfg.HTTPProxy
 	case "compaction.enabled":
 		return strconv.FormatBool(cfg.Compaction.Enabled)
 	case "compaction.reserve-tokens":
@@ -920,6 +941,8 @@ func UnsetSetupKey(c *Config, key string) error {
 		c.AutoContinueAtUsageLimit = def.AutoContinueAtUsageLimit
 	case "session-dir":
 		c.SessionDir = ""
+	case "http-proxy":
+		c.HTTPProxy = def.HTTPProxy
 	case "compaction.enabled":
 		c.Compaction.Enabled = def.Compaction.Enabled
 	case "compaction.reserve-tokens":

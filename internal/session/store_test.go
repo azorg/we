@@ -5,6 +5,7 @@ package session
 import (
 	"context"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,3 +117,39 @@ func TestFileStore_EmptyDir(t *testing.T) {
 }
 
 // EOF: "store_test.go"
+
+func TestFileStore_CustomEntriesWebToolsState(t *testing.T) {
+	store := NewFileStore(t.TempDir())
+	ctx := context.Background()
+	sess := &Session{
+		Header:   Header{Cwd: "/a", Model: "m1"},
+		Messages: []llm.Message{{Role: "user", Content: "hi"}},
+	}
+	if sess.WebToolsEnabled() {
+		t.Fatal("new session must have web tools disabled by default")
+	}
+	if err := sess.SetWebToolsEnabled(true); err != nil {
+		t.Fatalf("set web state: %v", err)
+	}
+	if err := store.Save(ctx, sess); err != nil {
+		t.Fatalf("save: %v", err)
+	}
+	loaded, err := store.Load(ctx, sess.Header.ID)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if !loaded.WebToolsEnabled() || len(loaded.Custom) != 1 || loaded.Custom[0].Type != "custom" || loaded.Custom[0].CustomType != CustomWebToolsState {
+		t.Fatalf("loaded custom state = %+v enabled=%v", loaded.Custom, loaded.WebToolsEnabled())
+	}
+	fork, err := store.ForkPrefix(ctx, sess.Header.ID, "fork", 1)
+	if err != nil || !fork.WebToolsEnabled() {
+		t.Fatalf("fork custom state = %+v err=%v", fork, err)
+	}
+	var buf strings.Builder
+	if err := store.Export(ctx, sess.Header.ID, &buf); err != nil {
+		t.Fatalf("export: %v", err)
+	}
+	if !strings.Contains(buf.String(), `"customType":"web-tools-state"`) {
+		t.Errorf("export missing custom state: %s", buf.String())
+	}
+}

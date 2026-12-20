@@ -56,6 +56,12 @@ func writeSessionJSONL(sess *session.Session, w io.Writer) error {
 			return err
 		}
 	}
+	for _, entry := range sess.Custom {
+		entry.Type = "custom"
+		if err := enc.Encode(entry); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 

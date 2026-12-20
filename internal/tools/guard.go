@@ -72,6 +72,8 @@ func CallResource(tool string, input json.RawMessage) string {
 	var in struct {
 		Path    string `json:"path"`
 		Command string `json:"command"`
+		Query   string `json:"query"`
+		URL     string `json:"url"`
 	}
 	_ = json.Unmarshal(input, &in)
 	switch tool {
@@ -84,6 +86,10 @@ func CallResource(tool string, input json.RawMessage) string {
 			return "."
 		}
 		return strings.TrimSpace(in.Path)
+	case WebSearchToolName:
+		return strings.TrimSpace(in.Query)
+	case WebFetchToolName:
+		return strings.TrimSpace(in.URL)
 	default:
 		return ""
 	}

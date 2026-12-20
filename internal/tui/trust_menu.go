@@ -11,8 +11,7 @@ import (
 	"github.com/azorg/we/internal/perm"
 )
 
-// trustMenu is the shared permission/approval menu state used by Approval
-// and by the /perm interactive menu.
+// trustMenu is the shared approval menu state used by Approval.
 type trustMenu struct {
 	mode     string // "approval" or "manage"
 	req      core.ApprovalRequest
@@ -217,16 +216,6 @@ func (s *session) trustMenuLines() []string {
 	return lines
 }
 
-func (s *session) openManageTrustMenu() string {
-	s.trustMenu = &trustMenu{mode: "manage", stage: "main"}
-	s.editBuffer = nil
-	s.cursor = 0
-	if s.rawMode {
-		return ""
-	}
-	return strings.Join(s.trustMenuLines(), "\n")
-}
-
 func (s *session) trustGrant(access string, scope perm.Scope, resource string) (string, int, error) {
 	if s.permissions == nil {
 		return "", 0, fmt.Errorf("permissions service unavailable")
@@ -267,14 +256,6 @@ func (s *session) trustApplyApproval(access string, scope perm.Scope, resource s
 	return fmt.Sprintf("approved: %s — %s %q", summary, s.trustMenu.req.Tool, s.trustMenu.req.Resource), nil
 }
 
-func (s *session) trustApplyManage(access string, scope perm.Scope, resource string) (string, error) {
-	summary, n, err := s.trustGrant(access, scope, resource)
-	if err != nil {
-		return "", err
-	}
-	return fmt.Sprintf("granted: %s (%d rules)", summary, n), nil
-}
-
 func (s *session) handleTrustMenuKey(rawKey string) (done bool, decision core.ApprovalDecision, output string, close bool) {
 	m := s.trustMenu
 	if m == nil {
@@ -283,10 +264,7 @@ func (s *session) handleTrustMenuKey(rawKey string) (done bool, decision core.Ap
 	key := strings.ToLower(strings.TrimSpace(rawKey))
 	m.message = ""
 	if key == "?" || key == "h" || key == "help" {
-		if m.mode == "approval" {
-			return false, core.ApprovalDeny, approvalHelpText(m.req), false
-		}
-		return false, core.ApprovalDeny, permissionsMenuHelpText(), false
+		return false, core.ApprovalDeny, approvalHelpText(m.req), false
 	}
 	deny := func() (bool, core.ApprovalDecision, string, bool) {
 		return true, core.ApprovalDeny, approvalDecisionLine(core.ApprovalDeny, m.req), false
@@ -364,166 +342,8 @@ func (s *session) handleTrustMenuKey(rawKey string) (done bool, decision core.Ap
 			}
 			return true, core.ApprovalOnce, out, false
 		}
-	case "manage":
-		switch m.stage {
-		case "main":
-			switch key {
-			case "r", "w", "b":
-				m.access = map[string]string{"r": "read", "w": "readwrite", "b": "shell"}[key]
-				m.stage = "scope"
-			case "l":
-				output = s.handlePermissions([]string{"list"})
-			case "x":
-				entries, err := s.permissions.List()
-				if err != nil {
-					m.message = "error: " + err.Error()
-					break
-				}
-				filtered := entries[:0]
-				for _, e := range entries {
-					if e.Source != "managed" {
-						filtered = append(filtered, e)
-					}
-				}
-				if len(filtered) == 0 {
-					m.message = "no rules to revoke"
-					break
-				}
-				m.list = filtered
-				m.stage = "revoke"
-			case "0":
-				m.stage = "reset"
-			case "m":
-				m.stage = "mode"
-			case "esc", "escape":
-				return false, core.ApprovalDeny, "", true
-			default:
-				m.message = "press r, w, b, l, x, 0, m, ? or Esc"
-			}
-		case "scope":
-			switch key {
-			case "1":
-				m.message = "once is available only in Approval"
-			case "2", "3", "4":
-				m.scope = map[string]perm.Scope{"2": perm.Session, "3": perm.Project, "4": perm.User}[key]
-				if m.access == "shell" {
-					out, err := s.trustApplyManage("shell", m.scope, "*")
-					if err != nil {
-						m.message = "error: " + err.Error()
-						break
-					}
-					output = out
-					m.stage = "main"
-					break
-				}
-				m.stage = "files"
-			case "esc", "escape":
-				m.stage = "main"
-			default:
-				m.message = "press 2, 3, 4 or Esc"
-			}
-		case "files":
-			switch key {
-			case "a":
-				out, err := s.trustApplyManage(m.access, m.scope, "**")
-				if err != nil {
-					m.message = "error: " + err.Error()
-					break
-				}
-				output = out
-				m.stage = "main"
-			case "c":
-				m.stage = "resource"
-				s.editBuffer = nil
-				s.cursor = 0
-			case "esc", "escape":
-				m.stage = "scope"
-			default:
-				m.message = "press c, a or Esc"
-			}
-		case "revoke":
-			if key == "esc" || key == "escape" {
-				m.stage = "main"
-				return false, core.ApprovalDeny, "", false
-			}
-			if len(key) != 1 {
-				m.message = "press rule number 1..9 or Esc"
-				return false, core.ApprovalDeny, "", false
-			}
-			idx := int(key[0] - '1')
-			if idx < 0 || idx >= len(m.list) || idx >= 9 {
-				m.message = "press rule number 1..9 or Esc"
-				return false, core.ApprovalDeny, "", false
-			}
-			entry := m.list[idx]
-			if _, err := s.permissions.Revoke("", entry.ID, "", ""); err != nil {
-				m.message = "error: " + err.Error()
-				break
-			}
-			output = fmt.Sprintf("rule removed: id=%s", entry.ID)
-			m.stage = "main"
-		case "reset":
-			if key == "esc" || key == "escape" {
-				m.stage = "main"
-				return false, core.ApprovalDeny, "", false
-			}
-			var scope perm.Scope
-			switch key {
-			case "p":
-				scope = perm.Project
-			case "s":
-				scope = perm.Session
-			case "u":
-				scope = perm.User
-			case "a":
-				scope = ""
-			default:
-				m.message = "press p, s, u, a or Esc"
-				return false, core.ApprovalDeny, "", false
-			}
-			removed, err := s.permissions.Reset(scope)
-			if err != nil {
-				m.message = "error: " + err.Error()
-				break
-			}
-			output = fmt.Sprintf("rules reset: %d", removed)
-			m.stage = "main"
-		case "mode":
-			if key == "esc" || key == "escape" {
-				m.stage = "main"
-				return false, core.ApprovalDeny, "", false
-			}
-			mode := map[string]string{"c": "chat", "a": "ask", "e": "accept-edits", "f": "full-access"}[key]
-			if mode == "" {
-				m.message = "press c, a, e, f or Esc"
-				return false, core.ApprovalDeny, "", false
-			}
-			output = s.handlePermissions([]string{"mode", mode})
-			m.stage = "main"
-		}
 	}
 	return false, core.ApprovalDeny, output, false
-}
-
-func (s *session) handleTrustMenuResource(line string) (output string, done bool, decision core.ApprovalDecision, close bool) {
-	m := s.trustMenu
-	if m == nil {
-		return "", false, core.ApprovalDeny, true
-	}
-	resource := strings.TrimSpace(line)
-	if resource == "" {
-		m.stage = "files"
-		m.message = "resource cancelled"
-		return "", false, core.ApprovalDeny, false
-	}
-	out, err := s.trustApplyManage(m.access, m.scope, resource)
-	if err != nil {
-		m.message = "error: " + err.Error()
-		return "", false, core.ApprovalDeny, false
-	}
-	m.stage = "main"
-	m.message = ""
-	return out, false, core.ApprovalDeny, false
 }
 
 func (s *session) finishTrustApproval(decision core.ApprovalDecision, output string) {
@@ -722,7 +542,7 @@ func (s *session) highlightTrustHelpLine(line string) string {
 	paint := func(tok string) string { return Paint(tok, code, true) }
 	var b strings.Builder
 	for i := 0; i < len(line); {
-		// Slash commands (/perm, /help, /mode, /full-access).
+		// Slash commands in help text.
 		if line[i] == '/' && (i == 0 || isSlashCommandBoundary(line[i-1])) &&
 			i+1 < len(line) && (line[i+1] == '?' || (line[i+1] >= 'a' && line[i+1] <= 'z') || (line[i+1] >= 'A' && line[i+1] <= 'Z') || line[i+1] == '<') {
 			j := i + 1
@@ -783,7 +603,7 @@ func (s *session) sayHighlightedTrustHelp(text string) {
 }
 
 func isTrustHelpOutput(output string) bool {
-	return strings.HasPrefix(output, "Approval help") || strings.HasPrefix(output, "Permissions menu help")
+	return strings.HasPrefix(output, "Approval help")
 }
 
 func (s *session) applyTrustMenuResult(done bool, decision core.ApprovalDecision, output string, close bool, key string) {
@@ -809,27 +629,4 @@ func (s *session) applyTrustMenuResult(done bool, decision core.ApprovalDecision
 	if s.trustMenu != nil && !s.rawMode {
 		s.sayService(strings.Join(s.trustMenuLines(), "\n"))
 	}
-}
-
-func permissionsMenuHelpText() string {
-	lines := []string{
-		"Permissions menu help",
-		"Add a trust rule:",
-		"  r=read-only  w=read+write  b=shell",
-		"  scope: 2=session 3=project 4=global",
-		"  files (r/w): c=this resource only  a=all files + subdirs (**)",
-		"  a covers all files/subdirs unconditionally in chosen scope",
-		"  b (shell): all bash commands (bash *), workspace incl. subdirs",
-		"Manage: l=list  x=revoke 0=reset m=mode ?=help Esc=close",
-		"Scopes: session=memory, project=~/.we/permissions.yaml, global=all projects",
-		"Approval uses the same menu with an extra 1=once option.",
-		"CLI equivalents: we perm list|allow|deny|revoke|reset|mode|read-all|all",
-		"  /perm allow bash --scope session",
-		"  /perm allow read README.md --scope project",
-		"  /perm read-all --scope project",
-		"  /perm all --scope session",
-		"  /mode chat|ask|accept-edits|full-access",
-		"  /full-access",
-	}
-	return strings.Join(lines, "\n")
 }

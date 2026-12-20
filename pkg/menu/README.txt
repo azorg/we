@@ -32,6 +32,20 @@ type Actioner interface {
 }
     Actioner is implemented by sources that execute branch operations.
 
+type ArgActioner interface {
+	RunActionArgs(path string, args []string) (string, error)
+}
+    ArgActioner is an optional extension of Actioner for operations that accept
+    structured arguments. Session calls RunActionArgs with nil arguments when no
+    interactive form was used.
+
+type ChildrenProvider interface {
+	Children(path string) ([]Node, error)
+}
+    ChildrenProvider is an optional interface for sources that expose dynamic
+    child nodes under a node without static children. Returned nodes may omit
+    Parent/Path; the session fills them in.
+
 type Choice struct {
 	Value       string
 	Label       string
@@ -39,6 +53,19 @@ type Choice struct {
 	Current     bool
 }
     Choice describes one candidate value or item.
+
+type Form struct {
+	Path        string
+	Title       string
+	Description string
+	Steps       []Step
+}
+    Form describes an optional multi-step operation form for a node.
+
+type FormProvider interface {
+	Form(path string) (*Form, error)
+}
+    FormProvider is an optional interface for sources that expose forms.
 
 type Item struct {
 	Value       string
@@ -149,6 +176,9 @@ func (s *Session) Enter() (View, error)
     collection/selection, or runs an operation. It does not submit an edited
     value; use Submit for that.
 
+func (s *Session) Form() (*Form, error)
+    Form returns an optional form description for the current node.
+
 func (s *Session) Goto(token string) (View, error)
     Goto navigates to a node by canonical path or alias.
 
@@ -200,6 +230,18 @@ type Source interface {
 }
     Source is the host port supplying values and candidates for menu nodes.
     Implementations own validation, persistence and fail-closed behavior.
+
+type Step struct {
+	ID          string
+	Title       string
+	Description string
+	Prompt      string
+	Placeholder string
+	ValueKind   ValueKind
+	Sensitive   bool
+	Choices     []Choice
+}
+    Step is one prompt step of a generic operation form.
 
 type Tree struct {
 	// Has unexported fields.

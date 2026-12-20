@@ -18,9 +18,13 @@
   `--mode text` (TUI при TTY, иначе текст); `--mode json` (JSONL-события);
   `--mode rpc` (JSONL-команды/события, stdin/stdout); `--export`.
 - Ввод: `@path` (файлы/изображения), stdin, `--` для сообщений с `-`; в чате TUI `@` работает как в pi/opencode (`REQ-TUI-024`).
-- Команды управления: `ext`, `config`, `models`, `auth`, `mcp`, `session`,
-  `pack`, `update`, `doctor`, `list`; алиасы (по мере совместимости):
-  `install/remove/uninstall` для расширений/пакетов.
+- Команды управления: `run`, `config` (единое дерево с ветками `config`,
+  `models`, `keys`, `mcp`, `permissions`, `trust`, `auth` и операциями
+  веток), `tui`, `session`, `ext`, `pack`, `list`, `install/remove/
+  uninstall`, `update`, `doctor`, `audit`, `diag`, `snapshot`, `version`,
+  `help`; прежние верхнеуровневые команды изменения конфигурации/состояния
+  удалены (их функции — в ветках `we config`), неизвестное старое имя
+  возвращает подсказку канонического пути/ветки без исполнения.
 - Расширения могут регистрировать long-флаги (через манифест/API);
   неизвестные short-флаги — ошибка (как pi).
 - Коды возврата: 0 успех, 1 ошибка выполнения/проверки, 2 ошибка
@@ -29,7 +33,7 @@
 
 Привычки opencode/codewhale: `run`, `serve` (позже), `session`, `mcp`,
 `plugin`/`ext`, `auth`, `stats` (опционально), `doctor`, `review` (OPEN),
-`--auto`/permission-режимы и `we perm` — явные права (см. §4.2).
+`--auto`/permission-режимы и `we config permissions` — явные права (см. §4.2).
 
 ## 2. CLI-апплеты (решение D-14)
 
@@ -59,13 +63,26 @@
   (`Alt+Enter`), возврат (`Alt+Up`), прерывание (`Esc`), очистка/выход
   (`Ctrl+C`/`Ctrl+D`), `Ctrl+Z` (Unix), `Ctrl+O` (развернуть tool output),
   `Ctrl+T` (thinking), `Shift+Tab` (thinking), `Ctrl+L` (модель),
-  `Ctrl+P`/`Ctrl+Shift+P` (циклинг моделей), `Ctrl+S` (сохранить модель/
-  thinking), `Ctrl+R` (имя сессии в селекторе) — по `SPEC-D` §3;
-- slash-команды pi-совместимые: настройки/модели/thinking/scoped-models/
-  login/logout, new/resume/name/session/tree/fork/clone/compact/import,
-  copy/export/share/bug (share/bug могут быть отключены/локально в MVP),
-  trust/mcp/reload/hotkeys/changelog/help/quit + команды расширений,
-  шаблонов, `/skill:<name>`;
+  `Ctrl+P`/`Ctrl+Shift+P` (циклинг моделей), `Ctrl+R` (имя сессии в
+  селекторе) — по `SPEC-D` §3; сохранение default-модели через `Ctrl+S` и
+  действие `app.model.save` удалены;
+- slash-команды: единое дерево `/config` (ветки `config`, `models`, `keys`,
+  `mcp`, `permissions`, `trust`, `auth`; `get|set|unset <ветка:путь>`,
+  `show|validate|reload`, операции веток; полный `TAB`/`Shift+Tab`-цикл с
+  `(i/N)`, `Enter` — вход/применение, `Esc` — назад/отмена, фильтрация
+  вводом); вне дерева — `/model` (активная модель сессии через `pkg/menu`,
+  без сохранения `models:default-model`), `/thinking`, `/scoped-models`,
+  `/preview-request`, сессии/контекст/общее (`/new`, `/session`, `/name`,
+  `/resume`, `/fork`, `/clone`, `/export`, `/import`, `/compact`, `/tree`,
+  `/reload`, `/copy`, `/changelog`, `/help`, `/debug`, `/search`, `/quit`,
+  `/exit`) и динамические команды расширений/шаблонов (`/skill:<name>`,
+  `/<prompt-template>`); approval/trust prompt сохраняются; старые
+  slash-имена и скрытые алиасы удалены (неизвестное имя — ошибка с
+  подсказкой канонической ветки/пути);
+- `/web on`/`/web off` (we-дополнение): включает/выключает встроенные
+  `web_search`/`web_fetch` в текущей сессии; по умолчанию при старте
+  выключены, состояние хранится в сессии; команда не выдаёт сетевых прав
+  (`REQ-TOOL-004`, `REQ-SEC-049`);
 - темы/цвета/иконки, RU/EN i18n, доступность (клавиатура, контраст,
   экранные дикторы — по возможности), degraded-режим без TTY/dumb;
 - визуальная и функциональная приёмка по чек-листу и снимкам против pi
@@ -75,11 +92,11 @@
 
 4.0. Zero-config (`D-18`, `REQ-ZERO-001/002`): установка = копирование
 исполняемого файла в PATH; запуск без файлов конфигурации; `--genconf*`/`--mkconf`/`--updateconf`/
-`--backup`/`--no-comments`/`--showconf`/`--reset` + `we config` + TUI-мастер
-(по опыту cnet/cchat/cterm); сохранение комментариев/неизвестных ключей
-(yconf), атомарная запись, ошибки явные.
+`--backup`/`--no-comments`/`--showconf`/`--reset` + единое дерево `we config`/
+`/config` (по опыту cnet/cchat/cterm); сохранение комментариев/неизвестных
+ключей (yconf), атомарная запись, ошибки явные.
 
-- Приоритет и поля — `SPEC-B` §2; `REQ-CFG-001/005`; мастер TUI.
+- Приоритет и поля — `SPEC-B` §2; `REQ-CFG-001/005`; `/config models`.
 - Провайдеры: облачные (OpenAI-совместимые, Anthropic и др. из `SPEC-D`
   §6) и локальные (llama.cpp/Ollama/vLLM/OpenAI-совместимый endpoint,
   в т.ч. без токена); модель `provider/model[:thinking]`, список/фильтр,
@@ -101,10 +118,11 @@
   безусловно в выбранной области); для `bash` без шага файлов — `bash *`
   (все команды, workspace и подкаталоги; global — все проекты).
 - Единый механизм выдачи и отзыва (та же схема/сервис/операции):
-  CLI `we perm list|allow|deny|revoke|reset|mode`
+  CLI `we config permissions list|allow|deny|revoke|reset|mode`
   (`--scope project|user|session`, `--project`, `--json`);
-  TUI `/perm` (просмотр/добавление/удаление/сброс/смена режима) и
-  `/mode`/`/full-access`. Правило: `{action/tool, resource, effect,
+  TUI — ветка `/config permissions` (просмотр/добавление/удаление/сброс),
+  режим — `/config set config:permission-mode <режим>` (лист
+  `config:permission-mode`). Правило: `{action/tool, resource, effect,
   scope, created}`; `list` показывает источник/эффект; выдача и отзыв
   симметричны (`allow`/`deny`/`revoke`/`reset`).
 - Хранение проектных разрешений: `~/.we/permissions.yaml` (JSON
@@ -112,18 +130,21 @@
   пользовательский store по каноническому абсолютному пути workspace); репозиторий/проектный `.we/` не расширяют права, только
   сужают (deny/ask) после trust; managed policy — выше всего.
 - Режимы: `chat` (default), `ask`, `accept-edits`, `full-access`
-  (алиасы `--yolo`, `--auto`; TUI `/full-access`): явный одношаговый
-  способ дать любые полномочия без ритуалов/правки файлов конфигурации, с
-  предупреждением и записью в сессию; отзыв/сброс — теми же командами.
+  (алиасы CLI `--yolo`, `--auto`; в TUI — `/config set
+  config:permission-mode full-access` с предупреждением): явный
+  одношаговый способ дать любые полномочия без ритуалов/правки файлов
+  конфигурации, с предупреждением и записью в сессию; отзыв/сброс — теми
+  же командами/деревом `config`.
 - Короткие директивы прав (`REQ-SEC-048`, `AC-SEC-04`): `read-all` —
   allow-правила для `read`/`grep`/`find`/`ls` на все файлы и подкаталоги
   (`**`), `all` — для всех встроенных инструментов (`read`/`write`/`edit`/
   `bash`/`grep`/`find`/`ls`) с `**`; те же имена для `deny`/`revoke`,
-  отдельные подкоманды `we perm read-all|all` и `/perm
-  read-all|all`; режимы-алиасы `read-all`=`ask` и `all`=`full-access`
-  (`mode`, `--permission-mode`, `/mode`, `permission-mode` в файле
-  конфигурации с нормализацией к `ask`/`full-access`); guard hard-deny и
-  managed policy сохраняются.
+  отдельные подкоманды `we config permissions read-all|all` и ветка
+  `/config permissions`; режимы-алиасы `read-all`=`ask` и
+  `all`=`full-access` (`mode`, `--permission-mode`, `/config set
+  config:permission-mode`, `permission-mode` в файле конфигурации с
+  нормализацией к `ask`/`full-access`); guard hard-deny и managed policy
+  сохраняются.
 - Защитные механизмы (workspace boundary/symlink, запрет su/sudo/
   повышения прав, деструктивные команды, сеть/env/секреты, защищённые
   файлы конфигурации/hooks/Git/CI, лимиты, sandbox) действуют по `SPEC-F`
@@ -148,41 +169,74 @@
   (`REQ-SEC-045/047`, `REQ-OBS-001`, `REQ-E-040`).
 - Пользователь может помечать произвольные значения тегами, задавать
   allowlist/типы, `redaction.style`, маркеры (файл конфигурации/CLI/TUI) и отключать
-  маскирование (`redaction.disable: true`/`we redaction off`/`/redaction off`)
-  с предупреждением; preview (`we redaction preview`/`/redaction preview`/
+  маскирование (`redaction.disable: true`, `we config set
+  config:redaction.disable true`, `/config set config:redaction.disable true`)
+  с предупреждением; preview (`we config config redaction preview`/
   `/preview-request`) и список сущностей доступны без отправки.
 
-### 4.0b. Полное управление конфигурацией и оформление TUI (D-27/план 0008)
+### 4.0b. Полное управление конфигурацией и оформление TUI (D-27/план 0008, ADR-0022)
 
-- Вся конфигурация управляется эквивалентно из CLI и TUI через один
-  сервис и общий движок шагов/областей (`internal/config`, ADR-0020):
-  просмотр/изменение/сброс/валидация/миграция, выбор из списков
-  (провайдеры, модели, темы, режимы), интерактивные мастера
-  (`we config wizard`/`we config setup` и TUI `/wizard`/`/config`),
-  подсказки и комментарии из go doc; ручная правка файла поддерживается
-  и не теряет комментарии/неизвестные ключи.
-- Изменения применяются «на лету» там, где возможно (тема, режим прав,
+- Вся конфигурация/состояние управляются эквивалентно из CLI и TUI через
+  одно дерево `config` и общий `config.Service` (`internal/config`,
+  ADR-0020/ADR-0022; UI-независимый движок дерева/сессий/`TAB`/`View` —
+  `pkg/menu`, stdlib-only): корень `we config`/`/config`, ветки-файлы
+  `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`,
+  канонический путь `<ветка>:<путь-по-схеме>` (например, `config:theme`,
+  `config:ui.lang`, `config:permission-mode`, `config:redaction.*`,
+  `config:limits.*`, `models:default-model`). CLI: `we config` (на TTY —
+  интерактивный обход), `get|set|unset <ветка:путь> [<значение>]`,
+  `show|validate|reload [<цель>]`, операции веток; TUI: та же грамматика
+  после `/config`; общий токен допускает необязательный ведущий `/`.
+- Полный `TAB` на любом уровне: `TAB`/`Shift+Tab` циклически перебирают
+  детей/кандидатов с `(i/N)` без автопробела/закрытия после первого
+  кандидата, ввод символов фильтрует, `Enter` открывает/применяет, `Esc`
+  возвращает/отменяет; работает в строке команды, интерактивном CLI,
+  fullscreen/regular TUI и мастере ветки; `NO_COLOR`/plain/80x24
+  сохраняют текст/курсор; не-TTY без значения — понятная ошибка без
+  зависания. `/config models` — единый вход провайдеров/моделей/
+  credential/default/энергии/калибровки; `/config keys` — привязки
+  (`list`/правка/defaults/capture); `/model` — активная модель сессии
+  через `pkg/menu` (не меняет `models:default-model`, Ctrl+S/default-модель
+  не сохраняет). Файловые операции `we config init|path|migrate|edit|reset`
+  и глобальные `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`
+  остаются CLI-обслуживанием.
+- Старые slash-имена, области/алиасы `config`, скрытые алиасы и плоские
+  алиасы ключей удалены из кода, реестра, справки, SPEC, руководств и man;
+  неизвестное имя возвращает ошибку с подсказкой канонического пути/ветки
+  без исполнения. Активная
+  карта алиасов `pkg/menu` пуста; движок поддерживает явные алиасы
+  (`Tree.AddAlias`/`ResolveAlias`) для возможного включения отдельным
+  решением. Секретные листья (`auth`, `mcp`, `headers`, `*.proxy`) не
+  показывают значение в общем get/show; `auth print-*` — только явные
+  операции ветки.
+- Ручная правка файла равноправна: комментарии из go doc сохраняются,
+  атомарная запись/блокировка (`lock/`), неизвестные ключи сохраняются;
+  изменения применяются «на лету» там, где возможно (тема, режим прав,
   redaction, модель, провайдеры), иначе — `/reload`/перезапуск с явным
   статусом; ошибочные значения отклоняются/откатываются (fail-closed).
-- Отдельный этап/план «Управление конфигурацией» (план 0008) включает:
-  `/config` в TUI по областям (запрос области с `TAB`-подсказками,
-  пошаговый мастер в духе `/wizard` с `Enter`=значение по умолчанию и
-  прямым вводом `/config <area> <value>`; `/config keys` — мастер всех
-  горячих клавиш с просмотром текущих привязок), `we config
-  get/set/unset/theme/list`, генерацию/проверку комментариев из go doc
-  (`confdoc`-подход), темы/цветовые схемы (ANSI SGR 16/256/truecolor,
-  атрибуты, встроенные темы по образцу `cterm`), предпросмотр/снимки/
-  PTY-тесты; `cdialog` — только опыт, не прямое использование.
+- Качественный TUI: Escape/SGR-цвета и атрибуты (16/256/truecolor с
+  fallback), встроенные темы (dark, light, gost, green-unix, youth,
+  cyberpunk, dracula, gruvbox, nord, catppuccin, tokyo-night, one-dark,
+  one-half, pi) и пользовательские YAML-темы (`config:theme`), предпросмотр/
+  снимки/PTY-тесты; `cdialog` — только опыт, не прямое использование.
 
 ### 4.1. Модели и API (ADR-0008/D-20)
 
 - Конфигурация содержит произвольное число провайдеров/моделей (без
   жёсткого лимита; приёмка ≥4 API × ≥16 моделей); у каждого провайдера
-  свой API/base-url/auth-ref, у модели — id/лимиты/capabilities.
+  свой API/base-url/auth-ref/proxy, у модели — id/лимиты/capabilities/proxy.
+- Прокси (`REQ-CFG-020`, `REQ-LLM-015`): глобальный `http-proxy` в
+  `config.yaml`, `providers.<name>.proxy` и
+  `providers.<name>.models.<id>.proxy` в `models.yaml`; приоритет прокси
+  модели > прокси провайдера > глобальный; схемы `http` (порт по
+  умолчанию 3128) и `socks5` (1080), `[user:password@]` необязателен
+  (анонимный прокси); пусто на всех уровнях — штатный env-прокси/
+  `NO_PROXY`; некорректный URL/схема/порт/частичные credentials
+  отклоняются fail-closed без утечки пароля.
 - Ссылка `provider/model[:thinking]`; `default-model` поддерживает явную ссылку, `last` (последняя выбранная или default), `default` и `auto` (первая доступная) (`REQ-CFG-012`); переопределение
   модели на уровне субагента/агента (см. §7).
-- Мастер (CLI `we config provider|model|wizard ...` и TUI `/config`/
-  мастер) выполняет одни и те же операции над одной схемой.
+- Управление моделями/провайдерами/энергией (CLI `we config models ...` и
+  TUI `/config models`) выполняет одни и те же операции над одной схемой.
 
 ## 5. Матрица паритета (базовый срез)
 
@@ -193,12 +247,13 @@
 | Модели/thinking | + | + | + | + |
 | Сессии: continue/resume/fork/name/import/export | + | + | + (`sessions`, `resume`) | + |
 | Инструменты read/bash/edit/write/grep/find/ls | + (powershell Windows) | + | + | + |
+| Веб-поиск/чтение страниц | внешнее расширение `web.ts` (`web_search`/`web_fetch`, выкл. по умолчанию, `/web on|off`) | + (встроенные `websearch`/`webfetch`) | не проверено | + (встроенные `web_search`/`web_fetch`, выкл. по умолчанию, `/web on|off`, `REQ-TOOL-004`) |
 | MCP | + | + | + | + |
 | Расширения/плагины | ext (TS), packages | plugins | plugin bundles | prompt/MCP/skill + Go/Lua/Python |
 | Skills | + | + | + | + |
 | Prompt templates/slash commands | + | + | + | + |
 | Субагенты/агенты | нет в ядре | + | + fleets до 128 | + (MVP базово) |
-| Permissions/policies | нет встроенной (trust/extensions) | + (permissions/policies) | + (`ask/accept-edits/plan/auto-review/full-access` + sandbox) | + (`chat` default, `ask/accept-edits/full-access`, approvals once/session/project, `we perm`, guard/sandbox) |
+| Permissions/policies | нет встроенной (trust/extensions) | + (permissions/policies) | + (`ask/accept-edits/plan/auto-review/full-access` + sandbox) | + (`chat` default, `ask/accept-edits/full-access`, approvals once/session/project, `config permissions`, guard/sandbox) |
 | Sandbox ОС | нет (рекомендует) | нет по умолчанию | + | нет в MVP (OPEN) |
 | Snapshots/undo | нет | + | + side-git | + минимально/OPEN |
 | Serve/web/desktop/ACP/pair | нет (RPC/SDK) | + | + (web/app-server/ACP) | отложено/OPEN |

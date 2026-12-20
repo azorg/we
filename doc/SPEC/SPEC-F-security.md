@@ -42,8 +42,9 @@
   инструментов). Единый механизм выдачи и отзыва прав (одна схема
   правила, один сервис, CLI+TUI) и просмотр активных правил/источников.
   Простой одношаговый способ предоставить агенту любые полномочия без
-  ритуалов/правки файлов конфигурации (`--full-access`/`--yolo`/`--auto`, TUI
-  `/full-access`) с предупреждением и записью в сессию; отзыв/сброс —
+  ритуалов/правки файлов конфигурации (`--full-access`/`--yolo`/`--auto` в
+  CLI; в TUI — `/config set config:permission-mode full-access` с
+  предупреждением) с предупреждением и записью в сессию; отзыв/сброс —
   теми же командами/сервисом. Проверка: `AC-SEC-02`, round-trip CLI↔TUI.
 - `REQ-SEC-004 (MUST)` **Least privilege и явная регуляция
   возможностей.** Агент получает минимум инструментов/прав для задачи;
@@ -61,7 +62,7 @@
   редактирование credential-подобных значений до отправки модели.
 - `REQ-SEC-021 (MUST)` Project trust: проектные `.we/`-ресурсы
   (config/ext/mcp/AGENTS.md) загружаются только после trust
-  (`--approve`, `/trust`, настройка); нет тихой загрузки. Проектные
+  (`--approve`, `/config trust`, настройка); нет тихой загрузки. Проектные
   настройки безопасности могут только ужесточать (deny/ask), но не
   расширять allow/режим/full-access; `defaultProjectTrust` по умолчанию
   `ask`.
@@ -73,9 +74,11 @@
   отдельный процесс с ограниченным env/stdin/stdout; MCP — явное
   подключение/доверие и проверка неизменности tool definitions (rug-pull);
   установка/обновление пакета — подтверждение прав и review token/хэш.
-- `REQ-SEC-024 (MUST)` Сеть: HTTP-клиенты учитывают proxy/NO_PROXY,
+- `REQ-SEC-024 (MUST)` Сеть: HTTP-клиенты учитывают proxy/NO_PROXY
+  (переменные окружения при отсутствии явного прокси `REQ-CFG-020`),
   TLS-проверку не отключают по умолчанию; редиректы/заголовки не утекают
-  чужим доменам; секреты не логируются; `--offline` блокирует сеть.
+  чужим доменам; секреты (включая пароль и заголовок авторизации прокси)
+  не логируются; `--offline` блокирует сеть до прокси.
 - `REQ-SEC-025 (MUST)` Приватность: телеметрия и аналитика отсутствуют
   полностью (не собираются и не отправляются, даже opt-in); нет скрытых
   сетевых вызовов; `/share`/`/bug` (если появятся) — только явное
@@ -243,10 +246,11 @@
   `projects["<canonical-abs-path>"].rules[]`, `user.rules[]`;
   `once`/`session` не persist; проектный `.we/permissions.yaml` (JSON
   второй; после trust) только deny/ask (allow игнорируется/ошибка);
-  managed policy — высший приоритет. Единый сервис/команды: CLI `we perm
-  list|allow|deny|revoke|reset|mode` и TUI `/perm` (просмотр,
-  добавление, удаление, сброс, смена режима); выдача и отзыв используют
-  одну схему/операции; `list` показывает источник (session/project/user/
+  managed policy — высший приоритет. Единый сервис/команды: CLI `we config
+  permissions list|allow|deny|revoke|reset|mode` и ветка TUI
+  `/config permissions` (просмотр, добавление, удаление, сброс), режим —
+  лист `config:permission-mode`; выдача и отзыв используют одну
+  схему/операции; `list` показывает источник (session/project/user/
   managed), дату и эффект; изменения атомарны с блокировкой; секреты в
   правила не попадают. Проверка: round-trip/негативы/`AC-SEC-02`.
 
@@ -266,15 +270,37 @@
   - как режим: `read-all` — алиас `ask` (все операции чтения без
     подтверждения, остальное — ask), `all` — алиас `full-access`
     (полный доступ с предупреждением и ограничением managed policy).
-  Директивы MUST поддерживаться в CLI (`we perm read-all|all`,
-  `allow|deny|revoke read-all|all`, `mode read-all|all`,
-  `--permission-mode read-all|all`), TUI (`/perm ...`,
-  `/mode read-all|all`) и конфигурации (`permission-mode: read-all|all`
-  принимается и нормализуется к каноническим `ask`/`full-access`,
-  `we config get/set/unset permission-mode`, проектные настройки только
-  сужают); `we perm list` показывает развёрнутые правила, выдача
-  и отзыв аудируются. Проверка: `AC-SEC-04`, round-trip CLI↔TUI↔файл
-  конфигурации, негативные тесты неизвестных директив.
+  Директивы MUST поддерживаться в CLI (`we config permissions
+  read-all|all`, `allow|deny|revoke read-all|all`, `mode read-all|all`,
+  `--permission-mode read-all|all`), TUI (ветка `/config permissions`,
+  `/config set config:permission-mode read-all|all`) и конфигурации
+  (`permission-mode: read-all|all` принимается и нормализуется к
+  каноническим `ask`/`full-access`, лист `config:permission-mode`,
+  проектные настройки только сужают); `we config permissions list`
+  показывает развёрнутые правила, выдача и отзыв аудируются. Проверка:
+  `AC-SEC-04`, round-trip CLI↔TUI↔файл конфигурации, негативные тесты
+  неизвестных директив.
+
+- `REQ-SEC-049 (MUST)` **Безопасность встроенных веб-инструментов.**
+  Встроенные `web_search`/`web_fetch` (`REQ-TOOL-004`) MUST соблюдать:
+  только схемы http/https; проверку всех DNS-адресов до запроса и на
+  каждом редиректе и запрет по умолчанию приватных/служебных диапазонов
+  IPv4/IPv6 (loopback, RFC1918, link-local, CGNAT, multicast,
+  unspecified, cloud metadata); явно настроенный пользователем локальный
+  endpoint SearXNG для поиска не считается целью `web_fetch`; проверку
+  TLS по умолчанию без отключения; общий прокси/`NO_PROXY`
+  (`REQ-CFG-020`, `REQ-SEC-024`) и блокировку сети при
+  `--offline`/`WE_OFFLINE`; только текстовые content-type (HTML/текст/
+  JSON/XML и т.п.) с отклонением бинарных типов/PDF; конечные таймауты и
+  лимиты результата/символов/размера ответа (по умолчанию 15 с; поиск —
+  до 10 результатов, по умолчанию 5; чтение — до 50 000 символов, по
+  умолчанию 8 000); permission/approval-контур (`REQ-SEC-003/034`) —
+  `/web on` только добавляет инструменты в набор и не выдаёт сетевых
+  прав; трактовку содержимого страниц как недоверенных данных и
+  санитизацию/экранирование (`REQ-SEC-036`); маскирование результатов
+  перед LLM (`REQ-SEC-044`); ошибки/логи без секретов и credentials.
+  Проверка: `AC-TOOL-001`, негативные тесты SSRF/DNS/redirect/offline/
+  limits/redaction/permissions.
 
 ### 2.3. Маскирование и демаскирование чувствительных данных (D-25/ADR-0010)
 
@@ -292,8 +318,9 @@
   выводе пользователю и перед исполнением инструментов подстановки
   восстанавливаются. Маскирование включено по умолчанию в zero-config/
   CLI/TUI/CI и может быть отключено пользователем явно
-  (`redaction.disable: true`, `we redaction off`, `/redaction off`) с
-  предупреждением/записью в сессию/аудит. Проверка: `AC-SEC-03`,
+  (`redaction.disable: true`, `we config set config:redaction.disable true`,
+  `/config set config:redaction.disable true`) с предупреждением/записью в
+  сессию/аудит. Проверка: `AC-SEC-03`,
   негативные тесты checksum/Luhn/IBAN и классов сущностей.
 - `REQ-SEC-045 (MUST)` **Vault и отсутствие утечек.** Обратный mapping
   (подстановка↔значение) MUST храниться только локально в памяти процесса
@@ -314,16 +341,17 @@
   результат без разбора маркера (авто-детекторы при этом продолжают
   работать), `\\`/`\]` — литеральные escape/close; незакрытая
   конструкция остаётся литералом. `prefix`/`close`/`escape` и
-  `redaction.markers.enabled` MUST настраиваться в файле конфигурации,
-  CLI (`we config get/set/unset redaction.markers.*`, `we redaction
-  markers ...`) и TUI (`/redaction markers ...`); конфликтующие значения
-  отклоняются fail-closed, `#[...]` доступно через `prefix: "#["` с
-  предупреждением о Rust-атрибутах. `redaction.style` (`placeholder` по
-  умолчанию или `surrogate` — формат-сохраняющая подмена) MUST
-  настраиваться в файле конфигурации/CLI/TUI. Маскирование применяется единообразно
-  ко всем провайдерам/API и режимам; preview/список сущностей
-  (`we redaction preview`/`/redaction preview`/`/preview-request`)
-  доступен без отправки.
+  `redaction.markers.enabled` MUST настраиваться в файле конфигурации и
+  едином дереве `we config`/`/config` (CLI `we config get/set/unset
+  config:redaction.markers.*`, TUI `/config get|set|unset
+  config:redaction.markers.*`); конфликтующие значения отклоняются
+  fail-closed, `#[...]` доступно через `prefix: "#["` с предупреждением о
+  Rust-атрибутах. `redaction.style` (`placeholder` по умолчанию или
+  `surrogate` — формат-сохраняющая подмена) MUST настраиваться в файле
+  конфигурации/CLI/TUI (`config:redaction.style`). Маскирование
+  применяется единообразно ко всем провайдерам/API и режимам;
+  preview/список сущностей (`we config config redaction preview`/
+  `/preview-request`) доступен без отправки.
 - `REQ-SEC-047 (MUST)` **Границы и совместимость.** Маскирование не ломает
   JSON/структуру запросов, имена инструментов, Rust-код (`#[...]`),
   шаблоны (`{{...}}`), интерполяцию (`#{...}`) и работу агента: tool call
@@ -347,7 +375,7 @@
 | Prompt injection в правилах/файлах конфигурации (AGENTS.md/CLAUDE.md/hooks/CI) | REQ-SEC-021/036/041, trust, hard-deny записи, hooks вне workspace |
 | Trust handoff (Git fsmonitor/filters/bare repo, IDE tasks, интерпретаторы, CI) | REQ-SEC-040/041, песочница, безопасные Git-флаги, независимое ревью |
 | Подмена зависимости/пакета/обновления | REQ-SEC-002/026/037, реестр, lock/go.sum, хэш/подпись |
-| Скрытая сеть/телеметрия/SSRF/метаданные облака | REQ-SEC-024/025/033, `--offline`, allowlist, блокировка metadata/sockets |
+| Скрытая сеть/телеметрия/SSRF/метаданные облака | REQ-SEC-024/025/033/049, `--offline`, allowlist, блокировка metadata/sockets; встроенные `web_search`/`web_fetch` — SSRF/limit/approval-контроль |
 | Кража/повреждение сессий/файла конфигурации/прав | атомарная запись, 0600/0700, центральный store, бэкапы/миграции |
 | Подделка/переиспользование подтверждений, approval fatigue | REQ-SEC-034/039, привязка к exact call, одноразовость, managed deny, аудит |
 | Неограниченные ресурсы/Denial of Wallet | REQ-SEC-038, лимиты шагов/времени/тока/процессов/параллелизма |

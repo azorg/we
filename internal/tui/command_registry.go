@@ -10,8 +10,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/azorg/we/internal/core"
-	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/version"
 )
 
@@ -41,6 +39,7 @@ var commandCategories = []string{
 	"Models/settings",
 	"Permissions",
 	"Privacy",
+	"Web",
 	"Sessions",
 	"Context",
 	"General",
@@ -49,23 +48,6 @@ var commandCategories = []string{
 
 func commandItem(value, desc string) completionItem {
 	return completionItem{Value: value, Label: value, Desc: desc}
-}
-
-func providerValues(s *session) []completionItem {
-	seen := map[string]bool{}
-	var names []string
-	for name := range s.cfg.Providers {
-		if name != "" && !seen[name] {
-			seen[name] = true
-			names = append(names, name)
-		}
-	}
-	sort.Strings(names)
-	out := make([]completionItem, 0, len(names))
-	for _, n := range names {
-		out = append(out, commandItem(n, "provider"))
-	}
-	return out
 }
 
 func sessionValues(s *session) []completionItem {
@@ -121,47 +103,11 @@ func (s *session) completePathArg(prefix string) []completionItem {
 	return out
 }
 
-func modeValues(s *session, _ []string) []completionItem {
-	return []completionItem{
-		commandItem("chat", "require approval"),
-		commandItem("ask", "ask before actions"),
-		commandItem("read-all", "allow all read tools (alias ask)"),
-		commandItem("accept-edits", "accept edits"),
-		commandItem("full-access", "bypass approvals/guards"),
-		commandItem("all", "full access (alias full-access)"),
-	}
-}
-
-func permissionToolValues(s *session, prior []string) []completionItem {
-	// First argument selects a permissions subcommand.
-	if len(prior) == 0 {
-		var out []completionItem
-		for _, sub := range []string{"help", "list", "allow", "deny", "revoke", "reset", "mode", "read-all", "all"} {
-			out = append(out, commandItem(sub, "permissions subcommand"))
-		}
-		return out
-	}
-	if prior[0] == "mode" {
-		return modeValues(s, prior)
-	}
-	if prior[0] == "read-all" || prior[0] == "all" {
-		return nil
-	}
-	var out []completionItem
-	for _, tool := range []string{"read", "write", "edit", "bash", "grep", "find", "ls"} {
-		out = append(out, commandItem(tool, "tool"))
-	}
-	for _, dir := range []string{perm.DirectiveReadAll, perm.DirectiveAll} {
-		out = append(out, commandItem(dir, "permission directive"))
-	}
-	return out
-}
-
 func builtinCommandSpecs() []commandSpec {
 	return []commandSpec{
 		{
-			Name: "/model", Category: "Models/settings", Short: "select model (provider/model)",
-			Description: "Set or pick the active model as provider/model[:thinking]; with no arguments or 'list' opens the model picker restricted by --models.",
+			Name: "/model", Category: "Models/settings", Short: "select active session model",
+			Description: "Pick or set the active session model as provider/model[:thinking]; with no arguments or 'list' opens the shared selection menu restricted by --models. This switches only the active session model and runtime last-model, never models:default-model.",
 			Usage:       "/model [provider/model[:thinking]|list]",
 			Args: []commandArgHint{{Name: "model", Description: "model reference, 'list', or empty for picker", Values: func(s *session, _ []string) []completionItem {
 				rows := s.filteredModels()
@@ -200,148 +146,27 @@ func builtinCommandSpecs() []commandSpec {
 			Handler: func(s *session, _ []string) string { return s.handleScopedModels() },
 		},
 		{
-			Name: "/config", Category: "Models/settings", Short: "open settings by area (wizard/direct)",
-			Description: "Configure we by area with a /wizard-style interactive master or direct values. Bare /config prompts for an area with Tab completion; /config <area> runs the area wizard (Enter keeps the default/current value); /config <area> <value> and /config <area> <param> <value> apply directly (equivalent to we config set); /config keys edits all hotkeys (created in keybindings.yaml) and /config keys --defaults writes defaults without the wizard. /setup and /settings are kept as hidden aliases.",
-			Usage:       "/config [<area> [<param>] [<value>]]",
+			Name: "/config", Category: "Models/settings", Short: "open the unified configuration tree",
+			Description: "Single configuration/state tree rooted at config with branches config, models, keys, mcp, permissions, trust and auth. Bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <branch> enters a branch and /config <branch> <operation> [args] runs branch operations. Direct forms: /config get|set|unset <branch:path> [value], /config show [branch|path], /config validate, /config reload. /config models covers providers, models, credentials, default-model, energy and calibration; /config keys covers keybindings.",
+			Usage:       "/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|<branch> [<operation> [args...]]]",
 			Args: []commandArgHint{
-				{Name: "area", Description: "settings area (lang, mode, model, theme, redaction, keys, limits, ...)"},
-				{Name: "param|value", Description: "parameter name for multi-parameter areas or a value for single-parameter areas"},
-				{Name: "value", Description: "value for the selected parameter"},
+				{Name: "action|branch", Description: "get|set|unset|show|validate|reload or config|models|keys|mcp|permissions|trust|auth", Values: func(s *session, prior []string) []completionItem {
+					return s.completeConfigArgs(prior, "")
+				}},
+				{Name: "path|operation", Description: "canonical <branch>:<path>, optional value, or branch operation", Values: func(s *session, prior []string) []completionItem {
+					return s.completeConfigArgs(prior, "")
+				}},
+				{Name: "args", Description: "operation arguments or option value"},
 			},
-			Complete: func(s *session, prior []string, _ string) []completionItem {
-				return s.completeSetupArgs(prior, "")
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeConfigArgs(prior, prefix)
 			},
 			Examples: []string{
-				"/config", "/config lang", "/config lang ru", "/config theme pi",
-				"/config limits bash-timeout-ms 60000", "/config keys",
-				"/config keys --defaults", "/config keys app.model.select ctrl+l",
+				"/config", "/config config", "/config models", "/config keys",
+				"/config get config:theme", "/config set config:theme pi",
+				"/config show config.yaml", "/config validate", "/config reload",
 			},
-			Handler: func(s *session, args []string) string { return s.startSetup(args) },
-		},
-		{
-			Name: "/lang", Category: "Models/settings", Short: "switch interface language",
-			Description: "Show or set the interface language (auto|ru|en); auto detects WE_LANG/LC_ALL/LC_MESSAGES/LANG and applies without restart.",
-			Usage:       "/lang [auto|ru|en]",
-			Args: []commandArgHint{{Name: "lang", Description: "auto|ru|en", Values: func(s *session, _ []string) []completionItem {
-				var out []completionItem
-				for _, v := range []string{"auto", "ru", "en"} {
-					out = append(out, commandItem(v, "language"))
-				}
-				return out
-			}}},
-			Examples: []string{"/lang", "/lang ru", "/lang en"},
-			Handler:  func(s *session, args []string) string { return s.handleLang(args) },
-		},
-		{
-			Name: "/wizard", Category: "Models/settings", Short: "provider/model setup wizard",
-			Description: "Start the interactive provider/model setup wizard; credentials are entered without echo and saved to auth.yaml.",
-			Usage:       "/wizard", Examples: []string{"/wizard"},
-			Handler: func(s *session, _ []string) string { return s.startWizard() },
-		},
-		{
-			Name: "/energy", Category: "Models/settings", Short: "show, set or calibrate local energy",
-			Description: "Show, set or clear local model energy fields (power-watts, energy-price-kwh, energy-j-per-token, currency) or run the deterministic needle-in-a-haystack calibration benchmark; uses the same configuration service as we models energy|calibrate.",
-			Usage:       "/energy [show [ref]|set [ref] [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]|clear [ref]|calibrate [ref] [--power-watts N] [--runs N] [--context-tokens N]]",
-			Args: []commandArgHint{{Name: "subcommand|ref", Description: "show|set|clear|calibrate and optional model reference", Values: func(s *session, prior []string) []completionItem {
-				if len(prior) == 0 {
-					var out []completionItem
-					for _, sub := range []string{"show", "set", "clear", "calibrate"} {
-						out = append(out, commandItem(sub, "energy subcommand"))
-					}
-					return out
-				}
-				if prior[0] == "show" || prior[0] == "set" || prior[0] == "clear" || prior[0] == "calibrate" {
-					var out []completionItem
-					for _, m := range s.filteredModels() {
-						out = append(out, commandItem(m.Ref, m.API))
-					}
-					return out
-				}
-				return nil
-			}}},
-			Examples: []string{"/energy", "/energy set local/q --power-watts 220 --energy-price-kwh 0.15", "/energy calibrate local/q --power-watts 220 --runs 1"},
-			Handler:  func(s *session, args []string) string { return s.handleEnergy(args) },
-		},
-		{
-			Name: "/theme", Category: "Models/settings", Short: "select TUI color theme",
-			Description: "Show the current theme and available built-in/user/explicit themes, or switch to another theme.",
-			Usage:       "/theme [name]",
-			Args: []commandArgHint{{Name: "name", Description: "theme name", Values: func(s *session, _ []string) []completionItem {
-				var out []completionItem
-				for _, n := range s.themeNames() {
-					out = append(out, commandItem(n, "theme"))
-				}
-				return out
-			}}},
-			Examples: []string{"/theme", "/theme pi"},
-			Handler:  func(s *session, args []string) string { return s.handleTheme(args) },
-		},
-		{
-			Name: "/hotkeys", Category: "Models/settings", Short: "show active keybindings",
-			Description: "List active keybindings (editor, navigation, models, sessions, queues) from keybindings.yaml; edit them in /config keys or ~/.we/keybindings.yaml.",
-			Usage:       "/hotkeys", Examples: []string{"/hotkeys"},
-			Handler: func(s *session, _ []string) string { return s.hotkeysText() },
-		},
-		{
-			Name: "/perm", Category: "Permissions", Short: "manage permissions and rules",
-			Description: "Open the interactive permission menu (no arguments), or list/allow/deny/revoke/reset rules, set the mode, or show help. The same menu is used by Approval; directives read-all and all grant all read tools or all built-in tools on every file and subdirectory (guard hard-denies remain).",
-			Usage:       "/perm [help|list|allow <tool|read-all|all> [resource]|deny <tool|read-all|all> [resource]|revoke <id|tool|read-all|all> [resource]|reset [scope]|mode [chat|ask|read-all|accept-edits|full-access|all]|read-all [resource]|all [resource]] [--scope project|user|session]",
-			Args: []commandArgHint{
-				{Name: "subcommand", Description: "list|allow|deny|revoke|reset|mode|read-all|all", Values: permissionToolValues},
-				{Name: "tool|id|scope", Description: "tool name, directive, rule id, or scope", Values: permissionToolValues},
-			},
-			Examples: []string{"/perm", "/perm help", "/perm allow read README.md", "/perm allow bash --scope session", "/perm read-all", "/perm all", "/perm mode read-all", "/perm mode all"},
-			Handler:  func(s *session, args []string) string { return s.handlePermissions(args) },
-		},
-		{
-			Name: "/mode", Category: "Permissions", Short: "set permission mode",
-			Description: "Show or set the permission mode: chat, ask (alias read-all), accept-edits or full-access (alias all).",
-			Usage:       "/mode [chat|ask|read-all|accept-edits|full-access|all]",
-			Args:        []commandArgHint{{Name: "mode", Description: "permission mode or directive", Values: modeValues}},
-			Examples:    []string{"/mode", "/mode ask", "/mode read-all", "/mode all"},
-			Handler: func(s *session, args []string) string {
-				if len(args) == 0 {
-					return "mode: " + string(s.mode)
-				}
-				m, err := perm.ParseMode(args[0])
-				if err != nil {
-					return "error: " + err.Error()
-				}
-				if msg := managedModeError(string(m)); msg != "" {
-					return msg
-				}
-				s.mode = core.PermissionMode(m)
-				if s.mode == core.PermissionFullAccess {
-					return "warning: full-access granted (all approvals and guardrails bypassed)\nmode: full-access"
-				}
-				return "mode: " + string(s.mode)
-			},
-		},
-		{
-			Name: "/full-access", Category: "Permissions", Short: "grant full access (bypasses guards)",
-			Description: "Switch this TUI session to full-access, bypassing tool approvals and guardrails.",
-			Usage:       "/full-access", Examples: []string{"/full-access"},
-			Handler: func(s *session, _ []string) string {
-				if msg := managedModeError(string(core.PermissionFullAccess)); msg != "" {
-					return msg
-				}
-				s.mode = core.PermissionFullAccess
-				return "warning: full-access granted (all approvals and guardrails bypassed)\nmode: full-access"
-			},
-		},
-		{
-			Name: "/redaction", Category: "Privacy", Short: "configure sensitive-data masking",
-			Description: "Show, configure, enable/disable or preview reversible masking of secrets and PII (including inline #hide[...] markers and escaping) before sending data to an LLM.",
-			Usage:       "/redaction [status|preview <text>|on|off|markers ...|style placeholder|surrogate]",
-			Args: []commandArgHint{{Name: "subcommand", Description: "status|preview|on|off|markers|style", Values: func(s *session, _ []string) []completionItem {
-				var out []completionItem
-				for _, sub := range []string{"status", "preview", "on", "off", "markers", "style"} {
-					out = append(out, commandItem(sub, "redaction subcommand"))
-				}
-				return out
-			}}},
-			Examples: []string{"/redaction", "/redaction preview mail a@b.c", "/redaction markers prefix #hide[", "/redaction style surrogate"},
-			Handler:  func(s *session, args []string) string { return s.handleRedaction(args) },
+			Handler: func(s *session, args []string) string { return s.handleConfigCommand(args) },
 		},
 		{
 			Name: "/preview-request", Category: "Privacy", Short: "preview masked provider request",
@@ -350,6 +175,16 @@ func builtinCommandSpecs() []commandSpec {
 			Args:        []commandArgHint{{Name: "prompt", Description: "prompt text (supports @path mentions)"}},
 			Examples:    []string{"/preview-request explain internal/cmd"},
 			Handler:     func(s *session, args []string) string { return s.handlePreviewRequest(args) },
+		},
+		{
+			Name: "/web", Category: "Web", Short: "enable/disable built-in web tools",
+			Description: "Enable or disable the built-in web_search and web_fetch tools for this session. They are off by default and are not exposed to the model until enabled; network requests still require permissions/approval.",
+			Usage:       "/web on|off",
+			Args: []commandArgHint{{Name: "on|off", Description: "enable or disable web_search and web_fetch", Values: func(s *session, _ []string) []completionItem {
+				return []completionItem{commandItem("on", "enable web_search and web_fetch"), commandItem("off", "disable web tools")}
+			}}},
+			Examples: []string{"/web on", "/web off", "/web status"},
+			Handler:  func(s *session, args []string) string { return s.handleWebCommand(args) },
 		},
 		{
 			Name: "/new", Category: "Sessions", Short: "start a new session",
@@ -444,56 +279,6 @@ func builtinCommandSpecs() []commandSpec {
 			Description: "Reload configuration, theme, skills, prompts and explicit resources from disk.",
 			Usage:       "/reload", Examples: []string{"/reload"},
 			Handler: func(s *session, _ []string) string { return s.reloadConfig() },
-		},
-		{
-			Name: "/trust", Category: "Context", Short: "manage project trust",
-			Description: "Show, allow, deny or reset project trust decisions for the current workspace.",
-			Usage:       "/trust [status|allow|deny|reset]",
-			Args: []commandArgHint{{Name: "subcommand", Description: "status|allow|deny|reset", Values: func(s *session, _ []string) []completionItem {
-				var out []completionItem
-				for _, sub := range []string{"status", "allow", "deny", "reset"} {
-					out = append(out, commandItem(sub, "trust subcommand"))
-				}
-				return out
-			}}},
-			Examples: []string{"/trust", "/trust allow"},
-			Handler:  func(s *session, args []string) string { return s.handleTrust(args) },
-		},
-		{
-			Name: "/mcp", Category: "Context", Short: "show MCP servers",
-			Description: "Show or manage MCP server configuration and status.",
-			Usage:       "/mcp [list|add|remove|enable|disable|expose|probe|login|logout]",
-			Args: []commandArgHint{{Name: "subcommand", Description: "MCP subcommand", Values: func(s *session, _ []string) []completionItem {
-				var out []completionItem
-				for _, sub := range []string{"list", "add", "remove", "enable", "disable", "expose", "probe", "login", "logout"} {
-					out = append(out, commandItem(sub, "MCP subcommand"))
-				}
-				return out
-			}}},
-			Examples: []string{"/mcp"},
-			Handler: func(s *session, _ []string) string {
-				return "mcp: no MCP servers configured (MCP support is planned)."
-			},
-		},
-		{
-			Name: "/login", Category: "Context", Short: "authenticate provider",
-			Description: "Show how to store provider credentials or complete provider authentication.",
-			Usage:       "/login [provider]",
-			Args:        []commandArgHint{{Name: "provider", Description: "configured provider name", Values: func(s *session, _ []string) []completionItem { return providerValues(s) }}},
-			Examples:    []string{"/login"},
-			Handler: func(s *session, _ []string) string {
-				return "login: use `we auth set --provider <name> --api-key-stdin` or set provider env variables; configured providers are listed by /model."
-			},
-		},
-		{
-			Name: "/logout", Category: "Context", Short: "logout provider",
-			Description: "Remove stored credentials for a provider (use we auth logout --provider <name>).",
-			Usage:       "/logout [provider]",
-			Args:        []commandArgHint{{Name: "provider", Description: "configured provider name", Values: func(s *session, _ []string) []completionItem { return providerValues(s) }}},
-			Examples:    []string{"/logout"},
-			Handler: func(s *session, _ []string) string {
-				return "logout: use `we auth logout --provider <name>` to remove stored credentials."
-			},
 		},
 		{
 			Name: "/copy", Category: "Context", Short: "copy last assistant message",
@@ -639,22 +424,11 @@ func firstLine(text string) string {
 	return ""
 }
 
-func canonicalCommandName(name string) string {
-	switch name {
-	case "/permissions":
-		return "/perm"
-	case "/setup", "/settings":
-		return "/config"
-	}
-	return name
-}
-
 func (s *session) lookupCommand(name string) (commandSpec, bool) {
 	name = strings.TrimSpace(name)
 	if name != "" && !strings.HasPrefix(name, "/") {
 		name = "/" + name
 	}
-	name = canonicalCommandName(name)
 	for _, spec := range s.commandRegistry() {
 		if spec.Name == name {
 			return spec, true
@@ -664,7 +438,6 @@ func (s *session) lookupCommand(name string) (commandSpec, bool) {
 }
 
 func isBuiltinCommand(name string) bool {
-	name = canonicalCommandName(name)
 	for _, spec := range builtinCommandSpecs() {
 		if spec.Name == name {
 			return true
@@ -774,8 +547,39 @@ func (s *session) suggestCommands(name string) []string {
 	return out
 }
 
+func removedCommandHint(name string) string {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "/theme", "theme":
+		return "use /config set config:theme <name> (or /config config)"
+	case "/lang", "lang":
+		return "use /config set config:ui.lang <auto|ru|en> (or /config config)"
+	case "/mode", "/full-access", "mode", "full-access":
+		return "use /config set config:permission-mode <mode> (or /config config)"
+	case "/wizard", "/energy", "wizard", "energy":
+		return "use /config models (models/providers/credential/default/energy/calibrate)"
+	case "/hotkeys", "hotkeys":
+		return "use /config keys (list/edit/defaults/key capture)"
+	case "/perm", "/permissions", "perm", "permissions":
+		return "use /config permissions (allow/deny/revoke/reset/list) or /config set config:permission-mode <mode>"
+	case "/redaction", "redaction":
+		return "use /config set config:redaction.<field> <value> (or /config config)"
+	case "/trust", "trust":
+		return "use /config trust (status/allow/deny/reset/list)"
+	case "/mcp", "mcp":
+		return "use /config mcp (list/add/edit/remove)"
+	case "/login", "/logout", "login", "logout":
+		return "use /config auth (status/set/login/logout/check)"
+	case "/setup", "/settings", "setup", "settings":
+		return "use /config (unified configuration tree)"
+	}
+	return ""
+}
+
 func (s *session) unknownCommandText(name string) string {
 	msg := fmt.Sprintf("error: unknown command %q (try /help)", name)
+	if hint := removedCommandHint(name); hint != "" {
+		msg += "\n" + hint
+	}
 	if sugg := s.suggestCommands(name); len(sugg) > 0 {
 		msg += "\nDid you mean: " + strings.Join(sugg, ", ") + "?"
 	}

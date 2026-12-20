@@ -18,7 +18,9 @@ import (
 	"time"
 )
 
-// NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls.
+// NewBuiltins returns a registry with read, write, edit, bash, grep, find,
+// ls, web_search and web_fetch. Web tools are optional and inactive by
+// default; use NewDefaultBuiltins when only default-active tools are wanted.
 func NewBuiltins() *Registry {
 	r := NewRegistry()
 	r.Register(Tool{
@@ -113,7 +115,28 @@ func NewBuiltins() *Registry {
 		},
 		Handler: handleLS,
 	})
+	registerWebTools(r)
 	return r
+}
+
+// NewDefaultBuiltins returns the default-active built-in tools without
+// optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).
+func NewDefaultBuiltins() *Registry {
+	all := NewBuiltins()
+	out := NewRegistry()
+	optional := map[string]bool{}
+	for _, name := range OptionalBuiltinNames() {
+		optional[name] = true
+	}
+	for _, name := range all.Names() {
+		if optional[name] {
+			continue
+		}
+		if tool, ok := all.Get(name); ok {
+			out.Register(tool)
+		}
+	}
+	return out
 }
 
 type readInput struct {

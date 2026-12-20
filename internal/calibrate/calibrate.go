@@ -272,6 +272,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 		BaseURL: opts.Resolved.BaseURL,
 		APIKey:  opts.APIKey,
 		Headers: opts.Resolved.Headers,
+		Proxy:   opts.Resolved.Proxy,
 		Timeout: timeout,
 	}, opts.Resolved.Model)
 	if err != nil {

@@ -27,9 +27,6 @@ import "github.com/azorg/we/internal/tui"
 - [type ExtensionCommand](#ExtensionCommand)
 - [type Keybindings](#Keybindings)
   - [func LoadKeybindings](#LoadKeybindings)
-  - [func (*Keybindings) Action](#Keybindings.Action)
-  - [func (*Keybindings) Save](#Keybindings.Save)
-  - [func (*Keybindings) Set](#Keybindings.Set)
 - [type Options](#Options)
 - [type Previewer](#Previewer)
 - [type QueueController](#QueueController)
@@ -83,7 +80,7 @@ var BuiltinThemeNames = []string{
 ```
 
 <a name="DefaultKeybindings"></a>
-## func [DefaultKeybindings](<keybindings.go#L525-L531>)
+## func [DefaultKeybindings](<keybindings.go#L65-L67>)
 
 DefaultKeybindings returns a copy of the built-in default key bindings.
 
@@ -92,7 +89,7 @@ func DefaultKeybindings() map[string][]string
 ```
 
 <a name="IsKeyAction"></a>
-## func [IsKeyAction](<keybindings.go#L520-L522>)
+## func [IsKeyAction](<keybindings.go#L60-L62>)
 
 IsKeyAction reports whether action is a known configurable action id.
 
@@ -119,7 +116,7 @@ func IsTerminal(f *os.File) bool
 ```
 
 <a name="KeyActionDesc"></a>
-## func [KeyActionDesc](<keybindings.go#L515-L517>)
+## func [KeyActionDesc](<keybindings.go#L55-L57>)
 
 KeyActionDesc returns the human description of a keybinding action.
 
@@ -128,7 +125,7 @@ func KeyActionDesc(action string) string
 ```
 
 <a name="KeyActions"></a>
-## func [KeyActions](<keybindings.go#L510-L512>)
+## func [KeyActions](<keybindings.go#L50-L52>)
 
 KeyActions returns the ordered configurable keybinding actions.
 
@@ -137,7 +134,7 @@ func KeyActions() []string
 ```
 
 <a name="KeybindingsPath"></a>
-## func [KeybindingsPath](<keybindings.go#L539-L541>)
+## func [KeybindingsPath](<keybindings.go#L75-L77>)
 
 KeybindingsPath returns the effective keybindings file path.
 
@@ -156,7 +153,7 @@ func Paint(text, code string, colors bool) string
 ```
 
 <a name="ParseKeybindingList"></a>
-## func [ParseKeybindingList](<keybindings.go#L534-L536>)
+## func [ParseKeybindingList](<keybindings.go#L70-L72>)
 
 ParseKeybindingList parses and normalizes a keybinding list for an action.
 
@@ -174,7 +171,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L389>)
+## func [VisibleWidthLine](<layout.go#L624>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -196,7 +193,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L198>)
+### func [New](<tui.go#L203>)
 
 New returns the default TUI App implementation.
 
@@ -228,53 +225,22 @@ type ExtensionCommand struct {
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L168-L171>)
+## type [Keybindings](<keybindings.go#L12>)
 
 Keybindings maps action ids to key combinations.
 
 ```go
-type Keybindings struct {
-	Bindings map[string][]string
-	Path     string
-}
+type Keybindings = config.Keybindings
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L185-L227>)
+### func [LoadKeybindings](<keybindings.go#L36-L38>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
 
 ```go
 func LoadKeybindings(path string) *Keybindings
-```
-
-<a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L379-L394>)
-
-Action returns the action bound to a normalized key name, or "".
-
-```go
-func (kb *Keybindings) Action(key string) string
-```
-
-<a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L325-L376>)
-
-Save writes bindings to the configured path (YAML by default; JSON if path
-ends with .json), creating parent directories with 0700/0600 permissions.
-
-```go
-func (kb *Keybindings) Save() error
-```
-
-<a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L397-L409>)
-
-Set replaces the key list for an action and saves the file.
-
-```go
-func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="Options"></a>
@@ -370,7 +336,7 @@ type Options struct {
 Previewer builds a masked provider request preview without sending it.
 
 ```go
-type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
+type Previewer func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
 ```
 
 <a name="QueueController"></a>

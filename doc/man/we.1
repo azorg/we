@@ -29,59 +29,54 @@ prints the option list in the style of the Go flag package; full
 .BR \-help /\-\-help /\fBwe help\fR
 prints description, commands, environment variables, flags and examples in
 English.
+.PP
+LLM requests can use HTTP or SOCKS5 proxies configured globally
+(\fBhttp-proxy\fR in \fIconfig.yaml\fR), per provider (\fBproxy\fR) or per
+model (\fBproxy\fR); priority is model > provider > global. Formats are
+\fIhttp://[user:password@]host[:port]\fR (default port 3128) and
+\fIsocks5://[user:password@]host[:port]\fR (default port 1080); credentials
+are optional, and proxy passwords are never logged or echoed. TUI
+\fB/config\fR (branch \fBmodels\fR and leaf \fBconfig:http-proxy\fR) shows
+format and default-port hints.
 .SH COMMANDS
 .TP
 .B run \fR[\fIflags\fR] \fIprompt\fR...
 Run one prompt through the tool-using agent loop and print the assistant text.
 .TP
-.B config \fR<subcommand> [options]
-Inspect or manage configuration. Subcommands:
-.BR init ,
-.BR show ,
-.BR validate ,
-.BR migrate ,
-.BR path ,
-.BR reset ,
-.BR edit ,
-.BR provider ,
-.BR model ,
-.BR wizard ,
-.BR setup .
-.TP
-.B config wizard \fR[\-\-interactive] | \fR\-\-provider NAME \-\-model ID [options]
-Provider/model/pricing/energy wizard (same steps as TUI /wizard; interactive on a TTY without value flags or with --interactive; API key input is hidden; TAB on the provider step cycles configured providers while a new name stays typeable). \fBconfig setup\fR [<area> [<param>] [<value>]] is the interactive TUI settings editor on the shared engine (areas, direct value input, keys/--defaults).
-.TP
-.B models \fR[search] [\-\-provider NAME] [\-\-json]
-List or search configured models.
-.TP
-.B models energy \fR<provider/model> [options]
-Show, set or clear local energy fields: power-watts, energy-price-kwh, energy-j-per-token and currency (--clear, --json).
-.TP
-.B models calibrate \fR<provider/model> [options]
-Run the needle benchmark, verify the answer, compute median J/token and save energy-j-per-token (--power-watts, --energy-price-kwh, --currency, --benchmark, --context-tokens, --runs, --json).
+.B config \fR[<get|set|unset|show|validate|reload> ... | <branch> <operation> ...] [options]
+Single configuration/state tree shared with the TUI. Branches map to files:
+\fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR (\fImodels.yaml\fR),
+\fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR (\fImcp.yaml\fR),
+\fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR),
+\fBauth\fR (\fIauth.yaml\fR). Canonical leaf paths use
+\fB<branch>:<path>\fR (for example \fBconfig:theme\fR,
+\fBconfig:ui.lang\fR, \fBmodels:default-model\fR; an optional leading
+\fB/\fR is accepted). Without arguments on a TTY the interactive tree opens
+at the root (\fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR,
+typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels);
+without a TTY it prints usage. Direct forms: \fBget|set|unset <path>
+[<value>]\fR and \fBshow|validate|reload [<target>]\fR. Branch operations:
+\fBconfig show|validate|reload|redaction status|preview\fR;
+\fBmodels list|add|edit|remove|provider|model|energy|calibrate\fR;
+\fBkeys list|reset|--defaults|<action> <keys|default|disable>\fR;
+\fBmcp list|add|remove|enable|disable|expose|probe|call|login|logout\fR;
+\fBpermissions list|allow|deny|revoke|reset|read-all|all|mode\fR;
+\fBtrust status|allow|deny|reset|list\fR;
+\fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR.
+CLI-only file operations are \fBinit\fR, \fBpath\fR, \fBmigrate\fR,
+\fBedit\fR and \fBreset\fR. Removed top-level commands and aliases return
+a canonical hint without execution. Secret leaves are hidden in general
+get/show/list; only explicit \fBauth print-*\fR operations print
+credentials.
 .TP
 .B tui \fR[flags]
 Start the interactive terminal UI (also started by running we on a TTY).
-.TP
-.B perm \fR<list|allow|deny|revoke|reset|mode|read-all|all> [options]
-View and manage permission rules (session/project/user) and the default
-permission mode; the same service is used by the TUI /perm command.
-The read-all and all directives expand to allow/deny/revoke rules with
-resource ** for all read tools (read/grep/find/ls) or all built-in tools;
-guard hard-denies and managed policy still apply.
 .TP
 .B audit \fR<list|export|path> [options]
 View or export the local append-only audit journal (\fI~/.we/audit/audit.jsonl\fR,
 mode 0600). Entries store normalized tool decision digests, mode, rule,
 approver and result plus subagent/configuration/redaction/trust/permission events;
 raw arguments and secrets are never stored.
-.TP
-.B redaction \fR<status|preview|on|off|markers|style> [options]
-Show or toggle sensitive-data masking (enabled by default) and preview the
-masked form of text without sending it.
-.TP
-.B auth \fR<status|set|login|logout|check|print-api-key|print-bearer-token> [options]
-Manage provider credentials in \fI~/.we/auth.yaml\fR (or \fIauth.json\fR as the second format; mode 0600).
 .TP
 .B snapshot \fR<list|restore> [options]
 List or restore pre-change file snapshots saved by write/edit tools under
@@ -149,7 +144,7 @@ Provider name; defaults to the configured default provider.
 Model identifier or \fIprovider/model[:thinking]\fR.
 .TP
 .BI \-\-api-key " KEY"
-API key override. Prefer environment variables or \fBwe auth set\fR.
+API key override. Prefer environment variables or \fBwe config auth set\fR.
 .TP
 .BI \-\-base-url " URL"
 Provider API base URL override.
@@ -255,19 +250,33 @@ we "explain internal/cmd"
 we --no-session -- "-leading dash prompt"
 we -p "explain internal/cmd"
 we run --model local/llama3.1 "list Go files"
-we config model default last
-we config wizard --provider local --api ollama --model llama3.1
-we config wizard --interactive
-we config setup
-we config setup theme light
-we config setup keys --defaults
-we config provider list --json
-we models --json
-we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15
-we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
-we perm read-all
-we perm all --scope session
-we perm revoke read-all
+we config
+we config get config:theme
+we config set config:theme gost
+we config set config:ui.lang ru
+we config set config:permission-mode ask
+we config set models:default-model local/llama3.1
+we config unset config:theme
+we config show
+we config show models
+we config validate
+we config reload
+we config models
+we config models list --json
+we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we config models energy local/q --power-watts 220 --energy-price-kwh 0.15
+we config models calibrate local/q --power-watts 220 --runs 3
+we config keys --defaults
+we config keys app.model.select "Ctrl+L, Alt+X"
+we config mcp list
+we config permissions read-all
+we config permissions all --scope session
+we config trust status
+we config auth status --provider anthropic
+we config config redaction status --json
+we config config redaction preview "alice@example.com"
+we config init
+we config edit
 we run -h
 we run --help
 .fi
@@ -276,15 +285,21 @@ The interactive TUI uses one command registry; every command below supports
 live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 \fB/<command> \-h\fR/\fB\-\-help\fR (without executing the action):
 .PP
-Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/lang\fR, \fB/wizard\fR, \fB/energy\fR, \fB/theme\fR, \fB/hotkeys\fR.
+Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR.
 .PP
-\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config set tps-window-seconds 5\fR, \fB/config tps-window 5\fR). \fB/config [<area> [<param>] [<value>]]\fR configures settings by area: bare \fB/config\fR prompts for an area with TAB completion and hints; \fB/config <area>\fR runs a step-by-step master (Enter keeps the current/default value, TAB completes, Esc cancels); \fB/config <area> <value>\fR and \fB/config <area> <param> <value>\fR apply directly (for example \fB/config lang ru\fR, \fB/config limits bash-timeout-ms 60000\fR); \fB/config keys\fR edits all hotkeys in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured key combinations), and \fB/config keys --defaults\fR creates/resets the file with defaults without the wizard.
-Permissions: \fB/perm\fR, \fB/mode\fR, \fB/full-access\fR.
-Privacy: \fB/redaction\fR, \fB/preview-request\fR.
+Privacy: \fB/preview-request\fR.
+.PP
+Web: \fB/web\fR (\fBon\fR enables built-in web_search/web_fetch in the current session, \fBoff\fR disables them; off by default at startup).
+.PP
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
-Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/trust\fR, \fB/mcp\fR, \fB/login\fR, \fB/logout\fR, \fB/copy\fR, \fB/changelog\fR.
-General: \fB/help\fR, \fB/search\fR, \fB/debug\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/changelog\fR.
+.PP
+General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
 Dynamic (when enabled): \fB/skill:<name>\fR and \fB/<prompt-template>\fR.
+.PP
+\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config set config:tps-window-seconds 5\fR, \fB/config set config:tps-window-seconds 5\fR). \fB/config\fR opens the unified configuration/state tree shared with CLI: \fB/config <branch>\fR enters a branch, \fB/config <branch> <operation> [args]\fR runs a branch operation, and \fB/config get|set|unset <branch:path> [<value>]\fR or \fB/config show|validate|reload [<target>]\fR apply directly. Branches are \fBconfig\fR, \fBmodels\fR, \fBkeys\fR, \fBmcp\fR, \fBpermissions\fR, \fBtrust\fR and \fBauth\fR; canonical paths follow \fB<branch>:<path>\fR (for example \fBconfig:theme\fR, \fBconfig:ui.lang\fR, \fBconfig:permission-mode\fR, \fBmodels:default-model\fR). \fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR, typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels. \fB/config models\fR covers providers, models, credentials, default-model, energy and calibration; \fB/config keys\fR lists/edits keybindings in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured combinations) and \fB/config keys --defaults\fR writes defaults without a wizard. \fB/model\fR selects the active session model through the shared selection menu and does not change \fBmodels:default-model\fR (Ctrl+S default save is removed). Approval/trust prompts remain active.
 See \fIdoc/SPEC/SPEC-V-tui-commands.md\fR and \fIdoc/manual/guide.en.md\fR.
 .SH SEE ALSO
 .BR we-config (1),

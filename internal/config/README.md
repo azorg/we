@@ -23,14 +23,24 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func AreaPromptChoices](#AreaPromptChoices)
 - [func AreaSuggestionSuffix](#AreaSuggestionSuffix)
 - [func AuthPath](#AuthPath)
+- [func BranchFile](#BranchFile)
+- [func BuildMenuTree](#BuildMenuTree)
 - [func DefaultDir](#DefaultDir)
+- [func DefaultKeybindings](#DefaultKeybindings)
 - [func DefaultPath](#DefaultPath)
+- [func DefaultThemeChoices](#DefaultThemeChoices)
 - [func DeleteAPIKey](#DeleteAPIKey)
 - [func Docs](#Docs)
 - [func Find](#Find)
 - [func FormatRedactionTags](#FormatRedactionTags)
 - [func HasAPIKey](#HasAPIKey)
 - [func IsDefaultModelSpecial](#IsDefaultModelSpecial)
+- [func IsKeyAction](#IsKeyAction)
+- [func KeyActionDesc](#KeyActionDesc)
+- [func KeyActionDescriptions](#KeyActionDescriptions)
+- [func KeyActions](#KeyActions)
+- [func KeybindingsPath](#KeybindingsPath)
+- [func KeybindingsPathForDir](#KeybindingsPathForDir)
 - [func LoadAPIKey](#LoadAPIKey)
 - [func LoadOAuthToken](#LoadOAuthToken)
 - [func ManagedModeError](#ManagedModeError)
@@ -40,6 +50,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func ModelsPathFor](#ModelsPathFor)
 - [func NormalizeCurrency](#NormalizeCurrency)
 - [func NormalizeDefaultModelSpecial](#NormalizeDefaultModelSpecial)
+- [func NormalizeKeyName](#NormalizeKeyName)
 - [func NormalizeSetupValue](#NormalizeSetupValue)
 - [func ParamMatches](#ParamMatches)
 - [func ParamNames](#ParamNames)
@@ -47,6 +58,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func ParseEnum](#ParseEnum)
 - [func ParseFloat](#ParseFloat)
 - [func ParseInt](#ParseInt)
+- [func ParseKeybindingList](#ParseKeybindingList)
 - [func ParseModelPatterns](#ParseModelPatterns)
 - [func ParseModelRef](#ParseModelRef)
 - [func ParseRedactionTags](#ParseRedactionTags)
@@ -58,6 +70,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func ResolveAPIKey](#ResolveAPIKey)
 - [func Save](#Save)
 - [func SaveAPIKey](#SaveAPIKey)
+- [func SaveAuthEntry](#SaveAuthEntry)
 - [func SaveModels](#SaveModels)
 - [func SaveOAuthToken](#SaveOAuthToken)
 - [func SaveSettings](#SaveSettings)
@@ -68,10 +81,15 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func SetupStepEcho](#SetupStepEcho)
 - [func SetupStepPrompt](#SetupStepPrompt)
 - [func SplitList](#SplitList)
+- [func UnsetSetupKey](#UnsetSetupKey)
+- [func ValidateKeybindingCombo](#ValidateKeybindingCombo)
 - [func WizardChoices](#WizardChoices)
 - [func WizardDefaults](#WizardDefaults)
 - [func WizardEcho](#WizardEcho)
 - [func WizardPrompt](#WizardPrompt)
+- [type AuthStatusEntry](#AuthStatusEntry)
+  - [func AuthStatus](#AuthStatus)
+  - [func GetAuthStatus](#GetAuthStatus)
 - [type CompactionConfig](#CompactionConfig)
 - [type Config](#Config)
   - [func Default](#Default)
@@ -96,8 +114,25 @@ flags > env > config file > defaults. API keys are stored separately in
   - [func (*Config) UpdateProvider](#Config.UpdateProvider)
   - [func (Config) Validate](#Config.Validate)
 - [type EnergyPatch](#EnergyPatch)
+- [type Keybindings](#Keybindings)
+  - [func LoadKeybindings](#LoadKeybindings)
+  - [func (*Keybindings) Action](#Keybindings.Action)
+  - [func (*Keybindings) KeysText](#Keybindings.KeysText)
+  - [func (*Keybindings) Save](#Keybindings.Save)
+  - [func (*Keybindings) Set](#Keybindings.Set)
 - [type LimitsConfig](#LimitsConfig)
 - [type Loader](#Loader)
+- [type MenuSource](#MenuSource)
+  - [func NewMenuSource](#NewMenuSource)
+  - [func (*MenuSource) Choices](#MenuSource.Choices)
+  - [func (*MenuSource) Get](#MenuSource.Get)
+  - [func (*MenuSource) RunAction](#MenuSource.RunAction)
+  - [func (*MenuSource) RunActionArgs](#MenuSource.RunActionArgs)
+  - [func (*MenuSource) Select](#MenuSource.Select)
+  - [func (*MenuSource) Service](#MenuSource.Service)
+  - [func (*MenuSource) Set](#MenuSource.Set)
+  - [func (*MenuSource) SetThemes](#MenuSource.SetThemes)
+  - [func (*MenuSource) Unset](#MenuSource.Unset)
 - [type Model](#Model)
 - [type ModelEntry](#ModelEntry)
   - [func FilterModels](#FilterModels)
@@ -404,8 +439,51 @@ const (
 )
 ```
 
+<a name="BranchConfig"></a>
+<a name="BranchModels"></a>
+<a name="BranchKeys"></a>
+<a name="BranchMCP"></a>
+<a name="BranchPermissions"></a>
+<a name="BranchTrust"></a>
+<a name="BranchAuth"></a>
+Branch names are the seven top-level configuration/state files.
+
+```go
+const (
+	// BranchConfig maps to config.yaml.
+	BranchConfig = "config"
+	// BranchModels maps to models.yaml.
+	BranchModels = "models"
+	// BranchKeys maps to keybindings.yaml.
+	BranchKeys = "keys"
+	// BranchMCP maps to mcp.yaml.
+	BranchMCP = "mcp"
+	// BranchPermissions maps to permissions.yaml.
+	BranchPermissions = "permissions"
+	// BranchTrust maps to trust.yaml.
+	BranchTrust = "trust"
+	// BranchAuth maps to auth.yaml.
+	BranchAuth = "auth"
+)
+```
+
 <a name="variables"></a>
 ## Variables
+
+<a name="BranchFiles"></a>
+BranchFiles maps each menu branch to its configuration/state file name.
+
+```go
+var BranchFiles = map[string]string{
+	BranchConfig:      ConfigFileName,
+	BranchModels:      ModelsFileName,
+	BranchKeys:        "keybindings.yaml",
+	BranchMCP:         "mcp.yaml",
+	BranchPermissions: "permissions.yaml",
+	BranchTrust:       "trust.yaml",
+	BranchAuth:        "auth.yaml",
+}
+```
 
 <a name="ErrFlowCancelled"></a>
 ErrFlowCancelled reports that an interactive wizard or setup prompt was
@@ -416,7 +494,7 @@ var ErrFlowCancelled = errors.New("cancelled")
 ```
 
 <a name="ApplySetupKey"></a>
-## func [ApplySetupKey](<setup_flow.go#L451-L696>)
+## func [ApplySetupKey](<setup_flow.go#L461-L754>)
 
 ApplySetupKey validates and applies one canonical configuration key.
 
@@ -425,7 +503,7 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error
 ```
 
 <a name="AreaNames"></a>
-## func [AreaNames](<setup_flow.go#L221-L227>)
+## func [AreaNames](<setup_flow.go#L226-L232>)
 
 AreaNames returns all area names in display order.
 
@@ -434,7 +512,7 @@ func AreaNames() []string
 ```
 
 <a name="AreaOverview"></a>
-## func [AreaOverview](<setup_flow.go#L237-L245>)
+## func [AreaOverview](<setup_flow.go#L242-L250>)
 
 AreaOverview renders the area selection overview text.
 
@@ -443,7 +521,7 @@ func AreaOverview() string
 ```
 
 <a name="AreaPromptChoices"></a>
-## func [AreaPromptChoices](<setup_flow.go#L230-L234>)
+## func [AreaPromptChoices](<setup_flow.go#L235-L239>)
 
 AreaPromptChoices returns the area names plus show/reload/cancel actions.
 
@@ -452,7 +530,7 @@ func AreaPromptChoices() []string
 ```
 
 <a name="AreaSuggestionSuffix"></a>
-## func [AreaSuggestionSuffix](<setup_flow.go#L248-L278>)
+## func [AreaSuggestionSuffix](<setup_flow.go#L253-L283>)
 
 AreaSuggestionSuffix returns a "Did you mean" hint for an unknown area.
 
@@ -461,7 +539,7 @@ func AreaSuggestionSuffix(input string) string
 ```
 
 <a name="AuthPath"></a>
-## func [AuthPath](<auth.go#L27-L38>)
+## func [AuthPath](<auth.go#L28-L39>)
 
 AuthPath returns the existing auth file path in dir (YAML preferred, JSON
 accepted as the second format), or the default auth.yaml path.
@@ -470,8 +548,26 @@ accepted as the second format), or the default auth.yaml path.
 func AuthPath(dir string) string
 ```
 
+<a name="BranchFile"></a>
+## func [BranchFile](<tree.go#L43-L46>)
+
+BranchFile returns the configuration/state file name for a branch.
+
+```go
+func BranchFile(branch string) (string, bool)
+```
+
+<a name="BuildMenuTree"></a>
+## func [BuildMenuTree](<tree.go#L60-L281>)
+
+BuildMenuTree constructs the schema-addressed configuration menu tree.
+
+```go
+func BuildMenuTree() *menu.Tree
+```
+
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L299-L308>)
+## func [DefaultDir](<config.go#L307-L316>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -479,8 +575,17 @@ DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 func DefaultDir() string
 ```
 
+<a name="DefaultKeybindings"></a>
+## func [DefaultKeybindings](<keybindings.go#L469-L475>)
+
+DefaultKeybindings returns a copy of the built-in default key bindings.
+
+```go
+func DefaultKeybindings() map[string][]string
+```
+
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L322-L327>)
+## func [DefaultPath](<config.go#L330-L335>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -488,8 +593,17 @@ DefaultPath returns the default config file path in dir.
 func DefaultPath(dir string) string
 ```
 
+<a name="DefaultThemeChoices"></a>
+## func [DefaultThemeChoices](<tree.go#L49-L57>)
+
+DefaultThemeChoices returns the sorted built-in theme names.
+
+```go
+func DefaultThemeChoices() []string
+```
+
 <a name="DeleteAPIKey"></a>
-## func [DeleteAPIKey](<auth.go#L149-L159>)
+## func [DeleteAPIKey](<auth.go#L150-L160>)
 
 DeleteAPIKey removes stored credentials for provider.
 
@@ -498,7 +612,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L714-L716>)
+## func [Docs](<config.go#L727-L729>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -507,7 +621,7 @@ func Docs() yconf.DocComments
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L311-L319>)
+## func [Find](<config.go#L319-L327>)
 
 Find returns the first existing config file in dir or "".
 
@@ -516,7 +630,7 @@ func Find(dir string) string
 ```
 
 <a name="FormatRedactionTags"></a>
-## func [FormatRedactionTags](<setup_flow.go#L914-L928>)
+## func [FormatRedactionTags](<setup_flow.go#L1125-L1139>)
 
 FormatRedactionTags formats a redaction tag map in stable order.
 
@@ -525,7 +639,7 @@ func FormatRedactionTags(tags map[string]string) string
 ```
 
 <a name="HasAPIKey"></a>
-## func [HasAPIKey](<auth.go#L162-L169>)
+## func [HasAPIKey](<auth.go#L163-L170>)
 
 HasAPIKey reports whether credentials are stored for provider.
 
@@ -534,7 +648,7 @@ func HasAPIKey(dir, provider string) (bool, error)
 ```
 
 <a name="IsDefaultModelSpecial"></a>
-## func [IsDefaultModelSpecial](<models.go#L248-L251>)
+## func [IsDefaultModelSpecial](<models.go#L266-L269>)
 
 IsDefaultModelSpecial reports whether ref is last, default or auto.
 
@@ -542,8 +656,62 @@ IsDefaultModelSpecial reports whether ref is last, default or auto.
 func IsDefaultModelSpecial(ref string) bool
 ```
 
+<a name="IsKeyAction"></a>
+## func [IsKeyAction](<keybindings.go#L464-L466>)
+
+IsKeyAction reports whether action is a known configurable action id.
+
+```go
+func IsKeyAction(action string) bool
+```
+
+<a name="KeyActionDesc"></a>
+## func [KeyActionDesc](<keybindings.go#L450-L452>)
+
+KeyActionDesc returns the human description of a keybinding action.
+
+```go
+func KeyActionDesc(action string) string
+```
+
+<a name="KeyActionDescriptions"></a>
+## func [KeyActionDescriptions](<keybindings.go#L455-L461>)
+
+KeyActionDescriptions returns a copy of the action description map.
+
+```go
+func KeyActionDescriptions() map[string]string
+```
+
+<a name="KeyActions"></a>
+## func [KeyActions](<keybindings.go#L445-L447>)
+
+KeyActions returns the ordered configurable keybinding actions.
+
+```go
+func KeyActions() []string
+```
+
+<a name="KeybindingsPath"></a>
+## func [KeybindingsPath](<keybindings.go#L555-L557>)
+
+KeybindingsPath returns the effective keybindings file path.
+
+```go
+func KeybindingsPath() string
+```
+
+<a name="KeybindingsPathForDir"></a>
+## func [KeybindingsPathForDir](<keybindings.go#L183-L188>)
+
+KeybindingsPathForDir returns the effective keybindings file path in dir.
+
+```go
+func KeybindingsPathForDir(dir string) string
+```
+
 <a name="LoadAPIKey"></a>
-## func [LoadAPIKey](<auth.go#L123-L129>)
+## func [LoadAPIKey](<auth.go#L124-L130>)
 
 LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
 
@@ -552,7 +720,7 @@ func LoadAPIKey(dir, provider string) (string, error)
 ```
 
 <a name="LoadOAuthToken"></a>
-## func [LoadOAuthToken](<auth.go#L186-L196>)
+## func [LoadOAuthToken](<auth.go#L187-L197>)
 
 LoadOAuthToken returns a stored OAuth access token for name.
 
@@ -561,7 +729,7 @@ func LoadOAuthToken(dir, name string) (string, bool, error)
 ```
 
 <a name="ManagedModeError"></a>
-## func [ManagedModeError](<setup_flow.go#L803-L814>)
+## func [ManagedModeError](<setup_flow.go#L1014-L1025>)
 
 ManagedModeError reports a managed-policy cap conflict for a mode.
 
@@ -570,7 +738,7 @@ func ManagedModeError(mode string) string
 ```
 
 <a name="MatchModelPattern"></a>
-## func [MatchModelPattern](<models.go#L787-L824>)
+## func [MatchModelPattern](<models.go#L831-L868>)
 
 MatchModelPattern reports whether one --models pattern matches entry.
 Patterns accept provider/model or model globs (*, ?), exact or fuzzy
@@ -582,7 +750,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L865-L910>)
+## func [Migrate](<config.go#L895-L940>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -592,7 +760,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L517-L528>)
+## func [ModelsPath](<config.go#L525-L536>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -602,7 +770,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L531-L546>)
+## func [ModelsPathFor](<config.go#L539-L554>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -611,7 +779,7 @@ func ModelsPathFor(configPath string) string
 ```
 
 <a name="NormalizeCurrency"></a>
-## func [NormalizeCurrency](<config.go#L689-L694>)
+## func [NormalizeCurrency](<config.go#L702-L707>)
 
 NormalizeCurrency validates and upper-cases an optional ASCII currency code.
 
@@ -620,7 +788,7 @@ func NormalizeCurrency(raw string) (string, error)
 ```
 
 <a name="NormalizeDefaultModelSpecial"></a>
-## func [NormalizeDefaultModelSpecial](<models.go#L238-L245>)
+## func [NormalizeDefaultModelSpecial](<models.go#L256-L263>)
 
 NormalizeDefaultModelSpecial returns the canonical special selector value.
 
@@ -628,8 +796,19 @@ NormalizeDefaultModelSpecial returns the canonical special selector value.
 func NormalizeDefaultModelSpecial(ref string) (string, bool)
 ```
 
+<a name="NormalizeKeyName"></a>
+## func [NormalizeKeyName](<keybindings.go#L239-L293>)
+
+NormalizeKeyName canonicalizes a key combo: lowercase, aliases (esc/return)
+and modifier order (ctrl, alt, shift, super). This lets users write
+shift+ctrl+p or ctrl+shift+p interchangeably.
+
+```go
+func NormalizeKeyName(key string) string
+```
+
 <a name="NormalizeSetupValue"></a>
-## func [NormalizeSetupValue](<setup_flow.go#L439-L448>)
+## func [NormalizeSetupValue](<setup_flow.go#L449-L458>)
 
 NormalizeSetupValue validates and canonicalizes a value for a config key.
 
@@ -638,7 +817,7 @@ func NormalizeSetupValue(key, raw string, st SetupState) (string, error)
 ```
 
 <a name="ParamMatches"></a>
-## func [ParamMatches](<setup_flow.go#L312-L315>)
+## func [ParamMatches](<setup_flow.go#L317-L320>)
 
 ParamMatches reports whether raw names the parameter by name or key.
 
@@ -647,7 +826,7 @@ func ParamMatches(param SetupParamDef, raw string) bool
 ```
 
 <a name="ParamNames"></a>
-## func [ParamNames](<setup_flow.go#L328-L334>)
+## func [ParamNames](<setup_flow.go#L333-L339>)
 
 ParamNames returns the comma-separated parameter names of an area.
 
@@ -656,14 +835,14 @@ func ParamNames(area SetupAreaDef) string
 ```
 
 <a name="ParseBool"></a>
-## func [ParseBool](<setup_flow.go#L825-L834>)
+## func [ParseBool](<setup_flow.go#L1036-L1045>)
 
 ```go
 func ParseBool(key, raw string) (bool, error)
 ```
 
 <a name="ParseEnum"></a>
-## func [ParseEnum](<setup_flow.go#L858-L866>)
+## func [ParseEnum](<setup_flow.go#L1069-L1077>)
 
 ParseEnum normalizes raw to one of allowed (case-insensitive).
 
@@ -672,7 +851,7 @@ func ParseEnum(key, raw string, allowed []string) (string, error)
 ```
 
 <a name="ParseFloat"></a>
-## func [ParseFloat](<setup_flow.go#L849-L855>)
+## func [ParseFloat](<setup_flow.go#L1060-L1066>)
 
 ParseFloat parses a non-negative float.
 
@@ -681,7 +860,7 @@ func ParseFloat(key, raw string) (float64, error)
 ```
 
 <a name="ParseInt"></a>
-## func [ParseInt](<setup_flow.go#L837-L846>)
+## func [ParseInt](<setup_flow.go#L1048-L1057>)
 
 ParseInt parses a signed integer with a lower bound.
 
@@ -689,8 +868,17 @@ ParseInt parses a signed integer with a lower bound.
 func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
 ```
 
+<a name="ParseKeybindingList"></a>
+## func [ParseKeybindingList](<keybindings.go#L478-L512>)
+
+ParseKeybindingList parses and normalizes a keybinding list for an action.
+
+```go
+func ParseKeybindingList(action, raw string) ([]string, error)
+```
+
 <a name="ParseModelPatterns"></a>
-## func [ParseModelPatterns](<models.go#L772-L781>)
+## func [ParseModelPatterns](<models.go#L816-L825>)
 
 ParseModelPatterns splits a comma-separated --models pattern list and
 trims empty entries.
@@ -700,7 +888,7 @@ func ParseModelPatterns(raw string) []string
 ```
 
 <a name="ParseModelRef"></a>
-## func [ParseModelRef](<models.go#L337-L360>)
+## func [ParseModelRef](<models.go#L355-L378>)
 
 ParseModelRef parses provider/model[:thinking].
 
@@ -709,7 +897,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error)
 ```
 
 <a name="ParseRedactionTags"></a>
-## func [ParseRedactionTags](<setup_flow.go#L884-L911>)
+## func [ParseRedactionTags](<setup_flow.go#L1095-L1122>)
 
 ParseRedactionTags parses literal:TAG or key=value lists into a tag map.
 
@@ -718,7 +906,7 @@ func ParseRedactionTags(raw string) map[string]string
 ```
 
 <a name="ParseTokenCount"></a>
-## func [ParseTokenCount](<models.go#L46-L73>)
+## func [ParseTokenCount](<models.go#L53-L80>)
 
 ParseTokenCount parses a token count or human-readable size such as
 "1000000", "130K" or "1M". K/M suffixes are case-insensitive and may be
@@ -740,7 +928,7 @@ func ProbeEndpoint(baseURL string) (bool, string)
 ```
 
 <a name="RecordLastModel"></a>
-## func [RecordLastModel](<models.go#L297-L328>)
+## func [RecordLastModel](<models.go#L315-L346>)
 
 RecordLastModel persists ref as the last user-selected model in the models
 file under dir. default-model: last resolves it on later launches.
@@ -750,7 +938,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L930-L947>)
+## func [Render](<config.go#L960-L977>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -759,7 +947,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L913-L927>)
+## func [Reset](<config.go#L943-L957>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -768,7 +956,7 @@ func Reset(dir string) ([]string, error)
 ```
 
 <a name="ResolveAPIKey"></a>
-## func [ResolveAPIKey](<models.go#L635-L660>)
+## func [ResolveAPIKey](<models.go#L679-L704>)
 
 ResolveAPIKey returns the credential for a resolved model using the order:
 explicit env var (APIKeyEnv), conventional env var, auth.json entry.
@@ -779,7 +967,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L720-L731>)
+## func [Save](<config.go#L733-L744>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -789,7 +977,7 @@ func Save(path string, cfg Config, noComments bool) error
 ```
 
 <a name="SaveAPIKey"></a>
-## func [SaveAPIKey](<auth.go#L133-L146>)
+## func [SaveAPIKey](<auth.go#L134-L147>)
 
 SaveAPIKey stores a provider API key in the auth file (0600). New stores
 default to YAML; an existing JSON file keeps its format.
@@ -798,8 +986,18 @@ default to YAML; an existing JSON file keeps its format.
 func SaveAPIKey(dir, provider, key string) error
 ```
 
+<a name="SaveAuthEntry"></a>
+## func [SaveAuthEntry](<auth.go#L249-L265>)
+
+SaveAuthEntry stores a credential of type api_key or oauth without returning
+or logging the secret.
+
+```go
+func SaveAuthEntry(dir, provider, typ, secret string) error
+```
+
 <a name="SaveModels"></a>
-## func [SaveModels](<config.go#L735-L743>)
+## func [SaveModels](<config.go#L748-L756>)
 
 SaveModels writes only the models file (providers, default-model/default-ref,
 last-model) sibling to path; the settings file is not created or touched.
@@ -809,7 +1007,7 @@ func SaveModels(path string, cfg Config, noComments bool) error
 ```
 
 <a name="SaveOAuthToken"></a>
-## func [SaveOAuthToken](<auth.go#L173-L183>)
+## func [SaveOAuthToken](<auth.go#L174-L184>)
 
 SaveOAuthToken stores an MCP/provider OAuth access token (type oauth) in
 the auth store with 0600 permissions, preserving the file format.
@@ -819,7 +1017,7 @@ func SaveOAuthToken(dir, name, accessToken string) error
 ```
 
 <a name="SaveSettings"></a>
-## func [SaveSettings](<config.go#L747-L755>)
+## func [SaveSettings](<config.go#L760-L768>)
 
 SaveSettings writes only the settings file at path (config.yaml/json); the
 sibling models file is not created or touched.
@@ -829,7 +1027,7 @@ func SaveSettings(path string, cfg Config, noComments bool) error
 ```
 
 <a name="ScrollLineChoices"></a>
-## func [ScrollLineChoices](<setup_flow.go#L817-L823>)
+## func [ScrollLineChoices](<setup_flow.go#L1028-L1034>)
 
 ScrollLineChoices returns the allowed scroll-lines values as strings.
 
@@ -838,7 +1036,7 @@ func ScrollLineChoices() []string
 ```
 
 <a name="SetupChoices"></a>
-## func [SetupChoices](<setup_flow.go#L337-L362>)
+## func [SetupChoices](<setup_flow.go#L342-L367>)
 
 SetupChoices returns completion choices for one parameter.
 
@@ -847,7 +1045,7 @@ func SetupChoices(param SetupParamDef, st SetupState) []string
 ```
 
 <a name="SetupConfigValue"></a>
-## func [SetupConfigValue](<setup_flow.go#L699-L791>)
+## func [SetupConfigValue](<setup_flow.go#L757-L868>)
 
 SetupConfigValue returns a canonical string representation of a config key.
 
@@ -856,7 +1054,7 @@ func SetupConfigValue(cfg Config, key string) string
 ```
 
 <a name="SetupCurrentValue"></a>
-## func [SetupCurrentValue](<setup_flow.go#L365-L388>)
+## func [SetupCurrentValue](<setup_flow.go#L370-L393>)
 
 SetupCurrentValue returns the effective value shown as the default answer.
 
@@ -865,7 +1063,7 @@ func SetupCurrentValue(key string, st SetupState) string
 ```
 
 <a name="SetupStepEcho"></a>
-## func [SetupStepEcho](<setup_flow.go#L427-L436>)
+## func [SetupStepEcho](<setup_flow.go#L435-L446>)
 
 SetupStepEcho formats an answered area wizard line.
 
@@ -874,7 +1072,7 @@ func SetupStepEcho(step SetupStep, val string) string
 ```
 
 <a name="SetupStepPrompt"></a>
-## func [SetupStepPrompt](<setup_flow.go#L408-L424>)
+## func [SetupStepPrompt](<setup_flow.go#L413-L432>)
 
 SetupStepPrompt renders the prompt for one area wizard step.
 
@@ -883,7 +1081,7 @@ func SetupStepPrompt(step SetupStep) string
 ```
 
 <a name="SplitList"></a>
-## func [SplitList](<setup_flow.go#L869-L881>)
+## func [SplitList](<setup_flow.go#L1080-L1092>)
 
 SplitList splits a comma-separated list; none/-/empty yield nil.
 
@@ -891,8 +1089,26 @@ SplitList splits a comma-separated list; none/-/empty yield nil.
 func SplitList(raw string) []string
 ```
 
+<a name="UnsetSetupKey"></a>
+## func [UnsetSetupKey](<setup_flow.go#L871-L992>)
+
+UnsetSetupKey resets one canonical configuration key to its default value.
+
+```go
+func UnsetSetupKey(c *Config, key string) error
+```
+
+<a name="ValidateKeybindingCombo"></a>
+## func [ValidateKeybindingCombo](<keybindings.go#L515-L535>)
+
+ValidateKeybindingCombo validates a normalized key combination.
+
+```go
+func ValidateKeybindingCombo(norm string) error
+```
+
 <a name="WizardChoices"></a>
-## func [WizardChoices](<wizard_flow.go#L272-L303>)
+## func [WizardChoices](<wizard_flow.go#L301-L332>)
 
 WizardChoices returns Tab-completion candidates for one wizard step. The
 provider step returns the supplied configured provider names (deduplicated
@@ -903,7 +1119,7 @@ func WizardChoices(key string, providers ...string) []string
 ```
 
 <a name="WizardDefaults"></a>
-## func [WizardDefaults](<wizard_flow.go#L100-L154>)
+## func [WizardDefaults](<wizard_flow.go#L106-L171>)
 
 WizardDefaults builds the default wizard answers for the supplied
 configuration and current model reference so Enter keeps existing values
@@ -914,16 +1130,17 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string
 ```
 
 <a name="WizardEcho"></a>
-## func [WizardEcho](<wizard_flow.go#L306-L317>)
+## func [WizardEcho](<wizard_flow.go#L336-L353>)
 
-WizardEcho formats one answered wizard line; API keys are never echoed.
+WizardEcho formats one answered wizard line; API keys, proxy passwords and
+other secret values are never echoed.
 
 ```go
 func WizardEcho(prompt, key, val string) string
 ```
 
 <a name="WizardPrompt"></a>
-## func [WizardPrompt](<wizard_flow.go#L165-L267>)
+## func [WizardPrompt](<wizard_flow.go#L182-L296>)
 
 WizardPrompt renders the prompt for one wizard step, showing the effective
 default/current value when one exists.
@@ -932,8 +1149,44 @@ default/current value when one exists.
 func WizardPrompt(key, def string) string
 ```
 
+<a name="AuthStatusEntry"></a>
+## type [AuthStatusEntry](<auth.go#L200-L209>)
+
+AuthStatusEntry describes one stored credential without exposing its secret.
+
+```go
+type AuthStatusEntry struct {
+	// Provider is the credential entry name.
+	Provider string `json:"provider"`
+
+	// Type is the credential type (api_key or oauth).
+	Type string `json:"type"`
+
+	// Present reports whether a non-empty secret is stored.
+	Present bool `json:"present"`
+}
+```
+
+<a name="AuthStatus"></a>
+### func [AuthStatus](<auth.go#L212-L231>)
+
+AuthStatus returns sorted credential status rows without secret values.
+
+```go
+func AuthStatus(dir string) ([]AuthStatusEntry, error)
+```
+
+<a name="GetAuthStatus"></a>
+### func [GetAuthStatus](<auth.go#L234-L245>)
+
+GetAuthStatus returns the credential status row for provider, if present.
+
+```go
+func GetAuthStatus(dir, provider string) (AuthStatusEntry, bool, error)
+```
+
 <a name="CompactionConfig"></a>
-## type [CompactionConfig](<config.go#L118-L130>)
+## type [CompactionConfig](<config.go#L126-L138>)
 
 CompactionConfig controls context compaction thresholds.
 
@@ -954,7 +1207,7 @@ type CompactionConfig struct {
 ```
 
 <a name="Config"></a>
-## type [Config](<config.go#L20-L109>)
+## type [Config](<config.go#L21-L117>)
 
 Config is the effective user configuration for we.
 
@@ -970,6 +1223,13 @@ type Config struct {
 
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+
+	// HTTPProxy is the optional global HTTP/SOCKS5 proxy for LLM requests in
+	// the format http://[user:password@]host[:port] (default port 3128) or
+	// socks5://[user:password@]host[:port] (default port 1080); anonymous
+	// proxies omit user:password@. Provider/model proxies take precedence;
+	// empty inherits environment HTTP_PROXY/HTTPS_PROXY/NO_PROXY behavior.
+	HTTPProxy string `yaml:"http-proxy,omitempty" json:"http-proxy,omitempty"`
 
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
@@ -1052,7 +1312,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L250-L296>)
+### func [Default](<config.go#L258-L304>)
 
 Default returns zero-config defaults.
 
@@ -1061,7 +1321,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L331-L333>)
+### func [Load](<config.go#L339-L341>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -1071,7 +1331,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L337-L339>)
+### func [LoadFile](<config.go#L345-L347>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -1081,7 +1341,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L346-L348>)
+### func [LoadWorkspace](<config.go#L354-L356>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -1094,7 +1354,7 @@ func LoadWorkspace(path, workspace string, trusted bool) (Config, error)
 ```
 
 <a name="Config.AddModel"></a>
-### func (*Config) [AddModel](<service.go#L210-L237>)
+### func (*Config) [AddModel](<service.go#L211-L238>)
 
 AddModel adds a model entry to an existing provider.
 
@@ -1103,7 +1363,7 @@ func (c *Config) AddModel(provider, id string, m Model) error
 ```
 
 <a name="Config.AddProvider"></a>
-### func (*Config) [AddProvider](<service.go#L138-L151>)
+### func (*Config) [AddProvider](<service.go#L139-L152>)
 
 AddProvider adds a new provider to the configuration.
 
@@ -1112,7 +1372,7 @@ func (c *Config) AddProvider(name string, p Provider) error
 ```
 
 <a name="Config.DefaultModelRef"></a>
-### func (Config) [DefaultModelRef](<models.go#L287-L293>)
+### func (Config) [DefaultModelRef](<models.go#L305-L311>)
 
 DefaultModelRef resolves default-model (including last/default/auto) into a
 concrete provider/model[:thinking] reference.
@@ -1122,7 +1382,7 @@ func (c Config) DefaultModelRef() (string, error)
 ```
 
 <a name="Config.ListModels"></a>
-### func (Config) [ListModels](<models.go#L685-L751>)
+### func (Config) [ListModels](<models.go#L729-L795>)
 
 ListModels returns sorted configured models.
 
@@ -1131,7 +1391,7 @@ func (c Config) ListModels() []ModelEntry
 ```
 
 <a name="Config.ListProviders"></a>
-### func (Config) [ListProviders](<service.go#L399-L436>)
+### func (Config) [ListProviders](<service.go#L400-L437>)
 
 ListProviders returns sorted provider rows.
 
@@ -1140,7 +1400,7 @@ func (c Config) ListProviders() []ProviderInfo
 ```
 
 <a name="Config.MutateModel"></a>
-### func (*Config) [MutateModel](<service.go#L311-L333>)
+### func (*Config) [MutateModel](<service.go#L312-L334>)
 
 MutateModel resolves ref, applies fn to the explicit provider/model entry,
 and stores the updated model back into the configuration.
@@ -1150,7 +1410,7 @@ func (c *Config) MutateModel(ref string, fn func(*Model) error) error
 ```
 
 <a name="Config.Normalize"></a>
-### func (*Config) [Normalize](<models.go#L363-L390>)
+### func (*Config) [Normalize](<models.go#L381-L411>)
 
 Normalize fills compatibility fields and canonical API aliases in place.
 
@@ -1159,7 +1419,7 @@ func (c *Config) Normalize()
 ```
 
 <a name="Config.PatchModelEnergy"></a>
-### func (*Config) [PatchModelEnergy](<service.go#L278-L307>)
+### func (*Config) [PatchModelEnergy](<service.go#L279-L308>)
 
 PatchModelEnergy applies patch to an explicit configured model.
 
@@ -1168,7 +1428,7 @@ func (c *Config) PatchModelEnergy(ref string, patch EnergyPatch) error
 ```
 
 <a name="Config.ProviderNames"></a>
-### func (Config) [ProviderNames](<service.go#L439-L449>)
+### func (Config) [ProviderNames](<service.go#L440-L450>)
 
 ProviderNames returns the sorted names of configured providers.
 
@@ -1177,7 +1437,7 @@ func (c Config) ProviderNames() []string
 ```
 
 <a name="Config.ProvidersMap"></a>
-### func (*Config) [ProvidersMap](<service.go#L119-L124>)
+### func (*Config) [ProvidersMap](<service.go#L120-L125>)
 
 ProvidersMap returns the provider map, allocating it when nil.
 
@@ -1186,7 +1446,7 @@ func (c *Config) ProvidersMap() map[string]Provider
 ```
 
 <a name="Config.RemoveModel"></a>
-### func (*Config) [RemoveModel](<service.go#L336-L353>)
+### func (*Config) [RemoveModel](<service.go#L337-L354>)
 
 RemoveModel removes a model entry that is not referenced as default.
 
@@ -1195,7 +1455,7 @@ func (c *Config) RemoveModel(provider, id string) error
 ```
 
 <a name="Config.RemoveProvider"></a>
-### func (*Config) [RemoveProvider](<service.go#L170-L182>)
+### func (*Config) [RemoveProvider](<service.go#L171-L183>)
 
 RemoveProvider removes a provider that is not referenced as default.
 
@@ -1204,7 +1464,7 @@ func (c *Config) RemoveProvider(name string) error
 ```
 
 <a name="Config.Resolve"></a>
-### func (Config) [Resolve](<models.go#L484-L507>)
+### func (Config) [Resolve](<models.go#L515-L538>)
 
 Resolve resolves a model reference (empty uses default-model) into a full
 provider/model/API selection.
@@ -1214,7 +1474,7 @@ func (c Config) Resolve(ref string) (Resolved, error)
 ```
 
 <a name="Config.SetDefaultModel"></a>
-### func (*Config) [SetDefaultModel](<service.go#L358-L386>)
+### func (*Config) [SetDefaultModel](<service.go#L359-L387>)
 
 SetDefaultModel sets default-model (provider/model[:thinking], last,
 default or auto) and preserves the explicit default reference in
@@ -1225,7 +1485,7 @@ func (c *Config) SetDefaultModel(ref string) error
 ```
 
 <a name="Config.UpdateModel"></a>
-### func (*Config) [UpdateModel](<service.go#L240-L261>)
+### func (*Config) [UpdateModel](<service.go#L241-L262>)
 
 UpdateModel replaces an existing model entry.
 
@@ -1234,7 +1494,7 @@ func (c *Config) UpdateModel(provider, id string, m Model) error
 ```
 
 <a name="Config.UpdateProvider"></a>
-### func (*Config) [UpdateProvider](<service.go#L154-L167>)
+### func (*Config) [UpdateProvider](<service.go#L155-L168>)
 
 UpdateProvider replaces fields of an existing provider.
 
@@ -1243,7 +1503,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L578-L681>)
+### func (Config) [Validate](<config.go#L586-L694>)
 
 Validate checks configuration values.
 
@@ -1252,7 +1512,7 @@ func (c Config) Validate() error
 ```
 
 <a name="EnergyPatch"></a>
-## type [EnergyPatch](<service.go#L264-L275>)
+## type [EnergyPatch](<service.go#L265-L276>)
 
 EnergyPatch describes optional changes to a model's local energy fields.
 
@@ -1271,8 +1531,67 @@ type EnergyPatch struct {
 }
 ```
 
+<a name="Keybindings"></a>
+## type [Keybindings](<keybindings.go#L167-L170>)
+
+Keybindings maps action ids to key combinations.
+
+```go
+type Keybindings struct {
+	Bindings map[string][]string
+	Path     string
+}
+```
+
+<a name="LoadKeybindings"></a>
+### func [LoadKeybindings](<keybindings.go#L192-L234>)
+
+LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
+second format) merged over defaults.
+
+```go
+func LoadKeybindings(path string) *Keybindings
+```
+
+<a name="Keybindings.Action"></a>
+### func (*Keybindings) [Action](<keybindings.go#L390-L405>)
+
+Action returns the action bound to a normalized key name, or "".
+
+```go
+func (kb *Keybindings) Action(key string) string
+```
+
+<a name="Keybindings.KeysText"></a>
+### func (*Keybindings) [KeysText](<keybindings.go#L423-L429>)
+
+KeysText returns the display form of an action's keys.
+
+```go
+func (kb *Keybindings) KeysText(action string) string
+```
+
+<a name="Keybindings.Save"></a>
+### func (*Keybindings) [Save](<keybindings.go#L336-L387>)
+
+Save writes bindings to the configured path (YAML by default; JSON if path
+ends with .json), creating parent directories with 0700/0600 permissions.
+
+```go
+func (kb *Keybindings) Save() error
+```
+
+<a name="Keybindings.Set"></a>
+### func (*Keybindings) [Set](<keybindings.go#L408-L420>)
+
+Set replaces the key list for an action and saves the file.
+
+```go
+func (kb *Keybindings) Set(action string, keys []string) error
+```
+
 <a name="LimitsConfig"></a>
-## type [LimitsConfig](<config.go#L134-L173>)
+## type [LimitsConfig](<config.go#L142-L181>)
 
 LimitsConfig controls configurable resource limits for tools, providers,
 extensions and sessions (0 for session caps means unlimited).
@@ -1336,8 +1655,120 @@ type Loader interface {
 }
 ```
 
+<a name="MenuSource"></a>
+## type [MenuSource](<source.go#L19-L29>)
+
+MenuSource implements menu.Source, menu.Selector and menu.Actioner for the
+schema-addressed we configuration tree.
+
+```go
+type MenuSource struct {
+	// Themes lists the available TUI themes for config:theme choices. When
+	// empty, the sorted built-in theme names are used.
+	Themes []string
+
+	// Workspace overrides the workspace used by permissions and trust
+	// operations when non-empty (default: current working directory).
+	Workspace string
+
+	svc *Service
+}
+```
+
+<a name="NewMenuSource"></a>
+### func [NewMenuSource](<source.go#L32-L37>)
+
+NewMenuSource returns a Source bound to svc (default service when nil).
+
+```go
+func NewMenuSource(svc *Service) *MenuSource
+```
+
+<a name="MenuSource.Choices"></a>
+### func (*MenuSource) [Choices](<source.go#L195-L218>)
+
+Choices returns candidate values for an option or selection path.
+
+```go
+func (s *MenuSource) Choices(path string) ([]menu.Choice, error)
+```
+
+<a name="MenuSource.Get"></a>
+### func (*MenuSource) [Get](<source.go#L117-L140>)
+
+Get returns the effective display value for a menu option path. Sensitive
+leaves never return secret values.
+
+```go
+func (s *MenuSource) Get(path string) (string, error)
+```
+
+<a name="MenuSource.RunAction"></a>
+### func (*MenuSource) [RunAction](<source.go#L231-L233>)
+
+RunAction implements menu.Actioner for no-argument branch operations.
+
+```go
+func (s *MenuSource) RunAction(path string) (string, error)
+```
+
+<a name="MenuSource.RunActionArgs"></a>
+### func (*MenuSource) [RunActionArgs](<source.go#L236-L259>)
+
+RunActionArgs executes a branch operation with optional arguments.
+
+```go
+func (s *MenuSource) RunActionArgs(path string, args []string) (string, error)
+```
+
+<a name="MenuSource.Select"></a>
+### func (*MenuSource) [Select](<source.go#L222-L228>)
+
+Select is the menu.Selector port. Configuration leaves are edited through
+Set; selection is reserved for non-configuration action menus such as /model.
+
+```go
+func (s *MenuSource) Select(path, value string) (string, error)
+```
+
+<a name="MenuSource.Service"></a>
+### func (*MenuSource) [Service](<source.go#L46-L51>)
+
+Service returns the underlying configuration service.
+
+```go
+func (s *MenuSource) Service() *Service
+```
+
+<a name="MenuSource.Set"></a>
+### func (*MenuSource) [Set](<source.go#L143-L166>)
+
+Set validates and applies value to a menu path through the domain service.
+
+```go
+func (s *MenuSource) Set(path, value string) error
+```
+
+<a name="MenuSource.SetThemes"></a>
+### func (*MenuSource) [SetThemes](<source.go#L54-L63>)
+
+SetThemes overrides the theme choices returned by the source.
+
+```go
+func (s *MenuSource) SetThemes(themes []string)
+```
+
+<a name="MenuSource.Unset"></a>
+### func (*MenuSource) [Unset](<source.go#L169-L192>)
+
+Unset resets an option to its default value or clears it.
+
+```go
+func (s *MenuSource) Unset(path string) error
+```
+
 <a name="Model"></a>
-## type [Model](<models.go#L76-L140>)
+## type [Model](<models.go#L83-L153>)
 
 Model describes one model entry within a provider.
 
@@ -1357,6 +1788,12 @@ type Model struct {
 
 	// APIKeyEnv overrides the provider credential env variable name.
 	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Proxy is the optional model-level HTTP/SOCKS5 proxy URL
+	// (http://[user:password@]host[:port] default port 3128 or
+	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
+	// credentials). Empty inherits the provider proxy, then the global http-proxy.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
 	// Headers are extra HTTP headers merged over provider headers.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
@@ -1410,7 +1847,7 @@ type Model struct {
 ```
 
 <a name="ModelEntry"></a>
-## type [ModelEntry](<models.go#L197-L223>)
+## type [ModelEntry](<models.go#L215-L241>)
 
 ModelEntry is one row for model listing and selection UIs.
 
@@ -1445,7 +1882,7 @@ type ModelEntry struct {
 ```
 
 <a name="FilterModels"></a>
-### func [FilterModels](<models.go#L755-L768>)
+### func [FilterModels](<models.go#L799-L812>)
 
 FilterModels returns entries whose ref/provider/model/name contains query
 (case-insensitive). An empty query returns all entries.
@@ -1455,7 +1892,7 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry
 ```
 
 <a name="FilterModelsByPatterns"></a>
-### func [FilterModelsByPatterns](<models.go#L828-L842>)
+### func [FilterModelsByPatterns](<models.go#L872-L886>)
 
 FilterModelsByPatterns keeps entries matching any --models pattern. An
 empty pattern list returns all entries.
@@ -1465,7 +1902,7 @@ func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntr
 ```
 
 <a name="ModelsFile"></a>
-## type [ModelsFile](<models.go#L143-L157>)
+## type [ModelsFile](<models.go#L156-L170>)
 
 ModelsFile is the persistent models.yaml models/provider configuration.
 
@@ -1488,7 +1925,7 @@ type ModelsFile struct {
 ```
 
 <a name="Provider"></a>
-## type [Provider](<models.go#L22-L41>)
+## type [Provider](<models.go#L23-L48>)
 
 Provider describes one configured LLM provider endpoint and its models.
 
@@ -1507,6 +1944,12 @@ type Provider struct {
 	// APIKeyEnv names an environment variable holding the credential.
 	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
 
+	// Proxy is the optional provider-level HTTP/SOCKS5 proxy URL
+	// (http://[user:password@]host[:port] default port 3128 or
+	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
+	// credentials). Empty inherits the global http-proxy.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+
 	// Headers are extra HTTP headers sent to the provider.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 
@@ -1516,7 +1959,7 @@ type Provider struct {
 ```
 
 <a name="ProviderInfo"></a>
-## type [ProviderInfo](<service.go#L389-L396>)
+## type [ProviderInfo](<service.go#L390-L397>)
 
 ProviderInfo is a provider listing row.
 
@@ -1532,7 +1975,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L176-L194>)
+## type [RedactionConfig](<config.go#L184-L202>)
 
 RedactionConfig controls sensitive-data masking sent to LLM providers.
 
@@ -1559,7 +2002,7 @@ type RedactionConfig struct {
 ```
 
 <a name="RedactionConfig.EffectiveRedactionMarkers"></a>
-### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L212-L233>)
+### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L220-L241>)
 
 EffectiveRedactionMarkers returns effective inline marker settings.
 
@@ -1568,7 +2011,7 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 ```
 
 <a name="RedactionMarkersConfig"></a>
-## type [RedactionMarkersConfig](<config.go#L197-L209>)
+## type [RedactionMarkersConfig](<config.go#L205-L217>)
 
 RedactionMarkersConfig configures explicit inline masking markers.
 
@@ -1589,7 +2032,7 @@ type RedactionMarkersConfig struct {
 ```
 
 <a name="Resolved"></a>
-## type [Resolved](<models.go#L160-L194>)
+## type [Resolved](<models.go#L173-L212>)
 
 Resolved is a fully resolved model selection.
 
@@ -1622,6 +2065,11 @@ type Resolved struct {
 	// Headers are the merged provider/model HTTP headers.
 	Headers map[string]string
 
+	// Proxy is the effective HTTP/SOCKS5 proxy URL selected with priority
+	// model > provider > global http-proxy; empty means use environment proxy
+	// behavior.
+	Proxy string
+
 	// ContextWindow and MaxTokens are effective model limits (0 = unset).
 	ContextWindow int
 	MaxTokens     int
@@ -1632,7 +2080,7 @@ type Resolved struct {
 ```
 
 <a name="Service"></a>
-## type [Service](<service.go#L17-L26>)
+## type [Service](<service.go#L18-L27>)
 
 Service is the single configuration mutation service shared by the CLI
 applets and future TUI wizards.
@@ -1651,7 +2099,7 @@ type Service struct {
 ```
 
 <a name="NewService"></a>
-### func [NewService](<service.go#L29-L34>)
+### func [NewService](<service.go#L30-L35>)
 
 NewService returns a Service bound to dir.
 
@@ -1660,7 +2108,7 @@ func NewService(dir string) *Service
 ```
 
 <a name="Service.FilePath"></a>
-### func (*Service) [FilePath](<service.go#L37-L42>)
+### func (*Service) [FilePath](<service.go#L38-L43>)
 
 FilePath returns the configuration file path used by the service.
 
@@ -1669,7 +2117,7 @@ func (s *Service) FilePath() string
 ```
 
 <a name="Service.Load"></a>
-### func (*Service) [Load](<service.go#L45-L51>)
+### func (*Service) [Load](<service.go#L46-L52>)
 
 Load reads the configuration file without environment overrides.
 
@@ -1678,7 +2126,7 @@ func (s *Service) Load() (Config, error)
 ```
 
 <a name="Service.Update"></a>
-### func (*Service) [Update](<service.go#L76-L116>)
+### func (*Service) [Update](<service.go#L77-L117>)
 
 Update loads the config, applies fn, validates and saves only the changed
 file scope atomically while preserving YAML comments/order/unknown keys:
@@ -1690,7 +2138,7 @@ func (s *Service) Update(fn func(*Config) error) (Config, error)
 ```
 
 <a name="Service.Wizard"></a>
-### func (*Service) [Wizard](<service.go#L486-L624>)
+### func (*Service) [Wizard](<service.go#L499-L659>)
 
 Wizard creates or updates a provider and a model, optionally stores the
 credential in auth.yaml/auth.json (never in the config) and selects default-model.
@@ -1700,7 +2148,7 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error)
 ```
 
 <a name="SetupAreaDef"></a>
-## type [SetupAreaDef](<setup_flow.go#L29-L35>)
+## type [SetupAreaDef](<setup_flow.go#L30-L36>)
 
 SetupAreaDef groups configurable parameters under a /config area.
 
@@ -1715,7 +2163,7 @@ type SetupAreaDef struct {
 ```
 
 <a name="AreaDefs"></a>
-### func [AreaDefs](<setup_flow.go#L190-L202>)
+### func [AreaDefs](<setup_flow.go#L195-L207>)
 
 AreaDefs returns a copy of the configured settings areas.
 
@@ -1724,7 +2172,7 @@ func AreaDefs() []SetupAreaDef
 ```
 
 <a name="LookupArea"></a>
-### func [LookupArea](<setup_flow.go#L205-L218>)
+### func [LookupArea](<setup_flow.go#L210-L223>)
 
 LookupArea resolves an area name or alias.
 
@@ -1767,7 +2215,7 @@ func MissingSetup(cfg Config, agentDir string) *SetupIssue
 ```
 
 <a name="SetupParamDef"></a>
-## type [SetupParamDef](<setup_flow.go#L20-L26>)
+## type [SetupParamDef](<setup_flow.go#L21-L27>)
 
 SetupParamDef describes one configurable parameter of a /config area.
 
@@ -1782,7 +2230,7 @@ type SetupParamDef struct {
 ```
 
 <a name="LookupParam"></a>
-### func [LookupParam](<setup_flow.go#L318-L325>)
+### func [LookupParam](<setup_flow.go#L323-L330>)
 
 LookupParam resolves a parameter in an area by name or key.
 
@@ -1791,7 +2239,7 @@ func LookupParam(area SetupAreaDef, raw string) (SetupParamDef, bool)
 ```
 
 <a name="SetupState"></a>
-## type [SetupState](<setup_flow.go#L49-L56>)
+## type [SetupState](<setup_flow.go#L50-L57>)
 
 SetupState carries the effective values used for defaults and validation.
 
@@ -1807,7 +2255,7 @@ type SetupState struct {
 ```
 
 <a name="SetupStep"></a>
-## type [SetupStep](<setup_flow.go#L38-L46>)
+## type [SetupStep](<setup_flow.go#L39-L47>)
 
 SetupStep is one prompt of an interactive area wizard.
 
@@ -1824,7 +2272,7 @@ type SetupStep struct {
 ```
 
 <a name="PrepareSetupArea"></a>
-### func [PrepareSetupArea](<setup_flow.go#L391-L405>)
+### func [PrepareSetupArea](<setup_flow.go#L396-L410>)
 
 PrepareSetupArea builds the wizard steps for one area from the state.
 
@@ -1833,7 +2281,7 @@ func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L236-L239>)
+## type [Store](<config.go#L244-L247>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -1845,7 +2293,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L242-L247>)
+### func [NewStore](<config.go#L250-L255>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -1854,7 +2302,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L564-L575>)
+### func (*Store) [Load](<config.go#L572-L583>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -1863,7 +2311,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L855-L861>)
+### func (*Store) [Save](<config.go#L885-L891>)
 
 SaveStore saves cfg into the store directory.
 
@@ -1872,7 +2320,7 @@ func (s *Store) Save(path string, noComments bool) error
 ```
 
 <a name="UIConfig"></a>
-## type [UIConfig](<config.go#L112-L115>)
+## type [UIConfig](<config.go#L120-L123>)
 
 UIConfig groups interface settings.
 
@@ -1884,19 +2332,31 @@ type UIConfig struct {
 ```
 
 <a name="WizardOptions"></a>
-## type [WizardOptions](<service.go#L452-L482>)
+## type [WizardOptions](<service.go#L453-L495>)
 
 WizardOptions describes a CLI/TUI wizard update for one provider/model.
 
 ```go
 type WizardOptions struct {
-	Provider        string
-	API             string
-	BaseURL         string
-	AuthRef         string
-	APIKeyEnv       string
-	Headers         map[string]string
-	Model           string
+	Provider  string
+	API       string
+	BaseURL   string
+	AuthRef   string
+	APIKeyEnv string
+	Headers   map[string]string
+
+	// ProviderProxy sets providers.<name>.proxy when ProviderProxySet is true;
+	// an empty value clears the provider proxy.
+	ProviderProxy    string
+	ProviderProxySet bool
+
+	Model string
+
+	// Proxy sets providers.<name>.models.<id>.proxy when ProxySet is true;
+	// an empty value clears the model proxy.
+	Proxy    string
+	ProxySet bool
+
 	Name            string
 	ModelAPI        string
 	ContextWindow   int
@@ -1923,7 +2383,7 @@ type WizardOptions struct {
 ```
 
 <a name="WizardState"></a>
-## type [WizardState](<wizard_flow.go#L335-L350>)
+## type [WizardState](<wizard_flow.go#L371-L386>)
 
 WizardState holds the shared step state for the interactive wizard used by
 both the TUI and the CLI.
@@ -1948,7 +2408,7 @@ type WizardState struct {
 ```
 
 <a name="NewWizardState"></a>
-### func [NewWizardState](<wizard_flow.go#L353-L362>)
+### func [NewWizardState](<wizard_flow.go#L389-L398>)
 
 NewWizardState creates a wizard state pre-filled from defaults.
 
@@ -1957,7 +2417,7 @@ func NewWizardState(defaults map[string]string) *WizardState
 ```
 
 <a name="NewWizardStateForConfig"></a>
-### func [NewWizardStateForConfig](<wizard_flow.go#L366-L370>)
+### func [NewWizardStateForConfig](<wizard_flow.go#L402-L406>)
 
 NewWizardStateForConfig creates a wizard state pre-filled from cfg and the
 current model reference, including configured provider completion choices.
@@ -1967,7 +2427,7 @@ func NewWizardStateForConfig(cfg Config, modelRef string) *WizardState
 ```
 
 <a name="WizardState.Choices"></a>
-### func (*WizardState) [Choices](<wizard_flow.go#L381-L387>)
+### func (*WizardState) [Choices](<wizard_flow.go#L417-L423>)
 
 Choices returns completion candidates for the active step.
 
@@ -1976,7 +2436,7 @@ func (st *WizardState) Choices() []string
 ```
 
 <a name="WizardState.Current"></a>
-### func (*WizardState) [Current](<wizard_flow.go#L373-L378>)
+### func (*WizardState) [Current](<wizard_flow.go#L409-L414>)
 
 Current returns the active step.
 
@@ -1985,7 +2445,7 @@ func (st *WizardState) Current() (WizardStep, bool)
 ```
 
 <a name="WizardState.Options"></a>
-### func (*WizardState) [Options](<wizard_flow.go#L499-L559>)
+### func (*WizardState) [Options](<wizard_flow.go#L545-L615>)
 
 Options builds the service options from collected answers.
 
@@ -1994,7 +2454,7 @@ func (st *WizardState) Options() WizardOptions
 ```
 
 <a name="WizardState.Submit"></a>
-### func (*WizardState) [Submit](<wizard_flow.go#L392-L455>)
+### func (*WizardState) [Submit](<wizard_flow.go#L428-L501>)
 
 Submit applies one line answer, inserts conditional pricing steps when
 needed and reports the TUI-style echo. Empty answers keep the step default.
@@ -2005,7 +2465,7 @@ func (st *WizardState) Submit(line string) (echo string, done bool, err error)
 ```
 
 <a name="WizardStep"></a>
-## type [WizardStep](<wizard_flow.go#L18-L30>)
+## type [WizardStep](<wizard_flow.go#L20-L32>)
 
 WizardStep is one prompt of the shared provider/model wizard engine.
 
@@ -2026,7 +2486,7 @@ type WizardStep struct {
 ```
 
 <a name="BaseWizardSteps"></a>
-### func [BaseWizardSteps](<wizard_flow.go#L34-L49>)
+### func [BaseWizardSteps](<wizard_flow.go#L36-L53>)
 
 BaseWizardSteps returns the base provider/model wizard steps shared by the
 TUI and the interactive CLI.
@@ -2036,7 +2496,7 @@ func BaseWizardSteps() []WizardStep
 ```
 
 <a name="CloudPricingSteps"></a>
-### func [CloudPricingSteps](<wizard_flow.go#L52-L60>)
+### func [CloudPricingSteps](<wizard_flow.go#L56-L64>)
 
 CloudPricingSteps returns the optional cloud pricing wizard steps.
 
@@ -2045,7 +2505,7 @@ func CloudPricingSteps() []WizardStep
 ```
 
 <a name="LocalEnergySteps"></a>
-### func [LocalEnergySteps](<wizard_flow.go#L63-L70>)
+### func [LocalEnergySteps](<wizard_flow.go#L67-L74>)
 
 LocalEnergySteps returns the optional local energy wizard steps.
 
@@ -2054,7 +2514,7 @@ func LocalEnergySteps() []WizardStep
 ```
 
 <a name="PrepareWizardSteps"></a>
-### func [PrepareWizardSteps](<wizard_flow.go#L321-L331>)
+### func [PrepareWizardSteps](<wizard_flow.go#L357-L367>)
 
 PrepareWizardSteps copies base steps with defaults and prompts filled from
 the current configuration.

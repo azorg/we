@@ -16,6 +16,7 @@ import (
 	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/pkg/proxy"
 )
 
 // Provider describes one configured LLM provider endpoint and its models.
@@ -32,6 +33,12 @@ type Provider struct {
 
 	// APIKeyEnv names an environment variable holding the credential.
 	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Proxy is the optional provider-level HTTP/SOCKS5 proxy URL
+	// (http://[user:password@]host[:port] default port 3128 or
+	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
+	// credentials). Empty inherits the global http-proxy.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
 	// Headers are extra HTTP headers sent to the provider.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
@@ -88,6 +95,12 @@ type Model struct {
 
 	// APIKeyEnv overrides the provider credential env variable name.
 	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Proxy is the optional model-level HTTP/SOCKS5 proxy URL
+	// (http://[user:password@]host[:port] default port 3128 or
+	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
+	// credentials). Empty inherits the provider proxy, then the global http-proxy.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
 	// Headers are extra HTTP headers merged over provider headers.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
@@ -184,6 +197,11 @@ type Resolved struct {
 
 	// Headers are the merged provider/model HTTP headers.
 	Headers map[string]string
+
+	// Proxy is the effective HTTP/SOCKS5 proxy URL selected with priority
+	// model > provider > global http-proxy; empty means use environment proxy
+	// behavior.
+	Proxy string
 
 	// ContextWindow and MaxTokens are effective model limits (0 = unset).
 	ContextWindow int
@@ -361,6 +379,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error) {
 
 // Normalize fills compatibility fields and canonical API aliases in place.
 func (c *Config) Normalize() {
+	c.HTTPProxy = strings.TrimSpace(c.HTTPProxy)
 	if strings.TrimSpace(c.PermissionMode) != "" {
 		if m, err := perm.ParseMode(c.PermissionMode); err == nil {
 			c.PermissionMode = string(m)
@@ -376,10 +395,12 @@ func (c *Config) Normalize() {
 		}
 	}
 	for name, p := range c.Providers {
+		p.Proxy = strings.TrimSpace(p.Proxy)
 		if api, ok := llm.NormalizeAPI(p.API); ok {
 			p.API = api
 		}
 		for id, m := range p.Models {
+			m.Proxy = strings.TrimSpace(m.Proxy)
 			if api, ok := llm.NormalizeAPI(m.API); ok {
 				m.API = api
 			}
@@ -437,9 +458,19 @@ func validateProvider(name string, p Provider) error {
 	if err := validateBaseURL(name, p.BaseURL); err != nil {
 		return err
 	}
+	if raw := strings.TrimSpace(p.Proxy); raw != "" {
+		if _, err := proxy.Parse(raw); err != nil {
+			return fmt.Errorf("config: provider %q: invalid proxy: %w", name, err)
+		}
+	}
 	for id, m := range p.Models {
 		if strings.TrimSpace(id) == "" {
 			return fmt.Errorf("config: provider %q: model id is required", name)
+		}
+		if raw := strings.TrimSpace(m.Proxy); raw != "" {
+			if _, err := proxy.Parse(raw); err != nil {
+				return fmt.Errorf("config: provider %q model %q: invalid proxy: %w", name, id, err)
+			}
 		}
 		if strings.TrimSpace(m.API) != "" {
 			if _, ok := llm.NormalizeAPI(m.API); !ok {
@@ -542,7 +573,7 @@ func (c Config) resolveRef(ref string) (Resolved, error) {
 		}
 	}
 	if strings.TrimSpace(ref) == "" {
-		return Resolved{}, fmt.Errorf("config: no model configured (set default-model, pass --model, or run we config wizard)")
+		return Resolved{}, fmt.Errorf("config: no model configured (set models:default-model, pass --model, or run we config models)")
 	}
 	return c.resolveConcreteRef(ref)
 }
@@ -614,6 +645,18 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 	for k, v := range model.Headers {
 		headers[k] = v
 	}
+	effectiveProxy := strings.TrimSpace(c.HTTPProxy)
+	if v := strings.TrimSpace(prov.Proxy); v != "" {
+		effectiveProxy = v
+	}
+	if v := strings.TrimSpace(model.Proxy); v != "" {
+		effectiveProxy = v
+	}
+	if effectiveProxy != "" {
+		if _, perr := proxy.Parse(effectiveProxy); perr != nil {
+			return Resolved{}, fmt.Errorf("config: provider %q model %q: invalid proxy: %w", providerName, modelID, perr)
+		}
+	}
 	return Resolved{
 		Provider:      providerName,
 		Model:         modelID,
@@ -623,6 +666,7 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 		AuthRef:       authRef,
 		APIKeyEnv:     apiKeyEnv,
 		Headers:       headers,
+		Proxy:         effectiveProxy,
 		ContextWindow: model.ContextWindow,
 		MaxTokens:     model.MaxTokens,
 		ModelConfig:   model,

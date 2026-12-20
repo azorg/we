@@ -38,8 +38,10 @@
 | ADR-0019 | `0019-stateful-agent-core-loop.md` | stateful turn-based агент в ядре: финализация, хуки, очереди, компакция | ПРИНЯТО (этапы 1–3 выполнены) | `D-90`, `D-93` |
 | ADR-0020 | `0020-shared-interactive-config-cli.md` | общий движок интерактивного управления конфигурацией для CLI и TUI | ПРИНЯТО | `D-94` |
 | ADR-0021 | `0021-remove-legacy-single-provider.md` | удаление legacy single-provider полей `provider`/`model`/`base-url` | ПРИНЯТО | `D-96` |
-| ADR-0022 | `0022-schema-addressed-config-command.md` | единое дерево `config` для CLI и TUI, путь по схеме файлов, `pkg/menu` | ПРИНЯТО (реализация по плану 0067) | `D-99` |
+| ADR-0022 | `0022-schema-addressed-config-command.md` | единое дерево `config` для CLI и TUI, путь по схеме файлов, `pkg/menu` | ПРИНЯТО (этапы 4.2–4.6 реализованы; 4.7 — паритет/документация/гейты — в работе) | `D-99` |
 | ADR-0023 | `0023-config-lock-directory.md` | файлы блокировки конфигурации в отдельном каталоге `lock/` | ПРИНЯТО | `D-100` |
+| ADR-0024 | `0024-http-socks5-proxy.md` | HTTP/SOCKS5 прокси глобально/провайдер/модель | ПРИНЯТО | `D-101` |
+| ADR-0025 | `0025-builtin-web-search.md` | встроенный веб-поиск/чтение страниц в базовом Go-коде, выкл. по умолчанию, `/web on|off` | ПРИНЯТО | `D-102` |
 
 ## Правила
 

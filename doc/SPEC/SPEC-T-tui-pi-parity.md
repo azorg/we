@@ -23,11 +23,19 @@
 - бренд/имя (`we`, версия), пути (`~/.we/`, `.we/`), тексты справки/онбординга;
 - отсутствие/отложенность pi-специфичных внешних сервисов (`/share`,
   `/bug` — `OPEN-06`), `/llama` — адаптация/`OPEN-06`;
-- we-мастер провайдеров (`/wizard`), `/theme` (в pi тема выбирается
-  в `/settings`), `/perm`, `/mode`, `/full-access`, `/redaction`,
-  `/energy` (энергопараметры/калибровка локальных моделей),
-  `/search`, `/help`, `/trust`, `/mcp` и иные we-дополнения — не
-  заменяют pi-потоки;
+- we-дополнения: единое дерево `/config` (ветки по файлам: `config` —
+  тема/язык/redaction/TUI-режимы/лимиты, `models` — провайдеры/модели/
+  credential/default/энергия/калибровка, `keys` — привязки, `mcp`,
+  `permissions` — правила/директивы/режим, `trust`, `auth` — вход/выход
+  провайдера; путь `<ветка>:<путь>`, полный `TAB`/`Enter`/`Esc`),
+  `/web` (встроенные веб-инструменты, выкл. по умолчанию), `/search`,
+  `/help` и иные we-дополнения — не заменяют pi-потоки; старые
+  отдельные команды `/theme`, `/lang`, `/wizard`, `/energy`, `/hotkeys`,
+  `/perm`, `/mode`, `/full-access`, `/redaction`, `/trust`, `/mcp`,
+  `/login`, `/logout`, `/setup`, `/settings` удалены (не активные
+  алиасы; `/theme` не является действующим алиасом); движок `pkg/menu`
+  поддерживает явные алиасы для возможного будущего включения отдельным
+  решением;
 - в pi 1.10.0 **нет** команды `/help` (справка — `/hotkeys`, `/settings`,
   `/changelog`); `/help` — we-расширение;
 - футер: pi 1.10.0 показывает путь/ветку/имя, статистику и модель без
@@ -123,7 +131,7 @@ thinking-блоки (сворачиваемые `Ctrl+T`), tool calls/резул
 вставки >10 строк или >1000 символов — атомарные маркеры
 `[paste #N ...]`, раскрываются при отправке). Живое автодополнение `/`
 (в начале сообщения) и `@`/пути/аргументы (`/model`, `/thinking`,
-`/login`): меню под нижней линейкой, `→` у выбранного, описание, до
+`/config`): меню под нижней линейкой, `→` у выбранного, описание, до
 `autocompleteMaxVisible` (умолч. 5) + `(i/N)`, `Tab` принимает (команды/
 файлы с пробелом, каталоги без), `Esc` закрывает без очистки ввода,
 `Enter` принимает и отправляет, стрелки/`PageUp/Down` выбирают; в
@@ -230,15 +238,18 @@ messages`), фоновый вывод `!`, временные статусы/ф�
   resize); при `picker`/`approval` — подсказка действий; заголовок окна
   терминала — `<we> - <basename>` / с именем сессии (если поддержано).
 
-2.1.7. **Оверлеи/экраны**: `/config` (интерактивные настройки по
-областям: запрос области, пошаговый мастер или прямой ввод в области
-редактора; полное меню/оверлей — вспомогательно, `REQ-TUI-005`),
-селекторы `/model`,
-`/scoped-models`, `/thinking`, `/theme`, `/resume`, `/tree`, `/trust`,
-`/mcp`, `/login`/`/logout`, `/energy`, `/hotkeys` (таблица активных клавиш),
-`/help`, `/changelog`, `/debug`, `/export`, `/copy`, `/compact`,
-`/import`, подтверждения/диалоги прав, форма мастера провайдеров `we`,
-диалоги/виджеты/оверлеи расширений (`REQ-TUI-018`). Стартовый вопрос
+2.1.7. **Оверлеи/экраны**: `/config` (единое дерево настроек и состояния:
+корень `config`, ветки по файлам `config`/`models`/`keys`/`mcp`/
+`permissions`/`trust`/`auth`, навигация `TAB`/`Shift+Tab`/`Enter`/`Esc`
+и прямой ввод в области редактора; полное меню/оверлей — вспомогательно,
+`REQ-TUI-005`), ветки `/config models` (провайдеры/модели/credential/
+default/энергия/калибровка), `/config keys` (таблица/правка активных
+клавиш), `/config permissions`, `/config trust`, `/config auth`,
+`/config mcp`, селекторы `/model`, `/scoped-models`, `/thinking`,
+`/resume`, `/tree`, `/web`, `/help`, `/changelog`, `/debug`, `/export`,
+`/copy`, `/compact`, `/import`, подтверждения/диалоги прав, форма
+мастера провайдеров `we`, диалоги/виджеты/оверлеи расширений
+(`REQ-TUI-018`). Стартовый вопрос
 доверия проекту показывается inline в поле ввода до загрузки проектных
 ресурсов: вопрос и ответ находятся в одном месте (поле ввода), а в
 транскрипт попадает только итоговое решение (`trust: trusted`/
@@ -305,7 +316,8 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 использование (`REQ-TUI-004`).
 
 2.4. Доступность: полное управление с клавиатуры, настраиваемые клавиши,
-`/hotkeys`; контрастность/отсутствие цветовой зависимости для смысла;
+`/config keys` (просмотр активных привязок); контрастность/отсутствие
+цветовой зависимости для смысла;
 работа в узком терминале (80x24) и resize; экранные дикторы — по мере
 возможности (`OPEN-07`); мышь/колесо — опционально (колесо прокручивает
 транскрипт и двигает бегунок; в fullscreen — выделение/copy-on-select,
@@ -356,11 +368,13 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
   `Ctrl+S` — sort, `Ctrl+N` — named filter, `Ctrl+R` — rename,
   `Ctrl+D` — delete с подтверждением, `Ctrl+Backspace` — delete при
   пустом запросе).
-- модели/thinking: `Ctrl+L` — выбор модели; `Ctrl+P` — следующая модель;
-  `Ctrl+Shift+P` (`Alt+P` на Windows/WSL) — предыдущая; `Ctrl+S` —
-  сохранить модель/scope/thinking в настройки; `Shift+Tab` — цикл
-  thinking; `Ctrl+T` — свернуть/развернуть thinking; `Ctrl+O` — тул-
-  вывод и заголовок запуска.
+- модели/thinking: `Ctrl+L` — выбор модели (`/model`); `Ctrl+P` —
+  следующая модель; `Ctrl+Shift+P` (`Alt+P` на Windows/WSL) — предыдущая;
+  `Shift+Tab` — цикл thinking; `Ctrl+T` — свернуть/развернуть thinking;
+  `Ctrl+O` — тул-вывод и заголовок запуска. `Ctrl+S`/`app.model.save`
+  удалены: `/model`/`/thinking` меняют активную модель/уровень сессии, а
+  `models:default-model` задаётся только через `/config set
+  models:default-model`/ветку `/config models`.
 - отображение/сообщения: `Ctrl+O` — свернуть/развернуть tool output
   (и стартовый заголовок); `Ctrl+X` — копировать сообщение/выделение/
   URL (`fullscreenCopyOnSelect=false`); `Alt+Enter` (`Ctrl+Q` Windows/
@@ -372,12 +386,13 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
   Ctrl+Shift+O` — фильтры дерева (default/noTools/userOnly/
   labeledOnly/all/cycle).
 - scoped-models: `Ctrl+A` — включить все; `Ctrl+X` — очистить;
-  `Ctrl+P` — провайдер; `Alt+Up/Down` — порядок; `Ctrl+S` — сохранить.
+  `Ctrl+P` — провайдер; `Alt+Up/Down` — порядок; сохранение настроек —
+  через `/config` (без `Ctrl+S`-сохранения default).
 - Регистрация/переназначение: `keybindings.yaml` (JSON `keybindings.json`
   — второй вариант/импорт pi-совместимого формата; ID действий,
   модификаторы `ctrl/shift/alt/super`, `[]` — отключить, `super` требует
   поддержки терминала; порядок модификаторов нормализуется, например
-  `shift+ctrl+p` = `ctrl+shift+p`), `/reload`, `/hotkeys` (таблица
+  `shift+ctrl+p` = `ctrl+shift+p`), `/reload`, `/config keys` (таблица
   фактических клавиш из активных привязок). Действия `app.model.select`
   (`ctrl+l` — `/model`), `app.model.cycleBackward` (`ctrl+shift+p`/`alt+p`),
   `app.message.copy` (`ctrl+x`) и `app.session.new|tree|fork|resume` (по
@@ -405,24 +420,25 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 
 | Команда | Источник | Поведение/этап |
 |---|---|---|
-| `/settings` | pi | настройки: в `we` — единое дерево `/config` (корень `config`, ветки по файлам `config`/`models`/`keys`/`mcp`/`permissions`/`trust`/`auth`, путь `<ветка>:<путь>`, полный `TAB` на любом уровне, `Enter`/`Esc`, без `setup`/`wizard`/алиасов; `REQ-TUI-005/015`, `D-27`, `D-85`, ADR-0022) |
-| `/model [provider/model]` | pi | селектор с поиском/scope, `Ctrl+S` — default; аргумент-подсказки — MVP |
-| `/thinking [level]` | pi | селектор/установка уровня `off..max`, `Ctrl+S` — сохранить — MVP |
-| `/scoped-models` | pi | включение/порядок/провайдер/сохранить — MVP |
-| `/theme [name]` | we | **удалено** (не алиас): тема — лист `config:theme` дерева `/config` |
-| `/login [provider]`, `/logout` | pi | вход/выход провайдера (OAuth/API-key, без эха секретов) — MVP |
+| `/settings` | pi | настройки: в `we` — единое дерево `/config` (корень `config`, ветки по файлам `config`/`models`/`keys`/`mcp`/`permissions`/`trust`/`auth`, путь `<ветка>:<путь>`, полный `TAB`/`Shift+Tab`/`Enter`/`Esc` на любом уровне, без `setup`/`wizard`/алиасов; `REQ-TUI-005/015/028`, `D-27`, `D-85`, ADR-0022) |
+| `/model [provider/model]` | pi | селектор активной модели сессии на общем `pkg/menu` (поиск/scope, `Enter` — выбрать на сессию, `Esc` — отмена); не меняет `models:default-model` (меняется через `/config set models:default-model`/ветку `models`), без `Ctrl+S`; аргумент-подсказки — MVP |
+| `/thinking [level]` | pi | селектор/установка уровня `off..max` в сессии (без `Ctrl+S`-сохранения default) — MVP |
+| `/scoped-models` | pi | область цикла моделей (без `Ctrl+S`-сохранения default) — MVP |
+| `/config` | we | единое дерево настроек/состояния (ветки `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`; `get/set/unset <ветка:путь>`, `show`, `validate`, `reload`, операции веток); `/config models` — мастер/CRUD/credential/default/энергия/калибровка; `/config keys` — привязки; `REQ-TUI-005/028`, `REQ-CFG-019` — MVP |
+| `/theme [name]` | we | **удалено** (не алиас): тема — лист `config:theme` дерева `/config`; движок `pkg/menu` поддерживает явные алиасы для возможного будущего включения отдельным решением |
+| `/login [provider]`, `/logout` | pi | в `we` — ветка `/config auth` (`login`/`logout`/`set`, OAuth/API-key, скрытый ввод без эха секретов); отдельные `/login`/`/logout` удалены — MVP |
 | `/llama` | pi | llama.cpp-роутер — `OPEN-06`/адаптация |
 | `/new`, `/resume`, `/name [name]`, `/session` | pi | сессии, имя, информация/статистика — MVP |
 | `/tree`, `/fork`, `/clone` | pi | дерево/ветвление/копия ветки — MVP |
 | `/compact [instructions]`, `/import <path>` | pi | сжатие/импорт JSONL (ID/cwd) — MVP |
 | `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
-| `/trust`, `/mcp`, `/reload`, `/hotkeys`, `/changelog`, `/quit` | pi | среда/ресурсы/выход — MVP |
-| `/perm [list|allow|deny|revoke|reset|mode|read-all|all]` | we | единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015) — MVP |
-| `/mode [chat|ask|read-all|accept-edits|full-access|all]`, `/full-access` | we | смена режима прав; `read-all` — алиас `ask`, `all`/`full-access` — one-step полный доступ — MVP |
-| `/redaction [status|preview|on|off]` | we | управление маскированием — MVP |
+| `/trust`, `/mcp`, `/reload`, `/changelog`, `/quit` | pi | в `we`: `/reload`, `/changelog`, `/quit` остаются командами; доверие — ветка `/config trust` (`status`/`allow`/`deny`/`reset`/`list`), MCP — ветка `/config mcp` (`list`/`add`/`remove`/`enable`/`disable`/`expose`/`probe`/`call`/`login`/`logout`), привязки — `/config keys`; отдельные `/trust`/`/mcp`/`/hotkeys` удалены — MVP |
+| `/config permissions ...` | we | ветка `permissions`: единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); операции `list`/`allow`/`deny`/`revoke`/`reset`/`mode`/`read-all`/`all`; директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015); отдельные `/perm`/`/mode`/`/full-access` удалены, режим — `/config set config:permission-mode <mode>` (warning для full-access) — MVP |
+| `/config set config:redaction.*`, `config redaction status|preview` | we | управление маскированием: настройки — листья `config:redaction.*` (`disable`, `entities`, `allowlist`, `tags`, `style`, `markers.*`), CLI — `we config config redaction status|preview`/`/preview-request` в TUI; отдельная `/redaction` удалена — MVP |
+| `/web on|off` | we | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии; при старте/новой сессии выключены, состояние — в сессии (`REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`) |
 | `/search <text>`, `/help` | we | поиск по транскрипту/справка по командам и клавишам — MVP |
-| `/wizard` | we | мастер провайдера/модели/секрета и опционального шага тарифов/энергии — MVP |
-| `/energy [show|set|clear|calibrate]` | we | просмотр/настройка/очистка `power-watts`, `energy-price-kwh`, `energy-j-per-token` и калибровка needle-benchmark (единый сервис с `we models energy|calibrate`, `REQ-CFG-013/014`) — MVP (план 0061) |
+| `/config models ...` | we | единый вход ветки `models`: мастер провайдера/модели/секрета и опционального шага тарифов/энергии, CRUD, credential, default, энергия/калибровка (единый сервис с `we config models energy|calibrate`, `REQ-CFG-013/014`); заменяет `/wizard`, `/config provider`, `/config model`, `/energy` — MVP (план 0061) |
+| `/config keys ...` | we | ветка `keys` в `keybindings.yaml`: список/правка/захват комбинации/`--defaults`/сброс; заменяет `/hotkeys` — MVP |
 | `/debug`, `/export`, `/changelog` | pi/we | отладочный лог без секретов, экспорт, changelog — MVP |
 | команды расширений/шаблонов, `/skill:<name>` | pi | динамические; bare-имя скила и `/skill:<name>` — MVP (prompt/skill), далее MCP/Go/Lua/Python |
 
@@ -480,13 +496,16 @@ global; для `r`/`w` покрытие файлов `c` (только точн�
 для `bash` без шага файлов — `bash *` (все команды, workspace и
 подкаталоги; global — все проекты); подсказки шага/покрытия в
 approval-строке/футере;
-`/perm` — список активных правил с источником,
+ветка `/config permissions` (`list`/`allow`/`deny`/`revoke`/`reset`/
+`mode`/`read-all`/`all`) — список активных правил с источником,
 добавление/удаление/сброс, короткие директивы `read-all`/`all` (`all`
 раскрывается в allow-правила `**` для всех встроенных инструментов,
 `read-all` — для read-инструментов; hard-deny guard сохраняются);
-`/full-access` — one-step выдача любых полномочий с предупреждением;
+`/config set config:permission-mode full-access` — one-step выдача любых
+полномочий с предупреждением (отдельная команда `/full-access` удалена);
 факт режима виден в футере/статусе; режимы-алиасы `read-all`=`ask`,
-`all`=`full-access`; отзыв — тем же `/perm`/`/mode`.
+`all`=`full-access`; отзыв — через `/config permissions` и
+`/config set config:permission-mode`.
 
 5.3b. Управление конфигурацией в TUI (`/config`, `REQ-TUI-005`):
 **одно дерево, один путь, полный `TAB` на любом уровне.**
@@ -496,7 +515,7 @@ approval-строке/футере;
   `permissions.yaml`, `trust`→`trust.yaml`, `auth`→`auth.yaml`), далее
   секции → опции/элементы/операции → значения. Канонический путь листа
   `<ветка>:<путь-по-схеме>` (`config:theme`, `config:limits.bash-timeout-ms`,
-  `models:default-model`, `keys:app.model.save` и т.д.) совпадает в TUI,
+  `models:default-model`, `keys:app.model.select` и т.д.) совпадает в TUI,
   CLI и файле; путь к любому листу идёт только через ствол и ветку.
 - `/config` без аргументов открывает корень дерева; пользователь, знающий
   только `/config`, MUST достигать любой ветки/секции/опции/значения
@@ -510,11 +529,12 @@ approval-строке/футере;
 - `/config <ветка>` (например `/config models`, `/config keys`) —
   вход в ветку дерева: интерактивный обзор/мастер/операции. `/config
   models` — единый вход управления провайдерами/моделями/credential/
-  default (заменяет `/wizard`, `/config provider`, `/config model`,
-  `/energy`); `/config keys` — ветка всех горячих клавиш (список,
-  мастер/прямой ввод, захват комбинации, сброс/умолчания) в
-  `keybindings.yaml`; остальные ветки — `mcp`, `permissions`, `trust`,
-  `auth` с типизированными операциями (секреты `auth` не показываются).
+  default/энергией/калибровкой (заменяет удалённые `/wizard`,
+  `/config provider`, `/config model`, `/energy`); `/config keys` — ветка
+  всех горячих клавиш (список, мастер/прямой ввод, захват комбинации,
+  сброс/умолчания) в `keybindings.yaml`; остальные ветки — `mcp`,
+  `permissions`, `trust`, `auth` с типизированными операциями (секреты
+  `auth` не показываются).
 - Прямой ввод: `/config get <путь>`, `/config set <путь> [<значение>]`
   (без значения — интерактивный ввод с текущим значением и `TAB`; со
   значением — прямой), `/config unset <путь>`, `/config show [<ветка>]`,
@@ -538,14 +558,17 @@ approval-строке/футере;
 - Подсказки/описания узлов берутся из go doc/каталога; секреты вводятся
   скрыто и не попадают в меню/историю/логи/файл конфигурации.
 
-5.4. Модели/thinking: `/model`/`Ctrl+L` — селектор (поиск, scope
-all/scoped, список, `Enter` — выбрать на сессию, `Ctrl+S` — default,
-`Esc` — отмена; при выборе — статус `Model:`/`Default model:`);
-`--model` с `provider/model[:thinking]`; `Ctrl+P`/`Ctrl+Shift+P` — цикл
-моделей; `/thinking`/`Shift+Tab` — уровни; `Ctrl+S` — сохранить default
-для модели/thinking; `/scoped-models` — конфигурация цикла (session-only
-до `Ctrl+S`); per-model `modelThinkingLevels`; thinking-блоки
-сворачиваются `Ctrl+T`, отображение — по `hideThinkingBlock`.
+5.4. Модели/thinking: `/model`/`Ctrl+L` — селектор активной модели
+сессии на общем `pkg/menu` (поиск, scope all/scoped, список, `Enter` —
+выбрать на сессию, `Esc` — отмена; меняет активную модель сессии и
+runtime `last-model`, не `models:default-model`; при выборе — статус
+`Model:`); `--model` с `provider/model[:thinking]`;
+`Ctrl+P`/`Ctrl+Shift+P` — цикл моделей; `/thinking`/`Shift+Tab` —
+уровни текущей сессии; `/scoped-models` — область цикла моделей
+(без `Ctrl+S`-сохранения default); `default-model` меняется только
+через `/config set models:default-model`/ветку `/config models`; per-model
+`modelThinkingLevels`; thinking-блоки сворачиваются `Ctrl+T`, отображение
+— по `hideThinkingBlock`.
 
 5.5. Доверие/ресурсы: при старте — проверка project trust после
 завершения настройки доступа к LLM (при неполной конфигурации вопрос
@@ -561,15 +584,16 @@ all/scoped, список, `Enter` — выбрать на сессию, `Ctrl+S`
 запускам (подсказка о перезапуске при изменении), проектные
 `.we`/расширения/скилы/шаблоны/MCP/AGENTS.md/CLAUDE.md не загружаются до
 доверия; загрузка user-ресурсов всегда; `/reload` перезагружает
-keybindings/расширения/скилы/шаблоны/темы/контекст; `/mcp` —
+keybindings/расширения/скилы/шаблоны/темы/контекст; `/config mcp` —
 серверы/OAuth/exposure; `/debug` — отладочный лог без секретов
-(отрисованные строки/сообщения/окружение); `/hotkeys` — активные
-клавиши; `/trust` — изменить решение; `/changelog` — changelog.
+(отрисованные строки/сообщения/окружение); `/config keys` — активные
+клавиши; `/config trust` — изменить решение; `/changelog` — changelog.
 
 5.6. Мастер `we` (дополнение, не ломает pi-потоки): при первом запуске
 без провайдера — экран/мастер выбора облачного или локального
 провайдера (baseUrl/ключ без эха/модель/thinking/язык/тема) с записью
-валидного YAML/JSON (`REQ-CFG-005`); доступен из `/config`.
+валидного YAML/JSON (`REQ-CFG-005`); доступен из `/config models`
+(единая ветка `models` дерева `/config`).
 
 5.7. Стриминг/статусы: во время запроса к LLM TUI показывает индикатор
 работы (спиннер braille + `Working` в верхней линейке редактора или
@@ -669,8 +693,11 @@ blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
 `outputPad` (0/1), `autocompleteMaxVisible` (3..20, умолч. 5),
 `showHardwareCursor`, `clearOnShrink`, `showTerminalProgress`,
 `terminal.showImages/imageWidthCells/hyperlinks/images/trueColor`,
-`images.*`, `markdown.codeBlockIndent/mermaid`, `retry.*`, `httpProxy`,
-`httpIdleTimeoutMs`, `shellPath`, `shellCommandPrefix`, `packages`/
+`images.*`, `markdown.codeBlockIndent/mermaid`, `retry.*`, `httpProxy`
+(в we — `http-proxy`, глобальный HTTP/SOCKS5 прокси; у провайдера/модели —
+`proxy` с приоритетом модель > провайдер > глобальный и подсказками
+форматов/портов 3128/1080, `REQ-CFG-020`), `httpIdleTimeoutMs`,
+`shellPath`, `shellCommandPrefix`, `packages`/
 `extensions`/`skills`/`prompts`/`themes`, `enableSkillCommands`.
 (Полный список/типы/умолчания — в SPEC-D §4 и `SPEC-B` §2; имена
 сохраняем pi-совместимыми; we-дополнения — `ui.lang`, `redaction.*`,
@@ -750,7 +777,7 @@ approval/denied, статусы/ошибки, очереди) MUST быть бо
 ВОПРОС (контрастно) → ПРОМЕЖУТОЧНЫЙ ВЫВОД (бледно) → ОТВЕТ (контрастно и
 отличимо). Смысл не зависит только от цвета (маркеры/атрибуты),
 `NO_COLOR`/plain сохраняет читаемость; служебные сообщения и вывод команд
-(`/help`, `/hotkeys`, `/config`, `/config keys`, статусы/ошибки,
+(`/help`, `/config keys`, `/config`, статусы/ошибки,
 подтверждения) MUST отделяться пустой строкой от соседних блоков
 транскрипта, а статус создания/заголовок многострочного служебного блока —
 пустой строкой от его содержимого; промежуточный вывод MUST предшествовать
@@ -769,14 +796,14 @@ fuzzy-автодополнение путей на границе токена, 
 несколько `@`, прикрепление содержимого файла/изображения при отправке;
 проверка — unit/PTY/tmux тесты, сравнение с pi/opencode, `AC-TUI-01/02`.
 `REQ-TUI-025 (MUST)` — режимы ввода различимы: при неполной конфигурации
-TUI показывает предупреждение и явные команды настройки (`/wizard`, CLI,
-`/help`), но не запускает мастер автоматически; доступ к LLM идёт первым,
-вопрос доверия проекту не смешивается с настройкой LLM и задаётся после
-неё; для мастера `/wizard`, `/energy`, доверия `y`/`n`,
-picker/approval/поиска/`/config` линейка редактора содержит название
-режима/шаг и подсказку клавиш, рамка/поле используют семантический цвет
-темы; горячие клавиши в интерактивных меню Approval/`/perm` и в
-inline-вопросе доверия (`y`/`n`) подсвечиваются контрастным цветом
+TUI показывает предупреждение и явные команды настройки (`/config models`,
+ветки `/config`, CLI, `/help`), но не запускает мастер автоматически;
+доступ к LLM идёт первым, вопрос доверия проекту не смешивается с
+настройкой LLM и задаётся после неё; для мастера `/config models`,
+доверия `y`/`n`, picker/approval/поиска/`/config` линейка редактора
+содержит название режима/шаг и подсказку клавиш, рамка/поле используют
+семантический цвет темы; горячие клавиши в интерактивном меню Approval и
+в inline-вопросе доверия (`y`/`n`) подсвечиваются контрастным цветом
 активной темы (меню — жирный `accent`, `y`/`n` — `success`/`error`),
 цвет задаётся темой; пока настройка не завершена, футер показывает
 `model:not configured`; команды в `/help` и подсказках подсвечиваются
@@ -787,30 +814,32 @@ inline-вопросе доверия (`y`/`n`) подсвечиваются ко
 `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
 `TestApprovalUppercaseOnNonFileToolUsesExactScope`,
 `TestApprovalTrustMenuFlowAndManageMenu`, `UI-036`.
-Вопросы мастера `/wizard` и `/energy` показываются префиксом в строке
-ввода перед `: `, введённый ответ — строкой выше; `Enter=ok`,
-`Esc=cancel`; на шагах с вариантами (`provider` — имена настроенных
-провайдеров из конфигурации, сортированные и без дублей; свободный ввод
-нового имени сохраняется; `api`, `thinking`, `tools`, `pricing`, `save`,
-`currency`) работает автодополнение по `Tab` с подсказкой `Tab=complete`
-(в TUI и интерактивном CLI).
+Вопросы мастера `/config models` (включая энергию/калибровку)
+показываются префиксом в строке ввода перед `: `, введённый ответ —
+строкой выше; `Enter=ok`, `Esc=cancel`; на шагах с вариантами (`provider`
+— имена настроенных провайдеров из конфигурации, сортированные и без
+дублей; свободный ввод нового имени сохраняется; `api`, `thinking`,
+`tools`, `pricing`, `save`, `currency`) работает автодополнение по `Tab`
+с подсказкой `Tab=complete` (в TUI и интерактивном CLI).
 `REQ-TUI-026 (MUST)` — интуитивный TUI с интерактивными подсказками:
 каждый шаг/меню показывает доступные клавиши и последствия без чтения
 документации; клавиши в самом меню и в справке `?` подсвечиваются
 контрастным семантическим цветом темы (жирный `accent`), plain/`NO_COLOR`
-без ANSI; Approval и `/perm` используют общее меню доверия
-(`r`/`w`/`b`, `1`/`2`/`3`/`4`, `c`/`a`, `d`, `Esc`, `?`), один
-`perm.Service` и не приводят к approval loop; проверка — unit/PTY/tmux,
-`TestApprovalTrustMenuFlowAndManageMenu`,
+без ANSI; Approval использует общее меню доверия (`r`/`w`/`b`,
+`1`/`2`/`3`/`4`, `c`/`a`, `d`, `Esc`, `?`), а управление правилами —
+ветку `/config permissions` с общим `perm.Service` (`list`/`allow`/
+`deny`/`revoke`/`reset`/`mode`/`read-all`/`all`) без approval loop;
+проверка — unit/PTY/tmux, `TestApprovalTrustMenuFlowAndManageMenu`,
 `TestTrustMenuAndPromptHotkeysHighlightedByTheme`, tmux `UI-033`,
-`/help /perm`, `AC-TUI-01/02`.
+`/help /config`, `AC-TUI-01/02`.
 `REQ-TUI-027 (MUST)` — во время работы модели TUI показывает после
 индикатора `Working` текущую скорость вывода `<rate>tok/s` (одно
 десятичное, напр. `12.3tok/s`) в полном и компактном футере; скорость —
 среднее оценённых выходных токенов (text+thinking дельты, 1 токен ≈ 4
 байта, как в счётчиках итерации) по скользящему окну
 `tps-window-seconds` (целое 1..60, умолч. 5, настраивается в файле конфигурации,
-`we config get/set/unset`, `/config tps-window`, пункт меню настроек);
+`we config get/set/unset config:tps-window-seconds`, ветка `/config` →
+`config:tps-window-seconds`, пункт меню настроек);
 окно сбрасывается на новый запрос/завершение, показатель скрыт без
 токенов в окне, не ломает ширину/перенос футера, plain/`NO_COLOR` без
 ANSI, значение окрашено семантически темой; проверка — unit-тесты

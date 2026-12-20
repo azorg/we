@@ -62,6 +62,26 @@ func TermSize(f *os.File) (int, int)
 
 TYPES
 
+type CompletionCycle struct {
+	// Has unexported fields.
+}
+    CompletionCycle tracks one TAB/Shift+TAB cycle over candidate strings for a
+    stable prefix. Candidate order is preserved; repeated TAB wraps around and
+    never appends a space or closes the menu.
+
+func (c *CompletionCycle) Next(prefix string, items []string, delta int) (string, int, int, bool)
+    Next advances the cycle by delta (+1 for TAB, -1 for Shift+TAB) over
+    candidates matching prefix. When prefix differs from the previous cycle
+    the match list is rebuilt from items (case-insensitive prefix match,
+    original order). It returns the accepted candidate, its 1-based position,
+    total count and whether a candidate exists.
+
+func (c *CompletionCycle) Position() (int, int)
+    Position returns the current 1-based candidate index and total count.
+
+func (c *CompletionCycle) Reset()
+    Reset clears the current cycle state.
+
 type History struct {
 	// Has unexported fields.
 }

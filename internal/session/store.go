@@ -83,6 +83,12 @@ func (s *FileStore) Save(_ context.Context, sess *Session) error {
 			return fmt.Errorf("session: encode message: %w", err)
 		}
 	}
+	for _, entry := range sess.Custom {
+		entry.Type = "custom"
+		if err := enc.Encode(entry); err != nil {
+			return fmt.Errorf("session: encode custom entry: %w", err)
+		}
+	}
 	path := s.path(sess.Header.ID)
 	tmp := path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(b.String()), sessionFilePerm); err != nil {
@@ -123,6 +129,23 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 				return nil, errors.New("session: invalid header")
 			}
 			sess = &Session{Header: h}
+			continue
+		}
+		var kind struct {
+			Type string `json:"type"`
+		}
+		if err := json.Unmarshal([]byte(line), &kind); err != nil {
+			return nil, fmt.Errorf("session: decode entry: %w", err)
+		}
+		if kind.Type == "custom" {
+			var entry CustomEntry
+			if err := json.Unmarshal([]byte(line), &entry); err != nil {
+				return nil, fmt.Errorf("session: decode custom entry: %w", err)
+			}
+			if strings.TrimSpace(entry.CustomType) == "" {
+				return nil, errors.New("session: custom entry missing customType")
+			}
+			sess.Custom = append(sess.Custom, entry)
 			continue
 		}
 		var msg llm.Message
@@ -247,6 +270,7 @@ func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (
 			Version: sessionVersion,
 		},
 		Messages: msgs,
+		Custom:   CopyCustom(sess.Custom),
 	}
 	if err := s.Save(ctx, fork); err != nil {
 		return nil, err
@@ -269,6 +293,12 @@ func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error {
 	}
 	for _, msg := range sess.Messages {
 		if err := enc.Encode(msg); err != nil {
+			return err
+		}
+	}
+	for _, entry := range sess.Custom {
+		entry.Type = "custom"
+		if err := enc.Encode(entry); err != nil {
 			return err
 		}
 	}

@@ -28,12 +28,14 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   (`providers`, `default-model`, `default-ref`, `last-model`),
   проектный `.we/models.yaml` (JSON второй); при `Save`/`Migrate` эти
   ключи удаляются из `config.yaml` и переносятся в `models.yaml`;
-  модельные операции (`provider`/`model`/`wizard`/`energy`/селекторы
-  `default-model`/`last-model`) MUST записывать только `models.yaml` и не
-  создавать/не менять `config.yaml`; операции настроек (`config set/
-  unset`, `/config`, `/settings`, redaction/permissions) MUST записывать
-  только `config.yaml` и не создавать/не менять `models.yaml`;
-  `we config show` показывает эффективную объединённую конфигурацию;
+  модельные операции ветки `models` (`we config models ...`, селекторы
+  `models:default-model`/`models:last-model`) MUST записывать только
+  `models.yaml` и не создавать/не менять `config.yaml`; операции листьев и
+  операций ветки `config` (`we config set/unset config:...`, `/config
+  set/unset`, настройки redaction/permissions через
+  `config:permission-mode`/`config:redaction.*`) MUST записывать только
+  `config.yaml` и не создавать/не менять `models.yaml`; `we config show`
+  показывает эффективную объединённую конфигурацию;
 - `~/.we/auth.yaml` (JSON `auth.json`; 0600) — ключи/токены провайдеров
   и MCP OAuth;
 - `~/.we/permissions.yaml` + проектный `.we/permissions.yaml` (JSON
@@ -43,11 +45,12 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
 - keybindings: `~/.we/keybindings.yaml` (JSON `keybindings.json`, в т.ч.
   импорт pi-совместимого JSON) — отдельный файл для горячих клавиш;
   они MUST NOT храниться/дублироваться в `config.yaml`, настройка и
-  просмотр — `/config keys`, `/hotkeys`, `/hotkeys` читает активные
-  привязки из этого файла; при первом `/config keys` файл создаётся с
-  текущими/встроенными привязками, `/config keys --defaults` создаёт или
-  перезаписывает его встроенными значениями по умолчанию без мастера;
-  до создания файла действуют встроенные значения по умолчанию;
+  просмотр — ветка `keys` (`we config keys ...`, `/config keys`); при
+  первом `/config keys` файл создаётся с текущими/встроенными привязками,
+  `/config keys --defaults` создаёт или перезаписывает его встроенными
+  значениями по умолчанию без мастера; до создания файла действуют
+  встроенные значения по умолчанию; действие `app.model.save` (Ctrl+S)
+  удалено;
 - extensions state: `~/.we/extensions.yaml` (JSON `extensions.json`;
   enabled-флаги по имени);
 - темы: `~/.we/themes/*.yaml` (JSON `*.json` — второй вариант);
@@ -68,6 +71,45 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
 свой формат при обновлении (JSON остаётся поддержанным вторым вариантом);
 legacy `.json` читается; писатель по умолчанию — YAML. Данные (сессии —
 JSONL) не являются конфигурацией.
+
+2.0b. **Единое дерево `config` (ADR-0022/D-99, `pkg/menu`).** Корень
+управления конфигурацией/состоянием — `we config` в CLI и `/config` в TUI;
+ветки первого уровня отображаются на файлы: `config`→`config.yaml`,
+`models`→`models.yaml`, `keys`→`keybindings.yaml`, `mcp`→`mcp.yaml`,
+`permissions`→`permissions.yaml`, `trust`→`trust.yaml`, `auth`→`auth.yaml`.
+Канонический путь листа — `<ветка>:<путь-по-схеме>` (`config:theme`,
+`config:ui.lang`, `config:permission-mode`, `config:redaction.*`,
+`config:limits.*`, `config:http-proxy`, `models:default-model`,
+`models:providers.<name>...`, `keys:<action>`, `mcp:servers.<name>...`,
+`permissions:...`, `trust:decisions.<workspace>.decision`,
+`auth:entries.<provider>.type`); секретные листья (`auth:...key/token`,
+`mcp...secret/env/headers`, `*.headers`, `*.proxy`, `config:http-proxy`)
+не показывают значение в общем get/show, явные `print-api-key`/
+`print-bearer-token` — отдельные операции ветки `auth`.
+
+Грамматика CLI и TUI общая (общий разбор токена `pkg/menu.NormalizeToken`
+допускает необязательный ведущий `/`): `we config` на TTY открывает
+интерактивный обход дерева; `we config get|set|unset <ветка:путь> [<значение>]`,
+`we config show|validate|reload [<цель>]`, операции веток
+`config` (`show|validate|reload|redaction status|preview`), `models`
+(`list|add|edit|remove|provider|model|energy|calibrate`), `keys`
+(`list|reset|--defaults|<action> <keys|default|disable>`), `mcp`
+(`list|add|remove|enable|disable|expose|probe|call|login|logout`),
+`permissions` (`list|allow|deny|revoke|reset|read-all|all|mode`), `trust`
+(`status|allow|deny|reset|list`), `auth`
+(`status|set|login|logout|check|print-api-key|print-bearer-token`);
+TUI `/config` поддерживает корень/ветки/`get|set|unset`/`show|validate|reload`
+и операции веток, полный цикл `TAB`/`Shift+Tab` с `(i/N)`, `Enter` —
+вход/применение, `Esc` — назад/отмена, фильтрацию вводом. Файловые
+операции хоста (`we config init|path|migrate|edit|reset`) остаются
+CLI-only; глобальные флаги `--genconf*`/`--mkconf`/`--updateconf`/
+`--showconf`/`--reset` сохраняются. Старые верхнеуровневые команды и
+алиасы удалены; неизвестное старое имя возвращает подсказку канонического
+пути/ветки без исполнения. Активная карта алиасов в `pkg/menu` пуста;
+движок поддерживает явные алиасы (`Tree.AddAlias`/`ResolveAlias`) для
+возможного включения отдельным решением. Общий UI-независимый движок
+дерева/сессий/`TAB`/`View` — `pkg/menu` (stdlib-only, без `internal/*`,
+IO/ANSI/YAML/секретов); каталог схемы и `Source` — в `internal/config`.
 
 2.0. **Zero-config (D-18):** отсутствие файлов конфигурации — нормальное
 состояние: используются умолчания (+env/флаги). Создание файла — явная
@@ -126,10 +168,15 @@ defaults. Неизвестные ключи — предупреждение (и
   (`~/.we/extensions.yaml`, JSON второй, enabled по имени), permissions по
   умолчанию;
 - `mcp`: серверы/транспорт/OAuth/exposure;
-- `retry`/`timeout`/`httpProxy`/`offline`/`telemetry` (телеметрия
-  отсутствует/выключена всегда); `auto-continue-at-usage-limit` (bool,
-  по умолчанию `false`) — ожидать сброс лимита провайдера и продолжать
-  запрос автоматически (`REQ-LLM-010`);
+- `retry`/`timeout`/`httpProxy` (`http-proxy` в `config.yaml`)/`offline`/
+  `telemetry` (телеметрия отсутствует/выключена всегда);
+  `auto-continue-at-usage-limit` (bool, по умолчанию `false`) — ожидать
+  сброс лимита провайдера и продолжать запрос автоматически
+  (`REQ-LLM-010`); глобальный HTTP/SOCKS5 прокси `http-proxy` (пусто —
+  переменные окружения `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`; форматы
+  `http://[user:password@]host[:port]` с портом по умолчанию 3128 и
+  `socks5://[user:password@]host[:port]` с портом по умолчанию 1080,
+  `REQ-CFG-020`);
 - `paths`: sessionDir, extensionDir, agentDir.
 
 2.1. **Мульти-провайдеры и модели (ADR-0008/D-20).** Допускается
@@ -139,10 +186,13 @@ defaults. Неизвестные ключи — предупреждение (и
 - `default-model`: `provider/model[:thinking] | last | default | auto` (`last` — последняя выбранная или модель по умолчанию, сохраняется в `last-model`; `default` — явная модель по умолчанию (без встроенной модели); `auto` — первая доступная в детерминированном порядке; `REQ-CFG-012`);
 - `providers.<name>`: `api` (`anthropic-messages|openai-completions|
   google-generative-ai|...`), `base-url`, `auth-ref`/`api-key-env`,
-  `headers`, `models` (карта/список: `id`, `name`, `context-window`,
-  `max-tokens`, `input/output/thinking/tools`, `compat`,
-  `input-cost`/`output-cost`/`cache-read-cost`/`cache-write-cost` (цена за
-  1M токенов), `currency` (USD по умолчанию), `power-watts`/
+  `headers`, `proxy` (HTTP/SOCKS5 прокси провайдера; пусто — глобальный
+  `http-proxy`; `REQ-CFG-020`), `models` (карта/список: `id`, `name`,
+  `proxy` (прокси модели; пусто — прокси провайдера/глобальный,
+  приоритет модель > провайдер > глобальный, `REQ-CFG-020`),
+  `context-window`, `max-tokens`, `input/output/thinking/tools`,
+  `compat`, `input-cost`/`output-cost`/`cache-read-cost`/`cache-write-cost`
+  (цена за 1M токенов), `currency` (USD по умолчанию), `power-watts`/
   `energy-price-kwh`/`energy-j-per-token` (Вт, цена/кВт·ч и Дж/токен для
   локальных моделей; `REQ-CFG-011/013/014`, `REQ-LLM-014`));
 - `models`/`modelThinkingLevels` — совместимые алиасы/настройки;
@@ -150,10 +200,10 @@ defaults. Неизвестные ключи — предупреждение (и
   селекторах `default-model: last|default|auto`; legacy single-provider
   поля `provider`/`model`/`base-url` удалены (`D-96`); секреты — только
   auth-ref/env.
-- `we config provider add|edit|remove|list`, `we config model add|edit|
-  remove|list|default`, `we config wizard ...`, `we models energy|calibrate
-  ...` и TUI-мастер/`/energy` меняют одну
-  схему эквивалентно (yconf, атомарно, комментарии сохраняются);
+- `we config models list|add|edit|remove|provider|model|energy|calibrate ...`
+  и TUI `/config models` меняют одну схему эквивалентно (yconf, атомарно,
+  комментарии сохраняются); `config set models:default-model <ref>` задаёт
+  значение по умолчанию, `/model` меняет только активную модель сессии;
   `energy-j-per-token` сохраняется калибровкой `REQ-CFG-014`.
 
 `REQ-CFG-003` (yconf): сохранение комментариев/порядка/неизвестных ключей
@@ -177,6 +227,11 @@ credential (без эха) → выбор/проверка модели → яз
   message, tool_call, tool_result, model_change, thinking_change, usage,
   compaction, branch_summary, label, custom. Аналог pi session-format
   (см. исследование 0001), но собственный стабильный контракт.
+  Состояние встроенных веб-инструментов (`web_search`/`web_fetch`)
+  хранится обратно совместимой записью `custom` с ключом
+  `web-tools-state` и полем `enabled` (bool); отсутствие записи означает
+  выключенное состояние (`REQ-TOOL-004`). Глобальные файлы конфигурации
+  `/web on|off` не изменяют.
 - SQLite — опционально/после MVP (`OPEN-03`); экспорт/импорт JSONL
   обязателен.
 - Действия: continue/resume/session-id/fork/clone/name/import/export/

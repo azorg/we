@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/pkg/proxy"
 )
 
 // Service is the single configuration mutation service shared by the CLI
@@ -450,13 +451,25 @@ func (c Config) ProviderNames() []string {
 
 // WizardOptions describes a CLI/TUI wizard update for one provider/model.
 type WizardOptions struct {
-	Provider        string
-	API             string
-	BaseURL         string
-	AuthRef         string
-	APIKeyEnv       string
-	Headers         map[string]string
-	Model           string
+	Provider  string
+	API       string
+	BaseURL   string
+	AuthRef   string
+	APIKeyEnv string
+	Headers   map[string]string
+
+	// ProviderProxy sets providers.<name>.proxy when ProviderProxySet is true;
+	// an empty value clears the provider proxy.
+	ProviderProxy    string
+	ProviderProxySet bool
+
+	Model string
+
+	// Proxy sets providers.<name>.models.<id>.proxy when ProxySet is true;
+	// an empty value clears the model proxy.
+	Proxy    string
+	ProxySet bool
+
 	Name            string
 	ModelAPI        string
 	ContextWindow   int
@@ -516,6 +529,17 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 		if opts.APIKeyEnv != "" {
 			p.APIKeyEnv = opts.APIKeyEnv
 		}
+		if opts.ProviderProxySet {
+			raw := strings.TrimSpace(opts.ProviderProxy)
+			if raw == "" {
+				p.Proxy = ""
+			} else {
+				if _, perr := proxy.Parse(raw); perr != nil {
+					return fmt.Errorf("config: provider %q: invalid proxy: %w", opts.Provider, perr)
+				}
+				p.Proxy = raw
+			}
+		}
 		if len(opts.Headers) > 0 {
 			if p.Headers == nil {
 				p.Headers = map[string]string{}
@@ -535,6 +559,17 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 		}
 		if opts.ModelAPI != "" {
 			m.API = opts.ModelAPI
+		}
+		if opts.ProxySet {
+			raw := strings.TrimSpace(opts.Proxy)
+			if raw == "" {
+				m.Proxy = ""
+			} else {
+				if _, perr := proxy.Parse(raw); perr != nil {
+					return fmt.Errorf("config: provider %q model %q: invalid proxy: %w", opts.Provider, opts.Model, perr)
+				}
+				m.Proxy = raw
+			}
 		}
 		if opts.ContextWindow > 0 {
 			m.ContextWindow = opts.ContextWindow

@@ -51,7 +51,7 @@ func TestModelPatternsFilterPickerAndCycle(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"select model", "1) p1/m1", "2) p1/m2", "3) p2/a", "model: p1/m2"} {
+	for _, want := range []string{"Select model", "1) p1/m1", "2) p1/m2", "3) p2/a", "model: p1/m2"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("filtered model picker missing %q:\n%s", want, text)
 		}
@@ -182,7 +182,7 @@ func TestExplicitResourcePathsAndDisableDiscovery(t *testing.T) {
 		return out.String()
 	}
 
-	text := runTUI("/help\n/theme\n/quit\n", Options{
+	text := runTUI("/help\n/debug\n/quit\n", Options{
 		SkillPaths:   []string{explicitSkill},
 		PromptPaths:  []string{explicitPrompt},
 		ThemePaths:   []string{explicitTheme},
@@ -194,7 +194,7 @@ func TestExplicitResourcePathsAndDisableDiscovery(t *testing.T) {
 		}
 	}
 
-	text = runTUI("/help\n/theme\n/quit\n", Options{
+	text = runTUI("/help\n/debug\n/quit\n", Options{
 		SkillPaths:   []string{explicitSkill},
 		PromptPaths:  []string{explicitPrompt},
 		ThemePaths:   []string{explicitTheme},

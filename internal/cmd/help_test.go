@@ -82,7 +82,7 @@ func assertHelpLineWidth(t *testing.T, label, out string, max int) {
 }
 
 func Test_Main_SubcommandHelpHeaderTwoLines(t *testing.T) {
-	code, out, errOut := runMain(t, "config", "model", "--help")
+	code, out, errOut := runMain(t, "config", "models", "--help")
 	if code != 0 || errOut != "" {
 		t.Fatalf("config model --help: code=%d err=%q", code, errOut)
 	}
@@ -93,7 +93,7 @@ func Test_Main_SubcommandHelpHeaderTwoLines(t *testing.T) {
 	if lines[0] != "we "+version.BuildInfo() {
 		t.Errorf("version line = %q, want %q", lines[0], "we "+version.BuildInfo())
 	}
-	if lines[1] != "Manage configured models and the default model" {
+	if lines[1] != "Manage providers, models, default-model and energy in models.yaml" {
 		t.Errorf("summary line = %q", lines[1])
 	}
 	if lines[2] != "" {
@@ -102,7 +102,7 @@ func Test_Main_SubcommandHelpHeaderTwoLines(t *testing.T) {
 	if lines[3] != "Usage:" {
 		t.Errorf("fourth line = %q, want Usage:", lines[3])
 	}
-	assertHelpLineWidth(t, "config model --help", out, 80)
+	assertHelpLineWidth(t, "config models --help", out, 80)
 }
 
 func TestAllHelpLinesWithin80(t *testing.T) {
@@ -126,16 +126,15 @@ func Test_Main_HelpCommandAndSubcommands(t *testing.T) {
 		{[]string{"run", "-help"}, []string{"Description:", "Environment:", "Examples:", "-api-key"}},
 		{[]string{"run", "--help"}, []string{"Usage:", "Description:", "Flags:", "Examples:"}},
 		{[]string{"help", "run"}, []string{"we run [flags] <prompt...>", "Description:", "Examples:"}},
-		{[]string{"config", "--help"}, []string{"we config", "Description:", "Commands:", "provider", "model", "wizard"}},
+		{[]string{"config", "--help"}, []string{"we config", "Description:", "Commands:", "get", "models", "keys"}},
 		{[]string{"config", "-h"}, []string{"Usage:", "Flags:", "-path"}},
-		{[]string{"help", "config", "provider"}, []string{"we config provider", "Description:", "-api", "Examples:"}},
-		{[]string{"config", "provider", "add", "--help"}, []string{"we config provider", "Description:", "-base-url"}},
-		{[]string{"config", "model", "-h"}, []string{"we config model", "Flags:", "-context-window"}},
-		{[]string{"config", "wizard", "--help"}, []string{"we config wizard", "Description:", "-api-key-stdin", "Examples:"}},
-		{[]string{"models", "--h"}, []string{"we models", "Usage:", "-provider"}},
-		{[]string{"models", "--help"}, []string{"we models", "Description:", "Environment:", "Examples:"}},
-		{[]string{"auth", "-h"}, []string{"we auth", "Flags:", "-api-key-stdin"}},
-		{[]string{"auth", "set", "--help"}, []string{"we auth set", "Description:", "Examples:"}},
+		{[]string{"help", "config", "models"}, []string{"we config models", "Description:", "Commands:", "add", "Examples:"}},
+		{[]string{"config", "models", "add", "--help"}, []string{"we config models", "Description:", "-base-url"}},
+		{[]string{"config", "models", "-h"}, []string{"we config models", "Usage:", "-provider"}},
+		{[]string{"config", "models", "--help"}, []string{"we config models", "Description:", "Environment:", "Examples:"}},
+		{[]string{"config", "keys", "--help"}, []string{"we config keys", "Description:", "-defaults"}},
+		{[]string{"config", "auth", "-h"}, []string{"we config auth", "Usage:", "-api-key-stdin"}},
+		{[]string{"config", "auth", "set", "--help"}, []string{"we config auth", "Description:", "Examples:"}},
 		{[]string{"version", "-h"}, []string{"we version", "Usage:", "Flags:"}},
 		{[]string{"version", "--help"}, []string{"we version", "Description:", "Examples:"}},
 	}
@@ -164,8 +163,8 @@ func Test_Main_HelpWorksWithoutConfigAndKey(t *testing.T) {
 	if code != 0 || errOut != "" || !strings.Contains(out, "Examples:") {
 		t.Errorf("run --help without key: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMain(t, "config", "model", "--help")
-	if code != 0 || errOut != "" || !strings.Contains(out, "default") {
+	code, out, errOut = runMain(t, "config", "models", "--help")
+	if code != 0 || errOut != "" || !strings.Contains(out, "default-model") {
 		t.Errorf("config model --help: code=%d out=%q err=%q", code, out, errOut)
 	}
 }

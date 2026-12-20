@@ -22,9 +22,9 @@ func TestTUIWizardPricingAndLocalEnergySteps(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	input := strings.Join([]string{
-		"/wizard", "cloud", "openai-completions", "https://example.invalid/v1", "m", "Cloud M", "1000000", "32768", "", "", "",
+		"/config models add", "cloud", "openai-completions", "https://example.invalid/v1", "", "m", "", "Cloud M", "1000000", "32768", "", "", "",
 		"1", "0.30", "1.20", "0.006", "", "USD", "Y",
-		"/wizard", "local", "openai-completions", "http://127.0.0.1:18030/v1", "q", "Local Q", "131072", "8192", "true", "true", "",
+		"/config models add", "local", "openai-completions", "http://127.0.0.1:18030/v1", "", "q", "", "Local Q", "131072", "8192", "true", "true", "",
 		"2", "220", "0.15", "USD", "4.2", "n",
 		"/quit",
 	}, "\n") + "\n"
@@ -116,7 +116,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 	// Typing new values updates only those fields; Enter keeps the rest.
 	s = &session{cfg: cfg, mode: core.PermissionChat, modelRef: "opencode-go/deepseek-v4.1-flash", opts: Options{WorkDir: ws}}
 	s.startWizard()
-	answers := []string{"", "", "", "", "DeepSeek V4.1 Flash (updated)", "2m", "64K", "false", "false", "", "", "0.5", "", "", "", "", ""}
+	answers := []string{"", "", "", "", "", "", "DeepSeek V4.1 Flash (updated)", "2m", "64K", "false", "false", "", "", "0.5", "", "", "", "", ""}
 	for i, ans := range answers {
 		if !s.wizard {
 			t.Fatalf("wizard ended before answer %d", i)
@@ -179,11 +179,11 @@ func TestTUIEnergySetShowClearAndCalibrate(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := strings.Join([]string{
-		"/energy show local/q",
-		"/energy set local/q --power-watts 220 --energy-price-kwh 0.15 --energy-j-per-token 4.2 --currency usd",
-		"/energy",
-		"/energy calibrate local/q --power-watts 100 --runs 1 --context-tokens 128",
-		"/energy clear local/q",
+		"/config models energy show local/q",
+		"/config models energy set local/q --power-watts 220 --energy-price-kwh 0.15 --energy-j-per-token 4.2 --currency usd",
+		"/config models energy",
+		"/config models calibrate local/q --power-watts 100 --runs 1 --context-tokens 128",
+		"/config models energy clear local/q",
 		"/quit",
 	}, "\n") + "\n"
 	var out strings.Builder
@@ -227,7 +227,7 @@ func TestTUIEnergyInteractiveSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	input := "/energy set local/q\n300\n0.20\nEUR\n5.5\n/energy show local/q\n/quit\n"
+	input := "/config models energy set local/q\n300\n0.20\nEUR\n5.5\n/config models energy show local/q\n/quit\n"
 	var out strings.Builder
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
@@ -307,7 +307,7 @@ func TestTUIWizardNewProviderResetsOldModelDefaults(t *testing.T) {
 		}
 	}
 	answers := []string{
-		"openai-completions", "http://127.0.0.1:1/v1", "qwen4-35b-a3b", "Qwen4 Bigpc",
+		"openai-completions", "http://127.0.0.1:1/v1", "", "qwen4-35b-a3b", "", "Qwen4 Bigpc",
 		"131072", "32768", "true", "true", "", "2", "350", "0.15", "USD", "", "n",
 	}
 	for i, ans := range answers {

@@ -99,13 +99,13 @@ func Test_Main_DoctorReportAndProbe(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer probe.Close()
-	code, out, errOut := runMainWithIO(t, "", "config", "wizard",
+	code, out, errOut := runMainWithIO(t, "", "config", "models", "add",
 		"--provider", "local", "--api", "ollama", "--base-url", probe.URL,
 		"--model", "llama3.1", "--tools", "--project", ws)
 	// wizard has no --project flag; just use normal wizard (cwd is repo).
 	if code != 0 {
 		// retry without --project
-		code, out, errOut = runMainWithIO(t, "", "config", "wizard",
+		code, out, errOut = runMainWithIO(t, "", "config", "models", "add",
 			"--provider", "local", "--api", "ollama", "--base-url", probe.URL,
 			"--model", "llama3.1", "--tools")
 	}

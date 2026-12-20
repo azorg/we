@@ -181,8 +181,37 @@ const (
 )
     Special default-model selectors (REQ-CFG-012).
 
+const (
+	// BranchConfig maps to config.yaml.
+	BranchConfig = "config"
+	// BranchModels maps to models.yaml.
+	BranchModels = "models"
+	// BranchKeys maps to keybindings.yaml.
+	BranchKeys = "keys"
+	// BranchMCP maps to mcp.yaml.
+	BranchMCP = "mcp"
+	// BranchPermissions maps to permissions.yaml.
+	BranchPermissions = "permissions"
+	// BranchTrust maps to trust.yaml.
+	BranchTrust = "trust"
+	// BranchAuth maps to auth.yaml.
+	BranchAuth = "auth"
+)
+    Branch names are the seven top-level configuration/state files.
+
 
 VARIABLES
+
+var BranchFiles = map[string]string{
+	BranchConfig:      ConfigFileName,
+	BranchModels:      ModelsFileName,
+	BranchKeys:        "keybindings.yaml",
+	BranchMCP:         "mcp.yaml",
+	BranchPermissions: "permissions.yaml",
+	BranchTrust:       "trust.yaml",
+	BranchAuth:        "auth.yaml",
+}
+    BranchFiles maps each menu branch to its configuration/state file name.
 
 var ErrFlowCancelled = errors.New("cancelled")
     ErrFlowCancelled reports that an interactive wizard or setup prompt was
@@ -210,11 +239,23 @@ func AuthPath(dir string) string
     AuthPath returns the existing auth file path in dir (YAML preferred,
     JSON accepted as the second format), or the default auth.yaml path.
 
+func BranchFile(branch string) (string, bool)
+    BranchFile returns the configuration/state file name for a branch.
+
+func BuildMenuTree() *menu.Tree
+    BuildMenuTree constructs the schema-addressed configuration menu tree.
+
 func DefaultDir() string
     DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
+func DefaultKeybindings() map[string][]string
+    DefaultKeybindings returns a copy of the built-in default key bindings.
+
 func DefaultPath(dir string) string
     DefaultPath returns the default config file path in dir.
+
+func DefaultThemeChoices() []string
+    DefaultThemeChoices returns the sorted built-in theme names.
 
 func DeleteAPIKey(dir, provider string) error
     DeleteAPIKey removes stored credentials for provider.
@@ -233,6 +274,24 @@ func HasAPIKey(dir, provider string) (bool, error)
 
 func IsDefaultModelSpecial(ref string) bool
     IsDefaultModelSpecial reports whether ref is last, default or auto.
+
+func IsKeyAction(action string) bool
+    IsKeyAction reports whether action is a known configurable action id.
+
+func KeyActionDesc(action string) string
+    KeyActionDesc returns the human description of a keybinding action.
+
+func KeyActionDescriptions() map[string]string
+    KeyActionDescriptions returns a copy of the action description map.
+
+func KeyActions() []string
+    KeyActions returns the ordered configurable keybinding actions.
+
+func KeybindingsPath() string
+    KeybindingsPath returns the effective keybindings file path.
+
+func KeybindingsPathForDir(dir string) string
+    KeybindingsPathForDir returns the effective keybindings file path in dir.
 
 func LoadAPIKey(dir, provider string) (string, error)
     LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
@@ -266,6 +325,11 @@ func NormalizeCurrency(raw string) (string, error)
 func NormalizeDefaultModelSpecial(ref string) (string, bool)
     NormalizeDefaultModelSpecial returns the canonical special selector value.
 
+func NormalizeKeyName(key string) string
+    NormalizeKeyName canonicalizes a key combo: lowercase, aliases (esc/return)
+    and modifier order (ctrl, alt, shift, super). This lets users write
+    shift+ctrl+p or ctrl+shift+p interchangeably.
+
 func NormalizeSetupValue(key, raw string, st SetupState) (string, error)
     NormalizeSetupValue validates and canonicalizes a value for a config key.
 
@@ -284,6 +348,9 @@ func ParseFloat(key, raw string) (float64, error)
 
 func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
     ParseInt parses a signed integer with a lower bound.
+
+func ParseKeybindingList(action, raw string) ([]string, error)
+    ParseKeybindingList parses and normalizes a keybinding list for an action.
 
 func ParseModelPatterns(raw string) []string
     ParseModelPatterns splits a comma-separated --models pattern list and trims
@@ -328,6 +395,10 @@ func SaveAPIKey(dir, provider, key string) error
     SaveAPIKey stores a provider API key in the auth file (0600). New stores
     default to YAML; an existing JSON file keeps its format.
 
+func SaveAuthEntry(dir, provider, typ, secret string) error
+    SaveAuthEntry stores a credential of type api_key or oauth without returning
+    or logging the secret.
+
 func SaveModels(path string, cfg Config, noComments bool) error
     SaveModels writes only the models file (providers,
     default-model/default-ref, last-model) sibling to path; the settings file is
@@ -362,6 +433,12 @@ func SetupStepPrompt(step SetupStep) string
 func SplitList(raw string) []string
     SplitList splits a comma-separated list; none/-/empty yield nil.
 
+func UnsetSetupKey(c *Config, key string) error
+    UnsetSetupKey resets one canonical configuration key to its default value.
+
+func ValidateKeybindingCombo(norm string) error
+    ValidateKeybindingCombo validates a normalized key combination.
+
 func WizardChoices(key string, providers ...string) []string
     WizardChoices returns Tab-completion candidates for one wizard step. The
     provider step returns the supplied configured provider names (deduplicated
@@ -373,7 +450,8 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string
     edits update only changed fields.
 
 func WizardEcho(prompt, key, val string) string
-    WizardEcho formats one answered wizard line; API keys are never echoed.
+    WizardEcho formats one answered wizard line; API keys, proxy passwords and
+    other secret values are never echoed.
 
 func WizardPrompt(key, def string) string
     WizardPrompt renders the prompt for one wizard step, showing the effective
@@ -381,6 +459,24 @@ func WizardPrompt(key, def string) string
 
 
 TYPES
+
+type AuthStatusEntry struct {
+	// Provider is the credential entry name.
+	Provider string `json:"provider"`
+
+	// Type is the credential type (api_key or oauth).
+	Type string `json:"type"`
+
+	// Present reports whether a non-empty secret is stored.
+	Present bool `json:"present"`
+}
+    AuthStatusEntry describes one stored credential without exposing its secret.
+
+func AuthStatus(dir string) ([]AuthStatusEntry, error)
+    AuthStatus returns sorted credential status rows without secret values.
+
+func GetAuthStatus(dir, provider string) (AuthStatusEntry, bool, error)
+    GetAuthStatus returns the credential status row for provider, if present.
 
 type CompactionConfig struct {
 	// Enabled enables automatic context compaction (default true).
@@ -408,6 +504,13 @@ type Config struct {
 
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+
+	// HTTPProxy is the optional global HTTP/SOCKS5 proxy for LLM requests in
+	// the format http://[user:password@]host[:port] (default port 3128) or
+	// socks5://[user:password@]host[:port] (default port 1080); anonymous
+	// proxies omit user:password@. Provider/model proxies take precedence;
+	// empty inherits environment HTTP_PROXY/HTTPS_PROXY/NO_PROXY behavior.
+	HTTPProxy string `yaml:"http-proxy,omitempty" json:"http-proxy,omitempty"`
 
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
@@ -576,6 +679,29 @@ type EnergyPatch struct {
 }
     EnergyPatch describes optional changes to a model's local energy fields.
 
+type Keybindings struct {
+	Bindings map[string][]string
+	Path     string
+}
+    Keybindings maps action ids to key combinations.
+
+func LoadKeybindings(path string) *Keybindings
+    LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as
+    the second format) merged over defaults.
+
+func (kb *Keybindings) Action(key string) string
+    Action returns the action bound to a normalized key name, or "".
+
+func (kb *Keybindings) KeysText(action string) string
+    KeysText returns the display form of an action's keys.
+
+func (kb *Keybindings) Save() error
+    Save writes bindings to the configured path (YAML by default; JSON if path
+    ends with .json), creating parent directories with 0700/0600 permissions.
+
+func (kb *Keybindings) Set(action string, keys []string) error
+    Set replaces the key list for an action and saves the file.
+
 type LimitsConfig struct {
 	// BashTimeoutMS is the default shell command timeout in milliseconds (default 30000).
 	BashTimeoutMS int `yaml:"bash-timeout-ms" json:"bash-timeout-ms"`
@@ -629,6 +755,53 @@ type Loader interface {
 }
     Loader is the configuration component contract implemented by this package.
 
+type MenuSource struct {
+	// Themes lists the available TUI themes for config:theme choices. When
+	// empty, the sorted built-in theme names are used.
+	Themes []string
+
+	// Workspace overrides the workspace used by permissions and trust
+	// operations when non-empty (default: current working directory).
+	Workspace string
+
+	// Has unexported fields.
+}
+    MenuSource implements menu.Source, menu.Selector and menu.Actioner for the
+    schema-addressed we configuration tree.
+
+func NewMenuSource(svc *Service) *MenuSource
+    NewMenuSource returns a Source bound to svc (default service when nil).
+
+func (s *MenuSource) Choices(path string) ([]menu.Choice, error)
+    Choices returns candidate values for an option or selection path.
+
+func (s *MenuSource) Get(path string) (string, error)
+    Get returns the effective display value for a menu option path. Sensitive
+    leaves never return secret values.
+
+func (s *MenuSource) RunAction(path string) (string, error)
+    RunAction implements menu.Actioner for no-argument branch operations.
+
+func (s *MenuSource) RunActionArgs(path string, args []string) (string, error)
+    RunActionArgs executes a branch operation with optional arguments.
+
+func (s *MenuSource) Select(path, value string) (string, error)
+    Select is the menu.Selector port. Configuration leaves are edited through
+    Set; selection is reserved for non-configuration action menus such as
+    /model.
+
+func (s *MenuSource) Service() *Service
+    Service returns the underlying configuration service.
+
+func (s *MenuSource) Set(path, value string) error
+    Set validates and applies value to a menu path through the domain service.
+
+func (s *MenuSource) SetThemes(themes []string)
+    SetThemes overrides the theme choices returned by the source.
+
+func (s *MenuSource) Unset(path string) error
+    Unset resets an option to its default value or clears it.
+
 type Model struct {
 	// Name is an optional human-readable model name.
 	Name string `yaml:"name,omitempty" json:"name,omitempty"`
@@ -644,6 +817,12 @@ type Model struct {
 
 	// APIKeyEnv overrides the provider credential env variable name.
 	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Proxy is the optional model-level HTTP/SOCKS5 proxy URL
+	// (http://[user:password@]host[:port] default port 3128 or
+	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
+	// credentials). Empty inherits the provider proxy, then the global http-proxy.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
 	// Headers are extra HTTP headers merged over provider headers.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
@@ -764,6 +943,12 @@ type Provider struct {
 	// APIKeyEnv names an environment variable holding the credential.
 	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
 
+	// Proxy is the optional provider-level HTTP/SOCKS5 proxy URL
+	// (http://[user:password@]host[:port] default port 3128 or
+	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
+	// credentials). Empty inherits the global http-proxy.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+
 	// Headers are extra HTTP headers sent to the provider.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 
@@ -848,6 +1033,11 @@ type Resolved struct {
 
 	// Headers are the merged provider/model HTTP headers.
 	Headers map[string]string
+
+	// Proxy is the effective HTTP/SOCKS5 proxy URL selected with priority
+	// model > provider > global http-proxy; empty means use environment proxy
+	// behavior.
+	Proxy string
 
 	// ContextWindow and MaxTokens are effective model limits (0 = unset).
 	ContextWindow int
@@ -986,13 +1176,25 @@ type UIConfig struct {
     UIConfig groups interface settings.
 
 type WizardOptions struct {
-	Provider        string
-	API             string
-	BaseURL         string
-	AuthRef         string
-	APIKeyEnv       string
-	Headers         map[string]string
-	Model           string
+	Provider  string
+	API       string
+	BaseURL   string
+	AuthRef   string
+	APIKeyEnv string
+	Headers   map[string]string
+
+	// ProviderProxy sets providers.<name>.proxy when ProviderProxySet is true;
+	// an empty value clears the provider proxy.
+	ProviderProxy    string
+	ProviderProxySet bool
+
+	Model string
+
+	// Proxy sets providers.<name>.models.<id>.proxy when ProxySet is true;
+	// an empty value clears the model proxy.
+	Proxy    string
+	ProxySet bool
+
 	Name            string
 	ModelAPI        string
 	ContextWindow   int

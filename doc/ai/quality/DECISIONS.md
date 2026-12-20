@@ -1383,7 +1383,105 @@ CLI может использовать практически тот же си�
 для общего синтаксиса CLI/TUI. Решение: `ADR-0022`, план `0067`,
 `REQ-TUI-005/028`, `REQ-CFG-019`; этап 4.2 (`pkg/menu`) выполнен
 2026-12-20 (`pkg/menu/menu_test.go`, fuzz `FuzzResolve`).
+Реализация продолжена 2026-12-20: этапы 4.3–4.6 выполнены —
+`internal/config/tree.go` (каталог схемы `we`), `source.go`/
+`source_branches.go` (`MenuSource`/`Service`), единый CLI `we config`
+(дерево, ветки `config`/`models`/`keys`/`mcp`/`permissions`/`trust`/
+`auth`, `get|set|unset <ветка:путь>` с необязательным ведущим `/`,
+`show|validate|reload`, операции веток) и TUI `/config` (то же дерево,
+полный `TAB`/`Shift+Tab`-цикл `(i/N)`, `Enter`/`Esc`, фильтрация,
+`/config models`/`/config keys`, скрытые секретные листья); `/model`
+использует `pkg/menu` в режиме выбора активной модели сессии и не
+меняет `models:default-model`, `app.model.save`/Ctrl+S удалены; старые
+верхнеуровневые команды, slash-команды и алиасы удалены с подсказкой
+канонического пути/ветки. Этап 4.7 (паритет/документация/гейты/отчёт)
+в работе; по журналу исполнителей тесты `pkg/menu`/`internal/config`/
+`internal/tui`/`internal/cmd` и CLI/TUI PTY-тесты PASS, tmux/руководства/
+финальный `make check` финализируются.
 
+`D-101` ПРИНЯТО 2026-12-20 (указание Автора 2026-12-20: реальное
+требование — отдельные провайдеры/модели доступны только через прокси;
+нужны HTTP/SOCKS5 прокси глобально, для провайдера и модели,
+логин/пароль и анонимный доступ, подсказки TUI; код клиента взять из
+`cnet/pkg/proxy`). Поддержан HTTP/SOCKS5 прокси: глобальный `http-proxy`
+в `config.yaml`, `providers.<name>.proxy` и
+`providers.<name>.models.<id>.proxy` в `models.yaml` (JSON те же ключи),
+приоритет модель > провайдер > глобальный, пустое значение наследует
+уровень; при всех пустых — штатный env-прокси/`NO_PROXY`. Форматы
+`http://[user:password@]host[:port]` (порт по умолчанию 3128) и
+`socks5://[user:password@]host[:port]` (1080), анонимный прокси и
+авторизация логином/паролем; валидация fail-closed без пароля/URL в
+ошибках; пароль не логируется и не эхоится. Реализация: публичный
+stdlib-only `pkg/proxy` (разбор/валидация/редактирование URL, HTTP
+`Transport.Proxy` для обычных запросов и `CONNECT` с Basic
+`Proxy-Authorization`, SOCKS5 `CONNECT` RFC 1928/1929 с no-auth и
+username/password, `ATYP=domain`, `context`/таймауты; протокольная
+часть адаптирована из `cnet/pkg/proxy`, ревизия
+`ff43d2bd5d908f3ab5ea8395f32a034b3363a2ee`), `internal/config`
+(`Config.HTTPProxy`, `Provider.Proxy`, `Model.Proxy`, `Resolved.Proxy`,
+валидация; CLI `config set/get/unset http-proxy`, `provider|model
+add|edit --proxy`, `wizard --proxy/--provider-proxy`; TUI `/wizard` и
+`/config` с подсказками форматов/портов и того, что прокси по умолчанию
+не нужен), `internal/llm` (`ProviderSpec.Proxy`/`Resolved.Proxy`,
+транспорт для всех адаптеров и вызовов `NewClient`: run/субагенты/TUI/
+калибровка/компакция; явное исключение `internal/llm → pkg/proxy` в
+`ARCH-RULES`/`ARCHITECTURE`), `internal/cmd`, `internal/tui`; `WE_OFFLINE`
+блокирует не-loopback цели до прокси, TLS-проверка не отключается.
+Решение: `ADR-0024`, план `0069` (WE-0072), `REQ-CFG-020`,
+`REQ-LLM-015`, `AC-CFG-10`; тесты `pkg/proxy`, `internal/config`,
+`internal/llm`, `internal/cmd`, `internal/tui` (mock HTTP/SOCKS5-прокси
+с авторизацией/без, ошибки/офлайн, round-trip YAML/JSON, комментарии),
+`go test ./...`.
+
+`D-102` ПРИНЯТО 2026-12-20 (указание Автора 2026-12-20: веб-поиск нужен
+всем, реализовать «из коробки» в базовом Go-коде, а не только
+расширением; `/web on`/`/web off`, по умолчанию при старте выключено;
+сравнить с pi и opencode). Веб-поиск и чтение страниц встраиваются в
+ядро `we` инструментами `web_search` (заголовки/URL/сниппеты) и
+`web_fetch` (читаемый текст http/https-страниц) в базовом Go-коде без
+установки расширения. При старте/новой сессии инструменты выключены и не
+попадают в набор инструментов/системный промпт модели (ноль токенов);
+TUI `/web on` включает их в текущей сессии, `/web off` выключает;
+состояние хранится в сессии (`web-tools-state`, `enabled`), новая сессия
+выключена, глобальная конфигурация не меняется; CLI/headless — явный
+`--tools +web_search,+web_fetch`. Поиск работает без API-ключей
+(DuckDuckGo HTML; опционально локальный SearXNG), `web_fetch` — только
+http/https и текстовый контент с лимитами (таймаут 15 с, результаты
+5/10, текст 8 000/50 000 символов), SSRF-защитой (проверка DNS/редиректов,
+private/loopback/metadata запрещены по умолчанию), правами/подтверждениями,
+`--offline`, прокси/`NO_PROXY`, маскированием и недоверенным контентом.
+Сравнение: pi 1.10.0 — локальное внешнее расширение
+`~/.pi/agent/extensions/web.ts` (`defaultActive:false`, `/web on|off`,
+сессионное состояние, DuckDuckGo/SearXNG, SSRF); opencode v2.6.6 —
+встроенные `websearch`/`webfetch`. Отвергнуто: только расширение и
+включение по умолчанию. Решение: `ADR-0025`, `REQ-TOOL-004`,
+`REQ-SEC-049`, `AC-TOOL-001`, `PARITY.tsv` P-039, IDEA `I-21`,
+FEATURES/FAQ, SPEC-B/C/D/F/T/V; реализация 2026-12-20: `internal/tools`
+(`web_search`/`web_fetch`, `NewDefaultBuiltins`, SSRF/лимиты), `internal/session`
+(`custom`-запись `web-tools-state`), `internal/tui` (`/web on|off`, состояние
+сессии, реестр/автодополнение/help), `internal/cmd` (фильтр тулов по
+умолчанию, `--tools +web_search,+web_fetch`, прокси-транспорт, восстановление
+сессии), тесты `internal/tools`, `internal/session`, `internal/cmd`,
+`internal/tui`; `AC-TOOL-001` PASS.
+
+`D-103` ПРИНЯТО 2026-12-20 (указание Автора: «Возьмись за эту работу по
+варианту A»; BUG 0036). Обрыв ответа провайдера по `max-tokens` —
+восстанавливаемое состояние, а не фатальная ошибка: видимый оборванный
+текст сохраняется в истории и продолжается в том же ходе без инструментов
+(служебный user-промпт, до 8 автоматических продолжений, дельты/итог
+склеиваются в один ответ); оборванный `tool_use` не исполняется и
+получает `tool_result` с ошибкой лимита и указанием переиздать вызов
+полными аргументами/частями (инструменты остаются доступны);
+thinking-only/пустой обрыв остаётся явной ошибкой без сохранения пустого
+turn; исчерпание бюджета продолжений — явная ошибка с сохранением
+частичной истории/текста и подсказкой `continue`/`increase max-tokens`;
+default `max-tokens` поднят 8192→32768 (согласовано с мастером).
+Контракты `core.Result`/`llm.Response`/формат сессий не менялись.
+Реализация: `internal/core/agent.go` (`maxTruncatedContinuations = 8`,
+`sanitizeTruncatedToolCalls`, `truncatedToolResults`),
+`internal/config/defaults.go`/`internal/core/defaults.go`; тесты
+`TestRun_MaxTokens*`, `Test_DefaultMaxTokens`; `REQ-SEC-038`,
+`REQ-TUI-013`; `doc/ai/bugs/0036...` (ИСПРАВЛЕН), коммит `1c4ad83`.
 `D-104` ПРИНЯТО 2026-12-20 (указание Автора: «после `model:...` в первой
 строке статуса выполнения во время `Working` отображать `cost:...` при
 условии, что ширины терминала достаточно; содержание статусной строки в

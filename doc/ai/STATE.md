@@ -1558,6 +1558,94 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Дефект `doc/ai/bugs/0035.subagent-parent-model-bare-id.md` (P1,
   ИСПРАВЛЕН), артефакты `build/bugs/0035/`. Push не выполнялся (`D-07`).
 
+## Сессия 2026-12-20: встроенный веб-поиск (D-102, ADR-0025)
+
+- Зафиксировано документально/в SPEC (код ещё не менялся): встроенные
+  `web_search`/`web_fetch` в базовом Go-коде, выключены по умолчанию,
+  `/web on|/web off`, сессионное `web-tools-state`, поиск без API-ключей
+  (DuckDuckGo HTML/опционально SearXNG), SSRF/лимиты/права/офлайн/прокси/
+  redaction. См. `ADR-0025`, `D-102`, `REQ-TOOL-004`, `REQ-SEC-049`,
+  `AC-TOOL-001`, IDEA `I-21`, FEATURES, FAQ; `PARITY.tsv` P-039 planned.
+- Открыто: реализация Go-кода и тесты по `AC-TOOL-001`; `doc/ai/adr/`
+  `0024`/`0025` приняты, `make check` — после завершения параллельных
+  задач/синхронизации `TRACE*.tsv`.
+
+## Сессия 2026-12-20: HTTP/SOCKS5 прокси (WE-0072, D-101, ADR-0024)
+
+- Реализована поддержка HTTP и/или SOCKS5 прокси глобально
+  (`http-proxy` в `config.yaml`), для провайдера
+  (`providers.<name>.proxy`) и модели
+  (`providers.<name>.models.<id>.proxy`) с приоритетом модель > провайдер
+  > глобальный; форматы `http://[user:password@]host[:port]` (порт по
+  умолчанию 3128) и `socks5://[user:password@]host[:port]` (1080),
+  авторизация логином/паролем и анонимный прокси; пустые значения
+  наследуют следующий уровень, при всех пустых действует
+  `HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY`.
+- Публичный stdlib-only `pkg/proxy` (SOCKS5-часть адаптирована из
+  `cnet/pkg/proxy/socks5`, ревизия `ff43d2bd5d908f3ab5ea8395f32a034b3363a2ee`):
+  разбор/валидация/редактирование URL, HTTP-прокси через
+  `http.Transport.Proxy` (обычные запросы и `CONNECT`, Basic
+  `Proxy-Authorization`), SOCKS5 `CONNECT` RFC 1928/1929 (no-auth и
+  username/password, `ATYP=domain`, `context`/таймауты, очистка дедлайна
+  рукопожатия, ошибки без пароля/URL).
+- `internal/config`: `Config.HTTPProxy`, `Provider.Proxy`, `Model.Proxy`,
+  `Resolved.Proxy`, fail-closed валидация, YAML/JSON round-trip с
+  комментариями, CLI/TUI-паритет (`config set/get/unset http-proxy`,
+  `provider|model add|edit --proxy`, `config wizard --proxy/--provider-proxy`,
+  шаги мастера `provider-proxy`/`proxy`, область `/config http-proxy`,
+  подсказки форматов/портов/анонимного варианта, маскирование echo и
+  чувствительных полей меню, redacted `get`).
+- `internal/llm.ProviderSpec.Proxy`/`Resolved.Proxy` подключён во всех
+  вызовах `NewClient` (run, субагенты, TUI executor/summarizer,
+  калибровка); `WE_OFFLINE` блокирует не-loopback цели до прокси,
+  TLS-проверка сохранена, custom `HTTPClient` имеет приоритет. Узкое
+  исключение `internal/llm -> pkg/proxy` зафиксировано в
+  `ARCH-RULES.tsv`/`doc/ARCHITECTURE.md`; новых внешних модулей нет.
+- Обновлены IDEA, FEATURES/FAQ (RU/EN, кратко), SPEC (`REQ-CFG-020`,
+  `REQ-LLM-015`, `REQ-SEC-024`, `AC-CFG-10`, `SPEC-B/C/D/F/T/Q`),
+  `pkg/EXTERNAL.md`, руководства RU/EN, man-страницы, `ADR-0024`,
+  `D-101`, план `0069`, протокол `doc/ai/qa/0019.http-socks5-proxy.md`;
+  `IDEA.pdf`/`FEATURES.pdf` пересобраны.
+- Проверки: профильные тесты `pkg/proxy`, `internal/config`,
+  `internal/llm`, `internal/cmd`, `internal/tui`, `internal/calibrate` —
+  PASS (`build/proxy/test.log`), `go test -race` этих пакетов — PASS
+  (`build/proxy/race.log`), `go vet ./...`, `blanklines-check`,
+  `confdocs-check`, `arch-check`, `check-external` — PASS. Полный
+  `go test ./...`/`make check` в общем дереве пока упирается в
+  параллельную незавершённую миграцию CLI/TUI-поверхности (`./e2e`
+  E2E-015: `/perm`, `/wizard`, `/redaction`), к прокси не относящуюся;
+  после слияния параллельных задач требуется повторный полный прогон.
+
+## Сессия 2026-12-20: дефект 0036 — обрыв `max-tokens` терял работу (ИСПРАВЛЕН, вариант A)
+
+- `doc/ai/bugs/0036.max-tokens-continuation-aborts-run.md` (P1,
+  ИСПРАВЛЕН, `D-103`): при `StopReason == "max_tokens"` ядро больше не
+  завершает ход фатальной ошибкой.
+- `internal/core/agent.go`: видимый оборванный текст сохраняется в
+  истории и продолжается в том же ходе без инструментов (служебный
+  user-промпт, лимит `maxTruncatedContinuations = 8`, дельты/итог
+  склеиваются, один `turn_end`); оборванный `tool_use` не исполняется,
+  его `Input` санитизируется (`{}` при невалидном JSON), модель получает
+  `tool_result` с `IsError: true` и указанием переиздать вызов частями,
+  инструменты остаются доступны; thinking-only/пустой обрыв — прежняя
+  явная ошибка без сохранения пустого turn; исчерпание лимита
+  продолжений — явная ошибка с сохранением частичной истории/текста.
+- Дефолт `max-tokens` поднят `8192 → 32768` (`internal/config/defaults.go`,
+  `internal/core/defaults.go`, согласовано с `DefaultWizardMaxTokens`).
+- Регрессы (`internal/core/loop_test.go`, `internal/config/config_test.go`,
+  `internal/cmd/run_thinking_test.go`): `TestRun_MaxTokensPartialTextContinuesInSameRun`,
+  `TestRun_MaxTokensContinuationBudgetBounded`,
+  `TestRun_MaxTokensTruncatedToolCallReturnsToolErrorAndContinues`,
+  `TestRun_MaxTokensTruncatedToolCallBudgetBounded`,
+  `TestRun_MaxTokensTruncatedThinkingOnlyReportsLimit` (без изменений),
+  `Test_DefaultMaxTokens`; артефакты `build/bugs/0036/`.
+- `REQ-SEC-038`/`REQ-TUI-013` (`SPEC-F`/`SPEC-T`), `TRACE*.tsv`,
+  руководства RU/EN, `DECISIONS.md` (`D-103`), `AGENT-LOG.md` обновлены.
+- Проверки: `go test ./internal/core ./internal/config ./internal/cmd
+  ./internal/tui ./internal/llm -count=1` PASS; `blanklines-check`,
+  `confdocs-check` PASS; коммит `1c4ad83`; полный `make check`
+  блокирован commands-check незавершённой параллельной миграцией
+  команд ADR-0022; push не выполнялся (`D-07`).
 ## Сессия 2026-12-20: `cost:` после `model:` в `Working` и контракт строк футера (WE-0074)
 
 - По указанию Автора реализовано: в полном футере (80x24+) во время
@@ -1580,3 +1668,95 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `docs-i18n-check`, `make blanklines-check`, полный `make check`
   (`AI_RND=/home/user/work/ai-rnd`) — PASS. Пуш не выполнялся (`D-07`).
 - Остатков/открытых вопросов по задаче нет.
+
+## Сессия 2026-12-20: реализация встроенного веб-поиска (D-102, ADR-0025)
+
+- Реализованы `web_search`/`web_fetch` в `internal/tools` (SSRF/лимиты/
+  DuckDuckGo/SearXNG/офлайн/прокси), `/web on|off` в TUI, сессионное
+  `web-tools-state`, CLI `--tools +web_search,+web_fetch`; тесты
+  `internal/tools`, `internal/session`, `internal/cmd`, `internal/tui`;
+  `TRACE-MAP`/`PARITY` обновлены (`AC-TOOL-001` PASS, P-039 match).
+- Остаточные/независимые проблемы: `make check`/`go test ./...` — E2E-015
+  (параллельная задача TUI-команд/скрипта tmux) и guide/man removed-commands
+  drift; push не выполнялся (`D-07`).
+
+## Сессия 2026-12-20: BUG 0037/0038 — редактор: мягкий перенос и Ctrl+J (ИСПРАВЛЕНЫ)
+
+- `doc/ai/bugs/0037.tui-editor-softwrap-arrows.md` (P1): `Up/Down` в поле
+  ввода `we` не двигали курсор по мягко перенесённым визуальным строкам
+  одной логической строки (работали только по `\n`); pi 1.10.0 в tmux
+  двигает по визуальным строкам с «липкой» колонкой, `Up` на первой
+  визуальной строке при колонке >0 → начало логической строки, `Down` на
+  последней → конец логической строки/история.
+- `doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md` (P1): `Ctrl+J` вставлял
+  `\n`, но `wrapEditorInput` терял завершающую пустую визуальную строку —
+  курсор возвращался в начало строки, поле ввода не расширялось по
+  вертикали; pi показывает пустую вторую визуальную строку и курсор на ней.
+- Исправление: `internal/tui/layout.go` — общая карта визуальных строк
+  (`editorVisualRows`, `editorCursorLayout`, завершающий `\n` сохраняет
+  пустую строку, курсор на границе мягкого переноса — на следующей
+  визуальной строке); `internal/tui/editor.go` — `moveUp`/`moveDown` по
+  визуальным строкам с «липкой» колонкой (таблица pi), история только на
+  первой/последней визуальной строке; `internal/tui/tui.go` — поля
+  `preferredVisualCol`/`preferredVisualSet`.
+- Тесты: `internal/tui/editor_visual_move_test.go`
+  (`TestSoftWrapUpDownMovesVisualRows`, `TestSoftWrapStickyVisualColumn`,
+  `TestSoftWrapUpDownHistory`, `TestSoftWrapDownMovesToLineEnd`,
+  `TestCtrlJInsertsVisibleNewlineRow`, `TestWrapEditorInputCursorPositions`)
+  — PASS; `go test ./internal/tui -count=1` PASS; tmux `UI-041` и `UI-042`
+  PASS (паритет с pi 1.10.0), `UI-028` обновлён (внешний редактор с `\n` в
+  конце файла → 2 визуальные строки, линейки `[18,21]`, курсор `(0,20)`).
+- Артефакты: `build/bugs/0037/{repro-before,repro-after,pi-reference}.log`,
+  `build/bugs/0038/{repro-before,repro-after}.log`,
+  `build/tui-tmux/UI-041.*`, `UI-042.*`, `report.json`.
+- Полный `make tui-tmux-check` на момент закрытия: падения несвязанных
+  in-progress изменений других задач общего дерева (команда `/wizard`,
+  `/redaction`, циклинг Tab-автодополнения); сам `make check` — см. отчёт
+  сессии. Остаточное отличие: перенос редактора `we` по рунам, не
+  word-aware (вне минимального диффа).
+
+## Сессия 2026-12-20: ADR-0022/план 0067 — синхронизация документации этапов 4.3–4.6 (4.7 в работе)
+
+- Синхронизированы документы под реализованные этапы 4.2–4.6 ADR-0022:
+  единое дерево `config` (ветки `config`/`models`/`keys`/`mcp`/
+  `permissions`/`trust`/`auth`, путь `<ветка>:<путь>`, полный
+  `TAB`/`Shift+Tab`/`Enter`/`Esc`), CLI `we config` (интерактивный обход,
+  `get|set|unset <ветка:путь>` с необязательным ведущим `/`,
+  `show|validate|reload`, ветки и операции), TUI `/config` (то же дерево,
+  `/config models`, `/config keys`, скрытые секретные листья `/config
+  auth`, `/model` на `pkg/menu` без изменения `models:default-model`).
+  Удалены устаревшие упоминания `/theme`, `/lang`, `/wizard`, `/energy`,
+  `/hotkeys`, `/perm`, `/mode`, `/full-access`, `/redaction`, `/trust`,
+  `/mcp`, `/login`, `/logout`, `/setup`, `/settings`, `we models/perm/
+  trust/auth/mcp/redaction`, `config wizard/setup/theme/provider/model`,
+  `app.model.save`/Ctrl+S-сохранения default; активные алиасы пусты,
+  движок поддерживает явные алиасы (`Tree.AddAlias`/`ResolveAlias`).
+- Документы: `doc/SPEC/SPEC.md` (`REQ-CLI-003`, `REQ-TUI-001/002/005/
+  012/015/025/026/027`, `REQ-CFG-007/009/011/013/014/016/017/020`,
+  `REQ-LLM-011`, `REQ-SEC-003`), `SPEC-T` (§1.2/2.1.4/2.1.7/2.4/3.2/4.2/
+  5.3a/5.3b/5.4–5.7/6/7), `SPEC-Q` (`AC-CFG-03/05/06/08/10`,
+  `AC-TUI-02`, `AC-CLI-03`, `AC-SEC-02/04`), `SPEC-H` (без новых REQ/AC),
+  `TRACE-MAP.tsv`/`TRACE.tsv` (`make trace`: 190 строк, PASS=183/PROC=7),
+  `doc/ai/qa/0017.config-surface.md` и `CONFIG-SURFACE.tsv` (target-
+  колонки, удалённая строка `app.model.save` сохранена как историческая),
+  `PARITY.tsv` (строки P-001/007/010/016/018/019/021/027/032),
+  `DECISIONS.md` (`D-99` — добавлена запись о 4.3–4.6 без переписывания
+  истории), `plans/README.md`, план 0067 (4.7 — в работе, известные
+  результаты/остатки), ADR-0022 (статус исполнения/4.7), `adr/README.md`.
+  Параллельные требования proxy/web-search/cost/lock/softwrap сохранены.
+- Проверки этой сессии: `go test ./pkg/menu ./internal/config ./internal/tui
+  ./internal/cmd -count=1` PASS; `make glossary-check`, `make docs-i18n-check`,
+  `make man-check`, `make trace`, `make trace-check`, `make confdocs-check`,
+  `make blanklines-check` PASS. По журналу задачи CLI/TUI PTY-тесты PASS;
+  `tui-tmux-check`, синхронизация руководств RU+EN/man/golden и
+  `commands-check` — финализируются в 4.7 (другие исполнители). Push не
+  выполнялся (`D-07`), коммит — по решению Автора/оркестратора.
+
+- Финализация 4.7 (2026-12-20): `scripts/tui-tmux-test.py`/`TUI-CHECKS.tsv`
+  обновлены (43/43 PASS, добавлены UI-043/044 — дерево `/config` и
+  `TAB`-цикл значений), руководства RU+EN/man синхронизированы,
+  `commands-check` PASS (negative-check старых команд), `go test ./...`
+  (включая `e2e` 17/17) PASS, `make check` PASS (включая tmux 43/43,
+  PTY, docs-i18n, glossary, trace, arch, secdev, safe-go-scan); отчёт —
+  план 0067 §9, протокол `doc/ai/qa/0020.config-tree.md`; push не
+  выполнялся (`D-07`).

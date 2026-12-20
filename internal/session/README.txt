@@ -17,6 +17,9 @@ const (
 )
     Default session storage locations.
 
+const CustomWebToolsState = "web-tools-state"
+    CustomWebToolsState is the session custom entry type for web tool state.
+
 
 FUNCTIONS
 
@@ -32,6 +35,22 @@ func NewID() string
 
 
 TYPES
+
+type CustomEntry struct {
+	// Type is always "custom".
+	Type string `json:"type"`
+
+	// CustomType identifies the record kind.
+	CustomType string `json:"customType"`
+
+	// Data is the JSON-encoded state payload.
+	Data json.RawMessage `json:"data,omitempty"`
+}
+    CustomEntry is an opaque session-scoped state record (for example the
+    built-in web-tools-state toggle, REQ-TOOL-004).
+
+func CopyCustom(entries []CustomEntry) []CustomEntry
+    CopyCustom returns a deep copy of custom entries.
 
 type FileStore struct {
 	// Dir is the sessions directory.
@@ -130,8 +149,24 @@ type Session struct {
 
 	// Messages is the conversation transcript.
 	Messages []llm.Message
+
+	// Custom holds optional session-scoped custom state entries.
+	Custom []CustomEntry
 }
     Session is one stored conversation.
+
+func (s *Session) CustomData(customType string) (json.RawMessage, bool)
+    CustomData returns the latest payload for customType.
+
+func (s *Session) SetCustom(customType string, data any) error
+    SetCustom appends a custom session state record with the given type and
+    JSON-marshaled payload.
+
+func (s *Session) SetWebToolsEnabled(enabled bool) error
+    SetWebToolsEnabled records the session-scoped web tools state.
+
+func (s *Session) WebToolsEnabled() bool
+    WebToolsEnabled reports whether the session has web tools enabled.
 
 type Store interface {
 	// Save writes a session atomically.
@@ -147,4 +182,10 @@ type Store interface {
 	List(ctx context.Context) ([]Info, error)
 }
     Store is the session persistence component contract.
+
+type WebToolsState struct {
+	// Enabled reports whether built-in web tools are active in the session.
+	Enabled bool `json:"enabled"`
+}
+    WebToolsState is the payload of the web-tools-state custom entry.
 

@@ -126,7 +126,7 @@ const (
 ```
 
 <a name="Main"></a>
-## func [Main](<cmd.go#L20-L217>)
+## func [Main](<cmd.go#L20-L222>)
 
 Main runs the we command dispatcher and returns a process exit code.
 

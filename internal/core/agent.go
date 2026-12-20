@@ -120,7 +120,7 @@ func NewAgent(opts Options) (*Agent, error) {
 	}
 	reg := opts.Registry
 	if reg == nil {
-		reg = tools.NewBuiltins()
+		reg = tools.NewDefaultBuiltins()
 	}
 	re := opts.Redaction
 	if re == nil {
