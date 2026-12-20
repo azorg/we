@@ -214,4 +214,95 @@ func TestRuntimeLuaUnavailable(t *testing.T) {
 	}
 }
 
+func TestRuntimeProcessUIApiAndCapabilities(t *testing.T) {
+	base := t.TempDir()
+	dir, err := New(base, "pyruntimeui", "python")
+	if err != nil {
+		t.Fatal(err)
+	}
+	py := `import sys, json
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    req = json.loads(line)
+    if "id" not in req:
+        if req.get("method") == "event":
+            sys.stdout.write(json.dumps({"jsonrpc":"2.0","method":"ui.notify","params":{"text":"from-event"}})+"\n")
+            sys.stdout.flush()
+        continue
+    m = req.get("method", "")
+    if m == "initialize":
+        res = {"protocol":"we-ext/1"}
+    elif m == "register":
+        res = {"tools":[{"name":"probe"}],"commands":[],"hooks":["ping"]}
+    elif m == "invoke":
+        res = {}
+        if req.get("params", {}).get("name") == "probe":
+            sys.stdout.write(json.dumps({"jsonrpc":"2.0","method":"ui.status","params":{"text":"busy"}})+"\n")
+            sys.stdout.flush()
+            sys.stdout.write(json.dumps({"jsonrpc":"2.0","id":900,"method":"config.get","params":{"key":"theme"}})+"\n")
+            sys.stdout.flush()
+            line2 = sys.stdin.readline()
+            resp = json.loads(line2) if line2.strip() else {}
+            res = {"value": resp.get("result", {}).get("value")}
+    elif m == "shutdown":
+        res = {"bye": True}
+    else:
+        res = {}
+    sys.stdout.write(json.dumps({"jsonrpc":"2.0","id":req["id"],"result":res})+"\n")
+    sys.stdout.flush()
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.py"), []byte(py), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Permissions = map[string]any{"model": true}
+	c, err := StartRuntime(dir, m)
+	if err != nil {
+		t.Skipf("python runtime unavailable: %v", err)
+	}
+	defer c.Close()
+	ui := &fakeUI{}
+	c.SetUI(ui)
+	c.SetCapabilities(LuaCapabilities{
+		ConfigGet: func(key string) (any, error) {
+			if key == "theme" {
+				return "dark", nil
+			}
+			return nil, nil
+		},
+	})
+	ctx := context.Background()
+	if _, err := c.Initialize(ctx); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if _, err := c.Register(ctx); err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	raw, err := c.Invoke(ctx, "probe", nil)
+	if err != nil {
+		t.Fatalf("Invoke probe: %v", err)
+	}
+	var probe map[string]any
+	if err := json.Unmarshal(raw, &probe); err != nil || probe["value"] != "dark" {
+		t.Fatalf("Invoke probe = %s err=%v", raw, err)
+	}
+	if ui.status != "busy" {
+		t.Errorf("ui status = %q", ui.status)
+	}
+	if err := c.Event(ctx, "ping", map[string]any{}); err != nil {
+		t.Fatalf("Event: %v", err)
+	}
+	if err := c.Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+	if ui.notify != "from-event" {
+		t.Errorf("ui notify = %q", ui.notify)
+	}
+}
+
 // EOF: "runtime_test.go"

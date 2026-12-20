@@ -4,11 +4,13 @@ package ext
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -48,6 +50,12 @@ type RuntimeClient struct {
 	mu     sync.Mutex
 	nextID int
 	closed bool
+
+	muState      sync.Mutex
+	man          Manifest
+	ui           UI
+	capabilities LuaCapabilities
+	storage      map[string]any
 }
 
 type runtimeRequest struct {
@@ -65,7 +73,23 @@ type runtimeResponse struct {
 		Code    int    `json:"code"`
 		Message string `json:"message"`
 	} `json:"error"`
-	Method string `json:"method"`
+	Method string          `json:"method"`
+	Params json.RawMessage `json:"params"`
+}
+
+// SetUI installs the optional UI API bridge for process extensions.
+func (c *RuntimeClient) SetUI(ui UI) {
+	c.muState.Lock()
+	c.ui = ui
+	c.muState.Unlock()
+}
+
+// SetCapabilities installs optional host capability callbacks for process
+// extensions (config/net/model/agent/session/storage/events).
+func (c *RuntimeClient) SetCapabilities(caps LuaCapabilities) {
+	c.muState.Lock()
+	c.capabilities = caps
+	c.muState.Unlock()
 }
 
 // RuntimeUnavailableError reports a missing or unsupported runtime.
@@ -162,7 +186,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 	}
 	return &RuntimeClient{
 		cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, DefaultScannerInitialBytes),
-		timeout: DefaultProcessTimeout, dir: dir,
+		timeout: DefaultProcessTimeout, dir: dir, man: m, storage: map[string]any{},
 	}, nil
 }
 
@@ -317,7 +341,11 @@ func (c *RuntimeClient) Close() error {
 }
 
 func (c *RuntimeClient) write(req runtimeRequest) error {
-	data, err := json.Marshal(req)
+	return c.writeJSON(req)
+}
+
+func (c *RuntimeClient) writeJSON(v any) error {
+	data, err := json.Marshal(v)
 	if err != nil {
 		return err
 	}
@@ -329,6 +357,248 @@ func (c *RuntimeClient) write(req runtimeRequest) error {
 	}
 	_, err = c.stdin.Write(data)
 	return err
+}
+
+func runtimeParamString(params map[string]any, keys ...string) string {
+	for _, k := range keys {
+		if v, ok := params[k]; ok && v != nil {
+			if s, ok := v.(string); ok {
+				return s
+			}
+			if s := fmt.Sprint(v); s != "" && s != "<nil>" {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+func (c *RuntimeClient) currentUI() UI {
+	c.muState.Lock()
+	ui := c.ui
+	c.muState.Unlock()
+	return ui
+}
+
+func (c *RuntimeClient) handleServerMethod(ctx context.Context, method string, params map[string]any) (any, error) {
+	name := strings.ToLower(strings.ReplaceAll(strings.TrimSpace(method), "/", "."))
+	ui := c.currentUI()
+	switch name {
+	case "ui.notify", "ui.prompt":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		text := runtimeParamString(params, "text", "message", "title")
+		ui.Notify(text)
+		return map[string]any{"ok": true}, nil
+	case "ui.status", "ui.setstatus":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ui.SetStatus(runtimeParamString(params, "text", "status"))
+		return map[string]any{"ok": true}, nil
+	case "ui.widget", "ui.setwidget":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ui.SetWidget(runtimeParamString(params, "position", "pos"), runtimeParamString(params, "text"))
+		return map[string]any{"ok": true}, nil
+	case "ui.header", "ui.setheader":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ui.SetHeader(runtimeParamString(params, "text"))
+		return map[string]any{"ok": true}, nil
+	case "ui.footer", "ui.setfooter":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ui.SetFooter(runtimeParamString(params, "text"))
+		return map[string]any{"ok": true}, nil
+	case "ui.workingmessage", "ui.setworkingmessage":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ui.SetWorkingMessage(runtimeParamString(params, "text"))
+		return map[string]any{"ok": true}, nil
+	case "ui.workingindicator", "ui.setworkingindicator":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ui.SetWorkingIndicator(runtimeParamString(params, "text"))
+		return map[string]any{"ok": true}, nil
+	case "ui.hiddenthinkinglabel", "ui.sethiddenthinkinglabel":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ui.SetHiddenThinkingLabel(runtimeParamString(params, "text", "label"))
+		return map[string]any{"ok": true}, nil
+	case "ui.select":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		title := runtimeParamString(params, "title")
+		var options []string
+		if raw, ok := params["options"].([]any); ok {
+			for _, v := range raw {
+				options = append(options, fmt.Sprint(v))
+			}
+		}
+		out, err := ui.Select(ctx, title, options)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"value": out}, nil
+	case "ui.confirm":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ok, err := ui.Confirm(ctx, runtimeParamString(params, "title"))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": ok}, nil
+	case "ui.input", "ui.editor":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		out, err := ui.Input(ctx, runtimeParamString(params, "title"), runtimeParamString(params, "default", "defaultValue"))
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"value": out}, nil
+	}
+	c.muState.Lock()
+	caps := c.capabilities
+	man := c.man
+	c.muState.Unlock()
+	switch name {
+	case "config.get":
+		if caps.ConfigGet == nil {
+			return nil, errors.New("config.get: unavailable")
+		}
+		v, err := caps.ConfigGet(runtimeParamString(params, "key"))
+		return map[string]any{"value": v}, err
+	case "config.set":
+		if caps.ConfigSet == nil {
+			return nil, errors.New("config.set: unavailable")
+		}
+		if err := caps.ConfigSet(runtimeParamString(params, "key"), params["value"]); err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": true}, nil
+	case "config.schema":
+		if caps.ConfigSchema == nil {
+			return nil, errors.New("config.schema: unavailable")
+		}
+		v, err := caps.ConfigSchema()
+		return map[string]any{"schema": v}, err
+	case "net.request":
+		rawURL := runtimeParamString(params, "url")
+		u, err := url.Parse(rawURL)
+		if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			return nil, errors.New("net.request: invalid http/https URL")
+		}
+		if !permissionAllowsHost(man.Permissions, "net", u.Hostname()) {
+			return nil, fmt.Errorf("permission denied: net.request(%s)", u.Hostname())
+		}
+		if caps.NetRequest == nil {
+			return nil, errors.New("net.request: unavailable")
+		}
+		method := runtimeParamString(params, "method")
+		if method == "" {
+			method = "GET"
+		}
+		opts, _ := params["opts"].(map[string]any)
+		v, err := caps.NetRequest(ctx, strings.ToUpper(method), rawURL, opts)
+		return map[string]any{"value": v}, err
+	case "model.complete":
+		if !permissionGranted(man.Permissions, "model") {
+			return nil, errors.New("permission denied: model.complete")
+		}
+		if caps.ModelComplete == nil {
+			return nil, errors.New("model.complete: unavailable")
+		}
+		msgs, _ := params["messages"].([]any)
+		opts, _ := params["opts"].(map[string]any)
+		v, err := caps.ModelComplete(ctx, msgs, opts)
+		return map[string]any{"value": v}, err
+	case "agent.spawn":
+		role := runtimeParamString(params, "role")
+		allowed := permissionAllowsName(man.Permissions, "agent", role)
+		if !allowed {
+			if v, ok := man.Permissions["agent"].(bool); ok && v {
+				allowed = true
+			}
+		}
+		if !allowed {
+			return nil, fmt.Errorf("permission denied: agent.spawn(%s)", role)
+		}
+		if caps.AgentSpawn == nil {
+			return nil, errors.New("agent.spawn: unavailable")
+		}
+		opts, _ := params["opts"].(map[string]any)
+		v, err := caps.AgentSpawn(ctx, role, runtimeParamString(params, "prompt"), opts)
+		return map[string]any{"value": v}, err
+	case "session.messages":
+		if caps.SessionMessages == nil {
+			return map[string]any{"value": []any{}}, nil
+		}
+		v, err := caps.SessionMessages()
+		return map[string]any{"value": v}, err
+	case "storage.get":
+		key := runtimeParamString(params, "key")
+		if key == "" {
+			return nil, errors.New("storage.get: key is required")
+		}
+		if caps.StorageGet != nil {
+			v, ok, err := caps.StorageGet(key)
+			if err != nil {
+				return nil, err
+			}
+			if !ok {
+				return map[string]any{"value": nil}, nil
+			}
+			return map[string]any{"value": v}, nil
+		}
+		c.muState.Lock()
+		v, ok := c.storage[key]
+		c.muState.Unlock()
+		if !ok {
+			return map[string]any{"value": nil}, nil
+		}
+		return map[string]any{"value": v}, nil
+	case "storage.set":
+		key := runtimeParamString(params, "key")
+		if key == "" {
+			return nil, errors.New("storage.set: key is required")
+		}
+		if caps.StorageSet != nil {
+			if err := caps.StorageSet(key, params["value"]); err != nil {
+				return nil, err
+			}
+			return map[string]any{"ok": true}, nil
+		}
+		c.muState.Lock()
+		c.storage[key] = params["value"]
+		c.muState.Unlock()
+		return map[string]any{"ok": true}, nil
+	case "events.emit":
+		eventName := runtimeParamString(params, "name", "event")
+		if eventName == "" {
+			return nil, errors.New("events.emit: event name is required")
+		}
+		if caps.EmitEvent != nil {
+			if err := caps.EmitEvent(eventName, params["payload"]); err != nil {
+				return nil, err
+			}
+		}
+		return map[string]any{"ok": true}, nil
+	case "permission":
+		permName := runtimeParamString(params, "name")
+		return map[string]any{"value": permissionGranted(man.Permissions, permName)}, nil
+	}
+	return nil, fmt.Errorf("unknown host method: %s", method)
 }
 
 func (c *RuntimeClient) readLine(ctx context.Context) ([]byte, error) {
@@ -381,8 +651,26 @@ func (c *RuntimeClient) call(ctx context.Context, method string, params any, out
 		if err := json.Unmarshal(line, &resp); err != nil {
 			return fmt.Errorf("ext: decode response: %w", err)
 		}
-		if resp.Method != "" && len(resp.ID) == 0 {
-			continue // server notification
+		if resp.Method != "" {
+			params := map[string]any{}
+			if len(resp.Params) > 0 {
+				_ = json.Unmarshal(resp.Params, &params)
+			}
+			hasID := len(resp.ID) > 0 && string(bytes.TrimSpace(resp.ID)) != "null"
+			if hasID {
+				result, herr := c.handleServerMethod(ctx, resp.Method, params)
+				if herr != nil {
+					_ = c.writeJSON(map[string]any{
+						"jsonrpc": "2.0", "id": resp.ID,
+						"error": map[string]any{"code": -32000, "message": herr.Error()},
+					})
+				} else {
+					_ = c.writeJSON(map[string]any{"jsonrpc": "2.0", "id": resp.ID, "result": result})
+				}
+			} else {
+				_, _ = c.handleServerMethod(ctx, resp.Method, params)
+			}
+			continue
 		}
 		var gotID int
 		if len(resp.ID) > 0 {
