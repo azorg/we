@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/agent"
+	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	welog "github.com/azorg/we/internal/log"
@@ -43,7 +44,13 @@ func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
 	roles := []agent.Role{{Name: "helper", MaxDurationSeconds: 5}}
 	var logBuf bytes.Buffer
 	logger := welog.New("debug", &logBuf)
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, logger, nil)
+	auditDir := t.TempDir()
+	rec, err := audit.Open(auditDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rec.Close()
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, logger, rec)
 	res, err := runner(context.Background(), core.SubagentRequest{Role: "helper", Prompt: "SECRET-PROMPT", ParentModel: "mock/m1"})
 	if err != nil || res != "sub done" {
 		t.Fatalf("subagent = %q err=%v", res, err)
@@ -56,6 +63,23 @@ func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
 	}
 	if strings.Contains(logs, "SECRET-PROMPT") {
 		t.Errorf("subagent logs leaked prompt: %q", logs)
+	}
+	entries, _ := audit.Read(auditDir)
+	if len(entries) < 2 {
+		t.Errorf("subagent audit entries = %+v", entries)
+	} else {
+		foundStart, foundFinish := false, false
+		for _, e := range entries {
+			if e.Kind == "subagent" && e.Actor == "helper" && e.Code == "start" {
+				foundStart = true
+			}
+			if e.Kind == "subagent" && e.Actor == "helper" && e.Code == "finish" {
+				foundFinish = true
+			}
+		}
+		if !foundStart || !foundFinish {
+			t.Errorf("subagent audit entries missing start/finish: %+v", entries)
+		}
 	}
 	// Recursion limit: at depth >= max-depth the runner refuses nested calls.
 	deep := context.WithValue(context.Background(), subagentDepthKey{}, 1)

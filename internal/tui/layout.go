@@ -47,17 +47,7 @@ func (s *session) computeCompletions() []completionItem {
 			rest := line[afterStart:]
 			endsSpace := strings.HasSuffix(rest, " ") || strings.HasSuffix(rest, "\t")
 			if len(fields) == 1 && !endsSpace {
-				var items []completionItem
-				for _, spec := range s.commandRegistry() {
-					if strings.HasPrefix(spec.Name, cmdToken) {
-						items = append(items, completionItem{
-							Value: spec.Name,
-							Label: strings.TrimPrefix(spec.Name, "/"),
-							Desc:  spec.Short,
-						})
-					}
-				}
-				return items
+				return rankCommandCompletions(s, cmdToken)
 			}
 			if _, ok := s.lookupCommand(cmdToken); ok {
 				parts := strings.Fields(rest)
@@ -81,15 +71,34 @@ func (s *session) computeCompletions() []completionItem {
 	}
 	var items []completionItem
 	if strings.HasPrefix(token, "/") && !strings.ContainsAny(token, " \t\n") {
-		for _, spec := range s.commandRegistry() {
-			if strings.HasPrefix(spec.Name, token) {
-				items = append(items, completionItem{
-					Value: spec.Name,
-					Label: strings.TrimPrefix(spec.Name, "/"),
-					Desc:  spec.Short,
-				})
-			}
+		return rankCommandCompletions(s, token)
+	}
+	return items
+}
+
+func rankCommandCompletions(s *session, query string) []completionItem {
+	type ranked struct {
+		item completionItem
+		rank int
+	}
+	var matches []ranked
+	for _, spec := range s.commandRegistry() {
+		rank, ok := fuzzyMatchRank(spec.Name, query)
+		if !ok {
+			continue
 		}
+		matches = append(matches, ranked{item: completionItem{
+			Value: spec.Name,
+			Label: strings.TrimPrefix(spec.Name, "/"),
+			Desc:  spec.Short,
+		}, rank: rank})
+	}
+	sort.SliceStable(matches, func(i, j int) bool {
+		return matches[i].rank < matches[j].rank
+	})
+	items := make([]completionItem, 0, len(matches))
+	for _, m := range matches {
+		items = append(items, m.item)
 	}
 	return items
 }

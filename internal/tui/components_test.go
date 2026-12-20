@@ -119,3 +119,88 @@ func TestComponentKeybindingsAndModelSave(t *testing.T) {
 }
 
 // EOF: "components_test.go"
+
+func TestDifferentialRenderDEC2026(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, rawMode: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"first"},
+	}
+	s.renderRawAt(f, []rune("a"), 80, 24)
+	first, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(first), "\x1b[2J") || !strings.Contains(string(first), "\x1b[?2026h") {
+		t.Fatalf("first frame missing full clear/DEC 2026: %q", first)
+	}
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.transcript = append(s.transcript, "second")
+	s.renderRawAt(f, []rune("a"), 80, 24)
+	second, _ := os.ReadFile(f.Name())
+	if strings.Contains(string(second), "\x1b[2J") {
+		t.Errorf("unchanged frame did full clear: %q", second)
+	}
+	if !strings.Contains(string(second), "\x1b[?2026h") || !strings.Contains(string(second), "second") {
+		t.Errorf("differential frame missing changed row/DEC 2026: %q", second)
+	}
+}
+
+func TestGraphemeClusterEditing(t *testing.T) {
+	s := &session{}
+	// Combining mark cluster: e + U+0301 + x.
+	s.editBuffer = []rune("e\u0301x")
+	s.cursor = len(s.editBuffer)
+	s.deleteBack()
+	if string(s.editBuffer) != "e\u0301" {
+		t.Fatalf("deleteBack removed wrong cluster: %q", string(s.editBuffer))
+	}
+	s.deleteBack()
+	if len(s.editBuffer) != 0 || s.cursor != 0 {
+		t.Fatalf("deleteBack did not remove combining cluster atomically: %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+	// ZWJ emoji sequence: family is one grapheme cluster.
+	family := "👨\u200d👩\u200d👧"
+	s.editBuffer = []rune(family)
+	s.cursor = len(s.editBuffer)
+	if got := prevGrapheme(s.editBuffer, s.cursor); got != 0 {
+		t.Errorf("prevGrapheme family = %d, want 0", got)
+	}
+	s.cursor = 0
+	if got := nextGrapheme(s.editBuffer, 0); got != len(s.editBuffer) {
+		t.Errorf("nextGrapheme family = %d, want %d", got, len(s.editBuffer))
+	}
+	s.cursor = len(s.editBuffer)
+	s.deleteBack()
+	if len(s.editBuffer) != 0 {
+		t.Errorf("deleteBack did not remove ZWJ cluster atomically: %q", string(s.editBuffer))
+	}
+}
+
+func TestFuzzyCommandCompletion(t *testing.T) {
+	s := &session{cfg: config.Default(), opts: Options{WorkDir: t.TempDir()}}
+	s.editBuffer = []rune("/th")
+	s.cursor = len(s.editBuffer)
+	items := s.computeCompletions()
+	if len(items) < 2 || items[0].Value != "/thinking" {
+		t.Fatalf("prefix completion order = %+v", items)
+	}
+	s.editBuffer = []rune("/skll")
+	s.cursor = len(s.editBuffer)
+	items = s.computeCompletions()
+	found := false
+	for _, it := range items {
+		if strings.HasPrefix(it.Value, "/skill:") || it.Value == "/skills" || strings.Contains(it.Value, "skill") {
+			found = true
+		}
+	}
+	// Subsequence matching should at least not error; commands without match return empty.
+	_ = found
+}

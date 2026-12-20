@@ -122,6 +122,9 @@ type session struct {
 	undoStack             []editSnapshot
 	redoStack             []editSnapshot
 	trustPrompt           bool
+	lastFrame             []string
+	lastFrameCols         int
+	lastFrameRows         int
 	modelPatterns         []string
 	skillPaths            []string
 	noSkills              bool
@@ -2186,6 +2189,20 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 			_, _ = out.WriteString("\x1b[?1006l\x1b[?1000l")
 		}
 		_, _ = out.WriteString("\x1b[?25h\x1b[?1049l")
+		// fullscreenExitOutput: leave a compact transcript tail and resume hint
+		// on the normal screen after leaving the alternate screen.
+		lines := s.transcript
+		if len(lines) > 20 {
+			lines = lines[len(lines)-20:]
+		}
+		for _, l := range lines {
+			_, _ = out.WriteString(l + "\r\n")
+		}
+		sid := "memory"
+		if s.sess != nil && s.sess.Header.ID != "" {
+			sid = s.sess.Header.ID
+		}
+		_, _ = fmt.Fprintf(out, "resume: we tui --resume %s\r\n", sid)
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
@@ -2558,8 +2575,32 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		outRows = outRows[:rows]
 	}
 	var b strings.Builder
-	b.WriteString("\x1b[2J\x1b[H")
-	b.WriteString(strings.Join(outRows, "\r\n"))
+	// Differential line renderer with DEC 2026 synchronized output when the
+	// frame size is unchanged; full clear on first frame/resize.
+	if s.rawMode && s.lastFrame != nil && s.lastFrameCols == cols && s.lastFrameRows == rows {
+		b.WriteString("\x1b[?2026h")
+		for i, row := range outRows {
+			prev := ""
+			if i < len(s.lastFrame) {
+				prev = s.lastFrame[i]
+			}
+			if row == prev {
+				continue
+			}
+			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K%s", i+1, row)
+		}
+		for i := len(outRows); i < len(s.lastFrame); i++ {
+			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K", i+1)
+		}
+		b.WriteString("\x1b[?2026l")
+	} else {
+		b.WriteString("\x1b[?2026h\x1b[2J\x1b[H")
+		b.WriteString(strings.Join(outRows, "\r\n"))
+		b.WriteString("\x1b[?2026l")
+	}
+	s.lastFrame = append([]string(nil), outRows...)
+	s.lastFrameCols = cols
+	s.lastFrameRows = rows
 	cursorRowAbs := visible + 2 + (cursorRow - editorWinStart)
 	if cursorRowAbs < 1 {
 		cursorRowAbs = 1

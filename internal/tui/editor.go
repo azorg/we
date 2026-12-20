@@ -418,6 +418,56 @@ func (s *session) insertText(text string) {
 	s.cursor += len(rs)
 }
 
+func isGraphemeExtend(r rune) bool {
+	if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) {
+		return true
+	}
+	if r == 0x200d || (r >= 0xfe00 && r <= 0xfe0f) || (r >= 0x1f3fb && r <= 0x1f3ff) {
+		return true
+	}
+	return false
+}
+
+func prevGrapheme(rs []rune, pos int) int {
+	if pos <= 0 {
+		return 0
+	}
+	if pos > len(rs) {
+		pos = len(rs)
+	}
+	i := pos - 1
+	for i > 0 {
+		if isGraphemeExtend(rs[i]) || rs[i] == 0x200d {
+			i--
+			continue
+		}
+		if rs[i-1] == 0x200d {
+			i--
+			continue
+		}
+		break
+	}
+	return i
+}
+
+func nextGrapheme(rs []rune, pos int) int {
+	if pos >= len(rs) {
+		return len(rs)
+	}
+	if pos < 0 {
+		pos = 0
+	}
+	i := pos + 1
+	for i < len(rs) {
+		if isGraphemeExtend(rs[i]) || rs[i] == 0x200d || rs[i-1] == 0x200d {
+			i++
+			continue
+		}
+		break
+	}
+	return i
+}
+
 func (s *session) deleteBack() {
 	if s.cursor <= 0 {
 		return
@@ -431,9 +481,10 @@ func (s *session) deleteBack() {
 		return
 	}
 	s.pushUndo()
-	deleted := string(s.editBuffer[s.cursor-1])
-	s.editBuffer = append(s.editBuffer[:s.cursor-1], s.editBuffer[s.cursor:]...)
-	s.cursor--
+	start := prevGrapheme(s.editBuffer, s.cursor)
+	deleted := string(s.editBuffer[start:s.cursor])
+	s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
+	s.cursor = start
 	s.pushKill(deleted)
 }
 
@@ -449,8 +500,9 @@ func (s *session) deleteForward() {
 		return
 	}
 	s.pushUndo()
-	deleted := string(s.editBuffer[s.cursor])
-	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[s.cursor+1:]...)
+	end := nextGrapheme(s.editBuffer, s.cursor)
+	deleted := string(s.editBuffer[s.cursor:end])
+	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[end:]...)
 	s.pushKill(deleted)
 }
 
@@ -816,13 +868,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "tui.editor.cursorDown", "tui.select.down":
 		s.moveDown()
 	case "tui.editor.cursorLeft":
-		if s.cursor > 0 {
-			s.cursor--
-		}
+		s.cursor = prevGrapheme(s.editBuffer, s.cursor)
 	case "tui.editor.cursorRight":
-		if s.cursor < len(s.editBuffer) {
-			s.cursor++
-		}
+		s.cursor = nextGrapheme(s.editBuffer, s.cursor)
 	case "tui.editor.cursorWordLeft":
 		s.cursor = s.wordLeft()
 	case "tui.editor.cursorWordRight":
@@ -985,13 +1033,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		case "end":
 			s.cursor = s.lineEnd()
 		case "left":
-			if s.cursor > 0 {
-				s.cursor--
-			}
+			s.cursor = prevGrapheme(s.editBuffer, s.cursor)
 		case "right":
-			if s.cursor < len(s.editBuffer) {
-				s.cursor++
-			}
+			s.cursor = nextGrapheme(s.editBuffer, s.cursor)
 		case "up":
 			s.moveUp()
 		case "down":
