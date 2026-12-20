@@ -1313,6 +1313,7 @@ func (s *session) settingsMenuText() string {
 		"  30 Strict config     [" + enabledWord(s.cfg.StrictConfig) + "]   unknown keys fail closed",
 		"  31 Project trust     [" + s.cfg.DefaultProjectTrust + "]   ask|trusted|denied",
 		"  32 Hide thinking     [" + enabledWord(s.cfg.HideThinkingBlock) + "]   hide streaming thinking blocks",
+		"  search <text>       filter settings by keyword",
 		"  0  Back",
 	}, "\n")
 }
@@ -1321,6 +1322,22 @@ func (s *session) handleMenu(line string) string {
 	line = strings.TrimSpace(line)
 	if line == "" {
 		return s.settingsMenuText()
+	}
+	if strings.HasPrefix(strings.ToLower(line), "search ") {
+		q := strings.ToLower(strings.TrimSpace(line[len("search "):]))
+		if q == "" {
+			return "usage: search <keyword>"
+		}
+		var matches []string
+		for _, l := range strings.Split(s.settingsMenuText(), "\n") {
+			if strings.Contains(strings.ToLower(l), q) {
+				matches = append(matches, l)
+			}
+		}
+		if len(matches) == 0 {
+			return "settings search: no matches"
+		}
+		return "settings matches:\n" + strings.Join(matches, "\n")
 	}
 	if s.menuStage == "keys" || s.menuStage == "keyaction" || s.menuStage == "keyedit" {
 		return s.handleKeybindingsMenu(line)

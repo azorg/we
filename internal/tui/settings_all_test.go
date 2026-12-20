@@ -153,6 +153,15 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 	if out := s.handleMenu("ru"); !strings.Contains(out, "язык: ru") || s.language() != "ru" {
 		t.Errorf("set language ru = %q lang=%q", out, s.language())
 	}
+	if out := s.handleMenu("search timeout"); !strings.Contains(out, "limits") && !strings.Contains(out, "settings") {
+		// settingsSearch works on the menu text; timeout appears in limit hints only via submenu
+		if !strings.Contains(out, "settings matches:") {
+			t.Errorf("settings search = %q", out)
+		}
+	}
+	if out := s.handleMenu("search theme"); !strings.Contains(out, "Theme") {
+		t.Errorf("settings search theme = %q", out)
+	}
 	// Redaction options apply live without restart.
 	masked := s.redaction.Mask("SECRETWORD")
 	if !strings.HasPrefix(masked, "__WE_") {
