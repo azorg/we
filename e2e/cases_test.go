@@ -874,7 +874,7 @@ func TestE2EMatrixRegistry(t *testing.T) {
 	caseIDs := []string{
 		"E2E-001", "E2E-002", "E2E-003", "E2E-004", "E2E-005", "E2E-006",
 		"E2E-007", "E2E-008", "E2E-009", "E2E-010", "E2E-011", "E2E-012",
-		"E2E-013", "E2E-014", "E2E-015", "E2E-016",
+		"E2E-013", "E2E-014", "E2E-015", "E2E-016", "E2E-017",
 	}
 	seen := map[string]bool{}
 	for _, id := range caseIDs {
@@ -917,6 +917,7 @@ func TestE2EMatrix(t *testing.T) {
 		{"E2E-014", case014},
 		{"E2E-015", case015},
 		{"E2E-016", case016},
+		{"E2E-017", case017},
 	}
 	for _, c := range cases {
 		c := c
