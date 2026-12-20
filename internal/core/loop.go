@@ -62,6 +62,14 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	if opts.Mode == "" {
 		opts.Mode = PermissionChat
 	}
+	if opts.ManagedPolicy != nil {
+		if opts.ManagedPolicy.RequireSandbox && tools.SandboxKind() == "none" {
+			return Result{}, fmt.Errorf("core: managed policy requires an OS sandbox, but none is available")
+		}
+		if capped := opts.ManagedPolicy.CapMode(string(opts.Mode)); capped != string(opts.Mode) {
+			opts.Mode = PermissionMode(capped)
+		}
+	}
 	if err := validateAttachments(opts); err != nil {
 		return Result{}, err
 	}
@@ -439,6 +447,14 @@ func authorizeTool(ctx context.Context, opts Options, call llm.ContentBlock, res
 }
 
 func authorizeToolDetailed(ctx context.Context, opts Options, call llm.ContentBlock, resource string) authOutcome {
+	if opts.ManagedPolicy != nil {
+		if ok, code := opts.ManagedPolicy.Check(call.Name, resource); !ok {
+			return authOutcome{policy: tools.StrictPolicy(), denial: fmt.Sprintf("permission denied: managed policy (%s) for %s", code, call.Name), rule: "managed", approver: "managed", code: code}
+		}
+		if err := opts.ManagedPolicy.RunHook(ctx, call.Name, resource, call.Input, opts.WorkDir, string(opts.Mode)); err != nil {
+			return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: " + err.Error(), rule: "managed-hook", approver: "managed", code: "managed_hook_denied"}
+		}
+	}
 	if opts.Mode == PermissionFullAccess {
 		return authOutcome{allowed: true, policy: tools.AllowAllPolicy(), rule: "mode:full-access", approver: "full-access"}
 	}

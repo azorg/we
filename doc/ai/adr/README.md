@@ -29,6 +29,7 @@
 | ADR-0010 | `0010-sensitive-data-masking.md` | обратимое маскирование на границе LLM | ПРИНЯТО | `D-25` |
 | ADR-0011 | `0011-multimodal-image-content-blocks.md` | image content blocks и вложения `@path` | ПРИНЯТО | `D-63` |
 | ADR-0012 | `0012-default-model-selectors.md` | селекторы `default-model` (`last`/`default`/`auto`) и `last-model` | ПРИНЯТО | `D-64` |
+| ADR-0013 | `0013-managed-policy.md` | managed policy и fail-closed hooks | ПРИНЯТО | `D-65` |
 
 ## Правила
 

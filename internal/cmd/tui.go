@@ -147,6 +147,16 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		mode = core.PermissionFullAccess
 		fmt.Fprintln(streams.Stderr, "we tui: warning: full-access granted (all tool approvals and guardrails bypassed)")
 	}
+	managed, ok := loadManagedPolicy(streams, "we tui")
+	if !ok {
+		return 1
+	}
+	if managed != nil {
+		if capped := managed.CapMode(string(mode)); capped != string(mode) {
+			fmt.Fprintf(streams.Stderr, "we tui: managed policy caps permission-mode to %s\n", capped)
+			mode = core.PermissionMode(capped)
+		}
+	}
 	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: permissions: %v\n", err)
@@ -240,12 +250,6 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Thinking:           resolved.Thinking,
 			Attachments:        attachments,
 			ModelInput:         resolved.ModelConfig.Input,
-			Audit:              auditRec,
-			AuditActor:         "main",
-			ToolLimits:         toolLimitsFromConfig(cfg),
-			SessionMaxTokens:   cfg.Limits.SessionMaxTokens,
-			SessionMaxCost:     cfg.Limits.SessionMaxCost,
-			SessionMaxDuration: sessionMaxDurationFromConfig(cfg),
 		}, prompt)
 		if err != nil {
 			return "", err
@@ -356,6 +360,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			OnEvent:            wrappedEvent,
 			Attachments:        attachments,
 			ModelInput:         resolved.ModelConfig.Input,
+			Audit:              auditRec,
+			AuditActor:         "main",
+			ManagedPolicy:      managed,
+			ToolLimits:         toolLimitsFromConfig(cfg),
+			SessionMaxTokens:   cfg.Limits.SessionMaxTokens,
+			SessionMaxCost:     cfg.Limits.SessionMaxCost,
+			SessionMaxDuration: sessionMaxDurationFromConfig(cfg),
 		}, prompt)
 	}
 	sessionDir = resolveSessionDir(sessionDir, cfg)

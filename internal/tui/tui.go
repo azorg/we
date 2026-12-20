@@ -20,6 +20,7 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/ext"
@@ -320,6 +321,19 @@ func (s *session) handleCommand(line string) string {
 	return spec.Handler(s, args)
 }
 
+func managedModeError(mode string) string {
+	p, err := policy.Load()
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if p != nil {
+		if capped := p.CapMode(mode); capped != mode {
+			return fmt.Sprintf("error: managed policy caps permission mode to %s", capped)
+		}
+	}
+	return ""
+}
+
 func (s *session) handlePermissions(args []string) string {
 	if s.permissions == nil {
 		return "error: permissions service unavailable"
@@ -328,6 +342,14 @@ func (s *session) handlePermissions(args []string) string {
 		entries, err := s.permissions.List()
 		if err != nil {
 			return "error: " + err.Error()
+		}
+		if mp, perr := policy.Load(); perr == nil && mp != nil {
+			for _, tool := range mp.DenyTools {
+				entries = append(entries, perm.ListEntry{Rule: perm.Rule{Tool: tool, Resource: "*", Effect: perm.Deny, Scope: perm.Scope("managed"), Source: "managed", Created: mp.Source}})
+			}
+			for _, rule := range mp.DenyResources {
+				entries = append(entries, perm.ListEntry{Rule: perm.Rule{Tool: rule.Tool, Resource: rule.Resource, Effect: perm.Deny, Scope: perm.Scope("managed"), Source: "managed", Created: mp.Source}})
+			}
 		}
 		var lines []string
 		lines = append(lines, "workspace: "+s.permissions.Workspace)
@@ -433,6 +455,9 @@ func (s *session) handlePermissions(args []string) string {
 		m, err := perm.ParseMode(rest[0])
 		if err != nil {
 			return "error: " + err.Error()
+		}
+		if msg := managedModeError(string(m)); msg != "" {
+			return msg
 		}
 		s.mode = core.PermissionMode(m)
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -1151,6 +1176,9 @@ func (s *session) handleMenu(line string) string {
 			m, err := perm.ParseMode(line)
 			if err != nil {
 				return "error: " + err.Error()
+			}
+			if msg := managedModeError(string(m)); msg != "" {
+				return msg
 			}
 			s.mode = core.PermissionMode(m)
 			svc := &config.Service{Dir: config.DefaultDir()}

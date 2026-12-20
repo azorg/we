@@ -125,11 +125,19 @@ we permissions mode full-access     # или chat|ask|accept-edits|full-access
   --hard`, `git push --force`) и сетевых команд по умолчанию; санитизация
   окружения дочерних процессов; лимиты времени/вывода.
 - Проектные ресурсы (`.we/`, `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, skills/prompts/AGENTS.md/роли) загружаются только после `we trust allow <путь>`; разовый override — `--approve/-a` (доверять на запуск) или `--no-approve/-na` (не доверять), без записи в trust. Приоритет конфигурации: флаги > env > проект > пользователь > defaults; проектные `permission-mode` и `redaction` могут только ужесточать эффективные пользовательские настройки.
+- Managed policy (высший приоритет, ADR-0013): `/etc/we/policy.yaml` или
+  `WE_MANAGED_POLICY` может ограничить `permission-mode`, запретить
+  инструменты/ресурсы (`deny-tools`, `deny-resources`), требовать
+  ОС-песочницу (`require-sandbox`) и запускать fail-closed hook
+  `tool-call-before`; политика перекрывает пользовательские/проектные
+  правила и full-access. `we permissions list` показывает правила
+  `managed`; CLI/TUI не позволяют поднять режим выше cap.
 - Телеметрии нет: `we` не собирает и не отправляет аналитику.
 - Структурированные логи идут через `xlog` только в stderr (stdout в
   JSON/RPC и TUI не загрязняется): `--verbose` включает debug-диагностику,
   `--log-level debug|info|warn|error` (глобально или у `run`/`tui`),
-  `WE_LOG_LEVEL` и `config.yaml: log-level` задают уровень; промпты,
+  `WE_LOG_LEVEL` и `config.yaml: log-level` задают уровень; `WE_LOG_FILE`
+  включает ротируемые 0600 logfmt-логи в файл вместо stderr; промпты,
   секреты и аргументы инструментов не логируются.
 
 ## Маскирование чувствительных данных

@@ -15,6 +15,7 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
@@ -48,6 +49,7 @@ type rpcSession struct {
 	pricing            core.Pricing
 	thinking           string
 	audit              *audit.Recorder
+	managed            *policy.Policy
 	toolLimits         tools.Limits
 	maxSessionTokens   int
 	maxSessionCost     float64
@@ -200,6 +202,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			SessionMaxTokens:   s.maxSessionTokens,
 			SessionMaxCost:     s.maxSessionCost,
 			SessionMaxDuration: s.maxSessionDuration,
+			ManagedPolicy:      s.managed,
 		}, prompt)
 		if err != nil {
 			code := "prompt_failed"

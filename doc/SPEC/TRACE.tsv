@@ -10,10 +10,10 @@ AC-ZERO-001	PASS	`doc/ai/qa/zero-config.md`: копирование бинаря
 INV-BUILD-001	PASS	`CGO_ENABLED=0`, 5 внешних модулей в `pkg/EXTERNAL.md`, `check-external` PASS	-
 INV-BUILD-002	PASS	версия только из `VERSION.txt`, проверяется `check-scaffold.sh`	-
 INV-CFG-001	PASS	YAML/JSON, env, валидация; проектный overlay `D-34` реализован (`LoadWorkspace`, `--approve/--no-approve`), но полный набор ключей схемы ещё не покрыт	-
-INV-EXT-001	PARTIAL	манифест/permissions/рантаймы есть; единый capability/events/commands API в ядре не завершён	-
-INV-EXT-002	PARTIAL	Lua sandbox; Go/Python-процессы пока без bwrap-профиля `D-36`, capability fs/net/secrets не реализован	-
+INV-EXT-001	PARTIAL	манифест/permissions/рантаймы/audit есть; единый capability/events/commands API в ядре не завершён	-
+INV-EXT-002	PARTIAL	Lua sandbox; Go/Python-процессы в bwrap с сетевым allowlist по permissions и маскированием секретов; capability fs/exec/secrets/model/tools декларируются, но не все принудительно ограничены в рантаймах	-
 INV-PROC-001	PROC	SPEC/решения/планы ведутся; трасса `TRACE.tsv` пока отсутствует	-
-INV-SEC-001	PARTIAL	0600 auth/permissions/audit, trust, redaction, secret scan в make check; нет managed policy	-
+INV-SEC-001	PASS	fail-closed права/trust/redaction/0600/audit/secret scan/managed policy; телеметрии нет; гейты sast-gate/trace-check	-
 INV-TERM-001	PARTIAL	общее ядро/сервис конфигурации; отдельного паритетного теста CLI↔TUI действий мало	-
 REQ-AGENT-001	PARTIAL	роли `agents/*.md` (model/max-steps/max-tokens/max-duration), tool `agent`, отдельный контекст, наследование прав/redaction/guardrails, рекурсия по `subagent-max-depth`, debug-логи start/finish/tokens/duration без промпта, таймаут роли; тесты `subagent_runner_test.go`; нет параллельной оркестрации и сессий субагентов	-
 REQ-AGENT-002	OPEN	auto-роутинг (малая локальная/большая облачная) не реализован (`SHOULD`, `OPEN-11`)	-
@@ -67,7 +67,7 @@ REQ-E-031	PASS	Lua timeout/sandbox, Go/Python bwrap/таймауты, ошибк
 REQ-E-032	PASS	`make test-race` PASS по всем пакетам 2026-12-20; отмена/таймауты/завершение горутин покрыты тестами core/llm/tools	-
 REQ-E-040	PASS	xlog logfmt уровни/формат/ротация (`WE_LOG_FILE`), stderr по умолчанию и при TUI/JSON, без секретов/PII, `we doctor`/`we diag`, телеметрии нет; тесты `internal/log`, `internal/cmd/logging_test.go`	-
 REQ-E-041	PASS	`we diag [--output FILE]` только по явному действию, предупреждение о содержимом, bundle 0600 без секретов/промптов/сырых аргументов/сессий/логов; тест `TestDiagBundleSanitized`	-
-REQ-EXT-001	PARTIAL	манифест/валидация/scaffold/lint/state, Lua runtime, Go/Python JSON-RPC клиент, MCP, skills/prompts; Lua tools загружаются в `run/TUI`; нет единого capability-API/событий/hooks/команд/флагов/провайдеров/рендереров и загрузки Go/Python в ...	-
+REQ-EXT-001	PARTIAL	манифест/валидация/scaffold/lint/state, Lua/Go/Python runtime в bwrap, MCP, skills/prompts, tools в run/TUI; нет единого capability/events/hooks/commands/flags/providers/renderers API в ядре	-
 REQ-EXT-010	PASS	документация автора RU/EN (`doc/manual/extensions.{ru,en}.md`), `we ext new/lint/test/invoke` с машиночитаемой `--json` диагностикой, пилот 12/12 PASS (`AC-EXT-01`)	-
 REQ-EXT-020	PASS	`.we-pack`, `MANIFEST.sha256`, traversal/secret-защиты, `install --yes` без исполнения, Ed25519 `MANIFEST.sig`, `--trusted-keys`, `--review-token`, tamper/invalid signature reject, `enable/disable/uninstall`, export/import алиасы; тесты `pkg/ext/pack_test.go`; внешний хостинг каталога отложен `D-48`/`OPEN-13`	-
 REQ-EXT-030	PASS	Lua pure-Go sandbox с лимитами; Go/Python JSON-RPC stdio в Linux bubblewrap (ro-root, private /tmp/proc, sanitized env, net только по permissions), явная ошибка без bwrap, `we ext test`/`invoke`, интеграционные тесты `pkg/ext/*runtime_test.go`, `internal/cmd/ext_runtime_test.go`, пилот 12/12	-
@@ -92,11 +92,11 @@ REQ-ROLE-001	PASS	роли/владелец/утверждающий зафик�
 REQ-ROLE-002	PASS	ответственность Автора за требования/релиз закреплена `AGENTS.md`/`SPEC-K`/`SPEC-Q`; агент не утверждает свою работу	-
 REQ-ROLE-003	PASS	роли/границы в планах/отчётах (`0050..0059`, QA-протоколы), эскалация Автору при решениях/рисках; гейты не отключаются	-
 REQ-ROLE-004	PASS	`AGENTS.md`/`D-08` включать правки Автора как есть, `D-07` push только по указанию; коммиты локальные в `develop`	-
-REQ-SEC-001	PARTIAL	fail-closed permissions/trust/redaction/0600/secret scan в make check (sast-gate), audit journal; нет managed policy и полного secret-scan контента вложений	-
+REQ-SEC-001	PASS	fail-closed permissions/trust/redaction/0600/secret scan в make check (sast-gate), audit journal, managed policy/hooks, отсутствие телеметрии; тесты security/core/cmd/policy	-
 REQ-SEC-002	PASS	pkg/EXTERNAL.md + check-external, .we-pack SHA-256/Ed25519/review-hash/install --yes без исполнения; тесты TestPack*	-
 REQ-SEC-003	PASS	default chat, approvals once/session/project/global/deny + dir-subtree, единый CLI/TUI сервис, --full-access/--yolo/--auto с предупреждением; тесты perm/core/AC-SEC-02	-
 REQ-SEC-004	PASS	guard/workspace/protected paths/sandbox/permissions, project overlay только сужает, агент не расширяет права; тесты guard/perm/trust	-
-REQ-SEC-010	PARTIAL	permissions в манифесте deny-by-default, валидация wildcard; нет принудительного capability fs/net/exec/secrets/model/tools/limits в рантаймах и аудита	-
+REQ-SEC-010	PARTIAL	permissions в манифесте deny-by-default, wildcard validation, bwrap для Go/Python (net по permissions), Lua sandbox, audit tool-вызовов; нет полного принудительного capability fs/exec/secrets/model/tools/limits и аудита действий расширений	-
 REQ-SEC-020	PASS	auth.yaml 0600/env/redaction, print-* только явно, секреты не в конфиге/логах/argv; тесты Test_Auth*, Test_ResolveAPIKeyPrecedence, TestDefaultMasking*	-
 REQ-SEC-021	PASS	project trust store/CLI/TUI, resource gating, project overlay только сужает, `--approve/--no-approve`, `default-project-trust` ask|trusted|denied (default ask); тесты `TestDefaultProjectTrustConfig`/trust resources	-
 REQ-SEC-022	PASS	permissions/approvals/guard/workspace boundary, shell-ошибки без секретов; тесты perm/core/guard	-
@@ -109,16 +109,16 @@ REQ-SEC-030	PASS	канонический workspace, symlink/escape deny, защ
 REQ-SEC-031	PASS	su/sudo/doas/pkexec/runas/gosu/setpriv/mount/umount и обёртки/группировки/shell -c/eval; тесты Test_GuardBash*	-
 REQ-SEC-032	PASS	полный разбор invocation (wrappers/пайпы/редиректы/подстановки/обфускация hex/base64/xxd/metadata/sockets), rm/dd/mkfs/git/packages; тесты Test_GuardBash*	-
 REQ-SEC-033	PARTIAL	санитизированное env + safe Git defaults, network/privileged socket/SSH-agent deny, timeout/WaitDelay/bounded output, kill process group на Linux, настраиваемые лимиты `limits.*`; нет memory/process-count caps	-
-REQ-SEC-034	PARTIAL	порядок mode/guard/rules/approval, fail-closed неизвестный инструмент, audit решений/подтверждений; нет managed policy и hooks tool_call_before	-
+REQ-SEC-034	PASS	детерминированный конвейер mode→managed deny/hook→guard/rules (deny>ask>allow, project только сужает)→approval (точный tool+resource, once/session/project/global/deny)→sandbox; managed policy перекрывает full-access, hook fail-closed, неизвестный инструмент/неразбираемый ввод deny, audit фиксирует правило/подтвердившего; тесты core/cmd/policy	-
 REQ-SEC-035	PASS	secret paths deny, content-secret scan при read/grep (PEM/ключи/токены), redaction исходящих данных, `--preview-request`/`/preview-request`, сессии/экспорт/логи без секретов; тесты `security_test.go`/redaction	-
 REQ-SEC-036	PARTIAL	trust/protected config, sanitize ANSI/control/bidi/zero-width Unicode в markdown/TUI, prompt injection отделён от политики; нет явного показа источника каждого действия в UI	-
 REQ-SEC-037	PARTIAL	pkg/EXTERNAL, pack signature/review-token, install no-exec, protected config; нет trust handoff/Git safe-flags проверки	-
 REQ-SEC-038	PARTIAL	max-steps/max-tokens, `limits.*` (bash timeout/output, read/grep, LLM/extension timeouts, session-max-tokens/cost/duration), subagent max-depth/duration, kill process group; нет памяти/диска/числа процессов/параллелизма и полного cleanup фоновых процессов	-
 REQ-SEC-039	PARTIAL	`internal/audit` append-only журнал `~/.we/audit/audit.jsonl` 0600 (digest ресурса/аргументов, режим/правило/подтвердивший/решение), запись решений инструментов/субагентов/config/redaction/trust/permissions, `we audit list|export|path`, TUI-события инструментов; нет автоматических файловых снимков/undo для write/edit	-
-REQ-SEC-040	PARTIAL	Linux bwrap strict shell/расширения, private /tmp/proc, ro-root, network по permissions, sandbox.kind в doctor; нет fail-closed managed policy и Seatbelt/Windows	-
+REQ-SEC-040	PARTIAL	Linux bwrap strict shell/расширения, private /tmp/proc, ro-root, network по permissions, sandbox.kind в doctor, managed `require-sandbox` fail-closed; Seatbelt/Windows sandbox остаются `OPEN-01`	-
 REQ-SEC-041	PARTIAL	guard защищает .we/.git/AGENTS/CI/hooks/config, safe Git env defaults (no pager/fsmonitor/hooks/prompts/bare), pack/trust проверки; нет полного trust handoff для IDE/CI/интерпретаторов	-
 REQ-SEC-042	PARTIAL	субагенты наследуют mode/permissions/redaction/limits, max-depth/max-duration/logs; нет аудита-квитанций и видимости в сессии	-
-REQ-SEC-043	PARTIAL	permissions.yaml 0600/0700, CLI/TUI единый сервис, project только deny/ask, once/session не persist, audit; нет managed policy	-
+REQ-SEC-043	PASS	`permissions.yaml` 0600/0700, CLI/TUI единый сервис, project только deny/ask, once/session не persist, audit, managed policy `/etc/we/policy.yaml`/`WE_MANAGED_POLICY` с высшим приоритетом и источником `managed` в `we permissions list`; тесты perm/cmd/policy	-
 REQ-SEC-044	PASS	redaction default-on на границе LLM (system/history/user/tool args/results/descriptions) + streaming; тесты TestRun_Redaction*, TestDefaultMasking*	-
 REQ-SEC-045	PASS	vault только в памяти, стабильные неповторяемые токены, сессии/логи/preview без сырых значений; тесты redaction/core	-
 REQ-SEC-046	PASS	redaction.tags/entities/allowlist, CLI/TUI preview (`we redaction preview`, `/redaction preview`, `/preview-request`); тесты config/redaction/cmd/tui	-
@@ -139,8 +139,8 @@ REQ-TEST-008	PASS	Go fuzz цели: `internal/config/fuzz_test.go` (YAML/JSON/mo
 REQ-TEST-009	PASS	`scripts/tui-tmux-test.py` 80x24/100x30/40x10, реестр `TUI-CHECKS.tsv` + drift-гейт, `build/tui-tmux/report.json`, SKILL `.agents/skills/we-tui-testing`, протокол `tui-pi-parity.md`, цель `make tui-tmux-check` в check	-
 REQ-TEST-010	PASS	`make e2e-matrix-check`: реальный `bin/we` в изолированных HOME/agent/workspace против mock HTTP/SSE/MCP, 16/16 PASS, `build/e2e/report.json`, `E2E-MATRIX.tsv`/`e2e-protocol.md`	-
 REQ-TOOL-001	PASS	read/bash/edit/write/grep/find/ls, `--tools/-xt/-nt/-nbt`, `defaultTools` в схеме пока отсутствует (флаги работают)	-
-REQ-TOOL-002	PARTIAL	chat/ask/accept-edits/full-access, approvals once/session/project/global/deny, dir-subtree, guard/sandbox Linux bwrap, project trust, audit; нет managed policy и Seatbelt/Windows sandbox (`OPEN-01/15`)	-
-REQ-TOOL-003	PARTIAL	лимиты/таймауты вывода bash/инструментов (`limits.*`) и структурированные ошибки; нет полного capability-API для всех рантаймов	-
+REQ-TOOL-002	PARTIAL	chat/ask/accept-edits/full-access, approvals once/session/project/global/deny, dir-subtree, guard/sandbox Linux bwrap, project trust, audit, managed policy; Seatbelt/Windows sandbox — `OPEN-01`	-
+REQ-TOOL-003	PARTIAL	лимиты/таймауты вывода bash/инструментов (`limits.*`), структурированные ошибки; нет полного capability-API для всех рантаймов	-
 REQ-TUI-001	PARTIAL	большинство slash-команд и клавиш есть; `/settings`/`/resume`/`/login`/`/logout` — упрощённые, нет `/lang`	-
 REQ-TUI-002	PARTIAL	fullscreen/regular, редактор/перенос/autocomplete/скроллбар/темы/история; нет полного pi-уровня `011..018` и i18n RU/EN	-
 REQ-TUI-003	PARTIAL	общий сервис конфигурации/core; матрица паритета действий CLI↔TUI не оформлена тестами	-

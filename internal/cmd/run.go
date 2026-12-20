@@ -209,6 +209,16 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if auto || fullAccess || yolo {
 		permMode = core.PermissionFullAccess
 	}
+	managed, ok := loadManagedPolicy(streams, "we run")
+	if !ok {
+		return 1
+	}
+	if managed != nil {
+		if capped := managed.CapMode(string(permMode)); capped != string(permMode) {
+			fmt.Fprintf(streams.Stderr, "we run: managed policy caps permission-mode to %s\n", capped)
+			permMode = core.PermissionMode(capped)
+		}
+	}
 	key := apiKey
 	if !previewRequest {
 		if key == "" {
@@ -386,7 +396,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			noSession: sessSel.noSession, noContext: noContext, systemPrompt: systemText,
 			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory, audit: auditRec,
 			toolLimits: toolLimitsFromConfig(cfg), maxSessionTokens: cfg.Limits.SessionMaxTokens,
-			maxSessionCost: cfg.Limits.SessionMaxCost, maxSessionDuration: sessionMaxDurationFromConfig(cfg),
+			maxSessionCost: cfg.Limits.SessionMaxCost, maxSessionDuration: sessionMaxDurationFromConfig(cfg), managed: managed,
 		}
 		return rs.run()
 	}
@@ -443,6 +453,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Audit:              auditRec,
 		AuditActor:         "main",
 		SessionID:          jsonSessionID,
+		ManagedPolicy:      managed,
 		ToolLimits:         toolLimitsFromConfig(cfg),
 		SessionMaxTokens:   cfg.Limits.SessionMaxTokens,
 		SessionMaxCost:     cfg.Limits.SessionMaxCost,

@@ -124,11 +124,18 @@ we permissions mode full-access     # or chat|ask|accept-edits|full-access
   `git push --force`) and network commands denied by default; sanitized
   child environment; time/output limits.
 - Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, skills/prompts/AGENTS.md/roles) load only after `we trust allow <path>`; use `--approve/-a` (trust for this run) or `--no-approve/-na` (do not trust) as one-time overrides without writing the trust store. Configuration precedence: flags > env > project > user > defaults; project `permission-mode` and `redaction` can only tighten effective user settings.
+- Managed policy (highest priority, ADR-0013): `/etc/we/policy.yaml` or
+  `WE_MANAGED_POLICY` can cap `permission-mode`, deny tools/resources
+  (`deny-tools`, `deny-resources`), require an OS sandbox
+  (`require-sandbox`), and run a fail-closed `tool-call-before` hook; it
+  overrides user/project rules and full-access. `we permissions list`
+  shows `managed` rules; CLI/TUI reject raising the mode above the cap.
 - No telemetry: `we` collects and sends no analytics.
 - Structured logs use `xlog` on stderr only (never stdout in JSON/RPC or
   TUI): `--verbose` enables debug diagnostics, `--log-level
   debug|info|warn|error` (global or on `run`/`tui`), `WE_LOG_LEVEL` and
-  `config.yaml: log-level` select the level; prompts, credentials and tool
+  `config.yaml: log-level` select the level; set `WE_LOG_FILE` to write rotated
+  0600 logfmt logs to a file instead of stderr; prompts, credentials and tool
   arguments are not logged.
 
 ## Sensitive-data masking

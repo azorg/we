@@ -884,6 +884,17 @@ ADR-0011, `REQ-LLM-013`, `REQ-TUI-024`, `REQ-LLM-001`, `SPEC-D` §6,
 `internal/config`/`cmd`/`tui`, тесты `default_model_test.go`, руководство
 RU/EN, man.
 
+`D-65` ПРИНЯТО 2026-12-20 (закрытие `REQ-SEC-034/043`, план 0055).
+Managed policy реализована как внешний `/etc/we/policy.yaml`
+(`WE_MANAGED_POLICY` для тестов/развёртываний): `permission-mode` только
+сужает режим, `deny-tools`/`deny-resources` перекрывают full-access и
+правила, `require-sandbox` даёт fail-closed ошибку при отсутствии
+ОС-песочницы, `tool-call-before` hook выполняется до правил/подтверждений
+и при ошибке/таймауте отклоняет вызов. `we permissions list` показывает
+источник `managed`; CLI/TUI не позволяют поднять режим выше cap. ADR-0013.
+Последствия: `internal/policy`, `internal/core`, `internal/cmd`,
+`internal/tui`, тесты policy/core/cmd, `TRACE-MAP`/SPEC-F.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

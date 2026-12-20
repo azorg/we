@@ -199,6 +199,9 @@ type Options struct {
 
 	// SessionMaxDuration caps wall-clock run duration (0: unlimited).
 	SessionMaxDuration time.Duration
+
+	// ManagedPolicy is the highest-priority system policy (nil when none).
+	ManagedPolicy *policy.Policy
 }
     Options configures one agent loop run.
 

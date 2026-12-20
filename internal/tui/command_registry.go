@@ -269,6 +269,9 @@ func builtinCommandSpecs() []commandSpec {
 				if err != nil {
 					return "error: " + err.Error()
 				}
+				if msg := managedModeError(string(m)); msg != "" {
+					return msg
+				}
 				s.mode = core.PermissionMode(m)
 				if s.mode == core.PermissionFullAccess {
 					return "warning: full-access granted (all approvals and guardrails bypassed)\nmode: full-access"
@@ -281,6 +284,9 @@ func builtinCommandSpecs() []commandSpec {
 			Description: "Switch this TUI session to full-access, bypassing tool approvals and guardrails.",
 			Usage:       "/full-access", Examples: []string{"/full-access"},
 			Handler: func(s *session, _ []string) string {
+				if msg := managedModeError(string(core.PermissionFullAccess)); msg != "" {
+					return msg
+				}
 				s.mode = core.PermissionFullAccess
 				return "warning: full-access granted (all approvals and guardrails bypassed)\nmode: full-access"
 			},

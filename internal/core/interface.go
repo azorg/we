@@ -10,6 +10,7 @@ import (
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
 )
@@ -268,6 +269,9 @@ type Options struct {
 
 	// SessionMaxDuration caps wall-clock run duration (0: unlimited).
 	SessionMaxDuration time.Duration
+
+	// ManagedPolicy is the highest-priority system policy (nil when none).
+	ManagedPolicy *policy.Policy
 }
 
 // Loop is the agent-loop component contract.

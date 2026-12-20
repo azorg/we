@@ -17,6 +17,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/trust"
@@ -118,6 +119,19 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		} else if resolved.MaxTokens > 0 {
 			maxTokens = resolved.MaxTokens
 		}
+		managed, managedErr := policy.Load()
+		if managedErr != nil {
+			return "", managedErr
+		}
+		subMode := mode
+		if managed != nil {
+			if managed.RequireSandbox && tools.SandboxKind() == "none" {
+				return "", fmt.Errorf("managed policy requires an OS sandbox, but none is available")
+			}
+			if capped := managed.CapMode(string(subMode)); capped != string(subMode) {
+				subMode = core.PermissionMode(capped)
+			}
+		}
 		maxSteps := cfg.MaxSteps
 		if role.MaxSteps > 0 {
 			maxSteps = role.MaxSteps
@@ -175,6 +189,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			SessionMaxTokens:   cfg.Limits.SessionMaxTokens,
 			SessionMaxCost:     cfg.Limits.SessionMaxCost,
 			SessionMaxDuration: sessionMaxDurationFromConfig(cfg),
+			ManagedPolicy:      managed,
 		}, req.Prompt)
 		if err != nil {
 			if logger != nil {

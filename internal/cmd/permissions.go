@@ -12,6 +12,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/policy"
 )
 
 // permissionsApp implements the unified `we permissions` command family.
@@ -119,6 +120,14 @@ func runPermissionsList(streams IO, args []string) int {
 	mode := string(perm.ModeChat)
 	if cfg, err := config.Load(""); err == nil {
 		mode = cfg.PermissionMode
+	}
+	if mp, perr := policy.Load(); perr == nil && mp != nil {
+		for _, tool := range mp.DenyTools {
+			entries = append(entries, perm.ListEntry{Rule: perm.Rule{Tool: tool, Resource: "*", Effect: perm.Deny, Scope: perm.Scope("managed"), Source: "managed", Created: mp.Source}})
+		}
+		for _, rule := range mp.DenyResources {
+			entries = append(entries, perm.ListEntry{Rule: perm.Rule{Tool: rule.Tool, Resource: rule.Resource, Effect: perm.Deny, Scope: perm.Scope("managed"), Source: "managed", Created: mp.Source}})
+		}
 	}
 	payload := struct {
 		Workspace string           `json:"workspace"`
@@ -315,6 +324,15 @@ func runPermissionsMode(streams IO, args []string) int {
 		return 2
 	}
 	canonical := string(mode)
+	if managed, err := policy.Load(); err != nil {
+		fmt.Fprintf(streams.Stderr, "we permissions mode: %v\n", err)
+		return 1
+	} else if managed != nil {
+		if capped := managed.CapMode(canonical); capped != canonical {
+			fmt.Fprintf(streams.Stderr, "we permissions mode: managed policy caps permission mode to %s\n", capped)
+			return 1
+		}
+	}
 	svc := &config.Service{Dir: config.DefaultDir()}
 	if _, err := svc.Update(func(cfg *config.Config) error {
 		cfg.PermissionMode = canonical
