@@ -151,21 +151,35 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	}), nil
 }
 
-// executeTool checks permissions and runs one tool_use block. nextSubagent,
-// when non-nil, allocates the identifier and event sink of an "agent" tool
-// call (the parent loop owns the identifier counter).
-func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, nextSubagent func() (string, func(Event))) (result llm.ContentBlock) {
-	result = llm.ContentBlock{
-		Type:      "tool_result",
-		ToolUseID: call.ID,
-	}
+// beginToolCall emits the start events and extension hooks for one tool call
+// and returns its normalized resource string.
+func beginToolCall(opts Options, call llm.ContentBlock) string {
 	if opts.OnEvent != nil {
 		opts.OnEvent(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
 	}
 	resource := tools.CallResource(call.Name, call.Input)
 	emitExtension(opts, "tool_call", map[string]any{"tool": call.Name, "input": string(call.Input)})
 	emitExtension(opts, "tool_execution_start", map[string]any{"tool": call.Name, "input": string(call.Input)})
+	return resource
+}
+
+// executeTool checks permissions and runs one tool_use block. nextSubagent,
+// when non-nil, allocates the identifier and event sink of an "agent" tool
+// call (the parent loop owns the identifier counter).
+func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, nextSubagent func() (string, func(Event))) llm.ContentBlock {
+	resource := beginToolCall(opts, call)
 	out := authorizeToolDetailed(ctx, opts, call, resource)
+	return executeAuthorizedTool(ctx, opts, reg, call, resource, out, nextSubagent)
+}
+
+// executeAuthorizedTool runs one already-authorized tool call, recording audit
+// and extension result events. Splitting authorization from execution lets the
+// parallel subagent batch ask approvals sequentially before launching workers.
+func executeAuthorizedTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, resource string, out authOutcome, nextSubagent func() (string, func(Event))) (result llm.ContentBlock) {
+	result = llm.ContentBlock{
+		Type:      "tool_result",
+		ToolUseID: call.ID,
+	}
 	defer func() {
 		recordToolAudit(opts, call, resource, out, result)
 		payload := map[string]any{"tool": call.Name, "output": result.Content, "is_error": result.IsError}

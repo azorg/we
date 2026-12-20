@@ -723,13 +723,23 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 			break
 		}
 	}
-	if allAgents && a.opts.MaxParallelSubagents > 1 && len(toolUses) > 1 && a.opts.Approver == nil {
+	if allAgents && a.opts.MaxParallelSubagents > 1 && len(toolUses) > 1 {
+		// Preflight every call sequentially: decode, hooks, authorization/
+		// approval, subagent id allocation and start events. This keeps
+		// approvals and callbacks serialized and assigns ids (s1, s2, ...) in
+		// tool-call order before any worker starts (ADR-0026 §5.1).
+		type preparedCall struct {
+			call         llm.ContentBlock
+			resource     string
+			out          authOutcome
+			nextSubagent func() (string, func(Event))
+		}
 		sem := make(chan struct{}, a.opts.MaxParallelSubagents)
 		durations := make([]int64, len(toolUses))
 		rejected := make([]bool, len(toolUses))
-		var wg sync.WaitGroup
+		blocked := make([]bool, len(toolUses))
+		prepared := make([]preparedCall, len(toolUses))
 		for i, call := range toolUses {
-			i, call := i, call
 			decoded := call
 			var unresolved []string
 			if len(call.Input) > 0 {
@@ -740,13 +750,45 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 				results[i] = unresolvedPlaceholderResult(call, unresolved)
 				continue
 			}
+			if a.opts.Hooks.BeforeToolCall != nil {
+				if err := a.opts.Hooks.BeforeToolCall(ctx, decoded); err != nil {
+					blocked[i] = true
+					results[i] = llm.ContentBlock{
+						Type:      "tool_result",
+						ToolUseID: decoded.ID,
+						Content:   truncateToolOutput("tool blocked: " + err.Error()),
+						IsError:   true,
+					}
+					continue
+				}
+			}
+			resource := beginToolCall(a.opts, decoded)
+			out := authorizeToolDetailed(ctx, a.opts, decoded, resource)
+			item := preparedCall{call: decoded, resource: resource, out: out}
+			if out.err == nil && out.allowed && decoded.Name == "agent" && a.opts.Subagents != nil {
+				id, sink := a.subagentCall()
+				item.nextSubagent = func() (string, func(Event)) { return id, sink }
+			}
+			prepared[i] = item
+		}
+		var wg sync.WaitGroup
+		for i := range toolUses {
+			if rejected[i] || blocked[i] {
+				continue
+			}
+			i := i
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				sem <- struct{}{}
 				defer func() { <-sem }()
 				start := time.Now()
-				results[i] = a.executeToolWithHooks(ctx, decoded)
+				item := prepared[i]
+				result := executeAuthorizedTool(ctx, a.opts, a.reg, item.call, item.resource, item.out, item.nextSubagent)
+				if a.opts.Hooks.AfterToolCall != nil {
+					a.opts.Hooks.AfterToolCall(ctx, item.call, result)
+				}
+				results[i] = result
 				durations[i] = time.Since(start).Milliseconds()
 			}()
 		}
