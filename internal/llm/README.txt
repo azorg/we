@@ -2,30 +2,16 @@ package llm // import "github.com/azorg/we/internal/llm"
 
 Package llm implements LLM provider clients for We Extend.
 
-The initial slice provides the OpenCode Go provider using the Anthropic
-Messages-compatible endpoint at opencode.ai/inference/go/anthropic. Requests are
-plain JSON over HTTPS and require both x-api-key and x-opencode-session headers.
+Adapters cover the Anthropic Messages API, OpenAI-compatible endpoints,
+Google Generative AI and Ollama. Requests are plain JSON over HTTPS; provider
+selection, base URLs, models and credentials come from configuration, flags or
+environment.
 
 The package is transport-only: it does not read configuration files, persist
 sessions, or log secrets. Callers supply credentials and model selection and
 should not include API keys in error messages or logs.
 
 CONSTANTS
-
-const (
-	// DefaultOpenCodeGoProvider is the built-in provider identifier.
-	DefaultOpenCodeGoProvider = "opencode-go"
-
-	// DefaultOpenCodeGoBaseURL is the Anthropic-compatible OpenCode Go API base.
-	DefaultOpenCodeGoBaseURL = "https://opencode.ai/inference/go/anthropic"
-
-	// DefaultOpenCodeGoModel is the default chat model identifier.
-	DefaultOpenCodeGoModel = "deepseek-v4.1-flash"
-
-	// AnthropicVersion is sent in the anthropic-version header.
-	AnthropicVersion = "2023-06-01"
-)
-    Default provider settings for the OpenCode Go endpoint.
 
 const (
 	// APIAnthropicMessages is the Anthropic Messages API.
@@ -45,6 +31,9 @@ const (
 	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
 	DefaultRetryBaseDelay = 500 * time.Millisecond
 )
+const AnthropicVersion = "2023-06-01"
+    AnthropicVersion is sent in the anthropic-version header.
+
 const MaxImageBytes = 5 << 20
     MaxImageBytes is the maximum raw image size accepted for image attachments.
 
@@ -59,6 +48,9 @@ var ErrEmptyResponse = errors.New("llm: empty provider response")
 
 var ErrMissingAPIKey = errors.New("llm: missing API key")
     ErrMissingAPIKey is returned when no API key is supplied.
+
+var ErrMissingModel = errors.New("llm: missing model")
+    ErrMissingModel is returned when no model identifier is provided.
 
 
 FUNCTIONS
@@ -100,8 +92,7 @@ func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
 TYPES
 
 type AnthropicClient struct {
-	// BaseURL is the API base (for OpenCode Go:
-	// https://opencode.ai/inference/go/anthropic).
+	// BaseURL is the API base URL.
 	BaseURL string
 
 	// APIKey is the provider API key (sent as x-api-key).
@@ -123,9 +114,6 @@ type AnthropicClient struct {
 	Headers map[string]string
 }
     AnthropicClient calls an Anthropic Messages-compatible endpoint.
-
-func NewOpenCodeGo(apiKey, model string) *AnthropicClient
-    NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
 
 func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response, error)
     Messages sends a Messages API request and decodes the response.

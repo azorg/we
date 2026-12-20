@@ -126,7 +126,7 @@ func TestMainRunUsesLuaExtensionTool(t *testing.T) {
 	_ = os.Chdir(ws)
 	defer os.Chdir(old)
 	var out, errOut bytes.Buffer
-	code := Main([]string{"we", "run", "--api-key", "k", "--base-url", llmSrv.URL, "--model", "m1", "--no-session", "--auto", "use tool"}, IO{Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "run", "--api-key", "k", "--base-url", llmSrv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "--auto", "use tool"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 || strings.TrimSpace(out.String()) != "done" || calls != 2 {
 		t.Fatalf("run ext tool: code=%d out=%q err=%q calls=%d", code, out.String(), errOut.String(), calls)
 	}

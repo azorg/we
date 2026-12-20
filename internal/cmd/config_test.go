@@ -17,8 +17,8 @@ func Test_Main_ConfigFlagsZeroConfig(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	var out, errOut bytes.Buffer
 	code := Main([]string{"we", "--genconf"}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 0 || !strings.Contains(out.String(), "provider: opencode-go") {
-		t.Fatalf("--genconf: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	if code != 0 || strings.Contains(out.String(), "opencode-go") || strings.Contains(out.String(), "deepseek") {
+		t.Fatalf("--genconf must not hardcode provider/model: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
@@ -33,8 +33,8 @@ func Test_Main_ConfigFlagsZeroConfig(t *testing.T) {
 	out.Reset()
 	errOut.Reset()
 	code = Main([]string{"we", "--showconf"}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 0 || !strings.Contains(out.String(), "provider: opencode-go") {
-		t.Fatalf("--showconf: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	if code != 0 || strings.Contains(out.String(), "opencode-go") || strings.Contains(out.String(), "deepseek") {
+		t.Fatalf("--showconf must not hardcode provider/model: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
@@ -70,7 +70,7 @@ func Test_Main_ConfigAndAuthCommands(t *testing.T) {
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "auth", "set", "--provider", "opencode-go", "--api-key-stdin"}, IO{Stdin: strings.NewReader("test-key\n"), Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "auth", "set", "--provider", "anthropic", "--api-key-stdin"}, IO{Stdin: strings.NewReader("test-key\n"), Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("auth set: code=%d err=%q", code, errOut.String())
 	}
@@ -79,13 +79,13 @@ func Test_Main_ConfigAndAuthCommands(t *testing.T) {
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "auth", "status"}, IO{Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "auth", "status", "--provider", "anthropic"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 || !strings.Contains(out.String(), "stored: yes") || strings.Contains(out.String(), "test-key") {
 		t.Fatalf("auth status: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "auth", "logout"}, IO{Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "auth", "logout", "--provider", "anthropic"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("auth logout: code=%d err=%q", code, errOut.String())
 	}

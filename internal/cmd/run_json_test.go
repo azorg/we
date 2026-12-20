@@ -20,7 +20,7 @@ func Test_Main_RunModeJSON(t *testing.T) {
 	}))
 	defer srv.Close()
 	var out, errOut strings.Builder
-	code := Main([]string{"we", "run", "--mode", "json", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "hello"}, IO{Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "run", "--mode", "json", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "hello"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
@@ -57,7 +57,7 @@ func Test_Main_RunModeJSONError(t *testing.T) {
 	}))
 	defer srv.Close()
 	var out, errOut strings.Builder
-	code := Main([]string{"we", "run", "--mode", "json", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "hello"}, IO{Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "run", "--mode", "json", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "hello"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 1 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
@@ -101,7 +101,7 @@ func Test_Main_RunModeRPC(t *testing.T) {
 		`{"id":"p1","method":"prompt","params":{"prompt":"hello"}}`,
 	}, "\n") + "\n"
 	var out, errOut strings.Builder
-	code := Main([]string{"we", "run", "--mode", "rpc", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session"}, IO{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "run", "--mode", "rpc", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session"}, IO{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
@@ -160,7 +160,7 @@ func Test_Main_RunModeRPCErrors(t *testing.T) {
 		`{"id":"s","method":"shutdown"}`,
 	}, "\n") + "\n"
 	var out, errOut bytesBuilder
-	code := Main([]string{"we", "run", "--mode", "rpc", "--api-key", "k", "--base-url", "http://127.0.0.1:1", "--model", "m1", "--no-session"}, IO{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "run", "--mode", "rpc", "--api-key", "k", "--base-url", "http://127.0.0.1:1", "--provider", "anthropic-messages", "--model", "m1", "--no-session"}, IO{Stdin: strings.NewReader(stdin), Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
@@ -219,7 +219,7 @@ func Test_Main_RunModeRPCAbort(t *testing.T) {
 	var out, errOut bytes.Buffer
 	done := make(chan int, 1)
 	go func() {
-		done <- Main([]string{"we", "run", "--mode", "rpc", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session"}, IO{Stdin: pr, Stdout: &out, Stderr: &errOut})
+		done <- Main([]string{"we", "run", "--mode", "rpc", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session"}, IO{Stdin: pr, Stdout: &out, Stderr: &errOut})
 	}()
 	_, _ = pw.Write([]byte(`{"id":1,"method":"prompt","params":{"prompt":"block"}}` + "\n"))
 	select {
@@ -283,7 +283,7 @@ func Test_Main_RunModeJSONStreaming(t *testing.T) {
 	}))
 	defer srv.Close()
 	var out, errOut strings.Builder
-	code := Main([]string{"we", "run", "--mode", "json", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "hello"}, IO{Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "run", "--mode", "json", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "hello"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}

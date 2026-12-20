@@ -68,7 +68,7 @@ func TestWrapLongLines(t *testing.T) {
 		t.Errorf("word wrap split word unexpectedly: %q", got)
 	}
 	// Footer fields should not split key:value mid-token when a boundary exists.
-	footer := Wrap("dir:/home/user/work/we  git:develop  model:opencode-go/deepseek-v4.1-flash  mode:chat  think:off", 80)
+	footer := Wrap("dir:/home/user/work/we  git:develop  model:provider/model  mode:chat  think:off", 80)
 	for _, l := range footer {
 		if strings.HasSuffix(l, "mod") || strings.HasSuffix(l, "thi") {
 			t.Errorf("field split mid-token: %q", footer)

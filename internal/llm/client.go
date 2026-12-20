@@ -47,6 +47,9 @@ type ProviderSpec struct {
 
 // NewClient creates a provider adapter for spec and model.
 func newRawClient(spec ProviderSpec, model string) (MessagesClient, error) {
+	if strings.TrimSpace(model) == "" {
+		return nil, ErrMissingModel
+	}
 	api, ok := NormalizeAPI(spec.API)
 	if !ok {
 		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)

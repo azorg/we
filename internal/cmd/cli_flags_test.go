@@ -24,7 +24,7 @@ func Test_Main_RunSessionSelectionFlags(t *testing.T) {
 	sessionDir := filepath.Join(agentDir, "sessions")
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	t.Setenv("OPENCODE_API_KEY", "test-key")
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
 	t.Chdir(ws)
 
 	var requests []int
@@ -37,7 +37,7 @@ func Test_Main_RunSessionSelectionFlags(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	common := []string{"run", "--base-url", srv.URL, "--model", "m1", "--session-dir", sessionDir}
+	common := []string{"run", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--session-dir", sessionDir}
 	code, out, errOut := runMain(t, append(append([]string{}, common...), "--session-id", "sess-one", "--name", "first name", "hello")...)
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("first run: code=%d out=%q err=%q", code, out, errOut)
@@ -99,7 +99,7 @@ func Test_Main_RunSessionSelectionFlags(t *testing.T) {
 }
 
 func Test_Main_SessionFlagConflicts(t *testing.T) {
-	t.Setenv("OPENCODE_API_KEY", "test-key")
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
 	cases := [][]string{
 		{"run", "--fork", "s1", "--session", "s2", "hi"},
 		{"run", "--fork", "s1", "--continue", "hi"},
@@ -169,7 +169,7 @@ func Test_Main_ExplicitExtensionAndResourceFlags(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	t.Setenv("OPENCODE_API_KEY", "test-key")
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
 	t.Chdir(ws)
 
 	extraRoot := filepath.Join(t.TempDir(), "ext")
@@ -196,17 +196,17 @@ func Test_Main_ExplicitExtensionAndResourceFlags(t *testing.T) {
 		return false
 	}
 
-	code, out, errOut := runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session",
+	code, out, errOut := runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session",
 		"--no-extensions", "-e", filepath.Join(extraRoot, "explicitlua"), "hi")
 	if code != 0 || strings.TrimSpace(out) != "ok" || !hasTool("explicit_echo") {
 		t.Fatalf("explicit extension run: code=%d out=%q err=%q tools=%v", code, out, errOut, tools)
 	}
-	_, _, _ = runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session",
+	_, _, _ = runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session",
 		"--no-extensions", "hi")
 	if hasTool("explicit_echo") {
 		t.Fatalf("--no-extensions discovery failed: tools=%v", tools)
 	}
-	code, out, errOut = runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session",
+	code, out, errOut = runMain(t, "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session",
 		"-e", filepath.Join(t.TempDir(), "missing"), "hi")
 	if code != 1 || out != "" || !strings.Contains(errOut, "extension path") {
 		t.Fatalf("missing explicit extension: code=%d out=%q err=%q", code, out, errOut)
@@ -353,7 +353,7 @@ func Test_Main_OfflineAndVerboseFlags(t *testing.T) {
 	t.Setenv("WE_OFFLINE", "")
 	t.Setenv("WE_VERBOSE", "")
 	t.Setenv("WE_LOG_LEVEL", "")
-	t.Setenv("OPENCODE_API_KEY", "test-key")
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
 	t.Chdir(ws)
 
 	mcpCalls := 0
@@ -374,7 +374,7 @@ func Test_Main_OfflineAndVerboseFlags(t *testing.T) {
 	}))
 	defer llmSrv.Close()
 
-	code, out, errOut := runMain(t, "--offline", "run", "--api-key", "k", "--base-url", llmSrv.URL, "--model", "m1", "--no-session", "hi")
+	code, out, errOut := runMain(t, "--offline", "run", "--api-key", "k", "--base-url", llmSrv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "hi")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("offline run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -386,7 +386,7 @@ func Test_Main_OfflineAndVerboseFlags(t *testing.T) {
 	}
 	_ = os.Unsetenv("WE_OFFLINE")
 
-	code, out, errOut = runMain(t, "run", "--verbose", "--no-mcp", "--api-key", "k", "--base-url", llmSrv.URL, "--model", "m1", "--no-session", "hi")
+	code, out, errOut = runMain(t, "run", "--verbose", "--no-mcp", "--api-key", "k", "--base-url", llmSrv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "hi")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("verbose run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -398,6 +398,9 @@ func Test_Main_OfflineAndVerboseFlags(t *testing.T) {
 	}
 
 	// doctor --probe-api honors offline mode without network access.
+	t.Setenv("WE_PROVIDER", "anthropic-messages")
+	t.Setenv("WE_MODEL", "m1")
+	t.Setenv("WE_BASE_URL", llmSrv.URL)
 	code, out, errOut = runMain(t, "--offline", "doctor", "--json", "--probe-api")
 	if code != 0 {
 		t.Fatalf("doctor offline: code=%d err=%q", code, errOut)

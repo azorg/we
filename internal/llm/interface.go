@@ -10,20 +10,8 @@ import (
 	"strings"
 )
 
-// Default provider settings for the OpenCode Go endpoint.
-const (
-	// DefaultOpenCodeGoProvider is the built-in provider identifier.
-	DefaultOpenCodeGoProvider = "opencode-go"
-
-	// DefaultOpenCodeGoBaseURL is the Anthropic-compatible OpenCode Go API base.
-	DefaultOpenCodeGoBaseURL = "https://opencode.ai/inference/go/anthropic"
-
-	// DefaultOpenCodeGoModel is the default chat model identifier.
-	DefaultOpenCodeGoModel = "deepseek-v4.1-flash"
-
-	// AnthropicVersion is sent in the anthropic-version header.
-	AnthropicVersion = "2023-06-01"
-)
+// AnthropicVersion is sent in the anthropic-version header.
+const AnthropicVersion = "2023-06-01"
 
 // Message is one chat message in an Anthropic Messages request.
 type Message struct {
@@ -252,7 +240,7 @@ func NormalizeAPI(api string) (string, bool) {
 func DefaultBaseURL(api string) string {
 	switch api {
 	case APIAnthropicMessages:
-		return DefaultOpenCodeGoBaseURL
+		return "https://api.anthropic.com"
 	case APIOpenAICompletions:
 		return "https://api.openai.com/v1"
 	case APIGoogleGenerative:

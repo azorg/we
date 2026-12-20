@@ -157,7 +157,7 @@ func Test_Main_RunConfiguredProviderAndUnknownModel(t *testing.T) {
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
 	t.Setenv("OPENAI_API_KEY", "")
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	var gotPath string
 	var gotReq map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

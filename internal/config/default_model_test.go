@@ -64,10 +64,13 @@ func TestDefaultModelSpecialSelectors(t *testing.T) {
 		t.Errorf("auto selector resolve = %+v err=%v", r, err)
 	}
 
-	// Built-in default when no explicit provider/model reference is set.
-	builtin := Config{DefaultModel: "default"}
-	if r, err := builtin.Resolve(""); err != nil || r.Ref != "opencode-go/deepseek-v4.1-flash" {
-		t.Errorf("built-in default resolve = %+v err=%v", r, err)
+	// Empty configuration has no implicit provider/model defaults.
+	empty := Config{}
+	if _, err := empty.Resolve(""); err == nil || !strings.Contains(err.Error(), "no model configured") {
+		t.Errorf("empty resolve err = %v", err)
+	}
+	if _, err := (Config{DefaultModel: "default"}).Resolve(""); err == nil || !strings.Contains(err.Error(), "no default model") {
+		t.Errorf("empty default selector err = %v", err)
 	}
 
 	// Unknown values are rejected with a clear error listing valid forms.

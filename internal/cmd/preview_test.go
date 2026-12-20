@@ -18,7 +18,7 @@ func TestRunPreviewRequestNoSendAndMasked(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_LOG_LEVEL", "")
 	t.Setenv("WE_SESSION_DIR", "")
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Chdir(ws)
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -31,7 +31,7 @@ func TestRunPreviewRequestNoSendAndMasked(t *testing.T) {
 	}
 	// Preview works without an API key and never contacts the provider.
 	code, out, errOut := runMainWithIO(t, "", "run", "--preview-request", "--no-mcp",
-		"--base-url", srv.URL, "--model", "m1", "--no-session", "check @note.txt for alice@example.com")
+		"--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "check @note.txt for alice@example.com")
 	if code != 0 {
 		t.Fatalf("preview run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -61,14 +61,14 @@ func TestTUIPreviewRequestCommand(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_LOG_LEVEL", "")
 	t.Setenv("WE_SESSION_DIR", "")
-	t.Setenv("OPENCODE_API_KEY", "test-key")
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
 	t.Chdir(ws)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusInternalServerError)
 	}))
 	defer srv.Close()
 	code, out, errOut := runMainWithIO(t, "/preview-request check alice@example.com\n/quit\n",
-		"tui", "--no-session", "--no-mcp", "--model", "opencode-go/m1")
+		"tui", "--no-session", "--no-mcp", "--model", "anthropic-messages/m1")
 	if code != 0 {
 		t.Fatalf("tui preview: code=%d out=%q err=%q", code, out, errOut)
 	}

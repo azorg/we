@@ -317,11 +317,13 @@ stdio (`command`,`args`,`env`,`cwd`)
 
 - Адаптеры MVP: OpenAI-совместимый (облако/локально: baseUrl, без
   токена/с apiKey, stream, tools, reasoning/thinking по capabilities),
-  Anthropic (messages/tool use), при наличии — Google/другие (OPEN).
-  Первый провайдер 0.0.1 — `opencode-go` (Anthropic Messages-совместимый
-  endpoint `https://opencode.ai/inference/go/anthropic`, обязательный
-  `x-opencode-session`, ключ `OPENCODE_API_KEY`, модель по умолчанию
-  `deepseek-v4.1-flash`).
+  Anthropic (messages/tool use), Google Generative AI, Ollama.
+  Встроенные провайдеры, URL и модели по умолчанию отсутствуют:
+  `provider`, `model`, `base-url`, `default-model` по умолчанию пусты
+  (`REQ-CFG-015`); конкретный провайдер/модель задаются конфигурацией,
+  флагами/env или мастером. Anthropic-адаптер при необходимости передаёт
+  заголовок сессии `x-opencode-session` для совместимых шлюзов; ключ
+  берётся из `api-key-env`/`auth.yaml` (по умолчанию `ANTHROPIC_API_KEY`).
 - Thinking: суффикс `provider/model[:level]` или `--thinking`/`/thinking`
   (`off|minimal|low|medium|high|xhigh|max`) маппится адаптерами:
   Anthropic `thinking.budget_tokens` (1024..32768, кламп по max_tokens−1024),

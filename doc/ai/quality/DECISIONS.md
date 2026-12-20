@@ -957,3 +957,15 @@ ADR-0014; реализовано по плану 0061). Тарифы облач�
 аудируются. Последствия: `REQ-SEC-048`, `AC-SEC-04`, ADR-0015,
 `internal/perm/config/policy/core/cmd/tui`, SPEC/руководство/man RU+EN,
 план 0063, тесты round-trip/негативы.
+
+`D-70` ПРИНЯТО 2026-12-20 (указание Автора). Пустая конфигурация по
+умолчанию: `config.Default()` не задаёт провайдера, модель, base-url и
+`default-model`; встроенные `opencode-go`/`opencode.ai`/`deepseek` и
+константы `DefaultOpenCodeGo*` удалены. Пустая конфигурация валидна;
+`Resolve("")` без модели возвращает понятную ошибку; CLI без модели
+подсказывает мастер, TUI стартует с предупреждением и не запускает
+`/wizard` автоматически, футер показывает `model:not configured`;
+`we auth` требует `--provider` для одиночных подкоманд. Последствия:
+`REQ-CFG-015`, `REQ-CFG-012`, `REQ-ZERO-001`, `REQ-AGENT-003`,
+`AC-CFG-07`, ADR-0016, SPEC/руководство/man RU+EN, тесты config/cmd/
+TUI/llm.

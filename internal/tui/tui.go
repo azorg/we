@@ -278,9 +278,8 @@ func (app) Run(ctx context.Context, opts Options) error {
 			}
 			s.say("Configure it with one of:")
 			s.say("  TUI: /wizard — interactive provider/model wizard (type cancel to skip)")
-			s.say("  CLI: we config wizard --provider opencode-go --model deepseek-v4.1-flash")
-			s.say("       --api-key-stdin")
-			s.say("  CLI: we auth set --provider opencode-go --api-key-stdin")
+			s.say("  CLI: we config wizard --provider <name> --model <id> --api-key-stdin")
+			s.say("  CLI: we auth set --provider <name> --api-key-stdin")
 			s.say("  CLI: we config provider add ...; we config model add ...")
 			s.say("Type /wizard to start the setup wizard, or /help to list all commands.")
 		}

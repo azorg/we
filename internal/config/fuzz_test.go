@@ -10,7 +10,7 @@ import (
 
 func FuzzConfigLoad(f *testing.F) {
 	f.Add([]byte("theme: dark\ndefault-model: mock/m1\n"))
-	f.Add([]byte("provider: opencode-go\nmodel: deepseek-v4.1-flash\n"))
+	f.Add([]byte("provider: anthropic-messages\nmodel: test-model\n"))
 	f.Add([]byte("{\"theme\":\"light\",\"permission-mode\":\"chat\"}"))
 	f.Add([]byte("redaction:\n  enabled: true\n  tags:\n    x: CUSTOM\n"))
 	f.Fuzz(func(t *testing.T, data []byte) {

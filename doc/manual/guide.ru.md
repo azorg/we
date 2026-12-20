@@ -64,10 +64,10 @@ we --version
    we
    ```
 
-   На TTY без аргументов `we` открывает TUI. Если провайдер и ключ еще не
-   настроены, TUI предлагает мастер настройки (`/wizard` доступен и позже).
-   Также можно заранее задать `OPENCODE_API_KEY` или переменную окружения
-   другого провайдера.
+   На TTY без аргументов `we` открывает TUI. При пустой конфигурации TUI
+   показывает предупреждение и подсказки; выполните `/wizard` (или
+   `we config wizard ...`), чтобы настроить провайдера и модель. Мастер не
+   запускается автоматически; `/help` доступен сразу.
 3. Если в проекте есть `.we/`, `AGENTS.md`/`CLAUDE.md` или `agents/`,
    TUI спросит, доверять ли проекту: введите `y` или `n` (см. «Доверие к
    проекту»). Проектные ресурсы не загружаются без доверия.
@@ -88,8 +88,9 @@ we --version
 ## Первый запуск и конфигурация
 
 Без конфигурации используются безопасные умолчания: режим прав `chat`,
-провайдер `opencode-go` (нужен ключ `OPENCODE_API_KEY`), маскирование
-чувствительных данных включено.
+маскирование чувствительных данных включено, а провайдер и модель не
+заданы (конфигурация пустая). Выполните `we config wizard` или `/wizard` в
+TUI, чтобы добавить провайдера и модель.
 
 Создать конфигурацию:
 
@@ -115,7 +116,7 @@ we config provider add local --api ollama --base-url http://localhost:11434
 we config model add local llama3.1 --name "Llama 3.1" --tools
 we config model default local/llama3.1
 we config model default last       # последняя выбранная модель (хранится как last-model)
-we config model default default    # явная ссылка по умолчанию или встроенная модель
+we config model default default    # явная ссылка по умолчанию (без встроенной модели)
 we config model default auto       # первая настроенная модель в детерминированном порядке
 we models
 we models --json
@@ -124,15 +125,16 @@ we --list-models local   # быстрый поиск модели (как we mod
 # Мастер (credential читается из stdin, без эха и без записи в файл конфигурации)
 we auth check --json        # проверить наличие ключей провайдеров
 - В 0.0.1 `we auth` управляет API-ключами в `auth.yaml` (0600); `we auth login` сохраняет API-ключ, `print-bearer-token` печатает эффективный ключ. На TTY `we auth set/login` запрашивает ключ скрыто (без эха, `internal/cliui.ReadSecret`); для пайпа используйте `--api-key-stdin`. OAuth-потоки LLM-провайдеров и refresh отложены после 0.0.1 (`D-51`); MCP OAuth остаётся по `D-35`.
-we auth print-api-key --provider opencode-go   # явный вывод, без логов
+we auth print-api-key --provider anthropic   # явный вывод, без логов
 echo "$OPENAI_API_KEY" | we config wizard \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
 we config wizard ... --probe   # опциональная проверка доступности после сохранения (TUI-мастер тоже проверяет)
 ```
 
 Ссылка на модель: `provider/model[:thinking]`. Секреты хранятся в
-`~/.we/auth.yaml` (0600) или переменных окружения (`OPENCODE_API_KEY`,
-`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
+`~/.we/auth.yaml` (0600) или переменных окружения провайдеров
+(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`
+или собственной `api-key-env`).
 
 ### Тарифы и энергия моделей
 
@@ -153,7 +155,7 @@ needle-benchmark, проверяет ответ, считает медиану
 включает сеть, поэтому она предназначена для локальных моделей.
 
 ```bash
-we config model add opencode-go deepseek-v4-pro --input-cost 1.32 --output-cost 3.96 --cache-read-cost 0.044 --currency USD
+we config model add cloud m1 --input-cost 0.30 --output-cost 1.20 --currency USD
 we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15 --currency USD
 we models energy backpc-q4/qwen4-35b-a3b --energy-j-per-token 4.2
 we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
@@ -753,4 +755,4 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `WE_PROVIDER`, `WE_MODEL`, `WE_BASE_URL` | переопределение провайдера/модели/URL |
 | `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | режим прав и лимиты запуска |
 | `WE_SESSION_DIR`, `WE_LOG_LEVEL` | каталог сессий и уровень логов |
-| `OPENCODE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | ключи провайдеров (или `~/.we/auth.yaml`, 0600) |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | ключи провайдеров (или `~/.we/auth.yaml`, 0600, или своя `api-key-env`) |

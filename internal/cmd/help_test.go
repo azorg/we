@@ -123,7 +123,7 @@ func Test_Main_HelpCommandAndSubcommands(t *testing.T) {
 	}{
 		{[]string{"run", "-h"}, []string{"Usage:", "Flags:", "-model", "-provider"}},
 		{[]string{"run", "--h"}, []string{"Usage:", "Flags:", "-session"}},
-		{[]string{"run", "-help"}, []string{"Description:", "Environment:", "Examples:", "-api-key", "OPENCODE_API_KEY"}},
+		{[]string{"run", "-help"}, []string{"Description:", "Environment:", "Examples:", "-api-key"}},
 		{[]string{"run", "--help"}, []string{"Usage:", "Description:", "Flags:", "Examples:"}},
 		{[]string{"help", "run"}, []string{"we run [flags] <prompt...>", "Description:", "Examples:"}},
 		{[]string{"config", "--help"}, []string{"we config", "Description:", "Commands:", "provider", "model", "wizard"}},
@@ -156,7 +156,7 @@ func Test_Main_HelpCommandAndSubcommands(t *testing.T) {
 func Test_Main_HelpWorksWithoutConfigAndKey(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("OPENAI_API_KEY", "")
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("GOOGLE_API_KEY", "")

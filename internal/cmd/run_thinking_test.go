@@ -22,7 +22,7 @@ func TestRunThinkingFlagPayload(t *testing.T) {
 	defer srv.Close()
 	agentDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "--thinking", "high", "hi")
+	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "--thinking", "high", "hi")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("run --thinking: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -31,13 +31,13 @@ func TestRunThinkingFlagPayload(t *testing.T) {
 	if th == nil || th["budget_tokens"] != float64(1024) {
 		t.Errorf("thinking payload = %v", got["thinking"])
 	}
-	code, _, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--thinking", "bogus", "hi")
+	code, _, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--thinking", "bogus", "hi")
 	if code != 2 || !strings.Contains(errOut, "invalid --thinking") {
 		t.Errorf("invalid thinking: code=%d err=%q", code, errOut)
 	}
 	// Model ref suffix also enables thinking.
 	got = nil
-	code, _, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1:medium", "--no-session", "hi")
+	code, _, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1:medium", "--no-session", "hi")
 	if code != 0 {
 		t.Fatalf("model suffix thinking: code=%d err=%q", code, errOut)
 	}

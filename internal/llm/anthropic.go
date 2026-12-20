@@ -25,6 +25,9 @@ var ErrMissingAPIKey = errors.New("llm: missing API key")
 // ErrEmptyPrompt is returned when a prompt is empty.
 var ErrEmptyPrompt = errors.New("llm: empty prompt")
 
+// ErrMissingModel is returned when no model identifier is provided.
+var ErrMissingModel = errors.New("llm: missing model")
+
 // HTTPError describes a non-2xx provider response without exposing secrets.
 type HTTPError struct {
 	// StatusCode is the HTTP status code.
@@ -44,8 +47,7 @@ func (e *HTTPError) Error() string {
 
 // AnthropicClient calls an Anthropic Messages-compatible endpoint.
 type AnthropicClient struct {
-	// BaseURL is the API base (for OpenCode Go:
-	// https://opencode.ai/inference/go/anthropic).
+	// BaseURL is the API base URL.
 	BaseURL string
 
 	// APIKey is the provider API key (sent as x-api-key).
@@ -67,28 +69,14 @@ type AnthropicClient struct {
 	Headers map[string]string
 }
 
-// NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
-func NewOpenCodeGo(apiKey, model string) *AnthropicClient {
-	if model == "" {
-		model = DefaultOpenCodeGoModel
-	}
-	return &AnthropicClient{
-		BaseURL:   DefaultOpenCodeGoBaseURL,
-		APIKey:    apiKey,
-		Model:     model,
-		SessionID: newSessionID(),
-		UserAgent: "we/" + version.BuildInfo(),
-	}
-}
-
 // Send sends one user prompt to the provider.
 func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, error) {
 	if strings.TrimSpace(prompt) == "" {
 		return nil, ErrEmptyPrompt
 	}
 	model := c.Model
-	if model == "" {
-		model = DefaultOpenCodeGoModel
+	if strings.TrimSpace(model) == "" {
+		return nil, ErrMissingModel
 	}
 	return c.Messages(ctx, Request{
 		Model:     model,
@@ -104,10 +92,10 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 	}
 	base := strings.TrimRight(c.BaseURL, "/")
 	if base == "" {
-		base = DefaultOpenCodeGoBaseURL
+		base = DefaultBaseURL(APIAnthropicMessages)
 	}
-	if req.Model == "" {
-		req.Model = DefaultOpenCodeGoModel
+	if strings.TrimSpace(req.Model) == "" {
+		return nil, ErrMissingModel
 	}
 	if req.MaxTokens <= 0 {
 		req.MaxTokens = 512
@@ -229,10 +217,10 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	}
 	base := strings.TrimRight(c.BaseURL, "/")
 	if base == "" {
-		base = DefaultOpenCodeGoBaseURL
+		base = DefaultBaseURL(APIAnthropicMessages)
 	}
-	if req.Model == "" {
-		req.Model = DefaultOpenCodeGoModel
+	if strings.TrimSpace(req.Model) == "" {
+		return nil, ErrMissingModel
 	}
 	if req.MaxTokens <= 0 {
 		req.MaxTokens = 512

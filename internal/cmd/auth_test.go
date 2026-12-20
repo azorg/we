@@ -14,7 +14,7 @@ func Test_Main_AuthSurface(t *testing.T) {
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
 	t.Setenv("ANTHROPIC_API_KEY", "")
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	code, out, errOut := runMainWithIO(t, "", "config", "provider", "add", "anthropic", "--api", "anthropic-messages", "--api-key-env", "ANTHROPIC_API_KEY")
 	if code != 0 {
 		t.Fatalf("provider add: code=%d out=%q err=%q", code, out, errOut)

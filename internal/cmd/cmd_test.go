@@ -70,13 +70,13 @@ func Test_Main_Errors(t *testing.T) {
 	if code != 2 || out != "" || !strings.Contains(errOut, "flag provided but not defined") {
 		t.Errorf("--bogus: code=%d out=%q err=%q", code, out, errOut)
 	}
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	code, out, errOut = runMain(t, "--bogus-run-flag")
 	if code != 2 || out != "" || !strings.Contains(errOut, "flag provided but not defined") {
 		t.Errorf("--bogus-run-flag: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMain(t, "hello")
-	if code != 2 || !strings.Contains(errOut, "missing API key") {
+	if code != 2 || !strings.Contains(errOut, "no model configured") {
 		t.Errorf("default prompt: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMain(t, "version", "extra")

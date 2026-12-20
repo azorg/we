@@ -316,10 +316,6 @@ func (c *Config) SetDefaultModel(ref string) error {
 			c.Provider = prov
 			c.Model = mod
 		}
-		if strings.TrimSpace(c.Provider) == "" || strings.TrimSpace(c.Model) == "" {
-			c.Provider = llm.DefaultOpenCodeGoProvider
-			c.Model = llm.DefaultOpenCodeGoModel
-		}
 		c.DefaultModel = special
 		return nil
 	}
@@ -367,9 +363,6 @@ func (c Config) ListProviders() []ProviderInfo {
 			}
 			authRef := ""
 			apiKeyEnv := ""
-			if c.Provider == llm.DefaultOpenCodeGoProvider {
-				apiKeyEnv = "OPENCODE_API_KEY"
-			}
 			return []ProviderInfo{{
 				Name:      c.Provider,
 				API:       api,

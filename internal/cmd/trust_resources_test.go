@@ -42,7 +42,7 @@ func TestProjectContextAndRolesTrustGate(t *testing.T) {
 	_ = os.Chdir(ws)
 	defer os.Chdir(old)
 	runOnce := func(extra ...string) string {
-		args := append([]string{"we", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session"}, extra...)
+		args := append([]string{"we", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session"}, extra...)
 		args = append(args, "hello")
 		var out, errOut strings.Builder
 		code := Main(args, IO{Stdout: &out, Stderr: &errOut})
@@ -112,7 +112,7 @@ func TestRunProjectConfigOverlayApproveOverride(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("WE_BASE_URL", "")
 	t.Setenv("WE_THEME", "")
 	var gotAuth string

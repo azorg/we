@@ -10,11 +10,19 @@ import (
 func TestMissingSetupZeroConfigAndLocalProvider(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	cfg := Default()
 	issue := MissingSetup(cfg, dir)
-	if issue == nil || issue.Kind != "credential" || !strings.Contains(issue.Reason, "missing API key") || issue.Provider != "opencode-go" {
-		t.Fatalf("missing setup = %+v", issue)
+	if issue == nil || issue.Kind != "models" {
+		t.Fatalf("zero-config missing setup = %+v", issue)
+	}
+	cloud := Default()
+	cloud.Providers = map[string]Provider{"cloud": {API: "anthropic-messages", BaseURL: "https://api.anthropic.com", Models: map[string]Model{"m": {}}}}
+	cloud.DefaultModel = "cloud/m"
+	cloud.Normalize()
+	issue = MissingSetup(cloud, dir)
+	if issue == nil || issue.Kind != "credential" || !strings.Contains(issue.Reason, "missing API key") || issue.Provider != "cloud" {
+		t.Fatalf("cloud missing credential = %+v", issue)
 	}
 	// Local Ollama endpoints do not require a key: setup is complete.
 	local := Default()

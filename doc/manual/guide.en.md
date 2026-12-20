@@ -63,10 +63,10 @@ The shortest path from an installed `we` to the first task in the TUI:
    we
    ```
 
-   On a TTY with no arguments `we` opens the TUI. If no provider and
-   credential are configured yet, the TUI opens the setup wizard (`/wizard`
-   is also available later). You can also set `OPENCODE_API_KEY` or another
-   provider environment variable beforehand.
+   On a TTY with no arguments `we` opens the TUI. With an empty
+   configuration the TUI shows a setup warning and hints; run `/wizard`
+   (or `we config wizard ...`) to configure a provider and model. The
+   wizard is not started automatically; `/help` works first.
 3. If the project contains `.we/`, `AGENTS.md`/`CLAUDE.md` or `agents/`,
    the TUI asks whether to trust it: type `y` or `n` (see "Project
    trust"). Project resources are not loaded without trust.
@@ -86,8 +86,10 @@ The shortest path from an installed `we` to the first task in the TUI:
 
 ## First run and configuration
 
-Without configuration, safe defaults apply: permission mode `chat`, provider
-`opencode-go` (requires `OPENCODE_API_KEY`), and sensitive-data masking enabled.
+Without configuration, safe defaults apply: permission mode `chat`,
+sensitive-data masking enabled, and no provider or model is preconfigured
+(configuration is empty). Run `we config wizard` or `/wizard` in the TUI to
+add a provider and model.
 
 Create configuration:
 
@@ -113,7 +115,7 @@ we config provider add local --api ollama --base-url http://localhost:11434
 we config model add local llama3.1 --name "Llama 3.1" --tools
 we config model default local/llama3.1
 we config model default last       # last selected model (persisted as last-model)
-we config model default default    # explicit default reference or built-in
+we config model default default    # explicit default reference (no built-in model)
 we config model default auto       # first configured model in deterministic order
 we models
 we models --json
@@ -122,15 +124,16 @@ we --list-models local   # one-shot model search, same filters as we models
 # Wizard (credential read from stdin, never echoed or written to the configuration file)
 we auth check --json        # verify configured provider credentials
 - In 0.0.1 `we auth` manages API-key credentials in `auth.yaml` (0600); `we auth login` stores an API key and `print-bearer-token` prints the effective key. On a TTY `we auth set/login` prompts for the key with hidden input (no echo via `internal/cliui.ReadSecret`); use `--api-key-stdin` for pipes. OAuth flows for LLM providers and refresh are deferred beyond 0.0.1 (`D-51`); MCP OAuth remains per `D-35`.
-we auth print-api-key --provider opencode-go   # explicit, never logs
+we auth print-api-key --provider anthropic   # explicit, never logs
 echo "$OPENAI_API_KEY" | we config wizard \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
 we config wizard ... --probe   # optional reachability probe after save (TUI wizard probes too)
 ```
 
 Model reference: `provider/model[:thinking]`. Credentials live in
-`~/.we/auth.yaml` (0600) or environment variables (`OPENCODE_API_KEY`,
-`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
+`~/.we/auth.yaml` (0600) or provider environment variables
+(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`,
+or a custom `api-key-env`).
 
 ### Model pricing and energy
 
@@ -150,7 +153,7 @@ energy is converted to currency. For cloud models calibration duration
 includes network latency, so it is intended for local models.
 
 ```bash
-we config model add opencode-go deepseek-v4-pro --input-cost 1.32 --output-cost 3.96 --cache-read-cost 0.044 --currency USD
+we config model add cloud m1 --input-cost 0.30 --output-cost 1.20 --currency USD
 we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15 --currency USD
 we models energy backpc-q4/qwen4-35b-a3b --energy-j-per-token 4.2
 we models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
@@ -664,4 +667,4 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `WE_PROVIDER`, `WE_MODEL`, `WE_BASE_URL` | provider/model/base URL overrides |
 | `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | permission mode and run limits |
 | `WE_SESSION_DIR`, `WE_LOG_LEVEL` | session directory and logger level |
-| `OPENCODE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | provider keys (or `~/.we/auth.yaml`, 0600) |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | provider keys (or `~/.we/auth.yaml`, 0600, or custom `api-key-env`) |

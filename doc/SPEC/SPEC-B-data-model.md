@@ -107,7 +107,7 @@ defaults. Неизвестные ключи — предупреждение (и
 произвольное число провайдеров/моделей (без жёсткого лимита; приёмка —
 ≥4 типа API и ≥16 моделей). Пример полей:
 
-- `default-model`: `provider/model[:thinking] | last | default | auto` (`last` — последняя выбранная или модель по умолчанию, сохраняется в `last-model`; `default` — явная ссылка/встроенная модель по умолчанию; `auto` — первая доступная в детерминированном порядке; `REQ-CFG-012`);
+- `default-model`: `provider/model[:thinking] | last | default | auto` (`last` — последняя выбранная или модель по умолчанию, сохраняется в `last-model`; `default` — явная модель по умолчанию (без встроенной модели); `auto` — первая доступная в детерминированном порядке; `REQ-CFG-012`);
 - `providers.<name>`: `api` (`anthropic-messages|openai-completions|
   google-generative-ai|...`), `base-url`, `auth-ref`/`api-key-env`,
   `headers`, `models` (карта/список: `id`, `name`, `context-window`,

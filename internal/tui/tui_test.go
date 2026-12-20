@@ -56,7 +56,7 @@ func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
 		Config:      cfg,
 		Permissions: svc,
 		Redaction:   engine,
-		ModelRef:    "opencode-go/deepseek-v4.1-flash",
+		ModelRef:    "provider/model",
 		Mode:        core.PermissionChat,
 	})
 	if err != nil {
@@ -105,7 +105,7 @@ func TestLineModePermissionDirectivesAndModeAliases(t *testing.T) {
 		Config:      config.Default(),
 		Permissions: svc,
 		Redaction:   redact.NewDefault(),
-		ModelRef:    "opencode-go/deepseek-v4.1-flash",
+		ModelRef:    "provider/model",
 		Mode:        core.PermissionChat,
 	})
 	if err != nil {
@@ -813,7 +813,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 		Config:      config.Default(),
 		Permissions: svc,
 		Redaction:   redact.NewDefault(),
-		ModelRef:    "opencode-go/deepseek-v4.1-flash",
+		ModelRef:    "provider/model",
 		Mode:        core.PermissionChat,
 	})
 	if err != nil {
@@ -879,7 +879,7 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 		Config:       config.Default(),
 		Permissions:  svc,
 		Redaction:    redact.NewDefault(),
-		ModelRef:     "opencode-go/deepseek-v4.1-flash",
+		ModelRef:     "provider/model",
 		Mode:         core.PermissionChat,
 		SessionStore: store,
 	})
@@ -1564,13 +1564,13 @@ func TestDoubleEscapeActionAndCtrlCTiming(t *testing.T) {
 	}
 }
 
-func TestTUIStartsSetupWizardWhenUnconfigured(t *testing.T) {
+func TestTUIMissingSetupDoesNotAutoStartWizard(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
 		return core.Result{Text: "ok"}, nil
 	}
@@ -1579,7 +1579,7 @@ func TestTUIStartsSetupWizardWhenUnconfigured(t *testing.T) {
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
-		ModelRef: "opencode-go/deepseek-v4.1-flash", Mode: core.PermissionChat, Executor: executor,
+		ModelRef: "provider/model", Mode: core.PermissionChat, Executor: executor,
 	}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -1637,7 +1637,7 @@ func TestCompactLayout40x10(t *testing.T) {
 	defer f.Close()
 	theme, _ := LookupTheme("dark")
 	s := &session{
-		out: f, mode: core.PermissionChat, modelRef: "provider/deepseek-v4.1-flash",
+		out: f, mode: core.PermissionChat, modelRef: "provider/model",
 		themeName: "dark", theme: theme, redaction: redact.NewDefault(),
 		opts: Options{WorkDir: "/tmp/very/long/project-name"},
 	}
@@ -1652,7 +1652,7 @@ func TestCompactLayout40x10(t *testing.T) {
 	if strings.Contains(text, "sess:") || strings.Contains(text, "cost:") || strings.Contains(text, "tok:") {
 		t.Errorf("40x10 compact footer must drop extra fields: %q", text)
 	}
-	if !strings.Contains(text, "project-name") || !strings.Contains(text, "deepseek") {
+	if !strings.Contains(text, "project-name") || !strings.Contains(text, "model:model") {
 		t.Errorf("compact footer should keep shortened dir and model name: %q", text)
 	}
 	// Strip SGR and check rows/width fit 40x10.

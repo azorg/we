@@ -216,17 +216,13 @@ func IsDefaultModelSpecial(ref string) bool {
 	return ok
 }
 
-func (c Config) builtinDefaultRef() string {
-	return llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel
-}
-
 func (c Config) defaultFallbackRef() string {
 	if p := strings.TrimSpace(c.Provider); p != "" {
 		if m := strings.TrimSpace(c.Model); m != "" {
 			return p + "/" + m
 		}
 	}
-	return c.builtinDefaultRef()
+	return ""
 }
 
 // firstAvailableModelRef returns the first configured model in deterministic
@@ -257,7 +253,7 @@ func (c Config) firstAvailableModelRef() (string, bool) {
 	if p, m := strings.TrimSpace(c.Provider), strings.TrimSpace(c.Model); p != "" && m != "" {
 		return p + "/" + m, true
 	}
-	return c.builtinDefaultRef(), true
+	return "", false
 }
 
 // DefaultModelRef resolves default-model (including last/default/auto) into a
@@ -382,17 +378,31 @@ func (c *Config) Normalize() {
 
 // validateModels validates providers, models and default-model.
 func (c Config) validateModels() error {
-	if strings.TrimSpace(c.DefaultModel) == "" {
-		return errors.New("config: default-model is required")
+	defaultModel := strings.TrimSpace(c.DefaultModel)
+	provider := strings.TrimSpace(c.Provider)
+	model := strings.TrimSpace(c.Model)
+	if defaultModel == "" && provider == "" && model == "" && len(c.Providers) == 0 {
+		// An empty configuration is valid; setup is completed by the wizard
+		// or by adding providers/models later.
+		return nil
 	}
 	if len(c.Providers) == 0 {
-		if strings.TrimSpace(c.Provider) == "" {
+		if defaultModel == "" {
+			if provider == "" {
+				return errors.New("config: provider is required")
+			}
+			if model == "" {
+				return errors.New("config: model is required")
+			}
+			return errors.New("config: default-model is required")
+		}
+		if provider == "" {
 			return errors.New("config: provider is required")
 		}
-		if strings.TrimSpace(c.Model) == "" {
+		if model == "" {
 			return errors.New("config: model is required")
 		}
-		if _, err := legacyAPI(c.Provider); err != nil {
+		if _, err := legacyAPI(provider); err != nil {
 			return err
 		}
 	} else {
@@ -400,6 +410,19 @@ func (c Config) validateModels() error {
 			if err := validateProvider(name, p); err != nil {
 				return err
 			}
+		}
+		if defaultModel == "" && provider == "" && model == "" {
+			hasModels := false
+			for _, p := range c.Providers {
+				if len(p.Models) > 0 {
+					hasModels = true
+					break
+				}
+			}
+			if !hasModels {
+				return nil
+			}
+			return errors.New("config: default-model is required")
 		}
 	}
 	ref, err := c.resolveRef("")
@@ -464,10 +487,6 @@ func validateBaseURL(owner, raw string) error {
 
 // legacyAPI returns the canonical API for an implicit legacy provider name.
 func legacyAPI(provider string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case llm.DefaultOpenCodeGoProvider:
-		return llm.APIAnthropicMessages, nil
-	}
 	if api, ok := llm.NormalizeAPI(provider); ok {
 		return api, nil
 	}
@@ -488,11 +507,7 @@ func (c Config) Resolve(ref string) (Resolved, error) {
 		r.BaseURL = llm.DefaultBaseURL(r.API)
 	}
 	if r.APIKeyEnv == "" {
-		if r.Provider == llm.DefaultOpenCodeGoProvider {
-			r.APIKeyEnv = "OPENCODE_API_KEY"
-		} else {
-			r.APIKeyEnv = llm.DefaultAPIKeyEnv(r.API)
-		}
+		r.APIKeyEnv = llm.DefaultAPIKeyEnv(r.API)
 	}
 	if r.Headers == nil {
 		r.Headers = map[string]string{}
@@ -517,6 +532,9 @@ func (c Config) resolveRef(ref string) (Resolved, error) {
 		switch special {
 		case DefaultModelDefault:
 			ref = c.defaultFallbackRef()
+			if ref == "" {
+				return Resolved{}, fmt.Errorf("config: default-model default: no default model configured")
+			}
 		case DefaultModelAuto:
 			autoRef, ok := c.firstAvailableModelRef()
 			if !ok {
@@ -530,12 +548,18 @@ func (c Config) resolveRef(ref string) (Resolved, error) {
 				}
 			}
 			fallback := c.defaultFallbackRef()
+			if fallback == "" {
+				return Resolved{}, fmt.Errorf("config: default-model last: no default model configured")
+			}
 			if _, err := c.resolveConcreteRef(fallback); err == nil {
 				ref = fallback
 			} else {
-				ref = c.builtinDefaultRef()
+				return Resolved{}, fmt.Errorf("config: default-model last: no usable default model configured")
 			}
 		}
+	}
+	if strings.TrimSpace(ref) == "" {
+		return Resolved{}, fmt.Errorf("config: no model configured (set default-model, pass --model, or run we config wizard)")
 	}
 	return c.resolveConcreteRef(ref)
 }
@@ -632,11 +656,6 @@ func ResolveAPIKey(r Resolved, dir string) (string, error) {
 			return v, nil
 		}
 	}
-	if r.Provider == llm.DefaultOpenCodeGoProvider {
-		if v := strings.TrimSpace(os.Getenv("OPENCODE_API_KEY")); v != "" {
-			return v, nil
-		}
-	}
 	if env := llm.DefaultAPIKeyEnv(r.API); env != "" && env != r.APIKeyEnv {
 		if v := strings.TrimSpace(os.Getenv(env)); v != "" {
 			return v, nil
@@ -666,7 +685,7 @@ func (c Config) ListModels() []ModelEntry {
 	if r, err := c.Resolve(""); err == nil {
 		defaultRef = r.Provider + "/" + r.Model
 	}
-	if len(c.Providers) == 0 {
+	if len(c.Providers) == 0 && strings.TrimSpace(c.Provider) != "" && strings.TrimSpace(c.Model) != "" {
 		api, err := legacyAPI(c.Provider)
 		if err == nil {
 			base := c.BaseURL

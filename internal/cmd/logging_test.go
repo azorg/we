@@ -29,11 +29,11 @@ func TestLogLevelFlagAndStructuredLogs(t *testing.T) {
 
 	// Per-command --log-level debug emits xlog debug records to stderr only.
 	code, out, errOut := runMainWithIO(t, "", "run", "--log-level", "debug", "--no-mcp",
-		"--api-key", "top-secret-key", "--base-url", srv.URL, "--model", "m1", "--no-session", "SECRET-PROMPT-MARKER")
+		"--api-key", "top-secret-key", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "SECRET-PROMPT-MARKER")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("debug run: code=%d out=%q err=%q", code, out, errOut)
 	}
-	for _, want := range []string{"level=DEBUG", "run start", "run finish", "opencode-go/m1"} {
+	for _, want := range []string{"level=DEBUG", "run start", "run finish", "anthropic-messages/m1"} {
 		if !strings.Contains(errOut, want) {
 			t.Errorf("debug log missing %q: %q", want, errOut)
 		}
@@ -47,7 +47,7 @@ func TestLogLevelFlagAndStructuredLogs(t *testing.T) {
 
 	// Global --log-level works before the command and JSON stdout stays clean.
 	code, out, errOut = runMainWithIO(t, "", "--log-level", "debug", "run", "--mode", "json", "--no-mcp",
-		"--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "hi")
+		"--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "hi")
 	if code != 0 {
 		t.Fatalf("json debug run: code=%d out=%q err=%q", code, out, errOut)
 	}

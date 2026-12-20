@@ -13,7 +13,6 @@ import (
 	"strings"
 
 	"github.com/azorg/cterm/pkg/yconf"
-	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 )
 
@@ -183,10 +182,6 @@ func NewStore(dir string) *Store {
 // Default returns zero-config defaults.
 func Default() Config {
 	return Config{
-		Provider:            llm.DefaultOpenCodeGoProvider,
-		Model:               llm.DefaultOpenCodeGoModel,
-		BaseURL:             llm.DefaultOpenCodeGoBaseURL,
-		DefaultModel:        llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
 		PermissionMode:      "chat",
 		Theme:               "dark",
 		TuiMode:             "fullscreen",

@@ -52,9 +52,6 @@ func credentialEnvNames(info config.ProviderInfo) []string {
 		names = append(names, name)
 	}
 	add(info.APIKeyEnv)
-	if info.Name == llm.DefaultOpenCodeGoProvider {
-		add("OPENCODE_API_KEY")
-	}
 	add(llm.DefaultAPIKeyEnv(info.API))
 	if info.API == llm.APIGoogleGenerative {
 		add("GEMINI_API_KEY")
@@ -114,11 +111,6 @@ func effectiveCredential(dir, provider string) (string, error) {
 		}
 		return config.LoadAPIKey(dir, row.AuthRef)
 	}
-	if provider == llm.DefaultOpenCodeGoProvider {
-		if v := strings.TrimSpace(os.Getenv("OPENCODE_API_KEY")); v != "" {
-			return v, nil
-		}
-	}
 	return config.LoadAPIKey(dir, provider)
 }
 
@@ -134,7 +126,7 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 	sub := args[0]
 	fs := flag.NewFlagSet("auth "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	provider := "opencode-go"
+	provider := ""
 	var apiKey string
 	var stdinKey, asJSON bool
 	fs.StringVar(&provider, "provider", provider, "provider name")
@@ -156,6 +148,10 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 			providerExplicit = true
 		}
 	})
+	if provider == "" && sub != "check" {
+		fmt.Fprintf(streams.Stderr, "we auth %s: --provider is required\n", sub)
+		return 2
+	}
 	switch sub {
 	case "status":
 		cfg, err := config.Load("")
@@ -179,7 +175,12 @@ func (authApp) Run(_ context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we auth status: %v\n", err)
 			return 1
 		}
-		envSet := os.Getenv("OPENCODE_API_KEY") != ""
+		envSet := false
+		if api, ok := llm.NormalizeAPI(provider); ok {
+			if env := llm.DefaultAPIKeyEnv(api); env != "" && strings.TrimSpace(os.Getenv(env)) != "" {
+				envSet = true
+			}
+		}
 		if asJSON {
 			return writeJSON(streams, map[string]any{"provider": provider, "env": envSet, "stored": stored})
 		}

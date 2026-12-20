@@ -16,8 +16,8 @@ func Test_DefaultAndLoadMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load empty: %v", err)
 	}
-	if cfg.Provider != "opencode-go" || cfg.Model != "deepseek-v4.1-flash" || cfg.MaxTokens != 2048 {
-		t.Errorf("defaults = %+v", cfg)
+	if cfg.Provider != "" || cfg.Model != "" || cfg.BaseURL != "" || cfg.DefaultModel != "" || cfg.MaxTokens != 2048 {
+		t.Errorf("defaults must have empty model config: %+v", cfg)
 	}
 }
 
@@ -36,7 +36,7 @@ func Test_SaveLoadYAMLCommentsAndReset(t *testing.T) {
 		t.Errorf("YAML comments missing:\n%s", data)
 	}
 	cfg, err := Load(path)
-	if err != nil || cfg.Provider != "opencode-go" {
+	if err != nil || cfg.Provider != "" || cfg.DefaultModel != "" {
 		t.Fatalf("Load saved = %+v err=%v", cfg, err)
 	}
 	if err := Migrate(path, true, false); err != nil {
@@ -54,6 +54,7 @@ func Test_SaveLoadYAMLCommentsAndReset(t *testing.T) {
 func Test_EnvOverrides(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "anthropic-messages")
 	t.Setenv("WE_MODEL", "custom-model")
 	t.Setenv("WE_MAX_STEPS", "7")
 	cfg, err := Load("")
@@ -67,10 +68,10 @@ func Test_EnvOverrides(t *testing.T) {
 
 func Test_AuthRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	if err := SaveAPIKey(dir, "opencode-go", "secret-key"); err != nil {
+	if err := SaveAPIKey(dir, "anthropic", "secret-key"); err != nil {
 		t.Fatalf("SaveAPIKey: %v", err)
 	}
-	key, err := LoadAPIKey(dir, "opencode-go")
+	key, err := LoadAPIKey(dir, "anthropic")
 	if err != nil || key != "secret-key" {
 		t.Fatalf("LoadAPIKey = %q err=%v", key, err)
 	}
@@ -78,18 +79,21 @@ func Test_AuthRoundTrip(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("auth mode = %v err=%v", info.Mode().Perm(), err)
 	}
-	if err := DeleteAPIKey(dir, "opencode-go"); err != nil {
+	if err := DeleteAPIKey(dir, "anthropic"); err != nil {
 		t.Fatalf("DeleteAPIKey: %v", err)
 	}
-	if ok, err := HasAPIKey(dir, "opencode-go"); err != nil || ok {
+	if ok, err := HasAPIKey(dir, "anthropic"); err != nil || ok {
 		t.Errorf("HasAPIKey after delete = %v err=%v", ok, err)
 	}
 }
 
 func Test_RenderJSON(t *testing.T) {
 	data, err := Render(Default(), "json", true)
-	if err != nil || !strings.Contains(string(data), "\"provider\"") {
+	if err != nil || !strings.Contains(string(data), "\"permission-mode\"") {
 		t.Errorf("Render JSON = %q err=%v", data, err)
+	}
+	if strings.Contains(string(data), "anthropic") || strings.Contains(string(data), "deepseek") {
+		t.Errorf("Render JSON must not hardcode provider/model: %q", data)
 	}
 }
 
@@ -278,7 +282,7 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("untrusted load: %v", err)
 	}
-	if cfg.Theme != "dark" || cfg.MaxTokens != 1000 || cfg.PermissionMode != "full-access" || cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
+	if cfg.Theme != "dark" || cfg.MaxTokens != 1000 || cfg.PermissionMode != "full-access" || cfg.DefaultModel != "" {
 		t.Errorf("untrusted config = %+v", cfg)
 	}
 	// Trusted: non-security settings apply, permission mode narrows, redaction

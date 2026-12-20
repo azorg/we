@@ -20,7 +20,7 @@ func Test_Main_LsAndResumeShortcut(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	t.Setenv("WE_SESSION_DIR", sessionDir)
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Chdir(ws)
 
 	var requests []int
@@ -35,7 +35,7 @@ func Test_Main_LsAndResumeShortcut(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	common := []string{"run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--session-dir", sessionDir}
+	common := []string{"run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--session-dir", sessionDir}
 	code, out, errOut := runMainWithIO(t, "", append(append([]string{}, common...), "--session-id", "uuid-one", "hello")...)
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("create session: code=%d out=%q err=%q", code, out, errOut)
@@ -55,7 +55,7 @@ func Test_Main_LsAndResumeShortcut(t *testing.T) {
 	}
 
 	// Global --resume <id> with a default prompt runs on the saved session.
-	code, out, errOut = runMainWithIO(t, "", "--resume", "uuid-one", "-p", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "follow up")
+	code, out, errOut = runMainWithIO(t, "", "--resume", "uuid-one", "-p", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "follow up")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("--resume prompt: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -69,7 +69,7 @@ func Test_Main_LsAndResumeShortcut(t *testing.T) {
 	}
 
 	// Global --resume with the run command.
-	code, out, errOut = runMainWithIO(t, "", "--resume", "uuid-one", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "third")
+	code, out, errOut = runMainWithIO(t, "", "--resume", "uuid-one", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "third")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("--resume run: code=%d out=%q err=%q", code, out, errOut)
 	}

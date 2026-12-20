@@ -8,10 +8,10 @@ import "github.com/azorg/we/internal/llm"
 
 Package llm implements LLM provider clients for We Extend.
 
-The initial slice provides the OpenCode Go provider using the Anthropic
-Messages-compatible endpoint at
-opencode.ai/inference/go/anthropic. Requests are plain JSON over HTTPS and
-require both x-api-key and x-opencode-session headers.
+Adapters cover the Anthropic Messages API, OpenAI-compatible endpoints,
+Google Generative AI and Ollama. Requests are plain JSON over HTTPS;
+provider selection, base URLs, models and credentials come from
+configuration, flags or environment.
 
 The package is transport-only: it does not read configuration files,
 persist sessions, or log secrets. Callers supply credentials and model
@@ -32,7 +32,6 @@ selection and should not include API keys in error messages or logs.
 - [func ThinkingBudget](#ThinkingBudget)
 - [func WithRetryCallback](#WithRetryCallback)
 - [type AnthropicClient](#AnthropicClient)
-  - [func NewOpenCodeGo](#NewOpenCodeGo)
   - [func (*AnthropicClient) Messages](#AnthropicClient.Messages)
   - [func (*AnthropicClient) MessagesStream](#AnthropicClient.MessagesStream)
   - [func (*AnthropicClient) Send](#AnthropicClient.Send)
@@ -73,28 +72,6 @@ selection and should not include API keys in error messages or logs.
 <a name="constants"></a>
 ## Constants
 
-<a name="DefaultOpenCodeGoProvider"></a>
-<a name="DefaultOpenCodeGoBaseURL"></a>
-<a name="DefaultOpenCodeGoModel"></a>
-<a name="AnthropicVersion"></a>
-Default provider settings for the OpenCode Go endpoint.
-
-```go
-const (
-	// DefaultOpenCodeGoProvider is the built-in provider identifier.
-	DefaultOpenCodeGoProvider = "opencode-go"
-
-	// DefaultOpenCodeGoBaseURL is the Anthropic-compatible OpenCode Go API base.
-	DefaultOpenCodeGoBaseURL = "https://opencode.ai/inference/go/anthropic"
-
-	// DefaultOpenCodeGoModel is the default chat model identifier.
-	DefaultOpenCodeGoModel = "deepseek-v4.1-flash"
-
-	// AnthropicVersion is sent in the anthropic-version header.
-	AnthropicVersion = "2023-06-01"
-)
-```
-
 <a name="APIAnthropicMessages"></a>
 <a name="APIOpenAICompletions"></a>
 <a name="APIGoogleGenerative"></a>
@@ -123,6 +100,13 @@ const (
 	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
 	DefaultRetryBaseDelay = 500 * time.Millisecond
 )
+```
+
+<a name="AnthropicVersion"></a>
+AnthropicVersion is sent in the anthropic-version header.
+
+```go
+const AnthropicVersion = "2023-06-01"
 ```
 
 <a name="MaxImageBytes"></a>
@@ -156,8 +140,15 @@ ErrMissingAPIKey is returned when no API key is supplied.
 var ErrMissingAPIKey = errors.New("llm: missing API key")
 ```
 
+<a name="ErrMissingModel"></a>
+ErrMissingModel is returned when no model identifier is provided.
+
+```go
+var ErrMissingModel = errors.New("llm: missing model")
+```
+
 <a name="APIRequiresKey"></a>
-## func [APIRequiresKey](<interface.go#L268-L275>)
+## func [APIRequiresKey](<interface.go#L256-L263>)
 
 APIRequiresKey reports whether api requires a non-empty credential.
 
@@ -166,7 +157,7 @@ func APIRequiresKey(api string) bool
 ```
 
 <a name="DefaultAPIKeyEnv"></a>
-## func [DefaultAPIKeyEnv](<interface.go#L278-L289>)
+## func [DefaultAPIKeyEnv](<interface.go#L266-L277>)
 
 DefaultAPIKeyEnv returns a conventional environment variable name for api.
 
@@ -175,7 +166,7 @@ func DefaultAPIKeyEnv(api string) string
 ```
 
 <a name="DefaultBaseURL"></a>
-## func [DefaultBaseURL](<interface.go#L252-L265>)
+## func [DefaultBaseURL](<interface.go#L240-L253>)
 
 DefaultBaseURL returns the built-in API base URL for canonical api.
 
@@ -184,7 +175,7 @@ func DefaultBaseURL(api string) string
 ```
 
 <a name="ImageMediaType"></a>
-## func [ImageMediaType](<interface.go#L93-L108>)
+## func [ImageMediaType](<interface.go#L81-L96>)
 
 ImageMediaType returns the image MIME type for a supported image extension.
 
@@ -193,7 +184,7 @@ func ImageMediaType(path string) (string, bool)
 ```
 
 <a name="NormalizeAPI"></a>
-## func [NormalizeAPI](<interface.go#L236-L249>)
+## func [NormalizeAPI](<interface.go#L224-L237>)
 
 NormalizeAPI maps an API identifier or alias to its canonical form.
 
@@ -222,7 +213,7 @@ func Retryable(err error) bool
 ```
 
 <a name="SupportedAPIs"></a>
-## func [SupportedAPIs](<interface.go#L231-L233>)
+## func [SupportedAPIs](<interface.go#L219-L221>)
 
 SupportedAPIs returns the canonical API identifiers in stable order.
 
@@ -249,14 +240,13 @@ func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
 ```
 
 <a name="AnthropicClient"></a>
-## type [AnthropicClient](<anthropic.go#L46-L68>)
+## type [AnthropicClient](<anthropic.go#L49-L70>)
 
 AnthropicClient calls an Anthropic Messages-compatible endpoint.
 
 ```go
 type AnthropicClient struct {
-	// BaseURL is the API base (for OpenCode Go:
-	// https://opencode.ai/inference/go/anthropic).
+	// BaseURL is the API base URL.
 	BaseURL string
 
 	// APIKey is the provider API key (sent as x-api-key).
@@ -279,17 +269,8 @@ type AnthropicClient struct {
 }
 ```
 
-<a name="NewOpenCodeGo"></a>
-### func [NewOpenCodeGo](<anthropic.go#L71-L82>)
-
-NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
-
-```go
-func NewOpenCodeGo(apiKey, model string) *AnthropicClient
-```
-
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L101-L173>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L89-L161>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -298,7 +279,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L226-L437>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L214-L425>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -309,7 +290,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 ```
 
 <a name="AnthropicClient.Send"></a>
-### func (*AnthropicClient) [Send](<anthropic.go#L85-L98>)
+### func (*AnthropicClient) [Send](<anthropic.go#L73-L86>)
 
 Send sends one user prompt to the provider.
 
@@ -318,7 +299,7 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
 ```
 
 <a name="ContentBlock"></a>
-## type [ContentBlock](<interface.go#L51-L87>)
+## type [ContentBlock](<interface.go#L39-L75>)
 
 ContentBlock is one block in user/assistant/tool content. Image blocks
 carry base64 data and a media type (for example "image/png").
@@ -364,7 +345,7 @@ type ContentBlock struct {
 ```
 
 <a name="ImageBlock"></a>
-### func [ImageBlock](<interface.go#L111-L117>)
+### func [ImageBlock](<interface.go#L99-L105>)
 
 ImageBlock returns an image ContentBlock with base64-encoded data.
 
@@ -373,7 +354,7 @@ func ImageBlock(mediaType string, data []byte) ContentBlock
 ```
 
 <a name="Delta"></a>
-## type [Delta](<interface.go#L145-L151>)
+## type [Delta](<interface.go#L133-L139>)
 
 Delta is one incremental streaming update from a provider.
 
@@ -388,7 +369,7 @@ type Delta struct {
 ```
 
 <a name="DeltaHandler"></a>
-## type [DeltaHandler](<interface.go#L154>)
+## type [DeltaHandler](<interface.go#L142>)
 
 DeltaHandler receives incremental streaming updates.
 
@@ -452,7 +433,7 @@ func (c *GoogleClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="HTTPError"></a>
-## type [HTTPError](<anthropic.go#L29-L35>)
+## type [HTTPError](<anthropic.go#L32-L38>)
 
 HTTPError describes a non-2xx provider response without exposing secrets.
 
@@ -467,7 +448,7 @@ type HTTPError struct {
 ```
 
 <a name="HTTPError.Error"></a>
-### func (*HTTPError) [Error](<anthropic.go#L38-L43>)
+### func (*HTTPError) [Error](<anthropic.go#L41-L46>)
 
 Error implements error.
 
@@ -476,7 +457,7 @@ func (e *HTTPError) Error() string
 ```
 
 <a name="Message"></a>
-## type [Message](<interface.go#L29-L35>)
+## type [Message](<interface.go#L17-L23>)
 
 Message is one chat message in an Anthropic Messages request.
 
@@ -503,7 +484,7 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L197-L210>)
+### func [NewClient](<client.go#L200-L213>)
 
 NewClient constructs the provider client and wraps it with the bounded
 transient-retry policy (429/502/503/504 and network errors before output).
@@ -623,7 +604,7 @@ func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="Provider"></a>
-## type [Provider](<interface.go#L208-L211>)
+## type [Provider](<interface.go#L196-L199>)
 
 Provider is the chat completion component contract.
 
@@ -665,7 +646,7 @@ type ProviderSpec struct {
 ```
 
 <a name="Request"></a>
-## type [Request](<interface.go#L120-L142>)
+## type [Request](<interface.go#L108-L130>)
 
 Request is a provider-neutral Messages request.
 
@@ -696,7 +677,7 @@ type Request struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<interface.go#L163-L187>)
+## type [Response](<interface.go#L151-L175>)
 
 Response is a provider-neutral Messages response.
 
@@ -729,7 +710,7 @@ type Response struct {
 ```
 
 <a name="Response.Text"></a>
-### func (*Response) [Text](<interface.go#L190-L205>)
+### func (*Response) [Text](<interface.go#L178-L193>)
 
 Text returns all visible text blocks joined with newlines.
 
@@ -797,7 +778,7 @@ type RetryInfo struct {
 ```
 
 <a name="StreamingClient"></a>
-## type [StreamingClient](<interface.go#L158-L160>)
+## type [StreamingClient](<interface.go#L146-L148>)
 
 StreamingClient is implemented by providers that support streaming while
 returning the same finalized Response shape as Messages.
@@ -809,7 +790,7 @@ type StreamingClient interface {
 ```
 
 <a name="Tool"></a>
-## type [Tool](<interface.go#L38-L47>)
+## type [Tool](<interface.go#L26-L35>)
 
 Tool describes a tool exposed to the model (Anthropic schema).
 

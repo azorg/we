@@ -52,11 +52,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	var noTools, noBuiltinTools bool
 	var maxTokens, maxSteps int
 	var listModels bool
-	fs.StringVar(&provider, "provider", "", "provider name (default: config or opencode-go)")
-	fs.StringVar(&model, "model", "", "model identifier (default: config or deepseek-v4.1-flash)")
+	fs.StringVar(&provider, "provider", "", "provider name")
+	fs.StringVar(&model, "model", "", "model identifier")
 	fs.StringVar(&model, "m", "", "alias for --model")
 	fs.StringVar(&baseURL, "base-url", "", "provider API base URL override")
-	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer OPENCODE_API_KEY)")
+	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer --api-key-stdin or env)")
 	fs.StringVar(&mode, "mode", "text", "output mode: text, json (JSONL events), rpc (JSONL stdin/stdout)")
 	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
 	fs.StringVar(&thinkingFlag, "thinking", "", "thinking level: off, minimal, low, medium, high, xhigh, max")
@@ -541,7 +541,7 @@ func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 	if cfg.Provider != "" && cfg.Model != "" {
 		return cfg.Provider + "/" + cfg.Model, nil
 	}
-	return "", errors.New("no model configured (set default-model or pass --model)")
+	return "", errors.New("no model configured (set default-model, pass --model, or run `we config wizard` / `we tui` setup wizard)")
 }
 
 // EOF: "run.go"

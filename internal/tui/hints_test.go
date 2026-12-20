@@ -67,7 +67,7 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	executor := func(context.Context, string, []llm.ContentBlock, []llm.Message, core.PermissionMode, string, core.Approver, func(core.Event)) (core.Result, error) {
 		return core.Result{Text: "ok"}, nil
 	}
@@ -75,7 +75,7 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	var out strings.Builder
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
-		WorkDir: ws, Config: config.Default(), ModelRef: "opencode-go/deepseek-v4.1-flash",
+		WorkDir: ws, Config: config.Default(), ModelRef: "",
 		Mode: core.PermissionChat, Executor: executor,
 	}); err != nil {
 		t.Fatalf("Run: %v", err)
@@ -83,10 +83,10 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"No provider/model credential is configured.",
+		"Reason: no providers or models configured.",
 		"TUI: /wizard",
-		"CLI: we config wizard --provider opencode-go --model deepseek-v4.1-flash",
-		"--api-key-stdin",
-		"CLI: we auth set --provider opencode-go --api-key-stdin",
+		"CLI: we config wizard --provider <name> --model <id> --api-key-stdin",
+		"CLI: we auth set --provider <name> --api-key-stdin",
 		"Type /wizard to start the setup wizard, or /help to list all commands.",
 	} {
 		if !strings.Contains(text, want) {
@@ -105,7 +105,7 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	if !strings.Contains(line, Paint("/wizard", theme.Prompt, true)) {
 		t.Errorf("/wizard not highlighted: %q", line)
 	}
-	line = s.highlightHintLine("  CLI: we config wizard --provider opencode-go --model deepseek-v4.1-flash")
+	line = s.highlightHintLine("  CLI: we config wizard --provider <name> --model <id> --api-key-stdin")
 	if !strings.Contains(line, Paint("we config wizard", theme.Accent, true)) {
 		t.Errorf("CLI wizard command not highlighted: %q", line)
 	}
@@ -152,7 +152,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	}
 	defer f.Close()
 	s.out = f
-	s.renderRawAt(f, []rune("opencode-go"), 80, 24)
+	s.renderRawAt(f, []rune("local"), 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
 	if !strings.Contains(text, "Setup wizard 1/8 · provider") {

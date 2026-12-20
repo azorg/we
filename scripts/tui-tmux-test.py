@@ -868,7 +868,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.kill_session("we")
         cmd = (
             f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(empty_agent)} "
-            f"OPENCODE_API_KEY= TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            f"ANTHROPIC_API_KEY= TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
         )
         tmux.new_session("we", cmd, ws, 80, 24)
         tmux.wait_text("we", "No provider/model credential is configured", 8)
@@ -877,8 +877,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         check("TUI: /wizard" in text and "CLI: we config wizard" in text, f"setup hint incomplete:\n{text}")
         check("Provider name [local]:" not in text, "missing setup auto-started the wizard")
         footer_text = "\n".join(lines[-2:])
-        check("model:not configured" in footer_text, f"footer must not show built-in model:\n{footer_text}")
-        check("deepseek-v4.1-flash" not in footer_text, f"footer leaked built-in model:\n{footer_text}")
+        check("model:not configured" in footer_text, f"footer must not show a model before setup:\n{footer_text}")
+        check("model:opencode" not in footer_text and "model:deepseek" not in footer_text, f"footer leaked built-in model:\n{footer_text}")
         tmux.send("we", text="/wizard")
         tmux.send("we", key="Enter")
         tmux.wait_text("we", "Provider name [local]:")

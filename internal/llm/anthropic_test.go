@@ -25,14 +25,14 @@ func TestAnthropic_Send_Success(t *testing.T) {
 			t.Errorf("decode request: %v", err)
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"msg_1","type":"message","role":"assistant","model":"deepseek-v4.1-flash","content":[{"type":"thinking","thinking":"thinking..."},{"type":"text","text":"Привет!"}],"stop_reason":"end_turn"}`))
+		_, _ = w.Write([]byte(`{"id":"msg_1","type":"message","role":"assistant","model":"test-model","content":[{"type":"thinking","thinking":"thinking..."},{"type":"text","text":"Привет!"}],"stop_reason":"end_turn"}`))
 	}))
 	defer srv.Close()
 
 	c := &AnthropicClient{
 		BaseURL:    srv.URL,
 		APIKey:     "test-key",
-		Model:      "deepseek-v4.1-flash",
+		Model:      "test-model",
 		SessionID:  "sess-1",
 		HTTPClient: srv.Client(),
 	}
@@ -49,7 +49,7 @@ func TestAnthropic_Send_Success(t *testing.T) {
 	if gotUA == "" {
 		t.Errorf("User-Agent is empty")
 	}
-	if gotReq.Model != "deepseek-v4.1-flash" || gotReq.MaxTokens != 512 {
+	if gotReq.Model != "test-model" || gotReq.MaxTokens != 512 {
 		t.Errorf("request model/max_tokens = %q/%d", gotReq.Model, gotReq.MaxTokens)
 	}
 	if len(gotReq.Messages) != 1 || gotReq.Messages[0].Content != "привет" {
@@ -61,7 +61,7 @@ func TestAnthropic_Send_Success(t *testing.T) {
 }
 
 func TestAnthropic_Send_Errors(t *testing.T) {
-	if _, err := (&AnthropicClient{APIKey: ""}).Send(context.Background(), "привет"); !errors.Is(err, ErrMissingAPIKey) {
+	if _, err := (&AnthropicClient{APIKey: "", Model: "m"}).Send(context.Background(), "привет"); !errors.Is(err, ErrMissingAPIKey) {
 		t.Errorf("missing key error = %v, want ErrMissingAPIKey", err)
 	}
 	if _, err := (&AnthropicClient{APIKey: "k"}).Send(context.Background(), "  "); !errors.Is(err, ErrEmptyPrompt) {
@@ -73,7 +73,7 @@ func TestAnthropic_Send_Errors(t *testing.T) {
 		_, _ = w.Write([]byte(`{"type":"error","error":{"type":"auth","message":"invalid credential"}}`))
 	}))
 	defer srv.Close()
-	_, err := (&AnthropicClient{BaseURL: srv.URL, APIKey: "super-secret-key", HTTPClient: srv.Client()}).Send(context.Background(), "привет")
+	_, err := (&AnthropicClient{BaseURL: srv.URL, APIKey: "super-secret-key", Model: "test-model", HTTPClient: srv.Client()}).Send(context.Background(), "привет")
 	if err == nil || !strings.Contains(err.Error(), "HTTP 401") {
 		t.Fatalf("HTTP error = %v, want HTTP 401", err)
 	}
@@ -82,17 +82,28 @@ func TestAnthropic_Send_Errors(t *testing.T) {
 	}
 }
 
-func TestNewOpenCodeGo_Defaults(t *testing.T) {
-	c := NewOpenCodeGo("k", "")
-	if c.BaseURL != DefaultOpenCodeGoBaseURL || c.Model != DefaultOpenCodeGoModel {
-		t.Errorf("defaults = %q / %q", c.BaseURL, c.Model)
+func TestAnthropic_MissingModelAndDefaults(t *testing.T) {
+	if _, err := (&AnthropicClient{APIKey: "k"}).Send(context.Background(), "hi"); !errors.Is(err, ErrMissingModel) {
+		t.Errorf("missing model error = %v, want ErrMissingModel", err)
 	}
-	if c.SessionID == "" || c.SessionID == newSessionID() && false {
-		t.Errorf("SessionID empty")
+	if _, err := (&AnthropicClient{APIKey: "k"}).Messages(context.Background(), Request{}); !errors.Is(err, ErrMissingModel) {
+		t.Errorf("missing request model error = %v, want ErrMissingModel", err)
 	}
-	if c2 := NewOpenCodeGo("k", "m"); c2.SessionID == c.SessionID {
-		// Collision is astronomically unlikely; treat equal IDs as a bug.
-		t.Errorf("session IDs are not random")
+	c := &AnthropicClient{APIKey: "k", Model: "m"}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("x-opencode-session") != "" {
+			t.Errorf("session header set without SessionID")
+		}
+		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer srv.Close()
+	c.BaseURL = srv.URL
+	c.HTTPClient = srv.Client()
+	if _, err := c.Send(context.Background(), "hi"); err != nil {
+		t.Fatalf("Send: %v", err)
+	}
+	if DefaultBaseURL(APIAnthropicMessages) != "https://api.anthropic.com" {
+		t.Errorf("anthropic default base = %q", DefaultBaseURL(APIAnthropicMessages))
 	}
 }
 

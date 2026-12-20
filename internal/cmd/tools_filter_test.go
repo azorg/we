@@ -87,7 +87,7 @@ func TestRunToolFilterFlags(t *testing.T) {
 	defer srv.Close()
 	t.Setenv("WE_AGENT_DIR", t.TempDir())
 	run := func(extra ...string) {
-		args := append([]string{"run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session"}, extra...)
+		args := append([]string{"run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session"}, extra...)
 		args = append(args, "hi")
 		code, out, errOut := runMainWithIO(t, "", args...)
 		if code != 0 || strings.TrimSpace(out) != "ok" {

@@ -94,23 +94,23 @@ func TestCompactFooterColored(t *testing.T) {
 	}
 }
 
-func TestFooterHidesBuiltInModelUntilSetupComplete(t *testing.T) {
+func TestFooterHidesModelUntilSetupComplete(t *testing.T) {
 	th, _ := LookupTheme("dark")
 	s := &session{
-		mode: core.PermissionChat, modelRef: "opencode-go/deepseek-v4.1-flash",
+		mode: core.PermissionChat, modelRef: "cloud/model",
 		setupIncomplete: true, theme: th, opts: Options{WorkDir: "/tmp/project"},
 	}
 	full := strings.Join(s.fullFooterLines(200), "\n")
-	if !strings.Contains(full, "model:not configured") || strings.Contains(full, "deepseek-v4.1-flash") {
+	if !strings.Contains(full, "model:not configured") || strings.Contains(full, "cloud/model") {
 		t.Errorf("incomplete setup footer must not show built-in model: %q", full)
 	}
 	compact := s.compactFooterLine(120, 24)
-	if !strings.Contains(compact, "model:not configured") || strings.Contains(compact, "deepseek-v4.1-flash") {
+	if !strings.Contains(compact, "model:not configured") || strings.Contains(compact, "cloud/model") {
 		t.Errorf("incomplete compact footer must not show built-in model: %q", compact)
 	}
 	s.setupIncomplete = false
 	full = strings.Join(s.fullFooterLines(200), "\n")
-	if !strings.Contains(full, "model:opencode-go/deepseek-v4.1-flash") {
+	if !strings.Contains(full, "model:cloud/model") {
 		t.Errorf("configured footer missing model: %q", full)
 	}
 }

@@ -51,8 +51,8 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	if err != nil {
 		return Result{}, fmt.Errorf("core: resolve workdir: %w", err)
 	}
-	if opts.Model == "" {
-		opts.Model = llm.DefaultOpenCodeGoModel
+	if strings.TrimSpace(opts.Model) == "" {
+		return Result{}, fmt.Errorf("core: missing model")
 	}
 	if opts.MaxTokens <= 0 {
 		opts.MaxTokens = defaultMaxTokens
@@ -317,8 +317,8 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	if err != nil {
 		return llm.Request{}, fmt.Errorf("core: resolve workdir: %w", err)
 	}
-	if opts.Model == "" {
-		opts.Model = llm.DefaultOpenCodeGoModel
+	if strings.TrimSpace(opts.Model) == "" {
+		return llm.Request{}, fmt.Errorf("core: missing model")
 	}
 	if opts.MaxTokens <= 0 {
 		opts.MaxTokens = defaultMaxTokens

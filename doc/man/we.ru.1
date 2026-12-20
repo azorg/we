@@ -189,7 +189,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .B WE_LOG_LEVEL
 Уровень логов: debug, info, warn, error.
 .TP
-.B OPENCODE_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY
+.B OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY
 Учётные данные соответствующих провайдеров.
 .SH ФАЙЛЫ
 .TP
@@ -232,7 +232,7 @@ we "объясни internal/cmd"
 we --list-models local
 we --no-session -- "-промпт с дефиса"
 we -p "объясни internal/cmd"
-we run --model opencode-go/deepseek-v4.1-flash "перечисли Go-файлы"
+we run --model local/llama3.1 "перечисли Go-файлы"
 we config model default last
 we config wizard --provider local --api ollama --model llama3.1
 we config provider list --json

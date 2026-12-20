@@ -136,8 +136,8 @@ func Test_LegacyConfigNormalizeAndResolve(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	path := filepath.Join(dir, "config.yaml")
-	legacy := `provider: opencode-go
-model: deepseek-v4.1-flash
+	legacy := `provider: anthropic-messages
+model: claude-test
 base-url: https://example.invalid/anthropic
 permission-mode: ask
 max-tokens: 1024
@@ -151,17 +151,17 @@ log-level: info
 	if err != nil {
 		t.Fatalf("Load legacy: %v", err)
 	}
-	if cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
+	if cfg.DefaultModel != "anthropic-messages/claude-test" {
 		t.Errorf("DefaultModel = %q", cfg.DefaultModel)
 	}
 	r, err := cfg.Resolve("")
 	if err != nil {
 		t.Fatalf("Resolve legacy default: %v", err)
 	}
-	if r.API != llm.APIAnthropicMessages || r.BaseURL != "https://example.invalid/anthropic" || r.APIKeyEnv != "OPENCODE_API_KEY" {
+	if r.API != llm.APIAnthropicMessages || r.BaseURL != "https://example.invalid/anthropic" || r.APIKeyEnv != "ANTHROPIC_API_KEY" {
 		t.Errorf("resolved legacy = %+v", r)
 	}
-	dyn, err := cfg.Resolve("opencode-go/other-model:low")
+	dyn, err := cfg.Resolve("anthropic-messages/other-model:low")
 	if err != nil {
 		t.Fatalf("Resolve dynamic legacy model: %v", err)
 	}
@@ -288,7 +288,7 @@ func Test_ResolveAPIKeyPrecedence(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("CUSTOM_TOKEN", "from-custom")
 	t.Setenv("OPENAI_API_KEY", "")
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	if err := SaveAPIKey(dir, "openai", "stored-key"); err != nil {
 		t.Fatalf("SaveAPIKey: %v", err)
 	}
@@ -310,8 +310,8 @@ func Test_ServicePreservesCommentsAndUnknownKeys(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "config.yaml")
 	content := `# user comment at top
-provider: opencode-go
-model: deepseek-v4.1-flash
+provider: anthropic-messages
+model: claude-test
 # keep this comment
 permission-mode: accept-edits
 max-tokens: 2048
