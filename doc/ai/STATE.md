@@ -911,6 +911,21 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Код не менялся: требуется решение Автора по ADR-0019 (этап 1 —
   финализация text-only, этап 2 — stateful turn-loop в ядре).
 
+## Сессия 2026-12-20: исследование pi/opencode/codewhale для дефекта 0015
+
+- Изучены установленные pi 1.10.0, opencode v2.6.6, codewhale 0.10.4;
+  отчёт `doc/ai/research/0010.agent-core-step-budgets.md`
+  (артефакт `build/bugs/0015/arch-research.txt`).
+- opencode: `steps` — число итераций до принудительного text-only
+  ответа; codewhale: при исчерпании `effective_max_steps` — финальный
+  ход с требованием итогового отчёта (`final_report_requested`),
+  per-turn wall-clock, auto/emergency compaction; pi: stateful
+  turn-loop без жёсткого `maxSteps` с хуками `prepareRequest`/
+  `transformContext`/`finishTurn`, очередями steering/follow-up и
+  авто-компакцией между ходами.
+- Обновлены ADR-0019 (ПРЕДЛОЖЕНО, проект `D-90`) и `doc/ai/bugs/0015.*`
+  с учётом трёх аналогов; код не менялся до решения Автора.
+
 ## Сессия 2026-12-20: дефект 0016 — ввод и спиннер Working под потоком дельт (AI-ассистент)
 
 - По сообщению Автора о подвисании ввода и застывшем спиннере при

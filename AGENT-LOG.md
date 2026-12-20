@@ -2127,6 +2127,28 @@
   (ADR/`D-90`); этап 1 — opencode-подобная финализация, этап 2 —
   stateful turn-loop в ядре.
 
+## Сессия 2026-12-20: исследование ядра pi/opencode/codewhale (дефект 0015) (AI-ассистент)
+
+- По указанию Автора изучена архитектура установленных pi 1.10.0,
+  opencode v2.6.6 и codewhale 0.10.4; отчёт
+  `doc/ai/research/0010.agent-core-step-budgets.md`, артефакт
+  `build/bugs/0015/arch-research.txt`.
+- Подтверждено: opencode `AgentConfig.steps` — «Maximum number of
+  agentic iterations before forcing text-only response» (`maxSteps`
+  deprecated), компакция `SessionCompaction`; codewhale —
+  `effective_max_steps` (null=uncapped), `final_report_requested`
+  («Your model-step budget was exhausted... Write your final report
+  now... This is your last turn.»), per-turn wall-clock
+  (`turn_wall_clock_secs`), auto/emergency compaction и повторы;
+  pi — stateful `Agent`/turn-loop без жёсткого `maxSteps` с хуками
+  `prepareRequest`/`transformContext`/`finishTurn`, очередями
+  steering/follow-up и авто-компакцией между ходами.
+- Обновлены `doc/ai/adr/0019-stateful-agent-core-loop.md` (этап 1:
+  финализация text-only/final-report как у opencode/codewhale; этап 2:
+  stateful turn-loop/хуки/компакция как у pi + бюджеты codewhale) и
+  `doc/ai/bugs/0015.*` §3.6/§4/§5.1; код не менялся, ждём решения
+  Автора по ADR/D-90.
+
 ## Сессия 2026-12-20: дефект 0016 — подвисание ввода/спиннер TUI под потоком (AI-ассистент)
 
 - По сообщению Автора: во время запроса TUI подвисает, ввод затруднён,

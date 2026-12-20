@@ -11,7 +11,7 @@
 | Область | `internal/core`, `internal/tui`, `internal/cmd`, `internal/config`, `internal/compaction`, SPEC/ARCHITECTURE |
 | Заменяет | — (уточняет ADR-0007 в части контракта ядра) |
 | Заменён | — |
-| Основание | дефект 0015 (`step limit (100) exceeded` после выполненной задачи), сравнение с pi 1.10.0 и opencode v2.4.6, `REQ-ARCH-006`, `REQ-SEC-038` |
+| Основание | дефект 0015 (`step limit (100) exceeded` после выполненной задачи), сравнение с pi 1.10.0, opencode v2.6.6 и codewhale 0.10.4 (`doc/ai/research/0010.agent-core-step-budgets.md`), `REQ-ARCH-006`, `REQ-SEC-038` |
 | Согласовано | — |
 
 ## 1. Контекст
@@ -22,11 +22,14 @@ call) была фактически выполнена и закоммичена
 единичный «мало шагов»: сравнение с аналогами выявило отсутствие в
 ядре `we` механизма, который есть у pi и opencode.
 
-1.2. **opencode v2.4.6** (схема установленного бинаря):
+1.2. **opencode v2.6.6** (схема установленного бинаря):
 `AgentConfig.steps` описано как «Maximum number of agentic iterations
 before forcing text-only response», `maxSteps` — устаревший алиас. То
 есть бюджет шагов — это **бюджет финализации**: на последней итерации
 модель принудительно отвечает без инструментов, а не получает ошибку.
+Компакция — `SessionCompaction` с отдельным summary-ходом
+(«Do not continue the task or call tools...»), записи `compaction` в
+`session_v2`.
 
 1.3. **pi 1.10.0** (`pi-agent-core/dist/agent-loop.js:92-211`): внешний
 и внутренний `while (true)` без жёсткого `maxSteps`; завершение
@@ -37,6 +40,18 @@ before forcing text-only response», `maxSteps` — устаревший али�
 `pi-coding-agent/dist/core/agent-session.js:489-504,606-625`
 авто-компакция встроена в `prepareNextTurn`/`prepareRequest` перед
 следующим ответом ассистента.
+
+1.3a. **codewhale 0.10.4** (строки установленного Rust-бинаря и
+`--help`): бюджет шагов `effective_max_steps` (null = uncapped),
+`--max-turns`; при исчерпании — не ошибка без ответа, а финальный ход
+«Your model-step budget was exhausted (limit: N). You cannot continue
+working. Write your final report now... This is your last turn.»
+(`final_report_requested`, статус `stopped at the step limit`). Есть
+отдельный per-turn wall-clock бюджет (`[tui].turn_wall_clock_secs`) с
+подсказкой «work already done is in the transcript. Send another
+message to continue»; goal mode `[goal].max_steps` (0/omit = без лимита);
+auto/emergency compaction и повторы (`reasoning_only_reprompts`,
+`empty_stop_retries`, `stream_resumes`).
 
 1.4. **we 0.0.1**: `internal/core/loop.go:119` — жёсткий
 `for step := 0; step < opts.MaxSteps; step++`; на `:274` после
@@ -55,7 +70,9 @@ TUI integration are added on top of this core in later slices».
 CLI/web/GUI не получают то же поведение без дублирования; (4)
 расширения не могут влиять на ход через хуки ядра.
 
-1.6. Артефакты сравнения: `build/bugs/0015/arch-comparison.txt`,
+1.6. Артефакты сравнения: `doc/ai/research/0010.agent-core-step-budgets.md`,
+`build/bugs/0015/arch-research.txt`,
+`build/bugs/0015/arch-comparison.txt`,
 `build/bugs/0015/session-analysis.txt`; дефект
 `doc/ai/bugs/0015.step-limit-100-stops-completed-task.md`.
 
@@ -74,16 +91,18 @@ CLI/web/GUI не получают то же поведение без дубли
 совместимости `core.Run`:
 
 - **Этап 1 (минимальный, закрывает 0015).** В `internal/core/loop.go`
-  ввести семантику бюджета финализации как у opencode: при исчерпании
-  `MaxSteps` последний вызов модели выполняется **без tools** с
-  требованием подвести итог/дать следующий шаг; если модель снова
-  просит инструмент или не даёт текста — явная ошибка
-  `core: step limit (N) exceeded` с подсказкой
-  `partial work saved; send "continue" to resume`. Граница вызовов
-  остаётся конечной (`MaxSteps+1`); `REQ-SEC-038` сохраняется (лимиты
-  шагов/токенов/стоимости/времени, частичная история сохраняется).
-  `max-steps`/`Options.MaxSteps` сохраняют имя и конфиг-совместимость,
-  меняется только семантика последнего шага.
+  ввести семантику бюджета финализации как у opencode (`steps` →
+  text-only) и codewhale (`final report requested`): при исчерпании
+  `MaxSteps` выполняется **финальный вызов модели без tools** с
+  инструкцией подвести итог (что сделано, что не сделано, что осталось,
+  следующий шаг); если модель снова просит инструмент или не даёт
+  текста — явная ошибка `core: step limit (N) exceeded` с подсказкой
+  `work done is in the transcript; send another message to continue`
+  (как у codewhale). Граница вызовов остаётся конечной (`MaxSteps+1`);
+  `REQ-SEC-038` сохраняется (лимиты шагов/токенов/стоимости/времени,
+  частичная история сохраняется), добавляется per-turn wall-clock
+  бюджет. `max-steps`/`Options.MaxSteps` сохраняют имя и
+  конфиг-совместимость, меняется семантика последнего шага.
 
 - **Этап 2 (архитектурный).** Вынести в `internal/core` stateful
   turn-loop (аналог `pi-agent-core`):
@@ -158,6 +177,7 @@ stateful-модели в пользу сервиса (вариант D).
 `doc/ai/bugs/0015.step-limit-100-stops-completed-task.md`,
 `doc/ai/bugs/0010.step-limit-loses-session.md`,
 `doc/ai/research/0002.analog-architectures.md`,
+`doc/ai/research/0010.agent-core-step-budgets.md`,
 `doc/ARCHITECTURE.md`, `doc/SPEC/SPEC-A-architecture.md`,
 `doc/SPEC/SPEC-F-security.md` (`REQ-SEC-038`),
 `doc/SPEC/SPEC-T-tui-pi-parity.md` (`REQ-TUI-013`),
