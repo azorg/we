@@ -5,6 +5,7 @@ package tui
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -1202,7 +1203,7 @@ func (s *session) runRegular(ctx context.Context, in, out *os.File) error {
 			s.say(msg)
 		}
 	}
-	return s.runLineLoop(ctx)
+	return s.runLineLoop(ctx, in)
 }
 
 // runLine runs the degraded/scriptable line mode (no TTY).
@@ -1214,10 +1215,14 @@ func (s *session) runLine(ctx context.Context) error {
 			s.say(msg)
 		}
 	}
-	return s.runLineLoop(ctx)
+	var inFile *os.File
+	if f, ok := s.opts.Streams.Stdin.(*os.File); ok && cliui.IsTerminal(f) {
+		inFile = f
+	}
+	return s.runLineLoop(ctx, inFile)
 }
 
-func (s *session) runLineLoop(ctx context.Context) error {
+func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 	flush := func() {
 		for _, t := range s.transcript {
 			fmt.Fprintln(s.out, t)
@@ -1225,9 +1230,21 @@ func (s *session) runLineLoop(ctx context.Context) error {
 		s.transcript = nil
 	}
 	flush()
+	history := cliui.NewHistory(0)
 	for !s.exited {
-		line, err := cliui.ReadLine(s.lineReader, "> ", s.out)
+		var (
+			line string
+			err  error
+		)
+		if inFile != nil {
+			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, "> ", history, s.completeLine)
+		} else {
+			line, err = cliui.ReadLine(s.lineReader, "> ", s.out)
+		}
 		if err != nil {
+			if errors.Is(err, cliui.ErrInterrupted) {
+				continue
+			}
 			if err == io.EOF {
 				break
 			}

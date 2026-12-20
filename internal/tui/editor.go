@@ -848,6 +848,40 @@ func (s *session) filteredModels() []config.ModelEntry {
 	return rows
 }
 
+// completeLine applies the first completion for the line-mode editor at the
+// rune cursor position (TAB completion over commands, arguments and @paths).
+func (s *session) completeLine(line string, cursor int) (string, int, bool) {
+	runes := []rune(line)
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor > len(runes) {
+		cursor = len(runes)
+	}
+	s.editBuffer = runes
+	s.cursor = len(string(runes[:cursor]))
+	s.completionKey = ""
+	s.completionDismissed = false
+	s.completionIdx = 0
+	items := s.computeCompletions()
+	if len(items) == 0 {
+		return line, cursor, false
+	}
+	before := string(runes[:cursor])
+	startByte := tokenStartBefore(before)
+	start := len([]rune(before[:startByte]))
+	replacement := items[0].Value
+	if !strings.HasSuffix(replacement, "/") && !strings.HasSuffix(replacement, "/\"") {
+		replacement += " "
+	}
+	out := make([]rune, 0, len(runes)+len([]rune(replacement)))
+	out = append(out, runes[:start]...)
+	out = append(out, []rune(replacement)...)
+	out = append(out, runes[cursor:]...)
+	newCursor := start + len([]rune(replacement))
+	return string(out), newCursor, true
+}
+
 func (s *session) selectModel(ref string) string {
 	resolved, err := s.cfg.Resolve(ref)
 	if err != nil {

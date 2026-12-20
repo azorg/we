@@ -83,7 +83,9 @@ def main():
         if res.returncode != 0 or res.stdout.strip() != secret:
             print(f"cli-pty-check: FAIL: stored secret mismatch rc={res.returncode} out={res.stdout!r}")
             return 1
-        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo)")
+        if not line_mode_interactive_check(args.bin, tmp):
+            return 1
+        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel)")
         return 0
     finally:
         try:
@@ -96,6 +98,81 @@ def main():
         except OSError:
             pass
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def line_mode_interactive_check(bin_path, tmp):
+    """Verify interactive line-mode TAB completion, history and Ctrl+C cancel."""
+    agent = os.path.join(tmp, "line-agent")
+    os.makedirs(agent, exist_ok=True)
+    with open(os.path.join(agent, "models.yaml"), "w") as f:
+        f.write(
+            "default-model: local/m\n"
+            "providers:\n"
+            "  local:\n"
+            "    api: openai-completions\n"
+            "    base-url: http://127.0.0.1:1/v1\n"
+            "    models:\n"
+            "      m: {}\n"
+        )
+    m2, s2 = pty.openpty()
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    p2 = None
+    try:
+        # stdin is a PTY while stdout is a pipe, so `we tui` uses line mode
+        # with the interactive cliui line editor.
+        p2 = subprocess.Popen(
+            [os.path.abspath(bin_path), "tui", "--no-session"],
+            stdin=s2, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+            close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(s2)
+        s2 = -1
+        # Wait for line-mode prompt before sending keys so the child has
+        # already switched stdin to raw mode.
+        pre = b""
+        deadline = time.time() + 6
+        while time.time() < deadline and b"type /help" not in pre:
+            r, _, _ = select.select([p2.stdout], [], [], 0.2)
+            if r:
+                chunk = os.read(p2.stdout.fileno(), 4096)
+                if not chunk:
+                    break
+                pre += chunk
+        if b"type /help" not in pre:
+            print(f"cli-pty-check: FAIL: line-mode prompt not shown: {pre[-500:]!r}")
+            return False
+        # TAB completes /thi -> "/thinking ", Up recalls it, Ctrl+C cancels abc.
+        os.write(m2, b"/thi\t\r\x1b[A\rabc\x03/quit\r")
+        try:
+            rest, _ = p2.communicate(timeout=8)
+        except subprocess.TimeoutExpired:
+            p2.kill()
+            print("cli-pty-check: FAIL: interactive line mode did not exit (TAB/cancel/history)")
+            return False
+        text = (pre + rest).decode("utf-8", "replace")
+        if p2.returncode != 0:
+            print(f"cli-pty-check: FAIL: interactive line mode exit code {p2.returncode}: {text[-1000:]}")
+            return False
+        if text.count("thinking: off") < 2:
+            print(f"cli-pty-check: FAIL: TAB/history completion not executed twice: {text[-1500:]}")
+            return False
+        return True
+    finally:
+        try:
+            if p2 is not None and p2.poll() is None:
+                p2.kill()
+        except Exception:
+            pass
+        try:
+            os.close(m2)
+        except OSError:
+            pass
+        if s2 != -1:
+            try:
+                os.close(s2)
+            except OSError:
+                pass
 
 
 if __name__ == "__main__":

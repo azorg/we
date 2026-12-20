@@ -8,7 +8,8 @@ import "github.com/azorg/we/internal/cliui"
 
 Package cliui provides the shared terminal/line UI primitives used by the
 CLI and the TUI: terminal detection, raw mode, terminal size, timed input,
-resize notifications, line input, hidden secret input and history.
+resize notifications, line input (including interactive TAB completion,
+history and Ctrl+C cancellation), hidden secret input and history.
 
 The design adapts ideas from cnet/pkg/xterm (see SPEC-D REQ-TERM-001 and
 D-13) without importing cnet or any external terminal library; only the Go
@@ -16,10 +17,12 @@ standard library is used so the static binary stays self-contained.
 
 ## Index
 
+- [Variables](#variables)
 - [func IsTerminal](#IsTerminal)
 - [func MakeRaw](#MakeRaw)
 - [func NotifyResize](#NotifyResize)
 - [func ReadByteTimeout](#ReadByteTimeout)
+- [func ReadInteractiveLine](#ReadInteractiveLine)
 - [func ReadLine](#ReadLine)
 - [func ReadSecret](#ReadSecret)
 - [func TermSize](#TermSize)
@@ -30,6 +33,17 @@ standard library is used so the static binary stays self-contained.
   - [func (*History) Next](#History.Next)
   - [func (*History) Prev](#History.Prev)
   - [func (*History) Reset](#History.Reset)
+- [type LineCompleter](#LineCompleter)
+
+<a name="variables"></a>
+## Variables
+
+<a name="ErrInterrupted"></a>
+ErrInterrupted is returned when line input is cancelled with Ctrl+C.
+
+```go
+var ErrInterrupted = errors.New("cliui: input interrupted")
+```
 
 <a name="IsTerminal"></a>
 ## func [IsTerminal](<terminal_linux.go#L17-L24>)
@@ -65,6 +79,17 @@ ReadByteTimeout waits up to timeout for one input byte; ok=false means timeout.
 
 ```go
 func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte, bool, error)
+```
+
+<a name="ReadInteractiveLine"></a>
+## func [ReadInteractiveLine](<lineedit.go#L196-L245>)
+
+ReadInteractiveLine reads one line using a raw terminal line editor with
+cursor movement, history, TAB completion and Ctrl+C cancellation. On
+non-terminal or unsupported input it falls back to ReadLine.
+
+```go
+func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history *History, complete LineCompleter) (string, error)
 ```
 
 <a name="ReadLine"></a>
@@ -164,5 +189,15 @@ Reset leaves history browsing and clears the draft.
 
 ```go
 func (h *History) Reset()
+```
+
+<a name="LineCompleter"></a>
+## type [LineCompleter](<lineedit.go#L22>)
+
+LineCompleter completes the current input line at the rune cursor position.
+It returns the updated line, cursor and whether a completion was applied.
+
+```go
+type LineCompleter func(line string, cursor int) (string, int, bool)
 ```
 

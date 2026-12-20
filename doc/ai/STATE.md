@@ -464,3 +464,11 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Тесты `default_model_test.go` в config/cmd/tui; TRACE `REQ-CFG-012` PASS;
   guide RU/EN, man, help.
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: интерактивный line-mode cliui
+
+- `REQ-TERM-001` (остаток TAB/cancel): `cliui.ReadInteractiveLine` с
+  raw-редактором строки, историей, TAB-дополнением и Ctrl+C-cancel; TUI
+  line/regular mode использует его через `completeLine` (команды/аргументы/
+  `@`); PTY-сценарий `cli-pty-check` проверяет TAB/историю/cancel.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).

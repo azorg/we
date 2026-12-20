@@ -166,7 +166,9 @@ TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
 `/trust`, `/mcp`, `/login`, `/logout`, `/copy`, `/changelog`; General —
 `/help`, `/search`, `/debug`, `/quit`, `/exit`; Custom — `/skill:<name>`,
-`/<prompt-template>`. Без TTY используется построчный режим.
+`/<prompt-template>`. Без TTY используется построчный режим; при TTY на
+stdin построчный/regular-редактор поддерживает правку курсором, историю
+(Up/Down), TAB-дополнение команд/аргументов/`@`-путей и отмену по Ctrl+C.
 
 В raw-режиме во время запроса к LLM строка статуса показывает спиннер и
 `Working` (как в pi) со счётчиками текущей итерации `RX tokens`, `TX tokens`,

@@ -1499,3 +1499,16 @@
   SPEC-B/TRACE (`REQ-CFG-012` → PASS), guide RU/EN, man, help.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make confdocs`,
   `make build`, `make readme`, `make check` PASS (tmux 23/23).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-TERM-001`/план 0054 п.3.4 (остаток line-mode): `internal/cliui`
+  `ReadInteractiveLine` — raw-редактор строки с курсором/Home/End/Delete,
+  историей (Up/Down, черновик), TAB-дополнением (callback), Ctrl+C-cancel,
+  Ctrl+D/EOF, Ctrl+U/K/W, fallback `ReadLine` без TTY; TUI line/regular
+  mode использует его с `completeLine` (команды/аргументы/`@`-пути);
+  тесты `lineedit_test.go`, `TestLineModeCompleteLine`, PTY-сценарий
+  `scripts/cli-pty-test.py` (TAB → `/thinking`, история, Ctrl+C, `/quit`).
+- Обновлены TRACE, guide RU/EN, план 0054.
+- Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
+  `make readme`, `make check` PASS (cli-pty-check, tmux 23/23).

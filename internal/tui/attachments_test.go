@@ -118,6 +118,25 @@ func TestLineModeAtExpansionAndMissingError(t *testing.T) {
 	}
 }
 
+func TestLineModeCompleteLine(t *testing.T) {
+	ws := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ws, "alpha.txt"), []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := &session{opts: Options{WorkDir: ws}, cfg: config.Default()}
+	line, cursor, ok := s.completeLine("/thi", 4)
+	if !ok || line != "/thinking " || cursor != len([]rune("/thinking ")) {
+		t.Fatalf("completeLine /thi = %q cursor=%d ok=%v", line, cursor, ok)
+	}
+	line, cursor, ok = s.completeLine("@al", 3)
+	if !ok || line != "@alpha.txt " || cursor != len([]rune("@alpha.txt ")) {
+		t.Fatalf("completeLine @al = %q cursor=%d ok=%v", line, cursor, ok)
+	}
+	if _, _, ok := s.completeLine("hello", 5); ok {
+		t.Fatalf("completeLine plain text unexpectedly completed")
+	}
+}
+
 func TestAtCompletionBoundaryFuzzyQuotedAndTilde(t *testing.T) {
 	ws := t.TempDir()
 	home := t.TempDir()

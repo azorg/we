@@ -125,7 +125,7 @@ REQ-SEC-047	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SES-001	PASS	JSONL `~/.we/sessions`, continue/resume/session-id/fork/name/import/export/compact/stats, HTML/JSONL export; секреты маскируются	-
 REQ-SES-002	PARTIAL	локальный compaction + архив истории; нет конфигурации `compaction.*`, LLM-summary/auto-threshold, branch summary; visual `/tree` — `D-38`/план 0056	-
 REQ-SKILL-001	PASS	`SKILL.md`/frontmatter validation (`ext.ValidateSkill`, `we ext lint`), discovery, `/skill:<name>`, `enable-skill-commands` (`config`/env/`we config set|get|unset`), invalid skills skipped with warning, prompt templates `$ARGUMENTS/$N`, `/reload`, guide RU/EN; tests `TestValidateSkill`, `TestSkillValidationAndEnableSkillCommands`, `Test_Main_SkillLintAndEnableCommandsConfig`	-
-REQ-TERM-001	PARTIAL	`internal/cliui` (stdlib-адаптация идей cnet/pkg/xterm: IsTerminal/MakeRaw/TermSize/ReadByteTimeout/NotifyResize/ReadLine/ReadSecret/History), TUI raw/line и CLI `we auth set` используют слой, `make cli-pty-check`; TAB/cancel в line-mode и `cterm/pkg/vt` (OPEN) — остаётся	-
+REQ-TERM-001	PARTIAL	`internal/cliui` (stdlib-адаптация идей cnet/pkg/xterm: IsTerminal/MakeRaw/TermSize/ReadByteTimeout/NotifyResize/ReadLine/ReadSecret/History/ReadInteractiveLine с TAB-дополнением, историей и Ctrl+C-cancel), TUI raw/line/regular и CLI `we auth set` используют слой, `make cli-pty-check`; `cterm/pkg/vt` (OPEN) — остаётся	-
 REQ-TERM-002	PASS	CLI-апплеты `internal/cmd`, коды 0/1/2, pass-through, тесты; `we <prompt>` default	-
 REQ-TEST-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TEST-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-

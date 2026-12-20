@@ -164,7 +164,9 @@ Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
 `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
 `/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/quit`,
 `/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line
-mode is used.
+mode is used; with a TTY stdin the line/regular editor supports cursor
+editing, history (Up/Down), TAB completion of commands/arguments/`@` paths
+and Ctrl+C cancellation.
 
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,
