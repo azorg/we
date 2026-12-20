@@ -81,6 +81,9 @@ type Config struct {
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
+	// Limits configures tool, provider, extension and session resource limits (SPEC-E/F).
+	Limits LimitsConfig `yaml:"limits" json:"limits"`
+
 	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
 	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
 
@@ -110,6 +113,29 @@ type CompactionConfig struct {
 	KeepRecentTokens int `yaml:"keep-recent-tokens" json:"keep-recent-tokens"`
 	// BranchSummary includes a branch summary when forking a session.
 	BranchSummary bool `yaml:"branch-summary" json:"branch-summary"`
+}
+
+// LimitsConfig controls configurable resource limits for tools, providers,
+// extensions and sessions (0 for session caps means unlimited).
+type LimitsConfig struct {
+	// BashTimeoutMS is the default shell command timeout in milliseconds (default 30000).
+	BashTimeoutMS int `yaml:"bash-timeout-ms" json:"bash-timeout-ms"`
+	// BashMaxOutputBytes caps captured shell output in bytes (default 65536).
+	BashMaxOutputBytes int `yaml:"bash-max-output-bytes" json:"bash-max-output-bytes"`
+	// ReadMaxBytes caps bytes read by the read tool (default 262144).
+	ReadMaxBytes int `yaml:"read-max-bytes" json:"read-max-bytes"`
+	// SearchMaxLines caps grep matches (default 200).
+	SearchMaxLines int `yaml:"search-max-lines" json:"search-max-lines"`
+	// LLMTimeoutSeconds is the provider HTTP timeout in seconds (default 90).
+	LLMTimeoutSeconds int `yaml:"llm-timeout-seconds" json:"llm-timeout-seconds"`
+	// ExtensionTimeoutSeconds is the start/register/invoke timeout for extensions in seconds (default 5).
+	ExtensionTimeoutSeconds int `yaml:"extension-timeout-seconds" json:"extension-timeout-seconds"`
+	// SessionMaxTokens caps total provider tokens per run/session (0: unlimited).
+	SessionMaxTokens int `yaml:"session-max-tokens" json:"session-max-tokens"`
+	// SessionMaxCost caps provider/energy cost per run/session in the configured currency (0: unlimited).
+	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
+	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
+	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
 }
 
 // RedactionConfig controls sensitive-data masking sent to LLM providers.
@@ -157,6 +183,17 @@ func Default() Config {
 		Redaction:           RedactionConfig{Enabled: true},
 		Compaction:          CompactionConfig{Enabled: true, ReserveTokens: 16384},
 		UI:                  UIConfig{Lang: "en"},
+		Limits: LimitsConfig{
+			BashTimeoutMS:            30000,
+			BashMaxOutputBytes:       65536,
+			ReadMaxBytes:             262144,
+			SearchMaxLines:           200,
+			LLMTimeoutSeconds:        90,
+			ExtensionTimeoutSeconds:  5,
+			SessionMaxTokens:         0,
+			SessionMaxCost:           0,
+			SessionMaxDurationSeconds: 0,
+		},
 		SubagentMaxDepth:    1,
 		MaxTokens:           2048,
 		MaxSteps:            20,
@@ -492,6 +529,13 @@ func (c Config) Validate() error {
 	}
 	if c.SubagentMaxDepth < 1 {
 		return fmt.Errorf("config: subagent-max-depth must be >= 1, got %d", c.SubagentMaxDepth)
+	}
+	if c.Limits.BashTimeoutMS < 1 || c.Limits.BashMaxOutputBytes < 1 || c.Limits.ReadMaxBytes < 1 ||
+		c.Limits.SearchMaxLines < 1 || c.Limits.LLMTimeoutSeconds < 1 || c.Limits.ExtensionTimeoutSeconds < 1 {
+		return fmt.Errorf("config: limits timeouts/byte/line limits must be positive")
+	}
+	if c.Limits.SessionMaxTokens < 0 || c.Limits.SessionMaxCost < 0 || c.Limits.SessionMaxDurationSeconds < 0 {
+		return fmt.Errorf("config: limits session caps must be non-negative")
 	}
 	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
 	case "", "debug", "info", "warn", "warning", "error":

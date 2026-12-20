@@ -129,7 +129,7 @@ type readInput struct {
 	Limit  int    `json:"limit"`
 }
 
-func handleRead(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
+func handleRead(ctx context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in readInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
@@ -143,8 +143,9 @@ func handleRead(_ context.Context, workDir string, raw json.RawMessage, pol Poli
 		return Result{Output: fmt.Sprintf("read %s: %v", in.Path, err), IsError: true}, nil
 	}
 	text := string(data)
-	if len(data) > maxReadBytes {
-		text = string(data[:maxReadBytes]) + "\n...[truncated]"
+	limit := limitsFrom(ctx).maxReadBytes()
+	if len(data) > limit {
+		text = string(data[:limit]) + "\n...[truncated]"
 	}
 	if in.Offset > 1 || in.Limit > 0 {
 		lines := strings.Split(text, "\n")
@@ -250,7 +251,7 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	if err := checkBashCommand(workDir, in.Command, pol); err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
-	timeout := 30 * time.Second
+	timeout := limitsFrom(ctx).bashTimeout()
 	if in.TimeoutMS > 0 {
 		timeout = time.Duration(in.TimeoutMS) * time.Millisecond
 		if timeout > 10*time.Minute {
@@ -268,11 +269,12 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 		cmd.Dir = workDir
 	}
 	cmd.Env = sanitizedEnv()
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
+	limit := limitsFrom(ctx).maxOutputBytes()
+	buf := &limitedBuffer{limit: limit}
+	cmd.Stdout = buf
+	cmd.Stderr = buf
 	err := cmd.Run()
-	output := truncateOutput(buf.String())
+	output := buf.String()
 	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
 		return Result{Output: fmt.Sprintf("command timed out after %s\n%s", timeout, output), IsError: true}, nil
 	}
@@ -295,7 +297,7 @@ type grepInput struct {
 	Path    string `json:"path"`
 }
 
-func handleGrep(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
+func handleGrep(ctx context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in grepInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
@@ -322,7 +324,7 @@ func handleGrep(_ context.Context, workDir string, raw json.RawMessage, pol Poli
 		for i, line := range strings.Split(string(data), "\n") {
 			if re.MatchString(line) {
 				out = append(out, fmt.Sprintf("%s:%d:%s", rel, i+1, line))
-				if len(out) >= maxSearchLines {
+				if len(out) >= limitsFrom(ctx).maxSearchLines() {
 					return false
 				}
 			}
@@ -414,10 +416,49 @@ func defaultPath(value, fallback string) string {
 }
 
 func truncateOutput(s string) string {
-	if len(s) > maxOutputBytes {
-		return s[:maxOutputBytes] + "\n...[truncated]"
+	return truncateOutputLimit(s, maxOutputBytes)
+}
+
+func truncateOutputLimit(s string, limit int) string {
+	if limit <= 0 {
+		limit = maxOutputBytes
+	}
+	if len(s) > limit {
+		return s[:limit] + "\n...[truncated]"
 	}
 	return s
+}
+
+// limitedBuffer keeps at most limit bytes and discards the rest so huge
+// command output cannot exhaust memory.
+type limitedBuffer struct {
+	buf       bytes.Buffer
+	limit     int
+	truncated bool
+}
+
+func (b *limitedBuffer) Write(p []byte) (int, error) {
+	if b.limit <= 0 {
+		b.limit = maxOutputBytes
+	}
+	if remaining := b.limit - b.buf.Len(); remaining > 0 {
+		if len(p) <= remaining {
+			b.buf.Write(p)
+		} else {
+			b.buf.Write(p[:remaining])
+			b.truncated = true
+		}
+	} else if len(p) > 0 {
+		b.truncated = true
+	}
+	return len(p), nil
+}
+
+func (b *limitedBuffer) String() string {
+	if b.truncated {
+		return b.buf.String() + "\n...[truncated]"
+	}
+	return b.buf.String()
 }
 
 func shouldSkipDir(name string) bool {

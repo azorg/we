@@ -55,7 +55,7 @@ REQ-DOC-030	PASS	`FEATURES.md`/`FEATURES.pdf` с `FEATURES-SHA256`, провер
 REQ-E-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-E-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-E-003	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-E-004	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-E-004	PARTIAL	настраиваемые `limits.*` (bash timeout/output, read, grep, LLM HTTP timeout, extension timeout, session tokens/cost/wall-clock), bounded output buffer, отмена через context; тесты `tools/limits_test.go`, `core/limits_test.go`, `cmd/limits_test.go`; нет kill process group и memory/disk caps	-
 REQ-E-010	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-E-011	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-E-012	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
@@ -108,12 +108,12 @@ REQ-SEC-027	PARTIAL	permission-режимы+guard+bwrap для bash/расшир
 REQ-SEC-030	PASS	канонический workspace, symlink/escape deny, защищённые/секретные пути hard-deny; тесты Test_GuardSymlinkAndProtectedPaths	-
 REQ-SEC-031	PASS	su/sudo/doas/pkexec/runas/gosu/setpriv/mount/umount и обёртки/группировки/shell -c/eval; тесты Test_GuardBash*	-
 REQ-SEC-032	PASS	полный разбор invocation (wrappers/пайпы/редиректы/подстановки/обфускация hex/base64/xxd/metadata/sockets), rm/dd/mkfs/git/packages; тесты Test_GuardBash*	-
-REQ-SEC-033	PARTIAL	санитизированное env, network/privileged socket/SSH-agent deny, timeout/WaitDelay/output limit; нет kill process group и полного набора конфигурируемых лимитов	-
+REQ-SEC-033	PARTIAL	санитизированное env, network/privileged socket/SSH-agent deny, timeout/WaitDelay/bounded output, настраиваемые лимиты `limits.*`; нет kill process group и полного набора memory/process caps	-
 REQ-SEC-034	PARTIAL	порядок mode/guard/rules/approval, fail-closed неизвестный инструмент; нет managed policy/hooks tool_call_before/receipts	-
 REQ-SEC-035	PARTIAL	secret paths deny, redaction исходящих данных, --preview-request/`/preview-request`; нет полного content-secret-скана в tool read	-
 REQ-SEC-036	PARTIAL	trust/protected config, sanitize ANSI/control в markdown/TUI; нет полной фильтрации скрытых Unicode/bidi и показа источника каждого действия	-
 REQ-SEC-037	PARTIAL	pkg/EXTERNAL, pack signature/review-token, install no-exec, protected config; нет trust handoff/Git safe-flags проверки	-
-REQ-SEC-038	PARTIAL	max-steps/max-tokens, bash timeout/output, subagent max-depth/duration; нет полного набора конфигурируемых лимитов стоимости/wall-clock/процессов/памяти	-
+REQ-SEC-038	PARTIAL	max-steps/max-tokens, `limits.*` (bash timeout/output, read/grep, LLM/extension timeouts, session-max-tokens/cost/duration), subagent max-depth/duration; нет памяти/диска/числа процессов/параллелизма и cleanup фоновых процессов	-
 REQ-SEC-039	PARTIAL	`internal/audit` append-only журнал `~/.we/audit/audit.jsonl` 0600 (digest ресурса/аргументов, режим/правило/подтвердивший/решение), запись решений инструментов/субагентов/config/redaction/trust/permissions, `we audit list|export|path`, TUI-события инструментов; нет автоматических файловых снимков/undo для write/edit	-
 REQ-SEC-040	PARTIAL	Linux bwrap strict shell/расширения, private /tmp/proc, ro-root, network по permissions, sandbox.kind в doctor; нет fail-closed managed policy и Seatbelt/Windows	-
 REQ-SEC-041	PARTIAL	guard защищает .we/.git/AGENTS/CI/hooks/config от записи; нет полного trust handoff/Git safe-flags для недоверенных потребителей	-
@@ -140,7 +140,7 @@ REQ-TEST-009	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TEST-010	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-TOOL-001	PASS	read/bash/edit/write/grep/find/ls, `--tools/-xt/-nt/-nbt`, `defaultTools` в схеме пока отсутствует (флаги работают)	-
 REQ-TOOL-002	PARTIAL	chat/ask/accept-edits/full-access, approvals once/session/project/global/deny, dir-subtree, guard/sandbox Linux bwrap, project trust; нет managed policy/receipts/Seatbelt/Windows sandbox (`OPEN-01/15`)	-
-REQ-TOOL-003	PARTIAL	лимиты/таймауты вывода bash/инструментов и структурированные ошибки; нет полного набора конфигурируемых лимитов и capability-API для всех рантаймов	-
+REQ-TOOL-003	PARTIAL	лимиты/таймауты вывода bash/инструментов (`limits.*`) и структурированные ошибки; нет полного capability-API для всех рантаймов	-
 REQ-TUI-001	PARTIAL	большинство slash-команд и клавиш есть; `/settings`/`/resume`/`/login`/`/logout` — упрощённые, нет `/lang`	-
 REQ-TUI-002	PARTIAL	fullscreen/regular, редактор/перенос/autocomplete/скроллбар/темы/история; нет полного pi-уровня `011..018` и i18n RU/EN	-
 REQ-TUI-003	PARTIAL	общий сервис конфигурации/core; матрица паритета действий CLI↔TUI не оформлена тестами	-

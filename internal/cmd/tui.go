@@ -177,7 +177,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	if !noTools {
-		extCleanup, extWarnings, extErr := registerExtensionToolsWithPaths(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions)
+		extCleanup, extWarnings, extErr := registerExtensionToolsWithTimeout(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
 			return 1
@@ -242,6 +242,10 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			ModelInput:         resolved.ModelConfig.Input,
 			Audit:              auditRec,
 			AuditActor:         "main",
+			ToolLimits:         toolLimitsFromConfig(cfg),
+			SessionMaxTokens:   cfg.Limits.SessionMaxTokens,
+			SessionMaxCost:     cfg.Limits.SessionMaxCost,
+			SessionMaxDuration: sessionMaxDurationFromConfig(cfg),
 		}, prompt)
 		if err != nil {
 			return "", err
@@ -273,6 +277,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			BaseURL: resolved.BaseURL,
 			APIKey:  key,
 			Headers: resolved.Headers,
+			Timeout: llmTimeoutFromConfig(curCfg),
 		}, resolved.Model)
 		if err != nil {
 			return "", err
@@ -309,6 +314,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			BaseURL: resolved.BaseURL,
 			APIKey:  key,
 			Headers: resolved.Headers,
+			Timeout: llmTimeoutFromConfig(curCfg),
 		}, resolved.Model)
 		if err != nil {
 			return core.Result{}, err

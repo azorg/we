@@ -40,6 +40,9 @@ type ProviderSpec struct {
 
 	// HTTPClient overrides the default HTTP client (tests/timeouts).
 	HTTPClient *http.Client
+
+	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	Timeout time.Duration
 }
 
 // NewClient creates a provider adapter for spec and model.
@@ -192,6 +195,13 @@ var ErrEmptyResponse = errors.New("llm: empty provider response")
 // NewClient constructs the provider client and wraps it with the bounded
 // transient-retry policy (429/502/503/504 and network errors before output).
 func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
+	if spec.HTTPClient == nil && spec.Timeout > 0 {
+		spec.HTTPClient = &http.Client{
+			Timeout:       spec.Timeout,
+			Transport:     offlineTransport{base: http.DefaultTransport},
+			CheckRedirect: safeRedirectPolicy,
+		}
+	}
 	inner, err := newRawClient(spec, model)
 	if err != nil {
 		return nil, err

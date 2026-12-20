@@ -187,6 +187,18 @@ type Options struct {
 
 	// SessionID links audit entries to a session when available.
 	SessionID string
+
+	// ToolLimits configures built-in tool time/output/read limits.
+	ToolLimits tools.Limits
+
+	// SessionMaxTokens caps total provider tokens for this run (0: unlimited).
+	SessionMaxTokens int
+
+	// SessionMaxCost caps accumulated provider/energy cost (0: unlimited).
+	SessionMaxCost float64
+
+	// SessionMaxDuration caps wall-clock run duration (0: unlimited).
+	SessionMaxDuration time.Duration
 }
     Options configures one agent loop run.
 

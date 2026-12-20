@@ -15,11 +15,27 @@ func CallResource(tool string, input json.RawMessage) string
 func SandboxKind() string
     SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 
+func WithLimits(ctx context.Context, l Limits) context.Context
+    WithLimits attaches tool limits to ctx.
+
 
 TYPES
 
 type Handler func(ctx context.Context, workDir string, input json.RawMessage, pol Policy) (Result, error)
     Handler executes a tool with raw JSON input under the given guard policy.
+
+type Limits struct {
+	// BashTimeout is the default shell command timeout.
+	BashTimeout time.Duration
+	// MaxOutputBytes caps captured shell output.
+	MaxOutputBytes int
+	// MaxReadBytes caps read tool output.
+	MaxReadBytes int
+	// MaxSearchLines caps grep matches.
+	MaxSearchLines int
+}
+    Limits configures runtime limits for built-in tools. Zero values use the
+    package defaults.
 
 type Policy struct {
 	// AllowOutsideWorkspace permits paths outside the workspace root.

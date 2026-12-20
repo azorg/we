@@ -111,4 +111,19 @@ func TestDefaultHTTPClientOfflineBlocksRemoteAllowsLoopback(t *testing.T) {
 	resp.Body.Close()
 }
 
+func TestProviderSpecTimeoutOverride(t *testing.T) {
+	c, err := NewClient(ProviderSpec{API: APIOpenAICompletions, APIKey: "k", Timeout: 2 * time.Second}, "m")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rc, ok := c.(*RetryClient)
+	if !ok {
+		t.Fatalf("client type = %T", c)
+	}
+	oc, ok := rc.Inner.(*OpenAIClient)
+	if !ok || oc.HTTPClient == nil || oc.HTTPClient.Timeout != 2*time.Second {
+		t.Fatalf("adapter client timeout not applied: %+v", rc.Inner)
+	}
+}
+
 // EOF: "http_hardening_test.go"

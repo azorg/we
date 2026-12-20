@@ -492,7 +492,7 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L194-L200>)
+### func [NewClient](<client.go#L197-L210>)
 
 NewClient constructs the provider client and wraps it with the bounded
 transient-retry policy (429/502/503/504 and network errors before output).
@@ -624,7 +624,7 @@ type Provider interface {
 ```
 
 <a name="ProviderSpec"></a>
-## type [ProviderSpec](<client.go#L25-L43>)
+## type [ProviderSpec](<client.go#L25-L46>)
 
 ProviderSpec configures one provider client created by NewClient.
 
@@ -647,6 +647,9 @@ type ProviderSpec struct {
 
 	// HTTPClient overrides the default HTTP client (tests/timeouts).
 	HTTPClient *http.Client
+
+	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	Timeout time.Duration
 }
 ```
 

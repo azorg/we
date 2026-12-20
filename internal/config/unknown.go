@@ -17,7 +17,7 @@ var configTopKeys = map[string]bool{
 	"quiet-startup": true, "enable-skill-commands": true, "fullscreen-scrollbar": true,
 	"scroll-lines": true, "double-escape-action": true, "mouse": true,
 	"redaction": true, "permission-mode": true, "max-tokens": true,
-	"max-steps": true, "session-dir": true, "compaction": true, "ui": true,
+	"max-steps": true, "session-dir": true, "compaction": true, "ui": true, "limits": true,
 	"subagent-max-depth": true, "log-level": true, "strict-config": true,
 }
 
@@ -25,6 +25,9 @@ var configNestedKeys = map[string]map[string]bool{
 	"redaction":  {"enabled": true, "entities": true, "allowlist": true, "tags": true},
 	"compaction": {"enabled": true, "reserve-tokens": true, "keep-recent-tokens": true, "branch-summary": true},
 	"ui":         {"lang": true},
+	"limits": {"bash-timeout-ms": true, "bash-max-output-bytes": true, "read-max-bytes": true,
+		"search-max-lines": true, "llm-timeout-seconds": true, "extension-timeout-seconds": true,
+		"session-max-tokens": true, "session-max-cost": true, "session-max-duration-seconds": true},
 }
 
 var modelsTopKeys = map[string]bool{

@@ -121,6 +121,13 @@ func explicitExtensionInfos(paths []string) ([]ext.Info, error) {
 // advertised tools in reg. Explicit paths load even when discovery is disabled
 // or the extension is marked disabled in extensions.yaml.
 func registerExtensionToolsWithPaths(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool) (func(), []string, error) {
+	return registerExtensionToolsWithTimeout(reg, workspace, trusted, explicitPaths, noDiscovery, 5*time.Second)
+}
+
+func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, error) {
+	if timeout <= 0 {
+		timeout = 5 * time.Second
+	}
 	agentDir := config.DefaultDir()
 	explicitInfos, err := explicitExtensionInfos(explicitPaths)
 	if err != nil {
@@ -177,7 +184,7 @@ func registerExtensionToolsWithPaths(reg *tools.Registry, workspace string, trus
 		var rt extToolRuntime
 		switch runtimeName {
 		case "lua":
-			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: 5 * time.Second})
+			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout})
 			if err != nil {
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
 				continue
@@ -189,7 +196,7 @@ func registerExtensionToolsWithPaths(reg *tools.Registry, workspace string, trus
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
 				continue
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			_, err = rc.Initialize(ctx)
 			cancel()
 			if err != nil {
@@ -202,7 +209,7 @@ func registerExtensionToolsWithPaths(reg *tools.Registry, workspace string, trus
 			continue
 		}
 		runtimes = append(runtimes, rt)
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		regResp, err := rt.Register(ctx)
 		cancel()
 		if err != nil {

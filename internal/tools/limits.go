@@ -1,0 +1,68 @@
+// File: "limits.go"
+
+package tools
+
+import (
+	"context"
+	"time"
+)
+
+// Limits configures runtime limits for built-in tools. Zero values use the
+// package defaults.
+type Limits struct {
+	// BashTimeout is the default shell command timeout.
+	BashTimeout time.Duration
+	// MaxOutputBytes caps captured shell output.
+	MaxOutputBytes int
+	// MaxReadBytes caps read tool output.
+	MaxReadBytes int
+	// MaxSearchLines caps grep matches.
+	MaxSearchLines int
+}
+
+type limitsKey struct{}
+
+// WithLimits attaches tool limits to ctx.
+func WithLimits(ctx context.Context, l Limits) context.Context {
+	return context.WithValue(ctx, limitsKey{}, l)
+}
+
+func limitsFrom(ctx context.Context) Limits {
+	if ctx == nil {
+		return Limits{}
+	}
+	if l, ok := ctx.Value(limitsKey{}).(Limits); ok {
+		return l
+	}
+	return Limits{}
+}
+
+func (l Limits) bashTimeout() time.Duration {
+	if l.BashTimeout > 0 {
+		return l.BashTimeout
+	}
+	return 30 * time.Second
+}
+
+func (l Limits) maxOutputBytes() int {
+	if l.MaxOutputBytes > 0 {
+		return l.MaxOutputBytes
+	}
+	return maxOutputBytes
+}
+
+func (l Limits) maxReadBytes() int {
+	if l.MaxReadBytes > 0 {
+		return l.MaxReadBytes
+	}
+	return maxReadBytes
+}
+
+func (l Limits) maxSearchLines() int {
+	if l.MaxSearchLines > 0 {
+		return l.MaxSearchLines
+	}
+	return maxSearchLines
+}
+
+// EOF: "limits.go"

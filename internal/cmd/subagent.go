@@ -94,6 +94,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		}
 		client, err := llm.NewClient(llm.ProviderSpec{
 			API: resolved.API, BaseURL: resolved.BaseURL, APIKey: key, Headers: resolved.Headers,
+			Timeout: llmTimeoutFromConfig(cfg),
 		}, resolved.Model)
 		if err != nil {
 			return "", err
@@ -142,21 +143,25 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			}
 		}
 		res, err := core.Run(runCtx, core.Options{
-			WorkDir:        workDir,
-			NoContextFiles: noContext || !trusted,
-			Model:          resolved.Model,
-			MaxTokens:      maxTokens,
-			MaxSteps:       maxSteps,
-			SystemPrompt:   system,
-			Mode:           mode,
-			Registry:       tools.NewBuiltins(),
-			Client:         client,
-			Permissions:    perms,
-			Redaction:      red,
-			Subagents:      nested,
-			OnEvent:        onEvent,
-			Audit:          auditRec,
-			AuditActor:     role.Name,
+			WorkDir:            workDir,
+			NoContextFiles:     noContext || !trusted,
+			Model:              resolved.Model,
+			MaxTokens:          maxTokens,
+			MaxSteps:           maxSteps,
+			SystemPrompt:       system,
+			Mode:               mode,
+			Registry:           tools.NewBuiltins(),
+			Client:             client,
+			Permissions:        perms,
+			Redaction:          red,
+			Subagents:          nested,
+			OnEvent:            onEvent,
+			Audit:              auditRec,
+			AuditActor:         role.Name,
+			ToolLimits:         toolLimitsFromConfig(cfg),
+			SessionMaxTokens:   cfg.Limits.SessionMaxTokens,
+			SessionMaxCost:     cfg.Limits.SessionMaxCost,
+			SessionMaxDuration: sessionMaxDurationFromConfig(cfg),
 		}, req.Prompt)
 		if err != nil {
 			if logger != nil {

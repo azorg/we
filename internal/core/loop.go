@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -64,6 +65,11 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	if err := validateAttachments(opts); err != nil {
 		return Result{}, err
 	}
+	if opts.SessionMaxDuration > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, opts.SessionMaxDuration)
+		defer cancel()
+	}
 	reg := opts.Registry
 	if reg == nil {
 		reg = tools.NewBuiltins()
@@ -100,6 +106,12 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 	}
 	for step := 0; step < opts.MaxSteps; step++ {
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			if opts.SessionMaxDuration > 0 {
+				return Result{Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
+			}
+			return Result{Usage: usage}, ctx.Err()
+		}
 		// Recompute tool definitions each step so tools registered dynamically
 		// (for example deferred MCP tools enabled by tool_search) are visible.
 		toolDefs := toolDefinitions(reg, opts.Subagents != nil)
@@ -141,7 +153,10 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 		callDur := time.Since(callStart)
 		if err != nil {
-			return Result{}, err
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) && opts.SessionMaxDuration > 0 {
+				return Result{Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
+			}
+			return Result{Usage: usage}, err
 		}
 		if textDec != nil {
 			if rest := textDec.Flush(); rest != "" {
@@ -160,6 +175,16 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		usage.ResponseBytes += resp.WireBytes
 		usage.DurationMs += callDur.Milliseconds()
 		usage = accountCost(usage, opts.Pricing, resp.Usage, callDur)
+		totalTokens := usage.TotalTokens
+		if totalTokens == 0 {
+			totalTokens = usage.InputTokens + usage.OutputTokens
+		}
+		if opts.SessionMaxTokens > 0 && totalTokens > opts.SessionMaxTokens {
+			return Result{Usage: usage}, fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, opts.SessionMaxTokens)
+		}
+		if opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > opts.SessionMaxCost {
+			return Result{Usage: usage}, fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, opts.SessionMaxCost, usage.Currency)
+		}
 		// Keep the model-visible (masked) content in history; decode only the
 		// values needed for tool execution and final user output.
 		maskedAssistant := maskMessage(re, llm.Message{Role: "assistant", Content: resp.Content})
@@ -348,7 +373,7 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 		}
 		return result
 	}
-	toolOut, err := reg.ExecuteWithPolicy(ctx, opts.WorkDir, call.Name, call.Input, out.policy)
+	toolOut, err := reg.ExecuteWithPolicy(tools.WithLimits(ctx, opts.ToolLimits), opts.WorkDir, call.Name, call.Input, out.policy)
 	if err != nil {
 		result.Content = truncateToolOutput("tool error: " + err.Error())
 		result.IsError = true

@@ -59,6 +59,24 @@ Model reference: `provider/model[:thinking]`. Credentials live in
 `~/.we/auth.yaml` (0600) or environment variables (`OPENCODE_API_KEY`,
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
 
+### Resource limits
+
+Configurable limits live under `limits` in `config.yaml` and can be changed
+with `we config get/set/unset limits.<key>`:
+
+```yaml
+limits:
+  bash-timeout-ms: 30000          # default shell timeout (timeout_ms may lower/raise up to 10m)
+  bash-max-output-bytes: 65536    # captured shell output cap (streamed into a bounded buffer)
+  read-max-bytes: 262144          # read tool cap
+  search-max-lines: 200           # grep match cap
+  llm-timeout-seconds: 90         # provider HTTP timeout
+  extension-timeout-seconds: 5    # extension start/register/invoke timeout
+  session-max-tokens: 0           # 0 = unlimited; stops the run with a clear error
+  session-max-cost: 0             # 0 = unlimited (configured currency)
+  session-max-duration-seconds: 0 # 0 = unlimited wall-clock cap
+```
+
 ## Running tasks
 
 ```bash

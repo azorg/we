@@ -16,7 +16,9 @@ under the active permission mode before calling Execute.
 
 - [func CallResource](#CallResource)
 - [func SandboxKind](#SandboxKind)
+- [func WithLimits](#WithLimits)
 - [type Handler](#Handler)
+- [type Limits](#Limits)
 - [type Policy](#Policy)
   - [func AllowAllPolicy](#AllowAllPolicy)
   - [func ApprovedPolicy](#ApprovedPolicy)
@@ -52,6 +54,15 @@ SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 func SandboxKind() string
 ```
 
+<a name="WithLimits"></a>
+## func [WithLimits](<limits.go#L26-L28>)
+
+WithLimits attaches tool limits to ctx.
+
+```go
+func WithLimits(ctx context.Context, l Limits) context.Context
+```
+
 <a name="Handler"></a>
 ## type [Handler](<interface.go#L20>)
 
@@ -59,6 +70,25 @@ Handler executes a tool with raw JSON input under the given guard policy.
 
 ```go
 type Handler func(ctx context.Context, workDir string, input json.RawMessage, pol Policy) (Result, error)
+```
+
+<a name="Limits"></a>
+## type [Limits](<limits.go#L12-L21>)
+
+Limits configures runtime limits for built-in tools. Zero values use the
+package defaults.
+
+```go
+type Limits struct {
+	// BashTimeout is the default shell command timeout.
+	BashTimeout time.Duration
+	// MaxOutputBytes caps captured shell output.
+	MaxOutputBytes int
+	// MaxReadBytes caps read tool output.
+	MaxReadBytes int
+	// MaxSearchLines caps grep matches.
+	MaxSearchLines int
+}
 ```
 
 <a name="Policy"></a>

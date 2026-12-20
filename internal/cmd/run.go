@@ -311,7 +311,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	defer mcpCleanup()
 	if !noTools {
-		extCleanup, extWarnings, extErr := registerExtensionToolsWithPaths(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions)
+		extCleanup, extWarnings, extErr := registerExtensionToolsWithTimeout(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", extErr)
 			return 1
@@ -365,6 +365,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		BaseURL: resolved.BaseURL,
 		APIKey:  key,
 		Headers: resolved.Headers,
+		Timeout: llmTimeoutFromConfig(cfg),
 	}, resolved.Model)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
@@ -384,6 +385,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
 			noSession: sessSel.noSession, noContext: noContext, systemPrompt: systemText,
 			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory, audit: auditRec,
+			toolLimits: toolLimitsFromConfig(cfg), maxSessionTokens: cfg.Limits.SessionMaxTokens,
+			maxSessionCost: cfg.Limits.SessionMaxCost, maxSessionDuration: sessionMaxDurationFromConfig(cfg),
 		}
 		return rs.run()
 	}
@@ -440,6 +443,10 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Audit:              auditRec,
 		AuditActor:         "main",
 		SessionID:          jsonSessionID,
+		ToolLimits:         toolLimitsFromConfig(cfg),
+		SessionMaxTokens:   cfg.Limits.SessionMaxTokens,
+		SessionMaxCost:     cfg.Limits.SessionMaxCost,
+		SessionMaxDuration: sessionMaxDurationFromConfig(cfg),
 	}, prompt)
 	if err != nil {
 		logger.Debug("run error", "model", resolved.Ref)

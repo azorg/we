@@ -338,6 +338,9 @@ type ProviderSpec struct {
 
 	// HTTPClient overrides the default HTTP client (tests/timeouts).
 	HTTPClient *http.Client
+
+	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	Timeout time.Duration
 }
     ProviderSpec configures one provider client created by NewClient.
 

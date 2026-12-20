@@ -9,6 +9,7 @@ import (
 	"errors"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/core"
@@ -24,29 +25,33 @@ import (
 // `we run --mode rpc`. Commands arrive on stdin; responses and prompt events
 // are written to stdout as JSONL with request correlation via `id`.
 type rpcSession struct {
-	ctx          context.Context
-	streams      IO
-	out          *jsonEventWriter
-	model        string
-	modelRef     string
-	workDir      string
-	maxTokens    int
-	maxSteps     int
-	mode         core.PermissionMode
-	client       core.MessagesClient
-	registry     *tools.Registry
-	permissions  *perm.Service
-	redaction    *redact.Engine
-	subagents    core.SubagentRunner
-	sess         *session.Session
-	store        session.Store
-	noSession    bool
-	noContext    bool
-	systemPrompt string
-	appendSystem string
-	pricing      core.Pricing
-	thinking     string
-	audit        *audit.Recorder
+	ctx                context.Context
+	streams            IO
+	out                *jsonEventWriter
+	model              string
+	modelRef           string
+	workDir            string
+	maxTokens          int
+	maxSteps           int
+	mode               core.PermissionMode
+	client             core.MessagesClient
+	registry           *tools.Registry
+	permissions        *perm.Service
+	redaction          *redact.Engine
+	subagents          core.SubagentRunner
+	sess               *session.Session
+	store              session.Store
+	noSession          bool
+	noContext          bool
+	systemPrompt       string
+	appendSystem       string
+	pricing            core.Pricing
+	thinking           string
+	audit              *audit.Recorder
+	toolLimits         tools.Limits
+	maxSessionTokens   int
+	maxSessionCost     float64
+	maxSessionDuration time.Duration
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -191,6 +196,10 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			OnEvent:            onEvent,
 			Audit:              s.audit,
 			AuditActor:         "main",
+			ToolLimits:         s.toolLimits,
+			SessionMaxTokens:   s.maxSessionTokens,
+			SessionMaxCost:     s.maxSessionCost,
+			SessionMaxDuration: s.maxSessionDuration,
 		}, prompt)
 		if err != nil {
 			code := "prompt_failed"

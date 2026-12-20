@@ -92,6 +92,24 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.Itoa(cfg.SubagentMaxDepth)
 	case "strict-config":
 		value = strconv.FormatBool(cfg.StrictConfig)
+	case "limits.bash-timeout-ms":
+		value = strconv.Itoa(cfg.Limits.BashTimeoutMS)
+	case "limits.bash-max-output-bytes":
+		value = strconv.Itoa(cfg.Limits.BashMaxOutputBytes)
+	case "limits.read-max-bytes":
+		value = strconv.Itoa(cfg.Limits.ReadMaxBytes)
+	case "limits.search-max-lines":
+		value = strconv.Itoa(cfg.Limits.SearchMaxLines)
+	case "limits.llm-timeout-seconds":
+		value = strconv.Itoa(cfg.Limits.LLMTimeoutSeconds)
+	case "limits.extension-timeout-seconds":
+		value = strconv.Itoa(cfg.Limits.ExtensionTimeoutSeconds)
+	case "limits.session-max-tokens":
+		value = strconv.Itoa(cfg.Limits.SessionMaxTokens)
+	case "limits.session-max-cost":
+		value = strconv.FormatFloat(cfg.Limits.SessionMaxCost, 'f', -1, 64)
+	case "limits.session-max-duration-seconds":
+		value = strconv.Itoa(cfg.Limits.SessionMaxDurationSeconds)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
 		return 2
@@ -270,6 +288,44 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("strict-config must be true or false")
 			}
 			c.StrictConfig = b
+		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
+			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 1 {
+				return fmt.Errorf("%s must be a positive integer", key)
+			}
+			switch key {
+			case "limits.bash-timeout-ms":
+				c.Limits.BashTimeoutMS = n
+			case "limits.bash-max-output-bytes":
+				c.Limits.BashMaxOutputBytes = n
+			case "limits.read-max-bytes":
+				c.Limits.ReadMaxBytes = n
+			case "limits.search-max-lines":
+				c.Limits.SearchMaxLines = n
+			case "limits.llm-timeout-seconds":
+				c.Limits.LLMTimeoutSeconds = n
+			case "limits.extension-timeout-seconds":
+				c.Limits.ExtensionTimeoutSeconds = n
+			}
+		case "limits.session-max-tokens":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return fmt.Errorf("limits.session-max-tokens must be a non-negative integer")
+			}
+			c.Limits.SessionMaxTokens = n
+		case "limits.session-max-cost":
+			f, err := strconv.ParseFloat(value, 64)
+			if err != nil || f < 0 {
+				return fmt.Errorf("limits.session-max-cost must be a non-negative number")
+			}
+			c.Limits.SessionMaxCost = f
+		case "limits.session-max-duration-seconds":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return fmt.Errorf("limits.session-max-duration-seconds must be a non-negative integer")
+			}
+			c.Limits.SessionMaxDurationSeconds = n
 		default:
 			return fmt.Errorf("unknown or unsupported key %q", rest[0])
 		}
@@ -361,6 +417,10 @@ func runConfigUnset(streams IO, args []string) int {
 			c.SubagentMaxDepth = config.Default().SubagentMaxDepth
 		case "strict-config":
 			c.StrictConfig = config.Default().StrictConfig
+		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
+			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds",
+			"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds":
+			c.Limits = config.Default().Limits
 		default:
 			return fmt.Errorf("unknown or non-resettable key %q", rest[0])
 		}

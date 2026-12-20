@@ -38,6 +38,15 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"ui.lang", "ru", "ru"},
 		{"subagent-max-depth", "3", "3"},
 		{"strict-config", "true", "true"},
+		{"limits.bash-timeout-ms", "45000", "45000"},
+		{"limits.bash-max-output-bytes", "32768", "32768"},
+		{"limits.read-max-bytes", "131072", "131072"},
+		{"limits.search-max-lines", "100", "100"},
+		{"limits.llm-timeout-seconds", "60", "60"},
+		{"limits.extension-timeout-seconds", "7", "7"},
+		{"limits.session-max-tokens", "100000", "100000"},
+		{"limits.session-max-cost", "1.5", "1.5"},
+		{"limits.session-max-duration-seconds", "300", "300"},
 	}
 	for _, tc := range cases {
 		code, out, errOut := runMainWithIO(t, "", "config", "set", tc.key, tc.value)
@@ -57,13 +66,21 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		cfg.MaxTokens != 4096 || cfg.MaxSteps != 12 || cfg.SessionDir != "/tmp/we-sessions" ||
 		cfg.LastModel != "local/llama3.1" || cfg.Redaction.Tags["SECRETWORD"] != "CUSTOM" ||
 		cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != 4096 || cfg.Compaction.KeepRecentTokens != 1000 || !cfg.Compaction.BranchSummary ||
-		cfg.UI.Lang != "ru" || cfg.SubagentMaxDepth != 3 || !cfg.StrictConfig {
+		cfg.UI.Lang != "ru" || cfg.SubagentMaxDepth != 3 || !cfg.StrictConfig ||
+		cfg.Limits.BashTimeoutMS != 45000 || cfg.Limits.BashMaxOutputBytes != 32768 ||
+		cfg.Limits.ReadMaxBytes != 131072 || cfg.Limits.SearchMaxLines != 100 ||
+		cfg.Limits.LLMTimeoutSeconds != 60 || cfg.Limits.ExtensionTimeoutSeconds != 7 ||
+		cfg.Limits.SessionMaxTokens != 100000 || cfg.Limits.SessionMaxCost != 1.5 ||
+		cfg.Limits.SessionMaxDurationSeconds != 300 {
 		t.Errorf("persisted config = %+v", cfg)
 	}
 	for _, key := range []string{"tui-mode", "quiet-startup", "mouse", "log-level", "max-tokens", "max-steps",
 		"session-dir", "redaction.entities", "redaction.allowlist", "redaction.tags", "last-model",
 		"compaction.enabled", "compaction.reserve-tokens", "compaction.keep-recent-tokens", "compaction.branch-summary",
-		"ui.lang", "subagent-max-depth", "strict-config"} {
+		"ui.lang", "subagent-max-depth", "strict-config",
+		"limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
+		"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds",
+		"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds"} {
 		code, out, errOut := runMainWithIO(t, "", "config", "unset", key)
 		if code != 0 || !strings.Contains(out, "reset: "+key) {
 			t.Fatalf("config unset %s: code=%d out=%q err=%q", key, code, out, errOut)
@@ -78,7 +95,9 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		cfg.SessionDir != "" || cfg.LastModel != "" || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 ||
 		!cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != config.Default().Compaction.ReserveTokens ||
 		cfg.Compaction.KeepRecentTokens != 0 || cfg.Compaction.BranchSummary || cfg.UI.Lang != config.Default().UI.Lang ||
-		cfg.SubagentMaxDepth != config.Default().SubagentMaxDepth || cfg.StrictConfig {
+		cfg.SubagentMaxDepth != config.Default().SubagentMaxDepth || cfg.StrictConfig ||
+		cfg.Limits.BashTimeoutMS != config.Default().Limits.BashTimeoutMS ||
+		cfg.Limits.SessionMaxTokens != 0 || cfg.Limits.SessionMaxCost != 0 {
 		t.Errorf("config after unset = %+v", cfg)
 	}
 
@@ -96,6 +115,9 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config", "set", "ui.lang", "de"},
 		{"config", "set", "subagent-max-depth", "0"},
 		{"config", "set", "strict-config", "maybe"},
+		{"config", "set", "limits.bash-timeout-ms", "0"},
+		{"config", "set", "limits.session-max-tokens", "-1"},
+		{"config", "set", "limits.session-max-cost", "-0.1"},
 	} {
 		code, _, errOut := runMainWithIO(t, "", args...)
 		if code == 0 {

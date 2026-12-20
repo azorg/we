@@ -60,6 +60,24 @@ echo "$OPENAI_API_KEY" | we config wizard \
 `~/.we/auth.yaml` (0600) или переменных окружения (`OPENCODE_API_KEY`,
 `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
 
+### Лимиты ресурсов
+
+Настраиваемые лимиты задаются секцией `limits` в `config.yaml` и меняются
+через `we config get/set/unset limits.<ключ>`:
+
+```yaml
+limits:
+  bash-timeout-ms: 30000          # таймаут shell по умолчанию (timeout_ms может изменить до 10m)
+  bash-max-output-bytes: 65536    # лимит вывода shell (буферизация с ограничением)
+  read-max-bytes: 262144          # лимит инструмента read
+  search-max-lines: 200           # лимит совпадений grep
+  llm-timeout-seconds: 90         # HTTP-таймаут провайдера
+  extension-timeout-seconds: 5    # таймаут start/register/invoke расширений
+  session-max-tokens: 0           # 0 = без лимита; остановка с явной ошибкой
+  session-max-cost: 0             # 0 = без лимита (в настроенной валюте)
+  session-max-duration-seconds: 0 # 0 = без лимита wall-clock
+```
+
 ## Запуск задач
 
 ```bash

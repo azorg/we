@@ -189,6 +189,9 @@ type Config struct {
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
+	// Limits configures tool, provider, extension and session resource limits (SPEC-E/F).
+	Limits LimitsConfig `yaml:"limits" json:"limits"`
+
 	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
 	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
 
@@ -268,6 +271,29 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 
 func (c Config) Validate() error
     Validate checks configuration values.
+
+type LimitsConfig struct {
+	// BashTimeoutMS is the default shell command timeout in milliseconds (default 30000).
+	BashTimeoutMS int `yaml:"bash-timeout-ms" json:"bash-timeout-ms"`
+	// BashMaxOutputBytes caps captured shell output in bytes (default 65536).
+	BashMaxOutputBytes int `yaml:"bash-max-output-bytes" json:"bash-max-output-bytes"`
+	// ReadMaxBytes caps bytes read by the read tool (default 262144).
+	ReadMaxBytes int `yaml:"read-max-bytes" json:"read-max-bytes"`
+	// SearchMaxLines caps grep matches (default 200).
+	SearchMaxLines int `yaml:"search-max-lines" json:"search-max-lines"`
+	// LLMTimeoutSeconds is the provider HTTP timeout in seconds (default 90).
+	LLMTimeoutSeconds int `yaml:"llm-timeout-seconds" json:"llm-timeout-seconds"`
+	// ExtensionTimeoutSeconds is the start/register/invoke timeout for extensions in seconds (default 5).
+	ExtensionTimeoutSeconds int `yaml:"extension-timeout-seconds" json:"extension-timeout-seconds"`
+	// SessionMaxTokens caps total provider tokens per run/session (0: unlimited).
+	SessionMaxTokens int `yaml:"session-max-tokens" json:"session-max-tokens"`
+	// SessionMaxCost caps provider/energy cost per run/session in the configured currency (0: unlimited).
+	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
+	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
+	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
+}
+    LimitsConfig controls configurable resource limits for tools, providers,
+    extensions and sessions (0 for session caps means unlimited).
 
 type Loader interface {
 	// Load reads and validates effective configuration.
