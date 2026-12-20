@@ -38,7 +38,10 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .B config \fR<подкоманда> [опции]
 Просмотр и изменение конфигурации: \fBinit\fR, \fBshow\fR,
 \fBvalidate\fR, \fBmigrate\fR, \fBpath\fR, \fBreset\fR, \fBedit\fR, \fBprovider\fR,
-\fBmodel\fR, \fBwizard\fR.
+\fBmodel\fR, \fBwizard\fR, \fBsetup\fR.
+.TP
+.B config wizard \fR[\-\-interactive] | \fR\-\-provider ИМЯ \-\-model ID [опции]
+Мастер провайдера/модели/тарифов/энергии (те же шаги, что TUI /wizard; на TTY без value-флагов или с \-\-interactive интерактивен, API key вводится скрыто). \fBconfig setup\fR [<область> [<параметр>] [<значение>]] — интерактивный редактор настроек в духе TUI на общем движке (области, прямой ввод, keys/\-\-defaults).
 .TP
 .B models \fR[поиск] [\-\-provider ИМЯ] [\-\-json]
 Список или поиск настроенных моделей.
@@ -235,6 +238,10 @@ we -p "объясни internal/cmd"
 we run --model local/llama3.1 "перечисли Go-файлы"
 we config model default last
 we config wizard --provider local --api ollama --model llama3.1
+we config wizard --interactive
+we config setup
+we config setup theme light
+we config setup keys --defaults
 we config provider list --json
 we models --json
 we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15

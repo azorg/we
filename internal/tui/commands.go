@@ -5,10 +5,10 @@ package tui
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"time"
 
@@ -655,40 +655,11 @@ func (s *session) handleCompact(args []string) string {
 	return fmt.Sprintf("compacted: removed=%d kept=%d (no session archive configured)", res.Removed, res.Kept)
 }
 
-type wizardStep struct {
-	key      string
-	prompt   string
-	def      string
-	required bool
-}
+type wizardStep = config.WizardStep
 
-var wizardSteps = []wizardStep{
-	{"provider", "Provider name [local]:", "local", true},
-	{"api", "API (anthropic|openai|google|ollama) [ollama]:", "ollama", true},
-	{"base-url", "Base URL [http://localhost:11434]:", "http://localhost:11434", true},
-	{"model", "Model id (e.g. llama3.1):", "", true},
-	{"name", "Model name (optional):", "", false},
-	{"context-window", "Context window tokens (optional; empty=unset, e.g. 1000000):", "", false},
-	{"max-tokens", "Max output tokens (optional; empty=unset, e.g. 32768):", "", false},
-	{"api-key", "API key (optional, hidden; empty=skip):", "", false},
-	{"pricing", "Pricing (1=cloud, 2=local, 3=skip) [3]:", "3", false},
-	{"save", "Save and set default? [Y/last/default/auto/n]:", "Y", false},
-}
-
-var cloudPricingSteps = []wizardStep{
-	{"input-cost", "Input price per 1M tokens (optional; empty=skip):", "", false},
-	{"output-cost", "Output price per 1M tokens (optional; empty=skip):", "", false},
-	{"cache-read-cost", "Cache read price per 1M tokens (optional; empty=skip):", "", false},
-	{"cache-write-cost", "Cache write price per 1M tokens (optional; empty=skip):", "", false},
-	{"currency", "Currency [USD]:", "USD", false},
-}
-
-var localEnergySteps = []wizardStep{
-	{"power-watts", "Power draw watts (optional):", "", false},
-	{"energy-price-kwh", "Electricity price per kWh (optional):", "", false},
-	{"currency", "Currency [USD]:", "USD", false},
-	{"energy-j-per-token", "Energy J/token (optional):", "", false},
-}
+var wizardSteps = config.BaseWizardSteps()
+var cloudPricingSteps = config.CloudPricingSteps()
+var localEnergySteps = config.LocalEnergySteps()
 
 func (s *session) startWizard() string {
 	s.wizard = true
@@ -705,219 +676,30 @@ func (s *session) startWizard() string {
 	return ""
 }
 
-// prepareWizardSteps returns a copy of base with defaults and prompts
-// filled from the current configuration. Pressing Enter keeps an existing
-// value; typing a new value updates it.
 func (s *session) prepareWizardSteps(base []wizardStep) []wizardStep {
-	out := make([]wizardStep, len(base))
-	for i, st := range base {
-		if v, ok := s.wizardDefaults[st.key]; ok {
-			st.def = v
-		}
-		st.prompt = wizardPrompt(st.key, st.def)
-		out[i] = st
-	}
-	return out
+	return config.PrepareWizardSteps(base, s.wizardDefaults)
 }
 
-func wizardFloatString(v float64) string {
-	if v <= 0 {
-		return ""
-	}
-	return strconv.FormatFloat(v, 'f', -1, 64)
-}
-
-// wizardDefaultsFromConfig builds default answers for /wizard from the
-// current model/provider so Enter preserves existing values and editing
-// updates only the fields the user changes.
 func (s *session) wizardDefaultsFromConfig() map[string]string {
-	d := map[string]string{
-		"provider":           "local",
-		"api":                "ollama",
-		"base-url":           "http://localhost:11434",
-		"model":              "",
-		"name":               "",
-		"context-window":     "",
-		"max-tokens":         "",
-		"api-key":            "",
-		"pricing":            "3",
-		"input-cost":         "",
-		"output-cost":        "",
-		"cache-read-cost":    "",
-		"cache-write-cost":   "",
-		"currency":           "USD",
-		"power-watts":        "",
-		"energy-price-kwh":   "",
-		"energy-j-per-token": "",
-		"save":               "Y",
-	}
 	cfg := s.cfg
 	if _, err := cfg.Resolve(s.effectiveModelRef()); err != nil {
 		if loaded, lerr := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted()); lerr == nil {
 			cfg = loaded
 		}
 	}
-	r, err := cfg.Resolve(s.effectiveModelRef())
-	if err != nil {
-		r, err = cfg.Resolve("")
-	}
-	if err != nil {
-		return d
-	}
-	d["provider"] = r.Provider
-	d["api"] = r.API
-	if strings.TrimSpace(r.BaseURL) != "" {
-		d["base-url"] = r.BaseURL
-	}
-	d["model"] = r.Model
-	m := r.ModelConfig
-	if strings.TrimSpace(m.Name) != "" {
-		d["name"] = m.Name
-	}
-	if m.ContextWindow > 0 {
-		d["context-window"] = strconv.Itoa(m.ContextWindow)
-	}
-	if m.MaxTokens > 0 {
-		d["max-tokens"] = strconv.Itoa(m.MaxTokens)
-	}
-	d["input-cost"] = wizardFloatString(m.InputCost)
-	d["output-cost"] = wizardFloatString(m.OutputCost)
-	d["cache-read-cost"] = wizardFloatString(m.CacheReadCost)
-	d["cache-write-cost"] = wizardFloatString(m.CacheWriteCost)
-	d["power-watts"] = wizardFloatString(m.PowerWatts)
-	d["energy-price-kwh"] = wizardFloatString(m.EnergyPriceKWh)
-	d["energy-j-per-token"] = wizardFloatString(m.EnergyJPerToken)
-	if strings.TrimSpace(m.Currency) != "" {
-		d["currency"] = strings.ToUpper(strings.TrimSpace(m.Currency))
-	}
-	if m.InputCost > 0 || m.OutputCost > 0 || m.CacheReadCost > 0 || m.CacheWriteCost > 0 {
-		d["pricing"] = "1"
-	} else if m.PowerWatts > 0 || m.EnergyPriceKWh > 0 || m.EnergyJPerToken > 0 {
-		d["pricing"] = "2"
-	}
-	if strings.TrimSpace(cfg.DefaultModel) != "" {
-		if _, special := config.NormalizeDefaultModelSpecial(cfg.DefaultModel); special {
-			// Preserve last/default/auto selectors on Enter.
-			d["save"] = "n"
-		} else if rr, rerr := cfg.Resolve(""); rerr == nil && rr.Provider == r.Provider && rr.Model == r.Model {
-			d["save"] = "Y"
-		} else {
-			d["save"] = "n"
-		}
-	}
-	return d
+	return config.WizardDefaults(cfg, s.effectiveModelRef())
 }
 
-// wizardPrompt renders the prompt for a wizard step, showing the current
-// default value when one exists.
 func wizardPrompt(key, def string) string {
-	switch key {
-	case "provider":
-		if def == "" {
-			def = "local"
-		}
-		return fmt.Sprintf("Provider name [%s]:", def)
-	case "api":
-		if def == "" {
-			def = "ollama"
-		}
-		return fmt.Sprintf("API (anthropic|openai|google|ollama) [%s]:", def)
-	case "base-url":
-		if def == "" {
-			def = "http://localhost:11434"
-		}
-		return fmt.Sprintf("Base URL [%s]:", def)
-	case "model":
-		if def != "" {
-			return fmt.Sprintf("Model id [%s]:", def)
-		}
-		return "Model id (e.g. llama3.1):"
-	case "name":
-		if def != "" {
-			return fmt.Sprintf("Model name (optional) [%s]:", def)
-		}
-		return "Model name (optional):"
-	case "context-window":
-		if def != "" {
-			return fmt.Sprintf("Context window tokens [%s] (Enter=keep; K/M ok):", def)
-		}
-		return "Context window tokens (optional; empty=unset; e.g. 1M or 130K):"
-	case "max-tokens":
-		if def != "" {
-			return fmt.Sprintf("Max output tokens [%s] (Enter=keep; K/M ok):", def)
-		}
-		return "Max output tokens (optional; empty=unset; e.g. 32768 or 32K):"
-	case "api-key":
-		return "API key (optional, hidden; empty=keep/skip):"
-	case "pricing":
-		if def == "" {
-			def = "3"
-		}
-		return fmt.Sprintf("Pricing (1=cloud, 2=local, 3=skip) [%s]:", def)
-	case "input-cost":
-		if def != "" {
-			return fmt.Sprintf("Input price per 1M tokens [%s] (Enter=keep):", def)
-		}
-		return "Input price per 1M tokens (optional; empty=skip):"
-	case "output-cost":
-		if def != "" {
-			return fmt.Sprintf("Output price per 1M tokens [%s] (Enter=keep):", def)
-		}
-		return "Output price per 1M tokens (optional; empty=skip):"
-	case "cache-read-cost":
-		if def != "" {
-			return fmt.Sprintf("Cache read price per 1M tokens [%s] (Enter=keep):", def)
-		}
-		return "Cache read price per 1M tokens (optional; empty=skip):"
-	case "cache-write-cost":
-		if def != "" {
-			return fmt.Sprintf("Cache write price per 1M tokens [%s] (Enter=keep):", def)
-		}
-		return "Cache write price per 1M tokens (optional; empty=skip):"
-	case "currency":
-		if def == "" {
-			def = "USD"
-		}
-		return fmt.Sprintf("Currency [%s]:", def)
-	case "power-watts":
-		if def != "" {
-			return fmt.Sprintf("Power draw watts [%s] (Enter=keep):", def)
-		}
-		return "Power draw watts (optional):"
-	case "energy-price-kwh":
-		if def != "" {
-			return fmt.Sprintf("Electricity price per kWh [%s] (Enter=keep):", def)
-		}
-		return "Electricity price per kWh (optional):"
-	case "energy-j-per-token":
-		if def != "" {
-			return fmt.Sprintf("Energy J/token [%s] (Enter=keep):", def)
-		}
-		return "Energy J/token (optional):"
-	case "save":
-		if def == "" {
-			def = "Y"
-		}
-		return fmt.Sprintf("Save and set default? [Y/last/default/auto/n] [%s]:", def)
-	default:
-		return key
-	}
+	return config.WizardPrompt(key, def)
 }
 
-// wizardChoices returns Tab-completion candidates for a wizard step.
 func wizardChoices(key string) []string {
-	switch key {
-	case "api":
-		return []string{"anthropic-messages", "openai-completions", "google-generative-ai", "ollama"}
-	case "pricing":
-		return []string{"1", "2", "3"}
-	case "save":
-		return []string{"Y", "last", "default", "auto", "n"}
-	case "currency":
-		return []string{"USD"}
-	default:
-		return nil
-	}
+	return config.WizardChoices(key)
+}
+
+func wizardEcho(prompt, key, val string) string {
+	return config.WizardEcho(prompt, key, val)
 }
 
 func (s *session) currentInputChoices() []string {
@@ -928,7 +710,7 @@ func (s *session) currentInputChoices() []string {
 		return s.setupSteps[s.setupStep].Choices
 	}
 	if s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps) {
-		return wizardChoices(s.wizardSteps[s.wizardStep].key)
+		return wizardChoices(s.wizardSteps[s.wizardStep].Key)
 	}
 	return nil
 }
@@ -966,157 +748,40 @@ func (s *session) completeWizardInput() bool {
 	return true
 }
 
-// wizardEcho formats the answered wizard line shown in the transcript; the
-// API key is never echoed.
-func wizardEcho(prompt, key, val string) string {
-	if key == "api-key" {
-		if strings.TrimSpace(val) == "" {
-			return prompt + " (skipped)"
-		}
-		return prompt + " ********"
-	}
-	if strings.TrimSpace(val) == "" {
-		return prompt + " (empty)"
-	}
-	return prompt + " " + val
-}
-
-func insertWizardSteps(steps []wizardStep, at int, extra []wizardStep) []wizardStep {
-	if at < 0 || at > len(steps) {
-		at = len(steps)
-	}
-	out := make([]wizardStep, 0, len(steps)+len(extra))
-	out = append(out, steps[:at]...)
-	out = append(out, extra...)
-	out = append(out, steps[at:]...)
-	return out
-}
-
-func parseWizardFloat(key, value string) (float64, bool) {
-	if strings.TrimSpace(value) == "" {
-		return 0, true
-	}
-	v, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-	if err != nil || v < 0 {
-		return 0, false
-	}
-	return v, true
-}
-
-func parseWizardPositiveInt(value string) (int, bool) {
-	if strings.TrimSpace(value) == "" {
-		return 0, true
-	}
-	v, err := config.ParseTokenCount(value)
-	if err != nil || v <= 0 {
-		return 0, false
-	}
-	return v, true
-}
-
 func (s *session) handleWizardInput(line string) string {
-	if s.wizardStep < 0 || s.wizardStep >= len(s.wizardSteps) {
-		s.wizard = false
-		return ""
+	state := &config.WizardState{
+		Steps:    s.wizardSteps,
+		Step:     s.wizardStep,
+		Data:     s.wizardData,
+		Defaults: s.wizardDefaults,
 	}
-	step := s.wizardSteps[s.wizardStep]
-	if strings.EqualFold(strings.TrimSpace(line), "cancel") || strings.TrimSpace(line) == "/cancel" {
+	if state.Data == nil {
+		state.Data = map[string]string{}
+	}
+	echo, done, err := state.Submit(line)
+	s.wizardSteps, s.wizardStep, s.wizardData = state.Steps, state.Step, state.Data
+	if errors.Is(err, config.ErrFlowCancelled) {
 		s.wizard = false
 		return "wizard cancelled"
 	}
-	val := strings.TrimSpace(line)
-	if val == "" {
-		val = step.def
+	if err != nil {
+		return "error: " + err.Error()
 	}
-	if step.required && val == "" {
-		return "error: value is required"
-	}
-	switch step.key {
-	case "input-cost", "output-cost", "cache-read-cost", "cache-write-cost",
-		"power-watts", "energy-price-kwh", "energy-j-per-token":
-		if _, ok := parseWizardFloat(step.key, val); !ok {
-			return "error: " + step.key + " must be a non-negative number"
+	if !done {
+		if s.rawMode {
+			return echo
 		}
-	case "context-window", "max-tokens":
-		if _, ok := parseWizardPositiveInt(val); !ok {
-			return "error: " + step.key + " must be a positive integer"
-		}
-	}
-	s.wizardData[step.key] = val
-	s.wizardTabMatches = nil
-	s.wizardTabIdx = 0
-	s.wizardTabLast = ""
-	echo := ""
-	if s.rawMode {
-		echo = wizardEcho(step.prompt, step.key, val)
-	}
-	s.wizardStep++
-	if step.key == "pricing" {
-		switch val {
-		case "1":
-			s.wizardSteps = insertWizardSteps(s.wizardSteps, s.wizardStep, s.prepareWizardSteps(cloudPricingSteps))
-		case "2":
-			s.wizardSteps = insertWizardSteps(s.wizardSteps, s.wizardStep, s.prepareWizardSteps(localEnergySteps))
-		}
-	}
-	if s.wizardStep < len(s.wizardSteps) {
-		return echo
+		return ""
 	}
 	s.wizard = false
-	save := strings.ToLower(s.wizardData["save"])
-	noDefault := save == "n" || save == "no"
-	if save == "" {
-		noDefault = false
-	}
+	opts := state.Options()
 	svc := &config.Service{Dir: config.DefaultDir()}
-	opts := config.WizardOptions{
-		Provider:   s.wizardData["provider"],
-		API:        s.wizardData["api"],
-		BaseURL:    s.wizardData["base-url"],
-		Model:      s.wizardData["model"],
-		Name:       s.wizardData["name"],
-		SetDefault: !noDefault,
-		APIKey:     s.wizardData["api-key"],
-		Currency:   strings.ToUpper(strings.TrimSpace(s.wizardData["currency"])),
-	}
-	if v, ok := parseWizardPositiveInt(s.wizardData["context-window"]); ok {
-		opts.ContextWindow = v
-	}
-	if v, ok := parseWizardPositiveInt(s.wizardData["max-tokens"]); ok {
-		opts.MaxTokens = v
-	}
-	for _, key := range []string{"input-cost", "output-cost", "cache-read-cost", "cache-write-cost", "power-watts", "energy-price-kwh", "energy-j-per-token"} {
-		if v, ok := parseWizardFloat(key, s.wizardData[key]); ok {
-			switch key {
-			case "input-cost":
-				opts.InputCost = v
-			case "output-cost":
-				opts.OutputCost = v
-			case "cache-read-cost":
-				opts.CacheReadCost = v
-			case "cache-write-cost":
-				opts.CacheWriteCost = v
-			case "power-watts":
-				opts.PowerWatts = v
-			case "energy-price-kwh":
-				opts.EnergyPriceKWh = v
-			case "energy-j-per-token":
-				opts.EnergyJPerToken = v
-			}
-		}
-	}
-	if !noDefault {
-		if special := strings.ToLower(strings.TrimSpace(s.wizardData["save"])); special == config.DefaultModelLast || special == config.DefaultModelDefault || special == config.DefaultModelAuto {
-			opts.DefaultModel = special
-		}
-	}
 	if _, err := svc.Wizard(opts); err != nil {
 		if echo != "" {
 			return echo + "\nerror: wizard: " + err.Error()
 		}
 		return "error: wizard: " + err.Error()
 	}
-	// Security: never include the API key in output; reload config live.
 	out := s.reloadConfig()
 	if s.CfgDefault() != "" {
 		s.modelRef = s.CfgDefault()

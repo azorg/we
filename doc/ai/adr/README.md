@@ -36,6 +36,7 @@
 | ADR-0017 | `0017-sensitive-masking-markers.md` | inline-маркеры `#hide[...]`, escaping и стиль подстановки | ПРИНЯТО | `D-71` |
 | ADR-0018 | `0018-redaction-disable-key.md` | инверсия ключа отключения маскирования на `redaction.disable` | ПРИНЯТО | `D-72` |
 | ADR-0019 | `0019-stateful-agent-core-loop.md` | stateful turn-based агент в ядре: финализация, хуки, очереди, компакция | ПРИНЯТО (этапы 1–3 выполнены) | `D-90`, `D-93` |
+| ADR-0020 | `0020-shared-interactive-config-cli.md` | общий движок интерактивного управления конфигурацией для CLI и TUI | ПРИНЯТО | `D-94` |
 
 ## Правила
 

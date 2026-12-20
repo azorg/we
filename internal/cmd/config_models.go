@@ -475,7 +475,7 @@ func runConfigWizard(streams IO, args []string) int {
 	var opts config.WizardOptions
 	var contextWindow, maxTokens tokenSizeFlag
 	var path string
-	var noComments, apiKeyStdin, noDefault, probe bool
+	var noComments, apiKeyStdin, noDefault, probe, interactive bool
 	headers := headerFlags{}
 	fs.StringVar(&opts.Provider, "provider", "", "provider name")
 	fs.StringVar(&opts.API, "api", "", "API type (default for a new provider: anthropic-messages)")
@@ -505,6 +505,7 @@ func runConfigWizard(streams IO, args []string) int {
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	fs.BoolVar(&probe, "probe", false, "probe the provider base URL reachability after saving")
+	fs.BoolVar(&interactive, "interactive", false, "start the interactive wizard (same steps as TUI /wizard)")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we config wizard: %v\n", err)
 		return 2
@@ -519,8 +520,25 @@ func runConfigWizard(streams IO, args []string) int {
 	if opts.Model == "" && len(rest) > 0 {
 		opts.Model = rest[0]
 	}
+	interactiveAllowed := map[string]bool{"interactive": true, "path": true, "no-comments": true, "probe": true}
+	hasDataFlag := false
+	fs.Visit(func(f *flag.Flag) {
+		if !interactiveAllowed[f.Name] {
+			hasDataFlag = true
+		}
+	})
+	if interactive {
+		if strings.TrimSpace(opts.Provider) != "" || strings.TrimSpace(opts.Model) != "" || hasDataFlag {
+			fmt.Fprintln(streams.Stderr, "we config wizard: --interactive cannot be combined with wizard value flags or positional provider/model")
+			return 2
+		}
+		return runConfigWizardInteractive(streams, path, noComments, true)
+	}
+	if strings.TrimSpace(opts.Provider) == "" && strings.TrimSpace(opts.Model) == "" && !hasDataFlag && streamIsTerminal(streams) {
+		return runConfigWizardInteractive(streams, path, noComments, true)
+	}
 	if strings.TrimSpace(opts.Provider) == "" || strings.TrimSpace(opts.Model) == "" {
-		fmt.Fprintln(streams.Stderr, "we config wizard: --provider and --model are required")
+		fmt.Fprintln(streams.Stderr, "we config wizard: --provider and --model are required (or --interactive on a TTY)")
 		return 2
 	}
 	opts.Headers = map[string]string(headers)

@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -81,7 +80,7 @@ func runConfigGet(streams IO, args []string) int {
 	case "redaction.allowlist":
 		value = strings.Join(cfg.Redaction.Allowlist, ",")
 	case "redaction.tags":
-		value = formatRedactionTags(cfg.Redaction.Tags)
+		value = config.FormatRedactionTags(cfg.Redaction.Tags)
 	case "redaction.style":
 		value = cfg.Redaction.Style
 	case "redaction.markers.enabled":
@@ -277,15 +276,11 @@ func runConfigSet(streams IO, args []string) int {
 			}
 			c.Redaction.Disable = b
 		case "redaction.entities":
-			c.Redaction.Entities = splitCSV(value)
+			c.Redaction.Entities = config.SplitList(value)
 		case "redaction.allowlist":
-			if strings.TrimSpace(value) == "" {
-				c.Redaction.Allowlist = nil
-			} else {
-				c.Redaction.Allowlist = splitCSV(value)
-			}
+			c.Redaction.Allowlist = config.SplitList(value)
 		case "redaction.tags":
-			c.Redaction.Tags = parseRedactionTags(value)
+			c.Redaction.Tags = config.ParseRedactionTags(value)
 		case "redaction.style":
 			st := strings.ToLower(strings.TrimSpace(value))
 			if st != "placeholder" && st != "surrogate" {
@@ -571,58 +566,6 @@ func runConfigUnset(streams IO, args []string) int {
 	fmt.Fprintf(streams.Stdout, "reset: %s\n", key)
 	recordAuditEvent("config", key, "config_unset", "info")
 	return 0
-}
-
-func splitCSV(raw string) []string {
-	var out []string
-	for _, part := range strings.Split(raw, ",") {
-		part = strings.TrimSpace(part)
-		if part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
-
-func parseRedactionTags(raw string) map[string]string {
-	out := map[string]string{}
-	for _, part := range splitCSV(raw) {
-		k, v, ok := strings.Cut(part, ":")
-		if !ok {
-			k, v, ok = strings.Cut(part, "=")
-		}
-		if !ok {
-			k, v = part, "CUSTOM"
-		}
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		if k == "" {
-			continue
-		}
-		if v == "" {
-			v = "CUSTOM"
-		}
-		out[k] = strings.ToUpper(v)
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
-func formatRedactionTags(tags map[string]string) string {
-	if len(tags) == 0 {
-		return ""
-	}
-	keys := make([]string, 0, len(tags))
-	for k := range tags {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, k+":"+tags[k])
-	}
-	return strings.Join(parts, ",")
 }
 
 func runConfigTheme(streams IO, args []string) int {

@@ -194,9 +194,9 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"config": {
-			Usage:       "we config <init|show|validate|migrate|path|reset|edit|get|set|unset|theme|provider|model|wizard> [options]",
+			Usage:       "we config <init|show|validate|migrate|path|reset|edit|get|set|unset|theme|provider|model|wizard|setup> [options]",
 			Summary:     "Inspect or manage YAML/JSON configuration",
-			Description: "Reads, validates, migrates and updates the we configuration. Providers and models are stored in one schema shared by CLI commands and the future TUI wizard. The edit subcommand opens the file in $VISUAL/$EDITOR (default vi) and validates it after the editor exits.",
+			Description: "Reads, validates, migrates and updates the we configuration. Providers and models are stored in one schema shared by CLI commands and the TUI wizard. The wizard and setup subcommands mirror the TUI /wizard and /config wizards (interactive on a TTY or with --interactive). The edit subcommand opens the file in $VISUAL/$EDITOR (default vi) and validates it after the editor exits.",
 			Commands: [][2]string{
 				{"init", "create a configuration file with defaults"},
 				{"show", "print the effective configuration (yaml or json)"},
@@ -211,7 +211,8 @@ func helpSpecs() map[string]helpSpec {
 				{"theme", "list, show or set the TUI color theme"},
 				{"provider", "add, edit, remove or list providers"},
 				{"model", "add, edit, remove, list or select the default model"},
-				{"wizard", "configure a provider, model and optional credential in one step"},
+				{"wizard", "configure a provider, model and optional credential in one step (interactive on a TTY)"},
+				{"setup", "interactive area-based configuration editor (mirrors TUI /config)"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
@@ -236,6 +237,9 @@ func helpSpecs() map[string]helpSpec {
 				`we config model add local llama3.1 --tools`,
 				`we config model default local/llama3.1`,
 				`we config wizard --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin`,
+				`we config wizard`,
+				`we config setup`,
+				`we config setup theme light`,
 			},
 		},
 		"config provider": {
@@ -318,11 +322,12 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"config wizard": {
-			Usage:       "we config wizard --provider NAME --model ID [options]",
+			Usage:       "we config wizard [--interactive] | we config wizard --provider NAME --model ID [options]",
 			Summary:     "Configure a provider, model and optional credential in one step",
-			Description: "Creates or updates a provider and model, optionally stores the credential from stdin in auth.yaml (0600, never echoed and never written to the config file) and optionally selects default-model (provider/model[:thinking], last, default or auto).",
+			Description: "Creates or updates a provider and model, optionally stores the credential in auth.yaml (0600, never echoed and never written to the config file) and optionally selects default-model (provider/model[:thinking], last, default or auto). Without value flags on a TTY, or with --interactive, it runs the same step-by-step wizard as TUI /wizard (Enter keeps current values, K/M token sizes, hidden API key, optional pricing/energy steps).",
 			Env:         globalEnv,
 			Flags: []helpFlag{
+				{Name: "interactive", Type: "bool", Desc: "run the interactive TUI-style wizard prompts"},
 				{Name: "provider", Type: "string", Desc: "provider name (also positional)"},
 				{Name: "api", Type: "string", Default: "anthropic-messages", Desc: "API type for a new provider"},
 				{Name: "base-url", Type: "string", Desc: "provider API base URL"},
@@ -356,6 +361,27 @@ func helpSpecs() map[string]helpSpec {
 				`we config wizard --provider local --api ollama --base-url http://localhost:11434 --model llama3.1 --tools`,
 				`we config wizard --provider local --model llama3.1 --default-model last`,
 				`we config wizard --provider cloud --api anthropic-messages --model m1 --api-key-stdin`,
+				`we config wizard --interactive`,
+			},
+		},
+		"config setup": {
+			Usage:       "we config setup [<area> [<param>] [<value>]] [options]",
+			Summary:     "Edit configuration interactively by area (mirrors TUI /config)",
+			Description: "Runs the same area/parameter wizard engine as TUI /config. Without arguments (TTY or --interactive) it prompts for an area; with an area it edits each parameter with Enter keeping the current value; with area/value or area/param/value it applies one value directly like we config set. Changes are validated fail-closed and saved atomically preserving comments; keys edits keybindings.yaml and --defaults resets it.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
+				{Name: "interactive", Type: "bool", Desc: "force interactive prompts (also for piped test input)"},
+				{Name: "defaults", Type: "bool", Desc: "write built-in keybinding defaults without wizard (keys area)"},
+			},
+			Examples: []string{
+				`we config setup`,
+				`we config setup --interactive`,
+				`we config setup theme light`,
+				`we config setup limits bash-timeout-ms 60000`,
+				`we config setup keys --defaults`,
+				`we config setup keys app.model.select "ctrl+l, alt+x"`,
 			},
 		},
 		"models": {

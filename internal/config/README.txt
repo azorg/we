@@ -50,6 +50,8 @@ const (
 	ConfigDirPerm = 0o750
 	// SecretFilePerm is the mode for files containing credentials.
 	SecretFilePerm = 0o600
+	// WizardMaskedSecret replaces an entered secret in wizard echo lines.
+	WizardMaskedSecret = "********"
 )
     Immutable configuration contract constants: validation bounds, format names,
     file permissions and parser thresholds.
@@ -102,6 +104,18 @@ const (
 	DefaultLogLevel = "info"
 	// DefaultStrictConfig treats unknown keys as warnings by default.
 	DefaultStrictConfig = false
+	// DefaultWizardProvider is the initial provider name suggested by the wizard.
+	DefaultWizardProvider = "local"
+	// DefaultWizardAPI is the default API type suggested by the wizard.
+	DefaultWizardAPI = "ollama"
+	// DefaultWizardBaseURL is the default local endpoint suggested by the wizard.
+	DefaultWizardBaseURL = "http://localhost:11434"
+	// DefaultWizardPricing is the default pricing choice in the wizard.
+	DefaultWizardPricing = "3"
+	// DefaultWizardCurrency is the default pricing currency code.
+	DefaultWizardCurrency = "USD"
+	// DefaultWizardSave is the default save/default-model answer.
+	DefaultWizardSave = "Y"
 	// DefaultBashTimeoutMS is the default shell command timeout in milliseconds.
 	DefaultBashTimeoutMS = 30000
 	// DefaultBashMaxOutputBytes caps captured shell output in bytes.
@@ -156,7 +170,29 @@ const (
     Special default-model selectors (REQ-CFG-012).
 
 
+VARIABLES
+
+var ErrFlowCancelled = errors.New("cancelled")
+    ErrFlowCancelled reports that an interactive wizard or setup prompt was
+    cancelled by the user without applying changes.
+
+
 FUNCTIONS
+
+func ApplySetupKey(c *Config, key, raw string, themes []string) error
+    ApplySetupKey validates and applies one canonical configuration key.
+
+func AreaNames() []string
+    AreaNames returns all area names in display order.
+
+func AreaOverview() string
+    AreaOverview renders the area selection overview text.
+
+func AreaPromptChoices() []string
+    AreaPromptChoices returns the area names plus show/reload/cancel actions.
+
+func AreaSuggestionSuffix(input string) string
+    AreaSuggestionSuffix returns a "Did you mean" hint for an unknown area.
 
 func AuthPath(dir string) string
     AuthPath returns the existing auth file path in dir (YAML preferred,
@@ -177,6 +213,9 @@ func Docs() yconf.DocComments
 func Find(dir string) string
     Find returns the first existing config file in dir or "".
 
+func FormatRedactionTags(tags map[string]string) string
+    FormatRedactionTags formats a redaction tag map in stable order.
+
 func HasAPIKey(dir, provider string) (bool, error)
     HasAPIKey reports whether credentials are stored for provider.
 
@@ -188,6 +227,9 @@ func LoadAPIKey(dir, provider string) (string, error)
 
 func LoadOAuthToken(dir, name string) (string, bool, error)
     LoadOAuthToken returns a stored OAuth access token for name.
+
+func ManagedModeError(mode string) string
+    ManagedModeError reports a managed-policy cap conflict for a mode.
 
 func MatchModelPattern(pattern string, entry ModelEntry) bool
     MatchModelPattern reports whether one --models pattern matches entry.
@@ -212,12 +254,34 @@ func NormalizeCurrency(raw string) (string, error)
 func NormalizeDefaultModelSpecial(ref string) (string, bool)
     NormalizeDefaultModelSpecial returns the canonical special selector value.
 
+func NormalizeSetupValue(key, raw string, st SetupState) (string, error)
+    NormalizeSetupValue validates and canonicalizes a value for a config key.
+
+func ParamMatches(param SetupParamDef, raw string) bool
+    ParamMatches reports whether raw names the parameter by name or key.
+
+func ParamNames(area SetupAreaDef) string
+    ParamNames returns the comma-separated parameter names of an area.
+
+func ParseBool(key, raw string) (bool, error)
+func ParseEnum(key, raw string, allowed []string) (string, error)
+    ParseEnum normalizes raw to one of allowed (case-insensitive).
+
+func ParseFloat(key, raw string) (float64, error)
+    ParseFloat parses a non-negative float.
+
+func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
+    ParseInt parses a signed integer with a lower bound.
+
 func ParseModelPatterns(raw string) []string
     ParseModelPatterns splits a comma-separated --models pattern list and trims
     empty entries.
 
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
     ParseModelRef parses provider/model[:thinking].
+
+func ParseRedactionTags(raw string) map[string]string
+    ParseRedactionTags parses literal:TAG or key=value lists into a tag map.
 
 func ParseTokenCount(raw string) (int, error)
     ParseTokenCount parses a token count or human-readable size such as
@@ -255,6 +319,42 @@ func SaveAPIKey(dir, provider, key string) error
 func SaveOAuthToken(dir, name, accessToken string) error
     SaveOAuthToken stores an MCP/provider OAuth access token (type oauth) in the
     auth store with 0600 permissions, preserving the file format.
+
+func ScrollLineChoices() []string
+    ScrollLineChoices returns the allowed scroll-lines values as strings.
+
+func SetupChoices(param SetupParamDef, st SetupState) []string
+    SetupChoices returns completion choices for one parameter.
+
+func SetupConfigValue(cfg Config, key string) string
+    SetupConfigValue returns a canonical string representation of a config key.
+
+func SetupCurrentValue(key string, st SetupState) string
+    SetupCurrentValue returns the effective value shown as the default answer.
+
+func SetupStepEcho(step SetupStep, val string) string
+    SetupStepEcho formats an answered area wizard line.
+
+func SetupStepPrompt(step SetupStep) string
+    SetupStepPrompt renders the prompt for one area wizard step.
+
+func SplitList(raw string) []string
+    SplitList splits a comma-separated list; none/-/empty yield nil.
+
+func WizardChoices(key string) []string
+    WizardChoices returns Tab-completion candidates for one wizard step.
+
+func WizardDefaults(cfg Config, modelRef string) map[string]string
+    WizardDefaults builds the default wizard answers for the supplied
+    configuration and current model reference so Enter keeps existing values and
+    edits update only changed fields.
+
+func WizardEcho(prompt, key, val string) string
+    WizardEcho formats one answered wizard line; API keys are never echoed.
+
+func WizardPrompt(key, def string) string
+    WizardPrompt renders the prompt for one wizard step, showing the effective
+    default/current value when one exists.
 
 
 TYPES
@@ -770,6 +870,21 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error)
     the credential in auth.yaml/auth.json (never in the config) and selects
     default-model.
 
+type SetupAreaDef struct {
+	Name    string
+	Aliases []string
+	Desc    string
+	Params  []SetupParamDef
+	Special string
+}
+    SetupAreaDef groups configurable parameters under a /config area.
+
+func AreaDefs() []SetupAreaDef
+    AreaDefs returns a copy of the configured settings areas.
+
+func LookupArea(name string) (SetupAreaDef, bool)
+    LookupArea resolves an area name or alias.
+
 type SetupIssue struct {
 	// Kind is "models", "model", or "credential".
 	Kind string
@@ -791,6 +906,42 @@ type SetupIssue struct {
 func MissingSetup(cfg Config, agentDir string) *SetupIssue
     MissingSetup reports whether the effective configuration cannot run a model
     request because providers/models or a required credential are absent.
+
+type SetupParamDef struct {
+	Name    string
+	Key     string
+	Label   string
+	Choices []string
+	Kind    string
+}
+    SetupParamDef describes one configurable parameter of a /config area.
+
+func LookupParam(area SetupAreaDef, raw string) (SetupParamDef, bool)
+    LookupParam resolves a parameter in an area by name or key.
+
+type SetupState struct {
+	Config         Config
+	PermissionMode string
+	Theme          string
+	DefaultModel   string
+	Themes         []string
+	Models         []string
+}
+    SetupState carries the effective values used for defaults and validation.
+
+type SetupStep struct {
+	Area    string
+	Key     string
+	Param   string
+	Label   string
+	Def     string
+	Choices []string
+	Kind    string
+}
+    SetupStep is one prompt of an interactive area wizard.
+
+func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep
+    PrepareSetupArea builds the wizard steps for one area from the state.
 
 type Store struct {
 	// Dir is the agent directory (default ~/.we).
@@ -843,4 +994,66 @@ type WizardOptions struct {
 	APIKey       string
 }
     WizardOptions describes a CLI/TUI wizard update for one provider/model.
+
+type WizardState struct {
+	// Steps are the remaining wizard steps including conditional pricing steps.
+	Steps []WizardStep
+
+	// Step is the current step index.
+	Step int
+
+	// Data collects answers keyed by step key.
+	Data map[string]string
+
+	// Defaults is the prefill map used for inserted pricing steps.
+	Defaults map[string]string
+}
+    WizardState holds the shared step state for the interactive wizard used by
+    both the TUI and the CLI.
+
+func NewWizardState(defaults map[string]string) *WizardState
+    NewWizardState creates a wizard state pre-filled from defaults.
+
+func (st *WizardState) Choices() []string
+    Choices returns completion candidates for the active step.
+
+func (st *WizardState) Current() (WizardStep, bool)
+    Current returns the active step.
+
+func (st *WizardState) Options() WizardOptions
+    Options builds the service options from collected answers.
+
+func (st *WizardState) Submit(line string) (echo string, done bool, err error)
+    Submit applies one line answer, inserts conditional pricing steps when
+    needed and reports the TUI-style echo. Empty answers keep the step default.
+    The state is not advanced on validation errors or cancellation.
+
+type WizardStep struct {
+	// Key is the wizard answer key.
+	Key string
+
+	// Prompt is the rendered question shown at the input line.
+	Prompt string
+
+	// Default is the value accepted when the answer is empty.
+	Default string
+
+	// Required rejects empty answers that have no default value.
+	Required bool
+}
+    WizardStep is one prompt of the shared provider/model wizard engine.
+
+func BaseWizardSteps() []WizardStep
+    BaseWizardSteps returns the base provider/model wizard steps shared by the
+    TUI and the interactive CLI.
+
+func CloudPricingSteps() []WizardStep
+    CloudPricingSteps returns the optional cloud pricing wizard steps.
+
+func LocalEnergySteps() []WizardStep
+    LocalEnergySteps returns the optional local energy wizard steps.
+
+func PrepareWizardSteps(base []WizardStep, defaults map[string]string) []WizardStep
+    PrepareWizardSteps copies base steps with defaults and prompts filled from
+    the current configuration.
 

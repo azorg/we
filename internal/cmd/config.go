@@ -23,7 +23,7 @@ func (configApp) Name() string { return "config" }
 
 // Description implements App.
 func (configApp) Description() string {
-	return "inspect or manage configuration (init/show/validate/migrate/path/reset/edit/provider/model/wizard)"
+	return "inspect or manage configuration (init/show/validate/migrate/path/reset/edit/provider/model/wizard/setup)"
 }
 
 // Run implements App.
@@ -33,7 +33,7 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 		return code
 	}
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we config <init|show|validate|migrate|path|reset|edit|provider|model|wizard> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we config <init|show|validate|migrate|path|reset|edit|provider|model|wizard|setup> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -44,6 +44,8 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 		return runConfigModel(streams, args[1:])
 	case "wizard":
 		return runConfigWizard(streams, args[1:])
+	case "setup":
+		return runConfigSetup(streams, args[1:])
 	case "get":
 		return runConfigGet(streams, args[1:])
 	case "set":

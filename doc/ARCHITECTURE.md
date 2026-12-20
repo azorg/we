@@ -22,8 +22,9 @@ internal/cliui/          CLI/REPL: ввод/история/TAB/hotkeys/raw/cance
                          (адаптация идей cnet/pkg/xterm, D-13)
 internal/log/            обёртка xlog: уровни/формат/ротация/поля
 internal/config/         YAML/JSON (yconf), providers/models (много, разные
-                         API), precedence, валидация, миграция, мастер CLI/TUI
-                         (ADR-0008/D-20)
+                         API), precedence, валидация, миграция, общий движок
+                         интерактивного управления конфигурацией CLI/TUI
+                         (ADR-0008/D-20, ADR-0020/D-94)
 internal/secrets/        credentials (0600), env, auth-хранилище
 internal/i18n/           каталоги RU/EN, переключение, fallback
 internal/core/           UI-agnostic stateful цикл агента: Agent (Run/Steer/

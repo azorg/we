@@ -24,15 +24,33 @@ var BuiltinThemeNames = []string{
 
 FUNCTIONS
 
+func DefaultKeybindings() map[string][]string
+    DefaultKeybindings returns a copy of the built-in default key bindings.
+
+func IsKeyAction(action string) bool
+    IsKeyAction reports whether action is a known configurable action id.
+
 func IsKnownTheme(name string) bool
     IsKnownTheme reports whether name resolves to a built-in or user theme.
 
 func IsTerminal(f *os.File) bool
     IsTerminal reports whether f is connected to a terminal.
 
+func KeyActionDesc(action string) string
+    KeyActionDesc returns the human description of a keybinding action.
+
+func KeyActions() []string
+    KeyActions returns the ordered configurable keybinding actions.
+
+func KeybindingsPath() string
+    KeybindingsPath returns the effective keybindings file path.
+
 func Paint(text, code string, colors bool) string
     Paint wraps text in an SGR sequence; it returns plain text when code is
     empty or colors are disabled.
+
+func ParseKeybindingList(action, raw string) ([]string, error)
+    ParseKeybindingList parses and normalizes a keybinding list for an action.
 
 func ThemeNames() []string
     ThemeNames lists built-in and user theme names (sorted).

@@ -47,6 +47,8 @@ const (
 	ConfigDirPerm = 0o750
 	// SecretFilePerm is the mode for files containing credentials.
 	SecretFilePerm = 0o600
+	// WizardMaskedSecret replaces an entered secret in wizard echo lines.
+	WizardMaskedSecret = "********"
 )
 
 // EOF: "const.go"

@@ -85,7 +85,9 @@ def main():
             return 1
         if not line_mode_interactive_check(args.bin, tmp):
             return 1
-        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel)")
+        if not wizard_pty_check(args.bin, tmp):
+            return 1
+        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; CLI /wizard TTY)")
         return 0
     finally:
         try:
@@ -171,6 +173,85 @@ def line_mode_interactive_check(bin_path, tmp):
         if s2 != -1:
             try:
                 os.close(s2)
+            except OSError:
+                pass
+
+
+def wizard_pty_check(bin_path, tmp):
+    """Verify `we config wizard` starts interactively on a TTY and hides the key."""
+    agent = os.path.join(tmp, "wizard-agent")
+    os.makedirs(agent, exist_ok=True)
+    master, slave = pty.openpty()
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    secret = "pty-wizard-secret-456"
+    proc = None
+    try:
+        proc = subprocess.Popen(
+            [os.path.abspath(bin_path), "config", "wizard"],
+            stdin=slave, stdout=slave, stderr=slave, env=env,
+            close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(slave)
+        slave = -1
+        total = ""
+
+        def step(needle, send):
+            nonlocal total
+            chunk = read_until(master, needle, 6)
+            total += chunk
+            if needle not in total:
+                print(f"cli-pty-check: FAIL: CLI wizard prompt {needle!r} not shown: {total[-1200:]!r}")
+                return False
+            os.write(master, (send + "\n").encode())
+            return True
+
+        steps = [
+            ("Provider name [local]:", "local"),
+            ("API (anthropic|openai|google|ollama) [ollama]:", "ollama"),
+            ("Base URL [http://localhost:11434]:", "http://127.0.0.1:1"),
+            ("Model id (e.g. llama3.1):", "m1"),
+            ("Model name (optional):", ""),
+            ("Context window tokens", ""),
+            ("Max output tokens", ""),
+            ("API key (optional, hidden; empty=keep/skip):", secret),
+            ("Pricing (1=cloud, 2=local, 3=skip) [3]:", "3"),
+            ("Save and set default?", "Y"),
+        ]
+        for needle, send in steps:
+            if not step(needle, send):
+                return False
+        tail = read_until(master, "config written:", 8)
+        total += tail
+        if "wizard saved: provider=local api=ollama model=m1" not in total:
+            print(f"cli-pty-check: FAIL: CLI wizard did not save: {total[-1200:]!r}")
+            return False
+        if secret in total:
+            print("cli-pty-check: FAIL: CLI wizard echoed the API key")
+            return False
+        try:
+            rc = proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            print("cli-pty-check: FAIL: CLI wizard did not exit")
+            return False
+        if rc != 0:
+            print(f"cli-pty-check: FAIL: CLI wizard exit code {rc}")
+            return False
+        return True
+    finally:
+        try:
+            if proc is not None and proc.poll() is None:
+                proc.kill()
+        except Exception:
+            pass
+        try:
+            os.close(master)
+        except OSError:
+            pass
+        if slave != -1:
+            try:
+                os.close(slave)
             except OSError:
                 pass
 

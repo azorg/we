@@ -16,24 +16,40 @@ flags > env > config file > defaults. API keys are stored separately in
 ## Index
 
 - [Constants](#constants)
+- [Variables](#variables)
+- [func ApplySetupKey](#ApplySetupKey)
+- [func AreaNames](#AreaNames)
+- [func AreaOverview](#AreaOverview)
+- [func AreaPromptChoices](#AreaPromptChoices)
+- [func AreaSuggestionSuffix](#AreaSuggestionSuffix)
 - [func AuthPath](#AuthPath)
 - [func DefaultDir](#DefaultDir)
 - [func DefaultPath](#DefaultPath)
 - [func DeleteAPIKey](#DeleteAPIKey)
 - [func Docs](#Docs)
 - [func Find](#Find)
+- [func FormatRedactionTags](#FormatRedactionTags)
 - [func HasAPIKey](#HasAPIKey)
 - [func IsDefaultModelSpecial](#IsDefaultModelSpecial)
 - [func LoadAPIKey](#LoadAPIKey)
 - [func LoadOAuthToken](#LoadOAuthToken)
+- [func ManagedModeError](#ManagedModeError)
 - [func MatchModelPattern](#MatchModelPattern)
 - [func Migrate](#Migrate)
 - [func ModelsPath](#ModelsPath)
 - [func ModelsPathFor](#ModelsPathFor)
 - [func NormalizeCurrency](#NormalizeCurrency)
 - [func NormalizeDefaultModelSpecial](#NormalizeDefaultModelSpecial)
+- [func NormalizeSetupValue](#NormalizeSetupValue)
+- [func ParamMatches](#ParamMatches)
+- [func ParamNames](#ParamNames)
+- [func ParseBool](#ParseBool)
+- [func ParseEnum](#ParseEnum)
+- [func ParseFloat](#ParseFloat)
+- [func ParseInt](#ParseInt)
 - [func ParseModelPatterns](#ParseModelPatterns)
 - [func ParseModelRef](#ParseModelRef)
+- [func ParseRedactionTags](#ParseRedactionTags)
 - [func ParseTokenCount](#ParseTokenCount)
 - [func ProbeEndpoint](#ProbeEndpoint)
 - [func RecordLastModel](#RecordLastModel)
@@ -43,6 +59,17 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func Save](#Save)
 - [func SaveAPIKey](#SaveAPIKey)
 - [func SaveOAuthToken](#SaveOAuthToken)
+- [func ScrollLineChoices](#ScrollLineChoices)
+- [func SetupChoices](#SetupChoices)
+- [func SetupConfigValue](#SetupConfigValue)
+- [func SetupCurrentValue](#SetupCurrentValue)
+- [func SetupStepEcho](#SetupStepEcho)
+- [func SetupStepPrompt](#SetupStepPrompt)
+- [func SplitList](#SplitList)
+- [func WizardChoices](#WizardChoices)
+- [func WizardDefaults](#WizardDefaults)
+- [func WizardEcho](#WizardEcho)
+- [func WizardPrompt](#WizardPrompt)
 - [type CompactionConfig](#CompactionConfig)
 - [type Config](#Config)
   - [func Default](#Default)
@@ -85,14 +112,33 @@ flags > env > config file > defaults. API keys are stored separately in
   - [func (*Service) Load](#Service.Load)
   - [func (*Service) Update](#Service.Update)
   - [func (*Service) Wizard](#Service.Wizard)
+- [type SetupAreaDef](#SetupAreaDef)
+  - [func AreaDefs](#AreaDefs)
+  - [func LookupArea](#LookupArea)
 - [type SetupIssue](#SetupIssue)
   - [func MissingSetup](#MissingSetup)
+- [type SetupParamDef](#SetupParamDef)
+  - [func LookupParam](#LookupParam)
+- [type SetupState](#SetupState)
+- [type SetupStep](#SetupStep)
+  - [func PrepareSetupArea](#PrepareSetupArea)
 - [type Store](#Store)
   - [func NewStore](#NewStore)
   - [func (*Store) Load](#Store.Load)
   - [func (*Store) Save](#Store.Save)
 - [type UIConfig](#UIConfig)
 - [type WizardOptions](#WizardOptions)
+- [type WizardState](#WizardState)
+  - [func NewWizardState](#NewWizardState)
+  - [func (*WizardState) Choices](#WizardState.Choices)
+  - [func (*WizardState) Current](#WizardState.Current)
+  - [func (*WizardState) Options](#WizardState.Options)
+  - [func (*WizardState) Submit](#WizardState.Submit)
+- [type WizardStep](#WizardStep)
+  - [func BaseWizardSteps](#BaseWizardSteps)
+  - [func CloudPricingSteps](#CloudPricingSteps)
+  - [func LocalEnergySteps](#LocalEnergySteps)
+  - [func PrepareWizardSteps](#PrepareWizardSteps)
 
 <a name="constants"></a>
 ## Constants
@@ -117,6 +163,7 @@ flags > env > config file > defaults. API keys are stored separately in
 <a name="AgentDirPerm"></a>
 <a name="ConfigDirPerm"></a>
 <a name="SecretFilePerm"></a>
+<a name="WizardMaskedSecret"></a>
 Immutable configuration contract constants: validation bounds, format
 names, file permissions and parser thresholds.
 
@@ -162,6 +209,8 @@ const (
 	ConfigDirPerm = 0o750
 	// SecretFilePerm is the mode for files containing credentials.
 	SecretFilePerm = 0o600
+	// WizardMaskedSecret replaces an entered secret in wizard echo lines.
+	WizardMaskedSecret = "********"
 )
 ```
 
@@ -188,6 +237,12 @@ const (
 <a name="DefaultAutoContinueAtUsageLimit"></a>
 <a name="DefaultLogLevel"></a>
 <a name="DefaultStrictConfig"></a>
+<a name="DefaultWizardProvider"></a>
+<a name="DefaultWizardAPI"></a>
+<a name="DefaultWizardBaseURL"></a>
+<a name="DefaultWizardPricing"></a>
+<a name="DefaultWizardCurrency"></a>
+<a name="DefaultWizardSave"></a>
 <a name="DefaultBashTimeoutMS"></a>
 <a name="DefaultBashMaxOutputBytes"></a>
 <a name="DefaultReadMaxBytes"></a>
@@ -259,6 +314,18 @@ const (
 	DefaultLogLevel = "info"
 	// DefaultStrictConfig treats unknown keys as warnings by default.
 	DefaultStrictConfig = false
+	// DefaultWizardProvider is the initial provider name suggested by the wizard.
+	DefaultWizardProvider = "local"
+	// DefaultWizardAPI is the default API type suggested by the wizard.
+	DefaultWizardAPI = "ollama"
+	// DefaultWizardBaseURL is the default local endpoint suggested by the wizard.
+	DefaultWizardBaseURL = "http://localhost:11434"
+	// DefaultWizardPricing is the default pricing choice in the wizard.
+	DefaultWizardPricing = "3"
+	// DefaultWizardCurrency is the default pricing currency code.
+	DefaultWizardCurrency = "USD"
+	// DefaultWizardSave is the default save/default-model answer.
+	DefaultWizardSave = "Y"
 	// DefaultBashTimeoutMS is the default shell command timeout in milliseconds.
 	DefaultBashTimeoutMS = 30000
 	// DefaultBashMaxOutputBytes caps captured shell output in bytes.
@@ -316,6 +383,62 @@ const (
 )
 ```
 
+<a name="variables"></a>
+## Variables
+
+<a name="ErrFlowCancelled"></a>
+ErrFlowCancelled reports that an interactive wizard or setup prompt was
+cancelled by the user without applying changes.
+
+```go
+var ErrFlowCancelled = errors.New("cancelled")
+```
+
+<a name="ApplySetupKey"></a>
+## func [ApplySetupKey](<setup_flow.go#L447-L686>)
+
+ApplySetupKey validates and applies one canonical configuration key.
+
+```go
+func ApplySetupKey(c *Config, key, raw string, themes []string) error
+```
+
+<a name="AreaNames"></a>
+## func [AreaNames](<setup_flow.go#L217-L223>)
+
+AreaNames returns all area names in display order.
+
+```go
+func AreaNames() []string
+```
+
+<a name="AreaOverview"></a>
+## func [AreaOverview](<setup_flow.go#L233-L241>)
+
+AreaOverview renders the area selection overview text.
+
+```go
+func AreaOverview() string
+```
+
+<a name="AreaPromptChoices"></a>
+## func [AreaPromptChoices](<setup_flow.go#L226-L230>)
+
+AreaPromptChoices returns the area names plus show/reload/cancel actions.
+
+```go
+func AreaPromptChoices() []string
+```
+
+<a name="AreaSuggestionSuffix"></a>
+## func [AreaSuggestionSuffix](<setup_flow.go#L244-L274>)
+
+AreaSuggestionSuffix returns a "Did you mean" hint for an unknown area.
+
+```go
+func AreaSuggestionSuffix(input string) string
+```
+
 <a name="AuthPath"></a>
 ## func [AuthPath](<auth.go#L27-L38>)
 
@@ -371,6 +494,15 @@ Find returns the first existing config file in dir or "".
 func Find(dir string) string
 ```
 
+<a name="FormatRedactionTags"></a>
+## func [FormatRedactionTags](<setup_flow.go#L902-L916>)
+
+FormatRedactionTags formats a redaction tag map in stable order.
+
+```go
+func FormatRedactionTags(tags map[string]string) string
+```
+
 <a name="HasAPIKey"></a>
 ## func [HasAPIKey](<auth.go#L162-L169>)
 
@@ -405,6 +537,15 @@ LoadOAuthToken returns a stored OAuth access token for name.
 
 ```go
 func LoadOAuthToken(dir, name string) (string, bool, error)
+```
+
+<a name="ManagedModeError"></a>
+## func [ManagedModeError](<setup_flow.go#L791-L802>)
+
+ManagedModeError reports a managed-policy cap conflict for a mode.
+
+```go
+func ManagedModeError(mode string) string
 ```
 
 <a name="MatchModelPattern"></a>
@@ -466,6 +607,67 @@ NormalizeDefaultModelSpecial returns the canonical special selector value.
 func NormalizeDefaultModelSpecial(ref string) (string, bool)
 ```
 
+<a name="NormalizeSetupValue"></a>
+## func [NormalizeSetupValue](<setup_flow.go#L435-L444>)
+
+NormalizeSetupValue validates and canonicalizes a value for a config key.
+
+```go
+func NormalizeSetupValue(key, raw string, st SetupState) (string, error)
+```
+
+<a name="ParamMatches"></a>
+## func [ParamMatches](<setup_flow.go#L308-L311>)
+
+ParamMatches reports whether raw names the parameter by name or key.
+
+```go
+func ParamMatches(param SetupParamDef, raw string) bool
+```
+
+<a name="ParamNames"></a>
+## func [ParamNames](<setup_flow.go#L324-L330>)
+
+ParamNames returns the comma-separated parameter names of an area.
+
+```go
+func ParamNames(area SetupAreaDef) string
+```
+
+<a name="ParseBool"></a>
+## func [ParseBool](<setup_flow.go#L813-L822>)
+
+```go
+func ParseBool(key, raw string) (bool, error)
+```
+
+<a name="ParseEnum"></a>
+## func [ParseEnum](<setup_flow.go#L846-L854>)
+
+ParseEnum normalizes raw to one of allowed (case-insensitive).
+
+```go
+func ParseEnum(key, raw string, allowed []string) (string, error)
+```
+
+<a name="ParseFloat"></a>
+## func [ParseFloat](<setup_flow.go#L837-L843>)
+
+ParseFloat parses a non-negative float.
+
+```go
+func ParseFloat(key, raw string) (float64, error)
+```
+
+<a name="ParseInt"></a>
+## func [ParseInt](<setup_flow.go#L825-L834>)
+
+ParseInt parses a signed integer with a lower bound.
+
+```go
+func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
+```
+
 <a name="ParseModelPatterns"></a>
 ## func [ParseModelPatterns](<models.go#L814-L823>)
 
@@ -483,6 +685,15 @@ ParseModelRef parses provider/model[:thinking].
 
 ```go
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
+```
+
+<a name="ParseRedactionTags"></a>
+## func [ParseRedactionTags](<setup_flow.go#L872-L899>)
+
+ParseRedactionTags parses literal:TAG or key=value lists into a tag map.
+
+```go
+func ParseRedactionTags(raw string) map[string]string
 ```
 
 <a name="ParseTokenCount"></a>
@@ -574,6 +785,108 @@ the auth store with 0600 permissions, preserving the file format.
 
 ```go
 func SaveOAuthToken(dir, name, accessToken string) error
+```
+
+<a name="ScrollLineChoices"></a>
+## func [ScrollLineChoices](<setup_flow.go#L805-L811>)
+
+ScrollLineChoices returns the allowed scroll-lines values as strings.
+
+```go
+func ScrollLineChoices() []string
+```
+
+<a name="SetupChoices"></a>
+## func [SetupChoices](<setup_flow.go#L333-L358>)
+
+SetupChoices returns completion choices for one parameter.
+
+```go
+func SetupChoices(param SetupParamDef, st SetupState) []string
+```
+
+<a name="SetupConfigValue"></a>
+## func [SetupConfigValue](<setup_flow.go#L689-L779>)
+
+SetupConfigValue returns a canonical string representation of a config key.
+
+```go
+func SetupConfigValue(cfg Config, key string) string
+```
+
+<a name="SetupCurrentValue"></a>
+## func [SetupCurrentValue](<setup_flow.go#L361-L384>)
+
+SetupCurrentValue returns the effective value shown as the default answer.
+
+```go
+func SetupCurrentValue(key string, st SetupState) string
+```
+
+<a name="SetupStepEcho"></a>
+## func [SetupStepEcho](<setup_flow.go#L423-L432>)
+
+SetupStepEcho formats an answered area wizard line.
+
+```go
+func SetupStepEcho(step SetupStep, val string) string
+```
+
+<a name="SetupStepPrompt"></a>
+## func [SetupStepPrompt](<setup_flow.go#L404-L420>)
+
+SetupStepPrompt renders the prompt for one area wizard step.
+
+```go
+func SetupStepPrompt(step SetupStep) string
+```
+
+<a name="SplitList"></a>
+## func [SplitList](<setup_flow.go#L857-L869>)
+
+SplitList splits a comma-separated list; none/-/empty yield nil.
+
+```go
+func SplitList(raw string) []string
+```
+
+<a name="WizardChoices"></a>
+## func [WizardChoices](<wizard_flow.go#L247-L260>)
+
+WizardChoices returns Tab-completion candidates for one wizard step.
+
+```go
+func WizardChoices(key string) []string
+```
+
+<a name="WizardDefaults"></a>
+## func [WizardDefaults](<wizard_flow.go#L72-L141>)
+
+WizardDefaults builds the default wizard answers for the supplied
+configuration and current model reference so Enter keeps existing values
+and edits update only changed fields.
+
+```go
+func WizardDefaults(cfg Config, modelRef string) map[string]string
+```
+
+<a name="WizardEcho"></a>
+## func [WizardEcho](<wizard_flow.go#L263-L274>)
+
+WizardEcho formats one answered wizard line; API keys are never echoed.
+
+```go
+func WizardEcho(prompt, key, val string) string
+```
+
+<a name="WizardPrompt"></a>
+## func [WizardPrompt](<wizard_flow.go#L152-L244>)
+
+WizardPrompt renders the prompt for one wizard step, showing the effective
+default/current value when one exists.
+
+```go
+func WizardPrompt(key, def string) string
 ```
 
 <a name="CompactionConfig"></a>
@@ -1338,6 +1651,39 @@ credential in auth.yaml/auth.json (never in the config) and selects default-mode
 func (s *Service) Wizard(opts WizardOptions) (Config, error)
 ```
 
+<a name="SetupAreaDef"></a>
+## type [SetupAreaDef](<setup_flow.go#L29-L35>)
+
+SetupAreaDef groups configurable parameters under a /config area.
+
+```go
+type SetupAreaDef struct {
+	Name    string
+	Aliases []string
+	Desc    string
+	Params  []SetupParamDef
+	Special string
+}
+```
+
+<a name="AreaDefs"></a>
+### func [AreaDefs](<setup_flow.go#L186-L198>)
+
+AreaDefs returns a copy of the configured settings areas.
+
+```go
+func AreaDefs() []SetupAreaDef
+```
+
+<a name="LookupArea"></a>
+### func [LookupArea](<setup_flow.go#L201-L214>)
+
+LookupArea resolves an area name or alias.
+
+```go
+func LookupArea(name string) (SetupAreaDef, bool)
+```
+
 <a name="SetupIssue"></a>
 ## type [SetupIssue](<setup.go#L13-L28>)
 
@@ -1370,6 +1716,72 @@ model request because providers/models or a required credential are absent.
 
 ```go
 func MissingSetup(cfg Config, agentDir string) *SetupIssue
+```
+
+<a name="SetupParamDef"></a>
+## type [SetupParamDef](<setup_flow.go#L20-L26>)
+
+SetupParamDef describes one configurable parameter of a /config area.
+
+```go
+type SetupParamDef struct {
+	Name    string
+	Key     string
+	Label   string
+	Choices []string
+	Kind    string
+}
+```
+
+<a name="LookupParam"></a>
+### func [LookupParam](<setup_flow.go#L314-L321>)
+
+LookupParam resolves a parameter in an area by name or key.
+
+```go
+func LookupParam(area SetupAreaDef, raw string) (SetupParamDef, bool)
+```
+
+<a name="SetupState"></a>
+## type [SetupState](<setup_flow.go#L49-L56>)
+
+SetupState carries the effective values used for defaults and validation.
+
+```go
+type SetupState struct {
+	Config         Config
+	PermissionMode string
+	Theme          string
+	DefaultModel   string
+	Themes         []string
+	Models         []string
+}
+```
+
+<a name="SetupStep"></a>
+## type [SetupStep](<setup_flow.go#L38-L46>)
+
+SetupStep is one prompt of an interactive area wizard.
+
+```go
+type SetupStep struct {
+	Area    string
+	Key     string
+	Param   string
+	Label   string
+	Def     string
+	Choices []string
+	Kind    string
+}
+```
+
+<a name="PrepareSetupArea"></a>
+### func [PrepareSetupArea](<setup_flow.go#L387-L401>)
+
+PrepareSetupArea builds the wizard steps for one area from the state.
+
+```go
+func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep
 ```
 
 <a name="Store"></a>
@@ -1458,5 +1870,133 @@ type WizardOptions struct {
 	DefaultModel string
 	APIKey       string
 }
+```
+
+<a name="WizardState"></a>
+## type [WizardState](<wizard_flow.go#L292-L304>)
+
+WizardState holds the shared step state for the interactive wizard used by
+both the TUI and the CLI.
+
+```go
+type WizardState struct {
+	// Steps are the remaining wizard steps including conditional pricing steps.
+	Steps []WizardStep
+
+	// Step is the current step index.
+	Step int
+
+	// Data collects answers keyed by step key.
+	Data map[string]string
+
+	// Defaults is the prefill map used for inserted pricing steps.
+	Defaults map[string]string
+}
+```
+
+<a name="NewWizardState"></a>
+### func [NewWizardState](<wizard_flow.go#L307-L316>)
+
+NewWizardState creates a wizard state pre-filled from defaults.
+
+```go
+func NewWizardState(defaults map[string]string) *WizardState
+```
+
+<a name="WizardState.Choices"></a>
+### func (*WizardState) [Choices](<wizard_flow.go#L327-L333>)
+
+Choices returns completion candidates for the active step.
+
+```go
+func (st *WizardState) Choices() []string
+```
+
+<a name="WizardState.Current"></a>
+### func (*WizardState) [Current](<wizard_flow.go#L319-L324>)
+
+Current returns the active step.
+
+```go
+func (st *WizardState) Current() (WizardStep, bool)
+```
+
+<a name="WizardState.Options"></a>
+### func (*WizardState) [Options](<wizard_flow.go#L403-L451>)
+
+Options builds the service options from collected answers.
+
+```go
+func (st *WizardState) Options() WizardOptions
+```
+
+<a name="WizardState.Submit"></a>
+### func (*WizardState) [Submit](<wizard_flow.go#L338-L389>)
+
+Submit applies one line answer, inserts conditional pricing steps when
+needed and reports the TUI-style echo. Empty answers keep the step default.
+The state is not advanced on validation errors or cancellation.
+
+```go
+func (st *WizardState) Submit(line string) (echo string, done bool, err error)
+```
+
+<a name="WizardStep"></a>
+## type [WizardStep](<wizard_flow.go#L17-L29>)
+
+WizardStep is one prompt of the shared provider/model wizard engine.
+
+```go
+type WizardStep struct {
+	// Key is the wizard answer key.
+	Key string
+
+	// Prompt is the rendered question shown at the input line.
+	Prompt string
+
+	// Default is the value accepted when the answer is empty.
+	Default string
+
+	// Required rejects empty answers that have no default value.
+	Required bool
+}
+```
+
+<a name="BaseWizardSteps"></a>
+### func [BaseWizardSteps](<wizard_flow.go#L33-L46>)
+
+BaseWizardSteps returns the base provider/model wizard steps shared by the
+TUI and the interactive CLI.
+
+```go
+func BaseWizardSteps() []WizardStep
+```
+
+<a name="CloudPricingSteps"></a>
+### func [CloudPricingSteps](<wizard_flow.go#L49-L57>)
+
+CloudPricingSteps returns the optional cloud pricing wizard steps.
+
+```go
+func CloudPricingSteps() []WizardStep
+```
+
+<a name="LocalEnergySteps"></a>
+### func [LocalEnergySteps](<wizard_flow.go#L60-L67>)
+
+LocalEnergySteps returns the optional local energy wizard steps.
+
+```go
+func LocalEnergySteps() []WizardStep
+```
+
+<a name="PrepareWizardSteps"></a>
+### func [PrepareWizardSteps](<wizard_flow.go#L278-L288>)
+
+PrepareWizardSteps copies base steps with defaults and prompts filled from
+the current configuration.
+
+```go
+func PrepareWizardSteps(base []WizardStep, defaults map[string]string) []WizardStep
 ```
 

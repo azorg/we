@@ -45,7 +45,11 @@ Inspect or manage configuration. Subcommands:
 .BR edit ,
 .BR provider ,
 .BR model ,
-.BR wizard .
+.BR wizard ,
+.BR setup .
+.TP
+.B config wizard \fR[\-\-interactive] | \fR\-\-provider NAME \-\-model ID [options]
+Provider/model/pricing/energy wizard (same steps as TUI /wizard; interactive on a TTY without value flags or with --interactive; API key input is hidden). \fBconfig setup\fR [<area> [<param>] [<value>]] is the interactive TUI settings editor on the shared engine (areas, direct value input, keys/--defaults).
 .TP
 .B models \fR[search] [\-\-provider NAME] [\-\-json]
 List or search configured models.
@@ -250,6 +254,10 @@ we -p "explain internal/cmd"
 we run --model local/llama3.1 "list Go files"
 we config model default last
 we config wizard --provider local --api ollama --model llama3.1
+we config wizard --interactive
+we config setup
+we config setup theme light
+we config setup keys --defaults
 we config provider list --json
 we models --json
 we models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15

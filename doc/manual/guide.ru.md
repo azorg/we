@@ -23,7 +23,7 @@ CLI — дополнительный интерфейс для сценарие�
 | Задача | TUI | CLI |
 |---|---|---|
 | Справка | `/help`, `/help <команда>` | `we --help`, `we help <команда>` |
-| Модель и мастер | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` |
+| Модель и мастер | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` (интерактивно на TTY или с `--interactive`) |
 | Тарифы и энергия | `/energy` | `we models energy`, `we models calibrate` |
 | Постановка задачи | ввод в редакторе TUI | `we run "<промпт>"`, `we -p "<промпт>"` |
 | Права и режим | `/perm`, `/mode`, `/full-access` | `we perm ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
@@ -93,6 +93,18 @@ we --version
 маскирование чувствительных данных включено, а провайдер и модель не
 заданы (конфигурация пустая). Выполните `we config wizard` или `/wizard` в
 TUI, чтобы добавить провайдера и модель.
+
+Интерактивный CLI повторяет мастера TUI на общем движке: на TTY
+`we config wizard` без флагов (или с `--interactive`) проходит те же шаги,
+что `/wizard` (предзаполнение, `Enter` сохраняет текущее значение, `K/M`,
+скрытый ввод API key, цены/энергия, селектор по умолчанию, probe);
+`we config setup` запрашивает область и ведёт мастер области, а
+`we config setup <область> <значение>` и
+`we config setup <область> <параметр> <значение>` применяют значение сразу
+(как `/config`); `we config setup keys --defaults` сбрасывает
+`keybindings.yaml`, `we config setup keys` — мастер горячих клавиш (в CLI
+— символические имена, захват комбинации остаётся в TUI). Вне TTY
+без `--interactive` команды не ждут ввода и возвращают ошибку.
 
 Создать конфигурацию:
 
@@ -824,7 +836,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we tui` | интерактивный TUI (`fullscreen`/`regular`) |
 | `we version` | версия, git-хеш и время сборки |
 | `we models [--json]` | список/поиск настроенных моделей; `energy <ref>` и `calibrate <ref>` — энергопараметры и калибровка |
-| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
+| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard/setup` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
 | `we perm ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
 | `we audit ...` | `list/export/path` (локальный журнал аудита) |

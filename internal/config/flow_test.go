@@ -1,0 +1,158 @@
+// File: "flow_test.go"
+
+package config
+
+import (
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestWizardStateFlowPricingValidationAndOptions(t *testing.T) {
+	st := NewWizardState(map[string]string{})
+	answers := []string{
+		"cloud", "openai-completions", "http://127.0.0.1:1/v1", "m1", "Cloud M",
+		"1M", "32K", "secret", "1", "0.30", "1.20", "0.006", "", "USD", "Y",
+	}
+	steps := 0
+	for _, answer := range answers {
+		echo, done, err := st.Submit(answer)
+		if err != nil {
+			t.Fatalf("Submit(%q) error: %v", answer, err)
+		}
+		if echo == "" {
+			t.Errorf("Submit(%q) returned empty echo", answer)
+		}
+		steps++
+		if !done && st.Step == 0 {
+			t.Fatalf("wizard did not advance")
+		}
+		if done {
+			break
+		}
+	}
+	if steps != len(answers) || st.Step != len(st.Steps) {
+		t.Fatalf("steps=%d completed=%d total=%d", steps, st.Step, len(st.Steps))
+	}
+	opts := st.Options()
+	if opts.Provider != "cloud" || opts.API != "openai-completions" || opts.Model != "m1" ||
+		opts.ContextWindow != 1000000 || opts.MaxTokens != 32000 ||
+		opts.InputCost != 0.30 || opts.OutputCost != 1.20 || opts.CacheReadCost != 0.006 ||
+		opts.Currency != "USD" || opts.APIKey != "secret" || !opts.SetDefault {
+		t.Fatalf("wizard options = %+v", opts)
+	}
+
+	// Validation rejects invalid values without advancing or changing data.
+	bad := NewWizardState(map[string]string{})
+	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "m1", "", "bad", "1024", "", "", "9"} {
+		if _, _, err := bad.Submit(answer); err != nil && answer != "bad" && answer != "9" {
+			t.Fatalf("unexpected early error for %q: %v", answer, err)
+		}
+	}
+	before := bad.Step
+	if _, _, err := bad.Submit("9"); err == nil || !strings.Contains(err.Error(), "pricing must be 1, 2 or 3") {
+		t.Fatalf("invalid pricing err = %v", err)
+	}
+	if bad.Step != before {
+		t.Fatalf("invalid pricing advanced step from %d to %d", before, bad.Step)
+	}
+	if _, _, err := bad.Submit("cancel"); !errors.Is(err, ErrFlowCancelled) {
+		t.Fatalf("cancel err = %v, want ErrFlowCancelled", err)
+	}
+}
+
+func TestWizardDefaultsKeepExistingValues(t *testing.T) {
+	cfg := Default()
+	cfg.Providers = map[string]Provider{
+		"p1": {
+			API:     "openai-completions",
+			BaseURL: "http://127.0.0.1:1/v1",
+			Models: map[string]Model{
+				"m1": {Name: "M1", ContextWindow: 131072, MaxTokens: 8192, InputCost: 0.3, OutputCost: 1.2, Currency: "USD"},
+			},
+		},
+	}
+	cfg.DefaultModel = DefaultModelLast
+	d := WizardDefaults(cfg, "p1/m1")
+	if d["provider"] != "p1" || d["model"] != "m1" || d["context-window"] != "131072" ||
+		d["input-cost"] != "0.3" || d["pricing"] != "1" || d["save"] != "n" {
+		t.Fatalf("wizard defaults = %+v", d)
+	}
+	st := NewWizardState(d)
+	if len(st.Steps) != 10 {
+		t.Fatalf("base steps = %d, want 10", len(st.Steps))
+	}
+	for i := 0; i < 30; i++ {
+		_, done, err := st.Submit("")
+		if err != nil {
+			t.Fatalf("Enter step %d: %v", i, err)
+		}
+		if done {
+			break
+		}
+	}
+	opts := st.Options()
+	if opts.Provider != "p1" || opts.Model != "m1" || opts.API != "openai-completions" ||
+		opts.ContextWindow != 131072 || opts.MaxTokens != 8192 || opts.InputCost != 0.3 ||
+		opts.OutputCost != 1.2 || opts.SetDefault {
+		t.Fatalf("Enter-only options = %+v", opts)
+	}
+}
+
+func TestSetupFlowApplyNormalizeAndThemes(t *testing.T) {
+	cfg := Default()
+	state := SetupState{
+		Config:         cfg,
+		PermissionMode: "chat",
+		Theme:          "dark",
+		Themes:         []string{"dark", "light"},
+		Models:         []string{"p1/m1", "p1/m2"},
+	}
+	area, ok := LookupArea("compaction")
+	if !ok {
+		t.Fatal("compaction area missing")
+	}
+	steps := PrepareSetupArea(area, state)
+	if len(steps) != 4 {
+		t.Fatalf("compaction steps = %d", len(steps))
+	}
+	if !strings.Contains(SetupStepPrompt(steps[0]), "Compaction enabled") {
+		t.Fatalf("step prompt = %q", SetupStepPrompt(steps[0]))
+	}
+	tags := ParseRedactionTags("secret:CUSTOM, token=SECRET")
+	if FormatRedactionTags(tags) != "secret:CUSTOM,token:SECRET" {
+		t.Fatalf("tags round-trip = %q", FormatRedactionTags(tags))
+	}
+	if got := SplitList("none"); got != nil {
+		t.Fatalf("SplitList(none) = %v", got)
+	}
+	if err := ApplySetupKey(&cfg, "theme", "light", state.Themes); err != nil || cfg.Theme != "light" {
+		t.Fatalf("apply theme: %v theme=%q", err, cfg.Theme)
+	}
+	if err := ApplySetupKey(&cfg, "theme", "bogus", state.Themes); err == nil || !strings.Contains(err.Error(), "unknown theme") {
+		t.Fatalf("invalid theme err = %v", err)
+	}
+	if err := ApplySetupKey(&cfg, "scroll-lines", "9", state.Themes); err == nil {
+		t.Fatalf("scroll-lines out of range accepted")
+	}
+	if err := ApplySetupKey(&cfg, "redaction.tags", "foo:CUSTOM", state.Themes); err != nil || cfg.Redaction.Tags["foo"] != "CUSTOM" {
+		t.Fatalf("apply redaction tags: %v %+v", err, cfg.Redaction.Tags)
+	}
+	norm, err := NormalizeSetupValue("max-tokens", "4096", state)
+	if err != nil || norm != "4096" {
+		t.Fatalf("normalize max-tokens = %q err=%v", norm, err)
+	}
+	modelArea, _ := LookupArea("model")
+	modelSteps := PrepareSetupArea(modelArea, state)
+	if len(modelSteps) != 1 || len(modelSteps[0].Choices) < 5 {
+		t.Fatalf("model choices = %+v", modelSteps)
+	}
+	if _, ok := LookupArea("nope"); ok {
+		t.Fatalf("unknown area accepted")
+	}
+	if AreaOverview() == "" || !strings.Contains(AreaSuggestionSuffix("lagn"), "lang") {
+		t.Fatalf("area overview/suggestion missing")
+	}
+}
+
+// EOF: "flow_test.go"

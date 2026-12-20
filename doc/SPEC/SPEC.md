@@ -739,6 +739,40 @@ pi/opencode/codewhale.
   отклоняются с понятной ошибкой. Проверка:
   `TestTUIWizardUpdatesExistingModelOnEnterAndEdit`, `TestParseTokenCount`,
   `TestConfigModelAcceptsTokenSizeSuffixes`, `AC-CFG-03/06`.
+- `REQ-CFG-017 (MUST)` **Интерактивный CLI управления
+  конфигурацией на общем движке с TUI.** CLI `we config wizard` MUST при
+  stdin-TTY и отсутствии value-флагов, а также при `--interactive`,
+  запускать пошаговый мастер, эквивалентный TUI `/wizard` (те же шаги и
+  предзаполнение из текущей конфигурации, `Enter` сохраняет
+  текущее/значение по умолчанию, `K/M`-суффиксы, скрытый ввод API key,
+  опциональные pricing/energy-шаги, селекторы `last`/`default`/`auto`,
+  probe и запись через `config.Service.Wizard`). Смешивание
+  `--interactive` с value-флагами/позиционными provider/model MUST
+  отклоняться; не-TTY без `--interactive` MUST сохранять понятную
+  ошибку без зависания. CLI `we config setup [<area> [<param>]
+  [<value>]]` MUST использовать тот же UI-независимый движок
+  областей/валидации/применения, что TUI `/config`: без аргументов
+  (TTY/`--interactive`) запрашивать область (`show`/`reload`/`cancel`,
+  подсказки, `TAB`), `<area>` — пошаговый мастер с `Enter`=текущее и
+  fail-closed повтором при ошибке, `<area> <value>` и
+  `<area> <param> <value>` — прямой ввод, эквивалентный `we config set`;
+  `keys` MUST поддерживать мастер, прямой ввод и `--defaults` в
+  `keybindings.yaml` (символический ввод; захват комбинации остаётся
+  TUI). Ввод и скрытый секрет MUST использовать `internal/cliui`;
+  отмена/EOF MUST не изменять файлы (EOF — ненулевой код возврата);
+  запись атомарна, комментарии/порядок/неизвестные ключи сохраняются;
+  секреты не эхоятся и не попадают в argv/логи/файл конфигурации/вывод.
+  TUI `/wizard`/`/config` MUST использовать тот же общий движок без
+  дублирования шагов/значений по умолчанию/валидации. Проверка:
+  `TestWizardStateFlowPricingValidationAndOptions`,
+  `TestWizardDefaultsKeepExistingValues`,
+  `TestSetupFlowApplyNormalizeAndThemes`,
+  `TestConfigWizardInteractiveCreatesCloudModelAndSecret`,
+  `TestConfigWizardInteractiveEnterKeepsExistingAndSelector`,
+  `TestConfigWizardInteractiveValidationCancelAndEOF`,
+  `TestConfigSetupInteractiveAreasDirectAndFailClosed`,
+  `TestConfigSetupKeysCLIAndWizard`, `TestConfigSetupInteractiveJSONRoundTrip`;
+  `AC-CFG-05/08`.
 - `REQ-CFG-014 (MUST)` **Команда калибровки удельного энергопотребления
   локальной модели.** CLI `we models energy <provider/model>` MUST
   показывать/задавать/очищать энергополя (`--power-watts`,

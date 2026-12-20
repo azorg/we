@@ -1,0 +1,333 @@
+// File: "config_interactive_test.go"
+
+package cmd
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/tui"
+)
+
+func TestConfigWizardInteractiveCreatesCloudModelAndSecret(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	secret := "interactive-wizard-secret-987"
+	input := strings.Join([]string{
+		"cloud", "openai-completions", "http://127.0.0.1:1/v1", "m1", "Cloud M",
+		"1M", "32K", secret, "1", "0.30", "1.20", "0.006", "", "USD", "Y",
+	}, "\n") + "\n"
+	code, out, errOut := runMainWithIO(t, input, "config", "wizard", "--interactive")
+	if code != 0 {
+		t.Fatalf("interactive wizard: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if secret != "" && (strings.Contains(out, secret) || strings.Contains(errOut, secret)) {
+		t.Fatalf("interactive wizard leaked API key: out=%q err=%q", out, errOut)
+	}
+	for _, want := range []string{
+		"wizard saved: provider=cloud api=openai-completions model=m1 default=cloud/m1",
+		"auth: saved credentials for cloud",
+		"config written:",
+		"probe:",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("wizard output missing %q:\n%s", want, out)
+		}
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["cloud"].Models["m1"]
+	if m.ContextWindow != 1000000 || m.MaxTokens != 32000 || m.InputCost != 0.30 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
+		t.Fatalf("interactive wizard model = %+v", m)
+	}
+	if cfg.DefaultModel != "cloud/m1" {
+		t.Fatalf("default-model = %q", cfg.DefaultModel)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), secret) {
+		t.Errorf("API key leaked into config.yaml")
+	}
+	info, err := os.Stat(config.AuthPath(dir))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Fatalf("auth.yaml mode = %v err=%v", info, err)
+	}
+	code, out, errOut = runMainWithIO(t, "", "auth", "print-api-key", "--provider", "cloud")
+	if code != 0 || strings.TrimSpace(out) != secret {
+		t.Fatalf("stored credential mismatch: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "validate")
+	if code != 0 || !strings.Contains(out, "config: ok") {
+		t.Fatalf("validate after interactive wizard: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+func TestConfigWizardInteractiveEnterKeepsExistingAndSelector(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	svc := &config.Service{Dir: dir}
+	if _, err := svc.Wizard(config.WizardOptions{
+		Provider: "opencode-go", API: "anthropic-messages", BaseURL: "http://127.0.0.1:1",
+		Model: "deepseek-v4.1-flash", Name: "Flash", ContextWindow: 1000000, MaxTokens: 32768,
+		InputCost: 0.30, OutputCost: 1.20, CacheReadCost: 0.006, Currency: "USD",
+		SetDefault: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel("last") }); err != nil {
+		t.Fatal(err)
+	}
+	if err := config.RecordLastModel(dir, "opencode-go/deepseek-v4.1-flash"); err != nil {
+		t.Fatal(err)
+	}
+	// All empty answers keep every existing field; pricing default is cloud (1).
+	var lines []string
+	for i := 0; i < 16; i++ {
+		lines = append(lines, "")
+	}
+	code, out, errOut := runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "wizard", "--interactive")
+	if code != 0 {
+		t.Fatalf("interactive update: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(out, "wizard saved: provider=opencode-go api=anthropic-messages model=deepseek-v4.1-flash") {
+		t.Fatalf("update output = %q", out)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["opencode-go"].Models["deepseek-v4.1-flash"]
+	if m.Name != "Flash" || m.ContextWindow != 1000000 || m.MaxTokens != 32768 ||
+		m.InputCost != 0.30 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
+		t.Fatalf("Enter-only interactive update changed model: %+v", m)
+	}
+	if cfg.DefaultModel != "last" {
+		t.Fatalf("default-model selector changed to %q, want last", cfg.DefaultModel)
+	}
+}
+
+func TestConfigWizardInteractiveValidationCancelAndEOF(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	// Invalid number is rejected without advancing; cancel leaves no files.
+	input := strings.Join([]string{
+		"local", "ollama", "http://127.0.0.1:1", "m1", "", "bad", "1024", "", "",
+		"9", "1", "-1", "0.30", "cancel",
+	}, "\n") + "\n"
+	code, out, errOut := runMainWithIO(t, input, "config", "wizard", "--interactive")
+	if code != 0 || !strings.Contains(out, "wizard cancelled") {
+		t.Fatalf("cancel flow: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "context-window must be a positive integer") {
+		t.Errorf("expected context-window validation error, got %q", errOut)
+	}
+	if !strings.Contains(errOut, "input-cost must be a non-negative number") {
+		t.Errorf("expected input-cost validation error, got %q", errOut)
+	}
+	if !strings.Contains(errOut, "pricing must be 1, 2 or 3") {
+		t.Errorf("expected pricing validation error, got %q", errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); err == nil {
+		t.Errorf("cancelled wizard wrote config.yaml")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "models.yaml")); err == nil {
+		t.Errorf("cancelled wizard wrote models.yaml")
+	}
+	// EOF cancels with a non-zero status and writes nothing.
+	code, _, errOut = runMainWithIO(t, "local\n", "config", "wizard", "--interactive")
+	if code != 1 || !strings.Contains(errOut, "wizard cancelled") {
+		t.Fatalf("EOF flow: code=%d err=%q", code, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); err == nil {
+		t.Errorf("EOF wizard wrote config.yaml")
+	}
+	// Non-TTY invocation without flags keeps the usage error.
+	code, _, errOut = runMainWithIO(t, "", "config", "wizard")
+	if code != 2 || !strings.Contains(errOut, "--provider and --model are required") {
+		t.Fatalf("non-TTY wizard: code=%d err=%q", code, errOut)
+	}
+	// --interactive rejects conflicting value flags.
+	code, _, errOut = runMainWithIO(t, "", "config", "wizard", "--interactive", "--provider", "local")
+	if code != 2 || !strings.Contains(errOut, "--interactive cannot be combined") {
+		t.Fatalf("conflicting interactive flags: code=%d err=%q", code, errOut)
+	}
+}
+
+func TestConfigSetupInteractiveAreasDirectAndFailClosed(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	input := strings.Join([]string{"compaction", "", "8192", "500", "true"}, "\n") + "\n"
+	code, out, errOut := runMainWithIO(t, input, "config", "setup", "--interactive")
+	if code != 0 {
+		t.Fatalf("setup interactive: code=%d out=%q err=%q", code, out, errOut)
+	}
+	for _, want := range []string{
+		"Config areas",
+		"Config area (Tab=complete",
+		"applied: compaction",
+		"  compaction.reserve-tokens=8192",
+		"  compaction.keep-recent-tokens=500",
+		"  compaction.branch-summary=true",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("setup output missing %q:\n%s", want, out)
+		}
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != 8192 || cfg.Compaction.KeepRecentTokens != 500 || !cfg.Compaction.BranchSummary {
+		t.Fatalf("compaction config = %+v", cfg.Compaction)
+	}
+	// Direct area/value and area/param/value forms work without a TTY.
+	code, out, errOut = runMainWithIO(t, "", "config", "setup", "theme", "light")
+	if code != 0 || !strings.Contains(out, "applied: theme=light") {
+		t.Fatalf("setup direct theme: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "setup", "limits", "bash-timeout-ms", "45000")
+	if code != 0 || !strings.Contains(out, "applied: limits.bash-timeout-ms=45000") {
+		t.Fatalf("setup direct limit: code=%d out=%q err=%q", code, out, errOut)
+	}
+	cfg, err = config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Theme != "light" || cfg.Limits.BashTimeoutMS != 45000 {
+		t.Fatalf("direct setup not persisted: theme=%q limit=%d", cfg.Theme, cfg.Limits.BashTimeoutMS)
+	}
+	// Invalid wizard input is rejected fail-closed and retried on the same step.
+	input = strings.Join([]string{"max-tokens", "0", "4096"}, "\n") + "\n"
+	code, out, errOut = runMainWithIO(t, input, "config", "setup", "--interactive")
+	if code != 0 || !strings.Contains(out, "applied: max-tokens=4096") {
+		t.Fatalf("setup retry: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if !strings.Contains(errOut, "max-tokens must be a positive integer") {
+		t.Errorf("setup retry error missing: %q", errOut)
+	}
+	// Non-interactive invocation without args fails with a hint.
+	code, _, errOut = runMainWithIO(t, "", "config", "setup")
+	if code != 2 || !strings.Contains(errOut, "interactive mode requires a TTY") {
+		t.Fatalf("setup non-tty: code=%d err=%q", code, errOut)
+	}
+	// Cancel via the area prompt leaves the config unchanged.
+	before, _ := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	code, out, _ = runMainWithIO(t, "cancel\n", "config", "setup", "--interactive")
+	if code != 0 || !strings.Contains(out, "config cancelled") {
+		t.Fatalf("setup cancel: code=%d out=%q", code, out)
+	}
+	after, _ := os.ReadFile(filepath.Join(dir, "config.yaml"))
+	if string(before) != string(after) {
+		t.Errorf("cancelled setup modified config.yaml")
+	}
+	// EOF is reported as an interrupted flow.
+	code, _, errOut = runMainWithIO(t, "", "config", "setup", "--interactive")
+	if code != 1 || !strings.Contains(errOut, "config cancelled") {
+		t.Fatalf("setup EOF: code=%d err=%q", code, errOut)
+	}
+	// Unknown area and parameter use clear errors.
+	code, _, errOut = runMainWithIO(t, "", "config", "setup", "lagn")
+	if code != 2 || !strings.Contains(errOut, "Did you mean: lang") {
+		t.Fatalf("unknown area: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMainWithIO(t, "", "config", "setup", "limits", "nope", "1")
+	if code != 2 || !strings.Contains(errOut, "unknown parameter") {
+		t.Fatalf("unknown param: code=%d err=%q", code, errOut)
+	}
+}
+
+func TestConfigSetupKeysCLIAndWizard(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	code, out, errOut := runMainWithIO(t, "", "config", "setup", "keys", "--defaults")
+	if code != 0 || !strings.Contains(out, "keybindings defaults written:") {
+		t.Fatalf("keys defaults: code=%d out=%q err=%q", code, out, errOut)
+	}
+	kbPath := filepath.Join(dir, "keybindings.yaml")
+	if _, err := os.Stat(kbPath); err != nil {
+		t.Fatalf("keybindings.yaml missing: %v", err)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "setup", "keys", "app.model.select", "Ctrl+L, Alt+X")
+	if code != 0 || !strings.Contains(out, "applied: keybindings app.model.select=ctrl+l, alt+x") {
+		t.Fatalf("keys direct: code=%d out=%q err=%q", code, out, errOut)
+	}
+	kb := tui.LoadKeybindings(kbPath)
+	if got := kb.Action("alt+x"); got != "app.model.select" {
+		t.Fatalf("alt+x action = %q", got)
+	}
+	// Invalid key syntax is rejected without changing the file.
+	before, _ := os.ReadFile(kbPath)
+	code, _, errOut = runMainWithIO(t, "", "config", "setup", "keys", "app.model.select", "hyper+k")
+	if code != 1 || !strings.Contains(errOut, "invalid key") {
+		t.Fatalf("keys invalid: code=%d err=%q", code, errOut)
+	}
+	after, _ := os.ReadFile(kbPath)
+	if string(before) != string(after) {
+		t.Errorf("invalid key modified keybindings.yaml")
+	}
+	// Interactive keys wizard: change one action, keep the rest.
+	var lines []string
+	for _, action := range tui.KeyActions() {
+		if action == "app.session.new" {
+			lines = append(lines, "Alt+N")
+		} else {
+			lines = append(lines, "")
+		}
+	}
+	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "setup", "keys", "--interactive")
+	if code != 0 || !strings.Contains(out, "applied: keybindings changed=1") {
+		t.Fatalf("keys wizard: code=%d out=%q err=%q", code, out, errOut)
+	}
+	kb = tui.LoadKeybindings(kbPath)
+	if got := kb.Action("alt+n"); got != "app.session.new" {
+		t.Fatalf("alt+n action = %q", got)
+	}
+	// Enter-only interactive keys wizard reports unchanged.
+	lines = lines[:0]
+	for range tui.KeyActions() {
+		lines = append(lines, "")
+	}
+	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "setup", "keys", "--interactive")
+	if code != 0 || !strings.Contains(out, "applied: keybindings unchanged") {
+		t.Fatalf("keys wizard unchanged: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+func TestConfigSetupInteractiveJSONRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	code, out, errOut := runMainWithIO(t, "", "config", "setup", "theme", "gust")
+	if code == 0 || !strings.Contains(errOut, "unknown theme") {
+		t.Fatalf("invalid theme accepted: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); err == nil {
+		t.Errorf("invalid direct setup created config.yaml")
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "setup", "lang", "ru")
+	if code != 0 || !strings.Contains(out, "applied: ui.lang=ru") {
+		t.Fatalf("lang setup: code=%d out=%q err=%q", code, out, errOut)
+	}
+	// Verify the persisted YAML through JSON config show.
+	code, out, errOut = runMainWithIO(t, "", "config", "show", "--format", "json")
+	if code != 0 {
+		t.Fatalf("config show json: code=%d err=%q", code, errOut)
+	}
+	var payload map[string]any
+	if err := json.Unmarshal([]byte(out), &payload); err != nil {
+		t.Fatalf("config show json invalid: %v\n%s", err, out)
+	}
+	ui, _ := payload["ui"].(map[string]any)
+	if ui["lang"] != "ru" {
+		t.Errorf("config show json ui.lang = %v", ui["lang"])
+	}
+}
+
+// EOF: "config_interactive_test.go"

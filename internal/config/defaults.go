@@ -53,6 +53,18 @@ const (
 	DefaultLogLevel = "info"
 	// DefaultStrictConfig treats unknown keys as warnings by default.
 	DefaultStrictConfig = false
+	// DefaultWizardProvider is the initial provider name suggested by the wizard.
+	DefaultWizardProvider = "local"
+	// DefaultWizardAPI is the default API type suggested by the wizard.
+	DefaultWizardAPI = "ollama"
+	// DefaultWizardBaseURL is the default local endpoint suggested by the wizard.
+	DefaultWizardBaseURL = "http://localhost:11434"
+	// DefaultWizardPricing is the default pricing choice in the wizard.
+	DefaultWizardPricing = "3"
+	// DefaultWizardCurrency is the default pricing currency code.
+	DefaultWizardCurrency = "USD"
+	// DefaultWizardSave is the default save/default-model answer.
+	DefaultWizardSave = "Y"
 	// DefaultBashTimeoutMS is the default shell command timeout in milliseconds.
 	DefaultBashTimeoutMS = 30000
 	// DefaultBashMaxOutputBytes caps captured shell output in bytes.

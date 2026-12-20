@@ -506,4 +506,38 @@ func sortedKeys(m map[string][]string) []string {
 	return out
 }
 
+// KeyActions returns the ordered configurable keybinding actions.
+func KeyActions() []string {
+	return append([]string(nil), keyActions...)
+}
+
+// KeyActionDesc returns the human description of a keybinding action.
+func KeyActionDesc(action string) string {
+	return keyActionDesc[action]
+}
+
+// IsKeyAction reports whether action is a known configurable action id.
+func IsKeyAction(action string) bool {
+	return isKnownAction(action)
+}
+
+// DefaultKeybindings returns a copy of the built-in default key bindings.
+func DefaultKeybindings() map[string][]string {
+	out := make(map[string][]string, len(defaultKeybindings))
+	for action, keys := range defaultKeybindings {
+		out[action] = append([]string(nil), keys...)
+	}
+	return out
+}
+
+// ParseKeybindingList parses and normalizes a keybinding list for an action.
+func ParseKeybindingList(action, raw string) ([]string, error) {
+	return parseSetupKeyList(action, raw)
+}
+
+// KeybindingsPath returns the effective keybindings file path.
+func KeybindingsPath() string {
+	return keybindingsPath()
+}
+
 // EOF: "keybindings.go"

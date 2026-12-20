@@ -454,8 +454,8 @@ func (s *session) inputModeIndicator() (string, string) {
 		total := len(s.wizardSteps)
 		step := s.wizardStep + 1
 		if total > 0 && s.wizardStep >= 0 && s.wizardStep < total {
-			if s.wizardSteps[s.wizardStep].key != "" {
-				key = s.wizardSteps[s.wizardStep].key
+			if s.wizardSteps[s.wizardStep].Key != "" {
+				key = s.wizardSteps[s.wizardStep].Key
 			}
 		} else {
 			total = 1
@@ -514,7 +514,7 @@ func (s *session) inputPromptPrefix() string {
 	case s.setupWizardActive():
 		prompt = s.setupStepPrompt(s.setupSteps[s.setupStep])
 	case s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps):
-		prompt = s.wizardSteps[s.wizardStep].prompt
+		prompt = s.wizardSteps[s.wizardStep].Prompt
 	case s.energyWizard && s.energyStep >= 0 && s.energyStep < len(s.energySteps):
 		prompt = s.energySteps[s.energyStep].prompt
 	case s.trustPrompt:
@@ -671,16 +671,7 @@ func (s *session) handleCommand(line string) string {
 }
 
 func managedModeError(mode string) string {
-	p, err := policy.Load()
-	if err != nil {
-		return "error: " + err.Error()
-	}
-	if p != nil {
-		if capped := p.CapMode(mode); capped != mode {
-			return fmt.Sprintf("error: managed policy caps permission mode to %s", capped)
-		}
-	}
-	return ""
+	return config.ManagedModeError(mode)
 }
 
 func (s *session) handlePermissions(args []string) string {
@@ -2462,62 +2453,15 @@ func (s *session) applyRedactionOptions(cfg config.Config) {
 }
 
 func splitSettingList(raw string) []string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || strings.EqualFold(trimmed, "none") || trimmed == "-" {
-		return nil
-	}
-	var out []string
-	for _, part := range strings.Split(trimmed, ",") {
-		if p := strings.TrimSpace(part); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
+	return config.SplitList(raw)
 }
 
 func parseRedactionTags(raw string) map[string]string {
-	items := splitSettingList(raw)
-	if len(items) == 0 {
-		return nil
-	}
-	out := map[string]string{}
-	for _, part := range items {
-		k, v, ok := strings.Cut(part, ":")
-		if !ok {
-			k, v, ok = strings.Cut(part, "=")
-		}
-		if !ok {
-			k, v = part, "CUSTOM"
-		}
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		if k == "" {
-			continue
-		}
-		if v == "" {
-			v = "CUSTOM"
-		}
-		out[k] = strings.ToUpper(v)
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
+	return config.ParseRedactionTags(raw)
 }
 
 func formatRedactionTags(tags map[string]string) string {
-	if len(tags) == 0 {
-		return ""
-	}
-	keys := make([]string, 0, len(tags))
-	for k := range tags {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, k+":"+tags[k])
-	}
-	return strings.Join(parts, ",")
+	return config.FormatRedactionTags(tags)
 }
 
 // tuiApprover implements core.Approver using the session input.

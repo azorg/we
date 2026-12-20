@@ -22,7 +22,7 @@ Most capabilities are equivalent in the TUI and CLI:
 | Task | TUI | CLI |
 |---|---|---|
 | Help | `/help`, `/help <command>` | `we --help`, `we help <command>` |
-| Model and wizard | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` |
+| Model and wizard | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` (interactive on a TTY or with `--interactive`) |
 | Pricing and energy | `/energy` | `we models energy`, `we models calibrate` |
 | Task input | typing in the TUI editor | `we run "<prompt>"`, `we -p "<prompt>"` |
 | Permissions and mode | `/perm`, `/mode`, `/full-access` | `we perm ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
@@ -91,6 +91,18 @@ Without configuration, safe defaults apply: permission mode `chat`,
 sensitive-data masking enabled, and no provider or model is preconfigured
 (configuration is empty). Run `we config wizard` or `/wizard` in the TUI to
 add a provider and model.
+
+The interactive CLI mirrors the TUI wizards on the same shared engine: on
+a TTY `we config wizard` without flags (or with `--interactive`) runs the
+same steps as `/wizard` (prefilled values, `Enter` keeps the current
+value, `K/M` suffix sizes, hidden API-key input, pricing/energy steps,
+default selector, probe); `we config setup` prompts for an area and runs
+its wizard, while `we config setup <area> <value>` and
+`we config setup <area> <param> <value>` apply a value directly (like
+`/config`); `we config setup keys --defaults` resets `keybindings.yaml`,
+and `we config setup keys` edits hotkeys (CLI accepts symbolic names; key
+combination capture stays in the TUI). Without a TTY and without
+`--interactive`, commands never wait for input and return an error.
 
 Create configuration:
 
@@ -732,7 +744,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we tui` | interactive TUI (`fullscreen`/`regular`) |
 | `we version` | version, git hash and build time |
 | `we models [--json]` | list/search configured models; `energy <ref>` and `calibrate <ref>` manage energy and calibration |
-| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
+| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard/setup` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
 | `we perm ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
 | `we audit ...` | `list/export/path` (local audit journal) |

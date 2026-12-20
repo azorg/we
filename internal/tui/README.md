@@ -10,9 +10,15 @@ import "github.com/azorg/we/internal/tui"
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func DefaultKeybindings](#DefaultKeybindings)
+- [func IsKeyAction](#IsKeyAction)
 - [func IsKnownTheme](#IsKnownTheme)
 - [func IsTerminal](#IsTerminal)
+- [func KeyActionDesc](#KeyActionDesc)
+- [func KeyActions](#KeyActions)
+- [func KeybindingsPath](#KeybindingsPath)
 - [func Paint](#Paint)
+- [func ParseKeybindingList](#ParseKeybindingList)
 - [func ThemeNames](#ThemeNames)
 - [func VisibleWidthLine](#VisibleWidthLine)
 - [type App](#App)
@@ -76,6 +82,24 @@ var BuiltinThemeNames = []string{
 }
 ```
 
+<a name="DefaultKeybindings"></a>
+## func [DefaultKeybindings](<keybindings.go#L525-L531>)
+
+DefaultKeybindings returns a copy of the built-in default key bindings.
+
+```go
+func DefaultKeybindings() map[string][]string
+```
+
+<a name="IsKeyAction"></a>
+## func [IsKeyAction](<keybindings.go#L520-L522>)
+
+IsKeyAction reports whether action is a known configurable action id.
+
+```go
+func IsKeyAction(action string) bool
+```
+
 <a name="IsKnownTheme"></a>
 ## func [IsKnownTheme](<theme.go#L339-L342>)
 
@@ -94,6 +118,33 @@ IsTerminal reports whether f is connected to a terminal.
 func IsTerminal(f *os.File) bool
 ```
 
+<a name="KeyActionDesc"></a>
+## func [KeyActionDesc](<keybindings.go#L515-L517>)
+
+KeyActionDesc returns the human description of a keybinding action.
+
+```go
+func KeyActionDesc(action string) string
+```
+
+<a name="KeyActions"></a>
+## func [KeyActions](<keybindings.go#L510-L512>)
+
+KeyActions returns the ordered configurable keybinding actions.
+
+```go
+func KeyActions() []string
+```
+
+<a name="KeybindingsPath"></a>
+## func [KeybindingsPath](<keybindings.go#L539-L541>)
+
+KeybindingsPath returns the effective keybindings file path.
+
+```go
+func KeybindingsPath() string
+```
+
 <a name="Paint"></a>
 ## func [Paint](<theme.go#L346-L351>)
 
@@ -102,6 +153,15 @@ empty or colors are disabled.
 
 ```go
 func Paint(text, code string, colors bool) string
+```
+
+<a name="ParseKeybindingList"></a>
+## func [ParseKeybindingList](<keybindings.go#L534-L536>)
+
+ParseKeybindingList parses and normalizes a keybinding list for an action.
+
+```go
+func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
 <a name="ThemeNames"></a>

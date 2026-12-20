@@ -1255,3 +1255,21 @@ TUI показывает `Retrying (i/n) in Ns...` и очищает стату�
 `TestUsageLimitClassificationAndBodyReset`,
 `TestAgentAutoContinueUsageLimit*`, `TestAgentRetryCallbackEmitsEventRetry`,
 `TestStreamRetryEventUpdatesAndClearsStatus`, tmux `UI-032`.
+
+`D-94` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1:
+«сразу все делаем…»). Закрыт выявленный коридорным тестированием пробел:
+CLI не имел интерактивного режима, подобного TUI `/wizard` и `/config`.
+Общий UI-независимый движок шагов/дефолтов/валидации/применения вынесен
+в `internal/config` (`WizardState`, `WizardDefaults`, `SetupState`,
+`ApplySetupKey`, `NormalizeSetupValue` и др.) и переиспользуется TUI
+(`/wizard`, `/config`) и CLI (`we config wizard` — авто на TTY или
+`--interactive`; `we config setup [<area> [<param>] [<value>]]`, включая
+`keys`/`--defaults` в `keybindings.yaml`) через тонкие адаптеры и
+`internal/cliui` (скрытый ввод секрета, `TAB`, один буфер на вложенные
+промпты). Не-TTY без `--interactive` сохраняет понятную ошибку; отмена/EOF
+не пишут файлов; валидация fail-closed; секреты не эхоятся и не попадают
+в конфиг/логи. Решение: `ADR-0020`, план 0065, `REQ-CFG-017`,
+`AC-CFG-08`; тесты `internal/config/flow_test.go`,
+`internal/cmd/config_interactive_test.go`, TUI-тесты; руководство RU/EN и
+man обновлены.
+

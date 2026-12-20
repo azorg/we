@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sort"
 	"strconv"
 	"strings"
 
@@ -16,202 +15,19 @@ import (
 	"github.com/azorg/we/pkg/i18n"
 )
 
-// setupParamDef describes one configurable parameter of a /config area.
-type setupParamDef struct {
-	Name    string
-	Key     string
-	Label   string
-	Choices []string
-	Kind    string
-}
+type setupParamDef = config.SetupParamDef
+type setupAreaDef = config.SetupAreaDef
+type setupStep = config.SetupStep
 
-// setupAreaDef groups configurable parameters under a /config area.
-type setupAreaDef struct {
-	Name    string
-	Aliases []string
-	Desc    string
-	Params  []setupParamDef
-	Special string
-}
+var setupAreaDefs = config.AreaDefs()
 
-// setupStep is one prompt of an interactive /config area wizard.
-type setupStep struct {
-	Area    string
-	Key     string
-	Param   string
-	Label   string
-	Def     string
-	Choices []string
-	Kind    string
-}
+func lookupSetupArea(name string) (setupAreaDef, bool) { return config.LookupArea(name) }
 
-var setupAreaDefs = []setupAreaDef{
-	{
-		Name: "lang", Desc: "interface language",
-		Params: []setupParamDef{{Name: "lang", Key: "ui.lang", Label: "Language", Choices: []string{"auto", "ru", "en"}, Kind: "enum"}},
-	},
-	{
-		Name: "mode", Desc: "permission mode",
-		Params: []setupParamDef{{Name: "mode", Key: "permission-mode", Label: "Permission mode", Choices: []string{"chat", "ask", "read-all", "accept-edits", "full-access", "all"}, Kind: "mode"}},
-	},
-	{
-		Name: "model", Desc: "default model selector/reference",
-		Params: []setupParamDef{{Name: "model", Key: "default-model", Label: "Default model", Kind: "model"}},
-	},
-	{
-		Name: "theme", Desc: "color theme",
-		Params: []setupParamDef{{Name: "theme", Key: "theme", Label: "Theme", Kind: "theme"}},
-	},
-	{
-		Name: "redaction", Aliases: []string{"redact"}, Desc: "sensitive data masking",
-		Params: []setupParamDef{
-			{Name: "disable", Key: "redaction.disable", Label: "Disable redaction", Choices: []string{"true", "false"}, Kind: "bool"},
-			{Name: "entities", Key: "redaction.entities", Label: "Redaction entities (comma-separated, none to clear)", Kind: "list"},
-			{Name: "allowlist", Key: "redaction.allowlist", Label: "Redaction allowlist (comma-separated, none to clear)", Kind: "list"},
-			{Name: "tags", Key: "redaction.tags", Label: "Redaction tags (literal:TAG, comma-separated, none to clear)", Kind: "tags"},
-		},
-	},
-	{
-		Name: "keys", Aliases: []string{"keybindings"}, Desc: "TUI hotkeys (all actions)",
-		Special: "keys",
-	},
-	{
-		Name: "mouse", Desc: "mouse capture",
-		Params: []setupParamDef{{Name: "mouse", Key: "mouse", Label: "Mouse capture", Choices: []string{"true", "false"}, Kind: "bool"}},
-	},
-	{
-		Name: "provider", Desc: "provider/model setup wizard",
-		Special: "provider",
-	},
-	{
-		Name: "scrollbar", Desc: "transcript scrollbar mode",
-		Params: []setupParamDef{{Name: "scrollbar", Key: "fullscreen-scrollbar", Label: "Scrollbar mode", Choices: []string{"auto", "always", "hidden"}, Kind: "enum"}},
-	},
-	{
-		Name: "double-escape", Desc: "double Escape action",
-		Params: []setupParamDef{{Name: "double-escape", Key: "double-escape-action", Label: "Double Escape action", Choices: []string{"tree", "fork", "none"}, Kind: "enum"}},
-	},
-	{
-		Name: "skills", Desc: "skill commands",
-		Params: []setupParamDef{{Name: "skills", Key: "enable-skill-commands", Label: "Skill commands", Choices: []string{"true", "false"}, Kind: "bool"}},
-	},
-	{
-		Name: "scroll-lines", Desc: "wheel scroll step",
-		Params: []setupParamDef{{Name: "scroll-lines", Key: "scroll-lines", Label: "Scroll lines", Choices: scrollLineChoices(), Kind: "int-positive"}},
-	},
-	{
-		Name: "quiet-startup", Desc: "startup greeting",
-		Params: []setupParamDef{{Name: "quiet-startup", Key: "quiet-startup", Label: "Quiet startup", Choices: []string{"false", "true", "header"}, Kind: "enum"}},
-	},
-	{
-		Name: "tui-mode", Desc: "fullscreen or regular TUI",
-		Params: []setupParamDef{{Name: "tui-mode", Key: "tui-mode", Label: "TUI mode", Choices: []string{"fullscreen", "regular"}, Kind: "enum"}},
-	},
-	{
-		Name: "log-level", Desc: "logging level",
-		Params: []setupParamDef{{Name: "log-level", Key: "log-level", Label: "Log level", Choices: []string{"debug", "info", "warn", "error"}, Kind: "enum"}},
-	},
-	{
-		Name: "max-tokens", Desc: "max output tokens",
-		Params: []setupParamDef{{Name: "max-tokens", Key: "max-tokens", Label: "Max tokens", Kind: "int-positive"}},
-	},
-	{
-		Name: "max-steps", Desc: "max agent steps",
-		Params: []setupParamDef{{Name: "max-steps", Key: "max-steps", Label: "Max steps", Kind: "int-positive"}},
-	},
-	{
-		Name: "auto-continue", Desc: "auto-continue after usage limit reset",
-		Params: []setupParamDef{{Name: "auto-continue", Key: "auto-continue-at-usage-limit", Label: "Auto-continue at usage limit", Choices: []string{"true", "false"}, Kind: "bool"}},
-	},
-	{
-		Name: "session-dir", Desc: "session directory",
-		Params: []setupParamDef{{Name: "session-dir", Key: "session-dir", Label: "Session directory (default/- to clear)", Kind: "string"}},
-	},
-	{
-		Name: "compaction", Desc: "automatic context compaction",
-		Params: []setupParamDef{
-			{Name: "enabled", Key: "compaction.enabled", Label: "Compaction enabled", Choices: []string{"true", "false"}, Kind: "bool"},
-			{Name: "reserve-tokens", Key: "compaction.reserve-tokens", Label: "Compaction reserve tokens", Kind: "int-nonneg"},
-			{Name: "keep-recent-tokens", Key: "compaction.keep-recent-tokens", Label: "Compaction keep-recent tokens (0=6 messages)", Kind: "int-nonneg"},
-			{Name: "branch-summary", Key: "compaction.branch-summary", Label: "Branch summary on fork", Choices: []string{"true", "false"}, Kind: "bool"},
-		},
-	},
-	{
-		Name: "subagent-max-depth", Desc: "subagent recursion depth",
-		Params: []setupParamDef{{Name: "subagent-max-depth", Key: "subagent-max-depth", Label: "Subagent max depth", Kind: "int-positive"}},
-	},
-	{
-		Name: "limits", Desc: "resource limits (limits.*)",
-		Params: []setupParamDef{
-			{Name: "bash-timeout-ms", Key: "limits.bash-timeout-ms", Label: "limits.bash-timeout-ms", Kind: "int-positive"},
-			{Name: "bash-max-output-bytes", Key: "limits.bash-max-output-bytes", Label: "limits.bash-max-output-bytes", Kind: "int-positive"},
-			{Name: "read-max-bytes", Key: "limits.read-max-bytes", Label: "limits.read-max-bytes", Kind: "int-positive"},
-			{Name: "search-max-lines", Key: "limits.search-max-lines", Label: "limits.search-max-lines", Kind: "int-positive"},
-			{Name: "llm-timeout-seconds", Key: "limits.llm-timeout-seconds", Label: "limits.llm-timeout-seconds", Kind: "int-positive"},
-			{Name: "extension-timeout-seconds", Key: "limits.extension-timeout-seconds", Label: "limits.extension-timeout-seconds", Kind: "int-positive"},
-			{Name: "session-max-tokens", Key: "limits.session-max-tokens", Label: "limits.session-max-tokens (0=unlimited)", Kind: "int-nonneg"},
-			{Name: "session-max-cost", Key: "limits.session-max-cost", Label: "limits.session-max-cost (0=unlimited)", Kind: "float-nonneg"},
-			{Name: "session-max-duration-seconds", Key: "limits.session-max-duration-seconds", Label: "limits.session-max-duration-seconds (0=unlimited)", Kind: "int-nonneg"},
-			{Name: "parallel-subagents", Key: "limits.parallel-subagents", Label: "limits.parallel-subagents", Kind: "int-positive"},
-			{Name: "bash-memory-mb", Key: "limits.bash-memory-mb", Label: "limits.bash-memory-mb (0=unlimited)", Kind: "int-nonneg"},
-			{Name: "bash-process-max", Key: "limits.bash-process-max", Label: "limits.bash-process-max (0=unlimited)", Kind: "int-nonneg"},
-			{Name: "bash-file-size-mb", Key: "limits.bash-file-size-mb", Label: "limits.bash-file-size-mb (0=unlimited)", Kind: "int-nonneg"},
-		},
-	},
-	{
-		Name: "strict-config", Desc: "strict configuration validation",
-		Params: []setupParamDef{{Name: "strict-config", Key: "strict-config", Label: "Strict config", Choices: []string{"true", "false"}, Kind: "bool"}},
-	},
-	{
-		Name: "project-trust", Desc: "default project trust decision",
-		Params: []setupParamDef{{Name: "project-trust", Key: "default-project-trust", Label: "Project trust", Choices: []string{"ask", "trusted", "denied"}, Kind: "enum"}},
-	},
-	{
-		Name: "hide-thinking", Desc: "hide streaming thinking blocks",
-		Params: []setupParamDef{{Name: "hide-thinking", Key: "hide-thinking-block", Label: "Hide thinking", Choices: []string{"true", "false"}, Kind: "bool"}},
-	},
-}
+func setupAreaNames() []string { return config.AreaNames() }
 
-var setupActionNames = []string{"show", "reload", "cancel"}
+func setupPromptChoices() []string { return config.AreaPromptChoices() }
 
-func lookupSetupArea(name string) (setupAreaDef, bool) {
-	name = strings.ToLower(strings.TrimSpace(name))
-	for _, area := range setupAreaDefs {
-		if area.Name == name {
-			return area, true
-		}
-		for _, alias := range area.Aliases {
-			if alias == name {
-				return area, true
-			}
-		}
-	}
-	return setupAreaDef{}, false
-}
-
-func setupAreaNames() []string {
-	out := make([]string, 0, len(setupAreaDefs))
-	for _, area := range setupAreaDefs {
-		out = append(out, area.Name)
-	}
-	return out
-}
-
-func setupPromptChoices() []string {
-	out := append([]string(nil), setupAreaNames()...)
-	out = append(out, setupActionNames...)
-	return out
-}
-
-func setupAreaOverview() string {
-	var b strings.Builder
-	b.WriteString("Config areas (type an area, Tab=complete, Enter=select, Esc=cancel):")
-	for _, area := range setupAreaDefs {
-		fmt.Fprintf(&b, "\n  %-19s %s", area.Name, area.Desc)
-	}
-	b.WriteString("\n  actions: show (effective config), reload, cancel")
-	return b.String()
-}
+func setupAreaOverview() string { return config.AreaOverview() }
 
 func setupAreaCompletions() []completionItem {
 	out := make([]completionItem, 0, len(setupAreaDefs)+len(setupActionNames))
@@ -230,59 +46,32 @@ func setupAreaCompletions() []completionItem {
 	return out
 }
 
-func setupSuggestionSuffix(input string) string {
-	type cand struct {
-		name string
-		dist int
-	}
-	name := strings.ToLower(strings.TrimSpace(input))
-	var cands []cand
-	for _, area := range setupAreaDefs {
-		d := editDistance(name, area.Name)
-		if d <= 3 || strings.HasPrefix(area.Name, name) {
-			cands = append(cands, cand{area.Name, d})
-		}
-	}
-	if len(cands) == 0 {
-		return ""
-	}
-	sort.Slice(cands, func(i, j int) bool {
-		if cands[i].dist != cands[j].dist {
-			return cands[i].dist < cands[j].dist
-		}
-		return cands[i].name < cands[j].name
-	})
-	if len(cands) > 4 {
-		cands = cands[:4]
-	}
-	var names []string
-	for _, c := range cands {
-		names = append(names, c.name)
-	}
-	return "\nDid you mean: " + strings.Join(names, ", ") + "?"
-}
+func setupSuggestionSuffix(input string) string { return config.AreaSuggestionSuffix(input) }
 
-func setupParamMatches(param setupParamDef, raw string) bool {
-	raw = strings.ToLower(strings.TrimSpace(raw))
-	return raw == param.Name || raw == strings.ToLower(param.Key)
-}
+func setupParamMatches(param setupParamDef, raw string) bool { return config.ParamMatches(param, raw) }
 
 func lookupSetupParam(area setupAreaDef, raw string) (setupParamDef, bool) {
-	for _, param := range area.Params {
-		if setupParamMatches(param, raw) {
-			return param, true
-		}
-	}
-	return setupParamDef{}, false
+	return config.LookupParam(area, raw)
 }
 
-func setupParamNames(area setupAreaDef) string {
-	names := make([]string, 0, len(area.Params))
-	for _, param := range area.Params {
-		names = append(names, param.Name)
+func setupParamNames(area setupAreaDef) string { return config.ParamNames(area) }
+
+func (s *session) setupState() config.SetupState {
+	models := make([]string, 0)
+	for _, m := range s.filteredModels() {
+		models = append(models, m.Ref)
 	}
-	return strings.Join(names, ", ")
+	return config.SetupState{
+		Config:         s.cfg,
+		PermissionMode: string(s.mode),
+		Theme:          s.themeName,
+		DefaultModel:   s.modelRef,
+		Themes:         s.themeNames(),
+		Models:         models,
+	}
 }
+
+var setupActionNames = []string{"show", "reload", "cancel"}
 
 // setupActive reports whether /config owns the input line (area prompt or wizard).
 func (s *session) setupActive() bool {
@@ -386,106 +175,29 @@ func (s *session) setupShowConfig() string {
 }
 
 func (s *session) setupChoicesFor(param setupParamDef) []string {
-	switch param.Key {
-	case "default-model":
-		var out []string
-		seen := map[string]bool{}
-		add := func(v string) {
-			if v != "" && !seen[v] {
-				seen[v] = true
-				out = append(out, v)
-			}
-		}
-		add("last")
-		add("default")
-		add("auto")
-		for _, m := range s.filteredModels() {
-			add(m.Ref)
-		}
-		return out
-	case "theme":
-		return s.themeNames()
-	}
-	if param.Kind == "bool" {
-		return []string{"true", "false"}
-	}
-	return append([]string(nil), param.Choices...)
+	return config.SetupChoices(param, s.setupState())
 }
 
 func (s *session) setupCurrentValue(key string) string {
-	switch key {
-	case "permission-mode":
-		if s.mode != "" {
-			return string(s.mode)
-		}
-	case "theme":
-		if s.themeName != "" {
-			return s.themeName
-		}
-	case "default-model":
-		if strings.TrimSpace(s.cfg.DefaultModel) != "" {
-			return s.cfg.DefaultModel
-		}
-		if strings.TrimSpace(s.modelRef) != "" {
-			return s.modelRef
-		}
-	case "ui.lang":
-		if strings.TrimSpace(s.cfg.UI.Lang) == "" {
-			return "auto"
-		}
-	}
-	return setupConfigValue(s.cfg, key)
+	return config.SetupCurrentValue(key, s.setupState())
 }
 
 func (s *session) openSetupArea(area setupAreaDef) string {
 	s.cancelSetup()
 	s.setupArea = area.Name
 	s.setupData = map[string]string{}
-	for _, param := range area.Params {
-		choices := s.setupChoicesFor(param)
-		step := setupStep{
-			Area:    area.Name,
-			Key:     param.Key,
-			Param:   param.Name,
-			Label:   param.Label,
-			Def:     s.setupCurrentValue(param.Key),
-			Choices: choices,
-			Kind:    param.Kind,
-		}
-		s.setupSteps = append(s.setupSteps, step)
-	}
+	s.setupSteps = config.PrepareSetupArea(area, s.setupState())
 	s.setupStep = 0
 	s.resetSetupTabs()
 	return ""
 }
 
 func (s *session) setupStepPrompt(step setupStep) string {
-	def := step.Def
-	if def == "" {
-		if step.Kind == "keylist" {
-			def = "disabled"
-		} else {
-			def = "empty"
-		}
-	}
-	if step.Kind == "keylist" {
-		return fmt.Sprintf("%s [%s]:", step.Label, def)
-	}
-	if len(step.Choices) > 0 {
-		return fmt.Sprintf("%s (%s) [%s]:", step.Label, strings.Join(step.Choices, "|"), def)
-	}
-	return fmt.Sprintf("%s [%s]:", step.Label, def)
+	return config.SetupStepPrompt(step)
 }
 
 func (s *session) setupStepEcho(step setupStep, val string) string {
-	if strings.TrimSpace(val) == "" {
-		if step.Kind == "keylist" {
-			val = "(disabled)"
-		} else {
-			val = "(empty)"
-		}
-	}
-	return s.setupStepPrompt(step) + " " + val
+	return config.SetupStepEcho(step, val)
 }
 
 // handleSetupInput processes one line while the /config area prompt or wizard is active.
@@ -586,30 +298,25 @@ func (s *session) normalizeSetupStepValue(step setupStep, val string) (string, s
 }
 
 func (s *session) normalizeSetupValue(key, raw string) (string, error) {
-	cfg := s.cfg
-	if err := s.applySetupKeyToConfig(&cfg, key, strings.TrimSpace(raw)); err != nil {
-		return "", err
-	}
-	if err := cfg.Validate(); err != nil {
-		return "", err
-	}
-	return setupConfigValue(cfg, key), nil
+	return config.NormalizeSetupValue(key, raw, s.setupState())
 }
 
 func (s *session) applySetupDirect(area setupAreaDef, param setupParamDef, raw string) string {
+	_ = area
 	normalized, err := s.normalizeSetupValue(param.Key, raw)
 	if err != nil {
 		return "error: " + err.Error()
 	}
 	svc := &config.Service{Dir: config.DefaultDir()}
+	state := s.setupState()
 	updated, err := svc.Update(func(c *config.Config) error {
-		return s.applySetupKeyToConfig(c, param.Key, normalized)
+		return config.ApplySetupKey(c, param.Key, normalized, state.Themes)
 	})
 	if err != nil {
 		return "error: " + err.Error()
 	}
 	s.applySetupUpdatedConfig(updated)
-	value := setupConfigValue(updated, param.Key)
+	value := config.SetupConfigValue(updated, param.Key)
 	out := fmt.Sprintf("applied: %s=%s", param.Key, value)
 	if param.Key == "tui-mode" || param.Key == "session-dir" {
 		out += " (next start)"
@@ -617,7 +324,6 @@ func (s *session) applySetupDirect(area setupAreaDef, param setupParamDef, raw s
 	if param.Key == "redaction.disable" && updated.Redaction.Disable {
 		out = "warning: redaction disabled; sensitive data may be sent to the LLM provider\n" + out
 	}
-	_ = area
 	return out
 }
 
@@ -627,9 +333,10 @@ func (s *session) applySetupWizard() string {
 	}
 	svc := &config.Service{Dir: config.DefaultDir()}
 	steps := append([]setupStep(nil), s.setupSteps...)
+	state := s.setupState()
 	updated, err := svc.Update(func(c *config.Config) error {
 		for _, step := range steps {
-			if err := s.applySetupKeyToConfig(c, step.Key, s.setupData[step.Key]); err != nil {
+			if err := config.ApplySetupKey(c, step.Key, s.setupData[step.Key], state.Themes); err != nil {
 				return err
 			}
 		}
@@ -642,14 +349,14 @@ func (s *session) applySetupWizard() string {
 	var lines []string
 	if len(steps) == 1 {
 		step := steps[0]
-		lines = append(lines, fmt.Sprintf("applied: %s=%s", step.Key, setupConfigValue(updated, step.Key)))
+		lines = append(lines, fmt.Sprintf("applied: %s=%s", step.Key, config.SetupConfigValue(updated, step.Key)))
 		if step.Key == "tui-mode" || step.Key == "session-dir" {
 			lines[0] += " (next start)"
 		}
 	} else {
 		lines = append(lines, "applied: "+s.setupArea)
 		for _, step := range steps {
-			lines = append(lines, fmt.Sprintf("  %s=%s", step.Key, setupConfigValue(updated, step.Key)))
+			lines = append(lines, fmt.Sprintf("  %s=%s", step.Key, config.SetupConfigValue(updated, step.Key)))
 		}
 	}
 	if updated.Redaction.Disable {
@@ -696,390 +403,23 @@ func (s *session) applySetupUpdatedConfig(updated config.Config) {
 	}
 }
 
-func parseSetupBool(key, raw string) (bool, error) {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "true", "1", "yes", "on", "enable", "enabled":
-		return true, nil
-	case "false", "0", "no", "off", "disable", "disabled":
-		return false, nil
-	default:
-		return false, fmt.Errorf("%s must be true or false", key)
-	}
-}
+func parseSetupBool(key, raw string) (bool, error) { return config.ParseBool(key, raw) }
 
-func setupParseInt(key, raw string, min int, nonNegative bool) (int, error) {
-	n, err := strconv.Atoi(strings.TrimSpace(raw))
-	if err != nil || n < min {
-		if nonNegative {
-			return 0, fmt.Errorf("%s must be a non-negative integer", key)
-		}
-		return 0, fmt.Errorf("%s must be a positive integer", key)
-	}
-	return n, nil
-}
-
-func setupParseFloat(key, raw string) (float64, error) {
-	v, err := strconv.ParseFloat(strings.TrimSpace(raw), 64)
-	if err != nil || v < 0 {
-		return 0, fmt.Errorf("%s must be a non-negative number", key)
-	}
-	return v, nil
-}
-
-// scrollLineChoices returns the allowed scroll-lines values as strings.
-func scrollLineChoices() []string {
-	choices := make([]string, 0, config.MaxScrollLines-config.MinScrollLines+1)
-	for n := config.MinScrollLines; n <= config.MaxScrollLines; n++ {
-		choices = append(choices, strconv.Itoa(n))
-	}
-	return choices
-}
+func scrollLineChoices() []string { return config.ScrollLineChoices() }
 
 func setupParseEnum(key, raw string, allowed []string) (string, error) {
-	v := strings.ToLower(strings.TrimSpace(raw))
-	for _, a := range allowed {
-		if v == strings.ToLower(a) {
-			return a, nil
-		}
-	}
-	return "", fmt.Errorf("%s must be %s", key, strings.Join(allowed, ", "))
+	return config.ParseEnum(key, raw, allowed)
 }
 
 // applySetupKeyToConfig validates and applies one canonical configuration key.
 func (s *session) applySetupKeyToConfig(c *config.Config, key, raw string) error {
-	raw = strings.TrimSpace(raw)
-	switch key {
-	case "ui.lang":
-		v, err := setupParseEnum(key, raw, []string{"auto", "ru", "en"})
-		if err != nil {
-			return err
-		}
-		c.UI.Lang = v
-	case "permission-mode":
-		m, err := perm.ParseMode(raw)
-		if err != nil {
-			return err
-		}
-		if msg := managedModeError(string(m)); msg != "" {
-			return errors.New(strings.TrimPrefix(msg, "error: "))
-		}
-		c.PermissionMode = string(m)
-	case "default-model":
-		return c.SetDefaultModel(raw)
-	case "theme":
-		if _, ok := s.lookupTheme(raw); !ok {
-			return fmt.Errorf("unknown theme %q (available: %s)", raw, strings.Join(s.themeNames(), ", "))
-		}
-		c.Theme = raw
-	case "redaction.disable":
-		b, err := parseSetupBool(key, raw)
-		if err != nil {
-			return err
-		}
-		c.Redaction.Disable = b
-	case "redaction.entities":
-		c.Redaction.Entities = splitSettingList(raw)
-	case "redaction.allowlist":
-		c.Redaction.Allowlist = splitSettingList(raw)
-	case "redaction.tags":
-		c.Redaction.Tags = parseRedactionTags(raw)
-	case "mouse":
-		b, err := parseSetupBool(key, raw)
-		if err != nil {
-			return err
-		}
-		c.Mouse = b
-	case "fullscreen-scrollbar":
-		v, err := setupParseEnum(key, raw, []string{"auto", "always", "hidden"})
-		if err != nil {
-			return err
-		}
-		c.FullscreenScrollbar = v
-	case "double-escape-action":
-		v, err := setupParseEnum(key, raw, []string{"tree", "fork", "none"})
-		if err != nil {
-			return err
-		}
-		c.DoubleEscapeAction = v
-	case "enable-skill-commands":
-		b, err := parseSetupBool(key, raw)
-		if err != nil {
-			return err
-		}
-		c.EnableSkillCommands = b
-	case "scroll-lines":
-		n, err := setupParseInt(key, raw, config.MinScrollLines, false)
-		if err != nil || n > config.MaxScrollLines {
-			return fmt.Errorf("%s must be %d..%d", key, config.MinScrollLines, config.MaxScrollLines)
-		}
-		c.ScrollLines = n
-	case "quiet-startup":
-		v, err := setupParseEnum(key, raw, []string{"false", "true", "header"})
-		if err != nil {
-			return err
-		}
-		c.QuietStartup = v
-	case "tui-mode":
-		v, err := setupParseEnum(key, raw, []string{"fullscreen", "regular"})
-		if err != nil {
-			return err
-		}
-		c.TuiMode = v
-	case "log-level":
-		v, err := setupParseEnum(key, raw, []string{"debug", "info", "warn", "error"})
-		if err != nil {
-			return err
-		}
-		c.LogLevel = v
-	case "max-tokens":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.MaxTokens = n
-	case "max-steps":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.MaxSteps = n
-	case "auto-continue-at-usage-limit":
-		b, err := parseSetupBool(key, raw)
-		if err != nil {
-			return err
-		}
-		c.AutoContinueAtUsageLimit = b
-	case "session-dir":
-		if raw == "" || strings.EqualFold(raw, "default") || raw == "-" {
-			c.SessionDir = ""
-		} else {
-			c.SessionDir = raw
-		}
-	case "compaction.enabled":
-		b, err := parseSetupBool(key, raw)
-		if err != nil {
-			return err
-		}
-		c.Compaction.Enabled = b
-	case "compaction.reserve-tokens":
-		n, err := setupParseInt(key, raw, 0, true)
-		if err != nil {
-			return err
-		}
-		c.Compaction.ReserveTokens = n
-	case "compaction.keep-recent-tokens":
-		n, err := setupParseInt(key, raw, 0, true)
-		if err != nil {
-			return err
-		}
-		c.Compaction.KeepRecentTokens = n
-	case "compaction.branch-summary":
-		b, err := parseSetupBool(key, raw)
-		if err != nil {
-			return err
-		}
-		c.Compaction.BranchSummary = b
-	case "subagent-max-depth":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.SubagentMaxDepth = n
-	case "strict-config":
-		b, err := parseSetupBool(key, raw)
-		if err != nil {
-			return err
-		}
-		c.StrictConfig = b
-	case "default-project-trust":
-		v, err := setupParseEnum(key, raw, []string{"ask", "trusted", "denied"})
-		if err != nil {
-			return err
-		}
-		c.DefaultProjectTrust = v
-	case "hide-thinking-block":
-		b, err := parseSetupBool(key, raw)
-		if err != nil {
-			return err
-		}
-		c.HideThinkingBlock = b
-	case "limits.bash-timeout-ms":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.Limits.BashTimeoutMS = n
-	case "limits.bash-max-output-bytes":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.Limits.BashMaxOutputBytes = n
-	case "limits.read-max-bytes":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.Limits.ReadMaxBytes = n
-	case "limits.search-max-lines":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.Limits.SearchMaxLines = n
-	case "limits.llm-timeout-seconds":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.Limits.LLMTimeoutSeconds = n
-	case "limits.extension-timeout-seconds":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.Limits.ExtensionTimeoutSeconds = n
-	case "limits.session-max-tokens":
-		n, err := setupParseInt(key, raw, 0, true)
-		if err != nil {
-			return err
-		}
-		c.Limits.SessionMaxTokens = n
-	case "limits.session-max-cost":
-		v, err := setupParseFloat(key, raw)
-		if err != nil {
-			return err
-		}
-		c.Limits.SessionMaxCost = v
-	case "limits.session-max-duration-seconds":
-		n, err := setupParseInt(key, raw, 0, true)
-		if err != nil {
-			return err
-		}
-		c.Limits.SessionMaxDurationSeconds = n
-	case "limits.parallel-subagents":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil {
-			return err
-		}
-		c.Limits.ParallelSubagents = n
-	case "limits.bash-memory-mb":
-		n, err := setupParseInt(key, raw, 0, true)
-		if err != nil {
-			return err
-		}
-		c.Limits.BashMemoryMB = n
-	case "limits.bash-process-max":
-		n, err := setupParseInt(key, raw, 0, true)
-		if err != nil {
-			return err
-		}
-		c.Limits.BashProcessMax = n
-	case "limits.bash-file-size-mb":
-		n, err := setupParseInt(key, raw, 0, true)
-		if err != nil {
-			return err
-		}
-		c.Limits.BashFileSizeMB = n
-	default:
-		return fmt.Errorf("unknown configuration key %q", key)
-	}
-	return nil
+	return config.ApplySetupKey(c, key, raw, s.themeNames())
 }
 
 func setupConfigValue(cfg config.Config, key string) string {
-	switch key {
-	case "ui.lang":
-		return cfg.UI.Lang
-	case "permission-mode":
-		return cfg.PermissionMode
-	case "default-model":
-		return cfg.DefaultModel
-	case "theme":
-		return cfg.Theme
-	case "redaction.disable":
-		return strconv.FormatBool(cfg.Redaction.Disable)
-	case "redaction.entities":
-		return strings.Join(cfg.Redaction.Entities, ",")
-	case "redaction.allowlist":
-		return strings.Join(cfg.Redaction.Allowlist, ",")
-	case "redaction.tags":
-		return formatRedactionTags(cfg.Redaction.Tags)
-	case "mouse":
-		return strconv.FormatBool(cfg.Mouse)
-	case "fullscreen-scrollbar":
-		return cfg.FullscreenScrollbar
-	case "double-escape-action":
-		return cfg.DoubleEscapeAction
-	case "enable-skill-commands":
-		return strconv.FormatBool(cfg.EnableSkillCommands)
-	case "scroll-lines":
-		return strconv.Itoa(cfg.ScrollLines)
-	case "quiet-startup":
-		return cfg.QuietStartup
-	case "tui-mode":
-		return cfg.TuiMode
-	case "log-level":
-		return cfg.LogLevel
-	case "max-tokens":
-		return strconv.Itoa(cfg.MaxTokens)
-	case "max-steps":
-		return strconv.Itoa(cfg.MaxSteps)
-	case "auto-continue-at-usage-limit":
-		return strconv.FormatBool(cfg.AutoContinueAtUsageLimit)
-	case "session-dir":
-		if strings.TrimSpace(cfg.SessionDir) == "" {
-			return "default"
-		}
-		return cfg.SessionDir
-	case "compaction.enabled":
-		return strconv.FormatBool(cfg.Compaction.Enabled)
-	case "compaction.reserve-tokens":
-		return strconv.Itoa(cfg.Compaction.ReserveTokens)
-	case "compaction.keep-recent-tokens":
-		return strconv.Itoa(cfg.Compaction.KeepRecentTokens)
-	case "compaction.branch-summary":
-		return strconv.FormatBool(cfg.Compaction.BranchSummary)
-	case "subagent-max-depth":
-		return strconv.Itoa(cfg.SubagentMaxDepth)
-	case "strict-config":
-		return strconv.FormatBool(cfg.StrictConfig)
-	case "default-project-trust":
-		return cfg.DefaultProjectTrust
-	case "hide-thinking-block":
-		return strconv.FormatBool(cfg.HideThinkingBlock)
-	case "limits.bash-timeout-ms":
-		return strconv.Itoa(cfg.Limits.BashTimeoutMS)
-	case "limits.bash-max-output-bytes":
-		return strconv.Itoa(cfg.Limits.BashMaxOutputBytes)
-	case "limits.read-max-bytes":
-		return strconv.Itoa(cfg.Limits.ReadMaxBytes)
-	case "limits.search-max-lines":
-		return strconv.Itoa(cfg.Limits.SearchMaxLines)
-	case "limits.llm-timeout-seconds":
-		return strconv.Itoa(cfg.Limits.LLMTimeoutSeconds)
-	case "limits.extension-timeout-seconds":
-		return strconv.Itoa(cfg.Limits.ExtensionTimeoutSeconds)
-	case "limits.session-max-tokens":
-		return strconv.Itoa(cfg.Limits.SessionMaxTokens)
-	case "limits.session-max-cost":
-		return strconv.FormatFloat(cfg.Limits.SessionMaxCost, 'f', -1, 64)
-	case "limits.session-max-duration-seconds":
-		return strconv.Itoa(cfg.Limits.SessionMaxDurationSeconds)
-	case "limits.parallel-subagents":
-		return strconv.Itoa(cfg.Limits.ParallelSubagents)
-	case "limits.bash-memory-mb":
-		return strconv.Itoa(cfg.Limits.BashMemoryMB)
-	case "limits.bash-process-max":
-		return strconv.Itoa(cfg.Limits.BashProcessMax)
-	case "limits.bash-file-size-mb":
-		return strconv.Itoa(cfg.Limits.BashFileSizeMB)
-	default:
-		return ""
-	}
+	return config.SetupConfigValue(cfg, key)
 }
 
-// completeSetupArgs provides slash-command argument completions for /config.
 func (s *session) completeSetupArgs(prior []string, prefix string) []completionItem {
 	if len(prior) == 0 {
 		return setupAreaCompletions()

@@ -87,10 +87,10 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 	} {
 		found := false
 		for _, st := range s.wizardSteps {
-			if st.key == key {
+			if st.Key == key {
 				found = true
-				if st.prompt != want {
-					t.Errorf("prompt %s = %q, want %q", key, st.prompt, want)
+				if st.Prompt != want {
+					t.Errorf("prompt %s = %q, want %q", key, st.Prompt, want)
 				}
 			}
 		}
