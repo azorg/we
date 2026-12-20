@@ -63,6 +63,18 @@ var keyActions = []string{
 	"app.tool.toggle",
 	"app.thinking.toggle",
 	"app.search",
+	"app.subagent.picker",
+	"app.subagent.next",
+	"app.subagent.prev",
+	"app.subagent.tab1",
+	"app.subagent.tab2",
+	"app.subagent.tab3",
+	"app.subagent.tab4",
+	"app.subagent.tab5",
+	"app.subagent.tab6",
+	"app.subagent.tab7",
+	"app.subagent.tab8",
+	"app.subagent.tab9",
 }
 
 var keyActionDesc = map[string]string{
@@ -112,6 +124,18 @@ var keyActionDesc = map[string]string{
 	"app.tool.toggle":               "toggle tool output expansion (ctrl+o)",
 	"app.thinking.toggle":           "toggle thinking block expansion (ctrl+t)",
 	"app.search":                    "search transcript overlay (ctrl+shift+f / alt+s)",
+	"app.subagent.picker":           "open subagent picker (alt+a)",
+	"app.subagent.next":             "next subagent tab (alt+])",
+	"app.subagent.prev":             "previous subagent tab (alt+[)",
+	"app.subagent.tab1":             "switch to main tab (alt+1)",
+	"app.subagent.tab2":             "switch to subagent tab 2 (alt+2)",
+	"app.subagent.tab3":             "switch to subagent tab 3 (alt+3)",
+	"app.subagent.tab4":             "switch to subagent tab 4 (alt+4)",
+	"app.subagent.tab5":             "switch to subagent tab 5 (alt+5)",
+	"app.subagent.tab6":             "switch to subagent tab 6 (alt+6)",
+	"app.subagent.tab7":             "switch to subagent tab 7 (alt+7)",
+	"app.subagent.tab8":             "switch to subagent tab 8 (alt+8)",
+	"app.subagent.tab9":             "switch to subagent tab 9 (alt+9)",
 }
 
 var defaultKeybindings = map[string][]string{
@@ -161,6 +185,18 @@ var defaultKeybindings = map[string][]string{
 	"app.tool.toggle":               {"ctrl+o"},
 	"app.thinking.toggle":           {"ctrl+t"},
 	"app.search":                    {"ctrl+shift+f", "alt+s"},
+	"app.subagent.picker":           {"alt+a"},
+	"app.subagent.next":             {"alt+]"},
+	"app.subagent.prev":             {"alt+["},
+	"app.subagent.tab1":             {"alt+1"},
+	"app.subagent.tab2":             {"alt+2"},
+	"app.subagent.tab3":             {"alt+3"},
+	"app.subagent.tab4":             {"alt+4"},
+	"app.subagent.tab5":             {"alt+5"},
+	"app.subagent.tab6":             {"alt+6"},
+	"app.subagent.tab7":             {"alt+7"},
+	"app.subagent.tab8":             {"alt+8"},
+	"app.subagent.tab9":             {"alt+9"},
 }
 
 // Keybindings maps action ids to key combinations.

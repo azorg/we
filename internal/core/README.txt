@@ -148,6 +148,18 @@ type Event struct {
 
 	// DurationMs is the elapsed tool execution time for tool events.
 	DurationMs int64
+
+	// AgentID identifies the subagent that produced the event: "s1", "s2", ...
+	// for top-level subagents and "s1.1" for nested runs. Empty for the main
+	// agent.
+	AgentID string
+
+	// AgentRole is the role name of the subagent that produced the event.
+	AgentRole string
+
+	// Subagent carries the subagent state snapshot for subagent_start and
+	// subagent_end events.
+	Subagent *SubagentInfo
 }
     Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -178,6 +190,12 @@ const (
 	EventThinkingDelta EventType = "thinking_delta"
 	// EventRetry is emitted when a provider request is scheduled for retry.
 	EventRetry EventType = "retry"
+	// EventSubagentStart is emitted when a subagent run starts; Subagent
+	// carries the initial state snapshot.
+	EventSubagentStart EventType = "subagent_start"
+	// EventSubagentEnd is emitted when a subagent run finishes; Subagent
+	// carries the final state snapshot.
+	EventSubagentEnd EventType = "subagent_end"
 )
     Agent-loop event types.
 
@@ -268,6 +286,23 @@ type Options struct {
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
+
+	// SubagentUsage receives usage reported by executed subagent runs so the
+	// loop folds it into the session usage and limits; may be nil. NewAgent
+	// wires it to the agent accumulator.
+	SubagentUsage func(Usage)
+
+	// SubagentEvents receives the events subagents emit through
+	// SubagentRequest.Emit (REQ-AGENT-005); nil disables subagent event
+	// emission. Calls are serialized even when parallel subagents emit
+	// concurrently.
+	SubagentEvents func(Event)
+
+	// SubagentIDPrefix is prepended to the per-call subagent counter the loop
+	// assigns to subagent tool calls: the loop numbers calls 1, 2, ... and
+	// names them <prefix><N>. Empty names top-level subagents "s1", "s2", ...;
+	// a nested run sets "<parent id>." and gets "s1.1", "s1.2", ...
+	SubagentIDPrefix string
 
 	// Pricing configures optional token/energy cost accounting for this run.
 	Pricing Pricing
@@ -393,6 +428,37 @@ type Result struct {
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
     Run executes one user prompt through the tool-using agent loop.
 
+type SubagentInfo struct {
+	// ID is the unique subagent identifier ("s1", "s1.1", ...).
+	ID string
+
+	// ParentID is the identifier of the parent subagent; empty at top level.
+	ParentID string
+
+	// Role is the subagent role name.
+	Role string
+
+	// Model is the resolved provider/model reference of the subagent.
+	Model string
+
+	// Depth is the nesting depth (1 for top-level subagents).
+	Depth int
+
+	// Status is one of running, done, error, timeout or aborted.
+	Status string
+
+	// Step is the number of completed subagent turns.
+	Step int
+
+	// MaxSteps is the subagent step budget.
+	MaxSteps int
+
+	// Usage is the subagent usage snapshot (final for subagent_end).
+	Usage Usage
+}
+    SubagentInfo is a state snapshot of one subagent run, carried by
+    subagent_start and subagent_end events (REQ-AGENT-005).
+
 type SubagentRequest struct {
 	// Role is the optional role name (agents/*.md).
 	Role string
@@ -405,6 +471,19 @@ type SubagentRequest struct {
 
 	// ParentModel is the current parent model reference.
 	ParentModel string
+
+	// ReportUsage, when non-nil, is called by the runner with the subagent's
+	// own usage (including partial usage before an error) so the parent can
+	// fold it into the session usage and limits.
+	ReportUsage func(Usage)
+
+	// ID is the subagent identifier assigned by the parent loop: "s1", "s2",
+	// ... for top-level subagents and "s1.1", "s1.2", ... for nested runs.
+	ID string
+
+	// Emit forwards one subagent event to the parent event stream; the runner
+	// tags events with ID and the role name. Nil means events are not emitted.
+	Emit func(Event)
 }
     SubagentRequest asks a frontend runner to execute a subagent task.
 

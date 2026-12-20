@@ -41,6 +41,35 @@ func (j *jsonEventWriter) event(ev core.Event) {
 	j.eventFor(ev, nil)
 }
 
+// addAgentFields attaches subagent identity fields when an event belongs to a
+// subagent run (REQ-AGENT-005).
+func addAgentFields(rec map[string]any, ev core.Event) map[string]any {
+	if ev.AgentID != "" {
+		rec["agent_id"] = ev.AgentID
+	}
+	if ev.AgentRole != "" {
+		rec["agent_role"] = ev.AgentRole
+	}
+	return rec
+}
+
+func subagentJSON(info *core.SubagentInfo) map[string]any {
+	if info == nil {
+		return map[string]any{}
+	}
+	return map[string]any{
+		"id":        info.ID,
+		"parent_id": info.ParentID,
+		"role":      info.Role,
+		"model":     info.Model,
+		"depth":     info.Depth,
+		"status":    info.Status,
+		"step":      info.Step,
+		"max_steps": info.MaxSteps,
+		"usage":     usageJSON(info.Usage),
+	}
+}
+
 // eventFor converts a core loop event into a JSONL record, adding an optional
 // JSON-RPC request correlation id.
 func (j *jsonEventWriter) eventFor(ev core.Event, requestID any) {
@@ -55,27 +84,35 @@ func (j *jsonEventWriter) eventFor(ev core.Event, requestID any) {
 				rec["input"] = ev.Input
 			}
 		}
-		j.emitFor("tool_call", rec, requestID)
+		j.emitFor("tool_call", addAgentFields(rec, ev), requestID)
 	case core.EventToolEnd:
-		j.emitFor("tool_result", map[string]any{
+		j.emitFor("tool_result", addAgentFields(map[string]any{
 			"tool": ev.Tool, "output": ev.Output, "is_error": ev.IsError, "duration_ms": ev.DurationMs,
-		}, requestID)
+		}, ev), requestID)
 	case core.EventError:
-		j.emitFor("error", map[string]any{
+		j.emitFor("error", addAgentFields(map[string]any{
 			"source": "tool", "tool": ev.Tool, "message": ev.Output, "duration_ms": ev.DurationMs,
-		}, requestID)
+		}, ev), requestID)
 	case core.EventTextDelta:
-		j.emitFor("message_update", map[string]any{
+		j.emitFor("message_update", addAgentFields(map[string]any{
 			"role": "assistant", "kind": "text", "delta": ev.Delta,
-		}, requestID)
+		}, ev), requestID)
 	case core.EventThinkingDelta:
-		j.emitFor("message_update", map[string]any{
+		j.emitFor("message_update", addAgentFields(map[string]any{
 			"role": "assistant", "kind": "thinking", "delta": ev.Delta,
-		}, requestID)
+		}, ev), requestID)
 	case core.EventRetry:
 		j.emitFor("retry", map[string]any{
 			"attempt": ev.RetryAttempt, "total": ev.RetryTotal, "delay_ms": ev.DelayMs,
 		}, requestID)
+	case core.EventSubagentStart:
+		j.emitFor("subagent_start", addAgentFields(map[string]any{
+			"subagent": subagentJSON(ev.Subagent),
+		}, ev), requestID)
+	case core.EventSubagentEnd:
+		j.emitFor("subagent_end", addAgentFields(map[string]any{
+			"subagent": subagentJSON(ev.Subagent),
+		}, ev), requestID)
 	}
 }
 

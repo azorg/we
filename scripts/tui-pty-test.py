@@ -88,8 +88,8 @@ def main():
             print("tui-pty-check: FAIL: unexpected pi-compatible label in UI")
             return 1
         os.write(master, b"/config keys list\r")
-        out += read_until(master, "app.search", 5)
-        if "app.search" not in out:
+        out += read_until(master, "app.subagent.tab9", 5)
+        if "app.subagent.tab9" not in out:
             print("tui-pty-check: FAIL: /config keys list not rendered")
             print(out[-3000:])
             return 1

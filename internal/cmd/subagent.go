@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/azorg/we/internal/agent"
@@ -186,6 +187,37 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		}
 		defer cancel()
 		runCtx = context.WithValue(runCtx, subagentDepthKey{}, depth+1)
+		// parentID links a nested subagent to the subagent that started it; the
+		// parent cycle assigns "s1.1" to a nested run of "s1".
+		parentID := ""
+		if i := strings.LastIndex(req.ID, "."); i > 0 {
+			parentID = req.ID[:i]
+		}
+		idPrefix := ""
+		if req.ID != "" {
+			idPrefix = req.ID + "."
+		}
+		info := func(status string, step int, usage core.Usage) *core.SubagentInfo {
+			return &core.SubagentInfo{
+				ID: req.ID, ParentID: parentID, Role: role.Name, Model: resolved.Ref,
+				Depth: depth + 1, Status: status, Step: step, MaxSteps: maxSteps, Usage: usage,
+			}
+		}
+		// forward relays a subagent event to the parent event stream, tagging it
+		// with this subagent identity unless the event already carries one
+		// (nested subagents tag the events of their own runs).
+		var forward func(core.Event)
+		if req.Emit != nil {
+			forward = func(ev core.Event) {
+				if ev.AgentID == "" {
+					ev.AgentID = req.ID
+				}
+				if ev.AgentRole == "" {
+					ev.AgentRole = role.Name
+				}
+				req.Emit(ev)
+			}
+		}
 		if logger != nil {
 			logger.Debug("subagent start", "role", role.Name, "model", resolved.Ref, "depth", depth+1, "max_steps", maxSteps, "max_tokens", maxTokens)
 		}
@@ -196,11 +228,21 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 				Workspace: audit.Digest(workDir), ArgsDigest: audit.NormalizeArgs([]byte(req.Prompt)),
 			})
 		}
+		if forward != nil {
+			forward(core.Event{Type: core.EventSubagentStart, Subagent: info("running", 0, core.Usage{})})
+		}
 		var nested core.SubagentRunner
 		if depth+1 < maxDepth {
 			nested = runner
 		}
+		var step atomic.Int64
 		onEvent := func(ev core.Event) {
+			if ev.Type == core.EventTurnEnd {
+				step.Add(1)
+			}
+			if forward != nil {
+				forward(ev)
+			}
 			if logger == nil {
 				return
 			}
@@ -228,9 +270,12 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			Permissions:                perms,
 			Redaction:                  red,
 			Subagents:                  nested,
+			SubagentEvents:             forward,
+			SubagentIDPrefix:           idPrefix,
 			OnEvent:                    onEvent,
 			Audit:                      auditRec,
 			AuditActor:                 role.Name,
+			Pricing:                    pricingFromModel(resolved.ModelConfig),
 			ToolLimits:                 toolLimitsFromConfig(cfg),
 			SessionMaxTokens:           cfg.Limits.SessionMaxTokens,
 			SessionMaxCost:             cfg.Limits.SessionMaxCost,
@@ -243,6 +288,25 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 			AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
 		}, req.Prompt)
+		if req.ReportUsage != nil {
+			// Report the subagent's own usage (including partial usage before
+			// an error or timeout) so the parent session accounts for it and
+			// enforces its token/cost limits.
+			req.ReportUsage(res.Usage)
+		}
+		if forward != nil {
+			status := "done"
+			switch {
+			case err == nil:
+			case errors.Is(err, context.DeadlineExceeded):
+				status = "timeout"
+			case errors.Is(err, context.Canceled):
+				status = "aborted"
+			default:
+				status = "error"
+			}
+			forward(core.Event{Type: core.EventSubagentEnd, Subagent: info(status, int(step.Load()), res.Usage)})
+		}
 		if err != nil {
 			if logger != nil {
 				logger.Debug("subagent error", "role", role.Name, "model", resolved.Ref, "depth", depth+1)

@@ -1864,3 +1864,27 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Остаток: иные форматы текстовых конвертов (кроме `<tool_calls>`/
   `<tool_invoke>`) дают явную ошибку; восстановление только когда весь
   ответ — конверт.
+
+## Сессия 2026-12-21: наблюдение за субагентами в TUI (WE-0075, план 0072)
+
+- Завершён план `0072` (ветка `fix/0037-subagent-usage`) после
+  прерывания сессии `20261220-184831`: этапы 1–2 (`0634d49`) — события
+  субагентов в `internal/core`/`internal/cmd`; этапы 3–10 реализованы в
+  `internal/tui/subagent.go` + `tui.go`/`footer.go`/`editor.go`
+  (bounded-транскрипт ≤2000 строк, бейдж `sub:` busy/input fit-or-drop,
+  полоса вкладок с глифами/сворачиванием/hit-зонами, live-пикер
+  `subagents>`, read-only вкладка с полным/компактным футером
+  наблюдения, клавиши `app.subagent.*` и мышь), подключение
+  `SubagentEvents` в `internal/cmd/tui.go` и JSONL
+  `subagent_start`/`subagent_end`/`agent_id`/`agent_role`.
+- Тесты: `internal/tui/subagent_test.go` (`TestFooterSubagentBadge*`,
+  `TestSubagentView*/TabBar*/Picker*/KeybindingDefaults`),
+  `internal/cmd/subagent_json_test.go`; tmux `UI-047`
+  (`scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`).
+- Документация: `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-AGENT-005`,
+  `REQ-TUI-030..032` PASS; `AC-TUI-04` остаётся в догонном плане 0073),
+  `SPEC-D` §7, руководства/man RU+EN, SKILL, протокол
+  `doc/ai/qa/0022.subagent-observation.md`, план `0072` ВЫПОЛНЕНО.
+- Проверки: `go test ./...`, `make trace-check`, `make tui-tmux-check`
+  (45/45, 3 pi-SKIP при `--no-compare-pi`), `make check` PASS; push не
+  выполнялся (`D-07`).

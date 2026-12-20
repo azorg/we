@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/azorg/we/internal/llm"
@@ -77,6 +79,18 @@ type Agent struct {
 	messages []llm.Message
 	usage    Usage
 
+	// subagentUsage accumulates usage reported by subagent runs during the
+	// current step; runLoop folds it into the session usage and limits.
+	subagentUsage Usage
+
+	// subagentSeq allocates unique subagent identifiers for the "agent" tool
+	// across parallel subagent batches.
+	subagentSeq atomic.Int64
+
+	// subagentEmitMu serializes SubagentEvents calls so a frontend receives
+	// events of parallel subagents one at a time.
+	subagentEmitMu sync.Mutex
+
 	mu        sync.Mutex
 	running   bool
 	steering  []queuedPrompt
@@ -137,14 +151,51 @@ func NewAgent(opts Options) (*Agent, error) {
 	for _, msg := range opts.History {
 		messages = append(messages, maskMessage(re, msg))
 	}
-	return &Agent{
+	agent := &Agent{
 		opts:     opts,
 		workDir:  workDir,
 		system:   system,
 		reg:      reg,
 		re:       re,
 		messages: messages,
-	}, nil
+	}
+	agent.opts.SubagentUsage = agent.addSubagentUsage
+	return agent, nil
+}
+
+// addSubagentUsage accumulates usage reported by a subagent run so the next
+// loop step folds it into the session usage and limits. Safe for concurrent
+// use (parallel subagent batches report from worker goroutines).
+func (a *Agent) addSubagentUsage(u Usage) {
+	a.mu.Lock()
+	a.subagentUsage = mergeUsage(a.subagentUsage, u)
+	a.mu.Unlock()
+}
+
+// takeSubagentUsage returns the accumulated subagent usage and resets the
+// accumulator so the same report is never counted twice.
+func (a *Agent) takeSubagentUsage() Usage {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	u := a.subagentUsage
+	a.subagentUsage = Usage{}
+	return u
+}
+
+// checkSessionLimits enforces the session token and cost limits against the
+// given accumulated usage.
+func (a *Agent) checkSessionLimits(usage Usage) error {
+	totalTokens := usage.TotalTokens
+	if totalTokens == 0 {
+		totalTokens = usage.InputTokens + usage.OutputTokens
+	}
+	if a.opts.SessionMaxTokens > 0 && totalTokens > a.opts.SessionMaxTokens {
+		return fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, a.opts.SessionMaxTokens)
+	}
+	if a.opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > a.opts.SessionMaxCost {
+		return fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, a.opts.SessionMaxCost, usage.Currency)
+	}
+	return nil
 }
 
 // Steer queues a user message to be delivered before the next model request
@@ -446,15 +497,8 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		usage.DurationMs += callDur.Milliseconds()
 		usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
 		emit(Event{Type: EventUsage, Usage: usage})
-		totalTokens := usage.TotalTokens
-		if totalTokens == 0 {
-			totalTokens = usage.InputTokens + usage.OutputTokens
-		}
-		if a.opts.SessionMaxTokens > 0 && totalTokens > a.opts.SessionMaxTokens {
-			return a.result("", usage), fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, a.opts.SessionMaxTokens)
-		}
-		if a.opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > a.opts.SessionMaxCost {
-			return a.result("", usage), fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, a.opts.SessionMaxCost, usage.Currency)
+		if err := a.checkSessionLimits(usage); err != nil {
+			return a.result("", usage), err
 		}
 		if finalizing {
 			text := a.re.Unmask(resp.Text())
@@ -572,6 +616,12 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "tool_calls": len(toolUses)})
 		results := a.executeToolBatch(ctx, toolUses, emit)
+		// Usage reported by executed subagent runs is part of the session:
+		// fold it into the running total and enforce the session limits.
+		usage = mergeUsage(usage, a.takeSubagentUsage())
+		if err := a.checkSessionLimits(usage); err != nil {
+			return a.result("", usage), err
+		}
 		a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
 		decision, err := a.finishTurn(ctx, assistantMessage, results, usage)
 		if err != nil {
@@ -734,6 +784,34 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 	return results
 }
 
+// subagentCall allocates the identifier and the event sink of one "agent" tool
+// call. Identifiers are unique across parallel calls: the loop numbers subagent
+// calls 1, 2, ... and names them <prefix><N>, where the prefix is
+// Options.SubagentIDPrefix or "s" when empty (top-level "s1", "s2", ...; a
+// nested run passes "<parent id>." and gets "s1.1", "s1.2", ...). The sink tags
+// each subagent event with that identifier unless the event already carries
+// one, then forwards it to Options.SubagentEvents (nil when subagent events are
+// disabled).
+func (a *Agent) subagentCall() (string, func(Event)) {
+	prefix := a.opts.SubagentIDPrefix
+	if prefix == "" {
+		prefix = "s"
+	}
+	id := prefix + strconv.FormatInt(a.subagentSeq.Add(1), 10)
+	events := a.opts.SubagentEvents
+	if events == nil {
+		return id, nil
+	}
+	return id, func(ev Event) {
+		if ev.AgentID == "" {
+			ev.AgentID = id
+		}
+		a.subagentEmitMu.Lock()
+		events(ev)
+		a.subagentEmitMu.Unlock()
+	}
+}
+
 func (a *Agent) executeToolWithHooks(ctx context.Context, call llm.ContentBlock) llm.ContentBlock {
 	if a.opts.Hooks.BeforeToolCall != nil {
 		if err := a.opts.Hooks.BeforeToolCall(ctx, call); err != nil {
@@ -745,7 +823,7 @@ func (a *Agent) executeToolWithHooks(ctx context.Context, call llm.ContentBlock)
 			}
 		}
 	}
-	result := executeTool(ctx, a.opts, a.reg, call)
+	result := executeTool(ctx, a.opts, a.reg, call, a.subagentCall)
 	if a.opts.Hooks.AfterToolCall != nil {
 		a.opts.Hooks.AfterToolCall(ctx, call, result)
 	}

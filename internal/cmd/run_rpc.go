@@ -202,6 +202,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			SystemPrompt:               s.systemPrompt,
 			AppendSystemPrompt:         s.appendSystem,
 			Subagents:                  s.subagents,
+			SubagentEvents:             onEvent,
 			NoContextFiles:             s.noContext,
 			Pricing:                    s.pricing,
 			Thinking:                   s.thinking,

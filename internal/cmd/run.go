@@ -461,19 +461,25 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	extDispatch(sigCtx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
 	res, err := core.Run(sigCtx, core.Options{
-		WorkDir:                    workDir,
-		Model:                      resolved.Model,
-		MaxTokens:                  maxTokens,
-		MaxSteps:                   maxSteps,
-		Mode:                       permMode,
-		Registry:                   registry,
-		Client:                     client,
-		History:                    history,
-		Permissions:                permSvc,
-		Redaction:                  redaction,
-		SystemPrompt:               systemText,
-		AppendSystemPrompt:         appendText,
-		Subagents:                  subagents,
+		WorkDir:            workDir,
+		Model:              resolved.Model,
+		MaxTokens:          maxTokens,
+		MaxSteps:           maxSteps,
+		Mode:               permMode,
+		Registry:           registry,
+		Client:             client,
+		History:            history,
+		Permissions:        permSvc,
+		Redaction:          redaction,
+		SystemPrompt:       systemText,
+		AppendSystemPrompt: appendText,
+		Subagents:          subagents,
+		SubagentEvents: func() func(core.Event) {
+			if jsonOut != nil {
+				return onEvent
+			}
+			return nil
+		}(),
 		NoContextFiles:             noContext,
 		Pricing:                    pricingFromModel(resolved.ModelConfig),
 		Thinking:                   thinking,

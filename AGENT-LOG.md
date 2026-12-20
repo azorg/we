@@ -3448,3 +3448,88 @@
   задан статически в конфигурации провайдера; динамическая генерация —
   возможный отдельный пункт (SPEC-D §6), в этой сессии код не менялся.
 - Код/SPEC/документы репозитория не изменялись; локальные конфиги вне git.
+
+## Сессия 2026-12-20: наблюдаемость субагентов — учёт расхода (BUG 0037) и одно событие tool_end (BUG 0038)
+
+- По сообщению Автора (анализ: что TUI знает о субагентах; сравнение с
+  opencode v2.6.6) разобрано текущее состояние: в `internal/tui` нет
+  упоминаний субагентов; в TUI видна одна строка `[tool] agent (running)
+  <JSON>` и итог `[tool] agent (ok) <dur>` + 8 строк ответа; события
+  субагента уходят только в debug-лог (`internal/cmd/subagent.go`), usage
+  субагента терялся (в `Result.Usage` родителя не входил), лимиты
+  `session-max-*` делегированием обходились; в opencode v2.6.6 —
+  фоновые child-сессии, футер `N sub`, пикер субагентов (`down`),
+  переход к child-сессиям (`right`/`left`) и родителю (`up`), `interrupt`.
+- Автор подтвердил направления (IDEA `I-21`): только наблюдение (без ввода
+  в субагента), live-наблюдение + сводка в сессии (child-сессии — позже
+  через ADR), клавиши `alt+←/→`/`alt+1..9`/`Esc` + пикер + мышь (полоса
+  вкладок/бейдж в футере), расход субагентов считать в лимитах сессии.
+- BUG 0038 (`doc/ai/bugs/0038.duplicate-agent-tool-result-event.md`, P2,
+  ИСПРАВЛЕН): `executeTool` (`internal/core/loop.go`) эмитил собственный
+  `tool_end` без `DurationMs` в ветке `agent`, а `executeToolBatch` — ещё
+  один; в `--mode json`/rpc `tool_result` для субагента писался дважды.
+  Регресс `TestRun_SubagentToolSingleToolEnd` (до фикса `1 start / 2 end`,
+  после `1/1`, `DurationMs>0`).
+- BUG 0037 (`doc/ai/bugs/0037.subagent-usage-not-accounted.md`, P1,
+  ИСПРАВЛЕН): расход субагента (токены/байты/длительность/стоимость) не
+  входил в `Result.Usage`, `Agent.Usage()` и лимиты сессии. Введены
+  аддитивные `SubagentRequest.ReportUsage` и `Options.SubagentUsage`,
+  аккумулятор в `Agent` (`addSubagentUsage`/`takeSubagentUsage`), свёртка
+  `mergeUsage` и `checkSessionLimits` после `executeToolBatch`,
+  `req.ReportUsage(res.Usage)` в `makeSubagentRunner` (включая частичный
+  usage при ошибке/таймауте). Спецификация: `REQ-AGENT-004`, `AC-AGENT-02`,
+  `TRACE-MAP`/`TRACE.tsv` (`make trace`, 185 строк).
+- Регрессы: `internal/core` — `TestRun_SubagentUsageFoldedIntoSession`,
+  `TestRun_SubagentUsageEnforcesSessionLimits`,
+  `TestRun_SubagentToolSingleToolEnd`; `internal/cmd` —
+  `TestSubagentRunnerReportsUsage`. Артефакты: `build/bugs/0037/*`,
+  `build/bugs/0038/*`.
+- Работа велась в отдельном worktree (`fix/0037-subagent-usage`) от
+  `develop` @ `6292e02`: в общем дереве параллельно шли чужие
+  незакоммиченные изменения. `make check` PASS (включая tmux 38/38,
+  `blanklines-check` 392 файла, `idea-check`).
+- Побочное наблюдение: `scripts/tui-pty-test.py` чувствителен к длине
+  имени ветки — длинная ветка (`fix/0037-0038-…`, 44 символа) переносила
+  футер в 80x24 и сдвигала `/help` так, что «Commands:» не попадал в
+  поток; с короткой веткой PASS. Кандидат на отдельный дефект/заметку.
+
+## Сессия 2026-12-21: наблюдение за субагентами в TUI (WE-0075, план 0072)
+
+- Завершена после прерывания сессии `20261220-184831`: этапы 1–2 были
+  закоммичены ранее (`0634d49` — `internal/core`/`internal/cmd` события
+  `SubagentStart/End`, `AgentID/AgentRole/SubagentInfo`,
+  `SubagentRequest.ID/Emit`, `Options.SubagentEvents`), доделаны этапы
+  3–10.
+- `internal/tui/subagent.go` + `tui.go`/`footer.go`/`editor.go`:
+  состояние субагентов (bounded-транскрипт ≤2000 строк, live
+  thinking/tools/text/статус, usage/cost, rate), бейдж `sub:` в футере
+  main (busy `running/total`, input `total`, fit-or-drop, цвета, сброс
+  хода/по завершении хода), полоса вкладок `1 main | N <id> <роль> <глиф>`
+  (глифы `● ✓ ✗ ○`, `+N`/`…`, hit-зоны), пикер `subagents>` (live,
+  сохранение выбора по id, `no subagents`, `Enter` → наблюдение, `Esc` →
+  закрытие), read-only вкладка (редактор скрыт, ввод игнорируется,
+  прокрутка/`Ctrl+O`, `Esc` → main), полный/компактный футер наблюдения,
+  клавиши `app.subagent.*` (`alt+a`, `alt+]`/`alt+[`, `alt+1..9`) и мышь
+  (бейдж/вкладки).
+- `internal/cmd/tui.go` подключает `SubagentEvents` к TUI-потоку;
+  `run.go`/`run_rpc.go`/`run_json.go` — JSONL
+  `subagent_start`/`subagent_end` и `agent_id`/`agent_role`.
+- Тесты: `internal/tui/subagent_test.go`
+  (`TestFooterSubagentBadgeBusyInputAndFit`,
+  `TestSubagentResetOnNewTurn`,
+  `TestSubagentTabBarAndObservationFooter`,
+  `TestSubagentTranscriptViewReadOnlyAndMouse`,
+  `TestSubagentPickerLiveAndEmpty`, `TestSubagentKeybindingDefaults`),
+  `internal/cmd/subagent_json_test.go`
+  (`TestJSONSubagentEventsAndIdentity`); tmux `UI-047` (mock LLM с
+  2 субагентами: бейдж → пикер → read-only вкладка → `Esc` → main →
+  очистка; `UI-041`/`UI-046` уже заняты).
+- Документация: `SPEC-D` §7 (JSONL), `TRACE-MAP.tsv`/`TRACE.tsv`
+  (`REQ-AGENT-005`, `REQ-TUI-030..032` → PASS), руководства RU/EN, man
+  RU/EN, `.agents/skills/we-tui-testing/SKILL.md`, протокол
+  `doc/ai/qa/0022.subagent-observation.md`, `0001.tui-pi-parity.md`,
+  план 0072/README, ADR-0026/README, `STATE.md`.
+- Проверки: `go test ./...` PASS, `make trace`/`make trace-check` PASS,
+  `make tui-tmux-check` 45/45 PASS (`--no-compare-pi`: 42 PASS + 3
+  pi-SKIP), `AI_RND=/home/user/work/ai-rnd make check` PASS. Push не
+  выполнялся (`D-07`).

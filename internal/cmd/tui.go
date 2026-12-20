@@ -394,6 +394,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			}
 		}
 		extDispatch(ctx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
+		subagentEvent := func(ev core.Event) {
+			if onEvent != nil {
+				onEvent(ev)
+			}
+		}
 		agent, agentErr := core.NewAgent(core.Options{
 			WorkDir:                    workDir,
 			Model:                      resolved.Model,
@@ -409,6 +414,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			SystemPrompt:               systemText,
 			AppendSystemPrompt:         appendText,
 			Subagents:                  newSubagents(mode),
+			SubagentEvents:             subagentEvent,
 			NoContextFiles:             noContext,
 			Pricing:                    pricingFromModel(resolved.ModelConfig),
 			Thinking:                   clampThinking(curCfg, resolved, resolved.Thinking),

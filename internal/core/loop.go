@@ -151,8 +151,10 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	}), nil
 }
 
-// executeTool checks permissions and runs one tool_use block.
-func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock) (result llm.ContentBlock) {
+// executeTool checks permissions and runs one tool_use block. nextSubagent,
+// when non-nil, allocates the identifier and event sink of an "agent" tool
+// call (the parent loop owns the identifier counter).
+func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, nextSubagent func() (string, func(Event))) (result llm.ContentBlock) {
 	result = llm.ContentBlock{
 		Type:      "tool_result",
 		ToolUseID: call.ID,
@@ -192,18 +194,15 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 			result.IsError = true
 			return result
 		}
-		textOut, serr := opts.Subagents(ctx, SubagentRequest{
-			Role: in.Role, Model: in.Model, Prompt: in.Prompt, ParentModel: opts.Model,
-		})
+		textOut, serr := opts.Subagents(ctx, newSubagentRequest(opts, in.Role, in.Model, in.Prompt, nextSubagent))
 		if serr != nil {
 			result.Content = truncateToolOutput("subagent error: " + serr.Error())
 			result.IsError = true
 			return result
 		}
 		result.Content = truncateToolOutput(textOut)
-		if opts.OnEvent != nil {
-			opts.OnEvent(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content})
-		}
+		// The batch loop emits the single tool_end event with the measured
+		// duration; emitting another one here duplicated tool_result records.
 		return result
 	}
 	toolOut, err := reg.ExecuteWithPolicy(tools.WithLimits(ctx, opts.ToolLimits), opts.WorkDir, call.Name, call.Input, out.policy)
@@ -215,6 +214,20 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 	result.Content = truncateToolOutput(toolOut.Output)
 	result.IsError = toolOut.IsError
 	return result
+}
+
+// newSubagentRequest builds the runner request for one "agent" tool call,
+// assigning the subagent identifier and the event sink that forwards subagent
+// events to Options.SubagentEvents.
+func newSubagentRequest(opts Options, role, model, prompt string, nextSubagent func() (string, func(Event))) SubagentRequest {
+	req := SubagentRequest{
+		Role: role, Model: model, Prompt: prompt, ParentModel: opts.Model,
+		ReportUsage: opts.SubagentUsage,
+	}
+	if nextSubagent != nil {
+		req.ID, req.Emit = nextSubagent()
+	}
+	return req
 }
 
 type authOutcome struct {

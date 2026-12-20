@@ -2594,6 +2594,109 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-044", ui044)
     record("UI-045", ui045)
     record("UI-046", ui046)
+
+    # UI-047 subagent observation: badge, picker, read-only tab, Esc back
+    def ui047():
+        mock = MockSubagentLLM()
+        session = "wesub47"
+        sub_agent = os.path.join(work, "agent_sub47")
+        sessions_dir = os.path.join(work, "sessions_sub47")
+        os.makedirs(os.path.join(sub_agent, "agents"), exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(sub_agent, "agents", "helper.md"), "w") as f:
+            f.write("---\nname: helper\ndescription: helper role\n---\nBe brief.\n")
+        with open(os.path.join(sub_agent, "agents", "reviewer.md"), "w") as f:
+            f.write("---\nname: reviewer\ndescription: reviewer role\n---\nReview.\n")
+        with open(os.path.join(sub_agent, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 5\n")
+        with open(os.path.join(sub_agent, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(sub_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="delegate work")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("sub:1/2" in l for l in ls)
+                and any("1 main | 2 s1 helper ✓ | 3 s2 reviewer ●" in l for l in ls),
+                10,
+                "subagent badge and tab bar while second subagent runs",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-047 main subagent layout wider than 80")
+            tmux.send(session, key="M-a")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
+                and any("s1 helper" in l for l in ls)
+                and any("s2 reviewer" in l for l in ls)
+                and any("select subagent (type number or 0 cancel):" in l for l in ls),
+                5,
+                "subagent picker with live items",
+            )
+            picker_text = "\n".join(lines)
+            for want in ("step:", "RXtok:", "TXtok:"):
+                check(want in picker_text, f"picker missing {want}: {picker_text}")
+            tmux.send(session, key="Down")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("sub:s2  role:reviewer" in l for l in ls)
+                and any("status:running" in l for l in ls)
+                and any("read-only  Esc:back  Alt+[/] tab" in l for l in ls),
+                5,
+                "read-only subagent tab footer",
+            )
+            check(rule_rows(lines, 80) == [], f"UI-047 observation view still shows editor rules: {rule_rows(lines, 80)}")
+            tmux.send(session, text="READONLY-INPUT")
+            time.sleep(0.4)
+            lines = tmux.capture(session)
+            screen = "\n".join(lines)
+            check("READONLY-INPUT" not in screen, "observation view accepted typed input")
+            check(any("sub:s2  role:reviewer" in l for l in lines)
+                  and any("read-only  Esc:back  Alt+[/] tab" in l for l in lines),
+                  "observation footer missing while typing")
+            tmux.send(session, key="Escape")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.startswith("dir:") for l in ls)
+                and rule_rows(ls, 80) == [19, 21]
+                and any("1 main | 2 s1 helper ✓ | 3 s2 reviewer ●" in l for l in ls),
+                5,
+                "Esc returns to main tab with editor restored",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-047 main layout wider than 80")
+            mock.release.set()
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("ALL-DONE" in l for l in ls)
+                and not any("sub:1/2" in l for l in ls)
+                and not any("1 main |" in l for l in ls),
+                10,
+                "main answer and cleared subagent badge/tabs",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-047 final layout wider than 80")
+            save_artifact("UI-047", session)
+            return "badge sub:1/2 -> picker -> read-only s2 tab (input blocked) -> Esc main -> tabs cleared"
+        finally:
+            mock.release.set()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+    record("UI-047", ui047)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -3062,6 +3165,90 @@ class MockTextualToolCallLLM:
     @property
     def port(self):
         return self.port_value
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockSubagentLLM:
+    """Anthropic JSON mock: main delegates to two sequential subagents.
+
+    The first subagent finishes immediately, the second blocks until the test
+    releases it so the TUI observation UI can be exercised live.
+    """
+
+    def __init__(self):
+        self.requests = []
+        self.lock = threading.Lock()
+        self.main_count = 0
+        self.sub_count = 0
+        self.release = threading.Event()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                try:
+                    data = json.loads(body)
+                except Exception:
+                    data = {}
+                tool_names = [t.get("name") for t in data.get("tools", []) if isinstance(t, dict)]
+                is_main = "agent" in tool_names
+                with outer.lock:
+                    outer.requests.append(body)
+                    if is_main:
+                        outer.main_count += 1
+                        main_n = outer.main_count
+                        sub_n = 0
+                    else:
+                        outer.sub_count += 1
+                        sub_n = outer.sub_count
+                        main_n = 0
+                if is_main and main_n == 1:
+                    content = [
+                        {
+                            "type": "tool_use", "id": "call_s1", "name": "agent",
+                            "input": {"prompt": "first task", "role": "helper"},
+                        },
+                        {
+                            "type": "tool_use", "id": "call_s2", "name": "agent",
+                            "input": {"prompt": "second task", "role": "reviewer"},
+                        },
+                    ]
+                    stop = "tool_use"
+                elif is_main:
+                    content = [{"type": "text", "text": "ALL-DONE"}]
+                    stop = "end_turn"
+                elif sub_n == 1:
+                    content = [{"type": "text", "text": "SUB1-DONE"}]
+                    stop = "end_turn"
+                else:
+                    outer.release.wait(timeout=15)
+                    content = [{"type": "text", "text": "SUB2-DONE"}]
+                    stop = "end_turn"
+                payload = json.dumps({
+                    "id": f"msg_sub_{main_n}_{sub_n}", "type": "message", "role": "assistant",
+                    "model": "m1", "content": content, "stop_reason": stop,
+                    "usage": {"input_tokens": 12, "output_tokens": 5},
+                })
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
 
     def close(self):
         self.server.shutdown()

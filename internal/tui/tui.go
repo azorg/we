@@ -111,8 +111,28 @@ type session struct {
 	queue                 QueueController
 	picker                string
 	pickerItems           []string
+	pickerRefs            []string
 	pickerTree            []int
+	pickerSubagentIDs     []string
 	pickerIdx             int
+	pickerSessionQuery    string
+	pickerSessionCurrent  bool
+	pickerSessionNamed    bool
+	pickerSessionSort     string
+	pickerSessionPaths    bool
+	pickerMode            string
+	pickerConfirmID       string
+	pickerRenameID        string
+	pickerRenameInput     []rune
+	pickerNotice          string
+	subagents             map[string]*subagentState
+	subagentOrder         []string
+	observing             string
+	subBadgeRow           int
+	subBadgeCol           int
+	subBadgeWidth         int
+	subBadgeFooterLine    int
+	tabHits               []tabHitZone
 	wizard                bool
 	wizardStep            int
 	wizardData            map[string]string
@@ -917,6 +937,7 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		s.startExec(ctx, line)
 		return
 	}
+	s.resetSubagents()
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
 	if err != nil {
 		s.beginUserGroup(line)
@@ -1178,6 +1199,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 		s.say("error: " + err.Error())
 		return
 	}
+	s.resetSubagents()
 	s.busy = true
 	s.busyStart = time.Now()
 	s.busySent = len([]byte(expanded))
@@ -1234,6 +1256,10 @@ func (s *session) clearRetryStatus() {
 }
 
 func (s *session) handleStreamEvent(ev core.Event) {
+	if ev.Type == core.EventSubagentStart || ev.Type == core.EventSubagentEnd || ev.AgentID != "" {
+		s.handleSubagentEvent(ev)
+		return
+	}
 	switch ev.Type {
 	case core.EventRetry:
 		s.retryAttempt = ev.RetryAttempt
@@ -1351,6 +1377,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	} else {
 		s.applyExecResult(ctx, out.res)
 	}
+	s.resetSubagents()
 	s.scroll = 0
 }
 
@@ -2011,6 +2038,10 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
+	s.tabHits = nil
+	if s.picker == "subagents" {
+		s.refreshSubagentPicker("")
+	}
 	if cols < minTerminalCols {
 		cols = minTerminalCols
 	}
@@ -2096,35 +2127,50 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cur = len(inputRunes)
 	}
 
+	obsState := s.observationSubagent()
+	observing := obsState != nil
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
+	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
 
+	// Subagent tab bar (dock row above the editor; SPEC-T §2.1.9 а).
+	tabLine := ""
+	var tabZones []tabHitZone
+	if len(s.subagentOrder) > 0 || s.observing != "" {
+		tabLine, tabZones = s.buildSubagentTabBar(cols)
+	}
+	tabHeight := 0
+	if tabLine != "" {
+		tabHeight = 1
+	}
+
 	// Footer: 80x24+ keeps the two-line pi-style footer; smaller terminals
 	// adaptively reduce extra info down to a shortened dir + model name.
 	var footerLines []string
-	if fullLayout {
+	if observing {
+		footerLines = s.observationFooterLines(cols, rows)
+	} else if fullLayout {
 		footerLines = s.fullFooterLines(cols)
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
 	}
-	if uiSnap.footer != "" {
+	if uiSnap.footer != "" && !observing {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {
 		footerLines = append(footerLines, " "+uiSnap.status)
 	}
-	if s.busy && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
+	if s.busy && !observing && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
 		line := strings.TrimSpace(uiSnap.workingIndicator + " " + uiSnap.workingMessage)
 		footerLines = append(footerLines, " "+line)
 	}
 	footerHeight := len(footerLines)
 
 	compLines := s.completionDisplayLines(compItems, cols)
-	maxComp := rows - (2 + 1 + footerHeight)
+	maxComp := rows - (2 + 1 + footerHeight + tabHeight + len(compLines))
 	if maxComp < 0 {
 		maxComp = 0
 	}
@@ -2133,43 +2179,58 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	// Editor visual lines (soft-wrap, correct visual cursor position).
-	editorLines, cursorRow, cursorCol := wrapEditorInput(inputRunes, cur, cols)
-	baseFixed := 2 + len(compLines) + footerHeight + 1 // rules + completion + footer + transcript min
-	maxEditor := rows - baseFixed
-	if maxEditor < 1 {
-		maxEditor = 1
-	}
-	editorHeight := len(editorLines)
-	if editorHeight > maxEditor {
-		editorHeight = maxEditor
-	}
-	if editorHeight < 1 {
-		editorHeight = 1
-	}
-	if cursorRow >= editorHeight {
-		// windowed vertical scroll inside editor
-	}
+	editorHidden := observing && s.picker == "" && !menuOverlay && s.cfgMenu == nil && s.modelMenu == nil &&
+		!s.trustPrompt && !s.wizard && !s.energyWizard && !s.searchOpen && uiSnap.dialog == nil
 	editorWinStart := 0
-	if cursorRow >= editorHeight {
-		editorWinStart = cursorRow - editorHeight + 1
-	}
-	if editorWinStart+editorHeight > len(editorLines) {
-		editorWinStart = len(editorLines) - editorHeight
-	}
-	if editorWinStart < 0 {
-		editorWinStart = 0
+	editorHeight := 0
+	cursorRow, cursorCol := 0, 0
+	var editorLines []string
+	if !editorHidden {
+		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, cols)
+		baseFixed := 2 + len(compLines) + footerHeight + tabHeight + 1 // rules + completion + footer + transcript min
+		maxEditor := rows - baseFixed
+		if maxEditor < 1 {
+			maxEditor = 1
+		}
+		editorHeight = len(editorLines)
+		if editorHeight > maxEditor {
+			editorHeight = maxEditor
+		}
+		if editorHeight < 1 {
+			editorHeight = 1
+		}
+		if cursorRow >= editorHeight {
+			editorWinStart = cursorRow - editorHeight + 1
+		}
+		if editorWinStart+editorHeight > len(editorLines) {
+			editorWinStart = len(editorLines) - editorHeight
+		}
+		if editorWinStart < 0 {
+			editorWinStart = 0
+		}
 	}
 	pendingLines := s.pendingZoneLines()
+	if observing {
+		pendingLines = nil
+	}
 	pendingHeight := len(pendingLines)
+	widgetHeight := 0
 	widgetAboveHeight := 0
-	if uiSnap.widgetAbove != "" {
-		widgetAboveHeight = len(strings.Split(uiSnap.widgetAbove, "\n"))
+	showWidgets := !editorHidden
+	if showWidgets {
+		if uiSnap.widgetAbove != "" {
+			widgetAboveHeight = len(strings.Split(uiSnap.widgetAbove, "\n"))
+			widgetHeight += widgetAboveHeight
+		}
+		if uiSnap.widgetBelow != "" {
+			widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
+		}
 	}
-	widgetHeight := widgetAboveHeight
-	if uiSnap.widgetBelow != "" {
-		widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
+	editorBlock := 0
+	if !editorHidden {
+		editorBlock = 2 + editorHeight
 	}
-	visible := rows - (2 + editorHeight + len(compLines) + footerHeight + widgetHeight + pendingHeight)
+	visible := rows - (editorBlock + len(compLines) + footerHeight + widgetHeight + pendingHeight + tabHeight)
 	if visible < 1 {
 		visible = 1
 	}
@@ -2201,6 +2262,32 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		if uiSnap.header != "" {
 			appendLines(uiSnap.header, "")
+		}
+		if observing && obsState != nil {
+			for _, l := range obsState.lines {
+				appendLines(l, "")
+			}
+			for _, e := range obsState.toolEntries {
+				for _, l := range s.renderToolEntry(e) {
+					appendLines(l, "intermediate")
+				}
+			}
+			if strings.TrimSpace(obsState.streamThinking) != "" && !s.hideThinking {
+				tlines := strings.Split(strings.TrimSpace(obsState.streamThinking), "\n")
+				if !s.thinkingExpanded && len(tlines) > 4 {
+					hidden := len(tlines) - 4
+					tlines = append(tlines[:4], fmt.Sprintf("... %d more lines (Ctrl+T to expand)", hidden))
+				}
+				label := "thinking:"
+				if uiSnap.hiddenThinkingText != "" {
+					label = uiSnap.hiddenThinkingText
+				}
+				appendLines(label+" "+strings.Join(tlines, "\n"), "intermediate")
+			}
+			if obsState.streamText != "" {
+				appendLines(obsState.streamText, "assistant")
+			}
+			return all, groups
 		}
 		group := ""
 		for i, l := range s.transcript {
@@ -2381,6 +2468,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 						line = Paint(line, s.theme.Warning, true)
 					case strings.HasPrefix(trimmed, "Alt+Up"):
 						line = Paint(line, s.theme.Muted, true)
+					case strings.HasPrefix(trimmed, "[subagent]"):
+						line = Paint(line, s.theme.Muted, true)
 					}
 				}
 			}
@@ -2415,53 +2504,65 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	for _, pl := range pendingLines {
 		outRows = append(outRows, pl)
 	}
-	if uiSnap.widgetAbove != "" {
+	if showWidgets && uiSnap.widgetAbove != "" {
 		for _, wl := range strings.Split(uiSnap.widgetAbove, "\n") {
 			outRows = append(outRows, wl)
 		}
 	}
-	modeLabel, modeColor := s.inputModeIndicator()
-	ruleColor := s.ruleCode()
-	topRule := strings.Repeat("─", cols)
-	if modeLabel != "" {
-		prefix := "─ " + modeLabel + " "
-		if markdown.VisibleWidth(prefix) >= cols {
-			topRule = markdown.Truncate(prefix, cols)
-		} else {
-			topRule = prefix + strings.Repeat("─", cols-markdown.VisibleWidth(prefix))
+	if tabLine != "" {
+		outRows = append(outRows, tabLine)
+		row := len(outRows)
+		hits := make([]tabHitZone, 0, len(tabZones))
+		for _, z := range tabZones {
+			z.Row = row
+			hits = append(hits, z)
 		}
-		if modeColor != "" {
-			ruleColor = modeColor
-		}
+		s.tabHits = hits
 	}
-	editorColor := s.theme.Text
-	if modeColor != "" && !menuOverlay {
-		editorColor = modeColor
-	}
-	outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
-	for i := 0; i < editorHeight; i++ {
-		idx := editorWinStart + i
-		text := ""
-		if idx < len(editorLines) {
-			text = editorLines[idx]
-		}
-		if markdown.VisibleWidth(text) > cols {
-			text = markdown.Truncate(text, cols)
-		}
-		if text != "" {
-			switch {
-			case menuOverlay:
-				text = s.styleTrustMenuLine(text, editorColor)
-			case s.trustPrompt:
-				text = s.styleTrustPromptLine(text, editorColor)
-			default:
-				text = Paint(text, editorColor, s.colors)
+	if !editorHidden {
+		modeLabel, modeColor := s.inputModeIndicator()
+		ruleColor := s.ruleCode()
+		topRule := strings.Repeat("─", cols)
+		if modeLabel != "" {
+			prefix := "─ " + modeLabel + " "
+			if markdown.VisibleWidth(prefix) >= cols {
+				topRule = markdown.Truncate(prefix, cols)
+			} else {
+				topRule = prefix + strings.Repeat("─", cols-markdown.VisibleWidth(prefix))
+			}
+			if modeColor != "" {
+				ruleColor = modeColor
 			}
 		}
-		outRows = append(outRows, text)
+		editorColor := s.theme.Text
+		if modeColor != "" && !menuOverlay {
+			editorColor = modeColor
+		}
+		outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
+		for i := 0; i < editorHeight; i++ {
+			idx := editorWinStart + i
+			text := ""
+			if idx < len(editorLines) {
+				text = editorLines[idx]
+			}
+			if markdown.VisibleWidth(text) > cols {
+				text = markdown.Truncate(text, cols)
+			}
+			if text != "" {
+				switch {
+				case menuOverlay:
+					text = s.styleTrustMenuLine(text, editorColor)
+				case s.trustPrompt:
+					text = s.styleTrustPromptLine(text, editorColor)
+				default:
+					text = Paint(text, editorColor, s.colors)
+				}
+			}
+			outRows = append(outRows, text)
+		}
+		outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
 	}
-	outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
-	if uiSnap.widgetBelow != "" {
+	if showWidgets && uiSnap.widgetBelow != "" {
 		for _, wl := range strings.Split(uiSnap.widgetBelow, "\n") {
 			outRows = append(outRows, wl)
 		}
@@ -2482,11 +2583,18 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		outRows = append(outRows, cl)
 	}
+	footerStartRow := len(outRows) + 1
+	if uiSnap.footer != "" && !observing {
+		s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
+	}
 	for _, fl := range footerLines {
 		if s.colors && !strings.Contains(fl, "\x1b[") {
 			fl = Paint(fl, s.footerCode(), true)
 		}
 		outRows = append(outRows, fl)
+	}
+	if s.subBadgeWidth > 0 {
+		s.subBadgeRow = footerStartRow + s.subBadgeFooterLine
 	}
 	if len(outRows) > rows {
 		outRows = outRows[:rows]
@@ -2521,10 +2629,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.lastFrame = append([]string(nil), outRows...)
 	s.lastFrameCols = cols
 	s.lastFrameRows = rows
-	// The editor sits below the visible transcript, the pending queue zone
-	// and extension widgetAbove lines, plus the top rule.
-	editorTop := visible + pendingHeight + widgetAboveHeight + 2
+	// The editor sits below the visible transcript, the pending queue zone,
+	// extension widgetAbove lines, the subagent tab bar and the top rule.
+	editorTop := visible + pendingHeight + widgetAboveHeight + tabHeight + 2
 	cursorRowAbs := editorTop + (cursorRow - editorWinStart)
+	if editorHidden {
+		cursorRowAbs = rows
+	}
 	if cursorRowAbs < 1 {
 		cursorRowAbs = 1
 	}
@@ -2532,17 +2643,26 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cursorRowAbs = rows
 	}
 	cursorColAbs := 1 + cursorCol
+	if editorHidden {
+		cursorColAbs = 1
+	}
 	if cursorColAbs < 1 {
 		cursorColAbs = 1
 	}
 	if cursorColAbs > cols {
 		cursorColAbs = cols
 	}
-	s.editorRow = cursorRowAbs
-	s.editorCol = cursorColAbs
-	s.editorTop = editorTop
+	if editorHidden {
+		s.editorRow = 0
+		s.editorCol = 0
+		s.editorTop = 0
+	} else {
+		s.editorRow = cursorRowAbs
+		s.editorCol = cursorColAbs
+		s.editorTop = editorTop
+	}
 	cursorShow := "\x1b[?25h"
-	if s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") {
+	if editorHidden || s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") {
 		cursorShow = "\x1b[?25l"
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)
