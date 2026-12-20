@@ -155,4 +155,117 @@ func TestSetupFlowApplyNormalizeAndThemes(t *testing.T) {
 	}
 }
 
+func TestWizardStateProviderChangeResetsOldModelPrefill(t *testing.T) {
+	cfg := Default()
+	cfg.Providers = map[string]Provider{
+		"opencode-go": {
+			API:     "anthropic-messages",
+			BaseURL: "https://opencode.ai/inference/go/anthropic",
+			Models: map[string]Model{
+				"deepseek-v4.1-flash": {Name: "Flash", ContextWindow: 1000000, MaxTokens: 32768, InputCost: 0.3, OutputCost: 1.2, Currency: "USD"},
+			},
+		},
+	}
+	cfg.DefaultModel = "opencode-go/deepseek-v4.1-flash"
+	defaults := WizardDefaults(cfg, "opencode-go/deepseek-v4.1-flash")
+
+	// Typing the same prefilled provider keeps editable current model fields.
+	edit := NewWizardState(defaults)
+	if _, _, err := edit.Submit("opencode-go"); err != nil {
+		t.Fatal(err)
+	}
+	if step, ok := edit.Current(); !ok || step.Key != "api" || step.Default != "anthropic-messages" {
+		t.Fatalf("same-provider api step = %+v ok=%v", step, ok)
+	}
+	foundModel := false
+	for _, st := range edit.Steps {
+		if st.Key == "model" {
+			foundModel = true
+			if st.Default != "deepseek-v4.1-flash" {
+				t.Fatalf("same-provider model default = %q", st.Default)
+			}
+		}
+	}
+	if !foundModel {
+		t.Fatal("model step missing")
+	}
+
+	// Entering a new provider clears every old provider/model prefill.
+	fresh := NewWizardState(defaults)
+	if _, _, err := fresh.Submit("bigpc-q4"); err != nil {
+		t.Fatal(err)
+	}
+	if step, ok := fresh.Current(); !ok || step.Key != "api" || step.Default != DefaultWizardAPI {
+		t.Fatalf("new-provider api step = %+v ok=%v", step, ok)
+	}
+	want := map[string]string{
+		"api":                DefaultWizardAPI,
+		"base-url":           DefaultWizardBaseURL,
+		"model":              "",
+		"name":               "",
+		"context-window":     "",
+		"max-tokens":         "",
+		"pricing":            DefaultWizardPricing,
+		"input-cost":         "",
+		"output-cost":        "",
+		"cache-read-cost":    "",
+		"cache-write-cost":   "",
+		"currency":           DefaultWizardCurrency,
+		"power-watts":        "",
+		"energy-price-kwh":   "",
+		"energy-j-per-token": "",
+		"save":               DefaultWizardSave,
+	}
+	for _, st := range fresh.Steps[fresh.Step:] {
+		if exp, ok := want[st.Key]; ok && st.Default != exp {
+			t.Errorf("new-provider step %s default = %q, want %q", st.Key, st.Default, exp)
+		}
+		if strings.Contains(st.Default, "deepseek") || strings.Contains(st.Default, "opencode") {
+			t.Errorf("new-provider step %s still suggests old model/provider: %q", st.Key, st.Default)
+		}
+	}
+	// Accept fresh defaults for api/base-url, then empty Enter on model must
+	// fail instead of accepting the old model id.
+	for _, key := range []string{"api", "base-url"} {
+		if step, ok := fresh.Current(); !ok || step.Key != key {
+			t.Fatalf("expected %s step, got %+v ok=%v", key, step, ok)
+		}
+		if _, _, err := fresh.Submit(""); err != nil {
+			t.Fatalf("Accept default %s: %v", key, err)
+		}
+	}
+	if step, ok := fresh.Current(); !ok || step.Key != "model" || step.Default != "" {
+		t.Fatalf("expected empty model step, got %+v ok=%v", step, ok)
+	}
+	if _, _, err := fresh.Submit(""); err == nil || !strings.Contains(err.Error(), "value is required") {
+		t.Fatalf("empty model after provider change err = %v, want required", err)
+	}
+	if _, _, err := fresh.Submit("qwen4-35b-a3b"); err != nil {
+		t.Fatalf("new model id rejected: %v", err)
+	}
+	if _, _, err := fresh.Submit(""); err != nil {
+		t.Fatalf("empty name rejected: %v", err)
+	}
+	if _, _, err := fresh.Submit(""); err != nil {
+		t.Fatalf("empty context-window rejected: %v", err)
+	}
+	if _, _, err := fresh.Submit(""); err != nil {
+		t.Fatalf("empty max-tokens rejected: %v", err)
+	}
+	if _, _, err := fresh.Submit(""); err != nil {
+		t.Fatalf("empty api-key rejected: %v", err)
+	}
+	if _, _, err := fresh.Submit("3"); err != nil {
+		t.Fatalf("pricing skip rejected: %v", err)
+	}
+	if _, _, err := fresh.Submit("n"); err != nil {
+		t.Fatalf("save n rejected: %v", err)
+	}
+	opts := fresh.Options()
+	if opts.Provider != "bigpc-q4" || opts.Model != "qwen4-35b-a3b" || opts.API != DefaultWizardAPI ||
+		opts.BaseURL != DefaultWizardBaseURL || opts.Name != "" || opts.InputCost != 0 || opts.SetDefault {
+		t.Fatalf("new-provider options = %+v", opts)
+	}
+}
+
 // EOF: "flow_test.go"

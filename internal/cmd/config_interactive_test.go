@@ -330,4 +330,58 @@ func TestConfigSetupInteractiveJSONRoundTrip(t *testing.T) {
 	}
 }
 
+func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	svc := &config.Service{Dir: dir}
+	if _, err := svc.Wizard(config.WizardOptions{
+		Provider: "opencode-go", API: "anthropic-messages", BaseURL: "https://opencode.ai/inference/go/anthropic",
+		Model: "deepseek-v4.1-flash", Name: "Flash", ContextWindow: 1000000, MaxTokens: 32768,
+		InputCost: 0.30, OutputCost: 1.20, CacheReadCost: 0.006, Currency: "USD", SetDefault: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	input := strings.Join([]string{
+		"bigpc-q4", "openai-completions", "http://127.0.0.1:1/v1", "qwen4-35b-a3b",
+		"Qwen4 Bigpc", "131072", "32768", "", "3", "n",
+	}, "\n") + "\n"
+	code, out, errOut := runMainWithIO(t, input, "config", "wizard", "--interactive")
+	if code != 0 {
+		t.Fatalf("interactive new provider: code=%d out=%q err=%q", code, out, errOut)
+	}
+	prompts := out
+	if idx := strings.Index(prompts, "wizard saved:"); idx >= 0 {
+		prompts = prompts[:idx]
+	}
+	for _, stale := range []string{"deepseek-v4.1-flash", "opencode.ai", "anthropic-messages"} {
+		if strings.Contains(prompts, stale) {
+			t.Fatalf("new provider wizard prompts still suggested old provider/model %q:\n%s", stale, prompts)
+		}
+	}
+	for _, want := range []string{
+		"Provider name [opencode-go]:bigpc-q4",
+		"API (anthropic|openai|google|ollama) [ollama]:openai-completions",
+		"Base URL [http://localhost:11434]:http://127.0.0.1:1/v1",
+		"Model id (e.g. llama3.1):qwen4-35b-a3b",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("interactive output missing %q:\n%s", want, out)
+		}
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["bigpc-q4"].Models["qwen4-35b-a3b"]
+	if m.Name != "Qwen4 Bigpc" || m.ContextWindow != 131072 || m.MaxTokens != 32768 {
+		t.Fatalf("new provider model = %+v", m)
+	}
+	if _, leaked := cfg.Providers["bigpc-q4"].Models["deepseek-v4.1-flash"]; leaked {
+		t.Fatalf("old model leaked into new provider: %+v", cfg.Providers["bigpc-q4"].Models)
+	}
+	if cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
+		t.Fatalf("default-model changed to %q", cfg.DefaultModel)
+	}
+}
+
 // EOF: "config_interactive_test.go"

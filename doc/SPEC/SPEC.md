@@ -736,9 +736,18 @@ pi/opencode/codewhale.
   размеры токенов с суффиксами `K`/`M` без учёта регистра (например
   `130K`, `1M`, `1.5M`), подсказки MUST отражать эту возможность; пустой
   ввод в мастере не задаёт поле, некорректные/отрицательные значения
-  отклоняются с понятной ошибкой. Проверка:
-  `TestTUIWizardUpdatesExistingModelOnEnterAndEdit`, `TestParseTokenCount`,
-  `TestConfigModelAcceptsTokenSizeSuffixes`, `AC-CFG-03/06`.
+  отклоняются с понятной ошибкой. При смене провайдера в мастере на другое
+  имя поля предыдущего провайдера/модели (`api`, `base-url`, `model`,
+  `name`, лимиты, цены/энергия, `save`) MUST сбрасываться к базовым
+  значениям нового мастера, чтобы новая модель не предзаполнялась старой
+  моделью/URL/ценами чужого провайдера (TUI `/wizard` и
+  `we config wizard`). Проверка:
+  `TestTUIWizardUpdatesExistingModelOnEnterAndEdit`,
+  `TestTUIWizardNewProviderResetsOldModelDefaults`,
+  `TestWizardStateProviderChangeResetsOldModelPrefill`,
+  `TestConfigWizardInteractiveNewProviderClearsOldPrefill`,
+  `TestParseTokenCount`, `TestConfigModelAcceptsTokenSizeSuffixes`,
+  `AC-CFG-03/06/08`.
 - `REQ-CFG-017 (MUST)` **Интерактивный CLI управления
   конфигурацией на общем движке с TUI.** CLI `we config wizard` MUST при
   stdin-TTY и отсутствии value-флагов, а также при `--interactive`,

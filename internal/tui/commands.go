@@ -760,6 +760,7 @@ func (s *session) handleWizardInput(line string) string {
 	}
 	echo, done, err := state.Submit(line)
 	s.wizardSteps, s.wizardStep, s.wizardData = state.Steps, state.Step, state.Data
+	s.wizardDefaults = state.Defaults
 	if errors.Is(err, config.ErrFlowCancelled) {
 		s.wizard = false
 		return "wizard cancelled"

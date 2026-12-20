@@ -66,11 +66,8 @@ func LocalEnergySteps() []WizardStep {
 	}
 }
 
-// WizardDefaults builds the default wizard answers for the supplied
-// configuration and current model reference so Enter keeps existing values
-// and edits update only changed fields.
-func WizardDefaults(cfg Config, modelRef string) map[string]string {
-	d := map[string]string{
+func defaultWizardDefaults() map[string]string {
+	return map[string]string{
 		"provider":           DefaultWizardProvider,
 		"api":                DefaultWizardAPI,
 		"base-url":           DefaultWizardBaseURL,
@@ -90,6 +87,13 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string {
 		"energy-j-per-token": "",
 		"save":               DefaultWizardSave,
 	}
+}
+
+// WizardDefaults builds the default wizard answers for the supplied
+// configuration and current model reference so Enter keeps existing values
+// and edits update only changed fields.
+func WizardDefaults(cfg Config, modelRef string) map[string]string {
+	d := defaultWizardDefaults()
 	r, err := cfg.Resolve(modelRef)
 	if err != nil {
 		r, err = cfg.Resolve("")
@@ -375,8 +379,12 @@ func (st *WizardState) Submit(line string) (echo string, done bool, err error) {
 	if st.Data == nil {
 		st.Data = map[string]string{}
 	}
+	providerChanged := step.Key == "provider" && strings.TrimSpace(val) != strings.TrimSpace(step.Default)
 	st.Data[step.Key] = val
 	st.Step++
+	if providerChanged {
+		st.resetAfterProviderChange()
+	}
 	if step.Key == "pricing" {
 		switch val {
 		case "1":
@@ -386,6 +394,36 @@ func (st *WizardState) Submit(line string) (echo string, done bool, err error) {
 		}
 	}
 	return WizardEcho(step.Prompt, step.Key, val), st.Step >= len(st.Steps), nil
+}
+
+// resetAfterProviderChange clears the previous model/provider prefill when
+// the user enters a different provider name so a new provider cannot inherit
+// another provider's model id, URL, credentials or pricing.
+func (st *WizardState) resetAfterProviderChange() {
+	fresh := defaultWizardDefaults()
+	if st.Defaults == nil {
+		st.Defaults = map[string]string{}
+	}
+	for key, value := range fresh {
+		if key == "provider" {
+			continue
+		}
+		st.Defaults[key] = value
+	}
+	if provider := strings.TrimSpace(st.Data["provider"]); provider != "" {
+		st.Defaults["provider"] = provider
+	}
+	for key := range st.Data {
+		if key != "provider" {
+			delete(st.Data, key)
+		}
+	}
+	for i := st.Step; i < len(st.Steps); i++ {
+		key := st.Steps[i].Key
+		def := st.Defaults[key]
+		st.Steps[i].Default = def
+		st.Steps[i].Prompt = WizardPrompt(key, def)
+	}
 }
 
 func (st *WizardState) insertSteps(at int, extra []WizardStep) {

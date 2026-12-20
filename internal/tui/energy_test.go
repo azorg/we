@@ -267,3 +267,74 @@ func TestFooterEnergyJPerTokenCostVisibility(t *testing.T) {
 		t.Fatalf("footer cost without price = %q ok=%v", cost, ok)
 	}
 }
+
+func TestTUIWizardNewProviderResetsOldModelDefaults(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc := &config.Service{Dir: agentDir}
+	if _, err := svc.Wizard(config.WizardOptions{
+		Provider: "opencode-go", API: "anthropic-messages", BaseURL: "https://opencode.ai/inference/go/anthropic",
+		Model: "deepseek-v4.1-flash", Name: "DeepSeek V4.1 Flash",
+		ContextWindow: 1000000, MaxTokens: 32768,
+		InputCost: 0.30, OutputCost: 1.20, CacheReadCost: 0.006, Currency: "USD",
+		SetDefault: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "opencode-go/deepseek-v4.1-flash", opts: Options{WorkDir: ws}}
+	s.startWizard()
+	s.handleWizardInput("bigpc-q4")
+	if !s.wizard {
+		t.Fatal("wizard ended after provider answer")
+	}
+	for _, st := range s.wizardSteps[s.wizardStep:] {
+		if strings.Contains(st.Default, "deepseek") || strings.Contains(st.Default, "opencode") || strings.Contains(st.Default, "anthropic-messages") {
+			t.Errorf("new provider step %s still prefilled from old model/provider: %q", st.Key, st.Default)
+		}
+	}
+	wantDefaults := map[string]string{
+		"api": config.DefaultWizardAPI, "base-url": config.DefaultWizardBaseURL,
+		"model": "", "name": "", "pricing": config.DefaultWizardPricing, "save": config.DefaultWizardSave,
+	}
+	for _, st := range s.wizardSteps[s.wizardStep:] {
+		if want, ok := wantDefaults[st.Key]; ok && st.Default != want {
+			t.Errorf("step %s default = %q, want %q", st.Key, st.Default, want)
+		}
+	}
+	answers := []string{
+		"openai-completions", "http://127.0.0.1:1/v1", "qwen4-35b-a3b", "Qwen4 Bigpc",
+		"131072", "32768", "", "2", "350", "0.15", "USD", "", "n",
+	}
+	for i, ans := range answers {
+		if !s.wizard {
+			t.Fatalf("wizard ended before answer %d", i)
+		}
+		s.handleWizardInput(ans)
+	}
+	if s.wizard {
+		t.Fatal("wizard did not finish after new provider answers")
+	}
+	cfg, err = config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, ok := cfg.Providers["bigpc-q4"].Models["qwen4-35b-a3b"]
+	if !ok {
+		t.Fatalf("new provider/model missing: %+v", cfg.Providers)
+	}
+	if m.Name != "Qwen4 Bigpc" || m.ContextWindow != 131072 || m.MaxTokens != 32768 ||
+		m.PowerWatts != 350 || m.EnergyPriceKWh != 0.15 || m.Currency != "USD" {
+		t.Fatalf("new local model = %+v", m)
+	}
+	if _, leaked := cfg.Providers["bigpc-q4"].Models["deepseek-v4.1-flash"]; leaked {
+		t.Fatalf("old model leaked into new provider: %+v", cfg.Providers["bigpc-q4"].Models)
+	}
+	if cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
+		t.Fatalf("default-model changed to %q", cfg.DefaultModel)
+	}
+}
