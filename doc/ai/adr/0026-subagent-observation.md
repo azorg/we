@@ -172,3 +172,20 @@ read-only — ввод не уходит), tmux `UI-047` (mock LLM с 2 суба
 `keybindings.yaml`.
 5.4. Расширение `REQ-TUI-029` (бейдж) может затронуть golden-тесты
 футера — обновляются вместе с `TUI-CHECKS.tsv` (`UI-047`).
+
+## 6. Дополнение 2026-12-21: параллельные субагенты в TUI
+
+Пункт таблицы альтернатив о «выключенных» параллельных субагентах в TUI
+(`Approver != nil`) снят: `executeToolBatch` теперь выполняет
+последовательный preflight каждого вызова `agent` (декодирование,
+`BeforeToolCall`, `tool_start`, авторизация/подтверждение, выдача `id`),
+и только затем запускает разрешённые субагенты параллельно с учётом
+`limits.parallel-subagents`. Подтверждения и события старта остаются
+сериализованными, идентификаторы выдаются в порядке вызовов (`s1`, `s2`,
+…; вложенные `s1.1`), а TUI хранит вкладки/пикер в естественном порядке
+`id` независимо от порядка доставки параллельных событий. Память
+наблюдения ограничена: транскрипт ≤ 2000 строк, live-поток ≤ 256 KiB на
+субагента. Проверки: `TestRun_ParallelSubagentsWithApprover`,
+`TestSubagentOrderStableAcrossParallelArrival`,
+`TestSubagentParallelInterleavedEvents`, `TestSubagentStreamingBuffersStayBounded`,
+tmux `UI-047` (`sub:2/2` → `sub:1/2`, две активные вкладки `●`).

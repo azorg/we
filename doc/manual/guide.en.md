@@ -622,7 +622,10 @@ tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
 available); the observation footer shows `sub:`, role, model, status, step,
 time and counters/rate/cost. Transcripts are kept in memory only (up to
 2000 lines per subagent) and cleared when the turn ends; the session keeps
-the final text and usage. In `--mode json`/`rpc`, subagent events carry
+the final text and usage. Multiple subagents can run in parallel
+(`limits.parallel-subagents`): approvals for `agent` calls are requested
+sequentially before launch, and the tabs/badge then show the concurrently
+running subagents. In `--mode json`/`rpc`, subagent events carry
 `subagent_start`/`subagent_end`, `agent_id` and `agent_role`.
 
 ## TUI
