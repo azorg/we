@@ -1,1 +1,1 @@
-DONE assistant 2026-12-20T12:30:57Z bug 0014 trust prompt inline fix committed (6f0e7b2; make check PASS, tmux 29/29)
+DONE assistant 2026-12-20T12:38:52Z filed bug 0015 step limit (100) stops completed task (b3488da; RCA + session artifacts build/bugs/0015; make check PASS)
