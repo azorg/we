@@ -716,7 +716,69 @@ func (s *session) startWizard() string {
 	s.menu = false
 	s.editBuffer = nil
 	s.cursor = 0
+	s.wizardTabMatches = nil
+	s.wizardTabIdx = 0
+	s.wizardTabLast = ""
 	return ""
+}
+
+// wizardChoices returns Tab-completion candidates for a wizard step.
+func wizardChoices(key string) []string {
+	switch key {
+	case "api":
+		return []string{"anthropic-messages", "openai-completions", "google-generative-ai", "ollama"}
+	case "pricing":
+		return []string{"1", "2", "3"}
+	case "save":
+		return []string{"Y", "last", "default", "auto", "n"}
+	case "currency":
+		return []string{"USD"}
+	default:
+		return nil
+	}
+}
+
+func (s *session) currentInputChoices() []string {
+	if s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps) {
+		return wizardChoices(s.wizardSteps[s.wizardStep].key)
+	}
+	return nil
+}
+
+// completeWizardInput applies prefix Tab completion for the current wizard
+// step; repeated Tab cycles through multiple matching choices.
+func (s *session) completeWizardInput() bool {
+	choices := s.currentInputChoices()
+	if len(choices) == 0 {
+		return false
+	}
+	cur := strings.TrimSpace(string(s.editBuffer))
+	if cur == "" {
+		return false
+	}
+	var matches []string
+	if cur == s.wizardTabLast && len(s.wizardTabMatches) > 0 {
+		matches = s.wizardTabMatches
+		s.wizardTabIdx = (s.wizardTabIdx + 1) % len(matches)
+	} else {
+		for _, c := range choices {
+			if strings.HasPrefix(strings.ToLower(c), strings.ToLower(cur)) {
+				matches = append(matches, c)
+			}
+		}
+		if len(matches) == 0 {
+			s.wizardTabMatches = nil
+			s.wizardTabLast = ""
+			return false
+		}
+		s.wizardTabMatches = matches
+		s.wizardTabIdx = 0
+	}
+	next := matches[s.wizardTabIdx]
+	s.editBuffer = []rune(next)
+	s.cursor = len(s.editBuffer)
+	s.wizardTabLast = next
+	return true
 }
 
 // wizardEcho formats the answered wizard line shown in the transcript; the
@@ -781,6 +843,9 @@ func (s *session) handleWizardInput(line string) string {
 		}
 	}
 	s.wizardData[step.key] = val
+	s.wizardTabMatches = nil
+	s.wizardTabIdx = 0
+	s.wizardTabLast = ""
 	echo := ""
 	if s.rawMode {
 		echo = wizardEcho(step.prompt, step.key, val)

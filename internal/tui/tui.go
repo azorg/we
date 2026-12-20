@@ -113,6 +113,9 @@ type session struct {
 	wizardStep            int
 	wizardData            map[string]string
 	wizardSteps           []wizardStep
+	wizardTabMatches      []string
+	wizardTabIdx          int
+	wizardTabLast         string
 	energyWizard          bool
 	energyMode            string
 	energyModelRef        string
@@ -421,7 +424,11 @@ func (s *session) inputModeIndicator() (string, string) {
 			total = 1
 			step = 1
 		}
-		return fmt.Sprintf("Setup wizard %d/%d · %s · Enter=ok, Esc=cancel", step, total, key), s.theme.Prompt
+		label := fmt.Sprintf("Setup wizard %d/%d · %s · Enter=ok, Esc=cancel", step, total, key)
+		if len(wizardChoices(key)) > 0 {
+			label += ", Tab=complete"
+		}
+		return label, s.theme.Prompt
 	case s.energyWizard:
 		key := "question"
 		total := len(s.energySteps)

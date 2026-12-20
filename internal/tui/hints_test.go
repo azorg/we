@@ -266,6 +266,44 @@ func TestWizardInlinePromptEchoAndEsc(t *testing.T) {
 	}
 }
 
+func TestWizardTabCompletion(t *testing.T) {
+	theme, _ := LookupTheme("dark")
+	s := &session{rawMode: true, colors: false, theme: theme, cfg: config.Default(), opts: Options{WorkDir: t.TempDir()}}
+	s.startWizard()
+	s.submit(context.Background(), "local")
+	if !s.wizard || s.wizardStep != 1 {
+		t.Fatalf("wizard did not advance to API step: step=%d", s.wizardStep)
+	}
+	if label, _ := s.inputModeIndicator(); !strings.Contains(label, "Tab=complete") {
+		t.Errorf("API wizard step missing Tab=complete hint: %q", label)
+	}
+	s.editBuffer = []rune("anthropic")
+	s.cursor = len(s.editBuffer)
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "anthropic-messages" {
+		t.Fatalf("Tab completion = %q, want anthropic-messages", got)
+	}
+	if s.cursor != len([]rune("anthropic-messages")) {
+		t.Errorf("cursor after Tab = %d", s.cursor)
+	}
+	// Multiple matches cycle on repeated Tab.
+	s.editBuffer = []rune("o")
+	s.cursor = 1
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "openai-completions" {
+		t.Fatalf("first cycle = %q, want openai-completions", got)
+	}
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if got := string(s.editBuffer); got != "ollama" {
+		t.Fatalf("second cycle = %q, want ollama", got)
+	}
+	// Provider step has no choices and does not advertise Tab completion.
+	s.wizardStep = 0
+	if label, _ := s.inputModeIndicator(); strings.Contains(label, "Tab=complete") {
+		t.Errorf("provider step must not advertise Tab=complete: %q", label)
+	}
+}
+
 func TestHelpCommandsHighlightedWithThemeColor(t *testing.T) {
 	theme, _ := LookupTheme("dark")
 	s := &session{colors: true, theme: theme, opts: Options{WorkDir: t.TempDir()}}

@@ -858,9 +858,17 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         lines = tmux.wait_until("we", lambda ls: any("Provider name [local]: opencode-go" in l for l in ls), 2, "inline wizard input")
         for l in lines:
             check(visible_len(l) <= 80, f"UI-025 wizard row wider than 80: {l!r}")
+        tmux.send("we", key="Enter")
+        lines = tmux.wait_until("we", lambda ls: any("Provider name [local]: opencode-go" in l for l in ls[:20]), 2, "answered value echoed above")
+        lines = tmux.wait_until("we", lambda ls: any("API (anthropic|openai|google|ollama) [ollama]:" in l for l in ls[18:22]), 2, "inline API prompt")
+        rule = next((l for l in lines[18:22] if "Setup wizard 2/8 · api · Enter=ok, Esc=cancel, Tab=complete" in l), "")
+        check(rule != "", f"API Tab hint missing from top rule:\n" + "\n".join(lines[17:22]))
+        tmux.send("we", text="anthropic")
+        tmux.send("we", key="Tab")
+        tmux.wait_until("we", lambda ls: any("API (anthropic|openai|google|ollama) [ollama]: anthropic-messages" in l for l in ls[18:22]), 2, "Tab completion anthropic")
         tmux.send("we", key="Escape")
         tmux.wait_text("we", "wizard cancelled")
-        tmux.wait_gone("we", "Setup wizard 1/8 · provider")
+        tmux.wait_gone("we", "Setup wizard")
         save_artifact("UI-025", "we")
 
         # Unconfigured agent dir: warn + hints only, no auto-start, footer model.

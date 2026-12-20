@@ -609,10 +609,12 @@ picker/approval/поиска/`/settings` линейка редактора со�
 команды в `/help` и подсказках подсвечиваются отдельным цветом темы;
 plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestInputMode*`,
 `TestSetupHint*`, `TestHelpCommandsHighlighted*`,
-`TestTUIOnboardingAsksLLMFirstThenTrust`, `TestWizardInlinePromptEchoAndEsc`.
+`TestTUIOnboardingAsksLLMFirstThenTrust`, `TestWizardInlinePromptEchoAndEsc`,
+`TestWizardTabCompletion`.
 Вопросы мастера `/wizard` и `/energy` показываются префиксом в строке
 ввода перед `: `, введённый ответ — строкой выше; `Enter=ok`,
-`Esc=cancel`.
+`Esc=cancel`; на шагах с вариантами (`api`, `pricing`, `save`, `currency`)
+работает автодополнение по `Tab` с подсказкой `Tab=complete`.
 
 ## 8. Открытые вопросы TUI
 

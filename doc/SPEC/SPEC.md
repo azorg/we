@@ -462,10 +462,14 @@ pi/opencode/codewhale.
   вопрос MUST показываться в строке ввода перед `: ` (префиксом), а
   введённый ответ — строкой выше в транскрипте (секрет маскируется);
   `Enter=ok`, `Esc=cancel` отменяет мастер; вопрос не дублируется вверху
-  транскрипта. Проверка: unit/PTY/tmux (`UI-025`), golden,
-  `TestTrustPrompt*`/`TestSetupHint*`/`TestHelpCommandsHighlighted*`,
-  `TestTUIOnboardingAsksLLMFirstThenTrust`,
-  `TestWizardInlinePromptEchoAndEsc`, `AC-TUI-01/02`.
+  транскрипта; для шагов с фиксированными вариантами (`api`, `pricing`,
+  `save`, `currency`) MUST работать автодополнение по `Tab` (повторный
+  `Tab` циклически перебирает совпадения), подсказка `Tab=complete`
+  показывается в строке режима. Проверка: unit/PTY/tmux (`UI-025`),
+  golden, `TestTrustPrompt*`/`TestSetupHint*`/
+  `TestHelpCommandsHighlighted*`, `TestTUIOnboardingAsksLLMFirstThenTrust`,
+  `TestWizardInlinePromptEchoAndEsc`, `TestWizardTabCompletion`,
+  `AC-TUI-01/02`.
 
 ### 4.3. Совместимость и паритет с аналогами
 

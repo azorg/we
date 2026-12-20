@@ -818,6 +818,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.exited = true
 		return
 	}
+	if key == "tab" && s.wizard {
+		if s.completeWizardInput() {
+			return
+		}
+	}
 	if key == "escape" && (s.wizard || s.energyWizard) {
 		s.editBuffer = nil
 		s.cursor = 0
