@@ -336,7 +336,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.send("we", text="/t")
         lines = tmux.wait_until(
             "we",
-            lambda ls: any("thinking" in l for l in ls) and any("tree" in l for l in ls) and any("(1/" in l for l in ls),
+            lambda ls: any(l.strip() == "/t" for l in ls)
+            and any(l.strip().startswith("→ thinking") for l in ls)
+            and any("tree" in l for l in ls),
             2,
             "/t suggestions",
         )
@@ -399,12 +401,24 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
         clear_editor()
         tmux.send("we", text="/he")
-        tmux.wait_until("we", lambda ls: any("help" in l for l in ls), 2, "/he suggestion")
+        tmux.wait_until(
+            "we",
+            lambda ls: any(l.strip() == "/he" for l in ls)
+            and any(l.strip().startswith("→ help") for l in ls),
+            2,
+            "/he suggestion",
+        )
         tmux.send("we", key="Enter")
         tmux.wait_text("we", "Commands:")
         clear_editor()
         tmux.send("we", text="/t")
-        tmux.wait_until("we", lambda ls: any("(1/" in l for l in ls), 2, "/t suggestions")
+        tmux.wait_until(
+            "we",
+            lambda ls: any(l.strip() == "/t" for l in ls)
+            and any(l.strip().startswith("→ thinking") for l in ls),
+            2,
+            "/t suggestions",
+        )
         tmux.send("we", key="Escape")
         lines = tmux.wait_until(
             "we",
@@ -1945,7 +1959,12 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(name, text="A" * 100)
             tmux.wait_until(
                 name,
-                lambda ls: tmux.cursor(name)[1] == 20 and tmux.cursor(name)[0] > 0,
+                lambda ls: len(ls) > 20
+                and tmux.cursor(name)[1] == 20
+                and tmux.cursor(name)[0] > 0
+                and ls[19].strip().startswith("A")
+                and ls[20].strip().startswith("A")
+                and ls[19].strip().count("A") + ls[20].strip().count("A") == 100,
                 4,
                 f"{name} soft-wrap cursor on second editor row",
             )
@@ -2631,10 +2650,19 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,
+                lambda ls: any("sub:2/2" in l for l in ls)
+                and any("1 main | 2 s1 helper ● | 3 s2 reviewer ●" in l for l in ls),
+                10,
+                "two parallel subagents running in badge and tab bar",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-047 parallel subagent layout wider than 80")
+            mock.release_first.set()
+            lines = tmux.wait_until(
+                session,
                 lambda ls: any("sub:1/2" in l for l in ls)
                 and any("1 main | 2 s1 helper ✓ | 3 s2 reviewer ●" in l for l in ls),
                 10,
-                "subagent badge and tab bar while second subagent runs",
+                "subagent badge and tab bar after first parallel subagent finishes",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-047 main subagent layout wider than 80")
             tmux.send(session, key="M-a")
@@ -2679,7 +2707,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "Esc returns to main tab with editor restored",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-047 main layout wider than 80")
-            mock.release.set()
+            mock.release_second.set()
             lines = tmux.wait_until(
                 session,
                 lambda ls: any("ALL-DONE" in l for l in ls)
@@ -2690,9 +2718,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-047 final layout wider than 80")
             save_artifact("UI-047", session)
-            return "badge sub:1/2 -> picker -> read-only s2 tab (input blocked) -> Esc main -> tabs cleared"
+            return "parallel badge sub:2/2 -> sub:1/2 -> picker -> read-only s2 tab (input blocked) -> Esc main -> tabs cleared"
         finally:
-            mock.release.set()
+            mock.release_first.set()
+            mock.release_second.set()
             if tmux.has_session(session):
                 tmux.kill_session(session)
             mock.close()
@@ -3172,10 +3201,10 @@ class MockTextualToolCallLLM:
 
 
 class MockSubagentLLM:
-    """Anthropic JSON mock: main delegates to two sequential subagents.
+    """Anthropic JSON mock: main delegates to two parallel subagents.
 
-    The first subagent finishes immediately, the second blocks until the test
-    releases it so the TUI observation UI can be exercised live.
+    Both subagents block until the test releases them so the TUI observation
+    UI can exercise live parallel monitoring.
     """
 
     def __init__(self):
@@ -3183,7 +3212,8 @@ class MockSubagentLLM:
         self.lock = threading.Lock()
         self.main_count = 0
         self.sub_count = 0
-        self.release = threading.Event()
+        self.release_first = threading.Event()
+        self.release_second = threading.Event()
         outer = self
 
         class Handler(http.server.BaseHTTPRequestHandler):
@@ -3224,11 +3254,12 @@ class MockSubagentLLM:
                 elif is_main:
                     content = [{"type": "text", "text": "ALL-DONE"}]
                     stop = "end_turn"
-                elif sub_n == 1:
+                elif "second task" not in body:
+                    outer.release_first.wait(timeout=15)
                     content = [{"type": "text", "text": "SUB1-DONE"}]
                     stop = "end_turn"
                 else:
-                    outer.release.wait(timeout=15)
+                    outer.release_second.wait(timeout=15)
                     content = [{"type": "text", "text": "SUB2-DONE"}]
                     stop = "end_turn"
                 payload = json.dumps({

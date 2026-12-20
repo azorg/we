@@ -3533,3 +3533,32 @@
   `make tui-tmux-check` 45/45 PASS (`--no-compare-pi`: 42 PASS + 3
   pi-SKIP), `AI_RND=/home/user/work/ai-rnd make check` PASS. Push не
   выполнялся (`D-07`).
+
+## Сессия 2026-12-21: флейки tmux-харнесса UI-004/UI-041 (BUG 0042/0043, ИСПРАВЛЕНЫ)
+
+- По указанию Автора («возьми флейк») разобран флейк E2E-015/UI-004,
+  найденный при проверке develop@da60370 в чистом worktree: `make check`
+  упал с `UI-004: /t initial selection missing ... → model ... (1/24)`,
+  повторный одиночный прогон E2E-015 прошёл.
+- Первопричина (тест, не продукт): `scripts/tui-tmux-test.py` (`ui004`),
+  слабое условие `wait_until` после `tmux.send("/t")` — `any("thinking") and
+  any("tree") and any("(1/")` истинно уже на промежуточном кадре после
+  первого `/` (меню всех 24 команд, `→ model`, `(1/24)`); аналогично
+  слабые `any("help")` для `/he` и `any("(1/")` во втором `/t`. Условия
+  привязаны к конечному состоянию: строка редактора `/t` (`/he`) и
+  выбранный пункт `→ thinking` (`→ help`).
+- При проверке фикса (`E2E-015 -count=3`) выявлен однотипный флейк
+  UI-041 (`ui041`): `wait_until` после ввода 100 `A` проверял только
+  `cursor_row == 20 and cursor_col > 0` (истинно и до мягкого переноса).
+  Условие усилено: две строки редактора с `A` и суммарно 100 `A`.
+- Документы: `doc/ai/bugs/0042.ui004-tmux-wait-race.md`,
+  `doc/ai/bugs/0043.ui041-tmux-wrap-race.md` (P2, ИСПРАВЛЕНЫ).
+- Проверка: на `da60370` с исправленным `scripts/tui-tmux-test.py` —
+  `go test ./e2e -run 'TestE2EMatrix/E2E-015' -count=3` PASS (3/3, `95 с);
+  ДО фикса: 1-й прогон `make check` — FAIL UI-004, затем FAIL UI-041 при
+  `-count=3`. Примечание: `develop@cf5f39f` в момент проверки не
+  компилировался (незакоммиченные поля `kittyKeys`/`terminalPalette`/
+  `renderedVisible` из параллельной работы); проверка выполнена на
+  `da60370` с наложенным диффом теста.
+- Коммит: `fix(tui): stabilize UI-004 and UI-041 tmux checks` (`develop`);
+  push не выполнялся (`D-07`).
