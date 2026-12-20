@@ -791,13 +791,25 @@ pi/opencode/codewhale.
   max_tokens), изображения — по возможностям модели. Проверка:
   матрица провайдеров + smoke/unit-тесты `TestThinkingPayload*`.
 - `REQ-LLM-010 (MUST)` Ошибки/лимиты/ретраи/timeout'ы MUST быть явными
-  (`SPEC-E`/`SPEC-F`), ошибки провайдера классифицированы, секреты не
+  (`SPEC-E`/`SPEC-F`), ошибки провайдера классифицированы (auth/rate-limit/
+  network/context/overload/invalid-request/usage-limit), секреты не
   попадают в логи; офлайн/локальный режим работает без сети. Ретраи —
   только до получения первых байт/дельт ответа для HTTP 429/502/503/504 и
   сетевых ошибок: не более 2 повторов с экспоненциальным backoff и
   уважением `context`; после первой streaming-delta повтора нет; таймаут
-  по умолчанию 90s. Проверка: mock-провайдеры + негативные тесты
-  `TestRetry*`.
+  по умолчанию 90s. Для usage/quota/rate-limit ошибок (`429`/`402`,
+  маркеры `usage limit`/`quota`/`billing` и др.) ядро MUST извлекать
+  подсказку сброса (`Retry-After`, `retry-after-ms`, `x-ratelimit-reset*`,
+  `anthropic-ratelimit-*-reset`, временные/длительностные маркеры в теле)
+  и при включённом `auto-continue-at-usage-limit` (по умолчанию `false`)
+  ожидать сброс и повторять тот же запрос без ошибки, с событием `retry`
+  для UI; ожидание ограничено (не более 3 ожиданий на запрос и не более
+  24h каждое, без подсказки — не дольше `DefaultUsageLimitWait`),
+  отменяется `context`, не повторяется после отправленных дельт и не
+  ослабляет лимиты `REQ-SEC-038`. Проверка: mock-провайдеры + негативные
+  тесты `TestRetry*`, `TestNewHTTPErrorParsesRetryAndResetHeaders`,
+  `TestUsageLimitClassificationAndBodyReset`,
+  `TestAgentAutoContinueUsageLimit*`, tmux `UI-032`.
 - `REQ-LLM-011 (SHOULD)` Поддержка команды `we auth` (login/logout/status/
   api-key) и env-переменных провайдеров; экспорт credentials — только по
   явному запросу и без логов. Проверка: тесты/сценарии.

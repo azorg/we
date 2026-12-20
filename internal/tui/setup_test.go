@@ -139,6 +139,7 @@ func TestSetupDirectValuesAndLiveApply(t *testing.T) {
 		{"/config log-level debug", "applied: log-level=debug"},
 		{"/config max-tokens 4096", "applied: max-tokens=4096"},
 		{"/config max-steps 12", "applied: max-steps=12"},
+		{"/config auto-continue true", "applied: auto-continue-at-usage-limit=true"},
 		{"/config session-dir /tmp/we-sess", "applied: session-dir=/tmp/we-sess"},
 		{"/config session-dir default", "applied: session-dir=default"},
 		{"/config redaction entities EMAIL,URL", "applied: redaction.entities=EMAIL,URL"},
@@ -190,7 +191,7 @@ func TestSetupDirectValuesAndLiveApply(t *testing.T) {
 	if loaded.Theme != "gost" || loaded.PermissionMode != "ask" || loaded.FullscreenScrollbar != "hidden" ||
 		loaded.DoubleEscapeAction != "fork" || loaded.EnableSkillCommands || loaded.ScrollLines != 2 ||
 		loaded.QuietStartup != "header" || loaded.TuiMode != "regular" || loaded.LogLevel != "debug" ||
-		loaded.MaxTokens != 4096 || loaded.MaxSteps != 12 || loaded.SessionDir != "" ||
+		loaded.MaxTokens != 4096 || loaded.MaxSteps != 12 || !loaded.AutoContinueAtUsageLimit || loaded.SessionDir != "" ||
 		loaded.Redaction.Entities == nil || len(loaded.Redaction.Entities) != 2 ||
 		loaded.Compaction.Enabled || loaded.Compaction.ReserveTokens != 8192 ||
 		loaded.Compaction.KeepRecentTokens != 500 || !loaded.Compaction.BranchSummary ||

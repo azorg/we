@@ -40,6 +40,15 @@ const (
 	retryStatusBadGateway      = 502
 	retryStatusUnavailable     = 503
 	retryStatusGatewayTimeout  = 504
+	// httpStatusPaymentRequired marks quota/billing failures.
+	httpStatusPaymentRequired = 402
+	// usageLimitResetSkew is added after a provider reset timestamp so the
+	// retry happens after the limit window actually rolls over.
+	usageLimitResetSkew = time.Second
+	// unixMilliThreshold separates unix seconds from unix milliseconds.
+	unixMilliThreshold = int64(1_000_000_000_000)
+	// maxUsageLimitBodyHint bounds body parsing for reset hints.
+	maxUsageLimitBodyHint = 4096
 )
 
 // EOF: "const.go"

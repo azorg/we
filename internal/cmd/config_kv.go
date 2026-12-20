@@ -52,6 +52,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.Itoa(cfg.MaxTokens)
 	case "max-steps":
 		value = strconv.Itoa(cfg.MaxSteps)
+	case "auto-continue-at-usage-limit":
+		value = strconv.FormatBool(cfg.AutoContinueAtUsageLimit)
 	case "log-level":
 		value = cfg.LogLevel
 	case "tui-mode":
@@ -207,6 +209,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("max-steps must be an integer")
 			}
 			c.MaxSteps = n
+		case "auto-continue-at-usage-limit":
+			b, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("auto-continue-at-usage-limit must be true or false")
+			}
+			c.AutoContinueAtUsageLimit = b
 		case "log-level":
 			if !validLogLevel(value) {
 				return fmt.Errorf("invalid log-level %q (debug|info|warn|error)", value)
@@ -478,6 +486,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.MaxTokens = config.Default().MaxTokens
 		case "max-steps":
 			c.MaxSteps = config.Default().MaxSteps
+		case "auto-continue-at-usage-limit":
+			c.AutoContinueAtUsageLimit = config.DefaultAutoContinueAtUsageLimit
 		case "log-level":
 			c.LogLevel = config.Default().LogLevel
 		case "tui-mode":

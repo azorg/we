@@ -368,7 +368,11 @@ stdio (`command`,`args`,`env`,`cwd`)
   Google — `inlineData`, Ollama — `images`; при `model.input` без
   `image` вложение отклоняется понятной ошибкой.
 - Ошибки: классификация (auth/rate-limit/network/context/overload/
-  invalid-request), retry/backoff по настройкам, сообщения без секретов.
+  invalid-request/usage-limit), retry/backoff по настройкам, сообщения без
+  секретов; transient retry — `llm.RetryClient` (до первой дельты),
+  overflow-компакция и опциональное `auto-continue-at-usage-limit`
+  ожидание сброса с повтором запроса и событием `retry` — в `core.Agent`
+  (`REQ-LLM-010`).
 
 ## 7. Форматы вывода
 

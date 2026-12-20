@@ -358,17 +358,42 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		outbound := maskRequest(a.re, req)
 		var resp *llm.Response
 		var callDur time.Duration
-		for attempt := 0; ; attempt++ {
+		overflowRetried := false
+		usageLimitWaits := 0
+		for {
 			var emitted bool
 			var err error
 			resp, callDur, emitted, err = a.callProvider(ctx, outbound, emit)
 			if err == nil {
 				break
 			}
-			if !emitted && attempt == 0 && a.opts.CompactionEnabled && contextOverflowError(err) && a.compactForOverflow() {
+			if !emitted && !overflowRetried && a.opts.CompactionEnabled && contextOverflowError(err) && a.compactForOverflow() {
+				overflowRetried = true
 				req.Messages = copyMessages(a.messages)
 				outbound = maskRequest(a.re, req)
 				continue
+			}
+			if !emitted && a.opts.AutoContinueAtUsageLimit && llm.IsUsageLimit(err) && usageLimitWaits < maxUsageLimitWaits {
+				delay, known := llm.UsageLimitRetryDelay(err, time.Now())
+				if !known || delay <= 0 {
+					delay = llm.DefaultUsageLimitWait
+				}
+				if delay <= maxUsageLimitWait {
+					usageLimitWaits++
+					emit(Event{
+						Type:         EventRetry,
+						RetryAttempt: usageLimitWaits,
+						RetryTotal:   maxUsageLimitWaits,
+						DelayMs:      delay.Milliseconds(),
+					})
+					if serr := sleepContext(ctx, delay); serr != nil {
+						if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
+							return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+						}
+						return a.result("", usage), ctx.Err()
+					}
+					continue
+				}
 			}
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
 				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)

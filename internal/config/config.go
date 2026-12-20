@@ -76,6 +76,9 @@ type Config struct {
 	// MaxSteps limits agent/tool iterations.
 	MaxSteps int `yaml:"max-steps" json:"max-steps"`
 
+	// AutoContinueAtUsageLimit waits for a provider usage-limit reset and continues automatically (default false).
+	AutoContinueAtUsageLimit bool `yaml:"auto-continue-at-usage-limit" json:"auto-continue-at-usage-limit"`
+
 	// SessionDir overrides the session storage directory when non-empty.
 	SessionDir string `yaml:"session-dir" json:"session-dir"`
 
@@ -281,11 +284,12 @@ func Default() Config {
 			BashProcessMax:            DefaultBashProcessMax,
 			BashFileSizeMB:            DefaultBashFileSizeMB,
 		},
-		SubagentMaxDepth: DefaultSubagentMaxDepth,
-		MaxTokens:        DefaultMaxTokens,
-		MaxSteps:         DefaultMaxSteps,
-		LogLevel:         DefaultLogLevel,
-		StrictConfig:     DefaultStrictConfig,
+		SubagentMaxDepth:         DefaultSubagentMaxDepth,
+		MaxTokens:                DefaultMaxTokens,
+		MaxSteps:                 DefaultMaxSteps,
+		AutoContinueAtUsageLimit: DefaultAutoContinueAtUsageLimit,
+		LogLevel:                 DefaultLogLevel,
+		StrictConfig:             DefaultStrictConfig,
 	}
 }
 

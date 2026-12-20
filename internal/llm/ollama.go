@@ -144,7 +144,7 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 		return nil, fmt.Errorf("llm: read response: %w", err)
 	}
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		return nil, newHTTPError(resp, raw)
 	}
 	var out ollamaResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -318,7 +318,7 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	defer resp.Body.Close()
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		return nil, newHTTPError(resp, raw)
 	}
 	cr := &countingReader{r: resp.Body}
 	sc := bufio.NewScanner(cr)

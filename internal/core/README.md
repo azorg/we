@@ -391,7 +391,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L275-L278>)
+## type [Loop](<interface.go#L279-L282>)
 
 Loop is the agent-loop component contract.
 
@@ -415,7 +415,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L163-L272>)
+## type [Options](<interface.go#L163-L276>)
 
 Options configures one agent loop run.
 
@@ -529,6 +529,10 @@ type Options struct {
 
 	// CompactionKeepRecentTokens is the recent-tail token budget kept verbatim.
 	CompactionKeepRecentTokens int
+
+	// AutoContinueAtUsageLimit waits for a provider usage/rate limit reset and
+	// retries the same request instead of failing the run.
+	AutoContinueAtUsageLimit bool
 }
 ```
 

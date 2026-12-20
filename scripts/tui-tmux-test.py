@@ -1205,6 +1205,56 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("webusy"):
                 tmux.kill_session("webusy")
 
+    # UI-032 usage-limit auto-continue waits for reset and retries with status
+    def ui032():
+        mock = MockUsageLimitLLM()
+        try:
+            limit_agent = os.path.join(work, "agent_usage_limit")
+            os.makedirs(limit_agent, exist_ok=True)
+            sessions_dir = os.path.join(work, "sessions_usage_limit")
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(limit_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\ntheme: dark\nauto-continue-at-usage-limit: true\n")
+            with open(os.path.join(limit_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("weusage"):
+                tmux.kill_session("weusage")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(limit_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("weusage", cmd, ws, 80, 24)
+            tmux.wait_text("weusage", "dir:", 8)
+            tmux.send("weusage", text="long task")
+            tmux.send("weusage", key="Enter")
+            retrying = tmux.wait_until(
+                "weusage",
+                lambda ls: any("Retrying (" in l for l in ls),
+                4,
+                "retry status during usage-limit recovery",
+            )
+            check(any("Retrying (" in l for l in retrying), "retry status missing during usage-limit wait")
+            tmux.wait_text("weusage", "resumed-after-usage-limit", 12)
+            lines = tmux.capture("weusage")
+            text = "\n".join(lines)
+            check("error:" not in text, "auto-continue must not show an error")
+            check(mock.count >= 4, f"usage-limit requests={mock.count}, want >=4 (transient retries + reset retry)")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-032 row wider than 80")
+            save_artifact("UI-032", "weusage")
+            tmux.kill_session("weusage")
+            return f"usage-limit waited and resumed after {mock.count} requests with Retrying status"
+        finally:
+            mock.close()
+            if tmux.has_session("weusage"):
+                tmux.kill_session("weusage")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1235,6 +1285,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-029", ui029)
     record("UI-030", ui030)
     record("UI-031", ui031)
+    record("UI-032", ui032)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -1439,6 +1490,69 @@ class MockTruncatedThinkingLLM:
     @property
     def port(self):
         return self.server.server_address[1]
+
+    def request_bodies(self):
+        with self.lock:
+            return list(self.requests)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockUsageLimitLLM:
+    """Anthropic JSON mock: HTTP 429 usage-limit for transient retries, then text."""
+
+    def __init__(self, failures=3):
+        self.requests = []
+        self.lock = threading.Lock()
+        self.failures = failures
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                with outer.lock:
+                    outer.requests.append(body)
+                    count = len(outer.requests)
+                if count <= outer.failures:
+                    payload = (
+                        '{"type":"error","error":{"type":"rate_limit_error",'
+                        '"message":"You have reached your usage limit; try again in 1 second"}}'
+                    ).encode()
+                    self.send_response(429)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("retry-after-ms", "10")
+                    self.send_header("Content-Length", str(len(payload)))
+                    self.end_headers()
+                    self.wfile.write(payload)
+                    return
+                payload = (
+                    '{"id":"msg_u","type":"message","role":"assistant","model":"m1",'
+                    '"content":[{"type":"text","text":"resumed-after-usage-limit"}],'
+                    '"stop_reason":"end_turn"}'
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    @property
+    def count(self):
+        with self.lock:
+            return len(self.requests)
 
     def request_bodies(self):
         with self.lock:

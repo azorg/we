@@ -60,6 +60,7 @@ type rpcSession struct {
 	contextWindow              int
 	compactionReserveTokens    int
 	compactionKeepRecentTokens int
+	autoContinueAtUsageLimit   bool
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -217,6 +218,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			ContextWindow:              s.contextWindow,
 			CompactionReserveTokens:    s.compactionReserveTokens,
 			CompactionKeepRecentTokens: s.compactionKeepRecentTokens,
+			AutoContinueAtUsageLimit:   s.autoContinueAtUsageLimit,
 		}, prompt)
 		if err != nil {
 			if len(res.Messages) > 0 {

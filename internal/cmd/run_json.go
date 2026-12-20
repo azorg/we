@@ -72,6 +72,10 @@ func (j *jsonEventWriter) eventFor(ev core.Event, requestID any) {
 		j.emitFor("message_update", map[string]any{
 			"role": "assistant", "kind": "thinking", "delta": ev.Delta,
 		}, requestID)
+	case core.EventRetry:
+		j.emitFor("retry", map[string]any{
+			"attempt": ev.RetryAttempt, "total": ev.RetryTotal, "delay_ms": ev.DelayMs,
+		}, requestID)
 	}
 }
 

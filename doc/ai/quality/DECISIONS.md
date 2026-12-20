@@ -1232,3 +1232,26 @@ doc-комментариями; добавлен гейт `make blanklines-check
 (`tools/blanklines`, входит в `make check`). Последствия: `AGENTS.md`
 §5/§9, `doc/CODING-STANDARD.md` §3.1a/§3.1b/§17, `Makefile`, все пакеты
 `internal/*`, `pkg/*`, `tools/blanklines`.
+
+`D-93` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1:
+«Выполни ADR-0019 ДО КОНЦА»). Завершение ADR-0019 (этапы 2–3):
+`auto-continue-at-usage-limit` (bool, по умолчанию `false`) включает
+ожидание сброса usage/quota/rate-limit провайдера и автоматический
+повтор того же запроса вместо ошибки. Классификация ошибок и
+reset-подсказок (`Retry-After`, `retry-after-ms`, `x-ratelimit-reset*`,
+`anthropic-ratelimit-*-reset`, маркеры тела) — в `internal/llm/limits.go`
+(`HTTPError.RetryAfter`/`ResetAt`, `IsUsageLimit`,
+`UsageLimitRetryDelay`); ожидание в `core.Agent` ограничено (<=3
+ожиданий на запрос, <=24h каждое, fallback `DefaultUsageLimitWait`=60s),
+отменяется `context`, не повторяется после отправленных дельт и эмитит
+`EventRetry`. `llm.WithRetryCallback` подключён к событиям ядра/TUI;
+TUI показывает `Retrying (i/n) in Ns...` и очищает статус при
+ответе/ходе/завершении; JSONL пишет `retry`. Ключ доступен в
+`we config get/set/unset`, `/config auto-continue`, пункте 33 `/config`,
+передаётся в CLI/RPC/TUI/subagent. Обновлены SPEC
+(`REQ-ARCH-006`/`REQ-LLM-010`/`REQ-SEC-038`/`REQ-TUI-013`), TRACE,
+`doc/ARCHITECTURE.md`, руководства RU/EN и man; тесты
+`TestNewHTTPErrorParsesRetryAndResetHeaders`,
+`TestUsageLimitClassificationAndBodyReset`,
+`TestAgentAutoContinueUsageLimit*`, `TestAgentRetryCallbackEmitsEventRetry`,
+`TestStreamRetryEventUpdatesAndClearsStatus`, tmux `UI-032`.

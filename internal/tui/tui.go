@@ -1437,6 +1437,9 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.streamText = ""
 	s.streamThinking = ""
 	s.streamCommitted = false
+	s.retryAttempt = 0
+	s.retryTotal = 0
+	s.retryDelay = 0
 	onEvent := func(ev core.Event) {
 		select {
 		case events <- ev:
@@ -1456,14 +1459,27 @@ func (s *session) approxTokens(bytes int) int {
 	return (bytes + 3) / 4
 }
 
+func (s *session) clearRetryStatus() {
+	s.retryAttempt = 0
+	s.retryTotal = 0
+	s.retryDelay = 0
+}
+
 func (s *session) handleStreamEvent(ev core.Event) {
 	switch ev.Type {
+	case core.EventRetry:
+		s.retryAttempt = ev.RetryAttempt
+		s.retryTotal = ev.RetryTotal
+		s.retryDelay = time.Duration(ev.DelayMs) * time.Millisecond
 	case core.EventTextDelta:
+		s.clearRetryStatus()
 		s.streamText += ev.Delta
 	case core.EventThinkingDelta:
+		s.clearRetryStatus()
 		s.ensureIntermediateGroup()
 		s.streamThinking += ev.Delta
 	case core.EventTurnEnd:
+		s.clearRetryStatus()
 		text := s.streamText
 		if strings.TrimSpace(text) == "" {
 			text = ev.Delta
@@ -1482,6 +1498,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 			s.beginUserGroup(ev.Delta)
 		}
 	case core.EventToolStart:
+		s.clearRetryStatus()
 		s.ensureIntermediateGroup()
 		s.toolEntries = append(s.toolEntries, toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()})
 	case core.EventToolEnd:
@@ -1523,6 +1540,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""
+	s.clearRetryStatus()
 	if s.execCancel != nil {
 		s.execCancel()
 		s.execCancel = nil
@@ -1827,6 +1845,7 @@ func (s *session) settingsMenuText() string {
 		"  30 Strict config     [" + enabledWord(s.cfg.StrictConfig) + "]   unknown keys fail closed",
 		"  31 Project trust     [" + s.cfg.DefaultProjectTrust + "]   ask|trusted|denied",
 		"  32 Hide thinking     [" + enabledWord(s.cfg.HideThinkingBlock) + "]   hide streaming thinking blocks",
+		"  33 Auto-continue     [" + enabledWord(s.cfg.AutoContinueAtUsageLimit) + "]   wait for usage-limit reset and continue",
 		"  search <text>       filter settings by keyword",
 		"  0  Back",
 	}, "\n")
@@ -2270,6 +2289,15 @@ func (s *session) handleMenu(line string) string {
 		}
 		s.cfg = updated
 		return "hide-thinking-block: " + enabledWord(s.hideThinking)
+	case "33":
+		s.cfg.AutoContinueAtUsageLimit = !s.cfg.AutoContinueAtUsageLimit
+		svc := &config.Service{Dir: config.DefaultDir()}
+		updated, err := svc.Update(func(c *config.Config) error { c.AutoContinueAtUsageLimit = s.cfg.AutoContinueAtUsageLimit; return nil })
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		s.cfg = updated
+		return "auto-continue-at-usage-limit: " + enabledWord(s.cfg.AutoContinueAtUsageLimit)
 	case "30":
 		s.cfg.StrictConfig = !s.cfg.StrictConfig
 		svc := &config.Service{Dir: config.DefaultDir()}

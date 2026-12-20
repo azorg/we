@@ -173,7 +173,7 @@ func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, er
 		return nil, fmt.Errorf("llm: read response: %w", err)
 	}
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		return nil, newHTTPError(resp, raw)
 	}
 	var out googleResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -376,7 +376,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 			return nil, fmt.Errorf("llm: read response: %w", err)
 		}
 		if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-			return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+			return nil, newHTTPError(resp, raw)
 		}
 		var out googleResponse
 		if err := json.Unmarshal(raw, &out); err != nil {
@@ -388,7 +388,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	}
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		return nil, newHTTPError(resp, raw)
 	}
 	var text, thinking strings.Builder
 	var calls []googleCall

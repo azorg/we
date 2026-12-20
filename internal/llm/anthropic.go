@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/version"
 )
@@ -33,6 +34,12 @@ type HTTPError struct {
 
 	// Body is a truncated, safe excerpt of the provider error body.
 	Body string
+
+	// RetryAfter is the server-requested retry delay parsed from response headers.
+	RetryAfter time.Duration
+
+	// ResetAt is the absolute reset time parsed from provider limit headers/body.
+	ResetAt time.Time
 }
 
 // Error implements error.
@@ -148,7 +155,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 		return nil, fmt.Errorf("llm: read response: %w", err)
 	}
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		return nil, newHTTPError(resp, raw)
 	}
 	var out Response
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -274,7 +281,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 			return nil, fmt.Errorf("llm: read response: %w", err)
 		}
 		if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
-			return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+			return nil, newHTTPError(resp, raw)
 		}
 		var out Response
 		if err := json.Unmarshal(raw, &out); err != nil {
@@ -285,7 +292,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	}
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		return nil, newHTTPError(resp, raw)
 	}
 	type blockState struct {
 		kind      string

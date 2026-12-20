@@ -120,6 +120,10 @@ var setupAreaDefs = []setupAreaDef{
 		Params: []setupParamDef{{Name: "max-steps", Key: "max-steps", Label: "Max steps", Kind: "int-positive"}},
 	},
 	{
+		Name: "auto-continue", Desc: "auto-continue after usage limit reset",
+		Params: []setupParamDef{{Name: "auto-continue", Key: "auto-continue-at-usage-limit", Label: "Auto-continue at usage limit", Choices: []string{"true", "false"}, Kind: "bool"}},
+	},
+	{
 		Name: "session-dir", Desc: "session directory",
 		Params: []setupParamDef{{Name: "session-dir", Key: "session-dir", Label: "Session directory (default/- to clear)", Kind: "string"}},
 	},
@@ -839,6 +843,12 @@ func (s *session) applySetupKeyToConfig(c *config.Config, key, raw string) error
 			return err
 		}
 		c.MaxSteps = n
+	case "auto-continue-at-usage-limit":
+		b, err := parseSetupBool(key, raw)
+		if err != nil {
+			return err
+		}
+		c.AutoContinueAtUsageLimit = b
 	case "session-dir":
 		if raw == "" || strings.EqualFold(raw, "default") || raw == "-" {
 			c.SessionDir = ""
@@ -1015,6 +1025,8 @@ func setupConfigValue(cfg config.Config, key string) string {
 		return strconv.Itoa(cfg.MaxTokens)
 	case "max-steps":
 		return strconv.Itoa(cfg.MaxSteps)
+	case "auto-continue-at-usage-limit":
+		return strconv.FormatBool(cfg.AutoContinueAtUsageLimit)
 	case "session-dir":
 		if strings.TrimSpace(cfg.SessionDir) == "" {
 			return "default"

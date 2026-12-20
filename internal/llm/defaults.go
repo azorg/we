@@ -12,6 +12,9 @@ const (
 	DefaultMaxRetries = 2
 	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
 	DefaultRetryBaseDelay = 500 * time.Millisecond
+	// DefaultUsageLimitWait is the fallback wait when a usage-limit error has
+	// no provider reset hint.
+	DefaultUsageLimitWait = 60 * time.Second
 	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
 	DefaultHTTPTimeout = 90 * time.Second
 	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.

@@ -27,6 +27,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"log-level", "warn", "warn"},
 		{"max-tokens", "4096", "4096"},
 		{"max-steps", "12", "12"},
+		{"auto-continue-at-usage-limit", "true", "true"},
 		{"session-dir", "/tmp/we-sessions", "/tmp/we-sessions"},
 		{"redaction.disable", "true", "true"},
 		{"redaction.entities", "EMAIL,URL", "EMAIL,URL"},
@@ -75,7 +76,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		t.Fatalf("LoadFile: %v", err)
 	}
 	if cfg.TuiMode != "regular" || cfg.QuietStartup != "header" || !cfg.HideThinkingBlock || cfg.Mouse || cfg.LogLevel != "warn" ||
-		cfg.MaxTokens != 4096 || cfg.MaxSteps != 12 || cfg.SessionDir != "/tmp/we-sessions" ||
+		cfg.MaxTokens != 4096 || cfg.MaxSteps != 12 || !cfg.AutoContinueAtUsageLimit || cfg.SessionDir != "/tmp/we-sessions" ||
 		cfg.LastModel != "local/llama3.1" || !cfg.Redaction.Disable || cfg.Redaction.Tags["SECRETWORD"] != "CUSTOM" ||
 		cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != 4096 || cfg.Compaction.KeepRecentTokens != 1000 || !cfg.Compaction.BranchSummary ||
 		cfg.UI.Lang != "ru" || cfg.SubagentMaxDepth != 3 || !cfg.StrictConfig || cfg.DefaultProjectTrust != "trusted" ||
@@ -87,7 +88,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		cfg.Limits.BashMemoryMB != 256 || cfg.Limits.BashProcessMax != 64 || cfg.Limits.BashFileSizeMB != 10 {
 		t.Errorf("persisted config = %+v", cfg)
 	}
-	for _, key := range []string{"tui-mode", "quiet-startup", "mouse", "log-level", "max-tokens", "max-steps",
+	for _, key := range []string{"tui-mode", "quiet-startup", "mouse", "log-level", "max-tokens", "max-steps", "auto-continue-at-usage-limit",
 		"session-dir", "redaction.disable", "redaction.entities", "redaction.allowlist", "redaction.tags", "redaction.style",
 		"redaction.markers.enabled", "redaction.markers.prefix", "redaction.markers.close", "redaction.markers.escape", "last-model",
 		"compaction.enabled", "compaction.reserve-tokens", "compaction.keep-recent-tokens", "compaction.branch-summary",
@@ -107,7 +108,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	}
 	if cfg.TuiMode != "fullscreen" || cfg.QuietStartup != "false" || cfg.HideThinkingBlock || !cfg.Mouse || cfg.LogLevel != "info" ||
 		cfg.MaxTokens != config.Default().MaxTokens || cfg.MaxSteps != config.Default().MaxSteps ||
-		cfg.SessionDir != "" || cfg.LastModel != "" || cfg.Redaction.Disable || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 ||
+		cfg.AutoContinueAtUsageLimit || cfg.SessionDir != "" || cfg.LastModel != "" || cfg.Redaction.Disable || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 ||
 		!cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != config.Default().Compaction.ReserveTokens ||
 		cfg.Compaction.KeepRecentTokens != 0 || cfg.Compaction.BranchSummary || cfg.UI.Lang != config.Default().UI.Lang ||
 		cfg.SubagentMaxDepth != config.Default().SubagentMaxDepth || cfg.StrictConfig || cfg.DefaultProjectTrust != config.Default().DefaultProjectTrust ||
@@ -127,6 +128,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config", "set", "hide-thinking-block", "maybe"},
 		{"config", "set", "max-tokens", "0"},
 		{"config", "set", "max-steps", "-1"},
+		{"config", "set", "auto-continue-at-usage-limit", "maybe"},
 		{"config", "set", "last-model", "not-a-ref"},
 		{"config", "set", "compaction.reserve-tokens", "-1"},
 		{"config", "set", "compaction.keep-recent-tokens", "-1"},

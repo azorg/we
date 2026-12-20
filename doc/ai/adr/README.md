@@ -35,7 +35,7 @@
 | ADR-0016 | `0016-empty-default-config.md` | пустая конфигурация по умолчанию (без встроенных провайдера/модели) | ПРИНЯТО | `D-70` |
 | ADR-0017 | `0017-sensitive-masking-markers.md` | inline-маркеры `#hide[...]`, escaping и стиль подстановки | ПРИНЯТО | `D-71` |
 | ADR-0018 | `0018-redaction-disable-key.md` | инверсия ключа отключения маскирования на `redaction.disable` | ПРИНЯТО | `D-72` |
-| ADR-0019 | `0019-stateful-agent-core-loop.md` | stateful turn-based агент в ядре: финализация, хуки, очереди, компакция | ПРЕДЛОЖЕНО | проект `D-90` |
+| ADR-0019 | `0019-stateful-agent-core-loop.md` | stateful turn-based агент в ядре: финализация, хуки, очереди, компакция | ПРИНЯТО (этапы 1–3 выполнены) | `D-90`, `D-93` |
 
 ## Правила
 

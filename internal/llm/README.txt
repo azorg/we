@@ -28,6 +28,9 @@ const (
 	DefaultMaxRetries = 2
 	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
 	DefaultRetryBaseDelay = 500 * time.Millisecond
+	// DefaultUsageLimitWait is the fallback wait when a usage-limit error has
+	// no provider reset hint.
+	DefaultUsageLimitWait = 60 * time.Second
 	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
 	DefaultHTTPTimeout = 90 * time.Second
 	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
@@ -87,6 +90,10 @@ func DefaultBaseURL(api string) string
 func ImageMediaType(path string) (string, bool)
     ImageMediaType returns the image MIME type for a supported image extension.
 
+func IsUsageLimit(err error) bool
+    IsUsageLimit reports whether err represents a provider rate, usage or quota
+    limit that may clear after waiting for the provider reset window.
+
 func NormalizeAPI(api string) (string, bool)
     NormalizeAPI maps an API identifier or alias to its canonical form.
 
@@ -104,6 +111,11 @@ func SupportedAPIs() []string
 
 func ThinkingBudget(level string) int
     ThinkingBudget returns the provider thinking budget for a level (0 = off).
+
+func UsageLimitRetryDelay(err error, now time.Time) (time.Duration, bool)
+    UsageLimitRetryDelay returns how long to wait before retrying a usage-limit
+    error. The bool result reports whether the provider supplied an explicit
+    reset hint; callers may use DefaultUsageLimitWait when it is false.
 
 func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
     WithRetryCallback attaches a callback invoked before each retry sleep.
@@ -238,6 +250,12 @@ type HTTPError struct {
 
 	// Body is a truncated, safe excerpt of the provider error body.
 	Body string
+
+	// RetryAfter is the server-requested retry delay parsed from response headers.
+	RetryAfter time.Duration
+
+	// ResetAt is the absolute reset time parsed from provider limit headers/body.
+	ResetAt time.Time
 }
     HTTPError describes a non-2xx provider response without exposing secrets.
 

@@ -6,8 +6,8 @@
 | Файл | `doc/ai/adr/0019-stateful-agent-core-loop.md` |
 | Дата | 2026-12-20 |
 | Автор | AI-ассистент |
-| Статус | ПРИНЯТО (этап 1 и этап 2 реализованы; autoContinue usage-limit — отдельный следующий шаг) |
-| Решение | `D-90` (этап 1) |
+| Статус | ПРИНЯТО (указание Автора 2026-12-20 «Выполни ADR-0019 ДО КОНЦА»; этапы 1–3 реализованы, ADR выполнен) |
+| Решение | `D-90` (этап 1), `D-93` (этап 2/3: auto-continue/retry/завершение) |
 | Область | `internal/core`, `internal/tui`, `internal/cmd`, `internal/config`, `internal/compaction`, SPEC/ARCHITECTURE |
 | Заменяет | — (уточняет ADR-0007 в части контракта ядра) |
 | Заменён | — |
@@ -169,6 +169,28 @@ overflow-восстановление в `core.Agent` (`agent_model.go`:
 retry-ошибки уже покрывает `llm.RetryClient`; `autoContinue` при
 исчерпании usage-limit остаётся отдельным следующим шагом.
 
+3.1e. **Статус завершения этапа 2/3 (2026-12-20):** `D-93`. В
+`internal/llm` добавлена классификация usage/quota/rate-limit ошибок и
+разбор reset-подсказок (`Retry-After`, `retry-after-ms`,
+`x-ratelimit-reset*`, `anthropic-ratelimit-*-reset`, временные/
+длительностные маркеры тела) в `HTTPError.RetryAfter`/`ResetAt`
+(`limits.go`); `core.Agent` при `Options.AutoContinueAtUsageLimit`
+ожидает сброс и повторяет запрос (не более 3 ожиданий, <=24h каждое,
+отмена `context`, без повтора после отправленных дельт), эмитит
+`EventRetry`; `llm.WithRetryCallback` подключён к `core` и TUI, TUI
+обновляет/очищает `Retrying (i/n) in Ns...`, JSONL пишет событие
+`retry`. Конфигурация: `auto-continue-at-usage-limit` (default `false`)
+в `Config`/`config get/set/unset`/`/config auto-continue`/пункт 33
+`/config`, передаётся в CLI/RPC/TUI/subagent. Тесты:
+`TestNewHTTPErrorParsesRetryAndResetHeaders`,
+`TestUsageLimitClassificationAndBodyReset`,
+`TestAgentAutoContinueUsageLimit*`, `TestAgentRetryCallbackEmitsEventRetry`,
+`TestStreamRetryEventUpdatesAndClearsStatus`, tmux `UI-032`.
+Этап 3 завершён: TUI/CLI/RPC используют `core.Agent`/`core.Run` без
+дублирования очередей/компакции; обновлены `doc/ARCHITECTURE.md`, SPEC
+(`REQ-ARCH-006`, `REQ-LLM-010`, `REQ-SEC-038`, `REQ-TUI-013`), TRACE,
+руководства RU/EN и man; регресс `UI-026`/`UI-030`/`UI-032` PASS.
+
 3.1a. **Статус реализации (2026-12-20):** этап 1 реализован коммитом
 `c59fe1b` (`fix(core): finalize gracefully at step limit instead of
 erroring`): на границе `MaxSteps` выполняется финальный text-only вызов
@@ -218,8 +240,8 @@ RPC, субагенты, тесты). Этап 1 — минимальный и �
 ## 6. Пересмотр
 
 После согласования Автором (статус ПРИНЯТО, `D-90`) и реализации
-этапов 1–2; пересмотр — при изменении контракта ядра или отказе от
-stateful-модели в пользу сервиса (вариант D).
+этапов 1–3 (`D-93`); пересмотр — при изменении контракта ядра или отказе
+от stateful-модели в пользу сервиса (вариант D).
 
 ## 7. Ссылки
 

@@ -377,6 +377,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			ContextWindow:              resolved.ContextWindow,
 			CompactionReserveTokens:    curCfg.Compaction.ReserveTokens,
 			CompactionKeepRecentTokens: curCfg.Compaction.KeepRecentTokens,
+			AutoContinueAtUsageLimit:   curCfg.AutoContinueAtUsageLimit,
 		})
 		if agentErr != nil {
 			extDispatch(ctx, "agent_end", map[string]any{"model": resolved.Ref, "error": true})

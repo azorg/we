@@ -397,6 +397,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			maxSessionCost: cfg.Limits.SessionMaxCost, maxSessionDuration: sessionMaxDurationFromConfig(cfg), managed: managed, extDispatch: extDispatch, maxParallelSubagents: cfg.Limits.ParallelSubagents,
 			compactionEnabled: cfg.Compaction.Enabled, contextWindow: resolved.ContextWindow,
 			compactionReserveTokens: cfg.Compaction.ReserveTokens, compactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
+			autoContinueAtUsageLimit: cfg.AutoContinueAtUsageLimit,
 		}
 		return rs.run()
 	}
@@ -465,6 +466,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		ContextWindow:              resolved.ContextWindow,
 		CompactionReserveTokens:    cfg.Compaction.ReserveTokens,
 		CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
+		AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
 	}, prompt)
 	extDispatch(sigCtx, "agent_end", map[string]any{"model": resolved.Ref, "error": err != nil})
 	if err != nil {

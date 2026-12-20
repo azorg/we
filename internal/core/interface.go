@@ -269,6 +269,10 @@ type Options struct {
 
 	// CompactionKeepRecentTokens is the recent-tail token budget kept verbatim.
 	CompactionKeepRecentTokens int
+
+	// AutoContinueAtUsageLimit waits for a provider usage/rate limit reset and
+	// retries the same request instead of failing the run.
+	AutoContinueAtUsageLimit bool
 }
 
 // Loop is the agent-loop component contract.

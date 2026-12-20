@@ -128,7 +128,10 @@ thinking-блоки (сворачиваемые `Ctrl+T`), tool calls/резул
 файлы с пробелом, каталоги без), `Esc` закрывает без очистки ввода,
 `Enter` принимает и отправляет, стрелки/`PageUp/Down` выбирают; в
 процессе работы в верхней линейке/статусе — индикатор `Working`/
-`Retrying...`/`Compacting...` (`REQ-TUI-013`). Исчерпание `max-steps` —
+`Retrying...`/`Compacting...` (`REQ-TUI-013`); событие ядра `retry`
+(transient retry `llm.RetryClient` и ожидание сброса usage-limit)
+обновляет `Retrying (i/n) in Ns...` и очищается при начале ответа/хода
+или завершении запроса. Исчерпание `max-steps` —
 финальный text-only вызов без инструментов с итоговым статусом; при
 пустом/недоступном ответе показывается обычное статусное сообщение с
 подсказкой `continue` (не `error`), частичная история/tool results/usage
@@ -477,7 +480,8 @@ approval-строке/футере;
   `scrollbar` (`fullscreen-scrollbar`), `double-escape`
   (`double-escape-action`), `skills` (`enable-skill-commands`),
   `scroll-lines`, `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`,
-  `max-steps`, `session-dir`, `compaction` (`enabled`, `reserve-tokens`,
+  `max-steps`, `auto-continue` (`auto-continue-at-usage-limit`),
+  `session-dir`, `compaction` (`enabled`, `reserve-tokens`,
   `keep-recent-tokens`, `branch-summary`), `subagent-max-depth`,
   `limits` (`limits.*`), `strict-config`, `project-trust`
   (`default-project-trust`), `hide-thinking` (`hide-thinking-block`);

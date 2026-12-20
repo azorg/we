@@ -96,6 +96,8 @@ const (
 	DefaultMaxTokens = 8192
 	// DefaultMaxSteps limits agent/tool iterations.
 	DefaultMaxSteps = 100
+	// DefaultAutoContinueAtUsageLimit keeps usage-limit auto-wait opt-in.
+	DefaultAutoContinueAtUsageLimit = false
 	// DefaultLogLevel is the default diagnostic logger level.
 	DefaultLogLevel = "info"
 	// DefaultStrictConfig treats unknown keys as warnings by default.
@@ -330,6 +332,9 @@ type Config struct {
 
 	// MaxSteps limits agent/tool iterations.
 	MaxSteps int `yaml:"max-steps" json:"max-steps"`
+
+	// AutoContinueAtUsageLimit waits for a provider usage-limit reset and continues automatically (default false).
+	AutoContinueAtUsageLimit bool `yaml:"auto-continue-at-usage-limit" json:"auto-continue-at-usage-limit"`
 
 	// SessionDir overrides the session storage directory when non-empty.
 	SessionDir string `yaml:"session-dir" json:"session-dir"`

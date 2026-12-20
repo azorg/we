@@ -195,6 +195,7 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			ContextWindow:              resolved.ContextWindow,
 			CompactionReserveTokens:    cfg.Compaction.ReserveTokens,
 			CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
+			AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
 		}, req.Prompt)
 		if err != nil {
 			if logger != nil {

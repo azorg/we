@@ -38,11 +38,19 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 			emit(Event{Type: EventTextDelta, Delta: out})
 		}
 	}
+	retryCtx := llm.WithRetryCallback(ctx, func(info llm.RetryInfo) {
+		emit(Event{
+			Type:         EventRetry,
+			RetryAttempt: info.Attempt,
+			RetryTotal:   info.Total,
+			DelayMs:      info.Delay.Milliseconds(),
+		})
+	})
 	start := time.Now()
 	if sc, ok := a.opts.Client.(llm.StreamingClient); ok {
-		resp, err = sc.MessagesStream(ctx, outbound, onDelta)
+		resp, err = sc.MessagesStream(retryCtx, outbound, onDelta)
 	} else {
-		resp, err = a.opts.Client.Messages(ctx, outbound)
+		resp, err = a.opts.Client.Messages(retryCtx, outbound)
 	}
 	callDur = time.Since(start)
 	if err != nil {
@@ -95,6 +103,18 @@ func (a *Agent) compactForOverflow() bool {
 	}
 	a.messages = res.Messages
 	return true
+}
+
+// sleepContext waits for d or returns early when ctx is canceled.
+func sleepContext(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
 }
 
 // EOF: "agent_model.go"

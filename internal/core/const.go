@@ -2,6 +2,8 @@
 
 package core
 
+import "time"
+
 // Permission modes and zero-config defaults.
 const (
 	// PermissionChat is the zero-config default: no tool call runs without
@@ -76,6 +78,11 @@ const (
 	// call after the tool/step budget is exhausted (opencode/codewhale
 	// finalization semantics).
 	stepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
+	// maxUsageLimitWaits bounds automatic waits for provider usage-limit resets
+	// per request so a stale or repeated reset hint cannot loop forever.
+	maxUsageLimitWaits = 3
+	// maxUsageLimitWait is the longest single automatic usage-limit wait.
+	maxUsageLimitWait = 24 * time.Hour
 )
 
 // EOF: "const.go"

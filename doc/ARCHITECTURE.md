@@ -26,8 +26,12 @@ internal/config/         YAML/JSON (yconf), providers/models (много, раз
                          (ADR-0008/D-20)
 internal/secrets/        credentials (0600), env, auth-хранилище
 internal/i18n/           каталоги RU/EN, переключение, fallback
-internal/core/           UI-agnostic цикл агента: Run(Result/Event),
-                         контекст/compaction, права/подтверждения, действия
+internal/core/           UI-agnostic stateful цикл агента: Agent (Run/Steer/
+                         FollowUp, хуки PrepareRequest/TransformContext/
+                         FinishTurn/BeforeToolCall/AfterToolCall, очереди,
+                         compaction, overflow/usage-limit recovery) и
+                         совместимая обёртка core.Run; Result/Event,
+                         права/подтверждения, действия
 internal/session/        JSONL-сессии (Save/Load/Latest/List), общий для UI
 cmd/we/                  CLI/TUI-фронтенд (CLI; TUI по SPEC-T)
 cmd/we-web/ (позже)      web-фронтенд (HTTP/SSE/WS) над internal/core
@@ -68,10 +72,19 @@ pkg/                     прочие публичные контракты (п�
 - `cmd/we-gui` (позже) — Fyne GUI, вызывает то же ядро; Fyne/CGO
   допускается только в GUI-исполняемом файле, не в ядре/CLI/сервере.
 
-Контракт ядра: `core.Run(ctx, Options, prompt) (Result, error)`,
-`Options{History, OnEvent, Mode, Registry, Client, ...}`,
-`Event{Type, Tool, Output, IsError}`; `internal/session` — JSONL
-`Save/Load/Latest/List`. UI не дублирует логику агента.
+Контракт ядра: stateful `core.Agent` (`NewAgent(Options)`, `Run(ctx,
+prompt, attachments) (Result, error)`, `Steer`/`FollowUp`/
+`QueuedPrompts`/`DequeueQueues`, `Messages`, `Usage`) с хуками
+`PrepareRequest`/`TransformContext`/`FinishTurn`/`BeforeToolCall`/
+`AfterToolCall`, встроенной компакцией между запросами,
+overflow-восстановлением и опциональным ожиданием сброса usage-limit;
+`core.Run(ctx, Options, prompt)` — тонкая совместимая обёртка над свежим
+`Agent` для CLI/RPC/субагентов/тестов. `Options{History, OnEvent, Mode,
+Registry, Client, Compaction*, AutoContinueAtUsageLimit, ...}`,
+`Event{Type, Tool, Output, Delta, IsError, Retry*}` (включая `turn_end`,
+`user_message`, `retry`); `internal/session` — JSONL
+`Save/Load/Latest/List`. UI (TUI через `QueueController`, CLI/RPC через
+`core.Run`) не дублирует очереди/компакцию/цикл агента.
 
 ## 2. Зависимости слоёв
 
@@ -99,12 +112,19 @@ internal/diag -> config, ext, llm, secrets (read-only)
 1. **CLI:** args → `internal/cmd` (global flags, команда, pass-through) →
    applet (`core`, `config`, `ext`, `mcp`, `auth`, `session`, `models`,
    `diag`) → text/JSON/RPC вывод.
-2. **TUI:** `internal/tui` → `internal/core` (действия/события) → `llm/core/
-   tools/ext`; UI-события/стриминг → рендер; ввод/очередь сообщений —
-   в `core`/`tui`.
+2. **TUI:** `internal/tui` → `internal/core` (stateful `Agent`, действия/
+   события) → `llm/core/tools/ext`; UI-события/стриминг/`turn_end`/
+   `user_message`/`retry` → рендер; очередь steering/follow-up и её
+   отображение принадлежат `core.Agent` (TUI использует `QueueController`
+   и `pendingZoneLines`), собственная очередь/авто-компакция в TUI не
+   дублируются.
 3. **LLM-запрос:** `core` → `llm.Provider.Stream` → адаптер (HTTP/SSE/WS) →
-   события (text/thinking/tool_call/usage/error) → `core` →
-   TUI/JSON/CLI; ретраи/таймауты — в `llm`/`core`.
+   события (text/thinking/tool_call/usage/error/retry) → `core` →
+   TUI/JSON/CLI; transient retry (429/502/503/504/сеть до первой дельты) и
+   `Retry-After`/reset-hints — в `llm.RetryClient`; overflow-компакция и
+   опциональное `auto-continue-at-usage-limit` ожидание сброса с
+   повторным запросом — в `core.Agent` (событие `retry`, отмена по
+   `context`).
 4. **Инструмент:** модель → `core` tool_call → permission check
    (режим/подтверждение/права расширения) → `internal/tools` или
    `ext`-инструмент → результат (лимит вывода) → `core`.
@@ -120,7 +140,7 @@ internal/diag -> config, ext, llm, secrets (read-only)
 | `internal/cmd` | разбор CLI/команды, коды, help | бизнес-логику агента |
 | `internal/tui` | рендер/ввод/оверлеи/themes | вызовы провайдеров напрямую |
 | `internal/cliui` | line-mode ввод/история/REPL | full-screen рендер |
-| `internal/core` | сессии/цикл/события/права | сеть/fs напрямую вне tools/llm |
+| `internal/core` | stateful агент: цикл/хуки/очереди/компакция/события/права | сеть/fs напрямую вне tools/llm |
 | `internal/llm` | протоколы провайдеров | UI/сессии |
 | `internal/tools` | встроенные инструменты | обход permissions |
 | `internal/ext` | манифест/права/рантаймы | импорт tui/cliui |

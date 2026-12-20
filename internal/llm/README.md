@@ -25,11 +25,13 @@ selection and should not include API keys in error messages or logs.
 - [func DefaultAPIKeyEnv](#DefaultAPIKeyEnv)
 - [func DefaultBaseURL](#DefaultBaseURL)
 - [func ImageMediaType](#ImageMediaType)
+- [func IsUsageLimit](#IsUsageLimit)
 - [func NormalizeAPI](#NormalizeAPI)
 - [func NormalizeThinking](#NormalizeThinking)
 - [func Retryable](#Retryable)
 - [func SupportedAPIs](#SupportedAPIs)
 - [func ThinkingBudget](#ThinkingBudget)
+- [func UsageLimitRetryDelay](#UsageLimitRetryDelay)
 - [func WithRetryCallback](#WithRetryCallback)
 - [type AnthropicClient](#AnthropicClient)
   - [func (*AnthropicClient) Messages](#AnthropicClient.Messages)
@@ -112,12 +114,22 @@ const (
 	retryStatusBadGateway      = 502
 	retryStatusUnavailable     = 503
 	retryStatusGatewayTimeout  = 504
+	// httpStatusPaymentRequired marks quota/billing failures.
+	httpStatusPaymentRequired = 402
+	// usageLimitResetSkew is added after a provider reset timestamp so the
+	// retry happens after the limit window actually rolls over.
+	usageLimitResetSkew = time.Second
+	// unixMilliThreshold separates unix seconds from unix milliseconds.
+	unixMilliThreshold = int64(1_000_000_000_000)
+	// maxUsageLimitBodyHint bounds body parsing for reset hints.
+	maxUsageLimitBodyHint = 4096
 )
 ```
 
 <a name="DefaultMaxTokens"></a>
 <a name="DefaultMaxRetries"></a>
 <a name="DefaultRetryBaseDelay"></a>
+<a name="DefaultUsageLimitWait"></a>
 <a name="DefaultHTTPTimeout"></a>
 <a name="DefaultThinkingBudgetMinimal"></a>
 <a name="DefaultThinkingBudgetLow"></a>
@@ -135,6 +147,9 @@ const (
 	DefaultMaxRetries = 2
 	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
 	DefaultRetryBaseDelay = 500 * time.Millisecond
+	// DefaultUsageLimitWait is the fallback wait when a usage-limit error has
+	// no provider reset hint.
+	DefaultUsageLimitWait = 60 * time.Second
 	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
 	DefaultHTTPTimeout = 90 * time.Second
 	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
@@ -238,6 +253,16 @@ ImageMediaType returns the image MIME type for a supported image extension.
 func ImageMediaType(path string) (string, bool)
 ```
 
+<a name="IsUsageLimit"></a>
+## func [IsUsageLimit](<limits.go#L49-L76>)
+
+IsUsageLimit reports whether err represents a provider rate, usage or quota
+limit that may clear after waiting for the provider reset window.
+
+```go
+func IsUsageLimit(err error) bool
+```
+
 <a name="NormalizeAPI"></a>
 ## func [NormalizeAPI](<interface.go#L218-L231>)
 
@@ -285,6 +310,17 @@ ThinkingBudget returns the provider thinking budget for a level (0 = off).
 func ThinkingBudget(level string) int
 ```
 
+<a name="UsageLimitRetryDelay"></a>
+## func [UsageLimitRetryDelay](<limits.go#L81-L102>)
+
+UsageLimitRetryDelay returns how long to wait before retrying a usage-limit
+error. The bool result reports whether the provider supplied an explicit
+reset hint; callers may use DefaultUsageLimitWait when it is false.
+
+```go
+func UsageLimitRetryDelay(err error, now time.Time) (time.Duration, bool)
+```
+
 <a name="WithRetryCallback"></a>
 ## func [WithRetryCallback](<retry.go#L23-L28>)
 
@@ -295,7 +331,7 @@ func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
 ```
 
 <a name="AnthropicClient"></a>
-## type [AnthropicClient](<anthropic.go#L47-L68>)
+## type [AnthropicClient](<anthropic.go#L54-L75>)
 
 AnthropicClient calls an Anthropic Messages-compatible endpoint.
 
@@ -325,7 +361,7 @@ type AnthropicClient struct {
 ```
 
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L87-L159>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L94-L166>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -334,7 +370,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L212-L423>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L219-L430>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -345,7 +381,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 ```
 
 <a name="AnthropicClient.Send"></a>
-### func (*AnthropicClient) [Send](<anthropic.go#L71-L84>)
+### func (*AnthropicClient) [Send](<anthropic.go#L78-L91>)
 
 Send sends one user prompt to the provider.
 
@@ -488,7 +524,7 @@ func (c *GoogleClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="HTTPError"></a>
-## type [HTTPError](<anthropic.go#L30-L36>)
+## type [HTTPError](<anthropic.go#L31-L43>)
 
 HTTPError describes a non-2xx provider response without exposing secrets.
 
@@ -499,11 +535,17 @@ type HTTPError struct {
 
 	// Body is a truncated, safe excerpt of the provider error body.
 	Body string
+
+	// RetryAfter is the server-requested retry delay parsed from response headers.
+	RetryAfter time.Duration
+
+	// ResetAt is the absolute reset time parsed from provider limit headers/body.
+	ResetAt time.Time
 }
 ```
 
 <a name="HTTPError.Error"></a>
-### func (*HTTPError) [Error](<anthropic.go#L39-L44>)
+### func (*HTTPError) [Error](<anthropic.go#L46-L51>)
 
 Error implements error.
 
