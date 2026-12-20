@@ -32,6 +32,12 @@ const (
 	EventThinkingDelta EventType = "thinking_delta"
 	// EventRetry is emitted when a provider request is scheduled for retry.
 	EventRetry EventType = "retry"
+	// EventSubagentStart is emitted when a subagent run starts; Subagent
+	// carries the initial state snapshot.
+	EventSubagentStart EventType = "subagent_start"
+	// EventSubagentEnd is emitted when a subagent run finishes; Subagent
+	// carries the final state snapshot.
+	EventSubagentEnd EventType = "subagent_end"
 )
 
 // Approval decisions and scopes.

@@ -8,8 +8,10 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/azorg/we/internal/llm"
@@ -80,6 +82,14 @@ type Agent struct {
 	// subagentUsage accumulates usage reported by subagent runs during the
 	// current step; runLoop folds it into the session usage and limits.
 	subagentUsage Usage
+
+	// subagentSeq allocates unique subagent identifiers for the "agent" tool
+	// across parallel subagent batches.
+	subagentSeq atomic.Int64
+
+	// subagentEmitMu serializes SubagentEvents calls so a frontend receives
+	// events of parallel subagents one at a time.
+	subagentEmitMu sync.Mutex
 
 	mu        sync.Mutex
 	running   bool
@@ -723,6 +733,34 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 	return results
 }
 
+// subagentCall allocates the identifier and the event sink of one "agent" tool
+// call. Identifiers are unique across parallel calls: the loop numbers subagent
+// calls 1, 2, ... and names them <prefix><N>, where the prefix is
+// Options.SubagentIDPrefix or "s" when empty (top-level "s1", "s2", ...; a
+// nested run passes "<parent id>." and gets "s1.1", "s1.2", ...). The sink tags
+// each subagent event with that identifier unless the event already carries
+// one, then forwards it to Options.SubagentEvents (nil when subagent events are
+// disabled).
+func (a *Agent) subagentCall() (string, func(Event)) {
+	prefix := a.opts.SubagentIDPrefix
+	if prefix == "" {
+		prefix = "s"
+	}
+	id := prefix + strconv.FormatInt(a.subagentSeq.Add(1), 10)
+	events := a.opts.SubagentEvents
+	if events == nil {
+		return id, nil
+	}
+	return id, func(ev Event) {
+		if ev.AgentID == "" {
+			ev.AgentID = id
+		}
+		a.subagentEmitMu.Lock()
+		events(ev)
+		a.subagentEmitMu.Unlock()
+	}
+}
+
 func (a *Agent) executeToolWithHooks(ctx context.Context, call llm.ContentBlock) llm.ContentBlock {
 	if a.opts.Hooks.BeforeToolCall != nil {
 		if err := a.opts.Hooks.BeforeToolCall(ctx, call); err != nil {
@@ -734,7 +772,7 @@ func (a *Agent) executeToolWithHooks(ctx context.Context, call llm.ContentBlock)
 			}
 		}
 	}
-	result := executeTool(ctx, a.opts, a.reg, call)
+	result := executeTool(ctx, a.opts, a.reg, call, a.subagentCall)
 	if a.opts.Hooks.AfterToolCall != nil {
 		a.opts.Hooks.AfterToolCall(ctx, call, result)
 	}
