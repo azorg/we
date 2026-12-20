@@ -482,6 +482,10 @@ func (s *session) selectSubagentTab(id string) {
 	}
 	s.observing = id
 	s.scroll = 0
+	if s.searchOpen {
+		s.searchIdx = 0
+		s.updateSearchMatches()
+	}
 	if s.picker == "subagents" {
 		s.picker = ""
 		s.pickerSubagentIDs = nil

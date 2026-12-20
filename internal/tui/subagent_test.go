@@ -641,4 +641,68 @@ func TestSubagentTabBarCollapseKeepsActiveAndNeighbors(t *testing.T) {
 	}
 }
 
+func TestSubagentObservationSearchAndPasteReadOnly(t *testing.T) {
+	s := newSubagentTestSession(t)
+	s.transcript = []string{"needle main"}
+	startSubagent(t, s, core.SubagentInfo{ID: "s1"})
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, AgentID: "s1", Delta: "needle sub"})
+	s.handleStreamEvent(core.Event{Type: core.EventTurnEnd, AgentID: "s1", Delta: "needle sub"})
+	s.selectSubagentTab("s1")
+
+	s.handleKeyName(context.Background(), "alt+s", 0, nil)
+	if !s.searchOpen {
+		t.Fatal("alt+s did not open transcript search")
+	}
+	for _, ch := range "needle" {
+		s.handleRawKey(context.Background(), byte(ch), 0, nil)
+	}
+	if s.searchQuery != "needle" {
+		t.Fatalf("search query = %q", s.searchQuery)
+	}
+	if len(s.searchMatches) != 1 || s.searchMatches[0] != 1 {
+		t.Errorf("observation search matches = %v, want only subagent line 1", s.searchMatches)
+	}
+	// Esc closes search first, keeping observation active.
+	s.handleRawKey(context.Background(), 27, 0, nil)
+	if s.searchOpen || s.observing != "s1" {
+		t.Errorf("Esc in search: open=%v observing=%q", s.searchOpen, s.observing)
+	}
+	// Bracketed paste is consumed but never buffered in read-only observation.
+	s.editBuffer = []rune("draft")
+	s.cursor = len(s.editBuffer)
+	s.rawReader = bufio.NewReader(strings.NewReader("PASTED\x1b[201~"))
+	s.dispatchEscape(context.Background(), "200~", 0, nil)
+	if string(s.editBuffer) != "draft" || s.cursor != len([]rune("draft")) {
+		t.Errorf("observation paste changed editor: %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+	// Switching tabs while search is open refreshes the match set.
+	s.handleRawKey(context.Background(), 27, 0, nil)
+	if s.observing != "" {
+		t.Errorf("second Esc did not return to main: observing=%q", s.observing)
+	}
+}
+
+func TestSubagentResetClearsStateAndBadge(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1"})
+	s.busy = true
+	lines := s.fullFooterLines(200)
+	if !strings.Contains(strings.Join(lines, "\n"), "sub:") {
+		t.Fatalf("badge missing before reset: %q", lines)
+	}
+	s.selectSubagentTab("s1")
+	s.openSubagentPicker()
+	s.resetSubagents()
+	if s.subagents != nil || len(s.subagentOrder) != 0 || s.observing != "" || s.picker != "" {
+		t.Errorf("reset left state: subagents=%v order=%v observing=%q picker=%q", s.subagents, s.subagentOrder, s.observing, s.picker)
+	}
+	if s.subBadgeWidth != 0 || s.subBadgeRow != 0 || s.tabHits != nil {
+		t.Errorf("reset left badge/tab hit state: w=%d row=%d tabs=%v", s.subBadgeWidth, s.subBadgeRow, s.tabHits)
+	}
+	lines = s.fullFooterLines(200)
+	if strings.Contains(strings.Join(lines, "\n"), "sub:") {
+		t.Errorf("badge remained after reset: %q", lines)
+	}
+}
+
 // EOF: "subagent_test.go"

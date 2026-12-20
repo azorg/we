@@ -2033,7 +2033,7 @@ func (s *session) updateSearchMatches() {
 	if q == "" {
 		return
 	}
-	for i, l := range s.transcript {
+	for i, l := range s.searchSourceLines() {
 		if strings.Contains(strings.ToLower(l), q) {
 			s.searchMatches = append(s.searchMatches, i)
 		}
@@ -2077,15 +2077,16 @@ func (s *session) handleRawSearchByte(b byte) {
 }
 
 func (s *session) scrollToTranscriptLine(idx int) {
+	sourceLen := len(s.searchSourceLines())
 	if idx < 0 {
 		idx = 0
 	}
-	if idx >= len(s.transcript) {
-		idx = len(s.transcript) - 1
+	if idx >= sourceLen {
+		idx = sourceLen - 1
 	}
 	// Approximate scroll offset from the bottom; exact wrapping is applied on
 	// the next render, so keep a conservative offset.
-	linesFromBottom := len(s.transcript) - 1 - idx
+	linesFromBottom := sourceLen - 1 - idx
 	if linesFromBottom > 0 {
 		s.scroll = linesFromBottom
 	} else {
@@ -2336,28 +2337,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			appendLines(uiSnap.header, "")
 		}
 		if observing && obsState != nil {
-			for _, l := range obsState.lines {
-				appendLines(l, "")
-			}
-			for _, e := range obsState.toolEntries {
-				for _, l := range s.renderToolEntry(e) {
-					appendLines(l, "intermediate")
+			for i, item := range s.subagentTranscriptLines(obsState, uiSnap.hiddenThinkingText) {
+				line := item.text
+				if s.searchOpen && strings.TrimSpace(s.searchQuery) != "" && strings.Contains(strings.ToLower(line), strings.ToLower(s.searchQuery)) {
+					line = Paint(line, s.theme.Warning, s.colors)
 				}
-			}
-			if strings.TrimSpace(obsState.streamThinking) != "" && !s.hideThinking {
-				tlines := strings.Split(strings.TrimSpace(obsState.streamThinking), "\n")
-				if !s.thinkingExpanded && len(tlines) > 4 {
-					hidden := len(tlines) - 4
-					tlines = append(tlines[:4], fmt.Sprintf("... %d more lines (Ctrl+T to expand)", hidden))
+				if s.searchOpen && len(s.searchMatches) > 0 && i == s.searchMatches[s.searchIdx] {
+					line = Paint(line, s.theme.Prompt, s.colors)
 				}
-				label := "thinking:"
-				if uiSnap.hiddenThinkingText != "" {
-					label = uiSnap.hiddenThinkingText
-				}
-				appendLines(label+" "+strings.Join(tlines, "\n"), "intermediate")
-			}
-			if obsState.streamText != "" {
-				appendLines(obsState.streamText, "assistant")
+				appendLines(line, item.group)
 			}
 			return all, groups
 		}

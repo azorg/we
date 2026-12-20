@@ -879,6 +879,10 @@ func decodeRawRune(s *session, b byte) (rune, bool) {
 }
 
 func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.File) {
+	if s.searchOpen {
+		s.handleRawSearchByte(b)
+		return
+	}
 	if s.cfgMenu != nil {
 		if b == 27 {
 			s.handleRawEscape(ctx, fd, out)
@@ -1519,7 +1523,12 @@ func parseEscapeKeySequence(seq string) string {
 
 func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, out *os.File) {
 	if seq == "200~" {
-		s.insertPaste(s.readBracketedPaste(fd))
+		paste := s.readBracketedPaste(fd)
+		// Read-only observation consumes pasted input without buffering it.
+		if s.observing != "" {
+			return
+		}
+		s.insertPaste(paste)
 		return
 	}
 	if strings.HasPrefix(seq, "<") {
