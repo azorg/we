@@ -244,11 +244,12 @@ The mode can be set as follows:
 When the selected mode or a rule requires approval, the TUI opens the shared
 trust menu with `[approval] allow <tool> "<resource>"?`:
 
-- step 1 access: `r` read-only (`read/grep/find/ls`), `w` read+write
-  (adds `write/edit`), `b` shell (`bash`);
-- step 2 scope: `1` once (current call only), `2` session, `3` project
+- access: for `read/grep/find/ls` choose `r` read-only or `w` read+write;
+  for `write/edit` read+write is selected automatically; for `bash` shell
+  is selected automatically (no files step);
+- scope: `1` once (current call only), `2` session, `3` project
   (`~/.we/permissions.yaml`), `4` global (all projects);
-- step 3 files (for `r`/`w`, not `1`): `c` current file/directory from the
+- files (read/write only, not `1`): `c` current file/directory from the
   request, `a` all files and subdirectories (`**`);
 - `d` denies, `Esc` goes back, `?` shows the complete in-TUI help.
 
@@ -539,8 +540,9 @@ local models — `power-watts`, `energy-price-kwh` and
 `cost:` field is shown **only when a tariff is configured in model
 settings** (`cost:$...`); without a tariff it is omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
 `energy_kwh`, `duration_ms`. Context is shown as
-`ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`;
-without a window — `~<human>`).
+`ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`);
+`total` is the model `context-window`, or `128K` as a documented fallback
+when it is not configured, so the fill percentage is always shown.
 
 The startup greeting consists of five blocks separated by blank lines:
 (1) colored ASCII banner `WE` + `We Extend the commons` and version
@@ -561,10 +563,15 @@ the full path is shown. The built-in `pi` theme is a pi-inspired palette
 with color and background accents (all colors come from the theme; themes
 `dark`…`pi` are available).
 
-History highlighting (`REQ-TUI-023`, `D-66`) distinguishes user prompts
-(`> `), collapsible thinking blocks, assistant markdown, tool components
-(`[tool]` accent/error) and pending queues (`Steering:`/`Follow-up:`) with
-markers and theme colors; plain/`NO_COLOR` stays readable. The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
+History is a structured human↔LLM dialogue (`REQ-TUI-023`, `D-66`):
+three groups separated by blank lines — your question (`You:` + `> `),
+intermediate output between question and answer (thinking, tools, approval,
+statuses, errors, queues) and the final assistant answer (`Assistant:` +
+markdown). The theme sets tone and background for question and answer
+(`userMessageText`/`userMessageBg`, `assistantMessageText`/`assistantMessageBg`);
+intermediate output is muted with a lower-contrast theme color
+(`intermediateText`/`intermediateBg`, fallback `muted`). Markers stay
+readable without color; plain/`NO_COLOR` remains readable. The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
 the full two-line footer; small terminals down to 40x10 use a compact
 one-line footer with the shortened directory and model name (extra fields
 are dropped as space shrinks), keeping the editor, cursor, transcript and

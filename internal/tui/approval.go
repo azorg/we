@@ -41,28 +41,29 @@ func approvalPromptLines(req core.ApprovalRequest) []string {
 func approvalHelpText(req core.ApprovalRequest) string {
 	lines := []string{
 		"Approval help — " + req.Tool + " " + fmt.Sprintf("%q", req.Resource),
-		"Choose a trust scheme in three steps:",
-		"  1) access: r=read-only  w=read+write  b=shell",
-		"  2) scope: 1=once 2=session 3=project 4=global",
-		"  3) files (r/w, not once): c=current resource  a=all files + subdirs (**)",
+		"Choose a trust scheme:",
+		"  read tools: r=read-only  w=read+write (access step)",
+		"  write/edit: w=read+write (chosen automatically)",
+		"  bash: shell (chosen automatically; no files step)",
+		"  scope: 1=once 2=session 3=project 4=global",
+		"  files (read/write, not once): c=current resource  a=all files + subdirs (**)",
 		"  d=deny  Esc=back  ?=help",
-		"What access grants:",
-		"  r: read/grep/find/ls; w: those + write/edit; b: bash",
+		"Access: r: read/grep/find/ls; w: those + write/edit; bash: all bash commands",
 		"Scopes: session=memory; project=~/.we/permissions.yaml; global=all projects",
-		"For bash: b + 2/3/4 grants all bash commands (session/project/global).",
+		"For bash: scope 2/3/4 grants bash * for session/project/global; no files step.",
 		"Same menu manages rules: /perm (Esc closes, l=list, x=revoke, 0=reset, m=mode).",
 		"CLI: we perm list|allow|deny|revoke|reset|mode|read-all|all; /help /perm",
 		"Examples: /perm allow bash --scope session; /perm read-all --scope project;",
-		"          /perm all --scope session; /full-access; /mode ask|read-only",
+		"          /perm all --scope session; /full-access; /mode ask|read-all",
 	}
 	return strings.Join(lines, "\n")
 }
 
 func (s *session) approvalFooterHint(req core.ApprovalRequest) string {
 	if req.Tool == "bash" {
-		return "menu: b=shell -> scope 1/2/3/4 | d=deny ?=help"
+		return "menu: scope 1/2/3/4 (bash workspace incl. subdirs) | d=deny ?=help"
 	}
-	return "menu: r/w/b -> scope 1/2/3/4 -> files c/a | d=deny ?=help"
+	return "menu: access r/w -> scope 1/2/3/4 -> files c/a | d=deny ?=help"
 }
 
 func approvalDecisionLine(d core.ApprovalDecision, req core.ApprovalRequest) string {

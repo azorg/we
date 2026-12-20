@@ -157,7 +157,8 @@ messages`), фоновый вывод `!`, временные статусы/ф�
   дома — полный абсолютный путь, `REQ-TUI-010`), ветка git (если есть),
   имя сессии (если задано);
 - строка 2 — контекст `ctx:<used>%/<total>` в human-формате с
-  множителями `K`/`M` (например, `12.5%/128K`; без окна — `~<human>`),
+  множителями `K`/`M` (например, `12.5%/128K`; `total` — `context-window`
+  модели, при отсутствии — fallback `128K`, процент выводится всегда),
   накопленные токены входа/выхода/кэша (компактно `K`/`M`),
   стоимость (`cost:$X.XXXX`/валюта) **только если тариф (`input-cost`/
   `output-cost`/`cache-*` или `energy-j-per-token`/`power-watts` +
@@ -587,13 +588,18 @@ SKIP с причиной). Новые проверки `REQ-TUI-011..022` доб
 `/help <command>`, `/<command> -h|--help` без выполнения; проверка —
 unit-тесты реестра, golden/PTY/tmux `UI-004/006/022`,
 `AC-TUI-01/02/03`; реализация — план 0058.
-`REQ-TUI-023 (MUST)` — в истории TUI визуально различимы запрос
-пользователя (`> ` + `prompt`), thinking/reasoning (сворачиваемый
-`thinking:`-блок, `Ctrl+T`, `hide-thinking-block`), итог ассистента
-(markdown основного потока), tool-компоненты (`[tool]` accent/error) и
-очереди (`Steering:`/`Follow-up:` warning); смысл не зависит только от
+`REQ-TUI-023 (MUST)` — история TUI разделяет три группы, отделённые
+пустыми строками: запрос пользователя (`You:` + `> ` prompt),
+промежуточный вывод (thinking/reasoning `thinking:`-блок, `Ctrl+T`,
+`hide-thinking-block`, tool-компоненты `[tool]`, approval/denied,
+статусы/ошибки, очереди `Steering:`/`Follow-up:`) и итог ассистента
+(`Assistant:` + markdown основного потока); тон/фон запроса и ответа
+задаются темой (`userMessageText/Bg`, `assistantMessageText/Bg`),
+промежуточный вывод приглушён менее контрастной темой
+(`intermediateText/Bg`, fallback `muted`); смысл не зависит только от
 цвета (маркеры/атрибуты), `NO_COLOR`/plain сохраняет читаемость;
-проверка — golden/PTY/tmux, `research/0006`, `D-66`.
+проверка — golden/PTY/tmux, `TestChatThreeGroupsWithBlankSeparators`,
+`TestChatGroupsUseThemeMessageStyles`, `research/0006`, `D-66`.
 `REQ-TUI-024 (MUST)` — `@` в чате работает как в pi/opencode: живое
 fuzzy-автодополнение путей на границе токена, меню/навигация/Tab/Esc,
 несколько `@`, прикрепление содержимого файла/изображения при отправке;

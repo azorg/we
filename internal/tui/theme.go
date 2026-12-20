@@ -27,6 +27,16 @@ type Theme struct {
 	Text    string `yaml:"text" json:"text"`
 	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
 	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
+
+	// Message group styles. Text is a foreground SGR code, Bg is a
+	// background SGR code. Empty values fall back to Prompt/Text/Muted
+	// (and no background) so existing user themes keep working.
+	UserMessageText      string `yaml:"userMessageText,omitempty" json:"userMessageText,omitempty"`
+	UserMessageBg        string `yaml:"userMessageBg,omitempty" json:"userMessageBg,omitempty"`
+	AssistantMessageText string `yaml:"assistantMessageText,omitempty" json:"assistantMessageText,omitempty"`
+	AssistantMessageBg   string `yaml:"assistantMessageBg,omitempty" json:"assistantMessageBg,omitempty"`
+	IntermediateText     string `yaml:"intermediateText,omitempty" json:"intermediateText,omitempty"`
+	IntermediateBg       string `yaml:"intermediateBg,omitempty" json:"intermediateBg,omitempty"`
 }
 
 // BuiltinThemeNames lists the built-in themes (cterm-inspired palette set).
@@ -37,22 +47,22 @@ var BuiltinThemeNames = []string{
 }
 
 var builtinThemes = map[string]Theme{
-	"dark":        {Name: "dark", Header: "38;5;39;1", Accent: "38;5;214", Muted: "38;5;244", Error: "38;5;203;1", Success: "38;5;78", Warning: "38;5;221", Prompt: "38;5;45;1", Text: "38;5;252", Rule: "38;5;214;1"},
-	"light":       {Name: "light", Header: "38;5;25;1", Accent: "38;5;166", Muted: "38;5;244", Error: "38;5;160;1", Success: "38;5;28", Warning: "38;5;130", Prompt: "38;5;25;1", Text: "38;5;235", Rule: "38;5;25;1"},
-	"gost":        {Name: "gost", Header: "38;5;250;1", Accent: "38;5;244", Muted: "38;5;247", Error: "38;5;203;1", Success: "38;5;114", Warning: "38;5;222", Prompt: "38;5;250;1", Text: "38;5;253", Rule: "38;5;250;1"},
-	"green-unix":  {Name: "green-unix", Header: "38;5;46;1", Accent: "38;5;34", Muted: "38;5;28", Error: "38;5;196;1", Success: "38;5;46", Warning: "38;5;190", Prompt: "38;5;46;1", Text: "38;5;46", Rule: "38;5;46;1"},
-	"youth":       {Name: "youth", Header: "38;5;213;1", Accent: "38;5;117", Muted: "38;5;141", Error: "38;5;204;1", Success: "38;5;120", Warning: "38;5;228", Prompt: "38;5;213;1", Text: "38;5;255", Rule: "38;5;213;1"},
-	"cyberpunk":   {Name: "cyberpunk", Header: "38;5;201;1", Accent: "38;5;51", Muted: "38;5;99", Error: "38;5;197;1", Success: "38;5;46", Warning: "38;5;226", Prompt: "38;5;51;1", Text: "38;5;231", Rule: "38;5;51;1"},
-	"dracula":     {Name: "dracula", Header: "38;5;141;1", Accent: "38;5;212", Muted: "38;5;103", Error: "38;5;203;1", Success: "38;5;84", Warning: "38;5;228", Prompt: "38;5;117;1", Text: "38;5;255", Rule: "38;5;212;1"},
-	"gruvbox":     {Name: "gruvbox", Header: "38;5;214;1", Accent: "38;5;109", Muted: "38;5;243", Error: "38;5;167;1", Success: "38;5;142", Warning: "38;5;214", Prompt: "38;5;214;1", Text: "38;5;223", Rule: "38;5;214;1"},
-	"nord":        {Name: "nord", Header: "38;5;111;1", Accent: "38;5;116", Muted: "38;5;245", Error: "38;5;167;1", Success: "38;5;150", Warning: "38;5;222", Prompt: "38;5;111;1", Text: "38;5;255", Rule: "38;5;116;1"},
-	"catppuccin":  {Name: "catppuccin", Header: "38;5;183;1", Accent: "38;5;216", Muted: "38;5;146", Error: "38;5;211;1", Success: "38;5;151", Warning: "38;5;223", Prompt: "38;5;117;1", Text: "38;5;189", Rule: "38;5;216;1"},
-	"tokyo-night": {Name: "tokyo-night", Header: "38;5;111;1", Accent: "38;5;149", Muted: "38;5;61", Error: "38;5;204;1", Success: "38;5;114", Warning: "38;5;179", Prompt: "38;5;141;1", Text: "38;5;189", Rule: "38;5;149;1"},
-	"one-dark":    {Name: "one-dark", Header: "38;5;75;1", Accent: "38;5;173", Muted: "38;5;243", Error: "38;5;204;1", Success: "38;5;107", Warning: "38;5;180", Prompt: "38;5;75;1", Text: "38;5;253", Rule: "38;5;75;1"},
-	"one-half":    {Name: "one-half", Header: "38;5;110;1", Accent: "38;5;216", Muted: "38;5;246", Error: "38;5;204;1", Success: "38;5;108", Warning: "38;5;222", Prompt: "38;5;110;1", Text: "38;5;253", Rule: "38;5;110;1"},
+	"dark":        {Name: "dark", Header: "38;5;39;1", Accent: "38;5;214", Muted: "38;5;244", Error: "38;5;203;1", Success: "38;5;78", Warning: "38;5;221", Prompt: "38;5;45;1", Text: "38;5;252", Rule: "38;5;214;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"light":       {Name: "light", Header: "38;5;25;1", Accent: "38;5;166", Muted: "38;5;244", Error: "38;5;160;1", Success: "38;5;28", Warning: "38;5;130", Prompt: "38;5;25;1", Text: "38;5;235", Rule: "38;5;25;1", UserMessageBg: "48;5;254", AssistantMessageBg: "48;5;255"},
+	"gost":        {Name: "gost", Header: "38;5;250;1", Accent: "38;5;244", Muted: "38;5;247", Error: "38;5;203;1", Success: "38;5;114", Warning: "38;5;222", Prompt: "38;5;250;1", Text: "38;5;253", Rule: "38;5;250;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"green-unix":  {Name: "green-unix", Header: "38;5;46;1", Accent: "38;5;34", Muted: "38;5;28", Error: "38;5;196;1", Success: "38;5;46", Warning: "38;5;190", Prompt: "38;5;46;1", Text: "38;5;46", Rule: "38;5;46;1", UserMessageBg: "48;5;22", AssistantMessageBg: "48;5;22"},
+	"youth":       {Name: "youth", Header: "38;5;213;1", Accent: "38;5;117", Muted: "38;5;141", Error: "38;5;204;1", Success: "38;5;120", Warning: "38;5;228", Prompt: "38;5;213;1", Text: "38;5;255", Rule: "38;5;213;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"cyberpunk":   {Name: "cyberpunk", Header: "38;5;201;1", Accent: "38;5;51", Muted: "38;5;99", Error: "38;5;197;1", Success: "38;5;46", Warning: "38;5;226", Prompt: "38;5;51;1", Text: "38;5;231", Rule: "38;5;51;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"dracula":     {Name: "dracula", Header: "38;5;141;1", Accent: "38;5;212", Muted: "38;5;103", Error: "38;5;203;1", Success: "38;5;84", Warning: "38;5;228", Prompt: "38;5;117;1", Text: "38;5;255", Rule: "38;5;212;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"gruvbox":     {Name: "gruvbox", Header: "38;5;214;1", Accent: "38;5;109", Muted: "38;5;243", Error: "38;5;167;1", Success: "38;5;142", Warning: "38;5;214", Prompt: "38;5;214;1", Text: "38;5;223", Rule: "38;5;214;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"nord":        {Name: "nord", Header: "38;5;111;1", Accent: "38;5;116", Muted: "38;5;245", Error: "38;5;167;1", Success: "38;5;150", Warning: "38;5;222", Prompt: "38;5;111;1", Text: "38;5;255", Rule: "38;5;116;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"catppuccin":  {Name: "catppuccin", Header: "38;5;183;1", Accent: "38;5;216", Muted: "38;5;146", Error: "38;5;211;1", Success: "38;5;151", Warning: "38;5;223", Prompt: "38;5;117;1", Text: "38;5;189", Rule: "38;5;216;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"tokyo-night": {Name: "tokyo-night", Header: "38;5;111;1", Accent: "38;5;149", Muted: "38;5;61", Error: "38;5;204;1", Success: "38;5;114", Warning: "38;5;179", Prompt: "38;5;141;1", Text: "38;5;189", Rule: "38;5;149;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"one-dark":    {Name: "one-dark", Header: "38;5;75;1", Accent: "38;5;173", Muted: "38;5;243", Error: "38;5;204;1", Success: "38;5;107", Warning: "38;5;180", Prompt: "38;5;75;1", Text: "38;5;253", Rule: "38;5;75;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
+	"one-half":    {Name: "one-half", Header: "38;5;110;1", Accent: "38;5;216", Muted: "38;5;246", Error: "38;5;204;1", Success: "38;5;108", Warning: "38;5;222", Prompt: "38;5;110;1", Text: "38;5;253", Rule: "38;5;110;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
 	// pi is a pi-inspired palette (not a byte-for-byte copy): bright accents,
 	// occasional background highlights for header/prompt/rules/footer.
-	"pi": {Name: "pi", Header: "38;5;75;48;5;236;1", Accent: "38;5;213;1", Muted: "38;5;245", Error: "38;5;203;48;5;236;1", Success: "38;5;114", Warning: "38;5;221", Prompt: "38;5;39;48;5;236;1", Text: "38;5;252", Rule: "38;5;75;48;5;235;1", Footer: "38;5;250;48;5;235"},
+	"pi": {Name: "pi", Header: "38;5;75;48;5;236;1", Accent: "38;5;213;1", Muted: "38;5;245", Error: "38;5;203;48;5;236;1", Success: "38;5;114", Warning: "38;5;221", Prompt: "38;5;39;48;5;236;1", Text: "38;5;252", Rule: "38;5;75;48;5;235;1", Footer: "38;5;250;48;5;235", UserMessageText: "38;5;39;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
 }
 
 func themesDir() string {
@@ -74,6 +84,7 @@ func LookupTheme(name string) (Theme, bool) {
 		name = "dark"
 	}
 	if t, ok := builtinThemes[name]; ok {
+		fillThemeDefaults(&t)
 		return t, true
 	}
 	dir := themesDir()
@@ -131,6 +142,18 @@ func parseThemeFile(path, fallbackName string) (Theme, bool) {
 			t.Rule = code
 		case "footer":
 			t.Footer = code
+		case "usermessagetext":
+			t.UserMessageText = code
+		case "usermessagebg":
+			t.UserMessageBg = sgrBgFromColor(v)
+		case "assistantmessagetext":
+			t.AssistantMessageText = code
+		case "assistantmessagebg":
+			t.AssistantMessageBg = sgrBgFromColor(v)
+		case "intermediatetext":
+			t.IntermediateText = code
+		case "intermediatebg":
+			t.IntermediateBg = sgrBgFromColor(v)
 		}
 	}
 	fillThemeDefaults(&t)
@@ -220,6 +243,48 @@ func fillThemeDefaults(t *Theme) {
 	if t.Footer == "" {
 		t.Footer = def.Muted
 	}
+	if t.UserMessageText == "" {
+		t.UserMessageText = t.Prompt
+	}
+	if t.AssistantMessageText == "" {
+		t.AssistantMessageText = t.Text
+	}
+	if t.IntermediateText == "" {
+		t.IntermediateText = t.Muted
+	}
+}
+
+// sgrBgFromColor converts a theme background value (256-color number, #rrggbb,
+// or raw SGR parameters) to background SGR parameters.
+func sgrBgFromColor(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return ""
+	}
+	if strings.HasPrefix(v, "#") && len(v) == 7 {
+		r, err1 := strconv.ParseInt(v[1:3], 16, 64)
+		g, err2 := strconv.ParseInt(v[3:5], 16, 64)
+		b, err3 := strconv.ParseInt(v[5:7], 16, 64)
+		if err1 == nil && err2 == nil && err3 == nil {
+			return fmt.Sprintf("48;2;%d;%d;%d", r, g, b)
+		}
+	}
+	if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 255 {
+		return fmt.Sprintf("48;5;%d", n)
+	}
+	return v
+}
+
+// joinSGR joins non-empty SGR parameter strings with semicolons.
+func joinSGR(parts ...string) string {
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.Trim(strings.TrimSpace(p), ";")
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, ";")
 }
 
 // sgrFromColor converts a theme color value (256-color number, #rrggbb, or

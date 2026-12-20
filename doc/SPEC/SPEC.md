@@ -25,7 +25,10 @@
 1.2. Назначение: переносимый ИИ-агент для терминала (CLI и TUI) с простой
 конфигурацией YAML/JSON, привычными командами pi/opencode/codewhale,
 облачными и локальными LLM, расширениями (prompt/MCP/skill, Go, Lua,
-Python), субагентами/оркестрацией и документацией RU/EN.
+Python), субагентами/оркестрацией и документацией RU/EN. ИИ-агент —
+инструмент структурированного общения человека и LLM: запрос
+пользователя, промежуточные действия/рассуждения и итоговый ответ
+визуально разделены.
 
 1.3. Решаемая проблема: тяжёлые рантаймы/зависимости, непрозрачная
 конфигурация, сложное написание расширений ИИ, разрозненные привычки
@@ -310,10 +313,12 @@ pi/opencode/codewhale.
 - `REQ-TUI-016 (MUST)` **Семантические токены тем и возможности
   терминала.** TUI MUST использовать семантические цветовые токены
   (accent/border*, success/error/warning, muted/dim/text, thinkingText,
-  selectedBg/searchMatch*, scrollbar*, userMessage*/customMessage*,
+  selectedBg/searchMatch*, scrollbar*, userMessageText/Bg,
+  assistantMessageText/Bg, intermediateText/Bg, customMessage*,
   toolPending/Success/ErrorBg/toolTitle/toolOutput, md*, toolDiff*,
   syntax*, thinkingOff..Max, bashMode) с fallback-цепочками и
-  пользовательскими YAML/JSON-темами; MUST запрашивать палитру
+  пользовательскими YAML/JSON-темами (пустые message-токены наследуют
+  `prompt`/`text`/`muted` и не задают фон); MUST запрашивать палитру
   терминала (OSC 10/11/4 + DA1-сентинел, таймаут, поздние ответы),
   поддерживать truecolor/256/16 fallback, «цвет терминала по
   умолчанию» (пустое значение) и dim-токены, определять светлую/тёмную
@@ -409,12 +414,20 @@ pi/opencode/codewhale.
   Проверка: unit-тест реестра (100% команд имеют help/completion),
   golden/PTY/tmux `UI-004`/`UI-006`/`UI-022`, `AC-TUI-01/02/03`;
   реализация — план 0058 (`WE-0061`).
-- `REQ-TUI-023 (MUST)` **Выделение сообщений в истории TUI.** Запрос
-  пользователя (`> ` + prompt), thinking/reasoning (сворачиваемый
-  thinking-блок), итог ассистента (markdown), tool-компоненты и очереди
-  визуально различимы цветом/атрибутами/маркерами без зависимости только
-  от цвета; `NO_COLOR`/plain читаемы; проверка — golden/PTY/tmux,
-  `research/0006`, `D-66`.
+- `REQ-TUI-023 (MUST)` **Структурированное общение человек↔LLM и
+  выделение сообщений в истории TUI.** История TUI MUST разделять три
+  группы, отделённые пустыми строками и помеченные маркерами: (1) исходный
+  запрос пользователя (`You:` + `> ` prompt), (2) весь промежуточный вывод
+  между вопросом и ответом (thinking/reasoning сворачиваемый
+  `thinking:`-блок, tool/bash-компоненты, approval/denied, статусы/ошибки,
+  очереди), (3) итоговый ответ ассистента (`Assistant:` + markdown).
+  Тон/фон запроса и ответа MUST задаваться темой (`userMessageText/Bg`,
+  `assistantMessageText/Bg`; fallback `prompt`/`text`), а промежуточный
+  вывод MUST быть приглушён менее контрастной раскраской темы
+  (`intermediateText/Bg`; fallback `muted`), не теряя смысловые маркеры;
+  смысл не зависит только от цвета, `NO_COLOR`/plain сохраняют читаемость
+  и границы; проверка — golden/PTY/tmux, `TestChatThreeGroupsWithBlankSeparators`,
+  `TestChatGroupsUseThemeMessageStyles`, `research/0006`, `D-66`.
 - `REQ-TUI-024 (MUST)` **Символ `@` в чате — паритет с pi/opencode.**
   В чате TUI символ `@` MUST работать так же, как в pi 1.10.0 и opencode:
   на границе токена (в начале строки или после пробела/разделителя/
@@ -483,7 +496,9 @@ pi/opencode/codewhale.
   персонала для первого запуска и типовых действий. Approval и `/perm`
   MUST использовать одно общее меню доверия и один `perm.Service`:
   выбор доступа (`r`=read-only `read/grep/find/ls`, `w`=read+write
-  `+write/edit`, `b`=shell `bash`), области (`1`=once только в Approval,
+  `+write/edit`, `b`=shell `bash`; недоступные для текущего инструмента
+  варианты не показываются: для `bash` сразу scope, для `write/edit`
+  сразу read+write), области (`1`=once только в Approval,
   `2`=session, `3`=project, `4`=global), покрытия файлов для `r`/`w`
   (`c`=текущий ресурс/файл/каталог, `a`=все файлы и подкаталоги `**`);
   `d`=deny, `Esc`=назад/закрыть, `?`=полная справка; для `/perm`
@@ -491,7 +506,8 @@ pi/opencode/codewhale.
   применяет правило через общий сервис (once — только текущий вызов;
   session/project/global — `~/.we/permissions.yaml` для project/global),
   показывает понятный итог и не приводит к approval loop; `bash`+scope
-  даёт `bash *`, `r`/`w`+`a` — `**`. Проверка: unit/PTY/tmux, golden,
+  даёт `bash *` (для `bash` шаг файлов отсутствует), `r`/`w`+`a` — `**`.
+  Проверка: unit/PTY/tmux, golden,
   `TestApprovalTrustMenuFlowAndManageMenu`,
   `TestLineModeExecutorAndApprovalPrompt`,
   `TestLineModeApprovalGlobalOption`, `/help /perm`, `AC-TUI-01/02`.
@@ -717,11 +733,15 @@ pi/opencode/codewhale.
   если тариф указан в настройках модели; без тарифа поле `cost:` не
   выводится**) и в `usage` JSONL/RPC (`cost`, `cost_known`, `currency`,
   `energy_kwh`, `duration_ms`); значения валидируются (неотрицательные)
-  и переживают YAML/JSON round-trip. Контекст в футере —
-  `ctx:<used>%/<total>` с human-множителями `K`/`M` (например,
-  `12.5%/128K`). Проверка: `TestModelPricingAndEnergyConfig`,
-  `TestCostAccounting*`, `TestFooterCostFormatting`,
-  `TestContextUsageFormatting`, `AC-E2E-001`, `AC-CFG-06`.
+  и переживают YAML/JSON round-trip. Контекст в футере MUST всегда
+  выводиться как процент заполненности модели: `ctx:<used>%/<total>` с
+  human-множителями `K`/`M` (например, `12.5%/128K`); `total` берётся из
+  `context-window` модели, а при его отсутствии используется
+  документированный fallback `128K`, чтобы процент выводился всегда (форма
+  `ctx:~<human>` не используется). Проверка:
+  `TestModelPricingAndEnergyConfig`, `TestCostAccounting*`,
+  `TestFooterCostFormatting`, `TestContextUsageFormatting`,
+  `AC-E2E-001`, `AC-CFG-06`.
 - `REQ-LLM-014 (MUST)` **Энергия локальных моделей: Дж/токен или
   мощность × время.** Если у модели задан `energy-j-per-token > 0`, энергия
   вызова MUST считаться как `E_Дж = total_tokens × energy-j-per-token`,

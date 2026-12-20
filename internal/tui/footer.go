@@ -106,23 +106,31 @@ func formatTokenCount(n int) string {
 	return fmt.Sprintf("%d", n)
 }
 
+// defaultContextWindow is the fallback model context window (tokens) used
+// when models.yaml does not set context-window. The footer always reports a
+// percentage of context fill; set context-window for an exact denominator.
+const defaultContextWindow = 128000
+
 // formatContextUsage formats context usage as "used% / total human" (pi
-// style), for example "12.5%/128K"; with no configured window it falls back
-// to "~<human estimate>".
+// style), for example "12.5%/128K"; without a configured window the default
+// 128K fallback is used so the percentage is always shown.
 func formatContextUsage(used, limit int) string {
-	if limit > 0 {
-		pct := float64(used) / float64(limit) * 100
-		return fmt.Sprintf("%.1f%%/%s", pct, formatTokenCount(limit))
+	if limit <= 0 {
+		limit = defaultContextWindow
 	}
-	return "~" + formatTokenCount(used)
+	pct := float64(used) / float64(limit) * 100
+	return fmt.Sprintf("%.1f%%/%s", pct, formatTokenCount(limit))
+}
+
+func (s *session) contextWindowLimit() int {
+	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil && r.ContextWindow > 0 {
+		return r.ContextWindow
+	}
+	return defaultContextWindow
 }
 
 func (s *session) contextUsageText() string {
-	limit := 0
-	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
-		limit = r.ContextWindow
-	}
-	return formatContextUsage(s.contextEstimate(), limit)
+	return formatContextUsage(s.contextEstimate(), s.contextWindowLimit())
 }
 
 func (s *session) pricing() (core.Pricing, bool) {

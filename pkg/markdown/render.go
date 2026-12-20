@@ -26,21 +26,28 @@ func Render(text string, style Style) []string {
 	text = strings.ReplaceAll(text, "\r", "\n")
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	var out []string
+	base := joinSGR(style.Text, style.Background)
+	emit := func(line string) {
+		if line != "" && style.Colors && base != "" {
+			line = strings.ReplaceAll(line, "\x1b[0m", "\x1b[0m\x1b["+base+"m")
+			line = "\x1b[" + base + "m" + line + "\x1b[0m"
+		}
+		out = append(out, line)
+	}
 	inFence := false
 	fenceLang := ""
 	var fenceLines []string
 	flushFence := func() {
 		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(fenceLang)), "diff") {
-			base := style.CodeBlock
 			for _, fl := range fenceLines {
-				out = append(out, wrap("  "+sanitize(fl), base, style.Colors))
+				emit(wrapStyled("  "+sanitize(fl), style.CodeBlock, style))
 			}
 			fenceLines = nil
 			return
 		}
 		ds := diff.Style{Colors: style.Colors, Plus: style.Plus, Minus: style.Minus, Hunk: style.Hunk}
 		for _, dl := range diff.Render(strings.Join(fenceLines, "\n"), ds) {
-			out = append(out, "  "+dl)
+			emit("  " + dl)
 		}
 		fenceLines = nil
 	}
@@ -63,19 +70,19 @@ func Render(text string, style Style) []string {
 			continue
 		}
 		if trim == "" {
-			out = append(out, "")
+			emit("")
 			continue
 		}
 		if strings.HasPrefix(trim, "---") || strings.HasPrefix(trim, "***") {
-			out = append(out, wrap("────────────────", style.Muted, style.Colors))
+			emit(wrapStyled("────────────────", style.Muted, style))
 			continue
 		}
 		if m := headingRe.FindStringSubmatch(trim); m != nil {
-			out = append(out, wrap(inline(m[2], style), style.Heading, style.Colors))
+			emit(wrapStyled(inline(m[2], style), style.Heading, style))
 			continue
 		}
 		if strings.HasPrefix(trim, "> ") || trim == ">" {
-			out = append(out, wrap("│ "+inline(strings.TrimSpace(strings.TrimPrefix(trim, ">")), style), style.Muted, style.Colors))
+			emit(wrapStyled("│ "+inline(strings.TrimSpace(strings.TrimPrefix(trim, ">")), style), style.Muted, style))
 			continue
 		}
 		if m := listRe.FindStringSubmatch(clean); m != nil {
@@ -84,10 +91,10 @@ func Render(text string, style Style) []string {
 			if strings.HasSuffix(m[2], ".") {
 				bullet = m[2]
 			}
-			out = append(out, wrap(indent+bullet+" "+inline(m[3], style), style.Muted, style.Colors))
+			emit(wrapStyled(indent+bullet+" "+inline(m[3], style), style.Muted, style))
 			continue
 		}
-		out = append(out, inline(clean, style))
+		emit(inline(clean, style))
 	}
 	if inFence {
 		flushFence()
@@ -103,14 +110,14 @@ func inline(text string, style Style) string {
 		if len(sub) < 2 {
 			return m
 		}
-		return wrap(sub[1], style.Code, style.Colors)
+		return wrapStyled(sub[1], style.Code, style)
 	})
 	text = boldRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := boldRe.FindStringSubmatch(m)
 		if len(sub) < 2 {
 			return m
 		}
-		return wrap(sub[1], style.Bold, style.Colors)
+		return wrapStyled(sub[1], style.Bold, style)
 	})
 	text = linkRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := linkRe.FindStringSubmatch(m)
@@ -120,9 +127,9 @@ func inline(text string, style Style) string {
 		label := sub[1]
 		url := sub[2]
 		if url == "" || url == label {
-			return wrap(label, style.Link, style.Colors)
+			return wrapStyled(label, style.Link, style)
 		}
-		return wrap(label+" ("+url+")", style.Link, style.Colors)
+		return wrapStyled(label+" ("+url+")", style.Link, style)
 	})
 	return text
 }
@@ -142,11 +149,26 @@ func sanitize(line string) string {
 	return b.String()
 }
 
-func wrap(text, sgr string, colors bool) string {
-	if !colors || sgr == "" || text == "" {
+func joinSGR(parts ...string) string {
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.Trim(strings.TrimSpace(p), ";")
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return strings.Join(out, ";")
+}
+
+func wrapStyled(text, sgr string, style Style) string {
+	if !style.Colors || text == "" {
 		return text
 	}
-	return "\x1b[" + sgr + "m" + text + "\x1b[0m"
+	code := joinSGR(sgr, style.Text, style.Background)
+	if code == "" {
+		return text
+	}
+	return "\x1b[" + code + "m" + text + "\x1b[0m"
 }
 
 // VisibleWidth returns the display width of a line ignoring ANSI SGR escapes.

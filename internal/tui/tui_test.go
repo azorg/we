@@ -161,7 +161,7 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 		}
 		return core.Result{Text: "reply text", Messages: []llm.Message{{Role: "assistant", Content: "reply text"}}}, nil
 	}
-	input := "hello world\nb\n1\n/quit\n"
+	input := "hello world\n1\n/quit\n"
 	var out bytes.Buffer
 	err := New().Run(context.Background(), Options{
 		Streams:         Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
@@ -183,7 +183,7 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 	if decision != core.ApprovalOnce {
 		t.Errorf("approval decision = %q, want once", decision)
 	}
-	if !strings.Contains(out.String(), "reply text") || !strings.Contains(out.String(), "[approval]") || !strings.Contains(out.String(), "access: r=read-only") {
+	if !strings.Contains(out.String(), "reply text") || !strings.Contains(out.String(), "[approval]") || !strings.Contains(out.String(), "scope: 1=once 2=session 3=project 4=global") {
 		t.Errorf("output = %q", out.String())
 	}
 }
@@ -1349,8 +1349,11 @@ func TestContextUsageFormatting(t *testing.T) {
 	if got := formatContextUsage(16000, 128000); got != "12.5%/128K" {
 		t.Errorf("formatContextUsage = %q, want 12.5%%/128K", got)
 	}
-	if got := formatContextUsage(0, 0); got != "~0" {
-		t.Errorf("formatContextUsage(0,0) = %q, want ~0", got)
+	if got := formatContextUsage(0, 0); got != "0.0%/128K" {
+		t.Errorf("formatContextUsage(0,0) = %q, want 0.0%%/128K", got)
+	}
+	if got := formatContextUsage(604, 0); got != "0.5%/128K" {
+		t.Errorf("formatContextUsage(604,0) = %q, want 0.5%%/128K", got)
 	}
 }
 
@@ -1471,9 +1474,9 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 	text := strings.Join(s.transcript, "\n")
 	for _, want := range []string{
 		"Approval help — bash \"git status\"",
-		"Choose a trust scheme in three steps:",
-		"1) access: r=read-only  w=read+write  b=shell",
-		"2) scope: 1=once 2=session 3=project 4=global",
+		"Choose a trust scheme:",
+		"read tools: r=read-only  w=read+write (access step)",
+		"scope: 1=once 2=session 3=project 4=global",
 		"/perm allow bash --scope session",
 		"/perm read-all --scope project",
 		"/full-access",
@@ -1491,6 +1494,26 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 	s.handleApprovalInput('p', 0, nil)
 	if got := <-ch; got != core.ApprovalProject {
 		t.Errorf("p after help = %q, want ApprovalProject", got)
+	}
+}
+
+func TestApprovalBashMenuSkipsAccessAndFiles(t *testing.T) {
+	m := newApprovalTrustMenu(core.ApprovalRequest{Tool: "bash", Resource: "git status"})
+	if m.stage != "scope" || m.access != "shell" {
+		t.Fatalf("bash menu start = %+v", m)
+	}
+	s := &session{trustMenu: m, mode: core.PermissionChat}
+	lines := strings.Join(s.trustMenuLines(), "\n")
+	if !strings.Contains(lines, "scope: 1=once 2=session 3=project 4=global") || !strings.Contains(lines, "no files step") {
+		t.Errorf("bash scope hints = %q", lines)
+	}
+	if strings.Contains(lines, "access: r=") {
+		t.Errorf("bash menu must not offer invalid r/w access: %q", lines)
+	}
+	// write tool skips access and starts at scope with read+write.
+	wm := newApprovalTrustMenu(core.ApprovalRequest{Tool: "write", Resource: "a.txt"})
+	if wm.stage != "scope" || wm.access != "readwrite" {
+		t.Errorf("write menu start = %+v", wm)
 	}
 }
 

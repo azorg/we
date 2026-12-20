@@ -5,6 +5,7 @@ package tui
 import (
 	"context"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -116,6 +117,64 @@ func TestComponentKeybindingsAndModelSave(t *testing.T) {
 	}
 	if loaded.DefaultModel != "mock/m1" {
 		t.Errorf("saved default-model = %q, transcript=%v", loaded.DefaultModel, s.transcript)
+	}
+}
+
+func TestChatThreeGroupsWithBlankSeparators(t *testing.T) {
+	s := &session{rawMode: true, mode: core.PermissionChat, transcript: []string{"startup"}}
+	s.beginUserGroup("hello")
+	s.ensureIntermediateGroup()
+	s.say("[tool] bash (ok) echo hi")
+	s.beginAssistantGroup()
+	s.sayMarkdown("final answer")
+	s.ensureBlankLine()
+	text := strings.Join(s.transcript, "\n")
+	for _, want := range []string{
+		"startup\n\nYou:\n> hello\n\nIntermediate:\n[tool] bash (ok) echo hi\n\nAssistant:\nfinal answer\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("chat groups/blank lines missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestChatGroupsUseThemeMessageStyles(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	themes := filepath.Join(agentDir, "themes")
+	if err := os.MkdirAll(themes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := "userMessageText: \"45\"\nuserMessageBg: \"236\"\nassistantMessageText: \"252\"\nassistantMessageBg: \"235\"\nintermediateText: \"244\"\nintermediateBg: \"234\"\n"
+	if err := os.WriteFile(filepath.Join(themes, "structured.yaml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	th, ok := LookupTheme("structured")
+	if !ok || th.UserMessageText != "38;5;45" || th.UserMessageBg != "48;5;236" || th.AssistantMessageText != "38;5;252" || th.IntermediateText != "38;5;244" || th.IntermediateBg != "48;5;234" {
+		t.Fatalf("structured theme = %+v ok=%v", th, ok)
+	}
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := &session{
+		out: f, rawMode: true, colors: true, mode: core.PermissionChat, modelRef: "m",
+		themeName: "structured", theme: th, redaction: redact.NewDefault(),
+		opts:       Options{WorkDir: "/tmp"},
+		transcript: []string{"You:", "> hello", "", "Intermediate:", "[tool] bash (ok) echo hi", "", "Assistant:", "final answer"},
+	}
+	s.renderRawAt(f, []rune(""), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	for _, want := range []string{
+		"\x1b[38;5;45;48;5;236m",
+		"\x1b[38;5;244;48;5;234m",
+		"\x1b[38;5;252;48;5;235m",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("render missing message style %q", want)
+		}
 	}
 }
 

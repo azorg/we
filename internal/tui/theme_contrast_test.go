@@ -103,6 +103,25 @@ func TestThemeContrastAllBuiltins(t *testing.T) {
 				t.Errorf("%s.%s contrast %.2f < %.1f (code %q)", name, field, ratio, minContrast, code)
 			}
 		}
+		pairs := []struct {
+			name string
+			fg   string
+			bg   string
+		}{
+			{"userMessage", th.UserMessageText, th.UserMessageBg},
+			{"assistantMessage", th.AssistantMessageText, th.AssistantMessageBg},
+			{"intermediate", th.IntermediateText, th.IntermediateBg},
+		}
+		for _, pair := range pairs {
+			if strings.TrimSpace(pair.fg) == "" {
+				t.Errorf("%s.%s empty", name, pair.name)
+				continue
+			}
+			code := joinSGR(pair.fg, pair.bg)
+			if ratio := sgrContrast(code, bg); ratio < 3.0 {
+				t.Errorf("%s.%s contrast %.2f < 3.0 (code %q)", name, pair.name, ratio, code)
+			}
+		}
 	}
 }
 

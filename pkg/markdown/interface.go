@@ -6,6 +6,10 @@ package markdown
 type Style struct {
 	// Colors enables ANSI SGR wrapping.
 	Colors bool
+	// Text colors plain text not matched by inline rules.
+	Text string
+	// Background sets a base background SGR for every rendered line.
+	Background string
 	// Heading colors headings (# .. ######).
 	Heading string
 	// Bold colors **bold** text.

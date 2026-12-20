@@ -76,8 +76,9 @@ defaults. Неизвестные ключи — предупреждение (и
   `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
   gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half/pi; пользовательские
   темы — YAML `~/.we/themes/*.yaml`, JSON — второй вариант; необязательные
-  `rule`/`footer` SGR с фоном); смена темы
-  применяется «на лету»;
+  `rule`/`footer` SGR с фоном, а также `userMessageText/Bg`,
+  `assistantMessageText/Bg`, `intermediateText/Bg` для групп диалога
+  вопрос/промежуточно/ответ); смена темы применяется «на лету»;
 - `redaction`: `disable` (по умолчанию `false` — маскирование включено),
   `entities`, `allowlist`,
   `tags`, `style` (`placeholder` default | `surrogate`),

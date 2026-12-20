@@ -125,6 +125,8 @@ type session struct {
 	energyStep            int
 	execEvents            chan core.Event
 	streamText            string
+	chatGroup             string
+	intermediateOpen      bool
 	streamThinking        string
 	toolEntries           []toolEntry
 	toolExpanded          bool
@@ -496,9 +498,77 @@ func (s *session) inputPromptPrefix() string {
 	return prompt
 }
 
+func (s *session) ensureBlankLine() {
+	if len(s.transcript) > 0 && strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "" {
+		s.transcript = append(s.transcript, "")
+	}
+}
+
+func (s *session) beginUserGroup(line string) {
+	s.ensureBlankLine()
+	s.say("You:")
+	s.say("> " + line)
+	s.chatGroup = "user"
+	s.intermediateOpen = false
+}
+
+func (s *session) ensureIntermediateGroup() {
+	if s.intermediateOpen {
+		return
+	}
+	s.ensureBlankLine()
+	s.say("Intermediate:")
+	s.chatGroup = "intermediate"
+	s.intermediateOpen = true
+}
+
+func (s *session) beginAssistantGroup() {
+	s.ensureBlankLine()
+	s.say("Assistant:")
+	s.chatGroup = "assistant"
+}
+
+func (s *session) userMessageCodes() (string, string) {
+	text := s.theme.UserMessageText
+	if text == "" {
+		text = s.theme.Prompt
+	}
+	return text, s.theme.UserMessageBg
+}
+
+func (s *session) assistantMessageCodes() (string, string) {
+	text := s.theme.AssistantMessageText
+	if text == "" {
+		text = s.theme.Text
+	}
+	return text, s.theme.AssistantMessageBg
+}
+
+func (s *session) intermediateMessageCodes() (string, string) {
+	text := s.theme.IntermediateText
+	if text == "" {
+		text = s.theme.Muted
+	}
+	return text, s.theme.IntermediateBg
+}
+
+func (s *session) paintMessageLine(line, text, bg string, width int) string {
+	code := joinSGR(text, bg)
+	if code == "" {
+		return line
+	}
+	if bg != "" && width > 0 {
+		if gap := width - markdown.VisibleWidth(line); gap > 0 {
+			line += strings.Repeat(" ", gap)
+		}
+	}
+	return Paint(line, code, true)
+}
+
 func (s *session) sayMarkdown(text string) {
 	s.separateWelcome()
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
+	style.Text, style.Background = s.assistantMessageCodes()
 	style.Heading = s.theme.Header
 	style.Code = s.theme.Warning
 	style.CodeBlock = s.theme.Text
@@ -1049,14 +1119,18 @@ func (s *session) maybeAutoCompact(prompt string) error {
 		return nil
 	}
 	resolved, err := s.cfg.Resolve(s.effectiveModelRef())
-	if err != nil || resolved.ContextWindow <= 0 {
+	if err != nil {
 		return nil
+	}
+	limit := resolved.ContextWindow
+	if limit <= 0 {
+		limit = defaultContextWindow
 	}
 	reserve := s.cfg.Compaction.ReserveTokens
 	if reserve < 0 {
 		reserve = 0
 	}
-	if s.estimateContextTokens(prompt) <= resolved.ContextWindow-reserve {
+	if s.estimateContextTokens(prompt) <= limit-reserve {
 		return nil
 	}
 	s.say("Compacting context...")
@@ -1091,20 +1165,23 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		return
 	}
 	if err := s.maybeAutoCompact(line); err != nil {
-		s.say("> " + line)
+		s.beginUserGroup(line)
+		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
 	}
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
 	if err != nil {
-		s.say("> " + line)
+		s.beginUserGroup(line)
+		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
 	}
-	s.say("> " + line)
+	s.beginUserGroup(line)
 	approver := &tuiApprover{session: s}
 	res, err := s.opts.Executor(ctx, expanded, attachments, s.history, s.mode, s.effectiveModelRef(), approver, nil)
 	if err != nil {
+		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
 	}
@@ -1344,13 +1421,15 @@ func (s *session) expandCustomCommand(line string) (string, bool) {
 
 func (s *session) startExec(ctx context.Context, line string) {
 	if err := s.maybeAutoCompact(line); err != nil {
-		s.say("> " + line)
+		s.beginUserGroup(line)
+		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
 	}
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
-	s.say("> " + line)
+	s.beginUserGroup(line)
 	if err != nil {
+		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
 	}
@@ -1401,8 +1480,10 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	case core.EventTextDelta:
 		s.streamText += ev.Delta
 	case core.EventThinkingDelta:
+		s.ensureIntermediateGroup()
 		s.streamThinking += ev.Delta
 	case core.EventToolStart:
+		s.ensureIntermediateGroup()
 		s.toolEntries = append(s.toolEntries, toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()})
 	case core.EventToolEnd:
 		for i := len(s.toolEntries) - 1; i >= 0; i-- {
@@ -1450,11 +1531,13 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	s.pendingApproval = nil
 	s.flushToolEntries()
 	if out.err != nil {
+		s.ensureIntermediateGroup()
 		if strings.Contains(out.err.Error(), "context canceled") {
 			s.say("aborted")
 		} else {
 			s.say("error: " + out.err.Error())
 		}
+		s.ensureBlankLine()
 	} else {
 		s.applyExecResult(ctx, out.res)
 	}
@@ -1571,6 +1654,7 @@ func (s *session) flushToolEntries() {
 	if len(s.toolEntries) == 0 {
 		return
 	}
+	s.ensureIntermediateGroup()
 	for _, e := range s.toolEntries {
 		for _, line := range s.renderToolEntry(e) {
 			s.transcript = append(s.transcript, line)
@@ -1595,7 +1679,9 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	}
 	if res.Text != "" {
 		s.lastResp = res.Text
+		s.beginAssistantGroup()
 		s.sayMarkdown(res.Text)
+		s.ensureBlankLine()
 	}
 	s.scroll = 0
 	s.saveCurrentSession(ctx)
@@ -2391,7 +2477,7 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		return d, nil
 	}
 	s := a.session
-	s.trustMenu = &trustMenu{mode: "approval", req: req, stage: "access"}
+	s.trustMenu = newApprovalTrustMenu(req)
 	defer func() { s.trustMenu = nil }()
 	for {
 		fmt.Fprintln(s.out, strings.Join(s.trustMenuLines(), "\n"))
@@ -2611,7 +2697,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 			continue
 		case call := <-s.approvalCh:
 			s.pendingApproval = &call
-			s.trustMenu = &trustMenu{mode: "approval", req: call.req, stage: "access"}
+			s.trustMenu = newApprovalTrustMenu(call.req)
 			s.renderRaw(out, s.editBuffer)
 			continue
 		case ev := <-s.execEvents:
@@ -2876,30 +2962,43 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	// Transcript wrapping with output padding 1 and optional scrollbar column.
-	buildTranscript := func(width int) []string {
+	buildTranscript := func(width int) ([]string, []string) {
 		if width < 1 {
 			width = 1
 		}
 		var all []string
-		appendLines := func(text string) {
+		var groups []string
+		appendLines := func(text, group string) {
 			for _, part := range strings.Split(text, "\n") {
 				if part == "" {
 					all = append(all, "")
+					groups = append(groups, "")
 					continue
 				}
 				for _, wl := range markdown.Wrap(part, width) {
 					if wl == "" {
 						all = append(all, "")
+						groups = append(groups, "")
 					} else {
 						all = append(all, " "+wl)
+						groups = append(groups, group)
 					}
 				}
 			}
 		}
 		if uiSnap.header != "" {
-			appendLines(uiSnap.header)
+			appendLines(uiSnap.header, "")
 		}
+		group := ""
 		for i, l := range s.transcript {
+			switch strings.TrimSpace(l) {
+			case "You:":
+				group = "user"
+			case "Intermediate:":
+				group = "intermediate"
+			case "Assistant:":
+				group = "assistant"
+			}
 			line := s.highlightHintLine(l)
 			if s.searchOpen && strings.TrimSpace(s.searchQuery) != "" && strings.Contains(strings.ToLower(line), strings.ToLower(s.searchQuery)) {
 				line = Paint(line, s.theme.Warning, s.colors)
@@ -2907,11 +3006,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if s.searchOpen && len(s.searchMatches) > 0 && i == s.searchMatches[s.searchIdx] {
 				line = Paint(line, s.theme.Prompt, s.colors)
 			}
-			appendLines(line)
+			appendLines(line, group)
 		}
 		for _, e := range s.toolEntries {
 			for _, l := range s.renderToolEntry(e) {
-				appendLines(l)
+				appendLines(l, "intermediate")
 			}
 		}
 		if strings.TrimSpace(s.streamThinking) != "" && !s.hideThinking {
@@ -2924,15 +3023,21 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if uiSnap.hiddenThinkingText != "" {
 				label = uiSnap.hiddenThinkingText
 			}
-			appendLines(label + " " + strings.Join(tlines, "\n"))
+			appendLines(label+" "+strings.Join(tlines, "\n"), "intermediate")
 		}
 		if s.streamText != "" {
-			appendLines(s.streamText)
+			if len(s.transcript) == 0 || strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "Assistant:" {
+				if len(s.transcript) > 0 && strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "" {
+					appendLines("", "")
+				}
+				appendLines("Assistant:", "assistant")
+			}
+			appendLines(s.streamText, "assistant")
 		}
-		return all
+		return all, groups
 	}
 	mode := normalizeScrollbarMode(s.scrollbarMode)
-	all := buildTranscript(cols - 1)
+	all, allGroups := buildTranscript(cols - 1)
 	overflow := len(all) > visible || s.scroll > 0
 	showScroll := overflow && mode != "hidden"
 	if showScroll && mode == "auto" {
@@ -2942,11 +3047,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	if showScroll {
-		all = buildTranscript(cols - 2)
+		all, allGroups = buildTranscript(cols - 2)
 		showScroll = len(all) > visible || s.scroll > 0
 	} else if overflow {
 		// Without a visible scrollbar use the full transcript width.
-		all = buildTranscript(cols)
+		all, allGroups = buildTranscript(cols)
 	}
 	maxScroll := len(all) - visible
 	if maxScroll < 0 {
@@ -2970,6 +3075,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		start = 0
 	}
 	lines := all[start:end]
+	lineGroups := allGroups[start:end]
 
 	var outRows []string
 	showJump := s.scroll > 0 && visible >= 2
@@ -2995,38 +3101,64 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			continue
 		}
 		line := ""
+		group := ""
 		if i < len(lines) {
 			line = lines[i]
+		}
+		if i < len(lineGroups) {
+			group = lineGroups[i]
 		}
 		// Style transcript text before appending scrollbar escapes: the
 		// scrollbar SGR must not hide plain lines from the styling switch.
 		if line != "" && !strings.Contains(line, "\x1b[") && s.colors {
 			trimmed := strings.TrimLeft(line, " ")
-			switch {
-			case strings.HasPrefix(trimmed, "we "), isWelcomeVersionLine(trimmed):
-				line = Paint(line, s.theme.Header, true)
-			case strings.HasPrefix(trimmed, "error:"):
-				line = Paint(line, s.theme.Error, true)
-			case strings.HasPrefix(trimmed, "warning:"):
-				line = Paint(line, s.theme.Warning, true)
-			case strings.HasPrefix(trimmed, "> "):
-				line = Paint(line, s.theme.Prompt, true)
-			case strings.HasPrefix(trimmed, "thinking:"):
-				line = Paint(line, s.theme.Muted, true)
-			case strings.HasPrefix(trimmed, "approved:"):
-				line = Paint(line, s.theme.Success, true)
-			case strings.HasPrefix(trimmed, "denied:"):
-				line = Paint(line, s.theme.Error, true)
-			case strings.HasPrefix(trimmed, "[tool]"):
-				if strings.Contains(trimmed, "(error)") {
+			availWidth := cols
+			if showScroll {
+				availWidth = cols - 1
+			}
+			switch group {
+			case "user":
+				text, bg := s.userMessageCodes()
+				line = s.paintMessageLine(line, text, bg, availWidth)
+			case "assistant":
+				text, bg := s.assistantMessageCodes()
+				line = s.paintMessageLine(line, text, bg, availWidth)
+			case "intermediate":
+				text, bg := s.intermediateMessageCodes()
+				line = s.paintMessageLine(line, text, bg, availWidth)
+			default:
+				switch {
+				case strings.HasPrefix(trimmed, "we "), isWelcomeVersionLine(trimmed):
+					line = Paint(line, s.theme.Header, true)
+				case trimmed == "You:":
+					line = Paint(line, s.theme.Prompt, true)
+				case trimmed == "Intermediate:":
+					line = Paint(line, s.theme.Warning, true)
+				case trimmed == "Assistant:":
+					line = Paint(line, s.theme.Success, true)
+				case strings.HasPrefix(trimmed, "error:"):
 					line = Paint(line, s.theme.Error, true)
-				} else {
-					line = Paint(line, s.theme.Accent, true)
+				case strings.HasPrefix(trimmed, "warning:"):
+					line = Paint(line, s.theme.Warning, true)
+				case strings.HasPrefix(trimmed, "> "):
+					line = Paint(line, s.theme.Prompt, true)
+				case strings.HasPrefix(trimmed, "thinking:"):
+					line = Paint(line, s.theme.Muted, true)
+				case strings.HasPrefix(trimmed, "approved:"):
+					line = Paint(line, s.theme.Success, true)
+				case strings.HasPrefix(trimmed, "denied:"):
+					line = Paint(line, s.theme.Error, true)
+				case strings.HasPrefix(trimmed, "[tool]"):
+					if strings.Contains(trimmed, "(error)") {
+						line = Paint(line, s.theme.Error, true)
+					} else {
+						line = Paint(line, s.theme.Accent, true)
+					}
+				case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
+					line = Paint(line, s.theme.Warning, true)
+				case strings.HasPrefix(trimmed, "Alt+Up"):
+					line = Paint(line, s.theme.Muted, true)
 				}
-			case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
-				line = Paint(line, s.theme.Warning, true)
-			case strings.HasPrefix(trimmed, "Alt+Up"):
-				line = Paint(line, s.theme.Muted, true)
 			}
 		}
 		if showScroll {

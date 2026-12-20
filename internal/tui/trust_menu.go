@@ -75,6 +75,38 @@ func trustAccessCovers(access, tool string) bool {
 	return false
 }
 
+func trustAccessLabelFor(access string) string {
+	if access == "tool" {
+		return "this tool"
+	}
+	return trustAccessLabel(access)
+}
+
+func (s *session) trustAccessToolsFor(access string) []string {
+	if access == "tool" && s.trustMenu != nil {
+		return []string{s.trustMenu.req.Tool}
+	}
+	return trustAccessTools(access)
+}
+
+func newApprovalTrustMenu(req core.ApprovalRequest) *trustMenu {
+	m := &trustMenu{mode: "approval", req: req, stage: "access"}
+	switch {
+	case req.Tool == "bash":
+		m.access = "shell"
+		m.stage = "scope"
+	case trustAccessCovers("read", req.Tool):
+		// read/grep/find/ls: choose read-only or read+write
+	case trustAccessCovers("readwrite", req.Tool):
+		m.access = "readwrite"
+		m.stage = "scope"
+	default:
+		m.access = "tool"
+		m.stage = "scope"
+	}
+	return m
+}
+
 func (s *session) trustMenuRuleCount() int {
 	if s.permissions == nil {
 		return 0
@@ -110,16 +142,24 @@ func (s *session) trustMenuLines() []string {
 	case "access":
 		lines = []string{
 			fmt.Sprintf("[approval] allow %s %q?", m.req.Tool, m.req.Resource),
-			"access: r=read-only  w=read+write  b=shell",
+			"access: r=read-only  w=read+write",
 			"keys: d=deny  ?=help",
 		}
 	case "scope":
 		if m.mode == "approval" {
-			lines = []string{
-				fmt.Sprintf("[approval] %s %q · access=%s", m.req.Tool, m.req.Resource, trustAccessLabel(m.access)),
-				"scope: 1=once 2=session 3=project 4=global",
-				"keys: Esc=back  d=deny  ?=help",
+			keys := "keys: Esc=back  d=deny  ?=help"
+			if m.access == "shell" || m.access == "readwrite" || m.access == "tool" {
+				keys = "keys: Esc=deny  d=deny  ?=help"
 			}
+			scopeLines := []string{
+				fmt.Sprintf("[approval] %s %q · access=%s", m.req.Tool, m.req.Resource, trustAccessLabelFor(m.access)),
+				"scope: 1=once 2=session 3=project 4=global",
+				keys,
+			}
+			if m.access == "shell" {
+				scopeLines = append(scopeLines[:2], "note: bash runs in project workspace incl. subdirs; no files step", keys)
+			}
+			lines = scopeLines
 		} else {
 			lines = []string{
 				"Permissions · add access=" + trustAccessLabel(m.access),
@@ -193,7 +233,7 @@ func (s *session) trustGrant(access string, scope perm.Scope, resource string) (
 	if strings.TrimSpace(resource) == "" {
 		return "", 0, fmt.Errorf("resource is required")
 	}
-	tools := trustAccessTools(access)
+	tools := s.trustAccessToolsFor(access)
 	if len(tools) == 0 {
 		return "", 0, fmt.Errorf("unknown access type %q", access)
 	}
@@ -202,12 +242,15 @@ func (s *session) trustGrant(access string, scope perm.Scope, resource string) (
 			return "", 0, err
 		}
 	}
-	return fmt.Sprintf("%s, %s, %s", trustAccessLabel(access), trustScopeLabel(scope), resource), len(tools), nil
+	return fmt.Sprintf("%s, %s, %s", trustAccessLabelFor(access), trustScopeLabel(scope), resource), len(tools), nil
 }
 
 func (s *session) trustSchemeMessage(access string, scope perm.Scope, resource string) string {
 	if access == "shell" {
 		return fmt.Sprintf("%s, %s, all bash commands", trustAccessLabel(access), trustScopeLabel(scope))
+	}
+	if access == "tool" {
+		return fmt.Sprintf("this tool, %s, all calls", trustScopeLabel(scope))
 	}
 	if resource == "**" {
 		return fmt.Sprintf("%s, %s, all files + subdirs (**)", trustAccessLabel(access), trustScopeLabel(scope))
@@ -252,8 +295,8 @@ func (s *session) handleTrustMenuKey(rawKey string) (done bool, decision core.Ap
 		switch m.stage {
 		case "access":
 			switch key {
-			case "r", "w", "b":
-				access := map[string]string{"r": "read", "w": "readwrite", "b": "shell"}[key]
+			case "r", "w":
+				access := map[string]string{"r": "read", "w": "readwrite"}[key]
 				if !trustAccessCovers(access, m.req.Tool) {
 					m.message = fmt.Sprintf("%s does not cover %q; choose another or d=deny", trustAccessLabel(access), m.req.Tool)
 					return false, core.ApprovalDeny, "", false
@@ -265,7 +308,7 @@ func (s *session) handleTrustMenuKey(rawKey string) (done bool, decision core.Ap
 			case "esc", "escape":
 				return deny()
 			default:
-				m.message = "press r, w, b, d or ?"
+				m.message = "press r, w, d or ?"
 			}
 		case "scope":
 			switch key {
@@ -275,8 +318,8 @@ func (s *session) handleTrustMenuKey(rawKey string) (done bool, decision core.Ap
 					return true, core.ApprovalOnce, approvalDecisionLine(core.ApprovalOnce, m.req), false
 				}
 				m.scope = scope
-				if m.access == "shell" {
-					out, err := s.trustApplyApproval("shell", scope, "*")
+				if m.access == "shell" || m.access == "tool" {
+					out, err := s.trustApplyApproval(m.access, scope, "*")
 					if err != nil {
 						m.message = "error: " + err.Error()
 						return false, core.ApprovalDeny, "", false
@@ -287,6 +330,9 @@ func (s *session) handleTrustMenuKey(rawKey string) (done bool, decision core.Ap
 			case "d":
 				return deny()
 			case "esc", "escape":
+				if m.access == "shell" || m.access == "readwrite" || m.access == "tool" {
+					return deny()
+				}
 				m.stage = "access"
 			default:
 				m.message = "press 1, 2, 3, 4, Esc or d"
