@@ -1144,64 +1144,6 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	}
 }
 
-func estimateCompactTokens(text string) int {
-	n := len([]rune(text))
-	if n == 0 {
-		return 1
-	}
-	return (n + 3) / 4
-}
-
-func (s *session) estimateContextTokens(extra string) int {
-	total := estimateCompactTokens(extra)
-	for _, m := range s.history {
-		switch c := m.Content.(type) {
-		case string:
-			total += estimateCompactTokens(c)
-		default:
-			total += estimateCompactTokens(fmt.Sprint(c))
-		}
-	}
-	return total
-}
-
-func (s *session) maybeAutoCompact(prompt string) error {
-	if !s.cfg.Compaction.Enabled || len(s.history) == 0 {
-		return nil
-	}
-	resolved, err := s.cfg.Resolve(s.effectiveModelRef())
-	if err != nil {
-		return nil
-	}
-	limit := resolved.ContextWindow
-	if limit <= 0 {
-		limit = DefaultContextWindow
-	}
-	reserve := s.cfg.Compaction.ReserveTokens
-	if reserve < 0 {
-		reserve = 0
-	}
-	if s.estimateContextTokens(prompt) <= limit-reserve {
-		return nil
-	}
-	s.sayService("Compacting context...")
-	out := s.handleCompact(nil)
-	if strings.HasPrefix(out, "compacted:") {
-		s.sayService(out)
-		return nil
-	}
-	if strings.HasPrefix(out, "compact: nothing") {
-		return nil
-	}
-	if strings.HasPrefix(out, "compact: ") {
-		return fmt.Errorf("%s", strings.TrimPrefix(out, "compact: "))
-	}
-	if out != "" {
-		s.sayService(out)
-	}
-	return nil
-}
-
 func (s *session) runPrompt(ctx context.Context, line string) {
 	if s.opts.Executor == nil {
 		s.sayService("error: no executor configured")
@@ -1213,12 +1155,6 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 			return
 		}
 		s.startExec(ctx, line)
-		return
-	}
-	if err := s.maybeAutoCompact(line); err != nil {
-		s.beginUserGroup(line)
-		s.ensureIntermediateGroup()
-		s.say("error: " + err.Error())
 		return
 	}
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
@@ -1470,12 +1406,6 @@ func (s *session) expandCustomCommand(line string) (string, bool) {
 }
 
 func (s *session) startExec(ctx context.Context, line string) {
-	if err := s.maybeAutoCompact(line); err != nil {
-		s.beginUserGroup(line)
-		s.ensureIntermediateGroup()
-		s.say("error: " + err.Error())
-		return
-	}
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
 	s.beginUserGroup(line)
 	if err != nil {

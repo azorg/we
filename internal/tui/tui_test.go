@@ -613,49 +613,6 @@ func TestCompactCommandUsesModelSummarizer(t *testing.T) {
 	}
 }
 
-func TestAutoCompactionThreshold(t *testing.T) {
-	agentDir := t.TempDir()
-	ws := t.TempDir()
-	t.Setenv("WE_AGENT_DIR", agentDir)
-	cfg := config.Default()
-	cfg.Providers = map[string]config.Provider{
-		"p": {API: "ollama", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
-			"m": {ContextWindow: 120},
-		}},
-	}
-	cfg.Compaction.ReserveTokens = 20
-	cfg.Compaction.KeepRecentTokens = 20
-	s := &session{
-		opts: Options{WorkDir: ws}, cfg: cfg, modelRef: "p/m",
-		store: sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions")),
-		mode:  core.PermissionChat,
-	}
-	for i := 0; i < 8; i++ {
-		s.history = append(s.history, llm.Message{Role: "user", Content: strings.Repeat("context words ", 8) + fmt.Sprint(i)})
-	}
-	if err := s.maybeAutoCompact(strings.Repeat("new prompt ", 10)); err != nil {
-		t.Fatalf("maybeAutoCompact: %v", err)
-	}
-	if len(s.history) >= 8 {
-		t.Errorf("history was not auto-compacted: %d", len(s.history))
-	}
-	joined := strings.Join(s.transcript, "\n")
-	if !strings.Contains(joined, "Compacting context...") || !strings.Contains(joined, "compacted: removed=") {
-		t.Errorf("auto-compaction transcript = %q", joined)
-	}
-	// Disabled compaction leaves history untouched.
-	cfg.Compaction.Enabled = false
-	s.cfg = cfg
-	before := len(s.history)
-	s.history = append(s.history, llm.Message{Role: "user", Content: strings.Repeat("x", 2000)})
-	if err := s.maybeAutoCompact(strings.Repeat("y", 2000)); err != nil {
-		t.Fatal(err)
-	}
-	if len(s.history) != before+1 {
-		t.Errorf("disabled auto-compaction changed history: %d -> %d", before+1, len(s.history))
-	}
-}
-
 func TestLineModeProviderWizard(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()

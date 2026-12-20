@@ -356,37 +356,20 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			}
 		}
 		outbound := maskRequest(a.re, req)
-		var textDec, thinkDec *redact.StreamDecoder
-		onDelta := func(d llm.Delta) {
-			if d.Text == "" {
-				return
-			}
-			if d.Type == "thinking" {
-				if thinkDec == nil {
-					thinkDec = a.re.StreamDecoder()
-				}
-				if out := thinkDec.Write(d.Text); out != "" {
-					emit(Event{Type: EventThinkingDelta, Delta: out})
-				}
-				return
-			}
-			if textDec == nil {
-				textDec = a.re.StreamDecoder()
-			}
-			if out := textDec.Write(d.Text); out != "" {
-				emit(Event{Type: EventTextDelta, Delta: out})
-			}
-		}
-		callStart := time.Now()
 		var resp *llm.Response
-		var err error
-		if sc, ok := a.opts.Client.(llm.StreamingClient); ok {
-			resp, err = sc.MessagesStream(ctx, outbound, onDelta)
-		} else {
-			resp, err = a.opts.Client.Messages(ctx, outbound)
-		}
-		callDur := time.Since(callStart)
-		if err != nil {
+		var callDur time.Duration
+		for attempt := 0; ; attempt++ {
+			var emitted bool
+			var err error
+			resp, callDur, emitted, err = a.callProvider(ctx, outbound, emit)
+			if err == nil {
+				break
+			}
+			if !emitted && attempt == 0 && a.opts.CompactionEnabled && contextOverflowError(err) && a.compactForOverflow() {
+				req.Messages = copyMessages(a.messages)
+				outbound = maskRequest(a.re, req)
+				continue
+			}
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
 				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
 			}
@@ -394,16 +377,6 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				return a.stepLimitFallback(usage), nil
 			}
 			return a.result("", usage), err
-		}
-		if textDec != nil {
-			if rest := textDec.Flush(); rest != "" {
-				emit(Event{Type: EventTextDelta, Delta: rest})
-			}
-		}
-		if thinkDec != nil {
-			if rest := thinkDec.Flush(); rest != "" {
-				emit(Event{Type: EventThinkingDelta, Delta: rest})
-			}
 		}
 		if reqJSON, err := json.Marshal(outbound); err == nil {
 			usage.RequestBytes += len(reqJSON)
