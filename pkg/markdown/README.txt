@@ -3,6 +3,10 @@ package markdown // import "github.com/azorg/we/pkg/markdown"
 
 FUNCTIONS
 
+func HiddenRune(r rune) bool
+    HiddenRune reports whether r is a bidirectional control or zero-width
+    formatting character that can hide or spoof displayed text (REQ-SEC-036).
+
 func Render(text string, style Style) []string
     Render converts markdown text into sanitized display lines, applying ANSI
     styling when style.Colors is enabled. Fenced code blocks, diff blocks,

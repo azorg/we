@@ -8,6 +8,7 @@ import "github.com/azorg/we/pkg/markdown"
 
 ## Index
 
+- [func HiddenRune](#HiddenRune)
 - [func Render](#Render)
 - [func RuneWidth](#RuneWidth)
 - [func Truncate](#Truncate)
@@ -15,6 +16,16 @@ import "github.com/azorg/we/pkg/markdown"
 - [func Wrap](#Wrap)
 - [type Style](#Style)
   - [func DefaultStyle](#DefaultStyle)
+
+<a name="HiddenRune"></a>
+## func [HiddenRune](<width.go#L9-L19>)
+
+HiddenRune reports whether r is a bidirectional control or zero-width
+formatting character that can hide or spoof displayed text (REQ-SEC-036).
+
+```go
+func HiddenRune(r rune) bool
+```
 
 <a name="Render"></a>
 ## func [Render](<render.go#L24-L96>)
@@ -28,7 +39,7 @@ func Render(text string, style Style) []string
 ```
 
 <a name="RuneWidth"></a>
-## func [RuneWidth](<width.go#L9-L37>)
+## func [RuneWidth](<width.go#L23-L51>)
 
 RuneWidth returns the display cell width of one rune: 0 for combining and
 format controls, 2 for East Asian wide/emoji, 4 for tab, otherwise 1.

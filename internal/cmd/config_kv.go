@@ -92,6 +92,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.Itoa(cfg.SubagentMaxDepth)
 	case "strict-config":
 		value = strconv.FormatBool(cfg.StrictConfig)
+	case "default-project-trust":
+		value = cfg.DefaultProjectTrust
 	case "limits.bash-timeout-ms":
 		value = strconv.Itoa(cfg.Limits.BashTimeoutMS)
 	case "limits.bash-max-output-bytes":
@@ -288,6 +290,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("strict-config must be true or false")
 			}
 			c.StrictConfig = b
+		case "default-project-trust":
+			m := strings.ToLower(strings.TrimSpace(value))
+			if m != "ask" && m != "trusted" && m != "denied" {
+				return fmt.Errorf("default-project-trust must be ask, trusted or denied")
+			}
+			c.DefaultProjectTrust = m
 		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
 			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds":
 			n, err := strconv.Atoi(value)
@@ -417,6 +425,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.SubagentMaxDepth = config.Default().SubagentMaxDepth
 		case "strict-config":
 			c.StrictConfig = config.Default().StrictConfig
+		case "default-project-trust":
+			c.DefaultProjectTrust = config.Default().DefaultProjectTrust
 		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
 			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds",
 			"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds":

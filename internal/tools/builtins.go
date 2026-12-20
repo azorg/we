@@ -142,6 +142,9 @@ func handleRead(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	if err != nil {
 		return Result{Output: fmt.Sprintf("read %s: %v", in.Path, err), IsError: true}, nil
 	}
+	if !pol.AllowSecretReads && ContainsSecretContent(data) {
+		return Result{Output: fmt.Sprintf("secret content detected in %s: read denied (secret content is not sent to the model by default)", in.Path), IsError: true}, nil
+	}
 	text := string(data)
 	limit := limitsFrom(ctx).maxReadBytes()
 	if len(data) > limit {
@@ -262,6 +265,10 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	defer cancel()
 	prog, args := sandboxedCommand(workDir, in.Command, pol)
 	cmd := exec.CommandContext(runCtx, prog, args...)
+	// Kill the whole process group on timeout/cancel so background children do
+	// not survive the tool call (REQ-SEC-033/038).
+	configureProcessGroup(cmd)
+	cmd.Cancel = func() error { return killProcessGroup(cmd) }
 	// Bound the wait for inherited stdout/stderr pipes after cancellation so
 	// background children cannot keep the tool call hanging past its timeout.
 	cmd.WaitDelay = 500 * time.Millisecond
@@ -318,6 +325,9 @@ func handleGrep(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	walkFiles(root, func(path string) bool {
 		data, err := os.ReadFile(path)
 		if err != nil || bytes.IndexByte(data, 0) >= 0 {
+			return true
+		}
+		if !pol.AllowSecretReads && ContainsSecretContent(data) {
 			return true
 		}
 		rel, _ := filepath.Rel(workDir, path)

@@ -192,6 +192,9 @@ type Config struct {
 	// Limits configures tool, provider, extension and session resource limits (SPEC-E/F).
 	Limits LimitsConfig `yaml:"limits" json:"limits"`
 
+	// DefaultProjectTrust controls untrusted project resources when no decision is stored: ask, trusted or denied (default ask).
+	DefaultProjectTrust string `yaml:"default-project-trust" json:"default-project-trust"`
+
 	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
 	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
 

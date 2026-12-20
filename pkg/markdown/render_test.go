@@ -82,3 +82,16 @@ func TestWrapLongLines(t *testing.T) {
 }
 
 // EOF: "render_test.go"
+
+func TestRenderStripsHiddenUnicode(t *testing.T) {
+	out := Render("safe\u202etxt\u2066x\u200bend", DefaultStyle(false))
+	joined := strings.Join(out, "\n")
+	for _, bad := range []string{"\u202e", "\u2066", "\u200b"} {
+		if strings.Contains(joined, bad) {
+			t.Errorf("hidden rune %q leaked: %q", bad, joined)
+		}
+	}
+	if !strings.Contains(joined, "safe") || !strings.Contains(joined, "end") {
+		t.Errorf("visible text lost: %q", joined)
+	}
+}

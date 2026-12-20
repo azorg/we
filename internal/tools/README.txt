@@ -12,6 +12,11 @@ func CallResource(tool string, input json.RawMessage) string
     CallResource extracts the permission resource (command or path) from a tool
     call's JSON input.
 
+func ContainsSecretContent(data []byte) bool
+    ContainsSecretContent reports whether data contains a high-confidence secret
+    value (private key block, cloud/API token) that must not be read by default
+    even when the file name looks harmless (REQ-SEC-035).
+
 func SandboxKind() string
     SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 

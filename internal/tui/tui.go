@@ -286,6 +286,9 @@ func sanitize(s string) string {
 			b.WriteRune('�')
 			continue
 		}
+		if markdown.HiddenRune(r) {
+			continue
+		}
 		b.WriteRune(r)
 	}
 	return b.String()
@@ -1084,6 +1087,7 @@ func (s *session) settingsMenuText() string {
 		"  28 Subagent max depth [" + fmt.Sprintf("%d", s.cfg.SubagentMaxDepth) + "]",
 		"  29 Resource limits    [bash=" + fmt.Sprintf("%d", s.cfg.Limits.BashTimeoutMS) + "ms, llm=" + fmt.Sprintf("%d", s.cfg.Limits.LLMTimeoutSeconds) + "s, session-tokens=" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
 		"  30 Strict config     [" + enabledWord(s.cfg.StrictConfig) + "]   unknown keys fail closed",
+		"  31 Project trust     [" + s.cfg.DefaultProjectTrust + "]   ask|trusted|denied",
 		"  0  Back",
 	}, "\n")
 }
@@ -1342,6 +1346,18 @@ func (s *session) handleMenu(line string) string {
 			s.cfg = updated
 			s.lang = i18n.Resolve(m)
 			return s.tr("lang.applied", m)
+		case "projecttrust":
+			m := strings.ToLower(strings.TrimSpace(line))
+			if m != "ask" && m != "trusted" && m != "denied" {
+				return "error: invalid default-project-trust (ask|trusted|denied)"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.DefaultProjectTrust = m; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return "applied: default-project-trust=" + m
 		case "subagentdepth":
 			n, err := strconv.Atoi(strings.TrimSpace(line))
 			if err != nil || n < 1 {
@@ -1471,6 +1487,9 @@ func (s *session) handleMenu(line string) string {
 	case "29":
 		s.menuStage = "limits"
 		return s.limitsMenuText()
+	case "31":
+		s.menuStage = "projecttrust"
+		return "select default-project-trust [ask|trusted|denied]:"
 	case "30":
 		s.cfg.StrictConfig = !s.cfg.StrictConfig
 		svc := &config.Service{Dir: config.DefaultDir()}

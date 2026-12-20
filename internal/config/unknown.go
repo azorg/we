@@ -18,7 +18,7 @@ var configTopKeys = map[string]bool{
 	"scroll-lines": true, "double-escape-action": true, "mouse": true,
 	"redaction": true, "permission-mode": true, "max-tokens": true,
 	"max-steps": true, "session-dir": true, "compaction": true, "ui": true, "limits": true,
-	"subagent-max-depth": true, "log-level": true, "strict-config": true,
+	"default-project-trust": true, "subagent-max-depth": true, "log-level": true, "strict-config": true,
 }
 
 var configNestedKeys = map[string]map[string]bool{

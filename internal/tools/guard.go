@@ -1111,6 +1111,16 @@ func sanitizedEnv() []string {
 			out = append(out, kv)
 		}
 	}
+	// Safe Git consumer defaults (REQ-SEC-041): disable pager/fsmonitor,
+	// external hooks, interactive prompts and implicit bare repositories.
+	out = append(out,
+		"GIT_PAGER=cat", "PAGER=cat", "GIT_TERMINAL_PROMPT=0",
+		"GIT_CONFIG_COUNT=4",
+		"GIT_CONFIG_KEY_0=core.fsmonitor", "GIT_CONFIG_VALUE_0=false",
+		"GIT_CONFIG_KEY_1=core.pager", "GIT_CONFIG_VALUE_1=cat",
+		"GIT_CONFIG_KEY_2=safe.bareRepository", "GIT_CONFIG_VALUE_2=explicit",
+		"GIT_CONFIG_KEY_3=core.hooksPath", "GIT_CONFIG_VALUE_3=/dev/null",
+	)
 	return out
 }
 

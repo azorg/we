@@ -46,3 +46,30 @@ func Test_Main_TrustCommands(t *testing.T) {
 }
 
 // EOF: "trust_test.go"
+
+func TestDefaultProjectTrustConfig(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	if projectTrusted(ws) {
+		t.Fatal("default project trust must be ask (untrusted) without decision")
+	}
+	if code, _, errOut := runMainWithIO(t, "", "config", "set", "default-project-trust", "trusted"); code != 0 {
+		t.Fatalf("config set: %s", errOut)
+	}
+	if !projectTrusted(ws) {
+		t.Fatal("default-project-trust=trusted did not apply")
+	}
+	if _, err := resolveProjectTrust(ws, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if ok, _ := resolveProjectTrust(ws, false, true); ok {
+		t.Fatal("--no-approve must override default-project-trust=trusted")
+	}
+	if code, _, errOut := runMainWithIO(t, "", "config", "set", "default-project-trust", "denied"); code != 0 {
+		t.Fatalf("config set denied: %s", errOut)
+	}
+	if projectTrusted(ws) {
+		t.Fatal("default-project-trust=denied did not apply")
+	}
+}

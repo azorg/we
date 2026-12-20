@@ -33,7 +33,20 @@ func subagentDepth(ctx context.Context) int {
 
 func projectTrusted(workspace string) bool {
 	decision, err := trust.Get(config.DefaultDir(), workspace)
-	return err == nil && decision == trust.Trusted
+	if err == nil && decision == trust.Trusted {
+		return true
+	}
+	if err != nil || decision == trust.Ask {
+		if cfg, cerr := config.Load(""); cerr == nil {
+			switch strings.ToLower(strings.TrimSpace(cfg.DefaultProjectTrust)) {
+			case "trusted":
+				return true
+			case "denied":
+				return false
+			}
+		}
+	}
+	return false
 }
 
 // resolveProjectTrust applies the one-time --approve/--no-approve overrides

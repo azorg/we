@@ -13,6 +13,7 @@ func generatedDocs() yconf.DocComments {
 				"BaseURL":             {"BaseURL overrides the legacy provider API base URL when non-empty."},
 				"Compaction":          {"Compaction controls automatic/manual context compaction (SPEC-B §2)."},
 				"DefaultModel":        {"DefaultModel selects the default model as provider/model[:thinking] or", "one of the special selectors last, default, auto."},
+				"DefaultProjectTrust": {"DefaultProjectTrust controls untrusted project resources when no decision is stored: ask, trusted or denied (default ask)."},
 				"DoubleEscapeAction":  {"DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none."},
 				"EnableSkillCommands": {"EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true)."},
 				"FullscreenScrollbar": {"FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden."},

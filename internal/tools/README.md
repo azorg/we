@@ -15,6 +15,7 @@ under the active permission mode before calling Execute.
 ## Index
 
 - [func CallResource](#CallResource)
+- [func ContainsSecretContent](#ContainsSecretContent)
 - [func SandboxKind](#SandboxKind)
 - [func WithLimits](#WithLimits)
 - [type Handler](#Handler)
@@ -43,6 +44,17 @@ tool call's JSON input.
 
 ```go
 func CallResource(tool string, input json.RawMessage) string
+```
+
+<a name="ContainsSecretContent"></a>
+## func [ContainsSecretContent](<secrets.go#L23-L33>)
+
+ContainsSecretContent reports whether data contains a high-confidence secret
+value (private key block, cloud/API token) that must not be read by default
+even when the file name looks harmless (REQ-SEC-035).
+
+```go
+func ContainsSecretContent(data []byte) bool
 ```
 
 <a name="SandboxKind"></a>

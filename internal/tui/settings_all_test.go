@@ -26,7 +26,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		"18 Max steps", "19 Session dir", "20 Redaction entities",
 		"21 Redaction allowlist", "22 Redaction tags", "23 Compaction",
 		"24 Compaction reserve", "25 Compaction keep", "26 Branch summary",
-		"27 Language", "28 Subagent max depth", "29 Resource limits", "30 Strict config",
+		"27 Language", "28 Subagent max depth", "29 Resource limits", "30 Strict config", "31 Project trust",
 	} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("settings menu missing %q:\n%s", want, menu)
@@ -101,6 +101,12 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 			t.Errorf("limit item %s value %q -> %q want %q", st.item, st.value, out, st.want)
 		}
 	}
+	if out := s.handleMenu("31"); !strings.Contains(out, "select default-project-trust") {
+		t.Fatalf("project trust prompt = %q", out)
+	}
+	if out := s.handleMenu("trusted"); !strings.Contains(out, "applied: default-project-trust=trusted") {
+		t.Errorf("project trust set = %q", out)
+	}
 	loadedLimits, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +115,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		loadedLimits.Limits.ReadMaxBytes != 131072 || loadedLimits.Limits.SearchMaxLines != 100 ||
 		loadedLimits.Limits.LLMTimeoutSeconds != 60 || loadedLimits.Limits.ExtensionTimeoutSeconds != 7 ||
 		loadedLimits.Limits.SessionMaxTokens != 100000 || loadedLimits.Limits.SessionMaxCost != 1.5 ||
-		loadedLimits.Limits.SessionMaxDurationSeconds != 300 || loadedLimits.StrictConfig {
+		loadedLimits.Limits.SessionMaxDurationSeconds != 300 || loadedLimits.StrictConfig || loadedLimits.DefaultProjectTrust != "trusted" {
 		t.Errorf("persisted limits = %+v", loadedLimits)
 	}
 	// Invalid limit values are rejected fail-closed.

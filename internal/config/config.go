@@ -84,6 +84,9 @@ type Config struct {
 	// Limits configures tool, provider, extension and session resource limits (SPEC-E/F).
 	Limits LimitsConfig `yaml:"limits" json:"limits"`
 
+	// DefaultProjectTrust controls untrusted project resources when no decision is stored: ask, trusted or denied (default ask).
+	DefaultProjectTrust string `yaml:"default-project-trust" json:"default-project-trust"`
+
 	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
 	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
 
@@ -183,22 +186,23 @@ func Default() Config {
 		Redaction:           RedactionConfig{Enabled: true},
 		Compaction:          CompactionConfig{Enabled: true, ReserveTokens: 16384},
 		UI:                  UIConfig{Lang: "en"},
+		DefaultProjectTrust: "ask",
 		Limits: LimitsConfig{
-			BashTimeoutMS:            30000,
-			BashMaxOutputBytes:       65536,
-			ReadMaxBytes:             262144,
-			SearchMaxLines:           200,
-			LLMTimeoutSeconds:        90,
-			ExtensionTimeoutSeconds:  5,
-			SessionMaxTokens:         0,
-			SessionMaxCost:           0,
+			BashTimeoutMS:             30000,
+			BashMaxOutputBytes:        65536,
+			ReadMaxBytes:              262144,
+			SearchMaxLines:            200,
+			LLMTimeoutSeconds:         90,
+			ExtensionTimeoutSeconds:   5,
+			SessionMaxTokens:          0,
+			SessionMaxCost:            0,
 			SessionMaxDurationSeconds: 0,
 		},
-		SubagentMaxDepth:    1,
-		MaxTokens:           2048,
-		MaxSteps:            20,
-		LogLevel:            "info",
-		StrictConfig:        false,
+		SubagentMaxDepth: 1,
+		MaxTokens:        2048,
+		MaxSteps:         20,
+		LogLevel:         "info",
+		StrictConfig:     false,
 	}
 }
 
@@ -526,6 +530,11 @@ func (c Config) Validate() error {
 	case "", "auto", "ru", "en":
 	default:
 		return fmt.Errorf("config: invalid ui.lang %q (auto|ru|en)", c.UI.Lang)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.DefaultProjectTrust)) {
+	case "", "ask", "trusted", "denied":
+	default:
+		return fmt.Errorf("config: invalid default-project-trust %q (ask|trusted|denied)", c.DefaultProjectTrust)
 	}
 	if c.SubagentMaxDepth < 1 {
 		return fmt.Errorf("config: subagent-max-depth must be >= 1, got %d", c.SubagentMaxDepth)
