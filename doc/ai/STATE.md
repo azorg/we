@@ -1147,3 +1147,20 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Проверки: `go test ./internal/cliui ./internal/config ./internal/cmd
   ./internal/tui -count=1` PASS; `make cli-pty-check` PASS; `make check`
   PASS; `debt-check` active=3 findings=0.
+
+## Сессия 2026-12-20: дефект 0019 — мастер пишет `config.yaml` (ОТКРЫТ)
+
+- По сообщению Автора проверен `bin/we config wizard` в tmux 80x24:
+  при `WE_AGENT_DIR` с минимальным `config.yaml` (`theme: dark`, 12 байт)
+  мастер после ввода `local`/`ollama`/`m1` переписал `config.yaml` до
+  3174 байт (21 ключ по умолчанию + комментарии) и создал `models.yaml`;
+  в выводе — `config written: .../config.yaml`. Артефакты
+  `build/bugs/0019/`. Симметрично `we config set theme dark` создаёт
+  `models.yaml` с `{}`.
+- Первопричина: `config.Save` (`internal/config/config.go:721`) всегда
+  пишет оба файла (`models.yaml` и нормализованный `config.yaml`), а
+  `Service.Update`/`Wizard` вызывают его безусловно; целевой файл не
+  разделён. Нарушает разделение `SPEC-B` §2.0a и `ADR-0012`/`ADR-0016`.
+- Заведён `doc/ai/bugs/0019.config-wizard-rewrites-config-yaml.md`
+  (P1, ОТКРЫТ); код пока не менялся; план — раздельные записи и регрессы
+  на неизменность соседнего файла.

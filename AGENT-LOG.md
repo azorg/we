@@ -2404,3 +2404,20 @@
   тестирования управления конфигурацией TUI/CLI, автодополнения, fuzz,
   корректности вывода и подсказок; обновлены `TODO.md`, протокол
   `doc/ai/qa/0016.corridor-0.0.1.md`.
+
+## Сессия 2026-12-20: дефект 0019 — `config wizard` переписывает `config.yaml` (ОТКРЫТ)
+
+- По сообщению Автора о том, что `bin/we config wizard` меняет
+  `config.yaml`, а не только модельный файл: воспроизведено в tmux 80x24
+  (`WE_AGENT_DIR` с `config.yaml` из 12 байт `theme: dark`); после мастера
+  `config.yaml` 3174 байта (21 значение по умолчанию + комментарии),
+  `models.yaml` создан; в выводе `config written: .../config.yaml`.
+  Артефакты: `build/bugs/0019/{tmux-existing.txt,config-before.txt,config-after.txt}`.
+- Первопричина: `internal/config.Service.Update`/`Wizard` вызывают
+  `config.Save`, который безусловно пишет оба файла (`models.yaml` и
+  нормализованный `config.yaml` со всеми дефолтами), без разделения
+  целевого файла; симметрично `we config set theme dark` создаёт
+  `models.yaml` с `{}`.
+- Заведён `doc/ai/bugs/0019.config-wizard-rewrites-config-yaml.md`
+  (P1, ОТКРЫТ): предложены раздельные записи моделей/настроек и регрессы
+  на неизменность соседнего файла; код пока не менялся.
