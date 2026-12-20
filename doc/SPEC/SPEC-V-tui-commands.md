@@ -22,7 +22,7 @@ man-страниц RU/EN. Единственный источник истины
 
 | Группа | Команды | Назначение |
 |---|---|---|
-| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/setup`, `/lang`, `/wizard`, `/theme`, `/hotkeys`, `/energy` | выбор модели/thinking, область моделей, настройки, язык, мастер, тема, горячие клавиши, энергопараметры/калибровка |
+| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/setup`, `/lang`, `/wizard`, `/theme`, `/hotkeys`, `/energy` | выбор модели/thinking, область моделей, настройки по областям (`/setup [<area> [<param>] [<value>]]`), язык, мастер, тема, горячие клавиши, энергопараметры/калибровка |
 | Permissions | `/perm`, `/mode`, `/full-access` | правила прав (включая директивы `read-all`/`all`), режим прав (алиасы `read-all`=`ask`, `all`=`full-access`), полный доступ |
 | Privacy | `/redaction`, `/preview-request` | маскирование чувствительных данных, предпросмотр запроса без отправки |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
@@ -36,9 +36,16 @@ man-страниц RU/EN. Единственный источник истины
 - `/help <command>` и `/<command> -h|--help` — usage, описание,
   аргументы и примеры без выполнения действия.
 - Живое автодополнение `/` показывает все команды с описанием; аргументы
-  и подкоманды (`/model`, `/thinking`, `/perm`, `/redaction`,
+  и подкоманды (`/model`, `/thinking`, `/setup`, `/perm`, `/redaction`,
   `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`,
   `/energy`, `/help`, `/login`, `/logout` и др.) подсказываются по мере ввода.
+- Для `/setup` подсказываются области (`lang`, `mode`, `model`, `theme`,
+  `keys`, `limits` и др.), параметры и допустимые значения; в поле
+  ввода и в мастере области `TAB` циклически дополняет варианты, а
+  подсказка показывает допустимые варианты и текущее значение по
+  умолчанию (`/setup lang` — мастер области, `/setup lang ru` — прямой
+  ввод, `/setup keys` — мастер всех горячих клавиш с просмотром
+  текущих привязок; `REQ-TUI-005`, `SPEC-T` §5.3b).
 - Для `/perm` и `/mode` подсказываются директивы `read-all` и
   `all` (наряду с инструментами, правилами и режимами); `/perm
   read-all`, `/perm all`, `/perm allow|deny|revoke read-all|all`

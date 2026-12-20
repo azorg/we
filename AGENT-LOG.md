@@ -1857,3 +1857,26 @@
   features-pdf`, `make index`, `make check` PASS (tmux 24/24, PTY,
   docs-i18n, commands-check, confdocs, trace, glossary, arch, secdev,
   safe-go-scan).
+
+## 2026-12-20 — SPEC: интерактивный интерфейс `/setup` по областям (AI-ассистент)
+
+- По замечанию Автора (отказ от цифрового меню `/setup`) в SPEC описан
+  интерактивный интерфейс настроек: `/setup` без аргументов запрашивает
+  область с `TAB`-автодополнением и подсказкой вариантов; `/setup
+  <area>` — пошаговый мастер в духе `/wizard` (`Enter` принимает
+  текущее/значение по умолчанию, ввод нового заменяет, `Esc`/`cancel`
+  отменяет без записи, `TAB` циклически дополняет варианты); `/setup
+  <area> <value>` и `/setup <area> <param> <value>` — прямой ввод
+  (эквивалент `we config set`). Зафиксированы канонические области
+  (`lang`, `mode`, `model`, `theme`, `keys`, `limits`, ...), `TAB`-
+  подсказки и `/setup keys` — мастер всех горячих клавиш с просмотром
+  текущих привязок/описаний; ошибки fail-closed, секреты без эха.
+  Отдельно зафиксировано: горячие клавиши MUST храниться в отдельном
+  `~/.we/keybindings.yaml` (`keybindings.json` — второй вариант), не в
+  `config.yaml`; `/setup keys` и `/hotkeys` работают с этим файлом.
+- Обновлены `REQ-TUI-005/015/002`, `REQ-CFG-009`, `SPEC-T` §5.3b,
+  `SPEC-V`, `SPEC-D`, `SPEC-C`, `AC-CFG-05`, `D-85`,
+  `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-TUI-005` — `PARTIAL` до
+  реализации). Проверки: `make trace`, `make glossary-check`,
+  `make docs-i18n-check`, `make commands-check`, `make trace-check` —
+  PASS.

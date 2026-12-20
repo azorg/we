@@ -36,7 +36,10 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
 - MCP: `~/.we/mcp.yaml` + проектный `.we/mcp.yaml` (JSON `mcp.json`);
 - trust: `~/.we/trust.yaml` (JSON `trust.json`);
 - keybindings: `~/.we/keybindings.yaml` (JSON `keybindings.json`, в т.ч.
-  импорт pi-совместимого JSON);
+  импорт pi-совместимого JSON) — отдельный файл для горячих клавиш;
+  они MUST NOT храниться/дублироваться в `config.yaml`, настройка и
+  просмотр — `/setup keys`, `/hotkeys`, `/hotkeys` читает активные
+  привязки из этого файла;
 - extensions state: `~/.we/extensions.yaml` (JSON `extensions.json`;
   enabled-флаги по имени);
 - темы: `~/.we/themes/*.yaml` (JSON `*.json` — второй вариант);
