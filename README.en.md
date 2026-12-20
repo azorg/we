@@ -13,7 +13,7 @@ Python — by stages), and RU/EN documentation.
 - Features: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Concept: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
 - Specification: [`doc/SPEC/README.md`](doc/SPEC/README.md)
-- Glossary: [`doc/SPEC/SPEC-P-glossary.md`](doc/SPEC/SPEC-P-glossary.md)
+- Glossary: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
 - Operating manual: [`doc/manual/guide.en.md`](doc/manual/guide.en.md)
 - Man pages: [`doc/man/we.1`](doc/man/we.1), [`doc/man/we.ru.1`](doc/man/we.ru.1)
 - State: [`doc/ai/STATE.md`](doc/ai/STATE.md)

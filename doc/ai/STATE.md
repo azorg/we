@@ -603,6 +603,22 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Проверки: `make glossary-check` PASS (self-test ok, docs=44, rules=9),
   `make check` PASS (tmux 23/23, trace 173 rows), `make trace-check` PASS.
 
+### Дополнение 2026-12-20: `doc/GLOSSARY.md` — заявленный артефакт SPEC
+
+- По требованию Автора глоссарий вынесен в `doc/GLOSSARY.md` (термины
+  RU/EN, синонимы, жаргонизмы чата, сокращения, машинный блок
+  `glossary:jargon`) и заявлен артефактом в SPEC: `SPEC-N`, `REQ-DOC-031`,
+  `REQ-PROC-006`, `AC-DOC-03`, `SPEC-L`/`SPEC-H`; `SPEC-P-glossary.md`
+  оставлен нормативным приложением с правилами и ссылками.
+- `scripts/check-glossary.py`: кандидат по умолчанию — `doc/GLOSSARY.md`
+  (fallback `SPEC-P`), self-test обновлён; `scripts/check-scaffold.sh`
+  требует `doc/GLOSSARY.md`; ссылки `README.md`/`README.en.md` обновлены;
+  план 0062 дополнен разделом 6, протокол `doc/ai/qa/glossary.md`,
+  `TRACE-MAP.tsv`/`TRACE.tsv`, `D-67` дополнено.
+- Проверки: `make glossary-check` PASS (self-test ok, docs=45, rules=9),
+  `make trace-check`, `check-scaffold.sh`, `docs-i18n-check` PASS;
+  `make check` PASS.
+
 ## Руководство пользователя 0.0.1 (2026-12-20)
 
 - `doc/manual/guide.ru.md` и `doc/manual/guide.en.md`: добавлены

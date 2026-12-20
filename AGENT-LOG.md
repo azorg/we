@@ -1748,3 +1748,20 @@
   комплекта — как внешние. Дефект `doc/ai/bugs/0009`; корневая причина —
   шаблон/playbook C `ai-rnd` (дефект 0019), исправлена в `ai-rnd`.
 - Проверки: `make index`, `make check` — PASS.
+
+## 2026-12-20 — `doc/GLOSSARY.md` как заявленный артефакт SPEC (AI-ассистент)
+
+- По требованию Автора дополнен план 0062 и оформлен
+  `doc/GLOSSARY.md`: единый глоссарий RU/EN (термины, определения,
+  синонимы, жаргонизмы чата, сокращения, машинный блок
+  `glossary:jargon`); `doc/SPEC/SPEC-P-glossary.md` оставлен
+  нормативным приложением с правилами и ссылками.
+- Артефакт заявлен в SPEC: `SPEC-N` (дерево документации),
+  `REQ-DOC-031`, `REQ-PROC-006`, `AC-DOC-03`, `SPEC-L`; обновлены
+  `README.md`/`README.en.md`, `scripts/check-glossary.py` (кандидат по
+  умолчанию `doc/GLOSSARY.md`, self-test), `scripts/check-scaffold.sh`
+  (обязательный файл), `TRACE-MAP.tsv`/`TRACE.tsv`, `D-67`, протокол
+  `doc/ai/qa/glossary.md`, `doc/ai/STATE.md`.
+- Проверки: `make glossary-check` PASS (self-test ok, docs=45, rules=9),
+  `make check` PASS (tmux 23/23, PTY, glossary, trace 174 строки,
+  scaffold/links, docs-i18n), `make index`.

@@ -4,7 +4,7 @@
 Glossary jargon gate (REQ-DOC-031, AC-DOC-03, SPEC-P).
 
 Reads the machine block `<!-- glossary:jargon -->` from the project
-glossary and checks normative/user documentation for chat jargon outside
+glossary (doc/GLOSSARY.md; legacy doc/SPEC/SPEC-P-glossary.md) and checks normative/user documentation for chat jargon outside
 code spans, fenced code blocks and glossary itself. Findings show the
 offending form and the normative replacement.
 
@@ -38,6 +38,7 @@ DOC_GLOBS = (
     "doc/release/*.md",
 )
 GLOSSARY_CANDIDATES = (
+    "doc/GLOSSARY.md",
     "doc/SPEC/SPEC-P-glossary.md",
     "doc/SPEC/P.glossary.md",
 )
@@ -191,8 +192,8 @@ def self_test():
     ok = True
     script = os.path.abspath(__file__)
     with tempfile.TemporaryDirectory() as tmp:
-        os.makedirs(os.path.join(tmp, "doc", "SPEC"))
-        glossary = os.path.join(tmp, "doc", "SPEC", "SPEC-P-glossary.md")
+        os.makedirs(os.path.join(tmp, "doc"))
+        glossary = os.path.join(tmp, "doc", "GLOSSARY.md")
         with open(glossary, "w", encoding="utf-8") as fh:
             fh.write(
                 "# Glossary\n\n"

@@ -13,7 +13,7 @@
 - Возможности: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Замысел: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
 - Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
-- Глоссарий: [`doc/SPEC/SPEC-P-glossary.md`](doc/SPEC/SPEC-P-glossary.md)
+- Глоссарий: [`doc/GLOSSARY.md`](doc/GLOSSARY.md)
 - Руководство по эксплуатации: [`doc/manual/guide.ru.md`](doc/manual/guide.ru.md)
 - Man-страницы: [`doc/man/we.ru.1`](doc/man/we.ru.1), [`doc/man/we.1`](doc/man/we.1)
 - Состояние: [`doc/ai/STATE.md`](doc/ai/STATE.md)

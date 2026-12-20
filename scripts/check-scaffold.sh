@@ -18,6 +18,7 @@ err()  { echo "scaffold-check: FAIL: $*" >&2; fail=1; }
 required=(
   AGENTS.md
   doc/CODING-STANDARD.md
+  doc/GLOSSARY.md
   FEATURES.md
   FEATURES.pdf
   IDEA.md
