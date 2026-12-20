@@ -2940,3 +2940,33 @@
 - Проверки: `go test ./tools/blanklines -count=1` PASS;
   `go run ./tools/blanklines -root .` — ok (384 файла); `make check` PASS.
   Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-20: дефект 0035 — субагент не наследует модель родителя (ИСПРАВЛЕН)
+
+- В сессии `we` (self-hosting) инструмент `agent` без `role`/`model` падал:
+  `config: invalid model reference "deepseek-v4.1-flash" (want
+  provider/model[:thinking], last, default, or auto)`; обход — явный
+  `model: auto`/`provider/model`.
+- Первопричина (CORE, коммит `9f43874`): `internal/core/loop.go:190`
+  передаёт `ParentModel: opts.Model`, где `core.Options.Model` — голый
+  идентификатор модели (`resolved.Model`), а `internal/cmd/subagent.go`
+  отдавал его в `agent.ResolveModel` → `cfg.Resolve`, ожидающий
+  `provider/model[:thinking]`. Тесты подавали `ParentModel` сразу готовой
+  ссылкой (`mock/m1`, `parent/model`), поэтому шов `core → runner` не
+  покрывался.
+- Исправление (минимальное, без смены контрактов): `subagentParentRef` в
+  `internal/cmd/subagent.go` — селекторы и разрешимые ссылки проходят как
+  есть, голый идентификатор сопоставляется с настроенными моделями
+  (`cfg.ListModels()`, при неоднозначности приоритет `last-model` →
+  `default-model`), ненайденный идентификатор — явная ошибка (не тихий
+  откат на `default-model`).
+- Регресс `TestSubagentRunnerInheritsBareParentModel`
+  (`internal/cmd/subagent_runner_test.go`): падал ДО фикса
+  (`config: invalid model reference "m1"`), после — PASS, провайдер
+  получает модель родителя; `go test ./internal/cmd ./internal/core
+  ./internal/agent` PASS; `make check` PASS; артефакты
+  `build/bugs/0035/repro-before.log`, `test.log`, `make-check.log`.
+- Дефект `doc/ai/bugs/0035.subagent-parent-model-bare-id.md` (P1,
+  ИСПРАВЛЕН); `REQ-AGENT-003` в `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`
+  дополнен новым тестом (`make trace`); руководства не менялись —
+  поведение приведено в соответствие с ними.

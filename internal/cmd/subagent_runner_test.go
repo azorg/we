@@ -5,9 +5,11 @@ package cmd
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -92,6 +94,49 @@ func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
 	runner = makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
 	if _, err := runner(context.Background(), core.SubagentRequest{Role: "slow", Prompt: "x", ParentModel: "mock/m1"}); err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Errorf("timeout error = %v", err)
+	}
+}
+
+func TestSubagentRunnerInheritsBareParentModel(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	var mu sync.Mutex
+	gotModel := ""
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Model string `json:"model"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		mu.Lock()
+		gotModel = body.Model
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"sub done"},"finish_reason":"stop"}]}`))
+	}))
+	defer srv.Close()
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"mock":   {API: "openai-completions", BaseURL: srv.URL + "/v1", Models: map[string]config.Model{"m1": {}}},
+		"second": {API: "openai-completions", BaseURL: srv.URL + "/v1", Models: map[string]config.Model{"m2": {}}},
+	}
+	cfg.DefaultModel = "last"
+	cfg.LastModel = "second/m2"
+	cfg.SubagentMaxDepth = 1
+	roles := []agent.Role{{Name: "helper"}}
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	// core.Run passes the bare core.Options.Model identifier as ParentModel.
+	res, err := runner(context.Background(), core.SubagentRequest{Role: "helper", Prompt: "x", ParentModel: "m1"})
+	if err != nil || res != "sub done" {
+		t.Fatalf("subagent = %q err=%v", res, err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if gotModel != "m1" {
+		t.Errorf("subagent model = %q, want m1 (parent model inherited)", gotModel)
+	}
+	if _, err := runner(context.Background(), core.SubagentRequest{Role: "helper", Prompt: "x", ParentModel: "ghost"}); err == nil {
+		t.Error("unknown bare parent model must fail instead of falling back to the default model")
 	}
 }
 

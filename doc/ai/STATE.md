@@ -1538,3 +1538,22 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Обновлены `AGENTS.md` (§2, §4, §5, §7 п.16, §9), `doc/loop-prompt.md`,
   `agents/README.md` (правило 9), сообщение `tools/blanklines` (ссылка на
   §17) и тест; `make check` PASS, `blanklines-check` — ok (384 файла).
+
+## Сессия 2026-12-20: дефект 0035 — субагент не наследует модель родителя (ИСПРАВЛЕН)
+
+- В сессии `we` инструмент `agent` без явной модели падал с
+  `config: invalid model reference "deepseek-v4.1-flash" (want
+  provider/model[:thinking], last, default, or auto)`: `core/loop.go`
+  передаёт в `SubagentRequest.ParentModel` голый `core.Options.Model`,
+  а `internal/cmd/subagent.go` отдавал его в `config.Resolve`, который
+  ждёт `provider/model[:thinking]`.
+- Исправление: `subagentParentRef` в `internal/cmd/subagent.go` (ссылки и
+  селекторы `last`/`default`/`auto` как есть; голый идентификатор ищется
+  по `cfg.ListModels()` с приоритетом провайдера `last-model` →
+  `default-model`; ненайденный — явная ошибка). Контракты
+  `SubagentRequest.ParentModel`/`core.Options.Model` не менялись.
+- Регресс `TestSubagentRunnerInheritsBareParentModel` (падал ДО фикса,
+  PASS после), `go test ./internal/cmd ./internal/core ./internal/agent`
+  PASS, `make check` PASS; `REQ-AGENT-003` в `TRACE*.tsv` дополнен тестом.
+- Дефект `doc/ai/bugs/0035.subagent-parent-model-bare-id.md` (P1,
+  ИСПРАВЛЕН), артефакты `build/bugs/0035/`. Push не выполнялся (`D-07`).

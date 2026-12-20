@@ -1,1 +1,1 @@
-DONE opencode 2026-12-20T17:22:28Z ADR-0022/plan 0067 updated: reusable pkg/menu engine incl. /model selection; docs/ARCHITECTURE synced; checks passe; no push
+WORKING assistant 2026-12-20T18:19:17Z BUG 0035: subagent inherits bare parent model id
