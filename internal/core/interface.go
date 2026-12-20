@@ -160,6 +160,11 @@ type SubagentRequest struct {
 
 	// ParentModel is the current parent model reference.
 	ParentModel string
+
+	// ReportUsage, when non-nil, is called by the runner with the subagent's
+	// own usage (including partial usage before an error) so the parent can
+	// fold it into the session usage and limits.
+	ReportUsage func(Usage)
 }
 
 // SubagentRunner executes a subagent task (frontend wiring, model resolution).
@@ -220,6 +225,11 @@ type Options struct {
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
+
+	// SubagentUsage receives usage reported by executed subagent runs so the
+	// loop folds it into the session usage and limits; may be nil. NewAgent
+	// wires it to the agent accumulator.
+	SubagentUsage func(Usage)
 
 	// Pricing configures optional token/energy cost accounting for this run.
 	Pricing Pricing

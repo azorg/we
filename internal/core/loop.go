@@ -188,6 +188,7 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 		}
 		textOut, serr := opts.Subagents(ctx, SubagentRequest{
 			Role: in.Role, Model: in.Model, Prompt: in.Prompt, ParentModel: opts.Model,
+			ReportUsage: opts.SubagentUsage,
 		})
 		if serr != nil {
 			result.Content = truncateToolOutput("subagent error: " + serr.Error())

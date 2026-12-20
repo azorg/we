@@ -243,6 +243,12 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 			AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
 		}, req.Prompt)
+		if req.ReportUsage != nil {
+			// Report the subagent's own usage (including partial usage before
+			// an error or timeout) so the parent session accounts for it and
+			// enforces its token/cost limits.
+			req.ReportUsage(res.Usage)
+		}
 		if err != nil {
 			if logger != nil {
 				logger.Debug("subagent error", "role", role.Name, "model", resolved.Ref, "depth", depth+1)

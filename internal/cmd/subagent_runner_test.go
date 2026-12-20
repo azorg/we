@@ -140,4 +140,44 @@ func TestSubagentRunnerInheritsBareParentModel(t *testing.T) {
 	}
 }
 
+// TestSubagentRunnerReportsUsage checks that the subagent runner reports the
+// subagent's own token/byte/duration usage through SubagentRequest.ReportUsage
+// so the parent session accounts for it (BUG 0037).
+func TestSubagentRunnerReportsUsage(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"sub done"},"finish_reason":"stop"}],"usage":{"prompt_tokens":11,"completion_tokens":7,"total_tokens":18}}`))
+	}))
+	defer srv.Close()
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"mock": {API: "openai-completions", BaseURL: srv.URL + "/v1", Models: map[string]config.Model{"m1": {}}},
+	}
+	cfg.DefaultModel = "mock/m1"
+	cfg.SubagentMaxDepth = 1
+	roles := []agent.Role{{Name: "helper"}}
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	reported := 0
+	var got core.Usage
+	res, err := runner(context.Background(), core.SubagentRequest{
+		Role: "helper", Prompt: "x", ParentModel: "mock/m1",
+		ReportUsage: func(u core.Usage) { reported++; got = u },
+	})
+	if err != nil || res != "sub done" {
+		t.Fatalf("subagent = %q err=%v", res, err)
+	}
+	if reported != 1 {
+		t.Fatalf("usage reports = %d, want 1", reported)
+	}
+	if got.InputTokens != 11 || got.OutputTokens != 7 || got.TotalTokens != 18 {
+		t.Errorf("reported tokens = %d/%d/%d, want 11/7/18", got.InputTokens, got.OutputTokens, got.TotalTokens)
+	}
+	if got.RequestBytes <= 0 || got.ResponseBytes <= 0 {
+		t.Errorf("reported bytes = %d/%d, want > 0", got.RequestBytes, got.ResponseBytes)
+	}
+}
+
 // EOF: "subagent_runner_test.go"

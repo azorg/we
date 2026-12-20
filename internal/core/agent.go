@@ -77,6 +77,10 @@ type Agent struct {
 	messages []llm.Message
 	usage    Usage
 
+	// subagentUsage accumulates usage reported by subagent runs during the
+	// current step; runLoop folds it into the session usage and limits.
+	subagentUsage Usage
+
 	mu        sync.Mutex
 	running   bool
 	steering  []queuedPrompt
@@ -137,14 +141,51 @@ func NewAgent(opts Options) (*Agent, error) {
 	for _, msg := range opts.History {
 		messages = append(messages, maskMessage(re, msg))
 	}
-	return &Agent{
+	agent := &Agent{
 		opts:     opts,
 		workDir:  workDir,
 		system:   system,
 		reg:      reg,
 		re:       re,
 		messages: messages,
-	}, nil
+	}
+	agent.opts.SubagentUsage = agent.addSubagentUsage
+	return agent, nil
+}
+
+// addSubagentUsage accumulates usage reported by a subagent run so the next
+// loop step folds it into the session usage and limits. Safe for concurrent
+// use (parallel subagent batches report from worker goroutines).
+func (a *Agent) addSubagentUsage(u Usage) {
+	a.mu.Lock()
+	a.subagentUsage = mergeUsage(a.subagentUsage, u)
+	a.mu.Unlock()
+}
+
+// takeSubagentUsage returns the accumulated subagent usage and resets the
+// accumulator so the same report is never counted twice.
+func (a *Agent) takeSubagentUsage() Usage {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	u := a.subagentUsage
+	a.subagentUsage = Usage{}
+	return u
+}
+
+// checkSessionLimits enforces the session token and cost limits against the
+// given accumulated usage.
+func (a *Agent) checkSessionLimits(usage Usage) error {
+	totalTokens := usage.TotalTokens
+	if totalTokens == 0 {
+		totalTokens = usage.InputTokens + usage.OutputTokens
+	}
+	if a.opts.SessionMaxTokens > 0 && totalTokens > a.opts.SessionMaxTokens {
+		return fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, a.opts.SessionMaxTokens)
+	}
+	if a.opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > a.opts.SessionMaxCost {
+		return fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, a.opts.SessionMaxCost, usage.Currency)
+	}
+	return nil
 }
 
 // Steer queues a user message to be delivered before the next model request
@@ -418,15 +459,8 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		usage.DurationMs += callDur.Milliseconds()
 		usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
 		emit(Event{Type: EventUsage, Usage: usage})
-		totalTokens := usage.TotalTokens
-		if totalTokens == 0 {
-			totalTokens = usage.InputTokens + usage.OutputTokens
-		}
-		if a.opts.SessionMaxTokens > 0 && totalTokens > a.opts.SessionMaxTokens {
-			return a.result("", usage), fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, a.opts.SessionMaxTokens)
-		}
-		if a.opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > a.opts.SessionMaxCost {
-			return a.result("", usage), fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, a.opts.SessionMaxCost, usage.Currency)
+		if err := a.checkSessionLimits(usage); err != nil {
+			return a.result("", usage), err
 		}
 		if finalizing {
 			text := a.re.Unmask(resp.Text())
@@ -527,6 +561,12 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			return a.result(text, usage), nil
 		}
 		results := a.executeToolBatch(ctx, toolUses, emit)
+		// Usage reported by executed subagent runs is part of the session:
+		// fold it into the running total and enforce the session limits.
+		usage = mergeUsage(usage, a.takeSubagentUsage())
+		if err := a.checkSessionLimits(usage); err != nil {
+			return a.result("", usage), err
+		}
 		a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
 		decision, err := a.finishTurn(ctx, maskedAssistant, results, usage)
 		if err != nil {
