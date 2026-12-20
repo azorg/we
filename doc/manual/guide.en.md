@@ -607,6 +607,22 @@ cancels the subagent and returns a clear error. With `--verbose`/debug
 logging, subagent start/finish, role, model, depth and token/duration
 metrics are logged without prompt contents.
 
+In the TUI, subagents of the current turn are observable live: the full
+footer shows `sub:<running>/<total>` on the working line (and `sub:<total>`
+on the input line when it fits), and a tab bar `1 main | 2 <id> <role> <glyph>`
+(`●` running, `✓` done, `✗` error/timeout, `○` aborted) appears above the
+editor. `Alt+A` (or clicking `sub:`) opens the "Subagents" picker with
+`step`, elapsed time, `RXtok`/`TXtok`, `TX`/`RX`, `tok/s`, `cost:`, the last
+tool and `depth:`; `Up/Down` and `Enter` open a read-only tab with the live
+subagent transcript, `Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab
+directly (`1` is main), and `Esc` returns to the main tab. On a subagent
+tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
+available); the observation footer shows `sub:`, role, model, status, step,
+time and counters/rate/cost. Transcripts are kept in memory only (up to
+2000 lines per subagent) and cleared when the turn ends; the session keeps
+the final text and usage. In `--mode json`/`rpc`, subagent events carry
+`subagent_start`/`subagent_end`, `agent_id` and `agent_role`.
+
 ## TUI
 
 The TUI is the primary user interface; parity of its commands with the CLI

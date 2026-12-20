@@ -723,7 +723,7 @@ pi/opencode/codewhale.
   субагентов поле MUST отсутствовать (нулевой шум); новый запрос
   пользователя (новый ход) сбрасывает список — бейдж исчезает; в
   компактном футере поле опускается. Проверка: unit `internal/tui`
-  (`TestFooterSubagentBadge*`), tmux `UI-041`; `SPEC-T` §2.1.6/2.1.9.
+  (`TestFooterSubagentBadge*`), tmux `UI-047`; `SPEC-T` §2.1.6/2.1.9.
 - `REQ-TUI-031 (MUST)` **Пикер «Субагенты».** Действие `app.subagent.picker`
   (умолч. `Alt+A`) и клик мышью по бейджу `sub:` открывают dock-список
   субагентов текущего хода (`REQ-TUI-022/029`): заголовок `subagents> `,
@@ -740,7 +740,7 @@ pi/opencode/codewhale.
   отсутствии субагентов список содержит `no subagents`, `Enter`/`Esc`
   закрывают. Статусы: `running`, `done`, `error`, `timeout`, `aborted`
   (`queued`/`waiting-approval` зарезервированы, `ADR-0026`). Проверка:
-  unit `internal/tui` (`TestSubagentPicker*`), tmux `UI-041`.
+  unit `internal/tui` (`TestSubagentPicker*`), tmux `UI-047`.
 - `REQ-TUI-032 (MUST)` **Read-only вкладка субагента и полоса вкладок.**
   1) Полоса вкладок в доке (над областью ввода) показывается, когда в
   текущем ходу есть субагенты или открыто наблюдение: `1 main | 2 <id> <роль> <глиф> | …`,
@@ -772,7 +772,7 @@ pi/opencode/codewhale.
   Транскрипт — bounded-буфер в памяти (≤ 2000 строк на субагента),
   очищается по завершении хода; персистентность (child-сессии) — не в MVP
   (`ADR-0026`). Проверка: unit `internal/tui` (`TestSubagentView*`), tmux
-  `UI-041`.
+  `UI-047`.
 
 ### 4.3. Совместимость и паритет с аналогами
 

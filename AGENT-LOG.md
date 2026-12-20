@@ -3394,3 +3394,44 @@
   имени ветки — длинная ветка (`fix/0037-0038-…`, 44 символа) переносила
   футер в 80x24 и сдвигала `/help` так, что «Commands:» не попадал в
   поток; с короткой веткой PASS. Кандидат на отдельный дефект/заметку.
+
+## Сессия 2026-12-21: наблюдение за субагентами в TUI (WE-0075, план 0072)
+
+- Завершена после прерывания сессии `20261220-184831`: этапы 1–2 были
+  закоммичены ранее (`0634d49` — `internal/core`/`internal/cmd` события
+  `SubagentStart/End`, `AgentID/AgentRole/SubagentInfo`,
+  `SubagentRequest.ID/Emit`, `Options.SubagentEvents`), доделаны этапы
+  3–10.
+- `internal/tui/subagent.go` + `tui.go`/`footer.go`/`editor.go`:
+  состояние субагентов (bounded-транскрипт ≤2000 строк, live
+  thinking/tools/text/статус, usage/cost, rate), бейдж `sub:` в футере
+  main (busy `running/total`, input `total`, fit-or-drop, цвета, сброс
+  хода/по завершении хода), полоса вкладок `1 main | N <id> <роль> <глиф>`
+  (глифы `● ✓ ✗ ○`, `+N`/`…`, hit-зоны), пикер `subagents>` (live,
+  сохранение выбора по id, `no subagents`, `Enter` → наблюдение, `Esc` →
+  закрытие), read-only вкладка (редактор скрыт, ввод игнорируется,
+  прокрутка/`Ctrl+O`, `Esc` → main), полный/компактный футер наблюдения,
+  клавиши `app.subagent.*` (`alt+a`, `alt+]`/`alt+[`, `alt+1..9`) и мышь
+  (бейдж/вкладки).
+- `internal/cmd/tui.go` подключает `SubagentEvents` к TUI-потоку;
+  `run.go`/`run_rpc.go`/`run_json.go` — JSONL
+  `subagent_start`/`subagent_end` и `agent_id`/`agent_role`.
+- Тесты: `internal/tui/subagent_test.go`
+  (`TestFooterSubagentBadgeBusyInputAndFit`,
+  `TestSubagentResetOnNewTurn`,
+  `TestSubagentTabBarAndObservationFooter`,
+  `TestSubagentTranscriptViewReadOnlyAndMouse`,
+  `TestSubagentPickerLiveAndEmpty`, `TestSubagentKeybindingDefaults`),
+  `internal/cmd/subagent_json_test.go`
+  (`TestJSONSubagentEventsAndIdentity`); tmux `UI-047` (mock LLM с
+  2 субагентами: бейдж → пикер → read-only вкладка → `Esc` → main →
+  очистка; `UI-041`/`UI-046` уже заняты).
+- Документация: `SPEC-D` §7 (JSONL), `TRACE-MAP.tsv`/`TRACE.tsv`
+  (`REQ-AGENT-005`, `REQ-TUI-030..032` → PASS), руководства RU/EN, man
+  RU/EN, `.agents/skills/we-tui-testing/SKILL.md`, протокол
+  `doc/ai/qa/0022.subagent-observation.md`, `0001.tui-pi-parity.md`,
+  план 0072/README, ADR-0026/README, `STATE.md`.
+- Проверки: `go test ./...` PASS, `make trace`/`make trace-check` PASS,
+  `make tui-tmux-check` 45/45 PASS (`--no-compare-pi`: 42 PASS + 3
+  pi-SKIP), `AI_RND=/home/user/work/ai-rnd make check` PASS. Push не
+  выполнялся (`D-07`).

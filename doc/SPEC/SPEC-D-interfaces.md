@@ -440,7 +440,9 @@ stdio (`command`,`args`,`env`,`cwd`)
 
 - `text`: финальный текст ассистента в stdout; ошибки — stderr.
 - `json` (JSONL): записи событий (header/session, message/turn,
-  tool_call/result, usage, compaction, error, done) с `type`/`ts`/полями;
+  tool_call/result, usage, compaction, error, done, а также
+  `subagent_start`/`subagent_end` со снимком `subagent`; события субагента
+  несут `agent_id`/`agent_role` — `REQ-AGENT-005`) с `type`/`ts`/полями;
   стабильные имена/версия (`SPEC-B`/Q).
 - `rpc` (JSONL): команды stdin + ответы/события stdout; корреляция `id`;
   `initialize`, `prompt`, `abort`, `shutdown` (минимальный набор MVP,
