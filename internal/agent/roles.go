@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ResolveModel applies the subagent model priority:
@@ -67,6 +68,16 @@ func LoadRoles(roots ...string) []Role {
 			}
 			if n, err := strconv.Atoi(fields["max-tokens"]); err == nil && n > 0 {
 				role.MaxTokens = n
+			}
+			if raw := strings.TrimSpace(fields["max-duration"]); raw != "" {
+				if d, err := time.ParseDuration(raw); err == nil && d > 0 {
+					role.MaxDurationSeconds = int(d.Seconds())
+					if role.MaxDurationSeconds < 1 {
+						role.MaxDurationSeconds = 1
+					}
+				} else if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+					role.MaxDurationSeconds = n
+				}
 			}
 			out = append(out, role)
 		}

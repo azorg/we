@@ -117,7 +117,7 @@ func AuthPath(dir string) string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L158-L167>)
+## func [DefaultDir](<config.go#L162-L171>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -126,7 +126,7 @@ func DefaultDir() string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L181-L186>)
+## func [DefaultPath](<config.go#L185-L190>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -144,7 +144,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L489-L491>)
+## func [Docs](<config.go#L496-L498>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -153,7 +153,7 @@ func Docs() yconf.DocComments
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L170-L178>)
+## func [Find](<config.go#L174-L182>)
 
 Find returns the first existing config file in dir or "".
 
@@ -210,7 +210,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L568-L605>)
+## func [Migrate](<config.go#L575-L612>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -220,7 +220,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L355-L366>)
+## func [ModelsPath](<config.go#L359-L370>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -230,7 +230,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L369-L384>)
+## func [ModelsPathFor](<config.go#L373-L388>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -277,7 +277,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L625-L642>)
+## func [Render](<config.go#L632-L649>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -286,7 +286,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L608-L622>)
+## func [Reset](<config.go#L615-L629>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -306,7 +306,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L495-L555>)
+## func [Save](<config.go#L502-L562>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -336,7 +336,7 @@ func SaveOAuthToken(dir, name, accessToken string) error
 ```
 
 <a name="CompactionConfig"></a>
-## type [CompactionConfig](<config.go#L95-L104>)
+## type [CompactionConfig](<config.go#L98-L107>)
 
 CompactionConfig controls context compaction thresholds.
 
@@ -354,7 +354,7 @@ type CompactionConfig struct {
 ```
 
 <a name="Config"></a>
-## type [Config](<config.go#L19-L86>)
+## type [Config](<config.go#L19-L89>)
 
 Config is the effective user configuration for we.
 
@@ -424,13 +424,16 @@ type Config struct {
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
+	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
+	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
+
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
 }
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L133-L155>)
+### func [Default](<config.go#L136-L159>)
 
 Default returns zero-config defaults.
 
@@ -439,7 +442,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L190-L192>)
+### func [Load](<config.go#L194-L196>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -449,7 +452,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L196-L198>)
+### func [LoadFile](<config.go#L200-L202>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -459,7 +462,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L205-L207>)
+### func [LoadWorkspace](<config.go#L209-L211>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -595,7 +598,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L422-L486>)
+### func (Config) [Validate](<config.go#L426-L493>)
 
 Validate checks configuration values.
 
@@ -810,7 +813,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L107-L116>)
+## type [RedactionConfig](<config.go#L110-L119>)
 
 RedactionConfig controls sensitive-data masking sent to LLM providers.
 
@@ -967,7 +970,7 @@ func MissingSetup(cfg Config, agentDir string) *SetupIssue
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L119-L122>)
+## type [Store](<config.go#L122-L125>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -979,7 +982,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L125-L130>)
+### func [NewStore](<config.go#L128-L133>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -988,7 +991,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L408-L419>)
+### func (*Store) [Load](<config.go#L412-L423>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -997,7 +1000,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L558-L564>)
+### func (*Store) [Save](<config.go#L565-L571>)
 
 SaveStore saves cfg into the store directory.
 
@@ -1006,7 +1009,7 @@ func (s *Store) Save(path string, noComments bool) error
 ```
 
 <a name="UIConfig"></a>
-## type [UIConfig](<config.go#L89-L92>)
+## type [UIConfig](<config.go#L92-L95>)
 
 UIConfig groups interface settings.
 

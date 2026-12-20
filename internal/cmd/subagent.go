@@ -4,19 +4,31 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/internal/agent"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	welog "github.com/azorg/we/internal/log"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/trust"
 )
+
+type subagentDepthKey struct{}
+
+func subagentDepth(ctx context.Context) int {
+	if v, ok := ctx.Value(subagentDepthKey{}).(int); ok {
+		return v
+	}
+	return 0
+}
 
 func projectTrusted(workspace string) bool {
 	decision, err := trust.Get(config.DefaultDir(), workspace)
@@ -52,8 +64,17 @@ func loadAgentRolesWithTrust(workDir string, trusted bool) []agent.Role {
 	return agent.LoadRoles(roots...)
 }
 
-func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role, noContext, trusted bool) core.SubagentRunner {
-	return func(ctx context.Context, req core.SubagentRequest) (string, error) {
+func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role, noContext, trusted bool, logger welog.Logger) core.SubagentRunner {
+	maxDepth := cfg.SubagentMaxDepth
+	if maxDepth < 1 {
+		maxDepth = 1
+	}
+	var runner core.SubagentRunner
+	runner = func(ctx context.Context, req core.SubagentRequest) (string, error) {
+		depth := subagentDepth(ctx)
+		if depth >= maxDepth {
+			return "", fmt.Errorf("subagent recursion limit reached (max-depth=%d)", maxDepth)
+		}
 		role, _ := agent.FindRole(roles, req.Role)
 		ref := agent.ResolveModel(req.Model, role.Model, req.ParentModel, cfg.DefaultModel)
 		if strings.TrimSpace(ref) == "" {
@@ -87,7 +108,32 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			maxSteps = role.MaxSteps
 		}
 		system := role.SystemPrompt
-		res, err := core.Run(ctx, core.Options{
+		runCtx := ctx
+		cancel := func() {}
+		if role.MaxDurationSeconds > 0 {
+			runCtx, cancel = context.WithTimeout(ctx, time.Duration(role.MaxDurationSeconds)*time.Second)
+		}
+		defer cancel()
+		runCtx = context.WithValue(runCtx, subagentDepthKey{}, depth+1)
+		if logger != nil {
+			logger.Debug("subagent start", "role", role.Name, "model", resolved.Ref, "depth", depth+1, "max_steps", maxSteps, "max_tokens", maxTokens)
+		}
+		var nested core.SubagentRunner
+		if depth+1 < maxDepth {
+			nested = runner
+		}
+		onEvent := func(ev core.Event) {
+			if logger == nil {
+				return
+			}
+			switch ev.Type {
+			case core.EventToolStart:
+				logger.Debug("subagent tool start", "role", role.Name, "tool", ev.Tool)
+			case core.EventToolEnd:
+				logger.Debug("subagent tool end", "role", role.Name, "tool", ev.Tool, "error", ev.IsError)
+			}
+		}
+		res, err := core.Run(runCtx, core.Options{
 			WorkDir:        workDir,
 			NoContextFiles: noContext || !trusted,
 			Model:          resolved.Model,
@@ -99,12 +145,25 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			Client:         client,
 			Permissions:    perms,
 			Redaction:      red,
+			Subagents:      nested,
+			OnEvent:        onEvent,
 		}, req.Prompt)
 		if err != nil {
+			if logger != nil {
+				logger.Debug("subagent error", "role", role.Name, "model", resolved.Ref, "depth", depth+1)
+			}
+			if errors.Is(err, context.DeadlineExceeded) {
+				return "", fmt.Errorf("subagent timed out after %ds", role.MaxDurationSeconds)
+			}
 			return "", err
+		}
+		if logger != nil {
+			logger.Debug("subagent finish", "role", role.Name, "model", resolved.Ref, "depth", depth+1,
+				"input_tokens", res.Usage.InputTokens, "output_tokens", res.Usage.OutputTokens, "duration_ms", res.Usage.DurationMs)
 		}
 		return res.Text, nil
 	}
+	return runner
 }
 
 // EOF: "subagent.go"

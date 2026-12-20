@@ -10,7 +10,7 @@ import (
 
 func TestLoadRolesAndResolveModel(t *testing.T) {
 	root := t.TempDir()
-	if err := os.WriteFile(filepath.Join(root, "reviewer.md"), []byte("---\nname: reviewer\nmodel: local/qwen:high\ndescription: reviews code\nmax-steps: 5\nmax-tokens: 1024\n---\n\nYou are a strict reviewer.\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(root, "reviewer.md"), []byte("---\nname: reviewer\nmodel: local/qwen:high\ndescription: reviews code\nmax-steps: 5\nmax-tokens: 1024\nmax-duration: 2s\n---\n\nYou are a strict reviewer.\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(root, "helper.md"), []byte("Be helpful.\n"), 0o644); err != nil {
@@ -21,7 +21,7 @@ func TestLoadRolesAndResolveModel(t *testing.T) {
 		t.Fatalf("roles = %+v", roles)
 	}
 	r, ok := FindRole(roles, "reviewer")
-	if !ok || r.Model != "local/qwen:high" || r.MaxSteps != 5 || r.MaxTokens != 1024 || r.SystemPrompt != "You are a strict reviewer." {
+	if !ok || r.Model != "local/qwen:high" || r.MaxSteps != 5 || r.MaxTokens != 1024 || r.MaxDurationSeconds != 2 || r.SystemPrompt != "You are a strict reviewer." {
 		t.Errorf("reviewer role = %+v ok=%v", r, ok)
 	}
 	if got := ResolveModel("call/model", r.Model, "parent/model", "default/model"); got != "call/model" {

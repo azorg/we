@@ -38,7 +38,7 @@ on top of this core in later slices.
 - [type Usage](#Usage)
 
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L444-L453>)
+## func [DirectoryCapability](<loop.go#L446-L455>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -48,7 +48,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L459-L496>)
+## func [DirectoryGrantPlan](<loop.go#L461-L498>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -60,7 +60,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L238-L297>)
+## func [PreviewRequest](<loop.go#L240-L299>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.

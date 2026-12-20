@@ -189,6 +189,9 @@ type Config struct {
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
+	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
+	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
+
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
 }

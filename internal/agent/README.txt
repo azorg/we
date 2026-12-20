@@ -20,6 +20,8 @@ type Role struct {
 	// MaxSteps and MaxTokens are optional per-role limits.
 	MaxSteps  int `json:"max-steps,omitempty"`
 	MaxTokens int `json:"max-tokens,omitempty"`
+	// MaxDurationSeconds is an optional per-role wall-clock limit.
+	MaxDurationSeconds int `json:"max-duration-seconds,omitempty"`
 	// SystemPrompt is the markdown body after frontmatter.
 	SystemPrompt string `json:"-"`
 	// Path is the source file path.

@@ -1,0 +1,74 @@
+// File: "subagent_runner_test.go"
+
+package cmd
+
+import (
+	"bytes"
+	"context"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/azorg/we/internal/agent"
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	welog "github.com/azorg/we/internal/log"
+)
+
+func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	slow := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if slow {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-time.After(2 * time.Second):
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"role":"assistant","content":"sub done"},"finish_reason":"stop"}]}`))
+	}))
+	defer srv.Close()
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"mock": {API: "openai-completions", BaseURL: srv.URL + "/v1", Models: map[string]config.Model{"m1": {}}},
+	}
+	cfg.DefaultModel = "mock/m1"
+	cfg.SubagentMaxDepth = 1
+	roles := []agent.Role{{Name: "helper", MaxDurationSeconds: 5}}
+	var logBuf bytes.Buffer
+	logger := welog.New("debug", &logBuf)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, logger)
+	res, err := runner(context.Background(), core.SubagentRequest{Role: "helper", Prompt: "SECRET-PROMPT", ParentModel: "mock/m1"})
+	if err != nil || res != "sub done" {
+		t.Fatalf("subagent = %q err=%v", res, err)
+	}
+	logs := logBuf.String()
+	for _, want := range []string{"subagent start", "subagent finish", "role=helper", "model=mock/m1"} {
+		if !strings.Contains(logs, want) {
+			t.Errorf("subagent logs missing %q: %q", want, logs)
+		}
+	}
+	if strings.Contains(logs, "SECRET-PROMPT") {
+		t.Errorf("subagent logs leaked prompt: %q", logs)
+	}
+	// Recursion limit: at depth >= max-depth the runner refuses nested calls.
+	deep := context.WithValue(context.Background(), subagentDepthKey{}, 1)
+	if _, err := runner(deep, core.SubagentRequest{Role: "helper", Prompt: "x", ParentModel: "mock/m1"}); err == nil || !strings.Contains(err.Error(), "recursion limit") {
+		t.Errorf("recursion limit error = %v", err)
+	}
+	// Per-role wall-clock budget cancels the subagent.
+	slow = true
+	roles = []agent.Role{{Name: "slow", MaxDurationSeconds: 1}}
+	runner = makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil)
+	if _, err := runner(context.Background(), core.SubagentRequest{Role: "slow", Prompt: "x", ParentModel: "mock/m1"}); err == nil || !strings.Contains(err.Error(), "timed out") {
+		t.Errorf("timeout error = %v", err)
+	}
+}
+
+// EOF: "subagent_runner_test.go"

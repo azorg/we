@@ -88,6 +88,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.FormatBool(cfg.Compaction.BranchSummary)
 	case "ui.lang", "lang":
 		value = cfg.UI.Lang
+	case "subagent-max-depth":
+		value = strconv.Itoa(cfg.SubagentMaxDepth)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
 		return 2
@@ -254,6 +256,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("ui.lang must be auto, ru or en")
 			}
 			c.UI.Lang = m
+		case "subagent-max-depth":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 1 {
+				return fmt.Errorf("subagent-max-depth must be an integer >= 1")
+			}
+			c.SubagentMaxDepth = n
 		default:
 			return fmt.Errorf("unknown or unsupported key %q", rest[0])
 		}
@@ -340,6 +348,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.Compaction.BranchSummary = false
 		case "ui.lang", "lang":
 			c.UI.Lang = config.Default().UI.Lang
+		case "subagent-max-depth":
+			c.SubagentMaxDepth = config.Default().SubagentMaxDepth
 		default:
 			return fmt.Errorf("unknown or non-resettable key %q", rest[0])
 		}

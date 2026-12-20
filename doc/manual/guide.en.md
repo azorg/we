@@ -145,6 +145,22 @@ for prompts that start with a dash). Sessions: `we ls` (list saved sessions,
 `we pack`/`export`/`import`, `we list`, `we install`, `we remove`/`uninstall`;
 `we update` explicitly reports that no update channel is configured in 0.0.1.
 
+## Subagents
+
+The `agent` tool delegates a task to a subagent role loaded from
+`agents/*.md`, `.we/agents/*.md` (after trust) or `~/.we/agents/*.md`.
+Frontmatter supports `name`, `description`, `model`
+(`provider/model[:thinking]`), `max-steps`, `max-tokens` and `max-duration`
+(duration such as `30s`/`2m` or seconds); the body is the role system
+prompt. Model selection order is the explicit tool argument, role `model`,
+the parent session model, then `default-model`. Subagents run with a fresh
+context and inherit the parent's permission mode, approval rules, redaction,
+guardrails and workspace; nested subagents are limited by
+`subagent-max-depth` (default 1 — no recursion). A role wall-clock timeout
+cancels the subagent and returns a clear error. With `--verbose`/debug
+logging, subagent start/finish, role, model, depth and token/duration
+metrics are logged without prompt contents.
+
 ## TUI
 
 `we tui` (or `we` on a TTY) opens the interactive screen
@@ -306,7 +322,8 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
   Ed25519 signing key (0600); `~/.we/trusted-keys/*.pub` — trusted package
   verification keys;
 - `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/` — user skills,
-  prompt templates and subagent roles (plus compatible `~/.agents/skills/`);
+  prompt templates and subagent roles (`agents/*.md` with `model`,
+  `max-steps`, `max-tokens`, `max-duration`; plus compatible `~/.agents/skills/`);
 - project files (loaded only after `we trust allow`): `.we/config.yaml`,
   `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;

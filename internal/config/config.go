@@ -81,6 +81,9 @@ type Config struct {
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
+	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
+	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
+
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
 }
@@ -148,6 +151,7 @@ func Default() Config {
 		Redaction:           RedactionConfig{Enabled: true},
 		Compaction:          CompactionConfig{Enabled: true, ReserveTokens: 16384},
 		UI:                  UIConfig{Lang: "en"},
+		SubagentMaxDepth:    1,
 		MaxTokens:           2048,
 		MaxSteps:            20,
 		LogLevel:            "info",
@@ -464,6 +468,9 @@ func (c Config) Validate() error {
 	case "", "auto", "ru", "en":
 	default:
 		return fmt.Errorf("config: invalid ui.lang %q (auto|ru|en)", c.UI.Lang)
+	}
+	if c.SubagentMaxDepth < 1 {
+		return fmt.Errorf("config: subagent-max-depth must be >= 1, got %d", c.SubagentMaxDepth)
 	}
 	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
 	case "", "debug", "info", "warn", "warning", "error":

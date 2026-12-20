@@ -287,7 +287,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
-	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext, trustedProject)
+	logger := newStderrLogger(cfg, streams.Stderr)
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext, trustedProject, logger)
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
 	if !noMCP && !noTools {
@@ -322,7 +323,6 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		subagents = nil
 	}
 	printVerboseStartup(streams, "we run", resolved.Ref, workDir, len(registry.SortedNames()))
-	logger := newStderrLogger(cfg, streams.Stderr)
 	logger.Debug("run start", "model", resolved.Ref, "workdir", workDir, "mode", string(permMode), "tools", len(registry.SortedNames()), "offline", offlineMode())
 	if previewRequest {
 		req, err := core.PreviewRequest(core.Options{

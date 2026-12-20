@@ -14,7 +14,7 @@ import "github.com/azorg/we/internal/agent"
   - [func LoadRoles](#LoadRoles)
 
 <a name="ResolveModel"></a>
-## func [ResolveModel](<roles.go#L15-L22>)
+## func [ResolveModel](<roles.go#L16-L23>)
 
 ResolveModel applies the subagent model priority:
 explicit call model > role model > parent model > default model.
@@ -24,7 +24,7 @@ func ResolveModel(callModel, roleModel, parentModel, defaultModel string) string
 ```
 
 <a name="Role"></a>
-## type [Role](<interface.go#L6-L20>)
+## type [Role](<interface.go#L6-L22>)
 
 Role describes a subagent role loaded from agents/*.md.
 
@@ -39,6 +39,8 @@ type Role struct {
 	// MaxSteps and MaxTokens are optional per-role limits.
 	MaxSteps  int `json:"max-steps,omitempty"`
 	MaxTokens int `json:"max-tokens,omitempty"`
+	// MaxDurationSeconds is an optional per-role wall-clock limit.
+	MaxDurationSeconds int `json:"max-duration-seconds,omitempty"`
 	// SystemPrompt is the markdown body after frontmatter.
 	SystemPrompt string `json:"-"`
 	// Path is the source file path.
@@ -47,7 +49,7 @@ type Role struct {
 ```
 
 <a name="FindRole"></a>
-### func [FindRole](<roles.go#L79-L86>)
+### func [FindRole](<roles.go#L90-L97>)
 
 FindRole returns the role by name.
 
@@ -56,7 +58,7 @@ func FindRole(roles []Role, name string) (Role, bool)
 ```
 
 <a name="LoadRoles"></a>
-### func [LoadRoles](<roles.go#L26-L76>)
+### func [LoadRoles](<roles.go#L27-L87>)
 
 LoadRoles discovers agents/*.md roles under roots. Frontmatter keys:
 name, description, model, max-steps, max-tokens.

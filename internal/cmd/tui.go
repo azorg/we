@@ -203,7 +203,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if noTools {
 			return nil
 		}
-		return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject)
+		return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject, logger)
 	}
 	previewer := func(prompt string, attachments []llm.ContentBlock, history []llm.Message, ref string) (string, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)

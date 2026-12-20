@@ -26,7 +26,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		"18 Max steps", "19 Session dir", "20 Redaction entities",
 		"21 Redaction allowlist", "22 Redaction tags", "23 Compaction",
 		"24 Compaction reserve", "25 Compaction keep", "26 Branch summary",
-		"27 Language",
+		"27 Language", "28 Subagent max depth",
 	} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("settings menu missing %q:\n%s", want, menu)
@@ -47,6 +47,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		{"24", "8192", "applied: compaction.reserve-tokens=8192"},
 		{"25", "500", "applied: compaction.keep-recent-tokens=500"},
 		{"27", "en", "language: en"},
+		{"28", "2", "applied: subagent-max-depth=2"},
 	}
 	for _, st := range steps {
 		prompt := s.handleMenu(st.item)

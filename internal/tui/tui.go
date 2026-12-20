@@ -1070,6 +1070,7 @@ func (s *session) settingsMenuText() string {
 		"  25 Compaction keep    [" + fmt.Sprintf("%d", s.cfg.Compaction.KeepRecentTokens) + "]   recent tokens (0=6 msgs)",
 		"  26 Branch summary     [" + enabledWord(s.cfg.Compaction.BranchSummary) + "]   on fork",
 		"  27 Language           [" + s.cfg.UI.Lang + "]   auto|ru|en",
+		"  28 Subagent max depth [" + fmt.Sprintf("%d", s.cfg.SubagentMaxDepth) + "]",
 		"  0  Back",
 	}, "\n")
 }
@@ -1285,6 +1286,18 @@ func (s *session) handleMenu(line string) string {
 			s.cfg = updated
 			s.lang = i18n.Resolve(m)
 			return s.tr("lang.applied", m)
+		case "subagentdepth":
+			n, err := strconv.Atoi(strings.TrimSpace(line))
+			if err != nil || n < 1 {
+				return "error: subagent-max-depth must be >= 1"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.SubagentMaxDepth = n; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return fmt.Sprintf("applied: subagent-max-depth=%d", n)
 		}
 	}
 	switch line {
@@ -1396,6 +1409,9 @@ func (s *session) handleMenu(line string) string {
 	case "27":
 		s.menuStage = "lang"
 		return "select language [auto|ru|en]:"
+	case "28":
+		s.menuStage = "subagentdepth"
+		return "enter subagent-max-depth (>= 1):"
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}
