@@ -189,6 +189,41 @@ func TestNewClientOfflineBlocksBeforeProxy(t *testing.T) {
 	}
 }
 
+func TestNewClientOfflineBlocksBeforeSOCKS5Proxy(t *testing.T) {
+	t.Setenv("WE_OFFLINE", "1")
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	accepted := make(chan struct{}, 1)
+	go func() {
+		if conn, err := ln.Accept(); err == nil {
+			accepted <- struct{}{}
+			_ = conn.Close()
+		}
+	}()
+	c, err := NewClient(ProviderSpec{
+		API: APIOpenAICompletions, BaseURL: "http://remote-socks-target.invalid/v1", APIKey: "k",
+		Proxy: "socks5://user:offline-secret@" + ln.Addr().String(), Timeout: 2 * time.Second,
+	}, "m1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = c.Messages(context.Background(), Request{Model: "m1", MaxTokens: 10, Messages: []Message{{Role: "user", Content: "hi"}}})
+	if err == nil || !strings.Contains(err.Error(), "offline mode blocks network request") {
+		t.Fatalf("offline SOCKS5 request error = %v", err)
+	}
+	if strings.Contains(err.Error(), "offline-secret") {
+		t.Fatalf("offline SOCKS5 error leaked password: %v", err)
+	}
+	select {
+	case <-accepted:
+		t.Fatalf("SOCKS5 proxy received a connection in offline mode")
+	default:
+	}
+}
+
 func TestNewClientSOCKS5ProxyRoutesAdapter(t *testing.T) {
 	const pass = "AdapterSocksSecret-321"
 	ln, err := net.Listen("tcp", "127.0.0.1:0")

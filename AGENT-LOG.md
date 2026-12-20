@@ -3287,3 +3287,25 @@
   алиасы пусты, движок готов к явным алиасам; push не выполнялся (`D-07`).
 
 - Консистентность документации/поверхности: реализован TUI `/config config redaction status|preview` (совпадает с CLI и документацией), тест `TestConfigRedactionStatusAndPreview`; обновлены протоколы `0020`/`0001` и `SPEC-T`; полный аудит README/FAQ/man/руководств/встроенного `--help` на старые команды и алиасы — чисто.
+
+## Сессия 2026-12-20: закрытие остатка техдолга WE-0072 (HTTP/SOCKS5 прокси)
+
+- По указанию Автора «агенты завершили часть работы, можешь закрыть
+  техдолг» закрыт остаток WE-0072 в `TD-003`/`TD-004`
+  (`doc/ai/debt/TECH-DEBT.md`).
+- Добавлены тесты: `TestTUIExecutorAndCompactionSummarizerUseResolvedProxy`
+  (`internal/cmd/proxy_test.go`) — TUI line-mode executor и
+  compaction-суммаризатор из `tuiApp.Run` реально ходят через mock HTTP
+  proxy с Basic-авторизацией и без утечки пароля;
+  `TestNewClientOfflineBlocksBeforeSOCKS5Proxy`
+  (`internal/llm/proxy_test.go`) — `WE_OFFLINE` блокирует не-loopback цель
+  до SOCKS5-прокси; `TestHTTPProxyPercentEncodedCredentialsTransport`
+  (`pkg/proxy/proxy_test.go`) — percent-encoded логин/пароль HTTP-прокси
+  корректно декодируются и передаются в `Proxy-Authorization`.
+- Описания остатка WE-0072 убраны из `TD-003`/`TD-004`, журнал техдолга
+  дополнен; `debt-check` PASS (`active=3`, `findings=0`). Протокол
+  `doc/ai/qa/0019.http-socks5-proxy.md` обновлён.
+- Проверки: `go test ./pkg/proxy ./internal/config ./internal/llm
+  ./internal/cmd ./internal/tui ./internal/calibrate` PASS,
+  `go test -race ./pkg/proxy ./internal/config ./internal/llm` PASS,
+  `make check` PASS (tmux 43/43, e2e 17/17). Push не выполнялся (`D-07`).

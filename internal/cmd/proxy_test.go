@@ -16,6 +16,8 @@ import (
 	"github.com/azorg/we/internal/agent"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/session"
 )
 
 func newMockProxy(t *testing.T, body string) (addr string, headers *[]string, paths *[]string, mu *sync.Mutex) {
@@ -308,6 +310,77 @@ func TestRunAndSubagentUseProviderProxy(t *testing.T) {
 	hmu.Lock()
 	if len(*headers) != 1 || (*headers)[0] != wantAuth || strings.Contains(strings.Join(*gotPaths, ","), pass) {
 		t.Errorf("subagent proxy headers=%v paths=%v", *headers, *gotPaths)
+	}
+	hmu.Unlock()
+}
+
+func TestTUIExecutorAndCompactionSummarizerUseResolvedProxy(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	sessionDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_SESSION_DIR", sessionDir)
+	t.Setenv("TUI_PROXY_TEST_KEY", "k")
+	const pass = "TUIProxyRuntimeSecret-987"
+	proxyBody := `{"id":"x","model":"m1","choices":[{"message":{"role":"assistant","content":"tui-proxied-answer"},"finish_reason":"stop"}]}`
+	proxySrvAddr, headers, gotPaths, hmu := newMockProxy(t, proxyBody)
+	proxyURL := "http://tuser:" + pass + "@" + proxySrvAddr
+	svc := &config.Service{Dir: agentDir}
+	if _, err := svc.Wizard(config.WizardOptions{
+		Provider: "mock", API: "openai-completions", BaseURL: "http://provider.invalid/v1",
+		APIKeyEnv: "TUI_PROXY_TEST_KEY", Model: "m1",
+		Proxy: proxyURL, ProxySet: true, SetDefault: true,
+	}); err != nil {
+		t.Fatalf("seed TUI provider proxy: %v", err)
+	}
+	oldWD, _ := os.Getwd()
+	if err := os.Chdir(ws); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(oldWD) }()
+	wantAuth := "Basic " + base64.StdEncoding.EncodeToString([]byte("tuser:"+pass))
+
+	// TUI line-mode executor closure must route its provider request via proxy.
+	code, out, errOut := runMainWithIO(t, "hello\n/quit\n", "tui", "--no-session", "--no-mcp", "--no-tools", "--model", "mock/m1")
+	if code != 0 || !strings.Contains(out, "tui-proxied-answer") {
+		t.Fatalf("tui executor via proxy: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+		t.Fatalf("tui executor leaked proxy password: out=%q err=%q", out, errOut)
+	}
+	hmu.Lock()
+	if len(*headers) != 1 || (*headers)[0] != wantAuth || len(*gotPaths) != 1 || !strings.HasSuffix((*gotPaths)[0], "/v1/chat/completions") {
+		t.Errorf("tui executor proxy headers=%v paths=%v, want %q", *headers, *gotPaths, wantAuth)
+	}
+	*headers = nil
+	*gotPaths = nil
+	hmu.Unlock()
+
+	// TUI compaction summarizer closure (from tuiApp.Run) must also use proxy.
+	store := session.NewFileStore(sessionDir)
+	msgs := make([]llm.Message, 0, 10)
+	for i := 0; i < 5; i++ {
+		msgs = append(msgs,
+			llm.Message{Role: "user", Content: strings.Repeat("question ", 20) + "u"},
+			llm.Message{Role: "assistant", Content: strings.Repeat("answer ", 20) + "a"},
+		)
+	}
+	if err := store.Save(context.Background(), &session.Session{
+		Header:   session.Header{ID: "sess-tui-proxy", Cwd: ws, Model: "mock/m1"},
+		Messages: msgs,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	code, out, errOut = runMainWithIO(t, "/compact\n/quit\n", "tui", "--session-dir", sessionDir, "--resume", "sess-tui-proxy", "--no-mcp", "--no-tools", "--model", "mock/m1")
+	if code != 0 || !strings.Contains(out, "compacted:") {
+		t.Fatalf("tui compaction summarizer via proxy: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+		t.Fatalf("tui summarizer leaked proxy password: out=%q err=%q", out, errOut)
+	}
+	hmu.Lock()
+	if len(*headers) != 1 || (*headers)[0] != wantAuth || len(*gotPaths) != 1 || !strings.HasSuffix((*gotPaths)[0], "/v1/chat/completions") {
+		t.Errorf("tui summarizer proxy headers=%v paths=%v, want %q", *headers, *gotPaths, wantAuth)
 	}
 	hmu.Unlock()
 }

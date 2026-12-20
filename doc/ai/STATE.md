@@ -1762,3 +1762,19 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   выполнялся (`D-07`).
 
 - Доисправление консистентности (2026-12-20): TUI `/config config redaction status|preview` реализован и покрыт `TestConfigRedactionStatusAndPreview` (ранее документация обещала путь, а TUI возвращал `unknown config operation "redaction"`); статус/preview совпадают с CLI; `doc/ai/qa/0020.config-tree.md`, `0001.tui-pi-parity.md`, `SPEC-T` синхронизированы.
+
+## Сессия 2026-12-20: закрытие остатка техдолга WE-0072 (HTTP/SOCKS5 прокси)
+
+- После завершения параллельных задач (ревизия `11dbf43`, полный
+  `make check` PASS) закрыт остаток WE-0072, ранее записанный в
+  `TD-003`/`TD-004`: добавлены прямые mock-proxy тесты исполнения запроса
+  в TUI line-mode и compaction-суммаризатора (`TestTUIExecutorAndCompactionSummarizerUseResolvedProxy`),
+  `WE_OFFLINE` для SOCKS5 (`TestNewClientOfflineBlocksBeforeSOCKS5Proxy`),
+  передача percent-encoded credentials HTTP-прокси в transport
+  (`TestHTTPProxyPercentEncodedCredentialsTransport`).
+- Записи об остатке WE-0072 удалены из описаний `TD-003`/`TD-004`,
+  журнал `doc/ai/debt/TECH-DEBT.md` дополнен; сами `TD-003`/`TD-004`
+  остаются активными по исходному (непрокси) объёму. Протокол
+  `doc/ai/qa/0019.http-socks5-proxy.md` обновлён: полный `make check`
+  PASS (tmux 43/43, e2e 17/17), профильные тесты и race PASS,
+  `debt-check` PASS (`active=3`, `findings=0`).

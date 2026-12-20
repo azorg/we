@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -250,6 +251,36 @@ func handleConnect(t *testing.T, w http.ResponseWriter, r *http.Request) {
 	}()
 	_, _ = io.Copy(conn, upstream)
 	_ = conn.Close()
+}
+
+func TestHTTPProxyPercentEncodedCredentialsTransport(t *testing.T) {
+	const password = "p@ss:encoded"
+	var mu sync.Mutex
+	var gotAuth []string
+	proxySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		gotAuth = append(gotAuth, r.Header.Get("Proxy-Authorization"))
+		mu.Unlock()
+		_, _ = w.Write([]byte("ok"))
+	}))
+	defer proxySrv.Close()
+	addr := strings.TrimPrefix(proxySrv.URL, "http://")
+	tr, err := NewTransport("http://user%3A1:p%40ss%3Aencoded@" + addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Transport: tr, Timeout: 5 * time.Second}
+	resp, err := client.Get("http://target.invalid/encoded")
+	if err != nil {
+		t.Fatalf("HTTP proxy with encoded credentials: %v", err)
+	}
+	resp.Body.Close()
+	want := "Basic " + base64.StdEncoding.EncodeToString([]byte("user:1:"+password))
+	mu.Lock()
+	defer mu.Unlock()
+	if len(gotAuth) != 1 || gotAuth[0] != want {
+		t.Fatalf("Proxy-Authorization = %v, want %q", gotAuth, want)
+	}
 }
 
 func TestNewTransportPreservesTLSVerification(t *testing.T) {
