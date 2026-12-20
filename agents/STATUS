@@ -1,1 +1,1 @@
-DONE agent 2026-12-20T00:24:39Z REQ-OBS-001 logging slice + log-level flags; make check PASS (tmux 23/23)
+DONE agent 2026-12-20T00:28:08Z REQ-CFG-009 config CLI/settings coverage; make check PASS (tmux 23/23)
