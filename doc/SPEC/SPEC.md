@@ -145,7 +145,9 @@ pi/opencode/codewhale.
   последний ответ, `Ctrl+S` — сохранить модель/thinking, сессии
   `app.session.new|tree|fork|resume`; горячие клавиши MUST храниться в
   отдельном `~/.we/keybindings.yaml` (`keybindings.json` — второй
-  вариант) и не дублироваться в `config.yaml`; переназначение через
+  вариант) и не дублироваться в `config.yaml`; первый `/setup keys`
+  создаёт файл, `/setup keys --defaults` создаёт/перезаписывает его
+  встроенными значениями по умолчанию без мастера; переназначение через
   `~/.we/keybindings.yaml`/`/setup keys`, `/hotkeys` показывает
   фактические привязки), `/hotkeys`, RU/EN i18n. Проверка: чек-лист TUI +
   снимки/PTY, `TestPiHotkeysAndKeybindingRemapping`.
