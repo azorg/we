@@ -108,6 +108,75 @@ func Validate(m Manifest) []Diagnostic {
 			}
 		}
 	}
+	ds = append(ds, validateProvides(m.Provides)...)
+	ds = append(ds, validateFlags(m.Flags)...)
+	return ds
+}
+
+var flagNameRe = regexp.MustCompile(`^--[a-z0-9][a-z0-9-]*$`)
+
+func validateProvides(provides map[string]any) []Diagnostic {
+	if len(provides) == 0 {
+		return nil
+	}
+	allowed := map[string]bool{"tools": true, "commands": true, "hooks": true, "providers": true, "renderers": true}
+	var ds []Diagnostic
+	keys := make([]string, 0, len(provides))
+	for k := range provides {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if !allowed[key] {
+			ds = append(ds, Diagnostic{Field: "provides." + key, Message: "unknown provides key (want tools/commands/hooks/providers/renderers)"})
+			continue
+		}
+		v := provides[key]
+		if v == nil {
+			continue
+		}
+		switch x := v.(type) {
+		case string:
+			if strings.TrimSpace(x) == "" {
+				ds = append(ds, Diagnostic{Field: "provides." + key, Message: "entry must not be empty"})
+			}
+		case []any:
+			for i, item := range x {
+				if strings.TrimSpace(DescriptionText(item)) == "" && strings.TrimSpace(fmt.Sprint(item)) == "" {
+					ds = append(ds, Diagnostic{Field: fmt.Sprintf("provides.%s[%d]", key, i), Message: "entry must not be empty"})
+				}
+			}
+		case []string:
+			for i, item := range x {
+				if strings.TrimSpace(item) == "" {
+					ds = append(ds, Diagnostic{Field: fmt.Sprintf("provides.%s[%d]", key, i), Message: "entry must not be empty"})
+				}
+			}
+		case map[string]any:
+			// Empty maps are valid (scaffold uses `provides: {}`).
+		default:
+			ds = append(ds, Diagnostic{Field: "provides." + key, Message: "must be a list, string, or map"})
+		}
+	}
+	return ds
+}
+
+func validateFlags(flags []string) []Diagnostic {
+	var ds []Diagnostic
+	seen := map[string]bool{}
+	for i, raw := range flags {
+		name := strings.TrimSpace(raw)
+		field := fmt.Sprintf("flags[%d]", i)
+		if !flagNameRe.MatchString(name) {
+			ds = append(ds, Diagnostic{Field: field, Message: "long flag must match --[a-z0-9][a-z0-9-]*"})
+			continue
+		}
+		if seen[name] {
+			ds = append(ds, Diagnostic{Field: field, Message: "duplicate flag " + name})
+			continue
+		}
+		seen[name] = true
+	}
 	return ds
 }
 

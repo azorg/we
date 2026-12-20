@@ -67,3 +67,19 @@ func TestLintMissingEntryAndJSONManifest(t *testing.T) {
 }
 
 // EOF: "ext_test.go"
+
+func TestValidateProvidesAndFlags(t *testing.T) {
+	m := Manifest{Name: "ok", Version: "0.1.0", APIVersion: "1", Runtime: "lua", Description: "ok", Permissions: map[string]any{},
+		Provides: map[string]any{"tools": []any{"a"}, "providers": []any{"p"}, "renderers": []any{"r"}},
+		Flags:    []string{"--demo", "--verbose"}}
+	if ds := Validate(m); len(ds) != 0 {
+		t.Fatalf("valid manifest diagnostics = %+v", ds)
+	}
+	m.Provides["unknown"] = []any{"x"}
+	m.Provides["commands"] = []any{""}
+	m.Flags = []string{"short", "--demo", "--demo"}
+	ds := Validate(m)
+	if len(ds) < 4 {
+		t.Fatalf("invalid manifest diagnostics = %+v", ds)
+	}
+}
