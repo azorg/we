@@ -2352,3 +2352,32 @@
   0011, QA 0001.
 - Проверки: `go test ./... -count=1` PASS; tmux 31/31 PASS; `make check`
   (перед коммитом).
+
+## Сессия 2026-12-20: коридор 0.0.1 — вторая модель и общий движок интерактивной конфигурации CLI/TUI (AI-ассистент)
+
+- В коридоре 0.0.1 добавлена вторая модель `opencode-go/deepseek-v4-pro`
+  через CLI; проверены YAML/комментарии/default/негативные кейсы; артефакты
+  `build/corridor/2026-12-20-second-model/`; протокол
+  `doc/ai/qa/0016.corridor-0.0.1.md`.
+- По итогам коридора и анализа удобства/обслуживаемости зафиксирован
+  пробел (нет интерактивного CLI-аналога `/wizard`/`/config`), оформлены
+  `ADR-0020` (`D-94`), план `0065` (WE-0068), `REQ-CFG-017`/`AC-CFG-08`;
+  в протоколе отмечено, что ADR и план возникли как результат
+  тестирования продукта, а не сами по себе.
+- Реализован общий движок в `internal/config` (`wizard_flow.go`,
+  `setup_flow.go`): шаги/дефолты/валидация/применение мастера и областей
+  переиспользуются TUI `/wizard`/`/config` и CLI; `internal/tui`
+  переведён на него, `internal/cmd/config_kv.go` — на общие хелперы.
+- CLI: `we config wizard` (авто на TTY или `--interactive`, скрытый
+  секрет, `TAB`, probe, запись через `config.Service.Wizard`) и
+  `we config setup [<area> [<param>] [<value>]]` (область/мастер/прямой
+  ввод, `keys`/`--defaults` в `keybindings.yaml`); отмена/EOF без записи,
+  не-TTY без флага — понятная ошибка.
+- Тесты: `internal/config/flow_test.go`,
+  `internal/cmd/config_interactive_test.go`, PTY-проверка в
+  `scripts/cli-pty-test.py`, TUI-тесты; `go test ./...` PASS; `make check`
+  PASS (`we 0.0.1+bd92e3b`, tmux 31/31, cli-pty ok); `make readme`,
+  `make index` обновлены; `make safe-go-scan` без ухудшения храповика.
+- Обновлены SPEC/TRACE, руководство RU/EN, man RU/EN, README
+  пакетов, `STATE.md`; `doc/ARCHITECTURE.md` не требовал изменений
+  (границы пакетов сохранены).

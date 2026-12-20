@@ -1093,3 +1093,32 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Обновлены `doc/ARCHITECTURE.md`, SPEC (`REQ-ARCH-006`, `REQ-LLM-010`,
   `REQ-SEC-038`, `REQ-TUI-013`), TRACE, руководства RU/EN, man, ADR-0019,
   DECISIONS, research 0011, QA 0001.
+
+## Сессия 2026-12-20: общий движок интерактивного управления конфигурацией CLI/TUI (ADR-0020, план 0065)
+
+- В коридоре 0.0.1 выявлен пробел: CLI не имел интерактивного режима,
+  подобного TUI `/wizard`/`/config`; заведены `doc/ai/qa/0016.corridor-0.0.1.md`,
+  `ADR-0020` (`D-94`) и план `0065` (WE-0068) как результат тестирования
+  продукта и анализа удобства/обслуживаемости.
+- Общий UI-независимый движок вынесен в `internal/config`
+  (`wizard_flow.go`, `setup_flow.go`, константы/дефолты): `WizardState`,
+  `WizardDefaults`, `SetupState`, `AreaDefs`, `ApplySetupKey`,
+  `NormalizeSetupValue`, `ManagedModeError`, парсеры/redaction-хелперы;
+  TUI `/wizard` и `/config` переведены на него без дублирования
+  шагов/валидации; `internal/cmd/config_kv.go` использует общие хелперы.
+- CLI: `we config wizard` на TTY без value-флагов или с `--interactive`
+  проходит тот же мастер (`cliPrompter` поверх `cliui`: `TAB`, скрытый
+  секрет, один буфер; `probe`, запись через `config.Service.Wizard`);
+  `we config setup [<area> [<param>] [<value>]]` повторяет `/config`
+  (область/мастер/прямой ввод), `keys` — мастер/прямой ввод/`--defaults`
+  в `keybindings.yaml`; `--interactive` несовместим с value-флагами,
+  не-TTY без флага — понятная ошибка, отмена/EOF не пишут файлы.
+- SPEC: `REQ-CFG-017`, `AC-CFG-08`, `SPEC-D`/`SPEC-C`/`SPEC-Q`,
+  `TRACE-MAP.tsv`/`TRACE.tsv` (180 строк, 173 PASS/7 PROC); руководство
+  RU/EN, man RU/EN, READMEs пакетов, индекс.
+- Тесты: `internal/config/flow_test.go`, `internal/cmd/config_interactive_test.go`,
+  PTY `scripts/cli-pty-test.py` (CLI wizard на TTY, скрытый ключ),
+  существующие TUI-тесты; `go test ./...` PASS; `make check` PASS
+  (tmux 31/31).
+- Остаток: захват комбинации клавиш в `keys` остаётся TUI-спецификой;
+  коридор 0.0.1 продолжается (следующие этапы плана 0060).
