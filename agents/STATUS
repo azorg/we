@@ -1,1 +1,1 @@
-DONE opencode 2026-12-20T16:20:02Z bug 0029 fixed: Assistant bright/highlighted like You; backgrounds fill row to end; UI-037 + 36/36 tmux PASS, make check PASS
+DONE opencode 2026-12-20T16:33:26Z bug 0031 fixed: speaker labels bright, intermediate muted, answer normal; full-row backgrounds; D-98/SPEC updated; UI-037 + 37/37 tmux PASS, make check PASS
