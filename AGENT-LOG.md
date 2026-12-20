@@ -2970,3 +2970,38 @@
   ИСПРАВЛЕН); `REQ-AGENT-003` в `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`
   дополнен новым тестом (`make trace`); руководства не менялись —
   поведение приведено в соответствие с ними.
+
+## Сессия 2026-12-20: звуковые уведомления расширением Lua через PulseAudio (research 0012, SKILL, BUG 0036)
+
+- По сообщению Автора (два коротких сигнала при завершении агента, «как в
+  opencode»; расширение — для тестов `we`, не в комплекте поставки)
+  проведено исследование `doc/ai/research/0012.ext-sound-lua-pulseaudio.md`:
+  Lua-расширение `beep` (`hooks: [agent_end]`, `permissions.exec: [paplay]`,
+  `secrets: [HOME, XDG_RUNTIME_DIR]`) вызывает
+  `we.exec.run("paplay", {"--server=unix:<XDG_RUNTIME_DIR>/pulse/native", ..., "beep.wav"})`;
+  WAV — два тона 880 Гц по 160 мс с паузой 180 мс (0,500 с, 44 144 байта).
+- Доказательства (`build/research/0012/`, в git не входит): `we ext
+  lint/test` PASS; `we ext invoke` со stub-`paplay` (argv/env: `HOME=/tmp`,
+  `XDG_RUNTIME_DIR=` пусто, `LANG=C.UTF-8`); реальный `paplay` — 0,519 с,
+  звук слышен (подтверждено Автором, длительности удвоены по его просьбе);
+  `we run` с mock-LLM (`anthropic-messages`) — ровно один вызов на
+  `agent_end`, 0,535 с; наивный вариант без `--server` — `Connection
+  refused`; `exec.run` переживает 2-секундный контекст dispatch (sleep 3 →
+  3,017 с, предел — extension timeout 5 с); `bwrap`: `/dev/snd` нет,
+  pulse pathname-сокет доступен, `paplay --server=unix:/run/user/<uid>/pulse/native`
+  в песочнице работает.
+- Аналоги: opencode v2.6.6 — встроенные attention-звуки (`sound_pack`
+  `opencode.default`, том 0.4, события
+  `default/question/permission/error/done/subagent_done`, встроенные
+  `bip-bop-0N.mp3`, режимы `iterm2`/`terminal_bell`/`kitty`/`ghostty`).
+- Оформлен скил `.agents/skills/we-ext-sound-notify/SKILL.md` (рецепт Lua,
+  альтернатива Python/Go, проверка без аудио, запреты, DoD).
+- Заведён дефект `doc/ai/bugs/0036.max-tokens-continuation-aborts-run.md`
+  (ОТКРЫТ, P1): по сообщению Автора «Ты упал с ошибкой: error: core: model
+  response truncated by max-tokens limit (8192); increase max-tokens» —
+  обрыв длинного ответа/`tool_use` завершает ход ошибкой и теряет работу
+  (`internal/core/agent.go:443-447`), продолжения нет (аналоги: codewhale
+  продолжает ответ, pi возвращает оборванный `tool_use` как ошибку
+  инструмента); вариант фикса — за Автором.
+- Гейты: `scripts/check-scaffold.sh` PASS (links checked=675, broken=0);
+  код/контракты не менялись; `build/research/0012/` в `.gitignore`.
