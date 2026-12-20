@@ -2471,3 +2471,28 @@
   `go test ./internal/tui -count=1`, `make tui-tmux-check` (32/32 PASS),
   `make check` PASS. Обновлены `REQ-TUI-025`/`REQ-TUI-026`, `SPEC-T`,
   `SPEC/TRACE*.tsv`, руководства RU/EN, `TUI-CHECKS.tsv`, `D-95`.
+
+## Сессия 2026-12-20: дефекты 0021/0022 — defaults мастера и thinking/tools (ИСПРАВЛЕНЫ)
+
+- По сообщению Автора: `Enter` в мастере на `context-window`/`max-tokens`
+  не принимал указанное значение по умолчанию (модель `bigpc-q4` осталась
+  без `max-tokens`), мастер не спрашивал `thinking`/`tools`.
+- Исправление `2dfab88` (`fix(config): add wizard thinking/tools and model
+  defaults`): новые дефолты мастера 131072/32768 с показом `[N]` и
+  обработкой `0`/`none`/`-`; шаги `thinking`/`tools` (`true|false`,
+  Tab, Enter, явный false), `WizardOptions.ThinkingSet/ToolsSet`,
+  очистка старых `true` в `models.yaml` (`removeModelBoolFlags`),
+  CLI-флаги `--thinking`/`--tools[=false]`; тесты
+  `TestWizardNewModelDefaultsAndExplicitUnset`,
+  `TestServiceWizardExplicitThinkingAndToolsFalse`,
+  `TestConfigWizardFlagsThinkingToolsSetAndClear`, обновлены TUI/CLI
+  wizard-тесты, `const.wizardKeyStep=9`, SPEC `REQ-CFG-013/016`, TRACE,
+  руководство RU/EN, план 0060.
+- Заведены `doc/ai/bugs/0021.wizard-enter-default-limits.md` (P1) и
+  `doc/ai/bugs/0022.wizard-thinking-tools.md` (P2), протокол `0016` §2.7.
+- Sandbox-тест этапа 3 (`build/corridor/2026-12-20-stage3-sandbox/`):
+  tmux `/wizard` с Enter для context/max, thinking/tools=true, local 2,
+  power 350, tariff 10 RUB, save n → `config validate` PASS, `models
+  --json` содержит `max-tokens: 32768`, `thinking: true`, `tools: true`;
+  отдельный sandbox `we run --no-session --model bigpc-q4/qwen4-35b-a3b
+  --no-tools "Reply with OK."` → `OK.`; `make check` PASS.

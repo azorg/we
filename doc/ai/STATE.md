@@ -1209,3 +1209,29 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Проверки: `TestTrustMenuAndPromptHotkeysHighlightedByTheme`, tmux
   `UI-033` (32/32 PASS), `make check` PASS; `REQ-TUI-025/026`,
   `SPEC-T`, `TRACE*.tsv`, руководства RU/EN, `TUI-CHECKS.tsv`, `D-95`.
+
+## Сессия 2026-12-20: дефекты 0021/0022 мастера модели (ИСПРАВЛЕНЫ) и sandbox-этап 3
+
+- По замечаниям Автора после этапа 3: `Enter` на `context-window`/
+  `max-tokens` не применял указанное значение по умолчанию, а мастер не
+  спрашивал `thinking`/`tools`.
+- Исправление `2dfab88`: `DefaultWizardContextWindow=131072`,
+  `DefaultWizardMaxTokens=32768` показываются в скобках для новой модели
+  и принимаются по `Enter` (`0`/`none`/`-` — оставить незаданным;
+  существующая модель сохраняет свои значения); добавлены шаги
+  `thinking`/`tools` (true/false, Tab, default false), `WizardOptions`
+  `ThinkingSet/ToolsSet`, очистка устаревшего `true` в `models.yaml`,
+  CLI `--thinking`/`--tools[=false]`.
+- Заведены `doc/ai/bugs/0021.wizard-enter-default-limits.md` (P1) и
+  `doc/ai/bugs/0022.wizard-thinking-tools.md` (P2); SPEC
+  `REQ-CFG-013/016`, TRACE, руководство RU/EN, план 0060 обновлены.
+- Тесты: `TestWizardNewModelDefaultsAndExplicitUnset`,
+  `TestServiceWizardExplicitThinkingAndToolsFalse`,
+  `TestConfigWizardFlagsThinkingToolsSetAndClear` + обновлённые TUI/CLI
+  wizard-тесты; `go test ./internal/config ./internal/tui ./internal/cmd
+  -count=1` PASS; `make check` PASS.
+- Sandbox-проверка этапа 3 (`build/corridor/2026-12-20-stage3-sandbox/`):
+  tmux 80x24 `/wizard` с Enter для context/max, thinking/tools=true,
+  локальной энергией и save n; `config validate`/`models --json` PASS;
+  отдельный sandbox `we run --model bigpc-q4/qwen4-35b-a3b --no-tools`
+  вернул `OK.`; `make check` PASS. Протокол `0016` §2.7.

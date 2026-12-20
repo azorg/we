@@ -116,6 +116,11 @@ const (
 	DefaultWizardCurrency = "USD"
 	// DefaultWizardSave is the default save/default-model answer.
 	DefaultWizardSave = "Y"
+	// DefaultWizardContextWindow is the new-model context window suggested by
+	// the wizard.
+	DefaultWizardContextWindow = 131072
+	// DefaultWizardMaxTokens is the new-model output limit suggested by the wizard.
+	DefaultWizardMaxTokens = 32768
 	// DefaultBashTimeoutMS is the default shell command timeout in milliseconds.
 	DefaultBashTimeoutMS = 30000
 	// DefaultBashMaxOutputBytes caps captured shell output in bytes.
@@ -977,7 +982,9 @@ type WizardOptions struct {
 	ContextWindow   int
 	MaxTokens       int
 	Thinking        bool
+	ThinkingSet     bool
 	Tools           bool
+	ToolsSet        bool
 	InputCost       float64
 	OutputCost      float64
 	CacheReadCost   float64

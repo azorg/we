@@ -243,6 +243,8 @@ const (
 <a name="DefaultWizardPricing"></a>
 <a name="DefaultWizardCurrency"></a>
 <a name="DefaultWizardSave"></a>
+<a name="DefaultWizardContextWindow"></a>
+<a name="DefaultWizardMaxTokens"></a>
 <a name="DefaultBashTimeoutMS"></a>
 <a name="DefaultBashMaxOutputBytes"></a>
 <a name="DefaultReadMaxBytes"></a>
@@ -326,6 +328,11 @@ const (
 	DefaultWizardCurrency = "USD"
 	// DefaultWizardSave is the default save/default-model answer.
 	DefaultWizardSave = "Y"
+	// DefaultWizardContextWindow is the new-model context window suggested by
+	// the wizard.
+	DefaultWizardContextWindow = 131072
+	// DefaultWizardMaxTokens is the new-model output limit suggested by the wizard.
+	DefaultWizardMaxTokens = 32768
 	// DefaultBashTimeoutMS is the default shell command timeout in milliseconds.
 	DefaultBashTimeoutMS = 30000
 	// DefaultBashMaxOutputBytes caps captured shell output in bytes.
@@ -561,7 +568,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L813-L850>)
+## func [Migrate](<config.go#L816-L853>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -729,7 +736,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L870-L887>)
+## func [Render](<config.go#L873-L890>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -738,7 +745,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L853-L867>)
+## func [Reset](<config.go#L856-L870>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -758,7 +765,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L721-L800>)
+## func [Save](<config.go#L721-L803>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -851,7 +858,7 @@ func SplitList(raw string) []string
 ```
 
 <a name="WizardChoices"></a>
-## func [WizardChoices](<wizard_flow.go#L251-L264>)
+## func [WizardChoices](<wizard_flow.go#L269-L284>)
 
 WizardChoices returns Tab-completion candidates for one wizard step.
 
@@ -860,7 +867,7 @@ func WizardChoices(key string) []string
 ```
 
 <a name="WizardDefaults"></a>
-## func [WizardDefaults](<wizard_flow.go#L95-L145>)
+## func [WizardDefaults](<wizard_flow.go#L99-L153>)
 
 WizardDefaults builds the default wizard answers for the supplied
 configuration and current model reference so Enter keeps existing values
@@ -871,7 +878,7 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string
 ```
 
 <a name="WizardEcho"></a>
-## func [WizardEcho](<wizard_flow.go#L267-L278>)
+## func [WizardEcho](<wizard_flow.go#L287-L298>)
 
 WizardEcho formats one answered wizard line; API keys are never echoed.
 
@@ -880,7 +887,7 @@ func WizardEcho(prompt, key, val string) string
 ```
 
 <a name="WizardPrompt"></a>
-## func [WizardPrompt](<wizard_flow.go#L156-L248>)
+## func [WizardPrompt](<wizard_flow.go#L164-L266>)
 
 WizardPrompt renders the prompt for one wizard step, showing the effective
 default/current value when one exists.
@@ -1642,7 +1649,7 @@ func (s *Service) Update(fn func(*Config) error) (Config, error)
 ```
 
 <a name="Service.Wizard"></a>
-### func (*Service) [Wizard](<service.go#L441-L575>)
+### func (*Service) [Wizard](<service.go#L443-L581>)
 
 Wizard creates or updates a provider and a model, optionally stores the
 credential in auth.yaml/auth.json (never in the config) and selects default-model.
@@ -1815,7 +1822,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L803-L809>)
+### func (*Store) [Save](<config.go#L806-L812>)
 
 SaveStore saves cfg into the store directory.
 
@@ -1836,7 +1843,7 @@ type UIConfig struct {
 ```
 
 <a name="WizardOptions"></a>
-## type [WizardOptions](<service.go#L409-L437>)
+## type [WizardOptions](<service.go#L409-L439>)
 
 WizardOptions describes a CLI/TUI wizard update for one provider/model.
 
@@ -1854,7 +1861,9 @@ type WizardOptions struct {
 	ContextWindow   int
 	MaxTokens       int
 	Thinking        bool
+	ThinkingSet     bool
 	Tools           bool
+	ToolsSet        bool
 	InputCost       float64
 	OutputCost      float64
 	CacheReadCost   float64
@@ -1873,7 +1882,7 @@ type WizardOptions struct {
 ```
 
 <a name="WizardState"></a>
-## type [WizardState](<wizard_flow.go#L296-L308>)
+## type [WizardState](<wizard_flow.go#L316-L328>)
 
 WizardState holds the shared step state for the interactive wizard used by
 both the TUI and the CLI.
@@ -1895,7 +1904,7 @@ type WizardState struct {
 ```
 
 <a name="NewWizardState"></a>
-### func [NewWizardState](<wizard_flow.go#L311-L320>)
+### func [NewWizardState](<wizard_flow.go#L331-L340>)
 
 NewWizardState creates a wizard state pre-filled from defaults.
 
@@ -1904,7 +1913,7 @@ func NewWizardState(defaults map[string]string) *WizardState
 ```
 
 <a name="WizardState.Choices"></a>
-### func (*WizardState) [Choices](<wizard_flow.go#L331-L337>)
+### func (*WizardState) [Choices](<wizard_flow.go#L351-L357>)
 
 Choices returns completion candidates for the active step.
 
@@ -1913,7 +1922,7 @@ func (st *WizardState) Choices() []string
 ```
 
 <a name="WizardState.Current"></a>
-### func (*WizardState) [Current](<wizard_flow.go#L323-L328>)
+### func (*WizardState) [Current](<wizard_flow.go#L343-L348>)
 
 Current returns the active step.
 
@@ -1922,7 +1931,7 @@ func (st *WizardState) Current() (WizardStep, bool)
 ```
 
 <a name="WizardState.Options"></a>
-### func (*WizardState) [Options](<wizard_flow.go#L441-L489>)
+### func (*WizardState) [Options](<wizard_flow.go#L469-L529>)
 
 Options builds the service options from collected answers.
 
@@ -1931,7 +1940,7 @@ func (st *WizardState) Options() WizardOptions
 ```
 
 <a name="WizardState.Submit"></a>
-### func (*WizardState) [Submit](<wizard_flow.go#L342-L397>)
+### func (*WizardState) [Submit](<wizard_flow.go#L362-L425>)
 
 Submit applies one line answer, inserts conditional pricing steps when
 needed and reports the TUI-style echo. Empty answers keep the step default.
@@ -1963,7 +1972,7 @@ type WizardStep struct {
 ```
 
 <a name="BaseWizardSteps"></a>
-### func [BaseWizardSteps](<wizard_flow.go#L33-L46>)
+### func [BaseWizardSteps](<wizard_flow.go#L33-L48>)
 
 BaseWizardSteps returns the base provider/model wizard steps shared by the
 TUI and the interactive CLI.
@@ -1973,7 +1982,7 @@ func BaseWizardSteps() []WizardStep
 ```
 
 <a name="CloudPricingSteps"></a>
-### func [CloudPricingSteps](<wizard_flow.go#L49-L57>)
+### func [CloudPricingSteps](<wizard_flow.go#L51-L59>)
 
 CloudPricingSteps returns the optional cloud pricing wizard steps.
 
@@ -1982,7 +1991,7 @@ func CloudPricingSteps() []WizardStep
 ```
 
 <a name="LocalEnergySteps"></a>
-### func [LocalEnergySteps](<wizard_flow.go#L60-L67>)
+### func [LocalEnergySteps](<wizard_flow.go#L62-L69>)
 
 LocalEnergySteps returns the optional local energy wizard steps.
 
@@ -1991,7 +2000,7 @@ func LocalEnergySteps() []WizardStep
 ```
 
 <a name="PrepareWizardSteps"></a>
-### func [PrepareWizardSteps](<wizard_flow.go#L282-L292>)
+### func [PrepareWizardSteps](<wizard_flow.go#L302-L312>)
 
 PrepareWizardSteps copies base steps with defaults and prompts filled from
 the current configuration.
