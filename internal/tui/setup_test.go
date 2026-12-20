@@ -134,6 +134,7 @@ func TestSetupDirectValuesAndLiveApply(t *testing.T) {
 		{"/config double-escape fork", "applied: double-escape-action=fork"},
 		{"/config skills false", "applied: enable-skill-commands=false"},
 		{"/config scroll-lines 2", "applied: scroll-lines=2"},
+		{"/config tps-window 6", "applied: tps-window-seconds=6"},
 		{"/config quiet-startup header", "applied: quiet-startup=header"},
 		{"/config tui-mode regular", "applied: tui-mode=regular"},
 		{"/config log-level debug", "applied: log-level=debug"},
@@ -189,7 +190,7 @@ func TestSetupDirectValuesAndLiveApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	if loaded.Theme != "gost" || loaded.PermissionMode != "ask" || loaded.FullscreenScrollbar != "hidden" ||
-		loaded.DoubleEscapeAction != "fork" || loaded.EnableSkillCommands || loaded.ScrollLines != 2 ||
+		loaded.DoubleEscapeAction != "fork" || loaded.EnableSkillCommands || loaded.ScrollLines != 2 || loaded.TpsWindowSeconds != 6 ||
 		loaded.QuietStartup != "header" || loaded.TuiMode != "regular" || loaded.LogLevel != "debug" ||
 		loaded.MaxTokens != 4096 || loaded.MaxSteps != 12 || !loaded.AutoContinueAtUsageLimit || loaded.SessionDir != "" ||
 		loaded.Redaction.Entities == nil || len(loaded.Redaction.Entities) != 2 ||

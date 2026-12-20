@@ -11,6 +11,10 @@ const (
 	MinScrollLines = 1
 	// MaxScrollLines is the maximum transcript scroll step.
 	MaxScrollLines = 8
+	// MinTpsWindowSeconds is the minimum Working tokens/sec window.
+	MinTpsWindowSeconds = 1
+	// MaxTpsWindowSeconds is the maximum Working tokens/sec window.
+	MaxTpsWindowSeconds = 60
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
 	// MinPositiveLimit is the minimum value for positive resource limits.

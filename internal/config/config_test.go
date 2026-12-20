@@ -234,6 +234,33 @@ func Test_ScrollLinesConfigValidation(t *testing.T) {
 	}
 }
 
+func Test_TpsWindowSecondsConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_TPS_WINDOW_SECONDS", "")
+	cfg, err := Load("")
+	if err != nil || cfg.TpsWindowSeconds != DefaultTpsWindowSeconds {
+		t.Fatalf("default tps-window-seconds=%d err=%v", cfg.TpsWindowSeconds, err)
+	}
+	for n := MinTpsWindowSeconds; n <= MaxTpsWindowSeconds; n++ {
+		cfg.TpsWindowSeconds = n
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("tps-window-seconds %d rejected: %v", n, err)
+		}
+	}
+	for _, n := range []int{0, MaxTpsWindowSeconds + 1, -1} {
+		cfg.TpsWindowSeconds = n
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("tps-window-seconds %d accepted", n)
+		}
+	}
+	t.Setenv("WE_TPS_WINDOW_SECONDS", "12")
+	cfg, err = Load("")
+	if err != nil || cfg.TpsWindowSeconds != 12 {
+		t.Fatalf("env tps-window-seconds=%d err=%v", cfg.TpsWindowSeconds, err)
+	}
+}
+
 func Test_DoubleEscapeActionConfigValidation(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)

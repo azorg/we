@@ -145,6 +145,8 @@ flags > env > config file > defaults. API keys are stored separately in
 
 <a name="MinScrollLines"></a>
 <a name="MaxScrollLines"></a>
+<a name="MinTpsWindowSeconds"></a>
+<a name="MaxTpsWindowSeconds"></a>
 <a name="MinSubagentMaxDepth"></a>
 <a name="MinPositiveLimit"></a>
 <a name="ConfigFileName"></a>
@@ -173,6 +175,10 @@ const (
 	MinScrollLines = 1
 	// MaxScrollLines is the maximum transcript scroll step.
 	MaxScrollLines = 8
+	// MinTpsWindowSeconds is the minimum Working tokens/sec window.
+	MinTpsWindowSeconds = 1
+	// MaxTpsWindowSeconds is the maximum Working tokens/sec window.
+	MaxTpsWindowSeconds = 60
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
 	// MinPositiveLimit is the minimum value for positive resource limits.
@@ -222,6 +228,7 @@ const (
 <a name="DefaultEnableSkillCommands"></a>
 <a name="DefaultFullscreenScrollbar"></a>
 <a name="DefaultScrollLines"></a>
+<a name="DefaultTpsWindowSeconds"></a>
 <a name="DefaultDoubleEscapeAction"></a>
 <a name="DefaultHideThinkingBlock"></a>
 <a name="DefaultMouse"></a>
@@ -286,6 +293,8 @@ const (
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
 	// Ctrl+Up/Down.
 	DefaultScrollLines = 2
+	// DefaultTpsWindowSeconds is the sliding window for the Working tok/s rate.
+	DefaultTpsWindowSeconds = 5
 	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
 	DefaultDoubleEscapeAction = "tree"
 	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
@@ -402,7 +411,7 @@ var ErrFlowCancelled = errors.New("cancelled")
 ```
 
 <a name="ApplySetupKey"></a>
-## func [ApplySetupKey](<setup_flow.go#L447-L686>)
+## func [ApplySetupKey](<setup_flow.go#L451-L696>)
 
 ApplySetupKey validates and applies one canonical configuration key.
 
@@ -411,7 +420,7 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error
 ```
 
 <a name="AreaNames"></a>
-## func [AreaNames](<setup_flow.go#L217-L223>)
+## func [AreaNames](<setup_flow.go#L221-L227>)
 
 AreaNames returns all area names in display order.
 
@@ -420,7 +429,7 @@ func AreaNames() []string
 ```
 
 <a name="AreaOverview"></a>
-## func [AreaOverview](<setup_flow.go#L233-L241>)
+## func [AreaOverview](<setup_flow.go#L237-L245>)
 
 AreaOverview renders the area selection overview text.
 
@@ -429,7 +438,7 @@ func AreaOverview() string
 ```
 
 <a name="AreaPromptChoices"></a>
-## func [AreaPromptChoices](<setup_flow.go#L226-L230>)
+## func [AreaPromptChoices](<setup_flow.go#L230-L234>)
 
 AreaPromptChoices returns the area names plus show/reload/cancel actions.
 
@@ -438,7 +447,7 @@ func AreaPromptChoices() []string
 ```
 
 <a name="AreaSuggestionSuffix"></a>
-## func [AreaSuggestionSuffix](<setup_flow.go#L244-L274>)
+## func [AreaSuggestionSuffix](<setup_flow.go#L248-L278>)
 
 AreaSuggestionSuffix returns a "Did you mean" hint for an unknown area.
 
@@ -457,7 +466,7 @@ func AuthPath(dir string) string
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L297-L306>)
+## func [DefaultDir](<config.go#L301-L310>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -466,7 +475,7 @@ func DefaultDir() string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L320-L325>)
+## func [DefaultPath](<config.go#L324-L329>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -484,7 +493,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L715-L717>)
+## func [Docs](<config.go#L722-L724>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -493,7 +502,7 @@ func Docs() yconf.DocComments
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L309-L317>)
+## func [Find](<config.go#L313-L321>)
 
 Find returns the first existing config file in dir or "".
 
@@ -502,7 +511,7 @@ func Find(dir string) string
 ```
 
 <a name="FormatRedactionTags"></a>
-## func [FormatRedactionTags](<setup_flow.go#L902-L916>)
+## func [FormatRedactionTags](<setup_flow.go#L914-L928>)
 
 FormatRedactionTags formats a redaction tag map in stable order.
 
@@ -547,7 +556,7 @@ func LoadOAuthToken(dir, name string) (string, bool, error)
 ```
 
 <a name="ManagedModeError"></a>
-## func [ManagedModeError](<setup_flow.go#L791-L802>)
+## func [ManagedModeError](<setup_flow.go#L803-L814>)
 
 ManagedModeError reports a managed-policy cap conflict for a mode.
 
@@ -568,7 +577,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L816-L853>)
+## func [Migrate](<config.go#L823-L860>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -578,7 +587,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L515-L526>)
+## func [ModelsPath](<config.go#L519-L530>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -588,7 +597,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L529-L544>)
+## func [ModelsPathFor](<config.go#L533-L548>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -597,7 +606,7 @@ func ModelsPathFor(configPath string) string
 ```
 
 <a name="NormalizeCurrency"></a>
-## func [NormalizeCurrency](<config.go#L690-L695>)
+## func [NormalizeCurrency](<config.go#L697-L702>)
 
 NormalizeCurrency validates and upper-cases an optional ASCII currency code.
 
@@ -615,7 +624,7 @@ func NormalizeDefaultModelSpecial(ref string) (string, bool)
 ```
 
 <a name="NormalizeSetupValue"></a>
-## func [NormalizeSetupValue](<setup_flow.go#L435-L444>)
+## func [NormalizeSetupValue](<setup_flow.go#L439-L448>)
 
 NormalizeSetupValue validates and canonicalizes a value for a config key.
 
@@ -624,7 +633,7 @@ func NormalizeSetupValue(key, raw string, st SetupState) (string, error)
 ```
 
 <a name="ParamMatches"></a>
-## func [ParamMatches](<setup_flow.go#L308-L311>)
+## func [ParamMatches](<setup_flow.go#L312-L315>)
 
 ParamMatches reports whether raw names the parameter by name or key.
 
@@ -633,7 +642,7 @@ func ParamMatches(param SetupParamDef, raw string) bool
 ```
 
 <a name="ParamNames"></a>
-## func [ParamNames](<setup_flow.go#L324-L330>)
+## func [ParamNames](<setup_flow.go#L328-L334>)
 
 ParamNames returns the comma-separated parameter names of an area.
 
@@ -642,14 +651,14 @@ func ParamNames(area SetupAreaDef) string
 ```
 
 <a name="ParseBool"></a>
-## func [ParseBool](<setup_flow.go#L813-L822>)
+## func [ParseBool](<setup_flow.go#L825-L834>)
 
 ```go
 func ParseBool(key, raw string) (bool, error)
 ```
 
 <a name="ParseEnum"></a>
-## func [ParseEnum](<setup_flow.go#L846-L854>)
+## func [ParseEnum](<setup_flow.go#L858-L866>)
 
 ParseEnum normalizes raw to one of allowed (case-insensitive).
 
@@ -658,7 +667,7 @@ func ParseEnum(key, raw string, allowed []string) (string, error)
 ```
 
 <a name="ParseFloat"></a>
-## func [ParseFloat](<setup_flow.go#L837-L843>)
+## func [ParseFloat](<setup_flow.go#L849-L855>)
 
 ParseFloat parses a non-negative float.
 
@@ -667,7 +676,7 @@ func ParseFloat(key, raw string) (float64, error)
 ```
 
 <a name="ParseInt"></a>
-## func [ParseInt](<setup_flow.go#L825-L834>)
+## func [ParseInt](<setup_flow.go#L837-L846>)
 
 ParseInt parses a signed integer with a lower bound.
 
@@ -695,7 +704,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error)
 ```
 
 <a name="ParseRedactionTags"></a>
-## func [ParseRedactionTags](<setup_flow.go#L872-L899>)
+## func [ParseRedactionTags](<setup_flow.go#L884-L911>)
 
 ParseRedactionTags parses literal:TAG or key=value lists into a tag map.
 
@@ -736,7 +745,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L873-L890>)
+## func [Render](<config.go#L880-L897>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -745,7 +754,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L856-L870>)
+## func [Reset](<config.go#L863-L877>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -765,7 +774,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L721-L803>)
+## func [Save](<config.go#L728-L810>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -795,7 +804,7 @@ func SaveOAuthToken(dir, name, accessToken string) error
 ```
 
 <a name="ScrollLineChoices"></a>
-## func [ScrollLineChoices](<setup_flow.go#L805-L811>)
+## func [ScrollLineChoices](<setup_flow.go#L817-L823>)
 
 ScrollLineChoices returns the allowed scroll-lines values as strings.
 
@@ -804,7 +813,7 @@ func ScrollLineChoices() []string
 ```
 
 <a name="SetupChoices"></a>
-## func [SetupChoices](<setup_flow.go#L333-L358>)
+## func [SetupChoices](<setup_flow.go#L337-L362>)
 
 SetupChoices returns completion choices for one parameter.
 
@@ -813,7 +822,7 @@ func SetupChoices(param SetupParamDef, st SetupState) []string
 ```
 
 <a name="SetupConfigValue"></a>
-## func [SetupConfigValue](<setup_flow.go#L689-L779>)
+## func [SetupConfigValue](<setup_flow.go#L699-L791>)
 
 SetupConfigValue returns a canonical string representation of a config key.
 
@@ -822,7 +831,7 @@ func SetupConfigValue(cfg Config, key string) string
 ```
 
 <a name="SetupCurrentValue"></a>
-## func [SetupCurrentValue](<setup_flow.go#L361-L384>)
+## func [SetupCurrentValue](<setup_flow.go#L365-L388>)
 
 SetupCurrentValue returns the effective value shown as the default answer.
 
@@ -831,7 +840,7 @@ func SetupCurrentValue(key string, st SetupState) string
 ```
 
 <a name="SetupStepEcho"></a>
-## func [SetupStepEcho](<setup_flow.go#L423-L432>)
+## func [SetupStepEcho](<setup_flow.go#L427-L436>)
 
 SetupStepEcho formats an answered area wizard line.
 
@@ -840,7 +849,7 @@ func SetupStepEcho(step SetupStep, val string) string
 ```
 
 <a name="SetupStepPrompt"></a>
-## func [SetupStepPrompt](<setup_flow.go#L404-L420>)
+## func [SetupStepPrompt](<setup_flow.go#L408-L424>)
 
 SetupStepPrompt renders the prompt for one area wizard step.
 
@@ -849,7 +858,7 @@ func SetupStepPrompt(step SetupStep) string
 ```
 
 <a name="SplitList"></a>
-## func [SplitList](<setup_flow.go#L857-L869>)
+## func [SplitList](<setup_flow.go#L869-L881>)
 
 SplitList splits a comma-separated list; none/-/empty yield nil.
 
@@ -897,7 +906,7 @@ func WizardPrompt(key, def string) string
 ```
 
 <a name="CompactionConfig"></a>
-## type [CompactionConfig](<config.go#L117-L129>)
+## type [CompactionConfig](<config.go#L120-L132>)
 
 CompactionConfig controls context compaction thresholds.
 
@@ -918,7 +927,7 @@ type CompactionConfig struct {
 ```
 
 <a name="Config"></a>
-## type [Config](<config.go#L20-L108>)
+## type [Config](<config.go#L20-L111>)
 
 Config is the effective user configuration for we.
 
@@ -960,6 +969,9 @@ type Config struct {
 
 	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2).
 	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
+
+	// TpsWindowSeconds sets the sliding window in seconds for the Working tokens/sec indicator (1..60, default 5).
+	TpsWindowSeconds int `yaml:"tps-window-seconds" json:"tps-window-seconds"`
 
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
 	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
@@ -1015,7 +1027,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L249-L294>)
+### func [Default](<config.go#L252-L298>)
 
 Default returns zero-config defaults.
 
@@ -1024,7 +1036,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L329-L331>)
+### func [Load](<config.go#L333-L335>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -1034,7 +1046,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L335-L337>)
+### func [LoadFile](<config.go#L339-L341>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -1044,7 +1056,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L344-L346>)
+### func [LoadWorkspace](<config.go#L348-L350>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -1199,7 +1211,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L582-L682>)
+### func (Config) [Validate](<config.go#L586-L689>)
 
 Validate checks configuration values.
 
@@ -1228,7 +1240,7 @@ type EnergyPatch struct {
 ```
 
 <a name="LimitsConfig"></a>
-## type [LimitsConfig](<config.go#L133-L172>)
+## type [LimitsConfig](<config.go#L136-L175>)
 
 LimitsConfig controls configurable resource limits for tools, providers,
 extensions and sessions (0 for session caps means unlimited).
@@ -1493,7 +1505,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L175-L193>)
+## type [RedactionConfig](<config.go#L178-L196>)
 
 RedactionConfig controls sensitive-data masking sent to LLM providers.
 
@@ -1520,7 +1532,7 @@ type RedactionConfig struct {
 ```
 
 <a name="RedactionConfig.EffectiveRedactionMarkers"></a>
-### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L211-L232>)
+### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L214-L235>)
 
 EffectiveRedactionMarkers returns effective inline marker settings.
 
@@ -1529,7 +1541,7 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 ```
 
 <a name="RedactionMarkersConfig"></a>
-## type [RedactionMarkersConfig](<config.go#L196-L208>)
+## type [RedactionMarkersConfig](<config.go#L199-L211>)
 
 RedactionMarkersConfig configures explicit inline masking markers.
 
@@ -1674,7 +1686,7 @@ type SetupAreaDef struct {
 ```
 
 <a name="AreaDefs"></a>
-### func [AreaDefs](<setup_flow.go#L186-L198>)
+### func [AreaDefs](<setup_flow.go#L190-L202>)
 
 AreaDefs returns a copy of the configured settings areas.
 
@@ -1683,7 +1695,7 @@ func AreaDefs() []SetupAreaDef
 ```
 
 <a name="LookupArea"></a>
-### func [LookupArea](<setup_flow.go#L201-L214>)
+### func [LookupArea](<setup_flow.go#L205-L218>)
 
 LookupArea resolves an area name or alias.
 
@@ -1741,7 +1753,7 @@ type SetupParamDef struct {
 ```
 
 <a name="LookupParam"></a>
-### func [LookupParam](<setup_flow.go#L314-L321>)
+### func [LookupParam](<setup_flow.go#L318-L325>)
 
 LookupParam resolves a parameter in an area by name or key.
 
@@ -1783,7 +1795,7 @@ type SetupStep struct {
 ```
 
 <a name="PrepareSetupArea"></a>
-### func [PrepareSetupArea](<setup_flow.go#L387-L401>)
+### func [PrepareSetupArea](<setup_flow.go#L391-L405>)
 
 PrepareSetupArea builds the wizard steps for one area from the state.
 
@@ -1792,7 +1804,7 @@ func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L235-L238>)
+## type [Store](<config.go#L238-L241>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -1804,7 +1816,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L241-L246>)
+### func [NewStore](<config.go#L244-L249>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -1813,7 +1825,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L568-L579>)
+### func (*Store) [Load](<config.go#L572-L583>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -1822,7 +1834,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L806-L812>)
+### func (*Store) [Save](<config.go#L813-L819>)
 
 SaveStore saves cfg into the store directory.
 
@@ -1831,7 +1843,7 @@ func (s *Store) Save(path string, noComments bool) error
 ```
 
 <a name="UIConfig"></a>
-## type [UIConfig](<config.go#L111-L114>)
+## type [UIConfig](<config.go#L114-L117>)
 
 UIConfig groups interface settings.
 

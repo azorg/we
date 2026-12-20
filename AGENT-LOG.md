@@ -2496,3 +2496,31 @@
   --json` содержит `max-tokens: 32768`, `thinking: true`, `tools: true`;
   отдельный sandbox `we run --no-session --model bigpc-q4/qwen4-35b-a3b
   --no-tools "Reply with OK."` → `OK.`; `make check` PASS.
+
+## Сессия 2026-12-20: `D-97` — индикатор `<rate>tok/s` в статусе `Working`
+
+- По указанию Автора в TUI во время работы модели после индикатора
+  `Working` показывается текущая скорость вывода `<rate>tok/s` (одно
+  десятичное, напр. `12.3tok/s`), усреднённая по скользящему окну
+  `tps-window-seconds` (1..60, по умолчанию 5; настраивается в файле конфигурации).
+- Исследование: opencode v2.6.6 имеет `session.tps` (default true) и
+  показывает `· <N.N> tok/s`; внутри считает сумму output+reasoning
+  токенов сообщения / время стриминга (среднее по сообщению, не окно);
+  в pi 1.10.0 аналога не найдено. Реализовано скользящее окно по
+  указанию Автора; оценка токенов text+thinking дельт 4 байта/токен без
+  ошибок округления на мелких дельтах.
+- Код: `internal/tui/tps.go` (`tokenRateTracker`,
+  `formatTokenRate`), `internal/tui/footer.go` (полный/компактный футер
+  после `Working` до `RXtok:`), `internal/tui/tui.go` (сброс на
+  запрос/завершение, запись дельт, пункт 34 `/config`, стадия меню),
+  `internal/config/*` (`tps-window-seconds`, `Min/Max/DefaultTpsWindowSeconds`,
+  `WE_TPS_WINDOW_SECONDS`, валидация, область `tps-window`, confdocs),
+  `internal/cmd/config_kv.go` (get/set/unset).
+- Нормативно/документация: `REQ-TUI-027`, `SPEC.md`, `SPEC-T`
+  §2.1.4/2.1.6/5.7/6/7, `SPEC-B` §2, `SPEC-Q` `AC-TUI-01`,
+  `TRACE-MAP.tsv`/`TRACE.tsv`, руководства RU/EN, man RU/EN,
+  `TUI-CHECKS.tsv`, протокол `0001`, `D-97`.
+- Проверки: `go test ./... -count=1` PASS; `go test
+  ./internal/config ./internal/cmd ./internal/tui -count=1` PASS; tmux
+  `UI-034` PASS (`Working` → `N.Ntok/s` → `RXtok:`, layout <=80);
+  полный `make check` PASS (33 tmux checks, `we 0.0.1+540adec`).

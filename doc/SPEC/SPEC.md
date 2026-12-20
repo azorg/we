@@ -568,6 +568,19 @@ pi/opencode/codewhale.
   `TestApprovalTrustMenuFlowAndManageMenu`,
   `TestLineModeExecutorAndApprovalPrompt`,
   `TestLineModeApprovalGlobalOption`, `/help /perm`, `AC-TUI-01/02`.
+- `REQ-TUI-027 (MUST)` **Индикатор скорости вывода токенов (`tok/s`)
+  в статусе работы.** Во время работы модели TUI MUST показывать после
+  индикатора `Working` текущую скорость вывода `<rate>tok/s` (одно
+  десятичное, например `12.3tok/s`) в полном и компактном футере, не
+  ломая перенос/ширину; скорость — среднее оценённых выходных токенов
+  (text+thinking дельты, 1 токен ≈ 4 байта, как в счётчиках итерации) по
+  скользящему окну `tps-window-seconds` (целое 1..60, по умолчанию 5,
+  настраивается в конфигурации, `we config get/set/unset`,
+  `/config tps-window`, пункт меню настроек); окно сбрасывается на новый
+  запрос/завершение, показатель скрыт без токенов в окне, plain/`NO_COLOR`
+  без ANSI, значение окрашено семантически темой. Проверка:
+  unit-тесты `internal/tui`/`internal/config`, golden/PTY без регресса,
+  tmux `UI-034`, руководства RU/EN; `SPEC-T` §2.1.4/2.1.6/5.7/6.
 
 ### 4.3. Совместимость и паритет с аналогами
 

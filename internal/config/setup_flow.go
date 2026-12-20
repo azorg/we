@@ -110,6 +110,10 @@ var setupAreaDefs = []SetupAreaDef{
 		Params: []SetupParamDef{{Name: "scroll-lines", Key: "scroll-lines", Label: "Scroll lines", Choices: ScrollLineChoices(), Kind: "int-positive"}},
 	},
 	{
+		Name: "tps-window", Desc: "Working tokens/sec sliding window",
+		Params: []SetupParamDef{{Name: "tps-window", Key: "tps-window-seconds", Label: "Tokens/sec window (seconds)", Kind: "int-positive"}},
+	},
+	{
 		Name: "quiet-startup", Desc: "startup greeting",
 		Params: []SetupParamDef{{Name: "quiet-startup", Key: "quiet-startup", Label: "Quiet startup", Choices: []string{"false", "true", "header"}, Kind: "enum"}},
 	},
@@ -511,6 +515,12 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 			return fmt.Errorf("%s must be %d..%d", key, MinScrollLines, MaxScrollLines)
 		}
 		c.ScrollLines = n
+	case "tps-window-seconds":
+		n, err := ParseInt(key, raw, MinTpsWindowSeconds, false)
+		if err != nil || n > MaxTpsWindowSeconds {
+			return fmt.Errorf("%s must be %d..%d", key, MinTpsWindowSeconds, MaxTpsWindowSeconds)
+		}
+		c.TpsWindowSeconds = n
 	case "quiet-startup":
 		v, err := ParseEnum(key, raw, []string{"false", "true", "header"})
 		if err != nil {
@@ -714,6 +724,8 @@ func SetupConfigValue(cfg Config, key string) string {
 		return strconv.FormatBool(cfg.EnableSkillCommands)
 	case "scroll-lines":
 		return strconv.Itoa(cfg.ScrollLines)
+	case "tps-window-seconds":
+		return strconv.Itoa(cfg.TpsWindowSeconds)
 	case "quiet-startup":
 		return cfg.QuietStartup
 	case "tui-mode":

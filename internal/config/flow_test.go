@@ -137,6 +137,15 @@ func TestSetupFlowApplyNormalizeAndThemes(t *testing.T) {
 	if err := ApplySetupKey(&cfg, "scroll-lines", "9", state.Themes); err == nil {
 		t.Fatalf("scroll-lines out of range accepted")
 	}
+	if err := ApplySetupKey(&cfg, "tps-window-seconds", "6", state.Themes); err != nil || cfg.TpsWindowSeconds != 6 {
+		t.Fatalf("apply tps-window-seconds: %v cfg=%d", err, cfg.TpsWindowSeconds)
+	}
+	if err := ApplySetupKey(&cfg, "tps-window-seconds", "61", state.Themes); err == nil {
+		t.Fatalf("tps-window-seconds out of range accepted")
+	}
+	if area, ok := LookupArea("tps-window"); !ok || len(area.Params) != 1 || area.Params[0].Key != "tps-window-seconds" {
+		t.Fatalf("tps-window area = %+v ok=%v", area, ok)
+	}
 	if err := ApplySetupKey(&cfg, "redaction.tags", "foo:CUSTOM", state.Themes); err != nil || cfg.Redaction.Tags["foo"] != "CUSTOM" {
 		t.Fatalf("apply redaction tags: %v %+v", err, cfg.Redaction.Tags)
 	}

@@ -36,6 +36,7 @@ func generatedDocs() yconf.DocComments {
 				"StrictConfig":             {"StrictConfig treats unknown configuration keys as errors instead of warnings (WE_STRICT_CONFIG=true also enables it)."},
 				"SubagentMaxDepth":         {"SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents)."},
 				"Theme":                    {"Theme selects the TUI color scheme (built-in or user YAML theme)."},
+				"TpsWindowSeconds":         {"TpsWindowSeconds sets the sliding window in seconds for the Working tokens/sec indicator (1..60, default 5)."},
 				"TuiMode":                  {"TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI."},
 				"UI":                       {"UI groups interface settings (language, etc.)."},
 				"Warnings":                 {"Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted)."},

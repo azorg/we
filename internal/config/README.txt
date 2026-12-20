@@ -14,6 +14,10 @@ const (
 	MinScrollLines = 1
 	// MaxScrollLines is the maximum transcript scroll step.
 	MaxScrollLines = 8
+	// MinTpsWindowSeconds is the minimum Working tokens/sec window.
+	MinTpsWindowSeconds = 1
+	// MaxTpsWindowSeconds is the maximum Working tokens/sec window.
+	MaxTpsWindowSeconds = 60
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
 	// MinPositiveLimit is the minimum value for positive resource limits.
@@ -74,6 +78,8 @@ const (
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
 	// Ctrl+Up/Down.
 	DefaultScrollLines = 2
+	// DefaultTpsWindowSeconds is the sliding window for the Working tok/s rate.
+	DefaultTpsWindowSeconds = 5
 	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
 	DefaultDoubleEscapeAction = "tree"
 	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
@@ -416,6 +422,9 @@ type Config struct {
 
 	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2).
 	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
+
+	// TpsWindowSeconds sets the sliding window in seconds for the Working tokens/sec indicator (1..60, default 5).
+	TpsWindowSeconds int `yaml:"tps-window-seconds" json:"tps-window-seconds"`
 
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
 	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`

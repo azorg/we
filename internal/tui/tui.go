@@ -98,6 +98,7 @@ type session struct {
 	iterRXBytes           int
 	iterTXToks            int
 	iterRXToks            int
+	tps                   tokenRateTracker
 	spinner               int
 	retryAttempt          int
 	retryTotal            int
@@ -1417,6 +1418,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.iterRXBytes = 0
 	s.iterTXToks = s.approxTokens(s.busySent)
 	s.iterRXToks = 0
+	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
 	s.execCancel = cancel
 	approver := &tuiApprover{session: s}
@@ -1507,6 +1509,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	if ev.Delta != "" && (ev.Type == core.EventTextDelta || ev.Type == core.EventThinkingDelta) {
 		s.iterRXBytes += len([]byte(ev.Delta))
 		s.iterRXToks = s.approxTokens(len([]byte(s.streamText + s.streamThinking)))
+		s.tps.AddBytes(time.Now(), len([]byte(ev.Delta)), s.tpsWindow())
 	}
 }
 
@@ -1531,6 +1534,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""
+	s.tps.Reset()
 	s.clearRetryStatus()
 	if s.execCancel != nil {
 		s.execCancel()
@@ -1837,6 +1841,7 @@ func (s *session) settingsMenuText() string {
 		"  31 Project trust     [" + s.cfg.DefaultProjectTrust + "]   ask|trusted|denied",
 		"  32 Hide thinking     [" + enabledWord(s.cfg.HideThinkingBlock) + "]   hide streaming thinking blocks",
 		"  33 Auto-continue     [" + enabledWord(s.cfg.AutoContinueAtUsageLimit) + "]   wait for usage-limit reset and continue",
+		"  34 Tokens/sec window [" + fmt.Sprintf("%d", s.cfg.TpsWindowSeconds) + "]   Working tok/s sliding window " + fmt.Sprintf("%d..%d", config.MinTpsWindowSeconds, config.MaxTpsWindowSeconds) + "s",
 		"  search <text>       filter settings by keyword",
 		"  0  Back",
 	}, "\n")
@@ -1985,6 +1990,18 @@ func (s *session) handleMenu(line string) string {
 				return "error: " + err.Error()
 			}
 			return fmt.Sprintf("applied: scroll-lines=%d", n)
+		case "tpswindow":
+			n, err := strconv.Atoi(strings.TrimSpace(line))
+			if err != nil || n < config.MinTpsWindowSeconds || n > config.MaxTpsWindowSeconds {
+				return fmt.Sprintf("error: invalid tps-window-seconds (%d..%d)", config.MinTpsWindowSeconds, config.MaxTpsWindowSeconds)
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.TpsWindowSeconds = n; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return fmt.Sprintf("applied: tps-window-seconds=%d", n)
 		case "quietstartup":
 			m := strings.ToLower(strings.TrimSpace(line))
 			if m != "false" && m != "true" && m != "header" {
@@ -2289,6 +2306,9 @@ func (s *session) handleMenu(line string) string {
 		}
 		s.cfg = updated
 		return "auto-continue-at-usage-limit: " + enabledWord(s.cfg.AutoContinueAtUsageLimit)
+	case "34":
+		s.menuStage = "tpswindow"
+		return fmt.Sprintf("enter tps-window-seconds (%d..%d):", config.MinTpsWindowSeconds, config.MaxTpsWindowSeconds)
 	case "30":
 		s.cfg.StrictConfig = !s.cfg.StrictConfig
 		svc := &config.Service{Dir: config.DefaultDir()}

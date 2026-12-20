@@ -23,6 +23,8 @@ const (
 	// DefaultScrollLines is the transcript scroll step per wheel notch and
 	// Ctrl+Up/Down.
 	DefaultScrollLines = 2
+	// DefaultTpsWindowSeconds is the sliding window for the Working tok/s rate.
+	DefaultTpsWindowSeconds = 5
 	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
 	DefaultDoubleEscapeAction = "tree"
 	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.

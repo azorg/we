@@ -15,7 +15,7 @@ var configTopKeys = map[string]bool{
 	"provider": true, "model": true, "base-url": true, "default-model": true,
 	"last-model": true, "providers": true, "theme": true, "tui-mode": true,
 	"quiet-startup": true, "enable-skill-commands": true, "fullscreen-scrollbar": true,
-	"scroll-lines": true, "double-escape-action": true, "hide-thinking-block": true, "mouse": true,
+	"scroll-lines": true, "tps-window-seconds": true, "double-escape-action": true, "hide-thinking-block": true, "mouse": true,
 	"redaction": true, "permission-mode": true, "max-tokens": true,
 	"max-steps": true, "auto-continue-at-usage-limit": true, "session-dir": true, "compaction": true, "ui": true, "limits": true,
 	"default-project-trust": true, "subagent-max-depth": true, "log-level": true, "strict-config": true,

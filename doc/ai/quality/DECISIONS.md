@@ -1286,3 +1286,32 @@ man обновлены.
 `internal/tui/trust_menu.go` (`styleTrustMenuLine`/`styleTrustPromptLine`),
 `internal/tui/tui.go` (рендер меню/trust), руководство RU/EN, тест
 `TestTrustMenuAndPromptHotkeysHighlightedByTheme`, tmux `UI-033`.
+
+`D-97` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1: «после
+сообщения Working ... показатель Ntok/s ... усреднение в скользящем окне
+около 5 сек ... размер окна в файле конфигурации; посмотри как это делает opencode»).
+В TUI во время работы модели после индикатора `Working` показывается
+текущая скорость вывода `<rate>tok/s` (одно десятичное, например
+`12.3tok/s`) в полном и компактном футере; скорость считается по
+скользящему окну `tps-window-seconds` (1..60, по умолчанию 5) для
+оценённых выходных токенов text+thinking дельт (1 токен ≈ 4 байта, как в
+счётчиках итерации); окно сбрасывается на новый запрос/завершение,
+показатель скрыт без токенов/при нулевом времени наблюдения. Исследование
+opencode v2.6.6 (`~/.opencode/bin/opencode`): есть опция `session.tps`
+(по умолчанию `true`) и показ `· <N.N> tok/s` после имени агента; `BRH`
+считает сумму output+reasoning токенов сообщения, делённую на время
+стриминга (с эвристикой `firstToken`/порог 3000), т.е. среднее по
+сообщению, а не скользящее окно; в pi 1.10.0 аналогичного показателя не
+найдено. По указанию Автора реализовано скользящее окно, а не среднее по
+сообщению. Ключ конфигурации `tps-window-seconds`: `we config
+get/set/unset`, `/config tps-window`, пункт 34 меню настроек, env
+`WE_TPS_WINDOW_SECONDS`; `internal/tui/tps.go` (`tokenRateTracker`),
+`internal/tui/footer.go`/`tui.go`, `internal/config/*`, `internal/cmd`.
+Последствия: `REQ-TUI-027`, `SPEC-T` §2.1.4/2.1.6/5.7/6/7, `SPEC-B` §2,
+`SPEC-Q` `AC-TUI-01`, `SPEC/TRACE-MAP.tsv`/`TRACE.tsv`, руководства RU/EN,
+man RU/EN, `TUI-CHECKS.tsv`; тесты
+`TestTokenRateTrackerSlidingWindow`,
+`TestWorkingStatusShowsTokenRateAfterWorking`,
+`TestStreamDeltasFeedTokenRateTracker`, `Test_TpsWindowSecondsConfigValidation`,
+`TestSetupFlowApplyNormalizeAndThemes`, CLI/TUI config-key тесты, tmux
+`UI-034`.

@@ -220,7 +220,12 @@ func (s *session) fullFooterLines(cols int) []string {
 		rest := fmt.Sprintf("  RXtok:%s  TXtok:%s  TX:%s  RX:%s  [Esc abort]",
 			formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks),
 			bytesize.Format(int64(s.iterTXBytes)), bytesize.Format(int64(s.iterRXBytes)))
-		line2 = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
+		segs := []footerSegment{{prefix, s.theme.Accent}}
+		if rate := s.tokenRateText(time.Now()); rate != "" {
+			segs = append(segs, footerSegment{"  " + rate, s.theme.Text})
+		}
+		segs = append(segs, footerSegment{rest, s.theme.Text})
+		line2 = s.renderFooterLine(segs)
 	default:
 		rules := s.ruleCount()
 		rulesFG := s.theme.Success
@@ -317,7 +322,12 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
 		rest := fmt.Sprintf(" RXtok:%s TXtok:%s", formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks))
-		line = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
+		segs := []footerSegment{{prefix, s.theme.Accent}}
+		if rate := s.tokenRateText(time.Now()); rate != "" {
+			segs = append(segs, footerSegment{" " + rate, s.theme.Text})
+		}
+		segs = append(segs, footerSegment{rest, s.theme.Text})
+		line = s.renderFooterLine(segs)
 	default:
 		line = s.styleFooterCompact(s.compactFooterLine(cols, rows))
 	}

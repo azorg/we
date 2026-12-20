@@ -1302,6 +1302,45 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             tmux.kill_session("wehotkeys")
 
+    # UI-034 Working status shows output tokens/sec sliding-window rate
+    def ui034():
+        mock = MockBurstStreamLLM(duration=2.0)
+        try:
+            tps_agent = os.path.join(work, "agent_tps")
+            os.makedirs(tps_agent, exist_ok=True)
+            with open(os.path.join(tps_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\ntheme: dark\ntps-window-seconds: 5\n")
+            with open(os.path.join(tps_agent, "models.yaml"), "w") as f:
+                f.write(f"default-model: mock/m1\nproviders:\n  mock:\n    api: openai-completions\n    base-url: http://127.0.0.1:{mock.port()}/v1\n    models:\n      m1: {{}}\n")
+            if tmux.has_session("wetps"):
+                tmux.kill_session("wetps")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(tps_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("wetps", cmd, ws, 80, 24)
+            tmux.wait_text("wetps", "dir:", 6)
+            tmux.send("wetps", text="rate check")
+            tmux.send("wetps", key="Enter")
+
+            def has_rate(lines):
+                status = "\n".join(l for l in lines if "Working" in l)
+                return bool(re.search(r"[0-9]+\.[0-9]tok/s", status))
+
+            lines = tmux.wait_until("wetps", has_rate, 5, "Working tok/s indicator")
+            status = "\n".join(l for l in lines if "Working" in l)
+            m = re.search(r"[0-9]+\.[0-9]tok/s", status)
+            check(m is not None, f"tok/s missing from Working status: {status!r}")
+            check(status.find("Working") < status.find("tok/s") < status.find("RXtok:"),
+                  f"tok/s not between Working and RXtok: {status!r}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-034 row wider than 80")
+            save_artifact("UI-034", "wetps")
+            return f"Working status shows {m.group(0)} between Working and RXtok"
+        finally:
+            mock.close()
+            if tmux.has_session("wetps"):
+                tmux.kill_session("wetps")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1334,6 +1373,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-031", ui031)
     record("UI-032", ui032)
     record("UI-033", ui033)
+    record("UI-034", ui034)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

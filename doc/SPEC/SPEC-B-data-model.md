@@ -106,6 +106,8 @@ defaults. Неизвестные ключи — предупреждение (и
 - `ui`: `tuiMode` (fullscreen|regular), тема, язык (`ru|en|auto`),
   quietStartup, showImages, scrollback/мышь/вставка; `scroll-lines` (1..8,
   умолч. 2) — шаг плавной прокрутки колесом и `Ctrl+Up/Down`;
+  `tps-window-seconds` (1..60, умолч. 5) — окно скользящего среднего
+  для показателя `<rate>tok/s` в статусе `Working` (`REQ-TUI-027`);
 - `extensions`: источники/пакеты/каталоги, включение/отключение
   (`~/.we/extensions.yaml`, JSON второй, enabled по имени), permissions по
   умолчанию;

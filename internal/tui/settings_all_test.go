@@ -26,7 +26,7 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		"18 Max steps", "19 Session dir", "20 Redaction entities",
 		"21 Redaction allowlist", "22 Redaction tags", "23 Compaction",
 		"24 Compaction reserve", "25 Compaction keep", "26 Branch summary",
-		"27 Language", "28 Subagent max depth", "29 Resource limits", "30 Strict config", "31 Project trust", "32 Hide thinking", "33 Auto-continue",
+		"27 Language", "28 Subagent max depth", "29 Resource limits", "30 Strict config", "31 Project trust", "32 Hide thinking", "33 Auto-continue", "34 Tokens/sec window",
 	} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("settings menu missing %q:\n%s", want, menu)
@@ -152,6 +152,25 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 	}
 	if out := s.handleMenu("33"); !strings.Contains(out, "auto-continue-at-usage-limit: disabled") {
 		t.Errorf("auto-continue toggle back = %q", out)
+	}
+	if out := s.handleMenu("34"); !strings.Contains(out, "enter tps-window-seconds") {
+		t.Errorf("tps-window prompt = %q", out)
+	}
+	if out := s.handleMenu("7"); !strings.Contains(out, "applied: tps-window-seconds=7") {
+		t.Errorf("set tps-window-seconds = %q", out)
+	}
+	if out := s.handleMenu("34"); !strings.Contains(out, "enter tps-window-seconds") {
+		t.Errorf("tps-window prompt again = %q", out)
+	}
+	if out := s.handleMenu("61"); !strings.Contains(out, "error: invalid tps-window-seconds") {
+		t.Errorf("invalid tps-window-seconds = %q", out)
+	}
+	loadedTps, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loadedTps.TpsWindowSeconds != 7 {
+		t.Errorf("persisted tps-window-seconds = %d, want 7", loadedTps.TpsWindowSeconds)
 	}
 	if out := s.handleMenu("27"); !strings.Contains(out, "select language") {
 		t.Errorf("language prompt = %q", out)

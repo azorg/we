@@ -55,6 +55,9 @@ type Config struct {
 	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2).
 	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
 
+	// TpsWindowSeconds sets the sliding window in seconds for the Working tokens/sec indicator (1..60, default 5).
+	TpsWindowSeconds int `yaml:"tps-window-seconds" json:"tps-window-seconds"`
+
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
 	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
 
@@ -255,6 +258,7 @@ func Default() Config {
 		EnableSkillCommands: DefaultEnableSkillCommands,
 		FullscreenScrollbar: DefaultFullscreenScrollbar,
 		ScrollLines:         DefaultScrollLines,
+		TpsWindowSeconds:    DefaultTpsWindowSeconds,
 		DoubleEscapeAction:  DefaultDoubleEscapeAction,
 		HideThinkingBlock:   DefaultHideThinkingBlock,
 		Mouse:               DefaultMouse,
@@ -616,6 +620,9 @@ func (c Config) Validate() error {
 	if c.ScrollLines < MinScrollLines || c.ScrollLines > MaxScrollLines {
 		return fmt.Errorf("config: invalid scroll-lines %d (want %d..%d)", c.ScrollLines, MinScrollLines, MaxScrollLines)
 	}
+	if c.TpsWindowSeconds < MinTpsWindowSeconds || c.TpsWindowSeconds > MaxTpsWindowSeconds {
+		return fmt.Errorf("config: invalid tps-window-seconds %d (want %d..%d)", c.TpsWindowSeconds, MinTpsWindowSeconds, MaxTpsWindowSeconds)
+	}
 	if c.Compaction.ReserveTokens < 0 || c.Compaction.KeepRecentTokens < 0 {
 		return fmt.Errorf("config: compaction reserve-tokens/keep-recent-tokens must be non-negative")
 	}
@@ -934,6 +941,11 @@ func applyEnv(cfg *Config) {
 	if v := strings.TrimSpace(os.Getenv("WE_SCROLL_LINES")); v != "" {
 		if n, err := strconv.Atoi(v); err == nil {
 			cfg.ScrollLines = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_TPS_WINDOW_SECONDS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.TpsWindowSeconds = n
 		}
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_ENABLE_SKILL_COMMANDS")); v != "" {

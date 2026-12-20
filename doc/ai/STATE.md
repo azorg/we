@@ -1235,3 +1235,16 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   локальной энергией и save n; `config validate`/`models --json` PASS;
   отдельный sandbox `we run --model bigpc-q4/qwen4-35b-a3b --no-tools`
   вернул `OK.`; `make check` PASS. Протокол `0016` §2.7.
+
+## Сессия 2026-12-20: `D-97` — `tok/s` в статусе `Working`
+
+- Добавлен показатель `<rate>tok/s` после `Working` в полном и компактном
+  футере; скользящее окно `tps-window-seconds` (1..60, умолч. 5)
+  настраивается через конфиг, `/config tps-window`, пункт 34 настроек и
+  CLI `we config get/set/unset`; окно сбрасывается на запрос/завершение.
+- Нормативно: `REQ-TUI-027` (`SPEC.md`, `SPEC-T`, `SPEC-B`, `SPEC-Q`),
+  трассировка `REQ-TUI-027`, протокол `0001` (`UI-034`), руководства
+  RU/EN и man RU/EN.
+- Код/тесты: `internal/tui/tps.go` (+ `tps_test.go`), `footer.go`,
+  `tui.go`, `internal/config/*`, `internal/cmd/config_kv.go`; tmux
+  `UI-034` PASS; `go test ./...` PASS.

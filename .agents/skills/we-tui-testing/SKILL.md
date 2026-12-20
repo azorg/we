@@ -6,9 +6,9 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 # Тестирование TUI `we` (tmux + pi parity)
 
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
-`REQ-TUI-001..026`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
+`REQ-TUI-001..027`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..UI-033`; новые чеки добавляются по мере реализации без
+(`UI-001..UI-034`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -145,6 +145,10 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 - Горячие клавиши в меню Approval/`/perm` и inline-вопросе Trust
   подсвечиваются цветами темы (`accent`/`success`/`error`), plain без ANSI
   (`UI-033`, `TestTrustMenuAndPromptHotkeysHighlightedByTheme`).
+- **Скорость вывода (`REQ-TUI-027`, `UI-034`):** во время стриминга после
+  `Working` показывается `<rate>tok/s` (одно десятичное) до `RXtok:` в
+  полном и компактном футере; окно `tps-window-seconds` (1..60, умолч. 5)
+  задаётся в конфиге/`/config tps-window`/пункте 34 настроек.
 - **Скролл/поиск (`REQ-TUI-014`):** follow-end и `↓ Jump to latest
   message`, режимы скроллбара `auto`/`always`/`hidden` (`UI-016`), оверлей
   `Ctrl+Shift+F` с next/prev, переходы по prompt-границам.
@@ -169,7 +173,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 - **Resize:** 80x24 → 100x30 → 80x24; линейки/футер/курсор/скроллбар
   пересчитываются, старых артефактов нет.
 
-Проверяй реализованные части; для каждой новой части `REQ-TUI-011..026`
+Проверяй реализованные части; для каждой новой части `REQ-TUI-011..027`
 чек `UI-NNN` заводится в том же изменении, что и реализация.
 
 ## Запрещено

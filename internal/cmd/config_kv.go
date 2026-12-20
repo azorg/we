@@ -67,6 +67,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = cfg.FullscreenScrollbar
 	case "scroll-lines", "scrolllines":
 		value = strconv.Itoa(cfg.ScrollLines)
+	case "tps-window-seconds", "tpswindowseconds":
+		value = strconv.Itoa(cfg.TpsWindowSeconds)
 	case "double-escape-action", "doubleescapeaction":
 		value = cfg.DoubleEscapeAction
 	case "hide-thinking-block", "hidethinkingblock":
@@ -251,6 +253,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("scroll-lines must be an integer %d..%d", config.MinScrollLines, config.MaxScrollLines)
 			}
 			c.ScrollLines = n
+		case "tps-window-seconds", "tpswindowseconds":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < config.MinTpsWindowSeconds || n > config.MaxTpsWindowSeconds {
+				return fmt.Errorf("tps-window-seconds must be an integer %d..%d", config.MinTpsWindowSeconds, config.MaxTpsWindowSeconds)
+			}
+			c.TpsWindowSeconds = n
 		case "double-escape-action", "doubleescapeaction":
 			m := strings.ToLower(strings.TrimSpace(value))
 			if m != "tree" && m != "fork" && m != "none" {
@@ -497,6 +505,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.FullscreenScrollbar = config.DefaultFullscreenScrollbar
 		case "scroll-lines", "scrolllines":
 			c.ScrollLines = config.DefaultScrollLines
+		case "tps-window-seconds", "tpswindowseconds":
+			c.TpsWindowSeconds = config.DefaultTpsWindowSeconds
 		case "double-escape-action", "doubleescapeaction":
 			c.DoubleEscapeAction = config.DefaultDoubleEscapeAction
 		case "hide-thinking-block", "hidethinkingblock":
