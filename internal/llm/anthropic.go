@@ -13,7 +13,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/azorg/we/version"
 )
@@ -152,10 +151,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 	}
 	httpReq.Header.Set("User-Agent", ua)
 
-	client := c.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 90 * time.Second}
-	}
+	client := defaultHTTPClient(c.HTTPClient)
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("llm: request failed: %w", err)
@@ -250,10 +246,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		ua = "we/" + version.BuildInfo()
 	}
 	httpReq.Header.Set("User-Agent", ua)
-	client := c.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 90 * time.Second}
-	}
+	client := defaultHTTPClient(c.HTTPClient)
 	resp, err := client.Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("llm: request failed: %w", err)

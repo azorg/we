@@ -220,7 +220,7 @@ func ThinkingBudget(level string) int
 ```
 
 <a name="AnthropicClient"></a>
-## type [AnthropicClient](<anthropic.go#L47-L69>)
+## type [AnthropicClient](<anthropic.go#L46-L68>)
 
 AnthropicClient calls an Anthropic Messages-compatible endpoint.
 
@@ -251,7 +251,7 @@ type AnthropicClient struct {
 ```
 
 <a name="NewOpenCodeGo"></a>
-### func [NewOpenCodeGo](<anthropic.go#L72-L83>)
+### func [NewOpenCodeGo](<anthropic.go#L71-L82>)
 
 NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
 
@@ -260,7 +260,7 @@ func NewOpenCodeGo(apiKey, model string) *AnthropicClient
 ```
 
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L102-L177>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L101-L173>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -269,7 +269,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L200-L414>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L196-L407>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -280,7 +280,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 ```
 
 <a name="AnthropicClient.Send"></a>
-### func (*AnthropicClient) [Send](<anthropic.go#L86-L99>)
+### func (*AnthropicClient) [Send](<anthropic.go#L85-L98>)
 
 Send sends one user prompt to the provider.
 
@@ -407,7 +407,7 @@ func (c *GoogleClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="HTTPError"></a>
-## type [HTTPError](<anthropic.go#L30-L36>)
+## type [HTTPError](<anthropic.go#L29-L35>)
 
 HTTPError describes a non-2xx provider response without exposing secrets.
 
@@ -422,7 +422,7 @@ type HTTPError struct {
 ```
 
 <a name="HTTPError.Error"></a>
-### func (*HTTPError) [Error](<anthropic.go#L39-L44>)
+### func (*HTTPError) [Error](<anthropic.go#L38-L43>)
 
 Error implements error.
 
@@ -458,7 +458,7 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L133-L139>)
+### func [NewClient](<client.go#L154-L160>)
 
 NewClient constructs the provider client and wraps it with the bounded
 transient-retry policy (429/502/503/504 and network errors before output).

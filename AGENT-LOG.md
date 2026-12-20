@@ -1423,3 +1423,13 @@
   `--api-key-stdin`); тесты `internal/cliui/cliui_test.go`,
   PTY-смоук `scripts/cli-pty-test.py` (`make cli-pty-check` в `make check`);
   guide RU/EN, TRACE/план 0054.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-LLM-010`: HTTP-клиент LLM по умолчанию (`defaultHTTPClient`,
+  Anthropic тоже переведён на него) — timeout 90s, proxy/NO_PROXY через
+  `DefaultTransport`, лимит 10 редиректов и запрет cross-host редиректов
+  (`safeRedirectPolicy`, чтобы `x-api-key`/`Authorization` не утекали
+  чужому домену); тесты `TestDefaultHTTPClientTimeoutAndSameHostRedirect`,
+  `TestDefaultHTTPClientRefusesCrossHostRedirect`,
+  `TestDefaultHTTPClientRedirectLimit`; TRACE `REQ-LLM-010` → PASS.

@@ -70,7 +70,7 @@ REQ-EXT-010	PARTIAL	`we ext new	-
 REQ-EXT-020	PARTIAL	`.we-pack`, `MANIFEST.sha256`, traversal/secret-защиты, `install --yes`, `enable/disable/uninstall`, export/import алиасы; нет подписи/review token/каталога (`OPEN-13`)	-
 REQ-EXT-030	PARTIAL	Lua sandbox и Go/Python `RuntimeClient` (JSON-RPC stdio); нет запуска Go/Python-расширений в ядре с bwrap-профилем `D-36` и `we ext test --run`	-
 REQ-LLM-001	PARTIAL	4 адаптера, stream/tools/thinking payload, конфиг без лимита; нет image content blocks (`@files` только текст), часть capabilities/timeout/offline	-
-REQ-LLM-010	PARTIAL	retry 429/502/503/504 до дельты, timeout 90s? (проверить/настроить), ошибки без секретов; `--offline`/proxy/redirect hardening не завершены	-
+REQ-LLM-010	PASS	retry 429/502/503/504 до дельты (не более 2, backoff, context), timeout 90s, ошибки без секретов; HTTP-клиент по умолчанию учитывает proxy/NO_PROXY через DefaultTransport, ограничивает редиректы и запрещает cross-host редиректы (`safeRedirectPolicy`); `--offline` пропускает MCP HTTP/doctor probes; тесты `TestRetry*`, `TestDefaultHTTPClient*`, `Test_Main_OfflineAndVerboseFlags`	-
 REQ-LLM-011	PASS	`we auth login/set/logout/status/check [--json]/print-api-key/print-bearer-token`, env/auth-ref, без логов; OAuth провайдеров — `OPEN-04`	-
 REQ-LLM-012	PASS	cost/energy accounting, `usage` JSONL/RPC, футер `cost:...`/`unknown`, тесты	-
 REQ-MCP-001	PARTIAL	stdio + Streamable HTTP JSON/SSE, headers/session, config add/remove/list/enable/disable/expose/probe, direct tools, doctor probe; нет OAuth login/logout (заглушки), `codemode`/`deferred`/`tool_search`, rug-pull проверки hash	-

@@ -114,7 +114,28 @@ func defaultHTTPClient(c *http.Client) *http.Client {
 	if c != nil {
 		return c
 	}
-	return &http.Client{Timeout: 90 * time.Second}
+	// DefaultTransport (used when Transport is nil) honours HTTP(S)_PROXY,
+	// NO_PROXY and system TLS settings. Redirects are bounded and cross-host
+	// redirects are refused so credentials/custom headers never leak to a
+	// foreign domain (REQ-SEC-024).
+	return &http.Client{
+		Timeout:       90 * time.Second,
+		CheckRedirect: safeRedirectPolicy,
+	}
+}
+
+func safeRedirectPolicy(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("llm: too many redirects")
+	}
+	if len(via) == 0 {
+		return nil
+	}
+	orig := via[0].URL
+	if !strings.EqualFold(orig.Scheme, req.URL.Scheme) || !strings.EqualFold(orig.Host, req.URL.Host) {
+		return fmt.Errorf("llm: cross-host redirect refused (%s -> %s)", orig.Host, req.URL.Host)
+	}
+	return nil
 }
 
 func applyHeaders(req *http.Request, headers map[string]string) {
