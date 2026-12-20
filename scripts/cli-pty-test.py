@@ -87,7 +87,9 @@ def main():
             return 1
         if not wizard_pty_check(args.bin, tmp):
             return 1
-        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; CLI /wizard TTY)")
+        if not setup_wrap_tmux_check(args.bin, tmp):
+            return 1
+        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; CLI /wizard TTY; setup prompt wrap)")
         return 0
     finally:
         try:
@@ -254,6 +256,70 @@ def wizard_pty_check(bin_path, tmp):
                 os.close(slave)
             except OSError:
                 pass
+
+
+def setup_wrap_tmux_check(bin_path, tmp):
+    """Verify long setup prompts occupy one visible block while typing in tmux."""
+    if shutil.which("tmux") is None:
+        print("cli-pty-check: SKIP setup prompt wrap (tmux not installed)")
+        return True
+    tmux_dir = tempfile.mkdtemp(prefix="we-cli-tmux-", dir=tmp)
+    sock = os.path.join(tmux_dir, "sock")
+    agent = os.path.join(tmux_dir, "agent")
+    os.makedirs(agent, exist_ok=True)
+    conf = os.path.join(tmux_dir, "tmux.conf")
+    with open(conf, "w") as f:
+        f.write('set -g status off\nset -g default-terminal "xterm-256color"\nset -g escape-time 0\n')
+    env = os.environ.copy()
+    env.update({"TMUX_TMPDIR": tmux_dir, "TERM": "xterm-256color", "WE_AGENT_DIR": agent})
+
+    def tmux(*args):
+        return subprocess.run(
+            ["tmux", "-S", sock, "-f", conf, *args],
+            capture_output=True, text=True, env=env, timeout=10,
+        )
+
+    def wait_text(needle, timeout=6.0):
+        deadline = time.time() + timeout
+        last = ""
+        while time.time() < deadline:
+            out = tmux("capture-pane", "-p", "-t", "wrap").stdout
+            last = out
+            if needle in out:
+                return out
+            time.sleep(0.08)
+        print(f"cli-pty-check: FAIL: setup prompt wrap: missing {needle!r}: {last[-1200:]!r}")
+        return ""
+
+    try:
+        r = tmux("new-session", "-d", "-s", "wrap", "-x", "80", "-y", "24",
+                 "-c", tmp, f"{os.path.abspath(bin_path)} config setup --interactive")
+        if r.returncode != 0:
+            print("cli-pty-check: FAIL: setup prompt wrap tmux start: " + r.stderr.strip())
+            return False
+        if not wait_text("Config area"):
+            return False
+        for ch in "theme":
+            tmux("send-keys", "-t", "wrap", "-l", ch)
+            time.sleep(0.05)
+        tmux("send-keys", "-t", "wrap", "Enter")
+        if not wait_text("Theme ("):
+            return False
+        for ch in "green-unix":
+            tmux("send-keys", "-t", "wrap", "-l", ch)
+            time.sleep(0.05)
+        time.sleep(0.15)
+        lines = tmux("capture-pane", "-p", "-t", "wrap").stdout.splitlines()
+        theme_rows = [l for l in lines if "Theme (" in l]
+        if len(theme_rows) != 1:
+            print(f"cli-pty-check: FAIL: setup prompt flood ({len(theme_rows)} Theme rows): {lines[-6:]!r}")
+            return False
+        if not any("green-unix" in l for l in lines):
+            print(f"cli-pty-check: FAIL: setup typed value missing: {lines[-6:]!r}")
+            return False
+        return True
+    finally:
+        tmux("kill-server")
 
 
 if __name__ == "__main__":

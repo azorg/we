@@ -6,6 +6,7 @@ import (
 	"bufio"
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -120,6 +121,53 @@ func TestReadInteractiveLineFallbackOnNonTTY(t *testing.T) {
 	line, err = ReadInteractiveLine(f, r, &out, "", nil, nil)
 	if err != nil || line != "world" {
 		t.Fatalf("second = %q err=%v", line, err)
+	}
+}
+
+func TestLineEditorWrappedPromptRedrawClearsPreviousRows(t *testing.T) {
+	var out bytes.Buffer
+	ed := &lineEditor{
+		prompt: "Theme (catppuccin|cyberpunk|dark|dracula|gost|green-unix|gruvbox|light|nord|one-dark|one-half|pi|tokyo-night|youth) [dark]:",
+		cols:   80,
+		out:    &out,
+	}
+	if err := ed.redraw(); err != nil {
+		t.Fatal(err)
+	}
+	if ed.endRow == 0 {
+		t.Fatalf("expected wrapped prompt to occupy more than one row, endRow=%d", ed.endRow)
+	}
+	out.Reset()
+	ed.buf = []rune("theme")
+	ed.cursor = len(ed.buf)
+	if err := ed.redraw(); err != nil {
+		t.Fatal(err)
+	}
+	got := out.String()
+	if !strings.Contains(got, fmt.Sprintf("\r\x1b[%dA\x1b[J", ed.endRow)) {
+		t.Fatalf("wrapped redraw did not clear from the first prompt row: %q (endRow=%d)", got, ed.endRow)
+	}
+	if strings.Contains(got, "\r\x1b[K") {
+		t.Fatalf("wrapped redraw still uses single-line clear: %q", got)
+	}
+	// Cursor movement within a wrapped buffer positions it on the earlier row.
+	out.Reset()
+	ed2 := &lineEditor{prompt: ">", cols: 10, out: &out}
+	ed2.buf = []rune("abcdefghijkl")
+	ed2.cursor = 2
+	if err := ed2.redraw(); err != nil {
+		t.Fatal(err)
+	}
+	got = out.String()
+	if !strings.Contains(got, "\r\x1b[1A\x1b[3C") {
+		t.Fatalf("cursor on first wrapped row not repositioned: %q", got)
+	}
+	out.Reset()
+	if err := ed2.finishLine(); err != nil {
+		t.Fatal(err)
+	}
+	if got := out.String(); !strings.Contains(got, "\r\x1b[1B\r\n") {
+		t.Fatalf("finishLine did not return to the last prompt row: %q", got)
 	}
 }
 
