@@ -298,6 +298,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return engine.Mask(resp.Text()), nil
 	}
+	queueCtrl := &tuiAgentQueue{}
 	executor := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
@@ -343,7 +344,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			}
 		}
 		extDispatch(ctx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
-		res, runErr := core.Run(ctx, core.Options{
+		agent, agentErr := core.NewAgent(core.Options{
 			WorkDir:                    workDir,
 			Model:                      resolved.Model,
 			MaxTokens:                  maxTokens,
@@ -376,7 +377,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			ContextWindow:              resolved.ContextWindow,
 			CompactionReserveTokens:    curCfg.Compaction.ReserveTokens,
 			CompactionKeepRecentTokens: curCfg.Compaction.KeepRecentTokens,
-		}, prompt)
+		})
+		if agentErr != nil {
+			extDispatch(ctx, "agent_end", map[string]any{"model": resolved.Ref, "error": true})
+			return core.Result{}, agentErr
+		}
+		queueCtrl.attach(agent)
+		defer queueCtrl.detach(agent)
+		res, runErr := agent.Run(ctx, prompt, attachments)
 		extDispatch(ctx, "agent_end", map[string]any{"model": resolved.Ref, "error": runErr != nil})
 		return res, runErr
 	}
@@ -411,6 +419,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Thinking:    llm.NormalizeThinking(thinkingFlag),
 		Mode:        mode,
 		Executor:    executor,
+		Queue:       queueCtrl,
 		Previewer:   previewer,
 		Summarizer:  summarizer,
 		ExtensionCommands: func() []tui.ExtensionCommand {

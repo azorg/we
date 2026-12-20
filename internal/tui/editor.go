@@ -993,7 +993,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			if s.execCancel != nil {
 				s.execCancel()
 			}
-			if len(s.queued) > 0 || len(s.followUps) > 0 {
+			if s.hasQueued() {
 				s.sayService(s.dequeueToEditor())
 			}
 			s.sayService("aborting...")

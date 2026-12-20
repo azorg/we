@@ -218,4 +218,26 @@ func messagesText(msgs []llm.Message) []string {
 	return out
 }
 
+func TestAgentDequeueQueues(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}}}
+	agent, err := NewAgent(Options{WorkDir: dir, Model: "m1", Client: fc, Mode: PermissionChat})
+	if err != nil {
+		t.Fatalf("NewAgent: %v", err)
+	}
+	if err := agent.Steer("steer one", nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := agent.FollowUp("follow one", nil); err != nil {
+		t.Fatal(err)
+	}
+	steering, followUps := agent.DequeueQueues()
+	if len(steering) != 1 || steering[0] != "steer one" || len(followUps) != 1 || followUps[0] != "follow one" {
+		t.Fatalf("DequeueQueues = %v / %v", steering, followUps)
+	}
+	if s, f := agent.QueuedPrompts(); len(s) != 0 || len(f) != 0 {
+		t.Errorf("queues not empty after dequeue: %v / %v", s, f)
+	}
+}
+
 // EOF: "agent_test.go"

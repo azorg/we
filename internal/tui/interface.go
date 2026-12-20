@@ -25,6 +25,15 @@ type Streams struct {
 // model and approver. It is provided by cmd/we so the TUI reuses the core.
 type Executor func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, onEvent func(core.Event)) (core.Result, error)
 
+// QueueController exposes the core Agent steering/follow-up queues to the
+// TUI without keeping a duplicate queue in the UI layer.
+type QueueController interface {
+	Steer(prompt string, attachments []llm.ContentBlock) error
+	FollowUp(prompt string, attachments []llm.ContentBlock) error
+	QueuedPrompts() (steering, followUps []string)
+	DequeueQueues() (steering, followUps []string)
+}
+
 // Previewer builds a masked provider request preview without sending it.
 type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
 
@@ -50,6 +59,7 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
+	Queue       QueueController
 	Previewer   Previewer
 	Summarizer  Summarizer
 	// ExtensionCommands are dynamic slash commands advertised by extensions.

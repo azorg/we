@@ -285,7 +285,7 @@ func (a *Agent) userMessage(prompt string, attachments []llm.ContentBlock) llm.M
 	return llm.Message{Role: "user", Content: userContent}
 }
 
-func (a *Agent) drainQueuesIntoMessages(includeFollowUps bool) {
+func (a *Agent) drainQueuesIntoMessages(includeFollowUps bool, emit func(Event)) {
 	a.mu.Lock()
 	steering := a.steering
 	a.steering = nil
@@ -296,9 +296,15 @@ func (a *Agent) drainQueuesIntoMessages(includeFollowUps bool) {
 	}
 	a.mu.Unlock()
 	for _, q := range steering {
+		if emit != nil {
+			emit(Event{Type: EventUserMessage, Delta: q.prompt})
+		}
 		a.messages = append(a.messages, a.userMessage(q.prompt, q.attachments))
 	}
 	for _, q := range followUps {
+		if emit != nil {
+			emit(Event{Type: EventUserMessage, Delta: q.prompt})
+		}
 		a.messages = append(a.messages, a.userMessage(q.prompt, q.attachments))
 	}
 }
@@ -336,7 +342,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		// Deliver steering messages queued while the previous request/tool batch
 		// was running before preparing the next model request.
-		a.drainQueuesIntoMessages(false)
+		a.drainQueuesIntoMessages(false, emit)
 		if err := a.compactIfNeeded(ctx); err != nil {
 			return a.result("", usage), err
 		}
@@ -438,10 +444,12 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			a.messages = append(a.messages, maskMessage(a.re, llm.Message{
 				Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
 			}))
+			emit(Event{Type: EventTurnEnd, Delta: text})
 			return a.result(text, usage), nil
 		}
 		maskedAssistant := maskMessage(a.re, llm.Message{Role: "assistant", Content: resp.Content})
 		a.messages = append(a.messages, maskedAssistant)
+		emit(Event{Type: EventTurnEnd, Delta: a.re.Unmask(resp.Text())})
 		var toolUses []llm.ContentBlock
 		for _, block := range resp.Content {
 			if block.Type == "tool_use" {
@@ -470,7 +478,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				continue
 			}
 			if a.hasFollowUps() {
-				a.drainQueuesIntoMessages(true)
+				a.drainQueuesIntoMessages(true, emit)
 				continue
 			}
 			return a.result(text, usage), nil

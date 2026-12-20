@@ -121,8 +121,7 @@ type session struct {
 	execCancel            context.CancelFunc
 	pendingApproval       *approvalCall
 	trustMenu             *trustMenu
-	queued                []string
-	followUps             []string
+	queue                 QueueController
 	picker                string
 	pickerItems           []string
 	pickerTree            []int
@@ -148,6 +147,7 @@ type session struct {
 	energyStep            int
 	execEvents            chan core.Event
 	streamText            string
+	streamCommitted       bool
 	chatGroup             string
 	intermediateOpen      bool
 	streamThinking        string
@@ -231,6 +231,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 	}
 	s := &session{
 		opts:        opts,
+		queue:       opts.Queue,
 		out:         opts.Streams.Stdout,
 		mode:        opts.Mode,
 		modelRef:    opts.ModelRef,
@@ -1519,6 +1520,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.execEvents = events
 	s.streamText = ""
 	s.streamThinking = ""
+	s.streamCommitted = false
 	onEvent := func(ev core.Event) {
 		select {
 		case events <- ev:
@@ -1545,6 +1547,24 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	case core.EventThinkingDelta:
 		s.ensureIntermediateGroup()
 		s.streamThinking += ev.Delta
+	case core.EventTurnEnd:
+		text := s.streamText
+		if strings.TrimSpace(text) == "" {
+			text = ev.Delta
+		}
+		s.streamText = ""
+		s.streamThinking = ""
+		if strings.TrimSpace(text) != "" {
+			s.lastResp = text
+			s.beginAssistantGroup()
+			s.sayMarkdown(text)
+			s.ensureBlankLine()
+			s.streamCommitted = true
+		}
+	case core.EventUserMessage:
+		if strings.TrimSpace(ev.Delta) != "" {
+			s.beginUserGroup(ev.Delta)
+		}
 	case core.EventToolStart:
 		s.ensureIntermediateGroup()
 		s.toolEntries = append(s.toolEntries, toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()})
@@ -1560,7 +1580,7 @@ func (s *session) handleStreamEvent(ev core.Event) {
 			}
 		}
 	}
-	if ev.Delta != "" {
+	if ev.Delta != "" && (ev.Type == core.EventTextDelta || ev.Type == core.EventThinkingDelta) {
 		s.iterRXBytes += len([]byte(ev.Delta))
 		s.iterRXToks = s.approxTokens(len([]byte(s.streamText + s.streamThinking)))
 	}
@@ -1606,17 +1626,6 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		s.applyExecResult(ctx, out.res)
 	}
 	s.scroll = 0
-	if len(s.queued) > 0 {
-		next := s.queued[0]
-		s.queued = s.queued[1:]
-		s.say("steering: " + next)
-		s.startExec(ctx, next)
-	} else if len(s.followUps) > 0 {
-		next := s.followUps[0]
-		s.followUps = s.followUps[1:]
-		s.say("follow-up: " + next)
-		s.startExec(ctx, next)
-	}
 }
 
 func (s *session) queueInput(line string, followUp bool) {
@@ -1624,13 +1633,36 @@ func (s *session) queueInput(line string, followUp bool) {
 	if line == "" {
 		return
 	}
+	if s.queue == nil {
+		s.sayService("error: queue unavailable")
+		return
+	}
+	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
+	if err != nil {
+		s.sayService("error: " + err.Error())
+		return
+	}
 	if followUp {
-		s.followUps = append(s.followUps, line)
+		if err := s.queue.FollowUp(expanded, attachments); err != nil {
+			s.sayService("error: " + err.Error())
+			return
+		}
 		s.say("queued follow-up: " + line)
 		return
 	}
-	s.queued = append(s.queued, line)
+	if err := s.queue.Steer(expanded, attachments); err != nil {
+		s.sayService("error: " + err.Error())
+		return
+	}
 	s.say("queued steering: " + line)
+}
+
+func (s *session) hasQueued() bool {
+	if s.queue == nil {
+		return false
+	}
+	steering, followUps := s.queue.QueuedPrompts()
+	return len(steering) > 0 || len(followUps) > 0
 }
 
 func (s *session) dequeueToEditor() string {
@@ -1639,19 +1671,20 @@ func (s *session) dequeueToEditor() string {
 	if len(s.editBuffer) > 0 {
 		parts = append(parts, string(s.editBuffer))
 	}
-	for _, q := range s.queued {
-		parts = append(parts, q)
-		n++
-	}
-	for _, q := range s.followUps {
-		parts = append(parts, q)
-		n++
+	if s.queue != nil {
+		steering, followUps := s.queue.DequeueQueues()
+		for _, q := range steering {
+			parts = append(parts, q)
+			n++
+		}
+		for _, q := range followUps {
+			parts = append(parts, q)
+			n++
+		}
 	}
 	if n == 0 {
 		return "queue: empty"
 	}
-	s.queued = nil
-	s.followUps = nil
 	text := strings.Join(parts, "\n")
 	s.editBuffer = []rune(text)
 	s.cursor = len(s.editBuffer)
@@ -1660,11 +1693,14 @@ func (s *session) dequeueToEditor() string {
 
 func (s *session) pendingZoneLines() []string {
 	var lines []string
-	if len(s.queued) > 0 {
-		lines = append(lines, fmt.Sprintf("Steering: %s", s.queued[0]))
-	}
-	if len(s.followUps) > 0 {
-		lines = append(lines, fmt.Sprintf("Follow-up: %s", s.followUps[0]))
+	if s.queue != nil {
+		steering, followUps := s.queue.QueuedPrompts()
+		if len(steering) > 0 {
+			lines = append(lines, fmt.Sprintf("Steering: %s", steering[0]))
+		}
+		if len(followUps) > 0 {
+			lines = append(lines, fmt.Sprintf("Follow-up: %s", followUps[0]))
+		}
 	}
 	if len(lines) > 0 {
 		lines = append(lines, "Alt+Up return queue · Esc abort")
@@ -1758,9 +1794,11 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.accountUsage(res.Usage)
 	if res.Text != "" {
 		s.lastResp = res.Text
-		s.beginAssistantGroup()
-		s.sayMarkdown(res.Text)
-		s.ensureBlankLine()
+		if !s.streamCommitted {
+			s.beginAssistantGroup()
+			s.sayMarkdown(res.Text)
+			s.ensureBlankLine()
+		}
 	}
 	s.scroll = 0
 	s.saveCurrentSession(ctx)

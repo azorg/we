@@ -455,15 +455,16 @@ func TestLineModeMarkdownRender(t *testing.T) {
 }
 
 func TestQueueAndSearch(t *testing.T) {
-	s := &session{busy: true, mode: core.PermissionChat}
+	q := &fakeQueueController{}
+	s := &session{busy: true, mode: core.PermissionChat, queue: q, opts: Options{WorkDir: t.TempDir()}}
 	s.queueInput("steer me", false)
 	s.queueInput("follow me", true)
-	if len(s.queued) != 1 || len(s.followUps) != 1 {
-		t.Fatalf("queues = %v / %v", s.queued, s.followUps)
+	if len(q.steering) != 1 || len(q.followUps) != 1 {
+		t.Fatalf("queues = %v / %v", q.steering, q.followUps)
 	}
 	out := s.dequeueToEditor()
-	if !strings.Contains(out, "2 queued") || len(s.queued) != 0 || len(s.followUps) != 0 {
-		t.Errorf("dequeue = %q queues=%v/%v", out, s.queued, s.followUps)
+	if !strings.Contains(out, "2 queued") || len(q.steering) != 0 || len(q.followUps) != 0 {
+		t.Errorf("dequeue = %q queues=%v/%v", out, q.steering, q.followUps)
 	}
 	if !strings.Contains(string(s.editBuffer), "steer me") || !strings.Contains(string(s.editBuffer), "follow me") {
 		t.Errorf("editor after dequeue = %q", string(s.editBuffer))
