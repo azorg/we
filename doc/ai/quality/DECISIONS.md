@@ -872,6 +872,18 @@ ADR-0011, `REQ-LLM-013`, `REQ-TUI-024`, `REQ-LLM-001`, `SPEC-D` §6,
 `SPEC-T`, `TRACE`, тесты `image_test.go`/`attachments_test.go`,
 руководства RU/EN.
 
+`D-64` ПРИНЯТО 2026-12-20 (реализация `REQ-CFG-012` по требованию
+Автора). `default-model` поддерживает явную ссылку и селекторы `last`
+(последняя выбранная модель, при отсутствии/недоступности — модель по
+умолчанию), `default` (явная ссылка `provider`/`model` или встроенная
+модель) и `auto` (первая настроенная модель в детерминированном порядке);
+последняя выбранная модель хранится в `models.yaml: last-model` и
+обновляется при выборе в CLI/TUI (`RecordLastModel`); `/settings` и мастер
+отображают/редактируют селектор, неизвестные значения отклоняются.
+Последствия: ADR-0012, `SPEC-B` §2.1, `REQ-CFG-012`/`AC-CFG-03`,
+`internal/config`/`cmd`/`tui`, тесты `default_model_test.go`, руководство
+RU/EN, man.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

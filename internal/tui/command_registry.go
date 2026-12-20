@@ -171,8 +171,7 @@ func builtinCommandSpecs() []commandSpec {
 				if len(args) == 0 || args[0] == "list" {
 					return s.openModelPicker()
 				}
-				s.modelRef = args[0]
-				return "model: " + s.modelRef
+				return s.selectModel(args[0])
 			},
 		},
 		{

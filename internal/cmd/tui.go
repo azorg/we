@@ -102,12 +102,18 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 1
 	}
+	explicitModel := strings.TrimSpace(modelRef) != ""
 	if modelRef == "" {
 		modelRef = cfg.DefaultModel
 	}
-	if _, err := cfg.Resolve(modelRef); err != nil {
+	resolvedModel, err := cfg.Resolve(modelRef)
+	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
+	}
+	modelRef = resolvedModel.Ref
+	if explicitModel {
+		_ = config.RecordLastModel(config.DefaultDir(), modelRef)
 	}
 	if thinkingFlag != "" && llm.NormalizeThinking(thinkingFlag) == "" {
 		fmt.Fprintf(streams.Stderr, "we tui: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)

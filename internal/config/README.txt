@@ -7,6 +7,21 @@ supported through yconf; the effective configuration follows the order flags >
 env > config file > defaults. API keys are stored separately in ~/.we/auth.yaml
 (or auth.json, 0600), never in config files or logs.
 
+CONSTANTS
+
+const (
+	// DefaultModelLast selects the last user-selected model, falling back to
+	// the default model when it is absent or unavailable.
+	DefaultModelLast = "last"
+	// DefaultModelDefault selects the explicit default model or the built-in one.
+	DefaultModelDefault = "default"
+	// DefaultModelAuto selects the first available configured model in
+	// deterministic provider/model order.
+	DefaultModelAuto = "auto"
+)
+    Special default-model selectors (REQ-CFG-012).
+
+
 FUNCTIONS
 
 func AuthPath(dir string) string
@@ -31,6 +46,9 @@ func Find(dir string) string
 func HasAPIKey(dir, provider string) (bool, error)
     HasAPIKey reports whether credentials are stored for provider.
 
+func IsDefaultModelSpecial(ref string) bool
+    IsDefaultModelSpecial reports whether ref is last, default or auto.
+
 func LoadAPIKey(dir, provider string) (string, error)
     LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
 
@@ -54,12 +72,19 @@ func ModelsPath(dir string) string
 func ModelsPathFor(configPath string) string
     ModelsPathFor returns the models file sibling to configPath.
 
+func NormalizeDefaultModelSpecial(ref string) (string, bool)
+    NormalizeDefaultModelSpecial returns the canonical special selector value.
+
 func ParseModelPatterns(raw string) []string
     ParseModelPatterns splits a comma-separated --models pattern list and trims
     empty entries.
 
 func ParseModelRef(ref string) (provider, model, thinking string, err error)
     ParseModelRef parses provider/model[:thinking].
+
+func RecordLastModel(dir, ref string) error
+    RecordLastModel persists ref as the last user-selected model in the models
+    file under dir. default-model: last resolves it on later launches.
 
 func Render(cfg Config, format string, noComments bool) ([]byte, error)
     Render returns cfg as YAML (commented) or JSON bytes.
@@ -97,8 +122,12 @@ type Config struct {
 	// BaseURL overrides the legacy provider API base URL when non-empty.
 	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
 
-	// DefaultModel selects the default model as provider/model[:thinking].
+	// DefaultModel selects the default model as provider/model[:thinking] or
+	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// LastModel records the last user-selected model reference for default-model: last.
+	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
 
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
@@ -171,6 +200,10 @@ func (c *Config) AddModel(provider, id string, m Model) error
 func (c *Config) AddProvider(name string, p Provider) error
     AddProvider adds a new provider to the configuration.
 
+func (c Config) DefaultModelRef() (string, error)
+    DefaultModelRef resolves default-model (including last/default/auto) into a
+    concrete provider/model[:thinking] reference.
+
 func (c Config) ListModels() []ModelEntry
     ListModels returns sorted configured models (including the implicit legacy
     provider).
@@ -196,7 +229,9 @@ func (c Config) Resolve(ref string) (Resolved, error)
     provider/model/API selection.
 
 func (c *Config) SetDefaultModel(ref string) error
-    SetDefaultModel sets default-model (and legacy provider/model fields).
+    SetDefaultModel sets default-model (provider/model[:thinking], last,
+    default or auto) and keeps legacy provider/model fields as the explicit
+    default reference.
 
 func (c *Config) UpdateModel(provider, id string, m Model) error
     UpdateModel replaces an existing model entry.
@@ -323,8 +358,11 @@ type ModelsFile struct {
 	Model string `yaml:"model,omitempty" json:"model,omitempty"`
 	// BaseURL is the legacy provider API base URL override.
 	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
-	// DefaultModel selects the default model as provider/model[:thinking].
+	// DefaultModel selects the default model as provider/model[:thinking] or
+	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+	// LastModel records the last user-selected model reference for default-model: last.
+	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 }
@@ -490,7 +528,10 @@ type WizardOptions struct {
 	Thinking      bool
 	Tools         bool
 	SetDefault    bool
-	APIKey        string
+	// DefaultModel optionally overrides default-model (provider/model[:thinking],
+	// last, default or auto) when SetDefault is true.
+	DefaultModel string
+	APIKey       string
 }
     WizardOptions describes a CLI/TUI wizard update for one provider/model.
 

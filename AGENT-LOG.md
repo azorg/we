@@ -1481,3 +1481,21 @@
   (WIP/ключевые слова) как есть (`D-08`).
 - Проверки: `go vet ./...`, `go test ./...`, `make build`, `make trace`,
   `make readme`, `make check` PASS (tmux 23/23, cli/tui PTY).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-CFG-012` (`AC-CFG-03`, `D-64`, ADR-0012): `default-model`
+  поддерживает явную ссылку, `last`, `default`, `auto`; `last-model` в
+  `models.yaml` (round-trip yconf, `RecordLastModel`), `Resolve`/`DefaultModelRef`
+  разворачивают селекторы (`last` с откатом на default/встроенную, `auto`
+  — первая модель в отсортированном порядке, неизвестные значения —
+  понятная ошибка); выбор модели в CLI (`--model`/`--provider`) и TUI
+  (`/model`, пикер, Ctrl+P, настройки, сессия/импорт) сохраняет
+  `last-model`; `/settings` п.2 и мастер (`Y|last|default|auto`,
+  `--default-model`) отображают/редактируют селектор; субагенты резолвят
+  через `Config.Resolve`.
+- Тесты: `internal/config/default_model_test.go`,
+  `internal/cmd/default_model_test.go`, `internal/tui/default_model_test.go`;
+  SPEC-B/TRACE (`REQ-CFG-012` → PASS), guide RU/EN, man, help.
+- Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make confdocs`,
+  `make build`, `make readme`, `make check` PASS (tmux 23/23).

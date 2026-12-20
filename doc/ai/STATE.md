@@ -453,3 +453,14 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Включены правки Автора: `REQ-CFG-012` (`default-model` last/default/auto
   — SPEC/TRACE, реализация планируется) и README (WIP/ключевые слова).
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: `default-model` селекторы
+
+- `REQ-CFG-012` (`D-64`, ADR-0012): `default-model` = явная ссылка |
+  `last` | `default` | `auto`; `last-model` хранится в `models.yaml`
+  (`RecordLastModel`), `Resolve("")`/`DefaultModelRef()` разворачивают
+  селекторы, выбор в CLI/TUI сохраняет последнюю модель; `/settings` и
+  мастер принимают специальные значения; субагенты используют `Resolve`.
+- Тесты `default_model_test.go` в config/cmd/tui; TRACE `REQ-CFG-012` PASS;
+  guide RU/EN, man, help.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).

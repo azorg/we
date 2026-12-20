@@ -11,6 +11,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/llm"
 )
 
@@ -107,8 +108,11 @@ type ModelsFile struct {
 	Model string `yaml:"model,omitempty" json:"model,omitempty"`
 	// BaseURL is the legacy provider API base URL override.
 	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
-	// DefaultModel selects the default model as provider/model[:thinking].
+	// DefaultModel selects the default model as provider/model[:thinking] or
+	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+	// LastModel records the last user-selected model reference for default-model: last.
+	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 }
@@ -176,6 +180,118 @@ type ModelEntry struct {
 	// PowerWatts/EnergyPriceKWh configure local energy-cost accounting.
 	PowerWatts     float64 `json:"power-watts,omitempty"`
 	EnergyPriceKWh float64 `json:"energy-price-kwh,omitempty"`
+}
+
+// Special default-model selectors (REQ-CFG-012).
+const (
+	// DefaultModelLast selects the last user-selected model, falling back to
+	// the default model when it is absent or unavailable.
+	DefaultModelLast = "last"
+	// DefaultModelDefault selects the explicit default model or the built-in one.
+	DefaultModelDefault = "default"
+	// DefaultModelAuto selects the first available configured model in
+	// deterministic provider/model order.
+	DefaultModelAuto = "auto"
+)
+
+// NormalizeDefaultModelSpecial returns the canonical special selector value.
+func NormalizeDefaultModelSpecial(ref string) (string, bool) {
+	switch v := strings.ToLower(strings.TrimSpace(ref)); v {
+	case DefaultModelLast, DefaultModelDefault, DefaultModelAuto:
+		return v, true
+	default:
+		return "", false
+	}
+}
+
+// IsDefaultModelSpecial reports whether ref is last, default or auto.
+func IsDefaultModelSpecial(ref string) bool {
+	_, ok := NormalizeDefaultModelSpecial(ref)
+	return ok
+}
+
+func (c Config) builtinDefaultRef() string {
+	return llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel
+}
+
+func (c Config) defaultFallbackRef() string {
+	if p := strings.TrimSpace(c.Provider); p != "" {
+		if m := strings.TrimSpace(c.Model); m != "" {
+			return p + "/" + m
+		}
+	}
+	return c.builtinDefaultRef()
+}
+
+// firstAvailableModelRef returns the first configured model in deterministic
+// provider/model order for default-model: auto.
+func (c Config) firstAvailableModelRef() (string, bool) {
+	if len(c.Providers) > 0 {
+		names := make([]string, 0, len(c.Providers))
+		for name := range c.Providers {
+			names = append(names, name)
+		}
+		sort.Strings(names)
+		for _, name := range names {
+			p := c.Providers[name]
+			ids := make([]string, 0, len(p.Models))
+			for id := range p.Models {
+				ids = append(ids, id)
+			}
+			sort.Strings(ids)
+			for _, id := range ids {
+				ref := name + "/" + id
+				if _, err := c.resolveConcreteRef(ref); err == nil {
+					return ref, true
+				}
+			}
+		}
+		return "", false
+	}
+	if p, m := strings.TrimSpace(c.Provider), strings.TrimSpace(c.Model); p != "" && m != "" {
+		return p + "/" + m, true
+	}
+	return c.builtinDefaultRef(), true
+}
+
+// DefaultModelRef resolves default-model (including last/default/auto) into a
+// concrete provider/model[:thinking] reference.
+func (c Config) DefaultModelRef() (string, error) {
+	r, err := c.Resolve("")
+	if err != nil {
+		return "", err
+	}
+	return r.Ref, nil
+}
+
+// RecordLastModel persists ref as the last user-selected model in the models
+// file under dir. default-model: last resolves it on later launches.
+func RecordLastModel(dir, ref string) error {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return nil
+	}
+	if strings.TrimSpace(dir) == "" {
+		dir = DefaultDir()
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return fmt.Errorf("config: mkdir: %w", err)
+	}
+	path := ModelsPath(dir)
+	var mf ModelsFile
+	if _, err := os.Stat(path); err == nil {
+		if err := yconf.Read(&mf, path); err != nil {
+			return fmt.Errorf("config: read models %s: %w", path, err)
+		}
+	}
+	if mf.LastModel == ref {
+		return nil
+	}
+	mf.LastModel = ref
+	if err := yconf.RewriteCommented(mf, path, false, Docs()); err != nil {
+		return fmt.Errorf("config: write models %s: %w", path, err)
+	}
+	return nil
 }
 
 // thinkingLevels lists the accepted thinking suffix values.
@@ -379,15 +495,44 @@ func (c Config) Resolve(ref string) (Resolved, error) {
 }
 
 func (c Config) resolveRef(ref string) (Resolved, error) {
-	if strings.TrimSpace(ref) == "" {
-		ref = c.DefaultModel
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		ref = strings.TrimSpace(c.DefaultModel)
 	}
-	if strings.TrimSpace(ref) == "" && c.Provider != "" && c.Model != "" {
+	if ref == "" && c.Provider != "" && c.Model != "" {
 		ref = c.Provider + "/" + c.Model
 	}
+	if special, ok := NormalizeDefaultModelSpecial(ref); ok {
+		switch special {
+		case DefaultModelDefault:
+			ref = c.defaultFallbackRef()
+		case DefaultModelAuto:
+			autoRef, ok := c.firstAvailableModelRef()
+			if !ok {
+				return Resolved{}, fmt.Errorf("config: default-model auto: no configured models")
+			}
+			ref = autoRef
+		case DefaultModelLast:
+			if last := strings.TrimSpace(c.LastModel); last != "" {
+				if r, err := c.resolveConcreteRef(last); err == nil {
+					return r, nil
+				}
+			}
+			fallback := c.defaultFallbackRef()
+			if _, err := c.resolveConcreteRef(fallback); err == nil {
+				ref = fallback
+			} else {
+				ref = c.builtinDefaultRef()
+			}
+		}
+	}
+	return c.resolveConcreteRef(ref)
+}
+
+func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 	providerName, modelID, thinking, err := ParseModelRef(ref)
 	if err != nil {
-		return Resolved{}, err
+		return Resolved{}, fmt.Errorf("config: invalid model reference %q (want provider/model[:thinking], last, default, or auto)", ref)
 	}
 	var (
 		prov    Provider

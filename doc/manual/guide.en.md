@@ -37,6 +37,9 @@ JSON file is read and keeps its format when updated.
 we config provider add local --api ollama --base-url http://localhost:11434
 we config model add local llama3.1 --name "Llama 3.1" --tools
 we config model default local/llama3.1
+we config model default last       # last selected model (persisted as last-model)
+we config model default default    # explicit default reference or built-in
+we config model default auto       # first configured model in deterministic order
 we models
 we models --json
 we --list-models local   # one-shot model search, same filters as we models
@@ -182,7 +185,7 @@ the model supports `image` in `input`) is attached to the message/context
 (missing path is an error). When the transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel, while
 Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..3, default 3;
-`we config set scroll-lines 2`), and is hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/settings` also toggles `skill commands` (`enable-skill-commands`) and the wheel step `scroll-lines` (1..3). Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
+`we config set scroll-lines 2`), and is hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/settings` also toggles `skill commands` (`enable-skill-commands`) and the wheel step `scroll-lines` (1..3). Item 2 edits `default-model` and accepts `provider/model[:thinking]`, `last`, `default` or `auto`; the wizard save prompt also accepts `last`/`default`/`auto`, and model selection in CLI/TUI updates `last-model`. Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
 local models — `power-watts` and `energy-price-kwh` (kWh cost by call
 duration). The footer `cost:` field is shown **only when a tariff is
@@ -274,7 +277,8 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 - `~/.we/config.yaml` (`config.json`) — settings: theme, permissions,
   redaction, limits, TUI/mouse, `session-dir`;
 - `~/.we/models.yaml` (`models.json`) — providers and models
-  (`default-model`, `providers`, cost/energy);
+  (`default-model`, `last-model`, `providers`, cost/energy); `default-model`
+  accepts `provider/model[:thinking]`, `last`, `default` or `auto`;
 - `~/.we/auth.yaml` (`auth.json`, 0600) — provider and MCP keys/tokens;
 - `~/.we/permissions.yaml` (`permissions.json`, 0600) — permission rules
   and grants (keyed by canonical workspace path);

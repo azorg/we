@@ -26,8 +26,12 @@ type Config struct {
 	// BaseURL overrides the legacy provider API base URL when non-empty.
 	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
 
-	// DefaultModel selects the default model as provider/model[:thinking].
+	// DefaultModel selects the default model as provider/model[:thinking] or
+	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// LastModel records the last user-selected model reference for default-model: last.
+	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
 
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
@@ -366,6 +370,9 @@ func applyModelsFile(cfg *Config, mf ModelsFile) {
 	if mf.DefaultModel != "" {
 		cfg.DefaultModel = mf.DefaultModel
 	}
+	if mf.LastModel != "" {
+		cfg.LastModel = mf.LastModel
+	}
 	if mf.Providers != nil {
 		cfg.Providers = mf.Providers
 	}
@@ -466,6 +473,7 @@ func Save(path string, cfg Config, noComments bool) error {
 		Model:        cfg.Model,
 		BaseURL:      cfg.BaseURL,
 		DefaultModel: cfg.DefaultModel,
+		LastModel:    cfg.LastModel,
 		Providers:    cfg.Providers,
 	}
 	if err := yconf.RewriteCommented(mf, modelsPath, false, docs); err != nil {
@@ -476,6 +484,7 @@ func Save(path string, cfg Config, noComments bool) error {
 	settings.Model = ""
 	settings.BaseURL = ""
 	settings.DefaultModel = ""
+	settings.LastModel = ""
 	settings.Providers = nil
 	if err := yconf.RewriteCommented(settings, path, false, docs); err != nil {
 		return fmt.Errorf("config: write %s: %w", path, err)
@@ -517,6 +526,7 @@ func Migrate(path string, backup, noComments bool) error {
 	settings.Model = ""
 	settings.BaseURL = ""
 	settings.DefaultModel = ""
+	settings.LastModel = ""
 	settings.Providers = nil
 	if err := yconf.MigrateCommented(settings, path, backup, docs); err != nil {
 		return fmt.Errorf("config: migrate %s: %w", path, err)
@@ -524,7 +534,7 @@ func Migrate(path string, backup, noComments bool) error {
 	modelsPath := ModelsPathFor(path)
 	mf := ModelsFile{
 		Provider: cfg.Provider, Model: cfg.Model, BaseURL: cfg.BaseURL,
-		DefaultModel: cfg.DefaultModel, Providers: cfg.Providers,
+		DefaultModel: cfg.DefaultModel, LastModel: cfg.LastModel, Providers: cfg.Providers,
 	}
 	if err := yconf.MigrateCommented(mf, modelsPath, backup, docs); err != nil {
 		return fmt.Errorf("config: migrate models %s: %w", modelsPath, err)

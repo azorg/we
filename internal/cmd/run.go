@@ -167,6 +167,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return 2
 	}
+	if strings.TrimSpace(model) != "" || strings.TrimSpace(provider) != "" {
+		_ = config.RecordLastModel(config.DefaultDir(), resolved.Ref)
+	}
 	if baseURL != "" {
 		resolved.BaseURL = baseURL
 	}
@@ -421,6 +424,10 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 	provider = strings.TrimSpace(provider)
 	model = strings.TrimSpace(model)
+	defaultProvider := strings.TrimSpace(cfg.Provider)
+	if p, _, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil {
+		defaultProvider = p
+	}
 	if model != "" && strings.Contains(model, "/") {
 		return model, nil
 	}
@@ -428,10 +435,6 @@ func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 		return provider + "/" + model, nil
 	}
 	if model != "" {
-		defaultProvider := strings.TrimSpace(cfg.Provider)
-		if p, _, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil {
-			defaultProvider = p
-		}
 		if defaultProvider == "" {
 			return "", errors.New("cannot determine provider for --model " + model)
 		}
@@ -441,12 +444,18 @@ func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 		if p, m, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil && p == provider {
 			return p + "/" + m, nil
 		}
+		if strings.TrimSpace(cfg.Provider) == provider && strings.TrimSpace(cfg.Model) != "" {
+			return cfg.Provider + "/" + cfg.Model, nil
+		}
 		if p, ok := cfg.Providers[provider]; ok && len(p.Models) == 1 {
 			for id := range p.Models {
 				return provider + "/" + id, nil
 			}
 		}
 		return "", fmt.Errorf("provider %q selected without --model", provider)
+	}
+	if ref, err := cfg.DefaultModelRef(); err == nil {
+		return ref, nil
 	}
 	if strings.TrimSpace(cfg.DefaultModel) != "" {
 		return cfg.DefaultModel, nil

@@ -848,6 +848,31 @@ func (s *session) filteredModels() []config.ModelEntry {
 	return rows
 }
 
+func (s *session) selectModel(ref string) string {
+	resolved, err := s.cfg.Resolve(ref)
+	if err != nil {
+		// Preserve legacy /model behavior: syntactically valid references are
+		// accepted even if not present in the current configuration.
+		if prov, mod, thinking, perr := config.ParseModelRef(ref); perr == nil {
+			norm := prov + "/" + mod
+			if thinking != "" {
+				norm += ":" + thinking
+			}
+			s.modelRef = norm
+			if rerr := config.RecordLastModel(config.DefaultDir(), s.modelRef); rerr != nil {
+				return "model: " + s.modelRef + " (warning: " + rerr.Error() + ")"
+			}
+			return "model: " + s.modelRef
+		}
+		return "error: " + err.Error()
+	}
+	s.modelRef = resolved.Ref
+	if err := config.RecordLastModel(config.DefaultDir(), resolved.Ref); err != nil {
+		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
+	}
+	return "model: " + s.modelRef
+}
+
 func (s *session) cycleModel(dir int) string {
 	rows := s.filteredModels()
 	if len(rows) == 0 {
@@ -862,6 +887,9 @@ func (s *session) cycleModel(dir int) string {
 	}
 	idx := (cur + dir + len(rows)) % len(rows)
 	s.modelRef = rows[idx].Ref
+	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
+		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
+	}
 	return "model: " + s.modelRef
 }
 
@@ -951,6 +979,9 @@ func (s *session) selectPickerIndex(idx int) string {
 		return s.loadSessionRef(ref)
 	}
 	s.modelRef = ref
+	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
+		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
+	}
 	return "model: " + s.modelRef
 }
 
@@ -1049,12 +1080,9 @@ func (s *session) handlePickerInput(line string) string {
 		s.picker = ""
 		return s.loadSessionRef(line)
 	}
-	if _, err := s.cfg.Resolve(line); err != nil {
-		return "error: " + err.Error() + " (use number or provider/model[:thinking])"
-	}
-	s.modelRef = line
+	out := s.selectModel(line)
 	s.picker = ""
-	return "model: " + s.modelRef
+	return out
 }
 
 func (s *session) handlePickerRawKey(b byte) {

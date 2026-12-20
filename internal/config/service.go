@@ -131,6 +131,9 @@ func (c *Config) RemoveProvider(name string) error {
 	if prov, _, _, err := ParseModelRef(c.DefaultModel); err == nil && prov == name {
 		return fmt.Errorf("config: cannot remove provider %q: it is the default model provider", name)
 	}
+	if strings.TrimSpace(c.Provider) == name && strings.TrimSpace(c.Model) != "" {
+		return fmt.Errorf("config: cannot remove provider %q: it is the default model provider", name)
+	}
 	delete(c.Providers, name)
 	return nil
 }
@@ -226,16 +229,33 @@ func (c *Config) RemoveModel(provider, id string) error {
 	if prov, mod, _, err := ParseModelRef(c.DefaultModel); err == nil && prov == provider && mod == id {
 		return fmt.Errorf("config: cannot remove model %q: it is the default model", provider+"/"+id)
 	}
+	if strings.TrimSpace(c.Provider) == provider && strings.TrimSpace(c.Model) == id {
+		return fmt.Errorf("config: cannot remove model %q: it is the default model", provider+"/"+id)
+	}
 	delete(p.Models, id)
 	c.Providers[provider] = p
 	return nil
 }
 
-// SetDefaultModel sets default-model (and legacy provider/model fields).
+// SetDefaultModel sets default-model (provider/model[:thinking], last,
+// default or auto) and keeps legacy provider/model fields as the explicit
+// default reference.
 func (c *Config) SetDefaultModel(ref string) error {
+	if special, ok := NormalizeDefaultModelSpecial(ref); ok {
+		if prov, mod, _, err := ParseModelRef(c.DefaultModel); err == nil {
+			c.Provider = prov
+			c.Model = mod
+		}
+		if strings.TrimSpace(c.Provider) == "" || strings.TrimSpace(c.Model) == "" {
+			c.Provider = llm.DefaultOpenCodeGoProvider
+			c.Model = llm.DefaultOpenCodeGoModel
+		}
+		c.DefaultModel = special
+		return nil
+	}
 	prov, mod, thinking, err := ParseModelRef(ref)
 	if err != nil {
-		return err
+		return fmt.Errorf("config: invalid model reference %q (want provider/model[:thinking], last, default, or auto)", strings.TrimSpace(ref))
 	}
 	normalized := prov + "/" + mod
 	if thinking != "" {
@@ -248,6 +268,7 @@ func (c *Config) SetDefaultModel(ref string) error {
 	c.DefaultModel = r.Ref
 	c.Provider = r.Provider
 	c.Model = r.Model
+	c.LastModel = r.Ref
 	return nil
 }
 
@@ -335,7 +356,10 @@ type WizardOptions struct {
 	Thinking      bool
 	Tools         bool
 	SetDefault    bool
-	APIKey        string
+	// DefaultModel optionally overrides default-model (provider/model[:thinking],
+	// last, default or auto) when SetDefault is true.
+	DefaultModel string
+	APIKey       string
 }
 
 // Wizard creates or updates a provider and a model, optionally stores the
@@ -419,7 +443,14 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 			}
 		}
 		if opts.SetDefault || cfg.DefaultModel == "" {
-			if err := cfg.SetDefaultModel(opts.Provider + "/" + opts.Model); err != nil {
+			ref := opts.Provider + "/" + opts.Model
+			if strings.TrimSpace(opts.DefaultModel) != "" {
+				ref = strings.TrimSpace(opts.DefaultModel)
+				if _, special := NormalizeDefaultModelSpecial(ref); special {
+					cfg.DefaultModel = opts.Provider + "/" + opts.Model
+				}
+			}
+			if err := cfg.SetDefaultModel(ref); err != nil {
 				return err
 			}
 		}

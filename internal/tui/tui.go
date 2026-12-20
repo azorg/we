@@ -934,7 +934,9 @@ func (s *session) reloadConfig() string {
 			s.theme = t
 		}
 	}
-	if cfg.DefaultModel != "" {
+	if ref, err := cfg.DefaultModelRef(); err == nil {
+		s.modelRef = ref
+	} else if cfg.DefaultModel != "" {
 		s.modelRef = cfg.DefaultModel
 	}
 	if m, err := perm.ParseMode(cfg.PermissionMode); err == nil {
@@ -953,10 +955,14 @@ func (s *session) settingsMenuText() string {
 	if s.redaction != nil {
 		redactState = enabledWord(s.redaction.Enabled())
 	}
+	selector := s.cfg.DefaultModel
+	if selector == "" {
+		selector = s.modelRef
+	}
 	return strings.Join([]string{
 		"Settings (type a number, 0/q = back):",
 		"  1  Permission mode  [" + string(s.mode) + "]   chat|ask|accept-edits|full-access",
-		"  2  Default model    [" + s.modelRef + "]   provider/model[:thinking]",
+		"  2  Default model    [" + selector + "]   provider/model[:thinking]|last|default|auto",
 		"  3  Theme            [" + s.themeName + "]   built-in and user YAML themes",
 		"  4  Toggle redaction [" + redactState + "]",
 		"  5  Show effective configuration (YAML)",
@@ -996,15 +1002,14 @@ func (s *session) handleMenu(line string) string {
 			}
 			return "applied: mode=" + string(s.mode)
 		case "model":
-			if _, err := s.cfg.Resolve(line); err != nil {
-				return "error: " + err.Error()
-			}
 			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(line) }); err != nil {
+			updated, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(line) })
+			if err != nil {
 				return "error: " + err.Error()
 			}
-			if resolved, err := s.cfg.Resolve(line); err == nil {
-				s.modelRef = resolved.Ref
+			s.cfg = updated
+			if ref, err := updated.DefaultModelRef(); err == nil {
+				s.modelRef = ref
 			}
 			return "applied: model=" + s.modelRef
 		case "theme":
@@ -1053,7 +1058,7 @@ func (s *session) handleMenu(line string) string {
 		return "select mode [chat|ask|accept-edits|full-access]:"
 	case "2":
 		s.menuStage = "model"
-		return "enter model reference provider/model[:thinking]:"
+		return "enter default-model (provider/model[:thinking]|last|default|auto):"
 	case "3":
 		s.menuStage = "theme"
 		return "select theme (" + strings.Join(s.themeNames(), ", ") + "):"

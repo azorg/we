@@ -429,6 +429,7 @@ func runConfigWizard(streams IO, args []string) int {
 	fs.BoolVar(&opts.Tools, "tools", false, "model supports tool calls")
 	fs.BoolVar(&opts.SetDefault, "set-default", true, "set the model as default-model")
 	fs.BoolVar(&noDefault, "no-default", false, "do not change default-model")
+	fs.StringVar(&opts.DefaultModel, "default-model", "", "default-model value: provider/model[:thinking], last, default or auto")
 	fs.BoolVar(&apiKeyStdin, "api-key-stdin", false, "read the API key from stdin (never echoed)")
 	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
 	fs.StringVar(&path, "path", "", "config file path")
@@ -452,6 +453,9 @@ func runConfigWizard(streams IO, args []string) int {
 	opts.Headers = map[string]string(headers)
 	if noDefault {
 		opts.SetDefault = false
+	}
+	if opts.DefaultModel != "" {
+		opts.SetDefault = true
 	}
 	if apiKeyStdin {
 		data, err := io.ReadAll(streams.Stdin)

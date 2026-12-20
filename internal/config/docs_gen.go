@@ -11,10 +11,11 @@ func generatedDocs() yconf.DocComments {
 			Doc: []string{"Config is the effective user configuration for we."},
 			Fields: map[string][]string{
 				"BaseURL":             {"BaseURL overrides the legacy provider API base URL when non-empty."},
-				"DefaultModel":        {"DefaultModel selects the default model as provider/model[:thinking]."},
+				"DefaultModel":        {"DefaultModel selects the default model as provider/model[:thinking] or", "one of the special selectors last, default, auto."},
 				"DoubleEscapeAction":  {"DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none."},
 				"EnableSkillCommands": {"EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true)."},
 				"FullscreenScrollbar": {"FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden."},
+				"LastModel":           {"LastModel records the last user-selected model reference for default-model: last."},
 				"LogLevel":            {"LogLevel is the logger level for CLI diagnostics."},
 				"MaxSteps":            {"MaxSteps limits agent/tool iterations."},
 				"MaxTokens":           {"MaxTokens limits each model response."},
@@ -44,7 +45,8 @@ func generatedDocs() yconf.DocComments {
 			Doc: []string{"ModelsFile is the persistent models.yaml models/provider configuration."},
 			Fields: map[string][]string{
 				"BaseURL":      {"BaseURL is the legacy provider API base URL override."},
-				"DefaultModel": {"DefaultModel selects the default model as provider/model[:thinking]."},
+				"DefaultModel": {"DefaultModel selects the default model as provider/model[:thinking] or", "one of the special selectors last, default, auto."},
+				"LastModel":    {"LastModel records the last user-selected model reference for default-model: last."},
 				"Model":        {"Model is the legacy single-model identifier (compatibility)."},
 				"Provider":     {"Provider is the legacy single-provider identifier (compatibility)."},
 				"Providers":    {"Providers maps provider names to their API endpoints and models."},

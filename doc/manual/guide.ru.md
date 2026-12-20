@@ -38,6 +38,9 @@ JSON читается и сохраняет формат при обновлен
 we config provider add local --api ollama --base-url http://localhost:11434
 we config model add local llama3.1 --name "Llama 3.1" --tools
 we config model default local/llama3.1
+we config model default last       # последняя выбранная модель (хранится как last-model)
+we config model default default    # явная ссылка по умолчанию или встроенная модель
+we config model default auto       # первая настроенная модель в детерминированном порядке
 we models
 we models --json
 we --list-models local   # быстрый поиск модели (как we models)
@@ -194,7 +197,7 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 `scroll-lines` (1..3, по умолчанию 3; `we config set scroll-lines 2`);
 когда всё помещается, полоса скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
 (по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
-в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. В `/settings` также переключаются `skill commands` (`enable-skill-commands`) и шаг колеса `scroll-lines` (1..3).
+в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. В `/settings` также переключаются `skill commands` (`enable-skill-commands`) и шаг колеса `scroll-lines` (1..3). Пункт 2 редактирует `default-model` и принимает `provider/model[:thinking]`, `last`, `default` или `auto`; мастер в ответе о сохранении также принимает `last`/`default`/`auto`, а выбор модели в CLI/TUI обновляет `last-model`.
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
 локальных моделей — `power-watts` и `energy-price-kwh` (расчёт кВт·ч по
@@ -286,7 +289,8 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/config.yaml` (`config.json`) — настройки: тема, права,
   маскирование, лимиты, TUI/мышь, `session-dir`;
 - `~/.we/models.yaml` (`models.json`) — провайдеры и модели
-  (`default-model`, `providers`, цены/энергия);
+  (`default-model`, `last-model`, `providers`, цены/энергия); `default-model`
+  принимает `provider/model[:thinking]`, `last`, `default` или `auto`;
 - `~/.we/auth.yaml` (`auth.json`, 0600) — ключи/токены провайдеров и MCP;
 - `~/.we/permissions.yaml` (`permissions.json`, 0600) — правила и гранты
   прав (ключ — канонический путь workspace);

@@ -262,13 +262,13 @@ func helpSpecs() map[string]helpSpec {
 		"config model": {
 			Usage:       "we config model <add|edit|remove|list|default> [options]",
 			Summary:     "Manage configured models and the default model",
-			Description: "Adds, edits, removes or lists models inside a provider and selects default-model as provider/model[:thinking].",
+			Description: "Adds, edits, removes or lists models inside a provider and selects default-model as provider/model[:thinking], last, default or auto.",
 			Commands: [][2]string{
 				{"add", "add a model to a provider"},
 				{"edit", "update fields of an existing model"},
 				{"remove", "remove a model that is not the default"},
 				{"list", "list models (optionally --provider/--json)"},
-				{"default", "set default-model as provider/model[:thinking]"},
+				{"default", "set default-model as provider/model[:thinking], last, default or auto"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
@@ -285,7 +285,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "tools", Type: "bool", Desc: "model supports tool calls"},
 				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
 				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
-				{Name: "ref", Type: "string", Desc: "model reference provider/model[:thinking] for default"},
+				{Name: "ref", Type: "string", Desc: "model reference provider/model[:thinking], last, default or auto for default"},
 				{Name: "path", Type: "string", Desc: "configuration file path"},
 				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
 			},
@@ -293,6 +293,7 @@ func helpSpecs() map[string]helpSpec {
 				`we config model add local llama3.1 --tools --context-window 131072`,
 				`we config model edit local llama3.1 --max-tokens 4096`,
 				`we config model default local/llama3.1:medium`,
+				`we config model default last`,
 				`we config model list --provider local --json`,
 				`we config model remove local old-model`,
 			},
@@ -300,7 +301,7 @@ func helpSpecs() map[string]helpSpec {
 		"config wizard": {
 			Usage:       "we config wizard --provider NAME --model ID [options]",
 			Summary:     "Configure a provider, model and optional credential in one step",
-			Description: "Creates or updates a provider and model, optionally stores the credential from stdin in auth.yaml (0600, never echoed and never written to the config file) and optionally selects default-model.",
+			Description: "Creates or updates a provider and model, optionally stores the credential from stdin in auth.yaml (0600, never echoed and never written to the config file) and optionally selects default-model (provider/model[:thinking], last, default or auto).",
 			Env:         globalEnv,
 			Flags: []helpFlag{
 				{Name: "provider", Type: "string", Desc: "provider name (also positional)"},
@@ -318,6 +319,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "tools", Type: "bool", Desc: "model supports tool calls"},
 				{Name: "set-default", Type: "bool", Default: "true", Desc: "set the model as default-model"},
 				{Name: "no-default", Type: "bool", Desc: "do not change default-model"},
+				{Name: "default-model", Type: "string", Desc: "default-model value: provider/model[:thinking], last, default or auto"},
 				{Name: "api-key-stdin", Type: "bool", Desc: "read the API key from stdin (never echoed)"},
 				{Name: "path", Type: "string", Desc: "configuration file path"},
 				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
@@ -325,6 +327,7 @@ func helpSpecs() map[string]helpSpec {
 			Examples: []string{
 				`echo "$OPENAI_API_KEY" | we config wizard --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin`,
 				`we config wizard --provider local --api ollama --base-url http://localhost:11434 --model llama3.1 --tools`,
+				`we config wizard --provider local --model llama3.1 --default-model last`,
 				`we config wizard --provider opencode-go --model deepseek-v4.1-flash --api-key-stdin`,
 			},
 		},

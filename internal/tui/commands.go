@@ -494,7 +494,7 @@ var wizardSteps = []wizardStep{
 	{"model", "Model id (e.g. llama3.1):", "", true},
 	{"name", "Model name (optional):", "", false},
 	{"api-key", "API key (optional; masked, saved to auth.yaml; empty=skip):", "", false},
-	{"save", "Save provider/model and set default? [Y/n]:", "Y", false},
+	{"save", "Save provider/model and set default? [Y/last/default/auto/n]:", "Y", false},
 }
 
 func (s *session) startWizard() string {
@@ -542,6 +542,9 @@ func (s *session) handleWizardInput(line string) string {
 		SetDefault: true,
 		APIKey:     s.wizardData["api-key"],
 	}
+	if special := strings.ToLower(strings.TrimSpace(s.wizardData["save"])); special == config.DefaultModelLast || special == config.DefaultModelDefault || special == config.DefaultModelAuto {
+		opts.DefaultModel = special
+	}
 	if _, err := svc.Wizard(opts); err != nil {
 		return "error: wizard: " + err.Error()
 	}
@@ -556,6 +559,9 @@ func (s *session) handleWizardInput(line string) string {
 
 func (s *session) CfgDefault() string {
 	if cfg, err := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted()); err == nil {
+		if ref, err := cfg.DefaultModelRef(); err == nil {
+			return ref
+		}
 		return cfg.DefaultModel
 	}
 	return ""
