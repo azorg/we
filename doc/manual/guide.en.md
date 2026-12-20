@@ -1,5 +1,43 @@
 # We Extend (`we`) 0.0.1 Operating Manual
 
+## Introduction
+
+`we` (We Extend) is a local AI agent in one static executable file: it
+reads and edits files in the working directory, runs shell commands, works
+with MCP servers and extensions, and uses cloud and local models. The
+agent acts on behalf of the user, so access to host resources is
+restricted by default (see "Agent access rights to host resources").
+
+### TUI and CLI: interface parity
+
+The primary user interface is the interactive TUI: `we` on a TTY or
+`we tui`. It provides the transcript, editor, hints, approval dialogs,
+model and settings selection, and commands entered with `/`. The CLI is an
+additional interface for scripts, batch processing, CI and automation:
+the same operations are available non-interactively through subcommands
+and flags, and `we run` supports machine-readable output.
+
+Most capabilities are equivalent in the TUI and CLI:
+
+| Task | TUI | CLI |
+|---|---|---|
+| Help | `/help`, `/help <command>` | `we --help`, `we help <command>` |
+| Model and wizard | `/model`, `/wizard` | `we models`, `we config model default <ref>`, `we config wizard` |
+| Task input | typing in the TUI editor | `we run "<prompt>"`, `we -p "<prompt>"` |
+| Permissions and mode | `/permissions`, `/mode`, `/full-access` | `we permissions ...`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
+| Project trust | `/trust` | `we trust ...`, `--approve`/`--no-approve` |
+| Masking | `/redaction`, `/preview-request` | `we redaction ...`, `we run --preview-request` |
+| MCP | `/mcp` | `we mcp ...` |
+| Sessions | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
+
+The differences are presentation and interactivity: the TUI shows dialogs,
+history and hints and asks for approval on each action; the
+non-interactive CLI has no approving interface and denies actions that
+require `ask`/approval (fail-closed) unless a rule or the `full-access`
+mode covers them. Sessions, history, model, permissions and configuration
+files are shared by the TUI and CLI. The full slash-command list is in the
+"TUI" section and `/help`; CLI commands are in Appendix A.
+
 ## Installation
 
 `we` is one static executable file. Install = copy `bin/we` into a directory on
@@ -11,6 +49,39 @@ make build
 cp bin/we ~/.local/bin/we
 we --version
 ```
+
+## Quick start
+
+The shortest path from an installed `we` to the first task in the TUI:
+
+1. Build and install the executable (see "Installation").
+2. Run `we` in the project directory:
+
+   ```bash
+   cd /path/to/project
+   we
+   ```
+
+   On a TTY with no arguments `we` opens the TUI. If no provider and
+   credential are configured yet, the TUI opens the setup wizard (`/wizard`
+   is also available later). You can also set `OPENCODE_API_KEY` or another
+   provider environment variable beforehand.
+3. If the project contains `.we/`, `AGENTS.md`/`CLAUDE.md` or `agents/`,
+   the TUI asks whether to trust it: type `y` or `n` (see "Project
+   trust"). Project resources are not loaded without trust.
+4. Describe the task in the editor and press Enter. When the agent needs
+   a tool, an `[approval] allow ...?` prompt appears: `o` allows once,
+   `s` for the session, `p` for the project, `g` globally, `d` denies.
+   For file tools, uppercase `O`/`S`/`P`/`G` grant the directory and its
+   subdirectories.
+5. Core TUI commands: `/help` (help), `/model` (model selection),
+   `/mode` (permission mode), `/permissions` (rules), `/trust` (trust),
+   `/settings` (settings).
+6. For scripts or batch work use the CLI, for example:
+
+   ```bash
+   we run --mode json "run the tests and return JSONL events"
+   ```
 
 ## First run and configuration
 
@@ -102,10 +173,73 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 By default permission mode is `chat`: no tool (read/write/shell/network/
 extensions) runs without explicit approval. In the interactive TUI
 (`we tui`) each action offers: once (`o`), until session end (`s`), for this
-project (`p`), deny (`d`). Non-interactive runs without an approver fail
+project (`p`), globally (`g`), or deny (`d`); see "Agent access rights to
+host resources" for details. Non-interactive runs without an approver fail
 closed.
 
-## Permissions and security
+## Agent access rights to host resources
+
+The agent acts on behalf of the user, so access to host resources (files,
+shell commands, the network, extensions and MCP) is restricted and requires
+approval by default. Permissions are shared by the TUI and CLI; rules and
+settings can be inspected and changed in both interfaces.
+
+### Permission modes
+
+| Mode | Allowed without approval | When to use |
+|---|---|---|
+| `chat` (default) | nothing; every tool requires an explicit rule or approval | first steps, untrusted projects |
+| `ask` | workspace reads (`read`, `grep`, `find`, `ls`) | exploring and reading code |
+| `accept-edits` | workspace reads and edits (`write`, `edit`) | active coding, commands still ask |
+| `full-access` | all tools, approvals and guardrails bypassed (except managed policy) | deliberately, in an isolated environment |
+
+The mode can be set as follows:
+
+- in the TUI: `/mode <mode>` changes the current session mode, `/permissions mode <mode>` persists it to the configuration file, `/full-access` enables `full-access` for the session; `/settings` item 1 also changes the mode;
+- in the CLI: `we permissions mode <mode>` persists `permission-mode`, `we run --permission-mode <mode>` and `we tui --permission-mode <mode>` set the run mode; `--full-access`, `--yolo` and `--auto` mean `full-access` for the run (with a warning);
+- the `WE_PERMISSION_MODE` environment variable overrides the mode for a run.
+
+### Action approvals in TUI
+
+When the selected mode or a rule requires approval, the TUI shows
+`[approval] allow <tool> "<resource>"?` and waits for a key:
+
+- `o` grants the exact action once, `s` until the end of the session (matching calls), `p` for this project (persisted in `~/.we/permissions.yaml`), `g` for all user projects;
+- `d` denies the call;
+- for `read`/`grep`/`find`/`ls` and `write`/`edit`, uppercase `O`/`S`/`P`/`G` grant access to the directory and its subdirectories.
+
+An approval is bound to the exact call (tool, arguments, workspace);
+changing arguments requires a new approval. In a non-interactive run
+(`we run`, redirected input) there is no one to approve, so actions
+requiring `ask` are denied (fail-closed): define an `allow` rule, select
+a suitable mode, or use `--full-access`.
+
+### allow/ask/deny rules and scopes
+
+A rule specifies a tool (name or `*`/`?` wildcard), a resource (command,
+path, host; wildcards) and an effect: `allow` permits without asking, `ask`
+asks, `deny` blocks. When several rules match, precedence is `deny` > `ask`
+> `allow`. Storage scopes:
+
+- `once` — one call only (never written to disk);
+- `session` — until the end of the current session (in memory);
+- `project` — for one workspace (canonical path) in `~/.we/permissions.yaml` (`permissions.json`, 0600);
+- `user` — for all user projects (same store).
+
+The project-local `.we/permissions.yaml` (after trusting the project) may
+only narrow permissions: it accepts `deny`/`ask`, while `allow` rules are
+ignored. Managed policy has the highest priority and overrides user and
+project rules and `full-access`; project `permission-mode` and `redaction`
+can only tighten user settings.
+
+In the TUI:
+
+- `/permissions` or `/permissions list` shows the workspace, mode and rules with their source;
+- `/permissions allow read README.md` and `/permissions deny bash "rm -rf *"` add a rule (default scope `project`);
+- `/permissions revoke <id|tool> [resource]` and `/permissions reset [scope]` remove or reset rules (`--scope session|project|user`);
+- `/permissions mode <mode>` persists the mode; `/mode` changes the current session mode; `/full-access` grants full access for the session.
+
+The CLI provides the same operations through `we permissions`:
 
 ```bash
 we permissions list                 # active rules and sources
@@ -117,31 +251,79 @@ we permissions reset --scope project
 we permissions mode full-access     # or chat|ask|accept-edits|full-access
 ```
 
-- Project grants are stored in `~/.we/permissions.yaml` (0600) keyed by the
-  canonical workspace path; project `.we/permissions.yaml` may only narrow
-  permissions (`deny`/`ask`).
-- One-step full access without editing configuration files: `we run --full-access` /
-  `--yolo` / `--auto` (CLI) or `/full-access` (TUI). Revoke/reset with the
-  same `we permissions` / `/permissions` commands.
-- Guardrails: no `su`/`sudo`/privilege escalation, no leaving the workspace
-  (including symlinks), no writes to protected configuration files/rules/hooks/Git/CI/
-  secrets, destructive (`rm -rf`, `dd`, `mkfs`, `git reset --hard`,
-  `git push --force`) and network commands denied by default; sanitized
-  child environment; time/output limits.
-- Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, skills/prompts/AGENTS.md/roles) load only after `we trust allow <path>`; use `--approve/-a` (trust for this run) or `--no-approve/-na` (do not trust) as one-time overrides without writing the trust store. Configuration precedence: flags > env > project > user > defaults; project `permission-mode` and `redaction` can only tighten effective user settings.
-- Managed policy (highest priority, ADR-0013): `/etc/we/policy.yaml` or
-  `WE_MANAGED_POLICY` can cap `permission-mode`, deny tools/resources
-  (`deny-tools`, `deny-resources`), require an OS sandbox
-  (`require-sandbox`), and run a fail-closed `tool-call-before` hook; it
-  overrides user/project rules and full-access. `we permissions list`
-  shows `managed` rules; CLI/TUI reject raising the mode above the cap.
+### Workspace boundaries and guardrails
+
+The working directory is the workspace root; file tools are confined to it
+and symlink escapes are blocked. Even with an explicit approval (except
+explicit `full-access`) the following are denied:
+
+- privilege escalation (`su`, `sudo`, `doas`, `pkexec`, setuid, etc.);
+- writes to protected paths: `.we/`, `.git/`, rules and instructions (`AGENTS.md`, `CLAUDE.md`, `*.rules`), hooks, CI (`.github/workflows`, GitLab CI), secrets (`.env`, `*.pem`, `*.key`, `id_rsa*`, `auth.yaml`);
+- reads of known secret paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, keychain);
+- destructive commands (`rm -rf`, `dd`, `mkfs`, `git reset --hard`, `git push --force`, history rewriting);
+- network and exfiltration commands (`curl`, `wget`, `nc`, `ssh`, `scp`, etc.) by default; cloud metadata, privileged sockets and SSH/credential helper access are blocked;
+- dynamic/obfuscated constructs (`base64 -d`, `| sh`, `$(...)`, backticks) require explicit approval or `full-access`.
+
+Shell commands run in a sanitized environment (secrets and `WE_*`
+removed) with time/output/memory/process limits (see "Resource limits");
+the process tree is terminated on limit exceedance or cancellation.
+
+### Project trust
+
+Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`,
+`.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
+`.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`) are untrusted until
+the user decides and are loaded only after trust. This protects against
+instructions and rules from a foreign repository.
+
+- In the TUI, startup in a project with such files prompts for trust: `y` trusts, `n` denies; later use `/trust [status|allow|deny|reset]`.
+- In the CLI: `we trust status|allow|deny|reset|list` (the decision is stored in `~/.we/trust.yaml`/`trust.json`); one-run flags are `--approve` (`-a`) to trust and `--no-approve` (`-na`) to deny without writing the store.
+- The `default-project-trust: ask|trusted|denied` setting (default `ask`) controls behavior without a stored decision; `/settings` item 31 or `we config set default-project-trust <value>`.
+
+### Managed policy
+
+The administrator policy has the highest priority: `/etc/we/policy.yaml`
+(JSON when the extension is `.json`) or a path from `WE_MANAGED_POLICY`.
+It overrides user and project rules and even `full-access`: it can cap
+`permission-mode`, deny tools and resources, require an OS sandbox and run
+a fail-closed hook before a tool call.
+
+```yaml
+version: 1
+permission-mode: ask          # mode cap
+deny-tools: [bash]            # deny tools completely
+deny-resources:
+  - tool: read
+    resource: "~/.ssh/**"
+require-sandbox: true         # fail closed without a sandbox
+tool-call-before:
+  command: "/usr/local/bin/we-policy-hook"
+  timeout-seconds: 5
+```
+
+`we permissions list` and `/permissions` show `managed` rules; CLI and TUI
+reject raising the mode above the cap. An unreadable or invalid policy file
+is fail-closed.
+
+### Network, sandbox and extensions
+
+- OS sandbox: when Linux bubblewrap is available (`linux-bwrap`), shell commands run with a read-only root, write access only to the workspace, private `/tmp`, `/proc`, `/dev`, no network (unless allowed) and masking of `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.we`, `~/.config/gcloud`; `we doctor`/`we diag` report `sandbox.kind` (`linux-bwrap` or `none`).
+- Go/Python extensions run inside Linux bubblewrap with a sanitized environment and network only when the manifest explicitly permits it; without bubblewrap they are unavailable. Lua extensions run in the pure-Go `gopher-lua` sandbox without `os/io/require`; `we.fs`/`we.exec`/`we.secrets` enforce manifest permissions.
+- MCP servers and their tools follow the same permission and approval rules as built-in tools; project `.we/mcp.yaml` is loaded only after trust.
+- The network is disabled by the `--offline` flag or `WE_OFFLINE=1`: non-loopback provider HTTP requests and MCP server startup are blocked; network shell commands are denied by default (see above).
+- Subagents inherit the parent's permission mode, rules, guardrails, sandbox and workspace and cannot expand its permissions; nesting is limited by `subagent-max-depth`.
+- Resource limits from the `limits` section (time/output/memory/processes) and data masking before sending to the LLM also constrain host resources (see "Resource limits" and "Sensitive-data masking").
+
+### Audit, snapshots and diagnostics
+
+- `~/.we/audit/audit.jsonl` (0600, directory overridden by `WE_AUDIT_DIR`) — append-only journal of normalized tool decisions (argument/resource digests, mode, rule, approver, result), subagent runs and security changes; raw arguments and secrets are never stored. View/export: `we audit list [--decision ...] [--json]`, `we audit export <file> [--format json]`, `we audit path`.
+- `~/.we/snapshots/<id>/` (0600) — pre-change file snapshots for `write`/`edit`; `we snapshot list` and `we snapshot restore <id>` revert a change (or remove a created file).
+- `we diag --output FILE` creates a diagnostic bundle (version, platform, settings summary, credential presence without values, sandbox kind, recent audit entries) without secrets or session contents; `we doctor` checks configuration, providers, permissions, trust and paths.
+
+### Logs and telemetry
+
 - No telemetry: `we` collects and sends no analytics.
-- Structured logs use `xlog` on stderr only (never stdout in JSON/RPC or
-  TUI): `--verbose` enables debug diagnostics, `--log-level
-  debug|info|warn|error` (global or on `run`/`tui`), `WE_LOG_LEVEL` and
-  `config.yaml: log-level` select the level; set `WE_LOG_FILE` to write rotated
-  0600 logfmt logs to a file instead of stderr; prompts, credentials and tool
-  arguments are not logged.
+- Structured logs use `xlog` on stderr only (never stdout in JSON/RPC or TUI): `--verbose` enables debug diagnostics, `--log-level debug|info|warn|error` (global or on `run`/`tui`), `WE_LOG_LEVEL` and `config.yaml: log-level` select the level; set `WE_LOG_FILE` to write rotated 0600 logfmt logs to a file instead of stderr; prompts, credentials and tool arguments are not logged.
 
 ## Sensitive-data masking
 
@@ -196,7 +378,8 @@ metrics are logged without prompt contents.
 
 ## TUI
 
-`we tui` (or `we` on a TTY) opens the interactive screen
+The TUI is the primary user interface; parity of its commands with the CLI
+is described in "Introduction". `we tui` (or `we` on a TTY) opens the interactive screen
 (header/transcript/editor/footer). Slash commands: `/help`, `/quit`, `/mode`,
 `/full-access`, `/model`, `/permissions`, `/redaction` and more. The full
 list is `/help` (groups Models/settings, Permissions, Privacy, Sessions,
