@@ -1328,3 +1328,18 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   руководства/man RU/EN, `SKILL.md` (UI-001..036).
 - Проверки: `go test ./...` PASS, `make check` PASS; коммиты `e3e3a7a`,
   `92d9e92` в `develop`, без push (`D-07`).
+
+## Сессия 2026-12-20: дефект 0029 — подсветка `Assistant:` и фон строк до края (ИСПРАВЛЕН)
+
+- В темах `dark`/`pi`: `AssistantMessageText: "38;5;231;1"` (яркий
+  жирный), `AssistantMessageBg: "48;5;237"` — `Assistant:` как маркер
+  категории «кто говорит» сопоставим с `You:`.
+- В `renderRawAt` ANSI/markdown-строки групп с фоном дополняются
+  фоновыми пробелами до `availWidth` (с учётом полосы прокрутки) через
+  `fillMessageBackground`; plain-строки добиваются `paintMessageLine`.
+- Регрессы: `TestAssistantThemeBrightHighlighted`,
+  `TestMessageBackgroundFillsFullWidth`, tmux `UI-037` (36/36 PASS);
+  `REQ-TUI-023`, `SPEC-T`, `TRACE*.tsv`, руководства RU/EN, протокол
+  `0001`, `TUI-CHECKS.tsv`, `SKILL.md` (UI-001..037).
+- Дефект `doc/ai/bugs/0029.tui-highlight-label-and-row-background.md`
+  (P2, ИСПРАВЛЕН); `make check` PASS.

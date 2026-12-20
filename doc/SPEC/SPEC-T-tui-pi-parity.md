@@ -724,12 +724,18 @@ unit-тесты реестра, golden/PTY/tmux `UI-004/006/022`,
 многострочного служебного блока — пустой строкой от его содержимого;
 промежуточный вывод MUST предшествовать итоговому ответу (`Assistant:`):
 tool-компоненты сбрасываются в `Intermediate:` до фиксации ответа и
-обработки `execDone`; проверка — golden/PTY/tmux,
+обработки `execDone`. Фон групп запроса/ответа/промежуточного вывода MUST
+заполнять строку до правого края (включая пробелы после текста, с учётом
+полосы прокрутки), а метки `You:` и `Assistant:` MUST быть яркими
+(жирными) и подсвеченными на фоне своей группы, как маркеры категории
+«кто говорит»; проверка — golden/PTY/tmux,
 `TestChatThreeGroupsWithBlankSeparators`,
 `TestChatGroupsUseThemeMessageStyles`,
 `TestServiceMessagesSeparatedByBlankLines`,
 `TestToolEntriesPrecedeAssistantAnswer`,
-`TestFinishExecDrainsQueuedEventsInOrder`, `UI-029`, `UI-035`,
+`TestFinishExecDrainsQueuedEventsInOrder`,
+`TestAssistantThemeBrightHighlighted`,
+`TestMessageBackgroundFillsFullWidth`, `UI-029`, `UI-035`, `UI-037`,
 `research/0006`, `D-66`.
 `REQ-TUI-024 (MUST)` — `@` в чате работает как в pi/opencode: живое
 fuzzy-автодополнение путей на границе токена, меню/навигация/Tab/Esc,

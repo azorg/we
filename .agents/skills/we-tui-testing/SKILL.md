@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..027`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..UI-036`; новые чеки добавляются по мере реализации без
+(`UI-001..UI-037`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -125,6 +125,12 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   thinking, ошибки/статусы), затем итоговый ответ (`Assistant:`); tool
   entries MUST NOT попадать в транскрипт после финального ответа
   (`TestToolEntriesPrecedeAssistantAnswer`, tmux `UI-035`).
+- **Подсветка меток и фон до края (`REQ-TUI-023`, `UI-037`):** метки
+  `You:` и `Assistant:` яркие/жирные на фоне своей группы (Assistant —
+  `38;5;231;1` на `48;5;237` в `dark`/`pi`); фон строки, включая
+  ANSI/markdown-ответ, MUST заполнять пробелы до правого края (до полосы
+  прокрутки). Проверка — `TestAssistantThemeBrightHighlighted`,
+  `TestMessageBackgroundFillsFullWidth`, tmux `UI-037`.
 - **Очереди/статусы/контент (`REQ-TUI-013/017`):** streaming/thinking/
   tool-компоненты, сворачивание `Ctrl+O`/`Ctrl+T`, pending-зона
   `Steering:`/`Follow-up:`, `Alt+Up`/`Esc`, индикаторы `Working`/

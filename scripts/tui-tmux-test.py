@@ -1449,6 +1449,68 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("weprov"):
                 tmux.kill_session("weprov")
 
+    # UI-037 speaker labels and answer background span the full row
+    def ui037():
+        mock = MockToolFinalLLM()
+        try:
+            style_agent = os.path.join(work, "agent_style")
+            os.makedirs(style_agent, exist_ok=True)
+            sessions_dir = os.path.join(work, "sessions_style")
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(style_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\n")
+            with open(os.path.join(style_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("westyle"):
+                tmux.kill_session("westyle")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(style_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("westyle", cmd, ws, 80, 24)
+            tmux.wait_text("westyle", "dir:", 8)
+            tmux.send("westyle", text="Hi")
+            tmux.send("westyle", key="Enter")
+            tmux.wait_text("westyle", "FINAL-AFTER-TOOLS", 10)
+            plain = tmux.capture("westyle")
+            ansi = tmux.capture("westyle", ansi=True)
+
+            def find_line(needle):
+                for raw in ansi:
+                    if needle in strip_ansi(raw):
+                        return raw
+                raise CheckFail(f"UI-037 line with {needle!r} missing:\n" + "\n".join(strip_ansi(x) for x in ansi))
+
+            you_line = find_line("You:")
+            check("38;5;45" in you_line and "48;5;236" in you_line and "\x1b[1m" in you_line,
+                  f"UI-037 You label is not bright cyan on background: {you_line!r}")
+            check(re.search(r"You: +\x1b\[0m", you_line) is not None,
+                  f"UI-037 You label background does not extend past label: {you_line!r}")
+            assistant_line = find_line("Assistant:")
+            check("38;5;231" in assistant_line and "48;5;237" in assistant_line and "\x1b[1m" in assistant_line,
+                  f"UI-037 Assistant label is not bright bold highlighted: {assistant_line!r}")
+            check(re.search(r"Assistant: +\x1b\[0m", assistant_line) is not None,
+                  f"UI-037 Assistant label background does not extend past label: {assistant_line!r}")
+            answer_line = find_line("FINAL-AFTER-TOOLS")
+            check("38;5;231" in answer_line and "48;5;237" in answer_line and "\x1b[1m" in answer_line,
+                  f"UI-037 answer text is not bright bold highlighted: {answer_line!r}")
+            check(re.search(r"FINAL-AFTER-TOOLS\x1b\[0m\x1b\[48;5;237m {10,}", answer_line) is not None,
+                  f"UI-037 answer background does not cover trailing spaces: {answer_line!r}")
+            check(all(visible_len(l) <= 80 for l in plain), "UI-037 row wider than 80")
+            save_artifact("UI-037", "westyle")
+            return "You/Assistant labels bright bold on bg; answer background fills row to end"
+        finally:
+            mock.close()
+            if tmux.has_session("westyle"):
+                tmux.kill_session("westyle")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1484,6 +1546,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-034", ui034)
     record("UI-035", ui035)
     record("UI-036", ui036)
+    record("UI-037", ui037)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

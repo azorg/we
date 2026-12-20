@@ -2659,3 +2659,23 @@
   RU/EN; README пакетов пересобраны (`make readme`).
 - Проверки: `go test ./...` PASS; `make check` PASS (tmux 35/35, CLI/TUI
   PTY). Коммиты `e3e3a7a`, `92d9e92` в `develop`, без push (`D-07`).
+
+## Сессия 2026-12-20: дефект 0029 — подсветка `Assistant:` и фон строк до края (ИСПРАВЛЕН)
+
+- По сообщениям Автора: `Assistant:` должен быть таким же ярким и
+  подсвеченным, как `You:` (маркеры категории «кто говорит»); фон
+  выделенного текста MUST заполнять пробелы до конца строки.
+- Исправление: в темах `dark`/`pi` заданы
+  `assistantMessageText: 38;5;231;1` (яркий жирный) и
+  `assistantMessageBg: 48;5;237`; в `renderRawAt` ANSI/markdown-строки
+  групп с фоном дополняются фоновыми пробелами до `availWidth` (минус
+  полоса прокрутки) через `fillMessageBackground`; plain-строки уже
+  добивались `paintMessageLine`.
+- Регрессы: `TestAssistantThemeBrightHighlighted`,
+  `TestMessageBackgroundFillsFullWidth`, tmux `UI-037` (36/36 PASS);
+  `REQ-TUI-023`, `SPEC-T`, `TRACE*.tsv`, руководства RU/EN, протокол
+  `0001`, `TUI-CHECKS.tsv`, `SKILL.md` (UI-001..037).
+- Дефект `doc/ai/bugs/0029.tui-highlight-label-and-row-background.md`
+  (P2, ИСПРАВЛЕН); артефакты `build/bugs/0029/test.log`,
+  `build/tui-tmux/UI-037.*`.
+- Проверки: `make tui-tmux-check` PASS (36/36), `make check` PASS.

@@ -609,6 +609,30 @@ func (s *session) paintMessageLine(line, text, bg string, width int) string {
 	return Paint(line, code, true)
 }
 
+func (s *session) messageGroupCodes(group string) (string, string) {
+	switch group {
+	case "user":
+		return s.userMessageCodes()
+	case "assistant":
+		return s.assistantMessageCodes()
+	case "intermediate":
+		return s.intermediateMessageCodes()
+	}
+	return "", ""
+}
+
+// fillMessageBackground extends an already ANSI-styled line with background
+// spaces up to width so the highlight reaches the end of the row.
+func (s *session) fillMessageBackground(line, bg string, width int) string {
+	if !s.colors || bg == "" || width <= 0 {
+		return line
+	}
+	if gap := width - markdown.VisibleWidth(line); gap > 0 {
+		return line + Paint(strings.Repeat(" ", gap), bg, true)
+	}
+	return line
+}
+
 func (s *session) sayMarkdown(text string) {
 	s.separateWelcome()
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
@@ -3222,54 +3246,54 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		// Style transcript text before appending scrollbar escapes: the
 		// scrollbar SGR must not hide plain lines from the styling switch.
-		if line != "" && !strings.Contains(line, "\x1b[") && s.colors {
-			trimmed := strings.TrimLeft(line, " ")
+		if line != "" && s.colors {
 			availWidth := cols
 			if showScroll {
 				availWidth = cols - 1
 			}
-			switch group {
-			case "user":
-				text, bg := s.userMessageCodes()
-				line = s.paintMessageLine(line, text, bg, availWidth)
-			case "assistant":
-				text, bg := s.assistantMessageCodes()
-				line = s.paintMessageLine(line, text, bg, availWidth)
-			case "intermediate":
-				text, bg := s.intermediateMessageCodes()
-				line = s.paintMessageLine(line, text, bg, availWidth)
-			default:
-				switch {
-				case strings.HasPrefix(trimmed, "we "), isWelcomeVersionLine(trimmed):
-					line = Paint(line, s.theme.Header, true)
-				case trimmed == "You:":
-					line = Paint(line, s.theme.Prompt, true)
-				case trimmed == "Intermediate:":
-					line = Paint(line, s.theme.Warning, true)
-				case trimmed == "Assistant:":
-					line = Paint(line, s.theme.Success, true)
-				case strings.HasPrefix(trimmed, "error:"):
-					line = Paint(line, s.theme.Error, true)
-				case strings.HasPrefix(trimmed, "warning:"):
-					line = Paint(line, s.theme.Warning, true)
-				case strings.HasPrefix(trimmed, "> "):
-					line = Paint(line, s.theme.Prompt, true)
-				case strings.HasPrefix(trimmed, "thinking:"):
-					line = Paint(line, s.theme.Muted, true)
-				case strings.HasPrefix(trimmed, "approved:"):
-					line = Paint(line, s.theme.Success, true)
-				case strings.HasPrefix(trimmed, "denied:"):
-					line = Paint(line, s.theme.Error, true)
-				case strings.HasPrefix(trimmed, "[tool]"):
-					if strings.Contains(trimmed, "(error)") {
+			if strings.Contains(line, "\x1b[") {
+				if _, bg := s.messageGroupCodes(group); bg != "" {
+					line = s.fillMessageBackground(line, bg, availWidth)
+				}
+			} else {
+				trimmed := strings.TrimLeft(line, " ")
+				switch group {
+				case "user", "assistant", "intermediate":
+					text, bg := s.messageGroupCodes(group)
+					line = s.paintMessageLine(line, text, bg, availWidth)
+				default:
+					switch {
+					case strings.HasPrefix(trimmed, "we "), isWelcomeVersionLine(trimmed):
+						line = Paint(line, s.theme.Header, true)
+					case trimmed == "You:":
+						line = Paint(line, s.theme.Prompt, true)
+					case trimmed == "Intermediate:":
+						line = Paint(line, s.theme.Warning, true)
+					case trimmed == "Assistant:":
+						line = Paint(line, s.theme.Success, true)
+					case strings.HasPrefix(trimmed, "error:"):
 						line = Paint(line, s.theme.Error, true)
-					} else {
-						line = Paint(line, s.theme.Accent, true)
+					case strings.HasPrefix(trimmed, "warning:"):
+						line = Paint(line, s.theme.Warning, true)
+					case strings.HasPrefix(trimmed, "> "):
+						line = Paint(line, s.theme.Prompt, true)
+					case strings.HasPrefix(trimmed, "thinking:"):
+						line = Paint(line, s.theme.Muted, true)
+					case strings.HasPrefix(trimmed, "approved:"):
+						line = Paint(line, s.theme.Success, true)
+					case strings.HasPrefix(trimmed, "denied:"):
+						line = Paint(line, s.theme.Error, true)
+					case strings.HasPrefix(trimmed, "[tool]"):
+						if strings.Contains(trimmed, "(error)") {
+							line = Paint(line, s.theme.Error, true)
+						} else {
+							line = Paint(line, s.theme.Accent, true)
+						}
+					case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
+						line = Paint(line, s.theme.Warning, true)
+					case strings.HasPrefix(trimmed, "Alt+Up"):
+						line = Paint(line, s.theme.Muted, true)
 					}
-				case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
-					line = Paint(line, s.theme.Warning, true)
-				case strings.HasPrefix(trimmed, "Alt+Up"):
-					line = Paint(line, s.theme.Muted, true)
 				}
 			}
 		}
