@@ -49,7 +49,14 @@ var keyActions = []string{
 	"app.thinking.cycle",
 	"app.message.followUp",
 	"app.message.dequeue",
+	"app.model.select",
 	"app.model.cycle",
+	"app.model.cycleBackward",
+	"app.message.copy",
+	"app.session.new",
+	"app.session.tree",
+	"app.session.fork",
+	"app.session.resume",
 	"app.editor.external",
 	"app.tool.toggle",
 	"app.thinking.toggle",
@@ -92,7 +99,14 @@ var keyActionDesc = map[string]string{
 	"app.thinking.cycle":            "cycle thinking level",
 	"app.message.followUp":          "queue follow-up message (alt+enter)",
 	"app.message.dequeue":           "return queued messages to editor (alt+up)",
-	"app.model.cycle":               "cycle scoped models (ctrl+p)",
+	"app.model.select":              "open model selector (/model, ctrl+l)",
+	"app.model.cycle":               "cycle scoped models forward (ctrl+p)",
+	"app.model.cycleBackward":       "cycle scoped models backward (ctrl+shift+p / alt+p)",
+	"app.message.copy":              "copy last assistant message (ctrl+x)",
+	"app.session.new":               "start a new session (/new)",
+	"app.session.tree":              "open session tree navigator (/tree)",
+	"app.session.fork":              "fork current session (/fork)",
+	"app.session.resume":            "open session resume picker (/resume)",
 	"app.editor.external":           "edit buffer in external editor ($VISUAL/$EDITOR)",
 	"app.tool.toggle":               "toggle tool output expansion (ctrl+o)",
 	"app.thinking.toggle":           "toggle thinking block expansion (ctrl+t)",
@@ -135,7 +149,14 @@ var defaultKeybindings = map[string][]string{
 	"app.thinking.cycle":            {"shift+tab"},
 	"app.message.followUp":          {"alt+enter"},
 	"app.message.dequeue":           {"alt+up"},
+	"app.model.select":              {"ctrl+l"},
 	"app.model.cycle":               {"ctrl+p"},
+	"app.model.cycleBackward":       {"ctrl+shift+p", "alt+p"},
+	"app.message.copy":              {"ctrl+x"},
+	"app.session.new":               {},
+	"app.session.tree":              {},
+	"app.session.fork":              {},
+	"app.session.resume":            {},
 	"app.editor.external":           {"ctrl+g"},
 	"app.tool.toggle":               {"ctrl+o"},
 	"app.thinking.toggle":           {"ctrl+t"},
@@ -205,6 +226,65 @@ func LoadKeybindings(path string) *Keybindings {
 	return kb
 }
 
+// normalizeKeyName canonicalizes a key combo: lowercase, aliases (esc/return)
+// and modifier order (ctrl, alt, shift, super). This lets users write
+// shift+ctrl+p or ctrl+shift+p interchangeably.
+func normalizeKeyName(key string) string {
+	key = strings.ToLower(strings.TrimSpace(key))
+	if key == "" {
+		return ""
+	}
+	parts := strings.Split(key, "+")
+	mods := map[string]bool{}
+	var main string
+	for i, raw := range parts {
+		p := strings.TrimSpace(raw)
+		if p == "" {
+			continue
+		}
+		if i == len(parts)-1 {
+			main = p
+			continue
+		}
+		switch p {
+		case "control":
+			mods["ctrl"] = true
+		case "meta", "option":
+			mods["alt"] = true
+		case "cmd", "command":
+			mods["super"] = true
+		default:
+			mods[p] = true
+		}
+	}
+	switch main {
+	case "esc":
+		main = "escape"
+	case "return":
+		main = "enter"
+	}
+	order := []string{"ctrl", "alt", "shift", "super"}
+	out := make([]string, 0, len(mods)+1)
+	for _, m := range order {
+		if mods[m] {
+			out = append(out, m)
+			delete(mods, m)
+		}
+	}
+	if len(mods) > 0 {
+		rest := make([]string, 0, len(mods))
+		for m := range mods {
+			rest = append(rest, m)
+		}
+		sort.Strings(rest)
+		out = append(out, rest...)
+	}
+	if main != "" {
+		out = append(out, main)
+	}
+	return strings.Join(out, "+")
+}
+
 func parseKeyValue(v any) []string {
 	switch val := v.(type) {
 	case string:
@@ -213,17 +293,18 @@ func parseKeyValue(v any) []string {
 		}
 		var out []string
 		for _, p := range strings.Split(val, ",") {
-			p = strings.ToLower(strings.TrimSpace(p))
-			if p != "" {
-				out = append(out, p)
+			if norm := normalizeKeyName(p); norm != "" {
+				out = append(out, norm)
 			}
 		}
 		return out
 	case []any:
 		var out []string
 		for _, item := range val {
-			if s, ok := item.(string); ok && strings.TrimSpace(s) != "" {
-				out = append(out, strings.ToLower(strings.TrimSpace(s)))
+			if s, ok := item.(string); ok {
+				if norm := normalizeKeyName(s); norm != "" {
+					out = append(out, norm)
+				}
 			}
 		}
 		return out
@@ -296,7 +377,7 @@ func (kb *Keybindings) Save() error {
 
 // Action returns the action bound to a normalized key name, or "".
 func (kb *Keybindings) Action(key string) string {
-	key = strings.ToLower(strings.TrimSpace(key))
+	key = normalizeKeyName(key)
 	if kb == nil {
 		return ""
 	}
@@ -317,7 +398,13 @@ func (kb *Keybindings) Set(action string, keys []string) error {
 	if !isKnownAction(action) {
 		return fmt.Errorf("unknown keybinding action %q", action)
 	}
-	kb.Bindings[action] = keys
+	out := make([]string, 0, len(keys))
+	for _, k := range keys {
+		if norm := normalizeKeyName(k); norm != "" {
+			out = append(out, norm)
+		}
+	}
+	kb.Bindings[action] = out
 	return kb.Save()
 }
 
@@ -360,9 +447,8 @@ func (s *session) handleKeybindingsMenu(line string) string {
 		}
 		var keys []string
 		for _, p := range strings.Split(line, ",") {
-			p = strings.ToLower(strings.TrimSpace(p))
-			if p != "" {
-				keys = append(keys, p)
+			if norm := normalizeKeyName(p); norm != "" {
+				keys = append(keys, norm)
 			}
 		}
 		if len(keys) == 0 {

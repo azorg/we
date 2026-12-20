@@ -272,7 +272,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/hotkeys", Category: "Models/settings", Short: "show active keybindings",
-			Description: "List active keybindings for editor, navigation, queues and model cycling.",
+			Description: "List active keybindings (editor, navigation, models, sessions, queues) from keybindings.yaml; edit them in /settings -> Keybindings or ~/.we/keybindings.yaml.",
 			Usage:       "/hotkeys", Examples: []string{"/hotkeys"},
 			Handler: func(s *session, _ []string) string { return s.hotkeysText() },
 		},

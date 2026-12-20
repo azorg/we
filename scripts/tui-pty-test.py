@@ -88,8 +88,8 @@ def main():
             print("tui-pty-check: FAIL: unexpected pi-compatible label in UI")
             return 1
         os.write(master, b"/hotkeys\r")
-        out += read_until(master, "tui.editor.deleteWordForward", 5)
-        if "tui.editor.deleteWordForward" not in out:
+        out += read_until(master, "app.search", 5)
+        if "app.search" not in out:
             print("tui-pty-check: FAIL: /hotkeys not rendered")
             print(out[-3000:])
             return 1

@@ -122,34 +122,16 @@ func (s *session) debugText() string {
 }
 
 func (s *session) hotkeysText() string {
-	return strings.Join([]string{
-		"Active keybindings:",
-		"  tui.editor.cursorLeft       left, ctrl+b",
-		"  tui.editor.cursorRight      right, ctrl+f",
-		"  tui.editor.cursorWordLeft   ctrl+left/alt+b (word delete: ctrl+w, alt+backspace)",
-		"  tui.editor.cursorLineStart  home, ctrl+a",
-		"  tui.editor.cursorLineEnd    end, ctrl+e",
-		"  tui.editor.deleteCharBackward backspace",
-		"  tui.editor.deleteCharForward  delete, ctrl+d",
-		"  tui.editor.deleteWordForward  alt+d",
-		"  tui.editor.deleteToLineStart  ctrl+u",
-		"  tui.editor.deleteToLineEnd    ctrl+k",
-		"  tui.editor.yank               ctrl+y, alt+y (repeat cycles kill ring)",
-		"  tui.input.submit              enter",
-		"  tui.input.newLine             shift+enter, ctrl+j",
-		"  tui.input.tab                 tab (slash commands, @files)",
-		"  tui.altScreen.pageUp/pageDown pageup, pagedown",
-		"  tui.select.up/down (history)  up, down",
-		"  app.interrupt                 escape",
-		"  app.clear                     ctrl+c (clear editor, then exit)",
-		"  app.exit                      ctrl+d (empty editor)",
-		"  app.model.select              /model (Ctrl+P cycles scoped models)",
-		"  app.model.cycle               ctrl+p (models filtered by --models patterns)",
-		"  app.thinking.cycle            shift+tab",
-		"  app.message.followUp          alt+enter (queue follow-up)",
-		"  app.message.dequeue           alt+up (return queued to editor)",
-		"  app.editor.external           ctrl+g ($VISUAL/$EDITOR)",
-	}, "\n")
+	kb := s.bindings
+	if kb == nil {
+		kb = LoadKeybindings("")
+	}
+	var b strings.Builder
+	b.WriteString("Active keybindings (edit in /settings -> Keybindings or ~/.we/keybindings.yaml):")
+	for _, action := range keyActions {
+		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.keysText(action), keyActionDesc[action])
+	}
+	return b.String()
 }
 
 func (s *session) handleThinking(args []string) string {

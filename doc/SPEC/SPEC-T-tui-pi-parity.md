@@ -313,10 +313,17 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 - Регистрация/переназначение: `keybindings.yaml` (JSON `keybindings.json`
   — второй вариант/импорт pi-совместимого формата; ID действий,
   модификаторы `ctrl/shift/alt/super`, `[]` — отключить, `super` требует
-  поддержки терминала), `/reload`, `/hotkeys` (таблица фактических
-  клавиш). Приоритет: открытый autocomplete/список получает навигацию
-  раньше app-действий; dedicated `historyPrevious/Next` важнее
-  app-действий; `app.interrupt` не срабатывает при открытом меню.
+  поддержки терминала; порядок модификаторов нормализуется, например
+  `shift+ctrl+p` = `ctrl+shift+p`), `/reload`, `/hotkeys` (таблица
+  фактических клавиш из активных привязок). Действия `app.model.select`
+  (`ctrl+l` — `/model`), `app.model.cycleBackward` (`ctrl+shift+p`/`alt+p`),
+  `app.message.copy` (`ctrl+x`) и `app.session.new|tree|fork|resume` (по
+  умолчанию без клавиш, назначаются пользователем) входят в общий список
+  переназначаемых действий; CSI-u/modifyOtherKeys последовательности
+  декодируются в нормализованные имена клавиш. Приоритет: открытый
+  autocomplete/список получает навигацию раньше app-действий; dedicated
+  `historyPrevious/Next` важнее app-действий; `app.interrupt` не
+  срабатывает при открытом меню.
 
 ## 4. Slash-команды
 

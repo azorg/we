@@ -551,7 +551,22 @@ select, Esc closes the menu, Enter accepts and submits. Paste is normalized
 (CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
 inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit;
 `Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
-external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`). `@` triggers on a
+external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`).
+
+Hotkeys follow pi defaults: `Ctrl+L` opens the model selector (`/model`),
+`Ctrl+P` cycles scoped models forward and `Ctrl+Shift+P`/`Alt+P` backward,
+`Ctrl+S` saves the current model/thinking as default, `Ctrl+O` expands tool
+output, `Ctrl+T` toggles thinking, `Ctrl+X` copies the last assistant
+message, `Ctrl+G` opens the external editor, `Shift+Tab` cycles thinking,
+`Alt+Enter` queues a follow-up and `Alt+Up` returns the queue to the editor.
+Session actions `app.session.new`/`tree`/`fork`/`resume` are available for
+assignment (unbound by default). Run `/hotkeys` to see the active bindings;
+change them interactively in `/settings` -> Keybindings or in
+`~/.we/keybindings.yaml` (`keybindings.json`), using keys such as `ctrl+l`,
+`ctrl+shift+p` or `alt+x`; modifier order is normalized and `/reload`
+applies changes.
+
+`@` triggers on a
 token boundary (start/space/`([{<``), supports fuzzy matching, `~/`,
 quoted `@"path with spaces"` and multiple mentions; on submit an existing
 text file's content or an image (image content block, up to 5 MiB, when

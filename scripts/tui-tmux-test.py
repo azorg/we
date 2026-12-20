@@ -377,7 +377,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.wait_gone("we", "model> ")
         tmux.send("we", text="/hotkeys")
         tmux.send("we", key="Enter")
-        tmux.wait_text("we", "tui.editor.deleteWordForward")
+        tmux.wait_text("we", "app.search")
         save_artifact("UI-006", "we")
         return "commands/footer/picker interactive"
 

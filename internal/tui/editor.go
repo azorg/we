@@ -727,20 +727,32 @@ func byteKeyName(b byte) string {
 		return "ctrl+j"
 	case 11:
 		return "ctrl+k"
+	case 12:
+		return "ctrl+l"
 	case 13:
 		return "enter"
+	case 14:
+		return "ctrl+n"
 	case 15:
 		return "ctrl+o"
 	case 16:
 		return "ctrl+p"
+	case 17:
+		return "ctrl+q"
+	case 18:
+		return "ctrl+r"
 	case 19:
 		return "ctrl+s"
 	case 20:
 		return "ctrl+t"
 	case 21:
 		return "ctrl+u"
+	case 22:
+		return "ctrl+v"
 	case 23:
 		return "ctrl+w"
+	case 24:
+		return "ctrl+x"
 	case 25:
 		return "ctrl+y"
 	case 26:
@@ -822,6 +834,7 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 }
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
+	key = normalizeKeyName(key)
 	if s.handlePickerRawKeySeq(key) {
 		return
 	}
@@ -1038,8 +1051,32 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 	case "app.message.dequeue":
 		s.say(s.dequeueToEditor())
+	case "app.model.select":
+		if out := s.handleCommand("/model"); out != "" {
+			s.say(out)
+		}
 	case "app.model.cycle":
 		s.say(s.cycleModel(1))
+	case "app.model.cycleBackward":
+		s.say(s.cycleModel(-1))
+	case "app.message.copy":
+		s.say(s.handleCopy())
+	case "app.session.new":
+		if out := s.handleCommand("/new"); out != "" {
+			s.say(out)
+		}
+	case "app.session.tree":
+		if out := s.handleCommand("/tree"); out != "" {
+			s.say(out)
+		}
+	case "app.session.fork":
+		if out := s.handleCommand("/fork"); out != "" {
+			s.say(out)
+		}
+	case "app.session.resume":
+		if out := s.handleCommand("/resume"); out != "" {
+			s.say(out)
+		}
 	case "app.editor.external":
 		if err := s.editExternally(); err != nil {
 			s.say("error: external editor: " + err.Error())
@@ -1116,23 +1153,13 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 	case 127, 8:
 		s.handleKeyName(ctx, "alt+backspace", fd, out)
 		return
-	case 'b', 'B':
-		s.handleKeyName(ctx, "alt+b", fd, out)
-		return
-	case 'f', 'F':
-		s.handleKeyName(ctx, "alt+f", fd, out)
-		return
-	case 'd':
-		s.handleKeyName(ctx, "alt+d", fd, out)
-		return
-	case 'y', 'Y':
-		s.handleKeyName(ctx, "alt+y", fd, out)
-		return
-	case 's', 'S':
-		s.handleKeyName(ctx, "alt+s", fd, out)
-		return
 	case '[', 'O':
 		s.dispatchEscape(ctx, s.readEscapeTail(fd), fd, out)
+		return
+	default:
+		if next >= 32 && next < 127 {
+			s.handleKeyName(ctx, "alt+"+strings.ToLower(string(next)), fd, out)
+		}
 		return
 	}
 }
@@ -1153,6 +1180,84 @@ func (s *session) readEscapeTail(fd uintptr) string {
 		}
 	}
 	return seq.String()
+}
+
+// parseEscapeKeySequence decodes CSI-u ("<codepoint>;<mod>u") and
+// modifyOtherKeys ("27;<mod>;<codepoint>~") sequences into normalized key
+// names so ctrl/alt/shift combinations can be remapped.
+func parseEscapeKeySequence(seq string) string {
+	var cp, mod int
+	if strings.HasSuffix(seq, "u") {
+		parts := strings.Split(strings.TrimSuffix(seq, "u"), ";")
+		if len(parts) < 1 || len(parts) > 2 {
+			return ""
+		}
+		if _, err := fmt.Sscanf(parts[0], "%d", &cp); err != nil {
+			return ""
+		}
+		if len(parts) == 2 {
+			if _, err := fmt.Sscanf(parts[1], "%d", &mod); err != nil {
+				return ""
+			}
+		}
+	} else if strings.HasSuffix(seq, "~") {
+		parts := strings.Split(strings.TrimSuffix(seq, "~"), ";")
+		if len(parts) != 3 || parts[0] != "27" {
+			return ""
+		}
+		if _, err := fmt.Sscanf(parts[1], "%d", &mod); err != nil {
+			return ""
+		}
+		if _, err := fmt.Sscanf(parts[2], "%d", &cp); err != nil {
+			return ""
+		}
+	} else {
+		return ""
+	}
+	if cp <= 0 {
+		return ""
+	}
+	var key string
+	switch cp {
+	case 9:
+		key = "tab"
+	case 13:
+		key = "enter"
+	case 27:
+		key = "escape"
+	case 32:
+		key = "space"
+	case 127:
+		key = "backspace"
+	default:
+		if cp >= 33 && cp <= 126 {
+			key = strings.ToLower(string(rune(cp)))
+		}
+	}
+	if key == "" {
+		return ""
+	}
+	m := mod - 1
+	if mod <= 0 || m <= 0 {
+		return normalizeKeyName(key)
+	}
+	var mods []string
+	if m&4 != 0 {
+		mods = append(mods, "ctrl")
+	}
+	if m&2 != 0 {
+		mods = append(mods, "alt")
+	}
+	if m&1 != 0 {
+		mods = append(mods, "shift")
+	}
+	if m&8 != 0 {
+		mods = append(mods, "super")
+	}
+	if len(mods) == 0 {
+		return normalizeKeyName(key)
+	}
+	return normalizeKeyName(strings.Join(append(mods, key), "+"))
 }
 
 func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, out *os.File) {
@@ -1220,6 +1325,9 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 		key = "alt+enter"
 	case "2~":
 		key = "insert"
+	}
+	if key == "" {
+		key = parseEscapeKeySequence(seq)
 	}
 	if key == "" && strings.HasSuffix(seq, "~") {
 		key = seq

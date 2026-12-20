@@ -882,6 +882,71 @@ func TestKeybindingsAndMouseParser(t *testing.T) {
 	}
 }
 
+func TestPiHotkeysAndKeybindingRemapping(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	kb := LoadKeybindings(filepath.Join(dir, "keybindings.yaml"))
+	for key, action := range map[string]string{
+		"ctrl+l":       "app.model.select",
+		"ctrl+p":       "app.model.cycle",
+		"ctrl+shift+p": "app.model.cycleBackward",
+		"alt+p":        "app.model.cycleBackward",
+		"ctrl+x":       "app.message.copy",
+	} {
+		if got := kb.Action(key); got != action {
+			t.Errorf("default %s = %q, want %q", key, got, action)
+		}
+	}
+	if byteKeyName(12) != "ctrl+l" {
+		t.Errorf("byteKeyName(12) = %q, want ctrl+l", byteKeyName(12))
+	}
+	if got := parseEscapeKeySequence("108;5u"); got != "ctrl+l" {
+		t.Errorf("CSI-u ctrl+l = %q", got)
+	}
+	if got := parseEscapeKeySequence("112;6u"); got != "ctrl+shift+p" {
+		t.Errorf("CSI-u ctrl+shift+p = %q", got)
+	}
+	if got := parseEscapeKeySequence("27;6;80~"); got != "ctrl+shift+p" {
+		t.Errorf("modifyOtherKeys ctrl+shift+p = %q", got)
+	}
+	if got := parseEscapeKeySequence("27;3;120~"); got != "alt+x" {
+		t.Errorf("modifyOtherKeys alt+x = %q", got)
+	}
+	// Remap session.new with reversed modifier order; normalized lookup works.
+	if err := kb.Set("app.session.new", []string{"shift+ctrl+n"}); err != nil {
+		t.Fatal(err)
+	}
+	kb2 := LoadKeybindings(filepath.Join(dir, "keybindings.yaml"))
+	if got := kb2.Action("ctrl+shift+n"); got != "app.session.new" {
+		t.Errorf("remapped ctrl+shift+n = %q, want app.session.new", got)
+	}
+	// Model selector via Ctrl+L, backward cycle via Alt+P.
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{"m1": {}, "m2": {}}}}
+	s := &session{cfg: cfg, bindings: kb2, mode: core.PermissionChat, modelRef: "p/m1", opts: Options{WorkDir: t.TempDir()}}
+	s.handleKeyName(context.Background(), "ctrl+l", 0, nil)
+	if s.picker != "model" || len(s.pickerItems) != 2 {
+		t.Fatalf("ctrl+l picker = %q items=%v", s.picker, s.pickerItems)
+	}
+	s.picker = ""
+	s.handleKeyName(context.Background(), "alt+p", 0, nil)
+	if s.modelRef != "p/m2" {
+		t.Errorf("alt+p cycle model = %q, want p/m2", s.modelRef)
+	}
+	s.history = []llm.Message{{Role: "user", Content: "x"}}
+	s.handleKeyName(context.Background(), "ctrl+shift+n", 0, nil)
+	if len(s.history) != 0 || !strings.Contains(strings.Join(s.transcript, "\n"), "new session started") {
+		t.Errorf("remapped session.new failed: history=%d transcript=%v", len(s.history), s.transcript)
+	}
+	// /hotkeys reflects the active bindings.
+	hot := s.hotkeysText()
+	for _, want := range []string{"app.model.select", "ctrl+l", "app.session.new", "ctrl+shift+n", "app.model.cycleBackward"} {
+		if !strings.Contains(hot, want) {
+			t.Errorf("/hotkeys missing %q:\n%s", want, hot)
+		}
+	}
+}
+
 func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()

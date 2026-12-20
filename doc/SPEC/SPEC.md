@@ -140,7 +140,13 @@ pi/opencode/codewhale.
   многострочностью и внешним редактором, футер (папка/сессия/модель/
   контекст/стоимость), markdown/код/диффы, thinking-блоки, autocomplete
   `/`/`@`, очередь steering/follow-up, Esc-прерывание, темы, настраиваемые
-  клавиши, `/hotkeys`, RU/EN i18n. Проверка: чек-лист TUI + снимки/PTY.
+  клавиши (pi-совместимые действия: `Ctrl+L` — выбор модели `/model`,
+  `Ctrl+P`/`Ctrl+Shift+P`/`Alt+P` — цикл моделей, `Ctrl+X` — копировать
+  последний ответ, `Ctrl+S` — сохранить модель/thinking, сессии
+  `app.session.new|tree|fork|resume`; переназначение через
+  `~/.we/keybindings.yaml`/`/settings` → Keybindings, `/hotkeys` показывает
+  фактические привязки), `/hotkeys`, RU/EN i18n. Проверка: чек-лист TUI +
+  снимки/PTY, `TestPiHotkeysAndKeybindingRemapping`.
 - `REQ-TUI-003 (MUST)` Действия TUI MUST быть доступны в CLI (и наоборот)
   через общее ядро (`INV-TERM-001`); вставка/выделение/копирование и
   работа без TTY/dumb-терминал — по `SPEC-E`. Проверка: матрица паритета.

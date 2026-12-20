@@ -1107,3 +1107,15 @@ credential, селекторы `last`/`default`/`auto` сохраняются). 
 `REQ-CFG-016`, `REQ-CFG-013`, `internal/config/models.go`,
 `internal/tui/commands.go`, `internal/cmd/config_models.go`/`help.go`,
 руководство RU/EN, тесты config/TUI/CLI, `AC-CFG-03/06`.
+
+`D-83` ПРИНЯТО 2026-12-20 (запрос Автора в коридоре 0.0.1). Список
+горячих клавиш `we` дополнен pi-действиями и все они переназначаемы через
+`keybindings.yaml`/`/settings` → Keybindings: `app.model.select`
+(`ctrl+l` → `/model`), `app.model.cycle` (`ctrl+p`), `app.model.cycleBackward`
+(`ctrl+shift+p`/`alt+p`), `app.message.copy` (`ctrl+x`), `app.session.new`/
+`tree`/`fork`/`resume` (без клавиш по умолчанию). `/hotkeys` теперь
+строится из фактических привязок; имена клавиш нормализуются (порядок
+модификаторов, `esc`/`return`), добавлены CSI-u/modifyOtherKeys и общий
+`alt+<char>`. Последствия: `REQ-TUI-002`, `SPEC-T` §3.2,
+`internal/tui/keybindings.go`/`editor.go`/`commands.go`, руководство
+RU/EN, тест `TestPiHotkeysAndKeybindingRemapping`.
