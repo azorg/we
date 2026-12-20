@@ -2170,3 +2170,39 @@
 - Документы: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md`,
   `doc/ai/qa/TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL, `TRACE-MAP/TRACE`
   (`make trace`), `STATE.md`, `AGENT-LOG.md`.
+
+## Сессия 2026-12-20: research 0009 — сравнение расхода токенов we/pi/opencode на HumanEval (AI-ассистент)
+
+- По сообщению Автора о большом расходе токенов и медленном выполнении
+  простой задачи проведён малый стандартный замер: HumanEval/0..2,
+  одна модель `opencode-go/deepseek-v4.1-flash`, `thinking off`,
+  изолированные каталоги, локальный CONNECT-прокси для wire-трафика.
+- Отчёт `doc/ai/research/0009.agent-overhead-humaneval.md`: все три
+  агента 3/3 PASS; базовый prompt `we` меньше `pi`/`opencode`; выброс
+  на `HumanEval/1` — 14 tool calls / 24 с / 8374 токена против 3–5
+  шагов у `pi` и `we` с redaction off.
+- Первопричина: `DOMAIN`-детектор маскировал `current.append(ch)`,
+  `os.path.join(...)`, `self.foo.bar()` и др. как домены; placeholder-ы
+  попадали в историю tool calls/results и зацикливали модель.
+- Методика сохранена в `scripts/bench-agents-humaneval.py`
+  (токены/время/tool calls/wire-трафик/скрытые тесты; `summary.json` в
+  `build/bench-humaneval/`).
+
+## Сессия 2026-12-20: дефект 0017 — redaction DOMAIN и код (ИСПРАВЛЕН)
+
+- По указанию Автора redaction глобально не отключается; заведён
+  `doc/ai/bugs/0017.redaction-domain-code-false-positives.md` (P1,
+  ИСПРАВЛЕН).
+- Исправление `3d0d947`: `internal/redact/tlds.go` (allowlist общих
+  gTLD + двухбуквенные ccTLD IANA), `validDomain` проверяет TLD,
+  `validDomainContext` отсекает вызовы/цепочки/строки кода/ключевые
+  слова; `pattern.ctxCheck` вызывается в `maskLocked`.
+- Регресс: `Test_DomainDetectorSkipsCodeIdentifiers`,
+  `Test_DomainDetectorStillMasksRealDomains`,
+  `TestRun_RedactionKeepsCodeIdentifiersInToolHistory` — до фикса
+  падали, после PASS; `make check` PASS.
+- Повторный HumanEval-замер с redaction ON: сумма 25.7 с / 16 tool
+  calls / 6730 токенов против 41.9 с / 23 / 12855 до фикса;
+  `HumanEval/1`: 24.0 с → 8.3 с, 8374 → 2239 токенов.
+- Обновлены research 0009 (раздел после исправления) и протокол
+  `doc/ai/qa/sensitive-data.md`.

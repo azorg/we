@@ -34,7 +34,17 @@ markers/style`), TUI (`/redaction markers/style`); валидация
 provider JSON, `\#hide[literal]` приходит literal; финальный текст
 восстановлен; streaming-декодер работает для opaque и surrogate.
 
-1.5. Документация: `IDEA.md` (`I-20`), `SPEC-F/C/D/Q`, `FEATURES.md`,
+1.5. Регресс точности DOMAIN (bug 0017, коммит `3d0d947`):
+`current.append(ch)`, `result.append(x)`, `self.foo.bar()`,
+`os.path.join(a, b)`, `s.theme`, `s.menu`, `h.mu.Lock()` и др. не
+маскируются; `sub.example.com`, `example.ru`, `example.dev`,
+`github.com`, email/URL маскируются; `core` сохраняет код в истории
+tool result (`Test_DomainDetectorSkipsCodeIdentifiers`,
+`Test_DomainDetectorStillMasksRealDomains`,
+`TestRun_RedactionKeepsCodeIdentifiersInToolHistory`). Методика
+сравнения трёх агентов сохранена в `scripts/bench-agents-humaneval.py`.
+
+1.6. Документация: `IDEA.md` (`I-20`), `SPEC-F/C/D/Q`, `FEATURES.md`,
 `FAQ.md` (раздел «как замаскировать чувствительную информацию»),
 руководство RU/EN, man, `ADR-0017`, `D-71`.
 

@@ -945,3 +945,31 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Документы: `TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL
   `we-tui-testing`, `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-E-003`,
   `REQ-TUI-013`), `make trace` PASS.
+
+## Сессия 2026-12-20: research 0009 — сравнение we/pi/opencode на HumanEval
+
+- Проведён малый стандартный замер (HumanEval/0..2, модель
+  `opencode-go/deepseek-v4.1-flash`, `thinking off`): отчёт
+  `doc/ai/research/0009.agent-overhead-humaneval.md`; все три агента
+  3/3 PASS; базовый overhead `we` меньше `pi`/`opencode`.
+- На `HumanEval/1` найден цикл `we` (14 tool calls / 24 с / 8374 токена
+  против 3–5 шагов у `pi`/`we` redaction off): `DOMAIN`-детектор
+  маскировал lowercase-идентификаторы кода как домены, placeholder-ы
+  попадали в историю и модель переписывала файл.
+- Методика сохранена в `scripts/bench-agents-humaneval.py`; отчёт
+  фиксирует команды, метрики и ограничения.
+
+## Сессия 2026-12-20: дефект 0017 — redaction DOMAIN и код (ИСПРАВЛЕН)
+
+- Заведён `doc/ai/bugs/0017.redaction-domain-code-false-positives.md`
+  (P1, ИСПРАВЛЕН, коммит `3d0d947`): redaction остаётся включённым;
+  `DOMAIN` проверяет TLD (`internal/redact/tlds.go`) и контекст кода
+  (`validDomainContext`), не маскирует `current.append(ch)`,
+  `os.path.join`, `self.foo.bar()`, `s.theme`, `s.menu` и др., при этом
+  реальные домены/email/URL маскируются.
+- Регресс: `Test_DomainDetectorSkipsCodeIdentifiers`,
+  `Test_DomainDetectorStillMasksRealDomains`,
+  `TestRun_RedactionKeepsCodeIdentifiersInToolHistory`; `make check`
+  PASS; повторный HumanEval: 25.7 с / 16 tool calls / 6730 токенов
+  против 41.9 с / 23 / 12855 до фикса (`HumanEval/1`: 24.0 с → 8.3 с,
+  8374 → 2239 токенов).
