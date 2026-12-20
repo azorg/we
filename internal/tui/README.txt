@@ -78,6 +78,7 @@ type Options struct {
 	Mode         core.PermissionMode
 	Executor     Executor
 	Previewer    Previewer
+	Summarizer   Summarizer
 	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
@@ -129,6 +130,9 @@ type Streams struct {
 	Stderr io.Writer
 }
     Streams groups the terminal streams used by the TUI.
+
+type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)
+    Summarizer asks the selected model for a compaction summary.
 
 type Theme struct {
 	Name    string `yaml:"name" json:"name"`

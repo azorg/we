@@ -101,7 +101,7 @@ REQ-SEC-020	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SEC-021	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SEC-022	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SEC-023	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-SEC-024	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
+REQ-SEC-024	PASS	HTTP-клиент по умолчанию: proxy/NO_PROXY через DefaultTransport, TLS по умолчанию, редиректы ≤10 и запрет cross-host, таймаут 90s, секреты не логируются; `--offline`/`WE_OFFLINE` блокирует не-loopback сеть в LLM-транспорте, MCP HTTP и doctor probe; тесты `TestDefaultHTTPClient*`, `Test_Main_OfflineAndVerboseFlags`	-
 REQ-SEC-025	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SEC-026	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-SEC-027	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
@@ -164,6 +164,6 @@ REQ-TUI-020	PASS	internal/tui TestCompactLayout40x10; scripts/tui-tmux-test.py U
 REQ-TUI-021	PASS	`internal/tui/resources.go` секции `[Context]`/`[Extensions]`/`[Skill]` после баннера до версии (области/`none`, без секретов), `quiet-startup` `false|true|header`, `TestStartupResourceSections`, golden `startup-80x24`, tmux `UI-021`/`UI-001`	-
 REQ-TUI-022	PASS	`internal/tui/command_registry.go` единый реестр команд (исполнение/completion/help), `/help <cmd>`/`/<cmd> -h|--help` без выполнения, аргументные подсказки, динамические `/skill:<name>`/шаблоны, подсказки неизвестной команды; `TestCommandRegistry*`, tmux `UI-022`	-
 REQ-TUI-024	PASS	`internal/tui/layout.go` autocomplete `@` на границе токена (fuzzy, `~/`, `@"..."`, dir без пробела, PageUp/Down), `internal/tui/attachments.go` раскрытие нескольких текстовых `@path` (ошибка для missing) и image content blocks (≤5 MiB), `internal/cmd/run_input.go` `@path` для CLI, `UI-024`	-
-REQ-UX-001	PARTIAL	zero-config/лицензия/отсутствие телеметрии/ошибки/часть UX есть; нет i18n переключения RU/EN, полного протокола приёмки `AC-UX-001`	-
+REQ-UX-001	PARTIAL	i18n-инфраструктура: `pkg/i18n` (RU/EN каталоги, auto-детект WE_LANG/LC_ALL/LANG), `ui.lang` (default en), `/lang`, `/settings` п.27, RU/EN welcome/help/settings/banners; RU/EN документация/man; осталось: полный перевод всех пользовательских строк TUI/CLI и протокол `AC-UX-001`	-
 REQ-ZERO-001	PARTIAL	копирование бинаря/пустой HOME/`--help/--version` проверены e2e; нет полного приёмочного протокола `AC-ZERO-001` включая `-p`/TUI на пустом HOME	-
 REQ-ZERO-002	PASS	`--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, `config init/migrate/validate/reset/edit`, атомарность/yconf	-

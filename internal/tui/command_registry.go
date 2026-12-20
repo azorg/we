@@ -205,6 +205,20 @@ func builtinCommandSpecs() []commandSpec {
 			},
 		},
 		{
+			Name: "/lang", Category: "Models/settings", Short: "switch interface language",
+			Description: "Show or set the interface language (auto|ru|en); auto detects WE_LANG/LC_ALL/LC_MESSAGES/LANG and applies without restart.",
+			Usage:       "/lang [auto|ru|en]",
+			Args: []commandArgHint{{Name: "lang", Description: "auto|ru|en", Values: func(s *session, _ []string) []completionItem {
+				var out []completionItem
+				for _, v := range []string{"auto", "ru", "en"} {
+					out = append(out, commandItem(v, "language"))
+				}
+				return out
+			}}},
+			Examples: []string{"/lang", "/lang ru", "/lang en"},
+			Handler:  func(s *session, args []string) string { return s.handleLang(args) },
+		},
+		{
 			Name: "/wizard", Category: "Models/settings", Short: "provider/model setup wizard",
 			Description: "Start the interactive provider/model setup wizard; credentials are entered without echo and saved to auth.yaml.",
 			Usage:       "/wizard", Examples: []string{"/wizard"},
@@ -592,19 +606,19 @@ func (s *session) commandHelpText(name string) string {
 		return s.unknownCommandText(name)
 	}
 	lines := []string{
-		"Command: " + spec.Name,
-		"Usage: " + spec.Usage,
-		"Description: " + spec.Description,
+		s.tr("help.command") + " " + spec.Name,
+		s.tr("help.usage") + " " + spec.Usage,
+		s.tr("help.description") + " " + spec.Description,
 	}
 	if len(spec.Args) == 0 {
-		lines = append(lines, "Arguments: none")
+		lines = append(lines, s.tr("help.arguments_none"))
 	} else {
-		lines = append(lines, "Arguments:")
+		lines = append(lines, s.tr("help.arguments"))
 		for i, arg := range spec.Args {
 			lines = append(lines, fmt.Sprintf("  %d. %s — %s", i+1, arg.Name, arg.Description))
 		}
 	}
-	lines = append(lines, "Examples:")
+	lines = append(lines, s.tr("help.examples"))
 	for _, ex := range spec.Examples {
 		lines = append(lines, "  "+ex)
 	}

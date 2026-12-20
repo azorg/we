@@ -78,8 +78,17 @@ type Config struct {
 	// Compaction controls automatic/manual context compaction (SPEC-B §2).
 	Compaction CompactionConfig `yaml:"compaction" json:"compaction"`
 
+	// UI groups interface settings (language, etc.).
+	UI UIConfig `yaml:"ui" json:"ui"`
+
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
+}
+
+// UIConfig groups interface settings.
+type UIConfig struct {
+	// Lang selects the interface language: auto, ru or en (default en).
+	Lang string `yaml:"lang" json:"lang"`
 }
 
 // CompactionConfig controls context compaction thresholds.
@@ -138,6 +147,7 @@ func Default() Config {
 		Mouse:               true,
 		Redaction:           RedactionConfig{Enabled: true},
 		Compaction:          CompactionConfig{Enabled: true, ReserveTokens: 16384},
+		UI:                  UIConfig{Lang: "en"},
 		MaxTokens:           2048,
 		MaxSteps:            20,
 		LogLevel:            "info",
@@ -450,6 +460,11 @@ func (c Config) Validate() error {
 	if c.Compaction.ReserveTokens < 0 || c.Compaction.KeepRecentTokens < 0 {
 		return fmt.Errorf("config: compaction reserve-tokens/keep-recent-tokens must be non-negative")
 	}
+	switch strings.ToLower(strings.TrimSpace(c.UI.Lang)) {
+	case "", "auto", "ru", "en":
+	default:
+		return fmt.Errorf("config: invalid ui.lang %q (auto|ru|en)", c.UI.Lang)
+	}
 	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
 	case "", "debug", "info", "warn", "warning", "error":
 	default:
@@ -692,6 +707,9 @@ func applyEnv(cfg *Config) {
 		if n, err := strconv.Atoi(v); err == nil {
 			cfg.Compaction.KeepRecentTokens = n
 		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_LANG")); v != "" {
+		cfg.UI.Lang = v
 	}
 }
 

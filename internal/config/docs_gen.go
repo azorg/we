@@ -31,6 +31,7 @@ func generatedDocs() yconf.DocComments {
 				"SessionDir":          {"SessionDir overrides the session storage directory when non-empty."},
 				"Theme":               {"Theme selects the TUI color scheme (built-in or user YAML theme)."},
 				"TuiMode":             {"TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI."},
+				"UI":                  {"UI groups interface settings (language, etc.)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.RedactionConfig": {
@@ -49,6 +50,12 @@ func generatedDocs() yconf.DocComments {
 				"Enabled":          {"Enabled enables automatic context compaction (default true)."},
 				"KeepRecentTokens": {"KeepRecentTokens is the approximate token budget of recent messages kept verbatim (0: default 6 messages)."},
 				"ReserveTokens":    {"ReserveTokens is the context window reserve kept for the response."},
+			},
+		},
+		"github.com/azorg/we/internal/config.UIConfig": {
+			Doc: []string{"UIConfig groups interface settings."},
+			Fields: map[string][]string{
+				"Lang": {"Lang selects the interface language: auto, ru or en (default en)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.ModelsFile": {

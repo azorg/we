@@ -23,6 +23,7 @@ import (
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
 	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
@@ -35,6 +36,7 @@ type session struct {
 	history               []llm.Message
 	mode                  core.PermissionMode
 	modelRef              string
+	lang                  i18n.Lang
 	cfg                   config.Config
 	permissions           *perm.Service
 	redaction             *redact.Engine
@@ -160,6 +162,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		out:         opts.Streams.Stdout,
 		mode:        opts.Mode,
 		modelRef:    opts.ModelRef,
+		lang:        i18n.Resolve(opts.Config.UI.Lang),
 		cfg:         opts.Config,
 		permissions: opts.Permissions,
 		redaction:   opts.Redaction,
@@ -988,12 +991,24 @@ func (s *session) handleTheme(args []string) string {
 	return "theme: " + name
 }
 
+func (s *session) language() i18n.Lang {
+	if s.lang == "" {
+		return i18n.EN
+	}
+	return s.lang
+}
+
+func (s *session) tr(key string, args ...any) string {
+	return i18n.T(s.language(), key, args...)
+}
+
 func (s *session) reloadConfig() string {
 	cfg, err := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted())
 	if err != nil {
 		return "error: " + err.Error()
 	}
 	s.cfg = cfg
+	s.lang = i18n.Resolve(cfg.UI.Lang)
 	s.loadResources()
 	if strings.TrimSpace(cfg.Theme) != "" {
 		if t, ok := s.lookupTheme(cfg.Theme); ok {
@@ -1027,7 +1042,7 @@ func (s *session) settingsMenuText() string {
 		selector = s.modelRef
 	}
 	return strings.Join([]string{
-		"Settings (type a number, 0/q = back):",
+		s.tr("settings.title"),
 		"  1  Permission mode  [" + string(s.mode) + "]   chat|ask|accept-edits|full-access",
 		"  2  Default model    [" + selector + "]   provider/model[:thinking]|last|default|auto",
 		"  3  Theme            [" + s.themeName + "]   built-in and user YAML themes",
@@ -1054,6 +1069,7 @@ func (s *session) settingsMenuText() string {
 		"  24 Compaction reserve [" + fmt.Sprintf("%d", s.cfg.Compaction.ReserveTokens) + "]   tokens",
 		"  25 Compaction keep    [" + fmt.Sprintf("%d", s.cfg.Compaction.KeepRecentTokens) + "]   recent tokens (0=6 msgs)",
 		"  26 Branch summary     [" + enabledWord(s.cfg.Compaction.BranchSummary) + "]   on fork",
+		"  27 Language           [" + s.cfg.UI.Lang + "]   auto|ru|en",
 		"  0  Back",
 	}, "\n")
 }
@@ -1256,6 +1272,19 @@ func (s *session) handleMenu(line string) string {
 			}
 			s.cfg = updated
 			return fmt.Sprintf("applied: compaction.keep-recent-tokens=%d", n)
+		case "lang":
+			m := strings.ToLower(strings.TrimSpace(line))
+			if m != "auto" && m != "ru" && m != "en" {
+				return "error: invalid language (auto|ru|en)"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.UI.Lang = m; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			s.lang = i18n.Resolve(m)
+			return s.tr("lang.applied", m)
 		}
 	}
 	switch line {
@@ -1364,6 +1393,9 @@ func (s *session) handleMenu(line string) string {
 		}
 		s.cfg = updated
 		return "branch summary: " + enabledWord(s.cfg.Compaction.BranchSummary)
+	case "27":
+		s.menuStage = "lang"
+		return "select language [auto|ru|en]:"
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -1527,7 +1559,7 @@ func (s *session) runRegular(ctx context.Context, in, out *os.File) error {
 	}
 	s.lineReader = bufio.NewReader(in)
 	s.colors = false
-	s.say(fmt.Sprintf("we %s — regular mode (native scrollback); type /help", version.BuildInfo()))
+	s.say(s.tr("regular.banner", version.BuildInfo()))
 	if s.opts.Resume {
 		if msg := s.openSessionPicker(); msg != "" {
 			s.say(msg)
@@ -1539,7 +1571,7 @@ func (s *session) runRegular(ctx context.Context, in, out *os.File) error {
 // runLine runs the degraded/scriptable line mode (no TTY).
 func (s *session) runLine(ctx context.Context) error {
 	s.lineReader = bufio.NewReader(s.opts.Streams.Stdin)
-	s.say(fmt.Sprintf("we %s — line mode (non-TTY); type /help", version.BuildInfo()))
+	s.say(s.tr("line.banner", version.BuildInfo()))
 	if s.opts.Resume {
 		if msg := s.openSessionPicker(); msg != "" {
 			s.say(msg)
@@ -1615,10 +1647,12 @@ func startupWelcomeLines(colors bool) []string {
 // separated by blank lines: (1) ASCII banner + version, (2) brief help,
 // (3) [Context], (4) [Extensions], (5) [Skill].
 func buildStartupWelcome(colors bool, sections []string) []string {
+	return buildStartupWelcomeLang(colors, sections, i18n.EN)
+}
+
+func buildStartupWelcomeLang(colors bool, sections []string, lang i18n.Lang) []string {
 	lines := append([]string{""}, version.Banner(colors)...)
-	lines = append(lines, " "+welcomeVersionLine(), "",
-		"Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
-	)
+	lines = append(lines, " "+welcomeVersionLine(), "", i18n.T(lang, "welcome.brief"))
 	for _, section := range sections {
 		lines = append(lines, "", section)
 	}
@@ -1634,7 +1668,7 @@ func (s *session) startupWelcomeLines(colors bool) []string {
 	case "header":
 		return []string{welcomeVersionLine()}
 	default:
-		return buildStartupWelcome(colors, s.resourceSections())
+		return buildStartupWelcomeLang(colors, s.resourceSections(), s.language())
 	}
 }
 

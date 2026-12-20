@@ -112,6 +112,18 @@ func SaveOAuthToken(dir, name, accessToken string) error
 
 TYPES
 
+type CompactionConfig struct {
+	// Enabled enables automatic context compaction (default true).
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// ReserveTokens is the context window reserve kept for the response.
+	ReserveTokens int `yaml:"reserve-tokens" json:"reserve-tokens"`
+	// KeepRecentTokens is the approximate token budget of recent messages kept verbatim (0: default 6 messages).
+	KeepRecentTokens int `yaml:"keep-recent-tokens" json:"keep-recent-tokens"`
+	// BranchSummary includes a branch summary when forking a session.
+	BranchSummary bool `yaml:"branch-summary" json:"branch-summary"`
+}
+    CompactionConfig controls context compaction thresholds.
+
 type Config struct {
 	// Provider is the LLM provider identifier (legacy single-provider compatibility).
 	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
@@ -170,6 +182,12 @@ type Config struct {
 
 	// SessionDir overrides the session storage directory when non-empty.
 	SessionDir string `yaml:"session-dir" json:"session-dir"`
+
+	// Compaction controls automatic/manual context compaction (SPEC-B §2).
+	Compaction CompactionConfig `yaml:"compaction" json:"compaction"`
+
+	// UI groups interface settings (language, etc.).
+	UI UIConfig `yaml:"ui" json:"ui"`
 
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
@@ -512,6 +530,12 @@ func (s *Store) Load(path string) (Config, error)
 
 func (s *Store) Save(path string, noComments bool) error
     SaveStore saves cfg into the store directory.
+
+type UIConfig struct {
+	// Lang selects the interface language: auto, ru or en (default en).
+	Lang string `yaml:"lang" json:"lang"`
+}
+    UIConfig groups interface settings.
 
 type WizardOptions struct {
 	Provider      string

@@ -166,7 +166,7 @@ false` (`WE_ENABLE_SKILL_COMMANDS=false` или `we config set
 enable-skill-commands false`) отключает регистрацию/исполнение
 `/skill:<name>`, оставляя скилы загруженными как ресурс. Полный перечень
 TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
-`/model`, `/thinking`, `/scoped-models`, `/settings`, `/wizard`, `/theme`,
+`/model`, `/thinking`, `/scoped-models`, `/settings`, `/lang`, `/wizard`, `/theme`,
 `/hotkeys`; Permissions — `/permissions`, `/mode`, `/full-access`; Privacy —
 `/redaction`, `/preview-request`; Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
@@ -175,7 +175,7 @@ TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
 `/<prompt-template>`. Без TTY используется построчный режим; при TTY на
 stdin построчный/regular-редактор поддерживает правку курсором, историю
 (Up/Down), TAB-дополнение команд/аргументов/`@`-путей и отмену по Ctrl+C.
-`/tree [фильтр]` открывает интерактивный выбор сообщения истории
+`/lang [auto|ru|en]` переключает язык TUI (`ui.lang`, по умолчанию `en`; `auto` определяет по `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), пункт 27 `/settings` редактирует его; `/tree [фильтр]` открывает интерактивный выбор сообщения истории
 (`default|all|user|assistant|noTools|tools`); выбор сообщения форкает
 сессию от этого префикса, `/fork <index>` форкает явно.
 

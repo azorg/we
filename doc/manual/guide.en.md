@@ -164,7 +164,7 @@ or `we config set enable-skill-commands false`) disables
 `/skill:<name>` registration/execution while keeping skills loaded as a
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
 Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
-`/wizard`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
+`/lang`, `/wizard`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
 `/full-access`; Privacy — `/redaction`, `/preview-request`; Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
@@ -172,7 +172,7 @@ Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
 `/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down), TAB completion of commands/arguments/`@` paths
-and Ctrl+C cancellation. `/tree [filter]` opens the session history picker
+and Ctrl+C cancellation. `/lang [auto|ru|en]` switches the TUI language (`ui.lang`, default `en`; `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), and `/settings` item 27 edits it; `/tree [filter]` opens the session history picker
 (`default|all|user|assistant|noTools|tools`); selecting a message forks the
 session from that prefix, and `/fork <index>` forks explicitly.
 

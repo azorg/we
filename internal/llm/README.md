@@ -480,7 +480,7 @@ type Message struct {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<client.go#L17-L20>)
+## type [MessagesClient](<client.go#L19-L22>)
 
 MessagesClient is the provider-neutral messages client contract.
 
@@ -492,7 +492,7 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L154-L160>)
+### func [NewClient](<client.go#L194-L200>)
 
 NewClient constructs the provider client and wraps it with the bounded
 transient-retry policy (429/502/503/504 and network errors before output).
@@ -624,7 +624,7 @@ type Provider interface {
 ```
 
 <a name="ProviderSpec"></a>
-## type [ProviderSpec](<client.go#L23-L41>)
+## type [ProviderSpec](<client.go#L25-L43>)
 
 ProviderSpec configures one provider client created by NewClient.
 

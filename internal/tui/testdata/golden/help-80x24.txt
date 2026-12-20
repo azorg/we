@@ -1,6 +1,6 @@
  Commands:
-   Models/settings: /model /thinking /scoped-models /settings /wizard /theme
- /hotkeys
+   Models/settings: /model /thinking /scoped-models /settings /lang /wizard
+ /theme /hotkeys
    Permissions: /permissions /mode /full-access
    Privacy: /redaction /preview-request
    Sessions: /new /session /name /resume /fork /clone /export /import

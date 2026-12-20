@@ -15,6 +15,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
+	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/trust"
 	"github.com/azorg/we/version"
 )
@@ -45,7 +46,7 @@ func (s *session) sessionShort() string {
 }
 
 func (s *session) helpText() string {
-	lines := []string{"Commands:"}
+	lines := []string{s.tr("help.commands")}
 	specs := s.commandRegistry()
 	for _, category := range commandCategories {
 		var parts []string
@@ -60,11 +61,29 @@ func (s *session) helpText() string {
 		lines = append(lines, "  "+category+": "+strings.Join(parts, " "))
 	}
 	lines = append(lines, "", s.customCommandsHelp(), "",
-		"Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort, Ctrl+C=clear/exit, Ctrl+D=delete/exit,",
-		"  arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word, Ctrl+U/K=delete line, Ctrl+Y=yank,",
-		"  Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll transcript, Shift+Tab=thinking.",
-		"Use /help <command> or /<command> --help for command details without executing it.")
+		s.tr("help.editor_keys"),
+		s.tr("help.editor_keys_2"),
+		s.tr("help.editor_keys_3"),
+		s.tr("help.help_hint"))
 	return strings.Join(lines, "\n")
+}
+
+func (s *session) handleLang(args []string) string {
+	if len(args) == 0 {
+		return s.tr("lang.status", s.cfg.UI.Lang, string(i18n.Resolve(s.cfg.UI.Lang)))
+	}
+	m := strings.ToLower(strings.TrimSpace(args[0]))
+	if m != "auto" && m != "ru" && m != "en" {
+		return s.tr("lang.invalid", args[0])
+	}
+	svc := &config.Service{Dir: config.DefaultDir()}
+	updated, err := svc.Update(func(c *config.Config) error { c.UI.Lang = m; return nil })
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	s.cfg = updated
+	s.lang = i18n.Resolve(m)
+	return s.tr("lang.applied", m)
 }
 
 func (s *session) debugText() string {

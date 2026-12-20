@@ -25,6 +25,7 @@ import "github.com/azorg/we/internal/tui"
 - [type Options](#Options)
 - [type Previewer](#Previewer)
 - [type Streams](#Streams)
+- [type Summarizer](#Summarizer)
 - [type Theme](#Theme)
   - [func LoadThemePaths](#LoadThemePaths)
   - [func LookupTheme](#LookupTheme)
@@ -91,7 +92,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L86-L89>)
+## type [App](<interface.go#L90-L93>)
 
 App is the TUI component contract.
 
@@ -103,7 +104,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L132>)
+### func [New](<tui.go#L134>)
 
 New returns the default TUI App implementation.
 
@@ -172,7 +173,7 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L32-L83>)
+## type [Options](<interface.go#L35-L87>)
 
 Options configures one TUI session.
 
@@ -189,6 +190,7 @@ type Options struct {
 	Mode         core.PermissionMode
 	Executor     Executor
 	Previewer    Previewer
+	Summarizer   Summarizer
 	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
@@ -251,6 +253,15 @@ type Streams struct {
 	Stdout io.Writer
 	Stderr io.Writer
 }
+```
+
+<a name="Summarizer"></a>
+## type [Summarizer](<interface.go#L32>)
+
+Summarizer asks the selected model for a compaction summary.
+
+```go
+type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)
 ```
 
 <a name="Theme"></a>

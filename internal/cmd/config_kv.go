@@ -86,6 +86,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.Itoa(cfg.Compaction.KeepRecentTokens)
 	case "compaction.branch-summary":
 		value = strconv.FormatBool(cfg.Compaction.BranchSummary)
+	case "ui.lang", "lang":
+		value = cfg.UI.Lang
 	default:
 		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
 		return 2
@@ -246,6 +248,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("compaction.keep-recent-tokens must be a non-negative integer")
 			}
 			c.Compaction.KeepRecentTokens = n
+		case "ui.lang", "lang":
+			m := strings.ToLower(strings.TrimSpace(value))
+			if m != "auto" && m != "ru" && m != "en" {
+				return fmt.Errorf("ui.lang must be auto, ru or en")
+			}
+			c.UI.Lang = m
 		default:
 			return fmt.Errorf("unknown or unsupported key %q", rest[0])
 		}
@@ -330,6 +338,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.Compaction.KeepRecentTokens = 0
 		case "compaction.branch-summary":
 			c.Compaction.BranchSummary = false
+		case "ui.lang", "lang":
+			c.UI.Lang = config.Default().UI.Lang
 		default:
 			return fmt.Errorf("unknown or non-resettable key %q", rest[0])
 		}

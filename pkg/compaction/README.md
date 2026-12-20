@@ -8,12 +8,23 @@ import "github.com/azorg/we/pkg/compaction"
 
 ## Index
 
+- [func SummaryPrompt](#SummaryPrompt)
 - [type Options](#Options)
 - [type Result](#Result)
   - [func Compact](#Compact)
 
+<a name="SummaryPrompt"></a>
+## func [SummaryPrompt](<compact.go#L101-L121>)
+
+SummaryPrompt builds a bounded prompt asking the model to summarize the
+folded messages for compaction.
+
+```go
+func SummaryPrompt(removed []llm.Message, instructions string) string
+```
+
 <a name="Options"></a>
-## type [Options](<interface.go#L8-L15>)
+## type [Options](<interface.go#L8-L20>)
 
 Options configures deterministic local compaction.
 
@@ -21,15 +32,20 @@ Options configures deterministic local compaction.
 type Options struct {
 	// KeepRecent is the minimum number of recent messages to retain (default 6).
 	KeepRecent int
+	// KeepRecentTokens is the approximate token budget of recent messages kept
+	// verbatim when KeepRecent is 0.
+	KeepRecentTokens int
 	// Instructions are optional user notes stored in the summary.
 	Instructions string
 	// MaxSnippetChars bounds per-message previews in the summary.
 	MaxSnippetChars int
+	// Summary optionally replaces local folded snippets with a model summary.
+	Summary string
 }
 ```
 
 <a name="Result"></a>
-## type [Result](<interface.go#L18-L27>)
+## type [Result](<interface.go#L23-L34>)
 
 Result is the outcome of compaction.
 
@@ -43,15 +59,17 @@ type Result struct {
 	Kept int
 	// Summary is the generated summary text.
 	Summary string
+	// RemovedMessages are the folded messages (for optional LLM summarization).
+	RemovedMessages []llm.Message
 }
 ```
 
 <a name="Compact"></a>
-### func [Compact](<compact.go#L16-L61>)
+### func [Compact](<compact.go#L16-L69>)
 
-Compact folds older messages into a concise local summary and keeps a
-recent tail. It never mutates its input; callers should archive the full
-history before replacing it.
+Compact folds older messages into a concise local summary (or opts.Summary)
+and keeps a recent tail. It never mutates its input; callers should archive
+the full history before replacing it.
 
 ```go
 func Compact(messages []llm.Message, opts Options) Result

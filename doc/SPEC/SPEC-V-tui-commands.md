@@ -22,7 +22,7 @@ man-страниц RU/EN. Единственный источник истины
 
 | Группа | Команды | Назначение |
 |---|---|---|
-| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/settings`, `/wizard`, `/theme`, `/hotkeys` | выбор модели/thinking, область моделей, настройки, мастер, тема, горячие клавиши |
+| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/settings`, `/lang`, `/wizard`, `/theme`, `/hotkeys` | выбор модели/thinking, область моделей, настройки, язык, мастер, тема, горячие клавиши |
 | Permissions | `/permissions`, `/mode`, `/full-access` | правила прав, режим прав, полный доступ |
 | Privacy | `/redaction`, `/preview-request` | маскирование чувствительных данных, предпросмотр запроса без отправки |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
