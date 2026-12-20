@@ -102,7 +102,7 @@
 ## 4. Сокращения
 
 MCP, ADR, TUI, CLI, LLM, API, JSON/JSONL, YAML, RPC, SSE, PTY, OAuth,
-SemVer, RFC, CI, QA, UX, i18n, RU/EN.
+SemVer, RFC, CI, QA, UX, i18n, RU/EN, FAQ.
 
 4.1. При первом употреблении в документе сокращение раскрывается.
 4.2. Новое сокращение вносится в `ABBREVIATIONS.md` (единый перечень).
@@ -136,7 +136,8 @@ en	(?<![\w-])configs?\b(?![.\w-])	configuration file
 
 `doc/SPEC/SPEC-P-glossary.md` — нормативные правила, запрет
 жаргонизмов и ссылки на гейт; `doc/SPEC/SPEC-N-doc-tree.md` — место
-артефакта в дереве документации; `doc/SPEC/SPEC.md` §4.10
+артефакта в дереве документации; `FAQ.md` — часто задаваемые вопросы
+RU/EN (`REQ-DOC-032`, `AC-DOC-04`); `doc/SPEC/SPEC.md` §4.10
 (`REQ-DOC-005`, `REQ-DOC-031`), `doc/SPEC/SPEC-Q-acceptance.md`
 (`AC-DOC-03`), `doc/SPEC/SPEC-G-test-basis.md`,
 `doc/ai/quality/DECISIONS.md` (`D-67`), `ai-rnd/REGULATION.md` §4.7,

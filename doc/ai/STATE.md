@@ -619,6 +619,20 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `make trace-check`, `check-scaffold.sh`, `docs-i18n-check` PASS;
   `make check` PASS.
 
+## Сессия 2026-12-20: FAQ.md — артефакт SPEC
+
+- По предложению Автора добавлено требование `REQ-DOC-032 (MUST)` о
+  корневом двуязычном `FAQ.md` (RU/EN в одном файле) и `AC-DOC-04`:
+  установка/zero-config, файлы конфигурации и управление, провайдеры и
+  модели, права/подтверждения и директивы, маскирование, сессии,
+  расширения, диагностика, приватность и ссылки на документацию.
+- `FAQ.md` заявлен в `SPEC-N`/`SPEC-M`/`SPEC-H`/`SPEC-Q`,
+  `TRACE-MAP.tsv`/`TRACE.tsv`; `scripts/check-scaffold.sh` требует
+  файл, `scripts/check-glossary.py` сканирует его, ссылки добавлены в
+  `README.md`/`README.en.md`, `FAQ` внесён в сокращения
+  `doc/GLOSSARY.md`; план 0057 дополнен, протокол `doc/ai/qa/faq.md`.
+- Проверки: `make check` PASS, `make glossary-check` PASS, `make index`.
+
 ## Руководство пользователя 0.0.1 (2026-12-20)
 
 - `doc/manual/guide.ru.md` и `doc/manual/guide.en.md`: добавлены

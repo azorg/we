@@ -55,6 +55,7 @@ REQ-DOC-010	PASS	полное двуязычное руководство авт
 REQ-DOC-020	PASS	реестр происхождения `doc/ai/quality/PROVENANCE.md`: аналоги/версии/ревизии/лицензии/заимствование, внешние модули с проверенными лицензиями, правила обновления; согласован с `SPEC-U`/`pkg/EXTERNAL.md`	-
 REQ-DOC-030	PASS	`FEATURES.md`/`FEATURES.pdf` с `FEATURES-SHA256`, проверка `check-scaffold.sh`	-
 REQ-DOC-031	PASS	глоссарий RU/EN `doc/GLOSSARY.md` (заявлен в SPEC-N/Q, `REQ-DOC-031`) и правила `SPEC-P-glossary.md`, запрет жаргонизмов (`scripts/check-glossary.py --self-test` + `make glossary-check` в `make check`), документация очищена; протокол `doc/ai/qa/glossary.md`, `D-67`, `AC-DOC-03` (2026-12-20)	-
+REQ-DOC-032	PASS	корневой двуязычный `FAQ.md` (заявлен в SPEC-N/M/Q, `REQ-DOC-032`) — ответы по установке/конфигурации/моделям/правам/маскированию/сессиям/расширениям/диагностике/приватности/документации; `check-scaffold.sh` (обязательный файл), проверка ссылок, `glossary-check` (FAQ в скане), протокол `doc/ai/qa/faq.md`, `AC-DOC-04` (2026-12-20)	-
 REQ-E-001	PASS	`doc/ai/qa/nfr.md`: `--version` median 3.97мс/p95 5.22мс, `--help` 4.08мс (≤150мс), TUI старт 28.3мс (≤500мс)	-
 REQ-E-002	PASS	`doc/ai/qa/nfr.md`: бинарь 12 546 208 байт (~12.0 МиБ ≤20МБ), TUI VmRSS ~17.5МБ (≤100МБ)	-
 REQ-E-003	PASS	стриминг/ввод/очереди под нагрузкой: UI-015/UI-018, bounded output buffer bash, streaming deltas/redaction; PTY/tmux проверки	-

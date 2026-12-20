@@ -1765,3 +1765,20 @@
 - Проверки: `make glossary-check` PASS (self-test ok, docs=45, rules=9),
   `make check` PASS (tmux 23/23, PTY, glossary, trace 174 строки,
   scaffold/links, docs-i18n), `make index`.
+
+## 2026-12-20 — требование SPEC к корневому `FAQ.md` (AI-ассистент)
+
+- По предложению Автора добавлено `REQ-DOC-032 (MUST)` и `AC-DOC-04`:
+  в корне проекта — двуязычный `FAQ.md` (RU/EN в одном файле) с
+  ответами по установке/zero-config, файлам конфигурации и управлению,
+  провайдерам/моделям, правам и директивам, маскированию, сессиям,
+  расширениям, диагностике, приватности и документации.
+- Создан `FAQ.md`; артефакт заявлен в `SPEC-N`, входит в релиз
+  (`SPEC-M`), связан с `SPEC-Q`, `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv`.
+- Гейты: `scripts/check-scaffold.sh` требует `FAQ.md`;
+  `scripts/check-glossary.py` сканирует его; ссылки добавлены в
+  `README.md`/`README.en.md`; `FAQ` внесён в сокращения
+  `doc/GLOSSARY.md`; план 0057 дополнен, протокол `doc/ai/qa/faq.md`,
+  `doc/ai/STATE.md`.
+- Проверки: `make glossary-check` PASS (docs=46, rules=9), `make check`
+  PASS, `make trace` (175 строк), `make index`.

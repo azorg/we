@@ -27,6 +27,7 @@ required=(
   Makefile
   README.md
   README.en.md
+  FAQ.md
   VERSION.txt
   doc/SPEC/README.md
   doc/ai/README.md
