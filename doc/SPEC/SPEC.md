@@ -465,11 +465,18 @@ pi/opencode/codewhale.
   транскрипта; для шагов с фиксированными вариантами (`api`, `pricing`,
   `save`, `currency`) MUST работать автодополнение по `Tab` (повторный
   `Tab` циклически перебирает совпадения), подсказка `Tab=complete`
-  показывается в строке режима. Проверка: unit/PTY/tmux (`UI-025`),
+  показывается в строке режима. В режиме approval клавиши
+  `o/s/p/g/d/O/S/P/G` работают без Enter; для не-файловых инструментов
+  (например `bash`) заглавные клавиши работают как точные scope
+  (`O`/`S`/`P`/`G` = once/session/project/global), не создавая
+  недопустимый directory grant; мышь и escape-последовательности MUST
+  поглощаться (не вставлять символы в редактор и не трактоваться как
+  отказ). Проверка: unit/PTY/tmux (`UI-025`),
   golden, `TestTrustPrompt*`/`TestSetupHint*`/
   `TestHelpCommandsHighlighted*`, `TestTUIOnboardingAsksLLMFirstThenTrust`,
   `TestWizardInlinePromptEchoAndEsc`, `TestWizardTabCompletion`,
-  `AC-TUI-01/02`.
+  `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
+  `TestApprovalUppercaseOnNonFileToolUsesExactScope`, `AC-TUI-01/02`.
 
 ### 4.3. Совместимость и паритет с аналогами
 

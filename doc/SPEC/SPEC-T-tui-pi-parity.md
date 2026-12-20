@@ -610,7 +610,8 @@ picker/approval/поиска/`/settings` линейка редактора со�
 plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestInputMode*`,
 `TestSetupHint*`, `TestHelpCommandsHighlighted*`,
 `TestTUIOnboardingAsksLLMFirstThenTrust`, `TestWizardInlinePromptEchoAndEsc`,
-`TestWizardTabCompletion`.
+`TestWizardTabCompletion`, `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
+`TestApprovalUppercaseOnNonFileToolUsesExactScope`.
 Вопросы мастера `/wizard` и `/energy` показываются префиксом в строке
 ввода перед `: `, введённый ответ — строкой выше; `Enter=ok`,
 `Esc=cancel`; на шагах с вариантами (`api`, `pricing`, `save`, `currency`)

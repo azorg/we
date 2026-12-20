@@ -451,7 +451,7 @@ func (s *session) inputModeIndicator() (string, string) {
 	case s.picker != "":
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.pendingApproval != nil:
-		return "Approval · o/s/p/g/d or O/S/P/G", s.theme.Warning
+		return "Approval · press o/s/p/g/d or O/S/P/G", s.theme.Warning
 	case s.searchOpen:
 		return "Search · Enter next, Esc close", s.theme.Accent
 	case s.menuStage != "":
@@ -2378,7 +2378,7 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		answer = strings.TrimSpace(line)
 	}
 	raw := strings.TrimSpace(answer)
-	decoded := approvalDecisionFromRaw(raw)
+	decoded := approvalDecisionFromRaw(raw, req)
 	a.session.say(approvalDecisionLine(decoded, req))
 	answer = strings.ToLower(raw)
 	fmt.Fprintln(a.session.out)
@@ -2632,7 +2632,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 			continue
 		}
 		if s.pendingApproval != nil {
-			s.handleApprovalKey(b)
+			s.handleApprovalInput(b, in.Fd(), out)
 			s.renderRaw(out, s.editBuffer)
 			continue
 		}
@@ -3156,7 +3156,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.editorRow = cursorRowAbs
 	s.editorCol = cursorColAbs
 	s.editorTop = visible + 2
-	fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", cursorRowAbs, cursorColAbs)
+	cursorShow := "\x1b[?25h"
+	if s.pendingApproval != nil {
+		cursorShow = "\x1b[?25l"
+	}
+	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)
 	_, _ = out.WriteString(b.String())
 }
 

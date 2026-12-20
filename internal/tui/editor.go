@@ -1119,20 +1119,27 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 		s.handleKeyName(ctx, "alt+s", fd, out)
 		return
 	case '[', 'O':
-		var seq strings.Builder
-		for i := 0; i < 16; i++ {
-			cb, ok, err := readInputByte(s.rawReader, fd, 30*time.Millisecond)
-			if err != nil || !ok {
-				break
-			}
-			seq.WriteByte(cb)
-			if (cb >= 'A' && cb <= 'Z') || (cb >= 'a' && cb <= 'z') || cb == '~' || cb == 'M' || cb == 'm' {
-				break
-			}
-		}
-		s.dispatchEscape(ctx, seq.String(), fd, out)
+		s.dispatchEscape(ctx, s.readEscapeTail(fd), fd, out)
 		return
 	}
+}
+
+// readEscapeTail reads the remainder of a CSI/SS3 sequence up to its final
+// byte. Mouse reports and function keys are consumed as one unit so they are
+// never inserted into the editor as text.
+func (s *session) readEscapeTail(fd uintptr) string {
+	var seq strings.Builder
+	for i := 0; i < 32; i++ {
+		cb, ok, err := readInputByte(s.rawReader, fd, 100*time.Millisecond)
+		if err != nil || !ok {
+			break
+		}
+		seq.WriteByte(cb)
+		if (cb >= 'A' && cb <= 'Z') || (cb >= 'a' && cb <= 'z') || cb == '~' || cb == 'M' || cb == 'm' {
+			break
+		}
+	}
+	return seq.String()
 }
 
 func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, out *os.File) {
@@ -1691,30 +1698,50 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 	return true
 }
 
+// handleApprovalInput handles one raw input byte while an approval prompt is
+// active. Mouse reports and escape sequences are consumed as input events
+// (never as approval letters or editor text); a bare Escape denies.
+func (s *session) handleApprovalInput(b byte, fd uintptr, out *os.File) {
+	if b == 27 {
+		next, ok, err := readInputByte(s.rawReader, fd, 100*time.Millisecond)
+		if err != nil || !ok {
+			s.handleApprovalKey('d')
+			return
+		}
+		switch next {
+		case '[':
+			seq := s.readEscapeTail(fd)
+			if seq == "M" {
+				// Legacy X10 mouse report: consume button/x/y bytes.
+				for i := 0; i < 3; i++ {
+					if _, ok, err := readInputByte(s.rawReader, fd, 100*time.Millisecond); err != nil || !ok {
+						break
+					}
+				}
+				return
+			}
+			if strings.HasPrefix(seq, "<") {
+				if btn, x, y, press, ok := parseSGRMouse(seq); ok {
+					s.handleMouse(btn, x, y, press, out)
+				}
+			}
+		case 'O':
+			_ = s.readEscapeTail(fd)
+		}
+		return
+	}
+	if b < 32 || b == 127 {
+		return
+	}
+	s.handleApprovalKey(b)
+}
+
 func (s *session) handleApprovalKey(b byte) {
 	call := s.pendingApproval
 	if call == nil {
 		return
 	}
-	d := core.ApprovalDeny
-	switch b {
-	case 'o', 'y':
-		d = core.ApprovalOnce
-	case 's':
-		d = core.ApprovalSession
-	case 'p':
-		d = core.ApprovalProject
-	case 'g', 'a':
-		d = core.ApprovalGlobal
-	case 'O':
-		d = core.ApprovalDirOnce
-	case 'S':
-		d = core.ApprovalDirSession
-	case 'P':
-		d = core.ApprovalDirProject
-	case 'G':
-		d = core.ApprovalDirGlobal
-	}
+	d := approvalDecisionFromRaw(string(b), call.req)
 	s.pendingApproval = nil
 	s.transcript = append(s.transcript, approvalDecisionLine(d, call.req))
 	select {
@@ -1724,28 +1751,43 @@ func (s *session) handleApprovalKey(b byte) {
 }
 
 // approvalDecisionFromRaw decodes the one-letter line/raw approval answer.
-func approvalDecisionFromRaw(raw string) core.ApprovalDecision {
+// Uppercase keys request a directory subtree grant only for path tools; for
+// other tools (for example bash) they act as their lowercase exact-action
+// scope instead of producing an invalid directory grant.
+func approvalDecisionFromRaw(raw string, req core.ApprovalRequest) core.ApprovalDecision {
 	if len(raw) == 0 {
 		return core.ApprovalDeny
 	}
+	dirCapable := core.DirectoryCapability(req.Tool) != ""
 	switch raw[0] {
-	case 'o', 'y', 'O', 'Y':
-		if raw[0] == 'O' || raw[0] == 'Y' {
+	case 'o', 'y':
+		return core.ApprovalOnce
+	case 'O', 'Y':
+		if dirCapable {
 			return core.ApprovalDirOnce
 		}
 		return core.ApprovalOnce
 	case 's':
 		return core.ApprovalSession
 	case 'S':
-		return core.ApprovalDirSession
+		if dirCapable {
+			return core.ApprovalDirSession
+		}
+		return core.ApprovalSession
 	case 'p':
 		return core.ApprovalProject
 	case 'P':
-		return core.ApprovalDirProject
+		if dirCapable {
+			return core.ApprovalDirProject
+		}
+		return core.ApprovalProject
 	case 'g', 'a':
 		return core.ApprovalGlobal
 	case 'G', 'A':
-		return core.ApprovalDirGlobal
+		if dirCapable {
+			return core.ApprovalDirGlobal
+		}
+		return core.ApprovalGlobal
 	default:
 		return core.ApprovalDeny
 	}

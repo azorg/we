@@ -3,6 +3,7 @@
 package tui
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"fmt"
@@ -1343,6 +1344,67 @@ func TestContextUsageFormatting(t *testing.T) {
 	}
 }
 
+func TestApprovalRawInputIgnoresMouseAndAcceptsP(t *testing.T) {
+	ch := make(chan core.ApprovalDecision, 1)
+	raw := bufio.NewReader(strings.NewReader("[<0;10;20M"))
+	_, _ = raw.Peek(1)
+	s := &session{
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "read", Resource: "src/a.txt"}, resp: ch},
+		rawReader:       raw,
+	}
+	s.handleApprovalInput(27, 0, nil)
+	select {
+	case d := <-ch:
+		t.Fatalf("mouse click resolved approval as %s", d)
+	default:
+	}
+	if s.pendingApproval == nil {
+		t.Fatalf("mouse click cleared pending approval")
+	}
+	if len(s.editBuffer) != 0 {
+		t.Fatalf("mouse sequence inserted text: %q", string(s.editBuffer))
+	}
+	s.handleApprovalInput('P', 0, nil)
+	if s.pendingApproval != nil {
+		t.Fatalf("P did not resolve approval")
+	}
+	if got := <-ch; got != core.ApprovalDirProject {
+		t.Errorf("P decision = %q, want ApprovalDirProject", got)
+	}
+}
+
+func TestMouseClickInEditorSetsCursorWithoutText(t *testing.T) {
+	raw := bufio.NewReader(strings.NewReader("[<0;5;20M"))
+	_, _ = raw.Peek(1)
+	s := &session{
+		rawReader:  raw,
+		editorRow:  20,
+		editBuffer: []rune("hello"),
+	}
+	s.handleRawKey(context.Background(), 27, 0, nil)
+	if got := string(s.editBuffer); got != "hello" {
+		t.Errorf("mouse click changed editor text: %q", got)
+	}
+	if s.cursor != 4 {
+		t.Errorf("mouse click cursor = %d, want 4", s.cursor)
+	}
+}
+
+func TestApprovalUppercaseOnNonFileToolUsesExactScope(t *testing.T) {
+	cases := map[byte]core.ApprovalDecision{
+		'O': core.ApprovalOnce, 'S': core.ApprovalSession,
+		'P': core.ApprovalProject, 'G': core.ApprovalGlobal,
+	}
+	for key, want := range cases {
+		ch := make(chan core.ApprovalDecision, 1)
+		s := &session{pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "bash", Resource: "git diff --stat"}, resp: ch}}
+		s.handleApprovalKey(key)
+		if got := <-ch; got != want {
+			t.Errorf("bash key %q -> %q, want %q", key, got, want)
+		}
+	}
+}
+
 func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 	cases := map[byte]core.ApprovalDecision{
 		'O': core.ApprovalDirOnce, 'S': core.ApprovalDirSession,
@@ -1365,8 +1427,11 @@ func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "ls", Resource: "src"}}}
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
-	if !strings.Contains(string(data), "[approval] allow ls \"src\"?") || !strings.Contains(string(data), "exact action: o=once s=session p=project g=global") || !strings.Contains(string(data), "dir-read (directory + subdirectories)") || !strings.Contains(string(data), "O=once S=session P=project G=global") {
+	if !strings.Contains(string(data), "[approval] allow ls \"src\"?") || !strings.Contains(string(data), "Press a key (exact action): o=once s=session p=project g=global d=deny") || !strings.Contains(string(data), "Press a key (dir-read + subdirs): O=once S=session P=project G=global") {
 		t.Errorf("directory approval two-line hint missing: %q", string(data))
+	}
+	if !strings.Contains(string(data), "\x1b[?25l") {
+		t.Errorf("approval must hide the text cursor: %q", string(data))
 	}
 	// Feedback after pressing a key: highlighted understanding/action.
 	ch := make(chan core.ApprovalDecision, 1)

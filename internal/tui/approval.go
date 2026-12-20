@@ -16,18 +16,22 @@ func approvalPromptLines(req core.ApprovalRequest) []string {
 	if cap := core.DirectoryCapability(req.Tool); cap != "" {
 		return []string{
 			head,
-			"exact action: o=once s=session p=project g=global | d=deny",
-			fmt.Sprintf("dir-%s (directory + subdirectories): O=once S=session P=project G=global", cap),
+			"Press a key (exact action): o=once s=session p=project g=global d=deny",
+			fmt.Sprintf("Press a key (dir-%s + subdirs): O=once S=session P=project G=global", cap),
 		}
 	}
-	return []string{head, "allow: o=once s=session p=project g=global | d=deny"}
+	return []string{
+		head,
+		"Press a key (exact action only): o=once s=session p=project g=global d=deny",
+		fmt.Sprintf("Allow all %s: /permissions allow %s --scope session", req.Tool, req.Tool),
+	}
 }
 
 func (s *session) approvalFooterHint(req core.ApprovalRequest) string {
 	if cap := core.DirectoryCapability(req.Tool); cap != "" {
-		return fmt.Sprintf("exact: o/s/p/g | dir-%s + subdirs: O/S/P/G | d=deny", cap)
+		return fmt.Sprintf("press key: o/s/p/g=exact | O/S/P/G=dir-%s | d=deny", cap)
 	}
-	return "o/s/p/g=once/session/project/global | d=deny"
+	return "press key: o/s/p/g=once/session/project/global | d=deny"
 }
 
 func approvalDecisionLine(d core.ApprovalDecision, req core.ApprovalRequest) string {
