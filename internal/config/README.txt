@@ -304,6 +304,12 @@ type LimitsConfig struct {
 	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
 	// ParallelSubagents limits concurrent subagent tool calls (default 4).
 	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
+	// BashMemoryMB caps shell process virtual memory in MB (0: unlimited).
+	BashMemoryMB int `yaml:"bash-memory-mb" json:"bash-memory-mb"`
+	// BashProcessMax caps shell process count (0: unlimited).
+	BashProcessMax int `yaml:"bash-process-max" json:"bash-process-max"`
+	// BashFileSizeMB caps files written by shell commands in MB (0: unlimited).
+	BashFileSizeMB int `yaml:"bash-file-size-mb" json:"bash-file-size-mb"`
 }
     LimitsConfig controls configurable resource limits for tools, providers,
     extensions and sessions (0 for session caps means unlimited).

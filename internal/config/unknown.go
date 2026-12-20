@@ -27,7 +27,7 @@ var configNestedKeys = map[string]map[string]bool{
 	"ui":         {"lang": true},
 	"limits": {"bash-timeout-ms": true, "bash-max-output-bytes": true, "read-max-bytes": true,
 		"search-max-lines": true, "llm-timeout-seconds": true, "extension-timeout-seconds": true,
-		"session-max-tokens": true, "session-max-cost": true, "session-max-duration-seconds": true, "parallel-subagents": true},
+		"session-max-tokens": true, "session-max-cost": true, "session-max-duration-seconds": true, "parallel-subagents": true, "bash-memory-mb": true, "bash-process-max": true, "bash-file-size-mb": true},
 }
 
 var modelsTopKeys = map[string]bool{

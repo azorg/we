@@ -40,6 +40,12 @@ type Limits struct {
 	MaxSearchLines int
 	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
 	SnapshotDir string
+	// MemoryMB caps shell virtual memory (0: unlimited).
+	MemoryMB int
+	// ProcessMax caps shell process count (0: unlimited).
+	ProcessMax int
+	// FileSizeMB caps shell file writes in MB (0: unlimited).
+	FileSizeMB int
 }
     Limits configures runtime limits for built-in tools. Zero values use the
     package defaults.

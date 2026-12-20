@@ -77,6 +77,9 @@ limits:
   session-max-cost: 0             # 0 = unlimited (configured currency)
   session-max-duration-seconds: 0 # 0 = unlimited wall-clock cap
   parallel-subagents: 4           # concurrent agent tool calls (1 = sequential)
+  bash-memory-mb: 0               # 0 = unlimited; ulimit -v for shell commands
+  bash-process-max: 0             # 0 = unlimited; ulimit -u for shell commands
+  bash-file-size-mb: 0            # 0 = unlimited; ulimit -f for shell writes
 ```
 
 ## Running tasks

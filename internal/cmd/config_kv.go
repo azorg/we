@@ -116,6 +116,12 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.Itoa(cfg.Limits.SessionMaxDurationSeconds)
 	case "limits.parallel-subagents":
 		value = strconv.Itoa(cfg.Limits.ParallelSubagents)
+	case "limits.bash-memory-mb":
+		value = strconv.Itoa(cfg.Limits.BashMemoryMB)
+	case "limits.bash-process-max":
+		value = strconv.Itoa(cfg.Limits.BashProcessMax)
+	case "limits.bash-file-size-mb":
+		value = strconv.Itoa(cfg.Limits.BashFileSizeMB)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
 		return 2
@@ -346,6 +352,24 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("limits.session-max-duration-seconds must be a non-negative integer")
 			}
 			c.Limits.SessionMaxDurationSeconds = n
+		case "limits.bash-memory-mb":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return fmt.Errorf("limits.bash-memory-mb must be a non-negative integer")
+			}
+			c.Limits.BashMemoryMB = n
+		case "limits.bash-process-max":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return fmt.Errorf("limits.bash-process-max must be a non-negative integer")
+			}
+			c.Limits.BashProcessMax = n
+		case "limits.bash-file-size-mb":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return fmt.Errorf("limits.bash-file-size-mb must be a non-negative integer")
+			}
+			c.Limits.BashFileSizeMB = n
 		default:
 			return fmt.Errorf("unknown or unsupported key %q", rest[0])
 		}
@@ -443,7 +467,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.DefaultProjectTrust = config.Default().DefaultProjectTrust
 		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
 			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds", "limits.parallel-subagents",
-			"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds":
+			"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds",
+			"limits.bash-memory-mb", "limits.bash-process-max", "limits.bash-file-size-mb":
 			c.Limits = config.Default().Limits
 		default:
 			return fmt.Errorf("unknown or non-resettable key %q", rest[0])

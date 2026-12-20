@@ -44,6 +44,12 @@ func TestToolLimitsApplyToReadBashGrep(t *testing.T) {
 	if time.Since(start) > 2*time.Second {
 		t.Errorf("bash timeout limit not honored: %s", time.Since(start))
 	}
+	// Resource caps (memory/process/file size) are applied via ulimit.
+	ctx2 := WithLimits(context.Background(), Limits{MemoryMB: 64, ProcessMax: 128, FileSizeMB: 1})
+	res, err = reg.ExecuteWithPolicy(ctx2, dir, "bash", json.RawMessage(`{"command":"ulimit -v; ulimit -u; ulimit -f"}`), StrictPolicy())
+	if err != nil || res.IsError || !strings.Contains(res.Output, "65536") || !strings.Contains(res.Output, "128") || !strings.Contains(res.Output, "2048") {
+		t.Fatalf("bash ulimit caps = %+v err=%v", res, err)
+	}
 }
 
 // EOF: "limits_test.go"

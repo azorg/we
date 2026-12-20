@@ -89,6 +89,9 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		{"8", "1.5", "applied: limits.session-max-cost=1.5"},
 		{"9", "300", "applied: limits.session-max-duration-seconds=300"},
 		{"10", "3", "applied: limits.parallel-subagents=3"},
+		{"11", "256", "applied: limits.bash-memory-mb=256"},
+		{"12", "64", "applied: limits.bash-process-max=64"},
+		{"13", "10", "applied: limits.bash-file-size-mb=10"},
 	}
 	for _, st := range limitSteps {
 		if out := s.handleMenu("29"); !strings.Contains(out, "Resource limits") {
@@ -116,7 +119,9 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		loadedLimits.Limits.ReadMaxBytes != 131072 || loadedLimits.Limits.SearchMaxLines != 100 ||
 		loadedLimits.Limits.LLMTimeoutSeconds != 60 || loadedLimits.Limits.ExtensionTimeoutSeconds != 7 ||
 		loadedLimits.Limits.SessionMaxTokens != 100000 || loadedLimits.Limits.SessionMaxCost != 1.5 ||
-		loadedLimits.Limits.SessionMaxDurationSeconds != 300 || loadedLimits.Limits.ParallelSubagents != 3 || loadedLimits.StrictConfig || loadedLimits.DefaultProjectTrust != "trusted" {
+		loadedLimits.Limits.SessionMaxDurationSeconds != 300 || loadedLimits.Limits.ParallelSubagents != 3 ||
+		loadedLimits.Limits.BashMemoryMB != 256 || loadedLimits.Limits.BashProcessMax != 64 || loadedLimits.Limits.BashFileSizeMB != 10 ||
+		loadedLimits.StrictConfig || loadedLimits.DefaultProjectTrust != "trusted" {
 		t.Errorf("persisted limits = %+v", loadedLimits)
 	}
 	// Invalid limit values are rejected fail-closed.

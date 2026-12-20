@@ -50,6 +50,9 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"limits.session-max-cost", "1.5", "1.5"},
 		{"limits.session-max-duration-seconds", "300", "300"},
 		{"limits.parallel-subagents", "3", "3"},
+		{"limits.bash-memory-mb", "256", "256"},
+		{"limits.bash-process-max", "64", "64"},
+		{"limits.bash-file-size-mb", "10", "10"},
 	}
 	for _, tc := range cases {
 		code, out, errOut := runMainWithIO(t, "", "config", "set", tc.key, tc.value)
@@ -74,7 +77,8 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		cfg.Limits.ReadMaxBytes != 131072 || cfg.Limits.SearchMaxLines != 100 ||
 		cfg.Limits.LLMTimeoutSeconds != 60 || cfg.Limits.ExtensionTimeoutSeconds != 7 ||
 		cfg.Limits.SessionMaxTokens != 100000 || cfg.Limits.SessionMaxCost != 1.5 ||
-		cfg.Limits.SessionMaxDurationSeconds != 300 || cfg.Limits.ParallelSubagents != 3 {
+		cfg.Limits.SessionMaxDurationSeconds != 300 || cfg.Limits.ParallelSubagents != 3 ||
+		cfg.Limits.BashMemoryMB != 256 || cfg.Limits.BashProcessMax != 64 || cfg.Limits.BashFileSizeMB != 10 {
 		t.Errorf("persisted config = %+v", cfg)
 	}
 	for _, key := range []string{"tui-mode", "quiet-startup", "mouse", "log-level", "max-tokens", "max-steps",
@@ -83,7 +87,8 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		"ui.lang", "subagent-max-depth", "strict-config", "default-project-trust", "hide-thinking-block",
 		"limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
 		"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds",
-		"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds", "limits.parallel-subagents"} {
+		"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds", "limits.parallel-subagents",
+		"limits.bash-memory-mb", "limits.bash-process-max", "limits.bash-file-size-mb"} {
 		code, out, errOut := runMainWithIO(t, "", "config", "unset", key)
 		if code != 0 || !strings.Contains(out, "reset: "+key) {
 			t.Fatalf("config unset %s: code=%d out=%q err=%q", key, code, out, errOut)
@@ -124,6 +129,9 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config", "set", "limits.session-max-tokens", "-1"},
 		{"config", "set", "limits.session-max-cost", "-0.1"},
 		{"config", "set", "limits.parallel-subagents", "0"},
+		{"config", "set", "limits.bash-memory-mb", "-1"},
+		{"config", "set", "limits.bash-process-max", "-1"},
+		{"config", "set", "limits.bash-file-size-mb", "-1"},
 	} {
 		code, _, errOut := runMainWithIO(t, "", args...)
 		if code == 0 {

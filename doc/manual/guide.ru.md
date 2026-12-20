@@ -78,6 +78,9 @@ limits:
   session-max-cost: 0             # 0 = без лимита (в настроенной валюте)
   session-max-duration-seconds: 0 # 0 = без лимита wall-clock
   parallel-subagents: 4           # параллельные вызовы agent (1 = последовательно)
+  bash-memory-mb: 0               # 0 = без лимита; ulimit -v для shell-команд
+  bash-process-max: 0             # 0 = без лимита; ulimit -u для shell-команд
+  bash-file-size-mb: 0            # 0 = без лимита; ulimit -f для записи shell
 ```
 
 ## Запуск задач

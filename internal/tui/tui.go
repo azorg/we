@@ -1360,6 +1360,15 @@ func (s *session) handleMenu(line string) string {
 		case "10":
 			s.menuStage = "limit_parallel_subagents"
 			return "enter limits.parallel-subagents (positive integer):"
+		case "11":
+			s.menuStage = "limit_bash_memory"
+			return "enter limits.bash-memory-mb (0 = unlimited):"
+		case "12":
+			s.menuStage = "limit_bash_processes"
+			return "enter limits.bash-process-max (0 = unlimited):"
+		case "13":
+			s.menuStage = "limit_bash_file_size"
+			return "enter limits.bash-file-size-mb (0 = unlimited):"
 		default:
 			return "unknown limit item " + line
 		}
@@ -1771,6 +1780,9 @@ func (s *session) limitsMenuText() string {
 		"  8  session-max-cost             [" + fmt.Sprintf("%g", s.cfg.Limits.SessionMaxCost) + "]",
 		"  9  session-max-duration-seconds [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxDurationSeconds) + "]",
 		"  10 parallel-subagents          [" + fmt.Sprintf("%d", s.cfg.Limits.ParallelSubagents) + "]",
+		"  11 bash-memory-mb              [" + fmt.Sprintf("%d", s.cfg.Limits.BashMemoryMB) + "]",
+		"  12 bash-process-max            [" + fmt.Sprintf("%d", s.cfg.Limits.BashProcessMax) + "]",
+		"  13 bash-file-size-mb           [" + fmt.Sprintf("%d", s.cfg.Limits.BashFileSizeMB) + "]",
 		"  0  Back",
 	}, "\n")
 }
@@ -1852,6 +1864,27 @@ func (s *session) applyLimitSetting(stage, line string) (string, bool) {
 		}
 		key = "limits.parallel-subagents"
 		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ParallelSubagents = n; return nil })
+	case "limit_bash_memory":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 0 {
+			return "error: limits.bash-memory-mb must be a non-negative integer", true
+		}
+		key = "limits.bash-memory-mb"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashMemoryMB = n; return nil })
+	case "limit_bash_processes":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 0 {
+			return "error: limits.bash-process-max must be a non-negative integer", true
+		}
+		key = "limits.bash-process-max"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashProcessMax = n; return nil })
+	case "limit_bash_file_size":
+		n, perr := strconv.Atoi(line)
+		if perr != nil || n < 0 {
+			return "error: limits.bash-file-size-mb must be a non-negative integer", true
+		}
+		key = "limits.bash-file-size-mb"
+		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashFileSizeMB = n; return nil })
 	default:
 		return "", false
 	}

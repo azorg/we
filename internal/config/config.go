@@ -144,6 +144,12 @@ type LimitsConfig struct {
 	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
 	// ParallelSubagents limits concurrent subagent tool calls (default 4).
 	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
+	// BashMemoryMB caps shell process virtual memory in MB (0: unlimited).
+	BashMemoryMB int `yaml:"bash-memory-mb" json:"bash-memory-mb"`
+	// BashProcessMax caps shell process count (0: unlimited).
+	BashProcessMax int `yaml:"bash-process-max" json:"bash-process-max"`
+	// BashFileSizeMB caps files written by shell commands in MB (0: unlimited).
+	BashFileSizeMB int `yaml:"bash-file-size-mb" json:"bash-file-size-mb"`
 }
 
 // RedactionConfig controls sensitive-data masking sent to LLM providers.
@@ -550,7 +556,8 @@ func (c Config) Validate() error {
 		c.Limits.ParallelSubagents < 1 {
 		return fmt.Errorf("config: limits timeouts/byte/line limits must be positive")
 	}
-	if c.Limits.SessionMaxTokens < 0 || c.Limits.SessionMaxCost < 0 || c.Limits.SessionMaxDurationSeconds < 0 {
+	if c.Limits.SessionMaxTokens < 0 || c.Limits.SessionMaxCost < 0 || c.Limits.SessionMaxDurationSeconds < 0 ||
+		c.Limits.BashMemoryMB < 0 || c.Limits.BashProcessMax < 0 || c.Limits.BashFileSizeMB < 0 {
 		return fmt.Errorf("config: limits session caps must be non-negative")
 	}
 	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {

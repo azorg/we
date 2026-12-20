@@ -70,7 +70,7 @@ func SandboxKind() string
 ```
 
 <a name="WithLimits"></a>
-## func [WithLimits](<limits.go#L28-L30>)
+## func [WithLimits](<limits.go#L34-L36>)
 
 WithLimits attaches tool limits to ctx.
 
@@ -88,7 +88,7 @@ type Handler func(ctx context.Context, workDir string, input json.RawMessage, po
 ```
 
 <a name="Limits"></a>
-## type [Limits](<limits.go#L12-L23>)
+## type [Limits](<limits.go#L12-L29>)
 
 Limits configures runtime limits for built-in tools. Zero values use the
 package defaults.
@@ -105,6 +105,12 @@ type Limits struct {
 	MaxSearchLines int
 	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
 	SnapshotDir string
+	// MemoryMB caps shell virtual memory (0: unlimited).
+	MemoryMB int
+	// ProcessMax caps shell process count (0: unlimited).
+	ProcessMax int
+	// FileSizeMB caps shell file writes in MB (0: unlimited).
+	FileSizeMB int
 }
 ```
 

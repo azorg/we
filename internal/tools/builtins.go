@@ -269,7 +269,18 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	prog, args := sandboxedCommand(workDir, in.Command, pol)
+	limits := limitsFrom(ctx)
+	shellCommand := in.Command
+	if limits.MemoryMB > 0 {
+		shellCommand = fmt.Sprintf("ulimit -v %d 2>/dev/null || exit 125; %s", limits.MemoryMB*1024, shellCommand)
+	}
+	if limits.ProcessMax > 0 {
+		shellCommand = fmt.Sprintf("ulimit -u %d 2>/dev/null || exit 125; %s", limits.ProcessMax, shellCommand)
+	}
+	if limits.FileSizeMB > 0 {
+		shellCommand = fmt.Sprintf("ulimit -f %d 2>/dev/null || exit 125; %s", limits.FileSizeMB*2048, shellCommand)
+	}
+	prog, args := sandboxedCommand(workDir, shellCommand, pol)
 	cmd := exec.CommandContext(runCtx, prog, args...)
 	// Kill the whole process group on timeout/cancel so background children do
 	// not survive the tool call (REQ-SEC-033/038).
