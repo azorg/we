@@ -774,4 +774,50 @@ func TestSubagentParallelInterleavedEvents(t *testing.T) {
 	}
 }
 
+func TestSubagentTabBarKeepsMainCursorInEditor(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s.out = f
+	s.editBuffer = []rune("abc")
+	s.cursor = 3
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	screen := string(data)
+	if s.editorRow != 21 || s.editorCol != 4 {
+		t.Errorf("main tab with subagent tab bar cursor row/col = %d/%d, want 21/4", s.editorRow, s.editorCol)
+	}
+	if !strings.Contains(screen, "\x1b[21;4H") {
+		t.Errorf("rendered cursor not on editor row 21 col 4 with tab bar: %q", screen)
+	}
+	// Observing hides the cursor and removes the editor row entirely.
+	s.selectSubagentTab("s1")
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	if s.editorRow != 0 || !strings.Contains(func() string { b, _ := os.ReadFile(f.Name()); return string(b) }(), "\x1b[?25l") {
+		t.Errorf("observation cursor state row=%d not hidden", s.editorRow)
+	}
+}
+
+func TestFooterSubagentBadgeInputValueColorWhenAllDone(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1"})
+	s.handleStreamEvent(core.Event{Type: core.EventSubagentEnd, AgentID: "s1", Subagent: &core.SubagentInfo{ID: "s1", Status: "done", Role: "helper", Model: "p/m", Depth: 1}})
+	s.colors = true
+	th, _ := LookupTheme("dark")
+	line := s.fullFooterLines(200)[1]
+	if !strings.Contains(line, "sub:") || !strings.Contains(line, "1") {
+		t.Fatalf("input badge missing: %q", line)
+	}
+	if !strings.Contains(line, th.Muted+"m1") && !strings.Contains(line, th.Text+"m1") {
+		t.Errorf("input badge value has wrong color when running=0: %q", line)
+	}
+	if strings.Contains(line, th.Accent+"m1") {
+		t.Errorf("input badge must not use accent when no subagent is running: %q", line)
+	}
+}
+
 // EOF: "subagent_test.go"
