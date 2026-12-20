@@ -1094,3 +1094,16 @@ help и секции `[Context]`/`[Extensions]`/`[Skill]`; баннер с ве�
 строкой перед resume). Последствия: `filterExitTranscriptLines`,
 `formatFullscreenExitOutput`, `SPEC-T`, тест
 `TestFullscreenExitOutputDropsStartupHelpAndSections`.
+
+`D-82` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1).
+Редактирование существующего профиля через `/wizard` зафиксировано в
+SPEC отдельным требованием `REQ-CFG-016` (предзаполнение текущих полей,
+`Enter` сохраняет, новый ввод обновляет, пустой API key сохраняет
+credential, селекторы `last`/`default`/`auto` сохраняются). Ввод
+размеров токенов `context-window`/`max-tokens` принимает суффиксы
+`K`/`M` без учёта регистра (например `130K`, `1M`, `1.5M`) в TUI
+`/wizard`, `we config model add|edit`, `we config wizard`; подсказки
+отражают возможность; добавлен `config.ParseTokenCount`. Последствия:
+`REQ-CFG-016`, `REQ-CFG-013`, `internal/config/models.go`,
+`internal/tui/commands.go`, `internal/cmd/config_models.go`/`help.go`,
+руководство RU/EN, тесты config/TUI/CLI, `AC-CFG-03/06`.

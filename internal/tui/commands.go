@@ -859,14 +859,14 @@ func wizardPrompt(key, def string) string {
 		return "Model name (optional):"
 	case "context-window":
 		if def != "" {
-			return fmt.Sprintf("Context window tokens [%s] (Enter=keep):", def)
+			return fmt.Sprintf("Context window tokens [%s] (Enter=keep; K/M ok):", def)
 		}
-		return "Context window tokens (optional; empty=unset, e.g. 1000000):"
+		return "Context window tokens (optional; empty=unset; e.g. 1M or 130K):"
 	case "max-tokens":
 		if def != "" {
-			return fmt.Sprintf("Max output tokens [%s] (Enter=keep):", def)
+			return fmt.Sprintf("Max output tokens [%s] (Enter=keep; K/M ok):", def)
 		}
-		return "Max output tokens (optional; empty=unset, e.g. 32768):"
+		return "Max output tokens (optional; empty=unset; e.g. 32768 or 32K):"
 	case "api-key":
 		return "API key (optional, hidden; empty=keep/skip):"
 	case "pricing":
@@ -1024,7 +1024,7 @@ func parseWizardPositiveInt(value string) (int, bool) {
 	if strings.TrimSpace(value) == "" {
 		return 0, true
 	}
-	v, err := strconv.Atoi(strings.TrimSpace(value))
+	v, err := config.ParseTokenCount(value)
 	if err != nil || v <= 0 {
 		return 0, false
 	}

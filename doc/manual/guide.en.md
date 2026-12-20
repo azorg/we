@@ -146,9 +146,11 @@ measured power; `energy-price-kwh` — electricity price per kWh;
 `energy-j-per-token` — calibrated energy in joules per token. Set fields
 with `we config model add|edit` flags, the optional `/wizard` step,
 `we models energy`, or TUI `/energy`. The `/wizard` also asks optional
-`context-window` (tokens) and `max-tokens` (max output tokens); empty
-input leaves them unset, and pricing prompts explicitly mean price per
-1M tokens (not the context window). Running `/wizard` again edits the
+`context-window` (tokens) and `max-tokens` (max output tokens); sizes
+accept `K`/`M` suffixes case-insensitively (for example `130K`, `1M`,
+`1.5M`) in the wizard and in `we config model add|edit` flags or
+`we config wizard`. Empty input leaves them unset, and pricing prompts
+explicitly mean price per 1M tokens (not the context window). Running `/wizard` again edits the
 current model: prompts are prefilled with current values, `Enter` keeps
 the old value, a new value updates only that field, an empty API key
 keeps the existing credential, and a `last`/`default`/`auto` selector is

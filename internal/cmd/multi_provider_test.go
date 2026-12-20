@@ -22,6 +22,39 @@ func runMainWithIO(t *testing.T, stdin string, args ...string) (int, string, str
 	return code, out.String(), errOut.String()
 }
 
+func TestConfigModelAcceptsTokenSizeSuffixes(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	code, out, errOut := runMainWithIO(t, "", "config", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434")
+	if code != 0 {
+		t.Fatalf("provider add: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "model", "add", "local", "m1", "--context-window", "130k", "--max-tokens", "32K")
+	if code != 0 {
+		t.Fatalf("model add with suffixes: code=%d out=%q err=%q", code, out, errOut)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["local"].Models["m1"]
+	if m.ContextWindow != 130000 || m.MaxTokens != 32000 {
+		t.Fatalf("suffix model limits = %+v", m)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "wizard", "--provider", "local", "--model", "m2", "--context-window", "1M", "--max-tokens", "16k")
+	if code != 0 {
+		t.Fatalf("wizard with suffixes: code=%d out=%q err=%q", code, out, errOut)
+	}
+	cfg, err = config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = cfg.Providers["local"].Models["m2"]
+	if m.ContextWindow != 1000000 || m.MaxTokens != 16000 {
+		t.Fatalf("wizard suffix model limits = %+v", m)
+	}
+}
+
 func Test_Main_ConfigWizardModelsAndCRUD(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)

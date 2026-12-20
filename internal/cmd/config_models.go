@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
@@ -308,11 +309,37 @@ func runConfigModel(streams IO, args []string) int {
 	}
 }
 
+// tokenSizeFlag accepts plain token counts or human sizes like 130K/1M.
+type tokenSizeFlag struct {
+	value int
+}
+
+func (f *tokenSizeFlag) String() string {
+	if f == nil {
+		return "0"
+	}
+	return strconv.Itoa(f.value)
+}
+
+func (f *tokenSizeFlag) Set(s string) error {
+	n, err := config.ParseTokenCount(s)
+	if err != nil {
+		// Keep negative integers for the model validation error path.
+		if v, aerr := strconv.Atoi(strings.TrimSpace(s)); aerr == nil {
+			f.value = v
+			return nil
+		}
+		return err
+	}
+	f.value = n
+	return nil
+}
+
 func runConfigModelSet(streams IO, sub string, args []string) int {
 	fs := flag.NewFlagSet("config model "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var provider, id, name, api, baseURL, authRef, apiKeyEnv, path, currency string
-	var contextWindow, maxTokens int
+	var contextWindow, maxTokens tokenSizeFlag
 	var thinking, tools, noComments bool
 	var inputCost, outputCost, cacheReadCost, cacheWriteCost float64
 	var powerWatts, energyPriceKWh, energyJPerToken float64
@@ -324,8 +351,8 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 	fs.StringVar(&baseURL, "base-url", "", "model-specific base URL override")
 	fs.StringVar(&authRef, "auth-ref", "", "model-specific auth reference")
 	fs.StringVar(&apiKeyEnv, "api-key-env", "", "model-specific credential env name")
-	fs.IntVar(&contextWindow, "context-window", 0, "context window size in tokens")
-	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum output tokens")
+	fs.Var(&contextWindow, "context-window", "context window size in tokens (K/M suffixes accepted, e.g. 130K, 1M)")
+	fs.Var(&maxTokens, "max-tokens", "maximum output tokens (K/M suffixes accepted)")
 	fs.BoolVar(&thinking, "thinking", false, "model supports thinking/reasoning")
 	fs.BoolVar(&tools, "tools", false, "model supports tool calls")
 	fs.Float64Var(&inputCost, "input-cost", 0, "API price per 1M uncached input tokens")
@@ -387,10 +414,10 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 			m.APIKeyEnv = apiKeyEnv
 		}
 		if visited["context-window"] {
-			m.ContextWindow = contextWindow
+			m.ContextWindow = contextWindow.value
 		}
 		if visited["max-tokens"] {
-			m.MaxTokens = maxTokens
+			m.MaxTokens = maxTokens.value
 		}
 		if visited["thinking"] {
 			m.Thinking = thinking
@@ -446,6 +473,7 @@ func runConfigWizard(streams IO, args []string) int {
 	fs := flag.NewFlagSet("config wizard", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var opts config.WizardOptions
+	var contextWindow, maxTokens tokenSizeFlag
 	var path string
 	var noComments, apiKeyStdin, noDefault, probe bool
 	headers := headerFlags{}
@@ -457,8 +485,8 @@ func runConfigWizard(streams IO, args []string) int {
 	fs.StringVar(&opts.Model, "model", "", "model identifier")
 	fs.StringVar(&opts.Name, "name", "", "human-readable model name")
 	fs.StringVar(&opts.ModelAPI, "model-api", "", "model-specific API override")
-	fs.IntVar(&opts.ContextWindow, "context-window", 0, "context window size in tokens")
-	fs.IntVar(&opts.MaxTokens, "max-tokens", 0, "maximum output tokens")
+	fs.Var(&contextWindow, "context-window", "context window size in tokens (K/M suffixes accepted, e.g. 130K, 1M)")
+	fs.Var(&maxTokens, "max-tokens", "maximum output tokens (K/M suffixes accepted)")
 	fs.BoolVar(&opts.Thinking, "thinking", false, "model supports thinking/reasoning")
 	fs.BoolVar(&opts.Tools, "tools", false, "model supports tool calls")
 	fs.Float64Var(&opts.InputCost, "input-cost", 0, "API price per 1M uncached input tokens")
@@ -481,6 +509,8 @@ func runConfigWizard(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we config wizard: %v\n", err)
 		return 2
 	}
+	opts.ContextWindow = contextWindow.value
+	opts.MaxTokens = maxTokens.value
 	rest := fs.Args()
 	if opts.Provider == "" && len(rest) > 0 {
 		opts.Provider = rest[0]

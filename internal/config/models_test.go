@@ -356,4 +356,29 @@ unknown-section:
 	}
 }
 
+func TestParseTokenCount(t *testing.T) {
+	cases := map[string]int{
+		"1000000": 1000000,
+		"130K":    130000,
+		"130k":    130000,
+		"1M":      1000000,
+		"1m":      1000000,
+		"1.5M":    1500000,
+		"0.5K":    500,
+		"0":       0,
+		" 2m ":    2000000,
+	}
+	for in, want := range cases {
+		got, err := ParseTokenCount(in)
+		if err != nil || got != want {
+			t.Errorf("ParseTokenCount(%q) = %d, %v; want %d", in, got, err, want)
+		}
+	}
+	for _, bad := range []string{"", "abc", "-1", "1G", "1.2.3M", "K"} {
+		if got, err := ParseTokenCount(bad); err == nil {
+			t.Errorf("ParseTokenCount(%q) = %d, want error", bad, got)
+		}
+	}
+}
+
 // EOF: "models_test.go"

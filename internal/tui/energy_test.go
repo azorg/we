@@ -81,7 +81,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 	for key, want := range map[string]string{
 		"provider":       "Provider name [opencode-go]:",
 		"model":          "Model id [deepseek-v4.1-flash]:",
-		"context-window": "Context window tokens [1000000] (Enter=keep):",
+		"context-window": "Context window tokens [1000000] (Enter=keep; K/M ok):",
 		"pricing":        "Pricing (1=cloud, 2=local, 3=skip) [1]:",
 		"save":           "Save and set default? [Y/last/default/auto/n] [Y]:",
 	} {
@@ -116,7 +116,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 	// Typing new values updates only those fields; Enter keeps the rest.
 	s = &session{cfg: cfg, mode: core.PermissionChat, modelRef: "opencode-go/deepseek-v4.1-flash", opts: Options{WorkDir: ws}}
 	s.startWizard()
-	answers := []string{"", "", "", "", "DeepSeek V4.1 Flash (updated)", "2000000", "65536", "", "", "0.5", "", "", "", "", ""}
+	answers := []string{"", "", "", "", "DeepSeek V4.1 Flash (updated)", "2m", "64K", "", "", "0.5", "", "", "", "", ""}
 	for i, ans := range answers {
 		if !s.wizard {
 			t.Fatalf("wizard ended before answer %d", i)
@@ -131,7 +131,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	m = cfg.Providers["opencode-go"].Models["deepseek-v4.1-flash"]
-	if m.Name != "DeepSeek V4.1 Flash (updated)" || m.ContextWindow != 2000000 || m.MaxTokens != 65536 || m.InputCost != 0.5 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
+	if m.Name != "DeepSeek V4.1 Flash (updated)" || m.ContextWindow != 2000000 || m.MaxTokens != 64000 || m.InputCost != 0.5 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
 		t.Fatalf("edited model = %+v", m)
 	}
 	if cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {

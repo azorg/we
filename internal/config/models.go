@@ -5,10 +5,12 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/azorg/cterm/pkg/yconf"
@@ -36,6 +38,38 @@ type Provider struct {
 
 	// Models maps model identifiers to model metadata and overrides.
 	Models map[string]Model `yaml:"models,omitempty" json:"models,omitempty"`
+}
+
+// ParseTokenCount parses a token count or human-readable size such as
+// "1000000", "130K" or "1M". K/M suffixes are case-insensitive and may be
+// fractional (e.g. 1.5M); a zero value is allowed for clearing limits.
+func ParseTokenCount(raw string) (int, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, fmt.Errorf("empty token count")
+	}
+	mult := 1.0
+	switch s[len(s)-1] {
+	case 'k', 'K':
+		mult = 1000
+		s = strings.TrimSpace(s[:len(s)-1])
+	case 'm', 'M':
+		mult = 1000000
+		s = strings.TrimSpace(s[:len(s)-1])
+	}
+	if s == "" {
+		return 0, fmt.Errorf("invalid token count %q", raw)
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0, fmt.Errorf("invalid token count %q", raw)
+	}
+	result := math.Round(v * mult)
+	maxInt := int(^uint(0) >> 1)
+	if result > float64(maxInt) {
+		return 0, fmt.Errorf("token count %q is too large", raw)
+	}
+	return int(result), nil
 }
 
 // Model describes one model entry within a provider.
