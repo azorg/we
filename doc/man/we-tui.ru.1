@@ -1,0 +1,210 @@
+.TH WE-TUI 1 "2026-12-21" "we 0.0.1" "Руководство We Extend (we)"
+.SH НАЗВАНИЕ
+we-tui \- запуск интерактивного терминального интерфейса
+.SH СИНТАКСИС
+.B we
+[\fIглобальные флаги\fR] \fBtui\fR [\fIопции\fR]
+.SH ОПИСАНИЕ
+.B we tui
+открывает интерактивный терминальный интерфейс с заголовком, транскриптом,
+редактором и футером. Вызов
+.B we
+без аргументов на TTY запускает тот же интерфейс. Поддерживаются
+slash-команды для справки, сессий, выбора модели, прав, маскирования, MCP
+и настроек, а также единое дерево конфигурации \fB/config\fR, общее с CLI.
+Если стандартный ввод или вывод не является TTY, используется построчный
+режим. Режим TUI \fBregular\fR отключает alternate screen и сохраняет
+нативный scrollback.
+.PP
+В TUI действия, требующие подтверждения, открывают общее меню доверия;
+режимы прав, доверие проекту, маскирование и файлы конфигурации общие с
+CLI. Сессии, выбор модели, горячие клавиши и дерево конфигурации хранятся в
+каталоге агента (по умолчанию \fI~/.we\fR).
+.PP
+Полная английская справка —
+.B we tui --help
+(она же \fB\-help\fR/\fB\-\-help\fR), краткий список опций —
+.B we tui -h
+(\fB\-\-h\fR). Обе формы завершаются с кодом 0.
+.SH ОПЦИИ
+.TP
+.BI \-\-model " ССЫЛКА"
+Ссылка на модель \fIпровайдер/модель[:thinking]\fR.
+.TP
+.BI \-\-models " ШАБЛОНЫ"
+Шаблоны моделей через запятую для \fB/model\fR и переключения Ctrl+P.
+.TP
+.BI \-\-permission\-mode " РЕЖИМ"
+Режим прав: \fBchat\fR, \fBask\fR (алиас \fBread\-all\fR),
+\fBaccept\-edits\fR или \fBfull\-access\fR (алиас \fBall\fR).
+.TP
+.B \-\-full\-access, \-\-yolo, \-\-auto
+Дать любые полномочия на этот запуск TUI (равно
+.BR "\-\-permission\-mode full\-access" ).
+.TP
+.BI \-\-tui\-mode " РЕЖИМ"
+Режим TUI: \fBfullscreen\fR (alternate screen, по умолчанию) или
+\fBregular\fR (нативный scrollback).
+.TP
+.BI \-\-thinking " УРОВЕНЬ"
+Начальный уровень thinking: \fBoff\fR, \fBminimal\fR, \fBlow\fR,
+\fBmedium\fR, \fBhigh\fR, \fBxhigh\fR или \fBmax\fR.
+.TP
+.B \-\-no\-mcp
+Не запускать настроенные MCP-серверы.
+.TP
+.BI \-\-no\-context\-files ", " \-nc
+Не загружать контекстные файлы \fIAGENTS.md\fR/\fICLAUDE.md\fR.
+.TP
+.B \-\-verbose
+Включить подробную стартовую диагностику и debug-логи.
+.TP
+.BI \-\-log\-level " УРОВЕНЬ"
+Уровень логов: \fBdebug\fR, \fBinfo\fR, \fBwarn\fR или \fBerror\fR.
+.TP
+.B \-\-offline
+Отключить сетевые операции запуска (как \fBWE_OFFLINE=1\fR).
+.TP
+.BI \-\-extension " PATH", " \-e " PATH
+Загрузить каталог или манифест расширения (повторяемо).
+.TP
+.BI \-\-no\-extensions ", " \-ne
+Отключить обнаружение расширений; явные пути всё равно загружаются.
+.TP
+.BI \-\-skill " PATH"
+Загрузить файл или каталог skill (повторяемо).
+.TP
+.BI \-\-no\-skills ", " \-ns
+Отключить обнаружение skills; явные пути всё равно загружаются.
+.TP
+.BI \-\-prompt\-template " PATH"
+Загрузить файл или каталог шаблонов промптов (повторяемо).
+.TP
+.BI \-\-no\-prompt\-templates ", " \-np
+Отключить обнаружение шаблонов промптов.
+.TP
+.BI \-\-theme " PATH"
+Загрузить файл или каталог темы (повторяемо).
+.TP
+.BI \-\-use\-theme " ИМЯ"
+Задать начальную тему интерактивного режима для этого запуска.
+.TP
+.B \-\-no\-themes
+Отключить обнаружение пользовательских тем.
+.TP
+.BI \-\-continue ", " \-c
+Продолжить последнюю сессию для текущего каталога.
+.TP
+.BI \-\-resume ", " \-r
+Открыть выбор сессии при старте; необязательный аргумент с ID сессии
+возобновляет её напрямую.
+.TP
+.BI \-\-session " ССЫЛКА"
+Путь или ID сессии для открытия или создания.
+.TP
+.BI \-\-session\-id " ID"
+Использовать этот ID сессии и создать её при отсутствии.
+.TP
+.BI \-\-fork " ССЫЛКА"
+Ответвить сессию по пути или ID в текущем каталоге.
+.TP
+.BI \-\-name " ИМЯ", " \-n " ИМЯ
+Задать отображаемое имя сессии.
+.TP
+.BI \-\-approve ", " \-a
+Доверять проектным ресурсам только на этот запуск TUI без записи в
+trust-хранилище.
+.TP
+.BI \-\-no\-approve ", " \-na
+Не доверять проектным ресурсам на этот запуск TUI, даже при сохранённом
+решении.
+.TP
+.BI \-\-session\-dir " DIR"
+Каталог хранения сессий (по умолчанию из конфигурации или
+\fI~/.we/sessions\fR).
+.TP
+.B \-\-no\-session
+Отключить локальное сохранение сессий в TUI.
+.TP
+.BI \-\-system\-prompt " ТЕКСТ|ФАЙЛ"
+Текст или путь файла системного промпта (заменяет значение по умолчанию).
+.TP
+.BI \-\-append\-system\-prompt " ТЕКСТ|ФАЙЛ"
+Дописать текст или файл к системному промпту (повторяемо).
+.TP
+.BI \-\-tools " СПИСОК", " \-t " СПИСОК
+Список разрешённых инструментов или корректировки \fB+name\fR/\fB\-name\fR
+(повторяемо).
+.TP
+.BI \-\-exclude\-tools " СПИСОК", " \-xt " СПИСОК
+Исключить инструменты по имени или шаблону (повторяемо).
+.TP
+.BI \-\-no\-tools ", " \-nt
+Отключить все инструменты.
+.TP
+.BI \-\-no\-builtin\-tools ", " \-nbt
+Отключить встроенные инструменты; инструменты MCP остаются.
+.TP
+.BI \-h ", " \-\-h
+Краткий список опций.
+.TP
+.BI \-help ", " \-\-help
+Полная справка: описание, переменные окружения, флаги и примеры.
+.SH КОМАНДЫ TUI
+Для каждой команды поддерживаются живое автодополнение и встроенная справка
+через
+.BR /help ,
+.B "/help <команда>"
+и
+.BR "/<команда> -h" / "--help"
+без выполнения действия.
+.PP
+Модели и настройки: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR,
+\fB/config\fR.
+.PP
+Приватность: \fB/preview-request\fR.
+.PP
+Сеть: \fB/web\fR; \fB/web on\fR включает встроенные \fBweb_search\fR и
+\fBweb_fetch\fR в текущей сессии, \fB/web off\fR выключает их (по
+умолчанию при старте выключено).
+.PP
+Сессии: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR,
+\fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
+.PP
+Контекст: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR,
+\fB/changelog\fR.
+.PP
+Общие: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/quit\fR,
+\fB/exit\fR. Динамические при включении: \fB/skill:<name>\fR и
+\fB/<prompt-template>\fR.
+.PP
+\fB/config\fR открывает единое дерево конфигурации/состояния, общее с CLI:
+\fB/config <ветка>\fR входит в ветку, а
+\fB/config get|set|unset <ветка:путь> [<значение>]\fR или
+\fB/config show|validate|reload [<цель>]\fR применяют напрямую. Ветки —
+\fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR (\fImodels.yaml\fR),
+\fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR (\fImcp.yaml\fR),
+\fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR)
+и \fBauth\fR (\fIauth.yaml\fR).
+.PP
+Горячие клавиши следуют умолчаниям pi (например, Ctrl+L открывает
+\fB/model\fR, Ctrl+P переключает scoped-модели, Ctrl+O разворачивает вывод
+инструментов, Ctrl+T переключает thinking, Shift+Tab циклически меняет
+thinking, Escape отменяет); просмотреть и переназначить их можно через
+\fB/config keys\fR и \fIkeybindings.yaml\fR. Язык интерфейса задаётся
+\fBconfig:ui.lang\fR (\fBauto\fR, \fBru\fR или \fBen\fR).
+.SH ПРИМЕРЫ
+.PP
+.nf
+we tui
+we tui --permission-mode full-access
+we tui --model local/llama3.1
+we tui --tui-mode regular
+we tui --resume
+we tui --help
+.fi
+.SH СМ. ТАКЖЕ
+.BR we (1),
+.BR we-config (1),
+.BR we-run (1),
+.BR we-session (1)

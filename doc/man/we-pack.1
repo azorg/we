@@ -1,0 +1,119 @@
+.TH WE-PACK 1 "2026-12-21" "we 0.0.1" "We Extend (we) Manual"
+.SH NAME
+we-pack \- pack, export or import extension packages
+.SH SYNOPSIS
+.B we
+[\fIglobal flags\fR] \fBpack\fR <path> [<out>] [\fIoptions\fR]
+.br
+.B we
+[\fIglobal flags\fR] \fBpack\fR export <path> [<out>] [\fIoptions\fR]
+.br
+.B we
+[\fIglobal flags\fR] \fBpack\fR import <pack> --yes [\fIoptions\fR]
+.SH DESCRIPTION
+.B we pack
+is the top-level alias for extension packaging. It packs an extension
+directory into a \fB.we-pack\fR archive (tar.gz with \fIMANIFEST.sha256\fR
+and review hash, optional detached Ed25519 \fIMANIFEST.sig\fR), or imports
+and installs a reviewed package. Installation never executes extension code
+and requires explicit \fB--yes\fR after reviewing the package hash, signature
+and permissions.
+.PP
+The underlying commands are \fBwe ext pack\fR and \fBwe ext install\fR;
+\fBexport\fR and \fBimport\fR are aliases for them. Trusted public keys are
+read from \fI~/.we/trusted-keys\fR or \fB--trusted-keys\fR. Without a trusted
+key an explicit \fB--yes\fR is required; a tampered file or invalid signature
+is rejected. The default signing key is \fI~/.we/keys/we-signing.key\fR
+(mode 0600) and is auto-generated when missing. Use
+.B we pack --help
+for full English help and
+.B we pack -h
+for the short option list; both exit with status 0.
+.SH COMMANDS
+.TP
+.B pack \fR<path> [<out>]
+Create a \fB.we-pack\fR archive from an extension directory; a positional
+output path or \fB--out\fR selects the archive path.
+.TP
+.B export \fR<path> [<out>]
+Alias for \fBpack\fR.
+.TP
+.B import \fR<pack> --yes
+Review and install a \fB.we-pack\fR archive without executing its code.
+.TP
+.B <path> [<out>]
+Without an explicit subcommand, the first argument is treated as a path to
+pack.
+.SH OPTIONS
+.TP
+.BI \-\-out " PATH"
+Output \fB.we-pack\fR archive path.
+.TP
+.B \-\-sign
+Sign the package with the default Ed25519 key; the key pair is generated
+automatically when missing and its paths and fingerprint are reported.
+.TP
+.BI \-\-sign\-key " FILE"
+Ed25519 private key PEM for detached \fIMANIFEST.sig\fR; generated
+automatically when missing.
+.TP
+.B \-\-yes
+Confirm installation after reviewing the package and permissions.
+.TP
+.B \-\-overwrite
+Overwrite an existing extension on \fBimport\fR.
+.TP
+.BI \-\-dir " DIR"
+Destination extensions root for \fBimport\fR (default \fI~/.we/ext\fR).
+.TP
+.BI \-\-trusted\-keys " DIR"
+Directory with trusted Ed25519 \fI.pub\fR keys (default
+\fI~/.we/trusted-keys\fR).
+.TP
+.BI \-\-review\-token " HASH"
+Expected review hash of the package: \fBsha256:<hex>\fR or \fB<hex>\fR.
+.TP
+.BI \-h ", " \-\-h
+Show the short option list.
+.TP
+.BI \-help ", " \-\-help
+Show full help with description, commands, environment variables, flags and
+examples.
+.SH ENVIRONMENT
+.TP
+.B WE_AGENT_DIR
+Agent directory (default \fI~/.we\fR).
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Logger level and optional log file path.
+.TP
+.B WE_OFFLINE
+Disable startup network operations.
+.SH FILES
+.TP
+.I *.we-pack
+Extension package archive: tar.gz with \fIMANIFEST.sha256\fR and optional
+detached \fIMANIFEST.sig\fR.
+.TP
+.I ~/.we/keys/we-signing.key
+Default Ed25519 signing key (mode 0600; public key alongside).
+.TP
+.I ~/.we/trusted-keys/*.pub
+Trusted verification keys.
+.TP
+.I ~/.we/ext/
+Default destination for installed extensions.
+.SH EXAMPLES
+.PP
+.nf
+we pack ~/.we/ext/hello
+we pack ~/.we/ext/hello --sign
+we pack export ~/.we/ext/hello out.we-pack
+we pack import out.we-pack --yes
+we pack import out.we-pack --yes --trusted-keys ~/.we/trusted-keys
+we pack --help
+.fi
+.SH SEE ALSO
+.BR we (1),
+.BR we-ext (1),
+.BR we-config (1)

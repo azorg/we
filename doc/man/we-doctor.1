@@ -1,0 +1,89 @@
+.TH WE-DOCTOR 1 "2026-12-21" "we 0.0.1" "We Extend (we) Manual"
+.SH NAME
+we-doctor \- diagnose configuration, providers, credentials, permissions and paths
+.SH SYNOPSIS
+.B we
+[\fIglobal flags\fR] \fBdoctor\fR [\fIoptions\fR]
+.SH DESCRIPTION
+.B we doctor
+prints a safe diagnostic report and never prints secret values. Checks cover
+configuration validity and warnings, provider and model resolution,
+credential presence (booleans only), the permissions store and rules,
+redaction state, the session directory and sandbox availability. Optional
+probes can perform short network requests to configured endpoints.
+.PP
+The report includes the sandbox kind (\fBlinux-bwrap\fR or \fBnone\fR), the
+configuration file path and effective settings summary. Use
+.B we doctor --help
+for full English help and
+.B we doctor -h
+for the short option list; both exit with status 0.
+.SH OPTIONS
+.TP
+.BI \-\-config " FILE"
+Configuration file path.
+.TP
+.BI \-\-session\-dir " DIR"
+Session storage directory override.
+.TP
+.B \-\-json
+Print the report as JSON.
+.TP
+.B \-\-probe\-local
+Probe local provider endpoints.
+.TP
+.B \-\-probe\-api
+Probe configured API endpoints without sending credentials.
+.TP
+.B \-\-probe\-mcp
+Start and probe configured stdio MCP servers.
+.TP
+.B \-\-strict
+Exit with status 1 when warnings are present.
+.TP
+.BI \-h ", " \-\-h
+Show the short option list.
+.TP
+.BI \-help ", " \-\-help
+Show full help with description, environment variables, flags and examples.
+.SH ENVIRONMENT
+.TP
+.B WE_AGENT_DIR
+Agent directory (default \fI~/.we\fR).
+.TP
+.B WE_SESSION_DIR
+Session storage directory override.
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Logger level and optional log file path.
+.TP
+.B WE_OFFLINE
+Disable network probes during the run.
+.TP
+.B OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY
+Credentials whose presence is reported without their values.
+.SH EXIT STATUS
+.TP
+.B 0
+Report completed without fatal errors (and without warnings when
+\fB--strict\fR is set).
+.TP
+.B 1
+Runtime error, or warnings present with \fB--strict\fR.
+.TP
+.B 2
+Usage or argument error.
+.SH EXAMPLES
+.PP
+.nf
+we doctor
+we doctor --json
+we doctor --probe-local
+we doctor --probe-api --strict
+we doctor --config /tmp/config.yaml
+we doctor --help
+.fi
+.SH SEE ALSO
+.BR we (1),
+.BR we-config (1),
+.BR we-run (1)

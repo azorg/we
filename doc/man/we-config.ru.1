@@ -1,0 +1,342 @@
+.TH WE-CONFIG 1 "2026-12-21" "we 0.0.1" "Руководство We Extend (we)"
+.SH НАЗВАНИЕ
+we-config \- просмотр и управление конфигурацией через единое адресуемое дерево
+.SH СИНТАКСИС
+.B we
+[\fIглобальные флаги\fR] \fBconfig\fR [\fIопции\fR]
+.br
+.B we
+[\fIглобальные флаги\fR] \fBconfig\fR \fBget|set|unset\fR \fIветка\fR:\fIпуть\fR [\fIзначение\fR]
+.br
+.B we
+[\fIглобальные флаги\fR] \fBconfig\fR \fBshow|validate|reload\fR [\fIцель\fR]
+.br
+.B we
+[\fIглобальные флаги\fR] \fBconfig\fR \fIветка\fR \fIоперация\fR [\fIаргументы\fR...]
+.br
+.B we
+[\fIглобальные флаги\fR] \fBconfig\fR \fBinit|path|migrate|edit|reset\fR [\fIопции\fR]
+.SH ОПИСАНИЕ
+.B we config
+предоставляет единое дерево конфигурации и состояния, общее с TUI. Ветки
+отображаются на файлы: \fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR
+(\fImodels.yaml\fR), \fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR
+(\fImcp.yaml\fR), \fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR
+(\fItrust.yaml\fR) и \fBauth\fR (\fIauth.yaml\fR). Канонические пути
+листьев — \fB<ветка>:<путь>\fR; необязательный ведущий \fB/\fR допускается.
+Примеры: \fBconfig:theme\fR, \fBconfig:ui.lang\fR,
+\fBconfig:permission-mode\fR, \fBconfig:redaction.disable\fR,
+\fBconfig:limits.bash-timeout-ms\fR, \fBconfig:http-proxy\fR,
+\fBmodels:default-model\fR, \fBkeys:app.model.select\fR,
+\fBmcp:servers.<name>.url\fR, \fBtrust:decisions.<workspace>.decision\fR и
+\fBauth:entries.<provider>.type\fR.
+.PP
+Без аргументов на TTY открывается интерактивный обход дерева от корня; вне
+TTY команда печатает usage и не ждёт ввода. TAB и Shift+Tab циклически
+перебирают кандидатов с \fB(i/N)\fR, ввод фильтрует, Enter входит или
+применяет, Escape возвращает или отменяет без записи. Прямые формы:
+\fBget|set|unset <путь> [<значение>]\fR и
+\fBshow|validate|reload [<цель>]\fR. Для \fBset\fR без значения на TTY
+открывается интерактивный ввод с циклическим TAB; для секретных листьев
+ввод скрытый. Вне TTY отсутствие значения — ошибка.
+.PP
+Секретные листья скрыты в общих операциях \fBget\fR, \fBshow\fR и
+\fBlist\fR; только явные \fBauth print-api-key\fR и
+\fBauth print-bearer-token\fR печатают учётные данные. Удалённые
+верхнеуровневые команды и алиасы возвращают подсказку канонического пути без
+выполнения. Файловые операции (\fBinit\fR, \fBpath\fR, \fBmigrate\fR,
+\fBedit\fR, \fBreset\fR) — обслуживание файлов конфигурации только из CLI.
+Неизвестные ключи конфигурации дают предупреждение и сохраняются при
+записи; \fBstrict-config: true\fR или \fBWE_STRICT_CONFIG=true\fR делают их
+fail-closed ошибкой.
+.PP
+Полная английская справка —
+.B we config --help
+(она же \fB\-help\fR/\fB\-\-help\fR), краткий список опций —
+.B we config -h
+(\fB\-\-h\fR). Обе формы завершаются с кодом 0. Операции веток также
+поддерживают иерархическую справку, например
+.BR "we help config models" .
+.SH КОМАНДЫ
+.TP
+.B get \fR<ветка:путь>
+Напечатать одно эффективное значение (секреты замаскированы).
+.TP
+.B set \fR<ветка:путь> [<значение>]
+Задать одно значение; без значения используется интерактивный ввод на TTY.
+Значения могут содержать пробелы.
+.TP
+.B unset \fR<ветка:путь>
+Сбросить необязательное значение к значению по умолчанию.
+.TP
+.B show \fR[<цель>]
+Напечатать эффективную конфигурацию, сводку ветки или значение
+\fBветка:путь\fR; \fB--format yaml|json\fR выбирает представление.
+.TP
+.B validate \fR[<цель>]
+Проверить файлы конфигурации, ветку или \fBветка:путь\fR.
+.TP
+.B reload
+Перечитать и проверить конфигурацию с диска.
+.TP
+.B init
+Создать файл конфигурации со значениями по умолчанию (только CLI;
+\fB--format json\fR — второй формат).
+.TP
+.B path
+Напечатать путь файла конфигурации (только CLI).
+.TP
+.B migrate
+Добавить новые ключи, сохранив значения, комментарии и неизвестные ключи
+(только CLI; \fB--backup\fR сохраняет копию \fI.bak\fR).
+.TP
+.B edit
+Открыть файл конфигурации в \fB$VISUAL\fR/\fB$EDITOR\fR (по умолчанию
+\fBvi\fR) и проверить его.
+.TP
+.B reset
+Удалить файлы конфигурации из каталога агента.
+.TP
+.B config \fR<операция>
+Операции ветки: \fBshow\fR, \fBvalidate\fR, \fBreload\fR и
+\fBredaction status|preview\fR.
+.TP
+.B models \fR<операция>
+Операции ветки: \fBlist\fR, \fBadd\fR, \fBedit\fR, \fBremove\fR,
+\fBprovider\fR (\fBadd|edit|remove|list\fR), \fBmodel\fR
+(\fBadd|edit|remove|list|default\fR), \fBenergy\fR и \fBcalibrate\fR.
+Без аргументов на TTY (или с \fB--interactive\fR) запускается интерактивный
+мастер провайдера и модели.
+.TP
+.B keys \fR<операция>
+Операции ветки: \fBlist\fR, \fBreset\fR, \fB--defaults\fR и
+\fB<action> <keys|default|disable>\fR. Без аргументов на TTY открывается
+интерактивный редактор привязок.
+.TP
+.B mcp \fR<операция>
+Операции ветки: \fBlist\fR, \fBadd\fR, \fBedit\fR, \fBremove\fR,
+\fBenable\fR, \fBdisable\fR, \fBexpose\fR, \fBprobe\fR, \fBcall\fR,
+\fBlogin\fR и \fBlogout\fR.
+.TP
+.B permissions \fR<операция>
+Операции ветки: \fBlist\fR, \fBallow\fR, \fBdeny\fR, \fBrevoke\fR,
+\fBreset\fR, \fBmode\fR, \fBread-all\fR и \fBall\fR. Директивы
+\fBread-all\fR и \fBall\fR раскрываются в правила с ресурсом \fB**\fR.
+.TP
+.B trust \fR<операция>
+Операции ветки: \fBstatus\fR, \fBallow\fR, \fBdeny\fR, \fBreset\fR и
+\fBlist\fR для рабочих каталогов (по умолчанию — текущий каталог).
+.TP
+.B auth \fR<операция>
+Операции ветки: \fBstatus\fR, \fBset\fR, \fBlogin\fR, \fBlogout\fR,
+\fBcheck\fR, \fBprint-api-key\fR и \fBprint-bearer-token\fR. В 0.0.1 ветка
+управляет API-ключами; вывод учётных данных выполняется только явными
+операциями \fBprint-*\fR.
+.SH ОПЦИИ
+.TP
+.BI \-\-path " FILE"
+Путь файла конфигурации для операции.
+.TP
+.B \-\-no\-comments
+Не добавлять сгенерированные комментарии YAML при записи.
+.TP
+.BI \-\-format " FORMAT"
+Формат вывода или файла: \fByaml\fR (по умолчанию) или \fBjson\fR (для
+\fBshow\fR и \fBinit\fR).
+.TP
+.B \-\-backup
+Сохранить копию \fI.bak\fR при миграции файла конфигурации.
+.TP
+.B \-\-json
+Печатать JSON (операции list, status, check, probe, call, energy и
+redaction).
+.TP
+.B \-\-interactive
+Запустить интерактивный мастер провайдера/модели (\fBmodels\fR) или
+редактор привязок (\fBkeys\fR) даже при перенаправленном вводе.
+.TP
+.B \-\-defaults
+Записать встроенные значения по умолчанию для привязок
+(\fBkeys --defaults\fR).
+.TP
+.BI \-\-provider " ИМЯ"
+Имя провайдера для операций моделей, auth и permissions.
+.TP
+.BI \-\-api " TYPE", " \-\-base\-url " URL
+Тип API провайдера (\fBanthropic-messages\fR, \fBopenai-completions\fR,
+\fBgoogle-generative-ai\fR, \fBollama\fR) и базовый URL.
+.TP
+.BI \-\-model " ID", " \-\-name " ИМЯ
+Идентификатор модели и её отображаемое имя.
+.TP
+.BI \-\-proxy " URL", " \-\-provider\-proxy " URL
+HTTP или SOCKS5 прокси для модели или провайдера:
+\fIhttp://[user:password@]host[:port]\fR (порт по умолчанию 3128) или
+\fIsocks5://[user:password@]host[:port]\fR (порт по умолчанию 1080); пустое
+значение очищает прокси. Прокси модели имеет приоритет над прокси
+провайдера, а тот — над глобальным \fBhttp-proxy\fR.
+.TP
+.BI \-\-context\-window " N", " \-\-max\-tokens " N
+Окно контекста модели и максимум выходных токенов; суффиксы \fBK\fR/\fBM\fR
+принимаются (например \fB130K\fR, \fB1M\fR).
+.TP
+.B \-\-thinking, \-\-tools
+Отметить поддержку моделью thinking/reasoning или вызовов инструментов.
+.TP
+.BI \-\-input\-cost " F", " \-\-output\-cost " F
+Цена за 1M некэшированных входных или выходных токенов.
+.TP
+.BI \-\-cache\-read\-cost " F", " \-\-cache\-write\-cost " F
+Цена за 1M токенов чтения или записи кэша.
+.TP
+.BI \-\-currency " CODE"
+Код валюты цен (по умолчанию \fBUSD\fR).
+.TP
+.BI \-\-power\-watts " F", " \-\-energy\-price\-kwh " F
+Мощность локальной модели в ваттах и цена электроэнергии за кВт·ч.
+.TP
+.BI \-\-energy\-j\-per\-token " F"
+Калиброванная энергия на токен в джоулях (имеет приоритет над
+\fBpower-watts\fR, если задана).
+.TP
+.B \-\-no\-default
+Не менять \fBmodels:default-model\fR при добавлении или правке модели.
+.TP
+.B \-\-api\-key\-stdin
+Прочитать API-ключ из стандартного ввода без эха.
+.TP
+.B \-\-probe
+Проверить доступность провайдера после сохранения модели или провайдера.
+.TP
+.BI \-\-header " KEY=VALUE"
+Дополнительный HTTP-заголовок (повторяемо; провайдер модели и MCP add).
+.TP
+.BI \-\-api\-key " КЛЮЧ"
+API-ключ для \fBauth set\fR/\fBlog in\fR. Предпочитайте
+\fB--api-key-stdin\fR или переменную окружения, так как аргументы видны в
+списке процессов.
+.TP
+.BI \-\-command " CMD", " \-\-arg " ARG, " \-\-env " KEY=VALUE
+Команда stdio-сервера MCP, повторяемый аргумент и переменная окружения.
+.TP
+.BI \-\-url " URL", " \-\-exposure " РЕЖИМ
+Endpoint MCP (stdio/HTTP) и экспозиция инструментов: \fBdirect\fR (по
+умолчанию), \fBcodemode\fR или \fBdeferred\fR.
+.TP
+.BI \-\-scope " ОБЛАСТЬ"
+Область правил или конфигурации: \fBsession\fR, \fBproject\fR, \fBuser\fR
+или \fBall\fR в зависимости от операции (по умолчанию \fBproject\fR для
+правил и \fBglobal\fR для конфигурации MCP).
+.TP
+.BI \-\-project " DIR"
+Путь workspace для проектных операций (по умолчанию — текущий каталог).
+.TP
+.BI \-\-resource " ШАБЛОН", " \-\-id " ID, " \-\-tool " ИМЯ
+Шаблон ресурса, ID правила и имя инструмента для операций прав.
+.TP
+.BI \-h ", " \-\-h
+Краткий список опций.
+.TP
+.BI \-help ", " \-\-help
+Полная справка: описание, команды, переменные окружения, флаги и примеры.
+.SH ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
+.TP
+.B WE_AGENT_DIR
+Каталог агента (по умолчанию \fI~/.we\fR).
+.TP
+.B WE_STRICT_CONFIG
+При истинном значении неизвестные ключи конфигурации дают fail-closed
+ошибку вместо предупреждения.
+.TP
+.B WE_PROVIDER, WE_MODEL, WE_BASE_URL, WE_PERMISSION_MODE
+Переопределения времени запуска, отражающиеся в эффективных значениях.
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Уровень логов и необязательный путь файла логов.
+.TP
+.B WE_OFFLINE
+Отключить сетевые операции запуска (например, проверки probe).
+.TP
+.B OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY
+Учётные данные провайдеров из окружения; секреты также могут храниться в
+\fIauth.yaml\fR/\fIauth.json\fR (режим 0600).
+.SH ФАЙЛЫ
+.TP
+.I ~/.we/config.yaml
+Пользовательская конфигурация (JSON \fIconfig.json\fR — второй формат).
+.TP
+.I ~/.we/models.yaml
+Провайдеры, модели, default-model, цены и энергия (JSON — второй формат).
+.TP
+.I ~/.we/keybindings.yaml
+Привязки действий TUI (JSON — второй формат; создаётся при первом вызове).
+.TP
+.I ~/.we/mcp.yaml
+MCP-серверы stdio и HTTP (JSON \fImcp.json\fR — второй формат).
+.TP
+.I ~/.we/permissions.yaml
+Правила и гранты прав по каноническому пути workspace (режим 0600; JSON —
+второй формат).
+.TP
+.I ~/.we/trust.yaml
+Решения доверия проектам по каноническому пути workspace.
+.TP
+.I ~/.we/auth.yaml
+Сохранённые учётные данные (режим 0600; JSON \fIauth.json\fR
+поддерживается; в файлы конфигурации не записываются).
+.TP
+.I ~/.we/lock/
+Файлы блокировки записи файлов конфигурации (режим 0700; для проектных
+файлов — \fI.we/lock/\fR).
+.TP
+.I .we/
+Проектные файлы конфигурации и наложения загружаются только после решения
+о доверии.
+.SH ПРИМЕРЫ
+.PP
+.nf
+we config
+we config get config:theme
+we config set config:theme gost
+we config set config:ui.lang ru
+we config set config:permission-mode ask
+we config set models:default-model local/llama3.1
+we config set config:http-proxy http://proxy.example:3128
+we config unset config:theme
+we config show
+we config show --format json
+we config show models
+we config validate
+we config validate config
+we config reload
+we config models
+we config models list --json
+we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we config models provider add local --api ollama --base-url http://localhost:11434
+we config models model default local/llama3.1
+we config models energy local/q --power-watts 220 --energy-price-kwh 0.15
+we config models calibrate local/q --power-watts 220 --runs 3
+we config keys --defaults
+we config keys app.model.select "Ctrl+L, Alt+X"
+we config mcp list
+we config mcp add local --command mcp-server --arg --stdio
+we config permissions list
+we config permissions read-all
+we config permissions all --scope session
+we config trust status
+we config auth status --provider anthropic
+echo "$OPENAI_API_KEY" | we config auth set --provider openai --api-key-stdin
+we config config redaction status --json
+we config config redaction preview "alice@example.com"
+we config init
+we config path
+we config migrate --backup
+we config edit
+we config reset
+we config --help
+.fi
+.SH СМ. ТАКЖЕ
+.BR we (1),
+.BR we-run (1),
+.BR we-tui (1),
+.BR we-session (1)
