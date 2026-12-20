@@ -39,6 +39,8 @@ func BaseWizardSteps() []WizardStep {
 		{Key: "name", Prompt: "Model name (optional):"},
 		{Key: "context-window", Prompt: "Context window tokens (optional; empty=unset, e.g. 1000000):"},
 		{Key: "max-tokens", Prompt: "Max output tokens (optional; empty=unset, e.g. 32768):"},
+		{Key: "thinking", Prompt: "Thinking (true|false) [false]:", Default: "false"},
+		{Key: "tools", Prompt: "Tools (true|false) [false]:", Default: "false"},
 		{Key: "api-key", Prompt: "API key (optional, hidden; empty=skip):"},
 		{Key: "pricing", Prompt: "Pricing (1=cloud, 2=local, 3=skip) [3]:", Default: DefaultWizardPricing},
 		{Key: "save", Prompt: "Save and set default? [Y/last/default/auto/n]:", Default: DefaultWizardSave},
@@ -73,8 +75,10 @@ func defaultWizardDefaults() map[string]string {
 		"base-url":           DefaultWizardBaseURL,
 		"model":              "",
 		"name":               "",
-		"context-window":     "",
-		"max-tokens":         "",
+		"context-window":     strconv.Itoa(DefaultWizardContextWindow),
+		"max-tokens":         strconv.Itoa(DefaultWizardMaxTokens),
+		"thinking":           "false",
+		"tools":              "false",
 		"api-key":            "",
 		"pricing":            DefaultWizardPricing,
 		"input-cost":         "",
@@ -111,12 +115,16 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string {
 	if strings.TrimSpace(m.Name) != "" {
 		d["name"] = m.Name
 	}
+	d["context-window"] = ""
 	if m.ContextWindow > 0 {
 		d["context-window"] = strconv.Itoa(m.ContextWindow)
 	}
+	d["max-tokens"] = ""
 	if m.MaxTokens > 0 {
 		d["max-tokens"] = strconv.Itoa(m.MaxTokens)
 	}
+	d["thinking"] = strconv.FormatBool(m.Thinking)
+	d["tools"] = strconv.FormatBool(m.Tools)
 	d["input-cost"] = wizardFloatString(m.InputCost)
 	d["output-cost"] = wizardFloatString(m.OutputCost)
 	d["cache-read-cost"] = wizardFloatString(m.CacheReadCost)
@@ -182,14 +190,24 @@ func WizardPrompt(key, def string) string {
 		return "Model name (optional):"
 	case "context-window":
 		if def != "" {
-			return fmt.Sprintf("Context window tokens [%s] (Enter=keep; K/M ok):", def)
+			return fmt.Sprintf("Context window tokens [%s] (Enter=keep; 0=unset; K/M ok):", def)
 		}
 		return "Context window tokens (optional; empty=unset; e.g. 1M or 130K):"
 	case "max-tokens":
 		if def != "" {
-			return fmt.Sprintf("Max output tokens [%s] (Enter=keep; K/M ok):", def)
+			return fmt.Sprintf("Max output tokens [%s] (Enter=keep; 0=unset; K/M ok):", def)
 		}
 		return "Max output tokens (optional; empty=unset; e.g. 32768 or 32K):"
+	case "thinking":
+		if def == "" {
+			def = "false"
+		}
+		return fmt.Sprintf("Thinking (true|false) [%s]:", def)
+	case "tools":
+		if def == "" {
+			def = "false"
+		}
+		return fmt.Sprintf("Tools (true|false) [%s]:", def)
 	case "api-key":
 		return "API key (optional, hidden; empty=keep/skip):"
 	case "pricing":
@@ -254,6 +272,8 @@ func WizardChoices(key string) []string {
 		return []string{"anthropic-messages", "openai-completions", "google-generative-ai", "ollama"}
 	case "pricing":
 		return []string{"1", "2", "3"}
+	case "thinking", "tools":
+		return []string{"true", "false"}
 	case "save":
 		return []string{DefaultWizardSave, "last", "default", "auto", "n"}
 	case "currency":
@@ -362,9 +382,17 @@ func (st *WizardState) Submit(line string) (echo string, done bool, err error) {
 			return "", false, fmt.Errorf("%s must be a non-negative number", step.Key)
 		}
 	case "context-window", "max-tokens":
-		if _, ok := parseWizardPositiveInt(val); !ok {
+		if isWizardUnsetToken(val) {
+			val = ""
+		} else if _, ok := parseWizardPositiveInt(val); !ok {
 			return "", false, fmt.Errorf("%s must be a positive integer", step.Key)
 		}
+	case "thinking", "tools":
+		b, berr := ParseBool(step.Key, val)
+		if berr != nil {
+			return "", false, berr
+		}
+		val = strconv.FormatBool(b)
 	case "pricing":
 		if val != "1" && val != "2" && val != "3" {
 			return "", false, errors.New("pricing must be 1, 2 or 3")
@@ -460,6 +488,18 @@ func (st *WizardState) Options() WizardOptions {
 	if v, ok := parseWizardPositiveInt(st.Data["max-tokens"]); ok {
 		opts.MaxTokens = v
 	}
+	if raw, ok := st.Data["thinking"]; ok {
+		if b, berr := ParseBool("thinking", raw); berr == nil {
+			opts.Thinking = b
+			opts.ThinkingSet = true
+		}
+	}
+	if raw, ok := st.Data["tools"]; ok {
+		if b, berr := ParseBool("tools", raw); berr == nil {
+			opts.Tools = b
+			opts.ToolsSet = true
+		}
+	}
 	for _, key := range []string{"input-cost", "output-cost", "cache-read-cost", "cache-write-cost", "power-watts", "energy-price-kwh", "energy-j-per-token"} {
 		if v, ok := parseWizardFloat(st.Data[key]); ok {
 			switch key {
@@ -486,6 +526,11 @@ func (st *WizardState) Options() WizardOptions {
 		}
 	}
 	return opts
+}
+
+func isWizardUnsetToken(value string) bool {
+	v := strings.ToLower(strings.TrimSpace(value))
+	return v == "0" || v == "none" || v == "unset" || v == "-"
 }
 
 func parseWizardFloat(value string) (float64, bool) {

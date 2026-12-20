@@ -35,7 +35,7 @@ const (
 	// shellFallbackTimeout bounds a shell command when limits are zero.
 	shellFallbackTimeout = time.Duration(config.DefaultBashTimeoutMS) * time.Millisecond
 	// wizardKeyStep is the wizard step used to capture keybindings.
-	wizardKeyStep = 7
+	wizardKeyStep = 9
 	// maxKillRing bounds the editor kill ring.
 	maxKillRing = 50
 	// maxUndoStack bounds the editor undo history.

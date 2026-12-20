@@ -273,4 +273,159 @@ func keepUserComment(comment string) string {
 	return strings.Join(kept, "\n")
 }
 
+// removeModelBoolFlags removes explicit false thinking/tools keys from a
+// models file. yconf omits zero bool fields on rewrite, so an old true value
+// must be deleted explicitly when a model capability is cleared.
+func removeModelBoolFlags(path string, cfg Config) error {
+	clear := false
+	for provider, p := range cfg.Providers {
+		for id, m := range p.Models {
+			if (!m.Thinking || !m.Tools) && provider != "" && id != "" {
+				clear = true
+				break
+			}
+		}
+		if clear {
+			break
+		}
+	}
+	if !clear {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if strings.TrimSpace(string(data)) == "" {
+		return nil
+	}
+	info, _ := os.Stat(path)
+	perm := os.FileMode(ConfigFilePerm)
+	if info != nil {
+		perm = info.Mode().Perm()
+	}
+	changed := false
+	var out []byte
+	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		root := map[string]any{}
+		if err := json.Unmarshal(data, &root); err != nil {
+			return err
+		}
+		providers, _ := root["providers"].(map[string]any)
+		for provider, p := range cfg.Providers {
+			pMap, _ := providers[provider].(map[string]any)
+			if pMap == nil {
+				continue
+			}
+			models, _ := pMap["models"].(map[string]any)
+			for id, m := range p.Models {
+				mMap, _ := models[id].(map[string]any)
+				if mMap == nil {
+					continue
+				}
+				if !m.Thinking {
+					if _, ok := mMap["thinking"]; ok {
+						delete(mMap, "thinking")
+						changed = true
+					}
+				}
+				if !m.Tools {
+					if _, ok := mMap["tools"]; ok {
+						delete(mMap, "tools")
+						changed = true
+					}
+				}
+			}
+		}
+		if !changed {
+			return nil
+		}
+		out, err = json.MarshalIndent(root, "", "  ")
+		if err != nil {
+			return err
+		}
+		out = append(out, '\n')
+	} else {
+		var doc yamlv3.Node
+		if err := yamlv3.Unmarshal(data, &doc); err != nil {
+			return err
+		}
+		root := yamlMappingNode(&doc)
+		if root == nil {
+			return nil
+		}
+		providers := yamlMapValue(root, "providers")
+		for provider, p := range cfg.Providers {
+			pNode := yamlMapValue(providers, provider)
+			models := yamlMapValue(pNode, "models")
+			for id, m := range p.Models {
+				mNode := yamlMapValue(models, id)
+				if mNode == nil {
+					continue
+				}
+				if !m.Thinking && yamlRemoveMapKey(mNode, "thinking") {
+					changed = true
+				}
+				if !m.Tools && yamlRemoveMapKey(mNode, "tools") {
+					changed = true
+				}
+			}
+		}
+		if !changed {
+			return nil
+		}
+		var buf strings.Builder
+		enc := yamlv3.NewEncoder(&buf)
+		enc.SetIndent(YAMLIndent)
+		if err := enc.Encode(&doc); err != nil {
+			return err
+		}
+		_ = enc.Close()
+		out = []byte(buf.String())
+	}
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp")
+	if err := os.WriteFile(tmp, out, perm); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("remove model flags: %w", err)
+	}
+	return nil
+}
+
+func yamlMapValue(n *yamlv3.Node, key string) *yamlv3.Node {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == yamlv3.DocumentNode && len(n.Content) > 0 {
+		n = n.Content[0]
+	}
+	if n.Kind != yamlv3.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i+1]
+		}
+	}
+	return nil
+}
+
+func yamlRemoveMapKey(n *yamlv3.Node, key string) bool {
+	if n == nil || n.Kind != yamlv3.MappingNode {
+		return false
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			n.Content = append(n.Content[:i], n.Content[i+2:]...)
+			return true
+		}
+	}
+	return false
+}
+
 // EOF: "split.go"

@@ -85,7 +85,7 @@ func TestTUIWizardAcceptsLastSelector(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\n\n\nkey\n3\nlast\n/quit\n"
+	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\n\n\n\n\nkey\n3\nlast\n/quit\n"
 	var out strings.Builder
 	if err := New().Run(t.Context(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
@@ -104,8 +104,8 @@ func TestTUIWizardAcceptsLastSelector(t *testing.T) {
 		t.Fatalf("wizard default-model = %q, want last", cfg.DefaultModel)
 	}
 	m := cfg.Providers["local"].Models["llama3.1"]
-	if m.ContextWindow != 0 || m.MaxTokens != 0 {
-		t.Fatalf("empty wizard limits should stay unset: %+v", m)
+	if m.ContextWindow != config.DefaultWizardContextWindow || m.MaxTokens != config.DefaultWizardMaxTokens {
+		t.Fatalf("wizard defaults not applied: %+v", m)
 	}
 	if r, err := cfg.Resolve(""); err != nil || r.Ref != "local/llama3.1" {
 		t.Fatalf("wizard last fallback = %+v err=%v", r, err)

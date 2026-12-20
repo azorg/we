@@ -512,6 +512,10 @@ func runConfigWizard(streams IO, args []string) int {
 	}
 	opts.ContextWindow = contextWindow.value
 	opts.MaxTokens = maxTokens.value
+	visited := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+	opts.ThinkingSet = visited["thinking"]
+	opts.ToolsSet = visited["tools"]
 	rest := fs.Args()
 	if opts.Provider == "" && len(rest) > 0 {
 		opts.Provider = rest[0]

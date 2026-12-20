@@ -12,7 +12,7 @@ func TestWizardStateFlowPricingValidationAndOptions(t *testing.T) {
 	st := NewWizardState(map[string]string{})
 	answers := []string{
 		"cloud", "openai-completions", "http://127.0.0.1:1/v1", "m1", "Cloud M",
-		"1M", "32K", "secret", "1", "0.30", "1.20", "0.006", "", "USD", "Y",
+		"1M", "32K", "true", "true", "secret", "1", "0.30", "1.20", "0.006", "", "USD", "Y",
 	}
 	steps := 0
 	for _, answer := range answers {
@@ -38,13 +38,14 @@ func TestWizardStateFlowPricingValidationAndOptions(t *testing.T) {
 	if opts.Provider != "cloud" || opts.API != "openai-completions" || opts.Model != "m1" ||
 		opts.ContextWindow != 1000000 || opts.MaxTokens != 32000 ||
 		opts.InputCost != 0.30 || opts.OutputCost != 1.20 || opts.CacheReadCost != 0.006 ||
-		opts.Currency != "USD" || opts.APIKey != "secret" || !opts.SetDefault {
+		opts.Currency != "USD" || opts.APIKey != "secret" || !opts.SetDefault ||
+		!opts.Thinking || !opts.ThinkingSet || !opts.Tools || !opts.ToolsSet {
 		t.Fatalf("wizard options = %+v", opts)
 	}
 
 	// Validation rejects invalid values without advancing or changing data.
 	bad := NewWizardState(map[string]string{})
-	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "m1", "", "bad", "1024", "", "", "9"} {
+	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "m1", "", "bad", "1024", "", "", "", "", "9"} {
 		if _, _, err := bad.Submit(answer); err != nil && answer != "bad" && answer != "9" {
 			t.Fatalf("unexpected early error for %q: %v", answer, err)
 		}
@@ -79,8 +80,8 @@ func TestWizardDefaultsKeepExistingValues(t *testing.T) {
 		t.Fatalf("wizard defaults = %+v", d)
 	}
 	st := NewWizardState(d)
-	if len(st.Steps) != 10 {
-		t.Fatalf("base steps = %d, want 10", len(st.Steps))
+	if len(st.Steps) != 12 {
+		t.Fatalf("base steps = %d, want 12", len(st.Steps))
 	}
 	for i := 0; i < 30; i++ {
 		_, done, err := st.Submit("")
@@ -94,7 +95,8 @@ func TestWizardDefaultsKeepExistingValues(t *testing.T) {
 	opts := st.Options()
 	if opts.Provider != "p1" || opts.Model != "m1" || opts.API != "openai-completions" ||
 		opts.ContextWindow != 131072 || opts.MaxTokens != 8192 || opts.InputCost != 0.3 ||
-		opts.OutputCost != 1.2 || opts.SetDefault {
+		opts.OutputCost != 1.2 || opts.SetDefault || opts.Thinking || !opts.ThinkingSet ||
+		opts.Tools || !opts.ToolsSet {
 		t.Fatalf("Enter-only options = %+v", opts)
 	}
 }
@@ -203,8 +205,10 @@ func TestWizardStateProviderChangeResetsOldModelPrefill(t *testing.T) {
 		"base-url":           DefaultWizardBaseURL,
 		"model":              "",
 		"name":               "",
-		"context-window":     "",
-		"max-tokens":         "",
+		"context-window":     "131072",
+		"max-tokens":         "32768",
+		"thinking":           "false",
+		"tools":              "false",
 		"pricing":            DefaultWizardPricing,
 		"input-cost":         "",
 		"output-cost":        "",
@@ -253,6 +257,12 @@ func TestWizardStateProviderChangeResetsOldModelPrefill(t *testing.T) {
 		t.Fatalf("empty max-tokens rejected: %v", err)
 	}
 	if _, _, err := fresh.Submit(""); err != nil {
+		t.Fatalf("empty thinking rejected: %v", err)
+	}
+	if _, _, err := fresh.Submit(""); err != nil {
+		t.Fatalf("empty tools rejected: %v", err)
+	}
+	if _, _, err := fresh.Submit(""); err != nil {
 		t.Fatalf("empty api-key rejected: %v", err)
 	}
 	if _, _, err := fresh.Submit("3"); err != nil {
@@ -263,8 +273,84 @@ func TestWizardStateProviderChangeResetsOldModelPrefill(t *testing.T) {
 	}
 	opts := fresh.Options()
 	if opts.Provider != "bigpc-q4" || opts.Model != "qwen4-35b-a3b" || opts.API != DefaultWizardAPI ||
-		opts.BaseURL != DefaultWizardBaseURL || opts.Name != "" || opts.InputCost != 0 || opts.SetDefault {
+		opts.BaseURL != DefaultWizardBaseURL || opts.Name != "" || opts.InputCost != 0 || opts.SetDefault ||
+		opts.ContextWindow != DefaultWizardContextWindow || opts.MaxTokens != DefaultWizardMaxTokens ||
+		opts.Thinking || !opts.ThinkingSet || opts.Tools || !opts.ToolsSet {
 		t.Fatalf("new-provider options = %+v", opts)
+	}
+}
+
+func TestServiceWizardExplicitThinkingAndToolsFalse(t *testing.T) {
+	svc := &Service{Dir: t.TempDir()}
+	if _, err := svc.Wizard(WizardOptions{
+		Provider: "local", API: "openai-completions", BaseURL: "http://127.0.0.1:1", Model: "m1",
+		Thinking: true, Tools: true, SetDefault: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["local"].Models["m1"]
+	if !m.Thinking || !m.Tools {
+		t.Fatalf("legacy true flags not applied: %+v", m)
+	}
+	if _, err := svc.Wizard(WizardOptions{
+		Provider: "local", API: "openai-completions", BaseURL: "http://127.0.0.1:1", Model: "m1",
+		ThinkingSet: true, Thinking: false, ToolsSet: true, Tools: false,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = cfg.Providers["local"].Models["m1"]
+	if m.Thinking || m.Tools {
+		t.Fatalf("explicit false flags did not clear capabilities: %+v", m)
+	}
+}
+
+func TestWizardNewModelDefaultsAndExplicitUnset(t *testing.T) {
+	st := NewWizardState(WizardDefaults(Default(), ""))
+	wantDefaults := map[string]string{
+		"context-window": "131072",
+		"max-tokens":     "32768",
+		"thinking":       "false",
+		"tools":          "false",
+	}
+	for _, step := range st.Steps {
+		if want, ok := wantDefaults[step.Key]; ok && step.Default != want {
+			t.Errorf("new-model step %s default = %q, want %q", step.Key, step.Default, want)
+		}
+	}
+	// Enter accepts the indicated context-window/max-tokens defaults.
+	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "m1", "", "", "", "true", "true", "", "3", "Y"} {
+		if _, done, err := st.Submit(answer); err != nil {
+			t.Fatalf("Submit(%q): %v", answer, err)
+		} else if done {
+			break
+		}
+	}
+	opts := st.Options()
+	if opts.ContextWindow != DefaultWizardContextWindow || opts.MaxTokens != DefaultWizardMaxTokens ||
+		!opts.Thinking || !opts.Tools || !opts.ThinkingSet || !opts.ToolsSet {
+		t.Fatalf("defaults options = %+v", opts)
+	}
+	// Explicit 0/none/- leaves limits unset and false clears bool prompts.
+	unset := NewWizardState(WizardDefaults(Default(), ""))
+	for _, answer := range []string{"local", "ollama", "http://127.0.0.1:1", "m1", "", "0", "none", "false", "false", "", "3", "Y"} {
+		if _, done, err := unset.Submit(answer); err != nil {
+			t.Fatalf("Submit(%q): %v", answer, err)
+		} else if done {
+			break
+		}
+	}
+	uopts := unset.Options()
+	if uopts.ContextWindow != 0 || uopts.MaxTokens != 0 || uopts.Thinking || uopts.Tools ||
+		!uopts.ThinkingSet || !uopts.ToolsSet {
+		t.Fatalf("unset options = %+v", uopts)
 	}
 }
 

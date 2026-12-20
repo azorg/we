@@ -744,6 +744,9 @@ func Save(path string, cfg Config, noComments bool) error {
 	if err := yconf.RewriteCommented(mf, modelsPath, false, docs); err != nil {
 		return fmt.Errorf("config: write models %s: %w", modelsPath, err)
 	}
+	if err := removeModelBoolFlags(modelsPath, cfg); err != nil {
+		return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+	}
 	if strings.TrimSpace(cfg.LastModel) == "" {
 		if err := removeKeyPaths(modelsPath, "last-model"); err != nil {
 			return fmt.Errorf("config: clean models %s: %w", modelsPath, err)

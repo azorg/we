@@ -22,9 +22,9 @@ func TestTUIWizardPricingAndLocalEnergySteps(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	input := strings.Join([]string{
-		"/wizard", "cloud", "openai-completions", "https://example.invalid/v1", "m", "Cloud M", "1000000", "32768", "",
+		"/wizard", "cloud", "openai-completions", "https://example.invalid/v1", "m", "Cloud M", "1000000", "32768", "", "", "",
 		"1", "0.30", "1.20", "0.006", "", "USD", "Y",
-		"/wizard", "local", "openai-completions", "http://127.0.0.1:18030/v1", "q", "Local Q", "131072", "8192", "",
+		"/wizard", "local", "openai-completions", "http://127.0.0.1:18030/v1", "q", "Local Q", "131072", "8192", "true", "true", "",
 		"2", "220", "0.15", "USD", "4.2", "n",
 		"/quit",
 	}, "\n") + "\n"
@@ -43,11 +43,11 @@ func TestTUIWizardPricingAndLocalEnergySteps(t *testing.T) {
 		t.Fatal(err)
 	}
 	cm := cfg.Providers["cloud"].Models["m"]
-	if cm.InputCost != 0.30 || cm.OutputCost != 1.20 || cm.CacheReadCost != 0.006 || cm.Currency != "USD" || cm.ContextWindow != 1000000 || cm.MaxTokens != 32768 {
+	if cm.InputCost != 0.30 || cm.OutputCost != 1.20 || cm.CacheReadCost != 0.006 || cm.Currency != "USD" || cm.ContextWindow != 1000000 || cm.MaxTokens != 32768 || cm.Thinking || cm.Tools {
 		t.Fatalf("cloud wizard model = %+v", cm)
 	}
 	lm := cfg.Providers["local"].Models["q"]
-	if lm.PowerWatts != 220 || lm.EnergyPriceKWh != 0.15 || lm.EnergyJPerToken != 4.2 || lm.Currency != "USD" || lm.ContextWindow != 131072 || lm.MaxTokens != 8192 {
+	if lm.PowerWatts != 220 || lm.EnergyPriceKWh != 0.15 || lm.EnergyJPerToken != 4.2 || lm.Currency != "USD" || lm.ContextWindow != 131072 || lm.MaxTokens != 8192 || !lm.Thinking || !lm.Tools {
 		t.Fatalf("local wizard model = %+v", lm)
 	}
 	if cfg.DefaultModel != "cloud/m" {
@@ -66,7 +66,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 	if _, err := svc.Wizard(config.WizardOptions{
 		Provider: "opencode-go", API: "anthropic-messages", BaseURL: "http://127.0.0.1:1",
 		Model: "deepseek-v4.1-flash", Name: "DeepSeek V4.1 Flash",
-		ContextWindow: 1000000, MaxTokens: 32768,
+		ContextWindow: 1000000, MaxTokens: 32768, Thinking: true, Tools: true,
 		InputCost: 0.30, OutputCost: 1.20, CacheReadCost: 0.006, Currency: "USD",
 		SetDefault: true,
 	}); err != nil {
@@ -81,7 +81,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 	for key, want := range map[string]string{
 		"provider":       "Provider name [opencode-go]:",
 		"model":          "Model id [deepseek-v4.1-flash]:",
-		"context-window": "Context window tokens [1000000] (Enter=keep; K/M ok):",
+		"context-window": "Context window tokens [1000000] (Enter=keep; 0=unset; K/M ok):",
 		"pricing":        "Pricing (1=cloud, 2=local, 3=skip) [1]:",
 		"save":           "Save and set default? [Y/last/default/auto/n] [Y]:",
 	} {
@@ -110,13 +110,13 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := cfg.Providers["opencode-go"].Models["deepseek-v4.1-flash"]
-	if m.Name != "DeepSeek V4.1 Flash" || m.ContextWindow != 1000000 || m.MaxTokens != 32768 || m.InputCost != 0.30 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
+	if m.Name != "DeepSeek V4.1 Flash" || m.ContextWindow != 1000000 || m.MaxTokens != 32768 || !m.Thinking || !m.Tools || m.InputCost != 0.30 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
 		t.Fatalf("Enter-only update changed model: %+v", m)
 	}
 	// Typing new values updates only those fields; Enter keeps the rest.
 	s = &session{cfg: cfg, mode: core.PermissionChat, modelRef: "opencode-go/deepseek-v4.1-flash", opts: Options{WorkDir: ws}}
 	s.startWizard()
-	answers := []string{"", "", "", "", "DeepSeek V4.1 Flash (updated)", "2m", "64K", "", "", "0.5", "", "", "", "", ""}
+	answers := []string{"", "", "", "", "DeepSeek V4.1 Flash (updated)", "2m", "64K", "false", "false", "", "", "0.5", "", "", "", "", ""}
 	for i, ans := range answers {
 		if !s.wizard {
 			t.Fatalf("wizard ended before answer %d", i)
@@ -131,7 +131,7 @@ func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 	m = cfg.Providers["opencode-go"].Models["deepseek-v4.1-flash"]
-	if m.Name != "DeepSeek V4.1 Flash (updated)" || m.ContextWindow != 2000000 || m.MaxTokens != 64000 || m.InputCost != 0.5 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
+	if m.Name != "DeepSeek V4.1 Flash (updated)" || m.ContextWindow != 2000000 || m.MaxTokens != 64000 || m.Thinking || m.Tools || m.InputCost != 0.5 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
 		t.Fatalf("edited model = %+v", m)
 	}
 	if cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
@@ -308,7 +308,7 @@ func TestTUIWizardNewProviderResetsOldModelDefaults(t *testing.T) {
 	}
 	answers := []string{
 		"openai-completions", "http://127.0.0.1:1/v1", "qwen4-35b-a3b", "Qwen4 Bigpc",
-		"131072", "32768", "", "2", "350", "0.15", "USD", "", "n",
+		"131072", "32768", "true", "true", "", "2", "350", "0.15", "USD", "", "n",
 	}
 	for i, ans := range answers {
 		if !s.wizard {
@@ -328,7 +328,7 @@ func TestTUIWizardNewProviderResetsOldModelDefaults(t *testing.T) {
 		t.Fatalf("new provider/model missing: %+v", cfg.Providers)
 	}
 	if m.Name != "Qwen4 Bigpc" || m.ContextWindow != 131072 || m.MaxTokens != 32768 ||
-		m.PowerWatts != 350 || m.EnergyPriceKWh != 0.15 || m.Currency != "USD" {
+		!m.Thinking || !m.Tools || m.PowerWatts != 350 || m.EnergyPriceKWh != 0.15 || m.Currency != "USD" {
 		t.Fatalf("new local model = %+v", m)
 	}
 	if _, leaked := cfg.Providers["bigpc-q4"].Models["deepseek-v4.1-flash"]; leaked {

@@ -419,7 +419,9 @@ type WizardOptions struct {
 	ContextWindow   int
 	MaxTokens       int
 	Thinking        bool
+	ThinkingSet     bool
 	Tools           bool
+	ToolsSet        bool
 	InputCost       float64
 	OutputCost      float64
 	CacheReadCost   float64
@@ -497,10 +499,14 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 		if opts.MaxTokens > 0 {
 			m.MaxTokens = opts.MaxTokens
 		}
-		if opts.Thinking {
+		if opts.ThinkingSet {
+			m.Thinking = opts.Thinking
+		} else if opts.Thinking {
 			m.Thinking = true
 		}
-		if opts.Tools {
+		if opts.ToolsSet {
+			m.Tools = opts.Tools
+		} else if opts.Tools {
 			m.Tools = true
 		}
 		if opts.InputCost > 0 {

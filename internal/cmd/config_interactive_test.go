@@ -19,7 +19,7 @@ func TestConfigWizardInteractiveCreatesCloudModelAndSecret(t *testing.T) {
 	secret := "interactive-wizard-secret-987"
 	input := strings.Join([]string{
 		"cloud", "openai-completions", "http://127.0.0.1:1/v1", "m1", "Cloud M",
-		"1M", "32K", secret, "1", "0.30", "1.20", "0.006", "", "USD", "Y",
+		"1M", "32K", "true", "true", secret, "1", "0.30", "1.20", "0.006", "", "USD", "Y",
 	}, "\n") + "\n"
 	code, out, errOut := runMainWithIO(t, input, "config", "wizard", "--interactive")
 	if code != 0 {
@@ -43,7 +43,7 @@ func TestConfigWizardInteractiveCreatesCloudModelAndSecret(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := cfg.Providers["cloud"].Models["m1"]
-	if m.ContextWindow != 1000000 || m.MaxTokens != 32000 || m.InputCost != 0.30 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
+	if m.ContextWindow != 1000000 || m.MaxTokens != 32000 || !m.Thinking || !m.Tools || m.InputCost != 0.30 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
 		t.Fatalf("interactive wizard model = %+v", m)
 	}
 	if cfg.DefaultModel != "cloud/m1" {
@@ -90,7 +90,7 @@ func TestConfigWizardInteractiveEnterKeepsExistingAndSelector(t *testing.T) {
 	}
 	// All empty answers keep every existing field; pricing default is cloud (1).
 	var lines []string
-	for i := 0; i < 16; i++ {
+	for i := 0; i < 25; i++ {
 		lines = append(lines, "")
 	}
 	code, out, errOut := runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "wizard", "--interactive")
@@ -119,7 +119,7 @@ func TestConfigWizardInteractiveValidationCancelAndEOF(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	// Invalid number is rejected without advancing; cancel leaves no files.
 	input := strings.Join([]string{
-		"local", "ollama", "http://127.0.0.1:1", "m1", "", "bad", "1024", "", "",
+		"local", "ollama", "http://127.0.0.1:1", "m1", "", "bad", "1024", "", "", "", "",
 		"9", "1", "-1", "0.30", "cancel",
 	}, "\n") + "\n"
 	code, out, errOut := runMainWithIO(t, input, "config", "wizard", "--interactive")
@@ -343,7 +343,7 @@ func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
 	}
 	input := strings.Join([]string{
 		"bigpc-q4", "openai-completions", "http://127.0.0.1:1/v1", "qwen4-35b-a3b",
-		"Qwen4 Bigpc", "131072", "32768", "", "3", "n",
+		"Qwen4 Bigpc", "", "", "", "", "", "3", "n",
 	}, "\n") + "\n"
 	code, out, errOut := runMainWithIO(t, input, "config", "wizard", "--interactive")
 	if code != 0 {
@@ -363,6 +363,10 @@ func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
 		"API (anthropic|openai|google|ollama) [ollama]:openai-completions",
 		"Base URL [http://localhost:11434]:http://127.0.0.1:1/v1",
 		"Model id (e.g. llama3.1):qwen4-35b-a3b",
+		"Context window tokens [131072] (Enter=keep; 0=unset; K/M ok):",
+		"Max output tokens [32768] (Enter=keep; 0=unset; K/M ok):",
+		"Thinking (true|false) [false]:",
+		"Tools (true|false) [false]:",
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("interactive output missing %q:\n%s", want, out)
@@ -373,7 +377,7 @@ func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
 		t.Fatal(err)
 	}
 	m := cfg.Providers["bigpc-q4"].Models["qwen4-35b-a3b"]
-	if m.Name != "Qwen4 Bigpc" || m.ContextWindow != 131072 || m.MaxTokens != 32768 {
+	if m.Name != "Qwen4 Bigpc" || m.ContextWindow != 131072 || m.MaxTokens != 32768 || m.Thinking || m.Tools {
 		t.Fatalf("new provider model = %+v", m)
 	}
 	if _, leaked := cfg.Providers["bigpc-q4"].Models["deepseek-v4.1-flash"]; leaked {
@@ -381,6 +385,43 @@ func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
 	}
 	if cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
 		t.Fatalf("default-model changed to %q", cfg.DefaultModel)
+	}
+}
+
+func TestConfigWizardFlagsThinkingToolsSetAndClear(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	code, out, errOut := runMainWithIO(t, "", "config", "wizard",
+		"--provider", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:1",
+		"--model", "m1", "--thinking", "--tools")
+	if code != 0 {
+		t.Fatalf("wizard enable caps: code=%d out=%q err=%q", code, out, errOut)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["local"].Models["m1"]
+	if !m.Thinking || !m.Tools {
+		t.Fatalf("caps not enabled: %+v", m)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "wizard",
+		"--provider", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:1",
+		"--model", "m1", "--thinking=false", "--tools=false", "--no-default")
+	if code != 0 {
+		t.Fatalf("wizard clear caps: code=%d out=%q err=%q", code, out, errOut)
+	}
+	cfg, err = config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = cfg.Providers["local"].Models["m1"]
+	if m.Thinking || m.Tools {
+		t.Fatalf("caps not cleared: %+v", m)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "models.yaml"))
+	if strings.Contains(string(raw), "thinking:") || strings.Contains(string(raw), "tools:") {
+		t.Errorf("cleared caps remain in models.yaml:\n%s", raw)
 	}
 }
 
