@@ -31,6 +31,37 @@ func New(level string, w io.Writer) *xlog.Logger {
 	return xlog.NewWithWriter(cfg, w)
 }
 
+// NewFile returns an xlog logger writing logfmt records to a 0600 file with
+// rotation enabled (maxSizeMB per file, maxAgeDays/maxBackups retention).
+// The file is created on demand; errors are handled by xlog.
+func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Logger {
+	cfg := xlog.DefaultConfig()
+	if strings.TrimSpace(level) != "" {
+		cfg.Level = strings.TrimSpace(level)
+	}
+	cfg.Format = "logfmt"
+	cfg.Pipe = ""
+	cfg.File = path
+	cfg.FileMode = "0600"
+	cfg.Src = false
+	cfg.SrcPkg = false
+	cfg.ColorOff = true
+	if maxSizeMB <= 0 {
+		maxSizeMB = 10
+	}
+	if maxAgeDays <= 0 {
+		maxAgeDays = 10
+	}
+	if maxBackups <= 0 {
+		maxBackups = 5
+	}
+	cfg.Rotate.Enable = true
+	cfg.Rotate.MaxSize = maxSizeMB
+	cfg.Rotate.MaxAge = maxAgeDays
+	cfg.Rotate.MaxBackups = maxBackups
+	return xlog.New(cfg)
+}
+
 // Nop returns a logger that discards all records.
 func Nop() *xlog.Logger {
 	return xlog.NewNop()

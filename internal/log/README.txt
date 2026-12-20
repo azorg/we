@@ -12,6 +12,11 @@ func New(level string, w io.Writer) *xlog.Logger
     New returns an xlog logger writing logfmt records to w at level. Empty level
     defaults to "info". Passing io.Discard gives a quiet logger.
 
+func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Logger
+    NewFile returns an xlog logger writing logfmt records to a 0600 file with
+    rotation enabled (maxSizeMB per file, maxAgeDays/maxBackups retention).
+    The file is created on demand; errors are handled by xlog.
+
 func Nop() *xlog.Logger
     Nop returns a logger that discards all records.
 

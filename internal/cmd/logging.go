@@ -45,7 +45,11 @@ func effectiveLogLevel(cfg config.Config) string {
 // newStderrLogger builds the structured xlog logger for CLI diagnostics.
 // Logs go to stderr so JSON/RPC stdout stays protocol-clean.
 func newStderrLogger(cfg config.Config, stderr io.Writer) welog.Logger {
-	return welog.New(effectiveLogLevel(cfg), stderr)
+	level := effectiveLogLevel(cfg)
+	if path := strings.TrimSpace(os.Getenv("WE_LOG_FILE")); path != "" {
+		return welog.NewFile(level, path, 10, 10, 5)
+	}
+	return welog.New(level, stderr)
 }
 
 // tuiLogWriter avoids writing logs to the terminal while a raw/fullscreen TUI

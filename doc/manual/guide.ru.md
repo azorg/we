@@ -394,6 +394,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
 | `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
 | `we audit ...` | `list/export/path` (локальный журнал аудита) |
+| `we diag` | `--output FILE` (диагностический пакет без секретов) |
 | `we redaction ...` | `status/preview TEXT/on/off` |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |

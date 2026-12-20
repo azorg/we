@@ -5,7 +5,7 @@
 | Дата | 2026-12-20 |
 | Ревизия | `develop` после `feat(cmd): wire xlog logging and log-level` |
 | Область | `internal/log`, `internal/cmd` (`run`, `tui`, `cmd`, `config`) |
-| Статус | PASS (stderr-логи; файловая ротация не включена) |
+| Статус | PASS (stderr-логи + опциональный ротируемый файл `WE_LOG_FILE`) |
 
 ## Проверяемые требования
 
@@ -20,6 +20,11 @@
   `config.Validate`); `--verbose` включает `debug`.
 - `we doctor [--json] [--probe-api] [--probe-mcp]` отдаёт состояние без
   секретов; `--offline` блокирует сетевые проверки.
+- `WE_LOG_FILE` включает запись logfmt-логов xlog в файл 0600 с ротацией
+  (10 MB, 10 дней, 5 резервных копий), не загрязняя stdout/TUI.
+- `we diag [--output FILE]` явно создаёт `.tar.gz` с версией/платформой,
+  санитизированным отчётом и последними audit-записями (без секретов,
+  промптов, сырых аргументов, сессий и логов), печатает предупреждение.
 - Телеметрии нет.
 
 ## Команды и результаты
@@ -33,9 +38,10 @@
 | Неверный уровень | `we --log-level bogus ...`, `we config set log-level bogus` | код 2/1, понятная ошибка |
 | Конфиг | `we config set log-level debug && we config get log-level` | `debug` |
 | Doctor без секретов | `we doctor --json` | JSON без ключей; `--offline` пропускает probe |
+| Файловый лог/ротация | `WE_LOG_FILE=/tmp/we.log we --verbose ...`, `go test ./internal/log -run TestNewFileWrites0600File` | файл 0600, logfmt, Rotate.Enable=true |
+| Diag без секретов | `go test ./internal/cmd -run TestDiagBundleSanitized` | bundle 0600, предупреждение, ключ не попал |
 
 ## Остаток
 
-Файловый sink и ротация (`xlog.Rotate`) не включены: логи пишутся только в
-`stderr`; при добавлении файлового лога ротация настраивается через xlog
-без изменения контракта.
+Нет: stderr-логи по умолчанию, опциональный файл с ротацией через
+`WE_LOG_FILE`; диагностический пакет — `we diag`.

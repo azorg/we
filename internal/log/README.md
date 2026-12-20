@@ -15,6 +15,7 @@ provided by github.com/azorg/xlog. The package does not log secrets.
 ## Index
 
 - [func New](#New)
+- [func NewFile](#NewFile)
 - [func Nop](#Nop)
 - [type Logger](#Logger)
 
@@ -28,8 +29,19 @@ Empty level defaults to "info". Passing io.Discard gives a quiet logger.
 func New(level string, w io.Writer) *xlog.Logger
 ```
 
+<a name="NewFile"></a>
+## func [NewFile](<log.go#L37-L63>)
+
+NewFile returns an xlog logger writing logfmt records to a 0600 file with
+rotation enabled (maxSizeMB per file, maxAgeDays/maxBackups retention).
+The file is created on demand; errors are handled by xlog.
+
+```go
+func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Logger
+```
+
 <a name="Nop"></a>
-## func [Nop](<log.go#L35-L37>)
+## func [Nop](<log.go#L66-L68>)
 
 Nop returns a logger that discards all records.
 

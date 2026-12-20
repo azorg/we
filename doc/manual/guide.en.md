@@ -377,6 +377,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
 | `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
 | `we audit ...` | `list/export/path` (local audit journal) |
+| `we diag` | `--output FILE` (secret-free diagnostic bundle) |
 | `we redaction ...` | `status/preview TEXT/on/off` |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |

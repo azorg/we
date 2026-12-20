@@ -70,6 +70,10 @@ masked form of text without sending it.
 .B auth \fR<status|set|login|logout|check|print-api-key|print-bearer-token> [options]
 Manage provider credentials in \fI~/.we/auth.yaml\fR (or \fIauth.json\fR as the second format; mode 0600).
 .TP
+.B diag \fR[\-\-output FILE]
+Create an explicit secret-free diagnostic bundle (.tar.gz) with version,
+sanitized report and recent audit entries; prints a warning about content.
+.TP
 .B version
 Print version, git hash and build time.
 .TP

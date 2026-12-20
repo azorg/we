@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -32,6 +33,24 @@ func TestNewWritesOnlyToProvidedWriter(t *testing.T) {
 	}
 	if strings.Contains(string(captured), "marker") {
 		t.Errorf("logger leaked to stdout: %q", string(captured))
+	}
+}
+
+func TestNewFileWrites0600File(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "we.log")
+	logger := NewFile("debug", path, 1, 1, 1)
+	logger.Debug("file-marker", "key", "value")
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("log file: %v", err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("log file mode = %o, want 600", info.Mode().Perm())
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), "file-marker") || !strings.Contains(string(data), "level=DEBUG") {
+		t.Errorf("log file content = %q", data)
 	}
 }
 

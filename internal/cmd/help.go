@@ -53,6 +53,7 @@ type helpSpec struct {
 
 var globalEnv = [][2]string{
 	{"WE_AGENT_DIR", "agent directory (default ~/.we)"},
+	{"WE_LOG_FILE", "optional log file path with xlog rotation (default logs to stderr)"},
 	{"WE_PROVIDER", "override default provider name"},
 	{"WE_MODEL", "override default model identifier"},
 	{"WE_BASE_URL", "override provider API base URL"},
@@ -792,6 +793,19 @@ func helpSpecs() map[string]helpSpec {
 				`we audit list --json`,
 				`we audit export audit.jsonl`,
 				`we audit export --format json`,
+			},
+		},
+		"diag": {
+			Usage:       "we diag [--output FILE]",
+			Summary:     "Create a secret-free diagnostic bundle for bug reports",
+			Description: "Explicitly creates a .tar.gz bundle with version/platform, a sanitized report (config summary, provider/MCP names, credential presence booleans, permission rule count, sandbox kind, redaction flags), and recent normalized audit entries. Prints a warning and never includes API keys, prompts, raw tool arguments, session contents or log files.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "output", Type: "string", Desc: "output .tar.gz path (default we-diag-<timestamp>.tar.gz)"},
+			},
+			Examples: []string{
+				`we diag`,
+				`we diag --output /tmp/we-diag.tar.gz`,
 			},
 		},
 		"help": {

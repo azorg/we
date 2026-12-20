@@ -281,6 +281,7 @@ func builtinApplets() map[string]App {
 		"trust":       trustApp{},
 		"auth":        authApp{},
 		"audit":       auditApp{},
+		"diag":        diagApp{},
 	}
 }
 
