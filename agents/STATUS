@@ -1,1 +1,1 @@
-DONE agent 2026-12-20T00:18:13Z REQ-CFG-012 default-model selectors + ADR-0012/D-64; make check PASS (tmux 23/23)
+DONE agent 2026-12-20T00:21:25Z REQ-TERM-001 line-mode TAB/history/cancel; make check PASS (tmux 23/23)
