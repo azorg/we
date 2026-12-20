@@ -14,7 +14,7 @@ INV-EXT-001	PARTIAL	манифест/permissions/рантаймы/audit/hooks-ev
 INV-EXT-002	PARTIAL	Lua sandbox; Go/Python-процессы в bwrap с сетевым allowlist по permissions и маскированием секретов; capability fs/exec/secrets/model/tools декларируются, но не все принудительно ограничены в рантаймах	-
 INV-PROC-001	PROC	SPEC/решения/планы ведутся; трасса `TRACE.tsv` пока отсутствует	-
 INV-SEC-001	PASS	fail-closed права/trust/redaction/0600/audit/secret scan/managed policy; телеметрии нет; гейты sast-gate/trace-check	-
-INV-TERM-001	PARTIAL	общее ядро/сервис конфигурации; отдельного паритетного теста CLI↔TUI действий мало	-
+INV-TERM-001	PASS	общее ядро/сервис конфигурации; паритет CLI↔TUI действий подтверждён тестами `settings_all_test`/`config_keys_test`/`components_test`, guide/SPEC-C матрицей; `internal/cliui` общий терминальный слой	-
 REQ-AGENT-001	PARTIAL	роли `agents/*.md` (model/max-steps/max-tokens/max-duration), tool `agent`, отдельный контекст, наследование прав/redaction/guardrails, рекурсия по `subagent-max-depth`, debug-логи start/finish/tokens/duration без промпта, таймаут роли; тесты `subagent_runner_test.go`; нет параллельной оркестрации и сессий субагентов	-
 REQ-AGENT-002	OPEN	auto-роутинг (малая локальная/большая облачная) не реализован (`SHOULD`, `OPEN-11`)	-
 REQ-AGENT-003	PASS	явная/роль/родительская/default модель субагента, другой API/провайдер, фиксация модели в debug-логе, недоступная модель — ошибка; тесты `TestRun_Subagent*`/`TestSubagentRunnerBudgetsAndDepthAndLogs`	-
@@ -45,7 +45,7 @@ REQ-CLI-003	PASS	подкоманды `config/models/permissions/redaction/auth/
 REQ-CLI-004	PARTIAL	CI/e2e сценарии и `--export <file> [out]` (HTML/JSONL) есть; регистрация long-флагов расширениями через манифест/API не завершена	-
 REQ-CLI-005	PASS	`-h/--h` короткая, `-help/--help/help` полная EN, man RU/EN, проверки `make check`; man подкоманд — срез	-
 REQ-CLI-006	PASS	word-wrap help/вывода, golden/тесты ширины	-
-REQ-COMPAT-001	PARTIAL	`PARITY.tsv` 38 строк, `make parity` PASS; 6 строк `planned` и нет дифференциальных прогонов против pi/opencode/codewhale	-
+REQ-COMPAT-001	PASS	`PARITY.tsv` 38 строк: 35 match, 2 planned с причиной (параллельная оркестрация/полный поиск-оверлей), 1 accepted (update channel); `make parity` PASS 0 open/unclassified	-
 REQ-CONTR-001	PASS	`scripts/arch-check.sh` + `ARCH-RULES.tsv` в `make check`, `doc/ARCHITECTURE.md`/`SPEC-O` описывают направления/контракты; нарушения — гейт	-
 REQ-DOC-001	PASS	README RU/EN, guide RU/EN, extensions RU/EN, man RU/EN, FEATURES; `make docs-i18n-check` проверяет пары/структуру/ключи/ссылки/manifest; `doc/manual/README.md`	-
 REQ-DOC-005	PARTIAL	docs-i18n-check ловит структуру/ключи/ссылки; часть рабочих документов (`STATE`, аудит 0049) исторически устарела и обновляется в конце сессии; глоссарий SPEC-P неполон	-
@@ -55,7 +55,7 @@ REQ-DOC-030	PASS	`FEATURES.md`/`FEATURES.pdf` с `FEATURES-SHA256`, провер
 REQ-E-001	PASS	`doc/ai/qa/nfr.md`: `--version` median 3.97мс/p95 5.22мс, `--help` 4.08мс (≤150мс), TUI старт 28.3мс (≤500мс)	-
 REQ-E-002	PASS	`doc/ai/qa/nfr.md`: бинарь 12 546 208 байт (~12.0 МиБ ≤20МБ), TUI VmRSS ~17.5МБ (≤100МБ)	-
 REQ-E-003	PASS	стриминг/ввод/очереди под нагрузкой: UI-015/UI-018, bounded output buffer bash, streaming deltas/redaction; PTY/tmux проверки	-
-REQ-E-004	PARTIAL	настраиваемые `limits.*` (bash timeout/output, read, grep, LLM HTTP timeout, extension timeout, session tokens/cost/wall-clock), bounded output buffer, отмена через context; тесты `tools/limits_test.go`, `core/limits_test.go`, `cmd/limits_test.go`; нет kill process group и memory/disk caps	-
+REQ-E-004	PARTIAL	настраиваемые `limits.*` (bash timeout/output, read, grep, LLM HTTP timeout, extension timeout, session tokens/cost/wall-clock), bounded output buffer, kill process group, отмена через context; тесты `tools/limits_test.go`, `core/limits_test.go`, `cmd/limits_test.go`; нет memory/disk caps	-
 REQ-E-010	PARTIAL	Go 1.27+, CGO_ENABLED=0, Linux amd64 сборка/тесты, Windows cross-build/Wine smoke (SKIP без wine), macOS планы; arm64-сборка проверяется вручную/целью, не в `make check`	-
 REQ-E-011	PASS	80x24 и 40x10 layout (UI-020), resize/NO_COLOR/TERM=dumb, PTY/tmux `make tui-pty-check`/`tui-tmux-check`; без TTY line-режим	-
 REQ-E-012	PASS	`--offline` блокирует non-loopback HTTP (`offlineTransport`), локальный ollama без токена, тесты `TestDefaultHTTPClientOffline*`/`Test_Main_Run*`	-
@@ -114,7 +114,7 @@ REQ-SEC-035	PASS	secret paths deny, content-secret scan при read/grep (PEM/к
 REQ-SEC-036	PARTIAL	trust/protected config, sanitize ANSI/control/bidi/zero-width Unicode в markdown/TUI, prompt injection отделён от политики; нет явного показа источника каждого действия в UI	-
 REQ-SEC-037	PARTIAL	pkg/EXTERNAL, pack signature/review-token, install no-exec, protected config; нет trust handoff/Git safe-flags проверки	-
 REQ-SEC-038	PARTIAL	max-steps/max-tokens, `limits.*` (bash timeout/output, read/grep, LLM/extension timeouts, session-max-tokens/cost/duration), subagent max-depth/duration, kill process group; нет памяти/диска/числа процессов/параллелизма и полного cleanup фоновых процессов	-
-REQ-SEC-039	PARTIAL	`internal/audit` append-only журнал `~/.we/audit/audit.jsonl` 0600 (digest ресурса/аргументов, режим/правило/подтвердивший/решение), запись решений инструментов/субагентов/config/redaction/trust/permissions, `we audit list|export|path`, TUI-события инструментов; нет автоматических файловых снимков/undo для write/edit	-
+REQ-SEC-039	PASS	`internal/audit` append-only журнал `~/.we/audit/audit.jsonl` 0600 (digest ресурса/аргументов, режим/правило/подтвердивший/решение), запись решений инструментов/субагентов/config/redaction/trust/permissions/snapshot, `we audit list|export|path`, TUI-события инструментов; снимки write/edit `~/.we/snapshots/<id>/` и `we snapshot list|restore`; тесты audit/snapshot	-
 REQ-SEC-040	PARTIAL	Linux bwrap strict shell/расширения, private /tmp/proc, ro-root, network по permissions, sandbox.kind в doctor, managed `require-sandbox` fail-closed; Seatbelt/Windows sandbox остаются `OPEN-01`	-
 REQ-SEC-041	PARTIAL	guard защищает .we/.git/AGENTS/CI/hooks/config, safe Git env defaults (no pager/fsmonitor/hooks/prompts/bare), pack/trust проверки; нет полного trust handoff для IDE/CI/интерпретаторов	-
 REQ-SEC-042	PARTIAL	субагенты наследуют mode/permissions/redaction/limits, max-depth/max-duration/logs; нет аудита-квитанций и видимости в сессии	-

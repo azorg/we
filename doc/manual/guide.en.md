@@ -343,6 +343,8 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — MCP tool-definition hashes for rug-pull checks
   (remove a server entry to re-approve changed tools);
+- `~/.we/snapshots/<id>/` — pre-change file snapshots (0600) for write/edit
+  operations; list/restore with `we snapshot list|restore`;
 - `~/.we/audit/audit.jsonl` (0600) — append-only audit journal of normalized
   tool decisions (argument/resource digests, mode, rule, approver, result),
   subagent runs and security-sensitive config/redaction/trust/permission
@@ -385,6 +387,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
 | `we audit ...` | `list/export/path` (local audit journal) |
 | `we diag` | `--output FILE` (secret-free diagnostic bundle) |
+| `we snapshot ...` | `list/restore <id>` (pre-change file snapshots) |
 | `we redaction ...` | `status/preview TEXT/on/off` |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |

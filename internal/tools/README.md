@@ -34,6 +34,9 @@ under the active permission mode before calling Execute.
   - [func (*Registry) Register](#Registry.Register)
   - [func (*Registry) SortedNames](#Registry.SortedNames)
 - [type Result](#Result)
+- [type SnapshotMeta](#SnapshotMeta)
+  - [func ListSnapshots](#ListSnapshots)
+  - [func RestoreSnapshot](#RestoreSnapshot)
 - [type Tool](#Tool)
 
 <a name="CallResource"></a>
@@ -67,7 +70,7 @@ func SandboxKind() string
 ```
 
 <a name="WithLimits"></a>
-## func [WithLimits](<limits.go#L26-L28>)
+## func [WithLimits](<limits.go#L28-L30>)
 
 WithLimits attaches tool limits to ctx.
 
@@ -85,7 +88,7 @@ type Handler func(ctx context.Context, workDir string, input json.RawMessage, po
 ```
 
 <a name="Limits"></a>
-## type [Limits](<limits.go#L12-L21>)
+## type [Limits](<limits.go#L12-L23>)
 
 Limits configures runtime limits for built-in tools. Zero values use the
 package defaults.
@@ -100,6 +103,8 @@ type Limits struct {
 	MaxReadBytes int
 	// MaxSearchLines caps grep matches.
 	MaxSearchLines int
+	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
+	SnapshotDir string
 }
 ```
 
@@ -252,6 +257,40 @@ type Result struct {
 	// IsError marks a failed tool result.
 	IsError bool
 }
+```
+
+<a name="SnapshotMeta"></a>
+## type [SnapshotMeta](<snapshot.go#L17-L23>)
+
+SnapshotMeta describes one pre-change file snapshot.
+
+```go
+type SnapshotMeta struct {
+	ID      string `json:"id"`
+	Path    string `json:"path"`
+	Rel     string `json:"rel,omitempty"`
+	Existed bool   `json:"existed"`
+	Time    string `json:"time"`
+}
+```
+
+<a name="ListSnapshots"></a>
+### func [ListSnapshots](<snapshot.go#L66-L93>)
+
+ListSnapshots returns snapshot metadata sorted newest-first.
+
+```go
+func ListSnapshots(dir string) ([]SnapshotMeta, error)
+```
+
+<a name="RestoreSnapshot"></a>
+### func [RestoreSnapshot](<snapshot.go#L97-L135>)
+
+RestoreSnapshot restores one snapshot by ID. Existing files are overwritten
+atomically; files created after a non-existing snapshot are removed.
+
+```go
+func RestoreSnapshot(dir, id string) (SnapshotMeta, error)
 ```
 
 <a name="Tool"></a>

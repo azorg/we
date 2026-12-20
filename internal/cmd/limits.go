@@ -9,6 +9,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/tools"
+	"path/filepath"
 )
 
 func toolLimitsFromConfig(cfg config.Config) tools.Limits {
@@ -18,6 +19,7 @@ func toolLimitsFromConfig(cfg config.Config) tools.Limits {
 		MaxOutputBytes: l.BashMaxOutputBytes,
 		MaxReadBytes:   l.ReadMaxBytes,
 		MaxSearchLines: l.SearchMaxLines,
+		SnapshotDir:    filepath.Join(config.DefaultDir(), "snapshots"),
 	}
 }
 

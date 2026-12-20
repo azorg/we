@@ -795,6 +795,23 @@ func helpSpecs() map[string]helpSpec {
 				`we audit export --format json`,
 			},
 		},
+		"snapshot": {
+			Usage:       "we snapshot <list|restore> [options]",
+			Summary:     "List or restore pre-change file snapshots",
+			Description: "Write/edit tool calls save the previous file content under ~/.we/snapshots/<id>/ before changing it. Use list to inspect snapshots and restore <id> to undo a change (overwrites existing files atomically or removes files created by the operation).",
+			Commands: [][2]string{
+				{"list", "list saved snapshots (--json)"},
+				{"restore <id>", "restore one snapshot"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
+			},
+			Examples: []string{
+				`we snapshot list`,
+				`we snapshot restore 20261220T041500.000000000-abcd1234`,
+			},
+		},
 		"diag": {
 			Usage:       "we diag [--output FILE]",
 			Summary:     "Create a secret-free diagnostic bundle for bug reports",

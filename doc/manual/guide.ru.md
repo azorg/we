@@ -356,6 +356,8 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP-серверы (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — хэши определений инструментов MCP для
   rug-pull проверки (удалите запись сервера для повторного одобрения);
+- `~/.we/snapshots/<id>/` — снимки файлов до изменения (0600) для
+  операций write/edit; просмотр/откат — `we snapshot list|restore`;
 - `~/.we/audit/audit.jsonl` (0600) — append-only журнал аудита
   нормализованных решений инструментов (digest аргументов/ресурса, режим,
   правило, подтвердивший, результат), запусков субагентов и изменений
@@ -403,6 +405,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
 | `we audit ...` | `list/export/path` (локальный журнал аудита) |
 | `we diag` | `--output FILE` (диагностический пакет без секретов) |
+| `we snapshot ...` | `list/restore <id>` (снимки файлов до изменения) |
 | `we redaction ...` | `status/preview TEXT/on/off` |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |

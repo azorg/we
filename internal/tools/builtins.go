@@ -173,7 +173,7 @@ type writeInput struct {
 	Content string `json:"content"`
 }
 
-func handleWrite(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
+func handleWrite(ctx context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in writeInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
@@ -184,6 +184,9 @@ func handleWrite(_ context.Context, workDir string, raw json.RawMessage, pol Pol
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return Result{Output: fmt.Sprintf("mkdir %s: %v", in.Path, err), IsError: true}, nil
+	}
+	if _, err := snapshotBeforeWrite(path, workDir, limitsFrom(ctx).SnapshotDir); err != nil {
+		return Result{Output: fmt.Sprintf("snapshot %s: %v", in.Path, err), IsError: true}, nil
 	}
 	if err := os.WriteFile(path, []byte(in.Content), 0o644); err != nil {
 		return Result{Output: fmt.Sprintf("write %s: %v", in.Path, err), IsError: true}, nil
@@ -198,7 +201,7 @@ type editInput struct {
 	ReplaceAll bool   `json:"replace_all"`
 }
 
-func handleEdit(_ context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
+func handleEdit(ctx context.Context, workDir string, raw json.RawMessage, pol Policy) (Result, error) {
 	var in editInput
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
@@ -231,6 +234,9 @@ func handleEdit(_ context.Context, workDir string, raw json.RawMessage, pol Poli
 	perm := os.FileMode(0o644)
 	if info != nil {
 		perm = info.Mode().Perm()
+	}
+	if _, err := snapshotBeforeWrite(path, workDir, limitsFrom(ctx).SnapshotDir); err != nil {
+		return Result{Output: fmt.Sprintf("snapshot %s: %v", in.Path, err), IsError: true}, nil
 	}
 	if err := os.WriteFile(path, []byte(text), perm); err != nil {
 		return Result{Output: fmt.Sprintf("write %s: %v", in.Path, err), IsError: true}, nil

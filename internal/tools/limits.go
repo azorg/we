@@ -18,6 +18,8 @@ type Limits struct {
 	MaxReadBytes int
 	// MaxSearchLines caps grep matches.
 	MaxSearchLines int
+	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
+	SnapshotDir string
 }
 
 type limitsKey struct{}

@@ -38,6 +38,8 @@ type Limits struct {
 	MaxReadBytes int
 	// MaxSearchLines caps grep matches.
 	MaxSearchLines int
+	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
+	SnapshotDir string
 }
     Limits configures runtime limits for built-in tools. Zero values use the
     package defaults.
@@ -108,6 +110,22 @@ type Result struct {
 	IsError bool
 }
     Result is the outcome of one tool execution.
+
+type SnapshotMeta struct {
+	ID      string `json:"id"`
+	Path    string `json:"path"`
+	Rel     string `json:"rel,omitempty"`
+	Existed bool   `json:"existed"`
+	Time    string `json:"time"`
+}
+    SnapshotMeta describes one pre-change file snapshot.
+
+func ListSnapshots(dir string) ([]SnapshotMeta, error)
+    ListSnapshots returns snapshot metadata sorted newest-first.
+
+func RestoreSnapshot(dir, id string) (SnapshotMeta, error)
+    RestoreSnapshot restores one snapshot by ID. Existing files are overwritten
+    atomically; files created after a non-existing snapshot are removed.
 
 type Tool struct {
 	// Name is the unique tool name.
