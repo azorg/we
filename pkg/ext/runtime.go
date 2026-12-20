@@ -28,6 +28,12 @@ type Registration struct {
 
 	// Hooks are hook names advertised by the extension.
 	Hooks []any `json:"hooks,omitempty"`
+
+	// Shortcuts are shortcut registrations advertised by the extension.
+	Shortcuts []any `json:"shortcuts,omitempty"`
+
+	// Flags are long-flag registrations advertised by the extension.
+	Flags []any `json:"flags,omitempty"`
 }
 
 // RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions

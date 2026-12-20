@@ -160,8 +160,6 @@ func TestLuaEntryEscapeRejected(t *testing.T) {
 	}
 }
 
-// EOF: "lua_test.go"
-
 func TestLuaCapabilityAPIs(t *testing.T) {
 	ws := t.TempDir()
 	base := t.TempDir()
@@ -232,3 +230,145 @@ end
 		t.Errorf("secret = %v", out["secret"])
 	}
 }
+
+func TestLuaCapabilityAPIsFullContract(t *testing.T) {
+	base := t.TempDir()
+	dir, err := New(base, "fullcap", "lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	script := `
+registerTool({
+  name = "cap_echo",
+  description = "echo via handler",
+  schema = {type="object", properties={text={type="string"}}},
+  handler = function(args) return {echo = args.text} end,
+})
+registerCommand("hello", {description = "say hello", handler = function(args) return {hello = args.args[1]} end})
+registerShortcut("ctrl+x", {description = "shortcut"})
+registerFlag("--demo", {type = "bool", description = "demo flag"})
+
+function register()
+  on("ping", function(payload) log("handled:" .. tostring(payload.value)) end)
+  return {tools = {}, commands = {}, hooks = {"ping"}}
+end
+
+function invoke(name, args)
+  local out = {}
+  if name == "capabilities" then
+    we.config.set("theme", "dark")
+    out.config_get = we.config.get("theme")
+    out.schema_type = we.config.schema().type
+    out.net = we.net.request({method = "GET", url = "https://api.example.com/v1"}).status
+    out.net_denied = not pcall(function() return we.net.request("GET", "https://evil.test/x") end)
+    out.model = we.model.complete({{role="user", content="hi"}}, {max_tokens=8}).text
+    out.agent = we.agent.spawn("worker", "task", {model="m"})
+    out.agent_denied = not pcall(function() return we.agent.spawn("other", "task") end)
+    local msgs = we.session.messages()
+    out.session = msgs[1].role
+    out.storage_missing = we.storage.get("missing") == nil
+    we.storage.set("k", {v = 1})
+    out.storage = we.storage.get("k").v
+    out.emitted = we.events.emit("custom", {ok = true})
+    we.events.emit("ping", {value = "ok"})
+    return out
+  end
+  return {name = name}
+end
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.lua"), []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.Permissions = map[string]any{
+		"net":   []any{"example.com"},
+		"model": true,
+		"agent": []any{"worker"},
+	}
+	var configSet string
+	var emitted []string
+	caps := LuaCapabilities{
+		ConfigGet: func(key string) (any, error) {
+			if key == "theme" {
+				return configSet, nil
+			}
+			return nil, nil
+		},
+		ConfigSet: func(key string, value any) error {
+			configSet = key + "=" + value.(string)
+			return nil
+		},
+		ConfigSchema: func() (any, error) { return map[string]any{"type": "object"}, nil },
+		NetRequest: func(_ context.Context, method, rawURL string, opts map[string]any) (any, error) {
+			return map[string]any{"status": 200, "method": method, "url": rawURL}, nil
+		},
+		ModelComplete: func(_ context.Context, messages []any, opts map[string]any) (any, error) {
+			return map[string]any{"text": "done"}, nil
+		},
+		AgentSpawn: func(_ context.Context, role, prompt string, opts map[string]any) (any, error) {
+			return map[string]any{"role": role, "prompt": prompt, "model": opts["model"]}, nil
+		},
+		SessionMessages: func() (any, error) {
+			return []any{map[string]any{"role": "user"}}, nil
+		},
+		EmitEvent: func(name string, payload any) error {
+			emitted = append(emitted, name)
+			return nil
+		},
+	}
+	rt, err := StartLua(dir, m, LuaOptions{Timeout: 2 * time.Second, Capabilities: caps})
+	if err != nil {
+		t.Fatalf("StartLua: %v", err)
+	}
+	defer rt.Close()
+	reg, err := rt.Register(context.Background())
+	if err != nil {
+		t.Fatalf("Register: %v", err)
+	}
+	if len(reg.Tools) != 1 || len(reg.Commands) != 1 || len(reg.Shortcuts) != 1 || len(reg.Flags) != 1 || len(reg.Hooks) != 1 {
+		t.Fatalf("registrations = %+v", reg)
+	}
+	raw, err := rt.Invoke(context.Background(), "cap_echo", map[string]any{"text": "hi"})
+	if err != nil || !strings.Contains(string(raw), `"echo":"hi"`) {
+		t.Fatalf("registered tool handler = %s err=%v", raw, err)
+	}
+	raw, err = rt.Invoke(context.Background(), "command:hello", map[string]any{"args": []any{"world"}})
+	if err != nil || !strings.Contains(string(raw), `"hello":"world"`) {
+		t.Fatalf("registered command handler = %s err=%v", raw, err)
+	}
+	raw, err = rt.Invoke(context.Background(), "capabilities", nil)
+	if err != nil {
+		t.Fatalf("Invoke capabilities: %v", err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(raw, &out); err != nil {
+		t.Fatal(err)
+	}
+	checks := map[string]any{
+		"config_get": "theme=dark", "schema_type": "object", "net": float64(200),
+		"net_denied": true, "model": "done", "agent_denied": true, "session": "user",
+		"storage_missing": true, "storage": float64(1), "emitted": true,
+	}
+	for k, want := range checks {
+		if out[k] != want {
+			t.Errorf("%s = %v, want %v (full=%v)", k, out[k], want, out)
+		}
+	}
+	if agent, ok := out["agent"].(map[string]any); !ok || agent["role"] != "worker" || agent["model"] != "m" {
+		t.Errorf("agent = %v", out["agent"])
+	}
+	if len(emitted) != 2 || emitted[0] != "custom" || emitted[1] != "ping" {
+		t.Errorf("emitted=%v", emitted)
+	}
+	if err := rt.Event(context.Background(), "ping", map[string]any{"value": "ok"}); err != nil {
+		t.Fatalf("Event: %v", err)
+	}
+	if logs := strings.Join(rt.Logs(), "\n"); !strings.Contains(logs, "handled:ok") {
+		t.Errorf("event handler log missing: %q", logs)
+	}
+}
+
+// EOF: "lua_test.go"
