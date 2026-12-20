@@ -822,3 +822,15 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   рендер пропускает неизменённые строки; воспроизведено в tmux 80x24
   (`build/bugs/0012/`), файл
   `doc/ai/bugs/0012.external-editor-blank-tui.md`.
+
+## Сессия 2026-12-20: дефект 0013 — пустые строки вокруг служебных сообщений TUI
+
+- По замечанию Автора служебные сообщения и вывод команд TUI
+  (`/hotkeys`, `/config keys`, `/help`, статусы/подтверждения) теперь
+  отделяются пустой строкой от соседних блоков транскрипта; статус
+  `keybindings created:` отделён от списка. Введён helper `sayService`,
+  переведены вызовы в `tui.go`/`editor.go`/`setup.go`/`trust_menu.go`/
+  `commands.go`.
+- Тесты: `TestServiceMessagesSeparatedByBlankLines`, tmux `UI-029`
+  (27/27 PASS); `doc/ai/bugs/0013.*`, `REQ-TUI-023`, TRACE, SKILL,
+  протокол `tui-pi-parity.md`.

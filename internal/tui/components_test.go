@@ -139,6 +139,37 @@ func TestChatThreeGroupsWithBlankSeparators(t *testing.T) {
 	}
 }
 
+func TestServiceMessagesSeparatedByBlankLines(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	s := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
+	s.sayService("redaction: enabled")
+	s.sayService("Active keybindings (edit in /config keys):\n  app.search ctrl+shift+f")
+	text := strings.Join(s.transcript, "\n")
+	if !strings.Contains(text, "redaction: enabled\n\nActive keybindings") {
+		t.Fatalf("service blocks are not separated by a blank line:\n%s", text)
+	}
+	if strings.Contains(text, "enabled\n\n\n") {
+		t.Fatalf("service blocks have duplicate blank lines:\n%s", text)
+	}
+
+	s2 := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
+	s2.submit(context.Background(), "/redaction status")
+	s2.submit(context.Background(), "/hotkeys")
+	text = strings.Join(s2.transcript, "\n")
+	if !strings.Contains(text, "redaction: enabled\n\nActive keybindings") {
+		t.Fatalf("slash command outputs are not separated:\n%s", text)
+	}
+
+	s3 := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
+	s3.submit(context.Background(), "/config keys")
+	text = strings.Join(s3.transcript, "\n")
+	if !strings.Contains(text, "keybindings created:") || !strings.Contains(text, "\n\nActive keybindings") {
+		t.Fatalf("keybindings creation status is not separated from overview:\n%s", text)
+	}
+	s3.cancelSetup()
+}
+
 func TestChatGroupsUseThemeMessageStyles(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)

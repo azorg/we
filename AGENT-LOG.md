@@ -2004,3 +2004,21 @@
   ОТКРЫТ, P1); план исправления/регресса: сброс кеша кадра при
   release/restore, unit-регресс и tmux `UI-028`. Код не менялся.
 - Артефакты: `build/bugs/0012/before.*`, `vim.txt`, `after.*`.
+
+## Сессия 2026-12-20: дефект 0013 — служебные сообщения TUI отделяются пустыми строками (AI-ассистент)
+
+- По замечанию Автора: вывод `/hotkeys`, `/config keys` и других
+  служебных сообщений в чате TUI шёл вплотную, без пустых строк
+  (статус `keybindings created:` примыкал к списку, команды склеивались).
+- Введён общий helper `sayService` (`ensureBlankLine` + `say`); на него
+  переведены выводы команд, мастеров, пикеров, меню, approval/trust,
+  статусов и подсказок (`tui.go`, `editor.go`, `setup.go`,
+  `trust_menu.go`, `commands.go`); в `openSetupKeys` статус создания
+  отделён пустой строкой от списка привязок.
+- Регрессы: `TestServiceMessagesSeparatedByBlankLines`, tmux `UI-029`
+  (проверяет пустые строки между `/redaction status`, `/config theme`,
+  `/hotkeys`, `/config keys --defaults`); `doc/ai/bugs/0013.*`,
+  SPEC-T `REQ-TUI-023`, TRACE-MAP/TRACE, SKILL `UI-001..029`, протокол
+  `tui-pi-parity.md`.
+- Проверки: `go test ./internal/tui ./internal/cmd` PASS; tmux 27/27
+  PASS; `make check` PASS.

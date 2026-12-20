@@ -855,13 +855,13 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		switch {
 		case s.wizard:
 			s.wizard = false
-			s.say("wizard cancelled")
+			s.sayService("wizard cancelled")
 		case s.energyWizard:
 			s.energyWizard = false
-			s.say("energy cancelled")
+			s.sayService("energy cancelled")
 		default:
 			s.cancelSetup()
-			s.say("config cancelled")
+			s.sayService("config cancelled")
 		}
 		return
 	}
@@ -989,9 +989,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 				s.execCancel()
 			}
 			if len(s.queued) > 0 || len(s.followUps) > 0 {
-				s.say(s.dequeueToEditor())
+				s.sayService(s.dequeueToEditor())
 			}
-			s.say("aborting...")
+			s.sayService("aborting...")
 			return
 		}
 		if len(s.editBuffer) > 0 || s.menuStage != "" {
@@ -1007,9 +1007,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.lastEscape = time.Time{}
 			switch normalizeDoubleEscapeAction(s.doubleEscapeAction) {
 			case "tree":
-				s.say(s.handleCommand("/tree"))
+				s.sayService(s.handleCommand("/tree"))
 			case "fork":
-				s.say(s.handleFork("fork", nil))
+				s.sayService(s.handleFork("fork", nil))
 			case "none":
 				// Double Escape intentionally does nothing.
 			}
@@ -1028,7 +1028,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.cursor = 0
 			s.menuStage = ""
 		} else {
-			s.say("Press Ctrl+C again or Ctrl+D to exit.")
+			s.sayService("Press Ctrl+C again or Ctrl+D to exit.")
 		}
 	case "app.exit":
 		if len(s.editBuffer) == 0 {
@@ -1038,7 +1038,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 	case "app.thinking.cycle":
 		s.thinking = s.cycleThinking(1)
-		s.say("thinking: " + s.thinking)
+		s.sayService("thinking: " + s.thinking)
 	case "app.message.followUp":
 		line := s.expandPastes(string(s.editBuffer))
 		s.editBuffer = nil
@@ -1057,46 +1057,46 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			}
 		}
 	case "app.message.dequeue":
-		s.say(s.dequeueToEditor())
+		s.sayService(s.dequeueToEditor())
 	case "app.model.select":
 		if out := s.handleCommand("/model"); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 	case "app.model.cycle":
-		s.say(s.cycleModel(1))
+		s.sayService(s.cycleModel(1))
 	case "app.model.cycleBackward":
-		s.say(s.cycleModel(-1))
+		s.sayService(s.cycleModel(-1))
 	case "app.message.copy":
-		s.say(s.handleCopy())
+		s.sayService(s.handleCopy())
 	case "app.session.new":
 		if out := s.handleCommand("/new"); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 	case "app.session.tree":
 		if out := s.handleCommand("/tree"); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 	case "app.session.fork":
 		if out := s.handleCommand("/fork"); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 	case "app.session.resume":
 		if out := s.handleCommand("/resume"); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 	case "app.editor.external":
 		if err := s.editExternally(); err != nil {
-			s.say("error: external editor: " + err.Error())
+			s.sayService("error: external editor: " + err.Error())
 		}
 	case "app.tool.toggle":
 		s.toolExpanded = !s.toolExpanded
-		s.say("tool output: " + map[bool]string{true: "expanded", false: "collapsed"}[s.toolExpanded])
+		s.sayService("tool output: " + map[bool]string{true: "expanded", false: "collapsed"}[s.toolExpanded])
 	case "app.thinking.toggle":
 		s.thinkingExpanded = !s.thinkingExpanded
 		if s.hideThinking {
 			s.hideThinking = false
 		}
-		s.say("thinking: " + map[bool]string{true: "expanded", false: "collapsed"}[s.thinkingExpanded])
+		s.sayService("thinking: " + map[bool]string{true: "expanded", false: "collapsed"}[s.thinkingExpanded])
 	case "app.search":
 		if s.rawMode {
 			s.searchOpen = true
@@ -1104,17 +1104,17 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.searchIdx = 0
 			s.updateSearchMatches()
 		} else {
-			s.say("usage: /search <text>")
+			s.sayService("usage: /search <text>")
 		}
 	case "app.model.save":
 		ref := s.effectiveModelRef()
 		svc := &config.Service{Dir: config.DefaultDir()}
 		updated, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(ref) })
 		if err != nil {
-			s.say("error: " + err.Error())
+			s.sayService("error: " + err.Error())
 		} else {
 			s.cfg = updated
-			s.say("saved default-model: " + updated.DefaultModel)
+			s.sayService("saved default-model: " + updated.DefaultModel)
 		}
 	default:
 		s.resetYankCycle()
@@ -1804,7 +1804,7 @@ func (s *session) handlePickerRawKey(b byte) {
 		s.pickerTree = nil
 	case 13:
 		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 		s.picker = ""
 	case 'k':
@@ -1833,7 +1833,7 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 		}
 	case "enter":
 		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 		s.picker = ""
 	case "escape":

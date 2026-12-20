@@ -530,7 +530,7 @@ func (s *session) handleTrustMenuResource(line string) (output string, done bool
 func (s *session) finishTrustApproval(decision core.ApprovalDecision, output string) {
 	call := s.pendingApproval
 	if output != "" {
-		s.say(output)
+		s.sayService(output)
 	}
 	s.pendingApproval = nil
 	s.trustMenu = nil
@@ -644,6 +644,10 @@ func (s *session) highlightTrustHelpLine(line string) string {
 }
 
 func (s *session) sayHighlightedTrustHelp(text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	s.ensureBlankLine()
 	s.separateWelcome()
 	for _, line := range strings.Split(text, "\n") {
 		clean := sanitize(line)
@@ -663,7 +667,7 @@ func (s *session) applyTrustMenuResult(done bool, decision core.ApprovalDecision
 		if isTrustHelpOutput(output) {
 			s.sayHighlightedTrustHelp(output)
 		} else {
-			s.say(output)
+			s.sayService(output)
 		}
 	}
 	if close {
@@ -679,7 +683,7 @@ func (s *session) applyTrustMenuResult(done bool, decision core.ApprovalDecision
 		return
 	}
 	if s.trustMenu != nil && !s.rawMode {
-		s.say(strings.Join(s.trustMenuLines(), "\n"))
+		s.sayService(strings.Join(s.trustMenuLines(), "\n"))
 	}
 }
 

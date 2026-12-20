@@ -325,6 +325,16 @@ func (s *session) say(text string) {
 	}
 }
 
+// sayService writes a standalone service/status message block, separated
+// from the preceding transcript content by one blank line.
+func (s *session) sayService(text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	s.ensureBlankLine()
+	s.say(text)
+}
+
 // prependWelcome puts the startup welcome before messages collected during
 // startup and separates them with a blank line so the last welcome section
 // (for example [Skill]) does not visually run into a hint.
@@ -410,6 +420,10 @@ func (s *session) highlightSlashCommands(line string) string {
 }
 
 func (s *session) sayHighlightedCommands(text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	s.ensureBlankLine()
 	s.separateWelcome()
 	for _, line := range strings.Split(text, "\n") {
 		clean := sanitize(line)
@@ -973,22 +987,22 @@ func (s *session) answerTrust(line string) {
 	switch ans {
 	case "y", "yes", "allow", "trust":
 		if err := trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Trusted); err != nil {
-			s.say("error: trust: " + err.Error())
+			s.sayService("error: trust: " + err.Error())
 			return
 		}
 		v := true
 		s.opts.ProjectTrusted = &v
 		s.trustPrompt = false
-		s.say(s.reloadConfig())
-		s.say("trust: trusted " + s.opts.WorkDir)
+		s.sayService(s.reloadConfig())
+		s.sayService("trust: trusted " + s.opts.WorkDir)
 	case "n", "no", "deny":
 		_ = trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Denied)
 		v := false
 		s.opts.ProjectTrusted = &v
 		s.trustPrompt = false
-		s.say("trust: denied " + s.opts.WorkDir)
+		s.sayService("trust: denied " + s.opts.WorkDir)
 	default:
-		s.say("Please answer y (trust) or n (deny).")
+		s.sayService("Please answer y (trust) or n (deny).")
 	}
 }
 
@@ -1019,7 +1033,7 @@ func (s *session) submit(ctx context.Context, line string) {
 	if s.wizard {
 		out := s.handleWizardInput(line)
 		if out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 		if strings.Contains(out, "wizard saved:") && !s.setupIncomplete {
 			s.maybeTrustPrompt()
@@ -1028,25 +1042,25 @@ func (s *session) submit(ctx context.Context, line string) {
 	}
 	if s.energyWizard {
 		if out := s.handleEnergyInput(line); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 		return
 	}
 	if s.setupActive() {
 		if out := s.handleSetupInput(line); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 		return
 	}
 	if s.picker != "" {
 		if out := s.handlePickerInput(line); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 		return
 	}
 	if s.menu {
 		if out := s.handleMenu(line); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 		return
 	}
@@ -1058,11 +1072,11 @@ func (s *session) submit(ctx context.Context, line string) {
 		fields := strings.Fields(line)
 		if len(fields) > 0 && !isBuiltinCommand(fields[0]) {
 			if spec, ok := s.lookupCommand(fields[0]); ok && spec.Dynamic && hasHelpFlag(fields[1:]) {
-				s.say(s.commandHelpText(fields[0]))
+				s.sayService(s.commandHelpText(fields[0]))
 				return
 			}
 			if expanded, ok := s.expandCustomCommand(line); ok {
-				s.say("> " + line)
+				s.sayService("> " + line)
 				s.runPrompt(ctx, expanded)
 				return
 			}
@@ -1071,7 +1085,7 @@ func (s *session) submit(ctx context.Context, line string) {
 			if isHelpInvocation(line) {
 				s.sayHighlightedCommands(out)
 			} else {
-				s.say(out)
+				s.sayService(out)
 			}
 		}
 		return
@@ -1162,10 +1176,10 @@ func (s *session) maybeAutoCompact(prompt string) error {
 	if s.estimateContextTokens(prompt) <= limit-reserve {
 		return nil
 	}
-	s.say("Compacting context...")
+	s.sayService("Compacting context...")
 	out := s.handleCompact(nil)
 	if strings.HasPrefix(out, "compacted:") {
-		s.say(out)
+		s.sayService(out)
 		return nil
 	}
 	if strings.HasPrefix(out, "compact: nothing") {
@@ -1175,14 +1189,14 @@ func (s *session) maybeAutoCompact(prompt string) error {
 		return fmt.Errorf("%s", strings.TrimPrefix(out, "compact: "))
 	}
 	if out != "" {
-		s.say(out)
+		s.sayService(out)
 	}
 	return nil
 }
 
 func (s *session) runPrompt(ctx context.Context, line string) {
 	if s.opts.Executor == nil {
-		s.say("error: no executor configured")
+		s.sayService("error: no executor configured")
 		return
 	}
 	if s.rawMode && s.approvalCh != nil {

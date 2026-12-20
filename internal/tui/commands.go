@@ -182,7 +182,7 @@ func (s *session) saveCurrentSession(ctx context.Context) {
 	s.sess.Header.Model = s.modelRef
 	s.sess.Messages = s.history
 	if err := s.store.Save(ctx, s.sess); err != nil {
-		s.say("warning: save session: " + err.Error())
+		s.sayService("warning: save session: " + err.Error())
 	}
 }
 

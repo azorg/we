@@ -687,7 +687,7 @@ func (s *session) applySetupUpdatedConfig(updated config.Config) {
 			seq = "\x1b[?1000h\x1b[?1006h"
 		}
 		if _, err := fmt.Fprint(s.out, seq); err != nil {
-			s.say("error: terminal mouse mode: " + err.Error())
+			s.sayService("error: terminal mouse mode: " + err.Error())
 		}
 	}
 }
@@ -1206,7 +1206,7 @@ func (s *session) openSetupKeys() string {
 	s.resetSetupTabs()
 	overview := s.hotkeysText()
 	if created {
-		return "keybindings created: " + kb.Path + "\n" + overview
+		return "keybindings created: " + kb.Path + "\n\n" + overview
 	}
 	return overview
 }
@@ -1409,11 +1409,11 @@ func (s *session) captureSetupKey(key string) bool {
 	}
 	norm := normalizeKeyName(key)
 	if err := validateSetupKeyCombo(norm); err != nil {
-		s.say("error: " + err.Error())
+		s.sayService("error: " + err.Error())
 		return true
 	}
 	if out := s.answerSetupStep(norm, norm); out != "" {
-		s.say(out)
+		s.sayService(out)
 	}
 	return true
 }

@@ -645,6 +645,44 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             mock.close()
 
+    # UI-029 service/status message blocks separated by blank lines
+    def ui029():
+        start_we()
+        tmux.send("we", text="/redaction status")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "redaction:")
+        clear_editor()
+        tmux.send("we", text="/config theme dark")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "applied: theme=dark")
+        clear_editor()
+        lines = tmux.capture("we")
+        plain = [strip_ansi(l).rstrip(" │┃").rstrip() for l in lines]
+        i_red = next((i for i, l in enumerate(plain) if l.strip().startswith("redaction:")), None)
+        check(i_red is not None, f"redaction status output missing:\n{lines}")
+        nxt = next((i for i in range(i_red + 1, len(plain)) if plain[i].strip()), None)
+        check(nxt == i_red + 2 and plain[i_red + 1] == "",
+              f"expected one blank line between service messages, rows {i_red}..{nxt}: {plain[i_red:i_red+3]}")
+        check("applied: theme=dark" in plain[nxt], f"unexpected output after redaction status: {plain[nxt]!r}")
+        clear_editor()
+        tmux.send("we", text="/hotkeys")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "app.search")
+        clear_editor()
+        tmux.send("we", text="/config keys --defaults")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "keybindings defaults written:")
+        clear_editor()
+        lines = tmux.capture("we")
+        plain = [strip_ansi(l).rstrip(" │┃").rstrip() for l in lines]
+        idx = next((i for i, l in enumerate(plain) if "keybindings defaults written:" in l), None)
+        check(idx is not None and idx > 0, f"keybindings defaults output missing:\n{lines}")
+        check(plain[idx - 1] == "", f"expected blank line before service output, rows {plain[max(0, idx-2):idx+1]}")
+        for l in lines:
+            check(visible_len(l) <= 80, f"UI-029 row wider than 80: {l!r}")
+        save_artifact("UI-029", "we")
+        return "service outputs separated by blank lines (/redaction, /hotkeys, /config keys)"
+
     # UI-009 pi parity
     def ui009():
         if not pi_path:
@@ -1040,6 +1078,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-025", ui025)
     record("UI-026", ui026)
     record("UI-027", ui027)
+    record("UI-029", ui029)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

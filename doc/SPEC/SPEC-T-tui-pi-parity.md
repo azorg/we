@@ -685,8 +685,14 @@ unit-тесты реестра, golden/PTY/tmux `UI-004/006/022`,
 промежуточный вывод приглушён менее контрастной темой
 (`intermediateText/Bg`, fallback `muted`); смысл не зависит только от
 цвета (маркеры/атрибуты), `NO_COLOR`/plain сохраняет читаемость;
+служебные сообщения и вывод команд (`/help`, `/hotkeys`, `/config`,
+`/config keys`, статусы/ошибки, подтверждения) MUST отделяться пустой
+строкой от соседних блоков транскрипта, а статус создания/заголовок
+многострочного служебного блока — пустой строкой от его содержимого;
 проверка — golden/PTY/tmux, `TestChatThreeGroupsWithBlankSeparators`,
-`TestChatGroupsUseThemeMessageStyles`, `research/0006`, `D-66`.
+`TestChatGroupsUseThemeMessageStyles`,
+`TestServiceMessagesSeparatedByBlankLines`, `UI-029`, `research/0006`,
+`D-66`.
 `REQ-TUI-024 (MUST)` — `@` в чате работает как в pi/opencode: живое
 fuzzy-автодополнение путей на границе токена, меню/навигация/Tab/Esc,
 несколько `@`, прикрепление содержимого файла/изображения при отправке;
