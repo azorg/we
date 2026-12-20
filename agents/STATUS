@@ -1,1 +1,1 @@
-DONE opencode 2026-12-20T16:33:26Z bug 0031 fixed: speaker labels bright, intermediate muted, answer normal; full-row backgrounds; D-98/SPEC updated; UI-037 + 37/37 tmux PASS, make check PASS
+DONE opencode 2026-12-20T16:43:34Z corridor stages 5-9 completed functionally: selectors/themes/permissions/calibration/final checks PASS; bugs 0032/0033 fixed; UX evaluation and readiness decision pending Author; make check PASS
