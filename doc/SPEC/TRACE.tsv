@@ -191,3 +191,7 @@ REQ-TUI-029	PASS	содержимое строк футера в режимах 
 REQ-UX-001	PASS	`doc/ai/qa/0007.ux-acceptance.md`: установка копированием, пустой HOME, мастер cloud+local (`/config models`), RU/EN, доступность/ошибки, переносимые данные; `pkg/i18n` каталоги + `config:ui.lang`; финальное утверждение Автора	-
 REQ-ZERO-001	PASS	`doc/ai/qa/0008.zero-config.md`: копирование бинаря в PATH, пустой HOME, `--version/--help`, `we -p` с mock env, TUI старт/отмена мастера/quit; E2E-001	-
 REQ-ZERO-002	PASS	`--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`, `config init/migrate/validate/reset/edit`, атомарность/yconf	-
+REQ-AGENT-005	PLANNED	события субагента с AgentID/AgentRole/SubagentInfo (subagent_start/subagent_end), SubagentRequest.ID/Emit, Options.SubagentEvents; план 0072 (этапы 1-2), ADR-0026	-
+REQ-TUI-030	PLANNED	бейдж sub: в футере main (busy/input, fit-or-drop, скрыт без субагентов); план 0072 (этап 4), SPEC-T 2.1.9	-
+REQ-TUI-031	PLANNED	пикер «Субагенты» (dock-список, метрики/статусы/live, Enter — наблюдение); план 0072 (этап 6), SPEC-T 2.1.9	-
+REQ-TUI-032	PLANNED	полоса вкладок, read-only вкладка субагента, футер наблюдения (полный/компакт), клавиши app.subagent.*, мышь; план 0072 (этапы 5-8), SPEC-T 2.1.9	-
