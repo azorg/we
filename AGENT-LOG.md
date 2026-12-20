@@ -3413,3 +3413,38 @@
   `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` —
   45/45 PASS; `AI_RND=/home/user/work/ai-rnd make check` PASS;
   `make trace-check` PASS. Пуш не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: локальный провайдер `opencode` через SOCKS5 (проверка моделей)
+
+- По запросу Автора настроен локальный доступ (`~/.we`, вне репозитория) к
+  бесплатным моделям opencode через локальный SOCKS5-прокси
+  (`127.0.0.1:1080`); логин/пароль хранятся только в локальных
+  `models.yaml` (секретный лист `proxy`) и в лог не попадают.
+- Создан провайдер `opencode` (без суффикса `-go`): `api=openai-completions`,
+  `base-url` non-go шлюза (`opencode.ai/inference/openai/v1`),
+  `proxy=socks5://...@127.0.0.1:1080`, `headers.x-opencode-session`
+  (статический routing-заголовок, см. ниже); добавлены 4 модели из настроек
+  pi: `big-pickle`, `beam-contributor`, `iceman-contributor-free`,
+  `subq-savant-1.4-free` (у трёх последних model-level `base-url` —
+  go-шлюз `opencode.ai/inference/go/openai/v1`, т.к. non-go отвечает
+  `Model is unavailable`); `context-window`/`max-tokens`/`thinking`/`tools`
+  по каталогу pi `models-store.json`.
+- Credential `opencode` добавлен в `~/.we/auth.yaml` (0600) через
+  `we config auth set --provider opencode --api-key-stdin` (ключ взят из
+  `~/.pi/agent/auth.json`, не печатался; совпадает с ключом `opencode-go`).
+- `we config validate` PASS; `we doctor`: `opencode` credential=true, 4 модели.
+- Живые проверки через `we run --provider opencode --model <id>` (через прокси):
+  - `subq-savant-1.4-free` — PASS (`pong`, rc=0; каталог pi метит его
+    `openai-responses`, но через `openai-completions` шлюз отвечает);
+  - `big-pickle` — HTTP 429 `FreeUsageLimitError`, `retry-after: 3854` с
+    (бесплатный лимит исчерпан, сброс ~01:48 MSK);
+  - `beam-contributor`, `iceman-contributor-free` — HTTP 400
+    `invalid_request_error`: в воркспейсе выключено
+    «Allow paid endpoints that train on request data»
+    (`opencode.ai/console/<wrk>/settings/privacy#training`) — нужно решение
+    Автора; без сессионного заголовка шлюз отвечает `MissingSessionID`.
+- Замечание: OpenAI-адаптер `we` не генерирует `x-opencode-session`
+  (это делает только Anthropic-адаптер), поэтому сессионный заголовок
+  задан статически в конфигурации провайдера; динамическая генерация —
+  возможный отдельный пункт (SPEC-D §6), в этой сессии код не менялся.
+- Код/SPEC/документы репозитория не изменялись; локальные конфиги вне git.
