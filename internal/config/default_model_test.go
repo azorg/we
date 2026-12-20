@@ -83,6 +83,43 @@ func TestDefaultModelSpecialSelectors(t *testing.T) {
 	}
 }
 
+func TestExplicitDefaultModelClearsPersistedDefaultRef(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	cfg := specialTestConfig()
+	if err := cfg.SetDefaultModel("last"); err != nil {
+		t.Fatalf("set last: %v", err)
+	}
+	if err := Save(path, cfg, false); err != nil {
+		t.Fatalf("Save selector: %v", err)
+	}
+	rawModels, err := os.ReadFile(ModelsPathFor(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rawModels), "default-ref: p1/m2") {
+		t.Fatalf("selector did not persist default-ref:\n%s", rawModels)
+	}
+	svc := &Service{Dir: dir, Path: path}
+	if _, err := svc.Update(func(c *Config) error { return c.SetDefaultModel("p1/m1") }); err != nil {
+		t.Fatalf("explicit default update: %v", err)
+	}
+	rawModels, err = os.ReadFile(ModelsPathFor(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawModels), "default-ref:") {
+		t.Errorf("explicit default-model kept stale default-ref:\n%s", rawModels)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if loaded.DefaultModel != "p1/m1" || loaded.DefaultRef != "" {
+		t.Errorf("loaded explicit default = %q / ref %q", loaded.DefaultModel, loaded.DefaultRef)
+	}
+}
+
 func TestRecordLastModelPersistenceAndRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
