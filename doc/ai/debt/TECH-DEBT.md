@@ -18,9 +18,9 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 3 (ОТКРЫТ 0, В РАБОТЕ 3, ЗАБЛОКИРОВАН 0)
-Не активный: 0 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 0, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-001, TD-002, TD-003
+Активный долг: 2 (ОТКРЫТ 0, В РАБОТЕ 2, ЗАБЛОКИРОВАН 0)
+Не активный: 1 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 1, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-002, TD-003
 Красный флаг: НЕТ
 <!-- DEBT-SUMMARY:END -->
 ```
@@ -29,7 +29,7 @@
 
 ### TD-001
 - Приоритет: P1
-- Статус: В РАБОТЕ 2026-12-19
+- Статус: ЗАКРЫТ 2026-12-20
 - Тема: Не завершён движок TUI pi-уровня (`REQ-TUI-011..018`) и полный паритет `AC-TUI-01`
 - Пакеты: `internal/tui`, `pkg/markdown`, `pkg/diff`, `internal/cmd`, `scripts/tui-tmux-test.py`, `doc/manual`, `doc/ai/qa`
 - Источник: `doc/ai/audit/0049.spec-compliance-gap.md`; запрос Автора о техдолге 2026-12-19
@@ -38,9 +38,9 @@
 - Решение/объём: выполнить план 0052 срезами по `REQ-TUI-011..018` + синхронизация `/settings` с планом 0051; каждый срез — Go/PTY/tmux `UI-NNN`, обновление SKILL/протокола/`tui-pi-parity.md`; закрытие — 0 FAIL tmux и подтверждённый `AC-TUI-01/02/03`
 - План/баг: `doc/ai/plans/0052.plan-tui-engine-pi-parity.md`
 - Пересмотр: 2027-01-19
-- Обновлено: 2026-12-19
-- Доказательство: 
-- Ссылки: `doc/ai/plans/0052.plan-tui-engine-pi-parity.md`, `doc/ai/audit/0049.spec-compliance-gap.md`
+- Обновлено: 2026-12-20
+- Доказательство: план 0052 выполнен (`doc/ai/plans/0052.plan-tui-engine-pi-parity.md`, статус ВЫПОЛНЕНО); `REQ-TUI-011..018` — PASS в `doc/SPEC/TRACE-MAP.tsv`; `make tui-tmux-check` — 28/28 PASS, 0 FAIL (реестр `doc/ai/qa/TUI-CHECKS.tsv`, артефакты `build/tui-tmux/report.json`); `make check` PASS на ревизии `4563d23`; протокол `doc/ai/qa/tui-pi-parity.md` (28/28); `AC-TUI-01/02/03` подтверждены протоколом и трассировкой; основание закрытия — указание Автора 2026-12-20. Терминальные расширения вне закрытого объёма остаются открытыми вопросами `OPEN-08`/`OPEN-16` (`doc/SPEC/SPEC-I-open-issues.md`)
+- Ссылки: `doc/ai/plans/0052.plan-tui-engine-pi-parity.md`, `doc/ai/audit/0049.spec-compliance-gap.md`, `doc/ai/qa/tui-pi-parity.md`
 
 ### TD-002
 - Приоритет: P1
@@ -75,3 +75,4 @@
 ## Журнал изменений состояний (append-only)
 
 2026-12-19: TD-001, TD-002, TD-003 — реестр заведён по аудиту 0049 и запросу Автора; статус В РАБОТЕ, планы 0050–0057 заведены.
+2026-12-20: TD-001 — ЗАКРЫТ по указанию Автора: план 0052 выполнен, REQ-TUI-011..018 PASS, tmux 28/28 PASS (0 FAIL), `make check` PASS на ревизии `4563d23`; терминальные расширения — OPEN-08/OPEN-16 (SPEC-I).

@@ -23,7 +23,7 @@
 только в `doc/SPEC/`; архитектурные решения — в `doc/ai/adr/`.
 | 0050 | `0050.plan-spec-traceability-gates.md` | Трассировка SPEC, доказательства, гейты и программа 0050–0057 (WE-0053) | ЧЕРНОВИК | 2026-12-19 |
 | 0051 | `0051.plan-config-settings-i18n.md` | Полная конфигурация, `/settings`, i18n RU/EN и UX-приёмка (WE-0054) | В РАБОТЕ | 2026-12-19 |
-| 0052 | `0052.plan-tui-engine-pi-parity.md` | Движок TUI pi, редактор/контент, селекторы, токены, UI-API (WE-0055) | В РАБОТЕ | 2026-12-19 |
+| 0052 | `0052.plan-tui-engine-pi-parity.md` | Движок TUI pi, редактор/контент, селекторы, токены, UI-API (WE-0055) | ВЫПОЛНЕНО | 2026-12-20 |
 | 0053 | `0053.plan-extensions-capabilities-mcp.md` | Расширения, capability-API, рантаймы, MCP, пилот (WE-0056) | В РАБОТЕ | 2026-12-19 |
 | 0054 | `0054.plan-cli-surface.md` | Полная CLI-поверхность, вывод, man и `internal/cliui` (WE-0057) | В РАБОТЕ | 2026-12-19 |
 | 0055 | `0055.plan-security-observability-nfr.md` | Безопасность, receipts/managed policy, наблюдаемость, NFR (WE-0058) | ЧЕРНОВИК | 2026-12-19 |

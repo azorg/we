@@ -2041,3 +2041,21 @@
   TRACE-MAP/TRACE, `STATE.md`.
 - Проверки: `go test ./internal/tui` PASS; `make check` PASS (tmux 28/28,
   PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
+
+## Сессия 2026-12-20: закрытие долга TD-001 — движок TUI pi-уровня (AI-ассистент)
+
+- По указанию Автора `TD-001` переведён в `ЗАКРЫТ` (`doc/ai/debt/TECH-DEBT.md`):
+  план 0052 выполнен, `REQ-TUI-011..018` — PASS в `TRACE-MAP.tsv`,
+  `make tui-tmux-check` — 28/28 PASS, 0 FAIL (`UI-001..022`,
+  `UI-024..029`, артефакты `build/tui-tmux/`), `make check` PASS на
+  ревизии `4563d23`, протокол `doc/ai/qa/tui-pi-parity.md` (28/28),
+  `AC-TUI-01/02/03` подтверждены протоколом/трассировкой.
+- Документы: запись `TD-001` и журнал реестра (сводка перегенерирована
+  `debt_check.py --update`), план 0052 и `plans/README.md` —
+  `ВЫПОЛНЕНО`; `REQ-TUI-011..018` и `AC-TUI-01/02/03` — PASS в
+  `doc/SPEC/TRACE-MAP.tsv`.
+- Терминальные расширения вне объёма закрытия — открытые вопросы
+  `OPEN-08`/`OPEN-16` (`doc/SPEC/SPEC-I-open-issues.md`); активная
+  очередь долга — `TD-002`, `TD-003`.
+- Проверки: `make tui-tmux-check` PASS (28/28); `make debt-check` PASS;
+  `make check` PASS.

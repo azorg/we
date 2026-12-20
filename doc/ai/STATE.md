@@ -848,3 +848,16 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   SPEC-T `REQ-TUI-012`, `tui-pi-parity.md`, TRACE-MAP/TRACE.
 - Проверки: `go test ./internal/tui` PASS; `make check` PASS (tmux 28/28,
   PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
+
+## Сессия 2026-12-20: закрытие долга TD-001 (движок TUI pi-уровня)
+
+- По указанию Автора `TD-001` — `ЗАКРЫТ` (`doc/ai/debt/TECH-DEBT.md`,
+  доказательство: план 0052 выполнен, `REQ-TUI-011..018` PASS,
+  tmux 28/28 PASS, `make check` PASS на ревизии `4563d23`).
+- План 0052 и `plans/README.md` — `ВЫПОЛНЕНО`; `REQ-TUI-011..018` и
+  `AC-TUI-01/02/03` — PASS в `doc/SPEC/TRACE-MAP.tsv`, протокол
+  `doc/ai/qa/tui-pi-parity.md` (28/28).
+- Терминальные расширения вне объёма закрытия — `OPEN-08`/`OPEN-16`
+  (`SPEC-I`); активная очередь долга — `TD-002`, `TD-003`.
+- Проверки: `make tui-tmux-check` 28/28 PASS; `make debt-check` PASS;
+  `make check` PASS.
