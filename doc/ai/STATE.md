@@ -1183,3 +1183,19 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `REQ-CFG-016`/`TRACE-MAP.tsv`/`TRACE.tsv` обновлены; `make check` PASS.
 - Коридор 0.0.1 продолжается: этап 3 можно повторить с вводом
   `bigpc-q4` (мастер теперь ожидает новую модель и базовые параметры).
+
+## Сессия 2026-12-20: коридор 0.0.1 — этап 3 (bigpc-q4) сохранён и проверен
+
+- Автор сохранил локальную модель `bigpc-q4/qwen4-35b-a3b` через TUI
+  `/wizard` после исправления дефекта 0020. Проверка ассистента
+  (`build/corridor/2026-12-20-stage3-bigpc/`): `config validate` PASS;
+  3 модели; `bigpc-q4` (api `openai-completions`, IPv6 endpoint,
+  context-window 131072, `power-watts: 350`, `energy-price-kwh: 10`,
+  `currency: RUB`, без цен облака), `default-model` остался
+  `opencode-go/deepseek-v4.1-flash`, `last-model` —
+  `bigpc-q4/qwen4-35b-a3b`; `auth.yaml` (0600) без записи `bigpc-q4`,
+  секретов нет.
+- Замечания протокола: `max-tokens` не задан; `thinking`/`tools` TUI
+  `/wizard` не спрашивает (план 0060 §2.6 п.4); `config.yaml` затронут
+  (открытый дефект 0019). Оценка UX этапа 3 ждёт Автора; далее —
+  этап 4 (`backpc-q4` через CLI).

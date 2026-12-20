@@ -2441,3 +2441,17 @@
   `REQ-CFG-016`/`AC-CFG-08`/трассировка обновлены; тесты и `make check`
   PASS. Заведён `doc/ai/bugs/0020.wizard-new-provider-keeps-old-model.md`;
   отмечено в протоколе `doc/ai/qa/0016.corridor-0.0.1.md`.
+
+## Сессия 2026-12-20: проверка этапа 3 коридора (`bigpc-q4`)
+
+- Автор сохранил `bigpc-q4/qwen4-35b-a3b` через TUI `/wizard`.
+  Проверка: `build/corridor/2026-12-20-stage3-bigpc/`; `config validate`
+  PASS; 3 модели; поля `bigpc-q4` соответствуют этапу 3 (`openai-completions`,
+  IPv6 URL, context-window 131072, `power-watts: 350`,
+  `energy-price-kwh: 10`, `currency: RUB`, без input/output-cost);
+  `default-model` остался Flash, `last-model` — bigpc; `auth.yaml`
+  содержит только `opencode-go`, секретов нет.
+- Замечания: `max-tokens` не задан (можно `config model edit ... --max-tokens
+  32768`), `thinking`/`tools` TUI `/wizard` не спрашивает (план 0060
+  §2.6 п.4), `config.yaml` затронут — относится к открытому дефекту 0019.
+  Запись в `doc/ai/qa/0016.corridor-0.0.1.md` (§2.6, строка этапа 3).
