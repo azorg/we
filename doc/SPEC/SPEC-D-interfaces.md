@@ -341,7 +341,7 @@ stdio (`command`,`args`,`env`,`cwd`)
   токена/с apiKey, stream, tools, reasoning/thinking по capabilities),
   Anthropic (messages/tool use), Google Generative AI, Ollama.
   Встроенные провайдеры, URL и модели по умолчанию отсутствуют:
-  `provider`, `model`, `base-url`, `default-model` по умолчанию пусты
+  `default-model`, `default-ref`, `providers` по умолчанию пусты
   (`REQ-CFG-015`); конкретный провайдер/модель задаются конфигурацией,
   флагами/env или мастером. Anthropic-адаптер при необходимости передаёт
   заголовок сессии `x-opencode-session` для совместимых шлюзов; ключ

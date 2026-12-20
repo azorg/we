@@ -709,8 +709,9 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 - `~/.we/config.yaml` (`config.json`) — settings: theme, permissions,
   redaction, limits, TUI/mouse, `session-dir`;
 - `~/.we/models.yaml` (`models.json`) — providers and models
-  (`default-model`, `last-model`, `providers`, cost/energy); `default-model`
-  accepts `provider/model[:thinking]`, `last`, `default` or `auto`;
+  (`default-model`, `default-ref`, `last-model`, `providers`, cost/energy);
+  `default-model` accepts `provider/model[:thinking]`, `last`, `default`
+  or `auto` (explicit selector fallback is `default-ref`);
 - `~/.we/auth.yaml` (`auth.json`, 0600) — provider and MCP keys/tokens;
 - `~/.we/permissions.yaml` (`permissions.json`, 0600) — permission rules
   and grants (keyed by canonical workspace path);

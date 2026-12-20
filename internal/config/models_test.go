@@ -60,9 +60,6 @@ func multiProviderConfig() Config {
 			},
 		},
 	}
-	cfg.Provider = "anthropic"
-	cfg.Model = "claude-sonnet"
-	cfg.BaseURL = ""
 	cfg.DefaultModel = "anthropic/claude-sonnet:high"
 	return cfg
 }
@@ -132,7 +129,7 @@ func Test_MultiProviderFourAPIsSixteenModelsRoundTrip(t *testing.T) {
 	}
 }
 
-func Test_LegacyConfigNormalizeAndResolve(t *testing.T) {
+func Test_LegacySingleProviderKeysRejected(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	path := filepath.Join(dir, "config.yaml")
@@ -149,30 +146,105 @@ log-level: info
 	}
 	cfg, err := Load(path)
 	if err != nil {
-		t.Fatalf("Load legacy: %v", err)
+		t.Fatalf("Load legacy keys: %v", err)
 	}
-	if cfg.DefaultModel != "anthropic-messages/claude-test" {
-		t.Errorf("DefaultModel = %q", cfg.DefaultModel)
+	if cfg.DefaultModel != "" || cfg.DefaultRef != "" {
+		t.Errorf("legacy keys must not populate model selection: %+v", cfg)
 	}
-	r, err := cfg.Resolve("")
-	if err != nil {
-		t.Fatalf("Resolve legacy default: %v", err)
+	for _, key := range []string{"provider", "model", "base-url"} {
+		found := false
+		for _, w := range cfg.Warnings {
+			if strings.Contains(w, `unknown key "`+key+`"`) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("missing unknown-key warning for %q: %v", key, cfg.Warnings)
+		}
 	}
-	if r.API != llm.APIAnthropicMessages || r.BaseURL != "https://example.invalid/anthropic" || r.APIKeyEnv != "ANTHROPIC_API_KEY" {
-		t.Errorf("resolved legacy = %+v", r)
-	}
-	dyn, err := cfg.Resolve("anthropic-messages/other-model:low")
-	if err != nil {
-		t.Fatalf("Resolve dynamic legacy model: %v", err)
-	}
-	if dyn.Model != "other-model" || dyn.Thinking != "low" || dyn.BaseURL != "https://example.invalid/anthropic" {
-		t.Errorf("resolved dynamic = %+v", dyn)
+	if _, err := cfg.Resolve(""); err == nil {
+		t.Errorf("legacy single-provider config resolved without providers")
 	}
 	if err := Save(filepath.Join(dir, "config.json"), cfg, true); err != nil {
 		t.Fatalf("Save JSON: %v", err)
 	}
-	if _, err := Load(filepath.Join(dir, "config.json")); err != nil {
-		t.Fatalf("Load saved JSON: %v", err)
+	data, _ := os.ReadFile(filepath.Join(dir, "config.json"))
+	for _, key := range []string{`"provider"`, `"model"`, `"base-url"`} {
+		if strings.Contains(string(data), key) {
+			t.Errorf("saved config contains legacy key %s:\n%s", key, data)
+		}
+	}
+}
+
+func Test_LegacySingleProviderKeysInModelsRejected(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	legacy := `provider: anthropic-messages
+model: claude-test
+base-url: https://example.invalid/anthropic
+default-model: local/m1
+providers:
+  local:
+    api: ollama
+    models:
+      m1: {}
+`
+	if err := os.WriteFile(filepath.Join(dir, "models.yaml"), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load legacy models: %v", err)
+	}
+	for _, key := range []string{"provider", "model", "base-url"} {
+		found := false
+		for _, w := range cfg.Warnings {
+			if strings.Contains(w, `unknown key "`+key+`"`) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("missing unknown-key warning for %q: %v", key, cfg.Warnings)
+		}
+	}
+	if r, err := cfg.Resolve(""); err != nil || r.Ref != "local/m1" {
+		t.Fatalf("resolve configured model = %+v err=%v", r, err)
+	}
+	if err := Save(filepath.Join(dir, "config.yaml"), cfg, true); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, "models.yaml"))
+	for _, key := range []string{"provider:", "model:", "base-url:\n"} {
+		if strings.Contains("\n"+string(raw), "\n"+key) {
+			t.Errorf("rewritten models.yaml contains legacy key %q:\n%s", key, raw)
+		}
+	}
+}
+
+func Test_SaveOmitsLegacySingleProviderKeys(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	svc := &Service{Dir: dir}
+	if _, err := svc.Wizard(WizardOptions{
+		Provider: "local", API: "ollama", BaseURL: "http://127.0.0.1:11434",
+		Model: "m1", SetDefault: true,
+	}); err != nil {
+		t.Fatalf("Wizard: %v", err)
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "models.yaml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := "\n" + string(raw)
+	for _, key := range []string{"provider:", "model:", "base-url:"} {
+		if strings.Contains(text, "\n"+key) {
+			t.Errorf("models.yaml contains legacy top-level key %q:\n%s", key, raw)
+		}
+	}
+	for _, want := range []string{"\ndefault-model: local/m1", "\nproviders:", "\n      m1:"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("models.yaml missing %q:\n%s", want, raw)
+		}
 	}
 }
 

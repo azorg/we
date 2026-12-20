@@ -2524,3 +2524,43 @@
   ./internal/config ./internal/cmd ./internal/tui -count=1` PASS; tmux
   `UI-034` PASS (`Working` → `N.Ntok/s` → `RXtok:`, layout <=80);
   полный `make check` PASS (33 tmux checks, `we 0.0.1+540adec`).
+
+## Сессия 2026-12-20: дефект 0023 — флаг модели `thinking` не влиял на payload (ИСПРАВЛЕН)
+
+- По вопросу Автора о назначении параметра `thinking` у модели:
+  подтверждён дефект — `Model.Thinking` читался/писался и показывался, но
+  при сборке `llm.Request` не проверялся; `thinking: false` не запрещал
+  thinking-payload (`--thinking`, `:level`, TUI `/thinking`).
+- Исправление `540adec` (`fix(config): enforce model thinking capability`):
+  `internal/cmd/thinking.go` (`clampThinking`), применён в `run.go` и
+  `tui.go` (previewer/executor); для явно настроенной модели с
+  `thinking: false` уровень клампится к `off`, `thinking: true` разрешает
+  payload, динамические/legacy модели без метаданных сохраняют уровень.
+- Тесты: `TestRunThinkingClampedByModelCapability`,
+  `TestClampThinkingModelCapability` (артефакт
+  `build/bugs/0023/test.log`); SPEC `REQ-LLM-001`, `SPEC-D` §6,
+  руководства RU/EN обновлены.
+- Заведён и закрыт `doc/ai/bugs/0023.model-thinking-flag-not-enforced.md`
+  (P1, ИСПРАВЛЕН).
+
+## Сессия 2026-12-20: D-96 — удаление legacy single-provider полей (ADR-0021)
+
+- По указанию Автора: удалены top-level legacy-поля
+  `provider`/`model`/`base-url` из `Config`/`ModelsFile`, кода
+  (`Normalize`, `Validate`, `Resolve`, `SetDefaultModel`, `Save`/`Migrate`,
+  `applyEnv`, CLI/TUI) и `models.yaml` (в т.ч. `~/.we/models.yaml`).
+- Введено необязательное `default-ref` как явный fallback селекторов
+  `default-model: last|default|auto`; `WE_PROVIDER`/`WE_MODEL`/
+  `WE_BASE_URL` работают runtime-переопределениями; эфемерный провайдер
+  по имени API сохранён для flag/env-only запуска; `ListModels`/
+  `ListProviders` показывают настроенные провайдеры (+ эфемерный при
+  явной ссылке).
+- Нормативно/документация: `ADR-0021`, `D-96`, `SPEC-B` §2.0a/2.1,
+  `REQ-CFG-012/015`, `SPEC-D` §6, `TRACE*.tsv`, руководства RU/EN,
+  `internal/config/README*`.
+- Тесты: `Test_LegacySingleProviderKeysRejected`,
+  `Test_LegacySingleProviderKeysInModelsRejected`,
+  `Test_SaveOmitsLegacySingleProviderKeys`,
+  `TestDefaultModelSpecialSelectors`,
+  `TestRecordLastModelPersistenceAndRoundTrip`; `go test ./... -count=1`
+  PASS; `make check` PASS (33 tmux checks, cli/tui PTY).

@@ -12,7 +12,7 @@ import (
 	yamlv3 "go.yaml.in/yaml/v3"
 )
 
-var modelKeys = []string{"provider", "model", "base-url", "default-model", "last-model", "providers"}
+var modelKeys = []string{"provider", "model", "base-url", "default-model", "default-ref", "last-model", "providers"}
 
 // stripModelKeys removes model/provider keys from a config file after they
 // have been moved to models.yaml/models.json, preserving YAML comments and
@@ -248,10 +248,8 @@ func keepUserComment(comment string) string {
 		return ""
 	}
 	generated := []string{
-		"Provider is the LLM provider identifier",
-		"Model is the legacy single-model identifier",
-		"BaseURL overrides the legacy provider API base URL",
 		"DefaultModel selects the default model",
+		"DefaultRef stores the explicit default model reference",
 		"LastModel records the last user-selected model",
 		"Providers maps provider names",
 		"ModelsFile is the persistent models.yaml",

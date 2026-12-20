@@ -386,18 +386,13 @@ type CompactionConfig struct {
     CompactionConfig controls context compaction thresholds.
 
 type Config struct {
-	// Provider is the LLM provider identifier (legacy single-provider compatibility).
-	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
-
-	// Model is the legacy single-model identifier (compatibility).
-	Model string `yaml:"model,omitempty" json:"model,omitempty"`
-
-	// BaseURL overrides the legacy provider API base URL when non-empty.
-	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
-
 	// DefaultModel selects the default model as provider/model[:thinking] or
 	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// DefaultRef stores the explicit default model reference used as a
+	// fallback when default-model is last, default or auto.
+	DefaultRef string `yaml:"default-ref,omitempty" json:"default-ref,omitempty"`
 
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
@@ -476,6 +471,8 @@ type Config struct {
 
 	// Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted).
 	Warnings []string `yaml:"-" json:"-"`
+
+	// Has unexported fields.
 }
     Config is the effective user configuration for we.
 
@@ -508,12 +505,10 @@ func (c Config) DefaultModelRef() (string, error)
     concrete provider/model[:thinking] reference.
 
 func (c Config) ListModels() []ModelEntry
-    ListModels returns sorted configured models (including the implicit legacy
-    provider).
+    ListModels returns sorted configured models.
 
 func (c Config) ListProviders() []ProviderInfo
-    ListProviders returns sorted provider rows (including the implicit legacy
-    provider when no explicit providers are configured).
+    ListProviders returns sorted provider rows.
 
 func (c *Config) MutateModel(ref string, fn func(*Model) error) error
     MutateModel resolves ref, applies fn to the explicit provider/model entry,
@@ -540,8 +535,8 @@ func (c Config) Resolve(ref string) (Resolved, error)
 
 func (c *Config) SetDefaultModel(ref string) error
     SetDefaultModel sets default-model (provider/model[:thinking], last,
-    default or auto) and keeps legacy provider/model fields as the explicit
-    default reference.
+    default or auto) and preserves the explicit default reference in default-ref
+    when a selector is selected.
 
 func (c *Config) UpdateModel(provider, id string, m Model) error
     UpdateModel replaces an existing model entry.
@@ -724,18 +719,13 @@ func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntr
     pattern list returns all entries.
 
 type ModelsFile struct {
-	// Provider is the legacy single-provider identifier (compatibility).
-	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
-
-	// Model is the legacy single-model identifier (compatibility).
-	Model string `yaml:"model,omitempty" json:"model,omitempty"`
-
-	// BaseURL is the legacy provider API base URL override.
-	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
-
 	// DefaultModel selects the default model as provider/model[:thinking] or
 	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// DefaultRef stores the explicit default model reference used as a
+	// fallback when default-model is last, default or auto.
+	DefaultRef string `yaml:"default-ref,omitempty" json:"default-ref,omitempty"`
 
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`

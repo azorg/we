@@ -131,7 +131,7 @@ func (c *Config) RemoveProvider(name string) error {
 	if prov, _, _, err := ParseModelRef(c.DefaultModel); err == nil && prov == name {
 		return fmt.Errorf("config: cannot remove provider %q: it is the default model provider", name)
 	}
-	if strings.TrimSpace(c.Provider) == name && strings.TrimSpace(c.Model) != "" {
+	if prov, _, _, err := ParseModelRef(c.DefaultRef); err == nil && prov == name {
 		return fmt.Errorf("config: cannot remove provider %q: it is the default model provider", name)
 	}
 	delete(c.Providers, name)
@@ -301,7 +301,7 @@ func (c *Config) RemoveModel(provider, id string) error {
 	if prov, mod, _, err := ParseModelRef(c.DefaultModel); err == nil && prov == provider && mod == id {
 		return fmt.Errorf("config: cannot remove model %q: it is the default model", provider+"/"+id)
 	}
-	if strings.TrimSpace(c.Provider) == provider && strings.TrimSpace(c.Model) == id {
+	if prov, mod, _, err := ParseModelRef(c.DefaultRef); err == nil && prov == provider && mod == id {
 		return fmt.Errorf("config: cannot remove model %q: it is the default model", provider+"/"+id)
 	}
 	delete(p.Models, id)
@@ -310,13 +310,16 @@ func (c *Config) RemoveModel(provider, id string) error {
 }
 
 // SetDefaultModel sets default-model (provider/model[:thinking], last,
-// default or auto) and keeps legacy provider/model fields as the explicit
-// default reference.
+// default or auto) and preserves the explicit default reference in
+// default-ref when a selector is selected.
 func (c *Config) SetDefaultModel(ref string) error {
 	if special, ok := NormalizeDefaultModelSpecial(ref); ok {
-		if prov, mod, _, err := ParseModelRef(c.DefaultModel); err == nil {
-			c.Provider = prov
-			c.Model = mod
+		if prov, mod, thinking, err := ParseModelRef(c.DefaultModel); err == nil {
+			normalized := prov + "/" + mod
+			if thinking != "" {
+				normalized += ":" + thinking
+			}
+			c.DefaultRef = normalized
 		}
 		c.DefaultModel = special
 		return nil
@@ -334,8 +337,7 @@ func (c *Config) SetDefaultModel(ref string) error {
 		return err
 	}
 	c.DefaultModel = r.Ref
-	c.Provider = r.Provider
-	c.Model = r.Model
+	c.DefaultRef = ""
 	c.LastModel = r.Ref
 	return nil
 }
@@ -350,30 +352,15 @@ type ProviderInfo struct {
 	Models    []string `json:"models,omitempty"`
 }
 
-// ListProviders returns sorted provider rows (including the implicit legacy
-// provider when no explicit providers are configured).
+// ListProviders returns sorted provider rows.
 func (c Config) ListProviders() []ProviderInfo {
-	if len(c.Providers) == 0 && strings.TrimSpace(c.Provider) != "" {
-		if api, err := legacyAPI(c.Provider); err == nil {
-			base := c.BaseURL
-			if base == "" {
-				base = llm.DefaultBaseURL(api)
-			}
-			models := []string{}
-			if strings.TrimSpace(c.Model) != "" {
-				models = append(models, c.Model)
-			}
-			authRef := ""
-			apiKeyEnv := ""
-			return []ProviderInfo{{
-				Name:      c.Provider,
-				API:       api,
-				BaseURL:   base,
-				AuthRef:   authRef,
-				APIKeyEnv: apiKeyEnv,
-				Models:    models,
-			}}
-		}
+	if name, api, base, modelID, ok := c.implicitProvider(); ok {
+		return []ProviderInfo{{
+			Name:    name,
+			API:     api,
+			BaseURL: base,
+			Models:  []string{modelID},
+		}}
 	}
 	names := make([]string, 0, len(c.Providers))
 	for name := range c.Providers {

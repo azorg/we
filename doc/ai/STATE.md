@@ -1248,3 +1248,28 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Код/тесты: `internal/tui/tps.go` (+ `tps_test.go`), `footer.go`,
   `tui.go`, `internal/config/*`, `internal/cmd/config_kv.go`; tmux
   `UI-034` PASS; `go test ./...` PASS.
+
+## Сессия 2026-12-20: дефект 0023 — capability `thinking` (ИСПРАВЛЕН)
+
+- `Model.Thinking` теперь клампит запрошенный thinking-уровень для явно
+  настроенных моделей: `thinking: false` → `off` без payload, `thinking:
+  true` → payload; исправление `540adec` (`internal/cmd/thinking.go`,
+  `run.go`, `tui.go`).
+- Тесты: `TestRunThinkingClampedByModelCapability`,
+  `TestClampThinkingModelCapability`; SPEC `REQ-LLM-001`, `SPEC-D` §6,
+  руководства; дефект `doc/ai/bugs/0023.model-thinking-flag-not-enforced.md`
+  (P1, ИСПРАВЛЕН). Артефакт `build/bugs/0023/test.log`.
+
+## Сессия 2026-12-20: D-96 — удаление legacy single-provider (ADR-0021)
+
+- Удалены legacy-поля `provider`/`model`/`base-url` из `Config`/
+  `ModelsFile`, кода и `models.yaml` (включая `~/.we/models.yaml`);
+  fallback селекторов `default-model` хранится в `default-ref`.
+- `WE_PROVIDER`/`WE_MODEL`/`WE_BASE_URL` — runtime-переопределения;
+  эфемерный провайдер по имени API сохранён для flag/env-only запуска;
+  `config get provider|base-url` удалены, `config get default-ref` добавлен.
+- Нормативно: `ADR-0021`, `D-96`, `SPEC-B` §2.0a/2.1, `REQ-CFG-012/015`,
+  `SPEC-D` §6, `TRACE*.tsv`, руководства RU/EN; тесты
+  `Test_LegacySingleProviderKeysRejected`,
+  `Test_LegacySingleProviderKeysInModelsRejected`,
+  `Test_SaveOmitsLegacySingleProviderKeys`; `make check` PASS.

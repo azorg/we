@@ -18,18 +18,13 @@ import (
 
 // Config is the effective user configuration for we.
 type Config struct {
-	// Provider is the LLM provider identifier (legacy single-provider compatibility).
-	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
-
-	// Model is the legacy single-model identifier (compatibility).
-	Model string `yaml:"model,omitempty" json:"model,omitempty"`
-
-	// BaseURL overrides the legacy provider API base URL when non-empty.
-	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
-
 	// DefaultModel selects the default model as provider/model[:thinking] or
 	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// DefaultRef stores the explicit default model reference used as a
+	// fallback when default-model is last, default or auto.
+	DefaultRef string `yaml:"default-ref,omitempty" json:"default-ref,omitempty"`
 
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
@@ -108,6 +103,9 @@ type Config struct {
 
 	// Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted).
 	Warnings []string `yaml:"-" json:"-"`
+
+	// envBaseURL is the runtime WE_BASE_URL override (not persisted).
+	envBaseURL string
 }
 
 // UIConfig groups interface settings.
@@ -548,17 +546,11 @@ func ModelsPathFor(configPath string) string {
 }
 
 func applyModelsFile(cfg *Config, mf ModelsFile) {
-	if mf.Provider != "" {
-		cfg.Provider = mf.Provider
-	}
-	if mf.Model != "" {
-		cfg.Model = mf.Model
-	}
-	if mf.BaseURL != "" {
-		cfg.BaseURL = mf.BaseURL
-	}
 	if mf.DefaultModel != "" {
 		cfg.DefaultModel = mf.DefaultModel
+	}
+	if mf.DefaultRef != "" {
+		cfg.DefaultRef = mf.DefaultRef
 	}
 	if mf.LastModel != "" {
 		cfg.LastModel = mf.LastModel
@@ -741,10 +733,8 @@ func Save(path string, cfg Config, noComments bool) error {
 	}
 	modelsPath := ModelsPathFor(path)
 	mf := ModelsFile{
-		Provider:     cfg.Provider,
-		Model:        cfg.Model,
-		BaseURL:      cfg.BaseURL,
 		DefaultModel: cfg.DefaultModel,
+		DefaultRef:   cfg.DefaultRef,
 		LastModel:    cfg.LastModel,
 		Providers:    cfg.Providers,
 	}
@@ -754,16 +744,17 @@ func Save(path string, cfg Config, noComments bool) error {
 	if err := removeModelBoolFlags(modelsPath, cfg); err != nil {
 		return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
 	}
+	if err := removeKeyPaths(modelsPath, "provider", "model", "base-url"); err != nil {
+		return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+	}
 	if strings.TrimSpace(cfg.LastModel) == "" {
 		if err := removeKeyPaths(modelsPath, "last-model"); err != nil {
 			return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
 		}
 	}
 	settings := cfg
-	settings.Provider = ""
-	settings.Model = ""
-	settings.BaseURL = ""
 	settings.DefaultModel = ""
+	settings.DefaultRef = ""
 	settings.LastModel = ""
 	settings.Providers = nil
 	if err := yconf.RewriteCommented(settings, path, false, docs); err != nil {
@@ -836,10 +827,8 @@ func Migrate(path string, backup, noComments bool) error {
 		cfg = Default()
 	}
 	settings := cfg
-	settings.Provider = ""
-	settings.Model = ""
-	settings.BaseURL = ""
 	settings.DefaultModel = ""
+	settings.DefaultRef = ""
 	settings.LastModel = ""
 	settings.Providers = nil
 	if err := yconf.MigrateCommented(settings, path, backup, docs); err != nil {
@@ -847,11 +836,14 @@ func Migrate(path string, backup, noComments bool) error {
 	}
 	modelsPath := ModelsPathFor(path)
 	mf := ModelsFile{
-		Provider: cfg.Provider, Model: cfg.Model, BaseURL: cfg.BaseURL,
-		DefaultModel: cfg.DefaultModel, LastModel: cfg.LastModel, Providers: cfg.Providers,
+		DefaultModel: cfg.DefaultModel, DefaultRef: cfg.DefaultRef,
+		LastModel: cfg.LastModel, Providers: cfg.Providers,
 	}
 	if err := yconf.MigrateCommented(mf, modelsPath, backup, docs); err != nil {
 		return fmt.Errorf("config: migrate models %s: %w", modelsPath, err)
+	}
+	if err := removeKeyPaths(modelsPath, "provider", "model", "base-url"); err != nil {
+		return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
 	}
 	if err := stripModelKeys(path); err != nil {
 		return fmt.Errorf("config: migrate %s: %w", path, err)
@@ -897,21 +889,26 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error) {
 }
 
 func applyEnv(cfg *Config) {
-	providerChanged := false
-	modelChanged := false
-	if v := strings.TrimSpace(os.Getenv("WE_PROVIDER")); v != "" {
-		cfg.Provider = v
-		providerChanged = true
-	}
-	if v := strings.TrimSpace(os.Getenv("WE_MODEL")); v != "" {
-		cfg.Model = v
-		modelChanged = true
-	}
-	if providerChanged || modelChanged {
-		cfg.DefaultModel = cfg.Provider + "/" + cfg.Model
+	provEnv := strings.TrimSpace(os.Getenv("WE_PROVIDER"))
+	modelEnv := strings.TrimSpace(os.Getenv("WE_MODEL"))
+	if provEnv != "" || modelEnv != "" {
+		prov, mod, thinking, _ := ParseModelRef(cfg.DefaultModel)
+		if provEnv != "" {
+			prov = provEnv
+		}
+		if modelEnv != "" {
+			mod = modelEnv
+		}
+		if prov != "" && mod != "" {
+			ref := prov + "/" + mod
+			if thinking != "" && modelEnv == "" {
+				ref += ":" + thinking
+			}
+			cfg.DefaultModel = ref
+		}
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_BASE_URL")); v != "" {
-		cfg.BaseURL = v
+		cfg.envBaseURL = v
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_PERMISSION_MODE")); v != "" {
 		cfg.PermissionMode = v

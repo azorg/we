@@ -16,7 +16,7 @@ func Test_DefaultAndLoadMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load empty: %v", err)
 	}
-	if cfg.Provider != "" || cfg.Model != "" || cfg.BaseURL != "" || cfg.DefaultModel != "" || cfg.MaxTokens != 8192 || cfg.MaxSteps != 100 {
+	if cfg.DefaultModel != "" || cfg.DefaultRef != "" || cfg.LastModel != "" || cfg.MaxTokens != 8192 || cfg.MaxSteps != 100 {
 		t.Errorf("defaults must have empty model config, MaxTokens=8192, MaxSteps=100: %+v", cfg)
 	}
 	if cfg.Redaction.Disable {
@@ -39,7 +39,7 @@ func Test_SaveLoadYAMLCommentsAndReset(t *testing.T) {
 		t.Errorf("YAML comments missing:\n%s", data)
 	}
 	cfg, err := Load(path)
-	if err != nil || cfg.Provider != "" || cfg.DefaultModel != "" {
+	if err != nil || cfg.DefaultModel != "" || cfg.DefaultRef != "" {
 		t.Fatalf("Load saved = %+v err=%v", cfg, err)
 	}
 	if err := Migrate(path, true, false); err != nil {
@@ -64,7 +64,7 @@ func Test_EnvOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Model != "custom-model" || cfg.MaxSteps != 7 {
+	if cfg.DefaultModel != "anthropic-messages/custom-model" || cfg.MaxSteps != 7 {
 		t.Errorf("env overrides = %+v", cfg)
 	}
 }

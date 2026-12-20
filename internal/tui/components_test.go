@@ -106,7 +106,6 @@ func TestComponentKeybindingsAndModelSave(t *testing.T) {
 	cfg := config.Default()
 	cfg.DefaultModel = "mock/other"
 	cfg.Providers = map[string]config.Provider{"mock": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{"other": {}, "m1": {}}}}
-	cfg.Model = "other"
 	if err := config.Save(config.DefaultPath(agentDir), cfg, true); err != nil {
 		t.Fatal(err)
 	}

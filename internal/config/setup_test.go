@@ -34,7 +34,7 @@ func TestMissingSetupZeroConfigAndLocalProvider(t *testing.T) {
 	}
 	// Explicit provider list without models is reported as models issue.
 	empty := Default()
-	empty.Provider, empty.Model, empty.DefaultModel = "", "", ""
+	empty.DefaultModel, empty.DefaultRef = "", ""
 	empty.Normalize()
 	empty.Providers = map[string]Provider{}
 	if issue := MissingSetup(empty, dir); issue == nil || issue.Kind != "models" {

@@ -1315,3 +1315,17 @@ man RU/EN, `TUI-CHECKS.tsv`; тесты
 `TestStreamDeltasFeedTokenRateTracker`, `Test_TpsWindowSecondsConfigValidation`,
 `TestSetupFlowApplyNormalizeAndThemes`, CLI/TUI config-key тесты, tmux
 `UI-034`.
+
+`D-96` ПРИНЯТО 2026-12-20 (указание Автора: «legacy single-provider
+выпиливай из кода и всех models.yaml. Это замусоривание кода и конфигов»).
+Top-level legacy-поля `provider`/`model`/`base-url` удалены из схемы
+`Config`/`ModelsFile`, кода (`Normalize`, `Validate`, `Resolve`,
+`SetDefaultModel`, `Save`/`Migrate`, `applyEnv`, CLI/TUI) и существующих
+`models.yaml`; явный fallback селекторов `default-model: last|default|auto`
+хранится в новом необязательном поле `default-ref`; `WE_PROVIDER`/
+`WE_MODEL`/`WE_BASE_URL` работают runtime-переопределениями; эфемерный
+провайдер по имени API сохранён для flag/env-only запуска. Старые
+конфигурации только с legacy-полями требуют перехода на
+`providers`/`default-model`. Решение: `ADR-0021`, `SPEC-B` §2.0a/2.1,
+`REQ-CFG-012/015`, `SPEC-D` §6; тесты `Test_LegacySingleProviderKeysRejected`,
+`TestDefaultModelSpecialSelectors`, `TestRecordLastModelPersistenceAndRoundTrip`.

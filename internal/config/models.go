@@ -141,18 +141,13 @@ type Model struct {
 
 // ModelsFile is the persistent models.yaml models/provider configuration.
 type ModelsFile struct {
-	// Provider is the legacy single-provider identifier (compatibility).
-	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
-
-	// Model is the legacy single-model identifier (compatibility).
-	Model string `yaml:"model,omitempty" json:"model,omitempty"`
-
-	// BaseURL is the legacy provider API base URL override.
-	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
-
 	// DefaultModel selects the default model as provider/model[:thinking] or
 	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// DefaultRef stores the explicit default model reference used as a
+	// fallback when default-model is last, default or auto.
+	DefaultRef string `yaml:"default-ref,omitempty" json:"default-ref,omitempty"`
 
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
@@ -256,12 +251,7 @@ func IsDefaultModelSpecial(ref string) bool {
 }
 
 func (c Config) defaultFallbackRef() string {
-	if p := strings.TrimSpace(c.Provider); p != "" {
-		if m := strings.TrimSpace(c.Model); m != "" {
-			return p + "/" + m
-		}
-	}
-	return ""
+	return strings.TrimSpace(c.DefaultRef)
 }
 
 // firstAvailableModelRef returns the first configured model in deterministic
@@ -288,9 +278,6 @@ func (c Config) firstAvailableModelRef() (string, bool) {
 			}
 		}
 		return "", false
-	}
-	if p, m := strings.TrimSpace(c.Provider), strings.TrimSpace(c.Model); p != "" && m != "" {
-		return p + "/" + m, true
 	}
 	return "", false
 }
@@ -331,6 +318,9 @@ func RecordLastModel(dir, ref string) error {
 	mf.LastModel = ref
 	if err := yconf.RewriteCommented(mf, path, false, Docs()); err != nil {
 		return fmt.Errorf("config: write models %s: %w", path, err)
+	}
+	if err := removeKeyPaths(path, "provider", "model", "base-url"); err != nil {
+		return fmt.Errorf("config: clean models %s: %w", path, err)
 	}
 	return nil
 }
@@ -374,25 +364,13 @@ func (c *Config) Normalize() {
 			c.PermissionMode = string(m)
 		}
 	}
-	if strings.TrimSpace(c.DefaultModel) == "" {
-		if strings.TrimSpace(c.Provider) != "" && strings.TrimSpace(c.Model) != "" {
-			c.DefaultModel = c.Provider + "/" + c.Model
-		} else if len(c.Providers) == 1 {
-			for name, p := range c.Providers {
-				if len(p.Models) == 1 {
-					for id := range p.Models {
-						c.DefaultModel = name + "/" + id
-					}
-				} else if strings.TrimSpace(c.Model) != "" {
-					c.DefaultModel = name + "/" + c.Model
+	if strings.TrimSpace(c.DefaultModel) == "" && len(c.Providers) == 1 {
+		for name, p := range c.Providers {
+			if len(p.Models) == 1 {
+				for id := range p.Models {
+					c.DefaultModel = name + "/" + id
 				}
 			}
-		}
-	}
-	if strings.TrimSpace(c.DefaultModel) != "" {
-		if prov, mod, _, err := ParseModelRef(c.DefaultModel); err == nil {
-			c.Provider = prov
-			c.Model = mod
 		}
 	}
 	for name, p := range c.Providers {
@@ -407,62 +385,28 @@ func (c *Config) Normalize() {
 		}
 		c.Providers[name] = p
 	}
-	if p, ok := c.Providers[c.Provider]; ok {
-		c.BaseURL = p.BaseURL
-		if m, ok := p.Models[c.Model]; ok && strings.TrimSpace(m.BaseURL) != "" {
-			c.BaseURL = m.BaseURL
-		}
-	}
 }
 
 // validateModels validates providers, models and default-model.
 func (c Config) validateModels() error {
 	defaultModel := strings.TrimSpace(c.DefaultModel)
-	provider := strings.TrimSpace(c.Provider)
-	model := strings.TrimSpace(c.Model)
-	if defaultModel == "" && provider == "" && model == "" && len(c.Providers) == 0 {
+	if defaultModel == "" && len(c.Providers) == 0 {
 		// An empty configuration is valid; setup is completed by the wizard
 		// or by adding providers/models later.
 		return nil
 	}
-	if len(c.Providers) == 0 {
-		if defaultModel == "" {
-			if provider == "" {
-				return errors.New("config: provider is required")
-			}
-			if model == "" {
-				return errors.New("config: model is required")
-			}
-			return errors.New("config: default-model is required")
-		}
-		if provider == "" {
-			return errors.New("config: provider is required")
-		}
-		if model == "" {
-			return errors.New("config: model is required")
-		}
-		if _, err := legacyAPI(provider); err != nil {
+	for name, p := range c.Providers {
+		if err := validateProvider(name, p); err != nil {
 			return err
 		}
-	} else {
-		for name, p := range c.Providers {
-			if err := validateProvider(name, p); err != nil {
-				return err
+	}
+	if defaultModel == "" {
+		for _, p := range c.Providers {
+			if len(p.Models) > 0 {
+				return errors.New("config: default-model is required")
 			}
 		}
-		if defaultModel == "" && provider == "" && model == "" {
-			hasModels := false
-			for _, p := range c.Providers {
-				if len(p.Models) > 0 {
-					hasModels = true
-					break
-				}
-			}
-			if !hasModels {
-				return nil
-			}
-			return errors.New("config: default-model is required")
-		}
+		return nil
 	}
 	ref, err := c.resolveRef("")
 	if err != nil {
@@ -524,8 +468,9 @@ func validateBaseURL(owner, raw string) error {
 	return nil
 }
 
-// legacyAPI returns the canonical API for an implicit legacy provider name.
-func legacyAPI(provider string) (string, error) {
+// implicitAPI returns the canonical API for a provider named by API type
+// when the provider is not explicitly configured.
+func implicitAPI(provider string) (string, error) {
 	if api, ok := llm.NormalizeAPI(provider); ok {
 		return api, nil
 	}
@@ -563,9 +508,6 @@ func (c Config) resolveRef(ref string) (Resolved, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		ref = strings.TrimSpace(c.DefaultModel)
-	}
-	if ref == "" && c.Provider != "" && c.Model != "" {
-		ref = c.Provider + "/" + c.Model
 	}
 	if special, ok := NormalizeDefaultModelSpecial(ref); ok {
 		switch special {
@@ -618,16 +560,12 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 		prov, exists = c.Providers[providerName]
 	}
 	if !exists {
-		api, lerr := legacyAPI(providerName)
+		api, lerr := implicitAPI(providerName)
 		if lerr == nil {
-			// Implicit legacy provider (zero-config / old provider/model fields).
-			base := ""
-			if providerName == c.Provider {
-				base = c.BaseURL
-			}
+			// Implicit provider named by API type for flag/env-only usage.
 			prov = Provider{
 				API:       api,
-				BaseURL:   base,
+				BaseURL:   "",
 				APIKeyEnv: "",
 			}
 			dynamic = true
@@ -655,6 +593,9 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 	baseURL := prov.BaseURL
 	if strings.TrimSpace(model.BaseURL) != "" {
 		baseURL = model.BaseURL
+	}
+	if strings.TrimSpace(c.envBaseURL) != "" {
+		baseURL = c.envBaseURL
 	}
 	authRef := prov.AuthRef
 	if strings.TrimSpace(model.AuthRef) != "" {
@@ -716,30 +657,45 @@ func ResolveAPIKey(r Resolved, dir string) (string, error) {
 	return key, nil
 }
 
-// ListModels returns sorted configured models (including the implicit
-// legacy provider).
+// implicitProvider returns the ephemeral provider named by an API type when
+// default-model references it and no configured provider has that name. It
+// supports zero-config flag/env-only usage without legacy config fields.
+func (c Config) implicitProvider() (name, api, base, modelID string, ok bool) {
+	name, modelID, _, err := ParseModelRef(c.DefaultModel)
+	if err != nil {
+		return "", "", "", "", false
+	}
+	if _, exists := c.Providers[name]; exists {
+		return "", "", "", "", false
+	}
+	api, err = implicitAPI(name)
+	if err != nil {
+		return "", "", "", "", false
+	}
+	base = llm.DefaultBaseURL(api)
+	if strings.TrimSpace(c.envBaseURL) != "" {
+		base = c.envBaseURL
+	}
+	return name, api, base, modelID, true
+}
+
+// ListModels returns sorted configured models.
 func (c Config) ListModels() []ModelEntry {
 	var out []ModelEntry
 	defaultRef := ""
 	if r, err := c.Resolve(""); err == nil {
 		defaultRef = r.Provider + "/" + r.Model
 	}
-	if len(c.Providers) == 0 && strings.TrimSpace(c.Provider) != "" && strings.TrimSpace(c.Model) != "" {
-		api, err := legacyAPI(c.Provider)
-		if err == nil {
-			base := c.BaseURL
-			if base == "" {
-				base = llm.DefaultBaseURL(api)
-			}
-			out = append(out, ModelEntry{
-				Provider: c.Provider,
-				Model:    c.Model,
-				Ref:      c.Provider + "/" + c.Model,
-				API:      api,
-				BaseURL:  base,
-				Default:  defaultRef == "" || defaultRef == c.Provider+"/"+c.Model,
-			})
-		}
+	if name, api, base, modelID, ok := c.implicitProvider(); ok {
+		ref := name + "/" + modelID
+		out = append(out, ModelEntry{
+			Provider: name,
+			Model:    modelID,
+			Ref:      ref,
+			API:      api,
+			BaseURL:  base,
+			Default:  defaultRef == ref,
+		})
 	}
 	for name, p := range c.Providers {
 		api, _ := llm.NormalizeAPI(p.API)

@@ -41,12 +41,10 @@ func runConfigGet(streams IO, args []string) int {
 		value = cfg.PermissionMode
 	case "model", "default-model":
 		value = cfg.DefaultModel
+	case "default-ref":
+		value = cfg.DefaultRef
 	case "last-model":
 		value = cfg.LastModel
-	case "provider":
-		value = cfg.Provider
-	case "base-url":
-		value = cfg.BaseURL
 	case "max-tokens":
 		value = strconv.Itoa(cfg.MaxTokens)
 	case "max-steps":
@@ -481,8 +479,9 @@ func runConfigUnset(streams IO, args []string) int {
 		case "model", "default-model":
 			def := config.Default()
 			c.DefaultModel = def.DefaultModel
-			c.Provider = def.Provider
-			c.Model = def.Model
+			c.DefaultRef = def.DefaultRef
+		case "default-ref":
+			c.DefaultRef = ""
 		case "last-model":
 			c.LastModel = ""
 		case "max-tokens":

@@ -514,9 +514,13 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 	provider = strings.TrimSpace(provider)
 	model = strings.TrimSpace(model)
-	defaultProvider := strings.TrimSpace(cfg.Provider)
+	defaultProvider := ""
 	if p, _, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil {
 		defaultProvider = p
+	} else if p, _, _, err := config.ParseModelRef(cfg.DefaultRef); err == nil {
+		defaultProvider = p
+	} else if r, err := cfg.Resolve(""); err == nil {
+		defaultProvider = r.Provider
 	}
 	if model != "" && strings.Contains(model, "/") {
 		return model, nil
@@ -534,8 +538,8 @@ func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 		if p, m, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil && p == provider {
 			return p + "/" + m, nil
 		}
-		if strings.TrimSpace(cfg.Provider) == provider && strings.TrimSpace(cfg.Model) != "" {
-			return cfg.Provider + "/" + cfg.Model, nil
+		if p, m, _, err := config.ParseModelRef(cfg.DefaultRef); err == nil && p == provider {
+			return p + "/" + m, nil
 		}
 		if p, ok := cfg.Providers[provider]; ok && len(p.Models) == 1 {
 			for id := range p.Models {
@@ -549,9 +553,6 @@ func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 	}
 	if strings.TrimSpace(cfg.DefaultModel) != "" {
 		return cfg.DefaultModel, nil
-	}
-	if cfg.Provider != "" && cfg.Model != "" {
-		return cfg.Provider + "/" + cfg.Model, nil
 	}
 	return "", errors.New("no model configured (set default-model, pass --model, or run `we config wizard` / `we tui` setup wizard)")
 }

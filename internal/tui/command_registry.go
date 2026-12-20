@@ -60,9 +60,6 @@ func providerValues(s *session) []completionItem {
 			names = append(names, name)
 		}
 	}
-	if s.cfg.Provider != "" && !seen[s.cfg.Provider] {
-		names = append(names, s.cfg.Provider)
-	}
 	sort.Strings(names)
 	out := make([]completionItem, 0, len(names))
 	for _, n := range names {

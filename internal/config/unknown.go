@@ -12,8 +12,8 @@ import (
 )
 
 var configTopKeys = map[string]bool{
-	"provider": true, "model": true, "base-url": true, "default-model": true,
-	"last-model": true, "providers": true, "theme": true, "tui-mode": true,
+	"default-model": true, "default-ref": true, "last-model": true,
+	"providers": true, "theme": true, "tui-mode": true,
 	"quiet-startup": true, "enable-skill-commands": true, "fullscreen-scrollbar": true,
 	"scroll-lines": true, "tps-window-seconds": true, "double-escape-action": true, "hide-thinking-block": true, "mouse": true,
 	"redaction": true, "permission-mode": true, "max-tokens": true,
@@ -31,8 +31,8 @@ var configNestedKeys = map[string]map[string]bool{
 }
 
 var modelsTopKeys = map[string]bool{
-	"provider": true, "model": true, "base-url": true, "default-model": true,
-	"last-model": true, "providers": true,
+	"default-model": true, "default-ref": true, "last-model": true,
+	"providers": true,
 }
 
 func strictConfigEnv() bool {

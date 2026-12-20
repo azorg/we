@@ -25,7 +25,7 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   redaction, лимиты, пути, UI/mouse); проект `.we/config.yaml` (JSON
   `config.json`);
 - `~/.we/models.yaml` (JSON `models.json`) — провайдеры/модели
-  (`providers`, `default-model`, legacy `provider`/`model`/`base-url`),
+  (`providers`, `default-model`, `default-ref`, `last-model`),
   проектный `.we/models.yaml` (JSON второй); при `Save`/`Migrate` эти
   ключи удаляются из `config.yaml` и переносятся в `models.yaml`;
   `we config show` показывает эффективную объединённую конфигурацию;
@@ -132,8 +132,10 @@ defaults. Неизвестные ключи — предупреждение (и
   `energy-price-kwh`/`energy-j-per-token` (Вт, цена/кВт·ч и Дж/токен для
   локальных моделей; `REQ-CFG-011/013/014`, `REQ-LLM-014`));
 - `models`/`modelThinkingLevels` — совместимые алиасы/настройки;
-- старые `provider`/`model`/`base-url` — совместимое сокращение (миграция
-  `we config migrate`); секреты — только auth-ref/env.
+- `default-ref` — явная ссылка модели по умолчанию для fallback при
+  селекторах `default-model: last|default|auto`; legacy single-provider
+  поля `provider`/`model`/`base-url` удалены (`D-96`); секреты — только
+  auth-ref/env.
 - `we config provider add|edit|remove|list`, `we config model add|edit|
   remove|list|default`, `we config wizard ...`, `we models energy|calibrate
   ...` и TUI-мастер/`/energy` меняют одну

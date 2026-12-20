@@ -798,8 +798,9 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/config.yaml` (`config.json`) — настройки: тема, права,
   маскирование, лимиты, TUI/мышь, `session-dir`;
 - `~/.we/models.yaml` (`models.json`) — провайдеры и модели
-  (`default-model`, `last-model`, `providers`, цены/энергия); `default-model`
-  принимает `provider/model[:thinking]`, `last`, `default` или `auto`;
+  (`default-model`, `default-ref`, `last-model`, `providers`, цены/энергия);
+  `default-model` принимает `provider/model[:thinking]`, `last`, `default`
+  или `auto` (явный fallback селекторов — `default-ref`);
 - `~/.we/auth.yaml` (`auth.json`, 0600) — ключи/токены провайдеров и MCP;
 - `~/.we/permissions.yaml` (`permissions.json`, 0600) — правила и гранты
   прав (ключ — канонический путь workspace);

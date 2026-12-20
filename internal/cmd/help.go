@@ -387,7 +387,7 @@ func helpSpecs() map[string]helpSpec {
 		"models": {
 			Usage:       "we models [search] [flags] | we models <energy|calibrate> <provider/model> [options]",
 			Summary:     "List/search models or manage local energy accounting",
-			Description: "Lists models from declared providers (including the implicit legacy provider) with API type, base URL and the default marker. Search matches ref, provider, model and name. The energy subcommand shows, sets or clears power-watts, energy-price-kwh, energy-j-per-token and currency; calibrate runs the deterministic needle benchmark, verifies the answer, computes the median J/token and saves it to models.yaml.",
+			Description: "Lists models from declared providers with API type, base URL and the default marker. Search matches ref, provider, model and name. The energy subcommand shows, sets or clears power-watts, energy-price-kwh, energy-j-per-token and currency; calibrate runs the deterministic needle benchmark, verifies the answer, computes the median J/token and saves it to models.yaml.",
 			Commands: [][2]string{
 				{"energy <ref>", "show, set or clear local energy fields"},
 				{"calibrate <ref>", "run needle benchmark and save energy-j-per-token"},
