@@ -54,6 +54,7 @@ we auth check --json        # проверить наличие ключей п�
 we auth print-api-key --provider opencode-go   # явный вывод, без логов
 echo "$OPENAI_API_KEY" | we config wizard \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
+we config wizard ... --probe   # опциональная проверка доступности после сохранения (TUI-мастер тоже проверяет)
 ```
 
 Ссылка на модель: `provider/model[:thinking]`. Секреты хранятся в

@@ -25,14 +25,14 @@ REQ-ARCH-005	PASS	ADR-0001..0012 в `doc/ai/adr/`, `doc/ARCHITECTURE.md` и `DEC
 REQ-ARCH-006	PASS	`internal/core`, `llm`, `tools`, `session` UI-agnostic (arch-check), взаимодействие через Result/Event/session; core-тесты без TUI; будущие web/GUI контракты ADR-0007	-
 REQ-BUILD-001	PASS	статическая сборка, `pkg/EXTERNAL.md`, версия из `VERSION.txt`, `make check`	-
 REQ-BUILD-002	PASS	`VERSION.txt`=0.0.1 единственный источник; `-ldflags -X version.Version`, IDEA/SPEC/FEATURES сверяются `scripts/check-scaffold.sh`/`idea-check`; в коде версия не дублируется	-
-REQ-BUILD-010	PARTIAL	Linux, Windows cross-build/Wine smoke (SKIP без wine), macOS планы; arm64-сборка не в гейте	-
+REQ-BUILD-010	PARTIAL	Linux amd64 сборка/тесты, Linux arm64 cross-build (`make build-linux-arm64`), Windows amd64 cross-build/Wine smoke (SKIP без wine), macOS планы; запуск arm64 требует arm64-хоста/qemu (в гейте не исполняется)	-
 REQ-CERT-001	PASS	публичный MIT-инструмент, не СЗИ; нет телеметрии, локальная работа/явные запросы, минимизация секретов; SPEC-S фиксирует ответственность потребителя	-
 REQ-CFG-001	PASS	YAML по умолчанию/JSON второй, env/project/user/defaults precedence, валидация fail-closed, неизвестные ключи warning + strict-config/WE_STRICT_CONFIG, секреты только auth/env; тесты `TestUnknownKeys*`, config/service/models	-
 REQ-CFG-002	PASS	пути config/models/auth/permissions/mcp/trust/keybindings/extensions/sessions/ext	-
 REQ-CFG-003	PASS	yconf сохраняет комментарии/порядок/неизвестные ключи, атомарная запись; тесты	-
 REQ-CFG-005	PASS	`we config wizard` и TUI `/wizard` на чистом конфиге (local/ollama + cloud/openai-completions, credential через stdin без эха/логов), тесты `Test_Main_ConfigWizardModelsAndCRUD`/`TestTUIWizardAcceptsLastSelector`, протокол `ux-acceptance.md`	-
 REQ-CFG-006	PASS	≥4 API × ≥16 моделей, произвольное число, `provider/model[:thinking]`, тесты	-
-REQ-CFG-007	PARTIAL	CLI/TUI wizard используют один `config.Service`/схему/валидацию, CRUD провайдеров/моделей и credential без эха покрыты; проверка подключения доступна через `we doctor --probe-*`, не встроена в мастер	-
+REQ-CFG-007	PASS	CLI/TUI wizard используют один `config.Service`/схему/валидацию, CRUD провайдеров/моделей и credential без эха; `we config wizard --probe` и TUI wizard выполняют проверку доступности `config.ProbeEndpoint` (без credentials), тесты config/probe/cmd/tui	-
 REQ-CFG-008	PASS	YAML по умолчанию, JSON второй/legacy, миграции, тесты	-
 REQ-CFG-009	PARTIAL	`config get/set/unset` покрывают все поля `Config` включая `limits.*`/`strict-config`/`default-project-trust`; `/settings` пункты 1–31 + live redaction/тема/модель; остаётся поиск/go-doc подсказки в меню	-
 REQ-CFG-010	PASS	`tools/confdocs` генерирует `internal/config/docs_gen.go` из go doc всех типов Config/Provider/Model/Redaction/Compaction/UI/ModelsFile, `make confdocs-check` в `make check`, комментарии сохраняются yconf	-
@@ -55,7 +55,7 @@ REQ-E-001	PASS	`doc/ai/qa/nfr.md`: `--version` median 3.97мс/p95 5.22мс, `--
 REQ-E-002	PASS	`doc/ai/qa/nfr.md`: бинарь 12 546 208 байт (~12.0 МиБ ≤20МБ), TUI VmRSS ~17.5МБ (≤100МБ)	-
 REQ-E-003	PASS	стриминг/ввод/очереди под нагрузкой: UI-015/UI-018, bounded output buffer bash, streaming deltas/redaction; PTY/tmux проверки	-
 REQ-E-004	PARTIAL	настраиваемые `limits.*` (bash timeout/output, read, grep, LLM HTTP timeout, extension timeout, session tokens/cost/wall-clock), bounded output buffer, kill process group, отмена через context; тесты `tools/limits_test.go`, `core/limits_test.go`, `cmd/limits_test.go`; нет memory/disk caps	-
-REQ-E-010	PARTIAL	Go 1.27+, CGO_ENABLED=0, Linux amd64 сборка/тесты, Windows cross-build/Wine smoke (SKIP без wine), macOS планы; arm64-сборка проверяется вручную/целью, не в `make check`	-
+REQ-E-010	PARTIAL	Go 1.27+, CGO_ENABLED=0, Linux amd64 сборка/тесты, Linux arm64/Windows cross-build (`make build-linux-arm64`/`build-windows`), Windows Wine smoke (SKIP без wine), macOS планы; arm64 runtime не исполняется в текущем CI	-
 REQ-E-011	PASS	80x24 и 40x10 layout (UI-020), resize/NO_COLOR/TERM=dumb, PTY/tmux `make tui-pty-check`/`tui-tmux-check`; без TTY line-режим	-
 REQ-E-012	PASS	`--offline` блокирует non-loopback HTTP (`offlineTransport`), локальный ollama без токена, тесты `TestDefaultHTTPClientOffline*`/`Test_Main_Run*`	-
 REQ-E-020	PASS	полное клавиатурное управление, `/hotkeys`/`keybindings.yaml`, контраст/NO_COLOR/plain, 40x10; ограничения экранных дикторов/изображений — `OPEN-07` явно	-

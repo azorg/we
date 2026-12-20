@@ -413,7 +413,7 @@ func runConfigWizard(streams IO, args []string) int {
 	fs.SetOutput(io.Discard)
 	var opts config.WizardOptions
 	var path string
-	var noComments, apiKeyStdin, noDefault bool
+	var noComments, apiKeyStdin, noDefault, probe bool
 	headers := headerFlags{}
 	fs.StringVar(&opts.Provider, "provider", "", "provider name")
 	fs.StringVar(&opts.API, "api", "", "API type (default for a new provider: anthropic-messages)")
@@ -434,6 +434,7 @@ func runConfigWizard(streams IO, args []string) int {
 	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
+	fs.BoolVar(&probe, "probe", false, "probe the provider base URL reachability after saving")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we config wizard: %v\n", err)
 		return 2
@@ -484,6 +485,14 @@ func runConfigWizard(streams IO, args []string) int {
 			authName = opts.Provider
 		}
 		fmt.Fprintf(streams.Stdout, "auth: saved credentials for %s\n", authName)
+	}
+	if probe {
+		ok, detail := config.ProbeEndpoint(cfg.Providers[opts.Provider].BaseURL)
+		status := "unreachable"
+		if ok {
+			status = "reachable"
+		}
+		fmt.Fprintf(streams.Stdout, "probe: %s (%s)\n", status, detail)
 	}
 	return 0
 }

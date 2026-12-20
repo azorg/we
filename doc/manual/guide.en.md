@@ -53,6 +53,7 @@ we auth check --json        # verify configured provider credentials
 we auth print-api-key --provider opencode-go   # explicit, never logs
 echo "$OPENAI_API_KEY" | we config wizard \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
+we config wizard ... --probe   # optional reachability probe after save (TUI wizard probes too)
 ```
 
 Model reference: `provider/model[:thinking]`. Credentials live in

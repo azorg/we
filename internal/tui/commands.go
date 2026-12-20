@@ -729,8 +729,17 @@ func (s *session) handleWizardInput(line string) string {
 	if s.CfgDefault() != "" {
 		s.modelRef = s.CfgDefault()
 	}
-	return fmt.Sprintf("wizard saved: provider=%s api=%s model=%s default=%s\n%s",
-		opts.Provider, opts.API, opts.Model, s.modelRef, out)
+	probeLine := ""
+	if resolved, rerr := s.cfg.Resolve(s.modelRef); rerr == nil {
+		ok, detail := config.ProbeEndpoint(resolved.BaseURL)
+		status := "unreachable"
+		if ok {
+			status = "reachable"
+		}
+		probeLine = fmt.Sprintf("\nprobe: %s (%s)", status, detail)
+	}
+	return fmt.Sprintf("wizard saved: provider=%s api=%s model=%s default=%s%s\n%s",
+		opts.Provider, opts.API, opts.Model, s.modelRef, probeLine, out)
 }
 
 func (s *session) CfgDefault() string {

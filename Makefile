@@ -99,6 +99,13 @@ test-race: ## tests with the race detector
 windows-check: build-windows wine-smoke ## Windows cross-build + Wine smoke (SKIP without wine)
 	@echo "windows-check: done"
 
+build-linux-arm64: ## cross-build bin/we-linux-arm64 (Linux arm64, CGO_ENABLED=0)
+	@mkdir -p bin
+	@CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -trimpath \
+		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
+		-o bin/$(PROJECT)-linux-arm64 ./cmd/$(PROJECT)
+	@ls -lh bin/$(PROJECT)-linux-arm64 | awk '{print ">>> bin/$(PROJECT)-linux-arm64:", $$5}'
+
 build-windows: ## cross-build bin/we.exe (Windows amd64, CGO_ENABLED=0)
 	@mkdir -p bin
 	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
