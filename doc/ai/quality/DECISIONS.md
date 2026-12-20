@@ -1273,3 +1273,16 @@ CLI не имел интерактивного режима, подобного 
 `internal/cmd/config_interactive_test.go`, TUI-тесты; руководство RU/EN и
 man обновлены.
 
+
+`D-95` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1: «выделить
+горячие клавиши в меню типа approval (и Trust) ... цвет ... должен
+задаваться темой»). Горячие клавиши подсвечиваются не только в справке
+`?`, но и в строках интерактивных меню Approval/`/perm` (жирный `accent`
+темы) и в inline-вопросе доверия (`y`/`n` — `success`/`error` темы);
+обычный текст меню рисуется `text` темы, поэтому акцент контрастен любой
+теме; plain/`NO_COLOR` остаётся без ANSI. Цвета берутся только из
+активной темы (пользовательская тема меняет подсветку). Последствия:
+`REQ-TUI-025`/`REQ-TUI-026`, `SPEC-T`, `SPEC/TRACE*.tsv`,
+`internal/tui/trust_menu.go` (`styleTrustMenuLine`/`styleTrustPromptLine`),
+`internal/tui/tui.go` (рендер меню/trust), руководство RU/EN, тест
+`TestTrustMenuAndPromptHotkeysHighlightedByTheme`, tmux `UI-033`.

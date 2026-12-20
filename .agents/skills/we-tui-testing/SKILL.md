@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..026`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..UI-032`; новые чеки добавляются по мере реализации без
+(`UI-001..UI-033`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -142,6 +142,9 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   событие ядра `retry` (transient retry и ожидание сброса usage-limit при
   `auto-continue-at-usage-limit`) показывает `Retrying (i/n) in Ns...` и
   очищает статус при ответе/ходе/завершении (`UI-032`).
+- Горячие клавиши в меню Approval/`/perm` и inline-вопросе Trust
+  подсвечиваются цветами темы (`accent`/`success`/`error`), plain без ANSI
+  (`UI-033`, `TestTrustMenuAndPromptHotkeysHighlightedByTheme`).
 - **Скролл/поиск (`REQ-TUI-014`):** follow-end и `↓ Jump to latest
   message`, режимы скроллбара `auto`/`always`/`hidden` (`UI-016`), оверлей
   `Ctrl+Shift+F` с next/prev, переходы по prompt-границам.

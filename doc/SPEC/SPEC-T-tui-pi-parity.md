@@ -719,9 +719,12 @@ TUI показывает предупреждение и явные команд
 неё; для мастера `/wizard`, `/energy`, доверия `y`/`n`,
 picker/approval/поиска/`/config` линейка редактора содержит название
 режима/шаг и подсказку клавиш, рамка/поле используют семантический цвет
-темы; пока настройка не завершена, футер показывает `model:not configured`;
-команды в `/help` и подсказках подсвечиваются отдельным цветом темы;
-plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestInputMode*`,
+темы; горячие клавиши в интерактивных меню Approval/`/perm` и в
+inline-вопросе доверия (`y`/`n`) подсвечиваются контрастным цветом
+активной темы (меню — жирный `accent`, `y`/`n` — `success`/`error`),
+цвет задаётся темой; пока настройка не завершена, футер показывает
+`model:not configured`; команды в `/help` и подсказках подсвечиваются
+отдельным цветом темы; plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestInputMode*`,
 `TestSetupHint*`, `TestHelpCommandsHighlighted*`,
 `TestTUIOnboardingAsksLLMFirstThenTrust`, `TestWizardInlinePromptEchoAndEsc`,
 `TestWizardTabCompletion`, `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
@@ -732,10 +735,14 @@ plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestI
 работает автодополнение по `Tab` с подсказкой `Tab=complete`.
 `REQ-TUI-026 (MUST)` — интуитивный TUI с интерактивными подсказками:
 каждый шаг/меню показывает доступные клавиши и последствия без чтения
-документации; Approval и `/perm` используют общее меню доверия
+документации; клавиши в самом меню и в справке `?` подсвечиваются
+контрастным семантическим цветом темы (жирный `accent`), plain/`NO_COLOR`
+без ANSI; Approval и `/perm` используют общее меню доверия
 (`r`/`w`/`b`, `1`/`2`/`3`/`4`, `c`/`a`, `d`, `Esc`, `?`), один
 `perm.Service` и не приводят к approval loop; проверка — unit/PTY/tmux,
-`TestApprovalTrustMenuFlowAndManageMenu`, `/help /perm`, `AC-TUI-01/02`.
+`TestApprovalTrustMenuFlowAndManageMenu`,
+`TestTrustMenuAndPromptHotkeysHighlightedByTheme`, tmux `UI-033`,
+`/help /perm`, `AC-TUI-01/02`.
 
 ## 8. Открытые вопросы TUI
 

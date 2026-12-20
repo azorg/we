@@ -571,6 +571,131 @@ func (s *session) trustHelpKeyCode() string {
 	return joinSGR(s.theme.Accent, "1")
 }
 
+// trustKeySpan marks a byte range in a menu/help line that should be painted
+// with a dedicated hotkey color.
+type trustKeySpan struct {
+	start int
+	end   int
+	code  string
+}
+
+// styleTrustLine paints the line using base for ordinary text and span codes
+// for highlighted hotkey tokens. Plain mode returns the line unchanged.
+func (s *session) styleTrustLine(line, base string, spans []trustKeySpan) string {
+	if !s.colors || line == "" {
+		return line
+	}
+	var b strings.Builder
+	pos := 0
+	for _, sp := range spans {
+		if sp.start < pos || sp.end > len(line) || sp.start >= sp.end {
+			continue
+		}
+		if sp.start > pos {
+			b.WriteString(Paint(line[pos:sp.start], base, true))
+		}
+		b.WriteString(Paint(line[sp.start:sp.end], sp.code, true))
+		pos = sp.end
+	}
+	if pos < len(line) {
+		b.WriteString(Paint(line[pos:], base, true))
+	}
+	return b.String()
+}
+
+// trustMenuKeySpans locates hotkeys in interactive approval/trust menu lines:
+// key tokens followed by '=', Esc/Enter/Tab, slash commands and numbered
+// revoke entries.
+func (s *session) trustMenuKeySpans(line string) []trustKeySpan {
+	keyCode := s.trustHelpKeyCode()
+	var spans []trustKeySpan
+	add := func(start, end int) {
+		if start < end {
+			spans = append(spans, trustKeySpan{start: start, end: end, code: keyCode})
+		}
+	}
+	for i := 0; i < len(line); {
+		if line[i] == '/' && (i == 0 || isSlashCommandBoundary(line[i-1])) &&
+			i+1 < len(line) && (line[i+1] == '?' || (line[i+1] >= 'a' && line[i+1] <= 'z') || (line[i+1] >= 'A' && line[i+1] <= 'Z') || line[i+1] == '<') {
+			j := i + 1
+			for j < len(line) && isSlashCommandChar(line[j]) {
+				j++
+			}
+			add(i, j)
+			i = j
+			continue
+		}
+		if line[i] >= '0' && line[i] <= '9' && (i == 0 || line[i-1] == ' ') &&
+			i+1 < len(line) && line[i+1] == ')' && strings.TrimSpace(line[:i]) == "" {
+			add(i, i+1)
+			i++
+			continue
+		}
+		matchedWord := false
+		for _, word := range []string{"Enter", "Tab", "Esc"} {
+			if strings.HasPrefix(line[i:], word) {
+				beforeOK := i == 0 || isTrustHelpBoundary(line[i-1])
+				after := i + len(word)
+				afterOK := after >= len(line) || isTrustHelpBoundary(line[after])
+				if beforeOK && afterOK {
+					add(i, after)
+					i = after
+					matchedWord = true
+					break
+				}
+			}
+		}
+		if matchedWord {
+			continue
+		}
+		ch := line[i]
+		isKey := (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '?'
+		beforeOK := i == 0 || isTrustHelpBoundary(line[i-1])
+		if isKey && beforeOK && i+1 < len(line) && line[i+1] == '=' {
+			add(i, i+1)
+			i++
+			continue
+		}
+		i++
+	}
+	return spans
+}
+
+// styleTrustMenuLine highlights hotkeys in an interactive trust menu line and
+// paints the rest of the line with base, preserving theme contrast.
+func (s *session) styleTrustMenuLine(line, base string) string {
+	if !s.colors || line == "" {
+		return line
+	}
+	return s.styleTrustLine(line, base, s.trustMenuKeySpans(line))
+}
+
+// styleTrustPromptLine highlights y/n answers in the inline project trust
+// prompt line with the theme success/error colors.
+func (s *session) styleTrustPromptLine(line, base string) string {
+	if !s.colors || line == "" {
+		return line
+	}
+	var spans []trustKeySpan
+	for i := 0; i < len(line); i++ {
+		ch := line[i]
+		if ch != 'y' && ch != 'n' {
+			continue
+		}
+		beforeOK := i == 0 || isTrustHelpBoundary(line[i-1])
+		afterOK := i+1 >= len(line) || isTrustHelpBoundary(line[i+1])
+		if !beforeOK || !afterOK {
+			continue
+		}
+		code := s.theme.Error
+		if ch == 'y' {
+			code = s.theme.Success
+		}
+		spans = append(spans, trustKeySpan{start: i, end: i + 1, code: code})
+	}
+	return s.styleTrustLine(line, base, spans)
+}
+
 func isTrustHelpKeyChar(b byte) bool {
 	switch b {
 	case 'r', 'w', 'b', '1', '2', '3', '4', 'c', 'a', 'd', 'l', 'x', '0', 'm', 'h':

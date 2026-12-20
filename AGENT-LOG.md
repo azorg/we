@@ -2455,3 +2455,19 @@
   32768`), `thinking`/`tools` TUI `/wizard` не спрашивает (план 0060
   §2.6 п.4), `config.yaml` затронут — относится к открытому дефекту 0019.
   Запись в `doc/ai/qa/0016.corridor-0.0.1.md` (§2.6, строка этапа 3).
+
+## Сессия 2026-12-20: `D-95` — подсветка горячих клавиш в меню Approval/Trust
+
+- По указанию Автора горячие клавиши в интерактивных меню Approval/`/perm`
+  и в inline-вопросе доверия (`y`/`n`) подсвечиваются цветами активной
+  темы: меню/справка — жирный `accent`, `y`/`n` — `success`/`error`;
+  обычный текст меню рисуется `text` темы, поэтому контраст сохраняется в
+  любой теме; plain/`NO_COLOR` без ANSI.
+- Реализация: `internal/tui/trust_menu.go`
+  (`styleTrustMenuLine`, `styleTrustPromptLine`, `trustMenuKeySpans`),
+  `internal/tui/tui.go` (рендер строк меню и trust-вопроса в raw TUI).
+- Проверки: `TestTrustMenuAndPromptHotkeysHighlightedByTheme` (Go,
+  пользовательская тема с `accent`/`success`/`error`), tmux `UI-033`;
+  `go test ./internal/tui -count=1`, `make tui-tmux-check` (32/32 PASS),
+  `make check` PASS. Обновлены `REQ-TUI-025`/`REQ-TUI-026`, `SPEC-T`,
+  `SPEC/TRACE*.tsv`, руководства RU/EN, `TUI-CHECKS.tsv`, `D-95`.

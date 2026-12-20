@@ -275,9 +275,12 @@ trust menu with `[approval] allow <tool> "<resource>"?`:
   resource from the current request), `a` all files and subdirectories
   (`**`);
 - `d` denies, `Esc` goes back, `?` shows the complete in-TUI help;
-  menu keys in that help (`r`/`w`/`b`, `1`..`4`, `c`/`a`, `d`, `Esc`, `?`)
-  are highlighted with a contrasting theme accent (plain/`NO_COLOR` stays
-  readable).
+  hotkeys in the menu itself, in that help (`r`/`w`/`b`, `1`..`4`,
+  `c`/`a`, `d`, `Esc`, `?`, `l`/`x`/`0`/`m`) and the trust prompt `y`/`n`
+  answers are highlighted with contrasting theme colors (bold `accent`
+  for menu/help keys, `success`/`error` for `y`/`n`); the colors come
+  from the active theme, and plain/`NO_COLOR` stays readable without
+  ANSI.
 
 Coverage and scope of the trust menu:
 

@@ -1680,6 +1680,89 @@ func TestApprovalHelpKeysHighlighted(t *testing.T) {
 	}
 }
 
+func TestTrustMenuAndPromptHotkeysHighlightedByTheme(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	themes := filepath.Join(agentDir, "themes")
+	if err := os.MkdirAll(themes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := "accent: \"196\"\nsuccess: \"46\"\nerror: \"160\"\n"
+	if err := os.WriteFile(filepath.Join(themes, "hotkeys.yaml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	th, ok := LookupTheme("hotkeys")
+	if !ok || th.Accent != "38;5;196" || th.Success != "38;5;46" || th.Error != "38;5;160" {
+		t.Fatalf("hotkeys theme = %+v ok=%v", th, ok)
+	}
+	code := joinSGR(th.Accent, "1")
+	s := &session{colors: true, theme: th}
+	cases := []struct {
+		line string
+		keys []string
+	}{
+		{"access: r=read-only  w=read+write", []string{"r", "w"}},
+		{"scope: 1=once 2=session 3=project 4=global", []string{"1", "2", "3", "4"}},
+		{"keys: Esc=back  d=deny  ?=help", []string{"Esc", "d", "?"}},
+		{"set: c=chat  a=ask/read-all  e=accept-edits  f=full-access  Esc=back", []string{"c", "a", "e", "f", "Esc"}},
+		{"  1) [project] allow read \"a\" id=1", []string{"1"}},
+		{"manage: l=list  x=revoke  0=reset  m=mode  ?=help  Esc=close", []string{"l", "x", "0", "m", "?", "Esc"}},
+	}
+	for _, tc := range cases {
+		line := s.styleTrustMenuLine(tc.line, th.Text)
+		for _, key := range tc.keys {
+			if !strings.Contains(line, Paint(key, code, true)) {
+				t.Errorf("menu key %q not highlighted with theme accent in %q: %q", key, tc.line, line)
+			}
+		}
+	}
+	promptLine := "Trust this project? Type y to allow, or n to deny. [y/n]:"
+	styledPrompt := s.styleTrustPromptLine(promptLine, th.Warning)
+	if !strings.Contains(styledPrompt, Paint("y", th.Success, true)) {
+		t.Errorf("trust prompt y not highlighted with theme success: %q", styledPrompt)
+	}
+	if !strings.Contains(styledPrompt, Paint("n", th.Error, true)) {
+		t.Errorf("trust prompt n not highlighted with theme error: %q", styledPrompt)
+	}
+	// Render integration: approval menu lines and the inline trust question
+	// both carry the theme-defined colors.
+	render := func(setup func(*session)) string {
+		f, err := os.CreateTemp(t.TempDir(), "render-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		ss := &session{
+			out: f, rawMode: true, colors: true, mode: core.PermissionChat, modelRef: "m",
+			themeName: "hotkeys", theme: th, redaction: redact.NewDefault(),
+			opts: Options{WorkDir: t.TempDir()},
+		}
+		setup(ss)
+		ss.renderRawAt(f, nil, 80, 24)
+		data, _ := os.ReadFile(f.Name())
+		return string(data)
+	}
+	menuOut := render(func(ss *session) {
+		ss.trustMenu = &trustMenu{mode: "approval", req: core.ApprovalRequest{Tool: "bash", Resource: "git status"}, stage: "scope", access: "shell"}
+	})
+	for _, key := range []string{"1", "2", "3", "4", "Esc", "d", "?"} {
+		if !strings.Contains(menuOut, Paint(key, code, true)) {
+			t.Errorf("approval menu key %q missing theme accent in render: %q", key, menuOut)
+		}
+	}
+	promptOut := render(func(ss *session) { ss.trustPrompt = true })
+	if !strings.Contains(promptOut, Paint("y", th.Success, true)) || !strings.Contains(promptOut, Paint("n", th.Error, true)) {
+		t.Errorf("trust prompt render missing themed y/n colors: %q", promptOut)
+	}
+	plain := &session{colors: false, theme: th}
+	if got := plain.styleTrustMenuLine("scope: 1=once 2=session", th.Text); got != "scope: 1=once 2=session" {
+		t.Errorf("plain trust menu changed text: %q", got)
+	}
+	if got := plain.styleTrustPromptLine(promptLine, th.Warning); got != promptLine {
+		t.Errorf("plain trust prompt changed text: %q", got)
+	}
+}
+
 func TestApprovalBashMenuSkipsAccessAndFiles(t *testing.T) {
 	m := newApprovalTrustMenu(core.ApprovalRequest{Tool: "bash", Resource: "git status"})
 	if m.stage != "scope" || m.access != "shell" {

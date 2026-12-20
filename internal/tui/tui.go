@@ -2893,14 +2893,17 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			displayCursor = 0
 		}
 	}
+	menuOverlay := false
 	if s.trustMenu != nil && s.trustMenu.stage != "resource" {
 		label := strings.Join(s.trustMenuLines(), "\n")
 		input = []rune(label)
 		displayCursor = len(input)
+		menuOverlay = true
 	} else if s.pendingApproval != nil {
 		label := strings.Join(approvalPromptLines(s.pendingApproval.req), "\n")
 		input = []rune(label)
 		displayCursor = len(input)
+		menuOverlay = true
 	}
 	if s.wizard && s.wizardStep == wizardKeyStep {
 		masked := strings.Repeat("*", len([]rune(string(input))))
@@ -3276,7 +3279,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	editorColor := s.theme.Text
-	if modeColor != "" {
+	if modeColor != "" && !menuOverlay {
 		editorColor = modeColor
 	}
 	outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
@@ -3290,7 +3293,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			text = markdown.Truncate(text, cols)
 		}
 		if text != "" {
-			text = Paint(text, editorColor, s.colors)
+			switch {
+			case menuOverlay:
+				text = s.styleTrustMenuLine(text, editorColor)
+			case s.trustPrompt:
+				text = s.styleTrustPromptLine(text, editorColor)
+			default:
+				text = Paint(text, editorColor, s.colors)
+			}
 		}
 		outRows = append(outRows, text)
 	}

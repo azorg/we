@@ -1199,3 +1199,13 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `/wizard` не спрашивает (план 0060 §2.6 п.4); `config.yaml` затронут
   (открытый дефект 0019). Оценка UX этапа 3 ждёт Автора; далее —
   этап 4 (`backpc-q4` через CLI).
+
+## Сессия 2026-12-20: `D-95` — горячие клавиши меню Approval/Trust подсвечены темой
+
+- Меню Approval/`/perm` и inline-вопрос доверия (`y`/`n`) подсвечивают
+  горячие клавиши цветами темы: жирный `accent` для меню/справки,
+  `success`/`error` для `y`/`n`; базовый текст меню — `text` темы;
+  plain/`NO_COLOR` без ANSI.
+- Проверки: `TestTrustMenuAndPromptHotkeysHighlightedByTheme`, tmux
+  `UI-033` (32/32 PASS), `make check` PASS; `REQ-TUI-025/026`,
+  `SPEC-T`, `TRACE*.tsv`, руководства RU/EN, `TUI-CHECKS.tsv`, `D-95`.

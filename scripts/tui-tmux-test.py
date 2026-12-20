@@ -1255,6 +1255,53 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("weusage"):
                 tmux.kill_session("weusage")
 
+    # UI-033 themed hotkey highlighting in trust prompt and permission menu
+    def ui033():
+        hot_ws = os.path.join(work, "ws-hotkeys")
+        os.makedirs(hot_ws, exist_ok=True)
+        with open(os.path.join(hot_ws, "AGENTS.md"), "w") as f:
+            f.write("project rules\n")
+        if tmux.has_session("wehotkeys"):
+            tmux.kill_session("wehotkeys")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("wehotkeys", cmd, hot_ws, 80, 24)
+        try:
+            tmux.wait_until(
+                "wehotkeys",
+                lambda ls: any("Trust project · type y or n" in l for l in ls),
+                6,
+                "trust prompt for hotkey highlight",
+            )
+            prompt_ansi = "\n".join(tmux.capture("wehotkeys", ansi=True))
+            check("38;5;78" in prompt_ansi and "38;5;203" in prompt_ansi,
+                  f"trust prompt y/n not highlighted with theme colors: {prompt_ansi!r}")
+            tmux.send("wehotkeys", text="y")
+            tmux.send("wehotkeys", key="Enter")
+            tmux.wait_text("wehotkeys", "trust: trusted ")
+            tmux.send("wehotkeys", text="/perm")
+            tmux.send("wehotkeys", key="Enter")
+            lines = tmux.wait_until(
+                "wehotkeys",
+                lambda ls: any("add: r=read-only" in l for l in ls),
+                6,
+                "permissions menu",
+            )
+            menu_lines = tmux.capture("wehotkeys", ansi=True)
+            menu_ansi = "\n".join(menu_lines)
+            has_styled_key = any(
+                ("38;5;214" in l and "\x1b[1m" in l and "r=read-only" in strip_ansi(l))
+                for l in menu_lines
+            )
+            check(has_styled_key, f"permission menu hotkeys not highlighted with theme accent:\n{menu_ansi}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-033 row wider than 80")
+            save_artifact("UI-033", "wehotkeys")
+            return "hotkeys highlighted in trust prompt and /perm menu with theme colors"
+        finally:
+            tmux.kill_session("wehotkeys")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1286,6 +1333,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-030", ui030)
     record("UI-031", ui031)
     record("UI-032", ui032)
+    record("UI-033", ui033)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
