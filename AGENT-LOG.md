@@ -764,7 +764,7 @@
   `REQ-CFG-009/010`, `REQ-TUI-004/005`, `AC-CFG-05`, `AC-TUI-02` (план
   0008): полное управление конфигурацией CLI/TUI, меню `/settings`,
   «на лету», комментарии из go doc, Escape-цвета/темы по образцу `cterm`
-  (`cdialog` — только опыт). Реализован первый срез: `theme` в конфиге,
+  (`cdialog` — только опыт). Реализован первый срез: `theme` в файле конфигурации,
   `we config get/set/unset/theme`, 13 встроенных + пользовательские
   YAML/JSON темы, SGR-окраска TUI, `/theme`, `/settings`, `/reload`,
   тесты. `make check` PASS; коммиты локальные (D-07/D-10).
@@ -1802,7 +1802,7 @@
 
 - Решение Автора: маскирование — собственная функция `we`, включена по
   умолчанию, отключается командой TUI/CLI или конфигом; inline-маркеры
-  настраиваются командами TUI/CLI и в конфиге; требуется escaping самого
+  настраиваются командами TUI/CLI и в файле конфигурации; требуется escaping самого
   маркера для передачи его буквально без маскировки.
 - Research 0008 дополнен выбором default маркера: `#redact[...]`
   (`#`/`{`/`}`/`#[...]` конфликтуют с Rust/шаблонами/кодом), escape `\`,
@@ -2497,6 +2497,27 @@
   отдельный sandbox `we run --no-session --model bigpc-q4/qwen4-35b-a3b
   --no-tools "Reply with OK."` → `OK.`; `make check` PASS.
 
+## Сессия 2026-12-20: прогон 256K (`node-bigpc`), конфигурация `we`, дефект 0024
+
+- Прогон 256K (needle-in-haystack, vLLM `qwen4` на `node-bigpc`): промпт
+  263292 токена (> 262144), «иголка» на глубине ~90%; ответ модели
+  `XKCD42BLUEWHALE`, `finish_reason: stop`, `usage.prompt_tokens=263292`
+  (лимит `max_model_len=524288`, RTX 3090, HiSparse host pool 6 GiB) —
+  PASS.
+- `we config model edit bigpc-q4 qwen4-35b-a3b --context-window 262144`
+  (было 131072); `we config validate` PASS; `models --json` →
+  `context-window: 262144`.
+- Инцидент: неразрешённые redaction-плейсхолдеры
+  (`__WE_<nonce>_URL_<n>__`/`PATH_<n>__`) исполнялись буквально
+  (`curl` — «Could not resolve host», `cp` — файлы с именами-плейсхолдерами
+  в корне дерева, удалены), отмена длинной bash-команды вернула
+  `command canceled` без причины, `HTTP=200 size=0` без диагностики —
+  задача не выполнялась, причина не наблюдалась. Заведён
+  `doc/ai/bugs/0024.task-failure-no-observability.md` (P1, ОТКРЫТ).
+- Временные артефакты прогона удалены (корень дерева, `/tmp`, `node-bigpc`);
+  `git status` — только `0024` и чужие незакоммиченные правки; правки
+  Автора в `internal/cmd/*` не тронуты.
+
 ## Сессия 2026-12-20: `D-97` — индикатор `<rate>tok/s` в статусе `Working`
 
 - По указанию Автора в TUI во время работы модели после индикатора
@@ -2564,3 +2585,32 @@
   `TestDefaultModelSpecialSelectors`,
   `TestRecordLastModelPersistenceAndRoundTrip`; `go test ./... -count=1`
   PASS; `make check` PASS (33 tmux checks, cli/tui PTY).
+
+## Сессия 2026-12-20: разбор прерывания сессии 145217, дефекты 0024/0025 (ИСПРАВЛЕНЫ)
+
+- Разобрана сессия `20261220-145217-816aa3acabfa`: причина «сессии
+  прерываются без ясной причины» — комбинация (а) неразрешённых
+  redaction-плейсхолдеров после возобновления (vault только в памяти,
+  старые токены `__WE_d3cf19_…__` исполнялись буквально / молча
+  пропускались) и отсутствия диагностики отмены bash (`command canceled`
+  без причины/длительности), (б) `we tui --resume <id>` молча
+  игнорировал позиционный ID, открывал picker и после Esc создавал новую
+  сессию.
+- Исправлен 0024: `redact.Engine.Unresolved`, проверка аргументов после
+  `Unmask` в `core.decodeToolInput` с отказом исполнять инструмент
+  (`IsError`, событие `error`/`tool_end`), причина и длительность в
+  `handleBash` (`cause: …`, `elapsed`, `process group killed`),
+  `Event.DurationMs`, `duration_ms` в JSONL/логах `tool end` (warn при
+  ошибке), `SPEC-C` §4.0a; тесты
+  `TestUnmaskReportsUnresolvedPlaceholder`,
+  `TestToolCallWithUnresolvedPlaceholderRejected`,
+  `TestBashCancelResultIncludesCauseAndDuration`; артефакт
+  `build/bugs/0024/test.log`.
+- Исправлен 0025: `we tui --resume <id>` загружает указанную сессию без
+  picker, лишние позиционные аргументы — код 2; тест
+  `TestTUIResumeExplicitIDLoadsSession`.
+- Документы: `doc/ai/bugs/0024...md` (ИСПРАВЛЕН),
+  `doc/ai/bugs/0025.tui-resume-explicit-id.md` (ИСПРАВЛЕН).
+- Проверки: targeted `go test ./internal/redact ./internal/core
+  ./internal/tools ./internal/cmd ./internal/tui ./internal/session
+  -count=1` PASS; `make check` PASS (см. отчёт сессии).

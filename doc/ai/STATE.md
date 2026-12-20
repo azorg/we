@@ -1273,3 +1273,25 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `Test_LegacySingleProviderKeysRejected`,
   `Test_LegacySingleProviderKeysInModelsRejected`,
   `Test_SaveOmitsLegacySingleProviderKeys`; `make check` PASS.
+
+## Сессия 2026-12-20: разбор прерывания сессии 145217, дефекты 0024/0025 (ИСПРАВЛЕНЫ)
+
+- Причина «сессия прерывается без ясной причины» в
+  `20261220-145217-816aa3acabfa`: (а) неразрешённые redaction-плейсхолдеры
+  (vault только в памяти; после возобновления старые токены не
+  восстанавливались и исполнялись буквально) и отсутствие причины/длительности
+  отмены bash; (б) `we tui --resume <id>` игнорировал ID, открывал picker и
+  создавал новую сессию после Esc.
+- `doc/ai/bugs/0024.task-failure-no-observability.md` — ИСПРАВЛЕН: отказ от
+  исполнения инструмента с неразрешённым плейсхолдером (`IsError`, события),
+  причина/длительность `handleBash`, `Event.DurationMs`, `duration_ms` в
+  JSONL/логах, `SPEC-C` §4.0a; регрессы
+  `TestUnmaskReportsUnresolvedPlaceholder`,
+  `TestToolCallWithUnresolvedPlaceholderRejected`,
+  `TestBashCancelResultIncludesCauseAndDuration`.
+- `doc/ai/bugs/0025.tui-resume-explicit-id.md` — ИСПРАВЛЕН:
+  `we tui --resume <id>` загружает указанную сессию без picker, лишние
+  аргументы — код 2; регресс `TestTUIResumeExplicitIDLoadsSession`.
+- Проверки: `go test ./internal/redact ./internal/core ./internal/tools
+  ./internal/cmd ./internal/tui ./internal/session -count=1` PASS;
+  `build/bugs/0024/test.log`; `make check` PASS.
