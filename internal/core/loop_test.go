@@ -5,6 +5,7 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -210,49 +211,188 @@ func TestRun_MaxTokensTruncatedThinkingOnlyReportsLimit(t *testing.T) {
 	}
 }
 
-func TestRun_MaxTokensPartialTextReportsLimit(t *testing.T) {
+func TestRun_MaxTokensPartialTextContinuesInSameRun(t *testing.T) {
 	dir := t.TempDir()
-	fc := &fakeClient{responses: []*llm.Response{{
-		Content:    []llm.ContentBlock{{Type: "text", Text: "partial answer"}},
-		StopReason: "max_tokens",
-		Usage:      map[string]any{"input_tokens": 50, "output_tokens": 2048, "total_tokens": 2098},
-	}}}
+	fc := &fakeClient{responses: []*llm.Response{
+		{
+			Content:    []llm.ContentBlock{{Type: "text", Text: "first half "}},
+			StopReason: "max_tokens",
+			Usage:      map[string]any{"input_tokens": 50, "output_tokens": 2048, "total_tokens": 2098},
+		},
+		{
+			Content: []llm.ContentBlock{{Type: "text", Text: "second half"}},
+			Usage:   map[string]any{"input_tokens": 60, "output_tokens": 20, "total_tokens": 80},
+		},
+	}}
+	var events []Event
 	res, err := Run(context.Background(), Options{
 		WorkDir: dir, Model: "m1", MaxTokens: 2048, Mode: PermissionChat, Client: fc,
+		OnEvent: func(ev Event) { events = append(events, ev) },
 	}, "answer")
-	if err == nil || !strings.Contains(err.Error(), "max-tokens limit (2048)") {
-		t.Fatalf("err = %v, want max-tokens truncation error", err)
+	if err != nil {
+		t.Fatalf("Run error: %v", err)
 	}
-	if len(res.Messages) != 2 || res.Messages[1].Role != "assistant" {
-		t.Errorf("partial messages = %+v, want user + partial assistant text", res.Messages)
+	if res.Text != "first half second half" {
+		t.Errorf("result text = %q, want combined continuation", res.Text)
 	}
-	if res.Usage.TotalTokens != 2098 {
-		t.Errorf("usage total = %d, want 2098", res.Usage.TotalTokens)
+	if len(fc.reqs) != 2 {
+		t.Fatalf("provider requests = %d, want 2", len(fc.reqs))
+	}
+	if len(fc.reqs[1].Tools) != 0 {
+		t.Errorf("continuation request exposed tools: %d", len(fc.reqs[1].Tools))
+	}
+	msgs := fc.reqs[1].Messages
+	if len(msgs) != 3 || msgs[1].Role != "assistant" || msgs[2].Role != "user" {
+		t.Fatalf("continuation messages = %+v, want user, assistant partial, continuation prompt", msgs)
+	}
+	partial, ok := msgs[1].Content.([]llm.ContentBlock)
+	if !ok || len(partial) != 1 || partial[0].Text != "first half " {
+		t.Errorf("partial assistant message = %+v", msgs[1].Content)
+	}
+	cont, _ := msgs[2].Content.(string)
+	if !strings.Contains(cont, "truncated") || !strings.Contains(cont, "Continue") {
+		t.Errorf("continuation prompt = %q", cont)
+	}
+	if res.Usage.TotalTokens != 2178 {
+		t.Errorf("usage total = %d, want 2178", res.Usage.TotalTokens)
+	}
+	turnEnds := 0
+	for _, ev := range events {
+		if ev.Type == EventTurnEnd {
+			turnEnds++
+			if ev.Delta != "first half second half" {
+				t.Errorf("turn_end delta = %q, want combined text", ev.Delta)
+			}
+		}
+	}
+	if turnEnds != 1 {
+		t.Errorf("turn_end events = %d, want 1 combined turn", turnEnds)
 	}
 }
 
-func TestRun_MaxTokensTruncatedToolCallNotExecuted(t *testing.T) {
+func TestRun_MaxTokensContinuationBudgetBounded(t *testing.T) {
 	dir := t.TempDir()
-	fc := &fakeClient{responses: []*llm.Response{{
-		Content: []llm.ContentBlock{{
-			Type:  "tool_use",
-			ID:    "call_partial",
-			Name:  "write",
-			Input: json.RawMessage(`{"path":"out.txt","content":"partial"}`),
-		}},
-		StopReason: "max_tokens",
-	}}}
+	responses := make([]*llm.Response, 0, maxTruncatedContinuations+2)
+	for i := 0; i < maxTruncatedContinuations+2; i++ {
+		responses = append(responses, &llm.Response{
+			Content:    []llm.ContentBlock{{Type: "text", Text: fmt.Sprintf("chunk%d ", i)}},
+			StopReason: "max_tokens",
+		})
+	}
+	fc := &fakeClient{responses: responses}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", MaxTokens: 100, Mode: PermissionChat, Client: fc,
+	}, "answer")
+	if err == nil || !strings.Contains(err.Error(), "max-tokens limit (100)") || !strings.Contains(err.Error(), "continuation limit") {
+		t.Fatalf("err = %v, want bounded continuation error", err)
+	}
+	if len(fc.reqs) != maxTruncatedContinuations+1 {
+		t.Errorf("provider requests = %d, want %d", len(fc.reqs), maxTruncatedContinuations+1)
+	}
+	if !strings.Contains(res.Text, "chunk0 ") || !strings.Contains(res.Text, fmt.Sprintf("chunk%d ", maxTruncatedContinuations)) {
+		t.Errorf("partial text not preserved across bounded continuations: %q", res.Text)
+	}
+	if len(res.Messages) != 2*(maxTruncatedContinuations+1) {
+		t.Errorf("messages = %d, want preserved user/assistant/continuation turns", len(res.Messages))
+	}
+	if last := res.Messages[len(res.Messages)-1]; last.Role != "assistant" {
+		t.Errorf("last message role = %q, want assistant partial", last.Role)
+	}
+}
+
+func TestRun_MaxTokensTruncatedToolCallReturnsToolErrorAndContinues(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{
+		{
+			Content: []llm.ContentBlock{
+				{Type: "text", Text: "writing file "},
+				{Type: "tool_use", ID: "call_partial", Name: "write", Input: json.RawMessage(`{"path":"out.txt","content":"partial`)},
+			},
+			StopReason: "max_tokens",
+		},
+		{
+			Content: []llm.ContentBlock{{Type: "tool_use", ID: "call_ok", Name: "write", Input: json.RawMessage(`{"path":"out.txt","content":"ok"}`)}},
+		},
+		{
+			Content: []llm.ContentBlock{{Type: "text", Text: "done"}},
+		},
+	}}
+	var events []Event
 	res, err := Run(context.Background(), Options{
 		WorkDir: dir, Model: "m1", MaxTokens: 2048, Mode: PermissionFullAccess, Client: fc,
+		OnEvent: func(ev Event) { events = append(events, ev) },
 	}, "write file")
-	if err == nil || !strings.Contains(err.Error(), "max-tokens limit (2048)") {
-		t.Fatalf("err = %v, want max-tokens truncation error", err)
+	if err != nil || res.Text != "done" {
+		t.Fatalf("Run = %q err=%v, want done", res.Text, err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "out.txt"))
+	if err != nil || string(data) != "ok" {
+		t.Errorf("written file = %q err=%v, want re-issued tool content", data, err)
+	}
+	if len(fc.reqs) != 3 {
+		t.Fatalf("provider requests = %d, want 3", len(fc.reqs))
+	}
+	if len(fc.reqs[1].Tools) == 0 {
+		t.Errorf("retry request exposed no tools; model cannot re-issue tool call")
+	}
+	msgs := fc.reqs[1].Messages
+	if len(msgs) != 3 || msgs[1].Role != "assistant" || msgs[2].Role != "user" {
+		t.Fatalf("retry messages = %+v, want user, assistant truncated, tool error", msgs)
+	}
+	blocks, ok := msgs[1].Content.([]llm.ContentBlock)
+	if !ok || len(blocks) != 2 || blocks[1].Type != "tool_use" || blocks[1].ID != "call_partial" {
+		t.Fatalf("replayed assistant message = %+v", msgs[1].Content)
+	}
+	if !json.Valid(blocks[1].Input) {
+		t.Errorf("replayed truncated tool input is not valid JSON: %s", blocks[1].Input)
+	}
+	results, ok := msgs[2].Content.([]llm.ContentBlock)
+	if !ok || len(results) != 1 || results[0].Type != "tool_result" || results[0].ToolUseID != "call_partial" || !results[0].IsError {
+		t.Fatalf("truncated tool result = %+v", msgs[2].Content)
+	}
+	if !strings.Contains(results[0].Content, "output token limit") || !strings.Contains(results[0].Content, "Re-issue") {
+		t.Errorf("truncated tool result content = %q", results[0].Content)
+	}
+	sawTruncatedError := false
+	for _, ev := range events {
+		if ev.Type == EventToolEnd && ev.Tool == "write" && ev.IsError {
+			sawTruncatedError = true
+		}
+	}
+	if !sawTruncatedError {
+		t.Errorf("events missing truncated write error: %+v", events)
+	}
+}
+
+func TestRun_MaxTokensTruncatedToolCallBudgetBounded(t *testing.T) {
+	dir := t.TempDir()
+	responses := make([]*llm.Response, 0, maxTruncatedContinuations+2)
+	for i := 0; i < maxTruncatedContinuations+2; i++ {
+		responses = append(responses, &llm.Response{
+			Content: []llm.ContentBlock{{
+				Type:  "tool_use",
+				ID:    fmt.Sprintf("call_%d", i),
+				Name:  "write",
+				Input: json.RawMessage(`{"path":"out.txt","content":"partial`),
+			}},
+			StopReason: "max_tokens",
+		})
+	}
+	fc := &fakeClient{responses: responses}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", MaxTokens: 100, Mode: PermissionFullAccess, Client: fc,
+	}, "write file")
+	if err == nil || !strings.Contains(err.Error(), "max-tokens limit (100)") || !strings.Contains(err.Error(), "continuation limit") {
+		t.Fatalf("err = %v, want bounded continuation error", err)
+	}
+	if len(fc.reqs) != maxTruncatedContinuations+1 {
+		t.Errorf("provider requests = %d, want %d", len(fc.reqs), maxTruncatedContinuations+1)
 	}
 	if _, statErr := os.Stat(filepath.Join(dir, "out.txt")); !os.IsNotExist(statErr) {
 		t.Errorf("truncated tool call was executed: stat err=%v", statErr)
 	}
-	if len(res.Messages) != 1 {
-		t.Errorf("partial messages = %d, want 1 (only user prompt; truncated tool turn dropped)", len(res.Messages))
+	if len(res.Messages) < 2 || res.Messages[len(res.Messages)-1].Role != "user" {
+		t.Errorf("partial tool error history not preserved: %d messages", len(res.Messages))
 	}
 }
 

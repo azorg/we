@@ -16,11 +16,17 @@ func Test_DefaultAndLoadMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load empty: %v", err)
 	}
-	if cfg.DefaultModel != "" || cfg.DefaultRef != "" || cfg.LastModel != "" || cfg.MaxTokens != 8192 || cfg.MaxSteps != 100 {
-		t.Errorf("defaults must have empty model config, MaxTokens=8192, MaxSteps=100: %+v", cfg)
+	if cfg.DefaultModel != "" || cfg.DefaultRef != "" || cfg.LastModel != "" || cfg.MaxTokens != 32768 || cfg.MaxSteps != 100 {
+		t.Errorf("defaults must have empty model config, MaxTokens=32768, MaxSteps=100: %+v", cfg)
 	}
 	if cfg.Redaction.Disable {
 		t.Errorf("redaction must be enabled by default (disable=false): %+v", cfg.Redaction)
+	}
+}
+
+func Test_DefaultMaxTokens(t *testing.T) {
+	if DefaultMaxTokens != 32768 || Default().MaxTokens != DefaultMaxTokens {
+		t.Fatalf("default max-tokens = %d / %d, want %d aligned with wizard", DefaultMaxTokens, Default().MaxTokens, DefaultWizardMaxTokens)
 	}
 }
 

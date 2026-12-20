@@ -318,6 +318,9 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			a.opts.OnEvent(ev)
 		}
 	}
+	continuingText := false
+	var truncatedText strings.Builder
+	truncations := 0
 	for step := 0; step <= a.opts.MaxSteps; step++ {
 		finalizing := step >= a.opts.MaxSteps
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -337,9 +340,13 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		var toolDefs []llm.Tool
 		reqSystem := a.system
-		if finalizing {
+		switch {
+		case finalizing:
 			reqSystem = strings.TrimRight(a.system, "\n") + "\n\n" + stepLimitFinalInstruction + "\n"
-		} else {
+		case continuingText:
+			// Continue a truncated visible answer without tools so the model
+			// finishes the text instead of starting new work.
+		default:
 			toolDefs = toolDefinitions(a.reg, a.opts.Subagents != nil)
 		}
 		req := llm.Request{
@@ -432,8 +439,6 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			return a.result(text, usage), nil
 		}
 		maskedAssistant := maskMessage(a.re, llm.Message{Role: "assistant", Content: resp.Content})
-		a.messages = append(a.messages, maskedAssistant)
-		emit(Event{Type: EventTurnEnd, Delta: a.re.Unmask(resp.Text())})
 		var toolUses []llm.ContentBlock
 		for _, block := range resp.Content {
 			if block.Type == "tool_use" {
@@ -441,13 +446,66 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			}
 		}
 		if resp.StopReason == "max_tokens" {
-			if len(toolUses) > 0 || strings.TrimSpace(resp.Text()) == "" {
-				a.messages = a.messages[:len(a.messages)-1]
-			}
-			return a.result("", usage), fmt.Errorf("core: model response truncated by max-tokens limit (%d); increase max-tokens", a.opts.MaxTokens)
-		}
-		if len(toolUses) == 0 {
 			text := a.re.Unmask(resp.Text())
+			truncations++
+			if len(toolUses) > 0 {
+				sanitized, calls := sanitizeTruncatedToolCalls(maskedAssistant)
+				a.messages = append(a.messages, sanitized)
+				turnText := text
+				if continuingText {
+					turnText = truncatedText.String() + text
+					truncatedText.Reset()
+					continuingText = false
+				}
+				emit(Event{Type: EventTurnEnd, Delta: turnText})
+				results := a.truncatedToolResults(calls, emit)
+				a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
+				decision, err := a.finishTurn(ctx, sanitized, results, usage)
+				if err != nil {
+					return a.result("", usage), err
+				}
+				if decision == TurnEnd {
+					return a.result("", usage), nil
+				}
+				if truncations > maxTruncatedContinuations {
+					return a.result("", usage), maxTokensContinuationError(a.opts.MaxTokens)
+				}
+				truncatedText.Reset()
+				continuingText = false
+				continue
+			}
+			if strings.TrimSpace(text) == "" {
+				partial := truncatedText.String()
+				if partial != "" {
+					emit(Event{Type: EventTurnEnd, Delta: partial})
+				} else {
+					emit(Event{Type: EventTurnEnd, Delta: ""})
+				}
+				return a.result(partial, usage), fmt.Errorf("core: model response truncated by max-tokens limit (%d); increase max-tokens", a.opts.MaxTokens)
+			}
+			a.messages = append(a.messages, maskedAssistant)
+			truncatedText.WriteString(text)
+			if truncations > maxTruncatedContinuations {
+				prefix := truncatedText.String()
+				emit(Event{Type: EventTurnEnd, Delta: prefix})
+				return a.result(prefix, usage), maxTokensContinuationError(a.opts.MaxTokens)
+			}
+			// Keep streamed deltas for one combined assistant turn and ask the
+			// model to continue without repeating text already written.
+			a.messages = append(a.messages, llm.Message{Role: "user", Content: truncatedTextContinuePrompt})
+			continuingText = true
+			continue
+		}
+		truncations = 0
+		a.messages = append(a.messages, maskedAssistant)
+		text := a.re.Unmask(resp.Text())
+		if continuingText {
+			text = truncatedText.String() + text
+			truncatedText.Reset()
+			continuingText = false
+		}
+		emit(Event{Type: EventTurnEnd, Delta: text})
+		if len(toolUses) == 0 {
 			if strings.TrimSpace(text) == "" {
 				return a.result("", usage), fmt.Errorf("core: model returned no text content")
 			}
@@ -479,6 +537,63 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		// Steering queued during the tool batch is drained at the top of the next iteration.
 	}
 	return a.stepLimitFallback(usage), nil
+}
+
+// sanitizeTruncatedToolCalls replaces incomplete tool_use inputs with valid
+// JSON objects and assigns missing/duplicate IDs so the truncated assistant
+// turn can be replayed with error tool_results instead of being executed.
+func sanitizeTruncatedToolCalls(msg llm.Message) (llm.Message, []llm.ContentBlock) {
+	blocks, ok := msg.Content.([]llm.ContentBlock)
+	if !ok {
+		return msg, nil
+	}
+	out := make([]llm.ContentBlock, len(blocks))
+	copy(out, blocks)
+	seen := map[string]bool{}
+	var calls []llm.ContentBlock
+	for i := range out {
+		call := &out[i]
+		if call.Type != "tool_use" {
+			continue
+		}
+		if strings.TrimSpace(call.ID) == "" || seen[call.ID] {
+			call.ID = fmt.Sprintf("call_truncated_%d", len(calls)+1)
+		}
+		seen[call.ID] = true
+		if strings.TrimSpace(call.Name) == "" {
+			call.Name = "unknown"
+		}
+		trimmed := strings.TrimSpace(string(call.Input))
+		if !strings.HasPrefix(trimmed, "{") || !json.Valid(call.Input) {
+			call.Input = json.RawMessage(`{}`)
+		}
+		calls = append(calls, *call)
+	}
+	msg.Content = out
+	return msg, calls
+}
+
+// truncatedToolResults reports each truncated tool call as an error result so
+// the model can re-issue it with complete arguments.
+func (a *Agent) truncatedToolResults(calls []llm.ContentBlock, emit func(Event)) []llm.ContentBlock {
+	results := make([]llm.ContentBlock, len(calls))
+	for i, call := range calls {
+		content := truncateToolOutput(fmt.Sprintf(truncatedToolRetryResult, call.Name))
+		emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
+		emit(Event{Type: EventError, Tool: call.Name, Output: content, IsError: true})
+		emit(Event{Type: EventToolEnd, Tool: call.Name, Output: content, IsError: true})
+		results[i] = llm.ContentBlock{
+			Type:      "tool_result",
+			ToolUseID: call.ID,
+			Content:   a.re.Mask(content),
+			IsError:   true,
+		}
+	}
+	return results
+}
+
+func maxTokensContinuationError(maxTokens int) error {
+	return fmt.Errorf("core: model response truncated by max-tokens limit (%d); continuation limit (%d) reached; partial work preserved; increase max-tokens or send \"continue\"", maxTokens, maxTruncatedContinuations)
 }
 
 func unresolvedPlaceholderResult(call llm.ContentBlock, tokens []string) llm.ContentBlock {

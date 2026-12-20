@@ -29,8 +29,8 @@ func TestRunThinkingFlagPayload(t *testing.T) {
 		t.Fatalf("run --thinking: code=%d out=%q err=%q", code, out, errOut)
 	}
 	th, _ := got["thinking"].(map[string]any)
-	// Default max-tokens 8192 -> high clamped to max(1024, 8192-1024)=7168.
-	if th == nil || th["budget_tokens"] != float64(7168) {
+	// Default max-tokens 32768 -> high clamped to min(8192, 32768-1024)=8192.
+	if th == nil || th["budget_tokens"] != float64(8192) {
 		t.Errorf("thinking payload = %v", got["thinking"])
 	}
 	code, _, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--thinking", "bogus", "hi")
@@ -102,7 +102,7 @@ providers:
 	// A configured model with the capability keeps the payload.
 	run("--model", "can-think", "--thinking", "high", "hi")
 	th, _ := bodies[len(bodies)-1]["thinking"].(map[string]any)
-	if th == nil || th["budget_tokens"] != float64(7168) {
+	if th == nil || th["budget_tokens"] != float64(8192) {
 		t.Errorf("thinking=true model payload = %v", bodies[len(bodies)-1]["thinking"])
 	}
 }

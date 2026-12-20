@@ -100,8 +100,9 @@ const (
 	DefaultProjectTrust = "ask"
 	// DefaultSubagentMaxDepth allows one subagent level (no nesting).
 	DefaultSubagentMaxDepth = 1
-	// DefaultMaxTokens limits one model response.
-	DefaultMaxTokens = 8192
+	// DefaultMaxTokens limits one model response; aligned with the
+	// new-model wizard default so long answers fit without truncation.
+	DefaultMaxTokens = 32768
 	// DefaultMaxSteps limits agent/tool iterations.
 	DefaultMaxSteps = 100
 	// DefaultAutoContinueAtUsageLimit keeps usage-limit auto-wait opt-in.

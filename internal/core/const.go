@@ -83,6 +83,15 @@ const (
 	maxUsageLimitWaits = 3
 	// maxUsageLimitWait is the longest single automatic usage-limit wait.
 	maxUsageLimitWait = 24 * time.Hour
+	// maxTruncatedContinuations bounds automatic continuation requests after
+	// provider responses truncated by max-tokens (text or truncated tool_use).
+	maxTruncatedContinuations = 8
+	// truncatedToolRetryResult tells the model to re-issue a truncated tool
+	// call with complete arguments instead of executing partial JSON.
+	truncatedToolRetryResult = "Tool call %q was not executed: the response hit the output token limit, so its arguments may be truncated. Re-issue the tool call with complete arguments, splitting large input into smaller calls if needed."
+	// truncatedTextContinuePrompt asks the model to continue a response cut off
+	// by the output token limit without repeating already written text.
+	truncatedTextContinuePrompt = "Your previous response was truncated by the provider output token limit. Continue from the exact point where it stopped; do not repeat already written text and do not call tools."
 )
 
 // EOF: "const.go"

@@ -11,8 +11,9 @@ in later slices.
 CONSTANTS
 
 const (
-	// DefaultMaxTokens limits one model response.
-	DefaultMaxTokens = 8192
+	// DefaultMaxTokens limits one model response; aligned with the
+	// new-model wizard default so long answers fit without truncation.
+	DefaultMaxTokens = 32768
 	// DefaultMaxSteps limits model/tool iterations.
 	DefaultMaxSteps = 100
 )
