@@ -744,3 +744,23 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   конфигурации проверено модульными тестами и `make check`).
 - Проверки: `go test -count=1 ./...` PASS, `make readme`, `make
   features-pdf`, `make index`, `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0010 — `step limit` терял историю/сессию
+
+- Dogfood Автора (TD-001 в `we`): `we tui --full-access` за 20 шагов
+  выполнил ~34 read-only инструмента и упал `error: core: step limit (20)
+  exceeded`; `Result{}` терял `Messages`/`Usage`, TUI не сохранял
+  сессию (`sess:memory`), следующий промпт начинал с нуля.
+- Исправлено: `core.Run` возвращает частичные `Messages`/`Usage` на
+  ошибках после старта цикла; `tui` применяет частичную историю/usage и
+  сохраняет сессию в raw/line режимах; `we run`/RPC сохраняют частичную
+  сессию; default `max-steps` 20→100 (`config.Default`/`core`).
+- Регрессы: unit-тесты ядра/TUI/CLI/config (5 падали до фикса, проходят
+  после), tmux `UI-026` (шаг-лимит mock, сохранение JSONL, продолжение
+  с `tool_result`); `doc/ai/bugs/0010.step-limit-loses-session.md`;
+  SPEC-F/SPEC-T, TRACE-MAP/TRACE, SKILL `UI-001..026`, протокол
+  `tui-pi-parity.md` (25/25).
+- Остаток: в пользовательском `~/.we/config.yaml` сохранён явный
+  `max-steps: 20`; для dogfood — `we config set max-steps 100`.
+- Проверки: `go test -count=1 ./...`, `make check` (tmux 25/25, PTY,
+  trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan) PASS.

@@ -118,9 +118,64 @@ func TestRun_MaxSteps(t *testing.T) {
 	fc := &fakeClient{responses: []*llm.Response{
 		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "read", Input: json.RawMessage(`{"path":"missing"}`)}}},
 	}}
-	_, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", MaxSteps: 1, Client: fc}, "loop")
+	res, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", MaxSteps: 1, Client: fc}, "loop")
 	if err == nil || !strings.Contains(err.Error(), "step limit") {
 		t.Errorf("err = %v, want step limit", err)
+	}
+	if len(res.Messages) != 3 {
+		t.Errorf("partial messages = %d, want 3 (user, assistant tool_use, tool_result)", len(res.Messages))
+	}
+}
+
+func TestRun_MaxStepsPreservesUsage(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{{
+		Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}},
+		Usage:   map[string]any{"input_tokens": 11, "output_tokens": 4, "total_tokens": 15},
+	}}}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: fc,
+	}, "loop")
+	if err == nil || !strings.Contains(err.Error(), "step limit") {
+		t.Fatalf("err = %v, want step limit", err)
+	}
+	if res.Usage.TotalTokens != 15 || res.Usage.InputTokens != 11 || res.Usage.OutputTokens != 4 {
+		t.Errorf("usage = %+v, want 11/4/15", res.Usage)
+	}
+	if len(res.Messages) != 3 {
+		t.Errorf("partial messages = %d, want 3", len(res.Messages))
+	}
+}
+
+type failingClient struct {
+	calls int
+}
+
+func (f *failingClient) Messages(_ context.Context, _ llm.Request) (*llm.Response, error) {
+	f.calls++
+	if f.calls == 1 {
+		return &llm.Response{
+			Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}},
+			Usage:   map[string]any{"input_tokens": 5, "output_tokens": 2, "total_tokens": 7},
+		}, nil
+	}
+	return nil, context.Canceled
+}
+
+func TestRun_ProviderErrorPreservesPartialMessages(t *testing.T) {
+	dir := t.TempDir()
+	fc := &failingClient{}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 5, Client: fc,
+	}, "loop")
+	if err == nil {
+		t.Fatal("Run error = nil, want provider error")
+	}
+	if len(res.Messages) != 3 {
+		t.Errorf("partial messages = %d, want 3", len(res.Messages))
+	}
+	if res.Usage.TotalTokens != 7 {
+		t.Errorf("usage total = %d, want 7", res.Usage.TotalTokens)
 	}
 }
 

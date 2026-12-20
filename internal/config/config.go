@@ -245,7 +245,7 @@ func Default() Config {
 		},
 		SubagentMaxDepth: 1,
 		MaxTokens:        2048,
-		MaxSteps:         20,
+		MaxSteps:         100,
 		LogLevel:         "info",
 		StrictConfig:     false,
 	}

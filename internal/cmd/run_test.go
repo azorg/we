@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -79,6 +81,40 @@ func Test_Main_RunUsageErrors(t *testing.T) {
 	code = Main([]string{"we", "run", "hi"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 2 || !strings.Contains(errOut.String(), "no model configured") {
 		t.Errorf("run hi: code=%d err=%q", code, errOut.String())
+	}
+}
+
+func Test_Main_RunErrorSavesPartialSession(t *testing.T) {
+	agentDir := t.TempDir()
+	sessionDir := filepath.Join(agentDir, "sessions")
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	var requests int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"id":"m1","type":"message","role":"assistant","model":"m1","content":[{"type":"tool_use","id":"tool_1","name":"ls","input":{"path":"."}}],"stop_reason":"tool_use"}`))
+	}))
+	defer srv.Close()
+	var out, errOut bytes.Buffer
+	code := Main([]string{
+		"we", "run", "--provider", "anthropic-messages", "--model", "m1",
+		"--api-key", "k", "--base-url", srv.URL,
+		"--full-access", "--max-steps", "1", "--session-dir", sessionDir,
+		"--session-id", "partial-step-limit", "start work",
+	}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 1 || !strings.Contains(errOut.String(), "step limit") {
+		t.Fatalf("run: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if requests != 1 {
+		t.Errorf("provider requests = %d, want 1", requests)
+	}
+	data, err := os.ReadFile(filepath.Join(sessionDir, "partial-step-limit.jsonl"))
+	if err != nil {
+		t.Fatalf("partial session not saved: %v", err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "start work") || !strings.Contains(text, `"type":"tool_use"`) {
+		t.Errorf("serialized session missing partial conversation:\n%s", text)
 	}
 }
 

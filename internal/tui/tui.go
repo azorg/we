@@ -1185,6 +1185,7 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 	approver := &tuiApprover{session: s}
 	res, err := s.opts.Executor(ctx, expanded, attachments, s.history, s.mode, s.effectiveModelRef(), approver, nil)
 	if err != nil {
+		s.applyExecPartialResult(ctx, res)
 		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
@@ -1535,6 +1536,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	s.pendingApproval = nil
 	s.flushToolEntries()
 	if out.err != nil {
+		s.applyExecPartialResult(ctx, out.res)
 		s.ensureIntermediateGroup()
 		if strings.Contains(out.err.Error(), "context canceled") {
 			s.say("aborted")
@@ -1667,20 +1669,35 @@ func (s *session) flushToolEntries() {
 	s.toolEntries = nil
 }
 
+func (s *session) accountUsage(u core.Usage) {
+	s.usage.InputTokens += u.InputTokens
+	s.usage.OutputTokens += u.OutputTokens
+	s.usage.TotalTokens += u.TotalTokens
+	s.usage.RequestBytes += u.RequestBytes
+	s.usage.ResponseBytes += u.ResponseBytes
+	s.usage.DurationMs += u.DurationMs
+	s.usage.EnergyKWh += u.EnergyKWh
+	s.usage.Cost += u.Cost
+	if u.CostKnown {
+		s.usage.CostKnown = true
+		s.usage.Currency = u.Currency
+	}
+}
+
+func (s *session) applyExecPartialResult(ctx context.Context, res core.Result) {
+	if len(res.Messages) > 0 {
+		s.history = res.Messages
+	}
+	s.accountUsage(res.Usage)
+	if len(res.Messages) > 0 {
+		s.scroll = 0
+		s.saveCurrentSession(ctx)
+	}
+}
+
 func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.history = res.Messages
-	s.usage.InputTokens += res.Usage.InputTokens
-	s.usage.OutputTokens += res.Usage.OutputTokens
-	s.usage.TotalTokens += res.Usage.TotalTokens
-	s.usage.RequestBytes += res.Usage.RequestBytes
-	s.usage.ResponseBytes += res.Usage.ResponseBytes
-	s.usage.DurationMs += res.Usage.DurationMs
-	s.usage.EnergyKWh += res.Usage.EnergyKWh
-	s.usage.Cost += res.Usage.Cost
-	if res.Usage.CostKnown {
-		s.usage.CostKnown = true
-		s.usage.Currency = res.Usage.Currency
-	}
+	s.accountUsage(res.Usage)
 	if res.Text != "" {
 		s.lastResp = res.Text
 		s.beginAssistantGroup()

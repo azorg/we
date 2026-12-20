@@ -211,6 +211,20 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			MaxParallelSubagents: s.maxParallelSubagents,
 		}, prompt)
 		if err != nil {
+			if len(res.Messages) > 0 {
+				s.mu.Lock()
+				s.history = res.Messages
+				s.mu.Unlock()
+				if !s.noSession && s.sess != nil {
+					sess := *s.sess
+					sess.Header.Cwd = s.workDir
+					sess.Header.Model = s.modelRef
+					sess.Messages = res.Messages
+					if saveErr := s.store.Save(context.Background(), &sess); saveErr != nil {
+						s.out.emitFor("error", map[string]any{"source": "session", "message": saveErr.Error()}, reqID)
+					}
+				}
+			}
 			code := "prompt_failed"
 			if errors.Is(err, context.Canceled) {
 				code = "aborted"

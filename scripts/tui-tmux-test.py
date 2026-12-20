@@ -538,6 +538,59 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             mock.close()
 
+    # UI-026 step limit error preserves session/history and continuation
+    def ui026():
+        mock = MockStepLimitLLM()
+        try:
+            step_agent = os.path.join(work, "agent_steplimit")
+            os.makedirs(step_agent, exist_ok=True)
+            sessions_dir = os.path.join(work, "sessions_steplimit")
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(step_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 2\n")
+            with open(os.path.join(step_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("westeplimit"):
+                tmux.kill_session("westeplimit")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(step_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("westeplimit", cmd, ws, 80, 24)
+            tmux.wait_text("westeplimit", "dir:", 8)
+            tmux.send("westeplimit", text="start task")
+            tmux.send("westeplimit", key="Enter")
+            tmux.wait_text("westeplimit", "error: core: step limit (2) exceeded", 10)
+            lines = tmux.capture("westeplimit")
+            text = "\n".join(lines)
+            check("sess:memory" not in text, "session not persisted after step limit error")
+            files = [name for name in os.listdir(sessions_dir) if name.endswith(".jsonl")]
+            check(len(files) == 1, f"expected 1 saved partial session, got {files}")
+            with open(os.path.join(sessions_dir, files[0])) as f:
+                saved = f.read()
+            check("start task" in saved and '"tool_result"' in saved, "saved session missing partial tool history")
+            check(len(mock.request_bodies()) == 2, f"tool-loop requests={len(mock.request_bodies())}, want 2")
+            save_artifact("UI-026", "westeplimit")
+            tmux.send("westeplimit", text="continue")
+            tmux.send("westeplimit", key="Enter")
+            tmux.wait_text("westeplimit", "continued-after-limit", 10)
+            reqs = mock.request_bodies()
+            check(len(reqs) >= 3, f"continuation request missing: {len(reqs)}")
+            check("tool_result" in reqs[2] and "start task" in reqs[2], "continuation did not include partial tool history")
+            lines = tmux.capture("westeplimit")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-026 row wider than 80")
+            tmux.kill_session("westeplimit")
+            return "error preserves session/history and next message continues from partial context"
+        finally:
+            mock.close()
+
     # UI-009 pi parity
     def ui009():
         if not pi_path:
@@ -931,6 +984,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-022", ui022)
     record("UI-024", ui024)
     record("UI-025", ui025)
+    record("UI-026", ui026)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -977,6 +1031,58 @@ class MockLLM:
     @property
     def port(self):
         return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockStepLimitLLM:
+    """Anthropic JSON mock: two tool_use turns, then a final text answer."""
+
+    def __init__(self):
+        self.requests = []
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                with outer.lock:
+                    outer.requests.append(body)
+                    count = len(outer.requests)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                if count <= 2:
+                    payload = (
+                        '{"id":"msg_%d","type":"message","role":"assistant","model":"m1",'
+                        '"content":[{"type":"tool_use","id":"tool_%d","name":"ls","input":{"path":"."}}],'
+                        '"stop_reason":"tool_use"}' % (count, count)
+                    )
+                else:
+                    payload = (
+                        '{"id":"msg_%d","type":"message","role":"assistant","model":"m1",'
+                        '"content":[{"type":"text","text":"continued-after-limit"}],'
+                        '"stop_reason":"end_turn"}' % count
+                    )
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def request_bodies(self):
+        with self.lock:
+            return list(self.requests)
 
     def close(self):
         self.server.shutdown()

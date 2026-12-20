@@ -24,7 +24,7 @@ import (
 
 const (
 	defaultMaxTokens = 2048
-	defaultMaxSteps  = 20
+	defaultMaxSteps  = 100
 	maxContextBytes  = 32 * 1024
 	maxToolOutput    = 16 * 1024
 )
@@ -119,9 +119,9 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	for step := 0; step < opts.MaxSteps; step++ {
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			if opts.SessionMaxDuration > 0 {
-				return Result{Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
+				return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
 			}
-			return Result{Usage: usage}, ctx.Err()
+			return Result{Messages: messages, Usage: usage}, ctx.Err()
 		}
 		// Recompute tool definitions each step so tools registered dynamically
 		// (for example deferred MCP tools enabled by tool_search) are visible.
@@ -165,9 +165,9 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		callDur := time.Since(callStart)
 		if err != nil {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) && opts.SessionMaxDuration > 0 {
-				return Result{Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
+				return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
 			}
-			return Result{Usage: usage}, err
+			return Result{Messages: messages, Usage: usage}, err
 		}
 		if textDec != nil {
 			if rest := textDec.Flush(); rest != "" {
@@ -191,10 +191,10 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			totalTokens = usage.InputTokens + usage.OutputTokens
 		}
 		if opts.SessionMaxTokens > 0 && totalTokens > opts.SessionMaxTokens {
-			return Result{Usage: usage}, fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, opts.SessionMaxTokens)
+			return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, opts.SessionMaxTokens)
 		}
 		if opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > opts.SessionMaxCost {
-			return Result{Usage: usage}, fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, opts.SessionMaxCost, usage.Currency)
+			return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, opts.SessionMaxCost, usage.Currency)
 		}
 		// Keep the model-visible (masked) content in history; decode only the
 		// values needed for tool execution and final user output.
@@ -210,7 +210,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		if len(toolUses) == 0 {
 			text := re.Unmask(resp.Text())
 			if strings.TrimSpace(text) == "" {
-				return Result{}, fmt.Errorf("core: model returned no text content")
+				return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: model returned no text content")
 			}
 			return Result{Text: text, Messages: messages, Usage: usage}, nil
 		}
@@ -263,7 +263,7 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 		messages = append(messages, llm.Message{Role: "user", Content: results})
 	}
-	return Result{}, fmt.Errorf("core: step limit (%d) exceeded", opts.MaxSteps)
+	return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: step limit (%d) exceeded", opts.MaxSteps)
 }
 
 // validateAttachments checks image attachments and model input capabilities.

@@ -1880,3 +1880,28 @@
   реализации). Проверки: `make trace`, `make glossary-check`,
   `make docs-i18n-check`, `make commands-check`, `make trace-check` —
   PASS.
+
+## Сессия 2026-12-20: дефект 0010 — `step limit` терял историю и сессию (AI-ассистент)
+
+- Dogfood: попытка устранить TD-001 через `we` завершилась
+  `error: core: step limit (20) exceeded`; разбор в tmux
+  (`/tmp/we-repro.sock`, worktree `/tmp/we-td001-repro`): 20 шагов,
+  ~34 read-only вызова, пустой `Result{}`, `sess:memory`, пустой
+  `WE_SESSION_DIR`.
+- Первопричина: `core.Run` на ошибках/лимите возвращал пустой
+  `Result`/только `Usage`, `tui` (`finishExec`/`runPrompt`) и CLI/RPC
+  не применяли частичный результат и не сохраняли сессию; default
+  `max-steps=20` мал для реальной задачи.
+- Исправление: частичные `Messages`/`Usage` на ошибках после старта
+  цикла, сохранение истории/usage/сессии в TUI (raw/line), `we run`,
+  RPC; default `max-steps` 100 (`internal/config`, `internal/core`).
+- Регрессы: `TestRun_MaxSteps*`, `TestRun_ProviderErrorPreservesPartialMessages`,
+  `TestFinishExecErrorKeepsPartialHistoryAndSession`,
+  `TestLineModeErrorKeepsPartialHistory`, `Test_Main_RunErrorSavesPartialSession`
+  (падали до фикса), tmux `UI-026`; `doc/ai/bugs/0010.step-limit-loses-session.md`.
+- Документы: SPEC-F `REQ-SEC-038`, SPEC-T `REQ-TUI-013`, TRACE-MAP/TRACE,
+  `TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL `UI-001..026`, `STATE.md`.
+- Проверки: `go test -count=1 ./...` PASS; `make check` PASS (tmux 25/25,
+  PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
+- Остаток: локальный `~/.we/config.yaml` Автора хранит явный
+  `max-steps: 20`; для dogfood — `we config set max-steps 100`.

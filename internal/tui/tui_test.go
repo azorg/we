@@ -975,6 +975,93 @@ func TestPiHotkeysAndKeybindingRemapping(t *testing.T) {
 	}
 }
 
+func TestFinishExecErrorKeepsPartialHistoryAndSession(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
+	var out bytes.Buffer
+	partial := []llm.Message{
+		{Role: "user", Content: "start"},
+		{Role: "assistant", Content: "working"},
+		{Role: "user", Content: "tool result"},
+	}
+	s := &session{
+		opts:     Options{WorkDir: ws},
+		out:      &out,
+		store:    store,
+		sess:     &sessionpkg.Session{Header: sessionpkg.Header{Cwd: ws, Model: "m"}},
+		modelRef: "m",
+		cfg:      config.Default(),
+	}
+	s.finishExec(context.Background(), execOutcome{
+		err: fmt.Errorf("core: step limit (1) exceeded"),
+		res: core.Result{Messages: partial, Usage: core.Usage{TotalTokens: 7}},
+	})
+	if len(s.history) != len(partial) {
+		t.Errorf("history = %d messages, want %d after error", len(s.history), len(partial))
+	}
+	if s.usage.TotalTokens != 7 {
+		t.Errorf("usage total = %d, want 7", s.usage.TotalTokens)
+	}
+	if !strings.Contains(strings.Join(s.transcript, "\n"), "error: core: step limit") {
+		t.Errorf("transcript missing error: %v", s.transcript)
+	}
+	list, err := store.List(context.Background())
+	if err != nil || len(list) != 1 || list[0].Messages != len(partial) {
+		t.Errorf("saved sessions = %+v err=%v, want 1 with %d messages", list, err, len(partial))
+	}
+}
+
+func TestLineModeErrorKeepsPartialHistory(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, _ := perm.NewService(agentDir, ws)
+	partial := []llm.Message{
+		{Role: "user", Content: "start"},
+		{Role: "assistant", Content: "working"},
+		{Role: "user", Content: "tool result"},
+	}
+	var calls int
+	var gotHistory []llm.Message
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+		calls++
+		if calls == 1 {
+			return core.Result{Messages: partial, Usage: core.Usage{TotalTokens: 8}}, fmt.Errorf("core: step limit (1) exceeded")
+		}
+		gotHistory = append([]llm.Message(nil), history...)
+		msgs := append(append([]llm.Message(nil), history...), llm.Message{Role: "assistant", Content: "continued"})
+		return core.Result{Text: "continued", Messages: msgs}, nil
+	}
+	input := "start\ncontinue\n/quit\n"
+	var out bytes.Buffer
+	err := New().Run(context.Background(), Options{
+		Streams:         Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:         ws,
+		Config:          config.Default(),
+		Permissions:     svc,
+		Redaction:       redact.NewDefault(),
+		ModelRef:        "m",
+		Mode:            core.PermissionChat,
+		Executor:        executor,
+		SkipSetupWizard: true,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if calls != 2 {
+		t.Fatalf("executor calls = %d, want 2", calls)
+	}
+	if len(gotHistory) != len(partial) {
+		t.Errorf("second prompt history = %d messages, want %d", len(gotHistory), len(partial))
+	}
+	text := out.String()
+	if !strings.Contains(text, "error: core: step limit") || !strings.Contains(text, "continued") {
+		t.Errorf("output missing error/continued:\n%s", text)
+	}
+}
+
 func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()

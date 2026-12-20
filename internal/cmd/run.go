@@ -463,6 +463,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	extDispatch(sigCtx, "agent_end", map[string]any{"model": resolved.Ref, "error": err != nil})
 	if err != nil {
 		logger.Debug("run error", "model", resolved.Ref)
+		if !sessSel.noSession && sess != nil && len(res.Messages) > 0 {
+			sess.Header.Cwd = workDir
+			sess.Header.Model = resolved.Ref
+			sess.Messages = res.Messages
+			if saveErr := store.Save(ctx, sess); saveErr != nil {
+				fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", saveErr)
+			}
+		}
 		if jsonOut != nil {
 			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error()})
 		}
