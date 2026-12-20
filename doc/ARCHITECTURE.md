@@ -59,6 +59,10 @@ internal/tui/theme/      темы/цвета
 internal/diag/           doctor/--version/self-check/JSON-диагностика
 pkg/markdown/            markdown-рендеринг (ANSI-стили, code/diff, VisibleWidth/Truncate)
 pkg/diff/                раскраска unified diff
+pkg/menu/                UI-независимое ядро меню: дерево/пути/навигация/
+                         выбор/TAB-цикл/формы/структурированный View;
+                         используется деревом config и меню действий (/model);
+                         stdlib-only, без internal/*, IO/ANSI/YAML
 pkg/                     прочие публичные контракты (при необходимости)
 ```
 
@@ -99,7 +103,7 @@ internal/llm -> (net/http только через адаптеры)
 internal/tools -> (fs/exec только через permission interface)
 internal/ext -> ext/* runtime, core events (без импорта tui/cliui)
 internal/agent -> llm, tools, core (через интерфейсы)
-internal/config -> yconf/confdoc, log
+internal/config -> yconf/confdoc, log, pkg/menu (каталог схемы и Source)
 internal/diag -> config, ext, llm, secrets (read-only)
 ```
 
@@ -131,8 +135,11 @@ internal/diag -> config, ext, llm, secrets (read-only)
    `ext`-инструмент → результат (лимит вывода) → `core`.
 5. **Расширение:** манифест → валидация/права → рантайм (prompt/MCP/
    skill/Lua/JSON-RPC) → capability-вызовы → события/регистрации.
-6. **Файл конфигурации/мастер:** `tui` мастер → `config` (yconf; комментарии/
-   атомарно) → `secrets` (0600) → проверка провайдера → сохранение.
+6. **Файл конфигурации/мастер:** `tui`/CLI адаптер → `pkg/menu.Session`
+   (дерево/`TAB`/`View`) → `internal/config` (`Source`/каталог схемы,
+   yconf; комментарии/атомарно) → `secrets` (0600) → проверка провайдера
+   → сохранение. `/model` использует тот же `pkg/menu` в режиме выбора
+   (активная модель сессии), не меняя `models:default-model`.
 
 ## 4. Пакеты и ответственность
 
@@ -146,7 +153,8 @@ internal/diag -> config, ext, llm, secrets (read-only)
 | `internal/tools` | встроенные инструменты | обход permissions |
 | `internal/ext` | манифест/права/рантаймы | импорт tui/cliui |
 | `internal/agent` | субагенты/оркестрация | дублирование core-цикла |
-| `internal/config` | YAML/JSON/precedence | хранение секретов |
+| `internal/config` | YAML/JSON/precedence, каталог схемы и `Source` для `pkg/menu` | хранение секретов, рендер |
+| `pkg/menu` | UI-независимые дерево/меню/сессия/`TAB`/`View`/формы | предметная область/IO/ANSI/YAML/секреты |
 | `internal/secrets` | credentials/0600 | вывод в логи |
 | `internal/compaction`/`internal/session` | история/сжатие/дерево | UI |
 

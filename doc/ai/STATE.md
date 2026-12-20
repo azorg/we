@@ -1489,3 +1489,20 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   дополнено, `SPEC-T` §5.3b и `SKILL.md` обновлены; коммит `4d9d544`
   (совмещён в дереве с lockdir-задачей `a3700be`). Реализация не начата;
   ожидает утверждения Автора (`D-99` проект). Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-20: ADR-0022 — `pkg/menu` и `/model` на общем ядре (ПРЕДЛОЖЕНО)
+
+- Предложение Автора: обобщённый движок меню — отдельная публичная
+  библиотека `pkg/menu` (переименована из `pkg/configmenu`, т.к. покрывает
+  и меню действий). Только stdlib; без `internal/*`, IO/ANSI/YAML/
+  секретов; дерево/узлы/`Session`/`TAB`-цикл/`View`/`Source`/формы/
+  selection-режим. Схема/валидация/запись — `internal/config`, ввод/
+  рендер — `internal/cliui`/`internal/tui`.
+- `/model` использует `pkg/menu` в режиме выбора (не ручной picker),
+  остаётся действием вне дерева `config`, меняет активную модель сессии/
+  runtime `last-model`, не `models:default-model`; Ctrl+S-save-default
+  удаляется. В перспективе тот же движок для `/thinking`/`/scoped-models`/
+  `/resume`/`/tree`.
+- Обновлены ADR-0022 (round 4), план 0067 (этап 4.2, тесты/fuzz/риски/
+  вопросы), `doc/ARCHITECTURE.md`; реализация не начата; ожидает
+  утверждения Автора. Push не выполнялся (`D-07`).
