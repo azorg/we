@@ -16,8 +16,8 @@ func Test_DefaultAndLoadMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load empty: %v", err)
 	}
-	if cfg.Provider != "" || cfg.Model != "" || cfg.BaseURL != "" || cfg.DefaultModel != "" || cfg.MaxTokens != 2048 || cfg.MaxSteps != 100 {
-		t.Errorf("defaults must have empty model config, MaxTokens=2048, MaxSteps=100: %+v", cfg)
+	if cfg.Provider != "" || cfg.Model != "" || cfg.BaseURL != "" || cfg.DefaultModel != "" || cfg.MaxTokens != 8192 || cfg.MaxSteps != 100 {
+		t.Errorf("defaults must have empty model config, MaxTokens=8192, MaxSteps=100: %+v", cfg)
 	}
 	if cfg.Redaction.Disable {
 		t.Errorf("redaction must be enabled by default (disable=false): %+v", cfg.Redaction)

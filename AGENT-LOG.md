@@ -1958,3 +1958,33 @@
   `Models/settings`.
 - Проверки: `go test ./internal/tui ./internal/cmd` PASS;
   `make build`; tmux 25/25 PASS (UI-002 с `/config`, UI-009 SKIP без pi).
+
+## Сессия 2026-12-20: дефект 0011 — обрыв `max-tokens` останавливал задачу (AI-ассистент)
+
+- Dogfood Автора: «Закрой техдолг TD-001» в `we` остановился после 38
+  ходов с `error: core: model returned no text content`; последний
+  assistant-ответ сессии `20261220-115351-8a75e07901a2.jsonl` содержал
+  только `thinking` (7368 символов), без `text`/`tool_use`; в запросе
+  `max_tokens: 2048`, `thinking: null`. Провайдер оборвал вывод по
+  `stop_reason: max_tokens`, а ядро игнорировало `StopReason`.
+- Воспроизведено в tmux 100x30 (mock Anthropic SSE: thinking-only +
+  `max_tokens`) и 80x24 (`UI-027`); артефакты
+  `build/bugs/0011/tmux-repro.*`, `build/tui-tmux/UI-027.*`.
+- Исправление: `core.Run` проверяет `resp.StopReason == "max_tokens"` до
+  исполнения инструментов/возврата текста, отдаёт явную ошибку
+  `core: model response truncated by max-tokens limit (<N>); increase
+  max-tokens`, удаляет оборванный thinking-only/tool-turn из частичной
+  истории (частичный текст/usage сохраняются); default `max-tokens`
+  2048→8192 (`internal/config`, `internal/core`).
+- Регрессы: `TestRun_MaxTokensTruncatedThinkingOnlyReportsLimit`,
+  `TestRun_MaxTokensTruncatedToolCallNotExecuted`,
+  `Test_DefaultAndLoadMissing`, `TestRunThinkingFlagPayload` (падали до
+  фикса в отдельном worktree), tmux `UI-027`; дефект
+  `doc/ai/bugs/0011.max-tokens-truncation-stops-task.md`.
+- Документы: SPEC-F `REQ-SEC-038`, SPEC-T `REQ-TUI-013`,
+  TRACE-MAP/TRACE, `TUI-CHECKS.tsv`, `tui-pi-parity.md`, SKILL
+  `UI-001..027`, `STATE.md`.
+- Проверки: `go test ./...` PASS; `make check` PASS (tmux 26/26, PTY,
+  trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).
+- Остаток: локальный `~/.we/config.yaml` Автора содержит явный
+  `max-tokens: 2048`; для dogfood — `we config set max-tokens 8192`.

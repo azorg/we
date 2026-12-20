@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/ai/qa/tui-pi-parity.md` |
 | Дата | 2026-12-19 |
-| Ревизия | текущая `develop` (D-42/44/45/52/55/58, REQ-TUI-001..026, research 0005, tmux 25/25 PASS) |
+| Ревизия | текущая `develop` (D-42/44/45/52/55/58, REQ-TUI-001..026, research 0005, tmux 26/26 PASS) |
 | Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
 | pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
 | we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
@@ -42,6 +42,7 @@
 | UI-024 | `@` на границе токена и в кавычках: автодополнение, Tab, ошибка отсутствующего файла | PASS |
 | UI-025 | Режимы ввода/подсказки: setup без auto-start, trust после LLM, inline wizard, модель в футере | PASS |
 | UI-026 | Ошибка `step limit` сохраняет частичную историю/usage в сессии; следующее сообщение продолжает с `tool_result` | PASS |
+| UI-027 | Обрыв `max-tokens` (thinking-only) даёт явную ошибку, не сохраняет/не исполняет оборванный turn; следующее сообщение продолжает | PASS |
 
 ## Зафиксированные различия (осознанные / остатки)
 
@@ -105,3 +106,8 @@
   больше не теряет частичную историю/usage; TUI/CLI/RPC сохраняют сессию,
   следующее сообщение продолжает контекст; `max-steps` default 20→100;
   unit-тесты и tmux `UI-026` (25/25 PASS).
+- 2026-12-20: дефект 0011 — обрыв ответа по `max-tokens` (thinking-only
+  или неполный `tool_use`) теперь явная ошибка `truncated by max-tokens
+  limit`; оборванный turn не исполняется/не сохраняется, частичный
+  текст/usage и сессия сохраняются; default `max-tokens` 2048→8192;
+  unit-тесты и tmux `UI-027` (26/26 PASS).

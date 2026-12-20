@@ -591,6 +591,60 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             mock.close()
 
+    # UI-027 max-tokens truncation while thinking-only reports limit and keeps clean session
+    def ui027():
+        mock = MockTruncatedThinkingLLM()
+        try:
+            trunc_agent = os.path.join(work, "agent_trunc")
+            os.makedirs(trunc_agent, exist_ok=True)
+            sessions_dir = os.path.join(work, "sessions_trunc")
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(trunc_agent, "config.yaml"), "w") as f:
+                f.write("theme: dark\nmax-tokens: 2048\n")
+            with open(os.path.join(trunc_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("wetrunc"):
+                tmux.kill_session("wetrunc")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(trunc_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("wetrunc", cmd, ws, 80, 24)
+            tmux.wait_text("wetrunc", "dir:", 8)
+            tmux.send("wetrunc", text="close TD-001")
+            tmux.send("wetrunc", key="Enter")
+            tmux.wait_text("wetrunc", "error: core: model response truncated by max-tokens limit (2048)", 10)
+            lines = tmux.capture("wetrunc")
+            text = "\n".join(lines)
+            check("no text content" not in text, "misleading empty-response error shown for max-tokens truncation")
+            check("sess:memory" not in text, "session not persisted after max-tokens error")
+            files = [name for name in os.listdir(sessions_dir) if name.endswith(".jsonl")]
+            check(len(files) == 1, f"expected 1 saved partial session, got {files}")
+            with open(os.path.join(sessions_dir, files[0])) as f:
+                saved = f.read()
+            check("close TD-001" in saved, "saved session missing user prompt")
+            check("partial reasoning truncated" not in saved, "truncated thinking-only turn was saved in history")
+            save_artifact("UI-027", "wetrunc")
+            tmux.send("wetrunc", text="continue")
+            tmux.send("wetrunc", key="Enter")
+            tmux.wait_text("wetrunc", "continued-after-truncation", 10)
+            reqs = mock.request_bodies()
+            check(len(reqs) >= 2, f"continuation request missing: {len(reqs)}")
+            check("partial reasoning truncated" not in reqs[1], "continuation replayed truncated thinking turn")
+            lines = tmux.capture("wetrunc")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-027 row wider than 80")
+            tmux.kill_session("wetrunc")
+            return "max-tokens truncation is explicit, drops incomplete turn and next message continues"
+        finally:
+            mock.close()
+
     # UI-009 pi parity
     def ui009():
         if not pi_path:
@@ -985,6 +1039,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-024", ui024)
     record("UI-025", ui025)
     record("UI-026", ui026)
+    record("UI-027", ui027)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
@@ -1069,6 +1124,58 @@ class MockStepLimitLLM:
                         '{"id":"msg_%d","type":"message","role":"assistant","model":"m1",'
                         '"content":[{"type":"text","text":"continued-after-limit"}],'
                         '"stop_reason":"end_turn"}' % count
+                    )
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def request_bodies(self):
+        with self.lock:
+            return list(self.requests)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockTruncatedThinkingLLM:
+    """Anthropic JSON mock: first turn truncated max_tokens thinking-only, then text."""
+
+    def __init__(self):
+        self.requests = []
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                with outer.lock:
+                    outer.requests.append(body)
+                    count = len(outer.requests)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                if count == 1:
+                    payload = (
+                        '{"id":"msg_t1","type":"message","role":"assistant","model":"m1",'
+                        '"content":[{"type":"thinking","thinking":"partial reasoning truncated"}],'
+                        '"stop_reason":"max_tokens"}'
+                    )
+                else:
+                    payload = (
+                        '{"id":"msg_t2","type":"message","role":"assistant","model":"m1",'
+                        '"content":[{"type":"text","text":"continued-after-truncation"}],'
+                        '"stop_reason":"end_turn"}'
                     )
                 self.wfile.write(payload.encode())
 

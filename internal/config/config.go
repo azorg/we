@@ -244,7 +244,7 @@ func Default() Config {
 			ParallelSubagents:         4,
 		},
 		SubagentMaxDepth: 1,
-		MaxTokens:        2048,
+		MaxTokens:        8192,
 		MaxSteps:         100,
 		LogLevel:         "info",
 		StrictConfig:     false,

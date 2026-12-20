@@ -147,6 +147,73 @@ func TestRun_MaxStepsPreservesUsage(t *testing.T) {
 	}
 }
 
+func TestRun_MaxTokensTruncatedThinkingOnlyReportsLimit(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{{
+		Content:    []llm.ContentBlock{{Type: "thinking", Thinking: "partial reasoning"}},
+		StopReason: "max_tokens",
+		Usage:      map[string]any{"input_tokens": 100, "output_tokens": 2048, "total_tokens": 2148},
+	}}}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", MaxTokens: 2048, Mode: PermissionChat, Client: fc,
+	}, "close TD-001")
+	if err == nil || !strings.Contains(err.Error(), "max-tokens limit (2048)") || !strings.Contains(err.Error(), "increase max-tokens") {
+		t.Fatalf("err = %v, want actionable max-tokens truncation error", err)
+	}
+	if len(res.Messages) != 1 {
+		t.Errorf("partial messages = %d, want 1 (only user prompt; truncated thinking turn dropped)", len(res.Messages))
+	}
+	if res.Usage.TotalTokens != 2148 {
+		t.Errorf("usage total = %d, want 2148", res.Usage.TotalTokens)
+	}
+}
+
+func TestRun_MaxTokensPartialTextReportsLimit(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{{
+		Content:    []llm.ContentBlock{{Type: "text", Text: "partial answer"}},
+		StopReason: "max_tokens",
+		Usage:      map[string]any{"input_tokens": 50, "output_tokens": 2048, "total_tokens": 2098},
+	}}}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", MaxTokens: 2048, Mode: PermissionChat, Client: fc,
+	}, "answer")
+	if err == nil || !strings.Contains(err.Error(), "max-tokens limit (2048)") {
+		t.Fatalf("err = %v, want max-tokens truncation error", err)
+	}
+	if len(res.Messages) != 2 || res.Messages[1].Role != "assistant" {
+		t.Errorf("partial messages = %+v, want user + partial assistant text", res.Messages)
+	}
+	if res.Usage.TotalTokens != 2098 {
+		t.Errorf("usage total = %d, want 2098", res.Usage.TotalTokens)
+	}
+}
+
+func TestRun_MaxTokensTruncatedToolCallNotExecuted(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{{
+		Content: []llm.ContentBlock{{
+			Type:  "tool_use",
+			ID:    "call_partial",
+			Name:  "write",
+			Input: json.RawMessage(`{"path":"out.txt","content":"partial"}`),
+		}},
+		StopReason: "max_tokens",
+	}}}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", MaxTokens: 2048, Mode: PermissionFullAccess, Client: fc,
+	}, "write file")
+	if err == nil || !strings.Contains(err.Error(), "max-tokens limit (2048)") {
+		t.Fatalf("err = %v, want max-tokens truncation error", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, "out.txt")); !os.IsNotExist(statErr) {
+		t.Errorf("truncated tool call was executed: stat err=%v", statErr)
+	}
+	if len(res.Messages) != 1 {
+		t.Errorf("partial messages = %d, want 1 (only user prompt; truncated tool turn dropped)", len(res.Messages))
+	}
+}
+
 type failingClient struct {
 	calls int
 }

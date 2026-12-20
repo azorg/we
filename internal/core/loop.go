@@ -23,7 +23,7 @@ import (
 )
 
 const (
-	defaultMaxTokens = 2048
+	defaultMaxTokens = 8192
 	defaultMaxSteps  = 100
 	maxContextBytes  = 32 * 1024
 	maxToolOutput    = 16 * 1024
@@ -206,6 +206,14 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			if block.Type == "tool_use" {
 				toolUses = append(toolUses, block)
 			}
+		}
+		if resp.StopReason == "max_tokens" {
+			// Truncated thinking-only responses and partial tool calls carry no
+			// replayable turn; drop them so the next prompt starts cleanly.
+			if len(toolUses) > 0 || strings.TrimSpace(resp.Text()) == "" {
+				messages = messages[:len(messages)-1]
+			}
+			return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: model response truncated by max-tokens limit (%d); increase max-tokens", opts.MaxTokens)
 		}
 		if len(toolUses) == 0 {
 			text := re.Unmask(resp.Text())

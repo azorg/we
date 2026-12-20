@@ -27,8 +27,8 @@ func TestRunThinkingFlagPayload(t *testing.T) {
 		t.Fatalf("run --thinking: code=%d out=%q err=%q", code, out, errOut)
 	}
 	th, _ := got["thinking"].(map[string]any)
-	// Default max-tokens 2048 -> high clamped to max(1024, 2048-1024)=1024.
-	if th == nil || th["budget_tokens"] != float64(1024) {
+	// Default max-tokens 8192 -> high clamped to max(1024, 8192-1024)=7168.
+	if th == nil || th["budget_tokens"] != float64(7168) {
 		t.Errorf("thinking payload = %v", got["thinking"])
 	}
 	code, _, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--thinking", "bogus", "hi")
