@@ -243,6 +243,41 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return string(data), nil
 	}
+	summarizer := func(ctx context.Context, ref, prompt string) (string, error) {
+		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
+		if err != nil {
+			return "", err
+		}
+		resolved, err := curCfg.Resolve(ref)
+		if err != nil {
+			return "", err
+		}
+		key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+		if err != nil {
+			return "", err
+		}
+		if key == "" && llm.APIRequiresKey(resolved.API) {
+			return "", fmt.Errorf("missing API key for %s (set %s or run /wizard to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
+		}
+		client, err := llm.NewClient(llm.ProviderSpec{
+			API:     resolved.API,
+			BaseURL: resolved.BaseURL,
+			APIKey:  key,
+			Headers: resolved.Headers,
+		}, resolved.Model)
+		if err != nil {
+			return "", err
+		}
+		resp, err := client.Messages(ctx, llm.Request{
+			Model:     resolved.Model,
+			MaxTokens: 512,
+			Messages:  []llm.Message{{Role: "user", Content: engine.Mask(prompt)}},
+		})
+		if err != nil {
+			return "", err
+		}
+		return engine.Mask(resp.Text()), nil
+	}
 	executor := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
@@ -340,6 +375,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Mode:           mode,
 		Executor:       executor,
 		Previewer:      previewer,
+		Summarizer:     summarizer,
 		SessionStore:   store,
 		InitialSession: initialSess,
 		SessionName:    sessSel.name,

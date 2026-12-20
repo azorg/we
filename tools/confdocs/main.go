@@ -25,7 +25,7 @@ import (
 
 const modulePath = "github.com/azorg/we/internal/config"
 
-var targetStructs = []string{"Config", "RedactionConfig", "ModelsFile", "Provider", "Model"}
+var targetStructs = []string{"Config", "RedactionConfig", "CompactionConfig", "ModelsFile", "Provider", "Model"}
 
 type typeDoc struct {
 	name   string

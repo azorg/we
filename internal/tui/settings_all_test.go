@@ -24,7 +24,8 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 	for _, want := range []string{
 		"14 Quiet startup", "15 TUI mode", "16 Log level", "17 Max tokens",
 		"18 Max steps", "19 Session dir", "20 Redaction entities",
-		"21 Redaction allowlist", "22 Redaction tags",
+		"21 Redaction allowlist", "22 Redaction tags", "23 Compaction",
+		"24 Compaction reserve", "25 Compaction keep", "26 Branch summary",
 	} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("settings menu missing %q:\n%s", want, menu)
@@ -42,6 +43,8 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 		{"20", "EMAIL,URL", "applied: redaction.entities=EMAIL,URL"},
 		{"21", "alice@example.com", "applied: redaction.allowlist=alice@example.com"},
 		{"22", "SECRETWORD:CUSTOM", "applied: redaction.tags=SECRETWORD:CUSTOM"},
+		{"24", "8192", "applied: compaction.reserve-tokens=8192"},
+		{"25", "500", "applied: compaction.keep-recent-tokens=500"},
 	}
 	for _, st := range steps {
 		prompt := s.handleMenu(st.item)
@@ -59,8 +62,15 @@ func TestSettingsMenuAllConfigSections(t *testing.T) {
 	}
 	if loaded.QuietStartup != "header" || loaded.TuiMode != "regular" || loaded.LogLevel != "warn" ||
 		loaded.MaxTokens != 4096 || loaded.MaxSteps != 12 || loaded.SessionDir != "/tmp/we-sess" ||
-		loaded.Redaction.Tags["SECRETWORD"] != "CUSTOM" || len(loaded.Redaction.Entities) != 2 {
+		loaded.Redaction.Tags["SECRETWORD"] != "CUSTOM" || len(loaded.Redaction.Entities) != 2 ||
+		loaded.Compaction.ReserveTokens != 8192 || loaded.Compaction.KeepRecentTokens != 500 {
 		t.Errorf("persisted settings = %+v", loaded)
+	}
+	if out := s.handleMenu("23"); !strings.Contains(out, "compaction: disabled") {
+		t.Errorf("toggle compaction = %q", out)
+	}
+	if out := s.handleMenu("26"); !strings.Contains(out, "branch summary: enabled") {
+		t.Errorf("toggle branch summary = %q", out)
 	}
 	// Redaction options apply live without restart.
 	masked := s.redaction.Mask("SECRETWORD")

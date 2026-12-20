@@ -493,6 +493,97 @@ func TestCompactCommandArchives(t *testing.T) {
 	}
 }
 
+func TestCompactCommandUsesModelSummarizer(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
+	called := false
+	s := &session{
+		opts: Options{WorkDir: ws, Summarizer: func(_ context.Context, modelRef, prompt string) (string, error) {
+			called = true
+			if modelRef != "p/m" || !strings.Contains(prompt, "Conversation:") {
+				t.Errorf("summarizer args ref=%q prompt=%q", modelRef, prompt)
+			}
+			return "MODEL SUMMARY", nil
+		}},
+		store: store, sess: &sessionpkg.Session{Header: sessionpkg.Header{Cwd: ws, Model: "p/m"}},
+		mode: core.PermissionChat, modelRef: "p/m",
+	}
+	cfg := config.Default()
+	cfg.Compaction.KeepRecentTokens = 10
+	s.cfg = cfg
+	for i := 0; i < 10; i++ {
+		s.history = append(s.history, llm.Message{Role: "user", Content: fmt.Sprintf("long message %d with enough words to exceed budget", i)})
+	}
+	out := s.handleCompact([]string{"focus tests"})
+	if !called || !strings.Contains(out, "compacted: removed=") || !strings.Contains(out, "archived=") {
+		t.Fatalf("model compact = %q called=%v", out, called)
+	}
+	first := s.history[0].Content.(string)
+	if !strings.Contains(first, "MODEL SUMMARY") || !strings.Contains(first, "focus tests") {
+		t.Errorf("compacted summary = %q", first)
+	}
+	// Summarizer failure keeps history intact and reports a clear error.
+	s2 := &session{opts: Options{WorkDir: ws, Summarizer: func(context.Context, string, string) (string, error) {
+		return "", fmt.Errorf("boom")
+	}}, mode: core.PermissionChat, modelRef: "p/m"}
+	cfg2 := config.Default()
+	cfg2.Compaction.KeepRecentTokens = 10
+	s2.cfg = cfg2
+	s2.history = append([]llm.Message(nil), s.history...)
+	for i := 0; i < 8; i++ {
+		s2.history = append(s2.history, llm.Message{Role: "user", Content: "more text to force compaction budget exceed"})
+	}
+	before := len(s2.history)
+	if out := s2.handleCompact(nil); !strings.Contains(out, "compact: summarize: boom") || len(s2.history) != before {
+		t.Errorf("failed summarize = %q history=%d/%d", out, len(s2.history), before)
+	}
+}
+
+func TestAutoCompactionThreshold(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p": {API: "ollama", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m": {ContextWindow: 120},
+		}},
+	}
+	cfg.Compaction.ReserveTokens = 20
+	cfg.Compaction.KeepRecentTokens = 20
+	s := &session{
+		opts: Options{WorkDir: ws}, cfg: cfg, modelRef: "p/m",
+		store: sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions")),
+		mode:  core.PermissionChat,
+	}
+	for i := 0; i < 8; i++ {
+		s.history = append(s.history, llm.Message{Role: "user", Content: strings.Repeat("context words ", 8) + fmt.Sprint(i)})
+	}
+	if err := s.maybeAutoCompact(strings.Repeat("new prompt ", 10)); err != nil {
+		t.Fatalf("maybeAutoCompact: %v", err)
+	}
+	if len(s.history) >= 8 {
+		t.Errorf("history was not auto-compacted: %d", len(s.history))
+	}
+	joined := strings.Join(s.transcript, "\n")
+	if !strings.Contains(joined, "Compacting context...") || !strings.Contains(joined, "compacted: removed=") {
+		t.Errorf("auto-compaction transcript = %q", joined)
+	}
+	// Disabled compaction leaves history untouched.
+	cfg.Compaction.Enabled = false
+	s.cfg = cfg
+	before := len(s.history)
+	s.history = append(s.history, llm.Message{Role: "user", Content: strings.Repeat("x", 2000)})
+	if err := s.maybeAutoCompact(strings.Repeat("y", 2000)); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.history) != before+1 {
+		t.Errorf("disabled auto-compaction changed history: %d -> %d", before+1, len(s.history))
+	}
+}
+
 func TestLineModeProviderWizard(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()

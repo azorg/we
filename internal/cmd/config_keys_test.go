@@ -31,6 +31,10 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"redaction.allowlist", "alice@example.com,example.org", "alice@example.com,example.org"},
 		{"redaction.tags", "SECRETWORD:CUSTOM,other:tag", "SECRETWORD:CUSTOM,other:TAG"},
 		{"last-model", "local/llama3.1", "local/llama3.1"},
+		{"compaction.enabled", "false", "false"},
+		{"compaction.reserve-tokens", "4096", "4096"},
+		{"compaction.keep-recent-tokens", "1000", "1000"},
+		{"compaction.branch-summary", "true", "true"},
 	}
 	for _, tc := range cases {
 		code, out, errOut := runMainWithIO(t, "", "config", "set", tc.key, tc.value)
@@ -48,11 +52,13 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	}
 	if cfg.TuiMode != "regular" || cfg.QuietStartup != "header" || cfg.Mouse || cfg.LogLevel != "warn" ||
 		cfg.MaxTokens != 4096 || cfg.MaxSteps != 12 || cfg.SessionDir != "/tmp/we-sessions" ||
-		cfg.LastModel != "local/llama3.1" || cfg.Redaction.Tags["SECRETWORD"] != "CUSTOM" {
+		cfg.LastModel != "local/llama3.1" || cfg.Redaction.Tags["SECRETWORD"] != "CUSTOM" ||
+		cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != 4096 || cfg.Compaction.KeepRecentTokens != 1000 || !cfg.Compaction.BranchSummary {
 		t.Errorf("persisted config = %+v", cfg)
 	}
 	for _, key := range []string{"tui-mode", "quiet-startup", "mouse", "log-level", "max-tokens", "max-steps",
-		"session-dir", "redaction.entities", "redaction.allowlist", "redaction.tags", "last-model"} {
+		"session-dir", "redaction.entities", "redaction.allowlist", "redaction.tags", "last-model",
+		"compaction.enabled", "compaction.reserve-tokens", "compaction.keep-recent-tokens", "compaction.branch-summary"} {
 		code, out, errOut := runMainWithIO(t, "", "config", "unset", key)
 		if code != 0 || !strings.Contains(out, "reset: "+key) {
 			t.Fatalf("config unset %s: code=%d out=%q err=%q", key, code, out, errOut)
@@ -64,7 +70,9 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	}
 	if cfg.TuiMode != "fullscreen" || cfg.QuietStartup != "false" || !cfg.Mouse || cfg.LogLevel != "info" ||
 		cfg.MaxTokens != config.Default().MaxTokens || cfg.MaxSteps != config.Default().MaxSteps ||
-		cfg.SessionDir != "" || cfg.LastModel != "" || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 {
+		cfg.SessionDir != "" || cfg.LastModel != "" || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 ||
+		!cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != config.Default().Compaction.ReserveTokens ||
+		cfg.Compaction.KeepRecentTokens != 0 || cfg.Compaction.BranchSummary {
 		t.Errorf("config after unset = %+v", cfg)
 	}
 
@@ -76,6 +84,9 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config", "set", "max-tokens", "0"},
 		{"config", "set", "max-steps", "-1"},
 		{"config", "set", "last-model", "not-a-ref"},
+		{"config", "set", "compaction.reserve-tokens", "-1"},
+		{"config", "set", "compaction.keep-recent-tokens", "-1"},
+		{"config", "set", "compaction.enabled", "maybe"},
 	} {
 		code, _, errOut := runMainWithIO(t, "", args...)
 		if code == 0 {

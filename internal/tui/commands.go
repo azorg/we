@@ -573,8 +573,20 @@ func (s *session) handleCompact(args []string) string {
 		return "compact: wait for the current request to finish"
 	}
 	before := len(s.history)
-	if before <= 6 {
+	if s.cfg.Compaction.KeepRecentTokens <= 0 && before <= 6 {
 		return fmt.Sprintf("compact: nothing to compact (messages: %d, keep: 6)", before)
+	}
+	opts := compaction.Options{
+		KeepRecent:       6,
+		KeepRecentTokens: s.cfg.Compaction.KeepRecentTokens,
+		Instructions:     strings.Join(args, " "),
+	}
+	if opts.KeepRecentTokens > 0 {
+		opts.KeepRecent = 0
+	}
+	preview := compaction.Compact(s.history, opts)
+	if preview.Removed == 0 {
+		return "compact: nothing to compact"
 	}
 	archive := ""
 	if s.store != nil {
@@ -600,9 +612,18 @@ func (s *session) handleCompact(args []string) string {
 		}
 		archive = path
 	}
-	res := compaction.Compact(s.history, compaction.Options{KeepRecent: 6, Instructions: strings.Join(args, " ")})
-	if res.Removed == 0 {
-		return "compact: nothing to compact"
+	res := preview
+	if s.opts.Summarizer != nil {
+		prompt := compaction.SummaryPrompt(preview.RemovedMessages, opts.Instructions)
+		summary, err := s.opts.Summarizer(context.Background(), s.effectiveModelRef(), prompt)
+		if err != nil {
+			return "compact: summarize: " + err.Error()
+		}
+		if strings.TrimSpace(summary) == "" {
+			return "compact: summarize: empty summary"
+		}
+		opts.Summary = strings.TrimSpace(summary)
+		res = compaction.Compact(s.history, opts)
 	}
 	s.history = res.Messages
 	s.scroll = 0

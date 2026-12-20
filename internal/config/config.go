@@ -75,8 +75,23 @@ type Config struct {
 	// SessionDir overrides the session storage directory when non-empty.
 	SessionDir string `yaml:"session-dir" json:"session-dir"`
 
+	// Compaction controls automatic/manual context compaction (SPEC-B §2).
+	Compaction CompactionConfig `yaml:"compaction" json:"compaction"`
+
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
+}
+
+// CompactionConfig controls context compaction thresholds.
+type CompactionConfig struct {
+	// Enabled enables automatic context compaction (default true).
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// ReserveTokens is the context window reserve kept for the response.
+	ReserveTokens int `yaml:"reserve-tokens" json:"reserve-tokens"`
+	// KeepRecentTokens is the approximate token budget of recent messages kept verbatim (0: default 6 messages).
+	KeepRecentTokens int `yaml:"keep-recent-tokens" json:"keep-recent-tokens"`
+	// BranchSummary includes a branch summary when forking a session.
+	BranchSummary bool `yaml:"branch-summary" json:"branch-summary"`
 }
 
 // RedactionConfig controls sensitive-data masking sent to LLM providers.
@@ -122,6 +137,7 @@ func Default() Config {
 		DoubleEscapeAction:  "tree",
 		Mouse:               true,
 		Redaction:           RedactionConfig{Enabled: true},
+		Compaction:          CompactionConfig{Enabled: true, ReserveTokens: 16384},
 		MaxTokens:           2048,
 		MaxSteps:            20,
 		LogLevel:            "info",
@@ -431,6 +447,9 @@ func (c Config) Validate() error {
 	if c.ScrollLines < 1 || c.ScrollLines > 3 {
 		return fmt.Errorf("config: invalid scroll-lines %d (want 1..3)", c.ScrollLines)
 	}
+	if c.Compaction.ReserveTokens < 0 || c.Compaction.KeepRecentTokens < 0 {
+		return fmt.Errorf("config: compaction reserve-tokens/keep-recent-tokens must be non-negative")
+	}
 	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
 	case "", "debug", "info", "warn", "warning", "error":
 	default:
@@ -657,6 +676,21 @@ func applyEnv(cfg *Config) {
 	if v := strings.TrimSpace(os.Getenv("WE_ENABLE_SKILL_COMMANDS")); v != "" {
 		if b, err := strconv.ParseBool(v); err == nil {
 			cfg.EnableSkillCommands = b
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_COMPACTION_ENABLED")); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			cfg.Compaction.Enabled = b
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_COMPACTION_RESERVE_TOKENS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Compaction.ReserveTokens = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_COMPACTION_KEEP_RECENT_TOKENS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Compaction.KeepRecentTokens = n
 		}
 	}
 }

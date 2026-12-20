@@ -49,4 +49,26 @@ func TestCompactDoesNotOrphanToolResult(t *testing.T) {
 	}
 }
 
+func TestCompactTokenBudgetAndModelSummary(t *testing.T) {
+	var msgs []llm.Message
+	for i := 0; i < 8; i++ {
+		msgs = append(msgs, llm.Message{Role: "user", Content: strings.Repeat("word ", 20) + string(rune('a'+i))})
+	}
+	res := Compact(msgs, Options{KeepRecentTokens: 40})
+	if res.Removed == 0 || res.Kept == 0 || len(res.Messages) != res.Kept+1 {
+		t.Fatalf("token budget compact = removed=%d kept=%d len=%d", res.Removed, res.Kept, len(res.Messages))
+	}
+	if len(res.RemovedMessages) != res.Removed {
+		t.Errorf("RemovedMessages = %d, want %d", len(res.RemovedMessages), res.Removed)
+	}
+	prompt := SummaryPrompt(res.RemovedMessages, "focus")
+	if !strings.Contains(prompt, "Focus instructions: focus") || !strings.Contains(prompt, "Conversation:") {
+		t.Errorf("SummaryPrompt = %q", prompt)
+	}
+	res2 := Compact(msgs, Options{KeepRecent: 2, Summary: "MODEL-SUMMARY"})
+	if !strings.Contains(res2.Summary, "MODEL-SUMMARY") || !strings.Contains(res2.Summary, "[Compacted earlier conversation: 6 message(s) folded]") {
+		t.Errorf("model summary = %q", res2.Summary)
+	}
+}
+
 // EOF: "compact_test.go"

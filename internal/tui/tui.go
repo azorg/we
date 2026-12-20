@@ -513,6 +513,60 @@ func (s *session) submit(ctx context.Context, line string) {
 	s.runPrompt(ctx, line)
 }
 
+func estimateCompactTokens(text string) int {
+	n := len([]rune(text))
+	if n == 0 {
+		return 1
+	}
+	return (n + 3) / 4
+}
+
+func (s *session) estimateContextTokens(extra string) int {
+	total := estimateCompactTokens(extra)
+	for _, m := range s.history {
+		switch c := m.Content.(type) {
+		case string:
+			total += estimateCompactTokens(c)
+		default:
+			total += estimateCompactTokens(fmt.Sprint(c))
+		}
+	}
+	return total
+}
+
+func (s *session) maybeAutoCompact(prompt string) error {
+	if !s.cfg.Compaction.Enabled || len(s.history) == 0 {
+		return nil
+	}
+	resolved, err := s.cfg.Resolve(s.effectiveModelRef())
+	if err != nil || resolved.ContextWindow <= 0 {
+		return nil
+	}
+	reserve := s.cfg.Compaction.ReserveTokens
+	if reserve < 0 {
+		reserve = 0
+	}
+	if s.estimateContextTokens(prompt) <= resolved.ContextWindow-reserve {
+		return nil
+	}
+	s.say("Compacting context...")
+	out := s.handleCompact(nil)
+	if strings.HasPrefix(out, "compacted:") {
+		s.say(out)
+		return nil
+	}
+	if strings.HasPrefix(out, "compact: nothing") {
+		return nil
+	}
+	if strings.HasPrefix(out, "compact: ") {
+		return fmt.Errorf("%s", strings.TrimPrefix(out, "compact: "))
+	}
+	if out != "" {
+		s.say(out)
+	}
+	return nil
+}
+
 func (s *session) runPrompt(ctx context.Context, line string) {
 	if s.opts.Executor == nil {
 		s.say("error: no executor configured")
@@ -524,6 +578,11 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 			return
 		}
 		s.startExec(ctx, line)
+		return
+	}
+	if err := s.maybeAutoCompact(line); err != nil {
+		s.say("> " + line)
+		s.say("error: " + err.Error())
 		return
 	}
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
@@ -732,6 +791,11 @@ func (s *session) expandCustomCommand(line string) (string, bool) {
 }
 
 func (s *session) startExec(ctx context.Context, line string) {
+	if err := s.maybeAutoCompact(line); err != nil {
+		s.say("> " + line)
+		s.say("error: " + err.Error())
+		return
+	}
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
 	s.say("> " + line)
 	if err != nil {
@@ -986,6 +1050,10 @@ func (s *session) settingsMenuText() string {
 		"  20 Redaction entities  [" + strings.Join(s.cfg.Redaction.Entities, ",") + "]",
 		"  21 Redaction allowlist [" + strings.Join(s.cfg.Redaction.Allowlist, ",") + "]",
 		"  22 Redaction tags      [" + formatRedactionTags(s.cfg.Redaction.Tags) + "]",
+		"  23 Compaction         [" + enabledWord(s.cfg.Compaction.Enabled) + "]   auto context compaction",
+		"  24 Compaction reserve [" + fmt.Sprintf("%d", s.cfg.Compaction.ReserveTokens) + "]   tokens",
+		"  25 Compaction keep    [" + fmt.Sprintf("%d", s.cfg.Compaction.KeepRecentTokens) + "]   recent tokens (0=6 msgs)",
+		"  26 Branch summary     [" + enabledWord(s.cfg.Compaction.BranchSummary) + "]   on fork",
 		"  0  Back",
 	}, "\n")
 }
@@ -1164,6 +1232,30 @@ func (s *session) handleMenu(line string) string {
 			s.cfg = updated
 			s.applyRedactionOptions(updated)
 			return "applied: redaction.tags=" + formatRedactionTags(tags)
+		case "compactionreserve":
+			n, err := strconv.Atoi(strings.TrimSpace(line))
+			if err != nil || n < 0 {
+				return "error: compaction reserve-tokens must be a non-negative integer"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.Compaction.ReserveTokens = n; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return fmt.Sprintf("applied: compaction.reserve-tokens=%d", n)
+		case "compactionkeep":
+			n, err := strconv.Atoi(strings.TrimSpace(line))
+			if err != nil || n < 0 {
+				return "error: compaction keep-recent-tokens must be a non-negative integer"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.Compaction.KeepRecentTokens = n; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return fmt.Sprintf("applied: compaction.keep-recent-tokens=%d", n)
 		}
 	}
 	switch line {
@@ -1248,6 +1340,30 @@ func (s *session) handleMenu(line string) string {
 	case "22":
 		s.menuStage = "redtags"
 		return "enter redaction tags (literal:TAG, comma-separated, 'none' to clear):"
+	case "23":
+		s.cfg.Compaction.Enabled = !s.cfg.Compaction.Enabled
+		svc := &config.Service{Dir: config.DefaultDir()}
+		updated, err := svc.Update(func(c *config.Config) error { c.Compaction.Enabled = s.cfg.Compaction.Enabled; return nil })
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		s.cfg = updated
+		return "compaction: " + enabledWord(s.cfg.Compaction.Enabled)
+	case "24":
+		s.menuStage = "compactionreserve"
+		return "enter compaction reserve-tokens (non-negative integer):"
+	case "25":
+		s.menuStage = "compactionkeep"
+		return "enter compaction keep-recent-tokens (0 = keep 6 messages):"
+	case "26":
+		s.cfg.Compaction.BranchSummary = !s.cfg.Compaction.BranchSummary
+		svc := &config.Service{Dir: config.DefaultDir()}
+		updated, err := svc.Update(func(c *config.Config) error { c.Compaction.BranchSummary = s.cfg.Compaction.BranchSummary; return nil })
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		s.cfg = updated
+		return "branch summary: " + enabledWord(s.cfg.Compaction.BranchSummary)
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}

@@ -11,6 +11,7 @@ func generatedDocs() yconf.DocComments {
 			Doc: []string{"Config is the effective user configuration for we."},
 			Fields: map[string][]string{
 				"BaseURL":             {"BaseURL overrides the legacy provider API base URL when non-empty."},
+				"Compaction":          {"Compaction controls automatic/manual context compaction (SPEC-B §2)."},
 				"DefaultModel":        {"DefaultModel selects the default model as provider/model[:thinking] or", "one of the special selectors last, default, auto."},
 				"DoubleEscapeAction":  {"DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none."},
 				"EnableSkillCommands": {"EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true)."},
@@ -39,6 +40,15 @@ func generatedDocs() yconf.DocComments {
 				"Enabled":   {"Enabled enables reversible masking of sensitive data (default: true)."},
 				"Entities":  {"Entities limits auto-detected entity types (empty: all defaults)."},
 				"Tags":      {"Tags maps literal values to custom entity tags."},
+			},
+		},
+		"github.com/azorg/we/internal/config.CompactionConfig": {
+			Doc: []string{"CompactionConfig controls context compaction thresholds."},
+			Fields: map[string][]string{
+				"BranchSummary":    {"BranchSummary includes a branch summary when forking a session."},
+				"Enabled":          {"Enabled enables automatic context compaction (default true)."},
+				"KeepRecentTokens": {"KeepRecentTokens is the approximate token budget of recent messages kept verbatim (0: default 6 messages)."},
+				"ReserveTokens":    {"ReserveTokens is the context window reserve kept for the response."},
 			},
 		},
 		"github.com/azorg/we/internal/config.ModelsFile": {

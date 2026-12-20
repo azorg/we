@@ -78,6 +78,14 @@ func runConfigGet(streams IO, args []string) int {
 		value = strings.Join(cfg.Redaction.Allowlist, ",")
 	case "redaction.tags":
 		value = formatRedactionTags(cfg.Redaction.Tags)
+	case "compaction.enabled":
+		value = strconv.FormatBool(cfg.Compaction.Enabled)
+	case "compaction.reserve-tokens":
+		value = strconv.Itoa(cfg.Compaction.ReserveTokens)
+	case "compaction.keep-recent-tokens":
+		value = strconv.Itoa(cfg.Compaction.KeepRecentTokens)
+	case "compaction.branch-summary":
+		value = strconv.FormatBool(cfg.Compaction.BranchSummary)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
 		return 2
@@ -214,6 +222,30 @@ func runConfigSet(streams IO, args []string) int {
 			}
 		case "redaction.tags":
 			c.Redaction.Tags = parseRedactionTags(value)
+		case "compaction.enabled":
+			b, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("compaction.enabled must be true or false")
+			}
+			c.Compaction.Enabled = b
+		case "compaction.branch-summary":
+			b, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("compaction.branch-summary must be true or false")
+			}
+			c.Compaction.BranchSummary = b
+		case "compaction.reserve-tokens":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return fmt.Errorf("compaction.reserve-tokens must be a non-negative integer")
+			}
+			c.Compaction.ReserveTokens = n
+		case "compaction.keep-recent-tokens":
+			n, err := strconv.Atoi(value)
+			if err != nil || n < 0 {
+				return fmt.Errorf("compaction.keep-recent-tokens must be a non-negative integer")
+			}
+			c.Compaction.KeepRecentTokens = n
 		default:
 			return fmt.Errorf("unknown or unsupported key %q", rest[0])
 		}
@@ -290,6 +322,14 @@ func runConfigUnset(streams IO, args []string) int {
 			c.Redaction.Tags = nil
 		case "redaction.enabled":
 			c.Redaction.Enabled = true
+		case "compaction.enabled":
+			c.Compaction.Enabled = true
+		case "compaction.reserve-tokens":
+			c.Compaction.ReserveTokens = config.Default().Compaction.ReserveTokens
+		case "compaction.keep-recent-tokens":
+			c.Compaction.KeepRecentTokens = 0
+		case "compaction.branch-summary":
+			c.Compaction.BranchSummary = false
 		default:
 			return fmt.Errorf("unknown or non-resettable key %q", rest[0])
 		}

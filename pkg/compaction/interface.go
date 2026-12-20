@@ -8,10 +8,15 @@ import "github.com/azorg/we/internal/llm"
 type Options struct {
 	// KeepRecent is the minimum number of recent messages to retain (default 6).
 	KeepRecent int
+	// KeepRecentTokens is the approximate token budget of recent messages kept
+	// verbatim when KeepRecent is 0.
+	KeepRecentTokens int
 	// Instructions are optional user notes stored in the summary.
 	Instructions string
 	// MaxSnippetChars bounds per-message previews in the summary.
 	MaxSnippetChars int
+	// Summary optionally replaces local folded snippets with a model summary.
+	Summary string
 }
 
 // Result is the outcome of compaction.
@@ -24,6 +29,8 @@ type Result struct {
 	Kept int
 	// Summary is the generated summary text.
 	Summary string
+	// RemovedMessages are the folded messages (for optional LLM summarization).
+	RemovedMessages []llm.Message
 }
 
 // EOF: "interface.go"

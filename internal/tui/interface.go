@@ -28,6 +28,9 @@ type Executor func(ctx context.Context, prompt string, attachments []llm.Content
 // Previewer builds a masked provider request preview without sending it.
 type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
 
+// Summarizer asks the selected model for a compaction summary.
+type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)
+
 // Options configures one TUI session.
 type Options struct {
 	Streams      Streams
@@ -41,6 +44,7 @@ type Options struct {
 	Mode         core.PermissionMode
 	Executor     Executor
 	Previewer    Previewer
+	Summarizer   Summarizer
 	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
