@@ -1067,3 +1067,29 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `TestAgentOverflowRecoveryStopsAfterOneRetry`; `make check` PASS
   (`we 0.0.1+7b9d30b`, tmux 30/30).
 - Остаток: `autoContinue` при usage-limit — следующий шаг.
+
+## Сессия 2026-12-20: ADR-0019 завершён — auto-continue usage-limit и retry-события
+
+- Коммит `52f1319`: реализация D-93 и завершение ADR-0019.
+
+- `D-93`/ADR-0019 этапы 2–3 выполнены по указанию Автора «Выполни
+  ADR-0019 ДО КОНЦА».
+- `internal/llm/limits.go`: классификация usage/quota/rate-limit и
+  reset-подсказок (`HTTPError.RetryAfter`/`ResetAt`); адаптеры переведены
+  на `newHTTPError`.
+- `internal/core`: `Options.AutoContinueAtUsageLimit` (<=3 ожиданий,
+  <=24h, отмена `context`, без повтора после дельт), `EventRetry` из
+  `llm.WithRetryCallback` и usage-limit wait; JSONL событие `retry`.
+- Конфигурация `auto-continue-at-usage-limit` (default `false`): CLI
+  `config get/set/unset`, `/config auto-continue`, пункт 33 `/config`,
+  передача в CLI/RPC/TUI/subagent.
+- TUI: статус `Retrying (i/n) in Ns...` из `EventRetry`, очистка при
+  ответе/ходе/завершении.
+- Тесты: `TestNewHTTPErrorParsesRetryAndResetHeaders`,
+  `TestUsageLimitClassificationAndBodyReset`,
+  `TestAgentAutoContinueUsageLimit*`, `TestAgentRetryCallbackEmitsEventRetry`,
+  `TestStreamRetryEventUpdatesAndClearsStatus`, tmux `UI-032`;
+  `go test ./... -count=1` PASS; tmux 31/31 PASS.
+- Обновлены `doc/ARCHITECTURE.md`, SPEC (`REQ-ARCH-006`, `REQ-LLM-010`,
+  `REQ-SEC-038`, `REQ-TUI-013`), TRACE, руководства RU/EN, man, ADR-0019,
+  DECISIONS, research 0011, QA 0001.

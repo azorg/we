@@ -2321,3 +2321,34 @@
   -count=1` PASS; `make check` PASS (`we 0.0.1+7b9d30b`, tmux 30/30).
 - Остаток: `autoContinue` при usage-limit (как у opencode) — отдельный
   следующий шаг.
+
+## Сессия 2026-12-20: ADR-0019 этапы 2–3 — auto-continue usage-limit, retry-события и завершение ADR (AI-ассистент)
+
+- Коммит `52f1319`: реализация D-93 и завершение ADR-0019.
+
+- По указанию Автора «Выполни ADR-0019 ДО КОНЦА» завершены этапы 2–3
+  (`D-93`).
+- `internal/llm/limits.go`: классификация usage/quota/rate-limit ошибок
+  (`IsUsageLimit`) и разбор reset-подсказок (`Retry-After`,
+  `retry-after-ms`, `x-ratelimit-reset*`, `anthropic-ratelimit-*-reset`,
+  временные/длительностные маркеры тела) в `HTTPError.RetryAfter`/
+  `ResetAt`; адаптеры используют `newHTTPError`.
+- `internal/core`: `Options.AutoContinueAtUsageLimit`, ожидание сброса в
+  `Agent` (<=3 ожиданий, <=24h каждое, fallback 60s, отмена `context`, без
+  повтора после дельт), `EventRetry` из `llm.WithRetryCallback` и
+  usage-limit wait; `EventRetry` в JSONL (`retry`).
+- Конфигурация: `auto-continue-at-usage-limit` (default `false`) в
+  `Config`/`config get/set/unset`/`/config auto-continue`/пункт 33
+  `/config`, передаётся в CLI/RPC/TUI/subagent.
+- TUI: `EventRetry` обновляет `Retrying (i/n) in Ns...` и очищается при
+  ответе/ходе/завершении.
+- Тесты: `internal/llm/limits_test.go`,
+  `internal/core/agent_usage_limit_test.go`,
+  `internal/tui/retry_status_test.go`, обновлены config/setup/settings
+  тесты; tmux `UI-032` (31/31 PASS).
+- Обновлены `doc/ARCHITECTURE.md`, SPEC (`REQ-ARCH-006`,
+  `REQ-LLM-010`, `REQ-SEC-038`, `REQ-TUI-013`), `TRACE-MAP.tsv`/
+  `TRACE.tsv`, руководства RU/EN, man, ADR-0019/реестр ADR, research
+  0011, QA 0001.
+- Проверки: `go test ./... -count=1` PASS; tmux 31/31 PASS; `make check`
+  (перед коммитом).
