@@ -216,6 +216,8 @@ def wizard_pty_check(bin_path, tmp):
             ("Model name (optional):", ""),
             ("Context window tokens", ""),
             ("Max output tokens", ""),
+            ("Thinking (true|false) [false]:", "true"),
+            ("Tools (true|false) [false]:", "true"),
             ("API key (optional, hidden; empty=keep/skip):", secret),
             ("Pricing (1=cloud, 2=local, 3=skip) [3]:", "3"),
             ("Save and set default?", "Y"),
