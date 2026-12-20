@@ -467,7 +467,7 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"ext": {
-			Usage:       "we ext <new|lint|test|list|pack|install|export|import|enable|disable|uninstall|keygen> [options]",
+			Usage:       "we ext <new|lint|test|invoke|list|pack|install|export|import|enable|disable|uninstall|keygen> [options]",
 			Summary:     "Scaffold, lint and list extensions",
 			Description: "Creates, validates, verifies and installs extension directories (manifest.yaml/json, runtime prompt|skill|lua|go|python|mcp, deny-by-default permissions). .we-pack carries MANIFEST.sha256/review-hash, optional detached Ed25519 MANIFEST.sig and is installed without executing its code; trusted keys live in ~/.we/trusted-keys (--trusted-keys). Enabled Lua extensions run in-process; Go/Python extensions run as JSON-RPC stdio processes inside Linux bubblewrap (D-36).",
 			Commands: [][2]string{
@@ -475,6 +475,7 @@ func helpSpecs() map[string]helpSpec {
 				{"lint <path>", "validate manifest/entry/permissions (--json)"},
 				{"list", "list discovered extensions (--dir, --json)"},
 				{"test <path>", "lint plus runtime smoke (Lua init/register, Go/Python sandboxed initialize/register)"},
+				{"invoke <path> <tool> [json]", "invoke a tool from a Lua/Go/Python extension (--timeout)"},
 				{"pack <path> [out]", "create .we-pack (tar.gz + MANIFEST.sha256; optional --sign-key)"},
 				{"install <pack> --yes", "inspect review-hash/signature/permissions, then verify/extract (no execution; --overwrite, --trusted-keys, --review-token)"},
 				{"keygen [--out PREFIX]", "generate Ed25519 signing key pair for .we-pack (PREFIX.key 0600, PREFIX.pub 0644)"},
@@ -494,6 +495,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "sign-key", Type: "string", Desc: "Ed25519 private key PEM for detached MANIFEST.sig (auto-generated when missing)"},
 				{Name: "trusted-keys", Type: "string", Desc: "directory with trusted .pub keys (install; default ~/.we/trusted-keys)"},
 				{Name: "review-token", Type: "string", Desc: "expected package review hash sha256:<hex> or <hex> (install)"},
+				{Name: "timeout", Type: "duration", Desc: "invoke timeout (default 5s)"},
 			},
 			Examples: []string{
 				`we ext new hello --runtime prompt`,
@@ -504,6 +506,7 @@ func helpSpecs() map[string]helpSpec {
 				`we ext new calc --runtime lua --dir ~/.we/ext`,
 				`we ext lint ~/.we/ext/hello`,
 				`we ext test ~/.we/ext/hello --json`,
+				`we ext invoke ~/.we/ext/calc calc_echo '{"text":"hi"}'`,
 				`we ext list`,
 			},
 		},

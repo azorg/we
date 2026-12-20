@@ -218,3 +218,20 @@ func Test_Main_ExtRuntimeScaffoldsSmoke(t *testing.T) {
 		}
 	}
 }
+
+func Test_Main_ExtInvokeLua(t *testing.T) {
+	agent := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	writeLuaToolExt(t, filepath.Join(agent, "ext"), "luatool", "lua_echo")
+	dir := filepath.Join(agent, "ext", "luatool")
+	code, out, errOut := runMainWithIO(t, "", "ext", "invoke", dir, "lua_echo", `{"text":"hello"}`)
+	if code != 0 || !strings.Contains(out, `"text":"hello"`) || !strings.Contains(out, `"tool":"lua_echo"`) {
+		t.Fatalf("ext invoke: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if code, _, _ := runMainWithIO(t, "", "ext", "invoke", dir, "missing_tool", `{}`); code == 0 {
+		t.Errorf("unknown tool invoke unexpectedly succeeded")
+	}
+	if code, _, _ := runMainWithIO(t, "", "ext", "invoke", dir, "lua_echo", `{bad`); code != 2 {
+		t.Errorf("invalid json invoke code = %d, want 2", code)
+	}
+}

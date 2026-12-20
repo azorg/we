@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
@@ -56,6 +57,8 @@ func (extApp) Run(_ context.Context, streams IO, args []string) int {
 		return runExtList(streams, args[1:])
 	case "test":
 		return runExtLint(streams, append([]string{"--test"}, args[1:]...))
+	case "invoke":
+		return runExtInvoke(streams, args[1:])
 	case "pack", "export":
 		return runExtPack(streams, sub, args[1:])
 	case "install", "import":
@@ -238,6 +241,111 @@ func runExtLint(streams IO, args []string) int {
 		}
 	}
 	return 1
+}
+
+func runExtInvoke(streams IO, args []string) int {
+	fs := flag.NewFlagSet("ext invoke", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var timeout time.Duration
+	fs.DurationVar(&timeout, "timeout", 5*time.Second, "invoke timeout")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+		return 2
+	}
+	rest := fs.Args()
+	if len(rest) < 2 {
+		fmt.Fprintln(streams.Stderr, "we ext invoke: usage: we ext invoke <path> <tool> [json-args]")
+		return 2
+	}
+	dir, toolName := rest[0], rest[1]
+	rawArgs := "{}"
+	if len(rest) > 2 {
+		rawArgs = strings.Join(rest[2:], " ")
+	}
+	argsMap := map[string]any{}
+	if err := json.Unmarshal([]byte(rawArgs), &argsMap); err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext invoke: invalid json arguments: %v\n", err)
+		return 2
+	}
+	m, ds, err := ext.Lint(dir)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+		return 1
+	}
+	if len(ds) > 0 {
+		fmt.Fprintf(streams.Stderr, "we ext invoke: %s: %s\n", ds[0].Field, ds[0].Message)
+		return 1
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	runtimeName := strings.ToLower(strings.TrimSpace(m.Runtime))
+	var raw json.RawMessage
+	switch runtimeName {
+	case "lua":
+		rt, err := ext.StartLua(dir, m, ext.LuaOptions{Timeout: timeout})
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+			return 1
+		}
+		defer rt.Close()
+		reg, err := rt.Register(ctx)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: register: %v\n", err)
+			return 1
+		}
+		if !hasExtTool(parseExtTools(reg.Tools), toolName) {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: unknown tool %q (not advertised by register)\n", toolName)
+			return 1
+		}
+		raw, err = rt.Invoke(ctx, toolName, argsMap)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+			return 1
+		}
+	case "go", "python":
+		rt, err := ext.StartRuntime(dir, m)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+			return 1
+		}
+		defer rt.Close()
+		if _, err := rt.Initialize(ctx); err != nil {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: initialize: %v\n", err)
+			return 1
+		}
+		reg, err := rt.Register(ctx)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: register: %v\n", err)
+			return 1
+		}
+		if !hasExtTool(parseExtTools(reg.Tools), toolName) {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: unknown tool %q (not advertised by register)\n", toolName)
+			return 1
+		}
+		raw, err = rt.Invoke(ctx, toolName, argsMap)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
+			return 1
+		}
+	default:
+		fmt.Fprintf(streams.Stderr, "we ext invoke: runtime %q does not expose tools (use lint/test or MCP probe)\n", m.Runtime)
+		return 2
+	}
+	if len(raw) == 0 {
+		fmt.Fprintln(streams.Stdout, "{}")
+		return 0
+	}
+	fmt.Fprintln(streams.Stdout, string(raw))
+	return 0
+}
+
+func hasExtTool(tools []extLuaTool, name string) bool {
+	for _, t := range tools {
+		if t.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 func runExtList(streams IO, args []string) int {

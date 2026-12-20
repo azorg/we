@@ -63,6 +63,7 @@ def read_text(rel):
 PAIRS = [
     ("README.md", "README.en.md", "markdown"),
     ("doc/manual/guide.ru.md", "doc/manual/guide.en.md", "markdown"),
+    ("doc/manual/extensions.ru.md", "doc/manual/extensions.en.md", "markdown"),
     ("doc/man/we.ru.1", "doc/man/we.1", "man"),
 ]
 
@@ -418,6 +419,8 @@ we --help
 
 - item
 EOF
+    cp "$dir/doc/manual/guide.ru.md" "$dir/doc/manual/extensions.ru.md"
+    cp "$dir/doc/manual/guide.en.md" "$dir/doc/manual/extensions.en.md"
     cat >"$dir/doc/man/we.ru.1" <<'EOF'
 .TH WE 1
 .SH NAME
