@@ -178,6 +178,20 @@ func TestChatGroupsUseThemeMessageStyles(t *testing.T) {
 	}
 }
 
+func TestFullscreenExitOutputBlankLineBeforeResume(t *testing.T) {
+	out := formatFullscreenExitOutput([]string{"You:", "> hi", "", "Assistant:", "done"}, "abc")
+	if !strings.Contains(out, "done\r\n\r\nresume: we tui --resume abc\r\n") {
+		t.Errorf("resume hint missing blank line: %q", out)
+	}
+	out = formatFullscreenExitOutput([]string{"You:", "> hi", ""}, "abc")
+	if strings.Contains(out, "\r\n\r\n\r\nresume:") {
+		t.Errorf("resume hint has duplicate blank lines: %q", out)
+	}
+	if !strings.Contains(out, "> hi\r\n\r\nresume: we tui --resume abc\r\n") {
+		t.Errorf("resume hint not separated by one blank line: %q", out)
+	}
+}
+
 // EOF: "components_test.go"
 
 func TestDifferentialRenderDEC2026(t *testing.T) {

@@ -2653,14 +2653,11 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 		if len(lines) > 20 {
 			lines = lines[len(lines)-20:]
 		}
-		for _, l := range lines {
-			_, _ = out.WriteString(l + "\r\n")
-		}
 		sid := "memory"
 		if s.sess != nil && s.sess.Header.ID != "" {
 			sid = s.sess.Header.ID
 		}
-		_, _ = fmt.Fprintf(out, "resume: we tui --resume %s\r\n", sid)
+		_, _ = out.WriteString(formatFullscreenExitOutput(lines, sid))
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
@@ -3314,6 +3311,22 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)
 	_, _ = out.WriteString(b.String())
+}
+
+// formatFullscreenExitOutput renders the transcript tail and resume hint
+// shown on the normal screen after leaving the alternate screen. A blank
+// line separates the transcript from the resume hint.
+func formatFullscreenExitOutput(lines []string, sid string) string {
+	var b strings.Builder
+	for _, l := range lines {
+		b.WriteString(l)
+		b.WriteString("\r\n")
+	}
+	if len(lines) == 0 || strings.TrimSpace(lines[len(lines)-1]) != "" {
+		b.WriteString("\r\n")
+	}
+	fmt.Fprintf(&b, "resume: we tui --resume %s\r\n", sid)
+	return b.String()
 }
 
 func formatCost(u core.Usage) string {

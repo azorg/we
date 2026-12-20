@@ -1069,3 +1069,11 @@ key сохраняет существующий credential; при `default-mode
 `REQ-CFG-013`, `internal/tui/commands.go` (`wizardDefaultsFromConfig`,
 `prepareWizardSteps`, `wizardPrompt`), руководство RU/EN, план 0060,
 тест `TestTUIWizardUpdatesExistingModelOnEnterAndEdit`.
+
+`D-79` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). При
+выходе из fullscreen TUI (включая Ctrl+D) перед строкой
+`resume: we tui --resume <id>` выводится ровно одна пустая строка после
+хвоста транскрипта (без дублирования, если транскрипт уже заканчивается
+пустой строкой). Последствия: `formatFullscreenExitOutput`,
+`internal/tui/tui.go`, `SPEC-T` §2.1, тест
+`TestFullscreenExitOutputBlankLineBeforeResume`.
