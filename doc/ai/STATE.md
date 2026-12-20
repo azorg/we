@@ -472,3 +472,11 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   line/regular mode использует его через `completeLine` (команды/аргументы/
   `@`); PTY-сценарий `cli-pty-check` проверяет TAB/историю/cancel.
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: структурированные логи xlog
+
+- `REQ-OBS-001`/`REQ-E-040` (срез): xlog debug-логи `run`/`tui` в stderr
+  через `--verbose`/`--log-level` (глобально и команды), `WE_LOG_LEVEL`,
+  `config log-level` с валидацией; исправлен stdout-fallback `internal/log`;
+  протокол `doc/ai/qa/observability.md`.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).

@@ -25,6 +25,7 @@ type resourceFlags struct {
 	noThemes       bool
 	verbose        bool
 	offline        bool
+	logLevel       string
 }
 
 // bind registers the resource flags on fs.
@@ -43,6 +44,7 @@ func (r *resourceFlags) bind(fs *flag.FlagSet) {
 	fs.StringVar(&r.useTheme, "use-theme", "", "set the initial interactive theme for this run")
 	fs.BoolVar(&r.noThemes, "no-themes", false, "disable user theme discovery (built-ins and explicit --theme paths still load)")
 	fs.BoolVar(&r.verbose, "verbose", false, "force verbose startup diagnostics and debug logging")
+	fs.StringVar(&r.logLevel, "log-level", "", "logger level: debug, info, warn, error")
 	fs.BoolVar(&r.offline, "offline", false, "disable startup network operations (same as WE_OFFLINE=1)")
 }
 
@@ -73,6 +75,9 @@ func (r *resourceFlags) applyProcessFlags() {
 	if r.verbose {
 		_ = os.Setenv("WE_VERBOSE", "1")
 		_ = os.Setenv("WE_LOG_LEVEL", "debug")
+	}
+	if strings.TrimSpace(r.logLevel) != "" {
+		_ = os.Setenv("WE_LOG_LEVEL", normalizeLogLevel(r.logLevel))
 	}
 }
 
@@ -110,6 +115,10 @@ func (r *resourceFlags) themeExists(name string) bool {
 
 // validate checks --use-theme against the available themes.
 func (r *resourceFlags) validate(prog string, streams IO) bool {
+	if strings.TrimSpace(r.logLevel) != "" && !validLogLevel(r.logLevel) {
+		fmt.Fprintf(streams.Stderr, "%s: invalid --log-level %q (debug|info|warn|error)\n", prog, r.logLevel)
+		return false
+	}
 	if strings.TrimSpace(r.useTheme) == "" {
 		return true
 	}

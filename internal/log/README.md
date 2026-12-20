@@ -19,7 +19,7 @@ provided by github.com/azorg/xlog. The package does not log secrets.
 - [type Logger](#Logger)
 
 <a name="New"></a>
-## func [New](<log.go#L14-L30>)
+## func [New](<log.go#L14-L32>)
 
 New returns an xlog logger writing logfmt records to w at level.
 Empty level defaults to "info". Passing io.Discard gives a quiet logger.
@@ -29,7 +29,7 @@ func New(level string, w io.Writer) *xlog.Logger
 ```
 
 <a name="Nop"></a>
-## func [Nop](<log.go#L33-L35>)
+## func [Nop](<log.go#L35-L37>)
 
 Nop returns a logger that discards all records.
 

@@ -98,6 +98,26 @@ func Main(args []string, streams IO) int {
 			rest = rest[1:]
 			continue
 		}
+		if rest[0] == "--log-level" || strings.HasPrefix(rest[0], "--log-level=") {
+			var level string
+			if rest[0] == "--log-level" {
+				if len(rest) < 2 {
+					fmt.Fprintln(streams.Stderr, "we: --log-level requires debug, info, warn or error")
+					return 2
+				}
+				level = rest[1]
+				rest = rest[2:]
+			} else {
+				level = strings.TrimPrefix(rest[0], "--log-level=")
+				rest = rest[1:]
+			}
+			if !validLogLevel(level) {
+				fmt.Fprintf(streams.Stderr, "we: invalid --log-level %q (debug|info|warn|error)\n", level)
+				return 2
+			}
+			_ = os.Setenv("WE_LOG_LEVEL", normalizeLogLevel(level))
+			continue
+		}
 		if rest[0] == "--tui-mode" || strings.HasPrefix(rest[0], "--tui-mode=") {
 			var mode string
 			if rest[0] == "--tui-mode" {

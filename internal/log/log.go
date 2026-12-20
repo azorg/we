@@ -20,7 +20,9 @@ func New(level string, w io.Writer) *xlog.Logger {
 		cfg.Level = strings.TrimSpace(level)
 	}
 	cfg.Format = "logfmt"
-	cfg.Pipe = ""
+	// "null" prevents xlog from falling back to the default stdout pipe; the
+	// logger writes only to the caller-provided writer (stderr/JSON isolation).
+	cfg.Pipe = "null"
 	cfg.File = ""
 	cfg.Src = false
 	cfg.SrcPkg = false

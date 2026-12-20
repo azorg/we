@@ -1512,3 +1512,17 @@
 - Обновлены TRACE, guide RU/EN, план 0054.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty-check, tmux 23/23).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-OBS-001`/`REQ-E-040` (срез 3.7 плана 0055): `internal/cmd`
+  `logging.go` — xlog `logfmt` debug-логи в `run` (start/finish/tool
+  start/end) и `tui` executor (request/tool) только в stderr, без
+  промптов/секретов/аргументов; `--verbose`, `--log-level` (глобально и
+  `run`/`tui`), `WE_LOG_LEVEL`, `config log-level` с валидацией; исправлен
+  дефект `internal/log.New` (xlog fallback на stdout при `Pipe=""` — теперь
+  `Pipe="null"`, только переданный writer); тесты `logging_test.go`,
+  `internal/log/log_test.go`, протокол `doc/ai/qa/observability.md`,
+  TRACE/guide/plan 0055.
+- Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
+  `make readme`, `make check` PASS (cli-pty, tmux 23/23).

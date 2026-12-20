@@ -431,6 +431,11 @@ func (c Config) Validate() error {
 	if c.ScrollLines < 1 || c.ScrollLines > 3 {
 		return fmt.Errorf("config: invalid scroll-lines %d (want 1..3)", c.ScrollLines)
 	}
+	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
+	case "", "debug", "info", "warn", "warning", "error":
+	default:
+		return fmt.Errorf("config: invalid log-level %q (debug|info|warn|error)", c.LogLevel)
+	}
 	switch strings.ToLower(strings.TrimSpace(c.DoubleEscapeAction)) {
 	case "", "tree", "fork", "none":
 	default:

@@ -197,6 +197,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Allowlist: cfg.Redaction.Allowlist,
 		Tags:      cfg.Redaction.Tags,
 	})
+	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
 	executor := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
@@ -227,6 +228,18 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if resolved.MaxTokens > 0 {
 			maxTokens = resolved.MaxTokens
 		}
+		logger.Debug("tui request", "model", resolved.Ref, "mode", string(mode), "history", len(history), "attachments", len(attachments))
+		wrappedEvent := func(ev core.Event) {
+			switch ev.Type {
+			case core.EventToolStart:
+				logger.Debug("tool start", "tool", ev.Tool)
+			case core.EventToolEnd:
+				logger.Debug("tool end", "tool", ev.Tool, "error", ev.IsError)
+			}
+			if onEvent != nil {
+				onEvent(ev)
+			}
+		}
 		return core.Run(ctx, core.Options{
 			WorkDir:            workDir,
 			Model:              resolved.Model,
@@ -250,7 +263,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			NoContextFiles: noContext,
 			Pricing:        pricingFromModel(resolved.ModelConfig),
 			Thinking:       resolved.Thinking,
-			OnEvent:        onEvent,
+			OnEvent:        wrappedEvent,
 			Attachments:    attachments,
 			ModelInput:     resolved.ModelConfig.Input,
 		}, prompt)

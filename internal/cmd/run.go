@@ -328,6 +328,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		subagents = nil
 	}
 	printVerboseStartup(streams, "we run", resolved.Ref, workDir, len(registry.SortedNames()))
+	logger := newStderrLogger(cfg, streams.Stderr)
+	logger.Debug("run start", "model", resolved.Ref, "workdir", workDir, "mode", string(permMode), "tools", len(registry.SortedNames()), "offline", offlineMode())
 	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	if mode == "rpc" {
@@ -351,6 +353,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	var jsonOut *jsonEventWriter
 	onEvent := func(ev core.Event) {
+		switch ev.Type {
+		case core.EventToolStart:
+			logger.Debug("tool start", "tool", ev.Tool)
+		case core.EventToolEnd:
+			logger.Debug("tool end", "tool", ev.Tool, "error", ev.IsError)
+		}
 		if jsonOut != nil {
 			jsonOut.event(ev)
 			return
@@ -391,12 +399,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		ModelInput:         resolved.ModelConfig.Input,
 	}, prompt)
 	if err != nil {
+		logger.Debug("run error", "model", resolved.Ref)
 		if jsonOut != nil {
 			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error()})
 		}
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
 	}
+	logger.Debug("run finish", "model", resolved.Ref, "input_tokens", res.Usage.InputTokens, "output_tokens", res.Usage.OutputTokens, "duration_ms", res.Usage.DurationMs)
 	if !sessSel.noSession && sess != nil {
 		sess.Header.Cwd = workDir
 		sess.Header.Model = resolved.Ref

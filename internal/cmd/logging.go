@@ -1,0 +1,60 @@
+// File: "logging.go"
+
+package cmd
+
+import (
+	"io"
+	"os"
+	"strings"
+
+	"github.com/azorg/we/internal/cliui"
+	"github.com/azorg/we/internal/config"
+	welog "github.com/azorg/we/internal/log"
+)
+
+// validLogLevel reports whether level is a supported logger level.
+func validLogLevel(level string) bool {
+	switch strings.ToLower(strings.TrimSpace(level)) {
+	case "debug", "info", "warn", "warning", "error":
+		return true
+	}
+	return false
+}
+
+// normalizeLogLevel maps aliases and defaults to a canonical level.
+func normalizeLogLevel(level string) string {
+	switch v := strings.ToLower(strings.TrimSpace(level)); v {
+	case "":
+		return "info"
+	case "warning":
+		return "warn"
+	default:
+		return v
+	}
+}
+
+// effectiveLogLevel resolves WE_LOG_LEVEL over config log-level.
+func effectiveLogLevel(cfg config.Config) string {
+	level := strings.TrimSpace(os.Getenv("WE_LOG_LEVEL"))
+	if level == "" {
+		level = strings.TrimSpace(cfg.LogLevel)
+	}
+	return normalizeLogLevel(level)
+}
+
+// newStderrLogger builds the structured xlog logger for CLI diagnostics.
+// Logs go to stderr so JSON/RPC stdout stays protocol-clean.
+func newStderrLogger(cfg config.Config, stderr io.Writer) welog.Logger {
+	return welog.New(effectiveLogLevel(cfg), stderr)
+}
+
+// tuiLogWriter avoids writing logs to the terminal while a raw/fullscreen TUI
+// owns stdout; line mode and non-TTY runs keep stderr logs.
+func tuiLogWriter(stdout, stderr io.Writer) io.Writer {
+	if f, ok := stdout.(*os.File); ok && cliui.IsTerminal(f) {
+		return io.Discard
+	}
+	return stderr
+}
+
+// EOF: "logging.go"
