@@ -17,13 +17,14 @@ func approvalPromptLines(req core.ApprovalRequest) []string {
 	if core.DirectoryCapability(req.Tool) != "" {
 		return []string{
 			head,
-			"allow: Enter/P=dir-project o/s/p/g=once/session/project/global O/S/G=dir",
+			"allow exact: o=once s=session p=project g=global",
+			"allow dir+subdirs: O=once S=session P=project G=global | Enter=P",
 			"deny: d or Esc | ?=help",
 		}
 	}
 	return []string{
 		head,
-		"allow: Enter/P=project o=once s=session p=project g=global",
+		"allow exact: o=once s=session p=project g=global | P/Enter=p",
 		"deny: d or Esc | ?=help",
 	}
 }
@@ -34,16 +35,17 @@ func approvalHelpText(req core.ApprovalRequest) string {
 	lines := []string{
 		"Approval help — " + req.Tool + " " + fmt.Sprintf("%q", req.Resource),
 		"What: the agent asks before running a tool not covered by rules/mode.",
-		"Exact action scopes:",
+		"Exact action scopes (lowercase = this action only):",
 		"  o       allow once (not saved)",
 		"  s       allow for this session (memory)",
 		"  p       allow for this project (~/.we/permissions.yaml)",
 		"  g       allow for all user projects",
-		"  Enter   same as P (project)",
 		"  d, Esc  deny this call",
 		"Directory grants (file tools read/grep/find/ls/write/edit only):",
 		"  O/S/P/G allow the directory + subdirectories (once/session/project/global)",
-		"  For bash and other non-file tools uppercase keys use exact scopes.",
+		"  p = exact action only; P = directory + subdirectories (file tools)",
+		"  Enter = P: dir-project for file tools; project for bash/other tools",
+		"  For bash/other non-file tools O/S/P/G act as o/s/p/g exact scopes.",
 		"Broader trust schemes (TUI; CLI: we perm ...):",
 		fmt.Sprintf("  /perm allow %s --scope session    all %s calls this session", req.Tool, req.Tool),
 		fmt.Sprintf("  /perm allow %s --scope project    all %s calls in this project", req.Tool, req.Tool),
@@ -63,9 +65,9 @@ func approvalHelpText(req core.ApprovalRequest) string {
 
 func (s *session) approvalFooterHint(req core.ApprovalRequest) string {
 	if cap := core.DirectoryCapability(req.Tool); cap != "" {
-		return fmt.Sprintf("allow: Enter/P o/s/p/g/O/S/G | dir-%s | deny: d/Esc", cap)
+		return fmt.Sprintf("allow exact o/s/p/g | dir-%s O/S/P/G | Enter=P | deny d/Esc", cap)
 	}
-	return "allow: Enter/P o/s/p/g | deny: d/Esc"
+	return "allow exact o/s/p/g | P/Enter=p | deny d/Esc"
 }
 
 func approvalDecisionLine(d core.ApprovalDecision, req core.ApprovalRequest) string {

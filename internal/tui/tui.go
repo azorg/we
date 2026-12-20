@@ -2398,29 +2398,17 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 	a.session.say(approvalDecisionLine(decoded, req))
 	answer = strings.ToLower(raw)
 	fmt.Fprintln(a.session.out)
-	// Uppercase scope keys grant the directory subtree (read tools or write/edit).
-	switch raw {
-	case "O":
-		return core.ApprovalDirOnce, nil
-	case "S":
-		return core.ApprovalDirSession, nil
-	case "P":
-		return core.ApprovalDirProject, nil
-	case "G":
-		return core.ApprovalDirGlobal, nil
-	}
 	switch answer {
-	case "o", "once", "y", "yes":
+	case "once", "yes":
 		return core.ApprovalOnce, nil
-	case "s", "session":
+	case "session":
 		return core.ApprovalSession, nil
-	case "p", "project":
+	case "project":
 		return core.ApprovalProject, nil
-	case "g", "global", "a", "always":
+	case "global", "always":
 		return core.ApprovalGlobal, nil
-	default:
-		return core.ApprovalDeny, nil
 	}
+	return decoded, nil
 }
 
 // runRegular runs the interactive regular TUI mode on a TTY without the

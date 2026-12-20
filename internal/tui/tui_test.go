@@ -217,7 +217,7 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	if decision != core.ApprovalGlobal {
 		t.Errorf("decision = %q, want global", decision)
 	}
-	if !strings.Contains(out.String(), "allow: Enter/P=dir-project o/s/p/g=once/session/project/global O/S/G=dir") || !strings.Contains(out.String(), "deny: d or Esc") {
+	if !strings.Contains(out.String(), "allow exact: o=once s=session p=project g=global") || !strings.Contains(out.String(), "allow dir+subdirs: O=once S=session P=project G=global | Enter=P") || !strings.Contains(out.String(), "deny: d or Esc") {
 		t.Errorf("approval prompt missing scope hints: %q", out.String())
 	}
 }
@@ -1424,7 +1424,7 @@ func TestApprovalEnterKeyMatchesProject(t *testing.T) {
 
 func TestApprovalBashPromptIsTwoLines(t *testing.T) {
 	lines := approvalPromptLines(core.ApprovalRequest{Tool: "bash", Resource: "git diff --stat"})
-	if len(lines) != 3 || lines[1] != "allow: Enter/P=project o=once s=session p=project g=global" || lines[2] != "deny: d or Esc | ?=help" {
+	if len(lines) != 3 || lines[1] != "allow exact: o=once s=session p=project g=global | P/Enter=p" || lines[2] != "deny: d or Esc | ?=help" {
 		t.Errorf("bash approval prompt = %#v", lines)
 	}
 	for _, l := range lines {
@@ -1450,11 +1450,12 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 	text := strings.Join(s.transcript, "\n")
 	for _, want := range []string{
 		"Approval help — bash \"git status\"",
-		"Exact action scopes:",
+		"Exact action scopes (lowercase = this action only):",
 		"/perm allow bash --scope session",
 		"/perm read-all --scope project",
 		"/full-access",
 		"/help /perm",
+		"p = exact action only; P = directory + subdirectories (file tools)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("approval help missing %q:\n%s", want, text)
@@ -1493,7 +1494,7 @@ func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
 		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "ls", Resource: "src"}}}
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
-	if !strings.Contains(string(data), "[approval] allow ls \"src\"?") || !strings.Contains(string(data), "allow: Enter/P=dir-project o/s/p/g=once/session/project/global O/S/G=dir") || !strings.Contains(string(data), "deny: d or Esc") {
+	if !strings.Contains(string(data), "[approval] allow ls \"src\"?") || !strings.Contains(string(data), "allow exact: o=once s=session p=project g=global") || !strings.Contains(string(data), "allow dir+subdirs: O=once S=session P=project G=global | Enter=P") || !strings.Contains(string(data), "deny: d or Esc") {
 		t.Errorf("directory approval two-line hint missing: %q", string(data))
 	}
 	if !strings.Contains(string(data), "\x1b[?25l") {
