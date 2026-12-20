@@ -86,6 +86,8 @@ def mask_line(line):
     line = re.sub(r"\]\([^)]*\)", "]", line)
     # roff command headings/examples: ".B config ..." names a command.
     line = re.sub(r"^\.B[I]?\s+[A-Za-z0-9_.-]+", ".B ", line)
+    # inline roff font spans: "\fB/config\fR" names a command.
+    line = re.sub(r"\\f(?:B|I|BI|CW)(.*?)\\f(?:R|P)", "", line)
     return line
 
 
@@ -225,6 +227,10 @@ def self_test():
         run("# Demo\n\nСтатический бинарник и конфиг.\n", 1, "исполняемый файл")
         run("# Demo\n\n```\nбинарник и конфиг\n```\n", 0)
         run("# Demo\n\nThe config controls the binary.\n", 1, "configuration file", readme_en)
+        os.remove(readme_en)
+        os.makedirs(os.path.join(tmp, "doc", "man"), exist_ok=True)
+        man = os.path.join(tmp, "doc", "man", "we.1")
+        run('.SH TUI COMMANDS\n\\fB/config\\fR configures settings.\n', 0, path=man)
     print("glossary-check self-test: " + ("ok" if ok else "FAIL"))
     return 0 if ok else 1
 
