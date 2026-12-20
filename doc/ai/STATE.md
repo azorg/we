@@ -1807,3 +1807,15 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   все 4 локальные модели ответили `OK`.
 - Обновлены `TODO.md` (WE-0063 закрыт), `doc/ai/plans/README.md`,
   `AGENT-LOG.md`; push/тег/merge не выполнялись (`D-07`).
+
+## Сессия 2026-12-21: BUG 0040 — курсор вне поля ввода при pending-зоне
+
+- Исправлен `renderRawAt` (`internal/tui/tui.go`): позиция курсора и
+  `editorRow`/`editorTop` учитывают pending-зону (`Steering:`/`Follow-up:`)
+  и `widgetAbove` над редактором (`editorTop = visible + pendingHeight +
+  widgetAboveHeight + 2`). Симптом: во время `Working` после `/web on` и
+  постановки steering в очередь курсор уходил на строку
+  `Alt+Up return queue · Esc abort` (tmux 80x24: `(0,18)` вместо
+  `(0,20)`). Регресс `TestCursorRowWithPendingZoneAndWidgetAbove`; документ
+  `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, артефакты
+  `build/bugs/0040/repro-{before,after}.log`; `go test ./...` PASS.

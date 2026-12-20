@@ -2162,10 +2162,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	pendingLines := s.pendingZoneLines()
 	pendingHeight := len(pendingLines)
-	widgetHeight := 0
+	widgetAboveHeight := 0
 	if uiSnap.widgetAbove != "" {
-		widgetHeight += len(strings.Split(uiSnap.widgetAbove, "\n"))
+		widgetAboveHeight = len(strings.Split(uiSnap.widgetAbove, "\n"))
 	}
+	widgetHeight := widgetAboveHeight
 	if uiSnap.widgetBelow != "" {
 		widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
 	}
@@ -2521,7 +2522,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.lastFrame = append([]string(nil), outRows...)
 	s.lastFrameCols = cols
 	s.lastFrameRows = rows
-	cursorRowAbs := visible + 2 + (cursorRow - editorWinStart)
+	// The editor sits below the visible transcript, the pending queue zone
+	// and extension widgetAbove lines, plus the top rule.
+	editorTop := visible + pendingHeight + widgetAboveHeight + 2
+	cursorRowAbs := editorTop + (cursorRow - editorWinStart)
 	if cursorRowAbs < 1 {
 		cursorRowAbs = 1
 	}
@@ -2537,7 +2541,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	s.editorRow = cursorRowAbs
 	s.editorCol = cursorColAbs
-	s.editorTop = visible + 2
+	s.editorTop = editorTop
 	cursorShow := "\x1b[?25h"
 	if s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") {
 		cursorShow = "\x1b[?25l"

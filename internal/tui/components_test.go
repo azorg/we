@@ -6,6 +6,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -348,6 +349,47 @@ func TestRetryAndPendingZoneRender(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("render missing %q: %q", want, text)
 		}
+	}
+}
+
+func TestCursorRowWithPendingZoneAndWidgetAbove(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	host := NewUIHost()
+	host.SetWidget("above", "widget above")
+	s := &session{
+		out: f, busy: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, ui: host,
+		queue: &fakeQueueController{steering: []string{"steer next"}, followUps: []string{"follow later"}},
+	}
+	s.cursor = 3
+	s.renderRawAt(f, []rune("abc"), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	body := string(data)
+	if i := strings.Index(body, "\x1b[2J\x1b[H"); i >= 0 {
+		body = body[i+len("\x1b[2J\x1b[H"):]
+	}
+	rows := strings.Split(body, "\r\n")
+	rule := -1
+	for i, r := range rows {
+		if strings.TrimSpace(r) == strings.Repeat("─", 80) {
+			rule = i
+			break
+		}
+	}
+	if rule < 0 {
+		t.Fatalf("top rule not found in render: %q", rows)
+	}
+	want := rule + 2
+	if s.editorRow != want {
+		t.Fatalf("editorRow = %d, want %d (pending zone and widgetAbove must shift the cursor)", s.editorRow, want)
+	}
+	if !strings.Contains(body, "\x1b["+strconv.Itoa(want)+";4H") {
+		t.Errorf("render does not place cursor at row %d col 4: %q", want, body)
 	}
 }
 

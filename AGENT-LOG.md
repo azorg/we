@@ -3351,3 +3351,30 @@
   `doc/ai/STATE.md`; старые `~/.we` убран из рабочего пути, новый
   `~/.we` содержит итоговую конфигурацию 7 моделей. Push/тег/merge не
   выполнялись (`D-07`).
+
+## Сессия 2026-12-21: BUG 0040 — курсор вне поля ввода при pending-зоне над редактором
+
+- Симптом (Автор 2026-12-21): во время `Working` после `/web on` и
+  отправки дополнительного текста в очередь (`queued steering: ...`)
+  аппаратный курсор оказывался вне поля ввода — на строке pending-зоны
+  `Alt+Up return queue · Esc abort`.
+- Воспроизведено в tmux 80x24 (`build/bugs/0040/repro-before.log`):
+  линейки 0-based 19/21, редактор — строка 20, `Steering:` — 17,
+  `Alt+Up` — 18, курсор `(0,18)`.
+- Первопричина: `internal/tui/tui.go` `renderRawAt` считал
+  `cursorRowAbs := visible + 2 + ...` без `pendingHeight` и
+  `widgetAboveHeight` (pending-зона и `widgetAbove` добавляются в кадр
+  над верхней линейкой; формула появилась в `5fe1bf8` до этих строк).
+- Исправление: `editorTop := visible + pendingHeight + widgetAboveHeight
+  + 2`, от него считаются `cursorRowAbs` и `s.editorTop`.
+- Регресс: `TestCursorRowWithPendingZoneAndWidgetAbove`
+  (`internal/tui/components_test.go`) — падал ДО (`editorRow = 17,
+  want 21`), проходит ПОСЛЕ; tmux-репро ПОСЛЕ — курсор `(0,20)`
+  (`build/bugs/0040/repro-after.log`).
+- Документ: `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`
+  (P1, ИСПРАВЛЕН). `go test ./internal/tui -count=1`, `go test ./...`,
+  `make blanklines-check`, `make check` PASS (tmux 44/44, e2e 17/17).
+- Наблюдение вне объёма: `/web on` во время `Working` не меняет
+  `web tools` для уже запущенного `Run` (включая steering-ход) —
+  `execCtx` фиксирует флаг в `startExec`; вынесено в документ 0040 §9
+  без изменения поведения.
