@@ -1,1 +1,1 @@
-WORKING assistant 2026-12-20T18:19:17Z BUG 0035: subagent inherits bare parent model id
+DONE assistant 2026-12-20T18:24:27Z BUG 0035 fixed: subagentParentRef; regression TestSubagentRunnerInheritsBareParentModel; make check PASS; commit 542e16d; no push
