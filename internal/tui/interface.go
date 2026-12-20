@@ -1,0 +1,106 @@
+// File: "interface.go"
+
+package tui
+
+import (
+	"context"
+	"io"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+	sessionpkg "github.com/azorg/we/internal/session"
+)
+
+// Streams groups the terminal streams used by the TUI.
+type Streams struct {
+	Stdin  io.Reader
+	Stdout io.Writer
+	Stderr io.Writer
+}
+
+// Executor runs one prompt through the agent core using the requested mode,
+// model and approver. It is provided by cmd/we so the TUI reuses the core.
+type Executor func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, onEvent func(core.Event)) (core.Result, error)
+
+// Previewer builds a masked provider request preview without sending it.
+type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
+
+// Summarizer asks the selected model for a compaction summary.
+type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)
+
+// ExtensionCommand is a dynamic slash command contributed by an extension.
+type ExtensionCommand struct {
+	Name        string
+	Description string
+	Run         func(args []string) (string, error)
+}
+
+// Options configures one TUI session.
+type Options struct {
+	Streams     Streams
+	WorkDir     string
+	Config      config.Config
+	Permissions *perm.Service
+	Redaction   *redact.Engine
+	ModelRef    string
+	TuiMode     string
+	Thinking    string
+	Mode        core.PermissionMode
+	Executor    Executor
+	Previewer   Previewer
+	Summarizer  Summarizer
+	// ExtensionCommands are dynamic slash commands advertised by extensions.
+	ExtensionCommands []ExtensionCommand
+	// UIHost is the shared UI bridge used by extension UI API calls.
+	UIHost       *UIHost
+	SessionStore *sessionpkg.FileStore
+	// InitialSession preloads an existing or forked session into the TUI.
+	InitialSession *sessionpkg.Session
+	// SessionName sets the display name for a newly started session.
+	SessionName string
+	// Resume opens the interactive session picker on startup.
+	Resume bool
+	// ModelsPatterns limits the model picker and Ctrl+P cycling to matches.
+	ModelsPatterns []string
+	// ExtensionPaths loads explicit extension paths (--extension/-e).
+	ExtensionPaths []string
+	// NoExtensions disables extension discovery but still honors explicit paths.
+	NoExtensions bool
+	// SkillPaths loads explicit skill files/directories (--skill).
+	SkillPaths []string
+	// NoSkills disables skill discovery but still honors explicit paths.
+	NoSkills bool
+	// PromptPaths loads explicit prompt template files/directories.
+	PromptPaths []string
+	// NoPrompts disables prompt template discovery but honors explicit paths.
+	NoPrompts bool
+	// ThemePaths loads explicit theme files/directories (--theme).
+	ThemePaths []string
+	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
+	NoThemes bool
+	// InitialTheme overrides the initial theme for this run (--use-theme).
+	InitialTheme string
+	// NoMCP disables MCP startup and hides MCP from startup resource sections.
+	NoMCP bool
+	// NoTools disables extension/tool loading and hides tool extensions.
+	NoTools bool
+	// NoContextFiles excludes AGENTS.md/CLAUDE.md context instructions.
+	NoContextFiles bool
+	// MCPResources lists loaded MCP servers with scope for startup sections.
+	MCPResources []string
+	// ProjectTrusted overrides the stored project trust decision when non-nil.
+	ProjectTrusted *bool
+	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
+	SkipSetupWizard bool
+}
+
+// App is the TUI component contract.
+type App interface {
+	// Run starts the interactive session and returns when the user exits.
+	Run(ctx context.Context, opts Options) error
+}
+
+// EOF: "interface.go"

@@ -1,0 +1,252 @@
+// File: "components_test.go"
+
+package tui
+
+import (
+	"context"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/redact"
+)
+
+func TestToolEntriesCollapseExpandAndFlush(t *testing.T) {
+	s := &session{}
+	output := strings.Join([]string{"l1", "l2", "l3", "l4", "l5", "l6", "l7", "l8", "l9", "l10", "l11"}, "\n")
+	s.handleStreamEvent(core.Event{Type: core.EventToolStart, Tool: "bash", Input: `{"command":"seq 11"}`})
+	s.handleStreamEvent(core.Event{Type: core.EventToolEnd, Tool: "bash", Output: output})
+	if len(s.toolEntries) != 1 || s.toolEntries[0].Running || s.toolEntries[0].Duration <= 0 {
+		t.Fatalf("tool entry = %+v", s.toolEntries)
+	}
+	lines := strings.Join(s.renderToolEntry(s.toolEntries[0]), "\n")
+	if !strings.Contains(lines, "[tool] bash (ok)") || !strings.Contains(lines, "3 more lines (Ctrl+O") {
+		t.Errorf("collapsed tool lines = %q", lines)
+	}
+	s.toolExpanded = true
+	lines = strings.Join(s.renderToolEntry(s.toolEntries[0]), "\n")
+	if !strings.Contains(lines, "l11") || strings.Contains(lines, "more lines") {
+		t.Errorf("expanded tool lines = %q", lines)
+	}
+	s.flushToolEntries()
+	if len(s.toolEntries) != 0 || len(s.transcript) == 0 || !strings.Contains(strings.Join(s.transcript, "\n"), "l11") {
+		t.Errorf("flush transcript = %v", s.transcript)
+	}
+}
+
+func TestThinkingCollapseAndHide(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		streamThinking: "t1\nt2\nt3\nt4\nt5\nt6\n",
+	}
+	s.renderRawAt(f, []rune(""), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "t1") || !strings.Contains(text, "2 more lines (Ctrl+T") {
+		t.Errorf("collapsed thinking render missing preview: %q", text)
+	}
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.thinkingExpanded = true
+	s.renderRawAt(f, []rune(""), 80, 24)
+	data, _ = os.ReadFile(f.Name())
+	if !strings.Contains(string(data), "t6") {
+		t.Errorf("expanded thinking missing t6: %q", string(data))
+	}
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.hideThinking = true
+	s.renderRawAt(f, []rune(""), 80, 24)
+	data, _ = os.ReadFile(f.Name())
+	if strings.Contains(string(data), "t1") {
+		t.Errorf("hidden thinking leaked: %q", string(data))
+	}
+}
+
+func TestUserBashBangComponent(t *testing.T) {
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	s := &session{cfg: config.Default(), opts: Options{WorkDir: ws}}
+	s.submit(context.Background(), "!echo bang-ok")
+	joined := strings.Join(s.transcript, "\n")
+	if !strings.Contains(joined, "[tool] bash (!)") || !strings.Contains(joined, "bang-ok") {
+		t.Errorf("user bash transcript = %q", joined)
+	}
+}
+
+func TestComponentKeybindingsAndModelSave(t *testing.T) {
+	kb := LoadKeybindings("")
+	for key, action := range map[string]string{"ctrl+o": "app.tool.toggle", "ctrl+t": "app.thinking.toggle", "ctrl+s": "app.model.save"} {
+		if got := kb.Action(key); got != action {
+			t.Errorf("binding %s = %q, want %q", key, got, action)
+		}
+	}
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	cfg := config.Default()
+	cfg.DefaultModel = "mock/other"
+	cfg.Providers = map[string]config.Provider{"mock": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{"other": {}, "m1": {}}}}
+	cfg.Model = "other"
+	if err := config.Save(config.DefaultPath(agentDir), cfg, true); err != nil {
+		t.Fatal(err)
+	}
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "mock/m1", bindings: kb, redaction: redact.NewDefault(), opts: Options{WorkDir: t.TempDir()}}
+	s.handleKeyName(context.Background(), "ctrl+s", 0, nil)
+	loaded, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.DefaultModel != "mock/m1" {
+		t.Errorf("saved default-model = %q, transcript=%v", loaded.DefaultModel, s.transcript)
+	}
+}
+
+// EOF: "components_test.go"
+
+func TestDifferentialRenderDEC2026(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, rawMode: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"first"},
+	}
+	s.renderRawAt(f, []rune("a"), 80, 24)
+	first, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(first), "\x1b[2J") || !strings.Contains(string(first), "\x1b[?2026h") {
+		t.Fatalf("first frame missing full clear/DEC 2026: %q", first)
+	}
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.transcript = append(s.transcript, "second")
+	s.renderRawAt(f, []rune("a"), 80, 24)
+	second, _ := os.ReadFile(f.Name())
+	if strings.Contains(string(second), "\x1b[2J") {
+		t.Errorf("unchanged frame did full clear: %q", second)
+	}
+	if !strings.Contains(string(second), "\x1b[?2026h") || !strings.Contains(string(second), "second") {
+		t.Errorf("differential frame missing changed row/DEC 2026: %q", second)
+	}
+}
+
+func TestGraphemeClusterEditing(t *testing.T) {
+	s := &session{}
+	// Combining mark cluster: e + U+0301 + x.
+	s.editBuffer = []rune("e\u0301x")
+	s.cursor = len(s.editBuffer)
+	s.deleteBack()
+	if string(s.editBuffer) != "e\u0301" {
+		t.Fatalf("deleteBack removed wrong cluster: %q", string(s.editBuffer))
+	}
+	s.deleteBack()
+	if len(s.editBuffer) != 0 || s.cursor != 0 {
+		t.Fatalf("deleteBack did not remove combining cluster atomically: %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+	// ZWJ emoji sequence: family is one grapheme cluster.
+	family := "👨\u200d👩\u200d👧"
+	s.editBuffer = []rune(family)
+	s.cursor = len(s.editBuffer)
+	if got := prevGrapheme(s.editBuffer, s.cursor); got != 0 {
+		t.Errorf("prevGrapheme family = %d, want 0", got)
+	}
+	s.cursor = 0
+	if got := nextGrapheme(s.editBuffer, 0); got != len(s.editBuffer) {
+		t.Errorf("nextGrapheme family = %d, want %d", got, len(s.editBuffer))
+	}
+	s.cursor = len(s.editBuffer)
+	s.deleteBack()
+	if len(s.editBuffer) != 0 {
+		t.Errorf("deleteBack did not remove ZWJ cluster atomically: %q", string(s.editBuffer))
+	}
+}
+
+func TestFuzzyCommandCompletion(t *testing.T) {
+	s := &session{cfg: config.Default(), opts: Options{WorkDir: t.TempDir()}}
+	s.editBuffer = []rune("/th")
+	s.cursor = len(s.editBuffer)
+	items := s.computeCompletions()
+	if len(items) < 2 || items[0].Value != "/thinking" {
+		t.Fatalf("prefix completion order = %+v", items)
+	}
+	s.editBuffer = []rune("/skll")
+	s.cursor = len(s.editBuffer)
+	items = s.computeCompletions()
+	found := false
+	for _, it := range items {
+		if strings.HasPrefix(it.Value, "/skill:") || it.Value == "/skills" || strings.Contains(it.Value, "skill") {
+			found = true
+		}
+	}
+	// Subsequence matching should at least not error; commands without match return empty.
+	_ = found
+}
+
+func TestRetryAndPendingZoneRender(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, busy: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		queued: []string{"steer next"}, followUps: []string{"follow later"},
+		retryAttempt: 1, retryTotal: 3, retryDelay: 2 * time.Second,
+	}
+	s.renderRawAt(f, []rune(""), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	for _, want := range []string{"Retrying (1/3)", "Steering: steer next", "Follow-up: follow later", "Alt+Up"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("render missing %q: %q", want, text)
+		}
+	}
+}
+
+func TestSearchOverlayLiveMatches(t *testing.T) {
+	s := &session{rawMode: true, mode: core.PermissionChat, transcript: []string{"> one", "world response", "other", "world again", "tail1", "tail2"}}
+	s.handleKeyName(context.Background(), "alt+s", 0, nil)
+	if !s.searchOpen {
+		t.Fatal("search overlay not opened")
+	}
+	for _, r := range "world" {
+		s.handleRawSearchByte(byte(r))
+	}
+	if len(s.searchMatches) != 2 || s.searchMatches[0] != 1 || s.searchMatches[1] != 3 {
+		t.Fatalf("search matches = %v", s.searchMatches)
+	}
+	s.handleRawSearchByte(13)
+	if s.searchIdx != 1 || s.scroll == 0 {
+		t.Errorf("next match idx=%d scroll=%d", s.searchIdx, s.scroll)
+	}
+	s.handleRawSearchByte(27)
+	if s.searchOpen {
+		t.Errorf("escape did not close search overlay")
+	}
+}

@@ -1,0 +1,305 @@
+package ext // import "github.com/azorg/we/pkg/ext"
+
+
+FUNCTIONS
+
+func DescriptionText(d any) string
+    DescriptionText returns a readable description (string or {ru,en}).
+
+func ExpandPrompt(content, args string) string
+    ExpandPrompt substitutes $ARGUMENTS and $1..$N placeholders.
+
+func GenerateSigningKey() (privPEM, pubPEM []byte, fingerprint string, err error)
+    GenerateSigningKey creates an Ed25519 private/public key pair in PEM form
+    and returns the SHA-256 fingerprint of the public key.
+
+func InspectPack(packPath, trustedKeysDir string) (Manifest, PackMeta, error)
+    InspectPack verifies pack checksums/signature, parses the manifest,
+    and reports the review hash and signature trust status without extracting.
+
+func Install(packPath, destRoot string, overwrite bool) (Info, Manifest, error)
+    Install verifies and extracts a .we-pack into destRoot/<name> without
+    executing its contents. Existing destination requires overwrite=true.
+
+func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, Manifest, PackMeta, error)
+    InstallWithOptions verifies, extracts and installs a .we-pack without
+    executing its contents.
+
+func IsEnabled(dir, name string) bool
+    IsEnabled reports whether name is enabled (unset defaults to true).
+
+func Lint(dir string) (Manifest, []Diagnostic, error)
+    Lint validates the manifest and entry file in dir.
+
+func ManifestPath(dir string) string
+    ManifestPath returns the manifest path in dir (YAML default, JSON second).
+
+func New(baseDir, name, runtime string) (string, error)
+    New scaffolds a new extension directory with manifest, entry and README.
+
+func ParseFrontmatter(text string) (map[string]string, string, error)
+    ParseFrontmatter splits optional YAML-like frontmatter (--- ... ---) from
+    markdown content and returns simple key:value fields.
+
+func PublicKeyFingerprint(pub ed25519.PublicKey) string
+    PublicKeyFingerprint returns the SHA-256 hex fingerprint of an Ed25519 key.
+
+func ResolveSkillFile(path string) string
+    ResolveSkillFile returns the SKILL.md file for a skill directory or the
+    given file path unchanged.
+
+func Runtimes() []string
+    Runtimes lists supported extension runtimes.
+
+func SaveState(dir string, st ExtensionState) error
+    SaveState writes extension state atomically with 0600 permissions.
+
+func SetEnabled(dir, name string, enabled bool) error
+    SetEnabled persists the enabled flag for name.
+
+func StatePath(dir string) string
+    StatePath returns the extension state store path in dir (extensions.yaml
+    default; extensions.json is the second/legacy format when present).
+
+func Uninstall(root, name string) error
+    Uninstall removes an installed extension directory under root after
+    validating its name and manifest. It refuses symlinks and paths outside
+    root.
+
+func ValidateName(name string) error
+    ValidateName checks an extension identifier against the manifest rules.
+
+func ValidateSkill(path string) (Skill, []Diagnostic, error)
+    ValidateSkill validates one SKILL.md file or skill directory: YAML
+    frontmatter with a valid name and description plus a non-empty Markdown
+    body. It returns the parsed skill even when diagnostics are present.
+
+
+TYPES
+
+type Diagnostic struct {
+	Field   string `json:"field,omitempty"`
+	Message string `json:"message"`
+}
+    Diagnostic is one lint/validation message.
+
+func Validate(m Manifest) []Diagnostic
+    Validate checks manifest fields and permission safety (deny-by-default).
+
+type ExtensionState struct {
+	// Extensions maps extension name to enabled state.
+	Extensions map[string]bool `yaml:"extensions,omitempty" json:"extensions,omitempty"`
+}
+    ExtensionState stores per-extension enabled flags by name (default true).
+
+func LoadState(dir string) (ExtensionState, error)
+    LoadState reads extension state (missing file => empty/default states).
+
+type Info struct {
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Runtime   string `json:"runtime"`
+	Path      string `json:"path"`
+	Valid     bool   `json:"valid"`
+	Entry     string `json:"entry,omitempty"`
+	ErrorText string `json:"error,omitempty"`
+}
+    Info describes a discovered extension.
+
+func List(roots ...string) []Info
+    List discovers extensions in roots (directories containing
+    manifest.yaml/json).
+
+type InstallOptions struct {
+	Overwrite      bool
+	TrustedKeysDir string
+}
+    InstallOptions controls pack installation.
+
+type LuaOptions struct {
+	// Timeout limits each initialization/invoke/event call (default 5s).
+	Timeout time.Duration
+	// MaxScriptBytes limits the entry script size (default 1 MiB).
+	MaxScriptBytes int
+	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
+	MaxResultBytes int
+	// MaxLogs caps retained log lines (default 200).
+	MaxLogs int
+	// WorkDir is the workspace root used by capability APIs (fs/exec).
+	WorkDir string
+	// UI receives optional TUI/CLI UI API calls from the extension.
+	UI UI
+}
+    LuaOptions configures the in-process Lua runtime limits.
+
+type LuaRuntime struct {
+	L *lua.LState
+	// Has unexported fields.
+}
+    LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
+    deny-by-default environment (no os/io/package/dofile/loadfile).
+
+func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
+    StartLua launches a Lua extension from its manifest entry.
+
+func (r *LuaRuntime) Close()
+    Close closes the runtime without invoking shutdown().
+
+func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
+    Event calls event(name, payload) if present.
+
+func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
+    Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
+
+func (r *LuaRuntime) Logs() []string
+    Logs returns retained extension log lines.
+
+func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
+    Register calls the script's register() function if present.
+
+func (r *LuaRuntime) Reload(ctx context.Context) error
+    Reload re-initializes the Lua state and re-runs the entry script.
+
+func (r *LuaRuntime) Shutdown(ctx context.Context) error
+    Shutdown calls shutdown() if present and closes the Lua state.
+
+type Manifest struct {
+	// Name is the extension identifier.
+	Name string `yaml:"name" json:"name"`
+	// Version is the SemVer version.
+	Version string `yaml:"version" json:"version"`
+	// APIVersion must be "1".
+	APIVersion string `yaml:"api_version" json:"api_version"`
+	// Runtime is prompt, lua, go, python, mcp, or skill.
+	Runtime string `yaml:"runtime" json:"runtime"`
+	// Description is a string or {ru,en} mapping.
+	Description any `yaml:"description,omitempty" json:"description,omitempty"`
+	// Entry is the entry file relative to the extension directory.
+	Entry string `yaml:"entry,omitempty" json:"entry,omitempty"`
+	// Permissions lists explicit capabilities (default deny).
+	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
+	// Provides lists tools/commands/hooks/providers.
+	Provides map[string]any `yaml:"provides,omitempty" json:"provides,omitempty"`
+	// Flags lists registered long flags.
+	Flags []string `yaml:"flags,omitempty" json:"flags,omitempty"`
+}
+    Manifest is the extension manifest (manifest.yaml|json).
+
+func LoadManifest(path string) (Manifest, error)
+    LoadManifest reads a manifest.yaml|json file.
+
+func Pack(dir, outPath string) (string, Manifest, error)
+    Pack writes a .we-pack (tar.gz) with manifest, files and MANIFEST.sha256.
+
+func PackSigned(dir, outPath, keyPath string) (string, Manifest, error)
+    PackSigned writes a .we-pack and adds MANIFEST.sig signed by the Ed25519
+    private key in keyPath.
+
+type PackMeta struct {
+	ReviewHash        string `json:"review-hash"`
+	Signed            bool   `json:"signed"`
+	SignatureStatus   string `json:"signature-status"` // none|verified|untrusted
+	SignerFingerprint string `json:"signer-fingerprint,omitempty"`
+}
+    PackMeta describes the review hash and signature of a .we-pack.
+
+type Prompt struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
+	Path    string `json:"path"`
+}
+    Prompt is a loaded markdown prompt template (/name).
+
+func LoadPromptPaths(paths ...string) []Prompt
+    LoadPromptPaths loads explicit prompt template files or directories
+    (--prompt-template). Directories contribute their direct markdown files.
+
+func LoadPrompts(roots ...string) []Prompt
+    LoadPrompts discovers markdown prompt templates under roots/*.md.
+
+type Registration struct {
+	// Tools are tool definitions advertised by the extension.
+	Tools []any `json:"tools,omitempty"`
+	// Commands are command definitions advertised by the extension.
+	Commands []any `json:"commands,omitempty"`
+	// Hooks are hook names advertised by the extension.
+	Hooks []any `json:"hooks,omitempty"`
+}
+    Registration is the normalized register response from a process extension.
+
+type RuntimeClient struct {
+	// Has unexported fields.
+}
+    RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions (Go and
+    Python runtimes per SPEC-D 5.9). Every call is line-delimited JSON.
+
+func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
+    StartRuntime validates and launches a Go or Python process extension.
+
+    Go extensions must provide an executable entry (a built binary, not a .go
+    source file); Python extensions run with the system python3. Lua and other
+    runtimes return a RuntimeUnavailableError. No permissions are granted
+    implicitly: permissions remain deny-by-default and callers must enforce the
+    declared manifest permissions before invoking the process.
+
+func (c *RuntimeClient) Close() error
+    Close terminates the extension process and closes pipes.
+
+func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) error
+    Event sends a lifecycle notification event to the extension.
+
+func (c *RuntimeClient) File() string
+    File returns the extension directory associated with the client.
+
+func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
+    Initialize performs the initialize handshake with manifest and permissions.
+
+func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
+    Invoke calls one registered tool/command by name with arguments.
+
+func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
+    Register calls register and returns advertised tools/commands/hooks.
+
+func (c *RuntimeClient) Shutdown(ctx context.Context) error
+    Shutdown calls shutdown, closes the process, and waits for exit.
+
+type RuntimeUnavailableError struct {
+	Runtime string
+	Reason  string
+}
+    RuntimeUnavailableError reports a missing or unsupported runtime.
+
+func (e *RuntimeUnavailableError) Error() string
+
+type Skill struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Content     string `json:"content"`
+	Path        string `json:"path"`
+}
+    Skill is a loaded SKILL.md resource.
+
+func LoadSkillPaths(paths ...string) []Skill
+    LoadSkillPaths loads explicit skill files or directories (--skill).
+    A path may be a markdown skill file, a directory containing SKILL.md,
+    or a directory of skill subdirectories/markdown files.
+
+func LoadSkills(roots ...string) []Skill
+    LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
+    root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
+
+type UI interface {
+	Notify(text string)
+	SetStatus(text string)
+	SetWidget(position, text string)
+	SetHeader(text string)
+	SetFooter(text string)
+	SetWorkingMessage(text string)
+	SetWorkingIndicator(text string)
+	SetHiddenThinkingLabel(text string)
+	Select(ctx context.Context, title string, options []string) (string, error)
+	Confirm(ctx context.Context, title string) (bool, error)
+	Input(ctx context.Context, title, defaultValue string) (string, error)
+}
+    UI is the optional UI capability contract exposed to extensions.
+

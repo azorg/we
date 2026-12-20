@@ -17,7 +17,9 @@ err()  { echo "scaffold-check: FAIL: $*" >&2; fail=1; }
 
 required=(
   AGENTS.md
-  CODING-STANDARD.md
+  doc/CODING-STANDARD.md
+  FEATURES.md
+  FEATURES.pdf
   IDEA.md
   IDEA.pdf
   LICENSE
@@ -54,6 +56,7 @@ if [ -s "$ROOT/VERSION.txt" ]; then
     fi
   }
   check_version_file "IDEA.md"
+  check_version_file "FEATURES.md"
   check_version_file "doc/SPEC/README.md"
   for spec in "$ROOT"/doc/SPEC/SPEC*.md; do
     [ -f "$spec" ] || continue
@@ -73,8 +76,20 @@ if [ -s "$ROOT/IDEA.md" ] && [ -s "$ROOT/IDEA.pdf" ]; then
   fi
 fi
 
+# FEATURES.pdf must carry the SHA-256 fingerprint of FEATURES.md.
+if [ -s "$ROOT/FEATURES.md" ] && [ -s "$ROOT/FEATURES.pdf" ]; then
+  digest=$(sha256sum "$ROOT/FEATURES.md" | awk '{print $1}')
+  if command -v pdftotext >/dev/null 2>&1; then
+    if ! pdftotext "$ROOT/FEATURES.pdf" - 2>/dev/null | grep -F "FEATURES-SHA256:$digest" >/dev/null; then
+      err "FEATURES.pdf is stale: FEATURES-SHA256 does not match FEATURES.md"
+    fi
+  else
+    note "SKIP FEATURES.pdf fingerprint check (pdftotext not found)"
+  fi
+fi
+
 # Unresolved template placeholders in root documents/STATE.
-for rel in AGENTS.md CODING-STANDARD.md README.md README.en.md \
+for rel in AGENTS.md doc/CODING-STANDARD.md README.md README.en.md \
            doc/ai/STATE.md doc/ai/quality/DECISIONS.md; do
   [ -f "$ROOT/$rel" ] || continue
   if grep -nE '<ПРОЕКТ>|<проект>|ГГГГ-ММ-ДД|<\.\.\.>' "$ROOT/$rel" >/dev/null 2>&1; then
@@ -87,6 +102,48 @@ if [ -f "$AI_RND/tools/check-links.py" ]; then
   python3 "$AI_RND/tools/check-links.py" "$ROOT" || fail=1
 else
   note "SKIP markdown links (no $AI_RND/tools/check-links.py)"
+fi
+
+# The project TUI testing skill must cover current normative TUI
+# requirements and the current TUI check registry range (drift gate).
+skill_rel=".agents/skills/we-tui-testing/SKILL.md"
+if [ -s "$ROOT/$skill_rel" ] && [ -s "$ROOT/doc/SPEC/SPEC.md" ]; then
+  req_min=$(grep -hoE 'REQ-TUI-[0-9]{3}' "$ROOT"/doc/SPEC/SPEC*.md 2>/dev/null \
+    | sed -E 's/^REQ-TUI-([0-9]{3})$/\1/' | sort -n | head -1 || true)
+  req_max=$(grep -hoE 'REQ-TUI-[0-9]{3}' "$ROOT"/doc/SPEC/SPEC*.md 2>/dev/null \
+    | sed -E 's/^REQ-TUI-([0-9]{3})$/\1/' | sort -n | tail -1 || true)
+  if [ -n "$req_min" ] && [ -n "$req_max" ]; then
+    covered=0
+    while IFS= read -r range; do
+      [ -n "$range" ] || continue
+      lo=$(printf '%s\n' "$range" | sed -E 's/^REQ-TUI-([0-9]{3})\.\..*$/\1/')
+      hi=$(printf '%s\n' "$range" | sed -E 's/^.*\.\.([0-9]{3})$/\1/')
+      if [ "$lo" = "$req_min" ] && [ "$hi" = "$req_max" ]; then
+        covered=1
+      fi
+    done < <(grep -oE 'REQ-TUI-[0-9]{3}\.\.[0-9]{3}' "$ROOT/$skill_rel" 2>/dev/null || true)
+    [ "$covered" -eq 1 ] || err "$skill_rel REQ-TUI range must cover $req_min..$req_max"
+  fi
+fi
+
+if [ -s "$ROOT/$skill_rel" ] && [ -s "$ROOT/doc/ai/qa/TUI-CHECKS.tsv" ]; then
+  ui_min=$(awk -F'\t' 'NR>1 && $1 ~ /^UI-[0-9][0-9][0-9]$/ {print substr($1,4)}' \
+    "$ROOT/doc/ai/qa/TUI-CHECKS.tsv" | sort -n | head -1 || true)
+  ui_max=$(awk -F'\t' 'NR>1 && $1 ~ /^UI-[0-9][0-9][0-9]$/ {print substr($1,4)}' \
+    "$ROOT/doc/ai/qa/TUI-CHECKS.tsv" | sort -n | tail -1 || true)
+  if [ -n "$ui_min" ] && [ -n "$ui_max" ]; then
+    covered=0
+    while IFS= read -r range; do
+      [ -n "$range" ] || continue
+      lo=$(printf '%s\n' "$range" | sed -E 's/^UI-([0-9]{3})\.\..*$/\1/')
+      hi=$(printf '%s\n' "$range" | sed -E 's/^.*\.\.(UI-)?([0-9]{3})$/\2/')
+      if [ "$lo" = "$ui_min" ] && [ "$hi" = "$ui_max" ]; then
+        covered=1
+      fi
+    done < <(grep -oE '(^|[^A-Z-])UI-[0-9]{3}\.\.(UI-)?[0-9]{3}' "$ROOT/$skill_rel" 2>/dev/null \
+      | sed -E 's/^[^U]+//' || true)
+    [ "$covered" -eq 1 ] || err "$skill_rel UI range must cover UI-$ui_min..UI-$ui_max"
+  fi
 fi
 
 # VERSION.txt must be X.Y.Z.

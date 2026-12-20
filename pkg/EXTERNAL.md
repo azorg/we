@@ -28,25 +28,30 @@
 
 ## 2. Внешние модули
 
-Пока пусто: `go.mod` без внешних зависимостей (каркас/IDEA, Go-кода нет).
-
 | Модуль | Версия | Что берём | Зачем | Где |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| `github.com/azorg/xlog` | v1.5.0 | логгер/ротация | штатный логгер (`D-12`) | `internal/log` |
+| `github.com/azorg/cterm` | v0.0.6 | `pkg/yconf` (YAML/JSON с комментариями/миграцией) | конфигурация (`D-12`) | `internal/config` |
+| `github.com/goccy/go-yaml` | v1.19.2 | YAML-сериализация | yconf и YAML-хранилища `auth.yaml`/`permissions.yaml` (`D-26`) | `internal/config`, `internal/perm` |
+| `go.yaml.in/yaml/v3` | v3.0.6 | YAML-дерево | косвенная (yconf) | — |
+| `gopkg.in/natefinch/lumberjack.v2` | v2.2.1 | ротация логов | косвенная (xlog) | — |
+| `github.com/yuin/gopher-lua` | v1.1.1 | встроенный Lua 5.1 VM | Lua-рантайм расширений (`D-33`, `SPEC-D` §5.9) | `pkg/ext` |
 
-Планируемые к обоснованию в SPEC (подключать только после записи здесь,
-D-12; внешние модули — осознанный минимум):
-- `github.com/azorg/xlog` — журналирование (штатный логгер, `D-12`);
-- `github.com/azorg/cterm/pkg/yconf`, `confdoc`, `genconf`,
-  `atomicwrite`, `duration`, `expandhome`, `flagoptional` — YAML/JSON-
-  конфигурация с комментариями/миграцией и утилиты (pure Go; импорт
-  модуля cterm, без Fyne-пакетов; при подключении версия фиксируется);
-- `github.com/goccy/go-yaml`, `go.yaml.in/yaml/v3` — зависимости yconf
-  (если используются через cterm-пакеты);
-- pure-Go SQLite — если сессии/история потребуют SQLite (альтернатива —
-  файлы JSONL/JSON);
-- `github.com/yuin/gopher-lua` (чистый Go, без CGO) — встроенный
-  Lua-рантайм расширений;
+Подключённые внешние модули (D-12; внешние модули — осознанный минимум):
+- `github.com/azorg/xlog` v1.5.0 — журналирование (штатный логгер, `D-12`);
+- `github.com/azorg/cterm` v0.0.6 — используется `pkg/yconf` для
+  YAML/JSON-конфигурации с комментариями и миграцией (импорт только
+  нужных пакетов, без Fyne);
+- `github.com/goccy/go-yaml` v1.19.2 — YAML (в т.ч. напрямую для
+  `auth.yaml`/`permissions.yaml`, `D-26`);
+- `go.yaml.in/yaml/v3` v3.0.6 — зависимость yconf (косвенная);
+- `gopkg.in/natefinch/lumberjack.v2` v2.2.1 — ротация логов xlog
+  (косвенная);
+- `github.com/yuin/gopher-lua` v1.1.1 — чистый Go Lua 5.1 VM для
+  in-process рантайма расширений (`D-33`).
+
+Планируемые к обоснованию в SPEC (подключать только после записи здесь):
+- pure-Go SQLite — если сессии/история потребуют SQLite (сейчас JSONL);
 - `golang.org/x/term` (и `github.com/creack/pty` для PTY-тестов) — для
   адаптированного CLI/REPL-слоя по мотивам `cnet/pkg/xterm` (`D-13`).
 

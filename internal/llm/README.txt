@@ -1,0 +1,451 @@
+package llm // import "github.com/azorg/we/internal/llm"
+
+Package llm implements LLM provider clients for We Extend.
+
+The initial slice provides the OpenCode Go provider using the Anthropic
+Messages-compatible endpoint at opencode.ai/inference/go/anthropic. Requests are
+plain JSON over HTTPS and require both x-api-key and x-opencode-session headers.
+
+The package is transport-only: it does not read configuration files, persist
+sessions, or log secrets. Callers supply credentials and model selection and
+should not include API keys in error messages or logs.
+
+CONSTANTS
+
+const (
+	// DefaultOpenCodeGoProvider is the built-in provider identifier.
+	DefaultOpenCodeGoProvider = "opencode-go"
+
+	// DefaultOpenCodeGoBaseURL is the Anthropic-compatible OpenCode Go API base.
+	DefaultOpenCodeGoBaseURL = "https://opencode.ai/inference/go/anthropic"
+
+	// DefaultOpenCodeGoModel is the default chat model identifier.
+	DefaultOpenCodeGoModel = "deepseek-v4.1-flash"
+
+	// AnthropicVersion is sent in the anthropic-version header.
+	AnthropicVersion = "2023-06-01"
+)
+    Default provider settings for the OpenCode Go endpoint.
+
+const (
+	// APIAnthropicMessages is the Anthropic Messages API.
+	APIAnthropicMessages = "anthropic-messages"
+	// APIOpenAICompletions is the OpenAI chat completions API.
+	APIOpenAICompletions = "openai-completions"
+	// APIGoogleGenerative is the Google Generative Language API.
+	APIGoogleGenerative = "google-generative-ai"
+	// APIOllama is the native Ollama chat API.
+	APIOllama = "ollama"
+)
+    API identifiers supported by the built-in provider adapters.
+
+const (
+	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
+	DefaultMaxRetries = 2
+	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
+	DefaultRetryBaseDelay = 500 * time.Millisecond
+)
+const MaxImageBytes = 5 << 20
+    MaxImageBytes is the maximum raw image size accepted for image attachments.
+
+
+VARIABLES
+
+var ErrEmptyPrompt = errors.New("llm: empty prompt")
+    ErrEmptyPrompt is returned when a prompt is empty.
+
+var ErrEmptyResponse = errors.New("llm: empty provider response")
+    ErrEmptyResponse is returned when a provider response has no usable output.
+
+var ErrMissingAPIKey = errors.New("llm: missing API key")
+    ErrMissingAPIKey is returned when no API key is supplied.
+
+
+FUNCTIONS
+
+func APIRequiresKey(api string) bool
+    APIRequiresKey reports whether api requires a non-empty credential.
+
+func DefaultAPIKeyEnv(api string) string
+    DefaultAPIKeyEnv returns a conventional environment variable name for api.
+
+func DefaultBaseURL(api string) string
+    DefaultBaseURL returns the built-in API base URL for canonical api.
+
+func ImageMediaType(path string) (string, bool)
+    ImageMediaType returns the image MIME type for a supported image extension.
+
+func NormalizeAPI(api string) (string, bool)
+    NormalizeAPI maps an API identifier or alias to its canonical form.
+
+func NormalizeThinking(level string) string
+    NormalizeThinking maps a thinking level
+    (off/minimal/low/medium/high/xhigh/max) to its canonical lowercase form;
+    unknown/empty returns "".
+
+func Retryable(err error) bool
+    Retryable reports whether err is a transient provider/network failure that
+    may be retried before response bytes are received.
+
+func SupportedAPIs() []string
+    SupportedAPIs returns the canonical API identifiers in stable order.
+
+func ThinkingBudget(level string) int
+    ThinkingBudget returns the provider thinking budget for a level (0 = off).
+
+func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
+    WithRetryCallback attaches a callback invoked before each retry sleep.
+
+
+TYPES
+
+type AnthropicClient struct {
+	// BaseURL is the API base (for OpenCode Go:
+	// https://opencode.ai/inference/go/anthropic).
+	BaseURL string
+
+	// APIKey is the provider API key (sent as x-api-key).
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// SessionID is sent as x-opencode-session for routing.
+	SessionID string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+
+	// Headers are extra request headers (provider/model overrides).
+	Headers map[string]string
+}
+    AnthropicClient calls an Anthropic Messages-compatible endpoint.
+
+func NewOpenCodeGo(apiKey, model string) *AnthropicClient
+    NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
+
+func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response, error)
+    Messages sends a Messages API request and decodes the response.
+
+func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream sends a streaming Messages API request and invokes onDelta
+    for incremental text/thinking updates, returning the finalized response.
+    Servers that ignore stream:true and return JSON are decoded normally.
+
+func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, error)
+    Send sends one user prompt to the provider.
+
+type ContentBlock struct {
+	// Type is "text", "thinking", "tool_use", "tool_result", or "image".
+	Type string `json:"type"`
+
+	// Text is visible text for text blocks.
+	Text string `json:"text,omitempty"`
+
+	// MediaType is the image MIME type for image blocks (for example "image/png").
+	MediaType string `json:"media_type,omitempty"`
+
+	// Data is base64-encoded image data for image blocks.
+	Data string `json:"data,omitempty"`
+
+	// Thinking is reasoning text for thinking blocks.
+	Thinking string `json:"thinking,omitempty"`
+
+	// Signature preserves provider thinking signatures.
+	Signature string `json:"signature,omitempty"`
+
+	// ID is a tool_use block identifier.
+	ID string `json:"id,omitempty"`
+
+	// Name is a tool name for tool_use blocks.
+	Name string `json:"name,omitempty"`
+
+	// Input is raw JSON input for tool_use blocks.
+	Input json.RawMessage `json:"input,omitempty"`
+
+	// ToolUseID links a tool_result to a tool_use block.
+	ToolUseID string `json:"tool_use_id,omitempty"`
+
+	// Content is text output for tool_result blocks.
+	Content string `json:"content,omitempty"`
+
+	// IsError marks a failed tool_result.
+	IsError bool `json:"is_error,omitempty"`
+}
+    ContentBlock is one block in user/assistant/tool content. Image blocks carry
+    base64 data and a media type (for example "image/png").
+
+func ImageBlock(mediaType string, data []byte) ContentBlock
+    ImageBlock returns an image ContentBlock with base64-encoded data.
+
+type Delta struct {
+	// Type is "text" or "thinking".
+	Type string
+
+	// Text is the incremental content.
+	Text string
+}
+    Delta is one incremental streaming update from a provider.
+
+type DeltaHandler func(Delta)
+    DeltaHandler receives incremental streaming updates.
+
+type GoogleClient struct {
+	// BaseURL is the API base (default https://generativelanguage.googleapis.com).
+	BaseURL string
+
+	// APIKey is the Google API key (sent as x-goog-api-key).
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+
+	// Headers are extra request headers.
+	Headers map[string]string
+}
+    GoogleClient calls the Google Generative Language generateContent API.
+
+func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, error)
+    Messages sends a generateContent request and decodes the response.
+
+func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream sends a streaming generateContent request (SSE) and invokes
+    onDelta for incremental text/thinking updates.
+
+func (c *GoogleClient) Send(ctx context.Context, prompt string) (*Response, error)
+    Send sends one user prompt to the provider.
+
+type HTTPError struct {
+	// StatusCode is the HTTP status code.
+	StatusCode int
+
+	// Body is a truncated, safe excerpt of the provider error body.
+	Body string
+}
+    HTTPError describes a non-2xx provider response without exposing secrets.
+
+func (e *HTTPError) Error() string
+    Error implements error.
+
+type Message struct {
+	// Role is "user" or "assistant".
+	Role string `json:"role"`
+
+	// Content is either a string or a list of content blocks.
+	Content any `json:"content"`
+}
+    Message is one chat message in an Anthropic Messages request.
+
+type MessagesClient interface {
+	// Messages performs one Messages API request.
+	Messages(ctx context.Context, req Request) (*Response, error)
+}
+    MessagesClient is the provider-neutral messages client contract.
+
+func NewClient(spec ProviderSpec, model string) (MessagesClient, error)
+    NewClient constructs the provider client and wraps it with the bounded
+    transient-retry policy (429/502/503/504 and network errors before output).
+
+type OllamaClient struct {
+	// BaseURL is the API base (default http://localhost:11434).
+	BaseURL string
+
+	// APIKey is an optional bearer token for protected Ollama endpoints.
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+
+	// Headers are extra request headers.
+	Headers map[string]string
+}
+    OllamaClient calls the native Ollama /api/chat endpoint.
+
+func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, error)
+    Messages sends an Ollama chat request and decodes the response.
+
+func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream sends a streaming Ollama /api/chat request (NDJSON) and
+    invokes onDelta for incremental content/thinking updates.
+
+func (c *OllamaClient) Send(ctx context.Context, prompt string) (*Response, error)
+    Send sends one user prompt to the provider.
+
+type OpenAIClient struct {
+	// BaseURL is the API base (for example https://api.openai.com/v1).
+	BaseURL string
+
+	// APIKey is the optional provider API key (sent as Bearer token).
+	APIKey string
+
+	// Model is the default model identifier.
+	Model string
+
+	// UserAgent is sent as User-Agent.
+	UserAgent string
+
+	// HTTPClient performs the request; nil uses a default 90s client.
+	HTTPClient *http.Client
+
+	// Headers are extra request headers.
+	Headers map[string]string
+}
+    OpenAIClient calls an OpenAI-compatible chat completions endpoint.
+
+func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, error)
+    Messages sends an OpenAI chat completions request and decodes the response.
+
+func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream sends a streaming OpenAI chat completions request and invokes
+    onDelta for incremental text/thinking updates.
+
+func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, error)
+    Send sends one user prompt to the provider.
+
+type Provider interface {
+	// Send sends one user prompt and returns the assistant response.
+	Send(ctx context.Context, prompt string) (*Response, error)
+}
+    Provider is the chat completion component contract.
+
+type ProviderSpec struct {
+	// API is the API identifier (canonical or alias).
+	API string
+
+	// BaseURL overrides the API base URL; empty uses the API default.
+	BaseURL string
+
+	// APIKey is the provider credential (may be empty for local providers).
+	APIKey string
+
+	// Headers are extra HTTP headers sent with each request.
+	Headers map[string]string
+
+	// SessionID is the optional provider session/routing identifier.
+	SessionID string
+
+	// HTTPClient overrides the default HTTP client (tests/timeouts).
+	HTTPClient *http.Client
+
+	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	Timeout time.Duration
+}
+    ProviderSpec configures one provider client created by NewClient.
+
+type Request struct {
+	// Model is the provider model identifier.
+	Model string `json:"model"`
+
+	// MaxTokens limits the generated response length.
+	MaxTokens int `json:"max_tokens"`
+
+	// System is the optional system prompt.
+	System string `json:"system,omitempty"`
+
+	// Messages is the conversation transcript.
+	Messages []Message `json:"messages"`
+
+	// Tools are tool definitions exposed to the model.
+	Tools []Tool `json:"tools,omitempty"`
+
+	// Stream requests streaming responses from the provider.
+	Stream bool `json:"stream,omitempty"`
+
+	// Thinking is the normalized thinking level (off..max; provider-specific
+	// payloads are built by adapters and not serialized directly).
+	Thinking string `json:"-"`
+}
+    Request is a provider-neutral Messages request.
+
+type Response struct {
+	// ID is the provider message identifier.
+	ID string `json:"id"`
+
+	// Type is the response object type.
+	Type string `json:"type"`
+
+	// Role is the assistant role.
+	Role string `json:"role"`
+
+	// Model is the resolved model identifier.
+	Model string `json:"model"`
+
+	// Content contains text/thinking blocks returned by the model.
+	Content []ContentBlock `json:"content"`
+
+	// StopReason is the provider stop reason.
+	StopReason string `json:"stop_reason,omitempty"`
+
+	// Usage is the raw provider usage object.
+	Usage map[string]any `json:"usage,omitempty"`
+
+	// WireBytes is the raw provider response size in bytes when known.
+	WireBytes int `json:"-"`
+}
+    Response is a provider-neutral Messages response.
+
+func (r *Response) Text() string
+    Text returns all visible text blocks joined with newlines.
+
+type RetryClient struct {
+	// Inner is the wrapped provider client.
+	Inner MessagesClient
+	// MaxRetries is the number of additional attempts (default 2).
+	MaxRetries int
+	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
+	BaseDelay time.Duration
+}
+    RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
+    transient failures before any response bytes are emitted.
+
+func NewRetryClient(inner MessagesClient) *RetryClient
+    NewRetryClient wraps inner with the default retry policy.
+
+func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, error)
+    Messages sends req with retries for transient errors.
+
+func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+    MessagesStream streams req with retries only while no delta has been
+    emitted. Once any text/thinking delta was delivered, errors are returned
+    immediately (no duplicate content).
+
+type RetryInfo struct {
+	Attempt int
+	Total   int
+	Delay   time.Duration
+}
+    RetryInfo describes one scheduled retry (for UI status indicators).
+
+type StreamingClient interface {
+	MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+}
+    StreamingClient is implemented by providers that support streaming while
+    returning the same finalized Response shape as Messages.
+
+type Tool struct {
+	// Name is the tool name.
+	Name string `json:"name"`
+
+	// Description explains what the tool does.
+	Description string `json:"description,omitempty"`
+
+	// InputSchema is a JSON Schema for tool arguments.
+	InputSchema map[string]any `json:"input_schema"`
+}
+    Tool describes a tool exposed to the model (Anthropic schema).
+

@@ -1,0 +1,157 @@
+// File: "tools_filter.go"
+
+package cmd
+
+import (
+	"fmt"
+	"path"
+	"sort"
+	"strings"
+
+	"github.com/azorg/we/internal/tools"
+)
+
+func splitToolSpecs(values []string) []string {
+	var out []string
+	for _, v := range values {
+		for _, part := range strings.Split(v, ",") {
+			part = strings.TrimSpace(part)
+			if part != "" {
+				out = append(out, part)
+			}
+		}
+	}
+	return out
+}
+
+func toolNameMatches(pattern, name string) bool {
+	if pattern == name {
+		return true
+	}
+	if strings.ContainsAny(pattern, "*?[") {
+		ok, err := path.Match(pattern, name)
+		return err == nil && ok
+	}
+	return false
+}
+
+// filterToolRegistry selects tools according to SPEC-D --tools semantics:
+// an allowlist (plain names) or +name/-name adjustments; --exclude-tools is a
+// denylist applied last; --no-tools disables all; --no-builtin-tools removes
+// built-in tools while keeping MCP tools. MCP tools are preserved under an
+// allowlist unless it explicitly mentions mcp__*.
+func filterToolRegistry(src *tools.Registry, builtins map[string]bool, toolsFlag, excludeFlag []string, noTools, noBuiltin bool) (*tools.Registry, error) {
+	out := tools.NewRegistry()
+	if noTools || src == nil {
+		return out, nil
+	}
+	names := src.SortedNames()
+	keep := map[string]bool{}
+	allow := splitToolSpecs(toolsFlag)
+	hasPlain := false
+	for _, spec := range allow {
+		if !strings.HasPrefix(spec, "+") && !strings.HasPrefix(spec, "-") {
+			hasPlain = true
+		}
+	}
+	if hasPlain {
+		// allowlist mode: start empty, keep plain/+ names, remove -names
+		for _, spec := range allow {
+			if strings.HasPrefix(spec, "-") {
+				continue
+			}
+			pattern := strings.TrimPrefix(spec, "+")
+			matched := false
+			for _, n := range names {
+				if toolNameMatches(pattern, n) {
+					keep[n] = true
+					matched = true
+				}
+			}
+			if !matched && !strings.ContainsAny(pattern, "*?[") {
+				return nil, fmt.Errorf("unknown tool in --tools: %s", pattern)
+			}
+		}
+		// Preserve MCP tools unless the allowlist explicitly mentions mcp__.
+		mcpMentioned := false
+		for _, spec := range allow {
+			if strings.Contains(spec, "mcp__") {
+				mcpMentioned = true
+			}
+		}
+		if !mcpMentioned {
+			for _, n := range names {
+				if strings.HasPrefix(n, "mcp__") {
+					keep[n] = true
+				}
+			}
+		}
+		for _, spec := range allow {
+			if strings.HasPrefix(spec, "-") {
+				pattern := strings.TrimPrefix(spec, "-")
+				for _, n := range names {
+					if toolNameMatches(pattern, n) {
+						delete(keep, n)
+					}
+				}
+			}
+		}
+	} else {
+		for _, n := range names {
+			keep[n] = true
+		}
+		for _, spec := range allow {
+			neg := strings.HasPrefix(spec, "-")
+			pattern := strings.TrimPrefix(strings.TrimPrefix(spec, "+"), "-")
+			matched := false
+			for _, n := range names {
+				if toolNameMatches(pattern, n) {
+					matched = true
+					if neg {
+						delete(keep, n)
+					} else {
+						keep[n] = true
+					}
+				}
+			}
+			if !matched && !strings.ContainsAny(pattern, "*?[") {
+				return nil, fmt.Errorf("unknown tool in --tools: %s", pattern)
+			}
+		}
+	}
+	if noBuiltin {
+		for n := range keep {
+			if builtins[n] {
+				delete(keep, n)
+			}
+		}
+	}
+	for _, spec := range splitToolSpecs(excludeFlag) {
+		for _, n := range names {
+			if toolNameMatches(spec, n) {
+				delete(keep, n)
+			}
+		}
+	}
+	selected := make([]string, 0, len(keep))
+	for n := range keep {
+		selected = append(selected, n)
+	}
+	sort.Strings(selected)
+	for _, n := range selected {
+		if tool, ok := src.Get(n); ok {
+			out.Register(tool)
+		}
+	}
+	return out, nil
+}
+
+func builtinToolNames() map[string]bool {
+	set := map[string]bool{}
+	for _, n := range tools.NewBuiltins().Names() {
+		set[n] = true
+	}
+	return set
+}
+
+// EOF: "tools_filter.go"

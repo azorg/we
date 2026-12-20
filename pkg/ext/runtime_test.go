@@ -1,0 +1,217 @@
+// File: "runtime_test.go"
+
+package ext
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+)
+
+func TestRuntimePython(t *testing.T) {
+	base := t.TempDir()
+	dir, err := New(base, "pyruntime", "python")
+	if err != nil {
+		t.Fatal(err)
+	}
+	py := `import sys, json
+for line in sys.stdin:
+    line = line.strip()
+    if not line:
+        continue
+    req = json.loads(line)
+    if "id" not in req:
+        if req.get("method") == "event":
+            sys.stderr.write("event " + str(req.get("params", {}).get("event", "")) + "\n")
+        continue
+    m = req.get("method", "")
+    if m == "initialize":
+        res = {"name": "pyruntime", "protocol": "we-ext/1"}
+    elif m == "register":
+        res = {"tools": [{"name": "echo"}], "commands": [{"name": "hi"}], "hooks": ["session_start"]}
+    elif m == "invoke":
+        res = {"ok": True, "name": req.get("params", {}).get("name"), "arguments": req.get("params", {}).get("arguments")}
+    elif m == "shutdown":
+        res = {"bye": True}
+    else:
+        res = {}
+    sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": req["id"], "result": res}) + "\n")
+    sys.stdout.flush()
+`
+	if err := os.WriteFile(filepath.Join(dir, "main.py"), []byte(py), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := StartRuntime(dir, m)
+	if err != nil {
+		t.Skipf("python runtime unavailable: %v", err)
+	}
+	defer c.Close()
+	ctx := context.Background()
+	info, err := c.Initialize(ctx)
+	if err != nil || info["protocol"] != "we-ext/1" {
+		t.Fatalf("Initialize = %v err=%v", info, err)
+	}
+	reg, err := c.Register(ctx)
+	if err != nil || len(reg.Tools) != 1 || len(reg.Hooks) != 1 {
+		t.Fatalf("Register = %+v err=%v", reg, err)
+	}
+	res, err := c.Invoke(ctx, "echo", map[string]any{"text": "hi"})
+	if err != nil {
+		t.Fatalf("Invoke: %v", err)
+	}
+	var out map[string]any
+	if err := json.Unmarshal(res, &out); err != nil || out["name"] != "echo" {
+		t.Fatalf("Invoke result = %s err=%v", string(res), err)
+	}
+	if err := c.Event(ctx, "session_start", map[string]any{"id": "s1"}); err != nil {
+		t.Fatalf("Event: %v", err)
+	}
+	if err := c.Shutdown(ctx); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+}
+
+func TestRuntimePythonUnavailable(t *testing.T) {
+	base := t.TempDir()
+	dir, err := New(base, "pyunavail", "python")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	empty := t.TempDir()
+	t.Setenv("PATH", empty)
+	_, err = StartRuntime(dir, m)
+	var unavailable *RuntimeUnavailableError
+	if err == nil || !errors.As(err, &unavailable) || !strings.Contains(err.Error(), "runtime unavailable") {
+		t.Fatalf("StartRuntime without python3 = %v", err)
+	}
+}
+
+func TestRuntimeGoRequiresExecutable(t *testing.T) {
+	base := t.TempDir()
+	dir, err := New(base, "goruntime", "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" {
+		if _, err := StartRuntime(dir, m); err == nil || !strings.Contains(err.Error(), "not executable") {
+			t.Fatalf("non-executable go entry = %v", err)
+		}
+	}
+}
+
+func TestRuntimeGoUsesBuiltSiblingBinary(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell wrapper test is POSIX-only")
+	}
+	base := t.TempDir()
+	dir, err := New(base, "gobuilt", "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Simulate `go build -o main main.go` with a tiny executable wrapper.
+	script := `import sys, json
+for line in sys.stdin:
+    req = json.loads(line) if line.strip() else {}
+    if "id" not in req: continue
+    res = {"name":"gobuilt","protocol":"we-ext/1"} if req.get("method")=="initialize" else {}
+    sys.stdout.write(json.dumps({"jsonrpc":"2.0","id":req["id"],"result":res})+"\n"); sys.stdout.flush()
+`
+	py := filepath.Join(dir, "server.py")
+	if err := os.WriteFile(py, []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	main := filepath.Join(dir, "main")
+	if err := os.WriteFile(main, []byte("#!/bin/sh\nexec python3 "+py+" \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := StartRuntime(dir, m)
+	if err != nil {
+		t.Skipf("python3 unavailable: %v", err)
+	}
+	defer c.Close()
+	if _, err := c.Initialize(context.Background()); err != nil {
+		t.Fatalf("Initialize via built main: %v", err)
+	}
+}
+
+func TestRuntimeGoExecutableWrapper(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell wrapper test is POSIX-only")
+	}
+	base := t.TempDir()
+	dir, err := New(base, "gowrap", "go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	py := filepath.Join(dir, "server.py")
+	script := `import sys, json
+for line in sys.stdin:
+    req = json.loads(line) if line.strip() else {}
+    if "id" not in req: continue
+    res = {"ok": True} if req.get("method") == "initialize" else {}
+    sys.stdout.write(json.dumps({"jsonrpc":"2.0","id":req["id"],"result":res})+"\n"); sys.stdout.flush()
+`
+	if err := os.WriteFile(py, []byte(script), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	entry := filepath.Join(dir, "main.go")
+	wrapper := "#!/bin/sh\nexec python3 " + py + " \"$@\"\n"
+	if err := os.WriteFile(entry, []byte(wrapper), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err := StartRuntime(dir, m)
+	if err != nil {
+		t.Skipf("python3 unavailable: %v", err)
+	}
+	defer c.Close()
+	if _, err := c.Initialize(context.Background()); err != nil {
+		t.Fatalf("Initialize: %v", err)
+	}
+	if err := c.Shutdown(context.Background()); err != nil {
+		t.Fatalf("Shutdown: %v", err)
+	}
+}
+
+func TestRuntimeLuaUnavailable(t *testing.T) {
+	base := t.TempDir()
+	dir, err := New(base, "luaruntime", "lua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := LoadManifest(ManifestPath(dir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = StartRuntime(dir, m)
+	var unavailable *RuntimeUnavailableError
+	if err == nil || !errors.As(err, &unavailable) {
+		t.Fatalf("lua runtime = %v, want RuntimeUnavailableError", err)
+	}
+}
+
+// EOF: "runtime_test.go"

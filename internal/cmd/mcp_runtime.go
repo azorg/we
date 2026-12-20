@@ -1,0 +1,339 @@
+// File: "mcp_runtime.go"
+
+package cmd
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/azorg/cterm/pkg/yconf"
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/mcp"
+)
+
+type mcpHashState struct {
+	Hashes map[string]string `yaml:"hashes,omitempty" json:"hashes,omitempty"`
+}
+
+func mcpHashesPath(dir string) string {
+	if strings.TrimSpace(dir) == "" {
+		dir = config.DefaultDir()
+	}
+	return filepath.Join(dir, "mcp-hashes.yaml")
+}
+
+func loadMCPHashes(dir string) (map[string]string, error) {
+	path := mcpHashesPath(dir)
+	var st mcpHashState
+	if err := yconf.Read(&st, path); err != nil {
+		if os.IsNotExist(err) {
+			return map[string]string{}, nil
+		}
+		return nil, err
+	}
+	if st.Hashes == nil {
+		st.Hashes = map[string]string{}
+	}
+	return st.Hashes, nil
+}
+
+func saveMCPHashes(dir string, hashes map[string]string) error {
+	path := mcpHashesPath(dir)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	return yconf.Write(mcpHashState{Hashes: hashes}, path)
+}
+
+// effectiveMCPForTools loads user MCP config and includes the project overlay
+// only when the workspace has an explicit trusted decision.
+func attachMCPTokens(cfg mcp.Config) mcp.Config {
+	for name, srv := range cfg.Servers {
+		if strings.TrimSpace(srv.URL) == "" || strings.TrimSpace(srv.AccessToken) != "" {
+			continue
+		}
+		if tok, ok, err := config.LoadOAuthToken(config.DefaultDir(), "mcp:"+name); err == nil && ok {
+			srv.AccessToken = tok
+			cfg.Servers[name] = srv
+		}
+	}
+	return cfg
+}
+
+func effectiveMCPForTools(workspace string) (mcp.Config, error) {
+	return effectiveMCPForToolsTrusted(workspace, projectTrusted(workspace))
+}
+
+func effectiveMCPForToolsTrusted(workspace string, trusted bool) (mcp.Config, error) {
+	user, err := mcp.Load(mcp.GlobalPath(config.DefaultDir()))
+	if err != nil {
+		return mcp.Config{}, err
+	}
+	if !trusted {
+		return attachMCPTokens(user), nil
+	}
+	proj, err := mcp.Load(mcp.ProjectPath(workspace))
+	if err != nil {
+		return mcp.Config{}, err
+	}
+	return attachMCPTokens(mcp.Merge(user, proj)), nil
+}
+
+// mcpResourceSummary lists configured enabled MCP servers with scope for the
+// TUI startup resource section.
+func mcpResourceSummary(workspace string, trusted bool) []string {
+	agentDir := config.DefaultDir()
+	userCfg, _ := mcp.Load(mcp.GlobalPath(agentDir))
+	var projCfg mcp.Config
+	if trusted {
+		projCfg, _ = mcp.Load(mcp.ProjectPath(workspace))
+	}
+	var items []string
+	for _, name := range userCfg.Names() {
+		srv := userCfg.Servers[name]
+		if !srv.IsEnabled() {
+			continue
+		}
+		if _, overridden := projCfg.Servers[name]; overridden {
+			continue
+		}
+		items = append(items, "user mcp:"+name)
+	}
+	for _, name := range projCfg.Names() {
+		srv := projCfg.Servers[name]
+		if !srv.IsEnabled() {
+			continue
+		}
+		items = append(items, "project mcp:"+name)
+	}
+	sort.Strings(items)
+	return items
+}
+
+func sanitizeMCPName(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-' {
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	out := b.String()
+	if out == "" {
+		return "server"
+	}
+	return out
+}
+
+// registerMCPTools starts enabled stdio MCP servers, lists their tools and
+// registers them as mcp__<server>__<tool> in reg. Failures are returned as
+// warnings so one bad server does not prevent the agent from running.
+// The returned cleanup function must be called to close server processes.
+func registerMCPTools(reg *tools.Registry, workspace string) (func(), []string, error) {
+	return registerMCPToolsWithTrust(reg, workspace, projectTrusted(workspace))
+}
+
+type mcpToolEntry struct {
+	name     string
+	server   string
+	original string
+	desc     string
+	schema   map[string]any
+	client   mcp.Client
+}
+
+func registerMCPToolEntry(reg *tools.Registry, e mcpToolEntry) {
+	mcpName := e.original
+	mc := e.client
+	reg.Register(tools.Tool{
+		Name:        e.name,
+		Description: e.desc,
+		Schema:      e.schema,
+		Handler: func(ctx context.Context, _ string, input json.RawMessage, _ tools.Policy) (tools.Result, error) {
+			args := map[string]any{}
+			if len(input) > 0 {
+				if err := json.Unmarshal(input, &args); err != nil {
+					return tools.Result{Output: "mcp error: invalid tool arguments: " + err.Error(), IsError: true}, nil
+				}
+			}
+			res, err := mc.CallTool(ctx, mcpName, args)
+			if err != nil {
+				return tools.Result{Output: "mcp error: " + err.Error(), IsError: true}, nil
+			}
+			text := res.Text()
+			if text == "" && len(res.Content) > 0 {
+				if data, err := json.Marshal(res.Content); err == nil {
+					text = string(data)
+				}
+			}
+			return tools.Result{Output: text, IsError: res.IsError}, nil
+		},
+	})
+}
+
+func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bool) (func(), []string, error) {
+	cfg, err := effectiveMCPForToolsTrusted(workspace, trusted)
+	if err != nil {
+		return func() {}, nil, err
+	}
+	var warnings []string
+	var clients []mcp.Client
+	cleanup := func() {
+		for _, c := range clients {
+			_ = c.Close()
+		}
+	}
+	used := map[string]bool{}
+	registered := map[string]bool{}
+	var deferred []mcpToolEntry
+	hashes, hashErr := loadMCPHashes(config.DefaultDir())
+	if hashErr != nil {
+		warnings = append(warnings, fmt.Sprintf("mcp tool hash state: %v", hashErr))
+		hashes = map[string]string{}
+	}
+	hashesChanged := false
+	for _, name := range cfg.Names() {
+		srv := cfg.Servers[name]
+		if !srv.IsEnabled() {
+			continue
+		}
+		exposure := strings.ToLower(strings.TrimSpace(srv.Exposure))
+		if exposure == "" {
+			exposure = "direct"
+		}
+		if exposure != "direct" && exposure != "deferred" && exposure != "codemode" {
+			warnings = append(warnings, fmt.Sprintf("mcp server %q: unknown exposure %q skipped", name, exposure))
+			continue
+		}
+		if offlineMode() && strings.TrimSpace(srv.URL) != "" {
+			warnings = append(warnings, fmt.Sprintf("mcp server %q skipped: offline mode (--offline)", name))
+			continue
+		}
+		client, err := mcp.StartClient(srv)
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("mcp server %q: %v", name, err))
+			continue
+		}
+		clients = append(clients, client)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		info, err := client.Initialize(ctx)
+		if err != nil {
+			cancel()
+			warnings = append(warnings, fmt.Sprintf("mcp server %q: initialize: %v", name, err))
+			continue
+		}
+		_ = info
+		mcpTools, err := client.ListTools(ctx)
+		cancel()
+		if err != nil {
+			warnings = append(warnings, fmt.Sprintf("mcp server %q: tools/list: %v", name, err))
+			continue
+		}
+		toolHash := mcp.ToolsHash(mcpTools)
+		if prev, ok := hashes[name]; ok && prev != "" && prev != toolHash {
+			warnings = append(warnings, fmt.Sprintf("mcp server %q: tool definitions changed since last run (rug-pull check failed; remove %s from mcp-hashes.yaml to re-approve)", name, name))
+			continue
+		}
+		if hashes[name] != toolHash {
+			hashes[name] = toolHash
+			hashesChanged = true
+		}
+		for _, mt := range mcpTools {
+			if strings.TrimSpace(mt.Name) == "" {
+				continue
+			}
+			toolName := "mcp__" + sanitizeMCPName(name) + "__" + sanitizeMCPName(mt.Name)
+			if used[toolName] {
+				warnings = append(warnings, fmt.Sprintf("mcp server %q: duplicate tool name %q skipped", name, mt.Name))
+				continue
+			}
+			used[toolName] = true
+			schema := mt.InputSchema
+			if schema == nil {
+				schema = map[string]any{"type": "object", "properties": map[string]any{}}
+			}
+			desc := strings.TrimSpace(mt.Description)
+			if desc == "" {
+				desc = "MCP tool " + mt.Name + " from server " + name
+			}
+			entry := mcpToolEntry{name: toolName, server: name, original: mt.Name, desc: desc, schema: schema, client: client}
+			if exposure == "direct" {
+				registerMCPToolEntry(reg, entry)
+				registered[toolName] = true
+			} else {
+				deferred = append(deferred, entry)
+			}
+		}
+	}
+	if len(deferred) > 0 {
+		deferredList := append([]mcpToolEntry(nil), deferred...)
+		if _, exists := reg.Get("tool_search"); !exists {
+			reg.Register(tools.Tool{
+				Name:        "tool_search",
+				Description: "Search deferred MCP tools by name, server or description and enable matching tools for the current session.",
+				Schema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"query": map[string]any{"type": "string", "description": "Search query for deferred tools."},
+					},
+					"required": []any{"query"},
+				},
+				Handler: func(_ context.Context, _ string, input json.RawMessage, _ tools.Policy) (tools.Result, error) {
+					var in struct {
+						Query string `json:"query"`
+					}
+					if err := json.Unmarshal(input, &in); err != nil {
+						return tools.Result{Output: "tool_search error: invalid arguments", IsError: true}, nil
+					}
+					q := strings.ToLower(strings.TrimSpace(in.Query))
+					if q == "" {
+						return tools.Result{Output: "tool_search error: query is required", IsError: true}, nil
+					}
+					terms := strings.Fields(q)
+					var matched []mcpToolEntry
+					for _, e := range deferredList {
+						hay := strings.ToLower(e.name + " " + e.server + " " + e.original + " " + e.desc)
+						ok := true
+						for _, t := range terms {
+							if !strings.Contains(hay, t) {
+								ok = false
+								break
+							}
+						}
+						if ok {
+							matched = append(matched, e)
+						}
+					}
+					if len(matched) == 0 {
+						return tools.Result{Output: "no deferred MCP tools match " + in.Query}, nil
+					}
+					var lines []string
+					for _, e := range matched {
+						if !registered[e.name] {
+							registerMCPToolEntry(reg, e)
+							registered[e.name] = true
+						}
+						lines = append(lines, e.name+" — "+e.desc)
+					}
+					return tools.Result{Output: strings.Join(lines, "\n")}, nil
+				},
+			})
+		}
+	}
+	if hashesChanged {
+		if err := saveMCPHashes(config.DefaultDir(), hashes); err != nil {
+			warnings = append(warnings, fmt.Sprintf("mcp tool hash state: %v", err))
+		}
+	}
+	return cleanup, warnings, nil
+}
+
+// EOF: "mcp_runtime.go"

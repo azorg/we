@@ -1,0 +1,150 @@
+package tools // import "github.com/azorg/we/internal/tools"
+
+Package tools provides built-in file and shell tools for the we agent.
+
+The package exposes a small registry of JSON-Schema tools. It performs no
+permission checks itself: core/agent code decides whether a tool is allowed
+under the active permission mode before calling Execute.
+
+FUNCTIONS
+
+func CallResource(tool string, input json.RawMessage) string
+    CallResource extracts the permission resource (command or path) from a tool
+    call's JSON input.
+
+func ContainsSecretContent(data []byte) bool
+    ContainsSecretContent reports whether data contains a high-confidence secret
+    value (private key block, cloud/API token) that must not be read by default
+    even when the file name looks harmless (REQ-SEC-035).
+
+func SandboxKind() string
+    SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
+
+func WithLimits(ctx context.Context, l Limits) context.Context
+    WithLimits attaches tool limits to ctx.
+
+
+TYPES
+
+type Handler func(ctx context.Context, workDir string, input json.RawMessage, pol Policy) (Result, error)
+    Handler executes a tool with raw JSON input under the given guard policy.
+
+type Limits struct {
+	// BashTimeout is the default shell command timeout.
+	BashTimeout time.Duration
+	// MaxOutputBytes caps captured shell output.
+	MaxOutputBytes int
+	// MaxReadBytes caps read tool output.
+	MaxReadBytes int
+	// MaxSearchLines caps grep matches.
+	MaxSearchLines int
+	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
+	SnapshotDir string
+	// MemoryMB caps shell virtual memory (0: unlimited).
+	MemoryMB int
+	// ProcessMax caps shell process count (0: unlimited).
+	ProcessMax int
+	// FileSizeMB caps shell file writes in MB (0: unlimited).
+	FileSizeMB int
+}
+    Limits configures runtime limits for built-in tools. Zero values use the
+    package defaults.
+
+type Policy struct {
+	// AllowOutsideWorkspace permits paths outside the workspace root.
+	AllowOutsideWorkspace bool
+	// AllowProtectedWrites permits writes to agent config/rules/Git/CI paths.
+	AllowProtectedWrites bool
+	// AllowPrivilegeEscalation permits su/sudo/doas/pkexec/setuid actions.
+	AllowPrivilegeEscalation bool
+	// AllowDestructive permits destructive commands (rm -rf, dd, reset --hard).
+	AllowDestructive bool
+	// AllowNetwork permits network/exfiltration commands.
+	AllowNetwork bool
+	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
+	AllowSecretReads bool
+}
+    Policy controls the application-level safety guard for one tool call.
+    The zero value is the strict default deny policy.
+
+func AllowAllPolicy() Policy
+    AllowAllPolicy returns the full-access policy (explicit
+    --full-access/--yolo).
+
+func ApprovedPolicy() Policy
+    ApprovedPolicy returns the policy for an explicitly approved action: paths,
+    network, and destructive commands are allowed, while privilege escalation,
+    protected config writes, and secret reads still require full-access.
+
+func StrictPolicy() Policy
+    StrictPolicy returns the default guard policy (everything restricted).
+
+type Registry struct {
+	// Has unexported fields.
+}
+    Registry is the tool registry component used by the agent loop.
+
+func NewBuiltins() *Registry
+    NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls.
+
+func NewRegistry() *Registry
+    NewRegistry returns an empty tool registry.
+
+func (r *Registry) Execute(ctx context.Context, workDir, name string, input json.RawMessage) (Result, error)
+    Execute runs a tool with raw JSON input under the strict guard policy.
+
+func (r *Registry) ExecuteWithPolicy(ctx context.Context, workDir, name string, input json.RawMessage, pol Policy) (Result, error)
+    ExecuteWithPolicy runs a tool with raw JSON input under pol.
+
+func (r *Registry) Get(name string) (Tool, bool)
+    Get returns a tool by name.
+
+func (r *Registry) Names() []string
+    Names returns registered tool names in registration order.
+
+func (r *Registry) Register(tool Tool)
+    Register adds or replaces a tool by name.
+
+func (r *Registry) SortedNames() []string
+    SortedNames returns registered tool names sorted alphabetically.
+
+type Result struct {
+	// Output is the textual tool result returned to the model.
+	Output string
+
+	// IsError marks a failed tool result.
+	IsError bool
+}
+    Result is the outcome of one tool execution.
+
+type SnapshotMeta struct {
+	ID      string `json:"id"`
+	Path    string `json:"path"`
+	Rel     string `json:"rel,omitempty"`
+	Existed bool   `json:"existed"`
+	Time    string `json:"time"`
+}
+    SnapshotMeta describes one pre-change file snapshot.
+
+func ListSnapshots(dir string) ([]SnapshotMeta, error)
+    ListSnapshots returns snapshot metadata sorted newest-first.
+
+func RestoreSnapshot(dir, id string) (SnapshotMeta, error)
+    RestoreSnapshot restores one snapshot by ID. Existing files are overwritten
+    atomically; files created after a non-existing snapshot are removed.
+
+type Tool struct {
+	// Name is the unique tool name.
+	Name string
+
+	// Description is shown to the model.
+	Description string
+
+	// Schema is the JSON Schema for tool input.
+	Schema map[string]any
+
+	// Handler executes the tool.
+	Handler Handler
+}
+    Tool is one registered tool.
+

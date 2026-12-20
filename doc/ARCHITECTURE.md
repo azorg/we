@@ -14,20 +14,27 @@
 через capability-API. Компоненты — Go-пакеты:
 
 ```text
+version/                 build metadata package (Version/GitHash/BuildTime, BuildInfo)
 cmd/we/                  main: вызов internal/cmd.Main
 internal/cmd/            диспетчер команд/апплетов (D-14): App interface,
                          общие флаги/help/version/pass-through, default
 internal/cliui/          CLI/REPL: ввод/история/TAB/hotkeys/raw/cancel
                          (адаптация идей cnet/pkg/xterm, D-13)
 internal/log/            обёртка xlog: уровни/формат/ротация/поля
-internal/config/         YAML/JSON (yconf/confdoc/genconf), precedence,
-                         валидация, миграция, мастер-TUI API
+internal/config/         YAML/JSON (yconf), providers/models (много, разные
+                         API), precedence, валидация, миграция, мастер CLI/TUI
+                         (ADR-0008/D-20)
 internal/secrets/        credentials (0600), env, auth-хранилище
 internal/i18n/           каталоги RU/EN, переключение, fallback
-internal/core/           цикл агента, события, контекст/compaction,
-                         сессии (JSONL), права/подтверждения, действия
-internal/llm/            интерфейс Provider/Model/Capability, streaming,
-                         tool calls, thinking, retry/timeout, реестр
+internal/core/           UI-agnostic цикл агента: Run(Result/Event),
+                         контекст/compaction, права/подтверждения, действия
+internal/session/        JSONL-сессии (Save/Load/Latest/List), общий для UI
+cmd/we/                  CLI/TUI-фронтенд (CLI; TUI по SPEC-T)
+cmd/we-web/ (позже)      web-фронтенд (HTTP/SSE/WS) над internal/core
+cmd/we-gui/ (позже)      GUI-фронтенд на Fyne (CGO только здесь)
+internal/llm/            реестр API-адаптеров (anthropic-messages,
+                         openai-completions, локальные и др.), модели/
+                         capabilities, streaming, tool calls, retry/timeout
 internal/llm/openai/     OpenAI-совместимый адаптер (облако/локально)
 internal/llm/anthropic/  Anthropic-адаптер
 internal/llm/...         прочие адаптеры (по мере)
@@ -40,12 +47,31 @@ internal/ext/mcp/        MCP-клиент (stdio/http/OAuth, exposure)
 internal/ext/skill/      skills (SKILL.md)
 internal/ext/lua/        gopher-lua sandbox + capability bindings
 internal/ext/rpc/        Go/Python рантаймы через JSON-RPC/stdio
-internal/agent/          субагенты, роли, оркестрация, лимиты/бюджеты
+internal/agent/          субагенты/роли, оркестрация, лимиты/бюджеты;
+                         выбор модели субагента (явная/текущая/default)
 internal/tui/            full-screen TUI (уровень pi, SPEC-T)
 internal/tui/theme/      темы/цвета
 internal/diag/           doctor/--version/self-check/JSON-диагностика
-pkg/                     публичные контракты (при необходимости)
+pkg/markdown/            markdown-рендеринг (ANSI-стили, code/diff, VisibleWidth/Truncate)
+pkg/diff/                раскраска unified diff
+pkg/                     прочие публичные контракты (при необходимости)
 ```
+
+## 1a. UI-фронтенды и переиспользование ядра
+
+Ядро (`internal/core`, `internal/llm`, `internal/tools`,
+`internal/session`) не зависит от UI. Фронтенды:
+
+- `cmd/we` — CLI/TUI (сейчас CLI; TUI по `SPEC-T`);
+- `cmd/we-web` (позже) — HTTP/SSE/WS-обёртка над `core.Run`/`Event`/
+  `session`;
+- `cmd/we-gui` (позже) — Fyne GUI, вызывает то же ядро; Fyne/CGO
+  допускается только в GUI-бинаре, не в ядре/CLI/сервере.
+
+Контракт ядра: `core.Run(ctx, Options, prompt) (Result, error)`,
+`Options{History, OnEvent, Mode, Registry, Client, ...}`,
+`Event{Type, Tool, Output, IsError}`; `internal/session` — JSONL
+`Save/Load/Latest/List`. UI не дублирует логику агента.
 
 ## 2. Зависимости слоёв
 
@@ -115,7 +141,8 @@ internal/diag -> config, ext, llm, secrets (read-only)
 ## 6. Переносимость и сборка
 
 - Go 1.27+, `CGO_ENABLED=0`, `-trimpath`, версия из `VERSION.txt`.
-- Linux первично; Windows/macOS — build-теги/пути; PTY/терминал —
+- Linux (любой современный дистрибутив); Windows — кросс-сборка + дым в
+  Wine при наличии; macOS — планы; build-теги/пути; PTY/терминал —
   degraded-режим; внешние модули — `pkg/EXTERNAL.md`.
 - `xlog`, `yconf/confdoc/genconf`, `cterm`-утилиты, `gopher-lua`,
   `x/term`/`pty` — по `D-12`/`D-13`; Fyne/cgo не используются.

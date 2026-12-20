@@ -1,0 +1,1603 @@
+// File: "tui_test.go"
+
+package tui
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+	sessionpkg "github.com/azorg/we/internal/session"
+	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/markdown"
+	"github.com/azorg/we/pkg/trust"
+	"github.com/azorg/we/version"
+)
+
+func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	cfg := config.Default()
+	svc, err := perm.NewService(agentDir, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := redact.NewDefault()
+	input := strings.Join([]string{
+		"/help",
+		"/permissions allow read README.md",
+		"/permissions list",
+		"/permissions deny bash rm -rf *",
+		"/permissions revoke bash",
+		"/permissions list",
+		"/mode full-access",
+		"/full-access",
+		"/redaction status",
+		"/redaction preview mail alice@example.com",
+		"/model local/llama3.1",
+		"/redaction off",
+		"/quit",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	err = New().Run(context.Background(), Options{
+		Streams:     Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:     ws,
+		Config:      cfg,
+		Permissions: svc,
+		Redaction:   engine,
+		ModelRef:    "opencode-go/deepseek-v4.1-flash",
+		Mode:        core.PermissionChat,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{
+		"Commands:", "rule added: [project] allow read \"README.md\"",
+		"allow read \"README.md\"", "rules removed: 1",
+		"warning: full-access granted", "mode: full-access",
+		"redaction: enabled", "__WE_", "model: local/llama3.1",
+		"warning: redaction disabled",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output missing %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "alice@example.com") {
+		t.Errorf("redaction preview leaked email:\n%s", text)
+	}
+}
+
+func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, _ := perm.NewService(agentDir, ws)
+	var calls int
+	var gotPrompt, gotMode string
+	var decision core.ApprovalDecision
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+		calls++
+		gotPrompt = prompt
+		gotMode = string(mode)
+		if approver != nil {
+			d, err := approver.Approve(ctx, core.ApprovalRequest{Tool: "bash", Resource: "echo hi"})
+			if err != nil {
+				return core.Result{}, err
+			}
+			decision = d
+		}
+		return core.Result{Text: "reply text", Messages: []llm.Message{{Role: "assistant", Content: "reply text"}}}, nil
+	}
+	input := "hello world\no\n/quit\n"
+	var out bytes.Buffer
+	err := New().Run(context.Background(), Options{
+		Streams:         Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:         ws,
+		Config:          config.Default(),
+		Permissions:     svc,
+		Redaction:       redact.NewDefault(),
+		ModelRef:        "m",
+		Mode:            core.PermissionChat,
+		Executor:        executor,
+		SkipSetupWizard: true,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if calls != 1 || gotPrompt != "hello world" || gotMode != "chat" {
+		t.Errorf("executor calls=%d prompt=%q mode=%q", calls, gotPrompt, gotMode)
+	}
+	if decision != core.ApprovalOnce {
+		t.Errorf("approval decision = %q, want once", decision)
+	}
+	if !strings.Contains(out.String(), "reply text") || !strings.Contains(out.String(), "[approval]") {
+		t.Errorf("output = %q", out.String())
+	}
+}
+
+func TestLineModeApprovalGlobalOption(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, _ := perm.NewService(agentDir, ws)
+	var decision core.ApprovalDecision
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+		d, err := approver.Approve(ctx, core.ApprovalRequest{Tool: "read", Resource: "README.md"})
+		decision = d
+		return core.Result{Text: "ok"}, err
+	}
+	input := "hello\ng\n/quit\n"
+	var out bytes.Buffer
+	if err := New().Run(context.Background(), Options{
+		Streams:         Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:         ws,
+		Config:          config.Default(),
+		Permissions:     svc,
+		Redaction:       redact.NewDefault(),
+		ModelRef:        "m",
+		Mode:            core.PermissionChat,
+		Executor:        executor,
+		SkipSetupWizard: true,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if decision != core.ApprovalGlobal {
+		t.Errorf("decision = %q, want global", decision)
+	}
+	if !strings.Contains(out.String(), "o=once s=session p=project g=global") {
+		t.Errorf("approval prompt missing scope hints: %q", out.String())
+	}
+}
+
+func TestRawRenderShowsCursorAtEditor(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out:        f,
+		mode:       core.PermissionChat,
+		modelRef:   "m",
+		themeName:  "dark",
+		theme:      theme,
+		redaction:  redact.NewDefault(),
+		opts:       Options{WorkDir: "/tmp"},
+		transcript: []string{"hello", "error: demo"},
+	}
+	s.cursor = 3
+	s.renderRaw(f, []rune("abc"))
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "\x1b[?25h") {
+		t.Errorf("raw render does not show cursor: %q", text)
+	}
+	if strings.Contains(text, "\x1b[?25l") {
+		t.Errorf("raw render hides cursor")
+	}
+	if !strings.Contains(text, "\x1b[21;4H") {
+		t.Errorf("raw render does not position cursor at editor end: %q", text)
+	}
+	if !strings.Contains(text, "─") {
+		t.Errorf("raw render missing Unicode separator: %q", text)
+	}
+	if strings.Contains(text, "we 0.") {
+		t.Errorf("version should not be kept in raw header: %q", text)
+	}
+	if !strings.Contains(text, "dir:/tmp") || !strings.Contains(text, "ctx:") || !strings.Contains(text, "sess:") {
+		t.Errorf("footer missing service info: %q", text)
+	}
+	if strings.Contains(text, "cost:") {
+		t.Errorf("footer must omit cost when no tariff is configured: %q", text)
+	}
+}
+
+func TestRenderRawAdaptsToResize(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"line1", "line2"}}
+	s.cursor = 4
+	s.renderRawAt(f, []rune("abcd"), 80, 24)
+	small, _ := os.ReadFile(f.Name())
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.cursor = 4
+	s.renderRawAt(f, []rune("abcd"), 120, 40)
+	large, _ := os.ReadFile(f.Name())
+	smallS, largeS := string(small), string(large)
+	// pi-style layout: two rules around the editor; 24 rows -> editor row 21;
+	// 40 rows -> editor row 37.
+	if !strings.Contains(smallS, "\x1b[21;5H") || !strings.Contains(smallS, "\x1b[?25h") {
+		t.Errorf("80x24 render cursor missing: %q", smallS)
+	}
+	if !strings.Contains(largeS, "\x1b[37;5H") || !strings.Contains(largeS, "\x1b[?25h") {
+		t.Errorf("120x40 render did not adapt cursor row: %q", largeS)
+	}
+	if strings.Count(smallS, "─") != 160 || strings.Count(largeS, "─") != 240 {
+		t.Errorf("separator width did not adapt: 80x24=%d 120x40=%d", strings.Count(smallS, "─"), strings.Count(largeS, "─"))
+	}
+}
+
+func TestGitBranchRead(t *testing.T) {
+	dir := t.TempDir()
+	s := &session{opts: Options{WorkDir: dir}}
+	if got := s.gitBranch(); got != "" {
+		t.Errorf("non-repo branch = %q, want empty", got)
+	}
+	if err := os.MkdirAll(filepath.Join(dir, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".git", "HEAD"), []byte("ref: refs/heads/develop\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.gitBranch(); got != "develop" {
+		t.Errorf("gitBranch = %q, want develop", got)
+	}
+}
+
+func TestRawRenderMultilineEditor(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}}
+	s.editBuffer = []rune("line1\nline2")
+	s.cursor = len(s.editBuffer)
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(data)
+	if !strings.Contains(text, "line1") || !strings.Contains(text, "line2") {
+		t.Errorf("multiline lines missing: %q", text)
+	}
+	if strings.Contains(text, "⏎ ") {
+		t.Errorf("multiline still rendered with substitution symbol: %q", text)
+	}
+	// 2 editor lines + 2 rules + 2 footer lines -> visible 18; cursor row 21.
+	if !strings.Contains(text, "\x1b[21;6H") {
+		t.Errorf("multiline cursor position missing: %q", text)
+	}
+}
+
+func TestCtrlDExitSemantics(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	s := &session{bindings: LoadKeybindings(""), mode: core.PermissionChat, thinking: "off"}
+	s.handleKeyName(context.Background(), "ctrl+d", 0, nil)
+	if !s.exited {
+		t.Fatalf("Ctrl+D on empty editor did not exit")
+	}
+	s.exited = false
+	s.editBuffer = []rune("abc")
+	s.cursor = 1
+	s.handleKeyName(context.Background(), "ctrl+d", 0, nil)
+	if s.exited {
+		t.Errorf("Ctrl+D on non-empty editor should not exit")
+	}
+	if string(s.editBuffer) != "ac" || s.cursor != 1 {
+		t.Errorf("Ctrl+D non-empty = %q cursor=%d, want ac/1", string(s.editBuffer), s.cursor)
+	}
+	// Double Ctrl+C exits only after clearing (single clears).
+	s.editBuffer = []rune("x")
+	s.cursor = 1
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if s.exited || len(s.editBuffer) != 0 {
+		t.Errorf("first Ctrl+C should clear editor, exited=%v buf=%q", s.exited, string(s.editBuffer))
+	}
+	s.lastCtrlC = time.Now()
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if !s.exited {
+		t.Errorf("second Ctrl+C should exit")
+	}
+}
+
+func TestLineModeModelPicker(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p1": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m1": {Name: "M1"}, "m2": {Name: "M2"},
+		}},
+	}
+	cfg.DefaultModel = "p1/m1"
+	cfg.Normalize()
+	input := "/model\n2\n/model\n0\n/quit\n"
+	var out bytes.Buffer
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: cfg, Permissions: nil, Redaction: redact.NewDefault(),
+		ModelRef: "p1/m1", Mode: core.PermissionChat,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	if !strings.Contains(text, "select model") || !strings.Contains(text, "2) p1/m2") {
+		t.Errorf("model picker list missing: %q", text)
+	}
+	if !strings.Contains(text, "model: p1/m2") {
+		t.Errorf("model selection by number failed: %q", text)
+	}
+	if !strings.Contains(text, "model selection cancelled") {
+		t.Errorf("model picker cancel missing: %q", text)
+	}
+}
+
+func TestLineModeMarkdownRender(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+		return core.Result{Text: "# Heading\n\nHello **bold**\n- item\n```go\nfmt.Println()\n```"}, nil
+	}
+	var out bytes.Buffer
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader("hi\n/quit\n"), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
+		ModelRef: "m", Mode: core.PermissionChat, Executor: executor, SkipSetupWizard: true,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"Heading", "Hello bold", "• item", "fmt.Println()"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("markdown output missing %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "**") || strings.Contains(text, "\x1b[") {
+		t.Errorf("markdown markers/ANSI leaked in line mode:\n%s", text)
+	}
+}
+
+func TestQueueAndSearch(t *testing.T) {
+	s := &session{busy: true, mode: core.PermissionChat}
+	s.queueInput("steer me", false)
+	s.queueInput("follow me", true)
+	if len(s.queued) != 1 || len(s.followUps) != 1 {
+		t.Fatalf("queues = %v / %v", s.queued, s.followUps)
+	}
+	out := s.dequeueToEditor()
+	if !strings.Contains(out, "2 queued") || len(s.queued) != 0 || len(s.followUps) != 0 {
+		t.Errorf("dequeue = %q queues=%v/%v", out, s.queued, s.followUps)
+	}
+	if !strings.Contains(string(s.editBuffer), "steer me") || !strings.Contains(string(s.editBuffer), "follow me") {
+		t.Errorf("editor after dequeue = %q", string(s.editBuffer))
+	}
+	s.transcript = []string{"> hello", "world response", "error: demo"}
+	if got := s.handleSearch([]string{"WORLD"}); !strings.Contains(got, "2: world response") {
+		t.Errorf("search = %q", got)
+	}
+	if got := s.handleSearch([]string{"missing"}); !strings.Contains(got, "no matches") {
+		t.Errorf("search missing = %q", got)
+	}
+}
+
+func TestLineModeCustomSkillAndPrompt(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	if err := os.MkdirAll(filepath.Join(agentDir, "skills", "review"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentDir, "skills", "review", "SKILL.md"), []byte("---\nname: review\ndescription: review\n---\n\nCheck carefully.\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(agentDir, "prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentDir, "prompts", "summarize.md"), []byte("Summarize $ARGUMENTS using $1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+		got = append(got, prompt)
+		return core.Result{Text: "ok"}, nil
+	}
+	var out bytes.Buffer
+	input := "/skill:review focus on security\n/summarize title body\n/help\n/quit\n"
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
+		ModelRef: "m", Mode: core.PermissionChat, Executor: executor, SkipSetupWizard: true,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("executor prompts = %d (%v)", len(got), got)
+	}
+	if !strings.Contains(got[0], "Check carefully.") || !strings.Contains(got[0], "focus on security") {
+		t.Errorf("skill prompt = %q", got[0])
+	}
+	if got[1] != "Summarize title body using title" {
+		t.Errorf("prompt expansion = %q", got[1])
+	}
+	if !strings.Contains(out.String(), "Custom commands:") {
+		t.Errorf("help custom commands missing: %q", out.String())
+	}
+}
+
+func TestRawRenderWrapsLongLines(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	long := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-ENDMARKER"
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{long}}
+	s.renderRawAt(f, nil, 40, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "ENDMARKER") {
+		t.Errorf("long transcript line was truncated instead of wrapped: %q", text)
+	}
+}
+
+func TestCompactCommandArchives(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
+	s := &session{opts: Options{WorkDir: ws}, store: store, sess: &sessionpkg.Session{Header: sessionpkg.Header{Cwd: ws, Model: "m"}}, mode: core.PermissionChat, modelRef: "m"}
+	for i := 0; i < 10; i++ {
+		s.history = append(s.history, llm.Message{Role: "user", Content: fmt.Sprintf("msg-%d", i)})
+	}
+	out := s.handleCompact([]string{"keep decisions"})
+	if !strings.Contains(out, "compacted: removed=4 kept=6") || !strings.Contains(out, "archived=") {
+		t.Fatalf("compact output = %q", out)
+	}
+	if len(s.history) != 7 {
+		t.Errorf("history after compact = %d, want 7", len(s.history))
+	}
+	matches, _ := filepath.Glob(filepath.Join(agentDir, "sessions", "*.archive-*.jsonl"))
+	if len(matches) != 1 {
+		t.Errorf("archive files = %v", matches)
+	}
+	if got := s.handleCompact(nil); !strings.Contains(got, "compacted: removed=1") {
+		t.Errorf("second compact = %q", got)
+	}
+}
+
+func TestCompactCommandUsesModelSummarizer(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
+	called := false
+	s := &session{
+		opts: Options{WorkDir: ws, Summarizer: func(_ context.Context, modelRef, prompt string) (string, error) {
+			called = true
+			if modelRef != "p/m" || !strings.Contains(prompt, "Conversation:") {
+				t.Errorf("summarizer args ref=%q prompt=%q", modelRef, prompt)
+			}
+			return "MODEL SUMMARY", nil
+		}},
+		store: store, sess: &sessionpkg.Session{Header: sessionpkg.Header{Cwd: ws, Model: "p/m"}},
+		mode: core.PermissionChat, modelRef: "p/m",
+	}
+	cfg := config.Default()
+	cfg.Compaction.KeepRecentTokens = 10
+	s.cfg = cfg
+	for i := 0; i < 10; i++ {
+		s.history = append(s.history, llm.Message{Role: "user", Content: fmt.Sprintf("long message %d with enough words to exceed budget", i)})
+	}
+	out := s.handleCompact([]string{"focus tests"})
+	if !called || !strings.Contains(out, "compacted: removed=") || !strings.Contains(out, "archived=") {
+		t.Fatalf("model compact = %q called=%v", out, called)
+	}
+	first := s.history[0].Content.(string)
+	if !strings.Contains(first, "MODEL SUMMARY") || !strings.Contains(first, "focus tests") {
+		t.Errorf("compacted summary = %q", first)
+	}
+	// Summarizer failure keeps history intact and reports a clear error.
+	s2 := &session{opts: Options{WorkDir: ws, Summarizer: func(context.Context, string, string) (string, error) {
+		return "", fmt.Errorf("boom")
+	}}, mode: core.PermissionChat, modelRef: "p/m"}
+	cfg2 := config.Default()
+	cfg2.Compaction.KeepRecentTokens = 10
+	s2.cfg = cfg2
+	s2.history = append([]llm.Message(nil), s.history...)
+	for i := 0; i < 8; i++ {
+		s2.history = append(s2.history, llm.Message{Role: "user", Content: "more text to force compaction budget exceed"})
+	}
+	before := len(s2.history)
+	if out := s2.handleCompact(nil); !strings.Contains(out, "compact: summarize: boom") || len(s2.history) != before {
+		t.Errorf("failed summarize = %q history=%d/%d", out, len(s2.history), before)
+	}
+}
+
+func TestAutoCompactionThreshold(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p": {API: "ollama", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m": {ContextWindow: 120},
+		}},
+	}
+	cfg.Compaction.ReserveTokens = 20
+	cfg.Compaction.KeepRecentTokens = 20
+	s := &session{
+		opts: Options{WorkDir: ws}, cfg: cfg, modelRef: "p/m",
+		store: sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions")),
+		mode:  core.PermissionChat,
+	}
+	for i := 0; i < 8; i++ {
+		s.history = append(s.history, llm.Message{Role: "user", Content: strings.Repeat("context words ", 8) + fmt.Sprint(i)})
+	}
+	if err := s.maybeAutoCompact(strings.Repeat("new prompt ", 10)); err != nil {
+		t.Fatalf("maybeAutoCompact: %v", err)
+	}
+	if len(s.history) >= 8 {
+		t.Errorf("history was not auto-compacted: %d", len(s.history))
+	}
+	joined := strings.Join(s.transcript, "\n")
+	if !strings.Contains(joined, "Compacting context...") || !strings.Contains(joined, "compacted: removed=") {
+		t.Errorf("auto-compaction transcript = %q", joined)
+	}
+	// Disabled compaction leaves history untouched.
+	cfg.Compaction.Enabled = false
+	s.cfg = cfg
+	before := len(s.history)
+	s.history = append(s.history, llm.Message{Role: "user", Content: strings.Repeat("x", 2000)})
+	if err := s.maybeAutoCompact(strings.Repeat("y", 2000)); err != nil {
+		t.Fatal(err)
+	}
+	if len(s.history) != before+1 {
+		t.Errorf("disabled auto-compaction changed history: %d -> %d", before+1, len(s.history))
+	}
+}
+
+func TestLineModeProviderWizard(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	var out bytes.Buffer
+	input := "/wizard\nlocal\nollama\nhttp://127.0.0.1:11434\nllama3.1\nLlama 3.1\nwizard-secret\nY\n/quit\n"
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
+		ModelRef: "m", Mode: core.PermissionChat,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	if !strings.Contains(text, "wizard saved: provider=local api=ollama model=llama3.1") {
+		t.Errorf("wizard output = %q", text)
+	}
+	if strings.Contains(text, "wizard-secret") {
+		t.Errorf("wizard leaked API key in output: %q", text)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatalf("Load config: %v", err)
+	}
+	if cfg.DefaultModel != "local/llama3.1" || cfg.Providers["local"].API != "ollama" {
+		t.Errorf("config after wizard = %+v", cfg)
+	}
+	key, err := config.LoadAPIKey(agentDir, "local")
+	if err != nil || key != "wizard-secret" {
+		t.Errorf("stored key = %q err=%v", key, err)
+	}
+}
+
+func TestRawRenderPickerDoesNotChangeEditorCursor(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		picker: "model", pickerItems: []string{"m"}, pickerIdx: 0,
+	}
+	s.renderRawAt(f, nil, 80, 24)
+	if s.cursor != 0 {
+		t.Fatalf("picker render changed editor cursor to %d", s.cursor)
+	}
+	// Closing the picker and typing must not panic or drop text.
+	s.picker = ""
+	s.insertText("ok")
+	if string(s.editBuffer) != "ok" || s.cursor != 2 {
+		t.Fatalf("insertText after picker = %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+	s.editBuffer = nil
+	s.cursor = 99
+	s.insertText("x")
+	if string(s.editBuffer) != "x" || s.cursor != 1 {
+		t.Fatalf("insertText with bad cursor = %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+}
+
+func TestLoadResourcesProjectTrustGate(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	writeSkill := func(root, name, desc string) {
+		dir := filepath.Join(root, name)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		content := "---\nname: " + name + "\ndescription: " + desc + "\n---\n\nbody " + name + "\n"
+		if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeSkill(filepath.Join(agentDir, "skills"), "global-skill", "global")
+	writeSkill(filepath.Join(ws, ".we", "skills"), "project-skill", "project")
+	writeSkill(filepath.Join(ws, ".agents", "skills"), "agent-skill", "agents")
+	if err := os.MkdirAll(filepath.Join(agentDir, "prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(ws, ".we", "prompts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(agentDir, "prompts", "globalp.md"), []byte("global prompt\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, ".we", "prompts", "projp.md"), []byte("project prompt\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	hasSkill := func(skills []ext.Skill, name string) bool {
+		for _, sk := range skills {
+			if sk.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	hasPrompt := func(prompts []ext.Prompt, name string) bool {
+		for _, pr := range prompts {
+			if pr.Name == name {
+				return true
+			}
+		}
+		return false
+	}
+	s := &session{opts: Options{WorkDir: ws}}
+	s.loadResources()
+	if !hasSkill(s.skills, "global-skill") || !hasPrompt(s.prompts, "globalp") {
+		t.Fatalf("global resources missing: skills=%v prompts=%v", s.skills, s.prompts)
+	}
+	if hasSkill(s.skills, "project-skill") || hasSkill(s.skills, "agent-skill") || hasPrompt(s.prompts, "projp") {
+		t.Fatalf("untrusted project resources loaded: skills=%v prompts=%v", s.skills, s.prompts)
+	}
+	if err := trust.Set(agentDir, ws, trust.Trusted); err != nil {
+		t.Fatal(err)
+	}
+	s.loadResources()
+	if !hasSkill(s.skills, "project-skill") || !hasSkill(s.skills, "agent-skill") || !hasPrompt(s.prompts, "projp") {
+		t.Fatalf("trusted project resources missing: skills=%v prompts=%v", s.skills, s.prompts)
+	}
+}
+
+func TestThemesAndSettingsMenu(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, _ := perm.NewService(agentDir, ws)
+	names := ThemeNames()
+	for _, want := range []string{"dark", "light", "gost", "cyberpunk", "dracula", "gruvbox", "nord", "catppuccin", "tokyo-night", "one-dark", "one-half", "pi"} {
+		found := false
+		for _, n := range names {
+			if n == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("built-in theme %q missing from %v", want, names)
+		}
+	}
+	if th, ok := LookupTheme("gost"); !ok || th.Header == "" || th.Accent == "" {
+		t.Errorf("LookupTheme(gost) = %+v ok=%v", th, ok)
+	}
+	if th, ok := LookupTheme("pi"); !ok || th.Rule == "" || th.Footer == "" || !strings.Contains(th.Footer, "48;5;") {
+		t.Errorf("LookupTheme(pi) = %+v ok=%v", th, ok)
+	}
+	if !strings.Contains(Paint("hi", "38;5;39;1", true), "\x1b[") {
+		t.Errorf("Paint did not emit SGR escape")
+	}
+	if Paint("hi", "38;5;39;1", false) != "hi" {
+		t.Errorf("Paint with colors disabled changed text")
+	}
+	// User YAML theme.
+	themes := filepath.Join(agentDir, "themes")
+	if err := os.MkdirAll(themes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(themes, "custom.yaml"), []byte("header: \"#ff0000\"\naccent: \"214\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if !IsKnownTheme("custom") {
+		t.Errorf("user YAML theme not discovered")
+	}
+	if th, ok := LookupTheme("custom"); !ok || !strings.Contains(th.Header, "38;2;255;0;0") || th.Accent != "38;5;214" {
+		t.Errorf("custom theme = %+v ok=%v", th, ok)
+	}
+	// Settings menu and live changes.
+	input := strings.Join([]string{
+		"/settings", "3", "gost", "1", "accept-edits", "4", "6", "10", "hidden", "11", "fork", "0",
+		"/theme cyberpunk", "/reload", "/quit",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	err := New().Run(context.Background(), Options{
+		Streams:     Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:     ws,
+		Config:      config.Default(),
+		Permissions: svc,
+		Redaction:   redact.NewDefault(),
+		ModelRef:    "opencode-go/deepseek-v4.1-flash",
+		Mode:        core.PermissionChat,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"Settings (type a number", "applied: mode=accept-edits", "theme: gost", "applied: scrollbar=hidden", "applied: double-escape-action=fork", "warning: redaction disabled", "reloaded:", "theme: cyberpunk"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("settings output missing %q:\n%s", want, text)
+		}
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Theme != "cyberpunk" || cfg.FullscreenScrollbar != "hidden" || cfg.DoubleEscapeAction != "fork" {
+		t.Errorf("persisted theme/scrollbar/double-escape = %q/%q/%q", cfg.Theme, cfg.FullscreenScrollbar, cfg.DoubleEscapeAction)
+	}
+}
+
+func TestKeybindingsAndMouseParser(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	kb := LoadKeybindings("")
+	if grid := kb.Bindings["tui.editor.cursorLeft"]; len(grid) == 0 || grid[0] != "left" {
+		t.Errorf("default cursorLeft = %v", grid)
+	}
+	if err := kb.Set("tui.editor.cursorLeft", []string{"ctrl+l", "alt+x"}); err != nil {
+		t.Fatal(err)
+	}
+	kb2 := LoadKeybindings("")
+	if act := kb2.Action("ctrl+l"); act != "tui.editor.cursorLeft" {
+		t.Errorf("Action(ctrl+l) = %q", act)
+	}
+	if act := kb2.Action("alt+x"); act != "tui.editor.cursorLeft" {
+		t.Errorf("Action(alt+x) = %q", act)
+	}
+	b, x, y, press, ok := parseSGRMouse("<64;12;5M")
+	if !ok || b != 64 || x != 12 || y != 5 || !press {
+		t.Errorf("parseSGRMouse = %d %d %d %v %v", b, x, y, press, ok)
+	}
+	if b, x, y, press, ok := parseSGRMouse("<0;4;23M"); !ok || b != 0 || x != 4 || y != 23 || !press {
+		t.Errorf("parseSGRMouse click = %d %d %d %v %v", b, x, y, press, ok)
+	}
+}
+
+func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc, _ := perm.NewService(agentDir, ws)
+	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
+	input := strings.Join([]string{
+		"/settings", "7", "3", "ctrl+l, alt+x", "0",
+		"/settings", "8", "0",
+		"/name test session", "/session", "/new", "/hotkeys",
+		"/thinking low", "/resume", "/quit",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	err := New().Run(context.Background(), Options{
+		Streams:      Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir:      ws,
+		Config:       config.Default(),
+		Permissions:  svc,
+		Redaction:    redact.NewDefault(),
+		ModelRef:     "opencode-go/deepseek-v4.1-flash",
+		Mode:         core.PermissionChat,
+		SessionStore: store,
+	})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"Keybindings (edit action -> keys)", "applied: tui.editor.cursorLeft", "mouse: disabled", "name: test session", "session:", "new session", "Active keybindings", "thinking: low", "sessions (use /resume <id>)"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("output missing %q:\n%s", want, text)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(agentDir, "keybindings.yaml")); err != nil {
+		t.Errorf("keybindings.yaml not created: %v", err)
+	}
+}
+
+func TestRawRenderStreamingPreview(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventThinkingDelta, Delta: "plan"})
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "Hello "})
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "stream"})
+	s.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "thinking: plan") {
+		t.Errorf("thinking preview missing: %q", text)
+	}
+	if !strings.Contains(text, "Hello stream") {
+		t.Errorf("text streaming preview missing: %q", text)
+	}
+}
+
+func TestPiLayoutScrollbarAndRows(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+	}
+	for i := 0; i < 40; i++ {
+		s.say("transcript line " + strings.Repeat("word ", 12) + "end")
+	}
+	s.cursor = 5
+	s.renderRawAt(f, []rune("hello"), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if strings.HasSuffix(text, "\r\n") || strings.HasSuffix(text, "\n") {
+		t.Errorf("render must not end with newline (would scroll terminal): %q", text[len(text)-10:])
+	}
+	if !strings.Contains(text, "┃") || !strings.Contains(text, "│") {
+		t.Errorf("scrollbar missing when transcript overflows: %q", text)
+	}
+	// Scroll up and ensure thumb moves / footer reports scroll offset.
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.scroll = 20
+	s.cursor = 5
+	s.renderRawAt(f, []rune("hello"), 80, 24)
+	data2, _ := os.ReadFile(f.Name())
+	text2 := string(data2)
+	if !strings.Contains(text, "┃") || text2 == text {
+		t.Errorf("scroll should move the scrollbar thumb")
+	}
+	// Cursor row must point at the editor line (pi layout: visible transcript
+	// rows, top rule, editor row, bottom rule, footer 2 rows).
+	rows := strings.Split(text2[:strings.LastIndex(text2, "\x1b[")], "\r\n")
+	if len(rows) > 24 {
+		t.Errorf("rendered %d rows > 24", len(rows))
+	}
+	if !strings.Contains(text2, "\x1b[21;6H\x1b[?25h") {
+		t.Errorf("editor cursor position wrong at 80x24: %q", text2[len(text2)-60:])
+	}
+	// When everything fits, no scrollbar.
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.transcript = []string{"short"}
+	s.scroll = 0
+	s.renderRawAt(f, nil, 80, 24)
+	data3, _ := os.ReadFile(f.Name())
+	text3 := string(data3)
+	if strings.ContainsAny(text3, "┃│") {
+		t.Errorf("scrollbar shown when content fits: %q", text3)
+	}
+}
+
+func TestEditorSoftWrapCursor(t *testing.T) {
+	long := strings.Repeat("x", 100)
+	lines, row, col := wrapEditorInput([]rune(long), len(long), 80)
+	if len(lines) != 2 || row != 1 || col != 20 {
+		t.Fatalf("wrapEditorInput = %#v row=%d col=%d", lines, row, col)
+	}
+	lines, row, col = wrapEditorInput([]rune("line1\nline2"), len([]rune("line1\nline2")), 80)
+	if len(lines) != 2 || row != 1 || col != 5 {
+		t.Fatalf("multiline wrapEditorInput = %#v row=%d col=%d", lines, row, col)
+	}
+	lines, row, col = wrapEditorInput([]rune("abc"), 1, 80)
+	if len(lines) != 1 || row != 0 || col != 1 {
+		t.Fatalf("cursor move wrapEditorInput = %#v row=%d col=%d", lines, row, col)
+	}
+}
+
+func TestCompletionSuggestionsAndAccept(t *testing.T) {
+	ws := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ws, "alpha.txt"), []byte("a"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s := &session{opts: Options{WorkDir: ws}, editBuffer: []rune("/thi"), cursor: 4}
+	items := s.syncCompletions()
+	if len(items) == 0 || items[0].Value != "/thinking" {
+		t.Fatalf("slash completions = %+v", items)
+	}
+	if !s.acceptCompletion(items) || string(s.editBuffer) != "/thinking " || s.cursor != len([]rune("/thinking ")) {
+		t.Fatalf("accept = %q cursor=%d", string(s.editBuffer), s.cursor)
+	}
+	s.editBuffer = []rune("@al")
+	s.cursor = 3
+	items = s.syncCompletions()
+	if len(items) != 1 || items[0].Value != "@alpha.txt" {
+		t.Fatalf("file completions = %+v", items)
+	}
+	s.completionIdx = 0
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if string(s.editBuffer) != "@alpha.txt " {
+		t.Fatalf("tab accept = %q", string(s.editBuffer))
+	}
+	// Multiple matches: Down selects next, Esc dismisses without clearing.
+	s.editBuffer = []rune("/t")
+	s.cursor = 2
+	items = s.syncCompletions()
+	if len(items) < 2 {
+		t.Fatalf("expected multiple /t matches, got %+v", items)
+	}
+	first := items[0].Value
+	s.handleKeyName(context.Background(), "down", 0, nil)
+	if s.completionIdx != 1 || items[1].Value == first {
+		t.Fatalf("down selection idx=%d", s.completionIdx)
+	}
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if string(s.editBuffer) != "/t" || !s.completionDismissed {
+		t.Fatalf("escape should dismiss menu only: buf=%q dismissed=%v", string(s.editBuffer), s.completionDismissed)
+	}
+}
+
+func TestCompletionCounterLine(t *testing.T) {
+	s := &session{opts: Options{WorkDir: t.TempDir()}, editBuffer: []rune("/"), cursor: 1}
+	items := s.syncCompletions()
+	if len(items) <= 5 {
+		t.Fatalf("expected >5 slash commands, got %d", len(items))
+	}
+	lines := s.completionDisplayLines(items, 80)
+	if len(lines) != 6 || !strings.HasPrefix(lines[5], "(1/") {
+		t.Errorf("completion lines = %q", lines)
+	}
+}
+
+func TestFooterHomeTildeAndPiTheme(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	sub := filepath.Join(home, "proj", "app")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	theme, _ := LookupTheme("pi")
+	render := func(workDir string, colors bool) string {
+		f, err := os.CreateTemp(t.TempDir(), "render-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		th := theme
+		s := &session{
+			out: f, mode: core.PermissionChat, modelRef: "m", themeName: "pi", theme: th,
+			redaction: redact.NewDefault(), opts: Options{WorkDir: workDir}, colors: colors,
+			transcript: []string{"we 0.0.1"},
+		}
+		s.renderRawAt(f, nil, 80, 24)
+		data, _ := os.ReadFile(f.Name())
+		return string(data)
+	}
+	inHome := render(home, false)
+	if !strings.Contains(inHome, "dir:~  git:") {
+		t.Errorf("home footer not ~ : %q", inHome[strings.Index(inHome, "dir:"):])
+	}
+	inSub := render(sub, false)
+	if !strings.Contains(inSub, "dir:~/proj/app  git:") {
+		t.Errorf("home subdir footer not ~/proj/app: %q", inSub[strings.Index(inSub, "dir:"):])
+	}
+	outside := t.TempDir()
+	inOut := render(outside, false)
+	if !strings.Contains(inOut, "dir:"+outside+"  git:") {
+		t.Errorf("outside-home footer changed: %q", inOut[strings.Index(inOut, "dir:"):])
+	}
+	colored := render(home, true)
+	if !strings.Contains(colored, "48;5;") {
+		t.Errorf("pi theme did not render background highlights: %q", colored)
+	}
+	if !strings.Contains(colored, "38;5;75;48;5;236;1m") {
+		t.Errorf("pi theme startup/header color missing")
+	}
+}
+
+func TestEditorUndoRedo(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	s := &session{opts: Options{WorkDir: t.TempDir()}, bindings: LoadKeybindings("")}
+	s.insertText("a")
+	s.insertText("b")
+	s.insertText("c")
+	if string(s.editBuffer) != "abc" || !s.undoEdit() || string(s.editBuffer) != "ab" {
+		t.Fatalf("undo1 buffer=%q", string(s.editBuffer))
+	}
+	s.handleKeyName(context.Background(), "ctrl+z", 0, nil)
+	if string(s.editBuffer) != "a" {
+		t.Fatalf("ctrl+z buffer=%q", string(s.editBuffer))
+	}
+	if !s.redoEdit() || string(s.editBuffer) != "ab" {
+		t.Fatalf("redo buffer=%q", string(s.editBuffer))
+	}
+	s.deleteBack()
+	if string(s.editBuffer) != "a" {
+		t.Fatalf("deleteBack buffer=%q", string(s.editBuffer))
+	}
+	if !s.undoEdit() || string(s.editBuffer) != "ab" {
+		t.Fatalf("undo delete buffer=%q", string(s.editBuffer))
+	}
+	if s.redoEdit() && string(s.editBuffer) != "a" {
+		t.Fatalf("redo delete buffer=%q", string(s.editBuffer))
+	}
+}
+
+func TestWideEditorWrapCursor(t *testing.T) {
+	lines, row, col := wrapEditorInput([]rune("界界界"), 3, 4)
+	if len(lines) != 2 || row != 1 || col != 2 {
+		t.Fatalf("wide editor wrap = %q row=%d col=%d", lines, row, col)
+	}
+	lines, row, col = wrapEditorInput([]rune("Привет"), 6, 80)
+	if len(lines) != 1 || row != 0 || col != 6 {
+		t.Fatalf("cyrillic wrap = %q row=%d col=%d", lines, row, col)
+	}
+}
+
+// TestStartupWelcomeBanner checks the welcome lines: colored ASCII banner,
+// version and brief help; plain mode has no SGR escapes.
+func TestStartupWelcomeBanner(t *testing.T) {
+	oldV, oldH, oldT := version.Version, version.GitHash, version.BuildTime
+	version.Version, version.GitHash, version.BuildTime = "9.8.7", "abc1234", "2026-12-19T00:00:00Z"
+	t.Cleanup(func() { version.Version, version.GitHash, version.BuildTime = oldV, oldH, oldT })
+	plain := startupWelcomeLines(false)
+	if len(plain) < 2 || plain[0] != "" || !strings.Contains(plain[1], "██╗") {
+		t.Errorf("welcome must start with a blank line before the banner: %q", plain)
+	}
+	joined := strings.Join(plain, "\n")
+	if !strings.Contains(joined, "We Extend the commons") || !strings.Contains(joined, "██╗") {
+		t.Errorf("plain welcome missing ASCII banner:\n%s", joined)
+	}
+	if !strings.Contains(joined, "v9.8.7+abc1234") || !strings.Contains(joined, "Type /help for commands, /hotkeys for keys") {
+		t.Errorf("plain welcome missing version+githash or brief help:\n%s", joined)
+	}
+	if strings.Contains(joined, "2026-12-19T00:00:00Z") || strings.Contains(joined, "build ") {
+		t.Errorf("welcome must not contain build time:\n%s", joined)
+	}
+	verIdx := -1
+	capIdx := -1
+	for i, l := range plain {
+		if strings.TrimSpace(l) == "v9.8.7+abc1234" {
+			verIdx = i
+		}
+		if strings.TrimSpace(l) == "We Extend the commons" {
+			capIdx = i
+		}
+	}
+	if verIdx < 0 || capIdx < 0 || strings.Index(plain[verIdx], "v") != strings.Index(plain[capIdx], "W") {
+		t.Errorf("version and motto indentation differ: ver=%q motto=%q", plain[verIdx], plain[capIdx])
+	}
+	if strings.Contains(joined, "\x1b[") {
+		t.Errorf("plain welcome contains ANSI escapes:\n%q", joined)
+	}
+	colored := strings.Join(startupWelcomeLines(true), "\n")
+	for _, sgr := range []string{"38;5;71m", "38;5;160m", "38;5;230m"} {
+		if !strings.Contains(colored, sgr) {
+			t.Errorf("colored welcome missing SGR %q", sgr)
+		}
+	}
+}
+
+// TestWelcomeVersionHighlight checks that the startup version line keeps
+// the theme header color after the format changed to v<Version>+<GitHash>.
+func TestWelcomeVersionHighlight(t *testing.T) {
+	oldV, oldH, oldT := version.Version, version.GitHash, version.BuildTime
+	version.Version, version.GitHash, version.BuildTime = "9.8.7", "abc1234", "2026-12-19T00:00:00Z"
+	t.Cleanup(func() { version.Version, version.GitHash, version.BuildTime = oldV, oldH, oldT })
+	th, _ := LookupTheme("dark")
+	f, err := os.CreateTemp(t.TempDir(), "welcome-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := &session{
+		rawMode:    true,
+		colors:     true,
+		themeName:  "dark",
+		theme:      th,
+		transcript: startupWelcomeLines(false),
+		out:        f,
+	}
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	data, err := os.ReadFile(f.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := Paint("  "+welcomeVersionLine(), th.Header, true)
+	if !strings.Contains(string(data), want) {
+		t.Errorf("welcome version line is not highlighted with theme header color %q; want %q", th.Header, want)
+	}
+}
+
+// EOF: "tui_test.go"
+
+func TestFooterCostFormatting(t *testing.T) {
+	if got := formatCost(core.Usage{}); got != "unknown" {
+		t.Errorf("unknown cost = %q", got)
+	}
+	if got := formatCost(core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"}); got != "$0.0123" {
+		t.Errorf("USD cost = %q", got)
+	}
+	if got := formatCost(core.Usage{CostKnown: true, Cost: 0.5, Currency: "EUR"}); got != "0.5000EUR" {
+		t.Errorf("EUR cost = %q", got)
+	}
+	// Footer omits cost when no tariff is configured, and shows it when
+	// tariff fields are present in model settings.
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	noTariff := &session{out: f, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		usage: core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"}}
+	noTariff.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	if strings.Contains(string(data), "cost:") {
+		t.Errorf("footer showed cost without configured tariff: %q", string(data))
+	}
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+		"m": {InputCost: 1, OutputCost: 2, Currency: "USD", ContextWindow: 128000},
+	}}}
+	cfg.DefaultModel = "p/m"
+	withTariff := &session{out: f, cfg: cfg, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		usage: core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"}}
+	withTariff.renderRawAt(f, nil, 80, 24)
+	data, _ = os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "cost:$0.0123") {
+		t.Errorf("footer cost missing with configured tariff: %q", text)
+	}
+	if !strings.Contains(text, "ctx:0.0%/128K") {
+		t.Errorf("footer context format missing: %q", text)
+	}
+}
+
+func TestContextUsageFormatting(t *testing.T) {
+	cases := map[int]string{
+		0: "0", 999: "999", 1000: "1K", 1500: "1.5K", 128000: "128K",
+		1000000: "1M", 1500000: "1.5M",
+	}
+	for n, want := range cases {
+		if got := formatTokenCount(n); got != want {
+			t.Errorf("formatTokenCount(%d) = %q, want %q", n, got, want)
+		}
+	}
+	if got := formatContextUsage(16000, 128000); got != "12.5%/128K" {
+		t.Errorf("formatContextUsage = %q, want 12.5%%/128K", got)
+	}
+	if got := formatContextUsage(0, 0); got != "~0" {
+		t.Errorf("formatContextUsage(0,0) = %q, want ~0", got)
+	}
+}
+
+func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {
+	cases := map[byte]core.ApprovalDecision{
+		'O': core.ApprovalDirOnce, 'S': core.ApprovalDirSession,
+		'P': core.ApprovalDirProject, 'G': core.ApprovalDirGlobal,
+		'o': core.ApprovalOnce, 'p': core.ApprovalProject, 'd': core.ApprovalDeny,
+	}
+	for key, want := range cases {
+		ch := make(chan core.ApprovalDecision, 1)
+		s := &session{pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "read", Resource: "src/a.txt"}, resp: ch}}
+		s.handleApprovalKey(key)
+		if got := <-ch; got != want {
+			t.Errorf("key %q -> %q want %q", key, got, want)
+		}
+	}
+	f, _ := os.CreateTemp(t.TempDir(), "render-*")
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "ls", Resource: "src"}}}
+	s.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(data), "[approval] allow ls \"src\"?") || !strings.Contains(string(data), "exact action: o=once s=session p=project g=global") || !strings.Contains(string(data), "dir-read (directory + subdirectories)") || !strings.Contains(string(data), "O=once S=session P=project G=global") {
+		t.Errorf("directory approval two-line hint missing: %q", string(data))
+	}
+	// Feedback after pressing a key: highlighted understanding/action.
+	ch := make(chan core.ApprovalDecision, 1)
+	s2 := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "ls", Resource: "src"}, resp: ch}}
+	s2.handleApprovalKey('S')
+	if strings.Join(s2.transcript, "\n") != "approved: session — ls \"src\" for directory + subdirectories (dir-read)" {
+		t.Errorf("approval confirmation = %q", s2.transcript)
+	}
+	ch2 := make(chan core.ApprovalDecision, 1)
+	s3 := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "read", Resource: "a.txt"}, resp: ch2}}
+	s3.handleApprovalKey('o')
+	if strings.Join(s3.transcript, "\n") != "approved: once — read \"a.txt\" (exact action)" {
+		t.Errorf("approval confirmation exact = %q", s3.transcript)
+	}
+	s4 := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "bash", Resource: "rm x"}, resp: ch2}}
+	s4.handleApprovalKey('d')
+	if strings.Join(s4.transcript, "\n") != "denied: bash \"rm x\"" {
+		t.Errorf("denial confirmation = %q", s4.transcript)
+	}
+}
+
+func TestModelPickerPanelShowsFullerList(t *testing.T) {
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{"p1": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{}}}
+	for i := 0; i < 12; i++ {
+		cfg.Providers["p1"].Models[fmt.Sprintf("m%02d", i)] = config.Model{Name: fmt.Sprintf("M%02d", i)}
+	}
+	cfg.DefaultModel = "p1/m05"
+	cfg.Normalize()
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "p1/m05", rawMode: true}
+	s.openModelPicker()
+	lines := s.pickerPanelLines(80, 24)
+	if len(lines) < 6 {
+		t.Fatalf("model picker list too short: %d lines: %q", len(lines), lines)
+	}
+	if len(lines) > 12 {
+		t.Fatalf("model picker exceeds half screen height: %d lines", len(lines))
+	}
+	if !strings.Contains(lines[0], "model> 6/12 p1/m05") || !strings.Contains(strings.Join(lines, "\n"), "→ p1/m05") {
+		t.Fatalf("model picker header/selection missing: %q", lines)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), "p1/m00") {
+		t.Errorf("model picker list does not show enough models: %q", lines)
+	}
+}
+
+func TestCtrlUpDownSmoothScroll(t *testing.T) {
+	cfg := config.Default()
+	cfg.ScrollLines = 2
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "m", bindings: LoadKeybindings("")}
+	s.dispatchEscape(context.Background(), "1;5A", 0, nil)
+	if s.scroll != 2 {
+		t.Fatalf("Ctrl+Up step = %d, want 2", s.scroll)
+	}
+	s.dispatchEscape(context.Background(), "1;5A", 0, nil)
+	if s.scroll != 4 {
+		t.Fatalf("second Ctrl+Up = %d, want 4", s.scroll)
+	}
+	s.dispatchEscape(context.Background(), "1;5B", 0, nil)
+	if s.scroll != 2 {
+		t.Fatalf("Ctrl+Down step = %d, want 2", s.scroll)
+	}
+	// PageUp/PageDown remain page-sized, separate from line step.
+	s2 := &session{cfg: config.Default(), mode: core.PermissionChat, modelRef: "m", bindings: LoadKeybindings(""), transcript: make([]string, 100)}
+	s2.dispatchEscape(context.Background(), "5~", 0, nil)
+	if s2.scroll <= 3 {
+		t.Errorf("PageUp should scroll a page, got %d", s2.scroll)
+	}
+}
+
+func TestMouseWheelScrollStepConfig(t *testing.T) {
+	cfg := config.Default()
+	cfg.ScrollLines = 2
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "m"}
+	s.handleMouse(64, 10, 5, true, nil)
+	if s.scroll != 2 {
+		t.Fatalf("wheel up step = %d, want 2", s.scroll)
+	}
+	s.handleMouse(64, 10, 5, true, nil)
+	if s.scroll != 4 {
+		t.Fatalf("second wheel up = %d, want 4", s.scroll)
+	}
+	s.handleMouse(65, 10, 5, true, nil)
+	if s.scroll != 2 {
+		t.Fatalf("wheel down = %d, want 2", s.scroll)
+	}
+	// Default fallback when config is zero: 3 lines.
+	s2 := &session{mode: core.PermissionChat, modelRef: "m"}
+	s2.handleMouse(64, 10, 5, true, nil)
+	if s2.scroll != 3 {
+		t.Fatalf("default wheel step = %d, want 3", s2.scroll)
+	}
+}
+
+func TestScrollbarModes(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+	}
+	for i := 0; i < 40; i++ {
+		s.say("transcript line " + strings.Repeat("word ", 12) + "end")
+	}
+	render := func() string {
+		if err := f.Truncate(0); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := f.Seek(0, 0); err != nil {
+			t.Fatal(err)
+		}
+		s.cursor = 0
+		s.renderRawAt(f, nil, 80, 24)
+		data, _ := os.ReadFile(f.Name())
+		return string(data)
+	}
+	s.scrollbarMode = "always"
+	if text := render(); !strings.Contains(text, "┃") || !strings.Contains(text, "│") {
+		t.Errorf("always mode should show scrollbar: %q", text)
+	}
+	s.scrollbarMode = "hidden"
+	if text := render(); strings.ContainsAny(text, "┃│") {
+		t.Errorf("hidden mode should not show scrollbar: %q", text)
+	}
+	s.scrollbarMode = "auto"
+	s.scrollbarVisibleUntil = time.Time{}
+	if text := render(); strings.ContainsAny(text, "┃│") {
+		t.Errorf("auto mode should start hidden: %q", text)
+	}
+	s.scrollUp()
+	if s.scrollbarVisibleUntil.IsZero() {
+		t.Errorf("auto mode scroll should touch scrollbar timer")
+	}
+	if text := render(); !strings.Contains(text, "┃") || !strings.Contains(text, "│") {
+		t.Errorf("auto mode should show scrollbar after scroll: %q", text)
+	}
+	s.scrollbarVisibleUntil = time.Now().Add(-time.Second)
+	if text := render(); strings.ContainsAny(text, "┃│") {
+		t.Errorf("auto mode should hide scrollbar after timeout: %q", text)
+	}
+	s.scrollbarMode = "always"
+	s.scroll = 0
+}
+
+func TestDoubleEscapeActionAndCtrlCTiming(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	base := func() *session {
+		return &session{bindings: LoadKeybindings(""), mode: core.PermissionChat, thinking: "off", doubleEscapeAction: "tree"}
+	}
+	// Tree action on double Escape within 500ms.
+	s := base()
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if !strings.Contains(strings.Join(s.transcript, "\n"), "tree: empty session") {
+		t.Errorf("double Escape tree action missing: %v", s.transcript)
+	}
+	// Slow second Escape does not trigger the action.
+	s = base()
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	s.lastEscape = time.Now().Add(-time.Second)
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if strings.Contains(strings.Join(s.transcript, "\n"), "tree:") {
+		t.Errorf("slow double Escape triggered action: %v", s.transcript)
+	}
+	// None action is silent; fork action reports missing store.
+	s = base()
+	s.doubleEscapeAction = "none"
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if len(s.transcript) != 0 {
+		t.Errorf("none double Escape appended output: %v", s.transcript)
+	}
+	s = base()
+	s.doubleEscapeAction = "fork"
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	s.handleKeyName(context.Background(), "escape", 0, nil)
+	if !strings.Contains(strings.Join(s.transcript, "\n"), "session store not configured") {
+		t.Errorf("fork double Escape output = %v", s.transcript)
+	}
+	// Ctrl+C: slow second press does not exit; fast second press exits.
+	s = base()
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if s.exited {
+		t.Fatalf("first Ctrl+C should not exit")
+	}
+	s.lastCtrlC = time.Now().Add(-time.Second)
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if s.exited {
+		t.Errorf("slow second Ctrl+C should not exit")
+	}
+	s.lastCtrlC = time.Now()
+	s.handleKeyName(context.Background(), "ctrl+c", 0, nil)
+	if !s.exited {
+		t.Errorf("fast second Ctrl+C should exit")
+	}
+}
+
+func TestTUIStartsSetupWizardWhenUnconfigured(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	t.Setenv("OPENCODE_API_KEY", "")
+	executor := func(ctx context.Context, prompt string, _ []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, _ func(core.Event)) (core.Result, error) {
+		return core.Result{Text: "ok"}, nil
+	}
+	input := strings.Join([]string{
+		"local", "ollama", "http://127.0.0.1:11434", "llama3.1", "Llama 3.1", "", "Y", "/quit",
+	}, "\n") + "\n"
+	var out bytes.Buffer
+	if err := New().Run(context.Background(), Options{
+		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
+		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
+		ModelRef: "opencode-go/deepseek-v4.1-flash", Mode: core.PermissionChat, Executor: executor,
+	}); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	text := out.String()
+	for _, want := range []string{"No provider/model credential is configured", "Provider name [local]:", "wizard saved: provider=local api=ollama model=llama3.1"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("auto wizard output missing %q:\n%s", want, text)
+		}
+	}
+	cfg, err := config.Load("")
+	if err != nil || cfg.DefaultModel != "local/llama3.1" {
+		t.Fatalf("config after auto wizard = %+v err=%v", cfg, err)
+	}
+}
+
+func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		busy: true, busyStart: time.Now(), iterRXToks: 12, iterTXToks: 34, iterRXBytes: 56, iterTXBytes: 78,
+		usage: core.Usage{InputTokens: 900, OutputTokens: 800, ResponseBytes: 700},
+	}
+	s.renderRawAt(f, nil, 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	for _, want := range []string{"Working", "RX tokens: 12", "TX tokens: 34", "RX bytes: 56", "TX bytes: 78", "Esc abort"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("working status missing %q", want)
+		}
+	}
+	if strings.Contains(text, "working ") || strings.Contains(text, "tok:900") {
+		t.Errorf("busy status must use capitalized Working and per-iteration counters, not cumulative usage")
+	}
+	// Streaming deltas update the current iteration RX counters.
+	s2 := &session{bindings: LoadKeybindings(""), mode: core.PermissionChat, thinking: "off"}
+	s2.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "12345678"})
+	if s2.iterRXBytes != 8 || s2.iterRXToks != 2 {
+		t.Errorf("stream counters rx bytes/tokens = %d/%d, want 8/2", s2.iterRXBytes, s2.iterRXToks)
+	}
+}
+
+func TestCompactLayout40x10(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, mode: core.PermissionChat, modelRef: "provider/deepseek-v4.1-flash",
+		themeName: "dark", theme: theme, redaction: redact.NewDefault(),
+		opts: Options{WorkDir: "/tmp/very/long/project-name"},
+	}
+	s.transcript = []string{"hello compact world"}
+	s.cursor = len([]rune("hello"))
+	s.renderRawAt(f, []rune("hello"), 40, 10)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "hello") || !strings.Contains(text, "dir:") || !strings.Contains(text, "model:") {
+		t.Fatalf("40x10 compact output missing editor/footer: %q", text)
+	}
+	if strings.Contains(text, "sess:") || strings.Contains(text, "cost:") || strings.Contains(text, "tok:") {
+		t.Errorf("40x10 compact footer must drop extra fields: %q", text)
+	}
+	if !strings.Contains(text, "project-name") || !strings.Contains(text, "deepseek") {
+		t.Errorf("compact footer should keep shortened dir and model name: %q", text)
+	}
+	// Strip SGR and check rows/width fit 40x10.
+	plain := ansiAnyRE.ReplaceAllString(text, "")
+	rows := strings.Split(plain, "\r\n")
+	if len(rows) > 10 {
+		t.Errorf("40x10 rendered %d rows > 10", len(rows))
+	}
+	ruleCount := 0
+	for i, row := range rows {
+		if strings.Contains(row, "\x1b[") {
+			continue
+		}
+		if markdown.VisibleWidth(row) > 40 {
+			t.Errorf("40x10 row %d wider than 40: %q", i, row)
+		}
+		if row == strings.Repeat("─", 40) {
+			ruleCount++
+		}
+	}
+	if ruleCount != 2 {
+		t.Errorf("40x10 rules = %d, want 2; rows=%q", ruleCount, rows)
+	}
+	if !strings.Contains(text, "\x1b[?25h") {
+		t.Errorf("40x10 cursor not shown: %q", text)
+	}
+	if w := markdown.VisibleWidth(s.compactFooterLine(40, 10)); w > 40 {
+		t.Errorf("compactFooterLine width = %d > 40", w)
+	}
+	// Full 80x24 keeps the complete two-line footer.
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = f.Seek(0, 0)
+	s.renderRawAt(f, []rune("hello"), 80, 24)
+	full, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(full), "sess:") || !strings.Contains(string(full), "ctx:") || strings.Contains(string(full), "cost:") {
+		t.Errorf("80x24 full footer fields wrong: %q", string(full))
+	}
+}

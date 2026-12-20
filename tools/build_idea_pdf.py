@@ -140,6 +140,12 @@ def main():
         css += ("\n.cover .stamp { position: absolute; bottom: 9mm;"
                 " left: 24mm; right: 24mm; font-size: 6pt; color: #cfe6ef;"
                 " word-break: break-all; }\n")
+    if not idea_profile and not report_profile:
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+        marker = f"FEATURES-SHA256:{digest}"
+        css += ("\n.cover .stamp { position: absolute; bottom: 9mm;"
+                " left: 24mm; right: 24mm; font-size: 6pt; color: #cfe6ef;"
+                " word-break: break-all; }\n")
     lines = text.splitlines()
     title = "We Extend (we)"
     if lines and lines[0].startswith("# "):

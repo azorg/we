@@ -1,0 +1,212 @@
+// File: "client.go"
+
+package llm
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/azorg/we/version"
+)
+
+// MessagesClient is the provider-neutral messages client contract.
+type MessagesClient interface {
+	// Messages performs one Messages API request.
+	Messages(ctx context.Context, req Request) (*Response, error)
+}
+
+// ProviderSpec configures one provider client created by NewClient.
+type ProviderSpec struct {
+	// API is the API identifier (canonical or alias).
+	API string
+
+	// BaseURL overrides the API base URL; empty uses the API default.
+	BaseURL string
+
+	// APIKey is the provider credential (may be empty for local providers).
+	APIKey string
+
+	// Headers are extra HTTP headers sent with each request.
+	Headers map[string]string
+
+	// SessionID is the optional provider session/routing identifier.
+	SessionID string
+
+	// HTTPClient overrides the default HTTP client (tests/timeouts).
+	HTTPClient *http.Client
+
+	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	Timeout time.Duration
+}
+
+// NewClient creates a provider adapter for spec and model.
+func newRawClient(spec ProviderSpec, model string) (MessagesClient, error) {
+	api, ok := NormalizeAPI(spec.API)
+	if !ok {
+		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)
+	}
+	base := strings.TrimSpace(spec.BaseURL)
+	if base == "" {
+		base = DefaultBaseURL(api)
+	}
+	headers := cloneHeaders(spec.Headers)
+	userAgent := "we/" + version.BuildInfo()
+	switch api {
+	case APIAnthropicMessages:
+		session := spec.SessionID
+		if session == "" {
+			session = newSessionID()
+		}
+		return &AnthropicClient{
+			BaseURL:    base,
+			APIKey:     spec.APIKey,
+			Model:      model,
+			SessionID:  session,
+			UserAgent:  userAgent,
+			HTTPClient: spec.HTTPClient,
+			Headers:    headers,
+		}, nil
+	case APIOpenAICompletions:
+		return &OpenAIClient{
+			BaseURL:    base,
+			APIKey:     spec.APIKey,
+			Model:      model,
+			UserAgent:  userAgent,
+			HTTPClient: spec.HTTPClient,
+			Headers:    headers,
+		}, nil
+	case APIGoogleGenerative:
+		return &GoogleClient{
+			BaseURL:    base,
+			APIKey:     spec.APIKey,
+			Model:      model,
+			UserAgent:  userAgent,
+			HTTPClient: spec.HTTPClient,
+			Headers:    headers,
+		}, nil
+	case APIOllama:
+		return &OllamaClient{
+			BaseURL:    base,
+			APIKey:     spec.APIKey,
+			Model:      model,
+			UserAgent:  userAgent,
+			HTTPClient: spec.HTTPClient,
+			Headers:    headers,
+		}, nil
+	default:
+		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)
+	}
+}
+
+func cloneHeaders(in map[string]string) map[string]string {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(in))
+	for k, v := range in {
+		out[k] = v
+	}
+	return out
+}
+
+func defaultHTTPClient(c *http.Client) *http.Client {
+	if c != nil {
+		return c
+	}
+	// DefaultTransport (used when Transport is nil) honours HTTP(S)_PROXY,
+	// NO_PROXY and system TLS settings. Redirects are bounded and cross-host
+	// redirects are refused so credentials/custom headers never leak to a
+	// foreign domain (REQ-SEC-024). Offline mode blocks non-loopback hosts.
+	return &http.Client{
+		Timeout:       90 * time.Second,
+		Transport:     offlineTransport{base: http.DefaultTransport},
+		CheckRedirect: safeRedirectPolicy,
+	}
+}
+
+type offlineTransport struct {
+	base http.RoundTripper
+}
+
+func (t offlineTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if offlineModeEnabled() && !isLoopbackHost(req.URL.Hostname()) {
+		return nil, fmt.Errorf("llm: offline mode blocks network request to %s", req.URL.Host)
+	}
+	base := t.base
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return base.RoundTrip(req)
+}
+
+func offlineModeEnabled() bool {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv("WE_OFFLINE"))) {
+	case "1", "true", "yes", "on":
+		return true
+	}
+	return false
+}
+
+func isLoopbackHost(host string) bool {
+	host = strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	if host == "" {
+		return false
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return ip.IsLoopback()
+	}
+	return false
+}
+
+func safeRedirectPolicy(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("llm: too many redirects")
+	}
+	if len(via) == 0 {
+		return nil
+	}
+	orig := via[0].URL
+	if !strings.EqualFold(orig.Scheme, req.URL.Scheme) || !strings.EqualFold(orig.Host, req.URL.Host) {
+		return fmt.Errorf("llm: cross-host redirect refused (%s -> %s)", orig.Host, req.URL.Host)
+	}
+	return nil
+}
+
+func applyHeaders(req *http.Request, headers map[string]string) {
+	for k, v := range headers {
+		if strings.TrimSpace(k) != "" {
+			req.Header.Set(k, v)
+		}
+	}
+}
+
+// ErrEmptyResponse is returned when a provider response has no usable output.
+var ErrEmptyResponse = errors.New("llm: empty provider response")
+
+// NewClient constructs the provider client and wraps it with the bounded
+// transient-retry policy (429/502/503/504 and network errors before output).
+func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
+	if spec.HTTPClient == nil && spec.Timeout > 0 {
+		spec.HTTPClient = &http.Client{
+			Timeout:       spec.Timeout,
+			Transport:     offlineTransport{base: http.DefaultTransport},
+			CheckRedirect: safeRedirectPolicy,
+		}
+	}
+	inner, err := newRawClient(spec, model)
+	if err != nil {
+		return nil, err
+	}
+	return NewRetryClient(inner), nil
+}
+
+// EOF: "client.go"

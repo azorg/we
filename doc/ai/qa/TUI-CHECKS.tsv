@@ -1,0 +1,24 @@
+ID	Area	Action	Expected	Method	Status
+UI-001	layout	Start we tui at 80x24	Two 80-col rules around a 1-line editor, two footer lines, 24 rows, version/help transcript visible, cursor at editor row col1, no scrollbar	we	auto
+UI-002	wrap	Run /help at 80x24	All lines <=80 cols, commands/help words not split mid-token, footer fields complete on 2 lines, scrollbar present	we	auto
+UI-003	cursor	Type multiline (Ctrl+J) and a 100-char soft-wrapped line	Editor grows, text preserved across visual rows, hardware cursor matches visual row/column	we	auto
+UI-004	autocomplete	Type /th, Tab, Down, Esc, Enter over slash command menu	Live suggestions below editor, Tab accepts with trailing space, arrows select, Esc dismisses only, Enter accepts and submits	we	auto
+UI-005	autocomplete	Type @al and Tab in workspace with alpha.txt	Live @file suggestion, Tab completes path and closes menu	we	auto
+UI-006	interactive	Run /redaction status, /thinking low, /mode ask, /model Esc, /hotkeys	Each command renders expected output/footer state; picker opens and closes	we	auto
+UI-007	scrollbar	Overflow transcript with /help and scroll PageUp/PageDown	Right-edge track/thumb appears when overflow, thumb moves on scroll, hidden when content fits	we	auto
+UI-008	resize	Resize 80x24 -> 100x30 -> 80x24	Rules/footer/editor/cursor adapt to pane size; no stale geometry	we	auto
+UI-009	pi-parity	Compare startup/layout, /think autocomplete, multiline cursor and scrollbar with pi at 80x24	Geometry (rules/editor/footer/cursor), live popup, Tab accept and scrollbar match pi behavior	pi	auto
+UI-010	ansi	Capture ANSI with colors enabled	TUI emits SGR color/attribute sequences; editor rules use contrast theme rule color; footer uses multiple semantic colors; plain text remains readable	we	auto
+UI-011	layout	Start we tui with workspace under HOME and outside HOME	Footer shows ~/proj under HOME; outside HOME shows full absolute path	we	auto
+UI-012	theme	Start we tui with WE_THEME=pi	pi theme emits colored SGR and background highlights on header/rules/footer; plain layout <=80	we	auto
+UI-013	regular	Start we tui --tui-mode regular in tmux	Native scrollback banner/prompt, no fullscreen rules; slash command works; /quit exits	we	auto
+UI-014	undo	Type abc and press Ctrl+Z twice	Editor restores ab then a with matching cursor coordinates	we	auto
+UI-015	stream	Mock slow SSE LLM: type prompt, then steering message while busy	Partial stream visible, queued steering accepted and second request runs after first	we	auto
+UI-016	scrollbar	Start we tui with fullscreen-scrollbar hidden and overflow transcript	Track/thumb hidden even on overflow; lines stay within 80 columns	we	auto
+UI-017	editor	Press Escape twice on an empty editor	Configured double-escape-action (default tree) opens session tree output	we	auto
+UI-018	status	Stream a mock LLM response in we tui	Status line shows spinner + capitalized Working and current-iteration RX/TX tokens and RX/TX bytes, resets per request	we	auto
+UI-019	startup	Start we tui with colors enabled at 80x24	Colored ASCII banner WE + "We Extend the commons", version line "v...", brief help "Type /help..." visible; brand SGR 71/160/230 present; NO_COLOR/plain has no escapes	we	auto
+UI-020	layout	Resize we tui to 40x10 and render compact layout	Rows <=10, widths <=40, transcript/editor/cursor/footer visible; footer reduces to shortened dir + model name (no sess/cost/tok), input preserved	we	auto
+UI-021	startup	Start we tui at 80x24	Startup blocks separated by blank lines: banner+version(+githash), brief help, then [Context], [Extensions], [Skill] (scoped items or none, no secrets); layout/cursor/footer intact	we	auto
+UI-022	commands	Type "/thinking ", "/help /model", "/thinking --help", "/skill:r", "/skill:review --help", "/tehme" in we tui	Argument completions appear; /help <cmd> and /<cmd> --help show usage/description/arguments/examples without execution; dynamic skill completion/help works; unknown command suggests nearest commands	we	auto
+UI-024	attachments	Type "(@al", Tab, '@"my', Esc, "@missing.txt" in we tui	Boundary and quoted @path completion works, Tab accepts file with trailing space, missing @path shows a clear error; layout <=80	we	auto

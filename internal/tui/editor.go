@@ -1,0 +1,1727 @@
+// File: "editor.go"
+
+package tui
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+)
+
+var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}
+
+func cloneRunes(in []rune) []rune {
+	if len(in) == 0 {
+		return nil
+	}
+	return append([]rune(nil), in...)
+}
+
+const maxKillRing = 50
+
+// normalizePastedText converts pasted line endings to LF, expands tabs to
+// spaces and strips control characters and ANSI escape sequences while keeping
+// newlines.
+func normalizePastedText(text string) string {
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	rs := []rune(text)
+	var b strings.Builder
+	for i := 0; i < len(rs); i++ {
+		r := rs[i]
+		switch {
+		case r == '\n':
+			b.WriteRune('\n')
+		case r == '\t':
+			b.WriteString("    ")
+		case r == 0x1b:
+			// Drop ANSI CSI/OSC sequences and stray escapes entirely.
+			if i+1 < len(rs) {
+				switch rs[i+1] {
+				case '[':
+					i += 2
+					for i < len(rs) && !(rs[i] >= 0x40 && rs[i] <= 0x7e) {
+						i++
+					}
+				case ']':
+					i += 2
+					for i < len(rs) {
+						if rs[i] == 0x07 {
+							break
+						}
+						if rs[i] == 0x1b && i+1 < len(rs) && rs[i+1] == '\\' {
+							i++
+							break
+						}
+						i++
+					}
+				default:
+					i++
+				}
+			}
+		case unicode.IsControl(r):
+			// Drop NUL, DEL, C1 and other control characters from the paste.
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func pasteLineCount(text string) int {
+	if text == "" {
+		return 0
+	}
+	n := strings.Count(text, "\n")
+	if strings.HasSuffix(text, "\n") {
+		return n
+	}
+	return n + 1
+}
+
+func isLargePaste(text string) bool {
+	return pasteLineCount(text) > 10 || utf8.RuneCountInString(text) > 1000
+}
+
+// parsePasteMarkerAt parses "[paste #<seq> <lines> lines]" at rune index i and
+// returns the paste sequence number and marker length in runes.
+func parsePasteMarkerAt(rs []rune, i int) (seq, length int, ok bool) {
+	const prefix = "[paste #"
+	if i < 0 || i+len(prefix) > len(rs) {
+		return 0, 0, false
+	}
+	for k := 0; k < len(prefix); k++ {
+		if rs[i+k] != rune(prefix[k]) {
+			return 0, 0, false
+		}
+	}
+	j := i + len(prefix)
+	digits := 0
+	for j < len(rs) && rs[j] >= '0' && rs[j] <= '9' {
+		seq = seq*10 + int(rs[j]-'0')
+		j++
+		digits++
+	}
+	if digits == 0 || j >= len(rs) || rs[j] != ' ' {
+		return 0, 0, false
+	}
+	j++
+	lineDigits := 0
+	for j < len(rs) && rs[j] >= '0' && rs[j] <= '9' {
+		j++
+		lineDigits++
+	}
+	if lineDigits == 0 {
+		return 0, 0, false
+	}
+	suffix := []rune(" lines]")
+	if j+len(suffix) > len(rs) {
+		return 0, 0, false
+	}
+	for k, r := range suffix {
+		if rs[j+k] != r {
+			return 0, 0, false
+		}
+	}
+	return seq, j + len(suffix) - i, true
+}
+
+func pasteMarkerEndingAt(rs []rune, end int) (int, bool) {
+	if end > len(rs) {
+		end = len(rs)
+	}
+	for i := end - 1; i >= 0 && end-i <= 64; i-- {
+		if rs[i] != '[' {
+			continue
+		}
+		if _, n, ok := parsePasteMarkerAt(rs, i); ok && i+n == end {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// expandPastes replaces atomic paste markers with their original normalized
+// content when the line is submitted.
+func (s *session) expandPastes(text string) string {
+	if len(s.pastes) == 0 || !strings.Contains(text, "[paste #") {
+		return text
+	}
+	rs := []rune(text)
+	var b strings.Builder
+	for i := 0; i < len(rs); {
+		if rs[i] == '[' {
+			if seq, n, ok := parsePasteMarkerAt(rs, i); ok {
+				if content, found := s.pastes[seq]; found {
+					b.WriteString(content)
+					i += n
+					continue
+				}
+			}
+		}
+		b.WriteRune(rs[i])
+		i++
+	}
+	return b.String()
+}
+
+// insertPaste normalizes pasted text and inserts it literally when small or as
+// an atomic expandable marker when it exceeds 10 lines or 1000 runes.
+func (s *session) insertPaste(text string) {
+	norm := normalizePastedText(text)
+	if norm == "" {
+		return
+	}
+	if !isLargePaste(norm) {
+		s.insertText(norm)
+		return
+	}
+	s.pasteSeq++
+	if s.pastes == nil {
+		s.pastes = map[int]string{}
+	}
+	s.pastes[s.pasteSeq] = norm
+	marker := fmt.Sprintf("[paste #%d %d lines]", s.pasteSeq, pasteLineCount(norm))
+	s.insertText(marker)
+}
+
+func (s *session) resetYankCycle() {
+	s.yankActive = false
+	s.yankIdx = 0
+	s.yankStart = 0
+	s.yankLen = 0
+}
+
+func (s *session) pushKill(text string) {
+	if text == "" {
+		return
+	}
+	s.yank = text
+	s.killRing = append(s.killRing, text)
+	if len(s.killRing) > maxKillRing {
+		s.killRing = s.killRing[len(s.killRing)-maxKillRing:]
+	}
+	s.resetYankCycle()
+}
+
+func (s *session) yankFromRing() {
+	if len(s.killRing) == 0 {
+		if s.yank != "" {
+			s.insertText(s.yank)
+		}
+		return
+	}
+	if s.yankActive && s.yankStart >= 0 && s.yankStart+s.yankLen <= len(s.editBuffer) {
+		idx := s.yankIdx - 1
+		if idx < 0 {
+			idx = len(s.killRing) - 1
+		}
+		if s.yankIdx < 0 || s.yankIdx >= len(s.killRing) {
+			s.yankIdx = len(s.killRing) - 1
+		}
+		s.yankIdx = idx
+		entry := []rune(s.killRing[idx])
+		s.pushUndo()
+		out := make([]rune, 0, len(s.editBuffer)-s.yankLen+len(entry))
+		out = append(out, s.editBuffer[:s.yankStart]...)
+		out = append(out, entry...)
+		out = append(out, s.editBuffer[s.yankStart+s.yankLen:]...)
+		s.editBuffer = out
+		s.cursor = s.yankStart + len(entry)
+		s.yankLen = len(entry)
+		s.yank = s.killRing[idx]
+		return
+	}
+	idx := len(s.killRing) - 1
+	entry := []rune(s.killRing[idx])
+	s.pushUndo()
+	at := s.cursor
+	out := make([]rune, 0, len(s.editBuffer)+len(entry))
+	out = append(out, s.editBuffer[:at]...)
+	out = append(out, entry...)
+	out = append(out, s.editBuffer[at:]...)
+	s.editBuffer = out
+	s.cursor = at + len(entry)
+	s.yankStart = at
+	s.yankLen = len(entry)
+	s.yankIdx = idx
+	s.yankActive = true
+	s.yank = s.killRing[idx]
+}
+
+// externalEditorCommand resolves $VISUAL/$EDITOR (fallback vi) and reports
+// whether an explicit editor was configured.
+func externalEditorCommand() (parts []string, explicit bool, err error) {
+	editor := strings.TrimSpace(os.Getenv("VISUAL"))
+	if editor != "" {
+		explicit = true
+	} else {
+		editor = strings.TrimSpace(os.Getenv("EDITOR"))
+		if editor != "" {
+			explicit = true
+		} else {
+			editor = "vi"
+		}
+	}
+	parts = strings.Fields(editor)
+	if len(parts) == 0 {
+		return nil, false, fmt.Errorf("empty editor command")
+	}
+	return parts, explicit, nil
+}
+
+// editExternally opens the current editor buffer in $VISUAL/$EDITOR using a
+// 0600 temp file, releasing the TUI terminal while the editor runs and
+// replacing the buffer/cursor only on success.
+func (s *session) editExternally() error {
+	parts, explicit, err := externalEditorCommand()
+	if err != nil {
+		return err
+	}
+	if !explicit && s.rawIn == nil {
+		return fmt.Errorf("no terminal available (set $VISUAL or $EDITOR)")
+	}
+	tmp, err := os.CreateTemp("", "we-editor-*.md")
+	if err != nil {
+		return err
+	}
+	path := tmp.Name()
+	defer os.Remove(path)
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if _, err := tmp.WriteString(string(s.editBuffer)); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	released := false
+	if s.rawMode && s.rawOut != nil {
+		_, _ = s.rawOut.WriteString("\x1b[?2004l")
+		if s.mouse {
+			_, _ = s.rawOut.WriteString("\x1b[?1006l\x1b[?1000l")
+		}
+		_, _ = s.rawOut.WriteString("\x1b[?25h\x1b[?1049l")
+		if s.restoreTerminal != nil {
+			s.restoreTerminal()
+		}
+		released = true
+	}
+	restoreTUI := func() {
+		if !released {
+			return
+		}
+		if s.rawIn != nil {
+			_, _ = makeRaw(s.rawIn)
+		}
+		if s.rawOut != nil {
+			_, _ = s.rawOut.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+			if s.mouse {
+				_, _ = s.rawOut.WriteString("\x1b[?1000h\x1b[?1006h")
+			}
+		}
+	}
+	cmd := exec.Command(parts[0], append(parts[1:], path)...)
+	if s.rawIn != nil {
+		cmd.Stdin = s.rawIn
+	} else if f, ok := s.opts.Streams.Stdin.(*os.File); ok {
+		cmd.Stdin = f
+	}
+	if s.rawOut != nil {
+		cmd.Stdout = s.rawOut
+		cmd.Stderr = s.rawOut
+	}
+	runErr := cmd.Run()
+	restoreTUI()
+	if runErr != nil {
+		return fmt.Errorf("%s: %w", parts[0], runErr)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	content := strings.ReplaceAll(strings.ReplaceAll(string(data), "\r\n", "\n"), "\r", "\n")
+	s.pushUndo()
+	s.editBuffer = []rune(content)
+	s.cursor = len(s.editBuffer)
+	s.completionKey = ""
+	s.completionDismissed = false
+	s.resetYankCycle()
+	return nil
+}
+
+func (s *session) pushUndo() {
+	snapshot := editSnapshot{buf: cloneRunes(s.editBuffer), cursor: s.cursor}
+	s.undoStack = append(s.undoStack, snapshot)
+	if len(s.undoStack) > 100 {
+		s.undoStack = s.undoStack[len(s.undoStack)-100:]
+	}
+	s.redoStack = nil
+}
+
+func (s *session) undoEdit() bool {
+	if len(s.undoStack) == 0 {
+		return false
+	}
+	s.redoStack = append(s.redoStack, editSnapshot{buf: cloneRunes(s.editBuffer), cursor: s.cursor})
+	last := s.undoStack[len(s.undoStack)-1]
+	s.undoStack = s.undoStack[:len(s.undoStack)-1]
+	s.editBuffer = cloneRunes(last.buf)
+	s.cursor = last.cursor
+	s.completionKey = ""
+	s.resetYankCycle()
+	return true
+}
+
+func (s *session) redoEdit() bool {
+	if len(s.redoStack) == 0 {
+		return false
+	}
+	s.undoStack = append(s.undoStack, editSnapshot{buf: cloneRunes(s.editBuffer), cursor: s.cursor})
+	last := s.redoStack[len(s.redoStack)-1]
+	s.redoStack = s.redoStack[:len(s.redoStack)-1]
+	s.editBuffer = cloneRunes(last.buf)
+	s.cursor = last.cursor
+	s.completionKey = ""
+	s.resetYankCycle()
+	return true
+}
+
+func (s *session) insertText(text string) {
+	if s.cursor < 0 {
+		s.cursor = 0
+	}
+	if s.cursor > len(s.editBuffer) {
+		s.cursor = len(s.editBuffer)
+	}
+	s.resetYankCycle()
+	if text != "" {
+		s.pushUndo()
+	}
+	rs := []rune(text)
+	out := make([]rune, 0, len(s.editBuffer)+len(rs))
+	out = append(out, s.editBuffer[:s.cursor]...)
+	out = append(out, rs...)
+	out = append(out, s.editBuffer[s.cursor:]...)
+	s.editBuffer = out
+	s.cursor += len(rs)
+}
+
+func isGraphemeExtend(r rune) bool {
+	if unicode.Is(unicode.Mn, r) || unicode.Is(unicode.Me, r) {
+		return true
+	}
+	if r == 0x200d || (r >= 0xfe00 && r <= 0xfe0f) || (r >= 0x1f3fb && r <= 0x1f3ff) {
+		return true
+	}
+	return false
+}
+
+func prevGrapheme(rs []rune, pos int) int {
+	if pos <= 0 {
+		return 0
+	}
+	if pos > len(rs) {
+		pos = len(rs)
+	}
+	i := pos - 1
+	for i > 0 {
+		if isGraphemeExtend(rs[i]) || rs[i] == 0x200d {
+			i--
+			continue
+		}
+		if rs[i-1] == 0x200d {
+			i--
+			continue
+		}
+		break
+	}
+	return i
+}
+
+func nextGrapheme(rs []rune, pos int) int {
+	if pos >= len(rs) {
+		return len(rs)
+	}
+	if pos < 0 {
+		pos = 0
+	}
+	i := pos + 1
+	for i < len(rs) {
+		if isGraphemeExtend(rs[i]) || rs[i] == 0x200d || rs[i-1] == 0x200d {
+			i++
+			continue
+		}
+		break
+	}
+	return i
+}
+
+func (s *session) deleteBack() {
+	if s.cursor <= 0 {
+		return
+	}
+	if start, ok := pasteMarkerEndingAt(s.editBuffer, s.cursor); ok {
+		s.pushUndo()
+		deleted := string(s.editBuffer[start:s.cursor])
+		s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
+		s.cursor = start
+		s.pushKill(deleted)
+		return
+	}
+	s.pushUndo()
+	start := prevGrapheme(s.editBuffer, s.cursor)
+	deleted := string(s.editBuffer[start:s.cursor])
+	s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
+	s.cursor = start
+	s.pushKill(deleted)
+}
+
+func (s *session) deleteForward() {
+	if s.cursor >= len(s.editBuffer) {
+		return
+	}
+	if _, n, ok := parsePasteMarkerAt(s.editBuffer, s.cursor); ok {
+		s.pushUndo()
+		deleted := string(s.editBuffer[s.cursor : s.cursor+n])
+		s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[s.cursor+n:]...)
+		s.pushKill(deleted)
+		return
+	}
+	s.pushUndo()
+	end := nextGrapheme(s.editBuffer, s.cursor)
+	deleted := string(s.editBuffer[s.cursor:end])
+	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[end:]...)
+	s.pushKill(deleted)
+}
+
+func (s *session) lineStart() int {
+	for i := s.cursor - 1; i >= 0; i-- {
+		if s.editBuffer[i] == '\n' {
+			return i + 1
+		}
+	}
+	return 0
+}
+
+func (s *session) lineEnd() int {
+	for i := s.cursor; i < len(s.editBuffer); i++ {
+		if s.editBuffer[i] == '\n' {
+			return i
+		}
+	}
+	return len(s.editBuffer)
+}
+
+func (s *session) deleteToStart() {
+	start := s.lineStart()
+	if start == s.cursor {
+		return
+	}
+	s.pushUndo()
+	deleted := string(s.editBuffer[start:s.cursor])
+	s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
+	s.cursor = start
+	s.pushKill(deleted)
+}
+
+func (s *session) deleteToEnd() {
+	end := s.lineEnd()
+	if end == s.cursor {
+		return
+	}
+	s.pushUndo()
+	deleted := string(s.editBuffer[s.cursor:end])
+	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[end:]...)
+	s.pushKill(deleted)
+}
+
+func (s *session) wordLeft() int {
+	i := s.cursor
+	for i > 0 && s.editBuffer[i-1] == ' ' {
+		i--
+	}
+	for i > 0 && s.editBuffer[i-1] != ' ' && s.editBuffer[i-1] != '\n' {
+		i--
+	}
+	return i
+}
+
+func (s *session) wordRight() int {
+	i := s.cursor
+	for i < len(s.editBuffer) && s.editBuffer[i] != ' ' && s.editBuffer[i] != '\n' {
+		i++
+	}
+	for i < len(s.editBuffer) && s.editBuffer[i] == ' ' {
+		i++
+	}
+	return i
+}
+
+func (s *session) deleteWordBack() {
+	start := s.wordLeft()
+	if start == s.cursor {
+		return
+	}
+	s.pushUndo()
+	deleted := string(s.editBuffer[start:s.cursor])
+	s.editBuffer = append(s.editBuffer[:start], s.editBuffer[s.cursor:]...)
+	s.cursor = start
+	s.pushKill(deleted)
+}
+
+func (s *session) deleteWordForward() {
+	end := s.wordRight()
+	if end == s.cursor {
+		return
+	}
+	s.pushUndo()
+	deleted := string(s.editBuffer[s.cursor:end])
+	s.editBuffer = append(s.editBuffer[:s.cursor], s.editBuffer[end:]...)
+	s.pushKill(deleted)
+}
+
+func (s *session) moveUp() {
+	s.resetYankCycle()
+	// If multiline, move to the previous line preserving the column.
+	start := s.lineStart()
+	if start > 0 {
+		col := s.cursor - start
+		prevEnd := start - 1
+		prevStart := 0
+		for i := prevEnd - 1; i >= 0; i-- {
+			if s.editBuffer[i] == '\n' {
+				prevStart = i + 1
+				break
+			}
+		}
+		if prevStart+col > prevEnd {
+			col = prevEnd - prevStart
+		}
+		s.cursor = prevStart + col
+		return
+	}
+	// Browsing history at the top.
+	if len(s.hist) == 0 {
+		return
+	}
+	if s.histIdx == len(s.hist) {
+		s.draft = string(s.editBuffer)
+	}
+	if s.histIdx > 0 {
+		s.histIdx--
+		s.editBuffer = []rune(s.hist[s.histIdx])
+		s.cursor = len(s.editBuffer)
+	}
+}
+
+func (s *session) moveDown() {
+	s.resetYankCycle()
+	start := s.lineStart()
+	end := s.lineEnd()
+	if end < len(s.editBuffer) {
+		col := s.cursor - start
+		nextStart := end + 1
+		nextEnd := len(s.editBuffer)
+		for i := nextStart; i < len(s.editBuffer); i++ {
+			if s.editBuffer[i] == '\n' {
+				nextEnd = i
+				break
+			}
+		}
+		if nextStart+col > nextEnd {
+			col = nextEnd - nextStart
+		}
+		s.cursor = nextStart + col
+		return
+	}
+	if s.histIdx < len(s.hist)-1 {
+		s.histIdx++
+		s.editBuffer = []rune(s.hist[s.histIdx])
+		s.cursor = len(s.editBuffer)
+		return
+	}
+	if s.histIdx < len(s.hist) {
+		s.histIdx = len(s.hist)
+		s.editBuffer = []rune(s.draft)
+		s.cursor = len(s.editBuffer)
+	}
+}
+
+func (s *session) recordHistory(text string) {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return
+	}
+	if len(s.hist) == 0 || s.hist[len(s.hist)-1] != text {
+		s.hist = append(s.hist, text)
+	}
+	s.histIdx = len(s.hist)
+	s.draft = ""
+}
+
+func (s *session) cycleThinking(dir int) string {
+	idx := 0
+	for i, l := range thinkingLevels {
+		if l == s.thinking {
+			idx = i
+		}
+	}
+	idx = (idx + dir + len(thinkingLevels)) % len(thinkingLevels)
+	s.thinking = thinkingLevels[idx]
+	return s.thinking
+}
+
+func (s *session) effectiveModelRef() string {
+	ref := s.modelRef
+	if s.thinking != "" && s.thinking != "off" && !strings.Contains(ref, ":") {
+		// Only append if the model ref has no explicit thinking suffix and
+		// the provider/model supports the suffix syntax.
+		ref = ref + ":" + s.thinking
+	}
+	return ref
+}
+
+func (s *session) complete() {
+	if s.completionDismissed {
+		s.completionDismissed = false
+		s.completionKey = ""
+	}
+	if items := s.syncCompletions(); len(items) > 0 {
+		s.acceptCompletion(items)
+	}
+}
+
+func byteKeyName(b byte) string {
+	switch b {
+	case 1:
+		return "ctrl+a"
+	case 2:
+		return "ctrl+b"
+	case 3:
+		return "ctrl+c"
+	case 4:
+		return "ctrl+d"
+	case 5:
+		return "ctrl+e"
+	case 6:
+		return "ctrl+f"
+	case 7:
+		return "ctrl+g"
+	case 8, 127:
+		return "backspace"
+	case 9:
+		return "tab"
+	case 10:
+		return "ctrl+j"
+	case 11:
+		return "ctrl+k"
+	case 13:
+		return "enter"
+	case 15:
+		return "ctrl+o"
+	case 16:
+		return "ctrl+p"
+	case 19:
+		return "ctrl+s"
+	case 20:
+		return "ctrl+t"
+	case 21:
+		return "ctrl+u"
+	case 23:
+		return "ctrl+w"
+	case 25:
+		return "ctrl+y"
+	case 26:
+		return "ctrl+z"
+	case 31:
+		return "ctrl+-"
+	}
+	return ""
+}
+
+func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.File) {
+	if s.picker != "" {
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		s.handlePickerRawKey(b)
+		return
+	}
+	if key := byteKeyName(b); key != "" {
+		s.handleKeyName(ctx, key, fd, out)
+		return
+	}
+	if b == 27 {
+		s.handleRawEscape(ctx, fd, out)
+		return
+	}
+	if b >= 32 && b < 127 || b >= 0xC0 {
+		r := rune(b)
+		if b >= 0xC0 {
+			n := 1
+			switch {
+			case b&0xE0 == 0xC0:
+				n = 1
+			case b&0xF0 == 0xE0:
+				n = 2
+			case b&0xF8 == 0xF0:
+				n = 3
+			}
+			buf := []byte{b}
+			for i := 0; i < n; i++ {
+				cb, err := s.rawReader.ReadByte()
+				if err != nil {
+					break
+				}
+				buf = append(buf, cb)
+			}
+			if rr, size := utf8.DecodeRune(buf); rr != utf8.RuneError || size > 1 {
+				r = rr
+			}
+		}
+		if r >= 32 {
+			s.insertText(string(r))
+		}
+	}
+}
+
+func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
+	if s.handlePickerRawKeySeq(key) {
+		return
+	}
+	// Context-sensitive pi semantics: Ctrl+D exits when the editor is empty,
+	// otherwise deletes the character under the cursor (deleteCharForward).
+	if key == "ctrl+d" && len(s.editBuffer) == 0 {
+		s.exited = true
+		return
+	}
+	// Live completion menu (pi-style): Tab accepts the selected suggestion,
+	// Up/Down moves selection, Esc dismisses without clearing the editor.
+	if comps := s.syncCompletions(); len(comps) > 0 {
+		switch key {
+		case "tab":
+			s.acceptCompletion(comps)
+			return
+		case "up":
+			if s.completionIdx > 0 {
+				s.completionIdx--
+			}
+			return
+		case "down":
+			if s.completionIdx < len(comps)-1 {
+				s.completionIdx++
+			}
+			return
+		case "pageup":
+			s.completionIdx -= 5
+			if s.completionIdx < 0 {
+				s.completionIdx = 0
+			}
+			return
+		case "pagedown":
+			s.completionIdx += 5
+			if s.completionIdx >= len(comps) {
+				s.completionIdx = len(comps) - 1
+			}
+			return
+		case "escape":
+			s.completionDismissed = true
+			return
+		case "enter":
+			// pi accepts the selected suggestion and submits in one step.
+			s.acceptCompletion(comps)
+		}
+	}
+	action := ""
+	if s.bindings != nil {
+		action = s.bindings.Action(key)
+	}
+	if action == "" {
+		// Fallback defaults if bindings were not initialized (e.g. tests).
+		for a, keys := range defaultKeybindings {
+			for _, k := range keys {
+				if k == key {
+					action = a
+				}
+			}
+		}
+	}
+	if action != "" && action != "tui.editor.yank" {
+		s.resetYankCycle()
+	}
+	switch action {
+	case "tui.editor.cursorUp", "tui.select.up":
+		s.moveUp()
+	case "tui.editor.cursorDown", "tui.select.down":
+		s.moveDown()
+	case "tui.editor.cursorLeft":
+		s.cursor = prevGrapheme(s.editBuffer, s.cursor)
+	case "tui.editor.cursorRight":
+		s.cursor = nextGrapheme(s.editBuffer, s.cursor)
+	case "tui.editor.cursorWordLeft":
+		s.cursor = s.wordLeft()
+	case "tui.editor.cursorWordRight":
+		s.cursor = s.wordRight()
+	case "tui.editor.cursorLineStart":
+		s.cursor = s.lineStart()
+	case "tui.editor.cursorLineEnd":
+		s.cursor = s.lineEnd()
+	case "tui.editor.deleteCharBackward":
+		s.deleteBack()
+	case "tui.editor.deleteCharForward":
+		s.deleteForward()
+	case "tui.editor.deleteWordBackward":
+		s.deleteWordBack()
+	case "tui.editor.deleteWordForward":
+		s.deleteWordForward()
+	case "tui.editor.deleteToLineStart":
+		s.deleteToStart()
+	case "tui.editor.deleteToLineEnd":
+		s.deleteToEnd()
+	case "tui.editor.yank":
+		s.yankFromRing()
+	case "tui.editor.undo":
+		s.undoEdit()
+	case "tui.editor.redo":
+		s.redoEdit()
+	case "app.scroll.top":
+		s.scrollTop()
+	case "app.scroll.bottom":
+		s.scrollBottom()
+	case "tui.input.submit":
+		line := string(s.editBuffer)
+		s.editBuffer = nil
+		s.cursor = 0
+		s.scroll = 0
+		if strings.TrimSpace(line) != "" {
+			s.recordHistory(line)
+		}
+		s.submit(ctx, line)
+	case "tui.input.newLine":
+		s.insertText("\n")
+	case "tui.input.tab":
+		s.complete()
+	case "tui.altScreen.pageUp":
+		s.scrollUp()
+	case "tui.altScreen.pageDown":
+		s.scrollDown()
+	case "tui.altScreen.lineUp":
+		s.scrollWheel(s.scrollStep())
+	case "tui.altScreen.lineDown":
+		s.scrollWheel(-s.scrollStep())
+	case "app.interrupt":
+		if s.busy {
+			s.lastEscape = time.Time{}
+			if s.execCancel != nil {
+				s.execCancel()
+			}
+			if len(s.queued) > 0 || len(s.followUps) > 0 {
+				s.say(s.dequeueToEditor())
+			}
+			s.say("aborting...")
+			return
+		}
+		if len(s.editBuffer) > 0 || s.menuStage != "" {
+			s.editBuffer = nil
+			s.cursor = 0
+			s.menu = false
+			s.menuStage = ""
+			s.lastEscape = time.Time{}
+			return
+		}
+		now := time.Now()
+		if !s.lastEscape.IsZero() && now.Sub(s.lastEscape) <= 500*time.Millisecond {
+			s.lastEscape = time.Time{}
+			switch normalizeDoubleEscapeAction(s.doubleEscapeAction) {
+			case "tree":
+				s.say(s.handleCommand("/tree"))
+			case "fork":
+				s.say(s.handleFork("fork", nil))
+			case "none":
+				// Double Escape intentionally does nothing.
+			}
+			return
+		}
+		s.lastEscape = now
+	case "app.clear":
+		now := time.Now()
+		if !s.lastCtrlC.IsZero() && now.Sub(s.lastCtrlC) <= 500*time.Millisecond {
+			s.exited = true
+			return
+		}
+		s.lastCtrlC = now
+		if len(s.editBuffer) > 0 || s.menuStage != "" {
+			s.editBuffer = nil
+			s.cursor = 0
+			s.menuStage = ""
+		} else {
+			s.say("Press Ctrl+C again or Ctrl+D to exit.")
+		}
+	case "app.exit":
+		if len(s.editBuffer) == 0 {
+			s.exited = true
+		} else {
+			s.deleteForward()
+		}
+	case "app.thinking.cycle":
+		s.thinking = s.cycleThinking(1)
+		s.say("thinking: " + s.thinking)
+	case "app.message.followUp":
+		line := s.expandPastes(string(s.editBuffer))
+		s.editBuffer = nil
+		s.cursor = 0
+		if strings.TrimSpace(line) == "" {
+			return
+		}
+		if s.busy {
+			s.queueInput(line, true)
+		} else {
+			s.recordHistory(line)
+			if s.rawMode && s.approvalCh != nil {
+				s.startExec(ctx, line)
+			} else {
+				s.submit(ctx, line)
+			}
+		}
+	case "app.message.dequeue":
+		s.say(s.dequeueToEditor())
+	case "app.model.cycle":
+		s.say(s.cycleModel(1))
+	case "app.editor.external":
+		if err := s.editExternally(); err != nil {
+			s.say("error: external editor: " + err.Error())
+		}
+	case "app.tool.toggle":
+		s.toolExpanded = !s.toolExpanded
+		s.say("tool output: " + map[bool]string{true: "expanded", false: "collapsed"}[s.toolExpanded])
+	case "app.thinking.toggle":
+		s.thinkingExpanded = !s.thinkingExpanded
+		if s.hideThinking {
+			s.hideThinking = false
+		}
+		s.say("thinking: " + map[bool]string{true: "expanded", false: "collapsed"}[s.thinkingExpanded])
+	case "app.search":
+		if s.rawMode {
+			s.searchOpen = true
+			s.searchQuery = ""
+			s.searchIdx = 0
+			s.updateSearchMatches()
+		} else {
+			s.say("usage: /search <text>")
+		}
+	case "app.model.save":
+		ref := s.effectiveModelRef()
+		svc := &config.Service{Dir: config.DefaultDir()}
+		updated, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(ref) })
+		if err != nil {
+			s.say("error: " + err.Error())
+		} else {
+			s.cfg = updated
+			s.say("saved default-model: " + updated.DefaultModel)
+		}
+	default:
+		s.resetYankCycle()
+		switch key {
+		case "delete":
+			s.deleteForward()
+		case "home":
+			s.cursor = s.lineStart()
+		case "end":
+			s.cursor = s.lineEnd()
+		case "left":
+			s.cursor = prevGrapheme(s.editBuffer, s.cursor)
+		case "right":
+			s.cursor = nextGrapheme(s.editBuffer, s.cursor)
+		case "up":
+			s.moveUp()
+		case "down":
+			s.moveDown()
+		case "pageup":
+			s.scrollUp()
+		case "pagedown":
+			s.scrollDown()
+		}
+	}
+}
+
+func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File) {
+	next, ok, err := readInputByte(s.rawReader, fd, 30*time.Millisecond)
+	if err != nil || !ok {
+		s.handleKeyName(ctx, "escape", fd, out)
+		return
+	}
+	switch next {
+	case 27:
+		// Two back-to-back Escape bytes: process both presses so the
+		// doubleEscapeAction threshold sees them.
+		s.handleKeyName(ctx, "escape", fd, out)
+		s.handleKeyName(ctx, "escape", fd, out)
+		return
+	case '\r', '\n':
+		s.handleKeyName(ctx, "shift+enter", fd, out)
+		return
+	case 127, 8:
+		s.handleKeyName(ctx, "alt+backspace", fd, out)
+		return
+	case 'b', 'B':
+		s.handleKeyName(ctx, "alt+b", fd, out)
+		return
+	case 'f', 'F':
+		s.handleKeyName(ctx, "alt+f", fd, out)
+		return
+	case 'd':
+		s.handleKeyName(ctx, "alt+d", fd, out)
+		return
+	case 'y', 'Y':
+		s.handleKeyName(ctx, "alt+y", fd, out)
+		return
+	case 's', 'S':
+		s.handleKeyName(ctx, "alt+s", fd, out)
+		return
+	case '[', 'O':
+		var seq strings.Builder
+		for i := 0; i < 16; i++ {
+			cb, ok, err := readInputByte(s.rawReader, fd, 30*time.Millisecond)
+			if err != nil || !ok {
+				break
+			}
+			seq.WriteByte(cb)
+			if (cb >= 'A' && cb <= 'Z') || (cb >= 'a' && cb <= 'z') || cb == '~' || cb == 'M' || cb == 'm' {
+				break
+			}
+		}
+		s.dispatchEscape(ctx, seq.String(), fd, out)
+		return
+	}
+}
+
+func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, out *os.File) {
+	if seq == "200~" {
+		s.insertPaste(s.readBracketedPaste(fd))
+		return
+	}
+	if strings.HasPrefix(seq, "<") {
+		if b, x, y, press, ok := parseSGRMouse(seq); ok {
+			s.handleMouse(b, x, y, press, out)
+		}
+		return
+	}
+	key := ""
+	switch seq {
+	case "A":
+		key = "up"
+	case "B":
+		key = "down"
+	case "C":
+		key = "right"
+	case "D":
+		key = "left"
+	case "1;5H":
+		key = "ctrl+home"
+	case "1;5F":
+		key = "ctrl+end"
+	case "H", "1~", "7~":
+		key = "home"
+	case "F", "4~", "8~":
+		key = "end"
+	case "90;6u", "1;6Z":
+		key = "ctrl+shift+z"
+	case "3~":
+		key = "delete"
+	case "5~":
+		key = "pageup"
+	case "6~":
+		key = "pagedown"
+	case "1;5A":
+		key = "ctrl+up"
+	case "1;5B":
+		key = "ctrl+down"
+	case "1;6A":
+		key = "pageup"
+	case "1;6B":
+		key = "pagedown"
+	case "Z":
+		key = "shift+tab"
+	case "1;3D", "1;5D":
+		key = "alt+left"
+	case "1;3C", "1;5C":
+		key = "alt+right"
+	case "1;2A":
+		key = "shift+up"
+	case "1;2B":
+		key = "shift+down"
+	case "1;3A", "1;4A":
+		key = "alt+up"
+	case "1;3B", "1;4B":
+		key = "alt+down"
+	case "13;2u", "27;2;13~":
+		key = "shift+enter"
+	case "13;3u", "27;3;13~":
+		key = "alt+enter"
+	case "2~":
+		key = "insert"
+	}
+	if key == "" && strings.HasSuffix(seq, "~") {
+		key = seq
+	}
+	if key != "" {
+		s.handleKeyName(ctx, key, fd, out)
+	}
+}
+
+// readBracketedPaste reads a bracketed paste payload until ESC[201~ and
+// returns the raw text.
+func (s *session) readBracketedPaste(fd uintptr) string {
+	const end = "\x1b[201~"
+	buf := make([]byte, 0, 256)
+	for {
+		cb, ok, err := readInputByte(s.rawReader, fd, 250*time.Millisecond)
+		if err != nil || !ok {
+			break
+		}
+		buf = append(buf, cb)
+		if len(buf) >= len(end) && string(buf[len(buf)-len(end):]) == end {
+			return string(buf[:len(buf)-len(end)])
+		}
+	}
+	return string(buf)
+}
+
+// parseSGRMouse parses SGR mouse sequence "<b;x;yM/m".
+func parseSGRMouse(seq string) (button, x, y int, press bool, ok bool) {
+	if len(seq) < 2 || seq[0] != '<' {
+		return 0, 0, 0, false, false
+	}
+	press = seq[len(seq)-1] == 'M'
+	parts := strings.Split(seq[1:len(seq)-1], ";")
+	if len(parts) != 3 {
+		return 0, 0, 0, false, false
+	}
+	if _, err := fmt.Sscanf(parts[0], "%d", &button); err != nil {
+		return 0, 0, 0, false, false
+	}
+	if _, err := fmt.Sscanf(parts[1], "%d", &x); err != nil {
+		return 0, 0, 0, false, false
+	}
+	if _, err := fmt.Sscanf(parts[2], "%d", &y); err != nil {
+		return 0, 0, 0, false, false
+	}
+	return button, x, y, press, true
+}
+
+func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
+	if !press {
+		return
+	}
+	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
+	// configurable (scroll-lines 1..3, default 3) so chat scrolling is gentle.
+	if button&64 != 0 {
+		switch button & 3 {
+		case 0:
+			s.scrollWheel(s.scrollStep())
+		case 1:
+			s.scrollWheel(-s.scrollStep())
+		}
+		return
+	}
+	// Left click in the editor positions the cursor (pi-style editor has no
+	// prompt prefix, so column 1 maps to buffer index 0).
+	if button&3 == 0 && y == s.editorRow && x >= 1 {
+		idx := x - 1
+		if idx < 0 {
+			idx = 0
+		}
+		if idx > len(s.editBuffer) {
+			idx = len(s.editBuffer)
+		}
+		s.cursor = idx
+	}
+}
+
+func (s *session) scrollTop() {
+	s.touchScrollbar()
+	s.scroll = 1 << 30
+}
+
+func (s *session) scrollBottom() {
+	s.touchScrollbar()
+	s.scroll = 0
+}
+
+func (s *session) scrollStep() int {
+	n := s.cfg.ScrollLines
+	if n < 1 {
+		n = 3
+	}
+	if n > 3 {
+		n = 3
+	}
+	return n
+}
+
+func (s *session) scrollWheel(lines int) {
+	if lines == 0 {
+		return
+	}
+	s.touchScrollbar()
+	s.scroll += lines
+	if s.scroll < 0 {
+		s.scroll = 0
+	}
+}
+
+func (s *session) scrollUp() {
+	s.touchScrollbar()
+	page := 10
+	if f, ok := s.out.(*os.File); ok {
+		_, rows := termSize(f)
+		page = rows - 5
+		if page < 1 {
+			page = 1
+		}
+	}
+	s.scroll += page
+	if max := len(s.transcript); s.scroll > max {
+		s.scroll = max
+	}
+}
+
+func (s *session) scrollDown() {
+	s.touchScrollbar()
+	page := 10
+	if f, ok := s.out.(*os.File); ok {
+		_, rows := termSize(f)
+		page = rows - 5
+		if page < 1 {
+			page = 1
+		}
+	}
+	s.scroll -= page
+	if s.scroll < 0 {
+		s.scroll = 0
+	}
+}
+
+func (s *session) filteredModels() []config.ModelEntry {
+	rows := s.cfg.ListModels()
+	if len(s.modelPatterns) > 0 {
+		rows = config.FilterModelsByPatterns(rows, s.modelPatterns)
+	}
+	return rows
+}
+
+// completeLine applies the first completion for the line-mode editor at the
+// rune cursor position (TAB completion over commands, arguments and @paths).
+func (s *session) completeLine(line string, cursor int) (string, int, bool) {
+	runes := []rune(line)
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor > len(runes) {
+		cursor = len(runes)
+	}
+	s.editBuffer = runes
+	s.cursor = len(string(runes[:cursor]))
+	s.completionKey = ""
+	s.completionDismissed = false
+	s.completionIdx = 0
+	items := s.computeCompletions()
+	if len(items) == 0 {
+		return line, cursor, false
+	}
+	before := string(runes[:cursor])
+	startByte := tokenStartBefore(before)
+	start := len([]rune(before[:startByte]))
+	replacement := items[0].Value
+	if !strings.HasSuffix(replacement, "/") && !strings.HasSuffix(replacement, "/\"") {
+		replacement += " "
+	}
+	out := make([]rune, 0, len(runes)+len([]rune(replacement)))
+	out = append(out, runes[:start]...)
+	out = append(out, []rune(replacement)...)
+	out = append(out, runes[cursor:]...)
+	newCursor := start + len([]rune(replacement))
+	return string(out), newCursor, true
+}
+
+func (s *session) selectModel(ref string) string {
+	resolved, err := s.cfg.Resolve(ref)
+	if err != nil {
+		// Preserve legacy /model behavior: syntactically valid references are
+		// accepted even if not present in the current configuration.
+		if prov, mod, thinking, perr := config.ParseModelRef(ref); perr == nil {
+			norm := prov + "/" + mod
+			if thinking != "" {
+				norm += ":" + thinking
+			}
+			s.modelRef = norm
+			if rerr := config.RecordLastModel(config.DefaultDir(), s.modelRef); rerr != nil {
+				return "model: " + s.modelRef + " (warning: " + rerr.Error() + ")"
+			}
+			return "model: " + s.modelRef
+		}
+		return "error: " + err.Error()
+	}
+	s.modelRef = resolved.Ref
+	if err := config.RecordLastModel(config.DefaultDir(), resolved.Ref); err != nil {
+		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
+	}
+	return "model: " + s.modelRef
+}
+
+func (s *session) cycleModel(dir int) string {
+	rows := s.filteredModels()
+	if len(rows) == 0 {
+		return "error: no models match --models patterns"
+	}
+	cur := 0
+	for i, m := range rows {
+		if m.Ref == s.modelRef {
+			cur = i
+			break
+		}
+	}
+	idx := (cur + dir + len(rows)) % len(rows)
+	s.modelRef = rows[idx].Ref
+	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
+		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
+	}
+	return "model: " + s.modelRef
+}
+
+func (s *session) pickerLabel() string {
+	switch s.picker {
+	case "session":
+		return "session> "
+	case "tree":
+		return "tree> "
+	}
+	return "model> "
+}
+
+func (s *session) pickerPrompt() string {
+	switch s.picker {
+	case "session":
+		return "select session (type number or id, 0 cancel):"
+	case "tree":
+		return "select message to fork from (type number or 0 cancel):"
+	}
+	return "select model (type number or ref, 0 cancel):"
+}
+
+// pickerPanelLines renders a readable picker list in the editor area: the
+// header shows the prompt and position, and up to half the terminal height is
+// used for visible items so model selection shows a fuller list at once.
+func (s *session) pickerPanelLines(cols, rows int) []string {
+	if cols < 20 {
+		cols = 20
+	}
+	if rows < 6 {
+		rows = 6
+	}
+	label := s.pickerLabel()
+	if len(s.pickerItems) == 0 {
+		return []string{label}
+	}
+	idx := s.pickerIdx
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(s.pickerItems) {
+		idx = len(s.pickerItems) - 1
+	}
+	header := fmt.Sprintf("%s%d/%d %s", label, idx+1, len(s.pickerItems), s.pickerItems[idx])
+	header = markdownTruncatePlain(header, cols)
+	maxHeight := rows / 2
+	if maxHeight < 2 {
+		maxHeight = 2
+	}
+	itemRows := maxHeight - 1
+	if itemRows > len(s.pickerItems) {
+		itemRows = len(s.pickerItems)
+	}
+	start := 0
+	if idx >= itemRows {
+		start = idx - itemRows + 1
+	}
+	end := start + itemRows
+	if end > len(s.pickerItems) {
+		end = len(s.pickerItems)
+	}
+	lines := []string{header}
+	for i := start; i < end; i++ {
+		mark := "  "
+		if i == idx {
+			mark = "→ "
+		}
+		lines = append(lines, mark+s.pickerItems[i])
+	}
+	return lines
+}
+
+func markdownTruncatePlain(s string, width int) string {
+	if width <= 0 || len([]rune(s)) <= width {
+		return s
+	}
+	r := []rune(s)
+	if width <= 1 {
+		return "…"
+	}
+	return string(r[:width-1]) + "…"
+}
+
+func (s *session) selectPickerIndex(idx int) string {
+	if idx < 0 || idx >= len(s.pickerItems) {
+		return ""
+	}
+	ref := s.pickerItems[idx]
+	kind := s.picker
+	var keep int
+	if kind == "tree" && idx < len(s.pickerTree) {
+		keep = s.pickerTree[idx]
+	}
+	s.picker = ""
+	s.pickerTree = nil
+	switch kind {
+	case "session":
+		return s.loadSessionRef(ref)
+	case "tree":
+		return s.forkSessionPrefix("fork", keep)
+	}
+	s.modelRef = ref
+	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
+		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
+	}
+	return "model: " + s.modelRef
+}
+
+func (s *session) openSessionPicker() string {
+	if s.store == nil {
+		return "error: session store not configured"
+	}
+	infos, err := s.store.List(context.Background())
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if len(infos) == 0 {
+		s.picker = ""
+		return "sessions (use /resume <id>):\n  none"
+	}
+	s.picker = "session"
+	s.pickerItems = nil
+	s.pickerTree = nil
+	s.pickerIdx = 0
+	for i, in := range infos {
+		s.pickerItems = append(s.pickerItems, in.ID)
+		if s.sess != nil && in.ID == s.sess.Header.ID {
+			s.pickerIdx = i
+		}
+	}
+	if s.rawMode {
+		return ""
+	}
+	var lines []string
+	lines = append(lines, "sessions (use /resume <id>):")
+	for i, in := range infos {
+		mark := " "
+		if i == s.pickerIdx {
+			mark = "*"
+		}
+		name := ""
+		if in.Name != "" {
+			name = "  name=" + in.Name
+		}
+		lines = append(lines, fmt.Sprintf("  %s %d) %s  %s  model=%s  messages=%d%s",
+			mark, i+1, in.ID, in.Updated.UTC().Format("2006-01-02T15:04:05Z"), in.Model, in.Messages, name))
+	}
+	lines = append(lines, "type a number or session id (0 cancels):")
+	return strings.Join(lines, "\n")
+}
+
+func (s *session) openModelPicker() string {
+	rows := s.filteredModels()
+	s.picker = "model"
+	s.pickerItems = nil
+	s.pickerTree = nil
+	s.pickerIdx = 0
+	for i, m := range rows {
+		s.pickerItems = append(s.pickerItems, m.Ref)
+		if m.Ref == s.modelRef {
+			s.pickerIdx = i
+		}
+	}
+	if len(s.pickerItems) == 0 {
+		s.picker = ""
+		if len(s.modelPatterns) > 0 {
+			return "models: none match --models patterns (configured: " + fmt.Sprint(len(s.cfg.ListModels())) + ")"
+		}
+		return "models: none configured"
+	}
+	if s.rawMode {
+		return ""
+	}
+	var lines []string
+	lines = append(lines, s.pickerPrompt())
+	for i, ref := range s.pickerItems {
+		mark := " "
+		if i == s.pickerIdx {
+			mark = "*"
+		}
+		lines = append(lines, fmt.Sprintf("  %s %d) %s", mark, i+1, ref))
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (s *session) handlePickerInput(line string) string {
+	line = strings.TrimSpace(line)
+	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
+		kind := s.picker
+		s.picker = ""
+		s.pickerTree = nil
+		switch kind {
+		case "session":
+			return "session selection cancelled"
+		case "tree":
+			return "tree selection cancelled"
+		}
+		return "model selection cancelled"
+	}
+	var idx int
+	if _, err := fmt.Sscanf(line, "%d", &idx); err == nil && idx >= 1 && idx <= len(s.pickerItems) {
+		if out := s.selectPickerIndex(idx - 1); out != "" {
+			return out
+		}
+	}
+	if s.picker == "session" {
+		s.picker = ""
+		return s.loadSessionRef(line)
+	}
+	if s.picker == "tree" {
+		s.picker = ""
+		s.pickerTree = nil
+		return "error: invalid message selection (use number or 0 cancel)"
+	}
+	out := s.selectModel(line)
+	s.picker = ""
+	return out
+}
+
+func (s *session) handlePickerRawKey(b byte) {
+	switch b {
+	case 27:
+		s.picker = ""
+		s.pickerTree = nil
+	case 13:
+		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
+			s.say(out)
+		}
+		s.picker = ""
+	case 'k':
+		if s.pickerIdx > 0 {
+			s.pickerIdx--
+		}
+	case 'j':
+		if s.pickerIdx < len(s.pickerItems)-1 {
+			s.pickerIdx++
+		}
+	}
+}
+
+func (s *session) handlePickerRawKeySeq(key string) bool {
+	if s.picker == "" {
+		return false
+	}
+	switch key {
+	case "up":
+		if s.pickerIdx > 0 {
+			s.pickerIdx--
+		}
+	case "down":
+		if s.pickerIdx < len(s.pickerItems)-1 {
+			s.pickerIdx++
+		}
+	case "enter":
+		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
+			s.say(out)
+		}
+		s.picker = ""
+	case "escape":
+		s.picker = ""
+	}
+	return true
+}
+
+func (s *session) handleApprovalKey(b byte) {
+	call := s.pendingApproval
+	if call == nil {
+		return
+	}
+	d := core.ApprovalDeny
+	switch b {
+	case 'o', 'y':
+		d = core.ApprovalOnce
+	case 's':
+		d = core.ApprovalSession
+	case 'p':
+		d = core.ApprovalProject
+	case 'g', 'a':
+		d = core.ApprovalGlobal
+	case 'O':
+		d = core.ApprovalDirOnce
+	case 'S':
+		d = core.ApprovalDirSession
+	case 'P':
+		d = core.ApprovalDirProject
+	case 'G':
+		d = core.ApprovalDirGlobal
+	}
+	s.pendingApproval = nil
+	s.transcript = append(s.transcript, approvalDecisionLine(d, call.req))
+	select {
+	case call.resp <- d:
+	default:
+	}
+}
+
+// approvalDecisionFromRaw decodes the one-letter line/raw approval answer.
+func approvalDecisionFromRaw(raw string) core.ApprovalDecision {
+	if len(raw) == 0 {
+		return core.ApprovalDeny
+	}
+	switch raw[0] {
+	case 'o', 'y', 'O', 'Y':
+		if raw[0] == 'O' || raw[0] == 'Y' {
+			return core.ApprovalDirOnce
+		}
+		return core.ApprovalOnce
+	case 's':
+		return core.ApprovalSession
+	case 'S':
+		return core.ApprovalDirSession
+	case 'p':
+		return core.ApprovalProject
+	case 'P':
+		return core.ApprovalDirProject
+	case 'g', 'a':
+		return core.ApprovalGlobal
+	case 'G', 'A':
+		return core.ApprovalDirGlobal
+	default:
+		return core.ApprovalDeny
+	}
+}
+
+// EOF: "editor.go"

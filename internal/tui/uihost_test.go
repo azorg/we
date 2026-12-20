@@ -1,0 +1,111 @@
+// File: "uihost_test.go"
+
+package tui
+
+import (
+	"context"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/redact"
+)
+
+func TestUIHostNonBlockingState(t *testing.T) {
+	h := NewUIHost()
+	h.Notify("note1")
+	h.SetStatus("busy")
+	h.SetWidget("above", "above-widget")
+	h.SetWidget("below", "below-widget")
+	h.SetHeader("custom header")
+	h.SetFooter("custom footer")
+	h.SetWorkingMessage("work")
+	h.SetWorkingIndicator("spin")
+	h.SetHiddenThinkingLabel("think")
+	snap := h.snapshot()
+	if len(snap.notifications) != 1 || snap.notifications[0] != "note1" || snap.status != "busy" ||
+		snap.widgetAbove != "above-widget" || snap.widgetBelow != "below-widget" || snap.header != "custom header" ||
+		snap.footer != "custom footer" || snap.workingMessage != "work" || snap.workingIndicator != "spin" || snap.hiddenThinkingText != "think" {
+		t.Fatalf("snapshot = %+v", snap)
+	}
+	if len(h.snapshot().notifications) != 0 {
+		t.Errorf("notifications not drained")
+	}
+}
+
+func TestUIHostDialogsAndRender(t *testing.T) {
+	h := NewUIHost()
+	h.SetInteractive(true)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	selCh := make(chan string, 1)
+	go func() {
+		v, err := h.Select(ctx, "pick one", []string{"a", "b"})
+		if err == nil {
+			selCh <- v
+		}
+	}()
+	deadline := time.Now().Add(time.Second)
+	for !h.hasDialog() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if !h.hasDialog() {
+		t.Fatal("select dialog not opened")
+	}
+	h.handleDialogKey("down")
+	h.handleDialogKey("enter")
+	if got := <-selCh; got != "b" {
+		t.Errorf("selected = %q", got)
+	}
+	confCh := make(chan bool, 1)
+	go func() {
+		ok, _ := h.Confirm(ctx, "sure?")
+		confCh <- ok
+	}()
+	for !h.hasDialog() {
+		time.Sleep(time.Millisecond)
+	}
+	h.handleDialogKey("y")
+	if !<-confCh {
+		t.Errorf("confirm = false")
+	}
+	inCh := make(chan string, 1)
+	go func() {
+		v, _ := h.Input(ctx, "name", "def")
+		inCh <- v
+	}()
+	for !h.hasDialog() {
+		time.Sleep(time.Millisecond)
+	}
+	for _, k := range []string{"x", "y"} {
+		h.handleDialogKey(k)
+	}
+	h.handleDialogKey("enter")
+	if got := <-inCh; got != "xy" {
+		t.Errorf("input = %q", got)
+	}
+	// Rendering honors UI state, widgets, footer and dialog overlays.
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, ui: h, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"hello"}}
+	h.SetStatus("status-line")
+	h.SetWidget("above", "above-widget")
+	h.SetWidget("below", "below-widget")
+	h.SetFooter("custom-footer")
+	h.SetHeader("custom-header")
+	s.renderRawAt(f, []rune("a"), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	for _, want := range []string{"custom-header", "above-widget", "below-widget", "custom-footer", "status-line"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("render missing %q: %q", want, text)
+		}
+	}
+}

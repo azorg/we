@@ -2,7 +2,9 @@
 # source — путь относительно SOURCE_DIR; basename — имя выходного файла;
 # formats — необязательно, иначе FORMATS_DEFAULT.
 # Порядок строк = порядок в книге (--book) и в оглавлении.
-01-introduction.md	introduction	Введение
-02-user-guide.md	user-guide	Руководство пользователя
-03-admin-guide.md	admin-guide	Руководство администратора
-04-reference.md	reference	Справочник
+#
+# Эксплуатационная документация = руководство по эксплуатации (manual) RU/EN
+# с приложением-справочником команд и опций внутри. Introduction, admin-guide,
+# user-guide и reference отдельными документами не выпускаются (D-54).
+../manual/guide.ru.md	manual	Руководство по эксплуатации (RU)
+../manual/guide.en.md	manual.en	Operating manual (EN)

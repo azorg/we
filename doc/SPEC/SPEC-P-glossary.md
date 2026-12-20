@@ -43,6 +43,12 @@
 | паритет (parity) | соответствие функций/команд/расширений pi/opencode по матрице |
 | `ai-rnd` | внешний регламент/каркас ИИ-разработки (пилот `we`, `D-06`) |
 | `xlog`/`yconf` | штатные компоненты логирования/конфигурации (`D-12`) |
+| audit / квитанции | журнал решений/действий `~/.we/audit/audit.jsonl` с digest аргументов (без секретов) |
+| snapshot | снимок файла до write/edit (`~/.we/snapshots/<id>/`) с `we snapshot restore` |
+| managed policy | внешняя политика `/etc/we/policy.yaml` (`WE_MANAGED_POLICY`), перекрывает пользовательские правила (`ADR-0013`) |
+| UIHost / UI-API | мост TUI для расширений: notify/status/widgets/header/footer/working/диалоги |
+| limits | секция конфигурации лимитов времени/вывода/памяти/процессов/сессии/параллелизма |
+| hook | обработчик события расширения или `tool-call-before` managed policy (fail-closed) |
 
 ## Сокращения
 

@@ -1,0 +1,25 @@
+ Commands:
+   Models/settings: /model /thinking /scoped-models /settings /lang /wizard
+ /theme /hotkeys
+   Permissions: /permissions /mode /full-access
+   Privacy: /redaction /preview-request
+   Sessions: /new /session /name /resume /fork /clone /export /import
+   Context: /compact /tree /reload /trust /mcp /login /logout /copy /changelog
+   General: /help /debug /search /quit /exit
+
+ Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)
+
+ Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort,
+ Ctrl+C=clear/exit, Ctrl+D=delete/exit,
+   arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word,
+ Ctrl+U/K=delete line, Ctrl+Y=yank,
+   Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll
+ transcript, Shift+Tab=thinking.
+ Use /help <command> or /<command> --help for command details without executing
+ it.
+────────────────────────────────────────────────────────────────────────────────
+
+────────────────────────────────────────────────────────────────────────────────
+dir:/tmp/we-golden-ws  git:-  model:m
+sess:memory  ctx:~0  tok:0/0  mode:chat  think:  rules:0
+cursor=21,1

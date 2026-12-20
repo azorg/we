@@ -1,0 +1,615 @@
+package config // import "github.com/azorg/we/internal/config"
+
+Package config implements We Extend zero-config configuration and auth.
+
+Defaults work without any config file. YAML is the default format and JSON is
+supported through yconf; the effective configuration follows the order flags >
+env > config file > defaults. API keys are stored separately in ~/.we/auth.yaml
+(or auth.json, 0600), never in config files or logs.
+
+CONSTANTS
+
+const (
+	// DefaultModelLast selects the last user-selected model, falling back to
+	// the default model when it is absent or unavailable.
+	DefaultModelLast = "last"
+	// DefaultModelDefault selects the explicit default model or the built-in one.
+	DefaultModelDefault = "default"
+	// DefaultModelAuto selects the first available configured model in
+	// deterministic provider/model order.
+	DefaultModelAuto = "auto"
+)
+    Special default-model selectors (REQ-CFG-012).
+
+
+FUNCTIONS
+
+func AuthPath(dir string) string
+    AuthPath returns the existing auth file path in dir (YAML preferred,
+    JSON accepted as the second format), or the default auth.yaml path.
+
+func DefaultDir() string
+    DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
+
+func DefaultPath(dir string) string
+    DefaultPath returns the default config file path in dir.
+
+func DeleteAPIKey(dir, provider string) error
+    DeleteAPIKey removes stored credentials for provider.
+
+func Docs() yconf.DocComments
+    Docs returns English YAML key comments generated from Go doc comments.
+
+func Find(dir string) string
+    Find returns the first existing config file in dir or "".
+
+func HasAPIKey(dir, provider string) (bool, error)
+    HasAPIKey reports whether credentials are stored for provider.
+
+func IsDefaultModelSpecial(ref string) bool
+    IsDefaultModelSpecial reports whether ref is last, default or auto.
+
+func LoadAPIKey(dir, provider string) (string, error)
+    LoadAPIKey returns the stored API key for provider from auth.yaml/auth.json.
+
+func LoadOAuthToken(dir, name string) (string, bool, error)
+    LoadOAuthToken returns a stored OAuth access token for name.
+
+func MatchModelPattern(pattern string, entry ModelEntry) bool
+    MatchModelPattern reports whether one --models pattern matches entry.
+    Patterns accept provider/model or model globs (*, ?), exact or fuzzy
+    case-insensitive names, and an optional :thinking suffix which is ignored
+    for matching.
+
+func Migrate(path string, backup, noComments bool) error
+    Migrate adds new keys to an existing config file while preserving values and
+    YAML comments; a missing file is created.
+
+func ModelsPath(dir string) string
+    ModelsPath returns the models configuration file path in dir (YAML default,
+    JSON second/legacy).
+
+func ModelsPathFor(configPath string) string
+    ModelsPathFor returns the models file sibling to configPath.
+
+func NormalizeDefaultModelSpecial(ref string) (string, bool)
+    NormalizeDefaultModelSpecial returns the canonical special selector value.
+
+func ParseModelPatterns(raw string) []string
+    ParseModelPatterns splits a comma-separated --models pattern list and trims
+    empty entries.
+
+func ParseModelRef(ref string) (provider, model, thinking string, err error)
+    ParseModelRef parses provider/model[:thinking].
+
+func ProbeEndpoint(baseURL string) (bool, string)
+    ProbeEndpoint performs a short unauthenticated HTTP GET against baseURL and
+    reports reachability without sending credentials. It is used by the setup
+    wizard connection check (REQ-CFG-007).
+
+func RecordLastModel(dir, ref string) error
+    RecordLastModel persists ref as the last user-selected model in the models
+    file under dir. default-model: last resolves it on later launches.
+
+func Render(cfg Config, format string, noComments bool) ([]byte, error)
+    Render returns cfg as YAML (commented) or JSON bytes.
+
+func Reset(dir string) ([]string, error)
+    Reset removes config files from dir and returns removed paths.
+
+func ResolveAPIKey(r Resolved, dir string) (string, error)
+    ResolveAPIKey returns the credential for a resolved model using the order:
+    explicit env var (APIKeyEnv), conventional env var, auth.json entry.
+    Local providers that do not require credentials may return an empty key.
+
+func Save(path string, cfg Config, noComments bool) error
+    Save writes cfg atomically: settings go to path (config.yaml|json), while
+    providers/models/default-model are stored in the sibling models.yaml|json.
+
+func SaveAPIKey(dir, provider, key string) error
+    SaveAPIKey stores a provider API key in the auth file (0600). New stores
+    default to YAML; an existing JSON file keeps its format.
+
+func SaveOAuthToken(dir, name, accessToken string) error
+    SaveOAuthToken stores an MCP/provider OAuth access token (type oauth) in the
+    auth store with 0600 permissions, preserving the file format.
+
+
+TYPES
+
+type CompactionConfig struct {
+	// Enabled enables automatic context compaction (default true).
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// ReserveTokens is the context window reserve kept for the response.
+	ReserveTokens int `yaml:"reserve-tokens" json:"reserve-tokens"`
+	// KeepRecentTokens is the approximate token budget of recent messages kept verbatim (0: default 6 messages).
+	KeepRecentTokens int `yaml:"keep-recent-tokens" json:"keep-recent-tokens"`
+	// BranchSummary includes a branch summary when forking a session.
+	BranchSummary bool `yaml:"branch-summary" json:"branch-summary"`
+}
+    CompactionConfig controls context compaction thresholds.
+
+type Config struct {
+	// Provider is the LLM provider identifier (legacy single-provider compatibility).
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+
+	// Model is the legacy single-model identifier (compatibility).
+	Model string `yaml:"model,omitempty" json:"model,omitempty"`
+
+	// BaseURL overrides the legacy provider API base URL when non-empty.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
+	// DefaultModel selects the default model as provider/model[:thinking] or
+	// one of the special selectors last, default, auto.
+	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// LastModel records the last user-selected model reference for default-model: last.
+	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+
+	// Providers maps provider names to their API endpoints and models.
+	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
+
+	// Theme selects the TUI color scheme (built-in or user YAML theme).
+	Theme string `yaml:"theme" json:"theme"`
+
+	// TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI.
+	TuiMode string `yaml:"tui-mode" json:"tui-mode"`
+
+	// QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block.
+	QuietStartup string `yaml:"quiet-startup" json:"quiet-startup"`
+
+	// EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true).
+	EnableSkillCommands bool `yaml:"enable-skill-commands" json:"enable-skill-commands"`
+
+	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
+	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
+
+	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3).
+	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
+
+	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
+	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
+
+	// HideThinkingBlock hides streaming thinking blocks in the TUI (default false).
+	HideThinkingBlock bool `yaml:"hide-thinking-block" json:"hide-thinking-block"`
+
+	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
+	Mouse bool `yaml:"mouse" json:"mouse"`
+
+	// Redaction controls reversible masking of sensitive data at the LLM boundary.
+	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
+
+	// PermissionMode is chat (default), ask, accept-edits, or full-access.
+	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
+
+	// MaxTokens limits each model response.
+	MaxTokens int `yaml:"max-tokens" json:"max-tokens"`
+
+	// MaxSteps limits agent/tool iterations.
+	MaxSteps int `yaml:"max-steps" json:"max-steps"`
+
+	// SessionDir overrides the session storage directory when non-empty.
+	SessionDir string `yaml:"session-dir" json:"session-dir"`
+
+	// Compaction controls automatic/manual context compaction (SPEC-B §2).
+	Compaction CompactionConfig `yaml:"compaction" json:"compaction"`
+
+	// UI groups interface settings (language, etc.).
+	UI UIConfig `yaml:"ui" json:"ui"`
+
+	// Limits configures tool, provider, extension and session resource limits (SPEC-E/F).
+	Limits LimitsConfig `yaml:"limits" json:"limits"`
+
+	// DefaultProjectTrust controls untrusted project resources when no decision is stored: ask, trusted or denied (default ask).
+	DefaultProjectTrust string `yaml:"default-project-trust" json:"default-project-trust"`
+
+	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
+	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
+
+	// LogLevel is the logger level for CLI diagnostics.
+	LogLevel string `yaml:"log-level" json:"log-level"`
+
+	// StrictConfig treats unknown configuration keys as errors instead of warnings (WE_STRICT_CONFIG=true also enables it).
+	StrictConfig bool `yaml:"strict-config" json:"strict-config"`
+
+	// Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted).
+	Warnings []string `yaml:"-" json:"-"`
+}
+    Config is the effective user configuration for we.
+
+func Default() Config
+    Default returns zero-config defaults.
+
+func Load(path string) (Config, error)
+    Load reads effective configuration: defaults + config file + env overrides.
+    A missing file is not an error (zero-config).
+
+func LoadFile(path string) (Config, error)
+    LoadFile reads configuration without applying environment overrides.
+    It is used by the configuration service so env values are never persisted.
+
+func LoadWorkspace(path, workspace string, trusted bool) (Config, error)
+    LoadWorkspace reads effective configuration for a workspace with the
+    precedence flags > env > project > user > defaults (D-34). Project overlay
+    files (.we/config.yaml and .we/models.yaml) are loaded only when trusted;
+    project security settings (permission-mode, redaction) can only narrow the
+    effective user settings.
+
+func (c *Config) AddModel(provider, id string, m Model) error
+    AddModel adds a model entry to an existing provider.
+
+func (c *Config) AddProvider(name string, p Provider) error
+    AddProvider adds a new provider to the configuration.
+
+func (c Config) DefaultModelRef() (string, error)
+    DefaultModelRef resolves default-model (including last/default/auto) into a
+    concrete provider/model[:thinking] reference.
+
+func (c Config) ListModels() []ModelEntry
+    ListModels returns sorted configured models (including the implicit legacy
+    provider).
+
+func (c Config) ListProviders() []ProviderInfo
+    ListProviders returns sorted provider rows (including the implicit legacy
+    provider when no explicit providers are configured).
+
+func (c *Config) Normalize()
+    Normalize fills compatibility fields and canonical API aliases in place.
+
+func (c *Config) ProvidersMap() map[string]Provider
+    ProvidersMap returns the provider map, allocating it when nil.
+
+func (c *Config) RemoveModel(provider, id string) error
+    RemoveModel removes a model entry that is not referenced as default.
+
+func (c *Config) RemoveProvider(name string) error
+    RemoveProvider removes a provider that is not referenced as default.
+
+func (c Config) Resolve(ref string) (Resolved, error)
+    Resolve resolves a model reference (empty uses default-model) into a full
+    provider/model/API selection.
+
+func (c *Config) SetDefaultModel(ref string) error
+    SetDefaultModel sets default-model (provider/model[:thinking], last,
+    default or auto) and keeps legacy provider/model fields as the explicit
+    default reference.
+
+func (c *Config) UpdateModel(provider, id string, m Model) error
+    UpdateModel replaces an existing model entry.
+
+func (c *Config) UpdateProvider(name string, p Provider) error
+    UpdateProvider replaces fields of an existing provider.
+
+func (c Config) Validate() error
+    Validate checks configuration values.
+
+type LimitsConfig struct {
+	// BashTimeoutMS is the default shell command timeout in milliseconds (default 30000).
+	BashTimeoutMS int `yaml:"bash-timeout-ms" json:"bash-timeout-ms"`
+	// BashMaxOutputBytes caps captured shell output in bytes (default 65536).
+	BashMaxOutputBytes int `yaml:"bash-max-output-bytes" json:"bash-max-output-bytes"`
+	// ReadMaxBytes caps bytes read by the read tool (default 262144).
+	ReadMaxBytes int `yaml:"read-max-bytes" json:"read-max-bytes"`
+	// SearchMaxLines caps grep matches (default 200).
+	SearchMaxLines int `yaml:"search-max-lines" json:"search-max-lines"`
+	// LLMTimeoutSeconds is the provider HTTP timeout in seconds (default 90).
+	LLMTimeoutSeconds int `yaml:"llm-timeout-seconds" json:"llm-timeout-seconds"`
+	// ExtensionTimeoutSeconds is the start/register/invoke timeout for extensions in seconds (default 5).
+	ExtensionTimeoutSeconds int `yaml:"extension-timeout-seconds" json:"extension-timeout-seconds"`
+	// SessionMaxTokens caps total provider tokens per run/session (0: unlimited).
+	SessionMaxTokens int `yaml:"session-max-tokens" json:"session-max-tokens"`
+	// SessionMaxCost caps provider/energy cost per run/session in the configured currency (0: unlimited).
+	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
+	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
+	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
+	// ParallelSubagents limits concurrent subagent tool calls (default 4).
+	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
+	// BashMemoryMB caps shell process virtual memory in MB (0: unlimited).
+	BashMemoryMB int `yaml:"bash-memory-mb" json:"bash-memory-mb"`
+	// BashProcessMax caps shell process count (0: unlimited).
+	BashProcessMax int `yaml:"bash-process-max" json:"bash-process-max"`
+	// BashFileSizeMB caps files written by shell commands in MB (0: unlimited).
+	BashFileSizeMB int `yaml:"bash-file-size-mb" json:"bash-file-size-mb"`
+}
+    LimitsConfig controls configurable resource limits for tools, providers,
+    extensions and sessions (0 for session caps means unlimited).
+
+type Loader interface {
+	// Load reads and validates effective configuration.
+	Load(path string) (Config, error)
+
+	// Save writes configuration atomically, preserving YAML comments when
+	// requested.
+	Save(path string, noComments bool) error
+}
+    Loader is the configuration component contract implemented by this package.
+
+type Model struct {
+	// Name is an optional human-readable model name.
+	Name string `yaml:"name,omitempty" json:"name,omitempty"`
+
+	// API overrides the provider API type for this model.
+	API string `yaml:"api,omitempty" json:"api,omitempty"`
+
+	// BaseURL overrides the provider base URL for this model.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
+	// AuthRef overrides the provider auth reference for this model.
+	AuthRef string `yaml:"auth-ref,omitempty" json:"auth-ref,omitempty"`
+
+	// APIKeyEnv overrides the provider credential env variable name.
+	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Headers are extra HTTP headers merged over provider headers.
+	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+
+	// ContextWindow is the model context size in tokens (0: unknown).
+	ContextWindow int `yaml:"context-window,omitempty" json:"context-window,omitempty"`
+
+	// MaxTokens is the maximum output tokens (0: config/default).
+	MaxTokens int `yaml:"max-tokens,omitempty" json:"max-tokens,omitempty"`
+
+	// Input lists supported input modalities (text, image, ...).
+	Input []string `yaml:"input,omitempty" json:"input,omitempty"`
+
+	// Output lists supported output modalities (text, ...).
+	Output []string `yaml:"output,omitempty" json:"output,omitempty"`
+
+	// Thinking reports whether the model supports thinking/reasoning.
+	Thinking bool `yaml:"thinking,omitempty" json:"thinking,omitempty"`
+
+	// Tools reports whether the model supports tool calls.
+	Tools bool `yaml:"tools,omitempty" json:"tools,omitempty"`
+
+	// Compat holds provider-specific compatibility flags.
+	Compat map[string]string `yaml:"compat,omitempty" json:"compat,omitempty"`
+
+	// InputCost is the API price per 1M uncached input tokens (currency units).
+	InputCost float64 `yaml:"input-cost,omitempty" json:"input-cost,omitempty"`
+
+	// OutputCost is the API price per 1M output tokens (currency units).
+	OutputCost float64 `yaml:"output-cost,omitempty" json:"output-cost,omitempty"`
+
+	// CacheReadCost is the API price per 1M cache-hit input tokens.
+	CacheReadCost float64 `yaml:"cache-read-cost,omitempty" json:"cache-read-cost,omitempty"`
+
+	// CacheWriteCost is the API price per 1M cache-write input tokens.
+	CacheWriteCost float64 `yaml:"cache-write-cost,omitempty" json:"cache-write-cost,omitempty"`
+
+	// Currency is the pricing currency code (default USD).
+	Currency string `yaml:"currency,omitempty" json:"currency,omitempty"`
+
+	// PowerWatts is the local model power draw for kWh energy-cost accounting.
+	PowerWatts float64 `yaml:"power-watts,omitempty" json:"power-watts,omitempty"`
+
+	// EnergyPriceKWh is the electricity price per kWh for local models.
+	EnergyPriceKWh float64 `yaml:"energy-price-kwh,omitempty" json:"energy-price-kwh,omitempty"`
+}
+    Model describes one model entry within a provider.
+
+type ModelEntry struct {
+	Provider      string   `json:"provider"`
+	Model         string   `json:"model"`
+	Ref           string   `json:"ref"`
+	Name          string   `json:"name,omitempty"`
+	API           string   `json:"api"`
+	BaseURL       string   `json:"base-url,omitempty"`
+	ContextWindow int      `json:"context-window,omitempty"`
+	MaxTokens     int      `json:"max-tokens,omitempty"`
+	Thinking      bool     `json:"thinking,omitempty"`
+	Tools         bool     `json:"tools,omitempty"`
+	Input         []string `json:"input,omitempty"`
+	Output        []string `json:"output,omitempty"`
+	Default       bool     `json:"default,omitempty"`
+
+	// InputCost/OutputCost/CacheReadCost/CacheWriteCost are prices per 1M tokens.
+	InputCost      float64 `json:"input-cost,omitempty"`
+	OutputCost     float64 `json:"output-cost,omitempty"`
+	CacheReadCost  float64 `json:"cache-read-cost,omitempty"`
+	CacheWriteCost float64 `json:"cache-write-cost,omitempty"`
+	Currency       string  `json:"currency,omitempty"`
+
+	// PowerWatts/EnergyPriceKWh configure local energy-cost accounting.
+	PowerWatts     float64 `json:"power-watts,omitempty"`
+	EnergyPriceKWh float64 `json:"energy-price-kwh,omitempty"`
+}
+    ModelEntry is one row for model listing and selection UIs.
+
+func FilterModels(entries []ModelEntry, query string) []ModelEntry
+    FilterModels returns entries whose ref/provider/model/name contains query
+    (case-insensitive). An empty query returns all entries.
+
+func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntry
+    FilterModelsByPatterns keeps entries matching any --models pattern. An empty
+    pattern list returns all entries.
+
+type ModelsFile struct {
+	// Provider is the legacy single-provider identifier (compatibility).
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+	// Model is the legacy single-model identifier (compatibility).
+	Model string `yaml:"model,omitempty" json:"model,omitempty"`
+	// BaseURL is the legacy provider API base URL override.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+	// DefaultModel selects the default model as provider/model[:thinking] or
+	// one of the special selectors last, default, auto.
+	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+	// LastModel records the last user-selected model reference for default-model: last.
+	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+	// Providers maps provider names to their API endpoints and models.
+	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
+}
+    ModelsFile is the persistent models.yaml models/provider configuration.
+
+type Provider struct {
+	// API is the provider API type (anthropic-messages, openai-completions,
+	// google-generative-ai, ollama).
+	API string `yaml:"api" json:"api"`
+
+	// BaseURL overrides the API base URL; empty uses the API default.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
+	// AuthRef names an auth.json credential entry; empty uses the provider name.
+	AuthRef string `yaml:"auth-ref,omitempty" json:"auth-ref,omitempty"`
+
+	// APIKeyEnv names an environment variable holding the credential.
+	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Headers are extra HTTP headers sent to the provider.
+	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+
+	// Models maps model identifiers to model metadata and overrides.
+	Models map[string]Model `yaml:"models,omitempty" json:"models,omitempty"`
+}
+    Provider describes one configured LLM provider endpoint and its models.
+
+type ProviderInfo struct {
+	Name      string   `json:"name"`
+	API       string   `json:"api"`
+	BaseURL   string   `json:"base-url,omitempty"`
+	AuthRef   string   `json:"auth-ref,omitempty"`
+	APIKeyEnv string   `json:"api-key-env,omitempty"`
+	Models    []string `json:"models,omitempty"`
+}
+    ProviderInfo is a provider listing row.
+
+type RedactionConfig struct {
+	// Enabled enables reversible masking of sensitive data (default: true).
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// Entities limits auto-detected entity types (empty: all defaults).
+	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
+	// Allowlist lists literal values that must never be masked.
+	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
+	// Tags maps literal values to custom entity tags.
+	Tags map[string]string `yaml:"tags,omitempty" json:"tags,omitempty"`
+}
+    RedactionConfig controls sensitive-data masking sent to LLM providers.
+
+type Resolved struct {
+	// Ref is the normalized provider/model[:thinking] reference.
+	Ref string
+
+	// Provider is the provider name.
+	Provider string
+
+	// Model is the model identifier without the thinking suffix.
+	Model string
+
+	// Thinking is the optional thinking level.
+	Thinking string
+
+	// API is the canonical API identifier.
+	API string
+
+	// BaseURL is the effective endpoint base URL.
+	BaseURL string
+
+	// AuthRef is the effective auth.json reference.
+	AuthRef string
+
+	// APIKeyEnv is the effective credential environment variable name.
+	APIKeyEnv string
+
+	// Headers are the merged provider/model HTTP headers.
+	Headers map[string]string
+
+	// ContextWindow and MaxTokens are effective model limits (0 = unset).
+	ContextWindow int
+	MaxTokens     int
+
+	// ModelConfig is the model metadata (zero value for dynamic models).
+	ModelConfig Model
+}
+    Resolved is a fully resolved model selection.
+
+type Service struct {
+	// Dir is the agent directory (default: DefaultDir()).
+	Dir string
+
+	// Path overrides the config file path; empty uses DefaultPath(Dir).
+	Path string
+
+	// NoComments disables generated YAML comments for new keys.
+	NoComments bool
+}
+    Service is the single configuration mutation service shared by the CLI
+    applets and future TUI wizards.
+
+func NewService(dir string) *Service
+    NewService returns a Service bound to dir.
+
+func (s *Service) FilePath() string
+    FilePath returns the configuration file path used by the service.
+
+func (s *Service) Load() (Config, error)
+    Load reads the configuration file without environment overrides.
+
+func (s *Service) Update(fn func(*Config) error) (Config, error)
+    Update loads the config, applies fn, validates and saves it atomically while
+    preserving YAML comments/order/unknown keys.
+
+func (s *Service) Wizard(opts WizardOptions) (Config, error)
+    Wizard creates or updates a provider and a model, optionally stores
+    the credential in auth.yaml/auth.json (never in the config) and selects
+    default-model.
+
+type SetupIssue struct {
+	// Kind is "models", "model", or "credential".
+	Kind string
+	// Reason is a short human-readable explanation without secrets.
+	Reason string
+	// Ref is the resolved model reference, when available.
+	Ref string
+	// Provider is the provider name, when available.
+	Provider string
+	// Env is the credential env variable name, when available.
+	Env string
+}
+    SetupIssue describes missing provider/model/credential setup in zero-config.
+
+func MissingSetup(cfg Config, agentDir string) *SetupIssue
+    MissingSetup reports whether the effective configuration cannot run a model
+    request because providers/models or a required credential are absent.
+
+type Store struct {
+	// Dir is the agent directory (default ~/.we).
+	Dir string
+}
+    Store is a file-backed configuration helper bound to an agent directory.
+
+func NewStore(dir string) *Store
+    NewStore returns a Store for dir (DefaultDir when empty).
+
+func (s *Store) Load(path string) (Config, error)
+    LoadStore loads configuration for the store's directory.
+
+func (s *Store) Save(path string, noComments bool) error
+    SaveStore saves cfg into the store directory.
+
+type UIConfig struct {
+	// Lang selects the interface language: auto, ru or en (default en).
+	Lang string `yaml:"lang" json:"lang"`
+}
+    UIConfig groups interface settings.
+
+type WizardOptions struct {
+	Provider      string
+	API           string
+	BaseURL       string
+	AuthRef       string
+	APIKeyEnv     string
+	Headers       map[string]string
+	Model         string
+	Name          string
+	ModelAPI      string
+	ContextWindow int
+	MaxTokens     int
+	Thinking      bool
+	Tools         bool
+	SetDefault    bool
+	// DefaultModel optionally overrides default-model (provider/model[:thinking],
+	// last, default or auto) when SetDefault is true.
+	DefaultModel string
+	APIKey       string
+}
+    WizardOptions describes a CLI/TUI wizard update for one provider/model.
+

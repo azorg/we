@@ -18,9 +18,9 @@
 - Инициализирован репозиторий we, подключён `origin`
   `git@github.com:azorg/we.git` поверх начального коммита `Initial commit`.
 - Взят каркас `ai-rnd` (сценарий C, greenfield): `AGENTS.md`,
-  `CODING-STANDARD.md`, `doc/ai/`, `agents/`, `scripts/`, `.githooks/`,
+  `doc/CODING-STANDARD.md`, `doc/ai/`, `agents/`, `scripts/`, `.githooks/`,
   `pkg/EXTERNAL.md`, `doc/release/`, лицензия MIT.
-- `CODING-STANDARD.md` адаптирован: комментарии/go doc — English;
+- `doc/CODING-STANDARD.md` адаптирован: комментарии/go doc — English;
   пользовательская документация — RU+EN (i18n); рабочие документы — RU.
 - Написана `IDEA.md` (информативный замысел) по шаблону ai-rnd:
   - принципы `I-01..I-16` (лёгкость/Go/CGO=0, SPEC-first, паритет с
@@ -56,9 +56,270 @@
   отложен), `D-12` xlog/yconf (+ утилиты cterm), `D-13` xterm-слой CLI/REPL,
   `D-14` идея CLI-апплетов cnet, `D-15/D-16` TUI уровня pi/нескромное
   повторение pi, `D-18` zero-config (установка — копирование `we` в PATH).
-- Проверки: `make check` (scripts/scaffold/versions/links/idea-check) —
-  PASS; `plan_check.py` — PASS; IDEA.pdf пересобран.
+- Первый исполняемый каркас: пакет `version` (`github.com/azorg/we/version`,
+  cterm-style), `cmd/we` + `internal/cmd` (диспетчер CLI-апплетов, `--help`/
+  `--version`, команды `version`/`help`, коды 0/2, IO-потоки, тесты);
+  `make build` → `bin/we` (1.6M), zero-config запуск проверен.
+- Проверки: `make check` (scripts/scaffold/versions/links/idea-check/go test/
+  check-external) — PASS; `plan_check.py` — PASS; IDEA.pdf пересобран.
 
+
+- Первый рабочий вертикальный срез LLM: `internal/llm` (OpenCode Go
+  Anthropic-compatible client: `x-api-key`, `x-opencode-session`, разбор
+  text/thinking, ошибки без секретов) и `internal/cmd/run` (`we run`/`-p`,
+  `--provider/--model/--base-url/--api-key/--max-tokens`); живой smoke
+  opencode.ai (`deepseek-v4.1-flash`, «привет») — ответ получен, код 0.
+- `make build` → `bin/we` (~6.4M); `make check` PASS; README пакетов
+  обновлены (`make readme`).
+
+- Агентный цикл: `internal/tools` (read/write/edit/bash/grep/find/ls) +
+  `internal/core` (tool_use/tool_result, permissions, AGENTS.md-контекст);
+  `we run/-p` работает как tool-using агент; live smoke opencode.ai:
+  «привет» и сценарий read note.txt → write result.txt — PASS.
+
+- Self-hosting smoke (live): `we run --auto` в temp-каталоге создал и
+  запустил `main.go` (`fmt.Println("привет")`) — вывод `привет`, rc=0;
+  read/write/bash-инструменты работают через агентный цикл.
+
+- Ядро UI-agnostic (`ADR-0007`/`D-19`): `core.Run` возвращает
+  `Result{Text,Messages}` и события `OnEvent`; сессии — `internal/session`
+  (JSONL, `WE_SESSION_DIR`), CLI `run` сохраняет/продолжает сессии
+  (`-c/--continue`, `--session`, `--no-session`). Будущие web/Fyne-GUI
+  используют то же ядро; Fyne только в отдельном GUI-бинаре.
+
+- Zero-config конфигурация/auth (`D-18`, `D-12`): `internal/config`
+  (yconf YAML/JSON + комментарии, env `WE_*`, `auth.json` 0600),
+  `internal/log` (xlog); CLI `we config ...`, `we auth ...`, top-level
+  `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--no-comments`/
+  `--showconf`/`--reset`/`--agent-dir`; `we run` читает конфиг и auth.
+
+- Спецификация мульти-провайдеров/моделей (`ADR-0008`/`D-20`): без
+  жёсткого лимита числа моделей (приёмка ≥4 API × ≥16 моделей), разные
+  API, CLI и TUI-мастер эквивалентны, субагенты наследуют текущую модель
+  или используют заданную. Реализация — `TODO WE-0008`.
+
+- Git-flow (`D-21`): текст коммитов — English/ASCII, проверка в
+  `commit-msg`; история `main`/`develop` переписана (merge-сообщения
+  английские), граф/петли сохранены.
+
+- Мульти-провайдерная конфигурация/модели (`WE-0008` / план 0002):
+  `internal/config` (`providers`/`models`/`default-model`,
+  `provider/model[:thinking]`, валидация, legacy-миграция, `Resolve`,
+  `ListModels`, `ResolveAPIKey`, `Service`/`Wizard`), `internal/llm`
+  (фабрика и адаптеры anthropic-messages / openai-completions /
+  google-generative-ai / ollama), CLI `we config provider|model|wizard`,
+  `we models`, выбор модели в `we run`; тесты ≥4 API × 16 моделей и
+  mock-адаптеров PASS. Осталось: TUI-мастер (в `WE-0007`) и выбор модели
+  субагентами.
+
+- Директива Автора (`D-22`): справка CLI разделена на краткую
+  (`-h`/`--h`, flag-стиль) и полную (`-help`/`--help`/`help`,
+  английский, с описанием/env/флагами/примерами), man-страницы RU+EN;
+  внесено в SPEC (`REQ-CLI-005`, `AC-CLI-04`), реализация — `WE-0009`.
+
+- Справка CLI по `D-22` (план 0003): краткая (`-h`/`--h`) и полная
+  (`-help`/`--help`/`help`) для `we` и подкоманд, man-страницы RU+EN
+  (`doc/man/we.1`, `doc/man/we.ru.1`), `make man-check` в `make check`,
+  man в `make docs`; тесты справки PASS.
+
+- Безопасность/права (`WE-0010`, план 0004): `I-19`, `D-23/D-24`,
+  `ADR-0009`, `research 0003`; `internal/tools/guard.go` (symlink,
+  protected/secret paths, su/sudo/деструктивные/сеть/env/полный invocation),
+  `internal/perm` (единый сервис, `~/.we/permissions.json` 0600,
+  проектный `.we/` только deny/ask), `internal/core` (default `chat`,
+  fail-closed, rules/approver once/session/project/deny), CLI
+  `we permissions`; `--full-access/--yolo/--auto`.
+- Маскирование данных (`WE-0011`, план 0005): `I-20`, `D-25`,
+  `ADR-0010`, `research 0004`; `internal/redact` (secret/PII/absolute
+  path/теги, default-on), интеграция в `core`/`run`, маскированные
+  сессии; тесты round-trip/границы PASS.
+- Телеметрия отсутствует полностью (`IDEA` `I-13`, `REQ-SEC-025`) —
+  без opt-in/сбора/отправки.
+
+- Первый срез TUI (`WE-0007`, план 0006): `internal/tui` (raw stdlib
+  termios + line-режим), `/permissions`, `/mode`, `/full-access`, `/model`,
+  `/redaction`, подтверждения once/session/project/deny, `we tui` =
+  no-args на TTY; `we redaction status|preview|on|off`; тесты PASS.
+
+- YAML по умолчанию для всех файлов конфигурации (`D-26`, план 0007):
+  `config.yaml`, `auth.yaml`, `permissions.yaml`, проектные `.we/*.yaml`,
+  а также специфицированные `mcp.yaml`/`trust.yaml`/`keybindings.yaml`;
+  JSON (`config.json`, `auth.json`, `permissions.json`, ...) — второй
+  вариант/legacy с сохранением формата; код и тесты auth/permissions;
+  `pkg/EXTERNAL.md` обновлён.
+
+- Управление конфигурацией/темы (`WE-0013`, план 0008): `D-27`,
+  `REQ-CFG-009/010`, `REQ-TUI-004/005`; CLI `we config get/set/unset/
+  theme`; TUI `theme` (13 встроенных + пользовательские YAML/JSON темы),
+  SGR-окраска, `/theme`, `/settings`, `/reload`; `CODING-STANDARD.md`
+  перенесён в `doc/`; добавлены `FEATURES.md`/`FEATURES.pdf` (`D-28`,
+  `REQ-DOC-030`, `make features-pdf`, `FEATURES-SHA256`).
+- Остатки плана 0008: полное меню/все секции, `make confdocs-check`,
+  PTY/снимки тем, i18n.
+
+- Релизные команды (`WE-0014`, план 0009): `we session`
+  list/show/export/import/delete/fork/rename; `we doctor` (безопасная
+  диагностика, JSON, probes, --strict); тесты PASS.
+
+- ОС-песочница (`WE-0015`, план 0010): Linux bubblewrap для strict
+  shell-команд (workspace-write, read-only root, masked secrets/agent-dir,
+  network unshared), `we doctor` → `sandbox`, тесты PASS; Seatbelt/Windows —
+  далее.
+
+- Платформы (`D-29`, план 0011, WE-0016): Linux (любой современный
+  дистрибутив, без списков в доках); Windows — `build-windows` + Wine
+  smoke (SKIP без wine); macOS — планы; README: ПО для сборки.
+
+- Исправлены и оформлены дефекты TUI: `0001` скрытый курсор
+  (`29f9d44`), `0002` отсутствие перерисовки при resize/SIGWINCH
+  (`67adde1`); регресс-тесты `TestRawRenderShowsCursorAtEditor`,
+  `TestRenderRawAdaptsToResize` PASS.
+
+- Паритет TUI/model split (`D-30`, план 0012): `models.yaml` (JSON второй)
+  с миграцией; keybindings-файл + меню `/settings`; SGR mouse; редактор
+  pi-клавиши, история, автодополнение, сессии, `/hotkeys`, футер.
+
+- TUI-раскладка: без постоянного заголовка версии; 2-строчный футер
+  (каталог/git/модель/режим/thinking/сессия/контекст/токены/стоимость/
+  правила/mouse/тема), `core.Usage`, тесты PASS.
+
+- TUI: асинхронный LLM-статус (`working`, спиннер/время/bytes/токены,
+  очередь, Esc-abort), интерактивный выбор модели `/model`; тесты PASS.
+
+- Публичные пакеты `pkg/markdown`/`pkg/diff` (план 0013): markdown/diff
+  рендер для TUI, ANSI-safe ширина/обрезка, санитизация; тесты PASS.
+
+- MCP-конфигурация (`pkg/mcp`, план 0014): `mcp.yaml`/`.we` overlay, CLI
+  `we mcp list|add|remove|enable|disable|expose|login|logout`; транспорт/
+  OAuth — далее.
+
+- Паритет (`WE-0002`, план 0015): `doc/ai/quality/PARITY.tsv` (38 строк)
+  и `make parity` в `make check`; дифференциальные живые прогоны — далее.
+
+- TUI-очереди steering/follow-up + dequeue + `/search` (план 0016);
+  keybindings/hotkeys обновлены; тесты PASS.
+
+- Wine-дым отключён по умолчанию (`D-31`): `make check`/`go test`
+  только Linux; дым — явная цель `make wine-smoke`/`WE_WINE_SMOKE=1`.
+
+- Каркас расширений (`pkg/ext`, план 0017): манифест/валидация/скаффолд
+  для prompt/skill/lua/go/python/mcp, `we ext new|lint|list|test`; рантаймы/
+  pack/пилот — далее.
+
+- Упаковка расширений (план 0018): `.we-pack` Pack/Install,
+  checksum/traversal/secret-защиты, `we ext pack/install --yes`; тесты PASS.
+
+- Skills/prompt discovery в `pkg/ext` и TUI `/skill:<name>`/`/<template>`
+  (план 0019); `/reload`; тесты PASS.
+
+- Перенос длинных строк TUI/CLI (план 0020, `D-32`): `pkg/markdown.Wrap`,
+  transcript/help/footer wrap, CLI help wrap 80; подписи «pi-compatible»
+  убраны из UI.
+
+- Субагенты (`internal/agent`, план 0021): роли `agents/*.md`, выбор
+  модели explicit/role/parent/default, tool `agent` в core, runner в
+  run/TUI; параллельная оркестрация/сессии субагентов — далее.
+
+- `/compact` и `pkg/compaction` (план 0022): локальное сжатие с архивом
+  полной истории; тесты PASS.
+
+- TUI `/wizard` (план 0023): мастер провайдера/модели/credential через
+  `config.Service`, credential без эха/логирования, live reload; тесты PASS.
+
+- Проектное доверие (`pkg/trust`, план 0024): `trust.yaml`/JSON, `we trust`,
+  TUI `/trust`; gating проектных `.we/` ресурсов — следующий шаг.
+
+- MCP stdio-клиент (`pkg/mcp`, план 0025): initialize/list/call, `we mcp
+  probe`; HTTP/OAuth/инструменты в ядре — далее.
+
+- PTY-смоук TUI (`scripts/tui-pty-test.py`, `make tui-pty-check` в
+  `make check`); дефект 0003 (picker cursor panic) закрыт.
+
+- `we run --mode json` (план 0027): JSONL-события, тесты; `--mode rpc` —
+  далее.
+
+- `we run --mode json` и `--mode rpc` (планы 0027/0028): JSONL-события и
+  RPC-команды stdin/stdout, тесты; расширенные RPC-команды — OPEN.
+
+- Процессные расширения (`pkg/ext` RuntimeClient, план 0029): Go/Python
+  JSON-RPC stdio; Lua (зависимость), песочница прав и интеграция в ядро —
+  далее.
+
+- MCP-инструменты в ядре (план 0030): stdio/direct `mcp__…` tools в
+  `run`/TUI, trust-гейт проектного `mcp.yaml`, `--no-mcp`; HTTP/OAuth/
+  deferred — далее.
+
+- Trust-гейт проектных skills/prompts в TUI (план 0031).
+
+- Стриминг Anthropic/OpenAI (план 0032): SSE, redaction StreamDecoder,
+  core deltas, JSONL `message_update`, TUI preview; Google/Ollama — далее.
+
+- Стриминг всех 4 адаптеров (план 0032): Anthropic/OpenAI SSE + Google
+  SSE + Ollama NDJSON; redaction StreamDecoder; TUI/JSONL/RPC события.
+
+- Trust-гейт AGENTS.md/CLAUDE.md и проектных ролей + `--no-context-files`
+  (план 0033).
+
+- MCP-диагностика в `we doctor` (`--probe-mcp`, план 0034).
+
+- TUI сессии: подключён файловый store, `--session-dir`/`--no-session`
+  (план 0035).
+
+- `we run @files` и stdin-промпт (план 0036).
+
+- `--system-prompt`/`--append-system-prompt` (план 0037).
+
+- Фильтры инструментов `--tools`/`--exclude-tools`/`--no-tools`/
+  `--no-builtin-tools` (план 0038).
+
+- HTML-экспорт сессий и нормализация content blocks (план 0039).
+
+- TUI-паритет с pi (план 0040): pi-лейаут, word-wrap, редактор/курсор,
+  живое autocomplete `/`/`@`, скроллбар `│`/`┃`; дефекты 0004–0007.
+- TUI-тестирование (план 0041): `scripts/tui-tmux-test.py`, реестр
+  `TUI-CHECKS.tsv`, SKILL `.agents/skills/we-tui-testing`, `make
+  tui-tmux-check` в `make check`, протокол `doc/ai/qa/tui-pi-parity.md`.
+
+- E2E-матрица (план 0042, D-43): `e2e/`, 16 сценариев, `E2E-MATRIX.tsv`,
+  `make e2e-matrix-check`, `e2e-protocol.md`; 16/16 PASS.
+- Стоимость LLM/энергии, тема `pi`, `~` в футере, directory-права
+  (план 0043, D-44..D-47); tmux 12/12.
+
+- TUI-остатки (план 0044): jump-to-latest, regular mode, undo/redo,
+  RuneWidth/контраст, golden-снимки, mock streaming/queue; tmux 15/15.
+
+- Retry LLM `RetryClient` (план 0045, D-41).
+
+- Thinking payload провайдерам и `--thinking` (план 0046, D-39).
+
+- Состояние расширений: `extensions.yaml`, `ext enable/disable/uninstall` (план 0047, D-37).
+
+- Lua-рантайм `pkg/ext` (gopher-lua, план 0048, D-33).
+
+## Анализ TUI pi и SPEC-T (2026-12-19)
+
+- Проведён глубокий разбор TUI pi 1.10.0 по исходникам
+  (`@earendil-works/pi-tui`, `@earendil-works/pi-coding-agent`, docs) и
+  live-прогонам в tmux 80x24 (изолированные HOME/agent, PI_OFFLINE,
+  mock OpenAI/SSE, `PI_TUI_WRITE_LOG`): компонентный рендер, differential/
+  synchronized output, два рендерера, документ+док, редактор/
+  autocomplete, очереди/pending-зона, встроенные Working/Retry/Compact,
+  селекторы/settings/trust, footer/header, семантические токены и запрос
+  палитры, content-компоненты, UI-API расширений. Отчёт:
+  `doc/ai/research/0005.pi-tui-deep-analysis.md`, артефакты
+  `build/pi-tui-probe/` (в git не входят).
+- SPEC: добавлены `REQ-TUI-011..018` (`SPEC.md`), расширена `SPEC-T`
+  (факты pi/осознанные отличия, клавиши, slash-команды с пометкой
+  pi-native/we, потоки, очереди/статусы, селекторы/trust, настройки,
+  темы/токены, UI-API, приёмка), синхронизированы `SPEC-D/G/H/Q/I`
+  (`OPEN-16/17`), `TODO` (WE-0007), протокол `tui-pi-parity.md`.
+
+## Синхронизация SKILL и гейт дрейфа (2026-12-19)
+
+- Дефект 0008: `.agents/skills/we-tui-testing/SKILL.md` синхронизирован
+  с `REQ-TUI-001..018` (минимум проверок для `REQ-TUI-011..018`);
+  `scripts/check-scaffold.sh` проверяет покрытие диапазонов `REQ-TUI`
+  (SPEC) и `UI` (`TUI-CHECKS.tsv`) в SKILL; `make check` PASS.
 
 ## Проверки
 
@@ -73,8 +334,10 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Go-кода ещё нет: `go-check` честно печатает SKIP; живые LLM/расширения/
   TUI-прогоны не выполнялись (нет реализации).
 - `idea-check`: principles=18, mapped=18 — PASS.
-- Ссылок на закрытые/внешние пути (`work/space`, домашние каталоги) в
-  публичном дереве нет (проверка grep).
+- Ссылок на закрытые/внешние пути и домашние каталоги в публичном дереве
+  нет (проверка grep).
+- 2026-12-19 анализ TUI pi/SPEC-T: `make check` PASS (вкл. `idea-check`,
+  tmux-паритет 15/15, `go test ./...`).
 
 ## Открыто / следующий шаг
 
@@ -98,3 +361,175 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 
 - Техдолг: открытого нет (каркас без кода).
 - Закрытых дефектов/аудитов нет.
+
+## Сессия 2026-12-19: анализ SPEC, планы и продвижение этапа 2–3
+
+- Проведён аудит соответствия SPEC → `doc/ai/audit/0049.spec-compliance-gap.md`;
+  заведены планы `0050..0057`, техдолг `doc/ai/debt/TECH-DEBT.md`
+  (`TD-001..003`, `make debt-check`), обновлены `TODO`/`plans/README`.
+- Реализовано и проверено (каждый атомарный коммит в `develop`, без push):
+  default-промпт `we <prompt>` и `--list-models`; `we config edit`;
+  `we auth login/check/print-api-key/print-bearer-token`; TUI-режимы
+  скроллбара `auto/always/hidden` (`UI-016`); `double-escape-action` и
+  Ctrl+C 500мс (`UI-017`); MCP Streamable HTTP (JSON/SSE/session/headers);
+  Lua-инструменты расширений в `run/TUI`; проектный overlay конфигурации
+  `D-34` (`LoadWorkspace`, narrowing `permission-mode`/`redaction`,
+  `--approve/-a`, `--no-approve/-na`); глобальный `--agent-dir`.
+- Проверки: `make check` PASS, `go test ./...` PASS, tmux 17/17,
+  `debt-check` active=3 findings=0.
+- Остаётся: см. планы 0050–0057 / `TODO` (этап 3 расширения, TUI
+  `REQ-TUI-011..018`, i18n/документация RU/EN, приёмка 0.0.1).
+
+## Сессия 2026-12-19: эмблема и ASCII-приветствие
+
+- Утверждена эмблема (`D-52`): `icon/we-ascii.ans`/`icon/we-ascii.txt`
+  (блочный `WE` + `We Extend the commons`, без звезды; зелёный/красный/
+  кремовый, ESC 256 цветов) и `icon/we-icon.svg` (круговое кольцо
+  кооперации). Остальные варианты удалены; в `icon/` — единственный набор.
+- Баннер вынесен в пакет `version` (`Banner(colors bool) []string`),
+  покрыт `Test_Banner_*`; стартовое приветствие TUI (`startupWelcomeLines`)
+  выводит цветной баннер, версию продукта `v<Version>+<GitHash>` (без времени
+  сборки; `--version`/`-v` — полные) и краткую справку (`NO_COLOR`/plain — без
+  SGR).
+- SPEC: добавлен `REQ-TUI-019`, обновлены `SPEC-T/Q/G/H/D`, SKILL,
+  `TUI-CHECKS.tsv` (`UI-019`), `TRACE-MAP/TRACE`, `scripts/tui-tmux-test.py`;
+  протокол `doc/ai/qa/tui-pi-parity.md`.
+- Проверки: `go test ./...` PASS, `make tui-pty-check` PASS,
+  `make tui-tmux-check` 19/19 PASS, `make check` — см. вывод сессии.
+
+## Сессия 2026-12-19: TUI-оформление, сессии и эксплуатационная документация
+
+- TUI (`D-57`): линейки редактора контрастно подсвечены цветом `rule`
+  (контраст ≥4.5, явные `rule` у всех встроенных тем), футер —
+  семантическая многоцветная раскраска по схеме; перед баннером — пустая
+  строка; версия в приветствии `v<Version>+<GitHash>` без времени
+  сборки (`D-55`; `--version`/`-v` — полные данные).
+- Сессии и конфиги (`D-56`): явно закреплено `~/.we/sessions/<id>.jsonl`
+  (`REQ-SES-001`, `SPEC-B/D`), переопределения `--session-dir` >
+  `WE_SESSION_DIR` > `config.session-dir`; руководство по эксплуатации
+  RU/EN документирует сессии и все файлы конфигурации/состояния (`Файлы`).
+- Проверки: `go test ./...`, `make tui-pty-check`, `make tui-tmux-check`
+  (20/20), `make docs` (manual/manual.en), `make check`.
+
+## Сессия 2026-12-20: CLI-поверхность, `--export` и секции ресурсов TUI
+
+- CLI (`WE-0057`, план 0054): реализован полный набор опций `SPEC-D` §2.2
+  (`--models`, `-r/--resume`, `--fork`, `-n/--name`, `-e/--extension`,
+  `-ne/--no-extensions`, `--skill`, `-ns/--no-skills`, `--prompt-template`,
+  `-np/--no-prompt-templates`, `--theme`, `--use-theme`, `--no-themes`,
+  `-nc`, `--tui-mode`, `--verbose`, `--offline`, `-a/-na`), глобальный
+  `--tui-mode`, `--export <file> [out]` (HTML/JSONL), фильтрация моделей и
+  `Ctrl+P`, сессии `/resume` picker, `internal/cmd/session_flags.go`,
+  `resource_flags.go`/`export.go`, `config.FilterModelsByPatterns`,
+  `ext.LoadSkillPaths`/`LoadPromptPaths`, `tui.LoadThemePaths`.
+- TUI (`REQ-TUI-021`, `D-57`, `UI-021`): секции `[Context]`/`[Extensions]`/
+  `[Skill]` после баннера (области/`none`, без секретов),
+  `quiet-startup: false|true|header` (конфиг/env `WE_QUIET_STARTUP`),
+  `internal/tui/resources.go`; golden `startup-80x24`, tmux `UI-021`;
+  `D-56` приоритет `--session-dir` > `WE_SESSION_DIR` > `config.session-dir`
+  (`resolveSessionDir`).
+- TUI-команды (`WE-0061`, `REQ-TUI-022`, `D-58`, план 0058, `UI-022`):
+  единый реестр `internal/tui/command_registry.go` управляет исполнением,
+  `/`-меню, аргументным автодополнением и справкой `/help`,
+  `/help <command>`, `/<command> -h|--help` (без выполнения), динамические
+  `/skill:<name>`/шаблоны; неизвестная команда — подсказка ближайшей;
+  `TestCommandRegistry*`, golden `help-80x24`.
+- `we ls`/глобальный `--resume <id>`, `we pack`/`export`/`import`/`list`/
+  `install`/`remove`/`uninstall`/`update` (fail-closed) — `D-58`/план 0054
+  3.2, тесты `session_shortcut_test.go`/`pack_surface_test.go`.
+- Правки Автора (`D-54..D-58`, темы/футер/`cost:`/`ctx:`, approval-диалог,
+  порядок приветствия, golden) включены в коммиты как есть.
+- Проверки: `go test ./...`, `make tui-tmux-check` (22/22), `make trace`,
+  `make confdocs-check`, `make check` PASS.
+
+## Сессия 2026-12-20: мультимодальные `@path`/изображения
+
+- `REQ-TUI-024`/`REQ-LLM-013` (`D-63`, ADR-0011): image content blocks в
+  `internal/llm` (`ContentBlock{Type:"image",MediaType,Data}`), конвертация
+  в Anthropic/OpenAI/Google/Ollama (обычные и streaming), лимит 5 MiB,
+  `core.Options.Attachments`/`ModelInput`, вложения через `tui.Executor`
+  и CLI `@path`, сохранение image-блоков в сессиях, HTML/compaction
+  `[image <media>]`; тесты `image_test.go`/`attachments_test.go`/CLI.
+- Включены правки Автора: `REQ-CFG-012` (`default-model` last/default/auto
+  — SPEC/TRACE, реализация планируется) и README (WIP/ключевые слова).
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: `default-model` селекторы
+
+- `REQ-CFG-012` (`D-64`, ADR-0012): `default-model` = явная ссылка |
+  `last` | `default` | `auto`; `last-model` хранится в `models.yaml`
+  (`RecordLastModel`), `Resolve("")`/`DefaultModelRef()` разворачивают
+  селекторы, выбор в CLI/TUI сохраняет последнюю модель; `/settings` и
+  мастер принимают специальные значения; субагенты используют `Resolve`.
+- Тесты `default_model_test.go` в config/cmd/tui; TRACE `REQ-CFG-012` PASS;
+  guide RU/EN, man, help.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: интерактивный line-mode cliui
+
+- `REQ-TERM-001` (остаток TAB/cancel): `cliui.ReadInteractiveLine` с
+  raw-редактором строки, историей, TAB-дополнением и Ctrl+C-cancel; TUI
+  line/regular mode использует его через `completeLine` (команды/аргументы/
+  `@`); PTY-сценарий `cli-pty-check` проверяет TAB/историю/cancel.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: структурированные логи xlog
+
+- `REQ-OBS-001`/`REQ-E-040` (срез): xlog debug-логи `run`/`tui` в stderr
+  через `--verbose`/`--log-level` (глобально и команды), `WE_LOG_LEVEL`,
+  `config log-level` с валидацией; исправлен stdout-fallback `internal/log`;
+  протокол `doc/ai/qa/observability.md`.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: полный `config get/set/unset` и `/settings` 14–22
+
+- `REQ-CFG-009` (срез): CLI get/set/unset для всех полей `Config`
+  (`tui-mode`, `quiet-startup`, `mouse`, `log-level`, лимиты, `session-dir`,
+  `last-model`, `redaction.*`), `/settings` пункты 14–22, live
+  `redact.Engine.SetOptions`, очистка omitempty-ключей в `Save`.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: интерактивный `/tree` и форк от префикса
+
+- `REQ-SES-002`/`D-38` (срез): `FileStore.ForkPrefix`, `/tree [filter]`
+  picker с форком от выбранного сообщения, `/fork [message-index]`,
+  `/clone`; тесты store/tree/registry; guide RU/EN, TRACE, план 0056.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: preview-request CLI/TUI
+
+- `REQ-SEC-035` (срез): `core.PreviewRequest`, CLI `we run --preview-request`,
+  TUI `/preview-request <prompt>` (маскированный запрос без отправки,
+  `@path` вложения, без API-ключа); тесты core/cmd/tui; docs/SPEC-V/man/
+  golden (34 команды).
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+
+## 2026-12-20 — финальное состояние 0.0.1
+
+- Реализованы и проверены: TUI-движок pi-уровня (layout/редактор/графемы/
+  вставки/kill-ring/внешний редактор/tool-thinking компоненты/retry/
+  pending-зона/поиск-оверлей/дифференциальный DEC 2026/fullscreenExitOutput/
+  trust-модал/UIHost-диалоги/настройки 1–32+limits+search/i18n RU/EN),
+  расширения (prompt/skill/Lua/Go/Python/MCP, bwrap, tools/hooks/events/
+  commands, Lua capability fs/exec/secrets, UI API, pack/signature/review
+  token, пилот 12/12), безопасность (managed policy `/etc/we/policy.yaml` +
+  `tool-call-before`, audit digest-only, snapshots/restore, content secret
+  scan, hidden Unicode, safe Git env, kill process group, ulimit caps),
+  конфигурация (strict unknown keys, `limits.*`, `default-project-trust`,
+  `hide-thinking-block`, probe wizard, arm64/Windows сборки), наблюдаемость
+  (`WE_LOG_FILE` ротация, `we diag`, `we audit`, `we snapshot`).
+- Документация: guide/extensions/man RU+EN, provenance registry, NFR/
+  zero-config/UX/observability/e2e/ext-pilot/release протоколы, `PARITY.tsv`
+  обновлена (35 match/2 planned/1 accepted), `TRACE.tsv` — 168 строк
+  (161 PASS, 7 PROC, 0 PARTIAL/OPEN/PLANNED).
+- Гейты: `make check` PASS (включая tmux 23/23, PTY, docs-i18n, parity,
+  trace, arch, code-docrefs, sast, idea-check), `make test-race` PASS,
+  `make e2e-matrix-check` 16/16 PASS, `make ext-pilot-check` 12/12 PASS,
+  `make windows-check` PASS (Wine smoke), `make build-linux-arm64` PASS.
+- Релиз 0.0.1: `doc/ai/qa/release-0.0.1.md`, артефакты/контрольные суммы в
+  `dist/`, локальный тег `v0.0.1`; push/merge `develop`→`main` — по
+  решению Автора (`D-07`, `D-10`).
+- Отложено решениями SPEC-I: `OPEN-01` (Seatbelt/Windows sandbox),
+  `OPEN-05` (`cterm/pkg/vt`), `OPEN-08`/`OPEN-16` (палитра/расширенные
+  терминальные возможности), `D-50` (auto-роутинг).

@@ -1,0 +1,994 @@
+#!/usr/bin/env python3
+"""Automated TUI checks for we in isolated tmux (80x24) with optional pi parity.
+
+Checks registry: doc/ai/qa/TUI-CHECKS.tsv.
+Usage:
+  scripts/tui-tmux-test.py [--bin bin/we] [--out build/tui-tmux] [--compare-pi|--no-compare-pi]
+"""
+import argparse
+import json
+import http.server
+import os
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REGISTRY = os.path.join(ROOT, "doc", "ai", "qa", "TUI-CHECKS.tsv")
+ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
+
+
+def strip_ansi(s):
+    return ANSI_RE.sub("", s)
+
+
+def visible_len(s):
+    return len(strip_ansi(s))
+
+
+class CheckFail(Exception):
+    pass
+
+
+class Tmux:
+    def __init__(self, width=80, height=24, extended=True):
+        self.tmp = tempfile.mkdtemp(prefix="we-tui-tmux-")
+        self.sock = os.path.join(self.tmp, "sock")
+        self.conf = os.path.join(self.tmp, "tmux.conf")
+        lines = [
+            "set -g status off",
+            'set -g default-terminal "xterm-256color"',
+            "set -g escape-time 0",
+            "set -g history-limit 2000",
+        ]
+        if extended:
+            lines += ["set -g extended-keys on", "set -g extended-keys-format csi-u"]
+        with open(self.conf, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        self.env = os.environ.copy()
+        self.env["TMUX_TMPDIR"] = self.tmp
+        self.env["TERM"] = "xterm-256color"
+        self.width = width
+        self.height = height
+
+    def cmd(self, *args, timeout=10):
+        return subprocess.run(
+            ["tmux", "-S", self.sock, "-f", self.conf, *args],
+            capture_output=True, text=True, env=self.env, timeout=timeout,
+        )
+
+    def new_session(self, name, command, cwd, width=80, height=24):
+        if self.has_session(name):
+            self.kill_session(name)
+        r = self.cmd("new-session", "-d", "-s", name, "-x", str(width), "-y", str(height), "-c", cwd, command)
+        if r.returncode != 0:
+            raise CheckFail("tmux new-session failed: " + r.stderr.strip())
+
+    def has_session(self, name):
+        return self.cmd("has-session", "-t", name).returncode == 0
+
+    def kill_session(self, name):
+        self.cmd("kill-session", "-t", name)
+
+    def kill_server(self):
+        self.cmd("kill-server")
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def send(self, name, text=None, key=None):
+        args = ["send-keys", "-t", name]
+        if text is not None:
+            args += ["-l", text]
+        if key is not None:
+            args += [key]
+        r = self.cmd(*args)
+        if r.returncode != 0:
+            raise CheckFail("tmux send-keys failed: " + r.stderr.strip())
+
+    def send_key(self, name, key, literal=None):
+        if literal is not None:
+            self.send(name, text=literal)
+        if key is not None:
+            self.send(name, key=key)
+
+    def capture(self, name, ansi=False):
+        args = ["capture-pane", "-p", "-t", name]
+        if ansi:
+            args.insert(2, "-e")
+        out = self.cmd(*args).stdout
+        lines = out.splitlines()
+        return lines
+
+    def cursor(self, name):
+        out = self.cmd("display-message", "-p", "-t", name, "#{cursor_x} #{cursor_y}").stdout.strip()
+        parts = out.split()
+        if len(parts) != 2:
+            raise CheckFail("cannot read cursor: " + out)
+        return int(parts[0]), int(parts[1])
+
+    def size(self, name):
+        out = self.cmd("display-message", "-p", "-t", name, "#{pane_width} #{pane_height}").stdout.strip()
+        w, h = out.split()
+        return int(w), int(h)
+
+    def resize(self, name, width, height):
+        r = self.cmd("resize-window", "-t", name, "-x", str(width), "-y", str(height))
+        if r.returncode != 0:
+            raise CheckFail("resize failed: " + r.stderr.strip())
+
+    def wait_until(self, name, predicate, timeout=6.0, desc="condition"):
+        deadline = time.monotonic() + timeout
+        last = None
+        while time.monotonic() < deadline:
+            try:
+                lines = self.capture(name)
+                if predicate(lines):
+                    return lines
+            except CheckFail:
+                pass
+            time.sleep(0.05)
+        raise CheckFail(f"timeout waiting for {desc}; last screen:\n" + "\n".join(self.capture(name)))
+
+    def wait_text(self, name, needle, timeout=6.0):
+        def has(lines):
+            return needle in "\n".join(lines)
+        self.wait_until(name, has, timeout, f"text {needle!r}")
+
+    def wait_gone(self, name, needle, timeout=6.0):
+        def gone(lines):
+            return needle not in "\n".join(lines)
+        self.wait_until(name, gone, timeout, f"text {needle!r} to disappear")
+
+
+def rule_rows(lines, width):
+    rows = []
+    for i, l in enumerate(lines):
+        plain = strip_ansi(l)
+        if plain == "─" * width:
+            rows.append(i)
+    return rows
+
+
+def check(cond, msg):
+    if not cond:
+        raise CheckFail(msg)
+
+
+def run_checks(tmux, bin_path, out_dir, pi_path):
+    results = []
+
+    def record(cid, fn):
+        try:
+            detail = fn()
+            results.append({"id": cid, "status": "PASS", "detail": detail or ""})
+            print(f"tui-tmux-check: PASS {cid} {detail or ''}")
+        except CheckFail as e:
+            results.append({"id": cid, "status": "FAIL", "detail": str(e)})
+            print(f"tui-tmux-check: FAIL {cid}: {e}")
+        except Exception as e:  # harness bug should be visible as FAIL
+            results.append({"id": cid, "status": "FAIL", "detail": "harness error: " + repr(e)})
+            print(f"tui-tmux-check: FAIL {cid}: harness error: {e!r}")
+
+    work = tempfile.mkdtemp(prefix="we-tui-work-")
+    home = os.path.join(work, "home")
+    agent = os.path.join(work, "agent")
+    ws = os.path.join(work, "ws")
+    os.makedirs(home)
+    os.makedirs(agent)
+    # Preconfigure a keyless local provider so existing UI checks start without
+    # the zero-config setup wizard; dedicated UI checks cover the wizard.
+    with open(os.path.join(agent, "models.yaml"), "w") as f:
+        f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
+    os.makedirs(os.path.join(ws, "subdir"))
+    with open(os.path.join(ws, "alpha.txt"), "w") as f:
+        f.write("alpha\n")
+    with open(os.path.join(ws, "beta.md"), "w") as f:
+        f.write("beta\n")
+    with open(os.path.join(ws, "subdir", "file.txt"), "w") as f:
+        f.write("nested\n")
+    shared_artifacts = os.path.join(out_dir, "artifacts")
+    os.makedirs(shared_artifacts, exist_ok=True)
+
+    def save_artifact(cid, tmux_name):
+        plain = tmux.capture(tmux_name)
+        ansi = tmux.capture(tmux_name, ansi=True)
+        with open(os.path.join(out_dir, f"{cid}.txt"), "w") as f:
+            f.write("\n".join(plain) + "\n")
+        with open(os.path.join(out_dir, f"{cid}.ansi"), "w") as f:
+            f.write("\n".join(ansi) + "\n")
+
+    def start_we():
+        if tmux.has_session("we"):
+            tmux.kill_session("we")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("we", cmd, ws, 80, 24)
+        tmux.wait_text("we", "dir:", 8)
+        tmux.wait_text("we", "sess:", 8)
+        tmux.wait_until("we", lambda lines: tmux.size("we") == (80, 24), 3, "80x24 size")
+
+    def clear_editor(name="we"):
+        if name == "we":
+            # Clear input line-by-line without simulating Escape (mapped to
+            # doubleEscapeAction). Completion menus are closed by submit/Tab.
+            for _ in range(4):
+                tmux.send("we", key="C-u")
+                tmux.send("we", key="C-k")
+                tmux.send("we", key="BSpace")
+            time.sleep(0.03)
+        else:
+            # pi clears the multiline editor on C-c (first press, no exit).
+            tmux.send(name, key="C-c")
+            time.sleep(0.05)
+
+    def initial(name="we"):
+        lines = tmux.capture(name)
+        check(len(lines) == 24, f"expected 24 rows, got {len(lines)}")
+        rules = rule_rows(lines, 80)
+        check(len(rules) == 2, f"expected 2 rules of width 80, got rows {rules}")
+        check(rules == [19, 21], f"rules at rows {rules}, want [19, 21]")
+        check(lines[22].startswith("dir:"), f"footer line 1 = {lines[22]!r}")
+        check(lines[22].startswith("dir:" + ws), f"outside-home dir should stay absolute: {lines[22]!r}")
+        check("sess:" in lines[23] and "ctx:" in lines[23] and "cost:" not in lines[23], f"footer line 2 = {lines[23]!r}")
+        return lines
+
+    # UI-001 startup layout
+    def ui001():
+        start_we()
+        lines = initial()
+        text = "\n".join(lines)
+        check("We Extend the commons" in text, "welcome banner motto missing")
+        check(any("██╗" in l for l in lines[:8]), "welcome ASCII banner missing")
+        verline = next((l.strip() for l in lines[:14] if re.match(r"^v[0-9]+\.[0-9]+\.[0-9]+\+[0-9a-f]{7,}$", l.strip())), "")
+        check(verline != "", "version line missing")
+        check("Type /help" in text, "startup help text missing")
+        cur = tmux.cursor("we")
+        check(cur == (0, 20), f"startup cursor {cur}, want (0, 20) on editor row")
+        check(not any(("┃" in l or "│" in l) for l in lines), "scrollbar should be hidden when content fits")
+        save_artifact("UI-001", "we")
+        return "80x24 rules 20/22, banner/version/help, cursor editor row"
+
+    # UI-002 /help wrap and footer integrity
+    def ui002():
+        start_we()
+        tmux.send("we", text="/help")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "Editor keys:")
+        lines = tmux.capture("we")
+        text = "\n".join(lines)
+        for token in ["/model", "/thinking", "/scoped-models", "/settings", "/permissions", "/full-access", "/redaction", "/compact", "/reload", "/trust", "/mcp", "/hotkeys", "/search"]:
+            check(token in text, f"help token split or missing: {token}\n{text}")
+        for i, l in enumerate(lines):
+            check(visible_len(l) <= 80, f"line {i+1} wider than 80: {l!r}")
+        foot = lines[-2:]
+        check(foot[0].startswith("dir:") and "model:" in foot[0], f"footer line 1 split/bad: {foot[0]!r}")
+        check(foot[1].startswith("sess:") and "ctx:" in foot[1] and "cost:" not in foot[1], f"footer line 2 split/bad: {foot[1]!r}")
+        check(not any(l.startswith(":chat") or l.strip() == "gs" for l in lines), "footer/help broke mid-token")
+        check(any(("┃" in l or "│" in l) for l in lines[:19]), "scrollbar missing for overflowing /help transcript")
+        save_artifact("UI-002", "we")
+        return "words/fields intact, scrollbar visible"
+
+    # UI-003 editor cursor, multiline, soft-wrap
+    def ui003():
+        start_we()
+        tmux.send("we", text="abc")
+        tmux.wait_until("we", lambda l: tmux.cursor("we") == (3, 20), 2, "cursor after abc")
+        tmux.send("we", key="Left")
+        tmux.wait_until("we", lambda l: tmux.cursor("we") == (2, 20), 2, "cursor after Left")
+        clear_editor()
+        tmux.send("we", text="hello")
+        tmux.send("we", key="C-j")
+        tmux.send("we", text="world")
+        lines = tmux.wait_until("we", lambda ls: any("world" in x for x in ls), 2, "multiline world")
+        r1 = next(i for i, l in enumerate(lines) if "hello" in l)
+        r2 = next(i for i, l in enumerate(lines) if "world" in l)
+        check(r2 == r1 + 1, f"multiline rows r1={r1} r2={r2}")
+        check(tmux.cursor("we") == (5, r2), f"multiline cursor {tmux.cursor('we')}, want (5,{r2})")
+        clear_editor()
+        long = "x" * 100
+        tmux.send("we", text=long)
+        lines = tmux.wait_until("we", lambda ls: sum(l.count("x") for l in ls) >= 100, 2, "long input")
+        xrows = [i for i, l in enumerate(lines) if l.strip() and set(l.strip()) == {"x"}]
+        check(len(xrows) == 2, f"expected 2 visual rows for 100 chars, got {xrows}")
+        check(lines[xrows[0]].rstrip().count("x") == 80, f"first row x count = {lines[xrows[0]].rstrip().count('x')}")
+        check(lines[xrows[1]].rstrip().count("x") == 20, f"second row x count = {lines[xrows[1]].rstrip().count('x')}")
+        check(tmux.cursor("we") == (20, xrows[1]), f"soft-wrap cursor {tmux.cursor('we')}, want (20,{xrows[1]})")
+        save_artifact("UI-003", "we")
+        return "multiline and 100-char soft-wrap cursor exact"
+
+    # UI-004 slash autocomplete
+    def ui004():
+        start_we()
+        tmux.send("we", text="/th")
+        lines = tmux.wait_until("we", lambda ls: any("thinking" in l for l in ls), 2, "/th suggestion")
+        rule_idxs = rule_rows(lines, 80)
+        check(len(rule_idxs) == 2 and rule_idxs[1] == rule_idxs[0] + 2, f"/th rules {rule_idxs}")
+        top_of_menu = rule_idxs[1] + 1
+        check(any(l.lstrip().startswith("→ thinking") for l in lines[top_of_menu:top_of_menu+3]), f"selected suggestion not thinking: {lines[top_of_menu:top_of_menu+3]}")
+        # Down selects the next item; Up returns to thinking.
+        tmux.send("we", key="Down")
+        tmux.wait_until("we", lambda ls: any(l.lstrip().startswith("→ theme") for l in ls), 2, "Down selection")
+        tmux.send("we", key="Up")
+        tmux.wait_until("we", lambda ls: any(l.lstrip().startswith("→ thinking") for l in ls), 2, "Up selection")
+        tmux.send("we", key="Tab")
+        lines = tmux.wait_until("we", lambda ls: any("/thinking" in l for l in ls) and tmux.cursor("we")[0] == 10, 2, "Tab accepts /thinking")
+        erow = next(i for i, l in enumerate(lines) if "/thinking" in l)
+        check(tmux.cursor("we") == (10, erow), f"accepted command cursor {tmux.cursor('we')}, want (10,{erow})")
+        check(not any("→" in l for l in lines[erow:]), "completion popup should close after Tab")
+        clear_editor()
+        tmux.send("we", text="/he")
+        tmux.wait_until("we", lambda ls: any("help" in l for l in ls), 2, "/he suggestion")
+        tmux.send("we", key="Tab")
+        lines = tmux.wait_until("we", lambda ls: any("/help" in l for l in ls) and tmux.cursor("we")[0] == 6, 2, "/he Tab")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "Commands:")
+        clear_editor()
+        tmux.send("we", text="/t")
+        tmux.wait_until("we", lambda ls: any("→" in l for l in ls), 2, "/t suggestions")
+        tmux.send("we", key="Escape")
+        lines = tmux.wait_until("we", lambda ls: not any("→" in l for l in ls), 2, "Esc dismiss")
+        check(any("/t" in l for l in lines[18:23]), "Esc cleared editor instead of dismissing menu")
+        save_artifact("UI-004", "we")
+        return "live menu, selection, Tab accept with space, Esc dismiss"
+
+    # UI-005 @file autocomplete
+    def ui005():
+        start_we()
+        tmux.send("we", text="@al")
+        tmux.wait_until("we", lambda ls: any("@alpha.txt" in l for l in ls), 2, "@al suggestion")
+        tmux.send("we", key="Tab")
+        lines = tmux.wait_until("we", lambda ls: any("@alpha.txt" in l for l in ls) and tmux.cursor("we")[0] == 11, 2, "@file Tab")
+        erow = next(i for i, l in enumerate(lines) if "@alpha.txt" in l)
+        check(tmux.cursor("we") == (11, erow), f"@file cursor {tmux.cursor('we')}, want (11,{erow})")
+        clear_editor()
+        tmux.send("we", text="@sub")
+        tmux.wait_until("we", lambda ls: any("@subdir/" in l for l in ls), 2, "@sub suggestion")
+        tmux.send("we", key="Tab")
+        lines = tmux.wait_until("we", lambda ls: any("@subdir/" in l for l in ls) and tmux.cursor("we")[0] == 8, 2, "@dir accept")
+        check(all(not l.rstrip().endswith("@subdir/ ") for l in lines[18:22]), "directory completion should not add trailing space")
+        save_artifact("UI-005", "we")
+        return "@file and @dir completion"
+
+    # UI-006 interactivity
+    def ui006():
+        start_we()
+        tmux.send("we", text="/redaction status")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "redaction:")
+        clear_editor()
+        tmux.send("we", text="/thinking low")
+        tmux.send("we", key="Enter")
+        tmux.wait_until("we", lambda ls: any("think:low" in l for l in ls), 2, "footer think:low")
+        clear_editor()
+        tmux.send("we", text="/mode ask")
+        tmux.send("we", key="Enter")
+        tmux.wait_until("we", lambda ls: any("mode:ask" in l for l in ls), 2, "footer mode:ask")
+        clear_editor()
+        tmux.send("we", text="/model")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "model> ")
+        tmux.send("we", key="Escape")
+        tmux.wait_gone("we", "model> ")
+        tmux.send("we", text="/hotkeys")
+        tmux.send("we", key="Enter")
+        tmux.wait_text("we", "tui.editor.deleteWordForward")
+        save_artifact("UI-006", "we")
+        return "commands/footer/picker interactive"
+
+    # UI-007 scrollbar
+    def ui007():
+        start_we()
+        for _ in range(3):
+            tmux.send("we", text="/help")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Editor keys:")
+            clear_editor()
+        time.sleep(0.1)
+        lines = tmux.capture("we")
+        first = "\n".join(lines)
+        check(any("┃" in l for l in lines[:19]), "scrollbar thumb missing after overflow")
+        check(any("│" in l for l in lines[:19]), "scrollbar track missing after overflow")
+        check(all((l.rstrip().endswith("│") or l.rstrip().endswith("┃")) for l in lines[:19]), "scrollbar not on right edge of transcript rows")
+        thumb_before = [i for i, l in enumerate(lines[:19]) if "┃" in l]
+        tmux.send("we", key="PageUp")
+        lines2 = tmux.wait_until("we", lambda ls: "\n".join(ls) != first, 2, "PageUp scroll")
+        check(any("↓ Jump to latest message · Ctrl+End" in l for l in lines2[:19]), "jump-to-latest indicator missing")
+        check(all(("│" in l or "┃" in l) for l in lines2[:18]), "scrollbar missing on scrolled rows")
+        thumb_after = [i for i, l in enumerate(lines2[:18]) if "┃" in l]
+        check(thumb_before != thumb_after, f"scrollbar thumb did not move: {thumb_before} -> {thumb_after}")
+        tmux.send("we", key="C-End")
+        lines3 = tmux.wait_until("we", lambda ls: "\n".join(ls) == first, 2, "Ctrl+End returns to bottom")
+        tmux.send("we", key="PageUp")
+        tmux.wait_until("we", lambda ls: any("↓ Jump to latest message" in l for l in ls), 2, "PageUp again")
+        tmux.send("we", key="PageDown")
+        tmux.wait_until("we", lambda ls: "\n".join(ls) == first, 2, "PageDown returns to bottom")
+        # Fresh session: no scrollbar when content fits.
+        start_we()
+        lines = initial()
+        check(not any(("┃" in l or "│" in l) for l in lines), "scrollbar present without overflow")
+        save_artifact("UI-007", "we")
+        return "track/thumb, thumb moves, hides when fits"
+
+    # UI-008 resize
+    def ui008():
+        start_we()
+        tmux.resize("we", 100, 30)
+        tmux.wait_until("we", lambda l: tmux.size("we") == (100, 30), 3, "100x30 size")
+        lines = tmux.wait_until("we", lambda ls: len(ls) == 30 and rule_rows(ls, 100) == [25, 27], 3, "100x30 layout")
+        check(lines[28].startswith("dir:") and "sess:" in lines[29], "100x30 footer rows wrong")
+        check(tmux.cursor("we") == (0, 26), f"100x30 cursor {tmux.cursor('we')}, want (0, 26)")
+        tmux.send("we", text="abc")
+        tmux.wait_until("we", lambda l: tmux.cursor("we") == (3, 26), 2, "cursor after resize typing")
+        tmux.resize("we", 80, 24)
+        tmux.wait_until("we", lambda l: tmux.size("we") == (80, 24), 3, "80x24 size")
+        lines = tmux.wait_until("we", lambda ls: len(ls) == 24 and rule_rows(ls, 80) == [19, 21], 3, "back to 80x24 layout")
+        check(tmux.cursor("we") == (3, 20), f"back to 80x24 cursor {tmux.cursor('we')}, want (3, 20)")
+        save_artifact("UI-008", "we")
+        return "layout/rules/footer/cursor adapt to resize"
+
+    # UI-011 home abbreviation in footer (~ vs absolute)
+    def ui011():
+        proj = os.path.join(home, "proj")
+        os.makedirs(proj, exist_ok=True)
+        if tmux.has_session("wehome"):
+            tmux.kill_session("wehome")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("wehome", cmd, proj, 80, 24)
+        lines = tmux.wait_until("wehome", lambda ls: any(l.startswith("dir:") for l in ls), 6, "home footer")
+        foot = next(l for l in lines if l.startswith("dir:"))
+        check(foot.startswith("dir:~/proj  git:"), f"home project footer = {foot!r}")
+        tmux.kill_session("wehome")
+        return "home cwd shown as ~/proj; outside stays absolute"
+
+    # UI-012 pi theme colors/backgrounds
+    def ui012():
+        if tmux.has_session("wepi"):
+            tmux.kill_session("wepi")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} WE_THEME=pi "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("wepi", cmd, ws, 80, 24)
+        tmux.wait_text("wepi", "dir:", 6)
+        ansi = tmux.capture("wepi", ansi=True)
+        joined = "\n".join(ansi)
+        check("48;5;" in joined, "pi theme background SGR missing")
+        for code in ("38;5;75", "48;5;236", "38;5;213", "48;5;235"):
+            check(code in joined, f"pi theme SGR {code} missing")
+        plain = tmux.capture("wepi")
+        check(all(visible_len(l) <= 80 for l in plain), "pi theme plain content exceeds 80")
+        tmux.kill_session("wepi")
+        return "pi theme colors/background SGR applied"
+
+    # UI-013 regular mode (no alt-screen, native scrollback)
+    def ui013():
+        if tmux.has_session("wereg"):
+            tmux.kill_session("wereg")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui --tui-mode regular"
+        )
+        tmux.new_session("wereg", cmd, ws, 80, 24)
+        lines = tmux.wait_until("wereg", lambda ls: any("regular mode (native scrollback)" in l for l in ls), 6, "regular banner")
+        check(not any(l.strip() == "─" * 80 for l in lines), "regular mode should not draw fullscreen rules")
+        tmux.send("wereg", text="/redaction status")
+        tmux.send("wereg", key="Enter")
+        tmux.wait_text("wereg", "redaction:", 4)
+        tmux.send("wereg", text="/quit")
+        tmux.send("wereg", key="Enter")
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline and tmux.has_session("wereg"):
+            time.sleep(0.05)
+        check(not tmux.has_session("wereg"), "regular mode did not exit on /quit")
+        return "regular mode native scrollback/commands/quit"
+
+    # UI-014 editor undo/redo keys
+    def ui014():
+        start_we()
+        tmux.send("we", text="abc")
+        tmux.wait_until("we", lambda ls: tmux.cursor("we")[0] == 3, 2, "typed abc")
+        tmux.send("we", key="C-z")
+        tmux.wait_until("we", lambda ls: any("ab" in l and "abc" not in l for l in ls[18:22]) and tmux.cursor("we")[0] == 2, 2, "undo abc")
+        tmux.send("we", key="C-z")
+        tmux.wait_until("we", lambda ls: any(l.strip() == "a" for l in ls[18:22]) and tmux.cursor("we")[0] == 1, 2, "undo ab")
+        return "Ctrl+Z undo restores editor/cursor"
+
+    # UI-015 streaming + steering queue with mock LLM
+    def ui015():
+        mock = MockLLM()
+        try:
+            stream_agent = os.path.join(work, "agent_stream")
+            os.makedirs(stream_agent, exist_ok=True)
+            with open(os.path.join(stream_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\ntheme: dark\n")
+            with open(os.path.join(stream_agent, "models.yaml"), "w") as f:
+                f.write(f"default-model: mock/m1\nproviders:\n  mock:\n    api: openai-completions\n    base-url: http://127.0.0.1:{mock.port}/v1\n    models:\n      m1: {{}}\n")
+            if tmux.has_session("westream"):
+                tmux.kill_session("westream")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(stream_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("westream", cmd, ws, 80, 24)
+            tmux.wait_text("westream", "dir:", 6)
+            tmux.send("westream", text="first")
+            tmux.send("westream", key="Enter")
+            tmux.wait_until("westream", lambda ls: "Working" in "\n".join(ls) or "part1" in "\n".join(ls), 4, "streaming started")
+            tmux.wait_text("westream", "part1", 4)
+            tmux.send("westream", text="second")
+            tmux.send("westream", key="Enter")
+            tmux.wait_text("westream", "queued steering:", 3)
+            tmux.wait_until("westream", lambda ls: mock.count >= 2 and "-part2" in "\n".join(ls), 8, "steered response completed")
+            lines = tmux.capture("westream")
+            text = "\n".join(lines)
+            check("steering: second" in text, "queued steering message not started after first stream")
+            check(mock.count >= 2, f"mock LLM requests={mock.count}, want >=2")
+            tmux.send("westream", key="Escape")
+            tmux.kill_session("westream")
+            return f"stream partial/working + steering queue ({mock.count} requests)"
+        finally:
+            mock.close()
+
+    # UI-009 pi parity
+    def ui009():
+        if not pi_path:
+            return "SKIP (pi not found in PATH)"
+        # Start pi isolated.
+        pihome = os.path.join(work, "pi-home")
+        piagent = os.path.join(pihome, ".pi", "agent")
+        os.makedirs(piagent, exist_ok=True)
+        if tmux.has_session("pi"):
+            tmux.kill_session("pi")
+        xdg_data = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+        cmd = (
+            f"env HOME={shlex.quote(pihome)} PI_CODING_AGENT_DIR={shlex.quote(piagent)} "
+            f"XDG_DATA_HOME={shlex.quote(xdg_data)} "
+            f"PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 TERM=xterm-256color LANG=C.UTF-8 {shlex.quote(pi_path)}"
+        )
+        tmux.new_session("pi", cmd, ws, 80, 24)
+        tmux.wait_until("pi", lambda ls: len(rule_rows(ls, 80)) >= 2, 10, "pi startup rules")
+        pi_lines = tmux.capture("pi")
+        pi_rules = rule_rows(pi_lines, 80)
+        check(len(pi_rules) >= 2, f"pi rules missing: {pi_rules}")
+        # Startup geometry (pi has two border rules around editor, 2 footer lines).
+        # We already validated our geometry in UI-001; require the same key rows.
+        start_we()
+        we_lines = initial()
+        we_rules = rule_rows(we_lines, 80)
+        check(we_rules == pi_rules[-2:] or we_rules == pi_rules[:2],
+              f"rule geometry mismatch we={we_rules} pi={pi_rules}")
+        check(tmux.cursor("pi")[1] == 20 and tmux.cursor("we")[1] == 20,
+              f"startup editor row mismatch pi={tmux.cursor('pi')} we={tmux.cursor('we')}")
+        # Completion: /think -> thinking; Tab -> /thinking with trailing space.
+        tmux.send("pi", text="/think")
+        tmux.wait_until("pi", lambda ls: any("thinking" in l for l in ls), 3, "pi /think suggestion")
+        tmux.send("pi", key="Tab")
+        pi_ac = tmux.wait_until("pi", lambda ls: any("/thinking" in l for l in ls), 3, "pi Tab accept")
+        tmux.send("we", text="/think")
+        tmux.wait_until("we", lambda ls: any("thinking" in l for l in ls), 2, "we /think suggestion")
+        tmux.send("we", key="Tab")
+        we_ac = tmux.wait_until("we", lambda ls: any("/thinking" in l for l in ls) and tmux.cursor("we")[0] == 10, 2, "we Tab accept")
+        pi_row = next(i for i, l in enumerate(pi_ac) if "/thinking" in l)
+        we_row = next(i for i, l in enumerate(we_ac) if "/thinking" in l)
+        check(tmux.cursor("pi") == tmux.cursor("we") == (10, pi_row), f"autocomplete cursor mismatch pi={tmux.cursor('pi')} we={tmux.cursor('we')}")
+        # Multiline cursor behavior.
+        clear_editor("pi")
+        tmux.send("pi", text="hello")
+        tmux.send("pi", key="C-j")
+        tmux.send("pi", text="world")
+        pi_ml = tmux.wait_until("pi", lambda ls: any("world" in l for l in ls), 3, "pi multiline")
+        pr1 = next(i for i, l in enumerate(pi_ml) if "hello" in l)
+        pr2 = next(i for i, l in enumerate(pi_ml) if "world" in l)
+        clear_editor()
+        tmux.send("we", text="hello")
+        tmux.send("we", key="C-j")
+        tmux.send("we", text="world")
+        we_ml = tmux.wait_until("we", lambda ls: any("world" in l for l in ls), 2, "we multiline")
+        wr1 = next(i for i, l in enumerate(we_ml) if "hello" in l)
+        wr2 = next(i for i, l in enumerate(we_ml) if "world" in l)
+        check((pr2 - pr1) == (wr2 - wr1) == 1, "multiline row delta differs from pi")
+        check(tmux.cursor("pi")[0] == tmux.cursor("we")[0], f"multiline cursor col mismatch pi={tmux.cursor('pi')} we={tmux.cursor('we')}")
+        # Scrollbar on pi via Ctrl+O + PageUp; we via repeated /help.
+        tmux.send("pi", key="C-o")
+        tmux.send("pi", key="PageUp")
+        pi_scroll = tmux.wait_until("pi", lambda ls: any(("│" in l or "┃" in l) for l in ls), 4, "pi scrollbar")
+        we_scroll = tmux.capture("we")
+        # We currently had multiline; clear then overflow with help.
+        clear_editor()
+        for _ in range(3):
+            tmux.send("we", text="/help")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Editor keys:")
+            clear_editor()
+        we_scroll = tmux.capture("we")
+        check(any(("│" in l or "┃" in l) for l in pi_scroll), "pi scrollbar missing")
+        check(any(("│" in l or "┃" in l) for l in we_scroll), "we scrollbar missing in parity check")
+        save_artifact("UI-009-pi", "pi")
+        save_artifact("UI-009-we", "we")
+        return "geometry, autocomplete, multiline cursor and scrollbar match pi"
+
+    # UI-010 ANSI
+    def ui010():
+        start_we()
+        # A redraw after typing avoids tmux capture-pane -e dropping SGR on
+        # the line following a blank row in the first frame.
+        tmux.send("we", text="x")
+        tmux.wait_until("we", lambda ls: tmux.cursor("we")[0] == 1, 2, "typed x")
+        ansi = tmux.capture("we", ansi=True)
+        joined = "\n".join(ansi)
+        check("\x1b[" in joined, "no ANSI SGR sequences in colored TUI output")
+        lines = tmux.capture("we")
+        # Plain capture must remain readable and within 80.
+        check(all(visible_len(l) <= 80 for l in lines), "plain lines exceed 80 columns")
+        # Rules should be styled (ANSI) with the theme rule color and the
+        # footer should use multiple semantic colors.
+        rules = [l for l in ansi if strip_ansi(l) == "─" * 80]
+        check(len(rules) >= 2 and all("\x1b[" in l for l in rules), "editor rules are not ANSI-styled")
+        for l in rules:
+            check("38;5;214" in l and ("\x1b[1m" in l or "214;1" in l), f"editor rule is not dark-theme accent/bold: {l!r}")
+        footer_ansi = "\n".join(ansi[-2:])
+        codes = set(re.findall(r"38;5;[0-9]+", footer_ansi))
+        check(len(codes) >= 3, f"footer is not semantically multi-colored: {sorted(codes)}")
+        save_artifact("UI-010", "we")
+        return "SGR styling present, multi-color footer + contrast rules, plain readable"
+
+    # UI-016 scrollbar hidden mode via config
+    def ui016():
+        cfg_path = os.path.join(agent, "config.yaml")
+        with open(cfg_path, "w") as f:
+            f.write("fullscreen-scrollbar: hidden\n")
+        try:
+            start_we()
+            for _ in range(3):
+                tmux.send("we", text="/help")
+                tmux.send("we", key="Enter")
+                tmux.wait_text("we", "Editor keys:")
+                clear_editor()
+            lines = tmux.capture("we")
+            check(not any(("┃" in l or "│" in l) for l in lines[:19]), "hidden scrollbar mode renders track or thumb")
+            check(all(visible_len(l) <= 80 for l in lines), "hidden scrollbar mode exceeds 80 columns")
+            save_artifact("UI-016", "we")
+            return "hidden scrollbar mode hides track/thumb on overflow"
+        finally:
+            os.remove(cfg_path)
+
+    # UI-017 double Escape action tree
+    def ui017():
+        start_we()
+        tmux.send("we", key="Escape")
+        tmux.send("we", key="Escape")
+        tmux.wait_text("we", "tree: empty session")
+        lines = tmux.capture("we")
+        check(any("tree: empty session" in l for l in lines), "double Escape tree action missing")
+        save_artifact("UI-017", "we")
+        return "double Escape triggers configured action"
+
+    # UI-018 Working status + per-iteration RX/TX counters
+    def ui018():
+        mock = MockLLM()
+        try:
+            status_agent = os.path.join(work, "agent_status")
+            os.makedirs(status_agent, exist_ok=True)
+            with open(os.path.join(status_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\ntheme: dark\n")
+            with open(os.path.join(status_agent, "models.yaml"), "w") as f:
+                f.write(f"default-model: mock/m1\nproviders:\n  mock:\n    api: openai-completions\n    base-url: http://127.0.0.1:{mock.port}/v1\n    models:\n      m1: {{}}\n")
+            if tmux.has_session("westatus"):
+                tmux.kill_session("westatus")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(status_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("westatus", cmd, ws, 80, 24)
+            tmux.wait_text("westatus", "dir:", 6)
+            tmux.send("westatus", text="status check")
+            tmux.send("westatus", key="Enter")
+            lines = tmux.wait_until("westatus", lambda ls: any("Working" in l for l in ls), 4, "Working status")
+            text = "\n".join(lines)
+            for token in ["Working", "RX tokens:", "TX tokens:", "RX bytes:", "TX bytes:"]:
+                check(token in text, f"Working status missing {token!r}:\n{text}")
+            check("working " not in text, "lowercase working status must not be rendered")
+            tmux.send("westatus", key="Escape")
+            tmux.kill_session("westatus")
+            save_artifact("UI-018", "westatus")
+            return "spinner + Working and RX/TX tokens/bytes shown"
+        finally:
+            mock.close()
+
+    # UI-019 colored ASCII welcome banner + version + brief help
+    def ui019():
+        start_we()
+        lines = initial()
+        text = "\n".join(lines)
+        check("We Extend the commons" in text, "welcome banner motto missing")
+        check(any("██╗" in l for l in lines[:8]), "welcome ASCII banner missing")
+        verline = next((l.strip() for l in lines[:14] if re.match(r"^v[0-9]+\.[0-9]+\.[0-9]+\+[0-9a-f]{7,}$", l.strip())), "")
+        check(verline != "", "welcome version line missing")
+        check("(build " not in text, "welcome must not include build time")
+        check("Type /help for commands, /hotkeys for keys" in text, "welcome brief help missing")
+        ansi = "\n".join(tmux.capture("we", ansi=True))
+        for code in ("38;5;71", "38;5;160", "38;5;230"):
+            check(code in ansi, f"welcome banner SGR {code} missing")
+        save_artifact("UI-019", "we")
+        return "colored ASCII banner + version + brief help"
+
+    # UI-020 compact adaptive layout at 40x10
+    def ui020():
+        start_we()
+        tmux.resize("we", 40, 10)
+        tmux.wait_until("we", lambda l: tmux.size("we") == (40, 10), 3, "40x10 size")
+        lines = tmux.wait_until("we", lambda ls: len(ls) == 10 and "dir:" in "\n".join(ls), 3, "40x10 compact redraw")
+        check(len(lines) <= 10, f"40x10 rendered {len(lines)} rows")
+        for i, l in enumerate(lines):
+            check(visible_len(l) <= 40, f"40x10 row {i+1} wider than 40: {l!r}")
+        text = "\n".join(lines)
+        check("dir:" in text and "model:" in text, "40x10 compact footer missing dir/model")
+        check("sess:" not in text and "cost:" not in text and "tok:" not in text, "40x10 footer did not reduce extra fields")
+        check(tmux.cursor("we")[1] <= 9, f"40x10 cursor row out of bounds: {tmux.cursor('we')}")
+        tmux.resize("we", 80, 24)
+        lines2 = tmux.wait_until("we", lambda ls: len(ls) == 24 and "sess:" in "\n".join(ls), 3, "back to full footer 80x24")
+        check(len(lines2) == 24 and "tok:" in "\n".join(lines2) and "mode:" in "\n".join(lines2), "80x24 full footer not restored")
+        save_artifact("UI-020", "we")
+        return "40x10 compact layout and full 80x24 restore"
+
+    # UI-021 resource sections in startup welcome
+    def ui021():
+        start_we()
+        lines = initial()
+        text = "\n".join(lines)
+        for header in ("[Context]", "[Extensions]", "[Skill]"):
+            check(header in text, f"startup resource section {header} missing:\n{text}")
+        i_ctx = next(i for i, l in enumerate(lines) if "[Context]" in l)
+        i_ext = next(i for i, l in enumerate(lines) if "[Extensions]" in l)
+        i_skill = next(i for i, l in enumerate(lines) if "[Skill]" in l)
+        i_ver = next((i for i, l in enumerate(lines) if re.match(r"^\s*v[0-9]+\.[0-9]+\.[0-9]+", l)), -1)
+        i_help = next((i for i, l in enumerate(lines) if "Type /help" in l), -1)
+        check(0 <= i_ver < i_help < i_ctx < i_ext < i_skill, f"startup block order wrong: ver={i_ver} help={i_help} ctx={i_ctx} ext={i_ext} skill={i_skill}\n{text}")
+        for empty in ("[Context] none", "[Extensions] none", "[Skill] none"):
+            check(empty in text, f"empty resource section {empty!r} missing:\n{text}")
+        # Each section block is preceded by a blank line.
+        for header in ("[Context]", "[Extensions]", "[Skill]"):
+            idx = next(i for i, l in enumerate(lines) if l.strip().startswith(header))
+            check(idx > 0 and lines[idx-1].strip() == "", f"{header} block is not separated by a blank line")
+        for l in lines:
+            check(visible_len(l) <= 80, f"UI-021 row wider than 80: {l!r}")
+        save_artifact("UI-021", "we")
+        return "startup banner+version, brief help, then blank-separated [Context]/[Extensions]/[Skill]"
+
+    # UI-022 command registry help and argument completion
+    def ui022():
+        skill_dir = os.path.join(agent, "skills", "review")
+        os.makedirs(skill_dir, exist_ok=True)
+        with open(os.path.join(skill_dir, "SKILL.md"), "w") as f:
+            f.write("---\nname: review\ndescription: code review\n---\nReview the code.\n")
+        try:
+            start_we()
+            tmux.send("we", text="/thinking ")
+            lines = tmux.wait_until("we", lambda ls: any("minimal" in l for l in ls), 3, "argument completion /thinking")
+            check(any("high" in l for l in lines), "argument completion missing high")
+            tmux.send("we", key="Escape")
+            clear_editor()
+            tmux.send("we", text="/help /model")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Command: /model")
+            lines = tmux.capture("we")
+            text = "\n".join(lines)
+            for token in ("Usage: /model", "Description:", "Arguments:", "Examples:"):
+                check(token in text, f"/help /model missing {token!r}:\n{text}")
+            clear_editor()
+            tmux.send("we", text="/thinking --help")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Command: /thinking")
+            text = "\n".join(tmux.capture("we"))
+            check("Usage: /thinking" in text, "/thinking --help missing usage")
+            check("think:off" in text, "/thinking --help changed state or footer missing think:off")
+            clear_editor()
+            tmux.send("we", text="/skill:r")
+            tmux.wait_until("we", lambda ls: any("skill:review" in l for l in ls), 3, "dynamic command completion")
+            clear_editor()
+            tmux.send("we", text="/skill:review --help")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "Command: /skill:review")
+            check("code review" in "\n".join(tmux.capture("we")), "dynamic command help missing description")
+            clear_editor()
+            tmux.send("we", text="/tehme")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "unknown command")
+            text = "\n".join(tmux.capture("we"))
+            check("Did you mean" in text and "/theme" in text, f"unknown command suggestion missing:\n{text}")
+            for l in tmux.capture("we"):
+                check(visible_len(l) <= 80, f"UI-022 row wider than 80: {l!r}")
+            save_artifact("UI-022", "we")
+            return "help/arg completion/dynamic commands/unknown suggestions"
+        finally:
+            shutil.rmtree(os.path.join(agent, "skills"), ignore_errors=True)
+
+    # UI-024 @ mention completion and expansion/error handling
+    def ui024():
+        spaced = os.path.join(ws, "my file.txt")
+        with open(spaced, "w") as f:
+            f.write("spaced\n")
+        try:
+            start_we()
+            tmux.send("we", text="(@al")
+            tmux.wait_until("we", lambda ls: any("@alpha.txt" in l for l in ls), 3, "@ boundary completion")
+            tmux.send("we", key="Tab")
+            tmux.wait_until("we", lambda ls: any("(@alpha.txt" in l for l in ls) and tmux.cursor("we")[0] == len("(@alpha.txt "), 2, "@ file Tab accept")
+            clear_editor()
+            tmux.send("we", text='@"my')
+            tmux.wait_until("we", lambda ls: any('@"my file.txt"' in l for l in ls), 3, "quoted @ completion")
+            tmux.send("we", key="Escape")
+            clear_editor()
+            tmux.send("we", text="@missing.txt")
+            tmux.send("we", key="Enter")
+            tmux.wait_text("we", "file not found")
+            text = "\n".join(tmux.capture("we"))
+            check("@missing.txt: file not found" in text, f"missing @ error not shown:\n{text}")
+            for l in tmux.capture("we"):
+                check(visible_len(l) <= 80, f"UI-024 row wider than 80: {l!r}")
+            save_artifact("UI-024", "we")
+            return "@ boundary/quoted completion, Tab accept, missing path error"
+        finally:
+            try:
+                os.remove(spaced)
+            except OSError:
+                pass
+
+    record("UI-001", ui001)
+    record("UI-002", ui002)
+    record("UI-003", ui003)
+    record("UI-004", ui004)
+    record("UI-005", ui005)
+    record("UI-006", ui006)
+    record("UI-007", ui007)
+    record("UI-008", ui008)
+    record("UI-009", ui009)
+    record("UI-010", ui010)
+    record("UI-011", ui011)
+    record("UI-012", ui012)
+    record("UI-013", ui013)
+    record("UI-014", ui014)
+    record("UI-015", ui015)
+    record("UI-016", ui016)
+    record("UI-017", ui017)
+    record("UI-018", ui018)
+    record("UI-019", ui019)
+    record("UI-020", ui020)
+    record("UI-021", ui021)
+    record("UI-022", ui022)
+    record("UI-024", ui024)
+    shutil.rmtree(work, ignore_errors=True)
+    return results
+
+
+class MockLLM:
+    """Minimal OpenAI-compatible SSE server with slow streaming for TUI tests."""
+
+    def __init__(self):
+        self.count = 0
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(n)
+                with outer.lock:
+                    outer.count += 1
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                chunks = [
+                    'data: {"id":"c1","model":"m1","choices":[{"delta":{"content":"part1"}}]}\n\n',
+                    'data: {"id":"c2","model":"m1","choices":[{"delta":{"content":"-part2"}}]}\n\n',
+                ]
+                try:
+                    self.wfile.write(chunks[0].encode())
+                    self.wfile.flush()
+                    time.sleep(0.8)
+                    self.wfile.write(chunks[1].encode())
+                    self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n')
+                    self.wfile.write(b"data: [DONE]\n\n")
+                    self.wfile.flush()
+                except OSError:
+                    pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def load_registry():
+    if not os.path.exists(REGISTRY):
+        raise SystemExit(f"tui-tmux-check: registry missing: {REGISTRY}")
+    checks = {}
+    with open(REGISTRY) as f:
+        header = f.readline().rstrip("\n").split("\t")
+        for line in f:
+            line = line.rstrip("\n")
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split("\t")
+            if len(parts) < 6:
+                raise SystemExit(f"tui-tmux-check: bad registry row: {line}")
+            checks[parts[0]] = {"status": parts[5]}
+    return checks
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bin", default=os.path.join(ROOT, "bin", "we"))
+    ap.add_argument("--out", default=os.path.join(ROOT, "build", "tui-tmux"))
+    ap.add_argument("--compare-pi", dest="compare_pi", action="store_true", default=True)
+    ap.add_argument("--no-compare-pi", dest="compare_pi", action="store_false")
+    ap.add_argument("--pi", default=None)
+    ap.add_argument("--list-checks", action="store_true")
+    args = ap.parse_args()
+
+    registry = load_registry()
+    if args.list_checks:
+        for cid in sorted(registry):
+            print(f"{cid}\t{registry[cid]['status']}")
+        return 0
+    if not shutil.which("tmux"):
+        print("tui-tmux-check: SKIP (tmux not found)")
+        return 0
+    args.bin = os.path.abspath(args.bin)
+    if not os.path.exists(args.bin):
+        print(f"tui-tmux-check: FAIL: binary not found: {args.bin}")
+        return 1
+    os.makedirs(args.out, exist_ok=True)
+    pi_path = None
+    if args.compare_pi:
+        pi_path = args.pi or shutil.which("pi")
+    tmux = Tmux()
+    try:
+        results = run_checks(tmux, args.bin, args.out, pi_path)
+    finally:
+        tmux.kill_server()
+    result_ids = {r["id"] for r in results}
+    auto_ids = {cid for cid, meta in registry.items() if meta["status"] == "auto"}
+    drift = auto_ids.symmetric_difference(result_ids)
+    if drift:
+        print("tui-tmux-check: FAIL registry drift: " + ", ".join(sorted(drift)))
+        results.append({"id": "REGISTRY", "status": "FAIL", "detail": "drift: " + ", ".join(sorted(drift))})
+    failed = [r for r in results if r["status"] == "FAIL"]
+    passed = [r for r in results if r["status"] == "PASS"]
+    report = {
+        "bin": os.path.abspath(args.bin),
+        "pi": pi_path or "",
+        "checks": results,
+        "passed": len(passed),
+        "failed": len(failed),
+    }
+    with open(os.path.join(args.out, "report.json"), "w") as f:
+        json.dump(report, f, indent=2)
+    if failed:
+        print(f"tui-tmux-check: FAIL ({len(passed)} passed, {len(failed)} failed); artifacts: {args.out}")
+        return 1
+    print(f"tui-tmux-check: ok ({len(passed)} checks, artifacts: {args.out})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

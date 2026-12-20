@@ -3,3 +3,9 @@
 # Пакетов в источнике может быть несколько через пробел: ./internal/app ./cmd/app
 # Пример (удалить и заполнить своими):
 # ./internal/core	/forked/|/vendor/	ядро не зависит от форков и vendor
+./internal/core	github\.com/azorg/we/(internal/(tui|cmd|config)|pkg/mcp)	core is UI/config-agnostic; no cmd/tui/mcp imports
+./internal/tui	github\.com/azorg/we/(internal/cmd|pkg/mcp)	tui uses core/services, not cmd or mcp
+./internal/llm	github\.com/azorg/we/(internal/(tui|cmd|config|core|tools|perm|redact|session)|pkg/)	llm is provider-adapter layer only
+./internal/tools	github\.com/azorg/we/(internal/(tui|cmd|config|core|llm)|pkg/)	tools are leaf builtins with policy passed in
+./pkg/ext	github\.com/azorg/we/internal/(tui|cmd|core|config)	pkg/ext has no UI/core/config imports
+./pkg/mcp	github\.com/azorg/we/internal/(tui|cmd|core|config)	pkg/mcp is transport/client config only

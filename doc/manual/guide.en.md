@@ -1,0 +1,430 @@
+# We Extend (`we`) 0.0.1 Operating Manual
+
+## Installation
+
+`we` is one static binary. Install = copy `bin/we` into a directory on
+`PATH` (for example `~/.local/bin`); no installer, mandatory config files or
+external runtimes are required (zero-config).
+
+```bash
+make build
+cp bin/we ~/.local/bin/we
+we --version
+```
+
+## First run and configuration
+
+Without configuration, safe defaults apply: permission mode `chat`, provider
+`opencode-go` (requires `OPENCODE_API_KEY`), and sensitive-data masking enabled.
+
+Create configuration:
+
+```bash
+we config init                    # ~/.we/config.yaml (YAML is the default)
+we config init --format json      # JSON is the second format
+we --genconf                      # YAML template to stdout
+we config validate
+we config edit                  # open $VISUAL/$EDITOR (default vi) and validate
+```
+
+All `we` configuration files default to YAML; JSON is supported as the
+second format (`config.json`, `auth.json`, `permissions.json`). An existing
+JSON file is read and keeps its format when updated. Unknown configuration
+keys produce a warning (shown by `we config validate/show`) and are preserved
+on save; set `strict-config: true` or `WE_STRICT_CONFIG=true` to fail closed
+with an error instead.
+
+### Providers and models
+
+```bash
+we config provider add local --api ollama --base-url http://localhost:11434
+we config model add local llama3.1 --name "Llama 3.1" --tools
+we config model default local/llama3.1
+we config model default last       # last selected model (persisted as last-model)
+we config model default default    # explicit default reference or built-in
+we config model default auto       # first configured model in deterministic order
+we models
+we models --json
+we --list-models local   # one-shot model search, same filters as we models
+
+# Wizard (credential read from stdin, never echoed or written to config)
+we auth check --json        # verify configured provider credentials
+- In 0.0.1 `we auth` manages API-key credentials in `auth.yaml` (0600); `we auth login` stores an API key and `print-bearer-token` prints the effective key. On a TTY `we auth set/login` prompts for the key with hidden input (no echo via `internal/cliui.ReadSecret`); use `--api-key-stdin` for pipes. OAuth flows for LLM providers and refresh are deferred beyond 0.0.1 (`D-51`); MCP OAuth remains per `D-35`.
+we auth print-api-key --provider opencode-go   # explicit, never logs
+echo "$OPENAI_API_KEY" | we config wizard \
+  --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
+we config wizard ... --probe   # optional reachability probe after save (TUI wizard probes too)
+```
+
+Model reference: `provider/model[:thinking]`. Credentials live in
+`~/.we/auth.yaml` (0600) or environment variables (`OPENCODE_API_KEY`,
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
+
+### Resource limits
+
+Configurable limits live under `limits` in `config.yaml` and can be changed
+with `we config get/set/unset limits.<key>`:
+
+```yaml
+limits:
+  bash-timeout-ms: 30000          # default shell timeout (timeout_ms may lower/raise up to 10m)
+  bash-max-output-bytes: 65536    # captured shell output cap (streamed into a bounded buffer)
+  read-max-bytes: 262144          # read tool cap
+  search-max-lines: 200           # grep match cap
+  llm-timeout-seconds: 90         # provider HTTP timeout
+  extension-timeout-seconds: 5    # extension start/register/invoke timeout
+  session-max-tokens: 0           # 0 = unlimited; stops the run with a clear error
+  session-max-cost: 0             # 0 = unlimited (configured currency)
+  session-max-duration-seconds: 0 # 0 = unlimited wall-clock cap
+  parallel-subagents: 4           # concurrent agent tool calls (1 = sequential)
+  bash-memory-mb: 0               # 0 = unlimited; ulimit -v for shell commands
+  bash-process-max: 0             # 0 = unlimited; ulimit -u for shell commands
+  bash-file-size-mb: 0            # 0 = unlimited; ulimit -f for shell writes
+```
+
+## Running tasks
+
+```bash
+we -p "explain the project structure"
+we run "run the tests and fix failures"
+we run --model local/llama3.1 --auto "clean up the code"  # --auto = full-access
+we run -c "continue the previous session"
+we run --no-session "one-off question"
+we run @README.md "summarize this file"  # @file and stdin prompt input
+we run --system-prompt prompt.txt --append-system-prompt "Be concise" "question"
+we run --tools read,grep "question"  # allowlist; -bash / --exclude-tools; --no-tools
+we run --no-context-files "question"  # skip project AGENTS.md/CLAUDE.md files
+we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on stdout)
+# RPC: JSONL initialize/prompt/abort/shutdown commands on stdin, responses/events on stdout
+# In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
+```
+
+By default permission mode is `chat`: no tool (read/write/shell/network/
+extensions) runs without explicit approval. In the interactive TUI
+(`we tui`) each action offers: once (`o`), until session end (`s`), for this
+project (`p`), deny (`d`). Non-interactive runs without an approver fail
+closed.
+
+## Permissions and security
+
+```bash
+we permissions list                 # active rules and sources
+we permissions allow read README.md
+we permissions allow bash "git status *" --scope project
+we permissions deny bash "rm -rf *"
+we permissions revoke bash "git status *"
+we permissions reset --scope project
+we permissions mode full-access     # or chat|ask|accept-edits|full-access
+```
+
+- Project grants are stored in `~/.we/permissions.yaml` (0600) keyed by the
+  canonical workspace path; project `.we/permissions.yaml` may only narrow
+  permissions (`deny`/`ask`).
+- One-step full access without editing configs: `we run --full-access` /
+  `--yolo` / `--auto` (CLI) or `/full-access` (TUI). Revoke/reset with the
+  same `we permissions` / `/permissions` commands.
+- Guardrails: no `su`/`sudo`/privilege escalation, no leaving the workspace
+  (including symlinks), no writes to protected configs/rules/hooks/Git/CI/
+  secrets, destructive (`rm -rf`, `dd`, `mkfs`, `git reset --hard`,
+  `git push --force`) and network commands denied by default; sanitized
+  child environment; time/output limits.
+- Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, skills/prompts/AGENTS.md/roles) load only after `we trust allow <path>`; use `--approve/-a` (trust for this run) or `--no-approve/-na` (do not trust) as one-time overrides without writing the trust store. Configuration precedence: flags > env > project > user > defaults; project `permission-mode` and `redaction` can only tighten effective user settings.
+- Managed policy (highest priority, ADR-0013): `/etc/we/policy.yaml` or
+  `WE_MANAGED_POLICY` can cap `permission-mode`, deny tools/resources
+  (`deny-tools`, `deny-resources`), require an OS sandbox
+  (`require-sandbox`), and run a fail-closed `tool-call-before` hook; it
+  overrides user/project rules and full-access. `we permissions list`
+  shows `managed` rules; CLI/TUI reject raising the mode above the cap.
+- No telemetry: `we` collects and sends no analytics.
+- Structured logs use `xlog` on stderr only (never stdout in JSON/RPC or
+  TUI): `--verbose` enables debug diagnostics, `--log-level
+  debug|info|warn|error` (global or on `run`/`tui`), `WE_LOG_LEVEL` and
+  `config.yaml: log-level` select the level; set `WE_LOG_FILE` to write rotated
+  0600 logfmt logs to a file instead of stderr; prompts, credentials and tool
+  arguments are not logged.
+
+## Sensitive-data masking
+
+Enabled by default (`redaction.enabled: true`): secrets/tokens/passwords,
+email, URLs, full names, SNILS, INN, usernames, absolute file paths and
+custom-tagged values are masked before sending to the LLM and restored on
+receive and before tool execution. The vault is kept locally in memory;
+sessions/logs/audit store masked text.
+
+```bash
+we redaction status
+we redaction preview "mail alice@example.com path /home/alice/project"
+we redaction off    # if it interferes (prints a warning)
+we redaction on
+we run --preview-request "check @README.md"   # masked provider request, no send
+```
+
+Config keys:
+
+```yaml
+redaction:
+  enabled: true
+  entities: []        # empty = all default entity types
+  allowlist: []       # values that are never masked
+  tags:               # arbitrary literals -> tag
+    "project-codename": CUSTOM
+```
+
+`we "<prompt>"` is a shortcut for `we run "<prompt>"`: when the first
+argument is not a registered command, it is treated as a prompt (use `--`
+for prompts that start with a dash). Sessions: `we ls` (list saved sessions,
+`--json`), `we --resume <id> "<prompt>"` or `we --resume <id> run ...`
+(continue a saved session), `we session ...`. Extension packages:
+`we pack`/`export`/`import`, `we list`, `we install`, `we remove`/`uninstall`;
+`we update` explicitly reports that no update channel is configured in 0.0.1.
+
+## Subagents
+
+The `agent` tool delegates a task to a subagent role loaded from
+`agents/*.md`, `.we/agents/*.md` (after trust) or `~/.we/agents/*.md`.
+Frontmatter supports `name`, `description`, `model`
+(`provider/model[:thinking]`), `max-steps`, `max-tokens` and `max-duration`
+(duration such as `30s`/`2m` or seconds); the body is the role system
+prompt. Model selection order is the explicit tool argument, role `model`,
+the parent session model, then `default-model`. Subagents run with a fresh
+context and inherit the parent's permission mode, approval rules, redaction,
+guardrails and workspace; nested subagents are limited by
+`subagent-max-depth` (default 1 — no recursion). A role wall-clock timeout
+cancels the subagent and returns a clear error. With `--verbose`/debug
+logging, subagent start/finish, role, model, depth and token/duration
+metrics are logged without prompt contents.
+
+## TUI
+
+`we tui` (or `we` on a TTY) opens the interactive screen
+(header/transcript/editor/footer). Slash commands: `/help`, `/quit`, `/mode`,
+`/full-access`, `/model`, `/permissions`, `/redaction` and more. The full
+list is `/help` (groups Models/settings, Permissions, Privacy, Sessions,
+Context, General, Custom); `/help <command>` and `/<command> -h|--help` show
+usage/description/arguments/examples without executing. Arguments and
+subcommands (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`,
+`/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`, `/login`,
+`/logout` and more) have live completion; unknown commands suggest nearest
+ones; dynamic `/skill:<name>` and prompt templates use the same registry.
+`SKILL.md` skills are validated (`we ext lint <path>`: frontmatter
+`name`/`description`, non-empty body); invalid skills are skipped with a
+warning; `enable-skill-commands: false` (`WE_ENABLE_SKILL_COMMANDS=false`
+or `we config set enable-skill-commands false`) disables
+`/skill:<name>` registration/execution while keeping skills loaded as a
+resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
+Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
+`/lang`, `/wizard`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
+`/full-access`; Privacy — `/redaction`, `/preview-request`; Sessions — `/new`, `/session`,
+`/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
+`/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
+`/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/quit`,
+`/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line
+mode is used; with a TTY stdin the line/regular editor supports cursor
+editing, history (Up/Down), TAB completion of commands/arguments/`@` paths
+and Ctrl+C cancellation. `/lang [auto|ru|en]` switches the TUI language (`ui.lang`, default `en`; `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), and `/settings` item 27 edits it; `/tree [filter]` opens the session history picker
+(`default|all|user|assistant|noTools|tools`); selecting a message forks the
+session from that prefix, and `/fork <index>` forks explicitly.
+
+In raw mode, while an LLM request is running, the status line shows a spinner
+and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,
+`RX bytes`, `TX bytes` counters (reset for every request/iteration; cumulative
+session totals stay in the footer); typing continues (Enter queues a message)
+and Esc aborts. `/model` opens an
+interactive model picker (arrows or j/k, Enter, Esc).
+
+The layout matches pi: transcript with padding and word wrap, editor framed by
+two `─` rules without a `> ` prefix, long editor lines soft-wrap with the
+cursor at the visual cell, and live `/` (commands) and `@` (files/dirs)
+autocomplete below the editor: `Tab` accepts, Up/Down and PageUp/PageDown
+select, Esc closes the menu, Enter accepts and submits. Paste is normalized
+(CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
+inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit;
+`Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
+external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`). `@` triggers on a
+token boundary (start/space/`([{<``), supports fuzzy matching, `~/`,
+quoted `@"path with spaces"` and multiple mentions; on submit an existing
+text file's content or an image (image content block, up to 5 MiB, when
+the model supports `image` in `input`) is attached to the message/context
+(missing path is an error). When the transcript overflows, a scrollbar
+(`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel, while
+Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..3, default 3;
+`we config set scroll-lines 2`), and is hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/settings` also toggles `skill commands` (`enable-skill-commands`) and the wheel step `scroll-lines` (1..3). Item 2 edits `default-model` and accepts `provider/model[:thinking]`, `last`, `default` or `auto`; the wizard save prompt also accepts `last`/`default`/`auto`, and model selection in CLI/TUI updates `last-model`. Items 14–22 cover `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir` and redaction entities/allowlist/tags; items 23–26 cover compaction (`compaction.enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`); item 27 edits `ui.lang`, item 28 `subagent-max-depth`, item 29 opens the resource-limits submenu (`limits.*`), item 30 toggles `strict-config`, item 31 edits `default-project-trust` (`ask|trusted|denied`, default `ask`), item 32 toggles `hide-thinking-block`, and `search <text>` filters the settings menu by keyword. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), `Ctrl+S` saves the current model/thinking as `default-model`, and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config get/set/unset` supports the same keys and applies redaction changes live; automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
+`cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
+local models — `power-watts` and `energy-price-kwh` (kWh cost by call
+duration). The footer `cost:` field is shown **only when a tariff is
+configured in model settings** (`cost:$...`); without a tariff it is
+omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
+`energy_kwh`, `duration_ms`. Context is shown as
+`ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`;
+without a window — `~<human>`).
+
+The startup greeting consists of five blocks separated by blank lines:
+(1) colored ASCII banner `WE` + `We Extend the commons` and version
+`v<Version>+<GitHash>` (no build time; full metadata via
+`we --version`/`-v`); (2) brief help (`/help` and keys); (3) `[Context]`
+(AGENTS.md/CLAUDE.md, roles); (4) `[Extensions]` (extensions and MCP);
+(5) `[Skill]` (SKILL.md). Sections show `user`/`project`/`global` scope or
+`none` (no file contents or secrets); `quiet-startup: false|true|header`
+hides the greeting (`header` keeps only the version line). The two bottom
+footer lines show directory/git/model and
+session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
+`/settings` and `/hotkeys`); footer values are colored with the active
+theme's semantic colors, and the editor rules use the contrast `rule`
+color.
+
+Inside `$HOME` the footer directory is shown as `~`/`~/...`; outside home
+the full path is shown. The built-in `pi` theme is a pi-inspired palette
+with color and background accents (all colors come from the theme; themes
+`dark`…`pi` are available).
+
+History highlighting (`REQ-TUI-023`, `D-66`) distinguishes user prompts
+(`> `), collapsible thinking blocks, assistant markdown, tool components
+(`[tool]` accent/error) and pending queues (`Steering:`/`Follow-up:`) with
+markers and theme colors; plain/`NO_COLOR` stays readable. The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
+the full two-line footer; small terminals down to 40x10 use a compact
+one-line footer with the shortened directory and model name (extra fields
+are dropped as space shrinks), keeping the editor, cursor, transcript and
+input usable. TUI automated checks: `make tui-tmux-check` (tmux 80x24, pi comparison when
+available) and `make tui-pty-check`; methodology — SKILL
+`.agents/skills/we-tui-testing/SKILL.md`, registry
+`doc/ai/qa/TUI-CHECKS.tsv`, protocol `doc/ai/qa/tui-pi-parity.md`.
+
+## Extensions
+
+`we ext new|lint|test|pack|install|export|import|list|enable|disable|uninstall`.
+Lua extensions run in the pure-Go embedded `gopher-lua` sandbox (no
+`os/io/require`) with `json.encode/decode`, `we.log`, `we.permission` and a
+call timeout; `we ext test` runs lint plus runtime smoke: Lua init/register, Go/Python sandboxed initialize/register (Go source must be built first, e.g. `go build -o main main.go`); `we ext invoke <path> <tool> [json]` calls a registered Lua/Go/Python tool directly for diagnostics; scaffolds from `we ext new` are working minimal examples for all runtimes.
+The enabled flag is stored in `~/.we/extensions.yaml` (JSON `extensions.json`
+is the second format; 0600, default enabled). `we ext uninstall <name> --yes
+[--dir]` removes only the installed extension directory after validating the
+manifest (symlinks/name mismatch refused).
+
+`.we-pack` verification (D-48): `we ext keygen --out ./signer` creates an
+Ed25519 key pair (`signer.key` 0600, `signer.pub`), `we ext pack <dir> --sign`
+(or `--sign-key ./signer.key`) adds detached `MANIFEST.sig`; with `--sign`
+the default key is auto-generated at `~/.we/keys/we-signing.key` when missing
+and the user is told the paths/fingerprint (zero-config), and `we ext install
+<pack>` prints `review-hash`/signature/permissions before requiring `--yes`;
+put trusted `.pub` keys in `~/.we/trusted-keys` (or `--trusted-keys DIR`).
+An untrusted or absent key requires explicit `--yes`; a tampered file or
+invalid signature is rejected. `--review-token sha256:<hash>` pins the
+reviewed package hash.
+
+Go and Python extensions are JSON-RPC 2.0 stdio processes launched by `we run`/TUI inside Linux bubblewrap with sanitized env, host secret/agent-store masking and network disabled unless declared (`D-36`); without bubblewrap they are unavailable with an explicit error. For Go, build `go build -o main main.go`; the built sibling `main` is used automatically when the manifest entry is `main.go`. `we ext test` validates manifests/entries and Lua loading; `we ext invoke <path> <tool> [json]` calls a registered Lua/Go/Python tool directly.
+
+Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/<name>`) are loaded by `we run` and the TUI: their `register()` tools are registered beside built-in/MCP tools and invoked through `invoke(name, args)` with timeout limits; registered `hooks` receive lifecycle/agent events (`agent_start/end`, `tool_call`, `tool_execution_start/end`, `tool_result`, `message_update`, `error`) with isolated errors, and registered `commands` appear as TUI `/<name>` commands; Lua capability helpers `we.fs`/`we.exec`/`we.secrets` enforce manifest permissions. Disabled extensions and conflicting tool names are skipped. Project extensions require `we trust allow`.
+
+## MCP
+
+`we mcp add <name> --command ...` configures stdio servers; `--url https://...`
+configures Streamable HTTP (JSON or SSE responses, custom headers via
+`--header`). Project `.we/mcp.yaml` is loaded only after `we trust allow`.
+`we mcp probe <name>` runs initialize/tools/list and `we mcp call <name> <tool> [json]` invokes one tool; `we run` and TUI register
+direct `mcp__<server>__<tool>` tools; `exposure: deferred`/`codemode` servers are searchable through the `tool_search` meta-tool, which enables matching tools for the next model step. OAuth login/logout (D-35): `we mcp login <server>` runs an authorization-code + PKCE browser flow with a local callback, auto-registers the OAuth client when no client-id is configured, and stores the access token in `auth.yaml` (0600, never printed); `we mcp logout <server>` removes it. For servers with explicit headers use `--header` instead.
+
+## Help and man pages
+
+```bash
+we -h            # short option list (flag style)
+we --help        # full English help (description/env/flags/examples)
+we help run
+we help config provider
+man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
+```
+
+## Files
+
+The default agent directory is `~/.we/` (overridden by `WE_AGENT_DIR` or
+the global `--agent-dir`). All configuration files are YAML by default;
+JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
+/ `SPEC-B` §2.
+
+- `~/.we/config.yaml` (`config.json`) — settings: theme, permissions,
+  redaction, limits, TUI/mouse, `session-dir`;
+- `~/.we/models.yaml` (`models.json`) — providers and models
+  (`default-model`, `last-model`, `providers`, cost/energy); `default-model`
+  accepts `provider/model[:thinking]`, `last`, `default` or `auto`;
+- `~/.we/auth.yaml` (`auth.json`, 0600) — provider and MCP keys/tokens;
+- `~/.we/permissions.yaml` (`permissions.json`, 0600) — permission rules
+  and grants (keyed by canonical workspace path);
+- `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
+- `~/.we/mcp-hashes.yaml` — MCP tool-definition hashes for rug-pull checks
+  (remove a server entry to re-approve changed tools);
+- `~/.we/snapshots/<id>/` — pre-change file snapshots (0600) for write/edit
+  operations; list/restore with `we snapshot list|restore`;
+- `~/.we/audit/audit.jsonl` (0600) — append-only audit journal of normalized
+  tool decisions (argument/resource digests, mode, rule, approver, result),
+  subagent runs and security-sensitive config/redaction/trust/permission
+  changes; raw arguments and secrets are never stored; view/export with
+  `we audit list|export` (`WE_AUDIT_DIR` overrides);
+- `~/.we/trust.yaml` (`trust.json`) — project trust decisions;
+- `~/.we/keybindings.yaml` (`keybindings.json`) — TUI hotkeys;
+- `~/.we/extensions.yaml` (`extensions.json`) — extension enabled flags;
+- `~/.we/themes/*.yaml` (`*.json`) — user TUI themes;
+- `~/.we/sessions/` — **JSONL sessions** (`<id>.jsonl`); the directory is
+  overridden by `WE_SESSION_DIR`, `--session-dir`, or the `session-dir` key
+  in `config.yaml`; `--no-session` disables session persistence;
+- `~/.we/ext/<name>/` — installed extensions; `~/.we/keys/we-signing.key` —
+  Ed25519 signing key (0600); `~/.we/trusted-keys/*.pub` — trusted package
+  verification keys;
+- `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/` — user skills,
+  prompt templates and subagent roles (`agents/*.md` with `model`,
+  `max-steps`, `max-tokens`, `max-duration`; plus compatible `~/.agents/skills/`);
+- project files (loaded only after `we trust allow`): `.we/config.yaml`,
+  `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
+  `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
+  project `permission-mode` and `redaction` can only narrow user settings.
+
+## Appendix A. Command and option reference
+
+Quick reference. Full descriptions: `we --help`, `we help <command>`,
+`we <command> -h`/`--help`, and the man pages `doc/man/we.1` / `doc/man/we.ru.1`.
+
+### Commands
+
+| Command | Purpose |
+|---|---|
+| `we [options] [--] [@files...] [prompt...]` | default task (same as `we run`) |
+| `we run [options] <prompt...>` | one tool-using agent run; `-p` — print mode |
+| `we tui` | interactive TUI (`fullscreen`/`regular`) |
+| `we version` | version, git hash and build time |
+| `we models [--json]` | list/search configured models |
+| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
+| `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
+| `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
+| `we audit ...` | `list/export/path` (local audit journal) |
+| `we diag` | `--output FILE` (secret-free diagnostic bundle) |
+| `we snapshot ...` | `list/restore <id>` (pre-change file snapshots) |
+| `we redaction ...` | `status/preview TEXT/on/off` |
+| `we trust ...` | `status/allow/deny/reset/list` |
+| `we session ...` | `list/show/export/import/delete/fork/rename` |
+| `we mcp ...` | `list/add/remove/enable/disable/expose/probe/login/logout` |
+| `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
+| `we doctor` | diagnose configuration, providers, permissions and paths |
+| `we help [command]` | full help |
+
+### Main options
+
+| Option | Purpose |
+|---|---|
+| `-h`, `--h` | short option list (flag style) |
+| `-help`, `--help`, `help` | full English help: description, env, flags, examples |
+| `-v`, `--version`, `-version`, `version` | version, git hash and build time |
+| `-p`, `--print` | print mode for one prompt |
+| `--mode text|json|rpc` | `we run` output mode (JSONL for `json`/`rpc`) |
+| `--provider`, `--model` | provider and model (`provider/model[:thinking]`) |
+| `-c`, `--continue`, `--session`, `--no-session` | sessions (continue/select/do not save) |
+| `--approve`, `--no-approve` | one-run project trust/deny |
+| `--auto`, `--full-access`, `--yolo` | full tool access (with warning) |
+| `--tools`, `--exclude-tools`/`-xt`, `--no-tools`/`-nt` | tool allowlist/exclusions/disable |
+| `--no-context-files` | do not read `AGENTS.md`/`CLAUDE.md` |
+| `--system-prompt`, `--append-system-prompt` | system prompt (text/file) |
+| `--list-models [text]` | list models matching text and exit |
+| `--agent-dir DIR` | state/configuration directory before a command |
+| `-genconf`, `-genconf-yaml`, `-genconf-json`, `-mkconf`, `-updateconf`, `-backup`, `-no-comments`, `-showconf`, `-reset` | generate/update/show/reset configuration |
+| `WE_AGENT_DIR` | agent directory (default `~/.we`) |
+| `WE_PROVIDER`, `WE_MODEL`, `WE_BASE_URL` | provider/model/base URL overrides |
+| `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | permission mode and run limits |
+| `WE_SESSION_DIR`, `WE_LOG_LEVEL` | session directory and logger level |
+| `OPENCODE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | provider keys (or `~/.we/auth.yaml`, 0600) |

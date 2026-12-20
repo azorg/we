@@ -1,0 +1,74 @@
+package redact // import "github.com/azorg/we/internal/redact"
+
+
+TYPES
+
+type Engine struct {
+	// Has unexported fields.
+}
+    Engine performs reversible masking of sensitive data at the model boundary.
+    The vault mapping never leaves the process unless explicitly exported by the
+    caller; masked text contains only format-safe placeholder tokens.
+
+func New(opts Options) *Engine
+    New creates an Engine with options.
+
+func NewDefault() *Engine
+    NewDefault returns a default enabled redaction engine.
+
+func (e *Engine) Enabled() bool
+    Enabled reports whether masking is active.
+
+func (e *Engine) Entities() []Entity
+    Entities returns the masked values seen so far (type + token, no raw
+    values).
+
+func (e *Engine) Mask(text string) string
+    Mask replaces sensitive values with stable, format-safe placeholders.
+
+func (e *Engine) SetEnabled(enabled bool)
+    SetEnabled toggles masking for subsequent calls.
+
+func (e *Engine) SetOptions(opts Options)
+    SetOptions replaces masking options for subsequent calls while preserving
+    the in-memory token vault.
+
+func (e *Engine) StreamDecoder() *StreamDecoder
+    StreamDecoder returns a decoder bound to this engine's placeholder vault.
+
+func (e *Engine) Unmask(text string) string
+    Unmask restores placeholders back to their original values.
+
+type Entity struct {
+	Type  string `json:"type"`
+	Token string `json:"token"`
+}
+    Entity describes one masked occurrence.
+
+type Options struct {
+	// Enabled toggles masking; default configuration enables it.
+	Enabled bool
+	// Entities limits auto-detected entity types (empty means all defaults).
+	Entities []string
+	// Allowlist lists literal values that must never be masked.
+	Allowlist []string
+	// Tags maps literal values to a custom entity tag (masked with that tag).
+	Tags map[string]string
+}
+    Options configures the sensitive-data masking engine.
+
+type StreamDecoder struct {
+	// Has unexported fields.
+}
+    StreamDecoder restores placeholders incrementally across split chunks while
+    never emitting partial "__WE_" marker prefixes. One decoder should be used
+    per streamed text or thinking channel.
+
+func (d *StreamDecoder) Flush() string
+    Flush returns any buffered remainder and resets the decoder.
+
+func (d *StreamDecoder) Write(chunk string) string
+    Write consumes an incremental chunk and returns safe restored text.
+    Any trailing potential placeholder prefix is buffered until the next Write
+    or Flush.
+

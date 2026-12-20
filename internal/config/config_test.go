@@ -1,0 +1,267 @@
+// File: "config_test.go"
+
+package config
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func Test_DefaultAndLoadMissing(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load empty: %v", err)
+	}
+	if cfg.Provider != "opencode-go" || cfg.Model != "deepseek-v4.1-flash" || cfg.MaxTokens != 2048 {
+		t.Errorf("defaults = %+v", cfg)
+	}
+}
+
+func Test_SaveLoadYAMLCommentsAndReset(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	path := filepath.Join(dir, "config.yaml")
+	if err := Save(path, Default(), false); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read saved: %v", err)
+	}
+	if !strings.Contains(string(data), "PermissionMode") {
+		t.Errorf("YAML comments missing:\n%s", data)
+	}
+	cfg, err := Load(path)
+	if err != nil || cfg.Provider != "opencode-go" {
+		t.Fatalf("Load saved = %+v err=%v", cfg, err)
+	}
+	if err := Migrate(path, true, false); err != nil {
+		t.Fatalf("Migrate: %v", err)
+	}
+	removed, err := Reset(dir)
+	if err != nil || len(removed) == 0 {
+		t.Fatalf("Reset removed=%v err=%v", removed, err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("config still exists after reset")
+	}
+}
+
+func Test_EnvOverrides(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_MODEL", "custom-model")
+	t.Setenv("WE_MAX_STEPS", "7")
+	cfg, err := Load("")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Model != "custom-model" || cfg.MaxSteps != 7 {
+		t.Errorf("env overrides = %+v", cfg)
+	}
+}
+
+func Test_AuthRoundTrip(t *testing.T) {
+	dir := t.TempDir()
+	if err := SaveAPIKey(dir, "opencode-go", "secret-key"); err != nil {
+		t.Fatalf("SaveAPIKey: %v", err)
+	}
+	key, err := LoadAPIKey(dir, "opencode-go")
+	if err != nil || key != "secret-key" {
+		t.Fatalf("LoadAPIKey = %q err=%v", key, err)
+	}
+	info, err := os.Stat(AuthPath(dir))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("auth mode = %v err=%v", info.Mode().Perm(), err)
+	}
+	if err := DeleteAPIKey(dir, "opencode-go"); err != nil {
+		t.Fatalf("DeleteAPIKey: %v", err)
+	}
+	if ok, err := HasAPIKey(dir, "opencode-go"); err != nil || ok {
+		t.Errorf("HasAPIKey after delete = %v err=%v", ok, err)
+	}
+}
+
+func Test_RenderJSON(t *testing.T) {
+	data, err := Render(Default(), "json", true)
+	if err != nil || !strings.Contains(string(data), "\"provider\"") {
+		t.Errorf("Render JSON = %q err=%v", data, err)
+	}
+}
+
+// EOF: "config_test.go"
+
+func Test_AuthYAMLDefaultAndJSONSecond(t *testing.T) {
+	dir := t.TempDir()
+	if err := SaveAPIKey(dir, "p1", "key-yaml"); err != nil {
+		t.Fatalf("SaveAPIKey: %v", err)
+	}
+	yamlPath := filepath.Join(dir, "auth.yaml")
+	if _, err := os.Stat(yamlPath); err != nil {
+		t.Fatalf("default auth store not YAML: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "auth.json")); !os.IsNotExist(err) {
+		t.Errorf("unexpected auth.json created by default")
+	}
+	data, _ := os.ReadFile(yamlPath)
+	if !strings.Contains(string(data), "key-yaml") && !strings.Contains(string(data), "p1:") {
+		t.Errorf("auth.yaml content = %q", data)
+	}
+	// Legacy/explicit JSON auth file is read and keeps its format on update.
+	dir2 := t.TempDir()
+	legacy := `{"p1":{"type":"api_key","key":"key-json"}}`
+	if err := os.WriteFile(filepath.Join(dir2, "auth.json"), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if key, err := LoadAPIKey(dir2, "p1"); err != nil || key != "key-json" {
+		t.Fatalf("legacy JSON load = %q err=%v", key, err)
+	}
+	if err := SaveAPIKey(dir2, "p2", "key2"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir2, "auth.json")); err != nil {
+		t.Errorf("existing auth.json format was not preserved: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir2, "auth.yaml")); !os.IsNotExist(err) {
+		t.Errorf("unexpected auth.yaml alongside existing auth.json")
+	}
+	if key, err := LoadAPIKey(dir2, "p2"); err != nil || key != "key2" {
+		t.Errorf("JSON update load = %q err=%v", key, err)
+	}
+}
+
+func Test_FullscreenScrollbarConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	cfg, err := Load("")
+	if err != nil || cfg.FullscreenScrollbar != "always" {
+		t.Fatalf("default scrollbar=%q err=%v", cfg.FullscreenScrollbar, err)
+	}
+	for _, mode := range []string{"auto", "always", "hidden"} {
+		cfg.FullscreenScrollbar = mode
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("mode %q rejected: %v", mode, err)
+		}
+	}
+	cfg.FullscreenScrollbar = "bogus"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("invalid fullscreen-scrollbar accepted")
+	}
+}
+
+func Test_ScrollLinesConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	cfg, err := Load("")
+	if err != nil || cfg.ScrollLines != 3 {
+		t.Fatalf("default scroll-lines=%d err=%v", cfg.ScrollLines, err)
+	}
+	for _, n := range []int{1, 2, 3} {
+		cfg.ScrollLines = n
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("scroll-lines %d rejected: %v", n, err)
+		}
+	}
+	for _, n := range []int{0, 4, -1} {
+		cfg.ScrollLines = n
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("scroll-lines %d accepted", n)
+		}
+	}
+}
+
+func Test_DoubleEscapeActionConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	cfg, err := Load("")
+	if err != nil || cfg.DoubleEscapeAction != "tree" {
+		t.Fatalf("default double-escape=%q err=%v", cfg.DoubleEscapeAction, err)
+	}
+	for _, action := range []string{"tree", "fork", "none"} {
+		cfg.DoubleEscapeAction = action
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("action %q rejected: %v", action, err)
+		}
+	}
+	cfg.DoubleEscapeAction = "bogus"
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("invalid double-escape-action accepted")
+	}
+}
+
+func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	userPath := filepath.Join(agent, "config.yaml")
+	user := Default()
+	user.Theme = "dark"
+	user.MaxTokens = 1000
+	user.PermissionMode = "full-access"
+	user.Redaction.Enabled = true
+	if err := Save(userPath, user, false); err != nil {
+		t.Fatalf("save user: %v", err)
+	}
+	projDir := filepath.Join(ws, ".we")
+	if err := os.MkdirAll(projDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	proj := "theme: gost\nmax-tokens: 2000\npermission-mode: ask\nredaction:\n  enabled: false\n"
+	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte(proj), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	models := "default-model: proj/m1\nproviders:\n  proj:\n    api: openai-completions\n    base-url: http://127.0.0.1:1\n    models:\n      m1: {}\n"
+	if err := os.WriteFile(filepath.Join(projDir, "models.yaml"), []byte(models), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// Untrusted: project files are ignored.
+	cfg, err := LoadWorkspace("", ws, false)
+	if err != nil {
+		t.Fatalf("untrusted load: %v", err)
+	}
+	if cfg.Theme != "dark" || cfg.MaxTokens != 1000 || cfg.PermissionMode != "full-access" || cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
+		t.Errorf("untrusted config = %+v", cfg)
+	}
+	// Trusted: non-security settings apply, permission mode narrows, redaction
+	// cannot be disabled by the project.
+	cfg, err = LoadWorkspace("", ws, true)
+	if err != nil {
+		t.Fatalf("trusted load: %v", err)
+	}
+	if cfg.Theme != "gost" || cfg.MaxTokens != 2000 || cfg.PermissionMode != "ask" || !cfg.Redaction.Enabled || cfg.DefaultModel != "proj/m1" {
+		t.Errorf("trusted config = %+v", cfg)
+	}
+	// Project cannot escalate a stricter user permission mode.
+	user.PermissionMode = "chat"
+	if err := Save(userPath, user, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte("permission-mode: full-access\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = LoadWorkspace("", ws, true)
+	if err != nil {
+		t.Fatalf("escalation load: %v", err)
+	}
+	if cfg.PermissionMode != "chat" {
+		t.Errorf("project escalated permission mode to %q", cfg.PermissionMode)
+	}
+	// Environment has priority over project settings.
+	t.Setenv("WE_THEME", "nord")
+	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte("theme: gost\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = LoadWorkspace("", ws, true)
+	if err != nil {
+		t.Fatalf("env load: %v", err)
+	}
+	if cfg.Theme != "nord" {
+		t.Errorf("env theme = %q, want nord", cfg.Theme)
+	}
+}

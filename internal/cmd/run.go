@@ -1,0 +1,548 @@
+// File: "run.go"
+
+package cmd
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"strings"
+	"syscall"
+
+	"github.com/azorg/we/internal/audit"
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/session"
+	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/version"
+)
+
+// runApp implements the one-shot prompt command (we run / we -p).
+type runApp struct{}
+
+// Name implements App.
+func (runApp) Name() string { return "run" }
+
+// Description implements App.
+func (runApp) Description() string { return "run one prompt (with tools) and print the assistant text" }
+
+// Run implements App.
+func (runApp) Run(ctx context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "run", args); handled {
+		return code
+	}
+	fs := flag.NewFlagSet("run", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var provider, model, baseURL, apiKey, mode, permission, systemPrompt, thinkingFlag string
+	var appendPrompts stringListFlag
+	var sessionDir, modelsPatterns, tuiMode string
+	var sessSel sessionSelection
+	var resFlags resourceFlags
+	var auto, fullAccess, yolo, noMCP, noContextFiles, previewRequest bool
+	var approveProject, noApproveProject bool
+	var toolkit, excludeTools stringListFlag
+	var noTools, noBuiltinTools bool
+	var maxTokens, maxSteps int
+	var listModels bool
+	fs.StringVar(&provider, "provider", "", "provider name (default: config or opencode-go)")
+	fs.StringVar(&model, "model", "", "model identifier (default: config or deepseek-v4.1-flash)")
+	fs.StringVar(&model, "m", "", "alias for --model")
+	fs.StringVar(&baseURL, "base-url", "", "provider API base URL override")
+	fs.StringVar(&apiKey, "api-key", "", "API key override (prefer OPENCODE_API_KEY)")
+	fs.StringVar(&mode, "mode", "text", "output mode: text, json (JSONL events), rpc (JSONL stdin/stdout)")
+	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
+	fs.StringVar(&thinkingFlag, "thinking", "", "thinking level: off, minimal, low, medium, high, xhigh, max")
+	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
+	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
+	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
+	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
+	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
+	sessSel.bind(fs)
+	resFlags.bind(fs)
+	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default ~/.we/sessions)")
+	fs.StringVar(&modelsPatterns, "models", "", "comma-separated model patterns for /model and Ctrl+P cycling")
+	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen or regular (validated for compatibility)")
+	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
+	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
+	fs.BoolVar(&noContextFiles, "nc", false, "alias for --no-context-files")
+	fs.BoolVar(&previewRequest, "preview-request", false, "print the masked provider request and exit without sending")
+	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
+	fs.Var(&toolkit, "tools", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
+	fs.Var(&excludeTools, "xt", "exclude tools by name/glob (repeatable/comma list)")
+	fs.Var(&excludeTools, "exclude-tools", "exclude tools by name/glob (repeatable/comma list)")
+	fs.BoolVar(&noTools, "nt", false, "disable all tools")
+	fs.BoolVar(&noTools, "no-tools", false, "disable all tools")
+	fs.BoolVar(&noBuiltinTools, "nbt", false, "disable built-in tools (MCP tools remain)")
+	fs.BoolVar(&noBuiltinTools, "no-builtin-tools", false, "disable built-in tools (MCP tools remain)")
+	fs.BoolVar(&listModels, "list-models", false, "list configured models matching optional search text and exit")
+	fs.BoolVar(&approveProject, "approve", false, "trust project resources for this run only (no trust store write)")
+	fs.BoolVar(&approveProject, "a", false, "alias for --approve")
+	fs.BoolVar(&noApproveProject, "no-approve", false, "do not trust project resources for this run only")
+	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
+	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
+	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
+	if err := fs.Parse(args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v (try --help)\n", err)
+		return 2
+	}
+	prompt := strings.Join(fs.Args(), " ")
+	if mode != "text" && mode != "json" && mode != "rpc" {
+		fmt.Fprintf(streams.Stderr, "we run: unsupported --mode %q (supported: text, json, rpc)\n", mode)
+		return 2
+	}
+	if approveProject && noApproveProject {
+		fmt.Fprintln(streams.Stderr, "we run: --approve and --no-approve cannot be combined")
+		return 2
+	}
+	if !sessSel.validate("we run", streams) {
+		return 2
+	}
+	if !resFlags.validate("we run", streams) {
+		return 2
+	}
+	resFlags.applyProcessFlags()
+	if tuiMode != "" && tuiMode != "fullscreen" && tuiMode != "regular" {
+		fmt.Fprintf(streams.Stderr, "we run: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
+		return 2
+	}
+	modelPatterns := config.ParseModelPatterns(modelsPatterns)
+	workDir, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: determine working directory: %v\n", err)
+		return 1
+	}
+	trustedProject, err := resolveProjectTrust(workDir, approveProject, noApproveProject)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
+	if listModels {
+		cfg, err := config.LoadWorkspace("", workDir, trustedProject)
+		if err != nil {
+			return printConfigError(streams, "we run --list-models", err)
+		}
+		entries := config.FilterModels(cfg.ListModels(), strings.Join(fs.Args(), " "))
+		entries = filterModelsByProvider(entries, provider)
+		entries = config.FilterModelsByPatterns(entries, modelPatterns)
+		printModelEntries(streams.Stdout, entries)
+		return 0
+	}
+	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
+		prompt = readPromptStdin(streams)
+	}
+	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
+		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
+		return 2
+	}
+	cfg, err := config.LoadWorkspace("", workDir, trustedProject)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 1
+	}
+	systemText, err := loadPromptFlag(systemPrompt)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: system-prompt: %v\n", err)
+		return 1
+	}
+	appendText, err := joinAppendPrompts(appendPrompts)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: append-system-prompt: %v\n", err)
+		return 1
+	}
+	ref, err := resolveRunRef(cfg, provider, model)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
+	resolved, err := cfg.Resolve(ref)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		if len(cfg.ListModels()) == 0 {
+			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we config wizard` or `we tui` to open the setup wizard")
+		}
+		return 2
+	}
+	if strings.TrimSpace(model) != "" || strings.TrimSpace(provider) != "" {
+		_ = config.RecordLastModel(config.DefaultDir(), resolved.Ref)
+	}
+	if baseURL != "" {
+		resolved.BaseURL = baseURL
+	}
+	thinking := resolved.Thinking
+	if thinkingFlag != "" {
+		norm := llm.NormalizeThinking(thinkingFlag)
+		if norm == "" {
+			fmt.Fprintf(streams.Stderr, "we run: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
+			return 2
+		}
+		thinking = norm
+	}
+	if permission == "" {
+		permission = cfg.PermissionMode
+	}
+	if maxTokens <= 0 {
+		maxTokens = cfg.MaxTokens
+		if resolved.MaxTokens > 0 {
+			maxTokens = resolved.MaxTokens
+		}
+	}
+	if maxSteps <= 0 {
+		maxSteps = cfg.MaxSteps
+	}
+	sessionDir = resolveSessionDir(sessionDir, cfg)
+	permMode := core.PermissionChat
+	switch core.PermissionMode(permission) {
+	case core.PermissionChat, core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
+		permMode = core.PermissionMode(permission)
+	default:
+		fmt.Fprintf(streams.Stderr, "we run: invalid --permission-mode %q (chat|ask|accept-edits|full-access)\n", permission)
+		return 2
+	}
+	if auto || fullAccess || yolo {
+		permMode = core.PermissionFullAccess
+	}
+	managed, ok := loadManagedPolicy(streams, "we run")
+	if !ok {
+		return 1
+	}
+	if managed != nil {
+		if capped := managed.CapMode(string(permMode)); capped != string(permMode) {
+			fmt.Fprintf(streams.Stderr, "we run: managed policy caps permission-mode to %s\n", capped)
+			permMode = core.PermissionMode(capped)
+		}
+	}
+	key := apiKey
+	if !previewRequest {
+		if key == "" {
+			resolvedKey, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+			if err != nil {
+				fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
+				return 1
+			}
+			key = resolvedKey
+		}
+		if key == "" && llm.APIRequiresKey(resolved.API) {
+			envHint := resolved.APIKeyEnv
+			if envHint == "" {
+				envHint = "the provider API key env"
+			}
+			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
+			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config wizard` (CLI), `we tui` (opens the setup wizard on dialogs), or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
+			return 2
+		}
+	}
+
+	var attachments []llm.ContentBlock
+	if mode != "rpc" {
+		expanded, att, err := expandAtInput(prompt, workDir)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+			return 1
+		}
+		prompt = expanded
+		attachments = att
+	}
+
+	store := session.NewFileStore(sessionDir)
+	var sess *session.Session
+	var history []llm.Message
+	if !sessSel.noSession {
+		sess, err = resolveSessionSelection(ctx, store, workDir, resolved.Ref, sessSel)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+			return 1
+		}
+		if sess == nil {
+			sess = &session.Session{Header: session.Header{Cwd: workDir, Model: resolved.Ref}}
+			if sessSel.sessionID != "" {
+				sess.Header.ID = sessSel.sessionID
+			} else if sessSel.session != "" && !strings.ContainsRune(sessSel.session, os.PathSeparator) {
+				sess.Header.ID = sessSel.session
+			}
+			if sess.Header.ID == "" {
+				sess.Header.ID = session.NewID()
+			}
+		}
+		if strings.TrimSpace(sessSel.name) != "" {
+			sess.Header.Name = strings.TrimSpace(sessSel.name)
+		}
+		history = sess.Messages
+	}
+
+	var redaction *redact.Engine
+	if cfg.Redaction.Enabled {
+		redaction = redact.New(redact.Options{
+			Enabled:   true,
+			Entities:  cfg.Redaction.Entities,
+			Allowlist: cfg.Redaction.Allowlist,
+			Tags:      cfg.Redaction.Tags,
+		})
+	} else {
+		redaction = redact.New(redact.Options{Enabled: false})
+	}
+	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: permissions: %v\n", err)
+		return 1
+	}
+	auditRec, auditErr := audit.Open("")
+	if auditErr != nil {
+		fmt.Fprintf(streams.Stderr, "we run: audit: %v\n", auditErr)
+	} else {
+		defer auditRec.Close()
+	}
+	if permMode == core.PermissionFullAccess {
+		fmt.Fprintln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
+	}
+	roles := loadAgentRolesWithTrust(workDir, trustedProject)
+	noContext := noContextFiles || !trustedProject
+	logger := newStderrLogger(cfg, streams.Stderr)
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext, trustedProject, logger, auditRec)
+	registry := tools.NewBuiltins()
+	mcpCleanup := func() {}
+	if !noMCP && !noTools {
+		var mcpWarnings []string
+		mcpCleanup, mcpWarnings, err = registerMCPToolsWithTrust(registry, workDir, trustedProject)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: mcp config: %v\n", err)
+			return 1
+		}
+		for _, w := range mcpWarnings {
+			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+		}
+	}
+	defer mcpCleanup()
+	extDispatch := func(context.Context, string, any) {}
+	if !noTools {
+		var extCleanup func()
+		var extWarnings []string
+		var extErr error
+		extCleanup, extWarnings, extDispatch, extErr = registerExtensionToolsWithEvents(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
+		if extErr != nil {
+			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", extErr)
+			return 1
+		}
+		defer extCleanup()
+		for _, w := range extWarnings {
+			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+		}
+	}
+	registry, err = filterToolRegistry(registry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
+	if noTools {
+		subagents = nil
+	}
+	printVerboseStartup(streams, "we run", resolved.Ref, workDir, len(registry.SortedNames()))
+	logger.Debug("run start", "model", resolved.Ref, "workdir", workDir, "mode", string(permMode), "tools", len(registry.SortedNames()), "offline", offlineMode())
+	if previewRequest {
+		req, err := core.PreviewRequest(core.Options{
+			WorkDir:            workDir,
+			Model:              resolved.Model,
+			MaxTokens:          maxTokens,
+			Mode:               permMode,
+			Registry:           registry,
+			History:            history,
+			Redaction:          redaction,
+			SystemPrompt:       systemText,
+			AppendSystemPrompt: appendText,
+			Subagents:          subagents,
+			NoContextFiles:     noContext,
+			Thinking:           thinking,
+			Attachments:        attachments,
+			ModelInput:         resolved.ModelConfig.Input,
+		}, prompt)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: preview: %v\n", err)
+			return 1
+		}
+		data, err := json.MarshalIndent(req, "", "  ")
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: preview: %v\n", err)
+			return 1
+		}
+		fmt.Fprintln(streams.Stdout, string(data))
+		return 0
+	}
+	client, err := llm.NewClient(llm.ProviderSpec{
+		API:     resolved.API,
+		BaseURL: resolved.BaseURL,
+		APIKey:  key,
+		Headers: resolved.Headers,
+		Timeout: llmTimeoutFromConfig(cfg),
+	}, resolved.Model)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
+	sigCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if mode == "rpc" {
+		var rpcHistory []llm.Message
+		if sess != nil {
+			rpcHistory = sess.Messages
+		}
+		rs := &rpcSession{
+			ctx: sigCtx, streams: streams, model: resolved.Model, modelRef: resolved.Ref,
+			workDir: workDir, maxTokens: maxTokens, maxSteps: maxSteps, mode: permMode,
+			client: client, registry: registry, permissions: permSvc,
+			redaction: redaction, subagents: subagents, sess: sess, store: store,
+			noSession: sessSel.noSession, noContext: noContext, systemPrompt: systemText,
+			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory, audit: auditRec,
+			toolLimits: toolLimitsFromConfig(cfg), maxSessionTokens: cfg.Limits.SessionMaxTokens,
+			maxSessionCost: cfg.Limits.SessionMaxCost, maxSessionDuration: sessionMaxDurationFromConfig(cfg), managed: managed, extDispatch: extDispatch, maxParallelSubagents: cfg.Limits.ParallelSubagents,
+		}
+		return rs.run()
+	}
+	jsonSessionID := ""
+	if sess != nil {
+		jsonSessionID = sess.Header.ID
+	}
+	var jsonOut *jsonEventWriter
+	onEvent := func(ev core.Event) {
+		dispatchCoreEvent(sigCtx, extDispatch, ev)
+		switch ev.Type {
+		case core.EventToolStart:
+			logger.Debug("tool start", "tool", ev.Tool)
+		case core.EventToolEnd:
+			logger.Debug("tool end", "tool", ev.Tool, "error", ev.IsError)
+		}
+		if jsonOut != nil {
+			jsonOut.event(ev)
+			return
+		}
+		if ev.Type == core.EventToolStart {
+			fmt.Fprintf(streams.Stderr, "[tool] %s\n", ev.Tool)
+		}
+	}
+	if mode == "json" {
+		jsonOut = newJSONEventWriter(streams.Stdout)
+		jsonOut.emit("header", map[string]any{
+			"version":   version.BuildInfo(),
+			"model":     resolved.Ref,
+			"cwd":       workDir,
+			"sessionId": jsonSessionID,
+		})
+		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
+	}
+	extDispatch(sigCtx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
+	res, err := core.Run(sigCtx, core.Options{
+		WorkDir:              workDir,
+		Model:                resolved.Model,
+		MaxTokens:            maxTokens,
+		MaxSteps:             maxSteps,
+		Mode:                 permMode,
+		Registry:             registry,
+		Client:               client,
+		History:              history,
+		Permissions:          permSvc,
+		Redaction:            redaction,
+		SystemPrompt:         systemText,
+		AppendSystemPrompt:   appendText,
+		Subagents:            subagents,
+		NoContextFiles:       noContext,
+		Pricing:              pricingFromModel(resolved.ModelConfig),
+		Thinking:             thinking,
+		OnEvent:              onEvent,
+		Attachments:          attachments,
+		ModelInput:           resolved.ModelConfig.Input,
+		Audit:                auditRec,
+		AuditActor:           "main",
+		SessionID:            jsonSessionID,
+		ManagedPolicy:        managed,
+		ToolLimits:           toolLimitsFromConfig(cfg),
+		SessionMaxTokens:     cfg.Limits.SessionMaxTokens,
+		SessionMaxCost:       cfg.Limits.SessionMaxCost,
+		SessionMaxDuration:   sessionMaxDurationFromConfig(cfg),
+		MaxParallelSubagents: cfg.Limits.ParallelSubagents,
+	}, prompt)
+	extDispatch(sigCtx, "agent_end", map[string]any{"model": resolved.Ref, "error": err != nil})
+	if err != nil {
+		logger.Debug("run error", "model", resolved.Ref)
+		if jsonOut != nil {
+			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error()})
+		}
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 1
+	}
+	logger.Debug("run finish", "model", resolved.Ref, "input_tokens", res.Usage.InputTokens, "output_tokens", res.Usage.OutputTokens, "duration_ms", res.Usage.DurationMs)
+	if !sessSel.noSession && sess != nil {
+		sess.Header.Cwd = workDir
+		sess.Header.Model = resolved.Ref
+		sess.Messages = res.Messages
+		if err := store.Save(ctx, sess); err != nil {
+			if jsonOut != nil {
+				jsonOut.emit("error", map[string]any{"source": "session", "message": err.Error()})
+			}
+			fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", err)
+			return 1
+		}
+	}
+	if jsonOut != nil {
+		jsonOut.emit("message", map[string]any{"role": "assistant", "text": res.Text})
+		jsonOut.emit("usage", usageJSON(res.Usage))
+		jsonOut.emit("done", map[string]any{"text": res.Text})
+		return 0
+	}
+	fmt.Fprintln(streams.Stdout, res.Text)
+	return 0
+}
+
+// resolveRunRef builds a provider/model[:thinking] reference from CLI flags
+// and configuration defaults.
+func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
+	provider = strings.TrimSpace(provider)
+	model = strings.TrimSpace(model)
+	defaultProvider := strings.TrimSpace(cfg.Provider)
+	if p, _, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil {
+		defaultProvider = p
+	}
+	if model != "" && strings.Contains(model, "/") {
+		return model, nil
+	}
+	if provider != "" && model != "" {
+		return provider + "/" + model, nil
+	}
+	if model != "" {
+		if defaultProvider == "" {
+			return "", errors.New("cannot determine provider for --model " + model)
+		}
+		return defaultProvider + "/" + model, nil
+	}
+	if provider != "" {
+		if p, m, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil && p == provider {
+			return p + "/" + m, nil
+		}
+		if strings.TrimSpace(cfg.Provider) == provider && strings.TrimSpace(cfg.Model) != "" {
+			return cfg.Provider + "/" + cfg.Model, nil
+		}
+		if p, ok := cfg.Providers[provider]; ok && len(p.Models) == 1 {
+			for id := range p.Models {
+				return provider + "/" + id, nil
+			}
+		}
+		return "", fmt.Errorf("provider %q selected without --model", provider)
+	}
+	if ref, err := cfg.DefaultModelRef(); err == nil {
+		return ref, nil
+	}
+	if strings.TrimSpace(cfg.DefaultModel) != "" {
+		return cfg.DefaultModel, nil
+	}
+	if cfg.Provider != "" && cfg.Model != "" {
+		return cfg.Provider + "/" + cfg.Model, nil
+	}
+	return "", errors.New("no model configured (set default-model or pass --model)")
+}
+
+// EOF: "run.go"

@@ -34,10 +34,11 @@ we <command> [options] [args...]
 |---|---|
 | Режим/вывод | `-p/--print`, `--mode text|json|rpc`, `--export <file> [out]` |
 | Модель | `--provider <name>`, `--model <pattern>`, `--models <patterns>`, `--thinking <level>`, `--api-key <key>`, `--list-models [search]` |
+| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `we permissions ...` |
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
-| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--help`, `-v/--version` |
+| Промпт/процесс | `--system-prompt <text|path>`, `--append-system-prompt <text|path>` (повторяемый), `--tui-mode fullscreen|regular`, `--preview-request`, `--verbose`, `-a/--approve`, `-na/--no-approve`, `--offline`, `-h/--h`, `-help/--help`, `-v/--version` |
 
 `--thinking`: `off|minimal|low|medium|high|xhigh|max` (клампится по
 способностям модели). `--models`: точные ID/`provider/model`, fuzzy/
@@ -52,7 +53,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | Команда | Подкоманды/назначение |
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
-| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `set/get`, мастер (`--wizard`) |
+| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `get <key>`, `set <key> <value>`, `unset <key>`, `theme list|set|show`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера/`/settings` (ADR-0008/D-27) |
+| `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode` (`--scope project|user|session`, `--project PATH`, `--json`); единый сервис с TUI `/permissions` (ADR-0009) |
 | `models` | список/поиск моделей (`--json`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
 | `auth` | `login`, `logout`, `check [--json]`, `status`, `print-api-key`, `print-bearer-token` |
@@ -66,10 +68,82 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | `help` | справка/`--help` |
 
 Коды возврата: `0` успех; `1` ошибка выполнения/проверки; `2` ошибка
-использования/аргументов (для `--help` — 0; для `--version` — 0).
+использования/аргументов (для `-h/--h`/`-help/--help`/`help` — 0; для
+`--version` — 0).
 В `--mode json/rpc` stdout — только JSONL (`SPEC-D` §7).
 
-### 2.4. Совместимость флагов/расширений
+### 2.4. Справка CLI (два режима)
+
+- **Короткая справка:** `we -h`, `we --h`, `we <команда> -h`,
+  `we <команда> --h` — список опций в стиле пакета `flag`: имя, тип,
+  значение по умолчанию и краткое описание; без разделов описания.
+  Код возврата 0.
+- **Полная справка:** `we -help`, `we --help`, `we help`,
+  `we <команда> -help`, `we <команда> --help`, `we help <команда>` —
+  полноценный текст на английском языке: назначение, описание команд,
+  переменные окружения, все флаги с типами/умолчаниями/описанием,
+  примеры использования. Для каждой подкоманды — своя полная справка.
+  Код возврата 0.
+- Длинные строки справки и вывода переносятся (word-wrap, терминал/80
+  колонок), не обрезаются (`REQ-CLI-006`).
+- Справка работает без конфигурации/сети/секретов; вывод — только
+  stdout; ошибки использования — stderr и код 2.
+- `man`-страницы `we(1)` и подкоманд поставляются на русском и
+  английском языках (`doc/man/we.1`, `doc/man/we.ru.1` или
+  эквивалентная схема RU/EN); исходники — артефакты релиза
+  (`REQ-DOC-001`, `REQ-CLI-005`).
+
+### 2.4a. Права, подтверждения и режимы (D-24/ADR-0009)
+
+- По умолчанию (zero-config) — `chat`: действия инструментов требуют
+  явного разрешения; в неинтерактивном режиме без approver'а — deny.
+- Подтверждение: `once` / `session` / `project` / `global` / `deny`;
+  для путевых read (`read/grep/find/ls`) и write/edit — также каталог и
+  подкаталоги (`dir/**`) с выбором read/write-capability и scope
+  O/S/P/G (once/session/project/global).
+- Управление правами (просмотр/выдача/отзыв/сброс/режим) — единое:
+  - CLI: `we permissions list|allow|deny|revoke|reset|mode`
+    (`--scope project|user|session`, `--project PATH`, `--json`);
+    `we permissions allow <tool> [resource]` и `revoke <id|tool resource>`
+    — симметричные операции одной схемы;
+  - TUI: `/permissions` (тот же сервис: список/добавить/удалить/сброс),
+    `/mode [chat|ask|accept-edits|full-access]`, `/full-access`.
+- Хранение: `~/.we/permissions.yaml` (JSON `permissions.json` — второй
+  вариант; 0600/0700, проекты по каноническому пути workspace;
+  `once`/`session` не persist); проектный `.we/permissions.yaml` (JSON
+  второй) только deny/ask; managed policy — высший приоритет.
+- Простой полный доступ: `--full-access`/`--yolo`/`--auto` (CLI) и
+  `/full-access` (TUI) — одношаговое предоставление любых полномочий без
+  ритуалов/правки конфигов; отзыв/сброс — теми же командами; факт
+  включения и предупреждение фиксируются в сессии/аудите.
+
+### 2.4c. Полное управление конфигурацией из CLI/TUI (D-27)
+
+- CLI: `we config get <key>`, `we config set <key> <value>`,
+  `we config unset <key>` (точечные ключи, списки/валидация/ошибки без
+  секретов), `we config theme list|show|set <name>`, а также все
+  существующие подкоманды провайдеров/моделей/мастера/`--genconf*`.
+- TUI: `/settings` — меню/экраны всех секций (провайдеры/модели, права,
+  redaction, тема/цвета, TUI, сессии, инструменты, расширения/лимиты) с
+  клавиатурной навигацией, выбором из списков, подсказками из go doc,
+  валидацией, сохранением/отменой и применением «на лету»; `/theme
+  [name]`, `/reload`.
+- Ручная правка файла равноправна: комментарии из go doc сохраняются;
+  `make confdocs-check` проверяет дрейф.
+- Тема: `theme` в конфиге/`--theme`/`we config theme`; встроенные темы и
+  пользовательские YAML-темы; Escape-цвета/атрибуты (SGR), fallback
+  256/16/без цвета (`NO_COLOR`, `TERM=dumb`).
+
+### 2.4b. Маскирование данных (D-25/ADR-0010)
+
+- Конфиг: `redaction.enabled` (default `true`), `redaction.entities`,
+  `redaction.allowlist`, `redaction.tags`.
+- CLI (по этапам): `we redaction status|preview|on|off` — статус,
+  маскированный предпросмотр без отправки, включение/отключение;
+  TUI: `/redaction`/`/preview-request`. Маскирование действует для всех
+  провайдеров/режимов, включая non-interactive/CI.
+
+### 2.5. Совместимость флагов/расширений
 
 Расширения могут регистрировать long-флаги через манифест/API
 (`flags`); неизвестные short-флаги — ошибка. `--` завершает разбор.
@@ -79,17 +153,34 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ## 3. TUI
 
-Полный нормативный паритет — `SPEC-T-tui-pi-parity.md`: экран/зоны,
-клавиши (`tui.*`, `app.*`), slash-команды, потоки (очередь, `@`,`!`,
-сессии/дерево, модели/thinking, настройки/доверие/MCP/расширения),
-визуальный язык и приёмка `AC-TUI-01`.
+Полный нормативный паритет — `SPEC-T-tui-pi-parity.md`: экран/зоны
+(документ+док, заголовок, транскрипт, редактор, pending-зона, футер),
+клавиши (`tui.*`, `app.*`), slash-команды, потоки (очереди
+steering/follow-up, `@`/`!`/`!!`, сессии/дерево, модели/thinking,
+настройки/доверие/MCP/расширения), визуальный язык, семантические
+токены тем, возможности терминала (дифф/синхросцена, bracketed paste,
+Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
+расширений и приёмка `AC-TUI-01/02/03`. Детализация — `REQ-TUI-001..022`,
+разбор принципов pi 1.10.0 — `doc/ai/research/0005.pi-tui-deep-analysis.md`.
 
 ## 4. Конфигурация и пути
 
-- Пути: `~/.we/` (config, auth, sessions, ext, history, cache/state),
-  `<project>/.we/` (config, ext, mcp), XDG-состояние/кэш при наличии.
-- Формат/поля/приоритет/миграции — `SPEC-B` §2; `REQ-CFG-001..005`.
-- Секреты: `~/.we/auth.json`/хранилище 0600 или env; в конфиге — только
+- Пути: `~/.we/` — config.yaml, models.yaml, auth.yaml, permissions.yaml,
+  mcp.yaml, trust.yaml, keybindings.yaml, extensions.yaml, themes/*.yaml,
+  sessions/ (сессии `<id>.jsonl`), ext/, keys/, trusted-keys/, skills/,
+  prompts/, agents/; `<project>/.we/` — config.yaml, models.yaml,
+  permissions.yaml, mcp.yaml, ext/, skills/, prompts/, а также `agents/`
+  (после trust); XDG-состояние/кэш при наличии.
+- Сессии по умолчанию — `~/.we/sessions/<id>.jsonl`; каталог
+  переопределяется `WE_SESSION_DIR`/`--session-dir`/`session-dir`
+  (`SPEC-B` §3).
+- Формат: все файлы конфигурации по умолчанию YAML; JSON — второй вариант
+  (`config.json`, `auth.json`, `permissions.json`, `mcp.json` и т.п.);
+  legacy `.json` читается, новые файлы создаются в YAML (`D-26`,
+  `REQ-CFG-008`).
+- Формат/поля/приоритет/миграции — `SPEC-B` §2; `REQ-CFG-001..008`.
+- Секреты: `~/.we/auth.yaml` (JSON `auth.json` — второй вариант)/хранилище
+  0600 или env; в конфиге — только
   ссылки/имена; вывод `auth print-*` — только по явному запросу.
 
 ## 5. API РАСШИРЕНИЙ (основной раздел)
@@ -131,7 +222,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ### 5.4. MCP
 
-Конфиг `mcp.json` (global/project): stdio (`command`,`args`,`env`,`cwd`)
+Конфиг `mcp.yaml` (JSON `mcp.json` — второй вариант; global/project):
+stdio (`command`,`args`,`env`,`cwd`)
 и HTTP/SSE (`url`,`headers`, OAuth); `exposure`:
 `direct|codemode|deferred`; инструменты `mcp__<server>__<tool>`;
 `tool_search` для deferred; команды `we mcp ...`; OAuth login/logout;
@@ -170,20 +262,31 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 `we ext pack <path>` — `.we-pack` + хэш/подпись + манифест;
 `we ext install <pack|dir> [--scope user|project]` — проверка прав,
 подтверждение, установка; `we ext list/enable/disable/uninstall`;
-`we ext export/import` — обмен.
+`disable/enable` хранят флаг по имени в `~/.we/extensions.yaml` (JSON
+второй, 0600, дефолт enabled); `uninstall <name> --yes` удаляет только
+каталог под `~/.we/ext` после проверки манифеста (symlink/чужое имя
+отклоняются); `we ext export/import` — обмен.
 
 ### 5.8. Пакет и обмен
 
-`.we-pack` (tar.gz/zip) с манифестом, файлами, `MANIFEST.sha256`,
-опциональной подписью; установка не исполняет код без подтверждения
-прав; `api_version` проверяется; секреты запрещены в пакете; каталог/
-индекс/репозиторий — `OPEN`/позже; экспорт = тот же формат.
+`.we-pack` (tar.gz/zip) с манифестом, файлами, `MANIFEST.sha256`
+(review-hash = SHA-256 от него), опциональной detached Ed25519-подписью
+`MANIFEST.sig` и доверенными ключами в `~/.we/trusted-keys/` (`D-48`);
+установка печатает review-hash/подпись/permissions, требует `--yes` без
+доверенного ключа и не исполняет код; `api_version` проверяется; секреты
+запрещены в пакете; каталог/индекс/репозиторий — локальный индекс в 0.0.1
+(`D-48`), хостинг позже; экспорт = тот же формат.
 
 ### 5.9. Контракты рантаймов
 
-- **Lua** (`gopher-lua`): скрипт получает `we` (capability API), JSON
-  мост (`json.encode/decode`), `log`, `ctx`; лимиты инструкций/памяти/
-  времени; ошибки — `pcall` → structured error; hot reload по `/reload`.
+- **Lua** (`gopher-lua`): скрипт получает `we` (`we.log`,
+  `we.permission(name)` по манифесту, `we.json`), глобальные `json.encode/
+  decode`, `log`/`print` (в буфер без stdout), `ctx`; окружение
+  deny-by-default: открыты только base/table/string/math/coroutine,
+  `os/io/package/dofile/loadfile/require` отсутствуют; таймаут вызова,
+  лимиты размера скрипта/результата/логов; `Register/Invoke/Event/
+  Shutdown/Reload`; ошибки Lua возвращаются структурированно; hot reload
+  по `/reload`.
 - **Go**: расширение — отдельный бинарь/модуль, запускаемый ядром как
   процесс; протокол JSON-RPC 2.0 поверх stdio: `initialize` (manifest/
   permissions), `register` (tools/commands/hooks), `invoke`, `event`,
@@ -205,14 +308,31 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 - Адаптеры MVP: OpenAI-совместимый (облако/локально: baseUrl, без
   токена/с apiKey, stream, tools, reasoning/thinking по capabilities),
   Anthropic (messages/tool use), при наличии — Google/другие (OPEN).
+  Первый провайдер 0.0.1 — `opencode-go` (Anthropic Messages-совместимый
+  endpoint `https://opencode.ai/inference/go/anthropic`, обязательный
+  `x-opencode-session`, ключ `OPENCODE_API_KEY`, модель по умолчанию
+  `deepseek-v4.1-flash`).
+- Thinking: суффикс `provider/model[:level]` или `--thinking`/`/thinking`
+  (`off|minimal|low|medium|high|xhigh|max`) маппится адаптерами:
+  Anthropic `thinking.budget_tokens` (1024..32768, кламп по max_tokens−1024),
+  OpenAI `reasoning_effort`, Google `thinkingConfig.thinkingBudget`, Ollama
+  `think`; `off` — поля не отправляются (`D-39`, `REQ-LLM-001`).
+- Стоимость/энергия модели (необязательно): `input-cost`, `output-cost`,
+  `cache-read-cost`, `cache-write-cost` (цена/1M токенов), `currency`,
+  `power-watts`, `energy-price-kwh`; учитываются в `usage`/футере
+  (`REQ-LLM-012`, `REQ-CFG-011`); при отсутствии тарифа поле `cost:` в футере не выводится, в JSON/RPC `cost_known=false`.
 - Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
   `we models [search]`/`--list-models`; `--provider` ограничивает поиск.
 - Аутентификация: env (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` и др.),
-  `~/.we/auth.*`/`we auth`, `--api-key` (не сохраняется); OAuth —
-  OpenCode/Anthropic и др. по мере (OPEN); секреты не в логах.
+  `~/.we/auth.*`/`we auth`, `--api-key` (не сохраняется); OAuth провайдеров LLM — после 0.0.1 (`D-51`), MCP OAuth — по `D-35` в 0.0.1; секреты не в логах.
 - Параметры: `baseUrl`, `headers`, `apiKey`/`secretRef`, `contextWindow`,
   `maxOutputTokens`, `thinking`/`reasoning`, `toolCall`, `images`,
   `stream`, `timeout/retries` (`SPEC-E/F`).
+- Изображения (`REQ-LLM-013`, `D-63`): `@image.png` в CLI/TUI
+  прикрепляет image content block (base64, MIME по расширению, ≤5 MiB);
+  Anthropic — `image.source` (`base64`), OpenAI — `image_url` с data URL,
+  Google — `inlineData`, Ollama — `images`; при `model.input` без
+  `image` вложение отклоняется понятной ошибкой.
 - Ошибки: классификация (auth/rate-limit/network/context/overload/
   invalid-request), retry/backoff по настройкам, сообщения без секретов.
 

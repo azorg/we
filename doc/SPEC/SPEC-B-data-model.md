@@ -18,6 +18,37 @@
 
 ## 2. Конфигурация (YAML по умолчанию, JSON поддерживается)
 
+2.0a. **Формат файлов конфигурации (`D-26`):** все конфигурационные и
+policy/credential-файлы `we` по умолчанию — **YAML**; JSON — второй
+вариант (явный `.json` путь/формат или существующий legacy-файл).
+- `~/.we/config.yaml` (JSON `config.json`) — настройки (тема, права,
+  redaction, лимиты, пути, UI/mouse); проект `.we/config.yaml` (JSON
+  `config.json`);
+- `~/.we/models.yaml` (JSON `models.json`) — провайдеры/модели
+  (`providers`, `default-model`, legacy `provider`/`model`/`base-url`),
+  проектный `.we/models.yaml` (JSON второй); при `Save`/`Migrate` эти
+  ключи удаляются из `config.yaml` и переносятся в `models.yaml`;
+  `we config show` показывает эффективную объединённую конфигурацию;
+- `~/.we/auth.yaml` (JSON `auth.json`; 0600) — ключи/токены провайдеров
+  и MCP OAuth;
+- `~/.we/permissions.yaml` + проектный `.we/permissions.yaml` (JSON
+  `permissions.json`; 0600);
+- MCP: `~/.we/mcp.yaml` + проектный `.we/mcp.yaml` (JSON `mcp.json`);
+- trust: `~/.we/trust.yaml` (JSON `trust.json`);
+- keybindings: `~/.we/keybindings.yaml` (JSON `keybindings.json`, в т.ч.
+  импорт pi-совместимого JSON);
+- extensions state: `~/.we/extensions.yaml` (JSON `extensions.json`;
+  enabled-флаги по имени);
+- темы: `~/.we/themes/*.yaml` (JSON `*.json` — второй вариант);
+- данные/каталоги состояния (не конфиги): `~/.we/sessions/`,
+  `~/.we/ext/<name>/`, `~/.we/keys/we-signing.key`, `~/.we/trusted-keys/`,
+  `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/`; проектные
+  `.we/ext/`, `.we/skills/`, `.we/prompts/`, `agents/` (после trust).
+Правило: новые файлы создаются в YAML; существующий YAML/JSON сохраняет
+свой формат при обновлении (JSON остаётся поддержанным вторым вариантом);
+legacy `.json` читается; писатель по умолчанию — YAML. Данные (сессии —
+JSONL) не являются конфигурацией.
+
 2.0. **Zero-config (D-18):** отсутствие конфиг-файлов — нормальное
 состояние: используются умолчания (+env/флаги). Создание файла — явная
 процедура через `we` (`--genconf[-yaml|-json][=FILE]`, `--mkconf`);
@@ -28,8 +59,9 @@ TUI-мастер — те же операции. Каталоги `~/.we`/`.we` 
 необходимости записи.
 
 
-Файлы: `~/.we/config.yaml` (или `.json`), `<project>/.we/config.yaml`,
-`~/.we/auth.*` (0600). Приоритет: flags > env (`WE_*`) > project > user >
+Файлы: `~/.we/config.yaml` (YAML по умолчанию; JSON `config.json` —
+второй вариант), `<project>/.we/config.yaml` (JSON вторым вариантом),
+`~/.we/auth.yaml` (JSON `auth.json`; 0600). Приоритет: flags > env (`WE_*`) > project > user >
 defaults. Неизвестные ключи — предупреждение (или ошибка в strict);
 некорректные значения — fail-closed.
 
@@ -38,17 +70,55 @@ defaults. Неизвестные ключи — предупреждение (и
   (паттерны/список), `thinkingBudgets`, `modelThinkingLevels`;
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
+- `mouse`: SGR mouse reporting (click/wheel) в raw TUI (по умолчанию
+  `true`, отключается в `/settings` или `we config set mouse false`);
+- `theme`: имя встроенной или пользовательской темы TUI (по умолчанию
+  `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
+  gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half/pi; пользовательские
+  темы — YAML `~/.we/themes/*.yaml`, JSON — второй вариант; необязательные
+  `rule`/`footer` SGR с фоном); смена темы
+  применяется «на лету»;
+- `redaction`: `enabled` (по умолчанию `true`), `entities`, `allowlist`,
+  `tags` — обратимое маскирование секретов/PII/абсолютных путей на границе
+  LLM (`REQ-SEC-044..047`, ADR-0010); сессии хранят маскированный текст;
+- `permission-mode`: `chat` (по умолчанию, zero-config), `ask`,
+  `accept-edits`, `full-access`; правила/гранты — `~/.we/permissions.yaml`
+  (JSON `permissions.json` — второй вариант; 0600/0700, ключ по
+  каноническому пути workspace; `once`/`session` не persist); проектный
+  `.we/permissions.yaml` (JSON второй; после trust) только deny/ask;
+  managed policy — высший приоритет (`REQ-SEC-003/043`);
 - `tools`: `defaultTools` (read/bash/edit/write/...), allow/deny;
 - `sessions`: dir, compaction (`enabled`, `reserveTokens`,
   `keepRecentTokens`), branch summary;
 - `ui`: `tuiMode` (fullscreen|regular), тема, язык (`ru|en|auto`),
-  quietStartup, showImages, scrollback/мышь/вставка;
-- `extensions`: источники/пакеты/каталоги, включение/отключение,
-  permissions по умолчанию;
+  quietStartup, showImages, scrollback/мышь/вставка; `scroll-lines` (1..3,
+  умолч. 3) — шаг плавной прокрутки колесом и `Ctrl+Up/Down`;
+- `extensions`: источники/пакеты/каталоги, включение/отключение
+  (`~/.we/extensions.yaml`, JSON второй, enabled по имени), permissions по
+  умолчанию;
 - `mcp`: серверы/транспорт/OAuth/exposure;
 - `retry`/`timeout`/`httpProxy`/`offline`/`telemetry` (телеметрия
   отсутствует/выключена всегда);
 - `paths`: sessionDir, extensionDir, agentDir.
+
+2.1. **Мульти-провайдеры и модели (ADR-0008/D-20).** Допускается
+произвольное число провайдеров/моделей (без жёсткого лимита; приёмка —
+≥4 типа API и ≥16 моделей). Пример полей:
+
+- `default-model`: `provider/model[:thinking] | last | default | auto` (`last` — последняя выбранная или модель по умолчанию, сохраняется в `last-model`; `default` — явная ссылка/встроенная модель по умолчанию; `auto` — первая доступная в детерминированном порядке; `REQ-CFG-012`);
+- `providers.<name>`: `api` (`anthropic-messages|openai-completions|
+  google-generative-ai|...`), `base-url`, `auth-ref`/`api-key-env`,
+  `headers`, `models` (карта/список: `id`, `name`, `context-window`,
+  `max-tokens`, `input/output/thinking/tools`, `compat`,
+  `input-cost`/`output-cost`/`cache-read-cost`/`cache-write-cost` (цена за
+  1M токенов), `currency` (USD по умолчанию), `power-watts`/
+  `energy-price-kwh` (кВт·ч для локальных моделей));
+- `models`/`modelThinkingLevels` — совместимые алиасы/настройки;
+- старые `provider`/`model`/`base-url` — совместимое сокращение (миграция
+  `we config migrate`); секреты — только auth-ref/env.
+- `we config provider add|edit|remove|list`, `we config model add|edit|
+  remove|list|default`, `we config wizard ...` и TUI-мастер меняют одну
+  схему эквивалентно (yconf, атомарно, комментарии сохраняются).
 
 `REQ-CFG-003` (yconf): сохранение комментариев/порядка/неизвестных ключей
 при миграции/перезаписи; атомарная запись; `--mkconf`/`--updateconf`
@@ -60,6 +130,12 @@ credential (без эха) → выбор/проверка модели → яз
 
 ## 3. Сессии и состояние
 
+- **Путь хранения сессий (явно):** по умолчанию каталог
+  `~/.we/sessions/`, файлы `<id>.jsonl` (один файл на сессию, 0600).
+  Каталог переопределяется `WE_SESSION_DIR`, флагом `--session-dir` или
+  ключом `session-dir` в `config.yaml` (приоритет: `--session-dir` >
+  `WE_SESSION_DIR` > `config.session-dir` > `~/.we/sessions/`); при
+  `--no-session` сессия эфемерна и файл не создаётся.
 - Формат хранения: JSONL-файлы (по умолчанию) с заголовком `version`,
   `id`, `cwd`, `created`, `model`, `entries[]`; типы записей:
   message, tool_call, tool_result, model_change, thinking_change, usage,

@@ -1,0 +1,93 @@
+// File: "redaction_test.go"
+
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/redact"
+)
+
+type captureClient struct {
+	reqs []llm.Request
+	// next builds responses based on captured request count.
+	next func(n int, req llm.Request) *llm.Response
+}
+
+func (c *captureClient) Messages(_ context.Context, req llm.Request) (*llm.Response, error) {
+	c.reqs = append(c.reqs, req)
+	return c.next(len(c.reqs), req), nil
+}
+
+func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("my email is alice@example.com\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	e := redact.NewDefault()
+	// Pre-mask an absolute path so the test can feed its placeholder as a tool
+	// argument, proving tool arguments are restored before execution.
+	absNote := filepath.Join(dir, "note.txt")
+	pathToken := e.Mask(absNote)
+	if !strings.HasPrefix(pathToken, "__WE_") {
+		t.Fatalf("path was not masked: %q", pathToken)
+	}
+	var capture captureClient
+	capture.next = func(n int, req llm.Request) *llm.Response {
+		if n == 1 {
+			return &llm.Response{Content: []llm.ContentBlock{{
+				Type: "tool_use", ID: "c1", Name: "read",
+				Input: json.RawMessage(`{"path":"` + pathToken + `"}`),
+			}}}
+		}
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "mail is alice@example.com"}}}
+	}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess,
+		Client: &capture, Redaction: e,
+	}, "please read note for alice@example.com at "+absNote)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(capture.reqs) != 2 {
+		t.Fatalf("requests = %d, want 2", len(capture.reqs))
+	}
+	// Outbound prompt contains no raw email/absolute path.
+	first := capture.reqs[0]
+	rawMsg, _ := json.Marshal(first.Messages)
+	if strings.Contains(string(rawMsg), "alice@example.com") || strings.Contains(string(rawMsg), absNote) {
+		t.Errorf("outbound first request leaked raw data: %s", rawMsg)
+	}
+	if strings.Contains(first.System, absNote) {
+		t.Errorf("outbound system prompt leaked absolute path")
+	}
+	// Second outbound request contains masked tool result, not raw email.
+	rawSecond, _ := json.Marshal(capture.reqs[1].Messages)
+	if strings.Contains(string(rawSecond), "alice@example.com") {
+		t.Errorf("outbound second request leaked tool result email: %s", rawSecond)
+	}
+	// Tool executed via decoded placeholder (otherwise read would fail and
+	// result would be an error).
+	msgs := capture.reqs[1].Messages
+	results := msgs[len(msgs)-1].Content.([]llm.ContentBlock)
+	if results[0].IsError {
+		t.Errorf("decoded tool call failed: %+v", results[0])
+	}
+	// Final user-facing text is decoded.
+	if !strings.Contains(res.Text, "alice@example.com") {
+		t.Errorf("final text was not unmasked: %q", res.Text)
+	}
+	// Stored history keeps masked content, not the raw email.
+	stored, _ := json.Marshal(res.Messages)
+	if strings.Contains(string(stored), "alice@example.com") {
+		t.Errorf("stored messages leaked raw email: %s", stored)
+	}
+}
+
+// EOF: "redaction_test.go"

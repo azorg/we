@@ -12,8 +12,11 @@
 1.1. Каждый `REQ`/`INV`/`AC` имеет уникальный ID; один ID — один
 проверяемый смысл.
 1.2. Каждый `MUST` имеет способ проверки (`PASS`/`GATE`/`STAND`/`PROC`)
-и запись в матрице `REQ → AC/тест → статус` (`doc/SPEC/TRACE.tsv` или
-`doc/ai/quality/EVIDENCE.tsv` после появления кода/тестов).
+и запись в матрице `REQ → AC/тест → статус`: источник —
+`doc/SPEC/TRACE-MAP.tsv`, производный артефакт — `doc/SPEC/TRACE.tsv`
+(генерируется `tools/spectrace`; `make trace`/`make trace-check` в `make check`).
+В `SPEC-I`/`doc/ai/quality/EVIDENCE.tsv` допускаются дополнительные
+артефакты прогонов.
 1.3. Тесты/артефакты ссылаются на ID (`spec:`/`AC-*`), а не наоборот
 через внешние документы; код продукта НЕ ссылается на `doc/ai`.
 1.4. Изменение требования — через SPEC/CR; IDEA остаётся информативной;
@@ -31,16 +34,18 @@
 | `REQ-PROC-010`, `REQ-QA-010` | ревью/артефакты/гейты | `doc/ai/qa`, `doc/ai/plans`, EVIDENCE |
 | `REQ-PROC-020`, `AC-PROC-020` | ревью/запись в `AGENT-LOG`/плане | отчёт/ссылка на ai-rnd |
 | `REQ-COMPAT-001`, `AC-COMPAT-001` | `make parity`, матрица SPEC-C §5 | отчёт паритета |
-| `REQ-CFG-001/002/003/005` | тесты config/yconf, `AC-CFG-01/02` | тесты/протокол мастера |
+| `REQ-TEST-001..010`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, tmux/PTY | `build/e2e/report.json`, `E2E-MATRIX.tsv`, `e2e-protocol.md` |
+| `REQ-CFG-001/002/003/005/006/007/008/009/010` | тесты config/yconf/auth/permissions YAML/JSON/меню/тем/confdocs, `AC-CFG-01/02/03/04/05` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
 | `REQ-LLM-001/010/011` | mock+smoke тесты провайдеров | протоколы |
-| `REQ-CLI-001..004` | тесты парсера/JSONL/RPC/подкоманд | `AC-CLI-*` |
-| `REQ-TUI-001..003`, `AC-TUI-01` | SPEC-T матрица, PTY, снимки | `doc/ai/qa`/снимки |
+| `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
+| `REQ-TUI-001..022`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI | `doc/ai/qa`/`TUI-CHECKS.tsv`/`tui-pi-parity.md`/`research/0005` |
+| `REQ-CFG-011`, `REQ-LLM-012` | тесты pricing/energy/usage/футер | `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*` |
 | `REQ-EXT-001/010/020/030`, `REQ-MCP-001`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01` | тесты/отчёт пилота |
-| `REQ-SEC-001/002/010`, `REQ-SEC-020..027` | негативные тесты/скан/ревью | отчёты |
+| `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..047` | негативные тесты guard/прав/песочницы/маскирования/скан/ревью | `AC-SEC-01/02/03`, отчёты |
 | `REQ-OBS-001` | тесты `--version`/doctor/лог | `AC-OBS-01` |
-| `REQ-AGENT-001` | mock-LLM сценарий/лимиты | протокол |
+| `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |
-| `REQ-DOC-001/005/010/020` | линк-чекер/ревью/пилот | отчёт |
+| `REQ-DOC-001/005/010/020/030` | линк-чекер/ревью/пилот/`FEATURES` fingerprint | отчёт, `AC-DOC-02` |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
 
@@ -53,5 +58,5 @@
 ## 4. Инструменты
 
 `make idea-check` (IDEA↔SPEC), `python3 ai-rnd/tools/plan_check.py`,
-`make check` (ссылки/версии), дальнейшее — `make trace-check`/матрица
-`TRACE.tsv` (заводится при появлении тестов).
+`make check` (ссылки/версии), `make trace`/`make trace-check` — покрытие
+`TRACE-MAP.tsv` и актуальность сгенерированного `TRACE.tsv`.

@@ -1,0 +1,79 @@
+package cliui // import "github.com/azorg/we/internal/cliui"
+
+Package cliui provides the shared terminal/line UI primitives used by the
+CLI and the TUI: terminal detection, raw mode, terminal size, timed input,
+resize notifications, line input (including interactive TAB completion, history
+and Ctrl+C cancellation), hidden secret input and history.
+
+The design adapts ideas from cnet/pkg/xterm (see SPEC-D REQ-TERM-001 and D-13)
+without importing cnet or any external terminal library; only the Go standard
+library is used so the static binary stays self-contained.
+
+VARIABLES
+
+var ErrInterrupted = errors.New("cliui: input interrupted")
+    ErrInterrupted is returned when line input is cancelled with Ctrl+C.
+
+
+FUNCTIONS
+
+func IsTerminal(f *os.File) bool
+    IsTerminal reports whether f is connected to a terminal.
+
+func MakeRaw(f *os.File) (func(), error)
+    MakeRaw switches f into raw mode and returns a restore function.
+
+func NotifyResize() (<-chan os.Signal, func())
+    NotifyResize delivers SIGWINCH notifications for terminal redraws.
+
+func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte, bool, error)
+    ReadByteTimeout waits up to timeout for one input byte; ok=false means
+    timeout.
+
+func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history *History, complete LineCompleter) (string, error)
+    ReadInteractiveLine reads one line using a raw terminal line editor
+    with cursor movement, history, TAB completion and Ctrl+C cancellation.
+    On non-terminal or unsupported input it falls back to ReadLine.
+
+func ReadLine(r *bufio.Reader, prompt string, out io.Writer) (string, error)
+    ReadLine prints prompt (when non-empty) to out and reads one line from r.
+    The trailing CR/LF is stripped. At EOF without data it returns io.EOF.
+
+func ReadSecret(f *os.File, out io.Writer, prompt string) (string, error)
+    ReadSecret reads a secret line from f without echoing it when f is a
+    terminal. On non-terminal input it falls back to reading f as a stream.
+
+func TermSize(f *os.File) (int, int)
+    TermSize returns terminal width/height with safe defaults.
+
+
+TYPES
+
+type History struct {
+	// Has unexported fields.
+}
+    History is a bounded line-input history with draft preservation.
+
+func NewHistory(limit int) *History
+    NewHistory returns a history bounded to limit entries (default 100).
+
+func (h *History) Add(line string)
+    Add appends line to the history, skipping empty/duplicate consecutive lines.
+
+func (h *History) Entries() []string
+    Entries returns a copy of stored history entries (oldest first).
+
+func (h *History) Next() (string, bool)
+    Next moves forward in history; past the newest entry it restores the draft.
+
+func (h *History) Prev(current string) (string, bool)
+    Prev moves to the previous history entry, preserving current as the draft
+    when starting navigation.
+
+func (h *History) Reset()
+    Reset leaves history browsing and clears the draft.
+
+type LineCompleter func(line string, cursor int) (string, int, bool)
+    LineCompleter completes the current input line at the rune cursor position.
+    It returns the updated line, cursor and whether a completion was applied.
+

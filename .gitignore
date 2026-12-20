@@ -37,3 +37,7 @@ agents/.watcher.lock
 .env
 .env.*
 !.env.example
+
+# Editor swap files
+*.swp
+*.swo

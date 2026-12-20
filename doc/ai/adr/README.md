@@ -23,6 +23,13 @@
 | ADR-0004 | `0004-cli-applets-xterm.md` | CLI-апплеты и xterm-слой | ПРИНЯТО | `D-13`, `D-14`, `D-17` |
 | ADR-0005 | `0005-llm-sessions-config.md` | провайдеры, сессии, конфиг | ПРИНЯТО | `D-03`, `D-12`, `D-17` |
 | ADR-0006 | `0006-tui-stack-pi-parity.md` | TUI-стек и паритет pi | ПРИНЯТО | `D-15`, `D-16`, `D-17` |
+| ADR-0007 | `0007-core-ui-separation.md` | ядро без UI; CLI/TUI, web, Fyne GUI | ПРИНЯТО | `D-17`, `D-19` |
+| ADR-0008 | `0008-multi-provider-models.md` | мульти-провайдеры/модели, разные API, субагенты | ПРИНЯТО | `D-20` |
+| ADR-0009 | `0009-permissions-and-approval.md` | права и подтверждения | ПРИНЯТО | `D-21` |
+| ADR-0010 | `0010-sensitive-data-masking.md` | обратимое маскирование на границе LLM | ПРИНЯТО | `D-25` |
+| ADR-0011 | `0011-multimodal-image-content-blocks.md` | image content blocks и вложения `@path` | ПРИНЯТО | `D-63` |
+| ADR-0012 | `0012-default-model-selectors.md` | селекторы `default-model` (`last`/`default`/`auto`) и `last-model` | ПРИНЯТО | `D-64` |
+| ADR-0013 | `0013-managed-policy.md` | managed policy и fail-closed hooks | ПРИНЯТО | `D-65` |
 
 ## Правила
 

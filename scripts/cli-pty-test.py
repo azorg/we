@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""PTY test for the shared CLI UI layer: hidden secret input for `we auth set`.
+
+Usage: scripts/cli-pty-test.py [--bin bin/we]
+Exit codes: 0 PASS/SKIP, 1 FAIL, 2 usage. Requires Linux + python3 pty.
+"""
+import argparse
+import os
+import pty
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def read_until(fd, needle, timeout=8.0):
+    buf = b""
+    end = time.time() + timeout
+    while time.time() < end:
+        r, _, _ = select.select([fd], [], [], 0.2)
+        if r:
+            try:
+                chunk = os.read(fd, 65536)
+            except OSError:
+                break
+            if not chunk:
+                break
+            buf += chunk
+            if needle.encode() in buf:
+                return buf.decode("utf-8", "replace")
+    return buf.decode("utf-8", "replace")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--bin", default="bin/we")
+    args = ap.parse_args()
+    if not os.path.exists(args.bin):
+        print(f"cli-pty-check: FAIL: binary not found: {args.bin}")
+        return 1
+    tmp = tempfile.mkdtemp(prefix="we-cli-pty-")
+    master, slave = pty.openpty()
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": os.path.join(tmp, "agent"), "TERM": "xterm-256color"})
+    secret = "pty-secret-value-123"
+    proc = None
+    try:
+        proc = subprocess.Popen(
+            [os.path.abspath(args.bin), "auth", "set", "--provider", "local"],
+            stdin=slave, stdout=slave, stderr=slave, env=env,
+            close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(slave)
+        out = read_until(master, "API key for local", 6)
+        if "API key for local" not in out:
+            print("cli-pty-check: FAIL: hidden secret prompt not shown")
+            print(out[-2000:])
+            return 1
+        os.write(master, (secret + "\n").encode())
+        out += read_until(master, "auth: saved credentials for local", 6)
+        if "auth: saved credentials for local" not in out:
+            print("cli-pty-check: FAIL: auth set did not save credentials")
+            print(out[-2000:])
+            return 1
+        if secret in out:
+            print("cli-pty-check: FAIL: secret was echoed to the terminal")
+            return 1
+        try:
+            rc = proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            print("cli-pty-check: FAIL: process did not exit")
+            return 1
+        if rc != 0:
+            print(f"cli-pty-check: FAIL: exit code {rc}")
+            return 1
+        res = subprocess.run(
+            [os.path.abspath(args.bin), "auth", "print-api-key", "--provider", "local"],
+            env=env, capture_output=True, text=True,
+        )
+        if res.returncode != 0 or res.stdout.strip() != secret:
+            print(f"cli-pty-check: FAIL: stored secret mismatch rc={res.returncode} out={res.stdout!r}")
+            return 1
+        if not line_mode_interactive_check(args.bin, tmp):
+            return 1
+        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel)")
+        return 0
+    finally:
+        try:
+            if proc is not None and proc.poll() is None:
+                proc.kill()
+        except Exception:
+            pass
+        try:
+            os.close(master)
+        except OSError:
+            pass
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def line_mode_interactive_check(bin_path, tmp):
+    """Verify interactive line-mode TAB completion, history and Ctrl+C cancel."""
+    agent = os.path.join(tmp, "line-agent")
+    os.makedirs(agent, exist_ok=True)
+    with open(os.path.join(agent, "models.yaml"), "w") as f:
+        f.write(
+            "default-model: local/m\n"
+            "providers:\n"
+            "  local:\n"
+            "    api: openai-completions\n"
+            "    base-url: http://127.0.0.1:1/v1\n"
+            "    models:\n"
+            "      m: {}\n"
+        )
+    m2, s2 = pty.openpty()
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    p2 = None
+    try:
+        # stdin is a PTY while stdout is a pipe, so `we tui` uses line mode
+        # with the interactive cliui line editor.
+        p2 = subprocess.Popen(
+            [os.path.abspath(bin_path), "tui", "--no-session", "--no-approve"],
+            stdin=s2, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
+            close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(s2)
+        s2 = -1
+        # Wait for line-mode prompt before sending keys so the child has
+        # already switched stdin to raw mode.
+        pre = b""
+        deadline = time.time() + 6
+        while time.time() < deadline and b"type /help" not in pre:
+            r, _, _ = select.select([p2.stdout], [], [], 0.2)
+            if r:
+                chunk = os.read(p2.stdout.fileno(), 4096)
+                if not chunk:
+                    break
+                pre += chunk
+        if b"type /help" not in pre:
+            print(f"cli-pty-check: FAIL: line-mode prompt not shown: {pre[-500:]!r}")
+            return False
+        # TAB completes /thi -> "/thinking ", Up recalls it, Ctrl+C cancels abc.
+        os.write(m2, b"/thi\t\r\x1b[A\rabc\x03/quit\r")
+        try:
+            rest, _ = p2.communicate(timeout=8)
+        except subprocess.TimeoutExpired:
+            p2.kill()
+            print("cli-pty-check: FAIL: interactive line mode did not exit (TAB/cancel/history)")
+            return False
+        text = (pre + rest).decode("utf-8", "replace")
+        if p2.returncode != 0:
+            print(f"cli-pty-check: FAIL: interactive line mode exit code {p2.returncode}: {text[-1000:]}")
+            return False
+        if text.count("thinking: off") < 2:
+            print(f"cli-pty-check: FAIL: TAB/history completion not executed twice: {text[-1500:]}")
+            return False
+        return True
+    finally:
+        try:
+            if p2 is not None and p2.poll() is None:
+                p2.kill()
+        except Exception:
+            pass
+        try:
+            os.close(m2)
+        except OSError:
+            pass
+        if s2 != -1:
+            try:
+                os.close(s2)
+            except OSError:
+                pass
+
+
+if __name__ == "__main__":
+    sys.exit(main())

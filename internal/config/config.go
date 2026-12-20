@@ -1,0 +1,811 @@
+// File: "config.go"
+
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"github.com/azorg/cterm/pkg/yconf"
+	"github.com/azorg/we/internal/llm"
+)
+
+// Config is the effective user configuration for we.
+type Config struct {
+	// Provider is the LLM provider identifier (legacy single-provider compatibility).
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+
+	// Model is the legacy single-model identifier (compatibility).
+	Model string `yaml:"model,omitempty" json:"model,omitempty"`
+
+	// BaseURL overrides the legacy provider API base URL when non-empty.
+	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
+	// DefaultModel selects the default model as provider/model[:thinking] or
+	// one of the special selectors last, default, auto.
+	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// LastModel records the last user-selected model reference for default-model: last.
+	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+
+	// Providers maps provider names to their API endpoints and models.
+	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
+
+	// Theme selects the TUI color scheme (built-in or user YAML theme).
+	Theme string `yaml:"theme" json:"theme"`
+
+	// TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI.
+	TuiMode string `yaml:"tui-mode" json:"tui-mode"`
+
+	// QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block.
+	QuietStartup string `yaml:"quiet-startup" json:"quiet-startup"`
+
+	// EnableSkillCommands registers SKILL.md resources as /skill:<name> TUI commands (default true).
+	EnableSkillCommands bool `yaml:"enable-skill-commands" json:"enable-skill-commands"`
+
+	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
+	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
+
+	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3).
+	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
+
+	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
+	DoubleEscapeAction string `yaml:"double-escape-action" json:"double-escape-action"`
+
+	// HideThinkingBlock hides streaming thinking blocks in the TUI (default false).
+	HideThinkingBlock bool `yaml:"hide-thinking-block" json:"hide-thinking-block"`
+
+	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
+	Mouse bool `yaml:"mouse" json:"mouse"`
+
+	// Redaction controls reversible masking of sensitive data at the LLM boundary.
+	Redaction RedactionConfig `yaml:"redaction" json:"redaction"`
+
+	// PermissionMode is chat (default), ask, accept-edits, or full-access.
+	PermissionMode string `yaml:"permission-mode" json:"permission-mode"`
+
+	// MaxTokens limits each model response.
+	MaxTokens int `yaml:"max-tokens" json:"max-tokens"`
+
+	// MaxSteps limits agent/tool iterations.
+	MaxSteps int `yaml:"max-steps" json:"max-steps"`
+
+	// SessionDir overrides the session storage directory when non-empty.
+	SessionDir string `yaml:"session-dir" json:"session-dir"`
+
+	// Compaction controls automatic/manual context compaction (SPEC-B §2).
+	Compaction CompactionConfig `yaml:"compaction" json:"compaction"`
+
+	// UI groups interface settings (language, etc.).
+	UI UIConfig `yaml:"ui" json:"ui"`
+
+	// Limits configures tool, provider, extension and session resource limits (SPEC-E/F).
+	Limits LimitsConfig `yaml:"limits" json:"limits"`
+
+	// DefaultProjectTrust controls untrusted project resources when no decision is stored: ask, trusted or denied (default ask).
+	DefaultProjectTrust string `yaml:"default-project-trust" json:"default-project-trust"`
+
+	// SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents).
+	SubagentMaxDepth int `yaml:"subagent-max-depth" json:"subagent-max-depth"`
+
+	// LogLevel is the logger level for CLI diagnostics.
+	LogLevel string `yaml:"log-level" json:"log-level"`
+
+	// StrictConfig treats unknown configuration keys as errors instead of warnings (WE_STRICT_CONFIG=true also enables it).
+	StrictConfig bool `yaml:"strict-config" json:"strict-config"`
+
+	// Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted).
+	Warnings []string `yaml:"-" json:"-"`
+}
+
+// UIConfig groups interface settings.
+type UIConfig struct {
+	// Lang selects the interface language: auto, ru or en (default en).
+	Lang string `yaml:"lang" json:"lang"`
+}
+
+// CompactionConfig controls context compaction thresholds.
+type CompactionConfig struct {
+	// Enabled enables automatic context compaction (default true).
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// ReserveTokens is the context window reserve kept for the response.
+	ReserveTokens int `yaml:"reserve-tokens" json:"reserve-tokens"`
+	// KeepRecentTokens is the approximate token budget of recent messages kept verbatim (0: default 6 messages).
+	KeepRecentTokens int `yaml:"keep-recent-tokens" json:"keep-recent-tokens"`
+	// BranchSummary includes a branch summary when forking a session.
+	BranchSummary bool `yaml:"branch-summary" json:"branch-summary"`
+}
+
+// LimitsConfig controls configurable resource limits for tools, providers,
+// extensions and sessions (0 for session caps means unlimited).
+type LimitsConfig struct {
+	// BashTimeoutMS is the default shell command timeout in milliseconds (default 30000).
+	BashTimeoutMS int `yaml:"bash-timeout-ms" json:"bash-timeout-ms"`
+	// BashMaxOutputBytes caps captured shell output in bytes (default 65536).
+	BashMaxOutputBytes int `yaml:"bash-max-output-bytes" json:"bash-max-output-bytes"`
+	// ReadMaxBytes caps bytes read by the read tool (default 262144).
+	ReadMaxBytes int `yaml:"read-max-bytes" json:"read-max-bytes"`
+	// SearchMaxLines caps grep matches (default 200).
+	SearchMaxLines int `yaml:"search-max-lines" json:"search-max-lines"`
+	// LLMTimeoutSeconds is the provider HTTP timeout in seconds (default 90).
+	LLMTimeoutSeconds int `yaml:"llm-timeout-seconds" json:"llm-timeout-seconds"`
+	// ExtensionTimeoutSeconds is the start/register/invoke timeout for extensions in seconds (default 5).
+	ExtensionTimeoutSeconds int `yaml:"extension-timeout-seconds" json:"extension-timeout-seconds"`
+	// SessionMaxTokens caps total provider tokens per run/session (0: unlimited).
+	SessionMaxTokens int `yaml:"session-max-tokens" json:"session-max-tokens"`
+	// SessionMaxCost caps provider/energy cost per run/session in the configured currency (0: unlimited).
+	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
+	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
+	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
+	// ParallelSubagents limits concurrent subagent tool calls (default 4).
+	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
+	// BashMemoryMB caps shell process virtual memory in MB (0: unlimited).
+	BashMemoryMB int `yaml:"bash-memory-mb" json:"bash-memory-mb"`
+	// BashProcessMax caps shell process count (0: unlimited).
+	BashProcessMax int `yaml:"bash-process-max" json:"bash-process-max"`
+	// BashFileSizeMB caps files written by shell commands in MB (0: unlimited).
+	BashFileSizeMB int `yaml:"bash-file-size-mb" json:"bash-file-size-mb"`
+}
+
+// RedactionConfig controls sensitive-data masking sent to LLM providers.
+type RedactionConfig struct {
+	// Enabled enables reversible masking of sensitive data (default: true).
+	Enabled bool `yaml:"enabled" json:"enabled"`
+	// Entities limits auto-detected entity types (empty: all defaults).
+	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
+	// Allowlist lists literal values that must never be masked.
+	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
+	// Tags maps literal values to custom entity tags.
+	Tags map[string]string `yaml:"tags,omitempty" json:"tags,omitempty"`
+}
+
+// Store is a file-backed configuration helper bound to an agent directory.
+type Store struct {
+	// Dir is the agent directory (default ~/.we).
+	Dir string
+}
+
+// NewStore returns a Store for dir (DefaultDir when empty).
+func NewStore(dir string) *Store {
+	if strings.TrimSpace(dir) == "" {
+		dir = DefaultDir()
+	}
+	return &Store{Dir: dir}
+}
+
+// Default returns zero-config defaults.
+func Default() Config {
+	return Config{
+		Provider:            llm.DefaultOpenCodeGoProvider,
+		Model:               llm.DefaultOpenCodeGoModel,
+		BaseURL:             llm.DefaultOpenCodeGoBaseURL,
+		DefaultModel:        llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel,
+		PermissionMode:      "chat",
+		Theme:               "dark",
+		TuiMode:             "fullscreen",
+		QuietStartup:        "false",
+		EnableSkillCommands: true,
+		FullscreenScrollbar: "always",
+		ScrollLines:         3,
+		DoubleEscapeAction:  "tree",
+		Mouse:               true,
+		Redaction:           RedactionConfig{Enabled: true},
+		Compaction:          CompactionConfig{Enabled: true, ReserveTokens: 16384},
+		UI:                  UIConfig{Lang: "en"},
+		DefaultProjectTrust: "ask",
+		Limits: LimitsConfig{
+			BashTimeoutMS:             30000,
+			BashMaxOutputBytes:        65536,
+			ReadMaxBytes:              262144,
+			SearchMaxLines:            200,
+			LLMTimeoutSeconds:         90,
+			ExtensionTimeoutSeconds:   5,
+			SessionMaxTokens:          0,
+			SessionMaxCost:            0,
+			SessionMaxDurationSeconds: 0,
+			ParallelSubagents:         4,
+		},
+		SubagentMaxDepth: 1,
+		MaxTokens:        2048,
+		MaxSteps:         20,
+		LogLevel:         "info",
+		StrictConfig:     false,
+	}
+}
+
+// DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
+func DefaultDir() string {
+	if dir := strings.TrimSpace(os.Getenv("WE_AGENT_DIR")); dir != "" {
+		return dir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil || home == "" {
+		return ".we"
+	}
+	return filepath.Join(home, ".we")
+}
+
+// Find returns the first existing config file in dir or "".
+func Find(dir string) string {
+	for _, name := range []string{"config.yaml", "config.yml", "config.json"} {
+		path := filepath.Join(dir, name)
+		if info, err := os.Stat(path); err == nil && !info.IsDir() {
+			return path
+		}
+	}
+	return ""
+}
+
+// DefaultPath returns the default config file path in dir.
+func DefaultPath(dir string) string {
+	if existing := Find(dir); existing != "" {
+		return existing
+	}
+	return filepath.Join(dir, "config.yaml")
+}
+
+// Load reads effective configuration: defaults + config file + env overrides.
+// A missing file is not an error (zero-config).
+func Load(path string) (Config, error) {
+	return loadScoped(path, "", false, true)
+}
+
+// LoadFile reads configuration without applying environment overrides.
+// It is used by the configuration service so env values are never persisted.
+func LoadFile(path string) (Config, error) {
+	return loadScoped(path, "", false, false)
+}
+
+// LoadWorkspace reads effective configuration for a workspace with the
+// precedence flags > env > project > user > defaults (D-34). Project overlay
+// files (.we/config.yaml and .we/models.yaml) are loaded only when trusted;
+// project security settings (permission-mode, redaction) can only narrow the
+// effective user settings.
+func LoadWorkspace(path, workspace string, trusted bool) (Config, error) {
+	return loadScoped(path, workspace, trusted, true)
+}
+
+func projectConfigFind(workspace string) string {
+	return Find(filepath.Join(strings.TrimSpace(workspace), ".we"))
+}
+
+func projectModelsFind(workspace string) string {
+	dir := filepath.Join(strings.TrimSpace(workspace), ".we")
+	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+		p := filepath.Join(dir, name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	return ""
+}
+
+func permissionStrictness(mode string) int {
+	switch strings.ToLower(strings.TrimSpace(mode)) {
+	case "full-access":
+		return 3
+	case "accept-edits":
+		return 2
+	case "ask":
+		return 1
+	default:
+		return 0 // chat is the strictest zero-config mode
+	}
+}
+
+func narrowerPermissionMode(current, project string) string {
+	if strings.TrimSpace(project) == "" {
+		return current
+	}
+	if permissionStrictness(project) <= permissionStrictness(current) {
+		return project
+	}
+	return current
+}
+
+func containsString(list []string, v string) bool {
+	for _, item := range list {
+		if item == v {
+			return true
+		}
+	}
+	return false
+}
+
+func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
+	out := project
+	out.Enabled = current.Enabled || project.Enabled
+	// Empty entities means all defaults (strongest). A project may only keep
+	// or widen the effective entity set, never narrow it.
+	if current.Entities == nil || len(current.Entities) == 0 {
+		if len(project.Entities) > 0 {
+			out.Entities = current.Entities
+		}
+	} else {
+		for _, ent := range current.Entities {
+			if !containsString(project.Entities, ent) {
+				out.Entities = current.Entities
+				break
+			}
+		}
+	}
+	// Adding allowlist entries weakens masking; only a subset of the current
+	// allowlist is allowed.
+	for _, item := range project.Allowlist {
+		if !containsString(current.Allowlist, item) {
+			out.Allowlist = current.Allowlist
+			break
+		}
+	}
+	if len(project.Tags) > 0 {
+		merged := map[string]string{}
+		for k, v := range current.Tags {
+			merged[k] = v
+		}
+		for k, v := range project.Tags {
+			merged[k] = v
+		}
+		out.Tags = merged
+	}
+	return out
+}
+
+func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
+	cfg := Default()
+	if path == "" {
+		path = Find(DefaultDir())
+	}
+	if path != "" {
+		if err := yconf.Read(&cfg, path); err != nil {
+			if !errors.Is(err, os.ErrNotExist) {
+				return cfg, fmt.Errorf("config: read %s: %w", path, err)
+			}
+		} else if err := checkUnknownKeys(&cfg, path, "config"); err != nil {
+			return cfg, err
+		}
+		if mp := ModelsPathFor(path); mp != "" {
+			if _, err := os.Stat(mp); err == nil {
+				var mf ModelsFile
+				if err := yconf.Read(&mf, mp); err != nil {
+					return cfg, fmt.Errorf("config: read models %s: %w", mp, err)
+				}
+				if err := checkUnknownKeys(&cfg, mp, "models"); err != nil {
+					return cfg, err
+				}
+				applyModelsFile(&cfg, mf)
+			}
+		}
+	} else {
+		// Zero-config may provide only models.yaml without config.yaml.
+		mp := ModelsPath(DefaultDir())
+		if _, err := os.Stat(mp); err == nil {
+			var mf ModelsFile
+			if err := yconf.Read(&mf, mp); err != nil {
+				return cfg, fmt.Errorf("config: read models %s: %w", mp, err)
+			}
+			if err := checkUnknownKeys(&cfg, mp, "models"); err != nil {
+				return cfg, err
+			}
+			applyModelsFile(&cfg, mf)
+		}
+	}
+	if trusted && strings.TrimSpace(workspace) != "" {
+		if projPath := projectConfigFind(workspace); projPath != "" {
+			proj := cfg
+			if err := yconf.Read(&proj, projPath); err != nil {
+				return cfg, fmt.Errorf("config: read project %s: %w", projPath, err)
+			}
+			if err := checkUnknownKeys(&proj, projPath, "config"); err != nil {
+				return cfg, err
+			}
+			proj.PermissionMode = narrowerPermissionMode(cfg.PermissionMode, proj.PermissionMode)
+			proj.Redaction = narrowerRedaction(cfg.Redaction, proj.Redaction)
+			cfg = proj
+		}
+		if projModels := projectModelsFind(workspace); projModels != "" {
+			var mf ModelsFile
+			if err := yconf.Read(&mf, projModels); err != nil {
+				return cfg, fmt.Errorf("config: read project models %s: %w", projModels, err)
+			}
+			if err := checkUnknownKeys(&cfg, projModels, "models"); err != nil {
+				return cfg, err
+			}
+			applyModelsFile(&cfg, mf)
+		}
+	}
+	if useEnv {
+		applyEnv(&cfg)
+	}
+	cfg.Normalize()
+	if err := cfg.Validate(); err != nil {
+		return cfg, err
+	}
+	return cfg, nil
+}
+
+// ModelsPath returns the models configuration file path in dir (YAML default,
+// JSON second/legacy).
+func ModelsPath(dir string) string {
+	if strings.TrimSpace(dir) == "" {
+		dir = DefaultDir()
+	}
+	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+		p := filepath.Join(dir, name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	return filepath.Join(dir, "models.yaml")
+}
+
+// ModelsPathFor returns the models file sibling to configPath.
+func ModelsPathFor(configPath string) string {
+	if strings.TrimSpace(configPath) == "" {
+		return ""
+	}
+	dir := filepath.Dir(configPath)
+	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+		p := filepath.Join(dir, name)
+		if info, err := os.Stat(p); err == nil && !info.IsDir() {
+			return p
+		}
+	}
+	if strings.HasSuffix(strings.ToLower(configPath), ".json") {
+		return filepath.Join(dir, "models.json")
+	}
+	return filepath.Join(dir, "models.yaml")
+}
+
+func applyModelsFile(cfg *Config, mf ModelsFile) {
+	if mf.Provider != "" {
+		cfg.Provider = mf.Provider
+	}
+	if mf.Model != "" {
+		cfg.Model = mf.Model
+	}
+	if mf.BaseURL != "" {
+		cfg.BaseURL = mf.BaseURL
+	}
+	if mf.DefaultModel != "" {
+		cfg.DefaultModel = mf.DefaultModel
+	}
+	if mf.LastModel != "" {
+		cfg.LastModel = mf.LastModel
+	}
+	if mf.Providers != nil {
+		cfg.Providers = mf.Providers
+	}
+}
+
+// LoadStore loads configuration for the store's directory.
+func (s *Store) Load(path string) (Config, error) {
+	if path == "" {
+		path = Find(s.Dir)
+	}
+	if path == "" {
+		cfg := Default()
+		applyEnv(&cfg)
+		cfg.Normalize()
+		return cfg, cfg.Validate()
+	}
+	return Load(path)
+}
+
+// Validate checks configuration values.
+func (c Config) Validate() error {
+	if err := c.validateModels(); err != nil {
+		return err
+	}
+	switch c.PermissionMode {
+	case "chat", "ask", "accept-edits", "full-access":
+	case "":
+		return errors.New("config: permission-mode is required")
+	default:
+		return fmt.Errorf("config: invalid permission-mode %q (chat|ask|accept-edits|full-access)", c.PermissionMode)
+	}
+	if c.MaxTokens <= 0 {
+		return fmt.Errorf("config: max-tokens must be positive, got %d", c.MaxTokens)
+	}
+	if c.MaxSteps <= 0 {
+		return fmt.Errorf("config: max-steps must be positive, got %d", c.MaxSteps)
+	}
+	if strings.TrimSpace(c.Theme) == "" {
+		return errors.New("config: theme is required")
+	}
+	switch strings.ToLower(strings.TrimSpace(c.TuiMode)) {
+	case "", "fullscreen", "regular":
+	default:
+		return fmt.Errorf("config: invalid tui-mode %q (fullscreen|regular)", c.TuiMode)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.QuietStartup)) {
+	case "", "false", "true", "header":
+	default:
+		return fmt.Errorf("config: invalid quiet-startup %q (false|true|header)", c.QuietStartup)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.FullscreenScrollbar)) {
+	case "", "auto", "always", "hidden":
+	default:
+		return fmt.Errorf("config: invalid fullscreen-scrollbar %q (auto|always|hidden)", c.FullscreenScrollbar)
+	}
+	if c.ScrollLines < 1 || c.ScrollLines > 3 {
+		return fmt.Errorf("config: invalid scroll-lines %d (want 1..3)", c.ScrollLines)
+	}
+	if c.Compaction.ReserveTokens < 0 || c.Compaction.KeepRecentTokens < 0 {
+		return fmt.Errorf("config: compaction reserve-tokens/keep-recent-tokens must be non-negative")
+	}
+	switch strings.ToLower(strings.TrimSpace(c.UI.Lang)) {
+	case "", "auto", "ru", "en":
+	default:
+		return fmt.Errorf("config: invalid ui.lang %q (auto|ru|en)", c.UI.Lang)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.DefaultProjectTrust)) {
+	case "", "ask", "trusted", "denied":
+	default:
+		return fmt.Errorf("config: invalid default-project-trust %q (ask|trusted|denied)", c.DefaultProjectTrust)
+	}
+	if c.SubagentMaxDepth < 1 {
+		return fmt.Errorf("config: subagent-max-depth must be >= 1, got %d", c.SubagentMaxDepth)
+	}
+	if c.Limits.BashTimeoutMS < 1 || c.Limits.BashMaxOutputBytes < 1 || c.Limits.ReadMaxBytes < 1 ||
+		c.Limits.SearchMaxLines < 1 || c.Limits.LLMTimeoutSeconds < 1 || c.Limits.ExtensionTimeoutSeconds < 1 ||
+		c.Limits.ParallelSubagents < 1 {
+		return fmt.Errorf("config: limits timeouts/byte/line limits must be positive")
+	}
+	if c.Limits.SessionMaxTokens < 0 || c.Limits.SessionMaxCost < 0 || c.Limits.SessionMaxDurationSeconds < 0 ||
+		c.Limits.BashMemoryMB < 0 || c.Limits.BashProcessMax < 0 || c.Limits.BashFileSizeMB < 0 {
+		return fmt.Errorf("config: limits session caps must be non-negative")
+	}
+	switch strings.ToLower(strings.TrimSpace(c.LogLevel)) {
+	case "", "debug", "info", "warn", "warning", "error":
+	default:
+		return fmt.Errorf("config: invalid log-level %q (debug|info|warn|error)", c.LogLevel)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.DoubleEscapeAction)) {
+	case "", "tree", "fork", "none":
+	default:
+		return fmt.Errorf("config: invalid double-escape-action %q (tree|fork|none)", c.DoubleEscapeAction)
+	}
+	for pname, p := range c.Providers {
+		for mname, m := range p.Models {
+			if m.InputCost < 0 || m.OutputCost < 0 || m.CacheReadCost < 0 || m.CacheWriteCost < 0 || m.PowerWatts < 0 || m.EnergyPriceKWh < 0 {
+				return fmt.Errorf("config: provider %s model %s: pricing/energy values must be non-negative", pname, mname)
+			}
+		}
+	}
+	return nil
+}
+
+// Docs returns English YAML key comments generated from Go doc comments.
+func Docs() yconf.DocComments {
+	return generatedDocs()
+}
+
+// Save writes cfg atomically: settings go to path (config.yaml|json), while
+// providers/models/default-model are stored in the sibling models.yaml|json.
+func Save(path string, cfg Config, noComments bool) error {
+	if err := cfg.Validate(); err != nil {
+		return err
+	}
+	if path == "" {
+		path = DefaultPath(DefaultDir())
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("config: mkdir: %w", err)
+	}
+	docs := Docs()
+	if noComments {
+		docs = yconf.NoComments()
+	}
+	modelsPath := ModelsPathFor(path)
+	mf := ModelsFile{
+		Provider:     cfg.Provider,
+		Model:        cfg.Model,
+		BaseURL:      cfg.BaseURL,
+		DefaultModel: cfg.DefaultModel,
+		LastModel:    cfg.LastModel,
+		Providers:    cfg.Providers,
+	}
+	if err := yconf.RewriteCommented(mf, modelsPath, false, docs); err != nil {
+		return fmt.Errorf("config: write models %s: %w", modelsPath, err)
+	}
+	if strings.TrimSpace(cfg.LastModel) == "" {
+		if err := removeKeyPaths(modelsPath, "last-model"); err != nil {
+			return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+		}
+	}
+	settings := cfg
+	settings.Provider = ""
+	settings.Model = ""
+	settings.BaseURL = ""
+	settings.DefaultModel = ""
+	settings.LastModel = ""
+	settings.Providers = nil
+	if err := yconf.RewriteCommented(settings, path, false, docs); err != nil {
+		return fmt.Errorf("config: write %s: %w", path, err)
+	}
+	if err := stripModelKeys(path); err != nil {
+		return fmt.Errorf("config: migrate %s: %w", path, err)
+	}
+	var clearPaths []string
+	if len(cfg.Redaction.Entities) == 0 {
+		clearPaths = append(clearPaths, "redaction.entities")
+	}
+	if len(cfg.Redaction.Allowlist) == 0 {
+		clearPaths = append(clearPaths, "redaction.allowlist")
+	}
+	if len(cfg.Redaction.Tags) == 0 {
+		clearPaths = append(clearPaths, "redaction.tags")
+	}
+	if len(clearPaths) > 0 {
+		if err := removeKeyPaths(path, clearPaths...); err != nil {
+			return fmt.Errorf("config: clean %s: %w", path, err)
+		}
+	}
+	return nil
+}
+
+// SaveStore saves cfg into the store directory.
+func (s *Store) Save(path string, noComments bool) error {
+	cfg, err := s.Load("")
+	if err != nil {
+		cfg = Default()
+	}
+	return Save(path, cfg, noComments)
+}
+
+// Migrate adds new keys to an existing config file while preserving values
+// and YAML comments; a missing file is created.
+func Migrate(path string, backup, noComments bool) error {
+	if path == "" {
+		path = DefaultPath(DefaultDir())
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("config: mkdir: %w", err)
+	}
+	docs := Docs()
+	if noComments {
+		docs = yconf.NoComments()
+	}
+	cfg, err := LoadFile(path)
+	if err != nil {
+		cfg = Default()
+	}
+	settings := cfg
+	settings.Provider = ""
+	settings.Model = ""
+	settings.BaseURL = ""
+	settings.DefaultModel = ""
+	settings.LastModel = ""
+	settings.Providers = nil
+	if err := yconf.MigrateCommented(settings, path, backup, docs); err != nil {
+		return fmt.Errorf("config: migrate %s: %w", path, err)
+	}
+	modelsPath := ModelsPathFor(path)
+	mf := ModelsFile{
+		Provider: cfg.Provider, Model: cfg.Model, BaseURL: cfg.BaseURL,
+		DefaultModel: cfg.DefaultModel, LastModel: cfg.LastModel, Providers: cfg.Providers,
+	}
+	if err := yconf.MigrateCommented(mf, modelsPath, backup, docs); err != nil {
+		return fmt.Errorf("config: migrate models %s: %w", modelsPath, err)
+	}
+	if err := stripModelKeys(path); err != nil {
+		return fmt.Errorf("config: migrate %s: %w", path, err)
+	}
+	return nil
+}
+
+// Reset removes config files from dir and returns removed paths.
+func Reset(dir string) ([]string, error) {
+	if strings.TrimSpace(dir) == "" {
+		dir = DefaultDir()
+	}
+	var removed []string
+	for _, name := range []string{"config.yaml", "config.yml", "config.json"} {
+		path := filepath.Join(dir, name)
+		if err := os.Remove(path); err == nil {
+			removed = append(removed, path)
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return removed, err
+		}
+	}
+	return removed, nil
+}
+
+// Render returns cfg as YAML (commented) or JSON bytes.
+func Render(cfg Config, format string, noComments bool) ([]byte, error) {
+	switch strings.ToLower(format) {
+	case "", "yaml", "yml":
+		docs := Docs()
+		if noComments {
+			docs = yconf.NoComments()
+		}
+		return yconf.MarshalYAMLCommented(cfg, docs)
+	case "json":
+		data, err := json.MarshalIndent(cfg, "", "  ")
+		if err != nil {
+			return nil, err
+		}
+		return append(data, '\n'), nil
+	default:
+		return nil, fmt.Errorf("config: unsupported format %q", format)
+	}
+}
+
+func applyEnv(cfg *Config) {
+	providerChanged := false
+	modelChanged := false
+	if v := strings.TrimSpace(os.Getenv("WE_PROVIDER")); v != "" {
+		cfg.Provider = v
+		providerChanged = true
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_MODEL")); v != "" {
+		cfg.Model = v
+		modelChanged = true
+	}
+	if providerChanged || modelChanged {
+		cfg.DefaultModel = cfg.Provider + "/" + cfg.Model
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_BASE_URL")); v != "" {
+		cfg.BaseURL = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_PERMISSION_MODE")); v != "" {
+		cfg.PermissionMode = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_MAX_TOKENS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.MaxTokens = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_MAX_STEPS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.MaxSteps = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_SESSION_DIR")); v != "" {
+		cfg.SessionDir = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_LOG_LEVEL")); v != "" {
+		cfg.LogLevel = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_THEME")); v != "" {
+		cfg.Theme = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_QUIET_STARTUP")); v != "" {
+		cfg.QuietStartup = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_SCROLL_LINES")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.ScrollLines = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_ENABLE_SKILL_COMMANDS")); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			cfg.EnableSkillCommands = b
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_COMPACTION_ENABLED")); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			cfg.Compaction.Enabled = b
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_COMPACTION_RESERVE_TOKENS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Compaction.ReserveTokens = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_COMPACTION_KEEP_RECENT_TOKENS")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Compaction.KeepRecentTokens = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_LANG")); v != "" {
+		cfg.UI.Lang = v
+	}
+}
+
+// EOF: "config.go"

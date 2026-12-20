@@ -1,15 +1,23 @@
 # We Extend (`we`)
 
-Лёгкий локальный ИИ-агент на Go, вдохновлённый pi: один статический
-бинарник, простая конфигурация YAML/JSON, привычные команды, расширения
-(prompt/MCP/skill, Go, Lua, Python), облачные и локальные LLM, CLI и TUI с
-паритетом, документация RU/EN.
+> **ПРОЕКТ ПОКА В РАЗРАБОТКЕ (WIP).** API, конфигурация, CLI/TUI и поведение
+> могут меняться без обратной совместимости; проект не является готовым
+> стабильным продуктом — используйте с осторожностью.
 
+Лёгкий локальный ИИ-агент на Go, вдохновлённый pi: один статический
+бинарник (`CGO_ENABLED=0`), конфигурация YAML по умолчанию (JSON — второй
+вариант), облачные и локальные LLM, инструменты с правами и защитными
+механизмами, маскирование чувствительных данных, CLI и TUI, расширения
+(prompt/MCP/skill, Go, Lua, Python — по этапам), документация RU/EN.
+
+- Возможности: [`FEATURES.md`](FEATURES.md) ([PDF](FEATURES.pdf))
 - Замысел: [`IDEA.md`](IDEA.md) ([PDF](IDEA.pdf))
-- Правила агента: [`AGENTS.md`](AGENTS.md)
-- Стандарт кода: [`CODING-STANDARD.md`](CODING-STANDARD.md)
-- Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md) (ядро — следующий шаг)
+- Спецификация: [`doc/SPEC/README.md`](doc/SPEC/README.md)
+- Руководство по эксплуатации: [`doc/manual/guide.ru.md`](doc/manual/guide.ru.md)
+- Man-страницы: [`doc/man/we.ru.1`](doc/man/we.ru.1), [`doc/man/we.1`](doc/man/we.1)
 - Состояние: [`doc/ai/STATE.md`](doc/ai/STATE.md)
+- Правила агента: [`AGENTS.md`](AGENTS.md)
+- Стандарт кода: [`doc/CODING-STANDARD.md`](doc/CODING-STANDARD.md)
 - English: [`README.en.md`](README.en.md)
 - Лицензия: [`LICENSE`](LICENSE) (MIT)
 
@@ -17,19 +25,77 @@
 мере работы возвращать обобщаемые уроки и улучшения в `ai-rnd`
 отдельными изменениями/отчётами.
 
-## Стадия
+## Ключевые слова для поиска
 
-Каркас и IDEA версии `0.0.1` (версия продукта `we` из `VERSION.txt`, не
-`ai-rnd`). Версия `0.0.1` остаётся до первой рабочей сборки, пригодной
-для эксплуатации; после этого разработка `we` ведётся самим `we`
-(self-hosting). Нормативная SPEC и Go-код — следующие шаги; до этого
-`make check` проверяет каркас, ссылки, версию и отпечаток IDEA.pdf.
+`we`, `We Extend`, `ИИ-агент`, `локальный ИИ-агент`, `AI agent`,
+`AI coding agent`, `LLM`, `LLM agent`, `Go`, `Golang`, `CLI`, `TUI`,
+`терминальный агент`, `static binary`, `zero-config`, `YAML`, `JSONL`,
+`OpenAI-compatible`, `Anthropic`, `Google Generative AI`, `Ollama`,
+`MCP`, `расширения`, `Lua`, `Python`, `prompt`, `skill`, `сессии`,
+`субагенты`, `permissions`, `redaction`, `маскирование данных`,
+`приватность`, `privacy`, `ai-rnd`.
 
-## Команды
+## Возможности (0.0.1, текущее состояние)
+
+- Провайдеры: Anthropic Messages (включая OpenCode Go), OpenAI-compatible
+  (облако/локально), Google Generative AI, Ollama; произвольное число
+  провайдеров/моделей в конфигурации (`providers`/`default-model`,
+  `provider/model[:thinking]`).
+- Безопасность: режим по умолчанию `chat` (ничего без явного разрешения),
+  подтверждения разово/сессия/проект/отказ, единый механизм
+  `we permissions`, защита workspace/secret/protected-путей, запрет
+  `su`/`sudo`/деструктивных/сетевых команд по умолчанию, санитизация env,
+  простой полный доступ `--full-access`/`--yolo`, отсутствие телеметрии.
+- Маскирование чувствительных данных (по умолчанию включено): секреты,
+  токены, пароли, email, URL, ФИО, СНИЛС, ИНН, username, абсолютные пути и
+  пользовательские теги — обратимо на границе LLM; `we redaction`.
+- Конфигурация: YAML по умолчанию (`~/.we/config.yaml`, `auth.yaml`,
+  `permissions.yaml`), JSON — второй вариант; `we config ...`,
+  `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`.
+- CLI/TUI: `we run`/`-p`, `we models`, `we permissions`, `we redaction`,
+  `we auth`, `we tui`; справка `-h`/`--h` и `-help`/`--help`/`help`;
+  man RU/EN.
+- Сессии: JSONL (`--session`, `-c/--continue`, `--no-session`).
+
+## Что нужно для сборки и проверок
+
+- **Go 1.27+** — сборка и тесты (`CGO_ENABLED=0`, статический бинарник);
+- **make** — цели `make build/check/test/docs`;
+- **git** — версия/хеш сборки, хуки, проверки;
+- **bash** — скрипты проверок/хуков;
+- **python3** — вспомогательные проверки и генерация документов;
+- опционально: `pandoc`/`libreoffice`/`weasyprint` — релизные PDF/ODT;
+  `bwrap` (bubblewrap) — ОС-песочница shell-команд в Linux;
+  `tmux` — автоматизированные TUI-проверки/сравнение с pi (`make tui-tmux-check`, без tmux — SKIP);
+  `wine` — дымовые тесты Windows-сборки только отдельной целью `make wine-smoke` (по умолчанию не запускаются);
+  `golangci-lint` — линтер (в CI обязателен).
+- Windows: кросс-сборка (`make build-windows`), дым `make wine-smoke` при
+  наличии wine; macOS — только в планах, не цель.
+
+## Установка и быстрый старт
+
+Установка — копирование статического бинарника `bin/we` в каталог из
+`PATH` (zero-config). Пример:
+
+```bash
+make build
+cp bin/we ~/.local/bin/we
+we --help
+we config wizard --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we run "объясни структуру проекта"
+we tui
+```
+
+Ключи провайдеров хранятся в `~/.we/auth.yaml` (0600) или переменных
+окружения; в конфиг не пишутся.
+
+## Разработка
 
 ```bash
 make brief       # сводка состояния
-make check       # проверки каркаса (L0/L1)
+make check       # L0/L1 проверки (скрипты/каркас/man/go/idea-check)
+make build       # bin/we (CGO_ENABLED=0)
+make test        # go test ./...
+make docs        # релизные TXT/ODT/PDF + man RU/EN
 make idea-pdf    # IDEA.md -> IDEA.pdf
-make hooks       # git-хуки формата коммита
 ```

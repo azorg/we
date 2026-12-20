@@ -9,17 +9,21 @@ MODULE       := github.com/azorg/we
 VERSION      := $(shell cat VERSION.txt 2>/dev/null | tr -d '[:space:]')
 GIT_HASH     := $(shell git rev-parse --short=7 HEAD 2>/dev/null)
 VERSION_STR  := $(VERSION)$(if $(GIT_HASH),+$(GIT_HASH))
+BUILD_TIME   ?= $(shell date -u '+%Y-%m-%dT%H:%M:%SZ')
 AI_RND       ?= ../ai-rnd
+READMES      ?= $(AI_RND)/tools/readme-txt.sh
 GO           ?= go
 PY           ?= python3
 GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './dist/*' 2>/dev/null)
 
 export LC_ALL = C
-.DEFAULT_GOAL := help
+.DEFAULT_GOAL := build
 
-.PHONY: help brief check scripts-check scaffold-check go-check fmt-check fmt \
-        simplify vet lint test test-race build clean idea-pdf idea-check \
-        docs hooks check-external code-docrefs readme readme-check
+.PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
+        simplify vet lint test test-race build build-windows windows-check wine-smoke \
+        clean idea-pdf idea-check features-pdf \
+        docs hooks check-external code-docrefs readme readme-check \
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -28,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check go-check idea-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check parity debt-check trace-check arch-check code-docrefs sast-gate go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -37,6 +41,29 @@ scripts-check: ## bash syntax check for scripts
 
 scaffold-check: ## scaffold, links, IDEA.pdf fingerprint, version match
 	@bash scripts/check-scaffold.sh
+
+man-check: ## man pages RU+EN presence and structure check
+	@bash scripts/check-man.sh .
+
+confdocs: ## regenerate YAML comments from Go doc comments
+	@$(GO) run ./tools/confdocs -out internal/config/docs_gen.go
+
+confdocs-check: ## verify YAML comment docs match Go doc comments
+	@$(GO) run ./tools/confdocs -check -out internal/config/docs_gen.go
+
+parity: ## parity matrix gate (AC-COMPAT-001: classified rows, no open items)
+	@bash scripts/parity-check.sh --root .
+
+commands-check: ## TUI command registry vs SPEC-V/manual/man/help golden
+	@bash scripts/commands-check.sh .
+
+docs-i18n-check: ## RU/EN docs pairs, structure, fences/tables/keys/links
+	@bash scripts/check-docs-i18n.sh --root .
+
+debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd tool)
+	@if [ -f "$(AI_RND)/tools/debt_check.py" ]; then \
+		$(PY) "$(AI_RND)/tools/debt_check.py" --check --root .; \
+	else echo "debt-check: SKIP (ai-rnd debt_check.py not found)"; fi
 
 go-check: ## Go checks (activate when .go files appear)
 	@if [ -n "$(GO_FILES)" ]; then \
@@ -69,15 +96,57 @@ test: ## unit tests + external modules registry check
 test-race: ## tests with the race detector
 	@$(GO) test -race -count=1 ./...
 
+windows-check: build-windows wine-smoke ## Windows cross-build + Wine smoke (SKIP without wine)
+	@echo "windows-check: done"
+
+build-linux-arm64: ## cross-build bin/we-linux-arm64 (Linux arm64, CGO_ENABLED=0)
+	@mkdir -p bin
+	@CGO_ENABLED=0 GOOS=linux GOARCH=arm64 $(GO) build -trimpath \
+		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
+		-o bin/$(PROJECT)-linux-arm64 ./cmd/$(PROJECT)
+	@ls -lh bin/$(PROJECT)-linux-arm64 | awk '{print ">>> bin/$(PROJECT)-linux-arm64:", $$5}'
+
+build-windows: ## cross-build bin/we.exe (Windows amd64, CGO_ENABLED=0)
+	@mkdir -p bin
+	@CGO_ENABLED=0 GOOS=windows GOARCH=amd64 $(GO) build -trimpath \
+		-ldflags "-s -w -X $(MODULE)/version.Version=$(VERSION) -X $(MODULE)/version.GitHash=$(GIT_HASH) -X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
+		-o bin/$(PROJECT).exe ./cmd/$(PROJECT)
+	@ls -lh bin/$(PROJECT).exe | awk '{print ">>> bin/$(PROJECT).exe:", $$5}'
+
+wine-smoke: ## run Windows CLI smoke under Wine (optional special target; SKIP when wine is absent)
+	@bash scripts/wine-smoke.sh .
+	@WE_WINE_SMOKE=1 $(GO) test ./cmd/we -run TestWindowsWineSmoke -count=1
+
+tui-pty-check: build ## TUI PTY smoke test (start/help/hotkeys/model/redaction/resize/quit)
+	@$(PY) scripts/tui-pty-test.py --bin bin/$(PROJECT)
+
+cli-pty-check: build ## CLI PTY test (hidden secret prompt, no echo, saved credential)
+	@$(PY) scripts/cli-pty-test.py --bin bin/$(PROJECT)
+
+tui-tmux-check: build ## TUI tmux checks (80x24 layout/wrap/cursor/autocomplete/scrollbar/pi parity)
+	@$(PY) scripts/tui-tmux-test.py --bin bin/$(PROJECT) --out build/tui-tmux
+
+ext-pilot-check: build ## Extension authoring pilot (12 tasks, RU/EN, all runtimes)
+	@WE_BIN=bin/$(PROJECT) bash scripts/ext-pilot.sh
+
+e2e-matrix-check: build ## E2E matrix against real binary (mock providers/MCP/TUI)
+	@WE_E2E_BIN=$(CURDIR)/bin/$(PROJECT) WE_E2E_OUT=$(CURDIR)/build/e2e $(GO) test ./e2e -count=1
+
 build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 	@mkdir -p bin
 	@CGO_ENABLED=0 $(GO) build -trimpath \
-		-ldflags "-s -w -X main.version=$(VERSION_STR)" \
+		-ldflags "-s -w \
+		-X $(MODULE)/version.Version=$(VERSION) \
+		-X $(MODULE)/version.GitHash=$(GIT_HASH) \
+		-X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
 		-o bin/$(PROJECT) ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT) | awk '{print ">>> bin/$(PROJECT):", $$5}'
 
 idea-pdf: ## generate IDEA.pdf from IDEA.md (version from VERSION.txt, SHA-256 stamp)
 	@$(PY) tools/build_idea_pdf.py --profile idea
+
+features-pdf: ## generate FEATURES.pdf from FEATURES.md (SHA-256 stamp)
+	@$(PY) tools/build_idea_pdf.py --profile features
 
 idea-check: ## check IDEA↔SPEC consistency (after doc/SPEC/SPEC.md exists)
 	@if [ -f doc/SPEC/SPEC.md ]; then \
@@ -92,18 +161,41 @@ check-external: ## check external modules registry pkg/EXTERNAL.md
 code-docrefs: ## check that product code has no doc/ai references
 	@bash scripts/code-docrefs.sh
 
-readme: ## generate package READMEs from go doc (after packages appear)
+arch-check: ## architecture boundary gate (doc/ai/quality/ARCH-RULES.tsv)
+	@bash scripts/arch-check.sh
+
+sast-gate: ## secret scan and SAST baseline gate
+	@bash scripts/sast-gate.sh
+
+itest: ## integration suite runner (SKIP when no tests/itest/<suite>.sh)
+	@bash scripts/itest.sh
+
+trace: ## regenerate doc/SPEC/TRACE.tsv from TRACE-MAP.tsv and SPEC IDs
+	@$(GO) run ./tools/spectrace -root . -write
+
+trace-check: ## verify TRACE-MAP coverage and generated TRACE.tsv
+	@$(GO) run ./tools/spectrace -root . -check
+
+readme: ## generate package READMEs (README.md + README.txt) from go doc
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
 		"$(AI_RND)/bin/godocmd" -all -outdir . -links relative; \
 	else echo "readme: SKIP (no $(AI_RND)/bin/godocmd)"; fi
+	@if [ -f "$(READMES)" ]; then bash "$(READMES)" .; \
+	else echo "readme: SKIP (no $(READMES))"; fi
 
-readme-check: ## package README gate
+readme-check: ## package README gate (README.md + README.txt)
 	@if [ -x "$(AI_RND)/bin/godocmd" ]; then \
 		"$(AI_RND)/bin/godocmd" -all -outdir . -links relative -check; \
 	else echo "readme-check: SKIP (no $(AI_RND)/bin/godocmd)"; fi
+	@if [ -f "$(READMES)" ]; then bash "$(READMES)" --check .; \
+	else echo "readme-check: SKIP (no $(READMES))"; fi
 
-docs: ## release documents (TXT/ODT/PDF) — after filling doc/release
+docs: ## release documents (TXT/ODT/PDF) and man pages RU/EN
 	@bash scripts/build-docs.sh
+	@if [ -d doc/man ] && [ -d dist/docs/$(VERSION) ]; then \
+		mkdir -p dist/docs/$(VERSION)/man && cp doc/man/*.1 dist/docs/$(VERSION)/man/; \
+		echo "man pages copied: dist/docs/$(VERSION)/man"; \
+	fi
 
 hooks: ## install git hooks (.githooks)
 	@bash scripts/install-hooks.sh

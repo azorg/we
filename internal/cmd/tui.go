@@ -1,0 +1,467 @@
+// File: "tui.go"
+
+package cmd
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+
+	"github.com/azorg/we/internal/audit"
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/session"
+	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/internal/tui"
+)
+
+// tuiApp implements the `we tui` (and no-args on a TTY) interactive UI.
+type tuiApp struct{}
+
+// Name implements App.
+func (tuiApp) Name() string { return "tui" }
+
+// Description implements App.
+func (tuiApp) Description() string { return "start the interactive terminal UI" }
+
+// Run implements App.
+func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
+	if handled, code := handleHierHelp(streams, "tui", args); handled {
+		return code
+	}
+	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var modelRef, permission, sessionDir, systemPrompt, tuiMode, thinkingFlag, modelsPatterns string
+	var appendPrompts stringListFlag
+	var sessSel sessionSelection
+	var resFlags resourceFlags
+	var noMCP, noContextFiles, noTools, noBuiltinTools bool
+	var approveProject, noApproveProject, fullAccess, yolo, auto bool
+	var toolkit, excludeTools stringListFlag
+	fs.StringVar(&modelRef, "model", "", "model reference provider/model[:thinking]")
+	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask, accept-edits, full-access")
+	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this TUI run (same as --permission-mode full-access)")
+	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
+	fs.BoolVar(&auto, "auto", false, "alias for --full-access")
+	fs.StringVar(&tuiMode, "tui-mode", "", "TUI mode: fullscreen (default) or regular (native scrollback)")
+	fs.StringVar(&thinkingFlag, "thinking", "", "initial thinking level: off, minimal, low, medium, high, xhigh, max")
+	fs.StringVar(&modelsPatterns, "models", "", "comma-separated model patterns for /model and Ctrl+P cycling")
+	fs.BoolVar(&noMCP, "no-mcp", false, "do not start configured MCP servers")
+	fs.BoolVar(&noContextFiles, "no-context-files", false, "do not load AGENTS.md/CLAUDE.md context files")
+	fs.BoolVar(&noContextFiles, "nc", false, "alias for --no-context-files")
+	fs.StringVar(&systemPrompt, "system-prompt", "", "system prompt text or file path (overrides default)")
+	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
+	fs.StringVar(&sessionDir, "session-dir", "", "session storage directory (default: config session-dir or ~/.we/sessions)")
+	sessSel.bind(fs)
+	resFlags.bind(fs)
+	fs.Var(&toolkit, "t", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
+	fs.Var(&toolkit, "tools", "tool allowlist or +name/-name adjustments (repeatable/comma list)")
+	fs.Var(&excludeTools, "xt", "exclude tools by name/glob (repeatable/comma list)")
+	fs.Var(&excludeTools, "exclude-tools", "exclude tools by name/glob (repeatable/comma list)")
+	fs.BoolVar(&noTools, "nt", false, "disable all tools")
+	fs.BoolVar(&noTools, "no-tools", false, "disable all tools")
+	fs.BoolVar(&noBuiltinTools, "nbt", false, "disable built-in tools (MCP tools remain)")
+	fs.BoolVar(&noBuiltinTools, "no-builtin-tools", false, "disable built-in tools (MCP tools remain)")
+	fs.BoolVar(&approveProject, "approve", false, "trust project resources for this TUI run only (no trust store write)")
+	fs.BoolVar(&approveProject, "a", false, "alias for --approve")
+	fs.BoolVar(&noApproveProject, "no-approve", false, "do not trust project resources for this TUI run only")
+	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	if approveProject && noApproveProject {
+		fmt.Fprintln(streams.Stderr, "we tui: --approve and --no-approve cannot be combined")
+		return 2
+	}
+	if !sessSel.validate("we tui", streams) {
+		return 2
+	}
+	if !resFlags.validate("we tui", streams) {
+		return 2
+	}
+	resFlags.applyProcessFlags()
+	modelPatterns := config.ParseModelPatterns(modelsPatterns)
+	workDir, err := os.Getwd()
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: determine working directory: %v\n", err)
+		return 1
+	}
+	trustedProject, err := resolveProjectTrust(workDir, approveProject, noApproveProject)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	cfg, err := config.LoadWorkspace("", workDir, trustedProject)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 1
+	}
+	explicitModel := strings.TrimSpace(modelRef) != ""
+	if modelRef == "" {
+		modelRef = cfg.DefaultModel
+	}
+	resolvedModel, err := cfg.Resolve(modelRef)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	modelRef = resolvedModel.Ref
+	if explicitModel {
+		_ = config.RecordLastModel(config.DefaultDir(), modelRef)
+	}
+	if thinkingFlag != "" && llm.NormalizeThinking(thinkingFlag) == "" {
+		fmt.Fprintf(streams.Stderr, "we tui: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
+		return 2
+	}
+	if tuiMode == "" {
+		tuiMode = cfg.TuiMode
+		if tuiMode == "" {
+			tuiMode = "fullscreen"
+		}
+	}
+	tuiMode = strings.ToLower(strings.TrimSpace(tuiMode))
+	if tuiMode != "fullscreen" && tuiMode != "regular" {
+		fmt.Fprintf(streams.Stderr, "we tui: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
+		return 2
+	}
+	if permission == "" {
+		permission = cfg.PermissionMode
+	}
+	mode := core.PermissionChat
+	switch core.PermissionMode(permission) {
+	case core.PermissionChat, core.PermissionAsk, core.PermissionAcceptEdits, core.PermissionFullAccess:
+		mode = core.PermissionMode(permission)
+	default:
+		fmt.Fprintf(streams.Stderr, "we tui: invalid --permission-mode %q (chat|ask|accept-edits|full-access)\n", permission)
+		return 2
+	}
+	if fullAccess || yolo || auto {
+		mode = core.PermissionFullAccess
+		fmt.Fprintln(streams.Stderr, "we tui: warning: full-access granted (all tool approvals and guardrails bypassed)")
+	}
+	managed, ok := loadManagedPolicy(streams, "we tui")
+	if !ok {
+		return 1
+	}
+	if managed != nil {
+		if capped := managed.CapMode(string(mode)); capped != string(mode) {
+			fmt.Fprintf(streams.Stderr, "we tui: managed policy caps permission-mode to %s\n", capped)
+			mode = core.PermissionMode(capped)
+		}
+	}
+	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: permissions: %v\n", err)
+		return 1
+	}
+	systemText, err := loadPromptFlag(systemPrompt)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: system-prompt: %v\n", err)
+		return 1
+	}
+	appendText, err := joinAppendPrompts(appendPrompts)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: append-system-prompt: %v\n", err)
+		return 1
+	}
+	roles := loadAgentRolesWithTrust(workDir, trustedProject)
+	noContext := noContextFiles || !trustedProject
+	registry := tools.NewBuiltins()
+	if !noMCP && !noTools {
+		cleanup, warnings, err := registerMCPToolsWithTrust(registry, workDir, trustedProject)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we tui: mcp config: %v\n", err)
+			return 1
+		}
+		defer cleanup()
+		for _, w := range warnings {
+			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+		}
+	}
+	uiHost := tui.NewUIHost()
+	extDispatch := func(context.Context, string, any) {}
+	var extCommands []extCommand
+	if !noTools {
+		var extCleanup func()
+		var extWarnings []string
+		var extErr error
+		extCleanup, extWarnings, extDispatch, extCommands, extErr = registerExtensionToolsFull(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg), uiHost)
+		if extErr != nil {
+			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
+			return 1
+		}
+		defer extCleanup()
+		for _, w := range extWarnings {
+			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+		}
+	}
+	registry, err = filterToolRegistry(registry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	printVerboseStartup(streams, "we tui", modelRef, workDir, len(registry.SortedNames()))
+	engine := redact.New(redact.Options{
+		Enabled:   cfg.Redaction.Enabled,
+		Entities:  cfg.Redaction.Entities,
+		Allowlist: cfg.Redaction.Allowlist,
+		Tags:      cfg.Redaction.Tags,
+	})
+	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
+	auditRec, auditErr := audit.Open("")
+	if auditErr != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: audit: %v\n", auditErr)
+	} else {
+		defer auditRec.Close()
+	}
+	newSubagents := func(mode core.PermissionMode) core.SubagentRunner {
+		if noTools {
+			return nil
+		}
+		return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject, logger, auditRec)
+	}
+	previewer := func(prompt string, attachments []llm.ContentBlock, history []llm.Message, ref string) (string, error) {
+		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
+		if err != nil {
+			return "", err
+		}
+		resolved, err := curCfg.Resolve(ref)
+		if err != nil {
+			return "", err
+		}
+		maxTokens := curCfg.MaxTokens
+		if resolved.MaxTokens > 0 {
+			maxTokens = resolved.MaxTokens
+		}
+		req, err := core.PreviewRequest(core.Options{
+			WorkDir:            workDir,
+			Model:              resolved.Model,
+			MaxTokens:          maxTokens,
+			Mode:               core.PermissionChat,
+			Registry:           registry,
+			History:            history,
+			Redaction:          engine,
+			SystemPrompt:       systemText,
+			AppendSystemPrompt: appendText,
+			Subagents:          newSubagents(core.PermissionChat),
+			NoContextFiles:     noContext,
+			Thinking:           resolved.Thinking,
+			Attachments:        attachments,
+			ModelInput:         resolved.ModelConfig.Input,
+		}, prompt)
+		if err != nil {
+			return "", err
+		}
+		data, err := json.MarshalIndent(req, "", "  ")
+		if err != nil {
+			return "", err
+		}
+		return string(data), nil
+	}
+	summarizer := func(ctx context.Context, ref, prompt string) (string, error) {
+		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
+		if err != nil {
+			return "", err
+		}
+		resolved, err := curCfg.Resolve(ref)
+		if err != nil {
+			return "", err
+		}
+		key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+		if err != nil {
+			return "", err
+		}
+		if key == "" && llm.APIRequiresKey(resolved.API) {
+			return "", fmt.Errorf("missing API key for %s (set %s or run /wizard to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
+		}
+		client, err := llm.NewClient(llm.ProviderSpec{
+			API:     resolved.API,
+			BaseURL: resolved.BaseURL,
+			APIKey:  key,
+			Headers: resolved.Headers,
+			Timeout: llmTimeoutFromConfig(curCfg),
+		}, resolved.Model)
+		if err != nil {
+			return "", err
+		}
+		resp, err := client.Messages(ctx, llm.Request{
+			Model:     resolved.Model,
+			MaxTokens: 512,
+			Messages:  []llm.Message{{Role: "user", Content: engine.Mask(prompt)}},
+		})
+		if err != nil {
+			return "", err
+		}
+		return engine.Mask(resp.Text()), nil
+	}
+	executor := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
+		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
+		if err != nil {
+			return core.Result{}, err
+		}
+		resolved, err := curCfg.Resolve(ref)
+		if err != nil {
+			return core.Result{}, err
+		}
+		key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+		if err != nil {
+			return core.Result{}, err
+		}
+		if key == "" && llm.APIRequiresKey(resolved.API) {
+			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /wizard to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
+		}
+		cfg = curCfg
+		client, err := llm.NewClient(llm.ProviderSpec{
+			API:     resolved.API,
+			BaseURL: resolved.BaseURL,
+			APIKey:  key,
+			Headers: resolved.Headers,
+			Timeout: llmTimeoutFromConfig(curCfg),
+		}, resolved.Model)
+		if err != nil {
+			return core.Result{}, err
+		}
+		maxTokens := cfg.MaxTokens
+		if resolved.MaxTokens > 0 {
+			maxTokens = resolved.MaxTokens
+		}
+		logger.Debug("tui request", "model", resolved.Ref, "mode", string(mode), "history", len(history), "attachments", len(attachments))
+		wrappedEvent := func(ev core.Event) {
+			dispatchCoreEvent(ctx, extDispatch, ev)
+			switch ev.Type {
+			case core.EventToolStart:
+				logger.Debug("tool start", "tool", ev.Tool)
+			case core.EventToolEnd:
+				logger.Debug("tool end", "tool", ev.Tool, "error", ev.IsError)
+			}
+			if onEvent != nil {
+				onEvent(ev)
+			}
+		}
+		extDispatch(ctx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
+		res, runErr := core.Run(ctx, core.Options{
+			WorkDir:              workDir,
+			Model:                resolved.Model,
+			MaxTokens:            maxTokens,
+			MaxSteps:             cfg.MaxSteps,
+			Mode:                 mode,
+			Registry:             registry,
+			Client:               client,
+			History:              history,
+			Permissions:          permSvc,
+			Approver:             approver,
+			Redaction:            engine,
+			SystemPrompt:         systemText,
+			AppendSystemPrompt:   appendText,
+			Subagents:            newSubagents(mode),
+			NoContextFiles:       noContext,
+			Pricing:              pricingFromModel(resolved.ModelConfig),
+			Thinking:             resolved.Thinking,
+			OnEvent:              wrappedEvent,
+			Attachments:          attachments,
+			ModelInput:           resolved.ModelConfig.Input,
+			Audit:                auditRec,
+			AuditActor:           "main",
+			ManagedPolicy:        managed,
+			ToolLimits:           toolLimitsFromConfig(cfg),
+			SessionMaxTokens:     cfg.Limits.SessionMaxTokens,
+			SessionMaxCost:       cfg.Limits.SessionMaxCost,
+			SessionMaxDuration:   sessionMaxDurationFromConfig(cfg),
+			MaxParallelSubagents: cfg.Limits.ParallelSubagents,
+		}, prompt)
+		extDispatch(ctx, "agent_end", map[string]any{"model": resolved.Ref, "error": runErr != nil})
+		return res, runErr
+	}
+	sessionDir = resolveSessionDir(sessionDir, cfg)
+	var store *session.FileStore
+	var initialSess *session.Session
+	if !sessSel.noSession {
+		store = session.NewFileStore(sessionDir)
+		if sessSel.fork != "" || sessSel.continueLatest || sessSel.session != "" || sessSel.sessionID != "" {
+			initialSess, err = resolveSessionSelection(ctx, store, workDir, modelRef, sessSel)
+			if err != nil {
+				fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+				return 1
+			}
+			if initialSess != nil && strings.TrimSpace(sessSel.name) != "" {
+				initialSess.Header.Name = strings.TrimSpace(sessSel.name)
+			}
+		}
+	}
+	var mcpResources []string
+	if !noMCP && !noTools {
+		mcpResources = mcpResourceSummary(workDir, trustedProject)
+	}
+	err = tui.New().Run(ctx, tui.Options{
+		Streams:     tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
+		WorkDir:     workDir,
+		Config:      cfg,
+		Permissions: permSvc,
+		Redaction:   engine,
+		ModelRef:    modelRef,
+		TuiMode:     tuiMode,
+		Thinking:    llm.NormalizeThinking(thinkingFlag),
+		Mode:        mode,
+		Executor:    executor,
+		Previewer:   previewer,
+		Summarizer:  summarizer,
+		ExtensionCommands: func() []tui.ExtensionCommand {
+			out := make([]tui.ExtensionCommand, 0, len(extCommands))
+			for _, c := range extCommands {
+				out = append(out, tui.ExtensionCommand{Name: c.Name, Description: c.Description, Run: c.Run})
+			}
+			return out
+		}(),
+		SessionStore:   store,
+		InitialSession: initialSess,
+		SessionName:    sessSel.name,
+		Resume:         sessSel.resume,
+		ModelsPatterns: modelPatterns,
+		ExtensionPaths: []string(resFlags.extensionPaths),
+		NoExtensions:   resFlags.noExtensions,
+		SkillPaths:     []string(resFlags.skillPaths),
+		NoSkills:       resFlags.noSkills,
+		PromptPaths:    []string(resFlags.promptPaths),
+		NoPrompts:      resFlags.noPrompts,
+		ThemePaths:     []string(resFlags.themePaths),
+		NoThemes:       resFlags.noThemes,
+		InitialTheme:   resFlags.useTheme,
+		NoMCP:          noMCP,
+		NoTools:        noTools,
+		NoContextFiles: noContextFiles,
+		MCPResources:   mcpResources,
+		ProjectTrusted: func() *bool {
+			if approveProject || noApproveProject {
+				v := trustedProject
+				return &v
+			}
+			return nil
+		}(),
+	})
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// maybeStartTUI starts the TUI for `we` with no arguments only when both
+// stdin and stdout are terminals; otherwise returns false so help is shown.
+func maybeStartTUI(ctx context.Context, streams IO, args []string) (bool, int) {
+	in, ok1 := streams.Stdin.(*os.File)
+	out, ok2 := streams.Stdout.(*os.File)
+	if !ok1 || !ok2 || !tui.IsTerminal(in) || !tui.IsTerminal(out) {
+		return false, 0
+	}
+	return true, tuiApp{}.Run(ctx, streams, args)
+}
+
+// EOF: "tui.go"

@@ -1,0 +1,139 @@
+package session // import "github.com/azorg/we/internal/session"
+
+Package session stores agent conversations as local JSONL sessions.
+
+Each session file contains one header line followed by one JSON message per
+line. Files are written atomically with 0600 permissions under the sessions
+directory (WE_SESSION_DIR or ~/.we/sessions). The package is UI-agnostic and
+keeps no global state, so CLI, TUI, web and GUI frontends can share it.
+
+FUNCTIONS
+
+func DefaultDir() string
+    DefaultDir returns the session directory (WE_SESSION_DIR or ~/.we/sessions).
+
+func ExportHTML(sess *Session, w io.Writer) error
+    ExportHTML writes a self-contained HTML transcript of sess. All content is
+    HTML-escaped (no scripts or remote assets) so it can be opened offline.
+
+func NewID() string
+    NewID returns a unique session identifier.
+
+
+TYPES
+
+type FileStore struct {
+	// Dir is the sessions directory.
+	Dir string
+}
+    FileStore stores one JSONL file per session.
+
+func NewFileStore(dir string) *FileStore
+    NewFileStore returns a store in dir (or DefaultDir when dir is empty).
+
+func (s *FileStore) Delete(_ context.Context, id string) error
+    Delete removes a session by ID.
+
+func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error
+    Export writes a session as JSONL to w (payload is exactly the session file
+    format).
+
+func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error)
+    Fork creates a copy of a session with a new ID and the given optional name.
+    Fork copies a session into a new ID with all messages.
+
+func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (*Session, error)
+    ForkPrefix copies a session into a new ID keeping only the first keep
+    messages (keep <= 0 keeps the full history).
+
+func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*Session, error)
+    Import reads a JSONL session from path and stores it, preserving its ID/cwd.
+    When the ID already exists, a new ID is assigned unless overwrite is true.
+
+func (s *FileStore) Latest(ctx context.Context, cwd string) (*Session, error)
+    Latest returns the most recently updated session for cwd.
+
+func (s *FileStore) List(ctx context.Context) ([]Info, error)
+    List returns sessions sorted by Updated descending.
+
+func (s *FileStore) Load(_ context.Context, id string) (*Session, error)
+    Load reads a session by ID or path.
+
+func (s *FileStore) Rename(ctx context.Context, id, name string) (*Session, error)
+    Rename sets the human-readable name of a session.
+
+func (s *FileStore) Save(_ context.Context, sess *Session) error
+    Save writes the session atomically.
+
+type Header struct {
+	// Type is always "header".
+	Type string `json:"type"`
+
+	// Version is the session format version.
+	Version int `json:"version"`
+
+	// ID is the session identifier.
+	ID string `json:"id"`
+
+	// Cwd is the working directory that owns the session.
+	Cwd string `json:"cwd"`
+
+	// Model is the last model used in the session.
+	Model string `json:"model,omitempty"`
+
+	// Name is an optional human-readable session name.
+	Name string `json:"name,omitempty"`
+
+	// Created is the creation timestamp (RFC3339Nano).
+	Created string `json:"created"`
+
+	// Updated is the last update timestamp (RFC3339Nano).
+	Updated string `json:"updated"`
+}
+    Header is stored as the first JSONL line of a session file.
+
+type Info struct {
+	// ID is the session identifier.
+	ID string `json:"id"`
+
+	// Cwd is the session working directory.
+	Cwd string `json:"cwd"`
+
+	// Model is the last model used.
+	Model string `json:"model,omitempty"`
+
+	// Name is an optional human-readable session name.
+	Name string `json:"name,omitempty"`
+
+	// Messages is the number of stored messages.
+	Messages int `json:"messages"`
+
+	// Updated is the last update timestamp.
+	Updated time.Time `json:"updated"`
+}
+    Info is lightweight session metadata for lists.
+
+type Session struct {
+	// Header is the session metadata.
+	Header Header
+
+	// Messages is the conversation transcript.
+	Messages []llm.Message
+}
+    Session is one stored conversation.
+
+type Store interface {
+	// Save writes a session atomically.
+	Save(ctx context.Context, s *Session) error
+
+	// Load reads a session by ID.
+	Load(ctx context.Context, id string) (*Session, error)
+
+	// Latest returns the most recently updated session for cwd.
+	Latest(ctx context.Context, cwd string) (*Session, error)
+
+	// List returns known sessions.
+	List(ctx context.Context) ([]Info, error)
+}
+    Store is the session persistence component contract.
+
