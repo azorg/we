@@ -503,3 +503,33 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `@path` вложения, без API-ключа); тесты core/cmd/tui; docs/SPEC-V/man/
   golden (34 команды).
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+
+## 2026-12-20 — финальное состояние 0.0.1
+
+- Реализованы и проверены: TUI-движок pi-уровня (layout/редактор/графемы/
+  вставки/kill-ring/внешний редактор/tool-thinking компоненты/retry/
+  pending-зона/поиск-оверлей/дифференциальный DEC 2026/fullscreenExitOutput/
+  trust-модал/UIHost-диалоги/настройки 1–32+limits+search/i18n RU/EN),
+  расширения (prompt/skill/Lua/Go/Python/MCP, bwrap, tools/hooks/events/
+  commands, Lua capability fs/exec/secrets, UI API, pack/signature/review
+  token, пилот 12/12), безопасность (managed policy `/etc/we/policy.yaml` +
+  `tool-call-before`, audit digest-only, snapshots/restore, content secret
+  scan, hidden Unicode, safe Git env, kill process group, ulimit caps),
+  конфигурация (strict unknown keys, `limits.*`, `default-project-trust`,
+  `hide-thinking-block`, probe wizard, arm64/Windows сборки), наблюдаемость
+  (`WE_LOG_FILE` ротация, `we diag`, `we audit`, `we snapshot`).
+- Документация: guide/extensions/man RU+EN, provenance registry, NFR/
+  zero-config/UX/observability/e2e/ext-pilot/release протоколы, `PARITY.tsv`
+  обновлена (35 match/2 planned/1 accepted), `TRACE.tsv` — 168 строк
+  (161 PASS, 7 PROC, 0 PARTIAL/OPEN/PLANNED).
+- Гейты: `make check` PASS (включая tmux 23/23, PTY, docs-i18n, parity,
+  trace, arch, code-docrefs, sast, idea-check), `make test-race` PASS,
+  `make e2e-matrix-check` 16/16 PASS, `make ext-pilot-check` 12/12 PASS,
+  `make windows-check` PASS (Wine smoke), `make build-linux-arm64` PASS.
+- Релиз 0.0.1: `doc/ai/qa/release-0.0.1.md`, артефакты/контрольные суммы в
+  `dist/`, локальный тег `v0.0.1`; push/merge `develop`→`main` — по
+  решению Автора (`D-07`, `D-10`).
+- Отложено решениями SPEC-I: `OPEN-01` (Seatbelt/Windows sandbox),
+  `OPEN-05` (`cterm/pkg/vt`), `OPEN-08`/`OPEN-16` (палитра/расширенные
+  терминальные возможности), `D-50` (auto-роутинг).

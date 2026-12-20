@@ -1567,3 +1567,27 @@
   команды), TRACE/план 0055.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
+
+
+## 2026-12-20 — финальная сессия 0.0.1 (AI-ассистент)
+
+- Реализовано и проверено: MCP rug-pull hashes, config strict unknown keys,
+  audit journal + CLI, limits.* (timeout/output/read/grep/memory/process/
+  file-size/session tokens-cost-duration/parallel-subagents), managed
+  policy/hooks, snapshots/restore, content secret scan, hidden Unicode,
+  safe Git env, kill process group, Lua capability API + UI API/UIHost,
+  extension hooks/events/commands, parallel subagents, TUI editor/paste/
+  kill-ring/external editor, tool/thinking components, `!`/`!!`, retry/
+  pending-zone, search overlay, differential DEC 2026/fullscreenExitOutput,
+  trust modal, settings 1–32+limits+search, message highlighting `D-66`,
+  wizard probe, `we diag`, `we audit`, `we snapshot`, rotated log file,
+  extension author guide RU/EN, pilot 12/12, NFR/zero-config/UX/e2e/release
+  protocols, provenance registry, parity/trace refresh, arm64/Windows builds.
+- Проверки: `make check` PASS (tmux 23/23), `make test-race` PASS,
+  `make e2e-matrix-check` 16/16 PASS, `make ext-pilot-check` 12/12 PASS,
+  `make windows-check` PASS (Wine), `make docs` + `dist/CHECKSUMS.txt`
+  check PASS, `TRACE.tsv` 168 rows (161 PASS/7 PROC).
+- Релиз 0.0.1 подготовлен (`doc/ai/qa/release-0.0.1.md`), локальный тег
+  `v0.0.1`; push/merge в main — по решению Автора (`D-07`/`D-10`).
+- Уроки возвращены в `ai-rnd`: `doc/ai/qa/ai-rnd-return.md` и копия
+  `ai-rnd/pilot/2026-12-20-we-stage-report.md`.
