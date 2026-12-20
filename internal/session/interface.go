@@ -88,8 +88,34 @@ type Info struct {
 	// Messages is the number of stored messages.
 	Messages int `json:"messages"`
 
+	// Created is the creation timestamp.
+	Created time.Time `json:"created,omitempty"`
+
 	// Updated is the last update timestamp.
 	Updated time.Time `json:"updated"`
+
+	// Path is the session file path.
+	Path string `json:"path,omitempty"`
+}
+
+// SearchOptions filters and sorts stored sessions for session pickers.
+type SearchOptions struct {
+	// Query filters by ID/name/cwd/model. Prefix "re:" selects a Go regexp;
+	// a quoted "phrase" matches a case-insensitive substring.
+	Query string
+
+	// CurrentOnly limits results to sessions whose Cwd matches CurrentCwd.
+	CurrentOnly bool
+
+	// CurrentCwd is the workspace path for CurrentOnly.
+	CurrentCwd string
+
+	// NamedOnly keeps only sessions with a non-empty human-readable name.
+	NamedOnly bool
+
+	// Sort is updated (default, newest first), created, name, or messages;
+	// a "-" prefix reverses the order.
+	Sort string
 }
 
 // Store is the session persistence component contract.

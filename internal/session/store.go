@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -207,13 +208,98 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error) {
 			continue
 		}
 		updated, _ := time.Parse(time.RFC3339Nano, sess.Header.Updated)
+		created, _ := time.Parse(time.RFC3339Nano, sess.Header.Created)
 		out = append(out, Info{
 			ID: sess.Header.ID, Cwd: sess.Header.Cwd, Model: sess.Header.Model,
-			Name: sess.Header.Name, Messages: len(sess.Messages), Updated: updated,
+			Name: sess.Header.Name, Messages: len(sess.Messages),
+			Created: created, Updated: updated, Path: s.path(id),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
 	return out, nil
+}
+
+// Search filters and sorts sessions according to opts.
+func (s *FileStore) Search(ctx context.Context, opts SearchOptions) ([]Info, error) {
+	infos, err := s.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	query := strings.TrimSpace(opts.Query)
+	var re *regexp.Regexp
+	phrase := ""
+	if strings.HasPrefix(query, "re:") {
+		pattern := strings.TrimSpace(strings.TrimPrefix(query, "re:"))
+		if pattern == "" {
+			return nil, errors.New("session: empty regexp query")
+		}
+		re, err = regexp.Compile("(?i)" + pattern)
+		if err != nil {
+			return nil, fmt.Errorf("session: invalid regexp: %w", err)
+		}
+	} else if len(query) >= 2 && strings.HasPrefix(query, `"`) && strings.HasSuffix(query, `"`) {
+		phrase = strings.ToLower(strings.Trim(query, `"`))
+	} else {
+		phrase = strings.ToLower(query)
+	}
+	curCwd := filepath.Clean(strings.TrimSpace(opts.CurrentCwd))
+	filtered := make([]Info, 0, len(infos))
+	for _, in := range infos {
+		if opts.CurrentOnly && filepath.Clean(in.Cwd) != curCwd {
+			continue
+		}
+		if opts.NamedOnly && strings.TrimSpace(in.Name) == "" {
+			continue
+		}
+		if query != "" {
+			hay := []string{in.ID, in.Name, in.Cwd, in.Model, in.Path}
+			matched := false
+			if re != nil {
+				for _, h := range hay {
+					if re.MatchString(h) {
+						matched = true
+						break
+					}
+				}
+			} else {
+				for _, h := range hay {
+					if strings.Contains(strings.ToLower(h), phrase) {
+						matched = true
+						break
+					}
+				}
+			}
+			if !matched {
+				continue
+			}
+		}
+		filtered = append(filtered, in)
+	}
+	sortKey := strings.ToLower(strings.TrimSpace(opts.Sort))
+	reverse := strings.HasPrefix(sortKey, "-")
+	sortKey = strings.TrimPrefix(sortKey, "-")
+	if sortKey == "" {
+		sortKey = "updated"
+	}
+	sort.SliceStable(filtered, func(i, j int) bool {
+		a, b := filtered[i], filtered[j]
+		var less bool
+		switch sortKey {
+		case "created":
+			less = a.Created.After(b.Created)
+		case "name":
+			less = strings.ToLower(a.Name) < strings.ToLower(b.Name)
+		case "messages":
+			less = a.Messages > b.Messages
+		default:
+			less = a.Updated.After(b.Updated)
+		}
+		if reverse {
+			return !less
+		}
+		return less
+	})
+	return filtered, nil
 }
 
 func (s *FileStore) path(id string) string {
