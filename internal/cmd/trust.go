@@ -90,6 +90,7 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 		}
 		canon, _ := trust.Canonical(ws)
 		fmt.Fprintf(streams.Stdout, "trust %s: %s\n", d, canon)
+		recordAuditEvent("trust", "trust."+sub, "trust_"+sub, "info")
 		return 0
 	case "reset":
 		if err := trust.Reset(dir, ws); err != nil {
@@ -98,6 +99,7 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 		}
 		canon, _ := trust.Canonical(ws)
 		fmt.Fprintf(streams.Stdout, "trust reset: %s\n", canon)
+		recordAuditEvent("trust", "trust.reset", "trust_reset", "info")
 		return 0
 	default:
 		fmt.Fprintf(streams.Stderr, "we trust: unknown subcommand %q\n", sub)

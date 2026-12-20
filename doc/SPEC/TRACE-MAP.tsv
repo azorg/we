@@ -113,7 +113,7 @@ REQ-SEC-035	PARTIAL	secret paths deny, redaction исходящих данных
 REQ-SEC-036	PARTIAL	trust/protected config, sanitize ANSI/control в markdown/TUI; нет полной фильтрации скрытых Unicode/bidi и показа источника каждого действия	-
 REQ-SEC-037	PARTIAL	pkg/EXTERNAL, pack signature/review-token, install no-exec, protected config; нет trust handoff/Git safe-flags проверки	-
 REQ-SEC-038	PARTIAL	max-steps/max-tokens, bash timeout/output, subagent max-depth/duration; нет полного набора конфигурируемых лимитов стоимости/wall-clock/процессов/памяти	-
-REQ-SEC-039	PLANNED	журнал квитанций/аудита вне workspace и просмотр/экспорт не реализованы (требуется ADR/решение по формату)	-
+REQ-SEC-039	PARTIAL	`internal/audit` append-only журнал `~/.we/audit/audit.jsonl` 0600 (digest ресурса/аргументов, режим/правило/подтвердивший/решение), запись решений инструментов/субагентов/config/redaction/trust/permissions, `we audit list|export|path`, TUI-события инструментов; нет автоматических файловых снимков/undo для write/edit	-
 REQ-SEC-040	PARTIAL	Linux bwrap strict shell/расширения, private /tmp/proc, ro-root, network по permissions, sandbox.kind в doctor; нет fail-closed managed policy и Seatbelt/Windows	-
 REQ-SEC-041	PARTIAL	guard защищает .we/.git/AGENTS/CI/hooks/config от записи; нет полного trust handoff/Git safe-flags для недоверенных потребителей	-
 REQ-SEC-042	PARTIAL	субагенты наследуют mode/permissions/redaction/limits, max-depth/max-duration/logs; нет аудита-квитанций и видимости в сессии	-
@@ -121,7 +121,7 @@ REQ-SEC-043	PARTIAL	permissions.yaml 0600/0700, CLI/TUI единый серви�
 REQ-SEC-044	PASS	redaction default-on на границе LLM (system/history/user/tool args/results/descriptions) + streaming; тесты TestRun_Redaction*, TestDefaultMasking*	-
 REQ-SEC-045	PASS	vault только в памяти, стабильные неповторяемые токены, сессии/логи/preview без сырых значений; тесты redaction/core	-
 REQ-SEC-046	PASS	redaction.tags/entities/allowlist, CLI/TUI preview (`we redaction preview`, `/redaction preview`, `/preview-request`); тесты config/redaction/cmd/tui	-
-REQ-SEC-047	PARTIAL	маскирование tool args/results и streaming split-token, JSON-safe; нет аудита отключения/перенастройки	-
+REQ-SEC-047	PASS	маскирование tool args/results и streaming split-token, JSON-safe; отключение/перенастройка redaction фиксируются в audit (`redaction on/off`, `config set redaction.*`); тесты core/audit/redaction	-
 REQ-SES-001	PASS	JSONL `~/.we/sessions`, continue/resume/session-id/fork/name/import/export/compact/stats, HTML/JSONL export; секреты маскируются	-
 REQ-SES-002	PARTIAL	локальный compaction + архив; `compaction.*` config (enabled/reserve-tokens/keep-recent-tokens/branch-summary), token-budget keep, LLM-summary через `Summarizer` с откатом, авто-порог в TUI, `/tree [filter]` picker с форком от префикса, `/fork <index>` (`FileStore.ForkPrefix`); осталось: метки/время/фильтры labeledOnly/cycle, branch summary на форке	-
 REQ-SKILL-001	PASS	`SKILL.md`/frontmatter validation (`ext.ValidateSkill`, `we ext lint`), discovery, `/skill:<name>`, `enable-skill-commands` (`config`/env/`we config set|get|unset`), invalid skills skipped with warning, prompt templates `$ARGUMENTS/$N`, `/reload`, guide RU/EN; tests `TestValidateSkill`, `TestSkillValidationAndEnableSkillCommands`, `Test_Main_SkillLintAndEnableCommandsConfig`	-

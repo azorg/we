@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
@@ -199,11 +200,17 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Tags:      cfg.Redaction.Tags,
 	})
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
+	auditRec, auditErr := audit.Open("")
+	if auditErr != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: audit: %v\n", auditErr)
+	} else {
+		defer auditRec.Close()
+	}
 	newSubagents := func(mode core.PermissionMode) core.SubagentRunner {
 		if noTools {
 			return nil
 		}
-		return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject, logger)
+		return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject, logger, auditRec)
 	}
 	previewer := func(prompt string, attachments []llm.ContentBlock, history []llm.Message, ref string) (string, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
@@ -233,6 +240,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Thinking:           resolved.Thinking,
 			Attachments:        attachments,
 			ModelInput:         resolved.ModelConfig.Input,
+			Audit:              auditRec,
+			AuditActor:         "main",
 		}, prompt)
 		if err != nil {
 			return "", err

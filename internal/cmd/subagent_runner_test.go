@@ -43,7 +43,7 @@ func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
 	roles := []agent.Role{{Name: "helper", MaxDurationSeconds: 5}}
 	var logBuf bytes.Buffer
 	logger := welog.New("debug", &logBuf)
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, logger)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, logger, nil)
 	res, err := runner(context.Background(), core.SubagentRequest{Role: "helper", Prompt: "SECRET-PROMPT", ParentModel: "mock/m1"})
 	if err != nil || res != "sub done" {
 		t.Fatalf("subagent = %q err=%v", res, err)
@@ -65,7 +65,7 @@ func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
 	// Per-role wall-clock budget cancels the subagent.
 	slow = true
 	roles = []agent.Role{{Name: "slow", MaxDurationSeconds: 1}}
-	runner = makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil)
+	runner = makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
 	if _, err := runner(context.Background(), core.SubagentRequest{Role: "slow", Prompt: "x", ParentModel: "mock/m1"}); err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Errorf("timeout error = %v", err)
 	}

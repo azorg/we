@@ -128,6 +128,11 @@ func (redactionApp) Run(_ context.Context, streams IO, args []string) int {
 		if !enabled {
 			fmt.Fprintln(streams.Stderr, "we redaction: warning: masking disabled; sensitive data may be sent to the LLM provider")
 		}
+		code := "redaction_enabled"
+		if !enabled {
+			code = "redaction_disabled"
+		}
+		recordAuditEvent("redaction", "redaction.enabled", code, "info")
 		payload := map[string]any{"enabled": cfg.Redaction.Enabled}
 		if asJSON {
 			return writeJSON(streams, payload)

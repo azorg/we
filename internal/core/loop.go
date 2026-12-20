@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
@@ -299,8 +300,8 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 }
 
 // executeTool checks permissions and runs one tool_use block.
-func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock) llm.ContentBlock {
-	result := llm.ContentBlock{
+func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock) (result llm.ContentBlock) {
+	result = llm.ContentBlock{
 		Type:      "tool_result",
 		ToolUseID: call.ID,
 	}
@@ -308,14 +309,17 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 		opts.OnEvent(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
 	}
 	resource := tools.CallResource(call.Name, call.Input)
-	allow, policy, denial, err := authorizeTool(ctx, opts, call, resource)
-	if err != nil {
-		result.Content = truncateToolOutput("permission denied: " + err.Error())
+	out := authorizeToolDetailed(ctx, opts, call, resource)
+	defer func() {
+		recordToolAudit(opts, call, resource, out, result)
+	}()
+	if out.err != nil {
+		result.Content = truncateToolOutput("permission denied: " + out.err.Error())
 		result.IsError = true
 		return result
 	}
-	if !allow {
-		result.Content = truncateToolOutput(denial)
+	if !out.allowed {
+		result.Content = truncateToolOutput(out.denial)
 		result.IsError = true
 		return result
 	}
@@ -344,46 +348,102 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 		}
 		return result
 	}
-	out, err := reg.ExecuteWithPolicy(ctx, opts.WorkDir, call.Name, call.Input, policy)
+	toolOut, err := reg.ExecuteWithPolicy(ctx, opts.WorkDir, call.Name, call.Input, out.policy)
 	if err != nil {
 		result.Content = truncateToolOutput("tool error: " + err.Error())
 		result.IsError = true
 		return result
 	}
-	result.Content = truncateToolOutput(out.Output)
-	result.IsError = out.IsError
+	result.Content = truncateToolOutput(toolOut.Output)
+	result.IsError = toolOut.IsError
 	return result
+}
+
+type authOutcome struct {
+	allowed  bool
+	policy   tools.Policy
+	denial   string
+	rule     string
+	approver string
+	code     string
+	err      error
+}
+
+func recordToolAudit(opts Options, call llm.ContentBlock, resource string, out authOutcome, result llm.ContentBlock) {
+	if opts.Audit == nil {
+		return
+	}
+	decision := "ok"
+	code := out.code
+	if out.err != nil || !out.allowed {
+		decision = "deny"
+		if code == "" {
+			code = "permission_denied"
+		}
+	} else if result.IsError {
+		decision = "error"
+		if code == "" {
+			code = "tool_error"
+		}
+	}
+	actor := opts.AuditActor
+	if actor == "" {
+		actor = "main"
+	}
+	_ = opts.Audit.Record(audit.Entry{
+		Kind:           "tool_call",
+		Session:        opts.SessionID,
+		Actor:          actor,
+		Tool:           call.Name,
+		ResourceDigest: audit.Digest(strings.TrimSpace(resource)),
+		ArgsDigest:     audit.NormalizeArgs(call.Input),
+		Workspace:      audit.Digest(opts.WorkDir),
+		Mode:           string(opts.Mode),
+		Rule:           out.rule,
+		Decision:       decision,
+		Approver:       out.approver,
+		Code:           code,
+	})
 }
 
 // authorizeTool applies full-access, explicit rules, mode policy, and the
 // interactive approver in a deterministic fail-closed order.
 func authorizeTool(ctx context.Context, opts Options, call llm.ContentBlock, resource string) (bool, tools.Policy, string, error) {
+	out := authorizeToolDetailed(ctx, opts, call, resource)
+	return out.allowed, out.policy, out.denial, out.err
+}
+
+func authorizeToolDetailed(ctx context.Context, opts Options, call llm.ContentBlock, resource string) authOutcome {
 	if opts.Mode == PermissionFullAccess {
-		return true, tools.AllowAllPolicy(), "", nil
+		return authOutcome{allowed: true, policy: tools.AllowAllPolicy(), rule: "mode:full-access", approver: "full-access"}
 	}
 	if opts.Permissions != nil {
 		effect, rule, matched := opts.Permissions.Decide(call.Name, resource)
 		if matched {
 			switch effect {
 			case perm.Deny:
-				return false, tools.StrictPolicy(), fmt.Sprintf("permission denied: rule %s denies %s %s", rule.Source, call.Name, resource), nil
+				return authOutcome{policy: tools.StrictPolicy(), denial: fmt.Sprintf("permission denied: rule %s denies %s %s", rule.Source, call.Name, resource), rule: rule.Source, approver: "rule", code: "rule_deny"}
 			case perm.Allow:
-				return true, tools.ApprovedPolicy(), "", nil
+				return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: rule.Source, approver: "rule"}
 			case perm.Ask:
-				return askApproval(ctx, opts, call, resource)
+				return askApprovalDetailed(ctx, opts, call, resource)
 			}
 		}
 	}
 	if modeAllows(opts.Mode, call.Name) {
-		return true, tools.StrictPolicy(), "", nil
+		return authOutcome{allowed: true, policy: tools.StrictPolicy(), rule: "mode:" + string(opts.Mode), approver: "mode"}
 	}
-	return askApproval(ctx, opts, call, resource)
+	return askApprovalDetailed(ctx, opts, call, resource)
 }
 
-func askApproval(ctx context.Context, opts Options, call llm.ContentBlock, resource string) (bool, tools.Policy, string, error) {
+func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBlock, resource string) authOutcome {
 	if opts.Approver == nil {
-		return false, tools.StrictPolicy(),
-			fmt.Sprintf("permission denied: %s requires explicit approval in mode %s (use --full-access/--yolo or we permissions allow)", call.Name, opts.Mode), nil
+		return authOutcome{
+			policy: tools.StrictPolicy(),
+			denial: fmt.Sprintf("permission denied: %s requires explicit approval in mode %s (use --full-access/--yolo or we permissions allow)", call.Name, opts.Mode),
+			rule:   "mode:" + string(opts.Mode),
+			code:   "approval_required",
+		}
 	}
 	decision, err := opts.Approver.Approve(ctx, ApprovalRequest{
 		Tool:     call.Name,
@@ -393,51 +453,56 @@ func askApproval(ctx context.Context, opts Options, call llm.ContentBlock, resou
 		Input:    string(call.Input),
 	})
 	if err != nil {
-		return false, tools.StrictPolicy(), "permission denied: approval error: " + err.Error(), nil
+		return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: approval error: " + err.Error(), rule: "approver", code: "approval_error"}
 	}
 	switch decision {
 	case ApprovalOnce:
-		return true, tools.ApprovedPolicy(), "", nil
+		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:once", approver: "user"}
 	case ApprovalSession, ApprovalProject, ApprovalGlobal:
-		if opts.Permissions != nil {
-			scope := perm.Session
-			switch decision {
-			case ApprovalProject:
-				scope = perm.Project
-			case ApprovalGlobal:
-				scope = perm.User
-			}
-			if _, err := opts.Permissions.Grant(scope, call.Name, resource, perm.Allow); err != nil {
-				return false, tools.StrictPolicy(), "permission denied: store rule: " + err.Error(), nil
-			}
-		}
-		return true, tools.ApprovedPolicy(), "", nil
-	case ApprovalDirOnce, ApprovalDirSession, ApprovalDirProject, ApprovalDirGlobal:
-		if decision == ApprovalDirOnce {
-			return true, tools.ApprovedPolicy(), "", nil
-		}
 		scope := perm.Session
+		label := "session"
+		switch decision {
+		case ApprovalProject:
+			scope = perm.Project
+			label = "project"
+		case ApprovalGlobal:
+			scope = perm.User
+			label = "global"
+		}
+		if opts.Permissions != nil {
+			if _, err := opts.Permissions.Grant(scope, call.Name, resource, perm.Allow); err != nil {
+				return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: store rule: " + err.Error(), rule: "approval:" + label, code: "store_error"}
+			}
+		}
+		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:" + label, approver: "user"}
+	case ApprovalDirOnce:
+		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:dir-once", approver: "user"}
+	case ApprovalDirSession, ApprovalDirProject, ApprovalDirGlobal:
+		scope := perm.Session
+		label := "dir-session"
 		switch decision {
 		case ApprovalDirProject:
 			scope = perm.Project
+			label = "dir-project"
 		case ApprovalDirGlobal:
 			scope = perm.User
+			label = "dir-global"
 		}
 		if opts.Permissions == nil {
-			return false, tools.StrictPolicy(), "permission denied: directory grant requires permission store", nil
+			return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: directory grant requires permission store", rule: "approval:" + label, code: "store_missing"}
 		}
 		pattern, allowTools, ok := DirectoryGrantPlan(opts.WorkDir, call.Name, resource)
 		if !ok {
-			return false, tools.StrictPolicy(), "permission denied: directory grants are only available for path read/write tools", nil
+			return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: directory grants are only available for path read/write tools", rule: "approval:" + label, code: "dir_grant_invalid"}
 		}
 		for _, tool := range allowTools {
 			if _, err := opts.Permissions.Grant(scope, tool, pattern, perm.Allow); err != nil {
-				return false, tools.StrictPolicy(), "permission denied: store directory rule: " + err.Error(), nil
+				return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: store directory rule: " + err.Error(), rule: "approval:" + label, code: "store_error"}
 			}
 		}
-		return true, tools.ApprovedPolicy(), "", nil
+		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:" + label, approver: "user"}
 	default:
-		return false, tools.StrictPolicy(), fmt.Sprintf("permission denied: %s %s rejected by user", call.Name, resource), nil
+		return authOutcome{policy: tools.StrictPolicy(), denial: fmt.Sprintf("permission denied: %s %s rejected by user", call.Name, resource), rule: "approval", approver: "user", code: "user_rejected"}
 	}
 }
 

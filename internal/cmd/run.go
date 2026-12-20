@@ -14,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
@@ -282,13 +283,19 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: permissions: %v\n", err)
 		return 1
 	}
+	auditRec, auditErr := audit.Open("")
+	if auditErr != nil {
+		fmt.Fprintf(streams.Stderr, "we run: audit: %v\n", auditErr)
+	} else {
+		defer auditRec.Close()
+	}
 	if permMode == core.PermissionFullAccess {
 		fmt.Fprintln(streams.Stderr, "we run: warning: full-access granted (all tool approvals and guardrails bypassed)")
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
 	logger := newStderrLogger(cfg, streams.Stderr)
-	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext, trustedProject, logger)
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext, trustedProject, logger, auditRec)
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
 	if !noMCP && !noTools {
@@ -376,7 +383,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			client: client, registry: registry, permissions: permSvc,
 			redaction: redaction, subagents: subagents, sess: sess, store: store,
 			noSession: sessSel.noSession, noContext: noContext, systemPrompt: systemText,
-			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory,
+			appendSystem: appendText, pricing: pricingFromModel(resolved.ModelConfig), thinking: thinking, history: rpcHistory, audit: auditRec,
 		}
 		return rs.run()
 	}
@@ -430,6 +437,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		OnEvent:            onEvent,
 		Attachments:        attachments,
 		ModelInput:         resolved.ModelConfig.Input,
+		Audit:              auditRec,
+		AuditActor:         "main",
+		SessionID:          jsonSessionID,
 	}, prompt)
 	if err != nil {
 		logger.Debug("run error", "model", resolved.Ref)

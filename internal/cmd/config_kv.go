@@ -279,6 +279,7 @@ func runConfigSet(streams IO, args []string) int {
 		return printConfigError(streams, "we config set", err)
 	}
 	fmt.Fprintf(streams.Stdout, "%s: %s\n", key, value)
+	recordAuditEvent("config", key, "config_set", "info")
 	if key == "redaction.enabled" && strings.EqualFold(value, "false") {
 		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction disabled; sensitive data may be sent to the LLM provider")
 	}
@@ -369,6 +370,7 @@ func runConfigUnset(streams IO, args []string) int {
 		return printConfigError(streams, "we config unset", err)
 	}
 	fmt.Fprintf(streams.Stdout, "reset: %s\n", key)
+	recordAuditEvent("config", key, "config_unset", "info")
 	return 0
 }
 

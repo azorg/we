@@ -57,6 +57,12 @@ Start the interactive terminal UI (also started by running we on a TTY).
 View and manage permission rules (session/project/user) and the default
 permission mode; the same service is used by the TUI /permissions command.
 .TP
+.B audit \fR<list|export|path> [options]
+View or export the local append-only audit journal (\fI~/.we/audit/audit.jsonl\fR,
+mode 0600). Entries store normalized tool decision digests, mode, rule,
+approver and result plus subagent/config/redaction/trust/permission events;
+raw arguments and secrets are never stored.
+.TP
 .B redaction \fR<status|preview|on|off> [options]
 Show or toggle sensitive-data masking (enabled by default) and preview the
 masked form of text without sending it.
@@ -201,6 +207,9 @@ Stored API credentials (mode 0600; never stored in the configuration file).
 .TP
 .I ~/.we/sessions/
 Saved JSONL sessions.
+.TP
+.I ~/.we/audit/audit.jsonl
+Append-only local audit journal (mode 0600; override with WE_AUDIT_DIR).
 .SH SECURITY
 we treats model output as untrusted. The zero-config default permission mode is
 chat: no tool action runs without explicit approval (once, session, project,

@@ -182,6 +182,7 @@ func runPermissionsGrant(streams IO, effect string, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we permissions %s: %v\n", effect, err)
 		return 1
 	}
+	recordAuditEvent("permission", effect, "permission_grant", "info")
 	if asJSON {
 		return writeJSON(streams, rule)
 	}
@@ -244,6 +245,7 @@ func runPermissionsRevoke(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we permissions revoke: %v\n", err)
 		return 1
 	}
+	recordAuditEvent("permission", "revoke", "permission_revoke", "info")
 	if asJSON {
 		return writeJSON(streams, map[string]any{"removed": removed})
 	}
@@ -278,6 +280,7 @@ func runPermissionsReset(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we permissions reset: %v\n", err)
 		return 1
 	}
+	recordAuditEvent("permission", "reset", "permission_reset", "info")
 	if asJSON {
 		return writeJSON(streams, map[string]any{"removed": removed})
 	}
@@ -320,6 +323,7 @@ func runPermissionsMode(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we permissions mode: %v\n", err)
 		return 1
 	}
+	recordAuditEvent("permission", "mode", "permission_mode", "info")
 	if asJSON {
 		return writeJSON(streams, map[string]string{"permission-mode": canonical})
 	}

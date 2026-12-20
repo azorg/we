@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
@@ -45,6 +46,7 @@ type rpcSession struct {
 	appendSystem string
 	pricing      core.Pricing
 	thinking     string
+	audit        *audit.Recorder
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -187,6 +189,8 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			Pricing:            s.pricing,
 			Thinking:           s.thinking,
 			OnEvent:            onEvent,
+			Audit:              s.audit,
+			AuditActor:         "main",
 		}, prompt)
 		if err != nil {
 			code := "prompt_failed"

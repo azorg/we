@@ -314,6 +314,11 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — MCP tool-definition hashes for rug-pull checks
   (remove a server entry to re-approve changed tools);
+- `~/.we/audit/audit.jsonl` (0600) — append-only audit journal of normalized
+  tool decisions (argument/resource digests, mode, rule, approver, result),
+  subagent runs and security-sensitive config/redaction/trust/permission
+  changes; raw arguments and secrets are never stored; view/export with
+  `we audit list|export` (`WE_AUDIT_DIR` overrides);
 - `~/.we/trust.yaml` (`trust.json`) — project trust decisions;
 - `~/.we/keybindings.yaml` (`keybindings.json`) — TUI hotkeys;
 - `~/.we/extensions.yaml` (`extensions.json`) — extension enabled flags;
@@ -349,6 +354,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
 | `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
 | `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
+| `we audit ...` | `list/export/path` (local audit journal) |
 | `we redaction ...` | `status/preview TEXT/on/off` |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |

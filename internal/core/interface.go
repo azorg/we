@@ -6,6 +6,7 @@ import (
 	"context"
 	"strings"
 
+	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
@@ -245,6 +246,15 @@ type Options struct {
 	// ModelInput lists the selected model's supported input modalities
 	// (text, image, ...). Empty means unknown capabilities.
 	ModelInput []string
+
+	// Audit receives normalized tool decision/action records; nil disables auditing.
+	Audit *audit.Recorder
+
+	// AuditActor labels audit entries for this run (for example "main" or a subagent role).
+	AuditActor string
+
+	// SessionID links audit entries to a session when available.
+	SessionID string
 }
 
 // Loop is the agent-loop component contract.

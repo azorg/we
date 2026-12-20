@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/agent"
+	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
@@ -64,7 +65,7 @@ func loadAgentRolesWithTrust(workDir string, trusted bool) []agent.Role {
 	return agent.LoadRoles(roots...)
 }
 
-func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role, noContext, trusted bool, logger welog.Logger) core.SubagentRunner {
+func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role, noContext, trusted bool, logger welog.Logger, auditRec *audit.Recorder) core.SubagentRunner {
 	maxDepth := cfg.SubagentMaxDepth
 	if maxDepth < 1 {
 		maxDepth = 1
@@ -118,6 +119,13 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		if logger != nil {
 			logger.Debug("subagent start", "role", role.Name, "model", resolved.Ref, "depth", depth+1, "max_steps", maxSteps, "max_tokens", maxTokens)
 		}
+		if auditRec != nil {
+			_ = auditRec.Record(audit.Entry{
+				Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "ok",
+				Mode: string(mode), Rule: "role", Code: "start",
+				Workspace: audit.Digest(workDir), ArgsDigest: audit.NormalizeArgs([]byte(req.Prompt)),
+			})
+		}
 		var nested core.SubagentRunner
 		if depth+1 < maxDepth {
 			nested = runner
@@ -147,10 +155,19 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			Redaction:      red,
 			Subagents:      nested,
 			OnEvent:        onEvent,
+			Audit:          auditRec,
+			AuditActor:     role.Name,
 		}, req.Prompt)
 		if err != nil {
 			if logger != nil {
 				logger.Debug("subagent error", "role", role.Name, "model", resolved.Ref, "depth", depth+1)
+			}
+			if auditRec != nil {
+				code := "error"
+				if errors.Is(err, context.DeadlineExceeded) {
+					code = "timeout"
+				}
+				_ = auditRec.Record(audit.Entry{Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "error", Mode: string(mode), Rule: "role", Code: code})
 			}
 			if errors.Is(err, context.DeadlineExceeded) {
 				return "", fmt.Errorf("subagent timed out after %ds", role.MaxDurationSeconds)
@@ -160,6 +177,9 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		if logger != nil {
 			logger.Debug("subagent finish", "role", role.Name, "model", resolved.Ref, "depth", depth+1,
 				"input_tokens", res.Usage.InputTokens, "output_tokens", res.Usage.OutputTokens, "duration_ms", res.Usage.DurationMs)
+		}
+		if auditRec != nil {
+			_ = auditRec.Record(audit.Entry{Kind: "subagent", Actor: role.Name, Tool: role.Name, Decision: "ok", Mode: string(mode), Rule: "role", Code: "finish"})
 		}
 		return res.Text, nil
 	}
