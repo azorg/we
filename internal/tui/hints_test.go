@@ -172,7 +172,7 @@ func TestInputModeIndicatorLabelsAndRender(t *testing.T) {
 	if !strings.Contains(text, "Setup wizard 1/") {
 		t.Errorf("wizard rule label missing in render: %q", text)
 	}
-	if !strings.Contains(text, "Provider name [local]: local") {
+	if plain := ansiAnyRE.ReplaceAllString(text, ""); !strings.Contains(plain, "Provider name [local]: local") {
 		t.Errorf("wizard prompt prefix missing in editor: %q", text)
 	}
 	if strings.Contains(text, "cancel=cancel") {

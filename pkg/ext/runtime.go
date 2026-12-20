@@ -464,7 +464,7 @@ func (c *RuntimeClient) handleServerMethod(ctx context.Context, method string, p
 			return nil, err
 		}
 		return map[string]any{"ok": ok}, nil
-	case "ui.input", "ui.editor":
+	case "ui.input":
 		if ui == nil {
 			return nil, errors.New("ui unavailable")
 		}
@@ -473,6 +473,65 @@ func (c *RuntimeClient) handleServerMethod(ctx context.Context, method string, p
 			return nil, err
 		}
 		return map[string]any{"value": out}, nil
+	case "ui.editor":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		title := runtimeParamString(params, "title")
+		def := runtimeParamString(params, "default", "defaultValue")
+		var out string
+		var err error
+		if eu, ok := ui.(interface {
+			Editor(context.Context, string, string) (string, error)
+		}); ok {
+			out, err = eu.Editor(ctx, title, def)
+		} else {
+			out, err = ui.Input(ctx, title, def)
+		}
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"value": out}, nil
+	case "ui.custom", "ui.overlay":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ou, ok := ui.(interface {
+			SetCustomOverlay(map[string]any) error
+		})
+		if !ok {
+			return nil, errors.New("ui.custom: unavailable")
+		}
+		spec := map[string]any{}
+		if nested, ok := params["spec"].(map[string]any); ok {
+			for k, v := range nested {
+				spec[k] = v
+			}
+		}
+		for k, v := range params {
+			if k == "spec" {
+				continue
+			}
+			if _, exists := spec[k]; !exists {
+				spec[k] = v
+			}
+		}
+		if err := ou.SetCustomOverlay(spec); err != nil {
+			return nil, err
+		}
+		return map[string]any{"ok": true}, nil
+	case "ui.removecustom", "ui.removecustomoverlay":
+		if ui == nil {
+			return nil, errors.New("ui unavailable")
+		}
+		ou, ok := ui.(interface {
+			RemoveCustomOverlay(string)
+		})
+		if !ok {
+			return nil, errors.New("ui.removeCustom: unavailable")
+		}
+		ou.RemoveCustomOverlay(runtimeParamString(params, "id"))
+		return map[string]any{"ok": true}, nil
 	}
 	c.muState.Lock()
 	caps := c.capabilities

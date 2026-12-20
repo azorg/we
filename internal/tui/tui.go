@@ -197,6 +197,8 @@ type session struct {
 	renderedStart         int
 	renderedVisible       int
 	renderedPromptLines   []int
+	renderedCols          int
+	scrollbarShown        bool
 	selection             textSelection
 	modelPatterns         []string
 	skillPaths            []string
@@ -724,8 +726,36 @@ func (s *session) fillMessageBackground(line, bg string, width int) string {
 	return line
 }
 
+func insertSoftwareCursor(line string, col int) string {
+	rs := []rune(line)
+	if col < 0 {
+		col = 0
+	}
+	if col >= len(rs) {
+		rs = append(rs, ' ')
+		col = len(rs) - 1
+	}
+	before := string(rs[:col])
+	ch := string(rs[col])
+	after := string(rs[col+1:])
+	return before + "\x1b[7m" + ch + "\x1b[27m" + after
+}
+
 func (s *session) sayMarkdown(text string) {
 	s.separateWelcome()
+	if s.ui != nil {
+		if r, ok := s.ui.LookupRenderer("message", "assistant"); ok && r.Render != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			out, err := r.Render(ctx, map[string]any{"role": "assistant", "text": text})
+			cancel()
+			if err == nil && strings.TrimSpace(out) != "" {
+				for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+					s.transcript = append(s.transcript, sanitize(line))
+				}
+				return
+			}
+		}
+	}
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
 	style.Text, style.Background = s.assistantMessageCodes()
 	style.Heading = firstNonEmpty(s.theme.MDHeading, s.theme.Header)
@@ -747,6 +777,43 @@ func (s *session) sayMarkdown(text string) {
 	for _, line := range markdown.Render(text, style) {
 		s.transcript = append(s.transcript, line)
 	}
+}
+
+func stripOSCPrefix(s string) string {
+	for strings.HasPrefix(s, "\x1b]") {
+		end := -1
+		for j := 2; j < len(s); j++ {
+			if s[j] == 0x07 {
+				end = j + 1
+				break
+			}
+			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
+				end = j + 2
+				break
+			}
+		}
+		if end < 0 {
+			break
+		}
+		s = s[end:]
+	}
+	return s
+}
+
+func containsSGR(s string) bool {
+	for i := 0; i+1 < len(s); i++ {
+		if s[i] != 0x1b || s[i+1] != '[' {
+			continue
+		}
+		j := i + 2
+		for j < len(s) && !(s[j] >= 0x40 && s[j] <= 0x7e) {
+			j++
+		}
+		if j < len(s) && s[j] == 'm' {
+			return true
+		}
+	}
+	return false
 }
 
 func firstNonEmpty(vals ...string) string {
@@ -1512,6 +1579,19 @@ func truncateLine(s string, max int) string {
 }
 
 func (s *session) renderToolEntry(e toolEntry) []string {
+	if s.ui != nil {
+		if r, ok := s.ui.LookupRenderer("tool", e.Name); ok && r.Render != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			out, err := r.Render(ctx, map[string]any{
+				"tool": e.Name, "input": e.Input, "output": e.Output,
+				"is_error": e.IsError, "running": e.Running,
+			})
+			cancel()
+			if err == nil && strings.TrimSpace(out) != "" {
+				return strings.Split(strings.TrimRight(out, "\n"), "\n")
+			}
+		}
+	}
 	status := "running"
 	if !e.Running {
 		if e.IsError {
@@ -1906,7 +1986,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 	// The banner itself lives in the version package; the fixed footer keeps
 	// working directory, model, mode, theme and redaction.
 	if regular {
-		s.say(s.tr("regular.banner", version.BuildInfo()))
+		s.say(s.tr("regular.banner", welcomeVersionLine()))
 	}
 	welcome := s.startupWelcomeLines(s.colors)
 	s.transcript = prependWelcome(welcome, s.transcript)
@@ -2018,6 +2098,10 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		}
 		if s.pendingApproval != nil {
 			s.handleApprovalInput(b, in.Fd(), out)
+			renderDue(true)
+			continue
+		}
+		if s.ui != nil && s.ui.OverlayBlocking() && s.pendingApproval == nil && s.trustMenu == nil && s.picker == "" && !s.ui.hasDialog() && s.cfgMenu == nil && s.modelMenu == nil {
 			renderDue(true)
 			continue
 		}
@@ -2409,6 +2493,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	all, allGroups := buildTranscript(cols - 1)
 	overflow := len(all) > visible || s.scroll > 0
 	showScroll := overflow && mode != "hidden"
+	if s.regularMode {
+		showScroll = false
+	}
 	if showScroll && mode == "auto" {
 		showScroll = !s.scrollbarVisibleUntil.IsZero() && time.Now().Before(s.scrollbarVisibleUntil)
 		if !showScroll {
@@ -2446,6 +2533,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.renderedAll = all
 	s.renderedStart = start
 	s.renderedVisible = visible
+	s.renderedCols = cols
+	s.scrollbarShown = showScroll
 	s.renderedPromptLines = append([]int(nil), promptStarts...)
 	lines := all[start:end]
 	lineGroups := allGroups[start:end]
@@ -2492,13 +2581,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if _, bg := s.messageGroupCodes(group); bg != "" {
 				rowBG = bg
 			}
-			if strings.Contains(line, "\x1b[") {
+			if containsSGR(line) {
 				if rowBG != "" {
 					line = s.fillMessageBackground(line, rowBG, availWidth)
 				}
 			} else {
-				trimmed := strings.TrimLeft(line, " ")
-				label := strings.TrimSpace(line)
+				plainLine := stripOSCPrefix(strings.TrimLeft(line, " "))
+				trimmed := strings.TrimLeft(plainLine, " ")
+				label := strings.TrimSpace(plainLine)
 				switch {
 				case label == "You:" || label == "Assistant:":
 					if _, bg := s.messageGroupCodes(group); bg != "" {
@@ -2636,6 +2726,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if markdown.VisibleWidth(text) > cols {
 				text = markdown.Truncate(text, cols)
 			}
+			if idx == cursorRow && !s.cfg.ShowHardwareCursor && !menuOverlay && s.colors {
+				text = insertSoftwareCursor(text, cursorCol)
+			}
 			if text != "" {
 				switch {
 				case menuOverlay:
@@ -2688,6 +2781,22 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	if len(outRows) > rows {
 		outRows = outRows[:rows]
+	}
+	for _, ov := range uiSnap.overlays {
+		if !ov.Visible {
+			continue
+		}
+		boxLines, x, y := RenderOverlayBox(ov, cols, rows, false, "")
+		for i, bl := range boxLines {
+			row := y - 1 + i
+			if row < 0 || row >= rows {
+				continue
+			}
+			for len(outRows) <= row {
+				outRows = append(outRows, "")
+			}
+			outRows[row] = composeOverlayLine(outRows[row], bl, x-1, cols)
+		}
 	}
 	for i := range outRows {
 		outRows[i] = s.applyBaseBackground(outRows[i], cols)
@@ -2760,7 +2869,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		s.editorTop = editorTop
 	}
 	cursorShow := "\x1b[?25h"
-	if editorHidden || s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") {
+	if editorHidden || s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") || (!s.cfg.ShowHardwareCursor && s.colors) {
 		cursorShow = "\x1b[?25l"
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)

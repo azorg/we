@@ -6,9 +6,9 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 # Тестирование TUI `we` (tmux + pi parity)
 
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
-`REQ-TUI-001..032`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
+`REQ-TUI-001..055`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..UI-047`; новые чеки добавляются по мере реализации без
+(`UI-001..055`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -278,3 +278,32 @@ go test ./internal/tui -run TestGoldenFrames
 (`0001.tui-pi-parity.md`, `TUI-CHECKS.tsv`). Связанные:
 `scripts/tui-pty-test.py`, `internal/tui/tui_test.go`,
 `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/quality/DECISIONS.md`.
+
+## S3 unit-backed checks (UI-048..UI-055)
+
+- **UI-048** (`REQ-TUI-015`): session picker search `re:`/`"phrase"`,
+  `Tab` scope current/all, `Ctrl+P` path, `Ctrl+S` sort, `Ctrl+N` named,
+  `Ctrl+R` rename, `Ctrl+D` delete with confirmation; line commands
+  `/resume rename|delete --yes`; tests `session_picker_test.go`.
+- **UI-049** (`REQ-TUI-015`): `/tree` labels/time (`Shift+L`/`Shift+T`),
+  fold/unfold (`Ctrl+Left/Right`), filters (`Ctrl+D/T/U/L/A/O`), query
+  search; tests `session_picker_test.go`, `tree_test.go`.
+- **UI-050** (`REQ-TUI-014`): selection drag/copy-on-select (OSC 52),
+  right-click OSC 8 URL/selection, scrollbar drag; tests
+  `selection_test.go`, `scroll_nav.go`.
+- **UI-051** (`REQ-TUI-014`): OSC 133 A/B/C prompt boundaries,
+  `Ctrl+Shift+Up/Down` jumps, half-page scroll, jump-to-latest; tests
+  `selection_test.go`, `scroll_nav.go`.
+- **UI-052** (`REQ-TUI-011`): suspend/resume, SIGTERM/SIGHUP restore,
+  Kitty protocol 1+2+4 with modifyOtherKeys fallback, regular renderer
+  without alt-screen/rules/scrollbar, software cursor; tests
+  `terminal_protocol_test.go`, `selection_test.go`, tmux `UI-013`.
+- **UI-053** (`REQ-TUI-016`): full semantic tokens, OSC 10/11/4/2031
+  palette parsing, automatic light/dark theme, color depth detection;
+  tests `theme_tokens_test.go`, `palette_test.go`.
+- **UI-054** (`REQ-TUI-017`): markdown tables/italic/strike/syntax/OSC 8/
+  OSC 133/LaTeX-Mermaid fallback; tests `pkg/markdown/render_test.go`.
+- **UI-055** (`REQ-TUI-018`): multiline `ui.editor`, custom overlays
+  (anchor/width/height/margin/visible/blocked), message/entry/tool
+  renderers, Lua/Go/Python UI bridge; tests `uihost_test.go`,
+  `custom_overlay_test.go`, `pkg/ext/ui_test.go`, `runtime_test.go`.

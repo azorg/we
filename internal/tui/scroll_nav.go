@@ -64,3 +64,31 @@ func (s *session) promptJump(dir int) {
 }
 
 // EOF: "scroll_nav.go"
+
+// jumpScrollbar maps a click/drag at screen row y on the scrollbar track to a
+// transcript scroll offset.
+func (s *session) jumpScrollbar(y int) {
+	if s.renderedVisible < 1 || len(s.renderedAll) == 0 {
+		return
+	}
+	if y < 1 {
+		y = 1
+	}
+	if y > s.renderedVisible {
+		y = s.renderedVisible
+	}
+	total := len(s.renderedAll)
+	maxScroll := total - s.renderedVisible
+	if maxScroll <= 0 {
+		s.scroll = 0
+		return
+	}
+	s.touchScrollbar()
+	s.scroll = (s.renderedVisible - y) * maxScroll / max(1, s.renderedVisible-1)
+	if s.scroll < 0 {
+		s.scroll = 0
+	}
+	if s.scroll > maxScroll {
+		s.scroll = maxScroll
+	}
+}

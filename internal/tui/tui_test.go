@@ -241,8 +241,11 @@ func TestRawRenderShowsCursorAtEditor(t *testing.T) {
 	}
 	defer f.Close()
 	theme, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.ShowHardwareCursor = true
 	s := &session{
 		out:        f,
+		cfg:        cfg,
 		mode:       core.PermissionChat,
 		modelRef:   "m",
 		themeName:  "dark",
@@ -291,7 +294,9 @@ func TestRenderRawAdaptsToResize(t *testing.T) {
 	}
 	defer f.Close()
 	theme, _ := LookupTheme("dark")
-	s := &session{out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+	cfg := config.Default()
+	cfg.ShowHardwareCursor = true
+	s := &session{out: f, cfg: cfg, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"line1", "line2"}}
 	s.cursor = 4
 	s.renderRawAt(f, []rune("abcd"), 80, 24)
@@ -1096,8 +1101,10 @@ func TestPiLayoutScrollbarAndRows(t *testing.T) {
 	}
 	defer f.Close()
 	theme, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.ShowHardwareCursor = true
 	s := &session{
-		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		out: f, cfg: cfg, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
 	}
 	for i := 0; i < 40; i++ {
@@ -1968,8 +1975,10 @@ func TestJumpToLatestIndicatorMouseClick(t *testing.T) {
 	}
 	defer f.Close()
 	theme, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.ShowHardwareCursor = true
 	s := &session{
-		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		out: f, cfg: cfg, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
 	}
 	for i := 0; i < 40; i++ {
@@ -2013,8 +2022,10 @@ func TestScrollbarModes(t *testing.T) {
 	}
 	defer f.Close()
 	theme, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.ShowHardwareCursor = true
 	s := &session{
-		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		out: f, cfg: cfg, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
 	}
 	for i := 0; i < 40; i++ {
@@ -2209,8 +2220,10 @@ func TestCompactLayout40x10(t *testing.T) {
 	}
 	defer f.Close()
 	theme, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.ShowHardwareCursor = true
 	s := &session{
-		out: f, mode: core.PermissionChat, modelRef: "provider/model",
+		out: f, cfg: cfg, mode: core.PermissionChat, modelRef: "provider/model",
 		themeName: "dark", theme: theme, redaction: redact.NewDefault(),
 		opts: Options{WorkDir: "/tmp/very/long/project-name"},
 	}

@@ -306,3 +306,30 @@ for line in sys.stdin:
 }
 
 // EOF: "runtime_test.go"
+
+func TestRuntimeBridgeEditorAndOverlay(t *testing.T) {
+	ui := &fakeUI{editor: "a\nb"}
+	c := &RuntimeClient{ui: ui}
+	res, err := c.handleServerMethod(context.Background(), "ui.editor", map[string]any{"title": "t", "default": "x"})
+	if err != nil {
+		t.Fatalf("ui.editor: %v", err)
+	}
+	if m, ok := res.(map[string]any); !ok || m["value"] != "a\nb" {
+		t.Errorf("ui.editor result = %+v", res)
+	}
+	_, err = c.handleServerMethod(context.Background(), "ui.custom", map[string]any{
+		"id": "p1", "anchor": "center", "text": "hello", "visible": true, "blocked": true,
+	})
+	if err != nil {
+		t.Fatalf("ui.custom: %v", err)
+	}
+	if len(ui.overlays) != 1 || ui.overlays["p1"] == nil {
+		t.Fatalf("overlays = %+v", ui.overlays)
+	}
+	if _, err := c.handleServerMethod(context.Background(), "ui.removeCustom", map[string]any{"id": "p1"}); err != nil {
+		t.Fatalf("ui.removeCustom: %v", err)
+	}
+	if len(ui.overlays) != 0 {
+		t.Fatalf("overlay not removed")
+	}
+}

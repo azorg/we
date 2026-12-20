@@ -47,6 +47,7 @@ type uiSnapshot struct {
 	workingIndicator   string
 	hiddenThinkingText string
 	dialog             *uiDialogView
+	overlays           []OverlaySpec
 }
 
 // emitExtension delivers a lifecycle event to extension hooks when the
@@ -72,6 +73,7 @@ type Renderer struct {
 type UIHost struct {
 	mu            sync.Mutex
 	renderers     []Renderer
+	overlays      *OverlayRegistry
 	interactive   bool
 	notifications []string
 	status        string
@@ -86,7 +88,7 @@ type UIHost struct {
 }
 
 // NewUIHost returns an empty UI host.
-func NewUIHost() *UIHost { return &UIHost{} }
+func NewUIHost() *UIHost { return &UIHost{overlays: NewOverlayRegistry()} }
 
 // SetInteractive enables blocking dialogs (raw TUI mode).
 func (h *UIHost) SetInteractive(v bool) {
@@ -268,6 +270,9 @@ func (h *UIHost) snapshot() uiSnapshot {
 		workingIndicator:   h.workingInd,
 		hiddenThinkingText: h.hiddenThink,
 	}
+	if h.overlays != nil {
+		snap.overlays = h.overlays.Active()
+	}
 	if len(h.notifications) > 0 {
 		snap.notifications = append([]string(nil), h.notifications...)
 		h.notifications = nil
@@ -353,6 +358,144 @@ func (h *UIHost) Input(ctx context.Context, title, defaultValue string) (string,
 		return "", errors.New("dialog cancelled")
 	}
 	return res.value, nil
+}
+
+// Editor opens a multiline text editor dialog (Enter submits, Shift+Enter or
+// Ctrl+J inserts a newline, Esc cancels).
+func (h *UIHost) Editor(ctx context.Context, title, defaultValue string) (string, error) {
+	res, err := h.runDialog(ctx, uiDialog{kind: "editor", title: title, def: defaultValue, input: []rune(defaultValue)})
+	if err != nil {
+		return "", err
+	}
+	if !res.ok {
+		return "", errors.New("dialog cancelled")
+	}
+	return res.value, nil
+}
+
+// SetCustomOverlay stores or replaces a custom extension overlay. The spec
+// accepts anchor, width, height, margin, visible, blocked and content/lines.
+func (h *UIHost) SetCustomOverlay(spec map[string]any) error {
+	if h == nil {
+		return errors.New("ui unavailable")
+	}
+	if h.overlays == nil {
+		h.overlays = NewOverlayRegistry()
+	}
+	id := ""
+	if v, ok := spec["id"]; ok && v != nil {
+		id = fmt.Sprint(v)
+	}
+	if id == "" {
+		return errors.New("overlay id is required")
+	}
+	ov := OverlaySpec{
+		ID:      id,
+		Anchor:  mapString(spec, "anchor"),
+		Visible: mapBoolDefault(spec, "visible", true),
+		Blocked: mapBoolDefault(spec, "blocked", false),
+	}
+	if w, ok := mapInt(spec, "width"); ok {
+		ov.Width = w
+	}
+	if hgt, ok := mapInt(spec, "height"); ok {
+		ov.Height = hgt
+	}
+	if margin, ok := mapInt(spec, "margin"); ok {
+		ov.Margin = margin
+	}
+	switch v := spec["content"].(type) {
+	case []string:
+		ov.Content = append([]string(nil), v...)
+	case []any:
+		for _, item := range v {
+			ov.Content = append(ov.Content, fmt.Sprint(item))
+		}
+	case string:
+		ov.Content = strings.Split(v, "\n")
+	}
+	if len(ov.Content) == 0 {
+		switch v := spec["lines"].(type) {
+		case []string:
+			ov.Content = append([]string(nil), v...)
+		case []any:
+			for _, item := range v {
+				ov.Content = append(ov.Content, fmt.Sprint(item))
+			}
+		}
+	}
+	if text := mapString(spec, "text"); text != "" && len(ov.Content) == 0 {
+		ov.Content = strings.Split(text, "\n")
+	}
+	h.overlays.Set(ov)
+	return nil
+}
+
+// RemoveCustomOverlay deletes one custom overlay by ID.
+func (h *UIHost) RemoveCustomOverlay(id string) {
+	if h == nil || h.overlays == nil {
+		return
+	}
+	h.overlays.Remove(id)
+}
+
+// Overlays returns active overlays for compositing.
+func (h *UIHost) Overlays() []OverlaySpec {
+	if h == nil || h.overlays == nil {
+		return nil
+	}
+	return h.overlays.Active()
+}
+
+// OverlayBlocking reports whether a visible blocking overlay is active.
+func (h *UIHost) OverlayBlocking() bool {
+	if h == nil || h.overlays == nil {
+		return false
+	}
+	return h.overlays.Blocking()
+}
+
+func mapString(m map[string]any, key string) string {
+	if v, ok := m[key]; ok && v != nil {
+		return strings.TrimSpace(fmt.Sprint(v))
+	}
+	return ""
+}
+
+func mapInt(m map[string]any, key string) (int, bool) {
+	v, ok := m[key]
+	if !ok || v == nil {
+		return 0, false
+	}
+	switch x := v.(type) {
+	case int:
+		return x, true
+	case int64:
+		return int(x), true
+	case float64:
+		return int(x), true
+	default:
+		var n int
+		if _, err := fmt.Sscanf(fmt.Sprint(v), "%d", &n); err == nil {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+func mapBoolDefault(m map[string]any, key string, def bool) bool {
+	v, ok := m[key]
+	if !ok || v == nil {
+		return def
+	}
+	switch x := v.(type) {
+	case bool:
+		return x
+	case string:
+		return strings.EqualFold(strings.TrimSpace(x), "true") || x == "1"
+	default:
+		return def
+	}
 }
 
 func (h *UIHost) resolveDialog(res uiDialogResult) bool {
@@ -455,6 +598,33 @@ func (h *UIHost) handleDialogKey(key string) bool {
 				d.input = append(d.input, []rune(key)...)
 			}
 		}
+	case "editor":
+		switch key {
+		case "enter":
+			val := string(d.input)
+			if val == "" {
+				val = d.def
+			}
+			h.mu.Unlock()
+			h.resolveDialog(uiDialogResult{value: val, ok: true})
+			return true
+		case "shift+enter", "ctrl+j":
+			d.input = append(d.input, '\n')
+		case "escape", "ctrl+c":
+			h.mu.Unlock()
+			h.resolveDialog(uiDialogResult{err: errors.New("dialog cancelled")})
+			return true
+		case "backspace":
+			if len(d.input) > 0 {
+				d.input = d.input[:len(d.input)-1]
+			}
+		default:
+			if len([]rune(key)) == 1 {
+				d.input = append(d.input, []rune(key)...)
+			} else if key != "" && !strings.Contains(key, "+") {
+				d.input = append(d.input, []rune(key)...)
+			}
+		}
 	}
 	h.mu.Unlock()
 	return true
@@ -507,6 +677,9 @@ func (h *UIHost) handleDialogLine(line string) bool {
 		}
 		h.resolveDialog(uiDialogResult{value: line, ok: true})
 		return true
+	case "editor":
+		h.resolveDialog(uiDialogResult{value: line, ok: true})
+		return true
 	}
 	return false
 }
@@ -537,6 +710,15 @@ func (v *uiDialogView) lines() []string {
 		lines = append(lines, "[y] yes  [n] no")
 	case "input":
 		lines = append(lines, "> "+v.input)
+	case "editor":
+		parts := strings.Split(v.input, "\n")
+		for i, p := range parts {
+			if i == 0 {
+				lines = append(lines, "> "+p)
+			} else {
+				lines = append(lines, "  "+p)
+			}
+		}
 	}
 	return lines
 }

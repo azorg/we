@@ -109,3 +109,90 @@ func TestUIHostDialogsAndRender(t *testing.T) {
 		}
 	}
 }
+
+func TestUIHostEditorDialogMultiline(t *testing.T) {
+	h := NewUIHost()
+	h.SetInteractive(true)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	ch := make(chan string, 1)
+	go func() {
+		v, err := h.Editor(ctx, "notes", "")
+		if err == nil {
+			ch <- v
+		}
+	}()
+	deadline := time.Now().Add(time.Second)
+	for !h.hasDialog() && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	for _, k := range []string{"x", "shift+enter", "y", "enter"} {
+		h.handleDialogKey(k)
+	}
+	if got := <-ch; got != "x\ny" {
+		t.Errorf("editor dialog = %q, want x\\ny", got)
+	}
+}
+
+func TestUIHostCustomOverlayRenderAndBlocking(t *testing.T) {
+	h := NewUIHost()
+	if err := h.SetCustomOverlay(map[string]any{
+		"id": "panel", "anchor": "top-left", "width": 16, "height": 4, "margin": 1,
+		"visible": true, "blocked": true, "content": []any{"overlay-line"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !h.OverlayBlocking() || len(h.Overlays()) != 1 {
+		t.Fatalf("overlay state = %+v blocking=%v", h.Overlays(), h.OverlayBlocking())
+	}
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{out: f, ui: h, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, transcript: []string{"hello"}}
+	s.renderRawAt(f, []rune("a"), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	if !strings.Contains(string(data), "overlay-line") {
+		t.Errorf("custom overlay not composited: %q", string(data))
+	}
+	h.RemoveCustomOverlay("panel")
+	if h.OverlayBlocking() || len(h.Overlays()) != 0 {
+		t.Errorf("overlay not removed")
+	}
+}
+
+func TestExtensionRenderersUsedByTUI(t *testing.T) {
+	h := NewUIHost()
+	if err := h.RegisterToolRenderer("bash", "custom bash", func(_ context.Context, input any) (string, error) {
+		m, _ := input.(map[string]any)
+		return "custom-tool:" + m["tool"].(string), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.RegisterMessageRenderer("assistant", "custom assistant", func(_ context.Context, input any) (string, error) {
+		m, _ := input.(map[string]any)
+		return "custom-message:" + m["text"].(string), nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.RegisterEntryRenderer("label", "custom entry", func(_ context.Context, input any) (string, error) {
+		return "entry", nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s := &session{ui: h}
+	lines := s.renderToolEntry(toolEntry{Name: "bash", Input: "echo hi", Output: "hi"})
+	if len(lines) != 1 || lines[0] != "custom-tool:bash" {
+		t.Errorf("tool renderer lines = %v", lines)
+	}
+	s.sayMarkdown("hello")
+	if len(s.transcript) != 1 || s.transcript[0] != "custom-message:hello" {
+		t.Errorf("message renderer transcript = %v", s.transcript)
+	}
+	if _, ok := h.LookupRenderer("entry", "label"); !ok {
+		t.Errorf("entry renderer missing")
+	}
+}

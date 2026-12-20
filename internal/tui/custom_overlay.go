@@ -276,3 +276,29 @@ func (r *OverlayRegistry) OverlayIDs() []string {
 }
 
 // EOF: "custom_overlay.go"
+
+// composeOverlayLine replaces columns [startCol, startCol+len(box)) of base
+// with box content in visible cells, preserving the row width limit.
+func composeOverlayLine(base, box string, startCol, cols int) string {
+	if startCol < 0 {
+		startCol = 0
+	}
+	if cols < 1 {
+		cols = 1
+	}
+	baseRunes := visibleLineRunes(base)
+	boxRunes := visibleLineRunes(box)
+	if len(baseRunes) < startCol+len(boxRunes) {
+		grow := startCol + len(boxRunes) - len(baseRunes)
+		baseRunes = append(baseRunes, []rune(strings.Repeat(" ", grow))...)
+	}
+	for i, r := range boxRunes {
+		if startCol+i < len(baseRunes) {
+			baseRunes[startCol+i] = r
+		}
+	}
+	if len(baseRunes) > cols {
+		baseRunes = baseRunes[:cols]
+	}
+	return string(baseRunes)
+}

@@ -93,3 +93,56 @@ func TestPromptMarkersNavigationHalfPageAndSelection(t *testing.T) {
 }
 
 // EOF: "selection_test.go"
+
+func TestSoftwareCursorAndScrollbarDrag(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	th, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.ShowHardwareCursor = false
+	var many []string
+	for i := 0; i < 30; i++ {
+		many = append(many, "line")
+	}
+	s := &session{
+		out: f, cfg: cfg, colors: true, rawMode: true, mode: "chat", modelRef: "m",
+		themeName: "dark", theme: th, redaction: redact.NewDefault(),
+		opts: Options{WorkDir: t.TempDir()}, transcript: many,
+	}
+	s.renderRawAt(f, []rune("abc"), 80, 24)
+	if !s.scrollbarShown {
+		t.Fatalf("expected overflow scrollbar for long transcript")
+	}
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	if !strings.Contains(text, "\x1b[7m") || !strings.Contains(text, "\x1b[?25l") {
+		t.Errorf("software cursor/hidden hardware cursor missing: %q", text)
+	}
+	s.renderedAll = make([]string, 100)
+	s.renderedVisible = 20
+	s.jumpScrollbar(1)
+	if s.scroll == 0 {
+		t.Errorf("scrollbar drag to top did not scroll")
+	}
+	s.jumpScrollbar(20)
+	if s.scroll != 0 {
+		t.Errorf("scrollbar drag to bottom scroll=%d, want 0", s.scroll)
+	}
+	// Regular mode suppresses full-width rules and alternate-screen scrollbar.
+	s.regularMode = true
+	s.transcript = []string{"regular transcript"}
+	if err := f.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.renderRawAt(f, []rune("x"), 80, 24)
+	data, _ = os.ReadFile(f.Name())
+	if strings.Contains(string(data), strings.Repeat("─", 80)) || s.scrollbarShown {
+		t.Errorf("regular mode still draws fullscreen rules/scrollbar: %q", string(data))
+	}
+}

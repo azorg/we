@@ -1661,6 +1661,10 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	}
 	// Drag selection motion events (bit 32).
 	if button&32 != 0 {
+		if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+			s.jumpScrollbar(y)
+			return
+		}
 		if s.selection.active && s.selection.drag {
 			s.extendSelection(x, y)
 		}
@@ -1670,6 +1674,14 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		if button&3 == 0 && s.selection.drag {
 			s.finishSelection()
 		}
+		return
+	}
+	if button&3 == 0 && button&32 != 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+		s.jumpScrollbar(y)
+		return
+	}
+	if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+		s.jumpScrollbar(y)
 		return
 	}
 	if button&3 == 2 {

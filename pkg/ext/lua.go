@@ -903,12 +903,63 @@ func (r *LuaRuntime) installAPI() {
 			if L.GetTop() >= 2 {
 				def = L.OptString(2, "")
 			}
-			out, err := r.opts.UI.Input(context.Background(), title, def)
+			var out string
+			var err error
+			if eu, ok := r.opts.UI.(interface {
+				Editor(context.Context, string, string) (string, error)
+			}); ok {
+				out, err = eu.Editor(context.Background(), title, def)
+			} else {
+				out, err = r.opts.UI.Input(context.Background(), title, def)
+			}
 			if err != nil {
 				L.RaiseError("ui.editor: %v", err)
 				return 0
 			}
 			L.Push(lua.LString(out))
+			return 1
+		}),
+		"custom": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.UI == nil {
+				L.RaiseError("ui unavailable")
+				return 0
+			}
+			ou, ok := r.opts.UI.(interface {
+				SetCustomOverlay(map[string]any) error
+			})
+			if !ok {
+				L.RaiseError("ui.custom: unavailable")
+				return 0
+			}
+			spec := map[string]any{}
+			if L.GetTop() >= 2 && L.Get(1).Type() != lua.LTTable {
+				spec["id"] = L.CheckString(1)
+				spec = luaTableToMap(L.Get(2))
+				spec["id"] = L.CheckString(1)
+			} else {
+				spec = luaTableToMap(L.Get(1))
+			}
+			if err := ou.SetCustomOverlay(spec); err != nil {
+				L.RaiseError("ui.custom: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
+		"removeCustom": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.UI == nil {
+				L.RaiseError("ui unavailable")
+				return 0
+			}
+			ou, ok := r.opts.UI.(interface {
+				RemoveCustomOverlay(string)
+			})
+			if !ok {
+				L.RaiseError("ui.removeCustom: unavailable")
+				return 0
+			}
+			ou.RemoveCustomOverlay(strings.TrimSpace(L.CheckString(1)))
+			L.Push(lua.LTrue)
 			return 1
 		}),
 	})
