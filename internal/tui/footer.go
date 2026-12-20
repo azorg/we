@@ -147,6 +147,75 @@ func (s *session) pricing() (core.Pricing, bool) {
 	return p, p.HasMonetaryTariff()
 }
 
+// addUsageForDisplay merges completed-session usage with the current Run's
+// cumulative usage for footer display without mutating either value.
+func addUsageForDisplay(base, live core.Usage) core.Usage {
+	out := base
+	out.InputTokens += live.InputTokens
+	out.OutputTokens += live.OutputTokens
+	out.TotalTokens += live.TotalTokens
+	out.RequestBytes += live.RequestBytes
+	out.ResponseBytes += live.ResponseBytes
+	out.DurationMs += live.DurationMs
+	out.EnergyKWh += live.EnergyKWh
+	out.Cost += live.Cost
+	if live.CostKnown {
+		out.CostKnown = true
+		out.Currency = live.Currency
+	}
+	return out
+}
+
+// estimateLiveCost provides a provisional token/energy cost while a request
+// is streaming before the provider reports exact usage.
+func (s *session) estimateLiveCost(p core.Pricing) (float64, bool) {
+	in, out := s.iterTXToks, s.iterRXToks
+	if in == 0 && out == 0 {
+		return 0, false
+	}
+	cost := 0.0
+	if p.HasTokenPricing() {
+		cost += (float64(in)*p.InputCost + float64(out)*p.OutputCost) / 1e6
+	}
+	if p.EnergyPriceKWh > 0 {
+		var kwh float64
+		if p.EnergyJPerToken > 0 {
+			kwh = float64(in+out) * p.EnergyJPerToken / 3_600_000
+		} else if p.PowerWatts > 0 && !s.busyStart.IsZero() {
+			kwh = p.PowerWatts * time.Since(s.busyStart).Seconds() / 3_600_000
+		}
+		if kwh > 0 {
+			cost += kwh * p.EnergyPriceKWh
+		}
+	}
+	if cost == 0 && !p.HasTokenPricing() && p.EnergyPriceKWh == 0 {
+		return 0, false
+	}
+	return cost, true
+}
+
+// displayUsage returns cumulative session usage plus current-run usage while
+// busy (with a provisional streaming estimate until exact usage arrives).
+func (s *session) displayUsage() core.Usage {
+	u := s.usage
+	if !s.busy {
+		return u
+	}
+	u = addUsageForDisplay(u, s.liveUsage)
+	if !s.liveUsage.CostKnown {
+		if p, ok := s.pricing(); ok {
+			if est, ok := s.estimateLiveCost(p); ok {
+				u.Cost += est
+				u.CostKnown = true
+				if strings.TrimSpace(u.Currency) == "" {
+					u.Currency = p.CurrencyOrDefault()
+				}
+			}
+		}
+	}
+	return u
+}
+
 // costText returns the footer cost text only when a tariff/pricing is
 // configured in settings; otherwise cost is omitted entirely.
 func (s *session) costText() (string, bool) {
@@ -154,7 +223,7 @@ func (s *session) costText() (string, bool) {
 	if !ok {
 		return "", false
 	}
-	u := s.usage
+	u := s.displayUsage()
 	if !u.CostKnown {
 		u.CostKnown = true
 		u.Cost = 0
@@ -166,7 +235,7 @@ func (s *session) costText() (string, bool) {
 }
 
 func (s *session) footerCostFG() string {
-	if s.usage.CostKnown {
+	if s.displayUsage().CostKnown {
 		return s.theme.Success
 	}
 	return s.theme.Muted

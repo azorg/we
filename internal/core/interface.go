@@ -48,6 +48,9 @@ type Event struct {
 
 	// DurationMs is the elapsed tool execution time for tool events.
 	DurationMs int64
+
+	// Usage is the cumulative usage for the current Run on EventUsage.
+	Usage Usage
 }
 
 // Pricing configures optional per-model API token prices (per 1M tokens) and

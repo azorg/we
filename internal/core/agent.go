@@ -417,6 +417,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		usage.ResponseBytes += resp.WireBytes
 		usage.DurationMs += callDur.Milliseconds()
 		usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
+		emit(Event{Type: EventUsage, Usage: usage})
 		totalTokens := usage.TotalTokens
 		if totalTokens == 0 {
 			totalTokens = usage.InputTokens + usage.OutputTokens

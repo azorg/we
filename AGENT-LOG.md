@@ -3310,6 +3310,22 @@
   `go test -race ./pkg/proxy ./internal/config ./internal/llm` PASS,
   `make check` PASS (tmux 43/43, e2e 17/17). Push не выполнялся (`D-07`).
 
+## Сессия 2026-12-20: BUG 0039 — live-обновление `cost:` в футере при `Working`
+
+- Причина: `s.usage` обновлялся только после завершения всего `core.Run`
+  (`applyExecResult`), а `core` не эмитил промежуточный usage; в `Working`
+  футер показывал стоимость предыдущего запроса/0.
+- Исправление: `core.EventUsage` (накопленный usage текущего Run после
+  каждого вызова провайдера); TUI хранит `liveUsage`, обрабатывает событие,
+  `displayUsage()`/`estimateLiveCost()` обновляют `cost:` в реальном
+  времени (оценка по текущей итерации до точного usage), после завершения
+  Run live-usage очищается без двойного счёта.
+- Тесты: `TestAgentEmitsUsageEventPerProviderCall`,
+  `TestBusyCostUpdatesFromUsageEventsAndStreamEstimate`,
+  `TestBusyFooterShowsCostAfterModelOnlyWhenItFits`; документ
+  `doc/ai/bugs/0039.tui-cost-live-update.md`, SPEC `REQ-TUI-029`/`SPEC-T`
+  уточнены. `go test ./internal/core ./internal/tui -count=1` PASS.
+
 ## Сессия 2026-12-21: переделка методики/протокола коридора 0.0.1 и автопрогон (WE-0063)
 
 - По указанию Автора переписаны без устаревших команд план

@@ -88,6 +88,7 @@ type session struct {
 	jumpWidth             int
 	pendingKeyAction      string
 	usage                 core.Usage
+	liveUsage             core.Usage
 	skills                []ext.Skill
 	prompts               []ext.Prompt
 	busy                  bool
@@ -1190,6 +1191,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.iterRXBytes = 0
 	s.iterTXToks = s.approxTokens(s.busySent)
 	s.iterRXToks = 0
+	s.liveUsage = core.Usage{}
 	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
 	execCtx = s.webContext(execCtx)
@@ -1244,6 +1246,8 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.clearRetryStatus()
 		s.ensureIntermediateGroup()
 		s.streamThinking += ev.Delta
+	case core.EventUsage:
+		s.liveUsage = ev.Usage
 	case core.EventTurnEnd:
 		s.clearRetryStatus()
 		s.flushToolEntries()
@@ -1324,6 +1328,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		}
 	}
 	s.busy = false
+	s.liveUsage = core.Usage{}
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""

@@ -689,13 +689,19 @@ pi/opencode/codewhale.
   тариф и вся строка 1 вместе с полем помещается в ширину терминала
   `cols` без переноса/усечения**; иначе (или без тарифа) `cost:` на
   строке 1 MUST отсутствовать, а поле MUST NOT переноситься/разрываться;
-  в режиме ввода `cost:` на строке 1 отсутствует всегда. В компактном
+  значение `cost:` во время работы MUST обновляться по мере поступления
+  usage от провайдера (после каждого вызова) и MAY показывать оценку по
+  текущей итерации до получения точного usage; оно MUST NOT оставаться
+  значением предыдущего запроса; в режиме ввода `cost:` на строке 1
+  отсутствует всегда. В компактном
   футере (<80 колонок или <24 строк) одна строка: в работе — спиннер +
   `Working`/`Retrying` + необязательный `tok/s` + `RXtok:`/`TXtok:` (без
   `model:`/`cost:`), в вводе — сокращённые `dir:`/`model:` (без
   провайдера), затем при достаточной ширине/высоте поля `mode:`,
   `think:`, `sess:`, `ctx:`, `cost:` в этом порядке (поля сверх ширины
   опускаются). Проверка: `TestBusyFooterShowsCostAfterModelOnlyWhenItFits`,
+  `TestBusyCostUpdatesFromUsageEventsAndStreamEstimate`,
+  `TestAgentEmitsUsageEventPerProviderCall`,
   `TestWorkingStatusShowsCurrentIterationCounters`,
   `TestWorkingStatusShowsTokenRateAfterWorking`, `TestCompactLayout40x10`,
   `UI-018`, `UI-020`, `UI-034`, `UI-040`, golden/PTY/tmux; `SPEC-T`

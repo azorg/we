@@ -11,6 +11,9 @@ const (
 	// EventUserMessage is emitted when a queued steering/follow-up prompt is
 	// delivered into the conversation; Delta carries the prompt text.
 	EventUserMessage EventType = "user_message"
+	// EventUsage is emitted after each provider call with cumulative usage
+	// for the current Run so interactive frontends can update live cost/counters.
+	EventUsage EventType = "usage"
 )
 
 // EOF: "agent_events.go"

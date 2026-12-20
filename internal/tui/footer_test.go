@@ -133,7 +133,7 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 		iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
 	}
 	base := "dir:/tmp/project  git:-  model:p/m"
-	costSeg := "  cost:$0.0123"
+	costSeg := "  cost:$0.0173"
 	fitCols := markdown.VisibleWidth(base) + markdown.VisibleWidth(costSeg)
 	lines := s.fullFooterLines(200)
 	if len(lines) != 2 {
@@ -182,3 +182,42 @@ func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
 }
 
 // EOF: "footer_test.go"
+
+func TestBusyCostUpdatesFromUsageEventsAndStreamEstimate(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m": {InputCost: 1, OutputCost: 2, Currency: "USD", ContextWindow: 128000},
+		}},
+	}
+	cfg.DefaultModel = "p/m"
+	s := &session{
+		cfg: cfg, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: th,
+		opts: Options{WorkDir: "/tmp/project"}, busy: true,
+		usage:      core.Usage{CostKnown: true, Cost: 0.01, Currency: "USD"},
+		iterTXToks: 1000, iterRXToks: 500,
+	}
+	// Before exact usage arrives, the streaming iteration provides a live estimate.
+	if got, ok := s.costText(); !ok || got != "$0.0120" {
+		t.Fatalf("streaming estimate cost = %q ok=%v, want $0.0120", got, ok)
+	}
+	// Exact usage event from the current Run replaces the estimate.
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		CostKnown: true, Cost: 0.004, Currency: "USD",
+		InputTokens: 1000, OutputTokens: 500, TotalTokens: 1500,
+	}})
+	if got, _ := s.costText(); got != "$0.0140" {
+		t.Fatalf("usage event cost = %q, want $0.0140", got)
+	}
+	if s.liveUsage.TotalTokens != 1500 {
+		t.Fatalf("liveUsage = %+v", s.liveUsage)
+	}
+	// Idle footer after completion uses completed usage, not stale live usage.
+	s.busy = false
+	s.liveUsage = core.Usage{}
+	s.accountUsage(core.Usage{CostKnown: true, Cost: 0.004, Currency: "USD"})
+	if got, _ := s.costText(); got != "$0.0140" {
+		t.Fatalf("completed cost = %q, want $0.0140", got)
+	}
+}

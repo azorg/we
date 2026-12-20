@@ -1779,6 +1779,15 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   PASS (tmux 43/43, e2e 17/17), профильные тесты и race PASS,
   `debt-check` PASS (`active=3`, `findings=0`).
 
+## Сессия 2026-12-20: BUG 0039 — `cost:` в футере обновляется live
+
+- Добавлено `core.EventUsage` (накопленный usage текущего Run после
+  каждого вызова провайдера); TUI обновляет `cost:` в `Working` из
+  `liveUsage` и оценки текущей итерации до точного usage, без двойного
+  счёта после завершения Run. Документ `doc/ai/bugs/0039.tui-cost-live-update.md`;
+  тесты `TestAgentEmitsUsageEventPerProviderCall`,
+  `TestBusyCostUpdatesFromUsageEventsAndStreamEstimate`.
+
 ## Сессия 2026-12-21: автоматический коридорный прогон 0.0.1 (ADR-0022)
 
 - По указанию Автора методика (план 0060) и протокол 0016 переписаны
