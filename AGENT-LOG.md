@@ -2741,3 +2741,41 @@
 - Проверки: `go test ./...` PASS, `make cli-pty-check` PASS,
   `make check` PASS (37/37 tmux); коммит `6a56fd4` в `develop`, без push
   (`D-07`).
+
+## Сессия 2026-12-20: коридор 0.0.1 — этапы 5–9 (функционально пройдены)
+
+- Этап 5 (default/selector): CLI `model default` / `set default-model
+  last|auto|default` и возврат к явной ссылке; TUI line-mode `/config
+  model ...` и `/model opencode-go/deepseek-v4-pro` ↔ Flash; негатив
+  `bogus` отклонён; `default-model`/`last-model` = Flash, validate PASS.
+  Найден и исправлен дефект 0032
+  (`doc/ai/bugs/0032.default-ref-not-cleared.md`): `saveModelsFile`
+  удаляет `default-ref` при пустом поле; регресс
+  `TestExplicitDefaultModelClearsPersistedDefaultRef`; артефакты
+  `build/corridor/2026-12-20-stage5-selectors/`.
+- Этап 6 (темы): TUI `/theme light` → `theme: light`; CLI `config theme
+  set dark` → `dark`, `theme show`/`get`, негатив `nope`; validate PASS;
+  артефакты `build/corridor/2026-12-20-stage6-themes/`.
+- Этап 7 (права): reset project → CLI `permissions read-all` (4 правила)
+  → TUI `/permissions allow write '**'`/`edit '**'` (6 правил `**`);
+  негатив session не persisted; права 0600/0700. Найден и исправлен
+  дефект 0033 (`doc/ai/bugs/0033.tui-quoted-command-args.md`):
+  `splitCommandFields` (`internal/tui/cmdline.go`) honors quotes;
+  регресс `TestSplitCommandFieldsQuotedArgs`; артефакты
+  `build/corridor/2026-12-20-stage7-permissions/`.
+- Этап 8 (энергия): CLI `models calibrate backpc-q4/qwen4-35b-a3b
+  --context-tokens 4096 --runs 3` PASS (27 с, median
+  `energy-j-per-token 0.0255437`); TUI line-mode `/energy calibrate
+  bigpc-q4/qwen4-35b-a3b --power-watts 350 --runs 1 --context-tokens
+  1024` PASS (`0.1282198`; попытка на 512 не получила иглу — отмечено
+  как чувствительность reasoning-модели, конфиг не изменён);
+  `/energy show` отражает `method: j-per-token`; validate PASS;
+  артефакты `build/corridor/2026-12-20-stage8-energy/`.
+- Этап 9 (итог): validate/config show/models --json/permissions
+  list --json/stat/auth status/secret scan PASS; 6 моделей, 6 project
+  правил `**`, `theme: dark`, `default-model`/`last-model` = Flash,
+  `auth.yaml` 0600 (credential только `opencode-go`), секретов в
+  конфигах нет; артефакты `build/corridor/2026-12-20-stage9-final/`.
+- Протокол: `doc/ai/qa/0016.corridor-0.0.1.md` §2.11–2.15 и таблица
+  этапов; UX-оценка Автора по этапам 5–9 и решение о готовности/релизе
+  ожидают Автора; push (`D-07`) не выполнялся.

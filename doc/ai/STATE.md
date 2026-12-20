@@ -1394,3 +1394,26 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   PTY `wizard_pty_check`/`wizard_scope_clean_check`; `SPEC-B` §2.0a.
 - Проверки: `go test ./...` PASS, `make check` PASS (37/37); коммит
   `6a56fd4` в `develop`, без push (`D-07`).
+
+## Сессия 2026-12-20: коридор 0.0.1 — этапы 5–9 (функционально пройдены)
+
+- Этап 5: default/selector CLI+TUI (last/auto/default/явная ссылка,
+  `/model` Pro↔Flash, негатив bogus) PASS; дефект 0032
+  (`default-ref` не удалялся `saveModelsFile`) исправлен, регресс
+  `TestExplicitDefaultModelClearsPersistedDefaultRef`.
+- Этап 6: темы TUI `/theme light` → CLI `config theme set dark`,
+  validate PASS, негатив `nope`.
+- Этап 7: права reset project → CLI `read-all` → TUI `allow write/edit
+  '**'` (6 правил `**`), session не persisted; дефект 0033 (TUI
+  slash-команды сохраняли quote-символы в аргументах) исправлен
+  `splitCommandFields`, регресс `TestSplitCommandFieldsQuotedArgs`.
+- Этап 8: `backpc-q4` CLI calibration 4096×3 PASS
+  (`energy-j-per-token 0.0255437`); `bigpc-q4` TUI `/energy calibrate
+  1024×1` PASS (`0.1282198`; 512×1 не получил иглу — замечание);
+  `/energy show` `method: j-per-token`.
+- Этап 9: validate/show/models/permissions/auth/secret scan PASS;
+  6 моделей, 6 правил `**`, theme dark, default/last Flash, права
+  0700/0640/0600, утечек секретов нет.
+- Артефакты: `build/corridor/2026-12-20-stage5-selectors/` …
+  `2026-12-20-stage9-final/`; протокол `doc/ai/qa/0016.corridor-0.0.1.md`
+  §2.11–2.15; UX-оценка Автора и решение о готовности ожидают Автора.
