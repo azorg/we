@@ -147,7 +147,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/config", Category: "Models/settings", Short: "open the unified configuration tree",
-			Description: "Single configuration/state tree rooted at config with branches config, models, keys, mcp, permissions, trust and auth. Bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <branch> enters a branch and /config <branch> <operation> [args] runs branch operations. Direct forms: /config get|set|unset <branch:path> [value], /config show [branch|path], /config validate, /config reload. /config models covers providers, models, credentials, default-model, energy and calibration; /config keys covers keybindings.",
+			Description: "Single configuration/state tree rooted at config with branches config, models, keys, mcp, permissions, trust and auth. Bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <branch> enters a branch and /config <branch> <operation> [args] runs branch operations (config branch also provides non-mutating redaction status|preview). Direct forms: /config get|set|unset <branch:path> [value], /config show [branch|path], /config validate, /config reload. /config models covers providers, models, credentials, default-model, energy and calibration; /config keys covers keybindings.",
 			Usage:       "/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|<branch> [<operation> [args...]]]",
 			Args: []commandArgHint{
 				{Name: "action|branch", Description: "get|set|unset|show|validate|reload or config|models|keys|mcp|permissions|trust|auth", Values: func(s *session, prior []string) []completionItem {

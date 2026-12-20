@@ -3285,3 +3285,5 @@
   blanklines, sast, secdev, safe-go-scan, go test, idea, PTY, tmux 43/43).
 - Отчёт/остатки: план 0067 §9, `doc/ai/qa/0020.config-tree.md`; активные
   алиасы пусты, движок готов к явным алиасам; push не выполнялся (`D-07`).
+
+- Консистентность документации/поверхности: реализован TUI `/config config redaction status|preview` (совпадает с CLI и документацией), тест `TestConfigRedactionStatusAndPreview`; обновлены протоколы `0020`/`0001` и `SPEC-T`; полный аудит README/FAQ/man/руководств/встроенного `--help` на старые команды и алиасы — чисто.

@@ -1760,3 +1760,5 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   PTY, docs-i18n, glossary, trace, arch, secdev, safe-go-scan); отчёт —
   план 0067 §9, протокол `doc/ai/qa/0020.config-tree.md`; push не
   выполнялся (`D-07`).
+
+- Доисправление консистентности (2026-12-20): TUI `/config config redaction status|preview` реализован и покрыт `TestConfigRedactionStatusAndPreview` (ранее документация обещала путь, а TUI возвращал `unknown config operation "redaction"`); статус/preview совпадают с CLI; `doc/ai/qa/0020.config-tree.md`, `0001.tui-pi-parity.md`, `SPEC-T` синхронизированы.

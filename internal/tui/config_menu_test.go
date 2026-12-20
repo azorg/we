@@ -174,6 +174,29 @@ func TestConfigMenuLineModeTreeAndHiddenAuth(t *testing.T) {
 	}
 }
 
+func TestConfigRedactionStatusAndPreview(t *testing.T) {
+	s := setupTestSession(t)
+	out := s.handleCommand("/config config redaction status")
+	for _, want := range []string{
+		"redaction: enabled", "entities:", "allowlist:", "tags:", "style: placeholder",
+		`markers: enabled prefix="#hide[" close="]" escape="\\"`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("redaction status missing %q:\n%s", want, out)
+		}
+	}
+	preview := s.handleCommand("/config config redaction preview alice@example.com")
+	if strings.Contains(preview, "alice@example.com") || !strings.Contains(preview, "__WE_") {
+		t.Errorf("redaction preview = %q", preview)
+	}
+	if out := s.handleCommand("/config config redaction preview"); !strings.Contains(out, "text is required") {
+		t.Errorf("empty preview = %q", out)
+	}
+	if out := s.handleCommand("/config config redaction off"); !strings.Contains(out, "not an operation") {
+		t.Errorf("removed redaction setting = %q", out)
+	}
+}
+
 func TestConfigMenuRender80x24PlainAndNoColor(t *testing.T) {
 	s := setupTestSession(t)
 	s.rawMode = true

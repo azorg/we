@@ -861,6 +861,9 @@ func (s *session) handleConfigCommand(args []string) string {
 		if branch == config.BranchKeys {
 			return s.configKeysOperation(args[1:])
 		}
+		if branch == config.BranchConfig && strings.EqualFold(args[1], "redaction") {
+			return s.configRedactionOperation(args[2:])
+		}
 		if branch == config.BranchAuth {
 			if op := strings.ToLower(args[1]); op == "set" || op == "login" {
 				return s.startAuthHiddenInput(args[2:])
@@ -1196,6 +1199,54 @@ func (s *session) startAuthHiddenInput(args []string) string {
 	s.cfgMenu = st
 	st.syncInput(view, true)
 	return s.configMenuText(view)
+}
+
+// configRedactionOperation implements /config config redaction status|preview
+// using the live session configuration and redaction engine. Settings are
+// changed only through config:redaction.* leaves.
+func (s *session) configRedactionOperation(args []string) string {
+	if len(args) == 0 {
+		return "error: usage: /config config redaction <status|preview> [text]"
+	}
+	sub := strings.ToLower(strings.TrimSpace(args[0]))
+	switch sub {
+	case "status":
+		cfg := s.cfg
+		markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
+		style := strings.ToLower(strings.TrimSpace(cfg.Redaction.Style))
+		if style == "format" {
+			style = "surrogate"
+		}
+		if style != "surrogate" {
+			style = "placeholder"
+		}
+		lines := []string{
+			"redaction: " + enabledWord(!cfg.Redaction.Disable),
+			"entities: " + strings.Join(cfg.Redaction.Entities, ","),
+			fmt.Sprintf("allowlist: %d", len(cfg.Redaction.Allowlist)),
+			fmt.Sprintf("tags: %d", len(cfg.Redaction.Tags)),
+			"style: " + style,
+			fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q",
+				enabledWord(markersEnabled), prefix, closeSeq, escape),
+		}
+		return strings.Join(lines, "\n")
+	case "preview":
+		text := ""
+		if len(args) >= 2 {
+			text = strings.Join(args[1:], " ")
+		}
+		if strings.TrimSpace(text) == "" {
+			return "error: /config config redaction preview: text is required"
+		}
+		if s.redaction == nil {
+			return text
+		}
+		return s.redaction.MaskForProvider(text)
+	case "on", "off", "markers", "style":
+		return fmt.Sprintf("error: /config config redaction %s is not an operation; use /config set config:redaction.<field> <value>", sub)
+	default:
+		return fmt.Sprintf("error: unknown redaction operation %q (operations: status, preview)", args[0])
+	}
 }
 
 func (s *session) configKeysOperation(args []string) string {
