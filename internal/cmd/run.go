@@ -37,6 +37,7 @@ func (runApp) Description() string { return "run one prompt (with tools) and pri
 // Run implements App.
 func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if handled, code := handleHierHelp(streams, "run", args); handled {
+		printExtensionManifestHelp(streams.Stdout, args)
 		return code
 	}
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
@@ -89,7 +90,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
 	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum response tokens per model call (0: config/default)")
 	fs.IntVar(&maxSteps, "max-steps", 0, "maximum tool/model steps (0: config/default)")
-	if err := fs.Parse(args); err != nil {
+	cleanArgs, extFlagVals, ferr := extractExtensionFlags(fs, args, false)
+	if ferr != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v (try --help)\n", ferr)
+		return 2
+	}
+	if err := fs.Parse(cleanArgs); err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v (try --help)\n", err)
 		return 2
 	}
@@ -124,89 +130,27 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
-	if listModels {
-		cfg, err := config.LoadWorkspace("", workDir, trustedProject)
-		if err != nil {
-			return printConfigError(streams, "we run --list-models", err)
-		}
-		entries := config.FilterModels(cfg.ListModels(), strings.Join(fs.Args(), " "))
-		entries = filterModelsByProvider(entries, provider)
-		entries = config.FilterModelsByPatterns(entries, modelPatterns)
-		printModelEntries(streams.Stdout, entries)
-		return 0
-	}
-	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
-		prompt = readPromptStdin(streams)
-	}
-	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
-		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
-		return 2
-	}
 	cfg, err := config.LoadWorkspace("", workDir, trustedProject)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
-		return 1
+		return printConfigError(streams, "we run", err)
 	}
 	restoreOffline := applyConfigOffline(cfg)
 	defer restoreOffline()
 	if strings.TrimSpace(modelsPatterns) == "" {
 		modelPatterns = cfg.EffectiveModelPatterns()
 	}
-	systemText, err := loadPromptFlag(systemPrompt)
-	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: system-prompt: %v\n", err)
-		return 1
-	}
-	appendText, err := joinAppendPrompts(appendPrompts)
-	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: append-system-prompt: %v\n", err)
-		return 1
-	}
-	ref, err := resolveRunRef(cfg, provider, model)
-	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
-		return 2
-	}
-	resolved, err := cfg.Resolve(ref)
-	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
-		if len(cfg.ListModels()) == 0 {
-			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we config models` or `we tui`")
+
+	extTimeout := extensionTimeoutFromConfig(cfg)
+	host := newExtHost(workDir, trustedProject, extTimeout, nil)
+	if !noTools {
+		for _, w := range applyManifestProvidersToConfig(&cfg, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions) {
+			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
 		}
-		return 2
 	}
-	if strings.TrimSpace(model) != "" || strings.TrimSpace(provider) != "" {
-		_ = config.RecordLastModel(config.DefaultDir(), resolved.Ref)
-	}
-	if baseURL != "" {
-		resolved.BaseURL = baseURL
-	}
-	thinking := resolved.Thinking
-	if thinking == "" {
-		thinking = cfg.EffectiveDefaultThinkingLevel(resolved.Provider, resolved.Model)
-	}
-	if thinkingFlag != "" {
-		norm := llm.NormalizeThinking(thinkingFlag)
-		if norm == "" {
-			fmt.Fprintf(streams.Stderr, "we run: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
-			return 2
-		}
-		thinking = norm
-	}
-	thinking = clampThinking(cfg, resolved, thinking)
+
 	if permission == "" {
 		permission = cfg.PermissionMode
 	}
-	if maxTokens <= 0 {
-		maxTokens = cfg.MaxTokens
-		if resolved.MaxTokens > 0 {
-			maxTokens = resolved.MaxTokens
-		}
-	}
-	if maxSteps <= 0 {
-		maxSteps = cfg.MaxSteps
-	}
-	sessionDir = resolveSessionDir(sessionDir, cfg)
 	permMode := core.PermissionChat
 	parsedMode, modeErr := perm.ParseMode(permission)
 	if modeErr != nil {
@@ -227,67 +171,16 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			permMode = core.PermissionMode(capped)
 		}
 	}
-	key := apiKey
-	if !previewRequest {
-		if key == "" {
-			resolvedKey, err := config.ResolveAPIKey(resolved, config.DefaultDir())
-			if err != nil {
-				fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
-				return 1
-			}
-			key = resolvedKey
-		}
-		if key == "" && llm.APIRequiresKey(resolved.API) {
-			envHint := resolved.APIKeyEnv
-			if envHint == "" {
-				envHint = "the provider API key env"
-			}
-			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we config auth set)\n", resolved.Ref, envHint)
-			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config models` (CLI), `we tui`, or `we config auth set --provider %s --api-key-stdin`\n", resolved.Provider)
-			return 2
-		}
+	systemText, err := loadPromptFlag(systemPrompt)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: system-prompt: %v\n", err)
+		return 1
 	}
-
-	var attachments []llm.ContentBlock
-	if mode != "rpc" {
-		expanded, att, err := expandAtInput(prompt, workDir)
-		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
-			return 1
-		}
-		prompt = expanded
-		attachments = att
+	appendText, err := joinAppendPrompts(appendPrompts)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: append-system-prompt: %v\n", err)
+		return 1
 	}
-
-	store := session.NewFileStore(sessionDir)
-	var sess *session.Session
-	var history []llm.Message
-	if !sessSel.noSession {
-		sess, err = resolveSessionSelection(ctx, store, workDir, resolved.Ref, sessSel)
-		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
-			return 1
-		}
-		if sess == nil {
-			sess = &session.Session{Header: session.Header{Cwd: workDir, Model: resolved.Ref}}
-			if sessSel.sessionID != "" {
-				sess.Header.ID = sessSel.sessionID
-			} else if sessSel.session != "" && !strings.ContainsRune(sessSel.session, os.PathSeparator) {
-				sess.Header.ID = sessSel.session
-			}
-			if sess.Header.ID == "" {
-				sess.Header.ID = session.NewID()
-			}
-		}
-		if strings.TrimSpace(sessSel.name) != "" {
-			sess.Header.Name = strings.TrimSpace(sessSel.name)
-		}
-		history = sess.Messages
-		if sess.WebToolsEnabled() && len(splitToolSpecs(toolkit)) == 0 {
-			toolkit = append(toolkit, "+web_search,+web_fetch")
-		}
-	}
-
 	var redaction *redact.Engine
 	if !cfg.Redaction.Disable {
 		redaction = redact.New(redactionOptions(cfg))
@@ -326,21 +219,214 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	defer mcpCleanup()
-	extDispatch := func(context.Context, string, any) {}
+	host.redaction = redaction
+	host.subagents = subagents
+	host.roles = roles
+	host.mode = permMode
+	host.perms = permSvc
+	host.logger = logger
+	host.audit = auditRec
+	var sess *session.Session
+	host.session = func() *session.Session { return sess }
+	extRes := &extLoadResult{cleanup: func() {}, flags: map[string]*extFlagDecl{}, host: host, dispatch: func(context.Context, string, any) {}}
 	if !noTools {
-		var extCleanup func()
-		var extWarnings []string
-		var extErr error
-		extCleanup, extWarnings, extDispatch, extErr = registerExtensionToolsWithEvents(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
-		if extErr != nil {
-			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", extErr)
+		extRes, err = registerExtensionToolsFullHost(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extTimeout, host)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: extensions: %v\n", err)
 			return 1
 		}
-		defer extCleanup()
-		for _, w := range extWarnings {
+		defer extRes.cleanup()
+		for _, w := range extRes.warnings {
+			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
+		}
+		for _, w := range host.applyProvidersToConfig(&cfg) {
 			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
 		}
 	}
+	extDispatch := extRes.dispatch
+	if extDispatch == nil {
+		extDispatch = func(context.Context, string, any) {}
+	}
+	emit := func(name string, payload map[string]any) {
+		extDispatch(ctx, name, payload)
+	}
+	if code, ok := validateExtensionFlagConflicts(extRes, fs, "we run", streams); !ok {
+		return code
+	}
+	if code, ok := applyExtensionFlags(ctx, extRes, fs, extFlagVals, "we run", streams); !ok {
+		return code
+	}
+	// Session lifecycle and resource discovery events are emitted once the
+	// extension hosts are attached.
+	emit("project_trust", map[string]any{"workdir": workDir, "trusted": trustedProject})
+	emit("resources_discover", map[string]any{
+		"workdir": workDir, "trusted": trustedProject,
+		"tools": len(registry.Names()), "offline": offlineMode(),
+	})
+	if sessSel.fork != "" {
+		emit("session_before_fork", map[string]any{"source": sessSel.fork, "workdir": workDir})
+	}
+	if sessSel.resume || sessSel.continueLatest || sessSel.session != "" || sessSel.sessionID != "" {
+		emit("session_before_switch", map[string]any{
+			"resume": sessSel.resume, "continue": sessSel.continueLatest,
+			"session": sessSel.session, "session_id": sessSel.sessionID, "workdir": workDir,
+		})
+	}
+	if listModels {
+		entries := config.FilterModels(cfg.ListModels(), strings.Join(fs.Args(), " "))
+		entries = filterModelsByProvider(entries, provider)
+		entries = config.FilterModelsByPatterns(entries, modelPatterns)
+		printModelEntries(streams.Stdout, entries)
+		return 0
+	}
+	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
+		prompt = readPromptStdin(streams)
+	}
+	if mode != "rpc" && strings.TrimSpace(prompt) != "" {
+		if out, ok, cerr := executeExtensionCommand(ctx, extRes.commands, prompt); ok {
+			if cerr != nil {
+				fmt.Fprintf(streams.Stderr, "we run: %v\n", cerr)
+				return 1
+			}
+			if mode == "json" {
+				jsonOut := newJSONEventWriter(streams.Stdout)
+				jsonOut.emit("message", map[string]any{"role": "assistant", "text": out})
+				jsonOut.emit("done", map[string]any{"text": out})
+			} else {
+				fmt.Fprintln(streams.Stdout, out)
+			}
+			emit("session_shutdown", map[string]any{"reason": "command"})
+			return 0
+		}
+	}
+	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
+		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
+		return 2
+	}
+	ref, err := resolveRunRef(cfg, provider, model)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
+	resolved, err := cfg.Resolve(ref)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		if len(cfg.ListModels()) == 0 {
+			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we config models` or `we tui`")
+		}
+		return 2
+	}
+	if strings.TrimSpace(model) != "" || strings.TrimSpace(provider) != "" {
+		_ = config.RecordLastModel(config.DefaultDir(), resolved.Ref)
+	}
+	if baseURL != "" {
+		resolved.BaseURL = baseURL
+	}
+	thinking := resolved.Thinking
+	if thinking == "" {
+		thinking = cfg.EffectiveDefaultThinkingLevel(resolved.Provider, resolved.Model)
+	}
+	if thinkingFlag != "" {
+		norm := llm.NormalizeThinking(thinkingFlag)
+		if norm == "" {
+			fmt.Fprintf(streams.Stderr, "we run: invalid --thinking %q (off|minimal|low|medium|high|xhigh|max)\n", thinkingFlag)
+			return 2
+		}
+		thinking = norm
+	}
+	thinking = clampThinking(cfg, resolved, thinking)
+	host.modelRef = resolved.Ref
+	if maxTokens <= 0 {
+		maxTokens = cfg.MaxTokens
+		if resolved.MaxTokens > 0 {
+			maxTokens = resolved.MaxTokens
+		}
+	}
+	if maxSteps <= 0 {
+		maxSteps = cfg.MaxSteps
+	}
+	sessionDir = resolveSessionDir(sessionDir, cfg)
+	key := apiKey
+	if !previewRequest {
+		if key == "" {
+			resolvedKey, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+			if err != nil {
+				fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
+				return 1
+			}
+			key = resolvedKey
+		}
+		if key == "" && llm.APIRequiresKey(resolved.API) {
+			envHint := resolved.APIKeyEnv
+			if envHint == "" {
+				envHint = "the provider API key env"
+			}
+			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we config auth set)\n", resolved.Ref, envHint)
+			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config models` (CLI), `we tui`, or `we config auth set --provider %s --api-key-stdin`\n", resolved.Provider)
+			return 2
+		}
+	}
+	emit("model_select", map[string]any{"model": resolved.Ref, "provider": resolved.Provider, "thinking": thinking})
+	emit("thinking_level_select", map[string]any{"thinking": thinking, "model": resolved.Ref})
+
+	var attachments []llm.ContentBlock
+	if mode != "rpc" {
+		expanded, att, err := expandAtInput(prompt, workDir)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+			return 1
+		}
+		prompt = expanded
+		attachments = att
+	}
+
+	store := session.NewFileStore(sessionDir)
+	var history []llm.Message
+	if !sessSel.noSession {
+		sess, err = resolveSessionSelection(ctx, store, workDir, resolved.Ref, sessSel)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+			return 1
+		}
+		if sess == nil {
+			sess = &session.Session{Header: session.Header{Cwd: workDir, Model: resolved.Ref}}
+			if sessSel.sessionID != "" {
+				sess.Header.ID = sessSel.sessionID
+			} else if sessSel.session != "" && !strings.ContainsRune(sessSel.session, os.PathSeparator) {
+				sess.Header.ID = sessSel.session
+			}
+			if sess.Header.ID == "" {
+				sess.Header.ID = session.NewID()
+			}
+		}
+		if strings.TrimSpace(sessSel.name) != "" {
+			sess.Header.Name = strings.TrimSpace(sessSel.name)
+		}
+		history = sess.Messages
+		if sess.WebToolsEnabled() && len(splitToolSpecs(toolkit)) == 0 {
+			toolkit = append(toolkit, "+web_search,+web_fetch")
+		}
+	}
+	sessionID := ""
+	if sess != nil {
+		sessionID = sess.Header.ID
+	}
+	emit("session_start", map[string]any{
+		"session_id": sessionID, "workdir": workDir, "model": resolved.Ref,
+		"no_session": sessSel.noSession, "resumed": sessSel.resume || sessSel.continueLatest,
+		"forked": sessSel.fork != "", "name": func() string {
+			if sess != nil {
+				return sess.Header.Name
+			}
+			return ""
+		}(),
+	})
+	if sessSel.fork != "" {
+		emit("session_tree", map[string]any{"session_id": sessionID, "source": sessSel.fork, "kind": "fork"})
+	}
+	defer func() {
+		emit("session_shutdown", map[string]any{"session_id": sessionID, "reason": "run"})
+	}()
 	toolSelection, err := effectiveToolSelection(cfg, toolkit)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
@@ -404,6 +490,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 2
 	}
+	extensionEvent := func(name string, payload map[string]any) {
+		extDispatch(sigCtx, name, payload)
+	}
 	if mode == "rpc" {
 		var rpcHistory []llm.Message
 		if sess != nil {
@@ -430,7 +519,6 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	var jsonOut *jsonEventWriter
 	onEvent := func(ev core.Event) {
-		dispatchCoreEvent(sigCtx, extDispatch, ev)
 		switch ev.Type {
 		case core.EventToolStart:
 			logger.Debug("tool start", "tool", ev.Tool)
@@ -459,7 +547,6 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		})
 		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
 	}
-	extDispatch(sigCtx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
 	res, err := core.Run(sigCtx, core.Options{
 		WorkDir:            workDir,
 		Model:              resolved.Model,
@@ -484,6 +571,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		Pricing:                    pricingFromModel(resolved.ModelConfig),
 		Thinking:                   thinking,
 		OnEvent:                    onEvent,
+		ExtensionEvent:             extensionEvent,
 		Attachments:                attachments,
 		ModelInput:                 resolved.ModelConfig.Input,
 		Audit:                      auditRec,
@@ -501,7 +589,6 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		CompactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 		AutoContinueAtUsageLimit:   cfg.AutoContinueAtUsageLimit,
 	}, prompt)
-	extDispatch(sigCtx, "agent_end", map[string]any{"model": resolved.Ref, "error": err != nil})
 	if err != nil {
 		logger.Debug("run error", "model", resolved.Ref)
 		if !sessSel.noSession && sess != nil && len(res.Messages) > 0 {
@@ -530,6 +617,10 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", err)
 			return 1
 		}
+		emit("session_info_changed", map[string]any{
+			"session_id": sess.Header.ID, "name": sess.Header.Name,
+			"cwd": sess.Header.Cwd, "model": sess.Header.Model,
+		})
 	}
 	if jsonOut != nil {
 		jsonOut.emit("message", map[string]any{"role": "assistant", "text": res.Text})

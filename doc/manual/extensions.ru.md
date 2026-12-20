@@ -1,7 +1,8 @@
 # Руководство автора расширений
 
 Это руководство описывает платформу расширений `we`: манифест, права,
-API рантаймов, упаковку, подпись и диагностику. Платформа поддерживает
+API рантаймов, вызовы возможностей, события, флаги, команды, провайдеры,
+рендереры, упаковку, подпись и диагностику. Платформа поддерживает
 расширения `prompt`, `skill`, `lua`, `go`, `python` и `mcp`.
 
 ## Быстрый старт
@@ -35,12 +36,38 @@ we ext list
 | `description` | да | Строка или отображение `{ru: ..., en: ...}` |
 | `entry` | да | Файл входа относительно каталога расширения |
 | `permissions` | нет | Явная карта возможностей (deny by default) |
-| `provides` | нет | Объявленные tools, commands, hooks или providers |
+| `provides` | нет | Объявленные tools, commands, hooks, providers и renderers |
 | `flags` | нет | Длинные CLI-флаги, регистрируемые расширением |
 
 Неизвестные или неверные значения сообщает `we ext lint`; `--json` печатает
 машиночитаемую диагностику. Wildcard-значения `*` в правах `fs`, `net`,
 `exec` и `secrets` отклоняются.
+
+```yaml
+name: mytool
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Example tool
+  ru: Пример инструмента
+entry: main.lua
+permissions:
+  fs:
+    read: [README.md]
+    write: [out.txt]
+  net: [api.example.com]
+  model: true
+  agent: [worker]
+  storage: true
+provides:
+  tools: [mytool_echo]
+  commands: [mytool_info]
+  hooks: [agent_end]
+  providers: []
+  renderers: []
+flags: ["--mytool-mode"]
+```
 
 ## Права и песочница
 
@@ -69,43 +96,52 @@ permissions:
 - Без bubblewrap процессные рантаймы завершаются явной ошибкой
   `runtime unavailable`; небезопасного fallback нет.
 - Расширения не расширяют права родительского агента и не могут писать
-  конфигурацию агента, trust- или approval-хранилища.
+  конфигурацию агента, trust- или approval-хранилища. Хранилище расширения
+  находится в `~/.we/ext-state/<name>.json` с режимом `0600` и доступно
+  только через возможности `storage.get`/`storage.set`.
 
 ## API рантаймов
 
 ### Capability API
 
-Lua-расширения получают deny-by-default помощники возможностей с проверкой
-по `manifest.permissions`:
+Все вызовы возможностей проверяются по `manifest.permissions` до запуска
+обработчика хоста; отсутствие прав или обработчиков завершается отказом с
+структурированной ошибкой. Обработчики хоста проверяют схему конфигурации и
+правила offline/proxy/redaction, а ошибки и таймауты не роняют ядро.
 
-- `we.fs.read(path)` / `we.fs.write(path, content)` / `we.fs.list(path)`:
-  путь должен быть внутри workspace и указан в `permissions.fs.read` или
-  `permissions.fs.write` (относительные пути разрешаются от workspace);
-- `we.exec.run(command, argsTable)`: команда должна быть в
-  `permissions.exec`; запуск с очищенным окружением и таймаутом;
-- `we.secrets.get(name)`: возвращает значение окружения только если `name`
-  указан в `permissions.secrets`;
-- `we.permission(name)` сообщает объявленные права; `we.log`/`json` — как
-  описано ниже;
-- `we.ui.notify(text)`, `we.ui.setStatus(text)`, `we.ui.setWidget("above"|"below", text)`,
-  `we.ui.setHeader(text)`, `we.ui.setFooter(text)`, `we.ui.setWorkingMessage(text)`,
-  `we.ui.setWorkingIndicator(text)`, `we.ui.setHiddenThinkingLabel(text)`,
-  `we.ui.select(title, options)`, `we.ui.confirm(title)`,
-  `we.ui.input(title, defaultValue)`, `we.ui.editor(title, initial)` дают
-  доступ к UI-API TUI (диалоги требуют raw-режим TUI).
+| Группа | Методы | Право |
+|---|---|---|
+| Конфигурация | `config.get(key)`, `config.set(key, value)`, `config.schema()` | листья ветки `config` по схеме; секретные значения маскируются |
+| Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | шаблоны доменов `permissions.net`; учет offline/proxy/redaction |
+| Модель | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
+| Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
+| Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
+| Хранилище | `storage.get(key)`, `storage.set(key, value)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
+| События | `events.emit(name, payload)`, `on(event, handler)` | внутренние события доставляются подписчикам хуков |
+| Файлы | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | пути чтения/записи `permissions.fs` внутри workspace |
+| Команды | `we.exec.run(command, args)` | команды `permissions.exec` |
+| Секреты | `we.secrets.get(name)` | имена окружения `permissions.secrets` |
+| Интроспекция | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | песочница логов и JSON-помощники |
+| UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | необязательный TUI UI-мост; диалоги требуют raw-режим TUI |
 
-Go/Python-расширения получают объявленные в `permissions.secrets`
-переменные окружения внутри песочницы; сеть включается только при
-`permissions.net`. Зарегистрированные `commands` появляются как TUI-команды
-`/<name>`; вызов отправляет `invoke` с `name = "command:<name>"` и
-`arguments = {"args": [...]}`.
+Lua-расширения получают эти помощники в `we` и глобальные функции
+регистрации, описанные ниже. Go- и Python-расширения вызывают те же
+операции как JSON-RPC запросы к хосту (`config.get`, `config.set`,
+`config.schema`, `net.request`, `model.complete`, `agent.spawn`,
+`session.messages`, `storage.get`, `storage.set`, `events.emit`,
+`permission`) и UI-запросы (`ui.notify`, `ui.status`, `ui.widget`,
+`ui.header`, `ui.footer`, `ui.workingMessage`, `ui.workingIndicator`,
+`ui.hiddenThinkingLabel`, `ui.select`, `ui.confirm`, `ui.input`,
+`ui.editor`); мост `UIHost` хоста передаёт их в активный TUI. Ошибочные
+вызовы UI или возможностей возвращают структурированные ошибки JSON-RPC
+без утечки секретов.
 
 ### Lua API
 
 Файл входа Lua-расширения определяет глобальные функции жизненного цикла.
 `register()` возвращает определения инструментов; `invoke(name, args)`
-выполняет инструмент; `event(name, payload)` получает события жизненного
-цикла; `shutdown()` освобождает ресурсы.
+выполняет инструмент, команду, флаг или рендерер; `event(name, payload)`
+получает события жизненного цикла; `shutdown()` освобождает ресурсы.
 
 ```lua
 function register()
@@ -134,10 +170,30 @@ function shutdown()
 end
 ```
 
+Глобальные функции регистрации: `registerTool`, `registerCommand`,
+`registerShortcut`, `registerFlag`, `registerProvider`,
+`registerMessageRenderer`, `registerEntryRenderer`, `registerToolRenderer`,
+`registerRenderer` и `on(event, handler)`. Пример:
+
+```lua
+registerCommand("hello", {description = "say hello", handler = function(args)
+  return "hello:" .. tostring((args.args or {})[1] or "")
+end})
+registerFlag("--demo-flag", {type = "string", description = "demo", handler = function(args)
+  return {flag = args.name, value = args.value}
+end})
+registerMessageRenderer("notice", {description = "notice", handler = function(args)
+  return "notice:" .. tostring(args.input)
+end})
+registerProvider({name = "local-ext", api = "openai-completions",
+  ["base-url"] = "http://127.0.0.1:8080/v1", models = {"m1"}})
+```
+
+Дублирующиеся имена инструментов, конфликты со встроенными или MCP
+инструментами, дубли флагов и рендереров пропускаются с предупреждениями.
 Доступны помощники `json.encode`/`json.decode`, `we.log`,
-`we.permission(name)` и песочница стандартных библиотек string/table/math.
-Регистрация дублирующихся имён инструментов или конфликтов со встроенными/MCP
-инструментами пропускается с предупреждением.
+`we.permission(name)` и песочница стандартных библиотек
+string/table/math/coroutine.
 
 ### Протокол Go/Python JSON-RPC
 
@@ -148,28 +204,100 @@ end
 
 | Метод | Параметры | Результат |
 |---|---|---|
-| `initialize` | `{name, protocol, permissions}` | `{name, protocol}` |
-| `register` | `{}` | `{tools, commands, hooks}` |
+| `initialize` | `{manifest, permissions}` | `{name, protocol}` |
+| `register` | `{}` | `{tools, commands, hooks, flags, providers, renderers}` |
 | `invoke` | `{name, arguments}` | JSON-значение инструмента |
-| `event` | `{name, payload}` | `{}` |
+| `event` | `{event, payload}` | `{}` (уведомление) |
 | `shutdown` | `{}` | `{}` |
+
+Результат `register` может опускать поля; записи `provides` манифеста
+объединяются с объявлениями рантайма (при совпадении имён побеждает
+рантайм). Процессные расширения могут отправлять хосту серверные
+запросы/уведомления во время обработки `invoke` или `event`, например:
+
+```json
+{"jsonrpc":"2.0","method":"ui.notify","params":{"text":"working"}}
+{"jsonrpc":"2.0","id":900,"method":"config.get","params":{"key":"theme"}}
+{"jsonrpc":"2.0","id":901,"method":"storage.set","params":{"key":"k","value":1}}
+```
 
 Go-расширения должны предоставлять собранный исполняемый entry (например
 `main`, собранный из `main.go`); Python-расширения используют системный
 `python3` и entry-скрипт. `we ext test` собирает исходный код Go entry во
-временный исполняемый файл, затем выполняет sandboxed smoke-проверки `initialize` и
-`register`. Для структурированной диагностики используйте
+временный исполняемый файл, затем выполняет sandboxed smoke-проверки
+`initialize` и `register`. Для структурированной диагностики используйте
 `we ext lint --json`.
 
 ### События и хуки
 
-Расширения объявляют имена хуков в `register()` (массив `hooks` для Lua,
-`hooks` в результате process `register`). Поддерживаемые события жизненного
-цикла: `agent_start`, `agent_end`, `tool_call`, `tool_execution_start`,
-`tool_execution_end`, `tool_result`, `message_update` и `error`.
-Lua-расширения получают их через `event(name, payload)`; Go/Python —
-JSON-RPC запросом `event` с `{name, payload}`. Ошибки хуков изолированы и
-не роняют ядро; хуки не расширяют права родителя.
+Расширения объявляют имена хуков в `register()` (массив `hooks` для Lua
+или `provides.hooks` манифеста). Поддерживаемые события:
+
+- Жизненный цикл: `project_trust`, `resources_discover`, `session_start`,
+  `session_info_changed`, `session_before_switch`, `session_before_fork`,
+  `session_before_compact`, `session_compact`, `session_compact_failed`,
+  `session_before_tree`, `session_tree`, `session_shutdown`.
+- Агент, сообщения и инструменты: `input`, `before_agent_start`,
+  `agent_start`, `agent_end`, `turn_start`, `turn_end`, `message_start`,
+  `message_update`, `message_end`, `tool_call`, `tool_result`,
+  `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
+  `user_bash`, `context`, `context_with_system`,
+  `before_provider_request`, `after_provider_response`,
+  `provider_stream_event`, `model_select`, `thinking_level_select`, `flag`.
+
+Обработчики получают `event` и `payload`; полезная нагрузка содержит только
+идентификаторы, счётчики и несекретные поля. События `before_*`
+отправляются перед соответствующей операцией с контрактом полезной
+нагрузки. Ошибки обработчиков изолированы и не роняют ядро;
+`events.emit(name, payload)` ставится в очередь и доставляется после
+возврата текущего вызова рантайма, чтобы обработчики не могли
+заблокировать рантайм. Lua получает события через `event(name, payload)` и
+`on(event, handler)`; Go/Python-расширения — JSON-RPC уведомлением `event`
+с `{event, payload}`.
+
+### Флаги и команды расширений
+
+Поля `flags` манифеста и записи `registerFlag` рантайма — длинные
+CLI-флаги (`--name` или `--name=value`), доступные в `we run` и `we tui`.
+Они извлекаются до разбора встроенных флагов; конфликты со встроенными
+флагами завершаются явной ошибкой с подсказкой. Каждое вхождение передаётся
+владельцу как `invoke("flag:<name>", {name, value})` (или событием `"flag"`
+с `{name, value}`, если расширение объявляет хук `flag`).
+`we run --help`/`we tui --help` перечисляют флаги из манифестов.
+
+Команды, зарегистрированные расширениями (`registerCommand` или команды
+`register()`), доступны как `/name args` в TUI и как `we run /name args` в
+CLI. Вызов команды отправляет `invoke` с `name = "command:<name>"` и
+`arguments = {"args": [...]}`; вывод печатается или передаётся как JSONL в
+`--mode json`. Команды работают без настройки модели.
+
+### Провайдеры и рендереры (`provides`)
+
+`provides` и регистрация рантайма поддерживают `tools`, `commands`,
+`hooks`, `providers` и `renderers`. Декларативные провайдеры проверяются и
+добавляются в разрешение конфигурации для `we run`/`we tui` (провайдеры из
+файла конфигурации имеют приоритет; дубли и неизвестные ключи дают
+предупреждения и пропускаются):
+
+```yaml
+provides:
+  providers:
+    - name: local-ext
+      api: anthropic-messages
+      base-url: http://127.0.0.1:8080
+      api-key-env: LOCAL_EXT_KEY
+      models:
+        m1:
+          context-window: 64000
+          max-tokens: 1024
+```
+
+Рендереры регистрируются в TUI `UIHost` по виду (`message`, `entry`,
+`tool`) с именем и колбэком (`registerMessageRenderer`,
+`registerEntryRenderer`, `registerToolRenderer` или `provides.renderers`).
+Колбэк вызывается как `invoke("renderer:<kind>:<name>", input)`, когда слой
+рендеринга TUI запрашивает отрисовку; недопустимые виды и дубли
+пропускаются с предупреждениями.
 
 ### Prompt- и skill-рантаймы
 
@@ -220,6 +348,11 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   зарегистрирует инструмент из `register`.
 - Python-инструмент: `we ext new --runtime python pytool`, отредактируйте
   `main.py`, выполните `we ext test pytool` (нужны bubblewrap и `python3`).
+- Lua-команда и флаг: добавьте `registerCommand("hello", ...)` и
+  `registerFlag("--demo-flag", ...)`, затем выполните `we run /hello world`
+  или `we run --demo-flag=value "prompt"`.
+- Провайдер расширения: объявите `provides.providers` в `manifest.yaml`,
+  затем выполните `we run --provider local-ext --model m1 "hello"`.
 - MCP-сервер: настройте
   `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   затем `we config mcp probe docs` и используйте `tool_search`.
@@ -238,3 +371,5 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   передайте `--approve` на один запуск.
 - Дублирующийся инструмент пропущен: переименуйте инструмент или отключите
   конфликтующее расширение; предупреждение называет обе стороны.
+- Флаг расширения отклонён: переименуйте его, чтобы не конфликтовать со
+  встроенным флагом, или проверьте флаги манифестов в `we run --help`.

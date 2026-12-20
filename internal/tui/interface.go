@@ -67,8 +67,12 @@ type Options struct {
 	ExtensionCommands []ExtensionCommand
 
 	// UIHost is the shared UI bridge used by extension UI API calls.
-	UIHost       *UIHost
-	SessionStore *sessionpkg.FileStore
+	UIHost *UIHost
+
+	// ExtensionEvent delivers lifecycle events (session_*, model_select,
+	// thinking_level_select, user_bash) to extension hooks.
+	ExtensionEvent func(name string, payload map[string]any)
+	SessionStore   *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session

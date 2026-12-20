@@ -108,8 +108,12 @@ type LuaRuntime struct {
 	registeredCommands  []map[string]any
 	registeredShortcuts []map[string]any
 	registeredFlags     []map[string]any
+	registeredProviders []map[string]any
+	registeredRenderers []map[string]any
 	toolHandlers        map[string]lua.LValue
 	commandHandlers     map[string]lua.LValue
+	flagHandlers        map[string]lua.LValue
+	rendererHandlers    map[string]lua.LValue
 	eventHandlers       map[string][]lua.LValue
 	storage             map[string]any
 }
@@ -156,6 +160,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 	r := &LuaRuntime{
 		dir: absDir, opts: opts, man: m,
 		toolHandlers: map[string]lua.LValue{}, commandHandlers: map[string]lua.LValue{},
+		flagHandlers: map[string]lua.LValue{}, rendererHandlers: map[string]lua.LValue{},
 		eventHandlers: map[string][]lua.LValue{}, storage: map[string]any{},
 	}
 	if err := r.init(context.Background()); err != nil {
@@ -190,8 +195,12 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 	r.registeredCommands = nil
 	r.registeredShortcuts = nil
 	r.registeredFlags = nil
+	r.registeredProviders = nil
+	r.registeredRenderers = nil
 	r.toolHandlers = map[string]lua.LValue{}
 	r.commandHandlers = map[string]lua.LValue{}
+	r.flagHandlers = map[string]lua.LValue{}
+	r.rendererHandlers = map[string]lua.LValue{}
 	r.eventHandlers = map[string][]lua.LValue{}
 	r.installAPI()
 	data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(r.man.Entry)))
@@ -567,12 +576,104 @@ func (r *LuaRuntime) installAPI() {
 			L.RaiseError("registerFlag: name is required")
 			return 0
 		}
-		_, m, _ := r.luaNamedRegistration(L, 2, "")
+		if !strings.HasPrefix(name, "--") {
+			name = "--" + strings.TrimLeft(name, "-")
+		}
+		_, m, handler := r.luaNamedRegistration(L, 2, name)
 		if m == nil {
 			m = map[string]any{}
 		}
+		if _, exists := r.flagHandlers[name]; exists {
+			L.Push(lua.LFalse)
+			return 1
+		}
 		m["name"] = name
 		r.registeredFlags = append(r.registeredFlags, m)
+		if handler != nil {
+			r.flagHandlers[name] = handler
+		}
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	L.SetGlobal("registerProvider", L.NewFunction(func(L *lua.LState) int {
+		name, m, _ := r.luaNamedRegistration(L, 1, "")
+		if name == "" {
+			L.Push(lua.LFalse)
+			return 1
+		}
+		if m == nil {
+			m = map[string]any{}
+		}
+		if _, exists := m["name"]; exists {
+			if s, ok := m["name"].(string); ok && strings.TrimSpace(s) != "" {
+				name = strings.TrimSpace(s)
+			}
+		}
+		for _, existing := range r.registeredProviders {
+			if strings.TrimSpace(fmt.Sprint(existing["name"])) == name {
+				L.Push(lua.LFalse)
+				return 1
+			}
+		}
+		m["name"] = name
+		r.registeredProviders = append(r.registeredProviders, m)
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	registerRenderer := func(kind string) *lua.LFunction {
+		return L.NewFunction(func(L *lua.LState) int {
+			name, m, handler := r.luaNamedRegistration(L, 1, "")
+			if name == "" {
+				L.RaiseError("register%sRenderer: name is required", kind)
+				return 0
+			}
+			if m == nil {
+				m = map[string]any{}
+			}
+			name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+			key := kind + ":" + name
+			if _, exists := r.rendererHandlers[key]; exists {
+				L.Push(lua.LFalse)
+				return 1
+			}
+			if handler == nil && L.GetTop() >= 2 && L.Get(2).Type() == lua.LTFunction {
+				handler = L.Get(2)
+			}
+			m["name"] = name
+			m["kind"] = kind
+			r.registeredRenderers = append(r.registeredRenderers, m)
+			if handler != nil {
+				r.rendererHandlers[key] = handler
+			}
+			L.Push(lua.LTrue)
+			return 1
+		})
+	}
+	L.SetGlobal("registerMessageRenderer", registerRenderer("message"))
+	L.SetGlobal("registerEntryRenderer", registerRenderer("entry"))
+	L.SetGlobal("registerToolRenderer", registerRenderer("tool"))
+	L.SetGlobal("registerRenderer", L.NewFunction(func(L *lua.LState) int {
+		kind := strings.ToLower(strings.TrimSpace(L.OptString(1, "message")))
+		name, m, handler := r.luaNamedRegistration(L, 2, "")
+		if name == "" {
+			L.RaiseError("registerRenderer: name is required")
+			return 0
+		}
+		if m == nil {
+			m = map[string]any{}
+		}
+		name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+		key := kind + ":" + name
+		if _, exists := r.rendererHandlers[key]; exists {
+			L.Push(lua.LFalse)
+			return 1
+		}
+		m["name"] = name
+		m["kind"] = kind
+		r.registeredRenderers = append(r.registeredRenderers, m)
+		if handler != nil {
+			r.rendererHandlers[key] = handler
+		}
 		L.Push(lua.LTrue)
 		return 1
 	}))
@@ -1284,9 +1385,11 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 		Commands:  mapSliceToAny(r.registeredCommands),
 		Shortcuts: mapSliceToAny(r.registeredShortcuts),
 		Flags:     mapSliceToAny(r.registeredFlags),
+		Providers: mapSliceToAny(r.registeredProviders),
+		Renderers: mapSliceToAny(r.registeredRenderers),
 	}
 	if r.L.GetGlobal("register") == lua.LNil {
-		return reg, nil
+		return mergeManifestProvides(reg, r.man), nil
 	}
 	v, err := r.callGlobal(ctx, "register", nil, 1)
 	if err != nil {
@@ -1304,8 +1407,10 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	reg.Commands = appendUniqueMaps(reg.Commands, extra.Commands, "name")
 	reg.Shortcuts = appendUniqueMaps(reg.Shortcuts, extra.Shortcuts, "key")
 	reg.Flags = appendUniqueMaps(reg.Flags, extra.Flags, "name")
+	reg.Providers = appendUniqueMaps(reg.Providers, extra.Providers, "name")
+	reg.Renderers = appendUniqueMaps(reg.Renderers, extra.Renderers, "name")
 	reg.Hooks = append(reg.Hooks, extra.Hooks...)
-	return reg, nil
+	return mergeManifestProvides(reg, r.man), nil
 }
 
 // Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
@@ -1330,6 +1435,28 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 	}
 	if strings.HasPrefix(name, "command:") {
 		if fn, ok := r.commandHandlers[strings.TrimPrefix(name, "command:")]; ok {
+			v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
+			if err != nil {
+				return nil, err
+			}
+			return r.marshalResult(v)
+		}
+	}
+	if strings.HasPrefix(name, "flag:") {
+		flagName := strings.TrimPrefix(name, "flag:")
+		if !strings.HasPrefix(flagName, "--") {
+			flagName = "--" + strings.TrimLeft(flagName, "-")
+		}
+		if fn, ok := r.flagHandlers[flagName]; ok {
+			v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
+			if err != nil {
+				return nil, err
+			}
+			return r.marshalResult(v)
+		}
+	}
+	if strings.HasPrefix(name, "renderer:") {
+		if fn, ok := r.rendererHandlers[strings.TrimPrefix(name, "renderer:")]; ok {
 			v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
 			if err != nil {
 				return nil, err

@@ -46,6 +46,8 @@ type session struct {
 	exited                bool
 	rawReader             *bufio.Reader
 	lineReader            *bufio.Reader
+	kittyKeys             bool
+	terminalPalette       TerminalPalette
 	themeName             string
 	theme                 Theme
 	colors                bool
@@ -63,6 +65,7 @@ type session struct {
 	lastEscape            time.Time
 	thinking              string
 	rawMode               bool
+	regularMode           bool
 	store                 *sessionpkg.FileStore
 	sess                  *sessionpkg.Session
 	lastResp              string
@@ -190,6 +193,11 @@ type session struct {
 	lastFrame             []string
 	lastFrameCols         int
 	lastFrameRows         int
+	renderedAll           []string
+	renderedStart         int
+	renderedVisible       int
+	renderedPromptLines   []int
+	selection             textSelection
 	modelPatterns         []string
 	skillPaths            []string
 	noSkills              bool
@@ -290,10 +298,18 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if themeName == "" {
 		themeName = "dark"
 	}
-	theme, ok := s.lookupTheme(themeName)
+	autoTheme := strings.EqualFold(themeName, "auto") || strings.EqualFold(themeName, "automatic")
+	lookupName := themeName
+	if autoTheme {
+		lookupName = "dark"
+	}
+	theme, ok := s.lookupTheme(lookupName)
 	if !ok {
-		themeName = "dark"
+		lookupName = "dark"
 		theme, _ = s.lookupTheme("dark")
+		if !autoTheme {
+			themeName = "dark"
+		}
 	}
 	s.themeName = themeName
 	s.theme = theme
@@ -712,17 +728,34 @@ func (s *session) sayMarkdown(text string) {
 	s.separateWelcome()
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
 	style.Text, style.Background = s.assistantMessageCodes()
-	style.Heading = s.theme.Header
-	style.Code = s.theme.Warning
-	style.CodeBlock = s.theme.Text
-	style.Link = s.theme.Prompt
-	style.Muted = s.theme.Muted
-	style.Plus = s.theme.Success
-	style.Minus = s.theme.Error
-	style.Hunk = s.theme.Prompt
+	style.Heading = firstNonEmpty(s.theme.MDHeading, s.theme.Header)
+	style.Bold = firstNonEmpty(s.theme.MDBold, style.Bold)
+	style.Italic = firstNonEmpty(s.theme.MDItalic, style.Italic)
+	style.Strike = firstNonEmpty(s.theme.MDStrike, style.Strike)
+	style.Code = firstNonEmpty(s.theme.MDCode, s.theme.Warning)
+	style.CodeBlock = firstNonEmpty(s.theme.MDCodeBlock, s.theme.Text)
+	style.Link = firstNonEmpty(s.theme.MDLink, s.theme.Prompt)
+	style.Muted = firstNonEmpty(s.theme.MDQuote, s.theme.Muted)
+	style.Plus = firstNonEmpty(s.theme.ToolDiffAdded, s.theme.Success)
+	style.Minus = firstNonEmpty(s.theme.ToolDiffRemoved, s.theme.Error)
+	style.Hunk = firstNonEmpty(s.theme.ToolDiffContext, s.theme.Prompt)
+	style.SyntaxKeyword = firstNonEmpty(s.theme.SyntaxKeyword, style.SyntaxKeyword)
+	style.SyntaxString = firstNonEmpty(s.theme.SyntaxString, style.SyntaxString)
+	style.SyntaxComment = firstNonEmpty(s.theme.SyntaxComment, style.SyntaxComment)
+	style.SyntaxNumber = firstNonEmpty(s.theme.SyntaxNumber, style.SyntaxNumber)
+	style.Hyperlinks = s.colors && s.rawMode
 	for _, line := range markdown.Render(text, style) {
 		s.transcript = append(s.transcript, line)
 	}
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func sanitize(s string) string {
@@ -898,6 +931,9 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	if cmd == "" {
 		return
 	}
+	s.emitExtension("user_bash", map[string]any{
+		"command": cmd, "send_to_model": sendToModel, "workdir": s.opts.WorkDir,
+	})
 	timeout := time.Duration(s.cfg.Limits.BashTimeoutMS) * time.Millisecond
 	if timeout <= 0 {
 		timeout = shellFallbackTimeout
@@ -1673,15 +1709,7 @@ func (s *session) runRegular(ctx context.Context, in, out *os.File) error {
 	if out != nil {
 		s.out = out
 	}
-	s.lineReader = bufio.NewReader(in)
-	s.colors = false
-	s.say(s.tr("regular.banner", version.BuildInfo()))
-	if s.opts.Resume {
-		if msg := s.openSessionPicker(); msg != "" {
-			s.say(msg)
-		}
-	}
-	return s.runLineLoop(ctx, in)
+	return s.runRawMode(ctx, in, out, true)
 }
 
 // runLine runs the degraded/scriptable line mode (no TTY).
@@ -1816,32 +1844,45 @@ func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, boo
 
 // runRaw runs the full-screen-ish raw mode (alternate screen, simple render).
 func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
+	return s.runRawMode(ctx, in, out, false)
+}
+
+func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool) error {
 	restore, err := makeRaw(in)
 	if err != nil {
 		return err
 	}
 	defer restore()
-	_, _ = out.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
-	if s.mouse {
-		_, _ = out.WriteString("\x1b[?1000h\x1b[?1006h")
+	s.regularMode = regular
+	if !regular {
+		_, _ = out.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+		if s.mouse {
+			_, _ = out.WriteString("\x1b[?1000h\x1b[?1006h")
+		}
+	} else {
+		_, _ = out.WriteString("\x1b[?25h\x1b[?2004h")
 	}
 	defer func() {
+		_, _ = out.WriteString(KeyProtocolDisable(s.kittyKeys))
 		_, _ = out.WriteString("\x1b[?2004l")
-		if s.mouse {
+		if s.mouse && !regular {
 			_, _ = out.WriteString("\x1b[?1006l\x1b[?1000l")
 		}
-		_, _ = out.WriteString("\x1b[?25h\x1b[?1049l")
-		// fullscreenExitOutput: leave a compact transcript tail and resume hint
-		// on the normal screen after leaving the alternate screen.
-		lines := s.transcript
-		if len(lines) > maxResourceLines {
-			lines = lines[len(lines)-maxResourceLines:]
+		_, _ = out.WriteString("\x1b[?25h")
+		if !regular {
+			_, _ = out.WriteString("\x1b[?1049l")
+			// fullscreenExitOutput: leave a compact transcript tail and resume hint
+			// on the normal screen after leaving the alternate screen.
+			lines := s.transcript
+			if len(lines) > maxResourceLines {
+				lines = lines[len(lines)-maxResourceLines:]
+			}
+			sid := "memory"
+			if s.sess != nil && s.sess.Header.ID != "" {
+				sid = s.sess.Header.ID
+			}
+			_, _ = out.WriteString(formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
 		}
-		sid := "memory"
-		if s.sess != nil && s.sess.Header.ID != "" {
-			sid = s.sess.Header.ID
-		}
-		_, _ = out.WriteString(formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
@@ -1849,6 +1890,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	s.rawIn = in
 	s.rawOut = out
 	s.restoreTerminal = restore
+	s.queryTerminalCapabilities()
 	if s.ui != nil {
 		s.ui.SetInteractive(true)
 		defer s.ui.SetInteractive(false)
@@ -1863,6 +1905,9 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	// Welcome window: colored ASCII-art banner, build version and brief help.
 	// The banner itself lives in the version package; the fixed footer keeps
 	// working directory, model, mode, theme and redaction.
+	if regular {
+		s.say(s.tr("regular.banner", version.BuildInfo()))
+	}
 	welcome := s.startupWelcomeLines(s.colors)
 	s.transcript = prependWelcome(welcome, s.transcript)
 	s.welcomeSeparator = len(welcome) > 0
@@ -1873,6 +1918,8 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	}
 	resizeCh, stopResize := notifyResize()
 	defer stopResize()
+	termCh, stopTerm := notifyTerminate()
+	defer stopTerm()
 	s.cursor = 0
 	s.renderRaw(out, nil)
 	lastTick := time.Now()
@@ -1909,6 +1956,12 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	drain:
 		for {
 			select {
+			case <-ctx.Done():
+				s.exited = true
+				break drain
+			case <-termCh:
+				s.exited = true
+				break drain
 			case <-resizeCh:
 				renderDue(true)
 			case call := <-s.approvalCh:
@@ -1952,6 +2005,9 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 				}
 				wait = remaining
 			}
+		}
+		if ctx.Err() != nil {
+			break
 		}
 		b, ok, err := readInputByte(s.rawReader, in.Fd(), wait)
 		if err != nil {
@@ -2193,7 +2249,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	var editorLines []string
 	if !editorHidden {
 		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, cols)
-		baseFixed := 2 + len(compLines) + footerHeight + tabHeight + 1 // rules + completion + footer + transcript min
+		rulesHeight := 2
+		if s.regularMode {
+			rulesHeight = 0
+		}
+		baseFixed := rulesHeight + len(compLines) + footerHeight + tabHeight + 1 // rules + completion + footer + transcript min
 		maxEditor := rows - baseFixed
 		if maxEditor < 1 {
 			maxEditor = 1
@@ -2234,7 +2294,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	editorBlock := 0
 	if !editorHidden {
-		editorBlock = 2 + editorHeight
+		if s.regularMode {
+			editorBlock = editorHeight
+		} else {
+			editorBlock = 2 + editorHeight
+		}
 	}
 	visible := rows - (editorBlock + len(compLines) + footerHeight + widgetHeight + pendingHeight + tabHeight)
 	if visible < 1 {
@@ -2242,10 +2306,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	// Transcript wrapping with output padding 1 and optional scrollbar column.
+	var promptStarts []int
 	buildTranscript := func(width int) ([]string, []string) {
 		if width < 1 {
 			width = 1
 		}
+		promptStarts = nil
 		var all []string
 		var groups []string
 		appendLines := func(text, group string) {
@@ -2311,6 +2377,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			}
 			if s.searchOpen && len(s.searchMatches) > 0 && i == s.searchMatches[s.searchIdx] {
 				line = Paint(line, s.theme.Prompt, s.colors)
+			}
+			if s.colors {
+				switch strings.TrimSpace(l) {
+				case "You:":
+					promptStarts = append(promptStarts, len(all))
+					line = markdown.OSC133A + markdown.OSC133B + line
+				case "Assistant:", "Intermediate:":
+					line = markdown.OSC133C + line
+				}
 			}
 			appendLines(line, group)
 		}
@@ -2380,6 +2455,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if start < 0 {
 		start = 0
 	}
+	s.renderedAll = all
+	s.renderedStart = start
+	s.renderedVisible = visible
+	s.renderedPromptLines = append([]int(nil), promptStarts...)
 	lines := all[start:end]
 	lineGroups := allGroups[start:end]
 
@@ -2459,17 +2538,23 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 					case strings.HasPrefix(trimmed, "> "):
 						line = Paint(line, s.theme.Prompt, true)
 					case strings.HasPrefix(trimmed, "thinking:"):
-						line = Paint(line, s.theme.Muted, true)
+						line = Paint(line, firstNonEmpty(s.theme.ThinkingText, s.theme.Muted), true)
 					case strings.HasPrefix(trimmed, "approved:"):
 						line = Paint(line, s.theme.Success, true)
 					case strings.HasPrefix(trimmed, "denied:"):
 						line = Paint(line, s.theme.Error, true)
 					case strings.HasPrefix(trimmed, "[tool]"):
+						fg := firstNonEmpty(s.theme.ToolTitle, s.theme.Accent)
+						bg := ""
 						if strings.Contains(trimmed, "(error)") {
-							line = Paint(line, s.theme.Error, true)
-						} else {
-							line = Paint(line, s.theme.Accent, true)
+							fg = s.theme.Error
+							bg = s.theme.ToolErrorBg
+						} else if strings.Contains(trimmed, "(running)") {
+							bg = s.theme.ToolPendingBg
+						} else if strings.Contains(trimmed, "(ok)") {
+							bg = s.theme.ToolSuccessBg
 						}
+						line = Paint(line, joinSGR(fg, bg), true)
 					case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
 						line = Paint(line, s.theme.Warning, true)
 					case strings.HasPrefix(trimmed, "Alt+Up"):
@@ -2479,6 +2564,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 					}
 				}
 			}
+		}
+		if s.selection.active && line != "" {
+			line = s.highlightSelectionLine(line, start+i)
 		}
 		if showScroll {
 			barView := visible
@@ -2540,11 +2628,17 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				ruleColor = modeColor
 			}
 		}
+		if strings.HasPrefix(strings.TrimSpace(string(inputRunes)), "!") && s.theme.BashMode != "" {
+			ruleColor = s.theme.BashMode
+			modeColor = s.theme.BashMode
+		}
 		editorColor := s.theme.Text
 		if modeColor != "" && !menuOverlay {
 			editorColor = modeColor
 		}
-		outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
+		if !s.regularMode {
+			outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
+		}
 		for i := 0; i < editorHeight; i++ {
 			idx := editorWinStart + i
 			text := ""
@@ -2566,7 +2660,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			}
 			outRows = append(outRows, text)
 		}
-		outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
+		if !s.regularMode {
+			outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
+		}
 	}
 	if showWidgets && uiSnap.widgetBelow != "" {
 		for _, wl := range strings.Split(uiSnap.widgetBelow, "\n") {
@@ -2628,8 +2724,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		b.WriteString("\x1b[?2026l")
 	} else {
-		b.WriteString("\x1b[?2026h\x1b[2J\x1b[H")
-		b.WriteString(strings.Join(outRows, "\r\n"))
+		b.WriteString("\x1b[?2026h")
+		if s.regularMode {
+			b.WriteString(strings.Join(outRows, "\r\n"))
+		} else {
+			b.WriteString("\x1b[2J\x1b[H")
+			b.WriteString(strings.Join(outRows, "\r\n"))
+		}
 		b.WriteString("\x1b[?2026l")
 	}
 	s.lastFrame = append([]string(nil), outRows...)
@@ -2638,6 +2739,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// The editor sits below the visible transcript, the pending queue zone,
 	// extension widgetAbove lines, the subagent tab bar and the top rule.
 	editorTop := visible + pendingHeight + widgetAboveHeight + tabHeight + 2
+	if s.regularMode {
+		editorTop = visible + pendingHeight + widgetAboveHeight + tabHeight + 1
+	}
 	cursorRowAbs := editorTop + (cursorRow - editorWinStart)
 	if editorHidden {
 		cursorRowAbs = rows

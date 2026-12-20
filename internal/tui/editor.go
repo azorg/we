@@ -769,6 +769,9 @@ func (s *session) cycleThinking(dir int) string {
 	}
 	idx = (idx + dir + len(thinkingLevels)) % len(thinkingLevels)
 	s.thinking = thinkingLevels[idx]
+	s.emitExtension("thinking_level_select", map[string]any{
+		"thinking": s.thinking, "model": s.effectiveModelRef(),
+	})
 	return s.thinking
 }
 
@@ -1073,6 +1076,10 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.acceptCompletion(comps)
 		}
 	}
+	if key == "ctrl+z" && len(s.editBuffer) == 0 && !s.busy && !s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil && s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil {
+		s.suspendTerminal()
+		return
+	}
 	action := ""
 	if s.bindings != nil {
 		action = s.bindings.Action(key)
@@ -1174,6 +1181,14 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.scrollWheel(s.scrollStep())
 	case "tui.altScreen.lineDown":
 		s.scrollWheel(-s.scrollStep())
+	case "tui.altScreen.halfPageUp":
+		s.scrollHalfUp()
+	case "tui.altScreen.halfPageDown":
+		s.scrollHalfDown()
+	case "tui.altScreen.promptUp":
+		s.promptJump(-1)
+	case "tui.altScreen.promptDown":
+		s.promptJump(1)
 	case "app.interrupt":
 		if s.busy {
 			s.lastEscape = time.Time{}
@@ -1354,6 +1369,24 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 		return
 	}
 	switch next {
+	case ']':
+		// OSC reply (for example late palette response): consume through BEL/ST.
+		buf := []byte{'\x1b', ']'}
+		for i := 0; i < 512; i++ {
+			cb, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
+			if err != nil || !ok {
+				break
+			}
+			buf = append(buf, cb)
+			if cb == 0x07 {
+				break
+			}
+			if cb == '\\' && len(buf) >= 2 && buf[len(buf)-2] == 0x1b {
+				break
+			}
+		}
+		s.applyLatePaletteResponses(string(buf))
+		return
 	case 27:
 		// Two back-to-back Escape bytes: process both presses so the
 		// doubleEscapeAction threshold sees them.
@@ -1409,7 +1442,18 @@ func parseEscapeKeySequence(seq string) string {
 			return ""
 		}
 		if len(parts) == 2 {
-			if _, err := fmt.Sscanf(parts[1], "%d", &mod); err != nil {
+			modPart := parts[1]
+			eventType := 1
+			if idx := strings.IndexByte(modPart, ':'); idx >= 0 {
+				if _, err := fmt.Sscanf(modPart[idx+1:], "%d", &eventType); err != nil {
+					return ""
+				}
+				modPart = modPart[:idx]
+			}
+			if eventType == 3 {
+				return "" // key release: ignore
+			}
+			if _, err := fmt.Sscanf(modPart, "%d", &mod); err != nil {
 				return ""
 			}
 		}
@@ -1515,9 +1559,13 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 	case "1;5B":
 		key = "ctrl+down"
 	case "1;6A":
-		key = "pageup"
+		key = "ctrl+shift+up"
 	case "1;6B":
-		key = "pagedown"
+		key = "ctrl+shift+down"
+	case "5;2~":
+		key = "shift+pageup"
+	case "6;2~":
+		key = "shift+pagedown"
 	case "Z":
 		key = "shift+tab"
 	case "1;3D", "1;5D":
@@ -1591,9 +1639,6 @@ func parseSGRMouse(seq string) (button, x, y int, press bool, ok bool) {
 }
 
 func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
-	if !press {
-		return
-	}
 	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
 	// configurable (scroll-lines bounds/default from config) so chat scrolling is gentle.
 	if button&scrollWheelUp != 0 {
@@ -1605,8 +1650,30 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		return
 	}
-	// Motion events (bit 32) are not clicks.
+	// Drag selection motion events (bit 32).
 	if button&32 != 0 {
+		if s.selection.active && s.selection.drag {
+			s.extendSelection(x, y)
+		}
+		return
+	}
+	if !press {
+		if button&3 == 0 && s.selection.drag {
+			s.finishSelection()
+		}
+		return
+	}
+	if button&3 == 2 {
+		// Right click: copy the OSC 8 URL under the cursor, or the selection.
+		if line, col, ok := s.screenToTranscriptCell(x, y); ok && line < len(s.renderedAll) {
+			if url := linkAt(s.renderedAll[line], col+1); url != "" {
+				s.copyToClipboard(url)
+				return
+			}
+		}
+		if text := s.selectedText(); text != "" {
+			s.copyToClipboard(text)
+		}
 		return
 	}
 	if button&3 == 0 {
@@ -1640,6 +1707,11 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 			idx = len(s.editBuffer)
 		}
 		s.cursor = idx
+		return
+	}
+	// Left click/drag in the transcript starts a text selection.
+	if button&3 == 0 && y >= 1 && y <= s.renderedVisible {
+		s.startSelection(x, y)
 	}
 }
 
@@ -1753,6 +1825,7 @@ func (s *session) selectModel(ref string) string {
 				norm += ":" + thinking
 			}
 			s.modelRef = norm
+			s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 			if rerr := config.RecordLastModel(config.DefaultDir(), s.modelRef); rerr != nil {
 				return "model: " + s.modelRef + " (warning: " + rerr.Error() + ")"
 			}
@@ -1761,6 +1834,7 @@ func (s *session) selectModel(ref string) string {
 		return "error: " + err.Error()
 	}
 	s.modelRef = resolved.Ref
+	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 	if err := config.RecordLastModel(config.DefaultDir(), resolved.Ref); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
 	}
@@ -1781,6 +1855,7 @@ func (s *session) cycleModel(dir int) string {
 	}
 	idx := (cur + dir + len(rows)) % len(rows)
 	s.modelRef = rows[idx].Ref
+	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
 	}

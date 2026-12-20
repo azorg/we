@@ -25,7 +25,7 @@ type Manifest struct {
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
 
-	// Provides lists tools/commands/hooks/providers.
+	// Provides lists tools/commands/hooks/providers/renderers.
 	Provides map[string]any `yaml:"provides,omitempty" json:"provides,omitempty"`
 
 	// Flags lists registered long flags.

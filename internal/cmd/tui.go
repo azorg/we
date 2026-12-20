@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/azorg/we/internal/audit"
 	"github.com/azorg/we/internal/config"
@@ -34,6 +35,7 @@ func (tuiApp) Description() string { return "start the interactive terminal UI" 
 // Run implements App.
 func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if handled, code := handleHierHelp(streams, "tui", args); handled {
+		printExtensionManifestHelp(streams.Stdout, args)
 		return code
 	}
 	fs := flag.NewFlagSet("tui", flag.ContinueOnError)
@@ -73,7 +75,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.BoolVar(&approveProject, "a", false, "alias for --approve")
 	fs.BoolVar(&noApproveProject, "no-approve", false, "do not trust project resources for this TUI run only")
 	fs.BoolVar(&noApproveProject, "na", false, "alias for --no-approve")
-	if err := parseInterspersed(fs, args); err != nil {
+	cleanArgs, extFlagVals, ferr := extractExtensionFlags(fs, args, true)
+	if ferr != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", ferr)
+		return 2
+	}
+	if err := parseInterspersed(fs, cleanArgs); err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
@@ -125,19 +132,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if strings.TrimSpace(modelsPatterns) == "" {
 		modelPatterns = cfg.EffectiveModelPatterns()
 	}
-	explicitModel := strings.TrimSpace(modelRef) != ""
-	if modelRef == "" {
-		modelRef = cfg.DefaultModel
-	}
-	if strings.TrimSpace(modelRef) != "" || len(cfg.ListModels()) > 0 {
-		resolvedModel, err := cfg.Resolve(modelRef)
-		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
-			return 2
-		}
-		modelRef = resolvedModel.Ref
-		if explicitModel {
-			_ = config.RecordLastModel(config.DefaultDir(), modelRef)
+	extTimeout := extensionTimeoutFromConfig(cfg)
+	uiHost := tui.NewUIHost()
+	host := newExtHost(workDir, trustedProject, extTimeout, uiHost)
+	if !noTools {
+		for _, w := range applyManifestProvidersToConfig(&cfg, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions) {
+			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
 	if thinkingFlag != "" && llm.NormalizeThinking(thinkingFlag) == "" {
@@ -196,6 +196,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
+	engine := redact.New(redactionOptions(cfg))
+	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
+	auditRec, auditErr := audit.Open("")
+	if auditErr != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: audit: %v\n", auditErr)
+	} else {
+		defer auditRec.Close()
+	}
 	fullRegistry := tools.NewBuiltins()
 	registry := fullRegistry
 	if !noMCP && !noTools {
@@ -209,23 +217,114 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
-	uiHost := tui.NewUIHost()
-	extDispatch := func(context.Context, string, any) {}
-	var extCommands []extCommand
+	newSubagents := func(runMode core.PermissionMode) core.SubagentRunner {
+		if noTools {
+			return nil
+		}
+		return makeSubagentRunner(cfg, workDir, runMode, permSvc, engine, roles, noContext, trustedProject, logger, auditRec)
+	}
+	host.redaction = engine
+	host.subagents = newSubagents(mode)
+	host.roles = roles
+	host.mode = mode
+	host.perms = permSvc
+	host.logger = logger
+	host.audit = auditRec
+	var sessionMu sync.RWMutex
+	var currentHistory []llm.Message
+	var currentSessionID string
+	host.session = func() *session.Session {
+		sessionMu.RLock()
+		h := append([]llm.Message(nil), currentHistory...)
+		id := currentSessionID
+		sessionMu.RUnlock()
+		if id == "" && len(h) == 0 {
+			return nil
+		}
+		return &session.Session{Header: session.Header{ID: id, Cwd: workDir, Model: modelRef}, Messages: h}
+	}
+	extRes := &extLoadResult{cleanup: func() {}, flags: map[string]*extFlagDecl{}, host: host, dispatch: func(context.Context, string, any) {}}
 	if !noTools {
-		var extCleanup func()
-		var extWarnings []string
-		var extErr error
-		extCleanup, extWarnings, extDispatch, extCommands, extErr = registerExtensionToolsFull(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg), uiHost)
-		if extErr != nil {
-			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
+		extRes, err = registerExtensionToolsFullHost(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extTimeout, host)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", err)
 			return 1
 		}
-		defer extCleanup()
-		for _, w := range extWarnings {
+		defer extRes.cleanup()
+		for _, w := range extRes.warnings {
+			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
+		}
+		for _, w := range host.applyProvidersToConfig(&cfg) {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
+	extDispatch := extRes.dispatch
+	if extDispatch == nil {
+		extDispatch = func(context.Context, string, any) {}
+	}
+	emit := func(name string, payload map[string]any) {
+		extDispatch(ctx, name, payload)
+	}
+	if code, ok := validateExtensionFlagConflicts(extRes, fs, "we tui", streams); !ok {
+		return code
+	}
+	if code, ok := applyExtensionFlags(ctx, extRes, fs, extFlagVals, "we tui", streams); !ok {
+		return code
+	}
+	emit("project_trust", map[string]any{"workdir": workDir, "trusted": trustedProject})
+	emit("resources_discover", map[string]any{
+		"workdir": workDir, "trusted": trustedProject,
+		"tools": len(registry.Names()), "offline": offlineMode(),
+	})
+	if sessSel.fork != "" {
+		emit("session_before_fork", map[string]any{"source": sessSel.fork, "workdir": workDir})
+	}
+	if sessSel.resume || sessSel.continueLatest || sessSel.session != "" || sessSel.sessionID != "" {
+		emit("session_before_switch", map[string]any{
+			"resume": sessSel.resume, "continue": sessSel.continueLatest,
+			"session": sessSel.session, "session_id": sessSel.sessionID, "workdir": workDir,
+		})
+	}
+	defer func() {
+		sessionMu.RLock()
+		id := currentSessionID
+		sessionMu.RUnlock()
+		emit("session_shutdown", map[string]any{"session_id": id, "reason": "tui"})
+	}()
+
+	explicitModel := strings.TrimSpace(modelRef) != ""
+	if modelRef == "" {
+		modelRef = cfg.DefaultModel
+	}
+	if strings.TrimSpace(modelRef) != "" || len(cfg.ListModels()) > 0 {
+		resolvedModel, err := cfg.Resolve(modelRef)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+			return 2
+		}
+		modelRef = resolvedModel.Ref
+		if explicitModel {
+			_ = config.RecordLastModel(config.DefaultDir(), modelRef)
+		}
+	}
+	host.modelRef = modelRef
+	initialThinking := llm.NormalizeThinking(thinkingFlag)
+	if initialThinking == "" {
+		if p, m, th, perr := config.ParseModelRef(modelRef); perr == nil {
+			if th != "" {
+				initialThinking = th
+			} else {
+				initialThinking = cfg.EffectiveDefaultThinkingLevel(p, m)
+			}
+		}
+	}
+	if strings.TrimSpace(modelRef) != "" {
+		emit("model_select", map[string]any{"model": modelRef, "thinking": initialThinking})
+	}
+	emit("thinking_level_select", map[string]any{"thinking": initialThinking, "model": modelRef})
+	lastModelRef := modelRef
+	lastThinking := initialThinking
+
 	toolSelection, err := effectiveToolSelection(cfg, toolkit)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
@@ -238,25 +337,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	webRegistry := withOptionalWebTools(registry, fullRegistry, toolSelection, excludeTools, noTools, noBuiltinTools)
 	printVerboseStartup(streams, "we tui", modelRef, workDir, len(registry.SortedNames()))
-	engine := redact.New(redactionOptions(cfg))
-	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
-	auditRec, auditErr := audit.Open("")
-	if auditErr != nil {
-		fmt.Fprintf(streams.Stderr, "we tui: audit: %v\n", auditErr)
-	} else {
-		defer auditRec.Close()
-	}
-	newSubagents := func(mode core.PermissionMode) core.SubagentRunner {
-		if noTools {
-			return nil
-		}
-		return makeSubagentRunner(cfg, workDir, mode, permSvc, engine, roles, noContext, trustedProject, logger, auditRec)
-	}
 	previewer := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, ref string) (string, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
 			return "", err
 		}
+		_ = host.applyProvidersToConfig(&curCfg)
 		ctx, err = withWebTransport(ctx, curCfg)
 		if err != nil {
 			return "", err
@@ -303,6 +389,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if err != nil {
 			return "", err
 		}
+		_ = host.applyProvidersToConfig(&curCfg)
 		resolved, err := curCfg.Resolve(ref)
 		if err != nil {
 			return "", err
@@ -336,11 +423,12 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		return engine.Mask(resp.Text()), nil
 	}
 	queueCtrl := &tuiAgentQueue{}
-	executor := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
+	executor := func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, runMode core.PermissionMode, ref string, approver core.Approver, onEvent func(core.Event)) (core.Result, error) {
 		curCfg, err := config.LoadWorkspace("", workDir, trustedProject)
 		if err != nil {
 			return core.Result{}, err
 		}
+		_ = host.applyProvidersToConfig(&curCfg)
 		ctx, err = withWebTransport(ctx, curCfg)
 		if err != nil {
 			return core.Result{}, err
@@ -361,13 +449,17 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /config models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		cfg = curCfg
-		client, err := newProviderClient(curCfg, llm.ProviderSpec{
+		host.modelRef = resolved.Ref
+		sessionMu.Lock()
+		currentHistory = append([]llm.Message(nil), history...)
+		sessionMu.Unlock()
+		client, err := newProviderClient(cfg, llm.ProviderSpec{
 			API:     resolved.API,
 			BaseURL: resolved.BaseURL,
 			APIKey:  key,
 			Headers: resolved.Headers,
 			Proxy:   resolved.Proxy,
-			Timeout: llmTimeoutFromConfig(curCfg),
+			Timeout: llmTimeoutFromConfig(cfg),
 		}, resolved.Model)
 		if err != nil {
 			return core.Result{}, err
@@ -376,9 +468,17 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if resolved.MaxTokens > 0 {
 			maxTokens = resolved.MaxTokens
 		}
-		logger.Debug("tui request", "model", resolved.Ref, "mode", string(mode), "history", len(history), "attachments", len(attachments))
+		if resolved.Ref != lastModelRef {
+			lastModelRef = resolved.Ref
+			extDispatch(ctx, "model_select", map[string]any{"model": resolved.Ref, "provider": resolved.Provider})
+		}
+		effectiveThinking := clampThinking(curCfg, resolved, resolved.Thinking)
+		if effectiveThinking != lastThinking {
+			lastThinking = effectiveThinking
+			extDispatch(ctx, "thinking_level_select", map[string]any{"thinking": effectiveThinking, "model": resolved.Ref})
+		}
+		logger.Debug("tui request", "model", resolved.Ref, "mode", string(runMode), "history", len(history), "attachments", len(attachments))
 		wrappedEvent := func(ev core.Event) {
-			dispatchCoreEvent(ctx, extDispatch, ev)
 			switch ev.Type {
 			case core.EventToolStart:
 				logger.Debug("tool start", "tool", ev.Tool)
@@ -393,18 +493,20 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 				onEvent(ev)
 			}
 		}
-		extDispatch(ctx, "agent_start", map[string]any{"model": resolved.Ref, "workdir": workDir})
 		subagentEvent := func(ev core.Event) {
 			if onEvent != nil {
 				onEvent(ev)
 			}
+		}
+		extensionEvent := func(name string, payload map[string]any) {
+			extDispatch(ctx, name, payload)
 		}
 		agent, agentErr := core.NewAgent(core.Options{
 			WorkDir:                    workDir,
 			Model:                      resolved.Model,
 			MaxTokens:                  maxTokens,
 			MaxSteps:                   cfg.MaxSteps,
-			Mode:                       mode,
+			Mode:                       runMode,
 			Registry:                   activeRegistry,
 			Client:                     client,
 			History:                    history,
@@ -413,12 +515,13 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:                  engine,
 			SystemPrompt:               systemText,
 			AppendSystemPrompt:         appendText,
-			Subagents:                  newSubagents(mode),
+			Subagents:                  newSubagents(runMode),
 			SubagentEvents:             subagentEvent,
 			NoContextFiles:             noContext,
 			Pricing:                    pricingFromModel(resolved.ModelConfig),
-			Thinking:                   clampThinking(curCfg, resolved, resolved.Thinking),
+			Thinking:                   effectiveThinking,
 			OnEvent:                    wrappedEvent,
+			ExtensionEvent:             extensionEvent,
 			Attachments:                attachments,
 			ModelInput:                 resolved.ModelConfig.Input,
 			Audit:                      auditRec,
@@ -436,13 +539,20 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			AutoContinueAtUsageLimit:   curCfg.AutoContinueAtUsageLimit,
 		})
 		if agentErr != nil {
-			extDispatch(ctx, "agent_end", map[string]any{"model": resolved.Ref, "error": true})
 			return core.Result{}, agentErr
 		}
 		queueCtrl.attach(agent)
 		defer queueCtrl.detach(agent)
 		res, runErr := agent.Run(ctx, prompt, attachments)
-		extDispatch(ctx, "agent_end", map[string]any{"model": resolved.Ref, "error": runErr != nil})
+		if runErr == nil {
+			sessionMu.Lock()
+			currentHistory = append([]llm.Message(nil), res.Messages...)
+			sid := currentSessionID
+			sessionMu.Unlock()
+			extDispatch(ctx, "session_info_changed", map[string]any{
+				"session_id": sid, "cwd": workDir, "model": resolved.Ref,
+			})
+		}
 		return res, runErr
 	}
 	sessionDir = resolveSessionDir(sessionDir, cfg)
@@ -461,22 +571,31 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			}
 		}
 	}
+	if initialSess != nil {
+		currentSessionID = initialSess.Header.ID
+		sessionMu.Lock()
+		currentHistory = append([]llm.Message(nil), initialSess.Messages...)
+		sessionMu.Unlock()
+	}
+	emit("session_start", map[string]any{
+		"session_id": currentSessionID, "workdir": workDir, "model": modelRef,
+		"no_session": sessSel.noSession, "resumed": sessSel.resume || sessSel.continueLatest,
+		"forked": sessSel.fork != "", "name": func() string {
+			if initialSess != nil {
+				return initialSess.Header.Name
+			}
+			return ""
+		}(),
+	})
+	if sessSel.fork != "" {
+		emit("session_tree", map[string]any{"session_id": currentSessionID, "source": sessSel.fork, "kind": "fork"})
+	}
 	var mcpResources []string
 	if !noMCP && !noTools {
 		mcpResources = mcpResourceSummary(workDir, trustedProject)
 	}
 	restoreSlog := configureSlogSink(tuiLogWriter(streams.Stdout, streams.Stderr) == io.Discard)
 	defer restoreSlog()
-	initialThinking := llm.NormalizeThinking(thinkingFlag)
-	if initialThinking == "" {
-		if p, m, th, perr := config.ParseModelRef(modelRef); perr == nil {
-			if th != "" {
-				initialThinking = th
-			} else {
-				initialThinking = cfg.EffectiveDefaultThinkingLevel(p, m)
-			}
-		}
-	}
 	skillPaths := append([]string(nil), resFlags.skillPaths...)
 	skillPaths = append(skillPaths, cfg.Skills...)
 	promptPaths := append([]string(nil), resFlags.promptPaths...)
@@ -498,12 +617,16 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Previewer:   previewer,
 		Summarizer:  summarizer,
 		ExtensionCommands: func() []tui.ExtensionCommand {
-			out := make([]tui.ExtensionCommand, 0, len(extCommands))
-			for _, c := range extCommands {
+			out := make([]tui.ExtensionCommand, 0, len(extRes.commands))
+			for _, c := range extRes.commands {
 				out = append(out, tui.ExtensionCommand{Name: c.Name, Description: c.Description, Run: c.Run})
 			}
 			return out
 		}(),
+		UIHost: uiHost,
+		ExtensionEvent: func(name string, payload map[string]any) {
+			extDispatch(ctx, name, payload)
+		},
 		SessionStore:   store,
 		InitialSession: initialSess,
 		SessionName:    sessSel.name,

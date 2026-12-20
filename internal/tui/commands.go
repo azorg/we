@@ -123,6 +123,9 @@ func (s *session) handleThinking(args []string) string {
 	for _, l := range thinkingLevels {
 		if l == level {
 			s.thinking = l
+			s.emitExtension("thinking_level_select", map[string]any{
+				"thinking": l, "model": s.effectiveModelRef(),
+			})
 			return "thinking: " + l
 		}
 	}
@@ -209,7 +212,12 @@ func (s *session) saveCurrentSession(ctx context.Context) {
 	s.sess.Messages = s.history
 	if err := s.store.Save(ctx, s.sess); err != nil {
 		s.sayService("warning: save session: " + err.Error())
+		return
 	}
+	s.emitExtension("session_info_changed", map[string]any{
+		"session_id": s.sess.Header.ID, "name": s.sess.Header.Name,
+		"cwd": s.sess.Header.Cwd, "model": s.sess.Header.Model,
+	})
 }
 
 func (s *session) sessionInfo() string {
@@ -258,6 +266,10 @@ func (s *session) handleName(args []string) string {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
 	}
 	s.sess.Header.Name = strings.Join(args, " ")
+	s.emitExtension("session_info_changed", map[string]any{
+		"session_id": s.sess.Header.ID, "name": s.sess.Header.Name,
+		"cwd": s.sess.Header.Cwd, "model": s.modelRef,
+	})
 	return "name: " + s.sess.Header.Name
 }
 
@@ -330,6 +342,7 @@ func (s *session) handleImport(args []string) string {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(s.opts.WorkDir, path)
 	}
+	s.emitExtension("session_before_switch", map[string]any{"import": path, "workdir": s.opts.WorkDir})
 	sess, err := s.store.Import(context.Background(), path, false)
 	if err != nil {
 		return "error: " + err.Error()
@@ -338,6 +351,10 @@ func (s *session) handleImport(args []string) string {
 	s.history = sess.Messages
 	s.modelRef = sess.Header.Model
 	s.webToolsEnabled = sess.WebToolsEnabled()
+	s.emitExtension("session_info_changed", map[string]any{
+		"session_id": sess.Header.ID, "name": sess.Header.Name,
+		"cwd": s.opts.WorkDir, "model": s.modelRef,
+	})
 	return "session imported: " + sess.Header.ID + " (messages: " + fmt.Sprintf("%d", len(s.history)) + ")"
 }
 
@@ -367,6 +384,9 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	if err := s.store.Save(context.Background(), cur); err != nil {
 		return "error: " + err.Error()
 	}
+	s.emitExtension("session_before_fork", map[string]any{
+		"session_id": cur.Header.ID, "kind": kind, "keep": keep, "workdir": s.opts.WorkDir,
+	})
 	name := ""
 	if s.sess != nil && s.sess.Header.Name != "" {
 		name = s.sess.Header.Name + " fork"
@@ -396,6 +416,13 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	s.sess = fork
 	s.history = fork.Messages
 	s.webToolsEnabled = fork.WebToolsEnabled()
+	s.emitExtension("session_tree", map[string]any{
+		"session_id": fork.Header.ID, "parent_id": cur.Header.ID, "kind": kind, "keep": keep,
+	})
+	s.emitExtension("session_info_changed", map[string]any{
+		"session_id": fork.Header.ID, "name": fork.Header.Name,
+		"cwd": s.opts.WorkDir, "model": s.modelRef,
+	})
 	action := "forked"
 	if kind == "clone" {
 		action = "cloned"
@@ -454,6 +481,7 @@ func (s *session) loadSessionRef(ref string) string {
 	if s.store == nil {
 		return "error: session store not configured"
 	}
+	s.emitExtension("session_before_switch", map[string]any{"session": ref, "workdir": s.opts.WorkDir})
 	sess, err := s.store.Load(context.Background(), ref)
 	if err != nil {
 		return "error: " + err.Error()
@@ -467,6 +495,10 @@ func (s *session) loadSessionRef(ref string) string {
 	if sess.Header.Cwd != "" {
 		s.opts.WorkDir = sess.Header.Cwd
 	}
+	s.emitExtension("session_info_changed", map[string]any{
+		"session_id": sess.Header.ID, "name": sess.Header.Name,
+		"cwd": s.opts.WorkDir, "model": s.modelRef,
+	})
 	return fmt.Sprintf("resumed session: %s (messages: %d)", sess.Header.ID, len(s.history))
 }
 
@@ -565,6 +597,7 @@ func (s *session) openTreePicker(filter string) string {
 	if len(s.history) == 0 {
 		return "tree: empty session"
 	}
+	s.emitExtension("session_before_tree", map[string]any{"filter": filter, "messages": len(s.history)})
 	effective := s.effectiveTreeFilter(filter)
 	s.treeFilterMode = effective
 	indices, entries, err := s.treeEntriesFiltered(effective)
@@ -642,7 +675,20 @@ func (s *session) handlePreviewRequest(args []string) string {
 	return out
 }
 
-func (s *session) handleCompact(args []string) string {
+func (s *session) handleCompact(args []string) (result string) {
+	s.emitExtension("session_before_compact", map[string]any{
+		"messages": len(s.history), "instructions": strings.Join(args, " "),
+	})
+	defer func() {
+		switch {
+		case strings.HasPrefix(result, "compacted:"):
+			s.emitExtension("session_compact", map[string]any{
+				"output": result, "messages": len(s.history),
+			})
+		case strings.HasPrefix(result, "compact:") || strings.HasPrefix(result, "error:"):
+			s.emitExtension("session_compact_failed", map[string]any{"error": result})
+		}
+	}()
 	if s.busy {
 		return "compact: wait for the current request to finish"
 	}

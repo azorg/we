@@ -36,6 +36,12 @@ type Registration struct {
 
 	// Flags are long-flag registrations advertised by the extension.
 	Flags []any `json:"flags,omitempty"`
+
+	// Providers are declarative provider specifications advertised by the extension.
+	Providers []any `json:"providers,omitempty"`
+
+	// Renderers are UI renderer registrations advertised by the extension.
+	Renderers []any `json:"renderers,omitempty"`
 }
 
 // RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions
@@ -282,7 +288,7 @@ func extensionSandboxArgs(absDir string, m Manifest, execName string, execArgs [
 				args = append(args, "--ro-bind", "/dev/null", p)
 			}
 		}
-		for _, name := range []string{"sessions"} {
+		for _, name := range []string{"sessions", "ext-state"} {
 			p := filepath.Join(agent, name)
 			if info, err := os.Stat(p); err == nil && info.IsDir() {
 				args = append(args, "--tmpfs", p)
@@ -509,7 +515,21 @@ func (c *RuntimeClient) handleServerMethod(ctx context.Context, method string, p
 		if method == "" {
 			method = "GET"
 		}
-		opts, _ := params["opts"].(map[string]any)
+		opts := map[string]any{}
+		if nested, ok := params["opts"].(map[string]any); ok {
+			for k, v := range nested {
+				opts[k] = v
+			}
+		}
+		for k, v := range params {
+			switch k {
+			case "url", "method", "opts":
+				continue
+			}
+			if _, exists := opts[k]; !exists {
+				opts[k] = v
+			}
+		}
 		v, err := caps.NetRequest(ctx, strings.ToUpper(method), rawURL, opts)
 		return map[string]any{"value": v}, err
 	case "model.complete":
@@ -715,13 +735,22 @@ func (c *RuntimeClient) manifestParams() map[string]any {
 	return nil
 }
 
-// Register calls register and returns advertised tools/commands/hooks.
+// Register calls register and returns advertised tools/commands/hooks plus
+// manifest declares (provided tools/commands/hooks/providers/renderers).
 func (c *RuntimeClient) Register(ctx context.Context) (Registration, error) {
 	var reg Registration
 	if err := c.call(ctx, "register", map[string]any{}, &reg); err != nil {
 		return Registration{}, err
 	}
-	return reg, nil
+	c.muState.Lock()
+	man := c.man
+	c.muState.Unlock()
+	if man.Provides == nil {
+		if m, err := LoadManifest(ManifestPath(c.dir)); err == nil {
+			man = m
+		}
+	}
+	return mergeManifestProvides(reg, man), nil
 }
 
 // Invoke calls one registered tool/command by name with arguments.

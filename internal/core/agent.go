@@ -367,15 +367,21 @@ func (a *Agent) result(text string, usage Usage) Result {
 }
 
 func (a *Agent) emitExtension(name string, payload map[string]any) {
-	if a.opts.ExtensionEvent != nil {
-		a.opts.ExtensionEvent(name, payload)
-	}
+	safeExtensionEvent(a.opts.ExtensionEvent, name, payload)
 }
 
 func emitExtension(opts Options, name string, payload map[string]any) {
-	if opts.ExtensionEvent != nil {
-		opts.ExtensionEvent(name, payload)
+	safeExtensionEvent(opts.ExtensionEvent, name, payload)
+}
+
+// safeExtensionEvent isolates extension hook failures (including panics) from
+// the agent loop; hook errors are logged/handled by the dispatcher layer.
+func safeExtensionEvent(fn func(string, map[string]any), name string, payload map[string]any) {
+	if fn == nil {
+		return
 	}
+	defer func() { _ = recover() }()
+	fn(name, payload)
 }
 
 func (a *Agent) runLoop(ctx context.Context) (Result, error) {
@@ -867,9 +873,16 @@ func (a *Agent) compactIfNeeded(ctx context.Context) error {
 	if estimateContextTokens(a.messages) <= a.opts.ContextWindow-reserve {
 		return nil
 	}
+	a.emitExtension("session_before_compact", map[string]any{
+		"messages": len(a.messages), "context_window": a.opts.ContextWindow,
+		"reserve_tokens": reserve, "keep_recent_tokens": a.opts.CompactionKeepRecentTokens,
+	})
 	res := compaction.Compact(a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens})
 	if res.Removed > 0 {
 		a.messages = res.Messages
+		a.emitExtension("session_compact", map[string]any{
+			"removed": res.Removed, "kept": res.Kept, "messages": len(a.messages),
+		})
 	}
 	return nil
 }

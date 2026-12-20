@@ -183,10 +183,12 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 		}()
 		s.out.emitFor("message", map[string]any{"role": "user", "text": prompt}, reqID)
 		onEvent := func(ev core.Event) {
-			if s.extDispatch != nil {
-				dispatchCoreEvent(ctx, s.extDispatch, ev)
-			}
 			s.out.eventFor(ev, reqID)
+		}
+		extensionEvent := func(name string, payload map[string]any) {
+			if s.extDispatch != nil {
+				s.extDispatch(ctx, name, payload)
+			}
 		}
 		res, err := core.Run(ctx, core.Options{
 			WorkDir:                    s.workDir,
@@ -207,6 +209,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			Pricing:                    s.pricing,
 			Thinking:                   s.thinking,
 			OnEvent:                    onEvent,
+			ExtensionEvent:             extensionEvent,
 			Audit:                      s.audit,
 			AuditActor:                 "main",
 			ToolLimits:                 s.toolLimits,

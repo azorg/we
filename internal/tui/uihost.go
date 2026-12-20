@@ -49,10 +49,29 @@ type uiSnapshot struct {
 	dialog             *uiDialogView
 }
 
+// emitExtension delivers a lifecycle event to extension hooks when the
+// frontend wired tui.Options.ExtensionEvent. Payloads never include secrets.
+func (s *session) emitExtension(name string, payload map[string]any) {
+	if s == nil || s.opts.ExtensionEvent == nil {
+		return
+	}
+	s.opts.ExtensionEvent(name, payload)
+}
+
+// Renderer is one registered extension renderer callback (message, entry or
+// tool). The TUI renderer consumes these registrations in the visual layer.
+type Renderer struct {
+	Kind        string
+	Name        string
+	Description string
+	Render      func(ctx context.Context, input any) (string, error)
+}
+
 // UIHost is the thread-safe bridge used by extensions to call the TUI UI API
 // (notify/status/widgets/header/footer/working indicators and dialogs).
 type UIHost struct {
 	mu            sync.Mutex
+	renderers     []Renderer
 	interactive   bool
 	notifications []string
 	status        string
@@ -157,6 +176,80 @@ func (h *UIHost) SetHiddenThinkingLabel(text string) {
 	h.mu.Lock()
 	h.hiddenThink = text
 	h.mu.Unlock()
+}
+
+// RegisterRenderer stores an extension renderer callback. Unknown kinds,
+// empty names and duplicate kind/name pairs fail closed with an error.
+func (h *UIHost) RegisterRenderer(kind, name, description string, fn func(ctx context.Context, input any) (string, error)) error {
+	if h == nil {
+		return errors.New("renderer host unavailable")
+	}
+	switch strings.ToLower(strings.TrimSpace(kind)) {
+	case "message", "entry", "tool":
+		kind = strings.ToLower(strings.TrimSpace(kind))
+	default:
+		return fmt.Errorf("unknown renderer kind %q (want message|entry|tool)", kind)
+	}
+	name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+	if name == "" {
+		return errors.New("renderer name is required")
+	}
+	if fn == nil {
+		return errors.New("renderer callback is required")
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, r := range h.renderers {
+		if r.Kind == kind && r.Name == name {
+			return fmt.Errorf("duplicate %s renderer %q", kind, name)
+		}
+	}
+	h.renderers = append(h.renderers, Renderer{
+		Kind: kind, Name: name, Description: strings.TrimSpace(description), Render: fn,
+	})
+	return nil
+}
+
+// RegisterMessageRenderer stores a message renderer callback.
+func (h *UIHost) RegisterMessageRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error {
+	return h.RegisterRenderer("message", name, description, fn)
+}
+
+// RegisterEntryRenderer stores an entry renderer callback.
+func (h *UIHost) RegisterEntryRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error {
+	return h.RegisterRenderer("entry", name, description, fn)
+}
+
+// RegisterToolRenderer stores a tool renderer callback.
+func (h *UIHost) RegisterToolRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error {
+	return h.RegisterRenderer("tool", name, description, fn)
+}
+
+// Renderers returns a copy of the registered extension renderers.
+func (h *UIHost) Renderers() []Renderer {
+	if h == nil {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return append([]Renderer(nil), h.renderers...)
+}
+
+// LookupRenderer returns the renderer registered for kind and name.
+func (h *UIHost) LookupRenderer(kind, name string) (Renderer, bool) {
+	if h == nil {
+		return Renderer{}, false
+	}
+	kind = strings.ToLower(strings.TrimSpace(kind))
+	name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for _, r := range h.renderers {
+		if r.Kind == kind && r.Name == name {
+			return r, true
+		}
+	}
+	return Renderer{}, false
 }
 
 func (h *UIHost) snapshot() uiSnapshot {

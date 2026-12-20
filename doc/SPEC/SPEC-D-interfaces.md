@@ -262,7 +262,10 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 `permissions` (fs/net/exec/secrets/model/tools/limits), `provides`
 (tools/commands/hooks/providers/renderers), `flags`, `dependencies`,
 `config` (схема параметров), `ui` (опционально), `hash`/`signature` в
-пакете. Схема/валидация — `we ext lint` (JSON-вывод ошибок).
+пакете. `provides` поддерживает ключи `tools`, `commands`, `hooks`,
+`providers`, `renderers` (записи `providers`/`renderers` — список карт с
+`name`; у `providers` — `api`, `base-url`, `api-key-env`, `headers`,
+`proxy`, `models`; у `renderers` — `kind` `message|entry|tool`). Схема/валидация — `we ext lint` (JSON-вывод ошибок).
 
 ### 5.2. Capability-API (единый для всех рантаймов)
 
@@ -282,6 +285,22 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 Ограничения: никаких прямых `os/exec`/`net`/`fs` вне API; вызовы
 асинхронные; ошибки структурированные (`{code,message,details?}`); таймаут
 и отмена через `ctx.signal`/`ctx.cancel()`; версия API — `api_version`.
+
+Уточнения реализованного контракта: `config.*` принимает канонические
+ключи ветки `config:<key>` (голое имя — та же ветка), `config.schema()`
+описывает дерево схемы, секретные листья маскируются; `net.request`
+учитывает `permissions.net`, offline/proxy и redaction; `model.complete`
+разрешает модель через конфигурацию и зарегистрированные расширением
+провайдеры; `session.messages` — read-only копия; `storage.*` хранится в
+`~/.we/ext-state/<name>.json` (0600); `events.emit` доставляется
+подписчикам хуков после возврата текущего вызова рантайма. Декларативные
+`providers` из `provides`/рантайма проверяются и сливаются в Resolve
+`we run`/`we tui` (настроенные провайдеры имеют приоритет, дубли и
+неизвестные ключи — warning/пропуск). `renderers` регистрируются в
+UIHost по виду (`message|entry|tool`) с именем и колбэком
+(`invoke("renderer:<kind>:<name>", input)`), дубли/неизвестные виды —
+warning/пропуск. UI-API (`ui.*`) доступен Lua, Go и Python рантаймам через
+общий мост UIHost.
 
 ### 5.3. Prompt-расширения (декларативные)
 
@@ -322,7 +341,11 @@ stdio (`command`,`args`,`env`,`cwd`)
 `after_provider_response`, `provider_stream_event`, `model_select`,
 `thinking_level_select`. Обработчики получают `event` и `ctx`; могут
 изменять/дополнять контекст/результат в пределах контракта; ошибки не
-роняют ядро (лог + событие).
+роняют ядро (лог + событие). Payload-контракт: `input.prompt`;
+`session_*.session_id`/`workdir`/`model`/`reason`; `project_trust.workdir`/
+`trusted`; `resources_discover.workdir`/`tools`; `model_select.model`;
+`thinking_level_select.thinking`; `tool_*.tool`/`output`/`is_error`;
+`user_bash.command`/`send_to_model`; `flag.name`/`value`.
 
 ### 5.7. Команды управления расширениями
 
@@ -335,7 +358,15 @@ stdio (`command`,`args`,`env`,`cwd`)
 `disable/enable` хранят флаг по имени в `~/.we/extensions.yaml` (JSON
 второй, 0600, по умолчанию enabled); `uninstall <name> --yes` удаляет только
 каталог под `~/.we/ext` после проверки манифеста (symlink/чужое имя
-отклоняются); `we ext export/import` — обмен.
+отклоняются); `we ext export/import` — обмен. Флаги `flags` манифеста и
+`registerFlag` рантайма исполняются в `we run` и `we tui`: long-флаги
+`--name`/`--name=value` извлекаются до разбора встроенных флагов и
+передаются владельцу как `invoke("flag:<name>", {name, value})` либо
+событием `flag` (если объявлен хук `flag`); конфликт с встроенным флагом —
+явная ошибка fail-closed; справка перечисляет флаги манифестов. Команды
+расширений (`registerCommand`/`register()` `commands`) доступны в TUI как
+`/name args` и в CLI `we run /name args` (`invoke("command:<name>",
+{args})`).
 
 ### 5.8. Пакет и обмен
 
@@ -359,8 +390,9 @@ stdio (`command`,`args`,`env`,`cwd`)
   по `/reload`.
 - **Go**: расширение — отдельный исполняемый файл/модуль, запускаемый ядром как
   процесс; протокол JSON-RPC 2.0 поверх stdio: `initialize` (manifest/
-  permissions), `register` (tools/commands/hooks), `invoke`, `event`,
-  `shutdown`; SDK-шаблон/пример; без CGO-плагинов.
+  permissions), `register` (tools/commands/hooks/flags/providers/renderers),
+  `invoke`, `event`, `shutdown`; серверные вызовы `ui.*` и capability-API
+  доступны через тот же мост/контракт; SDK-шаблон/пример; без CGO-плагинов.
 - **Python**: скрипт/пакет запускается системным `python3` как процесс
   (без обязательного venv); тот же JSON-RPC-контракт; при отсутствии
   python3 — явная ошибка «runtime unavailable» (ядро работает);
