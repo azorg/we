@@ -151,4 +151,44 @@ func TestRunUsesMCPTool(t *testing.T) {
 	}
 }
 
+func TestRegisterMCPDeferredToolSearch(t *testing.T) {
+	if _, err := exec.LookPath("python3"); err != nil {
+		t.Skip("python3 unavailable")
+	}
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	script := writeMockMCPServer(t, agentDir, "deferred")
+	if err := mcp.Save(mcp.GlobalPath(agentDir), mcp.Config{Servers: map[string]mcp.Server{
+		"mock": {Command: "python3", Args: []string{script, "deferred"}, Exposure: "deferred"},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	reg := tools.NewRegistry()
+	cleanup, warnings, err := registerMCPTools(reg, ws)
+	if err != nil {
+		t.Fatalf("register deferred: %v warnings=%v", err, warnings)
+	}
+	defer cleanup()
+	if _, ok := reg.Get("mcp__mock__echo"); ok {
+		t.Fatalf("deferred tool registered eagerly: %v", reg.SortedNames())
+	}
+	search, ok := reg.Get("tool_search")
+	if !ok {
+		t.Fatalf("tool_search not registered: %v warnings=%v", reg.SortedNames(), warnings)
+	}
+	res, err := search.Handler(context.Background(), ws, json.RawMessage(`{"query":"echo"}`), tools.StrictPolicy())
+	if err != nil || res.IsError || !strings.Contains(res.Output, "mcp__mock__echo") {
+		t.Fatalf("tool_search result = %+v err=%v", res, err)
+	}
+	tool, ok := reg.Get("mcp__mock__echo")
+	if !ok {
+		t.Fatalf("tool not enabled after search: %v", reg.SortedNames())
+	}
+	res, err = tool.Handler(context.Background(), ws, json.RawMessage(`{"text":"hi"}`), tools.StrictPolicy())
+	if err != nil || res.IsError || res.Output != "deferred:hi" {
+		t.Errorf("deferred tool call = %+v err=%v", res, err)
+	}
+}
+
 // EOF: "mcp_runtime_test.go"

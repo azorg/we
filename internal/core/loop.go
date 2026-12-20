@@ -79,7 +79,6 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
 		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
 	}
-	toolDefs := toolDefinitions(reg, opts.Subagents != nil)
 	messages := make([]llm.Message, 0, len(opts.History)+1)
 	for _, msg := range opts.History {
 		messages = append(messages, maskMessage(re, msg))
@@ -100,6 +99,9 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 	}
 	for step := 0; step < opts.MaxSteps; step++ {
+		// Recompute tool definitions each step so tools registered dynamically
+		// (for example deferred MCP tools enabled by tool_search) are visible.
+		toolDefs := toolDefinitions(reg, opts.Subagents != nil)
 		outbound := maskRequest(re, llm.Request{
 			Model:     opts.Model,
 			MaxTokens: opts.MaxTokens,

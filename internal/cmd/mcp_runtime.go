@@ -104,6 +104,44 @@ func registerMCPTools(reg *tools.Registry, workspace string) (func(), []string, 
 	return registerMCPToolsWithTrust(reg, workspace, projectTrusted(workspace))
 }
 
+type mcpToolEntry struct {
+	name     string
+	server   string
+	original string
+	desc     string
+	schema   map[string]any
+	client   mcp.Client
+}
+
+func registerMCPToolEntry(reg *tools.Registry, e mcpToolEntry) {
+	mcpName := e.original
+	mc := e.client
+	reg.Register(tools.Tool{
+		Name:        e.name,
+		Description: e.desc,
+		Schema:      e.schema,
+		Handler: func(ctx context.Context, _ string, input json.RawMessage, _ tools.Policy) (tools.Result, error) {
+			args := map[string]any{}
+			if len(input) > 0 {
+				if err := json.Unmarshal(input, &args); err != nil {
+					return tools.Result{Output: "mcp error: invalid tool arguments: " + err.Error(), IsError: true}, nil
+				}
+			}
+			res, err := mc.CallTool(ctx, mcpName, args)
+			if err != nil {
+				return tools.Result{Output: "mcp error: " + err.Error(), IsError: true}, nil
+			}
+			text := res.Text()
+			if text == "" && len(res.Content) > 0 {
+				if data, err := json.Marshal(res.Content); err == nil {
+					text = string(data)
+				}
+			}
+			return tools.Result{Output: text, IsError: res.IsError}, nil
+		},
+	})
+}
+
 func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bool) (func(), []string, error) {
 	cfg, err := effectiveMCPForToolsTrusted(workspace, trusted)
 	if err != nil {
@@ -117,6 +155,8 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 		}
 	}
 	used := map[string]bool{}
+	registered := map[string]bool{}
+	var deferred []mcpToolEntry
 	for _, name := range cfg.Names() {
 		srv := cfg.Servers[name]
 		if !srv.IsEnabled() {
@@ -126,8 +166,8 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 		if exposure == "" {
 			exposure = "direct"
 		}
-		if exposure != "direct" {
-			warnings = append(warnings, fmt.Sprintf("mcp server %q: exposure %q not wired into tools yet (use direct)", name, exposure))
+		if exposure != "direct" && exposure != "deferred" && exposure != "codemode" {
+			warnings = append(warnings, fmt.Sprintf("mcp server %q: unknown exposure %q skipped", name, exposure))
 			continue
 		}
 		if offlineMode() && strings.TrimSpace(srv.URL) != "" {
@@ -172,30 +212,66 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 			if desc == "" {
 				desc = "MCP tool " + mt.Name + " from server " + name
 			}
-			mcpName := mt.Name
-			mc := client
+			entry := mcpToolEntry{name: toolName, server: name, original: mt.Name, desc: desc, schema: schema, client: client}
+			if exposure == "direct" {
+				registerMCPToolEntry(reg, entry)
+				registered[toolName] = true
+			} else {
+				deferred = append(deferred, entry)
+			}
+		}
+	}
+	if len(deferred) > 0 {
+		deferredList := append([]mcpToolEntry(nil), deferred...)
+		if _, exists := reg.Get("tool_search"); !exists {
 			reg.Register(tools.Tool{
-				Name:        toolName,
-				Description: desc,
-				Schema:      schema,
-				Handler: func(ctx context.Context, _ string, input json.RawMessage, _ tools.Policy) (tools.Result, error) {
-					args := map[string]any{}
-					if len(input) > 0 {
-						if err := json.Unmarshal(input, &args); err != nil {
-							return tools.Result{Output: "mcp error: invalid tool arguments: " + err.Error(), IsError: true}, nil
+				Name:        "tool_search",
+				Description: "Search deferred MCP tools by name, server or description and enable matching tools for the current session.",
+				Schema: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"query": map[string]any{"type": "string", "description": "Search query for deferred tools."},
+					},
+					"required": []any{"query"},
+				},
+				Handler: func(_ context.Context, _ string, input json.RawMessage, _ tools.Policy) (tools.Result, error) {
+					var in struct {
+						Query string `json:"query"`
+					}
+					if err := json.Unmarshal(input, &in); err != nil {
+						return tools.Result{Output: "tool_search error: invalid arguments", IsError: true}, nil
+					}
+					q := strings.ToLower(strings.TrimSpace(in.Query))
+					if q == "" {
+						return tools.Result{Output: "tool_search error: query is required", IsError: true}, nil
+					}
+					terms := strings.Fields(q)
+					var matched []mcpToolEntry
+					for _, e := range deferredList {
+						hay := strings.ToLower(e.name + " " + e.server + " " + e.original + " " + e.desc)
+						ok := true
+						for _, t := range terms {
+							if !strings.Contains(hay, t) {
+								ok = false
+								break
+							}
+						}
+						if ok {
+							matched = append(matched, e)
 						}
 					}
-					res, err := mc.CallTool(ctx, mcpName, args)
-					if err != nil {
-						return tools.Result{Output: "mcp error: " + err.Error(), IsError: true}, nil
+					if len(matched) == 0 {
+						return tools.Result{Output: "no deferred MCP tools match " + in.Query}, nil
 					}
-					text := res.Text()
-					if text == "" && len(res.Content) > 0 {
-						if data, err := json.Marshal(res.Content); err == nil {
-							text = string(data)
+					var lines []string
+					for _, e := range matched {
+						if !registered[e.name] {
+							registerMCPToolEntry(reg, e)
+							registered[e.name] = true
 						}
+						lines = append(lines, e.name+" — "+e.desc)
 					}
-					return tools.Result{Output: text, IsError: res.IsError}, nil
+					return tools.Result{Output: strings.Join(lines, "\n")}, nil
 				},
 			})
 		}

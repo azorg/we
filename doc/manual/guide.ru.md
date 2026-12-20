@@ -278,7 +278,7 @@ Go- и Python-расширения — JSON-RPC 2.0 stdio-процессы, за
 — Streamable HTTP (JSON или SSE-ответы, заголовки через `--header`).
 Проектный `.we/mcp.yaml` загружается только после `we trust allow`.
 `we mcp probe <имя>` выполняет initialize/tools/list; `we run` и TUI
-регистрируют прямые инструменты `mcp__<server>__<tool>`. OAuth login/logout (`D-35`): `we mcp login <имя>` запускает authorization-code + PKCE flow с локальным callback, при отсутствии client-id автоматически регистрирует клиента и сохраняет access-token в `auth.yaml` (0600, не печатается); `we mcp logout <имя>` удаляет его. Если сервер использует явные заголовки — применяйте `--header`.
+регистрируют прямые инструменты `mcp__<server>__<tool>`; серверы с `exposure: deferred`/`codemode` доступны через мета-инструмент `tool_search`, который включает найденные инструменты для следующего шага модели. OAuth login/logout (`D-35`): `we mcp login <имя>` запускает authorization-code + PKCE flow с локальным callback, при отсутствии client-id автоматически регистрирует клиента и сохраняет access-token в `auth.yaml` (0600, не печатается); `we mcp logout <имя>` удаляет его. Если сервер использует явные заголовки — применяйте `--header`.
 
 ## Справка и man
 

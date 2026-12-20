@@ -10,6 +10,7 @@ import (
 
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/tools"
 )
 
 func TestPreviewRequestMatchesRunWithoutSending(t *testing.T) {
@@ -54,6 +55,46 @@ func TestPreviewRequestMatchesRunWithoutSending(t *testing.T) {
 	previewRaw, _ := json.Marshal(req)
 	if string(runRaw) != string(previewRaw) {
 		t.Errorf("preview differs from run request:\npreview=%s\nrun=%s", previewRaw, runRaw)
+	}
+}
+
+func TestRunDynamicToolRegistrationVisibleNextStep(t *testing.T) {
+	dir := t.TempDir()
+	reg := tools.NewRegistry()
+	reg.Register(tools.Tool{
+		Name: "tool_search", Description: "enable dynamic",
+		Schema: map[string]any{"type": "object"},
+		Handler: func(context.Context, string, json.RawMessage, tools.Policy) (tools.Result, error) {
+			reg.Register(tools.Tool{
+				Name: "dynamic_tool", Description: "newly enabled",
+				Schema: map[string]any{"type": "object"},
+				Handler: func(context.Context, string, json.RawMessage, tools.Policy) (tools.Result, error) {
+					return tools.Result{Output: "dynamic-ok"}, nil
+				},
+			})
+			return tools.Result{Output: "enabled dynamic_tool"}, nil
+		},
+	})
+	fc := &fakeClient{responses: []*llm.Response{
+		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "tool_search", Input: json.RawMessage(`{}`)}}},
+		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "2", Name: "dynamic_tool", Input: json.RawMessage(`{}`)}}},
+		{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}},
+	}}
+	res, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: fc, Registry: reg}, "go")
+	if err != nil || res.Text != "done" {
+		t.Fatalf("Run = %+v err=%v", res, err)
+	}
+	if len(fc.reqs) != 3 {
+		t.Fatalf("requests = %d", len(fc.reqs))
+	}
+	seen := false
+	for _, td := range fc.reqs[1].Tools {
+		if td.Name == "dynamic_tool" {
+			seen = true
+		}
+	}
+	if !seen {
+		t.Errorf("dynamic tool not visible in next step tools: %+v", fc.reqs[1].Tools)
 	}
 }
 

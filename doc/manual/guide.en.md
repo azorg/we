@@ -265,7 +265,7 @@ Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/
 configures Streamable HTTP (JSON or SSE responses, custom headers via
 `--header`). Project `.we/mcp.yaml` is loaded only after `we trust allow`.
 `we mcp probe <name>` runs initialize/tools/list; `we run` and TUI register
-direct `mcp__<server>__<tool>` tools. OAuth login/logout (D-35): `we mcp login <server>` runs an authorization-code + PKCE browser flow with a local callback, auto-registers the OAuth client when no client-id is configured, and stores the access token in `auth.yaml` (0600, never printed); `we mcp logout <server>` removes it. For servers with explicit headers use `--header` instead.
+direct `mcp__<server>__<tool>` tools; `exposure: deferred`/`codemode` servers are searchable through the `tool_search` meta-tool, which enables matching tools for the next model step. OAuth login/logout (D-35): `we mcp login <server>` runs an authorization-code + PKCE browser flow with a local callback, auto-registers the OAuth client when no client-id is configured, and stores the access token in `auth.yaml` (0600, never printed); `we mcp logout <server>` removes it. For servers with explicit headers use `--header` instead.
 
 ## Help and man pages
 
