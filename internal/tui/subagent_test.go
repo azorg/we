@@ -518,4 +518,127 @@ func TestSubagentKeybindingDefaults(t *testing.T) {
 	}
 }
 
+func TestSubagentStreamingBuffersStayBounded(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1"})
+	st := s.subagentByID("s1")
+	chunk := strings.Repeat("x", 2048) + "\n"
+	for i := 0; i < 200; i++ {
+		s.handleStreamEvent(core.Event{Type: core.EventTextDelta, AgentID: "s1", Delta: chunk})
+		if len(st.streamText) > maxSubagentStreamBytes {
+			t.Fatalf("streamText grew past cap: %d > %d", len(st.streamText), maxSubagentStreamBytes)
+		}
+	}
+	for i := 0; i < 200; i++ {
+		s.handleStreamEvent(core.Event{Type: core.EventThinkingDelta, AgentID: "s1", Delta: chunk})
+		if len(st.streamThinking) > maxSubagentStreamBytes {
+			t.Fatalf("streamThinking grew past cap: %d > %d", len(st.streamThinking), maxSubagentStreamBytes)
+		}
+	}
+	s.handleStreamEvent(core.Event{Type: core.EventTurnEnd, AgentID: "s1", Delta: ""})
+	if len(st.lines) > maxSubagentTranscriptLines {
+		t.Errorf("bounded transcript lines = %d, want <= %d", len(st.lines), maxSubagentTranscriptLines)
+	}
+	if st.streamText != "" || st.streamThinking != "" {
+		t.Errorf("turn_end did not flush streams: text=%d thinking=%d", len(st.streamText), len(st.streamThinking))
+	}
+}
+
+func TestSubagentObservationFooterMandatoryFieldsAndOptionalFit(t *testing.T) {
+	s := newSubagentTestSession(t)
+	longModel := "provider-with-a-very-long-name/model-with-a-very-long-name"
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: longModel, Step: 1, MaxSteps: 3})
+	st := s.subagentByID("s1")
+	st.startedAt = time.Now().Add(-5 * time.Second)
+	lines := s.fullObservationFooterLine1(st, 60)
+	if markdown.VisibleWidth(lines) > 60 {
+		t.Errorf("observation line1 width %d > 60: %q", markdown.VisibleWidth(lines), lines)
+	}
+	for _, want := range []string{"sub:s1", "model:", "status:running"} {
+		if !strings.Contains(lines, want) {
+			t.Errorf("narrow observation line1 dropped mandatory %q: %q", want, lines)
+		}
+	}
+	// Optional tail fields drop first, while the read-only hint stays.
+	st.usage = core.Usage{InputTokens: 1200, OutputTokens: 800, RequestBytes: 2048, ResponseBytes: 4096, Cost: 0.01, CostKnown: true, Currency: "USD"}
+	st.tps.samples = []tokenRateSample{{at: time.Now().Add(-time.Second), tokens: 20}}
+	requiredHint := "RXtok:800  TXtok:1.2K  read-only  Esc:back  Alt+[/] tab"
+	minLine := s.fullObservationFooterLine2(st, markdown.VisibleWidth(requiredHint))
+	if minLine != requiredHint {
+		t.Errorf("minimal observation line2 = %q, want %q", minLine, requiredHint)
+	}
+	fullLine := s.fullObservationFooterLine2(st, 240)
+	for _, want := range []string{"  TX:", "  RX:", "tok/s", "  cost:$0.0100", "read-only  Esc:back  Alt+[/] tab"} {
+		if !strings.Contains(fullLine, want) {
+			t.Errorf("full observation line2 missing %q: %q", want, fullLine)
+		}
+	}
+}
+
+func TestSubagentNestedIDsStatusesAndFormats(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Depth: 1})
+	startSubagent(t, s, core.SubagentInfo{ID: "s1.1", Role: "reviewer", Depth: 2})
+	s.handleStreamEvent(core.Event{Type: core.EventSubagentEnd, AgentID: "s1.1", Subagent: &core.SubagentInfo{
+		ID: "s1.1", Role: "reviewer", Model: "p/m", Depth: 2, Status: "timeout", Step: 2, MaxSteps: 3,
+	}})
+	if got := s.subagentOrder; len(got) != 2 || got[0] != "s1" || got[1] != "s1.1" {
+		t.Fatalf("subagent order = %v", got)
+	}
+	item := s.subagentPickerItem(s.subagentByID("s1.1"), time.Now())
+	if !strings.Contains(item, "s1.1 reviewer  timeout  step:2/3") || !strings.Contains(item, "  depth:2") {
+		t.Errorf("nested picker item = %q", item)
+	}
+	for status, glyph := range map[string]string{
+		"running": "●", "done": "✓", "error": "✗", "timeout": "✗", "aborted": "○",
+	} {
+		if got := subagentGlyph(status); got != glyph {
+			t.Errorf("glyph(%s) = %q, want %q", status, got, glyph)
+		}
+	}
+	th, _ := LookupTheme("dark")
+	cases := map[string]string{
+		"running": th.Accent, "done": th.Success, "error": th.Error, "timeout": th.Error, "aborted": th.Muted,
+	}
+	for status, want := range cases {
+		if got := s.subagentStatusColor(status); got != want {
+			t.Errorf("status color(%s) = %q, want %q", status, got, want)
+		}
+	}
+	if got := formatSubagentElapsed(65 * time.Second); got != "1:05" {
+		t.Errorf("elapsed 65s = %q", got)
+	}
+	if got := formatSubagentElapsed(3661 * time.Second); got != "1:01:01" {
+		t.Errorf("elapsed 3661s = %q", got)
+	}
+}
+
+func TestSubagentTabBarCollapseKeepsActiveAndNeighbors(t *testing.T) {
+	s := newSubagentTestSession(t)
+	for _, id := range []string{"s1", "s2", "s3", "s4", "s5"} {
+		startSubagent(t, s, core.SubagentInfo{ID: id, Role: "helper"})
+	}
+	s.observing = "s3"
+	line, zones := s.buildSubagentTabBar(30)
+	if markdown.VisibleWidth(line) > 30 {
+		t.Errorf("narrow tab bar width %d > 30: %q", markdown.VisibleWidth(line), line)
+	}
+	if !strings.Contains(line, "4 s3 helper") {
+		t.Errorf("narrow tab bar lost active tab: %q", line)
+	}
+	if !strings.Contains(line, "…") && !strings.Contains(line, "+") {
+		t.Errorf("narrow tab bar did not collapse hidden tabs: %q", line)
+	}
+	for _, z := range zones {
+		if z.Col < 1 || z.Col+z.Width-1 > 30 {
+			t.Errorf("tab zone out of bounds: %+v", z)
+		}
+	}
+	// Very small width still never emits a line wider than cols.
+	tiny, _ := s.buildSubagentTabBar(8)
+	if markdown.VisibleWidth(tiny) > 8 {
+		t.Errorf("tiny tab bar width %d > 8: %q", markdown.VisibleWidth(tiny), tiny)
+	}
+}
+
 // EOF: "subagent_test.go"

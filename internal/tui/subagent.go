@@ -12,9 +12,21 @@ import (
 	"github.com/azorg/we/pkg/markdown"
 )
 
-// maxSubagentTranscriptLines bounds the in-memory transcript buffer kept for
-// each subagent (SPEC-T §2.1.9, ADR-0026 §3.7).
-const maxSubagentTranscriptLines = 2000
+const (
+	// maxSubagentTranscriptLines bounds the in-memory transcript buffer kept
+	// for each subagent (SPEC-T §2.1.9, ADR-0026 §3.7).
+	maxSubagentTranscriptLines = 2000
+	// maxSubagentStreamBytes bounds the live streaming tail kept before it is
+	// flushed into the bounded transcript, so a subagent cannot grow memory
+	// without limit before turn_end.
+	maxSubagentStreamBytes = 256 * 1024
+)
+
+// subagentViewLine is one logical transcript line shown on a subagent tab.
+type subagentViewLine struct {
+	text  string
+	group string
+}
 
 // subagentState holds the live observation state of one subagent run.
 type subagentState struct {
@@ -134,6 +146,78 @@ func (s *session) flushSubagentStreams(st *subagentState, fallback string) {
 	s.flushSubagentStreamText(st, fallback)
 }
 
+// appendSubagentStreamDelta appends a streaming delta and flushes the buffer
+// into the bounded transcript before it can grow past the live byte cap.
+func (s *session) appendSubagentStreamDelta(st *subagentState, delta string, thinking bool) {
+	if thinking {
+		st.streamThinking += delta
+		if len(st.streamThinking) > maxSubagentStreamBytes {
+			s.flushSubagentThinking(st)
+		}
+		return
+	}
+	st.streamText += delta
+	if len(st.streamText) > maxSubagentStreamBytes {
+		s.flushSubagentStreamText(st, "")
+	}
+}
+
+// subagentTranscriptLines builds the logical lines shown on a subagent tab.
+// The same sequence is used for rendering and transcript search so search
+// matches and highlighting stay consistent (REQ-TUI-032, SPEC-T §2.1.9 г).
+func (s *session) subagentTranscriptLines(st *subagentState, hiddenThinkingText string) []subagentViewLine {
+	if st == nil {
+		return nil
+	}
+	out := make([]subagentViewLine, 0, len(st.lines)+len(st.toolEntries))
+	for _, line := range st.lines {
+		out = append(out, subagentViewLine{text: line})
+	}
+	for _, e := range st.toolEntries {
+		for _, line := range s.renderToolEntry(e) {
+			out = append(out, subagentViewLine{text: line, group: "intermediate"})
+		}
+	}
+	if strings.TrimSpace(st.streamThinking) != "" && !s.hideThinking {
+		tlines := strings.Split(strings.TrimSpace(st.streamThinking), "\n")
+		if !s.thinkingExpanded && len(tlines) > 4 {
+			hidden := len(tlines) - 4
+			tlines = append(tlines[:4], fmt.Sprintf("... %d more lines (Ctrl+T to expand)", hidden))
+		}
+		label := "thinking:"
+		if hiddenThinkingText != "" {
+			label = hiddenThinkingText
+		}
+		for i, line := range tlines {
+			text := line
+			if i == 0 {
+				text = label + " " + line
+			}
+			out = append(out, subagentViewLine{text: text, group: "intermediate"})
+		}
+	}
+	if st.streamText != "" {
+		for _, line := range strings.Split(strings.TrimRight(st.streamText, "\n"), "\n") {
+			out = append(out, subagentViewLine{text: line, group: "assistant"})
+		}
+	}
+	return out
+}
+
+// searchSourceLines returns the logical lines searched by the transcript
+// search overlay for the active tab.
+func (s *session) searchSourceLines() []string {
+	if st := s.subagentByID(s.observing); st != nil {
+		view := s.subagentTranscriptLines(st, "")
+		out := make([]string, 0, len(view))
+		for _, line := range view {
+			out = append(out, line.text)
+		}
+		return out
+	}
+	return s.transcript
+}
+
 // handleSubagentEvent applies one tagged subagent event to the observation
 // state and keeps an open picker live (REQ-AGENT-005, REQ-TUI-030..032).
 func (s *session) handleSubagentEvent(ev core.Event) {
@@ -179,10 +263,10 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 		st.finishedAt = now
 		st.appendLines(fmt.Sprintf("[subagent] %s %s", id, st.info.Status))
 	case core.EventTextDelta:
-		st.streamText += ev.Delta
+		s.appendSubagentStreamDelta(st, ev.Delta, false)
 		st.tps.AddBytes(now, len([]byte(ev.Delta)), s.tpsWindow())
 	case core.EventThinkingDelta:
-		st.streamThinking += ev.Delta
+		s.appendSubagentStreamDelta(st, ev.Delta, true)
 		st.tps.AddBytes(now, len([]byte(ev.Delta)), s.tpsWindow())
 	case core.EventToolStart:
 		s.flushSubagentThinking(st)
@@ -504,7 +588,23 @@ func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string
 	}
 	line := s.renderFooterLine(segs)
 	if markdown.VisibleWidth(line) > cols {
-		line = truncateWithEllipsis(line, cols)
+		// Keep the mandatory sub/model/status fields visible by truncating the
+		// model value first; only fall back to whole-line truncation when even
+		// the fixed labels do not fit.
+		model := displayOr(st.info.Model, "-")
+		base := []footerSegment{
+			{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header},
+			{"  model:", s.theme.Muted}, {model, s.theme.Prompt},
+			{"  status:", s.theme.Muted}, {status, s.subagentStatusColor(status)},
+		}
+		fixed := footerSegmentsWidth(base[:3]) + footerSegmentsWidth(base[4:])
+		if avail := cols - fixed; avail >= 1 {
+			base[3].text = truncateWithEllipsis(model, avail)
+			line = s.renderFooterLine(base)
+		}
+		if markdown.VisibleWidth(line) > cols {
+			line = truncateWithEllipsis(line, cols)
+		}
 	}
 	return line
 }
