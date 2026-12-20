@@ -38,6 +38,13 @@ func looksLikeTextualToolCall(text string) bool {
 			return true
 		}
 	}
+	// DeepSeek-style DSML envelopes use fullwidth bars (U+FF5C); accept the
+	// ASCII variant as well because some model templates normalize it.
+	for _, prefix := range []string{"<｜DSML｜", "<|DSML|"} {
+		if strings.HasPrefix(trimmed, prefix) {
+			return true
+		}
+	}
 	return false
 }
 
@@ -138,8 +145,140 @@ func parseTextualParameters(inner string) (map[string]string, error) {
 	}
 }
 
+const (
+	dsmlOpenPrefix  = "<｜DSML｜"
+	dsmlClosePrefix = "</｜DSML｜"
+	dsmlCallsOpen   = dsmlOpenPrefix + " calls>"
+	dsmlCallsClose  = dsmlClosePrefix + " calls>"
+	dsmlInvokeOpen  = "<｜DSML｜ invoke"
+	dsmlInvokeClose = "</｜DSML｜ invoke>"
+	dsmlParamOpen   = "<｜DSML｜ parameter"
+	dsmlParamClose  = "</｜DSML｜ parameter>"
+)
+
+func normalizeDSML(text string) string {
+	// Replace both <|DSML| and </|DSML| prefixes with the fullwidth form.
+	return strings.ReplaceAll(text, "|DSML|", "｜DSML｜")
+}
+
+func isDSMLTag(tag, name string) bool {
+	prefix := dsmlOpenPrefix + " " + name
+	if !strings.HasPrefix(tag, prefix) {
+		return false
+	}
+	rest := tag[len(prefix):]
+	if rest == ">" || rest == "/>" {
+		return true
+	}
+	return strings.HasPrefix(rest, " ") || strings.HasPrefix(rest, "\t") ||
+		strings.HasPrefix(rest, "\r") || strings.HasPrefix(rest, "\n")
+}
+
+func parseDSMLParameters(inner string) (map[string]string, error) {
+	params := make(map[string]string)
+	for {
+		inner = strings.TrimLeft(inner, " \t\r\n")
+		if inner == "" {
+			return params, nil
+		}
+		if len(params) >= maxTextualToolCallParameters {
+			return nil, fmt.Errorf("too many parameters (limit %d)", maxTextualToolCallParameters)
+		}
+		if !strings.HasPrefix(inner, dsmlParamOpen) {
+			return nil, fmt.Errorf("unexpected content inside <｜DSML｜ invoke>: %.40q", inner)
+		}
+		end := findTagEnd(inner)
+		if end < 0 {
+			return nil, fmt.Errorf("unterminated <｜DSML｜ parameter> tag")
+		}
+		tag := inner[:end+1]
+		rest := inner[end+1:]
+		if !isDSMLTag(tag, "parameter") {
+			return nil, fmt.Errorf("malformed <｜DSML｜ parameter> tag: %.60q", tag)
+		}
+		name, ok := tagNameAttr(tag)
+		name = strings.TrimSpace(name)
+		if !ok || name == "" {
+			return nil, fmt.Errorf("<｜DSML｜ parameter> is missing a name attribute")
+		}
+		if _, exists := params[name]; exists {
+			return nil, fmt.Errorf("duplicate parameter %q", name)
+		}
+		if strings.HasSuffix(strings.TrimSpace(strings.TrimSuffix(tag, ">")), "/") {
+			params[name] = ""
+			inner = rest
+			continue
+		}
+		closeIdx := strings.Index(rest, dsmlParamClose)
+		if closeIdx < 0 {
+			return nil, fmt.Errorf("unterminated parameter %q", name)
+		}
+		// DSML parameter bodies carry raw text (not XML entities), so code
+		// containing <, > or & is preserved verbatim.
+		params[name] = rest[:closeIdx]
+		inner = rest[closeIdx+len(dsmlParamClose):]
+	}
+}
+
+// parseDSMLTextualToolCallEnvelope parses a complete DSML tool-call envelope:
+//
+//	<｜DSML｜ calls>
+//	<｜DSML｜ invoke name="...">
+//	<｜DSML｜ parameter name="..." string="true">value</｜DSML｜ parameter>
+//	</｜DSML｜ invoke>
+//	</｜DSML｜ calls>
+func parseDSMLTextualToolCallEnvelope(text string) ([]rawTextualToolCall, bool, error) {
+	trimmed := normalizeDSML(strings.TrimSpace(strings.TrimPrefix(text, "\ufeff")))
+	if !strings.HasPrefix(trimmed, dsmlCallsOpen) || !strings.HasSuffix(trimmed, dsmlCallsClose) {
+		return nil, true, fmt.Errorf("expected a single <｜DSML｜ calls>...</｜DSML｜ calls> envelope")
+	}
+	body := trimmed[len(dsmlCallsOpen) : len(trimmed)-len(dsmlCallsClose)]
+	var calls []rawTextualToolCall
+	for {
+		body = strings.TrimLeft(body, " \t\r\n")
+		if body == "" {
+			break
+		}
+		if len(calls) >= maxTextualToolCalls {
+			return nil, true, fmt.Errorf("too many tool calls (limit %d)", maxTextualToolCalls)
+		}
+		if !strings.HasPrefix(body, dsmlInvokeOpen) {
+			return nil, true, fmt.Errorf("unexpected content before <｜DSML｜ invoke>: %.40q", body)
+		}
+		end := findTagEnd(body)
+		if end < 0 {
+			return nil, true, fmt.Errorf("unterminated <｜DSML｜ invoke> tag")
+		}
+		tag := body[:end+1]
+		rest := body[end+1:]
+		if !isDSMLTag(tag, "invoke") {
+			return nil, true, fmt.Errorf("malformed <｜DSML｜ invoke> tag: %.60q", tag)
+		}
+		name, ok := tagNameAttr(tag)
+		name = strings.TrimSpace(name)
+		if !ok || name == "" {
+			return nil, true, fmt.Errorf("<｜DSML｜ invoke> is missing a name attribute")
+		}
+		closeIdx := strings.Index(rest, dsmlInvokeClose)
+		if closeIdx < 0 {
+			return nil, true, fmt.Errorf("unterminated <｜DSML｜ invoke name=%q>", name)
+		}
+		params, perr := parseDSMLParameters(rest[:closeIdx])
+		if perr != nil {
+			return nil, true, fmt.Errorf("%s: %w", name, perr)
+		}
+		calls = append(calls, rawTextualToolCall{Name: name, Params: params})
+		body = rest[closeIdx+len(dsmlInvokeClose):]
+	}
+	if len(calls) == 0 {
+		return nil, true, fmt.Errorf("envelope contains no <｜DSML｜ invoke> calls")
+	}
+	return calls, true, nil
+}
+
 // parseTextualToolCallEnvelope parses the complete assistant text as one
-// textual tool-call envelope (<tool_calls> with <tool_invoke> entries).
+// textual tool-call envelope (<tool_calls> with <tool_invoke> entries, or a
+// DSML <｜DSML｜ calls> envelope).
 // It returns detected=false when the text does not start with a recognized
 // envelope; detected=true with err != nil means the envelope is malformed or
 // unsupported and MUST surface as an explicit error rather than a final answer.
@@ -151,6 +290,9 @@ func parseTextualToolCallEnvelope(text string) (calls []rawTextualToolCall, dete
 		return nil, true, fmt.Errorf("envelope exceeds %d bytes", maxTextualToolCallBytes)
 	}
 	trimmed := strings.TrimSpace(strings.TrimPrefix(text, "\ufeff"))
+	if strings.HasPrefix(trimmed, dsmlOpenPrefix) || strings.HasPrefix(trimmed, "<|DSML|") {
+		return parseDSMLTextualToolCallEnvelope(trimmed)
+	}
 	const openTag = "<tool_calls>"
 	const closeTag = "</tool_calls>"
 	if !strings.HasPrefix(trimmed, openTag) || !strings.HasSuffix(trimmed, closeTag) {
