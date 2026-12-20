@@ -1819,6 +1819,24 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `(0,20)`). Регресс `TestCursorRowWithPendingZoneAndWidgetAbove`; документ
   `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, артефакты
   `build/bugs/0040/repro-{before,after}.log`; `go test ./...` PASS.
+
+## Сессия 2026-12-21: промежуточный аудит SPEC 0.0.1 (0072) и догонный план (0073)
+
+- Аудит `doc/ai/audit/0072.interim-spec-compliance-audit.md` (коммит
+  `0129bd5`): зафиксированы пробелы SPEC — частичные MUST
+  `REQ-TUI-011/014/015/016/017/018`, `REQ-EXT-001`, `REQ-TOOL-001`
+  (`defaultTools`), `REQ-CFG-001/009`/`INV-CFG-001`, `REQ-CLI-005`
+  (man подкоманд); 28 `AC-*` отсутствуют в `TRACE-MAP.tsv` из-за
+  `-[0-9]{3}` в `tools/spectrace`; нет `PARTIAL/OPEN`-строк и
+  `doc/ai/quality/EVIDENCE.tsv`; `PARITY.tsv`/`SPEC-I` устарели;
+  `make check`/`go test ./...` при этом PASS.
+- Заведён контрольный «догонный» план
+  `doc/ai/plans/0073.plan-catchup-spec-gaps.md` (WE-0075): срезы
+  S0–S6, контрольные счётчики C1–C16, порядок возврата после перерыва,
+  журнал продвижения; `TODO.md` и `doc/ai/plans/README.md` обновлены.
+- На `develop` `d59f660` ключевые пробелы аудита перепроверены —
+  остаются (28 AC, `defaultTools`, OSC/Kitty/markdown, события
+  расширений, man подкоманд, тег `v0.0.1` отсутствует).
 ## Сессия 2026-12-21: текстовые tool-call конверты и запрет «тихой остановки» (WE-0076)
 
 - По указанию Автора доработано ядро: ответ модели без структурированных
