@@ -1472,3 +1472,20 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Проверки: `go test ./... -count=1` PASS, `go test -race` (config)
   PASS, `make check` PASS (tmux 38/38), Windows/arm64 cross-build PASS;
   артефакт `build/lockdir/`. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-20: SPEC/ADR — дерево `config` и полный `TAB` (ПРЕДЛОЖЕНО)
+
+- ADR-0022 и план 0067 уточнены по указаниям Автора: меню — **дерево**
+  `config → ветка (файл: config, models, keys, mcp, permissions, trust,
+  auth) → секция → опция/значение`; путь `<ветка>:<путь>` одинаков в
+  TUI/CLI/файле; `/config models` — единый вход моделей/провайдеров/
+  credential вместо `/wizard`/`/config provider`/`/energy`; `/theme` не
+  алиас; `setup` отсутствует; полный `TAB` на любом уровне от голого
+  `/config` (`TAB`/`Enter`/`Esc`), одинаково в TUI и интерактивном CLI.
+- `doc/ai/qa/CONFIG-SURFACE.tsv` — 173 строки всех опций/полей с текущими
+  (CLI/TUI) и целевыми get/set/list/show; сводка
+  `doc/ai/qa/0017.config-surface.md`.
+- SPEC: `REQ-TUI-005` переписано на дерево/пути/`TAB`, `REQ-TUI-022`
+  дополнено, `SPEC-T` §5.3b и `SKILL.md` обновлены; коммит `4d9d544`
+  (совмещён в дереве с lockdir-задачей `a3700be`). Реализация не начата;
+  ожидает утверждения Автора (`D-99` проект). Push не выполнялся (`D-07`).

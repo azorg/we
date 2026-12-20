@@ -2857,3 +2857,22 @@
   `go test -race ./internal/config` PASS, `make check` PASS (tmux 38/38),
   Windows/arm64 cross-build PASS; артефакт `build/lockdir/`; push не
   выполнялся (`D-07`).
+
+## Сессия 2026-12-20: SPEC/ADR — дерево `config` и полный `TAB` зафиксированы
+
+- Дополнены `doc/ai/adr/0022-schema-addressed-config-command.md` и
+  `doc/ai/plans/0067.plan-config-schema-unified-commands.md`: меню — одно
+  дерево с корнем `config`, ветками по файлам (`config`, `models`, `keys`,
+  `mcp`, `permissions`, `trust`, `auth`) и путём `<ветка>:<путь>`;
+  `/config models` заменяет `/wizard`/`/config provider`/`/energy`;
+  `/theme` не является даже алиасом; полный `TAB` на каждом уровне
+  (голый `/config` → любая ветка/секция/опция/значение, `Enter`/`Esc`).
+- Полная карта поверхности: `doc/ai/qa/CONFIG-SURFACE.tsv` (173 строки:
+  `config.yaml` 51, `models.yaml` 33, `keybindings.yaml` 48, `mcp.yaml`
+  15, `permissions.yaml` 19, `trust.yaml` 4, `auth.yaml` 3) и
+  `doc/ai/qa/0017.config-surface.md`; указаны текущие CLI/TUI get/set/
+  list/show, дубли/пробелы и целевые способы.
+- SPEC: обновлены `REQ-TUI-005` (единое дерево/пути/полный `TAB`),
+  `REQ-TUI-022` (ссылка на дерево), `SPEC-T` §5.3b/таблица и
+  `.agents/skills/we-tui-testing/SKILL.md`; коммит `4d9d544`. Реализация
+  не начата; ожидает утверждения Автора (`D-99` проект).
