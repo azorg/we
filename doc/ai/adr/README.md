@@ -39,6 +39,7 @@
 | ADR-0020 | `0020-shared-interactive-config-cli.md` | общий движок интерактивного управления конфигурацией для CLI и TUI | ПРИНЯТО | `D-94` |
 | ADR-0021 | `0021-remove-legacy-single-provider.md` | удаление legacy single-provider полей `provider`/`model`/`base-url` | ПРИНЯТО | `D-96` |
 | ADR-0022 | `0022-schema-addressed-config-command.md` | единый `config`, адресуемый путём по схеме файлов, для CLI и TUI | ПРЕДЛОЖЕНО (ожидает Автора) | `D-99` (проект) |
+| ADR-0023 | `0023-config-lock-directory.md` | файлы блокировки конфигурации в отдельном каталоге `lock/` | ПРИНЯТО | `D-100` |
 
 ## Правила
 

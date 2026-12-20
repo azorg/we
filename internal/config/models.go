@@ -306,23 +306,25 @@ func RecordLastModel(dir, ref string) error {
 		return fmt.Errorf("config: mkdir: %w", err)
 	}
 	path := ModelsPath(dir)
-	var mf ModelsFile
-	if _, err := os.Stat(path); err == nil {
-		if err := yconf.Read(&mf, path); err != nil {
-			return fmt.Errorf("config: read models %s: %w", path, err)
+	return withConfigLock(path, func() error {
+		var mf ModelsFile
+		if _, err := os.Stat(path); err == nil {
+			if err := yconf.Read(&mf, path); err != nil {
+				return fmt.Errorf("config: read models %s: %w", path, err)
+			}
 		}
-	}
-	if mf.LastModel == ref {
+		if mf.LastModel == ref {
+			return nil
+		}
+		mf.LastModel = ref
+		if err := updateConfigFileLocked(mf, path, false, Docs(), false); err != nil {
+			return fmt.Errorf("config: write models %s: %w", path, err)
+		}
+		if err := removeKeyPaths(path, "provider", "model", "base-url"); err != nil {
+			return fmt.Errorf("config: clean models %s: %w", path, err)
+		}
 		return nil
-	}
-	mf.LastModel = ref
-	if err := yconf.RewriteCommented(mf, path, false, Docs()); err != nil {
-		return fmt.Errorf("config: write models %s: %w", path, err)
-	}
-	if err := removeKeyPaths(path, "provider", "model", "base-url"); err != nil {
-		return fmt.Errorf("config: clean models %s: %w", path, err)
-	}
-	return nil
+	})
 }
 
 // thinkingLevels lists the accepted thinking suffix values.

@@ -200,9 +200,10 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 - Пути: `~/.we/` — config.yaml, models.yaml, auth.yaml, permissions.yaml,
   mcp.yaml, trust.yaml, keybindings.yaml, extensions.yaml, themes/*.yaml,
   sessions/ (сессии `<id>.jsonl`), ext/, keys/, trusted-keys/, skills/,
-  prompts/, agents/; `<project>/.we/` — config.yaml, models.yaml,
-  permissions.yaml, mcp.yaml, ext/, skills/, prompts/, а также `agents/`
-  (после trust); XDG-состояние/кэш при наличии.
+  prompts/, agents/, lock/ (файлы блокировки записи файлов конфигурации,
+  `REQ-CFG-018`); `<project>/.we/` — config.yaml, models.yaml,
+  permissions.yaml, mcp.yaml, ext/, skills/, prompts/, lock/, а также
+  `agents/` (после trust); XDG-состояние/кэш при наличии.
 - Сессии по умолчанию — `~/.we/sessions/<id>.jsonl`; каталог
   переопределяется `WE_SESSION_DIR`/`--session-dir`/`session-dir`
   (`SPEC-B` §3).

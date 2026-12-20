@@ -1347,3 +1347,19 @@ muted/low-contrast без ярких акцентов и контрастног�
 §2.1.3/§5.10, `TRACE*.tsv`; тесты `TestSpeakerLabelsShareBrightStyle`,
 `TestMessageContrastHierarchy`, `TestMessageBackgroundFillsFullWidth`,
 tmux `UI-037`; bug `0031`.
+
+`D-100` ПРИНЯТО 2026-12-20 (указание Автора: «lock файлы конфигов в
+отдельном каталоге»). Файлы блокировки записи файлов конфигурации `we`
+переносятся из каталога файлов конфигурации в отдельный каталог `lock/`:
+для `<dir>/<file>` — `<dir>/lock/<file>.lock` (`~/.we/lock/config.yaml.lock`,
+`~/.we/lock/models.yaml.lock`, проектные `.we/lock/<file>.lock`); каталог
+`0700`, файл `0600`, в `~/.we/` файлы `*.lock` не создаются. Реализация —
+обёртка `internal/config` (`withConfigLock` через `yconf.WithLock`,
+рабочая копия внутри `lock/` для `yconf.RewriteCommented`/
+`MigrateCommented`, атомарная замена с сохранением прав/владельца/
+симлинков и `<file>.bak` рядом с файлом конфигурации); устаревшие `<dir>/<file>.lock`/`.held` удаляются при
+следующей записи; временные `.work-*` удаляются. Решение: `ADR-0023`,
+план `0068`, `REQ-CFG-018`, `AC-CFG-09`; тесты
+`TestConfigLockFilesUseLockDir`, `TestLegacyConfigLocksRemovedOnWrite`,
+`TestConfigLockMigrationBackupStaysBesideConfig`,
+`TestConfigLockPreservesSymlinkAndMode`.

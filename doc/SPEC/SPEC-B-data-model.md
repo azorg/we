@@ -53,8 +53,17 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
 - темы: `~/.we/themes/*.yaml` (JSON `*.json` — второй вариант);
 - данные/каталоги состояния (не файлы конфигурации): `~/.we/sessions/`,
   `~/.we/ext/<name>/`, `~/.we/keys/we-signing.key`, `~/.we/trusted-keys/`,
-  `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/`; проектные
-  `.we/ext/`, `.we/skills/`, `.we/prompts/`, `agents/` (после trust).
+  `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/`, `~/.we/lock/`; проектные
+  `.we/ext/`, `.we/skills/`, `.we/prompts/`, `agents/` (после trust),
+  `.we/lock/`.
+- файлы блокировки записи файлов конфигурации (`REQ-CFG-018`): для файла
+  `<dir>/<file>` — `<dir>/lock/<file>.lock` (`~/.we/lock/config.yaml.lock`,
+  `~/.we/lock/models.yaml.lock`, проектные `.we/lock/<file>.lock`);
+  каталог `lock/` — 0700, файл блокировки — 0600; в каталоге файлов
+  конфигурации `*.lock` не создаются; устаревшие `<file>.lock` /
+  `<file>.lock.held` удаляются при следующей записи; файл блокировки не
+  удаляется после освобождения (Unix); временные рабочие файлы записи
+  удаляются.
 Правило: новые файлы создаются в YAML; существующий YAML/JSON сохраняет
 свой формат при обновлении (JSON остаётся поддержанным вторым вариантом);
 legacy `.json` читается; писатель по умолчанию — YAML. Данные (сессии —

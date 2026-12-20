@@ -769,26 +769,28 @@ func saveModelsFile(path string, cfg Config, noComments bool) error {
 		LastModel:    cfg.LastModel,
 		Providers:    cfg.Providers,
 	}
-	if err := yconf.RewriteCommented(mf, modelsPath, false, docs); err != nil {
-		return fmt.Errorf("config: write models %s: %w", modelsPath, err)
-	}
-	if err := removeModelBoolFlags(modelsPath, cfg); err != nil {
-		return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
-	}
-	if err := removeKeyPaths(modelsPath, "provider", "model", "base-url"); err != nil {
-		return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
-	}
-	if strings.TrimSpace(cfg.LastModel) == "" {
-		if err := removeKeyPaths(modelsPath, "last-model"); err != nil {
+	return withConfigLock(modelsPath, func() error {
+		if err := updateConfigFileLocked(mf, modelsPath, false, docs, false); err != nil {
+			return fmt.Errorf("config: write models %s: %w", modelsPath, err)
+		}
+		if err := removeModelBoolFlags(modelsPath, cfg); err != nil {
 			return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
 		}
-	}
-	if strings.TrimSpace(cfg.DefaultRef) == "" {
-		if err := removeKeyPaths(modelsPath, "default-ref"); err != nil {
+		if err := removeKeyPaths(modelsPath, "provider", "model", "base-url"); err != nil {
 			return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
 		}
-	}
-	return nil
+		if strings.TrimSpace(cfg.LastModel) == "" {
+			if err := removeKeyPaths(modelsPath, "last-model"); err != nil {
+				return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+			}
+		}
+		if strings.TrimSpace(cfg.DefaultRef) == "" {
+			if err := removeKeyPaths(modelsPath, "default-ref"); err != nil {
+				return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+			}
+		}
+		return nil
+	})
 }
 
 func saveSettingsFile(path string, cfg Config, noComments bool) error {
@@ -804,47 +806,49 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 	settings.DefaultRef = ""
 	settings.LastModel = ""
 	settings.Providers = nil
-	if err := yconf.RewriteCommented(settings, path, false, docs); err != nil {
-		return fmt.Errorf("config: write %s: %w", path, err)
-	}
-	if err := stripModelKeys(path); err != nil {
-		return fmt.Errorf("config: migrate %s: %w", path, err)
-	}
-	var clearPaths []string
-	if len(cfg.Redaction.Entities) == 0 {
-		clearPaths = append(clearPaths, "redaction.entities")
-	}
-	if len(cfg.Redaction.Allowlist) == 0 {
-		clearPaths = append(clearPaths, "redaction.allowlist")
-	}
-	if len(cfg.Redaction.Tags) == 0 {
-		clearPaths = append(clearPaths, "redaction.tags")
-	}
-	if cfg.Redaction.Markers == nil {
-		clearPaths = append(clearPaths, "redaction.markers")
-	} else {
-		if cfg.Redaction.Markers.Enabled == nil {
-			clearPaths = append(clearPaths, "redaction.markers.enabled")
+	return withConfigLock(path, func() error {
+		if err := updateConfigFileLocked(settings, path, false, docs, false); err != nil {
+			return fmt.Errorf("config: write %s: %w", path, err)
 		}
-		if cfg.Redaction.Markers.Prefix == "" {
-			clearPaths = append(clearPaths, "redaction.markers.prefix")
+		if err := stripModelKeys(path); err != nil {
+			return fmt.Errorf("config: migrate %s: %w", path, err)
 		}
-		if cfg.Redaction.Markers.Close == "" {
-			clearPaths = append(clearPaths, "redaction.markers.close")
+		var clearPaths []string
+		if len(cfg.Redaction.Entities) == 0 {
+			clearPaths = append(clearPaths, "redaction.entities")
 		}
-		if cfg.Redaction.Markers.Escape == "" {
-			clearPaths = append(clearPaths, "redaction.markers.escape")
+		if len(cfg.Redaction.Allowlist) == 0 {
+			clearPaths = append(clearPaths, "redaction.allowlist")
 		}
-	}
-	if strings.TrimSpace(cfg.Redaction.Style) == "" {
-		clearPaths = append(clearPaths, "redaction.style")
-	}
-	if len(clearPaths) > 0 {
-		if err := removeKeyPaths(path, clearPaths...); err != nil {
-			return fmt.Errorf("config: clean %s: %w", path, err)
+		if len(cfg.Redaction.Tags) == 0 {
+			clearPaths = append(clearPaths, "redaction.tags")
 		}
-	}
-	return nil
+		if cfg.Redaction.Markers == nil {
+			clearPaths = append(clearPaths, "redaction.markers")
+		} else {
+			if cfg.Redaction.Markers.Enabled == nil {
+				clearPaths = append(clearPaths, "redaction.markers.enabled")
+			}
+			if cfg.Redaction.Markers.Prefix == "" {
+				clearPaths = append(clearPaths, "redaction.markers.prefix")
+			}
+			if cfg.Redaction.Markers.Close == "" {
+				clearPaths = append(clearPaths, "redaction.markers.close")
+			}
+			if cfg.Redaction.Markers.Escape == "" {
+				clearPaths = append(clearPaths, "redaction.markers.escape")
+			}
+		}
+		if strings.TrimSpace(cfg.Redaction.Style) == "" {
+			clearPaths = append(clearPaths, "redaction.style")
+		}
+		if len(clearPaths) > 0 {
+			if err := removeKeyPaths(path, clearPaths...); err != nil {
+				return fmt.Errorf("config: clean %s: %w", path, err)
+			}
+		}
+		return nil
+	})
 }
 
 // SaveStore saves cfg into the store directory.
@@ -878,24 +882,31 @@ func Migrate(path string, backup, noComments bool) error {
 	settings.DefaultRef = ""
 	settings.LastModel = ""
 	settings.Providers = nil
-	if err := yconf.MigrateCommented(settings, path, backup, docs); err != nil {
-		return fmt.Errorf("config: migrate %s: %w", path, err)
-	}
-	modelsPath := ModelsPathFor(path)
-	mf := ModelsFile{
-		DefaultModel: cfg.DefaultModel, DefaultRef: cfg.DefaultRef,
-		LastModel: cfg.LastModel, Providers: cfg.Providers,
-	}
-	if err := yconf.MigrateCommented(mf, modelsPath, backup, docs); err != nil {
-		return fmt.Errorf("config: migrate models %s: %w", modelsPath, err)
-	}
-	if err := removeKeyPaths(modelsPath, "provider", "model", "base-url"); err != nil {
-		return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
-	}
-	if err := stripModelKeys(path); err != nil {
-		return fmt.Errorf("config: migrate %s: %w", path, err)
-	}
-	return nil
+	return withConfigLock(path, func() error {
+		if err := updateConfigFileLocked(settings, path, backup, docs, true); err != nil {
+			return fmt.Errorf("config: migrate %s: %w", path, err)
+		}
+		modelsPath := ModelsPathFor(path)
+		mf := ModelsFile{
+			DefaultModel: cfg.DefaultModel, DefaultRef: cfg.DefaultRef,
+			LastModel: cfg.LastModel, Providers: cfg.Providers,
+		}
+		if err := withConfigLock(modelsPath, func() error {
+			if err := updateConfigFileLocked(mf, modelsPath, backup, docs, true); err != nil {
+				return fmt.Errorf("config: migrate models %s: %w", modelsPath, err)
+			}
+			if err := removeKeyPaths(modelsPath, "provider", "model", "base-url"); err != nil {
+				return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+			}
+			return nil
+		}); err != nil {
+			return err
+		}
+		if err := stripModelKeys(path); err != nil {
+			return fmt.Errorf("config: migrate %s: %w", path, err)
+		}
+		return nil
+	})
 }
 
 // Reset removes config files from dir and returns removed paths.

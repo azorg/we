@@ -1451,3 +1451,24 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   способы get/set/list/show. Реализация не начата; ожидает утверждения
   Автора; SPEC-требование полного `TAB` будет внесено после завершения
   параллельной задачи lockdir (`REQ-TUI-028`/`REQ-CFG-019`).
+
+## Сессия 2026-12-20: план 0068 / ADR-0023 / D-100 — файлы блокировки конфигурации в `lock/` (ВЫПОЛНЕНО)
+
+- Указание Автора 2026-12-20: «lock файлы конфигов в отдельном
+  каталоге»; перенесены маркеры блокировки записи файлов конфигурации
+  из `~/.we/` в `~/.we/lock/` (`config.yaml.lock`, `models.yaml.lock`);
+  проектные — `.we/lock/`.
+- Реализация: `internal/config/lock.go` (`withConfigLock` через
+  `yconf.WithLock`, рабочая копия `lock/.work-*` для
+  `Rewrite`/`Migrate`, `atomicWriteConfig` с владельцем/правами/`fsync`
+  каталога, сохранение симлинков и `<file>.bak` рядом с файлом
+  конфигурации), `atomic_unix.go`/`atomic_windows.go`;
+  `Save*`/`Migrate`/`RecordLastModel` переведены на обёртку, устаревшие
+  `*.lock`/`*.lock.held` удаляются при следующей записи.
+- Спецификация: `REQ-CFG-018`, `AC-CFG-09`, `SPEC-B/D/Q`,
+  `GLOSSARY.md`, `TRACE-MAP.tsv`/`TRACE.tsv` (182 rows), руководство и
+  man RU/EN; план 0068, `ADR-0023`, `D-100`, протокол
+  `doc/ai/qa/0018.config-lock-directory.md`.
+- Проверки: `go test ./... -count=1` PASS, `go test -race` (config)
+  PASS, `make check` PASS (tmux 38/38), Windows/arm64 cross-build PASS;
+  артефакт `build/lockdir/`. Push не выполнялся (`D-07`).

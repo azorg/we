@@ -819,6 +819,10 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP-серверы (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — хэши определений инструментов MCP для
   rug-pull проверки (удалите запись сервера для повторного одобрения);
+- `~/.we/lock/` (0700) — файлы блокировки записи файлов конфигурации
+  (`config.yaml.lock`, `models.yaml.lock`, режим 0600; для проектных
+  файлов — `.we/lock/`); в каталогах файлов конфигурации `*.lock` не
+  создаются, устаревшие `*.lock` удаляются при следующей записи;
 - `~/.we/snapshots/<id>/` — снимки файлов до изменения (0600) для
   операций write/edit; просмотр/откат — `we snapshot list|restore`;
 - `~/.we/audit/audit.jsonl` (0600) — append-only журнал аудита

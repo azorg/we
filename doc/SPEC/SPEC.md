@@ -684,7 +684,10 @@ pi/opencode/codewhale.
   `~/.we/sessions/` (сессии `<id>.jsonl`), `~/.we/ext/`,
   `~/.we/keys/we-signing.key`, `~/.we/trusted-keys/`, `~/.we/skills/`,
   `~/.we/prompts/`, `~/.we/agents/`; проектные `.we/ext/`, `.we/skills/`,
-  `.we/prompts/`, `agents/` (после trust). Точные имена/поля — `SPEC-B`
+  `.we/prompts/`, `agents/` (после trust). Файлы межпроцессной блокировки
+  записи файлов конфигурации — в отдельном каталоге `lock/` рядом с ними
+  (`~/.we/lock/`, проектные `.we/lock/`), а не в каталоге файлов
+  конфигурации (`REQ-CFG-018`). Точные имена/поля — `SPEC-B`
   §2, `SPEC-D` §4. Проверка: чтение/запись, руководство по эксплуатации
   (раздел «Файлы»).
 - `REQ-CFG-008 (MUST)` **YAML — формат по умолчанию для всех
@@ -880,6 +883,26 @@ pi/opencode/codewhale.
   `TestConfigSetupInteractiveAreasDirectAndFailClosed`,
   `TestConfigSetupKeysCLIAndWizard`, `TestConfigSetupInteractiveJSONRoundTrip`;
   `AC-CFG-05/08`, tmux `UI-036`.
+- `REQ-CFG-018 (MUST)` **Отдельный каталог файлов блокировки конфигурации.**
+  Межпроцессная блокировка записи файла конфигурации `we` `<dir>/<file>`
+  MUST использовать файл блокировки `<dir>/lock/<file>.lock` (для
+  `~/.we/config.yaml` — `~/.we/lock/config.yaml.lock`, для
+  `~/.we/models.yaml` — `~/.we/lock/models.yaml.lock`; для проектных
+  файлов — `<project>/.we/lock/<file>.lock`). Файлы `*.lock` MUST NOT
+  создаваться в каталоге файлов конфигурации (`~/.we/`, `<project>/.we/`).
+  Каталог `lock/` создаётся с правами 0700 при первой записи, файл
+  блокировки — 0600 и (Unix) не удаляется после освобождения (удаление
+  гоняется с `flock` по inode); запись MUST оставаться атомарной и
+  сохранять комментарии/порядок/неизвестные ключи (`REQ-CFG-003`),
+  права, владельца, обработку символьных ссылок и резервную копию
+  `<file>.bak` рядом с файлом конфигурации. Устаревшие файлы блокировки
+  `<file>.lock` и `<file>.lock.held` в каталоге файлов конфигурации MUST
+  удаляться при следующей записи (однократная миграция); временные файлы
+  записи/рабочей копии MUST NOT оставаться после завершения операции.
+  Проверка: `TestConfigLockFilesUseLockDir`,
+  `TestLegacyConfigLocksRemovedOnWrite`,
+  `TestConfigLockMigrationBackupStaysBesideConfig`,
+  `TestConfigLockPreservesSymlinkAndMode`, `AC-CFG-09`.
 - `REQ-CFG-014 (MUST)` **Команда калибровки удельного энергопотребления
   локальной модели.** CLI `we models energy <provider/model>` MUST
   показывать/задавать/очищать энергополя (`--power-watts`,

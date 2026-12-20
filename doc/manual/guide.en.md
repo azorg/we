@@ -730,6 +730,10 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — MCP tool-definition hashes for rug-pull checks
   (remove a server entry to re-approve changed tools);
+- `~/.we/lock/` (0700) — write-lock files for configuration files
+  (`config.yaml.lock`, `models.yaml.lock`, mode 0600; project files use
+  `.we/lock/`); `*.lock` files are not created in configuration
+  directories, and legacy `*.lock` files are removed on the next write;
 - `~/.we/snapshots/<id>/` — pre-change file snapshots (0600) for write/edit
   operations; list/restore with `we snapshot list|restore`;
 - `~/.we/audit/audit.jsonl` (0600) — append-only audit journal of normalized

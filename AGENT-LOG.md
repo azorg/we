@@ -2831,3 +2831,29 @@
   CLI list ключей, TUI `/mcp` заглушка и др.).
 - Статус: ожидает утверждения Автора; реализация не начата; `make check`
   и индексы обновляются; push не выполнялся (`D-07`).
+
+## Сессия 2026-12-20: план 0068 / ADR-0023 / D-100 — файлы блокировки конфигурации в `lock/`
+
+- По указанию Автора «lock файлы конфигов в отдельном каталоге»
+  перенесены маркеры блокировки записи файлов конфигурации из `~/.we/`
+  в `~/.we/lock/` (`config.yaml.lock`, `models.yaml.lock`; каталог 0700,
+  файл 0600); для проектных файлов — `<project>/.we/lock/<file>.lock`.
+- Реализация: `internal/config/lock.go` (`withConfigLock` через
+  `yconf.WithLock`, приватная рабочая копия `lock/.work-*` для
+  `yconf.RewriteCommented`/`MigrateCommented`, `atomicWriteConfig` с
+  сохранением владельца/прав и `fsync` каталога, симлинков и `<file>.bak`
+  рядом с файлом конфигурации), `atomic_unix.go`/`atomic_windows.go`;
+  `SaveModels`/`SaveSettings`/`Migrate`/`RecordLastModel` обёрнуты,
+  устаревшие `<file>.lock`/`<file>.lock.held` удаляются при следующей
+  записи; временные `.work-*` удаляются.
+- Спецификация: `REQ-CFG-018`, `AC-CFG-09`, `SPEC.md`/`SPEC-B/D/Q`,
+  `GLOSSARY.md`, `TRACE-MAP.tsv`/`TRACE.tsv`, руководство и man RU/EN;
+  план 0068, `ADR-0023`, `D-100`, протокол
+  `doc/ai/qa/0018.config-lock-directory.md`.
+- Регрессы/проверки: `TestConfigLockFilesUseLockDir`,
+  `TestLegacyConfigLocksRemovedOnWrite`,
+  `TestConfigLockMigrationBackupStaysBesideConfig`,
+  `TestConfigLockPreservesSymlinkAndMode`; `go test ./... -count=1` PASS,
+  `go test -race ./internal/config` PASS, `make check` PASS (tmux 38/38),
+  Windows/arm64 cross-build PASS; артефакт `build/lockdir/`; push не
+  выполнялся (`D-07`).

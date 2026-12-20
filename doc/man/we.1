@@ -228,6 +228,9 @@ Saved JSONL sessions.
 .TP
 .I ~/.we/audit/audit.jsonl
 Append-only local audit journal (mode 0600; override with WE_AUDIT_DIR).
+.TP
+.I ~/.we/lock/
+Write-lock files for configuration files (mode 0700; for example \fIconfig.yaml.lock\fR, \fImodels.yaml.lock\fR, mode 0600; project files use \fI.we/lock/\fR). Lock files are not created in configuration directories; legacy \fI*.lock\fR files are removed on the next write.
 .SH SECURITY
 we treats model output as untrusted. The zero-config default permission mode is
 chat: no tool action runs without explicit approval (once, session, project,
