@@ -785,6 +785,16 @@ func unmaskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
 	return data
 }
 
+// decodeToolInput unmasks known placeholders in raw tool arguments and
+// returns any unresolved placeholder tokens left after decoding.
+func decodeToolInput(re *redact.Engine, raw json.RawMessage) (json.RawMessage, []string) {
+	decoded := unmaskJSON(re, raw)
+	if re == nil || !re.Enabled() || len(decoded) == 0 {
+		return decoded, nil
+	}
+	return decoded, re.Unresolved(string(decoded))
+}
+
 func mapJSONStrings(value any, fn func(string) string) any {
 	switch v := value.(type) {
 	case string:

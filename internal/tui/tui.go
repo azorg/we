@@ -1501,7 +1501,11 @@ func (s *session) handleStreamEvent(ev core.Event) {
 				e.Output = ev.Output
 				e.IsError = ev.IsError
 				e.Running = false
-				e.Duration = time.Since(e.Start)
+				if ev.DurationMs > 0 {
+					e.Duration = time.Duration(ev.DurationMs) * time.Millisecond
+				} else {
+					e.Duration = time.Since(e.Start)
+				}
 				break
 			}
 		}

@@ -481,6 +481,16 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 	return a.stepLimitFallback(usage), nil
 }
 
+func unresolvedPlaceholderResult(call llm.ContentBlock, tokens []string) llm.ContentBlock {
+	message := fmt.Sprintf("error: unresolved redaction placeholder(s) in %s arguments: %s; tool not executed", call.Name, strings.Join(tokens, ", "))
+	return llm.ContentBlock{
+		Type:      "tool_result",
+		ToolUseID: call.ID,
+		Content:   truncateToolOutput(message),
+		IsError:   true,
+	}
+}
+
 func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBlock, emit func(Event)) []llm.ContentBlock {
 	results := make([]llm.ContentBlock, len(toolUses))
 	allAgents := len(toolUses) > 0
@@ -492,26 +502,41 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 	}
 	if allAgents && a.opts.MaxParallelSubagents > 1 && len(toolUses) > 1 && a.opts.Approver == nil {
 		sem := make(chan struct{}, a.opts.MaxParallelSubagents)
+		durations := make([]int64, len(toolUses))
+		rejected := make([]bool, len(toolUses))
 		var wg sync.WaitGroup
 		for i, call := range toolUses {
 			i, call := i, call
+			decoded := call
+			var unresolved []string
+			if len(call.Input) > 0 {
+				decoded.Input, unresolved = decodeToolInput(a.re, call.Input)
+			}
+			if len(unresolved) > 0 {
+				rejected[i] = true
+				results[i] = unresolvedPlaceholderResult(call, unresolved)
+				continue
+			}
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				sem <- struct{}{}
 				defer func() { <-sem }()
-				decoded := call
-				decoded.Input = unmaskJSON(a.re, call.Input)
+				start := time.Now()
 				results[i] = a.executeToolWithHooks(ctx, decoded)
+				durations[i] = time.Since(start).Milliseconds()
 			}()
 		}
 		wg.Wait()
 		for i, call := range toolUses {
 			result := results[i]
-			if result.IsError {
-				emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
+			if rejected[i] {
+				emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
 			}
-			emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
+			if result.IsError {
+				emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true, DurationMs: durations[i]})
+			}
+			emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError, DurationMs: durations[i]})
 			result.Content = a.re.Mask(result.Content)
 			results[i] = result
 		}
@@ -519,12 +544,23 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 	}
 	for i, call := range toolUses {
 		decoded := call
-		decoded.Input = unmaskJSON(a.re, call.Input)
-		result := a.executeToolWithHooks(ctx, decoded)
-		if result.IsError {
-			emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
+		var unresolved []string
+		if len(call.Input) > 0 {
+			decoded.Input, unresolved = decodeToolInput(a.re, call.Input)
 		}
-		emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
+		start := time.Now()
+		var result llm.ContentBlock
+		if len(unresolved) > 0 {
+			emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
+			result = unresolvedPlaceholderResult(call, unresolved)
+		} else {
+			result = a.executeToolWithHooks(ctx, decoded)
+		}
+		duration := time.Since(start).Milliseconds()
+		if result.IsError {
+			emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true, DurationMs: duration})
+		}
+		emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError, DurationMs: duration})
 		result.Content = a.re.Mask(result.Content)
 		results[i] = result
 	}

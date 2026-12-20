@@ -290,13 +290,15 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	buf := &limitedBuffer{limit: limit}
 	cmd.Stdout = buf
 	cmd.Stderr = buf
+	start := time.Now()
 	err := cmd.Run()
+	elapsed := time.Since(start).Round(time.Millisecond)
 	output := buf.String()
 	if errors.Is(runCtx.Err(), context.DeadlineExceeded) {
-		return Result{Output: fmt.Sprintf("command timed out after %s\n%s", timeout, output), IsError: true}, nil
+		return Result{Output: fmt.Sprintf("command timed out after %s (elapsed %s, cause: %v); process group killed\n%s", timeout, elapsed, runCtx.Err(), output), IsError: true}, nil
 	}
 	if runCtx.Err() != nil {
-		return Result{Output: fmt.Sprintf("command canceled\n%s", output), IsError: true}, nil
+		return Result{Output: fmt.Sprintf("command canceled after %s (cause: %v); process group killed\n%s", elapsed, runCtx.Err(), output), IsError: true}, nil
 	}
 	if err != nil {
 		code := -1

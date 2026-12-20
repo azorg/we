@@ -166,7 +166,11 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			case core.EventToolStart:
 				logger.Debug("subagent tool start", "role", role.Name, "tool", ev.Tool)
 			case core.EventToolEnd:
-				logger.Debug("subagent tool end", "role", role.Name, "tool", ev.Tool, "error", ev.IsError)
+				if ev.IsError {
+					logger.Warn("subagent tool end", "role", role.Name, "tool", ev.Tool, "error", true, "duration_ms", ev.DurationMs)
+				} else {
+					logger.Debug("subagent tool end", "role", role.Name, "tool", ev.Tool, "error", false, "duration_ms", ev.DurationMs)
+				}
 			}
 		}
 		res, err := core.Run(runCtx, core.Options{

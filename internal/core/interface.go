@@ -45,6 +45,9 @@ type Event struct {
 	RetryAttempt int
 	RetryTotal   int
 	DelayMs      int64
+
+	// DurationMs is the elapsed tool execution time for tool events.
+	DurationMs int64
 }
 
 // Pricing configures optional per-model API token prices (per 1M tokens) and

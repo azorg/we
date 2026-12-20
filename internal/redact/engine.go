@@ -5,10 +5,15 @@ package redact
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
 )
+
+// unresolvedPlaceholderRE matches the default placeholder token shape
+// __WE_<nonce>_<KIND>_<seq>__ produced by tokenFor.
+var unresolvedPlaceholderRE = regexp.MustCompile(`__WE_[0-9a-fA-F]+_[A-Za-z0-9_.-]+_[0-9]+__`)
 
 // markerSettings is the resolved marker configuration.
 type markerSettings struct {
@@ -431,6 +436,35 @@ func (e *Engine) Unmask(text string) string {
 		text = strings.ReplaceAll(text, token, e.tokenTo[token])
 	}
 	return text
+}
+
+// Unresolved returns placeholder-shaped tokens in text that are not present in
+// the vault, in order of first appearance. Known tokens are ignored, so callers
+// can check for leftovers after Unmask (for example placeholders from a resumed
+// session whose in-memory vault was not persisted, or invented by the model).
+func (e *Engine) Unresolved(text string) []string {
+	if e == nil || text == "" {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.enabled {
+		return nil
+	}
+	matches := unresolvedPlaceholderRE.FindAllString(text, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(matches))
+	var out []string
+	for _, token := range matches {
+		if _, known := e.tokenTo[token]; known || seen[token] {
+			continue
+		}
+		seen[token] = true
+		out = append(out, token)
+	}
+	return out
 }
 
 // Entities returns the masked values seen so far (type + token, no raw values).

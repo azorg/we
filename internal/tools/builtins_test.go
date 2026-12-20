@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func Test_Builtins_WriteReadEdit(t *testing.T) {
@@ -75,6 +76,31 @@ func Test_Builtins_Bash(t *testing.T) {
 	res, _ = reg.Execute(context.Background(), dir, "bash", json.RawMessage(`{"command":"exit 3"}`))
 	if !res.IsError || !strings.Contains(res.Output, "exit code 3") {
 		t.Errorf("bash exit error: %+v", res)
+	}
+}
+
+func TestBashCancelResultIncludesCauseAndDuration(t *testing.T) {
+	dir := t.TempDir()
+	reg := NewBuiltins()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	res, err := reg.ExecuteWithPolicy(ctx, dir, "bash", json.RawMessage(`{"command":"sleep 5"}`), StrictPolicy())
+	if err != nil {
+		t.Fatalf("bash canceled err = %v", err)
+	}
+	if !res.IsError || !strings.Contains(res.Output, "command canceled after") || !strings.Contains(res.Output, "cause: context canceled") {
+		t.Fatalf("canceled output = %q", res.Output)
+	}
+	if !strings.Contains(res.Output, "elapsed") && !strings.Contains(res.Output, "after ") {
+		t.Errorf("canceled output missing elapsed duration: %q", res.Output)
+	}
+	// Timeout path also reports cause and duration.
+	res, err = reg.ExecuteWithPolicy(WithLimits(context.Background(), Limits{BashTimeout: 50 * time.Millisecond}), dir, "bash", json.RawMessage(`{"command":"sleep 5"}`), StrictPolicy())
+	if err != nil {
+		t.Fatalf("bash timeout err = %v", err)
+	}
+	if !res.IsError || !strings.Contains(res.Output, "command timed out after") || !strings.Contains(res.Output, "elapsed") || !strings.Contains(res.Output, "cause: context deadline exceeded") {
+		t.Fatalf("timeout output = %q", res.Output)
 	}
 }
 

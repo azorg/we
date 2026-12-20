@@ -275,4 +275,29 @@ func TestStreamDecoderSplitTokens(t *testing.T) {
 	}
 }
 
+func TestUnmaskReportsUnresolvedPlaceholder(t *testing.T) {
+	e := NewDefault()
+	known := e.Mask("alice@example.com")
+	if known == "" || !strings.Contains(known, "__WE_") {
+		t.Fatalf("known mask = %q", known)
+	}
+	unknown := "__WE_deadbeef_PATH_99__"
+	text := "use " + known + " and " + unknown + " and " + unknown
+	if got := e.Unresolved(text); len(got) != 1 || got[0] != unknown {
+		t.Fatalf("Unresolved(known+unknown) = %v, want [%s]", got, unknown)
+	}
+	// Known tokens must not be flagged, and a successful Unmask leaves none.
+	restored := e.Unmask(text)
+	if got := e.Unresolved(restored); len(got) != 1 || got[0] != unknown {
+		t.Fatalf("Unresolved after Unmask = %v", got)
+	}
+	if got := e.Unresolved("plain text without placeholders"); len(got) != 0 {
+		t.Fatalf("Unresolved(plain) = %v", got)
+	}
+	off := New(Options{Enabled: false})
+	if got := off.Unresolved(unknown); got != nil {
+		t.Fatalf("disabled engine Unresolved = %v", got)
+	}
+}
+
 // EOF: "engine_test.go"

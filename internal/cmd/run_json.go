@@ -58,11 +58,11 @@ func (j *jsonEventWriter) eventFor(ev core.Event, requestID any) {
 		j.emitFor("tool_call", rec, requestID)
 	case core.EventToolEnd:
 		j.emitFor("tool_result", map[string]any{
-			"tool": ev.Tool, "output": ev.Output, "is_error": ev.IsError,
+			"tool": ev.Tool, "output": ev.Output, "is_error": ev.IsError, "duration_ms": ev.DurationMs,
 		}, requestID)
 	case core.EventError:
 		j.emitFor("error", map[string]any{
-			"source": "tool", "tool": ev.Tool, "message": ev.Output,
+			"source": "tool", "tool": ev.Tool, "message": ev.Output, "duration_ms": ev.DurationMs,
 		}, requestID)
 	case core.EventTextDelta:
 		j.emitFor("message_update", map[string]any{
