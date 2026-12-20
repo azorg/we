@@ -301,6 +301,23 @@ type Options struct {
 
 	// MaxParallelSubagents limits concurrent agent tool calls (<=1 sequential).
 	MaxParallelSubagents int
+
+	// Hooks configures optional stateful-agent extension points.
+	Hooks Hooks
+
+	// CompactionEnabled enables built-in deterministic context compaction
+	// between model requests when ContextWindow is set.
+	CompactionEnabled bool
+
+	// ContextWindow is the model context window in tokens used by built-in
+	// compaction (0 disables compaction).
+	ContextWindow int
+
+	// CompactionReserveTokens is reserved from ContextWindow before compaction.
+	CompactionReserveTokens int
+
+	// CompactionKeepRecentTokens is the recent-tail token budget kept verbatim.
+	CompactionKeepRecentTokens int
 }
 
 // Loop is the agent-loop component contract.

@@ -26,36 +26,40 @@ import (
 // `we run --mode rpc`. Commands arrive on stdin; responses and prompt events
 // are written to stdout as JSONL with request correlation via `id`.
 type rpcSession struct {
-	ctx                  context.Context
-	streams              IO
-	out                  *jsonEventWriter
-	model                string
-	modelRef             string
-	workDir              string
-	maxTokens            int
-	maxSteps             int
-	mode                 core.PermissionMode
-	client               core.MessagesClient
-	registry             *tools.Registry
-	permissions          *perm.Service
-	redaction            *redact.Engine
-	subagents            core.SubagentRunner
-	sess                 *session.Session
-	store                session.Store
-	noSession            bool
-	noContext            bool
-	systemPrompt         string
-	appendSystem         string
-	pricing              core.Pricing
-	thinking             string
-	audit                *audit.Recorder
-	managed              *policy.Policy
-	extDispatch          func(context.Context, string, any)
-	maxParallelSubagents int
-	toolLimits           tools.Limits
-	maxSessionTokens     int
-	maxSessionCost       float64
-	maxSessionDuration   time.Duration
+	ctx                        context.Context
+	streams                    IO
+	out                        *jsonEventWriter
+	model                      string
+	modelRef                   string
+	workDir                    string
+	maxTokens                  int
+	maxSteps                   int
+	mode                       core.PermissionMode
+	client                     core.MessagesClient
+	registry                   *tools.Registry
+	permissions                *perm.Service
+	redaction                  *redact.Engine
+	subagents                  core.SubagentRunner
+	sess                       *session.Session
+	store                      session.Store
+	noSession                  bool
+	noContext                  bool
+	systemPrompt               string
+	appendSystem               string
+	pricing                    core.Pricing
+	thinking                   string
+	audit                      *audit.Recorder
+	managed                    *policy.Policy
+	extDispatch                func(context.Context, string, any)
+	maxParallelSubagents       int
+	toolLimits                 tools.Limits
+	maxSessionTokens           int
+	maxSessionCost             float64
+	maxSessionDuration         time.Duration
+	compactionEnabled          bool
+	contextWindow              int
+	compactionReserveTokens    int
+	compactionKeepRecentTokens int
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -184,31 +188,35 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			s.out.eventFor(ev, reqID)
 		}
 		res, err := core.Run(ctx, core.Options{
-			WorkDir:              s.workDir,
-			Model:                s.model,
-			MaxTokens:            s.maxTokens,
-			MaxSteps:             s.maxSteps,
-			Mode:                 s.mode,
-			Registry:             s.registry,
-			Client:               s.client,
-			History:              history,
-			Permissions:          s.permissions,
-			Redaction:            s.redaction,
-			SystemPrompt:         s.systemPrompt,
-			AppendSystemPrompt:   s.appendSystem,
-			Subagents:            s.subagents,
-			NoContextFiles:       s.noContext,
-			Pricing:              s.pricing,
-			Thinking:             s.thinking,
-			OnEvent:              onEvent,
-			Audit:                s.audit,
-			AuditActor:           "main",
-			ToolLimits:           s.toolLimits,
-			SessionMaxTokens:     s.maxSessionTokens,
-			SessionMaxCost:       s.maxSessionCost,
-			SessionMaxDuration:   s.maxSessionDuration,
-			ManagedPolicy:        s.managed,
-			MaxParallelSubagents: s.maxParallelSubagents,
+			WorkDir:                    s.workDir,
+			Model:                      s.model,
+			MaxTokens:                  s.maxTokens,
+			MaxSteps:                   s.maxSteps,
+			Mode:                       s.mode,
+			Registry:                   s.registry,
+			Client:                     s.client,
+			History:                    history,
+			Permissions:                s.permissions,
+			Redaction:                  s.redaction,
+			SystemPrompt:               s.systemPrompt,
+			AppendSystemPrompt:         s.appendSystem,
+			Subagents:                  s.subagents,
+			NoContextFiles:             s.noContext,
+			Pricing:                    s.pricing,
+			Thinking:                   s.thinking,
+			OnEvent:                    onEvent,
+			Audit:                      s.audit,
+			AuditActor:                 "main",
+			ToolLimits:                 s.toolLimits,
+			SessionMaxTokens:           s.maxSessionTokens,
+			SessionMaxCost:             s.maxSessionCost,
+			SessionMaxDuration:         s.maxSessionDuration,
+			ManagedPolicy:              s.managed,
+			MaxParallelSubagents:       s.maxParallelSubagents,
+			CompactionEnabled:          s.compactionEnabled,
+			ContextWindow:              s.contextWindow,
+			CompactionReserveTokens:    s.compactionReserveTokens,
+			CompactionKeepRecentTokens: s.compactionKeepRecentTokens,
 		}, prompt)
 		if err != nil {
 			if len(res.Messages) > 0 {

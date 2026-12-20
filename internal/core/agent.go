@@ -1,0 +1,633 @@
+// File: "agent.go"
+
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/compaction"
+)
+
+const (
+	agentDefaultMaxTokens          = 8192
+	agentDefaultMaxSteps           = 100
+	agentStepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
+)
+
+// TurnDecision controls whether the stateful agent loop ends or continues
+// after a completed turn.
+type TurnDecision string
+
+const (
+	// TurnEnd stops the current Run after the completed turn.
+	TurnEnd TurnDecision = "end"
+	// TurnContinue asks the loop to make another model call even without a
+	// tool call or queued message.
+	TurnContinue TurnDecision = "continue"
+)
+
+// Turn describes one completed assistant turn for FinishTurn hooks.
+type Turn struct {
+	// Assistant is the masked assistant message stored in history.
+	Assistant llm.Message
+
+	// ToolResults are the masked tool results produced by this turn.
+	ToolResults []llm.ContentBlock
+
+	// Messages is the current masked conversation history.
+	Messages []llm.Message
+
+	// Usage is the cumulative usage of the current Run so far.
+	Usage Usage
+}
+
+// Hooks are optional stateful-agent extension points. They run inside the
+// core loop and may be wired by CLI/TUI/extension layers.
+type Hooks struct {
+	// PrepareRequest may adjust the outbound request (system, tools, model
+	// parameters) before redaction and sending.
+	PrepareRequest func(ctx context.Context, req *llm.Request) error
+
+	// TransformContext may rewrite/prune the conversation before each model
+	// request (for example custom compaction).
+	TransformContext func(ctx context.Context, messages []llm.Message) ([]llm.Message, error)
+
+	// FinishTurn runs after an assistant turn and its tool batch.
+	FinishTurn func(ctx context.Context, turn Turn) (TurnDecision, error)
+
+	// BeforeToolCall may reject a tool call before execution.
+	BeforeToolCall func(ctx context.Context, call llm.ContentBlock) error
+
+	// AfterToolCall observes a completed tool call/result pair.
+	AfterToolCall func(ctx context.Context, call, result llm.ContentBlock)
+}
+
+type queuedPrompt struct {
+	prompt      string
+	attachments []llm.ContentBlock
+}
+
+// Agent is a stateful agent-loop instance. It keeps the conversation,
+// cumulative usage, steering/follow-up queues and hooks across Run calls.
+// One Agent must not run two prompts concurrently; Steer/FollowUp are safe to
+// call from another goroutine while Run is active.
+type Agent struct {
+	opts     Options
+	workDir  string
+	system   string
+	reg      *tools.Registry
+	re       *redact.Engine
+	messages []llm.Message
+	usage    Usage
+
+	mu        sync.Mutex
+	running   bool
+	steering  []queuedPrompt
+	followUps []queuedPrompt
+}
+
+// NewAgent validates options and creates a stateful agent with optional
+// initial History. Call Run to execute a prompt.
+func NewAgent(opts Options) (*Agent, error) {
+	if opts.Client == nil {
+		return nil, fmt.Errorf("core: missing LLM client")
+	}
+	if opts.WorkDir == "" {
+		opts.WorkDir = "."
+	}
+	workDir, err := filepath.Abs(opts.WorkDir)
+	if err != nil {
+		return nil, fmt.Errorf("core: resolve workdir: %w", err)
+	}
+	if strings.TrimSpace(opts.Model) == "" {
+		return nil, fmt.Errorf("core: missing model")
+	}
+	if opts.MaxTokens <= 0 {
+		opts.MaxTokens = agentDefaultMaxTokens
+	}
+	if opts.MaxSteps <= 0 {
+		opts.MaxSteps = agentDefaultMaxSteps
+	}
+	if opts.Mode == "" {
+		opts.Mode = PermissionChat
+	} else if m, err := perm.ParseMode(string(opts.Mode)); err == nil {
+		opts.Mode = PermissionMode(m)
+	}
+	if opts.ManagedPolicy != nil {
+		if opts.ManagedPolicy.RequireSandbox && tools.SandboxKind() == "none" {
+			return nil, fmt.Errorf("core: managed policy requires an OS sandbox, but none is available")
+		}
+		if capped := opts.ManagedPolicy.CapMode(string(opts.Mode)); capped != string(opts.Mode) {
+			opts.Mode = PermissionMode(capped)
+		}
+	}
+	reg := opts.Registry
+	if reg == nil {
+		reg = tools.NewBuiltins()
+	}
+	re := opts.Redaction
+	if re == nil {
+		re = redact.NewDefault()
+	}
+	system := opts.SystemPrompt
+	if system == "" {
+		system = buildSystemPrompt(workDir, opts.NoContextFiles)
+	}
+	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
+		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
+	}
+	messages := make([]llm.Message, 0, len(opts.History))
+	for _, msg := range opts.History {
+		messages = append(messages, maskMessage(re, msg))
+	}
+	return &Agent{
+		opts:     opts,
+		workDir:  workDir,
+		system:   system,
+		reg:      reg,
+		re:       re,
+		messages: messages,
+	}, nil
+}
+
+// Steer queues a user message to be delivered before the next model request
+// while a Run is active (pi steering semantics).
+func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error {
+	return a.enqueue(&a.steering, prompt, attachments)
+}
+
+// FollowUp queues a user message to run after the current turn would end.
+func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error {
+	return a.enqueue(&a.followUps, prompt, attachments)
+}
+
+func (a *Agent) enqueue(dst *[]queuedPrompt, prompt string, attachments []llm.ContentBlock) error {
+	if strings.TrimSpace(prompt) == "" {
+		return fmt.Errorf("core: empty queued prompt")
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	*dst = append(*dst, queuedPrompt{
+		prompt:      prompt,
+		attachments: append([]llm.ContentBlock(nil), attachments...),
+	})
+	return nil
+}
+
+// QueuedPrompts returns the currently pending steering and follow-up prompts.
+func (a *Agent) QueuedPrompts() (steering, followUps []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, q := range a.steering {
+		steering = append(steering, q.prompt)
+	}
+	for _, q := range a.followUps {
+		followUps = append(followUps, q.prompt)
+	}
+	return steering, followUps
+}
+
+// Messages returns a copy of the current masked conversation history.
+func (a *Agent) Messages() []llm.Message {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return copyMessages(a.messages)
+}
+
+// Usage returns the cumulative usage across all Run calls on this Agent.
+func (a *Agent) Usage() Usage {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.usage
+}
+
+// Run executes one prompt through the stateful loop. Attachments are extra
+// content blocks (for example images) for this prompt. Queued steering and
+// follow-up prompts are consumed inside the same Run according to pi
+// semantics; Result.Usage covers this Run only.
+func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.ContentBlock) (Result, error) {
+	if strings.TrimSpace(prompt) == "" {
+		return Result{}, fmt.Errorf("core: empty prompt")
+	}
+	if attachments == nil {
+		attachments = a.opts.Attachments
+	}
+	validateOpts := a.opts
+	validateOpts.Attachments = attachments
+	if err := validateAttachments(validateOpts); err != nil {
+		return Result{}, err
+	}
+	a.mu.Lock()
+	if a.running {
+		a.mu.Unlock()
+		return Result{}, fmt.Errorf("core: agent is already running")
+	}
+	a.running = true
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		a.running = false
+		a.mu.Unlock()
+	}()
+	runCtx := ctx
+	if a.opts.SessionMaxDuration > 0 {
+		var cancel context.CancelFunc
+		runCtx, cancel = context.WithTimeout(ctx, a.opts.SessionMaxDuration)
+		defer cancel()
+	}
+	a.messages = append(a.messages, a.userMessage(prompt, attachments))
+	res, err := a.runLoop(runCtx)
+	a.mu.Lock()
+	a.usage = mergeUsage(a.usage, res.Usage)
+	a.mu.Unlock()
+	return res, err
+}
+
+func mergeUsage(dst, src Usage) Usage {
+	dst.InputTokens += src.InputTokens
+	dst.OutputTokens += src.OutputTokens
+	dst.TotalTokens += src.TotalTokens
+	dst.RequestBytes += src.RequestBytes
+	dst.ResponseBytes += src.ResponseBytes
+	dst.DurationMs += src.DurationMs
+	dst.EnergyKWh += src.EnergyKWh
+	dst.Cost += src.Cost
+	if src.CostKnown {
+		dst.CostKnown = true
+		dst.Currency = src.Currency
+	}
+	return dst
+}
+
+func copyMessages(messages []llm.Message) []llm.Message {
+	return append([]llm.Message(nil), messages...)
+}
+
+func (a *Agent) userMessage(prompt string, attachments []llm.ContentBlock) llm.Message {
+	var userContent any = a.re.Mask(prompt)
+	if len(attachments) > 0 {
+		blocks := make([]llm.ContentBlock, 0, len(attachments)+1)
+		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: a.re.Mask(prompt)})
+		blocks = append(blocks, attachments...)
+		userContent = blocks
+	}
+	return llm.Message{Role: "user", Content: userContent}
+}
+
+func (a *Agent) drainQueuesIntoMessages(includeFollowUps bool) {
+	a.mu.Lock()
+	steering := a.steering
+	a.steering = nil
+	var followUps []queuedPrompt
+	if includeFollowUps {
+		followUps = a.followUps
+		a.followUps = nil
+	}
+	a.mu.Unlock()
+	for _, q := range steering {
+		a.messages = append(a.messages, a.userMessage(q.prompt, q.attachments))
+	}
+	for _, q := range followUps {
+		a.messages = append(a.messages, a.userMessage(q.prompt, q.attachments))
+	}
+}
+
+func (a *Agent) hasSteering() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.steering) > 0
+}
+
+func (a *Agent) hasFollowUps() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.followUps) > 0
+}
+
+func (a *Agent) result(text string, usage Usage) Result {
+	return Result{Text: text, Messages: copyMessages(a.messages), Usage: usage}
+}
+
+func (a *Agent) runLoop(ctx context.Context) (Result, error) {
+	var usage Usage
+	emit := func(ev Event) {
+		if a.opts.OnEvent != nil {
+			a.opts.OnEvent(ev)
+		}
+	}
+	for step := 0; step <= a.opts.MaxSteps; step++ {
+		finalizing := step >= a.opts.MaxSteps
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			if a.opts.SessionMaxDuration > 0 {
+				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+			}
+			return a.result("", usage), ctx.Err()
+		}
+		// Deliver steering messages queued while the previous request/tool batch
+		// was running before preparing the next model request.
+		a.drainQueuesIntoMessages(false)
+		if err := a.compactIfNeeded(ctx); err != nil {
+			return a.result("", usage), err
+		}
+		if err := a.transformContext(ctx); err != nil {
+			return a.result("", usage), err
+		}
+		var toolDefs []llm.Tool
+		reqSystem := a.system
+		if finalizing {
+			reqSystem = strings.TrimRight(a.system, "\n") + "\n\n" + agentStepLimitFinalInstruction + "\n"
+		} else {
+			toolDefs = toolDefinitions(a.reg, a.opts.Subagents != nil)
+		}
+		req := llm.Request{
+			Model:     a.opts.Model,
+			MaxTokens: a.opts.MaxTokens,
+			System:    reqSystem,
+			Messages:  copyMessages(a.messages),
+			Tools:     toolDefs,
+			Thinking:  a.opts.Thinking,
+		}
+		if a.opts.Hooks.PrepareRequest != nil {
+			if err := a.opts.Hooks.PrepareRequest(ctx, &req); err != nil {
+				return a.result("", usage), err
+			}
+		}
+		outbound := maskRequest(a.re, req)
+		var textDec, thinkDec *redact.StreamDecoder
+		onDelta := func(d llm.Delta) {
+			if d.Text == "" {
+				return
+			}
+			if d.Type == "thinking" {
+				if thinkDec == nil {
+					thinkDec = a.re.StreamDecoder()
+				}
+				if out := thinkDec.Write(d.Text); out != "" {
+					emit(Event{Type: EventThinkingDelta, Delta: out})
+				}
+				return
+			}
+			if textDec == nil {
+				textDec = a.re.StreamDecoder()
+			}
+			if out := textDec.Write(d.Text); out != "" {
+				emit(Event{Type: EventTextDelta, Delta: out})
+			}
+		}
+		callStart := time.Now()
+		var resp *llm.Response
+		var err error
+		if sc, ok := a.opts.Client.(llm.StreamingClient); ok {
+			resp, err = sc.MessagesStream(ctx, outbound, onDelta)
+		} else {
+			resp, err = a.opts.Client.Messages(ctx, outbound)
+		}
+		callDur := time.Since(callStart)
+		if err != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
+				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+			}
+			if finalizing && ctx.Err() == nil {
+				return a.stepLimitFallback(usage), nil
+			}
+			return a.result("", usage), err
+		}
+		if textDec != nil {
+			if rest := textDec.Flush(); rest != "" {
+				emit(Event{Type: EventTextDelta, Delta: rest})
+			}
+		}
+		if thinkDec != nil {
+			if rest := thinkDec.Flush(); rest != "" {
+				emit(Event{Type: EventThinkingDelta, Delta: rest})
+			}
+		}
+		if reqJSON, err := json.Marshal(outbound); err == nil {
+			usage.RequestBytes += len(reqJSON)
+		}
+		usage = addUsage(usage, resp.Usage)
+		usage.ResponseBytes += resp.WireBytes
+		usage.DurationMs += callDur.Milliseconds()
+		usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
+		totalTokens := usage.TotalTokens
+		if totalTokens == 0 {
+			totalTokens = usage.InputTokens + usage.OutputTokens
+		}
+		if a.opts.SessionMaxTokens > 0 && totalTokens > a.opts.SessionMaxTokens {
+			return a.result("", usage), fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, a.opts.SessionMaxTokens)
+		}
+		if a.opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > a.opts.SessionMaxCost {
+			return a.result("", usage), fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, a.opts.SessionMaxCost, usage.Currency)
+		}
+		if finalizing {
+			text := a.re.Unmask(resp.Text())
+			if strings.TrimSpace(text) == "" {
+				text = stepLimitFallbackText(a.opts.MaxSteps)
+			}
+			a.messages = append(a.messages, maskMessage(a.re, llm.Message{
+				Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+			}))
+			return a.result(text, usage), nil
+		}
+		maskedAssistant := maskMessage(a.re, llm.Message{Role: "assistant", Content: resp.Content})
+		a.messages = append(a.messages, maskedAssistant)
+		var toolUses []llm.ContentBlock
+		for _, block := range resp.Content {
+			if block.Type == "tool_use" {
+				toolUses = append(toolUses, block)
+			}
+		}
+		if resp.StopReason == "max_tokens" {
+			if len(toolUses) > 0 || strings.TrimSpace(resp.Text()) == "" {
+				a.messages = a.messages[:len(a.messages)-1]
+			}
+			return a.result("", usage), fmt.Errorf("core: model response truncated by max-tokens limit (%d); increase max-tokens", a.opts.MaxTokens)
+		}
+		if len(toolUses) == 0 {
+			text := a.re.Unmask(resp.Text())
+			if strings.TrimSpace(text) == "" {
+				return a.result("", usage), fmt.Errorf("core: model returned no text content")
+			}
+			decision, err := a.finishTurn(ctx, maskedAssistant, nil, usage)
+			if err != nil {
+				return a.result("", usage), err
+			}
+			if decision == TurnEnd {
+				return a.result(text, usage), nil
+			}
+			if decision == TurnContinue || a.hasSteering() {
+				continue
+			}
+			if a.hasFollowUps() {
+				a.drainQueuesIntoMessages(true)
+				continue
+			}
+			return a.result(text, usage), nil
+		}
+		results := a.executeToolBatch(ctx, toolUses, emit)
+		a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
+		decision, err := a.finishTurn(ctx, maskedAssistant, results, usage)
+		if err != nil {
+			return a.result("", usage), err
+		}
+		if decision == TurnEnd {
+			return a.result("", usage), nil
+		}
+		// Steering queued during the tool batch is drained at the top of the next iteration.
+	}
+	return a.stepLimitFallback(usage), nil
+}
+
+func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBlock, emit func(Event)) []llm.ContentBlock {
+	results := make([]llm.ContentBlock, len(toolUses))
+	allAgents := len(toolUses) > 0
+	for _, call := range toolUses {
+		if call.Name != "agent" {
+			allAgents = false
+			break
+		}
+	}
+	if allAgents && a.opts.MaxParallelSubagents > 1 && len(toolUses) > 1 && a.opts.Approver == nil {
+		sem := make(chan struct{}, a.opts.MaxParallelSubagents)
+		var wg sync.WaitGroup
+		for i, call := range toolUses {
+			i, call := i, call
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				decoded := call
+				decoded.Input = unmaskJSON(a.re, call.Input)
+				results[i] = a.executeToolWithHooks(ctx, decoded)
+			}()
+		}
+		wg.Wait()
+		for i, call := range toolUses {
+			result := results[i]
+			if result.IsError {
+				emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
+			}
+			emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
+			result.Content = a.re.Mask(result.Content)
+			results[i] = result
+		}
+		return results
+	}
+	for i, call := range toolUses {
+		decoded := call
+		decoded.Input = unmaskJSON(a.re, call.Input)
+		result := a.executeToolWithHooks(ctx, decoded)
+		if result.IsError {
+			emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
+		}
+		emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
+		result.Content = a.re.Mask(result.Content)
+		results[i] = result
+	}
+	return results
+}
+
+func (a *Agent) executeToolWithHooks(ctx context.Context, call llm.ContentBlock) llm.ContentBlock {
+	if a.opts.Hooks.BeforeToolCall != nil {
+		if err := a.opts.Hooks.BeforeToolCall(ctx, call); err != nil {
+			return llm.ContentBlock{
+				Type:      "tool_result",
+				ToolUseID: call.ID,
+				Content:   truncateToolOutput("tool blocked: " + err.Error()),
+				IsError:   true,
+			}
+		}
+	}
+	result := executeTool(ctx, a.opts, a.reg, call)
+	if a.opts.Hooks.AfterToolCall != nil {
+		a.opts.Hooks.AfterToolCall(ctx, call, result)
+	}
+	return result
+}
+
+func (a *Agent) finishTurn(ctx context.Context, assistant llm.Message, toolResults []llm.ContentBlock, usage Usage) (TurnDecision, error) {
+	if a.opts.Hooks.FinishTurn == nil {
+		return "", nil
+	}
+	return a.opts.Hooks.FinishTurn(ctx, Turn{
+		Assistant:   assistant,
+		ToolResults: toolResults,
+		Messages:    copyMessages(a.messages),
+		Usage:       usage,
+	})
+}
+
+func (a *Agent) transformContext(ctx context.Context) error {
+	if a.opts.Hooks.TransformContext == nil {
+		return nil
+	}
+	msgs, err := a.opts.Hooks.TransformContext(ctx, copyMessages(a.messages))
+	if err != nil {
+		return err
+	}
+	if msgs != nil {
+		a.messages = msgs
+	}
+	return nil
+}
+
+func (a *Agent) compactIfNeeded(ctx context.Context) error {
+	if !a.opts.CompactionEnabled || a.opts.ContextWindow <= 0 || len(a.messages) == 0 {
+		return nil
+	}
+	reserve := a.opts.CompactionReserveTokens
+	if reserve < 0 {
+		reserve = 0
+	}
+	if estimateContextTokens(a.messages) <= a.opts.ContextWindow-reserve {
+		return nil
+	}
+	res := compaction.Compact(a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens})
+	if res.Removed > 0 {
+		a.messages = res.Messages
+	}
+	return nil
+}
+
+func estimateContextTokens(messages []llm.Message) int {
+	total := 0
+	for _, m := range messages {
+		switch c := m.Content.(type) {
+		case string:
+			total += approxTokenCount(c)
+		default:
+			total += approxTokenCount(fmt.Sprint(c))
+		}
+	}
+	return total
+}
+
+func approxTokenCount(text string) int {
+	n := len([]rune(text))
+	if n == 0 {
+		return 1
+	}
+	return (n + 3) / 4
+}
+
+func (a *Agent) stepLimitFallback(usage Usage) Result {
+	text := stepLimitFallbackText(a.opts.MaxSteps)
+	a.messages = append(a.messages, maskMessage(a.re, llm.Message{
+		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+	}))
+	return a.result(text, usage)
+}
+
+// EOF: "agent.go"
