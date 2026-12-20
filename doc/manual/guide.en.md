@@ -2,8 +2,8 @@
 
 ## Installation
 
-`we` is one static binary. Install = copy `bin/we` into a directory on
-`PATH` (for example `~/.local/bin`); no installer, mandatory config files or
+`we` is one static executable file. Install = copy `bin/we` into a directory on
+`PATH` (for example `~/.local/bin`); no installer, mandatory configuration files or
 external runtimes are required (zero-config).
 
 ```bash
@@ -47,7 +47,7 @@ we models
 we models --json
 we --list-models local   # one-shot model search, same filters as we models
 
-# Wizard (credential read from stdin, never echoed or written to config)
+# Wizard (credential read from stdin, never echoed or written to the configuration file)
 we auth check --json        # verify configured provider credentials
 - In 0.0.1 `we auth` manages API-key credentials in `auth.yaml` (0600); `we auth login` stores an API key and `print-bearer-token` prints the effective key. On a TTY `we auth set/login` prompts for the key with hidden input (no echo via `internal/cliui.ReadSecret`); use `--api-key-stdin` for pipes. OAuth flows for LLM providers and refresh are deferred beyond 0.0.1 (`D-51`); MCP OAuth remains per `D-35`.
 we auth print-api-key --provider opencode-go   # explicit, never logs
@@ -120,11 +120,11 @@ we permissions mode full-access     # or chat|ask|accept-edits|full-access
 - Project grants are stored in `~/.we/permissions.yaml` (0600) keyed by the
   canonical workspace path; project `.we/permissions.yaml` may only narrow
   permissions (`deny`/`ask`).
-- One-step full access without editing configs: `we run --full-access` /
+- One-step full access without editing configuration files: `we run --full-access` /
   `--yolo` / `--auto` (CLI) or `/full-access` (TUI). Revoke/reset with the
   same `we permissions` / `/permissions` commands.
 - Guardrails: no `su`/`sudo`/privilege escalation, no leaving the workspace
-  (including symlinks), no writes to protected configs/rules/hooks/Git/CI/
+  (including symlinks), no writes to protected configuration files/rules/hooks/Git/CI/
   secrets, destructive (`rm -rf`, `dd`, `mkfs`, `git reset --hard`,
   `git push --force`) and network commands denied by default; sanitized
   child environment; time/output limits.
@@ -159,7 +159,7 @@ we redaction on
 we run --preview-request "check @README.md"   # masked provider request, no send
 ```
 
-Config keys:
+Configuration keys:
 
 ```yaml
 redaction:
@@ -248,7 +248,7 @@ the model supports `image` in `input`) is attached to the message/context
 (missing path is an error). When the transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel, while
 Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..3, default 3;
-`we config set scroll-lines 2`), and is hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/settings` also toggles `skill commands` (`enable-skill-commands`) and the wheel step `scroll-lines` (1..3). Item 2 edits `default-model` and accepts `provider/model[:thinking]`, `last`, `default` or `auto`; the wizard save prompt also accepts `last`/`default`/`auto`, and model selection in CLI/TUI updates `last-model`. Items 14–22 cover `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir` and redaction entities/allowlist/tags; items 23–26 cover compaction (`compaction.enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`); item 27 edits `ui.lang`, item 28 `subagent-max-depth`, item 29 opens the resource-limits submenu (`limits.*`), item 30 toggles `strict-config`, item 31 edits `default-project-trust` (`ask|trusted|denied`, default `ask`), item 32 toggles `hide-thinking-block`, and `search <text>` filters the settings menu by keyword. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), `Ctrl+S` saves the current model/thinking as `default-model`, and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config get/set/unset` supports the same keys and applies redaction changes live; automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
+`we config set scroll-lines 2`), and is hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the configuration file or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/settings` also toggles `skill commands` (`enable-skill-commands`) and the wheel step `scroll-lines` (1..3). Item 2 edits `default-model` and accepts `provider/model[:thinking]`, `last`, `default` or `auto`; the wizard save prompt also accepts `last`/`default`/`auto`, and model selection in CLI/TUI updates `last-model`. Items 14–22 cover `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir` and redaction entities/allowlist/tags; items 23–26 cover compaction (`compaction.enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`); item 27 edits `ui.lang`, item 28 `subagent-max-depth`, item 29 opens the resource-limits submenu (`limits.*`), item 30 toggles `strict-config`, item 31 edits `default-project-trust` (`ask|trusted|denied`, default `ask`), item 32 toggles `hide-thinking-block`, and `search <text>` filters the settings menu by keyword. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), `Ctrl+S` saves the current model/thinking as `default-model`, and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config get/set/unset` supports the same keys and applies redaction changes live; automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
 local models — `power-watts` and `energy-price-kwh` (kWh cost by call
 duration). The footer `cost:` field is shown **only when a tariff is
@@ -355,7 +355,7 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
   operations; list/restore with `we snapshot list|restore`;
 - `~/.we/audit/audit.jsonl` (0600) — append-only audit journal of normalized
   tool decisions (argument/resource digests, mode, rule, approver, result),
-  subagent runs and security-sensitive config/redaction/trust/permission
+  subagent runs and security-sensitive configuration/redaction/trust/permission
   changes; raw arguments and secrets are never stored; view/export with
   `we audit list|export` (`WE_AUDIT_DIR` overrides);
 - `~/.we/trust.yaml` (`trust.json`) — project trust decisions;

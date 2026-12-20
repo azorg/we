@@ -904,6 +904,35 @@ Managed policy реализована как внешний `/etc/we/policy.yaml
 `internal/tui`, `components_test.go`, `SPEC-T`/`REQ-TUI-023`,
 `research/0006`, guide RU/EN.
 
+`D-67` ПРИНЯТО 2026-12-20 (требование Автора; `REQ-DOC-031`,
+`AC-DOC-03`, SPEC-P). Глоссарий RU/EN и запрет жаргонизмов: единый
+источник терминов SPEC/кода/документации; в нормативной и пользовательской
+документации запрещены разговорные формы (бинарник/бинарь, конфиг,
+исходники, дефолт, билд, визард, хардкод, config/binary), нормативные
+замены — в SPEC-P; контроль — `scripts/check-glossary.py`/`make
+glossary-check` (скан документации и self-test; входит в `make check`).
+Правки Автора в `SPEC-P-glossary.md`/`scripts/check-glossary.py`
+включены в дерево как есть; интеграция гейта/`REQ-DOC-031` в SPEC.md —
+в работе Автора.
+
+`D-68` ПРЕДЛОЖЕНО 2026-12-20 (ожидает утверждения Автора; research 0007,
+ADR-0014). Тарифы облачных моделей и энергия локальных моделей:
+- облачные цены/кэш/валюта задаются в `models.yaml` и управляются
+  эквивалентно из CLI (`we config model add|edit` флаги, `we config
+  wizard`, `we models energy`) и TUI (`/wizard` опциональный шаг,
+  `/energy`); статические цены — ориентир, не биллинг; peak/off-peak
+  задаются выбранной ставкой (динамика — `OPEN-18`);
+- локальная энергия: поля `power-watts` (Вт, TDP/мощность) и
+  `energy-j-per-token` (Дж/токен), плюс `energy-price-kwh`; при
+  `energy-j-per-token > 0` энергия = total_tokens × J/token, иначе
+  power-watts × duration; `energy_kwh` в usage, `cost:` в футере при
+  наличии денежного тарифа;
+- команда `we models calibrate <provider/model>` и TUI `/energy calibrate`
+  выполняют needle-benchmark (N прогонов, проверка иглы, медиана),
+  считают J/token = P × t / total_tokens и сохраняют в `models.yaml`;
+- требования `REQ-CFG-013/014`, `REQ-LLM-014`, `AC-CFG-06`; реализация —
+  план 0061 после утверждения плана 0060/0061; коридорный тест — план 0060.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

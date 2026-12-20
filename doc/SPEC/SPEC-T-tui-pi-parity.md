@@ -6,7 +6,7 @@
 | Версия | 0.0.1 |
 | Дата | 2026-12-19 |
 | Статус | DRAFT (цель этапа 2: первая TUI-реализация) |
-| Основание | `D-15`, `D-16`, `D-42`, `D-44`; `IDEA.md` I-11; исходники и живые прогоны pi 1.10.0 (`doc/ai/research/0005.pi-tui-deep-analysis.md`); docs pi (`usage.md`, `slash-commands.md`, `keybindings.md`, `settings.md`, `tui.md`, `themes.md`, `sessions.md`) |
+| Основание | `D-15`, `D-16`, `D-42`, `D-44`; `IDEA.md` I-11; исходный код и живые прогоны pi 1.10.0 (`doc/ai/research/0005.pi-tui-deep-analysis.md`); docs pi (`usage.md`, `slash-commands.md`, `keybindings.md`, `settings.md`, `tui.md`, `themes.md`, `sessions.md`) |
 
 ## 1. Цель и правило «нескромного повторения»
 
@@ -25,6 +25,7 @@
   `/bug` — `OPEN-06`), `/llama` — адаптация/`OPEN-06`;
 - we-мастер провайдеров (`/wizard`), `/theme` (в pi тема выбирается
   в `/settings`), `/permissions`, `/mode`, `/full-access`, `/redaction`,
+  `/energy` (энергопараметры/калибровка локальных моделей),
   `/search`, `/help`, `/trust`, `/mcp` и иные we-дополнения — не
   заменяют pi-потоки;
 - в pi 1.10.0 **нет** команды `/help` (справка — `/hotkeys`, `/settings`,
@@ -159,8 +160,9 @@ messages`), фоновый вывод `!`, временные статусы/ф�
   множителями `K`/`M` (например, `12.5%/128K`; без окна — `~<human>`),
   накопленные токены входа/выхода/кэша (компактно `K`/`M`),
   стоимость (`cost:$X.XXXX`/валюта) **только если тариф (`input-cost`/
-  `output-cost`/`cache-*` или `power-watts`+`energy-price-kwh`) указан в
-  настройках модели; без тарифа поле `cost:` отсутствует**, а также
+  `output-cost`/`cache-*` или `energy-j-per-token`/`power-watts` +
+  `energy-price-kwh`) указан в настройках модели; без тарифа поле
+  `cost:` отсутствует**, а также
   модель + уровень thinking
   (справа; при нескольких провайдерах — с провайдером, при нехватке
   ширины правая часть усекается/опускается); в `we` дополнительно
@@ -178,7 +180,7 @@ messages`), фоновый вывод `!`, временные статусы/ф�
 2.1.7. **Оверлеи/экраны**: `/settings` (полное меню настроек в доке или
 полноэкранный/оверлей при необходимости), селекторы `/model`,
 `/scoped-models`, `/thinking`, `/theme`, `/resume`, `/tree`, `/trust`,
-`/mcp`, `/login`/`/logout`, `/hotkeys` (таблица активных клавиш),
+`/mcp`, `/login`/`/logout`, `/energy`, `/hotkeys` (таблица активных клавиш),
 `/help`, `/changelog`, `/debug`, `/export`, `/copy`, `/compact`,
 `/import`, подтверждения/диалоги прав, форма мастера провайдеров `we`,
 диалоги/виджеты/оверлеи расширений (`REQ-TUI-018`). Стартовый вопрос
@@ -344,7 +346,8 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 | `/mode [chat|ask|accept-edits|full-access]`, `/full-access` | we | смена режима прав; `full-access` — one-step полный доступ — MVP |
 | `/redaction [status|preview|on|off]` | we | управление маскированием — MVP |
 | `/search <text>`, `/help` | we | поиск по транскрипту/справка по командам и клавишам — MVP |
-| `/wizard` | we | мастер провайдера/модели/секрета — MVP |
+| `/wizard` | we | мастер провайдера/модели/секрета и опционального шага тарифов/энергии — MVP |
+| `/energy [show|set|clear|calibrate]` | we | просмотр/настройка/очистка `power-watts`, `energy-price-kwh`, `energy-j-per-token` и калибровка needle-benchmark (единый сервис с `we models energy|calibrate`, `REQ-CFG-013/014`) — MVP (план 0061) |
 | `/debug`, `/export`, `/changelog` | pi/we | отладочный лог без секретов, экспорт, changelog — MVP |
 | команды расширений/шаблонов, `/skill:<name>` | pi | динамические; bare-имя скила и `/skill:<name>` — MVP (prompt/skill), далее MCP/Go/Lua/Python |
 

@@ -60,7 +60,7 @@ permission mode; the same service is used by the TUI /permissions command.
 .B audit \fR<list|export|path> [options]
 View or export the local append-only audit journal (\fI~/.we/audit/audit.jsonl\fR,
 mode 0600). Entries store normalized tool decision digests, mode, rule,
-approver and result plus subagent/config/redaction/trust/permission events;
+approver and result plus subagent/configuration/redaction/trust/permission events;
 raw arguments and secrets are never stored.
 .TP
 .B redaction \fR<status|preview|on|off> [options]
@@ -207,11 +207,11 @@ Credential for Google Generative AI providers.
 User configuration (YAML is the default; JSON \fIconfig.json\fR is the second format).
 .TP
 .I ~/.we/auth.yaml
-Stored API credentials (mode 0600; JSON \fIauth.json\fR is supported as the second format; never stored in the configuration file).
+Stored API credentials (mode 0600; JSON \fIauth.json\fR is supported as the second format; never stored in the configuration fileuration file).
 .TP
 .I ~/.we/permissions.yaml
 Permission rules (mode 0600; JSON \fIpermissions.json\fR is supported; project grants are keyed by canonical workspace path).
-Stored API credentials (mode 0600; never stored in the configuration file).
+Stored API credentials (mode 0600; never stored in the configuration fileuration file).
 .TP
 .I ~/.we/sessions/
 Saved JSONL sessions.

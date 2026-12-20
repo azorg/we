@@ -2,9 +2,9 @@
 
 ## Установка
 
-`we` — один статический бинарник. Установка = копирование `bin/we` в
+`we` — один статический исполняемый файл. Установка = копирование `bin/we` в
 каталог из `PATH` (например `~/.local/bin`); установщик, обязательные
-конфиги и внешние рантаймы не требуются (zero-config).
+файлы конфигурации и внешние рантаймы не требуются (zero-config).
 
 ```bash
 make build
@@ -48,7 +48,7 @@ we models
 we models --json
 we --list-models local   # быстрый поиск модели (как we models)
 
-# Мастер (credential читается из stdin, без эха и без записи в конфиг)
+# Мастер (credential читается из stdin, без эха и без записи в файл конфигурации)
 we auth check --json        # проверить наличие ключей провайдеров
 - В 0.0.1 `we auth` управляет API-ключами в `auth.yaml` (0600); `we auth login` сохраняет API-ключ, `print-bearer-token` печатает эффективный ключ. На TTY `we auth set/login` запрашивает ключ скрыто (без эха, `internal/cliui.ReadSecret`); для пайпа используйте `--api-key-stdin`. OAuth-потоки LLM-провайдеров и refresh отложены после 0.0.1 (`D-51`); MCP OAuth остаётся по `D-35`.
 we auth print-api-key --provider opencode-go   # явный вывод, без логов
@@ -121,11 +121,11 @@ we permissions mode full-access     # или chat|ask|accept-edits|full-access
 - Проектные гранты хранятся в `~/.we/permissions.yaml` (0600) по
   каноническому пути workspace; проектный `.we/permissions.yaml` может
   только сужать права (`deny`/`ask`).
-- Простой способ дать агенту любые полномочия без правки конфигов:
+- Простой способ дать агенту любые полномочия без правки файлов конфигурации:
   `we run --full-access` / `--yolo` / `--auto` (CLI) или `/full-access`
   (TUI). Отзыв/сброс — теми же командами `we permissions`/`/permissions`.
 - Защитные механизмы: запрет `su`/`sudo`/повышения привилегий, выхода за
-  workspace (включая symlink), записи в защищённые конфиги/правила/hooks/
+  workspace (включая symlink), записи в защищённые файлы конфигурации/правила/hooks/
   Git/CI/секреты, деструктивных (`rm -rf`, `dd`, `mkfs`, `git reset
   --hard`, `git push --force`) и сетевых команд по умолчанию; санитизация
   окружения дочерних процессов; лимиты времени/вывода.
@@ -161,7 +161,7 @@ we redaction on
 we run --preview-request "проверь @README.md"   # маскированный запрос без отправки
 ```
 
-Настройки в конфиге:
+Настройки в файле конфигурации:
 
 ```yaml
 redaction:
@@ -264,7 +264,7 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 `scroll-lines` (1..3, по умолчанию 3; `we config set scroll-lines 2`);
 когда всё помещается, полоса скрыта. Режим полосы задаётся `fullscreen-scrollbar: auto|always|hidden`
 (по умолчанию `always`; `auto` показывает её кратковременно при прокрутке)
-в конфиге или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. В `/settings` также переключаются `skill commands` (`enable-skill-commands`) и шаг колеса `scroll-lines` (1..3). Пункт 2 редактирует `default-model` и принимает `provider/model[:thinking]`, `last`, `default` или `auto`; мастер в ответе о сохранении также принимает `last`/`default`/`auto`, а выбор модели в CLI/TUI обновляет `last-model`. Пункты 14–22 задают `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir` и redaction entities/allowlist/tags; пункты 23–26 — compaction (`compaction.enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`); пункт 27 — `ui.lang`, пункт 28 — `subagent-max-depth`, пункт 29 открывает подменю лимитов ресурсов (`limits.*`), пункт 30 переключает `strict-config`, пункт 31 задаёт `default-project-trust` (`ask|trusted|denied`, по умолчанию `ask`), пункт 32 переключает `hide-thinking-block`, а `search <text>` фильтрует меню настроек по ключевому слову. Вызовы/результаты инструментов показываются сворачиваемыми компонентами (`Ctrl+O` разворачивает вывод инструмента), thinking-блоки сворачиваются/разворачиваются `Ctrl+T` (или скрываются `hide-thinking-block: true`), `Ctrl+S` сохраняет текущую модель/thinking как `default-model`, а `!команда`/`!!команда` выполняют ограниченный пользовательский shell-компонент (`!!` также отправляет вывод модели). `we config get/set/unset` поддерживает те же ключи и применяет redaction на лету; авто-компакция срабатывает перед запросом при превышении `context-window − reserve-tokens`, а `/compact` использует LLM-суммаризацию (с архивом и откатом при ошибке).
+в файле конфигурации или `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (по умолчанию `tree`) задаёт действие двойного Esc на пустом редакторе; Ctrl+C завершает только при двух нажатиях в пределах 500 мс. В `/settings` также переключаются `skill commands` (`enable-skill-commands`) и шаг колеса `scroll-lines` (1..3). Пункт 2 редактирует `default-model` и принимает `provider/model[:thinking]`, `last`, `default` или `auto`; мастер в ответе о сохранении также принимает `last`/`default`/`auto`, а выбор модели в CLI/TUI обновляет `last-model`. Пункты 14–22 задают `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir` и redaction entities/allowlist/tags; пункты 23–26 — compaction (`compaction.enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`); пункт 27 — `ui.lang`, пункт 28 — `subagent-max-depth`, пункт 29 открывает подменю лимитов ресурсов (`limits.*`), пункт 30 переключает `strict-config`, пункт 31 задаёт `default-project-trust` (`ask|trusted|denied`, по умолчанию `ask`), пункт 32 переключает `hide-thinking-block`, а `search <text>` фильтрует меню настроек по ключевому слову. Вызовы/результаты инструментов показываются сворачиваемыми компонентами (`Ctrl+O` разворачивает вывод инструмента), thinking-блоки сворачиваются/разворачиваются `Ctrl+T` (или скрываются `hide-thinking-block: true`), `Ctrl+S` сохраняет текущую модель/thinking как `default-model`, а `!команда`/`!!команда` выполняют ограниченный пользовательский shell-компонент (`!!` также отправляет вывод модели). `we config get/set/unset` поддерживает те же ключи и применяет redaction на лету; авто-компакция срабатывает перед запросом при превышении `context-window − reserve-tokens`, а `/compact` использует LLM-суммаризацию (с архивом и откатом при ошибке).
 Цены моделей можно задать в `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, за 1M токенов); для
 локальных моделей — `power-watts` и `energy-price-kwh` (расчёт кВт·ч по
@@ -307,7 +307,7 @@ reasoning/thinking payload провайдера; уровни `off|minimal|low|m
 `we ext new|lint|test|pack|install|export|import|list|enable|disable|uninstall`.
 Lua-расширения исполняются встроенным pure-Go `gopher-lua` в песочнице
 (без `os/io/require`), с `json.encode/decode`, `we.log`, `we.permission`
-и таймаутом; `we ext test` выполняет lint и runtime smoke: Lua init/register, Go/Python initialize/register внутри sandbox (Go-исходник нужно собрать, например `go build -o main main.go`); `we ext invoke <path> <tool> [json]` напрямую вызывает зарегистрированный Lua/Go/Python инструмент для диагностики; шаблоны `we ext new` — рабочие минимальные примеры для всех рантаймов.
+и таймаутом; `we ext test` выполняет lint и runtime smoke: Lua init/register, Go/Python initialize/register внутри sandbox (исходный код Go нужно собрать, например `go build -o main main.go`); `we ext invoke <path> <tool> [json]` напрямую вызывает зарегистрированный Lua/Go/Python инструмент для диагностики; шаблоны `we ext new` — рабочие минимальные примеры для всех рантаймов.
 Флаг включения хранится в `~/.we/extensions.yaml` (JSON `extensions.json` —
 второй формат; 0600, по умолчанию enabled). `we ext uninstall <name> --yes
 [--dir]` удаляет только каталог установленного расширения после проверки
@@ -369,7 +369,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 - `~/.we/audit/audit.jsonl` (0600) — append-only журнал аудита
   нормализованных решений инструментов (digest аргументов/ресурса, режим,
   правило, подтвердивший, результат), запусков субагентов и изменений
-  безопасности (config/redaction/trust/permissions); сырые аргументы и
+  безопасности (configuration/redaction/trust/permissions); сырые аргументы и
   секреты не хранятся; просмотр/экспорт — `we audit list|export`
   (`WE_AUDIT_DIR` переопределяет каталог);
 - `~/.we/trust.yaml` (`trust.json`) — решения доверия проектам;

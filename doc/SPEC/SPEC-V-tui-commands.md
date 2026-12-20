@@ -22,7 +22,7 @@ man-страниц RU/EN. Единственный источник истины
 
 | Группа | Команды | Назначение |
 |---|---|---|
-| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/settings`, `/lang`, `/wizard`, `/theme`, `/hotkeys` | выбор модели/thinking, область моделей, настройки, язык, мастер, тема, горячие клавиши |
+| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/settings`, `/lang`, `/wizard`, `/theme`, `/hotkeys`, `/energy` | выбор модели/thinking, область моделей, настройки, язык, мастер, тема, горячие клавиши, энергопараметры/калибровка |
 | Permissions | `/permissions`, `/mode`, `/full-access` | правила прав, режим прав, полный доступ |
 | Privacy | `/redaction`, `/preview-request` | маскирование чувствительных данных, предпросмотр запроса без отправки |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
@@ -38,7 +38,7 @@ man-страниц RU/EN. Единственный источник истины
 - Живое автодополнение `/` показывает все команды с описанием; аргументы
   и подкоманды (`/model`, `/thinking`, `/permissions`, `/redaction`,
   `/theme`, `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`,
-  `/help`, `/login`, `/logout` и др.) подсказываются по мере ввода.
+  `/energy`, `/help`, `/login`, `/logout` и др.) подсказываются по мере ввода.
 - Неизвестная команда выдаёт понятную ошибку с ближайшими командами.
 - Динамические команды `/skill:<name>` (при `enable-skill-commands: true`)
   и шаблоны промптов входят в тот же реестр; при конфликте имён

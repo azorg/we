@@ -156,8 +156,8 @@ end
 
 Go-расширения должны предоставлять собранный исполняемый entry (например
 `main`, собранный из `main.go`); Python-расширения используют системный
-`python3` и entry-скрипт. `we ext test` собирает Go-исходник entry во
-временный бинарник, затем выполняет sandboxed smoke-проверки `initialize` и
+`python3` и entry-скрипт. `we ext test` собирает исходный код Go entry во
+временный исполняемый файл, затем выполняет sandboxed smoke-проверки `initialize` и
 `register`. Для структурированной диагностики используйте
 `we ext lint --json`.
 

@@ -533,3 +533,25 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Отложено решениями SPEC-I: `OPEN-01` (Seatbelt/Windows sandbox),
   `OPEN-05` (`cterm/pkg/vt`), `OPEN-08`/`OPEN-16` (палитра/расширенные
   терминальные возможности), `D-50` (auto-роутинг).
+
+## Подготовка коридорного тестирования 0.0.1 (2026-12-20)
+
+- `~/.we` переименован в `~/.we-backup` (чистый старт), `~/.we`
+  отсутствует.
+- Проведено исследование `doc/ai/research/0007.llm-cost-energy.md`:
+  цены DeepSeek API/OpenCode Go/Console на 2026-12-20, методики
+  TDP×время и Дж/токен, предварительные замеры `qwen4-35b-a3b` на
+  `backpc` (RTX 3070) и `node-bigpc` (RTX 3090).
+- Оформлен проект ADR-0014 и `D-68` (ПРЕДЛОЖЕНО): поля
+  `energy-j-per-token`, приоритет J/token над `power-watts`, команды
+  `we models energy|calibrate` и TUI `/energy`, опциональный шаг
+  тарифов/энергии в мастере.
+- SPEC дополнена: `REQ-CFG-013/014`, `REQ-LLM-014`, `AC-CFG-06`,
+  обновлены `REQ-CFG-011`, `REQ-LLM-012`, `SPEC-B/D/T/V/Q/H/I`;
+  `TRACE-MAP.tsv`/`TRACE.tsv` — новые строки `PLANNED` (ожидают
+  утверждения/реализации), `OPEN-18` (динамические тарифы/телеметрия).
+- Заготовки планов: `doc/ai/plans/0060.plan-corridor-testing-0.0.1.md`
+  (методика и этапы коридора, ожидает Автора) и
+  `doc/ai/plans/0061.plan-model-cost-energy.md` (реализация до старта).
+- Тег `v0.0.1` снят Автором; merge `develop`→`main` (`fac8fcd`)
+  остаётся локально, push не выполнялся (`D-07`).

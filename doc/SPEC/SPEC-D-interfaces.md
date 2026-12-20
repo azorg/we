@@ -55,7 +55,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
 | `config` | `init`, `show`, `validate`, `migrate`, `edit`, `get <key>`, `set <key> <value>`, `unset <key>`, `theme list|set|show`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера/`/settings` (ADR-0008/D-27) |
 | `permissions` | `list`, `allow`, `deny`, `revoke`, `reset`, `mode` (`--scope project|user|session`, `--project PATH`, `--json`); единый сервис с TUI `/permissions` (ADR-0009) |
-| `models` | список/поиск моделей (`--json`) |
+| `models` | список/поиск моделей (`--json`); `energy <ref>` — просмотр/установка/очистка энергополей; `calibrate <ref>` — needle-benchmark и сохранение `energy-j-per-token` (`REQ-CFG-013/014`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
 | `auth` | `login`, `logout`, `check [--json]`, `status`, `print-api-key`, `print-bearer-token` |
 | `mcp` | `add`, `remove`, `list [--json]`, `login`, `logout`, `enable/disable`, `expose` |
@@ -90,7 +90,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   stdout; ошибки использования — stderr и код 2.
 - `man`-страницы `we(1)` и подкоманд поставляются на русском и
   английском языках (`doc/man/we.1`, `doc/man/we.ru.1` или
-  эквивалентная схема RU/EN); исходники — артефакты релиза
+  эквивалентная схема RU/EN); исходный код — артефакты релиза
   (`REQ-DOC-001`, `REQ-CLI-005`).
 
 ### 2.4a. Права, подтверждения и режимы (D-24/ADR-0009)
@@ -114,7 +114,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   второй) только deny/ask; managed policy — высший приоритет.
 - Простой полный доступ: `--full-access`/`--yolo`/`--auto` (CLI) и
   `/full-access` (TUI) — одношаговое предоставление любых полномочий без
-  ритуалов/правки конфигов; отзыв/сброс — теми же командами; факт
+  ритуалов/правки файлов конфигурации; отзыв/сброс — теми же командами; факт
   включения и предупреждение фиксируются в сессии/аудите.
 
 ### 2.4c. Полное управление конфигурацией из CLI/TUI (D-27)
@@ -122,7 +122,13 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 - CLI: `we config get <key>`, `we config set <key> <value>`,
   `we config unset <key>` (точечные ключи, списки/валидация/ошибки без
   секретов), `we config theme list|show|set <name>`, а также все
-  существующие подкоманды провайдеров/моделей/мастера/`--genconf*`.
+  существующие подкоманды провайдеров/моделей/мастера/`--genconf*`;
+  `we config model add|edit` и `we config wizard` принимают необязательные
+  флаги тарифов/энергии (`--input-cost`, `--output-cost`,
+  `--cache-read-cost`, `--cache-write-cost`, `--currency`,
+  `--power-watts`, `--energy-price-kwh`, `--energy-j-per-token`);
+  `we models energy|calibrate` — единый сервис с TUI `/energy`
+  (`REQ-CFG-013/014`).
 - TUI: `/settings` — меню/экраны всех секций (провайдеры/модели, права,
   redaction, тема/цвета, TUI, сессии, инструменты, расширения/лимиты) с
   клавиатурной навигацией, выбором из списков, подсказками из go doc,
@@ -130,13 +136,13 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   [name]`, `/reload`.
 - Ручная правка файла равноправна: комментарии из go doc сохраняются;
   `make confdocs-check` проверяет дрейф.
-- Тема: `theme` в конфиге/`--theme`/`we config theme`; встроенные темы и
+- Тема: `theme` в файле конфигурации/`--theme`/`we config theme`; встроенные темы и
   пользовательские YAML-темы; Escape-цвета/атрибуты (SGR), fallback
   256/16/без цвета (`NO_COLOR`, `TERM=dumb`).
 
 ### 2.4b. Маскирование данных (D-25/ADR-0010)
 
-- Конфиг: `redaction.enabled` (default `true`), `redaction.entities`,
+- Файл конфигурации: `redaction.enabled` (default `true`), `redaction.entities`,
   `redaction.allowlist`, `redaction.tags`.
 - CLI (по этапам): `we redaction status|preview|on|off` — статус,
   маскированный предпросмотр без отправки, включение/отключение;
@@ -180,7 +186,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
   `REQ-CFG-008`).
 - Формат/поля/приоритет/миграции — `SPEC-B` §2; `REQ-CFG-001..008`.
 - Секреты: `~/.we/auth.yaml` (JSON `auth.json` — второй вариант)/хранилище
-  0600 или env; в конфиге — только
+  0600 или env; в файле конфигурации — только
   ссылки/имена; вывод `auth print-*` — только по явному запросу.
 
 ## 5. API РАСШИРЕНИЙ (основной раздел)
@@ -203,7 +209,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 | Инструменты | `registerTool({name, description, schema(JSON Schema), handler, permissions?, render?})` |
 | Команды | `registerCommand(name, {description, args?, handler, completion?})`; `registerShortcut(key, {handler, description})`; `registerFlag(name, {type, description})` |
 | События | `on(event, handler)`; список событий — §5.6 |
-| Конфиг | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
+| Файл конфигурации | `config.get(key)`, `config.set(key,value)` (в рамках разрешённой схемы), `config.schema()` |
 | Права/безопасность | `permissions` (read-only), `secrets.get(name)` (только разрешённые), `fs.read/write/list` (в пределах прав), `net.request` (домены прав), `exec.run` (командные права) |
 | Модель/агент | `model.complete(messages, opts)` (в пределах права `model`), `agent.spawn(role, prompt, opts)` (если разрешено), `session.messages` (read-only) |
 | UI/вывод | `ui.notify`, `ui.prompt` (только в TUI/CLI-совместимом виде), `registerMessageRenderer/EntryRenderer/ToolRenderer` (TUI), `log.*` |
@@ -222,7 +228,7 @@ Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
 
 ### 5.4. MCP
 
-Конфиг `mcp.yaml` (JSON `mcp.json` — второй вариант; global/project):
+Файл конфигурации `mcp.yaml` (JSON `mcp.json` — второй вариант; global/project):
 stdio (`command`,`args`,`env`,`cwd`)
 и HTTP/SSE (`url`,`headers`, OAuth); `exposure`:
 `direct|codemode|deferred`; инструменты `mcp__<server>__<tool>`;
@@ -263,7 +269,7 @@ stdio (`command`,`args`,`env`,`cwd`)
 `we ext install <pack|dir> [--scope user|project]` — проверка прав,
 подтверждение, установка; `we ext list/enable/disable/uninstall`;
 `disable/enable` хранят флаг по имени в `~/.we/extensions.yaml` (JSON
-второй, 0600, дефолт enabled); `uninstall <name> --yes` удаляет только
+второй, 0600, по умолчанию enabled); `uninstall <name> --yes` удаляет только
 каталог под `~/.we/ext` после проверки манифеста (symlink/чужое имя
 отклоняются); `we ext export/import` — обмен.
 
@@ -287,7 +293,7 @@ stdio (`command`,`args`,`env`,`cwd`)
   лимиты размера скрипта/результата/логов; `Register/Invoke/Event/
   Shutdown/Reload`; ошибки Lua возвращаются структурированно; hot reload
   по `/reload`.
-- **Go**: расширение — отдельный бинарь/модуль, запускаемый ядром как
+- **Go**: расширение — отдельный исполняемый файл/модуль, запускаемый ядром как
   процесс; протокол JSON-RPC 2.0 поверх stdio: `initialize` (manifest/
   permissions), `register` (tools/commands/hooks), `invoke`, `event`,
   `shutdown`; SDK-шаблон/пример; без CGO-плагинов.
@@ -319,8 +325,13 @@ stdio (`command`,`args`,`env`,`cwd`)
   `think`; `off` — поля не отправляются (`D-39`, `REQ-LLM-001`).
 - Стоимость/энергия модели (необязательно): `input-cost`, `output-cost`,
   `cache-read-cost`, `cache-write-cost` (цена/1M токенов), `currency`,
-  `power-watts`, `energy-price-kwh`; учитываются в `usage`/футере
-  (`REQ-LLM-012`, `REQ-CFG-011`); при отсутствии тарифа поле `cost:` в футере не выводится, в JSON/RPC `cost_known=false`.
+  `power-watts`, `energy-price-kwh`, `energy-j-per-token`; задаются
+  флагами `we config model add|edit`, `we config wizard` и опциональным
+  шагом TUI `/wizard`; просмотр/установка/очистка — `we models energy` и
+  TUI `/energy`; калибровка `we models calibrate`/`/energy calibrate`
+  (`REQ-CFG-013/014`); учитываются в `usage`/футере (`REQ-LLM-012/014`,
+  `REQ-CFG-011`); при отсутствии тарифа поле `cost:` в футере не
+  выводится, в JSON/RPC `cost_known=false`.
 - Идентификатор модели: `provider/model[:thinking]`; список/фильтр через
   `we models [search]`/`--list-models`; `--provider` ограничивает поиск.
 - Аутентификация: env (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` и др.),

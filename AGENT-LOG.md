@@ -1591,3 +1591,30 @@
   `v0.0.1`; push/merge в main — по решению Автора (`D-07`/`D-10`).
 - Уроки возвращены в `ai-rnd`: `doc/ai/qa/ai-rnd-return.md` и копия
   `ai-rnd/pilot/2026-12-20-we-stage-report.md`.
+
+## 2026-12-20 — подготовка коридорного тестирования (AI-ассистент)
+
+- По запросу Автора `~/.we` переименован в `~/.we-backup`; `~/.we`
+  отсутствует (чистый старт).
+- Web-исследование и замеры: `doc/ai/research/0007.llm-cost-energy.md`
+  (DeepSeek API/OpenCode Go/Console цены 2026-12-20, TDP/Дж-на-токен,
+  MLPerf Power/TokenPowerBench/ML.ENERGY, предварительные замеры
+  Qwen4-35B-A3B на backpc RTX 3070 и bigpc RTX 3090).
+- ADR-0014 (`doc/ai/adr/0014-model-cost-energy.md`) и `D-68`
+  (ПРЕДЛОЖЕНО): `energy-j-per-token` с приоритетом над
+  `power-watts`/длительностью, `we models energy|calibrate`,
+  TUI `/energy`, опциональный шаг тарифов/энергии в мастере, CLI-флаги
+  `config model add|edit`.
+- SPEC: `REQ-CFG-013/014`, `REQ-LLM-014`, `AC-CFG-06`; обновлены
+  `REQ-CFG-011`, `REQ-LLM-012`, `SPEC-B/D/T/V/Q/H/I`, `OPEN-18`;
+  `TRACE-MAP.tsv`/`TRACE.tsv` — новые строки `PLANNED` (честно, до
+  реализации плана 0061).
+- Планы: `0060.plan-corridor-testing-0.0.1.md` (методика и 10 этапов
+  коридора, ожидает Автора) и `0061.plan-model-cost-energy.md`
+  (реализация тарифов/энергии/калибровки). `TODO.md`/`STATE.md`
+  обновлены; локальный тег `v0.0.1` снят Автором ранее, push не
+  выполнялся (`D-07`).
+- Проверки: `make trace` PASS (172 rows: 161 PASS, 7 PROC, 4 PLANNED),
+  `make check` PASS (tmux 23/23, PTY, links/scaffold/man/confdocs/commands/
+  docs-i18n/parity/debt/trace/arch/code-docrefs/sast/idea-check); PDF
+  `IDEA.pdf`/`FEATURES.pdf` пересобраны после правок Автора.

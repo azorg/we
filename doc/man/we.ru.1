@@ -55,7 +55,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 Просмотр или экспорт локального append-only журнала аудита
 (\fI~/.we/audit/audit.jsonl\fR, режим 0600). Записи содержат digest
 нормализованных решений инструментов, режим, правило, подтвердившего и
-результат, а также события субагентов/config/redaction/trust/permission;
+результат, а также события субагентов/configuration/redaction/trust/permission;
 сырые аргументы и секреты не хранятся.
 .TP
 .B redaction \fR<status|preview|on|off> [опции]
@@ -93,7 +93,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 Одноразовый запрос с выводом текста (алиас \fBwe run\fR).
 .TP
 .B \-\-genconf
-Печать шаблона YAML-конфигурации с комментариями в stdout.
+Печать шаблона конфигурации YAML с комментариями в stdout.
 .TP
 .B \-\-genconf\-yaml[=FILE], \-\-genconf\-json[=FILE]
 Запись шаблона конфигурации в FILE (или вывод в stdout).

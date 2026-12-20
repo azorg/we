@@ -4,7 +4,7 @@
 > behavior may change without backward compatibility; this is not a stable
 > production-ready product — use with caution.
 
-A lightweight local AI coding agent in Go, inspired by pi: one static binary
+A lightweight local AI coding agent in Go, inspired by pi: one static executable file
 (`CGO_ENABLED=0`), YAML configuration by default (JSON is the second
 format), cloud and local LLMs, tools with permissions and guardrails,
 sensitive-data masking, CLI and TUI, extensions (prompt/MCP/skill, Go, Lua,
@@ -29,7 +29,7 @@ mission is to feed generalized lessons and improvements back into
 
 `we`, `We Extend`, `AI agent`, `AI coding agent`, `local AI agent`,
 `terminal agent`, `LLM`, `LLM agent`, `Go`, `Golang`, `CLI`, `TUI`,
-`static binary`, `zero-config`, `YAML`, `JSONL`, `OpenAI-compatible`,
+`static executable`, `zero-config`, `YAML`, `JSONL`, `OpenAI-compatible`,
 `Anthropic`, `Google Generative AI`, `Ollama`, `MCP`, `extensions`,
 `Lua`, `Python`, `prompt`, `skill`, `sessions`, `subagents`,
 `permissions`, `redaction`, `data masking`, `privacy`, `ai-rnd`,
@@ -58,7 +58,7 @@ mission is to feed generalized lessons and improvements back into
 
 ## Build and test requirements
 
-- **Go 1.27+** — build and tests (`CGO_ENABLED=0`, static binary);
+- **Go 1.27+** — build and tests (`CGO_ENABLED=0`, static executable);
 - **make** — `make build/check/test/docs` targets;
 - **git** — version/hash, hooks, checks;
 - **bash** — check/hook scripts;
@@ -73,7 +73,7 @@ mission is to feed generalized lessons and improvements back into
 
 ## Install and quick start
 
-Install = copy the static `bin/we` binary into a directory on `PATH`
+Install = copy the static `bin/we` executable file into a directory on `PATH`
 (zero-config). Example:
 
 ```bash

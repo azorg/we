@@ -154,7 +154,7 @@ protocol and must not contain secrets.
 
 Go extensions must provide a built executable entry (for example `main` built
 from `main.go`); Python extensions use system `python3` and the entry script.
-`we ext test` builds a Go source entry into a temporary binary, then runs
+`we ext test` builds a Go source entry into a temporary executable file, then runs
 sandboxed `initialize` and `register` smoke checks. Use `we ext lint --json`
 for structured diagnostics.
 
