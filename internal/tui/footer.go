@@ -219,8 +219,9 @@ func (s *session) fullFooterLines(cols int) []string {
 		if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
-		rest := fmt.Sprintf("  RXtok:%d  TXtok:%d  TX:%s  RX:%s  [Esc abort]",
-			s.iterRXToks, s.iterTXToks, bytesize.Format(int64(s.iterTXBytes)), bytesize.Format(int64(s.iterRXBytes)))
+		rest := fmt.Sprintf("  RXtok:%s  TXtok:%s  TX:%s  RX:%s  [Esc abort]",
+			formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks),
+			bytesize.Format(int64(s.iterTXBytes)), bytesize.Format(int64(s.iterRXBytes)))
 		line2 = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
 	default:
 		rules := s.ruleCount()
@@ -231,7 +232,14 @@ func (s *session) fullFooterLines(cols int) []string {
 		segs := []footerSegment{
 			{"sess:", s.theme.Muted}, {s.sessionShort(), s.theme.Accent},
 			{"  ctx:", s.theme.Muted}, {ctxText, s.theme.Text},
-			{"  tok:", s.theme.Muted}, {formatTokenCount(s.usage.InputTokens) + "/" + formatTokenCount(s.usage.OutputTokens), s.theme.Text},
+			{"  RXtok:", s.theme.Muted}, {formatTokenCount(s.usage.OutputTokens), s.theme.Text},
+			{"  TXtok:", s.theme.Muted}, {formatTokenCount(s.usage.InputTokens), s.theme.Text},
+		}
+		if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
+			segs = append(segs,
+				footerSegment{"  TX:", s.theme.Muted}, footerSegment{bytesize.Format(int64(s.usage.RequestBytes)), s.theme.Text},
+				footerSegment{"  RX:", s.theme.Muted}, footerSegment{bytesize.Format(int64(s.usage.ResponseBytes)), s.theme.Text},
+			)
 		}
 		if cost, ok := s.costText(); ok {
 			segs = append(segs, footerSegment{"  cost:", s.theme.Muted}, footerSegment{cost, s.footerCostFG()})
@@ -241,12 +249,6 @@ func (s *session) fullFooterLines(cols int) []string {
 			footerSegment{"  think:", s.theme.Muted}, footerSegment{s.thinking, s.footerThinkingFG()},
 			footerSegment{"  rules:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
 		)
-		if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
-			segs = append(segs,
-				footerSegment{"  bytes:", s.theme.Muted},
-				footerSegment{fmt.Sprintf("%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes), s.theme.Text},
-			)
-		}
 		line2 = s.renderFooterLine(segs)
 	}
 	lines := append(markdown.Wrap(line1, cols), markdown.Wrap(line2, cols)...)
@@ -316,7 +318,7 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 		if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
-		rest := fmt.Sprintf(" RX:%d TX:%d", s.iterRXToks, s.iterTXToks)
+		rest := fmt.Sprintf(" RXtok:%s TXtok:%s", formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks))
 		line = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
 	default:
 		line = s.styleFooterCompact(s.compactFooterLine(cols, rows))

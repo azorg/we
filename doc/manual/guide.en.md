@@ -537,10 +537,11 @@ and Ctrl+C cancellation. `/lang [auto|ru|en]` switches the TUI language (`ui.lan
 session from that prefix, and `/fork <index>` forks explicitly.
 
 In raw mode, while an LLM request is running, the status line shows a spinner
-and `Working` (like pi) with current-iteration `RXtok:`, `TXtok:`,
-`TX:` and `RX:` human-readable byte counters (`B`/`K`/`M`, 1024-based, two
-decimal places, no space after `:` or before the suffix; reset for every request/iteration; cumulative
-session totals stay in the footer); typing continues (Enter queues a message)
+and `Working` (like pi) with current-iteration `RXtok:`/`TXtok:` human
+token counters (`K`/`M`) and `TX:`/`RX:` human-readable byte counters
+(`B`/`K`/`M`, 1024-based, two decimal places, no space after `:` or before
+the suffix; reset for every request/iteration); cumulative session totals
+stay in the footer using the same labels and human format; typing continues (Enter queues a message)
 and Esc aborts. `/model` opens an
 interactive model picker (arrows or j/k, Enter, Esc).
 
@@ -601,7 +602,7 @@ The startup greeting consists of five blocks separated by blank lines:
 `none` (no file contents or secrets); `quiet-startup: false|true|header`
 hides the greeting (`header` keeps only the version line). The two bottom
 footer lines show directory/git/model and
-session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
+session/context/`RXtok:`/`TXtok:`/`TX:`/`RX:`/cost/mode/thinking/rules (mouse/theme live in
 `/config mouse`/`/config theme` and `/hotkeys`); footer values are colored with the active
 theme's semantic colors, and the editor rules use the contrast `rule`
 color.

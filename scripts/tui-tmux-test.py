@@ -785,11 +785,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(visible_len(l) <= 40, f"40x10 row {i+1} wider than 40: {l!r}")
         text = "\n".join(lines)
         check("dir:" in text and "model:" in text, "40x10 compact footer missing dir/model")
-        check("sess:" not in text and "cost:" not in text and "tok:" not in text, "40x10 footer did not reduce extra fields")
+        check("sess:" not in text and "cost:" not in text and "RXtok:" not in text and "TXtok:" not in text, "40x10 footer did not reduce extra fields")
         check(tmux.cursor("we")[1] <= 9, f"40x10 cursor row out of bounds: {tmux.cursor('we')}")
         tmux.resize("we", 80, 24)
         lines2 = tmux.wait_until("we", lambda ls: len(ls) == 24 and "sess:" in "\n".join(ls), 3, "back to full footer 80x24")
-        check(len(lines2) == 24 and "tok:" in "\n".join(lines2) and "mode:" in "\n".join(lines2), "80x24 full footer not restored")
+        check(len(lines2) == 24 and "RXtok:" in "\n".join(lines2) and "TXtok:" in "\n".join(lines2) and "mode:" in "\n".join(lines2), "80x24 full footer not restored")
         save_artifact("UI-020", "we")
         return "40x10 compact layout and full 80x24 restore"
 

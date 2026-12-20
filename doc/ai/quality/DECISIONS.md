@@ -1131,6 +1131,7 @@ human-формат вынесен
 `interface.go`, unit-тесты и сгенерированные README. Последствия:
 `REQ-TUI-013`, `internal/tui/footer.go`, `pkg/bytesize`, руководство
 RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`.
+Дополнение: `D-89`.
 
 `D-85` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1).
 Интерфейс настроек TUI `/setup` зафиксирован в SPEC как интерактивный
@@ -1181,3 +1182,14 @@ RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`.
 `SPEC-D`, `AC-CFG-05`, `command_registry.go`/`setup.go`, тесты
 `TestSetupCommandAndHiddenSettingsAlias`, golden `help-80x24`, tmux
 `UI-002`; план 0064/D-85–D-87 применяются с этим именем.
+
+`D-89` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). Счётчики
+`RX`/`TX` унифицированы в строке `Working` и в основном футере: одни и те
+же подписи `RXtok:`/`TXtok:` (human-токены `K`/`M`) и `TX:`/`RX:`
+(human-байты через `pkg/bytesize`), без пробелов после `:` и перед
+суффиксом. В основном футере вместо `tok:`/`bytes:` выводятся
+накопленные `RXtok:`/`TXtok:` и `TX:`/`RX:` (байты — при наличии
+трафика), в компактном `Working` — `RXtok:`/`TXtok:`. Последствия:
+`REQ-TUI-013`, `SPEC-T` §2.1.6, `internal/tui/footer.go`, руководство
+RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`,
+`TestFooterUsesUniformHumanRXAndTXCounters`, golden-файлы футера.

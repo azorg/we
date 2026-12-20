@@ -2120,18 +2120,18 @@ func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
 	s := &session{
 		out: f, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
-		busy: true, busyStart: time.Now(), iterRXToks: 12, iterTXToks: 34, iterRXBytes: 1048576, iterTXBytes: 1536,
+		busy: true, busyStart: time.Now(), iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
 		usage: core.Usage{InputTokens: 900, OutputTokens: 800, ResponseBytes: 700},
 	}
 	s.renderRawAt(f, nil, 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	text := string(data)
-	for _, want := range []string{"Working", "RXtok:12", "TXtok:34", "TX:1.50K", "RX:1.00M", "Esc abort"} {
+	for _, want := range []string{"Working", "RXtok:1.5K", "TXtok:2K", "TX:1.50K", "RX:1.00M", "Esc abort"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("working status missing %q", want)
 		}
 	}
-	if strings.Contains(text, "working ") || strings.Contains(text, "tok:900") {
+	if strings.Contains(text, "working ") || strings.Contains(text, "TXtok:900") || strings.Contains(text, "RXtok:800") {
 		t.Errorf("busy status must use capitalized Working and per-iteration counters, not cumulative usage")
 	}
 	// Streaming deltas update the current iteration RX counters.
@@ -2139,6 +2139,29 @@ func TestWorkingStatusShowsCurrentIterationCounters(t *testing.T) {
 	s2.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "12345678"})
 	if s2.iterRXBytes != 8 || s2.iterRXToks != 2 {
 		t.Errorf("stream counters rx bytes/tokens = %d/%d, want 8/2", s2.iterRXBytes, s2.iterRXToks)
+	}
+}
+
+func TestFooterUsesUniformHumanRXAndTXCounters(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	s := &session{
+		mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: th,
+		opts: Options{WorkDir: "/tmp"},
+		usage: core.Usage{
+			InputTokens: 1500, OutputTokens: 2000,
+			RequestBytes: 1536, ResponseBytes: 1048576,
+		},
+	}
+	text := strings.Join(s.fullFooterLines(200), "\n")
+	for _, want := range []string{"RXtok:2K", "TXtok:1.5K", "TX:1.50K", "RX:1.00M"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("footer missing %q: %q", want, text)
+		}
+	}
+	for _, bad := range []string{"  tok:", "bytes:", "RXtok:2K/TXtok", "TX:1536"} {
+		if strings.Contains(text, bad) {
+			t.Errorf("footer still uses raw/inconsistent counters %q: %q", bad, text)
+		}
 	}
 }
 
@@ -2162,7 +2185,7 @@ func TestCompactLayout40x10(t *testing.T) {
 	if !strings.Contains(text, "hello") || !strings.Contains(text, "dir:") || !strings.Contains(text, "model:") {
 		t.Fatalf("40x10 compact output missing editor/footer: %q", text)
 	}
-	if strings.Contains(text, "sess:") || strings.Contains(text, "cost:") || strings.Contains(text, "tok:") {
+	if strings.Contains(text, "sess:") || strings.Contains(text, "cost:") || strings.Contains(text, "RXtok:") || strings.Contains(text, "TXtok:") {
 		t.Errorf("40x10 compact footer must drop extra fields: %q", text)
 	}
 	if !strings.Contains(text, "project-name") || !strings.Contains(text, "model:model") {
