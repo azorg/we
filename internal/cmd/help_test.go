@@ -3,6 +3,7 @@
 package cmd
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -67,6 +68,51 @@ func Test_Main_FullHelpHeaderTwoLines(t *testing.T) {
 		if strings.Contains(lines[0], "version") {
 			t.Errorf("%s: product line must not contain version: %q", arg, lines[0])
 		}
+		assertHelpLineWidth(t, arg, out, 80)
+	}
+}
+
+func assertHelpLineWidth(t *testing.T, label, out string, max int) {
+	t.Helper()
+	for i, line := range strings.Split(out, "\n") {
+		if len([]rune(line)) > max {
+			t.Errorf("%s: line %d exceeds %d columns (%d): %q", label, i+1, max, len([]rune(line)), line)
+		}
+	}
+}
+
+func Test_Main_SubcommandHelpHeaderTwoLines(t *testing.T) {
+	code, out, errOut := runMain(t, "config", "model", "--help")
+	if code != 0 || errOut != "" {
+		t.Fatalf("config model --help: code=%d err=%q", code, errOut)
+	}
+	lines := strings.Split(out, "\n")
+	if len(lines) < 4 {
+		t.Fatalf("too few lines: %q", out)
+	}
+	if lines[0] != "we "+version.BuildInfo() {
+		t.Errorf("version line = %q, want %q", lines[0], "we "+version.BuildInfo())
+	}
+	if lines[1] != "Manage configured models and the default model" {
+		t.Errorf("summary line = %q", lines[1])
+	}
+	if lines[2] != "" {
+		t.Errorf("third line must be blank, got %q", lines[2])
+	}
+	if lines[3] != "Usage:" {
+		t.Errorf("fourth line = %q, want Usage:", lines[3])
+	}
+	assertHelpLineWidth(t, "config model --help", out, 80)
+}
+
+func TestAllHelpLinesWithin80(t *testing.T) {
+	for name := range helpSpecs() {
+		var buf bytes.Buffer
+		if !printHelp(&buf, name, "full") {
+			t.Errorf("printHelp(%q) failed", name)
+			continue
+		}
+		assertHelpLineWidth(t, name+" --help", buf.String(), 80)
 	}
 }
 

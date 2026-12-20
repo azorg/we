@@ -939,16 +939,40 @@ func wrapWords(text string, width int) []string {
 		return []string{""}
 	}
 	var lines []string
-	cur := words[0]
-	for _, w := range words[1:] {
+	cur := ""
+	appendWord := func(w string) {
+		if cur == "" {
+			cur = w
+			return
+		}
 		if len([]rune(cur))+1+len([]rune(w)) <= width {
 			cur += " " + w
-		} else {
+			return
+		}
+		lines = append(lines, cur)
+		cur = w
+	}
+	for _, w := range words {
+		if len([]rune(w)) <= width {
+			appendWord(w)
+			continue
+		}
+		if cur != "" {
 			lines = append(lines, cur)
-			cur = w
+			cur = ""
+		}
+		runes := []rune(w)
+		for len(runes) > width {
+			lines = append(lines, string(runes[:width]))
+			runes = runes[width:]
+		}
+		if len(runes) > 0 {
+			cur = string(runes)
 		}
 	}
-	lines = append(lines, cur)
+	if cur != "" {
+		lines = append(lines, cur)
+	}
 	return lines
 }
 
@@ -988,10 +1012,16 @@ func printHelp(w io.Writer, name, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	for _, l := range wrapWords(fmt.Sprintf("we %s — %s", version.BuildInfo(), spec.Summary), 80) {
+	fmt.Fprintf(w, "we %s\n", version.BuildInfo())
+	for _, l := range wrapWords(spec.Summary, 80) {
 		fmt.Fprintln(w, l)
 	}
-	fmt.Fprintf(w, "\nUsage:\n  %s\n\n", spec.Usage)
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Usage:")
+	for _, l := range wrapWords(spec.Usage, 78) {
+		fmt.Fprintf(w, "  %s\n", l)
+	}
+	fmt.Fprintln(w)
 	if spec.Description != "" {
 		fmt.Fprintln(w, "Description:")
 		for _, l := range wrapWords(spec.Description, 78) {
@@ -1037,10 +1067,18 @@ func printTopHelp(w io.Writer, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	fmt.Fprintln(w, spec.Summary)
+	for _, l := range wrapWords(spec.Summary, 80) {
+		fmt.Fprintln(w, l)
+	}
 	fmt.Fprintf(w, "version %s\n\n", version.BuildInfo())
-	fmt.Fprintf(w, "Usage:\n  %s\n", spec.Usage)
-	fmt.Fprintf(w, "  we [global flags] -p \"<prompt>\"\n\n")
+	fmt.Fprintln(w, "Usage:")
+	for _, l := range wrapWords(spec.Usage, 78) {
+		fmt.Fprintf(w, "  %s\n", l)
+	}
+	for _, l := range wrapWords(`we [global flags] -p "<prompt>"`, 78) {
+		fmt.Fprintf(w, "  %s\n", l)
+	}
+	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Description:")
 	for _, l := range wrapWords(spec.Description, 78) {
 		fmt.Fprintf(w, "  %s\n", l)
