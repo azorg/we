@@ -268,8 +268,19 @@ func (app) Run(ctx context.Context, opts Options) error {
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
 		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
-			s.say("setup: " + issue.Reason)
-			s.say("No provider/model credential is configured. Opening the setup wizard; type 'cancel' to skip.")
+			s.say("No provider/model credential is configured.")
+			if issue.Reason != "" {
+				for _, line := range markdown.Wrap("Reason: "+issue.Reason+".", 78) {
+					s.say(line)
+				}
+			}
+			s.say("Configure it with one of:")
+			s.say("  TUI: /wizard — interactive provider/model wizard (type cancel to skip)")
+			s.say("  CLI: we config wizard --provider opencode-go --model deepseek-v4.1-flash")
+			s.say("       --api-key-stdin")
+			s.say("  CLI: we auth set --provider opencode-go --api-key-stdin")
+			s.say("  CLI: we config provider add ...; we config model add ...")
+			s.say("Opening the setup wizard now; type cancel to skip.")
 			s.say(s.startWizard())
 		}
 	}
@@ -298,6 +309,97 @@ func (s *session) say(text string) {
 	s.separateWelcome()
 	for _, line := range strings.Split(text, "\n") {
 		s.transcript = append(s.transcript, sanitize(line))
+	}
+}
+
+// prependWelcome puts the startup welcome before messages collected during
+// startup and separates them with a blank line so the last welcome section
+// (for example [Skill]) does not visually run into a hint.
+func prependWelcome(welcome, existing []string) []string {
+	if len(welcome) == 0 {
+		return existing
+	}
+	out := append([]string(nil), welcome...)
+	if len(existing) > 0 {
+		out = append(out, "")
+		out = append(out, existing...)
+	}
+	return out
+}
+
+// highlightHintLine colors key actions in startup hints so they stand out
+// from surrounding text without changing the plain-text transcript.
+func (s *session) highlightHintLine(line string) string {
+	if !s.colors || strings.Contains(line, "\x1b[") {
+		return line
+	}
+	if strings.Contains(line, "Trust this project?") {
+		line = strings.ReplaceAll(line, "y<ENTER>", Paint("y", s.theme.Success, true)+"<ENTER>")
+		line = strings.ReplaceAll(line, "n<ENTER>", Paint("n", s.theme.Error, true)+"<ENTER>")
+	}
+	if strings.Contains(line, "/wizard") {
+		line = strings.ReplaceAll(line, "/wizard", Paint("/wizard", s.theme.Prompt, true))
+	}
+	for _, cmd := range []string{"we config wizard", "we auth set", "we config provider add", "we config model add"} {
+		if strings.Contains(line, cmd) {
+			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Accent, true))
+		}
+	}
+	return line
+}
+
+func isHelpInvocation(line string) bool {
+	fields := strings.Fields(strings.TrimSpace(line))
+	if len(fields) == 0 {
+		return false
+	}
+	if fields[0] == "/?" || fields[0] == "/help" {
+		return true
+	}
+	return hasHelpFlag(fields[1:])
+}
+
+func isSlashCommandChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') ||
+		(b >= '0' && b <= '9') || b == '_' || b == '-' || b == ':' || b == '<' || b == '>'
+}
+
+func isSlashCommandBoundary(b byte) bool {
+	return b == ' ' || b == '\t' || b == '(' || b == '[' || b == '{' || b == ',' || b == ';'
+}
+
+// highlightSlashCommands paints /commands in help output with the theme accent
+// color so commands stand out from descriptions and editor keys.
+func (s *session) highlightSlashCommands(line string) string {
+	if !s.colors || strings.Contains(line, "\x1b[") {
+		return line
+	}
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if line[i] == '/' && (i == 0 || isSlashCommandBoundary(line[i-1])) &&
+			i+1 < len(line) && (line[i+1] == '?' || (line[i+1] >= 'a' && line[i+1] <= 'z') || (line[i+1] >= 'A' && line[i+1] <= 'Z') || line[i+1] == '<') {
+			j := i + 1
+			for j < len(line) && isSlashCommandChar(line[j]) {
+				j++
+			}
+			b.WriteString(Paint(line[i:j], s.theme.Accent, true))
+			i = j
+			continue
+		}
+		b.WriteByte(line[i])
+		i++
+	}
+	return b.String()
+}
+
+func (s *session) sayHighlightedCommands(text string) {
+	s.separateWelcome()
+	for _, line := range strings.Split(text, "\n") {
+		clean := sanitize(line)
+		if s.colors {
+			clean = s.highlightSlashCommands(clean)
+		}
+		s.transcript = append(s.transcript, clean)
 	}
 }
 
@@ -663,7 +765,11 @@ func (s *session) submit(ctx context.Context, line string) {
 			}
 		}
 		if out := s.handleCommand(line); out != "" {
-			s.say(out)
+			if isHelpInvocation(line) {
+				s.sayHighlightedCommands(out)
+			} else {
+				s.say(out)
+			}
 		}
 		return
 	}
@@ -850,7 +956,9 @@ func (s *session) maybeTrustPrompt() {
 		return
 	}
 	s.trustPrompt = true
-	s.say("Project resources found in " + s.opts.WorkDir + " (.we/, AGENTS.md/CLAUDE.md, agents/). Trust this project? Type y to allow or n to deny.")
+	s.say("Project resources found in " + s.opts.WorkDir + ":")
+	s.say("  .we/, AGENTS.md/CLAUDE.md, agents/")
+	s.say("Trust this project? Type y<ENTER> to allow, or n<ENTER> to deny.")
 }
 
 func mergeSkills(base, extra []ext.Skill) []ext.Skill {
@@ -2304,7 +2412,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	// The banner itself lives in the version package; the fixed footer keeps
 	// working directory, model, mode, theme and redaction.
 	welcome := s.startupWelcomeLines(s.colors)
-	s.transcript = append(welcome, s.transcript...)
+	s.transcript = prependWelcome(welcome, s.transcript)
 	s.welcomeSeparator = len(welcome) > 0
 	if s.opts.Resume {
 		if msg := s.openSessionPicker(); msg != "" {
@@ -2597,7 +2705,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			appendLines(uiSnap.header)
 		}
 		for i, l := range s.transcript {
-			line := l
+			line := s.highlightHintLine(l)
 			if s.searchOpen && strings.TrimSpace(s.searchQuery) != "" && strings.Contains(strings.ToLower(line), strings.ToLower(s.searchQuery)) {
 				line = Paint(line, s.theme.Warning, s.colors)
 			}
