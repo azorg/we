@@ -973,3 +973,28 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   PASS; повторный HumanEval: 25.7 с / 16 tool calls / 6730 токенов
   против 41.9 с / 23 / 12855 до фикса (`HumanEval/1`: 24.0 с → 8.3 с,
   8374 → 2239 токенов).
+
+## Сессия 2026-12-20: D-90 — финализация на лимите шагов (этап 1 ADR-0019)
+
+- Исправлен bug 0015 (`c59fe1b`): `max-steps` больше не ошибка;
+  финальный text-only вызов без tools + fallback-статус с подсказкой
+  `continue`; история/usage сохраняются, `MaxSteps+1`/`REQ-SEC-038`
+  сохранены. Тесты: `TestRun_MaxStepsFinalizesWithoutTools`,
+  `TestRun_MaxStepsFallbackWhenFinalizationEmpty`,
+  `Test_Main_RunStepLimitFinalizesAndSavesSession`, tmux `UI-026`;
+  `make check` PASS.
+- Обновлены `SPEC-F`/`SPEC-T`/TRACE, `D-90`, `ADR-0019` (этап 1),
+  bug 0015, руководства/man.
+
+## Сессия 2026-12-20: постоянный процесс сравнения агентов
+
+- Создан `doc/ai/qa/agent-benchmark.md`: протокол многосессионного
+  сравнения `we`/`pi`/`opencode`/`codewhale` (HumanEval-подвыборка,
+  единая модель, изоляция, метрики, `--runs`, журнал сессий, артефакты).
+- Research `doc/ai/research/0011.agent-long-task-persistence.md`:
+  код-разбор устойчивости (pi обрывает на error/abort; opencode
+  `steps`→text-only + SessionCompaction/retry; codewhale final report +
+  stream retries/compaction; we после D-90 финализирует без ошибки).
+- `scripts/bench-agents-humaneval.py` поддерживает 4 агентов, `--runs`,
+  `--label`, `meta.json`, изолированные временные каталоги; сессия
+  S-2026-12-20-01: все 4 агента 3/3 PASS (см. журнал в протоколе).

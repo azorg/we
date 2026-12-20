@@ -1193,3 +1193,20 @@ RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`.
 `REQ-TUI-013`, `SPEC-T` §2.1.6, `internal/tui/footer.go`, руководство
 RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`,
 `TestFooterUsesUniformHumanRXAndTXCounters`, golden-файлы футера.
+
+`D-90` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1: «pi просто
+прерывает задачу. We же вываливается с ошибки, что не примлемо»).
+Исчерпание `max-steps` в ядре больше не ошибка выполнения: после
+`MaxSteps` итераций с инструментами выполняется один финальный
+text-only вызов модели без tools с инструкцией подвести итог (как
+`opencode` `steps` = forcing text-only response и `codewhale` final
+report); при пустом/недоступном финальном ответе возвращается обычное
+статусное assistant-сообщение «Stopped at the step limit (N)... send
+another message ... continue» без `error`, частичная история/usage
+сохраняются. Граница вызовов `MaxSteps+1`, `REQ-SEC-038` и лимиты
+токенов/стоимости/wall-clock не ослаблены. Последствия: `REQ-SEC-038`,
+`SPEC-T` §2.1.7, `internal/core/loop.go`, тесты
+`TestRun_MaxStepsFinalizesWithoutTools`,
+`TestRun_MaxStepsFallbackWhenFinalizationEmpty`,
+`Test_Main_RunStepLimitFinalizesAndSavesSession`, tmux `UI-026`;
+ADR-0019 этап 1.

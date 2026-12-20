@@ -16,6 +16,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -219,6 +220,7 @@ def make_workspace(task, row, dest):
 
 
 def eval_task(workdir, entry, test_code):
+    workdir = workdir.resolve()
     code = (
         "import importlib.util\n"
         f"spec = importlib.util.spec_from_file_location('solution', {str(workdir / 'solution.py')!r})\n"
@@ -254,6 +256,11 @@ def command_for(agent, prompt, model, we_bin):
         return [
             "opencode", "run", "--standalone", "--model", model, "--format", "json",
             "--auto", "--archived", prompt,
+        ]
+    if agent == "codewhale":
+        return [
+            "codewhale", "exec", "--auto", "--output-format", "stream-json",
+            "--model", model, prompt,
         ]
     raise ValueError(f"unknown agent: {agent}")
 
@@ -316,64 +323,131 @@ def parse_usage(agent, stdout):
                 usage["turns"] += 1
             elif kind in ("tool_use", "tool_call"):
                 usage["tool_calls"] += 1
+        elif agent == "codewhale":
+            if kind == "turn_usage":
+                usage["input"] += int(obj.get("input_tokens", 0))
+                usage["output"] += int(obj.get("output_tokens", 0))
+                usage["reasoning"] += int(obj.get("reasoning_tokens", 0))
+                usage["cache_read"] += int(obj.get("prompt_cache_hit_tokens", 0))
+                # prompt_cache_miss_tokens is informational; input_tokens already includes it.
+                usage["turns"] += 1
+            elif kind == "tool_use":
+                usage["tool_calls"] += 1
+    # Normalize input as total prompt tokens (including cache reads/writes) and
+    # output as completion tokens (including separately reported reasoning).
     if agent == "pi":
         usage["input"] += usage["cache_read"] + usage["cache_write"]
     if agent == "opencode":
-        usage["total"] = (
-            usage["input"] + usage["output"] + usage["reasoning"]
-            + usage["cache_read"] + usage["cache_write"]
-        )
+        usage["input"] += usage["cache_read"] + usage["cache_write"]
+        usage["output"] += usage["reasoning"]
+        usage["total"] = usage["input"] + usage["output"]
+    if agent == "codewhale":
+        usage["total"] = usage["input"] + usage["output"]
     return usage
+
+
+def collect_meta(model, agents):
+    def version(cmd):
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+            return (proc.stdout or proc.stderr).strip().splitlines()[0]
+        except Exception as exc:
+            return f"unavailable: {exc}"
+
+    git_rev = "unknown"
+    try:
+        git_rev = subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, text=True, timeout=10
+        ).strip()
+    except Exception:
+        pass
+    return {
+        "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "model": model,
+        "agents": agents,
+        "git_rev": git_rev,
+        "versions": {
+            "we": version([str(ROOT / "bin" / "we"), "--version"]),
+            "pi": version(["pi", "--version"]),
+            "opencode": version(["opencode", "--version"]),
+            "codewhale": version(["codewhale", "--version"]),
+        },
+    }
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--agents", default="we,pi,opencode", help="comma-separated agents")
+    parser.add_argument(
+        "--agents", default="we,pi,opencode,codewhale",
+        help="comma-separated agents: we, pi, opencode, codewhale",
+    )
     parser.add_argument("--tasks", default=",".join(DEFAULT_TASKS), help="comma-separated HumanEval IDs")
+    parser.add_argument("--runs", type=int, default=1, help="repetitions per task/agent")
     parser.add_argument("--model", default=DEFAULT_MODEL)
     parser.add_argument("--we-bin", default=str(ROOT / "bin" / "we"))
     parser.add_argument("--we-agent-dir", default="", help="optional WE_AGENT_DIR override for we")
-    parser.add_argument("--out", default=str(ROOT / "build" / "bench-humaneval"))
+    parser.add_argument("--label", default="", help="session label included in the default out directory")
+    parser.add_argument("--out", default="", help="explicit output directory (default: build/bench-humaneval/<UTC>-<label>)")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--dataset-url", default=DEFAULT_DATASET_URL)
     args = parser.parse_args()
 
-    out_dir = Path(args.out)
+    if args.out:
+        out_dir = Path(args.out).resolve()
+    else:
+        stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+        suffix = f"-{args.label}" if args.label else ""
+        out_dir = ROOT / "build" / "bench-humaneval" / f"{stamp}{suffix}"
     rows = load_dataset(out_dir, args.dataset_url)
     agents = [a.strip() for a in args.agents.split(",") if a.strip()]
     tasks = [t.strip() for t in args.tasks.split(",") if t.strip()]
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "meta.json").write_text(
+        json.dumps(collect_meta(args.model, agents), indent=2, ensure_ascii=False)
+    )
     results = []
-    for task in tasks:
-        if task not in rows:
-            raise SystemExit(f"unknown task: {task}")
-        row = rows[task]
-        for agent in agents:
-            workdir = out_dir / "runs" / agent / task.replace("/", "_")
-            entry = make_workspace(task, row, workdir)
-            cmd = command_for(agent, PROMPT, args.model, args.we_bin)
-            extra_env = {"WE_AGENT_DIR": args.we_agent_dir} if agent == "we" and args.we_agent_dir else None
-            run = run_with_proxy(cmd, workdir, args.timeout, extra_env)
-            ok, detail = eval_task(workdir, entry, row["test"])
-            usage = parse_usage(agent, run["stdout"])
-            record = {
-                "task": task,
-                "agent": agent,
-                "rc": run["rc"],
-                "wall_s": round(run["wall"], 3),
-                "correct": ok,
-                "eval_detail": "PASS" if ok else detail,
-                "wire_tx": run["wire_tx"],
-                "wire_rx": run["wire_rx"],
-                "hosts": run["hosts"],
-                "usage": usage,
-            }
-            results.append(record)
-            agent_dir = out_dir / "results" / agent
-            agent_dir.mkdir(parents=True, exist_ok=True)
-            stem = task.replace("/", "_")
-            (agent_dir / f"{stem}.jsonl").write_text(run["stdout"])
-            (agent_dir / f"{stem}.err").write_text(run["stderr"])
-            print(json.dumps(record, ensure_ascii=False), flush=True)
+    work_root = Path(tempfile.mkdtemp(prefix="we-agent-bench-"))
+    try:
+        for run_idx in range(1, max(1, args.runs) + 1):
+            for task in tasks:
+                if task not in rows:
+                    raise SystemExit(f"unknown task: {task}")
+                row = rows[task]
+                for agent in agents:
+                    run_suffix = "" if args.runs == 1 else f"_run{run_idx}"
+                    workdir = work_root / agent / (task.replace("/", "_") + run_suffix)
+                    entry = make_workspace(task, row, workdir)
+                    cmd = command_for(agent, PROMPT, args.model, args.we_bin)
+                    extra_env = {}
+                    if agent == "we" and args.we_agent_dir:
+                        extra_env["WE_AGENT_DIR"] = args.we_agent_dir
+                    if agent == "codewhale":
+                        extra_env["CODEWHALE_TELEMETRY"] = "0"
+                    run = run_with_proxy(cmd, workdir, args.timeout, extra_env or None)
+                    ok, detail = eval_task(workdir, entry, row["test"])
+                    usage = parse_usage(agent, run["stdout"])
+                    record = {
+                        "run": run_idx,
+                        "task": task,
+                        "agent": agent,
+                        "rc": run["rc"],
+                        "wall_s": round(run["wall"], 3),
+                        "correct": ok,
+                        "eval_detail": "PASS" if ok else detail,
+                        "wire_tx": run["wire_tx"],
+                        "wire_rx": run["wire_rx"],
+                        "hosts": run["hosts"],
+                        "usage": usage,
+                    }
+                    results.append(record)
+                    agent_dir = out_dir / "results" / agent
+                    agent_dir.mkdir(parents=True, exist_ok=True)
+                    stem = task.replace("/", "_") + run_suffix
+                    (agent_dir / f"{stem}.jsonl").write_text(run["stdout"])
+                    (agent_dir / f"{stem}.err").write_text(run["stderr"])
+                    print(json.dumps(record, ensure_ascii=False), flush=True)
+    finally:
+        shutil.rmtree(work_root, ignore_errors=True)
     (out_dir / "results" / "summary.json").write_text(
         json.dumps(results, indent=2, ensure_ascii=False)
     )

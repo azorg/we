@@ -2206,3 +2206,38 @@
   `HumanEval/1`: 24.0 с → 8.3 с, 8374 → 2239 токенов.
 - Обновлены research 0009 (раздел после исправления) и протокол
   `doc/ai/qa/sensitive-data.md`.
+
+## Сессия 2026-12-20: D-90 — финализация на лимите шагов вместо ошибки (AI-ассистент)
+
+- По указанию Автора: «pi просто прерывает задачу. We же вываливается с
+  ошибки, что не примлемо». В `internal/core/loop.go` реализован этап 1
+  ADR-0019 (`c59fe1b`): при исчерпании `MaxSteps` выполняется один
+  финальный text-only вызов без tools с инструкцией подвести итог; при
+  пустом/недоступном ответе — обычное статусное assistant-сообщение
+  `Stopped at the step limit (N)... continue` без `error`, история/usage
+  сохраняются; граница `MaxSteps+1` и `REQ-SEC-038` сохранены.
+- Регресс: `TestRun_MaxStepsFinalizesWithoutTools`,
+  `TestRun_MaxStepsPreservesUsage`,
+  `TestRun_MaxStepsFallbackWhenFinalizationEmpty`,
+  `Test_Main_RunStepLimitFinalizesAndSavesSession`, tmux `UI-026`;
+  `make check` PASS.
+- Обновлены `SPEC-F` `REQ-SEC-038`, `SPEC-T` §2.1.7, `TRACE-MAP/TRACE`,
+  `D-90`, `ADR-0019`, bug 0015, руководства RU/EN, man, TUI-CHECKS.
+
+## Сессия 2026-12-20: процесс сравнения агентов (we/pi/opencode/codewhale) (AI-ассистент)
+
+- По указанию Автора сравнение четырёх агентов — постоянный процесс, а
+  не разовый замер. Создан протокол `doc/ai/qa/agent-benchmark.md`
+  (изоляция, задачи, метрики, артефакты, журнал сессий, `--runs`,
+  timestamp-каталоги, `meta.json`); research
+  `doc/ai/research/0011.agent-long-task-persistence.md` с разбором кода
+  pi/opencode/codewhale/we (почему pi обрывает на error/abort, а
+  opencode/codewhale финализируют/повторяют/сжимают контекст).
+- `scripts/bench-agents-humaneval.py` расширен на `codewhale`,
+  `--runs`, `--label`, `meta.json` (версии/git rev), изолированные
+  временные каталоги вне репозитория и нормализованные метрики.
+- Первая сессия S-2026-12-20-01 (HumanEval/0..2, 4 агента, 1 run):
+  все 3/3 PASS; `we` 33.0 с / 17 tool calls / 8287 токенов,
+  `pi` 27.6 с / 8 / 22133, `opencode` 30.3 с / 13 / 84544,
+  `codewhale` 24.5 с / 12 / 104486; артефакты
+  `build/bench-humaneval/20261220-session1/`.
