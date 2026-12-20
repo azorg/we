@@ -10,37 +10,75 @@ import "github.com/azorg/we/internal/tui"
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func ComputeOverlayRect](#ComputeOverlayRect)
 - [func DefaultKeybindings](#DefaultKeybindings)
 - [func IsKeyAction](#IsKeyAction)
 - [func IsKnownTheme](#IsKnownTheme)
 - [func IsTerminal](#IsTerminal)
 - [func KeyActionDesc](#KeyActionDesc)
 - [func KeyActions](#KeyActions)
+- [func KeyProtocolDisable](#KeyProtocolDisable)
+- [func KeyProtocolEnable](#KeyProtocolEnable)
 - [func KeybindingsPath](#KeybindingsPath)
 - [func Paint](#Paint)
+- [func PaletteQuery](#PaletteQuery)
 - [func ParseKeybindingList](#ParseKeybindingList)
+- [func RenderOverlayBox](#RenderOverlayBox)
+- [func ResolveAutomaticTheme](#ResolveAutomaticTheme)
+- [func TerminalCapabilitiesQuery](#TerminalCapabilitiesQuery)
+- [func TerminalColorDepth](#TerminalColorDepth)
 - [func ThemeNames](#ThemeNames)
 - [func VisibleWidthLine](#VisibleWidthLine)
 - [type App](#App)
   - [func New](#New)
+- [type CachedComponent](#CachedComponent)
+  - [func NewCachedComponent](#NewCachedComponent)
+  - [func (*CachedComponent) Invalidate](#CachedComponent.Invalidate)
+  - [func (*CachedComponent) Render](#CachedComponent.Render)
+- [type Component](#Component)
 - [type Executor](#Executor)
 - [type ExtensionCommand](#ExtensionCommand)
 - [type Keybindings](#Keybindings)
   - [func LoadKeybindings](#LoadKeybindings)
 - [type Options](#Options)
+- [type OverlayRegistry](#OverlayRegistry)
+  - [func NewOverlayRegistry](#NewOverlayRegistry)
+  - [func (*OverlayRegistry) Active](#OverlayRegistry.Active)
+  - [func (*OverlayRegistry) Blocking](#OverlayRegistry.Blocking)
+  - [func (*OverlayRegistry) Clear](#OverlayRegistry.Clear)
+  - [func (*OverlayRegistry) List](#OverlayRegistry.List)
+  - [func (*OverlayRegistry) OverlayIDs](#OverlayRegistry.OverlayIDs)
+  - [func (*OverlayRegistry) Remove](#OverlayRegistry.Remove)
+  - [func (*OverlayRegistry) Set](#OverlayRegistry.Set)
+- [type OverlaySpec](#OverlaySpec)
 - [type Previewer](#Previewer)
 - [type QueueController](#QueueController)
+- [type Renderer](#Renderer)
 - [type Streams](#Streams)
 - [type Summarizer](#Summarizer)
+- [type TerminalPalette](#TerminalPalette)
+  - [func ParsePaletteResponses](#ParsePaletteResponses)
+  - [func ParseTerminalCapabilities](#ParseTerminalCapabilities)
 - [type Theme](#Theme)
   - [func LoadThemePaths](#LoadThemePaths)
   - [func LookupTheme](#LookupTheme)
 - [type UIHost](#UIHost)
   - [func NewUIHost](#NewUIHost)
   - [func (*UIHost) Confirm](#UIHost.Confirm)
+  - [func (*UIHost) Editor](#UIHost.Editor)
   - [func (*UIHost) Input](#UIHost.Input)
+  - [func (*UIHost) LookupRenderer](#UIHost.LookupRenderer)
   - [func (*UIHost) Notify](#UIHost.Notify)
+  - [func (*UIHost) OverlayBlocking](#UIHost.OverlayBlocking)
+  - [func (*UIHost) Overlays](#UIHost.Overlays)
+  - [func (*UIHost) RegisterEntryRenderer](#UIHost.RegisterEntryRenderer)
+  - [func (*UIHost) RegisterMessageRenderer](#UIHost.RegisterMessageRenderer)
+  - [func (*UIHost) RegisterRenderer](#UIHost.RegisterRenderer)
+  - [func (*UIHost) RegisterToolRenderer](#UIHost.RegisterToolRenderer)
+  - [func (*UIHost) RemoveCustomOverlay](#UIHost.RemoveCustomOverlay)
+  - [func (*UIHost) Renderers](#UIHost.Renderers)
   - [func (*UIHost) Select](#UIHost.Select)
+  - [func (*UIHost) SetCustomOverlay](#UIHost.SetCustomOverlay)
   - [func (*UIHost) SetFooter](#UIHost.SetFooter)
   - [func (*UIHost) SetHeader](#UIHost.SetHeader)
   - [func (*UIHost) SetHiddenThinkingLabel](#UIHost.SetHiddenThinkingLabel)
@@ -79,6 +117,16 @@ var BuiltinThemeNames = []string{
 }
 ```
 
+<a name="ComputeOverlayRect"></a>
+## func [ComputeOverlayRect](<custom_overlay.go#L145-L231>)
+
+ComputeOverlayRect computes the 1-based screen rectangle (x, y, w, h) for a
+spec on a cols x rows terminal. Coordinates are clamped to the screen.
+
+```go
+func ComputeOverlayRect(spec OverlaySpec, cols, rows int) (x, y, w, h int)
+```
+
 <a name="DefaultKeybindings"></a>
 ## func [DefaultKeybindings](<keybindings.go#L65-L67>)
 
@@ -98,7 +146,7 @@ func IsKeyAction(action string) bool
 ```
 
 <a name="IsKnownTheme"></a>
-## func [IsKnownTheme](<theme.go#L345-L348>)
+## func [IsKnownTheme](<theme.go#L635-L638>)
 
 IsKnownTheme reports whether name resolves to a built-in or user theme.
 
@@ -107,7 +155,7 @@ func IsKnownTheme(name string) bool
 ```
 
 <a name="IsTerminal"></a>
-## func [IsTerminal](<terminal_linux.go#L16>)
+## func [IsTerminal](<terminal_linux.go#L18>)
 
 IsTerminal reports whether f is connected to a terminal.
 
@@ -133,6 +181,25 @@ KeyActions returns the ordered configurable keybinding actions.
 func KeyActions() []string
 ```
 
+<a name="KeyProtocolDisable"></a>
+## func [KeyProtocolDisable](<terminal_protocol.go#L40-L45>)
+
+KeyProtocolDisable restores the previous keyboard protocol state.
+
+```go
+func KeyProtocolDisable(kitty bool) string
+```
+
+<a name="KeyProtocolEnable"></a>
+## func [KeyProtocolEnable](<terminal_protocol.go#L32-L37>)
+
+KeyProtocolEnable enables the Kitty keyboard protocol with flags 1+2+4
+(disambiguate/event types/alternate keys) or the modifyOtherKeys fallback.
+
+```go
+func KeyProtocolEnable(kitty bool) string
+```
+
 <a name="KeybindingsPath"></a>
 ## func [KeybindingsPath](<keybindings.go#L75-L77>)
 
@@ -143,13 +210,24 @@ func KeybindingsPath() string
 ```
 
 <a name="Paint"></a>
-## func [Paint](<theme.go#L352-L357>)
+## func [Paint](<theme.go#L642-L647>)
 
 Paint wraps text in an SGR sequence; it returns plain text when code is
 empty or colors are disabled.
 
 ```go
 func Paint(text, code string, colors bool) string
+```
+
+<a name="PaletteQuery"></a>
+## func [PaletteQuery](<palette.go#L40-L50>)
+
+PaletteQuery returns the terminal palette query sequence: OSC 10 (fg),
+OSC 11 (bg), OSC 4 for colors 0..15, OSC 2031 scheme query, and a DA1
+sentinel so late/unsupported terminals terminate promptly.
+
+```go
+func PaletteQuery() string
 ```
 
 <a name="ParseKeybindingList"></a>
@@ -161,8 +239,48 @@ ParseKeybindingList parses and normalizes a keybinding list for an action.
 func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
+<a name="RenderOverlayBox"></a>
+## func [RenderOverlayBox](<custom_overlay.go#L234-L265>)
+
+RenderOverlayBox draws a bordered overlay box sized w x h with content.
+
+```go
+func RenderOverlayBox(spec OverlaySpec, cols, rows int, colors bool, borderColor string) ([]string, int, int)
+```
+
+<a name="ResolveAutomaticTheme"></a>
+## func [ResolveAutomaticTheme](<palette.go#L193-L202>)
+
+ResolveAutomaticTheme maps an automatic theme selector ("auto" or
+"automatic") to light/dark using the queried palette; explicit theme names
+are returned unchanged.
+
+```go
+func ResolveAutomaticTheme(name string, pal TerminalPalette) string
+```
+
+<a name="TerminalCapabilitiesQuery"></a>
+## func [TerminalCapabilitiesQuery](<terminal_protocol.go#L15-L28>)
+
+TerminalCapabilitiesQuery asks for Kitty keyboard protocol status and the
+terminal palette (OSC 10/11/4 + OSC 2031), terminated by a DA1 sentinel.
+
+```go
+func TerminalCapabilitiesQuery() string
+```
+
+<a name="TerminalColorDepth"></a>
+## func [TerminalColorDepth](<palette.go#L208-L223>)
+
+TerminalColorDepth detects the supported color depth from the environment:
+"truecolor", "256", or "16".
+
+```go
+func TerminalColorDepth() string
+```
+
 <a name="ThemeNames"></a>
-## func [ThemeNames](<theme.go#L313-L342>)
+## func [ThemeNames](<theme.go#L603-L632>)
 
 ThemeNames lists built-in and user theme names (sorted).
 
@@ -181,7 +299,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L132-L135>)
+## type [App](<interface.go#L136-L139>)
 
 App is the TUI component contract.
 
@@ -193,12 +311,73 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L203>)
+### func [New](<tui.go#L240>)
 
 New returns the default TUI App implementation.
 
 ```go
 func New() App
+```
+
+<a name="CachedComponent"></a>
+## type [CachedComponent](<component.go#L24-L30>)
+
+CachedComponent wraps a render callback with width-keyed output caching and
+explicit invalidation. Render always returns a copy so callers cannot mutate
+cached lines.
+
+```go
+type CachedComponent struct {
+	mu     sync.Mutex
+	width  int
+	lines  []string
+	valid  bool
+	render func(width int) []string
+}
+```
+
+<a name="NewCachedComponent"></a>
+### func [NewCachedComponent](<component.go#L33-L35>)
+
+NewCachedComponent creates a component backed by render.
+
+```go
+func NewCachedComponent(render func(width int) []string) *CachedComponent
+```
+
+<a name="CachedComponent.Invalidate"></a>
+### func (*CachedComponent) [Invalidate](<component.go#L66-L71>)
+
+Invalidate drops the cached render output.
+
+```go
+func (c *CachedComponent) Invalidate()
+```
+
+<a name="CachedComponent.Render"></a>
+### func (*CachedComponent) [Render](<component.go#L39-L63>)
+
+Render returns cached lines for width, fitting each line to width with
+ANSI-aware truncation when needed.
+
+```go
+func (c *CachedComponent) Render(width int) []string
+```
+
+<a name="Component"></a>
+## type [Component](<component.go#L13-L19>)
+
+Component is the TUI renderable contract (REQ-TUI-011): render one
+immutable slice of display lines for the given terminal width in columns.
+
+```go
+type Component interface {
+	// Render returns display lines fitted to width (ANSI/grapheme-aware).
+	Render(width int) []string
+
+	// Invalidate discards cached output after state changes.
+	Invalidate()
+}
 ```
 
 <a name="Executor"></a>
@@ -244,7 +423,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L51-L129>)
+## type [Options](<interface.go#L51-L133>)
 
 Options configures one TUI session.
 
@@ -268,8 +447,12 @@ type Options struct {
 	ExtensionCommands []ExtensionCommand
 
 	// UIHost is the shared UI bridge used by extension UI API calls.
-	UIHost       *UIHost
-	SessionStore *sessionpkg.FileStore
+	UIHost *UIHost
+
+	// ExtensionEvent delivers lifecycle events (session_*, model_select,
+	// thinking_level_select, user_bash) to extension hooks.
+	ExtensionEvent func(name string, payload map[string]any)
+	SessionStore   *sessionpkg.FileStore
 
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
@@ -330,6 +513,125 @@ type Options struct {
 }
 ```
 
+<a name="OverlayRegistry"></a>
+## type [OverlayRegistry](<custom_overlay.go#L42-L46>)
+
+OverlayRegistry stores extension overlays in z-order (last wins).
+
+```go
+type OverlayRegistry struct {
+	mu    sync.Mutex
+	items map[string]OverlaySpec
+	order []string
+}
+```
+
+<a name="NewOverlayRegistry"></a>
+### func [NewOverlayRegistry](<custom_overlay.go#L49-L51>)
+
+NewOverlayRegistry returns an empty overlay registry.
+
+```go
+func NewOverlayRegistry() *OverlayRegistry
+```
+
+<a name="OverlayRegistry.Active"></a>
+### func (*OverlayRegistry) [Active](<custom_overlay.go#L122-L131>)
+
+Active returns visible overlays in z-order.
+
+```go
+func (r *OverlayRegistry) Active() []OverlaySpec
+```
+
+<a name="OverlayRegistry.Blocking"></a>
+### func (*OverlayRegistry) [Blocking](<custom_overlay.go#L134-L141>)
+
+Blocking reports whether any visible overlay blocks input.
+
+```go
+func (r *OverlayRegistry) Blocking() bool
+```
+
+<a name="OverlayRegistry.Clear"></a>
+### func (*OverlayRegistry) [Clear](<custom_overlay.go#L95-L103>)
+
+Clear removes all overlays.
+
+```go
+func (r *OverlayRegistry) Clear()
+```
+
+<a name="OverlayRegistry.List"></a>
+### func (*OverlayRegistry) [List](<custom_overlay.go#L106-L119>)
+
+List returns overlays in z-order (oldest to newest).
+
+```go
+func (r *OverlayRegistry) List() []OverlaySpec
+```
+
+<a name="OverlayRegistry.OverlayIDs"></a>
+### func (*OverlayRegistry) [OverlayIDs](<custom_overlay.go#L268-L276>)
+
+OverlayIDs returns sorted overlay IDs (for deterministic diagnostics).
+
+```go
+func (r *OverlayRegistry) OverlayIDs() []string
+```
+
+<a name="OverlayRegistry.Remove"></a>
+### func (*OverlayRegistry) [Remove](<custom_overlay.go#L76-L92>)
+
+Remove deletes one overlay by ID.
+
+```go
+func (r *OverlayRegistry) Remove(id string)
+```
+
+<a name="OverlayRegistry.Set"></a>
+### func (*OverlayRegistry) [Set](<custom_overlay.go#L54-L73>)
+
+Set adds or replaces an overlay (moving it to the top of the z-order).
+
+```go
+func (r *OverlayRegistry) Set(spec OverlaySpec)
+```
+
+<a name="OverlaySpec"></a>
+## type [OverlaySpec](<custom_overlay.go#L16-L39>)
+
+OverlaySpec describes a custom component/overlay registered by an
+extension (REQ-TUI-018): anchor, width/height, margin, visibility and
+whether it blocks input behind it.
+
+```go
+type OverlaySpec struct {
+	// ID is the unique overlay identifier.
+	ID string
+
+	// Anchor is center, top-left, top-right, bottom-left, bottom-right,
+	// top, bottom, left, right (default center).
+	Anchor string
+
+	// Width and Height are in terminal cells (0 = auto from content).
+	Width  int
+	Height int
+
+	// Margin is the distance in cells from the anchored screen edge.
+	Margin int
+
+	// Visible controls whether the overlay is rendered.
+	Visible bool
+
+	// Blocked marks the overlay as blocking input/focus for layers below.
+	Blocked bool
+
+	// Content are the raw display lines (already sanitized by the host).
+	Content []string
+}
+```
+
 <a name="Previewer"></a>
 ## type [Previewer](<interface.go#L38>)
 
@@ -351,6 +653,21 @@ type QueueController interface {
 	FollowUp(prompt string, attachments []llm.ContentBlock) error
 	QueuedPrompts() (steering, followUps []string)
 	DequeueQueues() (steering, followUps []string)
+}
+```
+
+<a name="Renderer"></a>
+## type [Renderer](<uihost.go#L64-L69>)
+
+Renderer is one registered extension renderer callback (message, entry or
+tool). The TUI renderer consumes these registrations in the visual layer.
+
+```go
+type Renderer struct {
+	Kind        string
+	Name        string
+	Description string
+	Render      func(ctx context.Context, input any) (string, error)
 }
 ```
 
@@ -376,8 +693,55 @@ Summarizer asks the selected model for a compaction summary.
 type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)
 ```
 
+<a name="TerminalPalette"></a>
+## type [TerminalPalette](<palette.go#L16-L33>)
+
+TerminalPalette holds colors reported by the terminal in response to
+OSC 10/11/4 queries (and optional OSC 2031 light/dark reports).
+
+```go
+type TerminalPalette struct {
+	// Detected reports whether any palette response was parsed.
+	Detected bool
+
+	// Foreground and Background are the terminal default colors (SGR color
+	// specs like "38;2;r;g;b" or "48;2;r;g;b").
+	Foreground string
+	Background string
+
+	// ANSI holds the first 16 palette colors (foreground SGR specs).
+	ANSI [16]string
+
+	// Dark reports the terminal background is dark (luminance < 0.5).
+	Dark bool
+
+	// ReportedScheme is the optional OSC 2031 scheme ("light"/"dark"/...).
+	ReportedScheme string
+}
+```
+
+<a name="ParsePaletteResponses"></a>
+### func [ParsePaletteResponses](<palette.go#L54-L133>)
+
+ParsePaletteResponses parses OSC 10/11/4/2031 and DA1 replies accumulated
+from a terminal. Unknown or malformed sequences are ignored safely.
+
+```go
+func ParsePaletteResponses(data string) TerminalPalette
+```
+
+<a name="ParseTerminalCapabilities"></a>
+### func [ParseTerminalCapabilities](<terminal_protocol.go#L49-L52>)
+
+ParseTerminalCapabilities parses capability/palette replies and reports
+whether Kitty keyboard protocol is supported.
+
+```go
+func ParseTerminalCapabilities(data string) (TerminalPalette, bool)
+```
+
 <a name="Theme"></a>
-## type [Theme](<theme.go#L20-L46>)
+## type [Theme](<theme.go#L20-L120>)
 
 Theme is one TUI color scheme expressed as SGR parameter strings.
 
@@ -408,11 +772,85 @@ type Theme struct {
 	AssistantMessageBg   string `yaml:"assistantMessageBg,omitempty" json:"assistantMessageBg,omitempty"`
 	IntermediateText     string `yaml:"intermediateText,omitempty" json:"intermediateText,omitempty"`
 	IntermediateBg       string `yaml:"intermediateBg,omitempty" json:"intermediateBg,omitempty"`
+
+	// Dim is the subdued secondary foreground token.
+	Dim string `yaml:"dim,omitempty" json:"dim,omitempty"`
+
+	// Border, BorderAccent and BorderMuted are the frame/border tokens.
+	Border       string `yaml:"border,omitempty" json:"border,omitempty"`
+	BorderAccent string `yaml:"borderAccent,omitempty" json:"borderAccent,omitempty"`
+	BorderMuted  string `yaml:"borderMuted,omitempty" json:"borderMuted,omitempty"`
+
+	// ThinkingText colors reasoning/thinking runs.
+	ThinkingText string `yaml:"thinkingText,omitempty" json:"thinkingText,omitempty"`
+
+	// SelectedBg is the selected-list-item background.
+	SelectedBg string `yaml:"selectedBg,omitempty" json:"selectedBg,omitempty"`
+
+	// SearchMatch and SearchMatchCurrent highlight search matches.
+	SearchMatch        string `yaml:"searchMatch,omitempty" json:"searchMatch,omitempty"`
+	SearchMatchCurrent string `yaml:"searchMatchCurrent,omitempty" json:"searchMatchCurrent,omitempty"`
+
+	// ScrollbarTrack and ScrollbarThumb style the transcript scrollbar.
+	ScrollbarTrack string `yaml:"scrollbarTrack,omitempty" json:"scrollbarTrack,omitempty"`
+	ScrollbarThumb string `yaml:"scrollbarThumb,omitempty" json:"scrollbarThumb,omitempty"`
+
+	// CustomMessageText/Bg style custom extension messages.
+	CustomMessageText string `yaml:"customMessageText,omitempty" json:"customMessageText,omitempty"`
+	CustomMessageBg   string `yaml:"customMessageBg,omitempty" json:"customMessageBg,omitempty"`
+
+	// Tool component tokens for pending/success/error states, title and output.
+	ToolPendingBg string `yaml:"toolPendingBg,omitempty" json:"toolPendingBg,omitempty"`
+	ToolSuccessBg string `yaml:"toolSuccessBg,omitempty" json:"toolSuccessBg,omitempty"`
+	ToolErrorBg   string `yaml:"toolErrorBg,omitempty" json:"toolErrorBg,omitempty"`
+	ToolTitle     string `yaml:"toolTitle,omitempty" json:"toolTitle,omitempty"`
+	ToolOutput    string `yaml:"toolOutput,omitempty" json:"toolOutput,omitempty"`
+
+	// Markdown tokens.
+	MDHeading     string `yaml:"mdHeading,omitempty" json:"mdHeading,omitempty"`
+	MDBold        string `yaml:"mdBold,omitempty" json:"mdBold,omitempty"`
+	MDItalic      string `yaml:"mdItalic,omitempty" json:"mdItalic,omitempty"`
+	MDStrike      string `yaml:"mdStrike,omitempty" json:"mdStrike,omitempty"`
+	MDCode        string `yaml:"mdCode,omitempty" json:"mdCode,omitempty"`
+	MDCodeBlock   string `yaml:"mdCodeBlock,omitempty" json:"mdCodeBlock,omitempty"`
+	MDLink        string `yaml:"mdLink,omitempty" json:"mdLink,omitempty"`
+	MDQuote       string `yaml:"mdQuote,omitempty" json:"mdQuote,omitempty"`
+	MDList        string `yaml:"mdList,omitempty" json:"mdList,omitempty"`
+	MDTableBorder string `yaml:"mdTableBorder,omitempty" json:"mdTableBorder,omitempty"`
+	MDHr          string `yaml:"mdHr,omitempty" json:"mdHr,omitempty"`
+
+	// Tool diff tokens.
+	ToolDiffAdded   string `yaml:"toolDiffAdded,omitempty" json:"toolDiffAdded,omitempty"`
+	ToolDiffRemoved string `yaml:"toolDiffRemoved,omitempty" json:"toolDiffRemoved,omitempty"`
+	ToolDiffContext string `yaml:"toolDiffContext,omitempty" json:"toolDiffContext,omitempty"`
+
+	// Code syntax highlighting tokens.
+	SyntaxKeyword     string `yaml:"syntaxKeyword,omitempty" json:"syntaxKeyword,omitempty"`
+	SyntaxString      string `yaml:"syntaxString,omitempty" json:"syntaxString,omitempty"`
+	SyntaxComment     string `yaml:"syntaxComment,omitempty" json:"syntaxComment,omitempty"`
+	SyntaxNumber      string `yaml:"syntaxNumber,omitempty" json:"syntaxNumber,omitempty"`
+	SyntaxFunction    string `yaml:"syntaxFunction,omitempty" json:"syntaxFunction,omitempty"`
+	SyntaxVariable    string `yaml:"syntaxVariable,omitempty" json:"syntaxVariable,omitempty"`
+	SyntaxOperator    string `yaml:"syntaxOperator,omitempty" json:"syntaxOperator,omitempty"`
+	SyntaxType        string `yaml:"syntaxType,omitempty" json:"syntaxType,omitempty"`
+	SyntaxPunctuation string `yaml:"syntaxPunctuation,omitempty" json:"syntaxPunctuation,omitempty"`
+
+	// Thinking level tokens (off..max).
+	ThinkingOff     string `yaml:"thinkingOff,omitempty" json:"thinkingOff,omitempty"`
+	ThinkingMinimal string `yaml:"thinkingMinimal,omitempty" json:"thinkingMinimal,omitempty"`
+	ThinkingLow     string `yaml:"thinkingLow,omitempty" json:"thinkingLow,omitempty"`
+	ThinkingMedium  string `yaml:"thinkingMedium,omitempty" json:"thinkingMedium,omitempty"`
+	ThinkingHigh    string `yaml:"thinkingHigh,omitempty" json:"thinkingHigh,omitempty"`
+	ThinkingXHigh   string `yaml:"thinkingXHigh,omitempty" json:"thinkingXHigh,omitempty"`
+	ThinkingMax     string `yaml:"thinkingMax,omitempty" json:"thinkingMax,omitempty"`
+
+	// BashMode colors the editor frame in !/!! bash input mode.
+	BashMode string `yaml:"bashMode,omitempty" json:"bashMode,omitempty"`
 }
 ```
 
 <a name="LoadThemePaths"></a>
-### func [LoadThemePaths](<theme.go#L167-L209>)
+### func [LoadThemePaths](<theme.go#L337-L379>)
 
 LoadThemePaths loads explicit theme files or directories (--theme).
 Directories contribute direct .yaml/.yml/.json files; the result is sorted
@@ -423,7 +861,7 @@ func LoadThemePaths(paths ...string) []Theme
 ```
 
 <a name="LookupTheme"></a>
-### func [LookupTheme](<theme.go#L80-L97>)
+### func [LookupTheme](<theme.go#L154-L171>)
 
 LookupTheme resolves a built-in or user theme by name. User themes are
 YAML files in ~/.we/themes (JSON is accepted as the second format).
@@ -433,7 +871,7 @@ func LookupTheme(name string) (Theme, bool)
 ```
 
 <a name="UIHost"></a>
-## type [UIHost](<uihost.go#L54-L67>)
+## type [UIHost](<uihost.go#L73-L88>)
 
 UIHost is the thread-safe bridge used by extensions to call the TUI UI API
 (notify/status/widgets/header/footer/working indicators and dialogs).
@@ -441,6 +879,8 @@ UIHost is the thread-safe bridge used by extensions to call the TUI UI API
 ```go
 type UIHost struct {
 	mu            sync.Mutex
+	renderers     []Renderer
+	overlays      *OverlayRegistry
 	interactive   bool
 	notifications []string
 	status        string
@@ -456,7 +896,7 @@ type UIHost struct {
 ```
 
 <a name="NewUIHost"></a>
-### func [NewUIHost](<uihost.go#L70>)
+### func [NewUIHost](<uihost.go#L91>)
 
 NewUIHost returns an empty UI host.
 
@@ -465,7 +905,7 @@ func NewUIHost() *UIHost
 ```
 
 <a name="UIHost.Confirm"></a>
-### func (*UIHost) [Confirm](<uihost.go#L245-L251>)
+### func (*UIHost) [Confirm](<uihost.go#L343-L349>)
 
 Confirm opens a blocking yes/no dialog.
 
@@ -473,8 +913,18 @@ Confirm opens a blocking yes/no dialog.
 func (h *UIHost) Confirm(ctx context.Context, title string) (bool, error)
 ```
 
+<a name="UIHost.Editor"></a>
+### func (*UIHost) [Editor](<uihost.go#L365-L374>)
+
+Editor opens a multiline text editor dialog (Enter submits, Shift+Enter or
+Ctrl+J inserts a newline, Esc cancels).
+
+```go
+func (h *UIHost) Editor(ctx context.Context, title, defaultValue string) (string, error)
+```
+
 <a name="UIHost.Input"></a>
-### func (*UIHost) [Input](<uihost.go#L254-L263>)
+### func (*UIHost) [Input](<uihost.go#L352-L361>)
 
 Input opens a blocking text input dialog.
 
@@ -482,8 +932,17 @@ Input opens a blocking text input dialog.
 func (h *UIHost) Input(ctx context.Context, title, defaultValue string) (string, error)
 ```
 
+<a name="UIHost.LookupRenderer"></a>
+### func (*UIHost) [LookupRenderer](<uihost.go#L241-L255>)
+
+LookupRenderer returns the renderer registered for kind and name.
+
+```go
+func (h *UIHost) LookupRenderer(kind, name string) (Renderer, bool)
+```
+
 <a name="UIHost.Notify"></a>
-### func (*UIHost) [Notify](<uihost.go#L83-L92>)
+### func (*UIHost) [Notify](<uihost.go#L104-L113>)
 
 Notify queues a notification line for the transcript.
 
@@ -491,8 +950,81 @@ Notify queues a notification line for the transcript.
 func (h *UIHost) Notify(text string)
 ```
 
+<a name="UIHost.OverlayBlocking"></a>
+### func (*UIHost) [OverlayBlocking](<uihost.go#L451-L456>)
+
+OverlayBlocking reports whether a visible blocking overlay is active.
+
+```go
+func (h *UIHost) OverlayBlocking() bool
+```
+
+<a name="UIHost.Overlays"></a>
+### func (*UIHost) [Overlays](<uihost.go#L443-L448>)
+
+Overlays returns active overlays for compositing.
+
+```go
+func (h *UIHost) Overlays() []OverlaySpec
+```
+
+<a name="UIHost.RegisterEntryRenderer"></a>
+### func (*UIHost) [RegisterEntryRenderer](<uihost.go#L221-L223>)
+
+RegisterEntryRenderer stores an entry renderer callback.
+
+```go
+func (h *UIHost) RegisterEntryRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error
+```
+
+<a name="UIHost.RegisterMessageRenderer"></a>
+### func (*UIHost) [RegisterMessageRenderer](<uihost.go#L216-L218>)
+
+RegisterMessageRenderer stores a message renderer callback.
+
+```go
+func (h *UIHost) RegisterMessageRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error
+```
+
+<a name="UIHost.RegisterRenderer"></a>
+### func (*UIHost) [RegisterRenderer](<uihost.go#L185-L213>)
+
+RegisterRenderer stores an extension renderer callback. Unknown kinds,
+empty names and duplicate kind/name pairs fail closed with an error.
+
+```go
+func (h *UIHost) RegisterRenderer(kind, name, description string, fn func(ctx context.Context, input any) (string, error)) error
+```
+
+<a name="UIHost.RegisterToolRenderer"></a>
+### func (*UIHost) [RegisterToolRenderer](<uihost.go#L226-L228>)
+
+RegisterToolRenderer stores a tool renderer callback.
+
+```go
+func (h *UIHost) RegisterToolRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error
+```
+
+<a name="UIHost.RemoveCustomOverlay"></a>
+### func (*UIHost) [RemoveCustomOverlay](<uihost.go#L435-L440>)
+
+RemoveCustomOverlay deletes one custom overlay by ID.
+
+```go
+func (h *UIHost) RemoveCustomOverlay(id string)
+```
+
+<a name="UIHost.Renderers"></a>
+### func (*UIHost) [Renderers](<uihost.go#L231-L238>)
+
+Renderers returns a copy of the registered extension renderers.
+
+```go
+func (h *UIHost) Renderers() []Renderer
+```
+
 <a name="UIHost.Select"></a>
-### func (*UIHost) [Select](<uihost.go#L233-L242>)
+### func (*UIHost) [Select](<uihost.go#L331-L340>)
 
 Select opens a blocking select dialog and returns the chosen option.
 
@@ -500,29 +1032,39 @@ Select opens a blocking select dialog and returns the chosen option.
 func (h *UIHost) Select(ctx context.Context, title string, options []string) (string, error)
 ```
 
+<a name="UIHost.SetCustomOverlay"></a>
+### func (*UIHost) [SetCustomOverlay](<uihost.go#L378-L432>)
+
+SetCustomOverlay stores or replaces a custom extension overlay. The spec
+accepts anchor, width, height, margin, visible, blocked and content/lines.
+
+```go
+func (h *UIHost) SetCustomOverlay(spec map[string]any) error
+```
+
 <a name="UIHost.SetFooter"></a>
-### func (*UIHost) [SetFooter](<uihost.go#L126-L133>)
+### func (*UIHost) [SetFooter](<uihost.go#L147-L154>)
 
 ```go
 func (h *UIHost) SetFooter(text string)
 ```
 
 <a name="UIHost.SetHeader"></a>
-### func (*UIHost) [SetHeader](<uihost.go#L117-L124>)
+### func (*UIHost) [SetHeader](<uihost.go#L138-L145>)
 
 ```go
 func (h *UIHost) SetHeader(text string)
 ```
 
 <a name="UIHost.SetHiddenThinkingLabel"></a>
-### func (*UIHost) [SetHiddenThinkingLabel](<uihost.go#L153-L160>)
+### func (*UIHost) [SetHiddenThinkingLabel](<uihost.go#L174-L181>)
 
 ```go
 func (h *UIHost) SetHiddenThinkingLabel(text string)
 ```
 
 <a name="UIHost.SetInteractive"></a>
-### func (*UIHost) [SetInteractive](<uihost.go#L73-L80>)
+### func (*UIHost) [SetInteractive](<uihost.go#L94-L101>)
 
 SetInteractive enables blocking dialogs (raw TUI mode).
 
@@ -531,28 +1073,28 @@ func (h *UIHost) SetInteractive(v bool)
 ```
 
 <a name="UIHost.SetStatus"></a>
-### func (*UIHost) [SetStatus](<uihost.go#L94-L101>)
+### func (*UIHost) [SetStatus](<uihost.go#L115-L122>)
 
 ```go
 func (h *UIHost) SetStatus(text string)
 ```
 
 <a name="UIHost.SetWidget"></a>
-### func (*UIHost) [SetWidget](<uihost.go#L103-L115>)
+### func (*UIHost) [SetWidget](<uihost.go#L124-L136>)
 
 ```go
 func (h *UIHost) SetWidget(position, text string)
 ```
 
 <a name="UIHost.SetWorkingIndicator"></a>
-### func (*UIHost) [SetWorkingIndicator](<uihost.go#L144-L151>)
+### func (*UIHost) [SetWorkingIndicator](<uihost.go#L165-L172>)
 
 ```go
 func (h *UIHost) SetWorkingIndicator(text string)
 ```
 
 <a name="UIHost.SetWorkingMessage"></a>
-### func (*UIHost) [SetWorkingMessage](<uihost.go#L135-L142>)
+### func (*UIHost) [SetWorkingMessage](<uihost.go#L156-L163>)
 
 ```go
 func (h *UIHost) SetWorkingMessage(text string)

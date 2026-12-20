@@ -1905,3 +1905,42 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `0022`, `TUI-CHECKS`, `SPEC-T`, `TRACE*`, руководства/man RU/EN
   (`7076f9e`). Проверки: `go test ./internal/core ./internal/tui`,
   `make trace-check`, `UI-047` PASS; push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: выполнение плана 0073 (S0–S6), закрытие пробелов SPEC 0.0.1
+
+- S0: `tools/spectrace` `idRe` `-[0-9]{2,3}` + тест; 28 AC добавлены в
+  `TRACE-MAP.tsv`/`TRACE.tsv`; создан `doc/ai/quality/EVIDENCE.tsv`;
+  `SPEC-H` §3 дополнен `PARTIAL`/`OPEN`.
+- S1: актуализированы `PARITY.tsv` (P-018 sandbox, P-023/P-029 match,
+  0 planned), `SPEC-I` (`OPEN-02/09` закрыты фактами, `OPEN-03` —
+  `D-107`), план `0067` §4.7 и `plans/README.md`.
+- S2: `tools.defaultTools`/`allow`/`deny` (pi-правила, CLI-фильтр),
+  полная схема `SPEC-B` §2/`SPEC-T` §6 с pi-алиасами и секциями
+  (sessions/paths/extensions/retry/timeout/pi-настройки), 265 строк
+  `CONFIG-SURFACE.tsv`, `make confdocs-check`/`commands-check`.
+- S3: тема — полный набор семантических токенов, OSC 10/11/4/2031,
+  auto-тема, dim; markdown — таблицы/italic/strike/подсветка/OSC 8/133/
+  LaTeX-Mermaid fallback; OSC 133-переходы, half-page, выделение/
+  copy-on-select/правый клик/scrollbar drag; `/resume` поиск/scope/
+  sort/named/rename/delete и `/tree` метки/время/fold/фильтры/поиск;
+  regular-рендер без alt-screen/правил, suspend/сигналы, Kitty 1+2+4 +
+  modifyOtherKeys, software cursor/IME; custom overlays, renderers,
+  multiline `ui.editor`, UI API Go/Python; `TUI-CHECKS.tsv` UI-048..055,
+  протокол `0001`, SKILL; tmux 46/46 PASS.
+- S4: capability-хост `internal/cmd/ext_host.go` для Lua/Go/Python;
+  события `SPEC-D` §5.6 из core/cmd/TUI/RPC; `provides`/providers/
+  renderers; long-флаги расширений в CLI (`REQ-CLI-004`); команды в
+  `we run`; UI Go/Python; руководство автора RU/EN, `SPEC-D`.
+- S5: RU+EN man-страницы подкоманд (`we-config/run/tui/session/ext/
+  doctor/pack`), `scripts/check-man.sh --self-test`, `D-108`
+  (расширенные RPC — после 0.0.1).
+- S6: повторный аудит `doc/ai/audit/0075.final-spec-compliance-audit.md`
+  (226 строк: 219 PASS/7 PROC, 38/38 AC, 0 PARTIAL/OPEN/PLANNED);
+  `make check`, `make test-race`, `make e2e-matrix-check` 17/17,
+  `make ext-pilot-check` 12/12, `make windows-check` PASS, `make docs`,
+  `make readme-check`, `make man-check`, `make debt-check` active=0 —
+  PASS; протокол `doc/ai/qa/0023.catchup-spec-gaps-s6.md`; локальный
+  тег `v0.0.1`; push/MR не выполнялись (`D-07`/`D-10`).
+- Техдолг: активных записей 0 (`debt-check`: active=0, findings=0);
+  отложенные вопросы — `SPEC-I` (`OPEN-01/05/07/08/10/12/14/15/16/18`,
+  `D-48/49/50/51`, `D-108`).

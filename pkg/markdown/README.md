@@ -23,6 +23,8 @@ import "github.com/azorg/we/pkg/markdown"
 
 <a name="DefaultHeadingStyle"></a>
 <a name="DefaultBoldStyle"></a>
+<a name="DefaultItalicStyle"></a>
+<a name="DefaultStrikeStyle"></a>
 <a name="DefaultCodeStyle"></a>
 <a name="DefaultCodeBlockStyle"></a>
 <a name="DefaultLinkStyle"></a>
@@ -30,6 +32,10 @@ import "github.com/azorg/we/pkg/markdown"
 <a name="DefaultPlusStyle"></a>
 <a name="DefaultMinusStyle"></a>
 <a name="DefaultHunkStyle"></a>
+<a name="DefaultSyntaxKeywordStyle"></a>
+<a name="DefaultSyntaxStringStyle"></a>
+<a name="DefaultSyntaxCommentStyle"></a>
+<a name="DefaultSyntaxNumberStyle"></a>
 DefaultStyle ANSI colors.
 
 ```go
@@ -38,6 +44,10 @@ const (
 	DefaultHeadingStyle = "38;5;39;1"
 	// DefaultBoldStyle is the bold SGR color.
 	DefaultBoldStyle = "1"
+	// DefaultItalicStyle is the italic SGR attribute.
+	DefaultItalicStyle = "3"
+	// DefaultStrikeStyle is the strikethrough SGR attribute.
+	DefaultStrikeStyle = "9"
 	// DefaultCodeStyle is the inline code SGR color.
 	DefaultCodeStyle = "38;5;214"
 	// DefaultCodeBlockStyle is the code block SGR color.
@@ -52,6 +62,31 @@ const (
 	DefaultMinusStyle = "38;5;203"
 	// DefaultHunkStyle is the diff hunk SGR color.
 	DefaultHunkStyle = "38;5;51"
+	// DefaultSyntaxKeywordStyle is the code keyword SGR color.
+	DefaultSyntaxKeywordStyle = "38;5;141"
+	// DefaultSyntaxStringStyle is the code string SGR color.
+	DefaultSyntaxStringStyle = "38;5;114"
+	// DefaultSyntaxCommentStyle is the code comment SGR color.
+	DefaultSyntaxCommentStyle = "38;5;244"
+	// DefaultSyntaxNumberStyle is the code number SGR color.
+	DefaultSyntaxNumberStyle = "38;5;179"
+)
+```
+
+<a name="OSC133A"></a>
+<a name="OSC133B"></a>
+<a name="OSC133C"></a>
+OSC 133 prompt boundary markers used by TUI transcript navigation. They
+must only be emitted on interactive terminals and never in pipes/logs.
+
+```go
+const (
+	// OSC133A marks the prompt start.
+	OSC133A = "\x1b]133;A\x07"
+	// OSC133B marks the command/input start.
+	OSC133B = "\x1b]133;B\x07"
+	// OSC133C marks the command output/result start.
+	OSC133C = "\x1b]133;C\x07"
 )
 ```
 
@@ -66,11 +101,13 @@ func HiddenRune(r rune) bool
 ```
 
 <a name="Render"></a>
-## func [Render](<render.go#L24-L103>)
+## func [Render](<render.go#L48-L143>)
 
 Render converts markdown text into sanitized display lines, applying ANSI
-styling when style.Colors is enabled. Fenced code blocks, diff blocks,
-headings, lists, blockquotes, links, inline code and bold are supported.
+styling when style.Colors is enabled. Fenced code blocks (including syntax
+highlighting and LaTeX/Mermaid text fallback), diff blocks, headings, lists,
+blockquotes, tables, links/OSC 8, hr, inline code and bold/italic/strike are
+supported.
 
 ```go
 func Render(text string, style Style) []string
@@ -87,26 +124,27 @@ func RuneWidth(r rune) int
 ```
 
 <a name="Truncate"></a>
-## func [Truncate](<render.go#L200-L236>)
+## func [Truncate](<render.go#L484-L517>)
 
 Truncate cuts a styled line to at most width visible runes, preserving
-ANSI SGR sequences and appending a reset if any escape was emitted.
+ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
 
 ```go
 func Truncate(s string, width int) string
 ```
 
 <a name="VisibleWidth"></a>
-## func [VisibleWidth](<render.go#L175-L196>)
+## func [VisibleWidth](<render.go#L465-L480>)
 
-VisibleWidth returns the display width of a line ignoring ANSI SGR escapes.
+VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
+escape sequences.
 
 ```go
 func VisibleWidth(s string) int
 ```
 
 <a name="Wrap"></a>
-## func [Wrap](<render.go#L240-L259>)
+## func [Wrap](<render.go#L521-L540>)
 
 Wrap splits a (possibly ANSI-styled) line into display lines no wider than
 width visible runes. Long words are broken to fit the width.
@@ -116,7 +154,7 @@ func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L38>)
+## type [Style](<interface.go#L6-L53>)
 
 Style configures ANSI styling for markdown rendering.
 
@@ -137,6 +175,12 @@ type Style struct {
 	// Bold colors **bold** text.
 	Bold string
 
+	// Italic colors *italic* and _italic_ text.
+	Italic string
+
+	// Strike colors ~~strikethrough~~ text.
+	Strike string
+
 	// Code colors inline `code`.
 	Code string
 
@@ -146,18 +190,27 @@ type Style struct {
 	// Link colors markdown links.
 	Link string
 
-	// Muted colors blockquotes/rules/indent markers.
+	// Hyperlinks enables OSC 8 clickable links when colors are enabled.
+	Hyperlinks bool
+
+	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string
 	Minus string
 	Hunk  string
+
+	// Syntax colors inside fenced code blocks.
+	SyntaxKeyword string
+	SyntaxString  string
+	SyntaxComment string
+	SyntaxNumber  string
 }
 ````
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L41-L54>)
+### func [DefaultStyle](<interface.go#L56-L75>)
 
 DefaultStyle returns a readable style (colors can be disabled for line mode).
 

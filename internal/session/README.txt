@@ -17,6 +17,9 @@ const (
 )
     Default session storage locations.
 
+const CustomLabel = "label"
+    CustomLabel is the session custom entry type for tree message labels.
+
 const CustomWebToolsState = "web-tools-state"
     CustomWebToolsState is the session custom entry type for web tool state.
 
@@ -95,6 +98,9 @@ func (s *FileStore) Rename(ctx context.Context, id, name string) (*Session, erro
 func (s *FileStore) Save(_ context.Context, sess *Session) error
     Save writes the session atomically.
 
+func (s *FileStore) Search(ctx context.Context, opts SearchOptions) ([]Info, error)
+    Search filters and sorts sessions according to opts.
+
 type Header struct {
 	// Type is always "header".
 	Type string `json:"type"`
@@ -138,10 +144,48 @@ type Info struct {
 	// Messages is the number of stored messages.
 	Messages int `json:"messages"`
 
+	// Created is the creation timestamp.
+	Created time.Time `json:"created,omitempty"`
+
 	// Updated is the last update timestamp.
 	Updated time.Time `json:"updated"`
+
+	// Path is the session file path.
+	Path string `json:"path,omitempty"`
 }
     Info is lightweight session metadata for lists.
+
+type Label struct {
+	// Index is the 1-based message index.
+	Index int `json:"index"`
+
+	// Label is the display marker; empty removes the label.
+	Label string `json:"label"`
+
+	// Time is the label timestamp (RFC3339).
+	Time string `json:"time,omitempty"`
+}
+    Label marks one message index in the session tree.
+
+type SearchOptions struct {
+	// Query filters by ID/name/cwd/model. Prefix "re:" selects a Go regexp;
+	// a quoted "phrase" matches a case-insensitive substring.
+	Query string
+
+	// CurrentOnly limits results to sessions whose Cwd matches CurrentCwd.
+	CurrentOnly bool
+
+	// CurrentCwd is the workspace path for CurrentOnly.
+	CurrentCwd string
+
+	// NamedOnly keeps only sessions with a non-empty human-readable name.
+	NamedOnly bool
+
+	// Sort is updated (default, newest first), created, name, or messages;
+	// a "-" prefix reverses the order.
+	Sort string
+}
+    SearchOptions filters and sorts stored sessions for session pickers.
 
 type Session struct {
 	// Header is the session metadata.
@@ -158,9 +202,15 @@ type Session struct {
 func (s *Session) CustomData(customType string) (json.RawMessage, bool)
     CustomData returns the latest payload for customType.
 
+func (s *Session) Labels() map[int]Label
+    Labels returns the effective tree labels by 1-based message index.
+
 func (s *Session) SetCustom(customType string, data any) error
     SetCustom appends a custom session state record with the given type and
     JSON-marshaled payload.
+
+func (s *Session) SetLabel(index int, label string) error
+    SetLabel sets or clears a tree label for a 1-based message index.
 
 func (s *Session) SetWebToolsEnabled(enabled bool) error
     SetWebToolsEnabled records the session-scoped web tools state.

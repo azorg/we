@@ -3602,3 +3602,26 @@
 - Проверки: `go test ./internal/core ./internal/tui -count=1`,
   `make trace-check` PASS; `UI-047` PASS с параллельным сценарием
   (`sub:2/2` → `sub:1/2`); push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: план 0073 — полное закрытие пробелов SPEC 0.0.1 (S0–S6)
+
+- Выполнен догонный план `doc/ai/plans/0073.plan-catchup-spec-gaps.md`
+  в `develop` (чужая ветка `feat/0073-catchup-spec-gaps` перенесена и
+  удалена по указанию Автора; работа велась в `develop`).
+- S0/S1: трассировка 38 AC (`spectrace` `-[0-9]{2,3}`), `EVIDENCE.tsv`,
+  `PARITY.tsv`/`SPEC-I`/план 0067; `D-107` (JSONL в 0.0.1).
+- S2/S4/S5 через субагентов + головной агент: `defaultTools` и полная
+  схема конфигурации; capability-хост/события/флаги/`provides`/UI
+  Go/Python/команды расширений; man-страницы подкоманд RU+EN; `D-108`
+  (расширенные RPC — после 0.0.1).
+- S3: токены тем/OSC-палитра/auto/dim, markdown-таблицы/подсветка/OSC,
+  selection/copy-on-select/scrollbar drag, `/resume` и `/tree`,
+  regular-рендер, suspend/сигналы/Kitty, overlays/renderers/ui.editor,
+  UI-048..055.
+- S6: `doc/ai/audit/0075.final-spec-compliance-audit.md` (0 пропущенных
+  AC/0 незакрытых MUST), протокол `doc/ai/qa/0023.catchup-spec-gaps-s6.md`,
+  обновлены `STATE`/`TODO`/`plans/README`, README пакетов, локальный тег
+  `v0.0.1`; `make check` PASS (tmux 46/46), `make test-race`,
+  `make e2e-matrix-check` 17/17, `make ext-pilot-check` 12/12,
+  `make windows-check`, `make docs`, `make readme-check`, `make debt-check`
+  PASS. Push/MR не выполнялись (`D-07`, `D-10`).

@@ -149,6 +149,9 @@ type Event struct {
 	// DurationMs is the elapsed tool execution time for tool events.
 	DurationMs int64
 
+	// Usage is the cumulative usage for the current Run on EventUsage.
+	Usage Usage
+
 	// AgentID identifies the subagent that produced the event: "s1", "s2", ...
 	// for top-level subagents and "s1.1" for nested runs. Empty for the main
 	// agent.
@@ -173,6 +176,9 @@ const (
 	// EventUserMessage is emitted when a queued steering/follow-up prompt is
 	// delivered into the conversation; Delta carries the prompt text.
 	EventUserMessage EventType = "user_message"
+	// EventUsage is emitted after each provider call with cumulative usage
+	// for the current Run so interactive frontends can update live cost/counters.
+	EventUsage EventType = "usage"
 )
     Additional stateful-agent event types used by interactive frontends to
     commit streamed assistant turns and queued user messages in order.
@@ -271,6 +277,11 @@ type Options struct {
 
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
+
+	// ExtensionEvent receives extension lifecycle/agent/tool events per
+	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
+	// context*, provider_*, tool_*); nil disables extension dispatch.
+	ExtensionEvent func(name string, payload map[string]any)
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).

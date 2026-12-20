@@ -66,6 +66,8 @@ const (
 <a name="DefaultHelpDescWrapWidth"></a>
 <a name="DefaultHelpMinAvail"></a>
 <a name="DefaultStdinReadLimit"></a>
+<a name="DefaultExtensionMaxResponseBytes"></a>
+<a name="DefaultExtensionEventQueue"></a>
 <a name="DefaultInputFileLimit"></a>
 <a name="DefaultRPCScannerInitialBytes"></a>
 <a name="DefaultRPCScannerMaxBytes"></a>
@@ -108,6 +110,10 @@ const (
 	DefaultHelpMinAvail = 10
 	// DefaultStdinReadLimit bounds piped stdin input.
 	DefaultStdinReadLimit = 4 << 20
+	// DefaultExtensionMaxResponseBytes bounds capability net.request/storage payloads.
+	DefaultExtensionMaxResponseBytes = 1 << 20
+	// DefaultExtensionEventQueue bounds queued events.emit deliveries.
+	DefaultExtensionEventQueue = 64
 	// DefaultInputFileLimit bounds an explicit text attachment read.
 	DefaultInputFileLimit = 256 * 1024
 	// DefaultRPCScannerInitialBytes and DefaultRPCScannerMaxBytes bound RPC lines.

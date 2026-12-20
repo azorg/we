@@ -20,6 +20,16 @@ const (
 	MaxTpsWindowSeconds = 60
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
+	// MinEditorPaddingX is the minimum horizontal editor padding.
+	MinEditorPaddingX = 0
+	// MaxEditorPaddingX is the maximum horizontal editor padding.
+	MaxEditorPaddingX = 3
+	// MinAutocompleteMaxVisible is the minimum visible autocomplete item count.
+	MinAutocompleteMaxVisible = 3
+	// MaxAutocompleteMaxVisible is the maximum visible autocomplete item count.
+	MaxAutocompleteMaxVisible = 20
+	// MaxFullscreenWheelScrollLines is the maximum fullscreen wheel scroll step.
+	MaxFullscreenWheelScrollLines = 100
 	// MinPositiveLimit is the minimum value for positive resource limits.
 	MinPositiveLimit = 1
 	// ConfigFileName is the default YAML configuration file name.
@@ -94,6 +104,8 @@ const (
 	DefaultCompactionKeepRecentTokens = 0
 	// DefaultCompactionBranchSummary disables branch summaries by default.
 	DefaultCompactionBranchSummary = false
+	// DefaultBranchSummaryReserveTokens reserves prompt/response tokens for branch summaries.
+	DefaultBranchSummaryReserveTokens = 16384
 	// DefaultLang is the default TUI language selector.
 	DefaultLang = "en"
 	// DefaultProjectTrust asks before trusting an untrusted project.
@@ -164,6 +176,54 @@ const (
 	DefaultRedactionMarkerClose = "]"
 	// DefaultRedactionMarkerEscape escapes a literal marker sequence.
 	DefaultRedactionMarkerEscape = `\`
+	// DefaultRetryEnabled enables bounded transient provider retries.
+	DefaultRetryEnabled = true
+	// DefaultRetryMaxRetries is the default extra provider retry count.
+	DefaultRetryMaxRetries = 2
+	// DefaultRetryBaseDelayMs is the default first retry delay in milliseconds.
+	DefaultRetryBaseDelayMs = 500
+	// DefaultRetryMaxDelayMs bounds server-requested retry delays in milliseconds.
+	DefaultRetryMaxDelayMs = 60000
+	// DefaultRetryMaxAgentDelayMs bounds agent usage-limit waits in milliseconds.
+	DefaultRetryMaxAgentDelayMs = 60000
+	// DefaultSteeringMode delivers queued steering prompts one at a time.
+	DefaultSteeringMode = "one-at-a-time"
+	// DefaultFollowUpMode delivers queued follow-up prompts one at a time.
+	DefaultFollowUpMode = "one-at-a-time"
+	// DefaultTreeFilterMode is the default /tree filter preset.
+	DefaultTreeFilterMode = "default"
+	// DefaultFullscreenExitOutput prints the transcript after leaving fullscreen.
+	DefaultFullscreenExitOutput = "transcript"
+	// DefaultFullscreenCopyOnSelect enables copy-on-select in fullscreen mode.
+	DefaultFullscreenCopyOnSelect = true
+	// DefaultFullscreenWheelScrollLines uses the configured scroll-lines step.
+	DefaultFullscreenWheelScrollLines = "auto"
+	// DefaultEditorPaddingX is the default horizontal editor padding.
+	DefaultEditorPaddingX = 0
+	// DefaultOutputPad is the default horizontal transcript padding.
+	DefaultOutputPad = 1
+	// DefaultAutocompleteMaxVisible is the default autocomplete dropdown height.
+	DefaultAutocompleteMaxVisible = 5
+	// DefaultShowHardwareCursor keeps the hardware cursor hidden unless enabled.
+	DefaultShowHardwareCursor = false
+	// DefaultClearOnShrink keeps terminal shrink clearing disabled.
+	DefaultClearOnShrink = false
+	// DefaultShowTerminalProgress disables terminal progress indicators.
+	DefaultShowTerminalProgress = false
+	// DefaultHTTPIdleTimeoutMs is the default HTTP idle timeout in milliseconds.
+	DefaultHTTPIdleTimeoutMs = "300000"
+	// DefaultShowImages enables inline terminal image output.
+	DefaultShowImages = true
+	// DefaultImagesAutoResize resizes large images for model compatibility.
+	DefaultImagesAutoResize = true
+	// DefaultImagesBlockImages allows sending images to LLM providers.
+	DefaultImagesBlockImages = false
+	// DefaultMarkdownCodeBlockIndent is the default code block indentation.
+	DefaultMarkdownCodeBlockIndent = "  "
+	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
+	DefaultMarkdownMermaid = "streaming"
+	// DefaultTerminalImageWidthCells is the preferred inline image width.
+	DefaultTerminalImageWidthCells = 60
 )
     Default values returned by Default and used by CLI/TUI fallbacks. Every
     configuration default is declared here as an immutable constant; no default
@@ -266,6 +326,9 @@ func Docs() yconf.DocComments
 func Find(dir string) string
     Find returns the first existing config file in dir or "".
 
+func FormatIntMap(values map[string]int) string
+    FormatIntMap formats a string->int map in stable key order.
+
 func FormatRedactionTags(tags map[string]string) string
     FormatRedactionTags formats a redaction tag map in stable order.
 
@@ -308,6 +371,11 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
     case-insensitive names, and an optional :thinking suffix which is ignored
     for matching.
 
+func MergeDefaultTools(base, overrides []string) []string
+    MergeDefaultTools combines a base defaultTools selection with CLI overrides
+    using pi-compatible merge rules: plain overrides replace the base, while
+    +name/-name overrides adjust the inherited base selection.
+
 func Migrate(path string, backup, noComments bool) error
     Migrate adds new keys to an existing config file while preserving values and
     YAML comments; a missing file is created.
@@ -348,6 +416,9 @@ func ParseFloat(key, raw string) (float64, error)
 
 func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
     ParseInt parses a signed integer with a lower bound.
+
+func ParseIntMap(key, raw string) (map[string]int, error)
+    ParseIntMap parses key=value comma-separated integer pairs.
 
 func ParseKeybindingList(action, raw string) ([]string, error)
     ParseKeybindingList parses and normalizes a keybinding list for an action.
@@ -436,6 +507,9 @@ func SplitList(raw string) []string
 func UnsetSetupKey(c *Config, key string) error
     UnsetSetupKey resets one canonical configuration key to its default value.
 
+func ValidateDefaultTools(entries []string) error
+    ValidateDefaultTools validates pi-compatible defaultTools entries.
+
 func ValidateKeybindingCombo(norm string) error
     ValidateKeybindingCombo validates a normalized key combination.
 
@@ -477,6 +551,21 @@ func AuthStatus(dir string) ([]AuthStatusEntry, error)
 
 func GetAuthStatus(dir, provider string) (AuthStatusEntry, bool, error)
     GetAuthStatus returns the credential status row for provider, if present.
+
+type BranchSummaryConfig struct {
+	// Enabled includes a branch summary when forking a session.
+	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+
+	// ReserveTokens reserves tokens for the branch summary prompt and response.
+	ReserveTokens int `yaml:"reserveTokens" json:"reserveTokens"`
+
+	// KeepRecentTokens keeps a recent-token budget for branch summaries.
+	KeepRecentTokens int `yaml:"keepRecentTokens" json:"keepRecentTokens"`
+
+	// SkipPrompt skips the interactive branch summary confirmation prompt.
+	SkipPrompt bool `yaml:"skipPrompt" json:"skipPrompt"`
+}
+    BranchSummaryConfig configures branch summarization behavior.
 
 type CompactionConfig struct {
 	// Enabled enables automatic context compaction (default true).
@@ -566,6 +655,123 @@ type Config struct {
 	// Compaction controls automatic/manual context compaction (SPEC-B §2).
 	Compaction CompactionConfig `yaml:"compaction" json:"compaction"`
 
+	// BranchSummary configures branch summarization prompts and token budgets.
+	BranchSummary BranchSummaryConfig `yaml:"branchSummary" json:"branchSummary"`
+
+	// DefaultProvider selects the fallback provider name for bare model references.
+	DefaultProvider string `yaml:"defaultProvider" json:"defaultProvider"`
+
+	// DefaultThinkingLevel selects the default thinking level when no model suffix or flag overrides it.
+	DefaultThinkingLevel string `yaml:"defaultThinkingLevel" json:"defaultThinkingLevel"`
+
+	// Models lists optional model patterns accepted as aliases for enabledModels.
+	Models []string `yaml:"models,omitempty" json:"models,omitempty"`
+
+	// ThinkingBudgets maps thinking level names to custom token budgets.
+	ThinkingBudgets map[string]int `yaml:"thinkingBudgets,omitempty" json:"thinkingBudgets,omitempty"`
+
+	// ModelThinkingLevels maps provider/model references to default thinking levels.
+	ModelThinkingLevels map[string]string `yaml:"modelThinkingLevels,omitempty" json:"modelThinkingLevels,omitempty"`
+
+	// EnabledModels lists model patterns available for CLI/TUI model cycling.
+	EnabledModels []string `yaml:"enabledModels,omitempty" json:"enabledModels,omitempty"`
+
+	// Tools configures default tool selection and allow/deny adjustments.
+	Tools ToolsConfig `yaml:"tools" json:"tools"`
+
+	// Sessions groups pi-compatible session storage and compaction aliases.
+	Sessions SessionsConfig `yaml:"sessions" json:"sessions"`
+
+	// Extensions controls extension discovery sources, enabled/disabled lists and default permissions.
+	Extensions ExtensionsConfig `yaml:"extensions" json:"extensions"`
+
+	// Paths overrides we data directories using pi-compatible names.
+	Paths PathsConfig `yaml:"paths" json:"paths"`
+
+	// Retry controls transient provider retry and usage-limit wait behavior.
+	Retry RetryConfig `yaml:"retry" json:"retry"`
+
+	// Timeout configures provider and tool timeout budgets.
+	Timeout TimeoutConfig `yaml:"timeout" json:"timeout"`
+
+	// Offline disables startup network operations (same as --offline/WE_OFFLINE).
+	Offline bool `yaml:"offline" json:"offline"`
+
+	// Telemetry is always disabled; enabling it is rejected as unsupported.
+	Telemetry bool `yaml:"telemetry" json:"telemetry"`
+
+	// SteeringMode selects queued steering delivery: one-at-a-time or all.
+	SteeringMode string `yaml:"steeringMode" json:"steeringMode"`
+
+	// FollowUpMode selects queued follow-up delivery: one-at-a-time or all.
+	FollowUpMode string `yaml:"followUpMode" json:"followUpMode"`
+
+	// ExternalEditor overrides the $VISUAL/$EDITOR command used by Ctrl+G.
+	ExternalEditor string `yaml:"externalEditor" json:"externalEditor"`
+
+	// TreeFilterMode selects the default /tree filter preset.
+	TreeFilterMode string `yaml:"treeFilterMode" json:"treeFilterMode"`
+
+	// FullscreenExitOutput selects transcript or resume-hint output after leaving fullscreen.
+	FullscreenExitOutput string `yaml:"fullscreenExitOutput" json:"fullscreenExitOutput"`
+
+	// FullscreenCopyOnSelect enables copy-on-select behavior in fullscreen mode.
+	FullscreenCopyOnSelect bool `yaml:"fullscreenCopyOnSelect" json:"fullscreenCopyOnSelect"`
+
+	// FullscreenWheelScrollLines sets fullscreen wheel scroll lines (auto or 1..100).
+	FullscreenWheelScrollLines string `yaml:"fullscreenWheelScrollLines" json:"fullscreenWheelScrollLines"`
+
+	// EditorPaddingX sets horizontal padding for the input editor (0..3).
+	EditorPaddingX int `yaml:"editorPaddingX" json:"editorPaddingX"`
+
+	// OutputPad sets horizontal padding for transcript content (0 or 1).
+	OutputPad int `yaml:"outputPad" json:"outputPad"`
+
+	// AutocompleteMaxVisible sets the maximum visible autocomplete items (3..20).
+	AutocompleteMaxVisible int `yaml:"autocompleteMaxVisible" json:"autocompleteMaxVisible"`
+
+	// ShowHardwareCursor shows the terminal cursor while positioning it for IME.
+	ShowHardwareCursor bool `yaml:"showHardwareCursor" json:"showHardwareCursor"`
+
+	// ClearOnShrink clears empty terminal rows when content shrinks.
+	ClearOnShrink bool `yaml:"clearOnShrink" json:"clearOnShrink"`
+
+	// ShowTerminalProgress shows OSC 9;4 terminal progress indicators.
+	ShowTerminalProgress bool `yaml:"showTerminalProgress" json:"showTerminalProgress"`
+
+	// ShellPath overrides the shell executable used for bash tool commands.
+	ShellPath string `yaml:"shellPath" json:"shellPath"`
+
+	// ShellCommandPrefix prepends a prefix to every bash tool command.
+	ShellCommandPrefix string `yaml:"shellCommandPrefix" json:"shellCommandPrefix"`
+
+	// HTTPIdleTimeoutMs sets the HTTP header/body idle timeout in milliseconds or disabled.
+	HTTPIdleTimeoutMs string `yaml:"httpIdleTimeoutMs" json:"httpIdleTimeoutMs"`
+
+	// ShowImages shows images when the terminal supports them.
+	ShowImages bool `yaml:"showImages" json:"showImages"`
+
+	// Images controls image attachment handling.
+	Images ImagesConfig `yaml:"images" json:"images"`
+
+	// Markdown controls markdown rendering behavior.
+	Markdown MarkdownConfig `yaml:"markdown" json:"markdown"`
+
+	// Terminal controls terminal rendering and capability settings.
+	Terminal TerminalConfig `yaml:"terminal" json:"terminal"`
+
+	// Packages lists configured package sources and optional resource filters.
+	Packages []PackageConfig `yaml:"packages,omitempty" json:"packages,omitempty"`
+
+	// Skills lists local skill files or directories.
+	Skills []string `yaml:"skills,omitempty" json:"skills,omitempty"`
+
+	// Prompts lists local prompt template files or directories.
+	Prompts []string `yaml:"prompts,omitempty" json:"prompts,omitempty"`
+
+	// Themes lists local theme files or directories.
+	Themes []string `yaml:"themes,omitempty" json:"themes,omitempty"`
+
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
@@ -619,6 +825,17 @@ func (c Config) DefaultModelRef() (string, error)
     DefaultModelRef resolves default-model (including last/default/auto) into a
     concrete provider/model[:thinking] reference.
 
+func (c Config) EffectiveDefaultThinkingLevel(provider, model string) string
+    EffectiveDefaultThinkingLevel returns the configured default or per-model
+    thinking level for provider/model, normalized to a canonical value.
+
+func (c Config) EffectiveModelPatterns() []string
+    EffectiveModelPatterns returns the configured model cycling patterns.
+
+func (c Config) EffectiveSessionDir() string
+    EffectiveSessionDir returns the effective configured session directory with
+    precedence config.session-dir > sessions.dir > paths.sessionDir > empty.
+
 func (c Config) ListModels() []ModelEntry
     ListModels returns sorted configured models.
 
@@ -631,6 +848,9 @@ func (c *Config) MutateModel(ref string, fn func(*Model) error) error
 
 func (c *Config) Normalize()
     Normalize fills compatibility fields and canonical API aliases in place.
+
+func (c *Config) NormalizeExtended()
+    NormalizeExtended canonicalizes pi-compatible configuration values.
 
 func (c *Config) PatchModelEnergy(ref string, patch EnergyPatch) error
     PatchModelEnergy applies patch to an explicit configured model.
@@ -651,10 +871,17 @@ func (c Config) Resolve(ref string) (Resolved, error)
     Resolve resolves a model reference (empty uses default-model) into a full
     provider/model/API selection.
 
+func (c Config) RetryClientPolicy() (enabled bool, maxRetries int, baseDelay time.Duration)
+    RetryClientPolicy returns the configured provider retry policy.
+
 func (c *Config) SetDefaultModel(ref string) error
     SetDefaultModel sets default-model (provider/model[:thinking], last,
     default or auto) and preserves the explicit default reference in default-ref
     when a selector is selected.
+
+func (c Config) ToolSelectionSpecs() ([]string, error)
+    ToolSelectionSpecs returns the combined tool selection specifications from
+    tools.defaultTools, tools.allow and tools.deny.
 
 func (c *Config) UpdateModel(provider, id string, m Model) error
     UpdateModel replaces an existing model entry.
@@ -678,6 +905,39 @@ type EnergyPatch struct {
 	Currency *string
 }
     EnergyPatch describes optional changes to a model's local energy fields.
+
+type ExtensionsConfig struct {
+	// Dir overrides the extension discovery catalog directory.
+	Dir string `yaml:"dir" json:"dir"`
+
+	// Paths lists additional local extension files or directories.
+	Paths []string `yaml:"paths,omitempty" json:"paths,omitempty"`
+
+	// Sources lists package or catalog sources used for extension discovery.
+	Sources []string `yaml:"sources,omitempty" json:"sources,omitempty"`
+
+	// Catalogs lists extension catalog locations.
+	Catalogs []string `yaml:"catalogs,omitempty" json:"catalogs,omitempty"`
+
+	// Enabled lists explicitly enabled extension names.
+	Enabled []string `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+
+	// Disabled lists explicitly disabled extension names.
+	Disabled []string `yaml:"disabled,omitempty" json:"disabled,omitempty"`
+
+	// DefaultPermissions lists default capability names granted to extensions.
+	DefaultPermissions []string `yaml:"defaultPermissions,omitempty" json:"defaultPermissions,omitempty"`
+}
+    ExtensionsConfig controls extension discovery sources and default policy.
+
+type ImagesConfig struct {
+	// AutoResize resizes large images for model compatibility (default true).
+	AutoResize bool `yaml:"autoResize" json:"autoResize"`
+
+	// BlockImages prevents images from being sent to LLM providers (default false).
+	BlockImages bool `yaml:"blockImages" json:"blockImages"`
+}
+    ImagesConfig controls image attachment handling.
 
 type Keybindings struct {
 	Bindings map[string][]string
@@ -754,6 +1014,15 @@ type Loader interface {
 	Save(path string, noComments bool) error
 }
     Loader is the configuration component contract implemented by this package.
+
+type MarkdownConfig struct {
+	// CodeBlockIndent is the indentation prefix for rendered code blocks (default two spaces).
+	CodeBlockIndent string `yaml:"codeBlockIndent" json:"codeBlockIndent"`
+
+	// Mermaid selects Mermaid rendering mode: off, final or streaming.
+	Mermaid string `yaml:"mermaid" json:"mermaid"`
+}
+    MarkdownConfig controls markdown rendering behavior.
 
 type MenuSource struct {
 	// Themes lists the available TUI themes for config:theme choices. When
@@ -929,6 +1198,39 @@ type ModelsFile struct {
 }
     ModelsFile is the persistent models.yaml models/provider configuration.
 
+type PackageConfig struct {
+	// Source is the package source (npm, git or local path).
+	Source string `yaml:"source" json:"source"`
+
+	// Autoload controls whether package resources load automatically.
+	Autoload *bool `yaml:"autoload" json:"autoload"`
+
+	// Extensions filters or selects extension resources from the package.
+	Extensions []string `yaml:"extensions" json:"extensions"`
+
+	// Skills filters or selects skill resources from the package.
+	Skills []string `yaml:"skills" json:"skills"`
+
+	// Prompts filters or selects prompt resources from the package.
+	Prompts []string `yaml:"prompts" json:"prompts"`
+
+	// Themes filters or selects theme resources from the package.
+	Themes []string `yaml:"themes" json:"themes"`
+}
+    PackageConfig describes one configured package source and optional filters.
+
+type PathsConfig struct {
+	// SessionDir overrides the session storage directory (alias of session-dir).
+	SessionDir string `yaml:"sessionDir" json:"sessionDir"`
+
+	// ExtensionDir overrides the extension discovery directory.
+	ExtensionDir string `yaml:"extensionDir" json:"extensionDir"`
+
+	// AgentDir overrides the user agent directory.
+	AgentDir string `yaml:"agentDir" json:"agentDir"`
+}
+    PathsConfig overrides we data directories using pi-compatible names.
+
 type Provider struct {
 	// API is the provider API type (anthropic-messages, openai-completions,
 	// google-generative-ai, ollama).
@@ -1048,6 +1350,39 @@ type Resolved struct {
 }
     Resolved is a fully resolved model selection.
 
+type RetryConfig struct {
+	// Enabled toggles automatic provider retries.
+	Enabled bool `yaml:"enabled" json:"enabled"`
+
+	// MaxRetries is the number of additional provider attempts.
+	MaxRetries int `yaml:"maxRetries" json:"maxRetries"`
+
+	// BaseDelayMs is the first exponential-backoff delay in milliseconds.
+	BaseDelayMs int `yaml:"baseDelayMs" json:"baseDelayMs"`
+
+	// MaxDelayMs is an optional upper bound for retry delays in milliseconds.
+	MaxDelayMs int `yaml:"maxDelayMs" json:"maxDelayMs"`
+
+	// MaxAgentDelayMs bounds agent-level usage-limit waits in milliseconds.
+	MaxAgentDelayMs int `yaml:"maxAgentDelayMs" json:"maxAgentDelayMs"`
+
+	// Provider groups provider SDK timeout and retry settings.
+	Provider *RetryProviderConfig `yaml:"provider,omitempty" json:"provider,omitempty"`
+}
+    RetryConfig controls provider transient retry and usage-limit waits.
+
+type RetryProviderConfig struct {
+	// TimeoutMs is the provider request timeout in milliseconds (0: default).
+	TimeoutMs int `yaml:"timeoutMs" json:"timeoutMs"`
+
+	// MaxRetries is the provider SDK retry count (0: default).
+	MaxRetries int `yaml:"maxRetries" json:"maxRetries"`
+
+	// MaxRetryDelayMs is the maximum server-requested retry delay in milliseconds.
+	MaxRetryDelayMs int `yaml:"maxRetryDelayMs" json:"maxRetryDelayMs"`
+}
+    RetryProviderConfig groups provider SDK retry and timeout settings.
+
 type Service struct {
 	// Dir is the agent directory (default: DefaultDir()).
 	Dir string
@@ -1080,6 +1415,30 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error)
     Wizard creates or updates a provider and a model, optionally stores
     the credential in auth.yaml/auth.json (never in the config) and selects
     default-model.
+
+type SessionsCompactionConfig struct {
+	// Enabled enables automatic context compaction.
+	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+
+	// ReserveTokens is the context window reserve kept for the response.
+	ReserveTokens *int `yaml:"reserveTokens,omitempty" json:"reserveTokens,omitempty"`
+
+	// KeepRecentTokens is the approximate recent-message token budget kept verbatim.
+	KeepRecentTokens *int `yaml:"keepRecentTokens,omitempty" json:"keepRecentTokens,omitempty"`
+}
+    SessionsCompactionConfig holds pi-compatible nested compaction thresholds.
+
+type SessionsConfig struct {
+	// Dir overrides the session storage directory (alias of session-dir).
+	Dir string `yaml:"dir,omitempty" json:"dir,omitempty"`
+
+	// Compaction configures nested session compaction settings (alias of compaction.*).
+	Compaction *SessionsCompactionConfig `yaml:"compaction,omitempty" json:"compaction,omitempty"`
+
+	// BranchSummary configures branch summarization (alias of branchSummary.*).
+	BranchSummary *BranchSummaryConfig `yaml:"branchSummary,omitempty" json:"branchSummary,omitempty"`
+}
+    SessionsConfig groups session-related aliases compatible with pi settings.
 
 type SetupAreaDef struct {
 	Name    string
@@ -1168,6 +1527,57 @@ func (s *Store) Load(path string) (Config, error)
 
 func (s *Store) Save(path string, noComments bool) error
     SaveStore saves cfg into the store directory.
+
+type TerminalConfig struct {
+	// ShowImages shows images when the terminal supports them (default true).
+	ShowImages bool `yaml:"showImages" json:"showImages"`
+
+	// ImageWidthCells is the preferred inline image width in terminal cells (default 60).
+	ImageWidthCells int `yaml:"imageWidthCells" json:"imageWidthCells"`
+
+	// ClearOnShrink clears empty terminal rows when content shrinks (default false).
+	ClearOnShrink bool `yaml:"clearOnShrink" json:"clearOnShrink"`
+
+	// ShowTerminalProgress shows OSC 9;4 terminal progress indicators (default false).
+	ShowTerminalProgress bool `yaml:"showTerminalProgress" json:"showTerminalProgress"`
+
+	// Hyperlinks enables OSC 8 hyperlinks: auto, true or false.
+	Hyperlinks string `yaml:"hyperlinks" json:"hyperlinks"`
+
+	// Images selects the image protocol: auto, kitty, iterm2 or false.
+	Images string `yaml:"images" json:"images"`
+
+	// TrueColor enables true-color output: auto, true or false.
+	TrueColor string `yaml:"trueColor" json:"trueColor"`
+}
+    TerminalConfig controls terminal rendering and capability settings.
+
+type TimeoutConfig struct {
+	// RequestMs overrides the provider request timeout in milliseconds (0: default).
+	RequestMs int `yaml:"requestMs" json:"requestMs"`
+
+	// ConnectMs sets a connection timeout in milliseconds (0: default).
+	ConnectMs int `yaml:"connectMs" json:"connectMs"`
+
+	// IdleMs sets an HTTP idle timeout in milliseconds (0: default).
+	IdleMs int `yaml:"idleMs" json:"idleMs"`
+}
+    TimeoutConfig configures provider and tool timeout budgets.
+
+type ToolsConfig struct {
+	// DefaultTools selects the tools enabled at startup using pi-compatible
+	// rules: plain names replace the built-in selection; +name and -name
+	// entries add or remove tools and cannot be mixed with plain names.
+	DefaultTools []string `yaml:"defaultTools,omitempty" json:"defaultTools,omitempty"`
+
+	// Allow adds tool names or glob patterns to the default selection.
+	Allow []string `yaml:"allow,omitempty" json:"allow,omitempty"`
+
+	// Deny removes tool names or glob patterns from the default selection.
+	Deny []string `yaml:"deny,omitempty" json:"deny,omitempty"`
+}
+    ToolsConfig configures the default tool selection and allow/deny
+    adjustments.
 
 type UIConfig struct {
 	// Lang selects the interface language: auto, ru or en (default en).

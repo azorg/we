@@ -34,11 +34,16 @@ can share it.
   - [func (*FileStore) Load](#FileStore.Load)
   - [func (*FileStore) Rename](#FileStore.Rename)
   - [func (*FileStore) Save](#FileStore.Save)
+  - [func (*FileStore) Search](#FileStore.Search)
 - [type Header](#Header)
 - [type Info](#Info)
+- [type Label](#Label)
+- [type SearchOptions](#SearchOptions)
 - [type Session](#Session)
   - [func (*Session) CustomData](#Session.CustomData)
+  - [func (*Session) Labels](#Session.Labels)
   - [func (*Session) SetCustom](#Session.SetCustom)
+  - [func (*Session) SetLabel](#Session.SetLabel)
   - [func (*Session) SetWebToolsEnabled](#Session.SetWebToolsEnabled)
   - [func (*Session) WebToolsEnabled](#Session.WebToolsEnabled)
 - [type Store](#Store)
@@ -60,6 +65,13 @@ const (
 )
 ```
 
+<a name="CustomLabel"></a>
+CustomLabel is the session custom entry type for tree message labels.
+
+```go
+const CustomLabel = "label"
+```
+
 <a name="CustomWebToolsState"></a>
 CustomWebToolsState is the session custom entry type for web tool state.
 
@@ -68,7 +80,7 @@ const CustomWebToolsState = "web-tools-state"
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<store.go#L33-L42>)
+## func [DefaultDir](<store.go#L34-L43>)
 
 DefaultDir returns the session directory (WE_SESSION_DIR or ~/.we/sessions).
 
@@ -87,7 +99,7 @@ func ExportHTML(sess *Session, w io.Writer) error
 ```
 
 <a name="NewID"></a>
-## func [NewID](<store.go#L24-L30>)
+## func [NewID](<store.go#L25-L31>)
 
 NewID returns a unique session identifier.
 
@@ -115,7 +127,7 @@ type CustomEntry struct {
 ```
 
 <a name="CopyCustom"></a>
-### func [CopyCustom](<custom.go#L66-L78>)
+### func [CopyCustom](<custom.go#L98-L110>)
 
 CopyCustom returns a deep copy of custom entries.
 
@@ -124,7 +136,7 @@ func CopyCustom(entries []CustomEntry) []CustomEntry
 ```
 
 <a name="FileStore"></a>
-## type [FileStore](<store.go#L45-L48>)
+## type [FileStore](<store.go#L46-L49>)
 
 FileStore stores one JSONL file per session.
 
@@ -136,7 +148,7 @@ type FileStore struct {
 ```
 
 <a name="NewFileStore"></a>
-### func [NewFileStore](<store.go#L51-L56>)
+### func [NewFileStore](<store.go#L52-L57>)
 
 NewFileStore returns a store in dir (or DefaultDir when dir is empty).
 
@@ -145,7 +157,7 @@ func NewFileStore(dir string) *FileStore
 ```
 
 <a name="FileStore.Delete"></a>
-### func (*FileStore) [Delete](<store.go#L224-L232>)
+### func (*FileStore) [Delete](<store.go#L310-L318>)
 
 Delete removes a session by ID.
 
@@ -154,7 +166,7 @@ func (s *FileStore) Delete(_ context.Context, id string) error
 ```
 
 <a name="FileStore.Export"></a>
-### func (*FileStore) [Export](<store.go#L282-L306>)
+### func (*FileStore) [Export](<store.go#L368-L392>)
 
 Export writes a session as JSONL to w (payload is exactly the session file format).
 
@@ -163,7 +175,7 @@ func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error
 ```
 
 <a name="FileStore.Fork"></a>
-### func (*FileStore) [Fork](<store.go#L249-L251>)
+### func (*FileStore) [Fork](<store.go#L335-L337>)
 
 Fork creates a copy of a session with a new ID and the given optional name.
 Fork copies a session into a new ID with all messages.
@@ -173,7 +185,7 @@ func (s *FileStore) Fork(ctx context.Context, id, name string) (*Session, error)
 ```
 
 <a name="FileStore.ForkPrefix"></a>
-### func (*FileStore) [ForkPrefix](<store.go#L255-L279>)
+### func (*FileStore) [ForkPrefix](<store.go#L341-L365>)
 
 ForkPrefix copies a session into a new ID keeping only the first keep
 messages (keep <= 0 keeps the full history).
@@ -183,7 +195,7 @@ func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (
 ```
 
 <a name="FileStore.Import"></a>
-### func (*FileStore) [Import](<store.go#L310-L325>)
+### func (*FileStore) [Import](<store.go#L396-L411>)
 
 Import reads a JSONL session from path and stores it, preserving its ID/cwd.
 When the ID already exists, a new ID is assigned unless overwrite is true.
@@ -193,7 +205,7 @@ func (s *FileStore) Import(ctx context.Context, path string, overwrite bool) (*S
 ```
 
 <a name="FileStore.Latest"></a>
-### func (*FileStore) [Latest](<store.go#L168-L188>)
+### func (*FileStore) [Latest](<store.go#L169-L189>)
 
 Latest returns the most recently updated session for cwd.
 
@@ -202,7 +214,7 @@ func (s *FileStore) Latest(ctx context.Context, cwd string) (*Session, error)
 ```
 
 <a name="FileStore.List"></a>
-### func (*FileStore) [List](<store.go#L191-L217>)
+### func (*FileStore) [List](<store.go#L192-L220>)
 
 List returns sessions sorted by Updated descending.
 
@@ -211,7 +223,7 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error)
 ```
 
 <a name="FileStore.Load"></a>
-### func (*FileStore) [Load](<store.go#L105-L165>)
+### func (*FileStore) [Load](<store.go#L106-L166>)
 
 Load reads a session by ID or path.
 
@@ -220,7 +232,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error)
 ```
 
 <a name="FileStore.Rename"></a>
-### func (*FileStore) [Rename](<store.go#L235-L245>)
+### func (*FileStore) [Rename](<store.go#L321-L331>)
 
 Rename sets the human-readable name of a session.
 
@@ -229,12 +241,21 @@ func (s *FileStore) Rename(ctx context.Context, id, name string) (*Session, erro
 ```
 
 <a name="FileStore.Save"></a>
-### func (*FileStore) [Save](<store.go#L59-L102>)
+### func (*FileStore) [Save](<store.go#L60-L103>)
 
 Save writes the session atomically.
 
 ```go
 func (s *FileStore) Save(_ context.Context, sess *Session) error
+```
+
+<a name="FileStore.Search"></a>
+### func (*FileStore) [Search](<store.go#L223-L303>)
+
+Search filters and sorts sessions according to opts.
+
+```go
+func (s *FileStore) Search(ctx context.Context, opts SearchOptions) ([]Info, error)
 ```
 
 <a name="Header"></a>
@@ -271,7 +292,7 @@ type Header struct {
 ```
 
 <a name="Info"></a>
-## type [Info](<interface.go#L75-L93>)
+## type [Info](<interface.go#L90-L114>)
 
 Info is lightweight session metadata for lists.
 
@@ -292,8 +313,58 @@ type Info struct {
 	// Messages is the number of stored messages.
 	Messages int `json:"messages"`
 
+	// Created is the creation timestamp.
+	Created time.Time `json:"created,omitempty"`
+
 	// Updated is the last update timestamp.
 	Updated time.Time `json:"updated"`
+
+	// Path is the session file path.
+	Path string `json:"path,omitempty"`
+}
+```
+
+<a name="Label"></a>
+## type [Label](<interface.go#L78-L87>)
+
+Label marks one message index in the session tree.
+
+```go
+type Label struct {
+	// Index is the 1-based message index.
+	Index int `json:"index"`
+
+	// Label is the display marker; empty removes the label.
+	Label string `json:"label"`
+
+	// Time is the label timestamp (RFC3339).
+	Time string `json:"time,omitempty"`
+}
+```
+
+<a name="SearchOptions"></a>
+## type [SearchOptions](<interface.go#L117-L134>)
+
+SearchOptions filters and sorts stored sessions for session pickers.
+
+```go
+type SearchOptions struct {
+	// Query filters by ID/name/cwd/model. Prefix "re:" selects a Go regexp;
+	// a quoted "phrase" matches a case-insensitive substring.
+	Query string
+
+	// CurrentOnly limits results to sessions whose Cwd matches CurrentCwd.
+	CurrentOnly bool
+
+	// CurrentCwd is the workspace path for CurrentOnly.
+	CurrentCwd string
+
+	// NamedOnly keeps only sessions with a non-empty human-readable name.
+	NamedOnly bool
+
+	// Sort is updated (default, newest first), created, name, or messages;
+	// a "-" prefix reverses the order.
+	Sort string
 }
 ```
 
@@ -316,7 +387,7 @@ type Session struct {
 ```
 
 <a name="Session.CustomData"></a>
-### func (*Session) [CustomData](<custom.go#L34-L45>)
+### func (*Session) [CustomData](<custom.go#L35-L46>)
 
 CustomData returns the latest payload for customType.
 
@@ -324,8 +395,17 @@ CustomData returns the latest payload for customType.
 func (s *Session) CustomData(customType string) (json.RawMessage, bool)
 ```
 
+<a name="Session.Labels"></a>
+### func (*Session) [Labels](<custom.go#L75-L95>)
+
+Labels returns the effective tree labels by 1-based message index.
+
+```go
+func (s *Session) Labels() map[int]Label
+```
+
 <a name="Session.SetCustom"></a>
-### func (*Session) [SetCustom](<custom.go#L13-L31>)
+### func (*Session) [SetCustom](<custom.go#L14-L32>)
 
 SetCustom appends a custom session state record with the given type and
 JSON-marshaled payload.
@@ -334,8 +414,17 @@ JSON-marshaled payload.
 func (s *Session) SetCustom(customType string, data any) error
 ```
 
+<a name="Session.SetLabel"></a>
+### func (*Session) [SetLabel](<custom.go#L67-L72>)
+
+SetLabel sets or clears a tree label for a 1-based message index.
+
+```go
+func (s *Session) SetLabel(index int, label string) error
+```
+
 <a name="Session.SetWebToolsEnabled"></a>
-### func (*Session) [SetWebToolsEnabled](<custom.go#L61-L63>)
+### func (*Session) [SetWebToolsEnabled](<custom.go#L62-L64>)
 
 SetWebToolsEnabled records the session-scoped web tools state.
 
@@ -344,7 +433,7 @@ func (s *Session) SetWebToolsEnabled(enabled bool) error
 ```
 
 <a name="Session.WebToolsEnabled"></a>
-### func (*Session) [WebToolsEnabled](<custom.go#L48-L58>)
+### func (*Session) [WebToolsEnabled](<custom.go#L49-L59>)
 
 WebToolsEnabled reports whether the session has web tools enabled.
 
@@ -353,7 +442,7 @@ func (s *Session) WebToolsEnabled() bool
 ```
 
 <a name="Store"></a>
-## type [Store](<interface.go#L96-L108>)
+## type [Store](<interface.go#L137-L149>)
 
 Store is the session persistence component contract.
 
