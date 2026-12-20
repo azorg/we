@@ -260,7 +260,10 @@ trust menu with `[approval] allow <tool> "<resource>"?`:
 - files (read/write only, not `1`): `c` this resource only (the exact
   resource from the current request), `a` all files and subdirectories
   (`**`);
-- `d` denies, `Esc` goes back, `?` shows the complete in-TUI help.
+- `d` denies, `Esc` goes back, `?` shows the complete in-TUI help;
+  menu keys in that help (`r`/`w`/`b`, `1`..`4`, `c`/`a`, `d`, `Esc`, `?`)
+  are highlighted with a contrasting theme accent (plain/`NO_COLOR` stays
+  readable).
 
 Coverage and scope of the trust menu:
 

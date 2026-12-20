@@ -1077,3 +1077,20 @@ key сохраняет существующий credential; при `default-mode
 пустой строкой). Последствия: `formatFullscreenExitOutput`,
 `internal/tui/tui.go`, `SPEC-T` §2.1, тест
 `TestFullscreenExitOutputBlankLineBeforeResume`.
+
+`D-80` ПРИНЯТО 2026-12-20 (предложение Автора в коридоре 0.0.1). В
+интерактивной справке Approval/`/perm` (`?`) клавиши (`r`/`w`/`b`,
+`1..4`, `c`/`a`, `d`, `Esc`, `?`, `l`/`x`/`0`/`m` и др.) и slash-команды
+выделяются контрастным семантическим акцентом темы (жирный accent);
+plain/`NO_COLOR` остаётся без ANSI и читаем. Последствия:
+`REQ-TUI-026`, `internal/tui/trust_menu.go` (`highlightTrustHelpLine`,
+`sayHighlightedTrustHelp`), руководство RU/EN, тест
+`TestApprovalHelpKeysHighlighted`.
+
+`D-81` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). При
+выходе из fullscreen TUI в exit-транскрипте не выводятся строка startup
+help и секции `[Context]`/`[Extensions]`/`[Skill]`; баннер с версией,
+диалог и строка `resume: we tui --resume <id>` сохраняются (с пустой
+строкой перед resume). Последствия: `filterExitTranscriptLines`,
+`formatFullscreenExitOutput`, `SPEC-T`, тест
+`TestFullscreenExitOutputDropsStartupHelpAndSections`.

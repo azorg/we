@@ -3313,16 +3313,46 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	_, _ = out.WriteString(b.String())
 }
 
+// filterExitTranscriptLines drops startup help/resource sections from the
+// exit transcript while keeping the banner/version and conversation.
+func filterExitTranscriptLines(lines []string) []string {
+	briefEN := i18n.T(i18n.EN, "welcome.brief")
+	briefRU := i18n.T(i18n.RU, "welcome.brief")
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if t == briefEN || t == briefRU {
+			continue
+		}
+		if strings.HasPrefix(t, "[Context]") || strings.HasPrefix(t, "[Extensions]") || strings.HasPrefix(t, "[Skill]") {
+			continue
+		}
+		if t == "" && len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+			continue
+		}
+		out = append(out, l)
+	}
+	for len(out) > 0 && strings.TrimSpace(out[0]) == "" {
+		out = out[1:]
+	}
+	for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+		out = out[:len(out)-1]
+	}
+	return out
+}
+
 // formatFullscreenExitOutput renders the transcript tail and resume hint
-// shown on the normal screen after leaving the alternate screen. A blank
-// line separates the transcript from the resume hint.
+// shown on the normal screen after leaving the alternate screen. Startup
+// help and resource sections are omitted; a blank line separates the
+// transcript from the resume hint.
 func formatFullscreenExitOutput(lines []string, sid string) string {
+	lines = filterExitTranscriptLines(lines)
 	var b strings.Builder
 	for _, l := range lines {
 		b.WriteString(l)
 		b.WriteString("\r\n")
 	}
-	if len(lines) == 0 || strings.TrimSpace(lines[len(lines)-1]) != "" {
+	if len(lines) > 0 {
 		b.WriteString("\r\n")
 	}
 	fmt.Fprintf(&b, "resume: we tui --resume %s\r\n", sid)

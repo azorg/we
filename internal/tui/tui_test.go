@@ -1499,6 +1499,45 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 	}
 }
 
+func TestApprovalHelpKeysHighlighted(t *testing.T) {
+	theme, _ := LookupTheme("dark")
+	s := &session{colors: true, theme: theme, mode: core.PermissionChat}
+	line := s.highlightTrustHelpLine("  read tools: r=read-only  w=read+write  b=shell")
+	code := s.trustHelpKeyCode()
+	for _, key := range []string{"r", "w", "b"} {
+		if !strings.Contains(line, Paint(key, code, true)) {
+			t.Errorf("key %q not highlighted: %q", key, line)
+		}
+	}
+	line = s.highlightTrustHelpLine("  scope: 1=once 2=session 3=project 4=global")
+	for _, key := range []string{"1", "2", "3", "4"} {
+		if !strings.Contains(line, Paint(key, code, true)) {
+			t.Errorf("key %q not highlighted: %q", key, line)
+		}
+	}
+	line = s.highlightTrustHelpLine("  d=deny  Esc=back  ?=help  c=this  a=all")
+	for _, key := range []string{"d", "Esc", "?", "c", "a"} {
+		if !strings.Contains(line, Paint(key, code, true)) {
+			t.Errorf("key %q not highlighted: %q", key, line)
+		}
+	}
+	plain := &session{colors: false, theme: theme}
+	if got := plain.highlightTrustHelpLine("r=read-only"); got != "r=read-only" {
+		t.Errorf("plain highlight changed text: %q", got)
+	}
+	// The trust menu help path stores highlighted text in the transcript.
+	s.trustMenu = &trustMenu{mode: "approval", req: core.ApprovalRequest{Tool: "bash", Resource: "git status"}, stage: "scope", access: "shell"}
+	done, _, out, close := s.handleTrustMenuKey("?")
+	if done || close || out == "" {
+		t.Fatalf("help key did not return help output")
+	}
+	s.applyTrustMenuResult(done, core.ApprovalDeny, out, close, "?")
+	joined := strings.Join(s.transcript, "\n")
+	if !strings.Contains(joined, "\x1b[") || !strings.Contains(joined, Paint("r", code, true)) {
+		t.Errorf("approval help not highlighted in transcript: %q", joined)
+	}
+}
+
 func TestApprovalBashMenuSkipsAccessAndFiles(t *testing.T) {
 	m := newApprovalTrustMenu(core.ApprovalRequest{Tool: "bash", Resource: "git status"})
 	if m.stage != "scope" || m.access != "shell" {

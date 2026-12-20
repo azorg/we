@@ -13,6 +13,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/i18n"
 )
 
 func TestToolEntriesCollapseExpandAndFlush(t *testing.T) {
@@ -189,6 +190,24 @@ func TestFullscreenExitOutputBlankLineBeforeResume(t *testing.T) {
 	}
 	if !strings.Contains(out, "> hi\r\n\r\nresume: we tui --resume abc\r\n") {
 		t.Errorf("resume hint not separated by one blank line: %q", out)
+	}
+}
+
+func TestFullscreenExitOutputDropsStartupHelpAndSections(t *testing.T) {
+	brief := i18n.T(i18n.EN, "welcome.brief")
+	lines := []string{
+		"", " ██╗  ██╗", " We Extend the commons", " v0.0.1+abc", "",
+		brief, "", "[Context] none", "", "[Extensions] none", "", "[Skill] none", "",
+		"You:", "> hi", "", "Assistant:", "done", "",
+	}
+	out := formatFullscreenExitOutput(lines, "abc")
+	for _, unwanted := range []string{brief, "[Context]", "[Extensions]", "[Skill]"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("exit output contains %q: %q", unwanted, out)
+		}
+	}
+	if !strings.Contains(out, "We Extend the commons") || !strings.Contains(out, "v0.0.1+abc") || !strings.Contains(out, "done") || !strings.Contains(out, "resume: we tui --resume abc") {
+		t.Errorf("exit output lost banner/conversation/resume: %q", out)
 	}
 }
 

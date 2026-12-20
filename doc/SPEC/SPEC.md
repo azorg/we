@@ -513,6 +513,10 @@ pi/opencode/codewhale.
   `bash` шаг файлов отсутствует), `r`/`w`+`a` — `**`. В меню/справке
   Approval MUST явно показываться это покрытие (`c` — только ресурс
   запроса, `a` — все файлы и подкаталоги, `b` — все bash-команды).
+  В интерактивной справке Approval/`/perm` (`?`) клавиши (`r`/`w`/`b`,
+  `1..4`, `c`/`a`, `d`, `Esc`, `?` и др.) MUST выделяться контрастным
+  семантическим цветом темы (жирный accent), а plain/`NO_COLOR` остаётся
+  читаемым без ANSI.
   Проверка: unit/PTY/tmux, golden,
   `TestApprovalTrustMenuFlowAndManageMenu`,
   `TestLineModeExecutorAndApprovalPrompt`,

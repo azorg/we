@@ -1759,7 +1759,7 @@ func (s *session) handleApprovalInput(b byte, fd uintptr, out *os.File) {
 	}
 	if b == '?' || b == 'h' || b == 'H' {
 		if s.pendingApproval != nil {
-			s.say(approvalHelpText(s.pendingApproval.req))
+			s.sayHighlightedTrustHelp(approvalHelpText(s.pendingApproval.req))
 		}
 		return
 	}

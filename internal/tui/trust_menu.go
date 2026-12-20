@@ -568,9 +568,103 @@ func (s *session) handleTrustMenuRawByte(b byte, fd uintptr, out *os.File) {
 	s.applyTrustMenuResult(done, decision, output, close, string(b))
 }
 
+func (s *session) trustHelpKeyCode() string {
+	return joinSGR(s.theme.Accent, "1")
+}
+
+func isTrustHelpKeyChar(b byte) bool {
+	switch b {
+	case 'r', 'w', 'b', '1', '2', '3', '4', 'c', 'a', 'd', 'l', 'x', '0', 'm', 'h':
+		return true
+	}
+	return false
+}
+
+func isTrustHelpBoundary(b byte) bool {
+	switch b {
+	case ' ', '\t', '(', ')', '[', ']', '{', '}', '/', '|', ':', '=', ',', ';':
+		return true
+	}
+	return false
+}
+
+// highlightTrustHelpLine paints menu keys and slash commands with a
+// high-contrast theme accent so interactive help is easy to scan.
+func (s *session) highlightTrustHelpLine(line string) string {
+	if !s.colors || line == "" {
+		return line
+	}
+	code := s.trustHelpKeyCode()
+	paint := func(tok string) string { return Paint(tok, code, true) }
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		// Slash commands (/perm, /help, /mode, /full-access).
+		if line[i] == '/' && (i == 0 || isSlashCommandBoundary(line[i-1])) &&
+			i+1 < len(line) && (line[i+1] == '?' || (line[i+1] >= 'a' && line[i+1] <= 'z') || (line[i+1] >= 'A' && line[i+1] <= 'Z') || line[i+1] == '<') {
+			j := i + 1
+			for j < len(line) && isSlashCommandChar(line[j]) {
+				j++
+			}
+			b.WriteString(paint(line[i:j]))
+			i = j
+			continue
+		}
+		// Multi-letter key names (Esc, Enter, Tab) at token boundaries.
+		matchedWord := false
+		for _, word := range []string{"Enter", "Tab", "Esc"} {
+			if strings.HasPrefix(line[i:], word) {
+				beforeOK := i == 0 || isTrustHelpBoundary(line[i-1])
+				after := i + len(word)
+				afterOK := after >= len(line) || isTrustHelpBoundary(line[after])
+				if beforeOK && afterOK {
+					b.WriteString(paint(word))
+					i = after
+					matchedWord = true
+					break
+				}
+			}
+		}
+		if matchedWord {
+			continue
+		}
+		// Single-character keys (r/w/b, 1..4, c/a, d, l, x, 0, m, h, ?).
+		if (isTrustHelpKeyChar(line[i]) || line[i] == '?') &&
+			(i == 0 || isTrustHelpBoundary(line[i-1])) {
+			after := i + 1
+			if after >= len(line) || isTrustHelpBoundary(line[after]) {
+				b.WriteString(paint(line[i:after]))
+				i = after
+				continue
+			}
+		}
+		b.WriteByte(line[i])
+		i++
+	}
+	return b.String()
+}
+
+func (s *session) sayHighlightedTrustHelp(text string) {
+	s.separateWelcome()
+	for _, line := range strings.Split(text, "\n") {
+		clean := sanitize(line)
+		if s.colors {
+			clean = s.highlightTrustHelpLine(clean)
+		}
+		s.transcript = append(s.transcript, clean)
+	}
+}
+
+func isTrustHelpOutput(output string) bool {
+	return strings.HasPrefix(output, "Approval help") || strings.HasPrefix(output, "Permissions menu help")
+}
+
 func (s *session) applyTrustMenuResult(done bool, decision core.ApprovalDecision, output string, close bool, key string) {
 	if output != "" {
-		s.say(output)
+		if isTrustHelpOutput(output) {
+			s.sayHighlightedTrustHelp(output)
+		} else {
+			s.say(output)
+		}
 	}
 	if close {
 		s.trustMenu = nil
