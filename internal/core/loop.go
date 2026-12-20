@@ -195,9 +195,8 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 			return result
 		}
 		result.Content = truncateToolOutput(textOut)
-		if opts.OnEvent != nil {
-			opts.OnEvent(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content})
-		}
+		// The batch loop emits the single tool_end event with the measured
+		// duration; emitting another one here duplicated tool_result records.
 		return result
 	}
 	toolOut, err := reg.ExecuteWithPolicy(tools.WithLimits(ctx, opts.ToolLimits), opts.WorkDir, call.Name, call.Input, out.policy)
