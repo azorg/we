@@ -102,7 +102,7 @@ func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte,
 ```
 
 <a name="ReadInteractiveLine"></a>
-## func [ReadInteractiveLine](<lineedit.go#L195-L244>)
+## func [ReadInteractiveLine](<lineedit.go#L273-L335>)
 
 ReadInteractiveLine reads one line using a raw terminal line editor with
 cursor movement, history, TAB completion and Ctrl+C cancellation. On

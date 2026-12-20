@@ -1122,3 +1122,28 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   (tmux 31/31).
 - Остаток: захват комбинации клавиш в `keys` остаётся TUI-спецификой;
   коридор 0.0.1 продолжается (следующие этапы плана 0060).
+
+## Сессия 2026-12-20: дефект 0018 — flood строки мастера setup (ИСПРАВЛЕН) и техдолг TD-004
+
+- В коридорном тестировании CLI `we config setup --interactive` выявлен
+  дефект 0018 (`doc/ai/bugs/0018.config-setup-wrapped-prompt-flood.md`,
+  P1, ИСПРАВЛЕН): raw line-editor `internal/cliui/lineedit.go` очищал
+  только текущую строку (`\r\x1b[K`), поэтому длинный промпт >80 колонок
+  дублировался на каждый символ. В tmux 80x24 до фикса — 11 строк
+  `Theme (`, после — один двухстрочный блок.
+- Исправление `d39e58b`: `lineEditor` учитывает ширину терминала,
+  хранит позиции строк/курсора, очищает блок с первой строки (`\r` +
+  `\x1b[NA` + `\x1b[J`), корректно позиционирует курсор и `finishLine`;
+  ошибки записи возвращаются. Регресс:
+  `TestLineEditorWrappedPromptRedrawClearsPreviousRows` и tmux-проверка
+  `setup_wrap_tmux_check` в `scripts/cli-pty-test.py`; артефакты
+  `build/bugs/0018/`.
+- По указанию Автора тестирование TUI/CLI конфигурации зафиксировано как
+  техдолг `TD-004` (`doc/ai/debt/TECH-DEBT.md`, P2, ОТКРЫТ) и план `0066`
+  (`doc/ai/plans/0066.plan-config-cli-tui-test-automation.md`, ЧЕРНОВИК,
+  WE-0069): полная автоматизация способов управления конфигурацией,
+  автодополнения, fuzz, корректности вывода (флуд, переносы, курсор) и
+  подсказок (help/usage/реестр/руководства RU/EN/man).
+- Проверки: `go test ./internal/cliui ./internal/config ./internal/cmd
+  ./internal/tui -count=1` PASS; `make cli-pty-check` PASS; `make check`
+  PASS; `debt-check` active=3 findings=0.

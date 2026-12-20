@@ -2381,3 +2381,26 @@
 - Обновлены SPEC/TRACE, руководство RU/EN, man RU/EN, README
   пакетов, `STATE.md`; `doc/ARCHITECTURE.md` не требовал изменений
   (границы пакетов сохранены).
+
+## Сессия 2026-12-20: дефект 0018 — flood длинного промпта setup (ИСПРАВЛЕН) и TD-004
+
+- По сообщению Автора о многократном выводе строки при наборе в режиме
+  setup: воспроизведено в PTY/tmux 80x24 (`we config setup
+  --interactive`, тема `green-unix`); до фикса на экране 11 строк
+  `Theme (` (артефакты `build/bugs/0018/tmux-before/after.txt`,
+  `pty-before/after.txt`).
+- Первопричина: `internal/cliui/lineedit.go` `redraw()` использовал
+  `\r\x1b[K` и relative `\x1b[nD`, не учитывая перенос длинного
+  промпта/ввода; новый блок не очищался с первой строки.
+- Исправление `d39e58b` (`fix(cliui): clear wrapped prompt rows on redraw`):
+  ширина из `TermSize`, учёт ячеек/строк/колонок, очистка блока
+  `\r`+`\x1b[NA`+`\x1b[J`, корректные позиционирование курсора и
+  `finishLine`, возврат ошибок записи. Регрессы:
+  `TestLineEditorWrappedPromptRedrawClearsPreviousRows`, tmux-проверка
+  `setup_wrap_tmux_check` в `scripts/cli-pty-test.py`; `make check` PASS.
+- Заведены `doc/ai/bugs/0018.config-setup-wrapped-prompt-flood.md`,
+  техдолг `TD-004` (`doc/ai/debt/TECH-DEBT.md`, P2, ОТКРЫТ; план 0066
+  ЧЕРНОВИК, WE-0069) по указанию Автора о полной автоматизации
+  тестирования управления конфигурацией TUI/CLI, автодополнения, fuzz,
+  корректности вывода и подсказок; обновлены `TODO.md`, протокол
+  `doc/ai/qa/0016.corridor-0.0.1.md`.
