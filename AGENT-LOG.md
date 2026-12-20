@@ -2716,3 +2716,28 @@
   tmux `UI-037`; артефакты `build/bugs/0031/`.
 - Проверки: `go test ./internal/tui -count=1` PASS; `make tui-tmux-check`
   PASS (37/37); `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0019 — область записи config.yaml/models.yaml (ИСПРАВЛЕН)
+
+- `doc/ai/bugs/0019.config-wizard-rewrites-config-yaml.md` (P1, ИСПРАВЛЕН):
+  `Service.Update` сравнивает JSON-снимки модельной и настроечной частей
+  (`modelsPart`/`settingsPart`) и вызывает `SaveModels`/`SaveSettings`/
+  `Save` только для фактически изменённой области; модельные операции не
+  создают/не переписывают `config.yaml`, операции настроек — `models.yaml`;
+  `stripModelKeys` не переписывает файл без legacy-ключей; вывод
+  `config written:` в CLI-мастере указывает `models.yaml`.
+- `Save` сохранён для полной записи (`config init`/`migrate`);
+  `SPEC-B` §2.0a дополнена инвариантом области записи.
+- Регрессы: `TestWizardDoesNotTouchConfigYAML`,
+  `TestUpdateWritesOnlyChangedFileScope`, `TestSaveModelsAndSettingsTargets`,
+  `TestSettingsUpdateDoesNotRewriteModelsYAML`,
+  `TestSettingsSaveStripsLegacyModelKeys`, `TestTUIWizardWritesOnlyModelsFile`,
+  `TestConfigWizardFlagsWriteOnlyModels`, `TestConfigSetDoesNotCreateModelsYAML`;
+  обновлены `Test_ServiceProviderModelOperationsAndCredential`,
+  `Test_Main_ConfigWizardModelsAndCRUD`,
+  `TestConfigWizardInteractiveCreatesCloudModelAndSecret`; PTY
+  `wizard_pty_check`/`wizard_scope_clean_check`; артефакт
+  `build/bugs/0019/test.log`.
+- Проверки: `go test ./...` PASS, `make cli-pty-check` PASS,
+  `make check` PASS (37/37 tmux); коммит `6a56fd4` в `develop`, без push
+  (`D-07`).

@@ -1376,3 +1376,21 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `TUI-CHECKS.tsv`, `SKILL.md`, руководства RU/EN; артефакты
   `build/bugs/0031/`.
 - `make check` PASS; коммит в `develop`, без push (`D-07`).
+
+## Сессия 2026-12-20: дефект 0019 — область записи config.yaml/models.yaml (ИСПРАВЛЕН)
+
+- `doc/ai/bugs/0019.config-wizard-rewrites-config-yaml.md` (P1, ИСПРАВЛЕН):
+  `Service.Update` пишет только изменённую область через
+  `SaveModels`/`SaveSettings`/`Save` (JSON-снимок `modelsPart`/`settingsPart`);
+  модельные операции не трогают `config.yaml`, операции настроек не
+  трогают `models.yaml`; `stripModelKeys` без legacy-ключей файл не
+  переписывает; `config written:` в CLI-мастере указывает `models.yaml`;
+  `Save`/`Migrate` сохранены для полной записи.
+- Регрессы: `TestWizardDoesNotTouchConfigYAML`,
+  `TestUpdateWritesOnlyChangedFileScope`, `TestSaveModelsAndSettingsTargets`,
+  `TestSettingsUpdateDoesNotRewriteModelsYAML`,
+  `TestSettingsSaveStripsLegacyModelKeys`, `TestTUIWizardWritesOnlyModelsFile`,
+  `TestConfigWizardFlagsWriteOnlyModels`, `TestConfigSetDoesNotCreateModelsYAML`;
+  PTY `wizard_pty_check`/`wizard_scope_clean_check`; `SPEC-B` §2.0a.
+- Проверки: `go test ./...` PASS, `make check` PASS (37/37); коммит
+  `6a56fd4` в `develop`, без push (`D-07`).
