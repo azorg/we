@@ -47,8 +47,8 @@ REQ-CLI-005	PASS	`-h/--h` короткая, `-help/--help/help` полная EN,
 REQ-CLI-006	PASS	word-wrap help/вывода, golden/тесты ширины	-
 REQ-COMPAT-001	PARTIAL	`PARITY.tsv` 38 строк, `make parity` PASS; 6 строк `planned` и нет дифференциальных прогонов против pi/opencode/codewhale	-
 REQ-CONTR-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-DOC-001	PARTIAL	README RU/EN, guide RU/EN, man RU/EN, FEATURES; нет полных руководств по CLI/TUI, конфигурации, провайдерам, безопасности, администрированию, расширениям; `docs-i18n-check` не заведён	-
-REQ-DOC-005	PARTIAL	часть документов устарела (`STATE`, `SPEC-C` матрица sandbox, `FEATURES`), глоссарий неполон, автопроверка полноты/соответствия не полная	-
+REQ-DOC-001	PARTIAL	README RU/EN, guide RU/EN, man RU/EN, FEATURES; `make docs-i18n-check` (пары, структура заголовков/секций/fences/таблиц/списков/ссылок, паритет ключей env/config/путей/slash-команд, man-структура, self-test); осталось: полные отдельные руководства по расширениям/администрированию	-
+REQ-DOC-005	PARTIAL	часть документов устарела (`STATE`, `SPEC-C` матрица sandbox, `FEATURES`), глоссарий неполон; `docs-i18n-check` проверяет пары/структуру/ключи/ссылки, но не полноту соответствия поведению	-
 REQ-DOC-010	PLANNED	полная двуязычная документация автора расширений (API, примеры всех рантаймов, рецепты, диагностика) отсутствует	-
 REQ-DOC-020	PARTIAL	`SPEC-U`/`pkg/EXTERNAL.md`/ADR упоминают источники, но единого реестра происхождения с ревизиями/лицензиями/заимствованием нет	-
 REQ-DOC-030	PASS	`FEATURES.md`/`FEATURES.pdf` с `FEATURES-SHA256`, проверка `check-scaffold.sh`	-
