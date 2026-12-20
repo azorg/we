@@ -86,7 +86,13 @@ Lua-расширения получают deny-by-default помощники в�
 - `we.secrets.get(name)`: возвращает значение окружения только если `name`
   указан в `permissions.secrets`;
 - `we.permission(name)` сообщает объявленные права; `we.log`/`json` — как
-  описано ниже.
+  описано ниже;
+- `we.ui.notify(text)`, `we.ui.setStatus(text)`, `we.ui.setWidget("above"|"below", text)`,
+  `we.ui.setHeader(text)`, `we.ui.setFooter(text)`, `we.ui.setWorkingMessage(text)`,
+  `we.ui.setWorkingIndicator(text)`, `we.ui.setHiddenThinkingLabel(text)`,
+  `we.ui.select(title, options)`, `we.ui.confirm(title)`,
+  `we.ui.input(title, defaultValue)`, `we.ui.editor(title, initial)` дают
+  доступ к UI-API TUI (диалоги требуют raw-режим TUI).
 
 Go/Python-расширения получают объявленные в `permissions.secrets`
 переменные окружения внутри песочницы; сеть включается только при

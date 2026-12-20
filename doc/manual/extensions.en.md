@@ -85,7 +85,13 @@ Lua extensions receive deny-by-default capability helpers checked against
 - `we.secrets.get(name)`: returns the environment value only when `name` is
   listed in `permissions.secrets`;
 - `we.permission(name)` reports declared permissions; `we.log`/`json` stay
-  as described below.
+  as described below;
+- `we.ui.notify(text)`, `we.ui.setStatus(text)`, `we.ui.setWidget("above"|"below", text)`,
+  `we.ui.setHeader(text)`, `we.ui.setFooter(text)`, `we.ui.setWorkingMessage(text)`,
+  `we.ui.setWorkingIndicator(text)`, `we.ui.setHiddenThinkingLabel(text)`,
+  `we.ui.select(title, options)`, `we.ui.confirm(title)`,
+  `we.ui.input(title, defaultValue)`, `we.ui.editor(title, initial)` expose the
+  TUI UI API (dialogs require raw TUI mode).
 
 Go/Python extensions receive declared `permissions.secrets` environment
 variables inside their sandbox; network is enabled only when `permissions.net`

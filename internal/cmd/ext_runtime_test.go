@@ -311,7 +311,7 @@ end
 		t.Fatal(err)
 	}
 	reg := tools.NewRegistry()
-	cleanup, warnings, _, commands, err := registerExtensionToolsFull(reg, ws, false, nil, false, 2*time.Second)
+	cleanup, warnings, _, commands, err := registerExtensionToolsFull(reg, ws, false, nil, false, 2*time.Second, nil)
 	if err != nil {
 		t.Fatalf("register: %v warnings=%v", err, warnings)
 	}

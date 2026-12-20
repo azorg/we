@@ -186,13 +186,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
+	uiHost := tui.NewUIHost()
 	extDispatch := func(context.Context, string, any) {}
 	var extCommands []extCommand
 	if !noTools {
 		var extCleanup func()
 		var extWarnings []string
 		var extErr error
-		extCleanup, extWarnings, extDispatch, extCommands, extErr = registerExtensionToolsFull(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg))
+		extCleanup, extWarnings, extDispatch, extCommands, extErr = registerExtensionToolsFull(registry, workDir, trustedProject, resFlags.extensionPaths, resFlags.noExtensions, extensionTimeoutFromConfig(cfg), uiHost)
 		if extErr != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: extensions: %v\n", extErr)
 			return 1

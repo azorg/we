@@ -54,7 +54,9 @@ type Options struct {
 	Summarizer  Summarizer
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
-	SessionStore      *sessionpkg.FileStore
+	// UIHost is the shared UI bridge used by extension UI API calls.
+	UIHost       *UIHost
+	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
 	// SessionName sets the display name for a newly started session.

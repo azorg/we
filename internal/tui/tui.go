@@ -122,6 +122,7 @@ type session struct {
 	undoStack             []editSnapshot
 	redoStack             []editSnapshot
 	trustPrompt           bool
+	ui                    *UIHost
 	lastFrame             []string
 	lastFrameCols         int
 	lastFrameRows         int
@@ -204,6 +205,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 			return "off"
 		}(),
 		store:              opts.SessionStore,
+		ui:                 opts.UIHost,
 		hideThinking:       opts.Config.HideThinkingBlock,
 		bindings:           LoadKeybindings(""),
 		mouse:              opts.Config.Mouse,
@@ -216,6 +218,9 @@ func (app) Run(ctx context.Context, opts Options) error {
 		noPrompts:          opts.NoPrompts,
 		themePaths:         append([]string(nil), opts.ThemePaths...),
 		noThemes:           opts.NoThemes,
+	}
+	if s.ui == nil {
+		s.ui = NewUIHost()
 	}
 	s.loadResources()
 	s.maybeTrustPrompt()
@@ -538,6 +543,10 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	line = s.expandPastes(line)
+	if s.ui != nil && s.ui.hasDialog() {
+		s.ui.handleDialogLine(line)
+		return
+	}
 	if s.trustPrompt {
 		ans := strings.ToLower(strings.TrimSpace(line))
 		switch ans {
@@ -2210,6 +2219,10 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	s.rawIn = in
 	s.rawOut = out
 	s.restoreTerminal = restore
+	if s.ui != nil {
+		s.ui.SetInteractive(true)
+		defer s.ui.SetInteractive(false)
+	}
 	s.approvalCh = make(chan approvalCall, 1)
 	s.execDone = make(chan execOutcome, 1)
 	defer func() {
@@ -2312,6 +2325,18 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		input = []rune(masked)
 		displayCursor = len(input)
 	}
+	var uiSnap uiSnapshot
+	if s.ui != nil {
+		uiSnap = s.ui.snapshot()
+		for _, n := range uiSnap.notifications {
+			s.say(n)
+		}
+	}
+	if uiSnap.dialog != nil {
+		lines := uiSnap.dialog.lines()
+		input = []rune(strings.Join(lines, "\n"))
+		displayCursor = len([]rune(lines[len(lines)-1]))
+	}
 	inputRunes := []rune(string(input))
 	cur := s.cursor
 	if displayCursor >= 0 {
@@ -2338,6 +2363,16 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		footerLines = s.fullFooterLines(cols)
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
+	}
+	if uiSnap.footer != "" {
+		footerLines = strings.Split(uiSnap.footer, "\n")
+	}
+	if uiSnap.status != "" {
+		footerLines = append(footerLines, " "+uiSnap.status)
+	}
+	if s.busy && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
+		line := strings.TrimSpace(uiSnap.workingIndicator + " " + uiSnap.workingMessage)
+		footerLines = append(footerLines, " "+line)
 	}
 	footerHeight := len(footerLines)
 
@@ -2377,7 +2412,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if editorWinStart < 0 {
 		editorWinStart = 0
 	}
-	visible := rows - (2 + editorHeight + len(compLines) + footerHeight)
+	widgetHeight := 0
+	if uiSnap.widgetAbove != "" {
+		widgetHeight += len(strings.Split(uiSnap.widgetAbove, "\n"))
+	}
+	if uiSnap.widgetBelow != "" {
+		widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
+	}
+	visible := rows - (2 + editorHeight + len(compLines) + footerHeight + widgetHeight)
 	if visible < 1 {
 		visible = 1
 	}
@@ -2403,6 +2445,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				}
 			}
 		}
+		if uiSnap.header != "" {
+			appendLines(uiSnap.header)
+		}
 		for _, l := range s.transcript {
 			appendLines(l)
 		}
@@ -2417,7 +2462,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				hidden := len(tlines) - 4
 				tlines = append(tlines[:4], fmt.Sprintf("... %d more lines (Ctrl+T to expand)", hidden))
 			}
-			appendLines("thinking: " + strings.Join(tlines, "\n"))
+			label := "thinking:"
+			if uiSnap.hiddenThinkingText != "" {
+				label = uiSnap.hiddenThinkingText
+			}
+			appendLines(label + " " + strings.Join(tlines, "\n"))
 		}
 		if s.streamText != "" {
 			appendLines(s.streamText)
@@ -2533,6 +2582,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		outRows = append(outRows, line)
 	}
+	if uiSnap.widgetAbove != "" {
+		for _, wl := range strings.Split(uiSnap.widgetAbove, "\n") {
+			outRows = append(outRows, wl)
+		}
+	}
 	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.ruleCode(), s.colors))
 	for i := 0; i < editorHeight; i++ {
 		idx := editorWinStart + i
@@ -2549,6 +2603,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		outRows = append(outRows, text)
 	}
 	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.ruleCode(), s.colors))
+	if uiSnap.widgetBelow != "" {
+		for _, wl := range strings.Split(uiSnap.widgetBelow, "\n") {
+			outRows = append(outRows, wl)
+		}
+	}
 	for i, cl := range compLines {
 		if markdown.VisibleWidth(cl) > cols {
 			cl = markdown.Truncate(cl, cols)

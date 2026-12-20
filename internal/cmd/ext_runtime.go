@@ -206,11 +206,11 @@ func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, tr
 // dispatcher: extensions that advertised hooks in register() receive lifecycle
 // and agent events via Event(). Hook errors are isolated and never crash core.
 func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, func(context.Context, string, any), error) {
-	cleanup, warnings, dispatch, _, err := registerExtensionToolsFull(reg, workspace, trusted, explicitPaths, noDiscovery, timeout)
+	cleanup, warnings, dispatch, _, err := registerExtensionToolsFull(reg, workspace, trusted, explicitPaths, noDiscovery, timeout, nil)
 	return cleanup, warnings, dispatch, err
 }
 
-func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, func(context.Context, string, any), []extCommand, error) {
+func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration, ui ext.UI) (func(), []string, func(context.Context, string, any), []extCommand, error) {
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
@@ -287,7 +287,7 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 		var rt extToolRuntime
 		switch runtimeName {
 		case "lua":
-			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace})
+			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: ui})
 			if err != nil {
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
 				continue

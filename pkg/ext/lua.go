@@ -29,6 +29,23 @@ type LuaOptions struct {
 	MaxLogs int
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+	// UI receives optional TUI/CLI UI API calls from the extension.
+	UI UI
+}
+
+// UI is the optional UI capability contract exposed to extensions.
+type UI interface {
+	Notify(text string)
+	SetStatus(text string)
+	SetWidget(position, text string)
+	SetHeader(text string)
+	SetFooter(text string)
+	SetWorkingMessage(text string)
+	SetWorkingIndicator(text string)
+	SetHiddenThinkingLabel(text string)
+	Select(ctx context.Context, title string, options []string) (string, error)
+	Confirm(ctx context.Context, title string) (bool, error)
+	Input(ctx context.Context, title, defaultValue string) (string, error)
 }
 
 // LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
@@ -177,6 +194,7 @@ func (r *LuaRuntime) installAPI() {
 		"secrets": L.NewTable(),
 		"fs":      L.NewTable(),
 		"exec":    L.NewTable(),
+		"ui":      L.NewTable(),
 	})
 	secretsTable := weTable.RawGetString("secrets").(*lua.LTable)
 	setLuaFields(secretsTable, map[string]lua.LValue{
@@ -285,6 +303,120 @@ func (r *LuaRuntime) installAPI() {
 				return 0
 			}
 			L.Push(lua.LString(string(out)))
+			return 1
+		}),
+	})
+	uiTable := weTable.RawGetString("ui").(*lua.LTable)
+	uiCall := func(L *lua.LState, fn func(UI)) int {
+		if r.opts.UI == nil {
+			L.RaiseError("ui unavailable")
+			return 0
+		}
+		fn(r.opts.UI)
+		return 0
+	}
+	setLuaFields(uiTable, map[string]lua.LValue{
+		"notify": L.NewFunction(func(L *lua.LState) int {
+			text := L.CheckString(1)
+			return uiCall(L, func(ui UI) { ui.Notify(text) })
+		}),
+		"setStatus": L.NewFunction(func(L *lua.LState) int {
+			text := L.CheckString(1)
+			return uiCall(L, func(ui UI) { ui.SetStatus(text) })
+		}),
+		"setWidget": L.NewFunction(func(L *lua.LState) int {
+			pos, text := L.CheckString(1), L.CheckString(2)
+			return uiCall(L, func(ui UI) { ui.SetWidget(pos, text) })
+		}),
+		"setHeader": L.NewFunction(func(L *lua.LState) int {
+			text := L.CheckString(1)
+			return uiCall(L, func(ui UI) { ui.SetHeader(text) })
+		}),
+		"setFooter": L.NewFunction(func(L *lua.LState) int {
+			text := L.CheckString(1)
+			return uiCall(L, func(ui UI) { ui.SetFooter(text) })
+		}),
+		"setWorkingMessage": L.NewFunction(func(L *lua.LState) int {
+			text := L.CheckString(1)
+			return uiCall(L, func(ui UI) { ui.SetWorkingMessage(text) })
+		}),
+		"setWorkingIndicator": L.NewFunction(func(L *lua.LState) int {
+			text := L.CheckString(1)
+			return uiCall(L, func(ui UI) { ui.SetWorkingIndicator(text) })
+		}),
+		"setHiddenThinkingLabel": L.NewFunction(func(L *lua.LState) int {
+			text := L.CheckString(1)
+			return uiCall(L, func(ui UI) { ui.SetHiddenThinkingLabel(text) })
+		}),
+		"select": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.UI == nil {
+				L.RaiseError("ui unavailable")
+				return 0
+			}
+			title := L.CheckString(1)
+			var options []string
+			if L.GetTop() >= 2 {
+				if arr, ok := luaToGo(L.Get(2), 0).([]any); ok {
+					for _, v := range arr {
+						options = append(options, fmt.Sprint(v))
+					}
+				}
+			}
+			out, err := r.opts.UI.Select(context.Background(), title, options)
+			if err != nil {
+				L.RaiseError("ui.select: %v", err)
+				return 0
+			}
+			L.Push(lua.LString(out))
+			return 1
+		}),
+		"confirm": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.UI == nil {
+				L.RaiseError("ui unavailable")
+				return 0
+			}
+			ok, err := r.opts.UI.Confirm(context.Background(), L.CheckString(1))
+			if err != nil {
+				L.RaiseError("ui.confirm: %v", err)
+				return 0
+			}
+			L.Push(lua.LBool(ok))
+			return 1
+		}),
+		"input": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.UI == nil {
+				L.RaiseError("ui unavailable")
+				return 0
+			}
+			title := L.CheckString(1)
+			def := ""
+			if L.GetTop() >= 2 {
+				def = L.OptString(2, "")
+			}
+			out, err := r.opts.UI.Input(context.Background(), title, def)
+			if err != nil {
+				L.RaiseError("ui.input: %v", err)
+				return 0
+			}
+			L.Push(lua.LString(out))
+			return 1
+		}),
+		"editor": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.UI == nil {
+				L.RaiseError("ui unavailable")
+				return 0
+			}
+			title := L.CheckString(1)
+			def := ""
+			if L.GetTop() >= 2 {
+				def = L.OptString(2, "")
+			}
+			out, err := r.opts.UI.Input(context.Background(), title, def)
+			if err != nil {
+				L.RaiseError("ui.editor: %v", err)
+				return 0
+			}
+			L.Push(lua.LString(out))
 			return 1
 		}),
 	})

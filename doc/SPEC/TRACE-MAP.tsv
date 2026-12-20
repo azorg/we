@@ -157,7 +157,7 @@ REQ-TUI-014	PARTIAL	follow-tail, jump-to-latest, PageUp/Down, `/search`, scrollb
 REQ-TUI-015	PASS	`/model` picker, `/tree [filter]` интерактивный picker/форк, `/resume` picker, `/scoped-models`, `/thinking`, `/trust`, trust-модал при старте для проектных ресурсов, полное `/settings`; тесты `trust_prompt_test`/`command_registry_test`/tmux UI-006	-
 REQ-TUI-016	PARTIAL	темы/контраст/truecolor-hex; нет запроса палитры (OSC 10/11/4/DA1), авто-светлой/тёмной (OSC 2031), полной fallback-цепочки 256/16, dim-токенов	-
 REQ-TUI-017	PARTIAL	`pkg/markdown`/`pkg/diff`, sanitize, thinking preview; нет полного набора компонентов (tool/bash/compaction/branch/custom), стабильных незакрытых fences, ссылок/OSC 8, синтаксической подсветки, OSC 133 без утечки, LaTeX/Mermaid fallback	-
-REQ-TUI-018	PLANNED	UI-API расширений и оверлеи (`select/confirm/input/editor/custom`, `setStatus`/`setWidget`/рендереры) не реализованы	-
+REQ-TUI-018	PARTIAL	UIHost/`ext.UI`: `we.ui` notify/status/widget/header/footer/working/indicator/hidden-thinking + blocking select/confirm/input/editor диалоги и оверлеи в raw TUI, статус-маркировка, изоляция ошибок; тесты `uihost_test.go`/`ui_test.go`; нет custom-компонентов/рендереров сообщений/инструментов и UI-API для Go/Python-рантаймов	-
 REQ-TUI-019	PASS	`version.Banner` + `icon/we-ascii.{ans,txt}`, `internal/tui` welcome (banner+version+brief help), golden `startup-80x24`, `UI-001`/`UI-019`	-
 REQ-TUI-020	PASS	internal/tui TestCompactLayout40x10; scripts/tui-tmux-test.py UI-020	-
 REQ-TUI-021	PASS	`internal/tui/resources.go` секции `[Context]`/`[Extensions]`/`[Skill]` после баннера до версии (области/`none`, без секретов), `quiet-startup` `false|true|header`, `TestStartupResourceSections`, golden `startup-80x24`, tmux `UI-021`/`UI-001`	-
