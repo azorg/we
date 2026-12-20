@@ -185,6 +185,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		thinking = norm
 	}
+	thinking = clampThinking(cfg, resolved, thinking)
 	if permission == "" {
 		permission = cfg.PermissionMode
 	}

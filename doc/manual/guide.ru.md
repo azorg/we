@@ -640,6 +640,9 @@ human-токенах (`K`/`M`) и `TX:`/`RX:` в human-байтах (`B`/`K`/`M`
 (или Ctrl+End) возвращает к последнему сообщению.
 `--thinking high` (или суффикс модели `provider/model:high`) включает
 reasoning/thinking payload провайдера; уровни `off|minimal|low|medium|high|xhigh|max`.
+Для явно настроенной модели с `thinking: false` в `models.yaml` запрошенный
+уровень клампится к `off` и thinking-payload не отправляется (`thinking: true`
+разрешает его).
 `/model` открывает интерактивный выбор модели (стрелки/vim j/k, Enter, Esc).
 
 Выделение истории (`REQ-TUI-023`, `D-66`) различает запросы пользователя

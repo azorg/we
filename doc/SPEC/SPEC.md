@@ -852,8 +852,13 @@ pi/opencode/codewhale.
   переопределение `baseUrl`/`apiKey`, стриминг, tool calls, thinking/
   reasoning-режимы (payload по `D-39`: Anthropic budget_tokens, OpenAI
   reasoning_effort, Google thinkingConfig, Ollama think; кламп по
-  max_tokens), изображения — по возможностям модели. Проверка:
-  матрица провайдеров + smoke/unit-тесты `TestThinkingPayload*`.
+  max_tokens), изображения — по возможностям модели. Для явно
+  настроенной модели (`providers.<p>.models.<m>`) с `thinking: false`
+  запрошенный уровень thinking MUST клампиться к `off` (thinking-payload
+  MUST NOT отправляться); `thinking: true` разрешает payload; для
+  динамических/legacy моделей без метаданных переданный уровень
+  сохраняется. Проверка: матрица провайдеров + smoke/unit-тесты
+  `TestThinkingPayload*`, `TestRunThinkingClampedByModelCapability`.
 - `REQ-LLM-010 (MUST)` Ошибки/лимиты/ретраи/timeout'ы MUST быть явными
   (`SPEC-E`/`SPEC-F`), ошибки провайдера классифицированы (auth/rate-limit/
   network/context/overload/invalid-request/usage-limit), секреты не

@@ -249,7 +249,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			AppendSystemPrompt: appendText,
 			Subagents:          newSubagents(core.PermissionChat),
 			NoContextFiles:     noContext,
-			Thinking:           resolved.Thinking,
+			Thinking:           clampThinking(curCfg, resolved, resolved.Thinking),
 			Attachments:        attachments,
 			ModelInput:         resolved.ModelConfig.Input,
 		}, prompt)
@@ -361,7 +361,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Subagents:                  newSubagents(mode),
 			NoContextFiles:             noContext,
 			Pricing:                    pricingFromModel(resolved.ModelConfig),
-			Thinking:                   resolved.Thinking,
+			Thinking:                   clampThinking(curCfg, resolved, resolved.Thinking),
 			OnEvent:                    wrappedEvent,
 			Attachments:                attachments,
 			ModelInput:                 resolved.ModelConfig.Input,

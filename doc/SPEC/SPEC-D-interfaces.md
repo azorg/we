@@ -350,7 +350,11 @@ stdio (`command`,`args`,`env`,`cwd`)
   (`off|minimal|low|medium|high|xhigh|max`) маппится адаптерами:
   Anthropic `thinking.budget_tokens` (1024..32768, кламп по max_tokens−1024),
   OpenAI `reasoning_effort`, Google `thinkingConfig.thinkingBudget`, Ollama
-  `think`; `off` — поля не отправляются (`D-39`, `REQ-LLM-001`).
+  `think`; `off` — поля не отправляются (`D-39`, `REQ-LLM-001`). Для явно
+  настроенной модели с `thinking: false` запрошенный уровень (флаг,
+  суффикс, `/thinking`, RPC) клампится к `off` и payload не отправляется;
+  `thinking: true` разрешает payload; модели без явных метаданных
+  сохраняют переданный уровень.
 - Стоимость/энергия модели (необязательно): `input-cost`, `output-cost`,
   `cache-read-cost`, `cache-write-cost` (цена/1M токенов), `currency`,
   `power-watts`, `energy-price-kwh`, `energy-j-per-token`; задаются

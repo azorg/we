@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -46,6 +48,63 @@ func TestRunThinkingFlagPayload(t *testing.T) {
 		t.Errorf("model ref :medium did not set thinking payload: %v", got["thinking"])
 	}
 	_ = llm.NormalizeThinking
+}
+
+func TestRunThinkingClampedByModelCapability(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		bodies = append(bodies, body)
+		_, _ = w.Write([]byte(`{"id":"m","type":"message","role":"assistant","content":[{"type":"text","text":"ok"}]}`))
+	}))
+	defer srv.Close()
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	modelsYAML := `default-model: local/no-think
+providers:
+  local:
+    api: anthropic-messages
+    base-url: ` + srv.URL + `
+    models:
+      no-think:
+        thinking: false
+      can-think:
+        thinking: true
+`
+	if err := os.WriteFile(filepath.Join(agentDir, "models.yaml"), []byte(modelsYAML), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run := func(args ...string) string {
+		t.Helper()
+		bodies = nil
+		code, _, errOut := runMainWithIO(t, "", append([]string{
+			"run", "--api-key", "k", "--provider", "local", "--no-session",
+		}, args...)...)
+		if code != 0 {
+			t.Fatalf("run %v: code=%d err=%q", args, code, errOut)
+		}
+		if len(bodies) == 0 {
+			t.Fatalf("run %v: no request captured", args)
+		}
+		return errOut
+	}
+	// A configured model without the thinking capability clamps the flag to off.
+	run("--model", "no-think", "--thinking", "high", "hi")
+	if th, ok := bodies[len(bodies)-1]["thinking"]; ok {
+		t.Errorf("thinking=false model sent thinking payload via --thinking: %v", th)
+	}
+	// The :level suffix is clamped the same way.
+	run("--model", "no-think:medium", "hi")
+	if th, ok := bodies[len(bodies)-1]["thinking"]; ok {
+		t.Errorf("thinking=false model sent thinking payload via suffix: %v", th)
+	}
+	// A configured model with the capability keeps the payload.
+	run("--model", "can-think", "--thinking", "high", "hi")
+	th, _ := bodies[len(bodies)-1]["thinking"].(map[string]any)
+	if th == nil || th["budget_tokens"] != float64(7168) {
+		t.Errorf("thinking=true model payload = %v", bodies[len(bodies)-1]["thinking"])
+	}
 }
 
 // EOF: "run_thinking_test.go"

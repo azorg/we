@@ -562,7 +562,9 @@ token counters (`K`/`M`) and `TX:`/`RX:` human-readable byte counters
 (`B`/`K`/`M`, 1024-based, two decimal places, no space after `:` or before
 the suffix; reset for every request/iteration); cumulative session totals
 stay in the footer using the same labels and human format; typing continues (Enter queues a message)
-and Esc aborts. `/model` opens an
+and Esc aborts. For an explicitly configured model with `thinking: false` in
+`models.yaml`, the requested level is clamped to `off` and no thinking payload
+is sent (`thinking: true` enables it). `/model` opens an
 interactive model picker (arrows or j/k, Enter, Esc).
 
 The layout matches pi: transcript with padding and word wrap, editor framed by
