@@ -569,7 +569,7 @@ func ManagedModeError(mode string) string
 ```
 
 <a name="MatchModelPattern"></a>
-## func [MatchModelPattern](<models.go#L785-L822>)
+## func [MatchModelPattern](<models.go#L787-L824>)
 
 MatchModelPattern reports whether one --models pattern matches entry.
 Patterns accept provider/model or model globs (*, ?), exact or fuzzy
@@ -581,7 +581,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L861-L899>)
+## func [Migrate](<config.go#L865-L910>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -689,7 +689,7 @@ func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
 ```
 
 <a name="ParseModelPatterns"></a>
-## func [ParseModelPatterns](<models.go#L770-L779>)
+## func [ParseModelPatterns](<models.go#L772-L781>)
 
 ParseModelPatterns splits a comma-separated --models pattern list and
 trims empty entries.
@@ -699,7 +699,7 @@ func ParseModelPatterns(raw string) []string
 ```
 
 <a name="ParseModelRef"></a>
-## func [ParseModelRef](<models.go#L335-L358>)
+## func [ParseModelRef](<models.go#L337-L360>)
 
 ParseModelRef parses provider/model[:thinking].
 
@@ -739,7 +739,7 @@ func ProbeEndpoint(baseURL string) (bool, string)
 ```
 
 <a name="RecordLastModel"></a>
-## func [RecordLastModel](<models.go#L297-L326>)
+## func [RecordLastModel](<models.go#L297-L328>)
 
 RecordLastModel persists ref as the last user-selected model in the models
 file under dir. default-model: last resolves it on later launches.
@@ -749,7 +749,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L919-L936>)
+## func [Render](<config.go#L930-L947>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -758,7 +758,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L902-L916>)
+## func [Reset](<config.go#L913-L927>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -767,7 +767,7 @@ func Reset(dir string) ([]string, error)
 ```
 
 <a name="ResolveAPIKey"></a>
-## func [ResolveAPIKey](<models.go#L633-L658>)
+## func [ResolveAPIKey](<models.go#L635-L660>)
 
 ResolveAPIKey returns the credential for a resolved model using the order:
 explicit env var (APIKeyEnv), conventional env var, auth.json entry.
@@ -1121,7 +1121,7 @@ func (c Config) DefaultModelRef() (string, error)
 ```
 
 <a name="Config.ListModels"></a>
-### func (Config) [ListModels](<models.go#L683-L749>)
+### func (Config) [ListModels](<models.go#L685-L751>)
 
 ListModels returns sorted configured models.
 
@@ -1149,7 +1149,7 @@ func (c *Config) MutateModel(ref string, fn func(*Model) error) error
 ```
 
 <a name="Config.Normalize"></a>
-### func (*Config) [Normalize](<models.go#L361-L388>)
+### func (*Config) [Normalize](<models.go#L363-L390>)
 
 Normalize fills compatibility fields and canonical API aliases in place.
 
@@ -1203,7 +1203,7 @@ func (c *Config) RemoveProvider(name string) error
 ```
 
 <a name="Config.Resolve"></a>
-### func (Config) [Resolve](<models.go#L482-L505>)
+### func (Config) [Resolve](<models.go#L484-L507>)
 
 Resolve resolves a model reference (empty uses default-model) into a full
 provider/model/API selection.
@@ -1444,7 +1444,7 @@ type ModelEntry struct {
 ```
 
 <a name="FilterModels"></a>
-### func [FilterModels](<models.go#L753-L766>)
+### func [FilterModels](<models.go#L755-L768>)
 
 FilterModels returns entries whose ref/provider/model/name contains query
 (case-insensitive). An empty query returns all entries.
@@ -1454,7 +1454,7 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry
 ```
 
 <a name="FilterModelsByPatterns"></a>
-### func [FilterModelsByPatterns](<models.go#L826-L840>)
+### func [FilterModelsByPatterns](<models.go#L828-L842>)
 
 FilterModelsByPatterns keeps entries matching any --models pattern. An
 empty pattern list returns all entries.
@@ -1862,7 +1862,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L851-L857>)
+### func (*Store) [Save](<config.go#L855-L861>)
 
 SaveStore saves cfg into the store directory.
 

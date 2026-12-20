@@ -1363,3 +1363,23 @@ tmux `UI-037`; bug `0031`.
 `TestConfigLockFilesUseLockDir`, `TestLegacyConfigLocksRemovedOnWrite`,
 `TestConfigLockMigrationBackupStaysBesideConfig`,
 `TestConfigLockPreservesSymlinkAndMode`.
+
+`D-99` ПРИНЯТО 2026-12-20 (указание Автора: «Давай возьмём реализацию»;
+уточнение: `/theme`/`/lang` можно позже включить как алиасы к
+`/config theme`/`/config lang`, поддержку алиасов заложить в движок;
+CLI может использовать практически тот же синтаксис с `/`). Принято
+единое дерево `config` для CLI/TUI с ветками по стемам файлов
+(`config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`) и
+каноническим путём `<ветка>:<путь>`, одним путём изменения и полным
+`TAB`/`Enter`/`Esc` на каждом уровне; обобщённое UI-независимое ядро —
+публичный `pkg/menu` (дерево/сессии/`Source`/`View`/`TAB`/выбор/
+операции/явные алиасы; только stdlib, без `internal/*`, IO/ANSI/YAML).
+Дерево/валидация/запись — в `internal/config`, адаптеры/рендер — в
+`internal/cliui`/`internal/tui`/`internal/cmd`; старые дублирующие
+команды/алиасы удаляются без обратной совместимости (активная карта
+алиасов по умолчанию пуста; возможные `/theme`→`config:theme`,
+`/lang`→`config:ui.lang` — через `Tree.AddAlias` без второго
+обработчика). `NormalizeToken` допускает необязательный ведущий `/`
+для общего синтаксиса CLI/TUI. Решение: `ADR-0022`, план `0067`,
+`REQ-TUI-005/028`, `REQ-CFG-019`; этап 4.2 (`pkg/menu`) выполнен
+2026-12-20 (`pkg/menu/menu_test.go`, fuzz `FuzzResolve`).

@@ -2858,6 +2858,29 @@
   Windows/arm64 cross-build PASS; артефакт `build/lockdir/`; push не
   выполнялся (`D-07`).
 
+## Сессия 2026-12-20: ADR-0022/D-99 — старт реализации, `pkg/menu` (WE-0070.2)
+
+- Автор: «Давай возьмём реализацию»; уточнение — `/theme`/`/lang` можно
+  позже сделать алиасами к `/config theme`/`/config lang`, поддержку
+  алиасов заложить в движок; CLI может использовать практически тот же
+  синтаксис с `/`.
+- Реализован `pkg/menu` (stdlib-only): дерево/`Node`/`Kind`/`ValueKind`,
+  валидация путей/иерархии, явные алиасы
+  (`AddAlias`/`ResolveAlias`/`Resolve`), `NormalizeToken` с необязательным
+  ведущим `/`, порты `Source`/`Selector`/`Actioner`, `Session`
+  (`Goto/Enter/Back/Cancel/Input/Cycle/Submit/Unset`), `View`/`Item` с
+  `(i/N)`, `TAB`-цикл без автопробела/закрытия, fail-closed ошибки
+  `Source`, скрытые значения секретных листьев; тесты
+  `pkg/menu/menu_test.go` (navigation/cycle/choices/fail-closed/secret/
+  selection/operation/alias) и fuzz `FuzzResolve`.
+- Обновлены ADR-0022 (ПРИНЯТО, round 5), план 0067 (В РАБОТЕ, этап 4.2
+  выполнен), SPEC (`REQ-TUI-005`, `SPEC-T` §5.3b: активная поверхность
+  без алиасов, движок поддерживает явные алиасы и общий токен с `/`);
+  `D-99`, `doc/ARCHITECTURE.md`.
+- Проверки: `go test ./pkg/menu -count=1` PASS; далее — интеграция
+  каталога дерева/`Source` в `internal/config` и адаптеров CLI/TUI
+  (этапы 4.3–4.7). Push не выполнялся (`D-07`).
+
 ## Сессия 2026-12-20: SPEC/ADR — дерево `config` и полный `TAB` зафиксированы
 
 - Дополнены `doc/ai/adr/0022-schema-addressed-config-command.md` и

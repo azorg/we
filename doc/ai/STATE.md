@@ -1473,6 +1473,26 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   PASS, `make check` PASS (tmux 38/38), Windows/arm64 cross-build PASS;
   артефакт `build/lockdir/`. Push не выполнялся (`D-07`).
 
+## Сессия 2026-12-20: ADR-0022/D-99 — старт реализации, этап 4.2 `pkg/menu` (В РАБОТЕ)
+
+- Автор утвердил реализацию ADR-0022/плана 0067 и уточнил: `/theme`
+  или `/lang` можно позже включить как алиасы к `/config theme` и
+  `/config lang`; поддержку алиасов заложить в движок; CLI может
+  использовать практически тот же синтаксис с `/`.
+- Реализован публичный `pkg/menu` (stdlib-only, без `internal/*`/IO/
+  ANSI/YAML): `Tree`/`Node`/`Kind`/`ValueKind`, валидация,
+  `AddAlias`/`ResolveAlias`/`Resolve`, `NormalizeToken` (необязательный
+  ведущий `/`), `Source`/`Selector`/`Actioner`, `Session`
+  (`Goto/Enter/Back/Cancel/Input/Cycle/Submit/Unset`), структурированный
+  `View`/`Item` с `(i/N)`, `TAB`-цикл без пробела/закрытия, fail-closed
+  ошибки, скрытые секретные листья; black-box/fuzz-тесты
+  `pkg/menu/menu_test.go`.
+- Обновлены ADR-0022 (принят, round 5), план 0067 (статус В РАБОТЕ,
+  этап 4.2 выполнен), SPEC (`REQ-TUI-005`, `REQ-TUI-028`,
+  `SPEC-T` §5.3b): активная поверхность без алиасов, движок готов к
+  явным алиасам; следующий этап — каталог дерева/`Source` в
+  `internal/config` и адаптеры CLI/TUI.
+
 ## Сессия 2026-12-20: SPEC/ADR — дерево `config` и полный `TAB` (ПРЕДЛОЖЕНО)
 
 - ADR-0022 и план 0067 уточнены по указаниям Автора: меню — **дерево**
