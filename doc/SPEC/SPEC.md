@@ -654,6 +654,33 @@ pi/opencode/codewhale.
   без ANSI, значение окрашено семантически темой. Проверка:
   unit-тесты `internal/tui`/`internal/config`, golden/PTY без регресса,
   tmux `UI-034`, руководства RU/EN; `SPEC-T` §2.1.4/2.1.6/5.7/6.
+- `REQ-TUI-029 (MUST)` **Содержимое строк футера в режимах работы и
+  ввода; `cost:` после `model:` при `Working`.** В полном футере (80x24+)
+  строка 1 MUST иметь порядок `dir:<путь>  git:<ветка|->  model:<модель|not configured>`,
+  а строка 2 в режиме ввода (не busy) — `sess:  ctx:  RXtok:  TXtok:` +
+  необязательные `TX:  RX:` (при трафике), `cost:` (только при
+  настроенном тарифе модели) + `mode:  think:  rules:` в этом порядке.
+  В режиме работы модели (busy, включая `Retrying`) строка 2 MUST
+  показывать спиннер + `Working`/`Retrying (i/n) in Ns... (Esc to cancel)`,
+  необязательный `<rate>tok/s` (`REQ-TUI-027`) и затем
+  `RXtok:  TXtok:  TX:  RX:  [Esc abort]` (счётчики текущей итерации,
+  `REQ-TUI-013`); `cost:` на строке 2 в работе не дублируется. Во время
+  работы модели после `model:...` на строке 1 MUST выводиться поле
+  `  cost:<значение>` (`REQ-LLM-012/014`) **только если у модели настроен
+  тариф и вся строка 1 вместе с полем помещается в ширину терминала
+  `cols` без переноса/усечения**; иначе (или без тарифа) `cost:` на
+  строке 1 MUST отсутствовать, а поле MUST NOT переноситься/разрываться;
+  в режиме ввода `cost:` на строке 1 отсутствует всегда. В компактном
+  футере (<80 колонок или <24 строк) одна строка: в работе — спиннер +
+  `Working`/`Retrying` + необязательный `tok/s` + `RXtok:`/`TXtok:` (без
+  `model:`/`cost:`), в вводе — сокращённые `dir:`/`model:` (без
+  провайдера), затем при достаточной ширине/высоте поля `mode:`,
+  `think:`, `sess:`, `ctx:`, `cost:` в этом порядке (поля сверх ширины
+  опускаются). Проверка: `TestBusyFooterShowsCostAfterModelOnlyWhenItFits`,
+  `TestWorkingStatusShowsCurrentIterationCounters`,
+  `TestWorkingStatusShowsTokenRateAfterWorking`, `TestCompactLayout40x10`,
+  `UI-018`, `UI-020`, `UI-034`, `UI-040`, golden/PTY/tmux; `SPEC-T`
+  §2.1.6/5.7.
 
 ### 4.3. Совместимость и паритет с аналогами
 

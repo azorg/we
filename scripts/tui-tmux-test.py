@@ -1626,6 +1626,56 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("welight"):
                 tmux.kill_session("welight")
 
+    # UI-040 busy footer keeps cost after model on the first line when it fits
+    def ui040():
+        mock = MockBurstStreamLLM(duration=2.0)
+        try:
+            cost_agent = os.path.join(work, "agent_cost")
+            os.makedirs(cost_agent, exist_ok=True)
+            with open(os.path.join(cost_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\ntheme: dark\n")
+            with open(os.path.join(cost_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: openai-completions\n"
+                    f"    base-url: http://127.0.0.1:{mock.port()}/v1\n"
+                    f"    models:\n      m1:\n"
+                    f"        input-cost: 0.30\n"
+                    f"        output-cost: 1.20\n"
+                    f"        currency: USD\n"
+                )
+            if tmux.has_session("wecost"):
+                tmux.kill_session("wecost")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(cost_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("wecost", cmd, ws, 80, 24)
+            tmux.wait_text("wecost", "dir:", 6)
+            tmux.send("wecost", text="cost check")
+            tmux.send("wecost", key="Enter")
+            lines = tmux.wait_until(
+                "wecost",
+                lambda ls: any("Working" in l for l in ls)
+                and any("model:" in l and "cost:" in l for l in ls),
+                5,
+                "Working status with cost on footer line 1",
+            )
+            model_line = next(l for l in lines if "model:" in l)
+            status_line = next(l for l in lines if "Working" in l)
+            check(model_line.startswith("dir:"), f"UI-040 model/cost line is not footer line 1: {model_line!r}")
+            check(model_line.find("model:") < model_line.find("cost:"),
+                  f"UI-040 cost is not after model: {model_line!r}")
+            check("cost:" not in status_line, f"UI-040 duplicate cost on Working line: {status_line!r}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-040 row wider than 80")
+            save_artifact("UI-040", "wecost")
+            tmux.send("wecost", key="Escape")
+            return "Working footer line 1 shows cost after model when width fits"
+        finally:
+            mock.close()
+            if tmux.has_session("wecost"):
+                tmux.kill_session("wecost")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1664,6 +1714,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-037", ui037)
     record("UI-038", ui038)
     record("UI-039", ui039)
+    record("UI-040", ui040)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

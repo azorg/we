@@ -192,6 +192,15 @@ func (s *session) footerModel() (string, string) {
 	return s.modelRef, s.theme.Prompt
 }
 
+// footerSegmentsWidth returns the visible width of plain footer segment text.
+func footerSegmentsWidth(segs []footerSegment) int {
+	width := 0
+	for _, seg := range segs {
+		width += markdown.VisibleWidth(seg.text)
+	}
+	return width
+}
+
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
 func (s *session) fullFooterLines(cols int) []string {
@@ -199,11 +208,20 @@ func (s *session) fullFooterLines(cols int) []string {
 	path := sanitize(displayHomePath(s.opts.WorkDir))
 	branch := displayOr(s.gitBranch(), "-")
 	modelText, modelFG := s.footerModel()
-	line1 := s.renderFooterLine([]footerSegment{
+	line1Segs := []footerSegment{
 		{"dir:", s.theme.Muted}, {path, s.theme.Header},
 		{"  git:", s.theme.Muted}, {branch, s.theme.Success},
 		{"  model:", s.theme.Muted}, {modelText, modelFG},
-	})
+	}
+	if s.busy {
+		if cost, ok := s.costText(); ok {
+			costSegs := []footerSegment{{"  cost:", s.theme.Muted}, {cost, s.footerCostFG()}}
+			if footerSegmentsWidth(line1Segs)+footerSegmentsWidth(costSegs) <= cols {
+				line1Segs = append(line1Segs, costSegs...)
+			}
+		}
+	}
+	line1 := s.renderFooterLine(line1Segs)
 	var line2 string
 	switch {
 	case s.picker != "":

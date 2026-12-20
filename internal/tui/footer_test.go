@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/markdown"
 )
 
 func renderColoredSession(t *testing.T, themeName string) string {
@@ -112,6 +114,70 @@ func TestFooterHidesModelUntilSetupComplete(t *testing.T) {
 	full = strings.Join(s.fullFooterLines(200), "\n")
 	if !strings.Contains(full, "model:cloud/model") {
 		t.Errorf("configured footer missing model: %q", full)
+	}
+}
+
+func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m": {InputCost: 1, OutputCost: 2, Currency: "USD", ContextWindow: 128000},
+		}},
+	}
+	cfg.DefaultModel = "p/m"
+	s := &session{
+		cfg: cfg, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: th,
+		opts: Options{WorkDir: "/tmp/project"}, busy: true,
+		usage:      core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"},
+		iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
+	}
+	base := "dir:/tmp/project  git:-  model:p/m"
+	costSeg := "  cost:$0.0123"
+	fitCols := markdown.VisibleWidth(base) + markdown.VisibleWidth(costSeg)
+	lines := s.fullFooterLines(200)
+	if len(lines) != 2 {
+		t.Fatalf("busy full footer lines = %d, want 2: %q", len(lines), lines)
+	}
+	if lines[0] != base+costSeg {
+		t.Errorf("busy footer line 1 = %q, want %q", lines[0], base+costSeg)
+	}
+	if !strings.Contains(lines[1], "Working") || strings.Contains(lines[1], "cost:") {
+		t.Errorf("busy footer line 2 must show Working without cost: %q", lines[1])
+	}
+	// At the exact minimal width cost still fits; one column narrower it is
+	// omitted, not wrapped or truncated.
+	lines = s.fullFooterLines(fitCols)
+	if len(lines) < 2 || lines[0] != base+costSeg {
+		t.Errorf("fit-width busy footer line 1 = %q, want %q (lines=%q)", lines[0], base+costSeg, lines)
+	}
+	lines = s.fullFooterLines(fitCols - 1)
+	if lines[0] != base {
+		t.Errorf("narrow busy footer line 1 = %q, want %q", lines[0], base)
+	}
+	if strings.Contains(strings.Join(lines, "\n"), "cost:") {
+		t.Errorf("narrow busy footer leaked cost: %q", lines)
+	}
+	// When idle, line 1 stays model-only and cost remains on footer line 2.
+	s.busy = false
+	lines = s.fullFooterLines(200)
+	if len(lines) != 2 || lines[0] != base {
+		t.Errorf("idle footer line 1 = %q, want %q (lines=%q)", lines[0], base, lines)
+	}
+	if !strings.Contains(lines[1], "cost:$0.0123") {
+		t.Errorf("idle footer line 2 missing cost: %q", lines[1])
+	}
+	// Without a configured tariff there is no cost field while busy.
+	s.busy = true
+	s.cfg = config.Default()
+	lines = s.fullFooterLines(200)
+	if strings.Contains(strings.Join(lines, "\n"), "cost:") {
+		t.Errorf("busy footer showed cost without tariff: %q", lines)
+	}
+	// Compact layout keeps its single-line Working status (no model/cost line).
+	compact := s.compactFooterLines(80, 24)[0]
+	if strings.Contains(compact, "model:") || strings.Contains(compact, "cost:") {
+		t.Errorf("compact busy footer must not append model/cost: %q", compact)
 	}
 }
 

@@ -3005,3 +3005,28 @@
   инструмента); вариант фикса — за Автором.
 - Гейты: `scripts/check-scaffold.sh` PASS (links checked=675, broken=0);
   код/контракты не менялись; `build/research/0012/` в `.gitignore`.
+## Сессия 2026-12-20: `cost:` после `model:` в `Working` и контракт строк футера (WE-0074)
+
+- По указанию Автора: во время `Working` в первой строке полного футера
+  после `model:...` показывать `cost:...` при достаточной ширине
+  терминала; содержимое строк футера в режимах работы и ввода явно
+  зафиксировать в SPEC.
+- SPEC/решение: `REQ-TUI-029`, `D-104`, `SPEC-T` §2.1.6/5.7 (полный и
+  компактный футер в работе/вводе, условие показа `cost:` в строке 1),
+  `SPEC-Q` `AC-TUI-01`, `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (185 строк),
+  `TUI-CHECKS.tsv` (`UI-040`), SKILL `we-tui-testing`, протокол
+  `0001.tui-pi-parity.md`, руководство RU/EN, план `0070`.
+- Код: `internal/tui/footer.go` — `fullFooterLines` добавляет
+  `  cost:...` после `model:` только при `busy`, настроенном тарифе и
+  если видимая ширина строки 1 с полем не больше `cols`; helper
+  `footerSegmentsWidth`; компактный футер без изменений.
+- Тесты: `TestBusyFooterShowsCostAfterModelOnlyWhenItFits` (порядок,
+  точная минимальная ширина, пропуск на 1 колонку уже без переноса,
+  режим ввода, отсутствие тарифа, компактный футер), tmux `UI-040`
+  (mock SSE с тарифом, `Working`, `cost:` после `model:` в первой строке
+  футера, отсутствие дубля в статусной строке, ширина ≤80).
+- Проверки: `go test ./internal/tui -count=1` PASS; `make build`;
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` —
+  39/39 PASS; `make trace-check`, `make glossary-check`,
+  `docs-i18n-check`, `make blanklines-check` PASS; полный `make check`
+  (с `AI_RND=/home/user/work/ai-rnd`) — PASS. Пуш не выполнялся (`D-07`).

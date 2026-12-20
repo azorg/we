@@ -1557,3 +1557,26 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   PASS, `make check` PASS; `REQ-AGENT-003` в `TRACE*.tsv` дополнен тестом.
 - Дефект `doc/ai/bugs/0035.subagent-parent-model-bare-id.md` (P1,
   ИСПРАВЛЕН), артефакты `build/bugs/0035/`. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-20: `cost:` после `model:` в `Working` и контракт строк футера (WE-0074)
+
+- По указанию Автора реализовано: в полном футере (80x24+) во время
+  работы модели (`Working`/`Retrying`) первая строка после `model:...`
+  показывает `  cost:...` при настроенном тарифе и только если вся
+  строка 1 вместе с полем помещается в ширину терминала без переноса/
+  усечения; иначе (и без тарифа) поле на строке 1 отсутствует; в режиме
+  ввода `cost:` остаётся на строке 2.
+- Содержимое и порядок строк полного/компактного футера в режимах работы
+  и ввода явно зафиксированы: `REQ-TUI-029`, `D-104`, `SPEC-T`
+  §2.1.6/5.7, `AC-TUI-01`, `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv`
+  (185 строк: 177 PASS/1 PLANNED/7 PROC), `TUI-CHECKS.tsv` (`UI-040`),
+  SKILL, протокол `0001.tui-pi-parity.md`, руководство RU/EN, план
+  `0070`.
+- Реализация/тесты: `internal/tui/footer.go` (`fullFooterLines`,
+  `footerSegmentsWidth`), `TestBusyFooterShowsCostAfterModelOnlyWhenItFits`,
+  tmux `UI-040`; `go test ./internal/tui -count=1`, `make build`,
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux`
+  (39/39 PASS), `make trace-check`, `make glossary-check`,
+  `docs-i18n-check`, `make blanklines-check`, полный `make check`
+  (`AI_RND=/home/user/work/ai-rnd`) — PASS. Пуш не выполнялся (`D-07`).
+- Остатков/открытых вопросов по задаче нет.

@@ -567,7 +567,17 @@ for example `12.3tok/s`) from a sliding window `tps-window-seconds` (1..60,
 default 5; `we config set tps-window-seconds 5`, `/config tps-window 5`),
 in both full and compact footers; cumulative session totals
 stay in the footer using the same labels and human format; typing continues (Enter queues a message)
-and Esc aborts. For an explicitly configured model with `thinking: false` in
+and Esc aborts. In the full footer (80x24+) the first line shows
+`dir:`/`git:`/`model:`; while the model works, `cost:` is shown after
+`model:` only when a tariff is configured and the whole line with the field
+fits the terminal width (otherwise the field is omitted and not wrapped).
+The second line while working is the spinner + `Working`/`Retrying`, optional
+`tok/s`, then `RXtok:`/`TXtok:`/`TX:`/`RX:` and `[Esc abort]`; in input mode
+it is `sess:`/`ctx:`/`RXtok:`/`TXtok:`, optional `TX:`/`RX:` for traffic,
+`cost:` with a tariff, then `mode:`/`think:`/`rules:`. The compact footer is
+one line: while working `Working`/`Retrying` + `tok/s` + `RXtok:`/`TXtok:`
+(no `model:`/`cost:`), in input mode shortened `dir:`/`model:` plus extra
+fields as width allows. For an explicitly configured model with `thinking: false` in
 `models.yaml`, the requested level is clamped to `off` and no thinking payload
 is sent (`thinking: true` enables it). `/model` opens an
 interactive model picker (arrows or j/k, Enter, Esc).
