@@ -86,6 +86,12 @@ type Config struct {
 
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
+
+	// StrictConfig treats unknown configuration keys as errors instead of warnings (WE_STRICT_CONFIG=true also enables it).
+	StrictConfig bool `yaml:"strict-config" json:"strict-config"`
+
+	// Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted).
+	Warnings []string `yaml:"-" json:"-"`
 }
 
 // UIConfig groups interface settings.
@@ -155,6 +161,7 @@ func Default() Config {
 		MaxTokens:           2048,
 		MaxSteps:            20,
 		LogLevel:            "info",
+		StrictConfig:        false,
 	}
 }
 
@@ -305,12 +312,17 @@ func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
 			if !errors.Is(err, os.ErrNotExist) {
 				return cfg, fmt.Errorf("config: read %s: %w", path, err)
 			}
+		} else if err := checkUnknownKeys(&cfg, path, "config"); err != nil {
+			return cfg, err
 		}
 		if mp := ModelsPathFor(path); mp != "" {
 			if _, err := os.Stat(mp); err == nil {
 				var mf ModelsFile
 				if err := yconf.Read(&mf, mp); err != nil {
 					return cfg, fmt.Errorf("config: read models %s: %w", mp, err)
+				}
+				if err := checkUnknownKeys(&cfg, mp, "models"); err != nil {
+					return cfg, err
 				}
 				applyModelsFile(&cfg, mf)
 			}
@@ -323,6 +335,9 @@ func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
 			if err := yconf.Read(&mf, mp); err != nil {
 				return cfg, fmt.Errorf("config: read models %s: %w", mp, err)
 			}
+			if err := checkUnknownKeys(&cfg, mp, "models"); err != nil {
+				return cfg, err
+			}
 			applyModelsFile(&cfg, mf)
 		}
 	}
@@ -332,6 +347,9 @@ func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
 			if err := yconf.Read(&proj, projPath); err != nil {
 				return cfg, fmt.Errorf("config: read project %s: %w", projPath, err)
 			}
+			if err := checkUnknownKeys(&proj, projPath, "config"); err != nil {
+				return cfg, err
+			}
 			proj.PermissionMode = narrowerPermissionMode(cfg.PermissionMode, proj.PermissionMode)
 			proj.Redaction = narrowerRedaction(cfg.Redaction, proj.Redaction)
 			cfg = proj
@@ -340,6 +358,9 @@ func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
 			var mf ModelsFile
 			if err := yconf.Read(&mf, projModels); err != nil {
 				return cfg, fmt.Errorf("config: read project models %s: %w", projModels, err)
+			}
+			if err := checkUnknownKeys(&cfg, projModels, "models"); err != nil {
+				return cfg, err
 			}
 			applyModelsFile(&cfg, mf)
 		}

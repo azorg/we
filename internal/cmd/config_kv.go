@@ -90,6 +90,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = cfg.UI.Lang
 	case "subagent-max-depth":
 		value = strconv.Itoa(cfg.SubagentMaxDepth)
+	case "strict-config":
+		value = strconv.FormatBool(cfg.StrictConfig)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
 		return 2
@@ -262,6 +264,12 @@ func runConfigSet(streams IO, args []string) int {
 				return fmt.Errorf("subagent-max-depth must be an integer >= 1")
 			}
 			c.SubagentMaxDepth = n
+		case "strict-config":
+			b, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("strict-config must be true or false")
+			}
+			c.StrictConfig = b
 		default:
 			return fmt.Errorf("unknown or unsupported key %q", rest[0])
 		}
@@ -350,6 +358,8 @@ func runConfigUnset(streams IO, args []string) int {
 			c.UI.Lang = config.Default().UI.Lang
 		case "subagent-max-depth":
 			c.SubagentMaxDepth = config.Default().SubagentMaxDepth
+		case "strict-config":
+			c.StrictConfig = config.Default().StrictConfig
 		default:
 			return fmt.Errorf("unknown or non-resettable key %q", rest[0])
 		}

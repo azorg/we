@@ -27,7 +27,7 @@ REQ-BUILD-001	PASS	статическая сборка, `pkg/EXTERNAL.md`, ве�
 REQ-BUILD-002	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
 REQ-BUILD-010	PARTIAL	Linux, Windows cross-build/Wine smoke (SKIP без wine), macOS планы; arm64-сборка не в гейте	-
 REQ-CERT-001	PLANNED	doc/ai/audit/0049.spec-compliance-gap.md	-
-REQ-CFG-001	PARTIAL	YAML/JSON, env, валидация, проектный overlay `D-34`; нет полного schema-поля и строгого режима неизвестных ключей	-
+REQ-CFG-001	PASS	YAML по умолчанию/JSON второй, env/project/user/defaults precedence, валидация fail-closed, неизвестные ключи warning + strict-config/WE_STRICT_CONFIG, секреты только auth/env; тесты `TestUnknownKeys*`, config/service/models	-
 REQ-CFG-002	PASS	пути config/models/auth/permissions/mcp/trust/keybindings/extensions/sessions/ext	-
 REQ-CFG-003	PASS	yconf сохраняет комментарии/порядок/неизвестные ключи, атомарная запись; тесты	-
 REQ-CFG-005	PARTIAL	`/wizard` и `config wizard` работают, credential без эха/логов; нет полного приёмочного сценария облако+локально на чистом конфиге	-
@@ -35,7 +35,7 @@ REQ-CFG-006	PASS	≥4 API × ≥16 моделей, произвольное чи
 REQ-CFG-007	PARTIAL	CLI/TUI wizard используют один сервис; проверка подключения и полная эквивалентность операций не покрыты	-
 REQ-CFG-008	PASS	YAML по умолчанию, JSON второй/legacy, миграции, тесты	-
 REQ-CFG-009	PARTIAL	`config get/set/unset` покрывают все поля `Config` (`tui-mode`, `quiet-startup`, `mouse`, `log-level`, лимиты, `session-dir`, `redaction.*`, `last-model`, провайдеры/модели через `config provider/model`), `/settings` пункты 1–22 включая live redaction; исправлена очистка omitempty-ключей при `Save`; остаётся полное меню по секциям/поиск/go-doc подсказки и редактирование провайдеров/моделей в `/settings`	-
-REQ-CFG-010	PARTIAL	`tools/confdocs` и `make confdocs-check` работают для текущих 5 типов; при расширении схемы комментарии должны покрыть все новые поля	-
+REQ-CFG-010	PASS	`tools/confdocs` генерирует `internal/config/docs_gen.go` из go doc всех типов Config/Provider/Model/Redaction/Compaction/UI/ModelsFile, `make confdocs-check` в `make check`, комментарии сохраняются yconf	-
 REQ-CFG-011	PASS	стоимость/энергия в `models.yaml`, валидация, round-trip, `we models --json`	-
 REQ-CFG-012	PASS	`default-model` поддерживает явную ссылку, `last`/`default`/`auto`, `last-model` в `models.yaml`, выбор в CLI/TUI сохраняется (`RecordLastModel`), `/settings` и мастер редактируют селектор, субагенты через `Resolve`, тесты `default_model_test.go` (config/cmd/tui)	-
 REQ-CLI-001	PASS	диспетчер, `run/-p`, `--mode`, default-промпт, `--list-models`, `--models`, `-r/--resume`, `--fork`, `--name`, ресурсные флаги (`-e/-ne`, `--skill/-ns`, `--prompt-template/-np`, `--theme/--use-theme/--no-themes`, `-nc`), `--tui-mode`, `--verbose`, `--offline`, `--export`, `-a/-na`, `--`, `@files`/stdin, help/version, глобальный `--agent-dir`; тесты `internal/cmd/cli_flags_test.go`/`export_test.go`	-

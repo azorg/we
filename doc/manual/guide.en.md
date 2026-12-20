@@ -29,7 +29,10 @@ we config edit                  # open $VISUAL/$EDITOR (default vi) and validate
 
 All `we` configuration files default to YAML; JSON is supported as the
 second format (`config.json`, `auth.json`, `permissions.json`). An existing
-JSON file is read and keeps its format when updated.
+JSON file is read and keeps its format when updated. Unknown configuration
+keys produce a warning (shown by `we config validate/show`) and are preserved
+on save; set `strict-config: true` or `WE_STRICT_CONFIG=true` to fail closed
+with an error instead.
 
 ### Providers and models
 

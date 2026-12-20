@@ -105,13 +105,20 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we config show: %v\n", err)
 			return 1
 		}
+		for _, warning := range cfg.Warnings {
+			fmt.Fprintf(streams.Stderr, "we config show: warning: %s\n", warning)
+		}
 		_, _ = streams.Stdout.Write(data)
 		return 0
 	case "validate":
 		wd, _ := os.Getwd()
-		if _, err := config.LoadWorkspace(path, wd, path == "" && projectTrusted(wd)); err != nil {
+		cfg, err := config.LoadWorkspace(path, wd, path == "" && projectTrusted(wd))
+		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we config validate: %v\n", err)
 			return 1
+		}
+		for _, warning := range cfg.Warnings {
+			fmt.Fprintf(streams.Stderr, "we config validate: warning: %s\n", warning)
 		}
 		fmt.Fprintln(streams.Stdout, "config: ok")
 		return 0

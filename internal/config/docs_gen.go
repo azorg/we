@@ -29,10 +29,12 @@ func generatedDocs() yconf.DocComments {
 				"Redaction":           {"Redaction controls reversible masking of sensitive data at the LLM boundary."},
 				"ScrollLines":         {"ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3)."},
 				"SessionDir":          {"SessionDir overrides the session storage directory when non-empty."},
+				"StrictConfig":        {"StrictConfig treats unknown configuration keys as errors instead of warnings (WE_STRICT_CONFIG=true also enables it)."},
 				"SubagentMaxDepth":    {"SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents)."},
 				"Theme":               {"Theme selects the TUI color scheme (built-in or user YAML theme)."},
 				"TuiMode":             {"TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI."},
 				"UI":                  {"UI groups interface settings (language, etc.)."},
+				"Warnings":            {"Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.RedactionConfig": {

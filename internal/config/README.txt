@@ -194,6 +194,12 @@ type Config struct {
 
 	// LogLevel is the logger level for CLI diagnostics.
 	LogLevel string `yaml:"log-level" json:"log-level"`
+
+	// StrictConfig treats unknown configuration keys as errors instead of warnings (WE_STRICT_CONFIG=true also enables it).
+	StrictConfig bool `yaml:"strict-config" json:"strict-config"`
+
+	// Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted).
+	Warnings []string `yaml:"-" json:"-"`
 }
     Config is the effective user configuration for we.
 

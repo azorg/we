@@ -37,6 +37,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"compaction.branch-summary", "true", "true"},
 		{"ui.lang", "ru", "ru"},
 		{"subagent-max-depth", "3", "3"},
+		{"strict-config", "true", "true"},
 	}
 	for _, tc := range cases {
 		code, out, errOut := runMainWithIO(t, "", "config", "set", tc.key, tc.value)
@@ -56,13 +57,13 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		cfg.MaxTokens != 4096 || cfg.MaxSteps != 12 || cfg.SessionDir != "/tmp/we-sessions" ||
 		cfg.LastModel != "local/llama3.1" || cfg.Redaction.Tags["SECRETWORD"] != "CUSTOM" ||
 		cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != 4096 || cfg.Compaction.KeepRecentTokens != 1000 || !cfg.Compaction.BranchSummary ||
-		cfg.UI.Lang != "ru" || cfg.SubagentMaxDepth != 3 {
+		cfg.UI.Lang != "ru" || cfg.SubagentMaxDepth != 3 || !cfg.StrictConfig {
 		t.Errorf("persisted config = %+v", cfg)
 	}
 	for _, key := range []string{"tui-mode", "quiet-startup", "mouse", "log-level", "max-tokens", "max-steps",
 		"session-dir", "redaction.entities", "redaction.allowlist", "redaction.tags", "last-model",
 		"compaction.enabled", "compaction.reserve-tokens", "compaction.keep-recent-tokens", "compaction.branch-summary",
-		"ui.lang", "subagent-max-depth"} {
+		"ui.lang", "subagent-max-depth", "strict-config"} {
 		code, out, errOut := runMainWithIO(t, "", "config", "unset", key)
 		if code != 0 || !strings.Contains(out, "reset: "+key) {
 			t.Fatalf("config unset %s: code=%d out=%q err=%q", key, code, out, errOut)
@@ -77,7 +78,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		cfg.SessionDir != "" || cfg.LastModel != "" || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 ||
 		!cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != config.Default().Compaction.ReserveTokens ||
 		cfg.Compaction.KeepRecentTokens != 0 || cfg.Compaction.BranchSummary || cfg.UI.Lang != config.Default().UI.Lang ||
-		cfg.SubagentMaxDepth != config.Default().SubagentMaxDepth {
+		cfg.SubagentMaxDepth != config.Default().SubagentMaxDepth || cfg.StrictConfig {
 		t.Errorf("config after unset = %+v", cfg)
 	}
 
@@ -94,6 +95,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config", "set", "compaction.enabled", "maybe"},
 		{"config", "set", "ui.lang", "de"},
 		{"config", "set", "subagent-max-depth", "0"},
+		{"config", "set", "strict-config", "maybe"},
 	} {
 		code, _, errOut := runMainWithIO(t, "", args...)
 		if code == 0 {
