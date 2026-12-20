@@ -117,7 +117,9 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
 - **Редактор/semantics (`REQ-TUI-012`):** графемы и широкие символы,
   kill-ring/yank, история с черновиком, `\`+Enter, bracketed paste и
   маркеры `[paste #N ...]`, аргументные подсказки `/model`/`/thinking`,
-  `Ctrl+C` дважды/Esc, двойной Esc по `doubleEscapeAction`.
+  `Ctrl+C` дважды/Esc, двойной Esc по `doubleEscapeAction`; `Ctrl+G`
+  (внешний редактор) освобождает/восстанавливает терминал и полностью
+  перерисовывает раскладку после выхода (`UI-028`).
 - **Очереди/статусы/контент (`REQ-TUI-013/017`):** streaming/thinking/
   tool-компоненты, сворачивание `Ctrl+O`/`Ctrl+T`, pending-зона
   `Steering:`/`Follow-up:`, `Alt+Up`/`Esc`, индикаторы `Working`/

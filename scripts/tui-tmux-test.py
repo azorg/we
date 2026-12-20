@@ -645,6 +645,50 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             mock.close()
 
+    # UI-028 external editor (Ctrl+G) redraws the full TUI layout after exit
+    def ui028():
+        editor = os.path.join(work, "editor-028.sh")
+        with open(editor, "w") as f:
+            f.write("#!/bin/sh\nprintf 'external buffer line\\n' > \"$1\"\n")
+        os.chmod(editor, 0o700)
+        if tmux.has_session("we028"):
+            tmux.kill_session("we028")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"VISUAL= EDITOR={shlex.quote(editor)} TERM=xterm-256color NO_COLOR= "
+            f"LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("we028", cmd, ws, 80, 24)
+        try:
+            tmux.wait_text("we028", "dir:", 8)
+            tmux.wait_text("we028", "sess:", 8)
+            tmux.send("we028", text="old buffer")
+            tmux.wait_text("we028", "old buffer", 6)
+            tmux.send("we028", key="C-g")
+            tmux.wait_until(
+                "we028",
+                lambda ls: "external buffer line" in "\n".join(ls),
+                6,
+                "edited buffer after external editor",
+            )
+            lines = tmux.capture("we028")
+            text = "\n".join(lines)
+            check(len(lines) == 24, f"expected 24 rows after external editor, got {len(lines)}")
+            rules = rule_rows(lines, 80)
+            check(rules == [19, 21], f"rules after external editor at rows {rules}, want [19, 21]")
+            check("external buffer line" in lines[20], f"editor buffer after external editor = {lines[20]!r}")
+            check(lines[22].startswith("dir:"), f"footer line 1 after external editor = {lines[22]!r}")
+            check("sess:" in lines[23] and "ctx:" in lines[23],
+                  f"footer line 2 after external editor = {lines[23]!r}")
+            check("We Extend the commons" in text, "welcome/transcript layout missing after external editor")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-028 row wider than 80")
+            _, cy = tmux.cursor("we028")
+            check(cy == 20, f"cursor row after external editor = {cy}, want 20")
+            save_artifact("UI-028", "we028")
+            return "full TUI layout and edited buffer restored after Ctrl+G external editor"
+        finally:
+            tmux.kill_session("we028")
+
     # UI-029 service/status message blocks separated by blank lines
     def ui029():
         start_we()
@@ -1078,6 +1122,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-025", ui025)
     record("UI-026", ui026)
     record("UI-027", ui027)
+    record("UI-028", ui028)
     record("UI-029", ui029)
     shutil.rmtree(work, ignore_errors=True)
     return results

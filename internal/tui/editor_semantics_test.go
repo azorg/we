@@ -13,6 +13,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/redact"
 )
 
 func editorTestSession() *session {
@@ -218,6 +219,53 @@ func TestCtrlGExternalEditorSuccessAndFailure(t *testing.T) {
 	}
 	if joined := strings.Join(s.transcript, "\n"); !strings.Contains(joined, "no terminal available") {
 		t.Errorf("no-terminal error: %q", joined)
+	}
+}
+
+func TestCtrlGExternalEditorRestoresFullFrame(t *testing.T) {
+	dir := t.TempDir()
+	editor := filepath.Join(dir, "editor.sh")
+	if err := os.WriteFile(editor, []byte("#!/bin/sh\nprintf 'updated' > \"$1\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VISUAL", "")
+	t.Setenv("EDITOR", editor)
+	out, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: out, rawMode: true, rawOut: out, mode: core.PermissionChat,
+		modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), bindings: LoadKeybindings(""),
+		opts: Options{WorkDir: "/tmp"}, transcript: []string{"prior frame content"},
+	}
+	s.renderRawAt(out, []rune("old"), 80, 24)
+	if err := out.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := out.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.editBuffer = []rune("old")
+	s.cursor = len(s.editBuffer)
+	s.handleKeyName(context.Background(), "ctrl+g", 0, nil)
+	if got := string(s.editBuffer); got != "updated" {
+		t.Fatalf("external editor buffer = %q, want updated", got)
+	}
+	s.renderRawAt(out, s.editBuffer, 80, 24)
+	data, err := os.ReadFile(out.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(data)
+	if !strings.Contains(got, "\x1b[2J") {
+		t.Errorf("next frame after external editor did not redraw full screen: %q", got)
+	}
+	if !strings.Contains(got, "prior frame content") {
+		t.Errorf("next frame after external editor lost prior layout: %q", got)
 	}
 }
 

@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/ai/qa/tui-pi-parity.md` |
 | Дата | 2026-12-19 |
-| Ревизия | текущая `develop` (D-42/44/45/52/55/58, REQ-TUI-001..026, research 0005, tmux 26/26 PASS) |
+| Ревизия | текущая `develop` (D-42/44/45/52/55/58, REQ-TUI-001..026, research 0005, tmux 28/28 PASS) |
 | Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
 | pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
 | we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
@@ -43,6 +43,7 @@
 | UI-025 | Режимы ввода/подсказки: setup без auto-start, trust после LLM, inline wizard, модель в футере | PASS |
 | UI-026 | Ошибка `step limit` сохраняет частичную историю/usage в сессии; следующее сообщение продолжает с `tool_result` | PASS |
 | UI-027 | Обрыв `max-tokens` (thinking-only) даёт явную ошибку, не сохраняет/не исполняет оборванный turn; следующее сообщение продолжает | PASS |
+| UI-028 | `Ctrl+G` (внешний редактор): после выхода полностью восстановлены баннер/транскрипт, линейки, обновлённый буфер, футер и курсор | PASS |
 | UI-029 | Служебные сообщения (`/redaction`, `/hotkeys`, `/config keys`) отделяются пустыми строками между блоками и статусом/содержимым | PASS |
 
 ## Зафиксированные различия (осознанные / остатки)
@@ -117,3 +118,7 @@
   отделяются пустой строкой от соседних блоков транскрипта; статус
   `keybindings created:` отделён от списка `/hotkeys`; unit-тест
   `TestServiceMessagesSeparatedByBlankLines` и tmux `UI-029` (27/27 PASS).
+- 2026-12-20: дефект 0012 — после `Ctrl+G` и выхода из внешнего редактора
+  TUI снова полностью перерисовывает раскладку: `restoreTUI` сбрасывает
+  кеш дифференциального кадра `lastFrame`; unit-тест
+  `TestCtrlGExternalEditorRestoresFullFrame` и tmux `UI-028` (28/28 PASS).

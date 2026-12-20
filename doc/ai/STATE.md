@@ -834,3 +834,17 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Тесты: `TestServiceMessagesSeparatedByBlankLines`, tmux `UI-029`
   (27/27 PASS); `doc/ai/bugs/0013.*`, `REQ-TUI-023`, TRACE, SKILL,
   протокол `tui-pi-parity.md`.
+
+## Сессия 2026-12-20: дефект 0012 — пустой TUI после Ctrl+G/vim (ИСПРАВЛЕН)
+
+- `restoreTUI` (`internal/tui/editor.go`) сбрасывает кеш
+  дифференциального кадра `lastFrame*` после возврата из внешнего
+  редактора; следующий `renderRaw` полностью перерисовывает раскладку.
+- Регрессы: `TestCtrlGExternalEditorRestoresFullFrame` (падал ДО, PASS
+  ПОСЛЕ); tmux `UI-028` (падал ДО: `rules after external editor at rows
+  []`, PASS ПОСЛЕ; 28/28); ручной tmux 80x24 с `EDITOR=vim`.
+- Документы: `doc/ai/bugs/0012.external-editor-blank-tui.md`
+  (ИСПРАВЛЕН, остатка нет), `TUI-CHECKS.tsv` (`UI-028`), SKILL,
+  SPEC-T `REQ-TUI-012`, `tui-pi-parity.md`, TRACE-MAP/TRACE.
+- Проверки: `go test ./internal/tui` PASS; `make check` PASS (tmux 28/28,
+  PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).

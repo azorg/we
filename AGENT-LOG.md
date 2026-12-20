@@ -2022,3 +2022,22 @@
   `tui-pi-parity.md`.
 - Проверки: `go test ./internal/tui ./internal/cmd` PASS; tmux 27/27
   PASS; `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0012 — TUI перерисовывается после Ctrl+G/внешнего редактора (AI-ассистент)
+
+- Исправлено `internal/tui/editor.go` (`restoreTUI`): при возврате из
+  внешнего редактора кеш дифференциального кадра `lastFrame`/
+  `lastFrameCols`/`lastFrameRows` сбрасывается, следующий `renderRaw`
+  полностью перерисовывает alt-screen (баннер/транскрипт, линейки,
+  редактор, футер, курсор).
+- Регрессы: unit `TestCtrlGExternalEditorRestoresFullFrame` (падал ДО:
+  `next frame ... did not redraw full screen`, PASS ПОСЛЕ); tmux-чек
+  `UI-028` (падал ДО: `rules after external editor at rows []`, PASS
+  ПОСЛЕ); ручное tmux 80x24 с `EDITOR=vim` (`:q!`) — 23 непустые
+  строки. Артефакты: `build/bugs/0012/`, `build/bugs/0012-fixed/`.
+- Документы: `doc/ai/bugs/0012.external-editor-blank-tui.md` (ИСПРАВЛЕН,
+  остатка нет), `TUI-CHECKS.tsv` (`UI-028`), `scripts/tui-tmux-test.py`,
+  SKILL, SPEC-T `REQ-TUI-012`, `doc/ai/qa/tui-pi-parity.md` (28/28),
+  TRACE-MAP/TRACE, `STATE.md`.
+- Проверки: `go test ./internal/tui` PASS; `make check` PASS (tmux 28/28,
+  PTY, trace 179 строк, docs-i18n, glossary, secdev, safe-go-scan).

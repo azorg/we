@@ -322,6 +322,11 @@ func (s *session) editExternally() error {
 		if !released {
 			return
 		}
+		// The alternate screen was re-entered empty; drop the differential
+		// frame cache so the next render repaints the full layout.
+		s.lastFrame = nil
+		s.lastFrameCols = 0
+		s.lastFrameRows = 0
 		if s.rawIn != nil {
 			_, _ = makeRaw(s.rawIn)
 		}
