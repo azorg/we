@@ -998,3 +998,20 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - `scripts/bench-agents-humaneval.py` поддерживает 4 агентов, `--runs`,
   `--label`, `meta.json`, изолированные временные каталоги; сессия
   S-2026-12-20-01: все 4 агента 3/3 PASS (см. журнал в протоколе).
+
+## Сессия 2026-12-20: нумерация QA-документов и старт этапа 2 ADR-0019
+
+- В `AGENTS.md` §3 закреплено хронологическое `NNNN.<тема>.md` для
+  документов `doc/ai/qa/`; 15 QA-документов мигрированы в `0001..0015`
+  с обновлением ссылок (коммит `6a3d7f6`); реестры `TUI-CHECKS.tsv`/
+  `E2E-MATRIX.tsv` оставлены с фиксированными именами.
+- Этап 2 `ADR-0019` (ядро, коммит `512ea1d`): добавлен stateful
+  `core.Agent` с `NewAgent`/`Run`/`Steer`/`FollowUp`, хуками
+  `PrepareRequest`/`TransformContext`/`FinishTurn`/`BeforeToolCall`/
+  `AfterToolCall`, очередями steering/follow-up и встроенной
+  компакцией между запросами; `core.Run` — обёртка над свежим `Agent`;
+  CLI/RPC/TUI/subagent передают настройки компакции.
+- Тесты: `internal/core/agent_test.go`; `go test ./internal/core
+  ./internal/cmd -count=1` PASS на чистом worktree коммита.
+- Следующий срез этапа 2: перевод TUI на `Agent.Steer`/`FollowUp`/
+  `QueuedPrompts` и удаление дублирующих очередей/компакции из TUI.

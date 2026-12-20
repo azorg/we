@@ -6,7 +6,7 @@
 | Файл | `doc/ai/adr/0019-stateful-agent-core-loop.md` |
 | Дата | 2026-12-20 |
 | Автор | AI-ассистент |
-| Статус | ПРИНЯТО (этап 1 реализован; этап 2 — по отдельному решению) |
+| Статус | ПРИНЯТО (этап 1 и ядро этапа 2 реализованы; миграция TUI/CLI очередей/компакции — следующий срез) |
 | Решение | `D-90` (этап 1) |
 | Область | `internal/core`, `internal/tui`, `internal/cmd`, `internal/config`, `internal/compaction`, SPEC/ARCHITECTURE |
 | Заменяет | — (уточняет ADR-0007 в части контракта ядра) |
@@ -128,6 +128,19 @@ CLI/web/GUI не получают то же поведение без дубли
 
 3.2. Вне объёма этого ADR: клиент-сервер/web/GUI (остаются по
 ADR-0007/OPEN), смена формата сессий, замена провайдеров/инструментов.
+
+3.1b. **Статус реализации этапа 2 (2026-12-20):** коммит `512ea1d`
+(`feat(core): add stateful agent loop with hooks, queues and compaction`)
+реализует stateful `core.Agent` (`NewAgent`, `Run`, `Steer`, `FollowUp`,
+`QueuedPrompts`, `Messages`, `Usage`) с хуками `PrepareRequest`,
+`TransformContext`, `FinishTurn`, `BeforeToolCall`, `AfterToolCall`,
+очередями steering/follow-up и встроенной детерминированной компакцией
+между запросами (`CompactionEnabled`/`ContextWindow`/
+`CompactionReserveTokens`/`CompactionKeepRecentTokens`); `core.Run`
+остаётся совместимой обёрткой над свежим `Agent`. Настройки компакции
+передаются из CLI/RPC/TUI/subagent. Следующий срез — перевести TUI на
+`Agent.Steer`/`FollowUp`/`QueuedPrompts` и убрать дублирующие очереди/
+компакцию из TUI; тесты ядра — `internal/core/agent_test.go`.
 
 3.1a. **Статус реализации (2026-12-20):** этап 1 реализован коммитом
 `c59fe1b` (`fix(core): finalize gracefully at step limit instead of

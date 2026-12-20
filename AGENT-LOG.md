@@ -2241,3 +2241,22 @@
   `pi` 27.6 с / 8 / 22133, `opencode` 30.3 с / 13 / 84544,
   `codewhale` 24.5 с / 12 / 104486; артефакты
   `build/bench-humaneval/20261220-session1/`.
+
+## Сессия 2026-12-20: нумерация QA-документов и старт этапа 2 ADR-0019 (AI-ассистент)
+
+- По указанию Автора в `AGENTS.md` §3 закреплено хронологическое
+  именование документов `doc/ai/qa/NNNN.<тема>.md` (реестры
+  `TUI-CHECKS.tsv`/`E2E-MATRIX.tsv` сохраняют фиксированные имена);
+  мигрированы 15 ранее выпущенных QA-документов (`0001..0015`) с
+  обновлением всех ссылок (`6a3d7f6`).
+- Начат этап 2 `ADR-0019`: коммит `512ea1d` — stateful `core.Agent`
+  (`NewAgent`/`Run`/`Steer`/`FollowUp`/`QueuedPrompts`/`Messages`/
+  `Usage`) с хуками `PrepareRequest`/`TransformContext`/`FinishTurn`/
+  `BeforeToolCall`/`AfterToolCall`, очередями steering/follow-up и
+  встроенной компакцией между запросами; `core.Run` стал совместимой
+  обёрткой; CLI/RPC/TUI/subagent передают настройки компакции.
+- Регресс: `internal/core/agent_test.go` (хуки, steering, follow-up,
+  FinishTurn End, встроенная компакция); `go test ./internal/core
+  ./internal/cmd -count=1` PASS на чистом worktree коммита.
+- Следующий срез этапа 2: перевести TUI на `Agent.Steer`/`FollowUp`/
+  `QueuedPrompts` и убрать дублирующие очереди/компакцию из TUI.
