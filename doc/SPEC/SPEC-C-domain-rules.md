@@ -157,7 +157,7 @@
   redaction, модель, провайдеры), иначе — `/reload`/перезапуск с явным
   статусом; ошибочные значения отклоняются/откатываются (fail-closed).
 - Отдельный этап/план «Управление конфигурацией» (план 0008) включает:
-  меню `/settings` в TUI, `we config get/set/unset/theme/list`, генерацию/
+  меню `/setup` в TUI, `we config get/set/unset/theme/list`, генерацию/
   проверку комментариев из go doc (`confdoc`-подход), темы/цветовые схемы
   (ANSI SGR 16/256/truecolor, атрибуты, встроенные темы по образцу
   `cterm`), предпросмотр/снимки/PTY-тесты; `cdialog` — только опыт, не
@@ -170,7 +170,7 @@
   свой API/base-url/auth-ref, у модели — id/лимиты/capabilities.
 - Ссылка `provider/model[:thinking]`; `default-model` поддерживает явную ссылку, `last` (последняя выбранная или default), `default` и `auto` (первая доступная) (`REQ-CFG-012`); переопределение
   модели на уровне субагента/агента (см. §7).
-- Мастер (CLI `we config provider|model|wizard ...` и TUI `/settings`/
+- Мастер (CLI `we config provider|model|wizard ...` и TUI `/setup`/
   мастер) выполняет одни и те же операции над одной схемой.
 
 ## 5. Матрица паритета (базовый срез)

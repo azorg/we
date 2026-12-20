@@ -71,7 +71,7 @@ defaults. Неизвестные ключи — предупреждение (и
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
 - `mouse`: SGR mouse reporting (click/wheel) в raw TUI (по умолчанию
-  `true`, отключается в `/settings` или `we config set mouse false`);
+  `true`, отключается в `/setup` или `we config set mouse false`);
 - `theme`: имя встроенной или пользовательской темы TUI (по умолчанию
   `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
   gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half/pi; пользовательские

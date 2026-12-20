@@ -53,7 +53,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | Команда | Подкоманды/назначение |
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
-| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `get <key>`, `set <key> <value>`, `unset <key>`, `theme list|set|show`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера/`/settings` (ADR-0008/D-27) |
+| `config` | `init`, `show`, `validate`, `migrate`, `edit`, `get <key>`, `set <key> <value>`, `unset <key>`, `theme list|set|show`, `provider add/remove/edit/list`, `model add/remove/edit/list/default`, мастер (`--wizard`); эквивалент TUI-мастера/`/setup` (ADR-0008/D-27) |
 | `perm` | `help`, `list`, `allow`, `deny`, `revoke`, `reset`, `mode`, `read-all`, `all` (`--scope project|user|session`, `--project PATH`, `--json`, `--resource`); директивы `read-all`/`all` раскрываются в правила с ресурсом `**`, `mode` принимает алиасы `read-all`/`all`; единый сервис с TUI `/perm` (ADR-0009/ADR-0015) |
 | `models` | список/поиск моделей (`--json`); `energy <ref>` — просмотр/установка/очистка энергополей; `calibrate <ref>` — needle-benchmark и сохранение `energy-j-per-token` (`REQ-CFG-013/014`) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
@@ -134,7 +134,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `--power-watts`, `--energy-price-kwh`, `--energy-j-per-token`);
   `we models energy|calibrate` — единый сервис с TUI `/energy`
   (`REQ-CFG-013/014`).
-- TUI: `/settings` — меню/экраны всех секций (провайдеры/модели, права,
+- TUI: `/setup` — меню/экраны всех секций (провайдеры/модели, права,
   redaction, тема/цвета, TUI, сессии, инструменты, расширения/лимиты) с
   клавиатурной навигацией, выбором из списков, подсказками из go doc,
   валидацией, сохранением/отменой и применением «на лету»; `/theme

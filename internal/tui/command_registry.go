@@ -203,9 +203,9 @@ func builtinCommandSpecs() []commandSpec {
 			Handler: func(s *session, _ []string) string { return s.handleScopedModels() },
 		},
 		{
-			Name: "/settings", Category: "Models/settings", Short: "open settings menu",
-			Description: "Open the interactive settings menu for permissions, model, theme, redaction, keybindings, mouse, scrollbar and double-Escape options.",
-			Usage:       "/settings", Examples: []string{"/settings"},
+			Name: "/setup", Category: "Models/settings", Short: "open setup menu",
+			Description: "Open the interactive setup/settings menu for permissions, model, theme, redaction, keybindings, mouse, scrollbar and double-Escape options. /settings is kept as a hidden alias.",
+			Usage:       "/setup", Examples: []string{"/setup"},
 			Handler: func(s *session, _ []string) string {
 				s.menu = true
 				s.menuStage = ""
@@ -272,7 +272,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/hotkeys", Category: "Models/settings", Short: "show active keybindings",
-			Description: "List active keybindings (editor, navigation, models, sessions, queues) from keybindings.yaml; edit them in /settings -> Keybindings or ~/.we/keybindings.yaml.",
+			Description: "List active keybindings (editor, navigation, models, sessions, queues) from keybindings.yaml; edit them in /setup -> Keybindings or ~/.we/keybindings.yaml.",
 			Usage:       "/hotkeys", Examples: []string{"/hotkeys"},
 			Handler: func(s *session, _ []string) string { return s.hotkeysText() },
 		},
@@ -634,8 +634,11 @@ func firstLine(text string) string {
 }
 
 func canonicalCommandName(name string) string {
-	if name == "/permissions" {
+	switch name {
+	case "/permissions":
 		return "/perm"
+	case "/settings":
+		return "/setup"
 	}
 	return name
 }

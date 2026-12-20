@@ -825,7 +825,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	// Settings menu and live changes.
 	input := strings.Join([]string{
-		"/settings", "3", "gost", "1", "accept-edits", "4", "6", "10", "hidden", "11", "fork", "0",
+		"/setup", "3", "gost", "1", "accept-edits", "4", "6", "10", "hidden", "11", "fork", "0",
 		"/theme cyberpunk", "/reload", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -853,6 +853,34 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	if cfg.Theme != "cyberpunk" || cfg.FullscreenScrollbar != "hidden" || cfg.DoubleEscapeAction != "fork" {
 		t.Errorf("persisted theme/scrollbar/double-escape = %q/%q/%q", cfg.Theme, cfg.FullscreenScrollbar, cfg.DoubleEscapeAction)
+	}
+}
+
+func TestSetupCommandAndHiddenSettingsAlias(t *testing.T) {
+	s := &session{cfg: config.Default(), bindings: LoadKeybindings("")}
+	outSetup := s.handleCommand("/setup")
+	if !strings.Contains(outSetup, "Settings") {
+		t.Fatalf("/setup output = %q", outSetup)
+	}
+	s.menu = false
+	outAlias := s.handleCommand("/settings")
+	if !strings.Contains(outAlias, "Settings") {
+		t.Fatalf("/settings alias output = %q", outAlias)
+	}
+	if _, ok := s.lookupCommand("/settings"); !ok {
+		t.Fatalf("/settings hidden alias not resolvable")
+	}
+	foundSetup := false
+	for _, spec := range s.commandRegistry() {
+		if spec.Name == "/setup" {
+			foundSetup = true
+		}
+		if spec.Name == "/settings" {
+			t.Errorf("/settings must not be advertised as a primary command")
+		}
+	}
+	if !foundSetup {
+		t.Errorf("/setup missing from command registry")
 	}
 }
 
@@ -954,8 +982,8 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 	svc, _ := perm.NewService(agentDir, ws)
 	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
 	input := strings.Join([]string{
-		"/settings", "7", "3", "ctrl+l, alt+x", "0",
-		"/settings", "8", "0",
+		"/setup", "7", "3", "ctrl+l, alt+x", "0",
+		"/setup", "8", "0",
 		"/name test session", "/session", "/new", "/hotkeys",
 		"/thinking low", "/resume", "/quit",
 	}, "\n") + "\n"

@@ -2115,7 +2115,7 @@ func (s *session) handleMenu(line string) string {
 		}
 	}
 	switch line {
-	case "0", "q", "back", "/settings":
+	case "0", "q", "back", "/setup", "/settings":
 		s.menu = false
 		return ""
 	case "1":
