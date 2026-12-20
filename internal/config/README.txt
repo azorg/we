@@ -508,8 +508,27 @@ type RedactionConfig struct {
 	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
 	// Tags maps literal values to custom entity tags.
 	Tags map[string]string `yaml:"tags,omitempty" json:"tags,omitempty"`
+	// Markers configures explicit inline masking markers.
+	Markers *RedactionMarkersConfig `yaml:"markers,omitempty" json:"markers,omitempty"`
+	// Style selects replacement style: placeholder (default) or surrogate.
+	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 }
     RedactionConfig controls sensitive-data masking sent to LLM providers.
+
+func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, closeSeq, escape string)
+    EffectiveRedactionMarkers returns effective inline marker settings.
+
+type RedactionMarkersConfig struct {
+	// Enabled toggles inline markers (default true).
+	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
+	Prefix string `yaml:"prefix,omitempty" json:"prefix,omitempty"`
+	// Close is the closing bracket sequence (default "]").
+	Close string `yaml:"close,omitempty" json:"close,omitempty"`
+	// Escape is the escape sequence for a literal prefix/close/escape (default "\").
+	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
+}
+    RedactionMarkersConfig configures explicit inline masking markers.
 
 type Resolved struct {
 	// Ref is the normalized provider/model[:thinking] reference.

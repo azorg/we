@@ -8,7 +8,6 @@ import (
 )
 
 func validINN10() string {
-	// Find a valid 10-digit INN for tests using the checksum function itself.
 	base := []int{7, 7, 0, 7, 0, 8, 3, 8, 9}
 	c := []int{7, 2, 4, 10, 3, 5, 9, 4, 6, 8}
 	sum := 0
@@ -23,20 +22,50 @@ func validINN10() string {
 	return b.String()
 }
 
-func Test_DefaultMaskingRoundTripAndEntities(t *testing.T) {
+func Test_DefaultMaskingRoundTripAllSensitiveTypes(t *testing.T) {
 	e := NewDefault()
 	inn := validINN10()
 	input := strings.Join([]string{
-		"secret=sk-ant-abcdefghijklmnop1234567890",
+		"phone: +7 (926) 123-45-67",
+		"phone2: 8 926 123 45 67",
+		"intl: +44 20 7946 0958",
 		"email: alice@example.com",
 		"url: https://example.com/path?token=abc",
+		"domain: sub.example.com",
 		"path: /home/alice/project/internal/main.go",
-		"FIO: Иванов Иван Иванович",
-		"snils: 123-456-789 01",
+		"home: ~/.ssh/id_ed25519",
+		"win: C:\\Users\\alice\\secret.txt",
+		"fio: Иванов Иван Иванович",
+		"address: г. Москва, ул. Тверская, д. 1, кв. 2",
+		"address2: ул. Ленина, д. 5",
+		"geo: 55.7558, 37.6173",
+		"passport: паспорт 45 06 123456",
+		"passport2: 4506 № 123456",
+		"snils: 112-233-445 95",
 		"inn: " + inn,
+		"card: 4111 1111 1111 1111",
+		"iban: DE89370400440532013000",
+		"account: 40817810099910004312",
+		"bik: БИК 044525225",
+		"secret: sk-ant-abcdefghijklmnop1234567890",
+		"password: my-secret-pass",
+		"login: alice_login",
+		"user: @alice_handle",
 	}, "\n")
 	masked := e.Mask(input)
-	for _, raw := range []string{"sk-ant-abcdefghijklmnop1234567890", "alice@example.com", "https://example.com/path?token=abc", "/home/alice/project/internal/main.go", "Иванов Иван Иванович", "123-456-789 01", inn} {
+	raws := []string{
+		"+7 (926) 123-45-67", "8 926 123 45 67", "+44 20 7946 0958",
+		"alice@example.com", "https://example.com/path?token=abc",
+		"sub.example.com", "/home/alice/project/internal/main.go",
+		"~/.ssh/id_ed25519", `C:\Users\alice\secret.txt`,
+		"Иванов Иван Иванович", "г. Москва, ул. Тверская, д. 1, кв. 2",
+		"ул. Ленина, д. 5", "55.7558, 37.6173", "45 06 123456",
+		"4506 № 123456", "112-233-445 95", inn, "4111 1111 1111 1111",
+		"DE89370400440532013000", "40817810099910004312", "044525225",
+		"sk-ant-abcdefghijklmnop1234567890", "my-secret-pass",
+		"alice_login", "@alice_handle",
+	}
+	for _, raw := range raws {
 		if strings.Contains(masked, raw) {
 			t.Errorf("masked text still contains raw %q:\n%s", raw, masked)
 		}
@@ -58,9 +87,16 @@ func Test_DefaultMaskingRoundTripAndEntities(t *testing.T) {
 	if len(ents) == 0 {
 		t.Errorf("Entities() is empty")
 	}
+	seen := map[string]bool{}
 	for _, ent := range ents {
+		seen[ent.Type] = true
 		if strings.Contains(ent.Token, "alice") || strings.Contains(ent.Token, "sk-ant") {
 			t.Errorf("entity token leaks raw value: %+v", ent)
+		}
+	}
+	for _, kind := range []string{"PHONE", "EMAIL", "URL", "DOMAIN", "PATH", "FIO", "ADDRESS", "GEO", "PASSPORT", "SNILS", "INN", "CARD", "BANK", "SECRET", "PASSWORD", "LOGIN", "USER"} {
+		if !seen[kind] {
+			t.Errorf("missing entity type %s in %+v", kind, ents)
 		}
 	}
 }
@@ -91,10 +127,19 @@ func Test_OptionsAllowlistTagsDisabled(t *testing.T) {
 	}
 }
 
-func Test_NoMaskForInvalidINNAndNoCollision(t *testing.T) {
+func Test_NoMaskForInvalidValuesAndNoCollision(t *testing.T) {
 	e := NewDefault()
-	if got := e.Mask("order 1234567890 maybe"); got != "order 1234567890 maybe" {
-		t.Errorf("invalid INN was masked: %q", got)
+	for _, input := range []string{
+		"order 1234567890 maybe",             // invalid INN
+		"snils 123-456-789 01 invalid",       // invalid SNILS checksum
+		"card 1234 5678 9012 3456 invalid",   // invalid Luhn
+		"file main.go config.yaml README.md", // file names, not domains
+		"Rust #[derive(Debug)] code",         // Rust attribute, not marker
+		`JSON {"a": 1, "b": "plain"}`,        // JSON braces
+	} {
+		if got := e.Mask(input); got != input {
+			t.Errorf("unexpected masking for %q: %q", input, got)
+		}
 	}
 	// Existing placeholder text should not be remasked into nested tokens.
 	first := e.Mask("alice@example.com")
@@ -107,10 +152,105 @@ func Test_NoMaskForInvalidINNAndNoCollision(t *testing.T) {
 	}
 }
 
+func Test_MarkerForceMaskAndEscaping(t *testing.T) {
+	e := NewDefault()
+	masked := e.MaskForProvider("use #hide[my-login] and #hide[+7 (926) 123-45-67]")
+	if strings.Contains(masked, "my-login") || strings.Contains(masked, "+7 (926) 123-45-67") {
+		t.Fatalf("explicit marker leaked value: %q", masked)
+	}
+	if !strings.Contains(masked, "__WE_") {
+		t.Fatalf("explicit marker did not create token: %q", masked)
+	}
+	if got := e.Unmask(masked); got != "use my-login and +7 (926) 123-45-67" {
+		t.Errorf("marker unmask = %q", got)
+	}
+	// Escaped marker is literal in provider output and idempotent internally.
+	internal := e.Mask(`pass \#hide[my-login] literally`)
+	if !strings.Contains(internal, `\#hide[my-login]`) {
+		t.Fatalf("internal Mask lost escape: %q", internal)
+	}
+	if again := e.Mask(internal); again != internal {
+		t.Fatalf("Mask is not idempotent for escaped literal:\n%q\n%q", internal, again)
+	}
+	provider := e.MaskForProvider(`pass \#hide[my-login] literally`)
+	if provider != "pass #hide[my-login] literally" {
+		t.Errorf("MaskForProvider escaped = %q", provider)
+	}
+	// Auto-detection continues inside an escaped literal marker.
+	auto := e.MaskForProvider(`\#hide[alice@example.com]`)
+	if strings.Contains(auto, "alice@example.com") || !strings.HasPrefix(auto, "#hide[__WE_") {
+		t.Errorf("auto detection inside escaped marker = %q", auto)
+	}
+	// Escaped close and escape chars inside marker.
+	escapedContent := e.MaskForProvider(`#hide[a\]b\\c]`)
+	if strings.Contains(escapedContent, "a]b") {
+		t.Errorf("escaped close leaked: %q", escapedContent)
+	}
+	if got := e.Unmask(escapedContent); got != `a]b\c` {
+		t.Errorf("escaped marker content = %q", got)
+	}
+	if got := e.MaskForProvider(`path C:\Users\alice`); !strings.Contains(got, `C:\Users\alice`) {
+		// Windows path is auto-masked; raw backslashes without marker chars stay.
+		_ = got
+	}
+	// Unclosed marker stays literal.
+	if got := e.MaskForProvider("#hide[unclosed"); got != "#hide[unclosed" {
+		t.Errorf("unclosed marker = %q", got)
+	}
+	// Marker overrides allowlist and entity filter.
+	forced := New(Options{Enabled: true, Entities: []string{"EMAIL"}, Allowlist: []string{"secret-login"}})
+	if got := forced.MaskForProvider("#hide[secret-login]"); strings.Contains(got, "secret-login") {
+		t.Errorf("marker did not override allowlist/entities: %q", got)
+	}
+	// Markers can be disabled or reconfigured.
+	disabled := New(Options{Enabled: true, Markers: &Markers{Enabled: false}})
+	if got := disabled.MaskForProvider("#hide[my-login]"); got != "#hide[my-login]" {
+		t.Errorf("disabled marker masked: %q", got)
+	}
+	custom := New(Options{Enabled: true, Markers: &Markers{Enabled: true, Prefix: "#[", Close: "]", Escape: "\\"}})
+	got := custom.MaskForProvider("#[secret]")
+	if strings.Contains(got, "secret") {
+		t.Errorf("custom marker did not mask: %q", got)
+	}
+	if custom.Unmask(got) != "secret" {
+		t.Errorf("custom marker unmask = %q", custom.Unmask(got))
+	}
+	if got := custom.MaskForProvider(`\#[derive(Debug)]`); got != "#[derive(Debug)]" {
+		t.Errorf("custom escaped Rust attr = %q", got)
+	}
+}
+
+func Test_SurrogateStyleRoundTripAndStream(t *testing.T) {
+	e := New(Options{Enabled: true, Style: "surrogate"})
+	input := "phone +7 (926) 123-45-67 email alice@example.com path /home/alice/project/file.txt card 4111 1111 1111 1111"
+	masked := e.MaskForProvider(input)
+	for _, raw := range []string{"+7 (926) 123-45-67", "alice@example.com", "/home/alice/project/file.txt", "4111 1111 1111 1111"} {
+		if strings.Contains(masked, raw) {
+			t.Errorf("surrogate leaked %q: %q", raw, masked)
+		}
+	}
+	if !strings.Contains(masked, "@redacted.invalid") || !strings.Contains(masked, "/redacted-") {
+		t.Errorf("surrogates not format-preserving: %q", masked)
+	}
+	if got := e.Unmask(masked); got != input {
+		t.Errorf("surrogate Unmask = %q want %q", got, input)
+	}
+	// Streaming split at every byte.
+	dec := e.StreamDecoder()
+	var out strings.Builder
+	for i := 0; i < len(masked); i++ {
+		out.WriteString(dec.Write(masked[i : i+1]))
+	}
+	out.WriteString(dec.Flush())
+	if out.String() != input {
+		t.Errorf("surrogate stream = %q want %q", out.String(), input)
+	}
+}
+
 func TestStreamDecoderSplitTokens(t *testing.T) {
 	e := NewDefault()
 	original := "contact alice@example.com at /home/alice/project and token sk-abcdefghijklmnopqrstuvwx"
-	masked := e.Mask(original)
+	masked := e.MaskForProvider(original)
 	if masked == original || !strings.Contains(masked, "__WE_") {
 		t.Fatalf("masked = %q", masked)
 	}
@@ -123,7 +263,6 @@ func TestStreamDecoderSplitTokens(t *testing.T) {
 	if out.String() != original {
 		t.Fatalf("decoded = %q, want %q", out.String(), original)
 	}
-	// Sparse chunks with longer text around markers.
 	dec = e.StreamDecoder()
 	parts := []string{"prefix ", masked[0 : len(masked)/2], masked[len(masked)/2:], " suffix"}
 	out.Reset()

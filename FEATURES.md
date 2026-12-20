@@ -57,16 +57,31 @@
 (`I-20`, `D-25`, ADR-0010)
 
 - **Default-on** (`redaction.enabled: true`): секреты/токены/пароли/
-  приватные ключи, email, URL, username, ФИО, СНИЛС, ИНН (checksum),
-  телефоны, абсолютные пути и произвольные значения, помеченные тегом,
-  маскируются перед отправкой в LLM и восстанавливаются при получении
-  ответа/перед исполнением tool calls (`REQ-SEC-044..047`).
+  приватные ключи, логины, username, email, URL и доменные имена, телефоны,
+  ФИО, адреса, GPS-координаты, паспорт, СНИЛС (checksum), ИНН (checksum),
+  банковские реквизиты/IBAN/БИК/счёт, банковские карты (Luhn), абсолютные
+  пути и произвольные значения, помеченные тегом, маскируются перед
+  отправкой в LLM и восстанавливаются при получении ответа/перед
+  исполнением tool calls (`REQ-SEC-044..047`).
+- **Inline-маркеры:** `#hide[любой текст]` — принудительно скрыть значение
+  (логин, пароль, токен, JWT, телефон и т.п.); `\#hide[...]` — передать
+  маркер буквально без разбора; `prefix` (`#hide[`), `close` (`]`) и
+  `escape` (`\`) настраиваются в файле конфигурации, CLI (`we config`,
+  `we redaction markers`), TUI (`/redaction markers`).
+- **Подстановки:** default `placeholder` — opaque обратимые токены; опция
+  `redaction.style: surrogate` — формат-сохраняющая обратимая подмена
+  (телефон/email/путь/URL/карта и др.) с проверкой коллизий.
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
-  маскированный текст; allowlist/теги/отключение (`we redaction`).
+  маскированный текст; allowlist/теги/отключение (`we redaction off`,
+  `/redaction off`, `redaction.enabled: false`) с предупреждением и аудитом;
+  preview (`we redaction preview`, `/redaction preview`,
+  `we run --preview-request`) без отправки; escaping и inline-маркеры не
+  отключают авто-детекторы.
 - **Отличие:** у pi/opencode/Claude Code нет встроенного обратимого
   pseudonymization-слоя; codewhale делает model-bound credential masking и
-  `/preview-request`; `we` расширяет это на PII/абсолютные пути/теги с
-  демаскированием на входе инструментов и ответе пользователю.
+  `/preview-request`; `we` расширяет это на PII/секреты/абсолютные пути/теги
+  с явными inline-маркерами `#hide[...]`, escaping, двумя стилями
+  подстановки и демаскированием на входе инструментов и ответе пользователю.
 
 ### 2.3. Zero-config и простой один исполняемый файл (`I-01`, `I-07`, `D-02`, `D-18`)
 
@@ -147,7 +162,7 @@
 | Провайдеры/модели (≥4 API × ≥16 моделей) | `REQ-CFG-006/007`, `REQ-LLM-001`, `ADR-0008` | реализовано (4 адаптера, CLI/wizard) |
 | Инструменты read/write/edit/bash/grep/find/ls | `REQ-TOOL-001..003` | реализовано + guardrails |
 | Права: chat default, approvals, `we permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
-| Маскирование секретов/PII/путей default-on | `REQ-SEC-044..047`, `D-25`, `ADR-0010` | реализовано ядро+CLI+TUI `/redaction`; streaming/vault — далее |
+| Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро/CLI/TUI `/redaction`, маркеры/escape, config/CLI/TUI-настройка, streaming-декодер |
 | TUI (raw/line, `/permissions`, `/mode`, `/full-access`, `/redaction`) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi + темы/`/settings` — далее |
 | Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | базовая реализация; `we session`, fork/tree/compact — далее |
 | Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | этап 3 (план/пилот) |

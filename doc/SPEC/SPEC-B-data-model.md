@@ -79,8 +79,11 @@ defaults. Неизвестные ключи — предупреждение (и
   `rule`/`footer` SGR с фоном); смена темы
   применяется «на лету»;
 - `redaction`: `enabled` (по умолчанию `true`), `entities`, `allowlist`,
-  `tags` — обратимое маскирование секретов/PII/абсолютных путей на границе
-  LLM (`REQ-SEC-044..047`, ADR-0010); сессии хранят маскированный текст;
+  `tags`, `style` (`placeholder` default | `surrogate`),
+  `markers.{enabled,prefix,close,escape}` (default `true`/`#hide[`/`]`/`\`)
+  — обратимое маскирование секретов/PII/абсолютных путей и inline-маркеры
+  на границе LLM (`REQ-SEC-044..047`, ADR-0010/0017); сессии хранят
+  маскированный текст;
 - `permission-mode`: `chat` (по умолчанию, zero-config), `ask`
   (алиас-директива `read-all`), `accept-edits`, `full-access`
   (алиас-директива `all`; при чтении алиасы нормализуются к

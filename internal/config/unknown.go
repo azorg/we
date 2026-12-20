@@ -22,7 +22,7 @@ var configTopKeys = map[string]bool{
 }
 
 var configNestedKeys = map[string]map[string]bool{
-	"redaction":  {"enabled": true, "entities": true, "allowlist": true, "tags": true},
+	"redaction":  {"enabled": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true},
 	"compaction": {"enabled": true, "reserve-tokens": true, "keep-recent-tokens": true, "branch-summary": true},
 	"ui":         {"lang": true},
 	"limits": {"bash-timeout-ms": true, "bash-max-output-bytes": true, "read-max-bytes": true,
@@ -75,9 +75,23 @@ func checkUnknownKeys(cfg *Config, path, kind string) error {
 			if !ok {
 				continue
 			}
-			for nk := range m {
+			for nk, nv := range m {
 				if !nested[nk] {
 					unknown = append(unknown, k+"."+nk)
+					continue
+				}
+				if k == "redaction" && nk == "markers" {
+					mm, ok := nv.(map[string]any)
+					if !ok {
+						continue
+					}
+					for mk := range mm {
+						switch mk {
+						case "enabled", "prefix", "close", "escape":
+						default:
+							unknown = append(unknown, k+"."+nk+"."+mk)
+						}
+					}
 				}
 			}
 		}

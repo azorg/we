@@ -163,6 +163,43 @@ type RedactionConfig struct {
 	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
 	// Tags maps literal values to custom entity tags.
 	Tags map[string]string `yaml:"tags,omitempty" json:"tags,omitempty"`
+	// Markers configures explicit inline masking markers.
+	Markers *RedactionMarkersConfig `yaml:"markers,omitempty" json:"markers,omitempty"`
+	// Style selects replacement style: placeholder (default) or surrogate.
+	Style string `yaml:"style,omitempty" json:"style,omitempty"`
+}
+
+// RedactionMarkersConfig configures explicit inline masking markers.
+type RedactionMarkersConfig struct {
+	// Enabled toggles inline markers (default true).
+	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
+	Prefix string `yaml:"prefix,omitempty" json:"prefix,omitempty"`
+	// Close is the closing bracket sequence (default "]").
+	Close string `yaml:"close,omitempty" json:"close,omitempty"`
+	// Escape is the escape sequence for a literal prefix/close/escape (default "\").
+	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
+}
+
+// EffectiveRedactionMarkers returns effective inline marker settings.
+func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, closeSeq, escape string) {
+	enabled, prefix, closeSeq, escape = true, "#hide[", "]", "\\"
+	if r.Markers == nil {
+		return
+	}
+	if r.Markers.Enabled != nil {
+		enabled = *r.Markers.Enabled
+	}
+	if r.Markers.Prefix != "" {
+		prefix = r.Markers.Prefix
+	}
+	if r.Markers.Close != "" {
+		closeSeq = r.Markers.Close
+	}
+	if r.Markers.Escape != "" {
+		escape = r.Markers.Escape
+	}
+	return
 }
 
 // Store is a file-backed configuration helper bound to an agent directory.
@@ -320,6 +357,8 @@ func containsString(list []string, v string) bool {
 func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
 	out := project
 	out.Enabled = current.Enabled || project.Enabled
+	out.Markers = current.Markers
+	out.Style = current.Style
 	// Empty entities means all defaults (strongest). A project may only keep
 	// or widen the effective entity set, never narrow it.
 	if current.Entities == nil || len(current.Entities) == 0 {
@@ -569,6 +608,22 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("config: invalid double-escape-action %q (tree|fork|none)", c.DoubleEscapeAction)
 	}
+	switch strings.ToLower(strings.TrimSpace(c.Redaction.Style)) {
+	case "", "placeholder", "surrogate", "format":
+	default:
+		return fmt.Errorf("config: invalid redaction.style %q (placeholder|surrogate)", c.Redaction.Style)
+	}
+	if c.Redaction.Markers != nil {
+		_, prefix, closeSeq, escape := c.Redaction.EffectiveRedactionMarkers()
+		if prefix == "" || closeSeq == "" || escape == "" {
+			return errors.New("config: redaction.markers prefix/close/escape must be non-empty")
+		}
+		if prefix == closeSeq || prefix == escape || closeSeq == escape ||
+			strings.Contains(prefix, escape) || strings.Contains(closeSeq, escape) ||
+			strings.Contains(escape, prefix) || strings.Contains(escape, closeSeq) {
+			return errors.New("config: redaction.markers prefix/close/escape must be distinct and not contain each other")
+		}
+	}
 	for pname, p := range c.Providers {
 		for mname, m := range p.Models {
 			if !validNonNegative(m.InputCost) || !validNonNegative(m.OutputCost) || !validNonNegative(m.CacheReadCost) || !validNonNegative(m.CacheWriteCost) ||
@@ -673,6 +728,25 @@ func Save(path string, cfg Config, noComments bool) error {
 	}
 	if len(cfg.Redaction.Tags) == 0 {
 		clearPaths = append(clearPaths, "redaction.tags")
+	}
+	if cfg.Redaction.Markers == nil {
+		clearPaths = append(clearPaths, "redaction.markers")
+	} else {
+		if cfg.Redaction.Markers.Enabled == nil {
+			clearPaths = append(clearPaths, "redaction.markers.enabled")
+		}
+		if cfg.Redaction.Markers.Prefix == "" {
+			clearPaths = append(clearPaths, "redaction.markers.prefix")
+		}
+		if cfg.Redaction.Markers.Close == "" {
+			clearPaths = append(clearPaths, "redaction.markers.close")
+		}
+		if cfg.Redaction.Markers.Escape == "" {
+			clearPaths = append(clearPaths, "redaction.markers.escape")
+		}
+	}
+	if strings.TrimSpace(cfg.Redaction.Style) == "" {
+		clearPaths = append(clearPaths, "redaction.style")
 	}
 	if len(clearPaths) > 0 {
 		if err := removeKeyPaths(path, clearPaths...); err != nil {

@@ -46,6 +46,8 @@ func generatedDocs() yconf.DocComments {
 				"Allowlist": {"Allowlist lists literal values that must never be masked."},
 				"Enabled":   {"Enabled enables reversible masking of sensitive data (default: true)."},
 				"Entities":  {"Entities limits auto-detected entity types (empty: all defaults)."},
+				"Markers":   {"Markers configures explicit inline masking markers."},
+				"Style":     {"Style selects replacement style: placeholder (default) or surrogate."},
 				"Tags":      {"Tags maps literal values to custom entity tags."},
 			},
 		},

@@ -8,7 +8,7 @@ type Engine struct {
 }
     Engine performs reversible masking of sensitive data at the model boundary.
     The vault mapping never leaves the process unless explicitly exported by the
-    caller; masked text contains only format-safe placeholder tokens.
+    caller; masked text contains only format-safe reversible substitutions.
 
 func New(opts Options) *Engine
     New creates an Engine with options.
@@ -24,7 +24,13 @@ func (e *Engine) Entities() []Entity
     values).
 
 func (e *Engine) Mask(text string) string
-    Mask replaces sensitive values with stable, format-safe placeholders.
+    Mask replaces sensitive values with stable reversible substitutions.
+    It preserves escape syntax so repeated masking is idempotent. Use
+    MaskForProvider for the outbound representation sent to an LLM.
+
+func (e *Engine) MaskForProvider(text string) string
+    MaskForProvider returns the masked representation sent to the LLM, decoding
+    escaped markers to their literal form without interpreting them as markers.
 
 func (e *Engine) SetEnabled(enabled bool)
     SetEnabled toggles masking for subsequent calls.
@@ -45,6 +51,23 @@ type Entity struct {
 }
     Entity describes one masked occurrence.
 
+type Markers struct {
+	// Enabled toggles inline markers (default true when Markers is nil).
+	Enabled bool
+	// Prefix is the opening marker sequence including any opening bracket
+	// (default "#hide[").
+	Prefix string
+	// Close is the closing bracket sequence (default "]").
+	Close string
+	// Escape is the escape sequence for a literal prefix/close/escape
+	// (default "\\").
+	Escape string
+}
+    Markers configures explicit inline sensitive-data markers.
+
+func DefaultMarkers() Markers
+    DefaultMarkers returns the default marker settings.
+
 type Options struct {
 	// Enabled toggles masking; default configuration enables it.
 	Enabled bool
@@ -54,21 +77,26 @@ type Options struct {
 	Allowlist []string
 	// Tags maps literal values to a custom entity tag (masked with that tag).
 	Tags map[string]string
+	// Markers configures explicit inline markers; nil enables defaults.
+	Markers *Markers
+	// Style selects the replacement style: "placeholder" (default opaque
+	// reversible tokens) or "surrogate" (format-preserving reversible values).
+	Style string
 }
     Options configures the sensitive-data masking engine.
 
 type StreamDecoder struct {
 	// Has unexported fields.
 }
-    StreamDecoder restores placeholders incrementally across split chunks while
-    never emitting partial "__WE_" marker prefixes. One decoder should be used
-    per streamed text or thinking channel.
+    StreamDecoder restores placeholders incrementally across split chunks
+    while never emitting partial substitutions. One decoder should be used per
+    streamed text or thinking channel.
 
 func (d *StreamDecoder) Flush() string
     Flush returns any buffered remainder and resets the decoder.
 
 func (d *StreamDecoder) Write(chunk string) string
     Write consumes an incremental chunk and returns safe restored text.
-    Any trailing potential placeholder prefix is buffered until the next Write
+    A trailing prefix of any known substitution is buffered until the next Write
     or Flush.
 

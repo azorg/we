@@ -45,6 +45,16 @@ func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
 		"/full-access",
 		"/redaction status",
 		"/redaction preview mail alice@example.com",
+		"/redaction preview use #hide[my-login]",
+		"/redaction preview literal \\#hide[my-login]",
+		"/redaction markers",
+		"/redaction markers prefix #mask[",
+		"/redaction markers close ]",
+		"/redaction markers escape \\",
+		"/redaction markers off",
+		"/redaction markers on",
+		"/redaction style surrogate",
+		"/redaction style placeholder",
 		"/model local/llama3.1",
 		"/redaction off",
 		"/quit",
@@ -68,7 +78,8 @@ func TestLineModePermissionsModeAndRedactionCommands(t *testing.T) {
 		"allow read \"README.md\"", "rules removed: 1",
 		"warning: full-access granted", "mode: full-access",
 		"redaction: enabled", "__WE_", "model: local/llama3.1",
-		"warning: redaction disabled",
+		"warning: redaction disabled", "#hide[my-login]",
+		"markers: enabled prefix=\"#hide[\"", "redaction.style: surrogate",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)

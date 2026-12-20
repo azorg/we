@@ -147,11 +147,18 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 ### 2.4b. Маскирование данных (D-25/ADR-0010)
 
 - Файл конфигурации: `redaction.enabled` (default `true`), `redaction.entities`,
-  `redaction.allowlist`, `redaction.tags`.
-- CLI (по этапам): `we redaction status|preview|on|off` — статус,
-  маскированный предпросмотр без отправки, включение/отключение;
-  TUI: `/redaction`/`/preview-request`. Маскирование действует для всех
-  провайдеров/режимов, включая non-interactive/CI.
+  `redaction.allowlist`, `redaction.tags`, `redaction.style`
+  (`placeholder` default | `surrogate`), `redaction.markers.{enabled,prefix,close,escape}`
+  (default `true`, `#hide[`, `]`, `\`).
+- CLI: `we redaction status|preview|on|off` — статус, маскированный
+  предпросмотр без отправки (provider-форма), включение/отключение;
+  `we redaction markers [show|on|off|prefix X|close X|escape X]` и
+  `we redaction style [placeholder|surrogate]`; `we config get/set/unset`
+  для `redaction.markers.*`/`redaction.style`.
+- TUI: `/redaction [status|preview TEXT|on|off|markers ...|style ...]` и
+  `/preview-request`; маскирование действует для всех провайдеров/режимов,
+  включая non-interactive/CI; `#[...]` при `prefix: "#["` — с
+  предупреждением о Rust.
 
 ### 2.5. Совместимость флагов/расширений
 

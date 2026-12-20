@@ -325,16 +325,16 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/redaction", Category: "Privacy", Short: "configure sensitive-data masking",
-			Description: "Show, enable/disable or preview reversible masking of secrets and PII before sending data to an LLM.",
-			Usage:       "/redaction [status|preview <text>|on|off]",
-			Args: []commandArgHint{{Name: "subcommand", Description: "status|preview|on|off", Values: func(s *session, _ []string) []completionItem {
+			Description: "Show, configure, enable/disable or preview reversible masking of secrets and PII (including inline #hide[...] markers and escaping) before sending data to an LLM.",
+			Usage:       "/redaction [status|preview <text>|on|off|markers ...|style placeholder|surrogate]",
+			Args: []commandArgHint{{Name: "subcommand", Description: "status|preview|on|off|markers|style", Values: func(s *session, _ []string) []completionItem {
 				var out []completionItem
-				for _, sub := range []string{"status", "preview", "on", "off"} {
+				for _, sub := range []string{"status", "preview", "on", "off", "markers", "style"} {
 					out = append(out, commandItem(sub, "redaction subcommand"))
 				}
 				return out
 			}}},
-			Examples: []string{"/redaction", "/redaction preview mail a@b.c"},
+			Examples: []string{"/redaction", "/redaction preview mail a@b.c", "/redaction markers prefix #hide[", "/redaction style surrogate"},
 			Handler:  func(s *session, args []string) string { return s.handleRedaction(args) },
 		},
 		{

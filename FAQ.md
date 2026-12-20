@@ -83,14 +83,53 @@ read-all|all`, `allow|deny|revoke read-all|all`, `/permissions
 read-all|all`; отзыв — теми же командами. Режимы-алиасы:
 `read-all` → `ask`, `all` → `full-access`.
 
-### 8. Как защищаются секреты и персональные данные?
+### 8. Как замаскировать чувствительную информацию (телефон, логин, пароль, токен)?
 
-Маскирование включено по умолчанию: секреты, токены, пароли, email,
-URL, ФИО, СНИЛС/ИНН, username, абсолютные пути и пользовательские теги
-маскируются перед отправкой в LLM и восстанавливаются в ответе/перед
-вызовами инструментов. Vault остаётся локально; сессии и логи хранят
-маскированный текст. Управление — `we redaction` и `/redaction`,
-предпросмотр — `we run --preview-request`.
+Маскирование включено по умолчанию (`redaction.enabled: true`) и
+работает на границе LLM: провайдер видит обратимую подмену, а в ответе
+пользователю и перед вызовами инструментов восстанавливается исходное
+значение. Vault хранится только локально в памяти; сессии/логи/аудит
+содержат маскированный текст.
+
+Автоматически распознаются и маскируются: секреты/токены/пароли/ключи
+(включая JWT, Bearer/Basic, PEM), логины/username, email, URL и доменные
+имена, телефоны, ФИО, адреса, GPS-координаты, паспорт, СНИЛС (контрольное
+число), ИНН (checksum), банковские реквизиты (IBAN/БИК/счёт), банковские
+карты (Luhn), абсолютные файловые пути и значения, помеченные тегом.
+
+Чтобы явно скрыть значение в конкретном промпте (например, номер
+телефона, логин/пароль прокси, токен или JWT), используйте inline-маркер
+`#hide[...]`:
+
+```text
+Позвони #hide[+7 (926) 123-45-67] и используй #hide[my-login] для Jira
+```
+
+В LLM уходит обратимая подмена (тот же формат, но другое содержание —
+для примера с телефоном/логином), а при возврате результата или перед
+tool call подставляется исходное значение. `#hide[...]` работает и для
+произвольного текста, и для авто-распознанных типов.
+
+- Экранирование: `\#hide[мой-логин]` передаёт маркер буквально как
+  `#hide[мой-логин]` без разбора маркера (авто-детекторы при этом
+  продолжают работать); `\\` — литеральный `\`, `\]` — литеральная `]`
+  внутри значения.
+- Настройка: `prefix` по умолчанию `#hide[` (включая открывающую скобку),
+  `close` — `]`, `escape` — `\`. Меняются в файле конфигурации
+  (`redaction.markers.{enabled,prefix,close,escape}`), CLI
+  (`we config set redaction.markers.prefix ...`,
+  `we redaction markers [show|on|off|prefix X|close X|escape X]`) и TUI
+  (`/redaction markers ...`). `#[...]` доступно через `prefix: "#["`, но
+  конфликтует с атрибутами Rust — по умолчанию не используется.
+- Стиль подмены: `redaction.style: placeholder` (по умолчанию — opaque
+  обратимые токены) или `surrogate` (формат-сохраняющая обратимая подмена);
+  переключается в файле конфигурации, `we redaction style`, `/redaction style`.
+- Отключение: `we redaction off`, `/redaction off` или
+  `redaction.enabled: false` (с предупреждением и записью в аудит).
+- Предпросмотр: `we redaction preview "..."`, `/redaction preview ...`,
+  `we run --preview-request ...` — без отправки запроса провайдеру.
+- Управление тегами/типами/исключениями: `redaction.tags`,
+  `redaction.entities`, `redaction.allowlist`; `we redaction status`.
 
 ### 9. Как сохраняются и продолжаются сессии?
 
@@ -196,14 +235,53 @@ read-all|all`, `allow|deny|revoke read-all|all`, `/permissions
 read-all|all`; revoke with the same commands. Mode aliases: `read-all`
 → `ask`, `all` → `full-access`.
 
-### 8. How are secrets and personal data protected?
+### 8. How do I mask sensitive information (phone, login, password, token)?
 
-Masking is enabled by default: secrets, tokens, passwords, email, URLs,
-full names, SNILS/INN, usernames, absolute paths, and custom tags are
-masked before sending to an LLM and restored in the response/before tool
-calls. The vault stays local; sessions and logs keep masked text. Manage
-it with `we redaction` and `/redaction`; preview with `we run
---preview-request`.
+Masking is enabled by default (`redaction.enabled: true`) and works at the
+LLM boundary: the provider sees a reversible substitution, while the
+original value is restored in the response and before tool calls. The
+vault stays local in memory; sessions/logs/audit keep masked text.
+
+Automatically detected and masked: secrets/tokens/passwords/keys
+(including JWT, Bearer/Basic, PEM), logins/usernames, email, URLs and
+domain names, phones, full names, addresses, GPS coordinates, passports,
+SNILS (checksum), INN (checksum), bank details (IBAN/BIK/account), bank
+cards (Luhn), absolute file paths, and custom-tagged values.
+
+To explicitly hide a value in a particular prompt (for example a phone
+number, proxy login/password, token, or JWT), use the inline marker
+`#hide[...]`:
+
+```text
+Call #hide[+7 (926) 123-45-67] and use #hide[my-login] for Jira
+```
+
+The LLM receives a reversible substitution (same format, different
+content, for phone/login examples), and the original value is restored on
+return and before tool calls. `#hide[...]` works for arbitrary text and
+recognized sensitive types.
+
+- Escaping: `\#hide[my-login]` sends the literal marker
+  `#hide[my-login]` without interpreting it (auto-detectors still run for
+  the content); `\\` is a literal `\`, `\]` is a literal `]` inside a
+  value.
+- Configuration: default `prefix` is `#hide[` (including the opening
+  bracket), `close` is `]`, `escape` is `\`. They can be changed in the
+  configuration file (`redaction.markers.{enabled,prefix,close,escape}`),
+  CLI (`we config set redaction.markers.prefix ...`,
+  `we redaction markers [show|on|off|prefix X|close X|escape X]`), and TUI
+  (`/redaction markers ...`). `#[...]` is available via `prefix: "#["` but
+  conflicts with Rust attributes, so it is not the default.
+- Substitution style: `redaction.style: placeholder` (default — opaque
+  reversible tokens) or `surrogate` (format-preserving reversible
+  substitution); switch via config, `we redaction style`, `/redaction
+  style`.
+- Disable: `we redaction off`, `/redaction off`, or
+  `redaction.enabled: false` (with warning and audit record).
+- Preview: `we redaction preview "..."`, `/redaction preview ...`,
+  `we run --preview-request ...` — without sending to the provider.
+- Tags/types/exclusions: `redaction.tags`, `redaction.entities`,
+  `redaction.allowlist`; `we redaction status`.
 
 ### 9. How are sessions saved and continued?
 

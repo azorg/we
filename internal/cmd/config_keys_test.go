@@ -31,6 +31,11 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"redaction.entities", "EMAIL,URL", "EMAIL,URL"},
 		{"redaction.allowlist", "alice@example.com,example.org", "alice@example.com,example.org"},
 		{"redaction.tags", "SECRETWORD:CUSTOM,other:tag", "SECRETWORD:CUSTOM,other:TAG"},
+		{"redaction.style", "surrogate", "surrogate"},
+		{"redaction.markers.enabled", "false", "false"},
+		{"redaction.markers.prefix", "#tag[", "#tag["},
+		{"redaction.markers.close", "]", "]"},
+		{"redaction.markers.escape", "~", "~"},
 		{"last-model", "local/llama3.1", "local/llama3.1"},
 		{"compaction.enabled", "false", "false"},
 		{"compaction.reserve-tokens", "4096", "4096"},
@@ -82,7 +87,8 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		t.Errorf("persisted config = %+v", cfg)
 	}
 	for _, key := range []string{"tui-mode", "quiet-startup", "mouse", "log-level", "max-tokens", "max-steps",
-		"session-dir", "redaction.entities", "redaction.allowlist", "redaction.tags", "last-model",
+		"session-dir", "redaction.entities", "redaction.allowlist", "redaction.tags", "redaction.style",
+		"redaction.markers.enabled", "redaction.markers.prefix", "redaction.markers.close", "redaction.markers.escape", "last-model",
 		"compaction.enabled", "compaction.reserve-tokens", "compaction.keep-recent-tokens", "compaction.branch-summary",
 		"ui.lang", "subagent-max-depth", "strict-config", "default-project-trust", "hide-thinking-block",
 		"limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
@@ -108,6 +114,9 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		cfg.Limits.SessionMaxTokens != 0 || cfg.Limits.SessionMaxCost != 0 {
 		t.Errorf("config after unset = %+v", cfg)
 	}
+	if cfg.Redaction.Style != "" || cfg.Redaction.Markers != nil {
+		t.Errorf("redaction markers/style after unset = %+v", cfg.Redaction)
+	}
 
 	// Invalid values are rejected fail-closed without applying.
 	for _, args := range [][]string{
@@ -128,6 +137,10 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config", "set", "limits.bash-timeout-ms", "0"},
 		{"config", "set", "limits.session-max-tokens", "-1"},
 		{"config", "set", "limits.session-max-cost", "-0.1"},
+		{"config", "set", "redaction.style", "bogus"},
+		{"config", "set", "redaction.markers.enabled", "maybe"},
+		{"config", "set", "redaction.markers.prefix", ""},
+		{"config", "set", "redaction.markers.escape", ""},
 		{"config", "set", "limits.parallel-subagents", "0"},
 		{"config", "set", "limits.bash-memory-mb", "-1"},
 		{"config", "set", "limits.bash-process-max", "-1"},

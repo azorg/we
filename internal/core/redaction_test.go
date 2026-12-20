@@ -91,3 +91,32 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 }
 
 // EOF: "redaction_test.go"
+
+func TestRun_ExplicitMarkerAndEscapedMarker(t *testing.T) {
+	dir := t.TempDir()
+	e := redact.NewDefault()
+	var capture captureClient
+	capture.next = func(n int, req llm.Request) *llm.Response {
+		if n == 1 {
+			return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "use my-login and #hide[literal]"}}}
+		}
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+	}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess,
+		Client: &capture, Redaction: e,
+	}, `use #hide[my-login] and \#hide[literal]`)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	raw, _ := json.Marshal(capture.reqs[0].Messages)
+	if strings.Contains(string(raw), "my-login") {
+		t.Fatalf("explicit marked login leaked to provider: %s", raw)
+	}
+	if !strings.Contains(string(raw), "#hide[literal]") {
+		t.Fatalf("escaped literal marker not sent literally: %s", raw)
+	}
+	if !strings.Contains(res.Text, "my-login") || !strings.Contains(res.Text, "#hide[literal]") {
+		t.Fatalf("final text not restored: %q", res.Text)
+	}
+}

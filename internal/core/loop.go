@@ -889,23 +889,24 @@ func addUsage(dst Usage, raw map[string]any) Usage {
 	return dst
 }
 
-// maskRequest returns a copy of req with sensitive text replaced by placeholders.
+// maskRequest returns a copy of req with sensitive text replaced by placeholders
+// in the provider-facing representation (escaped markers decoded literally).
 func maskRequest(re *redact.Engine, req llm.Request) llm.Request {
 	if re == nil || !re.Enabled() {
 		return req
 	}
 	out := req
-	out.System = re.Mask(req.System)
+	out.System = re.MaskForProvider(req.System)
 	if len(req.Messages) > 0 {
 		out.Messages = make([]llm.Message, len(req.Messages))
 		for i, msg := range req.Messages {
-			out.Messages[i] = maskMessage(re, msg)
+			out.Messages[i] = maskMessageProvider(re, msg)
 		}
 	}
 	if len(req.Tools) > 0 {
 		out.Tools = make([]llm.Tool, len(req.Tools))
 		for i, t := range req.Tools {
-			t.Description = re.Mask(t.Description)
+			t.Description = re.MaskForProvider(t.Description)
 			out.Tools[i] = t
 		}
 	}
@@ -913,24 +914,36 @@ func maskRequest(re *redact.Engine, req llm.Request) llm.Request {
 }
 
 func maskMessage(re *redact.Engine, msg llm.Message) llm.Message {
+	return maskMessageWith(re, msg, false)
+}
+
+func maskMessageProvider(re *redact.Engine, msg llm.Message) llm.Message {
+	return maskMessageWith(re, msg, true)
+}
+
+func maskMessageWith(re *redact.Engine, msg llm.Message, provider bool) llm.Message {
+	mask := re.Mask
+	if provider {
+		mask = re.MaskForProvider
+	}
 	out := msg
 	switch content := msg.Content.(type) {
 	case string:
-		out.Content = re.Mask(content)
+		out.Content = mask(content)
 	case []llm.ContentBlock:
 		blocks := make([]llm.ContentBlock, len(content))
 		for i, b := range content {
 			if b.Text != "" {
-				b.Text = re.Mask(b.Text)
+				b.Text = mask(b.Text)
 			}
 			if b.Thinking != "" {
-				b.Thinking = re.Mask(b.Thinking)
+				b.Thinking = mask(b.Thinking)
 			}
 			if b.Content != "" {
-				b.Content = re.Mask(b.Content)
+				b.Content = mask(b.Content)
 			}
 			if len(b.Input) > 0 {
-				b.Input = maskJSON(re, b.Input)
+				b.Input = maskJSONWith(re, b.Input, mask)
 			}
 			blocks[i] = b
 		}
@@ -940,14 +953,18 @@ func maskMessage(re *redact.Engine, msg llm.Message) llm.Message {
 }
 
 func maskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
+	return maskJSONWith(re, raw, re.Mask)
+}
+
+func maskJSONWith(re *redact.Engine, raw json.RawMessage, fn func(string) string) json.RawMessage {
 	if re == nil || !re.Enabled() || len(raw) == 0 {
 		return raw
 	}
 	var value any
 	if err := json.Unmarshal(raw, &value); err != nil {
-		return json.RawMessage(re.Mask(string(raw)))
+		return json.RawMessage(fn(string(raw)))
 	}
-	value = mapJSONStrings(value, re.Mask)
+	value = mapJSONStrings(value, fn)
 	data, err := json.Marshal(value)
 	if err != nil {
 		return raw

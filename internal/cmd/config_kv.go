@@ -80,6 +80,20 @@ func runConfigGet(streams IO, args []string) int {
 		value = strings.Join(cfg.Redaction.Allowlist, ",")
 	case "redaction.tags":
 		value = formatRedactionTags(cfg.Redaction.Tags)
+	case "redaction.style":
+		value = cfg.Redaction.Style
+	case "redaction.markers.enabled":
+		enabled, _, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		value = strconv.FormatBool(enabled)
+	case "redaction.markers.prefix":
+		_, prefix, _, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		value = prefix
+	case "redaction.markers.close":
+		_, _, closeSeq, _ := cfg.Redaction.EffectiveRedactionMarkers()
+		value = closeSeq
+	case "redaction.markers.escape":
+		_, _, _, escape := cfg.Redaction.EffectiveRedactionMarkers()
+		value = escape
 	case "compaction.enabled":
 		value = strconv.FormatBool(cfg.Compaction.Enabled)
 	case "compaction.reserve-tokens":
@@ -264,6 +278,45 @@ func runConfigSet(streams IO, args []string) int {
 			}
 		case "redaction.tags":
 			c.Redaction.Tags = parseRedactionTags(value)
+		case "redaction.style":
+			st := strings.ToLower(strings.TrimSpace(value))
+			if st != "placeholder" && st != "surrogate" {
+				return fmt.Errorf("redaction.style must be placeholder or surrogate")
+			}
+			c.Redaction.Style = st
+		case "redaction.markers.enabled":
+			b, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("redaction.markers.enabled must be true or false")
+			}
+			if c.Redaction.Markers == nil {
+				c.Redaction.Markers = &config.RedactionMarkersConfig{}
+			}
+			c.Redaction.Markers.Enabled = &b
+		case "redaction.markers.prefix":
+			if strings.TrimSpace(value) == "" {
+				return fmt.Errorf("redaction.markers.prefix must be non-empty")
+			}
+			if c.Redaction.Markers == nil {
+				c.Redaction.Markers = &config.RedactionMarkersConfig{}
+			}
+			c.Redaction.Markers.Prefix = value
+		case "redaction.markers.close":
+			if strings.TrimSpace(value) == "" {
+				return fmt.Errorf("redaction.markers.close must be non-empty")
+			}
+			if c.Redaction.Markers == nil {
+				c.Redaction.Markers = &config.RedactionMarkersConfig{}
+			}
+			c.Redaction.Markers.Close = value
+		case "redaction.markers.escape":
+			if strings.TrimSpace(value) == "" {
+				return fmt.Errorf("redaction.markers.escape must be non-empty")
+			}
+			if c.Redaction.Markers == nil {
+				c.Redaction.Markers = &config.RedactionMarkersConfig{}
+			}
+			c.Redaction.Markers.Escape = value
 		case "compaction.enabled":
 			b, err := strconv.ParseBool(value)
 			if err != nil {
@@ -383,6 +436,10 @@ func runConfigSet(streams IO, args []string) int {
 	if key == "redaction.enabled" && strings.EqualFold(value, "false") {
 		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction disabled; sensitive data may be sent to the LLM provider")
 	}
+	if (key == "redaction.markers.prefix" || key == "redaction.markers") &&
+		(value == "#[" || value == "#" || strings.HasPrefix(value, "#[")) {
+		fmt.Fprintln(streams.Stderr, "we config set: warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\")
+	}
 	return 0
 }
 
@@ -449,6 +506,26 @@ func runConfigUnset(streams IO, args []string) int {
 			c.Redaction.Tags = nil
 		case "redaction.enabled":
 			c.Redaction.Enabled = true
+		case "redaction.style":
+			c.Redaction.Style = ""
+		case "redaction.markers":
+			c.Redaction.Markers = nil
+		case "redaction.markers.enabled":
+			if c.Redaction.Markers != nil {
+				c.Redaction.Markers.Enabled = nil
+			}
+		case "redaction.markers.prefix":
+			if c.Redaction.Markers != nil {
+				c.Redaction.Markers.Prefix = ""
+			}
+		case "redaction.markers.close":
+			if c.Redaction.Markers != nil {
+				c.Redaction.Markers.Close = ""
+			}
+		case "redaction.markers.escape":
+			if c.Redaction.Markers != nil {
+				c.Redaction.Markers.Escape = ""
+			}
 		case "compaction.enabled":
 			c.Compaction.Enabled = true
 		case "compaction.reserve-tokens":
@@ -472,6 +549,9 @@ func runConfigUnset(streams IO, args []string) int {
 			c.Limits = config.Default().Limits
 		default:
 			return fmt.Errorf("unknown or non-resettable key %q", rest[0])
+		}
+		if m := c.Redaction.Markers; m != nil && m.Enabled == nil && m.Prefix == "" && m.Close == "" && m.Escape == "" {
+			c.Redaction.Markers = nil
 		}
 		return nil
 	})

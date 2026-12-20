@@ -697,3 +697,27 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `make check` PASS (tmux 23/23, PTY, docs-i18n, commands-check,
   confdocs-check, trace 174 строки, glossary, arch, secdev, safe-go-scan),
   `make readme`, `make index`, `make trace` — PASS.
+
+
+## Сессия 2026-12-20: маскирование PII/секретов, inline-маркеры и escaping (WE-0011, этап 2)
+
+- По решению Автора маскирование — собственная default-on функция `we`;
+  `D-71`, `ADR-0017`, research 0008; план 0005 этап 2 выполнен.
+- `internal/redact`: детекторы PHONE (RU/междунар.), EMAIL, URL, DOMAIN,
+  PATH, FIO, ADDRESS, GEO, PASSPORT, SNILS (checksum), INN (checksum),
+  CARD (Luhn), BANK (IBAN mod97/БИК/счёт), SECRET/PRIVATE_KEY, PASSWORD,
+  LOGIN, USER; `redaction.style` `placeholder` (default) и `surrogate`
+  (формат-сохраняющие обратимые подмены), generic streaming-декодер.
+- Inline-маркеры: default `prefix: "#hide["` (включая `[`), `close: "]"`,
+  `escape: "\"`, `markers.enabled: true`; `#hide[...]` force-mask,
+  `\#hide[...]` передаёт маркер буквально без разбора (авто-детекторы
+  работают), `\\`/`\]` — литералы; `Mask`/`MaskForProvider` +
+  идемпотентность истории; `#[...]` — через `prefix: "#["` с
+  предупреждением о Rust.
+- Настройка: `redaction.markers.{enabled,prefix,close,escape}`,
+  `redaction.style` (YAML/JSON, `we config get/set/unset`), CLI
+  `we redaction markers|style`, TUI `/redaction markers|style`; help/man/
+  guide RU/EN, IDEA/SPEC/FEATURES/FAQ обновлены; `FEATURES.pdf`/
+  `IDEA.pdf` пересобраны.
+- Тесты/проверки: `go test ./...` PASS; `make check` PASS; протокол
+  `doc/ai/qa/sensitive-data.md`.

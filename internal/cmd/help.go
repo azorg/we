@@ -462,14 +462,16 @@ func helpSpecs() map[string]helpSpec {
 			Examples: []string{`we version`, `we --version`},
 		},
 		"redaction": {
-			Usage:       "we redaction <status|preview|on|off> [options]",
-			Summary:     "View or toggle sensitive-data masking and preview masked text",
-			Description: "Reversible masking of secrets, tokens, passwords, email, URLs, username, full names, SNILS, INN, phone numbers, absolute file paths and custom tagged values before sending data to an LLM provider. Enabled by default; secrets are restored when responses/tool calls are received. Disabling prints a warning.",
+			Usage:       "we redaction <status|preview|on|off|markers|style> [options]",
+			Summary:     "View, configure or preview reversible sensitive-data masking",
+			Description: "Reversible default-on masking of secrets, tokens, passwords, logins, email, URLs, domains, phone numbers, full names, addresses, GPS coordinates, passports, SNILS, INN, bank details, bank cards (Luhn), usernames, absolute file paths and custom tagged values before sending data to an LLM provider. Values are restored when responses/tool calls are received. Explicit inline markers are enabled by default (#hide[value]; escaped \\#hide[value] is passed literally without marker interpretation); prefix, closing bracket and escape sequence are configurable. Disabling prints a warning.",
 			Commands: [][2]string{
-				{"status", "show whether masking is enabled and configured entities/tags"},
-				{"preview", "print the masked form of text without sending it"},
+				{"status", "show whether masking is enabled, entities/style and marker settings"},
+				{"preview", "print the masked provider form of text without sending it"},
 				{"on", "enable masking in configuration"},
 				{"off", "disable masking in configuration (warning)"},
+				{"markers", "show or configure inline markers (on|off|prefix|close|escape)"},
+				{"style", "show or set replacement style (placeholder|surrogate)"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
@@ -478,7 +480,9 @@ func helpSpecs() map[string]helpSpec {
 			Examples: []string{
 				`we redaction status`,
 				`we redaction preview "email alice@example.com at /home/alice/project"`,
-				`echo "token sk-..." | we redaction preview --json`,
+				`we redaction preview "use #hide[my-login] for this"`,
+				`we redaction markers prefix "#["`,
+				`we redaction style surrogate`,
 				`we redaction off`,
 				`we redaction on`,
 			},

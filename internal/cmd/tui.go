@@ -210,12 +210,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	printVerboseStartup(streams, "we tui", modelRef, workDir, len(registry.SortedNames()))
-	engine := redact.New(redact.Options{
-		Enabled:   cfg.Redaction.Enabled,
-		Entities:  cfg.Redaction.Entities,
-		Allowlist: cfg.Redaction.Allowlist,
-		Tags:      cfg.Redaction.Tags,
-	})
+	engine := redact.New(redactionOptions(cfg))
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
 	auditRec, auditErr := audit.Open("")
 	if auditErr != nil {

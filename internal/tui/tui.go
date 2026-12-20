@@ -197,12 +197,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		opts.Mode = core.PermissionChat
 	}
 	if opts.Redaction == nil {
-		opts.Redaction = redact.New(redact.Options{
-			Enabled:   opts.Config.Redaction.Enabled,
-			Entities:  opts.Config.Redaction.Entities,
-			Allowlist: opts.Config.Redaction.Allowlist,
-			Tags:      opts.Config.Redaction.Tags,
-		})
+		opts.Redaction = redact.New(redactionOptionsFromConfig(opts.Config))
 	}
 	s := &session{
 		opts:        opts,
@@ -732,10 +727,95 @@ func (s *session) handleRedaction(args []string) string {
 		if text == "" {
 			return "usage: /redaction preview TEXT"
 		}
-		return s.redaction.Mask(text)
+		return s.redaction.MaskForProvider(text)
+	case "style":
+		if len(args) < 2 {
+			return "redaction.style: " + effectiveRedactionStyle(s.cfg.Redaction.Style)
+		}
+		st := strings.ToLower(strings.TrimSpace(args[1]))
+		if st != "placeholder" && st != "surrogate" {
+			return "error: usage: /redaction style placeholder|surrogate"
+		}
+		updated, err := s.updateRedactionConfig(func(c *config.Config) {
+			c.Redaction.Style = st
+		})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		s.cfg = updated
+		s.applyRedactionOptions(updated)
+		return "redaction.style: " + effectiveRedactionStyle(updated.Redaction.Style)
+	case "markers":
+		return s.handleRedactionMarkers(args[1:])
 	default:
 		return fmt.Sprintf("unknown /redaction subcommand %q", args[0])
 	}
+}
+
+func effectiveRedactionStyle(style string) string {
+	style = strings.ToLower(strings.TrimSpace(style))
+	if style == "surrogate" || style == "format" {
+		return "surrogate"
+	}
+	return "placeholder"
+}
+
+func (s *session) updateRedactionConfig(fn func(*config.Config)) (config.Config, error) {
+	svc := &config.Service{Dir: config.DefaultDir()}
+	return svc.Update(func(c *config.Config) error {
+		fn(c)
+		return nil
+	})
+}
+
+func (s *session) handleRedactionMarkers(args []string) string {
+	sub := "show"
+	if len(args) > 0 {
+		sub = strings.ToLower(strings.TrimSpace(args[0]))
+	}
+	show := func() string {
+		enabled, prefix, closeSeq, escape := s.cfg.Redaction.EffectiveRedactionMarkers()
+		return fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q", enabledWord(enabled), prefix, closeSeq, escape)
+	}
+	if sub == "show" || sub == "" {
+		return show()
+	}
+	value := ""
+	if len(args) > 1 {
+		value = strings.Join(args[1:], " ")
+	}
+	updated, err := s.updateRedactionConfig(func(c *config.Config) {
+		if c.Redaction.Markers == nil {
+			c.Redaction.Markers = &config.RedactionMarkersConfig{}
+		}
+		switch sub {
+		case "on", "off":
+			b := sub == "on"
+			c.Redaction.Markers.Enabled = &b
+		case "prefix":
+			c.Redaction.Markers.Prefix = value
+		case "close":
+			c.Redaction.Markers.Close = value
+		case "escape":
+			c.Redaction.Markers.Escape = value
+		}
+	})
+	if err != nil || (sub != "on" && sub != "off" && value == "") {
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return "error: usage: /redaction markers [show|on|off|prefix X|close X|escape X]"
+	}
+	if sub != "on" && sub != "off" && sub != "prefix" && sub != "close" && sub != "escape" {
+		return fmt.Sprintf("unknown /redaction markers subcommand %q", sub)
+	}
+	s.cfg = updated
+	s.applyRedactionOptions(updated)
+	out := show()
+	if sub == "prefix" && (updated.Redaction.Markers.Prefix == "#[" || updated.Redaction.Markers.Prefix == "#") {
+		out = "warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\\\\n" + out
+	}
+	return out
 }
 
 func enabledWord(v bool) string {
@@ -2173,12 +2253,7 @@ func (s *session) applyRedactionOptions(cfg config.Config) {
 	if s.redaction == nil {
 		return
 	}
-	s.redaction.SetOptions(redact.Options{
-		Enabled:   cfg.Redaction.Enabled,
-		Entities:  cfg.Redaction.Entities,
-		Allowlist: cfg.Redaction.Allowlist,
-		Tags:      cfg.Redaction.Tags,
-	})
+	s.redaction.SetOptions(redactionOptionsFromConfig(cfg))
 }
 
 func splitSettingList(raw string) []string {

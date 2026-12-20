@@ -969,3 +969,23 @@ ADR-0014; реализовано по плану 0061). Тарифы облач�
 `REQ-CFG-015`, `REQ-CFG-012`, `REQ-ZERO-001`, `REQ-AGENT-003`,
 `AC-CFG-07`, ADR-0016, SPEC/руководство/man RU+EN, тесты config/cmd/
 TUI/llm.
+
+`D-71` ПРИНЯТО 2026-12-20 (решение Автора; research 0008, ADR-0017,
+план 0005 этап 2). Маскирование чувствительных данных — собственная
+функция `we`, default-on; расширены типы сущностей (телефоны, email,
+URL/домены, пути, ФИО, адреса, GPS, паспорт, СНИЛС checksum, ИНН
+checksum, карты Luhn, банковские реквизиты/IBAN/БИК/счёт, токены,
+логины, пароли) и добавлены явные inline-маркеры: default
+`prefix: "#hide["` (включая открывающую скобку), `close: "]"`,
+`escape: "\\"`, `markers.enabled: true`; `#hide[...]` принудительно
+маскирует значение, `\#hide[...]` передаёт маркер буквально без его
+разбора (авто-детекторы продолжают работать), `\\`/`\]` — литералы;
+стиль подстановки `redaction.style: placeholder|surrogate` (default
+placeholder). Всё настраивается в конфиге, CLI (`we config`,
+`we redaction markers/style`) и TUI (`/redaction markers/style`);
+отключение — `we redaction off`/`/redaction off`/`redaction.enabled:
+false` с предупреждением и аудитом. `#[...]` доступно через
+`prefix: "#["` с предупреждением о Rust; Rust-код по умолчанию не
+затрагивается. Последствия: `internal/redact/config/core/cmd/tui`,
+`REQ-SEC-044..047`, `AC-SEC-03`, `IDEA.md` `I-20`, `FEATURES.md`,
+`FAQ.md`, руководство/man RU+EN, тесты, протокол `doc/ai/qa/sensitive-data.md`.

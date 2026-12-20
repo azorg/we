@@ -1812,3 +1812,24 @@
   surrogate-подстановки, маркеры+escaping, CLI/TUI/конфиг, SPEC/FAQ/
   FEATURES/тесты); статус плана — этап 1 выполнен, этап 2 ЧЕРНОВИК.
 - Проверки: `make index`, ссылки/глоссарий — PASS.
+
+## 2026-12-20 — маскирование PII/секретов: детекторы, inline-маркеры, escaping (AI-ассистент)
+
+- Решение Автора/`D-71`/`ADR-0017`: маскирование — собственная default-on
+  функция `we`; план 0005 этап 2 выполнен.
+- `internal/redact`: расширены типы сущностей (PHONE, EMAIL, URL, DOMAIN,
+  PATH, FIO, ADDRESS, GEO, PASSPORT, SNILS checksum, INN checksum, CARD
+  Luhn, BANK IBAN/БИК/счёт, SECRET/PRIVATE_KEY, PASSWORD, LOGIN, USER);
+  `redaction.style: placeholder` (default) / `surrogate`; generic
+  streaming-декодер; идемпотентный `Mask` и outbound `MaskForProvider`.
+- Inline-маркеры: default `#hide[...]` (`prefix: "#hide["`, `close: "]"`,
+  `escape: "\\"`), `#hide[...]` force-mask, `\#hide[...]` буквальный маркер
+  без разбора (авто-детекторы работают), `\\`/`\]` — литералы; `#[...]`
+  через config с предупреждением о Rust; настройка в файле конфигурации,
+  CLI (`we config`, `we redaction markers|style`) и TUI
+  (`/redaction markers|style`).
+- Документация: IDEA (`I-20`), SPEC-F/C/D/B/Q, TRACE, FEATURES.md/pdf,
+  FAQ.md (раздел как маскировать), guide/man RU+EN, ADR-0017, D-71,
+  план/находки 0005, протокол `doc/ai/qa/sensitive-data.md`.
+- Проверки: `go test ./...` PASS, `make check` PASS, `make glossary-check`
+  PASS, `make readme`, `make confdocs`, `make trace`, `make index`.

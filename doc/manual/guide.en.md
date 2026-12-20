@@ -383,15 +383,33 @@ is fail-closed.
 
 ## Sensitive-data masking
 
-Enabled by default (`redaction.enabled: true`): secrets/tokens/passwords,
-email, URLs, full names, SNILS, INN, usernames, absolute file paths and
+Enabled by default (`redaction.enabled: true`): secrets/tokens/passwords/
+keys, logins/usernames, email, URLs and domain names, phones, full names,
+addresses, GPS coordinates, passports, SNILS (checksum), INN (checksum),
+bank details (IBAN/BIK/account), bank cards (Luhn), absolute file paths and
 custom-tagged values are masked before sending to the LLM and restored on
 receive and before tool execution. The vault is kept locally in memory;
 sessions/logs/audit store masked text.
 
+The explicit inline marker `#hide[...]` force-masks a value (for example a
+login/password, token, JWT, or phone): the LLM receives a reversible
+substitution and the original value is restored in the answer. Escaping
+`\#hide[...]` sends the literal marker without interpretation
+(auto-detectors still run); `\\` is a literal `\` and `\]` is a literal
+`]`. `prefix` (`#hide[` including the opening bracket), `close` (`]`) and
+`escape` (`\`) are configurable in the configuration file, CLI and TUI;
+`#[...]` is available via `prefix: "#["` with a Rust-attribute warning.
+Substitution style is `placeholder` (default, opaque tokens) or `surrogate`
+(format-preserving reversible substitution).
+
 ```bash
 we redaction status
 we redaction preview "mail alice@example.com path /home/alice/project"
+we redaction preview "use #hide[my-login] and \#hide[literal]"
+we redaction markers prefix "#["   # warns about Rust
+we redaction markers close "]"
+we redaction markers escape "\"
+we redaction style surrogate
 we redaction off    # if it interferes (prints a warning)
 we redaction on
 we run --preview-request "check @README.md"   # masked provider request, no send
@@ -402,11 +420,22 @@ Configuration keys:
 ```yaml
 redaction:
   enabled: true
-  entities: []        # empty = all default entity types
-  allowlist: []       # values that are never masked
-  tags:               # arbitrary literals -> tag
+  style: placeholder   # or surrogate
+  entities: []         # empty = all default entity types
+  allowlist: []        # values that are never masked
+  tags:                # arbitrary literals -> tag
     "project-codename": CUSTOM
+  markers:
+    enabled: true
+    prefix: "#hide["   # includes the opening bracket
+    close: "]"
+    escape: "\\"
 ```
+
+In TUI: `/redaction [status|preview TEXT|on|off|markers ...|style ...]`,
+`/preview-request`. The same keys are available via
+`we config get/set/unset redaction.markers.*` and `redaction.style`;
+project redaction settings can only narrow user settings.
 
 `we "<prompt>"` is a shortcut for `we run "<prompt>"`: when the first
 argument is not a registered command, it is treated as a prompt (use `--`
@@ -636,7 +665,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we audit ...` | `list/export/path` (local audit journal) |
 | `we diag` | `--output FILE` (secret-free diagnostic bundle) |
 | `we snapshot ...` | `list/restore <id>` (pre-change file snapshots) |
-| `we redaction ...` | `status/preview TEXT/on/off` |
+| `we redaction ...` | `status/preview TEXT/on/off/markers/style` |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |
 | `we mcp ...` | `list/add/remove/enable/disable/expose/probe/login/logout` |

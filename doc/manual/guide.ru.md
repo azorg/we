@@ -455,14 +455,33 @@ tool-call-before:
 ## Маскирование чувствительных данных
 
 По умолчанию включено (`redaction.enabled: true`): перед отправкой в LLM
-маскируются секреты/токены/пароли, email, URL, ФИО, СНИЛС, ИНН, username,
-абсолютные файловые пути и значения, помеченные тегом; при получении
-ответа и перед исполнением инструментов значения восстанавливаются.
-Vault хранится только локально в памяти; сессии/логи/аудит — маскированы.
+маскируются секреты/токены/пароли/ключи, логины/username, email, URL и
+доменные имена, телефоны, ФИО, адреса, GPS-координаты, паспорт, СНИЛС
+(контрольное число), ИНН (checksum), банковские реквизиты (IBAN/БИК/счёт),
+банковские карты (Luhn), абсолютные пути и значения, помеченные тегом;
+при получении ответа и перед исполнением инструментов значения
+восстанавливаются. Vault хранится только локально в памяти;
+сессии/логи/аудит — маскированы.
+
+Явный inline-маркер `#hide[...]` принудительно скрывает значение
+(например, логин/пароль, токен, JWT, телефон): в LLM уходит обратимая
+подмена, в ответе восстанавливается исходное. Экранирование
+`\#hide[...]` передаёт маркер буквально без разбора (авто-детекторы
+продолжают работать); `\\` — литеральный `\`, `\]` — литеральная `]`.
+`prefix` (`#hide[` включая открывающую скобку), `close` (`]`) и `escape`
+(`\`) настраиваются в файле конфигурации, CLI и TUI; `#[...]` доступно через
+`prefix: "#["` с предупреждением о Rust-атрибутах. Стиль подстановки —
+`placeholder` (по умолчанию, opaque-токены) или `surrogate`
+(формат-сохраняющая подмена).
 
 ```bash
 we redaction status
 we redaction preview "mail alice@example.com path /home/alice/project"
+we redaction preview "use #hide[my-login] and \#hide[literal]"
+we redaction markers prefix "#["   # с предупреждением о Rust
+we redaction markers close "]"
+we redaction markers escape "\"
+we redaction style surrogate
 we redaction off    # если мешает (с предупреждением)
 we redaction on
 we run --preview-request "проверь @README.md"   # маскированный запрос без отправки
@@ -473,11 +492,22 @@ we run --preview-request "проверь @README.md"   # маскированн�
 ```yaml
 redaction:
   enabled: true
-  entities: []        # пусто = все типы по умолчанию
-  allowlist: []       # значения, которые не маскировать
-  tags:               # произвольные значения -> тег
+  style: placeholder   # или surrogate
+  entities: []         # пусто = все типы по умолчанию
+  allowlist: []        # значения, которые не маскировать
+  tags:                # произвольные значения -> тег
     "кодовое-имя": CUSTOM
+  markers:
+    enabled: true
+    prefix: "#hide["   # включает открывающую скобку
+    close: "]"
+    escape: "\\"
 ```
+
+В TUI: `/redaction [status|preview TEXT|on|off|markers ...|style ...]`,
+`/preview-request`. Те же ключи доступны через
+`we config get/set/unset redaction.markers.*` и `redaction.style`;
+проектные настройки redaction только сужают пользовательские.
 
 `we "<промпт>"` — сокращение для `we run "<промпт>"`: если первый аргумент
 не является зарегистрированной командой, он считается промптом (для
@@ -724,7 +754,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we audit ...` | `list/export/path` (локальный журнал аудита) |
 | `we diag` | `--output FILE` (диагностический пакет без секретов) |
 | `we snapshot ...` | `list/restore <id>` (снимки файлов до изменения) |
-| `we redaction ...` | `status/preview TEXT/on/off` |
+| `we redaction ...` | `status/preview TEXT/on/off/markers/style` |
 | `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |
 | `we mcp ...` | `list/add/remove/enable/disable/expose/probe/login/logout` |
