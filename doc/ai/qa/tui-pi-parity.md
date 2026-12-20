@@ -4,7 +4,7 @@
 |---|---|
 | Файл | `doc/ai/qa/tui-pi-parity.md` |
 | Дата | 2026-12-19 |
-| Ревизия | текущая `develop` (D-42/44/45/52/55/58, REQ-TUI-001..026, research 0005, tmux 28/28 PASS) |
+| Ревизия | текущая `develop` (D-42/44/45/52/55/58, REQ-TUI-001..026, research 0005, tmux 30/30 PASS) |
 | Стенд | Linux, tmux 3.5a (`-f` конфиг: status off, xterm-256color, extended-keys csi-u), python3 |
 | pi | 1.10.0 (`PI_OFFLINE=1`, изолированный `HOME`/`PI_CODING_AGENT_DIR`) |
 | we | `bin/we` (CGO_ENABLED=0, ldflags версия), изолированный `WE_AGENT_DIR`/`HOME` |
@@ -46,6 +46,7 @@
 | UI-028 | `Ctrl+G` (внешний редактор): после выхода полностью восстановлены баннер/транскрипт, линейки, обновлённый буфер, футер и курсор | PASS |
 | UI-029 | Служебные сообщения (`/redaction`, `/hotkeys`, `/config keys`) отделяются пустыми строками между блоками и статусом/содержимым | PASS |
 | UI-030 | Стартовый trust-вопрос задаётся inline в поле ввода (вопрос и ответ в одном месте), в транскрипт попадает только итоговое решение | PASS |
+| UI-031 | Поток дельт под нагрузкой: ввод TYPED эхом <=0.5 с, спиннер Working меняет кадры (wall-clock), layout <=80 | PASS |
 
 ## Зафиксированные различия (осознанные / остатки)
 
@@ -128,3 +129,9 @@
   unit-тесты `TestTrustPromptOnStartup`/
   `TestTrustPromptQuestionInlineAtEditorNotTranscript` и tmux `UI-030`
   (29/29 PASS).
+- 2026-12-20: дефект 0016 — подвисание ввода и застывший спиннер
+  при потоке дельт; цикл `runRaw` обрабатывает события батчами, троттлит
+  потоковые перерисовки (50 мс), опрашивает ввод при активной работе и
+  двигает спиннер по wall-clock (100 мс); unit-тест
+  `TestWorkingSpinnerAdvancesByWallClockWhileBusy` и tmux `UI-031`
+  (30/30 PASS).

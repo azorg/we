@@ -32,6 +32,20 @@ import (
 	"github.com/azorg/we/version"
 )
 
+const (
+	// spinnerTickInterval is the Working braille spinner frame period.
+	spinnerTickInterval = 100 * time.Millisecond
+	// streamFrameInterval throttles stream-driven full redraws so a burst of
+	// deltas cannot starve keyboard input; echo/resize/approval render at once.
+	streamFrameInterval = 50 * time.Millisecond
+	// streamEventBatch bounds stream events applied per loop pass before the
+	// loop polls keyboard input and considers a redraw.
+	streamEventBatch = 64
+	// inputPollTimeout bounds the key poll while work is active so queued
+	// stream events, spinner ticks and redraws are serviced promptly.
+	inputPollTimeout = 30 * time.Millisecond
+)
+
 type session struct {
 	opts                  Options
 	out                   io.Writer
@@ -2691,6 +2705,21 @@ func (s *session) startupWelcomeLines(colors bool) []string {
 	}
 }
 
+// advanceWorkingSpinner advances the Working braille spinner when
+// spinnerTickInterval elapsed since lastTick and a working indicator is
+// active. Ticks are wall-clock based, not tied to input poll timeouts, so the
+// spinner keeps moving while stream events or keystrokes arrive continuously.
+func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, bool) {
+	if now.Sub(lastTick) < spinnerTickInterval {
+		return lastTick, false
+	}
+	if !s.busy && s.pendingApproval == nil && !s.scrollbarExpired() {
+		return now, false
+	}
+	s.spinner++
+	return now, true
+}
+
 // runRaw runs the full-screen-ish raw mode (alternate screen, simple render).
 func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	restore, err := makeRaw(in)
@@ -2752,50 +2781,98 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	defer stopResize()
 	s.cursor = 0
 	s.renderRaw(out, nil)
-	for !s.exited {
-		select {
-		case <-resizeCh:
-			s.renderRaw(out, s.editBuffer)
-			continue
-		case call := <-s.approvalCh:
-			s.pendingApproval = &call
-			s.trustMenu = newApprovalTrustMenu(call.req)
-			s.renderRaw(out, s.editBuffer)
-			continue
-		case ev := <-s.execEvents:
-			s.handleStreamEvent(ev)
-			if !s.exited {
-				s.renderRaw(out, s.editBuffer)
-			}
-			continue
-		case done := <-s.execDone:
-			s.finishExec(ctx, done)
-			if !s.exited {
-				s.renderRaw(out, s.editBuffer)
-			}
-			continue
-		default:
+	lastTick := time.Now()
+	lastRender := lastTick
+	dirty := false
+	renderFrame := func() {
+		s.renderRaw(out, s.editBuffer)
+		lastRender = time.Now()
+		dirty = false
+	}
+	renderDue := func(force bool) {
+		if s.exited {
+			return
 		}
-		b, ok, err := readInputByte(s.rawReader, in.Fd(), 100*time.Millisecond)
+		if !force && !dirty {
+			return
+		}
+		if !force && time.Since(lastRender) < streamFrameInterval {
+			return
+		}
+		renderFrame()
+	}
+	workActive := func() bool {
+		return s.busy || s.pendingApproval != nil || s.scrollbarExpired()
+	}
+	for !s.exited {
+		tick, advanced := s.advanceWorkingSpinner(time.Now(), lastTick)
+		lastTick = tick
+		if advanced {
+			dirty = true
+		}
+		events := 0
+		backlog := false
+	drain:
+		for {
+			select {
+			case <-resizeCh:
+				renderDue(true)
+			case call := <-s.approvalCh:
+				s.pendingApproval = &call
+				s.trustMenu = newApprovalTrustMenu(call.req)
+				renderDue(true)
+			case ev := <-s.execEvents:
+				s.handleStreamEvent(ev)
+				events++
+				dirty = true
+				if events >= streamEventBatch {
+					backlog = true
+					break drain
+				}
+			case done := <-s.execDone:
+				s.finishExec(ctx, done)
+				renderDue(true)
+			default:
+				break drain
+			}
+		}
+		renderDue(false)
+		wait := 100 * time.Millisecond
+		if backlog {
+			wait = 0
+		} else if workActive() {
+			wait = inputPollTimeout
+		}
+		if dirty {
+			if remaining := streamFrameInterval - time.Since(lastRender); remaining < wait {
+				if remaining < 0 {
+					remaining = 0
+				}
+				wait = remaining
+			}
+		}
+		if workActive() {
+			if remaining := spinnerTickInterval - time.Since(lastTick); remaining < wait {
+				if remaining < 0 {
+					remaining = 0
+				}
+				wait = remaining
+			}
+		}
+		b, ok, err := readInputByte(s.rawReader, in.Fd(), wait)
 		if err != nil {
 			return nil
 		}
 		if !ok {
-			if s.busy || s.pendingApproval != nil || s.scrollbarExpired() {
-				s.spinner++
-				s.renderRaw(out, s.editBuffer)
-			}
 			continue
 		}
 		if s.pendingApproval != nil {
 			s.handleApprovalInput(b, in.Fd(), out)
-			s.renderRaw(out, s.editBuffer)
+			renderDue(true)
 			continue
 		}
 		s.handleRawKey(ctx, b, in.Fd(), out)
-		if !s.exited {
-			s.renderRaw(out, s.editBuffer)
-		}
+		renderDue(true)
 	}
 	return nil
 }

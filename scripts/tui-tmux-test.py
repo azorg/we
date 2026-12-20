@@ -1149,6 +1149,58 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             pass
         return "LLM setup first without trust mixing, no auto-start, model:not configured, wizard mode indicator"
 
+    # UI-031 input echo and spinner stay live during a sustained stream burst
+    def ui031():
+        mock = MockBurstStreamLLM()
+        try:
+            busy_agent = os.path.join(work, "agent_busy")
+            os.makedirs(busy_agent, exist_ok=True)
+            with open(os.path.join(busy_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: chat\ntheme: dark\n")
+            with open(os.path.join(busy_agent, "models.yaml"), "w") as f:
+                f.write(f"default-model: mock/m1\nproviders:\n  mock:\n    api: openai-completions\n    base-url: http://127.0.0.1:{mock.port()}/v1\n    models:\n      m1: {{}}\n")
+            if tmux.has_session("webusy"):
+                tmux.kill_session("webusy")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(busy_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("webusy", cmd, ws, 80, 24)
+            tmux.wait_text("webusy", "dir:", 6)
+            tmux.send("webusy", text="stream load")
+            tmux.send("webusy", key="Enter")
+            tmux.wait_until("webusy", lambda ls: any("Working" in l for l in ls), 4, "Working during burst stream")
+            t0 = time.time()
+            tmux.send("webusy", text="TYPED")
+            glyphs = {}
+            echo_at = None
+            screen = ""
+            deadline = t0 + 1.0
+            while time.time() < deadline:
+                lines = tmux.capture("webusy")
+                screen = "\n".join(lines)
+                wl = next((l for l in lines if "Working" in l), "")
+                if wl:
+                    glyph = wl.strip().split(" ")[0]
+                    glyphs.setdefault(glyph, round(time.time() - t0, 2))
+                if echo_at is None and "TYPED" in screen:
+                    echo_at = time.time() - t0
+                if echo_at is not None and len(glyphs) >= 3 and time.time() - t0 >= 0.5:
+                    break
+                time.sleep(0.02)
+            check(echo_at is not None, f"input echo during stream delayed >1s; screen:\n{screen}")
+            check(echo_at <= 0.5, f"input echo during stream took {echo_at:.2f}s (>0.5s)")
+            check(len(glyphs) >= 3, f"Working spinner froze during continuous stream: glyphs={glyphs}")
+            check(all(visible_len(l) <= 80 for l in tmux.capture("webusy")), "UI-031 row wider than 80")
+            save_artifact("UI-031", "webusy")
+            tmux.send("webusy", key="Escape")
+            tmux.kill_session("webusy")
+            return f"echo {echo_at*1000:.0f}ms during burst stream; spinner frames={len(glyphs)}"
+        finally:
+            mock.close()
+            if tmux.has_session("webusy"):
+                tmux.kill_session("webusy")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1178,8 +1230,61 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-028", ui028)
     record("UI-029", ui029)
     record("UI-030", ui030)
+    record("UI-031", ui031)
     shutil.rmtree(work, ignore_errors=True)
     return results
+
+
+class MockBurstStreamLLM:
+    """OpenAI-compatible SSE server streaming deltas at a sustained burst rate."""
+
+    def __init__(self, duration=1.5, interval=0.005, per_flush=20):
+        self.requests = 0
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                if n:
+                    self.rfile.read(n)
+                with outer.lock:
+                    outer.requests += 1
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                deadline = time.monotonic() + duration
+                i = 0
+                try:
+                    while time.monotonic() < deadline:
+                        for _ in range(per_flush):
+                            chunk = 'data: {"id":"c%d","model":"m1","choices":[{"delta":{"content":"tok%d "}}]}\n\n' % (i, i)
+                            self.wfile.write(chunk.encode())
+                            i += 1
+                        self.wfile.flush()
+                        time.sleep(interval)
+                    self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n')
+                    self.wfile.write(b"data: [DONE]\n\n")
+                    self.wfile.flush()
+                except OSError:
+                    pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port_value = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def port(self):
+        return self.port_value
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
 
 
 class MockLLM:

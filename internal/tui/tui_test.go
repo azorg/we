@@ -2229,3 +2229,38 @@ func TestCompactLayout40x10(t *testing.T) {
 		t.Errorf("80x24 full footer fields wrong: %q", string(full))
 	}
 }
+
+func TestWorkingSpinnerAdvancesByWallClockWhileBusy(t *testing.T) {
+	s := &session{busy: true}
+	t0 := time.Unix(1000, 0)
+	tick := t0
+	var advanced bool
+	tick, advanced = s.advanceWorkingSpinner(t0.Add(50*time.Millisecond), tick)
+	if advanced || s.spinner != 0 {
+		t.Fatalf("spinner advanced before interval: advanced=%v frame=%d", advanced, s.spinner)
+	}
+	tick, advanced = s.advanceWorkingSpinner(t0.Add(100*time.Millisecond), tick)
+	if !advanced || s.spinner != 1 {
+		t.Fatalf("spinner did not advance at interval: advanced=%v frame=%d", advanced, s.spinner)
+	}
+	// Wall-clock ticks continue while stream events or keystrokes keep the
+	// read path busy and no input poll timeout occurs.
+	tick, advanced = s.advanceWorkingSpinner(t0.Add(160*time.Millisecond), tick)
+	if advanced || s.spinner != 1 {
+		t.Fatalf("spinner advanced before second interval: advanced=%v frame=%d", advanced, s.spinner)
+	}
+	tick, advanced = s.advanceWorkingSpinner(t0.Add(200*time.Millisecond), tick)
+	if !advanced || s.spinner != 2 {
+		t.Fatalf("spinner did not advance during continuous activity: advanced=%v frame=%d", advanced, s.spinner)
+	}
+	s.busy = false
+	tick, advanced = s.advanceWorkingSpinner(t0.Add(400*time.Millisecond), tick)
+	if advanced || s.spinner != 2 {
+		t.Fatalf("spinner advanced while idle: advanced=%v frame=%d", advanced, s.spinner)
+	}
+	s.pendingApproval = &approvalCall{}
+	_, advanced = s.advanceWorkingSpinner(t0.Add(500*time.Millisecond), tick)
+	if !advanced || s.spinner != 3 {
+		t.Fatalf("spinner did not advance during approval: advanced=%v frame=%d", advanced, s.spinner)
+	}
+}
