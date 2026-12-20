@@ -71,10 +71,11 @@ The shortest path from an installed `we` to the first task in the TUI:
    the TUI asks whether to trust it: type `y` or `n` (see "Project
    trust"). Project resources are not loaded without trust.
 4. Describe the task in the editor and press Enter. When the agent needs
-   a tool, an `[approval] allow ...?` prompt appears: `o` allows once,
-   `s` for the session, `p` for the project, `g` globally, `d` denies.
-   For file tools, uppercase `O`/`S`/`P`/`G` grant the directory and its
-   subdirectories.
+   a tool, the shared trust menu appears (`[approval] allow ...?`):
+   `r` read-only / `w` read+write / `b` shell, then `1` once,
+   `2` session, `3` project, `4` global; for `r`/`w` choose `c` (this
+   resource only) or `a` (all files + subdirectories `**`). `d` denies,
+   `Esc` goes back, `?` shows help. See "Action approvals in TUI".
 5. Core TUI commands: `/help` (help), `/model` (model selection),
    `/mode` (permission mode), `/perm` (rules), `/trust` (trust),
    `/settings` (settings).
@@ -249,26 +250,40 @@ trust menu with `[approval] allow <tool> "<resource>"?`:
   is selected automatically (no files step);
 - scope: `1` once (current call only), `2` session, `3` project
   (`~/.we/permissions.yaml`), `4` global (all projects);
-- files (read/write only, not `1`): `c` current file/directory from the
-  request, `a` all files and subdirectories (`**`);
+- files (read/write only, not `1`): `c` this resource only (the exact
+  resource from the current request), `a` all files and subdirectories
+  (`**`);
 - `d` denies, `Esc` goes back, `?` shows the complete in-TUI help.
+
+Coverage and scope of the trust menu:
+
+- `1` once allows only the current call and is never persisted.
+- `2` session stores the rule in memory until the session ends.
+- `3` project stores the rule for the current workspace in
+  `~/.we/permissions.yaml`.
+- `4` global stores the rule for all user projects.
+- `r` read-only covers `read/grep/find/ls`; `w` read+write covers those
+  plus `write/edit`; `b` shell covers `bash`.
+- For `r`/`w` with scope `2`/`3`/`4`: `c` grants only the exact resource
+  from the request (for example `src/a.txt` or `src`), without other files
+  or subdirectories; `a` grants `**` — all files and subdirectories of the
+  workspace/project unconditionally within the selected scope (`4` global
+  covers all user projects).
+- For `bash` there is no files step: scope `2`/`3`/`4` grants `bash *`
+  (all bash commands) for session/project/global; commands run in the
+  project workspace and its subdirectories (`4` global covers all user
+  projects). `1` runs only the current command once.
+- Hard-deny guards and managed policy still apply; project
+  `.we/permissions.yaml` can only narrow permissions.
 
 `/perm` without arguments opens the same menu for managing rules
 (`l`=list, `x`=revoke, `0`=reset, `m`=mode); approval answers show the
 chosen scheme and apply it through the same service, so the next matching
 call does not ask again.
 
-- `o` grants the exact action once, `s` until the end of the session (matching calls), `p` for this project (persisted in `~/.we/permissions.yaml`), `g` for all user projects;
-- `d` or `Esc` denies the call; `?` or `h` shows full approval help;
-- for `read`/`grep`/`find`/`ls` and `write`/`edit`, uppercase `O`/`S`/`P`/`G` grant access to the directory and its subdirectories; `Enter` = `P` (project directory);
-- for `bash`, `P`/`Enter`/`p` grant the exact project action, while `b` allows all shell commands this session and `B`/`Enter` allows all shell commands in this project including subdirectories (persisted).
-
-An approval is bound to the exact call (tool, arguments, workspace);
-changing arguments requires a new approval. Use `b`/`B` for `bash` or
-`/perm allow <tool> --scope session|project` for a broader trust scheme. In a non-interactive run
-(`we run`, redirected input) there is no one to approve, so actions
-requiring `ask` are denied (fail-closed): define an `allow` rule, select
-a suitable mode, or use `--full-access`.
+In a non-interactive run (`we run`, redirected input) there is no one to
+approve, so actions requiring `ask` are denied (fail-closed): define an
+`allow` rule, select a suitable mode, or use `--full-access`.
 
 ### allow/ask/deny rules and scopes
 

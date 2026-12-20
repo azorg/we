@@ -97,10 +97,11 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 - По умолчанию (zero-config) — `chat`: действия инструментов требуют
   явного разрешения; в неинтерактивном режиме без approver'а — deny.
-- Подтверждение: `once` / `session` / `project` / `global` / `deny`;
-  для путевых read (`read/grep/find/ls`) и write/edit — также каталог и
-  подкаталоги (`dir/**`) с выбором read/write-capability и scope
-  O/S/P/G (once/session/project/global).
+- Подтверждение: общее меню доверия — доступ `r`/`w`/`b`, область
+  `1` once / `2` session / `3` project / `4` global / `deny`, для `r`/`w`
+  покрытие файлов `c` (только точный ресурс запроса) или `a` (`**` — все
+  файлы и подкаталоги безусловно в выбранной области); для `bash` без
+  шага файлов — `bash *` (все команды, workspace и подкаталоги).
 - Управление правами (просмотр/выдача/отзыв/сброс/режим) — единое:
   - CLI: `we perm list|allow|deny|revoke|reset|mode|read-all|all`
     (`--scope project|user|session`, `--project PATH`, `--json`);

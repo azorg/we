@@ -157,7 +157,7 @@ func (s *session) trustMenuLines() []string {
 				keys,
 			}
 			if m.access == "shell" {
-				scopeLines = append(scopeLines[:2], "note: bash runs in project workspace incl. subdirs; no files step", keys)
+				scopeLines = append(scopeLines[:2], "note: all bash commands (bash *); workspace incl. subdirs; no files step", keys)
 			}
 			lines = scopeLines
 		} else {
@@ -171,13 +171,15 @@ func (s *session) trustMenuLines() []string {
 		if m.mode == "approval" {
 			lines = []string{
 				fmt.Sprintf("[approval] %s %q · access=%s scope=%s", m.req.Tool, m.req.Resource, trustAccessLabel(m.access), trustScopeLabel(m.scope)),
-				"files: c=current file/dir  a=all files + subdirs (**)",
+				"files: c=this resource only  a=all files + subdirs (**)",
+				"note: a applies to all files/subdirs in chosen scope",
 				"keys: Esc=back  d=deny  ?=help",
 			}
 		} else {
 			lines = []string{
 				"Permissions · add access=" + trustAccessLabel(m.access) + " scope=" + trustScopeLabel(m.scope),
-				"files: c=current resource  a=all files + subdirs (**)",
+				"files: c=this resource only  a=all files + subdirs (**)",
+				"note: a applies to all files/subdirs in chosen scope",
 				"keys: Esc=back  ?=help",
 			}
 		}
@@ -593,7 +595,9 @@ func permissionsMenuHelpText() string {
 		"Add a trust rule:",
 		"  r=read-only  w=read+write  b=shell",
 		"  scope: 2=session 3=project 4=global",
-		"  files (r/w): c=current resource  a=all files + subdirs (**)",
+		"  files (r/w): c=this resource only  a=all files + subdirs (**)",
+		"  a covers all files/subdirs unconditionally in chosen scope",
+		"  b (shell): all bash commands (bash *), workspace incl. subdirs",
 		"Manage: l=list  x=revoke 0=reset m=mode ?=help Esc=close",
 		"Scopes: session=memory, project=~/.we/permissions.yaml, global=all projects",
 		"Approval uses the same menu with an extra 1=once option.",

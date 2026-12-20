@@ -46,11 +46,12 @@ func approvalHelpText(req core.ApprovalRequest) string {
 		"  write/edit: w=read+write (chosen automatically)",
 		"  bash: shell (chosen automatically; no files step)",
 		"  scope: 1=once 2=session 3=project 4=global",
-		"  files (read/write, not once): c=current resource  a=all files + subdirs (**)",
+		"  files (read/write, not once): c=this resource only  a=all files + subdirs (**)",
 		"  d=deny  Esc=back  ?=help",
 		"Access: r: read/grep/find/ls; w: those + write/edit; bash: all bash commands",
 		"Scopes: session=memory; project=~/.we/permissions.yaml; global=all projects",
-		"For bash: scope 2/3/4 grants bash * for session/project/global; no files step.",
+		"Coverage: c=exact resource only; a=all files/subdirs in scope",
+		"For bash: scope 2/3/4 = bash * (all commands; workspace+subdirs)",
 		"Same menu manages rules: /perm (Esc closes, l=list, x=revoke, 0=reset, m=mode).",
 		"CLI: we perm list|allow|deny|revoke|reset|mode|read-all|all; /help /perm",
 		"Examples: /perm allow bash --scope session; /perm read-all --scope project;",
@@ -61,7 +62,7 @@ func approvalHelpText(req core.ApprovalRequest) string {
 
 func (s *session) approvalFooterHint(req core.ApprovalRequest) string {
 	if req.Tool == "bash" {
-		return "menu: scope 1/2/3/4 (bash workspace incl. subdirs) | d=deny ?=help"
+		return "menu: scope 1/2/3/4 (all bash, workspace incl. subdirs) | d=deny ?=help"
 	}
 	return "menu: access r/w -> scope 1/2/3/4 -> files c/a | d=deny ?=help"
 }

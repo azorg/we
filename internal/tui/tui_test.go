@@ -217,7 +217,7 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	if decision != core.ApprovalOnce {
 		t.Errorf("decision = %q, want once (rule applied by menu)", decision)
 	}
-	if !strings.Contains(out.String(), "scope: 1=once 2=session 3=project 4=global") || !strings.Contains(out.String(), "files: c=current file/dir") {
+	if !strings.Contains(out.String(), "scope: 1=once 2=session 3=project 4=global") || !strings.Contains(out.String(), "files: c=this resource only") {
 		t.Errorf("approval menu hints missing: %q", out.String())
 	}
 	entries, err := svc.List()
@@ -1477,6 +1477,8 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 		"Choose a trust scheme:",
 		"read tools: r=read-only  w=read+write (access step)",
 		"scope: 1=once 2=session 3=project 4=global",
+		"files (read/write, not once): c=this resource only  a=all files + subdirs (**)",
+		"Coverage: c=exact resource only; a=all files/subdirs in scope",
 		"/perm allow bash --scope session",
 		"/perm read-all --scope project",
 		"/full-access",
@@ -1504,7 +1506,7 @@ func TestApprovalBashMenuSkipsAccessAndFiles(t *testing.T) {
 	}
 	s := &session{trustMenu: m, mode: core.PermissionChat}
 	lines := strings.Join(s.trustMenuLines(), "\n")
-	if !strings.Contains(lines, "scope: 1=once 2=session 3=project 4=global") || !strings.Contains(lines, "no files step") {
+	if !strings.Contains(lines, "scope: 1=once 2=session 3=project 4=global") || !strings.Contains(lines, "no files step") || !strings.Contains(lines, "all bash commands (bash *)") {
 		t.Errorf("bash scope hints = %q", lines)
 	}
 	if strings.Contains(lines, "access: r=") {

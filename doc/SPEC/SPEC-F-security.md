@@ -340,8 +340,10 @@
   symlink escape, protected/secret paths, сеть/env-секреты, лимиты,
   неразбираемый shell-синтаксис → deny (`AC-SEC-01`).
 - Тесты прав/подтверждений: default `chat` без approver'а → deny;
-  `once`/`session`/`project`/`global`/`deny`; для read/write путевых
-  инструментов — каталог и подкаталоги (`dir/**`, read/write capability);
+  `once`/`session`/`project`/`global`/`deny`; общее меню доверия `r`/`w`/`b`
+  и `1/2/3/4`; для read/write — `c` (точный ресурс запроса) или `a`
+  (`**` — все файлы и подкаталоги безусловно в выбранной области); для
+  bash — `bash *` (все команды, workspace и подкаталоги);
   единый CLI/TUI сервис
   grant/list/revoke/reset/mode; хранение `~/.we/permissions.yaml` (JSON
   второй вариант)
