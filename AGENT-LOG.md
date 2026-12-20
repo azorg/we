@@ -3562,3 +3562,43 @@
   `da60370` с наложенным диффом теста.
 - Коммит: `fix(tui): stabilize UI-004 and UI-041 tmux checks` (`develop`);
   push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: план 0072 — усиление качества наблюдения за субагентами
+
+- Продолжение плана `0072` после слияния: ядро/ TUI доведены до
+  высокого технического уровня без расширения MVP-контрактов.
+- Ядро (`0ae9631`): параллельные вызовы `agent` работают и при не-nil
+  `Approver` — последовательный preflight (декодирование, `BeforeToolCall`,
+  `tool_start`, авторизация/подтверждение, выдача `id` в порядке вызовов),
+  затем разрешённые субагенты запускаются параллельно с учётом
+  `limits.parallel-subagents`; выделены `beginToolCall`/
+  `executeAuthorizedTool`; тест `TestRun_ParallelSubagentsWithApprover`
+  (full-access без подтверждений, chat с последовательными подтверждениями,
+  детерминированные id `s1`/`s2`).
+- TUI: `48fce0e` — bounded live-потоки субагента (≤256 KiB, сброс в
+  bounded-транскрипт ≤2000 строк), сохранение обязательных
+  `sub:/model:/status:` при усечении строки футера наблюдения;
+  `7e0dbe3` — рабочий поиск по транскрипту (включая read-only вкладку
+  субагента), `Esc` в поиске не выходит из вкладки, bracketed paste
+  игнорируется в наблюдении; `f0d5565` — стабильный естественный порядок
+  вкладок/пикера (`s1`, `s1.1`, `s2`, `s10`) независимо от прихода
+  параллельных событий; `7d162b5`/`1c1b152` — тесты
+  `TestSubagentParallelInterleavedEvents`,
+  `TestSubagentStreamingBuffersStayBounded`,
+  `TestSubagentObservationSearchAndPasteReadOnly`,
+  `TestSubagentOrderStableAcrossParallelArrival`,
+  `TestSubagentTabBarKeepsMainCursorInEditor`,
+  `TestFooterSubagentBadgeInputValueColorWhenAllDone`,
+  `TestSubagentObservationFooterMandatoryFieldsAndOptionalFit`,
+  `TestSubagentNestedIDsStatusesAndFormats`,
+  `TestSubagentTabBarCollapseKeepsActiveAndNeighbors`.
+- tmux `UI-047` обновлён (`f2f9063`): два параллельных субагента —
+  `sub:2/2` и обе вкладки `●`, затем `sub:1/2` после завершения первого,
+  пикер, read-only вкладка s2, `Esc` → main, очистка.
+- Документация (`7076f9e`): план 0072 §6, ADR-0026 §6, протокол
+  `doc/ai/qa/0022.subagent-observation.md`, `TUI-CHECKS.tsv`,
+  `0001.tui-pi-parity.md`, `SPEC-T` (единый пробел в компактном футере),
+  `TRACE-MAP.tsv`/`TRACE.tsv`, руководства и man RU/EN.
+- Проверки: `go test ./internal/core ./internal/tui -count=1`,
+  `make trace-check` PASS; `UI-047` PASS с параллельным сценарием
+  (`sub:2/2` → `sub:1/2`); push не выполнялся (`D-07`).
