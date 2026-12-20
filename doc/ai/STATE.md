@@ -576,3 +576,28 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   плейбук C (C3a), чек-листы, FAQ §10.15, отчёт пилота.
 - Проверки: `make glossary-check` PASS (self-test ok, docs=44, rules=9),
   `make check` PASS (tmux 23/23, trace 173 rows), `make trace-check` PASS.
+
+## Сессия 2026-12-20: безопасная разработка на Go и индекс (перенос из ai-rnd)
+
+- Перенесены скилы `.agents/skills/{safe-go,security-audit,context-index}`,
+  чек-лист `checklists/secure-development.md`, шаблон `templates/bug.md`.
+- `doc/SPEC/SPEC-F-security.md` §5–§6: классы C-01..C-12, class-sweep,
+  валидация требования, Go-профиль, внутренний аудит всех ошибок;
+  `SPEC-J` §4/§4a/§4b (NIST SSDF, OWASP ASVS), `SPEC-U` обновлён;
+  `doc/ai/audit/2026-12-internal-audit.md` (первый проход).
+- Гейты: `scripts/secdev-check.py` (`make secdev-check`),
+  `tools/safe_go_scan.py` (`make safe-go-scan`, база-храповик
+  `doc/ai/quality/SAFE-GO-BASELINE.tsv`: D-001=7, D-014=10, D-022=39);
+  оба в `make check`.
+- Индекс: `tools/weidx` (Go, stdlib; `index/search/sym/refs/file/map/
+  docs/stats/check`, кэш вне git 0600, редактирование секретов),
+  `make index`/`make index-test` (в `make check`), карты
+  `doc/ai/index/{PACKAGES,DOCS,README}.txt` (пересобраны); `AGENTS.md`,
+  `SPEC-R`, `CODING-STANDARD` обновлены.
+- Урок возвращён в `ai-rnd` (`pilot/2026-12-20-we-secdev-index-lesson.md`,
+  `doc/ai/bugs/0017`, плейбук C, шаблоны Makefile/скриптов).
+- Проверки: `make secdev-check`, `make safe-go-scan`, `make index-test`,
+  `make glossary-check`, `go run ./tools/weidx check`, цели
+  `make check` (кроме затронутых параллельной работой /energy) — PASS;
+  протокол `doc/ai/qa/secdev-index.md` (полный `make check` в общем
+  дереве ждёт завершения параллельной ветки /energy).

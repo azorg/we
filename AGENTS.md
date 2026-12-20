@@ -52,7 +52,11 @@ CLI и TUI с паритетом команд, документация RU/EN. �
 5. Последние записи `AGENT-LOG.md`.
 
 Не начинать с чтения всего репозитория и `grep` по `$HOME`. Сначала карта,
-потом диапазон `файл:строка`. Внешний регламент:
+потом диапазон `файл:строка`. Индекс кода и документации:
+`go run ./tools/weidx check` (устарел → `make index`), поиск
+`search/sym/refs/file/map/docs`; генерируемые карты —
+`doc/ai/index/{PACKAGES,DOCS,README}.txt` (руками не править, см.
+`.agents/skills/context-index/SKILL.md`). Внешний регламент:
 `ai-rnd/AGENTS.md`, `REGULATION.md` (нужные разделы),
 `playbooks/C-greenfield.md`, `templates/`.
 
@@ -89,7 +93,11 @@ CLI и TUI с паритетом команд, документация RU/EN. �
 | `doc/ai/adr/` | архитектурные решения (ADR) |
 | `doc/ai/quality/` | `DECISIONS.md`, риски, метрики, реестры |
 | `doc/ai/qa/` | протоколы испытаний и отчёты прогонов |
+| `doc/ai/index/` | генерируемые карты `PACKAGES/DOCS/README.txt` (`make index`) |
 | `doc/ai/STATE.md` | снимок состояния проекта |
+| `checklists/` | чек-листы процесса (`secure-development.md`) |
+| `templates/` | шаблоны рабочих документов (`bug.md`) |
+| `.agents/skills/` | проектные скилы (`safe-go`, `security-audit`, `context-index`, `we-tui-testing`) |
 | `doc/release/` | исходный код релизных документов |
 | `doc/manual/` | пользовательские руководства RU/EN |
 | `doc/man/` | man-страницы |
@@ -139,6 +147,9 @@ make test-race   # go test -race -count=1 ./... (конкурентный код
 make lint        # golangci-lint (если установлен; обязателен в CI)
 make docs        # релизные TXT/ODT/PDF (если есть)
 make hooks       # git-хуки: формат коммита, лимит размера
+make index       # пересобрать индекс и doc/ai/index/*.txt (tools/weidx)
+make secdev-check # требования безопасной разработки (SPEC-F/J, чек-лист, скилы)
+make safe-go-scan # детекторы безопасного Go с базой-храповиком
 ```
 
 Правила: исполняемые файлы — только в `bin/`, артефакты — в `dist/`, временные — в
@@ -169,6 +180,11 @@ check` проверяет документацию и каркас; Go-цели 
   пилоты — только обезличенно и вне публичного дерева.
 - Автоматизированный паритет базовых функций/команд/расширений с
   pi/opencode — матрица и гейт (см. SPEC), «на глаз» не считается.
+- Безопасная разработка на Go: классы C-01..C-12 и Go-профиль —
+  `doc/SPEC/SPEC-F-security.md` §5, чек-лист
+  `checklists/secure-development.md`, скилы `.agents/skills/safe-go` и
+  `.agents/skills/security-audit`; гейты `make secdev-check` и
+  `make safe-go-scan`; новый дефект классифицируется по `templates/bug.md`.
 
 ## 7. Запреты
 

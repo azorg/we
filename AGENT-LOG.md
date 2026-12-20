@@ -1645,3 +1645,29 @@
 - Проверки: `make glossary-check` PASS (self-test ok, docs=44, rules=9),
   `make check` PASS (tmux 23/23, PTY, docs-i18n, trace 173 rows), `make
   trace-check` PASS. Коммит в `develop`, без push (`D-07`).
+
+## 2026-12-20 — безопасная разработка на Go и индекс (AI-ассистент)
+
+- Перенесено из `ai-rnd`: скилы `.agents/skills/{safe-go,security-audit,
+  context-index}`, `checklists/secure-development.md`, `templates/bug.md`,
+  требования классов C-01..C-12 и Go-профиля (`SPEC-F` §5–§6,
+  `SPEC-J` §4/§4a/§4b, `SPEC-U`), внутренний аудит
+  `doc/ai/audit/2026-12-internal-audit.md`.
+- Добавлены гейты `scripts/secdev-check.py` (`make secdev-check`) и
+  `tools/safe_go_scan.py` (`make safe-go-scan`, база-храповик
+  `doc/ai/quality/SAFE-GO-BASELINE.tsv`); включены в `make check`.
+- Реализован индекс кода/документации `tools/weidx` (Go, stdlib;
+  `index/search/sym/refs/file/map/docs/stats/check`, кэш
+  `~/.cache/we-idx/index.json` 0600 вне git, redaction, O_NOFOLLOW),
+  цели `make index`/`make index-test`, карты `doc/ai/index/*.txt`.
+- Обновлены `AGENTS.md`, `SPEC-R`, `CODING-STANDARD`; протокол
+  `doc/ai/qa/secdev-index.md`.
+- Урок и исправление плейбука возвращены в `ai-rnd`
+  (`pilot/2026-12-20-we-secdev-index-lesson.md`, `doc/ai/bugs/0017`,
+  `playbooks/C-greenfield.md`, `templates/Makefile`,
+  `templates/scripts/{secdev-check.py,safe-go-scan.py}`).
+- Проверки: `make index`, `make index-test`, `make secdev-check`,
+  `make safe-go-scan`, `make glossary-check`, `go run ./tools/weidx check`,
+  прочие цели `make check` (кроме затронутых параллельной работой /energy)
+  — PASS; протокол `doc/ai/qa/secdev-index.md` (полный `make check` в
+  общем дереве ждёт завершения параллельной ветки /energy).

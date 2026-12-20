@@ -23,7 +23,7 @@ export LC_ALL = C
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
         docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs sast-gate go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs sast-gate secdev-check safe-go-scan index-test go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -169,6 +169,21 @@ arch-check: ## architecture boundary gate (doc/ai/quality/ARCH-RULES.tsv)
 
 sast-gate: ## secret scan and SAST baseline gate
 	@bash scripts/sast-gate.sh
+
+# index - code and documentation index for agents (tools/weidx):
+# cache outside git, maps doc/ai/index/{PACKAGES,DOCS}.txt - in git.
+index: ## rebuild code/docs index (tools/weidx, doc/ai/index)
+	@$(GO) run ./tools/weidx index
+
+index-test: ## weidx unit tests
+	@$(GO) test ./tools/weidx
+
+secdev-check: ## secure development artifacts, checklist and skills gate
+	@$(PY) scripts/secdev-check.py --root .
+
+safe-go-scan: ## Go secure development detectors with baseline ratchet
+	@$(PY) tools/safe_go_scan.py --self-test
+	@$(PY) tools/safe_go_scan.py --root . --gate --baseline=doc/ai/quality/SAFE-GO-BASELINE.tsv
 
 itest: ## integration suite runner (SKIP when no tests/itest/<suite>.sh)
 	@bash scripts/itest.sh
