@@ -10,6 +10,29 @@ import (
 	"time"
 )
 
+// RetryInfo describes one scheduled retry (for UI status indicators).
+type RetryInfo struct {
+	Attempt int
+	Total   int
+	Delay   time.Duration
+}
+
+type retryCallbackKey struct{}
+
+// WithRetryCallback attaches a callback invoked before each retry sleep.
+func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context {
+	if fn == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, retryCallbackKey{}, fn)
+}
+
+func notifyRetry(ctx context.Context, info RetryInfo) {
+	if fn, ok := ctx.Value(retryCallbackKey{}).(func(RetryInfo)); ok && fn != nil {
+		fn(info)
+	}
+}
+
 const (
 	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
 	DefaultMaxRetries = 2
@@ -108,7 +131,9 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
 		if !Retryable(err) || attempt == c.retries() {
 			return nil, err
 		}
-		if serr := sleepContext(ctx, c.delay(attempt)); serr != nil {
+		delay := c.delay(attempt)
+		notifyRetry(ctx, RetryInfo{Attempt: attempt + 1, Total: c.retries() + 1, Delay: delay})
+		if serr := sleepContext(ctx, delay); serr != nil {
 			return nil, serr
 		}
 	}
@@ -140,7 +165,9 @@ func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta D
 		if emitted || !Retryable(err) || attempt == c.retries() {
 			return nil, err
 		}
-		if serr := sleepContext(ctx, c.delay(attempt)); serr != nil {
+		delay := c.delay(attempt)
+		notifyRetry(ctx, RetryInfo{Attempt: attempt + 1, Total: c.retries() + 1, Delay: delay})
+		if serr := sleepContext(ctx, delay); serr != nil {
 			return nil, serr
 		}
 	}

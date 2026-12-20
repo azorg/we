@@ -45,6 +45,8 @@ const (
 	EventTextDelta EventType = "text_delta"
 	// EventThinkingDelta is emitted for incremental thinking content.
 	EventThinkingDelta EventType = "thinking_delta"
+	// EventRetry is emitted when a provider request is scheduled for retry.
+	EventRetry EventType = "retry"
 )
 
 // Event is a UI-agnostic notification emitted by the agent loop.
@@ -66,6 +68,11 @@ type Event struct {
 
 	// IsError marks a failed/denied tool result.
 	IsError bool
+
+	// RetryAttempt/RetryTotal/DelayMs describe a scheduled retry.
+	RetryAttempt int
+	RetryTotal   int
+	DelayMs      int64
 }
 
 // Pricing configures optional per-model API token prices (per 1M tokens) and

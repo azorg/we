@@ -895,6 +895,15 @@ Managed policy реализована как внешний `/etc/we/policy.yaml
 Последствия: `internal/policy`, `internal/core`, `internal/cmd`,
 `internal/tui`, тесты policy/core/cmd, `TRACE-MAP`/SPEC-F.
 
+`D-66` ПРИНЯТО 2026-12-20 (исследование 0006/план 0059, `REQ-TUI-023`).
+Выделение сообщений TUI — минимальный вариант без новых фоновых
+компонентов: user `> ` + `prompt`, thinking сворачиваемый `thinking:`
+(`muted`, `Ctrl+T`/`hide-thinking-block`), итог — markdown основного
+потока, tool `[tool]` (`accent`/`error`, `Ctrl+O`), очереди
+`Steering:`/`Follow-up:` (`warning`), plain/NO_COLOR читаемы. Последствия:
+`internal/tui`, `components_test.go`, `SPEC-T`/`REQ-TUI-023`,
+`research/0006`, guide RU/EN.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,

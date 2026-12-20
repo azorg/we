@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
@@ -203,4 +204,49 @@ func TestFuzzyCommandCompletion(t *testing.T) {
 	}
 	// Subsequence matching should at least not error; commands without match return empty.
 	_ = found
+}
+
+func TestRetryAndPendingZoneRender(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: f, busy: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
+		queued: []string{"steer next"}, followUps: []string{"follow later"},
+		retryAttempt: 1, retryTotal: 3, retryDelay: 2 * time.Second,
+	}
+	s.renderRawAt(f, []rune(""), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	for _, want := range []string{"Retrying (1/3)", "Steering: steer next", "Follow-up: follow later", "Alt+Up"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("render missing %q: %q", want, text)
+		}
+	}
+}
+
+func TestSearchOverlayLiveMatches(t *testing.T) {
+	s := &session{rawMode: true, mode: core.PermissionChat, transcript: []string{"> one", "world response", "other", "world again", "tail1", "tail2"}}
+	s.handleKeyName(context.Background(), "alt+s", 0, nil)
+	if !s.searchOpen {
+		t.Fatal("search overlay not opened")
+	}
+	for _, r := range "world" {
+		s.handleRawSearchByte(byte(r))
+	}
+	if len(s.searchMatches) != 2 || s.searchMatches[0] != 1 || s.searchMatches[1] != 3 {
+		t.Fatalf("search matches = %v", s.searchMatches)
+	}
+	s.handleRawSearchByte(13)
+	if s.searchIdx != 1 || s.scroll == 0 {
+		t.Errorf("next match idx=%d scroll=%d", s.searchIdx, s.scroll)
+	}
+	s.handleRawSearchByte(27)
+	if s.searchOpen {
+		t.Errorf("escape did not close search overlay")
+	}
 }

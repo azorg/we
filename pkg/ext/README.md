@@ -68,6 +68,7 @@ import "github.com/azorg/we/pkg/ext"
 - [type Skill](#Skill)
   - [func LoadSkillPaths](#LoadSkillPaths)
   - [func LoadSkills](#LoadSkills)
+- [type UI](#UI)
 
 <a name="DescriptionText"></a>
 ## func [DescriptionText](<ext.go#L59-L77>)
@@ -340,7 +341,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaOptions"></a>
-## type [LuaOptions](<lua.go#L21-L32>)
+## type [LuaOptions](<lua.go#L21-L34>)
 
 LuaOptions configures the in-process Lua runtime limits.
 
@@ -356,11 +357,13 @@ type LuaOptions struct {
 	MaxLogs int
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+	// UI receives optional TUI/CLI UI API calls from the extension.
+	UI UI
 }
 ```
 
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L36-L43>)
+## type [LuaRuntime](<lua.go#L53-L60>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
@@ -377,7 +380,7 @@ type LuaRuntime struct {
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L46-L89>)
+### func [StartLua](<lua.go#L63-L106>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -386,7 +389,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L674-L681>)
+### func (*LuaRuntime) [Close](<lua.go#L806-L813>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -395,7 +398,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L623-L637>)
+### func (*LuaRuntime) [Event](<lua.go#L755-L769>)
 
 Event calls event(name, payload) if present.
 
@@ -404,7 +407,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L603-L620>)
+### func (*LuaRuntime) [Invoke](<lua.go#L735-L752>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -413,7 +416,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L651-L655>)
+### func (*LuaRuntime) [Logs](<lua.go#L783-L787>)
 
 Logs returns retained extension log lines.
 
@@ -422,7 +425,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L578-L600>)
+### func (*LuaRuntime) [Register](<lua.go#L710-L732>)
 
 Register calls the script's register() function if present.
 
@@ -431,7 +434,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L640-L648>)
+### func (*LuaRuntime) [Reload](<lua.go#L772-L780>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -440,7 +443,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L658-L671>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L790-L803>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -716,5 +719,26 @@ root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
 
 ```go
 func LoadSkills(roots ...string) []Skill
+```
+
+<a name="UI"></a>
+## type [UI](<lua.go#L37-L49>)
+
+UI is the optional UI capability contract exposed to extensions.
+
+```go
+type UI interface {
+	Notify(text string)
+	SetStatus(text string)
+	SetWidget(position, text string)
+	SetHeader(text string)
+	SetFooter(text string)
+	SetWorkingMessage(text string)
+	SetWorkingIndicator(text string)
+	SetHiddenThinkingLabel(text string)
+	Select(ctx context.Context, title string, options []string) (string, error)
+	Confirm(ctx context.Context, title string) (bool, error)
+	Input(ctx context.Context, title, defaultValue string) (string, error)
+}
 ```
 

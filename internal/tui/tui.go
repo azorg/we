@@ -95,6 +95,9 @@ type session struct {
 	iterTXToks            int
 	iterRXToks            int
 	spinner               int
+	retryAttempt          int
+	retryTotal            int
+	retryDelay            time.Duration
 	approvalCh            chan approvalCall
 	execDone              chan execOutcome
 	execCancel            context.CancelFunc
@@ -123,6 +126,10 @@ type session struct {
 	redoStack             []editSnapshot
 	trustPrompt           bool
 	ui                    *UIHost
+	searchOpen            bool
+	searchQuery           string
+	searchMatches         []int
+	searchIdx             int
 	lastFrame             []string
 	lastFrameCols         int
 	lastFrameRows         int
@@ -1141,6 +1148,20 @@ func (s *session) dequeueToEditor() string {
 	s.editBuffer = []rune(text)
 	s.cursor = len(s.editBuffer)
 	return fmt.Sprintf("returned %d queued message(s) to editor", n)
+}
+
+func (s *session) pendingZoneLines() []string {
+	var lines []string
+	if len(s.queued) > 0 {
+		lines = append(lines, fmt.Sprintf("Steering: %s", s.queued[0]))
+	}
+	if len(s.followUps) > 0 {
+		lines = append(lines, fmt.Sprintf("Follow-up: %s", s.followUps[0]))
+	}
+	if len(lines) > 0 {
+		lines = append(lines, "Alt+Up return queue · Esc abort")
+	}
+	return lines
 }
 
 func truncateLine(s string, max int) string {
@@ -2292,6 +2313,72 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	return nil
 }
 
+func (s *session) updateSearchMatches() {
+	s.searchMatches = nil
+	q := strings.ToLower(strings.TrimSpace(s.searchQuery))
+	if q == "" {
+		return
+	}
+	for i, l := range s.transcript {
+		if strings.Contains(strings.ToLower(l), q) {
+			s.searchMatches = append(s.searchMatches, i)
+		}
+	}
+	if s.searchIdx >= len(s.searchMatches) {
+		s.searchIdx = len(s.searchMatches) - 1
+	}
+	if s.searchIdx < 0 {
+		s.searchIdx = 0
+	}
+}
+
+func (s *session) handleRawSearchByte(b byte) {
+	switch b {
+	case 27:
+		s.searchOpen = false
+		s.searchQuery = ""
+		s.searchMatches = nil
+	case 13, 10:
+		if len(s.searchMatches) > 0 {
+			s.searchIdx = (s.searchIdx + 1) % len(s.searchMatches)
+			s.scrollToTranscriptLine(s.searchMatches[s.searchIdx])
+		}
+	case 127, 8:
+		rs := []rune(s.searchQuery)
+		if len(rs) > 0 {
+			s.searchQuery = string(rs[:len(rs)-1])
+			s.updateSearchMatches()
+		}
+	case 16: // ctrl+p previous match
+		if len(s.searchMatches) > 0 {
+			s.searchIdx = (s.searchIdx - 1 + len(s.searchMatches)) % len(s.searchMatches)
+			s.scrollToTranscriptLine(s.searchMatches[s.searchIdx])
+		}
+	default:
+		if b >= 32 && b < 127 {
+			s.searchQuery += string(rune(b))
+			s.updateSearchMatches()
+		}
+	}
+}
+
+func (s *session) scrollToTranscriptLine(idx int) {
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(s.transcript) {
+		idx = len(s.transcript) - 1
+	}
+	// Approximate scroll offset from the bottom; exact wrapping is applied on
+	// the next render, so keep a conservative offset.
+	linesFromBottom := len(s.transcript) - 1 - idx
+	if linesFromBottom > 0 {
+		s.scroll = linesFromBottom
+	} else {
+		s.scroll = 0
+	}
+}
+
 func (s *session) renderRaw(out *os.File, input []rune) {
 	cols, rows := termSize(out)
 	s.renderRawAt(out, input, cols, rows)
@@ -2323,6 +2410,16 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if s.wizard && s.wizardStep == wizardKeyStep {
 		masked := strings.Repeat("*", len([]rune(string(input))))
 		input = []rune(masked)
+		displayCursor = len(input)
+	}
+	if s.searchOpen {
+		label := fmt.Sprintf("search> %s  (%d/%d)", s.searchQuery, func() int {
+			if len(s.searchMatches) == 0 {
+				return 0
+			}
+			return s.searchIdx + 1
+		}(), len(s.searchMatches))
+		input = []rune(label)
 		displayCursor = len(input)
 	}
 	var uiSnap uiSnapshot
@@ -2412,6 +2509,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if editorWinStart < 0 {
 		editorWinStart = 0
 	}
+	pendingLines := s.pendingZoneLines()
+	pendingHeight := len(pendingLines)
 	widgetHeight := 0
 	if uiSnap.widgetAbove != "" {
 		widgetHeight += len(strings.Split(uiSnap.widgetAbove, "\n"))
@@ -2419,7 +2518,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if uiSnap.widgetBelow != "" {
 		widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
 	}
-	visible := rows - (2 + editorHeight + len(compLines) + footerHeight + widgetHeight)
+	visible := rows - (2 + editorHeight + len(compLines) + footerHeight + widgetHeight + pendingHeight)
 	if visible < 1 {
 		visible = 1
 	}
@@ -2448,8 +2547,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		if uiSnap.header != "" {
 			appendLines(uiSnap.header)
 		}
-		for _, l := range s.transcript {
-			appendLines(l)
+		for i, l := range s.transcript {
+			line := l
+			if s.searchOpen && strings.TrimSpace(s.searchQuery) != "" && strings.Contains(strings.ToLower(line), strings.ToLower(s.searchQuery)) {
+				line = Paint(line, s.theme.Warning, s.colors)
+			}
+			if s.searchOpen && len(s.searchMatches) > 0 && i == s.searchMatches[s.searchIdx] {
+				line = Paint(line, s.theme.Prompt, s.colors)
+			}
+			appendLines(line)
 		}
 		for _, e := range s.toolEntries {
 			for _, l := range s.renderToolEntry(e) {
@@ -2578,9 +2684,22 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				line = Paint(line, s.theme.Success, true)
 			case strings.HasPrefix(trimmed, "denied:"):
 				line = Paint(line, s.theme.Error, true)
+			case strings.HasPrefix(trimmed, "[tool]"):
+				if strings.Contains(trimmed, "(error)") {
+					line = Paint(line, s.theme.Error, true)
+				} else {
+					line = Paint(line, s.theme.Accent, true)
+				}
+			case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
+				line = Paint(line, s.theme.Warning, true)
+			case strings.HasPrefix(trimmed, "Alt+Up"):
+				line = Paint(line, s.theme.Muted, true)
 			}
 		}
 		outRows = append(outRows, line)
+	}
+	for _, pl := range pendingLines {
+		outRows = append(outRows, pl)
 	}
 	if uiSnap.widgetAbove != "" {
 		for _, wl := range strings.Split(uiSnap.widgetAbove, "\n") {

@@ -83,6 +83,11 @@ type Event struct {
 
 	// IsError marks a failed/denied tool result.
 	IsError bool
+
+	// RetryAttempt/RetryTotal/DelayMs describe a scheduled retry.
+	RetryAttempt int
+	RetryTotal   int
+	DelayMs      int64
 }
     Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -100,6 +105,8 @@ const (
 	EventTextDelta EventType = "text_delta"
 	// EventThinkingDelta is emitted for incremental thinking content.
 	EventThinkingDelta EventType = "thinking_delta"
+	// EventRetry is emitted when a provider request is scheduled for retry.
+	EventRetry EventType = "retry"
 )
 type Loop interface {
 	// Run executes one user prompt and returns the final result.

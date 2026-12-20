@@ -5,6 +5,7 @@ package tui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/pkg/markdown"
@@ -191,6 +192,9 @@ func (s *session) fullFooterLines(cols int) []string {
 	case s.busy:
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		prefix := fmt.Sprintf("%s Working", frames[s.spinner%len(frames)])
+		if s.retryTotal > 0 {
+			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
+		}
 		rest := fmt.Sprintf("  RX tokens: %d  TX tokens: %d  RX bytes: %d  TX bytes: %d  [Esc abort]",
 			s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes)
 		line2 = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
@@ -282,6 +286,9 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 	case s.busy:
 		frames := []string{"⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"}
 		prefix := fmt.Sprintf("%s Working", frames[s.spinner%len(frames)])
+		if s.retryTotal > 0 {
+			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
+		}
 		rest := fmt.Sprintf(" RX:%d TX:%d", s.iterRXToks, s.iterTXToks)
 		line = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
 	default:

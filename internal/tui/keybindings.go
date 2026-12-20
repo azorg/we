@@ -54,6 +54,7 @@ var keyActions = []string{
 	"app.tool.toggle",
 	"app.thinking.toggle",
 	"app.model.save",
+	"app.search",
 }
 
 var keyActionDesc = map[string]string{
@@ -96,6 +97,7 @@ var keyActionDesc = map[string]string{
 	"app.tool.toggle":               "toggle tool output expansion (ctrl+o)",
 	"app.thinking.toggle":           "toggle thinking block expansion (ctrl+t)",
 	"app.model.save":                "save current model/thinking as default (ctrl+s)",
+	"app.search":                    "search transcript overlay (ctrl+shift+f / alt+s)",
 }
 
 var defaultKeybindings = map[string][]string{
@@ -138,6 +140,7 @@ var defaultKeybindings = map[string][]string{
 	"app.tool.toggle":               {"ctrl+o"},
 	"app.thinking.toggle":           {"ctrl+t"},
 	"app.model.save":                {"ctrl+s"},
+	"app.search":                    {"ctrl+shift+f", "alt+s"},
 }
 
 // Keybindings maps action ids to key combinations.

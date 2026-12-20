@@ -277,7 +277,10 @@ the full path is shown. The built-in `pi` theme is a pi-inspired palette
 with color and background accents (all colors come from the theme; themes
 `dark`…`pi` are available).
 
-The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
+History highlighting (`REQ-TUI-023`, `D-66`) distinguishes user prompts
+(`> `), collapsible thinking blocks, assistant markdown, tool components
+(`[tool]` accent/error) and pending queues (`Steering:`/`Follow-up:`) with
+markers and theme colors; plain/`NO_COLOR` stays readable. The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
 the full two-line footer; small terminals down to 40x10 use a compact
 one-line footer with the shortened directory and model name (extra fields
 are dropped as space shrinks), keeping the editor, cursor, transcript and

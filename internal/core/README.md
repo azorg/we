@@ -70,7 +70,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L132>)
+## type [ApprovalDecision](<interface.go#L139>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -110,7 +110,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L155-L162>)
+## type [ApprovalRequest](<interface.go#L162-L169>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -126,7 +126,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L166-L168>)
+## type [Approver](<interface.go#L173-L175>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -138,7 +138,7 @@ type Approver interface {
 ```
 
 <a name="Event"></a>
-## type [Event](<interface.go#L51-L69>)
+## type [Event](<interface.go#L53-L76>)
 
 Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -161,6 +161,11 @@ type Event struct {
 
 	// IsError marks a failed/denied tool result.
 	IsError bool
+
+	// RetryAttempt/RetryTotal/DelayMs describe a scheduled retry.
+	RetryAttempt int
+	RetryTotal   int
+	DelayMs      int64
 }
 ```
 
@@ -178,6 +183,7 @@ type EventType string
 <a name="EventError"></a>
 <a name="EventTextDelta"></a>
 <a name="EventThinkingDelta"></a>
+<a name="EventRetry"></a>
 ```go
 const (
 	// EventToolStart is emitted before a tool executes.
@@ -190,11 +196,13 @@ const (
 	EventTextDelta EventType = "text_delta"
 	// EventThinkingDelta is emitted for incremental thinking content.
 	EventThinkingDelta EventType = "thinking_delta"
+	// EventRetry is emitted when a provider request is scheduled for retry.
+	EventRetry EventType = "retry"
 )
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L281-L284>)
+## type [Loop](<interface.go#L288-L291>)
 
 Loop is the agent-loop component contract.
 
@@ -206,7 +214,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L126-L129>)
+## type [MessagesClient](<interface.go#L133-L136>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -218,7 +226,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L186-L278>)
+## type [Options](<interface.go#L193-L285>)
 
 Options configures one agent loop run.
 
@@ -347,7 +355,7 @@ const (
 ```
 
 <a name="Pricing"></a>
-## type [Pricing](<interface.go#L74-L82>)
+## type [Pricing](<interface.go#L81-L89>)
 
 Pricing configures optional per-model API token prices (per 1M tokens) and
 local energy-cost accounting (watts and price per kWh). Zero values leave
@@ -366,7 +374,7 @@ type Pricing struct {
 ```
 
 <a name="Pricing.Configured"></a>
-### func (Pricing) [Configured](<interface.go#L85-L88>)
+### func (Pricing) [Configured](<interface.go#L92-L95>)
 
 Configured reports whether any cost or energy accounting input is present.
 
@@ -375,7 +383,7 @@ func (p Pricing) Configured() bool
 ```
 
 <a name="Pricing.CurrencyOrDefault"></a>
-### func (Pricing) [CurrencyOrDefault](<interface.go#L91-L96>)
+### func (Pricing) [CurrencyOrDefault](<interface.go#L98-L103>)
 
 CurrencyOrDefault returns the configured currency or USD.
 
@@ -384,7 +392,7 @@ func (p Pricing) CurrencyOrDefault() string
 ```
 
 <a name="Result"></a>
-## type [Result](<interface.go#L113-L123>)
+## type [Result](<interface.go#L120-L130>)
 
 Result is the outcome of one agent-loop run.
 
@@ -412,7 +420,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L171-L180>)
+## type [SubagentRequest](<interface.go#L178-L187>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -430,7 +438,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L183>)
+## type [SubagentRunner](<interface.go#L190>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
@@ -439,7 +447,7 @@ type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, erro
 ```
 
 <a name="Usage"></a>
-## type [Usage](<interface.go#L99-L110>)
+## type [Usage](<interface.go#L106-L117>)
 
 Usage holds accumulated token counts, latency and computed cost for a run.
 

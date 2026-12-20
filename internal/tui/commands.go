@@ -365,6 +365,24 @@ func (s *session) forkSessionPrefix(kind string, keep int) string {
 	if err != nil {
 		return "error: " + err.Error()
 	}
+	if s.cfg.Compaction.BranchSummary && keep > 0 && keep < len(cur.Messages) {
+		removed := cur.Messages[keep:]
+		summary := ""
+		if s.opts.Summarizer != nil {
+			if text, serr := s.opts.Summarizer(context.Background(), s.effectiveModelRef(), compaction.SummaryPrompt(removed, "branch summary")); serr == nil {
+				summary = strings.TrimSpace(text)
+			}
+		}
+		if summary == "" {
+			summary = strings.TrimSpace(compaction.Compact(removed, compaction.Options{KeepRecent: 1}).Summary)
+		}
+		if summary != "" {
+			fork.Messages = append(fork.Messages, llm.Message{Role: "user", Content: "[Branch summary]\n" + summary})
+			if err := s.store.Save(context.Background(), fork); err != nil {
+				return "error: " + err.Error()
+			}
+		}
+	}
 	s.sess = fork
 	s.history = fork.Messages
 	action := "forked"

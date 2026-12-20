@@ -88,7 +88,9 @@ type Options struct {
 	Summarizer  Summarizer
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
-	SessionStore      *sessionpkg.FileStore
+	// UIHost is the shared UI bridge used by extension UI API calls.
+	UIHost       *UIHost
+	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
 	// SessionName sets the display name for a newly started session.
@@ -166,4 +168,42 @@ func LoadThemePaths(paths ...string) []Theme
 func LookupTheme(name string) (Theme, bool)
     LookupTheme resolves a built-in or user theme by name. User themes are YAML
     files in ~/.we/themes (JSON is accepted as the second format).
+
+type UIHost struct {
+	// Has unexported fields.
+}
+    UIHost is the thread-safe bridge used by extensions to call the TUI UI API
+    (notify/status/widgets/header/footer/working indicators and dialogs).
+
+func NewUIHost() *UIHost
+    NewUIHost returns an empty UI host.
+
+func (h *UIHost) Confirm(ctx context.Context, title string) (bool, error)
+    Confirm opens a blocking yes/no dialog.
+
+func (h *UIHost) Input(ctx context.Context, title, defaultValue string) (string, error)
+    Input opens a blocking text input dialog.
+
+func (h *UIHost) Notify(text string)
+    Notify queues a notification line for the transcript.
+
+func (h *UIHost) Select(ctx context.Context, title string, options []string) (string, error)
+    Select opens a blocking select dialog and returns the chosen option.
+
+func (h *UIHost) SetFooter(text string)
+
+func (h *UIHost) SetHeader(text string)
+
+func (h *UIHost) SetHiddenThinkingLabel(text string)
+
+func (h *UIHost) SetInteractive(v bool)
+    SetInteractive enables blocking dialogs (raw TUI mode).
+
+func (h *UIHost) SetStatus(text string)
+
+func (h *UIHost) SetWidget(position, text string)
+
+func (h *UIHost) SetWorkingIndicator(text string)
+
+func (h *UIHost) SetWorkingMessage(text string)
 

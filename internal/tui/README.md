@@ -30,6 +30,20 @@ import "github.com/azorg/we/internal/tui"
 - [type Theme](#Theme)
   - [func LoadThemePaths](#LoadThemePaths)
   - [func LookupTheme](#LookupTheme)
+- [type UIHost](#UIHost)
+  - [func NewUIHost](#NewUIHost)
+  - [func (*UIHost) Confirm](#UIHost.Confirm)
+  - [func (*UIHost) Input](#UIHost.Input)
+  - [func (*UIHost) Notify](#UIHost.Notify)
+  - [func (*UIHost) Select](#UIHost.Select)
+  - [func (*UIHost) SetFooter](#UIHost.SetFooter)
+  - [func (*UIHost) SetHeader](#UIHost.SetHeader)
+  - [func (*UIHost) SetHiddenThinkingLabel](#UIHost.SetHiddenThinkingLabel)
+  - [func (*UIHost) SetInteractive](#UIHost.SetInteractive)
+  - [func (*UIHost) SetStatus](#UIHost.SetStatus)
+  - [func (*UIHost) SetWidget](#UIHost.SetWidget)
+  - [func (*UIHost) SetWorkingIndicator](#UIHost.SetWorkingIndicator)
+  - [func (*UIHost) SetWorkingMessage](#UIHost.SetWorkingMessage)
 
 <a name="variables"></a>
 ## Variables
@@ -83,7 +97,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L380>)
+## func [VisibleWidthLine](<layout.go#L389>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -93,7 +107,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L99-L102>)
+## type [App](<interface.go#L101-L104>)
 
 App is the TUI component contract.
 
@@ -105,7 +119,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L162>)
+### func [New](<tui.go#L173>)
 
 New returns the default TUI App implementation.
 
@@ -137,7 +151,7 @@ type ExtensionCommand struct {
 ```
 
 <a name="Keybindings"></a>
-## type [Keybindings](<keybindings.go#L144-L147>)
+## type [Keybindings](<keybindings.go#L147-L150>)
 
 Keybindings maps action ids to key combinations.
 
@@ -149,7 +163,7 @@ type Keybindings struct {
 ```
 
 <a name="LoadKeybindings"></a>
-### func [LoadKeybindings](<keybindings.go#L161-L203>)
+### func [LoadKeybindings](<keybindings.go#L164-L206>)
 
 LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as the
 second format) merged over defaults.
@@ -159,7 +173,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Keybindings.Action"></a>
-### func (*Keybindings) [Action](<keybindings.go#L295-L310>)
+### func (*Keybindings) [Action](<keybindings.go#L298-L313>)
 
 Action returns the action bound to a normalized key name, or "".
 
@@ -168,7 +182,7 @@ func (kb *Keybindings) Action(key string) string
 ```
 
 <a name="Keybindings.Save"></a>
-### func (*Keybindings) [Save](<keybindings.go#L241-L292>)
+### func (*Keybindings) [Save](<keybindings.go#L244-L295>)
 
 Save writes bindings to the configured path (YAML by default; JSON if path
 ends with .json), creating parent directories with 0700/0600 permissions.
@@ -178,7 +192,7 @@ func (kb *Keybindings) Save() error
 ```
 
 <a name="Keybindings.Set"></a>
-### func (*Keybindings) [Set](<keybindings.go#L313-L319>)
+### func (*Keybindings) [Set](<keybindings.go#L316-L322>)
 
 Set replaces the key list for an action and saves the file.
 
@@ -187,7 +201,7 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L42-L96>)
+## type [Options](<interface.go#L42-L98>)
 
 Options configures one TUI session.
 
@@ -207,7 +221,9 @@ type Options struct {
 	Summarizer  Summarizer
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
-	SessionStore      *sessionpkg.FileStore
+	// UIHost is the shared UI bridge used by extension UI API calls.
+	UIHost       *UIHost
+	SessionStore *sessionpkg.FileStore
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
 	// SessionName sets the display name for a newly started session.
@@ -320,5 +336,131 @@ YAML files in ~/.we/themes (JSON is accepted as the second format).
 
 ```go
 func LookupTheme(name string) (Theme, bool)
+```
+
+<a name="UIHost"></a>
+## type [UIHost](<uihost.go#L54-L67>)
+
+UIHost is the thread-safe bridge used by extensions to call the TUI UI API
+(notify/status/widgets/header/footer/working indicators and dialogs).
+
+```go
+type UIHost struct {
+	mu            sync.Mutex
+	interactive   bool
+	notifications []string
+	status        string
+	widgetAbove   string
+	widgetBelow   string
+	header        string
+	footer        string
+	workingMsg    string
+	workingInd    string
+	hiddenThink   string
+	dialog        *uiDialog
+}
+```
+
+<a name="NewUIHost"></a>
+### func [NewUIHost](<uihost.go#L70>)
+
+NewUIHost returns an empty UI host.
+
+```go
+func NewUIHost() *UIHost
+```
+
+<a name="UIHost.Confirm"></a>
+### func (*UIHost) [Confirm](<uihost.go#L245-L251>)
+
+Confirm opens a blocking yes/no dialog.
+
+```go
+func (h *UIHost) Confirm(ctx context.Context, title string) (bool, error)
+```
+
+<a name="UIHost.Input"></a>
+### func (*UIHost) [Input](<uihost.go#L254-L263>)
+
+Input opens a blocking text input dialog.
+
+```go
+func (h *UIHost) Input(ctx context.Context, title, defaultValue string) (string, error)
+```
+
+<a name="UIHost.Notify"></a>
+### func (*UIHost) [Notify](<uihost.go#L83-L92>)
+
+Notify queues a notification line for the transcript.
+
+```go
+func (h *UIHost) Notify(text string)
+```
+
+<a name="UIHost.Select"></a>
+### func (*UIHost) [Select](<uihost.go#L233-L242>)
+
+Select opens a blocking select dialog and returns the chosen option.
+
+```go
+func (h *UIHost) Select(ctx context.Context, title string, options []string) (string, error)
+```
+
+<a name="UIHost.SetFooter"></a>
+### func (*UIHost) [SetFooter](<uihost.go#L126-L133>)
+
+```go
+func (h *UIHost) SetFooter(text string)
+```
+
+<a name="UIHost.SetHeader"></a>
+### func (*UIHost) [SetHeader](<uihost.go#L117-L124>)
+
+```go
+func (h *UIHost) SetHeader(text string)
+```
+
+<a name="UIHost.SetHiddenThinkingLabel"></a>
+### func (*UIHost) [SetHiddenThinkingLabel](<uihost.go#L153-L160>)
+
+```go
+func (h *UIHost) SetHiddenThinkingLabel(text string)
+```
+
+<a name="UIHost.SetInteractive"></a>
+### func (*UIHost) [SetInteractive](<uihost.go#L73-L80>)
+
+SetInteractive enables blocking dialogs (raw TUI mode).
+
+```go
+func (h *UIHost) SetInteractive(v bool)
+```
+
+<a name="UIHost.SetStatus"></a>
+### func (*UIHost) [SetStatus](<uihost.go#L94-L101>)
+
+```go
+func (h *UIHost) SetStatus(text string)
+```
+
+<a name="UIHost.SetWidget"></a>
+### func (*UIHost) [SetWidget](<uihost.go#L103-L115>)
+
+```go
+func (h *UIHost) SetWidget(position, text string)
+```
+
+<a name="UIHost.SetWorkingIndicator"></a>
+### func (*UIHost) [SetWorkingIndicator](<uihost.go#L144-L151>)
+
+```go
+func (h *UIHost) SetWorkingIndicator(text string)
+```
+
+<a name="UIHost.SetWorkingMessage"></a>
+### func (*UIHost) [SetWorkingMessage](<uihost.go#L135-L142>)
+
+```go
+func (h *UIHost) SetWorkingMessage(text string)
 ```
 

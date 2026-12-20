@@ -1013,6 +1013,15 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.hideThinking = false
 		}
 		s.say("thinking: " + map[bool]string{true: "expanded", false: "collapsed"}[s.thinkingExpanded])
+	case "app.search":
+		if s.rawMode {
+			s.searchOpen = true
+			s.searchQuery = ""
+			s.searchIdx = 0
+			s.updateSearchMatches()
+		} else {
+			s.say("usage: /search <text>")
+		}
 	case "app.model.save":
 		ref := s.effectiveModelRef()
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -1078,6 +1087,9 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 		return
 	case 'y', 'Y':
 		s.handleKeyName(ctx, "alt+y", fd, out)
+		return
+	case 's', 'S':
+		s.handleKeyName(ctx, "alt+s", fd, out)
 		return
 	case '[', 'O':
 		var seq strings.Builder

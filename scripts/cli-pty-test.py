@@ -122,7 +122,7 @@ def line_mode_interactive_check(bin_path, tmp):
         # stdin is a PTY while stdout is a pipe, so `we tui` uses line mode
         # with the interactive cliui line editor.
         p2 = subprocess.Popen(
-            [os.path.abspath(bin_path), "tui", "--no-session"],
+            [os.path.abspath(bin_path), "tui", "--no-session", "--no-approve"],
             stdin=s2, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env,
             close_fds=True, preexec_fn=os.setsid,
         )

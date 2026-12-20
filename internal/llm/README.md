@@ -30,6 +30,7 @@ selection and should not include API keys in error messages or logs.
 - [func Retryable](#Retryable)
 - [func SupportedAPIs](#SupportedAPIs)
 - [func ThinkingBudget](#ThinkingBudget)
+- [func WithRetryCallback](#WithRetryCallback)
 - [type AnthropicClient](#AnthropicClient)
   - [func NewOpenCodeGo](#NewOpenCodeGo)
   - [func (*AnthropicClient) Messages](#AnthropicClient.Messages)
@@ -65,6 +66,7 @@ selection and should not include API keys in error messages or logs.
   - [func NewRetryClient](#NewRetryClient)
   - [func (*RetryClient) Messages](#RetryClient.Messages)
   - [func (*RetryClient) MessagesStream](#RetryClient.MessagesStream)
+- [type RetryInfo](#RetryInfo)
 - [type StreamingClient](#StreamingClient)
 - [type Tool](#Tool)
 
@@ -210,7 +212,7 @@ func NormalizeThinking(level string) string
 ```
 
 <a name="Retryable"></a>
-## func [Retryable](<retry.go#L69-L97>)
+## func [Retryable](<retry.go#L92-L120>)
 
 Retryable reports whether err is a transient provider/network failure that
 may be retried before response bytes are received.
@@ -235,6 +237,15 @@ ThinkingBudget returns the provider thinking budget for a level (0 = off).
 
 ```go
 func ThinkingBudget(level string) int
+```
+
+<a name="WithRetryCallback"></a>
+## func [WithRetryCallback](<retry.go#L23-L28>)
+
+WithRetryCallback attaches a callback invoked before each retry sleep.
+
+```go
+func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
 ```
 
 <a name="AnthropicClient"></a>
@@ -727,7 +738,7 @@ func (r *Response) Text() string
 ```
 
 <a name="RetryClient"></a>
-## type [RetryClient](<retry.go#L22-L29>)
+## type [RetryClient](<retry.go#L45-L52>)
 
 RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
 transient failures before any response bytes are emitted.
@@ -744,7 +755,7 @@ type RetryClient struct {
 ```
 
 <a name="NewRetryClient"></a>
-### func [NewRetryClient](<retry.go#L32-L34>)
+### func [NewRetryClient](<retry.go#L55-L57>)
 
 NewRetryClient wraps inner with the default retry policy.
 
@@ -753,7 +764,7 @@ func NewRetryClient(inner MessagesClient) *RetryClient
 ```
 
 <a name="RetryClient.Messages"></a>
-### func (*RetryClient) [Messages](<retry.go#L100-L116>)
+### func (*RetryClient) [Messages](<retry.go#L123-L141>)
 
 Messages sends req with retries for transient errors.
 
@@ -762,7 +773,7 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
 ```
 
 <a name="RetryClient.MessagesStream"></a>
-### func (*RetryClient) [MessagesStream](<retry.go#L121-L148>)
+### func (*RetryClient) [MessagesStream](<retry.go#L146-L175>)
 
 MessagesStream streams req with retries only while no delta has been
 emitted. Once any text/thinking delta was delivered, errors are returned
@@ -770,6 +781,19 @@ immediately (no duplicate content).
 
 ```go
 func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
+```
+
+<a name="RetryInfo"></a>
+## type [RetryInfo](<retry.go#L14-L18>)
+
+RetryInfo describes one scheduled retry (for UI status indicators).
+
+```go
+type RetryInfo struct {
+	Attempt int
+	Total   int
+	Delay   time.Duration
+}
 ```
 
 <a name="StreamingClient"></a>

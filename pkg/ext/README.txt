@@ -127,6 +127,8 @@ type LuaOptions struct {
 	MaxLogs int
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+	// UI receives optional TUI/CLI UI API calls from the extension.
+	UI UI
 }
     LuaOptions configures the in-process Lua runtime limits.
 
@@ -285,4 +287,19 @@ func LoadSkillPaths(paths ...string) []Skill
 func LoadSkills(roots ...string) []Skill
     LoadSkills discovers SKILL.md files under roots/<name>/SKILL.md and
     root/<name>.md? (skills are directories with SKILL.md). Sorted by name.
+
+type UI interface {
+	Notify(text string)
+	SetStatus(text string)
+	SetWidget(position, text string)
+	SetHeader(text string)
+	SetFooter(text string)
+	SetWorkingMessage(text string)
+	SetWorkingIndicator(text string)
+	SetHiddenThinkingLabel(text string)
+	Select(ctx context.Context, title string, options []string) (string, error)
+	Confirm(ctx context.Context, title string) (bool, error)
+	Input(ctx context.Context, title, defaultValue string) (string, error)
+}
+    UI is the optional UI capability contract exposed to extensions.
 

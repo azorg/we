@@ -93,6 +93,9 @@ func SupportedAPIs() []string
 func ThinkingBudget(level string) int
     ThinkingBudget returns the provider thinking budget for a level (0 = off).
 
+func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
+    WithRetryCallback attaches a callback invoked before each retry sleep.
+
 
 TYPES
 
@@ -420,6 +423,13 @@ func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta D
     MessagesStream streams req with retries only while no delta has been
     emitted. Once any text/thinking delta was delivered, errors are returned
     immediately (no duplicate content).
+
+type RetryInfo struct {
+	Attempt int
+	Total   int
+	Delay   time.Duration
+}
+    RetryInfo describes one scheduled retry (for UI status indicators).
 
 type StreamingClient interface {
 	MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
