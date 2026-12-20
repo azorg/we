@@ -705,4 +705,29 @@ func TestSubagentResetClearsStateAndBadge(t *testing.T) {
 	}
 }
 
+func TestSubagentOrderStableAcrossParallelArrival(t *testing.T) {
+	s := newSubagentTestSession(t)
+	// Parallel workers may deliver start events out of tool-call order.
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s10", Role: "reviewer"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s1.1", Role: "helper", Depth: 2})
+	want := []string{"s1", "s1.1", "s2", "s10"}
+	if len(s.subagentOrder) != len(want) {
+		t.Fatalf("subagent order = %v, want %v", s.subagentOrder, want)
+	}
+	for i := range want {
+		if s.subagentOrder[i] != want[i] {
+			t.Fatalf("subagent order = %v, want %v", s.subagentOrder, want)
+		}
+	}
+	line, zones := s.buildSubagentTabBar(240)
+	if !strings.Contains(line, "2 s1 helper ●") || !strings.Contains(line, "5 s10 reviewer ●") {
+		t.Errorf("tab bar order/ids wrong: %q", line)
+	}
+	if len(zones) != 5 {
+		t.Errorf("tab zones = %d, want 5", len(zones))
+	}
+}
+
 // EOF: "subagent_test.go"

@@ -4,6 +4,7 @@ package tui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -83,17 +84,45 @@ func (s *session) ensureSubagent(id string) *subagentState {
 	}
 	st = &subagentState{info: core.SubagentInfo{ID: id}}
 	s.subagents[id] = st
-	found := false
 	for _, existing := range s.subagentOrder {
 		if existing == id {
-			found = true
+			return st
+		}
+	}
+	// Keep a stable order independent of parallel event arrival: ids are
+	// assigned in tool-call order (s1, s2, ...; nested s1.1).
+	pos := len(s.subagentOrder)
+	for i, existing := range s.subagentOrder {
+		if subagentIDLess(id, existing) {
+			pos = i
 			break
 		}
 	}
-	if !found {
-		s.subagentOrder = append(s.subagentOrder, id)
-	}
+	s.subagentOrder = append(s.subagentOrder, "")
+	copy(s.subagentOrder[pos+1:], s.subagentOrder[pos:])
+	s.subagentOrder[pos] = id
 	return st
+}
+
+// subagentIDLess compares identifiers numerically per dot segment so s2 sorts
+// before s10 and s1.1 sorts between s1 and s2.
+func subagentIDLess(a, b string) bool {
+	as := strings.Split(strings.TrimPrefix(a, "s"), ".")
+	bs := strings.Split(strings.TrimPrefix(b, "s"), ".")
+	for i := 0; i < len(as) && i < len(bs); i++ {
+		an, aerr := strconv.Atoi(as[i])
+		bn, berr := strconv.Atoi(bs[i])
+		if aerr == nil && berr == nil {
+			if an != bn {
+				return an < bn
+			}
+			continue
+		}
+		if as[i] != bs[i] {
+			return as[i] < bs[i]
+		}
+	}
+	return len(as) < len(bs)
 }
 
 func (st *subagentState) appendLines(lines ...string) {
