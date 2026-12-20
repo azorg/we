@@ -1343,3 +1343,17 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `0001`, `TUI-CHECKS.tsv`, `SKILL.md` (UI-001..037).
 - Дефект `doc/ai/bugs/0029.tui-highlight-label-and-row-background.md`
   (P2, ИСПРАВЛЕН); `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0030 — библиотечный slog в TUI (ИСПРАВЛЕН)
+
+- `doc/ai/bugs/0030.tui-log-message-corrupts-layout.md` (P1, ИСПРАВЛЕН):
+  `yconf` пишет `INFO config file updated` через глобальный `log/slog` в
+  stderr, который в raw-TUI попадал поверх редактора/футера и исчезал на
+  перерисовке.
+- `configureSlogSink(quiet)` (`internal/cmd/logging.go`, вызов в
+  `internal/cmd/tui.go`) подавляет глобальный `slog` на время
+  интерактивного TUI на TTY и восстанавливает после; line-mode/non-TTY и
+  CLI сохраняют stderr-логи; `wizard saved`/`probe` остаются в транскрипте.
+- Регрессы: `TestConfigureSlogSinkSuppressesTerminalLibraryLogs`, tmux
+  `UI-038`; `REQ-TUI-011`, `SPEC-T` §2.2, `TRACE*.tsv`, `TUI-CHECKS.tsv`,
+  `SKILL.md` (UI-001..038), протокол `0001`.

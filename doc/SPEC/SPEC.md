@@ -260,8 +260,10 @@ pi/opencode/codewhale.
   2026 при поддержке), пересчёт на resize, восстановление терминала
   (raw/alt-screen/мышь/курсор) при выходе, `Ctrl+Z` suspend/resume и
   сигналах; MUST согласовывать bracketed paste и клавиатурные протоколы
-  (Kitty с fallback `modifyOtherKeys`), не писать в stdout мимо
-  рендерера и не оставлять мусора/мерцания; при выходе из fullscreen
+  (Kitty с fallback `modifyOtherKeys`), не писать в stdout/stderr мимо
+  рендерера (включая библиотечные диагностические записи `slog`/yconf в
+  интерактивном TUI: они подавляются, а значимый результат операции
+  остаётся в транскрипте) и не оставлять мусора/мерцания; при выходе из fullscreen
   выводить транскрипт и подсказку возобновления (`fullscreenExitOutput`).
   Проверка: `AC-TUI-01/02/03`, PTY/tmux-снимки, ANSI-поток, сценарии
   resize/suspend/exit.

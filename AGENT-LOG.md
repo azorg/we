@@ -2679,3 +2679,24 @@
   (P2, ИСПРАВЛЕН); артефакты `build/bugs/0029/test.log`,
   `build/tui-tmux/UI-037.*`.
 - Проверки: `make tui-tmux-check` PASS (36/36), `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0030 — библиотечный slog в TUI (ИСПРАВЛЕН)
+
+- По сообщению Автора: после последнего шага `/wizard` поверх TUI на
+  мгновение появлялось `INFO config file updated ...` и ломало раскладку.
+- Первопричина: `yconf` пишет информационные записи через глобальный
+  `log/slog` в stderr; `tuiLogWriter` подавлял только `xlog`, поэтому
+  стандартный slog-handler писал поверх raw-TUI до следующей перерисовки.
+- Исправление: `configureSlogSink(quiet)` в `internal/cmd/logging.go`
+  (интерактивный TUI на TTY → `slog.DiscardHandler` на время
+  `tui.New().Run`, затем восстановление); line-mode/non-TTY и CLI
+  сохраняют stderr-логи; значимый результат мастера (`wizard saved`,
+  `probe`, `reloaded`) остаётся в транскрипте.
+- Регрессы: `TestConfigureSlogSinkSuppressesTerminalLibraryLogs`, tmux
+  `UI-038`; артефакты `build/bugs/0030/{frames.txt,after-fix-frames.txt}`;
+  `REQ-TUI-011`, `SPEC-T` §2.2, `TRACE*.tsv`, `TUI-CHECKS.tsv`,
+  `SKILL.md` (UI-001..038), протокол `0001`.
+- Дефект `doc/ai/bugs/0030.tui-log-message-corrupts-layout.md` (P1,
+  ИСПРАВЛЕН); проверки: `go test ./internal/cmd`,
+  `scripts/cli-pty-test.py`, `UI-038` PASS; коммит в `develop`, без push
+  (`D-07`).

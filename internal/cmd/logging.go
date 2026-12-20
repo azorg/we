@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"io"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -59,6 +60,20 @@ func tuiLogWriter(stdout, stderr io.Writer) io.Writer {
 		return io.Discard
 	}
 	return stderr
+}
+
+// configureSlogSink prevents third-party library diagnostics using the global
+// log/slog logger (for example yconf "config file updated") from writing over
+// an interactive TUI terminal. When the TUI owns the terminal (quiet=true),
+// the default logger is replaced with a discard handler for the TUI run and
+// restored afterwards; line-mode/non-TTY runs keep their stderr logs.
+func configureSlogSink(quiet bool) (restore func()) {
+	if !quiet {
+		return func() {}
+	}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.DiscardHandler))
+	return func() { slog.SetDefault(prev) }
 }
 
 // EOF: "logging.go"

@@ -3,7 +3,9 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -115,6 +117,33 @@ func TestTUIExecutorStructuredLogs(t *testing.T) {
 	}
 	if strings.Contains(errOut, "hello") {
 		t.Errorf("tui debug log leaked prompt: %q", errOut)
+	}
+}
+
+func TestConfigureSlogSinkSuppressesTerminalLibraryLogs(t *testing.T) {
+	prev := slog.Default()
+	defer slog.SetDefault(prev)
+	var buf bytes.Buffer
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+
+	restore := configureSlogSink(true)
+	slog.Info("config file updated", "fileName", "models.yaml", "changed", 6)
+	restore()
+	if buf.Len() != 0 {
+		t.Fatalf("slog leaked during quiet TUI: %q", buf.String())
+	}
+
+	// Restoring and non-quiet mode keep stderr logging active.
+	slog.Info("after restore")
+	if !strings.Contains(buf.String(), "after restore") {
+		t.Fatalf("slog not restored: %q", buf.String())
+	}
+	buf.Reset()
+	restore = configureSlogSink(false)
+	slog.Info("line mode log")
+	restore()
+	if !strings.Contains(buf.String(), "line mode log") {
+		t.Fatalf("non-quiet slog suppressed: %q", buf.String())
 	}
 }
 

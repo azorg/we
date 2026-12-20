@@ -429,6 +429,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	if !noMCP && !noTools {
 		mcpResources = mcpResourceSummary(workDir, trustedProject)
 	}
+	restoreSlog := configureSlogSink(tuiLogWriter(streams.Stdout, streams.Stderr) == io.Discard)
+	defer restoreSlog()
 	err = tui.New().Run(ctx, tui.Options{
 		Streams:     tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
 		WorkDir:     workDir,

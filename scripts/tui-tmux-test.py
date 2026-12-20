@@ -1511,6 +1511,76 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("westyle"):
                 tmux.kill_session("westyle")
 
+    # UI-038 library slog diagnostics do not flash over the TUI layout
+    def ui038():
+        wiz_agent = os.path.join(work, "agent_wiz_log")
+        os.makedirs(wiz_agent, exist_ok=True)
+        with open(os.path.join(wiz_agent, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\n"
+                "providers:\n"
+                "  local:\n"
+                "    api: ollama\n"
+                "    base-url: http://127.0.0.1:1\n"
+                "    models:\n"
+                "      m: {}\n"
+            )
+        if tmux.has_session("wewizlog"):
+            tmux.kill_session("wewizlog")
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(wiz_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("wewizlog", cmd, ws, 80, 24)
+            tmux.wait_text("wewizlog", "dir:", 8)
+            tmux.send("wewizlog", text="/wizard")
+            tmux.send("wewizlog", key="Enter")
+            tmux.wait_text("wewizlog", "Provider name [local]:", 3)
+            steps = [
+                ("newp", "API ("),
+                ("", "Base URL ["),
+                ("http://127.0.0.1:1", "Model id"),
+                ("m1", "Model name"),
+                ("", "Context window"),
+                ("", "Max output tokens"),
+                ("", "Thinking ("),
+                ("", "Tools ("),
+                ("", "API key"),
+                ("", "Pricing ("),
+                ("", "Save and set default"),
+            ]
+            for text, needle in steps:
+                if text:
+                    tmux.send("wewizlog", text=text)
+                tmux.send("wewizlog", key="Enter")
+                tmux.wait_text("wewizlog", needle, 4)
+            tmux.send("wewizlog", key="Enter")
+            lines = tmux.wait_until(
+                "wewizlog",
+                lambda ls: any("wizard saved: provider=newp api=ollama model=m1" in l for l in ls),
+                5, "wizard saved transcript line")
+            text = "\n".join(lines)
+            for leaked in ("config file updated", "fileName=", "changed=", "level=INFO"):
+                check(leaked not in text, f"UI-038 library log leaked into TUI layout ({leaked}):\n{text}")
+            check("wizard saved: provider=newp api=ollama model=m1" in text,
+                  f"UI-038 wizard result missing from transcript:\n{text}")
+            rules = rule_rows(lines, 80)
+            check(rules == [19, 21], f"UI-038 layout rules at rows {rules}, want [19, 21]")
+            check(lines[22].startswith("dir:"), f"UI-038 footer line 1 = {lines[22]!r}")
+            check("model:newp/m1" in lines[22], f"UI-038 footer line 1 = {lines[22]!r}")
+            check(lines[23].startswith("sess:"), f"UI-038 footer line 2 = {lines[23]!r}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-038 row wider than 80")
+            time.sleep(0.3)
+            lines2 = tmux.capture("wewizlog")
+            check(any("wizard saved: provider=newp api=ollama model=m1" in l for l in lines2),
+                  "UI-038 wizard result disappeared from transcript")
+            save_artifact("UI-038", "wewizlog")
+            return "no library log flash; wizard result persists; layout rules/footer intact"
+        finally:
+            if tmux.has_session("wewizlog"):
+                tmux.kill_session("wewizlog")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1547,6 +1617,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-035", ui035)
     record("UI-036", ui036)
     record("UI-037", ui037)
+    record("UI-038", ui038)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
