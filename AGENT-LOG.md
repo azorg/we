@@ -2059,3 +2059,24 @@
   очередь долга — `TD-002`, `TD-003`.
 - Проверки: `make tui-tmux-check` PASS (28/28); `make debt-check` PASS;
   `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0014 — trust-вопрос inline в поле ввода (AI-ассистент)
+
+- По замечанию Автора: при запуске в новом каталоге вопрос про Trust
+  печатался в транскрипте (вверху), а ответ требовался в поле ввода
+  (внизу), причём в самом поле вопроса не было. Исправлено:
+  `maybeTrustPrompt` больше не пишет вопрос в транскрипт;
+  `inputPromptPrefix` показывает вопрос доверия (путь, ресурсы, `[y/n]`)
+  прямо в поле ввода, `renderRawAt` подключает prefix для
+  `trustPrompt`; невалидный ответ остаётся inline-подсказкой без записи
+  в чат; в транскрипт попадает только итоговое решение
+  `trust: trusted`/`trust: denied`.
+- Регрессы: `TestTrustPromptOnStartup` (обновлён),
+  `TestTrustPromptQuestionInlineAtEditorNotTranscript` (новый),
+  tmux `UI-030`; артефакты `build/tui-tmux/UI-030.*`; дефект
+  `doc/ai/bugs/0014.trust-prompt-inline-input.md`.
+- Документы: SPEC `REQ-TUI-015`, SPEC-T §2.1.7/§5.5, TRACE-MAP/TRACE,
+  `TUI-CHECKS.tsv`, `tui-pi-parity.md` (29/29), SKILL `UI-001..030`,
+  `STATE.md`.
+- Проверки: `go test ./...` PASS; `make check` PASS (tmux 29/29, PTY,
+  trace, docs-i18n, glossary, secdev, safe-go-scan).

@@ -727,6 +727,59 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         save_artifact("UI-029", "we")
         return "service outputs separated by blank lines (/redaction, /hotkeys, /config keys)"
 
+    # UI-030 startup trust question is asked inline at the input, log only decision
+    def ui030():
+        trust_ws = os.path.join(work, "ws-trust")
+        os.makedirs(trust_ws, exist_ok=True)
+        with open(os.path.join(trust_ws, "AGENTS.md"), "w") as f:
+            f.write("project rules\n")
+        if tmux.has_session("we030"):
+            tmux.kill_session("we030")
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session("we030", cmd, trust_ws, 80, 24)
+        try:
+            lines = tmux.wait_until(
+                "we030",
+                lambda ls: any("Trust project · type y or n" in l for l in ls),
+                6,
+                "trust prompt indicator",
+            )
+            plain = [strip_ansi(l).rstrip() for l in lines]
+            i_rule = next(i for i, l in enumerate(plain) if "Trust project · type y or n" in l)
+            i_end = next(
+                (j for j in range(i_rule + 1, len(plain)) if plain[j].strip() and set(plain[j].strip()) <= {"─", " "}),
+                None,
+            )
+            check(i_end is not None, f"editor bottom rule missing after trust prompt:\n" + "\n".join(plain))
+            editor = "".join(plain[i_rule + 1:i_end])
+            transcript = "\n".join(plain[:i_rule])
+            check("Project resources found in " + trust_ws + ":" in editor,
+                  f"trust question missing from input editor: {editor!r}")
+            check("Trust this project? Type y to allow, or n to deny." in editor,
+                  f"trust question missing from input editor: {editor!r}")
+            check("Trust this project?" not in transcript and "Project resources found" not in transcript,
+                  f"trust question leaked into transcript:\n{transcript}")
+            tmux.send("we030", text="y")
+            tmux.send("we030", key="Enter")
+            lines = tmux.wait_until(
+                "we030",
+                lambda ls: any("trust: trusted " in l for l in ls),
+                6,
+                "trust decision log",
+            )
+            text = "\n".join(lines)
+            check("trust: trusted " + trust_ws in text, f"trust decision log missing:\n{text}")
+            check("Trust this project?" not in "\n".join(strip_ansi(l) for l in lines),
+                  f"trust question still visible after decision:\n{text}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-030 row wider than 80")
+            save_artifact("UI-030", "we030")
+            return "trust question inline at input; transcript logs only the decision"
+        finally:
+            tmux.kill_session("we030")
+
     # UI-009 pi parity
     def ui009():
         if not pi_path:
@@ -1124,6 +1177,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-027", ui027)
     record("UI-028", ui028)
     record("UI-029", ui029)
+    record("UI-030", ui030)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

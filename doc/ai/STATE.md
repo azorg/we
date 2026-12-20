@@ -861,3 +861,20 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   (`SPEC-I`); активная очередь долга — `TD-002`, `TD-003`.
 - Проверки: `make tui-tmux-check` 28/28 PASS; `make debt-check` PASS;
   `make check` PASS.
+
+## Сессия 2026-12-20: дефект 0014 — trust-вопрос inline в поле ввода
+
+- По замечанию Автора: стартовый вопрос доверия при запуске в новом
+  каталоге печатался в транскрипте (вверху), а ответ нужно было вводить
+  в поле ввода (внизу), причём вопроса в поле не было. Исправлено:
+  вопрос и ответ теперь в одном месте — inline-prefix редактора
+  (`inputPromptPrefix` + условие в `renderRawAt`), `maybeTrustPrompt`
+  не пишет вопрос в транскрипт; невалидный ответ остаётся inline
+  подсказкой; в чат попадает только итоговое решение
+  `trust: trusted`/`trust: denied`.
+- Регрессы: `TestTrustPromptOnStartup`,
+  `TestTrustPromptQuestionInlineAtEditorNotTranscript`, tmux `UI-030`
+  (29/29 PASS); `doc/ai/bugs/0014.trust-prompt-inline-input.md`;
+  SPEC `REQ-TUI-015`, TRACE-MAP/TRACE, `TUI-CHECKS.tsv`, SKILL,
+  `tui-pi-parity.md`.
+- Проверки: `go test ./...` PASS; `make check` PASS.

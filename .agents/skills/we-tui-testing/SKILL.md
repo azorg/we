@@ -8,7 +8,7 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..026`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..UI-029`; новые чеки добавляются по мере реализации без
+(`UI-001..UI-030`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -138,8 +138,9 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
   `Ctrl+Shift+F` с next/prev, переходы по prompt-границам.
 - **Селекторы/settings/trust (`REQ-TUI-015`):** `/settings` (все секции,
   поиск, go doc, предпросмотр, `Ctrl+S`), `/model`/`/thinking`/
-  `/scoped-models`/`/resume`/`/tree`/`/theme`, trust-модал до загрузки
-  проектных ресурсов.
+  `/scoped-models`/`/resume`/`/tree`/`/theme`, trust-вопрос при старте
+  inline в поле ввода до загрузки проектных ресурсов (вопрос и ответ в
+  одном месте, в транскрипт только итоговое решение; `UI-030`).
 - **Темы/токены (`REQ-TUI-016`):** семантические токены, запрос палитры
   (OSC 10/11/4), truecolor/256/16 fallback, auto-тема/светлая-тёмная,
   контраст ≥3.0, `NO_COLOR` — читаемый plain.

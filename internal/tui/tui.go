@@ -148,6 +148,7 @@ type session struct {
 	undoStack             []editSnapshot
 	redoStack             []editSnapshot
 	trustPrompt           bool
+	trustRetry            bool
 	ui                    *UIHost
 	searchOpen            bool
 	searchQuery           string
@@ -515,6 +516,11 @@ func (s *session) inputPromptPrefix() string {
 		prompt = s.wizardSteps[s.wizardStep].prompt
 	case s.energyWizard && s.energyStep >= 0 && s.energyStep < len(s.energySteps):
 		prompt = s.energySteps[s.energyStep].prompt
+	case s.trustPrompt:
+		prompt = fmt.Sprintf("Project resources found in %s: .we/, AGENTS.md/CLAUDE.md, agents/. Trust this project? Type y to allow, or n to deny. [y/n]:", s.opts.WorkDir)
+		if s.trustRetry {
+			prompt = "Please answer y (trust) or n (deny). " + prompt
+		}
 	case s.trustMenu != nil && s.trustMenu.stage == "resource":
 		prompt = fmt.Sprintf("resource for %s %s [empty=cancel]:", trustAccessLabel(s.trustMenu.access), trustScopeLabel(s.trustMenu.scope))
 	case s.trustMenu != nil:
@@ -992,6 +998,7 @@ func (s *session) answerTrust(line string) {
 		v := true
 		s.opts.ProjectTrusted = &v
 		s.trustPrompt = false
+		s.trustRetry = false
 		s.sayService(s.reloadConfig())
 		s.sayService("trust: trusted " + s.opts.WorkDir)
 	case "n", "no", "deny":
@@ -999,9 +1006,10 @@ func (s *session) answerTrust(line string) {
 		v := false
 		s.opts.ProjectTrusted = &v
 		s.trustPrompt = false
+		s.trustRetry = false
 		s.sayService("trust: denied " + s.opts.WorkDir)
 	default:
-		s.sayService("Please answer y (trust) or n (deny).")
+		s.trustRetry = true
 	}
 }
 
@@ -1280,9 +1288,7 @@ func (s *session) maybeTrustPrompt() {
 		return
 	}
 	s.trustPrompt = true
-	s.say("Project resources found in " + s.opts.WorkDir + ":")
-	s.say("  .we/, AGENTS.md/CLAUDE.md, agents/")
-	s.say("Trust this project? Type y to allow, or n to deny.")
+	s.trustRetry = false
 }
 
 func mergeSkills(base, extra []ext.Skill) []ext.Skill {
@@ -2921,7 +2927,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
 	prefix := ""
-	if (s.wizard || s.energyWizard || s.setupActive() || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.trustPrompt || s.wizard || s.energyWizard || s.setupActive() || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
