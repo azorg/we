@@ -1,1 +1,1 @@
-DONE opencode 2026-12-20T16:43:34Z corridor stages 5-9 completed functionally: selectors/themes/permissions/calibration/final checks PASS; bugs 0032/0033 fixed; UX evaluation and readiness decision pending Author; make check PASS
+DONE opencode 2026-12-20T16:55:04Z bug 0034 fixed: light theme background painted across screen; input visible; UI-039 + 38/38 tmux PASS, make check PASS
