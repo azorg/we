@@ -168,6 +168,19 @@ func cmdCheck(w io.Writer, root string) int {
 		fmt.Fprintf(w, "weidx: %v\n", err)
 		return 1
 	}
+	if len(idx.Files) > 0 {
+		cur, werr := collectFileMeta(root)
+		if werr != nil {
+			fmt.Fprintf(w, "weidx: walk: %v\n", werr)
+			return 1
+		}
+		if !equalMeta(idx.Files, cur) {
+			fmt.Fprintf(w, "weidx: index stale: indexed files changed (run: go run ./tools/weidx index)\n")
+			return 1
+		}
+		fmt.Fprintf(w, "weidx: index ok (%d files)\n", len(idx.Files))
+		return 0
+	}
 	cur := gitCommit(root)
 	if cur != "" && idx.Commit != "" && idx.Commit != cur {
 		fmt.Fprintf(w, "weidx: index stale: built at %s, HEAD %s\n",
@@ -176,6 +189,19 @@ func cmdCheck(w io.Writer, root string) int {
 	}
 	fmt.Fprintf(w, "weidx: index ok (%s)\n", idx.Commit)
 	return 0
+}
+
+// equalMeta compares two file snapshots.
+func equalMeta(a, b []FileMeta) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 // indexFiles lists files for refs (sources and documents).

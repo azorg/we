@@ -134,3 +134,29 @@ func Test_ReadRegularFile_RejectsSymlink(t *testing.T) {
 		t.Error("symlink should be rejected")
 	}
 }
+
+// Test_CollectFileMeta checks freshness snapshot matching and change detection.
+func Test_CollectFileMeta(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "a.go"), "package sample\nfunc A() {}\n")
+	writeFile(t, filepath.Join(root, "doc", "d.md"), "# D\n")
+	idx, err := buildIndex(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cur, err := collectFileMeta(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !equalMeta(idx.Files, cur) {
+		t.Fatalf("fresh snapshot differs: idx=%v cur=%v", idx.Files, cur)
+	}
+	writeFile(t, filepath.Join(root, "a.go"), "package sample\nfunc A() { /* edited */ }\n")
+	cur, err = collectFileMeta(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if equalMeta(idx.Files, cur) {
+		t.Fatal("edited file should make snapshot stale")
+	}
+}

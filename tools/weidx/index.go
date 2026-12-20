@@ -52,15 +52,23 @@ type Package struct {
 	Imps  []string `json:"imports,omitempty"`
 }
 
+// FileMeta is a lightweight snapshot of an indexed file for freshness checks.
+type FileMeta struct {
+	Path    string `json:"path"`
+	Size    int64  `json:"size"`
+	ModTime int64  `json:"mtime_ns"`
+}
+
 // Index is the persisted index.
 type Index struct {
 	Commit string    `json:"commit"`
 	Built  time.Time `json:"built"`
 	Root   string    `json:"root"`
 
-	Decls []Decl    `json:"decls"`
-	Docs  []Doc     `json:"docs"`
-	Pkgs  []Package `json:"pkgs"`
+	Decls []Decl     `json:"decls"`
+	Docs  []Doc      `json:"docs"`
+	Pkgs  []Package  `json:"pkgs"`
+	Files []FileMeta `json:"files,omitempty"`
 }
 
 // skipDir reports whether the directory is not indexed.
@@ -95,7 +103,7 @@ func buildIndex(root string) (*Index, error) {
 		}
 		name := d.Name()
 		if d.IsDir() {
-			if path != root && skipDir(name) {
+			if path != root && (skipDir(name) || skipRelDir(root, path)) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -121,9 +129,15 @@ func buildIndex(root string) (*Index, error) {
 				return nil // a broken file does not fail indexing
 			}
 			idx.Decls = append(idx.Decls, decls...)
+			if meta, ok := fileMeta(path, rel, d); ok {
+				idx.Files = append(idx.Files, meta)
+			}
 		case isDocFile(name):
 			if doc, ok := docEntry(path, rel); ok {
 				idx.Docs = append(idx.Docs, doc)
+				if meta, ok := fileMeta(path, rel, d); ok {
+					idx.Files = append(idx.Files, meta)
+				}
 			}
 		}
 		return nil
@@ -153,6 +167,57 @@ func buildIndex(root string) (*Index, error) {
 	})
 	idx.Commit = gitCommit(root)
 	return idx, nil
+}
+
+// skipRelDir reports whether a generated directory is not indexed.
+func skipRelDir(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	return filepath.ToSlash(rel) == "doc/ai/index"
+}
+
+// fileMeta snapshots file size and modification time.
+func fileMeta(path, rel string, d os.DirEntry) (FileMeta, bool) {
+	info, err := d.Info()
+	if err != nil {
+		return FileMeta{}, false
+	}
+	return FileMeta{Path: rel, Size: info.Size(),
+		ModTime: info.ModTime().UnixNano()}, true
+}
+
+// collectFileMeta walks root and returns the lightweight file snapshot.
+func collectFileMeta(root string) ([]FileMeta, error) {
+	var out []FileMeta
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		name := d.Name()
+		if d.IsDir() {
+			if path != root && (skipDir(name) || skipRelDir(root, path)) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.Type()&os.ModeSymlink != 0 || skipFile(name) {
+			return nil
+		}
+		if !strings.HasSuffix(name, ".go") && !isDocFile(name) {
+			return nil
+		}
+		rel, rerr := filepath.Rel(root, path)
+		if rerr != nil {
+			return nil
+		}
+		if meta, ok := fileMeta(path, filepath.ToSlash(rel), d); ok {
+			out = append(out, meta)
+		}
+		return nil
+	})
+	return out, err
 }
 
 // parseGoFile parses declarations of one file.
