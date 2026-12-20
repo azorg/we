@@ -35,7 +35,7 @@ REQ-CFG-005	PARTIAL	`/wizard` и `config wizard` работают, credential б
 REQ-CFG-006	PASS	≥4 API × ≥16 моделей, произвольное число, `provider/model[:thinking]`, тесты	-
 REQ-CFG-007	PARTIAL	CLI/TUI wizard используют один сервис; проверка подключения и полная эквивалентность операций не покрыты	-
 REQ-CFG-008	PASS	YAML по умолчанию, JSON второй/legacy, миграции, тесты	-
-REQ-CFG-009	PARTIAL	`config get/set/unset` только для ограниченного набора ключей; `/settings` не покрывает все секции; нет полного меню/поиска/подсказок	-
+REQ-CFG-009	PARTIAL	`config get/set/unset` покрывают все поля `Config` (`tui-mode`, `quiet-startup`, `mouse`, `log-level`, лимиты, `session-dir`, `redaction.*`, `last-model`, провайдеры/модели через `config provider/model`), `/settings` пункты 1–22 включая live redaction; исправлена очистка omitempty-ключей при `Save`; остаётся полное меню по секциям/поиск/go-doc подсказки и редактирование провайдеров/моделей в `/settings`	-
 REQ-CFG-010	PARTIAL	`tools/confdocs` и `make confdocs-check` работают для текущих 5 типов; при расширении схемы комментарии должны покрыть все новые поля	-
 REQ-CFG-011	PASS	стоимость/энергия в `models.yaml`, валидация, round-trip, `we models --json`	-
 REQ-CFG-012	PASS	`default-model` поддерживает явную ссылку, `last`/`default`/`auto`, `last-model` в `models.yaml`, выбор в CLI/TUI сохраняется (`RecordLastModel`), `/settings` и мастер редактируют селектор, субагенты через `Resolve`, тесты `default_model_test.go` (config/cmd/tui)	-

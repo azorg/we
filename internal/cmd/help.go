@@ -225,6 +225,8 @@ func helpSpecs() map[string]helpSpec {
 				`we config set theme gost`,
 				`we config theme list`,
 				`we config set redaction.enabled false`,
+				`we config set quiet-startup header`,
+				`we config set tui-mode regular`,
 				`we config provider add local --api ollama --base-url http://localhost:11434`,
 				`we config model add local llama3.1 --tools`,
 				`we config model default local/llama3.1`,

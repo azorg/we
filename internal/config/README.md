@@ -208,7 +208,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L514-L551>)
+## func [Migrate](<config.go#L534-L571>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -275,7 +275,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L571-L588>)
+## func [Render](<config.go#L591-L608>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -284,7 +284,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L554-L568>)
+## func [Reset](<config.go#L574-L588>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -304,7 +304,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L461-L501>)
+## func [Save](<config.go#L461-L521>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -971,7 +971,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L504-L510>)
+### func (*Store) [Save](<config.go#L524-L530>)
 
 SaveStore saves cfg into the store directory.
 

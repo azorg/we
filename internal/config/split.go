@@ -108,6 +108,141 @@ func stripModelKeys(path string) error {
 	return nil
 }
 
+// removeKeyPaths removes dotted key paths from an existing YAML/JSON config
+// file while preserving other keys/comments. Missing paths/files are ignored.
+func removeKeyPaths(path string, paths ...string) error {
+	if len(paths) == 0 {
+		return nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if strings.TrimSpace(string(data)) == "" {
+		return nil
+	}
+	info, _ := os.Stat(path)
+	perm := os.FileMode(0o640)
+	if info != nil {
+		perm = info.Mode().Perm()
+	}
+	changed := false
+	var out []byte
+	if strings.HasSuffix(strings.ToLower(path), ".json") {
+		root := map[string]any{}
+		if err := json.Unmarshal(data, &root); err != nil {
+			return err
+		}
+		for _, p := range paths {
+			if removeJSONPath(root, strings.Split(p, ".")) {
+				changed = true
+			}
+		}
+		if !changed {
+			return nil
+		}
+		out, err = json.MarshalIndent(root, "", "  ")
+		if err != nil {
+			return err
+		}
+		out = append(out, '\n')
+	} else {
+		var doc yamlv3.Node
+		if err := yamlv3.Unmarshal(data, &doc); err != nil {
+			return err
+		}
+		for _, p := range paths {
+			if removeYAMLPath(&doc, strings.Split(p, ".")) {
+				changed = true
+			}
+		}
+		if !changed {
+			return nil
+		}
+		var buf strings.Builder
+		enc := yamlv3.NewEncoder(&buf)
+		enc.SetIndent(2)
+		if err := enc.Encode(&doc); err != nil {
+			return err
+		}
+		_ = enc.Close()
+		out = []byte(buf.String())
+	}
+	tmp := filepath.Join(filepath.Dir(path), "."+filepath.Base(path)+".tmp")
+	if err := os.WriteFile(tmp, out, perm); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("remove keys: %w", err)
+	}
+	return nil
+}
+
+func removeJSONPath(root map[string]any, parts []string) bool {
+	cur := root
+	for i, part := range parts {
+		if i == len(parts)-1 {
+			if _, ok := cur[part]; ok {
+				delete(cur, part)
+				return true
+			}
+			return false
+		}
+		next, ok := cur[part].(map[string]any)
+		if !ok {
+			return false
+		}
+		cur = next
+	}
+	return false
+}
+
+func yamlMappingNode(n *yamlv3.Node) *yamlv3.Node {
+	if n == nil {
+		return nil
+	}
+	if n.Kind == yamlv3.DocumentNode && len(n.Content) > 0 {
+		n = n.Content[0]
+	}
+	if n.Kind != yamlv3.MappingNode {
+		return nil
+	}
+	return n
+}
+
+func removeYAMLPath(root *yamlv3.Node, parts []string) bool {
+	cur := yamlMappingNode(root)
+	if cur == nil {
+		return false
+	}
+	for i, part := range parts {
+		m := yamlMappingNode(cur)
+		if m == nil {
+			return false
+		}
+		found := -1
+		for j := 0; j+1 < len(m.Content); j += 2 {
+			if m.Content[j].Value == part {
+				found = j
+				break
+			}
+		}
+		if found < 0 {
+			return false
+		}
+		if i == len(parts)-1 {
+			m.Content = append(m.Content[:found], m.Content[found+2:]...)
+			return true
+		}
+		cur = m.Content[found+1]
+	}
+	return false
+}
+
 func keepUserComment(comment string) string {
 	if strings.TrimSpace(comment) == "" {
 		return ""

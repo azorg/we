@@ -107,6 +107,38 @@ func (e *Engine) SetEnabled(enabled bool) {
 	e.enabled = enabled
 }
 
+// SetOptions replaces masking options for subsequent calls while preserving
+// the in-memory token vault.
+func (e *Engine) SetOptions(opts Options) {
+	if e == nil {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.enabled = opts.Enabled
+	e.allowlist = map[string]bool{}
+	for _, a := range opts.Allowlist {
+		if a != "" {
+			e.allowlist[a] = true
+		}
+	}
+	e.tags = map[string]string{}
+	for value, tag := range opts.Tags {
+		if value != "" {
+			if tag == "" {
+				tag = "CUSTOM"
+			}
+			e.tags[value] = strings.ToUpper(tag)
+		}
+	}
+	e.entities = map[string]bool{}
+	for _, ent := range opts.Entities {
+		if ent != "" {
+			e.entities[strings.ToUpper(ent)] = true
+		}
+	}
+}
+
 // Mask replaces sensitive values with stable, format-safe placeholders.
 func (e *Engine) Mask(text string) string {
 	if e == nil || text == "" {

@@ -480,3 +480,11 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `config log-level` с валидацией; исправлен stdout-fallback `internal/log`;
   протокол `doc/ai/qa/observability.md`.
 - Проверки: `go test ./...`, `make check` PASS (tmux 23/23).
+
+## Сессия 2026-12-20: полный `config get/set/unset` и `/settings` 14–22
+
+- `REQ-CFG-009` (срез): CLI get/set/unset для всех полей `Config`
+  (`tui-mode`, `quiet-startup`, `mouse`, `log-level`, лимиты, `session-dir`,
+  `last-model`, `redaction.*`), `/settings` пункты 14–22, live
+  `redact.Engine.SetOptions`, очистка omitempty-ключей в `Save`.
+- Проверки: `go test ./...`, `make check` PASS (tmux 23/23).

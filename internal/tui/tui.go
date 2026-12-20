@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -944,7 +945,7 @@ func (s *session) reloadConfig() string {
 		s.mode = core.PermissionMode(m)
 	}
 	if s.redaction != nil {
-		s.redaction.SetEnabled(cfg.Redaction.Enabled)
+		s.applyRedactionOptions(cfg)
 	}
 	s.scrollbarMode = normalizeScrollbarMode(cfg.FullscreenScrollbar)
 	s.doubleEscapeAction = normalizeDoubleEscapeAction(cfg.DoubleEscapeAction)
@@ -975,6 +976,15 @@ func (s *session) settingsMenuText() string {
 		"  11 Double Esc       [" + s.doubleEscapeAction + "]   tree|fork|none",
 		"  12 Skill commands   [" + enabledWord(s.cfg.EnableSkillCommands) + "]   /skill:<name>",
 		"  13 Scroll lines     [" + fmt.Sprintf("%d", s.scrollStep()) + "]   wheel step 1..3",
+		"  14 Quiet startup    [" + s.cfg.QuietStartup + "]   false|true|header",
+		"  15 TUI mode         [" + s.cfg.TuiMode + "]   fullscreen|regular",
+		"  16 Log level        [" + s.cfg.LogLevel + "]   debug|info|warn|error",
+		"  17 Max tokens       [" + fmt.Sprintf("%d", s.cfg.MaxTokens) + "]",
+		"  18 Max steps        [" + fmt.Sprintf("%d", s.cfg.MaxSteps) + "]",
+		"  19 Session dir      [" + s.cfg.SessionDir + "]",
+		"  20 Redaction entities  [" + strings.Join(s.cfg.Redaction.Entities, ",") + "]",
+		"  21 Redaction allowlist [" + strings.Join(s.cfg.Redaction.Allowlist, ",") + "]",
+		"  22 Redaction tags      [" + formatRedactionTags(s.cfg.Redaction.Tags) + "]",
 		"  0  Back",
 	}, "\n")
 }
@@ -1048,6 +1058,111 @@ func (s *session) handleMenu(line string) string {
 				return "error: " + err.Error()
 			}
 			return fmt.Sprintf("applied: scroll-lines=%d", n)
+		case "quietstartup":
+			m := strings.ToLower(strings.TrimSpace(line))
+			if m != "false" && m != "true" && m != "header" {
+				return "error: invalid quiet-startup (false|true|header)"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.QuietStartup = m; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return "applied: quiet-startup=" + m
+		case "tuimode":
+			m := strings.ToLower(strings.TrimSpace(line))
+			if m != "fullscreen" && m != "regular" {
+				return "error: invalid tui-mode (fullscreen|regular)"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.TuiMode = m; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return "applied: tui-mode=" + m + " (next start)"
+		case "loglevel":
+			m := strings.ToLower(strings.TrimSpace(line))
+			if m != "debug" && m != "info" && m != "warn" && m != "error" {
+				return "error: invalid log-level (debug|info|warn|error)"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.LogLevel = m; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return "applied: log-level=" + m
+		case "maxtokens":
+			n, err := strconv.Atoi(strings.TrimSpace(line))
+			if err != nil || n <= 0 {
+				return "error: max-tokens must be a positive integer"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.MaxTokens = n; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return fmt.Sprintf("applied: max-tokens=%d", n)
+		case "maxsteps":
+			n, err := strconv.Atoi(strings.TrimSpace(line))
+			if err != nil || n <= 0 {
+				return "error: max-steps must be a positive integer"
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.MaxSteps = n; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			return fmt.Sprintf("applied: max-steps=%d", n)
+		case "sessiondir":
+			dir := strings.TrimSpace(line)
+			if strings.EqualFold(dir, "default") || dir == "-" {
+				dir = ""
+			}
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.SessionDir = dir; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			if dir == "" {
+				dir = "default"
+			}
+			return "applied: session-dir=" + dir + " (next start)"
+		case "redentities":
+			list := splitSettingList(line)
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Entities = list; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			s.applyRedactionOptions(updated)
+			return "applied: redaction.entities=" + strings.Join(list, ",")
+		case "redallowlist":
+			list := splitSettingList(line)
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Allowlist = list; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			s.applyRedactionOptions(updated)
+			return "applied: redaction.allowlist=" + strings.Join(list, ",")
+		case "redtags":
+			tags := parseRedactionTags(line)
+			svc := &config.Service{Dir: config.DefaultDir()}
+			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Tags = tags; return nil })
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			s.cfg = updated
+			s.applyRedactionOptions(updated)
+			return "applied: redaction.tags=" + formatRedactionTags(tags)
 		}
 	}
 	switch line {
@@ -1105,6 +1220,33 @@ func (s *session) handleMenu(line string) string {
 	case "13":
 		s.menuStage = "scrolllines"
 		return "select scroll-lines [1|2|3]:"
+	case "14":
+		s.menuStage = "quietstartup"
+		return "select quiet-startup [false|true|header]:"
+	case "15":
+		s.menuStage = "tuimode"
+		return "select tui-mode [fullscreen|regular]:"
+	case "16":
+		s.menuStage = "loglevel"
+		return "select log-level [debug|info|warn|error]:"
+	case "17":
+		s.menuStage = "maxtokens"
+		return "enter max-tokens (positive integer):"
+	case "18":
+		s.menuStage = "maxsteps"
+		return "enter max-steps (positive integer):"
+	case "19":
+		s.menuStage = "sessiondir"
+		return "enter session directory (or 'default' to clear):"
+	case "20":
+		s.menuStage = "redentities"
+		return "enter redaction entities (comma-separated, 'none' to clear):"
+	case "21":
+		s.menuStage = "redallowlist"
+		return "enter redaction allowlist (comma-separated, 'none' to clear):"
+	case "22":
+		s.menuStage = "redtags"
+		return "enter redaction tags (literal:TAG, comma-separated, 'none' to clear):"
 	case "8":
 		s.mouse = !s.mouse
 		svc := &config.Service{Dir: config.DefaultDir()}
@@ -1122,6 +1264,77 @@ func (s *session) handleMenu(line string) string {
 	default:
 		return "unknown menu item " + line + "\n" + s.settingsMenuText()
 	}
+}
+
+func (s *session) applyRedactionOptions(cfg config.Config) {
+	if s.redaction == nil {
+		return
+	}
+	s.redaction.SetOptions(redact.Options{
+		Enabled:   cfg.Redaction.Enabled,
+		Entities:  cfg.Redaction.Entities,
+		Allowlist: cfg.Redaction.Allowlist,
+		Tags:      cfg.Redaction.Tags,
+	})
+}
+
+func splitSettingList(raw string) []string {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.EqualFold(trimmed, "none") || trimmed == "-" {
+		return nil
+	}
+	var out []string
+	for _, part := range strings.Split(trimmed, ",") {
+		if p := strings.TrimSpace(part); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+func parseRedactionTags(raw string) map[string]string {
+	items := splitSettingList(raw)
+	if len(items) == 0 {
+		return nil
+	}
+	out := map[string]string{}
+	for _, part := range items {
+		k, v, ok := strings.Cut(part, ":")
+		if !ok {
+			k, v, ok = strings.Cut(part, "=")
+		}
+		if !ok {
+			k, v = part, "CUSTOM"
+		}
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		if k == "" {
+			continue
+		}
+		if v == "" {
+			v = "CUSTOM"
+		}
+		out[k] = strings.ToUpper(v)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func formatRedactionTags(tags map[string]string) string {
+	if len(tags) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(tags))
+	for k := range tags {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, k+":"+tags[k])
+	}
+	return strings.Join(parts, ",")
 }
 
 // tuiApprover implements core.Approver using the session input.

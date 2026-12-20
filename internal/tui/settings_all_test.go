@@ -1,0 +1,78 @@
+// File: "settings_all_test.go"
+
+package tui
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/redact"
+)
+
+func TestSettingsMenuAllConfigSections(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	cfg := config.Default()
+	s := &session{
+		opts:      Options{WorkDir: t.TempDir(), Config: cfg},
+		cfg:       cfg,
+		mode:      "chat",
+		redaction: redact.NewDefault(),
+	}
+	menu := s.settingsMenuText()
+	for _, want := range []string{
+		"14 Quiet startup", "15 TUI mode", "16 Log level", "17 Max tokens",
+		"18 Max steps", "19 Session dir", "20 Redaction entities",
+		"21 Redaction allowlist", "22 Redaction tags",
+	} {
+		if !strings.Contains(menu, want) {
+			t.Errorf("settings menu missing %q:\n%s", want, menu)
+		}
+	}
+	steps := []struct {
+		item, value, want string
+	}{
+		{"14", "header", "applied: quiet-startup=header"},
+		{"15", "regular", "applied: tui-mode=regular"},
+		{"16", "warn", "applied: log-level=warn"},
+		{"17", "4096", "applied: max-tokens=4096"},
+		{"18", "12", "applied: max-steps=12"},
+		{"19", "/tmp/we-sess", "applied: session-dir=/tmp/we-sess"},
+		{"20", "EMAIL,URL", "applied: redaction.entities=EMAIL,URL"},
+		{"21", "alice@example.com", "applied: redaction.allowlist=alice@example.com"},
+		{"22", "SECRETWORD:CUSTOM", "applied: redaction.tags=SECRETWORD:CUSTOM"},
+	}
+	for _, st := range steps {
+		prompt := s.handleMenu(st.item)
+		if !strings.Contains(prompt, "enter") && !strings.Contains(prompt, "select") {
+			t.Fatalf("item %s prompt = %q", st.item, prompt)
+		}
+		out := s.handleMenu(st.value)
+		if !strings.Contains(out, st.want) {
+			t.Errorf("item %s value %q -> %q, want %q", st.item, st.value, out, st.want)
+		}
+	}
+	loaded, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.QuietStartup != "header" || loaded.TuiMode != "regular" || loaded.LogLevel != "warn" ||
+		loaded.MaxTokens != 4096 || loaded.MaxSteps != 12 || loaded.SessionDir != "/tmp/we-sess" ||
+		loaded.Redaction.Tags["SECRETWORD"] != "CUSTOM" || len(loaded.Redaction.Entities) != 2 {
+		t.Errorf("persisted settings = %+v", loaded)
+	}
+	// Redaction options apply live without restart.
+	masked := s.redaction.Mask("SECRETWORD")
+	if !strings.HasPrefix(masked, "__WE_") {
+		t.Errorf("live redaction tag not applied: %q", masked)
+	}
+	if got := s.redaction.Mask("https://example.com/path"); !strings.HasPrefix(got, "__WE_") {
+		t.Errorf("configured URL entity not masked: %q", got)
+	}
+	if got := s.redaction.Mask("/home/user/secret/file.txt"); got != "/home/user/secret/file.txt" {
+		t.Errorf("unconfigured PATH entity was masked: %q", got)
+	}
+}
+
+// EOF: "settings_all_test.go"

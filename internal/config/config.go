@@ -484,6 +484,11 @@ func Save(path string, cfg Config, noComments bool) error {
 	if err := yconf.RewriteCommented(mf, modelsPath, false, docs); err != nil {
 		return fmt.Errorf("config: write models %s: %w", modelsPath, err)
 	}
+	if strings.TrimSpace(cfg.LastModel) == "" {
+		if err := removeKeyPaths(modelsPath, "last-model"); err != nil {
+			return fmt.Errorf("config: clean models %s: %w", modelsPath, err)
+		}
+	}
 	settings := cfg
 	settings.Provider = ""
 	settings.Model = ""
@@ -496,6 +501,21 @@ func Save(path string, cfg Config, noComments bool) error {
 	}
 	if err := stripModelKeys(path); err != nil {
 		return fmt.Errorf("config: migrate %s: %w", path, err)
+	}
+	var clearPaths []string
+	if len(cfg.Redaction.Entities) == 0 {
+		clearPaths = append(clearPaths, "redaction.entities")
+	}
+	if len(cfg.Redaction.Allowlist) == 0 {
+		clearPaths = append(clearPaths, "redaction.allowlist")
+	}
+	if len(cfg.Redaction.Tags) == 0 {
+		clearPaths = append(clearPaths, "redaction.tags")
+	}
+	if len(clearPaths) > 0 {
+		if err := removeKeyPaths(path, clearPaths...); err != nil {
+			return fmt.Errorf("config: clean %s: %w", path, err)
+		}
 	}
 	return nil
 }

@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -41,6 +42,8 @@ func runConfigGet(streams IO, args []string) int {
 		value = cfg.PermissionMode
 	case "model", "default-model":
 		value = cfg.DefaultModel
+	case "last-model":
+		value = cfg.LastModel
 	case "provider":
 		value = cfg.Provider
 	case "base-url":
@@ -51,6 +54,12 @@ func runConfigGet(streams IO, args []string) int {
 		value = strconv.Itoa(cfg.MaxSteps)
 	case "log-level":
 		value = cfg.LogLevel
+	case "tui-mode":
+		value = cfg.TuiMode
+	case "quiet-startup":
+		value = cfg.QuietStartup
+	case "mouse":
+		value = strconv.FormatBool(cfg.Mouse)
 	case "session-dir":
 		value = cfg.SessionDir
 	case "fullscreen-scrollbar", "scrollbar":
@@ -68,11 +77,7 @@ func runConfigGet(streams IO, args []string) int {
 	case "redaction.allowlist":
 		value = strings.Join(cfg.Redaction.Allowlist, ",")
 	case "redaction.tags":
-		var parts []string
-		for k, v := range cfg.Redaction.Tags {
-			parts = append(parts, k+":"+v)
-		}
-		value = strings.Join(parts, ",")
+		value = formatRedactionTags(cfg.Redaction.Tags)
 	default:
 		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
 		return 2
@@ -117,6 +122,21 @@ func runConfigSet(streams IO, args []string) int {
 			if err := c.SetDefaultModel(value); err != nil {
 				return err
 			}
+		case "last-model":
+			raw := strings.TrimSpace(value)
+			if raw == "" {
+				c.LastModel = ""
+				break
+			}
+			prov, mod, thinking, err := config.ParseModelRef(raw)
+			if err != nil {
+				return err
+			}
+			norm := prov + "/" + mod
+			if thinking != "" {
+				norm += ":" + thinking
+			}
+			c.LastModel = norm
 		case "max-tokens":
 			n, err := strconv.Atoi(value)
 			if err != nil {
@@ -130,7 +150,28 @@ func runConfigSet(streams IO, args []string) int {
 			}
 			c.MaxSteps = n
 		case "log-level":
-			c.LogLevel = value
+			if !validLogLevel(value) {
+				return fmt.Errorf("invalid log-level %q (debug|info|warn|error)", value)
+			}
+			c.LogLevel = normalizeLogLevel(value)
+		case "tui-mode":
+			m := strings.ToLower(strings.TrimSpace(value))
+			if m != "fullscreen" && m != "regular" {
+				return fmt.Errorf("tui-mode must be fullscreen or regular")
+			}
+			c.TuiMode = m
+		case "quiet-startup":
+			m := strings.ToLower(strings.TrimSpace(value))
+			if m != "false" && m != "true" && m != "header" {
+				return fmt.Errorf("quiet-startup must be false, true or header")
+			}
+			c.QuietStartup = m
+		case "mouse":
+			b, err := strconv.ParseBool(value)
+			if err != nil {
+				return fmt.Errorf("mouse must be true or false")
+			}
+			c.Mouse = b
 		case "session-dir":
 			c.SessionDir = value
 		case "fullscreen-scrollbar", "scrollbar":
@@ -164,17 +205,15 @@ func runConfigSet(streams IO, args []string) int {
 			}
 			c.Redaction.Enabled = b
 		case "redaction.entities":
-			if strings.TrimSpace(value) == "" {
-				c.Redaction.Entities = nil
-			} else {
-				c.Redaction.Entities = strings.Split(value, ",")
-			}
+			c.Redaction.Entities = splitCSV(value)
 		case "redaction.allowlist":
 			if strings.TrimSpace(value) == "" {
 				c.Redaction.Allowlist = nil
 			} else {
-				c.Redaction.Allowlist = strings.Split(value, ",")
+				c.Redaction.Allowlist = splitCSV(value)
 			}
+		case "redaction.tags":
+			c.Redaction.Tags = parseRedactionTags(value)
 		default:
 			return fmt.Errorf("unknown or unsupported key %q", rest[0])
 		}
@@ -212,6 +251,27 @@ func runConfigUnset(streams IO, args []string) int {
 		switch key {
 		case "theme":
 			c.Theme = "dark"
+		case "permission-mode", "permission_mode":
+			c.PermissionMode = "chat"
+		case "model", "default-model":
+			def := config.Default()
+			c.DefaultModel = def.DefaultModel
+			c.Provider = def.Provider
+			c.Model = def.Model
+		case "last-model":
+			c.LastModel = ""
+		case "max-tokens":
+			c.MaxTokens = config.Default().MaxTokens
+		case "max-steps":
+			c.MaxSteps = config.Default().MaxSteps
+		case "log-level":
+			c.LogLevel = config.Default().LogLevel
+		case "tui-mode":
+			c.TuiMode = "fullscreen"
+		case "quiet-startup":
+			c.QuietStartup = "false"
+		case "mouse":
+			c.Mouse = true
 		case "session-dir":
 			c.SessionDir = ""
 		case "fullscreen-scrollbar", "scrollbar":
@@ -240,6 +300,58 @@ func runConfigUnset(streams IO, args []string) int {
 	}
 	fmt.Fprintf(streams.Stdout, "reset: %s\n", key)
 	return 0
+}
+
+func splitCSV(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func parseRedactionTags(raw string) map[string]string {
+	out := map[string]string{}
+	for _, part := range splitCSV(raw) {
+		k, v, ok := strings.Cut(part, ":")
+		if !ok {
+			k, v, ok = strings.Cut(part, "=")
+		}
+		if !ok {
+			k, v = part, "CUSTOM"
+		}
+		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
+		if k == "" {
+			continue
+		}
+		if v == "" {
+			v = "CUSTOM"
+		}
+		out[k] = strings.ToUpper(v)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func formatRedactionTags(tags map[string]string) string {
+	if len(tags) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(tags))
+	for k := range tags {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, k := range keys {
+		parts = append(parts, k+":"+tags[k])
+	}
+	return strings.Join(parts, ",")
 }
 
 func runConfigTheme(streams IO, args []string) int {

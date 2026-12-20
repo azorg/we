@@ -1526,3 +1526,18 @@
   TRACE/guide/plan 0055.
 - Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
   `make readme`, `make check` PASS (cli-pty, tmux 23/23).
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `REQ-CFG-009`/план 0051 (срез 3.2): `we config get/set/unset` покрывают
+  все поля `Config` — `tui-mode`, `quiet-startup`, `mouse`, `log-level`
+  (валидация), `max-tokens`/`max-steps`, `session-dir`, `last-model`,
+  `redaction.entities/allowlist/tags` (tags: `literal:TAG`, сортировка при
+  get); `unset` сбрасывает к дефолтам; `/settings` пункты 14–22 для тех же
+  ключей; redaction-опции применяются на лету (`redact.Engine.SetOptions`);
+  исправлена очистка omitempty-ключей при `config.Save` (`removeKeyPaths`
+  для `last-model` и `redaction.*`, yconf Rewrite их не удалял).
+- Тесты: `internal/cmd/config_keys_test.go`,
+  `internal/tui/settings_all_test.go`; TRACE/guide/plan 0051.
+- Проверки: `go vet ./...`, `go test ./...`, `make trace`, `make build`,
+  `make readme`, `make check` PASS (cli-pty, tmux 23/23).
