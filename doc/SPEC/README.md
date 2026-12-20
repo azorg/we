@@ -50,33 +50,6 @@
 | `contracts.snapshot` | снимок контрактов (генерируется) |
 | `TRACE.tsv` | матрица REQ → тест → статус |
 
-Шаблоны приложений (копировать в `doc/SPEC/` и заполнять):
-
-| Прил. | Шаблон |
-|---|---|
-| A | `templates/SPEC-A-architecture.md` |
-| B | `templates/SPEC-B-data-model.md` |
-| C | `templates/SPEC-C-domain-rules.md` |
-| D | `templates/SPEC-D-interfaces.md` |
-| E | `templates/SPEC-E-nfr.md` |
-| F | `templates/SPEC-F-security.md` |
-| G | `templates/SPEC-G-test-basis.md` |
-| H | `templates/SPEC-H-traceability.md` |
-| I | `templates/SPEC-I-open-issues.md` |
-| J | `templates/SPEC-J-external-norms.md` |
-| K | `templates/SPEC-K-roles.md` |
-| L | `templates/SPEC-L-feature-process.md` |
-| M | `templates/SPEC-M-release-process.md` |
-| N | `templates/SPEC-N-doc-tree.md` |
-| O | `templates/SPEC-O-contracts.md` |
-| P | `templates/SPEC-P-glossary.md` |
-| Q | `templates/SPEC-Q-acceptance.md` |
-| R | `templates/SPEC-R-tools.md` |
-| S | `templates/SPEC-S-certification.md` |
-| T | резерв: доменное приложение |
-| U | `templates/SPEC-U-normative-refs.md` |
-| V | TUI-команды: перечень синхронизируется с реестром (`SPEC-V-tui-commands.md`) |
-
 ## 3. Статусы
 
 | Статус | Смысл |
@@ -92,7 +65,8 @@
 
 4.1. Один файл — одна тема; ссылки на REQ/INV.
 4.1a. Набор приложений обязателен: нет приложения — отклонение с `D-*`,
-причиной и сроком, а не молчаливое отсутствие (REGULATION §2.4).
+причиной и сроком, а не молчаливое отсутствие (`ai-rnd/REGULATION.md`
+§2.4).
 4.1b. Ядро строится по структуре ТЗ (ГОСТ 19.201/34.602) в адаптации
 под ИИ-разработку; карта соответствия — в конце `SPEC.md`.
 4.2. Не дублировать ядро: в ядре — требование, в приложении — механизм,
@@ -125,9 +99,9 @@
 ## 5. Формат
 
 5.1. Markdown (`.md`) — по умолчанию для всех документов SPEC; см.
-`REGULATION.md` §4.10 и `REQ-DOC-005` шаблона ядра.
-5.2. TXT — только артефакт сборки (`build-docs.sh`); машинные данные —
-TSV/JSON, не TXT.
+`REQ-DOC-005` ядра SPEC.
+5.2. TXT — только артефакт сборки (`scripts/build-docs.sh`); машинные
+данные — TSV/JSON, не TXT.
 5.3. Шапка: продукт, файл, дата, автор, редакция, статус, задача.
 5.4. Нумерованные разделы; ширина строки 78–100, ячейка таблицы ≤ 40.
 5.5. Без «хвостов» EOF в документах.
@@ -142,8 +116,8 @@ TSV/JSON, не TXT.
 6.2. Корневой `SPEC.txt`/`SPEC-*.txt` — legacy: допустим только как
 переходное состояние с TD и датой переезда. Перенос не меняет смысл/ID;
 ссылки обновляются в том же коммите.
-6.3. Переход TXT-дерева на Markdown — по плейбуку
-`playbooks/D-txt-to-md.md` (инвентарь → порог → пофайлово → гейты).
+6.3. Переход TXT-дерева на Markdown — по плейбуку D комплекта
+ai-rnd (инвентарь → порог → пофайлово → гейты).
 6.4. Исторические ID (`A1`, `W3`, `CT-0057`) сохраняются; новые
 требования — `REQ-<ДОМ>-NNN`; соответствие — в H.
 

@@ -1739,3 +1739,12 @@
   `make index`, `make trace`, `go test -count=1 ./...` PASS, `make check`
   PASS (tmux 23/23, PTY, docs-i18n, commands-check, confdocs-check,
   trace 174 строки, glossary, arch, secdev, safe-go-scan); `we 0.0.1`.
+
+## 2026-12-20 [Вс] (AI-ассистент) <agent>
+
+- `doc/SPEC/README.md`: удалён мусор из шаблона `ai-rnd`
+  (`templates/SPEC-*`, `REGULATION.md`, `playbooks/D-txt-to-md.md`);
+  оставлены состав и правила SPEC проекта, ссылки на регламент/плейбук
+  комплекта — как внешние. Дефект `doc/ai/bugs/0009`; корневая причина —
+  шаблон/playbook C `ai-rnd` (дефект 0019), исправлена в `ai-rnd`.
+- Проверки: `make index`, `make check` — PASS.
