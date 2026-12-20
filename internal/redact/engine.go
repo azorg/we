@@ -228,6 +228,9 @@ func (e *Engine) maskLocked(text string) string {
 			if p.check != nil && !p.check(value) {
 				continue
 			}
+			if p.ctxCheck != nil && !p.ctxCheck(text, start, end) {
+				continue
+			}
 			if overlapsAny(start, end, protected) {
 				continue
 			}

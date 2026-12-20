@@ -10,10 +10,11 @@ import (
 )
 
 type pattern struct {
-	kind  string
-	re    *regexp.Regexp
-	group int
-	check func(string) bool
+	kind     string
+	re       *regexp.Regexp
+	group    int
+	check    func(string) bool
+	ctxCheck func(text string, start, end int) bool
 }
 
 var defaultPatterns = []pattern{
@@ -46,7 +47,7 @@ var defaultPatterns = []pattern{
 	{kind: "PATH", re: regexp.MustCompile(`(?:^|[\s"'(\[=,:;])(~/[A-Za-z0-9._/-]+)`), group: 1},
 	{kind: "PATH", re: regexp.MustCompile(`\b[A-Za-z]:\\(?:[A-Za-z0-9._-]+\\)+[A-Za-z0-9._-]+\b`), group: 0},
 	{kind: "PATH", re: regexp.MustCompile(`\\\\[A-Za-z0-9._$-]+\\[^\s"'<>|]+`), group: 0},
-	{kind: "DOMAIN", re: regexp.MustCompile(`(?:^|[^\w./@-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})`), group: 1, check: validDomain},
+	{kind: "DOMAIN", re: regexp.MustCompile(`(?:^|[^\w./@-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})`), group: 1, check: validDomain, ctxCheck: validDomainContext},
 }
 
 func validPhone(s string) bool {
@@ -88,6 +89,9 @@ func validDomain(s string) bool {
 			return false
 		}
 	}
+	if !validDomainTLD(tld) {
+		return false
+	}
 	fileExt := map[string]bool{
 		"md": true, "go": true, "py": true, "js": true, "ts": true, "tsx": true, "jsx": true,
 		"json": true, "yaml": true, "yml": true, "toml": true, "txt": true, "xml": true,
@@ -116,6 +120,104 @@ func validDomain(s string) bool {
 		}
 	}
 	return true
+}
+
+// validDomainContext rejects code identifiers and calls that pass the
+// syntactic domain check, for example "current.append(ch)" or "self.foo.bar()".
+// It also requires a recognized TLD via validDomain before this check runs.
+func validDomainContext(text string, start, end int) bool {
+	if end < len(text) {
+		if isDomainIdentByte(text[end]) || text[end] == '-' {
+			return false
+		}
+		switch text[end] {
+		case '(', '[', '{', '}', ';', '=', '*', '+', '%', '<', '>', '!', '&', '|':
+			return false
+		case '.':
+			if end+1 < len(text) && isDomainIdentByte(text[end+1]) {
+				return false
+			}
+		}
+	}
+	if start > 0 {
+		switch text[start-1] {
+		case '&', '*', '+', '%', '<', '>', '=', '!', '|', ';', '{', '}':
+			return false
+		}
+	}
+	lineStart := strings.LastIndexByte(text[:start], '\n') + 1
+	lineEnd := len(text)
+	if idx := strings.IndexByte(text[end:], '\n'); idx >= 0 {
+		lineEnd = end + idx
+	}
+	line := text[lineStart:lineEnd]
+	prefix := text[lineStart:start]
+	if strings.Count(prefix, `"`)%2 == 1 || strings.Count(prefix, "'")%2 == 1 || strings.Count(prefix, "`")%2 == 1 {
+		return true
+	}
+	value := text[start:end]
+	first := value
+	if i := strings.IndexByte(first, '.'); i >= 0 {
+		first = first[:i]
+	}
+	switch first {
+	case "self", "this", "cls", "super":
+		return false
+	}
+	if len(first) == 1 {
+		return end < len(text) && text[end] == '/'
+	}
+	if looksLikeCodeLine(line) {
+		return false
+	}
+	before := text[:start]
+	if start > 24 {
+		before = text[start-24 : start]
+	}
+	if word := trailingIdentWord(before); isCodeKeyword(word) {
+		return false
+	}
+	return true
+}
+
+func isDomainIdentByte(c byte) bool {
+	return c == '_' || (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')
+}
+
+func trailingIdentWord(s string) string {
+	i := len(s)
+	for i > 0 && (s[i-1] == ' ' || s[i-1] == '\t' || s[i-1] == '\r' || s[i-1] == '\n') {
+		i--
+	}
+	j := i
+	for j > 0 && isDomainIdentByte(s[j-1]) {
+		j--
+	}
+	return s[j:i]
+}
+
+func isCodeKeyword(word string) bool {
+	switch word {
+	case "return", "if", "for", "while", "switch", "case", "func", "def", "class",
+		"import", "package", "var", "const", "let", "new", "await", "async",
+		"yield", "throw", "raise", "with", "else", "elif", "range", "defer",
+		"go", "nil", "None", "True", "False", "self", "this", "cls", "super":
+		return true
+	default:
+		return false
+	}
+}
+
+func looksLikeCodeLine(line string) bool {
+	if strings.ContainsAny(line, "{};()[]") {
+		return true
+	}
+	for _, marker := range []string{" := ", " = ", "==", "!=", "=>", "->", "&&", "||", "+=", "-=", "*=", "/=", "++", "--"} {
+		if strings.Contains(line, marker) {
+			return true
+		}
+	}
+	return false
 }
 
 func validLuhn(s string) bool {
