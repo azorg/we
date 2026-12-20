@@ -77,6 +77,22 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
+	if args := fs.Args(); len(args) > 0 {
+		// The exit hint prints "we tui --resume <id>"; accept a single session
+		// id after --resume as a direct resume instead of opening the picker.
+		if len(args) == 1 && sessSel.resume && sessSel.session == "" && sessSel.sessionID == "" && sessSel.fork == "" && !sessSel.continueLatest && !sessSel.noSession {
+			id := strings.TrimSpace(args[0])
+			if id == "" {
+				fmt.Fprintln(streams.Stderr, "we tui: --resume requires a session id")
+				return 2
+			}
+			sessSel.session = id
+			sessSel.resume = false
+		} else {
+			fmt.Fprintf(streams.Stderr, "we tui: unexpected argument %q\n", args[0])
+			return 2
+		}
+	}
 	if approveProject && noApproveProject {
 		fmt.Fprintln(streams.Stderr, "we tui: --approve and --no-approve cannot be combined")
 		return 2
@@ -337,7 +353,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			case core.EventToolStart:
 				logger.Debug("tool start", "tool", ev.Tool)
 			case core.EventToolEnd:
-				logger.Debug("tool end", "tool", ev.Tool, "error", ev.IsError)
+				if ev.IsError {
+					logger.Warn("tool end", "tool", ev.Tool, "error", true, "duration_ms", ev.DurationMs)
+				} else {
+					logger.Debug("tool end", "tool", ev.Tool, "error", false, "duration_ms", ev.DurationMs)
+				}
 			}
 			if onEvent != nil {
 				onEvent(ev)
