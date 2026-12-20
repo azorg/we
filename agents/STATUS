@@ -1,1 +1,1 @@
-DONE assistant 2026-12-20T15:01:43Z D-95 hotkey highlight in approval/trust menus (UI-033)
+DONE opencode 2026-12-20T15:47:32Z bugs 0024/0025 fixed: unresolved redaction placeholders rejected, tool cancel cause/duration observable, we tui --resume <id> loads session; make check PASS
