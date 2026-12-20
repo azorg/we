@@ -32,10 +32,13 @@ func helpMode(args []string) string {
 type helpFlag struct {
 	// Name is printed after a leading dash (for example "model" or "c").
 	Name string
+
 	// Type is the option type label (string, int, bool, or empty).
 	Type string
+
 	// Default is the default value text when meaningful.
 	Default string
+
 	// Desc is the English one-line description.
 	Desc string
 }
@@ -1034,10 +1037,8 @@ func printTopHelp(w io.Writer, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	for _, l := range wrapWords(fmt.Sprintf("we %s — %s", version.BuildInfo(), spec.Summary), 80) {
-		fmt.Fprintln(w, l)
-	}
-	fmt.Fprintln(w)
+	fmt.Fprintln(w, spec.Summary)
+	fmt.Fprintf(w, "version %s\n\n", version.BuildInfo())
 	fmt.Fprintf(w, "Usage:\n  %s\n", spec.Usage)
 	fmt.Fprintf(w, "  we [global flags] -p \"<prompt>\"\n\n")
 	fmt.Fprintln(w, "Description:")

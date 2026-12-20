@@ -5,6 +5,8 @@ package cmd
 import (
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/version"
 )
 
 func Test_Main_HelpModesTopLevel(t *testing.T) {
@@ -37,6 +39,34 @@ func Test_Main_HelpModesTopLevel(t *testing.T) {
 	code, out, errOut := runMain(t, "help")
 	if code != 0 || !strings.Contains(out, "Description:") || !strings.Contains(out, "Examples:") {
 		t.Errorf("help: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
+func Test_Main_FullHelpHeaderTwoLines(t *testing.T) {
+	for _, arg := range []string{"-help", "--help", "help"} {
+		code, out, errOut := runMain(t, arg)
+		if code != 0 || errOut != "" {
+			t.Fatalf("%s: code=%d err=%q", arg, code, errOut)
+		}
+		lines := strings.Split(out, "\n")
+		if len(lines) < 4 {
+			t.Fatalf("%s: too few lines: %q", arg, out)
+		}
+		if lines[0] != "We Extend (we) — lightweight local AI coding agent" {
+			t.Errorf("%s: product description line = %q", arg, lines[0])
+		}
+		if lines[1] != "version "+version.BuildInfo() {
+			t.Errorf("%s: version line = %q, want %q", arg, lines[1], "version "+version.BuildInfo())
+		}
+		if lines[2] != "" {
+			t.Errorf("%s: third line must be blank, got %q", arg, lines[2])
+		}
+		if lines[3] != "Usage:" {
+			t.Errorf("%s: fourth line = %q, want Usage:", arg, lines[3])
+		}
+		if strings.Contains(lines[0], "version") {
+			t.Errorf("%s: product line must not contain version: %q", arg, lines[0])
+		}
 	}
 }
 
