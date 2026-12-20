@@ -19,6 +19,12 @@ type Style struct {
 	// Bold colors **bold** text.
 	Bold string
 
+	// Italic colors *italic* and _italic_ text.
+	Italic string
+
+	// Strike colors ~~strikethrough~~ text.
+	Strike string
+
 	// Code colors inline `code`.
 	Code string
 
@@ -28,28 +34,43 @@ type Style struct {
 	// Link colors markdown links.
 	Link string
 
-	// Muted colors blockquotes/rules/indent markers.
+	// Hyperlinks enables OSC 8 clickable links when colors are enabled.
+	Hyperlinks bool
+
+	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
 
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string
 	Minus string
 	Hunk  string
+
+	// Syntax colors inside fenced code blocks.
+	SyntaxKeyword string
+	SyntaxString  string
+	SyntaxComment string
+	SyntaxNumber  string
 }
 
 // DefaultStyle returns a readable style (colors can be disabled for line mode).
 func DefaultStyle(colors bool) Style {
 	return Style{
-		Colors:    colors,
-		Heading:   DefaultHeadingStyle,
-		Bold:      DefaultBoldStyle,
-		Code:      DefaultCodeStyle,
-		CodeBlock: DefaultCodeBlockStyle,
-		Link:      DefaultLinkStyle,
-		Muted:     DefaultMutedStyle,
-		Plus:      DefaultPlusStyle,
-		Minus:     DefaultMinusStyle,
-		Hunk:      DefaultHunkStyle,
+		Colors:        colors,
+		Heading:       DefaultHeadingStyle,
+		Bold:          DefaultBoldStyle,
+		Italic:        DefaultItalicStyle,
+		Strike:        DefaultStrikeStyle,
+		Code:          DefaultCodeStyle,
+		CodeBlock:     DefaultCodeBlockStyle,
+		Link:          DefaultLinkStyle,
+		Muted:         DefaultMutedStyle,
+		Plus:          DefaultPlusStyle,
+		Minus:         DefaultMinusStyle,
+		Hunk:          DefaultHunkStyle,
+		SyntaxKeyword: DefaultSyntaxKeywordStyle,
+		SyntaxString:  DefaultSyntaxStringStyle,
+		SyntaxComment: DefaultSyntaxCommentStyle,
+		SyntaxNumber:  DefaultSyntaxNumberStyle,
 	}
 }
 

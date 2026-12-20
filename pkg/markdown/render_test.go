@@ -81,6 +81,41 @@ func TestWrapLongLines(t *testing.T) {
 	}
 }
 
+func TestRenderTablesItalicStrikeAndCodeHighlight(t *testing.T) {
+	src := "| Name | Value |\n| --- | ---: |\n| **a** | `b` |\n| c | d |\n\n*italic* _under_ ~~gone~~\n\n```go\n// note\nfunc main() { x := 42; println(\"hi\") }\n```\n\n```latex\nx^2\n```\n"
+	plain := Render(src, DefaultStyle(false))
+	joined := strings.Join(plain, "\n")
+	for _, want := range []string{"┌", "│ Name", "│ a", "italic under gone", "func main() { x := 42; println(\"hi\") }", "[latex text fallback]", "x^2"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("plain render missing %q:\n%s", want, joined)
+		}
+	}
+	if strings.Contains(joined, "\x1b[") {
+		t.Errorf("plain render emitted ANSI escapes")
+	}
+	colored := strings.Join(Render(src, DefaultStyle(true)), "\n")
+	if !strings.Contains(colored, "\x1b[") {
+		t.Errorf("colored render lacks ANSI: %q", colored)
+	}
+	// OSC 8 hyperlinks are zero-width for wrapping/truncation.
+	st := DefaultStyle(true)
+	st.Hyperlinks = true
+	out := Render("[docs](https://example.com/a)", st)
+	if !strings.Contains(strings.Join(out, ""), "\x1b]8;;https://example.com/a\x1b\\") {
+		t.Errorf("OSC 8 link missing: %q", out)
+	}
+	if got := VisibleWidth(strings.Join(out, "")); got != len("docs") {
+		t.Errorf("OSC 8 width = %d, want 4", got)
+	}
+	if got := Truncate(strings.Join(out, ""), 2); VisibleWidth(got) != 2 {
+		t.Errorf("OSC 8 truncate width = %d: %q", VisibleWidth(got), got)
+	}
+	wrapped := Wrap(strings.Join(out, ""), 2)
+	if len(wrapped) < 2 || VisibleWidth(wrapped[0]) > 2 {
+		t.Errorf("OSC 8 wrap = %q", wrapped)
+	}
+}
+
 // EOF: "render_test.go"
 
 func TestRenderStripsHiddenUnicode(t *testing.T) {
