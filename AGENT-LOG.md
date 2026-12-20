@@ -2421,3 +2421,23 @@
 - Заведён `doc/ai/bugs/0019.config-wizard-rewrites-config-yaml.md`
   (P1, ОТКРЫТ): предложены раздельные записи моделей/настроек и регрессы
   на неизменность соседнего файла; код пока не менялся.
+
+## Сессия 2026-12-20: дефект 0020 — `/wizard` оставлял старую модель при новом провайдере (ИСПРАВЛЕН)
+
+- По сообщению Автора в этапе 3 коридора: при вводе нового провайдера
+  `bigpc-q4` в `/wizard` мастер предлагал `deepseek-v4.1-flash` и
+  API/URL/цены `opencode-go`.
+- Первопричина: `WizardDefaults` строился из текущей модели один раз, а
+  `WizardState.Submit` не пересматривал defaults оставшихся шагов при
+  смене имени провайдера.
+- Исправление `92898bc` (`fix(config): reset wizard prefill when provider
+  changes`): `resetAfterProviderChange()` при другом имени провайдера
+  сбрасывает `Defaults`/`Data`/`Prompt` оставшихся шагов к базовым
+  значениям нового мастера; при прежнем провайдере предзаполнение
+  текущей модели сохранено; TUI синхронизирует `wizardDefaults`.
+- Регрессы: `TestWizardStateProviderChangeResetsOldModelPrefill`,
+  `TestTUIWizardNewProviderResetsOldModelDefaults`,
+  `TestConfigWizardInteractiveNewProviderClearsOldPrefill`;
+  `REQ-CFG-016`/`AC-CFG-08`/трассировка обновлены; тесты и `make check`
+  PASS. Заведён `doc/ai/bugs/0020.wizard-new-provider-keeps-old-model.md`;
+  отмечено в протоколе `doc/ai/qa/0016.corridor-0.0.1.md`.

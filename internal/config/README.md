@@ -851,7 +851,7 @@ func SplitList(raw string) []string
 ```
 
 <a name="WizardChoices"></a>
-## func [WizardChoices](<wizard_flow.go#L247-L260>)
+## func [WizardChoices](<wizard_flow.go#L251-L264>)
 
 WizardChoices returns Tab-completion candidates for one wizard step.
 
@@ -860,7 +860,7 @@ func WizardChoices(key string) []string
 ```
 
 <a name="WizardDefaults"></a>
-## func [WizardDefaults](<wizard_flow.go#L72-L141>)
+## func [WizardDefaults](<wizard_flow.go#L95-L145>)
 
 WizardDefaults builds the default wizard answers for the supplied
 configuration and current model reference so Enter keeps existing values
@@ -871,7 +871,7 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string
 ```
 
 <a name="WizardEcho"></a>
-## func [WizardEcho](<wizard_flow.go#L263-L274>)
+## func [WizardEcho](<wizard_flow.go#L267-L278>)
 
 WizardEcho formats one answered wizard line; API keys are never echoed.
 
@@ -880,7 +880,7 @@ func WizardEcho(prompt, key, val string) string
 ```
 
 <a name="WizardPrompt"></a>
-## func [WizardPrompt](<wizard_flow.go#L152-L244>)
+## func [WizardPrompt](<wizard_flow.go#L156-L248>)
 
 WizardPrompt renders the prompt for one wizard step, showing the effective
 default/current value when one exists.
@@ -1873,7 +1873,7 @@ type WizardOptions struct {
 ```
 
 <a name="WizardState"></a>
-## type [WizardState](<wizard_flow.go#L292-L304>)
+## type [WizardState](<wizard_flow.go#L296-L308>)
 
 WizardState holds the shared step state for the interactive wizard used by
 both the TUI and the CLI.
@@ -1895,7 +1895,7 @@ type WizardState struct {
 ```
 
 <a name="NewWizardState"></a>
-### func [NewWizardState](<wizard_flow.go#L307-L316>)
+### func [NewWizardState](<wizard_flow.go#L311-L320>)
 
 NewWizardState creates a wizard state pre-filled from defaults.
 
@@ -1904,7 +1904,7 @@ func NewWizardState(defaults map[string]string) *WizardState
 ```
 
 <a name="WizardState.Choices"></a>
-### func (*WizardState) [Choices](<wizard_flow.go#L327-L333>)
+### func (*WizardState) [Choices](<wizard_flow.go#L331-L337>)
 
 Choices returns completion candidates for the active step.
 
@@ -1913,7 +1913,7 @@ func (st *WizardState) Choices() []string
 ```
 
 <a name="WizardState.Current"></a>
-### func (*WizardState) [Current](<wizard_flow.go#L319-L324>)
+### func (*WizardState) [Current](<wizard_flow.go#L323-L328>)
 
 Current returns the active step.
 
@@ -1922,7 +1922,7 @@ func (st *WizardState) Current() (WizardStep, bool)
 ```
 
 <a name="WizardState.Options"></a>
-### func (*WizardState) [Options](<wizard_flow.go#L403-L451>)
+### func (*WizardState) [Options](<wizard_flow.go#L441-L489>)
 
 Options builds the service options from collected answers.
 
@@ -1931,7 +1931,7 @@ func (st *WizardState) Options() WizardOptions
 ```
 
 <a name="WizardState.Submit"></a>
-### func (*WizardState) [Submit](<wizard_flow.go#L338-L389>)
+### func (*WizardState) [Submit](<wizard_flow.go#L342-L397>)
 
 Submit applies one line answer, inserts conditional pricing steps when
 needed and reports the TUI-style echo. Empty answers keep the step default.
@@ -1991,7 +1991,7 @@ func LocalEnergySteps() []WizardStep
 ```
 
 <a name="PrepareWizardSteps"></a>
-### func [PrepareWizardSteps](<wizard_flow.go#L278-L288>)
+### func [PrepareWizardSteps](<wizard_flow.go#L282-L292>)
 
 PrepareWizardSteps copies base steps with defaults and prompts filled from
 the current configuration.

@@ -1164,3 +1164,22 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Заведён `doc/ai/bugs/0019.config-wizard-rewrites-config-yaml.md`
   (P1, ОТКРЫТ); код пока не менялся; план — раздельные записи и регрессы
   на неизменность соседнего файла.
+
+## Сессия 2026-12-20: дефект 0020 — /wizard предлагал старую модель новому провайдеру (ИСПРАВЛЕН)
+
+- В этапе 3 коридора (добавление `bigpc-q4` через TUI `/wizard`) Автор
+  обнаружил, что мастер предзаполняет новому провайдеру старую модель
+  `deepseek-v4.1-flash` и поля `opencode-go` (API/URL/цены/лимиты).
+- Заведён `doc/ai/bugs/0020.wizard-new-provider-keeps-old-model.md` (P1,
+  ИСПРАВЛЕН): исправление `92898bc` — общий `WizardState` при изменении
+  имени провайдера сбрасывает prefill оставшихся шагов к базовым
+  значениям нового мастера (пустая модель требует ввода), при том же
+  провайдере редактирование текущей модели сохраняется; TUI
+  синхронизирует `wizardDefaults`.
+- Тесты: `TestWizardStateProviderChangeResetsOldModelPrefill`,
+  `TestTUIWizardNewProviderResetsOldModelDefaults`,
+  `TestConfigWizardInteractiveNewProviderClearsOldPrefill`;
+  `go test ./internal/config ./internal/tui ./internal/cmd -count=1` PASS;
+  `REQ-CFG-016`/`TRACE-MAP.tsv`/`TRACE.tsv` обновлены; `make check` PASS.
+- Коридор 0.0.1 продолжается: этап 3 можно повторить с вводом
+  `bigpc-q4` (мастер теперь ожидает новую модель и базовые параметры).
