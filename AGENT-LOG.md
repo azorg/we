@@ -1782,3 +1782,18 @@
   `doc/ai/STATE.md`.
 - Проверки: `make glossary-check` PASS (docs=46, rules=9), `make check`
   PASS, `make trace` (175 строк), `make index`.
+
+## 2026-12-20 — research: установившаяся практика маскирования (AI-ассистент)
+
+- По вопросу Автора проведён research `doc/ai/research/0008.sensitive-data-masking-practice.md`:
+  обратимое маскирование перед LLM — установившаяся DLP-практика
+  (Presidio, LLM Guard, Google DLP, Azure PII), но не стандарт
+  терминальных агентов (pi/opencode/Claude Code — нет; Codewhale —
+  только credential-shaped model-bound redaction); staging: opaque
+  плейсхолдеры по умолчанию, faker/surrogate опционально; единого
+  inline-синтаксиса `#...`/`{...}` и escaping в известных решениях нет.
+- Вывод: inline-маркеры — расширение `we`, требуют конфигурации
+  prefix/open/close/escape и безопасного default; план 0005 будет
+  доработан после решения Автора по default и стилю подстановки.
+- Проверки: `make index`, `make glossary-check`, `check-scaffold.sh`,
+  `docs-i18n-check`, `make trace-check` — PASS.
