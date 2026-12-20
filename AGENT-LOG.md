@@ -2918,3 +2918,25 @@
 - Обновлены ADR-0022 (round 4), план 0067 (этап 4.2 `pkg/menu`,
   интеграция `/model`, тесты/fuzz/риски/вопросы), `doc/ARCHITECTURE.md`;
   реализация не начата, ожидает утверждения Автора (`D-99` проект).
+
+## Сессия 2026-12-20: причина игнорирования CODING-STANDARD §17 и наставление агентам
+
+- Разбор по указанию Автора: §17 перенесён (D-92) и гейт
+  `blanklines-check` есть в `make check`, но агенты его игнорировали,
+  потому что правило не было в обязательных входных инструкциях:
+  `AGENTS.md` §2 лишь ссылался на стандарт, `doc/loop-prompt.md` требовал
+  только `go build, gofmt, go vet` (без `make check`/`blanklines-check`),
+  а `agents/README.md` не требовал актуальной ветки/worktree.
+  Pre-commit hook гейт не запускает; устаревший worktree
+  `feat-tui-editor` (на 166 коммитов позади `develop`) не содержит §17 и
+  `tools/blanklines` — 108 находок `blanklines`.
+- Наставление: в `AGENTS.md` добавлены явное требование §17 в §2 (Go/YAML,
+  гейт), обновление ветки/worktree от `develop` в §4, команда
+  `make blanklines-check` в §5, запрет п.16 в §7 и пункт чек-листа в §9;
+  обновлены `doc/loop-prompt.md` (чтение стандарта, `make check`/
+  `blanklines-check`, актуальный `develop`) и `agents/README.md`
+  (правило 9); сообщение `tools/blanklines` ссылается на
+  `CODING-STANDARD §17` (тест обновлён).
+- Проверки: `go test ./tools/blanklines -count=1` PASS;
+  `go run ./tools/blanklines -root .` — ok (384 файла); `make check` PASS.
+  Push не выполнялся (`D-07`).

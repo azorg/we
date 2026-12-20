@@ -91,7 +91,7 @@ func checkFile(fset *token.FileSet, path string, src []byte) ([]string, error) {
 		}
 		start := fset.Position(doc.Pos()).Line
 		if !hasBlankBetween(prevEnd, start) {
-			out = append(out, fmt.Sprintf("%s:%d: %s doc comment needs a preceding blank line", path, start, kind))
+			out = append(out, fmt.Sprintf("%s:%d: CODING-STANDARD §17: %s doc comment needs a preceding blank line", path, start, kind))
 		}
 	}
 	prevEnd := 0

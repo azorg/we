@@ -1526,3 +1526,15 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Обновлены ADR-0022 (round 4), план 0067 (этап 4.2, тесты/fuzz/риски/
   вопросы), `doc/ARCHITECTURE.md`; реализация не начата; ожидает
   утверждения Автора. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-20: CODING-STANDARD §17 — наставление агентам
+
+- Причина игнорирования §17: правила не было в обязательных входных
+  инструкциях (`AGENTS.md` §2 только ссылался на стандарт,
+  `doc/loop-prompt.md` перечислял лишь `go build/gofmt/go vet` без
+  `make check`/`blanklines-check`, `agents/README.md` не требовал
+  актуальной ветки); устаревший worktree `feat-tui-editor` не содержит
+  §17/`tools/blanklines` (108 находок).
+- Обновлены `AGENTS.md` (§2, §4, §5, §7 п.16, §9), `doc/loop-prompt.md`,
+  `agents/README.md` (правило 9), сообщение `tools/blanklines` (ссылка на
+  §17) и тест; `make check` PASS, `blanklines-check` — ok (384 файла).

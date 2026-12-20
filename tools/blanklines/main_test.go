@@ -4,6 +4,7 @@ package main
 
 import (
 	"go/token"
+	"strings"
 	"testing"
 )
 
@@ -30,6 +31,11 @@ func Second() {}
 	}
 	if len(findings) != 2 {
 		t.Fatalf("findings = %d, want 2: %v", len(findings), findings)
+	}
+	for _, f := range findings {
+		if !strings.Contains(f, "CODING-STANDARD §17") {
+			t.Fatalf("finding %q does not reference CODING-STANDARD §17", f)
+		}
 	}
 	good := []byte(`// File: "sample.go"
 
