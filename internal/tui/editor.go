@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -258,15 +259,26 @@ func (s *session) yankFromRing() {
 // externalEditorCommand resolves $VISUAL/$EDITOR (fallback vi) and reports
 // whether an explicit editor was configured.
 func externalEditorCommand() (parts []string, explicit bool, err error) {
-	editor := strings.TrimSpace(os.Getenv("VISUAL"))
+	return externalEditorCommandWith("")
+}
+
+// externalEditorCommandWith resolves the configured externalEditor setting,
+// then $VISUAL/$EDITOR (fallback vi).
+func externalEditorCommandWith(override string) (parts []string, explicit bool, err error) {
+	editor := strings.TrimSpace(override)
 	if editor != "" {
 		explicit = true
 	} else {
-		editor = strings.TrimSpace(os.Getenv("EDITOR"))
+		editor = strings.TrimSpace(os.Getenv("VISUAL"))
 		if editor != "" {
 			explicit = true
 		} else {
-			editor = "vi"
+			editor = strings.TrimSpace(os.Getenv("EDITOR"))
+			if editor != "" {
+				explicit = true
+			} else {
+				editor = "vi"
+			}
 		}
 	}
 	parts = strings.Fields(editor)
@@ -280,7 +292,7 @@ func externalEditorCommand() (parts []string, explicit bool, err error) {
 // 0600 temp file, releasing the TUI terminal while the editor runs and
 // replacing the buffer/cursor only on success.
 func (s *session) editExternally() error {
-	parts, explicit, err := externalEditorCommand()
+	parts, explicit, err := externalEditorCommandWith(s.cfg.ExternalEditor)
 	if err != nil {
 		return err
 	}
@@ -1568,6 +1580,11 @@ func (s *session) scrollBottom() {
 }
 
 func (s *session) scrollStep() int {
+	if raw := strings.ToLower(strings.TrimSpace(s.cfg.FullscreenWheelScrollLines)); raw != "" && raw != "auto" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 1 && n <= config.MaxFullscreenWheelScrollLines {
+			return n
+		}
+	}
 	n := s.cfg.ScrollLines
 	if n < config.MinScrollLines || n > config.MaxScrollLines {
 		n = config.DefaultScrollLines

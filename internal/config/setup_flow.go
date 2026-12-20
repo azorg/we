@@ -748,6 +748,9 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 		}
 		c.Limits.BashFileSizeMB = n
 	default:
+		if handled, err := applyExtendedSetupKey(c, key, raw); handled {
+			return err
+		}
 		return fmt.Errorf("unknown configuration key %q", key)
 	}
 	return nil
@@ -863,6 +866,9 @@ func SetupConfigValue(cfg Config, key string) string {
 	case "limits.bash-file-size-mb":
 		return strconv.Itoa(cfg.Limits.BashFileSizeMB)
 	default:
+		if v, ok := extendedSetupValue(cfg, key); ok {
+			return v
+		}
 		return ""
 	}
 }
@@ -986,6 +992,9 @@ func UnsetSetupKey(c *Config, key string) error {
 	case "limits.bash-file-size-mb":
 		c.Limits.BashFileSizeMB = def.Limits.BashFileSizeMB
 	default:
+		if handled, err := unsetExtendedSetupKey(c, key); handled {
+			return err
+		}
 		return fmt.Errorf("unknown configuration key %q", key)
 	}
 	return nil

@@ -147,6 +147,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
 	}
+	restoreOffline := applyConfigOffline(cfg)
+	defer restoreOffline()
+	if strings.TrimSpace(modelsPatterns) == "" {
+		modelPatterns = cfg.EffectiveModelPatterns()
+	}
 	systemText, err := loadPromptFlag(systemPrompt)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: system-prompt: %v\n", err)
@@ -177,6 +182,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		resolved.BaseURL = baseURL
 	}
 	thinking := resolved.Thinking
+	if thinking == "" {
+		thinking = cfg.EffectiveDefaultThinkingLevel(resolved.Provider, resolved.Model)
+	}
 	if thinkingFlag != "" {
 		norm := llm.NormalizeThinking(thinkingFlag)
 		if norm == "" {
@@ -333,7 +341,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we run: %s\n", w)
 		}
 	}
-	registry, err = filterToolRegistry(registry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
+	toolSelection, err := effectiveToolSelection(cfg, toolkit)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
+		return 2
+	}
+	registry, err = filterToolRegistry(registry, builtinToolNames(), toolSelection, excludeTools, noTools, noBuiltinTools)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 2
@@ -372,7 +385,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintln(streams.Stdout, string(data))
 		return 0
 	}
-	client, err := llm.NewClient(llm.ProviderSpec{
+	client, err := newProviderClient(cfg, llm.ProviderSpec{
 		API:     resolved.API,
 		BaseURL: resolved.BaseURL,
 		APIKey:  key,
@@ -527,13 +540,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 	provider = strings.TrimSpace(provider)
 	model = strings.TrimSpace(model)
-	defaultProvider := ""
-	if p, _, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil {
-		defaultProvider = p
-	} else if p, _, _, err := config.ParseModelRef(cfg.DefaultRef); err == nil {
-		defaultProvider = p
-	} else if r, err := cfg.Resolve(""); err == nil {
-		defaultProvider = r.Provider
+	defaultProvider := strings.TrimSpace(cfg.DefaultProvider)
+	if defaultProvider == "" {
+		if p, _, _, err := config.ParseModelRef(cfg.DefaultModel); err == nil {
+			defaultProvider = p
+		} else if p, _, _, err := config.ParseModelRef(cfg.DefaultRef); err == nil {
+			defaultProvider = p
+		} else if r, err := cfg.Resolve(""); err == nil {
+			defaultProvider = r.Provider
+		}
 	}
 	if model != "" && strings.Contains(model, "/") {
 		return model, nil

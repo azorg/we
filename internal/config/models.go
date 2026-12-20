@@ -380,6 +380,7 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error) {
 // Normalize fills compatibility fields and canonical API aliases in place.
 func (c *Config) Normalize() {
 	c.HTTPProxy = strings.TrimSpace(c.HTTPProxy)
+	c.NormalizeExtended()
 	if strings.TrimSpace(c.PermissionMode) != "" {
 		if m, err := perm.ParseMode(c.PermissionMode); err == nil {
 			c.PermissionMode = string(m)

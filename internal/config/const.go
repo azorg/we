@@ -17,6 +17,16 @@ const (
 	MaxTpsWindowSeconds = 60
 	// MinSubagentMaxDepth is the minimum nested subagent depth.
 	MinSubagentMaxDepth = 1
+	// MinEditorPaddingX is the minimum horizontal editor padding.
+	MinEditorPaddingX = 0
+	// MaxEditorPaddingX is the maximum horizontal editor padding.
+	MaxEditorPaddingX = 3
+	// MinAutocompleteMaxVisible is the minimum visible autocomplete item count.
+	MinAutocompleteMaxVisible = 3
+	// MaxAutocompleteMaxVisible is the maximum visible autocomplete item count.
+	MaxAutocompleteMaxVisible = 20
+	// MaxFullscreenWheelScrollLines is the maximum fullscreen wheel scroll step.
+	MaxFullscreenWheelScrollLines = 100
 	// MinPositiveLimit is the minimum value for positive resource limits.
 	MinPositiveLimit = 1
 	// ConfigFileName is the default YAML configuration file name.

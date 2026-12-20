@@ -289,8 +289,16 @@ var configScalarKeys = map[string]bool{
 	"enable-skill-commands": true, "scroll-lines": true, "tps-window-seconds": true,
 	"quiet-startup": true, "tui-mode": true, "log-level": true,
 	"max-tokens": true, "max-steps": true, "auto-continue-at-usage-limit": true,
-	"session-dir": true, "compaction.enabled": true, "compaction.reserve-tokens": true,
+	"session-dir": true, "sessionDir": true, "sessions.dir": true, "paths.sessionDir": true,
+	"compaction.enabled": true, "compaction.reserve-tokens": true,
 	"compaction.keep-recent-tokens": true, "compaction.branch-summary": true,
+	"compaction.reserveTokens": true, "compaction.keepRecentTokens": true, "compaction.branchSummary": true,
+	"sessions.compaction.enabled": true, "sessions.compaction.reserveTokens": true,
+	"sessions.compaction.keepRecentTokens": true,
+	"sessions.branchSummary.enabled":       true, "sessions.branchSummary.reserveTokens": true,
+	"sessions.branchSummary.keepRecentTokens": true, "sessions.branchSummary.skipPrompt": true,
+	"branchSummary.enabled": true, "branchSummary.reserveTokens": true,
+	"branchSummary.keepRecentTokens": true, "branchSummary.skipPrompt": true,
 	"subagent-max-depth": true, "strict-config": true, "default-project-trust": true,
 	"hide-thinking-block":    true,
 	"http-proxy":             true,
@@ -301,6 +309,30 @@ var configScalarKeys = map[string]bool{
 	"limits.session-max-duration-seconds": true, "limits.parallel-subagents": true,
 	"limits.bash-memory-mb": true, "limits.bash-process-max": true,
 	"limits.bash-file-size-mb": true,
+	"defaultProvider":          true, "defaultThinkingLevel": true, "models": true,
+	"thinkingBudgets": true, "modelThinkingLevels": true, "enabledModels": true,
+	"tools.defaultTools": true, "tools.allow": true, "tools.deny": true, "defaultTools": true,
+	"extensions.dir": true, "extensions.paths": true, "extensions.sources": true,
+	"extensions.catalogs": true, "extensions.enabled": true, "extensions.disabled": true,
+	"extensions.defaultPermissions": true,
+	"paths.extensionDir":            true, "paths.agentDir": true,
+	"retry.enabled": true, "retry.maxRetries": true, "retry.baseDelayMs": true,
+	"retry.maxDelayMs": true, "retry.maxAgentDelayMs": true,
+	"retry.provider.timeoutMs": true, "retry.provider.maxRetries": true,
+	"retry.provider.maxRetryDelayMs": true,
+	"timeout.requestMs":              true, "timeout.connectMs": true, "timeout.idleMs": true,
+	"offline": true, "telemetry": true,
+	"steeringMode": true, "followUpMode": true, "externalEditor": true, "treeFilterMode": true,
+	"fullscreenExitOutput": true, "fullscreenCopyOnSelect": true, "fullscreenWheelScrollLines": true,
+	"editorPaddingX": true, "outputPad": true, "autocompleteMaxVisible": true,
+	"showHardwareCursor": true, "clearOnShrink": true, "showTerminalProgress": true,
+	"shellPath": true, "shellCommandPrefix": true, "httpIdleTimeoutMs": true,
+	"showImages": true, "images.autoResize": true, "images.blockImages": true,
+	"markdown.codeBlockIndent": true, "markdown.mermaid": true,
+	"terminal.showImages": true, "terminal.imageWidthCells": true,
+	"terminal.clearOnShrink": true, "terminal.showTerminalProgress": true,
+	"terminal.hyperlinks": true, "terminal.images": true, "terminal.trueColor": true,
+	"packages": true, "skills": true, "prompts": true, "themes": true,
 }
 
 func (s *MenuSource) getConfig(key string) (string, error) {
@@ -375,6 +407,32 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 		return []string{"ask", "trusted", "denied"}, nil
 	case "redaction.style":
 		return []string{"placeholder", "surrogate"}, nil
+	case "defaultThinkingLevel":
+		return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, nil
+	case "steeringMode", "followUpMode":
+		return []string{"one-at-a-time", "all"}, nil
+	case "treeFilterMode":
+		return []string{"default", "no-tools", "user-only", "labeled-only", "all"}, nil
+	case "fullscreenExitOutput":
+		return []string{"transcript", "resume-hint"}, nil
+	case "markdown.mermaid":
+		return []string{"off", "final", "streaming"}, nil
+	case "terminal.hyperlinks", "terminal.trueColor":
+		return []string{"auto", "true", "false"}, nil
+	case "terminal.images":
+		return []string{"auto", "kitty", "iterm2", "false"}, nil
+	case "fullscreenWheelScrollLines":
+		return []string{"auto"}, nil
+	case "editorPaddingX":
+		return []string{"0", "1", "2", "3"}, nil
+	case "outputPad":
+		return []string{"0", "1"}, nil
+	case "autocompleteMaxVisible":
+		out := make([]string, 0, MaxAutocompleteMaxVisible-MinAutocompleteMaxVisible+1)
+		for n := MinAutocompleteMaxVisible; n <= MaxAutocompleteMaxVisible; n++ {
+			out = append(out, strconv.Itoa(n))
+		}
+		return out, nil
 	case "scroll-lines":
 		return ScrollLineChoices(), nil
 	case "tps-window-seconds":
@@ -393,8 +451,16 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 var configBoolKeys = map[string]bool{
 	"redaction.disable": true, "redaction.markers.enabled": true, "mouse": true,
 	"enable-skill-commands": true, "auto-continue-at-usage-limit": true,
-	"compaction.enabled": true, "compaction.branch-summary": true,
+	"compaction.enabled": true, "compaction.branch-summary": true, "compaction.branchSummary": true,
+	"sessions.compaction.enabled":    true,
+	"sessions.branchSummary.enabled": true, "sessions.branchSummary.skipPrompt": true,
+	"branchSummary.enabled": true, "branchSummary.skipPrompt": true,
 	"strict-config": true, "hide-thinking-block": true,
+	"offline": true, "telemetry": true, "fullscreenCopyOnSelect": true,
+	"showHardwareCursor": true, "clearOnShrink": true, "showTerminalProgress": true,
+	"showImages": true, "images.autoResize": true, "images.blockImages": true,
+	"retry.enabled": true, "terminal.showImages": true, "terminal.clearOnShrink": true,
+	"terminal.showTerminalProgress": true,
 }
 
 func (s *MenuSource) runConfigAction(op string, args []string) (string, error) {

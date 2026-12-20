@@ -311,6 +311,8 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 # In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
 ```
 
+Startup tools can be configured with `tools.defaultTools` (or the pi-compatible top-level `defaultTools`): plain tool names replace the built-in selection, `+name`/`-name` entries add or remove tools and cannot be mixed with plain names; `tools.allow`/`tools.deny` adjust the selection, while `--tools` overrides or adjusts it per run (`we config set config:tools.defaultTools read,bash`).
+
 By default permission mode is `chat`: no tool (read/write/shell/network/
 extensions) runs without explicit approval. In the interactive TUI
 (`we tui`) each action offers: once (`o`), until session end (`s`), for this

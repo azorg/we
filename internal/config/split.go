@@ -125,6 +125,11 @@ func removeKeyPaths(path string, paths ...string) error {
 	if len(paths) == 0 {
 		return nil
 	}
+	resolved, err := resolveKeyRemovalPath(path)
+	if err != nil {
+		return err
+	}
+	path = resolved
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -199,6 +204,11 @@ func removeKeyPathParts(path string, parts ...string) error {
 	if len(parts) == 0 {
 		return nil
 	}
+	resolved, err := resolveKeyRemovalPath(path)
+	if err != nil {
+		return err
+	}
+	path = resolved
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
@@ -254,6 +264,23 @@ func removeKeyPathParts(path string, parts ...string) error {
 		return fmt.Errorf("remove key path: %w", err)
 	}
 	return nil
+}
+
+// resolveKeyRemovalPath follows a symlink so key cleanup rewrites the target
+// file instead of replacing the link itself.
+func resolveKeyRemovalPath(path string) (string, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return path, nil
+	}
+	if fi.Mode()&os.ModeSymlink == 0 {
+		return path, nil
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return "", err
+	}
+	return resolved, nil
 }
 
 func removeJSONPath(root map[string]any, parts []string) bool {

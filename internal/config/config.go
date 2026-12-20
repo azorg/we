@@ -91,6 +91,123 @@ type Config struct {
 	// Compaction controls automatic/manual context compaction (SPEC-B §2).
 	Compaction CompactionConfig `yaml:"compaction" json:"compaction"`
 
+	// BranchSummary configures branch summarization prompts and token budgets.
+	BranchSummary BranchSummaryConfig `yaml:"branchSummary" json:"branchSummary"`
+
+	// DefaultProvider selects the fallback provider name for bare model references.
+	DefaultProvider string `yaml:"defaultProvider" json:"defaultProvider"`
+
+	// DefaultThinkingLevel selects the default thinking level when no model suffix or flag overrides it.
+	DefaultThinkingLevel string `yaml:"defaultThinkingLevel" json:"defaultThinkingLevel"`
+
+	// Models lists optional model patterns accepted as aliases for enabledModels.
+	Models []string `yaml:"models,omitempty" json:"models,omitempty"`
+
+	// ThinkingBudgets maps thinking level names to custom token budgets.
+	ThinkingBudgets map[string]int `yaml:"thinkingBudgets,omitempty" json:"thinkingBudgets,omitempty"`
+
+	// ModelThinkingLevels maps provider/model references to default thinking levels.
+	ModelThinkingLevels map[string]string `yaml:"modelThinkingLevels,omitempty" json:"modelThinkingLevels,omitempty"`
+
+	// EnabledModels lists model patterns available for CLI/TUI model cycling.
+	EnabledModels []string `yaml:"enabledModels,omitempty" json:"enabledModels,omitempty"`
+
+	// Tools configures default tool selection and allow/deny adjustments.
+	Tools ToolsConfig `yaml:"tools" json:"tools"`
+
+	// Sessions groups pi-compatible session storage and compaction aliases.
+	Sessions SessionsConfig `yaml:"sessions" json:"sessions"`
+
+	// Extensions controls extension discovery sources, enabled/disabled lists and default permissions.
+	Extensions ExtensionsConfig `yaml:"extensions" json:"extensions"`
+
+	// Paths overrides we data directories using pi-compatible names.
+	Paths PathsConfig `yaml:"paths" json:"paths"`
+
+	// Retry controls transient provider retry and usage-limit wait behavior.
+	Retry RetryConfig `yaml:"retry" json:"retry"`
+
+	// Timeout configures provider and tool timeout budgets.
+	Timeout TimeoutConfig `yaml:"timeout" json:"timeout"`
+
+	// Offline disables startup network operations (same as --offline/WE_OFFLINE).
+	Offline bool `yaml:"offline" json:"offline"`
+
+	// Telemetry is always disabled; enabling it is rejected as unsupported.
+	Telemetry bool `yaml:"telemetry" json:"telemetry"`
+
+	// SteeringMode selects queued steering delivery: one-at-a-time or all.
+	SteeringMode string `yaml:"steeringMode" json:"steeringMode"`
+
+	// FollowUpMode selects queued follow-up delivery: one-at-a-time or all.
+	FollowUpMode string `yaml:"followUpMode" json:"followUpMode"`
+
+	// ExternalEditor overrides the $VISUAL/$EDITOR command used by Ctrl+G.
+	ExternalEditor string `yaml:"externalEditor" json:"externalEditor"`
+
+	// TreeFilterMode selects the default /tree filter preset.
+	TreeFilterMode string `yaml:"treeFilterMode" json:"treeFilterMode"`
+
+	// FullscreenExitOutput selects transcript or resume-hint output after leaving fullscreen.
+	FullscreenExitOutput string `yaml:"fullscreenExitOutput" json:"fullscreenExitOutput"`
+
+	// FullscreenCopyOnSelect enables copy-on-select behavior in fullscreen mode.
+	FullscreenCopyOnSelect bool `yaml:"fullscreenCopyOnSelect" json:"fullscreenCopyOnSelect"`
+
+	// FullscreenWheelScrollLines sets fullscreen wheel scroll lines (auto or 1..100).
+	FullscreenWheelScrollLines string `yaml:"fullscreenWheelScrollLines" json:"fullscreenWheelScrollLines"`
+
+	// EditorPaddingX sets horizontal padding for the input editor (0..3).
+	EditorPaddingX int `yaml:"editorPaddingX" json:"editorPaddingX"`
+
+	// OutputPad sets horizontal padding for transcript content (0 or 1).
+	OutputPad int `yaml:"outputPad" json:"outputPad"`
+
+	// AutocompleteMaxVisible sets the maximum visible autocomplete items (3..20).
+	AutocompleteMaxVisible int `yaml:"autocompleteMaxVisible" json:"autocompleteMaxVisible"`
+
+	// ShowHardwareCursor shows the terminal cursor while positioning it for IME.
+	ShowHardwareCursor bool `yaml:"showHardwareCursor" json:"showHardwareCursor"`
+
+	// ClearOnShrink clears empty terminal rows when content shrinks.
+	ClearOnShrink bool `yaml:"clearOnShrink" json:"clearOnShrink"`
+
+	// ShowTerminalProgress shows OSC 9;4 terminal progress indicators.
+	ShowTerminalProgress bool `yaml:"showTerminalProgress" json:"showTerminalProgress"`
+
+	// ShellPath overrides the shell executable used for bash tool commands.
+	ShellPath string `yaml:"shellPath" json:"shellPath"`
+
+	// ShellCommandPrefix prepends a prefix to every bash tool command.
+	ShellCommandPrefix string `yaml:"shellCommandPrefix" json:"shellCommandPrefix"`
+
+	// HTTPIdleTimeoutMs sets the HTTP header/body idle timeout in milliseconds or disabled.
+	HTTPIdleTimeoutMs string `yaml:"httpIdleTimeoutMs" json:"httpIdleTimeoutMs"`
+
+	// ShowImages shows images when the terminal supports them.
+	ShowImages bool `yaml:"showImages" json:"showImages"`
+
+	// Images controls image attachment handling.
+	Images ImagesConfig `yaml:"images" json:"images"`
+
+	// Markdown controls markdown rendering behavior.
+	Markdown MarkdownConfig `yaml:"markdown" json:"markdown"`
+
+	// Terminal controls terminal rendering and capability settings.
+	Terminal TerminalConfig `yaml:"terminal" json:"terminal"`
+
+	// Packages lists configured package sources and optional resource filters.
+	Packages []PackageConfig `yaml:"packages,omitempty" json:"packages,omitempty"`
+
+	// Skills lists local skill files or directories.
+	Skills []string `yaml:"skills,omitempty" json:"skills,omitempty"`
+
+	// Prompts lists local prompt template files or directories.
+	Prompts []string `yaml:"prompts,omitempty" json:"prompts,omitempty"`
+
+	// Themes lists local theme files or directories.
+	Themes []string `yaml:"themes,omitempty" json:"themes,omitempty"`
+
 	// UI groups interface settings (language, etc.).
 	UI UIConfig `yaml:"ui" json:"ui"`
 
@@ -277,6 +394,44 @@ func Default() Config {
 			KeepRecentTokens: DefaultCompactionKeepRecentTokens,
 			BranchSummary:    DefaultCompactionBranchSummary,
 		},
+		BranchSummary: BranchSummaryConfig{
+			ReserveTokens: DefaultBranchSummaryReserveTokens,
+		},
+		Retry: RetryConfig{
+			Enabled:         DefaultRetryEnabled,
+			MaxRetries:      DefaultRetryMaxRetries,
+			BaseDelayMs:     DefaultRetryBaseDelayMs,
+			MaxDelayMs:      DefaultRetryMaxDelayMs,
+			MaxAgentDelayMs: DefaultRetryMaxAgentDelayMs,
+		},
+		SteeringMode:               DefaultSteeringMode,
+		FollowUpMode:               DefaultFollowUpMode,
+		TreeFilterMode:             DefaultTreeFilterMode,
+		FullscreenExitOutput:       DefaultFullscreenExitOutput,
+		FullscreenCopyOnSelect:     DefaultFullscreenCopyOnSelect,
+		FullscreenWheelScrollLines: DefaultFullscreenWheelScrollLines,
+		EditorPaddingX:             DefaultEditorPaddingX,
+		OutputPad:                  DefaultOutputPad,
+		AutocompleteMaxVisible:     DefaultAutocompleteMaxVisible,
+		ShowHardwareCursor:         DefaultShowHardwareCursor,
+		ClearOnShrink:              DefaultClearOnShrink,
+		ShowTerminalProgress:       DefaultShowTerminalProgress,
+		HTTPIdleTimeoutMs:          DefaultHTTPIdleTimeoutMs,
+		ShowImages:                 DefaultShowImages,
+		Images: ImagesConfig{
+			AutoResize:  DefaultImagesAutoResize,
+			BlockImages: DefaultImagesBlockImages,
+		},
+		Markdown: MarkdownConfig{
+			CodeBlockIndent: DefaultMarkdownCodeBlockIndent,
+			Mermaid:         DefaultMarkdownMermaid,
+		},
+		Terminal: TerminalConfig{
+			ShowImages:           DefaultShowImages,
+			ImageWidthCells:      DefaultTerminalImageWidthCells,
+			ClearOnShrink:        DefaultClearOnShrink,
+			ShowTerminalProgress: DefaultShowTerminalProgress,
+		},
 		UI:                  UIConfig{Lang: DefaultLang},
 		DefaultProjectTrust: DefaultProjectTrust,
 		Limits: LimitsConfig{
@@ -453,7 +608,7 @@ func loadScoped(path, workspace string, trusted, useEnv bool) (Config, error) {
 		path = Find(DefaultDir())
 	}
 	if path != "" {
-		if err := yconf.Read(&cfg, path); err != nil {
+		if err := readConfigFile(&cfg, path); err != nil {
 			if !errors.Is(err, os.ErrNotExist) {
 				return cfg, fmt.Errorf("config: read %s: %w", path, err)
 			}
@@ -585,6 +740,9 @@ func (s *Store) Load(path string) (Config, error) {
 // Validate checks configuration values.
 func (c Config) Validate() error {
 	if err := c.validateModels(); err != nil {
+		return err
+	}
+	if err := c.validateExtended(); err != nil {
 		return err
 	}
 	if raw := strings.TrimSpace(c.HTTPProxy); raw != "" {
@@ -872,6 +1030,7 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 		if strings.TrimSpace(cfg.HTTPProxy) == "" {
 			clearPaths = append(clearPaths, "http-proxy")
 		}
+		clearPaths = append(clearPaths, emptyPiConfigPaths(cfg)...)
 		if len(clearPaths) > 0 {
 			if err := removeKeyPaths(path, clearPaths...); err != nil {
 				return fmt.Errorf("config: clean %s: %w", path, err)

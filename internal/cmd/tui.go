@@ -120,6 +120,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 1
 	}
+	restoreOffline := applyConfigOffline(cfg)
+	defer restoreOffline()
+	if strings.TrimSpace(modelsPatterns) == "" {
+		modelPatterns = cfg.EffectiveModelPatterns()
+	}
 	explicitModel := strings.TrimSpace(modelRef) != ""
 	if modelRef == "" {
 		modelRef = cfg.DefaultModel
@@ -221,12 +226,17 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
-	registry, err = filterToolRegistry(fullRegistry, builtinToolNames(), toolkit, excludeTools, noTools, noBuiltinTools)
+	toolSelection, err := effectiveToolSelection(cfg, toolkit)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
 		return 2
 	}
-	webRegistry := withOptionalWebTools(registry, fullRegistry, toolkit, excludeTools, noTools, noBuiltinTools)
+	registry, err = filterToolRegistry(fullRegistry, builtinToolNames(), toolSelection, excludeTools, noTools, noBuiltinTools)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we tui: %v\n", err)
+		return 2
+	}
+	webRegistry := withOptionalWebTools(registry, fullRegistry, toolSelection, excludeTools, noTools, noBuiltinTools)
 	printVerboseStartup(streams, "we tui", modelRef, workDir, len(registry.SortedNames()))
 	engine := redact.New(redactionOptions(cfg))
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
@@ -304,7 +314,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if key == "" && llm.APIRequiresKey(resolved.API) {
 			return "", fmt.Errorf("missing API key for %s (set %s or run /config models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
-		client, err := llm.NewClient(llm.ProviderSpec{
+		client, err := newProviderClient(curCfg, llm.ProviderSpec{
 			API:     resolved.API,
 			BaseURL: resolved.BaseURL,
 			APIKey:  key,
@@ -351,7 +361,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /config models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		cfg = curCfg
-		client, err := llm.NewClient(llm.ProviderSpec{
+		client, err := newProviderClient(curCfg, llm.ProviderSpec{
 			API:     resolved.API,
 			BaseURL: resolved.BaseURL,
 			APIKey:  key,
@@ -451,6 +461,22 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	restoreSlog := configureSlogSink(tuiLogWriter(streams.Stdout, streams.Stderr) == io.Discard)
 	defer restoreSlog()
+	initialThinking := llm.NormalizeThinking(thinkingFlag)
+	if initialThinking == "" {
+		if p, m, th, perr := config.ParseModelRef(modelRef); perr == nil {
+			if th != "" {
+				initialThinking = th
+			} else {
+				initialThinking = cfg.EffectiveDefaultThinkingLevel(p, m)
+			}
+		}
+	}
+	skillPaths := append([]string(nil), resFlags.skillPaths...)
+	skillPaths = append(skillPaths, cfg.Skills...)
+	promptPaths := append([]string(nil), resFlags.promptPaths...)
+	promptPaths = append(promptPaths, cfg.Prompts...)
+	themePaths := append([]string(nil), resFlags.themePaths...)
+	themePaths = append(themePaths, cfg.Themes...)
 	err = tui.New().Run(ctx, tui.Options{
 		Streams:     tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
 		WorkDir:     workDir,
@@ -459,7 +485,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		Redaction:   engine,
 		ModelRef:    modelRef,
 		TuiMode:     tuiMode,
-		Thinking:    llm.NormalizeThinking(thinkingFlag),
+		Thinking:    initialThinking,
 		Mode:        mode,
 		Executor:    executor,
 		Queue:       queueCtrl,
@@ -479,11 +505,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		ModelsPatterns: modelPatterns,
 		ExtensionPaths: []string(resFlags.extensionPaths),
 		NoExtensions:   resFlags.noExtensions,
-		SkillPaths:     []string(resFlags.skillPaths),
+		SkillPaths:     skillPaths,
 		NoSkills:       resFlags.noSkills,
-		PromptPaths:    []string(resFlags.promptPaths),
+		PromptPaths:    promptPaths,
 		NoPrompts:      resFlags.noPrompts,
-		ThemePaths:     []string(resFlags.themePaths),
+		ThemePaths:     themePaths,
 		NoThemes:       resFlags.noThemes,
 		InitialTheme:   resFlags.useTheme,
 		NoMCP:          noMCP,

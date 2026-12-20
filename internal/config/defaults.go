@@ -39,6 +39,8 @@ const (
 	DefaultCompactionKeepRecentTokens = 0
 	// DefaultCompactionBranchSummary disables branch summaries by default.
 	DefaultCompactionBranchSummary = false
+	// DefaultBranchSummaryReserveTokens reserves prompt/response tokens for branch summaries.
+	DefaultBranchSummaryReserveTokens = 16384
 	// DefaultLang is the default TUI language selector.
 	DefaultLang = "en"
 	// DefaultProjectTrust asks before trusting an untrusted project.
@@ -109,6 +111,54 @@ const (
 	DefaultRedactionMarkerClose = "]"
 	// DefaultRedactionMarkerEscape escapes a literal marker sequence.
 	DefaultRedactionMarkerEscape = `\`
+	// DefaultRetryEnabled enables bounded transient provider retries.
+	DefaultRetryEnabled = true
+	// DefaultRetryMaxRetries is the default extra provider retry count.
+	DefaultRetryMaxRetries = 2
+	// DefaultRetryBaseDelayMs is the default first retry delay in milliseconds.
+	DefaultRetryBaseDelayMs = 500
+	// DefaultRetryMaxDelayMs bounds server-requested retry delays in milliseconds.
+	DefaultRetryMaxDelayMs = 60000
+	// DefaultRetryMaxAgentDelayMs bounds agent usage-limit waits in milliseconds.
+	DefaultRetryMaxAgentDelayMs = 60000
+	// DefaultSteeringMode delivers queued steering prompts one at a time.
+	DefaultSteeringMode = "one-at-a-time"
+	// DefaultFollowUpMode delivers queued follow-up prompts one at a time.
+	DefaultFollowUpMode = "one-at-a-time"
+	// DefaultTreeFilterMode is the default /tree filter preset.
+	DefaultTreeFilterMode = "default"
+	// DefaultFullscreenExitOutput prints the transcript after leaving fullscreen.
+	DefaultFullscreenExitOutput = "transcript"
+	// DefaultFullscreenCopyOnSelect enables copy-on-select in fullscreen mode.
+	DefaultFullscreenCopyOnSelect = true
+	// DefaultFullscreenWheelScrollLines uses the configured scroll-lines step.
+	DefaultFullscreenWheelScrollLines = "auto"
+	// DefaultEditorPaddingX is the default horizontal editor padding.
+	DefaultEditorPaddingX = 0
+	// DefaultOutputPad is the default horizontal transcript padding.
+	DefaultOutputPad = 1
+	// DefaultAutocompleteMaxVisible is the default autocomplete dropdown height.
+	DefaultAutocompleteMaxVisible = 5
+	// DefaultShowHardwareCursor keeps the hardware cursor hidden unless enabled.
+	DefaultShowHardwareCursor = false
+	// DefaultClearOnShrink keeps terminal shrink clearing disabled.
+	DefaultClearOnShrink = false
+	// DefaultShowTerminalProgress disables terminal progress indicators.
+	DefaultShowTerminalProgress = false
+	// DefaultHTTPIdleTimeoutMs is the default HTTP idle timeout in milliseconds.
+	DefaultHTTPIdleTimeoutMs = "300000"
+	// DefaultShowImages enables inline terminal image output.
+	DefaultShowImages = true
+	// DefaultImagesAutoResize resizes large images for model compatibility.
+	DefaultImagesAutoResize = true
+	// DefaultImagesBlockImages allows sending images to LLM providers.
+	DefaultImagesBlockImages = false
+	// DefaultMarkdownCodeBlockIndent is the default code block indentation.
+	DefaultMarkdownCodeBlockIndent = "  "
+	// DefaultMarkdownMermaid renders Mermaid diagrams in the streaming mode.
+	DefaultMarkdownMermaid = "streaming"
+	// DefaultTerminalImageWidthCells is the preferred inline image width.
+	DefaultTerminalImageWidthCells = 60
 )
 
 // EOF: "defaults.go"

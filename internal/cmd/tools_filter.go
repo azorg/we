@@ -8,8 +8,20 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/tools"
 )
+
+// effectiveToolSelection merges configured defaultTools/allow/deny with CLI
+// --tools overrides using pi-compatible rules (plain names replace the
+// inherited selection; +name/-name entries adjust it).
+func effectiveToolSelection(cfg config.Config, toolkit []string) ([]string, error) {
+	base, err := cfg.ToolSelectionSpecs()
+	if err != nil {
+		return nil, err
+	}
+	return config.MergeDefaultTools(base, toolkit), nil
+}
 
 func splitToolSpecs(values []string) []string {
 	var out []string

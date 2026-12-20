@@ -1808,7 +1808,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 		if s.sess != nil && s.sess.Header.ID != "" {
 			sid = s.sess.Header.ID
 		}
-		_, _ = out.WriteString(formatFullscreenExitOutput(lines, sid))
+		_, _ = out.WriteString(formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
@@ -2582,14 +2582,22 @@ func filterExitTranscriptLines(lines []string) []string {
 // help and resource sections are omitted; a blank line separates the
 // transcript from the resume hint.
 func formatFullscreenExitOutput(lines []string, sid string) string {
-	lines = filterExitTranscriptLines(lines)
+	return formatFullscreenExitOutputMode(lines, sid, "transcript")
+}
+
+// formatFullscreenExitOutputMode renders transcript+resume hint (transcript)
+// or only the resume hint (resume-hint) after leaving fullscreen mode.
+func formatFullscreenExitOutputMode(lines []string, sid, mode string) string {
 	var b strings.Builder
-	for _, l := range lines {
-		b.WriteString(l)
-		b.WriteString("\r\n")
-	}
-	if len(lines) > 0 {
-		b.WriteString("\r\n")
+	if !strings.EqualFold(strings.TrimSpace(mode), "resume-hint") {
+		lines = filterExitTranscriptLines(lines)
+		for _, l := range lines {
+			b.WriteString(l)
+			b.WriteString("\r\n")
+		}
+		if len(lines) > 0 {
+			b.WriteString("\r\n")
+		}
 	}
 	fmt.Fprintf(&b, "resume: we tui --resume %s\r\n", sid)
 	return b.String()

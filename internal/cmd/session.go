@@ -43,7 +43,7 @@ func resolveSessionDir(flagDir string, cfg config.Config) string {
 	if env := strings.TrimSpace(os.Getenv("WE_SESSION_DIR")); env != "" {
 		return env
 	}
-	if dir := strings.TrimSpace(cfg.SessionDir); dir != "" {
+	if dir := strings.TrimSpace(cfg.EffectiveSessionDir()); dir != "" {
 		return dir
 	}
 	return session.DefaultDir()
