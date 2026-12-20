@@ -30,6 +30,10 @@ type Theme struct {
 	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
 	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
 
+	// Background is the optional base screen background SGR (for example
+	// 48;5;255 for light themes); empty keeps the terminal default.
+	Background string `yaml:"background,omitempty" json:"background,omitempty"`
+
 	// Message group styles. Text is a foreground SGR code, Bg is a
 	// background SGR code. Empty values fall back to Prompt/Text/Muted
 	// (and no background) so existing user themes keep working.
@@ -50,7 +54,7 @@ var BuiltinThemeNames = []string{
 
 var builtinThemes = map[string]Theme{
 	"dark":        {Name: "dark", Header: "38;5;39;1", Accent: "38;5;214", Muted: "38;5;244", Error: "38;5;203;1", Success: "38;5;78", Warning: "38;5;221", Prompt: "38;5;45;1", Text: "38;5;252", Rule: "38;5;214;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
-	"light":       {Name: "light", Header: "38;5;25;1", Accent: "38;5;166", Muted: "38;5;244", Error: "38;5;160;1", Success: "38;5;28", Warning: "38;5;130", Prompt: "38;5;25;1", Text: "38;5;235", Rule: "38;5;25;1", UserMessageBg: "48;5;254", AssistantMessageBg: "48;5;255"},
+	"light":       {Name: "light", Header: "38;5;25;1", Accent: "38;5;166", Muted: "38;5;244", Error: "38;5;160;1", Success: "38;5;28", Warning: "38;5;130", Prompt: "38;5;25;1", Text: "38;5;235", Rule: "38;5;25;1", UserMessageBg: "48;5;254", AssistantMessageBg: "48;5;255", Background: "48;5;255"},
 	"gost":        {Name: "gost", Header: "38;5;250;1", Accent: "38;5;244", Muted: "38;5;247", Error: "38;5;203;1", Success: "38;5;114", Warning: "38;5;222", Prompt: "38;5;250;1", Text: "38;5;253", Rule: "38;5;250;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
 	"green-unix":  {Name: "green-unix", Header: "38;5;46;1", Accent: "38;5;34", Muted: "38;5;28", Error: "38;5;196;1", Success: "38;5;46", Warning: "38;5;190", Prompt: "38;5;46;1", Text: "38;5;46", Rule: "38;5;46;1", UserMessageBg: "48;5;22", AssistantMessageBg: "48;5;22"},
 	"youth":       {Name: "youth", Header: "38;5;213;1", Accent: "38;5;117", Muted: "38;5;141", Error: "38;5;204;1", Success: "38;5;120", Warning: "38;5;228", Prompt: "38;5;213;1", Text: "38;5;255", Rule: "38;5;213;1", UserMessageBg: "48;5;236", AssistantMessageBg: "48;5;235"},
@@ -137,6 +141,8 @@ func parseThemeFile(path, fallbackName string) (Theme, bool) {
 			t.Rule = code
 		case "footer":
 			t.Footer = code
+		case "background":
+			t.Background = sgrBgFromColor(v)
 		case "usermessagetext":
 			t.UserMessageText = code
 		case "usermessagebg":

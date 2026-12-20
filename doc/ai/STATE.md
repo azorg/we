@@ -1417,3 +1417,16 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Артефакты: `build/corridor/2026-12-20-stage5-selectors/` …
   `2026-12-20-stage9-final/`; протокол `doc/ai/qa/0016.corridor-0.0.1.md`
   §2.11–2.15; UX-оценка Автора и решение о готовности ожидают Автора.
+
+## Сессия 2026-12-20: дефект 0034 — тема `light`, невидимый ввод (ИСПРАВЛЕН)
+
+- В tmux воспроизведено: ввод в `light` (`38;5;235`) без фона на тёмном
+  терминале невидим. Добавлены токен `Theme.Background` (YAML/JSON
+  `background`), `light.Background = 48;5;255` и `applyBaseBackground`,
+  покрывающий фоном все строки и пустые ячейки экрана с повторным
+  применением после SGR-reset; `NO_COLOR`/plain не затронуты.
+- Регрессы: `TestLightThemeBackgroundAndInputVisibility` (контраст ≥7,
+  ширина 80), tmux `UI-039` (38/38 PASS); `REQ-TUI-016`, `SPEC-T`,
+  `TRACE*.tsv`, руководства RU/EN, `TUI-CHECKS.tsv`, `SKILL.md`; дефект
+  `doc/ai/bugs/0034.light-theme-input-invisible.md` (P1, ИСПРАВЛЕН);
+  `make check` PASS.

@@ -58,7 +58,9 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func ResolveAPIKey](#ResolveAPIKey)
 - [func Save](#Save)
 - [func SaveAPIKey](#SaveAPIKey)
+- [func SaveModels](#SaveModels)
 - [func SaveOAuthToken](#SaveOAuthToken)
+- [func SaveSettings](#SaveSettings)
 - [func ScrollLineChoices](#ScrollLineChoices)
 - [func SetupChoices](#SetupChoices)
 - [func SetupConfigValue](#SetupConfigValue)
@@ -579,7 +581,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L814-L852>)
+## func [Migrate](<config.go#L861-L899>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -747,7 +749,7 @@ func RecordLastModel(dir, ref string) error
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L872-L889>)
+## func [Render](<config.go#L919-L936>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -756,7 +758,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L855-L869>)
+## func [Reset](<config.go#L902-L916>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -776,7 +778,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L720-L801>)
+## func [Save](<config.go#L720-L731>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -795,6 +797,16 @@ default to YAML; an existing JSON file keeps its format.
 func SaveAPIKey(dir, provider, key string) error
 ```
 
+<a name="SaveModels"></a>
+## func [SaveModels](<config.go#L735-L743>)
+
+SaveModels writes only the models file (providers, default-model/default-ref,
+last-model) sibling to path; the settings file is not created or touched.
+
+```go
+func SaveModels(path string, cfg Config, noComments bool) error
+```
+
 <a name="SaveOAuthToken"></a>
 ## func [SaveOAuthToken](<auth.go#L173-L183>)
 
@@ -803,6 +815,16 @@ the auth store with 0600 permissions, preserving the file format.
 
 ```go
 func SaveOAuthToken(dir, name, accessToken string) error
+```
+
+<a name="SaveSettings"></a>
+## func [SaveSettings](<config.go#L747-L755>)
+
+SaveSettings writes only the settings file at path (config.yaml/json); the
+sibling models file is not created or touched.
+
+```go
+func SaveSettings(path string, cfg Config, noComments bool) error
 ```
 
 <a name="ScrollLineChoices"></a>
@@ -1071,7 +1093,7 @@ func LoadWorkspace(path, workspace string, trusted bool) (Config, error)
 ```
 
 <a name="Config.AddModel"></a>
-### func (*Config) [AddModel](<service.go#L167-L194>)
+### func (*Config) [AddModel](<service.go#L210-L237>)
 
 AddModel adds a model entry to an existing provider.
 
@@ -1080,7 +1102,7 @@ func (c *Config) AddModel(provider, id string, m Model) error
 ```
 
 <a name="Config.AddProvider"></a>
-### func (*Config) [AddProvider](<service.go#L95-L108>)
+### func (*Config) [AddProvider](<service.go#L138-L151>)
 
 AddProvider adds a new provider to the configuration.
 
@@ -1108,7 +1130,7 @@ func (c Config) ListModels() []ModelEntry
 ```
 
 <a name="Config.ListProviders"></a>
-### func (Config) [ListProviders](<service.go#L356-L393>)
+### func (Config) [ListProviders](<service.go#L399-L436>)
 
 ListProviders returns sorted provider rows.
 
@@ -1117,7 +1139,7 @@ func (c Config) ListProviders() []ProviderInfo
 ```
 
 <a name="Config.MutateModel"></a>
-### func (*Config) [MutateModel](<service.go#L268-L290>)
+### func (*Config) [MutateModel](<service.go#L311-L333>)
 
 MutateModel resolves ref, applies fn to the explicit provider/model entry,
 and stores the updated model back into the configuration.
@@ -1136,7 +1158,7 @@ func (c *Config) Normalize()
 ```
 
 <a name="Config.PatchModelEnergy"></a>
-### func (*Config) [PatchModelEnergy](<service.go#L235-L264>)
+### func (*Config) [PatchModelEnergy](<service.go#L278-L307>)
 
 PatchModelEnergy applies patch to an explicit configured model.
 
@@ -1145,7 +1167,7 @@ func (c *Config) PatchModelEnergy(ref string, patch EnergyPatch) error
 ```
 
 <a name="Config.ProviderNames"></a>
-### func (Config) [ProviderNames](<service.go#L396-L406>)
+### func (Config) [ProviderNames](<service.go#L439-L449>)
 
 ProviderNames returns the sorted names of configured providers.
 
@@ -1154,7 +1176,7 @@ func (c Config) ProviderNames() []string
 ```
 
 <a name="Config.ProvidersMap"></a>
-### func (*Config) [ProvidersMap](<service.go#L76-L81>)
+### func (*Config) [ProvidersMap](<service.go#L119-L124>)
 
 ProvidersMap returns the provider map, allocating it when nil.
 
@@ -1163,7 +1185,7 @@ func (c *Config) ProvidersMap() map[string]Provider
 ```
 
 <a name="Config.RemoveModel"></a>
-### func (*Config) [RemoveModel](<service.go#L293-L310>)
+### func (*Config) [RemoveModel](<service.go#L336-L353>)
 
 RemoveModel removes a model entry that is not referenced as default.
 
@@ -1172,7 +1194,7 @@ func (c *Config) RemoveModel(provider, id string) error
 ```
 
 <a name="Config.RemoveProvider"></a>
-### func (*Config) [RemoveProvider](<service.go#L127-L139>)
+### func (*Config) [RemoveProvider](<service.go#L170-L182>)
 
 RemoveProvider removes a provider that is not referenced as default.
 
@@ -1191,7 +1213,7 @@ func (c Config) Resolve(ref string) (Resolved, error)
 ```
 
 <a name="Config.SetDefaultModel"></a>
-### func (*Config) [SetDefaultModel](<service.go#L315-L343>)
+### func (*Config) [SetDefaultModel](<service.go#L358-L386>)
 
 SetDefaultModel sets default-model (provider/model[:thinking], last,
 default or auto) and preserves the explicit default reference in
@@ -1202,7 +1224,7 @@ func (c *Config) SetDefaultModel(ref string) error
 ```
 
 <a name="Config.UpdateModel"></a>
-### func (*Config) [UpdateModel](<service.go#L197-L218>)
+### func (*Config) [UpdateModel](<service.go#L240-L261>)
 
 UpdateModel replaces an existing model entry.
 
@@ -1211,7 +1233,7 @@ func (c *Config) UpdateModel(provider, id string, m Model) error
 ```
 
 <a name="Config.UpdateProvider"></a>
-### func (*Config) [UpdateProvider](<service.go#L111-L124>)
+### func (*Config) [UpdateProvider](<service.go#L154-L167>)
 
 UpdateProvider replaces fields of an existing provider.
 
@@ -1229,7 +1251,7 @@ func (c Config) Validate() error
 ```
 
 <a name="EnergyPatch"></a>
-## type [EnergyPatch](<service.go#L221-L232>)
+## type [EnergyPatch](<service.go#L264-L275>)
 
 EnergyPatch describes optional changes to a model's local energy fields.
 
@@ -1493,7 +1515,7 @@ type Provider struct {
 ```
 
 <a name="ProviderInfo"></a>
-## type [ProviderInfo](<service.go#L346-L353>)
+## type [ProviderInfo](<service.go#L389-L396>)
 
 ProviderInfo is a provider listing row.
 
@@ -1609,7 +1631,7 @@ type Resolved struct {
 ```
 
 <a name="Service"></a>
-## type [Service](<service.go#L16-L25>)
+## type [Service](<service.go#L17-L26>)
 
 Service is the single configuration mutation service shared by the CLI
 applets and future TUI wizards.
@@ -1628,7 +1650,7 @@ type Service struct {
 ```
 
 <a name="NewService"></a>
-### func [NewService](<service.go#L28-L33>)
+### func [NewService](<service.go#L29-L34>)
 
 NewService returns a Service bound to dir.
 
@@ -1637,7 +1659,7 @@ func NewService(dir string) *Service
 ```
 
 <a name="Service.FilePath"></a>
-### func (*Service) [FilePath](<service.go#L36-L41>)
+### func (*Service) [FilePath](<service.go#L37-L42>)
 
 FilePath returns the configuration file path used by the service.
 
@@ -1646,7 +1668,7 @@ func (s *Service) FilePath() string
 ```
 
 <a name="Service.Load"></a>
-### func (*Service) [Load](<service.go#L44-L50>)
+### func (*Service) [Load](<service.go#L45-L51>)
 
 Load reads the configuration file without environment overrides.
 
@@ -1655,17 +1677,19 @@ func (s *Service) Load() (Config, error)
 ```
 
 <a name="Service.Update"></a>
-### func (*Service) [Update](<service.go#L54-L73>)
+### func (*Service) [Update](<service.go#L76-L116>)
 
-Update loads the config, applies fn, validates and saves it atomically
-while preserving YAML comments/order/unknown keys.
+Update loads the config, applies fn, validates and saves only the changed
+file scope atomically while preserving YAML comments/order/unknown keys:
+model/provider changes rewrite only models.yaml, settings changes rewrite
+only config.yaml.
 
 ```go
 func (s *Service) Update(fn func(*Config) error) (Config, error)
 ```
 
 <a name="Service.Wizard"></a>
-### func (*Service) [Wizard](<service.go#L443-L581>)
+### func (*Service) [Wizard](<service.go#L486-L624>)
 
 Wizard creates or updates a provider and a model, optionally stores the
 credential in auth.yaml/auth.json (never in the config) and selects default-model.
@@ -1838,7 +1862,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L804-L810>)
+### func (*Store) [Save](<config.go#L851-L857>)
 
 SaveStore saves cfg into the store directory.
 
@@ -1859,7 +1883,7 @@ type UIConfig struct {
 ```
 
 <a name="WizardOptions"></a>
-## type [WizardOptions](<service.go#L409-L439>)
+## type [WizardOptions](<service.go#L452-L482>)
 
 WizardOptions describes a CLI/TUI wizard update for one provider/model.
 

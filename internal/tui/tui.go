@@ -641,6 +641,22 @@ func (s *session) speakerLabelText() string {
 	return boldSGR(text)
 }
 
+// applyBaseBackground paints the theme base background across every screen
+// row (including blank cells) when the theme defines Background, so light
+// themes stay readable even on a dark terminal background.
+func (s *session) applyBaseBackground(row string, cols int) string {
+	bg := strings.TrimSpace(s.theme.Background)
+	if !s.colors || bg == "" {
+		return row
+	}
+	seq := "\x1b[" + bg + "m"
+	row = strings.ReplaceAll(row, "\x1b[0m", "\x1b[0m"+seq)
+	if gap := cols - markdown.VisibleWidth(row); gap > 0 {
+		row += strings.Repeat(" ", gap)
+	}
+	return seq + row + "\x1b[0m"
+}
+
 // fillMessageBackground extends an already ANSI-styled line with background
 // spaces up to width so the highlight reaches the end of the row.
 func (s *session) fillMessageBackground(line, bg string, width int) string {
@@ -3430,6 +3446,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	if len(outRows) > rows {
 		outRows = outRows[:rows]
+	}
+	for i := range outRows {
+		outRows[i] = s.applyBaseBackground(outRows[i], cols)
 	}
 	var b strings.Builder
 	// Differential line renderer with DEC 2026 synchronized output when the

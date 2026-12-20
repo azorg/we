@@ -101,7 +101,7 @@ func IsKeyAction(action string) bool
 ```
 
 <a name="IsKnownTheme"></a>
-## func [IsKnownTheme](<theme.go#L339-L342>)
+## func [IsKnownTheme](<theme.go#L345-L348>)
 
 IsKnownTheme reports whether name resolves to a built-in or user theme.
 
@@ -146,7 +146,7 @@ func KeybindingsPath() string
 ```
 
 <a name="Paint"></a>
-## func [Paint](<theme.go#L346-L351>)
+## func [Paint](<theme.go#L352-L357>)
 
 Paint wraps text in an SGR sequence; it returns plain text when code is
 empty or colors are disabled.
@@ -165,7 +165,7 @@ func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
 <a name="ThemeNames"></a>
-## func [ThemeNames](<theme.go#L307-L336>)
+## func [ThemeNames](<theme.go#L313-L342>)
 
 ThemeNames lists built-in and user theme names (sorted).
 
@@ -411,7 +411,7 @@ type Summarizer func(ctx context.Context, modelRef, prompt string) (string, erro
 ```
 
 <a name="Theme"></a>
-## type [Theme](<theme.go#L20-L42>)
+## type [Theme](<theme.go#L20-L46>)
 
 Theme is one TUI color scheme expressed as SGR parameter strings.
 
@@ -429,6 +429,10 @@ type Theme struct {
 	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
 	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
 
+	// Background is the optional base screen background SGR (for example
+	// 48;5;255 for light themes); empty keeps the terminal default.
+	Background string `yaml:"background,omitempty" json:"background,omitempty"`
+
 	// Message group styles. Text is a foreground SGR code, Bg is a
 	// background SGR code. Empty values fall back to Prompt/Text/Muted
 	// (and no background) so existing user themes keep working.
@@ -442,7 +446,7 @@ type Theme struct {
 ```
 
 <a name="LoadThemePaths"></a>
-### func [LoadThemePaths](<theme.go#L161-L203>)
+### func [LoadThemePaths](<theme.go#L167-L209>)
 
 LoadThemePaths loads explicit theme files or directories (--theme).
 Directories contribute direct .yaml/.yml/.json files; the result is sorted
@@ -453,7 +457,7 @@ func LoadThemePaths(paths ...string) []Theme
 ```
 
 <a name="LookupTheme"></a>
-### func [LookupTheme](<theme.go#L76-L93>)
+### func [LookupTheme](<theme.go#L80-L97>)
 
 LookupTheme resolves a built-in or user theme by name. User themes are
 YAML files in ~/.we/themes (JSON is accepted as the second format).

@@ -218,6 +218,10 @@ type Theme struct {
 	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
 	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
 
+	// Background is the optional base screen background SGR (for example
+	// 48;5;255 for light themes); empty keeps the terminal default.
+	Background string `yaml:"background,omitempty" json:"background,omitempty"`
+
 	// Message group styles. Text is a foreground SGR code, Bg is a
 	// background SGR code. Empty values fall back to Prompt/Text/Muted
 	// (and no background) so existing user themes keep working.

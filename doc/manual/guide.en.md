@@ -645,6 +645,9 @@ intermediate output between question and answer (thinking, tools, approval,
 statuses, errors, queues) and the final assistant answer (`Assistant:` +
 markdown). The theme sets tone and background for question and answer
 (`userMessageText`/`userMessageBg`, `assistantMessageText`/`assistantMessageBg`).
+The `light` theme also sets its own light base background (`background`) and
+paints it across the whole screen so dark input text stays readable on any
+terminal background.
 Contrast hierarchy: the user question is clearly contrasting; intermediate
 output (thinking, tools, approvals, statuses, queues) is muted and less
 prominent, never contrasting; the final model answer is clearly contrasting

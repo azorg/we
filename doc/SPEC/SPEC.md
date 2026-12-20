@@ -359,8 +359,11 @@ pi/opencode/codewhale.
   терминала.** TUI MUST использовать семантические цветовые токены
   (accent/border*, success/error/warning, muted/dim/text, thinkingText,
   selectedBg/searchMatch*, scrollbar*, userMessageText/Bg,
-  assistantMessageText/Bg, intermediateText/Bg, customMessage*,
-  toolPending/Success/ErrorBg/toolTitle/toolOutput, md*, toolDiff*,
+  assistantMessageText/Bg, intermediateText/Bg, customMessage*, background
+  (необязательный базовый фон экрана: светлая тема задаёт светлый фон,
+  которым покрываются все строки/пустые ячейки, чтобы тёмный текст ввода
+  оставался читаемым на любом фоне терминала; пустое значение оставляет
+  фон терминала), toolPending/Success/ErrorBg/toolTitle/toolOutput, md*, toolDiff*,
   syntax*, thinkingOff..Max, bashMode) с fallback-цепочками и
   пользовательскими YAML/JSON-темами (пустые message-токены наследуют
   `prompt`/`text`/`muted` и не задают фон); MUST запрашивать палитру

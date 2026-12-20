@@ -327,9 +327,18 @@ func SaveAPIKey(dir, provider, key string) error
     SaveAPIKey stores a provider API key in the auth file (0600). New stores
     default to YAML; an existing JSON file keeps its format.
 
+func SaveModels(path string, cfg Config, noComments bool) error
+    SaveModels writes only the models file (providers,
+    default-model/default-ref, last-model) sibling to path; the settings file is
+    not created or touched.
+
 func SaveOAuthToken(dir, name, accessToken string) error
     SaveOAuthToken stores an MCP/provider OAuth access token (type oauth) in the
     auth store with 0600 permissions, preserving the file format.
+
+func SaveSettings(path string, cfg Config, noComments bool) error
+    SaveSettings writes only the settings file at path (config.yaml/json);
+    the sibling models file is not created or touched.
 
 func ScrollLineChoices() []string
     ScrollLineChoices returns the allowed scroll-lines values as strings.
@@ -871,8 +880,10 @@ func (s *Service) Load() (Config, error)
     Load reads the configuration file without environment overrides.
 
 func (s *Service) Update(fn func(*Config) error) (Config, error)
-    Update loads the config, applies fn, validates and saves it atomically while
-    preserving YAML comments/order/unknown keys.
+    Update loads the config, applies fn, validates and saves only the changed
+    file scope atomically while preserving YAML comments/order/unknown keys:
+    model/provider changes rewrite only models.yaml, settings changes rewrite
+    only config.yaml.
 
 func (s *Service) Wizard(opts WizardOptions) (Config, error)
     Wizard creates or updates a provider and a model, optionally stores

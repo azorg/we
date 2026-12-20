@@ -1591,6 +1591,41 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             if tmux.has_session("wewizlog"):
                 tmux.kill_session("wewizlog")
 
+    # UI-039 light theme paints a light background so input text stays readable
+    def ui039():
+        light_agent = os.path.join(work, "agent_light")
+        os.makedirs(light_agent, exist_ok=True)
+        with open(os.path.join(light_agent, "config.yaml"), "w") as f:
+            f.write("permission-mode: chat\ntheme: light\n")
+        with open(os.path.join(light_agent, "models.yaml"), "w") as f:
+            f.write("default-model: local/m\nproviders:\n  local:\n    api: ollama\n    base-url: http://127.0.0.1:1\n    models:\n      m: {}\n")
+        if tmux.has_session("welight"):
+            tmux.kill_session("welight")
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(light_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("welight", cmd, ws, 80, 24)
+            tmux.wait_text("welight", "dir:", 8)
+            tmux.send("welight", text="VisibleInput")
+            tmux.wait_text("welight", "VisibleInput", 3)
+            ansi = tmux.capture("welight", ansi=True)
+            plain = tmux.capture("welight")
+            line = next((l for l in ansi if "VisibleInput" in strip_ansi(l)), "")
+            check("38;5;235" in line and "48;5;255" in line,
+                  f"UI-039 light input lacks dark-on-light SGR: {line!r}")
+            check(any("48;5;255" in l for l in ansi if "VisibleInput" not in strip_ansi(l)),
+                  "UI-039 light background not applied to other rows")
+            check(any("38;5;235" in l and "VisibleInput" in strip_ansi(l) for l in ansi),
+                  "UI-039 input text foreground missing")
+            check(all(visible_len(l) <= 80 for l in plain), "UI-039 row wider than 80")
+            save_artifact("UI-039", "welight")
+            return "light theme paints full-row background; input text visible (dark on light)"
+        finally:
+            if tmux.has_session("welight"):
+                tmux.kill_session("welight")
+
     record("UI-001", ui001)
     record("UI-002", ui002)
     record("UI-003", ui003)
@@ -1628,6 +1663,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     record("UI-036", ui036)
     record("UI-037", ui037)
     record("UI-038", ui038)
+    record("UI-039", ui039)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
