@@ -161,7 +161,7 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 		}
 		return core.Result{Text: "reply text", Messages: []llm.Message{{Role: "assistant", Content: "reply text"}}}, nil
 	}
-	input := "hello world\no\n/quit\n"
+	input := "hello world\nb\n1\n/quit\n"
 	var out bytes.Buffer
 	err := New().Run(context.Background(), Options{
 		Streams:         Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
@@ -183,7 +183,7 @@ func TestLineModeExecutorAndApprovalPrompt(t *testing.T) {
 	if decision != core.ApprovalOnce {
 		t.Errorf("approval decision = %q, want once", decision)
 	}
-	if !strings.Contains(out.String(), "reply text") || !strings.Contains(out.String(), "[approval]") {
+	if !strings.Contains(out.String(), "reply text") || !strings.Contains(out.String(), "[approval]") || !strings.Contains(out.String(), "access: r=read-only") {
 		t.Errorf("output = %q", out.String())
 	}
 }
@@ -199,7 +199,7 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 		decision = d
 		return core.Result{Text: "ok"}, err
 	}
-	input := "hello\ng\n/quit\n"
+	input := "hello\nr\n4\nc\n/quit\n"
 	var out bytes.Buffer
 	if err := New().Run(context.Background(), Options{
 		Streams:         Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
@@ -214,11 +214,21 @@ func TestLineModeApprovalGlobalOption(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if decision != core.ApprovalGlobal {
-		t.Errorf("decision = %q, want global", decision)
+	if decision != core.ApprovalOnce {
+		t.Errorf("decision = %q, want once (rule applied by menu)", decision)
 	}
-	if !strings.Contains(out.String(), "allow exact: o=once s=session p=project g=global") || !strings.Contains(out.String(), "allow dir+subdirs: O=once S=session P=project G=global | Enter=P") || !strings.Contains(out.String(), "deny: d or Esc") {
-		t.Errorf("approval prompt missing scope hints: %q", out.String())
+	if !strings.Contains(out.String(), "scope: 1=once 2=session 3=project 4=global") || !strings.Contains(out.String(), "files: c=current file/dir") {
+		t.Errorf("approval menu hints missing: %q", out.String())
+	}
+	entries, err := svc.List()
+	foundRead := false
+	for _, e := range entries {
+		if e.Scope == perm.User && e.Tool == "read" && e.Resource == "README.md" {
+			foundRead = true
+		}
+	}
+	if err != nil || !foundRead {
+		t.Errorf("global read rule not applied: entries=%+v err=%v", entries, err)
 	}
 }
 
@@ -1461,12 +1471,13 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 	text := strings.Join(s.transcript, "\n")
 	for _, want := range []string{
 		"Approval help — bash \"git status\"",
-		"Exact action scopes (lowercase = this action only):",
+		"Choose a trust scheme in three steps:",
+		"1) access: r=read-only  w=read+write  b=shell",
+		"2) scope: 1=once 2=session 3=project 4=global",
 		"/perm allow bash --scope session",
 		"/perm read-all --scope project",
 		"/full-access",
 		"/help /perm",
-		"p = exact action only; P = directory + subdirectories (file tools)",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("approval help missing %q:\n%s", want, text)
@@ -1481,6 +1492,61 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 	if got := <-ch; got != core.ApprovalProject {
 		t.Errorf("p after help = %q, want ApprovalProject", got)
 	}
+}
+
+func TestApprovalTrustMenuFlowAndManageMenu(t *testing.T) {
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	svc, _ := perm.NewService(agent, ws)
+	ch := make(chan core.ApprovalDecision, 1)
+	s := &session{permissions: svc, mode: core.PermissionChat, pendingApproval: &approvalCall{req: core.ApprovalRequest{Tool: "read", Resource: "README.md"}, resp: ch}, trustMenu: &trustMenu{mode: "approval", req: core.ApprovalRequest{Tool: "read", Resource: "README.md"}, stage: "access"}}
+	// access w, scope project, all files -> grants read+write ** project, resolves once.
+	s.handleTrustMenuRawByte('w', 0, nil)
+	if s.trustMenu == nil || s.trustMenu.stage != "scope" {
+		t.Fatalf("after w stage=%v", s.trustMenu)
+	}
+	s.handleTrustMenuRawByte('3', 0, nil)
+	if s.trustMenu == nil || s.trustMenu.stage != "files" {
+		t.Fatalf("after 3 stage=%v", s.trustMenu)
+	}
+	s.handleTrustMenuRawByte('a', 0, nil)
+	if s.pendingApproval != nil || s.trustMenu != nil {
+		t.Fatalf("approval menu not finished")
+	}
+	if got := <-ch; got != core.ApprovalOnce {
+		t.Errorf("decision = %q", got)
+	}
+	entries, err := svc.List()
+	if err != nil || len(entries) != 6 {
+		t.Fatalf("rules after grant = %+v err=%v", entries, err)
+	}
+	// Manage menu: add shell project rule, list, revoke, mode.
+	s.mode = core.PermissionChat
+	s.rawMode = true
+	if out := s.openManageTrustMenu(); out != "" {
+		t.Fatalf("raw manage menu printed to transcript: %q", out)
+	}
+	for _, key := range []string{"b", "3"} {
+		s.handleTrustMenuKey(key)
+	}
+	if s.trustMenu == nil || s.trustMenu.stage != "main" {
+		t.Fatalf("manage shell grant stage=%v", s.trustMenu)
+	}
+	entries, _ = svc.List()
+	foundShell := false
+	for _, e := range entries {
+		if e.Tool == "bash" && e.Resource == "*" && e.Scope == perm.Project {
+			foundShell = true
+		}
+	}
+	if !foundShell {
+		t.Errorf("manage shell rule missing: %+v", entries)
+	}
+	if s.trustMenu == nil {
+		t.Fatalf("manage menu closed unexpectedly")
+	}
+	s.trustMenu = nil
 }
 
 func TestApprovalDirectoryKeyMappingAndLabel(t *testing.T) {

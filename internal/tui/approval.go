@@ -36,48 +36,33 @@ func approvalPromptLines(req core.ApprovalRequest) []string {
 	}
 }
 
-// approvalHelpText returns the complete in-TUI explanation of approval keys
-// and trust schemes for the current request.
+// approvalHelpText returns the complete in-TUI explanation of the shared
+// approval/perm trust menu for the current request.
 func approvalHelpText(req core.ApprovalRequest) string {
 	lines := []string{
 		"Approval help — " + req.Tool + " " + fmt.Sprintf("%q", req.Resource),
-		"What: the agent asks before running a tool not covered by rules/mode.",
-		"Exact action scopes (lowercase = this action only):",
-		"  o       allow once (not saved)",
-		"  s       allow for this session (memory)",
-		"  p       allow for this project (~/.we/permissions.yaml)",
-		"  g       allow for all user projects",
-		"  b       allow all bash commands this session (current project)",
-		"  B/Enter allow all bash commands this project (incl. subdirs), saved",
-		"  d, Esc  deny this call",
-		"Directory grants (file tools read/grep/find/ls/write/edit only):",
-		"  O/S/P/G allow the directory + subdirectories (once/session/project/global)",
-		"  p = exact action only; P = directory + subdirectories (file tools)",
-		"  Enter = P for file tools (dir-project); Enter = B for bash (all project)",
-		"  For bash/other non-file tools O/S/P/G act as o/s/p/g exact scopes.",
-		"  For bash, b/B allow all shell commands (session/project).",
-		"Broader trust schemes (TUI; CLI: we perm ...):",
-		fmt.Sprintf("  /perm allow %s --scope session    all %s calls this session", req.Tool, req.Tool),
-		fmt.Sprintf("  /perm allow %s --scope project    all %s calls in this project", req.Tool, req.Tool),
-		"  /perm allow read --scope project  allow read on any path (careful)",
-		"  /perm read-all --scope project    read/grep/find/ls on project files",
-		"  /perm all --scope session         all built-in tools this session",
-		"  /perm mode ask|read-all           read-only without approval",
-		"  /full-access                      bypass approvals/guards (session)",
-		"  /perm list                        show rules and sources",
-		"  /perm revoke <id|tool> [resource] remove a rule",
-		"  /perm reset [scope]               clear rules",
-		"  /mode chat|ask|accept-edits|full-access",
-		"  /help /perm                       full command help",
+		"Choose a trust scheme in three steps:",
+		"  1) access: r=read-only  w=read+write  b=shell",
+		"  2) scope: 1=once 2=session 3=project 4=global",
+		"  3) files (r/w, not once): c=current resource  a=all files + subdirs (**)",
+		"  d=deny  Esc=back  ?=help",
+		"What access grants:",
+		"  r: read/grep/find/ls; w: those + write/edit; b: bash",
+		"Scopes: session=memory; project=~/.we/permissions.yaml; global=all projects",
+		"For bash: b + 2/3/4 grants all bash commands (session/project/global).",
+		"Same menu manages rules: /perm (Esc closes, l=list, x=revoke, 0=reset, m=mode).",
+		"CLI: we perm list|allow|deny|revoke|reset|mode|read-all|all; /help /perm",
+		"Examples: /perm allow bash --scope session; /perm read-all --scope project;",
+		"          /perm all --scope session; /full-access; /mode ask|read-only",
 	}
 	return strings.Join(lines, "\n")
 }
 
 func (s *session) approvalFooterHint(req core.ApprovalRequest) string {
-	if cap := core.DirectoryCapability(req.Tool); cap != "" {
-		return fmt.Sprintf("allow exact o/s/p/g | dir-%s O/S/P/G | Enter=P | deny d/Esc", cap)
+	if req.Tool == "bash" {
+		return "menu: b=shell -> scope 1/2/3/4 | d=deny ?=help"
 	}
-	return "allow exact o/s/p/g | b=all bash session B/Enter=project | deny d/Esc"
+	return "menu: r/w/b -> scope 1/2/3/4 -> files c/a | d=deny ?=help"
 }
 
 func approvalDecisionLine(d core.ApprovalDecision, req core.ApprovalRequest) string {

@@ -278,7 +278,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/perm", Category: "Permissions", Short: "manage permissions and rules",
-			Description: "List, allow, deny, revoke or reset permission rules, set the permission mode, or inspect approval scopes (help). Directives read-all and all grant all read tools or all built-in tools on every file and subdirectory (guard hard-denies remain).",
+			Description: "Open the interactive permission menu (no arguments), or list/allow/deny/revoke/reset rules, set the mode, or show help. The same menu is used by Approval; directives read-all and all grant all read tools or all built-in tools on every file and subdirectory (guard hard-denies remain).",
 			Usage:       "/perm [help|list|allow <tool|read-all|all> [resource]|deny <tool|read-all|all> [resource]|revoke <id|tool|read-all|all> [resource]|reset [scope]|mode [chat|ask|read-all|accept-edits|full-access|all]|read-all [resource]|all [resource]] [--scope project|user|session]",
 			Args: []commandArgHint{
 				{Name: "subcommand", Description: "list|allow|deny|revoke|reset|mode|read-all|all", Values: permissionToolValues},

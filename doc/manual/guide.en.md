@@ -241,8 +241,21 @@ The mode can be set as follows:
 
 ### Action approvals in TUI
 
-When the selected mode or a rule requires approval, the TUI shows
-`[approval] allow <tool> "<resource>"?` and waits for a key:
+When the selected mode or a rule requires approval, the TUI opens the shared
+trust menu with `[approval] allow <tool> "<resource>"?`:
+
+- step 1 access: `r` read-only (`read/grep/find/ls`), `w` read+write
+  (adds `write/edit`), `b` shell (`bash`);
+- step 2 scope: `1` once (current call only), `2` session, `3` project
+  (`~/.we/permissions.yaml`), `4` global (all projects);
+- step 3 files (for `r`/`w`, not `1`): `c` current file/directory from the
+  request, `a` all files and subdirectories (`**`);
+- `d` denies, `Esc` goes back, `?` shows the complete in-TUI help.
+
+`/perm` without arguments opens the same menu for managing rules
+(`l`=list, `x`=revoke, `0`=reset, `m`=mode); approval answers show the
+chosen scheme and apply it through the same service, so the next matching
+call does not ask again.
 
 - `o` grants the exact action once, `s` until the end of the session (matching calls), `p` for this project (persisted in `~/.we/permissions.yaml`), `g` for all user projects;
 - `d` or `Esc` denies the call; `?` or `h` shows full approval help;

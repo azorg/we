@@ -103,6 +103,7 @@ type session struct {
 	execDone              chan execOutcome
 	execCancel            context.CancelFunc
 	pendingApproval       *approvalCall
+	trustMenu             *trustMenu
 	queued                []string
 	followUps             []string
 	picker                string
@@ -450,8 +451,13 @@ func (s *session) inputModeIndicator() (string, string) {
 		return "Trust project · type y or n", s.theme.Warning
 	case s.picker != "":
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
+	case s.trustMenu != nil:
+		if s.trustMenu.mode == "approval" {
+			return "Approval · " + s.trustMenu.stage + " · ?=help", s.theme.Warning
+		}
+		return "Permissions · " + s.trustMenu.stage + " · ?=help", s.theme.Accent
 	case s.pendingApproval != nil:
-		return "Approval · Enter/o/s/p/g/d/O/S/P/G · ?=help", s.theme.Warning
+		return "Approval · ?=help", s.theme.Warning
 	case s.searchOpen:
 		return "Search · Enter next, Esc close", s.theme.Accent
 	case s.menuStage != "":
@@ -471,6 +477,14 @@ func (s *session) inputPromptPrefix() string {
 		prompt = s.wizardSteps[s.wizardStep].prompt
 	case s.energyWizard && s.energyStep >= 0 && s.energyStep < len(s.energySteps):
 		prompt = s.energySteps[s.energyStep].prompt
+	case s.trustMenu != nil && s.trustMenu.stage == "resource":
+		prompt = fmt.Sprintf("resource for %s %s [empty=cancel]:", trustAccessLabel(s.trustMenu.access), trustScopeLabel(s.trustMenu.scope))
+	case s.trustMenu != nil:
+		if s.trustMenu.mode == "approval" {
+			prompt = "approval>"
+		} else {
+			prompt = "perm>"
+		}
 	}
 	prompt = strings.TrimSpace(prompt)
 	if prompt == "" {
@@ -563,7 +577,10 @@ func (s *session) handlePermissions(args []string) string {
 	if len(args) > 0 && args[0] == "help" {
 		return s.commandHelpText("/perm")
 	}
-	if len(args) == 0 || args[0] == "list" {
+	if len(args) == 0 || args[0] == "menu" {
+		return s.openManageTrustMenu()
+	}
+	if args[0] == "list" {
 		entries, err := s.permissions.List()
 		if err != nil {
 			return "error: " + err.Error()
@@ -884,12 +901,22 @@ func (s *session) answerTrust(line string) {
 
 func (s *session) submit(ctx context.Context, line string) {
 	line = strings.TrimSpace(line)
-	if line == "" && !s.wizard && !s.energyWizard {
+	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil {
 		return
 	}
 	line = s.expandPastes(line)
 	if s.ui != nil && s.ui.hasDialog() {
 		s.ui.handleDialogLine(line)
+		return
+	}
+	if s.trustMenu != nil {
+		if s.trustMenu.stage == "resource" {
+			out, done, decision, close := s.handleTrustMenuResource(line)
+			s.applyTrustMenuResult(done, decision, out, close, line)
+			return
+		}
+		done, decision, output, close := s.handleTrustMenuKey(line)
+		s.applyTrustMenuResult(done, decision, output, close, line)
 		return
 	}
 	if s.trustPrompt {
@@ -2352,7 +2379,7 @@ type tuiApprover struct {
 }
 
 // Approve implements core.Approver. In raw mode it reads one key; in line
-// mode it asks for a one-letter answer on stdin.
+// mode it prints the shared trust menu and reads one answer line at a time.
 func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core.ApprovalDecision, error) {
 	if a.session.approvalCh != nil {
 		resp := make(chan core.ApprovalDecision, 1)
@@ -2363,56 +2390,28 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		}
 		return d, nil
 	}
-	lines := approvalPromptLines(req)
-	for _, line := range lines {
-		fmt.Fprintln(a.session.out, line)
-	}
-	var answer string
-	if a.session.rawReader != nil {
-		fmt.Fprint(a.session.out, "approval> ")
-		b, err := a.session.rawReader.ReadByte()
-		if err != nil {
+	s := a.session
+	s.trustMenu = &trustMenu{mode: "approval", req: req, stage: "access"}
+	defer func() { s.trustMenu = nil }()
+	for {
+		fmt.Fprintln(s.out, strings.Join(s.trustMenuLines(), "\n"))
+		fmt.Fprint(s.out, "approval> ")
+		line, err := s.lineReader.ReadString('\n')
+		if err != nil && line == "" {
 			return core.ApprovalDeny, err
 		}
-		answer = string(b)
-	} else {
-		for {
-			fmt.Fprint(a.session.out, "approval> ")
-			line, err := a.session.lineReader.ReadString('\n')
-			if err != nil && line == "" {
-				return core.ApprovalDeny, err
-			}
-			answer = strings.TrimSpace(line)
-			if answer == "?" || strings.EqualFold(answer, "help") {
-				fmt.Fprintln(a.session.out, approvalHelpText(req))
-				continue
-			}
-			break
+		line = strings.TrimSpace(line)
+		done, decision, output, close := s.handleTrustMenuKey(line)
+		if output != "" {
+			fmt.Fprintln(s.out, output)
+		}
+		if done {
+			return decision, nil
+		}
+		if close {
+			return core.ApprovalDeny, nil
 		}
 	}
-	raw := strings.TrimSpace(answer)
-	if raw == "" {
-		if req.Tool == "bash" {
-			raw = "B"
-		} else {
-			raw = "P"
-		}
-	}
-	decoded := approvalDecisionFromRaw(raw, req)
-	a.session.say(approvalDecisionLine(decoded, req))
-	answer = strings.ToLower(raw)
-	fmt.Fprintln(a.session.out)
-	switch answer {
-	case "once", "yes":
-		return core.ApprovalOnce, nil
-	case "session":
-		return core.ApprovalSession, nil
-	case "project":
-		return core.ApprovalProject, nil
-	case "global", "always":
-		return core.ApprovalGlobal, nil
-	}
-	return decoded, nil
 }
 
 // runRegular runs the interactive regular TUI mode on a TTY without the
@@ -2612,6 +2611,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 			continue
 		case call := <-s.approvalCh:
 			s.pendingApproval = &call
+			s.trustMenu = &trustMenu{mode: "approval", req: call.req, stage: "access"}
 			s.renderRaw(out, s.editBuffer)
 			continue
 		case ev := <-s.execEvents:
@@ -2741,7 +2741,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			displayCursor = 0
 		}
 	}
-	if s.pendingApproval != nil {
+	if s.trustMenu != nil && s.trustMenu.stage != "resource" {
+		label := strings.Join(s.trustMenuLines(), "\n")
+		input = []rune(label)
+		displayCursor = len(input)
+	} else if s.pendingApproval != nil {
 		label := strings.Join(approvalPromptLines(s.pendingApproval.req), "\n")
 		input = []rune(label)
 		displayCursor = len(input)
@@ -2774,7 +2778,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
 	prefix := ""
-	if (s.wizard || s.energyWizard) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
@@ -2796,7 +2800,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.menu {
+	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.menu {
 		compItems = nil
 	}
 	fullLayout := cols >= 80 && rows >= 24
@@ -3165,7 +3169,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.editorCol = cursorColAbs
 	s.editorTop = visible + 2
 	cursorShow := "\x1b[?25h"
-	if s.pendingApproval != nil {
+	if s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") {
 		cursorShow = "\x1b[?25l"
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)

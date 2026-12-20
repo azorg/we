@@ -762,6 +762,19 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 			return
 		}
 	}
+	if s.trustMenu != nil {
+		if s.trustMenu.stage == "resource" {
+			if b == 27 {
+				s.trustMenu.stage = "files"
+				s.editBuffer = nil
+				s.cursor = 0
+				return
+			}
+		} else {
+			s.handleTrustMenuRawByte(b, fd, out)
+			return
+		}
+	}
 	if s.picker != "" {
 		if b == 27 {
 			s.handleRawEscape(ctx, fd, out)
@@ -1702,6 +1715,10 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 // active. Mouse reports and escape sequences are consumed as input events
 // (never as approval letters or editor text); a bare Escape denies.
 func (s *session) handleApprovalInput(b byte, fd uintptr, out *os.File) {
+	if s.trustMenu != nil {
+		s.handleTrustMenuRawByte(b, fd, out)
+		return
+	}
 	if b == 27 {
 		next, ok, err := readInputByte(s.rawReader, fd, 100*time.Millisecond)
 		if err != nil || !ok {

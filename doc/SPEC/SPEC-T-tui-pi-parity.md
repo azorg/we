@@ -611,13 +611,17 @@ plain/NO_COLOR читаем; проверка — unit/PTY/tmux `UI-025`, `TestI
 `TestSetupHint*`, `TestHelpCommandsHighlighted*`,
 `TestTUIOnboardingAsksLLMFirstThenTrust`, `TestWizardInlinePromptEchoAndEsc`,
 `TestWizardTabCompletion`, `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
-`TestApprovalUppercaseOnNonFileToolUsesExactScope`, `TestApprovalEnterKeyMatchesProject`,
-`TestApprovalBashPromptIsTwoLines`, `TestApprovalBashAllKeys`.
-Для `bash` `Enter` = `B` (все shell-команды проекта и подкаталогов).
+`TestApprovalUppercaseOnNonFileToolUsesExactScope`, `TestApprovalTrustMenuFlowAndManageMenu`.
 Вопросы мастера `/wizard` и `/energy` показываются префиксом в строке
 ввода перед `: `, введённый ответ — строкой выше; `Enter=ok`,
 `Esc=cancel`; на шагах с вариантами (`api`, `pricing`, `save`, `currency`)
 работает автодополнение по `Tab` с подсказкой `Tab=complete`.
+`REQ-TUI-026 (MUST)` — интуитивный TUI с интерактивными подсказками:
+каждый шаг/меню показывает доступные клавиши и последствия без чтения
+документации; Approval и `/perm` используют общее меню доверия
+(`r`/`w`/`b`, `1`/`2`/`3`/`4`, `c`/`a`, `d`, `Esc`, `?`), один
+`perm.Service` и не приводят к approval loop; проверка — unit/PTY/tmux,
+`TestApprovalTrustMenuFlowAndManageMenu`, `/help /perm`, `AC-TUI-01/02`.
 
 ## 8. Открытые вопросы TUI
 

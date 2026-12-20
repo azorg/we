@@ -465,20 +465,36 @@ pi/opencode/codewhale.
   транскрипта; для шагов с фиксированными вариантами (`api`, `pricing`,
   `save`, `currency`) MUST работать автодополнение по `Tab` (повторный
   `Tab` циклически перебирает совпадения), подсказка `Tab=complete`
-  показывается в строке режима. В режиме approval клавиши
-  `o/s/p/g/d/O/S/P/G` работают без Enter, `Enter` эквивалентен `P`
-  (project/dir-project); подсказка Approval — две строки `allow:` и
-  `deny:`; для не-файловых инструментов (например `bash`) заглавные
-  клавиши работают как точные scope (`O`/`S`/`P`/`G` =
-  once/session/project/global), не создавая недопустимый directory grant;
-  курсор ввода в Approval MUST быть скрыт, мышь и escape-последовательности
-  MUST поглощаться (не вставлять символы в редактор и не трактоваться как
-  отказ). Проверка: unit/PTY/tmux (`UI-025`),
-  golden, `TestTrustPrompt*`/`TestSetupHint*`/
-  `TestHelpCommandsHighlighted*`, `TestTUIOnboardingAsksLLMFirstThenTrust`,
+  показывается в строке режима. Approval и `/perm` используют общее интерактивное меню доверия (см.
+  `REQ-TUI-026`); курсор ввода в Approval MUST быть скрыт, мышь и
+  escape-последовательности MUST поглощаться (не вставлять символы в
+  редактор и не трактоваться как отказ). Проверка: unit/PTY/tmux
+  (`UI-025`), golden,
+  `TestTrustPrompt*`/`TestSetupHint*`/`TestHelpCommandsHighlighted*`,
+  `TestTUIOnboardingAsksLLMFirstThenTrust`,
   `TestWizardInlinePromptEchoAndEsc`, `TestWizardTabCompletion`,
-  `TestApprovalRawInputIgnoresMouseAndAcceptsP`,
-  `TestApprovalUppercaseOnNonFileToolUsesExactScope`, `TestApprovalEnterKeyMatchesProject`, `TestApprovalBashPromptIsTwoLines`, `TestApprovalBashAllKeys`, `AC-TUI-01/02`.
+  `TestApprovalRawInputIgnoresMouseAndAcceptsP`, `AC-TUI-01/02`.
+- `REQ-TUI-026 (MUST)` **Интуитивный TUI и интерактивные подсказки без
+  обучения.** TUI MUST обеспечивать discoverable-интерфейс с
+  интерактивными подсказками на каждом шаге и в каждом меню (wizard,
+  approval, `/perm`, trust, pickers, ошибки): показывать текущий шаг,
+  доступные клавиши, выбранные значения и последствия действия прямо в
+  строке ввода/режима/меню, не требуя чтения документации или обучения
+  персонала для первого запуска и типовых действий. Approval и `/perm`
+  MUST использовать одно общее меню доверия и один `perm.Service`:
+  выбор доступа (`r`=read-only `read/grep/find/ls`, `w`=read+write
+  `+write/edit`, `b`=shell `bash`), области (`1`=once только в Approval,
+  `2`=session, `3`=project, `4`=global), покрытия файлов для `r`/`w`
+  (`c`=текущий ресурс/файл/каталог, `a`=все файлы и подкаталоги `**`);
+  `d`=deny, `Esc`=назад/закрыть, `?`=полная справка; для `/perm`
+  дополнительно `l`=list, `x`=revoke, `0`=reset, `m`=mode. Выбор
+  применяет правило через общий сервис (once — только текущий вызов;
+  session/project/global — `~/.we/permissions.yaml` для project/global),
+  показывает понятный итог и не приводит к approval loop; `bash`+scope
+  даёт `bash *`, `r`/`w`+`a` — `**`. Проверка: unit/PTY/tmux, golden,
+  `TestApprovalTrustMenuFlowAndManageMenu`,
+  `TestLineModeExecutorAndApprovalPrompt`,
+  `TestLineModeApprovalGlobalOption`, `/help /perm`, `AC-TUI-01/02`.
 
 ### 4.3. Совместимость и паритет с аналогами
 
