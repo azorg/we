@@ -2633,3 +2633,29 @@
   `SKILL.md` (UI-001..035), `REQ-TUI-023`; дефект
   `doc/ai/bugs/0026.tui-tool-output-after-answer.md` (P1, ИСПРАВЛЕН).
 - Проверки: `make tui-tmux-check` PASS (34/34), `make check` PASS.
+
+## Сессия 2026-12-20: дефекты 0027/0028 — TAB провайдеров в /wizard (ИСПРАВЛЕНЫ)
+
+- По сообщению Автора: в `/wizard` шаг `provider` не предлагал по `TAB`
+  других настроенных провайдеров (был доступен только текущий из
+  `default-model`).
+- Исправлено: `Config.ProviderNames()`, `WizardChoices("provider",
+  providers...)` (сортировка/дедуп), `WizardState.Providers`,
+  `NewWizardStateForConfig`; TUI `wizardConfig`/`wizardProviderNames`
+  передают провайдеров в `currentInputChoices`/`inputModeIndicator`
+  (`Tab=complete`) и `handleWizardInput`; CLI `config wizard` использует
+  `NewWizardStateForConfig`.
+- Сопутствующий 0028: `cliCompleter` пропускал первое совпадение на пустом
+  префиксе и не перебирал совпадения повторным `TAB` (не хранил
+  `matches`); исправлено кэшированием набора совпадений.
+- Регрессы: `TestWizardProviderTabCompletionFromConfig`,
+  `TestWizardChoicesProvidersFromConfig`,
+  `TestCLICompleterCyclesMatchesFromEmptyPrefix`, PTY
+  `wizard_provider_tab_pty_check`, tmux `UI-036` (35/35 PASS); артефакты
+  `build/bugs/0027/`.
+- Документы: `doc/ai/bugs/0027...md`, `doc/ai/bugs/0028...md` (ИСПРАВЛЕНЫ);
+  `REQ-CFG-017`, `REQ-TUI-025`, `SPEC-T`, `TRACE*.tsv`, `TUI-CHECKS.tsv`,
+  `SKILL.md` (UI-001..036), `0001.tui-pi-parity.md`, руководства и man
+  RU/EN; README пакетов пересобраны (`make readme`).
+- Проверки: `go test ./...` PASS; `make check` PASS (tmux 35/35, CLI/TUI
+  PTY). Коммиты `e3e3a7a`, `92d9e92` в `develop`, без push (`D-07`).

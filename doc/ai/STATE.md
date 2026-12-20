@@ -1306,3 +1306,25 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `TestFinishExecDrainsQueuedEventsInOrder`, tmux `UI-035`; `REQ-TUI-023`,
   `SPEC-T` §2.1.3/§5.10 обновлены; протокол `0001` — 34/34 PASS.
 - Дефект `doc/ai/bugs/0026.tui-tool-output-after-answer.md` (P1, ИСПРАВЛЕН).
+
+## Сессия 2026-12-20: дефекты 0027/0028 — TAB провайдеров в /wizard (ИСПРАВЛЕНЫ)
+
+- `doc/ai/bugs/0027.wizard-provider-tab-completion.md` (P1, ИСПРАВЛЕН):
+  шаг `provider` общего мастера по `TAB` циклически перебирает
+  настроенных провайдеров (`Config.ProviderNames`,
+  `WizardChoices("provider", ...)`, `WizardState.Providers`,
+  `NewWizardStateForConfig`), показывает `Tab=complete`; новый провайдер
+  по-прежнему вводится свободно; TUI `/wizard`/`/config provider` и CLI
+  `config wizard` на общем движке.
+- `doc/ai/bugs/0028.cli-completer-match-cycling.md` (P2, ИСПРАВЛЕН):
+  `cliCompleter` кэширует набор совпадений, первый `TAB` выбирает первое
+  совпадение (включая пустой префикс), повторный `TAB` циклически
+  перебирает все, смена префикса пересобирает совпадения.
+- Регрессы: `TestWizardProviderTabCompletionFromConfig`,
+  `TestWizardChoicesProvidersFromConfig`,
+  `TestCLICompleterCyclesMatchesFromEmptyPrefix`, PTY
+  `wizard_provider_tab_pty_check`, tmux `UI-036`; протокол `0001` —
+  35/35 PASS; `REQ-CFG-017`, `REQ-TUI-025`, `SPEC-T`, `TRACE*.tsv`,
+  руководства/man RU/EN, `SKILL.md` (UI-001..036).
+- Проверки: `go test ./...` PASS, `make check` PASS; коммиты `e3e3a7a`,
+  `92d9e92` в `develop`, без push (`D-07`).
