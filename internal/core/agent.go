@@ -233,10 +233,14 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 		defer cancel()
 	}
 	a.messages = append(a.messages, a.userMessage(prompt, attachments))
+	a.emitExtension("input", map[string]any{"prompt": prompt, "attachments": len(attachments)})
+	a.emitExtension("before_agent_start", map[string]any{"prompt": prompt, "model": a.opts.Model, "workdir": a.workDir})
+	a.emitExtension("agent_start", map[string]any{"model": a.opts.Model, "workdir": a.workDir})
 	res, err := a.runLoop(runCtx)
 	a.mu.Lock()
 	a.usage = mergeUsage(a.usage, res.Usage)
 	a.mu.Unlock()
+	a.emitExtension("agent_end", map[string]any{"model": a.opts.Model, "error": err != nil})
 	return res, err
 }
 
@@ -311,6 +315,18 @@ func (a *Agent) result(text string, usage Usage) Result {
 	return Result{Text: text, Messages: copyMessages(a.messages), Usage: usage}
 }
 
+func (a *Agent) emitExtension(name string, payload map[string]any) {
+	if a.opts.ExtensionEvent != nil {
+		a.opts.ExtensionEvent(name, payload)
+	}
+}
+
+func emitExtension(opts Options, name string, payload map[string]any) {
+	if opts.ExtensionEvent != nil {
+		opts.ExtensionEvent(name, payload)
+	}
+}
+
 func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 	var usage Usage
 	emit := func(ev Event) {
@@ -323,6 +339,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 	truncations := 0
 	for step := 0; step <= a.opts.MaxSteps; step++ {
 		finalizing := step >= a.opts.MaxSteps
+		a.emitExtension("turn_start", map[string]any{"step": step})
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			if a.opts.SessionMaxDuration > 0 {
 				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
@@ -362,6 +379,11 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				return a.result("", usage), err
 			}
 		}
+		a.emitExtension("context", map[string]any{"messages": len(req.Messages), "step": step})
+		a.emitExtension("context_with_system", map[string]any{"system": len(req.System), "tools": len(req.Tools), "step": step})
+		a.emitExtension("before_provider_request", map[string]any{
+			"model": req.Model, "messages": len(req.Messages), "tools": len(req.Tools), "max_tokens": req.MaxTokens, "thinking": req.Thinking,
+		})
 		outbound := maskRequest(a.re, req)
 		var resp *llm.Response
 		var callDur time.Duration
@@ -410,6 +432,12 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			}
 			return a.result("", usage), err
 		}
+		inTok, outTok, _, _ := usageCounts(resp.Usage)
+		a.emitExtension("after_provider_response", map[string]any{
+			"model": req.Model, "stop_reason": resp.StopReason,
+			"input_tokens": inTok, "output_tokens": outTok,
+		})
+		a.emitExtension("message_start", map[string]any{"role": "assistant", "stop_reason": resp.StopReason})
 		if reqJSON, err := json.Marshal(outbound); err == nil {
 			usage.RequestBytes += len(reqJSON)
 		}
@@ -437,6 +465,8 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
 			}))
 			emit(Event{Type: EventTurnEnd, Delta: text})
+			a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "reason": "step_limit"})
+			a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
 			return a.result(text, usage), nil
 		}
 		maskedAssistant := maskMessage(a.re, llm.Message{Role: "assistant", Content: resp.Content})
@@ -518,6 +548,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		a.messages = append(a.messages, assistantMessage)
 		emit(Event{Type: EventTurnEnd, Delta: text})
+		a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "tool_calls": len(toolUses)})
 		if len(toolUses) == 0 {
 			if strings.TrimSpace(text) == "" {
 				return a.result("", usage), fmt.Errorf("core: model returned no text content")
@@ -527,6 +558,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				return a.result("", usage), err
 			}
 			if decision == TurnEnd {
+				a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
 				return a.result(text, usage), nil
 			}
 			if decision == TurnContinue || a.hasSteering() {
@@ -538,6 +570,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			}
 			return a.result(text, usage), nil
 		}
+		a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "tool_calls": len(toolUses)})
 		results := a.executeToolBatch(ctx, toolUses, emit)
 		a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
 		decision, err := a.finishTurn(ctx, assistantMessage, results, usage)
@@ -595,6 +628,12 @@ func (a *Agent) truncatedToolResults(calls []llm.ContentBlock, emit func(Event))
 		emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
 		emit(Event{Type: EventError, Tool: call.Name, Output: content, IsError: true})
 		emit(Event{Type: EventToolEnd, Tool: call.Name, Output: content, IsError: true})
+		a.emitExtension("tool_call", map[string]any{"tool": call.Name, "input": string(call.Input)})
+		a.emitExtension("tool_execution_start", map[string]any{"tool": call.Name, "input": string(call.Input)})
+		payload := map[string]any{"tool": call.Name, "output": content, "is_error": true}
+		a.emitExtension("tool_execution_update", payload)
+		a.emitExtension("tool_result", payload)
+		a.emitExtension("tool_execution_end", payload)
 		results[i] = llm.ContentBlock{
 			Type:      "tool_result",
 			ToolUseID: call.ID,

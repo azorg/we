@@ -28,6 +28,8 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 			}
 			if out := thinkDec.Write(d.Text); out != "" {
 				emit(Event{Type: EventThinkingDelta, Delta: out})
+				a.emitExtension("message_update", map[string]any{"type": "thinking", "delta": out})
+				a.emitExtension("provider_stream_event", map[string]any{"type": "thinking", "delta": out})
 			}
 			return
 		}
@@ -36,6 +38,8 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 		}
 		if out := textDec.Write(d.Text); out != "" {
 			emit(Event{Type: EventTextDelta, Delta: out})
+			a.emitExtension("message_update", map[string]any{"type": "text", "delta": out})
+			a.emitExtension("provider_stream_event", map[string]any{"type": "text", "delta": out})
 		}
 	}
 	retryCtx := llm.WithRetryCallback(ctx, func(info llm.RetryInfo) {
@@ -59,11 +63,15 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 	if textDec != nil {
 		if rest := textDec.Flush(); rest != "" {
 			emit(Event{Type: EventTextDelta, Delta: rest})
+			a.emitExtension("message_update", map[string]any{"type": "text", "delta": rest})
+			a.emitExtension("provider_stream_event", map[string]any{"type": "text", "delta": rest})
 		}
 	}
 	if thinkDec != nil {
 		if rest := thinkDec.Flush(); rest != "" {
 			emit(Event{Type: EventThinkingDelta, Delta: rest})
+			a.emitExtension("message_update", map[string]any{"type": "thinking", "delta": rest})
+			a.emitExtension("provider_stream_event", map[string]any{"type": "thinking", "delta": rest})
 		}
 	}
 	return resp, callDur, emitted, nil

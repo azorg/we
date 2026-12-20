@@ -161,9 +161,15 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 		opts.OnEvent(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
 	}
 	resource := tools.CallResource(call.Name, call.Input)
+	emitExtension(opts, "tool_call", map[string]any{"tool": call.Name, "input": string(call.Input)})
+	emitExtension(opts, "tool_execution_start", map[string]any{"tool": call.Name, "input": string(call.Input)})
 	out := authorizeToolDetailed(ctx, opts, call, resource)
 	defer func() {
 		recordToolAudit(opts, call, resource, out, result)
+		payload := map[string]any{"tool": call.Name, "output": result.Content, "is_error": result.IsError}
+		emitExtension(opts, "tool_execution_update", payload)
+		emitExtension(opts, "tool_result", payload)
+		emitExtension(opts, "tool_execution_end", payload)
 	}()
 	if out.err != nil {
 		result.Content = truncateToolOutput("permission denied: " + out.err.Error())

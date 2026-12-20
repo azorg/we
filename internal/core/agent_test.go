@@ -240,4 +240,41 @@ func TestAgentDequeueQueues(t *testing.T) {
 	}
 }
 
+func TestAgentExtensionEventsCoverage(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{
+		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}}},
+		{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}},
+	}}
+	var names []string
+	seen := map[string]int{}
+	agent, err := NewAgent(Options{
+		WorkDir: dir, Model: "m1", Client: fc, Mode: PermissionFullAccess,
+		ExtensionEvent: func(name string, payload map[string]any) {
+			names = append(names, name)
+			seen[name]++
+			if payload == nil {
+				t.Errorf("event %s payload nil", name)
+			}
+		},
+	})
+	if err != nil {
+		t.Fatalf("NewAgent: %v", err)
+	}
+	if _, err := agent.Run(context.Background(), "hi", nil); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	for _, want := range []string{
+		"input", "before_agent_start", "agent_start", "turn_start", "context",
+		"context_with_system", "before_provider_request", "after_provider_response",
+		"message_start", "message_end", "turn_end", "tool_call",
+		"tool_execution_start", "tool_execution_update", "tool_result",
+		"tool_execution_end", "agent_end",
+	} {
+		if seen[want] == 0 {
+			t.Errorf("missing extension event %q (got %v)", want, names)
+		}
+	}
+}
+
 // EOF: "agent_test.go"
