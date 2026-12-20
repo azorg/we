@@ -86,6 +86,13 @@ List or restore pre-change file snapshots saved by write/edit tools under
 Create an explicit secret-free diagnostic bundle (.tar.gz) with version,
 sanitized report and recent audit entries; prints a warning about content.
 .TP
+.B mcp-server firefox \fR[\fIoptions\fR]
+Run the built-in Firefox MCP server over stdio (WebDriver BiDi on localhost).
+Options: \fB--port\fR, \fB--profile\fR, \fB--headless\fR, \fB--visible\fR,
+\fB--binary\fR, \fB--screenshot-dir\fR, \fB--timeout\fR. Normally started from
+\fImcp.yaml\fR or a \fBruntime: mcp\fR extension; see
+\fBwe config mcp add firefox --builtin firefox\fR.
+.TP
 .B version
 Print version, git hash and build time.
 .TP

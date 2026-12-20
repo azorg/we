@@ -207,7 +207,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	fullRegistry := tools.NewBuiltins()
 	registry := fullRegistry
 	if !noMCP && !noTools {
-		cleanup, warnings, err := registerMCPToolsWithTrust(registry, workDir, trustedProject)
+		cleanup, warnings, err := registerMCPToolsWithOptions(registry, workDir, trustedProject, resFlags.noExtensions)
 		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we tui: mcp config: %v\n", err)
 			return 1

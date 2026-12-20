@@ -166,7 +166,7 @@ func runMCPList(streams IO, args []string) int {
 func runMCPAdd(streams IO, args []string) int {
 	fs := flag.NewFlagSet("mcp add", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var name, command, cwd, url, exposure, scope, project string
+	var name, command, cwd, url, exposure, scope, project, builtin string
 	var oauthClientID, oauthSecret, oauthMeta, oauthScope string
 	var oauthPort int
 	var argList, envList, headerList stringList
@@ -174,6 +174,7 @@ func runMCPAdd(streams IO, args []string) int {
 	fs.StringVar(&name, "name", "", "server name")
 	fs.StringVar(&command, "command", "", "stdio executable")
 	fs.Var(&argList, "arg", "stdio argument (repeatable)")
+	fs.StringVar(&builtin, "builtin", "", "built-in stdio server: firefox")
 	fs.Var(&envList, "env", "environment variable KEY=VALUE (repeatable)")
 	fs.StringVar(&cwd, "cwd", "", "stdio working directory")
 	fs.StringVar(&url, "url", "", "HTTP/SSE endpoint")
@@ -194,6 +195,27 @@ func runMCPAdd(streams IO, args []string) int {
 	}
 	if name == "" && len(fs.Args()) > 0 {
 		name = fs.Args()[0]
+	}
+	builtin = strings.ToLower(strings.TrimSpace(builtin))
+	if builtin != "" {
+		if builtin != "firefox" {
+			fmt.Fprintf(streams.Stderr, "we config mcp add: unknown built-in server %q (available: firefox)\n", builtin)
+			return 2
+		}
+		if strings.TrimSpace(command) != "" || strings.TrimSpace(url) != "" || len(argList) > 0 {
+			fmt.Fprintln(streams.Stderr, "we config mcp add: --builtin cannot be combined with --command, --url or --arg")
+			return 2
+		}
+		exe, err := os.Executable()
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config mcp add: resolve executable: %v\n", err)
+			return 1
+		}
+		command = exe
+		argList = []string{"mcp-server", builtin}
+		if name == "" {
+			name = builtin
+		}
 	}
 	env, err := parsePairs(envList)
 	if err != nil {

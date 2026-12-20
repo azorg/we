@@ -209,7 +209,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	mcpCleanup := func() {}
 	if !noMCP && !noTools {
 		var mcpWarnings []string
-		mcpCleanup, mcpWarnings, err = registerMCPToolsWithTrust(registry, workDir, trustedProject)
+		mcpCleanup, mcpWarnings, err = registerMCPToolsWithOptions(registry, workDir, trustedProject, resFlags.noExtensions)
 		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we run: mcp config: %v\n", err)
 			return 1

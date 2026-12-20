@@ -312,9 +312,13 @@ Prompt-расширения предоставляют `prompt.md` и необя
 
 ### MCP и шаблоны
 
-MCP-серверы настраиваются отдельно через `we config mcp add` и предоставляют
+MCP-серверы настраиваются через `we config mcp add` (включая встроенный
+`--builtin firefox`) или поставляются расширением `runtime: mcp`: включённое
+расширение читает `entry` манифеста (`mcp.yaml`/`mcp.json` или иное имя,
+например `servers.yaml`) как конфигурацию серверов. Серверы предоставляют
 инструменты как `mcp__<server>__<tool>` (direct) или через `tool_search` для
-exposure `deferred` и `codemode`. MCP OAuth использует `we config mcp login`/`logout`.
+exposure `deferred` и `codemode`; явный `mcp.yaml` переопределяет сервер
+расширения, `--no-extensions` отключает серверы расширений. MCP OAuth использует `we config mcp login`/`logout`.
 Шаблоны промптов, скилы и инструменты расширений используют общий путь
 обнаружения `/reload` в `we run` и TUI.
 
@@ -356,6 +360,10 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
 - MCP-сервер: настройте
   `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   затем `we config mcp probe docs` и используйте `tool_search`.
+- Firefox MCP: `we ext pack extensions/firefox`, затем
+  `we ext install firefox-0.1.0.we-pack --yes` (или
+  `we config mcp add firefox --builtin firefox`) и запрос с
+  `mcp__firefox__browser_navigate`/`browser_snapshot`.
 
 ## Диагностика и устранение проблем
 

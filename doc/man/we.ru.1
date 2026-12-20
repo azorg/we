@@ -89,6 +89,13 @@ TTY печатается usage. Прямые формы: \fBget|set|unset <пу�
 Явно создать диагностический пакет (.tar.gz) без секретов: версия,
 санитизированный отчёт и последние записи аудита; печатает предупреждение.
 .TP
+.B mcp-server firefox \fR[\fIопции\fR]
+Встроенный MCP-сервер Firefox по stdio (WebDriver BiDi на localhost).
+Опции: \fB--port\fR, \fB--profile\fR, \fB--headless\fR, \fB--visible\fR,
+\fB--binary\fR, \fB--screenshot-dir\fR, \fB--timeout\fR. Обычно запускается из
+\fImcp.yaml\fR или расширения \fBruntime: mcp\fR; см.
+\fBwe config mcp add firefox --builtin firefox\fR.
+.TP
 .B version
 Вывод версии, git-хеша и времени сборки.
 .TP

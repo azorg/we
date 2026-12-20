@@ -1,0 +1,11 @@
+# Firefox MCP server used by the "firefox" extension (runtime: mcp).
+# `we` must be available in PATH (installation: copy bin/we into PATH).
+# Alternative without PATH assumptions:
+#   we config mcp add firefox --builtin firefox
+servers:
+  firefox:
+    command: we
+    args:
+      - mcp-server
+      - firefox
+    exposure: direct

@@ -306,11 +306,15 @@ registering commands. Project skills/prompts require project trust.
 
 ### MCP and templates
 
-MCP servers are configured separately with `we config mcp add` and expose tools as
+MCP servers are configured with `we config mcp add` (including the built-in
+`--builtin firefox`) or shipped by an extension with `runtime: mcp`: an enabled
+extension reads its manifest `entry` (`mcp.yaml`/`mcp.json` or another name such
+as `servers.yaml`) as server configuration. Servers expose tools as
 `mcp__<server>__<tool>` (direct) or through `tool_search` for `deferred` and
-`codemode` exposure. MCP OAuth uses `we config mcp login`/`logout`. Prompt templates,
-skills and extension tools share the same `/reload` discovery path in `we run`
-and the TUI.
+`codemode` exposure; an explicit `mcp.yaml` overrides an extension server and
+`--no-extensions` disables extension servers. MCP OAuth uses `we config mcp login`/`logout`.
+Prompt templates, skills and extension tools share the same `/reload` discovery
+path in `we run` and the TUI.
 
 ## Packaging, signing and installation
 
@@ -349,6 +353,10 @@ rejected; untrusted signatures require explicit `--yes`. `we ext export` /
 - MCP server: configure with
   `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   then `we config mcp probe docs` and use `tool_search`.
+- Firefox MCP: `we ext pack extensions/firefox`, then
+  `we ext install firefox-0.1.0.we-pack --yes` (or
+  `we config mcp add firefox --builtin firefox`) and a prompt using
+  `mcp__firefox__browser_navigate`/`browser_snapshot`.
 
 ## Diagnostics and troubleshooting
 
