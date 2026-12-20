@@ -1,1 +1,1 @@
-DONE agent 2026-12-20T00:00:55Z REQ-LLM-010 HTTP hardening; make check PASS (cli/tui pty, tmux 22/22)
+DONE agent 2026-12-20T00:03:20Z /debug command + author REQ-TUI-023/024 docs; make check PASS (tmux 22/22)
