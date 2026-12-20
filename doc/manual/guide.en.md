@@ -224,7 +224,11 @@ The layout matches pi: transcript with padding and word wrap, editor framed by
 two `─` rules without a `> ` prefix, long editor lines soft-wrap with the
 cursor at the visual cell, and live `/` (commands) and `@` (files/dirs)
 autocomplete below the editor: `Tab` accepts, Up/Down and PageUp/PageDown
-select, Esc closes the menu, Enter accepts and submits. `@` triggers on a
+select, Esc closes the menu, Enter accepts and submits. Paste is normalized
+(CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
+inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit;
+`Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
+external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`). `@` triggers on a
 token boundary (start/space/`([{<``), supports fuzzy matching, `~/`,
 quoted `@"path with spaces"` and multiple mentions; on submit an existing
 text file's content or an image (image content block, up to 5 MiB, when
