@@ -538,7 +538,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             mock.close()
 
-    # UI-026 step limit error preserves session/history and continuation
+    # UI-026 step limit finalizes text-only, preserves session/history and continuation
     def ui026():
         mock = MockStepLimitLLM()
         try:
@@ -567,27 +567,31 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_text("westeplimit", "dir:", 8)
             tmux.send("westeplimit", text="start task")
             tmux.send("westeplimit", key="Enter")
-            tmux.wait_text("westeplimit", "error: core: step limit (2) exceeded", 10)
+            tmux.wait_text("westeplimit", "continued-after-limit", 10)
             lines = tmux.capture("westeplimit")
             text = "\n".join(lines)
-            check("sess:memory" not in text, "session not persisted after step limit error")
+            check("error:" not in text, "step limit must finalize without an error")
+            check("sess:memory" not in text, "session not persisted after step limit finalization")
             files = [name for name in os.listdir(sessions_dir) if name.endswith(".jsonl")]
-            check(len(files) == 1, f"expected 1 saved partial session, got {files}")
+            check(len(files) == 1, f"expected 1 saved session, got {files}")
             with open(os.path.join(sessions_dir, files[0])) as f:
                 saved = f.read()
             check("start task" in saved and '"tool_result"' in saved, "saved session missing partial tool history")
-            check(len(mock.request_bodies()) == 2, f"tool-loop requests={len(mock.request_bodies())}, want 2")
+            reqs = mock.request_bodies()
+            check(len(reqs) == 3, f"tool-loop + finalization requests={len(reqs)}, want 3")
+            check('"tools"' not in reqs[2], "finalization request must not expose tools")
+            check("budget is exhausted" in reqs[2], "finalization request missing final-status instruction")
             save_artifact("UI-026", "westeplimit")
             tmux.send("westeplimit", text="continue")
             tmux.send("westeplimit", key="Enter")
-            tmux.wait_text("westeplimit", "continued-after-limit", 10)
+            tmux.wait_text("westeplimit", "continued-again", 10)
             reqs = mock.request_bodies()
-            check(len(reqs) >= 3, f"continuation request missing: {len(reqs)}")
-            check("tool_result" in reqs[2] and "start task" in reqs[2], "continuation did not include partial tool history")
+            check(len(reqs) >= 4, f"continuation request missing: {len(reqs)}")
+            check("tool_result" in reqs[3] and "start task" in reqs[3], "continuation did not include partial tool history")
             lines = tmux.capture("westeplimit")
             check(all(visible_len(l) <= 80 for l in lines), "UI-026 row wider than 80")
             tmux.kill_session("westeplimit")
-            return "error preserves session/history and next message continues from partial context"
+            return "step limit finalizes text-only, preserves session/history and next message continues"
         finally:
             mock.close()
 
@@ -1362,10 +1366,16 @@ class MockStepLimitLLM:
                         '"content":[{"type":"tool_use","id":"tool_%d","name":"ls","input":{"path":"."}}],'
                         '"stop_reason":"tool_use"}' % (count, count)
                     )
-                else:
+                elif count == 3:
                     payload = (
                         '{"id":"msg_%d","type":"message","role":"assistant","model":"m1",'
                         '"content":[{"type":"text","text":"continued-after-limit"}],'
+                        '"stop_reason":"end_turn"}' % count
+                    )
+                else:
+                    payload = (
+                        '{"id":"msg_%d","type":"message","role":"assistant","model":"m1",'
+                        '"content":[{"type":"text","text":"continued-again"}],'
                         '"stop_reason":"end_turn"}' % count
                     )
                 self.wfile.write(payload.encode())

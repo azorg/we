@@ -27,6 +27,11 @@ const (
 	defaultMaxSteps  = 100
 	maxContextBytes  = 32 * 1024
 	maxToolOutput    = 16 * 1024
+
+	// stepLimitFinalInstruction is sent only on the final text-only model
+	// call after the tool/step budget is exhausted (opencode/codewhale
+	// finalization semantics).
+	stepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
 )
 
 type runner struct{}
@@ -116,7 +121,8 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			opts.OnEvent(ev)
 		}
 	}
-	for step := 0; step < opts.MaxSteps; step++ {
+	for step := 0; step <= opts.MaxSteps; step++ {
+		finalizing := step >= opts.MaxSteps
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			if opts.SessionMaxDuration > 0 {
 				return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
@@ -125,11 +131,19 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 		// Recompute tool definitions each step so tools registered dynamically
 		// (for example deferred MCP tools enabled by tool_search) are visible.
-		toolDefs := toolDefinitions(reg, opts.Subagents != nil)
+		// On the finalization step tools are disabled and the model is asked
+		// for a concise final status instead of another tool call.
+		var toolDefs []llm.Tool
+		reqSystem := system
+		if finalizing {
+			reqSystem = strings.TrimRight(system, "\n") + "\n\n" + stepLimitFinalInstruction + "\n"
+		} else {
+			toolDefs = toolDefinitions(reg, opts.Subagents != nil)
+		}
 		outbound := maskRequest(re, llm.Request{
 			Model:     opts.Model,
 			MaxTokens: opts.MaxTokens,
-			System:    system,
+			System:    reqSystem,
 			Messages:  messages,
 			Tools:     toolDefs,
 			Thinking:  opts.Thinking,
@@ -167,6 +181,9 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) && opts.SessionMaxDuration > 0 {
 				return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
 			}
+			if finalizing && ctx.Err() == nil {
+				return stepLimitFallbackResult(re, opts.MaxSteps, messages, usage), nil
+			}
 			return Result{Messages: messages, Usage: usage}, err
 		}
 		if textDec != nil {
@@ -195,6 +212,16 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 		if opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > opts.SessionMaxCost {
 			return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, opts.SessionMaxCost, usage.Currency)
+		}
+		if finalizing {
+			text := re.Unmask(resp.Text())
+			if strings.TrimSpace(text) == "" {
+				text = stepLimitFallbackText(opts.MaxSteps)
+			}
+			messages = append(messages, maskMessage(re, llm.Message{
+				Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+			}))
+			return Result{Text: text, Messages: messages, Usage: usage}, nil
 		}
 		// Keep the model-visible (masked) content in history; decode only the
 		// values needed for tool execution and final user output.
@@ -271,7 +298,21 @@ func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, err
 		}
 		messages = append(messages, llm.Message{Role: "user", Content: results})
 	}
-	return Result{Messages: messages, Usage: usage}, fmt.Errorf("core: step limit (%d) exceeded", opts.MaxSteps)
+	return stepLimitFallbackResult(re, opts.MaxSteps, messages, usage), nil
+}
+
+// stepLimitFallbackText is a normal assistant status message used when the
+// finalization response is empty or unavailable; it is not an execution error.
+func stepLimitFallbackText(maxSteps int) string {
+	return fmt.Sprintf("Stopped at the step limit (%d). Partial work is preserved in the transcript; send another message (for example \"continue\") to continue.", maxSteps)
+}
+
+func stepLimitFallbackResult(re *redact.Engine, maxSteps int, messages []llm.Message, usage Usage) Result {
+	text := stepLimitFallbackText(maxSteps)
+	messages = append(messages, maskMessage(re, llm.Message{
+		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+	}))
+	return Result{Text: text, Messages: messages, Usage: usage}
 }
 
 // validateAttachments checks image attachments and model input capabilities.

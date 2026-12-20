@@ -113,37 +113,79 @@ func TestRun_PermissionDenied(t *testing.T) {
 	}
 }
 
-func TestRun_MaxSteps(t *testing.T) {
+func TestRun_MaxStepsFinalizesWithoutTools(t *testing.T) {
 	dir := t.TempDir()
 	fc := &fakeClient{responses: []*llm.Response{
 		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "read", Input: json.RawMessage(`{"path":"missing"}`)}}},
+		{Content: []llm.ContentBlock{{Type: "text", Text: "final summary"}}},
 	}}
 	res, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", MaxSteps: 1, Client: fc}, "loop")
-	if err == nil || !strings.Contains(err.Error(), "step limit") {
-		t.Errorf("err = %v, want step limit", err)
+	if err != nil {
+		t.Fatalf("Run error = %v, want graceful finalization", err)
 	}
-	if len(res.Messages) != 3 {
-		t.Errorf("partial messages = %d, want 3 (user, assistant tool_use, tool_result)", len(res.Messages))
+	if res.Text != "final summary" {
+		t.Errorf("final text = %q, want final summary", res.Text)
+	}
+	if len(fc.reqs) != 2 {
+		t.Fatalf("provider requests = %d, want 2 (one tool step + finalization)", len(fc.reqs))
+	}
+	if len(fc.reqs[1].Tools) != 0 {
+		t.Errorf("finalization request exposed tools: %d", len(fc.reqs[1].Tools))
+	}
+	if !strings.Contains(fc.reqs[1].System, "budget is exhausted") || !strings.Contains(fc.reqs[1].System, "Do not call any tools") {
+		t.Errorf("finalization system prompt missing instruction: %q", fc.reqs[1].System)
+	}
+	if len(res.Messages) != 4 || res.Messages[3].Role != "assistant" {
+		t.Errorf("messages = %d, want user, tool_use, tool_result, final assistant", len(res.Messages))
 	}
 }
 
 func TestRun_MaxStepsPreservesUsage(t *testing.T) {
 	dir := t.TempDir()
-	fc := &fakeClient{responses: []*llm.Response{{
-		Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}},
-		Usage:   map[string]any{"input_tokens": 11, "output_tokens": 4, "total_tokens": 15},
-	}}}
+	fc := &fakeClient{responses: []*llm.Response{
+		{
+			Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}},
+			Usage:   map[string]any{"input_tokens": 11, "output_tokens": 4, "total_tokens": 15},
+		},
+		{
+			Content: []llm.ContentBlock{{Type: "text", Text: "done"}},
+			Usage:   map[string]any{"input_tokens": 5, "output_tokens": 2, "total_tokens": 7},
+		},
+	}}
 	res, err := Run(context.Background(), Options{
 		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: fc,
 	}, "loop")
-	if err == nil || !strings.Contains(err.Error(), "step limit") {
-		t.Fatalf("err = %v, want step limit", err)
+	if err != nil {
+		t.Fatalf("err = %v, want graceful finalization", err)
 	}
-	if res.Usage.TotalTokens != 15 || res.Usage.InputTokens != 11 || res.Usage.OutputTokens != 4 {
-		t.Errorf("usage = %+v, want 11/4/15", res.Usage)
+	if res.Usage.TotalTokens != 22 || res.Usage.InputTokens != 16 || res.Usage.OutputTokens != 6 {
+		t.Errorf("usage = %+v, want 16/6/22", res.Usage)
 	}
-	if len(res.Messages) != 3 {
-		t.Errorf("partial messages = %d, want 3", len(res.Messages))
+	if len(res.Messages) != 4 {
+		t.Errorf("messages = %d, want 4", len(res.Messages))
+	}
+}
+
+func TestRun_MaxStepsFallbackWhenFinalizationEmpty(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{
+		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}}},
+		{Content: []llm.ContentBlock{{Type: "thinking", Thinking: "no text"}}},
+	}}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: fc,
+	}, "loop")
+	if err != nil {
+		t.Fatalf("err = %v, want graceful fallback", err)
+	}
+	if !strings.Contains(res.Text, "Stopped at the step limit (1)") || !strings.Contains(res.Text, "continue") {
+		t.Errorf("fallback text = %q", res.Text)
+	}
+	if len(fc.reqs) != 2 || len(fc.reqs[1].Tools) != 0 {
+		t.Errorf("finalization requests = %d tools=%d", len(fc.reqs), len(fc.reqs[1].Tools))
+	}
+	if len(res.Messages) != 4 {
+		t.Errorf("messages = %d, want 4 including fallback status", len(res.Messages))
 	}
 }
 

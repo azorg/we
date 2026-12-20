@@ -84,15 +84,23 @@ func Test_Main_RunUsageErrors(t *testing.T) {
 	}
 }
 
-func Test_Main_RunErrorSavesPartialSession(t *testing.T) {
+func Test_Main_RunStepLimitFinalizesAndSavesSession(t *testing.T) {
 	agentDir := t.TempDir()
 	sessionDir := filepath.Join(agentDir, "sessions")
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	var requests int
+	var finalReq llm.Request
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requests++
+		var req llm.Request
+		_ = json.NewDecoder(r.Body).Decode(&req)
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"id":"m1","type":"message","role":"assistant","model":"m1","content":[{"type":"tool_use","id":"tool_1","name":"ls","input":{"path":"."}}],"stop_reason":"tool_use"}`))
+		if requests == 1 {
+			_, _ = w.Write([]byte(`{"id":"m1","type":"message","role":"assistant","model":"m1","content":[{"type":"tool_use","id":"tool_1","name":"ls","input":{"path":"."}}],"stop_reason":"tool_use"}`))
+			return
+		}
+		finalReq = req
+		_, _ = w.Write([]byte(`{"id":"m2","type":"message","role":"assistant","model":"m1","content":[{"type":"text","text":"final status"}],"stop_reason":"end_turn"}`))
 	}))
 	defer srv.Close()
 	var out, errOut bytes.Buffer
@@ -102,19 +110,27 @@ func Test_Main_RunErrorSavesPartialSession(t *testing.T) {
 		"--full-access", "--max-steps", "1", "--session-dir", sessionDir,
 		"--session-id", "partial-step-limit", "start work",
 	}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 1 || !strings.Contains(errOut.String(), "step limit") {
+	if code != 0 || strings.Contains(errOut.String(), "step limit") {
 		t.Fatalf("run: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
-	if requests != 1 {
-		t.Errorf("provider requests = %d, want 1", requests)
+	if strings.TrimSpace(out.String()) != "final status" {
+		t.Errorf("stdout = %q, want final status", out.String())
+	}
+	if requests != 2 {
+		t.Errorf("provider requests = %d, want 2 (tool step + finalization)", requests)
+	}
+	if len(finalReq.Tools) != 0 {
+		t.Errorf("finalization request exposed tools: %d", len(finalReq.Tools))
 	}
 	data, err := os.ReadFile(filepath.Join(sessionDir, "partial-step-limit.jsonl"))
 	if err != nil {
 		t.Fatalf("partial session not saved: %v", err)
 	}
 	text := string(data)
-	if !strings.Contains(text, "start work") || !strings.Contains(text, `"type":"tool_use"`) {
-		t.Errorf("serialized session missing partial conversation:\n%s", text)
+	for _, want := range []string{"start work", `"type":"tool_use"`, "final status"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("serialized session missing %q:\n%s", want, text)
+		}
 	}
 }
 
