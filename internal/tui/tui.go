@@ -117,6 +117,7 @@ type session struct {
 	wizardStep            int
 	wizardData            map[string]string
 	wizardSteps           []wizardStep
+	wizardDefaults        map[string]string
 	wizardTabMatches      []string
 	wizardTabIdx          int
 	wizardTabLast         string

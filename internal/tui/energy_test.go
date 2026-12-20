@@ -58,6 +58,87 @@ func TestTUIWizardPricingAndLocalEnergySteps(t *testing.T) {
 	}
 }
 
+func TestTUIWizardUpdatesExistingModelOnEnterAndEdit(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	svc := &config.Service{Dir: agentDir}
+	if _, err := svc.Wizard(config.WizardOptions{
+		Provider: "opencode-go", API: "anthropic-messages", BaseURL: "http://127.0.0.1:1",
+		Model: "deepseek-v4.1-flash", Name: "DeepSeek V4.1 Flash",
+		ContextWindow: 1000000, MaxTokens: 32768,
+		InputCost: 0.30, OutputCost: 1.20, CacheReadCost: 0.006, Currency: "USD",
+		SetDefault: true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &session{cfg: cfg, mode: core.PermissionChat, modelRef: "opencode-go/deepseek-v4.1-flash", opts: Options{WorkDir: ws}}
+	s.startWizard()
+	for key, want := range map[string]string{
+		"provider":       "Provider name [opencode-go]:",
+		"model":          "Model id [deepseek-v4.1-flash]:",
+		"context-window": "Context window tokens [1000000] (Enter=keep):",
+		"pricing":        "Pricing (1=cloud, 2=local, 3=skip) [1]:",
+		"save":           "Save and set default? [Y/last/default/auto/n] [Y]:",
+	} {
+		found := false
+		for _, st := range s.wizardSteps {
+			if st.key == key {
+				found = true
+				if st.prompt != want {
+					t.Errorf("prompt %s = %q, want %q", key, st.prompt, want)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("wizard step %s missing", key)
+		}
+	}
+	// Enter on every step preserves all existing values.
+	for i := 0; i < 20 && s.wizard; i++ {
+		s.handleWizardInput("")
+	}
+	if s.wizard {
+		t.Fatal("wizard did not finish on Enter-only update")
+	}
+	cfg, err = config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.Providers["opencode-go"].Models["deepseek-v4.1-flash"]
+	if m.Name != "DeepSeek V4.1 Flash" || m.ContextWindow != 1000000 || m.MaxTokens != 32768 || m.InputCost != 0.30 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
+		t.Fatalf("Enter-only update changed model: %+v", m)
+	}
+	// Typing new values updates only those fields; Enter keeps the rest.
+	s = &session{cfg: cfg, mode: core.PermissionChat, modelRef: "opencode-go/deepseek-v4.1-flash", opts: Options{WorkDir: ws}}
+	s.startWizard()
+	answers := []string{"", "", "", "", "DeepSeek V4.1 Flash (updated)", "2000000", "65536", "", "", "0.5", "", "", "", "", ""}
+	for i, ans := range answers {
+		if !s.wizard {
+			t.Fatalf("wizard ended before answer %d", i)
+		}
+		s.handleWizardInput(ans)
+	}
+	if s.wizard {
+		t.Fatal("wizard did not finish after edits")
+	}
+	cfg, err = config.Load("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m = cfg.Providers["opencode-go"].Models["deepseek-v4.1-flash"]
+	if m.Name != "DeepSeek V4.1 Flash (updated)" || m.ContextWindow != 2000000 || m.MaxTokens != 65536 || m.InputCost != 0.5 || m.OutputCost != 1.20 || m.CacheReadCost != 0.006 || m.Currency != "USD" {
+		t.Fatalf("edited model = %+v", m)
+	}
+	if cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
+		t.Fatalf("default-model changed: %q", cfg.DefaultModel)
+	}
+}
+
 func TestTUIEnergySetShowClearAndCalibrate(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()

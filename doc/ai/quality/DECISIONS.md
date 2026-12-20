@@ -1057,3 +1057,15 @@ bash-команды; workspace и подкаталоги, `global` — все п
 значения передаются в `WizardOptions`. Последствия: `REQ-CFG-013`,
 `internal/tui/commands.go`, руководство RU/EN, план 0060, тесты
 `TestTUIWizardPricingAndLocalEnergySteps` и wizard-сценарии.
+
+`D-78` ПРИНЯТО 2026-12-20 (идея Автора в коридоре 0.0.1). TUI `/wizard`
+используется и для обновления существующей конфигурации без ручной правки
+YAML: поля предзаполняются текущими значениями provider/api/base-url/
+model/name/context-window/max-tokens/цен/энергии/валюты; `Enter` сохраняет
+старое значение, ввод нового обновляет только изменённое поле; пустой API
+key сохраняет существующий credential; при `default-model`
+`last`/`default`/`auto` шаг сохранения по `Enter` не заменяет селектор
+явной ссылкой; для не-default модели `save` по умолчанию `n`. Последствия:
+`REQ-CFG-013`, `internal/tui/commands.go` (`wizardDefaultsFromConfig`,
+`prepareWizardSteps`, `wizardPrompt`), руководство RU/EN, план 0060,
+тест `TestTUIWizardUpdatesExistingModelOnEnterAndEdit`.

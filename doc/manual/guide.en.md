@@ -148,7 +148,11 @@ with `we config model add|edit` flags, the optional `/wizard` step,
 `we models energy`, or TUI `/energy`. The `/wizard` also asks optional
 `context-window` (tokens) and `max-tokens` (max output tokens); empty
 input leaves them unset, and pricing prompts explicitly mean price per
-1M tokens (not the context window). Calibration `we models calibrate`
+1M tokens (not the context window). Running `/wizard` again edits the
+current model: prompts are prefilled with current values, `Enter` keeps
+the old value, a new value updates only that field, an empty API key
+keeps the existing credential, and a `last`/`default`/`auto` selector is
+preserved on `Enter`. Calibration `we models calibrate`
 runs a deterministic needle benchmark, verifies the answer, computes the
 median `power-watts × duration / total_tokens`, and saves it to
 `models.yaml`. When `energy-j-per-token` is set, energy is computed from

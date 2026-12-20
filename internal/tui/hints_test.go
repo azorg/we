@@ -251,7 +251,7 @@ func TestWizardInlinePromptEchoAndEsc(t *testing.T) {
 	s.renderRawAt(f, []rune("secret-token"), 80, 24)
 	data, _ = os.ReadFile(f.Name())
 	text := string(data)
-	if !strings.Contains(text, "API key (optional, hidden; empty=skip): ************") {
+	if !strings.Contains(text, "API key (optional, hidden; empty=keep/skip): ************") {
 		t.Errorf("masked inline API key missing: %q", text)
 	}
 	if strings.Contains(text, "secret-token") {
