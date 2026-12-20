@@ -23,7 +23,7 @@ func readPromptStdin(streams IO) string {
 			return ""
 		}
 	}
-	data, err := io.ReadAll(io.LimitReader(streams.Stdin, 4<<20))
+	data, err := io.ReadAll(io.LimitReader(streams.Stdin, DefaultStdinReadLimit))
 	if err != nil {
 		return ""
 	}
@@ -84,8 +84,8 @@ func expandAtInput(prompt, workDir string) (string, []llm.ContentBlock, error) {
 					return "", nil, fmt.Errorf("read %s: %w", rel, err)
 				}
 				content := string(data)
-				if len(content) > 256*1024 {
-					content = content[:256*1024] + "\n...[truncated]"
+				if len(content) > DefaultInputFileLimit {
+					content = content[:DefaultInputFileLimit] + "\n...[truncated]"
 				}
 				out.WriteString("\n\n--- file: ")
 				out.WriteString(rel)

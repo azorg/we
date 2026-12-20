@@ -30,14 +30,14 @@ func llmTimeoutFromConfig(cfg config.Config) time.Duration {
 	if cfg.Limits.LLMTimeoutSeconds > 0 {
 		return time.Duration(cfg.Limits.LLMTimeoutSeconds) * time.Second
 	}
-	return 90 * time.Second
+	return time.Duration(config.DefaultLLMTimeoutSeconds) * time.Second
 }
 
 func extensionTimeoutFromConfig(cfg config.Config) time.Duration {
 	if cfg.Limits.ExtensionTimeoutSeconds > 0 {
 		return time.Duration(cfg.Limits.ExtensionTimeoutSeconds) * time.Second
 	}
-	return 5 * time.Second
+	return time.Duration(config.DefaultExtensionTimeoutSeconds) * time.Second
 }
 
 func sessionMaxDurationFromConfig(cfg config.Config) time.Duration {

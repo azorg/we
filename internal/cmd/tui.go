@@ -290,7 +290,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		resp, err := client.Messages(ctx, llm.Request{
 			Model:     resolved.Model,
-			MaxTokens: 512,
+			MaxTokens: llm.DefaultMaxTokens,
 			Messages:  []llm.Message{{Role: "user", Content: engine.Mask(prompt)}},
 		})
 		if err != nil {

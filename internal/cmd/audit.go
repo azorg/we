@@ -151,12 +151,12 @@ func runAuditExport(streams IO, args []string) int {
 		_, _ = streams.Stdout.Write(data)
 		return 0
 	}
-	if err := os.MkdirAll(filepath.Dir(output), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(output), DefaultDirPerm); err != nil {
 		fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
 		return 1
 	}
 	tmp := output + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, DefaultFilePerm); err != nil {
 		fmt.Fprintf(streams.Stderr, "we audit export: %v\n", err)
 		return 1
 	}

@@ -19,23 +19,9 @@ import (
 	"github.com/azorg/we/pkg/compaction"
 )
 
-const (
-	agentDefaultMaxTokens          = 8192
-	agentDefaultMaxSteps           = 100
-	agentStepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
-)
-
 // TurnDecision controls whether the stateful agent loop ends or continues
 // after a completed turn.
 type TurnDecision string
-
-const (
-	// TurnEnd stops the current Run after the completed turn.
-	TurnEnd TurnDecision = "end"
-	// TurnContinue asks the loop to make another model call even without a
-	// tool call or queued message.
-	TurnContinue TurnDecision = "continue"
-)
 
 // Turn describes one completed assistant turn for FinishTurn hooks.
 type Turn struct {
@@ -114,10 +100,10 @@ func NewAgent(opts Options) (*Agent, error) {
 		return nil, fmt.Errorf("core: missing model")
 	}
 	if opts.MaxTokens <= 0 {
-		opts.MaxTokens = agentDefaultMaxTokens
+		opts.MaxTokens = DefaultMaxTokens
 	}
 	if opts.MaxSteps <= 0 {
-		opts.MaxSteps = agentDefaultMaxSteps
+		opts.MaxSteps = DefaultMaxSteps
 	}
 	if opts.Mode == "" {
 		opts.Mode = PermissionChat
@@ -352,7 +338,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		var toolDefs []llm.Tool
 		reqSystem := a.system
 		if finalizing {
-			reqSystem = strings.TrimRight(a.system, "\n") + "\n\n" + agentStepLimitFinalInstruction + "\n"
+			reqSystem = strings.TrimRight(a.system, "\n") + "\n\n" + stepLimitFinalInstruction + "\n"
 		} else {
 			toolDefs = toolDefinitions(a.reg, a.opts.Subagents != nil)
 		}

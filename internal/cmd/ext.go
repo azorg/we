@@ -163,11 +163,11 @@ func runExtLint(streams IO, args []string) int {
 		} else {
 			switch strings.ToLower(strings.TrimSpace(m.Runtime)) {
 			case "lua":
-				rt, lerr := ext.StartLua(dir, m, ext.LuaOptions{Timeout: 2 * time.Second})
+				rt, lerr := ext.StartLua(dir, m, ext.LuaOptions{Timeout: DefaultLuaTimeout})
 				if lerr != nil {
 					ds = append(ds, ext.Diagnostic{Field: "runtime", Message: lerr.Error()})
 				} else {
-					ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+					ctx, cancel := context.WithTimeout(context.Background(), DefaultLuaTimeout)
 					_, rerr := rt.Register(ctx)
 					cancel()
 					if rerr != nil {
@@ -185,13 +185,13 @@ func runExtLint(streams IO, args []string) int {
 					cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
 					if out, berr := cmd.CombinedOutput(); berr != nil {
 						msg := strings.TrimSpace(string(out))
-						if len(msg) > 400 {
-							msg = msg[len(msg)-400:]
+						if len(msg) > DefaultExtBuildOutputLimit {
+							msg = msg[len(msg)-DefaultExtBuildOutputLimit:]
 						}
 						ds = append(ds, ext.Diagnostic{Field: "runtime", Message: "go build failed: " + berr.Error() + ": " + msg})
 						break
 					}
-					_ = os.Chmod(tempBin, 0o755)
+					_ = os.Chmod(tempBin, DefaultGeneratedExtBinaryPerm)
 					testManifest.Entry = ".we-test-bin"
 				}
 				defer func() {
@@ -203,7 +203,7 @@ func runExtLint(streams IO, args []string) int {
 				if rerr != nil {
 					ds = append(ds, ext.Diagnostic{Field: "runtime", Message: rerr.Error()})
 				} else {
-					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+					ctx, cancel := context.WithTimeout(context.Background(), DefaultRuntimeProbeTimeout)
 					_, ierr := rc.Initialize(ctx)
 					if ierr == nil {
 						_, ierr = rc.Register(ctx)
@@ -247,7 +247,7 @@ func runExtInvoke(streams IO, args []string) int {
 	fs := flag.NewFlagSet("ext invoke", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var timeout time.Duration
-	fs.DurationVar(&timeout, "timeout", 5*time.Second, "invoke timeout")
+	fs.DurationVar(&timeout, "timeout", DefaultExtensionTimeout, "invoke timeout")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext invoke: %v\n", err)
 		return 2
@@ -403,18 +403,18 @@ func ensureSigningKey(streams IO, keyPath string) (string, error) {
 	} else if !os.IsNotExist(err) {
 		return "", err
 	}
-	if err := os.MkdirAll(filepath.Dir(keyPath), 0o700); err != nil && filepath.Dir(keyPath) != "." {
+	if err := os.MkdirAll(filepath.Dir(keyPath), DefaultSigningKeyDirPerm); err != nil && filepath.Dir(keyPath) != "." {
 		return "", err
 	}
 	priv, pub, fp, err := ext.GenerateSigningKey()
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(keyPath, priv, 0o600); err != nil {
+	if err := os.WriteFile(keyPath, priv, DefaultSigningKeyFilePerm); err != nil {
 		return "", err
 	}
 	pubPath := publicKeyForPrivate(keyPath)
-	if err := os.WriteFile(pubPath, pub, 0o644); err != nil {
+	if err := os.WriteFile(pubPath, pub, DefaultSigningPubFilePerm); err != nil {
 		return "", err
 	}
 	fmt.Fprintf(streams.Stderr, "we: generated signing key %s (0600) and public key %s (0644); fingerprint: %s\n", keyPath, pubPath, fp)
@@ -569,15 +569,15 @@ func runExtKeygen(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
-	if err := os.MkdirAll(filepath.Dir(out), 0o755); err != nil && filepath.Dir(out) != "." {
+	if err := os.MkdirAll(filepath.Dir(out), DefaultGeneratedExtBinaryPerm); err != nil && filepath.Dir(out) != "." {
 		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
-	if err := os.WriteFile(out+".key", priv, 0o600); err != nil {
+	if err := os.WriteFile(out+".key", priv, DefaultSigningKeyFilePerm); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}
-	if err := os.WriteFile(out+".pub", pub, 0o644); err != nil {
+	if err := os.WriteFile(out+".pub", pub, DefaultSigningPubFilePerm); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
 		return 1
 	}

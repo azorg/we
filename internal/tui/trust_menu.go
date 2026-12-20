@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/perm"
@@ -199,7 +198,7 @@ func (s *session) trustMenuLines() []string {
 				lines = append(lines, "  …")
 				break
 			}
-			lines = append(lines, trimMenuLine(fmt.Sprintf("  %d) [%s] %s %s %q id=%s", i+1, e.Source, e.Effect, e.Tool, e.Resource, e.ID), 78))
+			lines = append(lines, trimMenuLine(fmt.Sprintf("  %d) [%s] %s %s %q id=%s", i+1, e.Source, e.Effect, e.Tool, e.Resource, e.ID), menuWrapWidth))
 		}
 	case "reset":
 		lines = []string{
@@ -213,7 +212,7 @@ func (s *session) trustMenuLines() []string {
 		}
 	}
 	if m.message != "" {
-		lines = append(lines, trimMenuLine("note: "+m.message, 78))
+		lines = append(lines, trimMenuLine("note: "+m.message, menuWrapWidth))
 	}
 	return lines
 }
@@ -544,7 +543,7 @@ func (s *session) finishTrustApproval(decision core.ApprovalDecision, output str
 
 func (s *session) handleTrustMenuRawByte(b byte, fd uintptr, out *os.File) {
 	if b == 27 {
-		next, ok, err := readInputByte(s.rawReader, fd, 100*time.Millisecond)
+		next, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
 		if err != nil || !ok {
 			done, decision, output, close := s.handleTrustMenuKey("esc")
 			s.applyTrustMenuResult(done, decision, output, close, "esc")

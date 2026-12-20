@@ -6,6 +6,21 @@ The package exposes a small registry of JSON-Schema tools. It performs no
 permission checks itself: core/agent code decides whether a tool is allowed
 under the active permission mode before calling Execute.
 
+CONSTANTS
+
+const (
+	// DefaultBashTimeout is the default shell command timeout.
+	DefaultBashTimeout = 30 * time.Second
+	// DefaultMaxReadBytes caps read tool output by default.
+	DefaultMaxReadBytes = 256 * 1024
+	// DefaultMaxOutputBytes caps captured shell output by default.
+	DefaultMaxOutputBytes = 64 * 1024
+	// DefaultMaxSearchLines caps grep matches by default.
+	DefaultMaxSearchLines = 200
+)
+    Default runtime limits used when Limits leaves a field zero.
+
+
 FUNCTIONS
 
 func CallResource(tool string, input json.RawMessage) string
@@ -32,18 +47,25 @@ type Handler func(ctx context.Context, workDir string, input json.RawMessage, po
 type Limits struct {
 	// BashTimeout is the default shell command timeout.
 	BashTimeout time.Duration
+
 	// MaxOutputBytes caps captured shell output.
 	MaxOutputBytes int
+
 	// MaxReadBytes caps read tool output.
 	MaxReadBytes int
+
 	// MaxSearchLines caps grep matches.
 	MaxSearchLines int
+
 	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
 	SnapshotDir string
+
 	// MemoryMB caps shell virtual memory (0: unlimited).
 	MemoryMB int
+
 	// ProcessMax caps shell process count (0: unlimited).
 	ProcessMax int
+
 	// FileSizeMB caps shell file writes in MB (0: unlimited).
 	FileSizeMB int
 }
@@ -53,14 +75,19 @@ type Limits struct {
 type Policy struct {
 	// AllowOutsideWorkspace permits paths outside the workspace root.
 	AllowOutsideWorkspace bool
+
 	// AllowProtectedWrites permits writes to agent config/rules/Git/CI paths.
 	AllowProtectedWrites bool
+
 	// AllowPrivilegeEscalation permits su/sudo/doas/pkexec/setuid actions.
 	AllowPrivilegeEscalation bool
+
 	// AllowDestructive permits destructive commands (rm -rf, dd, reset --hard).
 	AllowDestructive bool
+
 	// AllowNetwork permits network/exfiltration commands.
 	AllowNetwork bool
+
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
 }

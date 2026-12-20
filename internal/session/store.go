@@ -20,13 +20,11 @@ import (
 	"github.com/azorg/we/internal/llm"
 )
 
-const sessionVersion = 1
-
 // NewID returns a unique session identifier.
 func NewID() string {
-	var b [6]byte
+	var b [sessionIDBytes]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("session-%d", time.Now().UnixNano())
+		return fmt.Sprintf(fallbackIDLayout, time.Now().UnixNano())
 	}
 	return fmt.Sprintf("%s-%s", time.Now().UTC().Format("20060102-150405"), hex.EncodeToString(b[:]))
 }
@@ -38,9 +36,9 @@ func DefaultDir() string {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return filepath.Join(".we", "sessions")
+		return filepath.Join(DefaultAgentDirName, DefaultSessionsDirName)
 	}
-	return filepath.Join(home, ".we", "sessions")
+	return filepath.Join(home, DefaultAgentDirName, DefaultSessionsDirName)
 }
 
 // FileStore stores one JSONL file per session.
@@ -72,7 +70,7 @@ func (s *FileStore) Save(_ context.Context, sess *Session) error {
 	sess.Header.Updated = now
 	sess.Header.Type = "header"
 	sess.Header.Version = sessionVersion
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+	if err := os.MkdirAll(s.Dir, sessionDirPerm); err != nil {
 		return fmt.Errorf("session: mkdir: %w", err)
 	}
 	var b strings.Builder
@@ -87,7 +85,7 @@ func (s *FileStore) Save(_ context.Context, sess *Session) error {
 	}
 	path := s.path(sess.Header.ID)
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o600); err != nil {
+	if err := os.WriteFile(tmp, []byte(b.String()), sessionFilePerm); err != nil {
 		return fmt.Errorf("session: write: %w", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
@@ -109,7 +107,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 	}
 	defer f.Close()
 	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	scanner.Buffer(make([]byte, scannerInitialBuffer), scannerMaxBuffer)
 	var sess *Session
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())

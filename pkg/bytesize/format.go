@@ -7,6 +7,11 @@ import (
 	"math"
 )
 
+const (
+	// formatScale converts the two-decimal rounding threshold.
+	formatScale = 100
+)
+
 var units = [...]string{"B", "K", "M", "G", "T", "P", "E"}
 
 // FormatUint formats a non-negative byte count with human-readable units.
@@ -23,7 +28,7 @@ func FormatUint(n uint64) string {
 		unit++
 	}
 	// Avoid showing e.g. "1024.00 K" when rounding reaches the next unit.
-	if unit < len(units)-1 && math.Round(value*100)/100 >= Base {
+	if unit < len(units)-1 && math.Round(value*formatScale)/formatScale >= Base {
 		value /= Base
 		unit++
 	}

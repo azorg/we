@@ -37,7 +37,7 @@ func snapshotBeforeWrite(path, workDir, dir string) (string, error) {
 	_, _ = rand.Read(rnd[:])
 	id := time.Now().UTC().Format("20060102T150405.000000000") + "-" + hex.EncodeToString(rnd[:])
 	sdir := filepath.Join(dir, id)
-	if err := os.MkdirAll(sdir, 0o700); err != nil {
+	if err := os.MkdirAll(sdir, snapshotDirPerm); err != nil {
 		return "", err
 	}
 	meta := SnapshotMeta{ID: id, Path: path, Existed: existed, Time: time.Now().UTC().Format(time.RFC3339Nano)}
@@ -45,7 +45,7 @@ func snapshotBeforeWrite(path, workDir, dir string) (string, error) {
 		meta.Rel = rel
 	}
 	if existed {
-		if err := os.WriteFile(filepath.Join(sdir, "content"), data, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(sdir, "content"), data, snapshotFilePerm); err != nil {
 			_ = os.RemoveAll(sdir)
 			return "", err
 		}
@@ -55,7 +55,7 @@ func snapshotBeforeWrite(path, workDir, dir string) (string, error) {
 		_ = os.RemoveAll(sdir)
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(sdir, "meta.json"), append(mb, '\n'), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(sdir, "meta.json"), append(mb, '\n'), snapshotFilePerm); err != nil {
 		_ = os.RemoveAll(sdir)
 		return "", err
 	}
@@ -120,11 +120,11 @@ func RestoreSnapshot(dir, id string) (SnapshotMeta, error) {
 	if err != nil {
 		return m, err
 	}
-	if err := os.MkdirAll(filepath.Dir(m.Path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(m.Path), dirPerm); err != nil {
 		return m, err
 	}
 	tmp := m.Path + ".restore.tmp"
-	if err := os.WriteFile(tmp, content, 0o644); err != nil {
+	if err := os.WriteFile(tmp, content, filePerm); err != nil {
 		return m, err
 	}
 	if err := os.Rename(tmp, m.Path); err != nil {

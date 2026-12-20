@@ -97,7 +97,7 @@ var setupAreaDefs = []setupAreaDef{
 	},
 	{
 		Name: "scroll-lines", Desc: "wheel scroll step",
-		Params: []setupParamDef{{Name: "scroll-lines", Key: "scroll-lines", Label: "Scroll lines", Choices: []string{"1", "2", "3"}, Kind: "int-positive"}},
+		Params: []setupParamDef{{Name: "scroll-lines", Key: "scroll-lines", Label: "Scroll lines", Choices: scrollLineChoices(), Kind: "int-positive"}},
 	},
 	{
 		Name: "quiet-startup", Desc: "startup greeting",
@@ -722,6 +722,15 @@ func setupParseFloat(key, raw string) (float64, error) {
 	return v, nil
 }
 
+// scrollLineChoices returns the allowed scroll-lines values as strings.
+func scrollLineChoices() []string {
+	choices := make([]string, 0, config.MaxScrollLines-config.MinScrollLines+1)
+	for n := config.MinScrollLines; n <= config.MaxScrollLines; n++ {
+		choices = append(choices, strconv.Itoa(n))
+	}
+	return choices
+}
+
 func setupParseEnum(key, raw string, allowed []string) (string, error) {
 	v := strings.ToLower(strings.TrimSpace(raw))
 	for _, a := range allowed {
@@ -795,9 +804,9 @@ func (s *session) applySetupKeyToConfig(c *config.Config, key, raw string) error
 		}
 		c.EnableSkillCommands = b
 	case "scroll-lines":
-		n, err := setupParseInt(key, raw, 1, false)
-		if err != nil || n > 3 {
-			return fmt.Errorf("%s must be 1..3", key)
+		n, err := setupParseInt(key, raw, config.MinScrollLines, false)
+		if err != nil || n > config.MaxScrollLines {
+			return fmt.Errorf("%s must be %d..%d", key, config.MinScrollLines, config.MaxScrollLines)
 		}
 		c.ScrollLines = n
 	case "quiet-startup":

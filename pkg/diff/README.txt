@@ -13,12 +13,16 @@ TYPES
 type Style struct {
 	// Colors enables ANSI SGR wrapping.
 	Colors bool
+
 	// Plus colors added lines (default green).
 	Plus string
+
 	// Minus colors removed lines (default red).
 	Minus string
+
 	// Hunk colors hunk headers (default cyan).
 	Hunk string
+
 	// Context is the SGR for context lines (empty = plain).
 	Context string
 }

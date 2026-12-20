@@ -8,6 +8,7 @@ import "github.com/azorg/we/internal/policy"
 
 ## Index
 
+- [Constants](#constants)
 - [func DefaultPath](#DefaultPath)
 - [type DenyRule](#DenyRule)
 - [type HookConfig](#HookConfig)
@@ -17,6 +18,25 @@ import "github.com/azorg/we/internal/policy"
   - [func (*Policy) CapMode](#Policy.CapMode)
   - [func (*Policy) Check](#Policy.Check)
   - [func (*Policy) RunHook](#Policy.RunHook)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultPolicyFileName"></a>
+<a name="DefaultPolicyDiskPath"></a>
+<a name="DefaultHookTimeout"></a>
+Default managed-policy values.
+
+```go
+const (
+	// DefaultPolicyFileName is the managed policy filename.
+	DefaultPolicyFileName = "policy.yaml"
+	// DefaultPolicyDiskPath is the system managed policy path.
+	DefaultPolicyDiskPath = "/etc/we"
+	// DefaultHookTimeout bounds a managed tool_call_before hook.
+	DefaultHookTimeout = 5 * time.Second
+)
+```
 
 <a name="DefaultPath"></a>
 ## func [DefaultPath](<policy.go#L49-L54>)

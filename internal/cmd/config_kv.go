@@ -240,8 +240,8 @@ func runConfigSet(streams IO, args []string) int {
 			c.FullscreenScrollbar = m
 		case "scroll-lines", "scrolllines":
 			n, err := strconv.Atoi(value)
-			if err != nil || n < 1 || n > 3 {
-				return fmt.Errorf("scroll-lines must be an integer 1..3")
+			if err != nil || n < config.MinScrollLines || n > config.MaxScrollLines {
+				return fmt.Errorf("scroll-lines must be an integer %d..%d", config.MinScrollLines, config.MaxScrollLines)
 			}
 			c.ScrollLines = n
 		case "double-escape-action", "doubleescapeaction":
@@ -464,9 +464,9 @@ func runConfigUnset(streams IO, args []string) int {
 	_, err := svc.Update(func(c *config.Config) error {
 		switch key {
 		case "theme":
-			c.Theme = "dark"
+			c.Theme = config.DefaultTheme
 		case "permission-mode", "permission_mode":
-			c.PermissionMode = "chat"
+			c.PermissionMode = config.DefaultPermissionMode
 		case "model", "default-model":
 			def := config.Default()
 			c.DefaultModel = def.DefaultModel
@@ -481,23 +481,23 @@ func runConfigUnset(streams IO, args []string) int {
 		case "log-level":
 			c.LogLevel = config.Default().LogLevel
 		case "tui-mode":
-			c.TuiMode = "fullscreen"
+			c.TuiMode = config.DefaultTuiMode
 		case "quiet-startup":
-			c.QuietStartup = "false"
+			c.QuietStartup = config.DefaultQuietStartup
 		case "mouse":
-			c.Mouse = true
+			c.Mouse = config.DefaultMouse
 		case "session-dir":
 			c.SessionDir = ""
 		case "fullscreen-scrollbar", "scrollbar":
-			c.FullscreenScrollbar = "always"
+			c.FullscreenScrollbar = config.DefaultFullscreenScrollbar
 		case "scroll-lines", "scrolllines":
-			c.ScrollLines = 3
+			c.ScrollLines = config.DefaultScrollLines
 		case "double-escape-action", "doubleescapeaction":
-			c.DoubleEscapeAction = "tree"
+			c.DoubleEscapeAction = config.DefaultDoubleEscapeAction
 		case "hide-thinking-block", "hidethinkingblock":
-			c.HideThinkingBlock = false
+			c.HideThinkingBlock = config.DefaultHideThinkingBlock
 		case "enable-skill-commands", "enableskillcommands":
-			c.EnableSkillCommands = true
+			c.EnableSkillCommands = config.DefaultEnableSkillCommands
 		case "redaction.entities":
 			c.Redaction.Entities = nil
 		case "redaction.allowlist":
@@ -505,7 +505,7 @@ func runConfigUnset(streams IO, args []string) int {
 		case "redaction.tags":
 			c.Redaction.Tags = nil
 		case "redaction.disable":
-			c.Redaction.Disable = false
+			c.Redaction.Disable = config.DefaultRedactionDisable
 		case "redaction.style":
 			c.Redaction.Style = ""
 		case "redaction.markers":
@@ -527,13 +527,13 @@ func runConfigUnset(streams IO, args []string) int {
 				c.Redaction.Markers.Escape = ""
 			}
 		case "compaction.enabled":
-			c.Compaction.Enabled = true
+			c.Compaction.Enabled = config.DefaultCompactionEnabled
 		case "compaction.reserve-tokens":
 			c.Compaction.ReserveTokens = config.Default().Compaction.ReserveTokens
 		case "compaction.keep-recent-tokens":
-			c.Compaction.KeepRecentTokens = 0
+			c.Compaction.KeepRecentTokens = config.DefaultCompactionKeepRecentTokens
 		case "compaction.branch-summary":
-			c.Compaction.BranchSummary = false
+			c.Compaction.BranchSummary = config.DefaultCompactionBranchSummary
 		case "ui.lang", "lang":
 			c.UI.Lang = config.Default().UI.Lang
 		case "subagent-max-depth":

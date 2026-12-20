@@ -50,7 +50,7 @@ func DefaultPath() string {
 	if p := strings.TrimSpace(os.Getenv("WE_MANAGED_POLICY")); p != "" {
 		return p
 	}
-	return filepath.Join("/etc", "we", "policy.yaml")
+	return filepath.Join(DefaultPolicyDiskPath, DefaultPolicyFileName)
 }
 
 // Load reads the managed policy. A missing file returns (nil, nil); an
@@ -80,10 +80,10 @@ func LoadPath(path string) (*Policy, error) {
 		return nil, fmt.Errorf("policy: decode %s: %w", path, err)
 	}
 	if p.Version == 0 {
-		p.Version = 1
+		p.Version = policyVersion
 	}
-	if p.Version != 1 {
-		return nil, fmt.Errorf("policy: unsupported version %d (want 1)", p.Version)
+	if p.Version != policyVersion {
+		return nil, fmt.Errorf("policy: unsupported version %d (want %d)", p.Version, policyVersion)
 	}
 	if p.PermissionMode != "" {
 		m, err := perm.ParseMode(p.PermissionMode)
@@ -207,7 +207,7 @@ func (p *Policy) RunHook(ctx context.Context, tool, resource string, input []byt
 	}
 	timeout := time.Duration(p.ToolCallBefore.TimeoutSeconds) * time.Second
 	if timeout <= 0 {
-		timeout = 5 * time.Second
+		timeout = DefaultHookTimeout
 	}
 	hctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

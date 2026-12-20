@@ -17,8 +17,6 @@ import (
 	"github.com/azorg/we/version"
 )
 
-const maxErrorBody = 512
-
 // ErrMissingAPIKey is returned when no API key is supplied.
 var ErrMissingAPIKey = errors.New("llm: missing API key")
 
@@ -80,7 +78,7 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
 	}
 	return c.Messages(ctx, Request{
 		Model:     model,
-		MaxTokens: 512,
+		MaxTokens: DefaultMaxTokens,
 		Messages:  []Message{{Role: "user", Content: prompt}},
 	})
 }
@@ -98,7 +96,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 		return nil, ErrMissingModel
 	}
 	if req.MaxTokens <= 0 {
-		req.MaxTokens = 512
+		req.MaxTokens = DefaultMaxTokens
 	}
 	wire := struct {
 		Model     string         `json:"model"`
@@ -145,11 +143,11 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
 		return nil, fmt.Errorf("llm: read response: %w", err)
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
 		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
 	}
 	var out Response
@@ -192,7 +190,7 @@ func convertAnthropicMessages(messages []Message) []Message {
 
 // newSessionID returns a random 128-bit hex session identifier.
 func newSessionID() string {
-	var b [16]byte
+	var b [sessionIDBytes]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "we-session"
 	}
@@ -223,7 +221,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		return nil, ErrMissingModel
 	}
 	if req.MaxTokens <= 0 {
-		req.MaxTokens = 512
+		req.MaxTokens = DefaultMaxTokens
 	}
 	req.Stream = true
 	reqWire := struct {
@@ -271,11 +269,11 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	}
 	defer resp.Body.Close()
 	if !isEventStream(resp.Header.Get("Content-Type")) {
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 		if err != nil {
 			return nil, fmt.Errorf("llm: read response: %w", err)
 		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
 			return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
 		}
 		var out Response
@@ -285,8 +283,8 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		out.WireBytes = len(raw)
 		return &out, nil
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
 		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
 	}
 	type blockState struct {

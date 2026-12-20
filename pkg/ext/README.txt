@@ -1,6 +1,42 @@
 package ext // import "github.com/azorg/we/pkg/ext"
 
 
+CONSTANTS
+
+const (
+	// ManifestFileName is the default extension manifest filename.
+	ManifestFileName = "manifest.yaml"
+)
+    Immutable extension contract, filesystem and sandbox constants.
+
+const (
+	// DefaultTimeout bounds each Lua call.
+	DefaultTimeout = 5 * time.Second
+	// DefaultMaxScriptBytes limits Lua/process entry script size.
+	DefaultMaxScriptBytes = 1 << 20
+	// DefaultMaxResultBytes limits values returned by extensions.
+	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogs caps retained extension log lines.
+	DefaultMaxLogs = 200
+	// DefaultProcessTimeout bounds each process-runtime RPC call.
+	DefaultProcessTimeout = 15 * time.Second
+	// DefaultCloseTimeout bounds graceful runtime shutdown.
+	DefaultCloseTimeout = 2 * time.Second
+	// DefaultMaxPackEntryBytes caps one unpacked pack entry.
+	DefaultMaxPackEntryBytes = 64 << 20
+	// DefaultMaxPackMetaBytes caps pack metadata entries.
+	DefaultMaxPackMetaBytes = 1 << 20
+	// DefaultScannerInitialBytes and DefaultScannerMaxBytes bound line scanning.
+	DefaultScannerInitialBytes = 64 * 1024
+	DefaultScannerMaxBytes     = 1024 * 1024
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultStateFileName is the default extension state filename.
+	DefaultStateFileName = "extensions.yaml"
+)
+    Default extension runtime and manifest values.
+
+
 FUNCTIONS
 
 func DescriptionText(d any) string
@@ -119,14 +155,19 @@ type InstallOptions struct {
 type LuaOptions struct {
 	// Timeout limits each initialization/invoke/event call (default 5s).
 	Timeout time.Duration
+
 	// MaxScriptBytes limits the entry script size (default 1 MiB).
 	MaxScriptBytes int
+
 	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
 	MaxResultBytes int
+
 	// MaxLogs caps retained log lines (default 200).
 	MaxLogs int
+
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 }
@@ -166,20 +207,28 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error
 type Manifest struct {
 	// Name is the extension identifier.
 	Name string `yaml:"name" json:"name"`
+
 	// Version is the SemVer version.
 	Version string `yaml:"version" json:"version"`
+
 	// APIVersion must be "1".
 	APIVersion string `yaml:"api_version" json:"api_version"`
+
 	// Runtime is prompt, lua, go, python, mcp, or skill.
 	Runtime string `yaml:"runtime" json:"runtime"`
+
 	// Description is a string or {ru,en} mapping.
 	Description any `yaml:"description,omitempty" json:"description,omitempty"`
+
 	// Entry is the entry file relative to the extension directory.
 	Entry string `yaml:"entry,omitempty" json:"entry,omitempty"`
+
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
+
 	// Provides lists tools/commands/hooks/providers.
 	Provides map[string]any `yaml:"provides,omitempty" json:"provides,omitempty"`
+
 	// Flags lists registered long flags.
 	Flags []string `yaml:"flags,omitempty" json:"flags,omitempty"`
 }
@@ -220,8 +269,10 @@ func LoadPrompts(roots ...string) []Prompt
 type Registration struct {
 	// Tools are tool definitions advertised by the extension.
 	Tools []any `json:"tools,omitempty"`
+
 	// Commands are command definitions advertised by the extension.
 	Commands []any `json:"commands,omitempty"`
+
 	// Hooks are hook names advertised by the extension.
 	Hooks []any `json:"hooks,omitempty"`
 }

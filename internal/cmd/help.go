@@ -982,8 +982,8 @@ func wrapWords(text string, width int) []string {
 
 func printWrappedRow(w io.Writer, left, text string, width int) {
 	avail := width - len([]rune(left))
-	if avail < 10 {
-		avail = 10
+	if avail < DefaultHelpMinAvail {
+		avail = DefaultHelpMinAvail
 	}
 	parts := wrapWords(text, avail)
 	fmt.Fprintf(w, "%s%s\n", left, parts[0])
@@ -1017,18 +1017,18 @@ func printHelp(w io.Writer, name, mode string) bool {
 		return true
 	}
 	fmt.Fprintf(w, "we %s\n", version.BuildInfo())
-	for _, l := range wrapWords(spec.Summary, 80) {
+	for _, l := range wrapWords(spec.Summary, DefaultHelpWidth) {
 		fmt.Fprintln(w, l)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Usage:")
-	for _, l := range wrapWords(spec.Usage, 78) {
+	for _, l := range wrapWords(spec.Usage, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
 	fmt.Fprintln(w)
 	if spec.Description != "" {
 		fmt.Fprintln(w, "Description:")
-		for _, l := range wrapWords(spec.Description, 78) {
+		for _, l := range wrapWords(spec.Description, DefaultHelpWrapWidth) {
 			fmt.Fprintf(w, "  %s\n", l)
 		}
 		fmt.Fprintln(w)
@@ -1036,14 +1036,14 @@ func printHelp(w io.Writer, name, mode string) bool {
 	if len(spec.Commands) > 0 {
 		fmt.Fprintln(w, "Commands:")
 		for _, c := range spec.Commands {
-			printWrappedRow(w, fmt.Sprintf("  %-12s ", c[0]), c[1], 80)
+			printWrappedRow(w, fmt.Sprintf("  %-12s ", c[0]), c[1], DefaultHelpWidth)
 		}
 		fmt.Fprintln(w)
 	}
 	if len(spec.Env) > 0 {
 		fmt.Fprintln(w, "Environment:")
 		for _, e := range spec.Env {
-			printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], 80)
+			printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], DefaultHelpWidth)
 		}
 		fmt.Fprintln(w)
 	}
@@ -1055,7 +1055,7 @@ func printHelp(w io.Writer, name, mode string) bool {
 	if len(spec.Examples) > 0 {
 		fmt.Fprintln(w, "Examples:")
 		for _, ex := range spec.Examples {
-			printWrappedRow(w, "  ", ex, 80)
+			printWrappedRow(w, "  ", ex, DefaultHelpWidth)
 		}
 		fmt.Fprintln(w)
 	}
@@ -1071,20 +1071,20 @@ func printTopHelp(w io.Writer, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	for _, l := range wrapWords(spec.Summary, 80) {
+	for _, l := range wrapWords(spec.Summary, DefaultHelpWidth) {
 		fmt.Fprintln(w, l)
 	}
 	fmt.Fprintf(w, "version %s\n\n", version.BuildInfo())
 	fmt.Fprintln(w, "Usage:")
-	for _, l := range wrapWords(spec.Usage, 78) {
+	for _, l := range wrapWords(spec.Usage, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
-	for _, l := range wrapWords(`we [global flags] -p "<prompt>"`, 78) {
+	for _, l := range wrapWords(`we [global flags] -p "<prompt>"`, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Description:")
-	for _, l := range wrapWords(spec.Description, 78) {
+	for _, l := range wrapWords(spec.Description, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
 	fmt.Fprintln(w)
@@ -1101,12 +1101,12 @@ func printTopHelp(w io.Writer, mode string) bool {
 		if app, ok := apps[n]; ok {
 			desc = app.Description()
 		}
-		printWrappedRow(w, fmt.Sprintf("  %-10s ", n), desc, 80)
+		printWrappedRow(w, fmt.Sprintf("  %-10s ", n), desc, DefaultHelpWidth)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Environment:")
 	for _, e := range spec.Env {
-		printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], 80)
+		printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], DefaultHelpWidth)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Flags:")
@@ -1114,7 +1114,7 @@ func printTopHelp(w io.Writer, mode string) bool {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Examples:")
 	for _, ex := range spec.Examples {
-		printWrappedRow(w, "  ", ex, 80)
+		printWrappedRow(w, "  ", ex, DefaultHelpWidth)
 	}
 	fmt.Fprintln(w)
 	return true
@@ -1133,7 +1133,7 @@ func printHelpFlags(w io.Writer, flags []helpFlag) {
 		if f.Default != "" {
 			desc += " (default " + f.Default + ")"
 		}
-		for _, l := range wrapWords(desc, 72) {
+		for _, l := range wrapWords(desc, DefaultHelpDescWrapWidth) {
 			fmt.Fprintf(w, "    \t%s\n", l)
 		}
 	}

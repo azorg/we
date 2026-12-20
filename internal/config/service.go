@@ -221,10 +221,12 @@ func (c *Config) UpdateModel(provider, id string, m Model) error {
 type EnergyPatch struct {
 	// Clear resets power-watts, energy-price-kwh and energy-j-per-token to zero.
 	Clear bool
+
 	// PowerWatts, EnergyPriceKWh and EnergyJPerToken set fields when non-nil.
 	PowerWatts      *float64
 	EnergyPriceKWh  *float64
 	EnergyJPerToken *float64
+
 	// Currency optionally updates the model currency code.
 	Currency *string
 }
@@ -427,6 +429,7 @@ type WizardOptions struct {
 	EnergyPriceKWh  float64
 	EnergyJPerToken float64
 	SetDefault      bool
+
 	// DefaultModel optionally overrides default-model (provider/model[:thinking],
 	// last, default or auto) when SetDefault is true.
 	DefaultModel string

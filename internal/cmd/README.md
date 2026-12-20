@@ -18,10 +18,112 @@ of the same contract.
 
 ## Index
 
+- [Constants](#constants)
 - [func Main](#Main)
 - [type App](#App)
 - [type IO](#IO)
 - [type VersionInfo](#VersionInfo)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultDirPerm"></a>
+<a name="DefaultConfigDirPerm"></a>
+<a name="DefaultConfigFilePerm"></a>
+<a name="DefaultFilePerm"></a>
+<a name="DefaultPublicFilePerm"></a>
+Immutable CLI file permissions and shared defaults.
+
+```go
+const (
+	// DefaultDirPerm is the mode for CLI-created directories.
+	DefaultDirPerm = 0o700
+	// DefaultConfigDirPerm is the mode for config parent directories.
+	DefaultConfigDirPerm = 0o750
+	// DefaultConfigFilePerm is the mode for config files.
+	DefaultConfigFilePerm = 0o640
+	// DefaultFilePerm is the mode for generated diagnostic/export files.
+	DefaultFilePerm = 0o600
+	// DefaultPublicFilePerm is the mode for public key files.
+	DefaultPublicFilePerm = 0o644
+	// defaultDefaultExtensionTimeoutSeconds is the fallback extension timeout.
+	defaultDefaultExtensionTimeoutSeconds = 5
+)
+```
+
+<a name="DefaultExtensionTimeout"></a>
+<a name="DefaultLuaTimeout"></a>
+<a name="DefaultRuntimeProbeTimeout"></a>
+<a name="DefaultHTTPProbeTimeout"></a>
+<a name="DefaultMCPProbeTimeout"></a>
+<a name="DefaultMCPCallTimeout"></a>
+<a name="DefaultMCPRuntimeTimeout"></a>
+<a name="DefaultOAuthTimeout"></a>
+<a name="DefaultDiagAuditEntries"></a>
+<a name="DefaultExtBuildOutputLimit"></a>
+<a name="DefaultHelpWidth"></a>
+<a name="DefaultHelpWrapWidth"></a>
+<a name="DefaultHelpDescWrapWidth"></a>
+<a name="DefaultHelpMinAvail"></a>
+<a name="DefaultStdinReadLimit"></a>
+<a name="DefaultInputFileLimit"></a>
+<a name="DefaultRPCScannerInitialBytes"></a>
+<a name="DefaultRPCScannerMaxBytes"></a>
+<a name="DefaultSigningKeyDirPerm"></a>
+<a name="DefaultSigningKeyFilePerm"></a>
+<a name="DefaultSigningPubFilePerm"></a>
+<a name="DefaultGeneratedExtBinaryPerm"></a>
+<a name="DefaultProbeServerErrorMin"></a>
+Default CLI timeouts, limits and permissions.
+
+```go
+const (
+	// DefaultExtensionTimeout bounds extension registration/invocation.
+	DefaultExtensionTimeout = time.Duration(config.DefaultExtensionTimeoutSeconds) * time.Second
+	// DefaultLuaTimeout bounds the Lua runtime smoke check.
+	DefaultLuaTimeout = 2 * time.Second
+	// DefaultRuntimeProbeTimeout bounds a Go/Python runtime smoke check.
+	DefaultRuntimeProbeTimeout = 5 * time.Second
+	// DefaultHTTPProbeTimeout bounds provider endpoint probes.
+	DefaultHTTPProbeTimeout = 2 * time.Second
+	// DefaultMCPProbeTimeout bounds MCP initialize/tools probes.
+	DefaultMCPProbeTimeout = 5 * time.Second
+	// DefaultMCPCallTimeout bounds MCP probe/call commands.
+	DefaultMCPCallTimeout = 20 * time.Second
+	// DefaultMCPRuntimeTimeout bounds MCP runtime calls.
+	DefaultMCPRuntimeTimeout = 10 * time.Second
+	// DefaultOAuthTimeout bounds interactive OAuth login.
+	DefaultOAuthTimeout = mcp.DefaultOAuthTimeout
+	// DefaultDiagAuditEntries caps audit entries included in diagnostics.
+	DefaultDiagAuditEntries = 200
+	// DefaultExtBuildOutputLimit truncates extension build diagnostics.
+	DefaultExtBuildOutputLimit = 400
+	// DefaultHelpWidth is the default CLI help wrap width.
+	DefaultHelpWidth = 80
+	// DefaultHelpWrapWidth is the wrapped body width in help output.
+	DefaultHelpWrapWidth = 78
+	// DefaultHelpDescWrapWidth is the wrapped description width in help output.
+	DefaultHelpDescWrapWidth = 72
+	// DefaultHelpMinAvail is the minimum help width.
+	DefaultHelpMinAvail = 10
+	// DefaultStdinReadLimit bounds piped stdin input.
+	DefaultStdinReadLimit = 4 << 20
+	// DefaultInputFileLimit bounds an explicit text attachment read.
+	DefaultInputFileLimit = 256 * 1024
+	// DefaultRPCScannerInitialBytes and DefaultRPCScannerMaxBytes bound RPC lines.
+	DefaultRPCScannerInitialBytes = 64 * 1024
+	DefaultRPCScannerMaxBytes     = 4 * 1024 * 1024
+	// DefaultSigningKeyDirPerm, DefaultSigningKeyFilePerm and
+	// DefaultSigningPubFilePerm are signing key permissions.
+	DefaultSigningKeyDirPerm  = 0o700
+	DefaultSigningKeyFilePerm = 0o600
+	DefaultSigningPubFilePerm = 0o644
+	// DefaultGeneratedExtBinaryPerm is the mode for a temporary built binary.
+	DefaultGeneratedExtBinaryPerm = 0o755
+	// DefaultProbeServerErrorMin is the first HTTP status reported as server error.
+	DefaultProbeServerErrorMin = 500
+)
+```
 
 <a name="Main"></a>
 ## func [Main](<cmd.go#L20-L217>)

@@ -386,7 +386,7 @@ func runMCPProbe(streams IO, args []string) int {
 		return 1
 	}
 	defer c.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultMCPCallTimeout)
 	defer cancel()
 	info, err := c.Initialize(ctx)
 	if err != nil {
@@ -459,7 +459,7 @@ func runMCPCall(streams IO, args []string) int {
 		return 1
 	}
 	defer c.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), DefaultMCPCallTimeout)
 	defer cancel()
 	if _, err := c.Initialize(ctx); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp call: initialize: %v\n", err)
@@ -506,7 +506,7 @@ func runMCPLogin(streams IO, args []string) int {
 	var project string
 	var timeout int
 	fs.StringVar(&project, "project", "", "workspace path for project overlay")
-	fs.IntVar(&timeout, "timeout", 300, "OAuth sign-in timeout in seconds")
+	fs.IntVar(&timeout, "timeout", int(DefaultOAuthTimeout/time.Second), "OAuth sign-in timeout in seconds")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
 		return 2

@@ -1,6 +1,31 @@
 package markdown // import "github.com/azorg/we/pkg/markdown"
 
 
+CONSTANTS
+
+const (
+	// DefaultHeadingStyle is the heading SGR color.
+	DefaultHeadingStyle = "38;5;39;1"
+	// DefaultBoldStyle is the bold SGR color.
+	DefaultBoldStyle = "1"
+	// DefaultCodeStyle is the inline code SGR color.
+	DefaultCodeStyle = "38;5;214"
+	// DefaultCodeBlockStyle is the code block SGR color.
+	DefaultCodeBlockStyle = "38;5;250"
+	// DefaultLinkStyle is the link SGR color.
+	DefaultLinkStyle = "38;5;45"
+	// DefaultMutedStyle is the muted SGR color.
+	DefaultMutedStyle = "38;5;244"
+	// DefaultPlusStyle is the diff addition SGR color.
+	DefaultPlusStyle = "38;5;78"
+	// DefaultMinusStyle is the diff deletion SGR color.
+	DefaultMinusStyle = "38;5;203"
+	// DefaultHunkStyle is the diff hunk SGR color.
+	DefaultHunkStyle = "38;5;51"
+)
+    DefaultStyle ANSI colors.
+
+
 FUNCTIONS
 
 func HiddenRune(r rune) bool
@@ -33,22 +58,31 @@ TYPES
 type Style struct {
 	// Colors enables ANSI SGR wrapping.
 	Colors bool
+
 	// Text colors plain text not matched by inline rules.
 	Text string
+
 	// Background sets a base background SGR for every rendered line.
 	Background string
+
 	// Heading colors headings (# .. ######).
 	Heading string
+
 	// Bold colors **bold** text.
 	Bold string
+
 	// Code colors inline `code`.
 	Code string
+
 	// CodeBlock is the base style for fenced code blocks.
 	CodeBlock string
+
 	// Link colors markdown links.
 	Link string
+
 	// Muted colors blockquotes/rules/indent markers.
 	Muted string
+
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string
 	Minus string

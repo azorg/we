@@ -34,6 +34,6 @@ func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte,
 func NotifyResize() (<-chan os.Signal, func()) { return nil, func() {} }
 
 // TermSize returns safe terminal defaults on this platform.
-func TermSize(f *os.File) (int, int) { return 80, 24 }
+func TermSize(f *os.File) (int, int) { return DefaultTermCols, DefaultTermRows }
 
 // EOF: "terminal_other.go"

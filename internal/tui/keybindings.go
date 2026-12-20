@@ -331,7 +331,7 @@ func (kb *Keybindings) Save() error {
 		path = keybindingsPath()
 		kb.Path = path
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), configDirPerm); err != nil {
 		return err
 	}
 	out := map[string]any{}
@@ -365,7 +365,7 @@ func (kb *Keybindings) Save() error {
 		return err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, configFilePerm); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {

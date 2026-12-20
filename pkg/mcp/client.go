@@ -89,7 +89,7 @@ func StartStdio(server Server) (*StdioClient, error) {
 		return nil, fmt.Errorf("mcp: start %s: %w", server.Command, err)
 	}
 	return &StdioClient{
-		cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, 64*1024), timeout: 15 * time.Second,
+		cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, bufioReaderBytes), timeout: DefaultTimeout,
 	}, nil
 }
 
@@ -108,7 +108,7 @@ func (c *StdioClient) Close() error {
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(2 * time.Second):
+	case <-time.After(DefaultCloseTimeout):
 		_ = c.cmd.Process.Kill()
 		<-done
 		return nil
@@ -146,7 +146,7 @@ func (c *StdioClient) readLine(ctx context.Context) ([]byte, error) {
 	}()
 	timeout := c.timeout
 	if timeout <= 0 {
-		timeout = 15 * time.Second
+		timeout = DefaultTimeout
 	}
 	select {
 	case <-ctx.Done():
@@ -205,7 +205,7 @@ func (c *StdioClient) call(ctx context.Context, method string, params any, out a
 // Initialize performs the MCP initialize handshake and returns server info.
 func (c *StdioClient) Initialize(ctx context.Context) (ServerInfo, error) {
 	params := map[string]any{
-		"protocolVersion": "2024-11-05",
+		"protocolVersion": protocolVersion,
 		"capabilities":    map[string]any{},
 		"clientInfo": map[string]any{
 			"name":    "we",

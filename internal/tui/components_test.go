@@ -339,7 +339,7 @@ func TestRetryAndPendingZoneRender(t *testing.T) {
 	s := &session{
 		out: f, busy: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
-		queue: &fakeQueueController{steering: []string{"steer next"}, followUps: []string{"follow later"}},
+		queue:        &fakeQueueController{steering: []string{"steer next"}, followUps: []string{"follow later"}},
 		retryAttempt: 1, retryTotal: 3, retryDelay: 2 * time.Second,
 	}
 	s.renderRawAt(f, []rune(""), 80, 24)

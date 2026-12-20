@@ -8,6 +8,7 @@ import "github.com/azorg/we/pkg/trust"
 
 ## Index
 
+- [Constants](#constants)
 - [func Canonical](#Canonical)
 - [func DefaultDir](#DefaultDir)
 - [func Path](#Path)
@@ -17,6 +18,22 @@ import "github.com/azorg/we/pkg/trust"
   - [func Get](#Get)
 - [type Entry](#Entry)
   - [func List](#List)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultAgentDirName"></a>
+<a name="DefaultTrustFile"></a>
+Default trust store locations.
+
+```go
+const (
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultTrustFile is the default trust store filename.
+	DefaultTrustFile = "trust.yaml"
+)
+```
 
 <a name="Canonical"></a>
 ## func [Canonical](<trust.go#L50-L68>)
@@ -76,6 +93,8 @@ type Decision string
 <a name="Ask"></a>
 <a name="Trusted"></a>
 <a name="Denied"></a>
+Decision is a saved project trust decision.
+
 ```go
 const (
 	// Ask requires a decision (default).
@@ -97,7 +116,7 @@ func Get(dir, workspace string) (Decision, error)
 ```
 
 <a name="Entry"></a>
-## type [Entry](<interface.go#L18-L22>)
+## type [Entry](<interface.go#L9-L13>)
 
 Entry is one saved trust record.
 

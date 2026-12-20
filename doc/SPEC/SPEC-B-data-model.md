@@ -104,8 +104,8 @@ defaults. Неизвестные ключи — предупреждение (и
 - `sessions`: dir, compaction (`enabled`, `reserveTokens`,
   `keepRecentTokens`), branch summary;
 - `ui`: `tuiMode` (fullscreen|regular), тема, язык (`ru|en|auto`),
-  quietStartup, showImages, scrollback/мышь/вставка; `scroll-lines` (1..3,
-  умолч. 3) — шаг плавной прокрутки колесом и `Ctrl+Up/Down`;
+  quietStartup, showImages, scrollback/мышь/вставка; `scroll-lines` (1..8,
+  умолч. 2) — шаг плавной прокрутки колесом и `Ctrl+Up/Down`;
 - `extensions`: источники/пакеты/каталоги, включение/отключение
   (`~/.we/extensions.yaml`, JSON второй, enabled по имени), permissions по
   умолчанию;

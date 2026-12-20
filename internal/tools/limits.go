@@ -12,18 +12,25 @@ import (
 type Limits struct {
 	// BashTimeout is the default shell command timeout.
 	BashTimeout time.Duration
+
 	// MaxOutputBytes caps captured shell output.
 	MaxOutputBytes int
+
 	// MaxReadBytes caps read tool output.
 	MaxReadBytes int
+
 	// MaxSearchLines caps grep matches.
 	MaxSearchLines int
+
 	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
 	SnapshotDir string
+
 	// MemoryMB caps shell virtual memory (0: unlimited).
 	MemoryMB int
+
 	// ProcessMax caps shell process count (0: unlimited).
 	ProcessMax int
+
 	// FileSizeMB caps shell file writes in MB (0: unlimited).
 	FileSizeMB int
 }
@@ -49,28 +56,28 @@ func (l Limits) bashTimeout() time.Duration {
 	if l.BashTimeout > 0 {
 		return l.BashTimeout
 	}
-	return 30 * time.Second
+	return DefaultBashTimeout
 }
 
 func (l Limits) maxOutputBytes() int {
 	if l.MaxOutputBytes > 0 {
 		return l.MaxOutputBytes
 	}
-	return maxOutputBytes
+	return DefaultMaxOutputBytes
 }
 
 func (l Limits) maxReadBytes() int {
 	if l.MaxReadBytes > 0 {
 		return l.MaxReadBytes
 	}
-	return maxReadBytes
+	return DefaultMaxReadBytes
 }
 
 func (l Limits) maxSearchLines() int {
 	if l.MaxSearchLines > 0 {
 		return l.MaxSearchLines
 	}
-	return maxSearchLines
+	return DefaultMaxSearchLines
 }
 
 // EOF: "limits.go"

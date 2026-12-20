@@ -10,12 +10,6 @@ import (
 	"sync"
 )
 
-const (
-	defaultMarkerPrefix = "#hide["
-	defaultMarkerClose  = "]"
-	defaultMarkerEscape = "\\"
-)
-
 // markerSettings is the resolved marker configuration.
 type markerSettings struct {
 	Enabled bool
@@ -64,7 +58,7 @@ func New(opts Options) *Engine {
 
 // NewDefault returns a default enabled redaction engine.
 func NewDefault() *Engine {
-	return New(Options{Enabled: true})
+	return New(Options{Enabled: DefaultEnabled})
 }
 
 // Enabled reports whether masking is active.
@@ -126,7 +120,7 @@ func (e *Engine) setOptionsLocked(opts Options) {
 }
 
 func resolveMarkers(m *Markers) markerSettings {
-	out := markerSettings{Enabled: true, Prefix: defaultMarkerPrefix, Close: defaultMarkerClose, Escape: defaultMarkerEscape}
+	out := markerSettings{Enabled: DefaultEnabled, Prefix: DefaultMarkerPrefix, Close: DefaultMarkerClose, Escape: DefaultMarkerEscape}
 	if m == nil {
 		return out
 	}
@@ -154,7 +148,7 @@ func normalizeStyle(style string) string {
 
 // DefaultMarkers returns the default marker settings.
 func DefaultMarkers() Markers {
-	return Markers{Enabled: true, Prefix: defaultMarkerPrefix, Close: defaultMarkerClose, Escape: defaultMarkerEscape}
+	return Markers{Enabled: DefaultEnabled, Prefix: DefaultMarkerPrefix, Close: DefaultMarkerClose, Escape: DefaultMarkerEscape}
 }
 
 // Mask replaces sensitive values with stable reversible substitutions. It
@@ -505,9 +499,9 @@ func (e *Engine) tokenFor(value, kind string) string {
 }
 
 func randomNonce() string {
-	var b [3]byte
+	var b [nonceBytes]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return "000000"
+		return nonceFallback
 	}
 	return hex.EncodeToString(b[:])
 }
@@ -516,7 +510,7 @@ func itoa(n int) string {
 	if n == 0 {
 		return "0"
 	}
-	var buf [20]byte
+	var buf [maxDecimalDigits]byte
 	i := len(buf)
 	for n > 0 {
 		i--
@@ -582,8 +576,8 @@ func (d *StreamDecoder) Write(chunk string) string {
 			maxLen = len(token)
 		}
 	}
-	if maxLen > 256 {
-		maxLen = 256
+	if maxLen > maxStreamTokenLen {
+		maxLen = maxStreamTokenLen
 	}
 	keep := 0
 	for l := 1; l <= len(s) && l <= maxLen; l++ {

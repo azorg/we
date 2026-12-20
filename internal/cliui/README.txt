@@ -9,6 +9,19 @@ The design adapts ideas from cnet/pkg/xterm (see SPEC-D REQ-TERM-001 and D-13)
 without importing cnet or any external terminal library; only the Go standard
 library is used so the static binary stays self-contained.
 
+CONSTANTS
+
+const (
+	// DefaultHistoryLimit is the default bounded history size.
+	DefaultHistoryLimit = 100
+	// DefaultTermCols is the fallback terminal width.
+	DefaultTermCols = 80
+	// DefaultTermRows is the fallback terminal height.
+	DefaultTermRows = 24
+)
+    Default line UI fallback values.
+
+
 VARIABLES
 
 var ErrInterrupted = errors.New("cliui: input interrupted")

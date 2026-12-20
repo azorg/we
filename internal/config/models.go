@@ -51,10 +51,10 @@ func ParseTokenCount(raw string) (int, error) {
 	mult := 1.0
 	switch s[len(s)-1] {
 	case 'k', 'K':
-		mult = 1000
+		mult = TokenKiloMultiplier
 		s = strings.TrimSpace(s[:len(s)-1])
 	case 'm', 'M':
-		mult = 1000000
+		mult = TokenMillionMultiplier
 		s = strings.TrimSpace(s[:len(s)-1])
 	}
 	if s == "" {
@@ -143,15 +143,20 @@ type Model struct {
 type ModelsFile struct {
 	// Provider is the legacy single-provider identifier (compatibility).
 	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+
 	// Model is the legacy single-model identifier (compatibility).
 	Model string `yaml:"model,omitempty" json:"model,omitempty"`
+
 	// BaseURL is the legacy provider API base URL override.
 	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
 	// DefaultModel selects the default model as provider/model[:thinking] or
 	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 }
@@ -310,7 +315,7 @@ func RecordLastModel(dir, ref string) error {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, AgentDirPerm); err != nil {
 		return fmt.Errorf("config: mkdir: %w", err)
 	}
 	path := ModelsPath(dir)

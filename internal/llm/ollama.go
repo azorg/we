@@ -93,7 +93,7 @@ func (c *OllamaClient) Send(ctx context.Context, prompt string) (*Response, erro
 	}
 	return c.Messages(ctx, Request{
 		Model:     c.Model,
-		MaxTokens: 512,
+		MaxTokens: DefaultMaxTokens,
 		Messages:  []Message{{Role: "user", Content: prompt}},
 	})
 }
@@ -139,11 +139,11 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
 		return nil, fmt.Errorf("llm: read response: %w", err)
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
 		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
 	}
 	var out ollamaResponse
@@ -316,13 +316,13 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
 		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
 	}
 	cr := &countingReader{r: resp.Body}
 	sc := bufio.NewScanner(cr)
-	sc.Buffer(make([]byte, 0, 64*1024), 2*1024*1024)
+	sc.Buffer(make([]byte, 0, sseInitialBuffer), sseMaxBuffer)
 	var text, thinking strings.Builder
 	var toolCalls []ollamaToolCall
 	var final ollamaResponse

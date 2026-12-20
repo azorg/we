@@ -1,0 +1,34 @@
+// File: "defaults.go"
+
+package ext
+
+import "time"
+
+// Default extension runtime and manifest values.
+const (
+	// DefaultTimeout bounds each Lua call.
+	DefaultTimeout = 5 * time.Second
+	// DefaultMaxScriptBytes limits Lua/process entry script size.
+	DefaultMaxScriptBytes = 1 << 20
+	// DefaultMaxResultBytes limits values returned by extensions.
+	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogs caps retained extension log lines.
+	DefaultMaxLogs = 200
+	// DefaultProcessTimeout bounds each process-runtime RPC call.
+	DefaultProcessTimeout = 15 * time.Second
+	// DefaultCloseTimeout bounds graceful runtime shutdown.
+	DefaultCloseTimeout = 2 * time.Second
+	// DefaultMaxPackEntryBytes caps one unpacked pack entry.
+	DefaultMaxPackEntryBytes = 64 << 20
+	// DefaultMaxPackMetaBytes caps pack metadata entries.
+	DefaultMaxPackMetaBytes = 1 << 20
+	// DefaultScannerInitialBytes and DefaultScannerMaxBytes bound line scanning.
+	DefaultScannerInitialBytes = 64 * 1024
+	DefaultScannerMaxBytes     = 1024 * 1024
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultStateFileName is the default extension state filename.
+	DefaultStateFileName = "extensions.yaml"
+)
+
+// EOF: "defaults.go"

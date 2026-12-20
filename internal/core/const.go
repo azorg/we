@@ -1,0 +1,81 @@
+// File: "const.go"
+
+package core
+
+// Permission modes and zero-config defaults.
+const (
+	// PermissionChat is the zero-config default: no tool call runs without
+	// explicit approval; non-interactive runs fail closed.
+	PermissionChat PermissionMode = "chat"
+	// PermissionAsk allows read-only workspace tools and denies writes/shell
+	// commands in non-interactive mode.
+	PermissionAsk PermissionMode = "ask"
+	// PermissionAcceptEdits allows writes/edits but denies shell commands.
+	PermissionAcceptEdits PermissionMode = "accept-edits"
+	// PermissionFullAccess allows all built-in tools.
+	PermissionFullAccess PermissionMode = "full-access"
+)
+
+// Agent-loop event types.
+const (
+	// EventToolStart is emitted before a tool executes.
+	EventToolStart EventType = "tool_start"
+	// EventToolEnd is emitted after a tool finishes.
+	EventToolEnd EventType = "tool_end"
+	// EventError is emitted when a tool fails or is denied.
+	EventError EventType = "error"
+	// EventTextDelta is emitted for incremental assistant text during streaming.
+	EventTextDelta EventType = "text_delta"
+	// EventThinkingDelta is emitted for incremental thinking content.
+	EventThinkingDelta EventType = "thinking_delta"
+	// EventRetry is emitted when a provider request is scheduled for retry.
+	EventRetry EventType = "retry"
+)
+
+// Approval decisions and scopes.
+const (
+	// ApprovalOnce allows exactly this call once.
+	ApprovalOnce ApprovalDecision = "once"
+	// ApprovalSession allows matching calls until the session ends.
+	ApprovalSession ApprovalDecision = "session"
+	// ApprovalProject allows matching calls for this project (persisted).
+	ApprovalProject ApprovalDecision = "project"
+	// ApprovalGlobal allows matching calls globally for this user (persisted).
+	ApprovalGlobal ApprovalDecision = "global"
+	// ApprovalShellSession allows all shell (bash) commands for this session.
+	ApprovalShellSession ApprovalDecision = "shell-session"
+	// ApprovalShellProject allows all shell (bash) commands for this project.
+	ApprovalShellProject ApprovalDecision = "shell-project"
+	// ApprovalDeny rejects the call.
+	ApprovalDeny ApprovalDecision = "deny"
+
+	// ApprovalDir* decisions grant directory-subtree capabilities (read tools
+	// or write/edit tools) on the resource's directory and all subdirectories.
+	ApprovalDirOnce    ApprovalDecision = "dir-once"
+	ApprovalDirSession ApprovalDecision = "dir-session"
+	ApprovalDirProject ApprovalDecision = "dir-project"
+	ApprovalDirGlobal  ApprovalDecision = "dir-global"
+)
+
+// TurnDecision values returned by FinishTurn hooks.
+const (
+	// TurnEnd stops the current Run after the completed turn.
+	TurnEnd TurnDecision = "end"
+	// TurnContinue asks the loop to make another model call even without a
+	// tool call or queued message.
+	TurnContinue TurnDecision = "continue"
+)
+
+// Agent-loop resource limits and finalization text.
+const (
+	// maxContextBytes bounds loadable context files.
+	maxContextBytes = 32 * 1024
+	// maxToolOutput bounds tool output kept in the transcript.
+	maxToolOutput = 16 * 1024
+	// stepLimitFinalInstruction is sent only on the final text-only model
+	// call after the tool/step budget is exhausted (opencode/codewhale
+	// finalization semantics).
+	stepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
+)
+
+// EOF: "const.go"

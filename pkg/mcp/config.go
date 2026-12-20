@@ -20,13 +20,13 @@ func GlobalPath(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = defaultAgentDir()
 	}
-	for _, name := range []string{"mcp.yaml", "mcp.yml", "mcp.json"} {
+	for _, name := range []string{DefaultConfigFileName, configAltYAMLFile, configJSONFile} {
 		p := filepath.Join(dir, name)
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
-	return filepath.Join(dir, "mcp.yaml")
+	return filepath.Join(dir, DefaultConfigFileName)
 }
 
 // ProjectPath returns the project MCP config path for workspace.
@@ -34,14 +34,14 @@ func ProjectPath(workspace string) string {
 	if strings.TrimSpace(workspace) == "" {
 		workspace = "."
 	}
-	dir := filepath.Join(workspace, ".we")
-	for _, name := range []string{"mcp.yaml", "mcp.yml", "mcp.json"} {
+	dir := filepath.Join(workspace, projectDirName)
+	for _, name := range []string{DefaultConfigFileName, configAltYAMLFile, configJSONFile} {
 		p := filepath.Join(dir, name)
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
-	return filepath.Join(dir, "mcp.yaml")
+	return filepath.Join(dir, DefaultConfigFileName)
 }
 
 func defaultAgentDir() string {
@@ -49,9 +49,9 @@ func defaultAgentDir() string {
 		return dir
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".we")
+		return filepath.Join(home, DefaultAgentDirName)
 	}
-	return ".we"
+	return DefaultAgentDirName
 }
 
 // Load reads a config file (missing file => empty config).
@@ -87,7 +87,7 @@ func Save(path string, cfg Config) error {
 	if cfg.Servers == nil {
 		cfg.Servers = map[string]Server{}
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), configDirPerm); err != nil {
 		return err
 	}
 	var data []byte
@@ -107,7 +107,7 @@ func Save(path string, cfg Config) error {
 		return err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, configFilePerm); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {
@@ -161,7 +161,7 @@ func Validate(name string, s Server) error {
 	if s.OAuth != nil && strings.TrimSpace(s.URL) == "" {
 		return fmt.Errorf("server %q: oauth requires url (HTTP transport)", name)
 	}
-	if s.OAuth != nil && s.OAuth.CallbackPort != 0 && (s.OAuth.CallbackPort < 1 || s.OAuth.CallbackPort > 65535) {
+	if s.OAuth != nil && s.OAuth.CallbackPort != 0 && (s.OAuth.CallbackPort < callbackPortMin || s.OAuth.CallbackPort > callbackPortMax) {
 		return fmt.Errorf("server %q: invalid oauth callback-port %d", name, s.OAuth.CallbackPort)
 	}
 	return nil

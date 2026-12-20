@@ -1,0 +1,92 @@
+// File: "defaults.go"
+
+package config
+
+// Default values returned by Default and used by CLI/TUI fallbacks.
+// Every configuration default is declared here as an immutable constant; no
+// default literal is repeated in validation, env handling or user interfaces.
+const (
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultPermissionMode is the zero-config fail-closed permission mode.
+	DefaultPermissionMode = "chat"
+	// DefaultTheme is the built-in TUI color scheme.
+	DefaultTheme = "dark"
+	// DefaultTuiMode selects the fullscreen alt-screen TUI.
+	DefaultTuiMode = "fullscreen"
+	// DefaultQuietStartup keeps the startup banner/resources/help visible.
+	DefaultQuietStartup = "false"
+	// DefaultEnableSkillCommands exposes SKILL.md resources as TUI commands.
+	DefaultEnableSkillCommands = true
+	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
+	DefaultFullscreenScrollbar = "always"
+	// DefaultScrollLines is the transcript scroll step per wheel notch and
+	// Ctrl+Up/Down.
+	DefaultScrollLines = 2
+	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
+	DefaultDoubleEscapeAction = "tree"
+	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
+	DefaultHideThinkingBlock = false
+	// DefaultMouse enables SGR mouse reporting.
+	DefaultMouse = true
+	// DefaultCompactionEnabled enables automatic context compaction.
+	DefaultCompactionEnabled = true
+	// DefaultCompactionReserveTokens is the context window reserve kept for a response.
+	DefaultCompactionReserveTokens = 16384
+	// DefaultCompactionKeepRecentTokens keeps the default recent-message budget (0=default).
+	DefaultCompactionKeepRecentTokens = 0
+	// DefaultCompactionBranchSummary disables branch summaries by default.
+	DefaultCompactionBranchSummary = false
+	// DefaultLang is the default TUI language selector.
+	DefaultLang = "en"
+	// DefaultProjectTrust asks before trusting an untrusted project.
+	DefaultProjectTrust = "ask"
+	// DefaultSubagentMaxDepth allows one subagent level (no nesting).
+	DefaultSubagentMaxDepth = 1
+	// DefaultMaxTokens limits one model response.
+	DefaultMaxTokens = 8192
+	// DefaultMaxSteps limits agent/tool iterations.
+	DefaultMaxSteps = 100
+	// DefaultLogLevel is the default diagnostic logger level.
+	DefaultLogLevel = "info"
+	// DefaultStrictConfig treats unknown keys as warnings by default.
+	DefaultStrictConfig = false
+	// DefaultBashTimeoutMS is the default shell command timeout in milliseconds.
+	DefaultBashTimeoutMS = 30000
+	// DefaultBashMaxOutputBytes caps captured shell output in bytes.
+	DefaultBashMaxOutputBytes = 65536
+	// DefaultReadMaxBytes caps bytes read by the read tool.
+	DefaultReadMaxBytes = 262144
+	// DefaultSearchMaxLines caps grep matches.
+	DefaultSearchMaxLines = 200
+	// DefaultLLMTimeoutSeconds is the default provider HTTP timeout in seconds.
+	DefaultLLMTimeoutSeconds = 90
+	// DefaultExtensionTimeoutSeconds is the default extension start/invoke timeout.
+	DefaultExtensionTimeoutSeconds = 5
+	// DefaultSessionMaxTokens means no per-session token cap.
+	DefaultSessionMaxTokens = 0
+	// DefaultSessionMaxCost means no per-session cost cap.
+	DefaultSessionMaxCost = 0
+	// DefaultSessionMaxDurationSeconds means no per-session duration cap.
+	DefaultSessionMaxDurationSeconds = 0
+	// DefaultParallelSubagents limits concurrent subagent tool calls.
+	DefaultParallelSubagents = 4
+	// DefaultBashMemoryMB means no shell memory cap.
+	DefaultBashMemoryMB = 0
+	// DefaultBashProcessMax means no shell process count cap.
+	DefaultBashProcessMax = 0
+	// DefaultBashFileSizeMB means no shell file size cap.
+	DefaultBashFileSizeMB = 0
+	// DefaultRedactionDisable keeps reversible masking enabled.
+	DefaultRedactionDisable = false
+	// DefaultRedactionMarkersEnabled enables explicit inline masking markers.
+	DefaultRedactionMarkersEnabled = true
+	// DefaultRedactionMarkerPrefix opens an inline masking marker.
+	DefaultRedactionMarkerPrefix = "#hide["
+	// DefaultRedactionMarkerClose closes an inline masking marker.
+	DefaultRedactionMarkerClose = "]"
+	// DefaultRedactionMarkerEscape escapes a literal marker sequence.
+	DefaultRedactionMarkerEscape = `\`
+)
+
+// EOF: "defaults.go"

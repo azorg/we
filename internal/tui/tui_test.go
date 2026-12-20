@@ -1901,6 +1901,21 @@ func TestCtrlUpDownSmoothScroll(t *testing.T) {
 	}
 }
 
+func TestScrollLinesBounds(t *testing.T) {
+	for _, n := range []int{config.MinScrollLines, 2, config.MaxScrollLines} {
+		s := &session{cfg: config.Config{ScrollLines: n}}
+		if got := s.scrollStep(); got != n {
+			t.Errorf("scrollStep(%d) = %d, want %d", n, got, n)
+		}
+	}
+	for _, n := range []int{0, config.MaxScrollLines + 1, -1} {
+		s := &session{cfg: config.Config{ScrollLines: n}}
+		if got := s.scrollStep(); got != config.DefaultScrollLines {
+			t.Errorf("scrollStep(%d) fallback = %d, want %d", n, got, config.DefaultScrollLines)
+		}
+	}
+}
+
 func TestMouseWheelScrollStepConfig(t *testing.T) {
 	cfg := config.Default()
 	cfg.ScrollLines = 2
@@ -1917,11 +1932,11 @@ func TestMouseWheelScrollStepConfig(t *testing.T) {
 	if s.scroll != 2 {
 		t.Fatalf("wheel down = %d, want 2", s.scroll)
 	}
-	// Default fallback when config is zero: 3 lines.
+	// Default fallback when config is zero: config default (2 lines).
 	s2 := &session{mode: core.PermissionChat, modelRef: "m"}
 	s2.handleMouse(64, 10, 5, true, nil)
-	if s2.scroll != 3 {
-		t.Fatalf("default wheel step = %d, want 3", s2.scroll)
+	if s2.scroll != config.DefaultScrollLines {
+		t.Fatalf("default wheel step = %d, want %d", s2.scroll, config.DefaultScrollLines)
 	}
 }
 

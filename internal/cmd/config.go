@@ -74,9 +74,9 @@ func (configApp) Run(_ context.Context, streams IO, args []string) int {
 	case "init":
 		if path == "" {
 			if format == "json" {
-				path = filepath.Join(dir, "config.json")
+				path = filepath.Join(dir, config.ConfigJSONName)
 			} else {
-				path = filepath.Join(dir, "config.yaml")
+				path = filepath.Join(dir, config.ConfigFileName)
 			}
 		}
 		if err := config.Save(path, config.Default(), noComments); err != nil {
@@ -313,11 +313,11 @@ func handleConfigFlags(streams IO, args []string) (bool, int) {
 			_, _ = streams.Stdout.Write(data)
 			return true, 0
 		}
-		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+		if err := os.MkdirAll(filepath.Dir(target), config.ConfigDirPerm); err != nil {
 			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}
-		if err := os.WriteFile(target, data, 0o640); err != nil {
+		if err := os.WriteFile(target, data, config.ConfigFilePerm); err != nil {
 			fmt.Fprintf(streams.Stderr, "we: %v\n", err)
 			return true, 1
 		}

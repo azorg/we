@@ -1,6 +1,21 @@
 package redact // import "github.com/azorg/we/internal/redact"
 
 
+CONSTANTS
+
+const (
+	// DefaultMarkerPrefix opens an inline masking marker.
+	DefaultMarkerPrefix = "#hide["
+	// DefaultMarkerClose closes an inline masking marker.
+	DefaultMarkerClose = "]"
+	// DefaultMarkerEscape escapes a literal marker sequence.
+	DefaultMarkerEscape = `\`
+	// DefaultEnabled keeps masking enabled when Options is zero.
+	DefaultEnabled = true
+)
+    Default inline masking marker values.
+
+
 TYPES
 
 type Engine struct {
@@ -54,11 +69,14 @@ type Entity struct {
 type Markers struct {
 	// Enabled toggles inline markers (default true when Markers is nil).
 	Enabled bool
+
 	// Prefix is the opening marker sequence including any opening bracket
 	// (default "#hide[").
 	Prefix string
+
 	// Close is the closing bracket sequence (default "]").
 	Close string
+
 	// Escape is the escape sequence for a literal prefix/close/escape
 	// (default "\\").
 	Escape string
@@ -71,14 +89,19 @@ func DefaultMarkers() Markers
 type Options struct {
 	// Enabled toggles masking; default configuration enables it.
 	Enabled bool
+
 	// Entities limits auto-detected entity types (empty means all defaults).
 	Entities []string
+
 	// Allowlist lists literal values that must never be masked.
 	Allowlist []string
+
 	// Tags maps literal values to a custom entity tag (masked with that tag).
 	Tags map[string]string
+
 	// Markers configures explicit inline markers; nil enables defaults.
 	Markers *Markers
+
 	// Style selects the replacement style: "placeholder" (default opaque
 	// reversible tokens) or "surrogate" (format-preserving reversible values).
 	Style string

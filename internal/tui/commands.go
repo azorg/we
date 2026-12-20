@@ -263,7 +263,7 @@ func (s *session) handleExport(args []string) string {
 		if !filepath.IsAbs(path) {
 			path = filepath.Join(s.opts.WorkDir, path)
 		}
-		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		w, err = os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, configFilePerm)
 		if err != nil {
 			return "error: " + err.Error()
 		}
@@ -282,7 +282,7 @@ func (s *session) handleExport(args []string) string {
 	}
 	// Without a path export to a default file in the workspace.
 	path := filepath.Join(s.opts.WorkDir, "we-session-"+cur.Header.ID+".jsonl")
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, configFilePerm)
 	if err != nil {
 		return "error: " + err.Error()
 	}
@@ -451,8 +451,8 @@ func messageTreePreview(m llm.Message) string {
 		}
 	}
 	preview = strings.Join(strings.Fields(preview), " ")
-	if len([]rune(preview)) > 60 {
-		preview = string([]rune(preview)[:60]) + "…"
+	if len([]rune(preview)) > maxPreviewRunes {
+		preview = string([]rune(preview)[:maxPreviewRunes]) + "…"
 	}
 	return preview
 }
@@ -594,11 +594,11 @@ func (s *session) handleCompact(args []string) string {
 		return "compact: wait for the current request to finish"
 	}
 	before := len(s.history)
-	if s.cfg.Compaction.KeepRecentTokens <= 0 && before <= 6 {
-		return fmt.Sprintf("compact: nothing to compact (messages: %d, keep: 6)", before)
+	if s.cfg.Compaction.KeepRecentTokens <= 0 && before <= compaction.DefaultKeepRecent {
+		return fmt.Sprintf("compact: nothing to compact (messages: %d, keep: %d)", before, compaction.DefaultKeepRecent)
 	}
 	opts := compaction.Options{
-		KeepRecent:       6,
+		KeepRecent:       compaction.DefaultKeepRecent,
 		KeepRecentTokens: s.cfg.Compaction.KeepRecentTokens,
 		Instructions:     strings.Join(args, " "),
 	}
@@ -622,7 +622,7 @@ func (s *session) handleCompact(args []string) string {
 			return "compact: save session: " + err.Error()
 		}
 		path := filepath.Join(s.store.Dir, cur.Header.ID+".archive-"+fmt.Sprint(time.Now().Unix())+".jsonl")
-		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, configFilePerm)
 		if err != nil {
 			return "compact: archive: " + err.Error()
 		}
@@ -654,8 +654,6 @@ func (s *session) handleCompact(args []string) string {
 	}
 	return fmt.Sprintf("compacted: removed=%d kept=%d (no session archive configured)", res.Removed, res.Kept)
 }
-
-const wizardKeyStep = 7
 
 type wizardStep struct {
 	key      string

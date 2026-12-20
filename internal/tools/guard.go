@@ -17,14 +17,19 @@ import (
 type Policy struct {
 	// AllowOutsideWorkspace permits paths outside the workspace root.
 	AllowOutsideWorkspace bool
+
 	// AllowProtectedWrites permits writes to agent config/rules/Git/CI paths.
 	AllowProtectedWrites bool
+
 	// AllowPrivilegeEscalation permits su/sudo/doas/pkexec/setuid actions.
 	AllowPrivilegeEscalation bool
+
 	// AllowDestructive permits destructive commands (rm -rf, dd, reset --hard).
 	AllowDestructive bool
+
 	// AllowNetwork permits network/exfiltration commands.
 	AllowNetwork bool
+
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
 }

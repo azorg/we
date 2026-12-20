@@ -25,7 +25,7 @@ func validLogLevel(level string) bool {
 func normalizeLogLevel(level string) string {
 	switch v := strings.ToLower(strings.TrimSpace(level)); v {
 	case "":
-		return "info"
+		return welog.DefaultLevel
 	case "warning":
 		return "warn"
 	default:
@@ -47,7 +47,7 @@ func effectiveLogLevel(cfg config.Config) string {
 func newStderrLogger(cfg config.Config, stderr io.Writer) welog.Logger {
 	level := effectiveLogLevel(cfg)
 	if path := strings.TrimSpace(os.Getenv("WE_LOG_FILE")); path != "" {
-		return welog.NewFile(level, path, 10, 10, 5)
+		return welog.NewFile(level, path, welog.DefaultRotateMaxSize, welog.DefaultRotateMaxAge, welog.DefaultRotateMaxBackups)
 	}
 	return welog.New(level, stderr)
 }

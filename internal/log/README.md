@@ -14,10 +14,33 @@ provided by github.com/azorg/xlog. The package does not log secrets.
 
 ## Index
 
+- [Constants](#constants)
 - [func New](#New)
 - [func NewFile](#NewFile)
 - [func Nop](#Nop)
 - [type Logger](#Logger)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultRotateMaxSize"></a>
+<a name="DefaultRotateMaxAge"></a>
+<a name="DefaultRotateMaxBackups"></a>
+<a name="DefaultLevel"></a>
+Default file-logger rotation values.
+
+```go
+const (
+	// DefaultRotateMaxSize is the default max file size in MB.
+	DefaultRotateMaxSize = 10
+	// DefaultRotateMaxAge is the default retention in days.
+	DefaultRotateMaxAge = 10
+	// DefaultRotateMaxBackups is the default number of retained backups.
+	DefaultRotateMaxBackups = 5
+	// DefaultLevel is the fallback logger level.
+	DefaultLevel = "info"
+)
+```
 
 <a name="New"></a>
 ## func [New](<log.go#L14-L32>)

@@ -33,20 +33,15 @@ func notifyRetry(ctx context.Context, info RetryInfo) {
 	}
 }
 
-const (
-	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
-	DefaultMaxRetries = 2
-	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
-	DefaultRetryBaseDelay = 500 * time.Millisecond
-)
-
 // RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
 // transient failures before any response bytes are emitted.
 type RetryClient struct {
 	// Inner is the wrapped provider client.
 	Inner MessagesClient
+
 	// MaxRetries is the number of additional attempts (default 2).
 	MaxRetries int
+
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
 }
@@ -70,8 +65,8 @@ func (c *RetryClient) delay(attempt int) time.Duration {
 	}
 	// attempt 0 -> base, 1 -> 2*base, 2 -> 4*base (bounded).
 	d := base << attempt
-	if d > 30*time.Second {
-		d = 30 * time.Second
+	if d > maxRetryDelay {
+		d = maxRetryDelay
 	}
 	return d
 }
@@ -99,7 +94,7 @@ func Retryable(err error) bool {
 	var he *HTTPError
 	if errors.As(err, &he) {
 		switch he.StatusCode {
-		case 429, 502, 503, 504:
+		case retryStatusTooManyRequests, retryStatusBadGateway, retryStatusUnavailable, retryStatusGatewayTimeout:
 			return true
 		default:
 			return false

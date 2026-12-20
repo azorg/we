@@ -25,7 +25,7 @@ func DefaultDir() string {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return ".we"
+		return DefaultAgentDirName
 	}
 	return filepath.Join(home, ".we")
 }
@@ -37,13 +37,13 @@ func StorePath(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	for _, name := range []string{"permissions.yaml", "permissions.yml", "permissions.json"} {
+	for _, name := range []string{DefaultPermissionsFile, PermissionsAltYAMLFile, PermissionsJSONFile} {
 		path := filepath.Join(dir, name)
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
 			return path
 		}
 	}
-	return filepath.Join(dir, "permissions.yaml")
+	return filepath.Join(dir, DefaultPermissionsFile)
 }
 
 // File is the persistent permission store format.
@@ -84,6 +84,7 @@ func CanonicalWorkspace(path string) (string, error) {
 type Service struct {
 	// Dir is the agent directory holding the permission store (permissions.yaml, or permissions.json as the second format).
 	Dir string
+
 	// Workspace is the canonical absolute workspace root.
 	Workspace string
 
@@ -117,7 +118,7 @@ func (s *Service) loadFile() (File, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return File{Version: 1, Projects: map[string]ProjectRules{}}, nil
+			return File{Version: permissionStoreVersion, Projects: map[string]ProjectRules{}}, nil
 		}
 		return File{}, fmt.Errorf("perm: read %s: %w", path, err)
 	}
@@ -132,7 +133,7 @@ func (s *Service) loadFile() (File, error) {
 		}
 	}
 	if f.Version == 0 {
-		f.Version = 1
+		f.Version = permissionStoreVersion
 	}
 	if f.Projects == nil {
 		f.Projects = map[string]ProjectRules{}
@@ -142,10 +143,10 @@ func (s *Service) loadFile() (File, error) {
 
 func (s *Service) saveFile(f File) error {
 	path := StorePath(s.Dir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), permissionDirPerm); err != nil {
 		return fmt.Errorf("perm: mkdir: %w", err)
 	}
-	f.Version = 1
+	f.Version = permissionStoreVersion
 	if f.Projects == nil {
 		f.Projects = map[string]ProjectRules{}
 	}
@@ -167,10 +168,10 @@ func (s *Service) saveFile(f File) error {
 		}
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, permissionFilePerm); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
+	if err := os.Chmod(tmp, permissionFilePerm); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}
@@ -250,9 +251,9 @@ func ParseDirective(value string) (Directive, bool) {
 }
 
 func newRuleID() string {
-	var b [6]byte
+	var b [ruleIDBytes]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return "rule"
+		return fallbackRuleID
 	}
 	return "r-" + hex.EncodeToString(b[:])
 }
@@ -267,7 +268,7 @@ func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule
 		return Rule{}, errors.New("perm: tool is required")
 	}
 	if strings.TrimSpace(resource) == "" {
-		resource = "*"
+		resource = defaultRuleResource
 	}
 	effect = Effect(strings.ToLower(strings.TrimSpace(string(effect))))
 	switch effect {
@@ -534,7 +535,7 @@ func (s *Service) Reset(scope Scope) (int, error) {
 // never widen).
 func (s *Service) loadProjectLocal() []Rule {
 	var path string
-	for _, name := range []string{"permissions.yaml", "permissions.yml", "permissions.json"} {
+	for _, name := range []string{DefaultPermissionsFile, PermissionsAltYAMLFile, PermissionsJSONFile} {
 		cand := filepath.Join(s.Workspace, ".we", name)
 		if info, err := os.Stat(cand); err == nil && !info.IsDir() {
 			path = cand

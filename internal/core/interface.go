@@ -18,36 +18,8 @@ import (
 // PermissionMode controls which tools may run non-interactively.
 type PermissionMode string
 
-const (
-	// PermissionChat is the zero-config default: no tool call runs without
-	// explicit approval; non-interactive runs fail closed.
-	PermissionChat PermissionMode = "chat"
-	// PermissionAsk allows read-only workspace tools and denies writes/shell
-	// commands in non-interactive mode.
-	PermissionAsk PermissionMode = "ask"
-	// PermissionAcceptEdits allows writes/edits but denies shell commands.
-	PermissionAcceptEdits PermissionMode = "accept-edits"
-	// PermissionFullAccess allows all built-in tools.
-	PermissionFullAccess PermissionMode = "full-access"
-)
-
 // EventType identifies an agent-loop event for UI frontends.
 type EventType string
-
-const (
-	// EventToolStart is emitted before a tool executes.
-	EventToolStart EventType = "tool_start"
-	// EventToolEnd is emitted after a tool finishes.
-	EventToolEnd EventType = "tool_end"
-	// EventError is emitted when a tool fails or is denied.
-	EventError EventType = "error"
-	// EventTextDelta is emitted for incremental assistant text during streaming.
-	EventTextDelta EventType = "text_delta"
-	// EventThinkingDelta is emitted for incremental thinking content.
-	EventThinkingDelta EventType = "thinking_delta"
-	// EventRetry is emitted when a provider request is scheduled for retry.
-	EventRetry EventType = "retry"
-)
 
 // Event is a UI-agnostic notification emitted by the agent loop.
 type Event struct {
@@ -153,30 +125,6 @@ type MessagesClient interface {
 // ApprovalDecision is the user's response to one approval request.
 type ApprovalDecision string
 
-const (
-	// ApprovalOnce allows exactly this call once.
-	ApprovalOnce ApprovalDecision = "once"
-	// ApprovalSession allows matching calls until the session ends.
-	ApprovalSession ApprovalDecision = "session"
-	// ApprovalProject allows matching calls for this project (persisted).
-	ApprovalProject ApprovalDecision = "project"
-	// ApprovalGlobal allows matching calls globally for this user (persisted).
-	ApprovalGlobal ApprovalDecision = "global"
-	// ApprovalShellSession allows all shell (bash) commands for this session.
-	ApprovalShellSession ApprovalDecision = "shell-session"
-	// ApprovalShellProject allows all shell (bash) commands for this project.
-	ApprovalShellProject ApprovalDecision = "shell-project"
-	// ApprovalDeny rejects the call.
-	ApprovalDeny ApprovalDecision = "deny"
-
-	// ApprovalDir* decisions grant directory-subtree capabilities (read tools
-	// or write/edit tools) on the resource's directory and all subdirectories.
-	ApprovalDirOnce    ApprovalDecision = "dir-once"
-	ApprovalDirSession ApprovalDecision = "dir-session"
-	ApprovalDirProject ApprovalDecision = "dir-project"
-	ApprovalDirGlobal  ApprovalDecision = "dir-global"
-)
-
 // ApprovalRequest describes an action waiting for explicit user approval.
 type ApprovalRequest struct {
 	Tool     string
@@ -197,10 +145,13 @@ type Approver interface {
 type SubagentRequest struct {
 	// Role is the optional role name (agents/*.md).
 	Role string
+
 	// Model is the optional explicit model override provider/model[:thinking].
 	Model string
+
 	// Prompt is the task given to the subagent.
 	Prompt string
+
 	// ParentModel is the current parent model reference.
 	ParentModel string
 }

@@ -85,7 +85,7 @@ func (h *UIHost) Notify(text string) {
 		return
 	}
 	h.mu.Lock()
-	if len(h.notifications) < 50 {
+	if len(h.notifications) < maxNotifications {
 		h.notifications = append(h.notifications, text)
 	}
 	h.mu.Unlock()

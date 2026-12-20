@@ -15,50 +15,47 @@ import (
 	"github.com/azorg/we/internal/llm"
 )
 
-const (
-	// NeedleCode is the deterministic hidden code used by the benchmark.
-	NeedleCode = "NEEDLE-WE-7F3A9C"
-	// DefaultContextTokens is the default approximate prompt token budget.
-	DefaultContextTokens = 4096
-	// DefaultRuns is the default number of benchmark runs.
-	DefaultRuns = 3
-	// MaxRuns caps repeated benchmark calls.
-	MaxRuns = 100
-	// MaxContextTokens caps the approximate prompt token budget.
-	MaxContextTokens = 1_000_000
-	// defaultMaxTokens leaves room for reasoning models to emit the answer.
-	defaultMaxTokens = 512
-)
-
 // Options configures one calibration run.
 type Options struct {
 	// Cfg is the loaded configuration (used only for model metadata).
 	Cfg config.Config
+
 	// Resolved is the selected provider/model and effective endpoint.
 	Resolved config.Resolved
+
 	// APIKey is the resolved provider credential (may be empty for local models).
 	APIKey string
+
 	// Dir is the agent directory used when saving models.yaml (default: config.DefaultDir()).
 	Dir string
+
 	// Path optionally overrides the configuration file path.
 	Path string
+
 	// PowerWatts is the assumed power draw; when PowerWattsSet is false the
 	// model's configured power-watts is used.
 	PowerWatts    float64
 	PowerWattsSet bool
+
 	// EnergyPriceKWh optionally updates the model's electricity price.
 	EnergyPriceKWh    float64
 	EnergyPriceKWhSet bool
+
 	// Currency optionally updates the model currency code.
 	Currency string
+
 	// Benchmark is the benchmark name (v1: "needle").
 	Benchmark string
+
 	// ContextTokens is the approximate prompt token budget (default 4096).
 	ContextTokens int
+
 	// Runs is the number of benchmark calls (default 3).
 	Runs int
+
 	// Timeout bounds each provider request (default 90s).
 	Timeout time.Duration
+
 	// Progress optionally reports benchmark progress.
 	Progress func(Progress)
 }
@@ -105,13 +102,12 @@ type Result struct {
 // NeedlePrompt builds a deterministic needle-in-a-haystack prompt with about
 // contextTokens words and the hidden code in the middle.
 func NeedlePrompt(contextTokens int) string {
-	if contextTokens < 64 {
-		contextTokens = 64
+	if contextTokens < MinContextTokens {
+		contextTokens = MinContextTokens
 	}
-	const wordsPerLine = 12
-	lineCount := (contextTokens + wordsPerLine - 1) / wordsPerLine
-	if lineCount < 2 {
-		lineCount = 2
+	lineCount := (contextTokens + needleWordsPerLine - 1) / needleWordsPerLine
+	if lineCount < needleMinLines {
+		lineCount = needleMinLines
 	}
 	words := []string{"alpha", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta", "iota", "kappa", "lambda", "mu"}
 	var b strings.Builder
@@ -124,7 +120,7 @@ func NeedlePrompt(contextTokens int) string {
 			continue
 		}
 		fmt.Fprintf(&b, "line %04d:", i+1)
-		for j := 0; j < wordsPerLine; j++ {
+		for j := 0; j < needleWordsPerLine; j++ {
 			fmt.Fprintf(&b, " %s", words[(i+j)%len(words)])
 		}
 		b.WriteByte('\n')
@@ -230,21 +226,21 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	if contextTokens == 0 {
 		contextTokens = DefaultContextTokens
 	}
-	if contextTokens < 64 || contextTokens > MaxContextTokens {
-		return Result{}, fmt.Errorf("calibrate: context-tokens must be between 64 and %d", MaxContextTokens)
+	if contextTokens < MinContextTokens || contextTokens > MaxContextTokens {
+		return Result{}, fmt.Errorf("calibrate: context-tokens must be between %d and %d", MinContextTokens, MaxContextTokens)
 	}
 	runs := opts.Runs
 	if runs == 0 {
 		runs = DefaultRuns
 	}
-	if runs < 1 || runs > MaxRuns {
-		return Result{}, fmt.Errorf("calibrate: runs must be between 1 and %d", MaxRuns)
+	if runs < MinRuns || runs > MaxRuns {
+		return Result{}, fmt.Errorf("calibrate: runs must be between %d and %d", MinRuns, MaxRuns)
 	}
-	maxTokens := defaultMaxTokens
+	maxTokens := DefaultMaxTokens
 	if opts.Resolved.MaxTokens > 0 && opts.Resolved.MaxTokens < maxTokens {
 		maxTokens = opts.Resolved.MaxTokens
 	}
-	if maxTokens < 32 {
+	if maxTokens < MinMaxTokens {
 		return Result{}, fmt.Errorf("calibrate: model max-tokens %d is too small for the needle benchmark", opts.Resolved.MaxTokens)
 	}
 	if opts.Resolved.ContextWindow > 0 && contextTokens+maxTokens > opts.Resolved.ContextWindow {
@@ -269,7 +265,7 @@ func Run(ctx context.Context, opts Options) (Result, error) {
 	}
 	timeout := opts.Timeout
 	if timeout <= 0 {
-		timeout = 90 * time.Second
+		timeout = DefaultTimeout
 	}
 	client, err := llm.NewClient(llm.ProviderSpec{
 		API:     opts.Resolved.API,

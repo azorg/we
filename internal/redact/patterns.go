@@ -51,7 +51,7 @@ var defaultPatterns = []pattern{
 }
 
 func validPhone(s string) bool {
-	return phoneDigits(s) >= 10 && phoneDigits(s) <= 15 && strings.HasPrefix(strings.TrimSpace(s), "+")
+	return phoneDigits(s) >= phoneMinDigits && phoneDigits(s) <= phoneMaxDigits && strings.HasPrefix(strings.TrimSpace(s), "+")
 }
 
 // validPhone is intentionally permissive about formatting but strict about
@@ -68,7 +68,7 @@ func phoneDigits(s string) int {
 
 func validRUIDPhone(s string) bool {
 	n := phoneDigits(s)
-	return (n == 11 && (strings.HasPrefix(s, "8") || strings.HasPrefix(s, "+7"))) || (n >= 10 && n <= 15 && strings.HasPrefix(s, "+"))
+	return (n == ruPhoneDigits && (strings.HasPrefix(s, ruPhoneLocalPrefix) || strings.HasPrefix(s, ruPhoneIntlPrefix))) || (n >= phoneMinDigits && n <= phoneMaxDigits && strings.HasPrefix(s, "+"))
 }
 
 func validDomain(s string) bool {
@@ -81,7 +81,7 @@ func validDomain(s string) bool {
 		return false
 	}
 	tld := parts[len(parts)-1]
-	if len(tld) < 2 || len(tld) > 24 {
+	if len(tld) < domainTLDMinLen || len(tld) > domainTLDMaxLen {
 		return false
 	}
 	for i := 0; i < len(tld); i++ {
@@ -109,7 +109,7 @@ func validDomain(s string) bool {
 		return false
 	}
 	for _, p := range parts {
-		if p == "" || len(p) > 63 || p[0] == '-' || p[len(p)-1] == '-' {
+		if p == "" || len(p) > domainLabelMaxLen || p[0] == '-' || p[len(p)-1] == '-' {
 			return false
 		}
 		for i := 0; i < len(p); i++ {
@@ -171,8 +171,8 @@ func validDomainContext(text string, start, end int) bool {
 		return false
 	}
 	before := text[:start]
-	if start > 24 {
-		before = text[start-24 : start]
+	if start > domainContextPrefix {
+		before = text[start-domainContextPrefix : start]
 	}
 	if word := trailingIdentWord(before); isCodeKeyword(word) {
 		return false
@@ -227,7 +227,7 @@ func validLuhn(s string) bool {
 			digits = append(digits, int(r-'0'))
 		}
 	}
-	if len(digits) < 13 || len(digits) > 19 {
+	if len(digits) < luhnMinDigits || len(digits) > luhnMaxDigits {
 		return false
 	}
 	sum := 0
@@ -236,19 +236,19 @@ func validLuhn(s string) bool {
 		d := digits[i]
 		if double {
 			d *= 2
-			if d > 9 {
-				d -= 9
+			if d > luhnDoubleThreshold {
+				d -= luhnDoubleThreshold
 			}
 		}
 		sum += d
 		double = !double
 	}
-	return sum%10 == 0
+	return sum%checksumDivisor == 0
 }
 
 func validIBAN(s string) bool {
 	s = strings.ToUpper(strings.TrimSpace(s))
-	if len(s) < 15 || len(s) > 34 {
+	if len(s) < ibanMinLen || len(s) > ibanMaxLen {
 		return false
 	}
 	for i := 0; i < len(s); i++ {
@@ -262,10 +262,10 @@ func validIBAN(s string) bool {
 	for i := 0; i < len(rearranged); i++ {
 		c := rearranged[i]
 		if c >= '0' && c <= '9' {
-			rem = (rem*10 + int(c-'0')) % 97
+			rem = (rem*checksumDivisor + int(c-'0')) % ibanModulus
 		} else {
 			v := int(c-'A') + 10
-			rem = (rem*100 + v) % 97
+			rem = (rem*ibanCountryShift + v) % ibanModulus
 		}
 	}
 	return rem == 1
@@ -285,7 +285,7 @@ func validGeo(s string) bool {
 	if err1 != nil || err2 != nil || math.IsNaN(lat) || math.IsNaN(lon) {
 		return false
 	}
-	return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180
+	return lat >= geoLatMin && lat <= geoLatMax && lon >= geoLonMin && lon <= geoLonMax
 }
 
 func validPassport(s string) bool {
@@ -295,7 +295,7 @@ func validPassport(s string) bool {
 			digits++
 		}
 	}
-	return digits == 10
+	return digits == passportDigits
 }
 
 func validSNILS(s string) bool {
@@ -305,17 +305,17 @@ func validSNILS(s string) bool {
 			d = append(d, int(r-'0'))
 		}
 	}
-	if len(d) != 11 {
+	if len(d) != snilsDigits {
 		return false
 	}
 	sum := 0
 	for i := 0; i < 9; i++ {
 		sum += d[i] * (9 - i)
 	}
-	if sum > 101 {
-		sum %= 101
+	if sum > snilsModulus {
+		sum %= snilsModulus
 	}
-	if sum == 100 || sum == 101 {
+	if sum == snilsSpecial || sum == snilsModulus {
 		sum = 0
 	}
 	return d[9]*10+d[10] == sum
@@ -344,7 +344,7 @@ func detectKind(value string) string {
 
 // validINN verifies the Russian INN checksum for 10- and 12-digit numbers.
 func validINN(s string) bool {
-	if len(s) != 10 && len(s) != 12 {
+	if len(s) != innDigits10 && len(s) != innDigits12 {
 		return false
 	}
 	d := make([]int, len(s))
@@ -354,7 +354,7 @@ func validINN(s string) bool {
 		}
 		d[i] = int(s[i] - '0')
 	}
-	if len(d) == 10 {
+	if len(d) == innDigits10 {
 		c11 := []int{7, 2, 4, 10, 3, 5, 9, 4, 6, 8}
 		sum := 0
 		for i := 0; i < 9; i++ {

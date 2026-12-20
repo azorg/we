@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -271,14 +270,14 @@ func readInteractiveKey(r *bufio.Reader, fd uintptr) (string, bool, error) {
 	case 0x17:
 		return "ctrl+w", true, nil
 	case 0x1b:
-		b2, ok, err := ReadByteTimeout(r, fd, 50*time.Millisecond)
+		b2, ok, err := ReadByteTimeout(r, fd, escapeSequenceTimeout)
 		if err != nil || !ok {
 			return "escape", true, nil
 		}
 		if b2 != '[' && b2 != 'O' {
 			return "escape", true, nil
 		}
-		b3, ok, err := ReadByteTimeout(r, fd, 50*time.Millisecond)
+		b3, ok, err := ReadByteTimeout(r, fd, escapeSequenceTimeout)
 		if err != nil || !ok {
 			return "escape", true, nil
 		}
@@ -296,11 +295,11 @@ func readInteractiveKey(r *bufio.Reader, fd uintptr) (string, bool, error) {
 		case 'F':
 			return "end", true, nil
 		case '3':
-			if b4, ok, _ := ReadByteTimeout(r, fd, 50*time.Millisecond); ok && b4 == '~' {
+			if b4, ok, _ := ReadByteTimeout(r, fd, escapeSequenceTimeout); ok && b4 == '~' {
 				return "delete", true, nil
 			}
 		case '1', '7':
-			if b4, ok, _ := ReadByteTimeout(r, fd, 50*time.Millisecond); ok && b4 == '~' {
+			if b4, ok, _ := ReadByteTimeout(r, fd, escapeSequenceTimeout); ok && b4 == '~' {
 				if b3 == '1' {
 					return "home", true, nil
 				}

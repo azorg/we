@@ -45,7 +45,7 @@ func metadataURL(server Server) (string, error) {
 }
 
 func pkcePair() (verifier, challenge string, err error) {
-	b := make([]byte, 32)
+	b := make([]byte, oauthVerifierBytes)
 	if _, err = rand.Read(b); err != nil {
 		return "", "", err
 	}
@@ -70,7 +70,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 		clientSecret = strings.TrimSpace(os.Getenv(strings.TrimPrefix(clientSecret, "$")))
 	}
 	if opts.Timeout <= 0 {
-		opts.Timeout = 300 * time.Second
+		opts.Timeout = DefaultOAuthTimeout
 	}
 	ctx, cancel := context.WithTimeout(ctx, opts.Timeout)
 	defer cancel()
@@ -82,7 +82,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 	if err != nil {
 		return OAuthToken{}, err
 	}
-	resp, err := (&http.Client{Timeout: 15 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: DefaultTimeout}).Do(req)
 	if err != nil {
 		return OAuthToken{}, fmt.Errorf("mcp: oauth metadata: %w", err)
 	}
@@ -91,7 +91,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 		return OAuthToken{}, fmt.Errorf("mcp: oauth metadata HTTP %d", resp.StatusCode)
 	}
 	var meta oauthMetadata
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&meta); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxOAuthBodyBytes)).Decode(&meta); err != nil {
 		return OAuthToken{}, fmt.Errorf("mcp: decode oauth metadata: %w", err)
 	}
 	if meta.AuthorizationEndpoint == "" || meta.TokenEndpoint == "" {
@@ -120,20 +120,20 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 			return OAuthToken{}, err
 		}
 		rreq.Header.Set("Content-Type", "application/json")
-		rresp, err := (&http.Client{Timeout: 15 * time.Second}).Do(rreq)
+		rresp, err := (&http.Client{Timeout: DefaultTimeout}).Do(rreq)
 		if err != nil {
 			return OAuthToken{}, fmt.Errorf("mcp: oauth client registration: %w", err)
 		}
 		defer rresp.Body.Close()
-		if rresp.StatusCode < 200 || rresp.StatusCode >= 300 {
-			_, _ = io.Copy(io.Discard, io.LimitReader(rresp.Body, 4096))
+		if rresp.StatusCode < httpStatusMin || rresp.StatusCode >= httpStatusMax {
+			_, _ = io.Copy(io.Discard, io.LimitReader(rresp.Body, maxHTTPErrorDrainBytes))
 			return OAuthToken{}, fmt.Errorf("mcp: oauth client registration HTTP %d", rresp.StatusCode)
 		}
 		var reg struct {
 			ClientID     string `json:"client_id"`
 			ClientSecret string `json:"client_secret"`
 		}
-		if err := json.NewDecoder(io.LimitReader(rresp.Body, 1<<20)).Decode(&reg); err != nil || strings.TrimSpace(reg.ClientID) == "" {
+		if err := json.NewDecoder(io.LimitReader(rresp.Body, maxOAuthBodyBytes)).Decode(&reg); err != nil || strings.TrimSpace(reg.ClientID) == "" {
 			return OAuthToken{}, errors.New("mcp: oauth client registration missing client_id")
 		}
 		clientID = reg.ClientID
@@ -145,7 +145,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 	if err != nil {
 		return OAuthToken{}, err
 	}
-	stateBytes := make([]byte, 16)
+	stateBytes := make([]byte, oauthStateBytes)
 	if _, err := rand.Read(stateBytes); err != nil {
 		return OAuthToken{}, err
 	}
@@ -241,13 +241,13 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 		return OAuthToken{}, err
 	}
 	treq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	presp, err := (&http.Client{Timeout: 15 * time.Second}).Do(treq)
+	presp, err := (&http.Client{Timeout: DefaultTimeout}).Do(treq)
 	if err != nil {
 		return OAuthToken{}, fmt.Errorf("mcp: oauth token: %w", err)
 	}
 	defer presp.Body.Close()
 	if presp.StatusCode != http.StatusOK {
-		_, _ = io.Copy(io.Discard, io.LimitReader(presp.Body, 4096))
+		_, _ = io.Copy(io.Discard, io.LimitReader(presp.Body, maxHTTPErrorDrainBytes))
 		return OAuthToken{}, fmt.Errorf("mcp: oauth token HTTP %d", presp.StatusCode)
 	}
 	var tok struct {
@@ -255,7 +255,7 @@ func LoginOAuth(ctx context.Context, server Server, opts OAuthLoginOptions) (OAu
 		TokenType   string `json:"token_type"`
 		Scope       string `json:"scope"`
 	}
-	if err := json.NewDecoder(io.LimitReader(presp.Body, 1<<20)).Decode(&tok); err != nil {
+	if err := json.NewDecoder(io.LimitReader(presp.Body, maxOAuthBodyBytes)).Decode(&tok); err != nil {
 		return OAuthToken{}, fmt.Errorf("mcp: decode oauth token: %w", err)
 	}
 	if strings.TrimSpace(tok.AccessToken) == "" {

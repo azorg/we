@@ -20,18 +20,6 @@ import (
 	"github.com/azorg/we/internal/tools"
 )
 
-const (
-	defaultMaxTokens = 8192
-	defaultMaxSteps  = 100
-	maxContextBytes  = 32 * 1024
-	maxToolOutput    = 16 * 1024
-
-	// stepLimitFinalInstruction is sent only on the final text-only model
-	// call after the tool/step budget is exhausted (opencode/codewhale
-	// finalization semantics).
-	stepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
-)
-
 type runner struct{}
 
 // Run executes one user prompt through the tool-using agent loop.
@@ -117,7 +105,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 		return llm.Request{}, fmt.Errorf("core: missing model")
 	}
 	if opts.MaxTokens <= 0 {
-		opts.MaxTokens = defaultMaxTokens
+		opts.MaxTokens = DefaultMaxTokens
 	}
 	if opts.Mode == "" {
 		opts.Mode = PermissionChat

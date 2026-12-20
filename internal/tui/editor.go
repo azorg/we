@@ -25,8 +25,6 @@ func cloneRunes(in []rune) []rune {
 	return append([]rune(nil), in...)
 }
 
-const maxKillRing = 50
-
 // normalizePastedText converts pasted line endings to LF, expands tabs to
 // spaces and strips control characters and ANSI escape sequences while keeping
 // newlines.
@@ -88,7 +86,7 @@ func pasteLineCount(text string) int {
 }
 
 func isLargePaste(text string) bool {
-	return pasteLineCount(text) > 10 || utf8.RuneCountInString(text) > 1000
+	return pasteLineCount(text) > maxPasteLines || utf8.RuneCountInString(text) > maxPasteRunes
 }
 
 // parsePasteMarkerAt parses "[paste #<seq> <lines> lines]" at rune index i and
@@ -138,7 +136,7 @@ func pasteMarkerEndingAt(rs []rune, end int) (int, bool) {
 	if end > len(rs) {
 		end = len(rs)
 	}
-	for i := end - 1; i >= 0 && end-i <= 64; i-- {
+	for i := end - 1; i >= 0 && end-i <= maxPasteLineScan; i-- {
 		if rs[i] != '[' {
 			continue
 		}
@@ -295,7 +293,7 @@ func (s *session) editExternally() error {
 	}
 	path := tmp.Name()
 	defer os.Remove(path)
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := tmp.Chmod(configFilePerm); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -369,8 +367,8 @@ func (s *session) editExternally() error {
 func (s *session) pushUndo() {
 	snapshot := editSnapshot{buf: cloneRunes(s.editBuffer), cursor: s.cursor}
 	s.undoStack = append(s.undoStack, snapshot)
-	if len(s.undoStack) > 100 {
-		s.undoStack = s.undoStack[len(s.undoStack)-100:]
+	if len(s.undoStack) > maxUndoStack {
+		s.undoStack = s.undoStack[len(s.undoStack)-maxUndoStack:]
 	}
 	s.redoStack = nil
 }
@@ -1008,7 +1006,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			return
 		}
 		now := time.Now()
-		if !s.lastEscape.IsZero() && now.Sub(s.lastEscape) <= 500*time.Millisecond {
+		if !s.lastEscape.IsZero() && now.Sub(s.lastEscape) <= doublePressWindow {
 			s.lastEscape = time.Time{}
 			switch normalizeDoubleEscapeAction(s.doubleEscapeAction) {
 			case "tree":
@@ -1023,7 +1021,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.lastEscape = now
 	case "app.clear":
 		now := time.Now()
-		if !s.lastCtrlC.IsZero() && now.Sub(s.lastCtrlC) <= 500*time.Millisecond {
+		if !s.lastCtrlC.IsZero() && now.Sub(s.lastCtrlC) <= doublePressWindow {
 			s.exited = true
 			return
 		}
@@ -1147,7 +1145,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 }
 
 func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File) {
-	next, ok, err := readInputByte(s.rawReader, fd, 30*time.Millisecond)
+	next, ok, err := readInputByte(s.rawReader, fd, inputPollTimeout)
 	if err != nil || !ok {
 		s.handleKeyName(ctx, "escape", fd, out)
 		return
@@ -1182,7 +1180,7 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 func (s *session) readEscapeTail(fd uintptr) string {
 	var seq strings.Builder
 	for i := 0; i < 32; i++ {
-		cb, ok, err := readInputByte(s.rawReader, fd, 100*time.Millisecond)
+		cb, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
 		if err != nil || !ok {
 			break
 		}
@@ -1353,9 +1351,9 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 // returns the raw text.
 func (s *session) readBracketedPaste(fd uintptr) string {
 	const end = "\x1b[201~"
-	buf := make([]byte, 0, 256)
+	buf := make([]byte, 0, maxPasteSnapshotBytes)
 	for {
-		cb, ok, err := readInputByte(s.rawReader, fd, 250*time.Millisecond)
+		cb, ok, err := readInputByte(s.rawReader, fd, pasteReadTimeout)
 		if err != nil || !ok {
 			break
 		}
@@ -1394,8 +1392,8 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		return
 	}
 	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
-	// configurable (scroll-lines 1..3, default 3) so chat scrolling is gentle.
-	if button&64 != 0 {
+	// configurable (scroll-lines bounds/default from config) so chat scrolling is gentle.
+	if button&scrollWheelUp != 0 {
 		switch button & 3 {
 		case 0:
 			s.scrollWheel(s.scrollStep())
@@ -1430,7 +1428,7 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 
 func (s *session) scrollTop() {
 	s.touchScrollbar()
-	s.scroll = 1 << 30
+	s.scroll = scrollMaxOffset
 }
 
 func (s *session) scrollBottom() {
@@ -1440,11 +1438,8 @@ func (s *session) scrollBottom() {
 
 func (s *session) scrollStep() int {
 	n := s.cfg.ScrollLines
-	if n < 1 {
-		n = 3
-	}
-	if n > 3 {
-		n = 3
+	if n < config.MinScrollLines || n > config.MaxScrollLines {
+		n = config.DefaultScrollLines
 	}
 	return n
 }
@@ -1462,10 +1457,10 @@ func (s *session) scrollWheel(lines int) {
 
 func (s *session) scrollUp() {
 	s.touchScrollbar()
-	page := 10
+	page := pageScrollLines
 	if f, ok := s.out.(*os.File); ok {
 		_, rows := termSize(f)
-		page = rows - 5
+		page = rows - pageScrollReserve
 		if page < 1 {
 			page = 1
 		}
@@ -1478,10 +1473,10 @@ func (s *session) scrollUp() {
 
 func (s *session) scrollDown() {
 	s.touchScrollbar()
-	page := 10
+	page := pageScrollLines
 	if f, ok := s.out.(*os.File); ok {
 		_, rows := termSize(f)
-		page = rows - 5
+		page = rows - pageScrollReserve
 		if page < 1 {
 			page = 1
 		}
@@ -1609,11 +1604,11 @@ func (s *session) pickerPrompt() string {
 // header shows the prompt and position, and up to half the terminal height is
 // used for visible items so model selection shows a fuller list at once.
 func (s *session) pickerPanelLines(cols, rows int) []string {
-	if cols < 20 {
-		cols = 20
+	if cols < minPopupWidth {
+		cols = minPopupWidth
 	}
-	if rows < 6 {
-		rows = 6
+	if rows < minLayoutRows {
+		rows = minLayoutRows
 	}
 	label := s.pickerLabel()
 	if len(s.pickerItems) == 0 {
@@ -1628,9 +1623,9 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 	}
 	header := fmt.Sprintf("%s%d/%d %s", label, idx+1, len(s.pickerItems), s.pickerItems[idx])
 	header = markdownTruncatePlain(header, cols)
-	maxHeight := rows / 2
-	if maxHeight < 2 {
-		maxHeight = 2
+	maxHeight := rows / maxPopupHeightDivisor
+	if maxHeight < minPopupHeight {
+		maxHeight = minPopupHeight
 	}
 	itemRows := maxHeight - 1
 	if itemRows > len(s.pickerItems) {
@@ -1856,7 +1851,7 @@ func (s *session) handleApprovalInput(b byte, fd uintptr, out *os.File) {
 		return
 	}
 	if b == 27 {
-		next, ok, err := readInputByte(s.rawReader, fd, 100*time.Millisecond)
+		next, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
 		if err != nil || !ok {
 			s.handleApprovalKey('d')
 			return
@@ -1867,7 +1862,7 @@ func (s *session) handleApprovalInput(b byte, fd uintptr, out *os.File) {
 			if seq == "M" {
 				// Legacy X10 mouse report: consume button/x/y bytes.
 				for i := 0; i < 3; i++ {
-					if _, ok, err := readInputByte(s.rawReader, fd, 100*time.Millisecond); err != nil || !ok {
+					if _, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout); err != nil || !ok {
 						break
 					}
 				}

@@ -72,6 +72,86 @@ selection and should not include API keys in error messages or logs.
 <a name="constants"></a>
 ## Constants
 
+<a name="AnthropicVersion"></a>
+<a name="MaxImageBytes"></a>
+Immutable provider protocol constants, limits and thresholds.
+
+```go
+const (
+	// AnthropicVersion is sent in the anthropic-version header.
+	AnthropicVersion = "2023-06-01"
+	// MaxImageBytes is the maximum raw image size accepted for image attachments.
+	MaxImageBytes = 5 << 20
+	// maxErrorBody bounds a truncated provider error excerpt.
+	maxErrorBody = 512
+	// maxErrorResponseBody bounds reading a non-2xx response body.
+	maxErrorResponseBody = 64 << 10
+	// maxResponseBody bounds reading a successful provider response.
+	maxResponseBody = 4 << 20
+	// maxRedirects bounds HTTP redirects in the safe redirect policy.
+	maxRedirects = 10
+	// sseInitialBuffer and sseMaxBuffer bound SSE line scanning.
+	sseInitialBuffer = 64 * 1024
+	sseMaxBuffer     = 2 * 1024 * 1024
+	// maxRetryDelay caps exponential retry backoff.
+	maxRetryDelay = 30 * time.Second
+	// httpStatusMin and httpStatusMax delimit successful HTTP responses.
+	httpStatusMin = 200
+	httpStatusMax = 300
+	// sessionIDBytes is the random session id size (128 bits).
+	sessionIDBytes = 16
+	// thinkingBudgetReserve is kept outside the Anthropic thinking budget.
+	thinkingBudgetReserve = 1024
+	// googleThinkingMinMaxTokens is the minimum max-tokens for Google budgets.
+	googleThinkingMinMaxTokens = 512
+	// googleThinkingBudgetDivisor halves max-tokens for Google thinking.
+	googleThinkingBudgetDivisor = 2
+	// retryStatusTooManyRequests, retryStatusBadGateway, retryStatusUnavailable
+	// and retryStatusGatewayTimeout are transient HTTP statuses.
+	retryStatusTooManyRequests = 429
+	retryStatusBadGateway      = 502
+	retryStatusUnavailable     = 503
+	retryStatusGatewayTimeout  = 504
+)
+```
+
+<a name="DefaultMaxTokens"></a>
+<a name="DefaultMaxRetries"></a>
+<a name="DefaultRetryBaseDelay"></a>
+<a name="DefaultHTTPTimeout"></a>
+<a name="DefaultThinkingBudgetMinimal"></a>
+<a name="DefaultThinkingBudgetLow"></a>
+<a name="DefaultThinkingBudgetMedium"></a>
+<a name="DefaultThinkingBudgetHigh"></a>
+<a name="DefaultThinkingBudgetXHigh"></a>
+<a name="DefaultThinkingBudgetMax"></a>
+Default provider and retry values used when callers leave fields zero.
+
+```go
+const (
+	// DefaultMaxTokens is used when a request does not set MaxTokens.
+	DefaultMaxTokens = 512
+	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
+	DefaultMaxRetries = 2
+	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
+	DefaultRetryBaseDelay = 500 * time.Millisecond
+	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
+	DefaultHTTPTimeout = 90 * time.Second
+	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
+	DefaultThinkingBudgetMinimal = 1024
+	// DefaultThinkingBudgetLow is the low thinking budget in tokens.
+	DefaultThinkingBudgetLow = 2048
+	// DefaultThinkingBudgetMedium is the medium thinking budget in tokens.
+	DefaultThinkingBudgetMedium = 4096
+	// DefaultThinkingBudgetHigh is the high thinking budget in tokens.
+	DefaultThinkingBudgetHigh = 8192
+	// DefaultThinkingBudgetXHigh is the xhigh thinking budget in tokens.
+	DefaultThinkingBudgetXHigh = 16384
+	// DefaultThinkingBudgetMax is the max thinking budget in tokens.
+	DefaultThinkingBudgetMax = 32768
+)
+```
+
 <a name="APIAnthropicMessages"></a>
 <a name="APIOpenAICompletions"></a>
 <a name="APIGoogleGenerative"></a>
@@ -89,31 +169,6 @@ const (
 	// APIOllama is the native Ollama chat API.
 	APIOllama = "ollama"
 )
-```
-
-<a name="DefaultMaxRetries"></a>
-<a name="DefaultRetryBaseDelay"></a>
-```go
-const (
-	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
-	DefaultMaxRetries = 2
-	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
-	DefaultRetryBaseDelay = 500 * time.Millisecond
-)
-```
-
-<a name="AnthropicVersion"></a>
-AnthropicVersion is sent in the anthropic-version header.
-
-```go
-const AnthropicVersion = "2023-06-01"
-```
-
-<a name="MaxImageBytes"></a>
-MaxImageBytes is the maximum raw image size accepted for image attachments.
-
-```go
-const MaxImageBytes = 5 << 20
 ```
 
 <a name="variables"></a>
@@ -148,7 +203,7 @@ var ErrMissingModel = errors.New("llm: missing model")
 ```
 
 <a name="APIRequiresKey"></a>
-## func [APIRequiresKey](<interface.go#L256-L263>)
+## func [APIRequiresKey](<interface.go#L250-L257>)
 
 APIRequiresKey reports whether api requires a non-empty credential.
 
@@ -157,7 +212,7 @@ func APIRequiresKey(api string) bool
 ```
 
 <a name="DefaultAPIKeyEnv"></a>
-## func [DefaultAPIKeyEnv](<interface.go#L266-L277>)
+## func [DefaultAPIKeyEnv](<interface.go#L260-L271>)
 
 DefaultAPIKeyEnv returns a conventional environment variable name for api.
 
@@ -166,7 +221,7 @@ func DefaultAPIKeyEnv(api string) string
 ```
 
 <a name="DefaultBaseURL"></a>
-## func [DefaultBaseURL](<interface.go#L240-L253>)
+## func [DefaultBaseURL](<interface.go#L234-L247>)
 
 DefaultBaseURL returns the built-in API base URL for canonical api.
 
@@ -175,7 +230,7 @@ func DefaultBaseURL(api string) string
 ```
 
 <a name="ImageMediaType"></a>
-## func [ImageMediaType](<interface.go#L81-L96>)
+## func [ImageMediaType](<interface.go#L75-L90>)
 
 ImageMediaType returns the image MIME type for a supported image extension.
 
@@ -184,7 +239,7 @@ func ImageMediaType(path string) (string, bool)
 ```
 
 <a name="NormalizeAPI"></a>
-## func [NormalizeAPI](<interface.go#L224-L237>)
+## func [NormalizeAPI](<interface.go#L218-L231>)
 
 NormalizeAPI maps an API identifier or alias to its canonical form.
 
@@ -203,7 +258,7 @@ func NormalizeThinking(level string) string
 ```
 
 <a name="Retryable"></a>
-## func [Retryable](<retry.go#L92-L120>)
+## func [Retryable](<retry.go#L87-L115>)
 
 Retryable reports whether err is a transient provider/network failure that
 may be retried before response bytes are received.
@@ -213,7 +268,7 @@ func Retryable(err error) bool
 ```
 
 <a name="SupportedAPIs"></a>
-## func [SupportedAPIs](<interface.go#L219-L221>)
+## func [SupportedAPIs](<interface.go#L213-L215>)
 
 SupportedAPIs returns the canonical API identifiers in stable order.
 
@@ -240,7 +295,7 @@ func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
 ```
 
 <a name="AnthropicClient"></a>
-## type [AnthropicClient](<anthropic.go#L49-L70>)
+## type [AnthropicClient](<anthropic.go#L47-L68>)
 
 AnthropicClient calls an Anthropic Messages-compatible endpoint.
 
@@ -270,7 +325,7 @@ type AnthropicClient struct {
 ```
 
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L89-L161>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L87-L159>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -279,7 +334,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L214-L425>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L212-L423>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -290,7 +345,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 ```
 
 <a name="AnthropicClient.Send"></a>
-### func (*AnthropicClient) [Send](<anthropic.go#L73-L86>)
+### func (*AnthropicClient) [Send](<anthropic.go#L71-L84>)
 
 Send sends one user prompt to the provider.
 
@@ -299,7 +354,7 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
 ```
 
 <a name="ContentBlock"></a>
-## type [ContentBlock](<interface.go#L39-L75>)
+## type [ContentBlock](<interface.go#L36-L72>)
 
 ContentBlock is one block in user/assistant/tool content. Image blocks
 carry base64 data and a media type (for example "image/png").
@@ -345,7 +400,7 @@ type ContentBlock struct {
 ```
 
 <a name="ImageBlock"></a>
-### func [ImageBlock](<interface.go#L99-L105>)
+### func [ImageBlock](<interface.go#L93-L99>)
 
 ImageBlock returns an image ContentBlock with base64-encoded data.
 
@@ -354,7 +409,7 @@ func ImageBlock(mediaType string, data []byte) ContentBlock
 ```
 
 <a name="Delta"></a>
-## type [Delta](<interface.go#L133-L139>)
+## type [Delta](<interface.go#L127-L133>)
 
 Delta is one incremental streaming update from a provider.
 
@@ -369,7 +424,7 @@ type Delta struct {
 ```
 
 <a name="DeltaHandler"></a>
-## type [DeltaHandler](<interface.go#L142>)
+## type [DeltaHandler](<interface.go#L136>)
 
 DeltaHandler receives incremental streaming updates.
 
@@ -433,7 +488,7 @@ func (c *GoogleClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="HTTPError"></a>
-## type [HTTPError](<anthropic.go#L32-L38>)
+## type [HTTPError](<anthropic.go#L30-L36>)
 
 HTTPError describes a non-2xx provider response without exposing secrets.
 
@@ -448,7 +503,7 @@ type HTTPError struct {
 ```
 
 <a name="HTTPError.Error"></a>
-### func (*HTTPError) [Error](<anthropic.go#L41-L46>)
+### func (*HTTPError) [Error](<anthropic.go#L39-L44>)
 
 Error implements error.
 
@@ -457,7 +512,7 @@ func (e *HTTPError) Error() string
 ```
 
 <a name="Message"></a>
-## type [Message](<interface.go#L17-L23>)
+## type [Message](<interface.go#L14-L20>)
 
 Message is one chat message in an Anthropic Messages request.
 
@@ -604,7 +659,7 @@ func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="Provider"></a>
-## type [Provider](<interface.go#L196-L199>)
+## type [Provider](<interface.go#L190-L193>)
 
 Provider is the chat completion component contract.
 
@@ -646,7 +701,7 @@ type ProviderSpec struct {
 ```
 
 <a name="Request"></a>
-## type [Request](<interface.go#L108-L130>)
+## type [Request](<interface.go#L102-L124>)
 
 Request is a provider-neutral Messages request.
 
@@ -677,7 +732,7 @@ type Request struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<interface.go#L151-L175>)
+## type [Response](<interface.go#L145-L169>)
 
 Response is a provider-neutral Messages response.
 
@@ -710,7 +765,7 @@ type Response struct {
 ```
 
 <a name="Response.Text"></a>
-### func (*Response) [Text](<interface.go#L178-L193>)
+### func (*Response) [Text](<interface.go#L172-L187>)
 
 Text returns all visible text blocks joined with newlines.
 
@@ -719,7 +774,7 @@ func (r *Response) Text() string
 ```
 
 <a name="RetryClient"></a>
-## type [RetryClient](<retry.go#L45-L52>)
+## type [RetryClient](<retry.go#L38-L47>)
 
 RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
 transient failures before any response bytes are emitted.
@@ -728,15 +783,17 @@ transient failures before any response bytes are emitted.
 type RetryClient struct {
 	// Inner is the wrapped provider client.
 	Inner MessagesClient
+
 	// MaxRetries is the number of additional attempts (default 2).
 	MaxRetries int
+
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
 }
 ```
 
 <a name="NewRetryClient"></a>
-### func [NewRetryClient](<retry.go#L55-L57>)
+### func [NewRetryClient](<retry.go#L50-L52>)
 
 NewRetryClient wraps inner with the default retry policy.
 
@@ -745,7 +802,7 @@ func NewRetryClient(inner MessagesClient) *RetryClient
 ```
 
 <a name="RetryClient.Messages"></a>
-### func (*RetryClient) [Messages](<retry.go#L123-L141>)
+### func (*RetryClient) [Messages](<retry.go#L118-L136>)
 
 Messages sends req with retries for transient errors.
 
@@ -754,7 +811,7 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
 ```
 
 <a name="RetryClient.MessagesStream"></a>
-### func (*RetryClient) [MessagesStream](<retry.go#L146-L175>)
+### func (*RetryClient) [MessagesStream](<retry.go#L141-L170>)
 
 MessagesStream streams req with retries only while no delta has been
 emitted. Once any text/thinking delta was delivered, errors are returned
@@ -778,7 +835,7 @@ type RetryInfo struct {
 ```
 
 <a name="StreamingClient"></a>
-## type [StreamingClient](<interface.go#L146-L148>)
+## type [StreamingClient](<interface.go#L140-L142>)
 
 StreamingClient is implemented by providers that support streaming while
 returning the same finalized Response shape as Messages.
@@ -790,7 +847,7 @@ type StreamingClient interface {
 ```
 
 <a name="Tool"></a>
-## type [Tool](<interface.go#L26-L35>)
+## type [Tool](<interface.go#L23-L32>)
 
 Tool describes a tool exposed to the model (Anthropic schema).
 

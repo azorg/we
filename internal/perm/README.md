@@ -57,6 +57,44 @@ const (
 )
 ```
 
+<a name="PermissionsAltYAMLFile"></a>
+<a name="PermissionsJSONFile"></a>
+Permission store contract constants.
+
+```go
+const (
+	// PermissionsAltYAMLFile is the alternate YAML store filename.
+	PermissionsAltYAMLFile = "permissions.yml"
+	// PermissionsJSONFile is the JSON store filename.
+	PermissionsJSONFile = "permissions.json"
+	// permissionStoreVersion is the current permission store format version.
+	permissionStoreVersion = 1
+	// permissionDirPerm is the mode for agent/store directories.
+	permissionDirPerm = 0o700
+	// permissionFilePerm is the mode for the permission store file.
+	permissionFilePerm = 0o600
+	// ruleIDBytes is the random rule id size.
+	ruleIDBytes = 6
+	// defaultRuleResource matches every resource.
+	defaultRuleResource = "*"
+	// fallbackRuleID is used when random rule id generation fails.
+	fallbackRuleID = "rule"
+)
+```
+
+<a name="DefaultAgentDirName"></a>
+<a name="DefaultPermissionsFile"></a>
+Default permission store locations.
+
+```go
+const (
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultPermissionsFile is the default permission store filename.
+	DefaultPermissionsFile = "permissions.yaml"
+)
+```
+
 <a name="CanonicalWorkspace"></a>
 ## func [CanonicalWorkspace](<service.go#L63-L81>)
 
@@ -88,7 +126,7 @@ func StorePath(dir string) string
 ```
 
 <a name="Directive"></a>
-## type [Directive](<interface.go#L64-L71>)
+## type [Directive](<interface.go#L15-L24>)
 
 Directive is an expanded permission preset.
 
@@ -96,15 +134,17 @@ Directive is an expanded permission preset.
 type Directive struct {
 	// Name is the canonical directive name (read-all or all).
 	Name string
+
 	// Tools lists the built-in tools covered by the directive.
 	Tools []string
+
 	// Resource is the default resource pattern for the directive.
 	Resource string
 }
 ```
 
 <a name="ParseDirective"></a>
-### func [ParseDirective](<service.go#L233-L250>)
+### func [ParseDirective](<service.go#L234-L251>)
 
 ParseDirective parses a permission directive name (read-all or all).
 
@@ -138,7 +178,7 @@ const (
 ```
 
 <a name="ParseEffect"></a>
-### func [ParseEffect](<service.go#L201-L212>)
+### func [ParseEffect](<service.go#L202-L213>)
 
 ParseEffect validates an effect string.
 
@@ -160,7 +200,7 @@ type File struct {
 ```
 
 <a name="ListEntry"></a>
-## type [ListEntry](<interface.go#L92-L95>)
+## type [ListEntry](<interface.go#L51-L54>)
 
 ListEntry is a rule plus its effective source for CLI/TUI display.
 
@@ -172,7 +212,7 @@ type ListEntry struct {
 ```
 
 <a name="Mode"></a>
-## type [Mode](<interface.go#L34>)
+## type [Mode](<interface.go#L12>)
 
 Mode is the effective permission posture.
 
@@ -202,7 +242,7 @@ const (
 ```
 
 <a name="ParseMode"></a>
-### func [ParseMode](<service.go#L217-L230>)
+### func [ParseMode](<service.go#L218-L231>)
 
 ParseMode validates a permission mode string. The short directives
 "read-all" (alias ask) and "all" (alias full-access) normalize to the
@@ -224,7 +264,7 @@ type ProjectRules struct {
 ```
 
 <a name="Rule"></a>
-## type [Rule](<interface.go#L74-L89>)
+## type [Rule](<interface.go#L27-L48>)
 
 Rule is one permission rule.
 
@@ -232,23 +272,29 @@ Rule is one permission rule.
 type Rule struct {
 	// ID uniquely identifies a stored rule.
 	ID string `json:"id,omitempty" yaml:"id,omitempty"`
+
 	// Tool is the tool/action name (supports * and ? wildcards).
 	Tool string `json:"tool" yaml:"tool"`
+
 	// Resource is the action resource (command, path, host; * and ? wildcards).
 	Resource string `json:"resource" yaml:"resource"`
+
 	// Effect is allow, ask, or deny.
 	Effect Effect `json:"effect" yaml:"effect"`
+
 	// Scope is the rule origin (session, project, user, or process-local).
 	Scope Scope `json:"scope,omitempty" yaml:"scope,omitempty"`
+
 	// Created is the RFC3339 timestamp when the rule was created.
 	Created string `json:"created,omitempty" yaml:"created,omitempty"`
+
 	// Source labels the effective rule origin for listings (optional).
 	Source string `json:"source,omitempty" yaml:"source,omitempty"`
 }
 ```
 
 <a name="Scope"></a>
-## type [Scope](<interface.go#L19>)
+## type [Scope](<interface.go#L9>)
 
 Scope is where a permission rule is stored.
 
@@ -276,7 +322,7 @@ const (
 ```
 
 <a name="ParseScope"></a>
-### func [ParseScope](<service.go#L185-L198>)
+### func [ParseScope](<service.go#L186-L199>)
 
 ParseScope validates a scope string.
 
@@ -285,7 +331,7 @@ func ParseScope(value string) (Scope, error)
 ```
 
 <a name="Service"></a>
-## type [Service](<service.go#L84-L92>)
+## type [Service](<service.go#L84-L93>)
 
 Service manages session, project, and user permission rules.
 
@@ -293,6 +339,7 @@ Service manages session, project, and user permission rules.
 type Service struct {
 	// Dir is the agent directory holding the permission store (permissions.yaml, or permissions.json as the second format).
 	Dir string
+
 	// Workspace is the canonical absolute workspace root.
 	Workspace string
 
@@ -302,7 +349,7 @@ type Service struct {
 ```
 
 <a name="NewService"></a>
-### func [NewService](<service.go#L95-L104>)
+### func [NewService](<service.go#L96-L105>)
 
 NewService creates a Service for dir and workspace.
 
@@ -311,7 +358,7 @@ func NewService(dir, workspace string) (*Service, error)
 ```
 
 <a name="NewSessionService"></a>
-### func [NewSessionService](<service.go#L107-L113>)
+### func [NewSessionService](<service.go#L108-L114>)
 
 NewSessionService creates a Service with an in-memory workspace (tests).
 
@@ -320,7 +367,7 @@ func NewSessionService(workspace string) *Service
 ```
 
 <a name="Service.Decide"></a>
-### func (*Service) [Decide](<service.go#L617-L651>)
+### func (*Service) [Decide](<service.go#L618-L652>)
 
 Decide evaluates all active rules for a tool call. Deny always wins over
 ask, and ask wins over allow. A rule with scope Once is never persisted.
@@ -331,7 +378,7 @@ func (s *Service) Decide(tool, resource string) (Effect, Rule, bool)
 ```
 
 <a name="Service.Grant"></a>
-### func (*Service) [Grant](<service.go#L261-L315>)
+### func (*Service) [Grant](<service.go#L262-L316>)
 
 Grant adds a rule for tool/resource/effect in scope.
 
@@ -340,7 +387,7 @@ func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule
 ```
 
 <a name="Service.GrantDirective"></a>
-### func (*Service) [GrantDirective](<service.go#L320-L377>)
+### func (*Service) [GrantDirective](<service.go#L321-L378>)
 
 GrantDirective adds all rules of a permission directive (read-all or all)
 atomically to scope. An empty resource uses the directive's recursive
@@ -351,7 +398,7 @@ func (s *Service) GrantDirective(scope Scope, directive, resource string, effect
 ```
 
 <a name="Service.List"></a>
-### func (*Service) [List](<service.go#L578-L612>)
+### func (*Service) [List](<service.go#L579-L613>)
 
 List returns all effective rules for the current workspace.
 
@@ -360,7 +407,7 @@ func (s *Service) List() ([]ListEntry, error)
 ```
 
 <a name="Service.Reset"></a>
-### func (*Service) [Reset](<service.go#L491-L530>)
+### func (*Service) [Reset](<service.go#L492-L531>)
 
 Reset removes all rules in scope for the current workspace (scope empty or
 "all" resets session, project workspace entry, and user rules).
@@ -370,7 +417,7 @@ func (s *Service) Reset(scope Scope) (int, error)
 ```
 
 <a name="Service.Revoke"></a>
-### func (*Service) [Revoke](<service.go#L407-L487>)
+### func (*Service) [Revoke](<service.go#L408-L488>)
 
 Revoke removes rules matching id or tool/resource across the given scope
 (empty scope searches all scopes). It returns the number removed.
@@ -380,7 +427,7 @@ func (s *Service) Revoke(scope Scope, id, tool, resource string) (int, error)
 ```
 
 <a name="Service.RevokeDirective"></a>
-### func (*Service) [RevokeDirective](<service.go#L382-L403>)
+### func (*Service) [RevokeDirective](<service.go#L383-L404>)
 
 RevokeDirective removes the rules created by a permission directive in scope
 (empty scope searches all scopes). A custom resource pattern may be given;

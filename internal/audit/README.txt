@@ -1,6 +1,19 @@
 package audit // import "github.com/azorg/we/internal/audit"
 
 
+CONSTANTS
+
+const (
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultSubdirName is the audit subdirectory inside the agent directory.
+	DefaultSubdirName = "audit"
+	// DefaultJournalFileName is the audit journal filename.
+	DefaultJournalFileName = "audit.jsonl"
+)
+    Default audit journal locations.
+
+
 FUNCTIONS
 
 func DefaultDir() string

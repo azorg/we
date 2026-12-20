@@ -10,6 +10,138 @@ env > config file > defaults. API keys are stored separately in ~/.we/auth.yaml
 CONSTANTS
 
 const (
+	// MinScrollLines is the minimum transcript scroll step.
+	MinScrollLines = 1
+	// MaxScrollLines is the maximum transcript scroll step.
+	MaxScrollLines = 8
+	// MinSubagentMaxDepth is the minimum nested subagent depth.
+	MinSubagentMaxDepth = 1
+	// MinPositiveLimit is the minimum value for positive resource limits.
+	MinPositiveLimit = 1
+	// ConfigFileName is the default YAML configuration file name.
+	ConfigFileName = "config.yaml"
+	// ConfigAltYAMLName is the alternate YAML configuration file name.
+	ConfigAltYAMLName = "config.yml"
+	// ConfigJSONName is the JSON configuration file name.
+	ConfigJSONName = "config.json"
+	// ModelsFileName is the default YAML models file name.
+	ModelsFileName = "models.yaml"
+	// ModelsAltYAMLName is the alternate YAML models file name.
+	ModelsAltYAMLName = "models.yml"
+	// ModelsJSONName is the JSON models file name.
+	ModelsJSONName = "models.json"
+	// YAMLIndent is the generated YAML indentation width.
+	YAMLIndent = 2
+	// MaxCurrencyLen caps an explicit currency code.
+	MaxCurrencyLen = 16
+	// TokenKiloMultiplier converts a K suffix.
+	TokenKiloMultiplier = 1000.0
+	// TokenMillionMultiplier converts an M suffix.
+	TokenMillionMultiplier = 1000000.0
+	// ProbeTimeout bounds the setup-wizard connectivity probe.
+	ProbeTimeout = 800 * time.Millisecond
+	// ProbeServerErrorMin is the first HTTP status treated as a server error.
+	ProbeServerErrorMin = 500
+	// ConfigFilePerm is the default mode for rewritten config files.
+	ConfigFilePerm = 0o640
+	// AgentDirPerm is the mode for agent and configuration directories.
+	AgentDirPerm = 0o700
+	// ConfigDirPerm is the mode for config parent directories created by CLI init.
+	ConfigDirPerm = 0o750
+	// SecretFilePerm is the mode for files containing credentials.
+	SecretFilePerm = 0o600
+)
+    Immutable configuration contract constants: validation bounds, format names,
+    file permissions and parser thresholds.
+
+const (
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultPermissionMode is the zero-config fail-closed permission mode.
+	DefaultPermissionMode = "chat"
+	// DefaultTheme is the built-in TUI color scheme.
+	DefaultTheme = "dark"
+	// DefaultTuiMode selects the fullscreen alt-screen TUI.
+	DefaultTuiMode = "fullscreen"
+	// DefaultQuietStartup keeps the startup banner/resources/help visible.
+	DefaultQuietStartup = "false"
+	// DefaultEnableSkillCommands exposes SKILL.md resources as TUI commands.
+	DefaultEnableSkillCommands = true
+	// DefaultFullscreenScrollbar keeps the fullscreen scrollbar always visible.
+	DefaultFullscreenScrollbar = "always"
+	// DefaultScrollLines is the transcript scroll step per wheel notch and
+	// Ctrl+Up/Down.
+	DefaultScrollLines = 2
+	// DefaultDoubleEscapeAction is the action for double Escape on an empty editor.
+	DefaultDoubleEscapeAction = "tree"
+	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
+	DefaultHideThinkingBlock = false
+	// DefaultMouse enables SGR mouse reporting.
+	DefaultMouse = true
+	// DefaultCompactionEnabled enables automatic context compaction.
+	DefaultCompactionEnabled = true
+	// DefaultCompactionReserveTokens is the context window reserve kept for a response.
+	DefaultCompactionReserveTokens = 16384
+	// DefaultCompactionKeepRecentTokens keeps the default recent-message budget (0=default).
+	DefaultCompactionKeepRecentTokens = 0
+	// DefaultCompactionBranchSummary disables branch summaries by default.
+	DefaultCompactionBranchSummary = false
+	// DefaultLang is the default TUI language selector.
+	DefaultLang = "en"
+	// DefaultProjectTrust asks before trusting an untrusted project.
+	DefaultProjectTrust = "ask"
+	// DefaultSubagentMaxDepth allows one subagent level (no nesting).
+	DefaultSubagentMaxDepth = 1
+	// DefaultMaxTokens limits one model response.
+	DefaultMaxTokens = 8192
+	// DefaultMaxSteps limits agent/tool iterations.
+	DefaultMaxSteps = 100
+	// DefaultLogLevel is the default diagnostic logger level.
+	DefaultLogLevel = "info"
+	// DefaultStrictConfig treats unknown keys as warnings by default.
+	DefaultStrictConfig = false
+	// DefaultBashTimeoutMS is the default shell command timeout in milliseconds.
+	DefaultBashTimeoutMS = 30000
+	// DefaultBashMaxOutputBytes caps captured shell output in bytes.
+	DefaultBashMaxOutputBytes = 65536
+	// DefaultReadMaxBytes caps bytes read by the read tool.
+	DefaultReadMaxBytes = 262144
+	// DefaultSearchMaxLines caps grep matches.
+	DefaultSearchMaxLines = 200
+	// DefaultLLMTimeoutSeconds is the default provider HTTP timeout in seconds.
+	DefaultLLMTimeoutSeconds = 90
+	// DefaultExtensionTimeoutSeconds is the default extension start/invoke timeout.
+	DefaultExtensionTimeoutSeconds = 5
+	// DefaultSessionMaxTokens means no per-session token cap.
+	DefaultSessionMaxTokens = 0
+	// DefaultSessionMaxCost means no per-session cost cap.
+	DefaultSessionMaxCost = 0
+	// DefaultSessionMaxDurationSeconds means no per-session duration cap.
+	DefaultSessionMaxDurationSeconds = 0
+	// DefaultParallelSubagents limits concurrent subagent tool calls.
+	DefaultParallelSubagents = 4
+	// DefaultBashMemoryMB means no shell memory cap.
+	DefaultBashMemoryMB = 0
+	// DefaultBashProcessMax means no shell process count cap.
+	DefaultBashProcessMax = 0
+	// DefaultBashFileSizeMB means no shell file size cap.
+	DefaultBashFileSizeMB = 0
+	// DefaultRedactionDisable keeps reversible masking enabled.
+	DefaultRedactionDisable = false
+	// DefaultRedactionMarkersEnabled enables explicit inline masking markers.
+	DefaultRedactionMarkersEnabled = true
+	// DefaultRedactionMarkerPrefix opens an inline masking marker.
+	DefaultRedactionMarkerPrefix = "#hide["
+	// DefaultRedactionMarkerClose closes an inline masking marker.
+	DefaultRedactionMarkerClose = "]"
+	// DefaultRedactionMarkerEscape escapes a literal marker sequence.
+	DefaultRedactionMarkerEscape = `\`
+)
+    Default values returned by Default and used by CLI/TUI fallbacks. Every
+    configuration default is declared here as an immutable constant; no default
+    literal is repeated in validation, env handling or user interfaces.
+
+const (
 	// DefaultModelLast selects the last user-selected model, falling back to
 	// the default model when it is absent or unavailable.
 	DefaultModelLast = "last"
@@ -128,10 +260,13 @@ TYPES
 type CompactionConfig struct {
 	// Enabled enables automatic context compaction (default true).
 	Enabled bool `yaml:"enabled" json:"enabled"`
+
 	// ReserveTokens is the context window reserve kept for the response.
 	ReserveTokens int `yaml:"reserve-tokens" json:"reserve-tokens"`
+
 	// KeepRecentTokens is the approximate token budget of recent messages kept verbatim (0: default 6 messages).
 	KeepRecentTokens int `yaml:"keep-recent-tokens" json:"keep-recent-tokens"`
+
 	// BranchSummary includes a branch summary when forking a session.
 	BranchSummary bool `yaml:"branch-summary" json:"branch-summary"`
 }
@@ -172,7 +307,7 @@ type Config struct {
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 
-	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3).
+	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2).
 	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
 
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
@@ -301,10 +436,12 @@ func (c Config) Validate() error
 type EnergyPatch struct {
 	// Clear resets power-watts, energy-price-kwh and energy-j-per-token to zero.
 	Clear bool
+
 	// PowerWatts, EnergyPriceKWh and EnergyJPerToken set fields when non-nil.
 	PowerWatts      *float64
 	EnergyPriceKWh  *float64
 	EnergyJPerToken *float64
+
 	// Currency optionally updates the model currency code.
 	Currency *string
 }
@@ -313,28 +450,40 @@ type EnergyPatch struct {
 type LimitsConfig struct {
 	// BashTimeoutMS is the default shell command timeout in milliseconds (default 30000).
 	BashTimeoutMS int `yaml:"bash-timeout-ms" json:"bash-timeout-ms"`
+
 	// BashMaxOutputBytes caps captured shell output in bytes (default 65536).
 	BashMaxOutputBytes int `yaml:"bash-max-output-bytes" json:"bash-max-output-bytes"`
+
 	// ReadMaxBytes caps bytes read by the read tool (default 262144).
 	ReadMaxBytes int `yaml:"read-max-bytes" json:"read-max-bytes"`
+
 	// SearchMaxLines caps grep matches (default 200).
 	SearchMaxLines int `yaml:"search-max-lines" json:"search-max-lines"`
+
 	// LLMTimeoutSeconds is the provider HTTP timeout in seconds (default 90).
 	LLMTimeoutSeconds int `yaml:"llm-timeout-seconds" json:"llm-timeout-seconds"`
+
 	// ExtensionTimeoutSeconds is the start/register/invoke timeout for extensions in seconds (default 5).
 	ExtensionTimeoutSeconds int `yaml:"extension-timeout-seconds" json:"extension-timeout-seconds"`
+
 	// SessionMaxTokens caps total provider tokens per run/session (0: unlimited).
 	SessionMaxTokens int `yaml:"session-max-tokens" json:"session-max-tokens"`
+
 	// SessionMaxCost caps provider/energy cost per run/session in the configured currency (0: unlimited).
 	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
+
 	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
 	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
+
 	// ParallelSubagents limits concurrent subagent tool calls (default 4).
 	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
+
 	// BashMemoryMB caps shell process virtual memory in MB (0: unlimited).
 	BashMemoryMB int `yaml:"bash-memory-mb" json:"bash-memory-mb"`
+
 	// BashProcessMax caps shell process count (0: unlimited).
 	BashProcessMax int `yaml:"bash-process-max" json:"bash-process-max"`
+
 	// BashFileSizeMB caps files written by shell commands in MB (0: unlimited).
 	BashFileSizeMB int `yaml:"bash-file-size-mb" json:"bash-file-size-mb"`
 }
@@ -458,15 +607,20 @@ func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntr
 type ModelsFile struct {
 	// Provider is the legacy single-provider identifier (compatibility).
 	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+
 	// Model is the legacy single-model identifier (compatibility).
 	Model string `yaml:"model,omitempty" json:"model,omitempty"`
+
 	// BaseURL is the legacy provider API base URL override.
 	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
+
 	// DefaultModel selects the default model as provider/model[:thinking] or
 	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 }
@@ -507,14 +661,19 @@ type ProviderInfo struct {
 type RedactionConfig struct {
 	// Disable disables reversible masking of sensitive data (default: false).
 	Disable bool `yaml:"disable" json:"disable"`
+
 	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
+
 	// Allowlist lists literal values that must never be masked.
 	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
+
 	// Tags maps literal values to custom entity tags.
 	Tags map[string]string `yaml:"tags,omitempty" json:"tags,omitempty"`
+
 	// Markers configures explicit inline masking markers.
 	Markers *RedactionMarkersConfig `yaml:"markers,omitempty" json:"markers,omitempty"`
+
 	// Style selects replacement style: placeholder (default) or surrogate.
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 }
@@ -526,10 +685,13 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 type RedactionMarkersConfig struct {
 	// Enabled toggles inline markers (default true).
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+
 	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
 	Prefix string `yaml:"prefix,omitempty" json:"prefix,omitempty"`
+
 	// Close is the closing bracket sequence (default "]").
 	Close string `yaml:"close,omitempty" json:"close,omitempty"`
+
 	// Escape is the escape sequence for a literal prefix/close/escape (default "\").
 	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
 }
@@ -606,12 +768,16 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error)
 type SetupIssue struct {
 	// Kind is "models", "model", or "credential".
 	Kind string
+
 	// Reason is a short human-readable explanation without secrets.
 	Reason string
+
 	// Ref is the resolved model reference, when available.
 	Ref string
+
 	// Provider is the provider name, when available.
 	Provider string
+
 	// Env is the credential env variable name, when available.
 	Env string
 }
@@ -665,6 +831,7 @@ type WizardOptions struct {
 	EnergyPriceKWh  float64
 	EnergyJPerToken float64
 	SetDefault      bool
+
 	// DefaultModel optionally overrides default-model (provider/model[:thinking],
 	// last, default or auto) when SetDefault is true.
 	DefaultModel string

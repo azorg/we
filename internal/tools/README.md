@@ -14,6 +14,7 @@ under the active permission mode before calling Execute.
 
 ## Index
 
+- [Constants](#constants)
 - [func CallResource](#CallResource)
 - [func ContainsSecretContent](#ContainsSecretContent)
 - [func SandboxKind](#SandboxKind)
@@ -39,8 +40,30 @@ under the active permission mode before calling Execute.
   - [func RestoreSnapshot](#RestoreSnapshot)
 - [type Tool](#Tool)
 
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultBashTimeout"></a>
+<a name="DefaultMaxReadBytes"></a>
+<a name="DefaultMaxOutputBytes"></a>
+<a name="DefaultMaxSearchLines"></a>
+Default runtime limits used when Limits leaves a field zero.
+
+```go
+const (
+	// DefaultBashTimeout is the default shell command timeout.
+	DefaultBashTimeout = 30 * time.Second
+	// DefaultMaxReadBytes caps read tool output by default.
+	DefaultMaxReadBytes = 256 * 1024
+	// DefaultMaxOutputBytes caps captured shell output by default.
+	DefaultMaxOutputBytes = 64 * 1024
+	// DefaultMaxSearchLines caps grep matches by default.
+	DefaultMaxSearchLines = 200
+)
+```
+
 <a name="CallResource"></a>
-## func [CallResource](<guard.go#L66-L85>)
+## func [CallResource](<guard.go#L71-L90>)
 
 CallResource extracts the permission resource (command or path) from a
 tool call's JSON input.
@@ -70,7 +93,7 @@ func SandboxKind() string
 ```
 
 <a name="WithLimits"></a>
-## func [WithLimits](<limits.go#L34-L36>)
+## func [WithLimits](<limits.go#L41-L43>)
 
 WithLimits attaches tool limits to ctx.
 
@@ -88,7 +111,7 @@ type Handler func(ctx context.Context, workDir string, input json.RawMessage, po
 ```
 
 <a name="Limits"></a>
-## type [Limits](<limits.go#L12-L29>)
+## type [Limits](<limits.go#L12-L36>)
 
 Limits configures runtime limits for built-in tools. Zero values use the
 package defaults.
@@ -97,25 +120,32 @@ package defaults.
 type Limits struct {
 	// BashTimeout is the default shell command timeout.
 	BashTimeout time.Duration
+
 	// MaxOutputBytes caps captured shell output.
 	MaxOutputBytes int
+
 	// MaxReadBytes caps read tool output.
 	MaxReadBytes int
+
 	// MaxSearchLines caps grep matches.
 	MaxSearchLines int
+
 	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
 	SnapshotDir string
+
 	// MemoryMB caps shell virtual memory (0: unlimited).
 	MemoryMB int
+
 	// ProcessMax caps shell process count (0: unlimited).
 	ProcessMax int
+
 	// FileSizeMB caps shell file writes in MB (0: unlimited).
 	FileSizeMB int
 }
 ```
 
 <a name="Policy"></a>
-## type [Policy](<guard.go#L17-L30>)
+## type [Policy](<guard.go#L17-L35>)
 
 Policy controls the application-level safety guard for one tool call.
 The zero value is the strict default deny policy.
@@ -124,21 +154,26 @@ The zero value is the strict default deny policy.
 type Policy struct {
 	// AllowOutsideWorkspace permits paths outside the workspace root.
 	AllowOutsideWorkspace bool
+
 	// AllowProtectedWrites permits writes to agent config/rules/Git/CI paths.
 	AllowProtectedWrites bool
+
 	// AllowPrivilegeEscalation permits su/sudo/doas/pkexec/setuid actions.
 	AllowPrivilegeEscalation bool
+
 	// AllowDestructive permits destructive commands (rm -rf, dd, reset --hard).
 	AllowDestructive bool
+
 	// AllowNetwork permits network/exfiltration commands.
 	AllowNetwork bool
+
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
 }
 ```
 
 <a name="AllowAllPolicy"></a>
-### func [AllowAllPolicy](<guard.go#L36-L45>)
+### func [AllowAllPolicy](<guard.go#L41-L50>)
 
 AllowAllPolicy returns the full-access policy (explicit --full-access/--yolo).
 
@@ -147,7 +182,7 @@ func AllowAllPolicy() Policy
 ```
 
 <a name="ApprovedPolicy"></a>
-### func [ApprovedPolicy](<guard.go#L50-L56>)
+### func [ApprovedPolicy](<guard.go#L55-L61>)
 
 ApprovedPolicy returns the policy for an explicitly approved action: paths,
 network, and destructive commands are allowed, while privilege escalation,
@@ -158,7 +193,7 @@ func ApprovedPolicy() Policy
 ```
 
 <a name="StrictPolicy"></a>
-### func [StrictPolicy](<guard.go#L33>)
+### func [StrictPolicy](<guard.go#L38>)
 
 StrictPolicy returns the default guard policy (everything restricted).
 
@@ -179,7 +214,7 @@ type Registry struct {
 ```
 
 <a name="NewBuiltins"></a>
-### func [NewBuiltins](<builtins.go#L29-L124>)
+### func [NewBuiltins](<builtins.go#L22-L117>)
 
 NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls.
 

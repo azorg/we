@@ -52,7 +52,7 @@ type Config struct {
 	// FullscreenScrollbar selects fullscreen transcript scrollbar visibility: auto, always, or hidden.
 	FullscreenScrollbar string `yaml:"fullscreen-scrollbar" json:"fullscreen-scrollbar"`
 
-	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3).
+	// ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2).
 	ScrollLines int `yaml:"scroll-lines" json:"scroll-lines"`
 
 	// DoubleEscapeAction selects the action for a double Escape on an empty editor: tree, fork, or none.
@@ -114,10 +114,13 @@ type UIConfig struct {
 type CompactionConfig struct {
 	// Enabled enables automatic context compaction (default true).
 	Enabled bool `yaml:"enabled" json:"enabled"`
+
 	// ReserveTokens is the context window reserve kept for the response.
 	ReserveTokens int `yaml:"reserve-tokens" json:"reserve-tokens"`
+
 	// KeepRecentTokens is the approximate token budget of recent messages kept verbatim (0: default 6 messages).
 	KeepRecentTokens int `yaml:"keep-recent-tokens" json:"keep-recent-tokens"`
+
 	// BranchSummary includes a branch summary when forking a session.
 	BranchSummary bool `yaml:"branch-summary" json:"branch-summary"`
 }
@@ -127,28 +130,40 @@ type CompactionConfig struct {
 type LimitsConfig struct {
 	// BashTimeoutMS is the default shell command timeout in milliseconds (default 30000).
 	BashTimeoutMS int `yaml:"bash-timeout-ms" json:"bash-timeout-ms"`
+
 	// BashMaxOutputBytes caps captured shell output in bytes (default 65536).
 	BashMaxOutputBytes int `yaml:"bash-max-output-bytes" json:"bash-max-output-bytes"`
+
 	// ReadMaxBytes caps bytes read by the read tool (default 262144).
 	ReadMaxBytes int `yaml:"read-max-bytes" json:"read-max-bytes"`
+
 	// SearchMaxLines caps grep matches (default 200).
 	SearchMaxLines int `yaml:"search-max-lines" json:"search-max-lines"`
+
 	// LLMTimeoutSeconds is the provider HTTP timeout in seconds (default 90).
 	LLMTimeoutSeconds int `yaml:"llm-timeout-seconds" json:"llm-timeout-seconds"`
+
 	// ExtensionTimeoutSeconds is the start/register/invoke timeout for extensions in seconds (default 5).
 	ExtensionTimeoutSeconds int `yaml:"extension-timeout-seconds" json:"extension-timeout-seconds"`
+
 	// SessionMaxTokens caps total provider tokens per run/session (0: unlimited).
 	SessionMaxTokens int `yaml:"session-max-tokens" json:"session-max-tokens"`
+
 	// SessionMaxCost caps provider/energy cost per run/session in the configured currency (0: unlimited).
 	SessionMaxCost float64 `yaml:"session-max-cost" json:"session-max-cost"`
+
 	// SessionMaxDurationSeconds caps wall-clock duration per run/session in seconds (0: unlimited).
 	SessionMaxDurationSeconds int `yaml:"session-max-duration-seconds" json:"session-max-duration-seconds"`
+
 	// ParallelSubagents limits concurrent subagent tool calls (default 4).
 	ParallelSubagents int `yaml:"parallel-subagents" json:"parallel-subagents"`
+
 	// BashMemoryMB caps shell process virtual memory in MB (0: unlimited).
 	BashMemoryMB int `yaml:"bash-memory-mb" json:"bash-memory-mb"`
+
 	// BashProcessMax caps shell process count (0: unlimited).
 	BashProcessMax int `yaml:"bash-process-max" json:"bash-process-max"`
+
 	// BashFileSizeMB caps files written by shell commands in MB (0: unlimited).
 	BashFileSizeMB int `yaml:"bash-file-size-mb" json:"bash-file-size-mb"`
 }
@@ -157,14 +172,19 @@ type LimitsConfig struct {
 type RedactionConfig struct {
 	// Disable disables reversible masking of sensitive data (default: false).
 	Disable bool `yaml:"disable" json:"disable"`
+
 	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
+
 	// Allowlist lists literal values that must never be masked.
 	Allowlist []string `yaml:"allowlist,omitempty" json:"allowlist,omitempty"`
+
 	// Tags maps literal values to custom entity tags.
 	Tags map[string]string `yaml:"tags,omitempty" json:"tags,omitempty"`
+
 	// Markers configures explicit inline masking markers.
 	Markers *RedactionMarkersConfig `yaml:"markers,omitempty" json:"markers,omitempty"`
+
 	// Style selects replacement style: placeholder (default) or surrogate.
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 }
@@ -173,17 +193,23 @@ type RedactionConfig struct {
 type RedactionMarkersConfig struct {
 	// Enabled toggles inline markers (default true).
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+
 	// Prefix is the opening marker sequence including opening bracket (default "#hide[").
 	Prefix string `yaml:"prefix,omitempty" json:"prefix,omitempty"`
+
 	// Close is the closing bracket sequence (default "]").
 	Close string `yaml:"close,omitempty" json:"close,omitempty"`
+
 	// Escape is the escape sequence for a literal prefix/close/escape (default "\").
 	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
 }
 
 // EffectiveRedactionMarkers returns effective inline marker settings.
 func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, closeSeq, escape string) {
-	enabled, prefix, closeSeq, escape = true, "#hide[", "]", "\\"
+	enabled = DefaultRedactionMarkersEnabled
+	prefix = DefaultRedactionMarkerPrefix
+	closeSeq = DefaultRedactionMarkerClose
+	escape = DefaultRedactionMarkerEscape
 	if r.Markers == nil {
 		return
 	}
@@ -219,35 +245,47 @@ func NewStore(dir string) *Store {
 // Default returns zero-config defaults.
 func Default() Config {
 	return Config{
-		PermissionMode:      "chat",
-		Theme:               "dark",
-		TuiMode:             "fullscreen",
-		QuietStartup:        "false",
-		EnableSkillCommands: true,
-		FullscreenScrollbar: "always",
-		ScrollLines:         3,
-		DoubleEscapeAction:  "tree",
-		Mouse:               true,
-		Compaction:          CompactionConfig{Enabled: true, ReserveTokens: 16384},
-		UI:                  UIConfig{Lang: "en"},
-		DefaultProjectTrust: "ask",
-		Limits: LimitsConfig{
-			BashTimeoutMS:             30000,
-			BashMaxOutputBytes:        65536,
-			ReadMaxBytes:              262144,
-			SearchMaxLines:            200,
-			LLMTimeoutSeconds:         90,
-			ExtensionTimeoutSeconds:   5,
-			SessionMaxTokens:          0,
-			SessionMaxCost:            0,
-			SessionMaxDurationSeconds: 0,
-			ParallelSubagents:         4,
+		PermissionMode:      DefaultPermissionMode,
+		Theme:               DefaultTheme,
+		TuiMode:             DefaultTuiMode,
+		QuietStartup:        DefaultQuietStartup,
+		EnableSkillCommands: DefaultEnableSkillCommands,
+		FullscreenScrollbar: DefaultFullscreenScrollbar,
+		ScrollLines:         DefaultScrollLines,
+		DoubleEscapeAction:  DefaultDoubleEscapeAction,
+		HideThinkingBlock:   DefaultHideThinkingBlock,
+		Mouse:               DefaultMouse,
+		Redaction: RedactionConfig{
+			Disable: DefaultRedactionDisable,
 		},
-		SubagentMaxDepth: 1,
-		MaxTokens:        8192,
-		MaxSteps:         100,
-		LogLevel:         "info",
-		StrictConfig:     false,
+		Compaction: CompactionConfig{
+			Enabled:          DefaultCompactionEnabled,
+			ReserveTokens:    DefaultCompactionReserveTokens,
+			KeepRecentTokens: DefaultCompactionKeepRecentTokens,
+			BranchSummary:    DefaultCompactionBranchSummary,
+		},
+		UI:                  UIConfig{Lang: DefaultLang},
+		DefaultProjectTrust: DefaultProjectTrust,
+		Limits: LimitsConfig{
+			BashTimeoutMS:             DefaultBashTimeoutMS,
+			BashMaxOutputBytes:        DefaultBashMaxOutputBytes,
+			ReadMaxBytes:              DefaultReadMaxBytes,
+			SearchMaxLines:            DefaultSearchMaxLines,
+			LLMTimeoutSeconds:         DefaultLLMTimeoutSeconds,
+			ExtensionTimeoutSeconds:   DefaultExtensionTimeoutSeconds,
+			SessionMaxTokens:          DefaultSessionMaxTokens,
+			SessionMaxCost:            DefaultSessionMaxCost,
+			SessionMaxDurationSeconds: DefaultSessionMaxDurationSeconds,
+			ParallelSubagents:         DefaultParallelSubagents,
+			BashMemoryMB:              DefaultBashMemoryMB,
+			BashProcessMax:            DefaultBashProcessMax,
+			BashFileSizeMB:            DefaultBashFileSizeMB,
+		},
+		SubagentMaxDepth: DefaultSubagentMaxDepth,
+		MaxTokens:        DefaultMaxTokens,
+		MaxSteps:         DefaultMaxSteps,
+		LogLevel:         DefaultLogLevel,
+		StrictConfig:     DefaultStrictConfig,
 	}
 }
 
@@ -258,14 +296,14 @@ func DefaultDir() string {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return ".we"
+		return DefaultAgentDirName
 	}
 	return filepath.Join(home, ".we")
 }
 
 // Find returns the first existing config file in dir or "".
 func Find(dir string) string {
-	for _, name := range []string{"config.yaml", "config.yml", "config.json"} {
+	for _, name := range []string{ConfigFileName, ConfigAltYAMLName, ConfigJSONName} {
 		path := filepath.Join(dir, name)
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
 			return path
@@ -279,7 +317,7 @@ func DefaultPath(dir string) string {
 	if existing := Find(dir); existing != "" {
 		return existing
 	}
-	return filepath.Join(dir, "config.yaml")
+	return filepath.Join(dir, ConfigFileName)
 }
 
 // Load reads effective configuration: defaults + config file + env overrides.
@@ -309,7 +347,7 @@ func projectConfigFind(workspace string) string {
 
 func projectModelsFind(workspace string) string {
 	dir := filepath.Join(strings.TrimSpace(workspace), ".we")
-	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+	for _, name := range []string{ModelsFileName, ModelsAltYAMLName, ModelsJSONName} {
 		p := filepath.Join(dir, name)
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
@@ -474,13 +512,13 @@ func ModelsPath(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+	for _, name := range []string{ModelsFileName, ModelsAltYAMLName, ModelsJSONName} {
 		p := filepath.Join(dir, name)
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
-	return filepath.Join(dir, "models.yaml")
+	return filepath.Join(dir, ModelsFileName)
 }
 
 // ModelsPathFor returns the models file sibling to configPath.
@@ -489,16 +527,16 @@ func ModelsPathFor(configPath string) string {
 		return ""
 	}
 	dir := filepath.Dir(configPath)
-	for _, name := range []string{"models.yaml", "models.yml", "models.json"} {
+	for _, name := range []string{ModelsFileName, ModelsAltYAMLName, ModelsJSONName} {
 		p := filepath.Join(dir, name)
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
 	if strings.HasSuffix(strings.ToLower(configPath), ".json") {
-		return filepath.Join(dir, "models.json")
+		return filepath.Join(dir, ModelsJSONName)
 	}
-	return filepath.Join(dir, "models.yaml")
+	return filepath.Join(dir, ModelsFileName)
 }
 
 func applyModelsFile(cfg *Config, mf ModelsFile) {
@@ -571,8 +609,8 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("config: invalid fullscreen-scrollbar %q (auto|always|hidden)", c.FullscreenScrollbar)
 	}
-	if c.ScrollLines < 1 || c.ScrollLines > 3 {
-		return fmt.Errorf("config: invalid scroll-lines %d (want 1..3)", c.ScrollLines)
+	if c.ScrollLines < MinScrollLines || c.ScrollLines > MaxScrollLines {
+		return fmt.Errorf("config: invalid scroll-lines %d (want %d..%d)", c.ScrollLines, MinScrollLines, MaxScrollLines)
 	}
 	if c.Compaction.ReserveTokens < 0 || c.Compaction.KeepRecentTokens < 0 {
 		return fmt.Errorf("config: compaction reserve-tokens/keep-recent-tokens must be non-negative")
@@ -587,12 +625,12 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("config: invalid default-project-trust %q (ask|trusted|denied)", c.DefaultProjectTrust)
 	}
-	if c.SubagentMaxDepth < 1 {
-		return fmt.Errorf("config: subagent-max-depth must be >= 1, got %d", c.SubagentMaxDepth)
+	if c.SubagentMaxDepth < MinSubagentMaxDepth {
+		return fmt.Errorf("config: subagent-max-depth must be >= %d, got %d", MinSubagentMaxDepth, c.SubagentMaxDepth)
 	}
-	if c.Limits.BashTimeoutMS < 1 || c.Limits.BashMaxOutputBytes < 1 || c.Limits.ReadMaxBytes < 1 ||
-		c.Limits.SearchMaxLines < 1 || c.Limits.LLMTimeoutSeconds < 1 || c.Limits.ExtensionTimeoutSeconds < 1 ||
-		c.Limits.ParallelSubagents < 1 {
+	if c.Limits.BashTimeoutMS < MinPositiveLimit || c.Limits.BashMaxOutputBytes < MinPositiveLimit || c.Limits.ReadMaxBytes < MinPositiveLimit ||
+		c.Limits.SearchMaxLines < MinPositiveLimit || c.Limits.LLMTimeoutSeconds < MinPositiveLimit || c.Limits.ExtensionTimeoutSeconds < MinPositiveLimit ||
+		c.Limits.ParallelSubagents < MinPositiveLimit {
 		return fmt.Errorf("config: limits timeouts/byte/line limits must be positive")
 	}
 	if c.Limits.SessionMaxTokens < 0 || c.Limits.SessionMaxCost < 0 || c.Limits.SessionMaxDurationSeconds < 0 ||
@@ -658,7 +696,7 @@ func validateCurrency(raw string) error {
 	if v == "" {
 		return nil
 	}
-	if v != raw || len(v) > 16 {
+	if v != raw || len(v) > MaxCurrencyLen {
 		return fmt.Errorf("invalid currency %q (expected an ASCII code such as USD or EUR)", raw)
 	}
 	for _, r := range v {
@@ -683,7 +721,7 @@ func Save(path string, cfg Config, noComments bool) error {
 	if path == "" {
 		path = DefaultPath(DefaultDir())
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), AgentDirPerm); err != nil {
 		return fmt.Errorf("config: mkdir: %w", err)
 	}
 	docs := Docs()
@@ -772,7 +810,7 @@ func Migrate(path string, backup, noComments bool) error {
 	if path == "" {
 		path = DefaultPath(DefaultDir())
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), AgentDirPerm); err != nil {
 		return fmt.Errorf("config: mkdir: %w", err)
 	}
 	docs := Docs()
@@ -813,7 +851,7 @@ func Reset(dir string) ([]string, error) {
 		dir = DefaultDir()
 	}
 	var removed []string
-	for _, name := range []string{"config.yaml", "config.yml", "config.json"} {
+	for _, name := range []string{ConfigFileName, ConfigAltYAMLName, ConfigJSONName} {
 		path := filepath.Join(dir, name)
 		if err := os.Remove(path); err == nil {
 			removed = append(removed, path)

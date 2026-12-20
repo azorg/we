@@ -10,9 +10,6 @@ import (
 	"strings"
 )
 
-// AnthropicVersion is sent in the anthropic-version header.
-const AnthropicVersion = "2023-06-01"
-
 // Message is one chat message in an Anthropic Messages request.
 type Message struct {
 	// Role is "user" or "assistant".
@@ -73,9 +70,6 @@ type ContentBlock struct {
 	// IsError marks a failed tool_result.
 	IsError bool `json:"is_error,omitempty"`
 }
-
-// MaxImageBytes is the maximum raw image size accepted for image attachments.
-const MaxImageBytes = 5 << 20
 
 // ImageMediaType returns the image MIME type for a supported image extension.
 func ImageMediaType(path string) (string, bool) {

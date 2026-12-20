@@ -32,20 +32,6 @@ import (
 	"github.com/azorg/we/version"
 )
 
-const (
-	// spinnerTickInterval is the Working braille spinner frame period.
-	spinnerTickInterval = 100 * time.Millisecond
-	// streamFrameInterval throttles stream-driven full redraws so a burst of
-	// deltas cannot starve keyboard input; echo/resize/approval render at once.
-	streamFrameInterval = 50 * time.Millisecond
-	// streamEventBatch bounds stream events applied per loop pass before the
-	// loop polls keyboard input and considers a redraw.
-	streamEventBatch = 64
-	// inputPollTimeout bounds the key poll while work is active so queued
-	// stream events, spinner ticks and redraws are serviced promptly.
-	inputPollTimeout = 30 * time.Millisecond
-)
-
 type session struct {
 	opts                  Options
 	out                   io.Writer
@@ -297,7 +283,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 			s.setupIncomplete = true
 			s.say("warning: LLM is not configured.")
 			if issue.Kind != "models" && issue.Reason != "" {
-				for _, line := range markdown.Wrap("  Reason: "+issue.Reason+".", 78) {
+				for _, line := range markdown.Wrap("  Reason: "+issue.Reason+".", menuWrapWidth) {
 					s.say(line)
 				}
 			}
@@ -1128,7 +1114,7 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	}
 	timeout := time.Duration(s.cfg.Limits.BashTimeoutMS) * time.Millisecond
 	if timeout <= 0 {
-		timeout = 30 * time.Second
+		timeout = shellFallbackTimeout
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -1189,7 +1175,7 @@ func (s *session) maybeAutoCompact(prompt string) error {
 	}
 	limit := resolved.ContextWindow
 	if limit <= 0 {
-		limit = defaultContextWindow
+		limit = DefaultContextWindow
 	}
 	reserve := s.cfg.Compaction.ReserveTokens
 	if reserve < 0 {
@@ -1516,7 +1502,7 @@ func (s *session) startExec(ctx context.Context, line string) {
 	history := s.history
 	mode := s.mode
 	ref := s.effectiveModelRef()
-	events := make(chan core.Event, 1024)
+	events := make(chan core.Event, streamEventBatch)
 	s.execEvents = events
 	s.streamText = ""
 	s.streamThinking = ""
@@ -1730,7 +1716,7 @@ func (s *session) renderToolEntry(e toolEntry) []string {
 		head += fmt.Sprintf(" %dms", e.Duration.Milliseconds())
 	}
 	if strings.TrimSpace(e.Input) != "" {
-		head += " " + truncateLine(sanitize(e.Input), 100)
+		head += " " + truncateLine(sanitize(e.Input), maxDebugInputRunes)
 	}
 	lines := []string{head}
 	if strings.TrimSpace(e.Output) == "" {
@@ -1891,7 +1877,7 @@ func (s *session) settingsMenuText() string {
 		"  10 Scrollbar mode   [" + s.scrollbarMode + "]   auto|always|hidden",
 		"  11 Double Esc       [" + s.doubleEscapeAction + "]   tree|fork|none",
 		"  12 Skill commands   [" + enabledWord(s.cfg.EnableSkillCommands) + "]   /skill:<name>",
-		"  13 Scroll lines     [" + fmt.Sprintf("%d", s.scrollStep()) + "]   wheel step 1..3",
+		"  13 Scroll lines     [" + fmt.Sprintf("%d", s.scrollStep()) + "]   wheel step " + fmt.Sprintf("%d..%d", config.MinScrollLines, config.MaxScrollLines),
 		"  14 Quiet startup    [" + s.cfg.QuietStartup + "]   false|true|header",
 		"  15 TUI mode         [" + s.cfg.TuiMode + "]   fullscreen|regular",
 		"  16 Log level        [" + s.cfg.LogLevel + "]   debug|info|warn|error",
@@ -2050,8 +2036,8 @@ func (s *session) handleMenu(line string) string {
 			return "applied: double-escape-action=" + m
 		case "scrolllines":
 			n := 0
-			if _, err := fmt.Sscanf(line, "%d", &n); err != nil || n < 1 || n > 3 {
-				return "error: invalid scroll-lines (1|2|3)"
+			if _, err := fmt.Sscanf(line, "%d", &n); err != nil || n < config.MinScrollLines || n > config.MaxScrollLines {
+				return fmt.Sprintf("error: invalid scroll-lines (%d..%d)", config.MinScrollLines, config.MaxScrollLines)
 			}
 			s.cfg.ScrollLines = n
 			svc := &config.Service{Dir: config.DefaultDir()}
@@ -2281,7 +2267,7 @@ func (s *session) handleMenu(line string) string {
 		return "skill commands: " + enabledWord(s.cfg.EnableSkillCommands)
 	case "13":
 		s.menuStage = "scrolllines"
-		return "select scroll-lines [1|2|3]:"
+		return fmt.Sprintf("select scroll-lines [%d..%d]:", config.MinScrollLines, config.MaxScrollLines)
 	case "14":
 		s.menuStage = "quietstartup"
 		return "select quiet-startup [false|true|header]:"
@@ -2778,8 +2764,8 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 		// fullscreenExitOutput: leave a compact transcript tail and resume hint
 		// on the normal screen after leaving the alternate screen.
 		lines := s.transcript
-		if len(lines) > 20 {
-			lines = lines[len(lines)-20:]
+		if len(lines) > maxResourceLines {
+			lines = lines[len(lines)-maxResourceLines:]
 		}
 		sid := "memory"
 		if s.sess != nil && s.sess.Header.ID != "" {
@@ -2875,7 +2861,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 			}
 		}
 		renderDue(false)
-		wait := 100 * time.Millisecond
+		wait := notificationPollWait
 		if backlog {
 			wait = 0
 		} else if workActive() {
@@ -2988,8 +2974,8 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
-	if cols < 20 {
-		cols = 20
+	if cols < minTerminalCols {
+		cols = minTerminalCols
 	}
 	if rows < 6 {
 		rows = 6
@@ -3067,7 +3053,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.setupActive() || s.menu {
 		compItems = nil
 	}
-	fullLayout := cols >= 80 && rows >= 24
+	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
 
 	// Footer: 80x24+ keeps the two-line pi-style footer; smaller terminals
 	// adaptively reduce extra info down to a shortened dir + model name.

@@ -83,7 +83,7 @@ func readAuth(dir string) (map[string]authEntry, error) {
 }
 
 func writeAuth(dir string, entries map[string]authEntry) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, AgentDirPerm); err != nil {
 		return err
 	}
 	path := AuthPath(dir)
@@ -105,10 +105,10 @@ func writeAuth(dir string, entries map[string]authEntry) error {
 		}
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, SecretFilePerm); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
+	if err := os.Chmod(tmp, SecretFilePerm); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}

@@ -22,7 +22,7 @@ export LC_ALL = C
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
-        docs hooks check-external code-docrefs readme readme-check \
+        docs hooks check-external code-docrefs blanklines-check readme readme-check \
         confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan
 
 help: ## show this help
@@ -32,7 +32,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs sast-gate secdev-check safe-go-scan index-test go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-test go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -163,6 +163,9 @@ check-external: ## check external modules registry pkg/EXTERNAL.md
 
 code-docrefs: ## check that product code has no doc/ai references
 	@bash scripts/code-docrefs.sh
+
+blanklines-check: ## blank line before documented top-level/struct/interface declarations
+	@$(GO) run ./tools/blanklines -root .
 
 arch-check: ## architecture boundary gate (doc/ai/quality/ARCH-RULES.tsv)
 	@bash scripts/arch-check.sh

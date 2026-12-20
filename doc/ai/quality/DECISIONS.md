@@ -3,7 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Файл | `doc/ai/quality/DECISIONS.md` |
-| Дата | 2026-12-19 |
+| Дата | 2026-12-20 |
 | Автор | Автор + AI-ассистент |
 | Статус | действует |
 
@@ -1210,3 +1210,25 @@ another message ... continue» без `error`, частичная история
 `TestRun_MaxStepsFallbackWhenFinalizationEmpty`,
 `Test_Main_RunStepLimitFinalizesAndSavesSession`, tmux `UI-026`;
 ADR-0019 этап 1.
+
+`D-91` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1). Параметры
+`scroll-lines` изменены относительно `D-62`: значение по умолчанию — 2,
+минимум — 1, максимум — 8 (`internal/config/defaults.go`,
+`internal/config/const.go`; валидация, env, CLI/TUI-мастера и подсказки
+используют эти константы). `PageUp/Down` остаются страничными.
+Последствия: `REQ-TUI-023`, `SPEC-T` §2.1.3/§3.1/§6, `SPEC-B` §2,
+руководства RU/EN, `internal/config`, `internal/tui`, `internal/cmd`,
+тесты `Test_ScrollLinesConfigValidation`/`TestMouseWheelScrollStepConfig`/
+`TestCtrlUpDownSmoothScroll`; параметры `D-62` в части 1..3/3 заменены.
+
+`D-92` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1). В
+`doc/CODING-STANDARD.md` введены разделы 3.1a–3.1b (значения по умолчанию
+в `defaults.go`, неизменяемые константы в `const.go`, запрет магических
+чисел) и раздел 17 «Пустые строки перед комментариями» (заимствован из
+`cnet/doc/CODING-STANDARD.md` §14). Код приведён в соответствие:
+добавлены `defaults.go`/`const.go` в пакетах, убраны дублирующие
+литералы и fallback-числа, исправлены пустые строки перед
+doc-комментариями; добавлен гейт `make blanklines-check`
+(`tools/blanklines`, входит в `make check`). Последствия: `AGENTS.md`
+§5/§9, `doc/CODING-STANDARD.md` §3.1a/§3.1b/§17, `Makefile`, все пакеты
+`internal/*`, `pkg/*`, `tools/blanklines`.

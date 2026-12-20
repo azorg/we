@@ -8,7 +8,6 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"time"
 )
 
 // ProbeEndpoint performs a short unauthenticated HTTP GET against baseURL and
@@ -28,13 +27,13 @@ func ProbeEndpoint(baseURL string) (bool, string) {
 			return false, "offline"
 		}
 	}
-	client := &http.Client{Timeout: 800 * time.Millisecond}
+	client := &http.Client{Timeout: ProbeTimeout}
 	resp, err := client.Get(base)
 	if err != nil {
 		return false, "unreachable"
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode >= 500 {
+	if resp.StatusCode >= ProbeServerErrorMin {
 		return false, fmt.Sprintf("HTTP %d", resp.StatusCode)
 	}
 	return true, fmt.Sprintf("HTTP %d", resp.StatusCode)

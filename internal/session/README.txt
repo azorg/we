@@ -7,6 +7,17 @@ line. Files are written atomically with 0600 permissions under the sessions
 directory (WE_SESSION_DIR or ~/.we/sessions). The package is UI-agnostic and
 keeps no global state, so CLI, TUI, web and GUI frontends can share it.
 
+CONSTANTS
+
+const (
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultSessionsDirName is the session subdirectory name.
+	DefaultSessionsDirName = "sessions"
+)
+    Default session storage locations.
+
+
 FUNCTIONS
 
 func DefaultDir() string

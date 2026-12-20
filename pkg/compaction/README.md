@@ -8,10 +8,30 @@ import "github.com/azorg/we/pkg/compaction"
 
 ## Index
 
+- [Constants](#constants)
 - [func SummaryPrompt](#SummaryPrompt)
 - [type Options](#Options)
 - [type Result](#Result)
   - [func Compact](#Compact)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultKeepRecent"></a>
+<a name="DefaultMaxSnippetChars"></a>
+<a name="DefaultSummarySnippetRunes"></a>
+Default compaction parameters.
+
+```go
+const (
+	// DefaultKeepRecent is the minimum number of recent messages retained.
+	DefaultKeepRecent = 6
+	// DefaultMaxSnippetChars bounds per-message previews in the summary.
+	DefaultMaxSnippetChars = 160
+	// DefaultSummarySnippetRunes bounds each message in the LLM summary prompt.
+	DefaultSummarySnippetRunes = 2000
+)
+```
 
 <a name="SummaryPrompt"></a>
 ## func [SummaryPrompt](<compact.go#L101-L121>)
@@ -24,7 +44,7 @@ func SummaryPrompt(removed []llm.Message, instructions string) string
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L8-L20>)
+## type [Options](<interface.go#L8-L24>)
 
 Options configures deterministic local compaction.
 
@@ -32,20 +52,24 @@ Options configures deterministic local compaction.
 type Options struct {
 	// KeepRecent is the minimum number of recent messages to retain (default 6).
 	KeepRecent int
+
 	// KeepRecentTokens is the approximate token budget of recent messages kept
 	// verbatim when KeepRecent is 0.
 	KeepRecentTokens int
+
 	// Instructions are optional user notes stored in the summary.
 	Instructions string
+
 	// MaxSnippetChars bounds per-message previews in the summary.
 	MaxSnippetChars int
+
 	// Summary optionally replaces local folded snippets with a model summary.
 	Summary string
 }
 ```
 
 <a name="Result"></a>
-## type [Result](<interface.go#L23-L34>)
+## type [Result](<interface.go#L27-L42>)
 
 Result is the outcome of compaction.
 
@@ -53,12 +77,16 @@ Result is the outcome of compaction.
 type Result struct {
 	// Messages is the compacted history (summary + kept tail).
 	Messages []llm.Message
+
 	// Removed is the number of messages folded into the summary.
 	Removed int
+
 	// Kept is the number of recent messages retained verbatim.
 	Kept int
+
 	// Summary is the generated summary text.
 	Summary string
+
 	// RemovedMessages are the folded messages (for optional LLM summarization).
 	RemovedMessages []llm.Message
 }

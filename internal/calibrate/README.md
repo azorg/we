@@ -24,29 +24,55 @@ power draw and provider-reported token usage.
 ## Constants
 
 <a name="NeedleCode"></a>
-<a name="DefaultContextTokens"></a>
-<a name="DefaultRuns"></a>
 <a name="MaxRuns"></a>
 <a name="MaxContextTokens"></a>
+<a name="MinContextTokens"></a>
+<a name="MinMaxTokens"></a>
+<a name="MinRuns"></a>
+Immutable calibration limits and benchmark constants.
+
 ```go
 const (
 	// NeedleCode is the deterministic hidden code used by the benchmark.
 	NeedleCode = "NEEDLE-WE-7F3A9C"
-	// DefaultContextTokens is the default approximate prompt token budget.
-	DefaultContextTokens = 4096
-	// DefaultRuns is the default number of benchmark runs.
-	DefaultRuns = 3
 	// MaxRuns caps repeated benchmark calls.
 	MaxRuns = 100
 	// MaxContextTokens caps the approximate prompt token budget.
 	MaxContextTokens = 1_000_000
-	// defaultMaxTokens leaves room for reasoning models to emit the answer.
-	defaultMaxTokens = 512
+	// MinContextTokens is the minimum accepted context token budget.
+	MinContextTokens = 64
+	// MinMaxTokens is the minimum model max-tokens for the benchmark.
+	MinMaxTokens = 32
+	// MinRuns is the minimum accepted number of calibration runs.
+	MinRuns = 1
+	// needleMinLines and needleDefaultLines bound prompt construction lines.
+	needleMinLines = 2
+	// needleWordsPerLine is the number of words per generated prompt line.
+	needleWordsPerLine = 12
+)
+```
+
+<a name="DefaultContextTokens"></a>
+<a name="DefaultRuns"></a>
+<a name="DefaultMaxTokens"></a>
+<a name="DefaultTimeout"></a>
+Default calibration benchmark parameters.
+
+```go
+const (
+	// DefaultContextTokens is the default approximate prompt token budget.
+	DefaultContextTokens = 4096
+	// DefaultRuns is the default number of benchmark runs.
+	DefaultRuns = 3
+	// DefaultMaxTokens leaves room for reasoning models to emit the answer.
+	DefaultMaxTokens = 512
+	// DefaultTimeout bounds each provider request during calibration.
+	DefaultTimeout = time.Duration(config.DefaultLLMTimeoutSeconds) * time.Second
 )
 ```
 
 <a name="NeedlePrompt"></a>
-## func [NeedlePrompt](<calibrate.go#L107-L134>)
+## func [NeedlePrompt](<calibrate.go#L104-L130>)
 
 NeedlePrompt builds a deterministic needle-in-a-haystack prompt with about
 contextTokens words and the hidden code in the middle.
@@ -56,7 +82,7 @@ func NeedlePrompt(contextTokens int) string
 ```
 
 <a name="Options"></a>
-## type [Options](<calibrate.go#L34-L64>)
+## type [Options](<calibrate.go#L19-L61>)
 
 Options configures one calibration run.
 
@@ -64,38 +90,50 @@ Options configures one calibration run.
 type Options struct {
 	// Cfg is the loaded configuration (used only for model metadata).
 	Cfg config.Config
+
 	// Resolved is the selected provider/model and effective endpoint.
 	Resolved config.Resolved
+
 	// APIKey is the resolved provider credential (may be empty for local models).
 	APIKey string
+
 	// Dir is the agent directory used when saving models.yaml (default: config.DefaultDir()).
 	Dir string
+
 	// Path optionally overrides the configuration file path.
 	Path string
+
 	// PowerWatts is the assumed power draw; when PowerWattsSet is false the
 	// model's configured power-watts is used.
 	PowerWatts    float64
 	PowerWattsSet bool
+
 	// EnergyPriceKWh optionally updates the model's electricity price.
 	EnergyPriceKWh    float64
 	EnergyPriceKWhSet bool
+
 	// Currency optionally updates the model currency code.
 	Currency string
+
 	// Benchmark is the benchmark name (v1: "needle").
 	Benchmark string
+
 	// ContextTokens is the approximate prompt token budget (default 4096).
 	ContextTokens int
+
 	// Runs is the number of benchmark calls (default 3).
 	Runs int
+
 	// Timeout bounds each provider request (default 90s).
 	Timeout time.Duration
+
 	// Progress optionally reports benchmark progress.
 	Progress func(Progress)
 }
 ```
 
 <a name="Progress"></a>
-## type [Progress](<calibrate.go#L67-L72>)
+## type [Progress](<calibrate.go#L64-L69>)
 
 Progress describes one calibration progress event.
 
@@ -109,7 +147,7 @@ type Progress struct {
 ```
 
 <a name="Result"></a>
-## type [Result](<calibrate.go#L88-L103>)
+## type [Result](<calibrate.go#L85-L100>)
 
 Result is the complete calibration result saved to the model configuration.
 
@@ -133,7 +171,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<calibrate.go#L218-L384>)
+### func [Run](<calibrate.go#L214-L380>)
 
 Run executes the benchmark, saves energy-j-per-token into models.yaml, and
 returns the computed result.
@@ -143,7 +181,7 @@ func Run(ctx context.Context, opts Options) (Result, error)
 ```
 
 <a name="RunResult"></a>
-## type [RunResult](<calibrate.go#L75-L85>)
+## type [RunResult](<calibrate.go#L72-L82>)
 
 RunResult holds one benchmark call result.
 

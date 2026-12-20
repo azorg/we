@@ -80,7 +80,7 @@ type rpcRequest struct {
 func (s *rpcSession) run() int {
 	s.out = newJSONEventWriter(s.streams.Stdout)
 	sc := bufio.NewScanner(s.streams.Stdin)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	sc.Buffer(make([]byte, 0, DefaultRPCScannerInitialBytes), DefaultRPCScannerMaxBytes)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {

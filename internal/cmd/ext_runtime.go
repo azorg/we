@@ -194,7 +194,7 @@ func explicitExtensionInfos(paths []string) ([]ext.Info, error) {
 // advertised tools in reg. Explicit paths load even when discovery is disabled
 // or the extension is marked disabled in extensions.yaml.
 func registerExtensionToolsWithPaths(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool) (func(), []string, error) {
-	return registerExtensionToolsWithTimeout(reg, workspace, trusted, explicitPaths, noDiscovery, 5*time.Second)
+	return registerExtensionToolsWithTimeout(reg, workspace, trusted, explicitPaths, noDiscovery, DefaultExtensionTimeout)
 }
 
 func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, error) {
@@ -212,7 +212,7 @@ func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, tru
 
 func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration, ui ext.UI) (func(), []string, func(context.Context, string, any), []extCommand, error) {
 	if timeout <= 0 {
-		timeout = 5 * time.Second
+		timeout = DefaultExtensionTimeout
 	}
 	agentDir := config.DefaultDir()
 	explicitInfos, err := explicitExtensionInfos(explicitPaths)
@@ -252,7 +252,7 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 	var hookTargets []hookTarget
 	cleanup := func() {
 		for _, rt := range runtimes {
-			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), DefaultLuaTimeout)
 			_ = rt.Shutdown(ctx)
 			cancel()
 		}
@@ -262,7 +262,7 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 			if !ht.hooks[event] {
 				continue
 			}
-			callCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
+			callCtx, cancel := context.WithTimeout(ctx, DefaultLuaTimeout)
 			_ = ht.rt.Event(callCtx, event, payload)
 			cancel()
 		}

@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	yaml "github.com/goccy/go-yaml"
+
+	"github.com/azorg/we/internal/config"
 )
 
 // Theme is one TUI color scheme expressed as SGR parameter strings.
@@ -66,14 +68,7 @@ var builtinThemes = map[string]Theme{
 }
 
 func themesDir() string {
-	if dir := strings.TrimSpace(os.Getenv("WE_AGENT_DIR")); dir != "" {
-		return filepath.Join(dir, "themes")
-	}
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return filepath.Join(".we", "themes")
-	}
-	return filepath.Join(home, ".we", "themes")
+	return filepath.Join(config.DefaultDir(), "themes")
 }
 
 // LookupTheme resolves a built-in or user theme by name. User themes are
@@ -81,7 +76,7 @@ func themesDir() string {
 func LookupTheme(name string) (Theme, bool) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		name = "dark"
+		name = config.DefaultTheme
 	}
 	if t, ok := builtinThemes[name]; ok {
 		fillThemeDefaults(&t)
@@ -261,7 +256,7 @@ func sgrBgFromColor(v string) string {
 	if v == "" {
 		return ""
 	}
-	if strings.HasPrefix(v, "#") && len(v) == 7 {
+	if strings.HasPrefix(v, "#") && len(v) == hexColorLen {
 		r, err1 := strconv.ParseInt(v[1:3], 16, 64)
 		g, err2 := strconv.ParseInt(v[3:5], 16, 64)
 		b, err3 := strconv.ParseInt(v[5:7], 16, 64)
@@ -269,7 +264,7 @@ func sgrBgFromColor(v string) string {
 			return fmt.Sprintf("48;2;%d;%d;%d", r, g, b)
 		}
 	}
-	if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 255 {
+	if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= maxSGRColor {
 		return fmt.Sprintf("48;5;%d", n)
 	}
 	return v
@@ -294,7 +289,7 @@ func sgrFromColor(v string) string {
 	if v == "" {
 		return ""
 	}
-	if strings.HasPrefix(v, "#") && len(v) == 7 {
+	if strings.HasPrefix(v, "#") && len(v) == hexColorLen {
 		r, err1 := strconv.ParseInt(v[1:3], 16, 64)
 		g, err2 := strconv.ParseInt(v[3:5], 16, 64)
 		b, err3 := strconv.ParseInt(v[5:7], 16, 64)
@@ -302,7 +297,7 @@ func sgrFromColor(v string) string {
 			return fmt.Sprintf("38;2;%d;%d;%d", r, g, b)
 		}
 	}
-	if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= 255 {
+	if n, err := strconv.Atoi(v); err == nil && n >= 0 && n <= maxSGRColor {
 		return fmt.Sprintf("38;5;%d", n)
 	}
 	return v

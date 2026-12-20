@@ -12,7 +12,6 @@ import (
 	"os"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/perm"
@@ -269,18 +268,18 @@ func probeEndpoint(ctx context.Context, base string) (bool, string) {
 	if strings.TrimSpace(base) == "" {
 		return false, "empty base-url"
 	}
-	pctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	pctx, cancel := context.WithTimeout(ctx, DefaultHTTPProbeTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(pctx, http.MethodGet, base, nil)
 	if err != nil {
 		return false, "invalid url"
 	}
-	resp, err := (&http.Client{Timeout: 2 * time.Second}).Do(req)
+	resp, err := (&http.Client{Timeout: DefaultHTTPProbeTimeout}).Do(req)
 	if err != nil {
 		return false, "unreachable"
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode >= 500 {
+	if resp.StatusCode >= DefaultProbeServerErrorMin {
 		return false, fmt.Sprintf("HTTP %d", resp.StatusCode)
 	}
 	return true, fmt.Sprintf("HTTP %d", resp.StatusCode)
@@ -294,7 +293,7 @@ func probeMCPServer(ctx context.Context, entry doctorMCP, srv mcp.Server) doctor
 		return entry
 	}
 	defer client.Close()
-	pctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	pctx, cancel := context.WithTimeout(ctx, DefaultMCPProbeTimeout)
 	defer cancel()
 	if _, err := client.Initialize(pctx); err != nil {
 		entry.Status = "error"

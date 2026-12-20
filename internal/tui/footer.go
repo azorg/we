@@ -90,16 +90,16 @@ func formatTokenCount(n int) string {
 	if n <= 0 {
 		return "0"
 	}
-	if n >= 1_000_000 {
-		v := float64(n) / 1_000_000
-		if v < 10 {
+	if n >= tokensPerMega {
+		v := float64(n) / tokensPerMega
+		if v < compactNumberThreshold {
 			return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0") + "M"
 		}
 		return fmt.Sprintf("%.0fM", v)
 	}
-	if n >= 1_000 {
-		v := float64(n) / 1_000
-		if v < 10 {
+	if n >= tokensPerKilo {
+		v := float64(n) / tokensPerKilo
+		if v < compactNumberThreshold {
 			return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0") + "K"
 		}
 		return fmt.Sprintf("%.0fK", v)
@@ -107,19 +107,17 @@ func formatTokenCount(n int) string {
 	return fmt.Sprintf("%d", n)
 }
 
-// defaultContextWindow is the fallback model context window (tokens) used
+// DefaultContextWindow is the fallback model context window (tokens) used
 // when models.yaml does not set context-window. The footer always reports a
 // percentage of context fill; set context-window for an exact denominator.
-const defaultContextWindow = 128000
-
 // formatContextUsage formats context usage as "used% / total human" (pi
 // style), for example "12.5%/128K"; without a configured window the default
 // 128K fallback is used so the percentage is always shown.
 func formatContextUsage(used, limit int) string {
 	if limit <= 0 {
-		limit = defaultContextWindow
+		limit = DefaultContextWindow
 	}
-	pct := float64(used) / float64(limit) * 100
+	pct := float64(used) / float64(limit) * percentScale
 	return fmt.Sprintf("%.1f%%/%s", pct, formatTokenCount(limit))
 }
 
@@ -127,7 +125,7 @@ func (s *session) contextWindowLimit() int {
 	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil && r.ContextWindow > 0 {
 		return r.ContextWindow
 	}
-	return defaultContextWindow
+	return DefaultContextWindow
 }
 
 func (s *session) contextUsageText() string {

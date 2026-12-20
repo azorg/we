@@ -127,7 +127,7 @@ func defaultHTTPClient(c *http.Client) *http.Client {
 	// redirects are refused so credentials/custom headers never leak to a
 	// foreign domain (REQ-SEC-024). Offline mode blocks non-loopback hosts.
 	return &http.Client{
-		Timeout:       90 * time.Second,
+		Timeout:       DefaultHTTPTimeout,
 		Transport:     offlineTransport{base: http.DefaultTransport},
 		CheckRedirect: safeRedirectPolicy,
 	}
@@ -171,7 +171,7 @@ func isLoopbackHost(host string) bool {
 }
 
 func safeRedirectPolicy(req *http.Request, via []*http.Request) error {
-	if len(via) >= 10 {
+	if len(via) >= maxRedirects {
 		return errors.New("llm: too many redirects")
 	}
 	if len(via) == 0 {

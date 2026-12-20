@@ -8,6 +8,7 @@ import "github.com/azorg/we/pkg/markdown"
 
 ## Index
 
+- [Constants](#constants)
 - [func HiddenRune](#HiddenRune)
 - [func Render](#Render)
 - [func RuneWidth](#RuneWidth)
@@ -16,6 +17,43 @@ import "github.com/azorg/we/pkg/markdown"
 - [func Wrap](#Wrap)
 - [type Style](#Style)
   - [func DefaultStyle](#DefaultStyle)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultHeadingStyle"></a>
+<a name="DefaultBoldStyle"></a>
+<a name="DefaultCodeStyle"></a>
+<a name="DefaultCodeBlockStyle"></a>
+<a name="DefaultLinkStyle"></a>
+<a name="DefaultMutedStyle"></a>
+<a name="DefaultPlusStyle"></a>
+<a name="DefaultMinusStyle"></a>
+<a name="DefaultHunkStyle"></a>
+DefaultStyle ANSI colors.
+
+```go
+const (
+	// DefaultHeadingStyle is the heading SGR color.
+	DefaultHeadingStyle = "38;5;39;1"
+	// DefaultBoldStyle is the bold SGR color.
+	DefaultBoldStyle = "1"
+	// DefaultCodeStyle is the inline code SGR color.
+	DefaultCodeStyle = "38;5;214"
+	// DefaultCodeBlockStyle is the code block SGR color.
+	DefaultCodeBlockStyle = "38;5;250"
+	// DefaultLinkStyle is the link SGR color.
+	DefaultLinkStyle = "38;5;45"
+	// DefaultMutedStyle is the muted SGR color.
+	DefaultMutedStyle = "38;5;244"
+	// DefaultPlusStyle is the diff addition SGR color.
+	DefaultPlusStyle = "38;5;78"
+	// DefaultMinusStyle is the diff deletion SGR color.
+	DefaultMinusStyle = "38;5;203"
+	// DefaultHunkStyle is the diff hunk SGR color.
+	DefaultHunkStyle = "38;5;51"
+)
+```
 
 <a name="HiddenRune"></a>
 ## func [HiddenRune](<width.go#L9-L19>)
@@ -78,7 +116,7 @@ func Wrap(s string, width int) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L29>)
+## type [Style](<interface.go#L6-L38>)
 
 Style configures ANSI styling for markdown rendering.
 
@@ -86,22 +124,31 @@ Style configures ANSI styling for markdown rendering.
 type Style struct {
 	// Colors enables ANSI SGR wrapping.
 	Colors bool
+
 	// Text colors plain text not matched by inline rules.
 	Text string
+
 	// Background sets a base background SGR for every rendered line.
 	Background string
+
 	// Heading colors headings (# .. ######).
 	Heading string
+
 	// Bold colors **bold** text.
 	Bold string
+
 	// Code colors inline `code`.
 	Code string
+
 	// CodeBlock is the base style for fenced code blocks.
 	CodeBlock string
+
 	// Link colors markdown links.
 	Link string
+
 	// Muted colors blockquotes/rules/indent markers.
 	Muted string
+
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string
 	Minus string
@@ -110,7 +157,7 @@ type Style struct {
 ````
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L32-L45>)
+### func [DefaultStyle](<interface.go#L41-L54>)
 
 DefaultStyle returns a readable style (colors can be disabled for line mode).
 

@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/config"
@@ -46,7 +45,7 @@ func loadMCPHashes(dir string) (map[string]string, error) {
 
 func saveMCPHashes(dir string, hashes map[string]string) error {
 	path := mcpHashesPath(dir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), DefaultDirPerm); err != nil {
 		return err
 	}
 	return yconf.Write(mcpHashState{Hashes: hashes}, path)
@@ -223,7 +222,7 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 			continue
 		}
 		clients = append(clients, client)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), DefaultMCPRuntimeTimeout)
 		info, err := client.Initialize(ctx)
 		if err != nil {
 			cancel()

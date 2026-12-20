@@ -8,6 +8,7 @@ import "github.com/azorg/we/pkg/ext"
 
 ## Index
 
+- [Constants](#constants)
 - [func DescriptionText](#DescriptionText)
 - [func ExpandPrompt](#ExpandPrompt)
 - [func GenerateSigningKey](#GenerateSigningKey)
@@ -69,6 +70,86 @@ import "github.com/azorg/we/pkg/ext"
   - [func LoadSkillPaths](#LoadSkillPaths)
   - [func LoadSkills](#LoadSkills)
 - [type UI](#UI)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultTimeout"></a>
+<a name="DefaultMaxScriptBytes"></a>
+<a name="DefaultMaxResultBytes"></a>
+<a name="DefaultMaxLogs"></a>
+<a name="DefaultProcessTimeout"></a>
+<a name="DefaultCloseTimeout"></a>
+<a name="DefaultMaxPackEntryBytes"></a>
+<a name="DefaultMaxPackMetaBytes"></a>
+<a name="DefaultScannerInitialBytes"></a>
+<a name="DefaultScannerMaxBytes"></a>
+<a name="DefaultAgentDirName"></a>
+<a name="DefaultStateFileName"></a>
+Default extension runtime and manifest values.
+
+```go
+const (
+	// DefaultTimeout bounds each Lua call.
+	DefaultTimeout = 5 * time.Second
+	// DefaultMaxScriptBytes limits Lua/process entry script size.
+	DefaultMaxScriptBytes = 1 << 20
+	// DefaultMaxResultBytes limits values returned by extensions.
+	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogs caps retained extension log lines.
+	DefaultMaxLogs = 200
+	// DefaultProcessTimeout bounds each process-runtime RPC call.
+	DefaultProcessTimeout = 15 * time.Second
+	// DefaultCloseTimeout bounds graceful runtime shutdown.
+	DefaultCloseTimeout = 2 * time.Second
+	// DefaultMaxPackEntryBytes caps one unpacked pack entry.
+	DefaultMaxPackEntryBytes = 64 << 20
+	// DefaultMaxPackMetaBytes caps pack metadata entries.
+	DefaultMaxPackMetaBytes = 1 << 20
+	// DefaultScannerInitialBytes and DefaultScannerMaxBytes bound line scanning.
+	DefaultScannerInitialBytes = 64 * 1024
+	DefaultScannerMaxBytes     = 1024 * 1024
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultStateFileName is the default extension state filename.
+	DefaultStateFileName = "extensions.yaml"
+)
+```
+
+<a name="ManifestFileName"></a>
+Immutable extension contract, filesystem and sandbox constants.
+
+```go
+const (
+	// ManifestFileName is the default extension manifest filename.
+	ManifestFileName = "manifest.yaml"
+	// manifestAltYAMLFile and manifestJSONFile are alternate manifest names.
+	manifestAltYAMLFile = "manifest.yml"
+	manifestJSONFile    = "manifest.json"
+	// stateAltYAMLFile and stateJSONFile are alternate state filenames.
+	stateAltYAMLFile = "extensions.yml"
+	stateJSONFile    = "extensions.json"
+	// extensionDirPerm and extensionFilePerm are scaffold permissions.
+	extensionDirPerm  = 0o755
+	extensionFilePerm = 0o644
+	// stateDirPerm and stateFilePerm are state-store permissions.
+	stateDirPerm  = 0o700
+	stateFilePerm = 0o600
+	// luaCallStackSize, luaRegistrySize, luaRegistryMaxSize and
+	// luaRegistryGrowStep configure the restricted Lua state.
+	luaCallStackSize    = 128
+	luaRegistrySize     = 4096
+	luaRegistryMaxSize  = 16384
+	luaRegistryGrowStep = 1024
+	// maxLuaDepth bounds recursive Lua<->Go value conversion.
+	maxLuaDepth = 64
+	// maxDecimalDigits fits a uint64 decimal representation.
+	maxDecimalDigits = 20
+	// maxPackEntryBytes and maxPackMetaBytes duplicate pack limits for the
+	// archive reader where named defaults are not available.
+	maxPackMetaBytes = 1 << 20
+)
+```
 
 <a name="DescriptionText"></a>
 ## func [DescriptionText](<ext.go#L59-L77>)
@@ -261,7 +342,7 @@ func ValidateSkill(path string) (Skill, []Diagnostic, error)
 ```
 
 <a name="Diagnostic"></a>
-## type [Diagnostic](<interface.go#L28-L31>)
+## type [Diagnostic](<interface.go#L36-L39>)
 
 Diagnostic is one lint/validation message.
 
@@ -303,7 +384,7 @@ func LoadState(dir string) (ExtensionState, error)
 ```
 
 <a name="Info"></a>
-## type [Info](<interface.go#L34-L42>)
+## type [Info](<interface.go#L42-L50>)
 
 Info describes a discovered extension.
 
@@ -341,7 +422,7 @@ type InstallOptions struct {
 ```
 
 <a name="LuaOptions"></a>
-## type [LuaOptions](<lua.go#L21-L34>)
+## type [LuaOptions](<lua.go#L21-L39>)
 
 LuaOptions configures the in-process Lua runtime limits.
 
@@ -349,21 +430,26 @@ LuaOptions configures the in-process Lua runtime limits.
 type LuaOptions struct {
 	// Timeout limits each initialization/invoke/event call (default 5s).
 	Timeout time.Duration
+
 	// MaxScriptBytes limits the entry script size (default 1 MiB).
 	MaxScriptBytes int
+
 	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
 	MaxResultBytes int
+
 	// MaxLogs caps retained log lines (default 200).
 	MaxLogs int
+
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 }
 ```
 
 <a name="LuaRuntime"></a>
-## type [LuaRuntime](<lua.go#L53-L60>)
+## type [LuaRuntime](<lua.go#L58-L65>)
 
 LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
 deny-by-default environment (no os/io/package/dofile/loadfile).
@@ -380,7 +466,7 @@ type LuaRuntime struct {
 ```
 
 <a name="StartLua"></a>
-### func [StartLua](<lua.go#L63-L106>)
+### func [StartLua](<lua.go#L68-L111>)
 
 StartLua launches a Lua extension from its manifest entry.
 
@@ -389,7 +475,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error)
 ```
 
 <a name="LuaRuntime.Close"></a>
-### func (*LuaRuntime) [Close](<lua.go#L806-L813>)
+### func (*LuaRuntime) [Close](<lua.go#L811-L818>)
 
 Close closes the runtime without invoking shutdown().
 
@@ -398,7 +484,7 @@ func (r *LuaRuntime) Close()
 ```
 
 <a name="LuaRuntime.Event"></a>
-### func (*LuaRuntime) [Event](<lua.go#L755-L769>)
+### func (*LuaRuntime) [Event](<lua.go#L760-L774>)
 
 Event calls event(name, payload) if present.
 
@@ -407,7 +493,7 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
 ```
 
 <a name="LuaRuntime.Invoke"></a>
-### func (*LuaRuntime) [Invoke](<lua.go#L735-L752>)
+### func (*LuaRuntime) [Invoke](<lua.go#L740-L757>)
 
 Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
 
@@ -416,7 +502,7 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 ```
 
 <a name="LuaRuntime.Logs"></a>
-### func (*LuaRuntime) [Logs](<lua.go#L783-L787>)
+### func (*LuaRuntime) [Logs](<lua.go#L788-L792>)
 
 Logs returns retained extension log lines.
 
@@ -425,7 +511,7 @@ func (r *LuaRuntime) Logs() []string
 ```
 
 <a name="LuaRuntime.Register"></a>
-### func (*LuaRuntime) [Register](<lua.go#L710-L732>)
+### func (*LuaRuntime) [Register](<lua.go#L715-L737>)
 
 Register calls the script's register() function if present.
 
@@ -434,7 +520,7 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="LuaRuntime.Reload"></a>
-### func (*LuaRuntime) [Reload](<lua.go#L772-L780>)
+### func (*LuaRuntime) [Reload](<lua.go#L777-L785>)
 
 Reload re-initializes the Lua state and re-runs the entry script.
 
@@ -443,7 +529,7 @@ func (r *LuaRuntime) Reload(ctx context.Context) error
 ```
 
 <a name="LuaRuntime.Shutdown"></a>
-### func (*LuaRuntime) [Shutdown](<lua.go#L790-L803>)
+### func (*LuaRuntime) [Shutdown](<lua.go#L795-L808>)
 
 Shutdown calls shutdown() if present and closes the Lua state.
 
@@ -452,7 +538,7 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error
 ```
 
 <a name="Manifest"></a>
-## type [Manifest](<interface.go#L6-L25>)
+## type [Manifest](<interface.go#L6-L33>)
 
 Manifest is the extension manifest (manifest.yaml|json).
 
@@ -460,20 +546,28 @@ Manifest is the extension manifest (manifest.yaml|json).
 type Manifest struct {
 	// Name is the extension identifier.
 	Name string `yaml:"name" json:"name"`
+
 	// Version is the SemVer version.
 	Version string `yaml:"version" json:"version"`
+
 	// APIVersion must be "1".
 	APIVersion string `yaml:"api_version" json:"api_version"`
+
 	// Runtime is prompt, lua, go, python, mcp, or skill.
 	Runtime string `yaml:"runtime" json:"runtime"`
+
 	// Description is a string or {ru,en} mapping.
 	Description any `yaml:"description,omitempty" json:"description,omitempty"`
+
 	// Entry is the entry file relative to the extension directory.
 	Entry string `yaml:"entry,omitempty" json:"entry,omitempty"`
+
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
+
 	// Provides lists tools/commands/hooks/providers.
 	Provides map[string]any `yaml:"provides,omitempty" json:"provides,omitempty"`
+
 	// Flags lists registered long flags.
 	Flags []string `yaml:"flags,omitempty" json:"flags,omitempty"`
 }
@@ -554,7 +648,7 @@ func LoadPrompts(roots ...string) []Prompt
 ```
 
 <a name="Registration"></a>
-## type [Registration](<runtime.go#L22-L29>)
+## type [Registration](<runtime.go#L22-L31>)
 
 Registration is the normalized register response from a process extension.
 
@@ -562,15 +656,17 @@ Registration is the normalized register response from a process extension.
 type Registration struct {
 	// Tools are tool definitions advertised by the extension.
 	Tools []any `json:"tools,omitempty"`
+
 	// Commands are command definitions advertised by the extension.
 	Commands []any `json:"commands,omitempty"`
+
 	// Hooks are hook names advertised by the extension.
 	Hooks []any `json:"hooks,omitempty"`
 }
 ```
 
 <a name="RuntimeClient"></a>
-## type [RuntimeClient](<runtime.go#L33-L43>)
+## type [RuntimeClient](<runtime.go#L35-L45>)
 
 RuntimeClient is a JSON-RPC 2.0 stdio client for process extensions
 (Go and Python runtimes per SPEC-D 5.9). Every call is line-delimited JSON.
@@ -590,7 +686,7 @@ type RuntimeClient struct {
 ```
 
 <a name="StartRuntime"></a>
-### func [StartRuntime](<runtime.go#L80-L159>)
+### func [StartRuntime](<runtime.go#L82-L161>)
 
 StartRuntime validates and launches a Go or Python process extension.
 
@@ -605,7 +701,7 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error)
 ```
 
 <a name="RuntimeClient.Close"></a>
-### func (*RuntimeClient) [Close](<runtime.go#L290-L309>)
+### func (*RuntimeClient) [Close](<runtime.go#L292-L311>)
 
 Close terminates the extension process and closes pipes.
 
@@ -614,7 +710,7 @@ func (c *RuntimeClient) Close() error
 ```
 
 <a name="RuntimeClient.Event"></a>
-### func (*RuntimeClient) [Event](<runtime.go#L447-L465>)
+### func (*RuntimeClient) [Event](<runtime.go#L449-L467>)
 
 Event sends a lifecycle notification event to the extension.
 
@@ -623,7 +719,7 @@ func (c *RuntimeClient) Event(ctx context.Context, name string, payload any) err
 ```
 
 <a name="RuntimeClient.File"></a>
-### func (*RuntimeClient) [File](<runtime.go#L287>)
+### func (*RuntimeClient) [File](<runtime.go#L289>)
 
 File returns the extension directory associated with the client.
 
@@ -632,7 +728,7 @@ func (c *RuntimeClient) File() string
 ```
 
 <a name="RuntimeClient.Initialize"></a>
-### func (*RuntimeClient) [Initialize](<runtime.go#L399-L409>)
+### func (*RuntimeClient) [Initialize](<runtime.go#L401-L411>)
 
 Initialize performs the initialize handshake with manifest and permissions.
 
@@ -641,7 +737,7 @@ func (c *RuntimeClient) Initialize(ctx context.Context) (map[string]any, error)
 ```
 
 <a name="RuntimeClient.Invoke"></a>
-### func (*RuntimeClient) [Invoke](<runtime.go#L432-L444>)
+### func (*RuntimeClient) [Invoke](<runtime.go#L434-L446>)
 
 Invoke calls one registered tool/command by name with arguments.
 
@@ -650,7 +746,7 @@ func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string
 ```
 
 <a name="RuntimeClient.Register"></a>
-### func (*RuntimeClient) [Register](<runtime.go#L423-L429>)
+### func (*RuntimeClient) [Register](<runtime.go#L425-L431>)
 
 Register calls register and returns advertised tools/commands/hooks.
 
@@ -659,7 +755,7 @@ func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
 ```
 
 <a name="RuntimeClient.Shutdown"></a>
-### func (*RuntimeClient) [Shutdown](<runtime.go#L468-L475>)
+### func (*RuntimeClient) [Shutdown](<runtime.go#L470-L477>)
 
 Shutdown calls shutdown, closes the process, and waits for exit.
 
@@ -668,7 +764,7 @@ func (c *RuntimeClient) Shutdown(ctx context.Context) error
 ```
 
 <a name="RuntimeUnavailableError"></a>
-## type [RuntimeUnavailableError](<runtime.go#L64-L67>)
+## type [RuntimeUnavailableError](<runtime.go#L66-L69>)
 
 RuntimeUnavailableError reports a missing or unsupported runtime.
 
@@ -680,7 +776,7 @@ type RuntimeUnavailableError struct {
 ```
 
 <a name="RuntimeUnavailableError.Error"></a>
-### func (*RuntimeUnavailableError) [Error](<runtime.go#L69-L71>)
+### func (*RuntimeUnavailableError) [Error](<runtime.go#L71-L73>)
 
 ```go
 func (e *RuntimeUnavailableError) Error() string
@@ -722,7 +818,7 @@ func LoadSkills(roots ...string) []Skill
 ```
 
 <a name="UI"></a>
-## type [UI](<lua.go#L37-L49>)
+## type [UI](<lua.go#L42-L54>)
 
 UI is the optional UI capability contract exposed to extensions.
 

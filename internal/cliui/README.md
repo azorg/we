@@ -17,6 +17,7 @@ standard library is used so the static binary stays self-contained.
 
 ## Index
 
+- [Constants](#constants)
 - [Variables](#variables)
 - [func IsTerminal](#IsTerminal)
 - [func MakeRaw](#MakeRaw)
@@ -34,6 +35,25 @@ standard library is used so the static binary stays self-contained.
   - [func (*History) Prev](#History.Prev)
   - [func (*History) Reset](#History.Reset)
 - [type LineCompleter](#LineCompleter)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultHistoryLimit"></a>
+<a name="DefaultTermCols"></a>
+<a name="DefaultTermRows"></a>
+Default line UI fallback values.
+
+```go
+const (
+	// DefaultHistoryLimit is the default bounded history size.
+	DefaultHistoryLimit = 100
+	// DefaultTermCols is the fallback terminal width.
+	DefaultTermCols = 80
+	// DefaultTermRows is the fallback terminal height.
+	DefaultTermRows = 24
+)
+```
 
 <a name="variables"></a>
 ## Variables
@@ -82,7 +102,7 @@ func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte,
 ```
 
 <a name="ReadInteractiveLine"></a>
-## func [ReadInteractiveLine](<lineedit.go#L196-L245>)
+## func [ReadInteractiveLine](<lineedit.go#L195-L244>)
 
 ReadInteractiveLine reads one line using a raw terminal line editor with
 cursor movement, history, TAB completion and Ctrl+C cancellation. On
@@ -192,7 +212,7 @@ func (h *History) Reset()
 ```
 
 <a name="LineCompleter"></a>
-## type [LineCompleter](<lineedit.go#L22>)
+## type [LineCompleter](<lineedit.go#L21>)
 
 LineCompleter completes the current input line at the rune cursor position.
 It returns the updated line, cursor and whether a completion was applied.

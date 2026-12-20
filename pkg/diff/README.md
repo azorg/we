@@ -23,7 +23,7 @@ func Render(text string, style Style) []string
 ```
 
 <a name="Style"></a>
-## type [Style](<interface.go#L6-L17>)
+## type [Style](<interface.go#L6-L21>)
 
 Style configures unified diff colorization.
 
@@ -31,19 +31,23 @@ Style configures unified diff colorization.
 type Style struct {
 	// Colors enables ANSI SGR wrapping.
 	Colors bool
+
 	// Plus colors added lines (default green).
 	Plus string
+
 	// Minus colors removed lines (default red).
 	Minus string
+
 	// Hunk colors hunk headers (default cyan).
 	Hunk string
+
 	// Context is the SGR for context lines (empty = plain).
 	Context string
 }
 ```
 
 <a name="DefaultStyle"></a>
-### func [DefaultStyle](<interface.go#L20-L28>)
+### func [DefaultStyle](<interface.go#L24-L32>)
 
 DefaultStyle returns a readable ANSI style when colors is true.
 

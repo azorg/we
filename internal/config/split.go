@@ -30,7 +30,7 @@ func stripModelKeys(path string) error {
 		return nil
 	}
 	info, _ := os.Stat(path)
-	perm := os.FileMode(0o640)
+	perm := os.FileMode(ConfigFilePerm)
 	if info != nil {
 		perm = info.Mode().Perm()
 	}
@@ -90,7 +90,7 @@ func stripModelKeys(path string) error {
 		}
 		var buf strings.Builder
 		enc := yamlv3.NewEncoder(&buf)
-		enc.SetIndent(2)
+		enc.SetIndent(YAMLIndent)
 		if err := enc.Encode(&doc); err != nil {
 			return err
 		}
@@ -125,7 +125,7 @@ func removeKeyPaths(path string, paths ...string) error {
 		return nil
 	}
 	info, _ := os.Stat(path)
-	perm := os.FileMode(0o640)
+	perm := os.FileMode(ConfigFilePerm)
 	if info != nil {
 		perm = info.Mode().Perm()
 	}
@@ -164,7 +164,7 @@ func removeKeyPaths(path string, paths ...string) error {
 		}
 		var buf strings.Builder
 		enc := yamlv3.NewEncoder(&buf)
-		enc.SetIndent(2)
+		enc.SetIndent(YAMLIndent)
 		if err := enc.Encode(&doc); err != nil {
 			return err
 		}

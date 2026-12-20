@@ -21,14 +21,19 @@ import (
 type LuaOptions struct {
 	// Timeout limits each initialization/invoke/event call (default 5s).
 	Timeout time.Duration
+
 	// MaxScriptBytes limits the entry script size (default 1 MiB).
 	MaxScriptBytes int
+
 	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
 	MaxResultBytes int
+
 	// MaxLogs caps retained log lines (default 200).
 	MaxLogs int
+
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
 }
@@ -71,16 +76,16 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		return nil, errors.New("ext: runtime entry is required")
 	}
 	if opts.Timeout <= 0 {
-		opts.Timeout = 5 * time.Second
+		opts.Timeout = DefaultTimeout
 	}
 	if opts.MaxScriptBytes <= 0 {
-		opts.MaxScriptBytes = 1 << 20
+		opts.MaxScriptBytes = DefaultMaxScriptBytes
 	}
 	if opts.MaxResultBytes <= 0 {
-		opts.MaxResultBytes = 1 << 20
+		opts.MaxResultBytes = DefaultMaxResultBytes
 	}
 	if opts.MaxLogs <= 0 {
-		opts.MaxLogs = 200
+		opts.MaxLogs = DefaultMaxLogs
 	}
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
@@ -106,7 +111,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 }
 
 func (r *LuaRuntime) init(ctx context.Context) error {
-	L := lua.NewState(lua.Options{SkipOpenLibs: true, CallStackSize: 128, RegistrySize: 4096, RegistryMaxSize: 16384, RegistryGrowStep: 1024})
+	L := lua.NewState(lua.Options{SkipOpenLibs: true, CallStackSize: luaCallStackSize, RegistrySize: luaRegistrySize, RegistryMaxSize: luaRegistryMaxSize, RegistryGrowStep: luaRegistryGrowStep})
 	// Open only safe standard libraries; no os/io/debug/package.
 	for _, lib := range []struct {
 		name string
@@ -239,11 +244,11 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("fs.write: content exceeds %d bytes", r.opts.MaxResultBytes)
 				return 0
 			}
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Dir(path), extensionDirPerm); err != nil {
 				L.RaiseError("fs.write: %v", err)
 				return 0
 			}
-			if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte(data), extensionFilePerm); err != nil {
 				L.RaiseError("fs.write: %v", err)
 				return 0
 			}
@@ -554,7 +559,7 @@ func permissionGranted(perms map[string]any, name string) bool {
 }
 
 func luaToGo(v lua.LValue, depth int) any {
-	if depth > 64 {
+	if depth > maxLuaDepth {
 		return nil
 	}
 	switch x := v.(type) {
@@ -603,7 +608,7 @@ func luaToGo(v lua.LValue, depth int) any {
 }
 
 func goToLua(L *lua.LState, v any, depth int) lua.LValue {
-	if depth > 64 || v == nil {
+	if depth > maxLuaDepth || v == nil {
 		return lua.LNil
 	}
 	switch x := v.(type) {

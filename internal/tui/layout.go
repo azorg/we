@@ -392,7 +392,7 @@ func (s *session) completionDisplayLines(items []completionItem, cols int) []str
 	if len(items) == 0 {
 		return nil
 	}
-	const maxVisible = 5
+	const maxVisible = maxVisibleCompletions
 	start := 0
 	if s.completionIdx >= maxVisible {
 		start = s.completionIdx - maxVisible + 1
@@ -474,7 +474,7 @@ func (s *session) scrollbarExpired() bool {
 
 func (s *session) touchScrollbar() {
 	if normalizeScrollbarMode(s.scrollbarMode) == "auto" {
-		s.scrollbarVisibleUntil = time.Now().Add(time.Second)
+		s.scrollbarVisibleUntil = time.Now().Add(scrollbarFlashDuration)
 	}
 }
 
@@ -529,21 +529,21 @@ func (s *session) compactFooterLine(cols, rows int) string {
 	dir = shortenFooterPath(dir, dirW)
 	model = markdown.Truncate(model, modelW)
 	line := "dir:" + dir + "  model:" + model
-	if rows >= 10 {
+	if rows >= footerWidthTierRow {
 		extras := []struct {
 			minCols int
 			text    string
 		}{
-			{50, "  mode:" + string(s.mode)},
-			{58, "  think:" + s.thinking},
-			{66, "  sess:" + s.sessionShort()},
-			{74, "  ctx:" + s.contextUsageText()},
+			{footerModeCols, "  mode:" + string(s.mode)},
+			{footerThinkCols, "  think:" + s.thinking},
+			{footerSessCols, "  sess:" + s.sessionShort()},
+			{footerCtxCols, "  ctx:" + s.contextUsageText()},
 		}
 		if cost, ok := s.costText(); ok {
 			extras = append(extras, struct {
 				minCols int
 				text    string
-			}{80, "  cost:" + cost})
+			}{footerCostCols, "  cost:" + cost})
 		}
 		for _, extra := range extras {
 			if cols < extra.minCols {

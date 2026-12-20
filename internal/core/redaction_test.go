@@ -16,6 +16,7 @@ import (
 
 type captureClient struct {
 	reqs []llm.Request
+
 	// next builds responses based on captured request count.
 	next func(n int, req llm.Request) *llm.Response
 }

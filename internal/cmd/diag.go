@@ -143,8 +143,8 @@ func (diagApp) Run(_ context.Context, streams IO, args []string) int {
 	reportJSON = append(reportJSON, '\n')
 	auditData, _ := json.Marshal([]audit.Entry{})
 	if entries, err := audit.Read(""); err == nil && len(entries) > 0 {
-		if len(entries) > 200 {
-			entries = entries[len(entries)-200:]
+		if len(entries) > DefaultDiagAuditEntries {
+			entries = entries[len(entries)-DefaultDiagAuditEntries:]
 		}
 		if data, err := json.MarshalIndent(entries, "", "  "); err == nil {
 			auditData = append(data, '\n')
@@ -166,12 +166,12 @@ func (diagApp) Run(_ context.Context, streams IO, args []string) int {
 func writeDiagArchive(path string, files map[string][]byte) error {
 	dir := filepath.Dir(path)
 	if dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o700); err != nil {
+		if err := os.MkdirAll(dir, DefaultDirPerm); err != nil {
 			return err
 		}
 	}
 	tmp := path + ".tmp"
-	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	f, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, DefaultFilePerm)
 	if err != nil {
 		return err
 	}
@@ -183,7 +183,7 @@ func writeDiagArchive(path string, files map[string][]byte) error {
 		if !ok {
 			continue
 		}
-		hdr := &tar.Header{Name: name, Mode: 0o600, Size: int64(len(data)), ModTime: time.Now().UTC()}
+		hdr := &tar.Header{Name: name, Mode: int64(DefaultFilePerm), Size: int64(len(data)), ModTime: time.Now().UTC()}
 		if err := tw.WriteHeader(hdr); err != nil {
 			_ = tw.Close()
 			_ = gz.Close()
@@ -214,7 +214,7 @@ func writeDiagArchive(path string, files map[string][]byte) error {
 		_ = os.Remove(tmp)
 		return err
 	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
+	if err := os.Chmod(tmp, DefaultFilePerm); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}

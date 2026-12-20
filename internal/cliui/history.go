@@ -16,7 +16,7 @@ type History struct {
 // NewHistory returns a history bounded to limit entries (default 100).
 func NewHistory(limit int) *History {
 	if limit <= 0 {
-		limit = 100
+		limit = DefaultHistoryLimit
 	}
 	return &History{limit: limit}
 }

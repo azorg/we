@@ -30,7 +30,7 @@ func generatedDocs() yconf.DocComments {
 				"Providers":           {"Providers maps provider names to their API endpoints and models."},
 				"QuietStartup":        {"QuietStartup controls the TUI startup block: false shows banner, resource sections and help; header shows only the compact version header; true hides the startup block."},
 				"Redaction":           {"Redaction controls reversible masking of sensitive data at the LLM boundary."},
-				"ScrollLines":         {"ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..3, default 3)."},
+				"ScrollLines":         {"ScrollLines sets the number of transcript lines scrolled per mouse wheel notch (1..8, default 2)."},
 				"SessionDir":          {"SessionDir overrides the session storage directory when non-empty."},
 				"StrictConfig":        {"StrictConfig treats unknown configuration keys as errors instead of warnings (WE_STRICT_CONFIG=true also enables it)."},
 				"SubagentMaxDepth":    {"SubagentMaxDepth limits nested subagent recursion depth (default 1 = no nested subagents)."},

@@ -1,6 +1,17 @@
 package tui // import "github.com/azorg/we/internal/tui"
 
 
+CONSTANTS
+
+const (
+	// DefaultContextWindow is the context-window size used for the usage
+	// indicator when the selected model does not specify one.
+	DefaultContextWindow = 128000
+)
+    Default fallback values used by the TUI when a configuration field is empty
+    or absent.
+
+
 VARIABLES
 
 var BuiltinThemeNames = []string{
@@ -84,49 +95,71 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
+	Queue       QueueController
 	Previewer   Previewer
 	Summarizer  Summarizer
+
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
+
 	// UIHost is the shared UI bridge used by extension UI API calls.
 	UIHost       *UIHost
 	SessionStore *sessionpkg.FileStore
+
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
+
 	// SessionName sets the display name for a newly started session.
 	SessionName string
+
 	// Resume opens the interactive session picker on startup.
 	Resume bool
+
 	// ModelsPatterns limits the model picker and Ctrl+P cycling to matches.
 	ModelsPatterns []string
+
 	// ExtensionPaths loads explicit extension paths (--extension/-e).
 	ExtensionPaths []string
+
 	// NoExtensions disables extension discovery but still honors explicit paths.
 	NoExtensions bool
+
 	// SkillPaths loads explicit skill files/directories (--skill).
 	SkillPaths []string
+
 	// NoSkills disables skill discovery but still honors explicit paths.
 	NoSkills bool
+
 	// PromptPaths loads explicit prompt template files/directories.
 	PromptPaths []string
+
 	// NoPrompts disables prompt template discovery but honors explicit paths.
 	NoPrompts bool
+
 	// ThemePaths loads explicit theme files/directories (--theme).
 	ThemePaths []string
+
 	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
 	NoThemes bool
+
 	// InitialTheme overrides the initial theme for this run (--use-theme).
 	InitialTheme string
+
 	// NoMCP disables MCP startup and hides MCP from startup resource sections.
 	NoMCP bool
+
 	// NoTools disables extension/tool loading and hides tool extensions.
 	NoTools bool
+
 	// NoContextFiles excludes AGENTS.md/CLAUDE.md context instructions.
 	NoContextFiles bool
+
 	// MCPResources lists loaded MCP servers with scope for startup sections.
 	MCPResources []string
+
 	// ProjectTrusted overrides the stored project trust decision when non-nil.
 	ProjectTrusted *bool
+
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
 	SkipSetupWizard bool
 }
@@ -134,6 +167,15 @@ type Options struct {
 
 type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
     Previewer builds a masked provider request preview without sending it.
+
+type QueueController interface {
+	Steer(prompt string, attachments []llm.ContentBlock) error
+	FollowUp(prompt string, attachments []llm.ContentBlock) error
+	QueuedPrompts() (steering, followUps []string)
+	DequeueQueues() (steering, followUps []string)
+}
+    QueueController exposes the core Agent steering/follow-up queues to the TUI
+    without keeping a duplicate queue in the UI layer.
 
 type Streams struct {
 	Stdin  io.Reader

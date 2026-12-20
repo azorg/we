@@ -19,13 +19,13 @@ func StatePath(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = defaultAgentDir()
 	}
-	for _, name := range []string{"extensions.yaml", "extensions.yml", "extensions.json"} {
+	for _, name := range []string{DefaultStateFileName, stateAltYAMLFile, stateJSONFile} {
 		p := filepath.Join(dir, name)
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
-	return filepath.Join(dir, "extensions.yaml")
+	return filepath.Join(dir, DefaultStateFileName)
 }
 
 func defaultAgentDir() string {
@@ -33,9 +33,9 @@ func defaultAgentDir() string {
 		return dir
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".we")
+		return filepath.Join(home, DefaultAgentDirName)
 	}
-	return ".we"
+	return DefaultAgentDirName
 }
 
 // ExtensionState stores per-extension enabled flags by name (default true).
@@ -79,7 +79,7 @@ func SaveState(dir string, st ExtensionState) error {
 		st.Extensions = map[string]bool{}
 	}
 	path := StatePath(dir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), stateDirPerm); err != nil {
 		return err
 	}
 	var data []byte
@@ -96,10 +96,10 @@ func SaveState(dir string, st ExtensionState) error {
 		return err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, stateFilePerm); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
+	if err := os.Chmod(tmp, stateFilePerm); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}

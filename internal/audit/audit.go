@@ -47,9 +47,9 @@ func DefaultDir() string {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return filepath.Join(".we", "audit")
+		return filepath.Join(DefaultAgentDirName, DefaultSubdirName)
 	}
-	return filepath.Join(home, ".we", "audit")
+	return filepath.Join(home, DefaultAgentDirName, DefaultSubdirName)
 }
 
 // FilePath returns the journal path for dir (DefaultDir when empty).
@@ -57,7 +57,7 @@ func FilePath(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	return filepath.Join(dir, "audit.jsonl")
+	return filepath.Join(dir, DefaultJournalFileName)
 }
 
 // Digest returns the SHA-256 hex digest of s.
@@ -94,15 +94,15 @@ type Recorder struct {
 // Open opens (creating if needed) the audit journal in dir.
 func Open(dir string) (*Recorder, error) {
 	path := FilePath(dir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), auditDirPerm); err != nil {
 		return nil, fmt.Errorf("audit: mkdir: %w", err)
 	}
-	_ = os.Chmod(filepath.Dir(path), 0o700)
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+	_ = os.Chmod(filepath.Dir(path), auditDirPerm)
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, auditFilePerm)
 	if err != nil {
 		return nil, fmt.Errorf("audit: open %s: %w", path, err)
 	}
-	_ = os.Chmod(path, 0o600)
+	_ = os.Chmod(path, auditFilePerm)
 	return &Recorder{path: path, f: f}, nil
 }
 
@@ -176,7 +176,7 @@ func Read(dir string) ([]Entry, error) {
 	defer f.Close()
 	var out []Entry
 	sc := bufio.NewScanner(f)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	sc.Buffer(make([]byte, 0, scanInitialBuffer), scanMaxBuffer)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
@@ -239,15 +239,15 @@ func FormatEntry(e Entry) string {
 	}
 	if e.ResourceDigest != "" {
 		d := e.ResourceDigest
-		if len(d) > 12 {
-			d = d[:12]
+		if len(d) > digestPreviewLen {
+			d = d[:digestPreviewLen]
 		}
 		parts = append(parts, "resource="+d)
 	}
 	if e.ArgsDigest != "" {
 		d := e.ArgsDigest
-		if len(d) > 12 {
-			d = d[:12]
+		if len(d) > digestPreviewLen {
+			d = d[:digestPreviewLen]
 		}
 		parts = append(parts, "args="+d)
 	}

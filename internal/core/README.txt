@@ -8,6 +8,17 @@ and repeats until the model returns a final text answer or the step limit is
 reached. Session persistence and TUI integration are added on top of this core
 in later slices.
 
+CONSTANTS
+
+const (
+	// DefaultMaxTokens limits one model response.
+	DefaultMaxTokens = 8192
+	// DefaultMaxSteps limits model/tool iterations.
+	DefaultMaxSteps = 100
+)
+    Default agent-loop limits used when Options fields are zero.
+
+
 FUNCTIONS
 
 func DirectoryCapability(tool string) string
@@ -26,6 +37,45 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 
 
 TYPES
+
+type Agent struct {
+	// Has unexported fields.
+}
+    Agent is a stateful agent-loop instance. It keeps the conversation,
+    cumulative usage, steering/follow-up queues and hooks across Run calls.
+    One Agent must not run two prompts concurrently; Steer/FollowUp are safe to
+    call from another goroutine while Run is active.
+
+func NewAgent(opts Options) (*Agent, error)
+    NewAgent validates options and creates a stateful agent with optional
+    initial History. Call Run to execute a prompt.
+
+func (a *Agent) DequeueQueues() (steering, followUps []string)
+    DequeueQueues removes and returns all pending steering and follow-up
+    prompts. TUI/frontends use it for Alt+Up/Esc queue return semantics while
+    keeping queue ownership in the core Agent.
+
+func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error
+    FollowUp queues a user message to run after the current turn would end.
+
+func (a *Agent) Messages() []llm.Message
+    Messages returns a copy of the current masked conversation history.
+
+func (a *Agent) QueuedPrompts() (steering, followUps []string)
+    QueuedPrompts returns the currently pending steering and follow-up prompts.
+
+func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.ContentBlock) (Result, error)
+    Run executes one prompt through the stateful loop. Attachments are extra
+    content blocks (for example images) for this prompt. Queued steering
+    and follow-up prompts are consumed inside the same Run according to pi
+    semantics; Result.Usage covers this Run only.
+
+func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error
+    Steer queues a user message to be delivered before the next model request
+    while a Run is active (pi steering semantics).
+
+func (a *Agent) Usage() Usage
+    Usage returns the cumulative usage across all Run calls on this Agent.
 
 type ApprovalDecision string
     ApprovalDecision is the user's response to one approval request.
@@ -53,6 +103,8 @@ const (
 	ApprovalDirProject ApprovalDecision = "dir-project"
 	ApprovalDirGlobal  ApprovalDecision = "dir-global"
 )
+    Approval decisions and scopes.
+
 type ApprovalRequest struct {
 	Tool     string
 	Resource string
@@ -99,6 +151,17 @@ type EventType string
     EventType identifies an agent-loop event for UI frontends.
 
 const (
+	// EventTurnEnd is emitted after an assistant message is finalized; Delta
+	// carries the unmasked assistant text for this turn (may be empty).
+	EventTurnEnd EventType = "turn_end"
+	// EventUserMessage is emitted when a queued steering/follow-up prompt is
+	// delivered into the conversation; Delta carries the prompt text.
+	EventUserMessage EventType = "user_message"
+)
+    Additional stateful-agent event types used by interactive frontends to
+    commit streamed assistant turns and queued user messages in order.
+
+const (
 	// EventToolStart is emitted before a tool executes.
 	EventToolStart EventType = "tool_start"
 	// EventToolEnd is emitted after a tool finishes.
@@ -112,6 +175,29 @@ const (
 	// EventRetry is emitted when a provider request is scheduled for retry.
 	EventRetry EventType = "retry"
 )
+    Agent-loop event types.
+
+type Hooks struct {
+	// PrepareRequest may adjust the outbound request (system, tools, model
+	// parameters) before redaction and sending.
+	PrepareRequest func(ctx context.Context, req *llm.Request) error
+
+	// TransformContext may rewrite/prune the conversation before each model
+	// request (for example custom compaction).
+	TransformContext func(ctx context.Context, messages []llm.Message) ([]llm.Message, error)
+
+	// FinishTurn runs after an assistant turn and its tool batch.
+	FinishTurn func(ctx context.Context, turn Turn) (TurnDecision, error)
+
+	// BeforeToolCall may reject a tool call before execution.
+	BeforeToolCall func(ctx context.Context, call llm.ContentBlock) error
+
+	// AfterToolCall observes a completed tool call/result pair.
+	AfterToolCall func(ctx context.Context, call, result llm.ContentBlock)
+}
+    Hooks are optional stateful-agent extension points. They run inside the core
+    loop and may be wired by CLI/TUI/extension layers.
+
 type Loop interface {
 	// Run executes one user prompt and returns the final result.
 	Run(ctx context.Context, opts Options, prompt string) (Result, error)
@@ -216,6 +302,23 @@ type Options struct {
 
 	// MaxParallelSubagents limits concurrent agent tool calls (<=1 sequential).
 	MaxParallelSubagents int
+
+	// Hooks configures optional stateful-agent extension points.
+	Hooks Hooks
+
+	// CompactionEnabled enables built-in deterministic context compaction
+	// between model requests when ContextWindow is set.
+	CompactionEnabled bool
+
+	// ContextWindow is the model context window in tokens used by built-in
+	// compaction (0 disables compaction).
+	ContextWindow int
+
+	// CompactionReserveTokens is reserved from ContextWindow before compaction.
+	CompactionReserveTokens int
+
+	// CompactionKeepRecentTokens is the recent-tail token budget kept verbatim.
+	CompactionKeepRecentTokens int
 }
     Options configures one agent loop run.
 
@@ -234,6 +337,8 @@ const (
 	// PermissionFullAccess allows all built-in tools.
 	PermissionFullAccess PermissionMode = "full-access"
 )
+    Permission modes and zero-config defaults.
+
 type Pricing struct {
 	InputCost       float64
 	OutputCost      float64
@@ -283,10 +388,13 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 type SubagentRequest struct {
 	// Role is the optional role name (agents/*.md).
 	Role string
+
 	// Model is the optional explicit model override provider/model[:thinking].
 	Model string
+
 	// Prompt is the task given to the subagent.
 	Prompt string
+
 	// ParentModel is the current parent model reference.
 	ParentModel string
 }
@@ -294,6 +402,34 @@ type SubagentRequest struct {
 
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
     SubagentRunner executes a subagent task (frontend wiring, model resolution).
+
+type Turn struct {
+	// Assistant is the masked assistant message stored in history.
+	Assistant llm.Message
+
+	// ToolResults are the masked tool results produced by this turn.
+	ToolResults []llm.ContentBlock
+
+	// Messages is the current masked conversation history.
+	Messages []llm.Message
+
+	// Usage is the cumulative usage of the current Run so far.
+	Usage Usage
+}
+    Turn describes one completed assistant turn for FinishTurn hooks.
+
+type TurnDecision string
+    TurnDecision controls whether the stateful agent loop ends or continues
+    after a completed turn.
+
+const (
+	// TurnEnd stops the current Run after the completed turn.
+	TurnEnd TurnDecision = "end"
+	// TurnContinue asks the loop to make another model call even without a
+	// tool call or queued message.
+	TurnContinue TurnDecision = "continue"
+)
+    TurnDecision values returned by FinishTurn hooks.
 
 type Usage struct {
 	InputTokens   int

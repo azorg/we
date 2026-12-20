@@ -18,13 +18,6 @@ import (
 	"time"
 )
 
-const (
-	maxReadBytes   = 256 * 1024
-	maxOutputBytes = 64 * 1024
-	maxSearchLines = 200
-	maxWalkFiles   = 5000
-)
-
 // NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls.
 func NewBuiltins() *Registry {
 	r := NewRegistry()
@@ -77,7 +70,7 @@ func NewBuiltins() *Registry {
 			"type": "object",
 			"properties": map[string]any{
 				"command":    map[string]any{"type": "string", "description": "Shell command to run."},
-				"timeout_ms": map[string]any{"type": "integer", "description": "Timeout in milliseconds (default 30000)."},
+				"timeout_ms": map[string]any{"type": "integer", "description": fmt.Sprintf("Timeout in milliseconds (default %d).", int(DefaultBashTimeout/time.Millisecond))},
 			},
 			"required": []any{"command"},
 		},
@@ -182,13 +175,13 @@ func handleWrite(ctx context.Context, workDir string, raw json.RawMessage, pol P
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), dirPerm); err != nil {
 		return Result{Output: fmt.Sprintf("mkdir %s: %v", in.Path, err), IsError: true}, nil
 	}
 	if _, err := snapshotBeforeWrite(path, workDir, limitsFrom(ctx).SnapshotDir); err != nil {
 		return Result{Output: fmt.Sprintf("snapshot %s: %v", in.Path, err), IsError: true}, nil
 	}
-	if err := os.WriteFile(path, []byte(in.Content), 0o644); err != nil {
+	if err := os.WriteFile(path, []byte(in.Content), filePerm); err != nil {
 		return Result{Output: fmt.Sprintf("write %s: %v", in.Path, err), IsError: true}, nil
 	}
 	return Result{Output: fmt.Sprintf("wrote %d bytes to %s", len(in.Content), in.Path)}, nil
@@ -231,7 +224,7 @@ func handleEdit(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 		text = strings.Replace(text, in.Old, in.New, 1)
 	}
 	info, _ := os.Stat(path)
-	perm := os.FileMode(0o644)
+	perm := os.FileMode(filePerm)
 	if info != nil {
 		perm = info.Mode().Perm()
 	}
@@ -263,8 +256,8 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	timeout := limitsFrom(ctx).bashTimeout()
 	if in.TimeoutMS > 0 {
 		timeout = time.Duration(in.TimeoutMS) * time.Millisecond
-		if timeout > 10*time.Minute {
-			timeout = 10 * time.Minute
+		if timeout > maxBashTimeout {
+			timeout = maxBashTimeout
 		}
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
@@ -272,13 +265,13 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	limits := limitsFrom(ctx)
 	shellCommand := in.Command
 	if limits.MemoryMB > 0 {
-		shellCommand = fmt.Sprintf("ulimit -v %d 2>/dev/null || exit 125; %s", limits.MemoryMB*1024, shellCommand)
+		shellCommand = fmt.Sprintf("ulimit -v %d 2>/dev/null || exit %d; %s", limits.MemoryMB*ulimitKBPerMB, shellUlimitFailExit, shellCommand)
 	}
 	if limits.ProcessMax > 0 {
-		shellCommand = fmt.Sprintf("ulimit -u %d 2>/dev/null || exit 125; %s", limits.ProcessMax, shellCommand)
+		shellCommand = fmt.Sprintf("ulimit -u %d 2>/dev/null || exit %d; %s", limits.ProcessMax, shellUlimitFailExit, shellCommand)
 	}
 	if limits.FileSizeMB > 0 {
-		shellCommand = fmt.Sprintf("ulimit -f %d 2>/dev/null || exit 125; %s", limits.FileSizeMB*2048, shellCommand)
+		shellCommand = fmt.Sprintf("ulimit -f %d 2>/dev/null || exit %d; %s", limits.FileSizeMB*ulimitBlocksPerMB, shellUlimitFailExit, shellCommand)
 	}
 	prog, args := sandboxedCommand(workDir, shellCommand, pol)
 	cmd := exec.CommandContext(runCtx, prog, args...)
@@ -288,7 +281,7 @@ func handleBash(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	cmd.Cancel = func() error { return killProcessGroup(cmd) }
 	// Bound the wait for inherited stdout/stderr pipes after cancellation so
 	// background children cannot keep the tool call hanging past its timeout.
-	cmd.WaitDelay = 500 * time.Millisecond
+	cmd.WaitDelay = bashWaitDelay
 	if prog == "bash" {
 		cmd.Dir = workDir
 	}
@@ -393,7 +386,7 @@ func handleFind(_ context.Context, workDir string, raw json.RawMessage, pol Poli
 		} else if ok, _ := filepath.Match(in.Pattern, filepath.Base(path)); ok {
 			out = append(out, rel)
 		}
-		if len(out) >= maxSearchLines {
+		if len(out) >= DefaultMaxSearchLines {
 			return
 		}
 	})
@@ -443,12 +436,12 @@ func defaultPath(value, fallback string) string {
 }
 
 func truncateOutput(s string) string {
-	return truncateOutputLimit(s, maxOutputBytes)
+	return truncateOutputLimit(s, DefaultMaxOutputBytes)
 }
 
 func truncateOutputLimit(s string, limit int) string {
 	if limit <= 0 {
-		limit = maxOutputBytes
+		limit = DefaultMaxOutputBytes
 	}
 	if len(s) > limit {
 		return s[:limit] + "\n...[truncated]"
@@ -466,7 +459,7 @@ type limitedBuffer struct {
 
 func (b *limitedBuffer) Write(p []byte) (int, error) {
 	if b.limit <= 0 {
-		b.limit = maxOutputBytes
+		b.limit = DefaultMaxOutputBytes
 	}
 	if remaining := b.limit - b.buf.Len(); remaining > 0 {
 		if len(p) <= remaining {

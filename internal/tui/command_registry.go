@@ -618,8 +618,8 @@ func (s *session) commandRegistry() []commandSpec {
 		if desc == "" {
 			desc = "prompt template " + pr.Name
 		}
-		if len([]rune(desc)) > 72 {
-			desc = string([]rune(desc)[:72]) + "..."
+		if len([]rune(desc)) > maxCommandDescWidth {
+			desc = string([]rune(desc)[:maxCommandDescWidth]) + "..."
 		}
 		specs = append(specs, commandSpec{
 			Name: name, Category: "Custom", Short: desc,

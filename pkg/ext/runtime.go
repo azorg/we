@@ -22,8 +22,10 @@ import (
 type Registration struct {
 	// Tools are tool definitions advertised by the extension.
 	Tools []any `json:"tools,omitempty"`
+
 	// Commands are command definitions advertised by the extension.
 	Commands []any `json:"commands,omitempty"`
+
 	// Hooks are hook names advertised by the extension.
 	Hooks []any `json:"hooks,omitempty"`
 }
@@ -153,8 +155,8 @@ func StartRuntime(dir string, m Manifest) (*RuntimeClient, error) {
 		return nil, fmt.Errorf("ext: start runtime: %w", err)
 	}
 	return &RuntimeClient{
-		cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, 64*1024),
-		timeout: 15 * time.Second, dir: dir,
+		cmd: cmd, stdin: stdin, stdout: bufio.NewReaderSize(stdout, DefaultScannerInitialBytes),
+		timeout: DefaultProcessTimeout, dir: dir,
 	}, nil
 }
 
@@ -301,7 +303,7 @@ func (c *RuntimeClient) Close() error {
 	select {
 	case err := <-done:
 		return err
-	case <-time.After(2 * time.Second):
+	case <-time.After(DefaultCloseTimeout):
 		_ = c.cmd.Process.Kill()
 		<-done
 		return nil
@@ -339,7 +341,7 @@ func (c *RuntimeClient) readLine(ctx context.Context) ([]byte, error) {
 	}()
 	timeout := c.timeout
 	if timeout <= 0 {
-		timeout = 15 * time.Second
+		timeout = DefaultProcessTimeout
 	}
 	select {
 	case <-ctx.Done():

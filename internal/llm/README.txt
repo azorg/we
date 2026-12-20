@@ -14,6 +14,38 @@ should not include API keys in error messages or logs.
 CONSTANTS
 
 const (
+	// AnthropicVersion is sent in the anthropic-version header.
+	AnthropicVersion = "2023-06-01"
+	// MaxImageBytes is the maximum raw image size accepted for image attachments.
+	MaxImageBytes = 5 << 20
+)
+    Immutable provider protocol constants, limits and thresholds.
+
+const (
+	// DefaultMaxTokens is used when a request does not set MaxTokens.
+	DefaultMaxTokens = 512
+	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
+	DefaultMaxRetries = 2
+	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
+	DefaultRetryBaseDelay = 500 * time.Millisecond
+	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
+	DefaultHTTPTimeout = 90 * time.Second
+	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
+	DefaultThinkingBudgetMinimal = 1024
+	// DefaultThinkingBudgetLow is the low thinking budget in tokens.
+	DefaultThinkingBudgetLow = 2048
+	// DefaultThinkingBudgetMedium is the medium thinking budget in tokens.
+	DefaultThinkingBudgetMedium = 4096
+	// DefaultThinkingBudgetHigh is the high thinking budget in tokens.
+	DefaultThinkingBudgetHigh = 8192
+	// DefaultThinkingBudgetXHigh is the xhigh thinking budget in tokens.
+	DefaultThinkingBudgetXHigh = 16384
+	// DefaultThinkingBudgetMax is the max thinking budget in tokens.
+	DefaultThinkingBudgetMax = 32768
+)
+    Default provider and retry values used when callers leave fields zero.
+
+const (
 	// APIAnthropicMessages is the Anthropic Messages API.
 	APIAnthropicMessages = "anthropic-messages"
 	// APIOpenAICompletions is the OpenAI chat completions API.
@@ -24,18 +56,6 @@ const (
 	APIOllama = "ollama"
 )
     API identifiers supported by the built-in provider adapters.
-
-const (
-	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
-	DefaultMaxRetries = 2
-	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
-	DefaultRetryBaseDelay = 500 * time.Millisecond
-)
-const AnthropicVersion = "2023-06-01"
-    AnthropicVersion is sent in the anthropic-version header.
-
-const MaxImageBytes = 5 << 20
-    MaxImageBytes is the maximum raw image size accepted for image attachments.
 
 
 VARIABLES
@@ -393,8 +413,10 @@ func (r *Response) Text() string
 type RetryClient struct {
 	// Inner is the wrapped provider client.
 	Inner MessagesClient
+
 	// MaxRetries is the number of additional attempts (default 2).
 	MaxRetries int
+
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
 }
