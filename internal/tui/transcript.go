@@ -11,6 +11,7 @@ import (
 
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/pkg/diff"
+	"github.com/azorg/we/pkg/i18n"
 	"github.com/azorg/we/pkg/markdown"
 )
 
@@ -115,6 +116,7 @@ func (s *session) ensureElements() {
 	if len(s.elements) == 0 || !equalLines(s.transcript, s.flatMirror) {
 		s.elements = elementsFromLegacyLines(s.transcript)
 		s.flatMirror = append([]string(nil), s.transcript...)
+		s.invalidateTranscriptRender()
 	}
 }
 
@@ -215,6 +217,7 @@ func levelsFromLines(lines []string) string {
 func (s *session) appendElement(el transcriptElement) {
 	s.ensureElements()
 	s.elements = append(s.elements, el)
+	s.invalidateTranscriptRender()
 	s.syncMirror()
 }
 
@@ -692,6 +695,7 @@ func (s *session) appendToolElement(e toolEntry) {
 		Level:    "status",
 		Expanded: s.cfg.Output.ExpandAll || s.toolExpanded,
 	})
+	s.invalidateTranscriptRender()
 }
 
 func (s *session) updateToolElement(e toolEntry) {
@@ -700,6 +704,7 @@ func (s *session) updateToolElement(e toolEntry) {
 		if el.Kind == entryTool && el.Tool != nil && el.Tool.Name == e.Name && el.Tool.Running {
 			cp := e
 			el.Tool = &cp
+			s.invalidateTranscriptRender()
 			return
 		}
 	}
@@ -976,63 +981,138 @@ func (s *session) flushToolEntries() {
 	s.syncMirror()
 }
 
-// buildTranscriptData wraps typed elements for a viewport width.
+// transcriptRenderData is the wrapped transcript output for one width.
+type transcriptRenderData struct {
+	lines        []string
+	groups       []string
+	views        []viewRow
+	promptStarts []int
+}
+
+// transcriptRenderSignature identifies cached committed-transcript output.
+// Spinner ticks and live-stream frames reuse it until messages or view
+// settings change, avoiding a full markdown re-wrap on every redraw.
+type transcriptRenderSignature struct {
+	version          uint64
+	elementCount     int
+	regular          bool
+	colors           bool
+	theme            Theme
+	lang             i18n.Lang
+	outputLevel      string
+	thinkingMode     string
+	toolsMode        string
+	thinkingHead     int
+	previewHead      int
+	outputTimings    string
+	hideThinking     bool
+	thinkingExpanded bool
+	toolExpanded     bool
+	thinkingRevealed bool
+	toolsRevealed    bool
+	expandAll        bool
+}
+
+func (s *session) invalidateTranscriptRender() {
+	s.transcriptRenderVer++
+}
+
+func (s *session) transcriptSignature(regular bool) transcriptRenderSignature {
+	return transcriptRenderSignature{
+		version:          s.transcriptRenderVer,
+		elementCount:     len(s.elements),
+		regular:          regular,
+		colors:           s.colors,
+		theme:            s.theme,
+		lang:             s.lang,
+		outputLevel:      s.outputLevel(),
+		thinkingMode:     s.effectiveThinkingMode(),
+		toolsMode:        s.effectiveToolsMode(),
+		thinkingHead:     s.thinkingHeadLines(),
+		previewHead:      s.previewHeadLines(),
+		outputTimings:    s.outputTimings(),
+		hideThinking:     s.hideThinking,
+		thinkingExpanded: s.thinkingExpanded,
+		toolExpanded:     s.toolExpanded,
+		thinkingRevealed: s.thinkingRevealed,
+		toolsRevealed:    s.toolsRevealed,
+		expandAll:        s.cfg.Output.ExpandAll,
+	}
+}
+
+func (s *session) appendTranscriptRow(out *transcriptRenderData, width int, vr viewRow) {
+	startIdx := len(out.lines)
+	for _, part := range strings.Split(vr.text, "\n") {
+		if part == "" {
+			out.lines = append(out.lines, "")
+			out.groups = append(out.groups, "")
+			out.views = append(out.views, viewRow{text: "", group: "", role: rolePlain})
+			continue
+		}
+		part = s.highlightHintLine(part)
+		for _, wl := range markdown.Wrap(part, width) {
+			if wl == "" {
+				out.lines = append(out.lines, "")
+				out.groups = append(out.groups, "")
+				out.views = append(out.views, viewRow{text: "", group: "", role: rolePlain})
+				continue
+			}
+			line := " " + wl
+			first := len(out.lines) == startIdx
+			if first && s.colors {
+				switch vr.role {
+				case roleLabelUser:
+					line = markdown.OSC133A + markdown.OSC133B + line
+				case roleLabelAssistant, roleLabelIntermediate:
+					line = markdown.OSC133C + line
+				}
+			}
+			out.lines = append(out.lines, line)
+			out.groups = append(out.groups, vr.group)
+			out.views = append(out.views, vr)
+		}
+	}
+	if vr.role == roleLabelUser && len(out.lines) > startIdx {
+		out.promptStarts = append(out.promptStarts, startIdx)
+	}
+}
+
+// buildTranscriptData wraps typed elements for a viewport width. Committed
+// elements are cached per width and re-wrapped only when the transcript or
+// view settings change; live stream segments are wrapped separately.
 func (s *session) buildTranscriptData(width int, regular bool) ([]string, []string, []viewRow, []int) {
 	if width < 1 {
 		width = 1
 	}
 	s.ensureElements()
-	var all []string
-	var groups []string
-	var views []viewRow
-	var promptStarts []int
-	appendRow := func(vr viewRow) {
-		startIdx := len(all)
-		for _, part := range strings.Split(vr.text, "\n") {
-			if part == "" {
-				all = append(all, "")
-				groups = append(groups, "")
-				views = append(views, viewRow{text: "", group: "", role: rolePlain})
-				continue
-			}
-			part = s.highlightHintLine(part)
-			for _, wl := range markdown.Wrap(part, width) {
-				if wl == "" {
-					all = append(all, "")
-					groups = append(groups, "")
-					views = append(views, viewRow{text: "", group: "", role: rolePlain})
-					continue
-				}
-				line := " " + wl
-				first := len(all) == startIdx
-				if first && s.colors {
-					switch vr.role {
-					case roleLabelUser:
-						line = markdown.OSC133A + markdown.OSC133B + line
-					case roleLabelAssistant, roleLabelIntermediate:
-						line = markdown.OSC133C + line
-					}
-				}
-				all = append(all, line)
-				groups = append(groups, vr.group)
-				views = append(views, vr)
+	sig := s.transcriptSignature(regular)
+	if s.transcriptCache == nil || s.transcriptCacheSig != sig {
+		s.transcriptCacheSig = sig
+		s.transcriptCache = make(map[int]transcriptRenderData)
+	}
+	base, ok := s.transcriptCache[width]
+	if !ok {
+		for _, el := range s.elements {
+			for _, vr := range s.elementViewRows(el, regular) {
+				s.appendTranscriptRow(&base, width, vr)
 			}
 		}
-		if vr.role == roleLabelUser && len(all) > startIdx {
-			promptStarts = append(promptStarts, startIdx)
-		}
+		s.transcriptCache[width] = base
 	}
-	for _, el := range s.elements {
-		for _, vr := range s.elementViewRows(el, regular) {
-			appendRow(vr)
-		}
+	segments := s.liveSegments()
+	if len(segments) == 0 {
+		return base.lines, base.groups, base.views, base.promptStarts
 	}
-	for _, seg := range s.liveSegments() {
+	out := transcriptRenderData{
+		lines:        append([]string(nil), base.lines...),
+		groups:       append([]string(nil), base.groups...),
+		views:        append([]viewRow(nil), base.views...),
+		promptStarts: append([]int(nil), base.promptStarts...),
+	}
+	for _, seg := range segments {
 		for _, vr := range s.segmentViewRows(seg, regular) {
-			appendRow(vr)
+			s.appendTranscriptRow(&out, width, vr)
 		}
 	}
-	return all, groups, views, promptStarts
+	return out.lines, out.groups, out.views, out.promptStarts
 }
-
-// EOF: "transcript.go"

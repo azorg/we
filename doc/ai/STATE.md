@@ -15,6 +15,27 @@
 
 ## Сделано
 
+- `BUG 0016 §9`/`TD-015`/аудит `0076` ЗАКРЫТЫ (2026-12-21, коммит
+  `fix(tui): cache transcript render for long sessions`): высокий CPU
+  длинных TUI-сессий (~50%) устранён кэшем обёрнутого транскрипта по
+  ширине (`transcriptRenderData`/`transcriptRenderSignature` в
+  `internal/tui/transcript.go`, `transcriptCache` в `internal/tui/tui.go`):
+  `buildTranscriptData` больше не пересобирает и не переносит
+  (`markdown.Wrap`) весь транскрипт на каждом кадре спиннера/потока/до 3
+  раз за `renderRawAt`; инвалидация по версии мутаций элементов
+  (`appendElement`/`appendToolElement`/`updateToolElement`/`ensureElements`)
+  и параметрам вида (тема, цвета, output/thinking/tools, expanded,
+  revealed, язык); живые `streamSegments` оборачиваются отдельно поверх
+  кэша. Регресс: `internal/tui/transcript_cache_test.go`
+  (`TestTranscriptRenderCacheAvoidsFullRewrap`,
+  `TestTranscriptRenderCacheInvalidatesOnMutations`); синтетический замер
+  100 кадров (900 элементов): 2,44 с → 0,04 с wall (3,72 с → 0,03 с
+  CPU-сэмплов), артефакты `build/bugs/0016/`; протокол
+  `doc/ai/qa/0046.tui-transcript-cache.md`; `go test ./internal/tui
+  ./pkg/markdown -race -count=1`, `make blanklines-check` PASS; полный
+  `go test ./...` — все пакеты PASS, кроме `e2e`/`E2E-015`/`UI-064`
+  (незавершённые правки параллельной сессии BUG 0066); push не
+  выполнялся (`D-07`).
 - Технический долг по факту (2026-12-21, по указанию Автора «Оформи ВСЕ
   недоделанные плана, баги, исследования, аудиты как технический долг по
   факту»): в `doc/ai/debt/TECH-DEBT.md` заведены `TD-005..TD-027`

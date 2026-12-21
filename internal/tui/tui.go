@@ -225,6 +225,9 @@ type session struct {
 	renderedVisible       int
 	renderedPromptLines   []int
 	renderedCols          int
+	transcriptRenderVer   uint64
+	transcriptCacheSig    transcriptRenderSignature
+	transcriptCache       map[int]transcriptRenderData
 	scrollbarShown        bool
 	selection             textSelection
 	modelPatterns         []string
@@ -1769,6 +1772,7 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 		s.transcript = nil
 		s.elements = nil
 		s.flatMirror = nil
+		s.invalidateTranscriptRender()
 	}
 	flush()
 	history := cliui.NewSplitHistory(0)
@@ -1955,6 +1959,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		s.elements = elementsFromLegacyLines(s.transcript)
 		s.flatMirror = append([]string(nil), s.transcript...)
 		s.regularElementIdx = 0
+		s.invalidateTranscriptRender()
 	}
 	s.welcomeSeparator = len(welcome) > 0
 	if s.opts.Resume {
