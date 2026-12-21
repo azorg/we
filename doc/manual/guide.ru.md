@@ -976,6 +976,36 @@ Go- и Python-расширения — JSON-RPC 2.0 stdio-процессы, за
 
 Внешние серверы Firefox: `we` — MCP-клиент и не содержит встроенных MCP-серверов (`we mcp-server`/`--builtin` отсутствуют). Firefox подключается как внешний сервер: отдельный исполняемый файл `we-mcp-firefox` (сборка `make build-mcp-firefox`, stdlib Go, WebDriver BiDi на `127.0.0.1`, инструменты `browser_status`, `browser_tabs`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot`, `browser_wait`) через `servers.yaml` расширения `runtime: mcp` (`we ext pack extensions/firefox`, затем `we ext install firefox-0.1.0.we-pack --yes`) или запись `mcp.yaml` (`we config mcp add firefox --command we-mcp-firefox`). Альтернатива — любой сторонний внешний MCP-сервер, например `npx -y @playwright/mcp --browser firefox`, указанный в `servers.yaml`/`mcp.yaml`. Подключение и замена сервера не требуют изменения и пересборки исполняемого файла `we`. Ограничения: управляется только Firefox с WebDriver BiDi; при активной чужой BiDi-сессии на том же порту будет явная ошибка; содержимое страниц — недоверенный ввод, его инструкции не должны менять права или политику `we`.
 
+### API MCP и способы расширения
+
+MCP-клиент `we` настраивается файлом `~/.we/mcp.yaml` (или `mcp.json`),
+проектным `.we/mcp.yaml` и веткой `we config mcp`/`/config mcp`
+(`list`, `add`, `edit`, `remove`, `enable`, `disable`, `expose`, `probe`,
+`call`, `login`, `logout`); `exposure` задаёт `direct`, `codemode` или
+`deferred`, OAuth-токены хранятся в `~/.we/auth.yaml` (0600), а `we doctor`
+и `we config mcp probe` показывают состояние серверов без секретов.
+
+Внешний MCP-сервер — отдельный процесс или HTTP-endpoint: stdio
+(построчный JSON-RPC 2.0, stdout только протокол, stderr — диагностика)
+или Streamable HTTP/SSE; обязательные методы `initialize`, `tools/list`,
+`tools/call`, инструмент описывается `name`/`description`/`inputSchema`,
+результат — `content`/`isError`. Инструменты регистрируются как
+`mcp__<server>__<tool>` (или через `tool_search` для `codemode` и
+`deferred`) и подчиняются правам, подтверждениям и маскированию `we`.
+Пример — внешний `we-mcp-firefox` (`browser_*`): сборка
+`make build-mcp-firefox`, пакет `extensions/firefox` с `runtime: mcp`
+или `we config mcp add firefox --command we-mcp-firefox`; пересборка
+исполняемого файла `we` не требуется. `we` остаётся MCP-клиентом:
+встроенного MCP-сервера и подкоманды `we mcp-server` нет.
+
+Второй способ расширения — Lua-расширение (`runtime: lua`): манифест
+`manifest.yaml` с permissions (запрет по умолчанию), функции `register`,
+`invoke`, `event`, `shutdown`, инструменты/команды/хуки/флаги и
+capability-API (`we.fs`, `we.exec`, `we.secrets`, `we.config`, `we.net`,
+`we.model`, `we.agent`, `we.session`, `we.storage`, `we.events`, `we.ui`).
+Подробное описание обоих способов, форматов и примеров — в
+[руководстве автора расширений](extensions.ru.md).
+
 ## Справка и man
 
 ```bash

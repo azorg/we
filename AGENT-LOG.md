@@ -3943,7 +3943,7 @@
   Push не выполнялся (`D-07`). Правки других параллельных сессий не
   затрагивались.
 
-## Сессия 2026-12-21: руководство автора расширений и API MCP (`D-115`, план 0080)
+## Сессия 2026-12-21: руководство автора расширений и API MCP (`D-117`, план 0080)
 
 - По указанию Автора в SPEC внесены требования к разделу об API MCP в
   руководстве по эксплуатации (`REQ-DOC-011`: внешний MCP-процесс как
@@ -3953,7 +3953,7 @@
   приёмка `AC-DOC-05`; уточнены `SPEC-D` §5.4 (контракт внешнего
   MCP-сервера и Lua-путь), `SPEC-N`, `SPEC-M`, `SPEC-H`,
   `TRACE-MAP.tsv`/`TRACE.tsv` (`PLANNED`).
-- Созданы решение `D-115`, план `doc/ai/plans/0080.plan-extensions-mcp-guide.md`
+- Созданы решение `D-117` (перенумеровано из `D-115`, номер занят BUG 0046), план `doc/ai/plans/0080.plan-extensions-mcp-guide.md`
   (`WE-0082`, ПРОЕКТ) и находки `0080.findings.md`; обновлены
   `doc/ai/plans/README.md`, `TODO.md`.
 - Проверки: `make trace-check` PASS (235 rows), `make docs-i18n-check`
@@ -4024,3 +4024,38 @@
 - Правки параллельной сессии по плану `0079` (`internal/llm`/`internal/core`,
   `0079`/`0049`, `ADR-0029`, `SPEC` `REQ-LLM-016`/`AC-LLM-01`, `Makefile`) и
   plan `0080` в рабочий коммит не включались.
+
+
+## Сессия 2026-12-21: реализация плана 0080 — руководство автора расширений и API MCP (`D-117`, протокол 0031)
+
+- План 0080 утверждён Автором; по указанию Автора работа ведётся в
+  `develop` (ветка `fix/0079-textual-toolcall-class` с планами 0077/0079
+  влита merge-коммитом `e933ebb` и удалена); не слитых в `develop` веток
+  больше нет.
+- Документация: в `doc/manual/extensions.{ru,en}.md` добавлены раздел
+  «Способы расширения» (таблица), раздел «API MCP-сервера» (stdio/HTTP,
+  `initialize`/`tools/list`/`tools/call`, `inputSchema`/`content`/`isError`,
+  `mcp.yaml`/`runtime: mcp`, минимальный stdio-сервер, `we-mcp-firefox`,
+  безопасность/OAuth/rug-pull, диагностика) и расширен «Lua API» (манифест,
+  permissions, `register`/`invoke`/`event`/`shutdown`, capability-API,
+  песочница/лимиты, полный пример); в `doc/manual/guide.{ru,en}.md` —
+  подраздел «API MCP и способы расширения» со ссылкой на руководство
+  автора расширений; обновлены `doc/manual/README.md`, упаковка, рецепты и
+  диагностика.
+- Сборка/манифест: `doc/release/release-docs.tsv` (`extensions`/
+  `extensions.en`, формат `pdf`), `scripts/check-docs-i18n.sh` (обязательные
+  пары extensions, self-test 9 cases); `make docs` — 8 файлов в
+  `dist/docs/0.0.1/`, включая `extensions.pdf`/`extensions.en.pdf`,
+  `MANIFEST.txt` (`SKIP: none`, `FAIL: none`), `SHA256SUMS`.
+- Решение 0080 перенумеровано в `D-117` (`D-115` занят BUG 0046, `D-116` —
+  BUG 0049); протокол — `doc/ai/qa/0031.mcp-extensions-guide.md` (`0030`
+  занят планом 0079). `AC-DOC-05`/`REQ-DOC-011/012` переведены в `PASS`
+  (`TRACE-MAP.tsv`/`TRACE.tsv`, 236 rows), обновлены `EVIDENCE.tsv`,
+  `SPEC-H`, план 0080, `plans/README.md`, `TODO.md`, `STATE.md`.
+- Проверки: `make check` PASS (`we 0.0.1+e933ebb`, tmux 49 checks, go test,
+  fuzz-smoke 7, textual-toolcall, config-matrix); `make docs-i18n-check`
+  PASS (pairs=4, markdown=3, man=1, headings=122, fences=58, tables=22,
+  links=34, keys=322, manifest=4); `make glossary-check` PASS;
+  `make trace-check` PASS; `make man-check`/`commands-check`/
+  `blanklines-check`/`scripts-check` PASS; `plan_check.py` по плану 0080
+  без замечаний. Push не выполнялся (`D-07`).

@@ -3,12 +3,11 @@
 Формат: `[ ]`/`[~]`/`[x]` ID, суть; ссылка. `[x]` удалять при следующей
 правке. История — git, планы, `AGENT-LOG.md`.
 
-- [ ] `WE-0082` — руководство автора расширений и API MCP в документации:
-  план `doc/ai/plans/0080.plan-extensions-mcp-guide.md` (ПРОЕКТ) —
-  раздел API MCP в manual, отдельное руководство (внешний MCP-процесс и
-  Lua), PDF `extensions.pdf`/`extensions.en.pdf` по `make docs` рядом с
-  `manual.pdf` (RU+EN); `REQ-DOC-011/012`, `AC-DOC-05`; ждёт
-  утверждения Автором.
+- [ ] Ранее: `WE-0082` (план `0080`) закрыт 2026-12-21 — руководство
+  автора расширений (внешний MCP-сервер и Lua), раздел API MCP в manual,
+  PDF `extensions.pdf`/`extensions.en.pdf` по `make docs` рядом с
+  `manual.pdf` (RU+EN); `REQ-DOC-011/012`, `AC-DOC-05`, `D-117`, протокол
+  `doc/ai/qa/0031.mcp-extensions-guide.md`.
 - [ ] Ранее: `WE-0075` (план `0073`, срезы S0–S7) закрыт
   2026-12-21 — пробелы SPEC 0.0.1 по аудиту `0072` устранены,
   повторный аудит `doc/ai/audit/0075.final-spec-compliance-audit.md`,

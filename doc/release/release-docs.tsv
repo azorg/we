@@ -8,3 +8,5 @@
 # user-guide и reference отдельными документами не выпускаются (D-54).
 ../manual/guide.ru.md	manual	Руководство по эксплуатации (RU)
 ../manual/guide.en.md	manual.en	Operating manual (EN)
+../manual/extensions.ru.md	extensions	Руководство автора расширений (RU)	pdf
+../manual/extensions.en.md	extensions.en	Extensions author guide (EN)	pdf

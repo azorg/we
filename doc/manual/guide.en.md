@@ -881,6 +881,36 @@ Extensions with `runtime: mcp` are loaded by `we run`, the TUI and `we doctor`: 
 
 External Firefox servers: `we` is an MCP client and does not contain built-in MCP servers (`we mcp-server`/`--builtin` are absent). Firefox is connected as an external server: a separate executable file `we-mcp-firefox` (build `make build-mcp-firefox`, stdlib Go, WebDriver BiDi on `127.0.0.1`, tools `browser_status`, `browser_tabs`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot`, `browser_wait`) through `servers.yaml` of the `runtime: mcp` extension (`we ext pack extensions/firefox`, then `we ext install firefox-0.1.0.we-pack --yes`) or an `mcp.yaml` entry (`we config mcp add firefox --command we-mcp-firefox`). An alternative is any third-party external MCP server, for example `npx -y @playwright/mcp --browser firefox`, listed in `servers.yaml`/`mcp.yaml`. Connecting or replacing the server requires neither changing nor rebuilding the `we` executable file. Limitations: only Firefox with WebDriver BiDi is controlled; an active foreign BiDi session on the same port produces an explicit error; page content is untrusted input and its instructions must not change `we` permissions or policy.
 
+### MCP API and extension methods
+
+The `we` MCP client is configured by `~/.we/mcp.yaml` (or `mcp.json`),
+project `.we/mcp.yaml` and the `we config mcp`/`/config mcp` branch
+(`list`, `add`, `edit`, `remove`, `enable`, `disable`, `expose`, `probe`,
+`call`, `login`, `logout`); `exposure` selects `direct`, `codemode` or
+`deferred`, OAuth tokens live in `~/.we/auth.yaml` (0600), and `we doctor`
+and `we config mcp probe` show server status without secrets.
+
+An external MCP server is a separate process or HTTP endpoint: stdio
+(line-delimited JSON-RPC 2.0, stdout carries only protocol messages, stderr
+is diagnostics) or Streamable HTTP/SSE; required methods are `initialize`,
+`tools/list`, `tools/call`; a tool is described by
+`name`/`description`/`inputSchema`, a result by `content`/`isError`.
+Tools are registered as `mcp__<server>__<tool>` (or via `tool_search` for
+`codemode` and `deferred`) and obey `we` permissions, approvals and masking.
+Example — external `we-mcp-firefox` (`browser_*`): build with
+`make build-mcp-firefox`, the `extensions/firefox` package with `runtime: mcp`
+or `we config mcp add firefox --command we-mcp-firefox`; rebuilding the `we`
+executable file is not required. `we` remains an MCP client: there is no
+built-in MCP server and no `we mcp-server` subcommand.
+
+The second extension method is a Lua extension (`runtime: lua`): the
+`manifest.yaml` with permissions (deny by default), functions `register`,
+`invoke`, `event`, `shutdown`, tools/commands/hooks/flags and the
+capability API (`we.fs`, `we.exec`, `we.secrets`, `we.config`, `we.net`,
+`we.model`, `we.agent`, `we.session`, `we.storage`, `we.events`, `we.ui`).
+Both methods, formats and examples are described in detail in the
+[extension author guide](extensions.en.md).
+
 ## Help and man pages
 
 ```bash

@@ -1750,7 +1750,7 @@ streaming — не суммарный `http.Client.Timeout`: бюджет под
 `internal/llm/stream_timeout_test.go`, `internal/cmd/limits_timeout_test.go`;
 BUG 0046.
 
-`D-115` ПРИНЯТО 2026-12-21 (указание Автора: предусмотреть в руководстве
+`D-117` ПРИНЯТО 2026-12-21 (указание Автора: предусмотреть в руководстве
 по эксплуатации раздел с описанием API для MCP — два подхода: внешний
 процесс, как `we-mcp-firefox`, и расширения на Lua; создать отдельный
 документ, описывающий оба способа написания расширений, в Markdown, с
@@ -1761,9 +1761,10 @@ SPEC и создать план). Требования: `REQ-DOC-011` (разд�
 с PDF `extensions.pdf`/`extensions.en.pdf` рядом с manual в
 `dist/docs/<version>/`), `AC-DOC-05`; контракт внешнего MCP-сервера и
 Lua-путь — `SPEC-D` §5.4; дерево/релиз — `SPEC-N`/`SPEC-M`. План —
-`doc/ai/plans/0080.plan-extensions-mcp-guide.md` (`WE-0082`, ПРОЕКТ);
-реализация документации и сборки PDF — по плану. Перед реализацией
-руководство и `doc/release/release-docs.tsv` не изменялись.
+`doc/ai/plans/0080.plan-extensions-mcp-guide.md` (`WE-0082`, ВЫПОЛНЕНО);
+реализация документации и сборки PDF — по плану. Номер `D-115` занят
+решением по BUG 0046, `D-116` — по BUG 0049, поэтому решение 0080
+перенумеровано в `D-117`.
 
 
 `D-116` ПРИНЯТО 2026-12-21 (устранение класса BUG 0049, повтор 0041/0044; номер `D-114` из проекта плана 0079 занят BUG 0045). Текстовые tool-call конверты модели/шлюза (XML и DSML с серией `｜`/`|` любого числа, пробелами и ведущим пояснением) MUST нормализоваться в структурные `tool_use` (`ContentBlock.Textual=true`, уникальные `id=call_text_<seq>_<n>`, JSON-строки) в одном модуле `internal/llm/textual_tool_calls.go` на границе LLM-слоя — во всех 4 провайдерах и в streaming (`textualToolCallStreamGate` holdback) и полном ответе; сырая разметка не стримится и не коммитится; malformed/неполный/лимиты 1 MiB/64/128 — явная ошибка `llm:`/`core:` без исполнения; `internal/core` приводит типы по JSON Schema инструмента в обычном пути прав/approval/redaction/лимитов, содержит fail-loud guard для остаточного маркера и не имеет своего распознавателя форм; `Message`/`Request` не меняются; наблюдаемость `llm.textual_tool_call`/`llm.textual_tool_call_error` без аргументов. Решения: `REQ-LLM-016`, `AC-LLM-01`, ADR-0029, `SPEC-D` §6, `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`, корпус `internal/llm/testdata/textual-toolcalls/`, матрица `doc/ai/qa/TEXTUAL-TOOLCALL-MATRIX.tsv`, гейты `make textual-toolcall-check`, тесты `TestTextualToolCall*`/`FuzzTextualToolCallNormalize`/`TestRun*TextualToolCall*`; BUG 0049.

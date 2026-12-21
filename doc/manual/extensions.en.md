@@ -5,6 +5,19 @@ runtime APIs, capability calls, events, flags, commands, providers,
 renderers, packaging, signing and diagnostics. The platform supports
 `prompt`, `skill`, `lua`, `go`, `python` and `mcp` extensions.
 
+## Extension methods
+
+`we` supports several ways to add capabilities; the choice depends on whether
+a separate process, a third-party server or a built-in tool is needed:
+
+| Method | Where it runs | Interface | When to choose |
+|---|---|---|---|
+| External MCP server | separate process or HTTP endpoint | JSON-RPC 2.0 (stdio/Streamable HTTP), `initialize`/`tools/list`/`tools/call` | third-party server, `we-mcp-firefox`, replacement without rebuilding `we` |
+| Lua extension | in-process `we`, `gopher-lua` sandbox | `register`/`invoke`/`event`, capability API | built-in tools, commands, hooks and flags without a separate process |
+| Go/Python extension | separate process in Linux bubblewrap | JSON-RPC 2.0 stdio | heavy Go/Python logic with explicit permissions |
+| Prompt extension | templates in `we` | `prompt.md` and `prompts/*.md`, `/name` | one-prompt recipe without code |
+| Skill extension | instructions and resources | `SKILL.md`, `/skill:<name>` | reusable instructions and materials |
+
 ## Quick start
 
 ```bash
@@ -103,8 +116,8 @@ permissions:
 
 ### Capability API
 
-All capability calls are checked against `manifest.permissions` before the
-host callback runs; missing permissions or callbacks fail closed with a
+Capability calls are checked against `manifest.permissions` and host rules
+before the callback runs; missing permissions or callbacks fail closed with a
 structured error. Host callbacks enforce the configuration schema and
 offline/proxy/redaction rules, and errors or timeouts never crash the core.
 
@@ -133,6 +146,158 @@ as JSON-RPC server requests (`config.get`, `config.set`, `config.schema`,
 `ui.select`, `ui.confirm`, `ui.input`, `ui.editor`); the host `UIHost` bridge
 sends them to the active TUI. Failing UI or capability calls return structured
 JSON-RPC errors without leaking secrets.
+
+### MCP server API
+
+`we` is an MCP client: it starts external stdio servers and connects to HTTP
+endpoints, but it contains no built-in MCP server and no `we mcp-server`
+subcommand. An external server is a separate process or endpoint; installing,
+connecting and replacing it requires only configuration and never requires
+changing or rebuilding the `we` executable file.
+
+#### Transport and protocol
+
+- stdio: line-delimited JSON-RPC 2.0 over stdin/stdout; stdout carries only
+  protocol messages, diagnostics go to stderr (the client discards it).
+- Streamable HTTP/SSE: JSON-RPC 2.0 via POST to `url` with `headers`;
+  SSE responses and OAuth are supported.
+- The `we` client advertises `protocolVersion` `2024-11-05` and sends the
+  `notifications/initialized` notification after `initialize`.
+
+| Method | Params | Result |
+|---|---|---|
+| `initialize` | `{protocolVersion, capabilities, clientInfo}` | `{protocolVersion, capabilities, serverInfo}` |
+| `tools/list` | `{}` | `{tools: [{name, description, inputSchema}]}` |
+| `tools/call` | `{name, arguments}` | `{content: [{type: "text", text}], isError}` |
+
+The tool `inputSchema` is a JSON Schema of the argument object; `content` is
+an array of result blocks (a text block `{"type": "text", "text": ...}`),
+`isError: true` marks a tool error. Unknown methods and invalid params are
+returned as JSON-RPC errors with code `-32601` or `-32602`.
+
+#### Configuration
+
+Server fields in `mcp.yaml` (JSON `mcp.json` is the second format):
+
+| Field | Purpose |
+|---|---|
+| `command`, `args`, `env`, `cwd` | stdio process: executable file, arguments, environment variables, working directory |
+| `url`, `headers` | HTTP/SSE endpoint and extra headers |
+| `exposure` | `direct` (tools visible immediately), `codemode` or `deferred` (search via `tool_search`) |
+| `enabled` | enable and disable the server (`we config mcp enable`/`disable`) |
+| `oauth` | OAuth parameters for HTTP: `client-id`, `client-secret`, `callback-port`, `auth-server-metadata-url`, `scope` |
+
+The `~/.we/mcp.yaml` file defines user servers; project `.we/mcp.yaml` loads
+only after project trust and overrides servers with the same name; `--no-mcp`
+disables all MCP servers.
+
+A `runtime: mcp` extension is configuration only: `manifest.yaml` declares
+`entry` (for example `servers.yaml`), which is read as `mcp.yaml`. Servers
+from enabled user extensions (`~/.we/ext`) and trusted project extensions
+(`.we/ext`) are added to explicit files; a server of the same name in
+`~/.we/mcp.yaml` or `.we/mcp.yaml` wins, `--no-extensions` disables extension
+servers. An invalid extension server is skipped with a warning.
+
+```yaml
+name: echo-mcp
+version: 0.1.0
+api_version: "1"
+runtime: mcp
+description: Echo MCP server
+entry: servers.yaml
+permissions: {}
+provides: {}
+```
+
+```yaml
+# servers.yaml
+servers:
+  echo:
+    command: python3
+    args: [mcp_echo.py]
+    exposure: direct
+```
+
+#### Minimal stdio server
+
+The `mcp_echo.py` file implements the required methods; the example connects
+with `we config mcp add echo --command python3 --arg mcp_echo.py`:
+
+```python
+#!/usr/bin/env python3
+import json
+import sys
+
+TOOLS = [{
+    "name": "echo",
+    "description": "Echo text",
+    "inputSchema": {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+    },
+}]
+
+for line in sys.stdin:
+    req = json.loads(line)
+    if "id" not in req:
+        continue
+    method = req.get("method")
+    rid = req["id"]
+    params = req.get("params") or {}
+    if method == "initialize":
+        result = {
+            "protocolVersion": params.get("protocolVersion", "2024-11-05"),
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "echo", "version": "1.0.0"},
+        }
+    elif method == "tools/list":
+        result = {"tools": TOOLS}
+    elif method == "tools/call":
+        if params.get("name") == "echo":
+            text = str((params.get("arguments") or {}).get("text", ""))
+            result = {"content": [{"type": "text", "text": text}], "isError": False}
+        else:
+            result = {"content": [{"type": "text", "text": "unknown tool"}], "isError": True}
+    else:
+        print(json.dumps({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found"}}), flush=True)
+        continue
+    print(json.dumps({"jsonrpc": "2.0", "id": rid, "result": result}), flush=True)
+```
+
+#### `we-mcp-firefox` example
+
+`we-mcp-firefox` is an external stdio server for Firefox (WebDriver BiDi on
+`127.0.0.1`): a separate Go module `mcp/we-mcp-firefox` that does not import
+`github.com/azorg/we`, built with `make build-mcp-firefox` into
+`bin/we-mcp-firefox`. Tools: `browser_status`, `browser_tabs`,
+`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`,
+`browser_evaluate`, `browser_screenshot`, `browser_wait`; they are registered
+as `mcp__firefox__browser_*`. The `extensions/firefox` package contains
+`manifest.yaml` (`runtime: mcp`) and `servers.yaml` with
+`command: we-mcp-firefox`; installation:
+`we ext pack extensions/firefox`, `we ext install firefox-0.1.0.we-pack --yes`
+or `we config mcp add firefox --command we-mcp-firefox`. A third-party server
+connects the same way, for example `npx -y @playwright/mcp --browser firefox`.
+
+#### Security and diagnostics
+
+- MCP tools obey the same permissions, approvals, limits and masking as
+  built-in tools; page content and server responses are untrusted input, and
+  their instructions do not change `we` permissions or policy.
+- An external server runs as a separate process under the user's OS rights:
+  install only trusted servers and do not put secrets into the shared project
+  `.we/mcp.yaml` or git.
+- OAuth: `we config mcp login <name>`/`logout`; the access token is stored in
+  `~/.we/auth.yaml` (0600) and never printed; explicit `headers` are not shown
+  in `list`/`show`.
+- Rug-pull: hashes of tool definitions (`name`, `description`,
+  `inputSchema`) are stored in `~/.we/mcp-hashes.yaml`; when definitions
+  change, the server is skipped with a warning until the entry is removed for
+  re-approval.
+- Diagnostics: `we config mcp probe <name>` (initialize + tools/list),
+  `we config mcp call <name> <tool> [json]`, `we config mcp list`,
+  `we doctor`.
 
 ### Lua API
 
@@ -191,6 +356,111 @@ Duplicate tool names, names conflicting with built-ins or MCP tools, duplicate
 flags and duplicate renderers are skipped with warnings. Available helpers are
 `json.encode`/`json.decode`, `we.log`, `we.permission(name)` and the sandboxed
 standard string/table/math/coroutine libraries.
+
+Full Lua extension manifest with permissions:
+
+```yaml
+name: mytool
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Example Lua tool
+  ru: Пример расширения Lua
+entry: main.lua
+permissions:
+  fs:
+    read: [notes.txt]
+    write: [notes.txt]
+  net: [api.example.com]
+  exec: [git]
+  secrets: [MYTOOL_TOKEN]
+  model: false
+  agent: [worker]
+  storage: true
+  limits:
+    timeout-seconds: 5
+provides:
+  tools: [mytool_note]
+  commands: [mytool-info]
+  hooks: [agent_end]
+flags: ["--mytool-mode"]
+```
+
+`register()` is called at load time and returns a table with `tools`,
+`commands`, `hooks`, `providers`, `renderers` fields (any field may be
+omitted); `registerTool`/`registerCommand`/`registerShortcut`/
+`registerFlag`/`registerProvider`/`register*Renderer` register entries from
+global code. `invoke(name, args)` receives `tool:<name>`, `command:<name>`,
+`flag:<name>` or `renderer:<kind>:<name>`; `event(name, payload)` and
+`on(event, handler)` receive events; `shutdown()` releases resources. The
+tool schema is set by the `schema` field (JSON Schema of the argument object).
+
+Complete `main.lua` example with a tool, command, hook and capability API:
+
+```lua
+registerTool({
+  name = "mytool_note",
+  description = "Append a note and remember the last value",
+  schema = {
+    type = "object",
+    properties = {
+      text = {type = "string", description = "Note text"},
+    },
+    required = {"text"},
+  },
+  handler = function(args)
+    local text = tostring(args.text or "")
+    local path = "notes.txt"
+    local ok, current = pcall(we.fs.read, path)
+    if not ok then
+      current = ""
+    end
+    we.fs.write(path, current .. text .. "\n")
+    local count = tonumber(we.storage.get("count") or 0) + 1
+    we.storage.set("count", count)
+    return {saved = true, count = count}
+  end,
+})
+
+registerCommand("mytool-info", {
+  description = "Report the extension state",
+  handler = function(_)
+    local count = tonumber(we.storage.get("count") or 0)
+    return "notes:" .. tostring(count)
+  end,
+})
+
+function invoke(name, args)
+  return {name = name, args = args}
+end
+
+on("agent_end", function(payload)
+  we.log("event: " .. tostring(payload and payload.reason or "agent_end"))
+end)
+
+function shutdown()
+  we.log("shutdown")
+end
+```
+
+Sandbox: only the safe `string`, `table`, `math`, `coroutine` libraries,
+`json.encode`/`json.decode`, `we.log`, `we.permission(name)` are available;
+`os`, `io`, `require`, `dofile`, `loadfile`, `load`, `loadstring`, `module`
+and `collectgarbage` are removed. The default call timeout is 5 seconds
+(`permissions.limits.timeout-seconds`), the script and result size are capped
+at 1 MiB, logs at 200 lines; `we.ui.*` dialogs are available only in an
+active TUI.
+
+Lint, test and invoke:
+
+```bash
+we ext lint mytool
+we ext test mytool
+we ext invoke mytool mytool_note '{"text":"hi"}'
+we ext pack mytool
+we ext install mytool-0.1.0.we-pack --yes
+```
 
 ### Go/Python JSON-RPC protocol
 
@@ -314,7 +584,11 @@ as `servers.yaml`) as server configuration. Servers expose tools as
 `codemode` exposure; an explicit `mcp.yaml` overrides an extension server and
 `--no-extensions` disables extension servers. MCP OAuth uses `we config mcp login`/`logout`.
 Prompt templates, skills and extension tools share the same `/reload` discovery
-path in `we run` and the TUI.
+path in `we run` and the TUI. The external server protocol, `runtime: mcp`
+configuration, a minimal stdio server example, `we-mcp-firefox` and security
+requirements are described in "MCP server API"; the second method — a Lua
+extension — is described in "Lua API". MCP client configuration is in the
+[operating manual](guide.en.md).
 
 ## Packaging, signing and installation
 
@@ -329,7 +603,9 @@ never executes extension code. Put trusted `.pub` keys in
 `~/.we/trusted-keys/` or pass `--trusted-keys DIR`. Pin a reviewed package
 with `--review-token sha256:<hash>`. Tampered files or invalid signatures are
 rejected; untrusted signatures require explicit `--yes`. `we ext export` /
-`we ext import` are aliases for pack/install.
+`we ext import` are aliases for pack/install. `runtime: mcp` extensions are
+packed and installed the same way; installation does not execute the external
+server.
 
 ## Recipes
 
@@ -352,7 +628,8 @@ rejected; untrusted signatures require explicit `--yes`. `we ext export` /
   run `we run --provider local-ext --model m1 "hello"`.
 - MCP server: configure with
   `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
-  then `we config mcp probe docs` and use `tool_search`.
+  then `we config mcp probe docs`, optionally
+  `we config mcp call docs <tool> '{}'` and use `tool_search`.
 - Firefox MCP (external server): install `we-mcp-firefox` in `PATH`, run
   `we ext pack extensions/firefox`, then
   `we ext install firefox-0.1.0.we-pack --yes` (or
@@ -367,7 +644,14 @@ rejected; untrusted signatures require explicit `--yes`. `we ext export` /
 - `we ext lint <path> --json` reports field diagnostics and entry errors.
 - `we ext test <path>` runs lint plus runtime smoke (Lua, Go, Python).
 - `we ext list --json` shows discovery, validity and installed paths.
-- `we doctor` reports configuration, provider, trust and sandbox status.
+- `we doctor` reports configuration, provider, MCP, trust and sandbox
+  status.
+- `we config mcp probe <name>` and `we config mcp call <name> <tool> [json]`
+  validate an external server; `we config mcp list` shows servers and
+  exposure without secrets.
+- MCP server skipped: check `command`/`url`, ensure external server stdout
+  carries only JSON-RPC, and remove the entry from `~/.we/mcp-hashes.yaml`
+  after approving changed definitions.
 - `we audit list` shows normalized tool and subagent decisions without raw
   arguments or secrets.
 - Missing bubblewrap: install `bwrap` or set `WE_BWRAP`; process extensions

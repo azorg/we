@@ -48,6 +48,6 @@
 | 0077 | `0077.plan-config-branch-implicit.md` | Неявная ветка `config` в дереве `we config`/`/config`: `/config redaction ...` вместо `/config config redaction ...` (WE-0079) | ВЫПОЛНЕНО | 2026-12-21 |
 | 0078 | `0078.plan-subagent-prompt-view.md` | Промпт задания субагента в наблюдении (`expand`/`prompt`/`hide`) и закрытие завершённых вкладок (`Alt+W`) (WE-0080) | ВЫПОЛНЕНО | 2026-12-21 |
 | 0079 | `0079.plan-textual-toolcall-class.md` | Текстовые tool-call конверты: устранение класса (повтор 0041/0044/0049) — нормализация на границе `internal/llm`, fail-loud, корпус/матрица/гейты (WE-0081) | ВЫПОЛНЕНО | 2026-12-21 |
-| 0080 | `0080.plan-extensions-mcp-guide.md` | Руководство автора расширений и API MCP в документации: раздел в manual, отдельное руководство (внешний MCP-процесс и Lua), PDF рядом с manual (WE-0082) | ПРОЕКТ | 2026-12-21 |
+| 0080 | `0080.plan-extensions-mcp-guide.md` | Руководство автора расширений и API MCP в документации: раздел в manual, отдельное руководство (внешний MCP-процесс и Lua), PDF рядом с manual (WE-0082) | ВЫПОЛНЕНО | 2026-12-21 |
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).

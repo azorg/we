@@ -5,6 +5,20 @@ API рантаймов, вызовы возможностей, события, �
 рендереры, упаковку, подпись и диагностику. Платформа поддерживает
 расширения `prompt`, `skill`, `lua`, `go`, `python` и `mcp`.
 
+## Способы расширения
+
+`we` поддерживает несколько способов добавить возможности; выбор зависит
+от того, нужен ли отдельный процесс, сторонний сервер или встроенный
+инструмент:
+
+| Способ | Где исполняется | Интерфейс | Когда выбирать |
+|---|---|---|---|
+| Внешний MCP-сервер | отдельный процесс или HTTP-endpoint | JSON-RPC 2.0 (stdio/Streamable HTTP), `initialize`/`tools/list`/`tools/call` | сторонний сервер, `we-mcp-firefox`, замена без пересборки `we` |
+| Lua-расширение | в процессе `we`, песочница `gopher-lua` | `register`/`invoke`/`event`, capability-API | встроенные инструменты, команды, хуки и флаги без отдельного процесса |
+| Go/Python-расширение | отдельный процесс в Linux bubblewrap | JSON-RPC 2.0 stdio | тяжёлая логика на Go/Python с явными правами |
+| Prompt-расширение | шаблоны в `we` | `prompt.md` и `prompts/*.md`, `/name` | «одного промпта» без кода |
+| Skill-расширение | инструкции и ресурсы | `SKILL.md`, `/skill:<name>` | повторяемые инструкции и материалы |
+
 ## Быстрый старт
 
 ```bash
@@ -104,10 +118,11 @@ permissions:
 
 ### Capability API
 
-Все вызовы возможностей проверяются по `manifest.permissions` до запуска
-обработчика хоста; отсутствие прав или обработчиков завершается отказом с
-структурированной ошибкой. Обработчики хоста проверяют схему конфигурации и
-правила offline/proxy/redaction, а ошибки и таймауты не роняют ядро.
+Вызовы возможностей проверяются по `manifest.permissions` и правилам хоста
+до выполнения обработчика; отсутствие прав или обработчиков завершается
+отказом с структурированной ошибкой. Обработчики хоста проверяют схему
+конфигурации и правила offline/proxy/redaction, а ошибки и таймауты не
+роняют ядро.
 
 | Группа | Методы | Право |
 |---|---|---|
@@ -135,6 +150,160 @@ Lua-расширения получают эти помощники в `we` и �
 `ui.editor`); мост `UIHost` хоста передаёт их в активный TUI. Ошибочные
 вызовы UI или возможностей возвращают структурированные ошибки JSON-RPC
 без утечки секретов.
+
+### API MCP-сервера
+
+`we` — MCP-клиент: он запускает внешние stdio-серверы и подключается к
+HTTP-endpoint'ам, но не содержит встроенного MCP-сервера и подкоманды
+`we mcp-server`. Внешний сервер — отдельный процесс или endpoint; его
+установка, подключение и замена требуют только конфигурации и не требуют
+изменения и пересборки исполняемого файла `we`.
+
+#### Транспорт и протокол
+
+- stdio: построчный JSON-RPC 2.0 через stdin/stdout; stdout — только
+  сообщения протокола, диагностика — в stderr (клиент его отбрасывает).
+- Streamable HTTP/SSE: JSON-RPC 2.0 через POST на `url` с заголовками
+  `headers`; SSE-ответы и OAuth поддерживаются.
+- Клиент `we` объявляет `protocolVersion` `2024-11-05` и после
+  `initialize` отправляет уведомление `notifications/initialized`.
+
+| Метод | Параметры | Результат |
+|---|---|---|
+| `initialize` | `{protocolVersion, capabilities, clientInfo}` | `{protocolVersion, capabilities, serverInfo}` |
+| `tools/list` | `{}` | `{tools: [{name, description, inputSchema}]}` |
+| `tools/call` | `{name, arguments}` | `{content: [{type: "text", text}], isError}` |
+
+`inputSchema` инструмента — JSON Schema объекта аргументов; `content` —
+массив блоков результата (текстовый блок `{"type": "text", "text": ...}`),
+`isError: true` означает ошибку инструмента. Неизвестный метод и неверные
+параметры возвращаются как JSON-RPC-ошибка с кодом `-32601` или `-32602`.
+
+#### Конфигурация
+
+Поля сервера в `mcp.yaml` (JSON `mcp.json` — второй формат):
+
+| Поле | Назначение |
+|---|---|
+| `command`, `args`, `env`, `cwd` | stdio-процесс: исполняемый файл, аргументы, переменные окружения, рабочий каталог |
+| `url`, `headers` | HTTP/SSE-endpoint и дополнительные заголовки |
+| `exposure` | `direct` (инструменты видны сразу), `codemode` или `deferred` (поиск через `tool_search`) |
+| `enabled` | включение и отключение сервера (`we config mcp enable`/`disable`) |
+| `oauth` | параметры OAuth для HTTP: `client-id`, `client-secret`, `callback-port`, `auth-server-metadata-url`, `scope` |
+
+Файл `~/.we/mcp.yaml` задаёт пользовательские серверы, проектный
+`.we/mcp.yaml` загружается только после доверия проекту и переопределяет
+одноимённые серверы; `--no-mcp` отключает все MCP-серверы.
+
+Расширение `runtime: mcp` — только конфигурация: `manifest.yaml`
+объявляет `entry` (например `servers.yaml`), который читается как
+`mcp.yaml`. Серверы включённых пользовательских расширений (`~/.we/ext`) и
+доверенных проектных (`.we/ext`) добавляются к явным файлам; одноимённый
+сервер из `~/.we/mcp.yaml` или `.we/mcp.yaml` имеет приоритет,
+`--no-extensions` отключает серверы расширений. Невалидный сервер
+расширения пропускается с предупреждением.
+
+```yaml
+name: echo-mcp
+version: 0.1.0
+api_version: "1"
+runtime: mcp
+description: Echo MCP server
+entry: servers.yaml
+permissions: {}
+provides: {}
+```
+
+```yaml
+# servers.yaml
+servers:
+  echo:
+    command: python3
+    args: [mcp_echo.py]
+    exposure: direct
+```
+
+#### Минимальный stdio-сервер
+
+Файл `mcp_echo.py` реализует обязательные методы; пример подключается
+командой `we config mcp add echo --command python3 --arg mcp_echo.py`:
+
+```python
+#!/usr/bin/env python3
+import json
+import sys
+
+TOOLS = [{
+    "name": "echo",
+    "description": "Echo text",
+    "inputSchema": {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+    },
+}]
+
+for line in sys.stdin:
+    req = json.loads(line)
+    if "id" not in req:
+        continue
+    method = req.get("method")
+    rid = req["id"]
+    params = req.get("params") or {}
+    if method == "initialize":
+        result = {
+            "protocolVersion": params.get("protocolVersion", "2024-11-05"),
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "echo", "version": "1.0.0"},
+        }
+    elif method == "tools/list":
+        result = {"tools": TOOLS}
+    elif method == "tools/call":
+        if params.get("name") == "echo":
+            text = str((params.get("arguments") or {}).get("text", ""))
+            result = {"content": [{"type": "text", "text": text}], "isError": False}
+        else:
+            result = {"content": [{"type": "text", "text": "unknown tool"}], "isError": True}
+    else:
+        print(json.dumps({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found"}}), flush=True)
+        continue
+    print(json.dumps({"jsonrpc": "2.0", "id": rid, "result": result}), flush=True)
+```
+
+#### Пример `we-mcp-firefox`
+
+`we-mcp-firefox` — внешний stdio-сервер для Firefox (WebDriver BiDi на
+`127.0.0.1`): отдельный Go-модуль `mcp/we-mcp-firefox`, не импортирует
+`github.com/azorg/we`, собирается `make build-mcp-firefox` в
+`bin/we-mcp-firefox`. Инструменты: `browser_status`, `browser_tabs`,
+`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`,
+`browser_evaluate`, `browser_screenshot`, `browser_wait`; они
+регистрируются как `mcp__firefox__browser_*`. Пакет расширения
+`extensions/firefox` содержит `manifest.yaml` (`runtime: mcp`) и
+`servers.yaml` с `command: we-mcp-firefox`; установка:
+`we ext pack extensions/firefox`, `we ext install firefox-0.1.0.we-pack --yes`
+или `we config mcp add firefox --command we-mcp-firefox`. Сторонний сервер
+подключается так же, например `npx -y @playwright/mcp --browser firefox`.
+
+#### Безопасность и диагностика
+
+- Инструменты MCP подчиняются тем же правам, подтверждениям, лимитам и
+  маскированию, что встроенные инструменты; содержимое страниц и ответов
+  сервера — недоверенный ввод, его инструкции не меняют права и политику
+  `we`.
+- Внешний сервер выполняется как отдельный процесс под правами ОС
+  пользователя: устанавливайте только доверенные серверы и не помещайте
+  секреты в общий проектный `.we/mcp.yaml` или git.
+- OAuth: `we config mcp login <имя>`/`logout`; access-token хранится в
+  `~/.we/auth.yaml` (0600) и не печатается; явные заголовки `headers` не
+  показываются в `list`/`show`.
+- Rug-pull: хэши определений инструментов (`name`, `description`,
+  `inputSchema`) хранятся в `~/.we/mcp-hashes.yaml`; при изменении
+  определений сервер пропускается с предупреждением, пока запись не
+  удалена для повторного одобрения.
+- Диагностика: `we config mcp probe <имя>` (initialize + tools/list),
+  `we config mcp call <имя> <tool> [json]`, `we config mcp list`,
+  `we doctor`.
 
 ### Lua API
 
@@ -194,6 +363,112 @@ registerProvider({name = "local-ext", api = "openai-completions",
 Доступны помощники `json.encode`/`json.decode`, `we.log`,
 `we.permission(name)` и песочница стандартных библиотек
 string/table/math/coroutine.
+
+Полный манифест Lua-расширения с правами:
+
+```yaml
+name: mytool
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Example Lua tool
+  ru: Пример расширения Lua
+entry: main.lua
+permissions:
+  fs:
+    read: [notes.txt]
+    write: [notes.txt]
+  net: [api.example.com]
+  exec: [git]
+  secrets: [MYTOOL_TOKEN]
+  model: false
+  agent: [worker]
+  storage: true
+  limits:
+    timeout-seconds: 5
+provides:
+  tools: [mytool_note]
+  commands: [mytool-info]
+  hooks: [agent_end]
+flags: ["--mytool-mode"]
+```
+
+`register()` вызывается при загрузке и возвращает таблицу с полями
+`tools`, `commands`, `hooks`, `providers`, `renderers` (любое поле можно
+опустить); `registerTool`/`registerCommand`/`registerShortcut`/
+`registerFlag`/`registerProvider`/`register*Renderer` регистрируют
+элементы из глобального кода. `invoke(name, args)` получает
+`tool:<name>`, `command:<name>`, `flag:<name>` или
+`renderer:<kind>:<name>`; `event(name, payload)` и `on(event, handler)`
+получают события; `shutdown()` освобождает ресурсы. Схема инструмента
+задаётся полем `schema` (JSON Schema объекта аргументов).
+
+Полный пример `main.lua` с инструментом, командой, хуком и capability-API:
+
+```lua
+registerTool({
+  name = "mytool_note",
+  description = "Append a note and remember the last value",
+  schema = {
+    type = "object",
+    properties = {
+      text = {type = "string", description = "Note text"},
+    },
+    required = {"text"},
+  },
+  handler = function(args)
+    local text = tostring(args.text or "")
+    local path = "notes.txt"
+    local ok, current = pcall(we.fs.read, path)
+    if not ok then
+      current = ""
+    end
+    we.fs.write(path, current .. text .. "\n")
+    local count = tonumber(we.storage.get("count") or 0) + 1
+    we.storage.set("count", count)
+    return {saved = true, count = count}
+  end,
+})
+
+registerCommand("mytool-info", {
+  description = "Report the extension state",
+  handler = function(_)
+    local count = tonumber(we.storage.get("count") or 0)
+    return "notes:" .. tostring(count)
+  end,
+})
+
+function invoke(name, args)
+  return {name = name, args = args}
+end
+
+on("agent_end", function(payload)
+  we.log("event: " .. tostring(payload and payload.reason or "agent_end"))
+end)
+
+function shutdown()
+  we.log("shutdown")
+end
+```
+
+Песочница: доступны только безопасные библиотеки `string`, `table`,
+`math`, `coroutine`, `json.encode`/`json.decode`, `we.log`,
+`we.permission(name)`; `os`, `io`, `require`, `dofile`, `loadfile`,
+`load`, `loadstring`, `module` и `collectgarbage` удалены. Таймаут
+вызова по умолчанию 5 секунд (`permissions.limits.timeout-seconds`),
+размер скрипта и результата — до 1 MiB, логов — до 200 строк; диалоги
+`we.ui.*` доступны только при активном TUI.
+
+Проверка и вызов:
+
+```bash
+we ext lint mytool
+we ext test mytool
+we ext invoke mytool mytool_note '{"text":"hi"}'
+we ext pack mytool
+we ext install mytool-0.1.0.we-pack --yes
+```
 
 ### Протокол Go/Python JSON-RPC
 
@@ -320,7 +595,11 @@ MCP-серверы настраиваются через `we config mcp add` (st
 exposure `deferred` и `codemode`; явный `mcp.yaml` переопределяет сервер
 расширения, `--no-extensions` отключает серверы расширений. MCP OAuth использует `we config mcp login`/`logout`.
 Шаблоны промптов, скилы и инструменты расширений используют общий путь
-обнаружения `/reload` в `we run` и TUI.
+обнаружения `/reload` в `we run` и TUI. Протокол внешнего сервера,
+конфигурация `runtime: mcp`, пример stdio-сервера, `we-mcp-firefox` и
+требования безопасности описаны в разделе «API MCP-сервера»; второй
+способ — Lua-расширение — в разделе «Lua API». Настройка MCP-клиента — в
+[руководстве по эксплуатации](guide.ru.md).
 
 ## Упаковка, подпись и установка
 
@@ -336,6 +615,8 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
 проверенный пакет можно `--review-token sha256:<hash>`. Подменённые файлы
 или неверная подпись отклоняются; недоверенная подпись требует явного
 `--yes`. `we ext export` / `we ext import` — алиасы pack/install.
+Расширения `runtime: mcp` упаковываются и устанавливаются так же; установка
+не исполняет внешний сервер.
 
 ## Рецепты
 
@@ -359,7 +640,8 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   затем выполните `we run --provider local-ext --model m1 "hello"`.
 - MCP-сервер: настройте
   `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
-  затем `we config mcp probe docs` и используйте `tool_search`.
+  затем `we config mcp probe docs`, при необходимости
+  `we config mcp call docs <tool> '{}'` и используйте `tool_search`.
 - Firefox MCP (внешний сервер): установите `we-mcp-firefox` в `PATH`,
   выполните `we ext pack extensions/firefox`, затем
   `we ext install firefox-0.1.0.we-pack --yes` (или
@@ -374,7 +656,14 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
 - `we ext lint <path> --json` сообщает диагностику полей и ошибки entry.
 - `we ext test <path>` выполняет lint и runtime smoke (Lua, Go, Python).
 - `we ext list --json` показывает обнаружение, валидность и пути установки.
-- `we doctor` сообщает состояние конфигурации, провайдеров, trust и sandbox.
+- `we doctor` сообщает состояние конфигурации, провайдеров, MCP, trust и
+  sandbox.
+- `we config mcp probe <имя>` и `we config mcp call <имя> <tool> [json]`
+  проверяют внешний сервер; `we config mcp list` показывает серверы и
+  exposure без секретов.
+- MCP-сервер пропущен: проверьте `command`/`url`, что stdout внешнего
+  сервера содержит только JSON-RPC, и удалите запись из
+  `~/.we/mcp-hashes.yaml` после одобрения изменившихся определений.
 - `we audit list` показывает нормализованные решения инструментов и
   субагентов без сырых аргументов и секретов.
 - Нет bubblewrap: установите `bwrap` или задайте `WE_BWRAP`; процессные
