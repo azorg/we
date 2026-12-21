@@ -91,6 +91,10 @@ func Retryable(err error) bool {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false
 	}
+	var te *TimeoutError
+	if errors.As(err, &te) {
+		return false
+	}
 	var he *HTTPError
 	if errors.As(err, &he) {
 		switch he.StatusCode {

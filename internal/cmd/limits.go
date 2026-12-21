@@ -37,9 +37,32 @@ func llmTimeoutFromConfig(cfg config.Config) time.Duration {
 	return time.Duration(config.DefaultLLMTimeoutSeconds) * time.Second
 }
 
+func llmConnectTimeoutFromConfig(cfg config.Config) time.Duration {
+	if cfg.Timeout.ConnectMs > 0 {
+		return time.Duration(cfg.Timeout.ConnectMs) * time.Millisecond
+	}
+	return 0
+}
+
+func llmIdleTimeoutFromConfig(cfg config.Config) time.Duration {
+	if cfg.Timeout.IdleMs > 0 {
+		return time.Duration(cfg.Timeout.IdleMs) * time.Millisecond
+	}
+	return 0
+}
+
 // newProviderClient constructs a provider client and applies the configured
-// retry policy from retry.* settings.
+// timeout budgets and retry policy from timeout.*/retry.* settings.
 func newProviderClient(cfg config.Config, spec llm.ProviderSpec, model string) (llm.MessagesClient, error) {
+	if spec.Timeout <= 0 {
+		spec.Timeout = llmTimeoutFromConfig(cfg)
+	}
+	if spec.ConnectTimeout <= 0 {
+		spec.ConnectTimeout = llmConnectTimeoutFromConfig(cfg)
+	}
+	if spec.IdleTimeout <= 0 {
+		spec.IdleTimeout = llmIdleTimeoutFromConfig(cfg)
+	}
 	client, err := llm.NewClient(spec, model)
 	if err != nil {
 		return nil, err

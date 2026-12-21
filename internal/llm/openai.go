@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/version"
 )
@@ -30,6 +31,14 @@ type OpenAIClient struct {
 
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Headers are extra request headers.
 	Headers map[string]string
@@ -397,7 +406,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		ua = "we/" + version.BuildInfo()
 	}
 	httpReq.Header.Set("User-Agent", ua)
-	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
+	resp, err := doStreamRequest(ctx, defaultHTTPClient(c.HTTPClient), httpReq, c.ConnectTimeout, c.IdleTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}

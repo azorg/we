@@ -43,7 +43,17 @@ type ProviderSpec struct {
 	HTTPClient *http.Client
 
 	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	// It bounds the total exchange for non-streaming requests and the
+	// response-header/idle budget for streaming requests.
 	Timeout time.Duration
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses Timeout
+	// or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
 	// configuration; empty uses environment proxy behavior via DefaultTransport.
@@ -72,40 +82,48 @@ func newRawClient(spec ProviderSpec, model string) (MessagesClient, error) {
 			session = newSessionID()
 		}
 		return &AnthropicClient{
-			BaseURL:    base,
-			APIKey:     spec.APIKey,
-			Model:      model,
-			SessionID:  session,
-			UserAgent:  userAgent,
-			HTTPClient: spec.HTTPClient,
-			Headers:    headers,
+			BaseURL:        base,
+			APIKey:         spec.APIKey,
+			Model:          model,
+			SessionID:      session,
+			UserAgent:      userAgent,
+			HTTPClient:     spec.HTTPClient,
+			ConnectTimeout: spec.ConnectTimeout,
+			IdleTimeout:    spec.IdleTimeout,
+			Headers:        headers,
 		}, nil
 	case APIOpenAICompletions:
 		return &OpenAIClient{
-			BaseURL:    base,
-			APIKey:     spec.APIKey,
-			Model:      model,
-			UserAgent:  userAgent,
-			HTTPClient: spec.HTTPClient,
-			Headers:    headers,
+			BaseURL:        base,
+			APIKey:         spec.APIKey,
+			Model:          model,
+			UserAgent:      userAgent,
+			HTTPClient:     spec.HTTPClient,
+			ConnectTimeout: spec.ConnectTimeout,
+			IdleTimeout:    spec.IdleTimeout,
+			Headers:        headers,
 		}, nil
 	case APIGoogleGenerative:
 		return &GoogleClient{
-			BaseURL:    base,
-			APIKey:     spec.APIKey,
-			Model:      model,
-			UserAgent:  userAgent,
-			HTTPClient: spec.HTTPClient,
-			Headers:    headers,
+			BaseURL:        base,
+			APIKey:         spec.APIKey,
+			Model:          model,
+			UserAgent:      userAgent,
+			HTTPClient:     spec.HTTPClient,
+			ConnectTimeout: spec.ConnectTimeout,
+			IdleTimeout:    spec.IdleTimeout,
+			Headers:        headers,
 		}, nil
 	case APIOllama:
 		return &OllamaClient{
-			BaseURL:    base,
-			APIKey:     spec.APIKey,
-			Model:      model,
-			UserAgent:  userAgent,
-			HTTPClient: spec.HTTPClient,
-			Headers:    headers,
+			BaseURL:        base,
+			APIKey:         spec.APIKey,
+			Model:          model,
+			UserAgent:      userAgent,
+			HTTPClient:     spec.HTTPClient,
+			ConnectTimeout: spec.ConnectTimeout,
+			IdleTimeout:    spec.IdleTimeout,
+			Headers:        headers,
 		}, nil
 	default:
 		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)
