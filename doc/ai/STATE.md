@@ -15,6 +15,14 @@
 
 ## Сделано
 
+- `TD-012` ЗАКРЫТ (2026-12-21): tmux-чеки `UI-065` (окно прокрутки
+  редактора: 25 строк через `Ctrl+J`, 19 видимых строк `line8..line25` +
+  пустая строка `\n`, курсор `(0,bottom-1)`) и `UI-066` (ответ мастера
+  `/models add` не попадает в историю; после отмены `Up` оставляет
+  редактор пустым); `scripts/tui-tmux-test.py` — 57/57 PASS
+  (`build/tui-tmux/report.json`); `doc/ai/qa/TUI-CHECKS.tsv`,
+  `.agents/skills/we-tui-testing/SKILL.md` (`UI-001..066`),
+  `doc/ai/qa/0001.tui-pi-parity.md`, журналы BUG 0038 §12 / BUG 0056 §12.
 - `TD-007` ЗАКРЫТ (2026-12-21): валидация вложенных типов JSON Schema
   инструментов расширений/MCP при загрузке — `validateToolSchema`
   (`internal/cmd/tool_schema.go`; корневой `type: object`, рекурсивные

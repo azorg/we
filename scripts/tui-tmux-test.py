@@ -3553,6 +3553,75 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session("wehist64")
 
     record("UI-064", ui064)
+
+    # UI-065 editor scroll window keeps the trailing newline row and cursor visible
+    def ui065():
+        start_we()
+        try:
+            for n in range(1, 26):
+                tmux.send("we", text=f"line{n}")
+                tmux.send("we", key="C-j")
+
+            def scrolled(ls):
+                rules = rule_rows(ls, 80)
+                if len(rules) != 2 or rules[1] - rules[0] - 1 != 19:
+                    return False
+                return ls[rules[1] - 2].strip() == "line25" and ls[rules[1] - 1].strip() == ""
+
+            lines = tmux.wait_until("we", scrolled, 5, "editor scroll window with trailing newline")
+            rules = rule_rows(lines, 80)
+            top, bottom = rules[0], rules[1]
+            editor_rows = lines[top + 1:bottom]
+            check(len(editor_rows) == 19, f"UI-065 editor window rows = {len(editor_rows)}, want 19")
+            check(editor_rows[-1].strip() == "", f"UI-065 trailing newline row not empty: {editor_rows[-1]!r}")
+            check(editor_rows[-2].strip() == "line25", f"UI-065 last text row = {editor_rows[-2]!r}")
+            check(editor_rows[0].strip() == "line8", f"UI-065 window starts at {editor_rows[0]!r}, want line8")
+            check("line1" not in [r.strip() for r in editor_rows], "UI-065 editor window did not scroll to the cursor")
+            cur = tmux.cursor("we")
+            check(cur == (0, bottom - 1), f"UI-065 cursor {cur}, want (0, {bottom - 1}) on trailing empty row")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-065 row wider than 80")
+            save_artifact("UI-065", "we")
+            return "editor window scrolls to 19 rows, trailing empty newline row and cursor visible"
+        finally:
+            if tmux.has_session("we"):
+                tmux.kill_session("we")
+
+    record("UI-065", ui065)
+
+    # UI-066 modal wizard answers are not recorded in editor history
+    def ui066():
+        start_we()
+        try:
+            tmux.send("we", text="/models add")
+            tmux.send("we", key="Enter")
+            tmux.wait_until("we", lambda ls: any("Provider name [local]:" in l for l in ls), 3, "wizard prompt")
+            tmux.send("we", text="wizard-answer")
+            tmux.wait_until("we", lambda ls: any("Provider name [local]: wizard-answer" in l for l in ls), 2, "wizard input")
+            tmux.send("we", key="Enter")
+            tmux.wait_until("we", lambda ls: any("API (anthropic|openai|google|ollama) [ollama]:" in l for l in ls), 3, "wizard step 2")
+            tmux.send("we", key="Escape")
+            tmux.wait_text("we", "wizard cancelled", 4)
+            tmux.wait_gone("we", "Setup wizard", 3)
+            lines = tmux.capture("we")
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2, f"UI-066 expected 2 editor rules, got {rules}")
+            editor_row = rules[-1] - 1
+            check(lines[editor_row].strip() == "", f"UI-066 editor not empty after wizard cancel: {lines[editor_row]!r}")
+            tmux.send("we", key="Up")
+            time.sleep(0.2)
+            lines = tmux.capture("we")
+            rules = rule_rows(lines, 80)
+            check(len(rules) == 2, f"UI-066 expected 2 editor rules after Up, got {rules}")
+            editor_row = rules[-1] - 1
+            check(lines[editor_row].strip() == "", f"UI-066 wizard answer recalled into editor: {lines[editor_row]!r}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-066 row wider than 80")
+            save_artifact("UI-066", "we")
+            return "wizard answer not recorded in editor history; Up keeps editor empty"
+        finally:
+            if tmux.has_session("we"):
+                tmux.kill_session("we")
+
+    record("UI-066", ui066)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

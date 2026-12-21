@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 18 (ОТКРЫТ 13, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
-Не активный: 9 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 9, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-010, TD-011, TD-014, TD-020, TD-024, TD-026, TD-027, TD-012, TD-013, TD-021
-Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 18 > 3
+Активный долг: 17 (ОТКРЫТ 12, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
+Не активный: 10 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 10, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-010, TD-011, TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
+Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 17 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -186,7 +186,7 @@
 
 ### TD-012
 - Приоритет: P4
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: Недостающие tmux/PTY-сценарии закрытых TUI-багов: окно прокрутки редактора с `\n` (BUG 0038) и модальная история (BUG 0056)
 - Пакеты: `scripts/tui-tmux-test.py`, `scripts/cli-pty-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`, `doc/ai/qa/0001.tui-pi-parity.md`
 - Источник: `doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md` §9; `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md` §9
@@ -195,6 +195,7 @@
 - Решение/объём: добавить `UI-NNN` на окно прокрутки редактора с `\n` и сценарий модальной истории в `cli-pty-test.py`/`tui-tmux-test.py`, обновить `TUI-CHECKS.tsv`/`0001.tui-pi-parity.md`, прогнать `make tui-tmux-check`/`make cli-pty-check`
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
+- Доказательство: `scripts/tui-tmux-test.py` (`UI-065` — окно прокрутки редактора 25 строк, видны 19 строк `line8..line25` + пустая строка `\n`, курсор `(0,bottom-1)`; `UI-066` — ответ мастера `/models add` не попадает в историю редактора, после отмены `Up` оставляет редактор пустым), `doc/ai/qa/TUI-CHECKS.tsv` (`UI-065`/`UI-066`), `.agents/skills/we-tui-testing/SKILL.md` (`UI-001..066`), `doc/ai/qa/0001.tui-pi-parity.md`; `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` — 57/57 PASS (`build/tui-tmux/report.json`); журналы BUG 0038 §12 / BUG 0056 §12
 - Ссылки: `doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md`, `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md`
 
 ### TD-013
@@ -419,3 +420,4 @@
 2026-12-21: TD-015 — ЗАКРЫТ: кэш обёрнутого транскрипта по ширине (`transcriptRenderData`/`transcriptRenderSignature`, `transcriptCache`) с инвалидацией по версии мутаций и параметрам вида; коммит `579dba6`; `TestTranscriptRenderCacheAvoidsFullRewrap`/`TestTranscriptRenderCacheInvalidatesOnMutations`; замер 100 кадров × 900 элементов: 2,44 с → 0,04 с wall (3,72 с → 0,03 с CPU-сэмплов); протокол `doc/ai/qa/0046.tui-transcript-cache.md`.
 2026-12-21: TD-022 — ЗАКРЫТ: аудит 0076 воспроизведён (горячий поток `pkg/markdown.wrapAtoms`, ~50% CPU) и исправлен вместе с `TD-015`/BUG 0016 §9 (коммит `579dba6`); статус аудита 0076 — ЗАКРЫТ 2026-12-21 (§10), протокол `doc/ai/qa/0046.tui-transcript-cache.md`.
 2026-12-21: TD-007 — ЗАКРЫТ: валидатор `validateToolSchema` (`internal/cmd/tool_schema.go`) проверяет вложенные типы JSON Schema при загрузке инструментов расширений и MCP; невалидный инструмент пропускается с предупреждением; unit `TestValidateToolSchemaValid`/`TestValidateToolSchemaInvalid`, интеграционные `TestRegisterExtensionRejectsInvalidToolSchema`/`TestRegisterMCPRejectsInvalidToolSchema`; `PARITY.tsv` `P-015` — `match` (схемы валидируются на загрузке); `go test ./internal/cmd ./pkg/ext ./pkg/mcp ./internal/llm ./internal/tools` PASS.
+2026-12-21: TD-012 — ЗАКРЫТ: tmux `UI-065` (окно прокрутки редактора с завершающим `\n`) и `UI-066` (ответы модальных мастеров не пишутся в историю редактора), `scripts/tui-tmux-test.py` — 57/57 PASS; `doc/ai/qa/TUI-CHECKS.tsv`, SKILL (`UI-001..066`), `0001.tui-pi-parity.md`, журналы BUG 0038 §12 / BUG 0056 §12.

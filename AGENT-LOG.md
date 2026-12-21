@@ -5057,3 +5057,23 @@
   `build/debt/2026-12-21-check.log` (только `DB-04` красного флага).
 - Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
   bench/0087) не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-012: tmux-чеки UI-065/UI-066 (редактор/модальная история)
+
+- Продолжение закрытия долга частями (`TD-012`, остатки BUG 0038 §9 и
+  BUG 0056 §9): добавлены tmux-чеки `UI-065` (окно прокрутки редактора:
+  25 строк через `Ctrl+J`, 19 видимых строк, `line8..line25` + пустая
+  строка `\n`, курсор `(0,bottom-1)`) и `UI-066` (ответ мастера
+  `/models add` не попадает в историю редактора; после отмены `Up`
+  оставляет редактор пустым) в `scripts/tui-tmux-test.py`; строки в
+  `doc/ai/qa/TUI-CHECKS.tsv`; SKILL `UI-001..066`; журналы BUG 0038 §12 /
+  BUG 0056 §12; `doc/ai/qa/0001.tui-pi-parity.md` — раздел проверок.
+- Проверки: `scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` —
+  57/57 PASS (`build/tui-tmux/report.json`); `make blanklines-check`,
+  `make scaffold-check`, `make confdocs-check`, `make code-docrefs` PASS;
+  сводка долга пересчитана `debt_check.py --update`: активный 17
+  (ОТКРЫТ 12, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2), закрыто 10; красный флаг
+  `DB-04` — ДА (`TD-006`/`TD-024` заблокированы); лог —
+  `build/debt/2026-12-21-check.log`.
+- Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
+  bench/0087) не включались.
