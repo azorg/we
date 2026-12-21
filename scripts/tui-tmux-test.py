@@ -758,7 +758,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         finally:
             mock.close()
 
-    # UI-026 step limit finalizes text-only, preserves session/history and continuation
+    # UI-026 step checkpoint auto-continues productive work, preserves session/outcome and continuation
     def ui026():
         mock = MockStepLimitLLM()
         try:
@@ -790,17 +790,19 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_text("westeplimit", "continued-after-limit", 10)
             lines = tmux.capture("westeplimit")
             text = "\n".join(lines)
-            check("error:" not in text, "step limit must finalize without an error")
-            check("sess:memory" not in text, "session not persisted after step limit finalization")
+            check("error:" not in text, "step checkpoint must continue without an error")
+            check("Step checkpoint (2 steps)" in text, "TUI missing step checkpoint status")
+            check("sess:memory" not in text, "session not persisted after step checkpoint")
             files = [name for name in os.listdir(sessions_dir) if name.endswith(".jsonl")]
             check(len(files) == 1, f"expected 1 saved session, got {files}")
             with open(os.path.join(sessions_dir, files[0])) as f:
                 saved = f.read()
             check("start task" in saved and '"tool_result"' in saved, "saved session missing partial tool history")
+            check('"customType":"run-outcome"' in saved and '"reason":"completed"' in saved, "saved session missing run outcome")
             reqs = mock.request_bodies()
-            check(len(reqs) == 3, f"tool-loop + finalization requests={len(reqs)}, want 3")
-            check('"tools"' not in reqs[2], "finalization request must not expose tools")
-            check("budget is exhausted" in reqs[2], "finalization request missing final-status instruction")
+            check(len(reqs) == 3, f"tool-loop + checkpoint continuation requests={len(reqs)}, want 3")
+            check('"tools"' in reqs[2], "continued window request must expose tools")
+            check("budget is exhausted" not in reqs[2], "continued window request must not use finalization instruction")
             save_artifact("UI-026", "westeplimit")
             tmux.send("westeplimit", text="continue")
             tmux.send("westeplimit", key="Enter")
@@ -811,7 +813,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.capture("westeplimit")
             check(all(visible_len(l) <= 80 for l in lines), "UI-026 row wider than 80")
             tmux.kill_session("westeplimit")
-            return "step limit finalizes text-only, preserves session/history and next message continues"
+            return "step checkpoint auto-continues productive work, preserves session/outcome and next message continues"
         finally:
             mock.close()
 

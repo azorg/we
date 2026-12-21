@@ -63,6 +63,11 @@ type Event struct {
 	// Subagent carries the subagent state snapshot for subagent_start and
 	// subagent_end events.
 	Subagent *SubagentInfo
+
+	// Step, Window and MaxSteps describe a step-budget checkpoint event.
+	Step     int
+	Window   int
+	MaxSteps int
 }
 
 // Pricing configures optional per-model API token prices (per 1M tokens) and
@@ -121,6 +126,59 @@ type Usage struct {
 	Currency      string
 }
 
+// FinishReason classifies how an agent run ended (ADR-0033).
+type FinishReason string
+
+// FinishReason values reported in Result.Outcome and session JSONL.
+const (
+	// FinishCompleted means the model produced a final answer normally.
+	FinishCompleted FinishReason = "completed"
+	// FinishProgressStall means identical tool batches stopped making progress.
+	FinishProgressStall FinishReason = "progress_stall"
+	// FinishBudgetExhausted means a step checkpoint had no productive progress.
+	FinishBudgetExhausted FinishReason = "budget_exhausted"
+	// FinishSessionLimit means a session resource budget was exceeded.
+	FinishSessionLimit FinishReason = "session_limit"
+	// FinishProviderError means a provider/transport failure ended the run.
+	FinishProviderError FinishReason = "provider_error"
+	// FinishProtocolError means malformed protocol/tool-call content ended the run.
+	FinishProtocolError FinishReason = "protocol_error"
+	// FinishUserAborted means the user cancelled the run via context.
+	FinishUserAborted FinishReason = "user_aborted"
+	// FinishError means another execution error ended the run.
+	FinishError FinishReason = "error"
+)
+
+// Outcome is the typed result metadata of one agent run (ADR-0033).
+type Outcome struct {
+	// Reason classifies how the run ended.
+	Reason FinishReason `json:"reason"`
+
+	// Error is the masked error text when the run failed.
+	Error string `json:"error,omitempty"`
+
+	// Steps is the total number of model steps across checkpoint windows.
+	Steps int `json:"steps"`
+
+	// Windows is the number of executed step-budget windows (>=1).
+	Windows int `json:"windows,omitempty"`
+
+	// ToolCalls is the number of tool_use calls requested across the run.
+	ToolCalls int `json:"tool_calls,omitempty"`
+
+	// Retries is the number of provider retry attempts.
+	Retries int `json:"retries,omitempty"`
+
+	// Compactions is the number of automatic compactions performed.
+	Compactions int `json:"compactions,omitempty"`
+
+	// TokenContinuations is the number of max-tokens continuation recoveries.
+	TokenContinuations int `json:"token_continuations,omitempty"`
+
+	// DurationMs is the wall-clock duration of the run.
+	DurationMs int64 `json:"duration_ms,omitempty"`
+}
+
 // Result is the outcome of one agent-loop run.
 type Result struct {
 	// Text is the final assistant text.
@@ -132,6 +190,9 @@ type Result struct {
 
 	// Usage is accumulated provider token usage (zero when unknown).
 	Usage Usage
+
+	// Outcome is the typed finish reason and run diagnostics (ADR-0033).
+	Outcome Outcome
 }
 
 // MessagesClient is the LLM provider component used by the loop.
@@ -293,7 +354,9 @@ type Options struct {
 	// MaxTokens limits each model response.
 	MaxTokens int
 
-	// MaxSteps limits LLM/tool iterations.
+	// MaxSteps is the checkpoint interval for model/tool iterations: when a
+	// productive window reaches it, the run emits a checkpoint and continues
+	// automatically (ADR-0033; hard limits are resource budgets and stalls).
 	MaxSteps int
 
 	// SystemPrompt overrides the built-in system prompt when non-empty.

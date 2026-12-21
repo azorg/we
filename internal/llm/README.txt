@@ -95,6 +95,11 @@ func HasTextualToolCallMarker(text string) bool
 func ImageMediaType(path string) (string, bool)
     ImageMediaType returns the image MIME type for a supported image extension.
 
+func IsContextOverflow(err error) bool
+    IsContextOverflow reports whether err represents a provider context window
+    overflow that can be recovered by compacting history and retrying (ADR-0033:
+    boundary classification stays in internal/llm, not core).
+
 func IsTimeout(err error) bool
     IsTimeout reports whether err is a classified timeout. User context
     cancellation (context.Canceled) is not a timeout.

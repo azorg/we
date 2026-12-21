@@ -1342,7 +1342,11 @@ pi/opencode/codewhale.
   timeout; отмена пользователем через `context` остаётся `context
   canceled`/`aborted`). `timeout.requestMs`/`limits.llm-timeout-seconds`
   задают этот бюджет, `timeout.connectMs` — подключение/TLS,
-  `timeout.idleMs` — простой между событиями (0 = бюджет запроса). Для
+  `timeout.idleMs` — простой между событиями (0 = бюджет запроса).
+  Классификация ошибок провайдера (включая context overflow
+  `IsContextOverflow`, usage/quota/rate-limit `IsUsageLimit`, stream error
+  `streamError`) MUST выполняться на границе `internal/llm`; `core` не
+  применяет строковые эвристики к ошибкам провайдера. Для
   usage/quota/rate-limit ошибок (`429`/`402`,
   маркеры `usage limit`/`quota`/`billing` и др.) ядро MUST извлекать
   подсказку сброса (`Retry-After`, `retry-after-ms`, `x-ratelimit-reset*`,

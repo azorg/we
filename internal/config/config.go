@@ -79,7 +79,7 @@ type Config struct {
 	// MaxTokens limits each model response.
 	MaxTokens int `yaml:"max-tokens" json:"max-tokens"`
 
-	// MaxSteps limits agent/tool iterations.
+	// MaxSteps is the step checkpoint interval (productive windows continue automatically; ADR-0033).
 	MaxSteps int `yaml:"max-steps" json:"max-steps"`
 
 	// AutoContinueAtUsageLimit waits for a provider usage-limit reset and continues automatically (default false).

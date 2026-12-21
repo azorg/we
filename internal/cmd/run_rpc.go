@@ -241,6 +241,9 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 					sess.Header.Cwd = s.workDir
 					sess.Header.Model = s.modelRef
 					sess.Messages = res.Messages
+					if res.Outcome.Reason != "" {
+						_ = sess.SetRunOutcome(res.Outcome)
+					}
 					if saveErr := s.store.Save(context.Background(), &sess); saveErr != nil {
 						s.out.emitFor("error", map[string]any{"source": "session", "message": saveErr.Error()}, reqID)
 					}
@@ -250,7 +253,7 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			if errors.Is(err, context.Canceled) {
 				code = "aborted"
 			}
-			s.out.emitFor("error", map[string]any{"source": "run", "message": err.Error()}, reqID)
+			s.out.emitFor("error", map[string]any{"source": "run", "message": err.Error(), "outcome": res.Outcome}, reqID)
 			s.respondError(req.ID, code, err.Error())
 			return
 		}
@@ -262,6 +265,9 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			sess.Header.Cwd = s.workDir
 			sess.Header.Model = s.modelRef
 			sess.Messages = res.Messages
+			if res.Outcome.Reason != "" {
+				_ = sess.SetRunOutcome(res.Outcome)
+			}
 			if err := s.store.Save(context.Background(), &sess); err != nil {
 				s.out.emitFor("error", map[string]any{"source": "session", "message": err.Error()}, reqID)
 				s.respondError(req.ID, "session_failed", err.Error())
@@ -271,8 +277,8 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 		s.out.emitFor("message", map[string]any{"role": "assistant", "text": res.Text}, reqID)
 		usage := usageJSON(res.Usage)
 		s.out.emitFor("usage", usage, reqID)
-		s.out.emitFor("done", map[string]any{"text": res.Text}, reqID)
-		s.respond(req.ID, map[string]any{"text": res.Text, "usage": usage})
+		s.out.emitFor("done", map[string]any{"text": res.Text, "outcome": res.Outcome}, reqID)
+		s.respond(req.ID, map[string]any{"text": res.Text, "usage": usage, "outcome": res.Outcome})
 	}()
 }
 

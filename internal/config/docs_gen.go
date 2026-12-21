@@ -39,7 +39,7 @@ func generatedDocs() yconf.DocComments {
 				"Limits":                     {"Limits configures tool, provider, extension and session resource limits (SPEC-E/F)."},
 				"LogLevel":                   {"LogLevel is the logger level for CLI diagnostics."},
 				"Markdown":                   {"Markdown controls markdown rendering behavior."},
-				"MaxSteps":                   {"MaxSteps limits agent/tool iterations."},
+				"MaxSteps":                   {"MaxSteps is the step checkpoint interval (productive windows continue automatically; ADR-0033)."},
 				"MaxTokens":                  {"MaxTokens limits each model response."},
 				"ModelThinkingLevels":        {"ModelThinkingLevels maps provider/model references to default thinking levels."},
 				"Models":                     {"Models lists optional model patterns accepted as aliases for enabledModels."},

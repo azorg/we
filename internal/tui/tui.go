@@ -1394,6 +1394,12 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.retryAttempt = ev.RetryAttempt
 		s.retryTotal = ev.RetryTotal
 		s.retryDelay = time.Duration(ev.DelayMs) * time.Millisecond
+	case core.EventStepCheckpoint:
+		s.clearRetryStatus()
+		s.flushToolEntries()
+		if strings.TrimSpace(ev.Delta) != "" {
+			s.sayService(ev.Delta)
+		}
 	case core.EventTextDelta:
 		s.clearRetryStatus()
 		s.streamText += ev.Delta
@@ -1683,6 +1689,7 @@ func (s *session) applyExecPartialResult(ctx context.Context, res core.Result) {
 		s.history = res.Messages
 	}
 	s.accountUsage(res.Usage)
+	s.recordRunOutcome(res)
 	if len(res.Messages) > 0 {
 		s.saveCurrentSession(ctx)
 	}
@@ -1699,6 +1706,7 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 			s.ensureBlankLine()
 		}
 	}
+	s.recordRunOutcome(res)
 	s.saveCurrentSession(ctx)
 }
 
@@ -1850,7 +1858,11 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 			prompt = p
 		}
 		if inFile != nil {
-			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, prompt, history, s.completeLine)
+			hist := history
+			if s.inputHistoryDisabled() {
+				hist = nil
+			}
+			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, prompt, hist, s.completeLine)
 		} else {
 			line, err = cliui.ReadLine(s.lineReader, prompt, s.out)
 		}

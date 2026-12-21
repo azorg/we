@@ -181,7 +181,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "no-builtin-tools", Type: "bool", Desc: "disable built-in tools (MCP tools remain)"},
 				{Name: "list-models", Type: "bool", Desc: "list configured models matching optional search text and exit"},
 				{Name: "max-tokens", Type: "int", Default: "config/default", Desc: "maximum tokens per model response"},
-				{Name: "max-steps", Type: "int", Default: "config/default", Desc: "maximum tool/model steps"},
+				{Name: "max-steps", Type: "int", Default: "config/default", Desc: "step checkpoint interval (productive windows continue automatically)"},
 			},
 			Examples: []string{
 				`we run "read README.md and summarize it"`,

@@ -131,7 +131,7 @@ var setupAreaDefs = []SetupAreaDef{
 		Params: []SetupParamDef{{Name: "max-tokens", Key: "max-tokens", Label: "Max tokens", Kind: "int-positive"}},
 	},
 	{
-		Name: "max-steps", Desc: "max agent steps",
+		Name: "max-steps", Desc: "step checkpoint interval",
 		Params: []SetupParamDef{{Name: "max-steps", Key: "max-steps", Label: "Max steps", Kind: "int-positive"}},
 	},
 	{

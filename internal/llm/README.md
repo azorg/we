@@ -26,6 +26,7 @@ selection and should not include API keys in error messages or logs.
 - [func DefaultBaseURL](#DefaultBaseURL)
 - [func HasTextualToolCallMarker](#HasTextualToolCallMarker)
 - [func ImageMediaType](#ImageMediaType)
+- [func IsContextOverflow](#IsContextOverflow)
 - [func IsTimeout](#IsTimeout)
 - [func IsUsageLimit](#IsUsageLimit)
 - [func NormalizeAPI](#NormalizeAPI)
@@ -127,6 +128,11 @@ const (
 	retryStatusGatewayTimeout  = 504
 	// httpStatusPaymentRequired marks quota/billing failures.
 	httpStatusPaymentRequired = 402
+	// httpStatusBadRequest, httpStatusPayloadTooLarge and
+	// httpStatusUnprocessableEntity may carry context-overflow errors.
+	httpStatusBadRequest          = 400
+	httpStatusPayloadTooLarge     = 413
+	httpStatusUnprocessableEntity = 422
 	// usageLimitResetSkew is added after a provider reset timestamp so the
 	// retry happens after the limit window actually rolls over.
 	usageLimitResetSkew = time.Second
@@ -274,6 +280,17 @@ ImageMediaType returns the image MIME type for a supported image extension.
 func ImageMediaType(path string) (string, bool)
 ```
 
+<a name="IsContextOverflow"></a>
+## func [IsContextOverflow](<limits.go#L81-L102>)
+
+IsContextOverflow reports whether err represents a provider context
+window overflow that can be recovered by compacting history and retrying
+(ADR-0033: boundary classification stays in internal/llm, not core).
+
+```go
+func IsContextOverflow(err error) bool
+```
+
 <a name="IsTimeout"></a>
 ## func [IsTimeout](<timeout.go#L48-L61>)
 
@@ -363,7 +380,7 @@ func ThinkingBudget(level string) int
 ```
 
 <a name="UsageLimitRetryDelay"></a>
-## func [UsageLimitRetryDelay](<limits.go#L81-L102>)
+## func [UsageLimitRetryDelay](<limits.go#L107-L128>)
 
 UsageLimitRetryDelay returns how long to wait before retrying a usage-limit
 error. The bool result reports whether the provider supplied an explicit

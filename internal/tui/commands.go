@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
@@ -201,6 +202,17 @@ func removeLastCustom(entries []sessionpkg.CustomEntry, customType string) []ses
 		out = append(out, e)
 	}
 	return out
+}
+
+// recordRunOutcome stores the typed run outcome in the current session so
+// postmortem/recovery do not depend on the process transcript (ADR-0033).
+func (s *session) recordRunOutcome(res core.Result) {
+	if s.sess == nil || res.Outcome.Reason == "" {
+		return
+	}
+	if err := s.sess.SetRunOutcome(res.Outcome); err != nil {
+		s.sayService("warning: save run outcome: " + err.Error())
+	}
 }
 
 func (s *session) saveCurrentSession(ctx context.Context) {

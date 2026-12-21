@@ -5,7 +5,7 @@
 
 - [ ] `WE-0086` (план `0083`, В РАБОТЕ) — интерактивная обнаруживаемость TUI (`REQ-TUI-037`): BUG `0053` ИСПРАВЛЕН (интерактивный выбор `/config redaction policy set` + scope, completion ask/mask/send, preview-ввод; unit + tmux `UI-061`, протокол `0036`); остаток класса — `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-12..17` (голые `/config get|set|unset`, `auth set|login`, `mcp add|edit|remove`, `permissions allow|deny|revoke`).
 - [ ] `WE-0085`/BUG `0054` ИСПРАВЛЕН (2026-12-21): ретрай транзиентных ошибок провайдера в потоке `event: error`/error-чанка до первой дельты (`streamError`/`Retryable`, Anthropic/OpenAI/Google/Ollama, тесты `internal/llm/stream_error_test.go`, протокол `doc/ai/qa/0035.provider-stream-error-retry.md`).
-- [ ] Открыто (BUG `0055`): решение Автора по `max-steps`/пустой финализации на продуктивной задаче (сессия `20261221-080`); текущий код соответствует `D-90`/`REQ-SEC-038`.
+- [ ] `WE-0087`/BUG `0055` ИСПРАВЛЕН (2026-12-21, ADR-0033/`D-121`, план `0084`): `max-steps` — мягкая контрольная точка с авто-продолжением продуктивных окон; типизированный `Outcome`/`FinishReason`, `step_checkpoint`/`agent_settled`, `run-outcome` в сессии; тесты `TestRun_StepCheckpointSurvivesManyProductiveSteps` и др., протокол `doc/ai/qa/0037.agent-run-controller.md`.
 - [ ] `WE-0084` (план `0082`) закрыт 2026-12-21 — второе браузерное
   MCP-расширение Chromium/Google Chrome (`mcp/we-mcp-chromium`, CDP,
   `extensions/chromium`) и условный паритет с Firefox: общий код серверов

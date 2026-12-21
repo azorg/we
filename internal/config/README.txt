@@ -126,7 +126,7 @@ const (
 	// DefaultMaxTokens limits one model response; aligned with the
 	// new-model wizard default so long answers fit without truncation.
 	DefaultMaxTokens = 32768
-	// DefaultMaxSteps limits agent/tool iterations.
+	// DefaultMaxSteps is the default step checkpoint interval (ADR-0033).
 	DefaultMaxSteps = 100
 	// DefaultAutoContinueAtUsageLimit keeps usage-limit auto-wait opt-in.
 	DefaultAutoContinueAtUsageLimit = false
@@ -676,7 +676,7 @@ type Config struct {
 	// MaxTokens limits each model response.
 	MaxTokens int `yaml:"max-tokens" json:"max-tokens"`
 
-	// MaxSteps limits agent/tool iterations.
+	// MaxSteps is the step checkpoint interval (productive windows continue automatically; ADR-0033).
 	MaxSteps int `yaml:"max-steps" json:"max-steps"`
 
 	// AutoContinueAtUsageLimit waits for a provider usage-limit reset and continues automatically (default false).

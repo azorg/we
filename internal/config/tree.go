@@ -109,7 +109,7 @@ func BuildMenuTree() *menu.Tree {
 	addOption(BranchConfig, "mouse", "Mouse", "enable SGR mouse reporting", menu.ValueBool, false, true, false)
 	addOption(BranchConfig, "permission-mode", "Permission mode", "permission posture (managed policy may cap)", menu.ValueEnum, true, false, false)
 	addOption(BranchConfig, "max-tokens", "Max tokens", "model response token limit", menu.ValueInt, false, true, false)
-	addOption(BranchConfig, "max-steps", "Max steps", "agent/tool iteration limit", menu.ValueInt, false, true, false)
+	addOption(BranchConfig, "max-steps", "Max steps", "step checkpoint interval (auto-continues productive windows)", menu.ValueInt, false, true, false)
 	addOption(BranchConfig, "auto-continue-at-usage-limit", "Auto-continue", "continue after provider usage-limit reset", menu.ValueBool, false, true, false)
 	addOption(BranchConfig, "session-dir", "Session directory", "session storage directory override", menu.ValueString, false, true, false)
 	addOption(BranchConfig, "default-project-trust", "Default project trust", "untrusted project default: ask, trusted or denied", menu.ValueEnum, false, true, false)

@@ -2439,3 +2439,30 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `build/bugs/0053/check.log`); `go test ./internal/tui
   ./internal/config ./internal/cmd -count=1` PASS; `make index` обновлён.
   Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: архитектурное исправление класса «агент остановился» — ADR-0033/`D-121`, план 0084, BUG 0055 ИСПРАВЛЕН
+
+- По разбору `doc/ai/research/0015` (14 BUG класса за 2026-12-20/21, 12
+  повторных; pi/opencode/codewhale) и указанию Автора оформлены
+  ADR-0033/`D-121` и план `0084` (`WE-0087`, ВЫПОЛНЕНО S0–S3).
+- `max-steps` стал мягкой контрольной точкой: продуктивное окно
+  продолжается автоматически следующим окном с инструментами
+  (`EventStepCheckpoint`/`step_checkpoint`, статус `Step checkpoint
+  (...)`, история/usage сохраняются); жёсткие пределы — ресурсные бюджеты
+  (`session-max-tokens/cost/duration`), progress stall, ошибка провайдера
+  после ретраев, отмена пользователем. Финальный text-only обрыв по
+  `max-steps` как штатный конец удалён.
+- Наблюдаемость/контракт: `core.Outcome`/`FinishReason` в `Result`
+  (ошибка маскирована; счётчики steps/windows/tool_calls/retries/
+  compactions/token_continuations/duration_ms), `agent_settled`;
+  `session.CustomRunOutcome` (`run-outcome`) сохраняется TUI/CLI/RPC на
+  успехе и ошибке/отмене; JSON `done`/`error` содержит `outcome`; `core`
+  не классифицирует ошибки провайдера строками (`llm.IsContextOverflow`).
+- SPEC/доки: `REQ-SEC-038`, `REQ-LLM-010`, `SPEC-T` §2.1.7, `SPEC-D`
+  §5.6, `SPEC-A` `REQ-ARCH-006`, guide RU/EN, `TRACE-MAP`/`TRACE` (241
+  rows), `EVIDENCE`, ADR/планы README, `D-121`, BUG 0055 (ИСПРАВЛЕН),
+  протокол QA `0037.agent-run-controller.md`.
+- Проверки: `go test ./internal/core ./internal/llm ./internal/session
+  ./internal/cmd ./internal/tui -count=1` PASS; `-race` core/llm/session
+  PASS; `make check` PASS (`build/bugs/0055/check.log`). Push не
+  выполнялся (`D-07`).

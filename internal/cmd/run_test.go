@@ -84,7 +84,7 @@ func Test_Main_RunUsageErrors(t *testing.T) {
 	}
 }
 
-func Test_Main_RunStepLimitFinalizesAndSavesSession(t *testing.T) {
+func Test_Main_RunStepCheckpointAutoContinuesAndSavesSession(t *testing.T) {
 	agentDir := t.TempDir()
 	sessionDir := filepath.Join(agentDir, "sessions")
 	t.Setenv("WE_AGENT_DIR", agentDir)
@@ -117,17 +117,17 @@ func Test_Main_RunStepLimitFinalizesAndSavesSession(t *testing.T) {
 		t.Errorf("stdout = %q, want final status", out.String())
 	}
 	if requests != 2 {
-		t.Errorf("provider requests = %d, want 2 (tool step + finalization)", requests)
+		t.Errorf("provider requests = %d, want 2 (tool step + continued window)", requests)
 	}
-	if len(finalReq.Tools) != 0 {
-		t.Errorf("finalization request exposed tools: %d", len(finalReq.Tools))
+	if len(finalReq.Tools) == 0 {
+		t.Errorf("continued window exposed no tools")
 	}
 	data, err := os.ReadFile(filepath.Join(sessionDir, "partial-step-limit.jsonl"))
 	if err != nil {
 		t.Fatalf("partial session not saved: %v", err)
 	}
 	text := string(data)
-	for _, want := range []string{"start work", `"type":"tool_use"`, "final status"} {
+	for _, want := range []string{"start work", `"type":"tool_use"`, "final status", `"customType":"run-outcome"`, `"reason":"completed"`, `"windows":2`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("serialized session missing %q:\n%s", want, text)
 		}

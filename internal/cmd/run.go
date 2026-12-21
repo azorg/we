@@ -593,12 +593,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			sess.Header.Cwd = workDir
 			sess.Header.Model = resolved.Ref
 			sess.Messages = res.Messages
+			if res.Outcome.Reason != "" {
+				_ = sess.SetRunOutcome(res.Outcome)
+			}
 			if saveErr := store.Save(ctx, sess); saveErr != nil {
 				fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", saveErr)
 			}
 		}
 		if jsonOut != nil {
-			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error()})
+			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error(), "outcome": res.Outcome})
 		}
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
@@ -608,6 +611,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		sess.Header.Cwd = workDir
 		sess.Header.Model = resolved.Ref
 		sess.Messages = res.Messages
+		if res.Outcome.Reason != "" {
+			_ = sess.SetRunOutcome(res.Outcome)
+		}
 		if err := store.Save(ctx, sess); err != nil {
 			if jsonOut != nil {
 				jsonOut.emit("error", map[string]any{"source": "session", "message": err.Error()})
@@ -623,7 +629,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if jsonOut != nil {
 		jsonOut.emit("message", map[string]any{"role": "assistant", "text": res.Text})
 		jsonOut.emit("usage", usageJSON(res.Usage))
-		jsonOut.emit("done", map[string]any{"text": res.Text})
+		jsonOut.emit("done", map[string]any{"text": res.Text, "outcome": res.Outcome})
 		return 0
 	}
 	fmt.Fprintln(streams.Stdout, res.Text)

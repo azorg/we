@@ -4316,3 +4316,44 @@
   BUG 0053 — ИСПРАВЛЕН; `REQ-TUI-037` — `PARTIAL` из-за остатка
   `DISC-12..17`; план 0083 — В РАБОТЕ. Push не выполнялся (`D-07`);
   чужие правки дерева не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По указанию Автора («Оформи ADR и план по реализации. Реализуй. Эталон
+  пока pi/opencode. Контракт можно менять»; «BUG тоже оформи. Закроешь,
+  когда разработаешь план/ADR») оформлены ADR-0033/`D-121` и план 0084
+  (`WE-0087`), реализованы S0–S3 (BUG 0055 ИСПРАВЛЕН): `max-steps` —
+  мягкая контрольная точка шагов, продуктивное окно автоматически
+  продолжается следующим окном с инструментами; жёсткие пределы —
+  ресурсные бюджеты (`session-max-tokens/cost/duration`), progress stall,
+  ошибка провайдера после ретраев и отмена пользователем.
+- Ядро/наблюдаемость: `core.Outcome`/`FinishReason` (маскированная ошибка
+  и счётчики steps/windows/tool_calls/retries/compactions/
+  token_continuations/duration_ms) в `Result`, `EventStepCheckpoint`/
+  `step_checkpoint`, `agent_settled`; `core` больше не классифицирует
+  ошибки провайдера строками — `llm.IsContextOverflow`/`IsUsageLimit`/
+  `streamError` на границе `internal/llm`.
+- Сессия/фронтенды: `session.CustomRunOutcome` (`run-outcome`,
+  `SetRunOutcome`/`RunOutcome`); TUI/CLI/RPC сохраняют `Outcome` на
+  успехе и ошибке/отмене; TUI показывает `step_checkpoint` служебным
+  статусом, JSON `done`/`error` содержит `outcome`.
+- Тесты: `TestRun_StepCheckpointSurvivesManyProductiveSteps` (250
+  продуктивных шагов при `MaxSteps=100` → `completed`, windows=3, 2
+  checkpoint), `TestRun_StepCheckpointContinuesWithoutFinalization`,
+  `TestRun_MaxStepsPreservesUsage`,
+  `TestRun_MaxStepsCheckpointAutoContinuesProductiveTask`,
+  `TestRun_ProviderErrorOutcome`, `TestRun_UserAbortedOutcome`,
+  `TestRunOutcomeEventsAndCounters`, `TestSessionRunOutcomeRoundTrip`,
+  `TestApplyExecResultRecordsRunOutcome`,
+  `TestStepCheckpointEventShowsServiceStatus`, `TestIsContextOverflow`,
+  `Test_Main_RunStepCheckpointAutoContinuesAndSavesSession`; обновлены
+  `loop_test.go`, `run_test.go`, `run_json_test.go`.
+- Документы: `REQ-SEC-038`, `REQ-LLM-010`, `SPEC-T` §2.1.7, `SPEC-D`
+  §5.6, `SPEC-A` `REQ-ARCH-006`, guide RU/EN, `TRACE-MAP.tsv`/`TRACE.tsv`
+  (241 rows), `EVIDENCE.tsv`, ADR/планы README, `D-121`, `STATE`, `TODO`,
+  BUG 0055 (ИСПРАВЛЕН), протокол QA `0037.agent-run-controller.md`.
+- Проверки: `go test ./internal/core ./internal/llm ./internal/session
+  ./internal/cmd ./internal/tui -count=1` PASS; `-race` core/llm/session
+  PASS; `make check` PASS (см. `build/bugs/0055/check.log`);
+  `make index`/`trace-check`/`blanklines-check` PASS. Push не выполнялся
+  (`D-07`); чужие правки дерева не включались.

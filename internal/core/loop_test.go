@@ -137,27 +137,41 @@ func TestRun_PermissionDenied(t *testing.T) {
 	}
 }
 
-func TestRun_MaxStepsFinalizesWithoutTools(t *testing.T) {
+func TestRun_StepCheckpointContinuesWithoutFinalization(t *testing.T) {
 	dir := t.TempDir()
 	fc := &fakeClient{responses: []*llm.Response{
 		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "read", Input: json.RawMessage(`{"path":"missing"}`)}}},
 		{Content: []llm.ContentBlock{{Type: "text", Text: "final summary"}}},
 	}}
-	res, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", MaxSteps: 1, Client: fc}, "loop")
+	var checkpoints []Event
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", MaxSteps: 1, Client: fc,
+		OnEvent: func(ev Event) {
+			if ev.Type == EventStepCheckpoint {
+				checkpoints = append(checkpoints, ev)
+			}
+		},
+	}, "loop")
 	if err != nil {
-		t.Fatalf("Run error = %v, want graceful finalization", err)
+		t.Fatalf("Run error = %v, want completed checkpoint continuation", err)
 	}
 	if res.Text != "final summary" {
 		t.Errorf("final text = %q, want final summary", res.Text)
 	}
 	if len(fc.reqs) != 2 {
-		t.Fatalf("provider requests = %d, want 2 (one tool step + finalization)", len(fc.reqs))
+		t.Fatalf("provider requests = %d, want 2 (tool step + continued window)", len(fc.reqs))
 	}
-	if len(fc.reqs[1].Tools) != 0 {
-		t.Errorf("finalization request exposed tools: %d", len(fc.reqs[1].Tools))
+	if len(fc.reqs[1].Tools) == 0 {
+		t.Errorf("continued window exposed no tools")
 	}
-	if !strings.Contains(fc.reqs[1].System, "budget is exhausted") || !strings.Contains(fc.reqs[1].System, "Do not call any tools") {
-		t.Errorf("finalization system prompt missing instruction: %q", fc.reqs[1].System)
+	if strings.Contains(fc.reqs[1].System, "budget is exhausted") {
+		t.Errorf("continued window unexpectedly used finalization instruction")
+	}
+	if len(checkpoints) != 1 || checkpoints[0].Window != 2 || checkpoints[0].Step != 1 || checkpoints[0].MaxSteps != 1 {
+		t.Errorf("step_checkpoint events = %+v, want one window=2 step=1 max_steps=1", checkpoints)
+	}
+	if res.Outcome.Reason != FinishCompleted || res.Outcome.Windows != 2 || res.Outcome.Steps != 2 || res.Outcome.ToolCalls != 1 {
+		t.Errorf("outcome = %+v, want completed windows=2 steps=2 tool_calls=1", res.Outcome)
 	}
 	if len(res.Messages) != 4 || res.Messages[3].Role != "assistant" {
 		t.Errorf("messages = %d, want user, tool_use, tool_result, final assistant", len(res.Messages))
@@ -180,7 +194,7 @@ func TestRun_MaxStepsPreservesUsage(t *testing.T) {
 		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: fc,
 	}, "loop")
 	if err != nil {
-		t.Fatalf("err = %v, want graceful finalization", err)
+		t.Fatalf("err = %v, want completed checkpoint continuation", err)
 	}
 	if res.Usage.TotalTokens != 22 || res.Usage.InputTokens != 16 || res.Usage.OutputTokens != 6 {
 		t.Errorf("usage = %+v, want 16/6/22", res.Usage)
@@ -188,28 +202,42 @@ func TestRun_MaxStepsPreservesUsage(t *testing.T) {
 	if len(res.Messages) != 4 {
 		t.Errorf("messages = %d, want 4", len(res.Messages))
 	}
+	if res.Outcome.Reason != FinishCompleted || res.Outcome.Windows != 2 {
+		t.Errorf("outcome = %+v, want completed windows=2", res.Outcome)
+	}
 }
 
-func TestRun_MaxStepsFallbackWhenFinalizationEmpty(t *testing.T) {
+func TestRun_MaxStepsCheckpointAutoContinuesProductiveTask(t *testing.T) {
 	dir := t.TempDir()
-	fc := &fakeClient{responses: []*llm.Response{
-		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}}},
-		{Content: []llm.ContentBlock{{Type: "thinking", Thinking: "no text"}}},
-	}}
+	var responses []*llm.Response
+	for i := 0; i < 5; i++ {
+		responses = append(responses, &llm.Response{Content: []llm.ContentBlock{{
+			Type: "tool_use", ID: fmt.Sprintf("call_%d", i), Name: "ls",
+			Input: json.RawMessage(fmt.Sprintf(`{"path":"dir%d"}`, i)),
+		}}})
+	}
+	responses = append(responses, &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}})
+	fc := &fakeClient{responses: responses}
+	var checkpoints int
 	res, err := Run(context.Background(), Options{
-		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: fc,
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 2, Client: fc,
+		OnEvent: func(ev Event) {
+			if ev.Type == EventStepCheckpoint {
+				checkpoints++
+			}
+		},
 	}, "loop")
-	if err != nil {
-		t.Fatalf("err = %v, want graceful fallback", err)
+	if err != nil || res.Text != "done" {
+		t.Fatalf("Run = %q err=%v, want done", res.Text, err)
 	}
-	if !strings.Contains(res.Text, "Stopped at the step limit (1)") || !strings.Contains(res.Text, "continue") {
-		t.Errorf("fallback text = %q", res.Text)
+	if len(fc.reqs) != 6 {
+		t.Fatalf("provider requests = %d, want 6 (5 tool steps + final text)", len(fc.reqs))
 	}
-	if len(fc.reqs) != 2 || len(fc.reqs[1].Tools) != 0 {
-		t.Errorf("finalization requests = %d tools=%d", len(fc.reqs), len(fc.reqs[1].Tools))
+	if checkpoints != 2 {
+		t.Errorf("checkpoints = %d, want 2", checkpoints)
 	}
-	if len(res.Messages) != 4 {
-		t.Errorf("messages = %d, want 4 including fallback status", len(res.Messages))
+	if res.Outcome.Reason != FinishCompleted || res.Outcome.Windows != 3 || res.Outcome.Steps != 6 || res.Outcome.ToolCalls != 5 {
+		t.Errorf("outcome = %+v, want completed windows=3 steps=6 tool_calls=5", res.Outcome)
 	}
 }
 
@@ -259,6 +287,9 @@ func TestRun_RepeatedIdenticalToolCallsTriggerProgressGuard(t *testing.T) {
 	if len(fallbacks) != 1 || fallbacks[0]["reason"] != finalizationReasonProgressStall {
 		t.Errorf("finalization_fallback payloads = %+v, want one progress_stall", fallbacks)
 	}
+	if res.Outcome.Reason != FinishProgressStall || res.Outcome.Windows != 1 || res.Outcome.ToolCalls != progressStallRepeatLimit {
+		t.Errorf("outcome = %+v, want progress_stall windows=1 tool_calls=%d", res.Outcome, progressStallRepeatLimit)
+	}
 }
 
 func TestRun_RepeatedToolCallsWithChangingResultsDoNotStall(t *testing.T) {
@@ -291,7 +322,7 @@ func TestRun_RepeatedToolCallsWithChangingResultsDoNotStall(t *testing.T) {
 	}
 }
 
-func TestRun_FinalizationProviderErrorIsObservable(t *testing.T) {
+func TestRun_ProviderErrorOutcome(t *testing.T) {
 	dir := t.TempDir()
 	client := &erroredClient{
 		responses: []*llm.Response{
@@ -299,91 +330,78 @@ func TestRun_FinalizationProviderErrorIsObservable(t *testing.T) {
 		},
 		errs: map[int]error{1: errors.New("provider unavailable")},
 	}
-	var fallbacks []map[string]any
-	var turnEnds []Event
 	res, err := Run(context.Background(), Options{
 		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: client,
-		OnEvent: func(ev Event) {
-			if ev.Type == EventTurnEnd {
-				turnEnds = append(turnEnds, ev)
-			}
-		},
-		ExtensionEvent: func(name string, payload map[string]any) {
-			if name == "finalization_fallback" {
-				fallbacks = append(fallbacks, payload)
-			}
-		},
 	}, "loop")
-	if err != nil {
-		t.Fatalf("err = %v, want graceful D-90 fallback status", err)
+	if err == nil || !strings.Contains(err.Error(), "provider unavailable") {
+		t.Fatalf("err = %v, want provider unavailable", err)
 	}
-	if !strings.Contains(res.Text, "Stopped at the step limit (1)") || !strings.Contains(res.Text, "continue") {
-		t.Errorf("fallback text = %q, want D-90 status", res.Text)
+	if len(client.reqs) != 2 || len(client.reqs[1].Tools) == 0 {
+		t.Fatalf("requests = %d, second tools = %d, want 2 requests with tools in continued window", len(client.reqs), len(client.reqs[1].Tools))
 	}
-	if !strings.Contains(res.Text, "provider unavailable") {
-		t.Errorf("fallback text lost the provider error cause: %q", res.Text)
+	if res.Outcome.Reason != FinishProviderError || !strings.Contains(res.Outcome.Error, "provider unavailable") {
+		t.Errorf("outcome = %+v, want provider_error with masked cause", res.Outcome)
 	}
-	if len(client.reqs) != 2 || len(client.reqs[1].Tools) != 0 {
-		t.Fatalf("requests = %d, final tools = %d, want 2 requests and text-only finalization", len(client.reqs), len(client.reqs[1].Tools))
+	if res.Outcome.Windows != 2 || res.Outcome.Steps != 2 || res.Outcome.ToolCalls != 1 {
+		t.Errorf("outcome counters = %+v, want windows=2 steps=2 tool_calls=1", res.Outcome)
 	}
-	if len(fallbacks) != 1 {
-		t.Fatalf("finalization_fallback events = %d, want 1", len(fallbacks))
-	}
-	if fallbacks[0]["reason"] != finalizationReasonStepLimit || fallbacks[0]["cause"] != finalizationCauseProviderError {
-		t.Errorf("fallback payload = %+v, want reason=step_limit cause=provider_error", fallbacks[0])
-	}
-	if got := fmt.Sprint(fallbacks[0]["error"]); !strings.Contains(got, "provider unavailable") {
-		t.Errorf("fallback error detail = %q, want provider error text", got)
-	}
-	if len(res.Messages) != 4 {
-		t.Errorf("messages = %d, want 4 including fallback status", len(res.Messages))
-	}
-	if len(turnEnds) == 0 || !strings.Contains(turnEnds[len(turnEnds)-1].Delta, "provider unavailable") {
-		t.Errorf("turn_end events = %+v, want observable fallback status", turnEnds)
+	if len(res.Messages) != 3 || res.Messages[2].Role != "user" {
+		t.Errorf("messages = %d, want user, tool_use, tool_result (no synthetic fallback)", len(res.Messages))
 	}
 }
 
-func TestRun_FinalizationEmptyFallback(t *testing.T) {
+func TestRun_StepCheckpointSurvivesManyProductiveSteps(t *testing.T) {
 	dir := t.TempDir()
-	fc := &fakeClient{responses: []*llm.Response{
-		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}}},
-		{Content: []llm.ContentBlock{{Type: "thinking", Thinking: "no text"}}},
-	}}
-	var fallbacks []map[string]any
-	var turnEnds []Event
+	var calls int32
+	reg := tools.NewRegistry()
+	reg.Register(tools.Tool{
+		Name: "poll", Description: "returns a fresh value on each call",
+		Schema: map[string]any{"type": "object"},
+		Handler: func(context.Context, string, json.RawMessage, tools.Policy) (tools.Result, error) {
+			return tools.Result{Output: fmt.Sprintf("value-%d", atomic.AddInt32(&calls, 1))}, nil
+		},
+	})
+	const toolSteps = 250
+	fc := &fakeClient{}
+	for i := 0; i < toolSteps; i++ {
+		fc.responses = append(fc.responses, &llm.Response{Content: []llm.ContentBlock{{
+			Type: "tool_use", ID: fmt.Sprintf("call_%d", i), Name: "poll", Input: json.RawMessage(`{}`),
+		}}})
+	}
+	fc.responses = append(fc.responses, &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}})
+	var checkpoints int
 	res, err := Run(context.Background(), Options{
-		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: fc,
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 100, Client: fc, Registry: reg,
 		OnEvent: func(ev Event) {
-			if ev.Type == EventTurnEnd {
-				turnEnds = append(turnEnds, ev)
+			if ev.Type == EventStepCheckpoint {
+				checkpoints++
 			}
 		},
-		ExtensionEvent: func(name string, payload map[string]any) {
-			if name == "finalization_fallback" {
-				fallbacks = append(fallbacks, payload)
-			}
-		},
-	}, "loop")
-	if err != nil {
-		t.Fatalf("err = %v, want graceful fallback status", err)
+	}, "long productive task")
+	if err != nil || res.Text != "done" {
+		t.Fatalf("Run = %q err=%v, want done without stopping at max-steps", res.Text, err)
 	}
-	if !strings.Contains(res.Text, "Stopped at the step limit (1)") || !strings.Contains(res.Text, "continue") {
-		t.Errorf("fallback text = %q, want D-90 status with continue hint", res.Text)
+	if len(fc.reqs) != toolSteps+1 {
+		t.Errorf("requests = %d, want %d", len(fc.reqs), toolSteps+1)
 	}
-	if !strings.Contains(res.Text, "empty response") {
-		t.Errorf("fallback text = %q, want observable empty-response cause", res.Text)
+	if checkpoints != 2 {
+		t.Errorf("checkpoints = %d, want 2 (at 100 and 200 productive steps)", checkpoints)
 	}
-	if len(fc.reqs) != 2 || len(fc.reqs[1].Tools) != 0 {
-		t.Errorf("finalization requests = %d tools=%d, want 2 requests and no tools", len(fc.reqs), len(fc.reqs[1].Tools))
+	if res.Outcome.Reason != FinishCompleted || res.Outcome.Steps != toolSteps+1 ||
+		res.Outcome.ToolCalls != toolSteps || res.Outcome.Windows != 3 {
+		t.Errorf("outcome = %+v, want completed steps=%d tool_calls=%d windows=3", res.Outcome, toolSteps+1, toolSteps)
 	}
-	if len(fallbacks) != 1 || fallbacks[0]["reason"] != finalizationReasonStepLimit || fallbacks[0]["cause"] != finalizationCauseEmptyResponse {
-		t.Errorf("finalization_fallback payloads = %+v, want reason=step_limit cause=empty_response", fallbacks)
+}
+
+func TestRun_UserAbortedOutcome(t *testing.T) {
+	dir := t.TempDir()
+	client := &erroredClient{errs: map[int]error{0: context.Canceled}}
+	res, err := Run(context.Background(), Options{WorkDir: dir, Model: "m1", Client: client}, "loop")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
 	}
-	if len(turnEnds) == 0 || !strings.Contains(turnEnds[len(turnEnds)-1].Delta, "Stopped at the step limit (1)") {
-		t.Errorf("turn_end events = %+v, want fallback status turn", turnEnds)
-	}
-	if len(res.Messages) != 4 {
-		t.Errorf("messages = %d, want 4 including fallback status", len(res.Messages))
+	if res.Outcome.Reason != FinishUserAborted {
+		t.Errorf("outcome = %+v, want user_aborted", res.Outcome)
 	}
 }
 
