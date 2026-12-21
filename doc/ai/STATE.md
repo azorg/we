@@ -2467,3 +2467,21 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   PASS; `make check` PASS (`we 0.0.1+9ebfa10`, tmux 52/52,
   `build/bugs/0055/check.log`). Коммит `e5557c8`; push не выполнялся
   (`D-07`).
+
+## Сессия 2026-12-21: история ввода TUI — BUG 0056 ИСПРАВЛЕН
+
+- По сообщению Автора «Выбор в меню мастера попадает в историю чата»
+  заведён и исправлен BUG 0056 (P1): ответы мастера `/config models`
+  (меню/`Tab`, скрытый `api-key`), energy/trust и навигационные строки
+  line-режима попадали в общую историю ввода чата (`Up/Down`).
+- Код: `internal/tui/editor.go` — `inputHistoryDisabled()` +
+  фильтрация `recordHistory`/`historyPrevious`/`historyNext`;
+  `internal/tui/tui.go` (`runLineLoop`) — `nil` вместо общего
+  `cliui.History` для модальных промптов; `SPEC-T` §2.1.4 уточнена.
+- Регресс: `internal/tui/input_history_test.go` (4 теста; до фикса FAIL
+  `build/bugs/0056/repro.log`, после PASS `build/bugs/0056/after.log`);
+  `go test ./internal/tui -count=1` PASS; `make check` PASS
+  (`we 0.0.1+d0373cb`, tmux 52/52, `blanklines-check` PASS); tmux/PTY
+  артефакты в `build/bugs/0056/`. Документ
+  `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md`. Push не
+  выполнялся (`D-07`).

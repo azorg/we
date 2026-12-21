@@ -675,9 +675,22 @@ func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow in
 	s.cursor = target.start + editorRuneIndexAtVisualCol(s.editBuffer[target.start:target.end], moveCol)
 }
 
+// inputHistoryDisabled reports whether the active prompt is a transient modal
+// question whose answers must not be stored in or recalled from the shared
+// chat input history.
+func (s *session) inputHistoryDisabled() bool {
+	if s.wizard || s.energyWizard || s.trustPrompt || s.trustMenu != nil ||
+		s.cfgMenu != nil || s.modelMenu != nil || s.picker != "" ||
+		s.pendingApproval != nil || s.pendingRedaction != nil ||
+		s.searchOpen || s.observing != "" {
+		return true
+	}
+	return s.ui != nil && s.ui.hasDialog()
+}
+
 // historyPrevious loads the previous history entry into the editor.
 func (s *session) historyPrevious() {
-	if len(s.hist) == 0 {
+	if s.inputHistoryDisabled() || len(s.hist) == 0 {
 		return
 	}
 	if s.histIdx == len(s.hist) {
@@ -693,6 +706,9 @@ func (s *session) historyPrevious() {
 
 // historyNext loads the next history entry or restores the draft.
 func (s *session) historyNext() {
+	if s.inputHistoryDisabled() {
+		return
+	}
 	if s.histIdx < len(s.hist)-1 {
 		s.histIdx++
 		s.editBuffer = []rune(s.hist[s.histIdx])
@@ -749,6 +765,9 @@ func (s *session) moveDown() {
 }
 
 func (s *session) recordHistory(text string) {
+	if s.inputHistoryDisabled() {
+		return
+	}
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return

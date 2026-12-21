@@ -4358,3 +4358,34 @@
   `build/bugs/0055/check.log`); `make index`/`trace-check`/
   `blanklines-check` PASS. Коммит `e5557c8`; push не выполнялся
   (`D-07`); чужие правки дерева не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По сообщению Автора «Выбор в меню мастера попадает в историю чата»
+  заведён и исправлен BUG 0056 (P1): общая история ввода редактора TUI
+  (`s.hist`, `Up/Down`) не отделялась от ответов переходных модальных
+  режимов. Ответы мастера `/config models` (включая выбор из меню `Tab` и
+  скрытый `api-key`), energy-мастера, trust-вопроса и навигационные
+  строки line-режима записывались в историю чата, а `Up` в вопросе мастера
+  подставлял строку чата; скрытый секрет можно было вызвать в обычном
+  поле ввода.
+- Код: `internal/tui/editor.go` — предикат `inputHistoryDisabled()`
+  (wizard/energy/trustPrompt/trustMenu/cfgMenu/modelMenu/picker/
+  pendingApproval/pendingRedaction/search/observing/dialog), проверка в
+  `recordHistory`, `historyPrevious`, `historyNext`;
+  `internal/tui/tui.go` (`runLineLoop`) передаёт `nil` вместо общего
+  `cliui.History` для модальных промптов. Уточнён `SPEC-T` §2.1.4
+  (история ввода — только сообщения/команды чата).
+- Регресс: `internal/tui/input_history_test.go`
+  (`TestWizardAnswersNotInChatHistory`, `TestTrustPromptAnswerNotInChatHistory`,
+  `TestEnergyWizardAnswerNotInChatHistory`, `TestModalInputHistoryDisabled`);
+  до фикса FAIL (`build/bugs/0056/repro.log`), после PASS
+  (`build/bugs/0056/after.log`); `go test ./internal/tui -count=1` PASS.
+- Проверки: `make check` PASS (`we 0.0.1+d0373cb`, tmux 52/52,
+  `blanklines-check` PASS, лог `build/bugs/0056/check.log`); живой tmux
+  80x24 (`tmux-after-cancel-up.txt`, `tmux-normal-up.txt`) и PTY
+  line-режим (`line-pty.log`) подтверждают, что `Up` после мастера
+  возвращает команду чата, а не ответ мастера. Документ
+  `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md`; часть диффа
+  (`tui.go`, `SPEC-T`) вошла в параллельный коммит `e5557c8`. Push не
+  выполнялся (`D-07`).
