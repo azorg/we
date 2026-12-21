@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 15 (ОТКРЫТ 10, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
+Активный долг: 16 (ОТКРЫТ 11, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
 Не активный: 12 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 12, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
-Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 15 > 3
+Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
+Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 16 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -405,6 +405,20 @@
 - Обновлено: 2026-12-21
 - Ссылки: `doc/ai/research/0005.pi-tui-deep-analysis.md`, `doc/SPEC/SPEC-I-open-issues.md` (`OPEN-16`/`OPEN-17`)
 
+### TD-029
+- Приоритет: P3
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Автоподсветка команд в рендере транскрипта TUI красит любой текст (LLM, инструменты, пользователь, сервис), включая подстроки путей (`foo/config/bar`)
+- Пакеты: `internal/tui/transcript.go`, `internal/tui/tui.go`, `internal/tui/hints_test.go`, `internal/tui/trust_menu.go`, `internal/tui/redaction_prompt.go`, `internal/tui/editor.go`, `doc/SPEC/SPEC-T-tui-pi-parity.md`
+- Источник: `doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md`; сообщение Автора 2026-12-21: «При отображении текста в окне журнала комнды (типа /config или /redaction) подсвечиваются. Даже, если это вывод утилит… Подсвечивать нужно команды в тех сообщениях, кторые выводят комнады (например справка или подсказки TUI, но не вывод LLM)… Заоди BUG с подтверждением, запишем пока в техдолг»; уточнение «автоматическая подкраска ключевых слов - плохая идея»; `REQ-TUI-025`
+- Симптом/место: `appendTranscriptRow` (`internal/tui/transcript.go:1052`) безусловно вызывает `highlightHintLine` для каждой строки транскрипта (LLM/пользователь/инструмент/сервис); `highlightHintLine` (`internal/tui/tui.go:424-444`) ищет `strings.Contains` без границы токена и без учёта вида элемента, поэтому `/config` в `foo/config/bar`, `/redaction`, `/help`, `/models` и `we models|auth|config` подсвечиваются в произвольном тексте и выводе утилит; `/help` и подсказки должны подсвечиваться (`REQ-TUI-025`); подтверждено репро `TestRepro0069` (FAIL; артефакт `build/bugs/0069/repro-before.txt`), происхождение `b4bff65`/`8a1d653`
+- Риск: ложная подсветка вводит в заблуждение (часть пути/текста выглядит командой), нарушена область `REQ-TUI-025`; данные/работа не ломаются (визуальный дефект); регресс не ловится — нет негативных тестов на отсутствие подсветки в произвольном выводе
+- Решение/объём: выполнить фикс BUG 0069: ограничить подсветку команд сообщениями-справкой/подсказками (не применять к произвольному тексту LLM/пользователя/инструментов/сервиса), матчинг по границе токена (`foo/config/bar` — не команда), сохранить подсветку `/help` и подсказок (стартовый бриф, настройка, trust/redaction/approval); добавить регресс-тесты (негативные + позитивные, граница токена), при необходимости tmux-чек; минимальный дифф без смены контрактов/архитектуры; закрыть BUG 0069 и `TD-029` с доказательством
+- План/баг: `doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0069.transcript-keyword-highlight-all-output.md`, `doc/SPEC/SPEC.md` (`REQ-TUI-025`), `doc/SPEC/SPEC-T-tui-pi-parity.md` (`REQ-TUI-025`), `internal/tui/transcript.go:1052`, `internal/tui/tui.go:424-444`
+
 ## Журнал изменений состояний (append-only)
 
 2026-12-19: TD-001, TD-002, TD-003 — реестр заведён по аудиту 0049 и запросу Автора; статус В РАБОТЕ, планы 0050–0057 заведены.
@@ -424,3 +438,4 @@
 2026-12-21: TD-007 — ЗАКРЫТ: валидатор `validateToolSchema` (`internal/cmd/tool_schema.go`) проверяет вложенные типы JSON Schema при загрузке инструментов расширений и MCP; невалидный инструмент пропускается с предупреждением; unit `TestValidateToolSchemaValid`/`TestValidateToolSchemaInvalid`, интеграционные `TestRegisterExtensionRejectsInvalidToolSchema`/`TestRegisterMCPRejectsInvalidToolSchema`; `PARITY.tsv` `P-015` — `match` (схемы валидируются на загрузке); `go test ./internal/cmd ./pkg/ext ./pkg/mcp ./internal/llm ./internal/tools` PASS.
 2026-12-21: TD-012 — ЗАКРЫТ: tmux `UI-065` (окно прокрутки редактора с завершающим `\n`) и `UI-066` (ответы модальных мастеров не пишутся в историю редактора), `scripts/tui-tmux-test.py` — 57/57 PASS; `doc/ai/qa/TUI-CHECKS.tsv`, SKILL (`UI-001..066`), `0001.tui-pi-parity.md`, журналы BUG 0038 §12 / BUG 0056 §12.
 2026-12-21: TD-011 — ЗАКРЫТ: word-aware перенос редактора (по последнему пробелу перед словом, CJK-границы, принудительный для длинных слов) и ширина `cols-1` (79 на 80 колонках); unit `TestEditorVisualRowsWordWrap`/`TestEditorWrapWidthReservesCursorColumn`/`TestSoftWrapWordAwareUpDown`, tmux `UI-067` (58/58 PASS), `SPEC-T` §2.1.4, журнал BUG 0037 §12.
+2026-12-21: TD-029 — заведён по указанию Автора («Заоди BUG с подтверждением, запишем пока в техдолг»): BUG 0069 — автоподсветка команд в рендере транскрипта TUI (`transcript.go:1052` + `tui.go:424-444`) красит любой текст (LLM/инструменты/пользователь/сервис), включая `foo/config/bar`; подтверждено репро `TestRepro0069` (артефакт `build/bugs/0069/repro-before.txt`); `REQ-TUI-025`; активный долг +1.
