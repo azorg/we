@@ -10,8 +10,12 @@ is exposed as the `beep_test` tool for a manual smoke test.
 | File | Purpose |
 |---|---|
 | `manifest.yaml` | Extension manifest: name, runtime `lua`, `agent_end` hook, permissions |
-| `main.lua` | Lua entry point: `register()`/`invoke()`/`event()` hooks and the `beep_test` tool |
-| `beep.wav` | Two 880 Hz tones, 0.16 s each with a 0.18 s gap (0.500 s total, 44.1 kHz mono 16-bit PCM) |
+| `main.lua` | Lua entry point: `register()`/`invoke()`/`event()` hooks, `beep_test` tool, and the WAV generator |
+
+`beep.wav` is not stored in git (a binary blob is not reviewable). The
+extension generates it on the first launch in the user runtime directory:
+two 880 Hz tones, 0.16 s each with a 0.18 s gap (0.500 s total, 44.1 kHz
+mono 16-bit PCM, 44,144 bytes).
 
 ## Requirements
 
@@ -19,10 +23,12 @@ is exposed as the `beep_test` tool for a manual smoke test.
   (`pulseaudio-utils`) available in `PATH`.
 - `XDG_RUNTIME_DIR` pointing to the user runtime directory
   (`/run/user/<uid>`) or an explicit `PULSE_SERVER` value. When neither is
-  set, `main.lua` falls back to `/run/user/1000`; edit
-  `FALLBACK_RUNTIME_DIR` in `main.lua` if the account uses another uid.
-- The extension is installed as `~/.we/ext/beep` because `main.lua` resolves
-  the sound file as `$HOME/.we/ext/beep/beep.wav`.
+  set, the extension falls back to the `fallback_runtime_dir` parameter
+  (`/run/user/1000` by default; change it for another uid, see Parameters).
+- The generated `beep.wav` is written to the runtime directory
+  (`$XDG_RUNTIME_DIR/beep.wav`, or `<fallback_runtime_dir>/beep.wav`); the
+  manifest grants `fs.read`/`fs.write` only under `/run/user`, the standard
+  Linux runtime root (`/run/user/<uid>` is mode `0700` and user-private).
 
 ## Install and use
 
@@ -44,8 +50,9 @@ we ext invoke ~/.we/ext/beep beep_test '{}'
 we ext list
 ```
 
-After that, the two-tone signal is played automatically at the end of an
-agent run in both `we run` and the TUI (`agent_end`).
+The first `we ext invoke` or `we run`/TUI `agent_end` creates `beep.wav` in
+the runtime directory. After that, the two-tone signal is played
+automatically at the end of an agent run in both `we run` and the TUI.
 
 ## Parameters
 
@@ -62,7 +69,7 @@ to change the sound without touching `main.lua`:
   "volume": 65536,
   "client_name": "we-beep",
   "fallback_runtime_dir": "/run/user/1000",
-  "sound_relpath": ".we/ext/beep/beep.wav"
+  "sound_relpath": "beep.wav"
 }
 ```
 
@@ -71,7 +78,7 @@ to change the sound without touching `main.lua`:
 | `volume` | `65536` | PulseAudio linear volume, `0` (silent) to `65536` (100%); passed to `paplay` as `--volume` |
 | `client_name` | `we-beep` | Client name shown by PulseAudio tools (`--client-name`) |
 | `fallback_runtime_dir` | `/run/user/1000` | Runtime directory used when `XDG_RUNTIME_DIR` is empty; change it if the account uses another uid |
-| `sound_relpath` | `.we/ext/beep/beep.wav` | Sound file path relative to `HOME` |
+| `sound_relpath` | `beep.wav` | Generated sound file path relative to the runtime directory |
 
 The defaults are also the built-in fallback in `main.lua`, so the extension
 keeps working if the file is absent or a key is missing. Values are read when
@@ -85,9 +92,11 @@ The manifest is deny-by-default and requests only what the sound playback
 needs:
 
 - `exec: [paplay]` - the only executable the extension may run (no shell).
-- `secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]` - environment variable
-  names, not secret values; used to locate `beep.wav` and the PulseAudio
+- `secrets: [XDG_RUNTIME_DIR, PULSE_SERVER]` - environment variable names,
+  not secret values; used to locate the runtime directory and PulseAudio
   socket.
+- `fs.read`/`fs.write: ["/run/user"]` - user runtime directory; the extension
+  creates only `beep.wav` there on first use.
 - `storage: true` - per-extension parameter file `~/.we/ext-state/beep.json`.
 
 `we.exec.run` sanitises the child environment, so the extension passes
@@ -105,12 +114,15 @@ is short on purpose: `we.exec.run` is synchronous and `agent_end` waits for
   there is no fallback terminal bell.
 - Hook invocation is synchronous, so a longer replacement WAV delays the end
   of the run (up to the extension timeout).
+- The runtime directory must be under `/run/user` (the manifest grants only
+  that subtree); custom `XDG_RUNTIME_DIR` elsewhere needs a manifest update.
 
 ## Automated checks
 
-The repository already covers this extension's behaviour without requiring
-real audio: `internal/cmd/ext_sound_test.go`
+Go unit tests for this extension live next to the Lua runtime tests:
+`pkg/ext/beep_extension_test.go` loads `extensions/beep` through
+`ext.StartLua` with stubbed `paplay` and temporary storage, and verifies the
+`agent_end` hook, `beep_test`, parameter values, generated WAV bytes and the
+first-run write. The repository also has `internal/cmd/ext_sound_test.go`
 (`TestAgentEndSoundExtensionInvokesPaplay`) and the `E2E-017` sound case in
-`e2e/sound_test.go` (fixture `e2e/testdata/sound-notify/`) use a stubbed
-`paplay` and verify the `agent_end` event, the explicit `--server` argument
-and the sanitised child environment.
+`e2e/sound_test.go` (fixture `e2e/testdata/sound-notify/`).

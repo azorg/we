@@ -8,7 +8,10 @@ description:
 entry: main.lua
 permissions:
   exec: [paplay]
-  secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]
+  secrets: [XDG_RUNTIME_DIR, PULSE_SERVER]
+  fs:
+    read: ["/run/user"]
+    write: ["/run/user"]
   storage: true
 provides:
   hooks: [agent_end]
