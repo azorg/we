@@ -592,7 +592,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 					truncatedText.Reset()
 					continuingText = false
 				}
-				emit(Event{Type: EventTurnEnd, Delta: turnText})
+				emit(Event{Type: EventTurnEnd, Delta: turnText, HasToolCalls: true})
 				results := a.truncatedToolResults(calls, emit)
 				a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
 				decision, err := a.finishTurn(ctx, sanitized, results, usage)
@@ -612,9 +612,9 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			if strings.TrimSpace(text) == "" {
 				partial := truncatedText.String()
 				if partial != "" {
-					emit(Event{Type: EventTurnEnd, Delta: partial})
+					emit(Event{Type: EventTurnEnd, Delta: partial, Final: true})
 				} else {
-					emit(Event{Type: EventTurnEnd, Delta: ""})
+					emit(Event{Type: EventTurnEnd, Delta: "", Final: true})
 				}
 				return a.result(partial, usage), fmt.Errorf("core: model response truncated by max-tokens limit (%d); increase max-tokens", a.opts.MaxTokens)
 			}
@@ -622,7 +622,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			truncatedText.WriteString(text)
 			if truncations > maxTruncatedContinuations {
 				prefix := truncatedText.String()
-				emit(Event{Type: EventTurnEnd, Delta: prefix})
+				emit(Event{Type: EventTurnEnd, Delta: prefix, Final: true})
 				return a.result(prefix, usage), maxTokensContinuationError(a.opts.MaxTokens)
 			}
 			// Keep streamed deltas for one combined assistant turn and ask the
@@ -645,7 +645,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			}
 		}
 		a.messages = append(a.messages, assistantMessage)
-		emit(Event{Type: EventTurnEnd, Delta: text})
+		emit(Event{Type: EventTurnEnd, Delta: text, HasToolCalls: len(toolUses) > 0, Final: len(toolUses) == 0})
 		a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "tool_calls": len(toolUses)})
 		if len(toolUses) == 0 {
 			if strings.TrimSpace(text) == "" {
@@ -656,7 +656,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				return a.result("", usage), err
 			}
 			if decision == TurnEnd {
-				a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
+				a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "has_tool_calls": false, "final": true})
 				return a.result(text, usage), nil
 			}
 			if decision == TurnContinue || a.hasSteering() {
@@ -668,7 +668,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			}
 			return a.result(text, usage), nil
 		}
-		a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "tool_calls": len(toolUses)})
+		a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "tool_calls": len(toolUses), "has_tool_calls": len(toolUses) > 0, "final": len(toolUses) == 0})
 		results := a.executeToolBatch(ctx, toolUses, emit)
 		// Usage reported by executed subagent runs is part of the session:
 		// fold it into the running total and enforce the session limits.
@@ -1023,7 +1023,7 @@ func (a *Agent) stepLimitFallback(usage Usage, step int, cause string, causeErr 
 	a.messages = append(a.messages, llm.Message{
 		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
 	})
-	emit(Event{Type: EventTurnEnd, Delta: text})
+	emit(Event{Type: EventTurnEnd, Delta: text, Final: true})
 	message := map[string]any{
 		"role": "assistant", "text": text,
 		"reason": finalizationReasonStepLimit, "cause": cause,
@@ -1039,7 +1039,7 @@ func (a *Agent) stepLimitFallback(usage Usage, step int, cause string, causeErr 
 		fallback["error"] = maskedErr
 	}
 	a.emitExtension("message_end", message)
-	a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "reason": finalizationReasonStepLimit})
+	a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "reason": finalizationReasonStepLimit, "has_tool_calls": false, "final": true})
 	a.emitExtension("finalization_fallback", fallback)
 	return a.result(text, usage)
 }
@@ -1056,12 +1056,13 @@ func (a *Agent) progressStallFallback(usage Usage, step, repeats int, toolNames 
 	a.messages = append(a.messages, llm.Message{
 		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
 	})
-	emit(Event{Type: EventTurnEnd, Delta: text})
+	emit(Event{Type: EventTurnEnd, Delta: text, Final: true})
 	a.emitExtension("message_end", map[string]any{
 		"role": "assistant", "text": text, "reason": finalizationReasonProgressStall,
 	})
 	a.emitExtension("turn_end", map[string]any{
 		"step": step, "text": text, "reason": finalizationReasonProgressStall,
+		"has_tool_calls": false, "final": true,
 	})
 	a.emitExtension("finalization_fallback", map[string]any{
 		"reason": finalizationReasonProgressStall,

@@ -118,6 +118,15 @@ func BuildMenuTree() *menu.Tree {
 	addOption(BranchConfig, "strict-config", "Strict config", "treat unknown keys as errors", menu.ValueBool, false, true, false)
 	addOption(BranchConfig, "http-proxy", "HTTP proxy", "global HTTP/SOCKS5 proxy: http://user:password@host:port or socks5://user:password@host:port (anonymous omits credentials; default ports 3128/1080; empty inherits environment; not needed by default)", menu.ValueString, false, true, true)
 
+	addSection(BranchConfig, "output", "Output", "transcript verbosity, collapse and timings", true, false)
+	addOption("config:output", "level", "Level", "verbosity: quiet, normal, verbose or debug", menu.ValueEnum, true, false, false)
+	addOption("config:output", "thinking", "Thinking", "reasoning visibility: inherit, hidden, head or full", menu.ValueEnum, true, false, false)
+	addOption("config:output", "tools", "Tools", "tool result visibility: inherit, hidden, head or full", menu.ValueEnum, true, false, false)
+	addOption("config:output", "timings", "Timings", "timing detail: off, steps, steps+tools or full", menu.ValueEnum, true, false, false)
+	addOption("config:output", "preview-lines", "Preview lines", "tool result head preview lines (1..100)", menu.ValueInt, true, false, false)
+	addOption("config:output", "thinking-lines", "Thinking lines", "reasoning head preview lines (1..100)", menu.ValueInt, true, false, false)
+	addOption("config:output", "expand-all", "Expand all", "start with thinking and tool blocks expanded", menu.ValueBool, true, false, false)
+
 	addSection(BranchConfig, "ui", "UI", "interface settings", true, false)
 	addOption("config:ui", "lang", "Language", "interface language: auto, ru or en", menu.ValueEnum, true, false, false)
 

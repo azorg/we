@@ -1317,9 +1317,15 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 	case "app.tool.toggle":
 		s.toolExpanded = !s.toolExpanded
+		if s.toolExpanded {
+			s.toolsRevealed = true
+		}
 		s.sayService("tool output: " + map[bool]string{true: "expanded", false: "collapsed"}[s.toolExpanded])
 	case "app.thinking.toggle":
 		s.thinkingExpanded = !s.thinkingExpanded
+		if s.thinkingExpanded {
+			s.thinkingRevealed = true
+		}
 		if s.hideThinking {
 			s.hideThinking = false
 		}
@@ -2308,7 +2314,8 @@ func (s *session) handleApprovalKey(b byte) {
 	}
 	d := approvalDecisionFromRaw(string(b), call.req)
 	s.pendingApproval = nil
-	s.transcript = append(s.transcript, approvalDecisionLine(d, call.req))
+	line := approvalDecisionLine(d, call.req)
+	s.appendElement(transcriptElement{Kind: entryService, Lines: []string{line}, Roles: []string{classifyServiceRole(line)}})
 	select {
 	case call.resp <- d:
 	default:

@@ -112,6 +112,8 @@ flags > env > config file > defaults. API keys are stored separately in
   - [func (Config) EffectiveDefaultThinkingLevel](#Config.EffectiveDefaultThinkingLevel)
   - [func (Config) EffectiveModelPatterns](#Config.EffectiveModelPatterns)
   - [func (Config) EffectiveSessionDir](#Config.EffectiveSessionDir)
+  - [func (Config) EffectiveThinkingMode](#Config.EffectiveThinkingMode)
+  - [func (Config) EffectiveToolsMode](#Config.EffectiveToolsMode)
   - [func (Config) ListModels](#Config.ListModels)
   - [func (Config) ListProviders](#Config.ListProviders)
   - [func (*Config) MutateModel](#Config.MutateModel)
@@ -157,6 +159,7 @@ flags > env > config file > defaults. API keys are stored separately in
   - [func FilterModels](#FilterModels)
   - [func FilterModelsByPatterns](#FilterModelsByPatterns)
 - [type ModelsFile](#ModelsFile)
+- [type OutputConfig](#OutputConfig)
 - [type PackageConfig](#PackageConfig)
 - [type PathsConfig](#PathsConfig)
 - [type Provider](#Provider)
@@ -240,6 +243,8 @@ const (
 <a name="MaxAutocompleteMaxVisible"></a>
 <a name="MaxFullscreenWheelScrollLines"></a>
 <a name="MinPositiveLimit"></a>
+<a name="MinOutputLines"></a>
+<a name="MaxOutputLines"></a>
 <a name="ConfigFileName"></a>
 <a name="ConfigAltYAMLName"></a>
 <a name="ConfigJSONName"></a>
@@ -284,6 +289,10 @@ const (
 	MaxFullscreenWheelScrollLines = 100
 	// MinPositiveLimit is the minimum value for positive resource limits.
 	MinPositiveLimit = 1
+	// MinOutputLines is the minimum output head preview line count.
+	MinOutputLines = 1
+	// MaxOutputLines is the maximum output head preview line count.
+	MaxOutputLines = 100
 	// ConfigFileName is the default YAML configuration file name.
 	ConfigFileName = "config.yaml"
 	// ConfigAltYAMLName is the alternate YAML configuration file name.
@@ -332,6 +341,13 @@ const (
 <a name="DefaultTpsWindowSeconds"></a>
 <a name="DefaultDoubleEscapeAction"></a>
 <a name="DefaultHideThinkingBlock"></a>
+<a name="DefaultOutputLevel"></a>
+<a name="DefaultOutputThinking"></a>
+<a name="DefaultOutputTools"></a>
+<a name="DefaultOutputTimings"></a>
+<a name="DefaultOutputPreviewLines"></a>
+<a name="DefaultOutputThinkingLines"></a>
+<a name="DefaultOutputExpandAll"></a>
 <a name="DefaultMouse"></a>
 <a name="DefaultCompactionEnabled"></a>
 <a name="DefaultCompactionReserveTokens"></a>
@@ -425,6 +441,20 @@ const (
 	DefaultDoubleEscapeAction = "tree"
 	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
 	DefaultHideThinkingBlock = false
+	// DefaultOutputLevel is the default transcript verbosity level.
+	DefaultOutputLevel = "normal"
+	// DefaultOutputThinking inherits reasoning visibility from the level.
+	DefaultOutputThinking = "inherit"
+	// DefaultOutputTools inherits tool visibility from the level.
+	DefaultOutputTools = "inherit"
+	// DefaultOutputTimings shows the summary line and tool durations.
+	DefaultOutputTimings = "steps+tools"
+	// DefaultOutputPreviewLines is the default tool-result head line count.
+	DefaultOutputPreviewLines = 8
+	// DefaultOutputThinkingLines is the default reasoning head line count.
+	DefaultOutputThinkingLines = 4
+	// DefaultOutputExpandAll starts with collapsed blocks by default.
+	DefaultOutputExpandAll = false
 	// DefaultMouse enables SGR mouse reporting.
 	DefaultMouse = true
 	// DefaultCompactionEnabled enables automatic context compaction.
@@ -702,7 +732,7 @@ func BranchFile(branch string) (string, bool)
 ```
 
 <a name="BuildMenuTree"></a>
-## func [BuildMenuTree](<tree.go#L60-L386>)
+## func [BuildMenuTree](<tree.go#L60-L395>)
 
 BuildMenuTree constructs the schema-addressed configuration menu tree.
 
@@ -711,7 +741,7 @@ func BuildMenuTree() *menu.Tree
 ```
 
 <a name="DefaultDir"></a>
-## func [DefaultDir](<config.go#L483-L492>)
+## func [DefaultDir](<config.go#L519-L528>)
 
 DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 
@@ -729,7 +759,7 @@ func DefaultKeybindings() map[string][]string
 ```
 
 <a name="DefaultPath"></a>
-## func [DefaultPath](<config.go#L506-L511>)
+## func [DefaultPath](<config.go#L542-L547>)
 
 DefaultPath returns the default config file path in dir.
 
@@ -756,7 +786,7 @@ func DeleteAPIKey(dir, provider string) error
 ```
 
 <a name="Docs"></a>
-## func [Docs](<config.go#L926-L928>)
+## func [Docs](<config.go#L962-L964>)
 
 Docs returns English YAML key comments generated from Go doc comments.
 
@@ -776,7 +806,7 @@ func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
 ```
 
 <a name="Find"></a>
-## func [Find](<config.go#L495-L503>)
+## func [Find](<config.go#L531-L539>)
 
 Find returns the first existing config file in dir or "".
 
@@ -785,7 +815,7 @@ func Find(dir string) string
 ```
 
 <a name="FormatIntMap"></a>
-## func [FormatIntMap](<pi_config.go#L748-L762>)
+## func [FormatIntMap](<pi_config.go#L819-L833>)
 
 FormatIntMap formats a string->int map in stable key order.
 
@@ -925,7 +955,7 @@ func MergeDefaultTools(base, overrides []string) []string
 ```
 
 <a name="Migrate"></a>
-## func [Migrate](<config.go#L1098-L1143>)
+## func [Migrate](<config.go#L1134-L1179>)
 
 Migrate adds new keys to an existing config file while preserving values
 and YAML comments; a missing file is created.
@@ -935,7 +965,7 @@ func Migrate(path string, backup, noComments bool) error
 ```
 
 <a name="ModelsPath"></a>
-## func [ModelsPath](<config.go#L716-L727>)
+## func [ModelsPath](<config.go#L752-L763>)
 
 ModelsPath returns the models configuration file path in dir (YAML default,
 JSON second/legacy).
@@ -945,7 +975,7 @@ func ModelsPath(dir string) string
 ```
 
 <a name="ModelsPathFor"></a>
-## func [ModelsPathFor](<config.go#L730-L745>)
+## func [ModelsPathFor](<config.go#L766-L781>)
 
 ModelsPathFor returns the models file sibling to configPath.
 
@@ -954,7 +984,7 @@ func ModelsPathFor(configPath string) string
 ```
 
 <a name="NormalizeCurrency"></a>
-## func [NormalizeCurrency](<config.go#L901-L906>)
+## func [NormalizeCurrency](<config.go#L937-L942>)
 
 NormalizeCurrency validates and upper-cases an optional ASCII currency code.
 
@@ -1044,7 +1074,7 @@ func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
 ```
 
 <a name="ParseIntMap"></a>
-## func [ParseIntMap](<pi_config.go#L765-L794>)
+## func [ParseIntMap](<pi_config.go#L836-L865>)
 
 ParseIntMap parses key=value comma-separated integer pairs.
 
@@ -1140,7 +1170,7 @@ func RedactionPolicyPath(dir string) string
 ```
 
 <a name="Render"></a>
-## func [Render](<config.go#L1163-L1180>)
+## func [Render](<config.go#L1199-L1216>)
 
 Render returns cfg as YAML (commented) or JSON bytes.
 
@@ -1149,7 +1179,7 @@ func Render(cfg Config, format string, noComments bool) ([]byte, error)
 ```
 
 <a name="Reset"></a>
-## func [Reset](<config.go#L1146-L1160>)
+## func [Reset](<config.go#L1182-L1196>)
 
 Reset removes config files from dir and returns removed paths.
 
@@ -1178,7 +1208,7 @@ func ResolveAPIKey(r Resolved, dir string) (string, error)
 ```
 
 <a name="Save"></a>
-## func [Save](<config.go#L932-L943>)
+## func [Save](<config.go#L968-L979>)
 
 Save writes cfg atomically: settings go to path (config.yaml|json), while
 providers/models/default-model are stored in the sibling models.yaml|json.
@@ -1208,7 +1238,7 @@ func SaveAuthEntry(dir, provider, typ, secret string) error
 ```
 
 <a name="SaveModels"></a>
-## func [SaveModels](<config.go#L947-L955>)
+## func [SaveModels](<config.go#L983-L991>)
 
 SaveModels writes only the models file (providers, default-model/default-ref,
 last-model) sibling to path; the settings file is not created or touched.
@@ -1228,7 +1258,7 @@ func SaveOAuthToken(dir, name, accessToken string) error
 ```
 
 <a name="SaveSettings"></a>
-## func [SaveSettings](<config.go#L959-L967>)
+## func [SaveSettings](<config.go#L995-L1003>)
 
 SaveSettings writes only the settings file at path (config.yaml/json); the
 sibling models file is not created or touched.
@@ -1436,7 +1466,7 @@ type BranchSummaryConfig struct {
 ```
 
 <a name="CompactionConfig"></a>
-## type [CompactionConfig](<config.go#L243-L255>)
+## type [CompactionConfig](<config.go#L270-L282>)
 
 CompactionConfig controls context compaction thresholds.
 
@@ -1457,7 +1487,7 @@ type CompactionConfig struct {
 ```
 
 <a name="Config"></a>
-## type [Config](<config.go#L21-L234>)
+## type [Config](<config.go#L21-L237>)
 
 Config is the effective user configuration for we.
 
@@ -1510,6 +1540,9 @@ type Config struct {
 
 	// HideThinkingBlock hides streaming thinking blocks in the TUI (default false).
 	HideThinkingBlock bool `yaml:"hide-thinking-block" json:"hide-thinking-block"`
+
+	// Output controls transcript verbosity, per-category visibility and timings.
+	Output OutputConfig `yaml:"output" json:"output"`
 
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
@@ -1679,7 +1712,7 @@ type Config struct {
 ```
 
 <a name="Default"></a>
-### func [Default](<config.go#L398-L480>)
+### func [Default](<config.go#L425-L516>)
 
 Default returns zero-config defaults.
 
@@ -1688,7 +1721,7 @@ func Default() Config
 ```
 
 <a name="Load"></a>
-### func [Load](<config.go#L515-L517>)
+### func [Load](<config.go#L551-L553>)
 
 Load reads effective configuration: defaults + config file + env overrides.
 A missing file is not an error (zero-config).
@@ -1698,7 +1731,7 @@ func Load(path string) (Config, error)
 ```
 
 <a name="LoadFile"></a>
-### func [LoadFile](<config.go#L521-L523>)
+### func [LoadFile](<config.go#L557-L559>)
 
 LoadFile reads configuration without applying environment overrides.
 It is used by the configuration service so env values are never persisted.
@@ -1708,7 +1741,7 @@ func LoadFile(path string) (Config, error)
 ```
 
 <a name="LoadWorkspace"></a>
-### func [LoadWorkspace](<config.go#L530-L532>)
+### func [LoadWorkspace](<config.go#L566-L568>)
 
 LoadWorkspace reads effective configuration for a workspace with the
 precedence flags > env > project > user > defaults (D-34). Project overlay
@@ -1777,6 +1810,25 @@ precedence config.session-dir > sessions.dir > paths.sessionDir > empty.
 func (c Config) EffectiveSessionDir() string
 ```
 
+<a name="Config.EffectiveThinkingMode"></a>
+### func (Config) [EffectiveThinkingMode](<pi_config.go#L520-L530>)
+
+EffectiveThinkingMode returns the effective reasoning visibility taking the
+legacy hide-thinking-block key into account (explicit output.thinking wins).
+
+```go
+func (c Config) EffectiveThinkingMode() string
+```
+
+<a name="Config.EffectiveToolsMode"></a>
+### func (Config) [EffectiveToolsMode](<pi_config.go#L533-L539>)
+
+EffectiveToolsMode returns the effective tool visibility override.
+
+```go
+func (c Config) EffectiveToolsMode() string
+```
+
 <a name="Config.ListModels"></a>
 ### func (Config) [ListModels](<models.go#L730-L796>)
 
@@ -1815,7 +1867,7 @@ func (c *Config) Normalize()
 ```
 
 <a name="Config.NormalizeExtended"></a>
-### func (*Config) [NormalizeExtended](<pi_config.go#L610-L675>)
+### func (*Config) [NormalizeExtended](<pi_config.go#L659-L746>)
 
 NormalizeExtended canonicalizes pi-compatible configuration values.
 
@@ -1927,7 +1979,7 @@ func (c *Config) UpdateProvider(name string, p Provider) error
 ```
 
 <a name="Config.Validate"></a>
-### func (Config) [Validate](<config.go#L777-L893>)
+### func (Config) [Validate](<config.go#L813-L929>)
 
 Validate checks configuration values.
 
@@ -2060,7 +2112,7 @@ func (kb *Keybindings) Set(action string, keys []string) error
 ```
 
 <a name="LimitsConfig"></a>
-## type [LimitsConfig](<config.go#L259-L298>)
+## type [LimitsConfig](<config.go#L286-L325>)
 
 LimitsConfig controls configurable resource limits for tools, providers,
 extensions and sessions (0 for session caps means unlimited).
@@ -2408,6 +2460,36 @@ type ModelsFile struct {
 }
 ```
 
+<a name="OutputConfig"></a>
+## type [OutputConfig](<config.go#L240-L261>)
+
+OutputConfig controls transcript output verbosity and collapse policy.
+
+```go
+type OutputConfig struct {
+	// Level selects overall transcript verbosity: quiet, normal, verbose or debug (default normal).
+	Level string `yaml:"level,omitempty" json:"level,omitempty"`
+
+	// Thinking overrides reasoning visibility: inherit, hidden, head or full (default inherit).
+	Thinking string `yaml:"thinking,omitempty" json:"thinking,omitempty"`
+
+	// Tools overrides tool-result visibility: inherit, hidden, head or full (default inherit).
+	Tools string `yaml:"tools,omitempty" json:"tools,omitempty"`
+
+	// Timings controls step/tool timing output: off, steps, steps+tools or full (default steps+tools).
+	Timings string `yaml:"timings,omitempty" json:"timings,omitempty"`
+
+	// PreviewLines is the number of tool-result lines shown in the head preview (1..100, default 8).
+	PreviewLines int `yaml:"preview-lines,omitempty" json:"preview-lines,omitempty"`
+
+	// ThinkingLines is the number of reasoning lines shown in the head preview (1..100, default 4).
+	ThinkingLines int `yaml:"thinking-lines,omitempty" json:"thinking-lines,omitempty"`
+
+	// ExpandAll starts with thinking and tool blocks fully expanded (default false).
+	ExpandAll bool `yaml:"expand-all,omitempty" json:"expand-all,omitempty"`
+}
+```
+
 <a name="PackageConfig"></a>
 ## type [PackageConfig](<pi_config.go#L193-L211>)
 
@@ -2504,7 +2586,7 @@ type ProviderInfo struct {
 ```
 
 <a name="RedactionConfig"></a>
-## type [RedactionConfig](<config.go#L311-L329>)
+## type [RedactionConfig](<config.go#L338-L356>)
 
 ```go
 type RedactionConfig struct {
@@ -2529,7 +2611,7 @@ type RedactionConfig struct {
 ```
 
 <a name="RedactionConfig.EffectivePolicy"></a>
-### func (RedactionConfig) [EffectivePolicy](<config.go#L372-L381>)
+### func (RedactionConfig) [EffectivePolicy](<config.go#L399-L408>)
 
 EffectivePolicy returns the normalized redaction policy (empty defaults to
 ask).
@@ -2539,7 +2621,7 @@ func (r RedactionConfig) EffectivePolicy() string
 ```
 
 <a name="RedactionConfig.EffectiveRedactionMarkers"></a>
-### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L347-L368>)
+### func (RedactionConfig) [EffectiveRedactionMarkers](<config.go#L374-L395>)
 
 EffectiveRedactionMarkers returns effective inline marker settings.
 
@@ -2548,7 +2630,7 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 ```
 
 <a name="RedactionMarkersConfig"></a>
-## type [RedactionMarkersConfig](<config.go#L332-L344>)
+## type [RedactionMarkersConfig](<config.go#L359-L371>)
 
 RedactionMarkersConfig configures explicit inline masking markers.
 
@@ -2908,7 +2990,7 @@ func PrepareSetupArea(area SetupAreaDef, st SetupState) []SetupStep
 ```
 
 <a name="Store"></a>
-## type [Store](<config.go#L384-L387>)
+## type [Store](<config.go#L411-L414>)
 
 Store is a file-backed configuration helper bound to an agent directory.
 
@@ -2920,7 +3002,7 @@ type Store struct {
 ```
 
 <a name="NewStore"></a>
-### func [NewStore](<config.go#L390-L395>)
+### func [NewStore](<config.go#L417-L422>)
 
 NewStore returns a Store for dir (DefaultDir when empty).
 
@@ -2929,7 +3011,7 @@ func NewStore(dir string) *Store
 ```
 
 <a name="Store.Load"></a>
-### func (*Store) [Load](<config.go#L763-L774>)
+### func (*Store) [Load](<config.go#L799-L810>)
 
 LoadStore loads configuration for the store's directory.
 
@@ -2938,7 +3020,7 @@ func (s *Store) Load(path string) (Config, error)
 ```
 
 <a name="Store.Save"></a>
-### func (*Store) [Save](<config.go#L1088-L1094>)
+### func (*Store) [Save](<config.go#L1124-L1130>)
 
 SaveStore saves cfg into the store directory.
 
@@ -3015,7 +3097,7 @@ type ToolsConfig struct {
 ```
 
 <a name="UIConfig"></a>
-## type [UIConfig](<config.go#L237-L240>)
+## type [UIConfig](<config.go#L264-L267>)
 
 UIConfig groups interface settings.
 

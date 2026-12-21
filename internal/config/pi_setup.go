@@ -63,6 +63,38 @@ func applyExtendedSetupKey(c *Config, key, raw string) (bool, error) {
 			return true, err
 		}
 		c.DefaultThinkingLevel = v
+	case "output.level":
+		if err := setEnum(&c.Output.Level, "quiet", "normal", "verbose", "debug"); err != nil {
+			return true, err
+		}
+	case "output.thinking":
+		if err := setEnum(&c.Output.Thinking, "inherit", "hidden", "head", "full"); err != nil {
+			return true, err
+		}
+	case "output.tools":
+		if err := setEnum(&c.Output.Tools, "inherit", "hidden", "head", "full"); err != nil {
+			return true, err
+		}
+	case "output.timings":
+		if err := setEnum(&c.Output.Timings, "off", "steps", "steps+tools", "full"); err != nil {
+			return true, err
+		}
+	case "output.preview-lines":
+		n, err := ParseInt(key, raw, MinOutputLines, false)
+		if err != nil || n > MaxOutputLines {
+			return true, fmt.Errorf("%s must be %d..%d", key, MinOutputLines, MaxOutputLines)
+		}
+		c.Output.PreviewLines = n
+	case "output.thinking-lines":
+		n, err := ParseInt(key, raw, MinOutputLines, false)
+		if err != nil || n > MaxOutputLines {
+			return true, fmt.Errorf("%s must be %d..%d", key, MinOutputLines, MaxOutputLines)
+		}
+		c.Output.ThinkingLines = n
+	case "output.expand-all":
+		if err := setBool(&c.Output.ExpandAll); err != nil {
+			return true, err
+		}
 	case "models":
 		setList(&c.Models)
 	case "thinkingBudgets":
@@ -380,6 +412,20 @@ func extendedSetupValue(cfg Config, key string) (string, bool) {
 		return cfg.DefaultProvider, true
 	case "defaultThinkingLevel":
 		return cfg.DefaultThinkingLevel, true
+	case "output.level":
+		return cfg.Output.Level, true
+	case "output.thinking":
+		return cfg.Output.Thinking, true
+	case "output.tools":
+		return cfg.Output.Tools, true
+	case "output.timings":
+		return cfg.Output.Timings, true
+	case "output.preview-lines":
+		return intStr(cfg.Output.PreviewLines), true
+	case "output.thinking-lines":
+		return intStr(cfg.Output.ThinkingLines), true
+	case "output.expand-all":
+		return boolStr(cfg.Output.ExpandAll), true
 	case "models":
 		return listStr(cfg.Models), true
 	case "thinkingBudgets":
@@ -541,6 +587,20 @@ func unsetExtendedSetupKey(c *Config, key string) (bool, error) {
 		c.DefaultProvider = ""
 	case "defaultThinkingLevel":
 		c.DefaultThinkingLevel = def.DefaultThinkingLevel
+	case "output.level":
+		c.Output.Level = def.Output.Level
+	case "output.thinking":
+		c.Output.Thinking = def.Output.Thinking
+	case "output.tools":
+		c.Output.Tools = def.Output.Tools
+	case "output.timings":
+		c.Output.Timings = def.Output.Timings
+	case "output.preview-lines":
+		c.Output.PreviewLines = def.Output.PreviewLines
+	case "output.thinking-lines":
+		c.Output.ThinkingLines = def.Output.ThinkingLines
+	case "output.expand-all":
+		c.Output.ExpandAll = def.Output.ExpandAll
 	case "models":
 		c.Models = nil
 	case "thinkingBudgets":

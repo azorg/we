@@ -29,6 +29,20 @@ const (
 	DefaultDoubleEscapeAction = "tree"
 	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
 	DefaultHideThinkingBlock = false
+	// DefaultOutputLevel is the default transcript verbosity level.
+	DefaultOutputLevel = "normal"
+	// DefaultOutputThinking inherits reasoning visibility from the level.
+	DefaultOutputThinking = "inherit"
+	// DefaultOutputTools inherits tool visibility from the level.
+	DefaultOutputTools = "inherit"
+	// DefaultOutputTimings shows the summary line and tool durations.
+	DefaultOutputTimings = "steps+tools"
+	// DefaultOutputPreviewLines is the default tool-result head line count.
+	DefaultOutputPreviewLines = 8
+	// DefaultOutputThinkingLines is the default reasoning head line count.
+	DefaultOutputThinkingLines = 4
+	// DefaultOutputExpandAll starts with collapsed blocks by default.
+	DefaultOutputExpandAll = false
 	// DefaultMouse enables SGR mouse reporting.
 	DefaultMouse = true
 	// DefaultCompactionEnabled enables automatic context compaction.

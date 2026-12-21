@@ -486,7 +486,56 @@ func (c Config) validateExtended() error {
 			return errors.New("config: skills/prompts/themes entries must be non-empty")
 		}
 	}
+	if err := validateOutput(c.Output); err != nil {
+		return err
+	}
 	return nil
+}
+
+// validateOutput validates output.* policy values fail-closed.
+func validateOutput(o OutputConfig) error {
+	if err := validateEnum("output.level", o.Level, "quiet", "normal", "verbose", "debug"); err != nil {
+		return err
+	}
+	if err := validateEnum("output.thinking", o.Thinking, "inherit", "hidden", "head", "full"); err != nil {
+		return err
+	}
+	if err := validateEnum("output.tools", o.Tools, "inherit", "hidden", "head", "full"); err != nil {
+		return err
+	}
+	if err := validateEnum("output.timings", o.Timings, "off", "steps", "steps+tools", "full"); err != nil {
+		return err
+	}
+	if o.PreviewLines < MinOutputLines || o.PreviewLines > MaxOutputLines {
+		return fmt.Errorf("config: invalid output.preview-lines %d (want %d..%d)", o.PreviewLines, MinOutputLines, MaxOutputLines)
+	}
+	if o.ThinkingLines < MinOutputLines || o.ThinkingLines > MaxOutputLines {
+		return fmt.Errorf("config: invalid output.thinking-lines %d (want %d..%d)", o.ThinkingLines, MinOutputLines, MaxOutputLines)
+	}
+	return nil
+}
+
+// EffectiveThinkingMode returns the effective reasoning visibility taking the
+// legacy hide-thinking-block key into account (explicit output.thinking wins).
+func (c Config) EffectiveThinkingMode() string {
+	mode := strings.ToLower(strings.TrimSpace(c.Output.Thinking))
+	switch mode {
+	case "hidden", "head", "full":
+		return mode
+	}
+	if c.HideThinkingBlock {
+		return "hidden"
+	}
+	return strings.ToLower(strings.TrimSpace(c.Output.Level))
+}
+
+// EffectiveToolsMode returns the effective tool visibility override.
+func (c Config) EffectiveToolsMode() string {
+	mode := strings.ToLower(strings.TrimSpace(c.Output.Tools))
+	if mode == "" {
+		return "inherit"
+	}
+	return mode
 }
 
 func validateBranchSummary(b BranchSummaryConfig) error {
@@ -618,6 +667,28 @@ func (c *Config) NormalizeExtended() {
 	c.FollowUpMode = strings.ToLower(strings.TrimSpace(c.FollowUpMode))
 	c.TreeFilterMode = strings.ToLower(strings.TrimSpace(c.TreeFilterMode))
 	c.FullscreenExitOutput = strings.ToLower(strings.TrimSpace(c.FullscreenExitOutput))
+	c.Output.Level = strings.ToLower(strings.TrimSpace(c.Output.Level))
+	if c.Output.Level == "" {
+		c.Output.Level = DefaultOutputLevel
+	}
+	c.Output.Thinking = strings.ToLower(strings.TrimSpace(c.Output.Thinking))
+	if c.Output.Thinking == "" {
+		c.Output.Thinking = DefaultOutputThinking
+	}
+	c.Output.Tools = strings.ToLower(strings.TrimSpace(c.Output.Tools))
+	if c.Output.Tools == "" {
+		c.Output.Tools = DefaultOutputTools
+	}
+	c.Output.Timings = strings.ToLower(strings.TrimSpace(c.Output.Timings))
+	if c.Output.Timings == "" {
+		c.Output.Timings = DefaultOutputTimings
+	}
+	if c.Output.PreviewLines == 0 {
+		c.Output.PreviewLines = DefaultOutputPreviewLines
+	}
+	if c.Output.ThinkingLines == 0 {
+		c.Output.ThinkingLines = DefaultOutputThinkingLines
+	}
 	c.FullscreenWheelScrollLines = strings.ToLower(strings.TrimSpace(c.FullscreenWheelScrollLines))
 	c.HTTPIdleTimeoutMs = strings.ToLower(strings.TrimSpace(c.HTTPIdleTimeoutMs))
 	c.Markdown.Mermaid = strings.ToLower(strings.TrimSpace(c.Markdown.Mermaid))

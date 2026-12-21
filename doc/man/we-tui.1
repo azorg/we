@@ -185,6 +185,19 @@ CLI: \fB/config <branch>\fR enters a branch and
 \fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR)
 and \fBauth\fR (\fIauth.yaml\fR).
 .PP
+TUI output uses typed transcript elements (user/thinking/tool/assistant/service):
+thinking persists after turn_end and toggles with Ctrl+T (hidden mode keeps a
+marker), intermediate assistant text has no Assistant: label, and only the
+final answer is marked Assistant:. Tool calls use per-tool summaries and previews
+(output.preview-lines, default 8; Ctrl+O expands; errors always show the cause),
+with raw JSON kept out of the header. In regular mode the transcript is
+append-only in native scrollback. Verbosity is configured in the output section:
+output.level (quiet|normal|verbose|debug), output.thinking/output.tools
+(inherit|hidden|head|full), output.timings (off|steps|steps+tools|full),
+output.preview-lines, output.thinking-lines and output.expand-all, via
+/config output.* or we config output.*; hide-thinking-block remains a compatible
+alias for output.thinking: hidden when inherit/unset.
+.PP
 Hotkeys follow pi defaults (for example Ctrl+L opens \fB/model\fR, Ctrl+P
 cycles scoped models, Ctrl+O expands tool output, Ctrl+T toggles thinking,
 Shift+Tab cycles thinking, Escape cancels); they can be viewed and rebound

@@ -67,6 +67,9 @@ type Config struct {
 	// HideThinkingBlock hides streaming thinking blocks in the TUI (default false).
 	HideThinkingBlock bool `yaml:"hide-thinking-block" json:"hide-thinking-block"`
 
+	// Output controls transcript verbosity, per-category visibility and timings.
+	Output OutputConfig `yaml:"output" json:"output"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 
@@ -231,6 +234,30 @@ type Config struct {
 
 	// envBaseURL is the runtime WE_BASE_URL override (not persisted).
 	envBaseURL string
+}
+
+// OutputConfig controls transcript output verbosity and collapse policy.
+type OutputConfig struct {
+	// Level selects overall transcript verbosity: quiet, normal, verbose or debug (default normal).
+	Level string `yaml:"level,omitempty" json:"level,omitempty"`
+
+	// Thinking overrides reasoning visibility: inherit, hidden, head or full (default inherit).
+	Thinking string `yaml:"thinking,omitempty" json:"thinking,omitempty"`
+
+	// Tools overrides tool-result visibility: inherit, hidden, head or full (default inherit).
+	Tools string `yaml:"tools,omitempty" json:"tools,omitempty"`
+
+	// Timings controls step/tool timing output: off, steps, steps+tools or full (default steps+tools).
+	Timings string `yaml:"timings,omitempty" json:"timings,omitempty"`
+
+	// PreviewLines is the number of tool-result lines shown in the head preview (1..100, default 8).
+	PreviewLines int `yaml:"preview-lines,omitempty" json:"preview-lines,omitempty"`
+
+	// ThinkingLines is the number of reasoning lines shown in the head preview (1..100, default 4).
+	ThinkingLines int `yaml:"thinking-lines,omitempty" json:"thinking-lines,omitempty"`
+
+	// ExpandAll starts with thinking and tool blocks fully expanded (default false).
+	ExpandAll bool `yaml:"expand-all,omitempty" json:"expand-all,omitempty"`
 }
 
 // UIConfig groups interface settings.
@@ -407,8 +434,17 @@ func Default() Config {
 		TpsWindowSeconds:    DefaultTpsWindowSeconds,
 		DoubleEscapeAction:  DefaultDoubleEscapeAction,
 		HideThinkingBlock:   DefaultHideThinkingBlock,
-		Mouse:               DefaultMouse,
-		Redaction:           RedactionConfig{},
+		Output: OutputConfig{
+			Level:         DefaultOutputLevel,
+			Thinking:      DefaultOutputThinking,
+			Tools:         DefaultOutputTools,
+			Timings:       DefaultOutputTimings,
+			PreviewLines:  DefaultOutputPreviewLines,
+			ThinkingLines: DefaultOutputThinkingLines,
+			ExpandAll:     DefaultOutputExpandAll,
+		},
+		Mouse:     DefaultMouse,
+		Redaction: RedactionConfig{},
 		Compaction: CompactionConfig{
 			Enabled:          DefaultCompactionEnabled,
 			ReserveTokens:    DefaultCompactionReserveTokens,
@@ -1258,6 +1294,33 @@ func applyEnv(cfg *Config) {
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_LANG")); v != "" {
 		cfg.UI.Lang = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_LEVEL")); v != "" {
+		cfg.Output.Level = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_THINKING")); v != "" {
+		cfg.Output.Thinking = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_TOOLS")); v != "" {
+		cfg.Output.Tools = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_TIMINGS")); v != "" {
+		cfg.Output.Timings = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_PREVIEW_LINES")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Output.PreviewLines = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_THINKING_LINES")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Output.ThinkingLines = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_EXPAND_ALL")); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			cfg.Output.ExpandAll = b
+		}
 	}
 }
 

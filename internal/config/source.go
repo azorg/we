@@ -300,7 +300,10 @@ var configScalarKeys = map[string]bool{
 	"branchSummary.enabled": true, "branchSummary.reserveTokens": true,
 	"branchSummary.keepRecentTokens": true, "branchSummary.skipPrompt": true,
 	"subagent-max-depth": true, "strict-config": true, "default-project-trust": true,
-	"hide-thinking-block":    true,
+	"hide-thinking-block": true,
+	"output.level":        true, "output.thinking": true, "output.tools": true,
+	"output.timings": true, "output.preview-lines": true,
+	"output.thinking-lines": true, "output.expand-all": true,
 	"http-proxy":             true,
 	"limits.bash-timeout-ms": true, "limits.bash-max-output-bytes": true,
 	"limits.read-max-bytes": true, "limits.search-max-lines": true,
@@ -411,6 +414,12 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 		return []string{"placeholder", "surrogate"}, nil
 	case "defaultThinkingLevel":
 		return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, nil
+	case "output.level":
+		return []string{"quiet", "normal", "verbose", "debug"}, nil
+	case "output.thinking", "output.tools":
+		return []string{"inherit", "hidden", "head", "full"}, nil
+	case "output.timings":
+		return []string{"off", "steps", "steps+tools", "full"}, nil
 	case "steeringMode", "followUpMode":
 		return []string{"one-at-a-time", "all"}, nil
 	case "treeFilterMode":
@@ -457,7 +466,7 @@ var configBoolKeys = map[string]bool{
 	"sessions.compaction.enabled":    true,
 	"sessions.branchSummary.enabled": true, "sessions.branchSummary.skipPrompt": true,
 	"branchSummary.enabled": true, "branchSummary.skipPrompt": true,
-	"strict-config": true, "hide-thinking-block": true,
+	"strict-config": true, "hide-thinking-block": true, "output.expand-all": true,
 	"offline": true, "telemetry": true, "fullscreenCopyOnSelect": true,
 	"showHardwareCursor": true, "clearOnShrink": true, "showTerminalProgress": true,
 	"showImages": true, "images.autoResize": true, "images.blockImages": true,

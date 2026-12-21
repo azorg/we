@@ -68,6 +68,14 @@ type Event struct {
 	Step     int
 	Window   int
 	MaxSteps int
+
+	// HasToolCalls reports whether a finalized turn requested tool calls
+	// (EventTurnEnd); intermediate assistant text is associated with them.
+	HasToolCalls bool
+
+	// Final reports whether a finalized turn is the final user-facing answer
+	// of the run (EventTurnEnd).
+	Final bool
 }
 
 // Pricing configures optional per-model API token prices (per 1M tokens) and

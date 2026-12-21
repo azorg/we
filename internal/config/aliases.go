@@ -177,6 +177,16 @@ func normalizeConfigAliases(root map[string]any) error {
 			}
 		}
 	}
+	if raw, ok := root["output"]; ok {
+		if m, ok := asStringMap(raw); ok {
+			normalizeKeyedMap(m, map[string]string{
+				"previewLines":  "preview-lines",
+				"thinkingLines": "thinking-lines",
+				"expandAll":     "expand-all",
+			})
+			root["output"] = m
+		}
+	}
 	for _, key := range []string{"httpIdleTimeoutMs", "fullscreenWheelScrollLines"} {
 		if v, ok := root[key]; ok {
 			if s, ok := scalarToString(v); ok {

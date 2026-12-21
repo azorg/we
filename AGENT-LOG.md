@@ -4471,3 +4471,41 @@
   0085). Исследование `0016.tui-output-verbosity.md` (категории вывода,
   «шумность», тайминги) — в дереве.
 - Гейты: `make check` PASS (we 0.0.1+ec7486c). Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: план 0086 — упорядоченный типизированный вывод TUI (REQ-TUI-038/039)
+
+- Реализованы S1–S5 плана `0086.plan-transcript-output.md` по ADR-0035/`D-123`:
+  - `internal/tui/transcript.go`: типизированная модель элементов
+    (`user/thinking/tool/assistant/service`), хронологический порядок,
+    thinking сохраняется после `turn_end` (маркер `thinking:`, голова
+    `thinking-lines`, подсказка `Ctrl+T`, скрытый режим
+    `thinking: hidden (Ctrl+T to show)`), промежуточный текст muted в
+    `Intermediate:` без `Assistant:`, `Assistant:` только финал;
+  - per-tool рендереры (`read/write/edit/bash/grep/find/ls/mcp/agent` +
+    generic fallback): сводка вызова, превью `preview-lines`, `Ctrl+O`,
+    ошибки с причиной/`exit code`, человекочитаемое время (`ms`/`s`/`m SSs`),
+    сырой JSON не в шапке;
+  - `internal/tui/regular.go`: `regular` печатает транскрипт append-only в
+    нативный scrollback (полные тела thinking/tool, `quiet`/`hidden` —
+    маркер, `Ctrl+T`/`Ctrl+O` не перерисовывают напечатанное);
+  - `internal/config`: секция `output` (7 ключей), fail-closed валидация,
+    дефолты `normal`/`inherit`/`steps+tools`/8/4/false, env/aliases,
+    legacy `hide-thinking-block` совместимость, дерево `/config` и команды
+    `we config output.*`/`/config output.*`;
+  - `internal/core`: аддитивные `EventTurnEnd.HasToolCalls/Final` и поля
+    extension `turn_end`;
+  - уровни `quiet|normal|verbose|debug`, override, `timings`, `expand-all`,
+    live-применение, per-step строки verbose/debug/full, конспект
+    `steps: N · time: Xs`.
+- Тесты: `internal/tui/transcript_output_test.go`, `internal/config/output_test.go`,
+  `internal/core/turn_event_test.go`, `internal/cmd/config_output_test.go`;
+  tmux `UI-062` (normal preview/`Ctrl+O`/per-tool), `UI-063` (regular
+  append-only scrollback >24 строк), обновлены счётчики дерева `/config`
+  (68→69 из-за секции `output`) в unit/PTY/tmux.
+- Документы: руководства RU/EN (раздел о выводе/категориях/`Ctrl+T`/`Ctrl+O`/
+  `output.*`), man `we-tui.1`/`we-tui.ru.1`, `TRACE-MAP/TRACE` и `EVIDENCE`
+  (`REQ-TUI-023/038/039` → PASS), план 0086 и реестр планов, протокол
+  `doc/ai/qa/0038.transcript-output.md`, `.agents/skills/we-tui-testing`.
+- Гейты: `make check` PASS (54 tmux-чека, PTY, confdocs/commands/docs-i18n/
+  glossary/parity/debt/trace/arch/blanklines/sast/secdev/safe-go/fuzz),
+  `make test-race` PASS. Push выполнен по явному указанию Автора.

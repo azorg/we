@@ -45,6 +45,7 @@ func generatedDocs() yconf.DocComments {
 				"Models":                     {"Models lists optional model patterns accepted as aliases for enabledModels."},
 				"Mouse":                      {"Mouse enables SGR mouse reporting (click/wheel) in the raw TUI."},
 				"Offline":                    {"Offline disables startup network operations (same as --offline/WE_OFFLINE)."},
+				"Output":                     {"Output controls transcript verbosity, per-category visibility and timings."},
 				"OutputPad":                  {"OutputPad sets horizontal padding for transcript content (0 or 1)."},
 				"Packages":                   {"Packages lists configured package sources and optional resource filters."},
 				"Paths":                      {"Paths overrides we data directories using pi-compatible names."},
@@ -78,6 +79,18 @@ func generatedDocs() yconf.DocComments {
 				"TuiMode":                    {"TuiMode selects fullscreen (alt-screen) or regular (native scrollback) TUI."},
 				"UI":                         {"UI groups interface settings (language, etc.)."},
 				"Warnings":                   {"Warnings collects non-fatal configuration diagnostics such as unknown keys (not persisted)."},
+			},
+		},
+		"github.com/azorg/we/internal/config.OutputConfig": {
+			Doc: []string{"OutputConfig controls transcript output verbosity and collapse policy."},
+			Fields: map[string][]string{
+				"ExpandAll":     {"ExpandAll starts with thinking and tool blocks fully expanded (default false)."},
+				"Level":         {"Level selects overall transcript verbosity: quiet, normal, verbose or debug (default normal)."},
+				"PreviewLines":  {"PreviewLines is the number of tool-result lines shown in the head preview (1..100, default 8)."},
+				"Thinking":      {"Thinking overrides reasoning visibility: inherit, hidden, head or full (default inherit)."},
+				"ThinkingLines": {"ThinkingLines is the number of reasoning lines shown in the head preview (1..100, default 4)."},
+				"Timings":       {"Timings controls step/tool timing output: off, steps, steps+tools or full (default steps+tools)."},
+				"Tools":         {"Tools overrides tool-result visibility: inherit, hidden, head or full (default inherit)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.RedactionConfig": {

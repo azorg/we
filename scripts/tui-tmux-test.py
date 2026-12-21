@@ -103,6 +103,10 @@ class Tmux:
         lines = out.splitlines()
         return lines
 
+    def capture_scrollback(self, name, start=300):
+        out = self.cmd("capture-pane", "-p", "-S", f"-{start}", "-t", name).stdout
+        return out.splitlines()
+
     def cursor(self, name):
         out = self.cmd("display-message", "-p", "-t", name, "#{cursor_x} #{cursor_y}").stdout.strip()
         parts = out.split()
@@ -1812,10 +1816,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             you_line = find_line("You:")
             check("38;5;45" in you_line and "48;5;236" in you_line and "\x1b[1m" in you_line,
                   f"UI-037 You label is not bright cyan on background: {you_line!r}")
-            check(re.search(r"You: +\x1b\[0m", you_line) is not None and you_line.rstrip().endswith("┃"),
+            check(re.search(r"You: +\x1b\[0m", you_line) is not None and you_line.rstrip().endswith(("┃", "│")),
                   f"UI-037 You label background does not cover the full row: {you_line!r}")
             you_tail = you_line.split("You:", 1)[1]
-            check("48;5;236" in you_tail and "┃" in you_tail,
+            check("48;5;236" in you_tail and any(g in you_tail for g in ("┃", "│")),
                   f"UI-037 You scrollbar cell lost row background: {you_line!r}")
             intermediate_line = find_line("Intermediate:")
             check("38;5;244" in intermediate_line and "\x1b[1m" not in intermediate_line and "48;5;" not in intermediate_line,
@@ -1826,13 +1830,13 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(re.search(r"Assistant: +\x1b\[0m", assistant_line) is not None,
                   f"UI-037 Assistant label background does not extend past label: {assistant_line!r}")
             assistant_tail = assistant_line.split("Assistant:", 1)[1]
-            check("48;5;235" in assistant_tail and "┃" in assistant_tail,
+            check("48;5;235" in assistant_tail and any(g in assistant_tail for g in ("┃", "│")),
                   f"UI-037 Assistant scrollbar cell lost row background: {assistant_line!r}")
             answer_line = find_line("FINAL-AFTER-TOOLS")
             check("38;5;252" in answer_line and "48;5;235" in answer_line and "\x1b[1m" not in answer_line,
                   f"UI-037 answer text must be normal contrast, not bold: {answer_line!r}")
             answer_tail = answer_line.split("FINAL-AFTER-TOOLS", 1)[1]
-            check(" " * 10 in answer_tail and "┃" in answer_tail and re.search(r"\x1b\[(?:0|49)m", answer_tail) is None,
+            check(" " * 10 in answer_tail and any(g in answer_tail for g in ("┃", "│")) and re.search(r"\x1b\[(?:0|49)m", answer_tail) is None,
                   f"UI-037 answer background does not cover trailing spaces to the row end: {answer_line!r}")
             check(all(visible_len(l) <= 80 for l in plain), "UI-037 row wider than 80")
             save_artifact("UI-037", "westyle")
@@ -2142,7 +2146,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls),
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls),
                 3,
                 "bare /config opens the implicit config branch tree",
             )
@@ -2158,7 +2162,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch TAB selects first child",
@@ -2166,7 +2170,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (2/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (2/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 2) config:validate") for l in ls),
                 2,
                 "config branch TAB selects second child",
@@ -2174,7 +2178,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="BTab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch Shift+Tab selects first child",
@@ -2182,15 +2186,15 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="BTab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (68/68)" in l for l in ls)
-                and any(l.strip().startswith("→ 68) config:limits") for l in ls),
+                lambda ls: any("[config] Configuration (config) (69/69)" in l for l in ls)
+                and any(l.strip().startswith("→ 69) config:limits") for l in ls),
                 2,
                 "config branch Shift+Tab wraps to limits",
             )
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (1/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
                 "config branch TAB wraps to first child",
@@ -2200,7 +2204,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.send("we", key="Tab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (4/68)" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (4/69)" in l for l in ls)
                 and any(l.strip().startswith("→ 4) config:theme") for l in ls),
                 2,
                 "config branch TAB to theme",
@@ -2293,7 +2297,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(not os.path.exists(cfg_path), "/redaction preview wrote config.yaml")
             check(all(visible_len(l) <= 80 for l in lines), "UI-043 row wider than 80")
             save_artifact("UI-043", "we")
-            return "bare /config opens config.yaml branch (1/68); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /redaction status|preview mask without write"
+            return "bare /config opens config.yaml branch (1/69); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /redaction status|preview mask without write"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")
@@ -3384,6 +3388,113 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                     pass
 
     record("UI-056", ui056)
+
+    # UI-062 output.* policy and per-tool renderer (fullscreen)
+    def ui062():
+        mock = MockToolFinalLLM(tool="bash", resource="seq 12")
+        try:
+            pol_agent = os.path.join(work, "agent_out62")
+            sessions_dir = os.path.join(work, "sessions_out62")
+            os.makedirs(pol_agent, exist_ok=True)
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(pol_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\noutput:\n  level: normal\n")
+            with open(os.path.join(pol_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("weout62"):
+                tmux.kill_session("weout62")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(pol_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("weout62", cmd, ws, 80, 24)
+            tmux.wait_text("weout62", "dir:", 8)
+            tmux.send("weout62", text="run seq")
+            tmux.send("weout62", key="Enter")
+            tmux.wait_text("weout62", "FINAL-AFTER-TOOLS", 10)
+            lines = tmux.capture("weout62")
+            text = "\n".join(lines)
+            for want in ("Intermediate:", "[tool] bash (ok)", "seq 12", "Assistant:", "FINAL-AFTER-TOOLS"):
+                check(want in text, f"UI-062 output missing {want!r}:\n{text}")
+            check('{"command"' not in text, "UI-062 raw JSON leaked into tool header")
+            check("more lines (Ctrl+O to expand)" in text, f"UI-062 tool preview hint missing:\n{text}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-062 row wider than 80")
+            tmux.send("weout62", key="C-o")
+            lines = tmux.wait_until("weout62", lambda ls: any(" 12" in l for l in ls), 3, "Ctrl+O expanded tool output")
+            text = "\n".join(lines)
+            check("more lines (Ctrl+O to expand)" not in text, "UI-062 expansion did not clear hint")
+            save_artifact("UI-062", "weout62")
+            return "normal preview 8 + Ctrl+O expand, per-tool summary, markers, no raw JSON"
+        finally:
+            mock.close()
+            if tmux.has_session("weout62"):
+                tmux.kill_session("weout62")
+
+    record("UI-062", ui062)
+
+    # UI-063 regular mode append-only full scrollback
+    def ui063():
+        mock = MockToolFinalLLM(tool="bash", resource="seq 30")
+        try:
+            reg_agent = os.path.join(work, "agent_reg63")
+            sessions_dir = os.path.join(work, "sessions_reg63")
+            os.makedirs(reg_agent, exist_ok=True)
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(reg_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\n")
+            with open(os.path.join(reg_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("wereg63"):
+                tmux.kill_session("wereg63")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(reg_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui --tui-mode regular"
+            )
+            tmux.new_session("wereg63", cmd, ws, 80, 24)
+            tmux.wait_text("wereg63", "regular mode", 8)
+            tmux.wait_text("wereg63", "dir:", 8)
+            tmux.send("wereg63", text="full history")
+            tmux.send("wereg63", key="Enter")
+            tmux.wait_text("wereg63", "FINAL-AFTER-TOOLS", 12)
+            scroll = tmux.capture_scrollback("wereg63", 300)
+            plain = [strip_ansi(l) for l in scroll]
+            with open(os.path.join(out_dir, "UI-063.scrollback.txt"), "w") as f:
+                f.write("\n".join(plain) + "\n")
+            history = "\n".join(l for l in plain if l.strip())
+            for want in ("You:", "> full history", "Intermediate:", "[tool] bash (ok)", "Assistant:", "FINAL-AFTER-TOOLS"):
+                check(want in history, f"UI-063 scrollback missing {want!r}:\n{history}")
+            check(all(any(l.strip() == str(i) for l in plain) for i in range(1, 31)), "UI-063 regular full tool body not in scrollback")
+            check(sum(1 for l in plain if l.strip()) > 24, "UI-063 scrollback has fewer than 24 non-empty lines")
+            check(not any(l.strip() == "─" * 80 for l in plain), "UI-063 regular mode drew fullscreen rules")
+            with open(os.path.join(out_dir, "UI-063.scrollback.txt"), "w") as f:
+                f.write("\n".join(plain) + "\n")
+            tmux.send("wereg63", text="/quit")
+            tmux.send("wereg63", key="Enter")
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline and tmux.has_session("wereg63"):
+                time.sleep(0.05)
+            check(not tmux.has_session("wereg63"), "UI-063 regular mode did not exit on /quit")
+            return "regular append-only native scrollback keeps full history (>24 lines) and /quit exits"
+        finally:
+            mock.close()
+            if tmux.has_session("wereg63"):
+                tmux.kill_session("wereg63")
+
+    record("UI-063", ui063)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

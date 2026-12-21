@@ -2538,3 +2538,27 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - ADR-0035 §3.2.2/§3.3/§3.5, план 0086 §4/§6, `D-123`, реестры и
   SPEC (`REQ-TUI-038/039`, `SPEC-T`/`SPEC-B`) синхронизированы. S1–S5 не
   начаты; старт S1 — по команде Автора. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: план 0086 выполнен — типизированный вывод TUI
+
+- S1–S5 плана 0086 / ADR-0035 / `D-123` реализованы: `internal/tui/
+  transcript.go` (типизированные элементы user/thinking/tool/assistant/
+  service, порядок, сохранение thinking после `turn_end`, `Ctrl+T`/
+  скрытый маркер, `Assistant:` только финальный ответ), per-tool
+  рендереры (read/write/edit/bash/grep/find/ls/MCP/agent/generic,
+  сводка/превью/ошибка/время/`Ctrl+O`, без сырого JSON в шапке),
+  `internal/tui/regular.go` (append-only native scrollback, полная
+  история, `quiet`/`hidden` маркеры).
+- `internal/config` секция `output.*` (level/thinking/tools/timings/
+  preview-lines/thinking-lines/expand-all), fail-closed валидация,
+  дефолты, env/aliases, legacy `hide-thinking-block`, `/config output.*`
+  и `we config output.*`; `internal/core` аддитивные
+  `EventTurnEnd.HasToolCalls/Final` и поля extension `turn_end`.
+- Тесты: `transcript_output_test.go`, `config/output_test.go`,
+  `core/turn_event_test.go`, `cmd/config_output_test.go`, tmux `UI-062`/
+  `UI-063` (всего 54), обновлены 68→69 дерева `/config` в unit/PTY/tmux.
+- Документы: руководства RU/EN, man `we-tui`, `TRACE-MAP`/`TRACE` и
+  `EVIDENCE` (`REQ-TUI-023/038/039` PASS), план 0086/реестр, протокол
+  `doc/ai/qa/0038.transcript-output.md`, SKILL `we-tui-testing`.
+- Гейты: `make check` PASS (we 0.0.1+ce90319), `make test-race` PASS;
+  push по указанию Автора.

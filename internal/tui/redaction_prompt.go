@@ -220,7 +220,8 @@ func (s *session) finishRedaction(dec core.RedactionDecision) {
 	s.redactionStage = ""
 	s.redactionAction = ""
 	if call != nil {
-		s.transcript = append(s.transcript, redactionDecisionLine(dec, call.req))
+		line := redactionDecisionLine(dec, call.req)
+		s.appendElement(transcriptElement{Kind: entryService, Lines: []string{line}, Roles: []string{classifyServiceRole(line)}})
 		select {
 		case call.resp <- dec:
 		default:
