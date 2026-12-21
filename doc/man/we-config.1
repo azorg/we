@@ -1,51 +1,57 @@
 .TH WE-CONFIG 1 "2026-12-21" "we 0.0.1" "We Extend (we) Manual"
 .SH NAME
-we-config \- inspect and manage configuration through one schema-addressed tree
+we-config \- inspect and manage per-file configuration commands
 .SH SYNOPSIS
 .B we
 [\fIglobal flags\fR] \fBconfig\fR [\fIoptions\fR]
 .br
 .B we
-[\fIglobal flags\fR] \fBconfig\fR \fBget|set|unset\fR \fIbranch\fR:\fIpath\fR [\fIvalue\fR]
+[\fIglobal flags\fR] \fBconfig\fR \fIpath\fR [\fIvalue\fR]
+.br
+.B we
+[\fIglobal flags\fR] \fBconfig\fR \fBunset\fR \fIpath\fR
 .br
 .B we
 [\fIglobal flags\fR] \fBconfig\fR \fBshow|validate|reload\fR [\fItarget\fR]
 .br
 .B we
-[\fIglobal flags\fR] \fBconfig\fR \fIbranch\fR \fIoperation\fR [\fIargs\fR...]
+[\fIglobal flags\fR] \fBconfig\fR \fBinit|path|migrate|edit|reset\fR [\fIoptions\fR]
 .br
 .B we
-[\fIglobal flags\fR] \fBconfig\fR \fBinit|path|migrate|edit|reset\fR [\fIoptions\fR]
+[\fIglobal flags\fR] \fBmodels|keys|mcp|permissions|trust|auth|redaction\fR \fIpath\fR [\fIvalue\fR]
 .SH DESCRIPTION
-.B we config
-provides the single configuration and state tree shared with the TUI.
-Branches map to files: \fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR
-(\fImodels.yaml\fR), \fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR
-(\fImcp.yaml\fR), \fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR
-(\fItrust.yaml\fR) and \fBauth\fR (\fIauth.yaml\fR). Canonical leaf paths use
-\fB<branch>:<path>\fR; an optional leading \fB/\fR is accepted. Examples are
-\fBconfig:theme\fR, \fBconfig:ui.lang\fR, \fBconfig:permission-mode\fR,
-\fBconfig:redaction.policy\fR, \fBconfig:limits.bash-timeout-ms\fR,
-\fBconfig:http-proxy\fR, \fBmodels:default-model\fR,
-\fBkeys:app.model.select\fR, \fBmcp:servers.<name>.url\fR,
-\fBtrust:decisions.<workspace>.decision\fR and
-\fBauth:entries.<provider>.type\fR.
+Eight top-level commands correspond one-to-one with state files: \fBconfig\fR
+(\fIconfig.yaml\fR), \fBmodels\fR (\fImodels.yaml\fR), \fBkeys\fR
+(\fIkeybindings.yaml\fR), \fBmcp\fR (\fImcp.yaml\fR), \fBpermissions\fR
+(\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR), \fBauth\fR
+(\fIauth.yaml\fR) and \fBredaction\fR (policy operations). The same commands
+exist in the TUI with a leading slash (\fB/config\fR, \fB/models\fR, ...).
 .PP
-Without arguments on a TTY the interactive tree opens at the root; without a
-TTY it prints usage and never waits for input. TAB and Shift+Tab cycle
-candidates with \fB(i/N)\fR, typing filters, Enter opens or applies, and
-Escape goes back or cancels without writing. Direct forms are
-\fBget|set|unset <path> [<value>]\fR and
-\fBshow|validate|reload [<target>]\fR. For \fBset\fR without a value on a
-TTY, interactive input opens with cyclic TAB choices; secret leaves use
-hidden input. It is an error to omit the value outside a TTY.
+A leaf path is given inside its own command without a prefix; an optional
+leading \fB/\fR is accepted. Examples: \fBconfig theme\fR, \fBconfig
+ui.lang\fR, \fBconfig permission-mode\fR, \fBconfig limits.bash-timeout-ms\fR,
+\fBconfig redaction.policy\fR, \fBconfig http-proxy\fR, \fBmodels
+default-model\fR, \fBmodels providers.<name>.api\fR, \fBkeys
+app.model.select\fR, \fBmcp servers.<name>.url\fR, \fBpermissions
+user.rules[].effect\fR, \fBtrust decisions.<workspace>.decision\fR and
+\fBauth entries.<provider>.type\fR.
 .PP
-Secret leaves are hidden by general \fBget\fR, \fBshow\fR and \fBlist\fR
-operations; only explicit \fBauth print-api-key\fR and
-\fBauth print-bearer-token\fR print credentials. Removed top-level commands
-and aliases return a hint to the canonical path without executing anything.
+Grammar: \fB<command> <path>\fR prints a value (secrets masked),
+\fB<command> <path> <value>\fR sets it (values with spaces need quotes; an
+empty string is a value, not a reset), and \fB<command> unset <path>\fR
+resets it. \fBTAB\fR completes schema paths and cycles allowed values (for
+example \fB/config ui.lang <TAB>\fR offers \fBauto|ru|en\fR). Without
+arguments on a TTY the interactive tree of the command's file opens; without
+a TTY it prints usage and never waits for input. In the tree, TAB and
+Shift+Tab cycle candidates with \fB(i/N)\fR, typing filters, Enter opens or
+applies, and Escape goes back or cancels without writing.
+.PP
+Secret leaves are hidden by general output; only explicit \fBauth
+print-api-key\fR and \fBauth print-bearer-token\fR print credentials. Removed
+forms (\fBwe config <branch>\fR, \fB<branch>:<path>\fR, the \fBget\fR/\fBset\fR
+verbs) return a hint to the canonical command without executing anything.
 File operations (\fBinit\fR, \fBpath\fR, \fBmigrate\fR, \fBedit\fR,
-\fBreset\fR) are CLI-only maintenance of the configuration files. Unknown
+\fBreset\fR) are CLI-only maintenance on \fBwe config\fR. Unknown
 configuration keys produce a warning and are preserved on save;
 \fBstrict-config: true\fR or \fBWE_STRICT_CONFIG=true\fR makes them a
 fail-closed error.
@@ -54,30 +60,16 @@ Use
 .B we config --help
 for full English help and
 .B we config -h
-for the short option list; both exit with status 0. Branch operations also
-support hierarchical help such as
-.BR "we help config models" .
+for the short option list; both exit with status 0. Each per-file command
+also supports hierarchical help such as
+.BR "we help models" .
 .SH COMMANDS
 .TP
-.B get \fR<branch:path>
-Print one effective value (secrets masked).
-.TP
-.B set \fR<branch:path> [<value>]
-Set one value; without a value uses interactive input on a TTY. Values may
-contain spaces.
-.TP
-.B unset \fR<branch:path>
-Reset one optional value to its default.
-.TP
-.B show \fR[<target>]
-Print the effective configuration, a branch summary or a \fBbranch:path\fR
-value; \fB--format yaml|json\fR selects the representation.
-.TP
-.B validate \fR[<target>]
-Validate configuration files, a branch or a \fBbranch:path\fR.
-.TP
-.B reload
-Reload and validate configuration from disk.
+.B config \fR[\fIpath\fR [\fIvalue\fR] | unset \fIpath\fR | show|validate|reload ...]
+Edit \fIconfig.yaml\fR. \fBconfig <path>\fR reads, \fBconfig <path> <value>\fR
+writes, \fBconfig unset <path>\fR resets; \fBshow\fR prints the effective
+configuration, a file or a path value (\fB--format yaml|json\fR), and
+\fBvalidate\fR/\fBreload\fR check and reread configuration.
 .TP
 .B init
 Create a configuration file with defaults (CLI-only; \fB--format json\fR is
@@ -97,41 +89,43 @@ Open the configuration file in \fB$VISUAL\fR/\fB$EDITOR\fR (default
 .B reset
 Remove configuration files from the agent directory.
 .TP
-.B config \fR<operation>
-Branch operations: \fBshow\fR, \fBvalidate\fR, \fBreload\fR and
-\fBredaction status|policy|reset|preview\fR.
-.TP
 .B models \fR<operation>
-Branch operations: \fBlist\fR, \fBadd\fR, \fBedit\fR, \fBremove\fR,
+Operations: \fBlist\fR, \fBadd\fR, \fBedit\fR, \fBremove\fR,
 \fBprovider\fR (\fBadd|edit|remove|list\fR), \fBmodel\fR
 (\fBadd|edit|remove|list|default\fR), \fBenergy\fR and \fBcalibrate\fR.
 Without arguments on a TTY (or with \fB--interactive\fR) the interactive
 provider/model wizard starts.
 .TP
 .B keys \fR<operation>
-Branch operations: \fBlist\fR, \fBreset\fR, \fB--defaults\fR and
+Operations: \fBlist\fR, \fBreset\fR, \fB--defaults\fR and
 \fB<action> <keys|default|disable>\fR. Without arguments on a TTY the
 interactive keybinding editor opens.
 .TP
 .B mcp \fR<operation>
-Branch operations: \fBlist\fR, \fBadd\fR, \fBedit\fR, \fBremove\fR,
+Operations: \fBlist\fR, \fBadd\fR, \fBedit\fR, \fBremove\fR,
 \fBenable\fR, \fBdisable\fR, \fBexpose\fR, \fBprobe\fR, \fBcall\fR,
 \fBlogin\fR and \fBlogout\fR.
 .TP
 .B permissions \fR<operation>
-Branch operations: \fBlist\fR, \fBallow\fR, \fBdeny\fR, \fBrevoke\fR,
+Operations: \fBlist\fR, \fBallow\fR, \fBdeny\fR, \fBrevoke\fR,
 \fBreset\fR, \fBmode\fR, \fBread-all\fR and \fBall\fR. Directives
 \fBread-all\fR and \fBall\fR expand to rules with resource \fB**\fR.
 .TP
 .B trust \fR<operation>
-Branch operations: \fBstatus\fR, \fBallow\fR, \fBdeny\fR, \fBreset\fR and
+Operations: \fBstatus\fR, \fBallow\fR, \fBdeny\fR, \fBreset\fR and
 \fBlist\fR for workspaces (default: current directory).
 .TP
 .B auth \fR<operation>
-Branch operations: \fBstatus\fR, \fBset\fR, \fBlogin\fR, \fBlogout\fR,
+Operations: \fBstatus\fR, \fBset\fR, \fBlogin\fR, \fBlogout\fR,
 \fBcheck\fR, \fBprint-api-key\fR and \fBprint-bearer-token\fR. In 0.0.1 the
-branch manages API keys; credential output happens only through explicit
+command manages API keys; credential output happens only through explicit
 \fBprint-*\fR operations.
+.TP
+.B redaction \fR<operation>
+Operations: \fBstatus\fR, \fBpolicy\fR (\fBshow\fR or \fBset ask|mask|send\fR
+with \fB--scope\fR), \fBreset\fR and \fBpreview\fR. Redaction settings live in
+\fIconfig.yaml\fR as \fBredaction.*\fR leaves (for example \fBwe config
+redaction.policy send\fR).
 .SH OPTIONS
 .TP
 .BI \-\-path " FILE"
@@ -199,7 +193,7 @@ Calibrated energy per token in joules (takes precedence over
 \fBpower-watts\fR when set).
 .TP
 .B \-\-no\-default
-Do not change \fBmodels:default-model\fR when adding or editing a model.
+Do not change \fBdefault-model\fR when adding or editing a model.
 .TP
 .B \-\-api\-key\-stdin
 Read the API key from standard input without echo.
@@ -295,43 +289,39 @@ decision.
 .PP
 .nf
 we config
-we config get config:theme
-we config set config:theme gost
-we config set config:ui.lang ru
-we config set config:permission-mode ask
-we config set models:default-model local/llama3.1
-we config set config:http-proxy http://proxy.example:3128
-we config unset config:theme
+we config theme
+we config theme gost
+we config ui.lang ru
+we config permission-mode ask
+we config unset theme
 we config show
 we config show --format json
-we config show models
 we config validate
-we config validate config
 we config reload
-we config models
-we config models list --json
-we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
-we config models provider add local --api ollama --base-url http://localhost:11434
-we config models model default local/llama3.1
-we config models energy local/q --power-watts 220 --energy-price-kwh 0.15
-we config models calibrate local/q --power-watts 220 --runs 3
-we config keys --defaults
-we config keys app.model.select "Ctrl+L, Alt+X"
-we config mcp list
-we config mcp add local --command /path/to/mcp-server --arg --stdio
-we config permissions list
-we config permissions read-all
-we config permissions all --scope session
-we config trust status
-we config auth status --provider anthropic
-echo "$OPENAI_API_KEY" | we config auth set --provider openai --api-key-stdin
-we config redaction status --json
-we config redaction preview "alice@example.com"
 we config init
 we config path
 we config migrate --backup
 we config edit
 we config reset
+we models
+we models list --json
+we models default-model local/llama3.1
+we models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we models provider add local --api ollama --base-url http://localhost:11434
+we models energy local/q --power-watts 220 --energy-price-kwh 0.15
+we models calibrate local/q --power-watts 220 --runs 3
+we keys --defaults
+we keys app.model.select "Ctrl+L, Alt+X"
+we mcp list
+we mcp add local --command /path/to/mcp-server --arg --stdio
+we permissions list
+we permissions read-all
+we permissions all --scope session
+we trust status
+we auth status --provider anthropic
+echo "$OPENAI_API_KEY" | we auth set --provider openai --api-key-stdin
+we redaction status --json
+we redaction preview "alice@example.com"
 we config --help
 .fi
 .SH SEE ALSO

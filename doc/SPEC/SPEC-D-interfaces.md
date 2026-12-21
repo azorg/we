@@ -34,7 +34,7 @@ we <command> [options] [args...]
 |---|---|
 | Режим/вывод | `-p/--print`, `--mode text|json|rpc`, `--export <file> [out]` |
 | Модель | `--provider <name>`, `--model <pattern>`, `--models <patterns>`, `--thinking <level>`, `--api-key <key>`, `--list-models [search]` |
-| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `we config permissions ...` |
+| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `we permissions ...` |
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
@@ -105,23 +105,23 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   меню/области `once/session/project/global` используются для решений
   `redaction ASK` (`m`/`a`/`d`, `REQ-SEC-050`, ADR-0030).
 - Управление правами (просмотр/выдача/отзыв/сброс/режим) — единое:
-  - CLI: `we config permissions list|allow|deny|revoke|reset|mode|read-all|all`
+  - CLI: `we permissions list|allow|deny|revoke|reset|mode|read-all|all`
     (`--scope project|user|session`, `--project PATH`, `--json`);
-    `we config permissions allow <tool> [resource]` и
+    `we permissions allow <tool> [resource]` и
     `revoke <id|tool resource>` — симметричные операции одной схемы;
     директивы `read-all`/`all` работают как подкоманды и как аргумент
     `allow`/`deny`/`revoke` (развёртка в правила `**` для
     read-инструментов или всех встроенных инструментов, `REQ-SEC-048`);
   - TUI: команда `/permissions` (тот же сервис: список/добавить/
     удалить/сброс, директивы `read-all`/`all`), режим —
-    `/config set permission-mode <chat|ask|read-all|accept-edits|full-access|all>`
+    `/config permission-mode <chat|ask|read-all|accept-edits|full-access|all>`
     (лист `permission-mode`).
 - Хранение: `~/.we/permissions.yaml` (JSON `permissions.json` — второй
   вариант; 0600/0700, проекты по каноническому пути workspace;
   `once`/`session` не persist); проектный `.we/permissions.yaml` (JSON
   второй) только deny/ask; managed policy — высший приоритет.
 - Простой полный доступ: `--full-access`/`--yolo`/`--auto` (CLI) и
-  `/config set permission-mode full-access` (TUI, с предупреждением) —
+  `/config permission-mode full-access` (TUI, с предупреждением) —
   одношаговое предоставление любых полномочий без ритуалов/правки файлов
   конфигурации; отзыв/сброс — теми же командами/деревом `config`; факт
   включения и предупреждение фиксируются в сессии/аудите.
@@ -162,7 +162,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `permissions` (`list|allow|deny|revoke|reset|read-all|all|mode`), `trust`
   (`status|allow|deny|reset|list`), `auth`
   (`status|set|login|logout|check|print-api-key|print-bearer-token`),
-  `redaction` (`status|preview`).
+  `redaction` (`status|policy|reset|preview`).
   Файловые операции хоста (`init|path|migrate|edit|reset`) остаются
   CLI-only на `we config`; `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`
   сохраняются.
@@ -547,8 +547,8 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   `socks5://` (порт по умолчанию 1080), `[user:password@]` необязателен
   (анонимный прокси); CLI `we models add|edit --proxy`/
   `--provider-proxy`, `we models provider add|edit ... --proxy`,
-  `we models model edit ... --proxy`, `we config set/get/unset
-  http-proxy`, TUI `/config` (дерево `config.yaml`) и `/models`
+  `we models model edit ... --proxy`, `we config http-proxy`,
+  `we config unset http-proxy`, TUI `/config` (дерево `config.yaml`) и `/models`
   с
   подсказками форматов; некорректный URL/схема/порт отклоняются без
   вывода пароля.

@@ -37,12 +37,12 @@
   каноническому пути workspace; репозиторий не может выдать себе права
   (`REQ-SEC-043`).
 - **Единый механизм выдачи и отзыва:** одна схема/сервис, CLI
-  `we config permissions list|allow|deny|revoke|reset|mode` и ветка TUI
-  `/config permissions`; просмотр источника правил.
+  `we permissions list|allow|deny|revoke|reset|mode` и команда TUI
+  `/permissions`; просмотр источника правил.
 - **Простой полный доступ:** `--full-access`/`--yolo`/`--auto` (CLI) или
-  `/config set config:permission-mode full-access` (TUI, с предупреждением) —
+  `/config permission-mode full-access` (TUI, с предупреждением) —
   любые полномочия без ритуалов и правки файлов конфигурации; отзыв/сброс —
-  теми же командами/деревом `config`.
+  теми же командами и деревом `/config`.
 - **Защитные механизмы:** запрет `su`/`sudo`/повышения привилегий, выхода
   за workspace (с symlink-канонизацией), записи в защищённые файлы конфигурации/
   правила/hooks/`Git`/CI/секреты; проверка полного shell invocation
@@ -70,17 +70,17 @@
 - **Inline-маркеры:** `#hide[любой текст]` — принудительно скрыть значение
   (логин, пароль, токен, JWT, телефон и т.п.); `\#hide[...]` — передать
   маркер буквально без разбора; `prefix` (`#hide[`), `close` (`]`) и
-  `escape` (`\`) настраиваются в файле конфигурации и едином дереве
-  `we config`/`/config` (пути `config:redaction.markers.*`).
+  `escape` (`\`) настраиваются в файле конфигурации и команде
+  `we config`/`/config` (путь `redaction.markers.*`).
 - **Подстановки:** default `placeholder` — opaque обратимые токены; опция
   `redaction.style: surrogate` — формат-сохраняющая обратимая подмена
   (телефон/email/путь/URL/карта и др.) с проверкой коллизий.
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
   маскированный текст; allowlist/теги/политика (`redaction.policy:
-  ask|mask|send`, `we config set config:redaction.policy send`,
-  `/config set config:redaction.policy send`) с предупреждением и аудитом;
+  ask|mask|send`, `we config redaction.policy send`,
+  `/config redaction.policy send`) с предупреждением и аудитом;
   preview
-  (`we config redaction preview`, `/preview-request`,
+  (`we redaction preview`, `/preview-request`,
   `we run --preview-request`) без отправки; escaping и inline-маркеры не
   отключают авто-детекторы.
 - **Отличие:** у pi/opencode/Claude Code нет встроенного обратимого
@@ -97,30 +97,32 @@
   второй вариант (`D-26`); комментарии ключей — из go doc документации
   (`REQ-CFG-008/010`).
 - `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset` и
-  единое дерево `we config` (интерактивный обход на TTY, `get|set|unset`
-  по адресу `<ветка>:<путь>`, `show|validate|reload`, ветки `config`,
-  `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`); атомарная
-  запись, сохранение комментариев/порядка/неизвестных ключей (yconf).
+  восемь команд по файлам состояния `we config|models|keys|mcp|permissions|
+  trust|auth|redaction` (на TTY — интерактивное дерево файла; `<команда>
+  <путь>` — чтение, `<команда> <путь> <значение>` — запись, `<команда> unset
+  <путь>` — сброс; `show|validate|reload` у `config`); атомарная запись,
+  сохранение комментариев/порядка/неизвестных ключей (yconf).
 
 ### 2.4. Полное управление конфигурацией из CLI и TUI (`I-07`, `D-27`)
 
 - Любой ключ/секция/операция управляются эквивалентно из CLI
-  (`we config`: интерактивное дерево, `get|set|unset <ветка:путь>`,
-  `show|validate|reload`, ветки-операции) и TUI (`/config` — то же дерево
-  с выбором из списков, подсказками из go doc, валидацией,
-  сохранением/отменой; полный цикл `TAB`/`Shift+Tab` с `(i/N)`,
-  `Enter` — вход/применение, `Esc` — назад/отмена, фильтрация вводом),
-  при сохранении ручной правки файла; изменения применяются «на лету»
-  (`REQ-CFG-009`, `REQ-TUI-005`). Общий UI-независимый движок —
-  `pkg/menu` (дерево/сессия/`TAB`/`View`/`Source`, stdlib-only).
+  (`we config|models|keys|mcp|permissions|trust|auth|redaction`: дерево
+  файла, `<команда> <путь> [<значение>]`, `<команда> unset <путь>`,
+  операции команд) и TUI (те же команды `/...` с выбором из списков,
+  подсказками из go doc, валидацией, сохранением/отменой; полный цикл
+  `TAB`/`Shift+Tab` с `(i/N)`, `Enter` — вход/применение, `Esc` —
+  назад/отмена, фильтрация вводом), при сохранении ручной правки файла;
+  изменения применяются «на лету» (`REQ-CFG-009`, `REQ-TUI-005`). Общий
+  UI-независимый движок — `pkg/menu` (дерево/сессия/`TAB`/`View`/`Source`,
+  stdlib-only).
 - Качественный TUI: Escape/SGR-цвета и атрибуты (16/256/truecolor с
   fallback), встроенные цветовые схемы/темы (по образцу `cterm`: dark,
   light, gost, green-unix, youth, cyberpunk, dracula, gruvbox, nord,
   catppuccin, tokyo-night, one-dark, one-half) и пользовательские
-  YAML-темы, `config:theme` в дереве `/config` с предпросмотром
+  YAML-темы, `theme` в дереве `/config` с предпросмотром
   (`REQ-TUI-004`, `AC-TUI-02`).
 - Вне дерева остаются действия сессий, активный выбор модели `/model`
-  (через `pkg/menu`, без сохранения `models:default-model`), `/thinking`,
+  (через `pkg/menu`, без сохранения `default-model`), `/thinking`,
   `/scoped-models`, `/preview-request`, `/help`, `/debug`, `/search`,
   `/quit`/`/exit`, `/copy`, `/changelog`, `/reload`, сессии и расширения;
   `cdialog` — только опыт, не прямое использование.
@@ -189,15 +191,15 @@
 
 | Возможность | Требования/решения | Статус 0.0.1 |
 |---|---|---|
-| CLI-диспетчер, `--help`/`--version`, `run`/`-p` | `REQ-CLI-001..005`, `D-14`, `D-22` | реализовано (help/man, run, единое дерево `config`) |
-| Конфигурация YAML (JSON второй), комментарии go doc, zero-config | `REQ-CFG-001..010`, `D-03`, `D-18`, `D-26`, `D-27` | YAML/JSON, единое дерево `we config`/`/config` и ветки реализованы; confdocs — далее |
-| Провайдеры/модели (≥4 API × ≥16 моделей) | `REQ-CFG-006/007`, `REQ-LLM-001`, `ADR-0008` | реализовано (4 адаптера, CLI `config models`) |
+| CLI-диспетчер, `--help`/`--version`, `run`/`-p` | `REQ-CLI-001..005`, `D-14`, `D-22` | реализовано (help/man, run, команды по файлам состояния) |
+| Конфигурация YAML (JSON второй), комментарии go doc, zero-config | `REQ-CFG-001..010`, `D-03`, `D-18`, `D-26`, `D-27` | YAML/JSON, команды по файлам `we config|models|keys|mcp|permissions|trust|auth|redaction` и `/...` реализованы; confdocs — далее |
+| Провайдеры/модели (≥4 API × ≥16 моделей) | `REQ-CFG-006/007`, `REQ-LLM-001`, `ADR-0008` | реализовано (4 адаптера, CLI `we models`) |
 | HTTP/SOCKS5 прокси (глобально/провайдер/модель, авторизация/анонимно) | `REQ-CFG-020`, `REQ-LLM-015`, `AC-CFG-10`, `ADR-0024` | реализовано (`pkg/proxy`, конфигурация/CLI/TUI, тесты) |
 | Инструменты read/write/edit/bash/grep/find/ls | `REQ-TOOL-001..003` | реализовано + guardrails |
 | Встроенные веб-поиск/чтение страниц (`web_search`, `web_fetch`), выкл. по умолчанию, `/web on|off` | `REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`, `ADR-0025` | реализовано (`internal/tools`, сессия `web-tools-state`, CLI/TUI, тесты; не расширение, базовый Go-код) |
-| Права: chat default, approvals, `config permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
-| Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро, дерево `config:redaction.*`, маркеры/escape, CLI/TUI-настройка, streaming-декодер |
-| TUI (raw/line, `/config`, `/model`, `/preview-request`, `TAB`-дерево) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi + темы — далее |
+| Права: chat default, approvals, `we permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
+| Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро, дерево `redaction.*`, маркеры/escape, CLI/TUI-настройка, streaming-декодер |
+| TUI (raw/line, `/config` и команды файлов, `/model`, `/preview-request`, `TAB`-дерево) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi + темы — далее |
 | Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | базовая реализация; `we session`, fork/tree/compact — далее |
 | Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | этап 3 (план/пилот) |
 | Субагенты/оркестрация, выбор модели субагентом | `REQ-AGENT-001/003`, `D-20` | этап 4 |
@@ -260,7 +262,7 @@ make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA
 
 | Агент | Язык/рантайм | Лицензия | ★ | Поставка/установка | Конфигурация | Интерфейсы |
 |---|---|---|---|---|---|---|
-| **we** | Go (`CGO_ENABLED=0`) | MIT | — | один статический исполняемый файл; копирование в `PATH` | YAML (JSON второй), `~/.we/*.yaml`, `.we/`; дерево `we config`/`/config` | CLI `run`/`-p`, TUI, headless |
+| **we** | Go (`CGO_ENABLED=0`) | MIT | — | один статический исполняемый файл; копирование в `PATH` | YAML (JSON второй), `~/.we/*.yaml`, `.we/`; команды по файлам `we config|models|keys|mcp|permissions|trust|auth|redaction` и `/...` | CLI `run`/`-p`, TUI, headless |
 | pi | TypeScript, Node.js ≥ 22.19 | MIT | 128 | curl-установщик, npm, Nix | JSON (`settings.json`, `keybindings.json`), каталог моделей pi.dev | TUI fullscreen/regular, print/JSON, RPC, TS SDK |
 | opencode | Rust (v2; ранее TypeScript/Bun) | MIT | 235 | install-скрипт, npm, Homebrew, desktop | JSONC `opencode.jsonc` + SQLite | TUI, сервер/HTTP API, desktop, web |
 | codewhale | Rust | MIT | 41 | curl-скрипт, winget, npm-обёртка, desktop | TOML `~/.codewhale/config.toml`, `permissions.toml` | TUI (ratatui), `exec`, desktop, ACP, VS Code |

@@ -2562,3 +2562,19 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `doc/ai/qa/0038.transcript-output.md`, SKILL `we-tui-testing`.
 - Гейты: `make check` PASS (we 0.0.1+ce90319), `make test-race` PASS;
   push по указанию Автора.
+
+
+## Сессия 2026-12-21 (продолжение `20261221-103`): вычитка документации ADR-0034
+
+- Завершена ручная вычитка после плана 0085: руководства RU/EN, FAQ,
+  FEATURES (+PDF), README RU/EN, IDEA (+PDF), man `we-config`/`we-tui`/
+  `we-run`/`we`, руководство расширений RU/EN и README браузерных
+  расширений, `doc/ARCHITECTURE.md`, скилы `we-tui-testing`/
+  `we-browser-mcp` — все формы приведены к восьми командам по файлам и
+  грамматике `<команда> <путь> [<значение>]`/`unset <путь>`.
+- SPEC (`SPEC`, `SPEC-B/C/D/F/H/Q/T/V`) и `TRACE-MAP/TRACE` (243 rows)
+  синхронизированы с ADR-0034; справка CLI (`internal/cmd/help.go`) и
+  пользовательские сообщения CLI/TUI переведены на канонические команды.
+- Гейты: `make check` PASS (54 tmux, PTY, e2e, fuzz, trace/commands/
+  docs-i18n/glossary/blanklines/sast/secdev/safe-go), `make test-race`
+  PASS, `make index` обновлён. Push не выполнялся (`D-07`).

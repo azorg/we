@@ -45,21 +45,22 @@
   `provider/model[:thinking]`).
 - Безопасность: режим по умолчанию `chat` (ничего без явного разрешения),
   подтверждения разово/сессия/проект/отказ, единый механизм
-  `we config permissions`, защита workspace/secret/protected-путей, запрет
+  `we permissions`, защита workspace/secret/protected-путей, запрет
   `su`/`sudo`/деструктивных/сетевых команд по умолчанию, санитизация env,
   простой полный доступ `--full-access`/`--yolo`, отсутствие телеметрии.
 - Маскирование чувствительных данных (по умолчанию включено): секреты,
   токены, пароли, email, URL, ФИО, СНИЛС, ИНН, username, абсолютные пути и
   пользовательские теги — обратимо на границе LLM; настройки
-  `config:redaction.*` в едином дереве `we config`.
+  `redaction.*` в команде `we config`/`/config`.
 - Конфигурация: YAML по умолчанию (`~/.we/config.yaml`, `auth.yaml`,
-  `permissions.yaml`), JSON — второй вариант; единое дерево `we config`
-  (ветки `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`;
-  пути `<ветка>:<путь>`, интерактивный обход по TTY, `get|set|unset`,
-  `show|validate|reload`), `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`.
-- CLI/TUI: `we run`/`-p`, `we config`, `we tui`; в TUI то же дерево
-  `/config` и активный выбор модели `/model`; справка `-h`/`--h` и
-  `-help`/`--help`/`help`; man RU/EN.
+  `permissions.yaml`), JSON — второй вариант; восемь команд по файлам
+  состояния `we config|models|keys|mcp|permissions|trust|auth|redaction`
+  (на TTY — интерактивное дерево файла; `<команда> <путь>` — чтение,
+  `<команда> <путь> <значение>` — запись, `<команда> unset <путь>` — сброс;
+  `show|validate|reload` у `config`), `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`.
+- CLI/TUI: `we run`/`-p`, команды `we config|models|keys|mcp|permissions|trust|auth|redaction`,
+  `we tui`; в TUI те же команды `/...` и активный выбор модели `/model`;
+  справка `-h`/`--h` и `-help`/`--help`/`help`; man RU/EN.
 - Сессии: JSONL (`--session`, `-c/--continue`, `--no-session`).
 
 ## Что нужно для сборки и проверок
@@ -86,7 +87,7 @@
 make build
 cp bin/we ~/.local/bin/we
 we --help
-we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
 we run "объясни структуру проекта"
 we tui
 ```

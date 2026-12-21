@@ -7,7 +7,7 @@
 | Версия | 0.0.1 |
 | Дата | 2026-12-21 |
 | Статус | DRAFT |
-| Задача | `WE-0061`, `REQ-TUI-022`, план 0058; единое дерево `config` — ADR-0022 |
+| Задача | `WE-0061`, `REQ-TUI-022`, план 0058; команды по файлам состояния — ADR-0034 (ранее ADR-0022) |
 
 ## 1. Назначение
 
@@ -22,7 +22,7 @@ man-страниц RU/EN. Единственный источник истины
 
 | Группа | Команды | Назначение |
 |---|---|---|
-| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/config` | активная модель сессии (выбор через `pkg/menu`, без сохранения `default-model`), thinking, область моделей, единое дерево конфигурации/состояния (`/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|redaction status|preview [text]|<branch> [<operation> [args...]]]`): неявная ветка `config` (`config.yaml`, корень `/config`) и ветки по имени `models`, `keys`, `mcp`, `permissions`, `trust`, `auth` |
+| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction` | активная модель сессии (выбор через `pkg/menu`, без сохранения `default-model`), thinking, область моделей; команды по файлам состояния (`/<команда> [<путь> [<значение>]|unset <путь>|<операции>]`): `/config` (`config.yaml`), `/models` (`models.yaml`), `/keys` (`keybindings.yaml`), `/mcp` (`mcp.yaml`), `/permissions` (`permissions.yaml`), `/trust` (`trust.yaml`), `/auth` (`auth.yaml`), `/redaction` (операции политики) |
 | Privacy | `/preview-request` | предпросмотр маскированного запроса провайдеру без отправки |
 | Web | `/web` | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии (по умолчанию при старте выключено; `REQ-TOOL-004`) |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
@@ -31,10 +31,10 @@ man-страниц RU/EN. Единственный источник истины
 | Custom | `/skill:<name>`, `/<prompt-template>` | динамические команды скилов и шаблонов промптов |
 
 Права, режим прав, доверие, MCP, credential, ключи клавиш, redaction и
-темы не имеют отдельных slash-команд: они доступны только как листья и
-операции веток единого дерева `/config` (и эквивалентно через CLI
-`we config`). Approval/trust prompt при старте/действии сохраняется и не
-является slash-командой.
+темы доступны в своих командах по файлам (`/permissions`, `/trust`,
+`/mcp`, `/auth`, `/keys`, `/redaction`) и в дереве `/config` для листьев
+`config.yaml`; эквивалентные CLI-команды — `we <команда>`. Approval/trust
+prompt при старте/действии сохраняется и не является slash-командой.
 
 ## 3. Справка и автодополнение
 
@@ -65,7 +65,7 @@ man-страниц RU/EN. Единственный источник истины
   фильтрует/сбрасывает цикл; `Enter` — спуститься в ветку/секцию, открыть
   лист/редактор или применить; `Esc` — вернуться на уровень вверх/отменить
   без записи. В строке команды `TAB` работает по сегментам пути и
-  значения (например, `/config set theme <TAB>` циклит темы,
+  значения (например, `/config theme <TAB>` циклит темы,
   `/models <TAB>` — операции/провайдеры/модели); полный путь можно
   набрать или собрать `TAB`-ом (`REQ-TUI-005`, `REQ-TUI-028`, `SPEC-T`
   §5.3b).
@@ -90,7 +90,7 @@ man-страниц RU/EN. Единственный источник истины
   сессии: список моделей с поиском/маркером текущей, `TAB`/`Enter`/`Esc`;
   переключает только активную модель сессии и runtime `last-model`, не
   сохраняет `default-model` (значение по умолчанию меняется через
-  `/config set default-model <ref>` или ветку `/models`);
+  `/models default-model <ref>` или команду `/models`);
   сохранение через `Ctrl+S`/действие `app.model.save` удалено.
 - Для `/web` подсказываются аргументы `on` и `off`; `/web on` включает
   встроенные `web_search`/`web_fetch` в текущей сессии, `/web off`

@@ -27,9 +27,9 @@ Chrome — DevTools Protocol (CDP). Набор инструментов один
 ## Предусловия и быстрая проверка
 
 ```sh
-./bin/we config mcp list                  # строки firefox и chromium, enabled
-./bin/we config mcp probe firefox         # server: ... tools=9
-./bin/we config mcp probe chromium        # server: ... tools=9
+./bin/we mcp list                  # строки firefox и chromium, enabled
+./bin/we mcp probe firefox         # server: ... tools=9
+./bin/we mcp probe chromium        # server: ... tools=9
 ./bin/we doctor --probe-mcp --json        # оба status=ok, tools=9
 ```
 
@@ -40,7 +40,7 @@ Chrome — DevTools Protocol (CDP). Набор инструментов один
   `google-chrome`, `google-chrome-stable`, `chrome`.
 - Профили: `~/.we/firefox-profile`, `~/.we/chromium-profile` (0700);
   скриншоты по умолчанию — `build/firefox/`, `build/chromium/`.
-- Если сервера нет в `mcp.yaml`: `./bin/we config mcp add chromium
+- Если сервера нет в `mcp.yaml`: `./bin/we mcp add chromium
   --command "$HOME/.we/mcp/we-mcp-chromium" --exposure direct` (без
   пересборки `we`).
 
@@ -97,12 +97,12 @@ DISPLAY=:0 chromium "<url>"     # в логе: Opening in existing browser sessi
 ### C. Получить данные без окна (headless)
 
 ```sh
-./bin/we config mcp call chromium browser_navigate '{"url":"<url>"}' --json
-./bin/we config mcp call chromium browser_snapshot --json
-./bin/we config mcp call firefox  browser_navigate '{"url":"<url>"}'
+./bin/we mcp call chromium browser_navigate '{"url":"<url>"}' --json
+./bin/we mcp call chromium browser_snapshot --json
+./bin/we mcp call firefox  browser_navigate '{"url":"<url>"}'
 ```
 
-Каждый `we config mcp call` — отдельная сессия: сервер запускает браузер,
+Каждый `we mcp call` — отдельная сессия: сервер запускает браузер,
 выполняет вызов и на EOF закрывает его. Для цепочки шагов
 (`navigate → snapshot → click → evaluate`) нужен драйвер, держащий
 stdin сервера открытым: `initialize` → `tools/call` … → закрыть stdin
@@ -135,7 +135,7 @@ stdin сервера открытым: `initialize` → `tools/call` … → з�
 1. **Невидимое окно.** Запуск «для пользователя» на `DISPLAY=:99` (Xvfb)
    открывает окно, которого никто не видит. Видимое — только `DISPLAY=:0`.
 2. **EOF закрывает браузер.** Сервер закрывает запущенный им браузер,
-   когда stdin закрывается (`we config mcp call`/конец сессии). Нужно
+   когда stdin закрывается (`we mcp call`/конец сессии). Нужно
    оставить браузер — attach (`--port`) к чужому/заранее запущенному
    экземпляру или сценарий A.
 3. **Занятый профиль.** Второй браузер с тем же `--user-data-dir`/`--profile`

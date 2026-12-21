@@ -308,7 +308,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		if len(cfg.ListModels()) == 0 {
-			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we config models` or `we tui`")
+			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we models` or `we tui`")
 		}
 		return 2
 	}
@@ -357,8 +357,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			if envHint == "" {
 				envHint = "the provider API key env"
 			}
-			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we config auth set)\n", resolved.Ref, envHint)
-			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config models` (CLI), `we tui`, or `we config auth set --provider %s --api-key-stdin`\n", resolved.Provider)
+			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
+			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we models` (CLI), `we tui`, or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
 			return 2
 		}
 	}
@@ -683,7 +683,7 @@ func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 	if strings.TrimSpace(cfg.DefaultModel) != "" {
 		return cfg.DefaultModel, nil
 	}
-	return "", errors.New("no model configured (set default-model, pass --model, or run `we config models` / `we tui`)")
+	return "", errors.New("no model configured (set default-model, pass --model, or run `we models` / `we tui`)")
 }
 
 // EOF: "run.go"

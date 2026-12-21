@@ -399,7 +399,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return "", err
 		}
 		if key == "" && llm.APIRequiresKey(resolved.API) {
-			return "", fmt.Errorf("missing API key for %s (set %s or run /config models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
+			return "", fmt.Errorf("missing API key for %s (set %s or run /models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		client, err := newProviderClient(curCfg, llm.ProviderSpec{
 			API:     resolved.API,
@@ -446,7 +446,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			return core.Result{}, err
 		}
 		if key == "" && llm.APIRequiresKey(resolved.API) {
-			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /config models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
+			return core.Result{}, fmt.Errorf("missing API key for %s (set %s or run /models to configure provider/model)", resolved.Ref, resolved.APIKeyEnv)
 		}
 		cfg = curCfg
 		host.modelRef = resolved.Ref

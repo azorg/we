@@ -43,7 +43,7 @@
   правила, один сервис, CLI+TUI) и просмотр активных правил/источников.
   Простой одношаговый способ предоставить агенту любые полномочия без
   ритуалов/правки файлов конфигурации (`--full-access`/`--yolo`/`--auto` в
-  CLI; в TUI — `/config set permission-mode full-access` с
+  CLI; в TUI — `/config permission-mode full-access` с
   предупреждением) с предупреждением и записью в сессию; отзыв/сброс —
   теми же командами/сервисом. Проверка: `AC-SEC-02`, round-trip CLI↔TUI.
 - `REQ-SEC-004 (MUST)` **Least privilege и явная регуляция
@@ -268,8 +268,8 @@
   `projects["<canonical-abs-path>"].rules[]`, `user.rules[]`;
   `once`/`session` не persist; проектный `.we/permissions.yaml` (JSON
   второй; после trust) только deny/ask (allow игнорируется/ошибка);
-  managed policy — высший приоритет. Единый сервис/команды: CLI `we config
-  permissions list|allow|deny|revoke|reset|mode` и ветка TUI
+  managed policy — высший приоритет. Единый сервис/команды: CLI
+  `we permissions list|allow|deny|revoke|reset|mode` и команда TUI
   `/permissions` (просмотр, добавление, удаление, сброс), режим —
   лист `permission-mode`; выдача и отзыв используют одну
   схему/операции; `list` показывает источник (session/project/user/
@@ -292,13 +292,13 @@
   - как режим: `read-all` — алиас `ask` (все операции чтения без
     подтверждения, остальное — ask), `all` — алиас `full-access`
     (полный доступ с предупреждением и ограничением managed policy).
-  Директивы MUST поддерживаться в CLI (`we config permissions
+  Директивы MUST поддерживаться в CLI (`we permissions
   read-all|all`, `allow|deny|revoke read-all|all`, `mode read-all|all`,
-  `--permission-mode read-all|all`), TUI (команда `/permissions`sions`,
-  `/config set permission-mode read-all|all`) и конфигурации
+  `--permission-mode read-all|all`), TUI (команда `/permissions`,
+  `/config permission-mode read-all|all`) и конфигурации
   (`permission-mode: read-all|all` принимается и нормализуется к
   каноническим `ask`/`full-access`, лист `permission-mode`,
-  проектные настройки только сужают); `we config permissions list`
+  проектные настройки только сужают); `we permissions list`
   показывает развёрнутые правила, выдача и отзыв аудируются. Проверка:
   `AC-SEC-04`, round-trip CLI↔TUI↔файл конфигурации, негативные тесты
   неизвестных директив.
@@ -378,7 +378,7 @@
   fail-closed, `#[...]` доступно через `prefix: "#["` с предупреждением о
   Rust-атрибутах. `redaction.style` (`placeholder` по умолчанию или
   `surrogate` — формат-сохраняющая подмена) MUST настраиваться в файле
-  конфигурации/CLI/TUI (`config get redaction.style`). Настройки
+  конфигурации/CLI/TUI (`we config redaction.style`). Настройки
   `redaction.policy/entities/allowlist/tags/style/markers.*` — в файле
   конфигурации, команде `we config`/`/config` (`redaction.*`) и
   операции команды `we redaction status|policy|reset|preview`/

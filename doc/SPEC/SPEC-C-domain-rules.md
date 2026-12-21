@@ -93,8 +93,9 @@
 
 4.0. Zero-config (`D-18`, `REQ-ZERO-001/002`): установка = копирование
 исполняемого файла в PATH; запуск без файлов конфигурации; `--genconf*`/`--mkconf`/`--updateconf`/
-`--backup`/`--no-comments`/`--showconf`/`--reset` + единое дерево `we config`/
-`/config` (по опыту cnet/cchat/cterm); сохранение комментариев/неизвестных
+`--backup`/`--no-comments`/`--showconf`/`--reset` + команды по файлам
+состояния `we config`/`/config` и др. (по опыту cnet/cchat/cterm);
+сохранение комментариев/неизвестных
 ключей (yconf), атомарная запись, ошибки явные.
 
 - Приоритет и поля — `SPEC-B` §2; `REQ-CFG-001/005`; `/models`.
@@ -122,7 +123,7 @@
   CLI `we permissions list|allow|deny|revoke|reset|mode`
   (`--scope project|user|session`, `--project`, `--json`);
   TUI — команда `/permissions` (просмотр/добавление/удаление/сброс),
-  режим — `/config set permission-mode <режим>`. Правило: `{action/tool, resource, effect,
+  режим — `/config permission-mode <режим>`. Правило: `{action/tool, resource, effect,
   scope, created}`; `list` показывает источник/эффект; выдача и отзыв
   симметричны (`allow`/`deny`/`revoke`/`reset`).
 - Хранение проектных разрешений: `~/.we/permissions.yaml` (JSON
@@ -130,7 +131,7 @@
   пользовательский store по каноническому абсолютному пути workspace); репозиторий/проектный `.we/` не расширяют права, только
   сужают (deny/ask) после trust; managed policy — выше всего.
 - Режимы: `chat` (default), `ask`, `accept-edits`, `full-access`
-  (алиасы CLI `--yolo`, `--auto`; в TUI — `/config set
+  (алиасы CLI `--yolo`, `--auto`; в TUI — `/config
   permission-mode full-access` с предупреждением): явный
   одношаговый способ дать любые полномочия без ритуалов/правки файлов
   конфигурации, с предупреждением и записью в сессию; отзыв/сброс — теми
@@ -141,7 +142,7 @@
   `bash`/`grep`/`find`/`ls`) с `**`; те же имена для `deny`/`revoke`,
   отдельные подкоманды `we permissions read-all|all` и команда
   `/permissions`; режимы-алиасы `read-all`=`ask` и
-  `all`=`full-access` (`mode`, `--permission-mode`, `/config set
+  `all`=`full-access` (`mode`, `--permission-mode`, `/config
   permission-mode`, `permission-mode` в файле конфигурации с
   нормализацией к `ask`/`full-access`); guard hard-deny и managed policy
   сохраняются.
@@ -183,8 +184,8 @@
 - Пользователь может помечать произвольные значения тегами, задавать
   allowlist/типы, `redaction.style`, маркеры (файл конфигурации/CLI/TUI),
   выбирать политику/области (`redaction.policy: ask|mask|send`,
-  `we config set redaction.policy send`,
-  `/config set redaction.policy send`)
+  `we config redaction.policy send`,
+  `/config redaction.policy send`)
   с предупреждением/записью в аудит; неинтерактивный `ask` без
   approver'а — отмена/ошибка без вызова провайдера; preview (`we redaction
   preview`/`/redaction preview`, `/preview-request`) и

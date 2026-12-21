@@ -32,7 +32,7 @@ make build-mcp-firefox
 install -m 0755 bin/we-mcp-firefox /usr/local/bin/we-mcp-firefox
 we ext pack extensions/firefox
 we ext install firefox-0.1.0.we-pack --yes
-we config mcp list
+we mcp list
 we run "open a site in firefox and read the page title"
 ```
 
@@ -40,7 +40,7 @@ When the server is configured globally instead of as an extension, use the
 ordinary stdio entry (no built-in server flag exists):
 
 ```sh
-we config mcp add firefox --command we-mcp-firefox --exposure direct
+we mcp add firefox --command we-mcp-firefox --exposure direct
 ```
 
 ## Tools

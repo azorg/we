@@ -59,7 +59,7 @@ func (a *tuiConfigSource) Get(path string) (string, error) {
 func (a *tuiConfigSource) Set(path, value string) error {
 	realPath := a.mapPath(path)
 	if a.authProvider == "" && strings.Contains(realPath, "<provider>") && strings.HasPrefix(realPath, "auth:") {
-		return errors.New("config: auth credential path requires a provider (use /config auth set <provider>)")
+		return errors.New("config: auth credential path requires a provider (use /auth set <provider>)")
 	}
 	if err := a.base.Set(realPath, value); err != nil {
 		return err
@@ -93,7 +93,7 @@ func (a *tuiConfigSource) RunActionArgs(path string, args []string) (string, err
 	return a.s.runTUIConfigAction(a, path, args)
 }
 
-// redactionMenuSource backs the interactive /config redaction policy flow.
+// redactionMenuSource backs the interactive /redaction policy flow.
 // It stores the pending value/scope without writing until the final Enter.
 type redactionMenuSource struct {
 	s     *session
@@ -421,7 +421,7 @@ func (s *session) openConfigMenu(path string, edit bool) (string, error) {
 }
 
 // openRedactionPicker opens the interactive policy or scope selector used by
-// ubiquitous /config redaction policy set without a value.
+// ubiquitous /redaction policy set without a value.
 func (s *session) openRedactionPicker(stage, value string) (string, error) {
 	tree, path, err := redactionMenuTree(stage)
 	if err != nil {
@@ -779,7 +779,7 @@ func (s *session) configMenuInputValue(st *configMenuState, view menu.View) stri
 				text = strings.TrimSpace(view.Input)
 			}
 			if text == "" {
-				return "error: /config redaction preview: text is required"
+				return "error: /redaction preview: text is required"
 			}
 			s.closeConfigMenu()
 			return s.configRedactionOperation([]string{"preview", text})
@@ -1393,17 +1393,17 @@ func (s *session) startAuthHiddenInput(args []string) string {
 			continue
 		}
 		if strings.HasPrefix(a, "-") || strings.HasPrefix(a, "--") {
-			return "error: auth secret input is hidden; use /config auth set <provider>"
+			return "error: auth secret input is hidden; use /auth set <provider>"
 		}
 		if provider == "" {
 			provider = a
 			continue
 		}
-		return "error: auth secret input is hidden; use /config auth set <provider>"
+		return "error: auth secret input is hidden; use /auth set <provider>"
 	}
 	provider = strings.TrimSpace(provider)
 	if provider == "" {
-		return "error: usage: /config auth set <provider> [--type api_key|oauth]"
+		return "error: usage: /auth set <provider> [--type api_key|oauth]"
 	}
 	field := "key"
 	for i := 0; i < len(args); i++ {
@@ -1438,11 +1438,11 @@ func (s *session) startAuthHiddenInput(args []string) string {
 	return s.configMenuText(view)
 }
 
-// configRedactionOperation implements /config redaction status|policy|reset|preview
+// configRedactionOperation implements /redaction status|policy|reset|preview
 // using the live session configuration and redaction engine.
 func (s *session) configRedactionOperation(args []string) string {
 	if len(args) == 0 {
-		return "error: usage: /config redaction <status|policy|reset|preview> [args]"
+		return "error: usage: /redaction <status|policy|reset|preview> [args]"
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	switch sub {
@@ -1532,7 +1532,7 @@ func (s *session) configRedactionPolicy(args []string) string {
 		return show("")
 	}
 	if !strings.EqualFold(args[0], "set") {
-		return "error: usage: /config redaction policy [show|set <ask|mask|send> [session|project|global]]"
+		return "error: usage: /redaction policy [show|set <ask|mask|send> [session|project|global]]"
 	}
 	if len(args) < 2 {
 		out, err := s.openRedactionPicker("policy", "")
@@ -1623,13 +1623,13 @@ func (s *session) configRedactionReset(args []string) string {
 
 func (s *session) configKeysOperation(args []string) string {
 	if len(args) == 0 {
-		return "error: usage: /config keys [list|reset|--defaults|<action> [<keys|default|disable>]]"
+		return "error: usage: /keys [list|reset|--defaults|<action> [<keys|default|disable>]]"
 	}
 	first := strings.TrimSpace(args[0])
 	lower := strings.ToLower(first)
 	if first == "--defaults" {
 		if len(args) > 1 {
-			return "error: usage: /config keys --defaults"
+			return "error: usage: /keys --defaults"
 		}
 		return s.setupKeysDefaults()
 	}
@@ -1637,7 +1637,7 @@ func (s *session) configKeysOperation(args []string) string {
 		return s.configActionDirect("keys:"+lower, args[1:])
 	}
 	if !isKnownAction(first) {
-		return fmt.Sprintf("error: unknown keybinding action or operation %q (use /config keys to browse; actions: %s)", first, strings.Join(keyActions, ", "))
+		return fmt.Sprintf("error: unknown keybinding action or operation %q (use /keys to browse; actions: %s)", first, strings.Join(keyActions, ", "))
 	}
 	if len(args) == 1 {
 		s.closeConfigMenu()
@@ -1720,7 +1720,7 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 		}
 		return out, nil
 	case branch == config.BranchAuth && (rest == "set" || rest == "login") && len(args) == 0:
-		return "", errors.New("auth " + rest + ": provider is required (use /config auth " + rest + " <provider>)")
+		return "", errors.New("auth " + rest + ": provider is required (use /auth " + rest + " <provider>)")
 	default:
 		out, err := src.base.RunActionArgs(norm, args)
 		if err != nil {

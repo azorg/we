@@ -32,7 +32,7 @@ we ext list
 Расширения, созданные `we ext new`, по умолчанию находятся в
 `~/.we/ext/<name>` и включены, если не отключены в `~/.we/extensions.yaml`.
 Проектные расширения из `.we/ext/<name>` загружаются только после
-`we config trust allow <path>`. Для переключения используйте
+`we trust allow <path>`. Для переключения используйте
 `we ext disable <name>` / `we ext enable <name>`, для удаления каталога —
 `we ext uninstall <name> --yes`.
 
@@ -126,7 +126,7 @@ permissions:
 
 | Группа | Методы | Право |
 |---|---|---|
-| Конфигурация | `config.get(key)`, `config.set(key, value)`, `config.schema()` | листья ветки `config` по схеме; секретные значения маскируются |
+| Конфигурация | `config.get(key)`, `config.set(key, value)`, `config.schema()` | листья `config.yaml` по схеме; секретные значения маскируются |
 | Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | шаблоны доменов `permissions.net`; учет offline/proxy/redaction |
 | Модель | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
 | Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
@@ -188,7 +188,7 @@ HTTP-endpoint'ам, но не содержит встроенного MCP-сер
 | `command`, `args`, `env`, `cwd` | stdio-процесс: исполняемый файл, аргументы, переменные окружения, рабочий каталог |
 | `url`, `headers` | HTTP/SSE-endpoint и дополнительные заголовки |
 | `exposure` | `direct` (инструменты видны сразу), `codemode` или `deferred` (поиск через `tool_search`) |
-| `enabled` | включение и отключение сервера (`we config mcp enable`/`disable`) |
+| `enabled` | включение и отключение сервера (`we mcp enable`/`disable`) |
 | `oauth` | параметры OAuth для HTTP: `client-id`, `client-secret`, `callback-port`, `auth-server-metadata-url`, `scope` |
 
 Файл `~/.we/mcp.yaml` задаёт пользовательские серверы, проектный
@@ -226,7 +226,7 @@ servers:
 #### Минимальный stdio-сервер
 
 Файл `mcp_echo.py` реализует обязательные методы; пример подключается
-командой `we config mcp add echo --command python3 --arg mcp_echo.py`:
+командой `we mcp add echo --command python3 --arg mcp_echo.py`:
 
 ```python
 #!/usr/bin/env python3
@@ -297,10 +297,10 @@ for line in sys.stdin:
 
 Установка: `we ext pack extensions/firefox`,
 `we ext install firefox-0.1.0.we-pack --yes` (или
-`we config mcp add firefox --command we-mcp-firefox`); для Chromium —
+`we mcp add firefox --command we-mcp-firefox`); для Chromium —
 `we ext pack extensions/chromium`,
 `we ext install chromium-0.1.0.we-pack --yes` (или
-`we config mcp add chromium --command we-mcp-chromium`); пересборка `we` не
+`we mcp add chromium --command we-mcp-chromium`); пересборка `we` не
 требуется. Сторонний сервер подключается так же, например
 `npx -y @playwright/mcp --browser firefox` или `--browser chromium`.
 
@@ -313,15 +313,15 @@ for line in sys.stdin:
 - Внешний сервер выполняется как отдельный процесс под правами ОС
   пользователя: устанавливайте только доверенные серверы и не помещайте
   секреты в общий проектный `.we/mcp.yaml` или git.
-- OAuth: `we config mcp login <имя>`/`logout`; access-token хранится в
+- OAuth: `we mcp login <имя>`/`logout`; access-token хранится в
   `~/.we/auth.yaml` (0600) и не печатается; явные заголовки `headers` не
   показываются в `list`/`show`.
 - Rug-pull: хэши определений инструментов (`name`, `description`,
   `inputSchema`) хранятся в `~/.we/mcp-hashes.yaml`; при изменении
   определений сервер пропускается с предупреждением, пока запись не
   удалена для повторного одобрения.
-- Диагностика: `we config mcp probe <имя>` (initialize + tools/list),
-  `we config mcp call <имя> <tool> [json]`, `we config mcp list`,
+- Диагностика: `we mcp probe <имя>` (initialize + tools/list),
+  `we mcp call <имя> <tool> [json]`, `we mcp list`,
   `we doctor`.
 
 ### Lua API
@@ -606,13 +606,13 @@ Prompt-расширения предоставляют `prompt.md` и необя
 
 ### MCP и шаблоны
 
-MCP-серверы настраиваются через `we config mcp add` (stdio `--command/--arg`
+MCP-серверы настраиваются через `we mcp add` (stdio `--command/--arg`
 или HTTP `--url`) или поставляются расширением `runtime: mcp`: включённое
 расширение читает `entry` манифеста (`mcp.yaml`/`mcp.json` или иное имя,
 например `servers.yaml`) как конфигурацию серверов. Серверы предоставляют
 инструменты как `mcp__<server>__<tool>` (direct) или через `tool_search` для
 exposure `deferred` и `codemode`; явный `mcp.yaml` переопределяет сервер
-расширения, `--no-extensions` отключает серверы расширений. MCP OAuth использует `we config mcp login`/`logout`.
+расширения, `--no-extensions` отключает серверы расширений. MCP OAuth использует `we mcp login`/`logout`.
 Шаблоны промптов, скилы и инструменты расширений используют общий путь
 обнаружения `/reload` в `we run` и TUI. Протокол внешнего сервера,
 конфигурация `runtime: mcp`, пример stdio-сервера, `we-mcp-firefox` и
@@ -658,13 +658,13 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
 - Провайдер расширения: объявите `provides.providers` в `manifest.yaml`,
   затем выполните `we run --provider local-ext --model m1 "hello"`.
 - MCP-сервер: настройте
-  `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
-  затем `we config mcp probe docs`, при необходимости
-  `we config mcp call docs <tool> '{}'` и используйте `tool_search`.
+  `we mcp add docs --url https://example.invalid/mcp --exposure deferred`,
+  затем `we mcp probe docs`, при необходимости
+  `we mcp call docs <tool> '{}'` и используйте `tool_search`.
 - Firefox MCP (внешний сервер): установите `we-mcp-firefox` в `PATH`,
   выполните `we ext pack extensions/firefox`, затем
   `we ext install firefox-0.1.0.we-pack --yes` (или
-  `we config mcp add firefox --command we-mcp-firefox`); изменение и
+  `we mcp add firefox --command we-mcp-firefox`); изменение и
   пересборка исполняемого файла `we` не требуются. Альтернатива — сторонний
   сервер, например `npx -y @playwright/mcp --browser firefox`, в
   `servers.yaml`/`mcp.yaml`. Запрос с
@@ -672,7 +672,7 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
 - Chromium MCP (внешний сервер): установите `we-mcp-chromium` в `PATH`,
   выполните `we ext pack extensions/chromium`, затем
   `we ext install chromium-0.1.0.we-pack --yes` (или
-  `we config mcp add chromium --command we-mcp-chromium`); пересборка
+  `we mcp add chromium --command we-mcp-chromium`); пересборка
   исполняемого файла `we` не требуется. Работает с `chromium`,
   `google-chrome` и другими Chromium-браузерами (CDP); запрос с
   `mcp__chromium__browser_navigate`/`browser_snapshot`.
@@ -684,8 +684,8 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
 - `we ext list --json` показывает обнаружение, валидность и пути установки.
 - `we doctor` сообщает состояние конфигурации, провайдеров, MCP, trust и
   sandbox.
-- `we config mcp probe <имя>` и `we config mcp call <имя> <tool> [json]`
-  проверяют внешний сервер; `we config mcp list` показывает серверы и
+- `we mcp probe <имя>` и `we mcp call <имя> <tool> [json]`
+  проверяют внешний сервер; `we mcp list` показывает серверы и
   exposure без секретов.
 - MCP-сервер пропущен: проверьте `command`/`url`, что stdout внешнего
   сервера содержит только JSON-RPC, и удалите запись из
@@ -694,7 +694,7 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   субагентов без сырых аргументов и секретов.
 - Нет bubblewrap: установите `bwrap` или задайте `WE_BWRAP`; процессные
   расширения иначе недоступны.
-- Проектное расширение пропущено: выполните `we config trust allow <workspace>` или
+- Проектное расширение пропущено: выполните `we trust allow <workspace>` или
   передайте `--approve` на один запуск.
 - Дублирующийся инструмент пропущен: переименуйте инструмент или отключите
   конфликтующее расширение; предупреждение называет обе стороны.

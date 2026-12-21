@@ -12,7 +12,7 @@ import (
 
 func keybindingsListText(kb *config.Keybindings) string {
 	var b strings.Builder
-	b.WriteString("Active keybindings (edit with we config keys <action> <keys|default|disable> or ~/.we/keybindings.yaml):")
+	b.WriteString("Active keybindings (edit with we keys <action> <keys|default|disable> or ~/.we/keybindings.yaml):")
 	for _, action := range config.KeyActions() {
 		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.KeysText(action), config.KeyActionDesc(action))
 	}
@@ -47,7 +47,7 @@ func runConfigKeysDefaults(streams IO) int {
 	kb.Path = kbPath
 	kb.Bindings = config.DefaultKeybindings()
 	if err := kb.Save(); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config keys: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we keys: %v\n", err)
 		return 1
 	}
 	fmt.Fprintf(streams.Stdout, "keybindings defaults written: %s\n", kb.Path)
@@ -56,7 +56,7 @@ func runConfigKeysDefaults(streams IO) int {
 
 func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
 	if requireTTY && !streamIsTerminal(streams) {
-		fmt.Fprintln(streams.Stderr, "we config keys: interactive keybindings editor requires a TTY; use: we config keys <action> <keys|default|disable>")
+		fmt.Fprintln(streams.Stderr, "we keys: interactive keybindings editor requires a TTY; use: we keys <action> <keys|default|disable>")
 		return 2
 	}
 	if p == nil {
@@ -69,7 +69,7 @@ func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
 	if _, err := os.Stat(kb.Path); err != nil {
 		created = true
 		if err := kb.Save(); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config keys: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we keys: %v\n", err)
 			return 1
 		}
 	}
@@ -116,7 +116,7 @@ func runConfigKeysInteractive(streams IO, p *cliPrompter, requireTTY bool) int {
 		return 0
 	}
 	if err := clone.Save(); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config keys: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we keys: %v\n", err)
 		return 1
 	}
 	fmt.Fprintf(streams.Stdout, "applied: keybindings changed=%d path=%s\n", changed, clone.Path)

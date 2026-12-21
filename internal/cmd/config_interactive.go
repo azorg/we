@@ -135,7 +135,7 @@ func runConfigWizardInteractive(streams IO, path string, noComments, probe bool)
 func runConfigWizardWithPrompter(streams IO, p *cliPrompter, path string, noComments, probe bool) int {
 	cfg, err := loadConfigForCLI(path)
 	if err != nil {
-		return printConfigError(streams, "we config models", err)
+		return printConfigError(streams, "we models", err)
 	}
 	ref := ""
 	if resolved, rerr := cfg.Resolve(""); rerr == nil {
@@ -172,7 +172,7 @@ func runConfigWizardWithPrompter(streams IO, p *cliPrompter, path string, noComm
 		svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
 		updated, werr := svc.Wizard(opts)
 		if werr != nil {
-			return printConfigError(streams, "we config models", werr)
+			return printConfigError(streams, "we models", werr)
 		}
 		defaultRef := updated.DefaultModel
 		if resolved, rerr := updated.Resolve(""); rerr == nil {

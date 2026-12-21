@@ -134,8 +134,9 @@ internal/diag -> config, ext, llm, secrets (read-only)
 
 1. **CLI:** args → `internal/cmd` (global flags, команда, pass-through) →
    applet (`run`, `config`, `tui`, `session`, `ext`, `pack`, `doctor`,
-   `audit`, `snapshot`, `diag`); ветки `config`/`models`/`keys`/`mcp`/
-   `permissions`/`trust`/`auth` обслуживаются единым `we config` →
+   `audit`, `snapshot`, `diag`); восемь команд по файлам состояния
+   `config`/`models`/`keys`/`mcp`/`permissions`/`trust`/`auth`/`redaction`
+   (ADR-0034) →
    text/JSON/RPC вывод.
 2. **TUI:** `internal/tui` → `internal/core` (stateful `Agent`, действия/
    события) → `llm/core/tools/ext`; UI-события/стриминг/`turn_end`/
@@ -157,14 +158,14 @@ internal/diag -> config, ext, llm, secrets (read-only)
 5. **Расширение:** манифест → валидация/права → рантайм (prompt/MCP/
    skill/Lua/JSON-RPC) → capability-вызовы → события/регистрации.
 6. **Файл конфигурации/мастер:** `tui`/CLI адаптер → `pkg/menu.Session`
-   (дерево/`TAB`/`View`, общий токен пути `<ветка>:<путь>` с
-   необязательным ведущим `/`; активная карта алиасов пуста, движок
-   поддерживает явные алиасы) → `internal/config` (`Source`/каталог схемы,
+   (дерево файла/`TAB`/`View`, путь листа внутри команды без префикса;
+   активная карта алиасов пуста, движок поддерживает явные алиасы) →
+   `internal/config` (`Source`/каталог схемы,
    yconf; комментарии/атомарно) → `secrets` (0600) → проверка провайдера
    → сохранение. Файловые операции `we config init|path|migrate|edit|reset`
-   остаются CLI-only; `auth print-*` — явные операции ветки. `/model`
-   использует тот же `pkg/menu` в режиме выбора (активная модель сессии),
-   не меняя `models:default-model`; Ctrl+S-сохранение значения по умолчанию
+   остаются CLI-only; `auth print-*` — явные операции команды `auth`.
+   `/model` использует тот же `pkg/menu` в режиме выбора (активная модель
+   сессии), не меняя `default-model`; Ctrl+S-сохранение значения по умолчанию
    и действие `app.model.save` удалены.
 
 ## 4. Пакеты и ответственность

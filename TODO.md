@@ -14,7 +14,7 @@
   пакет; `REQ-MCP-003`, `AC-MCP-02`, ADR-0031, `D-119`, протокол
   `doc/ai/qa/0032.external-mcp-chromium-parity.md`; `bin/we` не
   пересобирался; `make test-mcp-firefox`/`make test-mcp-chromium` (fake +
-  live Firefox 153.7.0 / Chromium 156.0.8078.79) PASS, `we config mcp
+  live Firefox 153.7.0 / Chromium 156.0.8078.79) PASS, `we mcp
   probe/call chromium|firefox`, `we doctor --probe-mcp` — ok.
 - [ ] Ранее: `WE-0083` (план `0081`) закрыт 2026-12-21 — политика redaction `ASK` по умолчанию, безопасные кандидаты и исключения рабочего контекста, меню `m/a/d` + области (`maskAll`/`sendAll`), контракт placeholder-ов; ADR-0030, `D-118`, BUG `0051`, `REQ-SEC-044..047/050`, `AC-SEC-03/05`, протокол `doc/ai/qa/0033.redaction-ask-policy.md`.
 - [ ] Ранее: `WE-0082` (план `0080`) закрыт 2026-12-21 — руководство

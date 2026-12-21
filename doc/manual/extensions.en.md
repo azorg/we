@@ -30,7 +30,7 @@ we ext list
 
 Extensions created by `we ext new` live in `~/.we/ext/<name>` by default and
 are enabled unless disabled in `~/.we/extensions.yaml`. Project extensions
-under `.we/ext/<name>` load only after `we config trust allow <path>`. Use
+under `.we/ext/<name>` load only after `we trust allow <path>`. Use
 `we ext disable <name>` / `we ext enable <name>` to toggle an extension and
 `we ext uninstall <name> --yes` to remove its directory.
 
@@ -123,7 +123,7 @@ offline/proxy/redaction rules, and errors or timeouts never crash the core.
 
 | Group | Methods | Permission |
 |---|---|---|
-| Configuration | `config.get(key)`, `config.set(key, value)`, `config.schema()` | schema-checked `config` branch options; sensitive values are masked |
+| Configuration | `config.get(key)`, `config.set(key, value)`, `config.schema()` | schema-checked `config.yaml` options; sensitive values are masked |
 | Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domain patterns; offline/proxy/redaction-aware |
 | Model | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
 | Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
@@ -184,7 +184,7 @@ Server fields in `mcp.yaml` (JSON `mcp.json` is the second format):
 | `command`, `args`, `env`, `cwd` | stdio process: executable file, arguments, environment variables, working directory |
 | `url`, `headers` | HTTP/SSE endpoint and extra headers |
 | `exposure` | `direct` (tools visible immediately), `codemode` or `deferred` (search via `tool_search`) |
-| `enabled` | enable and disable the server (`we config mcp enable`/`disable`) |
+| `enabled` | enable and disable the server (`we mcp enable`/`disable`) |
 | `oauth` | OAuth parameters for HTTP: `client-id`, `client-secret`, `callback-port`, `auth-server-metadata-url`, `scope` |
 
 The `~/.we/mcp.yaml` file defines user servers; project `.we/mcp.yaml` loads
@@ -221,7 +221,7 @@ servers:
 #### Minimal stdio server
 
 The `mcp_echo.py` file implements the required methods; the example connects
-with `we config mcp add echo --command python3 --arg mcp_echo.py`:
+with `we mcp add echo --command python3 --arg mcp_echo.py`:
 
 ```python
 #!/usr/bin/env python3
@@ -293,10 +293,10 @@ the module driver. The extension packages are `extensions/firefox` and
 
 Installation: `we ext pack extensions/firefox`,
 `we ext install firefox-0.1.0.we-pack --yes` (or
-`we config mcp add firefox --command we-mcp-firefox`); for Chromium —
+`we mcp add firefox --command we-mcp-firefox`); for Chromium —
 `we ext pack extensions/chromium`,
 `we ext install chromium-0.1.0.we-pack --yes` (or
-`we config mcp add chromium --command we-mcp-chromium`); rebuilding `we` is
+`we mcp add chromium --command we-mcp-chromium`); rebuilding `we` is
 not required. A third-party server connects the same way, for example
 `npx -y @playwright/mcp --browser firefox` or `--browser chromium`.
 
@@ -308,15 +308,15 @@ not required. A third-party server connects the same way, for example
 - An external server runs as a separate process under the user's OS rights:
   install only trusted servers and do not put secrets into the shared project
   `.we/mcp.yaml` or git.
-- OAuth: `we config mcp login <name>`/`logout`; the access token is stored in
+- OAuth: `we mcp login <name>`/`logout`; the access token is stored in
   `~/.we/auth.yaml` (0600) and never printed; explicit `headers` are not shown
   in `list`/`show`.
 - Rug-pull: hashes of tool definitions (`name`, `description`,
   `inputSchema`) are stored in `~/.we/mcp-hashes.yaml`; when definitions
   change, the server is skipped with a warning until the entry is removed for
   re-approval.
-- Diagnostics: `we config mcp probe <name>` (initialize + tools/list),
-  `we config mcp call <name> <tool> [json]`, `we config mcp list`,
+- Diagnostics: `we mcp probe <name>` (initialize + tools/list),
+  `we mcp call <name> <tool> [json]`, `we mcp list`,
   `we doctor`.
 
 ### Lua API
@@ -596,13 +596,13 @@ registering commands. Project skills/prompts require project trust.
 
 ### MCP and templates
 
-MCP servers are configured with `we config mcp add` (stdio `--command/--arg`
+MCP servers are configured with `we mcp add` (stdio `--command/--arg`
 or HTTP `--url`) or shipped by an extension with `runtime: mcp`: an enabled
 extension reads its manifest `entry` (`mcp.yaml`/`mcp.json` or another name such
 as `servers.yaml`) as server configuration. Servers expose tools as
 `mcp__<server>__<tool>` (direct) or through `tool_search` for `deferred` and
 `codemode` exposure; an explicit `mcp.yaml` overrides an extension server and
-`--no-extensions` disables extension servers. MCP OAuth uses `we config mcp login`/`logout`.
+`--no-extensions` disables extension servers. MCP OAuth uses `we mcp login`/`logout`.
 Prompt templates, skills and extension tools share the same `/reload` discovery
 path in `we run` and the TUI. The external server protocol, `runtime: mcp`
 configuration, a minimal stdio server example, `we-mcp-firefox` and security
@@ -647,13 +647,13 @@ server.
 - Extension provider: declare `provides.providers` in `manifest.yaml`, then
   run `we run --provider local-ext --model m1 "hello"`.
 - MCP server: configure with
-  `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
-  then `we config mcp probe docs`, optionally
-  `we config mcp call docs <tool> '{}'` and use `tool_search`.
+  `we mcp add docs --url https://example.invalid/mcp --exposure deferred`,
+  then `we mcp probe docs`, optionally
+  `we mcp call docs <tool> '{}'` and use `tool_search`.
 - Firefox MCP (external server): install `we-mcp-firefox` in `PATH`, run
   `we ext pack extensions/firefox`, then
   `we ext install firefox-0.1.0.we-pack --yes` (or
-  `we config mcp add firefox --command we-mcp-firefox`); changing and
+  `we mcp add firefox --command we-mcp-firefox`); changing and
   rebuilding the `we` executable file is not required. An alternative is a
   third-party server, for example `npx -y @playwright/mcp --browser firefox`,
   in `servers.yaml`/`mcp.yaml`. A prompt using
@@ -661,7 +661,7 @@ server.
 - Chromium MCP (external server): install `we-mcp-chromium` in `PATH`, run
   `we ext pack extensions/chromium`, then
   `we ext install chromium-0.1.0.we-pack --yes` (or
-  `we config mcp add chromium --command we-mcp-chromium`); rebuilding the
+  `we mcp add chromium --command we-mcp-chromium`); rebuilding the
   `we` executable file is not required. It works with `chromium`,
   `google-chrome` and other Chromium-based browsers (CDP); a prompt using
   `mcp__chromium__browser_navigate`/`browser_snapshot`.
@@ -673,8 +673,8 @@ server.
 - `we ext list --json` shows discovery, validity and installed paths.
 - `we doctor` reports configuration, provider, MCP, trust and sandbox
   status.
-- `we config mcp probe <name>` and `we config mcp call <name> <tool> [json]`
-  validate an external server; `we config mcp list` shows servers and
+- `we mcp probe <name>` and `we mcp call <name> <tool> [json]`
+  validate an external server; `we mcp list` shows servers and
   exposure without secrets.
 - MCP server skipped: check `command`/`url`, ensure external server stdout
   carries only JSON-RPC, and remove the entry from `~/.we/mcp-hashes.yaml`
@@ -683,7 +683,7 @@ server.
   arguments or secrets.
 - Missing bubblewrap: install `bwrap` or set `WE_BWRAP`; process extensions
   stay unavailable otherwise.
-- Project extension skipped: run `we config trust allow <workspace>` or pass
+- Project extension skipped: run `we trust allow <workspace>` or pass
   `--approve` for a single run.
 - Duplicate tool skipped: rename the tool or disable the conflicting
   extension; the warning names both sides.

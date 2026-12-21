@@ -612,7 +612,7 @@ class Corridor:
                 raise CorridorFail(f"default-ref mismatch for selector {selector}")
             self.validate()
         # Explicit reference clears default-ref.
-        self.run_cli(["config", "set", "models:default-model", "opencode-go/deepseek-v4.1-flash"])
+        self.run_cli(["models", "default-model", "opencode-go/deepseek-v4.1-flash"])
         if self.get_value("models:default-ref") != "":
             raise CorridorFail("default-ref not cleared for explicit default")
         before = sha256_file(os.path.join(self.agent_dir, "models.yaml"))
@@ -658,14 +658,14 @@ class Corridor:
         t = Tui(self)
         try:
             t.start()
-            t.send_line("/config set models:default-model last")
+            t.send_line("/models default-model last")
             t.wait_text("applied: models:default-model=last")
             self.append_artifact("TUI set selector last:\n" + "\n".join(t.capture()))
         finally:
             t.cleanup()
         if self.get_value("models:default-model") != "last":
             raise CorridorFail("TUI config set default-model failed")
-        self.run_cli(["config", "set", "models:default-model", "opencode-go/deepseek-v4.1-flash"])
+        self.run_cli(["models", "default-model", "opencode-go/deepseek-v4.1-flash"])
         self.validate()
         self.line("Stage PASS: default/last/auto/default selectors and TUI /model picker")
 

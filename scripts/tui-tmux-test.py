@@ -960,7 +960,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         for l in lines:
             check(visible_len(l) <= 80, f"UI-029 row wider than 80: {l!r}")
         save_artifact("UI-029", "we")
-        return "service outputs separated by blank lines (/config get, /config set, /keys list/--defaults)"
+        return "service outputs separated by blank lines (/config redaction.policy, /config theme, /keys list/--defaults)"
 
     # UI-030 startup trust question is asked inline at the input, log only decision
     def ui030():
@@ -2334,7 +2334,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 and any(l.strip().startswith("→ catppuccin") for l in ls)
                 and any("/config theme" in l for l in ls),
                 3,
-                "/config set theme value completions",
+                "/config theme value completions",
             )
             text = "\n".join(lines)
             for value in ("catppuccin", "cyberpunk", "dark"):
@@ -2425,7 +2425,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Escape")
             tmux.wait_text("we", "wizard cancelled")
             check(not os.path.exists(cfg_path), "cancelled /models branch wrote config.yaml")
-            return "/config set theme TAB cycles values with (i/N) no space/menu close; Esc no-write; /models branch entry/add"
+            return "/config theme TAB cycles values with (i/N) no space/menu close; Esc no-write; /models branch entry/add"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")

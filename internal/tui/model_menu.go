@@ -76,7 +76,7 @@ func (s *session) openModelPicker() string {
 	tree := menu.NewTree()
 	if _, err := tree.Add("", menu.Node{
 		ID: "model", Kind: menu.KindSelection, Title: "Select model",
-		Description: "Active session model (last-model only; default-model is configured via /config set models:default-model)",
+		Description: "Active session model (last-model only; default-model is configured via /models default-model)",
 		ValueKind:   menu.ValueString,
 	}); err != nil {
 		return "error: " + err.Error()

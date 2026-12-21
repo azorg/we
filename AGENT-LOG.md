@@ -4509,3 +4509,30 @@
 - Гейты: `make check` PASS (54 tmux-чека, PTY, confdocs/commands/docs-i18n/
   glossary/parity/debt/trace/arch/blanklines/sast/secdev/safe-go/fuzz),
   `make test-race` PASS. Push выполнен по явному указанию Автора.
+
+
+## Сессия 2026-12-21 (продолжение `20261221-103`): ручная вычитка документации после ADR-0034
+
+- Сессия `20261221-103` прервалась после механической замены форм команд
+  (план 0085); ручная вычитка формулировок доведена до конца.
+- Руководства RU/EN: устранены остатки `we config models:default-model`,
+  `we config get/set/unset`, `config:*`/`models:*` путей, старые описания
+  дерева `/config`, дублирующая строка таблицы команд в EN, неточный
+  рабочий контекст redaction (`permission-mode`/`redaction.*`).
+- FAQ.md, FEATURES.md (+ `FEATURES.pdf`), README.md/README.en.md,
+  IDEA.md (+ `IDEA.pdf`): команды по файлам, грамматика
+  `<команда> <путь> [<значение>]`/`unset <путь>`, актуальные примеры.
+- Man RU/EN: `we-config` переписан под восемь команд и новую грамматику,
+  обновлены `we`, `we-tui`, `we-run`; `doc/manual/extensions.{ru,en}.md`,
+  README браузерных расширений, `doc/ARCHITECTURE.md`, проектные скилы
+  (`we-tui-testing`, `we-browser-mcp`) приведены к каноническим командам.
+- SPEC синхронизирован с ADR-0034 (остатки в `SPEC`, `SPEC-B/C/D/F/H/Q/T/V`),
+  `TRACE-MAP.tsv`/`TRACE.tsv` пересобраны (`make trace`, 243 rows).
+- Справка CLI и пользовательские сообщения: `internal/cmd/help.go`
+  (config/unset/show/validate/redaction/tui), метки ошибок веток и TUI
+  переведены на канонические `we <команда>`/`/<команда>`; тест
+  `Test_Main_RunMissingSetupHints` обновлён на `we models`.
+- Проверки: `make check` PASS (we 0.0.1+8a1d653, 54 tmux-чека, PTY,
+  e2e, fuzz, trace/commands/docs-i18n/glossary/blanklines/sast/secdev/
+  safe-go), `make test-race` PASS, `make index` обновлён. Push не
+  выполнялся (`D-07`).

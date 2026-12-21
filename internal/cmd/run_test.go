@@ -228,7 +228,7 @@ func Test_Main_RunMissingSetupHints(t *testing.T) {
 	t.Setenv("WE_MODEL", "")
 	var out, errOut bytes.Buffer
 	code := Main([]string{"we", "run", "hello"}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 2 || !strings.Contains(errOut.String(), "no model configured") || !strings.Contains(errOut.String(), "we config models") || !strings.Contains(errOut.String(), "we tui") {
+	if code != 2 || !strings.Contains(errOut.String(), "no model configured") || !strings.Contains(errOut.String(), "we models") || !strings.Contains(errOut.String(), "we tui") {
 		t.Fatalf("missing setup hints: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }

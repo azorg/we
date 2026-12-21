@@ -232,7 +232,7 @@ pi/opencode/codewhale.
     `/config provider`/`/energy`, `we config <ветка> ...`,
     пути `<ветка>:<путь>`) MUST быть удалены без исполнения (legacy не
     поддерживается): ошибка с подсказкой канонической команды
-    (`/models`, `/keys`, `/config get theme`, ...). Скрытые и явные
+    (`/models`, `/keys`, `/config theme`, ...). Скрытые и явные
     алиасы (`/theme`, `/lang`, `/mode`, `/full-access`, `/hotkeys`,
     `/setup`, `/settings` и т.п.) MUST NOT входить в
     активную поверхность по умолчанию; `/theme` не является действующим
@@ -271,7 +271,7 @@ pi/opencode/codewhale.
     являются вводом опций.
     Проверка: `AC-CFG-05`, `AC-TUI-01/02/03`, unit/паритетные/PTY/tmux
     тесты дерева и `TAB` на каждом уровне (включая голый `/config` и
-    `/config set theme <TAB>`), карта `CONFIG-SURFACE.tsv`.
+    `/config theme <TAB>`), карта `CONFIG-SURFACE.tsv`.
 - `REQ-TUI-028 (MUST)` **Полный `TAB`/`Enter`/`Esc` на каждом уровне
   дерева команд.** В TUI (fullscreen и line) `TAB`/`Shift+Tab` MUST
   циклически перебирать детей/кандидатов на каждом уровне (секция,
@@ -1338,10 +1338,10 @@ pi/opencode/codewhale.
   echo TUI/CLI. Прокси применяется ко всем LLM-запросам (CLI/TUI,
   субагенты, калибровка, компакция). Глобальный ключ и `proxy`
   провайдера/модели MUST быть доступны эквивалентно из CLI
-  (`we config set/get/unset http-proxy`, `we models
+  (`we config http-proxy`, `we config unset http-proxy`, `we models
   provider|model add|edit --proxy`, `we models`
   (`--proxy`/`--provider-proxy`) и `/config`) и TUI (`/config`,
-  `/config get http-proxy`, `/config set http-proxy`,
+  `/config http-proxy`, `/config http-proxy <url>`,
   команда `/models`); TUI MUST показывать подсказку
   форматов `http://user:password@host:port` /
   `socks5://user:password@host:port`, анонимного варианта, портов по
@@ -1898,7 +1898,7 @@ pi/opencode/codewhale.
   правила session/project/user, центральный
   пользовательский store `~/.we/permissions.json`, проектные настройки
   только сужают); простой одношаговый `--full-access`/`--yolo`/`--auto`
-  (TUI `/config set permission-mode full-access`) даёт любые
+  (TUI `/config permission-mode full-access`) даёт любые
   полномочия без ритуалов и правки
   файлов конфигурации; короткие директивы прав `read-all` (read-инструменты
   `read`/`grep`/`find`/`ls` на файлы и подкаталоги `**`; алиас режима `ask`)

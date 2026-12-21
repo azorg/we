@@ -68,7 +68,7 @@ func redactionHelpText() string {
 		"Scope (after m/a): 1=once 2=session 3=project 4=global",
 		"  2/3/4 selects maskAll/sendAll for that scope until reset.",
 		"  Explicit #hide[...] values are always masked regardless of sendAll.",
-		"Use /config redaction status|policy|reset to inspect or clear policies.",
+		"Use /redaction status|policy|reset to inspect or clear policies.",
 	}, "\n")
 }
 

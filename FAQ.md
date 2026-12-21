@@ -38,7 +38,7 @@ we tui
 ```
 
 `we` работает на пустом `HOME` без файлов конфигурации; интерактивное
-дерево `/config` (ветка `models`) или `we config models add ...` создаёт их
+дерево `/models` (команда `models`) или `we models add ...` создаёт их
 по желанию.
 
 ### 3. Где хранятся и в каком формате записываются файлы конфигурации?
@@ -51,11 +51,7 @@ we tui
 
 ### 4. Как управлять конфигурацией без ручной правки?
 
-CLI: единое дерево `we config` — интерактивный обход на TTY,
-`we config get|set|unset <ветка:путь>`, `we config show|validate|reload` и
-ветки `config|models|keys|mcp|permissions|trust|auth` (например,
-`we config models add|edit|remove|list|energy|calibrate`). TUI: `/config` —
-то же дерево (ветки `config|models|keys|mcp|permissions|trust|auth`);
+CLI: команды по файлам `we config|models|keys|mcp|permissions|trust|auth|redaction` — на TTY открывают дерево своего файла; `we <команда> <путь>` читает, `we <команда> <путь> <значение>` пишет, `we <команда> unset <путь>` сбрасывает; `we config show|validate|reload` (например, `we models add|edit|remove|list|energy|calibrate`). TUI: `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction`;
 `/model` переключает активную модель сессии (не значение по умолчанию).
 Ручная правка файла конфигурации также поддерживается; изменения
 применяются командами или перезагрузкой (`/reload`).
@@ -63,22 +59,22 @@ CLI: единое дерево `we config` — интерактивный обх
 ### 5. Как подключить облачную и локальную модель?
 
 Облачные ключи задаются через
-`we config auth set --provider <имя> --api-key-stdin` или переменные
+`we auth set --provider <имя> --api-key-stdin` или переменные
 окружения (секреты не записываются в файл конфигурации). Для локальной
 модели укажите endpoint (например, Ollama `http://localhost:11434` или
-OpenAI-совместимый сервер) в `we config models` (или
-`we config models add ...`), затем выберите модель вида
+OpenAI-совместимый сервер) в `we models` (или
+`we models add ...`), затем выберите модель вида
 `provider/model[:thinking]` через `/model` (активная модель сессии) или
 задайте значение по умолчанию
-`we config set models:default-model <ссылка>`.
+`we models default-model <ссылка>`.
 
 ### 6. Почему команда или инструмент не выполняется?
 
 По умолчанию действует режим прав `chat`: без явного разрешения ничего
 не запускается. Подтвердите действие (`once`/`session`/`project`) или
-настройте правила через `we config permissions`/ветку `/config permissions`.
+настройте правила через `we permissions`/команду `/permissions`.
 Для полного доступа на один запуск есть `--full-access`/`--yolo` (CLI), а в
-TUI — `/config set config:permission-mode full-access` (с предупреждением),
+TUI — `/config permission-mode full-access` (с предупреждением),
 но защитные ограничения и внешняя политика сохраняются.
 
 ### 7. Что такое директивы `read-all` и `all`?
@@ -86,8 +82,8 @@ TUI — `/config set config:permission-mode full-access` (с предупреж�
 Короткие имена для выдачи прав: `read-all` разрешает чтение
 (`read`/`grep`/`find`/`ls`) на файлы и подкаталоги `**`, `all` — все
 встроенные инструменты на `**`. Используются в
-`we config permissions read-all|all`,
-`allow|deny|revoke read-all|all` и ветке `/config permissions`; отзыв —
+`we permissions read-all|all`,
+`allow|deny|revoke read-all|all` и команде `/permissions`; отзыв —
 теми же командами. Режимы-алиасы: `read-all` → `ask`, `all` →
 `full-access`.
 
@@ -109,8 +105,8 @@ TUI — `/config set config:permission-mode full-access` (с предупреж�
 (IBAN/БИК/счёт), банковские карты (Luhn), URL с credentials/секретными
 параметрами, абсолютные пути вне workspace/домашнего каталога и значения,
 помеченные тегом. Политику можно задать заранее:
-`we config set config:redaction.policy ask|mask|send` или
-`we config redaction policy set ... --scope project|user`; в
+`we config redaction.policy ask|mask|send` или
+`we redaction policy set ... --scope project|user`; в
 неинтерактивном режиме `ask` без approver'а отменяет отправку (fail-closed).
 
 Чтобы явно скрыть значение в конкретном промпте (например, номер
@@ -133,27 +129,27 @@ tool call подставляется исходное значение. `#hide[.
 - Настройка: `prefix` по умолчанию `#hide[` (включая открывающую скобку),
   `close` — `]`, `escape` — `\`. Меняются в файле конфигурации
   (`redaction.markers.{enabled,prefix,close,escape}`) или через дерево
-  `we config set config:redaction.markers.<поле> <значение>` (в TUI —
-  `/config set config:redaction.markers.<поле> <значение>`); статус и
-  предпросмотр — `we config redaction status|preview ...`.
+  `we config redaction.markers.<поле> <значение>` (в TUI —
+  `/config redaction.markers.<поле> <значение>`); статус и
+  предпросмотр — `we redaction status|preview ...`.
   `#[...]` доступно через `prefix: "#["`, но конфликтует с атрибутами
   Rust — по умолчанию не используется.
 - Стиль подмены: `redaction.style: placeholder` (по умолчанию — opaque
   обратимые токены) или `surrogate` (формат-сохраняющая обратимая подмена);
   переключается в файле конфигурации или
-  `we config set config:redaction.style placeholder|surrogate`.
-- Политика: `we config set config:redaction.policy ask|mask|send` (при
+  `we config redaction.style placeholder|surrogate`.
+- Политика: `we config redaction.policy ask|mask|send` (при
   `send` — предупреждение и запись в аудит);
-  `we config redaction reset --scope project|user` сбрасывает решение.
-  В TUI `/config redaction policy set` без значения открывает выбор
+  `we redaction reset --scope project|user` сбрасывает решение.
+  В TUI `/redaction policy set` без значения открывает выбор
   `ask|mask|send` (`TAB`/стрелки/`Enter`), затем область
   `session|project|global` (`Esc` — отмена без записи).
-- Предпросмотр: `we config redaction preview "..."`,
+- Предпросмотр: `we redaction preview "..."`,
   `we run --preview-request ...` (в TUI — `/preview-request ...`) — без
   отправки запроса провайдеру.
 - Управление тегами/типами/исключениями: `redaction.tags`,
   `redaction.entities`, `redaction.allowlist` (в дереве —
-  `config:redaction.*`); `we config redaction status`.
+  `redaction.*`); `we redaction status`.
 
 ### 9. Как сохраняются и продолжаются сессии?
 
@@ -201,10 +197,10 @@ tool call подставляется исходное значение. `#hide[.
 `http://user:password@host:port` или `socks5://user:password@host:port`
 (логин/пароль необязательны для анонимного прокси; порт по умолчанию —
 3128 для HTTP и 1080 для SOCKS5). Настройка доступна через
-`we config set config:http-proxy ...`,
-`we config models add|edit --proxy ...` (или `--provider-proxy`),
-`we config models provider add|edit ... --proxy`,
-`we config models model edit ... --proxy` и TUI `/config` (ветка `models`
+`we config http-proxy ...`,
+`we models add|edit --proxy ...` (или `--provider-proxy`),
+`we models provider add|edit ... --proxy`,
+`we models model edit ... --proxy` и TUI `/config`/`/models`
 или `config`) с подсказками форматов.
 
 ### 15. Как включить веб-поиск?
@@ -248,8 +244,8 @@ we tui
 ```
 
 `we` works with an empty `HOME` and no configuration files; create them
-when needed with the interactive `/config` tree (branch `models`) or
-`we config models add ...`.
+when needed with the interactive `/models` tree or
+`we models add ...`.
 
 ### 3. Where and in which format are configuration files stored?
 
@@ -260,11 +256,12 @@ explicit trust. Key comments are preserved.
 
 ### 4. How do I manage configuration without editing files by hand?
 
-CLI: the unified `we config` tree — interactive traversal on a TTY,
-`we config get|set|unset <branch:path>`, `we config show|validate|reload`,
-and branches `config|models|keys|mcp|permissions|trust|auth` (for example,
-`we config models add|edit|remove|list|energy|calibrate`). TUI: `/config`
-is the same tree (branches `config|models|keys|mcp|permissions|trust|auth`);
+CLI: per-file commands `we config|models|keys|mcp|permissions|trust|auth|redaction`
+(on a TTY the tree of the file opens; `we <command> <path>` reads,
+`we <command> <path> <value>` writes, `we <command> unset <path>` resets),
+`we config show|validate|reload` (for example,
+`we models add|edit|remove|list|energy|calibrate`). TUI: `/config`,
+`/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction`;
 `/model` switches the active session model (not the default). Manual edits
 of the configuration file are also supported; changes apply via commands or
 `/reload`.
@@ -272,21 +269,21 @@ of the configuration file are also supported; changes apply via commands or
 ### 5. How do I connect a cloud or local model?
 
 Set cloud keys with
-`we config auth set --provider <name> --api-key-stdin` or environment
+`we auth set --provider <name> --api-key-stdin` or environment
 variables (secrets are not written to the configuration file). For a local
 model, set the endpoint (for example Ollama `http://localhost:11434` or an
-OpenAI-compatible server) in `we config models` (or
-`we config models add ...`), then select a model as
+OpenAI-compatible server) in `we models` (or
+`we models add ...`), then select a model as
 `provider/model[:thinking]` through `/model` (active session model) or set
-the default with `we config set models:default-model <ref>`.
+the default with `we models default-model <ref>`.
 
 ### 6. Why is a command or tool not running?
 
 The default permission mode is `chat`: nothing runs without explicit
 approval. Approve a call (`once`/`session`/`project`) or configure rules
-with `we config permissions` / the `/config permissions` branch. One-step
+with `we permissions` / the `/permissions` command. One-step
 full access is available via `--full-access`/`--yolo` (CLI) or in the TUI
-with `/config set config:permission-mode full-access` (with a warning),
+with `/config permission-mode full-access` (with a warning),
 while guardrails and managed policy still apply.
 
 ### 7. What are the `read-all` and `all` directives?
@@ -294,8 +291,8 @@ while guardrails and managed policy still apply.
 Short permission names: `read-all` grants read tools
 (`read`/`grep`/`find`/`ls`) on files and subdirectories `**`, `all`
 grants all built-in tools on `**`. Use them in
-`we config permissions read-all|all`,
-`allow|deny|revoke read-all|all` and the `/config permissions` branch;
+`we permissions read-all|all`,
+`allow|deny|revoke read-all|all` and the `/permissions` command;
 revoke with the same commands. Mode aliases: `read-all` → `ask`, `all` →
 `full-access`.
 
@@ -316,8 +313,8 @@ coordinates, passports, SNILS (checksum), INN (checksum), bank details
 (IBAN/BIK/account), bank cards (Luhn), URLs with credentials/secret
 parameters, absolute paths outside the workspace/home directory, and
 custom-tagged values. Set the policy in advance with
-`we config set config:redaction.policy ask|mask|send` or
-`we config redaction policy set ... --scope project|user`; non-interactive
+`we config redaction.policy ask|mask|send` or
+`we redaction policy set ... --scope project|user`; non-interactive
 `ask` without an approver cancels sending (fail-closed).
 
 To explicitly hide a value in a particular prompt (for example a phone
@@ -341,27 +338,27 @@ recognized sensitive types.
   bracket), `close` is `]`, `escape` is `\`. They can be changed in the
   configuration file (`redaction.markers.{enabled,prefix,close,escape}`) or
   through the tree with
-  `we config set config:redaction.markers.<field> <value>` (in the TUI:
-  `/config set config:redaction.markers.<field> <value>`); status and
-  preview are available via `we config redaction status|preview ...`.
+  `we config redaction.markers.<field> <value>` (in the TUI:
+  `/config redaction.markers.<field> <value>`); status and
+  preview are available via `we redaction status|preview ...`.
   `#[...]` is available via `prefix: "#["` but conflicts with Rust
   attributes, so it is not the default.
 - Substitution style: `redaction.style: placeholder` (default — opaque
   reversible tokens) or `surrogate` (format-preserving reversible
   substitution); switch in the configuration file or with
-  `we config set config:redaction.style placeholder|surrogate`.
-- Policy: `we config set config:redaction.policy ask|mask|send` (`send`
+  `we config redaction.style placeholder|surrogate`.
+- Policy: `we config redaction.policy ask|mask|send` (`send`
   prints a warning and records an audit entry);
-  `we config redaction reset --scope project|user` clears a decision. In
-  the TUI, `/config redaction policy set` without a value opens the
+  `we redaction reset --scope project|user` clears a decision. In
+  the TUI, `/redaction policy set` without a value opens the
   `ask|mask|send` picker (`TAB`/arrows/`Enter`), then the
   `session|project|global` scope picker (`Esc` cancels without writing).
-- Preview: `we config redaction preview "..."`,
+- Preview: `we redaction preview "..."`,
   `we run --preview-request ...` (in the TUI: `/preview-request ...`) —
   without sending to the provider.
 - Tags/types/exclusions: `redaction.tags`, `redaction.entities`,
-  `redaction.allowlist` (tree leaves `config:redaction.*`);
-  `we config redaction status`.
+  `redaction.allowlist` (tree leaves `redaction.*`);
+  `we redaction status`.
 
 ### 9. How are sessions saved and continued?
 
@@ -407,11 +404,11 @@ priority: model > provider > global. Formats:
 `http://user:password@host:port` or `socks5://user:password@host:port`
 (login/password are optional for anonymous proxies; default ports are
 3128 for HTTP and 1080 for SOCKS5). Configure via
-`we config set config:http-proxy ...`,
-`we config models add|edit --proxy ...` (or `--provider-proxy`),
-`we config models provider add|edit ... --proxy`,
-`we config models model edit ... --proxy`, or the TUI `/config` tree
-(branch `models` or `config`) with format hints.
+`we config http-proxy ...`,
+`we models add|edit --proxy ...` (or `--provider-proxy`),
+`we models provider add|edit ... --proxy`,
+`we models model edit ... --proxy`, or the TUI `/config`/`/models` trees
+with format hints.
 
 ### 15. How do I enable web search?
 

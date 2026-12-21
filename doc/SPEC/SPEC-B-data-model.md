@@ -31,8 +31,8 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   модельные операции команды `models` (`we models ...`, селекторы
   `default-model`/`last-model`) MUST записывать только
   `models.yaml` и не создавать/не менять `config.yaml`; операции листьев и
-  операций команды `config` (`we config set/unset`, `/config
-  set/unset`, настройки permissions через
+  операций команды `config` (`we config <путь> [<значение>]`/`unset`,
+  `/config <путь> [<значение>]`/`unset`, настройки permissions через
   `permission-mode`, redaction через `redaction.*`) MUST записывать только
   `config.yaml` и не создавать/не менять `models.yaml`; `we config show`
   показывает эффективную объединённую конфигурацию;
@@ -138,7 +138,7 @@ defaults. Неизвестные ключи — предупреждение (и
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
 - `mouse`: SGR mouse reporting (click/wheel) в raw TUI (по умолчанию
-  `true`, отключается в `/config` или `we config set mouse false`);
+  `true`, отключается в `/config` или `we config mouse false`);
 - `theme`: имя встроенной или пользовательской темы TUI (по умолчанию
   `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
   gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half/pi; пользовательские
@@ -224,8 +224,9 @@ defaults. Неизвестные ключи — предупреждение (и
   auth-ref/env.
 - `we models list|add|edit|remove|provider|model|energy|calibrate ...`
   и TUI `/models` меняют одну схему эквивалентно (yconf, атомарно,
-  комментарии сохраняются); `models set default-model <ref>` задаёт
-  значение по умолчанию, `/model` меняет только активную модель сессии;
+  комментарии сохраняются); `we models default-model <ref>` (и
+  `/models default-model <ref>`) задаёт значение по умолчанию, `/model`
+  меняет только активную модель сессии;
   `energy-j-per-token` сохраняется калибровкой `REQ-CFG-014`.
 
 `REQ-CFG-003` (yconf): сохранение комментариев/порядка/неизвестных ключей

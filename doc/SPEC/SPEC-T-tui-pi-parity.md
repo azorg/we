@@ -603,7 +603,7 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 | Команда | Источник | Поведение/этап |
 |---|---|---|
 | `/settings` | pi | настройки: в `we` — команды по файлам состояния (`/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction`; пути `<путь>` без префикса команды, полный `TAB`/`Shift+Tab`/`Enter`/`Esc` на любом уровне, без `setup`/`wizard`/алиасов; `REQ-TUI-005/015/028`, `D-27`, `D-85`, ADR-0034) |
-| `/model [provider/model]` | pi | селектор активной модели сессии на общем `pkg/menu` (поиск/scope, `Enter` — выбрать на сессию, `Esc` — отмена); не меняет `default-model` (меняется через `/models set default-model`), без `Ctrl+S`; аргумент-подсказки — MVP |
+| `/model [provider/model]` | pi | селектор активной модели сессии на общем `pkg/menu` (поиск/scope, `Enter` — выбрать на сессию, `Esc` — отмена); не меняет `default-model` (меняется через `/models default-model`), без `Ctrl+S`; аргумент-подсказки — MVP |
 | `/thinking [level]` | pi | селектор/установка уровня `off..max` в сессии (без `Ctrl+S`-сохранения default) — MVP |
 | `/scoped-models` | pi | область цикла моделей (без `Ctrl+S`-сохранения default) — MVP |
 | `/config` | we | дерево `config.yaml` (`<путь>` — чтение, `<путь> <значение>` — запись, `unset <путь>`, `show`, `validate`, `reload`, операции команды); команды файлов `models`/`keys`/`mcp`/`permissions`/`trust`/`auth`/`redaction` — аналогично по своим файлам (ADR-0034); `/models` — мастер/CRUD/credential/default/энергия/калибровка; `/keys` — привязки; `REQ-TUI-005/028`, `REQ-CFG-019` — MVP |
@@ -615,8 +615,8 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 | `/compact [instructions]`, `/import <path>` | pi | сжатие/импорт JSONL (ID/cwd) — MVP |
 | `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
 | `/trust`, `/mcp`, `/reload`, `/changelog`, `/quit` | pi | в `we`: `/reload`, `/changelog`, `/quit` остаются командами; доверие — команда `/trust` (`status`/`allow`/`deny`/`reset`/`list`), MCP — команда `/mcp` (`list`/`add`/`remove`/`enable`/`disable`/`expose`/`probe`/`call`/`login`/`logout`), привязки — `/keys`; отдельные `/trust`/`/mcp`/`/hotkeys` удалены — MVP |
-| `/permissions ...` | we | команда `permissions`: единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); операции `list`/`allow`/`deny`/`revoke`/`reset`/`mode`/`read-all`/`all`; директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015); отдельные `/perm`/`/mode`/`/full-access` удалены, режим — `/config set permission-mode <mode>` (warning для full-access) — MVP |
-| `/config set redaction.*`, `/config redaction status|policy|reset|preview` | we | управление маскированием: настройки — листья `redaction.*` (`policy`, `entities`, `allowlist`, `tags`, `style`, `markers.*`), статус/политика/сброс/preview — `we config redaction ...` в CLI и `/config redaction ...` в TUI (плюс `/preview-request`); при `policy: ask` — inline-меню `[redaction]` в стиле approval (`m`/`a`/`d`, область `1..4`, `REQ-SEC-050`); отдельная `/redaction` удалена — MVP |
+| `/permissions ...` | we | команда `permissions`: единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); операции `list`/`allow`/`deny`/`revoke`/`reset`/`mode`/`read-all`/`all`; директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015); отдельные `/perm`/`/mode`/`/full-access` удалены, режим — `/config permission-mode <mode>` (warning для full-access) — MVP |
+| `/config redaction.*`, `/redaction status|policy|reset|preview` | we | управление маскированием: настройки — листья `redaction.*` (`policy`, `entities`, `allowlist`, `tags`, `style`, `markers.*`), статус/политика/сброс/preview — `we redaction ...` в CLI и `/redaction ...` в TUI (плюс `/preview-request`); при `policy: ask` — inline-меню `[redaction]` в стиле approval (`m`/`a`/`d`, область `1..4`, `REQ-SEC-050`) — MVP |
 | `/web on|off` | we | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии; при старте/новой сессии выключены, состояние — в сессии (`REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`) |
 | `/search <text>`, `/help` | we | поиск по транскрипту/справка по командам и клавишам — MVP |
 | `/ls [ls-аргументы...]`, `/pwd` | we | локальный просмотр рабочего каталога сессии без LLM/approval: `/ls` принимает те же аргументы, что и `ls` (`-l`, `-h`, `-a`, `-1`, `-R`, `--` и др.), argv без shell — системная `ls` из `PATH` с cwd сессии (`~/` в путях раскрывается), при отсутствии `ls` — встроенный fallback (`-l`, `-h`, `-a`, `-A`, `-1`, `-F`, `-R`, `-t`, `-r`, `-S`, `-d`); `-h`/`--help` у `/ls` передаются `ls` (справка `we` — `/help /ls`); `/pwd` — абсолютный путь cwd; вывод — служебный блок транскрипта (≤200 строк + `... +N more`, ошибка `error: ls: ...`), read-only; в реестре/`/help`/автодополнении/подсказках флагов и `TAB`-путях; `REQ-TUI-033` |
@@ -699,22 +699,24 @@ global` используются для redaction ASK (`[redaction]`, дейст
 добавление/удаление/сброс, короткие директивы `read-all`/`all` (`all`
 раскрывается в allow-правила `**` для всех встроенных инструментов,
 `read-all` — для read-инструментов; hard-deny guard сохраняются);
-`/config set permission-mode full-access` — one-step выдача любых
+`/config permission-mode full-access` — one-step выдача любых
 полномочий с предупреждением (отдельная команда `/full-access` удалена);
 факт режима виден в футере/статусе; режимы-алиасы `read-all`=`ask`,
 `all`=`full-access`; отзыв — через `/permissions` и
-`/config set permission-mode`.
+`/config permission-mode`.
 
-5.3b. Управление конфигурацией в TUI (`/config`, `REQ-TUI-005`):
-**одно дерево, один путь, полный `TAB` на любом уровне.**
-- Корень — `config` (`/config` в TUI, `we config` в CLI); ветки первого
-  уровня — файлы по стему (`config`→`config.yaml`, `models`→`models.yaml`,
-  `keys`→`keybindings.yaml`, `mcp`→`mcp.yaml`, `permissions`→
-  `permissions.yaml`, `trust`→`trust.yaml`, `auth`→`auth.yaml`), далее
-  секции → опции/элементы/операции → значения. Канонический путь листа
-  `<путь-по-схеме>` без префикса команды (`theme`, `limits.bash-timeout-ms`,
-  `app.model.select` (keys) и т.д.) совпадает в TUI,
-  CLI и файле; путь к любому листу идёт только через ствол команды.
+5.3b. Управление конфигурацией в TUI (`/config`, `/models`, ..., `REQ-TUI-005`):
+**команда = файл, один путь, полный `TAB` на любом уровне.**
+- Восемь команд верхнего уровня (ADR-0034): `config` (`/config` в TUI,
+  `we config` в CLI), `models`, `keys`, `mcp`, `permissions`, `trust`,
+  `auth`, `redaction`; каждая открывает дерево своего файла (`config`→
+  `config.yaml`, `models`→`models.yaml`, `keys`→`keybindings.yaml`,
+  `mcp`→`mcp.yaml`, `permissions`→`permissions.yaml`, `trust`→
+  `trust.yaml`, `auth`→`auth.yaml`), далее секции → опции/элементы/
+  операции → значения. Путь листа `<путь-по-схеме>` без префикса команды
+  (`theme`, `limits.bash-timeout-ms`, `app.model.select` (keys) и т.д.)
+  совпадает в TUI, CLI и файле; путь к любому листу идёт только через
+  ствол своей команды.
 - `/config` без аргументов открывает корень дерева; пользователь, знающий
   только `/config`, MUST достигать любой ветки/секции/опции/значения
   через `TAB` (циклический перебор детей/кандидатов с описанием и
@@ -752,11 +754,12 @@ global` используются для redaction ASK (`[redaction]`, дейст
   явным статусом; ручная правка файла равноправна.
 - Алиасы и вторые корни (`/theme`, `/lang`, `/mode`, `/full-access`,
   `/hotkeys`, `/wizard`, `/setup`, `/settings`, `/energy`,
-  `/config provider`, `/config model`, `/perm`, `/trust`, `/mcp`,
-  `/login`, `/logout` как способы изменения конфигурации/состояния)
-  удаляются из активной поверхности; `/theme` не является действующим
-  алиасом; неизвестное имя — ошибка с подсказкой канонического
-  пути/ветки. Движок `pkg/menu` поддерживает явные алиасы к каноническому
+  `/config provider`, `/config model`, `/perm`, `/login`, `/logout`
+  как способы изменения конфигурации/состояния, а также старые формы
+  `/config <ветка>`/`we config <ветка>`/`<ветка>:<путь>` и глаголы
+  `get`/`set`) удаляются из активной поверхности; `/theme` не является
+  действующим алиасом; неизвестное имя — ошибка с подсказкой
+  канонической команды. Движок `pkg/menu` поддерживает явные алиасы к каноническому
   листу (например, возможные `/theme`→`theme`, `/lang`→
   `ui.lang`), включаемые отдельным решением; CLI и TUI используют
   общий разбор токенов (необязательный ведущий `/`). Вне дерева остаются

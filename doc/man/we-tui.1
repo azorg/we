@@ -11,14 +11,15 @@ footer. Running
 .B we
 with no arguments on a TTY starts the same interface. It supports slash
 commands for help, sessions, model selection, permissions, masking, MCP and
-settings, and the unified \fB/config\fR configuration tree shared with the
-CLI. When standard input or output is not a TTY, a line-oriented mode is
+settings, and per-file configuration commands (\fB/config\fR, \fB/models\fR,
+\fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR,
+\fB/redaction\fR) shared with the CLI. When standard input or output is not a TTY, a line-oriented mode is
 used. The \fBregular\fR TUI mode disables the alternate screen and keeps
 native scrollback.
 .PP
 In the TUI, actions that need approval open the shared trust menu; the
 permission modes, project trust, masking and configuration files are shared
-with the CLI. Sessions, model selection, hotkeys and the configuration tree
+with the CLI. Sessions, model selection, hotkeys and configuration files
 are stored in the agent directory (default \fI~/.we\fR).
 .PP
 Use
@@ -158,7 +159,8 @@ and
 without executing the action.
 .PP
 Models and settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR,
-\fB/config\fR.
+\fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR,
+\fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
 Privacy: \fB/preview-request\fR.
 .PP
@@ -176,14 +178,15 @@ General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/quit\fR,
 \fB/exit\fR. Dynamic commands when enabled: \fB/skill:<name>\fR and
 \fB/<prompt-template>\fR.
 .PP
-\fB/config\fR opens the unified configuration/state tree shared with the
-CLI: \fB/config <branch>\fR enters a branch and
-\fB/config get|set|unset <branch:path> [<value>]\fR or
-\fB/config show|validate|reload [<target>]\fR apply directly. Branches are
-\fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR (\fImodels.yaml\fR),
-\fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR (\fImcp.yaml\fR),
-\fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR)
-and \fBauth\fR (\fIauth.yaml\fR).
+Every state file has its own command shared with the CLI: \fB/config\fR
+(\fIconfig.yaml\fR), \fB/models\fR (\fImodels.yaml\fR), \fB/keys\fR
+(\fIkeybindings.yaml\fR), \fB/mcp\fR (\fImcp.yaml\fR), \fB/permissions\fR
+(\fIpermissions.yaml\fR), \fB/trust\fR (\fItrust.yaml\fR), \fB/auth\fR
+(\fIauth.yaml\fR) and \fB/redaction\fR (policy operations). Bare
+\fB/config\fR opens the interactive tree of the file; \fB/config <path>\fR
+prints a value, \fB/config <path> <value>\fR sets it, \fB/config unset
+<path>\fR resets it, and \fB/config show|validate|reload [<target>]\fR apply
+directly; paths are given without a prefix.
 .PP
 TUI output uses typed transcript elements (user/thinking/tool/assistant/service):
 thinking persists after turn_end and toggles with Ctrl+T (hidden mode keeps a
@@ -201,8 +204,8 @@ alias for output.thinking: hidden when inherit/unset.
 Hotkeys follow pi defaults (for example Ctrl+L opens \fB/model\fR, Ctrl+P
 cycles scoped models, Ctrl+O expands tool output, Ctrl+T toggles thinking,
 Shift+Tab cycles thinking, Escape cancels); they can be viewed and rebound
-through \fB/config keys\fR and \fIkeybindings.yaml\fR. The UI language is
-selected with \fBconfig:ui.lang\fR (\fBauto\fR, \fBru\fR or \fBen\fR).
+through \fB/keys\fR and \fIkeybindings.yaml\fR. The UI language is
+selected with \fBui.lang\fR (\fBauto\fR, \fBru\fR or \fBen\fR).
 .SH EXAMPLES
 .PP
 .nf
