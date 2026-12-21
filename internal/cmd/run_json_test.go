@@ -25,6 +25,7 @@ func Test_Main_RunModeJSON(t *testing.T) {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
 	var types []string
+	var doneOutcome map[string]any
 	sc := bufio.NewScanner(strings.NewReader(out.String()))
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
@@ -38,7 +39,13 @@ func Test_Main_RunModeJSON(t *testing.T) {
 		if rec["type"] == nil || rec["ts"] == nil {
 			t.Errorf("record missing type/ts: %s", line)
 		}
+		if rec["type"] == "done" {
+			doneOutcome, _ = rec["outcome"].(map[string]any)
+		}
 		types = append(types, rec["type"].(string))
+	}
+	if doneOutcome == nil || doneOutcome["reason"] != "completed" || doneOutcome["steps"] != float64(1) || doneOutcome["windows"] != float64(1) {
+		t.Errorf("done outcome = %+v, want completed steps=1 windows=1", doneOutcome)
 	}
 	joined := strings.Join(types, ",")
 	for _, want := range []string{"header", "message", "usage", "done"} {

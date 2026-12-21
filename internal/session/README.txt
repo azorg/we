@@ -20,6 +20,10 @@ const (
 const CustomLabel = "label"
     CustomLabel is the session custom entry type for tree message labels.
 
+const CustomRunOutcome = "run-outcome"
+    CustomRunOutcome is the session custom entry type for the last typed agent
+    run outcome (ADR-0033; payload: core.Outcome without secrets).
+
 const CustomWebToolsState = "web-tools-state"
     CustomWebToolsState is the session custom entry type for web tool state.
 
@@ -205,12 +209,18 @@ func (s *Session) CustomData(customType string) (json.RawMessage, bool)
 func (s *Session) Labels() map[int]Label
     Labels returns the effective tree labels by 1-based message index.
 
+func (s *Session) RunOutcome() (json.RawMessage, bool)
+    RunOutcome returns the raw JSON payload of the latest run outcome.
+
 func (s *Session) SetCustom(customType string, data any) error
     SetCustom appends a custom session state record with the given type and
     JSON-marshaled payload.
 
 func (s *Session) SetLabel(index int, label string) error
     SetLabel sets or clears a tree label for a 1-based message index.
+
+func (s *Session) SetRunOutcome(outcome any) error
+    SetRunOutcome records the latest typed run outcome in the session.
 
 func (s *Session) SetWebToolsEnabled(enabled bool) error
     SetWebToolsEnabled records the session-scoped web tools state.

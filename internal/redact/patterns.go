@@ -25,7 +25,7 @@ var defaultPatterns = []pattern{
 	{kind: "SECRET", re: regexp.MustCompile(`(?i)\bBasic\s+([A-Za-z0-9+/=]{8,})`), group: 1},
 	{kind: "PASSWORD", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d_])(?:password|passwd|pwd|pass|пароль)\s*[:=]\s*["']?([^\s"',;]{3,})`), group: 1},
 	{kind: "SECRET", re: regexp.MustCompile(`(?i)\b(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token)\s*[:=]\s*["']?([^\s"',;]{4,})`), group: 1},
-	{kind: "LOGIN", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d_])(?:login|username|user|логин|имя пользователя)\s*[:=]\s*["']?([^\s"',;]{2,})`), group: 1},
+	{kind: "LOGIN", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d_])(?:login|username|логин|имя пользователя)\s*[:=]\s*["']?([^\s"',;]{2,})`), group: 1},
 	{kind: "EMAIL", re: regexp.MustCompile(`\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b`), group: 0},
 	{kind: "URL", re: regexp.MustCompile(`(?i)\b(?:https?|ftp|file)://[^\s"'<>)\]]+`), group: 0},
 	{kind: "PHONE", re: regexp.MustCompile(`(?:^|[^\d])((?:\+7|8)[\s\-]*\(?\d{3}\)?[\s\-]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2})(?:[^\d]|$)`), group: 1, check: validRUIDPhone},

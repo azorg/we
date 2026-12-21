@@ -28,12 +28,12 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
   (`providers`, `default-model`, `default-ref`, `last-model`),
   проектный `.we/models.yaml` (JSON второй); при `Save`/`Migrate` эти
   ключи удаляются из `config.yaml` и переносятся в `models.yaml`;
-  модельные операции ветки `models` (`we config models ...`, селекторы
-  `models:default-model`/`models:last-model`) MUST записывать только
+  модельные операции команды `models` (`we models ...`, селекторы
+  `default-model`/`last-model`) MUST записывать только
   `models.yaml` и не создавать/не менять `config.yaml`; операции листьев и
-  операций ветки `config` (`we config set/unset config:...`, `/config
-  set/unset`, настройки redaction/permissions через
-  `config:permission-mode`/`config:redaction.*`) MUST записывать только
+  операций команды `config` (`we config <путь> [<значение>]`/`unset`,
+  `/config <путь> [<значение>]`/`unset`, настройки permissions через
+  `permission-mode`, redaction через `redaction.*`) MUST записывать только
   `config.yaml` и не создавать/не менять `models.yaml`; `we config show`
   показывает эффективную объединённую конфигурацию;
 - `~/.we/auth.yaml` (JSON `auth.json`; 0600) — ключи/токены провайдеров
@@ -45,9 +45,9 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
 - keybindings: `~/.we/keybindings.yaml` (JSON `keybindings.json`, в т.ч.
   импорт pi-совместимого JSON) — отдельный файл для горячих клавиш;
   они MUST NOT храниться/дублироваться в `config.yaml`, настройка и
-  просмотр — ветка `keys` (`we config keys ...`, `/config keys`); при
-  первом `/config keys` файл создаётся с текущими/встроенными привязками,
-  `/config keys --defaults` создаёт или перезаписывает его встроенными
+  просмотр — команда `keys` (`we keys ...`, `/keys`); при
+  первом `/keys` файл создаётся с текущими/встроенными привязками,
+  `/keys --defaults` создаёт или перезаписывает его встроенными
   значениями по умолчанию без мастера; до создания файла действуют
   встроенные значения по умолчанию; действие `app.model.save` (Ctrl+S)
   удалено;
@@ -72,40 +72,45 @@ policy/credential-файлы `we` по умолчанию — **YAML**; JSON —
 legacy `.json` читается; писатель по умолчанию — YAML. Данные (сессии —
 JSONL) не являются конфигурацией.
 
-2.0b. **Единое дерево `config` (ADR-0022/D-99, `pkg/menu`).** Корень
-управления конфигурацией/состоянием — `we config` в CLI и `/config` в TUI;
-ветки первого уровня отображаются на файлы: `config`→`config.yaml`,
+2.0b. **Команды по файлам состояния (ADR-0034; `pkg/menu`).** Управление
+конфигурацией/состоянием — восемь команд верхнего уровня (CLI `we ...`,
+TUI `/...`), по одной на файл: `config`→`config.yaml`,
 `models`→`models.yaml`, `keys`→`keybindings.yaml`, `mcp`→`mcp.yaml`,
-`permissions`→`permissions.yaml`, `trust`→`trust.yaml`, `auth`→`auth.yaml`.
-Канонический путь листа — `<ветка>:<путь-по-схеме>` (`config:theme`,
-`config:ui.lang`, `config:permission-mode`, `config:redaction.*`,
-`config:limits.*`, `config:http-proxy`, `models:default-model`,
-`models:providers.<name>...`, `keys:<action>`, `mcp:servers.<name>...`,
-`permissions:...`, `trust:decisions.<workspace>.decision`,
-`auth:entries.<provider>.type`); секретные листья (`auth:...key/token`,
-`mcp...secret/env/headers`, `*.headers`, `*.proxy`, `config:http-proxy`)
+`permissions`→`permissions.yaml`, `trust`→`trust.yaml`, `auth`→`auth.yaml`,
+`redaction`→`redaction.yaml`. Путь листа — `<путь-по-схеме>` внутри
+дерева своей команды, без префикса команды (`theme`, `ui.lang`,
+`permission-mode`, `redaction.*`, `limits.*`, `http-proxy`,
+`default-model`, `providers.<name>...`, `<action>` (keys),
+`servers.<name>...` (mcp), `user.rules...` (permissions),
+`decisions.<workspace>.decision` (trust), `entries.<provider>.type`
+(auth)); соответствие «команда → файл → схема» сохраняется для
+SPEC/документации/`show`; секретные листья (`auth` key/token,
+`mcp...secret/env/headers`, `*.headers`, `*.proxy`, `http-proxy`)
 не показывают значение в общем get/show, явные `print-api-key`/
-`print-bearer-token` — отдельные операции ветки `auth`.
+`print-bearer-token` — отдельные операции команды `auth`.
 
 Грамматика CLI и TUI общая (общий разбор токена `pkg/menu.NormalizeToken`
-допускает необязательный ведущий `/`): `we config` на TTY открывает
-интерактивный обход дерева; `we config get|set|unset <ветка:путь> [<значение>]`,
-`we config show|validate|reload [<цель>]`, операции веток
-`config` (`show|validate|reload|redaction status|preview`), `models`
+допускает необязательный ведущий `/`): `we <команда>` на TTY открывает
+интерактивный обход дерева своего файла; `we <команда> <путь>` (чтение) / `<путь> <значение>` (запись) /
+`unset <путь>` (сброс), `we config show|validate|reload [<цель>]`, операции
+команд: `config` (`show|validate|reload`, файловые операции хоста
+`init|path|migrate|edit|reset` — CLI-only), `models`
 (`list|add|edit|remove|provider|model|energy|calibrate`), `keys`
 (`list|reset|--defaults|<action> <keys|default|disable>`), `mcp`
 (`list|add|remove|enable|disable|expose|probe|call|login|logout`),
 `permissions` (`list|allow|deny|revoke|reset|read-all|all|mode`), `trust`
 (`status|allow|deny|reset|list`), `auth`
-(`status|set|login|logout|check|print-api-key|print-bearer-token`);
-TUI `/config` поддерживает корень/ветки/`get|set|unset`/`show|validate|reload`
-и операции веток, полный цикл `TAB`/`Shift+Tab` с `(i/N)`, `Enter` —
-вход/применение, `Esc` — назад/отмена, фильтрацию вводом. Файловые
-операции хоста (`we config init|path|migrate|edit|reset`) остаются
-CLI-only; глобальные флаги `--genconf*`/`--mkconf`/`--updateconf`/
-`--showconf`/`--reset` сохраняются. Старые верхнеуровневые команды и
-алиасы удалены; неизвестное старое имя возвращает подсказку канонического
-пути/ветки без исполнения. Активная карта алиасов в `pkg/menu` пуста;
+(`status|set|login|logout|check|print-api-key|print-bearer-token`),
+`redaction` (`status|preview`);
+TUI `/<команда>` поддерживает корень/`<путь> [<значение>]`/`unset`/операции,
+полный цикл `TAB`/`Shift+Tab` с `(i/N)`, `Enter` —
+вход/применение, `Esc` — назад/отмена, фильтрацию вводом. Глобальные
+флаги `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`
+сохраняются. Старые формы (`/config <ветка>`, `we config <ветка>`,
+`<ветка>:<путь>`) и
+алиасы удалены без исполнения (legacy не поддерживается); неизвестное
+старое имя возвращает подсказку канонической команды. Активная карта
+алиасов в `pkg/menu` пуста;
 движок поддерживает явные алиасы (`Tree.AddAlias`/`ResolveAlias`) для
 возможного включения отдельным решением. Общий UI-независимый движок
 дерева/сессий/`TAB`/`View` — `pkg/menu` (stdlib-only, без `internal/*`,
@@ -133,7 +138,7 @@ defaults. Неизвестные ключи — предупреждение (и
 - `providers`/`modelsConfig`: endpoint/baseUrl, apiKey/env/secret-ref,
   headers, capabilities, context/output limits, streaming;
 - `mouse`: SGR mouse reporting (click/wheel) в raw TUI (по умолчанию
-  `true`, отключается в `/config` или `we config set mouse false`);
+  `true`, отключается в `/config` или `we config mouse false`);
 - `theme`: имя встроенной или пользовательской темы TUI (по умолчанию
   `dark`; встроенные — light/gost/green-unix/youth/cyberpunk/dracula/
   gruvbox/nord/catppuccin/tokyo-night/one-dark/one-half/pi; пользовательские
@@ -141,12 +146,15 @@ defaults. Неизвестные ключи — предупреждение (и
   `rule`/`footer` SGR с фоном, а также `userMessageText/Bg`,
   `assistantMessageText/Bg`, `intermediateText/Bg` для групп диалога
   вопрос/промежуточно/ответ); смена темы применяется «на лету»;
-- `redaction`: `disable` (по умолчанию `false` — маскирование включено),
-  `entities`, `allowlist`,
-  `tags`, `style` (`placeholder` default | `surrogate`),
-  `markers.{enabled,prefix,close,escape}` (default `true`/`#hide[`/`]`/`\`)
-  — обратимое маскирование секретов/PII/абсолютных путей и inline-маркеры
-  на границе LLM (`REQ-SEC-044..047`, ADR-0010/0017); сессии хранят
+- `redaction`: `policy` (`ask` default | `mask` | `send`), `entities`,
+  `allowlist`, `tags`, `style` (`placeholder`
+  default | `surrogate`), `markers.{enabled,prefix,close,escape}` (default
+  `true`/`#hide[`/`]`/`\`) — обратимое маскирование секретов/PII/путей и
+  inline-маркеры на границе LLM с политикой `ASK`/решениями
+  `once/session/project/global` (`REQ-SEC-044..047/050`, ADR-0010/0017/
+  ADR-0030); проектные решения хранятся на стороне пользователя
+  (`~/.we/redaction.yaml`, 0600, по каноническому workspace), проектный
+  `.we/config.yaml` только ужесточает (`ask`/`mask`); сессии хранят
   маскированный текст;
 - `permission-mode`: `chat` (по умолчанию, zero-config), `ask`
   (алиас-директива `read-all`), `accept-edits`, `full-access`
@@ -164,6 +172,20 @@ defaults. Неизвестные ключи — предупреждение (и
   умолч. 2) — шаг плавной прокрутки колесом и `Ctrl+Up/Down`;
   `tps-window-seconds` (1..60, умолч. 5) — окно скользящего среднего
   для показателя `<rate>tok/s` в статусе `Working` (`REQ-TUI-027`);
+- `output`: `level` (`quiet|normal|verbose|debug`, умолч. `normal`),
+  `thinking`/`tools` (`inherit|hidden|head|full`, умолч. `inherit`),
+  `timings` (`off|steps|steps+tools|full`, умолч. `steps+tools`),
+  `preview-lines` (1..100, умолч. 8), `thinking-lines` (1..100, умолч. 4),
+  `expand-all` (bool, умолч. `false`) — политика вывода TUI
+  (`REQ-TUI-039`, `SPEC-T` §5.10); pi-совместимый `hide-thinking-block`
+  эквивалентен `output.thinking: hidden` при `inherit`/незаданном,
+  явный `output.thinking` приоритетнее; при скрытии в TUI остаётся
+  маркер `thinking: hidden (Ctrl+T to show)`; `timings`:
+  `off|steps|steps+tools|full` (`normal` — итоговая строка-конспект +
+  tool-длительности, per-step — `verbose`/`debug`/`full`); в `regular`
+  thinking/tool печатаются полными телами без preview-обрезки (кроме
+  `quiet`/`hidden`); значения валидируются fail-closed и применяются «на
+  лету»;
 - `extensions`: источники/пакеты/каталоги, включение/отключение
   (`~/.we/extensions.yaml`, JSON второй, enabled по имени), permissions по
   умолчанию;
@@ -200,10 +222,11 @@ defaults. Неизвестные ключи — предупреждение (и
   селекторах `default-model: last|default|auto`; legacy single-provider
   поля `provider`/`model`/`base-url` удалены (`D-96`); секреты — только
   auth-ref/env.
-- `we config models list|add|edit|remove|provider|model|energy|calibrate ...`
-  и TUI `/config models` меняют одну схему эквивалентно (yconf, атомарно,
-  комментарии сохраняются); `config set models:default-model <ref>` задаёт
-  значение по умолчанию, `/model` меняет только активную модель сессии;
+- `we models list|add|edit|remove|provider|model|energy|calibrate ...`
+  и TUI `/models` меняют одну схему эквивалентно (yconf, атомарно,
+  комментарии сохраняются); `we models default-model <ref>` (и
+  `/models default-model <ref>`) задаёт значение по умолчанию, `/model`
+  меняет только активную модель сессии;
   `energy-j-per-token` сохраняется калибровкой `REQ-CFG-014`.
 
 `REQ-CFG-003` (yconf): сохранение комментариев/порядка/неизвестных ключей

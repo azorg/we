@@ -1,10 +1,14 @@
 -- Two short beeps when the agent finishes (agent_end hook).
 -- Permissions: exec [paplay], secrets [HOME, XDG_RUNTIME_DIR, PULSE_SERVER].
 
+---Resolve the fixture WAV path under $HOME/.we/ext/beep.
+---@return string
 local function sound_path()
   return we.secrets.get("HOME") .. "/.we/ext/beep/beep.wav"
 end
 
+---Return the PulseAudio server address for paplay --server.
+---@return string
 local function server_addr()
   local pulse = we.secrets.get("PULSE_SERVER")
   if pulse ~= "" then
@@ -15,11 +19,15 @@ local function server_addr()
   return "unix:" .. we.secrets.get("XDG_RUNTIME_DIR") .. "/pulse/native"
 end
 
+---Play the completion beep through paplay.
+---@return table
 local function play()
   we.exec.run("paplay", {"--server=" .. server_addr(), "--client-name=we-beep", sound_path()})
   return {beeped = true}
 end
 
+---Register the beep_test smoke tool and the agent_end hook.
+---@return table
 function register()
   return {
     tools = {{
@@ -32,6 +40,10 @@ function register()
   }
 end
 
+---Dispatch tool/command invocations; beep_test plays the beep now.
+---@param name string
+---@param args table
+---@return table
 function invoke(name, args)
   if name == "beep_test" then
     return play()
@@ -39,11 +51,17 @@ function invoke(name, args)
   return {}
 end
 
+---Handle lifecycle events; agent_end plays the completion beep.
+---@param name string
+---@param payload any
+---@return nil
 function event(name, payload)
   if name == "agent_end" then
     play()
   end
 end
 
+---Release extension resources (none held).
+---@return nil
 function shutdown()
 end

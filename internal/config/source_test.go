@@ -65,7 +65,7 @@ func TestMenuSourceConfigGetSetUnsetChoicesFailClosedAndScope(t *testing.T) {
 		{"config:limits.session-max-cost", "1.5", "1.5"},
 		{"config:permission-mode", "ask", "ask"},
 		{"config:log-level", "warn", "warn"},
-		{"config:redaction.disable", "true", "true"},
+		{"config:redaction.policy", "send", "send"},
 		{"config:redaction.entities", "EMAIL,URL", "EMAIL,URL"},
 		{"config:redaction.style", "surrogate", "surrogate"},
 		{"config:redaction.markers.enabled", "false", "false"},

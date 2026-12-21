@@ -35,6 +35,17 @@ type session struct {
 	opts                  Options
 	out                   io.Writer
 	transcript            []string
+	elements              []transcriptElement
+	flatMirror            []string
+	streamSegments        []streamSegment
+	turnSteps             int
+	turnStart             time.Time
+	regularElementIdx     int
+	regularStarted        bool
+	regularBottomRows     int
+	regularEditorIndex    int
+	thinkingRevealed      bool
+	toolsRevealed         bool
 	history               []llm.Message
 	mode                  core.PermissionMode
 	modelRef              string
@@ -59,6 +70,8 @@ type session struct {
 	histIdx               int
 	draft                 string
 	scroll                int
+	followPaused          bool
+	scrollAnchor          int
 	scrollbarMode         string
 	scrollbarVisibleUntil time.Time
 	welcomeSeparator      bool
@@ -108,6 +121,10 @@ type session struct {
 	retryTotal            int
 	retryDelay            time.Duration
 	approvalCh            chan approvalCall
+	redactionCh           chan redactionCall
+	pendingRedaction      *redactionCall
+	redactionStage        string
+	redactionAction       core.RedactionAction
 	execDone              chan execOutcome
 	execCancel            context.CancelFunc
 	pendingApproval       *approvalCall
@@ -263,7 +280,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		opts.Mode = core.PermissionChat
 	}
 	if opts.Redaction == nil {
-		opts.Redaction = redact.New(redactionOptionsFromConfig(opts.Config))
+		opts.Redaction = redact.New(redactionOptionsForWorkspace(opts.Config, opts.WorkDir))
 	}
 	s := &session{
 		opts:        opts,
@@ -348,15 +365,15 @@ func (app) Run(ctx context.Context, opts Options) error {
 					s.say(line)
 				}
 			}
-			s.say("  TUI: /config models — connect a provider and model (cancel to skip)")
-			s.say("  CLI: we config models add --provider <name> --model <id> --api-key-stdin")
-			s.say("  CLI: we config auth set --provider <name> --api-key-stdin")
-			s.say("Type /config models to start, or /help for all commands.")
+			s.say("  TUI: /models — connect a provider and model (cancel to skip)")
+			s.say("  CLI: we models add --provider <name> --model <id> --api-key-stdin")
+			s.say("  CLI: we auth set --provider <name> --api-key-stdin")
+			s.say("Type /models to start, or /help for all commands.")
 		}
 	}
 	// LLM access comes first: do not mix the project trust question into
 	// first-run setup. It is asked after setup completes (for example after
-	// /config models saves a working provider/model).
+	// /models saves a working provider/model).
 	if !s.setupIncomplete {
 		s.maybeTrustPrompt()
 	}
@@ -376,26 +393,9 @@ func (s *session) separateWelcome() {
 		return
 	}
 	s.welcomeSeparator = false
-	if n := len(s.transcript); n > 0 && strings.TrimSpace(s.transcript[n-1]) != "" {
-		s.transcript = append(s.transcript, "")
+	if s.lastFlatLineNonEmpty() {
+		s.appendElement(transcriptElement{Kind: entryService, Lines: []string{""}})
 	}
-}
-
-func (s *session) say(text string) {
-	s.separateWelcome()
-	for _, line := range strings.Split(text, "\n") {
-		s.transcript = append(s.transcript, sanitize(line))
-	}
-}
-
-// sayService writes a standalone service/status message block, separated
-// from the preceding transcript content by one blank line.
-func (s *session) sayService(text string) {
-	if strings.TrimSpace(text) == "" {
-		return
-	}
-	s.ensureBlankLine()
-	s.say(text)
 }
 
 // prependWelcome puts the startup welcome before messages collected during
@@ -424,12 +424,12 @@ func (s *session) highlightHintLine(line string) string {
 			"Type y to allow, or n to deny.",
 			"Type "+Paint("y", s.theme.Success, true)+" to allow, or "+Paint("n", s.theme.Error, true)+" to deny.")
 	}
-	for _, cmd := range []string{"/config", "/help"} {
+	for _, cmd := range []string{"/config", "/help", "/models", "/keys", "/mcp", "/permissions", "/trust", "/auth", "/redaction"} {
 		if strings.Contains(line, cmd) {
 			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Prompt, true))
 		}
 	}
-	for _, cmd := range []string{"we config models", "we config auth", "we config set"} {
+	for _, cmd := range []string{"we models", "we auth", "we config"} {
 		if strings.Contains(line, cmd) {
 			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Accent, true))
 		}
@@ -490,13 +490,16 @@ func (s *session) sayHighlightedCommands(text string) {
 	}
 	s.ensureBlankLine()
 	s.separateWelcome()
+	var lines, roles []string
 	for _, line := range strings.Split(text, "\n") {
 		clean := sanitize(line)
 		if s.colors {
 			clean = s.highlightSlashCommands(clean)
 		}
-		s.transcript = append(s.transcript, clean)
+		lines = append(lines, clean)
+		roles = append(roles, classifyServiceRole(clean))
 	}
+	s.appendElement(transcriptElement{Kind: entryService, Lines: lines, Roles: roles, Level: levelsFromLines(lines)})
 }
 
 // inputModeIndicator returns the mode label and theme color for the editor
@@ -557,6 +560,8 @@ func (s *session) inputModeIndicator() (string, string) {
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.trustMenu != nil:
 		return "Approval · " + s.trustMenu.stage + " · ?=help", s.theme.Warning
+	case s.pendingRedaction != nil:
+		return "Redaction · " + s.redactionStage + " · ?=help", s.theme.Warning
 	case s.pendingApproval != nil:
 		return "Approval · ?=help", s.theme.Warning
 	case s.searchOpen:
@@ -592,6 +597,8 @@ func (s *session) inputPromptPrefix() string {
 		if s.trustRetry {
 			prompt = "Please answer y (trust) or n (deny). " + prompt
 		}
+	case s.pendingRedaction != nil:
+		prompt = "redaction>"
 	case s.trustMenu != nil:
 		if s.trustMenu.mode == "approval" {
 			prompt = "approval>"
@@ -607,36 +614,6 @@ func (s *session) inputPromptPrefix() string {
 		prompt += " "
 	}
 	return prompt
-}
-
-func (s *session) ensureBlankLine() {
-	if len(s.transcript) > 0 && strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "" {
-		s.transcript = append(s.transcript, "")
-	}
-}
-
-func (s *session) beginUserGroup(line string) {
-	s.ensureBlankLine()
-	s.say("You:")
-	s.say("> " + line)
-	s.chatGroup = "user"
-	s.intermediateOpen = false
-}
-
-func (s *session) ensureIntermediateGroup() {
-	if s.intermediateOpen {
-		return
-	}
-	s.ensureBlankLine()
-	s.say("Intermediate:")
-	s.chatGroup = "intermediate"
-	s.intermediateOpen = true
-}
-
-func (s *session) beginAssistantGroup() {
-	s.ensureBlankLine()
-	s.say("Assistant:")
-	s.chatGroup = "assistant"
 }
 
 func (s *session) userMessageCodes() (string, string) {
@@ -749,44 +726,6 @@ func insertSoftwareCursor(line string, col int) string {
 	ch := string(rs[col])
 	after := string(rs[col+1:])
 	return before + "\x1b[7m" + ch + "\x1b[27m" + after
-}
-
-func (s *session) sayMarkdown(text string) {
-	s.separateWelcome()
-	if s.ui != nil {
-		if r, ok := s.ui.LookupRenderer("message", "assistant"); ok && r.Render != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			out, err := r.Render(ctx, map[string]any{"role": "assistant", "text": text})
-			cancel()
-			if err == nil && strings.TrimSpace(out) != "" {
-				for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
-					s.transcript = append(s.transcript, sanitize(line))
-				}
-				return
-			}
-		}
-	}
-	style := markdown.DefaultStyle(s.colors && s.rawMode)
-	style.Text, style.Background = s.assistantMessageCodes()
-	style.Heading = firstNonEmpty(s.theme.MDHeading, s.theme.Header)
-	style.Bold = firstNonEmpty(s.theme.MDBold, style.Bold)
-	style.Italic = firstNonEmpty(s.theme.MDItalic, style.Italic)
-	style.Strike = firstNonEmpty(s.theme.MDStrike, style.Strike)
-	style.Code = firstNonEmpty(s.theme.MDCode, s.theme.Warning)
-	style.CodeBlock = firstNonEmpty(s.theme.MDCodeBlock, s.theme.Text)
-	style.Link = firstNonEmpty(s.theme.MDLink, s.theme.Prompt)
-	style.Muted = firstNonEmpty(s.theme.MDQuote, s.theme.Muted)
-	style.Plus = firstNonEmpty(s.theme.ToolDiffAdded, s.theme.Success)
-	style.Minus = firstNonEmpty(s.theme.ToolDiffRemoved, s.theme.Error)
-	style.Hunk = firstNonEmpty(s.theme.ToolDiffContext, s.theme.Prompt)
-	style.SyntaxKeyword = firstNonEmpty(s.theme.SyntaxKeyword, style.SyntaxKeyword)
-	style.SyntaxString = firstNonEmpty(s.theme.SyntaxString, style.SyntaxString)
-	style.SyntaxComment = firstNonEmpty(s.theme.SyntaxComment, style.SyntaxComment)
-	style.SyntaxNumber = firstNonEmpty(s.theme.SyntaxNumber, style.SyntaxNumber)
-	style.Hyperlinks = s.colors && s.rawMode
-	for _, line := range markdown.Render(text, style) {
-		s.transcript = append(s.transcript, line)
-	}
 }
 
 func stripOSCPrefix(s string) string {
@@ -1037,6 +976,7 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	e.Running = false
 	e.Duration = time.Since(start)
 	s.toolEntries = append(s.toolEntries, e)
+	s.appendToolElement(e)
 	s.flushToolEntries()
 	if sendToModel && !e.IsError {
 		s.runPrompt(ctx, "Shell output:\n"+e.Output)
@@ -1345,7 +1285,10 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.execEvents = events
 	s.streamText = ""
 	s.streamThinking = ""
+	s.streamSegments = nil
 	s.streamCommitted = false
+	s.turnSteps = 0
+	s.turnStart = time.Now()
 	s.retryAttempt = 0
 	s.retryTotal = 0
 	s.retryDelay = 0
@@ -1384,30 +1327,25 @@ func (s *session) handleStreamEvent(ev core.Event) {
 		s.retryAttempt = ev.RetryAttempt
 		s.retryTotal = ev.RetryTotal
 		s.retryDelay = time.Duration(ev.DelayMs) * time.Millisecond
+	case core.EventStepCheckpoint:
+		s.clearRetryStatus()
+		s.flushToolEntries()
+		if strings.TrimSpace(ev.Delta) != "" {
+			s.sayService(ev.Delta)
+		}
 	case core.EventTextDelta:
 		s.clearRetryStatus()
 		s.streamText += ev.Delta
+		s.appendStreamDelta(entryAssistant, ev.Delta)
 	case core.EventThinkingDelta:
 		s.clearRetryStatus()
 		s.ensureIntermediateGroup()
 		s.streamThinking += ev.Delta
+		s.appendStreamDelta(entryThinking, ev.Delta)
 	case core.EventUsage:
 		s.liveUsage = ev.Usage
 	case core.EventTurnEnd:
-		s.clearRetryStatus()
-		s.flushToolEntries()
-		// EventTurnEnd.Delta is authoritative: an empty delta deliberately
-		// suppresses streamed text that the core normalized into tool calls.
-		text := ev.Delta
-		s.streamText = ""
-		s.streamThinking = ""
-		if strings.TrimSpace(text) != "" {
-			s.lastResp = text
-			s.beginAssistantGroup()
-			s.sayMarkdown(text)
-			s.ensureBlankLine()
-			s.streamCommitted = true
-		}
+		s.handleTurnEnd(ev)
 	case core.EventUserMessage:
 		s.flushToolEntries()
 		if strings.TrimSpace(ev.Delta) != "" {
@@ -1416,8 +1354,11 @@ func (s *session) handleStreamEvent(ev core.Event) {
 	case core.EventToolStart:
 		s.clearRetryStatus()
 		s.ensureIntermediateGroup()
-		s.toolEntries = append(s.toolEntries, toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()})
+		e := toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()}
+		s.toolEntries = append(s.toolEntries, e)
+		s.appendToolElement(e)
 	case core.EventToolEnd:
+		var updated *toolEntry
 		for i := len(s.toolEntries) - 1; i >= 0; i-- {
 			e := &s.toolEntries[i]
 			if e.Name == ev.Tool && e.Running {
@@ -1429,15 +1370,61 @@ func (s *session) handleStreamEvent(ev core.Event) {
 				} else {
 					e.Duration = time.Since(e.Start)
 				}
+				cp := *e
+				updated = &cp
 				break
 			}
 		}
+		if updated == nil {
+			cp := toolEntry{Name: ev.Tool, Input: ev.Input, Output: ev.Output, IsError: ev.IsError, Duration: time.Duration(ev.DurationMs) * time.Millisecond}
+			updated = &cp
+		}
+		if updated.Duration == 0 {
+			updated.Duration = time.Millisecond
+		}
+		s.updateToolElement(*updated)
 	}
 	if ev.Delta != "" && (ev.Type == core.EventTextDelta || ev.Type == core.EventThinkingDelta) {
 		s.iterRXBytes += len([]byte(ev.Delta))
 		s.iterRXToks = s.approxTokens(len([]byte(s.streamText + s.streamThinking)))
 		s.tps.AddBytes(time.Now(), len([]byte(ev.Delta)), s.tpsWindow())
 	}
+}
+
+func (s *session) handleTurnEnd(ev core.Event) {
+	s.clearRetryStatus()
+	s.flushToolEntries()
+	// Commit reasoning segments persisted in history at their chronological place.
+	for _, seg := range s.liveSegments() {
+		if seg.Kind == entryThinking && strings.TrimSpace(seg.Text) != "" {
+			s.appendThinkingElement(seg.Text)
+		}
+	}
+	text := ev.Delta
+	s.streamText = ""
+	s.streamThinking = ""
+	s.streamSegments = nil
+	if strings.TrimSpace(text) == "" {
+		s.turnSteps++
+		return
+	}
+	s.lastResp = text
+	s.turnSteps++
+	if s.timingsShowSteps() {
+		s.sayService(fmt.Sprintf("step %d · %s", s.turnSteps, formatDuration(time.Since(s.turnStart))))
+	}
+	if ev.HasToolCalls && !ev.Final {
+		s.ensureIntermediateGroup()
+		s.chatGroup = "intermediate"
+		s.sayMarkdown(text)
+		s.ensureBlankLine()
+		s.streamCommitted = true
+		return
+	}
+	s.beginAssistantGroup()
+	s.sayMarkdown(text)
+	s.ensureBlankLine()
+	s.streamCommitted = true
 }
 
 func (s *session) drainExecEvents() {
@@ -1476,6 +1463,7 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""
+	s.streamSegments = nil
 	s.tps.Reset()
 	s.clearRetryStatus()
 	if s.execCancel != nil {
@@ -1483,21 +1471,33 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		s.execCancel = nil
 	}
 	s.pendingApproval = nil
+	s.pendingRedaction = nil
+	s.redactionStage = ""
+	s.redactionAction = ""
 	s.flushToolEntries()
 	if out.err != nil {
 		s.applyExecPartialResult(ctx, out.res)
 		s.ensureIntermediateGroup()
-		if strings.Contains(out.err.Error(), "context canceled") {
+		switch {
+		case strings.Contains(out.err.Error(), "redaction cancelled by user"):
+			s.say("redaction cancelled: request not sent")
+		case strings.Contains(out.err.Error(), "context canceled"):
 			s.say("aborted")
-		} else {
+		default:
 			s.say("error: " + out.err.Error())
 		}
 		s.ensureBlankLine()
 	} else {
 		s.applyExecResult(ctx, out.res)
 	}
+	if s.timingsShowSummary() && s.turnSteps > 0 {
+		elapsed := time.Since(s.turnStart)
+		if s.turnStart.IsZero() {
+			elapsed = 0
+		}
+		s.sayService(fmt.Sprintf("steps: %d · time: %s", s.turnSteps, formatDuration(elapsed)))
+	}
 	s.resetSubagents()
-	s.scroll = 0
 }
 
 func (s *session) queueInput(line string, followUp bool) {
@@ -1588,66 +1588,6 @@ func truncateLine(s string, max int) string {
 	return s
 }
 
-func (s *session) renderToolEntry(e toolEntry) []string {
-	if s.ui != nil {
-		if r, ok := s.ui.LookupRenderer("tool", e.Name); ok && r.Render != nil {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			out, err := r.Render(ctx, map[string]any{
-				"tool": e.Name, "input": e.Input, "output": e.Output,
-				"is_error": e.IsError, "running": e.Running,
-			})
-			cancel()
-			if err == nil && strings.TrimSpace(out) != "" {
-				return strings.Split(strings.TrimRight(out, "\n"), "\n")
-			}
-		}
-	}
-	status := "running"
-	if !e.Running {
-		if e.IsError {
-			status = "error"
-		} else {
-			status = "ok"
-		}
-	}
-	head := "[tool] " + e.Name + " (" + status + ")"
-	if !e.Running && e.Duration > 0 {
-		head += fmt.Sprintf(" %dms", e.Duration.Milliseconds())
-	}
-	if strings.TrimSpace(e.Input) != "" {
-		head += " " + truncateLine(sanitize(e.Input), maxDebugInputRunes)
-	}
-	lines := []string{head}
-	if strings.TrimSpace(e.Output) == "" {
-		return lines
-	}
-	body := strings.Split(strings.TrimRight(e.Output, "\n"), "\n")
-	limit := 8
-	if s.toolExpanded {
-		limit = len(body)
-	}
-	for i := 0; i < len(body) && i < limit; i++ {
-		lines = append(lines, "  "+sanitize(body[i]))
-	}
-	if len(body) > limit {
-		lines = append(lines, fmt.Sprintf("  ... %d more lines (Ctrl+O to expand)", len(body)-limit))
-	}
-	return lines
-}
-
-func (s *session) flushToolEntries() {
-	if len(s.toolEntries) == 0 {
-		return
-	}
-	s.ensureIntermediateGroup()
-	for _, e := range s.toolEntries {
-		for _, line := range s.renderToolEntry(e) {
-			s.transcript = append(s.transcript, line)
-		}
-	}
-	s.toolEntries = nil
-}
-
 func (s *session) accountUsage(u core.Usage) {
 	s.usage.InputTokens += u.InputTokens
 	s.usage.OutputTokens += u.OutputTokens
@@ -1668,8 +1608,8 @@ func (s *session) applyExecPartialResult(ctx context.Context, res core.Result) {
 		s.history = res.Messages
 	}
 	s.accountUsage(res.Usage)
+	s.recordRunOutcome(res)
 	if len(res.Messages) > 0 {
-		s.scroll = 0
 		s.saveCurrentSession(ctx)
 	}
 }
@@ -1685,7 +1625,7 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 			s.ensureBlankLine()
 		}
 	}
-	s.scroll = 0
+	s.recordRunOutcome(res)
 	s.saveCurrentSession(ctx)
 }
 
@@ -1736,7 +1676,7 @@ func (s *session) applyRedactionOptions(cfg config.Config) {
 	if s.redaction == nil {
 		return
 	}
-	s.redaction.SetOptions(redactionOptionsFromConfig(cfg))
+	s.redaction.SetOptions(redactionOptionsForWorkspace(cfg, s.opts.WorkDir))
 }
 
 func splitSettingList(raw string) []string {
@@ -1824,6 +1764,8 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 			fmt.Fprintln(s.out, t)
 		}
 		s.transcript = nil
+		s.elements = nil
+		s.flatMirror = nil
 	}
 	flush()
 	history := cliui.NewHistory(0)
@@ -1837,7 +1779,11 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 			prompt = p
 		}
 		if inFile != nil {
-			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, prompt, history, s.completeLine)
+			hist := history
+			if s.inputHistoryDisabled() {
+				hist = nil
+			}
+			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, prompt, hist, s.completeLine)
 		} else {
 			line, err = cliui.ReadLine(s.lineReader, prompt, s.out)
 		}
@@ -1925,7 +1871,7 @@ func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, boo
 	if now.Sub(lastTick) < spinnerTickInterval {
 		return lastTick, false
 	}
-	if !s.busy && s.pendingApproval == nil && !s.scrollbarExpired() {
+	if !s.busy && s.pendingApproval == nil && s.pendingRedaction == nil && !s.scrollbarExpired() {
 		return now, false
 	}
 	s.spinner++
@@ -1986,6 +1932,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		defer s.ui.SetInteractive(false)
 	}
 	s.approvalCh = make(chan approvalCall, 1)
+	s.redactionCh = make(chan redactionCall, 1)
 	s.execDone = make(chan execOutcome, 1)
 	defer func() {
 		if s.execCancel != nil {
@@ -1999,7 +1946,13 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		s.say(s.tr("regular.banner", welcomeVersionLine()))
 	}
 	welcome := s.startupWelcomeLines(s.colors)
-	s.transcript = prependWelcome(welcome, s.transcript)
+	if len(welcome) > 0 {
+		s.ensureElements()
+		s.transcript = prependWelcome(welcome, s.transcript)
+		s.elements = elementsFromLegacyLines(s.transcript)
+		s.flatMirror = append([]string(nil), s.transcript...)
+		s.regularElementIdx = 0
+	}
 	s.welcomeSeparator = len(welcome) > 0
 	if s.opts.Resume {
 		if msg := s.openSessionPicker(); msg != "" {
@@ -2033,7 +1986,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		renderFrame()
 	}
 	workActive := func() bool {
-		return s.busy || s.pendingApproval != nil || s.scrollbarExpired()
+		return s.busy || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
 	}
 	for !s.exited {
 		tick, advanced := s.advanceWorkingSpinner(time.Now(), lastTick)
@@ -2057,6 +2010,11 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			case call := <-s.approvalCh:
 				s.pendingApproval = &call
 				s.trustMenu = newApprovalTrustMenu(call.req)
+				renderDue(true)
+			case call := <-s.redactionCh:
+				s.pendingRedaction = &call
+				s.redactionStage = "action"
+				s.redactionAction = ""
 				renderDue(true)
 			case ev := <-s.execEvents:
 				s.handleStreamEvent(ev)
@@ -2109,12 +2067,17 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if !ok {
 			continue
 		}
+		if s.pendingRedaction != nil {
+			s.handleRedactionInput(b, in.Fd(), out)
+			renderDue(true)
+			continue
+		}
 		if s.pendingApproval != nil {
 			s.handleApprovalInput(b, in.Fd(), out)
 			renderDue(true)
 			continue
 		}
-		if s.ui != nil && s.ui.OverlayBlocking() && s.pendingApproval == nil && s.trustMenu == nil && s.picker == "" && !s.ui.hasDialog() && s.cfgMenu == nil && s.modelMenu == nil {
+		if s.ui != nil && s.ui.OverlayBlocking() && s.pendingApproval == nil && s.pendingRedaction == nil && s.trustMenu == nil && s.picker == "" && !s.ui.hasDialog() && s.cfgMenu == nil && s.modelMenu == nil {
 			renderDue(true)
 			continue
 		}
@@ -2185,9 +2148,9 @@ func (s *session) scrollToTranscriptLine(idx int) {
 	// the next render, so keep a conservative offset.
 	linesFromBottom := sourceLen - 1 - idx
 	if linesFromBottom > 0 {
-		s.scroll = linesFromBottom
+		s.setScrollOffset(linesFromBottom)
 	} else {
-		s.scroll = 0
+		s.setScrollOffset(0)
 	}
 }
 
@@ -2234,6 +2197,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		input = []rune(label)
 		displayCursor = len(input)
 		menuOverlay = true
+	} else if s.pendingRedaction != nil {
+		label := strings.Join(redactionPromptLines(s.pendingRedaction.req, s.redactionStage, s.redactionAction), "\n")
+		input = []rune(label)
+		displayCursor = len(input)
+		menuOverlay = true
 	} else if s.pendingApproval != nil {
 		label := strings.Join(approvalPromptLines(s.pendingApproval.req), "\n")
 		input = []rune(label)
@@ -2268,7 +2236,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
 	prefix := ""
-	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
@@ -2287,12 +2255,16 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if cur > len(inputRunes) {
 		cur = len(inputRunes)
 	}
+	if s.regularMode {
+		s.renderRegularRawAt(out, inputRunes, cur, cols, rows, uiSnap)
+		return
+	}
 
 	obsState := s.observationSubagent()
 	observing := obsState != nil
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -2462,35 +2434,13 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	// Transcript wrapping with output padding 1 and optional scrollbar column.
 	var promptStarts []int
-	buildTranscript := func(width int) ([]string, []string) {
+	buildTranscript := func(width int) ([]string, []string, []viewRow) {
 		if width < 1 {
 			width = 1
 		}
 		promptStarts = nil
-		var all []string
-		var groups []string
-		appendLines := func(text, group string) {
-			for _, part := range strings.Split(text, "\n") {
-				if part == "" {
-					all = append(all, "")
-					groups = append(groups, "")
-					continue
-				}
-				for _, wl := range markdown.Wrap(part, width) {
-					if wl == "" {
-						all = append(all, "")
-						groups = append(groups, "")
-					} else {
-						all = append(all, " "+wl)
-						groups = append(groups, group)
-					}
-				}
-			}
-		}
-		if uiSnap.header != "" {
-			appendLines(uiSnap.header, "")
-		}
 		if observing && obsState != nil {
+			var all, groups []string
 			for i, item := range s.subagentTranscriptLines(obsState, uiSnap.hiddenThinkingText) {
 				line := item.text
 				if s.searchOpen && strings.TrimSpace(s.searchQuery) != "" && strings.Contains(strings.ToLower(line), strings.ToLower(s.searchQuery)) {
@@ -2499,68 +2449,61 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				if s.searchOpen && len(s.searchMatches) > 0 && i == s.searchMatches[s.searchIdx] {
 					line = Paint(line, s.theme.Prompt, s.colors)
 				}
-				appendLines(line, item.group)
-			}
-			return all, groups
-		}
-		group := ""
-		for i, l := range s.transcript {
-			switch strings.TrimSpace(l) {
-			case "You:":
-				group = "user"
-			case "Intermediate:":
-				group = "intermediate"
-			case "Assistant:":
-				group = "assistant"
-			}
-			line := s.highlightHintLine(l)
-			if s.searchOpen && strings.TrimSpace(s.searchQuery) != "" && strings.Contains(strings.ToLower(line), strings.ToLower(s.searchQuery)) {
-				line = Paint(line, s.theme.Warning, s.colors)
-			}
-			if s.searchOpen && len(s.searchMatches) > 0 && i == s.searchMatches[s.searchIdx] {
-				line = Paint(line, s.theme.Prompt, s.colors)
-			}
-			if s.colors {
-				switch strings.TrimSpace(l) {
-				case "You:":
-					promptStarts = append(promptStarts, len(all))
-					line = markdown.OSC133A + markdown.OSC133B + line
-				case "Assistant:", "Intermediate:":
-					line = markdown.OSC133C + line
+				for _, part := range strings.Split(line, "\n") {
+					if part == "" {
+						all = append(all, "")
+						groups = append(groups, "")
+						continue
+					}
+					for _, wl := range markdown.Wrap(part, width) {
+						if wl == "" {
+							all = append(all, "")
+							groups = append(groups, "")
+						} else {
+							all = append(all, " "+wl)
+							groups = append(groups, item.group)
+						}
+					}
 				}
 			}
-			appendLines(line, group)
+			return all, groups, nil
 		}
-		for _, e := range s.toolEntries {
-			for _, l := range s.renderToolEntry(e) {
-				appendLines(l, "intermediate")
-			}
-		}
-		if strings.TrimSpace(s.streamThinking) != "" && !s.hideThinking {
-			tlines := strings.Split(strings.TrimSpace(s.streamThinking), "\n")
-			if !s.thinkingExpanded && len(tlines) > 4 {
-				hidden := len(tlines) - 4
-				tlines = append(tlines[:4], fmt.Sprintf("... %d more lines (Ctrl+T to expand)", hidden))
-			}
-			label := "thinking:"
-			if uiSnap.hiddenThinkingText != "" {
-				label = uiSnap.hiddenThinkingText
-			}
-			appendLines(label+" "+strings.Join(tlines, "\n"), "intermediate")
-		}
-		if s.streamText != "" {
-			if len(s.transcript) == 0 || strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "Assistant:" {
-				if len(s.transcript) > 0 && strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "" {
-					appendLines("", "")
+		all, groups, views, starts := s.buildTranscriptData(width, false)
+		promptStarts = starts
+		if uiSnap.header != "" {
+			var hAll, hGroups []string
+			var hViews []viewRow
+			for _, part := range strings.Split(uiSnap.header, "\n") {
+				if part == "" {
+					hAll = append(hAll, "")
+					hGroups = append(hGroups, "")
+					hViews = append(hViews, viewRow{})
+					continue
 				}
-				appendLines("Assistant:", "assistant")
+				for _, wl := range markdown.Wrap(part, width) {
+					if wl == "" {
+						hAll = append(hAll, "")
+						hGroups = append(hGroups, "")
+						hViews = append(hViews, viewRow{})
+					} else {
+						hAll = append(hAll, " "+wl)
+						hGroups = append(hGroups, "")
+						hViews = append(hViews, viewRow{text: wl, role: roleHeader})
+					}
+				}
 			}
-			appendLines(s.streamText, "assistant")
+			offset := len(hAll)
+			for i := range starts {
+				starts[i] += offset
+			}
+			all = append(hAll, all...)
+			groups = append(hGroups, groups...)
+			views = append(hViews, views...)
 		}
-		return all, groups
+		return all, groups, views
 	}
 	mode := normalizeScrollbarMode(s.scrollbarMode)
-	all, allGroups := buildTranscript(cols - 1)
+	all, allGroups, allViews := buildTranscript(cols - 1)
 	overflow := len(all) > visible || s.scroll > 0
 	showScroll := overflow && mode != "hidden"
 	if s.regularMode {
@@ -2573,11 +2516,16 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	if showScroll {
-		all, allGroups = buildTranscript(cols - 2)
+		all, allGroups, allViews = buildTranscript(cols - 2)
 		showScroll = len(all) > visible || s.scroll > 0
 	} else if overflow {
 		// Without a visible scrollbar use the full transcript width.
-		all, allGroups = buildTranscript(cols)
+		all, allGroups, allViews = buildTranscript(cols)
+	}
+	if s.followPaused && len(s.renderedAll) > 0 {
+		// Manual scroll pins the top transcript line while new output or dock
+		// changes alter the visible height (pi ScrollView semantics).
+		s.scroll = len(all) - s.scrollAnchor - visible
 	}
 	maxScroll := len(all) - visible
 	if maxScroll < 0 {
@@ -2588,6 +2536,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	if s.scroll > maxScroll {
 		s.scroll = maxScroll
+	}
+	if s.scroll == 0 {
+		// Reaching the end restores follow-end (pi ScrollView semantics).
+		s.followPaused = false
 	}
 	end := len(all) - s.scroll
 	if end > len(all) {
@@ -2608,122 +2560,66 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.renderedPromptLines = append([]int(nil), promptStarts...)
 	lines := all[start:end]
 	lineGroups := allGroups[start:end]
+	var lineViews []viewRow
+	if len(allViews) == len(all) {
+		lineViews = allViews[start:end]
+	}
 
 	var outRows []string
 	showJump := s.scroll > 0 && visible >= 2
-	viewForBar := visible
-	if showJump {
-		viewForBar = visible - 1
+	// The scrollbar track spans the whole transcript viewport, including the
+	// jump-to-latest row, so its geometry never depends on the indicator.
+	barView := visible
+	if barView < 1 {
+		barView = 1
 	}
 	for i := 0; i < visible; i++ {
+		line := ""
+		group := ""
+		rowBG := ""
 		if showJump && i == visible-1 {
+			// The jump indicator is centred within the cells left of the
+			// scrollbar column so the track/thumb cell stays on the row.
 			jump := "↓ Jump to latest message · Ctrl+End"
-			if markdown.VisibleWidth(jump) > cols {
-				jump = markdown.Truncate(jump, cols)
+			avail := cols
+			if showScroll {
+				avail = cols - 1
 			}
-			pad := (cols - markdown.VisibleWidth(jump)) / 2
+			if markdown.VisibleWidth(jump) > avail {
+				jump = markdown.Truncate(jump, avail)
+			}
+			pad := (avail - markdown.VisibleWidth(jump)) / 2
 			if pad < 0 {
 				pad = 0
 			}
-			line := strings.Repeat(" ", pad) + jump
+			line = strings.Repeat(" ", pad) + jump
 			if s.colors {
 				line = Paint(line, s.theme.Muted, true)
 			}
 			s.jumpRow = visible
 			s.jumpCol = pad + 1
 			s.jumpWidth = markdown.VisibleWidth(jump)
-			outRows = append(outRows, line)
-			continue
-		}
-		line := ""
-		group := ""
-		if i < len(lines) {
-			line = lines[i]
-		}
-		if i < len(lineGroups) {
-			group = lineGroups[i]
-		}
-		// Style transcript text before appending scrollbar escapes: the
-		// scrollbar SGR must not hide plain lines from the styling switch.
-		rowBG := ""
-		if line != "" && s.colors {
-			availWidth := cols
-			if _, bg := s.messageGroupCodes(group); bg != "" {
-				rowBG = bg
+		} else {
+			if i < len(lines) {
+				line = lines[i]
 			}
-			if containsSGR(line) {
-				if rowBG != "" {
-					line = s.fillMessageBackground(line, rowBG, availWidth)
-				}
-			} else {
-				plainLine := stripOSCPrefix(strings.TrimLeft(line, " "))
-				trimmed := strings.TrimLeft(plainLine, " ")
-				label := strings.TrimSpace(plainLine)
-				switch {
-				case label == "You:" || label == "Assistant:":
-					if _, bg := s.messageGroupCodes(group); bg != "" {
-						line = s.paintMessageLine(line, s.speakerLabelText(), bg, availWidth)
-					} else {
-						line = Paint(line, s.speakerLabelText(), true)
-					}
-				case group == "user" || group == "assistant" || group == "intermediate":
-					text, bg := s.messageGroupCodes(group)
-					line = s.paintMessageLine(line, text, bg, availWidth)
-				default:
-					switch {
-					case strings.HasPrefix(trimmed, "we "), isWelcomeVersionLine(trimmed):
-						line = Paint(line, s.theme.Header, true)
-					case trimmed == "You:":
-						line = Paint(line, s.theme.Prompt, true)
-					case trimmed == "Intermediate:":
-						line = Paint(line, s.theme.Warning, true)
-					case trimmed == "Assistant:":
-						line = Paint(line, s.theme.Success, true)
-					case strings.HasPrefix(trimmed, "error:"):
-						line = Paint(line, s.theme.Error, true)
-					case strings.HasPrefix(trimmed, "warning:"):
-						line = Paint(line, s.theme.Warning, true)
-					case strings.HasPrefix(trimmed, "> "):
-						line = Paint(line, s.theme.Prompt, true)
-					case strings.HasPrefix(trimmed, "thinking:"):
-						line = Paint(line, firstNonEmpty(s.theme.ThinkingText, s.theme.Muted), true)
-					case strings.HasPrefix(trimmed, "approved:"):
-						line = Paint(line, s.theme.Success, true)
-					case strings.HasPrefix(trimmed, "denied:"):
-						line = Paint(line, s.theme.Error, true)
-					case strings.HasPrefix(trimmed, "[tool]"):
-						fg := firstNonEmpty(s.theme.ToolTitle, s.theme.Accent)
-						bg := ""
-						if strings.Contains(trimmed, "(error)") {
-							fg = s.theme.Error
-							bg = s.theme.ToolErrorBg
-						} else if strings.Contains(trimmed, "(running)") {
-							bg = s.theme.ToolPendingBg
-						} else if strings.Contains(trimmed, "(ok)") {
-							bg = s.theme.ToolSuccessBg
-						}
-						line = Paint(line, joinSGR(fg, bg), true)
-					case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
-						line = Paint(line, s.theme.Warning, true)
-					case strings.HasPrefix(trimmed, "Alt+Up"):
-						line = Paint(line, s.theme.Muted, true)
-					case strings.HasPrefix(trimmed, "[subagent]"):
-						line = Paint(line, s.theme.Muted, true)
-					}
-				}
+			if i < len(lineGroups) {
+				group = lineGroups[i]
 			}
-		}
-		if s.selection.active && line != "" {
-			line = s.highlightSelectionLine(line, start+i)
+			// Style transcript text from typed view metadata before appending
+			// scrollbar escapes so the glyph carries the row background.
+			if line != "" && s.colors {
+				var vr viewRow
+				if i < len(lineViews) {
+					vr = lineViews[i]
+				}
+				line, rowBG = s.styleTranscriptLine(line, vr, group, cols)
+			}
+			if s.selection.active && line != "" {
+				line = s.highlightSelectionLine(line, start+i)
+			}
 		}
 		if showScroll {
-			barView := visible
-			if showJump {
-				barView = viewForBar
-			}
-			if barView < 1 {
-				barView = 1
-			}
 			gap := cols - 1 - markdown.VisibleWidth(line)
 			if gap > 0 {
 				line += strings.Repeat(" ", gap)
@@ -2968,7 +2864,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		s.editorTop = editorTop
 	}
 	cursorShow := "\x1b[?25h"
-	if editorHidden || s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") || (!s.cfg.ShowHardwareCursor && s.colors) {
+	if editorHidden || s.pendingApproval != nil || s.pendingRedaction != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") || (!s.cfg.ShowHardwareCursor && s.colors) {
 		cursorShow = "\x1b[?25l"
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)

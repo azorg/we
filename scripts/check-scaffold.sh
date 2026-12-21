@@ -90,6 +90,33 @@ if [ -s "$ROOT/FEATURES.md" ] && [ -s "$ROOT/FEATURES.pdf" ]; then
   fi
 fi
 
+# PDF layout: every word must stay inside the page content box
+# (A4 page, right margin 17mm as set by tools/build_idea_pdf.py).
+pdf_layout_check() {
+  local pdf=$1
+  if ! command -v pdftotext >/dev/null 2>&1; then
+    note "SKIP $pdf layout check (pdftotext not found)"
+    return 0
+  fi
+  local overflow
+  overflow=$(pdftotext -bbox "$pdf" - 2>/dev/null | awk -F'"' '
+    /<page width=/ { pagew = $2 + 0; next }
+    /<word / {
+      limit = pagew - 17 * 72 / 25.4 + 0.6
+      over = $6 - limit
+      if (over > worst) worst = over
+    }
+    END { if (worst > 0.6) printf "%.1f", worst }
+  ')
+  if [ -n "$overflow" ]; then
+    err "$pdf has text past the right page margin (${overflow}pt overflow)"
+  else
+    note "$pdf layout check: ok"
+  fi
+}
+pdf_layout_check "$ROOT/FEATURES.pdf"
+pdf_layout_check "$ROOT/IDEA.pdf"
+
 # Unresolved template placeholders in root documents/STATE.
 for rel in AGENTS.md doc/CODING-STANDARD.md README.md README.en.md \
            doc/ai/STATE.md doc/ai/quality/DECISIONS.md; do

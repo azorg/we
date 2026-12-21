@@ -70,27 +70,27 @@ func runModelsEnergy(streams IO, args []string) int {
 	fs.BoolVar(&clear, "clear", false, "clear power-watts, energy-price-kwh and energy-j-per-token")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config models energy: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we models energy: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) == 0 || strings.TrimSpace(fs.Args()[0]) == "" {
-		fmt.Fprintln(streams.Stderr, "we config models energy: model reference is required (provider/model)")
+		fmt.Fprintln(streams.Stderr, "we models energy: model reference is required (provider/model)")
 		return 2
 	}
 	ref := strings.TrimSpace(fs.Args()[0])
 	visited := map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
 	if clear && (visited["power-watts"] || visited["energy-price-kwh"] || visited["energy-j-per-token"] || visited["currency"]) {
-		fmt.Fprintln(streams.Stderr, "we config models energy: --clear cannot be combined with set flags")
+		fmt.Fprintln(streams.Stderr, "we models energy: --clear cannot be combined with set flags")
 		return 2
 	}
 	cfg, err := loadConfigForCLI(path)
 	if err != nil {
-		return printConfigError(streams, "we config models energy", err)
+		return printConfigError(streams, "we models energy", err)
 	}
 	resolved, err := cfg.Resolve(ref)
 	if err != nil {
-		return printConfigError(streams, "we config models energy", err)
+		return printConfigError(streams, "we models energy", err)
 	}
 	if !clear && !visited["power-watts"] && !visited["energy-price-kwh"] && !visited["energy-j-per-token"] && !visited["currency"] {
 		view := energyViewFor(resolved)
@@ -118,11 +118,11 @@ func runModelsEnergy(streams IO, args []string) int {
 		return c.PatchModelEnergy(ref, patch)
 	})
 	if err != nil {
-		return printConfigError(streams, "we config models energy", err)
+		return printConfigError(streams, "we models energy", err)
 	}
 	resolved, err = updated.Resolve(ref)
 	if err != nil {
-		return printConfigError(streams, "we config models energy", err)
+		return printConfigError(streams, "we models energy", err)
 	}
 	view := energyViewFor(resolved)
 	if asJSON {
@@ -148,11 +148,11 @@ func runModelsCalibrate(ctx context.Context, streams IO, args []string) int {
 	fs.IntVar(&runs, "runs", calibrate.DefaultRuns, "number of benchmark runs")
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config models calibrate: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we models calibrate: %v\n", err)
 		return 2
 	}
 	if len(fs.Args()) == 0 || strings.TrimSpace(fs.Args()[0]) == "" {
-		fmt.Fprintln(streams.Stderr, "we config models calibrate: model reference is required (provider/model)")
+		fmt.Fprintln(streams.Stderr, "we models calibrate: model reference is required (provider/model)")
 		return 2
 	}
 	ref := strings.TrimSpace(fs.Args()[0])
@@ -160,18 +160,18 @@ func runModelsCalibrate(ctx context.Context, streams IO, args []string) int {
 	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
 	cfg, err := loadConfigForCLI(path)
 	if err != nil {
-		return printConfigError(streams, "we config models calibrate", err)
+		return printConfigError(streams, "we models calibrate", err)
 	}
 	resolved, err := cfg.Resolve(ref)
 	if err != nil {
-		return printConfigError(streams, "we config models calibrate", err)
+		return printConfigError(streams, "we models calibrate", err)
 	}
 	key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
 	if err != nil {
-		return printConfigError(streams, "we config models calibrate", err)
+		return printConfigError(streams, "we models calibrate", err)
 	}
 	if key == "" && llm.APIRequiresKey(resolved.API) {
-		fmt.Fprintf(streams.Stderr, "we config models calibrate: missing API key for %s (set %s or run we config auth set)\n", resolved.Ref, resolved.APIKeyEnv)
+		fmt.Fprintf(streams.Stderr, "we models calibrate: missing API key for %s (set %s or run we auth set)\n", resolved.Ref, resolved.APIKeyEnv)
 		return 2
 	}
 	opts := calibrate.Options{
@@ -185,7 +185,7 @@ func runModelsCalibrate(ctx context.Context, streams IO, args []string) int {
 	}
 	res, err := calibrate.Run(ctx, opts)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config models calibrate: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we models calibrate: %v\n", err)
 		return 1
 	}
 	if asJSON {

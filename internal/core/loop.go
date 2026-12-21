@@ -137,6 +137,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	if re == nil {
 		re = redact.NewDefault()
 	}
+	re.SetWorkspace(workDir)
 	system := opts.SystemPrompt
 	if system == "" {
 		system = buildSystemPrompt(workDir, opts.NoContextFiles)
@@ -144,27 +145,35 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
 		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
 	}
+	if re != nil && re.Enabled() {
+		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
+	}
 	toolDefs := toolDefinitions(reg, opts.Subagents != nil)
 	messages := make([]llm.Message, 0, len(opts.History)+1)
 	for _, msg := range opts.History {
-		messages = append(messages, maskMessage(re, msg))
+		messages = append(messages, unmaskMessage(re, msg))
 	}
-	var userContent any = re.Mask(prompt)
+	var userContent any = prompt
 	if len(opts.Attachments) > 0 {
 		blocks := make([]llm.ContentBlock, 0, len(opts.Attachments)+1)
-		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: re.Mask(prompt)})
+		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: prompt})
 		blocks = append(blocks, opts.Attachments...)
 		userContent = blocks
 	}
 	messages = append(messages, llm.Message{Role: "user", Content: userContent})
-	return maskRequest(re, llm.Request{
+	req := llm.Request{
 		Model:     opts.Model,
 		MaxTokens: opts.MaxTokens,
 		System:    system,
 		Messages:  messages,
 		Tools:     toolDefs,
 		Thinking:  opts.Thinking,
-	}), nil
+	}
+	if re == nil || !re.Enabled() {
+		return req, nil
+	}
+	req = maskExplicitRequest(re, req)
+	return maskRequestCandidates(re, req, nil), nil
 }
 
 // beginToolCall emits the start events and extension hooks for one tool call
@@ -735,87 +744,11 @@ func addUsage(dst Usage, raw map[string]any) Usage {
 	return dst
 }
 
-// maskRequest returns a copy of req with sensitive text replaced by placeholders
-// in the provider-facing representation (escaped markers decoded literally).
-func maskRequest(re *redact.Engine, req llm.Request) llm.Request {
-	if re == nil || !re.Enabled() {
-		return req
-	}
-	out := req
-	out.System = re.MaskForProvider(req.System)
-	if len(req.Messages) > 0 {
-		out.Messages = make([]llm.Message, len(req.Messages))
-		for i, msg := range req.Messages {
-			out.Messages[i] = maskMessageProvider(re, msg)
-		}
-	}
-	if len(req.Tools) > 0 {
-		out.Tools = make([]llm.Tool, len(req.Tools))
-		for i, t := range req.Tools {
-			t.Description = re.MaskForProvider(t.Description)
-			out.Tools[i] = t
-		}
-	}
-	return out
-}
-
 func maskMessage(re *redact.Engine, msg llm.Message) llm.Message {
-	return maskMessageWith(re, msg, false)
-}
-
-func maskMessageProvider(re *redact.Engine, msg llm.Message) llm.Message {
-	return maskMessageWith(re, msg, true)
-}
-
-func maskMessageWith(re *redact.Engine, msg llm.Message, provider bool) llm.Message {
-	mask := re.Mask
-	if provider {
-		mask = re.MaskForProvider
+	if re == nil || !re.Enabled() {
+		return msg
 	}
-	out := msg
-	switch content := msg.Content.(type) {
-	case string:
-		out.Content = mask(content)
-	case []llm.ContentBlock:
-		blocks := make([]llm.ContentBlock, len(content))
-		for i, b := range content {
-			if b.Text != "" {
-				b.Text = mask(b.Text)
-			}
-			if b.Thinking != "" {
-				b.Thinking = mask(b.Thinking)
-			}
-			if b.Content != "" {
-				b.Content = mask(b.Content)
-			}
-			if len(b.Input) > 0 {
-				b.Input = maskJSONWith(re, b.Input, mask)
-			}
-			blocks[i] = b
-		}
-		out.Content = blocks
-	}
-	return out
-}
-
-func maskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
-	return maskJSONWith(re, raw, re.Mask)
-}
-
-func maskJSONWith(re *redact.Engine, raw json.RawMessage, fn func(string) string) json.RawMessage {
-	if re == nil || !re.Enabled() || len(raw) == 0 {
-		return raw
-	}
-	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
-		return json.RawMessage(fn(string(raw)))
-	}
-	value = mapJSONStrings(value, fn)
-	data, err := json.Marshal(value)
-	if err != nil {
-		return raw
-	}
-	return data
+	return mapMessageStrings(re, msg, re.Mask)
 }
 
 func unmaskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {

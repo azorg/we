@@ -84,7 +84,7 @@ func Test_Main_RunUsageErrors(t *testing.T) {
 	}
 }
 
-func Test_Main_RunStepLimitFinalizesAndSavesSession(t *testing.T) {
+func Test_Main_RunStepCheckpointAutoContinuesAndSavesSession(t *testing.T) {
 	agentDir := t.TempDir()
 	sessionDir := filepath.Join(agentDir, "sessions")
 	t.Setenv("WE_AGENT_DIR", agentDir)
@@ -117,17 +117,17 @@ func Test_Main_RunStepLimitFinalizesAndSavesSession(t *testing.T) {
 		t.Errorf("stdout = %q, want final status", out.String())
 	}
 	if requests != 2 {
-		t.Errorf("provider requests = %d, want 2 (tool step + finalization)", requests)
+		t.Errorf("provider requests = %d, want 2 (tool step + continued window)", requests)
 	}
-	if len(finalReq.Tools) != 0 {
-		t.Errorf("finalization request exposed tools: %d", len(finalReq.Tools))
+	if len(finalReq.Tools) == 0 {
+		t.Errorf("continued window exposed no tools")
 	}
 	data, err := os.ReadFile(filepath.Join(sessionDir, "partial-step-limit.jsonl"))
 	if err != nil {
 		t.Fatalf("partial session not saved: %v", err)
 	}
 	text := string(data)
-	for _, want := range []string{"start work", `"type":"tool_use"`, "final status"} {
+	for _, want := range []string{"start work", `"type":"tool_use"`, "final status", `"customType":"run-outcome"`, `"reason":"completed"`, `"windows":2`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("serialized session missing %q:\n%s", want, text)
 		}
@@ -199,11 +199,11 @@ func Test_Main_RunListModels(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	code := Main([]string{"we", "config", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	code := Main([]string{"we", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
 	if code != 0 {
 		t.Fatalf("provider add code=%d", code)
 	}
-	code = Main([]string{"we", "config", "models", "model", "add", "local", "llama3.1", "--tools"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	code = Main([]string{"we", "models", "model", "add", "local", "llama3.1", "--tools"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
 	if code != 0 {
 		t.Fatalf("model add code=%d", code)
 	}
@@ -228,7 +228,7 @@ func Test_Main_RunMissingSetupHints(t *testing.T) {
 	t.Setenv("WE_MODEL", "")
 	var out, errOut bytes.Buffer
 	code := Main([]string{"we", "run", "hello"}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 2 || !strings.Contains(errOut.String(), "no model configured") || !strings.Contains(errOut.String(), "we config models") || !strings.Contains(errOut.String(), "we tui") {
+	if code != 2 || !strings.Contains(errOut.String(), "no model configured") || !strings.Contains(errOut.String(), "we models") || !strings.Contains(errOut.String(), "we tui") {
 		t.Fatalf("missing setup hints: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }

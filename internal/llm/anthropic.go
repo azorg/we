@@ -319,6 +319,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	blocks := map[int]*blockState{}
 	var order []int
 	var errorMessage string
+	var errorType string
 	gate := newTextualToolCallStreamGate(onDelta)
 	var gateErr error
 	handle := func(_ string, data string) error {
@@ -409,6 +410,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 			}
 		case "error":
 			errorMessage = env.Error.Message
+			errorType = env.Error.Type
 			if errorMessage == "" {
 				errorMessage = "stream error"
 			}
@@ -424,7 +426,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		return nil, err
 	}
 	if errorMessage != "" {
-		return nil, fmt.Errorf("llm: stream error: %s", errorMessage)
+		return nil, &streamError{Type: errorType, Message: errorMessage}
 	}
 	for _, idx := range order {
 		bs := blocks[idx]

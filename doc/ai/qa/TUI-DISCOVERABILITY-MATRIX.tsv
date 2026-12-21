@@ -1,0 +1,19 @@
+ID	Path / offered token	Actual behavior	Expected continuation	Status	Evidence
+DISC-01	/config redaction status	shows status block	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-02	/config redaction policy	shows policy	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-03	/config redaction reset	clears all scopes	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-04	/config redaction preview	opens text input (Enter applies preview, Esc cancels)	prompt text	PASS	TestConfigRedactionStatusAndPreview
+DISC-05	/config redaction policy show	shows policy	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-06	/config redaction policy set	opens policy picker ask|mask|send -> scope picker session|project|global; Esc cancels no write	picker value -> scope	PASS	TestConfigRedactionPolicySetInteractive, TestConfigRedactionPolicySetInteractiveCancelNoWrite, TestConfigRedactionPolicySetInteractiveLineMode, UI-061
+DISC-07	/config redaction policy set <ask|mask|send>	applies to global (explicit value default scope) or with scope	same	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-08	/config redaction policy set <value> <session|project|global>	applies chosen scope	immediate action	PASS	TestConfigRedactionPolicyAndResetCommands, TestTUICompletionPathsNoDeadEnds
+DISC-09	/config redaction reset <session|project|global|all>	applies reset	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-10	/config redaction status|preview --json	not offered in TUI completion (CLI only)	no dead token	PASS	TestConfigCommandArgsCompletion, TestCommandRegistryCompleteAndSingleSource
+DISC-11	/config set config:redaction.policy	opens enum leaf picker ask|mask|send	value picker	PASS	TestConfigRedactionPolicyAndResetCommands, config tree tests
+DISC-12	/config get <branch:path>	path completion offered; bare get without path returns usage error	open path picker or explicit error before token?	OPEN	completion offers get in /config top; handler usage
+DISC-13	/config set <branch:path>	path completion offered; bare set without path returns usage error	open config tree/path picker	OPEN	completion offers set in /config top; handler usage
+DISC-14	/config unset <branch:path>	path completion offered; bare unset without path returns usage error	open path picker	OPEN	completion offers unset in /config top; handler usage
+DISC-15	/config auth set|login	provider completions after space; bare invocation returns provider required	open provider picker	OPEN	runTUIConfigAction auth set/login guard
+DISC-16	/config mcp add|edit|remove	branch operation offered; bare invocation returns server name/arg error	open server/arg prompt	OPEN	MenuSource runMCPAction
+DISC-17	/config permissions allow|deny|revoke	branch operation offered; bare invocation returns tool/rule required	open tool/rule picker or prompt	OPEN	MenuSource runPermissionGrant/Revoke
+DISC-18	/config trust allow|deny|reset	workspace default applies (no hidden required arg)	immediate action with current workspace	PASS	MenuSource runTrustAction (ws defaults effective)

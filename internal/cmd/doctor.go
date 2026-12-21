@@ -191,12 +191,12 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	// Redaction.
-	rep.Redaction.Enabled = !cfg.Redaction.Disable
+	rep.Redaction.Enabled = cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend
 	rep.Redaction.Entities = len(cfg.Redaction.Entities)
 	rep.Redaction.Allowlist = len(cfg.Redaction.Allowlist)
 	rep.Redaction.Tags = len(cfg.Redaction.Tags)
-	if cfg.Redaction.Disable {
-		rep.Warnings = append(rep.Warnings, "redaction is disabled; sensitive data may be sent to LLM providers")
+	if cfg.Redaction.EffectivePolicy() == config.RedactionPolicySend {
+		rep.Warnings = append(rep.Warnings, "redaction policy is send; sensitive data may be sent to LLM providers without prompting")
 	}
 	if len(rep.Warnings) > 0 {
 		rep.OK = true // diagnostics succeeded; warnings are not failures

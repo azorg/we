@@ -45,6 +45,20 @@ func (s *Session) CustomData(customType string) (json.RawMessage, bool) {
 	return nil, false
 }
 
+// CustomRunOutcome is the session custom entry type for the last typed agent
+// run outcome (ADR-0033; payload: core.Outcome without secrets).
+const CustomRunOutcome = "run-outcome"
+
+// SetRunOutcome records the latest typed run outcome in the session.
+func (s *Session) SetRunOutcome(outcome any) error {
+	return s.SetCustom(CustomRunOutcome, outcome)
+}
+
+// RunOutcome returns the raw JSON payload of the latest run outcome.
+func (s *Session) RunOutcome() (json.RawMessage, bool) {
+	return s.CustomData(CustomRunOutcome)
+}
+
 // WebToolsEnabled reports whether the session has web tools enabled.
 func (s *Session) WebToolsEnabled() bool {
 	raw, ok := s.CustomData(CustomWebToolsState)

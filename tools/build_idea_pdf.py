@@ -15,6 +15,7 @@ import argparse
 import hashlib
 import html
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -70,6 +71,11 @@ thead { display: table-header-group; }
 tr { page-break-inside: avoid; }
 th { background: #e8f1f6; color: #0d2a4a; text-align: left; font-weight: 800; padding: 2mm 2.2mm; border-bottom: 1px solid #b9ceda; }
 td { padding: 1.8mm 2.2mm; border-bottom: .4pt solid #dce6ec; vertical-align: top; }
+table.wide { font-size: 8pt; }
+table.wide th { padding: 1.6mm 1.7mm; }
+table.wide td { padding: 1.4mm 1.7mm; }
+table.wide th, table.wide td { overflow-wrap: anywhere; }
+table.wide th code, table.wide td code { font-size: 7.8pt; word-break: break-all; }
 tbody tr:nth-child(even) td { background: #f7fafc; }
 hr { border: 0; border-top: 1px solid #dce6ec; margin: 6mm 0; }
 """
@@ -81,6 +87,29 @@ def run(cmd, **kw):
         sys.stderr.write(p.stdout + p.stderr)
         raise SystemExit(f"command failed: {' '.join(cmd)}")
     return p.stdout
+
+
+def mark_wide_tables(html_text):
+    """Tag wide tables so that code cells may break inside long tokens.
+
+    Wide tables (5+ columns, or 4 columns with long code tokens) overflow
+    the page width when code cells hold unbreakable tokens; the `wide`
+    class enables break opportunities for them in the PDF CSS.
+    """
+
+    def repl(m):
+        table = m.group(0)
+        ncols = len(re.findall(r"<col\b", table))
+        if not ncols:
+            ncols = len(re.findall(r"<th[ >]", table))
+        tokens = re.findall(r"<code[^>]*>(.*?)</code>", table, re.S)
+        longest = max((len(html.unescape(re.sub(r"<[^>]+>", "", t)))
+                       for t in tokens), default=0)
+        if ncols >= 5 or (ncols >= 4 and longest > 24):
+            table = table.replace("<table", '<table class="wide"', 1)
+        return table
+
+    return re.sub(r"<table\b.*?</table>", repl, html_text, flags=re.S)
 
 
 def main():
@@ -251,6 +280,7 @@ pre { background-color: #eef2f6; padding: 4mm 5mm; line-height: 1.35;
                     "--template", tpl, "--metadata", "lang=ru"])
         m = re.search(r"<body>(.*)</body>", full, re.S)
         body = m.group(1) if m else full
+        body = mark_wide_tables(body)
         doc = f"""<!doctype html><html lang="ru"><head><meta charset="utf-8">
 <title>{page_title}</title>
 <style>{css}</style></head><body>

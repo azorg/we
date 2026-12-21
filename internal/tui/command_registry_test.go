@@ -155,10 +155,16 @@ func TestCommandHelpUnknownAndNoExecution(t *testing.T) {
 	if !strings.Contains(out, "Command: /thinking") || s.thinking != "" {
 		t.Errorf("/thinking -h = %q thinking=%q", out, s.thinking)
 	}
-	for _, old := range []string{"/mode", "/theme", "/lang", "/wizard", "/energy", "/hotkeys", "/perm", "/redaction", "/trust", "/mcp", "/login", "/logout", "/full-access"} {
+	for _, old := range []string{"/mode", "/theme", "/lang", "/wizard", "/energy", "/hotkeys", "/perm", "/login", "/logout", "/full-access"} {
 		out = s.handleCommand(old)
-		if !strings.Contains(out, "unknown command") || !strings.Contains(out, "/config") {
+		if !strings.Contains(out, "unknown command") || !strings.Contains(out, "use /") {
 			t.Errorf("removed command %s = %q, want unknown with canonical hint", old, out)
+		}
+	}
+	// Per-file commands (ADR-0034) are first-class now.
+	for _, cmd := range []string{"/models", "/keys", "/mcp", "/permissions", "/trust", "/auth", "/redaction"} {
+		if _, ok := s.lookupCommand(cmd); !ok {
+			t.Errorf("per-file command %s is not registered", cmd)
 		}
 	}
 	if _, ok := s.lookupCommand("/setup"); ok {
@@ -167,11 +173,8 @@ func TestCommandHelpUnknownAndNoExecution(t *testing.T) {
 	if _, ok := s.lookupCommand("/settings"); ok {
 		t.Errorf("/settings hidden alias still resolvable")
 	}
-	if _, ok := s.lookupCommand("/permissions"); ok {
-		t.Errorf("/permissions hidden alias still resolvable")
-	}
 	out = s.handleCommand("/help /config")
-	if !strings.Contains(out, "Command: /config") || !strings.Contains(out, "/config set") {
+	if !strings.Contains(out, "Command: /config") || !strings.Contains(out, "/config <path>") {
 		t.Errorf("/help /config = %q", out)
 	}
 	out = s.handleCommand("/help config")
@@ -214,20 +217,27 @@ func TestCommandArgumentCompletions(t *testing.T) {
 		t.Errorf("/thinking h completions = %v, want only high", got)
 	}
 	hasValue(set("/model "), "list", "p1/m1", "p1/m2")
-	hasValue(set("/config "), "models", "keys", "mcp", "permissions", "trust", "auth", "get", "set", "unset", "show", "validate", "reload", "redaction")
-	if got := hasValue(set("/config ")); got["config"] {
-		t.Errorf("/config completions must not offer the removed config branch token: %v", got)
+	hasValue(set("/config "), "theme", "unset", "show", "validate", "reload")
+	if got := hasValue(set("/config ")); got["config"] || got["models"] && got["get"] {
+		t.Errorf("/config completions must not offer removed branch/verb tokens: %v", got)
 	}
-	hasValue(set("/config set config:theme "), "dark", "gost", "pi")
+	hasValue(set("/config theme "), "dark", "gost", "pi")
 	if got := set("/config config "); len(got) != 0 {
 		t.Errorf("/config config completions = %v, want none (removed token)", got)
 	}
-	hasValue(set("/config redaction "), "status", "preview")
-	hasValue(set("/config redaction status "), "--json")
-	hasValue(set("/config redaction preview "), "--json")
-	hasValue(set("/config models "), "list", "add", "edit", "remove", "energy", "calibrate")
-	hasValue(set("/config keys "), "list", "reset", "app.model.select")
-	hasValue(set("/config permissions "), "list", "allow", "deny", "revoke", "reset", "read-all", "all")
+	hasValue(set("/redaction "), "status", "policy", "reset", "preview")
+	hasValue(set("/redaction policy "), "show", "set")
+	hasValue(set("/redaction policy set "), "ask", "mask", "send")
+	hasValue(set("/redaction reset "), "session", "project", "global", "all")
+	if got := set("/redaction status "); len(got) != 0 {
+		t.Errorf("/redaction status TUI completions = %v, want none (no --json in TUI)", got)
+	}
+	if got := set("/redaction preview "); len(got) != 0 {
+		t.Errorf("/redaction preview TUI completions = %v, want none (no --json in TUI)", got)
+	}
+	hasValue(set("/models "), "list", "add", "edit", "remove", "energy", "calibrate")
+	hasValue(set("/keys "), "list", "reset", "app.model.select")
+	hasValue(set("/permissions "), "list", "allow", "deny", "revoke", "reset", "read-all", "all")
 	hasValue(set("/resume "), "saved-one")
 	hasValue(set("/export "), "alpha.txt")
 	hasValue(set("/help /mo"), "/model")

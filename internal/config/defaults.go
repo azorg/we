@@ -29,6 +29,20 @@ const (
 	DefaultDoubleEscapeAction = "tree"
 	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
 	DefaultHideThinkingBlock = false
+	// DefaultOutputLevel is the default transcript verbosity level.
+	DefaultOutputLevel = "normal"
+	// DefaultOutputThinking inherits reasoning visibility from the level.
+	DefaultOutputThinking = "inherit"
+	// DefaultOutputTools inherits tool visibility from the level.
+	DefaultOutputTools = "inherit"
+	// DefaultOutputTimings shows the summary line and tool durations.
+	DefaultOutputTimings = "steps+tools"
+	// DefaultOutputPreviewLines is the default tool-result head line count.
+	DefaultOutputPreviewLines = 8
+	// DefaultOutputThinkingLines is the default reasoning head line count.
+	DefaultOutputThinkingLines = 4
+	// DefaultOutputExpandAll starts with collapsed blocks by default.
+	DefaultOutputExpandAll = false
 	// DefaultMouse enables SGR mouse reporting.
 	DefaultMouse = true
 	// DefaultCompactionEnabled enables automatic context compaction.
@@ -50,7 +64,7 @@ const (
 	// DefaultMaxTokens limits one model response; aligned with the
 	// new-model wizard default so long answers fit without truncation.
 	DefaultMaxTokens = 32768
-	// DefaultMaxSteps limits agent/tool iterations.
+	// DefaultMaxSteps is the default step checkpoint interval (ADR-0033).
 	DefaultMaxSteps = 100
 	// DefaultAutoContinueAtUsageLimit keeps usage-limit auto-wait opt-in.
 	DefaultAutoContinueAtUsageLimit = false
@@ -101,8 +115,8 @@ const (
 	DefaultBashProcessMax = 0
 	// DefaultBashFileSizeMB means no shell file size cap.
 	DefaultBashFileSizeMB = 0
-	// DefaultRedactionDisable keeps reversible masking enabled.
-	DefaultRedactionDisable = false
+	// DefaultRedactionPolicy is the default redaction handling policy.
+	DefaultRedactionPolicy = "ask"
 	// DefaultRedactionMarkersEnabled enables explicit inline masking markers.
 	DefaultRedactionMarkersEnabled = true
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.

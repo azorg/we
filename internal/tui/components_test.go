@@ -154,15 +154,15 @@ func TestServiceMessagesSeparatedByBlankLines(t *testing.T) {
 	}
 
 	s2 := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
-	s2.submit(context.Background(), "/config get config:redaction.disable")
-	s2.submit(context.Background(), "/config keys list")
+	s2.submit(context.Background(), "/config redaction.policy")
+	s2.submit(context.Background(), "/keys list")
 	text = strings.Join(s2.transcript, "\n")
-	if !strings.Contains(text, "config:redaction.disable=false\n\nKeybindings:") {
+	if !strings.Contains(text, "config:redaction.policy=ask\n\nKeybindings:") {
 		t.Fatalf("slash command outputs are not separated:\n%s", text)
 	}
 
 	s3 := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
-	s3.submit(context.Background(), "/config keys")
+	s3.submit(context.Background(), "/keys")
 	text = strings.Join(s3.transcript, "\n")
 	if !strings.Contains(text, "keybindings created:") || !strings.Contains(text, "\n\n[config] Keybindings (keys)") {
 		t.Fatalf("keybindings creation status is not separated from branch view:\n%s", text)

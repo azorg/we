@@ -1,0 +1,357 @@
+// File: "redaction_gate.go"
+
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/azorg/we/internal/audit"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/redact"
+)
+
+const redactionSystemContract = "\n# Redaction placeholders\n" +
+	"Some values may be replaced by reversible placeholder tokens such as __WE_<nonce>_<KIND>_<n>__. " +
+	"Treat these tokens as opaque literals: pass them verbatim in tool arguments where the original value is needed; " +
+	"the runtime restores the original before executing tools and before showing the final answer. " +
+	"Do not try to discover, reveal, guess or invent placeholder tokens. " +
+	"If a placeholder token is rejected as unresolved, tell the user and ask them to repeat the value.\n"
+
+// ErrRedactionCancelled is returned when the user cancels an outbound request
+// at the redaction prompt. The provider is not called.
+var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
+
+// prepareOutboundRequest applies explicit markers/tags and the active redaction
+// policy to one outbound provider request. With policy ask it asks the
+// configured RedactionApprover; nil approver fails closed (request not sent).
+func (a *Agent) prepareOutboundRequest(ctx context.Context, req llm.Request) (llm.Request, error) {
+	re := a.re
+	if re == nil || !re.Enabled() {
+		return req, nil
+	}
+	prepared := maskExplicitRequest(re, req)
+	policy := re.EffectivePolicy()
+	if policy == redact.PolicySend {
+		return prepared, nil
+	}
+	candidates := scanRequestCandidates(re, prepared)
+	if len(candidates) == 0 {
+		return prepared, nil
+	}
+	if policy == redact.PolicyMask {
+		return maskRequestCandidates(re, prepared, nil), nil
+	}
+	// Policy ask: skip candidates already decided in this session.
+	unique := map[string]redact.Candidate{}
+	var ask []redact.Candidate
+	for _, c := range candidates {
+		if _, ok := unique[c.Value]; ok {
+			continue
+		}
+		unique[c.Value] = c
+		if re.Decision(c.Value) == "" {
+			ask = append(ask, c)
+		}
+	}
+	if len(ask) == 0 {
+		maskValues := map[string]bool{}
+		for _, c := range candidates {
+			if re.Decision(c.Value) == string(RedactionActionMask) {
+				maskValues[c.Value] = true
+			}
+		}
+		include := func(c redact.Candidate) bool { return maskValues[c.Value] }
+		return maskRequestCandidates(re, prepared, include), nil
+	}
+	if a.opts.RedactionApprover == nil {
+		kinds := candidateKinds(ask)
+		return llm.Request{}, fmt.Errorf("core: redaction cancelled by user: explicit decision required for %s (policy ask, no approver)", kinds)
+	}
+	decision, err := a.opts.RedactionApprover.ApproveRedaction(ctx, buildRedactionRequest(ask))
+	if err != nil {
+		return llm.Request{}, fmt.Errorf("core: redaction decision: %w", err)
+	}
+	action := decision.Action
+	if action == "" {
+		action = RedactionActionCancel
+	}
+	scope := decision.Scope
+	if scope == "" {
+		scope = RedactionScopeOnce
+	}
+	recordRedactionAudit(a.opts, "decision", string(action), string(scope), candidateKinds(ask))
+	switch action {
+	case RedactionActionCancel:
+		return llm.Request{}, ErrRedactionCancelled
+	case RedactionActionMask, RedactionActionSend:
+	default:
+		return llm.Request{}, fmt.Errorf("core: invalid redaction action %q", action)
+	}
+	for _, c := range ask {
+		re.RememberDecision(c.Value, string(action))
+	}
+	if scope != RedactionScopeOnce {
+		var target redact.Policy
+		if action == RedactionActionMask {
+			target = redact.PolicyMask
+		} else {
+			target = redact.PolicySend
+		}
+		re.SetSessionPolicy(target)
+		if scope == RedactionScopeProject || scope == RedactionScopeGlobal {
+			if a.opts.RedactionPolicyUpdate != nil {
+				if err := a.opts.RedactionPolicyUpdate(scope, target); err != nil {
+					return llm.Request{}, fmt.Errorf("core: persist redaction policy: %w", err)
+				}
+			}
+			if scope == RedactionScopeGlobal {
+				re.SetPolicy(target)
+			}
+		}
+	}
+	maskValues := map[string]bool{}
+	for _, c := range candidates {
+		if re.Decision(c.Value) == string(RedactionActionMask) {
+			maskValues[c.Value] = true
+		}
+	}
+	include := func(c redact.Candidate) bool { return maskValues[c.Value] }
+	return maskRequestCandidates(re, prepared, include), nil
+}
+
+func candidateKinds(cands []redact.Candidate) string {
+	seen := map[string]bool{}
+	names := make([]string, 0, len(cands))
+	for _, c := range cands {
+		if !seen[c.Kind] {
+			seen[c.Kind] = true
+			names = append(names, c.Kind)
+		}
+	}
+	sort.Strings(names)
+	return strings.Join(names, ", ")
+}
+
+func buildRedactionRequest(cands []redact.Candidate) RedactionRequest {
+	counts := map[string]int{}
+	total := 0
+	for _, c := range cands {
+		counts[c.Kind]++
+		total++
+	}
+	kinds := make([]string, 0, len(counts))
+	for k := range counts {
+		kinds = append(kinds, k)
+	}
+	sort.Strings(kinds)
+	summaries := make([]RedactionCandidateSummary, 0, len(kinds))
+	for _, k := range kinds {
+		summaries = append(summaries, RedactionCandidateSummary{Kind: k, Count: counts[k]})
+	}
+	return RedactionRequest{Candidates: summaries, Total: total}
+}
+
+func recordRedactionAudit(opts Options, action, decision, scope, kinds string) {
+	if opts.Audit == nil {
+		return
+	}
+	actor := opts.AuditActor
+	if actor == "" {
+		actor = "main"
+	}
+	_ = opts.Audit.Record(audit.Entry{
+		Kind:       "redaction",
+		Session:    opts.SessionID,
+		Actor:      actor,
+		Tool:       "redaction",
+		Rule:       scope,
+		Decision:   decision,
+		Approver:   "user",
+		Code:       "redaction_" + action,
+		ArgsDigest: audit.Digest(kinds),
+		Workspace:  audit.Digest(opts.WorkDir),
+	})
+}
+
+// maskExplicitRequest masks explicit #hide markers and configured tags across
+// the provider request without touching automatic candidates.
+func maskExplicitRequest(re *redact.Engine, req llm.Request) llm.Request {
+	out := req
+	out.System = re.MaskExplicitForProvider(req.System)
+	if len(req.Messages) > 0 {
+		out.Messages = make([]llm.Message, len(req.Messages))
+		for i, msg := range req.Messages {
+			out.Messages[i] = mapMessageStrings(re, msg, re.MaskExplicitForProvider)
+		}
+	}
+	if len(req.Tools) > 0 {
+		out.Tools = make([]llm.Tool, len(req.Tools))
+		for i, t := range req.Tools {
+			t.Description = re.MaskExplicitForProvider(t.Description)
+			out.Tools[i] = t
+		}
+	}
+	return out
+}
+
+func maskRequestCandidates(re *redact.Engine, req llm.Request, include func(redact.Candidate) bool) llm.Request {
+	fn := func(s string) string { return re.MaskCandidatesWhere(s, include) }
+	out := req
+	out.System = fn(req.System)
+	if len(req.Messages) > 0 {
+		out.Messages = make([]llm.Message, len(req.Messages))
+		for i, msg := range req.Messages {
+			out.Messages[i] = mapMessageStrings(re, msg, fn)
+		}
+	}
+	if len(req.Tools) > 0 {
+		out.Tools = make([]llm.Tool, len(req.Tools))
+		for i, t := range req.Tools {
+			t.Description = fn(t.Description)
+			out.Tools[i] = t
+		}
+	}
+	return out
+}
+
+func mapMessageStrings(re *redact.Engine, msg llm.Message, fn func(string) string) llm.Message {
+	out := msg
+	switch content := msg.Content.(type) {
+	case string:
+		out.Content = fn(content)
+	case []llm.ContentBlock:
+		blocks := make([]llm.ContentBlock, len(content))
+		for i, b := range content {
+			if b.Text != "" {
+				b.Text = fn(b.Text)
+			}
+			if b.Thinking != "" {
+				b.Thinking = fn(b.Thinking)
+			}
+			if b.Content != "" {
+				b.Content = fn(b.Content)
+			}
+			if len(b.Input) > 0 {
+				b.Input = mapJSONStringValues(b.Input, fn)
+			}
+			blocks[i] = b
+		}
+		out.Content = blocks
+	}
+	return out
+}
+
+func mapJSONStringValues(raw json.RawMessage, fn func(string) string) json.RawMessage {
+	if len(raw) == 0 {
+		return raw
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return json.RawMessage(fn(string(raw)))
+	}
+	value = mapJSONStrings(value, fn)
+	data, err := json.Marshal(value)
+	if err != nil {
+		return raw
+	}
+	return data
+}
+
+func scanRequestCandidates(re *redact.Engine, req llm.Request) []redact.Candidate {
+	var out []redact.Candidate
+	scan := func(s string) {
+		if s == "" {
+			return
+		}
+		out = append(out, re.ScanCandidates(s)...)
+	}
+	scan(req.System)
+	for _, msg := range req.Messages {
+		switch content := msg.Content.(type) {
+		case string:
+			scan(content)
+		case []llm.ContentBlock:
+			for _, b := range content {
+				scan(b.Text)
+				scan(b.Thinking)
+				scan(b.Content)
+				if len(b.Input) > 0 {
+					scanJSONStrings(b.Input, scan)
+				}
+			}
+		}
+	}
+	for _, t := range req.Tools {
+		scan(t.Description)
+	}
+	return out
+}
+
+func scanJSONStrings(raw json.RawMessage, scan func(string)) {
+	if len(raw) == 0 {
+		return
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		scan(string(raw))
+		return
+	}
+	var walk func(any)
+	walk = func(v any) {
+		switch x := v.(type) {
+		case string:
+			scan(x)
+		case []any:
+			for _, item := range x {
+				walk(item)
+			}
+		case map[string]any:
+			for _, item := range x {
+				walk(item)
+			}
+		}
+	}
+	walk(value)
+}
+
+// unmaskMessage restores known placeholders in history loaded by a UI layer.
+func unmaskMessage(re *redact.Engine, msg llm.Message) llm.Message {
+	if re == nil {
+		return msg
+	}
+	return mapMessageStrings(re, msg, re.Unmask)
+}
+
+func maskBlocksForOutput(re *redact.Engine, blocks []llm.ContentBlock) []llm.ContentBlock {
+	if len(blocks) == 0 {
+		return blocks
+	}
+	out := make([]llm.ContentBlock, len(blocks))
+	for i, b := range blocks {
+		if re != nil && b.Content != "" {
+			b.Content = re.Mask(b.Content)
+		}
+		out[i] = b
+	}
+	return out
+}
+
+// maskMessagesForOutput returns a masked copy of messages for session storage
+// and UI history while the agent keeps the raw conversation internally.
+func maskMessagesForOutput(re *redact.Engine, messages []llm.Message) []llm.Message {
+	if re == nil {
+		return copyMessages(messages)
+	}
+	out := make([]llm.Message, len(messages))
+	for i, msg := range messages {
+		out[i] = maskMessage(re, msg)
+	}
+	return out
+}
+
+// EOF: "redaction_gate.go"

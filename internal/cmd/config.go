@@ -16,7 +16,7 @@ import (
 	"github.com/azorg/we/pkg/menu"
 )
 
-// configApp implements the `we config` command family.
+// configApp implements the `we config` command family (config.yaml).
 type configApp struct{}
 
 // Name implements App.
@@ -24,15 +24,21 @@ func (configApp) Name() string { return "config" }
 
 // Description implements App.
 func (configApp) Description() string {
-	return "inspect or manage configuration (tree root, get/set/unset, show, validate, branches)"
+	return "manage config.yaml (we config <path> [<value>], unset, show/validate/reload, init/path/migrate/edit/reset)"
+}
+
+// configHostOps are the config command operations that take their own flags
+// and are not leaf paths.
+var configHostOps = map[string]bool{
+	"show": true, "validate": true, "reload": true, "edit": true,
+	"init": true, "path": true, "migrate": true, "reset": true,
 }
 
 var legacyConfigSubcommands = map[string]string{
-	"theme":    "we config set config:theme <value> (or: we config get config:theme)",
-	"provider": "we config models provider <add|edit|remove|list> ...",
-	"model":    "we config models model <add|edit|remove|list|default> ... (or: we config set models:default-model <ref>)",
-	"wizard":   "we config models (or: we config models add ...)",
-	"setup":    "we config (interactive tree) or we config set <branch:path> <value>",
+	"provider": "we models provider <add|edit|remove|list> ...",
+	"model":    "we models model <add|edit|remove|list|default> ... (or: we models default-model <ref>)",
+	"wizard":   "we models (or: we models add ...)",
+	"setup":    "we config (interactive tree) or we config <path> <value>",
 }
 
 // Run implements App.
@@ -43,68 +49,47 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			fmt.Fprintln(streams.Stderr, "we config: interactive tree requires a TTY; use: we config <get|set|unset|show|validate> <branch:path> [value], we config redaction status|preview, or we config <branch> <operation>")
+			fmt.Fprintln(streams.Stderr, "we config: interactive menu requires a TTY; use: we config <path> [<value>], we config unset <path>, we config <show|validate|reload> or we config <init|path|migrate|edit|reset>")
 			return 2
 		}
 		return runConfigTreeInteractive(streams, config.NewService(dir), config.BranchConfig)
 	}
 	sub := menu.NormalizeToken(args[0])
-	if hint, ok := legacyConfigSubcommands[strings.ToLower(sub)]; ok {
-		// Compatibility for the former provider/model/wizard spellings when
-		// they carry a direct mutation (add/edit or wizard value flags).
-		switch strings.ToLower(sub) {
-		case "provider", "model":
-			if len(args) > 1 && (args[1] == "add" || args[1] == "edit") {
-				if strings.ToLower(sub) == "provider" {
-					return runConfigProvider(streams, args[1:])
-				}
-				return runConfigModel(streams, args[1:])
-			}
-		case "wizard":
-			if len(args) > 1 && strings.HasPrefix(args[1], "-") {
-				return runConfigModelsSave(streams, "we config wizard", "add", args[1:])
-			}
-		case "setup":
-			if len(args) >= 2 && strings.EqualFold(args[1], "http-proxy") {
-				if len(args) == 2 {
-					return runConfigGet(streams, []string{"config:http-proxy"})
-				}
-				return runConfigSet(streams, append([]string{"config:http-proxy"}, args[2:]...))
-			}
-		}
+	lower := strings.ToLower(sub)
+	if hint, ok := retiredBranchHints[lower]; ok {
+		fmt.Fprintf(streams.Stderr, "we config %s: the config branch was removed (ADR-0034); use: %s ...\n", sub, hint)
+		return 2
+	}
+	if hint, ok := legacyConfigSubcommands[lower]; ok {
 		fmt.Fprintf(streams.Stderr, "we config %s: command removed; use: %s\n", sub, hint)
 		return 2
 	}
-	switch sub {
-	case "get":
-		return runConfigGet(streams, args[1:])
-	case "set":
-		return runConfigSet(streams, args[1:])
-	case "unset":
-		return runConfigUnset(streams, args[1:])
-	case "show":
-		return runConfigShow(streams, args[1:])
-	case "validate":
-		return runConfigValidate(streams, args[1:])
-	case "reload":
-		return runConfigReload(streams, args[1:])
-	case "edit":
-		return runConfigEdit(streams, args[1:])
-	case "redaction":
-		return runConfigRedactionBranch(streams, args[1:])
-	case config.BranchConfig:
-		fmt.Fprintln(streams.Stderr, "we config config: the config branch is the default; use: we config <show|validate|reload|redaction> ... or we config set config:<path> <value>")
+	app := fileCommandApp{spec: fileCommandSpec{name: "config", branch: config.BranchConfig}}
+	switch lower {
+	case "get", "set":
+		fmt.Fprintf(streams.Stderr, "we config %s: the %s verb is not supported (ADR-0034); use: we config <path> (read), we config <path> <value> (write), we config unset <path> (reset)\n", sub, lower)
 		return 2
-	case config.BranchModels, config.BranchKeys,
-		config.BranchMCP, config.BranchPermissions, config.BranchTrust, config.BranchAuth:
+	case "unset":
+		rest, path, noComments, err := extractCommonConfigFlags(args[1:])
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config unset: %v\n", err)
+			return 2
+		}
+		return app.unset(streams, rest, path, noComments)
+	case config.BranchConfig:
+		fmt.Fprintln(streams.Stderr, "we config config: the branch spelling was removed (ADR-0034); use: we config <path> [<value>] or we config <show|validate|reload>")
+		return 2
+	}
+	if !configHostOps[lower] {
+		rest, path, noComments, err := extractCommonConfigFlags(args)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config: %v\n", err)
+			return 2
+		}
 		if ctx == nil {
 			ctx = context.Background()
 		}
-		return runConfigBranch(ctx, streams, sub, args[1:])
-	}
-	if suggestion, ok := canonicalPathSuggestion(sub); ok {
-		fmt.Fprintf(streams.Stderr, "we config %s: old alias removed; canonical path is %q (use: we config get %s)\n", sub, suggestion, suggestion)
-		return 2
+		return app.value(ctx, streams, rest, path, noComments)
 	}
 	fs := flag.NewFlagSet("config "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
@@ -119,6 +104,14 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	switch sub {
+	case "show":
+		return runConfigShow(streams, args[1:])
+	case "validate":
+		return runConfigValidate(streams, args[1:])
+	case "reload":
+		return runConfigReload(streams, args[1:])
+	case "edit":
+		return runConfigEdit(streams, args[1:])
 	case "path":
 		fmt.Fprintln(streams.Stdout, config.DefaultPath(dir))
 		return 0
@@ -161,7 +154,7 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we config: unknown command %q (commands: get, set, unset, show, validate, reload, init, path, migrate, edit, reset; branches: config, models, keys, mcp, permissions, trust, auth)\n", sub)
+		fmt.Fprintf(streams.Stderr, "we config: unknown command %q (operations: show, validate, reload, edit, init, path, migrate, reset; or: we config <path> [<value>])\n", sub)
 		return 2
 	}
 }

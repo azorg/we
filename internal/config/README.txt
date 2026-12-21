@@ -10,6 +10,17 @@ env > config file > defaults. API keys are stored separately in ~/.we/auth.yaml
 CONSTANTS
 
 const (
+	// RedactionPolicyAsk asks the user before sending suspicious candidates.
+	RedactionPolicyAsk = "ask"
+	// RedactionPolicyMask masks suspicious candidates silently.
+	RedactionPolicyMask = "mask"
+	// RedactionPolicySend sends suspicious candidates without masking.
+	RedactionPolicySend = "send"
+)
+    RedactionConfig controls sensitive-data masking sent to LLM providers.
+    Redaction policy values.
+
+const (
 	// MinScrollLines is the minimum transcript scroll step.
 	MinScrollLines = 1
 	// MaxScrollLines is the maximum transcript scroll step.
@@ -32,6 +43,10 @@ const (
 	MaxFullscreenWheelScrollLines = 100
 	// MinPositiveLimit is the minimum value for positive resource limits.
 	MinPositiveLimit = 1
+	// MinOutputLines is the minimum output head preview line count.
+	MinOutputLines = 1
+	// MaxOutputLines is the maximum output head preview line count.
+	MaxOutputLines = 100
 	// ConfigFileName is the default YAML configuration file name.
 	ConfigFileName = "config.yaml"
 	// ConfigAltYAMLName is the alternate YAML configuration file name.
@@ -94,6 +109,20 @@ const (
 	DefaultDoubleEscapeAction = "tree"
 	// DefaultHideThinkingBlock keeps streaming thinking blocks expanded.
 	DefaultHideThinkingBlock = false
+	// DefaultOutputLevel is the default transcript verbosity level.
+	DefaultOutputLevel = "normal"
+	// DefaultOutputThinking inherits reasoning visibility from the level.
+	DefaultOutputThinking = "inherit"
+	// DefaultOutputTools inherits tool visibility from the level.
+	DefaultOutputTools = "inherit"
+	// DefaultOutputTimings shows the summary line and tool durations.
+	DefaultOutputTimings = "steps+tools"
+	// DefaultOutputPreviewLines is the default tool-result head line count.
+	DefaultOutputPreviewLines = 8
+	// DefaultOutputThinkingLines is the default reasoning head line count.
+	DefaultOutputThinkingLines = 4
+	// DefaultOutputExpandAll starts with collapsed blocks by default.
+	DefaultOutputExpandAll = false
 	// DefaultMouse enables SGR mouse reporting.
 	DefaultMouse = true
 	// DefaultCompactionEnabled enables automatic context compaction.
@@ -115,7 +144,7 @@ const (
 	// DefaultMaxTokens limits one model response; aligned with the
 	// new-model wizard default so long answers fit without truncation.
 	DefaultMaxTokens = 32768
-	// DefaultMaxSteps limits agent/tool iterations.
+	// DefaultMaxSteps is the default step checkpoint interval (ADR-0033).
 	DefaultMaxSteps = 100
 	// DefaultAutoContinueAtUsageLimit keeps usage-limit auto-wait opt-in.
 	DefaultAutoContinueAtUsageLimit = false
@@ -166,8 +195,8 @@ const (
 	DefaultBashProcessMax = 0
 	// DefaultBashFileSizeMB means no shell file size cap.
 	DefaultBashFileSizeMB = 0
-	// DefaultRedactionDisable keeps reversible masking enabled.
-	DefaultRedactionDisable = false
+	// DefaultRedactionPolicy is the default redaction handling policy.
+	DefaultRedactionPolicy = "ask"
 	// DefaultRedactionMarkersEnabled enables explicit inline masking markers.
 	DefaultRedactionMarkersEnabled = true
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.
@@ -259,6 +288,9 @@ const (
 )
     Branch names are the seven top-level configuration/state files.
 
+const RedactionPolicyFileName = "redaction.yaml"
+    RedactionPolicyFileName stores user-owned project-scope redaction policies.
+
 
 VARIABLES
 
@@ -322,6 +354,11 @@ func DeleteAPIKey(dir, provider string) error
 
 func Docs() yconf.DocComments
     Docs returns English YAML key comments generated from Go doc comments.
+
+func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
+    EffectiveRedactionPolicy resolves the effective policy for workspace:
+    the user configuration is narrowed by the project config (already loaded)
+    and then overridden by the user-owned project-scope decision, if present.
 
 func Find(dir string) string
     Find returns the first existing config file in dir or "".
@@ -443,15 +480,26 @@ func ProbeEndpoint(baseURL string) (bool, string)
     reports reachability without sending credentials. It is used by the setup
     wizard connection check (REQ-CFG-007).
 
+func ProjectRedactionPolicy(dir, workspace string) (string, error)
+    ProjectRedactionPolicy returns the user-owned project policy for workspace
+    or "".
+
 func RecordLastModel(dir, ref string) error
     RecordLastModel persists ref as the last user-selected model in the models
     file under dir. default-model: last resolves it on later launches.
+
+func RedactionPolicyPath(dir string) string
+    RedactionPolicyPath returns the user-owned project policy store path.
 
 func Render(cfg Config, format string, noComments bool) ([]byte, error)
     Render returns cfg as YAML (commented) or JSON bytes.
 
 func Reset(dir string) ([]string, error)
     Reset removes config files from dir and returns removed paths.
+
+func ResetProjectRedactionPolicy(dir, workspace string) error
+    ResetProjectRedactionPolicy removes the project-scope decision for
+    workspace.
 
 func ResolveAPIKey(r Resolved, dir string) (string, error)
     ResolveAPIKey returns the credential for a resolved model using the order:
@@ -485,6 +533,9 @@ func SaveSettings(path string, cfg Config, noComments bool) error
 
 func ScrollLineChoices() []string
     ScrollLineChoices returns the allowed scroll-lines values as strings.
+
+func SetProjectRedactionPolicy(dir, workspace, policy string) error
+    SetProjectRedactionPolicy stores a project-scope decision for workspace.
 
 func SetupChoices(param SetupParamDef, st SetupState) []string
     SetupChoices returns completion choices for one parameter.
@@ -631,6 +682,9 @@ type Config struct {
 	// HideThinkingBlock hides streaming thinking blocks in the TUI (default false).
 	HideThinkingBlock bool `yaml:"hide-thinking-block" json:"hide-thinking-block"`
 
+	// Output controls transcript verbosity, per-category visibility and timings.
+	Output OutputConfig `yaml:"output" json:"output"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 
@@ -643,7 +697,7 @@ type Config struct {
 	// MaxTokens limits each model response.
 	MaxTokens int `yaml:"max-tokens" json:"max-tokens"`
 
-	// MaxSteps limits agent/tool iterations.
+	// MaxSteps is the step checkpoint interval (productive windows continue automatically; ADR-0033).
 	MaxSteps int `yaml:"max-steps" json:"max-steps"`
 
 	// AutoContinueAtUsageLimit waits for a provider usage-limit reset and continues automatically (default false).
@@ -835,6 +889,13 @@ func (c Config) EffectiveModelPatterns() []string
 func (c Config) EffectiveSessionDir() string
     EffectiveSessionDir returns the effective configured session directory with
     precedence config.session-dir > sessions.dir > paths.sessionDir > empty.
+
+func (c Config) EffectiveThinkingMode() string
+    EffectiveThinkingMode returns the effective reasoning visibility taking the
+    legacy hide-thinking-block key into account (explicit output.thinking wins).
+
+func (c Config) EffectiveToolsMode() string
+    EffectiveToolsMode returns the effective tool visibility override.
 
 func (c Config) ListModels() []ModelEntry
     ListModels returns sorted configured models.
@@ -1198,6 +1259,30 @@ type ModelsFile struct {
 }
     ModelsFile is the persistent models.yaml models/provider configuration.
 
+type OutputConfig struct {
+	// Level selects overall transcript verbosity: quiet, normal, verbose or debug (default normal).
+	Level string `yaml:"level,omitempty" json:"level,omitempty"`
+
+	// Thinking overrides reasoning visibility: inherit, hidden, head or full (default inherit).
+	Thinking string `yaml:"thinking,omitempty" json:"thinking,omitempty"`
+
+	// Tools overrides tool-result visibility: inherit, hidden, head or full (default inherit).
+	Tools string `yaml:"tools,omitempty" json:"tools,omitempty"`
+
+	// Timings controls step/tool timing output: off, steps, steps+tools or full (default steps+tools).
+	Timings string `yaml:"timings,omitempty" json:"timings,omitempty"`
+
+	// PreviewLines is the number of tool-result lines shown in the head preview (1..100, default 8).
+	PreviewLines int `yaml:"preview-lines,omitempty" json:"preview-lines,omitempty"`
+
+	// ThinkingLines is the number of reasoning lines shown in the head preview (1..100, default 4).
+	ThinkingLines int `yaml:"thinking-lines,omitempty" json:"thinking-lines,omitempty"`
+
+	// ExpandAll starts with thinking and tool blocks fully expanded (default false).
+	ExpandAll bool `yaml:"expand-all,omitempty" json:"expand-all,omitempty"`
+}
+    OutputConfig controls transcript output verbosity and collapse policy.
+
 type PackageConfig struct {
 	// Source is the package source (npm, git or local path).
 	Source string `yaml:"source" json:"source"`
@@ -1270,8 +1355,8 @@ type ProviderInfo struct {
     ProviderInfo is a provider listing row.
 
 type RedactionConfig struct {
-	// Disable disables reversible masking of sensitive data (default: false).
-	Disable bool `yaml:"disable" json:"disable"`
+	// Policy selects how redaction candidates are handled: ask (default), mask or send.
+	Policy string `yaml:"policy,omitempty" json:"policy,omitempty"`
 
 	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
@@ -1288,7 +1373,10 @@ type RedactionConfig struct {
 	// Style selects replacement style: placeholder (default) or surrogate.
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 }
-    RedactionConfig controls sensitive-data masking sent to LLM providers.
+
+func (r RedactionConfig) EffectivePolicy() string
+    EffectivePolicy returns the normalized redaction policy (empty defaults to
+    ask).
 
 func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, closeSeq, escape string)
     EffectiveRedactionMarkers returns effective inline marker settings.
@@ -1307,6 +1395,9 @@ type RedactionMarkersConfig struct {
 	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
 }
     RedactionMarkersConfig configures explicit inline masking markers.
+
+type RedactionPolicy = string
+    RedactionPolicy is a local alias to keep policy values typed in this file.
 
 type Resolved struct {
 	// Ref is the normalized provider/model[:thinking] reference.

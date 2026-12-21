@@ -42,6 +42,11 @@ const (
 	retryStatusGatewayTimeout  = 504
 	// httpStatusPaymentRequired marks quota/billing failures.
 	httpStatusPaymentRequired = 402
+	// httpStatusBadRequest, httpStatusPayloadTooLarge and
+	// httpStatusUnprocessableEntity may carry context-overflow errors.
+	httpStatusBadRequest          = 400
+	httpStatusPayloadTooLarge     = 413
+	httpStatusUnprocessableEntity = 422
 	// usageLimitResetSkew is added after a provider reset timestamp so the
 	// retry happens after the limit window actually rolls over.
 	usageLimitResetSkew = time.Second

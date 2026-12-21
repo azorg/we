@@ -15,7 +15,7 @@ import (
 
 func TestPreviewRequestMatchesRunWithoutSending(t *testing.T) {
 	dir := t.TempDir()
-	engine := redact.NewDefault()
+	engine := redact.New(redact.Options{Enabled: true, Policy: redact.PolicyMask})
 	req, err := PreviewRequest(Options{
 		WorkDir:   dir,
 		Model:     "m1",

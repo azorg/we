@@ -93,6 +93,7 @@ type ollamaResponse struct {
 	DoneReason    string `json:"done_reason"`
 	PromptEvalCnt int    `json:"prompt_eval_count"`
 	EvalCount     int    `json:"eval_count"`
+	Error         string `json:"error"`
 }
 
 // Send sends one user prompt to the provider.
@@ -347,6 +348,9 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		var chunk ollamaResponse
 		if err := json.Unmarshal([]byte(line), &chunk); err != nil {
 			return nil, fmt.Errorf("llm: decode stream: %w", err)
+		}
+		if chunk.Error != "" {
+			return nil, &streamError{Message: chunk.Error}
 		}
 		if chunk.Message.Content != "" {
 			text.WriteString(chunk.Message.Content)

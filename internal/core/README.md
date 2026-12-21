@@ -17,6 +17,7 @@ on top of this core in later slices.
 ## Index
 
 - [Constants](#constants)
+- [Variables](#variables)
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func PreviewRequest](#PreviewRequest)
@@ -34,10 +35,12 @@ on top of this core in later slices.
 - [type Approver](#Approver)
 - [type Event](#Event)
 - [type EventType](#EventType)
+- [type FinishReason](#FinishReason)
 - [type Hooks](#Hooks)
 - [type Loop](#Loop)
 - [type MessagesClient](#MessagesClient)
 - [type Options](#Options)
+- [type Outcome](#Outcome)
 - [type PermissionMode](#PermissionMode)
 - [type Pricing](#Pricing)
   - [func (Pricing) Configured](#Pricing.Configured)
@@ -45,6 +48,14 @@ on top of this core in later slices.
   - [func (Pricing) HasEnergyInput](#Pricing.HasEnergyInput)
   - [func (Pricing) HasMonetaryTariff](#Pricing.HasMonetaryTariff)
   - [func (Pricing) HasTokenPricing](#Pricing.HasTokenPricing)
+- [type RedactionAction](#RedactionAction)
+- [type RedactionApprover](#RedactionApprover)
+- [type RedactionApproverFunc](#RedactionApproverFunc)
+  - [func (RedactionApproverFunc) ApproveRedaction](#RedactionApproverFunc.ApproveRedaction)
+- [type RedactionCandidateSummary](#RedactionCandidateSummary)
+- [type RedactionDecision](#RedactionDecision)
+- [type RedactionRequest](#RedactionRequest)
+- [type RedactionScope](#RedactionScope)
 - [type Result](#Result)
   - [func Run](#Run)
 - [type SubagentInfo](#SubagentInfo)
@@ -71,8 +82,19 @@ const (
 )
 ```
 
+<a name="variables"></a>
+## Variables
+
+<a name="ErrRedactionCancelled"></a>
+ErrRedactionCancelled is returned when the user cancels an outbound request
+at the redaction prompt. The provider is not called.
+
+```go
+var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
+```
+
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L417-L426>)
+## func [DirectoryCapability](<loop.go#L442-L451>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -82,7 +104,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L432-L469>)
+## func [DirectoryGrantPlan](<loop.go#L457-L494>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -94,7 +116,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L93-L152>)
+## func [PreviewRequest](<loop.go#L109-L177>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -104,7 +126,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
 <a name="Agent"></a>
-## type [Agent](<agent.go#L73-L98>)
+## type [Agent](<agent.go#L75-L103>)
 
 Agent is a stateful agent-loop instance. It keeps the conversation,
 cumulative usage, steering/follow-up queues and hooks across Run calls.
@@ -133,6 +155,9 @@ type Agent struct {
 	// events of parallel subagents one at a time.
 	subagentEmitMu sync.Mutex
 
+	// stats accumulates Outcome diagnostics for the active Run.
+	stats *runStats
+
 	mu        sync.Mutex
 	running   bool
 	steering  []queuedPrompt
@@ -141,7 +166,7 @@ type Agent struct {
 ```
 
 <a name="NewAgent"></a>
-### func [NewAgent](<agent.go#L102-L164>)
+### func [NewAgent](<agent.go#L107-L173>)
 
 NewAgent validates options and creates a stateful agent with optional
 initial History. Call Run to execute a prompt.
@@ -162,7 +187,7 @@ func (a *Agent) DequeueQueues() (steering, followUps []string)
 ```
 
 <a name="Agent.FollowUp"></a>
-### func (*Agent) [FollowUp](<agent.go#L208-L210>)
+### func (*Agent) [FollowUp](<agent.go#L217-L219>)
 
 FollowUp queues a user message to run after the current turn would end.
 
@@ -171,7 +196,7 @@ func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Messages"></a>
-### func (*Agent) [Messages](<agent.go#L239-L243>)
+### func (*Agent) [Messages](<agent.go#L248-L252>)
 
 Messages returns a copy of the current masked conversation history.
 
@@ -180,7 +205,7 @@ func (a *Agent) Messages() []llm.Message
 ```
 
 <a name="Agent.QueuedPrompts"></a>
-### func (*Agent) [QueuedPrompts](<agent.go#L226-L236>)
+### func (*Agent) [QueuedPrompts](<agent.go#L235-L245>)
 
 QueuedPrompts returns the currently pending steering and follow-up prompts.
 
@@ -189,7 +214,7 @@ func (a *Agent) QueuedPrompts() (steering, followUps []string)
 ```
 
 <a name="Agent.Run"></a>
-### func (*Agent) [Run](<agent.go#L256-L296>)
+### func (*Agent) [Run](<agent.go#L265-L315>)
 
 Run executes one prompt through the stateful loop. Attachments are extra
 content blocks (for example images) for this prompt. Queued steering and
@@ -201,7 +226,7 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 ```
 
 <a name="Agent.Steer"></a>
-### func (*Agent) [Steer](<agent.go#L203-L205>)
+### func (*Agent) [Steer](<agent.go#L212-L214>)
 
 Steer queues a user message to be delivered before the next model request
 while a Run is active (pi steering semantics).
@@ -211,7 +236,7 @@ func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Usage"></a>
-### func (*Agent) [Usage](<agent.go#L246-L250>)
+### func (*Agent) [Usage](<agent.go#L255-L259>)
 
 Usage returns the cumulative usage across all Run calls on this Agent.
 
@@ -220,7 +245,7 @@ func (a *Agent) Usage() Usage
 ```
 
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L144>)
+## type [ApprovalDecision](<interface.go#L213>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -268,7 +293,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L147-L154>)
+## type [ApprovalRequest](<interface.go#L216-L223>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -284,7 +309,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L158-L160>)
+## type [Approver](<interface.go#L227-L229>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -296,7 +321,7 @@ type Approver interface {
 ```
 
 <a name="Event"></a>
-## type [Event](<interface.go#L25-L66>)
+## type [Event](<interface.go#L25-L79>)
 
 Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -342,6 +367,19 @@ type Event struct {
 	// Subagent carries the subagent state snapshot for subagent_start and
 	// subagent_end events.
 	Subagent *SubagentInfo
+
+	// Step, Window and MaxSteps describe a step-budget checkpoint event.
+	Step     int
+	Window   int
+	MaxSteps int
+
+	// HasToolCalls reports whether a finalized turn requested tool calls
+	// (EventTurnEnd); intermediate assistant text is associated with them.
+	HasToolCalls bool
+
+	// Final reports whether a finalized turn is the final user-facing answer
+	// of the run (EventTurnEnd).
+	Final bool
 }
 ```
 
@@ -380,6 +418,7 @@ const (
 <a name="EventTextDelta"></a>
 <a name="EventThinkingDelta"></a>
 <a name="EventRetry"></a>
+<a name="EventStepCheckpoint"></a>
 <a name="EventSubagentStart"></a>
 <a name="EventSubagentEnd"></a>
 Agent-loop event types.
@@ -398,6 +437,9 @@ const (
 	EventThinkingDelta EventType = "thinking_delta"
 	// EventRetry is emitted when a provider request is scheduled for retry.
 	EventRetry EventType = "retry"
+	// EventStepCheckpoint is emitted when a productive step window reaches
+	// MaxSteps and the run continues automatically (ADR-0033).
+	EventStepCheckpoint EventType = "step_checkpoint"
 	// EventSubagentStart is emitted when a subagent run starts; Subagent
 	// carries the initial state snapshot.
 	EventSubagentStart EventType = "subagent_start"
@@ -407,8 +449,48 @@ const (
 )
 ```
 
+<a name="FinishReason"></a>
+## type [FinishReason](<interface.go#L138>)
+
+FinishReason classifies how an agent run ended (ADR-0033).
+
+```go
+type FinishReason string
+```
+
+<a name="FinishCompleted"></a>
+<a name="FinishProgressStall"></a>
+<a name="FinishBudgetExhausted"></a>
+<a name="FinishSessionLimit"></a>
+<a name="FinishProviderError"></a>
+<a name="FinishProtocolError"></a>
+<a name="FinishUserAborted"></a>
+<a name="FinishError"></a>
+FinishReason values reported in Result.Outcome and session JSONL.
+
+```go
+const (
+	// FinishCompleted means the model produced a final answer normally.
+	FinishCompleted FinishReason = "completed"
+	// FinishProgressStall means identical tool batches stopped making progress.
+	FinishProgressStall FinishReason = "progress_stall"
+	// FinishBudgetExhausted means a step checkpoint had no productive progress.
+	FinishBudgetExhausted FinishReason = "budget_exhausted"
+	// FinishSessionLimit means a session resource budget was exceeded.
+	FinishSessionLimit FinishReason = "session_limit"
+	// FinishProviderError means a provider/transport failure ended the run.
+	FinishProviderError FinishReason = "provider_error"
+	// FinishProtocolError means malformed protocol/tool-call content ended the run.
+	FinishProtocolError FinishReason = "protocol_error"
+	// FinishUserAborted means the user cancelled the run via context.
+	FinishUserAborted FinishReason = "user_aborted"
+	// FinishError means another execution error ended the run.
+	FinishError FinishReason = "error"
+)
+```
+
 <a name="Hooks"></a>
-## type [Hooks](<agent.go#L45-L62>)
+## type [Hooks](<agent.go#L47-L64>)
 
 Hooks are optional stateful-agent extension points. They run inside the
 core loop and may be wired by CLI/TUI/extension layers.
@@ -435,7 +517,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L363-L366>)
+## type [Loop](<interface.go#L500-L503>)
 
 Loop is the agent-loop component contract.
 
@@ -447,7 +529,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L138-L141>)
+## type [MessagesClient](<interface.go#L207-L210>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -459,7 +541,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L225-L360>)
+## type [Options](<interface.go#L352-L497>)
 
 Options configures one agent loop run.
 
@@ -477,7 +559,9 @@ type Options struct {
 	// MaxTokens limits each model response.
 	MaxTokens int
 
-	// MaxSteps limits LLM/tool iterations.
+	// MaxSteps is the checkpoint interval for model/tool iterations: when a
+	// productive window reaches it, the run emits a checkpoint and continues
+	// automatically (ADR-0033; hard limits are resource budgets and stalls).
 	MaxSteps int
 
 	// SystemPrompt overrides the built-in system prompt when non-empty.
@@ -519,6 +603,14 @@ type Options struct {
 	// Redaction masks sensitive data before sending to the LLM and restores it
 	// on receive; nil uses the default enabled engine.
 	Redaction *redact.Engine
+
+	// RedactionApprover handles ASK decisions before sending a provider request;
+	// nil means fail-closed (request not sent).
+	RedactionApprover RedactionApprover
+
+	// RedactionPolicyUpdate persists project/global maskAll/sendAll decisions.
+	// Nil means the decision only applies in memory for the current run.
+	RedactionPolicyUpdate func(scope RedactionScope, policy redact.Policy) error
 
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
@@ -602,6 +694,42 @@ type Options struct {
 }
 ```
 
+<a name="Outcome"></a>
+## type [Outcome](<interface.go#L161-L188>)
+
+Outcome is the typed result metadata of one agent run (ADR-0033).
+
+```go
+type Outcome struct {
+	// Reason classifies how the run ended.
+	Reason FinishReason `json:"reason"`
+
+	// Error is the masked error text when the run failed.
+	Error string `json:"error,omitempty"`
+
+	// Steps is the total number of model steps across checkpoint windows.
+	Steps int `json:"steps"`
+
+	// Windows is the number of executed step-budget windows (>=1).
+	Windows int `json:"windows,omitempty"`
+
+	// ToolCalls is the number of tool_use calls requested across the run.
+	ToolCalls int `json:"tool_calls,omitempty"`
+
+	// Retries is the number of provider retry attempts.
+	Retries int `json:"retries,omitempty"`
+
+	// Compactions is the number of automatic compactions performed.
+	Compactions int `json:"compactions,omitempty"`
+
+	// TokenContinuations is the number of max-tokens continuation recoveries.
+	TokenContinuations int `json:"token_continuations,omitempty"`
+
+	// DurationMs is the wall-clock duration of the run.
+	DurationMs int64 `json:"duration_ms,omitempty"`
+}
+```
+
 <a name="PermissionMode"></a>
 ## type [PermissionMode](<interface.go#L19>)
 
@@ -633,7 +761,7 @@ const (
 ```
 
 <a name="Pricing"></a>
-## type [Pricing](<interface.go#L71-L80>)
+## type [Pricing](<interface.go#L84-L93>)
 
 Pricing configures optional per-model API token prices (per 1M tokens) and
 local energy accounting: calibrated joules per token, or power in watts
@@ -653,7 +781,7 @@ type Pricing struct {
 ```
 
 <a name="Pricing.Configured"></a>
-### func (Pricing) [Configured](<interface.go#L98-L100>)
+### func (Pricing) [Configured](<interface.go#L111-L113>)
 
 Configured reports whether any cost or energy accounting input is present.
 
@@ -662,7 +790,7 @@ func (p Pricing) Configured() bool
 ```
 
 <a name="Pricing.CurrencyOrDefault"></a>
-### func (Pricing) [CurrencyOrDefault](<interface.go#L103-L108>)
+### func (Pricing) [CurrencyOrDefault](<interface.go#L116-L121>)
 
 CurrencyOrDefault returns the configured currency or USD.
 
@@ -671,7 +799,7 @@ func (p Pricing) CurrencyOrDefault() string
 ```
 
 <a name="Pricing.HasEnergyInput"></a>
-### func (Pricing) [HasEnergyInput](<interface.go#L88-L90>)
+### func (Pricing) [HasEnergyInput](<interface.go#L101-L103>)
 
 HasEnergyInput reports whether energy can be estimated from tokens or power.
 
@@ -680,7 +808,7 @@ func (p Pricing) HasEnergyInput() bool
 ```
 
 <a name="Pricing.HasMonetaryTariff"></a>
-### func (Pricing) [HasMonetaryTariff](<interface.go#L93-L95>)
+### func (Pricing) [HasMonetaryTariff](<interface.go#L106-L108>)
 
 HasMonetaryTariff reports whether a configured tariff yields a currency cost.
 
@@ -689,7 +817,7 @@ func (p Pricing) HasMonetaryTariff() bool
 ```
 
 <a name="Pricing.HasTokenPricing"></a>
-### func (Pricing) [HasTokenPricing](<interface.go#L83-L85>)
+### func (Pricing) [HasTokenPricing](<interface.go#L96-L98>)
 
 HasTokenPricing reports whether any per-token price is configured.
 
@@ -697,8 +825,121 @@ HasTokenPricing reports whether any per-token price is configured.
 func (p Pricing) HasTokenPricing() bool
 ```
 
+<a name="RedactionAction"></a>
+## type [RedactionAction](<interface.go#L232>)
+
+RedactionAction is the user's decision for redaction candidates.
+
+```go
+type RedactionAction string
+```
+
+<a name="RedactionActionMask"></a>
+<a name="RedactionActionSend"></a>
+<a name="RedactionActionCancel"></a>
+Redaction actions.
+
+```go
+const (
+	RedactionActionMask   RedactionAction = "mask"
+	RedactionActionSend   RedactionAction = "send"
+	RedactionActionCancel RedactionAction = "cancel"
+)
+```
+
+<a name="RedactionApprover"></a>
+## type [RedactionApprover](<interface.go#L273-L275>)
+
+RedactionApprover asks the user how to handle redaction candidates.
+
+```go
+type RedactionApprover interface {
+	ApproveRedaction(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+}
+```
+
+<a name="RedactionApproverFunc"></a>
+## type [RedactionApproverFunc](<interface.go#L278>)
+
+RedactionApproverFunc adapts a function to RedactionApprover.
+
+```go
+type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+```
+
+<a name="RedactionApproverFunc.ApproveRedaction"></a>
+### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L281-L283>)
+
+ApproveRedaction implements RedactionApprover.
+
+```go
+func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+```
+
+<a name="RedactionCandidateSummary"></a>
+## type [RedactionCandidateSummary](<interface.go#L254-L257>)
+
+RedactionCandidateSummary describes one kind of redaction candidate without
+exposing its raw value.
+
+```go
+type RedactionCandidateSummary struct {
+	Kind  string
+	Count int
+}
+```
+
+<a name="RedactionDecision"></a>
+## type [RedactionDecision](<interface.go#L267-L270>)
+
+RedactionDecision is the user's redaction menu answer.
+
+```go
+type RedactionDecision struct {
+	Action RedactionAction
+	Scope  RedactionScope
+}
+```
+
+<a name="RedactionRequest"></a>
+## type [RedactionRequest](<interface.go#L261-L264>)
+
+RedactionRequest asks the user to decide how to handle redaction candidates
+before an outbound provider request.
+
+```go
+type RedactionRequest struct {
+	Candidates []RedactionCandidateSummary
+	Total      int
+}
+```
+
+<a name="RedactionScope"></a>
+## type [RedactionScope](<interface.go#L242>)
+
+RedactionScope selects how long a redaction decision applies.
+
+```go
+type RedactionScope string
+```
+
+<a name="RedactionScopeOnce"></a>
+<a name="RedactionScopeSession"></a>
+<a name="RedactionScopeProject"></a>
+<a name="RedactionScopeGlobal"></a>
+Redaction decision scopes (mirroring permission scopes).
+
+```go
+const (
+	RedactionScopeOnce    RedactionScope = "once"
+	RedactionScopeSession RedactionScope = "session"
+	RedactionScopeProject RedactionScope = "project"
+	RedactionScopeGlobal  RedactionScope = "global"
+)
+```
+
 <a name="Result"></a>
-## type [Result](<interface.go#L125-L135>)
+## type [Result](<interface.go#L191-L204>)
 
 Result is the outcome of one agent-loop run.
 
@@ -713,6 +954,9 @@ type Result struct {
 
 	// Usage is accumulated provider token usage (zero when unknown).
 	Usage Usage
+
+	// Outcome is the typed finish reason and run diagnostics (ADR-0033).
+	Outcome Outcome
 }
 ```
 
@@ -726,7 +970,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SubagentInfo"></a>
-## type [SubagentInfo](<interface.go#L164-L191>)
+## type [SubagentInfo](<interface.go#L287-L318>)
 
 SubagentInfo is a state snapshot of one subagent run, carried by
 subagent_start and subagent_end events (REQ-AGENT-005).
@@ -741,6 +985,10 @@ type SubagentInfo struct {
 
 	// Role is the subagent role name.
 	Role string
+
+	// Prompt is the task text given to the subagent (masked by the session
+	// redaction engine before display in the observation tab).
+	Prompt string
 
 	// Model is the resolved provider/model reference of the subagent.
 	Model string
@@ -763,7 +1011,7 @@ type SubagentInfo struct {
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L194-L219>)
+## type [SubagentRequest](<interface.go#L321-L346>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -797,7 +1045,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L222>)
+## type [SubagentRunner](<interface.go#L349>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
@@ -806,7 +1054,7 @@ type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, erro
 ```
 
 <a name="Turn"></a>
-## type [Turn](<agent.go#L29-L41>)
+## type [Turn](<agent.go#L31-L43>)
 
 Turn describes one completed assistant turn for FinishTurn hooks.
 
@@ -827,7 +1075,7 @@ type Turn struct {
 ```
 
 <a name="TurnDecision"></a>
-## type [TurnDecision](<agent.go#L26>)
+## type [TurnDecision](<agent.go#L28>)
 
 TurnDecision controls whether the stateful agent loop ends or continues
 after a completed turn.
@@ -851,7 +1099,7 @@ const (
 ```
 
 <a name="Usage"></a>
-## type [Usage](<interface.go#L111-L122>)
+## type [Usage](<interface.go#L124-L135>)
 
 Usage holds accumulated token counts, latency and computed cost for a run.
 

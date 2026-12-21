@@ -29,6 +29,10 @@ const (
 	MaxFullscreenWheelScrollLines = 100
 	// MinPositiveLimit is the minimum value for positive resource limits.
 	MinPositiveLimit = 1
+	// MinOutputLines is the minimum output head preview line count.
+	MinOutputLines = 1
+	// MaxOutputLines is the maximum output head preview line count.
+	MaxOutputLines = 100
 	// ConfigFileName is the default YAML configuration file name.
 	ConfigFileName = "config.yaml"
 	// ConfigAltYAMLName is the alternate YAML configuration file name.

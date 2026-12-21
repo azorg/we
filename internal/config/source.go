@@ -281,7 +281,7 @@ func (s *MenuSource) choiceList(values []string, current string) []menu.Choice {
 
 var configScalarKeys = map[string]bool{
 	"ui.lang": true, "permission-mode": true, "theme": true,
-	"redaction.disable": true, "redaction.entities": true, "redaction.allowlist": true,
+	"redaction.policy": true, "redaction.entities": true, "redaction.allowlist": true,
 	"redaction.tags": true, "redaction.style": true,
 	"redaction.markers.enabled": true, "redaction.markers.prefix": true,
 	"redaction.markers.close": true, "redaction.markers.escape": true,
@@ -300,7 +300,10 @@ var configScalarKeys = map[string]bool{
 	"branchSummary.enabled": true, "branchSummary.reserveTokens": true,
 	"branchSummary.keepRecentTokens": true, "branchSummary.skipPrompt": true,
 	"subagent-max-depth": true, "strict-config": true, "default-project-trust": true,
-	"hide-thinking-block":    true,
+	"hide-thinking-block": true,
+	"output.level":        true, "output.thinking": true, "output.tools": true,
+	"output.timings": true, "output.preview-lines": true,
+	"output.thinking-lines": true, "output.expand-all": true,
 	"http-proxy":             true,
 	"limits.bash-timeout-ms": true, "limits.bash-max-output-bytes": true,
 	"limits.read-max-bytes": true, "limits.search-max-lines": true,
@@ -405,10 +408,18 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 		return []string{"debug", "info", "warn", "error"}, nil
 	case "default-project-trust":
 		return []string{"ask", "trusted", "denied"}, nil
+	case "redaction.policy":
+		return []string{"ask", "mask", "send"}, nil
 	case "redaction.style":
 		return []string{"placeholder", "surrogate"}, nil
 	case "defaultThinkingLevel":
 		return []string{"off", "minimal", "low", "medium", "high", "xhigh", "max"}, nil
+	case "output.level":
+		return []string{"quiet", "normal", "verbose", "debug"}, nil
+	case "output.thinking", "output.tools":
+		return []string{"inherit", "hidden", "head", "full"}, nil
+	case "output.timings":
+		return []string{"off", "steps", "steps+tools", "full"}, nil
 	case "steeringMode", "followUpMode":
 		return []string{"one-at-a-time", "all"}, nil
 	case "treeFilterMode":
@@ -449,13 +460,13 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 }
 
 var configBoolKeys = map[string]bool{
-	"redaction.disable": true, "redaction.markers.enabled": true, "mouse": true,
+	"redaction.policy": true, "redaction.markers.enabled": true, "mouse": true,
 	"enable-skill-commands": true, "auto-continue-at-usage-limit": true,
 	"compaction.enabled": true, "compaction.branch-summary": true, "compaction.branchSummary": true,
 	"sessions.compaction.enabled":    true,
 	"sessions.branchSummary.enabled": true, "sessions.branchSummary.skipPrompt": true,
 	"branchSummary.enabled": true, "branchSummary.skipPrompt": true,
-	"strict-config": true, "hide-thinking-block": true,
+	"strict-config": true, "hide-thinking-block": true, "output.expand-all": true,
 	"offline": true, "telemetry": true, "fullscreenCopyOnSelect": true,
 	"showHardwareCursor": true, "clearOnShrink": true, "showTerminalProgress": true,
 	"showImages": true, "images.autoResize": true, "images.blockImages": true,

@@ -67,6 +67,9 @@ type Config struct {
 	// HideThinkingBlock hides streaming thinking blocks in the TUI (default false).
 	HideThinkingBlock bool `yaml:"hide-thinking-block" json:"hide-thinking-block"`
 
+	// Output controls transcript verbosity, per-category visibility and timings.
+	Output OutputConfig `yaml:"output" json:"output"`
+
 	// Mouse enables SGR mouse reporting (click/wheel) in the raw TUI.
 	Mouse bool `yaml:"mouse" json:"mouse"`
 
@@ -79,7 +82,7 @@ type Config struct {
 	// MaxTokens limits each model response.
 	MaxTokens int `yaml:"max-tokens" json:"max-tokens"`
 
-	// MaxSteps limits agent/tool iterations.
+	// MaxSteps is the step checkpoint interval (productive windows continue automatically; ADR-0033).
 	MaxSteps int `yaml:"max-steps" json:"max-steps"`
 
 	// AutoContinueAtUsageLimit waits for a provider usage-limit reset and continues automatically (default false).
@@ -233,6 +236,30 @@ type Config struct {
 	envBaseURL string
 }
 
+// OutputConfig controls transcript output verbosity and collapse policy.
+type OutputConfig struct {
+	// Level selects overall transcript verbosity: quiet, normal, verbose or debug (default normal).
+	Level string `yaml:"level,omitempty" json:"level,omitempty"`
+
+	// Thinking overrides reasoning visibility: inherit, hidden, head or full (default inherit).
+	Thinking string `yaml:"thinking,omitempty" json:"thinking,omitempty"`
+
+	// Tools overrides tool-result visibility: inherit, hidden, head or full (default inherit).
+	Tools string `yaml:"tools,omitempty" json:"tools,omitempty"`
+
+	// Timings controls step/tool timing output: off, steps, steps+tools or full (default steps+tools).
+	Timings string `yaml:"timings,omitempty" json:"timings,omitempty"`
+
+	// PreviewLines is the number of tool-result lines shown in the head preview (1..100, default 8).
+	PreviewLines int `yaml:"preview-lines,omitempty" json:"preview-lines,omitempty"`
+
+	// ThinkingLines is the number of reasoning lines shown in the head preview (1..100, default 4).
+	ThinkingLines int `yaml:"thinking-lines,omitempty" json:"thinking-lines,omitempty"`
+
+	// ExpandAll starts with thinking and tool blocks fully expanded (default false).
+	ExpandAll bool `yaml:"expand-all,omitempty" json:"expand-all,omitempty"`
+}
+
 // UIConfig groups interface settings.
 type UIConfig struct {
 	// Lang selects the interface language: auto, ru or en (default en).
@@ -298,9 +325,19 @@ type LimitsConfig struct {
 }
 
 // RedactionConfig controls sensitive-data masking sent to LLM providers.
+// Redaction policy values.
+const (
+	// RedactionPolicyAsk asks the user before sending suspicious candidates.
+	RedactionPolicyAsk = "ask"
+	// RedactionPolicyMask masks suspicious candidates silently.
+	RedactionPolicyMask = "mask"
+	// RedactionPolicySend sends suspicious candidates without masking.
+	RedactionPolicySend = "send"
+)
+
 type RedactionConfig struct {
-	// Disable disables reversible masking of sensitive data (default: false).
-	Disable bool `yaml:"disable" json:"disable"`
+	// Policy selects how redaction candidates are handled: ask (default), mask or send.
+	Policy string `yaml:"policy,omitempty" json:"policy,omitempty"`
 
 	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
@@ -357,6 +394,19 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 	return
 }
 
+// EffectivePolicy returns the normalized redaction policy (empty defaults to
+// ask).
+func (r RedactionConfig) EffectivePolicy() string {
+	switch strings.ToLower(strings.TrimSpace(r.Policy)) {
+	case string(RedactionPolicyMask):
+		return string(RedactionPolicyMask)
+	case string(RedactionPolicySend):
+		return string(RedactionPolicySend)
+	default:
+		return string(RedactionPolicyAsk)
+	}
+}
+
 // Store is a file-backed configuration helper bound to an agent directory.
 type Store struct {
 	// Dir is the agent directory (default ~/.we).
@@ -384,10 +434,17 @@ func Default() Config {
 		TpsWindowSeconds:    DefaultTpsWindowSeconds,
 		DoubleEscapeAction:  DefaultDoubleEscapeAction,
 		HideThinkingBlock:   DefaultHideThinkingBlock,
-		Mouse:               DefaultMouse,
-		Redaction: RedactionConfig{
-			Disable: DefaultRedactionDisable,
+		Output: OutputConfig{
+			Level:         DefaultOutputLevel,
+			Thinking:      DefaultOutputThinking,
+			Tools:         DefaultOutputTools,
+			Timings:       DefaultOutputTimings,
+			PreviewLines:  DefaultOutputPreviewLines,
+			ThinkingLines: DefaultOutputThinkingLines,
+			ExpandAll:     DefaultOutputExpandAll,
 		},
+		Mouse:     DefaultMouse,
+		Redaction: RedactionConfig{},
 		Compaction: CompactionConfig{
 			Enabled:          DefaultCompactionEnabled,
 			ReserveTokens:    DefaultCompactionReserveTokens,
@@ -560,13 +617,28 @@ func containsString(list []string, v string) bool {
 	return false
 }
 
+func redactionPolicyStrictness(policy string) int {
+	switch strings.ToLower(strings.TrimSpace(policy)) {
+	case string(RedactionPolicyMask):
+		return 2
+	case string(RedactionPolicyAsk):
+		return 1
+	default:
+		return 0
+	}
+}
+
 func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
 	out := project
-	// Project settings may only narrow user settings: masking stays disabled
-	// only when both the user and the project disable it.
-	out.Disable = current.Disable && project.Disable
 	out.Markers = current.Markers
 	out.Style = current.Style
+	// A project policy may only strengthen the user policy; an omitted project
+	// policy inherits the user policy and never weakens it.
+	if strings.TrimSpace(project.Policy) == "" {
+		out.Policy = current.Policy
+	} else if redactionPolicyStrictness(project.EffectivePolicy()) < redactionPolicyStrictness(current.EffectivePolicy()) {
+		out.Policy = current.Policy
+	}
 	// Empty entities means all defaults (strongest). A project may only keep
 	// or widen the effective entity set, never narrow it.
 	if current.Entities == nil || len(current.Entities) == 0 {
@@ -822,9 +894,14 @@ func (c Config) Validate() error {
 		return fmt.Errorf("config: invalid double-escape-action %q (tree|fork|none)", c.DoubleEscapeAction)
 	}
 	switch strings.ToLower(strings.TrimSpace(c.Redaction.Style)) {
-	case "", "placeholder", "surrogate", "format":
+	case "", "placeholder", "surrogate":
 	default:
 		return fmt.Errorf("config: invalid redaction.style %q (placeholder|surrogate)", c.Redaction.Style)
+	}
+	switch strings.ToLower(strings.TrimSpace(c.Redaction.Policy)) {
+	case "", string(RedactionPolicyAsk), string(RedactionPolicyMask), string(RedactionPolicySend):
+	default:
+		return fmt.Errorf("config: invalid redaction.policy %q (ask|mask|send)", c.Redaction.Policy)
 	}
 	if c.Redaction.Markers != nil {
 		_, prefix, closeSeq, escape := c.Redaction.EffectiveRedactionMarkers()
@@ -999,6 +1076,9 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 			return fmt.Errorf("config: migrate %s: %w", path, err)
 		}
 		var clearPaths []string
+		if strings.TrimSpace(cfg.Redaction.Policy) == "" {
+			clearPaths = append(clearPaths, "redaction.policy")
+		}
 		if len(cfg.Redaction.Entities) == 0 {
 			clearPaths = append(clearPaths, "redaction.entities")
 		}
@@ -1214,6 +1294,33 @@ func applyEnv(cfg *Config) {
 	}
 	if v := strings.TrimSpace(os.Getenv("WE_LANG")); v != "" {
 		cfg.UI.Lang = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_LEVEL")); v != "" {
+		cfg.Output.Level = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_THINKING")); v != "" {
+		cfg.Output.Thinking = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_TOOLS")); v != "" {
+		cfg.Output.Tools = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_TIMINGS")); v != "" {
+		cfg.Output.Timings = v
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_PREVIEW_LINES")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Output.PreviewLines = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_THINKING_LINES")); v != "" {
+		if n, err := strconv.Atoi(v); err == nil {
+			cfg.Output.ThinkingLines = n
+		}
+	}
+	if v := strings.TrimSpace(os.Getenv("WE_OUTPUT_EXPAND_ALL")); v != "" {
+		if b, err := strconv.ParseBool(v); err == nil {
+			cfg.Output.ExpandAll = b
+		}
 	}
 }
 

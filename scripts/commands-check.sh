@@ -48,8 +48,8 @@ while IFS= read -r cmd; do
 done <<< "$cmds"
 
 removed_cmds=(
-  /theme /lang /wizard /energy /hotkeys /perm /mode /full-access /redaction
-  /trust /mcp /login /logout /setup /settings
+  /theme /lang /wizard /energy /hotkeys /perm /mode /full-access
+  /login /logout /setup /settings
 )
 for cmd in "${removed_cmds[@]}"; do
   # Match slash-command tokens only: exclude path prefixes/suffixes, keep

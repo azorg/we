@@ -115,28 +115,28 @@ func runConfigConfigBranch(streams IO, args []string, path string, noComments bo
 func runConfigModelsBranch(ctx context.Context, streams IO, args []string, path string, noComments bool) int {
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			return branchUsage(streams, config.BranchModels, "we config models <list|add|edit|remove|provider|model|energy|calibrate> ... (interactive wizard on a TTY)")
+			return branchUsage(streams, config.BranchModels, "we models <list|add|edit|remove|provider|model|energy|calibrate> ... (interactive wizard on a TTY)")
 		}
 		return runConfigWizardInteractive(streams, path, noComments, true)
 	}
 	if strings.HasPrefix(args[0], "-") {
 		if args[0] == "--interactive" {
 			if len(args) > 1 {
-				fmt.Fprintln(streams.Stderr, "we config models: --interactive cannot be combined with wizard value flags or positional provider/model")
+				fmt.Fprintln(streams.Stderr, "we models: --interactive cannot be combined with wizard value flags or positional provider/model")
 				return 2
 			}
 			return runConfigWizardInteractive(streams, path, noComments, true)
 		}
-		fmt.Fprintf(streams.Stderr, "we config models: unknown option %q (operations: list, add, edit, remove, provider, model, energy, calibrate)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we models: unknown option %q (operations: list, add, edit, remove, provider, model, energy, calibrate)\n", args[0])
 		return 2
 	}
 	op := strings.ToLower(strings.TrimSpace(args[0]))
 	rest := args[1:]
 	switch op {
 	case "list":
-		return runConfigModelsList(streams, "we config models list", appendConfigPathFlag(rest, path))
+		return runConfigModelsList(streams, "we models list", appendConfigPathFlag(rest, path))
 	case "add", "edit":
-		return runConfigModelsSave(streams, "we config models "+op, op, appendConfigCommonFlags(rest, path, noComments))
+		return runConfigModelsSave(streams, "we models "+op, op, appendConfigCommonFlags(rest, path, noComments))
 	case "remove":
 		return runConfigModelsRemove(streams, rest, path, noComments)
 	case "provider":
@@ -148,7 +148,7 @@ func runConfigModelsBranch(ctx context.Context, streams IO, args []string, path 
 	case "calibrate":
 		return runModelsCalibrate(ctx, streams, appendConfigPathFlag(rest, path))
 	default:
-		fmt.Fprintf(streams.Stderr, "we config models: unknown operation %q (operations: list, add, edit, remove, provider, model, energy, calibrate)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we models: unknown operation %q (operations: list, add, edit, remove, provider, model, energy, calibrate)\n", args[0])
 		return 2
 	}
 }
@@ -181,13 +181,13 @@ func runConfigModelsList(streams IO, cmd string, args []string) int {
 
 func runConfigModelsRemove(streams IO, args []string, path string, noComments bool) int {
 	if len(args) == 0 {
-		return branchUsage(streams, "models remove", "we config models remove <provider> [model] | --provider NAME [--model ID]")
+		return branchUsage(streams, "models remove", "we models remove <provider> [model] | --provider NAME [--model ID]")
 	}
 	if strings.HasPrefix(args[0], "-") {
 		src := config.NewMenuSource(newConfigService(path, noComments))
 		out, err := src.RunActionArgs("models:remove", args)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config models remove: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we models remove: %v\n", err)
 			return 1
 		}
 		fmt.Fprintln(streams.Stdout, out)
@@ -200,13 +200,13 @@ func runConfigModelsRemove(streams IO, args []string, path string, noComments bo
 	if len(rest) == 2 {
 		return runConfigModel(streams, appendConfigCommonFlags([]string{"remove", rest[0], rest[1]}, path, noComments))
 	}
-	return branchUsage(streams, "models remove", "we config models remove <provider> [model]")
+	return branchUsage(streams, "models remove", "we models remove <provider> [model]")
 }
 
 func runConfigKeysBranch(streams IO, args []string, path string) int {
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			return branchUsage(streams, config.BranchKeys, "we config keys <list|reset|--defaults|<action> <keys|default|disable>> ... (interactive editor on a TTY)")
+			return branchUsage(streams, config.BranchKeys, "we keys <list|reset|--defaults|<action> <keys|default|disable>> ... (interactive editor on a TTY)")
 		}
 		return runConfigKeysInteractive(streams, nil, true)
 	}
@@ -214,13 +214,13 @@ func runConfigKeysBranch(streams IO, args []string, path string) int {
 	switch first {
 	case "--defaults", "defaults":
 		if len(args) > 1 {
-			fmt.Fprintln(streams.Stderr, "we config keys --defaults takes no arguments")
+			fmt.Fprintln(streams.Stderr, "we keys --defaults takes no arguments")
 			return 2
 		}
 		return runConfigKeysDefaults(streams)
 	case "--interactive":
 		if len(args) > 1 {
-			fmt.Fprintln(streams.Stderr, "we config keys --interactive takes no arguments")
+			fmt.Fprintln(streams.Stderr, "we keys --interactive takes no arguments")
 			return 2
 		}
 		return runConfigKeysInteractive(streams, nil, false)
@@ -228,20 +228,20 @@ func runConfigKeysBranch(streams IO, args []string, path string) int {
 		src := config.NewMenuSource(newConfigService(path, false))
 		out, err := src.RunActionArgs("keys:list", args[1:])
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config keys list: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we keys list: %v\n", err)
 			return 1
 		}
 		fmt.Fprintln(streams.Stdout, out)
 		return 0
 	case "reset":
 		if len(args) > 1 {
-			fmt.Fprintf(streams.Stderr, "we config keys reset: unexpected argument %q\n", args[1])
+			fmt.Fprintf(streams.Stderr, "we keys reset: unexpected argument %q\n", args[1])
 			return 2
 		}
 		src := config.NewMenuSource(newConfigService(path, false))
 		out, err := src.RunAction("keys:reset")
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config keys reset: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we keys reset: %v\n", err)
 			return 1
 		}
 		fmt.Fprintln(streams.Stdout, out)
@@ -249,16 +249,16 @@ func runConfigKeysBranch(streams IO, args []string, path string) int {
 	}
 	action := first
 	if !config.IsKeyAction(action) {
-		fmt.Fprintf(streams.Stderr, "we config keys: unknown operation or keybinding action %q (operations: list, reset; or <action> <keys|default|disable>)\n", action)
+		fmt.Fprintf(streams.Stderr, "we keys: unknown operation or keybinding action %q (operations: list, reset; or <action> <keys|default|disable>)\n", action)
 		return 2
 	}
 	if len(args) < 2 {
-		fmt.Fprintln(streams.Stderr, "we config keys: missing keys for action; usage: we config keys <action> <keys|default|disable>")
+		fmt.Fprintln(streams.Stderr, "we keys: missing keys for action; usage: we keys <action> <keys|default|disable>")
 		return 2
 	}
 	keys, err := config.ParseKeybindingList(action, strings.Join(args[1:], " "))
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config keys: error: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we keys: error: %v\n", err)
 		return 1
 	}
 	kbPath := config.KeybindingsPathForDir(config.DefaultDir())
@@ -266,7 +266,7 @@ func runConfigKeysBranch(streams IO, args []string, path string) int {
 	kb.Path = kbPath
 	kb.Bindings[action] = keys
 	if err := kb.Save(); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config keys: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we keys: %v\n", err)
 		return 1
 	}
 	text := "(disabled)"
@@ -280,7 +280,7 @@ func runConfigKeysBranch(streams IO, args []string, path string) int {
 func runConfigMCPBranch(ctx context.Context, streams IO, args []string, path string, noComments bool) int {
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			return branchUsage(streams, config.BranchMCP, "we config mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> ...")
+			return branchUsage(streams, config.BranchMCP, "we mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> ...")
 		}
 		return runConfigTreeInteractive(streams, newConfigService(path, noComments), config.BranchMCP)
 	}
@@ -293,13 +293,13 @@ func runConfigMCPBranch(ctx context.Context, streams IO, args []string, path str
 		src := config.NewMenuSource(newConfigService(path, noComments))
 		out, err := src.RunActionArgs("mcp:edit", rest)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config mcp edit: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we mcp edit: %v\n", err)
 			return 1
 		}
 		fmt.Fprintln(streams.Stdout, out)
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we config mcp: unknown operation %q (operations: list, add, remove, enable, disable, expose, probe, call, login, logout)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we mcp: unknown operation %q (operations: list, add, remove, enable, disable, expose, probe, call, login, logout)\n", args[0])
 		return 2
 	}
 }
@@ -307,7 +307,7 @@ func runConfigMCPBranch(ctx context.Context, streams IO, args []string, path str
 func runConfigPermissionsBranch(ctx context.Context, streams IO, args []string) int {
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			return branchUsage(streams, config.BranchPermissions, "we config permissions <list|allow|deny|revoke|reset|read-all|all|mode> ...")
+			return branchUsage(streams, config.BranchPermissions, "we permissions <list|allow|deny|revoke|reset|read-all|all|mode> ...")
 		}
 		return runConfigTreeInteractive(streams, newConfigService("", false), config.BranchPermissions)
 	}
@@ -319,7 +319,7 @@ func runConfigPermissionsBranch(ctx context.Context, streams IO, args []string) 
 		printHelp(streams.Stdout, "config permissions", "full")
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we config permissions: unknown operation %q (operations: list, allow, deny, revoke, reset, read-all, all, mode)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we permissions: unknown operation %q (operations: list, allow, deny, revoke, reset, read-all, all, mode)\n", args[0])
 		return 2
 	}
 }
@@ -327,7 +327,7 @@ func runConfigPermissionsBranch(ctx context.Context, streams IO, args []string) 
 func runConfigTrustBranch(ctx context.Context, streams IO, args []string) int {
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			return branchUsage(streams, config.BranchTrust, "we config trust <status|allow|deny|reset|list> [workspace] [--json]")
+			return branchUsage(streams, config.BranchTrust, "we trust <status|allow|deny|reset|list> [workspace] [--json]")
 		}
 		return runConfigTreeInteractive(streams, newConfigService("", false), config.BranchTrust)
 	}
@@ -339,7 +339,7 @@ func runConfigTrustBranch(ctx context.Context, streams IO, args []string) int {
 		printHelp(streams.Stdout, "config trust", "full")
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we config trust: unknown operation %q (operations: status, allow, deny, reset, list)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we trust: unknown operation %q (operations: status, allow, deny, reset, list)\n", args[0])
 		return 2
 	}
 }
@@ -347,7 +347,7 @@ func runConfigTrustBranch(ctx context.Context, streams IO, args []string) int {
 func runConfigAuthBranch(ctx context.Context, streams IO, args []string) int {
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			return branchUsage(streams, config.BranchAuth, "we config auth <status|set|login|logout|check|print-api-key|print-bearer-token> --provider NAME ...")
+			return branchUsage(streams, config.BranchAuth, "we auth <status|set|login|logout|check|print-api-key|print-bearer-token> --provider NAME ...")
 		}
 		return runConfigTreeInteractive(streams, newConfigService("", false), config.BranchAuth)
 	}
@@ -359,7 +359,7 @@ func runConfigAuthBranch(ctx context.Context, streams IO, args []string) int {
 		printHelp(streams.Stdout, "config auth", "full")
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we config auth: unknown operation %q (operations: status, set, login, logout, check, print-api-key, print-bearer-token)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we auth: unknown operation %q (operations: status, set, login, logout, check, print-api-key, print-bearer-token)\n", args[0])
 		return 2
 	}
 }

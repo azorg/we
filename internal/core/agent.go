@@ -93,6 +93,9 @@ type Agent struct {
 	// events of parallel subagents one at a time.
 	subagentEmitMu sync.Mutex
 
+	// stats accumulates Outcome diagnostics for the active Run.
+	stats *runStats
+
 	mu        sync.Mutex
 	running   bool
 	steering  []queuedPrompt
@@ -142,6 +145,7 @@ func NewAgent(opts Options) (*Agent, error) {
 	if re == nil {
 		re = redact.NewDefault()
 	}
+	re.SetWorkspace(workDir)
 	system := opts.SystemPrompt
 	if system == "" {
 		system = buildSystemPrompt(workDir, opts.NoContextFiles)
@@ -149,9 +153,12 @@ func NewAgent(opts Options) (*Agent, error) {
 	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
 		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
 	}
+	if re != nil && re.Enabled() {
+		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
+	}
 	messages := make([]llm.Message, 0, len(opts.History))
 	for _, msg := range opts.History {
-		messages = append(messages, maskMessage(re, msg))
+		messages = append(messages, unmaskMessage(re, msg))
 	}
 	agent := &Agent{
 		opts:     opts,
@@ -286,14 +293,24 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 		defer cancel()
 	}
 	a.messages = append(a.messages, a.userMessage(prompt, attachments))
+	stats := newRunStats()
+	a.stats = stats
+	defer func() { a.stats = nil }()
 	a.emitExtension("input", map[string]any{"prompt": prompt, "attachments": len(attachments)})
 	a.emitExtension("before_agent_start", map[string]any{"prompt": prompt, "model": a.opts.Model, "workdir": a.workDir})
 	a.emitExtension("agent_start", map[string]any{"model": a.opts.Model, "workdir": a.workDir})
 	res, err := a.runLoop(runCtx)
+	res.Outcome = a.finalizeOutcome(stats, err)
 	a.mu.Lock()
 	a.usage = mergeUsage(a.usage, res.Usage)
 	a.mu.Unlock()
 	a.emitExtension("agent_end", map[string]any{"model": a.opts.Model, "error": err != nil})
+	a.emitExtension("agent_settled", map[string]any{
+		"model": a.opts.Model, "reason": string(res.Outcome.Reason), "error": res.Outcome.Error,
+		"steps": res.Outcome.Steps, "windows": res.Outcome.Windows, "tool_calls": res.Outcome.ToolCalls,
+		"retries": res.Outcome.Retries, "compactions": res.Outcome.Compactions,
+		"token_continuations": res.Outcome.TokenContinuations, "duration_ms": res.Outcome.DurationMs,
+	})
 	return res, err
 }
 
@@ -318,10 +335,10 @@ func copyMessages(messages []llm.Message) []llm.Message {
 }
 
 func (a *Agent) userMessage(prompt string, attachments []llm.ContentBlock) llm.Message {
-	var userContent any = a.re.Mask(prompt)
+	var userContent any = prompt
 	if len(attachments) > 0 {
 		blocks := make([]llm.ContentBlock, 0, len(attachments)+1)
-		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: a.re.Mask(prompt)})
+		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: prompt})
 		blocks = append(blocks, attachments...)
 		userContent = blocks
 	}
@@ -365,7 +382,7 @@ func (a *Agent) hasFollowUps() bool {
 }
 
 func (a *Agent) result(text string, usage Usage) Result {
-	return Result{Text: text, Messages: copyMessages(a.messages), Usage: usage}
+	return Result{Text: text, Messages: maskMessagesForOutput(a.re, a.messages), Usage: usage}
 }
 
 func (a *Agent) emitExtension(name string, payload map[string]any) {
@@ -388,7 +405,15 @@ func safeExtensionEvent(fn func(string, map[string]any), name string, payload ma
 
 func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 	var usage Usage
+	stats := a.stats
+	if stats == nil {
+		stats = newRunStats()
+		a.stats = stats
+	}
 	emit := func(ev Event) {
+		if ev.Type == EventRetry {
+			stats.retries++
+		}
 		if a.opts.OnEvent != nil {
 			a.opts.OnEvent(ev)
 		}
@@ -398,8 +423,27 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 	truncations := 0
 	lastProgressSig := ""
 	progressRepeats := 0
-	for step := 0; step <= a.opts.MaxSteps; step++ {
-		finalizing := step >= a.opts.MaxSteps
+	for step := 0; ; step++ {
+		if a.opts.MaxSteps > 0 && step >= a.opts.MaxSteps {
+			if stats.windowProductive {
+				stats.windows++
+				stats.windowProductive = false
+				text := fmt.Sprintf(stepCheckpointText, a.opts.MaxSteps, stats.windows)
+				emit(Event{
+					Type: EventStepCheckpoint, Delta: text,
+					Step: stats.steps, Window: stats.windows, MaxSteps: a.opts.MaxSteps,
+				})
+				a.emitExtension("step_checkpoint", map[string]any{
+					"window": stats.windows, "checkpoint_steps": a.opts.MaxSteps,
+					"steps": stats.steps, "tool_calls": stats.toolCalls, "text": text,
+				})
+				step = -1
+				continue
+			}
+			stats.reason = FinishBudgetExhausted
+			return a.stepLimitFallback(usage, step, "", nil, emit), nil
+		}
+		stats.steps++
 		a.emitExtension("turn_start", map[string]any{"step": step})
 		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			if a.opts.SessionMaxDuration > 0 {
@@ -418,13 +462,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		var toolDefs []llm.Tool
 		reqSystem := a.system
-		switch {
-		case finalizing:
-			reqSystem = strings.TrimRight(a.system, "\n") + "\n\n" + stepLimitFinalInstruction + "\n"
-		case continuingText:
-			// Continue a truncated visible answer without tools so the model
-			// finishes the text instead of starting new work.
-		default:
+		if !continuingText {
 			toolDefs = toolDefinitions(a.reg, a.opts.Subagents != nil)
 		}
 		req := llm.Request{
@@ -445,7 +483,10 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		a.emitExtension("before_provider_request", map[string]any{
 			"model": req.Model, "messages": len(req.Messages), "tools": len(req.Tools), "max_tokens": req.MaxTokens, "thinking": req.Thinking,
 		})
-		outbound := maskRequest(a.re, req)
+		outbound, gateErr := a.prepareOutboundRequest(ctx, req)
+		if gateErr != nil {
+			return a.result("", usage), gateErr
+		}
 		var resp *llm.Response
 		var callDur time.Duration
 		overflowRetried := false
@@ -460,7 +501,10 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			if !emitted && !overflowRetried && a.opts.CompactionEnabled && contextOverflowError(err) && a.compactForOverflow() {
 				overflowRetried = true
 				req.Messages = copyMessages(a.messages)
-				outbound = maskRequest(a.re, req)
+				outbound, gateErr = a.prepareOutboundRequest(ctx, req)
+				if gateErr != nil {
+					return a.result("", usage), gateErr
+				}
 				continue
 			}
 			if !emitted && a.opts.AutoContinueAtUsageLimit && llm.IsUsageLimit(err) && usageLimitWaits < maxUsageLimitWaits {
@@ -488,9 +532,6 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
 				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
 			}
-			if finalizing && ctx.Err() == nil {
-				return a.stepLimitFallback(usage, step, finalizationCauseProviderError, err, emit), nil
-			}
 			if resp != nil && resp.Usage != nil {
 				usage = addUsage(usage, resp.Usage)
 				usage.ResponseBytes += resp.WireBytes
@@ -517,34 +558,26 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		if err := a.checkSessionLimits(usage); err != nil {
 			return a.result("", usage), err
 		}
-		if finalizing {
-			text := a.re.Unmask(resp.Text())
-			if strings.TrimSpace(text) == "" {
-				return a.stepLimitFallback(usage, step, finalizationCauseEmptyResponse, nil, emit), nil
-			}
-			a.messages = append(a.messages, maskMessage(a.re, llm.Message{
-				Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
-			}))
-			emit(Event{Type: EventTurnEnd, Delta: text})
-			a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "reason": finalizationReasonStepLimit})
-			a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
-			return a.result(text, usage), nil
-		}
 		coerced, cerr := a.coerceTextualToolCalls(resp.Content)
 		if cerr != nil {
 			return a.result("", usage), textualToolCallError(cerr)
 		}
 		resp.Content = coerced
-		maskedAssistant := maskMessage(a.re, llm.Message{Role: "assistant", Content: resp.Content})
+		maskedAssistant := llm.Message{Role: "assistant", Content: resp.Content}
 		var toolUses []llm.ContentBlock
 		for _, block := range resp.Content {
 			if block.Type == "tool_use" {
 				toolUses = append(toolUses, block)
 			}
 		}
+		if len(toolUses) > 0 {
+			stats.toolCalls += len(toolUses)
+			stats.windowProductive = true
+		}
 		if resp.StopReason == "max_tokens" {
 			text := a.re.Unmask(resp.Text())
 			truncations++
+			stats.tokenContinuations++
 			if len(toolUses) == 0 {
 				if terr := llm.TextualToolCallMarkupError(text); terr != nil {
 					return a.result("", usage), textualToolCallError(terr)
@@ -559,7 +592,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 					truncatedText.Reset()
 					continuingText = false
 				}
-				emit(Event{Type: EventTurnEnd, Delta: turnText})
+				emit(Event{Type: EventTurnEnd, Delta: turnText, HasToolCalls: true})
 				results := a.truncatedToolResults(calls, emit)
 				a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
 				decision, err := a.finishTurn(ctx, sanitized, results, usage)
@@ -579,9 +612,9 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			if strings.TrimSpace(text) == "" {
 				partial := truncatedText.String()
 				if partial != "" {
-					emit(Event{Type: EventTurnEnd, Delta: partial})
+					emit(Event{Type: EventTurnEnd, Delta: partial, Final: true})
 				} else {
-					emit(Event{Type: EventTurnEnd, Delta: ""})
+					emit(Event{Type: EventTurnEnd, Delta: "", Final: true})
 				}
 				return a.result(partial, usage), fmt.Errorf("core: model response truncated by max-tokens limit (%d); increase max-tokens", a.opts.MaxTokens)
 			}
@@ -589,7 +622,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			truncatedText.WriteString(text)
 			if truncations > maxTruncatedContinuations {
 				prefix := truncatedText.String()
-				emit(Event{Type: EventTurnEnd, Delta: prefix})
+				emit(Event{Type: EventTurnEnd, Delta: prefix, Final: true})
 				return a.result(prefix, usage), maxTokensContinuationError(a.opts.MaxTokens)
 			}
 			// Keep streamed deltas for one combined assistant turn and ask the
@@ -612,7 +645,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			}
 		}
 		a.messages = append(a.messages, assistantMessage)
-		emit(Event{Type: EventTurnEnd, Delta: text})
+		emit(Event{Type: EventTurnEnd, Delta: text, HasToolCalls: len(toolUses) > 0, Final: len(toolUses) == 0})
 		a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "tool_calls": len(toolUses)})
 		if len(toolUses) == 0 {
 			if strings.TrimSpace(text) == "" {
@@ -623,7 +656,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				return a.result("", usage), err
 			}
 			if decision == TurnEnd {
-				a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
+				a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "has_tool_calls": false, "final": true})
 				return a.result(text, usage), nil
 			}
 			if decision == TurnContinue || a.hasSteering() {
@@ -635,7 +668,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			}
 			return a.result(text, usage), nil
 		}
-		a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "tool_calls": len(toolUses)})
+		a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "tool_calls": len(toolUses), "has_tool_calls": len(toolUses) > 0, "final": len(toolUses) == 0})
 		results := a.executeToolBatch(ctx, toolUses, emit)
 		// Usage reported by executed subagent runs is part of the session:
 		// fold it into the running total and enforce the session limits.
@@ -665,7 +698,6 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		// Steering queued during the tool batch is drained at the top of the next iteration.
 	}
-	return a.stepLimitFallback(usage, a.opts.MaxSteps, "", nil, emit), nil
 }
 
 // sanitizeTruncatedToolCalls replaces incomplete tool_use inputs with valid
@@ -720,7 +752,7 @@ func (a *Agent) truncatedToolResults(calls []llm.ContentBlock, emit func(Event))
 		results[i] = llm.ContentBlock{
 			Type:      "tool_result",
 			ToolUseID: call.ID,
-			Content:   a.re.Mask(content),
+			Content:   content,
 			IsError:   true,
 		}
 	}
@@ -732,7 +764,7 @@ func maxTokensContinuationError(maxTokens int) error {
 }
 
 func unresolvedPlaceholderResult(call llm.ContentBlock, tokens []string) llm.ContentBlock {
-	message := fmt.Sprintf("error: unresolved redaction placeholder(s) in %s arguments: %s; tool not executed", call.Name, strings.Join(tokens, ", "))
+	message := fmt.Sprintf("error: unresolved redaction placeholder(s) in %s arguments: %s; tool not executed (ask the user to repeat the value)", call.Name, strings.Join(tokens, ", "))
 	return llm.ContentBlock{
 		Type:      "tool_result",
 		ToolUseID: call.ID,
@@ -829,7 +861,6 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 				emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true, DurationMs: durations[i]})
 			}
 			emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError, DurationMs: durations[i]})
-			result.Content = a.re.Mask(result.Content)
 			results[i] = result
 		}
 		return results
@@ -853,7 +884,6 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 			emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true, DurationMs: duration})
 		}
 		emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError, DurationMs: duration})
-		result.Content = a.re.Mask(result.Content)
 		results[i] = result
 	}
 	return results
@@ -910,9 +940,9 @@ func (a *Agent) finishTurn(ctx context.Context, assistant llm.Message, toolResul
 		return "", nil
 	}
 	return a.opts.Hooks.FinishTurn(ctx, Turn{
-		Assistant:   assistant,
-		ToolResults: toolResults,
-		Messages:    copyMessages(a.messages),
+		Assistant:   maskMessage(a.re, assistant),
+		ToolResults: maskBlocksForOutput(a.re, toolResults),
+		Messages:    maskMessagesForOutput(a.re, a.messages),
 		Usage:       usage,
 	})
 }
@@ -949,6 +979,7 @@ func (a *Agent) compactIfNeeded(ctx context.Context) error {
 	res := compaction.Compact(a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens})
 	if res.Removed > 0 {
 		a.messages = res.Messages
+		a.recordCompaction()
 		a.emitExtension("session_compact", map[string]any{
 			"removed": res.Removed, "kept": res.Kept, "messages": len(a.messages),
 		})
@@ -982,14 +1013,17 @@ func approxTokenCount(text string) int {
 // extension payloads instead of silently discarding it. The Result contract
 // and session JSONL format stay unchanged.
 func (a *Agent) stepLimitFallback(usage Usage, step int, cause string, causeErr error, emit func(Event)) Result {
+	if a.stats != nil {
+		a.stats.reason = FinishBudgetExhausted
+	}
 	text := stepLimitFallbackText(a.opts.MaxSteps)
 	if detail := finalizationCauseText(cause, causeErr); detail != "" {
 		text += " " + detail
 	}
-	a.messages = append(a.messages, maskMessage(a.re, llm.Message{
+	a.messages = append(a.messages, llm.Message{
 		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
-	}))
-	emit(Event{Type: EventTurnEnd, Delta: text})
+	})
+	emit(Event{Type: EventTurnEnd, Delta: text, Final: true})
 	message := map[string]any{
 		"role": "assistant", "text": text,
 		"reason": finalizationReasonStepLimit, "cause": cause,
@@ -1005,7 +1039,7 @@ func (a *Agent) stepLimitFallback(usage Usage, step int, cause string, causeErr 
 		fallback["error"] = maskedErr
 	}
 	a.emitExtension("message_end", message)
-	a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "reason": finalizationReasonStepLimit})
+	a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "reason": finalizationReasonStepLimit, "has_tool_calls": false, "final": true})
 	a.emitExtension("finalization_fallback", fallback)
 	return a.result(text, usage)
 }
@@ -1015,16 +1049,20 @@ func (a *Agent) stepLimitFallback(usage Usage, step int, cause string, causeErr 
 // preserved; the stall is an explicit status (not an execution error) and its
 // cause is reported through events/extension payloads.
 func (a *Agent) progressStallFallback(usage Usage, step, repeats int, toolNames []string, emit func(Event)) Result {
+	if a.stats != nil {
+		a.stats.reason = FinishProgressStall
+	}
 	text := fmt.Sprintf(progressStallText, repeats, strings.Join(toolNames, ", "))
-	a.messages = append(a.messages, maskMessage(a.re, llm.Message{
+	a.messages = append(a.messages, llm.Message{
 		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
-	}))
-	emit(Event{Type: EventTurnEnd, Delta: text})
+	})
+	emit(Event{Type: EventTurnEnd, Delta: text, Final: true})
 	a.emitExtension("message_end", map[string]any{
 		"role": "assistant", "text": text, "reason": finalizationReasonProgressStall,
 	})
 	a.emitExtension("turn_end", map[string]any{
 		"step": step, "text": text, "reason": finalizationReasonProgressStall,
+		"has_tool_calls": false, "final": true,
 	})
 	a.emitExtension("finalization_fallback", map[string]any{
 		"reason": finalizationReasonProgressStall,

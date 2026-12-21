@@ -87,8 +87,22 @@ func DefaultAPIKeyEnv(api string) string
 func DefaultBaseURL(api string) string
     DefaultBaseURL returns the built-in API base URL for canonical api.
 
+func HasTextualToolCallMarker(text string) bool
+    HasTextualToolCallMarker reports whether text contains a textual
+    tool-call envelope or malformed envelope candidate that must fail loud if
+    unnormalized.
+
 func ImageMediaType(path string) (string, bool)
     ImageMediaType returns the image MIME type for a supported image extension.
+
+func IsContextOverflow(err error) bool
+    IsContextOverflow reports whether err represents a provider context window
+    overflow that can be recovered by compacting history and retrying (ADR-0033:
+    boundary classification stays in internal/llm, not core).
+
+func IsTimeout(err error) bool
+    IsTimeout reports whether err is a classified timeout. User context
+    cancellation (context.Canceled) is not a timeout.
 
 func IsUsageLimit(err error) bool
     IsUsageLimit reports whether err represents a provider rate, usage or quota
@@ -96,6 +110,11 @@ func IsUsageLimit(err error) bool
 
 func NormalizeAPI(api string) (string, bool)
     NormalizeAPI maps an API identifier or alias to its canonical form.
+
+func NormalizeTextualToolCalls(resp *Response) error
+    NormalizeTextualToolCalls converts textual tool-call envelopes in response
+    text blocks into structured tool_use blocks marked Textual. The response is
+    modified only when all text blocks parse cleanly.
 
 func NormalizeThinking(level string) string
     NormalizeThinking maps a thinking level
@@ -108,6 +127,10 @@ func Retryable(err error) bool
 
 func SupportedAPIs() []string
     SupportedAPIs returns the canonical API identifiers in stable order.
+
+func TextualToolCallMarkupError(text string) error
+    TextualToolCallMarkupError returns an explicit error when text still carries
+    a textual tool-call envelope or malformed envelope candidate.
 
 func ThinkingBudget(level string) int
     ThinkingBudget returns the provider thinking budget for a level (0 = off).
@@ -141,6 +164,14 @@ type AnthropicClient struct {
 
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Headers are extra request headers (provider/model overrides).
 	Headers map[string]string
@@ -186,6 +217,9 @@ type ContentBlock struct {
 	// Input is raw JSON input for tool_use blocks.
 	Input json.RawMessage `json:"input,omitempty"`
 
+	// Textual marks a tool_use block normalized from model textual markup.
+	Textual bool `json:"-"`
+
 	// ToolUseID links a tool_result to a tool_use block.
 	ToolUseID string `json:"tool_use_id,omitempty"`
 
@@ -228,6 +262,14 @@ type GoogleClient struct {
 
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Headers are extra request headers.
 	Headers map[string]string
@@ -297,6 +339,14 @@ type OllamaClient struct {
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
 
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
+
 	// Headers are extra request headers.
 	Headers map[string]string
 }
@@ -327,6 +377,14 @@ type OpenAIClient struct {
 
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Headers are extra request headers.
 	Headers map[string]string
@@ -369,7 +427,17 @@ type ProviderSpec struct {
 	HTTPClient *http.Client
 
 	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	// It bounds the total exchange for non-streaming requests and the
+	// response-header/idle budget for streaming requests.
 	Timeout time.Duration
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses Timeout
+	// or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
 	// configuration; empty uses environment proxy behavior via DefaultTransport.
@@ -468,6 +536,54 @@ type StreamingClient interface {
 }
     StreamingClient is implemented by providers that support streaming while
     returning the same finalized Response shape as Messages.
+
+type TextualToolCall struct {
+	// Name is the requested tool name.
+	Name string
+
+	// Params holds raw string parameter values (XML-decoded for XML).
+	Params map[string]string
+}
+    TextualToolCall is one parsed textual tool invocation.
+
+func ParseTextualToolCallEnvelope(text string) (prefix string, calls []TextualToolCall, detected bool, err error)
+    ParseTextualToolCallEnvelope parses the textual tool-call envelope at the
+    end of text. detected=false means ordinary assistant text; detected=true
+    with err!=nil means a malformed or unsupported envelope.
+
+type TextualToolCallEnvelope struct {
+	// Prefix is the visible assistant text before the envelope.
+	Prefix string
+
+	// Calls contains the parsed invoke entries in order.
+	Calls []TextualToolCall
+
+	// Start and End are byte offsets of the envelope in the source text.
+	Start int
+	End   int
+}
+    TextualToolCallEnvelope is one canonical textual envelope occurrence.
+
+type TimeoutError struct {
+	// Op describes the timed-out phase (for example "stream idle").
+	Op string
+
+	// Budget is the configured timeout for the phase.
+	Budget time.Duration
+
+	// Err is the underlying timeout cause.
+	Err error
+}
+    TimeoutError classifies a timeout of a bounded request/stream phase.
+
+func (e *TimeoutError) Error() string
+    Error implements error.
+
+func (e *TimeoutError) Timeout() bool
+    Timeout reports that the error is a timeout.
+
+func (e *TimeoutError) Unwrap() error
+    Unwrap returns the underlying cause for errors.Is/errors.As.
 
 type Tool struct {
 	// Name is the tool name.

@@ -21,7 +21,7 @@ func TestRun_ImageAttachmentsAndModelInputCheck(t *testing.T) {
 	}
 	_, err := Run(context.Background(), Options{
 		WorkDir: dir, Model: "p/m1", Mode: PermissionChat, Client: &capture,
-		Redaction:   redact.NewDefault(),
+		Redaction:   redact.New(redact.Options{Enabled: true, Policy: redact.PolicyMask}),
 		Attachments: []llm.ContentBlock{img},
 		ModelInput:  []string{"text", "image"},
 	}, "describe image for alice@example.com")

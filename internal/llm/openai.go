@@ -448,6 +448,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	var text, reasoning strings.Builder
 	var finishReason string
 	var streamErr string
+	var streamErrType string
 	gate := newTextualToolCallStreamGate(onDelta)
 	var gateErr error
 	handle := func(_ string, data string) error {
@@ -475,6 +476,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 			} `json:"choices"`
 			Usage map[string]any `json:"usage"`
 			Error *struct {
+				Type    string `json:"type"`
 				Message string `json:"message"`
 			} `json:"error"`
 		}
@@ -483,6 +485,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		}
 		if chunk.Error != nil && chunk.Error.Message != "" {
 			streamErr = chunk.Error.Message
+			streamErrType = chunk.Error.Type
 			return nil
 		}
 		if chunk.ID != "" {
@@ -540,7 +543,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		return nil, err
 	}
 	if streamErr != "" {
-		return nil, fmt.Errorf("llm: stream error: %s", streamErr)
+		return nil, &streamError{Type: streamErrType, Message: streamErr}
 	}
 	if reasoning.Len() > 0 {
 		out.Content = append(out.Content, ContentBlock{Type: "thinking", Thinking: reasoning.String()})

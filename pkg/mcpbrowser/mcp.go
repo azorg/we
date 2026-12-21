@@ -1,6 +1,6 @@
 // File: "mcp.go"
 
-package main
+package mcpbrowser
 
 import (
 	"bufio"
@@ -37,7 +37,8 @@ type mcpResponse struct {
 	Error   *mcpError       `json:"error,omitempty"`
 }
 
-// MCPTools returns the tool definitions advertised by the Firefox MCP server.
+// MCPTools returns the tool definitions advertised by the browser MCP
+// servers (shared by Firefox and Chromium).
 func MCPTools() []map[string]any {
 	refSelector := func(desc string) map[string]any {
 		return map[string]any{
@@ -48,7 +49,7 @@ func MCPTools() []map[string]any {
 	return []map[string]any{
 		{
 			"name":        "browser_status",
-			"description": "Connect to Firefox (launching headless Firefox when needed) and report connection mode, port, version, active tab and open tabs.",
+			"description": "Connect to the browser (launching headless when needed) and report connection mode, port, version, active tab and open tabs.",
 			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
@@ -120,7 +121,7 @@ func MCPTools() []map[string]any {
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
-					"path": map[string]any{"type": "string", "description": "Optional output path; default is a timestamped file in the screenshot directory (build/firefox)."},
+					"path": map[string]any{"type": "string", "description": "Optional output path; default is a timestamped file in the screenshot directory."},
 				},
 			},
 		},
@@ -151,9 +152,10 @@ func mcpToolNames() map[string]bool {
 
 // ServeMCP runs a line-delimited JSON-RPC 2.0 MCP server over in/out until
 // EOF or context cancellation. Browser processes are started lazily on the
-// first browser action and closed before returning.
-func ServeMCP(ctx context.Context, cfg Config, in io.Reader, out io.Writer) error {
-	browser := NewBrowser(cfg)
+// first browser action and closed before returning. The server name is
+// we-mcp-<driver.Name()>; version is reported in serverInfo.
+func ServeMCP(ctx context.Context, cfg Config, driver Driver, version string, in io.Reader, out io.Writer) error {
+	browser := NewBrowser(cfg, driver)
 	defer browser.Close()
 
 	done := make(chan struct{})
@@ -183,7 +185,7 @@ func ServeMCP(ctx context.Context, cfg Config, in io.Reader, out io.Writer) erro
 		if len(line) == 0 {
 			continue
 		}
-		resp := handleMCPRequest(ctx, browser, known, line)
+		resp := handleMCPRequest(ctx, browser, known, line, version)
 		if resp == nil {
 			continue
 		}
@@ -200,7 +202,7 @@ func ServeMCP(ctx context.Context, cfg Config, in io.Reader, out io.Writer) erro
 	}
 }
 
-func handleMCPRequest(ctx context.Context, browser *Browser, known map[string]bool, line []byte) *mcpResponse {
+func handleMCPRequest(ctx context.Context, browser *Browser, known map[string]bool, line []byte, version string) *mcpResponse {
 	var req mcpRequest
 	if err := json.Unmarshal(line, &req); err != nil {
 		return &mcpResponse{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &mcpError{Code: -32700, Message: "parse error: invalid JSON"}}
@@ -235,7 +237,7 @@ func handleMCPRequest(ctx context.Context, browser *Browser, known map[string]bo
 		return &mcpResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{
 			"protocolVersion": proto,
 			"capabilities":    map[string]any{"tools": map[string]any{"listChanged": false}},
-			"serverInfo":      map[string]any{"name": "we-mcp-firefox", "version": buildVersion},
+			"serverInfo":      map[string]any{"name": "we-mcp-" + browser.driver.Name(), "version": version},
 			"instructions":    "Use browser_status first, then browser_snapshot to see page text and element refs. Use browser_navigate, browser_click, browser_type, browser_evaluate, browser_screenshot and browser_wait. Refs are short-lived; take a new snapshot after clicks or navigation.",
 		}}
 	case "ping":

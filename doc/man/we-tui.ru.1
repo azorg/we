@@ -11,14 +11,16 @@ we-tui \- запуск интерактивного терминального �
 .B we
 без аргументов на TTY запускает тот же интерфейс. Поддерживаются
 slash-команды для справки, сессий, выбора модели, прав, маскирования, MCP
-и настроек, а также единое дерево конфигурации \fB/config\fR, общее с CLI.
+и настроек, а также команды конфигурации по файлам (\fB/config\fR, \fB/models\fR,
+\fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR,
+\fB/redaction\fR), общие с CLI.
 Если стандартный ввод или вывод не является TTY, используется построчный
 режим. Режим TUI \fBregular\fR отключает alternate screen и сохраняет
 нативный scrollback.
 .PP
 В TUI действия, требующие подтверждения, открывают общее меню доверия;
 режимы прав, доверие проекту, маскирование и файлы конфигурации общие с
-CLI. Сессии, выбор модели, горячие клавиши и дерево конфигурации хранятся в
+CLI. Сессии, выбор модели, горячие клавиши и файлы конфигурации хранятся в
 каталоге агента (по умолчанию \fI~/.we\fR).
 .PP
 Полная английская справка —
@@ -160,7 +162,8 @@ trust-хранилище.
 без выполнения действия.
 .PP
 Модели и настройки: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR,
-\fB/config\fR.
+\fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR,
+\fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
 Приватность: \fB/preview-request\fR.
 .PP
@@ -178,21 +181,37 @@ trust-хранилище.
 \fB/exit\fR. Динамические при включении: \fB/skill:<name>\fR и
 \fB/<prompt-template>\fR.
 .PP
-\fB/config\fR открывает единое дерево конфигурации/состояния, общее с CLI:
-\fB/config <ветка>\fR входит в ветку, а
-\fB/config get|set|unset <ветка:путь> [<значение>]\fR или
-\fB/config show|validate|reload [<цель>]\fR применяют напрямую. Ветки —
-\fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR (\fImodels.yaml\fR),
-\fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR (\fImcp.yaml\fR),
-\fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR)
-и \fBauth\fR (\fIauth.yaml\fR).
+У каждого файла состояния своя команда, общая с CLI: \fB/config\fR
+(\fIconfig.yaml\fR), \fB/models\fR (\fImodels.yaml\fR), \fB/keys\fR
+(\fIkeybindings.yaml\fR), \fB/mcp\fR (\fImcp.yaml\fR), \fB/permissions\fR
+(\fIpermissions.yaml\fR), \fB/trust\fR (\fItrust.yaml\fR), \fB/auth\fR
+(\fIauth.yaml\fR) и \fB/redaction\fR (операции политики). \fB/config\fR без
+аргументов открывает интерактивное дерево файла; \fB/config <путь>\fR
+печатает значение, \fB/config <путь> <значение>\fR записывает,
+\fB/config unset <путь>\fR сбрасывает, а \fB/config show|validate|reload
+[<цель>]\fR применяют напрямую; пути даются без префикса.
+.PP
+Вывод TUI использует типизированные элементы транскрипта
+(user/thinking/tool/assistant/service): thinking сохраняется после turn_end и
+переключается Ctrl+T (скрытый режим оставляет маркер), промежуточный текст
+ассистента не имеет метки Assistant:, а Assistant: помечает только финальный
+ответ. Инструменты используют per-tool сводки и превью
+(output.preview-lines, по умолчанию 8; Ctrl+O раскрывает; ошибки всегда
+показывают причину), сырой JSON не выводится в шапке. В regular режиме
+транскрипт печатается append-only в нативный scrollback. Шумность настраивается
+секцией output: output.level (quiet|normal|verbose|debug),
+output.thinking/output.tools (inherit|hidden|head|full), output.timings
+(off|steps|steps+tools|full), output.preview-lines, output.thinking-lines и
+output.expand-all — через /config output.* или we config output.*;
+hide-thinking-block остаётся совместимым алиасом output.thinking: hidden при
+inherit/незаданном.
 .PP
 Горячие клавиши следуют умолчаниям pi (например, Ctrl+L открывает
 \fB/model\fR, Ctrl+P переключает scoped-модели, Ctrl+O разворачивает вывод
 инструментов, Ctrl+T переключает thinking, Shift+Tab циклически меняет
 thinking, Escape отменяет); просмотреть и переназначить их можно через
-\fB/config keys\fR и \fIkeybindings.yaml\fR. Язык интерфейса задаётся
-\fBconfig:ui.lang\fR (\fBauto\fR, \fBru\fR или \fBen\fR).
+\fB/keys\fR и \fIkeybindings.yaml\fR. Язык интерфейса задаётся
+\fBui.lang\fR (\fBauto\fR, \fBru\fR или \fBen\fR).
 .SH ПРИМЕРЫ
 .PP
 .nf

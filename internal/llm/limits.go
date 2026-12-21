@@ -75,6 +75,32 @@ func IsUsageLimit(err error) bool {
 	return false
 }
 
+// IsContextOverflow reports whether err represents a provider context
+// window overflow that can be recovered by compacting history and retrying
+// (ADR-0033: boundary classification stays in internal/llm, not core).
+func IsContextOverflow(err error) bool {
+	if err == nil {
+		return false
+	}
+	var he *HTTPError
+	if errors.As(err, &he) {
+		if he.StatusCode != httpStatusBadRequest && he.StatusCode != httpStatusPayloadTooLarge && he.StatusCode != httpStatusUnprocessableEntity {
+			return false
+		}
+	}
+	lower := strings.ToLower(err.Error())
+	for _, marker := range []string{
+		"context length", "context_length", "context window", "context_window",
+		"too many tokens", "maximum context", "max context", "prompt is too long",
+		"input is too long", "token limit", "context overflow",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
 // UsageLimitRetryDelay returns how long to wait before retrying a usage-limit
 // error. The bool result reports whether the provider supplied an explicit
 // reset hint; callers may use DefaultUsageLimitWait when it is false.

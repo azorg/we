@@ -14,12 +14,12 @@
 
 
 
-
 ────────────────────────────────────────────────────────────────────────────────
 /th
 ────────────────────────────────────────────────────────────────────────────────
 → thinking  set thinking level
-(1/1)
+  auth  edit auth.yaml
+(1/2)
 dir:/tmp/we-golden-ws  git:-  model:m
 sess:memory  ctx:0.0%/128K  RXtok:0  TXtok:0  mode:chat  think:  rules:0
-cursor=19,4
+cursor=18,4

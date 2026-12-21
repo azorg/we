@@ -43,22 +43,24 @@ mission is to feed generalized lessons and improvements back into
   (cloud/local), Google Generative AI, Ollama; arbitrary providers/models in
   configuration (`providers`/`default-model`, `provider/model[:thinking]`).
 - Security: default `chat` mode (nothing runs without explicit approval),
-  once/session/project/deny approvals, unified `we config permissions`,
+  once/session/project/deny approvals, unified `we permissions`,
   workspace/secret/protected-path confinement, su/sudo/destructive/network
   command guards, sanitized environment, one-step full access
   `--full-access`/`--yolo`, no telemetry.
 - Sensitive-data masking (enabled by default): secrets, tokens, passwords,
   email, URLs, full names, SNILS, INN, usernames, absolute paths and custom
-  tags — reversible at the LLM boundary; `config:redaction.*` leaves in the
-  unified `we config` tree.
+  tags — reversible at the LLM boundary; `redaction.*` leaves in the
+  `we config`/`/config` command.
 - Configuration: YAML by default (`~/.we/config.yaml`, `auth.yaml`,
-  `permissions.yaml`), JSON as the second format; one `we config` tree
-  (branches `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`;
-  `<branch>:<path>` addresses, interactive tree on a TTY, `get|set|unset`,
-  `show|validate|reload`), `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`.
-- CLI/TUI: `we run`/`-p`, `we config`, `we tui`; the TUI exposes the same
-  `/config` tree and active session model selection `/model`; help
-  `-h`/`--h` and `-help`/`--help`/`help`; RU/EN man pages.
+  `permissions.yaml`), JSON as the second format; eight per-file commands
+  `we config|models|keys|mcp|permissions|trust|auth|redaction` (tree of the
+  file on a TTY; `<command> <path>` reads, `<command> <path> <value>` writes,
+  `<command> unset <path>` resets; `show|validate|reload` on `config`),
+  `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`.
+- CLI/TUI: `we run`/`-p`, `we config|models|keys|mcp|permissions|trust|auth|redaction`,
+  `we tui`; the TUI exposes the same `/...` commands and active session
+  model selection `/model`; help `-h`/`--h` and `-help`/`--help`/`help`;
+  RU/EN man pages.
 - Sessions: JSONL (`--session`, `-c/--continue`, `--no-session`).
 
 ## Build and test requirements
@@ -85,7 +87,7 @@ Install = copy the static `bin/we` executable file into a directory on `PATH`
 make build
 cp bin/we ~/.local/bin/we
 we --help
-we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
 we run "explain the project structure"
 we tui
 ```

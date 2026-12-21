@@ -18,6 +18,22 @@ const (
 
 TYPES
 
+type Candidate struct {
+	// Kind is the entity kind (EMAIL, SECRET, PATH, ...).
+	Kind string `json:"kind"`
+
+	// Value is the raw candidate value (never logged or sent to the provider
+	// without an explicit user decision).
+	Value string `json:"-"`
+
+	// Start and End are byte offsets of the candidate in the scanned text.
+	Start int `json:"-"`
+
+	// End is the exclusive byte offset of the candidate in the scanned text.
+	End int `json:"-"`
+}
+    Candidate describes one unmasked automatic redaction candidate span.
+
 type Engine struct {
 	// Has unexported fields.
 }
@@ -31,6 +47,12 @@ func New(opts Options) *Engine
 func NewDefault() *Engine
     NewDefault returns a default enabled redaction engine.
 
+func (e *Engine) Decision(value string) string
+    Decision returns the remembered session decision for value or "".
+
+func (e *Engine) EffectivePolicy() Policy
+    EffectivePolicy returns the active session override or the base policy.
+
 func (e *Engine) Enabled() bool
     Enabled reports whether masking is active.
 
@@ -39,13 +61,42 @@ func (e *Engine) Entities() []Entity
     values).
 
 func (e *Engine) Mask(text string) string
-    Mask replaces sensitive values with stable reversible substitutions.
-    It preserves escape syntax so repeated masking is idempotent. Use
-    MaskForProvider for the outbound representation sent to an LLM.
+    Mask replaces explicit marked/tagged values and safe automatic candidates
+    with stable reversible substitutions. It preserves escape syntax so repeated
+    masking is idempotent. Workspace-relative context, public URLs and domains
+    remain untouched per the safe candidate policy.
+
+func (e *Engine) MaskCandidates(text string) string
+    MaskCandidates masks all automatic candidates in text, leaving explicit
+    markers untouched (they are handled by MaskExplicitForProvider).
+
+func (e *Engine) MaskCandidatesWhere(text string, include func(Candidate) bool) string
+    MaskCandidatesWhere masks automatic candidates for which include returns
+    true (nil include masks all candidates). Explicit markers are untouched.
+
+func (e *Engine) MaskExplicitForProvider(text string) string
+    MaskExplicitForProvider masks only explicit inline markers and configured
+    tags, decodes escaped markers, and leaves automatic candidates untouched.
 
 func (e *Engine) MaskForProvider(text string) string
     MaskForProvider returns the masked representation sent to the LLM, decoding
     escaped markers to their literal form without interpreting them as markers.
+
+func (e *Engine) Policy() Policy
+    Policy returns the configured base redaction policy.
+
+func (e *Engine) RememberDecision(value, decision string)
+    RememberDecision records a per-value mask/send decision for the session so
+    the same value is not asked about repeatedly. Only a digest is stored.
+
+func (e *Engine) ScanCandidates(text string) []Candidate
+    ScanCandidates returns automatic redaction candidates found in text using
+    the safe candidate policy (workspace paths, public URLs/domains and code
+    identifiers are not candidates). Explicit markers/tags are expected to have
+    been processed separately.
+
+func (e *Engine) SessionPolicy() Policy
+    SessionPolicy returns the active session override policy or "".
 
 func (e *Engine) SetEnabled(enabled bool)
     SetEnabled toggles masking for subsequent calls.
@@ -53,6 +104,17 @@ func (e *Engine) SetEnabled(enabled bool)
 func (e *Engine) SetOptions(opts Options)
     SetOptions replaces masking options for subsequent calls while preserving
     the in-memory token vault.
+
+func (e *Engine) SetPolicy(p Policy)
+    SetPolicy updates the configured base redaction policy.
+
+func (e *Engine) SetSessionPolicy(p Policy)
+    SetSessionPolicy overrides the effective policy for the current session.
+    An empty value clears the override and restores the base policy.
+
+func (e *Engine) SetWorkspace(workspace string)
+    SetWorkspace updates the canonical session workspace used to exempt
+    operational paths from redaction candidates.
 
 func (e *Engine) StreamDecoder() *StreamDecoder
     StreamDecoder returns a decoder bound to this engine's placeholder vault.
@@ -112,8 +174,33 @@ type Options struct {
 	// Style selects the replacement style: "placeholder" (default opaque
 	// reversible tokens) or "surrogate" (format-preserving reversible values).
 	Style string
+
+	// Policy selects the automatic redaction policy: ask (default), mask or send.
+	Policy Policy
+
+	// Workspace is the canonical session workspace; absolute paths inside it
+	// are operational context and are not redaction candidates.
+	Workspace string
 }
     Options configures the sensitive-data masking engine.
+
+type Policy string
+    Policy selects how automatic redaction candidates are handled before an
+    outbound LLM request: ask the user, mask silently, or send without masking.
+
+const (
+	// PolicyAsk requires an explicit user decision when candidates are found.
+	PolicyAsk Policy = "ask"
+	// PolicyMask masks all detected candidates without prompting.
+	PolicyMask Policy = "mask"
+	// PolicySend sends detected candidates without masking or prompting.
+	PolicySend Policy = "send"
+)
+    Supported redaction policies.
+
+func NormalizePolicy(value string) Policy
+    NormalizePolicy maps configuration values to a supported redaction policy.
+    Empty or unknown values fall back to PolicyAsk (the safe default).
 
 type StreamDecoder struct {
 	// Has unexported fields.

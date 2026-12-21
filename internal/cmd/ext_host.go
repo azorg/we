@@ -664,7 +664,7 @@ func (h *extHost) agentSpawn(ctx context.Context, role, prompt string, opts map[
 		if logger == nil {
 			logger = newStderrLogger(cfg, io.Discard)
 		}
-		runner = makeSubagentRunner(cfg, h.workspace, h.mode, perms, engine, roles, false, h.trusted, logger, h.audit)
+		runner = makeSubagentRunner(cfg, h.workspace, h.mode, perms, engine, nil, roles, false, h.trusted, logger, h.audit)
 	}
 	model := optString(opts, "model")
 	req := core.SubagentRequest{

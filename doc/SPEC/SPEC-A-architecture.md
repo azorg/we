@@ -37,10 +37,13 @@
   stateful `core.Agent` (`NewAgent`/`Run`/`Steer`/`FollowUp`, хуки
   `PrepareRequest`/`TransformContext`/`FinishTurn`/`BeforeToolCall`/
   `AfterToolCall`, очереди steering/follow-up, встроенная компакция,
-  overflow/usage-limit recovery), совместимую обёртку `core.Run`,
-  `Result`/`Event`/`OnEvent` (`turn_end`, `user_message`, `retry`) и общий
-  `session`; TUI/CLI/RPC не дублируют очередь/компакцию/цикл агента
-  (`ADR-0019`). Fyne/CGO допускается только в отдельном GUI-исполняемом
+  overflow/usage-limit recovery, мягкий checkpoint `max-steps` с
+  авто-продолжением продуктивных окон и типизированный `Result.Outcome`),
+  совместимую обёртку `core.Run`, `Result`/`Event`/`OnEvent` (`turn_end`,
+  `user_message`, `retry`, `step_checkpoint`) и общий `session`;
+  TUI/CLI/RPC не дублируют очередь/компакцию/цикл агента и сохраняют
+  `Outcome` в JSONL (`run-outcome`); ядро эмитит `agent_settled`
+  (`ADR-0019`, `ADR-0033`). Fyne/CGO допускается только в отдельном GUI-исполняемом
   файле (`ADR-0007`, `D-19`). Проверка: arch-check/ревью границ, тесты
   ядра без UI (`TestAgentHooksAndReuse`, `TestAgentToolHooksAndSteering`,
   `TestAgentFollowUpRunsAfterTurn`,

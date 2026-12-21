@@ -148,8 +148,10 @@ func TestRunWebSearchToolExecution(t *testing.T) {
 	if !strings.Contains(joined, "Search (searxng) for: golang docs") || !strings.Contains(joined, "Go Docs") {
 		t.Fatalf("second provider request missing web_search tool result: %s", joined)
 	}
-	if strings.Contains(joined, "https://go.dev/doc/") {
-		t.Errorf("web tool result was not redacted before the LLM: %s", joined)
+	// Public URLs are operational context and remain readable under the
+	// safe redaction policy (REQ-SEC-044); secrets/PII are still candidates.
+	if !strings.Contains(joined, "https://go.dev/doc/") {
+		t.Errorf("public URL should remain readable in tool result: %s", joined)
 	}
 }
 

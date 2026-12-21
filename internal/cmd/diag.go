@@ -75,7 +75,7 @@ func buildDiagReport() diagReport {
 		Mode:        cfg.PermissionMode,
 		Theme:       cfg.Theme,
 		Sandbox:     tools.SandboxKind(),
-		Redaction:   !cfg.Redaction.Disable,
+		Redaction:   cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend,
 		RedactCount: len(cfg.Redaction.Tags),
 		Warnings:    cfg.Warnings,
 	}

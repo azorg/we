@@ -19,7 +19,7 @@ var configTopKeys = map[string]bool{
 	"fullscreen-scrollbar": true, "fullscreenScrollbar": true,
 	"scroll-lines": true, "scrollLines": true, "tps-window-seconds": true, "tpsWindowSeconds": true,
 	"double-escape-action": true, "doubleEscapeAction": true, "hide-thinking-block": true, "hideThinkingBlock": true,
-	"mouse": true, "redaction": true, "permission-mode": true, "permissionMode": true,
+	"mouse": true, "redaction": true, "output": true, "permission-mode": true, "permissionMode": true,
 	"max-tokens": true, "maxTokens": true, "max-steps": true, "maxSteps": true,
 	"auto-continue-at-usage-limit": true, "autoContinueAtUsageLimit": true,
 	"session-dir": true, "sessionDir": true, "compaction": true, "ui": true, "limits": true,
@@ -40,7 +40,7 @@ var configTopKeys = map[string]bool{
 }
 
 var configChildKeys = map[string]map[string]bool{
-	"redaction":         {"disable": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true},
+	"redaction":         {"policy": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true},
 	"redaction.markers": {"enabled": true, "prefix": true, "close": true, "escape": true},
 	"compaction": {"enabled": true, "reserve-tokens": true, "keep-recent-tokens": true, "branch-summary": true,
 		"reserveTokens": true, "keepRecentTokens": true, "branchSummary": true},
@@ -70,6 +70,7 @@ var configChildKeys = map[string]map[string]bool{
 		"hyperlinks": true, "images": true, "trueColor": true},
 	"images":   {"autoResize": true, "blockImages": true},
 	"markdown": {"codeBlockIndent": true, "mermaid": true},
+	"output":   {"level": true, "thinking": true, "tools": true, "timings": true, "preview-lines": true, "thinking-lines": true, "expand-all": true, "previewLines": true, "thinkingLines": true, "expandAll": true},
 }
 
 var modelsTopKeys = map[string]bool{

@@ -265,29 +265,21 @@ func runHelpApplet(streams IO, args []string) int {
 	return 0
 }
 
-// legacyTopLevelHint maps removed top-level commands to canonical config
-// branches; removed commands never execute.
+// legacyTopLevelHint maps removed top-level commands to their canonical
+// replacements; removed commands never execute. The per-file configuration
+// commands (models, keys, mcp, permissions, trust, auth, redaction) are
+// first-class commands since ADR-0034 and are not listed here.
 func legacyTopLevelHint(name string) (string, bool) {
 	switch name {
-	case "models":
-		return "we config models", true
-	case "perm", "permissions":
-		return "we config permissions", true
-	case "trust":
-		return "we config trust", true
-	case "auth":
-		return "we config auth", true
-	case "mcp":
-		return "we config mcp", true
-	case "redaction":
-		return "we config redaction <status|preview> or we config set config:redaction.*", true
+	case "perm":
+		return "we permissions (in the TUI: /permissions)", true
 	}
 	return "", false
 }
 
 // builtinApplets returns the currently registered built-in applets.
 func builtinApplets() map[string]App {
-	return map[string]App{
+	applets := map[string]App{
 		"version":   versionApp{},
 		"run":       runApp{},
 		"config":    configApp{},
@@ -306,6 +298,10 @@ func builtinApplets() map[string]App {
 		"diag":      diagApp{},
 		"snapshot":  snapshotApp{},
 	}
+	for name, app := range fileCommandApplets() {
+		applets[name] = app
+	}
+	return applets
 }
 
 // versionApp prints the build version.

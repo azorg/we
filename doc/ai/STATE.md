@@ -2,7 +2,7 @@
 
 | Поле | Значение |
 |---|---|
-| Дата | 2026-12-20 |
+| Дата | 2026-12-21 |
 | Версия | 0.0.1 (из `VERSION.txt`) |
 | Стадия | SPEC 0.0.1 DRAFT готова; впереди реализация (TUI по SPEC-T) |
 | Роль | публичный пилот каркаса `ai-rnd` (`D-06`) |
@@ -2216,3 +2216,497 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `make glossary-check` PASS; `make trace-check` PASS; `make man-check`/
   `commands-check`/`blanklines-check`/`scripts-check` PASS; `plan_check.py`
   по плану 0080 без замечаний. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: подготовка ADR-0030, плана 0081 и SPEC по политике redaction ASK (`D-118`, BUG 0051)
+
+- По указанию Автора подготовлены ADR-0030 (ПРЕДЛОЖЕНО) «Политика
+  redaction ASK — подтверждение отправки, области решений и безопасные
+  исключения», `D-118` (проект), BUG `0051.redaction-placeholder-opacity.md`, план
+  `doc/ai/plans/0081.plan-redaction-ask-policy.md` (`WE-0083`, НА
+  СОГЛАСОВАНИИ) и записи в реестрах ADR/планов/TODO.
+- SPEC: `SPEC-F` §2.3 (`REQ-SEC-044/045/046/047`, новый
+  `REQ-SEC-050`), `SPEC-C` §4.0a, `SPEC-B` (config `redaction.policy`,
+  scoped-хранилище), `SPEC-D` §2.4a/§2.4b (CLI/TUI/RPC, единое меню
+  approval), `SPEC-Q` (`AC-SEC-03`, новый `AC-SEC-05`), `SPEC-H`;
+  трассировка `TRACE-MAP.tsv`/`TRACE.tsv` — изменённые требования
+  `PARTIAL`, новые `PLANNED` (план 0081).
+- Политика: `redaction.policy: ask` по умолчанию; безусловно маскируются
+  только явные `#hide[...]`/`tags`; кандидаты — высокоточные
+  подозрительные сущности, рабочий контекст (workspace/cwd, пути,
+  публичные URL/домены, код, имена инструментов, JSON-ключи, токены) не
+  маскируется и не вызывает вопрос; меню `[redaction]` в стиле approval
+  (`m`/`a`/`d` + область `1 once`/`2 session`/`3 project`/`4 global`;
+  `maskAll`/`sendAll` в области, без глобального `redaction.disable`);
+  неинтерактивный `ask` — отмена/ошибка; контракт placeholder-ов в
+  системном промпте и декодирование tool args.
+- Реализация кода/тестов не начата (план 0081 ожидает утверждения
+  Автором); после утверждения — волны S0–S6, протокол QA `0033`.
+
+## Сессия 2026-12-21: браузерные MCP-расширения Firefox и Chromium, общий `pkg/mcpbrowser` (план 0082, `D-119`, ADR-0031)
+
+- По указаниям Автора (`WE-0084`, план
+  `doc/ai/plans/0082.plan-external-mcp-chromium-parity.md`, ВЫПОЛНЕНО)
+  разработано второе браузерное MCP-расширение — Chromium/Google Chrome
+  (DevTools Protocol) — с условным паритетом с Firefox; общий код обоих
+  серверов вынесен в `pkg/mcpbrowser`; оба сервера остаются внешними
+  процессами и в сборку `we` не входят.
+- `pkg/mcpbrowser` (модуль `we`, stdlib): WebSocket (`DialWS`/`WSConn`),
+  stdio MCP-сервер (`ServeMCP`, 9 инструментов `browser_*`), жизненный
+  цикл браузера (`Browser`), page-хелперы (snapshot JS, click/type/
+  evaluate/wait, нормализация URL), интерфейсы `Driver`/`Session`; тест
+  границы `TestNotLinkedIntoWeBinary` (`go list -deps ./cmd/we` не содержит
+  пакет). `mcp/we-mcp-firefox` переведён на общий пакет (остался драйвер
+  WebDriver BiDi, `go.mod` с `require we` + `replace ../..`); новый
+  `mcp/we-mcp-chromium` — драйвер CDP (discovery `/json/version`,
+  `Target.*`/`Page.*`/`Runtime.*`, flatten-сессии, `Page.loadEventFired` +
+  `document.readyState`), запуск `chromium`/`chromium-browser`/
+  `google-chrome`/`google-chrome-stable`/`chrome` с `--remote-debugging-port`
+  и выделенным `--user-data-dir` (Chrome 136+), `--headless=new` без
+  дисплея; `extensions/chromium` (`runtime: mcp`); Makefile
+  `build-mcp-chromium`/`test-mcp-chromium` (+ в `go-check`).
+- SPEC: `REQ-MCP-003`, уточнение `REQ-MCP-002`/`SPEC-D` §5.4, `AC-MCP-02`,
+  `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (240 rows); ADR-0031, `D-119`,
+  план 0082, `plans/README.md`, `TODO.md`, протокол
+  `doc/ai/qa/0032.external-mcp-chromium-parity.md`, руководство
+  `doc/manual/extensions.{ru,en}.md` (оба сервера, паритет, `pkg/mcpbrowser`),
+  README модулей/расширений.
+- Конфигурация пользователя: `~/.we/mcp/{we-mcp-firefox,we-mcp-chromium}`
+  (0700), `~/.we/mcp.yaml` — серверы `firefox` и `chromium` (абсолютные
+  пути, `exposure: direct`), `~/.bashrc` — `PATH="$HOME/.we/mcp:$PATH"`,
+  README каталога MCP-серверов.
+- Проверки: `make build-mcp-firefox` (4.9M), `make build-mcp-chromium`
+  (6.7M), `make test-mcp-firefox` PASS (fake BiDi/MCP + live Firefox
+  153.7.0), `make test-mcp-chromium` PASS (fake CDP HTTP+WS/MCP + live
+  Chromium 156.0.8078.79), `go test ./pkg/mcpbrowser` PASS,
+  `we config mcp probe/call chromium|firefox` PASS (9 tools),
+  `we doctor --probe-mcp --json` — оба `ok`, 9 tools; гейты:
+  `blanklines-check`, `trace-check`, `docs-i18n-check`, `glossary-check`,
+  `check-external`, `arch-check`, `fmt-check`, `vet`, `code-docrefs` —
+  PASS; `bin/we` не пересобирался. Параллельные незавершённые правки
+  дерева (план 0081: `internal/redact`, `internal/core`, `internal/config`)
+  в коммит не включены; push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: реализация плана 0081 — политика redaction ASK, меню решений и контракт placeholder-ов (`D-118`, ADR-0030, BUG 0051)
+
+- План 0081 (`WE-0083`) утверждён Автором и выполнен S0–S6: политика
+  `redaction.policy: ask|mask|send` (default `ask`, legacy `disable`),
+  безопасные кандидаты и исключения рабочего контекста, единое меню
+  `[redaction]` (`m/a/d` + область `1 once/2 session/3 project/4 global`,
+  `maskAll`/`sendAll`), scoped-хранилище `~/.we/redaction.yaml` (0600),
+  контракт placeholder-ов в системном промпте, fail-loud unresolved,
+  аудит решений без сырых значений.
+- Код: `internal/redact/policy.go`, `internal/core/redaction_gate.go`,
+  `internal/config/redaction_policy.go`, CLI `we config redaction
+  status|policy|reset|preview`, TUI `/config redaction ...` и inline-меню,
+  интерактивный CLI-approver, RPC `redaction_ask`/`redaction`, субагенты;
+  Raw/masked разделение истории (`Result.Messages` маскированы для
+  сессий/UI).
+- Тесты/протокол: `internal/redact/policy_test.go`,
+  `internal/core/redaction_ask_test.go`, `internal/config/redaction_policy_test.go`,
+  `internal/cmd/redaction_policy_test.go`, `internal/tui/redaction_prompt_test.go`,
+  tmux `UI-059`, `e2e` E2E-010; протокол `doc/ai/qa/0033.redaction-ask-policy.md`
+  (номер `0032` занят Chromium MCP-планом 0082).
+- Гейты: `make check` PASS (tmux 50/50, e2e, confdocs, config-matrix,
+  commands, man, docs-i18n, glossary, blanklines, secdev, safe-go-scan,
+  fuzz-smoke); `make test-race` PASS; `make trace-check` PASS (240 rows:
+  PASS=233, PROC=7); `docs-i18n` keys=326; `FEATURES.pdf` пересобран.
+- Трассировка/реестры: `REQ-SEC-044/046/047/050`, `AC-SEC-03/05` — PASS;
+  ADR-0030/`D-118` — ПРИНЯТО; план 0081 — ВЫПОЛНЕНО; BUG 0051 — ИСПРАВЛЕН;
+  обновлены `EVIDENCE`, `DECISIONS`, `TODO`, `plans/README`, `adr/README`,
+  руководства RU/EN, FAQ, FEATURES, man/help, `STATE`/`AGENT-LOG`.
+
+## Сессия 2026-12-21: TUI follow-end — пауза при ручной прокрутке, возобновление у конца (BUG 0052, план не требовался)
+
+- По сообщению Автора «это BUG»: во время работы агента ручная прокрутка
+  истории отключает автопрокрутку и закрепляет верхнюю видимую строку;
+  новые/стримящиеся строки, завершение хода, отправка сообщения и
+  изменение высоты дока не сдвигают вид; follow-end возобновляется только
+  при возврате к концу (вниз до конца/`PageDown`/`Ctrl+End`/клик по
+  индикатору/низ полосы). Поведение соответствует pi `ScrollView`.
+- Код: `internal/tui/tui.go` (`followPaused`/`scrollAnchor` и снятие
+  безусловных сбросов), `editor.go`, `scroll_nav.go` (`setScrollOffset`,
+  `resetScrollFollow`), `commands.go`, `subagent.go`; unit
+  `internal/tui/follow_end_test.go` (`TestFollowEnd*`).
+- SPEC/доки: уточнены `REQ-TUI-014`, `SPEC-T` §2.1.1/2.1.3/5.9,
+  `SPEC-Q` (`AC-TUI-01/03`), `guide.{ru,en}.md`; добавлен tmux `UI-060`
+  (`scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`), SKILL
+  `we-tui-testing` (`UI-001..060`), BUG 0052, протокол QA 0034,
+  обновлены `TRACE-MAP`/`TRACE` и `EVIDENCE`.
+- Проверки: старый бинарник `39ef8e3` воспроизвёл дефект (`UI-060` FAIL);
+  новый `bin/we` — `make check` PASS (`we 0.0.1+8a09cde`, tmux 51/51
+  включая `UI-060`), `go test ./internal/tui -count=1` PASS,
+  `blanklines-check`/`scripts-check`/`docs-i18n-check`/`trace-check` PASS.
+  Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: остановки в сессии `20261221-080` — ретрай stream error (BUG 0054), решение по max-steps (BUG 0055)
+
+- По сообщению Автора разобрана сессия `20261221-080435-44db847a186f`:
+  причины остановок — неклассифицированный `event: error` потока
+  (`Network connection lost.`), timeout заголовков (по `D-115` без
+  повтора), `max-steps: 100` на продуктивной задаче (100 шагов/125
+  tool_use) с пустым финальным ответом, пользовательский Esc-abort.
+- BUG 0054 ИСПРАВЛЕН: `internal/llm` — `streamError` с `transient()` и
+  `Retryable`, адаптеры Anthropic/OpenAI/Google/Ollama возвращают
+  типизированную ошибку (Ollama разбирает `error`-чанк); повтор до
+  первой дельты по `REQ-LLM-010`; регресс
+  `internal/llm/stream_error_test.go`; до фикса тест-репро падает
+  (`requests=1`), после — PASS; `internal/llm` (+`-race`),
+  `internal/core`/`internal/cmd`, `blanklines-check` PASS; протокол QA
+  `0035.provider-stream-error-retry.md`.
+- BUG 0055 ОТКРЫТ: поведение `max-steps`/пустой финализации
+  соответствует `D-90`/`REQ-SEC-038`; требуется решение Автора
+  (варианты A/B/C в BUG-файле). Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: интерактивная обнаруживаемость TUI — исследование 0014, план 0083, `REQ-TUI-037` (BUG 0053)
+
+- По сообщению Автора о повторяющемся классе «пользователь не знает
+  допустимые значения, идёт по меню TAB/стрелки/Enter, но после выбора
+  `set` получает `value is required`» оформлены:
+  - `doc/ai/research/0014.tui-discoverability-standards.md` — обзор
+    WCAG 2.2 (SC 3.3.2/3.3.3/2.1.1/4.1.2), WAI-ARIA APG
+    (Combobox/Listbox/Menu Button), ISO 9241-110:2020, clig.dev,
+    эвристик Нильсена; принцип «знаю только `/` + TAB (и `/config` +
+    TAB), дальше меню ведёт через `TAB`/стрелки/`Enter`/`Esc`»;
+  - `doc/ai/plans/0083.plan-tui-discoverability.md` (`WE-0086`,
+    НА СОГЛАСОВАНИИ) — S0–S5: аудит completion-путей, фикс BUG `0053`,
+    «подсказка = продолжение», unit/tmux-регресс, документация;
+  - BUG `0053.tui-redaction-policy-set-no-value.md` (ОТКРЫТ) —
+    воспроизведён unit-путём (`build/bugs/0053/repro.log`), ссылки на
+    `REQ-TUI-037`/0014/0083.
+- SPEC: добавлен `REQ-TUI-037` (`SPEC.md`, `SPEC-T`, `SPEC-V`,
+  `SPEC-Q` `AC-TUI-01`, `SPEC-H`); `TRACE-MAP.tsv`/`TRACE.tsv` —
+  `PARTIAL` (241 строка: PASS=233, PARTIAL=1, PROC=7);
+  `make trace-check` PASS. Реализация не начата (ждёт утверждения плана);
+  push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: удаление legacy redaction — `redaction.policy` и единый безопасный `Mask` (ADR-0032, D-120)
+
+- По указанию Автора «Удали все legacy. Они только путают»: удалён
+  `redaction.disable` (поле/лист/алиас/подсказки/предупреждения/аудит;
+  старый ключ — unknown-key warning/ошибка в strict-config), алиас стиля
+  `format`; `Engine.Mask`/`MaskForProvider` переведены на единый
+  безопасный explicit+candidates путь (legacy `maskLocked` и
+  `maskRequest`/`maskMessageProvider`/`maskJSON` удалены); preview при
+  `send` — explicit-only.
+- Обновлены код/CLI/TUI/RPC-совместимость, guide RU/EN, FAQ, FEATURES
+  (+PDF), man/help, SPEC-F/C/B/D/Q/T, `TRACE-MAP`/`TRACE`, `EVIDENCE`,
+  `CONFIG-SURFACE`, `TUI-CHECKS`/SKILL, скрипты tmux/PTY и тесты
+  (`TestLegacyRedactionKeysRemoved`, `TestConfigRedactionPolicyOperations`,
+  e2e/UI-059/US-060).
+- Решения: ADR-0032 (ПРИНЯТО), `D-120`; протокол `0033` дополнен.
+  Проверки: `make check` PASS, `make test-race` PASS, `make trace-check`
+  PASS (240 rows), гейты документации/конфигурации PASS. Push не
+  выполнялся (`D-07`).
+
+## Сессия 2026-12-21: скил работы с браузерами через MCP (`.agents/skills/we-browser-mcp`)
+
+- По предложению Автора оформлен проектный скил
+  `.agents/skills/we-browser-mcp/SKILL.md`: работа с Firefox/Chromium через
+  внешние MCP-серверы `we-mcp-firefox`/`we-mcp-chromium` — предусловия и
+  быстрая проверка (`we config mcp list/probe`, `we doctor --probe-mcp`),
+  дисплеи (`DISPLAY=:0` — видимый сеанс; Xvfb `:77…:168` — невидимые
+  окна), сценарии A (вкладка в запущенном браузере), B (attach по
+  `--port` к видимому окну с remote debugging), C (headless через
+  `we config mcp call`/JSON-RPC-драйвер), 9 инструментов и лимиты,
+  грабли (EOF закрывает браузер, занятый профиль, Chrome 136+
+  `--user-data-dir`, placeholder-ы redaction в аргументах, опечатка
+  домена, недоверенный контент), безопасность, чек-лист, ссылки.
+- Проверка: `./bin/we ext lint .agents/skills/we-browser-mcp` —
+  `skill ok: we-browser-mcp (.agents/skills/we-browser-mcp/SKILL.md)`;
+  запись в журнал плана 0082 и `AGENT-LOG.md`. Push не выполнялся
+  (`D-07`).
+
+## Сессия 2026-12-21: TUI discoverability — BUG 0053 исправлен, `REQ-TUI-037` PARTIAL, план 0083 В РАБОТЕ
+
+- По указанию Автора «приступай» реализован срез плана 0083 по BUG
+  `0053`: `/config redaction policy set` без значения открывает
+  интерактивный выбор `ask|mask|send`, затем область
+  `session|project|global` (TAB/Shift+Tab/Up/Down/Enter/Esc, запись
+  только после области); completion после `policy set ` даёт значения,
+  после значения — области; preview без текста открывает ввод;
+  line-режим поддерживает `tab`/`shift+tab`/`enter` в редакторе; ложные
+  TUI `--json` подсказки удалены.
+- Тесты: `internal/tui/discoverability_test.go`,
+  `config_menu_test.go`/`command_registry_test.go`/`setup_test.go`;
+  tmux `UI-061` (52/52 PASS), протокол `doc/ai/qa/0036.tui-discoverability.md`;
+  матрица `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` — redaction PASS,
+  `DISC-12..17` OPEN (голые `/config get|set|unset`, `auth set|login`,
+  `mcp add|edit|remove`, `permissions allow|deny|revoke`).
+- Доки: guide RU/EN, FAQ, TUI-CHECKS, SKILL (`REQ-TUI-001..037`,
+  `UI-001..061`), BUG 0053 — ИСПРАВЛЕН; `REQ-TUI-037` — `PARTIAL`;
+  план 0083 — В РАБОТЕ; обновлены EVIDENCE/TRACE/индекс.
+- Проверки: `make check` PASS (`we 0.0.1+45f690e`, tmux 52/52, лог
+  `build/bugs/0053/check.log`); `go test ./internal/tui
+  ./internal/config ./internal/cmd -count=1` PASS; `make index` обновлён.
+  Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: архитектурное исправление класса «агент остановился» — ADR-0033/`D-121`, план 0084, BUG 0055 ИСПРАВЛЕН
+
+- По разбору `doc/ai/research/0015` (14 BUG класса за 2026-12-20/21, 12
+  повторных; pi/opencode/codewhale) и указанию Автора оформлены
+  ADR-0033/`D-121` и план `0084` (`WE-0087`, ВЫПОЛНЕНО S0–S3).
+- `max-steps` стал мягкой контрольной точкой: продуктивное окно
+  продолжается автоматически следующим окном с инструментами
+  (`EventStepCheckpoint`/`step_checkpoint`, статус `Step checkpoint
+  (...)`, история/usage сохраняются); жёсткие пределы — ресурсные бюджеты
+  (`session-max-tokens/cost/duration`), progress stall, ошибка провайдера
+  после ретраев, отмена пользователем. Финальный text-only обрыв по
+  `max-steps` как штатный конец удалён.
+- Наблюдаемость/контракт: `core.Outcome`/`FinishReason` в `Result`
+  (ошибка маскирована; счётчики steps/windows/tool_calls/retries/
+  compactions/token_continuations/duration_ms), `agent_settled`;
+  `session.CustomRunOutcome` (`run-outcome`) сохраняется TUI/CLI/RPC на
+  успехе и ошибке/отмене; JSON `done`/`error` содержит `outcome`; `core`
+  не классифицирует ошибки провайдера строками (`llm.IsContextOverflow`).
+- SPEC/доки: `REQ-SEC-038`, `REQ-LLM-010`, `SPEC-T` §2.1.7, `SPEC-D`
+  §5.6, `SPEC-A` `REQ-ARCH-006`, guide RU/EN, `TRACE-MAP`/`TRACE` (241
+  rows), `EVIDENCE`, ADR/планы README, `D-121`, BUG 0055 (ИСПРАВЛЕН),
+  протокол QA `0037.agent-run-controller.md`.
+- Проверки: `go test ./internal/core ./internal/llm ./internal/session
+  ./internal/cmd ./internal/tui -count=1` PASS; `-race` core/llm/session
+  PASS; `make check` PASS (`we 0.0.1+9ebfa10`, tmux 52/52,
+  `build/bugs/0055/check.log`). Коммит `e5557c8`; push не выполнялся
+  (`D-07`).
+
+## Сессия 2026-12-21: история ввода TUI — BUG 0056 ИСПРАВЛЕН
+
+- По сообщению Автора «Выбор в меню мастера попадает в историю чата»
+  заведён и исправлен BUG 0056 (P1): ответы мастера `/config models`
+  (меню/`Tab`, скрытый `api-key`), energy/trust и навигационные строки
+  line-режима попадали в общую историю ввода чата (`Up/Down`).
+- Код: `internal/tui/editor.go` — `inputHistoryDisabled()` +
+  фильтрация `recordHistory`/`historyPrevious`/`historyNext`;
+  `internal/tui/tui.go` (`runLineLoop`) — `nil` вместо общего
+  `cliui.History` для модальных промптов; `SPEC-T` §2.1.4 уточнена.
+- Регресс: `internal/tui/input_history_test.go` (4 теста; до фикса FAIL
+  `build/bugs/0056/repro.log`, после PASS `build/bugs/0056/after.log`);
+  `go test ./internal/tui -count=1` PASS; `make check` PASS
+  (`we 0.0.1+d0373cb`, tmux 52/52, `blanklines-check` PASS); tmux/PTY
+  артефакты в `build/bugs/0056/`. Документ
+  `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md`. Push не
+  выполнялся (`D-07`).
+
+## Сессия 2026-12-21: исследование вывода pi vs we в tmux; ADR-0035, план 0086, SPEC (`REQ-TUI-038/039`)
+
+- Проведено эмпирическое сравнение `we` 0.0.1+f1042a9 и `pi` 1.8.0 в
+  изолированном tmux 80x24/100x60 (`fullscreen`/`regular`, plain/ANSI/
+  `NO_COLOR`, стандартный и error сценарии, mock-LLM, CLI `-p`/`--mode
+  json`). Артефакты: `build/research/0017-output-tmux/`; документ
+  `doc/ai/research/0017.pi-we-output-tmux.md`. Зафиксированы факты:
+  `we` теряет thinking после `turn_end` (не сохраняет в истории,
+  `Ctrl+T` в готовом транскрипте нечего раскрывать), маркирует
+  промежуточный текст `Assistant:` (как финальный ответ), печатает сырой
+  JSON аргументов в шапке `[tool]`, а `regular`-режим перерисовывает кадр
+  в пределах экрана вместо append-only native scrollback (24 строки
+  против 57 у `pi`). Сильные стороны `we` — явные маркеры категорий в
+  plain/`NO_COLOR` — сохранены в решениях.
+- Оформлены: `doc/ai/adr/0035-transcript-output-architecture.md`
+  (ПРЕДЛОЖЕНО, `D-123`), план
+  `doc/ai/plans/0086.plan-transcript-output.md` (`WE-0088`, черновик,
+  S0 выполнен), `doc/ai/research/0016.tui-output-verbosity.md` (включён
+  как концептуальная основа), обновлены реестры ADR/планов/решений и
+  `.agents/skills/we-tui-testing/SKILL.md` (`REQ-TUI-001..039`).
+- SPEC: уточнён `REQ-TUI-023` (типизированные блоки, постоянный
+  thinking/`Ctrl+T`, `Assistant:` только финал, `NO_COLOR`-маркеры),
+  добавлены `REQ-TUI-038` (типизированный упорядоченный транскрипт,
+  per-tool рендерер, append-only `regular`) и `REQ-TUI-039` (`output.*`
+  уровни/override/`hide-thinking-block`/live), обновлены
+  `SPEC-T` §2.1.1/2.1.3/5.10/6, `SPEC-B` §2, `SPEC-Q` `AC-TUI-01`,
+  `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (243 rows: `REQ-TUI-023`
+  PARTIAL, `REQ-TUI-038/039` PLANNED), `EVIDENCE.tsv`.
+- Проверки: `make trace-check` PASS (243 rows), `make blanklines-check`
+  PASS, `make glossary-check` PASS, `make docs-i18n-check` PASS,
+  `make commands-check` PASS, `make confdocs-check` PASS,
+  `bash scripts/check-scaffold.sh .` PASS, `make parity` PASS,
+  `make debt-check` PASS. Требования `REQ-TUI-038/039` — `PLANNED`
+  (реализация S1–S5 плана 0086 не начата, ждёт утверждения ADR-0035).
+  Коммит: docs/ADR-0035; push не выполнялся (`D-07`); чужие правки
+  дерева не включались.
+
+## Сессия 2026-12-21: утверждение ADR-0035/плана 0086 — вывод TUI
+
+- Автор утвердил заключения по всем открытым вопросам («Заключения
+  принимаются!»): ADR-0035/`D-123` — ПРИНЯТО, план 0086 — УТВЕРЖДЁН.
+- Зафиксированы решения: дефолты `output.*` (нормальный уровень, головы
+  4/8, `steps+tools`), `hide-thinking-block` совместим с маркером
+  `thinking: hidden (Ctrl+T to show)`, S1 — глобальные `Ctrl+T`/`Ctrl+O`
+  + `expand-all` (per-block — S2), `normal` — итоговая строка-конспект +
+  tool-длительности (per-step — `verbose`/`debug`/`full`), `regular` —
+  append-only полные тела thinking/tool без preview-обрезки (кроме
+  `quiet`/`hidden`), S1–S3 раньше S4/плана 0085, tool-детализация
+  read/write/edit/bash, промежуточный текст без отдельной метки.
+- ADR-0035 §3.2.2/§3.3/§3.5, план 0086 §4/§6, `D-123`, реестры и
+  SPEC (`REQ-TUI-038/039`, `SPEC-T`/`SPEC-B`) синхронизированы. S1–S5 не
+  начаты; старт S1 — по команде Автора. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: план 0086 выполнен — типизированный вывод TUI
+
+- S1–S5 плана 0086 / ADR-0035 / `D-123` реализованы: `internal/tui/
+  transcript.go` (типизированные элементы user/thinking/tool/assistant/
+  service, порядок, сохранение thinking после `turn_end`, `Ctrl+T`/
+  скрытый маркер, `Assistant:` только финальный ответ), per-tool
+  рендереры (read/write/edit/bash/grep/find/ls/MCP/agent/generic,
+  сводка/превью/ошибка/время/`Ctrl+O`, без сырого JSON в шапке),
+  `internal/tui/regular.go` (append-only native scrollback, полная
+  история, `quiet`/`hidden` маркеры).
+- `internal/config` секция `output.*` (level/thinking/tools/timings/
+  preview-lines/thinking-lines/expand-all), fail-closed валидация,
+  дефолты, env/aliases, legacy `hide-thinking-block`, `/config output.*`
+  и `we config output.*`; `internal/core` аддитивные
+  `EventTurnEnd.HasToolCalls/Final` и поля extension `turn_end`.
+- Тесты: `transcript_output_test.go`, `config/output_test.go`,
+  `core/turn_event_test.go`, `cmd/config_output_test.go`, tmux `UI-062`/
+  `UI-063` (всего 54), обновлены 68→69 дерева `/config` в unit/PTY/tmux.
+- Документы: руководства RU/EN, man `we-tui`, `TRACE-MAP`/`TRACE` и
+  `EVIDENCE` (`REQ-TUI-023/038/039` PASS), план 0086/реестр, протокол
+  `doc/ai/qa/0038.transcript-output.md`, SKILL `we-tui-testing`.
+- Гейты: `make check` PASS (we 0.0.1+ce90319), `make test-race` PASS;
+  push по указанию Автора.
+
+
+## Сессия 2026-12-21 (продолжение `20261221-103`): вычитка документации ADR-0034
+
+- Завершена ручная вычитка после плана 0085: руководства RU/EN, FAQ,
+  FEATURES (+PDF), README RU/EN, IDEA (+PDF), man `we-config`/`we-tui`/
+  `we-run`/`we`, руководство расширений RU/EN и README браузерных
+  расширений, `doc/ARCHITECTURE.md`, скилы `we-tui-testing`/
+  `we-browser-mcp` — все формы приведены к восьми командам по файлам и
+  грамматике `<команда> <путь> [<значение>]`/`unset <путь>`.
+- SPEC (`SPEC`, `SPEC-B/C/D/F/H/Q/T/V`) и `TRACE-MAP/TRACE` (243 rows)
+  синхронизированы с ADR-0034; справка CLI (`internal/cmd/help.go`) и
+  пользовательские сообщения CLI/TUI переведены на канонические команды.
+- Гейты: `make check` PASS (54 tmux, PTY, e2e, fuzz, trace/commands/
+  docs-i18n/glossary/blanklines/sast/secdev/safe-go), `make test-race`
+  PASS, `make index` обновлён. Push не выполнялся (`D-07`).
+
+
+## Сессия 2026-12-21: ADR-0036 — LSP в `we` отложен (`D-124`)
+
+- Решение Автора: LSP для лёгкого клиента вроде `we` на текущем этапе не
+  реализуется («Пока откладываем»). `doc/ai/adr/0036-lsp-deferred.md`
+  (ПРИНЯТО, реализации нет): разобраны клиент/языковые серверы/LSP-сервер
+  для `we`, альтернативы A–D, основания отказа (узкая полезная доля,
+  внешние тулчейны против `IDEA` §1.2, объём подсистемы, модель доверия,
+  приоритеты; у `pi` встроенного LSP нет).
+- Не создаются: `internal/lsp`, `lsp.yaml`, `we lsp`/`/lsp`, инструменты
+  `lsp_*`, хуки диагностик от LSP. Языковые серверы — только внешние
+  процессы вне сборки `we` (`D-111`/`D-119`); внешний процесс/MCP может
+  давать диагностику через существующие инструменты/хуки без изменений
+  ядра. Разрыв `FEATURES.md` («LSP и план-режим») — осознанный.
+- SPEC/IDEA/код/тесты/`TRACE-MAP.tsv`/`pkg/EXTERNAL.md` — без изменений.
+  Пересмотр — при явном запросе Автора или подтверждённом спросе
+  (`IDEA` → `SPEC` → новый ADR → план → тесты → код).
+- Записи: `D-124`, реестр `doc/ai/adr/README.md`, `AGENT-LOG.md`.
+  Гейты: `make check` PASS; коммит в `develop`; push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: полоса прокрутки TUI на строке индикатора перехода — BUG 0057 ИСПРАВЛЕН
+
+- По сообщению Автора «во время работы Агента прокручиваю область вывода
+  (колесом мыши) — вижу сбои на полосе прокрутки» заведён и исправлен
+  BUG 0057 (P2): строка индикатора `↓ Jump to latest message · Ctrl+End`
+  печаталась с ранним `continue` и оставалась без ячейки полосы (`│`/`┃`),
+  а геометрия бегунка считалась по `visible-1` строкам, из-за чего при
+  первой прокрутке вверх бегунок терял строку и сдвигался, а drag по треку
+  был смещён на строку. Эталон pi 1.10.0 (`paintScrollbar`,
+  `compositeScrollToEndIndicator`) красит полосу по всей высоте, включая
+  строку индикатора, и центрирует метку левее столбца полосы.
+- Код: `internal/tui/tui.go` (`renderRawAt`) — строка индикатора проходит
+  общий путь добавления ячейки полосы, метка центрируется в `cols-1`
+  ячейках, `barView = visible` (`viewForBar` удалён).
+- Регресс: `internal/tui/scrollbar_jump_test.go` (2 теста; до фикса FAIL
+  `build/bugs/0057/repro.log`, после PASS `build/bugs/0057/after.log`),
+  golden `scrolled-80x24` перегенерирован (старая запись кодировала
+  дефект), tmux `UI-007` проверяет все 19 строк при прокрутке; эталонный
+  кадр pi — `build/bugs/0057/pi-scrolled-80x24.txt`.
+- SPEC: `REQ-TUI-007` и `SPEC-T` §2.1.3 уточнены (полоса охватывает всю
+  высоту области транскрипта, включая строку индикатора; метка не
+  вытесняет столбец полосы). Документ
+  `doc/ai/bugs/0057.tui-scrollbar-jump-row-gap.md`, протокол
+  `doc/ai/qa/0039.tui-scrollbar-jump-row.md`.
+- Остаток: формула бегунка отличается от pi (минимум 1 строка/floor vs
+  минимум 2/`round`) — отдельной задачей по решению Автора. Ручная
+  приёмка на терминале Автора. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: контрастность всех встроенных тем — `REQ-TUI-040` (`D-125`)
+
+- По указанию Автора («Нам нужен тест на контрастность ВСЕХ встроенных
+  цветовых тем… контрастность тем — это требование спецификации,
+  которое нужно зафиксировать; тест — проверка выполнения требований
+  спецификации») введено нормативное требование `REQ-TUI-040 (MUST)`:
+  все 14 встроенных тем и каждый семантический токен `Theme`
+  (`REQ-TUI-016`) MUST иметь контраст ≥3.0 (WCAG 2.1) на эффективном
+  фоне (`background` темы или тёмный фон терминала `16,16,16`), `rule` —
+  ≥4.5 (`REQ-TUI-004`), пары «текст/фон» (`userMessage*`,
+  `assistantMessage*`, `intermediate*`, `customMessage*`,
+  `toolTitle`/`toolOutput` на `toolPendingBg`/`toolSuccessBg`, `error` на
+  `toolErrorBg`, `text` на `selectedBg`) и составные токены с собственным
+  фоном — ≥3.0.
+- Тест `TestThemeContrastAllBuiltins`
+  (`internal/tui/theme_contrast_test.go`) переписан: разбор 256/truecolor
+  SGR, обход всех встроенных тем и всех строковых полей `Theme` через
+  `reflect` (пропущенный токен/тема — FAIL), проверка пар «текст/фон».
+- Исправлены выявленные нарушения: `light` (светлые `toolTitle` 25;1,
+  `toolPendingBg` 253, `toolSuccessBg` 194, `toolErrorBg` 224,
+  `syntaxKeyword` 127, `syntaxString` 28, `syntaxNumber` 130) и
+  `toolSuccessBg` 48;5;236 для gost/green-unix/one-dark.
+- Документы: SPEC/SPEC-T/SPEC-Q/SPEC-H, SKILL `we-tui-testing`
+  (диапазон `REQ-TUI-001..040`), `TRACE-MAP.tsv`/`TRACE.tsv` (244 rows),
+  `EVIDENCE.tsv`, `D-125`, протокол `doc/ai/qa/0040.theme-contrast.md`.
+- Проверки: `go test ./internal/tui -run TestThemeContrastAllBuiltins -v`
+  PASS (до фикса — FAIL по перечисленным темам), `go test ./internal/tui
+  -count=1` PASS, `go test -race ./internal/tui -run TestTheme -count=1`
+  PASS, `make check` PASS (`build/.../check.log`), push не выполнялся
+  (`D-07`).
+
+## Сессия 2026-12-21: геометрия бегунка полосы прокрутки как в pi — BUG 0058, `REQ-TUI-041`
+
+- По указанию Автора («Реализуй план совершенствования бегунка. Оформи
+  как BUG и как короткое требование спецификации») заведён и исправлен
+  BUG 0058 (P3): размер бегунка считался `view*view/total` целочисленным
+  делением (floor) с минимумом 1 строка, смещение — тоже floor; на длинном
+  транскрипте бегунок вырождался в одну клетку (плохо видно и трудно
+  попасть мышью) и систематически стоял на строку выше реальной пропорции.
+  Эталон pi 1.10.0 (`getScrollbarGeometry`): `round(view²/total)` с
+  минимумом `min(2, view)` строк и `round` для смещения.
+- Код: `internal/tui/layout.go` — `roundDiv` (half up, как `Math.round`)
+  и `scrollbarGlyph` (минимум `min(2, view)`, размер и смещение через
+  `roundDiv`); `jumpScrollbar`, режимы полосы и поведение follow-end не
+  менялись.
+- SPEC: добавлено короткое требование `REQ-TUI-041 (MUST)` (`SPEC.md`) и
+  §2.1.3 `SPEC-T` (формула бегунка, ссылка на `REQ-TUI-041`); диапазоны
+  `REQ-TUI-001..041` синхронизированы (`SPEC-T`, `SPEC-Q` `AC-TUI-01`,
+  `SPEC-H`, SKILL `we-tui-testing`), `TRACE-MAP.tsv`/`TRACE.tsv`
+  пересобраны (245 rows, `REQ-TUI-041` — PASS).
+- Регресс: `internal/tui/scrollbar_thumb_test.go`
+  (`TestScrollbarThumbGeometryPiParity` — 11 кейсов,
+  `TestScrollbarThumbContiguous` — перебор `total`/`start`,
+  `TestScrollbarThumbGlyphWidth`); до фикса FAIL
+  (`build/bugs/0058/repro.log`), после PASS
+  (`build/bugs/0058/after.log`); golden `scrolled-80x24` не изменился.
+- Документы: `doc/ai/bugs/0058.tui-scrollbar-thumb-geometry.md`, протокол
+  `doc/ai/qa/0041.tui-scrollbar-thumb-geometry.md`; в BUG 0057 закрыт
+  остаток §7.3/§9 (формула бегунка); `TUI-CHECKS.tsv` `UI-007` дополнен
+  ожиданием геометрии бегунка.
+- Проверки: `go test ./internal/tui -count=1` PASS; tmux `ok (54 checks)`;
+  `make check` PASS (`we 0.0.1+4c82bcf`, лог `build/bugs/0058/check.log`);
+  push не выполнялся (`D-07`).
+
+- По сообщению Автора («BUG: FEATRURES.pdf - обрезана таблица, не влезает
+  на страницу») исправлен BUG 0059: широкие таблицы `FEATURES.pdf`
+  (7.1–7.4, раздел 8) выходили за правый край страницы — WeasyPrint 62.3
+  не ужимал колонки с неразрывными `<code>`-токенами при процентных
+  `<col width>`. `tools/build_idea_pdf.py`: `mark_wide_tables()` помечает
+  широкие таблицы классом `wide` (>=5 колонок или 4 колонки с
+  `<code>`-токеном > 24 символов), CSS `table.wide` — кегль 8pt,
+  компактные паддинги, `overflow-wrap: anywhere` в ячейках,
+  `word-break: break-all` для `<code>` ячеек. `FEATURES.pdf` пересобран
+  (19 страниц, `FEATURES-SHA256` совпадает, `max xMax = 547.09pt` =
+  полоса набора); `IDEA.pdf` не затронут (таблицы не `wide`, текст и
+  раскладка совпадают).
+- Гейт: `scripts/check-scaffold.sh` — `pdf_layout_check()` (слова за
+  правым полем A4/17 мм в `FEATURES.pdf` и `IDEA.pdf` через
+  `pdftotext -bbox`; FAIL на старом PDF 52.6pt, SKIP без утилиты).
+- Документы: `doc/ai/bugs/0059.pdf-features-table-overflow.md`, протокол
+  `doc/ai/qa/0042.pdf-features-table-overflow.md`.
+- Проверки: `make features-pdf`, `scripts/check-scaffold.sh` (layout ok),
+  `make check` PASS (лог `build/bugs/0059/check.log`).

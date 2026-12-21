@@ -60,6 +60,9 @@ func (s *session) subagentByID(id string) *subagentState {
 
 // resetSubagents drops all subagent observation state for the next main turn.
 func (s *session) resetSubagents() {
+	if s.observing != "" {
+		s.resetScrollFollow()
+	}
 	s.subagents = nil
 	s.subagentOrder = nil
 	s.observing = ""
@@ -394,7 +397,7 @@ func (s *session) closeSubagentTab(id string) bool {
 	s.subagentOrder = kept
 	if s.observing == id || strings.HasPrefix(s.observing, id+".") {
 		s.observing = ""
-		s.scroll = 0
+		s.resetScrollFollow()
 		if s.searchOpen {
 			s.searchIdx = 0
 			s.updateSearchMatches()
@@ -667,7 +670,7 @@ func (s *session) selectSubagentTab(id string) {
 		return
 	}
 	s.observing = id
-	s.scroll = 0
+	s.resetScrollFollow()
 	if s.searchOpen {
 		s.searchIdx = 0
 		s.updateSearchMatches()

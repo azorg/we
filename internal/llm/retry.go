@@ -7,8 +7,52 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"strings"
 	"time"
 )
+
+// streamError is an error event sent by a provider inside a streaming
+// response (SSE "error" event or an error chunk in NDJSON/SSE).
+type streamError struct {
+	// Type is the provider error type/code when available.
+	Type string
+
+	// Message is the provider error message.
+	Message string
+}
+
+// Error implements error, preserving the provider message without secrets.
+func (e *streamError) Error() string {
+	msg := strings.TrimSpace(e.Message)
+	if msg == "" {
+		msg = "stream error"
+	}
+	return "llm: stream error: " + msg
+}
+
+// transient reports whether the provider stream error is a transient
+// network/overload failure that may be retried before any delta was emitted.
+func (e *streamError) transient() bool {
+	switch strings.ToLower(strings.TrimSpace(e.Type)) {
+	case "invalid_request_error", "authentication_error", "permission_error",
+		"not_found_error", "request_too_large", "invalid_argument":
+		return false
+	case "overloaded_error", "api_error", "rate_limit_error", "server_error",
+		"service_unavailable", "unavailable", "timeout", "network_error",
+		"connection_error":
+		return true
+	}
+	msg := strings.ToLower(e.Message)
+	for _, marker := range []string{
+		"invalid request", "invalid_request", "authentication", "unauthorized",
+		"permission", "not found", "too large", "bad request",
+	} {
+		if strings.Contains(msg, marker) {
+			return false
+		}
+	}
+	return true
+}
 
 // RetryInfo describes one scheduled retry (for UI status indicators).
 type RetryInfo struct {
@@ -90,6 +134,10 @@ func Retryable(err error) bool {
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return false
+	}
+	var se *streamError
+	if errors.As(err, &se) {
+		return se.transient()
 	}
 	var te *TimeoutError
 	if errors.As(err, &te) {

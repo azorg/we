@@ -24,8 +24,8 @@ func TestTUIWizardWritesOnlyModelsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	s := &session{cfg: cfg, mode: core.PermissionChat, opts: Options{WorkDir: t.TempDir()}, redaction: nil}
-	if out := s.handleCommand("/config models add"); out != "" || !s.wizard {
-		t.Fatalf("/config models add did not start wizard: %q wizard=%v", out, s.wizard)
+	if out := s.handleCommand("/models add"); out != "" || !s.wizard {
+		t.Fatalf("/models add did not start wizard: %q wizard=%v", out, s.wizard)
 	}
 	answers := []string{
 		"local", "ollama", "http://127.0.0.1:1", "", "m1", "", "", "131072", "32768",

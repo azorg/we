@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """PTY test for the shared CLI UI layer: hidden secret input for
-`we config auth set`, the `we config models` wizard, and the unified config tree.
+`we auth set`, the `we models` wizard, and the unified config tree.
 
 Usage: scripts/cli-pty-test.py [--bin bin/we]
 Exit codes: 0 PASS/SKIP, 1 FAIL, 2 usage. Requires Linux + python3 pty.
@@ -49,7 +49,7 @@ def main():
     proc = None
     try:
         proc = subprocess.Popen(
-            [os.path.abspath(args.bin), "config", "auth", "set", "--provider", "local"],
+            [os.path.abspath(args.bin), "auth", "set", "--provider", "local"],
             stdin=slave, stdout=slave, stderr=slave, env=env,
             close_fds=True, preexec_fn=os.setsid,
         )
@@ -78,7 +78,7 @@ def main():
             print(f"cli-pty-check: FAIL: exit code {rc}")
             return 1
         res = subprocess.run(
-            [os.path.abspath(args.bin), "config", "auth", "print-api-key", "--provider", "local"],
+            [os.path.abspath(args.bin), "auth", "print-api-key", "--provider", "local"],
             env=env, capture_output=True, text=True,
         )
         if res.returncode != 0 or res.stdout.strip() != secret:
@@ -186,7 +186,7 @@ def line_mode_interactive_check(bin_path, tmp):
 
 
 def models_interactive_pty_check(bin_path, tmp):
-    """Verify `we config models --interactive` runs on a TTY and hides the key."""
+    """Verify `we models --interactive` runs on a TTY and hides the key."""
     agent = os.path.join(tmp, "models-interactive-agent")
     os.makedirs(agent, exist_ok=True)
     config_path = os.path.join(agent, "config.yaml")
@@ -200,7 +200,7 @@ def models_interactive_pty_check(bin_path, tmp):
     proc = None
     try:
         proc = subprocess.Popen(
-            [os.path.abspath(bin_path), "config", "models", "--interactive"],
+            [os.path.abspath(bin_path), "models", "--interactive"],
             stdin=slave, stdout=slave, stderr=slave, env=env,
             close_fds=True, preexec_fn=os.setsid,
         )
@@ -282,7 +282,7 @@ def models_interactive_pty_check(bin_path, tmp):
 
 
 def models_provider_tab_pty_check(bin_path, tmp):
-    """Verify `we config models --interactive` TAB-cycles configured providers on a TTY."""
+    """Verify `we models --interactive` TAB-cycles configured providers on a TTY."""
     agent = os.path.join(tmp, "models-tab-agent")
     os.makedirs(agent, exist_ok=True)
     with open(os.path.join(agent, "models.yaml"), "w") as f:
@@ -306,7 +306,7 @@ def models_provider_tab_pty_check(bin_path, tmp):
     proc = None
     try:
         proc = subprocess.Popen(
-            [os.path.abspath(bin_path), "config", "models", "--interactive"],
+            [os.path.abspath(bin_path), "models", "--interactive"],
             stdin=slave, stdout=slave, stderr=slave, env=env,
             close_fds=True, preexec_fn=os.setsid,
         )
@@ -360,13 +360,13 @@ def models_provider_tab_pty_check(bin_path, tmp):
 
 
 def models_scope_clean_check(bin_path, tmp):
-    """Verify `we config models add` flags write only models.yaml when config.yaml is absent."""
+    """Verify `we models add` flags write only models.yaml when config.yaml is absent."""
     agent = os.path.join(tmp, "models-clean-agent")
     os.makedirs(agent, exist_ok=True)
     env = os.environ.copy()
     env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
     res = subprocess.run(
-        [os.path.abspath(bin_path), "config", "models", "add",
+        [os.path.abspath(bin_path), "models", "add",
          "--provider", "local", "--api", "ollama",
          "--base-url", "http://127.0.0.1:1", "--model", "m1",
          "--default-model", "local/m1"],
@@ -437,7 +437,7 @@ def config_tree_tmux_check(bin_path, tmp):
         if r.returncode != 0:
             print("cli-pty-check: FAIL: config tree tmux start: " + r.stderr.strip())
             return False
-        text = wait_text("tree", "selected: (1/68)")
+        text = wait_text("tree", "selected: (1/69)")
         if not text:
             return False
         if "hint: TAB/arrows cycle, Enter opens, Esc goes back" not in text:
@@ -446,9 +446,9 @@ def config_tree_tmux_check(bin_path, tmp):
         full = capture("tree", scrollback=True)
         for expected in (
             "Configuration  [config]",
-            "(1/68) Show configuration",
-            "(4/68) Theme",
-            "(68/68) Limits",
+            "(1/69) Show configuration",
+            "(4/69) Theme",
+            "(69/69) Limits",
         ):
             if expected not in full:
                 print(f"cli-pty-check: FAIL: implicit config branch tree missing {expected!r}: {full[-1600:]!r}")
@@ -459,22 +459,22 @@ def config_tree_tmux_check(bin_path, tmp):
                 return False
 
         tmux("send-keys", "-t", "tree", "BTab")
-        text = wait_text("tree", "selected: (68/68)")
+        text = wait_text("tree", "selected: (69/69)")
         if not text:
             return False
-        if "> (68/68) Limits" not in text:
+        if "> (69/69) Limits" not in text:
             print(f"cli-pty-check: FAIL: config branch Shift+Tab wrap missing selected item: {text[-1200:]!r}")
             return False
         tmux("send-keys", "-t", "tree", "Tab")
-        text = wait_text("tree", "selected: (1/68)")
+        text = wait_text("tree", "selected: (1/69)")
         if not text:
             return False
         tmux("send-keys", "-t", "tree", "Tab")
-        text = wait_text("tree", "selected: (2/68)")
+        text = wait_text("tree", "selected: (2/69)")
         if not text:
             return False
         tmux("send-keys", "-t", "tree", "BTab")
-        text = wait_text("tree", "selected: (1/68)")
+        text = wait_text("tree", "selected: (1/69)")
         if not text:
             return False
         if text.count("selected:") != 1 or text.count("hint: TAB/arrows cycle") != 1:
@@ -500,11 +500,17 @@ def config_tree_tmux_check(bin_path, tmp):
             print("cli-pty-check: FAIL: cancelled config tree wrote config.yaml")
             return False
 
+        # ADR-0034: the value picker is reached through the tree (Enter on Theme).
         r = tmux("new-session", "-d", "-s", "value", "-x", "80", "-y", "24",
-                 "-c", tmp, f"{os.path.abspath(bin_path)} config set config:theme")
+                 "-c", tmp, f"{os.path.abspath(bin_path)} config")
         if r.returncode != 0:
             print("cli-pty-check: FAIL: config value tmux start: " + r.stderr.strip())
             return False
+        if not wait_text("value", "selected: (1/69)"):
+            return False
+        tmux("send-keys", "-t", "value", "-l", "theme")
+        tmux("send-keys", "-t", "value", "Tab")
+        tmux("send-keys", "-t", "value", "Enter")
         text = wait_text("value", "path: Configuration > Theme")
         if not text:
             return False

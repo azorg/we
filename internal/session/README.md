@@ -42,8 +42,10 @@ can share it.
 - [type Session](#Session)
   - [func (*Session) CustomData](#Session.CustomData)
   - [func (*Session) Labels](#Session.Labels)
+  - [func (*Session) RunOutcome](#Session.RunOutcome)
   - [func (*Session) SetCustom](#Session.SetCustom)
   - [func (*Session) SetLabel](#Session.SetLabel)
+  - [func (*Session) SetRunOutcome](#Session.SetRunOutcome)
   - [func (*Session) SetWebToolsEnabled](#Session.SetWebToolsEnabled)
   - [func (*Session) WebToolsEnabled](#Session.WebToolsEnabled)
 - [type Store](#Store)
@@ -70,6 +72,14 @@ CustomLabel is the session custom entry type for tree message labels.
 
 ```go
 const CustomLabel = "label"
+```
+
+<a name="CustomRunOutcome"></a>
+CustomRunOutcome is the session custom entry type for the last typed agent
+run outcome (ADR-0033; payload: core.Outcome without secrets).
+
+```go
+const CustomRunOutcome = "run-outcome"
 ```
 
 <a name="CustomWebToolsState"></a>
@@ -127,7 +137,7 @@ type CustomEntry struct {
 ```
 
 <a name="CopyCustom"></a>
-### func [CopyCustom](<custom.go#L98-L110>)
+### func [CopyCustom](<custom.go#L112-L124>)
 
 CopyCustom returns a deep copy of custom entries.
 
@@ -396,12 +406,21 @@ func (s *Session) CustomData(customType string) (json.RawMessage, bool)
 ```
 
 <a name="Session.Labels"></a>
-### func (*Session) [Labels](<custom.go#L75-L95>)
+### func (*Session) [Labels](<custom.go#L89-L109>)
 
 Labels returns the effective tree labels by 1-based message index.
 
 ```go
 func (s *Session) Labels() map[int]Label
+```
+
+<a name="Session.RunOutcome"></a>
+### func (*Session) [RunOutcome](<custom.go#L58-L60>)
+
+RunOutcome returns the raw JSON payload of the latest run outcome.
+
+```go
+func (s *Session) RunOutcome() (json.RawMessage, bool)
 ```
 
 <a name="Session.SetCustom"></a>
@@ -415,7 +434,7 @@ func (s *Session) SetCustom(customType string, data any) error
 ```
 
 <a name="Session.SetLabel"></a>
-### func (*Session) [SetLabel](<custom.go#L67-L72>)
+### func (*Session) [SetLabel](<custom.go#L81-L86>)
 
 SetLabel sets or clears a tree label for a 1-based message index.
 
@@ -423,8 +442,17 @@ SetLabel sets or clears a tree label for a 1-based message index.
 func (s *Session) SetLabel(index int, label string) error
 ```
 
+<a name="Session.SetRunOutcome"></a>
+### func (*Session) [SetRunOutcome](<custom.go#L53-L55>)
+
+SetRunOutcome records the latest typed run outcome in the session.
+
+```go
+func (s *Session) SetRunOutcome(outcome any) error
+```
+
 <a name="Session.SetWebToolsEnabled"></a>
-### func (*Session) [SetWebToolsEnabled](<custom.go#L62-L64>)
+### func (*Session) [SetWebToolsEnabled](<custom.go#L76-L78>)
 
 SetWebToolsEnabled records the session-scoped web tools state.
 
@@ -433,7 +461,7 @@ func (s *Session) SetWebToolsEnabled(enabled bool) error
 ```
 
 <a name="Session.WebToolsEnabled"></a>
-### func (*Session) [WebToolsEnabled](<custom.go#L49-L59>)
+### func (*Session) [WebToolsEnabled](<custom.go#L63-L73>)
 
 WebToolsEnabled reports whether the session has web tools enabled.
 

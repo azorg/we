@@ -106,6 +106,10 @@ func (j *jsonEventWriter) eventFor(ev core.Event, requestID any) {
 		j.emitFor("retry", map[string]any{
 			"attempt": ev.RetryAttempt, "total": ev.RetryTotal, "delay_ms": ev.DelayMs,
 		}, requestID)
+	case core.EventStepCheckpoint:
+		j.emitFor("step_checkpoint", addAgentFields(map[string]any{
+			"text": ev.Delta, "step": ev.Step, "window": ev.Window, "max_steps": ev.MaxSteps,
+		}, ev), requestID)
 	case core.EventSubagentStart:
 		j.emitFor("subagent_start", addAgentFields(map[string]any{
 			"subagent": subagentJSON(ev.Subagent),

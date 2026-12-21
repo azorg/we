@@ -22,7 +22,7 @@ type completionItem struct {
 }
 
 func (s *session) computeCompletions() []completionItem {
-	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
 		return nil
 	}
 	pos := s.cursor
@@ -668,13 +668,30 @@ func (s *session) completionDisplayLines(items []completionItem, cols int) []str
 	return out
 }
 
+// roundDiv divides a by b rounding to nearest (half up), matching JS
+// Math.round for non-negative operands.
+func roundDiv(a, b int) int {
+	if b <= 0 {
+		return 0
+	}
+	return (a + b/2) / b
+}
+
+// scrollbarGlyph returns the scrollbar cell for one track row. The thumb size
+// and offset follow the pi geometry: view*view/total rounded to nearest with a
+// minimum of min(2, view) rows so a long transcript keeps a visible, draggable
+// thumb, and start scaled over the remaining track rounded to nearest.
 func (s *session) scrollbarGlyph(row, view, total, start int) string {
 	if total <= view || view <= 0 {
 		return ""
 	}
-	thumb := view * view / total
-	if thumb < 1 {
-		thumb = 1
+	minThumb := 2
+	if view < minThumb {
+		minThumb = view
+	}
+	thumb := roundDiv(view*view, total)
+	if thumb < minThumb {
+		thumb = minThumb
 	}
 	if thumb > view {
 		thumb = view
@@ -683,7 +700,7 @@ func (s *session) scrollbarGlyph(row, view, total, start int) string {
 	maxThumbStart := view - thumb
 	thumbStart := 0
 	if maxStart > 0 && maxThumbStart > 0 {
-		thumbStart = start * maxThumbStart / maxStart
+		thumbStart = roundDiv(start*maxThumbStart, maxStart)
 	}
 	if row >= thumbStart && row < thumbStart+thumb {
 		return "┃"

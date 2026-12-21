@@ -32,6 +32,9 @@ const (
 	EventThinkingDelta EventType = "thinking_delta"
 	// EventRetry is emitted when a provider request is scheduled for retry.
 	EventRetry EventType = "retry"
+	// EventStepCheckpoint is emitted when a productive step window reaches
+	// MaxSteps and the run continues automatically (ADR-0033).
+	EventStepCheckpoint EventType = "step_checkpoint"
 	// EventSubagentStart is emitted when a subagent run starts; Subagent
 	// carries the initial state snapshot.
 	EventSubagentStart EventType = "subagent_start"
@@ -80,10 +83,12 @@ const (
 	maxContextBytes = 32 * 1024
 	// maxToolOutput bounds tool output kept in the transcript.
 	maxToolOutput = 16 * 1024
-	// stepLimitFinalInstruction is sent only on the final text-only model
-	// call after the tool/step budget is exhausted (opencode/codewhale
-	// finalization semantics).
+	// stepLimitFinalInstruction is retained for the emergency non-productive
+	// checkpoint fallback only; productive windows continue automatically.
 	stepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
+	// stepCheckpointText is the normal status message emitted when a
+	// productive window reaches MaxSteps and the run continues automatically.
+	stepCheckpointText = "Step checkpoint (%d steps): continuing automatically (window %d)."
 	// progressStallRepeatLimit is the number of consecutive identical tool
 	// batches (same tool calls with canonical arguments and the same results)
 	// treated as a non-progressing loop; the loop stops early instead of

@@ -100,7 +100,7 @@ func TestConfigImplicitBranchTreeAndEscCancelNoWrite(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	svc := config.NewService(dir)
 
-	// Bare `we config` enters the implicit config.yaml branch (68 children);
+	// Bare `we config` enters the implicit config.yaml branch (69 children);
 	// Esc at that branch root closes the menu instead of exposing the service
 	// root with seven file branches, and writes nothing.
 	var out, errOut bytes.Buffer
@@ -110,8 +110,8 @@ func TestConfigImplicitBranchTreeAndEscCancelNoWrite(t *testing.T) {
 		t.Fatalf("implicit branch escape: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	text := out.String()
-	if !strings.Contains(text, "Configuration  [config]") || !strings.Contains(text, "(1/68) Show configuration") ||
-		!strings.Contains(text, "(68/68) Limits") {
+	if !strings.Contains(text, "Configuration  [config]") || !strings.Contains(text, "(1/69) Show configuration") ||
+		!strings.Contains(text, "(69/69) Limits") {
 		t.Fatalf("implicit config branch tree missing expected children: %q", text)
 	}
 	if !strings.Contains(text, "config cancelled") {
@@ -201,10 +201,10 @@ func TestConfigBranchParityAndSecretNonLeak(t *testing.T) {
 	t.Setenv("WE_SESSION_DIR", "")
 
 	// config branch canonical leaf and show/validate.
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", "config:theme", "gost"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "config", "theme", "gost"); code != 0 {
 		t.Fatalf("set config:theme: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "config:theme"); code != 0 || strings.TrimSpace(out) != "gost" {
+	if code, out, errOut := runMainWithIO(t, "", "config", "theme"); code != 0 || strings.TrimSpace(out) != "gost" {
 		t.Fatalf("get config:theme: code=%d out=%q err=%q", code, out, errOut)
 	}
 	if code, out, errOut := runMainWithIO(t, "", "config", "show", "config"); code != 0 || !strings.Contains(out, "theme: gost") {
@@ -212,79 +212,79 @@ func TestConfigBranchParityAndSecretNonLeak(t *testing.T) {
 	}
 
 	// models branch operations and dynamic canonical fields.
-	if code, _, errOut := runMainWithIO(t, "", "config", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"); code != 0 {
 		t.Fatalf("provider add: %s", errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, "", "config", "models", "model", "add", "local", "m1", "--tools"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "models", "model", "add", "local", "m1", "--tools"); code != 0 {
 		t.Fatalf("model add: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "models:providers.local.base-url"); code != 0 || strings.TrimSpace(out) != "http://127.0.0.1:11434" {
+	if code, out, errOut := runMainWithIO(t, "", "models", "providers.local.base-url"); code != 0 || strings.TrimSpace(out) != "http://127.0.0.1:11434" {
 		t.Fatalf("get provider base-url: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", "models:providers.local.models.m1.context-window", "130K"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "models", "providers.local.models.m1.context-window", "130K"); code != 0 {
 		t.Fatalf("set dynamic model field: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "models:providers.local.models.m1.context-window"); code != 0 || strings.TrimSpace(out) != "130000" {
+	if code, out, errOut := runMainWithIO(t, "", "models", "providers.local.models.m1.context-window"); code != 0 || strings.TrimSpace(out) != "130000" {
 		t.Fatalf("get dynamic model field: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", "models:default-model", "local/m1"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "models", "default-model", "local/m1"); code != 0 {
 		t.Fatalf("set default-model: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "models", "list", "--json"); code != 0 || !strings.Contains(out, "local/m1") {
+	if code, out, errOut := runMainWithIO(t, "", "models", "list", "--json"); code != 0 || !strings.Contains(out, "local/m1") {
 		t.Fatalf("models list: code=%d out=%q err=%q", code, out, errOut)
 	}
 
 	// keys branch.
-	if code, _, errOut := runMainWithIO(t, "", "config", "keys", "app.model.select", "Ctrl+L, Alt+X"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "keys", "app.model.select", "Ctrl+L, Alt+X"); code != 0 {
 		t.Fatalf("keys set: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "keys:app.model.select"); code != 0 || !strings.Contains(out, "ctrl+l") || !strings.Contains(out, "alt+x") {
+	if code, out, errOut := runMainWithIO(t, "", "keys", "app.model.select"); code != 0 || !strings.Contains(out, "ctrl+l") || !strings.Contains(out, "alt+x") {
 		t.Fatalf("keys get: code=%d out=%q err=%q", code, out, errOut)
 	}
 
 	// mcp branch and canonical fields.
-	if code, _, errOut := runMainWithIO(t, "", "config", "mcp", "add", "srv1", "--url", "https://mcp.example/v1", "--header", "Authorization=Bearer mcp-secret"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "mcp", "add", "srv1", "--url", "https://mcp.example/v1", "--header", "Authorization=Bearer mcp-secret"); code != 0 {
 		t.Fatalf("mcp add: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "mcp:servers.srv1.url"); code != 0 || strings.TrimSpace(out) != "https://mcp.example/v1" {
+	if code, out, errOut := runMainWithIO(t, "", "mcp", "servers.srv1.url"); code != 0 || strings.TrimSpace(out) != "https://mcp.example/v1" {
 		t.Fatalf("mcp get url: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "mcp:servers.srv1.headers"); code != 0 || strings.Contains(out, "mcp-secret") {
+	if code, out, errOut := runMainWithIO(t, "", "mcp", "servers.srv1.headers"); code != 0 || strings.Contains(out, "mcp-secret") {
 		t.Fatalf("mcp headers get leaked or failed: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", "mcp:servers.srv1.exposure", "deferred"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "mcp", "servers.srv1.exposure", "deferred"); code != 0 {
 		t.Fatalf("mcp set exposure: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "mcp", "list"); code != 0 || !strings.Contains(out, "srv1") || strings.Contains(out, "mcp-secret") {
+	if code, out, errOut := runMainWithIO(t, "", "mcp", "list"); code != 0 || !strings.Contains(out, "srv1") || strings.Contains(out, "mcp-secret") {
 		t.Fatalf("mcp list: code=%d out=%q err=%q", code, out, errOut)
 	}
 
 	// permissions branch and canonical rule path.
-	if code, _, errOut := runMainWithIO(t, "", "config", "permissions", "allow", "read", "README.md", "--scope", "user", "--project", ws); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "permissions", "allow", "read", "README.md", "--scope", "user", "--project", ws); code != 0 {
 		t.Fatalf("permissions allow: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "permissions:user.rules[0].effect"); code != 0 || strings.TrimSpace(out) != "allow" {
+	if code, out, errOut := runMainWithIO(t, "", "permissions", "user.rules[0].effect"); code != 0 || strings.TrimSpace(out) != "allow" {
 		t.Fatalf("permissions get rule effect: code=%d out=%q err=%q", code, out, errOut)
 	}
 
 	// trust branch and canonical decision path.
-	if code, _, errOut := runMainWithIO(t, "", "config", "trust", "allow", ws); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "trust", "allow", ws); code != 0 {
 		t.Fatalf("trust allow: %s", errOut)
 	}
-	trustPath := "trust:decisions." + ws + ".decision"
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", trustPath); code != 0 || strings.TrimSpace(out) != "trusted" {
+	trustPath := "decisions." + ws + ".decision"
+	if code, out, errOut := runMainWithIO(t, "", "trust", trustPath); code != 0 || strings.TrimSpace(out) != "trusted" {
 		t.Fatalf("trust get: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", trustPath, "denied"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "trust", trustPath, "denied"); code != 0 {
 		t.Fatalf("trust set: %s", errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", trustPath); code != 0 || strings.TrimSpace(out) != "denied" {
+	if code, out, errOut := runMainWithIO(t, "", "trust", trustPath); code != 0 || strings.TrimSpace(out) != "denied" {
 		t.Fatalf("trust get after set: code=%d out=%q err=%q", code, out, errOut)
 	}
 
 	// auth branch and secret leaf never printed by set/get/show/status.
 	secret := "config-secret-value-987654"
-	code, out, errOut := runMainWithIO(t, "", "config", "set", "auth:entries.testprov.key", secret)
+	code, out, errOut := runMainWithIO(t, "", "auth", "entries.testprov.key", secret)
 	if code != 0 {
 		t.Fatalf("auth secret set: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -295,17 +295,17 @@ func TestConfigBranchParityAndSecretNonLeak(t *testing.T) {
 		t.Errorf("auth set output did not mask value: %q", out)
 	}
 	for _, args := range [][]string{
-		{"config", "get", "auth:entries.testprov.key"},
+		{"auth", "entries.testprov.key"},
 		{"config", "show", "auth:entries.testprov.key"},
 		{"config", "show", "auth"},
-		{"config", "auth", "status", "--provider", "testprov"},
+		{"auth", "status", "--provider", "testprov"},
 	} {
 		code, out, errOut := runMainWithIO(t, "", args...)
 		if code != 0 || strings.Contains(out, secret) || strings.Contains(errOut, secret) {
 			t.Errorf("%v: code=%d out=%q err=%q leaked or failed", args, code, out, errOut)
 		}
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "auth", "print-api-key", "--provider", "testprov")
+	code, out, errOut = runMainWithIO(t, "", "auth", "print-api-key", "--provider", "testprov")
 	if code != 0 || strings.TrimSpace(out) != secret {
 		t.Fatalf("explicit print-api-key: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -319,22 +319,25 @@ func TestConfigOldSurfaceAndAliasesRejected(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", "config:redaction.disable", "false"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "config", "redaction.policy", "ask"); code != 0 {
 		t.Fatalf("setup config: %s", errOut)
 	}
-	// Old top-level applets return a canonical hint and do not execute.
+	// The removed `we config <branch>` spelling returns a canonical hint and
+	// does not execute (ADR-0034).
 	for _, tc := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"models"}, "we config models"},
-		{[]string{"models", "--json"}, "we config models"},
-		{[]string{"perm", "allow", "read", "x"}, "we config permissions"},
-		{[]string{"permissions", "list"}, "we config permissions"},
-		{[]string{"trust", "allow", "."}, "we config trust"},
-		{[]string{"auth", "status", "--provider", "x"}, "we config auth"},
-		{[]string{"mcp", "list"}, "we config mcp"},
-		{[]string{"redaction", "off"}, "config:redaction"},
+		{[]string{"config", "models"}, "we models"},
+		{[]string{"config", "models", "list"}, "we models"},
+		{[]string{"config", "keys", "list"}, "we keys"},
+		{[]string{"config", "permissions", "list"}, "we permissions"},
+		{[]string{"config", "trust", "status"}, "we trust"},
+		{[]string{"config", "auth", "status"}, "we auth"},
+		{[]string{"config", "mcp", "list"}, "we mcp"},
+		{[]string{"config", "redaction", "status"}, "we redaction"},
+		{[]string{"config", "config"}, "we config"},
+		{[]string{"perm", "allow", "read", "x"}, "we permissions"},
 	} {
 		code, out, errOut := runMainWithIO(t, "", tc.args...)
 		if code != 2 || !strings.Contains(errOut, tc.want) || out != "" {
@@ -346,45 +349,48 @@ func TestConfigOldSurfaceAndAliasesRejected(t *testing.T) {
 		args []string
 		want string
 	}{
-		{[]string{"config", "theme", "list"}, "config:theme"},
-		{[]string{"config", "provider", "list"}, "we config models provider"},
-		{[]string{"config", "model", "list"}, "we config models model"},
-		{[]string{"config", "wizard"}, "we config models"},
-		{[]string{"config", "setup"}, "config"},
+		{[]string{"config", "provider", "list"}, "we models provider"},
+		{[]string{"config", "model", "list"}, "we models model"},
+		{[]string{"config", "wizard"}, "we models"},
+		{[]string{"config", "setup"}, "we config"},
 	} {
 		code, out, errOut := runMainWithIO(t, "", tc.args...)
 		if code != 2 || !strings.Contains(errOut, tc.want) || out != "" {
 			t.Errorf("%v: code=%d out=%q err=%q want %q", tc.args, code, out, errOut, tc.want)
 		}
 	}
-	// Old flat key aliases are rejected with canonical suggestions and never apply.
+	// The get/set verbs are not part of the grammar (ADR-0034).
+	for _, args := range [][]string{
+		{"config", "get", "theme"},
+		{"config", "set", "theme", "dark"},
+		{"models", "get", "default-model"},
+		{"models", "set", "default-model", "p/m"},
+	} {
+		code, out, errOut := runMainWithIO(t, "", args...)
+		if code != 2 || out != "" || !strings.Contains(errOut, "verb is not supported") {
+			t.Errorf("%v: code=%d out=%q err=%q want verb hint", args, code, out, errOut)
+		}
+	}
+	// Old flat key aliases and the <branch>:<path> form are rejected with a
+	// hint and never apply.
 	for _, tc := range []struct {
 		args []string
 		want string
 	}{
-		{[]string{"config", "get", "theme"}, "config:theme"},
-		{[]string{"config", "get", "lang"}, "config:ui.lang"},
-		{[]string{"config", "get", "ui.lang"}, "config:ui.lang"},
-		{[]string{"config", "get", "model"}, "models:default-model"},
-		{[]string{"config", "get", "default-model"}, "models:default-model"},
-		{[]string{"config", "get", "scrollbar"}, "config:fullscreen-scrollbar"},
-		{[]string{"config", "get", "permission_mode"}, "config:permission-mode"},
-		{[]string{"config", "get", "scrolllines"}, "config:scroll-lines"},
-		{[]string{"config", "get", "tpswindowseconds"}, "config:tps-window-seconds"},
-		{[]string{"config", "get", "doubleescapeaction"}, "config:double-escape-action"},
-		{[]string{"config", "get", "hidethinkingblock"}, "config:hide-thinking-block"},
-		{[]string{"config", "get", "enableskillcommands"}, "config:enable-skill-commands"},
-		{[]string{"config", "get", "config:permission_mode"}, "config:permission-mode"},
-		{[]string{"config", "get", "config:scrollbar"}, "config:fullscreen-scrollbar"},
-		{[]string{"config", "get", "models:model"}, "models:default-model"},
+		{[]string{"config", "lang"}, "config:ui.lang"},
+		{[]string{"config", "scrollbar"}, "config:fullscreen-scrollbar"},
+		{[]string{"config", "permission_mode"}, "config:permission-mode"},
+		{[]string{"config", "tpswindowseconds"}, "config:tps-window-seconds"},
+		{[]string{"config", "config:theme"}, "we config theme"},
 	} {
 		code, out, errOut := runMainWithIO(t, "", tc.args...)
-		if code != 2 || out != "" || !strings.Contains(errOut, tc.want) || !strings.Contains(errOut, "alias") {
+		if code != 2 || out != "" || !strings.Contains(errOut, tc.want) ||
+			(!strings.Contains(errOut, "alias") && !strings.Contains(errOut, "removed")) {
 			t.Errorf("%v: code=%d out=%q err=%q want %q", tc.args, code, out, errOut, tc.want)
 		}
 	}
 	// redaction off via old surface did not modify config.yaml.
-	if cfg, err := config.LoadFile(filepath.Join(dir, "config.yaml")); err == nil && cfg.Redaction.Disable {
+	if cfg, err := config.LoadFile(filepath.Join(dir, "config.yaml")); err == nil && cfg.Redaction.EffectivePolicy() == config.RedactionPolicySend {
 		t.Errorf("removed redaction command modified config")
 	}
 }

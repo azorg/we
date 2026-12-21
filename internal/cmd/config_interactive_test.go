@@ -39,7 +39,7 @@ func TestConfigWizardInteractiveCreatesCloudModelAndSecret(t *testing.T) {
 	}
 	lines = append(lines, "Cloud M", "1M", "32K", "true", "true", secret, "1", "0.30", "1.20", "0.006", "", "USD", "Y")
 	input := strings.Join(lines, "\n") + "\n"
-	code, out, errOut := runMainWithIO(t, input, "config", "models", "--interactive")
+	code, out, errOut := runMainWithIO(t, input, "models", "--interactive")
 	if code != 0 {
 		t.Fatalf("interactive wizard: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -81,7 +81,7 @@ func TestConfigWizardInteractiveCreatesCloudModelAndSecret(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("auth.yaml mode = %v err=%v", info, err)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "auth", "print-api-key", "--provider", "cloud")
+	code, out, errOut = runMainWithIO(t, "", "auth", "print-api-key", "--provider", "cloud")
 	if code != 0 || strings.TrimSpace(out) != secret {
 		t.Fatalf("stored credential mismatch: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -114,7 +114,7 @@ func TestConfigWizardInteractiveEnterKeepsExistingAndSelector(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		lines = append(lines, "")
 	}
-	code, out, errOut := runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "models", "--interactive")
+	code, out, errOut := runMainWithIO(t, strings.Join(lines, "\n")+"\n", "models", "--interactive")
 	if code != 0 {
 		t.Fatalf("interactive update: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -150,7 +150,7 @@ func TestConfigWizardInteractiveValidationCancelAndEOF(t *testing.T) {
 	}
 	lines = append(lines, "", "bad", "1024", "", "", "", "", "9", "1", "-1", "0.30", "cancel")
 	input := strings.Join(lines, "\n") + "\n"
-	code, out, errOut := runMainWithIO(t, input, "config", "models", "--interactive")
+	code, out, errOut := runMainWithIO(t, input, "models", "--interactive")
 	if code != 0 || !strings.Contains(out, "models cancelled") {
 		t.Fatalf("cancel flow: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -170,7 +170,7 @@ func TestConfigWizardInteractiveValidationCancelAndEOF(t *testing.T) {
 		t.Errorf("cancelled wizard wrote models.yaml")
 	}
 	// EOF cancels with a non-zero status and writes nothing.
-	code, _, errOut = runMainWithIO(t, "local\n", "config", "models", "--interactive")
+	code, _, errOut = runMainWithIO(t, "local\n", "models", "--interactive")
 	if code != 1 || !strings.Contains(errOut, "models cancelled") {
 		t.Fatalf("EOF flow: code=%d err=%q", code, errOut)
 	}
@@ -178,12 +178,12 @@ func TestConfigWizardInteractiveValidationCancelAndEOF(t *testing.T) {
 		t.Errorf("EOF wizard wrote config.yaml")
 	}
 	// Non-TTY invocation without flags keeps the usage error.
-	code, _, errOut = runMainWithIO(t, "", "config", "models")
-	if code != 2 || !strings.Contains(errOut, "interactive wizard on a TTY") {
+	code, _, errOut = runMainWithIO(t, "", "models")
+	if code != 2 || !strings.Contains(errOut, "requires a TTY") {
 		t.Fatalf("non-TTY wizard: code=%d err=%q", code, errOut)
 	}
 	// --interactive rejects conflicting value flags.
-	code, _, errOut = runMainWithIO(t, "", "config", "models", "--interactive", "--provider", "local")
+	code, _, errOut = runMainWithIO(t, "", "models", "--interactive", "--provider", "local")
 	if code != 2 || !strings.Contains(errOut, "--interactive cannot be combined") {
 		t.Fatalf("conflicting interactive flags: code=%d err=%q", code, errOut)
 	}
@@ -192,19 +192,19 @@ func TestConfigWizardInteractiveValidationCancelAndEOF(t *testing.T) {
 func TestConfigCanonicalSetAndLegacySetupRejection(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, out, errOut := runMainWithIO(t, "", "config", "set", "config:compaction.enabled", "true")
+	code, out, errOut := runMainWithIO(t, "", "config", "compaction.enabled", "true")
 	if code != 0 || !strings.Contains(out, "config:compaction.enabled: true") {
 		t.Fatalf("set compaction.enabled: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:compaction.reserve-tokens", "8192")
+	code, out, errOut = runMainWithIO(t, "", "config", "compaction.reserve-tokens", "8192")
 	if code != 0 {
 		t.Fatalf("set reserve-tokens: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:compaction.keep-recent-tokens", "500")
+	code, out, errOut = runMainWithIO(t, "", "config", "compaction.keep-recent-tokens", "500")
 	if code != 0 {
 		t.Fatalf("set keep-recent-tokens: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:compaction.branch-summary", "true")
+	code, out, errOut = runMainWithIO(t, "", "config", "compaction.branch-summary", "true")
 	if code != 0 {
 		t.Fatalf("set branch-summary: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -216,11 +216,11 @@ func TestConfigCanonicalSetAndLegacySetupRejection(t *testing.T) {
 		t.Fatalf("compaction config = %+v", cfg.Compaction)
 	}
 	// Direct canonical set without a TTY works and rejects invalid values fail-closed.
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:theme", "light")
+	code, out, errOut = runMainWithIO(t, "", "config", "theme", "light")
 	if code != 0 || !strings.Contains(out, "config:theme: light") {
 		t.Fatalf("set theme: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:limits.bash-timeout-ms", "45000")
+	code, out, errOut = runMainWithIO(t, "", "config", "limits.bash-timeout-ms", "45000")
 	if code != 0 {
 		t.Fatalf("set limit: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -232,7 +232,7 @@ func TestConfigCanonicalSetAndLegacySetupRejection(t *testing.T) {
 		t.Fatalf("direct set not persisted: theme=%q limit=%d", cfg.Theme, cfg.Limits.BashTimeoutMS)
 	}
 	before, _ := os.ReadFile(filepath.Join(dir, "config.yaml"))
-	code, _, errOut = runMainWithIO(t, "", "config", "set", "config:max-tokens", "0")
+	code, _, errOut = runMainWithIO(t, "", "config", "max-tokens", "0")
 	if code == 0 || !strings.Contains(errOut, "positive integer") {
 		t.Fatalf("invalid max-tokens: code=%d err=%q", code, errOut)
 	}
@@ -245,9 +245,14 @@ func TestConfigCanonicalSetAndLegacySetupRejection(t *testing.T) {
 	if code != 2 || !strings.Contains(errOut, "requires a TTY") {
 		t.Fatalf("config non-tty: code=%d err=%q", code, errOut)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "set", "config:theme")
-	if code != 2 || !strings.Contains(errOut, "value is required") {
-		t.Fatalf("set non-tty missing value: code=%d err=%q", code, errOut)
+	// ADR-0034: the get/set verbs are gone; `<path>` alone reads the value.
+	code, out, errOut = runMainWithIO(t, "", "config", "theme")
+	if code != 0 || strings.TrimSpace(out) == "" {
+		t.Fatalf("config non-tty read: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "theme")
+	if code != 2 || !strings.Contains(errOut, "verb is not supported") {
+		t.Fatalf("set non-tty: code=%d err=%q", code, errOut)
 	}
 	// Old setup/wizard/theme commands are removed with canonical hints.
 	for _, tc := range []struct {
@@ -256,8 +261,7 @@ func TestConfigCanonicalSetAndLegacySetupRejection(t *testing.T) {
 	}{
 		{[]string{"config", "setup"}, "config"},
 		{[]string{"config", "setup", "theme", "light"}, "config"},
-		{[]string{"config", "wizard"}, "we config models"},
-		{[]string{"config", "theme", "set", "nord"}, "config:theme"},
+		{[]string{"config", "wizard"}, "we models"},
 	} {
 		code, _, errOut := runMainWithIO(t, "", tc.args...)
 		if code != 2 || !strings.Contains(errOut, tc.want) {
@@ -269,7 +273,7 @@ func TestConfigCanonicalSetAndLegacySetupRejection(t *testing.T) {
 func TestConfigKeysBranchCLIAndWizard(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, out, errOut := runMainWithIO(t, "", "config", "keys", "--defaults")
+	code, out, errOut := runMainWithIO(t, "", "keys", "--defaults")
 	if code != 0 || !strings.Contains(out, "keybindings defaults written:") {
 		t.Fatalf("keys defaults: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -277,21 +281,21 @@ func TestConfigKeysBranchCLIAndWizard(t *testing.T) {
 	if _, err := os.Stat(kbPath); err != nil {
 		t.Fatalf("keybindings.yaml missing: %v", err)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "keys", "app.model.select", "Ctrl+L, Alt+X")
-	if code != 0 || !strings.Contains(out, "applied: keybindings app.model.select=ctrl+l, alt+x") {
+	code, out, errOut = runMainWithIO(t, "", "keys", "app.model.select", "Ctrl+L, Alt+X")
+	if code != 0 || !strings.Contains(out, "app.model.select") {
 		t.Fatalf("keys direct: code=%d out=%q err=%q", code, out, errOut)
 	}
 	kb := config.LoadKeybindings(kbPath)
 	if got := kb.Action("alt+x"); got != "app.model.select" {
 		t.Fatalf("alt+x action = %q", got)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "keys", "list")
+	code, out, errOut = runMainWithIO(t, "", "keys", "list")
 	if code != 0 || !strings.Contains(out, "Keybindings:") || !strings.Contains(out, "app.model.select") {
 		t.Fatalf("keys list: code=%d out=%q err=%q", code, out, errOut)
 	}
 	// Invalid key syntax is rejected without changing the file.
 	before, _ := os.ReadFile(kbPath)
-	code, _, errOut = runMainWithIO(t, "", "config", "keys", "app.model.select", "hyper+k")
+	code, _, errOut = runMainWithIO(t, "", "keys", "app.model.select", "hyper+k")
 	if code != 1 || !strings.Contains(errOut, "invalid key") {
 		t.Fatalf("keys invalid: code=%d err=%q", code, errOut)
 	}
@@ -300,7 +304,7 @@ func TestConfigKeysBranchCLIAndWizard(t *testing.T) {
 		t.Errorf("invalid key modified keybindings.yaml")
 	}
 	// Canonical leaf path works for get/set.
-	code, out, errOut = runMainWithIO(t, "", "config", "get", "keys:app.model.select")
+	code, out, errOut = runMainWithIO(t, "", "keys", "app.model.select")
 	if code != 0 || !strings.Contains(out, "ctrl+l") {
 		t.Fatalf("keys path get: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -313,7 +317,7 @@ func TestConfigKeysBranchCLIAndWizard(t *testing.T) {
 			lines = append(lines, "")
 		}
 	}
-	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "keys", "--interactive")
+	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "keys", "--interactive")
 	if code != 0 || !strings.Contains(out, "applied: keybindings changed=1") {
 		t.Fatalf("keys wizard: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -326,7 +330,7 @@ func TestConfigKeysBranchCLIAndWizard(t *testing.T) {
 	for range config.KeyActions() {
 		lines = append(lines, "")
 	}
-	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "keys", "--interactive")
+	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "keys", "--interactive")
 	if code != 0 || !strings.Contains(out, "applied: keybindings unchanged") {
 		t.Fatalf("keys wizard unchanged: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -335,14 +339,14 @@ func TestConfigKeysBranchCLIAndWizard(t *testing.T) {
 func TestConfigBranchJSONRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, out, errOut := runMainWithIO(t, "", "config", "set", "config:theme", "gust")
+	code, out, errOut := runMainWithIO(t, "", "config", "theme", "gust")
 	if code == 0 || !strings.Contains(errOut, "unknown theme") {
 		t.Fatalf("invalid theme accepted: code=%d out=%q err=%q", code, out, errOut)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); err == nil {
 		t.Errorf("invalid theme created config.yaml")
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:ui.lang", "ru")
+	code, out, errOut = runMainWithIO(t, "", "config", "ui.lang", "ru")
 	if code != 0 || !strings.Contains(out, "config:ui.lang: ru") {
 		t.Fatalf("lang set: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -364,7 +368,7 @@ func TestConfigBranchJSONRoundTrip(t *testing.T) {
 func TestConfigShowAndValidateFilters(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", "config:theme", "nord"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "config", "theme", "nord"); code != 0 {
 		t.Fatalf("set theme: %s", errOut)
 	}
 	code, out, errOut := runMainWithIO(t, "", "config", "show", "config")
@@ -434,7 +438,7 @@ func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
 	}
 	lines = append(lines, "Qwen4 Bigpc", "", "", "", "", "", "3", "n")
 	input := strings.Join(lines, "\n") + "\n"
-	code, out, errOut := runMainWithIO(t, input, "config", "models", "--interactive")
+	code, out, errOut := runMainWithIO(t, input, "models", "--interactive")
 	if code != 0 {
 		t.Fatalf("interactive new provider: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -480,7 +484,7 @@ func TestConfigWizardInteractiveNewProviderClearsOldPrefill(t *testing.T) {
 func TestConfigWizardFlagsThinkingToolsSetAndClear(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, out, errOut := runMainWithIO(t, "", "config", "models", "add",
+	code, out, errOut := runMainWithIO(t, "", "models", "add",
 		"--provider", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:1",
 		"--model", "m1", "--thinking", "--tools")
 	if code != 0 {
@@ -494,7 +498,7 @@ func TestConfigWizardFlagsThinkingToolsSetAndClear(t *testing.T) {
 	if !m.Thinking || !m.Tools {
 		t.Fatalf("caps not enabled: %+v", m)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "add",
+	code, out, errOut = runMainWithIO(t, "", "models", "add",
 		"--provider", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:1",
 		"--model", "m1", "--thinking=false", "--tools=false", "--no-default")
 	if code != 0 {
@@ -517,7 +521,7 @@ func TestConfigWizardFlagsThinkingToolsSetAndClear(t *testing.T) {
 func TestConfigWizardFlagsWriteOnlyModels(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, out, errOut := runMainWithIO(t, "", "config", "models", "add",
+	code, out, errOut := runMainWithIO(t, "", "models", "add",
 		"--provider", "local", "--api", "ollama",
 		"--base-url", "http://127.0.0.1:1", "--model", "m1",
 		"--default-model", "local/m1")
@@ -540,7 +544,7 @@ func TestConfigWizardFlagsWriteOnlyModels(t *testing.T) {
 func TestConfigSetDoesNotCreateModelsYAML(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, out, errOut := runMainWithIO(t, "", "config", "set", "config:theme", "light")
+	code, out, errOut := runMainWithIO(t, "", "config", "theme", "light")
 	if code != 0 {
 		t.Fatalf("config set theme: code=%d out=%q err=%q", code, out, errOut)
 	}

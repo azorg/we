@@ -54,7 +54,7 @@ func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer rec.Close()
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, logger, rec)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, nil, roles, true, true, logger, rec)
 	res, err := runner(context.Background(), core.SubagentRequest{Role: "helper", Prompt: "SECRET-PROMPT", ParentModel: "mock/m1"})
 	if err != nil || res != "sub done" {
 		t.Fatalf("subagent = %q err=%v", res, err)
@@ -93,7 +93,7 @@ func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
 	// Per-role wall-clock budget cancels the subagent.
 	slow = true
 	roles = []agent.Role{{Name: "slow", MaxDurationSeconds: 1}}
-	runner = makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	runner = makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, nil, roles, true, true, nil, nil)
 	if _, err := runner(context.Background(), core.SubagentRequest{Role: "slow", Prompt: "x", ParentModel: "mock/m1"}); err == nil || !strings.Contains(err.Error(), "timed out") {
 		t.Errorf("timeout error = %v", err)
 	}
@@ -126,7 +126,7 @@ func TestSubagentRunnerInheritsBareParentModel(t *testing.T) {
 	cfg.LastModel = "second/m2"
 	cfg.SubagentMaxDepth = 1
 	roles := []agent.Role{{Name: "helper"}}
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, nil, roles, true, true, nil, nil)
 	// core.Run passes the bare core.Options.Model identifier as ParentModel.
 	res, err := runner(context.Background(), core.SubagentRequest{Role: "helper", Prompt: "x", ParentModel: "m1"})
 	if err != nil || res != "sub done" {
@@ -161,7 +161,7 @@ func TestSubagentRunnerReportsUsage(t *testing.T) {
 	cfg.DefaultModel = "mock/m1"
 	cfg.SubagentMaxDepth = 1
 	roles := []agent.Role{{Name: "helper"}}
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, nil, roles, true, true, nil, nil)
 	reported := 0
 	var got core.Usage
 	res, err := runner(context.Background(), core.SubagentRequest{
@@ -203,7 +203,7 @@ func TestSubagentRunnerReportsPricedUsage(t *testing.T) {
 	cfg.DefaultModel = "mock/m1"
 	cfg.SubagentMaxDepth = 1
 	roles := []agent.Role{{Name: "helper"}}
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, nil, roles, true, true, nil, nil)
 	var got core.Usage
 	if _, err := runner(context.Background(), core.SubagentRequest{
 		Role: "helper", Prompt: "x", ParentModel: "mock/m1",
@@ -240,8 +240,8 @@ func TestSubagentRunnerEmitsEvents(t *testing.T) {
 	cfg.DefaultModel = "mock/m1"
 	cfg.SubagentMaxDepth = 1
 	roles := []agent.Role{{Name: "helper"}}
-	red := redact.NewDefault()
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, red, roles, true, true, nil, nil)
+	red := redact.New(redact.Options{Enabled: true, Policy: redact.PolicyMask})
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, red, nil, roles, true, true, nil, nil)
 	var events []core.Event
 	rawPrompt := "check alice@example.com"
 	if _, err := runner(context.Background(), core.SubagentRequest{
@@ -319,7 +319,7 @@ func TestSubagentRunnerEmitsEventStatus(t *testing.T) {
 	cfg.DefaultModel = "mock/m1"
 	cfg.SubagentMaxDepth = 1
 	roles := []agent.Role{{Name: "helper"}}
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, nil, roles, true, true, nil, nil)
 	cases := []struct {
 		name string
 		ctx  func() context.Context
@@ -397,7 +397,7 @@ func TestSubagentRunnerEmitsNestedEvents(t *testing.T) {
 	cfg.DefaultModel = "mock/m1"
 	cfg.SubagentMaxDepth = 2
 	roles := []agent.Role{{Name: "helper"}}
-	runner := makeSubagentRunner(cfg, ws, core.PermissionFullAccess, nil, nil, roles, true, true, nil, nil)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionFullAccess, nil, nil, nil, roles, true, true, nil, nil)
 	var events []core.Event
 	res, err := runner(context.Background(), core.SubagentRequest{
 		Role: "helper", Prompt: "x", ParentModel: "mock/m1", ID: "s1",

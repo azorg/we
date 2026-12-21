@@ -593,13 +593,15 @@ func (s *session) sayHighlightedTrustHelp(text string) {
 	}
 	s.ensureBlankLine()
 	s.separateWelcome()
+	var lines []string
 	for _, line := range strings.Split(text, "\n") {
 		clean := sanitize(line)
-		if s.colors {
+		if s.colors && !containsSGR(clean) {
 			clean = s.highlightTrustHelpLine(clean)
 		}
-		s.transcript = append(s.transcript, clean)
+		lines = append(lines, clean)
 	}
+	s.appendElement(transcriptElement{Kind: entryService, Lines: lines})
 }
 
 func isTrustHelpOutput(output string) bool {

@@ -39,7 +39,7 @@ func TestConfigTreePiSettingsSetGetAndValidation(t *testing.T) {
 		{"config:skills", "/tmp/skill"},
 	}
 	for _, st := range steps {
-		out := s.handleCommand("/config set " + st.path + " " + st.value)
+		out := s.handleCommand("/config " + strings.TrimPrefix(st.path, "config:") + " " + st.value)
 		if !strings.Contains(out, "applied: "+st.path+"=") {
 			t.Errorf("set %s=%s -> %q", st.path, st.value, out)
 		}
@@ -60,19 +60,19 @@ func TestConfigTreePiSettingsSetGetAndValidation(t *testing.T) {
 		{"config:markdown.mermaid", "final"},
 		{"config:terminal.showImages", "false"},
 	} {
-		out := s.handleCommand("/config get " + tc.path)
+		out := s.handleCommand("/config " + strings.TrimPrefix(tc.path, "config:"))
 		if !strings.Contains(out, tc.want) {
 			t.Errorf("get %s -> %q want %q", tc.path, out, tc.want)
 		}
 	}
 	before, _ := config.Load("")
-	if out := s.handleCommand("/config set config:tools.defaultTools read,+bash"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config tools.defaultTools read,+bash"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid defaultTools accepted: %q", out)
 	}
-	if out := s.handleCommand("/config set config:telemetry true"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config telemetry true"); !strings.Contains(out, "error:") {
 		t.Errorf("telemetry true accepted: %q", out)
 	}
-	if out := s.handleCommand("/config set config:editorPaddingX 4"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config editorPaddingX 4"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid editorPaddingX accepted: %q", out)
 	}
 	after, _ := config.Load("")
@@ -80,7 +80,7 @@ func TestConfigTreePiSettingsSetGetAndValidation(t *testing.T) {
 		t.Errorf("invalid TUI settings modified config: before=%+v after=%+v", before, after)
 	}
 	for _, path := range []string{"config:tools.defaultTools", "config:defaultProvider", "config:markdown.mermaid", "config:packages"} {
-		if out := s.handleCommand("/config unset " + path); !strings.Contains(out, "unset: "+path) {
+		if out := s.handleCommand("/config unset " + strings.TrimPrefix(path, "config:")); !strings.Contains(out, "unset: "+path) {
 			t.Errorf("unset %s -> %q", path, out)
 		}
 	}

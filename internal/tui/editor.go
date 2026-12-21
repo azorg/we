@@ -675,9 +675,22 @@ func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow in
 	s.cursor = target.start + editorRuneIndexAtVisualCol(s.editBuffer[target.start:target.end], moveCol)
 }
 
+// inputHistoryDisabled reports whether the active prompt is a transient modal
+// question whose answers must not be stored in or recalled from the shared
+// chat input history.
+func (s *session) inputHistoryDisabled() bool {
+	if s.wizard || s.energyWizard || s.trustPrompt || s.trustMenu != nil ||
+		s.cfgMenu != nil || s.modelMenu != nil || s.picker != "" ||
+		s.pendingApproval != nil || s.pendingRedaction != nil ||
+		s.searchOpen || s.observing != "" {
+		return true
+	}
+	return s.ui != nil && s.ui.hasDialog()
+}
+
 // historyPrevious loads the previous history entry into the editor.
 func (s *session) historyPrevious() {
-	if len(s.hist) == 0 {
+	if s.inputHistoryDisabled() || len(s.hist) == 0 {
 		return
 	}
 	if s.histIdx == len(s.hist) {
@@ -693,6 +706,9 @@ func (s *session) historyPrevious() {
 
 // historyNext loads the next history entry or restores the draft.
 func (s *session) historyNext() {
+	if s.inputHistoryDisabled() {
+		return
+	}
 	if s.histIdx < len(s.hist)-1 {
 		s.histIdx++
 		s.editBuffer = []rune(s.hist[s.histIdx])
@@ -749,6 +765,9 @@ func (s *session) moveDown() {
 }
 
 func (s *session) recordHistory(text string) {
+	if s.inputHistoryDisabled() {
+		return
+	}
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
@@ -1167,7 +1186,6 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		line := string(s.editBuffer)
 		s.editBuffer = nil
 		s.cursor = 0
-		s.scroll = 0
 		if strings.TrimSpace(line) != "" {
 			s.recordHistory(line)
 		}
@@ -1299,9 +1317,15 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 	case "app.tool.toggle":
 		s.toolExpanded = !s.toolExpanded
+		if s.toolExpanded {
+			s.toolsRevealed = true
+		}
 		s.sayService("tool output: " + map[bool]string{true: "expanded", false: "collapsed"}[s.toolExpanded])
 	case "app.thinking.toggle":
 		s.thinkingExpanded = !s.thinkingExpanded
+		if s.thinkingExpanded {
+			s.thinkingRevealed = true
+		}
 		if s.hideThinking {
 			s.hideThinking = false
 		}
@@ -1749,12 +1773,12 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 
 func (s *session) scrollTop() {
 	s.touchScrollbar()
-	s.scroll = scrollMaxOffset
+	s.setScrollOffset(scrollMaxOffset)
 }
 
 func (s *session) scrollBottom() {
 	s.touchScrollbar()
-	s.scroll = 0
+	s.setScrollOffset(0)
 }
 
 func (s *session) scrollStep() int {
@@ -1775,10 +1799,7 @@ func (s *session) scrollWheel(lines int) {
 		return
 	}
 	s.touchScrollbar()
-	s.scroll += lines
-	if s.scroll < 0 {
-		s.scroll = 0
-	}
+	s.setScrollOffset(s.scroll + lines)
 }
 
 func (s *session) scrollUp() {
@@ -1791,10 +1812,11 @@ func (s *session) scrollUp() {
 			page = 1
 		}
 	}
-	s.scroll += page
-	if max := len(s.transcript); s.scroll > max {
-		s.scroll = max
+	next := s.scroll + page
+	if max := len(s.transcript); next > max {
+		next = max
 	}
+	s.setScrollOffset(next)
 }
 
 func (s *session) scrollDown() {
@@ -1807,10 +1829,7 @@ func (s *session) scrollDown() {
 			page = 1
 		}
 	}
-	s.scroll -= page
-	if s.scroll < 0 {
-		s.scroll = 0
-	}
+	s.setScrollOffset(s.scroll - page)
 }
 
 func (s *session) filteredModels() []config.ModelEntry {
@@ -2295,7 +2314,8 @@ func (s *session) handleApprovalKey(b byte) {
 	}
 	d := approvalDecisionFromRaw(string(b), call.req)
 	s.pendingApproval = nil
-	s.transcript = append(s.transcript, approvalDecisionLine(d, call.req))
+	line := approvalDecisionLine(d, call.req)
+	s.appendElement(transcriptElement{Kind: entryService, Lines: []string{line}, Roles: []string{classifyServiceRole(line)}})
 	select {
 	case call.resp <- d:
 	default:

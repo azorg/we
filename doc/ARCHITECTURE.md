@@ -31,10 +31,13 @@ internal/i18n/           каталоги RU/EN, переключение, fallb
 internal/core/           UI-agnostic stateful цикл агента: Agent (Run/Steer/
                          FollowUp, хуки PrepareRequest/TransformContext/
                          FinishTurn/BeforeToolCall/AfterToolCall, очереди,
-                         compaction, overflow/usage-limit recovery) и
-                         совместимая обёртка core.Run; Result/Event,
+                         compaction, overflow/usage-limit recovery, мягкий
+                         checkpoint max-steps с авто-продолжением продуктивных
+                         окон, Result.Outcome/FinishReason) и совместимая
+                         обёртка core.Run; Event (включая step_checkpoint),
                          права/подтверждения, действия
-internal/session/        JSONL-сессии (Save/Load/Latest/List), общий для UI
+internal/session/        JSONL-сессии (Save/Load/Latest/List) + custom
+                         run-outcome (типизированный исход хода), общий для UI
 cmd/we/                  CLI/TUI-фронтенд (CLI; TUI по SPEC-T)
 cmd/we-web/ (позже)      web-фронтенд (HTTP/SSE/WS) над internal/core
 cmd/we-gui/ (позже)      GUI-фронтенд на Fyne (CGO только здесь)
@@ -91,14 +94,20 @@ prompt, attachments) (Result, error)`, `Steer`/`FollowUp`/
 `QueuedPrompts`/`DequeueQueues`, `Messages`, `Usage`) с хуками
 `PrepareRequest`/`TransformContext`/`FinishTurn`/`BeforeToolCall`/
 `AfterToolCall`, встроенной компакцией между запросами,
-overflow-восстановлением и опциональным ожиданием сброса usage-limit;
-`core.Run(ctx, Options, prompt)` — тонкая совместимая обёртка над свежим
-`Agent` для CLI/RPC/субагентов/тестов. `Options{History, OnEvent, Mode,
-Registry, Client, Compaction*, AutoContinueAtUsageLimit, ...}`,
-`Event{Type, Tool, Output, Delta, IsError, Retry*}` (включая `turn_end`,
-`user_message`, `retry`); `internal/session` — JSONL
-`Save/Load/Latest/List`. UI (TUI через `QueueController`, CLI/RPC через
-`core.Run`) не дублирует очереди/компакцию/цикл агента.
+overflow-восстановлением, опциональным ожиданием сброса usage-limit и
+мягким checkpoint `max-steps` (продуктивные окна продолжаются
+автоматически, `EventStepCheckpoint`/`step_checkpoint`; жёсткие пределы —
+ресурсные бюджеты, progress stall, ошибка провайдера после ретраев,
+отмена); `core.Run(ctx, Options, prompt)` — тонкая совместимая обёртка над
+свежим `Agent` для CLI/RPC/субагентов/тестов.
+`Options{History, OnEvent, Mode, Registry, Client, Compaction*,
+AutoContinueAtUsageLimit, ...}`, `Event{Type, Tool, Output, Delta, IsError,
+Retry*, Step, Window, MaxSteps}` (включая `turn_end`, `user_message`,
+`retry`, `step_checkpoint`); `Result.Outcome` (`FinishReason`, счётчики,
+маскированная ошибка; расширение `agent_settled`); `internal/session` —
+JSONL `Save/Load/Latest/List` и custom `run-outcome` (ADR-0033). UI (TUI
+через `QueueController`, CLI/RPC через `core.Run`) не дублирует очереди/
+компакцию/цикл агента, а сохраняет `Outcome` в сессии.
 
 ## 2. Зависимости слоёв
 
@@ -125,15 +134,17 @@ internal/diag -> config, ext, llm, secrets (read-only)
 
 1. **CLI:** args → `internal/cmd` (global flags, команда, pass-through) →
    applet (`run`, `config`, `tui`, `session`, `ext`, `pack`, `doctor`,
-   `audit`, `snapshot`, `diag`); ветки `config`/`models`/`keys`/`mcp`/
-   `permissions`/`trust`/`auth` обслуживаются единым `we config` →
+   `audit`, `snapshot`, `diag`); восемь команд по файлам состояния
+   `config`/`models`/`keys`/`mcp`/`permissions`/`trust`/`auth`/`redaction`
+   (ADR-0034) →
    text/JSON/RPC вывод.
 2. **TUI:** `internal/tui` → `internal/core` (stateful `Agent`, действия/
    события) → `llm/core/tools/ext`; UI-события/стриминг/`turn_end`/
    `user_message`/`retry` → рендер; очередь steering/follow-up и её
    отображение принадлежат `core.Agent` (TUI использует `QueueController`
    и `pendingZoneLines`), собственная очередь/авто-компакция в TUI не
-   дублируются.
+   дублируются; `step_checkpoint` показывается служебным статусом,
+   `Outcome` сохраняется в `run-outcome`.
 3. **LLM-запрос:** `core` → `llm.Provider.Stream` → адаптер (HTTP/SSE/WS) →
    события (text/thinking/tool_call/usage/error/retry) → `core` →
    TUI/JSON/CLI; transient retry (429/502/503/504/сеть до первой дельты) и
@@ -147,14 +158,14 @@ internal/diag -> config, ext, llm, secrets (read-only)
 5. **Расширение:** манифест → валидация/права → рантайм (prompt/MCP/
    skill/Lua/JSON-RPC) → capability-вызовы → события/регистрации.
 6. **Файл конфигурации/мастер:** `tui`/CLI адаптер → `pkg/menu.Session`
-   (дерево/`TAB`/`View`, общий токен пути `<ветка>:<путь>` с
-   необязательным ведущим `/`; активная карта алиасов пуста, движок
-   поддерживает явные алиасы) → `internal/config` (`Source`/каталог схемы,
+   (дерево файла/`TAB`/`View`, путь листа внутри команды без префикса;
+   активная карта алиасов пуста, движок поддерживает явные алиасы) →
+   `internal/config` (`Source`/каталог схемы,
    yconf; комментарии/атомарно) → `secrets` (0600) → проверка провайдера
    → сохранение. Файловые операции `we config init|path|migrate|edit|reset`
-   остаются CLI-only; `auth print-*` — явные операции ветки. `/model`
-   использует тот же `pkg/menu` в режиме выбора (активная модель сессии),
-   не меняя `models:default-model`; Ctrl+S-сохранение значения по умолчанию
+   остаются CLI-only; `auth print-*` — явные операции команды `auth`.
+   `/model` использует тот же `pkg/menu` в режиме выбора (активная модель
+   сессии), не меняя `default-model`; Ctrl+S-сохранение значения по умолчанию
    и действие `app.model.save` удалены.
 
 ## 4. Пакеты и ответственность

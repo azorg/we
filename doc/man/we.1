@@ -36,37 +36,41 @@ model (\fBproxy\fR); priority is model > provider > global. Formats are
 \fIhttp://[user:password@]host[:port]\fR (default port 3128) and
 \fIsocks5://[user:password@]host[:port]\fR (default port 1080); credentials
 are optional, and proxy passwords are never logged or echoed. TUI
-\fB/config\fR (branch \fBmodels\fR and leaf \fBconfig:http-proxy\fR) shows
-format and default-port hints.
+\fB/config\fR (leaf \fBhttp-proxy\fR) and \fB/models\fR show format and
+default-port hints.
 .SH COMMANDS
 .TP
 .B run \fR[\fIflags\fR] \fIprompt\fR...
 Run one prompt through the tool-using agent loop and print the assistant text.
 .TP
-.B config \fR[<get|set|unset|show|validate|reload> ... | <branch> <operation> ...] [options]
-Single configuration/state tree shared with the TUI. Branches map to files:
+.B config \fR[<path> [<value>] | unset <path> | show|validate|reload ...]
+Edit \fIconfig.yaml\fR. Every state file has its own top-level command:
 \fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR (\fImodels.yaml\fR),
 \fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR (\fImcp.yaml\fR),
 \fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR),
-\fBauth\fR (\fIauth.yaml\fR). Canonical leaf paths use
-\fB<branch>:<path>\fR (for example \fBconfig:theme\fR,
-\fBconfig:ui.lang\fR, \fBmodels:default-model\fR; an optional leading
-\fB/\fR is accepted). Without arguments on a TTY the interactive tree opens
-at the root (\fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR,
+\fBauth\fR (\fIauth.yaml\fR), \fBredaction\fR (policy operations). A leaf
+path is given inside its own command without a prefix (for example
+\fBtheme\fR, \fBui.lang\fR, \fBpermission-mode\fR, \fBhttp-proxy\fR;
+an optional leading \fB/\fR is accepted). Grammar: \fB<command> <path>\fR
+prints a value, \fB<command> <path> <value>\fR sets it, \fB<command>
+unset <path>\fR resets it; \fBTAB\fR completes the path and cycles the
+allowed values. Without arguments on a TTY the interactive tree of the file
+opens (\fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR,
 typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels);
-without a TTY it prints usage. Direct forms: \fBget|set|unset <path>
-[<value>]\fR and \fBshow|validate|reload [<target>]\fR. Branch operations:
-\fBconfig show|validate|reload|redaction status|preview\fR;
+without a TTY it prints usage. Operations:
+\fBconfig show|validate|reload\fR;
 \fBmodels list|add|edit|remove|provider|model|energy|calibrate\fR;
 \fBkeys list|reset|--defaults|<action> <keys|default|disable>\fR;
 \fBmcp list|add|remove|enable|disable|expose|probe|call|login|logout\fR;
 \fBpermissions list|allow|deny|revoke|reset|read-all|all|mode\fR;
 \fBtrust status|allow|deny|reset|list\fR;
-\fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR.
+\fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR;
+\fBredaction status|policy|reset|preview\fR.
 CLI-only file operations are \fBinit\fR, \fBpath\fR, \fBmigrate\fR,
-\fBedit\fR and \fBreset\fR. Removed top-level commands and aliases return
-a canonical hint without execution. Secret leaves are hidden in general
-get/show/list; only explicit \fBauth print-*\fR operations print
+\fBedit\fR and \fBreset\fR on \fBwe config\fR. Removed forms
+(\fBwe config <branch>\fR, \fB<branch>:<path>\fR, the \fBget\fR/\fBset\fR
+verbs) return a canonical hint without execution. Secret leaves are hidden
+in general output; only explicit \fBauth print-*\fR operations print
 credentials.
 .TP
 .B tui \fR[flags]
@@ -144,7 +148,7 @@ Provider name; defaults to the configured default provider.
 Model identifier or \fIprovider/model[:thinking]\fR.
 .TP
 .BI \-\-api-key " KEY"
-API key override. Prefer environment variables or \fBwe config auth set\fR.
+API key override. Prefer environment variables or \fBwe auth set\fR.
 .TP
 .BI \-\-base-url " URL"
 Provider API base URL override.
@@ -177,7 +181,7 @@ List configured models matching optional search text and exit.
 Maximum response tokens per model call.
 .TP
 .BI \-\-max-steps " N"
-Maximum model/tool steps before a final text-only summary.
+Step checkpoint interval; productive windows continue automatically (ADR-0033).
 .SH ENVIRONMENT
 .TP
 .B WE_AGENT_DIR
@@ -238,7 +242,7 @@ or secret files. Shell commands run under a guard (no su/sudo privilege
 escalation, destructive or network commands denied by default) with sanitized
 environment, timeouts and bounded output. Sensitive data (secrets, email,
 URLs, PII, absolute paths) is reversibly masked before sending to LLM
-providers and restored on receive (redaction.enabled default true). Secrets
+providers and restored on receive (redaction.policy default ask). Secrets
 are read from environment variables or \fIauth.yaml\fR/\fIauth.json\fR and are not printed.
 Project resources require trust. OS-level sandboxing is planned; until then use
 a container, virtual machine or dedicated user for untrusted or unattended
@@ -251,30 +255,30 @@ we --no-session -- "-leading dash prompt"
 we -p "explain internal/cmd"
 we run --model local/llama3.1 "list Go files"
 we config
-we config get config:theme
-we config set config:theme gost
-we config set config:ui.lang ru
-we config set config:permission-mode ask
-we config set models:default-model local/llama3.1
-we config unset config:theme
+we config theme
+we config theme gost
+we config ui.lang ru
+we config permission-mode ask
+we models default-model local/llama3.1
+we config theme
 we config show
 we config show models
 we config validate
 we config reload
-we config models
-we config models list --json
-we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
-we config models energy local/q --power-watts 220 --energy-price-kwh 0.15
-we config models calibrate local/q --power-watts 220 --runs 3
-we config keys --defaults
-we config keys app.model.select "Ctrl+L, Alt+X"
-we config mcp list
-we config permissions read-all
-we config permissions all --scope session
-we config trust status
-we config auth status --provider anthropic
-we config redaction status --json
-we config redaction preview "alice@example.com"
+we models
+we models list --json
+we models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we models energy local/q --power-watts 220 --energy-price-kwh 0.15
+we models calibrate local/q --power-watts 220 --runs 3
+we keys --defaults
+we keys app.model.select "Ctrl+L, Alt+X"
+we mcp list
+we permissions read-all
+we permissions all --scope session
+we trust status
+we auth status --provider anthropic
+we redaction status --json
+we redaction preview "alice@example.com"
 we config init
 we config edit
 we run -h
@@ -285,7 +289,7 @@ The interactive TUI uses one command registry; every command below supports
 live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 \fB/<command> \-h\fR/\fB\-\-help\fR (without executing the action):
 .PP
-Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR.
+Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
 Privacy: \fB/preview-request\fR.
 .PP
@@ -301,7 +305,7 @@ Local read-only commands (no LLM call): \fB/pwd\fR shows the absolute session wo
 .PP
 Dynamic (when enabled): \fB/skill:<name>\fR and \fB/<prompt-template>\fR.
 .PP
-\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config set config:tps-window-seconds 5\fR, \fB/config set config:tps-window-seconds 5\fR). \fB/config\fR opens the unified configuration/state tree shared with CLI: \fB/config <branch>\fR enters a branch, \fB/config <branch> <operation> [args]\fR runs a branch operation, and \fB/config get|set|unset <branch:path> [<value>]\fR or \fB/config show|validate|reload [<target>]\fR apply directly. Branches are \fBconfig\fR, \fBmodels\fR, \fBkeys\fR, \fBmcp\fR, \fBpermissions\fR, \fBtrust\fR and \fBauth\fR; canonical paths follow \fB<branch>:<path>\fR (for example \fBconfig:theme\fR, \fBconfig:ui.lang\fR, \fBconfig:permission-mode\fR, \fBmodels:default-model\fR). \fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR, typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels. \fB/config models\fR covers providers, models, credentials, default-model, energy and calibration; \fB/config keys\fR lists/edits keybindings in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured combinations) and \fB/config keys --defaults\fR writes defaults without a wizard. \fB/model\fR selects the active session model through the shared selection menu and does not change \fBmodels:default-model\fR (Ctrl+S default save is removed). Approval/trust prompts remain active. Subagents of the current turn are observable live: the full footer shows \fBsub:<running>/<total>\fR while working, a tab bar \fB1 main | 2 <id> <role> <glyph>\fR appears above the editor, \fBAlt+A\fR (or clicking \fBsub:\fR) opens the live subagent picker, \fBAlt+]\fR/\fBAlt+[\fR and \fBAlt+1..9\fR switch tabs, and each subagent tab is read-only (editor hidden, input ignored, \fBEsc\fR returns to main) with its own observation footer; the task prompt is shown in the editor area as one \fBexpand\fR rule (collapsed) or two \fBprompt\fR/\fBhide\fR rules with the text between them (\fBAlt+Down\fR or clicking the lower rule), and finished tabs close with \fBAlt+W\fR. JSON/RPC events include \fBsubagent_start\fR/\fBsubagent_end\fR and \fBagent_id\fR/\fBagent_role\fR. Multiple subagents may run in parallel (\fBlimits.parallel-subagents\fR); approvals are asked sequentially before launch and the tabs/badge show all concurrently running subagents.
+\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config tps-window-seconds 5\fR, \fB/config tps-window-seconds 5\fR). Every state file has its own command: \fB/config\fR (\fIconfig.yaml\fR), \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR and \fB/redaction\fR. \fB/config <path>\fR prints a value, \fB/config <path> <value>\fR sets it, \fB/config unset <path>\fR resets it, and \fB/config show|validate|reload [<target>]\fR apply directly; paths are given inside the command without a prefix (for example \fBtheme\fR, \fBui.lang\fR, \fBpermission-mode\fR). \fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR, typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels. \fB/models\fR covers providers, models, credentials, default-model, energy and calibration; \fB/keys\fR lists/edits keybindings in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured combinations) and \fB/keys --defaults\fR writes defaults without a wizard. \fB/model\fR selects the active session model through the shared selection menu and does not change \fBdefault-model\fR (Ctrl+S default save is removed). Approval/trust prompts remain active. Subagents of the current turn are observable live: the full footer shows \fBsub:<running>/<total>\fR while working, a tab bar \fB1 main | 2 <id> <role> <glyph>\fR appears above the editor, \fBAlt+A\fR (or clicking \fBsub:\fR) opens the live subagent picker, \fBAlt+]\fR/\fBAlt+[\fR and \fBAlt+1..9\fR switch tabs, and each subagent tab is read-only (editor hidden, input ignored, \fBEsc\fR returns to main) with its own observation footer; the task prompt is shown in the editor area as one \fBexpand\fR rule (collapsed) or two \fBprompt\fR/\fBhide\fR rules with the text between them (\fBAlt+Down\fR or clicking the lower rule), and finished tabs close with \fBAlt+W\fR. JSON/RPC events include \fBsubagent_start\fR/\fBsubagent_end\fR and \fBagent_id\fR/\fBagent_role\fR. Multiple subagents may run in parallel (\fBlimits.parallel-subagents\fR); approvals are asked sequentially before launch and the tabs/badge show all concurrently running subagents.
 See \fIdoc/SPEC/SPEC-V-tui-commands.md\fR and \fIdoc/manual/guide.en.md\fR.
 .SH SEE ALSO
 .BR we-config (1),

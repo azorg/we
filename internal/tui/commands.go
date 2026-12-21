@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/pkg/compaction"
@@ -108,7 +109,7 @@ func (s *session) hotkeysText() string {
 		kb = LoadKeybindings("")
 	}
 	var b strings.Builder
-	b.WriteString("Active keybindings (edit in /config keys or ~/.we/keybindings.yaml):")
+	b.WriteString("Active keybindings (edit in /keys or ~/.we/keybindings.yaml):")
 	for _, action := range keyActions {
 		fmt.Fprintf(&b, "\n  %-34s %-34s %s", action, kb.KeysText(action), keyActionDesc[action])
 	}
@@ -151,7 +152,7 @@ func (s *session) handleScopedModels() string {
 
 func (s *session) handleNewSession() string {
 	s.history = nil
-	s.scroll = 0
+	s.resetScrollFollow()
 	s.webToolsEnabled = false
 	if s.store != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
@@ -201,6 +202,17 @@ func removeLastCustom(entries []sessionpkg.CustomEntry, customType string) []ses
 		out = append(out, e)
 	}
 	return out
+}
+
+// recordRunOutcome stores the typed run outcome in the current session so
+// postmortem/recovery do not depend on the process transcript (ADR-0033).
+func (s *session) recordRunOutcome(res core.Result) {
+	if s.sess == nil || res.Outcome.Reason == "" {
+		return
+	}
+	if err := s.sess.SetRunOutcome(res.Outcome); err != nil {
+		s.sayService("warning: save run outcome: " + err.Error())
+	}
 }
 
 func (s *session) saveCurrentSession(ctx context.Context) {
@@ -746,7 +758,7 @@ func (s *session) handleCompact(args []string) (result string) {
 		res = compaction.Compact(s.history, opts)
 	}
 	s.history = res.Messages
-	s.scroll = 0
+	s.resetScrollFollow()
 	s.saveCurrentSession(context.Background())
 	if archive != "" {
 		return fmt.Sprintf("compacted: removed=%d kept=%d archived=%s", res.Removed, res.Kept, archive)

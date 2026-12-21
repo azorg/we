@@ -181,12 +181,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: append-system-prompt: %v\n", err)
 		return 1
 	}
-	var redaction *redact.Engine
-	if !cfg.Redaction.Disable {
-		redaction = redact.New(redactionOptions(cfg))
-	} else {
-		redaction = redact.New(redact.Options{Enabled: false})
-	}
+	redaction := redact.New(redactionOptionsForWorkspace(cfg, workDir))
+	redApprover := newCLIRedactionApprover(streams)
 	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: permissions: %v\n", err)
@@ -204,7 +200,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
 	logger := newStderrLogger(cfg, streams.Stderr)
-	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext, trustedProject, logger, auditRec)
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, redApprover, roles, noContext, trustedProject, logger, auditRec)
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
 	if !noMCP && !noTools {
@@ -312,7 +308,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		if len(cfg.ListModels()) == 0 {
-			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we config models` or `we tui`")
+			fmt.Fprintln(streams.Stderr, "we run: hint: no providers or models configured; run `we models` or `we tui`")
 		}
 		return 2
 	}
@@ -361,8 +357,8 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			if envHint == "" {
 				envHint = "the provider API key env"
 			}
-			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we config auth set)\n", resolved.Ref, envHint)
-			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we config models` (CLI), `we tui`, or `we config auth set --provider %s --api-key-stdin`\n", resolved.Provider)
+			fmt.Fprintf(streams.Stderr, "we run: missing API key for %s (set %s, pass --api-key, or run we auth set)\n", resolved.Ref, envHint)
+			fmt.Fprintf(streams.Stderr, "we run: hint: no provider credential is configured; run `we models` (CLI), `we tui`, or `we auth set --provider %s --api-key-stdin`\n", resolved.Provider)
 			return 2
 		}
 	}
@@ -548,19 +544,21 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
 	}
 	res, err := core.Run(sigCtx, core.Options{
-		WorkDir:            workDir,
-		Model:              resolved.Model,
-		MaxTokens:          maxTokens,
-		MaxSteps:           maxSteps,
-		Mode:               permMode,
-		Registry:           registry,
-		Client:             client,
-		History:            history,
-		Permissions:        permSvc,
-		Redaction:          redaction,
-		SystemPrompt:       systemText,
-		AppendSystemPrompt: appendText,
-		Subagents:          subagents,
+		WorkDir:               workDir,
+		Model:                 resolved.Model,
+		MaxTokens:             maxTokens,
+		MaxSteps:              maxSteps,
+		Mode:                  permMode,
+		Registry:              registry,
+		Client:                client,
+		History:               history,
+		Permissions:           permSvc,
+		Redaction:             redaction,
+		RedactionApprover:     redApprover,
+		RedactionPolicyUpdate: redactionPolicyUpdate(workDir),
+		SystemPrompt:          systemText,
+		AppendSystemPrompt:    appendText,
+		Subagents:             subagents,
 		SubagentEvents: func() func(core.Event) {
 			if jsonOut != nil {
 				return onEvent
@@ -595,12 +593,15 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			sess.Header.Cwd = workDir
 			sess.Header.Model = resolved.Ref
 			sess.Messages = res.Messages
+			if res.Outcome.Reason != "" {
+				_ = sess.SetRunOutcome(res.Outcome)
+			}
 			if saveErr := store.Save(ctx, sess); saveErr != nil {
 				fmt.Fprintf(streams.Stderr, "we run: save session: %v\n", saveErr)
 			}
 		}
 		if jsonOut != nil {
-			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error()})
+			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error(), "outcome": res.Outcome})
 		}
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1
@@ -610,6 +611,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		sess.Header.Cwd = workDir
 		sess.Header.Model = resolved.Ref
 		sess.Messages = res.Messages
+		if res.Outcome.Reason != "" {
+			_ = sess.SetRunOutcome(res.Outcome)
+		}
 		if err := store.Save(ctx, sess); err != nil {
 			if jsonOut != nil {
 				jsonOut.emit("error", map[string]any{"source": "session", "message": err.Error()})
@@ -625,7 +629,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	if jsonOut != nil {
 		jsonOut.emit("message", map[string]any{"role": "assistant", "text": res.Text})
 		jsonOut.emit("usage", usageJSON(res.Usage))
-		jsonOut.emit("done", map[string]any{"text": res.Text})
+		jsonOut.emit("done", map[string]any{"text": res.Text, "outcome": res.Outcome})
 		return 0
 	}
 	fmt.Fprintln(streams.Stdout, res.Text)
@@ -679,7 +683,7 @@ func resolveRunRef(cfg config.Config, provider, model string) (string, error) {
 	if strings.TrimSpace(cfg.DefaultModel) != "" {
 		return cfg.DefaultModel, nil
 	}
-	return "", errors.New("no model configured (set default-model, pass --model, or run `we config models` / `we tui`)")
+	return "", errors.New("no model configured (set default-model, pass --model, or run `we models` / `we tui`)")
 }
 
 // EOF: "run.go"

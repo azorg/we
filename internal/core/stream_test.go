@@ -39,7 +39,7 @@ func (f *streamFakeClient) MessagesStream(ctx context.Context, req llm.Request, 
 
 func TestRunStreamsDecodedDeltas(t *testing.T) {
 	client := &streamFakeClient{}
-	engine := redact.NewDefault()
+	engine := redact.New(redact.Options{Enabled: true, Policy: redact.PolicyMask})
 	var events []Event
 	res, err := Run(context.Background(), Options{
 		WorkDir:   t.TempDir(),

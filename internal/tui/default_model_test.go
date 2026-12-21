@@ -129,7 +129,7 @@ func TestTUIConfigModelsWizardAcceptsLastSelector(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	input := "/config models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\nllama3.1\n\nLlama 3.1\n\n\n\n\nkey\n3\nlast\n/quit\n"
+	input := "/models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\nllama3.1\n\nLlama 3.1\n\n\n\n\nkey\n3\nlast\n/quit\n"
 	var out strings.Builder
 	if err := New().Run(t.Context(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},

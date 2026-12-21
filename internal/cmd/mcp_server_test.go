@@ -52,7 +52,7 @@ func TestMcpServerHelpAndUsage(t *testing.T) {
 func TestConfigMCPAddBuiltinFirefox(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	code, out, errOut := runMain(t, "config", "mcp", "add", "--builtin", "firefox", "--exposure", "direct")
+	code, out, errOut := runMain(t, "mcp", "add", "--builtin", "firefox", "--exposure", "direct")
 	if code != 0 {
 		t.Fatalf("add builtin: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -71,11 +71,11 @@ func TestConfigMCPAddBuiltinFirefox(t *testing.T) {
 	if srv.Command != exe || len(srv.Args) != 2 || srv.Args[0] != "mcp-server" || srv.Args[1] != "firefox" {
 		t.Fatalf("builtin server = %+v, want command=%q args=[mcp-server firefox]", srv, exe)
 	}
-	code, _, errOut = runMain(t, "config", "mcp", "add", "bad", "--builtin", "nope")
+	code, _, errOut = runMain(t, "mcp", "add", "bad", "--builtin", "nope")
 	if code != 2 || !strings.Contains(errOut, "unknown built-in server") {
 		t.Fatalf("unknown builtin: code=%d err=%q", code, errOut)
 	}
-	code, _, errOut = runMain(t, "config", "mcp", "add", "bad", "--builtin", "firefox", "--command", "x")
+	code, _, errOut = runMain(t, "mcp", "add", "bad", "--builtin", "firefox", "--command", "x")
 	if code != 2 || !strings.Contains(errOut, "cannot be combined") {
 		t.Fatalf("builtin+command: code=%d err=%q", code, errOut)
 	}

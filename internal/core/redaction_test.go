@@ -31,7 +31,7 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "note.txt"), []byte("my email is alice@example.com\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	e := redact.NewDefault()
+	e := redact.New(redact.Options{Enabled: true, Policy: redact.PolicyMask})
 	// Pre-mask an absolute path so the test can feed its placeholder as a tool
 	// argument, proving tool arguments are restored before execution.
 	absNote := filepath.Join(dir, "note.txt")
@@ -62,11 +62,16 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	// Outbound prompt contains no raw email/absolute path.
 	first := capture.reqs[0]
 	rawMsg, _ := json.Marshal(first.Messages)
-	if strings.Contains(string(rawMsg), "alice@example.com") || strings.Contains(string(rawMsg), absNote) {
-		t.Errorf("outbound first request leaked raw data: %s", rawMsg)
+	if strings.Contains(string(rawMsg), "alice@example.com") {
+		t.Errorf("outbound first request leaked raw email: %s", rawMsg)
 	}
-	if strings.Contains(first.System, absNote) {
-		t.Errorf("outbound system prompt leaked absolute path")
+	// The workspace path is operational context and stays readable under the
+	// safe redaction policy (the raw path is required by tools).
+	if !strings.Contains(string(rawMsg), absNote) {
+		t.Errorf("workspace path should remain operational context: %s", rawMsg)
+	}
+	if !strings.Contains(first.System, dir) {
+		t.Errorf("outbound system prompt lost workspace path")
 	}
 	// Second outbound request contains masked tool result, not raw email.
 	rawSecond, _ := json.Marshal(capture.reqs[1].Messages)
@@ -93,7 +98,7 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 
 func TestRun_ExplicitMarkerAndEscapedMarker(t *testing.T) {
 	dir := t.TempDir()
-	e := redact.NewDefault()
+	e := redact.New(redact.Options{Enabled: true, Policy: redact.PolicyMask})
 	var capture captureClient
 	capture.next = func(n int, req llm.Request) *llm.Response {
 		if n == 1 {
@@ -122,7 +127,7 @@ func TestRun_ExplicitMarkerAndEscapedMarker(t *testing.T) {
 
 func TestToolCallWithUnresolvedPlaceholderRejected(t *testing.T) {
 	dir := t.TempDir()
-	e := redact.NewDefault()
+	e := redact.New(redact.Options{Enabled: true, Policy: redact.PolicyMask})
 	unknown := "__WE_deadbeef_PATH_99__"
 	var capture captureClient
 	capture.next = func(n int, req llm.Request) *llm.Response {

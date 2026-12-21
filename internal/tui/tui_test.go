@@ -37,22 +37,22 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 	engine := redact.NewDefault()
 	input := strings.Join([]string{
 		"/help",
-		"/config permissions allow read README.md",
-		"/config permissions list",
-		"/config permissions deny bash rm -rf *",
-		"/config permissions revoke --tool bash",
-		"/config permissions list",
-		"/config set config:permission-mode full-access",
-		"/config set config:permission-mode ask",
-		"/config get config:redaction.disable",
-		"/config set config:redaction.markers.enabled true",
-		"/config set config:redaction.markers.prefix #mask[",
-		"/config set config:redaction.markers.close ]",
-		"/config set config:redaction.markers.escape \\",
-		"/config set config:redaction.style surrogate",
-		"/config set config:redaction.style placeholder",
-		"/config set config:redaction.disable true",
-		"/config set config:redaction.disable false",
+		"/permissions allow read README.md",
+		"/permissions list",
+		"/permissions deny bash rm -rf *",
+		"/permissions revoke --tool bash",
+		"/permissions list",
+		"/config permission-mode full-access",
+		"/config permission-mode ask",
+		"/config redaction.policy",
+		"/config redaction.markers.enabled true",
+		"/config redaction.markers.prefix #mask[",
+		"/config redaction.markers.close ]",
+		"/config redaction.markers.escape \\",
+		"/config redaction.style surrogate",
+		"/config redaction.style placeholder",
+		"/config redaction.policy send",
+		"/config redaction.policy ask",
 		"/model local/llama3.1",
 		"/quit",
 	}, "\n") + "\n"
@@ -74,10 +74,10 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 		"Commands:", "rule added: [project] allow read \"README.md\"",
 		"rules removed:", "warning: full-access granted",
 		"applied: config:permission-mode=ask",
-		"config:redaction.disable=",
+		"config:redaction.policy=",
 		"applied: config:redaction.markers.prefix=#mask[",
 		"applied: config:redaction.style=surrogate",
-		"warning: redaction disabled", "model: local/llama3.1",
+		"warning: redaction policy send", "model: local/llama3.1",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)
@@ -87,7 +87,7 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.PermissionMode != "ask" || loaded.Redaction.Disable || loaded.Redaction.Style != "placeholder" {
+	if loaded.PermissionMode != "ask" || loaded.Redaction.EffectivePolicy() != config.RedactionPolicyAsk || loaded.Redaction.Style != "placeholder" {
 		t.Errorf("persisted config = %+v", loaded)
 	}
 	if loaded.Redaction.Markers == nil || loaded.Redaction.Markers.Enabled == nil || !*loaded.Redaction.Markers.Enabled || loaded.Redaction.Markers.Prefix != "#mask[" || loaded.Redaction.Markers.Close != "]" || loaded.Redaction.Markers.Escape != "\\" {
@@ -104,14 +104,14 @@ func TestLineModeConfigPermissionDirectivesAndModes(t *testing.T) {
 		t.Fatal(err)
 	}
 	input := strings.Join([]string{
-		"/config permissions read-all",
-		"/config permissions list",
-		"/config permissions revoke read-all",
-		"/config permissions allow read-all",
-		"/config permissions revoke read-all",
-		"/config set config:permission-mode read-all",
-		"/config set config:permission-mode full-access",
-		"/config set config:permission-mode all",
+		"/permissions read-all",
+		"/permissions list",
+		"/permissions revoke read-all",
+		"/permissions allow read-all",
+		"/permissions revoke read-all",
+		"/config permission-mode read-all",
+		"/config permission-mode full-access",
+		"/config permission-mode all",
 		"/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -625,7 +625,7 @@ func TestLineModeProviderWizard(t *testing.T) {
 	ws := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	var out bytes.Buffer
-	input := "/config models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\nllama3.1\n\nLlama 3.1\n\n\n\n\nwizard-secret\n3\nY\n/quit\n"
+	input := "/models add\nlocal\nollama\nhttp://127.0.0.1:11434\n\nllama3.1\n\nLlama 3.1\n\n\n\n\nwizard-secret\n3\nY\n/quit\n"
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: redact.NewDefault(),
@@ -790,9 +790,9 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	}
 	// Settings areas and live changes.
 	input := strings.Join([]string{
-		"/config set config:theme gost", "/config set config:permission-mode accept-edits",
-		"/config set config:redaction.disable true", "/config set config:fullscreen-scrollbar hidden",
-		"/config set config:double-escape-action fork", "/config set config:theme cyberpunk",
+		"/config theme gost", "/config permission-mode accept-edits",
+		"/config redaction.policy send", "/config fullscreen-scrollbar hidden",
+		"/config double-escape-action fork", "/config theme cyberpunk",
 		"/reload", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -809,7 +809,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"applied: config:theme=gost", "applied: config:permission-mode=accept-edits", "applied: config:fullscreen-scrollbar=hidden", "applied: config:double-escape-action=fork", "warning: redaction disabled", "applied: config:redaction.disable=true", "reloaded:", "applied: config:theme=cyberpunk"} {
+	for _, want := range []string{"applied: config:theme=gost", "applied: config:permission-mode=accept-edits", "applied: config:fullscreen-scrollbar=hidden", "applied: config:double-escape-action=fork", "warning: redaction policy send", "applied: config:redaction.policy=send", "reloaded:", "applied: config:theme=cyberpunk"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("settings output missing %q:\n%s", want, text)
 		}
@@ -833,7 +833,7 @@ func TestSetupCommandAndHiddenSettingsAliasRemoved(t *testing.T) {
 		t.Fatalf("bare /config path = %+v", got)
 	}
 	s.closeConfigMenu()
-	for _, alias := range []string{"/setup", "/settings", "/permissions"} {
+	for _, alias := range []string{"/setup", "/settings"} {
 		outAlias := s.handleCommand(alias)
 		if !strings.Contains(outAlias, "unknown command") || !strings.Contains(outAlias, "/config") {
 			t.Fatalf("%s alias output = %q, want unknown with /config hint", alias, outAlias)
@@ -848,7 +848,7 @@ func TestSetupCommandAndHiddenSettingsAliasRemoved(t *testing.T) {
 			foundConfig = true
 		}
 		switch spec.Name {
-		case "/setup", "/settings", "/permissions", "/theme", "/lang", "/mode", "/full-access", "/wizard", "/energy", "/hotkeys", "/perm", "/redaction", "/trust", "/mcp", "/login", "/logout":
+		case "/setup", "/settings", "/theme", "/lang", "/mode", "/full-access", "/wizard", "/energy", "/hotkeys", "/perm", "/login", "/logout":
 			t.Errorf("%s must not be registered", spec.Name)
 		}
 	}
@@ -940,10 +940,10 @@ func TestPiHotkeysAndKeybindingRemapping(t *testing.T) {
 		t.Errorf("remapped session.new failed: history=%d transcript=%v", len(s.history), s.transcript)
 	}
 	// /config keys list reflects the active bindings.
-	hot := s.handleCommand("/config keys list")
+	hot := s.handleCommand("/keys list")
 	for _, want := range []string{"app.model.select", "ctrl+l", "app.session.new", "ctrl+shift+n", "app.model.cycleBackward"} {
 		if !strings.Contains(hot, want) {
-			t.Errorf("/config keys list missing %q:\n%s", want, hot)
+			t.Errorf("/keys list missing %q:\n%s", want, hot)
 		}
 	}
 }
@@ -1042,9 +1042,9 @@ func TestSettingsKeybindingsMouseAndSessionCommands(t *testing.T) {
 	svc, _ := perm.NewService(agentDir, ws)
 	store := sessionpkg.NewFileStore(filepath.Join(agentDir, "sessions"))
 	input := strings.Join([]string{
-		"/config keys tui.editor.cursorLeft ctrl+l, alt+x",
-		"/config set config:mouse false",
-		"/name test session", "/session", "/new", "/config keys list",
+		"/keys tui.editor.cursorLeft ctrl+l, alt+x",
+		"/config mouse false",
+		"/name test session", "/session", "/new", "/keys list",
 		"/thinking low", "/resume", "/quit",
 	}, "\n") + "\n"
 	var out bytes.Buffer
@@ -1634,11 +1634,11 @@ func TestApprovalHelpKeyAndText(t *testing.T) {
 		"scope: 1=once 2=session 3=project 4=global",
 		"files (read/write, not once): c=this resource only  a=all files + subdirs (**)",
 		"Coverage: c=exact resource only; a=all files/subdirs in scope",
-		"/config permissions allow bash --scope session",
-		"/config permissions read-all --scope project",
-		"/config permissions all --scope session",
-		"/config set config:permission-mode <mode>",
-		"/help /config",
+		"/permissions allow bash --scope session",
+		"/permissions read-all --scope project",
+		"/permissions all --scope session",
+		"/config permission-mode <mode>",
+		"/help /permissions",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("approval help missing %q:\n%s", want, text)
@@ -2148,7 +2148,7 @@ func TestTUIMissingSetupDoesNotAutoStartWizard(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"warning: LLM is not configured.", "TUI: /config models", "Type /config models to start"} {
+	for _, want := range []string{"warning: LLM is not configured.", "TUI: /models", "Type /models to start"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing setup output missing %q:\n%s", want, text)
 		}

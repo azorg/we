@@ -3,6 +3,20 @@
 Формат: `[ ]`/`[~]`/`[x]` ID, суть; ссылка. `[x]` удалять при следующей
 правке. История — git, планы, `AGENT-LOG.md`.
 
+- [ ] `WE-0086` (план `0083`, В РАБОТЕ) — интерактивная обнаруживаемость TUI (`REQ-TUI-037`): BUG `0053` ИСПРАВЛЕН (интерактивный выбор `/config redaction policy set` + scope, completion ask/mask/send, preview-ввод; unit + tmux `UI-061`, протокол `0036`); остаток класса — `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-12..17` (голые `/config get|set|unset`, `auth set|login`, `mcp add|edit|remove`, `permissions allow|deny|revoke`).
+- [ ] `WE-0085`/BUG `0054` ИСПРАВЛЕН (2026-12-21): ретрай транзиентных ошибок провайдера в потоке `event: error`/error-чанка до первой дельты (`streamError`/`Retryable`, Anthropic/OpenAI/Google/Ollama, тесты `internal/llm/stream_error_test.go`, протокол `doc/ai/qa/0035.provider-stream-error-retry.md`).
+- [ ] `WE-0087`/BUG `0055` ИСПРАВЛЕН (2026-12-21, ADR-0033/`D-121`, план `0084`): `max-steps` — мягкая контрольная точка с авто-продолжением продуктивных окон; типизированный `Outcome`/`FinishReason`, `step_checkpoint`/`agent_settled`, `run-outcome` в сессии; тесты `TestRun_StepCheckpointSurvivesManyProductiveSteps` и др., протокол `doc/ai/qa/0037.agent-run-controller.md`.
+- [ ] `WE-0084` (план `0082`) закрыт 2026-12-21 — второе браузерное
+  MCP-расширение Chromium/Google Chrome (`mcp/we-mcp-chromium`, CDP,
+  `extensions/chromium`) и условный паритет с Firefox: общий код серверов
+  вынесен в `pkg/mcpbrowser` (в сборку `we` не входит,
+  `TestNotLinkedIntoWeBinary`), `mcp/we-mcp-firefox` переведён на общий
+  пакет; `REQ-MCP-003`, `AC-MCP-02`, ADR-0031, `D-119`, протокол
+  `doc/ai/qa/0032.external-mcp-chromium-parity.md`; `bin/we` не
+  пересобирался; `make test-mcp-firefox`/`make test-mcp-chromium` (fake +
+  live Firefox 153.7.0 / Chromium 156.0.8078.79) PASS, `we mcp
+  probe/call chromium|firefox`, `we doctor --probe-mcp` — ok.
+- [ ] Ранее: `WE-0083` (план `0081`) закрыт 2026-12-21 — политика redaction `ASK` по умолчанию, безопасные кандидаты и исключения рабочего контекста, меню `m/a/d` + области (`maskAll`/`sendAll`), контракт placeholder-ов; ADR-0030, `D-118`, BUG `0051`, `REQ-SEC-044..047/050`, `AC-SEC-03/05`, протокол `doc/ai/qa/0033.redaction-ask-policy.md`.
 - [ ] Ранее: `WE-0082` (план `0080`) закрыт 2026-12-21 — руководство
   автора расширений (внешний MCP-сервер и Lua), раздел API MCP в manual,
   PDF `extensions.pdf`/`extensions.en.pdf` по `make docs` рядом с

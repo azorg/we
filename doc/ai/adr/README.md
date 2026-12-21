@@ -47,6 +47,13 @@
 | ADR-0028 | `0028-config-branch-implicit.md` | неявная ветка `config` в дереве `we config`/`/config`: `/config redaction ...` вместо `/config config redaction ...`, токен ветки `config` в вводе удалён | ПРИНЯТО (реализовано, план 0077 ВЫПОЛНЕНО) | `D-112` |
 
 | ADR-0029 | `0029-textual-toolcall-llm-boundary.md` | нормализация текстовых tool-call конвертов на границе `internal/llm`, `ContentBlock.Textual`, streaming holdback и fail-loud guard в `core` | ПРИНЯТО (реализовано, план 0079 ВЫПОЛНЕНО) | `D-116` |
+| ADR-0030 | `0030-redaction-ask-policy.md` | политика redaction `ASK` по умолчанию, безопасные кандидаты/исключения рабочего контекста, меню `m/a/d` в стиле approval с областями `once/session/project/global` (`maskAll`/`sendAll`), контракт placeholder-ов | ПРИНЯТО (реализовано, план 0081 ВЫПОЛНЕНО; протокол `0033`; дополнено ADR-0032) | `D-118` |
+| ADR-0031 | `0031-mcp-browser-shared-pkg.md` | общий пакет `pkg/mcpbrowser` (WebSocket, stdio MCP-сервер, жизненный цикл браузера, page-хелперы, `Driver`/`Session`) и второе браузерное MCP-расширение Chromium (CDP, `we-mcp-chromium`, `extensions/chromium`), условный паритет Firefox/Chromium, вне сборки `we` | ПРИНЯТО (реализовано, план 0082 ВЫПОЛНЕНО) | `D-119` |
+| ADR-0032 | `0032-remove-redaction-legacy.md` | удаление legacy redaction: единственный ключ `redaction.policy`, стиль `placeholder|surrogate`, единый безопасный `Mask`/`MaskForProvider` без безусловного маскирования | ПРИНЯТО (реализовано) | `D-120` |
+| ADR-0033 | `0033-run-controller-outcome-architecture.md` | `RunController`/мягкий `max-steps` checkpoint, типизированный `Outcome`/`FinishReason`, ресурсно-прогрессные бюджеты, персистентный исход (`run-outcome`), события `step_checkpoint`/`agent_settled` | ПРИНЯТО (реализовано, план 0084 ВЫПОЛНЕНО) | `D-121` |
+| ADR-0034 | `0034-top-level-config-file-commands.md` | команды верхнего уровня по файлам конфигурации (`config|models|permissions|redaction|trust|auth|mcp|keys`) вместо единого ствола `config`; пути листьев без префикса команды; legacy не поддерживается | ПРИНЯТО (план 0085 — впереди) | `D-122` |
+| ADR-0035 | `0035-transcript-output-architecture.md` | упорядоченный типизированный вывод TUI: элементы `user/thinking/tool/assistant/service`, маркеры категорий, per-tool рендерер, постоянный thinking/`Ctrl+T`, финальный `Assistant:` только у ответа, append-only `regular`, политика `output.*` | ПРИНЯТО (2026-12-21; план 0086 — S1–S5 впереди) | `D-123` |
+| ADR-0036 | `0036-lsp-deferred.md` | LSP в `we` отложен: языковые серверы — внешние процессы, встроенного LSP-клиента/сервера нет; разрыв в `FEATURES.md` осознанный | ПРИНЯТО 2026-12-21 (реализации нет, отложено) | `D-124` |
 
 ## Правила
 

@@ -11,6 +11,16 @@ import (
 	"github.com/azorg/we/internal/redact"
 )
 
+// tuiFileCmd builds the per-file slash command form (ADR-0034) from a
+// canonical branch:path test key.
+func tuiFileCmd(key, value string) string {
+	branch, path, _ := strings.Cut(key, ":")
+	if value == "" {
+		return "/" + branch + " " + path
+	}
+	return "/" + branch + " " + path + " " + value
+}
+
 func TestConfigTreeCoversAllConfigSections(t *testing.T) {
 	agentDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
@@ -67,7 +77,7 @@ func TestConfigTreeCoversAllConfigSections(t *testing.T) {
 		{"config:default-project-trust", "trusted", "applied: config:default-project-trust=trusted"},
 	}
 	for _, st := range steps {
-		if out := s.handleCommand("/config set " + st.path + " " + st.value); !strings.Contains(out, st.want) {
+		if out := s.handleCommand(tuiFileCmd(st.path, st.value)); !strings.Contains(out, st.want) {
 			t.Errorf("set %s=%s -> %q want %q", st.path, st.value, out, st.want)
 		}
 	}
@@ -87,7 +97,7 @@ func TestConfigTreeCoversAllConfigSections(t *testing.T) {
 		{"config:limits.bash-file-size-mb", "10"},
 	}
 	for _, st := range limitSteps {
-		if out := s.handleCommand("/config set " + st.path + " " + st.value); !strings.Contains(out, "applied: "+st.path+"="+st.value) {
+		if out := s.handleCommand(tuiFileCmd(st.path, st.value)); !strings.Contains(out, "applied: "+st.path+"="+st.value) {
 			t.Errorf("set %s=%s -> %q", st.path, st.value, out)
 		}
 	}
@@ -110,17 +120,17 @@ func TestConfigTreeCoversAllConfigSections(t *testing.T) {
 		t.Errorf("persisted settings = %+v", loaded)
 	}
 	// Booleans accept both values and invalid values fail closed.
-	if out := s.handleCommand("/config set config:compaction.enabled false"); !strings.Contains(out, "applied: config:compaction.enabled=false") {
+	if out := s.handleCommand("/config compaction.enabled false"); !strings.Contains(out, "applied: config:compaction.enabled=false") {
 		t.Errorf("disable compaction = %q", out)
 	}
-	if out := s.handleCommand("/config set config:compaction.branch-summary true"); !strings.Contains(out, "applied: config:compaction.branch-summary=true") {
+	if out := s.handleCommand("/config compaction.branch-summary true"); !strings.Contains(out, "applied: config:compaction.branch-summary=true") {
 		t.Errorf("enable branch summary = %q", out)
 	}
 	before, _ := os.ReadFile(config.DefaultPath(config.DefaultDir()))
-	if out := s.handleCommand("/config set config:limits.bash-timeout-ms 0"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config limits.bash-timeout-ms 0"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid bash timeout = %q", out)
 	}
-	if out := s.handleCommand("/config set config:tps-window-seconds 61"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config tps-window-seconds 61"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid tps window = %q", out)
 	}
 	after, _ := os.ReadFile(config.DefaultPath(config.DefaultDir()))
@@ -132,7 +142,7 @@ func TestConfigTreeCoversAllConfigSections(t *testing.T) {
 	if !strings.HasPrefix(masked, "__WE_") {
 		t.Errorf("live redaction tag not applied: %q", masked)
 	}
-	if out := s.handleCommand("/config set config:redaction.disable true"); !strings.Contains(out, "warning: redaction disabled") {
+	if out := s.handleCommand("/config redaction.policy send"); !strings.Contains(out, "warning: redaction policy send") {
 		t.Errorf("redaction warning missing: %q", out)
 	}
 }

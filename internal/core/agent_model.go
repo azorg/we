@@ -4,8 +4,6 @@ package core
 
 import (
 	"context"
-	"errors"
-	"strings"
 	"time"
 
 	"github.com/azorg/we/internal/llm"
@@ -77,29 +75,10 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 	return resp, callDur, emitted, nil
 }
 
-// contextOverflowError reports whether a provider error looks like a context
-// window overflow that can be recovered by compacting history and retrying.
+// contextOverflowError delegates provider overflow classification to the
+// LLM boundary (ADR-0033; no string-based provider policy in core).
 func contextOverflowError(err error) bool {
-	if err == nil {
-		return false
-	}
-	var he *llm.HTTPError
-	if errors.As(err, &he) {
-		if he.StatusCode != 400 && he.StatusCode != 413 && he.StatusCode != 422 {
-			return false
-		}
-	}
-	lower := strings.ToLower(err.Error())
-	for _, marker := range []string{
-		"context length", "context_length", "context window", "context_window",
-		"too many tokens", "maximum context", "max context", "prompt is too long",
-		"input is too long", "token limit", "context overflow",
-	} {
-		if strings.Contains(lower, marker) {
-			return true
-		}
-	}
-	return false
+	return llm.IsContextOverflow(err)
 }
 
 // compactForOverflow folds the oldest messages once so the next provider call
@@ -115,6 +94,7 @@ func (a *Agent) compactForOverflow() bool {
 		return false
 	}
 	a.messages = res.Messages
+	a.recordCompaction()
 	a.emitExtension("session_compact", map[string]any{
 		"removed": res.Removed, "kept": res.Kept, "messages": len(a.messages), "reason": "overflow",
 	})

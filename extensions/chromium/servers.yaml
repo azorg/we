@@ -1,0 +1,11 @@
+# Chromium MCP extension (runtime: mcp).
+#
+# No part of the server lives in the `we` executable: `we` only starts the
+# external stdio server and registers `mcp__chromium__browser_*` tools.
+# Install `we-mcp-chromium` in PATH (or in the dedicated MCP directory) or
+# replace command/args with another external MCP server.
+servers:
+  chromium:
+    command: we-mcp-chromium
+    args: []
+    exposure: direct

@@ -6,6 +6,10 @@ registers its browser tools as `mcp__firefox__browser_*`. **No changes to the
 `we` executable are required**: any language or distribution of the server
 works as long as it speaks MCP over stdio.
 
+This is the first browser extension; `extensions/chromium` exposes the same
+nine `browser_*` tools for Chromium-based browsers (conditional parity of the
+two browser extensions).
+
 ## Requirements
 
 - An external Firefox MCP server in `PATH`, by default `we-mcp-firefox`
@@ -28,7 +32,7 @@ make build-mcp-firefox
 install -m 0755 bin/we-mcp-firefox /usr/local/bin/we-mcp-firefox
 we ext pack extensions/firefox
 we ext install firefox-0.1.0.we-pack --yes
-we config mcp list
+we mcp list
 we run "open a site in firefox and read the page title"
 ```
 
@@ -36,7 +40,7 @@ When the server is configured globally instead of as an extension, use the
 ordinary stdio entry (no built-in server flag exists):
 
 ```sh
-we config mcp add firefox --command we-mcp-firefox --exposure direct
+we mcp add firefox --command we-mcp-firefox --exposure direct
 ```
 
 ## Tools

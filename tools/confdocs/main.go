@@ -26,7 +26,7 @@ import (
 const modulePath = "github.com/azorg/we/internal/config"
 
 var targetStructs = []string{
-	"Config", "RedactionConfig", "CompactionConfig", "BranchSummaryConfig", "UIConfig",
+	"Config", "OutputConfig", "RedactionConfig", "CompactionConfig", "BranchSummaryConfig", "UIConfig",
 	"ToolsConfig", "SessionsConfig", "SessionsCompactionConfig", "ExtensionsConfig",
 	"PathsConfig", "RetryConfig", "RetryProviderConfig", "TimeoutConfig",
 	"ImagesConfig", "MarkdownConfig", "TerminalConfig", "PackageConfig",

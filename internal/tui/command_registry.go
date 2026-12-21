@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/version"
 )
 
@@ -156,27 +157,132 @@ func builtinCommandSpecs() []commandSpec {
 			Handler: func(s *session, _ []string) string { return s.handleScopedModels() },
 		},
 		{
-			Name: "/config", Category: "Models/settings", Short: "open the unified configuration tree",
-			Description: "Single configuration/state tree rooted at config: bare /config opens the config.yaml branch (implicit default branch), branches models, keys, mcp, permissions, trust and auth are entered by name. Bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <operation> runs a config-branch operation (show, validate, reload, redaction status|preview), /config <branch> enters a branch and /config <branch> <operation> [args] runs branch operations. Direct forms: /config get|set|unset <branch:path> [value], /config show [branch|path], /config validate, /config reload. /config models covers providers, models, credentials, default-model, energy and calibration; /config keys covers keybindings.",
-			Usage:       "/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|redaction <status|preview> [text]|<branch> [<operation> [args...]]]",
+			Name: "/config", Category: "Models/settings", Short: "edit config.yaml",
+			Description: "Edit config.yaml: bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <path> prints a value, /config <path> <value> sets it, /config unset <path> resets it; operations: show, validate, reload. Every other state file has its own command: /models, /keys, /mcp, /permissions, /trust, /auth, /redaction.",
+			Usage:       "/config [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
-				{Name: "action|operation|branch", Description: "get|set|unset|show|validate|reload|redaction or models|keys|mcp|permissions|trust|auth", Values: func(s *session, prior []string) []completionItem {
-					return s.completeConfigArgs(prior, "")
+				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
+					return s.completeFileArgs(config.BranchConfig, prior)
 				}},
-				{Name: "path|operation", Description: "canonical <branch>:<path>, optional value, or branch operation", Values: func(s *session, prior []string) []completionItem {
-					return s.completeConfigArgs(prior, "")
-				}},
-				{Name: "args", Description: "operation arguments or option value"},
+				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
 			Complete: func(s *session, prior []string, prefix string) []completionItem {
-				return s.completeConfigArgs(prior, prefix)
+				return s.completeFileArgs(config.BranchConfig, prior)
 			},
-			Examples: []string{
-				"/config", "/config redaction status", "/config models", "/config keys",
-				"/config get config:theme", "/config set config:theme pi",
-				"/config show config.yaml", "/config validate", "/config reload",
+			Examples: []string{"/config", "/config theme", "/config theme pi", "/config unset theme", "/config show", "/config validate"},
+			Handler:  func(s *session, args []string) string { return s.handleConfigCommand(args) },
+		},
+		{
+			Name: "/models", Category: "Models/settings", Short: "edit models.yaml",
+			Description: "Edit models.yaml: bare /models opens the interactive tree and the provider/model wizard; /models <path> prints a value, /models <path> <value> sets it, /models unset <path> resets it; operations: list, add, edit, remove, provider, model, energy, calibrate.",
+			Usage:       "/models [<path> [<value>]|unset <path>|<operations>]",
+			Args: []commandArgHint{
+				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
+					return s.completeFileArgs(config.BranchModels, prior)
+				}},
+				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
 			},
-			Handler: func(s *session, args []string) string { return s.handleConfigCommand(args) },
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeFileArgs(config.BranchModels, prior)
+			},
+			Examples: []string{"/models", "/models default-model", "/models energy", "/models calibrate", "/models list"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchModels, args) },
+		},
+		{
+			Name: "/keys", Category: "Models/settings", Short: "edit keybindings.yaml",
+			Description: "Edit keybindings.yaml: bare /keys opens the interactive tree; /keys <path> prints a binding, /keys <path> <value> sets it, /keys unset <path> resets it; operations: list, reset, --defaults.",
+			Usage:       "/keys [<path> [<value>]|unset <path>|<operations>]",
+			Args: []commandArgHint{
+				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
+					return s.completeFileArgs(config.BranchKeys, prior)
+				}},
+				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
+			},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeFileArgs(config.BranchKeys, prior)
+			},
+			Examples: []string{"/keys", "/keys app.model.select", "/keys list", "/keys --defaults"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchKeys, args) },
+		},
+		{
+			Name: "/mcp", Category: "Models/settings", Short: "edit mcp.yaml",
+			Description: "Edit mcp.yaml: bare /mcp opens the interactive tree; /mcp <path> prints a value, /mcp <path> <value> sets it, /mcp unset <path> resets it; operations: list, add, remove, edit, enable, disable, expose, probe, call, login, logout.",
+			Usage:       "/mcp [<path> [<value>]|unset <path>|<operations>]",
+			Args: []commandArgHint{
+				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
+					return s.completeFileArgs(config.BranchMCP, prior)
+				}},
+				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
+			},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeFileArgs(config.BranchMCP, prior)
+			},
+			Examples: []string{"/mcp", "/mcp list", "/mcp add", "/mcp probe"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchMCP, args) },
+		},
+		{
+			Name: "/permissions", Category: "Models/settings", Short: "edit permissions.yaml",
+			Description: "Edit permissions.yaml: bare /permissions opens the interactive tree; /permissions <path> prints a value, /permissions <path> <value> sets it, /permissions unset <path> resets it; operations: list, allow, deny, revoke, reset, read-all, all, mode.",
+			Usage:       "/permissions [<path> [<value>]|unset <path>|<operations>]",
+			Args: []commandArgHint{
+				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
+					return s.completeFileArgs(config.BranchPermissions, prior)
+				}},
+				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
+			},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeFileArgs(config.BranchPermissions, prior)
+			},
+			Examples: []string{"/permissions", "/permissions list", "/permissions mode", "/permissions allow"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchPermissions, args) },
+		},
+		{
+			Name: "/trust", Category: "Models/settings", Short: "edit trust.yaml",
+			Description: "Edit trust.yaml: bare /trust opens the interactive tree; /trust <path> prints a decision, /trust <path> <value> sets it, /trust unset <path> resets it; operations: status, allow, deny, reset, list.",
+			Usage:       "/trust [<path> [<value>]|unset <path>|<operations>]",
+			Args: []commandArgHint{
+				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
+					return s.completeFileArgs(config.BranchTrust, prior)
+				}},
+				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
+			},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeFileArgs(config.BranchTrust, prior)
+			},
+			Examples: []string{"/trust", "/trust status", "/trust allow", "/trust list"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchTrust, args) },
+		},
+		{
+			Name: "/auth", Category: "Models/settings", Short: "edit auth.yaml",
+			Description: "Edit auth.yaml: bare /auth opens the interactive tree; /auth <path> prints a credential status (values stay hidden), /auth <path> <value> sets it hidden, /auth unset <path> resets it; operations: status, set, login, logout, check, print-api-key, print-bearer-token.",
+			Usage:       "/auth [<path> [<value>]|unset <path>|<operations>]",
+			Args: []commandArgHint{
+				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
+					return s.completeFileArgs(config.BranchAuth, prior)
+				}},
+				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
+			},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeFileArgs(config.BranchAuth, prior)
+			},
+			Examples: []string{"/auth", "/auth status", "/auth login", "/auth set"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand(config.BranchAuth, args) },
+		},
+		{
+			Name: "/redaction", Category: "Models/settings", Short: "redaction policy",
+			Description: "Redaction policy: operations status, policy, reset, preview. Settings live in config.yaml as redaction.* (reachable with /config redaction.policy etc.).",
+			Usage:       "/redaction [<path> [<value>]|unset <path>|<operations>]",
+			Args: []commandArgHint{
+				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {
+					return s.completeRedactionArgs(prior)
+				}},
+				{Name: "value", Description: "new value (TAB cycles the allowed values)"},
+			},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeRedactionArgs(prior)
+			},
+			Examples: []string{"/redaction", "/redaction status", "/redaction policy", "/redaction preview"},
+			Handler:  func(s *session, args []string) string { return s.handleFileCommand("", args) },
 		},
 		{
 			Name: "/preview-request", Category: "Privacy", Short: "preview masked provider request",
@@ -577,27 +683,21 @@ func (s *session) suggestCommands(name string) []string {
 func removedCommandHint(name string) string {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "/theme", "theme":
-		return "use /config set config:theme <name> (or /config)"
+		return "use /config theme <name>"
 	case "/lang", "lang":
-		return "use /config set config:ui.lang <auto|ru|en> (or /config)"
+		return "use /config ui.lang <auto|ru|en>"
 	case "/mode", "/full-access", "mode", "full-access":
-		return "use /config set config:permission-mode <mode> (or /config)"
+		return "use /config permission-mode <mode>"
 	case "/wizard", "/energy", "wizard", "energy":
-		return "use /config models (models/providers/credential/default/energy/calibrate)"
+		return "use /models (providers, models, energy, calibrate)"
 	case "/hotkeys", "hotkeys":
-		return "use /config keys (list/edit/defaults/key capture)"
-	case "/perm", "/permissions", "perm", "permissions":
-		return "use /config permissions (allow/deny/revoke/reset/list) or /config set config:permission-mode <mode>"
-	case "/redaction", "redaction":
-		return "use /config redaction status|preview or /config set config:redaction.<field> <value>"
-	case "/trust", "trust":
-		return "use /config trust (status/allow/deny/reset/list)"
-	case "/mcp", "mcp":
-		return "use /config mcp (list/add/edit/remove)"
+		return "use /keys (list/edit/defaults/key capture)"
+	case "/perm", "perm":
+		return "use /permissions (list/allow/deny/revoke/reset/mode)"
 	case "/login", "/logout", "login", "logout":
-		return "use /config auth (status/set/login/logout/check)"
+		return "use /auth (status/set/login/logout/check)"
 	case "/setup", "/settings", "setup", "settings":
-		return "use /config (unified configuration tree)"
+		return "use /config (config.yaml tree) or the per-file commands /models, /keys, /mcp, /permissions, /trust, /auth, /redaction"
 	}
 	return ""
 }

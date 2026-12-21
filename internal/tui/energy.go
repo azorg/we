@@ -52,8 +52,8 @@ func (s *session) energyStatus(ref string) string {
 		"  energy-j-per-token: " + strconv.FormatFloat(m.EnergyJPerToken, 'f', -1, 64),
 		"  currency:           " + currency,
 		"  method:             " + method,
-		"hints: /config models energy set <ref> [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]",
-		"       /config models calibrate <ref> [--power-watts N] [--runs N] [--context-tokens N]",
+		"hints: /models energy set <ref> [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]",
+		"       /models calibrate <ref> [--power-watts N] [--runs N] [--context-tokens N]",
 	}
 	return strings.Join(lines, "\n")
 }
@@ -287,7 +287,7 @@ func (s *session) applyEnergyCalibrate(ref string, flags map[string]string) stri
 		return "error: " + err.Error()
 	}
 	if key == "" && llm.APIRequiresKey(resolved.API) {
-		return fmt.Sprintf("error: missing API key for %s (set %s or run /config models add)", resolved.Ref, resolved.APIKeyEnv)
+		return fmt.Sprintf("error: missing API key for %s (set %s or run /models add)", resolved.Ref, resolved.APIKeyEnv)
 	}
 	opts := calibrate.Options{
 		Cfg: curCfg, Resolved: resolved, APIKey: key,
@@ -399,7 +399,7 @@ func (s *session) runEnergyArgs(args []string) string {
 			return "error: " + err.Error()
 		}
 		if len(flags) > 0 {
-			return "error: /config models energy clear does not accept options"
+			return "error: /models energy clear does not accept options"
 		}
 		ref := ""
 		if len(pos) > 0 {
@@ -420,7 +420,7 @@ func (s *session) runEnergyArgs(args []string) string {
 		}
 		return s.applyEnergyCalibrate(s.energyRef(ref), flags)
 	default:
-		return "usage: /config models energy [show [ref]|set [ref] [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]|clear [ref]] | /config models calibrate [ref] [--power-watts N] [--runs N] [--context-tokens N]"
+		return "usage: /models energy [show [ref]|set [ref] [--power-watts N] [--energy-price-kwh N] [--energy-j-per-token N] [--currency CUR]|clear [ref]] | /models calibrate [ref] [--power-watts N] [--runs N] [--context-tokens N]"
 	}
 }
 

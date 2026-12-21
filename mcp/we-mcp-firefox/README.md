@@ -2,9 +2,13 @@
 
 External stdio Model Context Protocol server for Firefox (WebDriver BiDi on
 `127.0.0.1`). It is a separate Go module and executable: it does not import
-`github.com/azorg/we`, and the `we` executable does not contain it. `we`
-starts it as a normal external MCP server from `mcp.yaml` or a `runtime: mcp`
+the `we` core, and the `we` executable does not contain it. Its shared
+browser/MCP core is `pkg/mcpbrowser` in the repository module. `we` starts
+the server as a normal external MCP server from `mcp.yaml` or a `runtime: mcp`
 extension (`extensions/firefox/servers.yaml`).
+
+The tool contract is the same nine `browser_*` tools as `we-mcp-chromium`
+(conditional parity of the two browser extensions).
 
 ## Build
 

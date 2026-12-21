@@ -19,8 +19,8 @@ func Test_DefaultAndLoadMissing(t *testing.T) {
 	if cfg.DefaultModel != "" || cfg.DefaultRef != "" || cfg.LastModel != "" || cfg.MaxTokens != 32768 || cfg.MaxSteps != 100 {
 		t.Errorf("defaults must have empty model config, MaxTokens=32768, MaxSteps=100: %+v", cfg)
 	}
-	if cfg.Redaction.Disable {
-		t.Errorf("redaction must be enabled by default (disable=false): %+v", cfg.Redaction)
+	if got := cfg.Redaction.EffectivePolicy(); got != RedactionPolicyAsk {
+		t.Errorf("redaction policy must default to ask: %q (%+v)", got, cfg.Redaction)
 	}
 }
 
@@ -304,7 +304,7 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	if err := os.MkdirAll(projDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	proj := "theme: gost\nmax-tokens: 2000\npermission-mode: ask\nredaction:\n  disable: true\n"
+	proj := "theme: gost\nmax-tokens: 2000\npermission-mode: ask\nredaction:\n  policy: send\n"
 	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte(proj), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -326,7 +326,7 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("trusted load: %v", err)
 	}
-	if cfg.Theme != "gost" || cfg.MaxTokens != 2000 || cfg.PermissionMode != "ask" || cfg.Redaction.Disable || cfg.DefaultModel != "proj/m1" {
+	if cfg.Theme != "gost" || cfg.MaxTokens != 2000 || cfg.PermissionMode != "ask" || cfg.Redaction.EffectivePolicy() != RedactionPolicyAsk || cfg.DefaultModel != "proj/m1" {
 		t.Errorf("trusted config = %+v", cfg)
 	}
 	// Project cannot escalate a stricter user permission mode.

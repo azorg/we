@@ -285,7 +285,7 @@ func TestTabClosedCompletionAndCommandArgumentCompletion(t *testing.T) {
 		{name: "model", input: "/model ", expect: "/model list", values: []string{"list", "p1/m1", "p1/m2"}},
 		{name: "model prefix", input: "/model p1/m", expect: "/model p1/m1", values: []string{"p1/m1", "p1/m2"}},
 		{name: "thinking", input: "/thinking hi", expect: "/thinking high", values: []string{"high"}},
-		{name: "config values", input: "/config set config:theme ", expect: "/config set config:theme catppuccin", values: []string{"dark", "gost", "pi"}},
+		{name: "config values", input: "/config theme ", expect: "/config theme catppuccin", values: []string{"dark", "gost", "pi"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

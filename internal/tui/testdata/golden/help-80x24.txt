@@ -1,5 +1,6 @@
  Commands:
-   Models/settings: /model /thinking /scoped-models /config
+   Models/settings: /model /thinking /scoped-models /config /models /keys /mcp
+ /permissions /trust /auth /redaction
    Privacy: /preview-request
    Web: /web
    Sessions: /new /session /name /resume /fork /clone /export /import
@@ -16,7 +17,6 @@
  transcript, Shift+Tab=thinking.
  Use /help <command> or /<command> --help for command details without executing
  it.
-
 ────────────────────────────────────────────────────────────────────────────────
 
 ────────────────────────────────────────────────────────────────────────────────

@@ -41,7 +41,7 @@ func TestBuildMenuTreeBranchesPathsAndSchema(t *testing.T) {
 
 	required := []string{
 		"config:theme", "config:ui.lang", "config:permission-mode",
-		"config:redaction.disable", "config:redaction.style",
+		"config:redaction.policy", "config:redaction.style",
 		"config:redaction.markers.enabled", "config:redaction.markers.prefix",
 		"config:redaction.markers.close", "config:redaction.markers.escape",
 		"config:limits.bash-timeout-ms", "config:limits.parallel-subagents",
