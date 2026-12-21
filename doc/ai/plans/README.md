@@ -45,5 +45,8 @@
 | 0074 | `0074.plan-core-textual-toolcall.md` | Восстановление текстовых tool-call конвертов и запрет тихой остановки (WE-0076) | ВЫПОЛНЕНО | 2026-12-21 |
 | 0075 | `0075.plan-firefox-mcp.md` | Firefox MCP-расширение: встроенный сервер WebDriver BiDi, `runtime: mcp`, инструменты `browser_*` (WE-0077) | ВЫПОЛНЕНО (встроенный сервер заменён D-111/планом 0076) | 2026-12-21 |
 | 0076 | `0076.plan-external-mcp-firefox.md` | Внешние MCP-расширения без модификации `we` (пример Firefox): отключение встроенного сервера, внешний `we-mcp-firefox`, пакет расширения (WE-0078) | ВЫПОЛНЕНО | 2026-12-21 |
+| 0077 | `0077.plan-config-branch-implicit.md` | Неявная ветка `config` в дереве `we config`/`/config`: `/config redaction ...` вместо `/config config redaction ...` (WE-0079) | ВЫПОЛНЕНО | 2026-12-21 |
+| 0078 | `0078.plan-subagent-prompt-view.md` | Промпт задания субагента в наблюдении (`expand`/`prompt`/`hide`) и закрытие завершённых вкладок (`Alt+W`) (WE-0080) | ВЫПОЛНЕНО | 2026-12-21 |
+| 0079 | `0079.plan-textual-toolcall-class.md` | Текстовые tool-call конверты: устранение класса (повтор 0041/0044/0049) — нормализация на границе `internal/llm`, fail-loud, корпус/матрица/гейты (WE-0081) | ПРОЕКТ | 2026-12-21 |
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).
