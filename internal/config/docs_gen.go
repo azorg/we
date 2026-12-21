@@ -193,9 +193,10 @@ func generatedDocs() yconf.DocComments {
 		"github.com/azorg/we/internal/config.TimeoutConfig": {
 			Doc: []string{"TimeoutConfig configures provider and tool timeout budgets."},
 			Fields: map[string][]string{
-				"ConnectMs": {"ConnectMs sets a connection timeout in milliseconds (0: default)."},
-				"IdleMs":    {"IdleMs sets an HTTP idle timeout in milliseconds (0: default)."},
-				"RequestMs": {"RequestMs overrides the provider request timeout in milliseconds (0: default)."},
+				"ConnectMs":   {"ConnectMs sets a connection timeout in milliseconds (0: default)."},
+				"HeaderMaxMs": {"HeaderMaxMs caps streaming response-header timeout escalation in milliseconds (0: default 300000)."},
+				"IdleMs":      {"IdleMs sets an HTTP idle timeout in milliseconds (0: default)."},
+				"RequestMs":   {"RequestMs overrides the provider request timeout in milliseconds (0: default)."},
 			},
 		},
 		"github.com/azorg/we/internal/config.ImagesConfig": {

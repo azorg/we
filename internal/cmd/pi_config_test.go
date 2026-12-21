@@ -115,6 +115,7 @@ func TestConfigCLINewPiKeysRoundTrip(t *testing.T) {
 		{"config:retry.baseDelayMs", "100", "100"},
 		{"config:retry.provider.timeoutMs", "5000", "5000"},
 		{"config:timeout.requestMs", "1500", "1500"},
+		{"config:timeout.headerMaxMs", "250000", "250000"},
 		{"config:offline", "true", "true"},
 		{"config:telemetry", "false", "false"},
 		{"config:steeringMode", "all", "all"},

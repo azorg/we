@@ -376,6 +376,7 @@ const (
 <a name="DefaultReadMaxBytes"></a>
 <a name="DefaultSearchMaxLines"></a>
 <a name="DefaultLLMTimeoutSeconds"></a>
+<a name="DefaultLLMHeaderMaxMs"></a>
 <a name="DefaultExtensionTimeoutSeconds"></a>
 <a name="DefaultSessionMaxTokens"></a>
 <a name="DefaultSessionMaxCost"></a>
@@ -512,6 +513,8 @@ const (
 	DefaultSearchMaxLines = 200
 	// DefaultLLMTimeoutSeconds is the default provider HTTP timeout in seconds.
 	DefaultLLMTimeoutSeconds = 90
+	// DefaultLLMHeaderMaxMs is the default cap for escalated stream header timeout in milliseconds.
+	DefaultLLMHeaderMaxMs = 300000
 	// DefaultExtensionTimeoutSeconds is the default extension start/invoke timeout.
 	DefaultExtensionTimeoutSeconds = 5
 	// DefaultSessionMaxTokens means no per-session token cap.
@@ -733,7 +736,7 @@ func BranchFile(branch string) (string, bool)
 ```
 
 <a name="BuildMenuTree"></a>
-## func [BuildMenuTree](<tree.go#L60-L395>)
+## func [BuildMenuTree](<tree.go#L60-L396>)
 
 BuildMenuTree constructs the schema-addressed configuration menu tree.
 
@@ -827,7 +830,7 @@ func Find(dir string) string
 ```
 
 <a name="FormatIntMap"></a>
-## func [FormatIntMap](<pi_config.go#L819-L833>)
+## func [FormatIntMap](<pi_config.go#L822-L836>)
 
 FormatIntMap formats a string->int map in stable key order.
 
@@ -956,7 +959,7 @@ func MatchModelPattern(pattern string, entry ModelEntry) bool
 ```
 
 <a name="MergeDefaultTools"></a>
-## func [MergeDefaultTools](<pi_config.go#L247-L268>)
+## func [MergeDefaultTools](<pi_config.go#L250-L271>)
 
 MergeDefaultTools combines a base defaultTools selection with CLI overrides
 using pi-compatible merge rules: plain overrides replace the base, while
@@ -1086,7 +1089,7 @@ func ParseInt(key, raw string, min int, nonNegative bool) (int, error)
 ```
 
 <a name="ParseIntMap"></a>
-## func [ParseIntMap](<pi_config.go#L836-L865>)
+## func [ParseIntMap](<pi_config.go#L839-L868>)
 
 ParseIntMap parses key=value comma-separated integer pairs.
 
@@ -1361,7 +1364,7 @@ func UnsetSetupKey(c *Config, key string) error
 ```
 
 <a name="ValidateDefaultTools"></a>
-## func [ValidateDefaultTools](<pi_config.go#L214-L242>)
+## func [ValidateDefaultTools](<pi_config.go#L217-L245>)
 
 ValidateDefaultTools validates pi-compatible defaultTools entries.
 
@@ -1794,7 +1797,7 @@ func (c Config) DefaultModelRef() (string, error)
 ```
 
 <a name="Config.EffectiveDefaultThinkingLevel"></a>
-### func (Config) [EffectiveDefaultThinkingLevel](<pi_config.go#L326-L338>)
+### func (Config) [EffectiveDefaultThinkingLevel](<pi_config.go#L329-L341>)
 
 EffectiveDefaultThinkingLevel returns the configured default or per-model
 thinking level for provider/model, normalized to a canonical value.
@@ -1804,7 +1807,7 @@ func (c Config) EffectiveDefaultThinkingLevel(provider, model string) string
 ```
 
 <a name="Config.EffectiveModelPatterns"></a>
-### func (Config) [EffectiveModelPatterns](<pi_config.go#L306-L322>)
+### func (Config) [EffectiveModelPatterns](<pi_config.go#L309-L325>)
 
 EffectiveModelPatterns returns the configured model cycling patterns.
 
@@ -1813,7 +1816,7 @@ func (c Config) EffectiveModelPatterns() []string
 ```
 
 <a name="Config.EffectiveSessionDir"></a>
-### func (Config) [EffectiveSessionDir](<pi_config.go#L296-L303>)
+### func (Config) [EffectiveSessionDir](<pi_config.go#L299-L306>)
 
 EffectiveSessionDir returns the effective configured session directory with
 precedence config.session-dir > sessions.dir > paths.sessionDir > empty.
@@ -1823,7 +1826,7 @@ func (c Config) EffectiveSessionDir() string
 ```
 
 <a name="Config.EffectiveThinkingMode"></a>
-### func (Config) [EffectiveThinkingMode](<pi_config.go#L520-L530>)
+### func (Config) [EffectiveThinkingMode](<pi_config.go#L523-L533>)
 
 EffectiveThinkingMode returns the effective reasoning visibility taking the
 legacy hide-thinking-block key into account (explicit output.thinking wins).
@@ -1833,7 +1836,7 @@ func (c Config) EffectiveThinkingMode() string
 ```
 
 <a name="Config.EffectiveToolsMode"></a>
-### func (Config) [EffectiveToolsMode](<pi_config.go#L533-L539>)
+### func (Config) [EffectiveToolsMode](<pi_config.go#L536-L542>)
 
 EffectiveToolsMode returns the effective tool visibility override.
 
@@ -1879,7 +1882,7 @@ func (c *Config) Normalize()
 ```
 
 <a name="Config.NormalizeExtended"></a>
-### func (*Config) [NormalizeExtended](<pi_config.go#L659-L746>)
+### func (*Config) [NormalizeExtended](<pi_config.go#L662-L749>)
 
 NormalizeExtended canonicalizes pi-compatible configuration values.
 
@@ -1943,7 +1946,7 @@ func (c Config) Resolve(ref string) (Resolved, error)
 ```
 
 <a name="Config.RetryClientPolicy"></a>
-### func (Config) [RetryClientPolicy](<pi_config.go#L341-L354>)
+### func (Config) [RetryClientPolicy](<pi_config.go#L344-L357>)
 
 RetryClientPolicy returns the configured provider retry policy.
 
@@ -1963,7 +1966,7 @@ func (c *Config) SetDefaultModel(ref string) error
 ```
 
 <a name="Config.ToolSelectionSpecs"></a>
-### func (Config) [ToolSelectionSpecs](<pi_config.go#L272-L292>)
+### func (Config) [ToolSelectionSpecs](<pi_config.go#L275-L295>)
 
 ToolSelectionSpecs returns the combined tool selection specifications from
 tools.defaultTools, tools.allow and tools.deny.
@@ -2050,7 +2053,7 @@ type ExtensionsConfig struct {
 ```
 
 <a name="ImagesConfig"></a>
-## type [ImagesConfig](<pi_config.go#L151-L157>)
+## type [ImagesConfig](<pi_config.go#L154-L160>)
 
 ImagesConfig controls image attachment handling.
 
@@ -2189,7 +2192,7 @@ type Loader interface {
 ```
 
 <a name="MarkdownConfig"></a>
-## type [MarkdownConfig](<pi_config.go#L160-L166>)
+## type [MarkdownConfig](<pi_config.go#L163-L169>)
 
 MarkdownConfig controls markdown rendering behavior.
 
@@ -2503,7 +2506,7 @@ type OutputConfig struct {
 ```
 
 <a name="PackageConfig"></a>
-## type [PackageConfig](<pi_config.go#L193-L211>)
+## type [PackageConfig](<pi_config.go#L196-L214>)
 
 PackageConfig describes one configured package source and optional filters.
 
@@ -3041,7 +3044,7 @@ func (s *Store) Save(path string, noComments bool) error
 ```
 
 <a name="TerminalConfig"></a>
-## type [TerminalConfig](<pi_config.go#L169-L190>)
+## type [TerminalConfig](<pi_config.go#L172-L193>)
 
 TerminalConfig controls terminal rendering and capability settings.
 
@@ -3071,7 +3074,7 @@ type TerminalConfig struct {
 ```
 
 <a name="TimeoutConfig"></a>
-## type [TimeoutConfig](<pi_config.go#L139-L148>)
+## type [TimeoutConfig](<pi_config.go#L139-L151>)
 
 TimeoutConfig configures provider and tool timeout budgets.
 
@@ -3085,6 +3088,9 @@ type TimeoutConfig struct {
 
 	// IdleMs sets an HTTP idle timeout in milliseconds (0: default).
 	IdleMs int `yaml:"idleMs" json:"idleMs"`
+
+	// HeaderMaxMs caps streaming response-header timeout escalation in milliseconds (0: default 300000).
+	HeaderMaxMs int `yaml:"headerMaxMs" json:"headerMaxMs"`
 }
 ```
 

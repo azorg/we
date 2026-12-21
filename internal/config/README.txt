@@ -179,6 +179,8 @@ const (
 	DefaultSearchMaxLines = 200
 	// DefaultLLMTimeoutSeconds is the default provider HTTP timeout in seconds.
 	DefaultLLMTimeoutSeconds = 90
+	// DefaultLLMHeaderMaxMs is the default cap for escalated stream header timeout in milliseconds.
+	DefaultLLMHeaderMaxMs = 300000
 	// DefaultExtensionTimeoutSeconds is the default extension start/invoke timeout.
 	DefaultExtensionTimeoutSeconds = 5
 	// DefaultSessionMaxTokens means no per-session token cap.
@@ -1657,6 +1659,9 @@ type TimeoutConfig struct {
 
 	// IdleMs sets an HTTP idle timeout in milliseconds (0: default).
 	IdleMs int `yaml:"idleMs" json:"idleMs"`
+
+	// HeaderMaxMs caps streaming response-header timeout escalation in milliseconds (0: default 300000).
+	HeaderMaxMs int `yaml:"headerMaxMs" json:"headerMaxMs"`
 }
     TimeoutConfig configures provider and tool timeout budgets.
 

@@ -148,6 +148,25 @@ func (t *idleTimer) expired() bool {
 	return t.fired
 }
 
+type headerTimeoutKey struct{}
+
+// withHeaderTimeout overrides the streaming response-header budget for one
+// request attempt (used by RetryClient escalation).
+func withHeaderTimeout(ctx context.Context, timeout time.Duration) context.Context {
+	if timeout <= 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, headerTimeoutKey{}, timeout)
+}
+
+// headerTimeoutOverride returns the per-attempt response-header budget, if any.
+func headerTimeoutOverride(ctx context.Context) time.Duration {
+	if timeout, ok := ctx.Value(headerTimeoutKey{}).(time.Duration); ok && timeout > 0 {
+		return timeout
+	}
+	return 0
+}
+
 // doStreamRequest performs one streaming HTTP request without a total client
 // timeout. Connect/TLS/response-header phases are bounded on the transport,
 // active response body reads are bounded by the idle timeout between reads,
@@ -166,15 +185,19 @@ func doStreamRequest(ctx context.Context, base *http.Client, req *http.Request, 
 	if idleTimeout <= 0 {
 		idleTimeout = budget
 	}
+	headerBudget := budget
+	if override := headerTimeoutOverride(ctx); override > 0 {
+		headerBudget = override
+	}
 	streamClient := *base
 	streamClient.Timeout = 0
-	streamClient.Transport = streamTransport(base.Transport, connectTimeout, budget)
+	streamClient.Transport = streamTransport(base.Transport, connectTimeout, headerBudget)
 	reqCtx, cancel := context.WithCancel(ctx)
 	resp, err := streamClient.Do(req.WithContext(reqCtx))
 	if err != nil {
 		cancel()
 		if ctx.Err() == nil && isNetTimeout(err) {
-			return nil, &TimeoutError{Op: "stream response header", Budget: budget, Err: context.DeadlineExceeded}
+			return nil, &TimeoutError{Op: "stream response header", Budget: headerBudget, Err: context.DeadlineExceeded}
 		}
 		return nil, err
 	}

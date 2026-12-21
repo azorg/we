@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 16 (ОТКРЫТ 11, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
-Не активный: 11 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 11, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-010, TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
-Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 16 > 3
+Активный долг: 15 (ОТКРЫТ 10, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
+Не активный: 12 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 12, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
+Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 15 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -160,16 +160,17 @@
 
 ### TD-010
 - Приоритет: P3
-- Статус: ОТКРЫТ 2026-12-21
-- Тема: Остаток BUG 0054: решение о ретрае `TimeoutError` фазы заголовков; ошибки хода не сохраняются в JSONL сессии
+- Статус: ЗАКРЫТ 2026-12-21
+- Тема: Остаток BUG 0054: решение о ретрае `TimeoutError` фазы заголовков (закрыт ADR-0040/`D-129`, BUG 0068); наблюдаемость ошибок хода в JSONL (закрыт `run-outcome`, ADR-0033)
 - Пакеты: `internal/llm` (`streamError`/`Retryable`/`TimeoutError`), `internal/session`, `internal/core`, `internal/tui`, `doc/SPEC/SPEC.md`, `doc/ai/quality/DECISIONS.md`
-- Источник: `doc/ai/bugs/0054.provider-stream-error-stop.md` §9; `D-115`
-- Симптом/место: `TimeoutError` (`stream response header timeout`) не ретраится по `D-115` — вопрос о ретрае фазы заголовков не решён Автором; ошибки выполнения хода (`error: ...`) остаются только в транскрипте TUI/логах и не пишутся в JSONL сессии (наблюдаемость причин остановки)
-- Риск: неопределённость политики ретраев для header-фазы; после перезапуска/экспорта сессии причина остановки не видна в JSONL, диагностика затруднена
-- Решение/объём: получить решение Автора по ретраю `TimeoutError` header-фазы (обновить `D-115`/`REQ-LLM-010` и тесты при изменении); записывать `error: ...`/ошибки `Outcome` в JSONL сессии аддитивным событием без секретов; тесты round-trip/экспорта
+- Источник: `doc/ai/bugs/0054.provider-stream-error-stop.md` §9; `D-115`; `D-129`; ADR-0040; BUG 0068
+- Симптом/место: `TimeoutError` (`stream response header timeout`) не ретраился по `D-115` — вопрос решён ADR-0040/`D-129` (ретрай header-фазы до дельт с эскалацией до `timeout.headerMaxMs`); ошибки хода сохраняются в JSONL через `run-outcome` (ADR-0033), что подтверждает строка 437 сессии `20261221-184611-93fee49c0663`
+- Риск: снят; повтор header-фазы ограничен `retry.maxRetries`/`timeout.headerMaxMs`/context; причина остановки видна в `run-outcome`
+- Решение/объём: закрыто; см. `D-129`/ADR-0040/BUG 0068 и `run-outcome` ADR-0033
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
-- Ссылки: `doc/ai/bugs/0054.provider-stream-error-stop.md`, `doc/ai/bugs/0046.llm-stream-client-timeout.md`, `doc/ai/quality/DECISIONS.md` (`D-115`)
+- Доказательство: ADR-0040/`D-129`, BUG 0068, `doc/ai/qa/0048.llm-header-timeout-escalation.md`; `go test ./internal/llm ./internal/config ./internal/cmd ./internal/tui -count=1` и `-race` PASS; строка 437 сессии `20261221-184611-93fee49c0663.jsonl` (`run-outcome` с `error`)
+- Ссылки: `doc/ai/bugs/0054.provider-stream-error-stop.md`, `doc/ai/bugs/0046.llm-stream-client-timeout.md`, `doc/ai/bugs/0068.session-20261221-184-header-timeout.md`, `doc/ai/quality/DECISIONS.md` (`D-115`, `D-129`), `doc/ai/adr/0040-llm-stream-header-timeout-retry.md`
 
 ### TD-011
 - Приоритет: P3

@@ -99,6 +99,8 @@ const (
 	DefaultSearchMaxLines = 200
 	// DefaultLLMTimeoutSeconds is the default provider HTTP timeout in seconds.
 	DefaultLLMTimeoutSeconds = 90
+	// DefaultLLMHeaderMaxMs is the default cap for escalated stream header timeout in milliseconds.
+	DefaultLLMHeaderMaxMs = 300000
 	// DefaultExtensionTimeoutSeconds is the default extension start/invoke timeout.
 	DefaultExtensionTimeoutSeconds = 5
 	// DefaultSessionMaxTokens means no per-session token cap.

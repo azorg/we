@@ -51,6 +51,13 @@ func llmIdleTimeoutFromConfig(cfg config.Config) time.Duration {
 	return 0
 }
 
+func llmHeaderMaxTimeoutFromConfig(cfg config.Config) time.Duration {
+	if cfg.Timeout.HeaderMaxMs > 0 {
+		return time.Duration(cfg.Timeout.HeaderMaxMs) * time.Millisecond
+	}
+	return time.Duration(config.DefaultLLMHeaderMaxMs) * time.Millisecond
+}
+
 // newProviderClient constructs a provider client and applies the configured
 // timeout budgets and retry policy from timeout.*/retry.* settings.
 func newProviderClient(cfg config.Config, spec llm.ProviderSpec, model string) (llm.MessagesClient, error) {
@@ -73,6 +80,7 @@ func newProviderClient(cfg config.Config, spec llm.ProviderSpec, model string) (
 		if baseDelay > 0 {
 			rc.BaseDelay = baseDelay
 		}
+		rc.HeaderMaxTimeout = llmHeaderMaxTimeoutFromConfig(cfg)
 	}
 	return client, nil
 }

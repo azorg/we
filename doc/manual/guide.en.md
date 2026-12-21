@@ -304,11 +304,16 @@ limits:
 ```
 
 `limits.llm-timeout-seconds` (or `timeout.requestMs`) sets the total budget
-for a non-streaming request and, for streaming, the connect/response-header
+for a non-streaming request and, for streaming, the base connect/response-header
 and idle budget between stream events: an active stream with incoming deltas
-is not cut by total elapsed time; `timeout.connectMs` bounds connect/TLS and
-`timeout.idleMs` bounds silence between events (0 = request budget).
-`max-steps` is a soft step checkpoint: reaching the window continues
+is not cut by total elapsed time; `timeout.connectMs` bounds connect/TLS,
+`timeout.idleMs` bounds silence between events (0 = request budget), and
+`timeout.headerMaxMs` caps response-header timeout escalation (0 = 300000 ms).
+A response-header timeout before the first bytes/deltas is retried within
+`retry.maxRetries` (default 2) with backoff/cancellation; after each
+header timeout the header budget doubles up to `timeout.headerMaxMs`
+(default 300000 ms = 300 s); stream idle and errors after the first delta
+are not retried. `max-steps` is a soft step checkpoint: reaching the window continues
 productive work automatically in the next tool-enabled window (status
 `Step checkpoint (...)`), instead of stopping; hard limits are
 `session-max-tokens`/`cost`/`duration`, tool limits, progress stall, a

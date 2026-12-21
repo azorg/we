@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -272,7 +273,165 @@ func TestMessagesUsesTotalTimeout(t *testing.T) {
 func TestTimeoutErrorNotRetryable(t *testing.T) {
 	err := &TimeoutError{Op: "stream idle", Budget: time.Second, Err: context.DeadlineExceeded}
 	if Retryable(err) {
-		t.Fatalf("classified timeout must not be retried: %v", err)
+		t.Fatalf("stream idle timeout must not be retried: %v", err)
+	}
+}
+
+func TestHeaderTimeoutRetryable(t *testing.T) {
+	err := &TimeoutError{Op: "stream response header", Budget: time.Second, Err: context.DeadlineExceeded}
+	if !Retryable(err) {
+		t.Fatalf("stream response header timeout must be retryable: %v", err)
+	}
+}
+
+func TestNextHeaderTimeout(t *testing.T) {
+	cases := []struct {
+		current, max, want time.Duration
+	}{
+		{90 * time.Second, 300 * time.Second, 180 * time.Second},
+		{180 * time.Second, 300 * time.Second, 300 * time.Second},
+		{300 * time.Second, 300 * time.Second, 300 * time.Second},
+		{60 * time.Millisecond, 200 * time.Millisecond, 120 * time.Millisecond},
+		{50 * time.Millisecond, 80 * time.Millisecond, 80 * time.Millisecond},
+		{2 * time.Second, time.Second, 2 * time.Second},
+		{0, time.Second, 0},
+	}
+	for _, tc := range cases {
+		if got := nextHeaderTimeout(tc.current, tc.max); got != tc.want {
+			t.Errorf("nextHeaderTimeout(%v,%v) = %v, want %v", tc.current, tc.max, got, tc.want)
+		}
+	}
+}
+
+func TestRetryClientHeaderTimeoutEscalatesAndSucceeds(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n := requests.Add(1)
+		if n == 1 {
+			select {
+			case <-r.Context().Done():
+			case <-time.After(150 * time.Millisecond):
+			}
+			return
+		}
+		if n != 2 {
+			t.Errorf("unexpected request %d", n)
+			return
+		}
+		// The first attempt timed out at 60ms; the escalated budget is 120ms.
+		// A 100ms header delay must succeed only when the budget was raised.
+		select {
+		case <-time.After(100 * time.Millisecond):
+		case <-r.Context().Done():
+			return
+		}
+		w.Header().Set("Content-Type", streamTestContentType(APIAnthropicMessages))
+		_, _ = w.Write([]byte(streamTestDelta(APIAnthropicMessages, "ok")))
+		_, _ = w.Write([]byte(streamTestFinal(APIAnthropicMessages)))
+		flushResponse(w)
+	}))
+	defer srv.Close()
+	c, err := NewClient(ProviderSpec{
+		API: APIAnthropicMessages, BaseURL: srv.URL, APIKey: "k", Timeout: 60 * time.Millisecond,
+	}, "m1")
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	rc := c.(*RetryClient)
+	rc.MaxRetries = 2
+	rc.BaseDelay = time.Millisecond
+	rc.HeaderMaxTimeout = 200 * time.Millisecond
+	var got []Delta
+	resp, err := rc.MessagesStream(context.Background(), Request{
+		Model: "m1", MaxTokens: 100, Messages: []Message{{Role: "user", Content: "hi"}},
+	}, func(d Delta) { got = append(got, d) })
+	if err != nil {
+		t.Fatalf("header timeout retry failed: %v", err)
+	}
+	if requests.Load() != 2 {
+		t.Fatalf("requests = %d, want 2", requests.Load())
+	}
+	if resp.Text() != "ok" || len(got) == 0 {
+		t.Fatalf("text=%q deltas=%d", resp.Text(), len(got))
+	}
+}
+
+func TestRetryClientHeaderTimeoutCapsAndStops(t *testing.T) {
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		select {
+		case <-r.Context().Done():
+		case <-time.After(150 * time.Millisecond):
+		}
+	}))
+	defer srv.Close()
+	c, err := NewClient(ProviderSpec{
+		API: APIAnthropicMessages, BaseURL: srv.URL, APIKey: "k", Timeout: 50 * time.Millisecond,
+	}, "m1")
+	if err != nil {
+		t.Fatalf("NewClient: %v", err)
+	}
+	rc := c.(*RetryClient)
+	rc.MaxRetries = 3
+	rc.BaseDelay = time.Millisecond
+	rc.HeaderMaxTimeout = 80 * time.Millisecond
+	_, err = rc.MessagesStream(context.Background(), Request{
+		Model: "m1", MaxTokens: 100, Messages: []Message{{Role: "user", Content: "hi"}},
+	}, nil)
+	if err == nil {
+		t.Fatal("repeated header timeout did not fail")
+	}
+	var te *TimeoutError
+	if !errors.As(err, &te) || te.Op != "stream response header" || te.Budget != 80*time.Millisecond {
+		t.Fatalf("timeout error = %v (te=%+v)", err, te)
+	}
+	if requests.Load() != 4 {
+		t.Fatalf("requests = %d, want 4 (1 + 3 retries)", requests.Load())
+	}
+	if !strings.Contains(err.Error(), "stream response header timeout after 80ms") {
+		t.Fatalf("error text = %q", err.Error())
+	}
+}
+
+func TestHeaderTimeoutRetryAllProviders(t *testing.T) {
+	for _, api := range SupportedAPIs() {
+		t.Run(api, func(t *testing.T) {
+			var requests atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				n := requests.Add(1)
+				if n == 1 {
+					select {
+					case <-r.Context().Done():
+					case <-time.After(100 * time.Millisecond):
+					}
+					return
+				}
+				w.Header().Set("Content-Type", streamTestContentType(api))
+				_, _ = w.Write([]byte(streamTestDelta(api, "x")))
+				_, _ = w.Write([]byte(streamTestFinal(api)))
+				flushResponse(w)
+			}))
+			defer srv.Close()
+			c, err := NewClient(ProviderSpec{
+				API: api, BaseURL: srv.URL, APIKey: "k", Timeout: 30 * time.Millisecond,
+			}, "m1")
+			if err != nil {
+				t.Fatalf("NewClient: %v", err)
+			}
+			rc := c.(*RetryClient)
+			rc.MaxRetries = 1
+			rc.BaseDelay = time.Millisecond
+			resp, err := rc.MessagesStream(context.Background(), Request{
+				Model: "m1", MaxTokens: 100, Messages: []Message{{Role: "user", Content: "hi"}},
+			}, nil)
+			if err != nil {
+				t.Fatalf("header timeout retry failed: %v", err)
+			}
+			if requests.Load() != 2 || resp.Text() != "x" {
+				t.Fatalf("requests=%d text=%q", requests.Load(), resp.Text())
+			}
+		})
 	}
 }
 

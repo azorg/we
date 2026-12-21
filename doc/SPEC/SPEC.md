@@ -1454,9 +1454,17 @@ pi/opencode/codewhale.
   дельтами MUST NOT обрываться по суммарному времени ответа; простой
   дольше idle-бюджета MUST завершаться классифицированной ошибкой
   timeout; отмена пользователем через `context` остаётся `context
-  canceled`/`aborted`). `timeout.requestMs`/`limits.llm-timeout-seconds`
-  задают этот бюджет, `timeout.connectMs` — подключение/TLS,
-  `timeout.idleMs` — простой между событиями (0 = бюджет запроса).
+  canceled`/`aborted`). Таймаут ожидания заголовков до получения первых
+  байт/дельт (`TimeoutError{Op:"stream response header"}`) MUST ретраиться
+  в пределах `retry.maxRetries` (по умолчанию 2) с backoff/context и
+  эскалацией бюджета заголовков `min(2×предыдущий, timeout.headerMaxMs)`;
+  `timeout.headerMaxMs` по умолчанию 300000 мс (300s), 0 = значение по
+  умолчанию; `TimeoutError` простоя потока (`Op:"stream idle"`) и ошибки
+  после первой дельты MUST NOT ретраиться. `timeout.requestMs`/
+  `limits.llm-timeout-seconds` задают базовый бюджет,
+  `timeout.connectMs` — подключение/TLS, `timeout.idleMs` — простой
+  между событиями (0 = бюджет запроса), `timeout.headerMaxMs` — потолок
+  эскалации бюджета заголовков (0 = 300000 мс).
   Классификация ошибок провайдера (включая context overflow
   `IsContextOverflow`, usage/quota/rate-limit `IsUsageLimit`, stream error
   `streamError`) MUST выполняться на границе `internal/llm`; `core` не

@@ -5102,3 +5102,57 @@
   SKILL (`UI-001..067`), `0001.tui-pi-parity.md`.
 - Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
   bench/0087) не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <pi-bug0068> — BUG 0068: ретрай header-таймаута streaming-ответа (ADR-0040, D-129)
+
+- По указанию Автора: «Заведи BUG - почему сессия we 20261221-184
+  прервалась»; «Поясни еще про D-115. Какие варианты? Я думаю надо
+  увеличивать период и достигнув некоторого максимального значения
+  продолжать ретраить...»; «Компромис звучит логично. На всякий случай
+  изучи как это сделано в pi и opencode»; «С учетом анализа кода
+  opencode и pi, моих предложений и твоих выводов оформи ADR, закрой
+  BUG».
+- Разбор сессии `20261221-184611-93fee49c0663` (строка 437
+  `run-outcome`): `llm: request failed: stream response header timeout
+  after 1m30s` на 78-м шаге, 77 steps/89 tool_calls, причина —
+  `TimeoutError{Op:"stream response header"}` при `ResponseHeaderTimeout`
+  90 с и запрет повтора `Retryable` для `TimeoutError` по `D-115`;
+  `Retryable` также проверял `context.DeadlineExceeded` до `TimeoutError`
+  (у `TimeoutError` `Unwrap` = deadline).
+- Анализ аналогов: `pi 1.10.0` (`httpIdleTimeoutMs` 5 мин = header/body
+  idle и provider timeout; агентский retry до 3 повторов 2с→4с→8с cap 60с;
+  provider-level maxRetries=0), `opencode 2.6.6` (`headerTimeout` 5 мин,
+  `chunkTimeout` 15 мин, retry 2с→10с до 10 попыток, timeout до 3
+  повторов, `retryAfterMs` до 15 мин); оба не растят таймаут по попыткам.
+- Решение ADR-0040/`D-129` (уточняет `D-115`): ретраить только
+  `TimeoutError{Op:"stream response header"}` до первой дельты;
+  эскалация `min(2×предыдущий, timeout.headerMaxMs)`, по умолчанию
+  `timeout.headerMaxMs=300000` (90→180→300 с), лимит `retry.maxRetries`
+  (2 по умолчанию, 3 попытки ≈9,5 мин worst-case), backoff/context
+  сохранены; `stream idle` и ошибки после дельт — без повтора.
+- Реализация: `internal/llm/timeout.go` (per-attempt override через
+  `withHeaderTimeout`/`headerTimeoutOverride`, `ResponseHeaderTimeout` и
+  `TimeoutError.Budget`), `internal/llm/retry.go` (`HeaderMaxTimeout`,
+  `nextHeaderTimeout`, `Retryable`, `MessagesStream`), `internal/llm/defaults.go`
+  (`DefaultHeaderMaxTimeout`); `internal/config` (`TimeoutConfig.HeaderMaxMs`,
+  `DefaultLLMHeaderMaxMs`, валидация, `pi_setup.go`, `tree.go`, `source.go`,
+  `unknown.go`, `aliases.go`, `docs_gen.go`); `internal/cmd/limits.go`
+  (`llmHeaderMaxTimeoutFromConfig`, проводка в `newProviderClient`).
+- Тесты: `stream_timeout_test.go` — `TestHeaderTimeoutRetryable`,
+  `TestNextHeaderTimeout`, `TestRetryClientHeaderTimeoutEscalatesAndSucceeds`,
+  `TestRetryClientHeaderTimeoutCapsAndStops`,
+  `TestHeaderTimeoutRetryAllProviders`, `TestTimeoutErrorNotRetryable`;
+  обновлены config/cmd/tui тесты `timeout.headerMaxMs`; `go test
+  ./internal/llm ./internal/config ./internal/cmd ./internal/tui -count=1`
+  PASS; `go test ./internal/llm -race -count=1` PASS; артефакты
+  `build/bugs/0068/` (`session-20261221-184-excerpt.txt`,
+  `llm-timeout-behavior.txt`, `test-header-timeout.txt`,
+  `test-llm-race.txt`).
+- Документы: ADR-0040 + реестр ADR, `D-129` в `DECISIONS.md`,
+  `REQ-LLM-010`, `doc/manual/guide.{ru,en}.md`, `TRACE-MAP.tsv`/`TRACE.tsv`,
+  `EVIDENCE.tsv`, `CONFIG-SURFACE.tsv`, `doc/ai/qa/0048.llm-header-timeout-escalation.md`,
+  `TD-010` ЗАКРЫТ (сводка `debt_check.py --update`: активный 15,
+  закрыто 12), BUG 0068 ИСПРАВЛЕН; `AGENT-LOG.md`/`STATE.md`; README
+  пакетов `internal/config`/`internal/llm` перегенерированы `make readme`.
+- Push не выполнялся (`D-07`); правки других сессий (bench/0087,
+  SPEC-W/BUG 0067) не включались и не коммитились.

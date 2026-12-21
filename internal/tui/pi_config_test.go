@@ -27,6 +27,7 @@ func TestConfigTreePiSettingsSetGetAndValidation(t *testing.T) {
 		{"config:paths.extensionDir", "/tmp/ext"},
 		{"config:retry.enabled", "false"},
 		{"config:timeout.requestMs", "1500"},
+		{"config:timeout.headerMaxMs", "250000"},
 		{"config:offline", "true"},
 		{"config:steeringMode", "all"},
 		{"config:fullscreenExitOutput", "resume-hint"},
@@ -47,7 +48,7 @@ func TestConfigTreePiSettingsSetGetAndValidation(t *testing.T) {
 	if len(s.cfg.Tools.DefaultTools) != 2 || s.cfg.DefaultProvider != "local" ||
 		s.cfg.Compaction.ReserveTokens != 2048 || !s.cfg.BranchSummary.SkipPrompt ||
 		s.cfg.Paths.ExtensionDir != "/tmp/ext" || s.cfg.Retry.Enabled ||
-		s.cfg.Timeout.RequestMs != 1500 || !s.cfg.Offline || s.cfg.SteeringMode != "all" ||
+		s.cfg.Timeout.RequestMs != 1500 || s.cfg.Timeout.HeaderMaxMs != 250000 || !s.cfg.Offline || s.cfg.SteeringMode != "all" ||
 		s.cfg.FullscreenExitOutput != "resume-hint" || s.cfg.EditorPaddingX != 2 ||
 		s.cfg.HTTPIdleTimeoutMs != "disabled" || s.cfg.Terminal.ShowImages || s.cfg.ShowImages ||
 		!s.cfg.Images.BlockImages || s.cfg.Markdown.Mermaid != "final" ||

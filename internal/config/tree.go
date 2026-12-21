@@ -235,6 +235,7 @@ func BuildMenuTree() *menu.Tree {
 	addOption("config:timeout", "requestMs", "Request ms", "provider request timeout in milliseconds", menu.ValueInt, false, true, false)
 	addOption("config:timeout", "connectMs", "Connect ms", "connection timeout in milliseconds", menu.ValueInt, false, true, false)
 	addOption("config:timeout", "idleMs", "Idle ms", "HTTP idle timeout in milliseconds", menu.ValueInt, false, true, false)
+	addOption("config:timeout", "headerMaxMs", "Header max ms", "maximum streaming response-header timeout in milliseconds", menu.ValueInt, false, true, false)
 
 	addSection(BranchConfig, "images", "Images", "image attachment handling", false, true)
 	addOption("config:images", "autoResize", "Auto resize", "resize large images for model compatibility", menu.ValueBool, false, true, false)

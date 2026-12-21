@@ -145,6 +145,9 @@ type TimeoutConfig struct {
 
 	// IdleMs sets an HTTP idle timeout in milliseconds (0: default).
 	IdleMs int `yaml:"idleMs" json:"idleMs"`
+
+	// HeaderMaxMs caps streaming response-header timeout escalation in milliseconds (0: default 300000).
+	HeaderMaxMs int `yaml:"headerMaxMs" json:"headerMaxMs"`
 }
 
 // ImagesConfig controls image attachment handling.
@@ -468,7 +471,7 @@ func (c Config) validateExtended() error {
 	if err := validateRetry(c.Retry); err != nil {
 		return err
 	}
-	if c.Timeout.RequestMs < 0 || c.Timeout.ConnectMs < 0 || c.Timeout.IdleMs < 0 {
+	if c.Timeout.RequestMs < 0 || c.Timeout.ConnectMs < 0 || c.Timeout.IdleMs < 0 || c.Timeout.HeaderMaxMs < 0 {
 		return errors.New("config: timeout values must be non-negative")
 	}
 	for _, pkg := range c.Packages {

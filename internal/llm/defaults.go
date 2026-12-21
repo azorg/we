@@ -17,6 +17,8 @@ const (
 	DefaultUsageLimitWait = 60 * time.Second
 	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
 	DefaultHTTPTimeout = 90 * time.Second
+	// DefaultHeaderMaxTimeout caps escalated streaming response-header timeouts.
+	DefaultHeaderMaxTimeout = 5 * time.Minute
 	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
 	DefaultThinkingBudgetMinimal = 1024
 	// DefaultThinkingBudgetLow is the low thinking budget in tokens.

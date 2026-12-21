@@ -12,7 +12,7 @@ import (
 
 func TestNewProviderClientWiresTimeoutBudgets(t *testing.T) {
 	cfg := config.Config{
-		Timeout: config.TimeoutConfig{RequestMs: 1500, ConnectMs: 200, IdleMs: 300},
+		Timeout: config.TimeoutConfig{RequestMs: 1500, ConnectMs: 200, IdleMs: 300, HeaderMaxMs: 4000},
 	}
 	c, err := newProviderClient(cfg, llm.ProviderSpec{API: llm.APIOpenAICompletions, APIKey: "k"}, "m1")
 	if err != nil {
@@ -35,6 +35,9 @@ func TestNewProviderClientWiresTimeoutBudgets(t *testing.T) {
 	if oc.IdleTimeout != 300*time.Millisecond {
 		t.Fatalf("idle timeout = %v", oc.IdleTimeout)
 	}
+	if rc.HeaderMaxTimeout != 4000*time.Millisecond {
+		t.Fatalf("header max timeout = %v", rc.HeaderMaxTimeout)
+	}
 
 	defaults, err := newProviderClient(config.Config{}, llm.ProviderSpec{API: llm.APIOpenAICompletions, APIKey: "k"}, "m1")
 	if err != nil {
@@ -46,6 +49,9 @@ func TestNewProviderClientWiresTimeoutBudgets(t *testing.T) {
 	}
 	if doc.ConnectTimeout != 0 || doc.IdleTimeout != 0 {
 		t.Fatalf("unexpected default connect/idle budgets: %v/%v", doc.ConnectTimeout, doc.IdleTimeout)
+	}
+	if defaults.(*llm.RetryClient).HeaderMaxTimeout != time.Duration(config.DefaultLLMHeaderMaxMs)*time.Millisecond {
+		t.Fatalf("default header max timeout = %v", defaults.(*llm.RetryClient).HeaderMaxTimeout)
 	}
 }
 

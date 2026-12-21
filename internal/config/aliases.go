@@ -558,9 +558,10 @@ func normalizeTimeoutAlias(root map[string]any) error {
 			return fmt.Errorf("config: timeout: expected a mapping")
 		}
 		normalizeKeyedMap(m, map[string]string{
-			"request-ms": "requestMs",
-			"connect-ms": "connectMs",
-			"idle-ms":    "idleMs",
+			"request-ms":    "requestMs",
+			"connect-ms":    "connectMs",
+			"idle-ms":       "idleMs",
+			"header-max-ms": "headerMaxMs",
 		})
 		root["timeout"] = m
 	}

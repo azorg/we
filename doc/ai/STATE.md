@@ -15,6 +15,24 @@
 
 ## Сделано
 
+- `BUG 0068` ИСПРАВЛЕН и `TD-010` ЗАКРЫТ (2026-12-21, ADR-0040/`D-129`):
+  `TimeoutError{Op:"stream response header"}` ретраится до первых дельт
+  в пределах `retry.maxRetries`/backoff/context с эскалацией бюджета
+  заголовков `base → base×2 → timeout.headerMaxMs` (по умолчанию
+  300000 мс = 5 мин; база — `timeout.requestMs`/`limits.llm-timeout-seconds`,
+  90 с); `stream idle` и ошибки после дельт не ретраятся; добавлен ключ
+  `timeout.headerMaxMs` (валидация, дерево/CLI/TUI, `confdocs`),
+  per-attempt override в `internal/llm/timeout.go`, `RetryClient.HeaderMaxTimeout`
+  в `internal/llm/retry.go`/`internal/cmd/limits.go`; тесты
+  `TestHeaderTimeoutRetryable`, `TestNextHeaderTimeout`,
+  `TestRetryClientHeaderTimeoutEscalatesAndSucceeds`,
+  `TestRetryClientHeaderTimeoutCapsAndStops`,
+  `TestHeaderTimeoutRetryAllProviders`, `TestTimeoutErrorNotRetryable`;
+  `go test ./internal/llm ./internal/config ./internal/cmd ./internal/tui
+  -count=1` и `-race ./internal/llm` PASS; обновлены `REQ-LLM-010`,
+  `doc/manual/guide.{ru,en}.md`, `TRACE-MAP.tsv`/`TRACE.tsv`,
+  `EVIDENCE.tsv`, `CONFIG-SURFACE.tsv`, `doc/ai/qa/0048.llm-header-timeout-escalation.md`,
+  `AGENT-LOG.md`; артефакты `build/bugs/0068/`; push не выполнялся (`D-07`).
 - `TD-011` ЗАКРЫТ (2026-12-21): редактор TUI приведён к pi — word-aware
   мягкий перенос (`editorWrapLine`: разрыв по последнему пробелу перед
   словом, между CJK-рунами, принудительный для слов длиннее ширины) и
