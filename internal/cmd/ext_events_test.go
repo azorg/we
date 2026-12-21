@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-const testEventHookList = `input, before_agent_start, agent_start, agent_end, turn_start, turn_end,
+const testEventHookList = `input, before_agent_start, agent_start, agent_end, agent_settled, turn_start, turn_end,
   message_start, message_update, message_end, tool_call, tool_result,
   tool_execution_start, tool_execution_update, tool_execution_end,
   context, context_with_system, before_provider_request,
@@ -115,7 +115,7 @@ func TestRunExtensionEventsCoverage(t *testing.T) {
 		"message_start", "message_end", "tool_call", "tool_result",
 		"tool_execution_start", "tool_execution_update", "tool_execution_end",
 		"context", "context_with_system", "before_provider_request",
-		"after_provider_response", "agent_end",
+		"after_provider_response", "agent_end", "agent_settled",
 		"session_start", "session_info_changed", "session_before_switch",
 		"session_shutdown", "project_trust", "resources_discover",
 		"model_select", "thinking_level_select",

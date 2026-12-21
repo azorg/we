@@ -1,15 +1,18 @@
 # Beep completion notification extension
 
 Runtime: `lua`. The extension is a working Linux notification extension: on
-the `agent_end` hook it plays two short 880 Hz tones through PulseAudio
-(`paplay`), signalling that the agent has finished its run. The same action
-is exposed as the `beep_test` tool for a manual smoke test.
+the `agent_settled` hook it plays two short 880 Hz tones through PulseAudio
+(`paplay`), signalling that the agent has finished all work. `agent_end` is
+deliberately not used: it marks the end of one low-level run and may be
+followed by retries, continuations or queued follow-ups, which produced
+premature beeps while the agent was still busy (BUG 0064). The same action is
+exposed as the `beep_test` tool for a manual smoke test.
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `manifest.yaml` | Extension manifest: name, runtime `lua`, `agent_end` hook, permissions |
+| `manifest.yaml` | Extension manifest: name, runtime `lua`, `agent_settled` hook, permissions |
 | `main.lua` | Lua entry point: `register()`/`invoke()`/`event()` hooks, `beep_test` tool, and the WAV generator |
 
 `beep.wav` is not stored in git (a binary blob is not reviewable). The
@@ -50,7 +53,7 @@ we ext invoke ~/.we/ext/beep beep_test '{}'
 we ext list
 ```
 
-The first `we ext invoke` or `we run`/TUI `agent_end` creates `beep.wav` in
+The first `we ext invoke` or `we run`/TUI `agent_settled` creates `beep.wav` in
 the runtime directory. After that, the two-tone signal is played
 automatically at the end of an agent run in both `we run` and the TUI.
 
@@ -103,7 +106,7 @@ needs:
 `--server=unix:<XDG_RUNTIME_DIR>/pulse/native` (or the `PULSE_SERVER` value)
 explicitly to `paplay`. Hook errors are isolated by the host: if `paplay` or
 PulseAudio is unavailable, the run still completes without sound. The sound
-is short on purpose: `we.exec.run` is synchronous and `agent_end` waits for
+is short on purpose: `we.exec.run` is synchronous and `agent_settled` waits for
 `paplay` (about 0.5 s) before the run returns.
 
 ## Limitations
@@ -122,7 +125,7 @@ is short on purpose: `we.exec.run` is synchronous and `agent_end` waits for
 Go unit tests for this extension live next to the Lua runtime tests:
 `pkg/ext/beep_extension_test.go` loads `extensions/beep` through
 `ext.StartLua` with stubbed `paplay` and temporary storage, and verifies the
-`agent_end` hook, `beep_test`, parameter values, generated WAV bytes and the
+`agent_settled` hook, `beep_test`, parameter values, generated WAV bytes and the
 first-run write. The repository also has `internal/cmd/ext_sound_test.go`
-(`TestAgentEndSoundExtensionInvokesPaplay`) and the `E2E-017` sound case in
+(`TestAgentSettledSoundExtensionInvokesPaplay`) and the `E2E-017` sound case in
 `e2e/sound_test.go` (fixture `e2e/testdata/sound-notify/`).

@@ -74,6 +74,7 @@ func TestAgentExtensionEventsStreamingAndTools(t *testing.T) {
 		"tool_call", "tool_execution_start", "tool_execution_update",
 		"tool_result", "tool_execution_end", "provider_stream_event",
 		"message_update", "message_end", "turn_end", "agent_end",
+		"agent_settled",
 	}
 	for _, name := range want {
 		if seen[name] == 0 {
@@ -88,6 +89,9 @@ func TestAgentExtensionEventsStreamingAndTools(t *testing.T) {
 	}
 	if seen["tool_call"] != 1 || seen["tool_result"] != 1 {
 		t.Errorf("tool events = call:%d result:%d, want 1 each", seen["tool_call"], seen["tool_result"])
+	}
+	if len(order) < 2 || order[len(order)-2] != "agent_end" || order[len(order)-1] != "agent_settled" {
+		t.Errorf("final events = %v, want ... agent_end, agent_settled", order)
 	}
 }
 

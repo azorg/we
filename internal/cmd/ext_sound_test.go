@@ -35,7 +35,7 @@ exit 0
 	}
 }
 
-func TestAgentEndSoundExtensionInvokesPaplay(t *testing.T) {
+func TestAgentSettledSoundExtensionInvokesPaplay(t *testing.T) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		t.Skip("sh unavailable")
 	}
@@ -79,13 +79,19 @@ func TestAgentEndSoundExtensionInvokesPaplay(t *testing.T) {
 	defer cleanup()
 
 	if _, statErr := os.Stat(logPath); !os.IsNotExist(statErr) {
-		t.Fatalf("paplay invoked before agent_end: stat err=%v", statErr)
+		t.Fatalf("paplay invoked before agent_settled: stat err=%v", statErr)
 	}
 	dispatch(context.Background(), "tool_result", map[string]any{"tool": "noop"})
 	if _, statErr := os.Stat(logPath); !os.IsNotExist(statErr) {
 		t.Fatalf("paplay invoked for unrelated event: stat err=%v", statErr)
 	}
+	// agent_end is the low-level run end; the completion beep must wait for
+	// agent_settled so work that continues after agent_end is not announced.
 	dispatch(context.Background(), "agent_end", map[string]any{"model": "mock/m1", "error": false})
+	if _, statErr := os.Stat(logPath); !os.IsNotExist(statErr) {
+		t.Fatalf("paplay invoked for agent_end: stat err=%v", statErr)
+	}
+	dispatch(context.Background(), "agent_settled", map[string]any{"model": "mock/m1", "reason": "completed"})
 
 	data, err := os.ReadFile(logPath)
 	if err != nil {

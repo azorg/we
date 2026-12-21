@@ -75,7 +75,7 @@ permissions:
 provides:
   tools: [mytool_echo]
   commands: [mytool_info]
-  hooks: [agent_end]
+  hooks: [agent_settled]
   providers: []
   renderers: []
 flags: ["--mytool-mode"]
@@ -403,7 +403,7 @@ permissions:
 provides:
   tools: [mytool_note]
   commands: [mytool-info]
-  hooks: [agent_end]
+  hooks: [agent_settled]
 flags: ["--mytool-mode"]
 ```
 
@@ -455,8 +455,8 @@ function invoke(name, args)
   return {name = name, args = args}
 end
 
-on("agent_end", function(payload)
-  we.log("event: " .. tostring(payload and payload.reason or "agent_end"))
+on("agent_settled", function(payload)
+  we.log("event: " .. tostring(payload and payload.reason or "agent_settled"))
 end)
 
 function shutdown()
@@ -529,7 +529,13 @@ manifest `provides.hooks`). Supported events are:
   `tool_execution_update`, `tool_execution_end`, `user_bash`, `context`,
   `context_with_system`, `before_provider_request`,
   `after_provider_response`, `provider_stream_event`, `model_select`,
-  `thinking_level_select`, `flag`.
+  `thinking_level_select`, `step_checkpoint`, `finalization_fallback`,
+  `flag`.
+
+`agent_end` marks the end of one low-level agent run; `agent_settled` means
+all work is finished (after retries, compaction and continuation). Subscribe
+completion notifications (sound, system messages) to `agent_settled` and use
+its `payload.reason`/`payload.error`.
 
 Handlers receive `event` and `payload`; payloads contain only identifiers,
 counts and non-secret fields. `before_*` events are dispatched before the

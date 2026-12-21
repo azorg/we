@@ -87,7 +87,7 @@ exit 0
 	return path
 }
 
-// case017 verifies a Lua agent_end extension playing a beep via PulseAudio.
+// case017 verifies a Lua agent_settled extension playing a beep via PulseAudio.
 func case017(r *runner) (string, error) {
 	if _, err := exec.LookPath("sh"); err != nil {
 		return "", skipErr{reason: "sh not found"}
@@ -178,7 +178,7 @@ func case017(r *runner) (string, error) {
 		return "", fmt.Errorf("paplay stub log after run: %w", err)
 	}
 	if got := strings.Count(string(runLog), "ARGS:"); got != 1 {
-		return "", fmt.Errorf("paplay invoked %d times on agent_end: %s", got, runLog)
+		return "", fmt.Errorf("paplay invoked %d times on agent_settled: %s", got, runLog)
 	}
 	if !strings.Contains(string(runLog), "["+serverArg+"]") || !strings.Contains(string(runLog), "["+beepWAV+"]") {
 		return "", fmt.Errorf("run stub log args = %s", runLog)
@@ -186,7 +186,7 @@ func case017(r *runner) (string, error) {
 	if !strings.Contains(string(runLog), "CWD="+r.ws) {
 		return "", fmt.Errorf("run stub CWD = %s", runLog)
 	}
-	return "Lua agent_end extension played beep via stubbed paplay with explicit PulseAudio server", nil
+	return "Lua agent_settled extension played beep via stubbed paplay with explicit PulseAudio server", nil
 }
 
 // EOF: "sound_test.go"

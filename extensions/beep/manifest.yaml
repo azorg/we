@@ -3,8 +3,8 @@ version: 0.1.0
 api_version: "1"
 runtime: lua
 description:
-  en: Two short beeps when the agent finishes
-  ru: Два коротких сигнала при завершении работы агента
+  en: Two short beeps when the agent settles (finishes all work)
+  ru: Два коротких сигнала, когда агент завершил работу (agent_settled)
 entry: main.lua
 permissions:
   exec: [paplay]
@@ -14,4 +14,4 @@ permissions:
     write: ["/run/user"]
   storage: true
 provides:
-  hooks: [agent_end]
+  hooks: [agent_settled]

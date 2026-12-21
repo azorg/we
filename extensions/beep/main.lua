@@ -1,4 +1,5 @@
--- Two short beeps when the agent finishes (agent_end hook).
+-- Two short beeps when the agent settles after finishing its work
+-- (agent_settled hook; agent_end only ends a low-level run).
 -- Permissions: exec [paplay], secrets [XDG_RUNTIME_DIR, PULSE_SERVER],
 -- fs read/write [/run/user], storage true.
 -- beep.wav is not committed: the extension generates it on first use in the
@@ -176,7 +177,7 @@ local function play()
   return {beeped = true}
 end
 
----Register the beep_test smoke tool and the agent_end hook.
+---Register the beep_test smoke tool and the agent_settled hook.
 ---@return table
 function register()
   seed_params()
@@ -187,7 +188,7 @@ function register()
       schema = {type = "object", properties = {}},
     }},
     commands = {},
-    hooks = {"agent_end"},
+    hooks = {"agent_settled"},
   }
 end
 
@@ -202,12 +203,12 @@ function invoke(name, args)
   return {}
 end
 
----Handle lifecycle events; agent_end plays the completion beep.
+---Handle lifecycle events; agent_settled plays the completion beep.
 ---@param name string
 ---@param payload any
 ---@return nil
 function event(name, payload)
-  if name == "agent_end" then
+  if name == "agent_settled" then
     play()
   end
 end

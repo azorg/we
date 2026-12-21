@@ -77,7 +77,7 @@ permissions:
 provides:
   tools: [mytool_echo]
   commands: [mytool_info]
-  hooks: [agent_end]
+  hooks: [agent_settled]
   providers: []
   renderers: []
 flags: ["--mytool-mode"]
@@ -409,7 +409,7 @@ permissions:
 provides:
   tools: [mytool_note]
   commands: [mytool-info]
-  hooks: [agent_end]
+  hooks: [agent_settled]
 flags: ["--mytool-mode"]
 ```
 
@@ -462,8 +462,8 @@ function invoke(name, args)
   return {name = name, args = args}
 end
 
-on("agent_end", function(payload)
-  we.log("event: " .. tostring(payload and payload.reason or "agent_end"))
+on("agent_settled", function(payload)
+  we.log("event: " .. tostring(payload and payload.reason or "agent_settled"))
 end)
 
 function shutdown()
@@ -532,12 +532,18 @@ Go-расширения должны предоставлять собранны
   `session_before_compact`, `session_compact`, `session_compact_failed`,
   `session_before_tree`, `session_tree`, `session_shutdown`.
 - Агент, сообщения и инструменты: `input`, `before_agent_start`,
-  `agent_start`, `agent_end`, `turn_start`, `turn_end`, `message_start`,
+  `agent_start`, `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
   `message_update`, `message_end`, `tool_call`, `tool_result`,
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
   `user_bash`, `context`, `context_with_system`,
   `before_provider_request`, `after_provider_response`,
-  `provider_stream_event`, `model_select`, `thinking_level_select`, `flag`.
+  `provider_stream_event`, `model_select`, `thinking_level_select`,
+  `step_checkpoint`, `finalization_fallback`, `flag`.
+
+`agent_end` — конец одного низкоуровневого запуска агента; `agent_settled`
+— работа полностью завершена (после повторов, компакции и продолжений).
+Уведомления о завершении (звук, системные сообщения) подписывайте на
+`agent_settled` и используйте его `payload.reason`/`payload.error`.
 
 Обработчики получают `event` и `payload`; полезная нагрузка содержит только
 идентификаторы, счётчики и несекретные поля. События `before_*`

@@ -10,4 +10,4 @@ permissions:
   exec: [paplay]
   secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]
 provides:
-  hooks: [agent_end]
+  hooks: [agent_settled]
