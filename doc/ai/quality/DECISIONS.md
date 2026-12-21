@@ -1768,3 +1768,34 @@ Lua-путь — `SPEC-D` §5.4; дерево/релиз — `SPEC-N`/`SPEC-M`. 
 
 
 `D-116` ПРИНЯТО 2026-12-21 (устранение класса BUG 0049, повтор 0041/0044; номер `D-114` из проекта плана 0079 занят BUG 0045). Текстовые tool-call конверты модели/шлюза (XML и DSML с серией `｜`/`|` любого числа, пробелами и ведущим пояснением) MUST нормализоваться в структурные `tool_use` (`ContentBlock.Textual=true`, уникальные `id=call_text_<seq>_<n>`, JSON-строки) в одном модуле `internal/llm/textual_tool_calls.go` на границе LLM-слоя — во всех 4 провайдерах и в streaming (`textualToolCallStreamGate` holdback) и полном ответе; сырая разметка не стримится и не коммитится; malformed/неполный/лимиты 1 MiB/64/128 — явная ошибка `llm:`/`core:` без исполнения; `internal/core` приводит типы по JSON Schema инструмента в обычном пути прав/approval/redaction/лимитов, содержит fail-loud guard для остаточного маркера и не имеет своего распознавателя форм; `Message`/`Request` не меняются; наблюдаемость `llm.textual_tool_call`/`llm.textual_tool_call_error` без аргументов. Решения: `REQ-LLM-016`, `AC-LLM-01`, ADR-0029, `SPEC-D` §6, `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`, корпус `internal/llm/testdata/textual-toolcalls/`, матрица `doc/ai/qa/TEXTUAL-TOOLCALL-MATRIX.tsv`, гейты `make textual-toolcall-check`, тесты `TestTextualToolCall*`/`FuzzTextualToolCallNormalize`/`TestRun*TextualToolCall*`; BUG 0049.
+
+`D-118` ПРЕДЛОЖЕНО 2026-12-21 (проект решения по указаниям Автора: «по
+умолчанию я бы выбрал политику ASK»; ответ на вопрос redaction может
+быть `maskAll`/`sendAll`, чтобы отключить вопросы до конца сессии или
+для проекта; «повторить поведение как для других разрешений»; «лучше
+безобразно, но однообразно»; «об особенностях работы redaction нужна
+запись и в спецификации»). Политика redaction по умолчанию — `ask`
+(`redaction.policy: ask|mask|send`; `redaction.disable` — legacy-алиас):
+безусловно маскируются только явные `#hide[...]`/`tags`; кандидаты —
+высокоточные подозрительные сущности (секреты/креды, ПДн, фин/гос. ID,
+URL с credentials/секретными параметрами, пути вне workspace); рабочий
+контекст (workspace/cwd и пути внутри, относительные пути, код,
+публичные URL/домены, имена инструментов, JSON-ключи, существующие
+токены) не маскируется и не вызывает вопрос. При `ask` запрос не
+отправляется провайдеру до единого меню в стиле approval/trust:
+действие `m` (маскировать)/`a` (отправить как есть)/`d`/Esc (отменить
+отправку) + область `1 once`/`2 session`/`3 project`/`4 global`;
+`m`/`a` + `2/3/4` = `maskAll`/`sendAll` (снимает вопросы в области без
+глобального `redaction.disable`); один вопрос на запрос (батч/дедуп),
+память значения в сессии; `once`/`session` не persist, `project`/
+`global` — на стороне пользователя (`~/.we/redaction.yaml` 0600 по
+каноническому workspace; глобально `config.yaml`), проектный
+`.we/config.yaml` только ужесточает (`ask`/`mask`); неинтерактивный
+`ask` без approver'а — отмена/ошибка без вызова провайдера. Контракт
+placeholder-ов: системный промпт сообщает, что `__WE_*__` — обратимая
+заглушка и валидный аргумент инструмента; tool args декодируются до
+прав/исполнения (включая MCP/URL), unresolved — fail-loud с просьбой
+повторить значение. Решения: ADR-0030 (ПРЕДЛОЖЕНО), BUG `0051`, план
+`doc/ai/plans/0081.plan-redaction-ask-policy.md` (`WE-0083`, НА
+СОГЛАСОВАНИИ), `REQ-SEC-044..047/050`, `AC-SEC-03/05`, `SPEC-C` §4.0a,
+`SPEC-F` §2.3, `SPEC-B`/`SPEC-D`/`SPEC-Q`/`SPEC-H`.

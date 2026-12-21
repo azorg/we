@@ -47,6 +47,7 @@
 | ADR-0028 | `0028-config-branch-implicit.md` | неявная ветка `config` в дереве `we config`/`/config`: `/config redaction ...` вместо `/config config redaction ...`, токен ветки `config` в вводе удалён | ПРИНЯТО (реализовано, план 0077 ВЫПОЛНЕНО) | `D-112` |
 
 | ADR-0029 | `0029-textual-toolcall-llm-boundary.md` | нормализация текстовых tool-call конвертов на границе `internal/llm`, `ContentBlock.Textual`, streaming holdback и fail-loud guard в `core` | ПРИНЯТО (реализовано, план 0079 ВЫПОЛНЕНО) | `D-116` |
+| ADR-0030 | `0030-redaction-ask-policy.md` | политика redaction `ASK` по умолчанию, безопасные кандидаты/исключения рабочего контекста, меню `m/a/d` в стиле approval с областями `once/session/project/global` (`maskAll`/`sendAll`), контракт placeholder-ов | ПРЕДЛОЖЕНО (ожидает утверждения Автором; план 0081) | `D-118` |
 
 ## Правила
 

@@ -2216,3 +2216,28 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `make glossary-check` PASS; `make trace-check` PASS; `make man-check`/
   `commands-check`/`blanklines-check`/`scripts-check` PASS; `plan_check.py`
   по плану 0080 без замечаний. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: подготовка ADR-0030, плана 0081 и SPEC по политике redaction ASK (`D-118`, BUG 0051)
+
+- По указанию Автора подготовлены ADR-0030 (ПРЕДЛОЖЕНО) «Политика
+  redaction ASK — подтверждение отправки, области решений и безопасные
+  исключения», `D-118` (проект), BUG `0051.redaction-placeholder-opacity.md`, план
+  `doc/ai/plans/0081.plan-redaction-ask-policy.md` (`WE-0083`, НА
+  СОГЛАСОВАНИИ) и записи в реестрах ADR/планов/TODO.
+- SPEC: `SPEC-F` §2.3 (`REQ-SEC-044/045/046/047`, новый
+  `REQ-SEC-050`), `SPEC-C` §4.0a, `SPEC-B` (config `redaction.policy`,
+  scoped-хранилище), `SPEC-D` §2.4a/§2.4b (CLI/TUI/RPC, единое меню
+  approval), `SPEC-Q` (`AC-SEC-03`, новый `AC-SEC-05`), `SPEC-H`;
+  трассировка `TRACE-MAP.tsv`/`TRACE.tsv` — изменённые требования
+  `PARTIAL`, новые `PLANNED` (план 0081).
+- Политика: `redaction.policy: ask` по умолчанию; безусловно маскируются
+  только явные `#hide[...]`/`tags`; кандидаты — высокоточные
+  подозрительные сущности, рабочий контекст (workspace/cwd, пути,
+  публичные URL/домены, код, имена инструментов, JSON-ключи, токены) не
+  маскируется и не вызывает вопрос; меню `[redaction]` в стиле approval
+  (`m`/`a`/`d` + область `1 once`/`2 session`/`3 project`/`4 global`;
+  `maskAll`/`sendAll` в области, без глобального `redaction.disable`);
+  неинтерактивный `ask` — отмена/ошибка; контракт placeholder-ов в
+  системном промпте и декодирование tool args.
+- Реализация кода/тестов не начата (план 0081 ожидает утверждения
+  Автором); после утверждения — волны S0–S6, протокол QA `0032`.

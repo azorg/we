@@ -91,7 +91,7 @@ JSONL) не являются конфигурацией.
 допускает необязательный ведущий `/`): `we config` на TTY открывает
 интерактивный обход дерева; `we config get|set|unset <ветка:путь> [<значение>]`,
 `we config show|validate|reload [<цель>]`, операции веток
-`config` (`show|validate|reload|redaction status|preview`), `models`
+`config` (`show|validate|reload|redaction status|policy|reset|preview`), `models`
 (`list|add|edit|remove|provider|model|energy|calibrate`), `keys`
 (`list|reset|--defaults|<action> <keys|default|disable>`), `mcp`
 (`list|add|remove|enable|disable|expose|probe|call|login|logout`),
@@ -141,12 +141,15 @@ defaults. Неизвестные ключи — предупреждение (и
   `rule`/`footer` SGR с фоном, а также `userMessageText/Bg`,
   `assistantMessageText/Bg`, `intermediateText/Bg` для групп диалога
   вопрос/промежуточно/ответ); смена темы применяется «на лету»;
-- `redaction`: `disable` (по умолчанию `false` — маскирование включено),
-  `entities`, `allowlist`,
-  `tags`, `style` (`placeholder` default | `surrogate`),
-  `markers.{enabled,prefix,close,escape}` (default `true`/`#hide[`/`]`/`\`)
-  — обратимое маскирование секретов/PII/абсолютных путей и inline-маркеры
-  на границе LLM (`REQ-SEC-044..047`, ADR-0010/0017); сессии хранят
+- `redaction`: `policy` (`ask` default | `mask` | `send`; `disable` —
+  legacy-алиас), `entities`, `allowlist`, `tags`, `style` (`placeholder`
+  default | `surrogate`), `markers.{enabled,prefix,close,escape}` (default
+  `true`/`#hide[`/`]`/`\`) — обратимое маскирование секретов/PII/путей и
+  inline-маркеры на границе LLM с политикой `ASK`/решениями
+  `once/session/project/global` (`REQ-SEC-044..047/050`, ADR-0010/0017/
+  ADR-0030); проектные решения хранятся на стороне пользователя
+  (`~/.we/redaction.yaml`, 0600, по каноническому workspace), проектный
+  `.we/config.yaml` только ужесточает (`ask`/`mask`); сессии хранят
   маскированный текст;
 - `permission-mode`: `chat` (по умолчанию, zero-config), `ask`
   (алиас-директива `read-all`), `accept-edits`, `full-access`

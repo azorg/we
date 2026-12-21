@@ -101,7 +101,9 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `1` once / `2` session / `3` project / `4` global / `deny`, для `r`/`w`
   покрытие файлов `c` (только точный ресурс запроса) или `a` (`**` — все
   файлы и подкаталоги безусловно в выбранной области); для `bash` без
-  шага файлов — `bash *` (все команды, workspace и подкаталоги).
+  шага файлов — `bash *` (все команды, workspace и подкаталоги). То же
+  меню/области `once/session/project/global` используются для решений
+  `redaction ASK` (`m`/`a`/`d`, `REQ-SEC-050`, ADR-0030).
 - Управление правами (просмотр/выдача/отзыв/сброс/режим) — единое:
   - CLI: `we config permissions list|allow|deny|revoke|reset|mode|read-all|all`
     (`--scope project|user|session`, `--project PATH`, `--json`);
@@ -201,25 +203,36 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   YAML-темы; Escape-цвета/атрибуты (SGR), fallback 256/16/без цвета
   (`NO_COLOR`, `TERM=dumb`).
 
-### 2.4b. Маскирование данных (D-25/ADR-0010)
+### 2.4b. Маскирование данных (D-25/ADR-0010, ADR-0030)
 
-- Файл конфигурации: `redaction.disable` (default `false` — маскирование
-  включено), `redaction.entities`,
+- Файл конфигурации: `redaction.policy` (`ask` default | `mask` | `send`;
+  `disable` — legacy-алиас), `redaction.entities`,
   `redaction.allowlist`, `redaction.tags`, `redaction.style`
   (`placeholder` default | `surrogate`), `redaction.markers.{enabled,prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`); в дереве — листья
-  `config:redaction.*`.
-- CLI: `we config redaction status|preview` — статус и
-  маскированный предпросмотр без отправки (provider-форма); настройки
+  `config:redaction.*`. Проектные политики — в пользовательском хранилище
+  `~/.we/redaction.yaml` (0600, по каноническому workspace); проектный
+  `.we/config.yaml` может только ужесточать (`ask`/`mask`), не `send`.
+- CLI: `we config redaction status|policy|reset|preview` — статус,
+  эффективная политика по областям, сброс и маскированный предпросмотр
+  без отправки (provider-форма); настройки
   меняются через `we config get/set/unset config:redaction.*` (например,
-  `config:redaction.disable`, `config:redaction.style`,
-  `config:redaction.markers.*`). Отдельные команды переключения
-  redaction/маркеров/стиля вне дерева удалены.
+  `config:redaction.policy`, `config:redaction.style`,
+  `config:redaction.markers.*`) и `we config redaction policy|reset
+  [--scope ...]`. Отдельные команды переключения redaction/маркеров/
+  стиля вне дерева удалены.
 - TUI: `/config` (листья `config:redaction.*`, подсказки и
-  предупреждения), `/config redaction status|preview [<текст>]` и
-  `/preview-request`; маскирование действует для всех
-  провайдеров/режимов, включая non-interactive/CI; `#[...]` при
-  `prefix: "#["` — с предупреждением о Rust.
+  предупреждения), `/config redaction status|policy|reset|preview
+  [<текст>]` и `/preview-request`; при `ask` и кандидатах показывается
+  inline-меню в едином стиле approval/trust (`[redaction]`, действие
+  `m`/`a`/`d`/Esc и область `1 once`/`2 session`/`3 project`/
+  `4 global`, `?` — справка; `m`/`a` + `2/3/4` = `maskAll`/`sendAll`),
+  один вопрос на исходящий запрос; при политике ≠ `ask` — индикатор в
+  футере/статусе; `#[...]` при `prefix: "#["` — с предупреждением о
+  Rust. В неинтерактивном режиме без approver'а `ask` — отмена/ошибка
+  без вызова провайдера; в RPC/расширениях — событие запроса решения и
+  ответ `mask|send|cancel` + `scope` без сырых значений; маскирование
+  действует для всех провайдеров/режимов.
 
 ### 2.5. Совместимость флагов/расширений
 

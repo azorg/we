@@ -4059,3 +4059,33 @@
   `make trace-check` PASS; `make man-check`/`commands-check`/
   `blanklines-check`/`scripts-check` PASS; `plan_check.py` по плану 0080
   без замечаний. Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- Разбор инцидента `20261221-080435-44db847a186f` (погода в Москве через
+  MCP Firefox): выявлен класс дефекта redaction — безусловное маскирование
+  рабочего контекста (URL/домены, cwd/пути) и непрозрачные placeholder-ы
+  без контракта для модели/инструментов; 5 сессий 2026-12-21 с
+  placeholder-нагрузкой и ошибками `unresolved redaction placeholder`.
+- Подготовлены: ADR-0030 (ПРЕДЛОЖЕНО) «Политика redaction ASK —
+  подтверждение отправки, области решений и безопасные исключения»,
+  `D-118` (проект в `DECISIONS.md`), BUG
+  `doc/ai/bugs/0051.redaction-placeholder-opacity.md` (ОТКРЫТ), план
+  `doc/ai/plans/0081.plan-redaction-ask-policy.md` (`WE-0083`, НА
+  СОГЛАСОВАНИИ), записи в `adr/README.md`, `plans/README.md`, `TODO.md`.
+- SPEC (по указанию Автора — запись особенностей redaction): `SPEC-F`
+  §2.3 (`REQ-SEC-044/045/046/047`, новый `REQ-SEC-050`), `SPEC-C` §4.0a,
+  `SPEC-B` (config `redaction.policy`, scoped-хранилище), `SPEC-D`
+  §2.4a/§2.4b, `SPEC-Q` (`AC-SEC-03`, новый `AC-SEC-05`), `SPEC-H`,
+  `TRACE-MAP.tsv`/`TRACE.tsv` (изменённые — `PARTIAL`, новые —
+  `PLANNED`).
+- Политика: default `redaction.policy: ask`; молча маскируются только
+  явные `#hide[...]`/`tags`; кандидаты — высокоточные подозрительные
+  сущности; рабочий контекст не маскируется/не спрашивается; меню
+  `[redaction]` в стиле approval (`m`/`a`/`d`, область
+  `once/session/project/global`, `maskAll`/`sendAll`), cancel без вызова
+  провайдера, неинтерактивный `ask` fail-closed; контракт placeholder-ов
+  и декодирование tool args (включая MCP/URL).
+- Проверки: `make trace-check`/`blanklines-check`/`scaffold-check`/
+  `glossary-check` (после обновления индексов); реализация не начата,
+  коммит/пуш — по решению Автора.
