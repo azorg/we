@@ -54,6 +54,12 @@ cp bin/we ~/.local/bin/we
 we --version
 ```
 
+Необязательная системная установка (только от root): `sudo make install`
+(префикс по умолчанию `/usr/local`, переопределяется `PREFIX=`/`DESTDIR=`) —
+устанавливает `we` и внешние MCP-серверы в `bin`, расширения и SKILL'ы в
+`share/we/{extensions,skills}`, man-страницы в `share/man/man1`,
+документацию в `share/doc/we`; удаление — `sudo make uninstall`.
+
 ## Быстрый старт
 
 Кратчайший путь от установленного `we` до первой задачи в TUI:

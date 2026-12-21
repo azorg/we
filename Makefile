@@ -16,6 +16,23 @@ GO           ?= go
 PY           ?= python3
 GO_FILES     := $(shell find . -name '*.go' -not -path './.git/*' -not -path './dist/*' 2>/dev/null)
 
+# Install layout (FHS, `make install`/`make uninstall`, root only).
+PREFIX           ?= /usr/local
+DESTDIR          ?=
+INSTALL          ?= install
+INSTALL_PROG     ?= $(INSTALL) -m 0755
+INSTALL_DATA     ?= $(INSTALL) -m 0644
+BINDIR           ?= $(DESTDIR)$(PREFIX)/bin
+DATADIR          ?= $(DESTDIR)$(PREFIX)/share/$(PROJECT)
+MANDIR           ?= $(DESTDIR)$(PREFIX)/share/man/man1
+DOCDIR           ?= $(DESTDIR)$(PREFIX)/share/doc/$(PROJECT)
+MCP_BINS         := $(PROJECT)-mcp-firefox $(PROJECT)-mcp-chromium
+EXTENSIONS       := $(sort $(patsubst %/,%,$(wildcard extensions/*/)))
+SKILLS           := $(sort $(patsubst %/,%,$(wildcard .agents/skills/*/)))
+MAN_PAGES        := $(sort $(wildcard doc/man/*.1))
+DOC_FILES        := README.md README.en.md FAQ.md FEATURES.md IDEA.md LICENSE
+MANUAL_FILES     := $(sort $(wildcard doc/manual/*.md))
+
 export LC_ALL = C
 .DEFAULT_GOAL := build
 
@@ -24,7 +41,8 @@ export LC_ALL = C
         clean idea-pdf idea-check features-pdf \
         build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check \
+        install uninstall root-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -255,6 +273,54 @@ docs: ## release documents (TXT/ODT/PDF) and man pages RU/EN
 
 hooks: ## install git hooks (.githooks)
 	@bash scripts/install-hooks.sh
+
+root-check: ## require root (uid 0) for install/uninstall
+	@if [ "$$(id -u)" -ne 0 ]; then \
+		echo "root-check: root privileges required (uid 0); run with sudo" >&2; \
+		exit 1; \
+	fi
+
+install: root-check build build-mcp-firefox build-mcp-chromium ## install we, MCP servers, extensions, skills, man pages, docs (root)
+	@if [ "$$(id -u)" -ne 0 ]; then \
+		echo "install: root privileges required (uid 0); run with sudo" >&2; \
+		exit 1; \
+	fi
+	@$(INSTALL) -d "$(BINDIR)" "$(DATADIR)/extensions" "$(DATADIR)/skills" \
+		"$(MANDIR)" "$(DOCDIR)/manual"
+	@$(INSTALL_PROG) bin/$(PROJECT) "$(BINDIR)/$(PROJECT)"
+	@for b in $(MCP_BINS); do \
+		$(INSTALL) -m 0755 "bin/$$b" "$(BINDIR)/$$b"; \
+	done
+	@for d in $(EXTENSIONS); do \
+		rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; \
+		cp -R "$$d" "$(DATADIR)/extensions/"; \
+		echo "installed extension: $$(basename $$d)"; \
+	done
+	@for d in $(SKILLS); do \
+		rm -rf "$(DATADIR)/skills/$$(basename $$d)"; \
+		cp -R "$$d" "$(DATADIR)/skills/"; \
+		echo "installed skill: $$(basename $$d)"; \
+	done
+	@$(INSTALL_DATA) $(MAN_PAGES) "$(MANDIR)/"
+	@$(INSTALL_DATA) $(DOC_FILES) "$(DOCDIR)/"
+	@$(INSTALL_DATA) $(MANUAL_FILES) "$(DOCDIR)/manual/"
+	@echo "install: ok (prefix $(PREFIX), destdir $(DESTDIR))"
+
+uninstall: root-check ## remove installed we files (root)
+	@if [ "$$(id -u)" -ne 0 ]; then \
+		echo "uninstall: root privileges required (uid 0); run with sudo" >&2; \
+		exit 1; \
+	fi
+	@rm -f "$(BINDIR)/$(PROJECT)"
+	@for b in $(MCP_BINS); do rm -f "$(BINDIR)/$$b"; done
+	@for d in $(EXTENSIONS); do rm -rf "$(DATADIR)/extensions/$$(basename $$d)"; done
+	@for d in $(SKILLS); do rm -rf "$(DATADIR)/skills/$$(basename $$d)"; done
+	@rmdir "$(DATADIR)/extensions" "$(DATADIR)/skills" 2>/dev/null || true
+	@rm -f $(addprefix $(MANDIR)/,$(notdir $(MAN_PAGES)))
+	@rm -f $(addprefix $(DOCDIR)/,$(notdir $(DOC_FILES)))
+	@rm -f $(addprefix $(DOCDIR)/manual/,$(notdir $(MANUAL_FILES)))
+	@rmdir "$(DOCDIR)/manual" "$(DOCDIR)" "$(DATADIR)" 2>/dev/null || true
+	@echo "uninstall: ok (prefix $(PREFIX), destdir $(DESTDIR))"
 
 clean: ## remove build artifacts
 	@rm -rf bin dist

@@ -53,6 +53,12 @@ cp bin/we ~/.local/bin/we
 we --version
 ```
 
+Optional system-wide installation (root only): `sudo make install` (default
+prefix `/usr/local`, overridden by `PREFIX=`/`DESTDIR=`) installs `we`
+and the external MCP servers into `bin`, extensions and SKILLs into
+`share/we/{extensions,skills}`, man pages into `share/man/man1`, documentation
+into `share/doc/we`; removal is `sudo make uninstall`.
+
 ## Quick start
 
 The shortest path from an installed `we` to the first task in the TUI:

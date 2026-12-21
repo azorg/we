@@ -4689,3 +4689,29 @@
 - Проверки: `make features-pdf`, `scripts/check-scaffold.sh` (layout ok),
   `make check` PASS (лог `build/bugs/0059/check.log`). Push и merge в
   `main` — по явному указанию Автора.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По запросу Автора добавлены цели `Makefile` `install`, `uninstall` и
+  вспомогательная `root-check`: проверка UID (`id -u` = 0), при не-root
+  завершение с ошибкой до любых изменений (проверка дублируется в начале
+  рецептов `install`/`uninstall`).
+- Раскладка установки (FHS): `PREFIX ?= /usr/local` (переопределяется,
+  поддерживается `DESTDIR`); `bin/we` и внешние MCP-серверы
+  `we-mcp-firefox`/`we-mcp-chromium` → `bin`; расширения `extensions/*` →
+  `share/we/extensions`; скилы `.agents/skills/*` → `share/we/skills`;
+  man-страницы `doc/man/*.1` → `share/man/man1`; markdown-документация
+  (README RU/EN, FAQ, FEATURES, IDEA, LICENSE, `doc/manual/*.md`) →
+  `share/doc/we` и `share/doc/we/manual`. `install` зависит от `build`,
+  `build-mcp-firefox`, `build-mcp-chromium`; `uninstall` удаляет только
+  установленные файлы/каталоги и пустые `share/we`/`share/doc/we`.
+- Документация RU+EN: краткая заметка о `sudo make install`/`uninstall`
+  в `README.md`, `README.en.md`, `doc/manual/guide.ru.md`,
+  `doc/manual/guide.en.md`; `D-18` (zero-config) не меняется — установка
+  остаётся необязательной.
+- Проверки: `make root-check` и `make install` без root — ошибка (uid
+  1000); с подменённым `id` и `DESTDIR=<stage>` — `make install` и
+  `make uninstall` PASS (состав установленных файлов проверен, после
+  uninstall остались только пустые системные каталоги);
+  `docs-i18n-check`, `check-scaffold.sh`, `check-man.sh`,
+  `glossary-check` — PASS.

@@ -92,6 +92,12 @@ we run "explain the project structure"
 we tui
 ```
 
+Optional system-wide installation (root only): `sudo make install` (default
+prefix `/usr/local`, overridden by `PREFIX=`/`DESTDIR=`) installs `we`
+and the external MCP servers into `bin`, extensions and SKILLs into
+`share/we/{extensions,skills}`, man pages into `share/man/man1`, documentation
+into `share/doc/we`; removal is `sudo make uninstall`.
+
 Provider keys live in `~/.we/auth.yaml` (0600) or environment variables;
 they are never written to the configuration file.
 
