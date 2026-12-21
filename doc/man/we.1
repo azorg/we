@@ -144,7 +144,7 @@ Provider name; defaults to the configured default provider.
 Model identifier or \fIprovider/model[:thinking]\fR.
 .TP
 .BI \-\-api-key " KEY"
-API key override. Prefer environment variables or \fBwe config auth set\fR.
+API key override. Prefer environment variables or \fBwe auth set\fR.
 .TP
 .BI \-\-base-url " URL"
 Provider API base URL override.
@@ -251,30 +251,30 @@ we --no-session -- "-leading dash prompt"
 we -p "explain internal/cmd"
 we run --model local/llama3.1 "list Go files"
 we config
-we config get config:theme
-we config set config:theme gost
-we config set config:ui.lang ru
-we config set config:permission-mode ask
-we config set models:default-model local/llama3.1
-we config unset config:theme
+we config config:theme
+we config config:theme gost
+we config config:ui.lang ru
+we config config:permission-mode ask
+we config models:default-model local/llama3.1
+we config config:theme
 we config show
 we config show models
 we config validate
 we config reload
-we config models
-we config models list --json
-we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
-we config models energy local/q --power-watts 220 --energy-price-kwh 0.15
-we config models calibrate local/q --power-watts 220 --runs 3
-we config keys --defaults
-we config keys app.model.select "Ctrl+L, Alt+X"
-we config mcp list
-we config permissions read-all
-we config permissions all --scope session
-we config trust status
-we config auth status --provider anthropic
-we config redaction status --json
-we config redaction preview "alice@example.com"
+we models
+we models list --json
+we models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we models energy local/q --power-watts 220 --energy-price-kwh 0.15
+we models calibrate local/q --power-watts 220 --runs 3
+we keys --defaults
+we keys app.model.select "Ctrl+L, Alt+X"
+we mcp list
+we permissions read-all
+we permissions all --scope session
+we trust status
+we auth status --provider anthropic
+we redaction status --json
+we redaction preview "alice@example.com"
 we config init
 we config edit
 we run -h
@@ -285,7 +285,7 @@ The interactive TUI uses one command registry; every command below supports
 live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 \fB/<command> \-h\fR/\fB\-\-help\fR (without executing the action):
 .PP
-Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR.
+Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR, \fB/models\fR, \fB/keys\fR, \fB/mcp\fR, \fB/permissions\fR, \fB/trust\fR, \fB/auth\fR, \fB/redaction\fR.
 .PP
 Privacy: \fB/preview-request\fR.
 .PP
@@ -301,7 +301,7 @@ Local read-only commands (no LLM call): \fB/pwd\fR shows the absolute session wo
 .PP
 Dynamic (when enabled): \fB/skill:<name>\fR and \fB/<prompt-template>\fR.
 .PP
-\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config set config:tps-window-seconds 5\fR, \fB/config set config:tps-window-seconds 5\fR). \fB/config\fR opens the unified configuration/state tree shared with CLI: \fB/config <branch>\fR enters a branch, \fB/config <branch> <operation> [args]\fR runs a branch operation, and \fB/config get|set|unset <branch:path> [<value>]\fR or \fB/config show|validate|reload [<target>]\fR apply directly. Branches are \fBconfig\fR, \fBmodels\fR, \fBkeys\fR, \fBmcp\fR, \fBpermissions\fR, \fBtrust\fR and \fBauth\fR; canonical paths follow \fB<branch>:<path>\fR (for example \fBconfig:theme\fR, \fBconfig:ui.lang\fR, \fBconfig:permission-mode\fR, \fBmodels:default-model\fR). \fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR, typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels. \fB/config models\fR covers providers, models, credentials, default-model, energy and calibration; \fB/config keys\fR lists/edits keybindings in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured combinations) and \fB/config keys --defaults\fR writes defaults without a wizard. \fB/model\fR selects the active session model through the shared selection menu and does not change \fBmodels:default-model\fR (Ctrl+S default save is removed). Approval/trust prompts remain active. Subagents of the current turn are observable live: the full footer shows \fBsub:<running>/<total>\fR while working, a tab bar \fB1 main | 2 <id> <role> <glyph>\fR appears above the editor, \fBAlt+A\fR (or clicking \fBsub:\fR) opens the live subagent picker, \fBAlt+]\fR/\fBAlt+[\fR and \fBAlt+1..9\fR switch tabs, and each subagent tab is read-only (editor hidden, input ignored, \fBEsc\fR returns to main) with its own observation footer; the task prompt is shown in the editor area as one \fBexpand\fR rule (collapsed) or two \fBprompt\fR/\fBhide\fR rules with the text between them (\fBAlt+Down\fR or clicking the lower rule), and finished tabs close with \fBAlt+W\fR. JSON/RPC events include \fBsubagent_start\fR/\fBsubagent_end\fR and \fBagent_id\fR/\fBagent_role\fR. Multiple subagents may run in parallel (\fBlimits.parallel-subagents\fR); approvals are asked sequentially before launch and the tabs/badge show all concurrently running subagents.
+\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config config:tps-window-seconds 5\fR, \fB/config config:tps-window-seconds 5\fR). \fB/config\fR opens the unified configuration/state tree shared with CLI: \fB/config <branch>\fR enters a branch, \fB/config <branch> <operation> [args]\fR runs a branch operation, and \fB/config get|set|unset <branch:path> [<value>]\fR or \fB/config show|validate|reload [<target>]\fR apply directly. Branches are \fBconfig\fR, \fBmodels\fR, \fBkeys\fR, \fBmcp\fR, \fBpermissions\fR, \fBtrust\fR and \fBauth\fR; canonical paths follow \fB<branch>:<path>\fR (for example \fBconfig:theme\fR, \fBconfig:ui.lang\fR, \fBconfig:permission-mode\fR, \fBmodels:default-model\fR). \fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR, typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels. \fB/models\fR covers providers, models, credentials, default-model, energy and calibration; \fB/keys\fR lists/edits keybindings in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured combinations) and \fB/keys --defaults\fR writes defaults without a wizard. \fB/model\fR selects the active session model through the shared selection menu and does not change \fBmodels:default-model\fR (Ctrl+S default save is removed). Approval/trust prompts remain active. Subagents of the current turn are observable live: the full footer shows \fBsub:<running>/<total>\fR while working, a tab bar \fB1 main | 2 <id> <role> <glyph>\fR appears above the editor, \fBAlt+A\fR (or clicking \fBsub:\fR) opens the live subagent picker, \fBAlt+]\fR/\fBAlt+[\fR and \fBAlt+1..9\fR switch tabs, and each subagent tab is read-only (editor hidden, input ignored, \fBEsc\fR returns to main) with its own observation footer; the task prompt is shown in the editor area as one \fBexpand\fR rule (collapsed) or two \fBprompt\fR/\fBhide\fR rules with the text between them (\fBAlt+Down\fR or clicking the lower rule), and finished tabs close with \fBAlt+W\fR. JSON/RPC events include \fBsubagent_start\fR/\fBsubagent_end\fR and \fBagent_id\fR/\fBagent_role\fR. Multiple subagents may run in parallel (\fBlimits.parallel-subagents\fR); approvals are asked sequentially before launch and the tabs/badge show all concurrently running subagents.
 See \fIdoc/SPEC/SPEC-V-tui-commands.md\fR and \fIdoc/manual/guide.en.md\fR.
 .SH SEE ALSO
 .BR we-config (1),

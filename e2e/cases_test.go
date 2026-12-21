@@ -500,7 +500,7 @@ func case010(r *runner) (string, error) {
 	}
 	// Non-interactive ASK without an approver fails closed (REQ-SEC-050);
 	// explicitly opt into mask policy for this run.
-	if res := r.run("", "config", "set", "config:redaction.policy", "mask"); res.Code != 0 {
+	if res := r.run("", "config", "redaction.policy", "mask"); res.Code != 0 {
 		return "", fmt.Errorf("set redaction policy: %s", res.Stderr)
 	}
 	res := r.run("", "run", "--session-id", "red-e2e", "--model", "mock/m1", "email alice@example.com and /home/alice/project/file")
@@ -545,7 +545,7 @@ func case011(r *runner) (string, error) {
 	if strings.Contains(m.reqs()[0].Body, "TRUST-MARKER-E2E") {
 		return "", fmt.Errorf("untrusted project AGENTS.md loaded")
 	}
-	res = r.run("", "config", "trust", "status", r.ws, "--json")
+	res = r.run("", "trust", "status", r.ws, "--json")
 	if err := mustCode(res, 0, "trust status"); err != nil {
 		return "", err
 	}
@@ -553,7 +553,7 @@ func case011(r *runner) (string, error) {
 	if err := json.Unmarshal([]byte(res.Stdout), &st); err != nil || st["decision"] != "ask" {
 		return "", fmt.Errorf("initial trust status=%q err=%v", res.Stdout, err)
 	}
-	res = r.run("", "config", "trust", "allow", r.ws)
+	res = r.run("", "trust", "allow", r.ws)
 	if err := mustCode(res, 0, "trust allow"); err != nil {
 		return "", err
 	}
@@ -569,7 +569,7 @@ func case011(r *runner) (string, error) {
 	if !strings.Contains(m.reqs()[0].Body, "TRUST-MARKER-E2E") {
 		return "", fmt.Errorf("trusted project AGENTS.md missing from request")
 	}
-	res = r.run("", "config", "trust", "reset", r.ws)
+	res = r.run("", "trust", "reset", r.ws)
 	if err := mustCode(res, 0, "trust reset"); err != nil {
 		return "", err
 	}
@@ -826,7 +826,7 @@ func case016(r *runner) (string, error) {
 	if err := os.WriteFile(filepath.Join(r.agent, "models.yaml"), []byte(yaml.String()), 0o600); err != nil {
 		return "", err
 	}
-	res := r.run("", "config", "models", "list", "--json")
+	res := r.run("", "models", "list", "--json")
 	if err := mustCode(res, 0, "models json"); err != nil {
 		return "", err
 	}
@@ -834,11 +834,11 @@ func case016(r *runner) (string, error) {
 	if err := json.Unmarshal([]byte(res.Stdout), &entries); err != nil || len(entries) != 16 {
 		return "", fmt.Errorf("models entries=%d err=%v", len(entries), err)
 	}
-	res = r.run("", "config", "set", "config:theme", "gost")
+	res = r.run("", "config", "theme", "gost")
 	if err := mustCode(res, 0, "config set theme"); err != nil {
 		return "", err
 	}
-	res = r.run("", "config", "get", "config:theme")
+	res = r.run("", "config", "theme")
 	if err := mustCode(res, 0, "config get theme"); err != nil {
 		return "", err
 	}
@@ -846,7 +846,7 @@ func case016(r *runner) (string, error) {
 		return "", fmt.Errorf("theme get=%q", res.Stdout)
 	}
 	extra := map[string]string{"E2E_API_KEY": "super-secret-e2e"}
-	res = r.runRaw(r.ws, "", extra, "config", "models", "provider", "list", "--json")
+	res = r.runRaw(r.ws, "", extra, "models", "provider", "list", "--json")
 	if err := mustCode(res, 0, "provider list"); err != nil {
 		return "", err
 	}

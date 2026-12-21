@@ -83,10 +83,10 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	text := out.String()
 	for _, want := range []string{
 		"warning: LLM is not configured.",
-		"TUI: /config models — connect a provider and model (cancel to skip)",
-		"CLI: we config models add --provider <name> --model <id> --api-key-stdin",
-		"CLI: we config auth set --provider <name> --api-key-stdin",
-		"Type /config models to start, or /help for all commands.",
+		"TUI: /models — connect a provider and model (cancel to skip)",
+		"CLI: we models add --provider <name> --model <id> --api-key-stdin",
+		"CLI: we auth set --provider <name> --api-key-stdin",
+		"Type /models to start, or /help for all commands.",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("setup hint missing %q:\n%s", want, text)
@@ -100,15 +100,15 @@ func TestSetupHintListsExplicitCommands(t *testing.T) {
 	}
 	theme, _ := LookupTheme("dark")
 	s := &session{colors: true, theme: theme}
-	line := s.highlightHintLine("  TUI: /config models — connect a provider and model (cancel to skip)")
-	if !strings.Contains(line, Paint("/config", theme.Prompt, true)) {
+	line := s.highlightHintLine("  TUI: /models — connect a provider and model (cancel to skip)")
+	if !strings.Contains(line, Paint("/models", theme.Prompt, true)) {
 		t.Errorf("/config not highlighted: %q", line)
 	}
-	line = s.highlightHintLine("  CLI: we config models add --provider <name> --model <id> --api-key-stdin")
-	if !strings.Contains(line, Paint("we config models", theme.Accent, true)) {
+	line = s.highlightHintLine("  CLI: we models add --provider <name> --model <id> --api-key-stdin")
+	if !strings.Contains(line, Paint("we models", theme.Accent, true)) {
 		t.Errorf("CLI models command not highlighted: %q", line)
 	}
-	line = s.highlightHintLine("Type /config models to start, or /help for all commands.")
+	line = s.highlightHintLine("Type /models to start, or /help for all commands.")
 	if !strings.Contains(line, Paint("/help", theme.Prompt, true)) {
 		t.Errorf("/help hint not highlighted: %q", line)
 	}
@@ -197,7 +197,7 @@ func TestTUIOnboardingAsksLLMFirstThenTrust(t *testing.T) {
 		return core.Result{Text: "ok"}, nil
 	}
 	input := strings.Join([]string{
-		"/config models add", "local", "ollama", "http://127.0.0.1:1", "", "llama3.1", "", "Llama 3.1", "", "", "", "", "", "3", "Y", "y", "/quit",
+		"/models add", "local", "ollama", "http://127.0.0.1:1", "", "llama3.1", "", "Llama 3.1", "", "", "", "", "", "3", "Y", "y", "/quit",
 	}, "\n") + "\n"
 	var out strings.Builder
 	if err := New().Run(context.Background(), Options{

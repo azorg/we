@@ -204,7 +204,7 @@ class Tui:
         return ""
 
     def wizard(self, steps, artifact_note, timeout=120):
-        self.send_line("/config models add")
+        self.send_line("/models add")
         self.wait_text("Provider name", 10)
         for needle, answer in steps:
             self.wait_text(needle, 15)
@@ -306,11 +306,11 @@ class Corridor:
         return cp.stdout.strip().splitlines()[-1] if cp.stdout.strip() else ""
 
     def models_json(self):
-        cp = self.run_cli(["config", "models", "list", "--json"])
+        cp = self.run_cli(["models", "list", "--json"])
         return json.loads(cp.stdout)
 
     def permissions_json(self):
-        cp = self.run_cli(["config", "permissions", "list", "--json"])
+        cp = self.run_cli(["permissions", "list", "--json"])
         return json.loads(cp.stdout)
 
     def check_clean_start(self):
@@ -337,7 +337,7 @@ class Corridor:
     def seed_auth(self, entries):
         for provider in ("opencode-go", "deepseek"):
             self.run_cli(
-                ["config", "auth", "set", "--provider", provider, "--api-key-stdin"],
+                ["auth", "set", "--provider", provider, "--api-key-stdin"],
                 input_text=entries[provider]["key"] + "\n", secret_input=True,
             )
 
@@ -346,9 +346,9 @@ class Corridor:
         self.run_cli(["--version"])
         self.run_cli(["--help"])
         self.run_cli(["config", "--help"])
-        self.run_cli(["config", "models", "--help"])
+        self.run_cli(["models", "--help"])
         self.line("--- clean state check before TUI ---")
-        self.line("agent dir absent or empty; auth/config models not yet written")
+        self.line("agent dir absent or empty; auth/models not yet written")
         t = Tui(self)
         try:
             t.start()
@@ -375,8 +375,8 @@ class Corridor:
         self.begin("cloud-models")
         # Seed credentials via stdin so the TUI wizard can leave API key empty.
         self.seed_auth(entries)
-        self.run_cli(["config", "auth", "status", "--provider", "opencode-go"])
-        self.run_cli(["config", "auth", "status", "--provider", "deepseek"])
+        self.run_cli(["auth", "status", "--provider", "opencode-go"])
+        self.run_cli(["auth", "status", "--provider", "deepseek"])
         # 1. OpenCode Go Flash via TUI wizard.
         t = Tui(self)
         try:
@@ -412,7 +412,7 @@ class Corridor:
         self.validate()
         # 2. OpenCode Go Pro via CLI.
         self.run_cli([
-            "config", "models", "add",
+            "models", "add",
             "--provider", "opencode-go", "--model", "deepseek-v4-pro",
             "--name", "DeepSeek V4 Pro (opencode.ai)",
             "--context-window", "1M", "--max-tokens", "32768",
@@ -426,7 +426,7 @@ class Corridor:
             raise CorridorFail("default-model changed by Pro CLI add")
         # 3. DeepSeek direct API Flash via CLI.
         self.run_cli([
-            "config", "models", "add",
+            "models", "add",
             "--provider", "deepseek", "--api", "openai-completions",
             "--base-url", "https://api.deepseek.com",
             "--auth-ref", "deepseek", "--api-key-env", "DEEPSEEK_API_KEY",
@@ -538,7 +538,7 @@ class Corridor:
         self.validate()
         # 6. backpc-q4 via CLI.
         self.run_cli([
-            "config", "models", "add",
+            "models", "add",
             "--provider", "backpc-q4", "--api", "openai-completions",
             "--base-url", "http://127.0.0.1:18030/v1",
             "--model", "qwen4-35b-a3b",
@@ -551,7 +551,7 @@ class Corridor:
         self.validate()
         # 7. midipc-q4 via CLI.
         self.run_cli([
-            "config", "models", "add",
+            "models", "add",
             "--provider", "midipc-q4", "--api", "openai-completions",
             "--base-url", "http://[fd00:3c34:9203:967f:9ffe:3e4e:8750:d529]:8080/v1",
             "--model", "qwen4-35b-a3b",
@@ -599,7 +599,7 @@ class Corridor:
 
     def stage_selectors(self):
         self.begin("default-selectors")
-        self.run_cli(["config", "models", "model", "default", "opencode-go/deepseek-v4.1-flash"])
+        self.run_cli(["models", "model", "default", "opencode-go/deepseek-v4.1-flash"])
         if self.get_value("models:default-model") != "opencode-go/deepseek-v4.1-flash":
             raise CorridorFail("explicit default failed")
         for selector, fallback in (("last", "opencode-go/deepseek-v4.1-flash"),
@@ -674,7 +674,7 @@ class Corridor:
         t = Tui(self)
         try:
             t.start()
-            t.send_line("/config set config:theme light")
+            t.send_line("/config theme light")
             t.wait_text("applied: config:theme=light")
             time.sleep(0.3)
             ansi = "\n".join(t.capture(ansi=True))
@@ -689,11 +689,11 @@ class Corridor:
         if self.get_value("config:theme") != "light":
             raise CorridorFail("TUI did not set theme light")
         self.validate()
-        self.run_cli(["config", "set", "config:theme", "dark"])
+        self.run_cli(["config", "theme", "dark"])
         if self.get_value("config:theme") != "dark":
             raise CorridorFail("CLI did not set theme dark")
         before = sha256_file(os.path.join(self.agent_dir, "config.yaml"))
-        cp = self.run_cli(["config", "set", "config:theme", "nope"], expect_rc=1)
+        cp = self.run_cli(["config", "theme", "nope"], expect_rc=1)
         if "unknown theme" not in cp.stderr:
             raise CorridorFail("unknown theme error not explanatory: " + cp.stderr)
         if sha256_file(os.path.join(self.agent_dir, "config.yaml")) != before:
@@ -703,8 +703,8 @@ class Corridor:
 
     def stage_permissions(self):
         self.begin("permissions")
-        self.run_cli(["config", "permissions", "reset", "--scope", "project"])
-        self.run_cli(["config", "permissions", "read-all", "--scope", "project"])
+        self.run_cli(["permissions", "reset", "--scope", "project"])
+        self.run_cli(["permissions", "read-all", "--scope", "project"])
         perms = self.permissions_json()
         self.line("after CLI read-all: " + json.dumps(perms, ensure_ascii=False))
         if perms.get("workspace") != self.workdir:
@@ -724,9 +724,9 @@ class Corridor:
         t = Tui(self)
         try:
             t.start()
-            t.send_line("/config permissions allow write '**' --scope project")
+            t.send_line("/permissions allow write '**' --scope project")
             t.wait_text('rule added: [project] allow write "**"')
-            t.send_line("/config permissions allow edit '**' --scope project")
+            t.send_line("/permissions allow edit '**' --scope project")
             t.wait_text('rule added: [project] allow edit "**"')
             self.append_artifact("TUI permissions:\n" + "\n".join(t.capture(history=True)))
         finally:
@@ -743,7 +743,7 @@ class Corridor:
         # Session-scope rule must not persist.
         pfile = os.path.join(self.agent_dir, "permissions.yaml")
         before = sha256_file(pfile) if os.path.exists(pfile) else ""
-        self.run_cli(["config", "permissions", "allow", "read", "*", "--scope", "session"])
+        self.run_cli(["permissions", "allow", "read", "*", "--scope", "session"])
         after = sha256_file(pfile) if os.path.exists(pfile) else ""
         if before != after:
             raise CorridorFail("session permission was persisted to permissions.yaml")
@@ -753,10 +753,10 @@ class Corridor:
     def stage_energy(self):
         self.begin("energy")
         # Initial show (power-duration, no energy-j yet).
-        self.run_cli(["config", "models", "energy", "backpc-q4/qwen4-35b-a3b"])
+        self.run_cli(["models", "energy", "backpc-q4/qwen4-35b-a3b"])
         # 1) backpc via CLI, 4096 x 3 (old validated parameters).
         self.run_cli([
-            "config", "models", "calibrate", "backpc-q4/qwen4-35b-a3b",
+            "models", "calibrate", "backpc-q4/qwen4-35b-a3b",
             "--benchmark", "needle", "--context-tokens", "4096", "--runs", "3",
             "--power-watts", "220", "--energy-price-kwh", "10", "--currency", "RUB",
         ], timeout=300)
@@ -764,24 +764,24 @@ class Corridor:
         t = Tui(self)
         try:
             t.start()
-            t.send_line("/config models calibrate bigpc-q4/qwen4-35b-a3b --power-watts 350 --energy-price-kwh 10 --currency RUB --runs 1 --context-tokens 1024")
+            t.send_line("/models calibrate bigpc-q4/qwen4-35b-a3b --power-watts 350 --energy-price-kwh 10 --currency RUB --runs 1 --context-tokens 1024")
             t.wait_text("calibrated: bigpc-q4/qwen4-35b-a3b", 180)
             t.wait_text("energy-j-per-token:", 10)
             self.append_artifact("TUI bigpc calibration:\n" + "\n".join(t.capture(history=True)))
-            t.send_line("/config models energy show bigpc-q4/qwen4-35b-a3b")
+            t.send_line("/models energy show bigpc-q4/qwen4-35b-a3b")
             t.wait_text("method: j-per-token", 10)
             self.append_artifact("TUI bigpc energy show:\n" + "\n".join(t.capture()))
         finally:
             t.cleanup()
         # 3) barepc via CLI, 2048 x 1.
         self.run_cli([
-            "config", "models", "calibrate", "barepc-q4/qwen4-35b-a3b",
+            "models", "calibrate", "barepc-q4/qwen4-35b-a3b",
             "--benchmark", "needle", "--context-tokens", "2048", "--runs", "1",
             "--power-watts", "220", "--energy-price-kwh", "10", "--currency", "RUB",
         ], timeout=300)
         # 4) midipc via CLI, 2048 x 1.
         self.run_cli([
-            "config", "models", "calibrate", "midipc-q4/qwen4-35b-a3b",
+            "models", "calibrate", "midipc-q4/qwen4-35b-a3b",
             "--benchmark", "needle", "--context-tokens", "2048", "--runs", "1",
             "--power-watts", "220", "--energy-price-kwh", "10", "--currency", "RUB",
         ], timeout=300)
@@ -797,7 +797,7 @@ class Corridor:
             if float(m.get("energy-j-per-token", 0)) <= 0:
                 raise CorridorFail(f"{ref} energy-j-per-token not calibrated: {m}")
             self.line(f"{ref} energy-j-per-token={m.get('energy-j-per-token')}")
-        self.run_cli(["config", "models", "energy", "backpc-q4/qwen4-35b-a3b", "--json"])
+        self.run_cli(["models", "energy", "backpc-q4/qwen4-35b-a3b", "--json"])
         self.validate()
         self.line("Stage PASS: 4 local models calibrated (1 TUI + 3 CLI)")
 
@@ -845,8 +845,8 @@ class Corridor:
         self.begin("final-acceptance")
         self.run_cli(["config", "validate"])
         self.run_cli(["config", "show"])
-        self.run_cli(["config", "config", "redaction", "status"])
-        self.run_cli(["config", "config", "redaction", "preview", "mail alice@example.com path /home/alice/project"])
+        self.run_cli(["config", "redaction", "status"])
+        self.run_cli(["config", "redaction", "preview", "mail alice@example.com path /home/alice/project"])
         models = self.models_json()
         self.line("models: " + json.dumps([m["ref"] for m in models], ensure_ascii=False))
         if len(models) != 7:
@@ -860,11 +860,11 @@ class Corridor:
             raise CorridorFail(f"final permissions count {len(perms.get('rules', []))} != 6")
         if perms.get("workspace") != self.workdir:
             raise CorridorFail("final workspace mismatch")
-        self.run_cli(["config", "auth", "status", "--provider", "opencode-go"])
-        self.run_cli(["config", "auth", "status", "--provider", "deepseek"])
-        self.run_cli(["config", "auth", "status", "--provider", "bigpc-q4"])
-        self.run_cli(["config", "auth", "check", "--json"])
-        self.run_cli(["config", "trust", "status", "--json"])
+        self.run_cli(["auth", "status", "--provider", "opencode-go"])
+        self.run_cli(["auth", "status", "--provider", "deepseek"])
+        self.run_cli(["auth", "status", "--provider", "bigpc-q4"])
+        self.run_cli(["auth", "check", "--json"])
+        self.run_cli(["trust", "status", "--json"])
         # File permissions.
         def mode(path):
             return stat.S_IMODE(os.stat(path).st_mode)
@@ -926,9 +926,9 @@ class Corridor:
         t = Tui(self)
         try:
             t.start()
-            t.send_line("/config get config:theme")
+            t.send_line("/config theme")
             t.wait_text("config:theme=dark")
-            t.send_line("/config models list")
+            t.send_line("/models list")
             t.wait_text("opencode-go/deepseek-v4.1-flash")
             t.wait_text("midipc-q4/qwen4-35b-a3b")
             self.append_artifact("TUI final screen:\n" + "\n".join(t.capture()))

@@ -4445,3 +4445,29 @@
   `DECISIONS.md` (`D-123`), реестры ADR/планов, `SPEC.md`/`SPEC-T`/
   `SPEC-B` под утверждённую семантику. S1–S5 не начаты; старт S1 — по
   команде Автора. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-26: план 0085 — команды верхнего уровня по файлам (ADR-0034, `D-122`)
+
+- Реализован ADR-0034: восемь команд верхнего уровня `config|models|keys|
+  mcp|permissions|trust|auth|redaction` (CLI `we <cmd>`, TUI `/<cmd>`),
+  грамматика без глаголов `get`/`set`: `<cmd> <path>` (чтение),
+  `<cmd> <path> <value>` (запись), `<cmd> unset <path>` (сброс), `<TAB>` —
+  подсказка/цикл значений; операции веток переехали в команды; старые
+  формы (`we config <ветка>`, `<ветка>:<путь>`, `get`/`set`, `/config
+  models`, `/config config`) — ошибка с подсказкой, без исполнения.
+- Код: `internal/cmd/config_files.go` (диспетчер `fileCommandApp`,
+  `configGetValue`/`configSetValue`/`configUnsetValue` в `config_kv.go`),
+  `config.go` (config.yaml + хост-операции), `cmd.go` (applets),
+  `help.go` (help-спеки переименованы в команды), `internal/tui`:
+  `handleFileCommand` + `completeFileArgs`/`completeRedactionArgs`,
+  реестр команд (`/config`, `/models`, `/keys`, `/mcp`, `/permissions`,
+  `/trust`, `/auth`, `/redaction`), подсказки/highlight, approval-help.
+- Тесты/сценарии приведены к новой грамматике: `internal/cmd`,
+  `internal/tui` (включая golden `help-80x24`/`autocomplete-80x24`),
+  `e2e/cases_test.go`, `scripts/tui-tmux-test.py` (52/52),
+  `tui-pty-check`, `cli-pty-check`.
+- Документы: man RU/EN, руководства RU/EN — механическая замена форм;
+  остаётся ручная вычитка формулировок (остаток зафиксирован в плане
+  0085). Исследование `0016.tui-output-verbosity.md` (категории вывода,
+  «шумность», тайминги) — в дереве.
+- Гейты: `make check` PASS (we 0.0.1+ec7486c). Push не выполнялся (`D-07`).

@@ -22,7 +22,7 @@ func TestWizardAnswersNotInChatHistory(t *testing.T) {
 	s.hist = []string{"previous chat line"}
 	s.histIdx = len(s.hist)
 
-	if out := s.handleCommand("/config models add"); out != "" || !s.wizard {
+	if out := s.handleCommand("/models add"); out != "" || !s.wizard {
 		t.Fatalf("wizard did not start: out=%q wizard=%v", out, s.wizard)
 	}
 	// Up must not inject a chat line into the wizard provider answer.

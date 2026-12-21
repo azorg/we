@@ -81,7 +81,7 @@ func TestConfigTreeSkillCommandsAndScrollLines(t *testing.T) {
 		t.Fatalf("config branch missing skill/scroll options:\n%s", out)
 	}
 	s.closeConfigMenu()
-	if out := s.handleCommand("/config set config:enable-skill-commands false"); !strings.Contains(out, "applied: config:enable-skill-commands=false") || s.cfg.EnableSkillCommands {
+	if out := s.handleCommand("/config enable-skill-commands false"); !strings.Contains(out, "applied: config:enable-skill-commands=false") || s.cfg.EnableSkillCommands {
 		t.Fatalf("set skill commands = %q cfg=%v", out, s.cfg.EnableSkillCommands)
 	}
 	loaded, err := config.LoadFile("")
@@ -91,10 +91,10 @@ func TestConfigTreeSkillCommandsAndScrollLines(t *testing.T) {
 	if loaded.EnableSkillCommands {
 		t.Errorf("enable-skill-commands not persisted: %+v", loaded.EnableSkillCommands)
 	}
-	if out := s.handleCommand("/config set config:scroll-lines 2"); !strings.Contains(out, "applied: config:scroll-lines=2") || s.cfg.ScrollLines != 2 {
+	if out := s.handleCommand("/config scroll-lines 2"); !strings.Contains(out, "applied: config:scroll-lines=2") || s.cfg.ScrollLines != 2 {
 		t.Fatalf("set scroll-lines = %q cfg=%d", out, s.cfg.ScrollLines)
 	}
-	if out := s.handleCommand("/config set config:scroll-lines 9"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config scroll-lines 9"); !strings.Contains(out, "error:") {
 		t.Fatalf("invalid scroll-lines = %q", out)
 	}
 }

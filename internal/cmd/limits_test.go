@@ -13,7 +13,7 @@ func TestRunHonorsConfiguredSessionTokenLimit(t *testing.T) {
 	agent := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agent)
 	t.Setenv("WE_SESSION_DIR", t.TempDir())
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", "config:limits.session-max-tokens", "100"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "config", "limits.session-max-tokens", "100"); code != 0 {
 		t.Fatalf("config set: %s", errOut)
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

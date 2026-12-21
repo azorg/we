@@ -42,10 +42,10 @@ func TestAuditCLIListExportAndConfigEvents(t *testing.T) {
 		t.Fatalf("tool did not run: %v", err)
 	}
 	// Config and redaction toggles append non-tool audit entries.
-	if code, _, errOut := runMainWithIO(t, ws, "config", "set", "config:theme", "dark"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, ws, "config", "theme", "dark"); code != 0 {
 		t.Fatalf("config set: %s", errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, ws, "config", "set", "config:redaction.policy", "send"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, ws, "config", "redaction.policy", "send"); code != 0 {
 		t.Fatalf("redaction off: %s", errOut)
 	}
 	code, out, errOut = runMainWithIO(t, ws, "audit", "list", "--json")

@@ -86,35 +86,35 @@ func TestRedactionPromptMenuActionsAndScopes(t *testing.T) {
 
 func TestConfigRedactionPolicyAndResetCommands(t *testing.T) {
 	s := setupTestSession(t)
-	out := s.handleCommand("/config redaction policy show")
+	out := s.handleCommand("/redaction policy show")
 	if !strings.Contains(out, "policy: ask") || !strings.Contains(out, "effective-policy: ask") {
 		t.Fatalf("policy show = %q", out)
 	}
-	out = s.handleCommand("/config redaction policy set mask session")
+	out = s.handleCommand("/redaction policy set mask session")
 	if !strings.Contains(out, "set (session)") || s.redaction.SessionPolicy() != redact.PolicyMask {
 		t.Fatalf("set session = %q policy=%q", out, s.redaction.SessionPolicy())
 	}
-	status := s.handleCommand("/config redaction status")
+	status := s.handleCommand("/redaction status")
 	if !strings.Contains(status, "session-policy: mask") || !strings.Contains(status, "effective-policy: mask") {
 		t.Fatalf("status with session policy = %q", status)
 	}
-	out = s.handleCommand("/config redaction reset session")
+	out = s.handleCommand("/redaction reset session")
 	if !strings.Contains(out, "reset: session") || s.redaction.SessionPolicy() != "" {
 		t.Fatalf("reset session = %q policy=%q", out, s.redaction.SessionPolicy())
 	}
-	out = s.handleCommand("/config redaction policy set send project")
+	out = s.handleCommand("/redaction policy set send project")
 	if !strings.Contains(out, "set (project)") {
 		t.Fatalf("set project = %q", out)
 	}
-	status = s.handleCommand("/config redaction status")
+	status = s.handleCommand("/redaction status")
 	if !strings.Contains(status, "project-policy: send") || !strings.Contains(status, "effective-policy: send") {
 		t.Fatalf("status with project policy = %q", status)
 	}
-	out = s.handleCommand("/config redaction reset project")
+	out = s.handleCommand("/redaction reset project")
 	if !strings.Contains(out, "reset: project") {
 		t.Fatalf("reset project = %q", out)
 	}
-	out = s.handleCommand("/config redaction policy set bogus session")
+	out = s.handleCommand("/redaction policy set bogus session")
 	if !strings.Contains(out, "invalid redaction policy") {
 		t.Fatalf("invalid policy = %q", out)
 	}

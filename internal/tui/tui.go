@@ -354,15 +354,15 @@ func (app) Run(ctx context.Context, opts Options) error {
 					s.say(line)
 				}
 			}
-			s.say("  TUI: /config models — connect a provider and model (cancel to skip)")
-			s.say("  CLI: we config models add --provider <name> --model <id> --api-key-stdin")
-			s.say("  CLI: we config auth set --provider <name> --api-key-stdin")
-			s.say("Type /config models to start, or /help for all commands.")
+			s.say("  TUI: /models — connect a provider and model (cancel to skip)")
+			s.say("  CLI: we models add --provider <name> --model <id> --api-key-stdin")
+			s.say("  CLI: we auth set --provider <name> --api-key-stdin")
+			s.say("Type /models to start, or /help for all commands.")
 		}
 	}
 	// LLM access comes first: do not mix the project trust question into
 	// first-run setup. It is asked after setup completes (for example after
-	// /config models saves a working provider/model).
+	// /models saves a working provider/model).
 	if !s.setupIncomplete {
 		s.maybeTrustPrompt()
 	}
@@ -430,12 +430,12 @@ func (s *session) highlightHintLine(line string) string {
 			"Type y to allow, or n to deny.",
 			"Type "+Paint("y", s.theme.Success, true)+" to allow, or "+Paint("n", s.theme.Error, true)+" to deny.")
 	}
-	for _, cmd := range []string{"/config", "/help"} {
+	for _, cmd := range []string{"/config", "/help", "/models", "/keys", "/mcp", "/permissions", "/trust", "/auth", "/redaction"} {
 		if strings.Contains(line, cmd) {
 			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Prompt, true))
 		}
 	}
-	for _, cmd := range []string{"we config models", "we config auth", "we config set"} {
+	for _, cmd := range []string{"we models", "we auth", "we config"} {
 		if strings.Contains(line, cmd) {
 			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Accent, true))
 		}

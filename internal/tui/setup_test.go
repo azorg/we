@@ -138,14 +138,17 @@ func TestConfigTreeEscCancelNoWriteAndLiveApply(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
 	cfgPath := filepath.Join(os.Getenv("WE_AGENT_DIR"), "config.yaml")
-	if out := s.handleCommand("/config set config:theme"); !strings.Contains(out, "value>") || s.cfgMenu == nil {
-		t.Fatalf("interactive set view = %q", out)
+	s.handleCommand("/config")
+	s.submit(ctx, "theme")
+	if got := s.configMenuView(); !got.Editing {
+		t.Fatalf("tree edit view = %+v", got)
 	}
 	before, _ := os.ReadFile(cfgPath)
 	s.handleKeyName(ctx, "escape", 0, nil)
-	if s.cfgMenu != nil {
-		t.Fatalf("Esc did not cancel direct edit")
+	if got := s.configMenuView(); got.Editing {
+		t.Fatalf("Esc did not cancel the edit: %+v", got)
 	}
+	s.closeConfigMenu()
 	if strings.Contains(strings.Join(s.transcript, "\n"), "applied:") {
 		t.Errorf("cancelled edit reported applied: %v", s.transcript)
 	}
@@ -155,7 +158,8 @@ func TestConfigTreeEscCancelNoWriteAndLiveApply(t *testing.T) {
 	}
 
 	// Typing during interactive edit applies via shared menu session.
-	s.handleCommand("/config set config:theme")
+	s.handleCommand("/config")
+	s.submit(ctx, "theme")
 	s.cfgMenu.input = []rune("gost")
 	s.cfgMenu.sess.Input("gost")
 	s.handleKeyName(ctx, "enter", 0, nil)
@@ -200,46 +204,46 @@ func TestConfigDirectValuesAndLiveApply(t *testing.T) {
 		cmd  string
 		want string
 	}{
-		{"/config set config:theme gost", "applied: config:theme=gost"},
-		{"/config set /config:ui.lang ru", "applied: config:ui.lang=ru"},
-		{"/config set config:permission-mode ask", "applied: config:permission-mode=ask"},
-		{"/config set config:fullscreen-scrollbar hidden", "applied: config:fullscreen-scrollbar=hidden"},
-		{"/config set config:double-escape-action fork", "applied: config:double-escape-action=fork"},
-		{"/config set config:enable-skill-commands false", "applied: config:enable-skill-commands=false"},
-		{"/config set config:scroll-lines 2", "applied: config:scroll-lines=2"},
-		{"/config set config:tps-window-seconds 6", "applied: config:tps-window-seconds=6"},
-		{"/config set config:quiet-startup header", "applied: config:quiet-startup=header"},
-		{"/config set config:tui-mode regular", "applied: config:tui-mode=regular"},
-		{"/config set config:log-level debug", "applied: config:log-level=debug"},
-		{"/config set config:max-tokens 4096", "applied: config:max-tokens=4096"},
-		{"/config set config:max-steps 12", "applied: config:max-steps=12"},
-		{"/config set config:auto-continue-at-usage-limit true", "applied: config:auto-continue-at-usage-limit=true"},
-		{"/config set config:session-dir /tmp/we-sess", "applied: config:session-dir=/tmp/we-sess"},
-		{"/config set config:redaction.entities EMAIL,URL", "applied: config:redaction.entities=EMAIL,URL"},
-		{"/config set config:redaction.allowlist alice@example.com", "applied: config:redaction.allowlist=alice@example.com"},
-		{"/config set config:redaction.tags SECRETWORD:CUSTOM", "applied: config:redaction.tags=SECRETWORD:CUSTOM"},
-		{"/config set config:compaction.enabled false", "applied: config:compaction.enabled=false"},
-		{"/config set config:compaction.reserve-tokens 8192", "applied: config:compaction.reserve-tokens=8192"},
-		{"/config set config:compaction.keep-recent-tokens 500", "applied: config:compaction.keep-recent-tokens=500"},
-		{"/config set config:compaction.branch-summary true", "applied: config:compaction.branch-summary=true"},
-		{"/config set config:subagent-max-depth 2", "applied: config:subagent-max-depth=2"},
-		{"/config set config:limits.bash-timeout-ms 45000", "applied: config:limits.bash-timeout-ms=45000"},
-		{"/config set config:limits.bash-max-output-bytes 32768", "applied: config:limits.bash-max-output-bytes=32768"},
-		{"/config set config:limits.read-max-bytes 131072", "applied: config:limits.read-max-bytes=131072"},
-		{"/config set config:limits.search-max-lines 100", "applied: config:limits.search-max-lines=100"},
-		{"/config set config:limits.llm-timeout-seconds 60", "applied: config:limits.llm-timeout-seconds=60"},
-		{"/config set config:limits.extension-timeout-seconds 7", "applied: config:limits.extension-timeout-seconds=7"},
-		{"/config set config:limits.session-max-tokens 100000", "applied: config:limits.session-max-tokens=100000"},
-		{"/config set config:limits.session-max-cost 1.5", "applied: config:limits.session-max-cost=1.5"},
-		{"/config set config:limits.session-max-duration-seconds 300", "applied: config:limits.session-max-duration-seconds=300"},
-		{"/config set config:limits.parallel-subagents 3", "applied: config:limits.parallel-subagents=3"},
-		{"/config set config:limits.bash-memory-mb 256", "applied: config:limits.bash-memory-mb=256"},
-		{"/config set config:limits.bash-process-max 64", "applied: config:limits.bash-process-max=64"},
-		{"/config set config:limits.bash-file-size-mb 10", "applied: config:limits.bash-file-size-mb=10"},
-		{"/config set config:strict-config true", "applied: config:strict-config=true"},
-		{"/config set config:default-project-trust trusted", "applied: config:default-project-trust=trusted"},
-		{"/config set config:hide-thinking-block true", "applied: config:hide-thinking-block=true"},
-		{"/config set config:mouse false", "applied: config:mouse=false"},
+		{"/config theme gost", "applied: config:theme=gost"},
+		{"/config ui.lang ru", "applied: config:ui.lang=ru"},
+		{"/config permission-mode ask", "applied: config:permission-mode=ask"},
+		{"/config fullscreen-scrollbar hidden", "applied: config:fullscreen-scrollbar=hidden"},
+		{"/config double-escape-action fork", "applied: config:double-escape-action=fork"},
+		{"/config enable-skill-commands false", "applied: config:enable-skill-commands=false"},
+		{"/config scroll-lines 2", "applied: config:scroll-lines=2"},
+		{"/config tps-window-seconds 6", "applied: config:tps-window-seconds=6"},
+		{"/config quiet-startup header", "applied: config:quiet-startup=header"},
+		{"/config tui-mode regular", "applied: config:tui-mode=regular"},
+		{"/config log-level debug", "applied: config:log-level=debug"},
+		{"/config max-tokens 4096", "applied: config:max-tokens=4096"},
+		{"/config max-steps 12", "applied: config:max-steps=12"},
+		{"/config auto-continue-at-usage-limit true", "applied: config:auto-continue-at-usage-limit=true"},
+		{"/config session-dir /tmp/we-sess", "applied: config:session-dir=/tmp/we-sess"},
+		{"/config redaction.entities EMAIL,URL", "applied: config:redaction.entities=EMAIL,URL"},
+		{"/config redaction.allowlist alice@example.com", "applied: config:redaction.allowlist=alice@example.com"},
+		{"/config redaction.tags SECRETWORD:CUSTOM", "applied: config:redaction.tags=SECRETWORD:CUSTOM"},
+		{"/config compaction.enabled false", "applied: config:compaction.enabled=false"},
+		{"/config compaction.reserve-tokens 8192", "applied: config:compaction.reserve-tokens=8192"},
+		{"/config compaction.keep-recent-tokens 500", "applied: config:compaction.keep-recent-tokens=500"},
+		{"/config compaction.branch-summary true", "applied: config:compaction.branch-summary=true"},
+		{"/config subagent-max-depth 2", "applied: config:subagent-max-depth=2"},
+		{"/config limits.bash-timeout-ms 45000", "applied: config:limits.bash-timeout-ms=45000"},
+		{"/config limits.bash-max-output-bytes 32768", "applied: config:limits.bash-max-output-bytes=32768"},
+		{"/config limits.read-max-bytes 131072", "applied: config:limits.read-max-bytes=131072"},
+		{"/config limits.search-max-lines 100", "applied: config:limits.search-max-lines=100"},
+		{"/config limits.llm-timeout-seconds 60", "applied: config:limits.llm-timeout-seconds=60"},
+		{"/config limits.extension-timeout-seconds 7", "applied: config:limits.extension-timeout-seconds=7"},
+		{"/config limits.session-max-tokens 100000", "applied: config:limits.session-max-tokens=100000"},
+		{"/config limits.session-max-cost 1.5", "applied: config:limits.session-max-cost=1.5"},
+		{"/config limits.session-max-duration-seconds 300", "applied: config:limits.session-max-duration-seconds=300"},
+		{"/config limits.parallel-subagents 3", "applied: config:limits.parallel-subagents=3"},
+		{"/config limits.bash-memory-mb 256", "applied: config:limits.bash-memory-mb=256"},
+		{"/config limits.bash-process-max 64", "applied: config:limits.bash-process-max=64"},
+		{"/config limits.bash-file-size-mb 10", "applied: config:limits.bash-file-size-mb=10"},
+		{"/config strict-config true", "applied: config:strict-config=true"},
+		{"/config default-project-trust trusted", "applied: config:default-project-trust=trusted"},
+		{"/config hide-thinking-block true", "applied: config:hide-thinking-block=true"},
+		{"/config mouse false", "applied: config:mouse=false"},
 	}
 	for _, st := range steps {
 		out := s.handleCommand(st.cmd)
@@ -251,7 +255,7 @@ func TestConfigDirectValuesAndLiveApply(t *testing.T) {
 	if !strings.HasPrefix(masked, "__WE_") {
 		t.Errorf("live redaction tag not applied: %q", masked)
 	}
-	out := s.handleCommand("/config set config:redaction.policy send")
+	out := s.handleCommand("/config redaction.policy send")
 	if !strings.Contains(out, "warning: redaction policy send") || !strings.Contains(out, "applied: config:redaction.policy=send") {
 		t.Errorf("redaction policy send output = %q", out)
 	}
@@ -288,10 +292,10 @@ func TestConfigDirectValuesAndLiveApply(t *testing.T) {
 	}
 	// Invalid values are fail-closed and do not change the file.
 	before, _ := os.ReadFile(filepath.Join(os.Getenv("WE_AGENT_DIR"), "config.yaml"))
-	if out := s.handleCommand("/config set config:max-tokens 0"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config max-tokens 0"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid max-tokens = %q", out)
 	}
-	if out := s.handleCommand("/config set config:ui.lang xx"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/config ui.lang xx"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid lang = %q", out)
 	}
 	after, _ := os.ReadFile(filepath.Join(os.Getenv("WE_AGENT_DIR"), "config.yaml"))
@@ -299,7 +303,7 @@ func TestConfigDirectValuesAndLiveApply(t *testing.T) {
 		t.Errorf("invalid config value modified config.yaml")
 	}
 	// get/show/unset/validate/reload forms.
-	if out := s.handleCommand("/config get config:theme"); !strings.Contains(out, "config:theme=gost") {
+	if out := s.handleCommand("/config theme"); !strings.Contains(out, "config:theme=gost") {
 		t.Errorf("get theme = %q", out)
 	}
 	if out := s.handleCommand("/config show config.yaml"); !strings.Contains(out, "theme: gost") {
@@ -311,7 +315,7 @@ func TestConfigDirectValuesAndLiveApply(t *testing.T) {
 	if out := s.handleCommand("/config validate"); !strings.Contains(out, "valid") {
 		t.Errorf("validate = %q", out)
 	}
-	if out := s.handleCommand("/config unset config:theme"); !strings.Contains(out, "unset: config:theme") {
+	if out := s.handleCommand("/config unset theme"); !strings.Contains(out, "unset: config:theme") {
 		t.Errorf("unset = %q", out)
 	}
 	if out := s.handleCommand("/config reload"); !strings.Contains(out, "reloaded:") {
@@ -334,14 +338,14 @@ func TestConfigModelsBranchWizardAndDefault(t *testing.T) {
 		redaction: redact.NewDefault(),
 		bindings:  LoadKeybindings(filepath.Join(agentDir, "keybindings.yaml")),
 	}
-	out := s.handleCommand("/config models")
+	out := s.handleCommand("/models")
 	if !strings.Contains(out, "models:list") || !strings.Contains(out, "models:add") || !strings.Contains(out, "models:default-model") {
-		t.Fatalf("/config models view = %q", out)
+		t.Fatalf("/models view = %q", out)
 	}
 	s.closeConfigMenu()
 	// add with no args opens the existing wizard flow behind the branch operation.
-	if out := s.handleCommand("/config models add"); out != "" || !s.wizard {
-		t.Fatalf("/config models add did not start wizard: out=%q wizard=%v", out, s.wizard)
+	if out := s.handleCommand("/models add"); out != "" || !s.wizard {
+		t.Fatalf("/models add did not start wizard: out=%q wizard=%v", out, s.wizard)
 	}
 	answers := []string{
 		"local", "ollama", "http://127.0.0.1:1", "", "m1", "", "Local M1",
@@ -363,13 +367,13 @@ func TestConfigModelsBranchWizardAndDefault(t *testing.T) {
 	if loaded.DefaultModel != "local/m1" || loaded.Providers["local"].API != "ollama" {
 		t.Fatalf("wizard persisted = %+v", loaded)
 	}
-	if out := s.handleCommand("/config models list"); !strings.Contains(out, "local/m1") {
+	if out := s.handleCommand("/models list"); !strings.Contains(out, "local/m1") {
 		t.Errorf("models list = %q", out)
 	}
-	if out := s.handleCommand("/config set models:default-model auto"); !strings.Contains(out, "applied: models:default-model=auto") {
+	if out := s.handleCommand("/models default-model auto"); !strings.Contains(out, "applied: models:default-model=auto") {
 		t.Errorf("default-model auto = %q", out)
 	}
-	if out := s.handleCommand("/config set models:default-model missing/x"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/models default-model missing/x"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid default-model accepted: %q", out)
 	}
 }
@@ -382,15 +386,15 @@ func TestConfigKeysBranchPreservesListEditDefaultsCapture(t *testing.T) {
 	if _, err := os.Stat(kbPath); err == nil {
 		t.Fatalf("keybindings.yaml unexpectedly exists before /config keys")
 	}
-	out := s.handleCommand("/config keys")
+	out := s.handleCommand("/keys")
 	if !strings.Contains(out, "keybindings created:") || !strings.Contains(out, "keys:list") || !strings.Contains(out, "keys:reset") || s.cfgMenu == nil {
-		t.Fatalf("/config keys output = %q", out)
+		t.Fatalf("/keys output = %q", out)
 	}
 	s.closeConfigMenu()
 	if _, err := os.Stat(kbPath); err != nil {
 		t.Fatalf("keybindings.yaml was not created: %v", err)
 	}
-	out = s.handleCommand("/config keys tui.editor.cursorLeft Ctrl+L, Alt+X")
+	out = s.handleCommand("/keys tui.editor.cursorLeft Ctrl+L, Alt+X")
 	if !strings.Contains(out, "applied: keys:tui.editor.cursorLeft=ctrl+l, alt+x") {
 		t.Errorf("direct keys = %q", out)
 	}
@@ -398,16 +402,18 @@ func TestConfigKeysBranchPreservesListEditDefaultsCapture(t *testing.T) {
 	if got := kb.Action("ctrl+l"); got != "tui.editor.cursorLeft" {
 		t.Errorf("direct normalized ctrl+l = %q", got)
 	}
-	if out := s.handleCommand("/config keys list"); !strings.Contains(out, "app.model.select") {
+	if out := s.handleCommand("/keys list"); !strings.Contains(out, "app.model.select") {
 		t.Errorf("keys list = %q", out)
 	}
-	if out := s.handleCommand("/config keys tui.editor.cursorLeft hyper+k"); !strings.Contains(out, "error:") {
+	if out := s.handleCommand("/keys tui.editor.cursorLeft hyper+k"); !strings.Contains(out, "error:") {
 		t.Errorf("invalid key accepted: %q", out)
 	}
 	// Interactive key capture on a keybinding leaf.
 	s.rawMode = true
-	if out := s.handleCommand("/config keys app.model.select"); !strings.Contains(out, "value>") || s.cfgMenu == nil {
-		t.Fatalf("keys edit view = %q", out)
+	s.handleCommand("/keys")
+	s.submit(ctx, "app.model.select")
+	if got := s.configMenuView(); !got.Editing {
+		t.Fatalf("keys edit view = %+v", got)
 	}
 	s.handleKeyName(ctx, "ctrl+shift+k", 0, nil)
 	if s.cfgMenu != nil {
@@ -423,7 +429,7 @@ func TestConfigKeysBranchPreservesListEditDefaultsCapture(t *testing.T) {
 	// Existing file is preserved by reopening keys branch.
 	s2 := &session{opts: s.opts, cfg: config.Default(), themeName: "dark", theme: s.theme,
 		bindings: LoadKeybindings(kbPath), redaction: redact.NewDefault()}
-	out = s2.handleCommand("/config keys")
+	out = s2.handleCommand("/keys")
 	if strings.Contains(out, "keybindings created:") {
 		t.Errorf("existing keybindings.yaml reported as created: %q", out)
 	}
@@ -433,20 +439,20 @@ func TestConfigKeysBranchPreservesListEditDefaultsCapture(t *testing.T) {
 		t.Errorf("existing custom binding lost: %q", got)
 	}
 	// defaults/reset restore built-ins.
-	out = s2.handleCommand("/config keys --defaults")
+	out = s2.handleCommand("/keys --defaults")
 	if !strings.Contains(out, "keybindings defaults written:") {
-		t.Fatalf("/config keys --defaults = %q", out)
+		t.Fatalf("/keys --defaults = %q", out)
 	}
 	kb = LoadKeybindings(kbPath)
 	keys := kb.Bindings["tui.editor.cursorLeft"]
 	if len(keys) != 2 || keys[0] != "left" || keys[1] != "ctrl+b" {
 		t.Errorf("defaults not restored: %v", keys)
 	}
-	out = s2.handleCommand("/config keys reset")
+	out = s2.handleCommand("/keys reset")
 	if !strings.Contains(out, "keybindings reset:") {
-		t.Errorf("/config keys reset = %q", out)
+		t.Errorf("/keys reset = %q", out)
 	}
-	if out := s2.handleCommand("/config keys --defaults extra"); !strings.Contains(out, "error:") {
+	if out := s2.handleCommand("/keys --defaults extra"); !strings.Contains(out, "error:") {
 		t.Errorf("extra --defaults arg accepted: %q", out)
 	}
 }
@@ -454,32 +460,32 @@ func TestConfigKeysBranchPreservesListEditDefaultsCapture(t *testing.T) {
 func TestConfigBranchPermissionsTrustMCPAuth(t *testing.T) {
 	s := setupTestSession(t)
 	ws := s.opts.WorkDir
-	if out := s.handleCommand("/config permissions allow read README.md --scope project"); !strings.Contains(out, "rule added") {
+	if out := s.handleCommand("/permissions allow read README.md --scope project"); !strings.Contains(out, "rule added") {
 		t.Fatalf("permissions allow = %q", out)
 	}
-	if out := s.handleCommand("/config permissions list"); !strings.Contains(out, "read") {
+	if out := s.handleCommand("/permissions list"); !strings.Contains(out, "read") {
 		t.Errorf("permissions list = %q", out)
 	}
-	if out := s.handleCommand("/config trust status"); !strings.Contains(out, "decision:") {
+	if out := s.handleCommand("/trust status"); !strings.Contains(out, "decision:") {
 		t.Fatalf("trust status = %q", out)
 	}
-	if out := s.handleCommand("/config trust allow " + ws); !strings.Contains(out, "trust trusted") {
+	if out := s.handleCommand("/trust allow " + ws); !strings.Contains(out, "trust trusted") {
 		t.Errorf("trust allow = %q", out)
 	}
-	if out := s.handleCommand("/config trust list"); !strings.Contains(out, "trusted") {
+	if out := s.handleCommand("/trust list"); !strings.Contains(out, "trusted") {
 		t.Errorf("trust list = %q", out)
 	}
-	if out := s.handleCommand("/config mcp list"); !strings.Contains(out, "MCP") && !strings.Contains(out, "mcp") && out == "" {
+	if out := s.handleCommand("/mcp list"); !strings.Contains(out, "MCP") && !strings.Contains(out, "mcp") && out == "" {
 		t.Errorf("mcp list empty error = %q", out)
 	}
-	if out := s.handleCommand("/config mcp add --name demo --url https://example.com/mcp"); !strings.Contains(out, "mcp") && !strings.Contains(out, "server") && out == "" {
+	if out := s.handleCommand("/mcp add --name demo --url https://example.com/mcp"); !strings.Contains(out, "mcp") && !strings.Contains(out, "server") && out == "" {
 		t.Errorf("mcp add = %q", out)
 	}
-	if out := s.handleCommand("/config mcp list"); !strings.Contains(out, "demo") {
+	if out := s.handleCommand("/mcp list"); !strings.Contains(out, "demo") {
 		t.Errorf("mcp list after add = %q", out)
 	}
 	// Auth secrets are never echoed in view/list/status; input is hidden.
-	out := s.handleCommand("/config set auth:entries.openai.key sk-super-secret")
+	out := s.handleCommand("/auth entries.openai.key sk-super-secret")
 	if strings.Contains(out, "sk-super-secret") || !strings.Contains(out, "(hidden)") {
 		t.Fatalf("auth set leaked secret or missed hidden marker: %q", out)
 	}
@@ -487,17 +493,17 @@ func TestConfigBranchPermissionsTrustMCPAuth(t *testing.T) {
 	if err != nil || key != "sk-super-secret" {
 		t.Fatalf("stored key = %q err=%v", key, err)
 	}
-	if out := s.handleCommand("/config get auth:entries.openai.key"); strings.Contains(out, "sk-super-secret") || !strings.Contains(out, "(hidden)") {
+	if out := s.handleCommand("/auth entries.openai.key"); strings.Contains(out, "sk-super-secret") || !strings.Contains(out, "(hidden)") {
 		t.Errorf("auth get = %q", out)
 	}
 	if out := s.handleCommand("/config show auth"); strings.Contains(out, "sk-super-secret") || !strings.Contains(out, "openai") {
 		t.Errorf("auth show = %q", out)
 	}
-	if out := s.handleCommand("/config auth status"); strings.Contains(out, "sk-super-secret") || !strings.Contains(out, "openai") {
+	if out := s.handleCommand("/auth status"); strings.Contains(out, "sk-super-secret") || !strings.Contains(out, "openai") {
 		t.Errorf("auth status = %q", out)
 	}
 	// Hidden interactive auth set.
-	out = s.handleCommand("/config auth set local")
+	out = s.handleCommand("/auth set local")
 	if !strings.Contains(out, "[hidden]") || s.cfgMenu == nil || !s.configMenuView().Sensitive {
 		t.Fatalf("hidden auth input view = %q", out)
 	}
@@ -533,31 +539,31 @@ func TestConfigCommandArgsCompletion(t *testing.T) {
 		}
 	}
 	top := set("/config ")
-	has(top, "models", "keys", "mcp", "permissions", "trust", "auth", "get", "set", "unset", "show", "validate", "reload", "redaction")
+	has(top, "theme", "unset", "show", "validate", "reload")
 	for _, it := range top {
 		if it.Value == "config" {
 			t.Errorf("/config completions must not offer the removed config branch token: %v", top)
 		}
 	}
-	has(set("/config set config:theme "), "dark", "gost", "pi")
+	has(set("/config theme "), "dark", "gost", "pi")
 	if got := set("/config config "); len(got) != 0 {
 		t.Errorf("/config config completions = %v, want none (removed token)", got)
 	}
-	has(set("/config redaction "), "status", "policy", "reset", "preview")
-	has(set("/config redaction policy "), "show", "set")
-	has(set("/config redaction policy set "), "ask", "mask", "send")
-	has(set("/config redaction reset "), "session", "project", "global", "all")
-	if got := set("/config redaction status "); len(got) != 0 {
-		t.Errorf("/config redaction status TUI completions = %v, want none (no --json in TUI)", got)
+	has(set("/redaction "), "status", "policy", "reset", "preview")
+	has(set("/redaction policy "), "show", "set")
+	has(set("/redaction policy set "), "ask", "mask", "send")
+	has(set("/redaction reset "), "session", "project", "global", "all")
+	if got := set("/redaction status "); len(got) != 0 {
+		t.Errorf("/redaction status TUI completions = %v, want none (no --json in TUI)", got)
 	}
-	if got := set("/config redaction preview "); len(got) != 0 {
-		t.Errorf("/config redaction preview TUI completions = %v, want none (no --json in TUI)", got)
+	if got := set("/redaction preview "); len(got) != 0 {
+		t.Errorf("/redaction preview TUI completions = %v, want none (no --json in TUI)", got)
 	}
-	has(set("/config models "), "list", "add", "edit", "remove", "energy", "calibrate", "default-model")
-	has(set("/config keys "), "list", "reset", "app.model.select")
-	has(set("/config permissions "), "allow", "deny", "revoke", "reset", "read-all", "all", "list")
+	has(set("/models "), "list", "add", "edit", "remove", "energy", "calibrate", "default-model")
+	has(set("/keys "), "list", "reset", "app.model.select")
+	has(set("/permissions "), "allow", "deny", "revoke", "reset", "read-all", "all", "list")
 	help := s.commandHelpText("/config")
-	for _, want := range []string{"Usage: /config", "Arguments:", "/config set config:theme pi", "/config redaction status", "/config models"} {
+	for _, want := range []string{"Usage: /config", "Arguments:", "/config theme pi"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("/config help missing %q:\n%s", want, help)
 		}

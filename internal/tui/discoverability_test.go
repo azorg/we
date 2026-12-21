@@ -25,7 +25,7 @@ func completionValues(s *session, text string) map[string]bool {
 func TestConfigRedactionPolicySetInteractive(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	out := s.handleCommand("/config redaction policy set")
+	out := s.handleCommand("/redaction policy set")
 	if strings.Contains(out, "value is required") {
 		t.Fatalf("interactive set still errors: %q", out)
 	}
@@ -75,7 +75,7 @@ func TestConfigRedactionPolicySetInteractive(t *testing.T) {
 func TestConfigRedactionPolicySetInteractiveCancelNoWrite(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	s.handleCommand("/config redaction policy set")
+	s.handleCommand("/redaction policy set")
 	s.handleKeyName(ctx, "tab", 0, nil)
 	s.handleKeyName(ctx, "enter", 0, nil)
 	if got := s.configMenuView().Path; got != "config:redaction.scope" {
@@ -93,16 +93,16 @@ func TestConfigRedactionPolicySetInteractiveCancelNoWrite(t *testing.T) {
 func TestConfigRedactionPolicySetCompletion(t *testing.T) {
 	s := setupTestSession(t)
 	for _, want := range []string{"ask", "mask", "send"} {
-		if !completionValues(s, "/config redaction policy set ")[want] {
-			t.Errorf("missing policy completion %q: %v", want, completionValues(s, "/config redaction policy set "))
+		if !completionValues(s, "/redaction policy set ")[want] {
+			t.Errorf("missing policy completion %q: %v", want, completionValues(s, "/redaction policy set "))
 		}
 	}
 	for _, want := range []string{"session", "project", "global"} {
-		if !completionValues(s, "/config redaction policy set mask ")[want] {
-			t.Errorf("missing scope completion %q: %v", want, completionValues(s, "/config redaction policy set mask "))
+		if !completionValues(s, "/redaction policy set mask ")[want] {
+			t.Errorf("missing scope completion %q: %v", want, completionValues(s, "/redaction policy set mask "))
 		}
 	}
-	has := completionValues(s, "/config redaction policy ")
+	has := completionValues(s, "/redaction policy ")
 	if !has["show"] || !has["set"] {
 		t.Errorf("policy completions = %v", has)
 	}
@@ -111,7 +111,7 @@ func TestConfigRedactionPolicySetCompletion(t *testing.T) {
 func TestConfigRedactionPolicySetInteractiveLineMode(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	out := s.handleCommand("/config redaction policy set")
+	out := s.handleCommand("/redaction policy set")
 	if !strings.Contains(out, "value>") {
 		t.Fatalf("line-mode policy picker = %q", out)
 	}
@@ -138,7 +138,7 @@ func TestTUICompletionPathsNoDeadEnds(t *testing.T) {
 	// immediately or open the next interactive picker (REQ-TUI-037).
 	for _, token := range []string{"status", "policy", "reset", "preview"} {
 		s := setupTestSession(t)
-		out := s.handleCommand("/config redaction " + token)
+		out := s.handleCommand("/redaction " + token)
 		if strings.Contains(out, "error:") {
 			t.Errorf("offered /config redaction %s dead-ended: %q", token, out)
 		}
@@ -148,7 +148,7 @@ func TestTUICompletionPathsNoDeadEnds(t *testing.T) {
 	}
 	for _, token := range []string{"show", "set"} {
 		s := setupTestSession(t)
-		out := s.handleCommand("/config redaction policy " + token)
+		out := s.handleCommand("/redaction policy " + token)
 		if strings.Contains(out, "error:") {
 			t.Errorf("offered policy %s dead-ended: %q", token, out)
 		}
@@ -158,7 +158,7 @@ func TestTUICompletionPathsNoDeadEnds(t *testing.T) {
 	}
 	for _, value := range []string{"ask", "mask", "send"} {
 		s := setupTestSession(t)
-		out := s.handleCommand("/config redaction policy set " + value)
+		out := s.handleCommand("/redaction policy set " + value)
 		if strings.Contains(out, "error:") {
 			t.Errorf("offered policy value %s dead-ended: %q", value, out)
 			continue
@@ -171,14 +171,14 @@ func TestTUICompletionPathsNoDeadEnds(t *testing.T) {
 	}
 	for _, scope := range []string{"session", "project", "global"} {
 		s := setupTestSession(t)
-		out := s.handleCommand("/config redaction policy set mask " + scope)
+		out := s.handleCommand("/redaction policy set mask " + scope)
 		if strings.Contains(out, "error:") || !strings.Contains(out, "redaction policy mask set ("+scope+")") {
 			t.Errorf("offered scope %s dead-ended: %q", scope, out)
 		}
 	}
 	for _, scope := range []string{"session", "project", "global", "all"} {
 		s := setupTestSession(t)
-		out := s.handleCommand("/config redaction reset " + scope)
+		out := s.handleCommand("/redaction reset " + scope)
 		if strings.Contains(out, "error:") {
 			t.Errorf("offered reset scope %s dead-ended: %q", scope, out)
 		}

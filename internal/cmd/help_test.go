@@ -82,7 +82,7 @@ func assertHelpLineWidth(t *testing.T, label, out string, max int) {
 }
 
 func Test_Main_SubcommandHelpHeaderTwoLines(t *testing.T) {
-	code, out, errOut := runMain(t, "config", "models", "--help")
+	code, out, errOut := runMain(t, "models", "--help")
 	if code != 0 || errOut != "" {
 		t.Fatalf("config model --help: code=%d err=%q", code, errOut)
 	}
@@ -126,15 +126,15 @@ func Test_Main_HelpCommandAndSubcommands(t *testing.T) {
 		{[]string{"run", "-help"}, []string{"Description:", "Environment:", "Examples:", "-api-key"}},
 		{[]string{"run", "--help"}, []string{"Usage:", "Description:", "Flags:", "Examples:"}},
 		{[]string{"help", "run"}, []string{"we run [flags] <prompt...>", "Description:", "Examples:"}},
-		{[]string{"config", "--help"}, []string{"we config", "Description:", "Commands:", "get", "models", "keys"}},
+		{[]string{"config", "--help"}, []string{"we config", "Description:", "Commands:"}},
 		{[]string{"config", "-h"}, []string{"Usage:", "Flags:", "-path"}},
-		{[]string{"help", "config", "models"}, []string{"we config models", "Description:", "Commands:", "add", "Examples:"}},
-		{[]string{"config", "models", "add", "--help"}, []string{"we config models", "Description:", "-base-url"}},
-		{[]string{"config", "models", "-h"}, []string{"we config models", "Usage:", "-provider"}},
-		{[]string{"config", "models", "--help"}, []string{"we config models", "Description:", "Environment:", "Examples:"}},
-		{[]string{"config", "keys", "--help"}, []string{"we config keys", "Description:", "-defaults"}},
-		{[]string{"config", "auth", "-h"}, []string{"we config auth", "Usage:", "-api-key-stdin"}},
-		{[]string{"config", "auth", "set", "--help"}, []string{"we config auth", "Description:", "Examples:"}},
+		{[]string{"help", "models"}, []string{"we models", "Description:", "Commands:", "add", "Examples:"}},
+		{[]string{"models", "add", "--help"}, []string{"we models", "Description:", "-base-url"}},
+		{[]string{"models", "-h"}, []string{"we models", "Usage:", "-provider"}},
+		{[]string{"models", "--help"}, []string{"we models", "Description:", "Environment:", "Examples:"}},
+		{[]string{"keys", "--help"}, []string{"we keys", "Description:", "-defaults"}},
+		{[]string{"auth", "-h"}, []string{"we auth", "Usage:", "-api-key-stdin"}},
+		{[]string{"auth", "set", "--help"}, []string{"we auth", "Description:", "Examples:"}},
 		{[]string{"version", "-h"}, []string{"we version", "Usage:", "Flags:"}},
 		{[]string{"version", "--help"}, []string{"we version", "Description:", "Examples:"}},
 	}
@@ -163,7 +163,7 @@ func Test_Main_HelpWorksWithoutConfigAndKey(t *testing.T) {
 	if code != 0 || errOut != "" || !strings.Contains(out, "Examples:") {
 		t.Errorf("run --help without key: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMain(t, "config", "models", "--help")
+	code, out, errOut = runMain(t, "models", "--help")
 	if code != 0 || errOut != "" || !strings.Contains(out, "default-model") {
 		t.Errorf("config model --help: code=%d out=%q err=%q", code, out, errOut)
 	}

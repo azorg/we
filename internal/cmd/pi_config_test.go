@@ -91,7 +91,7 @@ func TestConfigCLINewPiKeysRoundTrip(t *testing.T) {
 	cases := []struct{ key, value, want string }{
 		{"config:defaultProvider", "local", "local"},
 		{"config:defaultThinkingLevel", "high", "high"},
-		{"config:models", "local/*", "local/*"},
+		// config:models (model patterns) is shadowed by the models command (ADR-0034).
 		{"config:thinkingBudgets", "medium=12000", "medium=12000"},
 		{"config:modelThinkingLevels", "local/m1=low", "local/m1=low"},
 		{"config:enabledModels", "local/*", "local/*"},
@@ -149,11 +149,11 @@ func TestConfigCLINewPiKeysRoundTrip(t *testing.T) {
 		{"config:themes", "/tmp/theme", "/tmp/theme"},
 	}
 	for _, tc := range cases {
-		code, out, errOut := runMainWithIO(t, "", "config", "set", tc.key, tc.value)
+		code, out, errOut := runMainWithIO(t, "", fileCmdArgs(tc.key, tc.value)...)
 		if code != 0 || !strings.Contains(out, tc.key+":") {
 			t.Fatalf("config set %s: code=%d out=%q err=%q", tc.key, code, out, errOut)
 		}
-		code, out, errOut = runMainWithIO(t, "", "config", "get", tc.key)
+		code, out, errOut = runMainWithIO(t, "", fileCmdArgs(tc.key)...)
 		if code != 0 || strings.TrimSpace(out) != tc.want {
 			t.Fatalf("config get %s: code=%d out=%q want=%q err=%q", tc.key, code, out, tc.want, errOut)
 		}
@@ -196,12 +196,12 @@ func TestConfigCLINewPiKeysRoundTrip(t *testing.T) {
 		{"config:sessions.compaction.reserveTokens", "-1"},
 	}
 	for _, tc := range bad {
-		if code, _, _ := runMainWithIO(t, "", "config", "set", tc.key, tc.value); code == 0 {
+		if code, _, _ := runMainWithIO(t, "", fileCmdArgs(tc.key, tc.value)...); code == 0 {
 			t.Errorf("config set %s=%s unexpectedly succeeded", tc.key, tc.value)
 		}
 	}
 	for _, tc := range cases {
-		code, out, errOut := runMainWithIO(t, "", "config", "unset", tc.key)
+		code, out, errOut := runMainWithIO(t, "", fileCmdUnsetArgs(tc.key)...)
 		if code != 0 || !strings.Contains(out, "reset: "+tc.key) {
 			t.Fatalf("config unset %s: code=%d out=%q err=%q", tc.key, code, out, errOut)
 		}

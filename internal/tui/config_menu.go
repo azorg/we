@@ -1022,99 +1022,117 @@ func atoiPositive(s string) int {
 	return n
 }
 
-// handleConfigCommand implements the unified /config command grammar. The
-// config.yaml branch is the implicit default branch: bare /config opens its
-// tree and its operations are invoked without repeating the "config" token.
+// handleConfigCommand implements the /config command (config.yaml) with the
+// per-file grammar of ADR-0034.
 func (s *session) handleConfigCommand(args []string) string {
+	return s.handleFileCommand(config.BranchConfig, args)
+}
+
+// handleFileCommand implements the per-file slash commands (ADR-0034):
+//
+//	/<cmd>                     open the tree of the state file
+//	/<cmd> <path>              print the value
+//	/<cmd> <path> <value>      set the value
+//	/<cmd> unset <path>        reset the value
+//	/<cmd> <operation> [args]  run a command operation
+func (s *session) handleFileCommand(branch string, args []string) string {
+	name := branch
+	if name == "" {
+		name = "redaction"
+	}
 	if len(args) == 0 {
+		if branch == "" {
+			return s.configRedactionOperation([]string{"status"})
+		}
 		s.closeConfigMenu()
-		out, err := s.openConfigMenu(config.BranchConfig, false)
+		if branch == config.BranchKeys {
+			kb, created, err := s.ensureKeybindingsFile()
+			if err != nil {
+				return "error: " + err.Error()
+			}
+			if kb != nil {
+				s.bindings = kb
+			}
+			out, oerr := s.openConfigMenu(branch, false)
+			if oerr != nil {
+				return "error: " + oerr.Error()
+			}
+			if created {
+				return "keybindings created: " + kb.Path + "\n\n" + out
+			}
+			return out
+		}
+		out, err := s.openConfigMenu(branch, false)
 		if err != nil {
 			return "error: " + err.Error()
 		}
 		return out
 	}
 	first := strings.ToLower(strings.TrimSpace(args[0]))
-	switch first {
-	case "get":
-		if len(args) < 2 {
-			return "error: usage: /config get <branch:path>"
-		}
-		return s.configGet(args[1])
-	case "set":
-		if len(args) < 2 {
-			return "error: usage: /config set <branch:path> [<value>]"
-		}
-		if len(args) == 2 {
-			return s.configSetInteractive(args[1])
-		}
-		return s.configSetDirect(args[1], strings.Join(args[2:], " "))
-	case "unset":
-		if len(args) < 2 {
-			return "error: usage: /config unset <branch:path>"
-		}
-		return s.configUnset(args[1])
-	case "show":
-		if len(args) == 1 {
-			return s.configShow("")
-		}
-		return s.configShow(args[1])
-	case "validate":
-		return s.configActionDirect("config:validate", args[1:])
-	case "reload":
-		return s.configActionDirect("config:reload", args[1:])
-	case "redaction":
-		return s.configRedactionOperation(args[1:])
+	if branch == "" {
+		return s.configRedactionOperation(args)
 	}
-	if first == config.BranchConfig {
-		return "error: /config config: the config branch is the default; use /config <operation> (show|validate|reload|redaction) or /config set <branch:path> <value>"
-	}
-	branch := first
-	if isConfigBranch(branch) {
-		s.closeConfigMenu()
-		if len(args) == 1 {
-			if branch == config.BranchKeys {
-				kb, created, err := s.ensureKeybindingsFile()
-				if err != nil {
-					return "error: " + err.Error()
-				}
-				if kb != nil {
-					s.bindings = kb
-				}
-				out, oerr := s.openConfigMenu(branch, false)
-				if oerr != nil {
-					return "error: " + oerr.Error()
-				}
-				if created {
-					return "keybindings created: " + kb.Path + "\n\n" + out
-				}
-				return out
-			}
-			out, err := s.openConfigMenu(branch, false)
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			return out
+	if first == "unset" {
+		if len(args) < 2 {
+			return "error: usage: /" + name + " unset <path>"
 		}
+		return s.configUnset(branch + ":" + strings.TrimSpace(args[1]))
+	}
+	if branch == config.BranchConfig && (isConfigBranch(first) || first == "redaction") {
+		return s.handleRetiredBranchCommand(first)
+	}
+	if branch == config.BranchConfig {
+		switch first {
+		case "show":
+			if len(args) == 1 {
+				return s.configShow("")
+			}
+			return s.configShow(args[1])
+		case "validate":
+			return s.configActionDirect("config:validate", args[1:])
+		case "reload":
+			return s.configActionDirect("config:reload", args[1:])
+		}
+	}
+	if branch == config.BranchKeys && strings.HasPrefix(first, "-") {
+		return s.configKeysOperation(args)
+	}
+	if op, ok := s.fileOperationNode(branch, first); ok {
 		if branch == config.BranchKeys {
-			return s.configKeysOperation(args[1:])
+			return s.configKeysOperation(args)
 		}
-		if branch == config.BranchAuth {
-			if op := strings.ToLower(args[1]); op == "set" || op == "login" {
-				return s.startAuthHiddenInput(args[2:])
-			}
+		if branch == config.BranchAuth && (first == "set" || first == "login") {
+			return s.startAuthHiddenInput(args[1:])
 		}
-		path := branch + ":" + strings.ToLower(args[1])
-		tree := config.BuildMenuTree()
-		if node, err := tree.Find(path); err != nil || node == nil || node.Kind != menu.KindOperation {
-			return fmt.Sprintf("error: unknown %s operation %q (use /config %s to browse, or /config set <branch:path> <value>)", branch, args[1], branch)
-		}
-		return s.configActionDirect(path, args[2:])
+		return s.configActionDirect(op, args[1:])
 	}
-	if hint := oldConfigAreaHint(first); hint != "" {
-		return fmt.Sprintf("error: /config %s is no longer an area; %s", args[0], hint)
+	if first == "get" || first == "set" {
+		return fmt.Sprintf("error: /%s %s: the %s verb is not supported (ADR-0034); use /%s <path> [<value>] (reset: /%s unset <path>)",
+			name, first, first, name, name)
 	}
-	return fmt.Sprintf("error: unknown config branch or command %q\nbranches: %s (config is the default branch)\ndirect form: /config get|set|unset <branch:path> [value]", args[0], strings.Join(configBranchNames(), ", "))
+	path := branch + ":" + strings.TrimSpace(args[0])
+	if len(args) == 1 {
+		return s.configGet(path)
+	}
+	return s.configSetDirect(path, strings.Join(args[1:], " "))
+}
+
+// fileOperationNode reports whether the token names an operation node of the
+// branch tree.
+func (s *session) fileOperationNode(branch, token string) (string, bool) {
+	path := branch + ":" + token
+	tree := config.BuildMenuTree()
+	node, err := tree.Find(path)
+	if err != nil || node == nil || node.Kind != menu.KindOperation {
+		return "", false
+	}
+	return path, true
+}
+
+// handleRetiredBranchCommand reports the removed `/config <branch>` spelling
+// with the canonical top-level command hint.
+func (s *session) handleRetiredBranchCommand(branch string) string {
+	return fmt.Sprintf("error: /config %s: the config branch was removed (ADR-0034); use /%s", branch, branch)
 }
 
 func (s *session) configSource() *tuiConfigSource {
@@ -1139,22 +1157,6 @@ func (s *session) configGet(rawPath string) string {
 		return "error: " + err.Error()
 	}
 	return path + "=" + val
-}
-
-func (s *session) configSetInteractive(rawPath string) string {
-	path := menu.NormalizeToken(rawPath)
-	if path == "" {
-		return "error: empty config path"
-	}
-	s.closeConfigMenu()
-	out, err := s.openConfigMenu(path, true)
-	if err != nil {
-		return "error: " + err.Error()
-	}
-	if s.cfgMenu != nil {
-		s.cfgMenu.directEdit = true
-	}
-	return out
 }
 
 func (s *session) configSetDirect(rawPath, value string) string {
@@ -1499,7 +1501,7 @@ func (s *session) configRedactionOperation(args []string) string {
 		}
 		return s.redaction.MaskForProvider(text)
 	case "on", "off", "markers", "style":
-		return fmt.Sprintf("error: /config redaction %s is not an operation; use /config set config:redaction.<field> <value>", sub)
+		return fmt.Sprintf("error: /redaction %s: unknown operation; use /redaction status|policy|reset|preview", sub)
 	default:
 		return fmt.Sprintf("error: unknown redaction operation %q (operations: status, policy, reset, preview)", args[0])
 	}
@@ -1660,36 +1662,6 @@ func (s *session) configKeysOperation(args []string) string {
 	return s.configAppliedOutput("keys:"+first, src.base)
 }
 
-func oldConfigAreaHint(name string) string {
-	switch strings.ToLower(strings.TrimSpace(name)) {
-	case "theme":
-		return "use /config set config:theme <name> (or /config)"
-	case "lang":
-		return "use /config set config:ui.lang <auto|ru|en> (or /config)"
-	case "mode":
-		return "use /config set config:permission-mode <mode> (or /config)"
-	case "model", "provider", "wizard":
-		return "use /config models (models/providers/credential/default/energy)"
-	case "energy":
-		return "use /config models energy (or /config models calibrate)"
-	case "limits":
-		return "use /config set config:limits.<field> <value> (or /config)"
-	case "compaction":
-		return "use /config set config:compaction.<field> <value> (or /config)"
-	case "keys":
-		return "use /config keys"
-	case "permissions", "perm":
-		return "use /config permissions"
-	case "trust":
-		return "use /config trust"
-	case "mcp":
-		return "use /config mcp"
-	case "auth", "login", "logout":
-		return "use /config auth"
-	}
-	return ""
-}
-
 // runTUIConfigAction executes a tree operation through MenuSource with TUI
 // hooks for the unified models/keys flows.
 func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []string) (string, error) {
@@ -1763,98 +1735,37 @@ func (s *session) runTUIConfigAction(src *tuiConfigSource, path string, args []s
 
 // completeConfigArgs returns live completions for /config arguments routed
 // through the schema tree and MenuSource choices.
-func (s *session) completeConfigArgs(prior []string, _ string) []completionItem {
+// completeFileArgs completes arguments of a per-file command (ADR-0034):
+// operations of the branch, branch-relative leaf paths and option values.
+func (s *session) completeFileArgs(branch string, prior []string) []completionItem {
 	tree := config.BuildMenuTree()
 	base := newTUIConfigBase(s)
-	if len(prior) == 0 {
-		out := []completionItem{
-			commandItem("get", "show effective value for a branch:path"),
-			commandItem("set", "set an option value (interactive when omitted)"),
-			commandItem("unset", "reset an option to its default"),
-			commandItem("show", "show effective configuration or a branch/path"),
-			commandItem("validate", "validate configuration files"),
-			commandItem("reload", "reload configuration from disk"),
-			commandItem("redaction", "redaction status|policy|reset|preview (default config branch)"),
-		}
-		for _, branch := range tree.Root().Children {
-			if branch.ID == config.BranchConfig {
-				continue // implicit default branch: opened by bare /config
-			}
-			out = append(out, commandItem(branch.ID, branch.Description))
-		}
-		return out
+	if branch == "" {
+		return s.completeRedactionArgs(prior)
 	}
-	first := strings.ToLower(strings.TrimSpace(prior[0]))
-	switch first {
-	case "get", "unset":
-		if len(prior) == 1 {
-			return configPathItems(tree, false)
-		}
-		return nil
-	case "set":
-		if len(prior) == 1 {
-			return configPathItems(tree, true)
-		}
-		if len(prior) == 2 {
-			return s.configChoiceItems(base, prior[1])
-		}
-		return nil
-	case "show":
-		if len(prior) == 1 {
-			return configPathItems(tree, false)
-		}
-		return nil
-	case "validate", "reload":
-		return nil
-	case "redaction":
-		if len(prior) == 1 {
-			return []completionItem{
-				commandItem("status", "show redaction status"),
-				commandItem("policy", "show or set redaction policy"),
-				commandItem("reset", "reset redaction policy in a scope"),
-				commandItem("preview", "mask text for the provider without sending it"),
-			}
-		}
-		if len(prior) == 2 && strings.EqualFold(prior[1], "policy") {
-			return []completionItem{
-				commandItem("show", "show effective redaction policy"),
-				commandItem("set", "set redaction policy ask|mask|send"),
-			}
-		}
-		if len(prior) == 3 && strings.EqualFold(prior[1], "policy") && strings.EqualFold(prior[2], "set") {
-			return []completionItem{
-				commandItem("ask", "ask before sending redaction candidates"),
-				commandItem("mask", "mask redaction candidates silently"),
-				commandItem("send", "send redaction candidates as is"),
-			}
-		}
-		if len(prior) == 4 && strings.EqualFold(prior[1], "policy") && strings.EqualFold(prior[2], "set") {
-			return []completionItem{
-				commandItem("session", "for this session"),
-				commandItem("project", "for this workspace"),
-				commandItem("global", "for all workspaces"),
-			}
-		}
-		if len(prior) == 2 && strings.EqualFold(prior[1], "reset") {
-			return []completionItem{
-				commandItem("session", "clear session override"),
-				commandItem("project", "clear project policy"),
-				commandItem("global", "clear user policy"),
-				commandItem("all", "clear all scopes"),
-			}
-		}
-		return nil
-	case config.BranchConfig:
-		return nil // the config branch token is implicit and no longer accepted
-	}
-	if !isConfigBranch(first) {
-		return nil
-	}
-	node, err := tree.Find(first)
+	node, err := tree.Find(branch)
 	if err != nil || node == nil {
 		return nil
 	}
-	if first == config.BranchKeys {
+	if len(prior) == 0 {
+		out := configChildItems(node)
+		out = append(out, commandItem("unset", "reset an option to its default"))
+		return out
+	}
+	first := strings.ToLower(strings.TrimSpace(prior[0]))
+	if first == "unset" {
+		if len(prior) == 1 {
+			return configChildItems(node)
+		}
+		return nil
+	}
+	if branch == config.BranchConfig {
+		switch first {
+		case "show", "validate", "reload":
+			return nil
+		}
+	}
+	if branch == config.BranchKeys {
 		if len(prior) == 1 {
 			out := configChildItems(node)
 			out = append(out, commandItem("--defaults", "write built-in keybinding defaults"))
@@ -1863,28 +1774,20 @@ func (s *session) completeConfigArgs(prior []string, _ string) []completionItem 
 		if len(prior) == 2 && isKnownAction(prior[1]) {
 			return s.configChoiceItems(base, "keys:"+prior[1])
 		}
-		if len(prior) == 2 && strings.EqualFold(prior[1], "list") {
-			return []completionItem{commandItem("--json", "print JSON")}
-		}
-		if len(prior) == 2 && strings.EqualFold(prior[1], "reset") {
-			return nil
-		}
 		return nil
 	}
-	if first == config.BranchAuth && len(prior) >= 2 {
-		op := strings.ToLower(prior[1])
-		if op == "set" || op == "login" || op == "status" || op == "logout" || op == "check" || op == "print-api-key" || op == "print-bearer-token" {
-			if len(prior) == 2 {
+	if branch == config.BranchAuth && len(prior) >= 1 {
+		op := strings.ToLower(prior[0])
+		switch op {
+		case "set", "login", "status", "logout", "check", "print-api-key", "print-bearer-token":
+			if len(prior) == 1 {
 				return s.configProviderItems()
 			}
 			return nil
 		}
 	}
-	if len(prior) == 1 {
-		return configChildItems(node)
-	}
 	cur := node
-	for _, tok := range prior[1:] {
+	for _, tok := range prior {
 		var child *menu.Node
 		for _, ch := range cur.Children {
 			if strings.EqualFold(ch.ID, tok) {
@@ -1893,8 +1796,7 @@ func (s *session) completeConfigArgs(prior []string, _ string) []completionItem 
 			}
 		}
 		if child == nil {
-			// Try path resolution for concrete branch:path style tokens.
-			if len(prior) == 2 {
+			if len(prior) == 1 {
 				return s.configChoiceItems(base, cur.Path+":"+tok)
 			}
 			return nil
@@ -1926,10 +1828,58 @@ func (s *session) completeConfigArgs(prior []string, _ string) []completionItem 
 		}
 		return nil
 	case menu.KindOperation:
-		return configOperationArgItems(first, cur.ID, len(prior))
+		return configOperationArgItems(branch, cur.ID, len(prior))
 	default:
 		return configChildItems(cur)
 	}
+}
+
+// completeRedactionArgs completes the /redaction operations and arguments.
+func (s *session) completeRedactionArgs(prior []string) []completionItem {
+	if len(prior) == 0 {
+		return []completionItem{
+			commandItem("status", "show redaction status"),
+			commandItem("policy", "show or set redaction policy"),
+			commandItem("reset", "reset redaction policy in a scope"),
+			commandItem("preview", "mask text for the provider without sending it"),
+		}
+	}
+	switch strings.ToLower(prior[0]) {
+	case "policy":
+		switch len(prior) {
+		case 1:
+			return []completionItem{
+				commandItem("show", "show effective redaction policy"),
+				commandItem("set", "set redaction policy ask|mask|send"),
+			}
+		case 2:
+			if strings.EqualFold(prior[1], "set") {
+				return []completionItem{
+					commandItem("ask", "ask before sending redaction candidates"),
+					commandItem("mask", "mask redaction candidates silently"),
+					commandItem("send", "send redaction candidates as is"),
+				}
+			}
+		case 3:
+			if strings.EqualFold(prior[1], "set") {
+				return []completionItem{
+					commandItem("session", "for this session"),
+					commandItem("project", "for this workspace"),
+					commandItem("global", "for all workspaces"),
+				}
+			}
+		}
+	case "reset":
+		if len(prior) == 1 {
+			return []completionItem{
+				commandItem("session", "clear session override"),
+				commandItem("project", "clear project policy"),
+				commandItem("global", "clear user policy"),
+				commandItem("all", "clear all scopes"),
+			}
+		}
+	}
+	return nil
 }
 
 func configPathItems(tree *menu.Tree, optionsOnly bool) []completionItem {

@@ -87,10 +87,10 @@ def main():
         if "pi-compatible" in out:
             print("tui-pty-check: FAIL: unexpected pi-compatible label in UI")
             return 1
-        os.write(master, b"/config keys list\r")
+        os.write(master, b"/keys list\r")
         out += read_until(master, "app.subagent.tab9", 5)
         if "app.subagent.tab9" not in out:
-            print("tui-pty-check: FAIL: /config keys list not rendered")
+            print("tui-pty-check: FAIL: /keys list not rendered")
             print(out[-3000:])
             return 1
         os.write(master, b"/config\r")
@@ -142,10 +142,10 @@ def main():
             print("tui-pty-check: FAIL: model picker Enter did not select model")
             print(out[-2500:])
             return 1
-        os.write(master, b"/config get config:redaction.policy\r")
+        os.write(master, b"/config redaction.policy\r")
         out += read_until(master, "config:redaction.policy=", 5)
         if "config:redaction.policy=ask" not in out:
-            print("tui-pty-check: FAIL: /config get config:redaction.policy not rendered")
+            print("tui-pty-check: FAIL: /config redaction.policy not rendered")
             print(out[-2500:])
             return 1
         # Resize 80x24 -> 40x20 triggers SIGWINCH redraw.
@@ -166,7 +166,7 @@ def main():
         if rc != 0:
             print(f"tui-pty-check: FAIL: exit code {rc}")
             return 1
-        print("tui-pty-check: ok (start/help/config keys/config tree/model picker/redaction/resize/quit)")
+        print("tui-pty-check: ok (start/help/keys/config tree/model picker/redaction/resize/quit)")
         return 0
     finally:
         try:

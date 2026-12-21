@@ -25,11 +25,11 @@ func runMainWithIO(t *testing.T, stdin string, args ...string) (int, string, str
 func TestConfigModelAcceptsTokenSizeSuffixes(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	code, out, errOut := runMainWithIO(t, "", "config", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434")
+	code, out, errOut := runMainWithIO(t, "", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434")
 	if code != 0 {
 		t.Fatalf("provider add: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "model", "add", "local", "m1", "--context-window", "130k", "--max-tokens", "32K")
+	code, out, errOut = runMainWithIO(t, "", "models", "model", "add", "local", "m1", "--context-window", "130k", "--max-tokens", "32K")
 	if code != 0 {
 		t.Fatalf("model add with suffixes: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -41,7 +41,7 @@ func TestConfigModelAcceptsTokenSizeSuffixes(t *testing.T) {
 	if m.ContextWindow != 130000 || m.MaxTokens != 32000 {
 		t.Fatalf("suffix model limits = %+v", m)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "add", "--provider", "local", "--model", "m2", "--context-window", "1M", "--max-tokens", "16k")
+	code, out, errOut = runMainWithIO(t, "", "models", "add", "--provider", "local", "--model", "m2", "--context-window", "1M", "--max-tokens", "16k")
 	if code != 0 {
 		t.Fatalf("wizard with suffixes: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -59,7 +59,7 @@ func Test_Main_ConfigWizardModelsAndCRUD(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	code, out, errOut := runMainWithIO(t, "wizard-secret\n",
-		"config", "models", "add",
+		"models", "add",
 		"--provider", "local",
 		"--api", "ollama",
 		"--base-url", "http://127.0.0.1:11434",
@@ -96,11 +96,11 @@ func Test_Main_ConfigWizardModelsAndCRUD(t *testing.T) {
 		t.Errorf("new auth store = %s, want auth.yaml", config.AuthPath(dir))
 	}
 
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "list")
+	code, out, errOut = runMainWithIO(t, "", "models", "list")
 	if code != 0 || !strings.Contains(out, "local/llama3.1") || !strings.Contains(out, "ollama") {
 		t.Fatalf("models: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "list", "--provider", "local", "--json")
+	code, out, errOut = runMainWithIO(t, "", "models", "list", "--provider", "local", "--json")
 	if code != 0 {
 		t.Fatalf("models --json: code=%d err=%q", code, errOut)
 	}
@@ -109,16 +109,16 @@ func Test_Main_ConfigWizardModelsAndCRUD(t *testing.T) {
 		t.Errorf("models json = %q err=%v entries=%d", out, err, len(entries))
 	}
 
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "provider", "list", "--json")
+	code, out, errOut = runMainWithIO(t, "", "models", "provider", "list", "--json")
 	if code != 0 || !strings.Contains(out, `"name": "local"`) {
 		t.Fatalf("provider list: code=%d out=%q err=%q", code, out, errOut)
 	}
 
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "model", "add", "local", "qwen2.5", "--tools", "--max-tokens", "4096")
+	code, out, errOut = runMainWithIO(t, "", "models", "model", "add", "local", "qwen2.5", "--tools", "--max-tokens", "4096")
 	if code != 0 {
 		t.Fatalf("model add: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "model", "edit", "local", "qwen2.5", "--context-window", "32000")
+	code, out, errOut = runMainWithIO(t, "", "models", "model", "edit", "local", "qwen2.5", "--context-window", "32000")
 	if code != 0 {
 		t.Fatalf("model edit: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -130,27 +130,27 @@ func Test_Main_ConfigWizardModelsAndCRUD(t *testing.T) {
 	if m.ContextWindow != 32000 || !m.Tools || m.MaxTokens != 4096 {
 		t.Errorf("edited model = %+v", m)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "model", "default", "local/qwen2.5")
+	code, out, errOut = runMainWithIO(t, "", "models", "model", "default", "local/qwen2.5")
 	if code != 0 || !strings.Contains(out, "default-model: local/qwen2.5") {
 		t.Fatalf("model default: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, _, _ = runMainWithIO(t, "", "config", "models", "model", "remove", "local", "qwen2.5")
+	code, _, _ = runMainWithIO(t, "", "models", "model", "remove", "local", "qwen2.5")
 	if code != 1 {
 		t.Errorf("removing default model code = %d, want 1", code)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "models", "model", "default", "local/llama3.1")
+	code, _, errOut = runMainWithIO(t, "", "models", "model", "default", "local/llama3.1")
 	if code != 0 {
 		t.Fatalf("restore default: code=%d err=%q", code, errOut)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "models", "model", "remove", "local", "qwen2.5")
+	code, _, errOut = runMainWithIO(t, "", "models", "model", "remove", "local", "qwen2.5")
 	if code != 0 {
 		t.Fatalf("remove model: code=%d err=%q", code, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "provider", "add", "mock", "--api", "openai-completions", "--base-url", "http://127.0.0.1:9999/v1")
+	code, out, errOut = runMainWithIO(t, "", "models", "provider", "add", "mock", "--api", "openai-completions", "--base-url", "http://127.0.0.1:9999/v1")
 	if code != 0 {
 		t.Fatalf("provider add: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "provider", "edit", "mock", "--api-key-env", "MOCK_API_KEY")
+	code, out, errOut = runMainWithIO(t, "", "models", "provider", "edit", "mock", "--api-key-env", "MOCK_API_KEY")
 	if code != 0 {
 		t.Fatalf("provider edit: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -158,15 +158,15 @@ func Test_Main_ConfigWizardModelsAndCRUD(t *testing.T) {
 	if cfg.Providers["mock"].APIKeyEnv != "MOCK_API_KEY" || cfg.Providers["mock"].API != configAPI("openai-completions") {
 		t.Errorf("edited provider = %+v", cfg.Providers["mock"])
 	}
-	code, _, _ = runMainWithIO(t, "", "config", "models", "provider", "remove", "local")
+	code, _, _ = runMainWithIO(t, "", "models", "provider", "remove", "local")
 	if code != 1 {
 		t.Errorf("removing default provider code = %d, want 1", code)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "models", "provider", "remove", "mock")
+	code, _, errOut = runMainWithIO(t, "", "models", "provider", "remove", "mock")
 	if code != 0 {
 		t.Fatalf("provider remove: code=%d err=%q", code, errOut)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "models", "model", "add", "local", "bad", "--max-tokens", "-5")
+	code, _, errOut = runMainWithIO(t, "", "models", "model", "add", "local", "bad", "--max-tokens", "-5")
 	if code != 1 {
 		t.Errorf("invalid model max-tokens: code=%d err=%q", code, errOut)
 	}
@@ -202,7 +202,7 @@ func Test_Main_RunConfiguredProviderAndUnknownModel(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"chatcmpl","model":"m1","choices":[{"message":{"role":"assistant","content":"mock answer"},"finish_reason":"stop"}]}`))
 	}))
 	defer srv.Close()
-	code, out, errOut := runMainWithIO(t, "", "config", "models", "add",
+	code, out, errOut := runMainWithIO(t, "", "models", "add",
 		"--provider", "mock", "--api", "openai-completions",
 		"--base-url", srv.URL+"/v1", "--model", "m1",
 		"--api-key-env", "MOCK_API_KEY")

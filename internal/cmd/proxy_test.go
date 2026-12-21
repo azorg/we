@@ -47,14 +47,14 @@ func TestConfigProxyCLIGetSetUnsetAndValidation(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	const pass = "CLIProxySecret-123"
 	proxyURL := "http://user:" + pass + "@proxy.example:3128"
-	if code, out, errOut := runMainWithIO(t, "", "config", "set", "config:http-proxy", proxyURL); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "config", "http-proxy", proxyURL); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("set global proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
 	// Bare key compatibility for the global proxy key.
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "http-proxy"); code != 0 || strings.TrimSpace(out) != "http://proxy.example:3128" || strings.Contains(out, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "config", "http-proxy"); code != 0 || strings.TrimSpace(out) != "http://proxy.example:3128" || strings.Contains(out, pass) {
 		t.Fatalf("get bare http-proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "get", "config:http-proxy"); code != 0 || strings.TrimSpace(out) != "http://proxy.example:3128" || strings.Contains(out, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "config", "http-proxy"); code != 0 || strings.TrimSpace(out) != "http://proxy.example:3128" || strings.Contains(out, pass) {
 		t.Fatalf("get global proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
 	if code, out, errOut := runMainWithIO(t, "", "config", "show", "config:http-proxy"); code != 0 || strings.Contains(out, pass) || strings.TrimSpace(out) != "http://proxy.example:3128" {
@@ -67,17 +67,17 @@ func TestConfigProxyCLIGetSetUnsetAndValidation(t *testing.T) {
 	// Invalid value fails closed without password and does not change the file.
 	before, _ := os.ReadFile(filepath.Join(dir, "config.yaml"))
 	bad := "https://user:" + pass + "@proxy.example"
-	if code, out, errOut := runMainWithIO(t, "", "config", "set", "config:http-proxy", bad); code == 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "config", "http-proxy", bad); code == 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("invalid global proxy accepted/leaked: code=%d out=%q err=%q", code, out, errOut)
 	}
 	after, _ := os.ReadFile(filepath.Join(dir, "config.yaml"))
 	if string(before) != string(after) {
 		t.Errorf("invalid proxy set modified config.yaml")
 	}
-	if code, _, errOut := runMainWithIO(t, "", "config", "unset", "config:http-proxy"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "config", "unset", "http-proxy"); code != 0 {
 		t.Fatalf("unset global proxy: code=%d err=%q", code, errOut)
 	}
-	if code, out, _ := runMainWithIO(t, "", "config", "get", "config:http-proxy"); code != 0 || strings.TrimSpace(out) != "" {
+	if code, out, _ := runMainWithIO(t, "", "config", "http-proxy"); code != 0 || strings.TrimSpace(out) != "" {
 		t.Fatalf("global proxy after unset: code=%d out=%q", code, out)
 	}
 	// Validate rejects an invalid proxy written directly to disk without leak.
@@ -95,10 +95,10 @@ func TestConfigProxyProviderAndModelAddEditFlags(t *testing.T) {
 	const pass = "FlagProxySecret-456"
 	pp := "http://puser:" + pass + "@provider.example:3128"
 	mp := "socks5://muser:" + pass + "@model.example:1080"
-	if code, out, errOut := runMainWithIO(t, "", "config", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434", "--proxy", pp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434", "--proxy", pp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("provider add --proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "models", "model", "add", "local", "m1", "--tools", "--proxy", mp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "models", "model", "add", "local", "m1", "--tools", "--proxy", mp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("model add --proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
 	cfg, err := config.Load("")
@@ -112,7 +112,7 @@ func TestConfigProxyProviderAndModelAddEditFlags(t *testing.T) {
 		{"models:providers.local.proxy", "http://provider.example:3128"},
 		{"models:providers.local.models.m1.proxy", "socks5://model.example:1080"},
 	} {
-		code, out, errOut := runMainWithIO(t, "", "config", "get", tc.path)
+		code, out, errOut := runMainWithIO(t, "", fileCmdArgs(tc.path)...)
 		if code != 0 || strings.TrimSpace(out) != tc.want || strings.Contains(out, pass) {
 			t.Errorf("get %s: code=%d out=%q err=%q want=%q", tc.path, code, out, errOut, tc.want)
 		}
@@ -120,10 +120,10 @@ func TestConfigProxyProviderAndModelAddEditFlags(t *testing.T) {
 	// Edit invalid proxy fails with safe error and leaves files untouched.
 	before, _ := os.ReadFile(filepath.Join(dir, "models.yaml"))
 	bad := "ftp://user:" + pass + "@bad.example"
-	if code, _, errOut := runMainWithIO(t, "", "config", "models", "provider", "edit", "local", "--proxy", bad); code == 0 || strings.Contains(errOut, pass) {
+	if code, _, errOut := runMainWithIO(t, "", "models", "provider", "edit", "local", "--proxy", bad); code == 0 || strings.Contains(errOut, pass) {
 		t.Fatalf("provider edit invalid proxy: code=%d err=%q", code, errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, "", "config", "models", "model", "edit", "local", "m1", "--proxy", bad); code == 0 || strings.Contains(errOut, pass) {
+	if code, _, errOut := runMainWithIO(t, "", "models", "model", "edit", "local", "m1", "--proxy", bad); code == 0 || strings.Contains(errOut, pass) {
 		t.Fatalf("model edit invalid proxy: code=%d err=%q", code, errOut)
 	}
 	after, _ := os.ReadFile(filepath.Join(dir, "models.yaml"))
@@ -131,10 +131,10 @@ func TestConfigProxyProviderAndModelAddEditFlags(t *testing.T) {
 		t.Errorf("invalid edits modified models.yaml")
 	}
 	// Empty --proxy clears both levels; files no longer contain credentials.
-	if code, out, errOut := runMainWithIO(t, "", "config", "models", "provider", "edit", "local", "--proxy", ""); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "models", "provider", "edit", "local", "--proxy", ""); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("provider edit clear proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "models", "model", "edit", "local", "m1", "--proxy", ""); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "models", "model", "edit", "local", "m1", "--proxy", ""); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("model edit clear proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
 	cfg, err = config.Load("")
@@ -149,14 +149,14 @@ func TestConfigProxyProviderAndModelAddEditFlags(t *testing.T) {
 		t.Errorf("cleared proxy password remains in models.yaml")
 	}
 	// Listings never expose proxy credentials.
-	if code, _, _ := runMainWithIO(t, "", "config", "models", "provider", "edit", "local", "--proxy", pp); code != 0 {
+	if code, _, _ := runMainWithIO(t, "", "models", "provider", "edit", "local", "--proxy", pp); code != 0 {
 		t.Fatal("re-set provider proxy")
 	}
-	code, out, errOut := runMainWithIO(t, "", "config", "models", "list", "--json")
+	code, out, errOut := runMainWithIO(t, "", "models", "list", "--json")
 	if code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("models list leaked proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "models", "provider", "list", "--json")
+	code, out, errOut = runMainWithIO(t, "", "models", "provider", "list", "--json")
 	if code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("provider list leaked proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -169,7 +169,7 @@ func TestConfigProxyWizardFlagAndInteractiveFlow(t *testing.T) {
 	pp := "http://wuser:" + pass + "@wprovider.example:3128"
 	mp := "socks5://wuser:" + pass + "@wmodel.example:1080"
 	// Direct wizard flags.
-	if code, out, errOut := runMainWithIO(t, "", "config", "models", "add",
+	if code, out, errOut := runMainWithIO(t, "", "models", "add",
 		"--provider", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434",
 		"--model", "m1", "--provider-proxy", pp, "--proxy", mp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("wizard flags proxy: code=%d out=%q err=%q", code, out, errOut)
@@ -185,7 +185,7 @@ func TestConfigProxyWizardFlagAndInteractiveFlow(t *testing.T) {
 	// Interactive wizard updating existing model: Enter preserves proxies and
 	// prompts/echo show only redacted proxy URLs.
 	input := strings.Join([]string{"", "", "", "", "", "", "", "", "", "", "", "", "", ""}, "\n") + "\n"
-	code, out, errOut := runMainWithIO(t, input, "config", "models", "--interactive")
+	code, out, errOut := runMainWithIO(t, input, "models", "--interactive")
 	if code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("interactive proxy preserve: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -206,7 +206,7 @@ func TestConfigProxyWizardFlagAndInteractiveFlow(t *testing.T) {
 	// Clear both proxies via interactive clear tokens and validation retry:
 	// invalid proxy does not advance; error must not contain password.
 	lines := []string{"", "", "", "-invalid", "-", "m1", "none", "", "", "", "", "", "", "3", "Y"}
-	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "models", "--interactive")
+	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "models", "--interactive")
 	if code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("interactive proxy clear: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -219,7 +219,7 @@ func TestConfigProxyWizardFlagAndInteractiveFlow(t *testing.T) {
 	}
 	// New provider through interactive wizard saves valid proxy credentials.
 	lines = []string{"cloud", "openai-completions", "http://127.0.0.1:1/v1", pp, "m9", mp, "M9", "", "", "false", "false", "", "3", "Y"}
-	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "config", "models", "--interactive")
+	code, out, errOut = runMainWithIO(t, strings.Join(lines, "\n")+"\n", "models", "--interactive")
 	if code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("interactive new proxy: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -235,22 +235,34 @@ func TestLegacyProxyCommandSpellings(t *testing.T) {
 	const pass = "LegacyProxySecret-888"
 	pp := "http://u:" + pass + "@p.example:3128"
 	mp := "socks5://u:" + pass + "@m.example:1080"
-	if code, out, errOut := runMainWithIO(t, "", "config", "provider", "add", "legacy", "--api", "ollama", "--base-url", "http://127.0.0.1:1", "--proxy", pp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
-		t.Fatalf("legacy provider add: code=%d out=%q err=%q", code, out, errOut)
+	// Removed `we config provider|model|wizard` spellings return a hint and do
+	// not write configuration (ADR-0034).
+	for _, args := range [][]string{
+		{"config", "provider", "add", "legacy", "--api", "ollama", "--proxy", pp},
+		{"config", "model", "add", "legacy", "m1", "--proxy", mp},
+		{"config", "wizard", "--provider", "legacy2"},
+	} {
+		code, out, errOut := runMainWithIO(t, "", args...)
+		if code != 2 || out != "" || strings.Contains(errOut, pass) || !strings.Contains(errOut, "removed") {
+			t.Fatalf("%v: code=%d out=%q err=%q", args, code, out, errOut)
+		}
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "model", "add", "legacy", "m1", "--proxy", mp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
-		t.Fatalf("legacy model add: code=%d out=%q err=%q", code, out, errOut)
+	if _, err := os.Stat(filepath.Join(dir, "models.yaml")); err == nil {
+		t.Fatalf("removed spellings wrote models.yaml")
 	}
-	if code, out, errOut := runMainWithIO(t, "", "config", "wizard", "--provider", "legacy2", "--api", "ollama", "--base-url", "http://127.0.0.1:1", "--model", "m2", "--provider-proxy", pp, "--proxy", mp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
-		t.Fatalf("legacy wizard flags: code=%d out=%q err=%q", code, out, errOut)
+	// Canonical top-level commands work and keep secrets out of output.
+	if code, out, errOut := runMainWithIO(t, "", "models", "provider", "add", "legacy", "--api", "ollama", "--base-url", "http://127.0.0.1:1", "--proxy", pp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+		t.Fatalf("provider add: code=%d out=%q err=%q", code, out, errOut)
+	}
+	if code, out, errOut := runMainWithIO(t, "", "models", "model", "add", "legacy", "m1", "--proxy", mp); code != 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+		t.Fatalf("model add: code=%d out=%q err=%q", code, out, errOut)
 	}
 	cfg, err := config.Load("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Providers["legacy"].Proxy != pp || cfg.Providers["legacy"].Models["m1"].Proxy != mp ||
-		cfg.Providers["legacy2"].Proxy != pp || cfg.Providers["legacy2"].Models["m2"].Proxy != mp {
-		t.Fatalf("legacy proxy config = %+v", cfg.Providers)
+	if cfg.Providers["legacy"].Proxy != pp || cfg.Providers["legacy"].Models["m1"].Proxy != mp {
+		t.Fatalf("proxy config = %+v", cfg.Providers)
 	}
 }
 
@@ -390,7 +402,7 @@ func TestProxyPasswordNotLeakedInCLIOutputs(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	const pass = "LeakCheckSecret-654"
 	bad := "https://user:" + pass + "@bad.example"
-	if code, out, errOut := runMainWithIO(t, "", "config", "models", "provider", "add", "p", "--api", "ollama", "--proxy", bad); code == 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
+	if code, out, errOut := runMainWithIO(t, "", "models", "provider", "add", "p", "--api", "ollama", "--proxy", bad); code == 0 || strings.Contains(out, pass) || strings.Contains(errOut, pass) {
 		t.Fatalf("invalid provider proxy leaked: code=%d out=%q err=%q", code, out, errOut)
 	}
 	// Config show includes raw config.yaml by design like other config fields;

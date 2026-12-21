@@ -199,11 +199,11 @@ func Test_Main_RunListModels(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	code := Main([]string{"we", "config", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	code := Main([]string{"we", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
 	if code != 0 {
 		t.Fatalf("provider add code=%d", code)
 	}
-	code = Main([]string{"we", "config", "models", "model", "add", "local", "llama3.1", "--tools"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	code = Main([]string{"we", "models", "model", "add", "local", "llama3.1", "--tools"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
 	if code != 0 {
 		t.Fatalf("model add code=%d", code)
 	}

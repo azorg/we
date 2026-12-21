@@ -3,9 +3,7 @@
 package cmd
 
 import (
-	"flag"
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
@@ -179,28 +177,13 @@ func emitConfigSetWarnings(streams IO, path, value string) {
 	}
 }
 
-func runConfigGet(streams IO, args []string) int {
-	fs := flag.NewFlagSet("config get", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	var path string
-	fs.StringVar(&path, "path", "", "config file path")
-	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config get: %v\n", err)
-		return 2
-	}
-	rest := fs.Args()
-	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we config get: canonical path is required (for example config:theme)")
-		return 2
-	}
-	if len(rest) > 1 {
-		fmt.Fprintf(streams.Stderr, "we config get: unexpected argument %q\n", rest[1])
-		return 2
-	}
-	src := config.NewMenuSource(newConfigService(path, false))
-	canonical, sensitive, err := validateConfigPath(src, rest[0])
+// configGetValue prints the value of a canonical branch:path leaf. label is
+// the command name used in diagnostics ("we config", "we models", ...).
+func configGetValue(streams IO, label, rawPath, filePath string) int {
+	src := config.NewMenuSource(newConfigService(filePath, false))
+	canonical, sensitive, err := validateConfigPath(src, rawPath)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config get: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
 		return 2
 	}
 	if sensitive && !isProxyConfigPath(canonical) {
@@ -209,66 +192,24 @@ func runConfigGet(streams IO, args []string) int {
 	}
 	value, err := src.Get(canonical)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config get: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
 		return 1
 	}
 	fmt.Fprintln(streams.Stdout, value)
 	return 0
 }
 
-func runConfigSet(streams IO, args []string) int {
-	fs := flag.NewFlagSet("config set", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	var path string
-	var noComments bool
-	fs.StringVar(&path, "path", "", "config file path")
-	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
-	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config set: %v\n", err)
-		return 2
-	}
-	rest := fs.Args()
-	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we config set: canonical path is required (for example config:theme)")
-		return 2
-	}
-	hasValue := len(rest) >= 2
-	value := ""
-	if hasValue {
-		value = strings.Join(rest[1:], " ")
-	}
-	svc := newConfigService(path, noComments)
+// configSetValue writes value to a canonical branch:path leaf.
+func configSetValue(streams IO, label, rawPath, value, filePath string, noComments bool) int {
+	svc := newConfigService(filePath, noComments)
 	src := config.NewMenuSource(svc)
-	canonical, sensitive, err := validateConfigPath(src, rest[0])
+	canonical, sensitive, err := validateConfigPath(src, rawPath)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config set: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
 		return 2
-	}
-	if !hasValue {
-		if !streamIsTerminal(streams) {
-			fmt.Fprintf(streams.Stderr, "we config set: value is required for %s in non-interactive mode; use: we config set %s <value>\n", canonical, canonical)
-			return 2
-		}
-		if sensitive {
-			secret, rerr := readConfigSecret(streams, canonical)
-			if rerr != nil {
-				return configInputError(streams, "we config set", rerr)
-			}
-			value = secret
-		} else {
-			v, cancelled, ierr := runConfigValueInteractive(streams, src, canonical)
-			if ierr != nil {
-				return configInputError(streams, "we config set", ierr)
-			}
-			if cancelled {
-				fmt.Fprintln(streams.Stdout, "config set cancelled")
-				return 0
-			}
-			value = v
-		}
 	}
 	if err := src.Set(canonical, value); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config set: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
 		return 1
 	}
 	if sensitive {
@@ -285,34 +226,16 @@ func runConfigSet(streams IO, args []string) int {
 	return 0
 }
 
-func runConfigUnset(streams IO, args []string) int {
-	fs := flag.NewFlagSet("config unset", flag.ContinueOnError)
-	fs.SetOutput(io.Discard)
-	var path string
-	var noComments bool
-	fs.StringVar(&path, "path", "", "config file path")
-	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
-	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config unset: %v\n", err)
-		return 2
-	}
-	rest := fs.Args()
-	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we config unset: canonical path is required (for example config:theme)")
-		return 2
-	}
-	if len(rest) > 1 {
-		fmt.Fprintf(streams.Stderr, "we config unset: unexpected argument %q\n", rest[1])
-		return 2
-	}
-	src := config.NewMenuSource(newConfigService(path, noComments))
-	canonical, _, err := validateConfigPath(src, rest[0])
+// configUnsetValue removes a canonical branch:path leaf.
+func configUnsetValue(streams IO, label, rawPath, filePath string, noComments bool) int {
+	src := config.NewMenuSource(newConfigService(filePath, noComments))
+	canonical, _, err := validateConfigPath(src, rawPath)
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config unset: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
 		return 2
 	}
 	if err := src.Unset(canonical); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config unset: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", label, err)
 		return 1
 	}
 	fmt.Fprintf(streams.Stdout, "reset: %s\n", canonical)

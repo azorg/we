@@ -26,7 +26,7 @@ func TestBuiltinMCPServerNotInWe(t *testing.T) {
 	}
 	agentDir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agentDir)
-	code, _, errOut = runMain(t, "config", "mcp", "add", "--builtin", "firefox")
+	code, _, errOut = runMain(t, "mcp", "add", "--builtin", "firefox")
 	if code != 2 || !strings.Contains(errOut, "builtin") {
 		t.Fatalf("config mcp add --builtin: code=%d err=%q", code, errOut)
 	}

@@ -77,11 +77,11 @@ exec python3 -c 'import sys,urllib.request; urllib.request.urlopen(sys.argv[1]).
 		t.Fatal(err)
 	}
 	t.Setenv("BROWSER", script)
-	code, out, errOut := runMainWithIO(t, "", "config", "mcp", "add", "remote", "--url", srv.URL+"/mcp", "--oauth-auth-server-metadata-url", srv.URL+"/meta")
+	code, out, errOut := runMainWithIO(t, "", "mcp", "add", "remote", "--url", srv.URL+"/mcp", "--oauth-auth-server-metadata-url", srv.URL+"/meta")
 	if code != 0 {
 		t.Fatalf("mcp add: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "mcp", "login", "remote", "--project", ws, "--timeout", "5")
+	code, out, errOut = runMainWithIO(t, "", "mcp", "login", "remote", "--project", ws, "--timeout", "5")
 	if code != 0 || !strings.Contains(out, "stored OAuth token") || strings.Contains(out, "mcp-tok") || strings.Contains(errOut, "mcp-tok") {
 		t.Fatalf("mcp login: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -94,11 +94,11 @@ exec python3 -c 'import sys,urllib.request; urllib.request.urlopen(sys.argv[1]).
 	if info, err := os.Stat(config.AuthPath(agent)); err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("auth permissions: %v %v", info, err)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "mcp", "probe", "remote", "--project", ws, "--json")
+	code, out, errOut = runMainWithIO(t, "", "mcp", "probe", "remote", "--project", ws, "--json")
 	if code != 0 || !strings.Contains(out, `"serverName": "oauthmock"`) || mcpAuth != "Bearer mcp-tok" {
 		t.Fatalf("probe with oauth token: code=%d out=%q err=%q auth=%q", code, out, errOut, mcpAuth)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "mcp", "logout", "remote")
+	code, out, errOut = runMainWithIO(t, "", "mcp", "logout", "remote")
 	if code != 0 || !strings.Contains(out, "removed stored OAuth") {
 		t.Fatalf("logout: code=%d out=%q err=%q", code, out, errOut)
 	}

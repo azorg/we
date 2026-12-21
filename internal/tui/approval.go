@@ -52,11 +52,11 @@ func approvalHelpText(req core.ApprovalRequest) string {
 		"Scopes: session=memory; project=~/.we/permissions.yaml; global=all projects",
 		"Coverage: c=exact resource only; a=all files/subdirs in scope",
 		"For bash: scope 2/3/4 = bash * (all commands; workspace+subdirs)",
-		"Manage rules in the /config permissions branch (list=allow|deny|revoke|reset).",
-		"Direct: /config set config:permission-mode <mode>; /help /config",
-		"Examples: /config permissions allow bash --scope session;",
-		"          /config permissions read-all --scope project;",
-		"          /config permissions all --scope session",
+		"Manage rules with /permissions (list=allow|deny|revoke|reset).",
+		"Direct: /config permission-mode <mode>; /help /permissions",
+		"Examples: /permissions allow bash --scope session;",
+		"          /permissions read-all --scope project;",
+		"          /permissions all --scope session",
 	}
 	return strings.Join(lines, "\n")
 }
