@@ -726,8 +726,17 @@ TUI-команд (`/help`, `SPEC-V-tui-commands.md`): Models/settings —
 встроенные `web_search`/`web_fetch` в текущей сессии, `/web off`
 выключает; по умолчанию при старте выключено); Sessions — `/new`, `/session`, `/name`, `/resume`, `/fork`,
 `/clone`, `/export`, `/import`; Context — `/compact`, `/tree`, `/reload`,
-`/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/quit`,
-`/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Без TTY используется построчный режим; при TTY на
+`/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/ls`,
+`/pwd`, `/quit`, `/exit`; Custom — `/skill:<name>`, `/<prompt-template>`.
+Локальные read-only команды без обращения к LLM: `/pwd` выводит
+абсолютный путь рабочей папки сессии, `/ls [аргументы ls...]` принимает
+те же аргументы, что и `ls` (`-l`, `-h`, `-a`, `-1`, `-R`, `--` и др.) и
+передаёт их без shell системной `ls` из `PATH` в рабочем каталоге сессии
+(ведущий `~/` в путях раскрывается; при отсутствии `ls` — встроенный
+fallback); для `/ls` флаги `-h`/`--help` передаются `ls`, а справка `we` —
+`/help /ls`. Вывод — служебный блок транскрипта (≤200 строк); `@` при
+вводе ищет файлы рекурсивно по дереву проекта (ранжирование как в pi,
+`.git` исключён, `.gitignore` соблюдается, меню — имя и путь). Без TTY используется построчный режим; при TTY на
 stdin построчный/regular-редактор поддерживает правку курсором, историю
 (Up/Down), TAB-дополнение команд/аргументов/`@`-путей и отмену по Ctrl+C.
 Язык TUI (`config:ui.lang`, по умолчанию `en`; `auto` определяет по
@@ -950,7 +959,7 @@ Go- и Python-расширения — JSON-RPC 2.0 stdio-процессы, за
 
 Расширения с `runtime: mcp` загружаются в `we run`, TUI и `we doctor`: включённое расширение читает `entry` манифеста (`mcp.yaml`/`mcp.json` или иное имя, например `servers.yaml`) как конфигурацию MCP-серверов. Серверы пользовательских расширений (`~/.we/ext`), затем доверенных проектных (`.we/ext`) добавляются к явным `~/.we/mcp.yaml`/`.we/mcp.yaml`; явный файл переопределяет одноимённый сервер расширения, `--no-extensions` отключает серверы расширений, `--no-mcp` — все MCP-серверы. Невалидный сервер расширения пропускается с предупреждением.
 
-Встроенный сервер Firefox: `we config mcp add firefox --builtin firefox` записывает текущий исполняемый файл `we` и `mcp-server firefox` в `mcp.yaml`, после чего агенту доступны `mcp__firefox__browser_*`. Сервер `we mcp-server firefox` работает по stdio через WebDriver BiDi на `127.0.0.1` без Node.js/Python и предоставляет `browser_status`, `browser_tabs`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot`, `browser_wait`. По умолчанию он запускает Firefox с выделенным профилем `~/.we/firefox-profile` (0700) на свободном порту; `--port` подключается к уже слушающему `--remote-debugging-port` Firefox либо запускает свой на этом порту, `--headless` и `--visible` управляют окном (без `DISPLAY`/`WAYLAND_DISPLAY` — headless), `WE_FIREFOX_BIN` и `WE_FIREFOX_PROFILE` переопределяют исполняемый файл и профиль. Готовый пример — расширение `extensions/firefox` (`runtime: mcp`, файл `servers.yaml`): `we ext pack extensions/firefox`, затем `we ext install firefox-0.1.0.we-pack --yes`. Ограничения: управляется только Firefox с WebDriver BiDi; при активной чужой BiDi-сессии на том же порту будет явная ошибка; содержимое страниц — недоверенный ввод, его инструкции не должны менять права или политику `we`.
+Внешние серверы Firefox: `we` — MCP-клиент и не содержит встроенных MCP-серверов (`we mcp-server`/`--builtin` отсутствуют). Firefox подключается как внешний сервер: отдельный исполняемый файл `we-mcp-firefox` (сборка `make build-mcp-firefox`, stdlib Go, WebDriver BiDi на `127.0.0.1`, инструменты `browser_status`, `browser_tabs`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot`, `browser_wait`) через `servers.yaml` расширения `runtime: mcp` (`we ext pack extensions/firefox`, затем `we ext install firefox-0.1.0.we-pack --yes`) или запись `mcp.yaml` (`we config mcp add firefox --command we-mcp-firefox`). Альтернатива — любой сторонний внешний MCP-сервер, например `npx -y @playwright/mcp --browser firefox`, указанный в `servers.yaml`/`mcp.yaml`. Подключение и замена сервера не требуют изменения и пересборки исполняемого файла `we`. Ограничения: управляется только Firefox с WebDriver BiDi; при активной чужой BiDi-сессии на том же порту будет явная ошибка; содержимое страниц — недоверенный ввод, его инструкции не должны менять права или политику `we`.
 
 ## Справка и man
 

@@ -3625,3 +3625,235 @@
   `make e2e-matrix-check` 17/17, `make ext-pilot-check` 12/12,
   `make windows-check`, `make docs`, `make readme-check`, `make debt-check`
   PASS. Push/MR не выполнялись (`D-07`, `D-10`).
+
+## Сессия 2026-12-21: SPEC — `/ls`, `/pwd` и `@`-поиск pi/opencode (D-109, план 0073 S7)
+
+- По указанию Автора добавлено требование `REQ-TUI-033` (`MUST`):
+  встроенные TUI slash-команды `/pwd` (абсолютный путь cwd) и
+  `/ls [ls-аргументы...]` — принимает те же аргументы, что и `ls`
+  (`-l`, `-h`, `-a`, `-1`, `-R`, `--` и др.): argv без shell в системную
+  `ls` из `PATH` с cwd сессии, `~/` в путях раскрывается, встроенный
+  fallback при отсутствии `ls`; `-h`/`--help` у `/ls` передаются `ls`
+  (справка `we` — `/help /ls`); вывод — служебный блок транскрипта
+  (≤200 строк + `... +N more`, ошибка `error: ls: ...`), read-only, без
+  LLM/approval.
+- Уточнён `REQ-TUI-024` (`MUST`): `@` при вводе — рекурсивный
+  fuzzy-поиск по дереву рабочей папки сессии (при префиксе с путём —
+  указанный каталог, `~/`, абсолютный), скрытые включаются, `.git`
+  исключён, `.gitignore` соблюдается, ранжирование как в pi (≤20
+  кандидатов, имя + описание-путь), асинхронное/отменяемое сканирование
+  с fallback на текущий каталог; цикл `Tab`/`Shift+Tab` без
+  автопробела/закрытия, `Enter`/`Esc`, `@dir/`/`@path`/`@"..."` и
+  раскрытие текста/изображения при отправке сохранены. Текущий код:
+  `@`-автодополнение есть, но ищет только по одному каталогу
+  (`internal/tui/layout.go` `fileCompletions`).
+- Документы: `SPEC.md` (`REQ-TUI-012/022/024/033`), `SPEC-T`
+  (§2.1.4/§4.2/§5.2/§6), `SPEC-V`, `SPEC-D` §3, `SPEC-Q` (`AC-TUI-01`),
+  `SPEC-H`, `SPEC-G`, `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-TUI-024`
+  `PARTIAL`, `REQ-TUI-033` `OPEN`), `EVIDENCE.tsv`, `PARITY.tsv` P-004,
+  `.agents/skills/we-tui-testing/SKILL.md` (диапазон 001..033),
+  `D-109`, план 0073 (срез S7, счётчики C17–C18, журнал §9),
+  `doc/ai/STATE.md`.
+- Проверки: `make trace-check` PASS (229 строк: PASS 220/PARTIAL 1/
+  OPEN 1/PROC 7), `make commands-check` PASS (24), `make parity` PASS
+  (rows=39 match=38 accepted=1), `make docs-i18n-check` PASS,
+  `make scaffold-check`/`idea-check`/`blanklines-check`/`arch-check`/
+  `code-docrefs` PASS. `make glossary-check` — FAIL от параллельных
+  чужих правок (Firefox MCP: `бинарник`/`binary` в `SPEC-D` §331,
+  `guide.ru.md`/`guide.en.md`), не из этой сессии и не исправлялось.
+  Реализация S7 не начиналась; push/коммит не выполнялись (`D-07`).
+
+## Сессия 2026-12-21: план 0073 S7 — `/ls`, `/pwd` и рекурсивный `@`-поиск
+
+- `internal/tui/fs_commands.go`: `/pwd` — абсолютный путь cwd сессии (без
+  аргументов, ошибка usage на лишние); `/ls [ls-аргументы...]` — те же
+  аргументы, что у `ls` (`-l`, `-h`, `-a`, `-A`, `-1`, `-F`, `-R`, `-t`,
+  `-r`, `-S`, `-d`, `--` и др.): argv без shell в системную `ls` из `PATH`
+  с cwd сессии, ведущий `~/` раскрывается; встроенный fallback при
+  отсутствии `ls`; `-h`/`--help` у `/ls` не перехватываются (справка
+  `we` — `/help /ls`, `hasHelpFlag`/`isHelpInvocation` исключают `/ls`);
+  вывод ограничен 200 строками (`... +N more`), ненулевой код/ошибка —
+  `error: ls: ...`, служебный блок транскрипта без LLM/approval.
+- `internal/tui/at_search.go`: `@`-автодополнение переведено на рекурсивный
+  обход дерева рабочей папки (scoped путь при префиксе с `/`, `~/`,
+  абсолютный; скрытые включены, `.git` исключён, `.gitignore` с `!`, `**`,
+  `dir/`), ранжирование как в pi (exact/prefix/substring/path/subsequence,
+  каталоги выше, ≤20), label `@имя` + описание-путь, авто-кавычки
+  `@"..."`; в raw TUI — асинхронный отменяемый скан с notify и fallback на
+  текущий каталог, в line mode и по Tab — синхронный; исправлен срез
+  `before` по рунам в `computeCompletions`.
+- Реестр/справка/док: `/ls` и `/pwd` в `command_registry.go` (26 команд),
+  подсказки флагов/путей `/ls`, `completePathArg` с `~/`,
+  `testdata/golden/help-80x24.txt`, `doc/manual/guide.{ru,en}.md`,
+  `doc/man/we.1`/`we.ru.1`; `SPEC`/`SPEC-T` уточнены (label `@`+имя).
+- Тесты/протоколы: `fs_commands_test.go` (`TestPWDCommand`,
+  `TestLSCommandSystemOrFallback`, `TestLSCommandFallbackFlags`,
+  `TestLSAndPWDCompletion`), `at_search_test.go`
+  (`TestAtCompletionRecursiveProjectSearch`, `TestAtCompletionRecursiveCap`,
+  `TestAtCompletionFallbackDirectListing`, `TestAtCompletionAsyncRawMode`);
+  `TUI-CHECKS.tsv` `UI-056` (auto), `scripts/tui-tmux-test.py` `ui056`
+  (`/pwd`, `/ls -lh`, `/ls -d`, рекурсивный `@`), `UI-005` обновлён на
+  4 корневых кандидата (`subdir/file.txt`).
+- Реестры/план: `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-TUI-024/033` PASS,
+  230 строк), `EVIDENCE.tsv` PASS, `PARITY.tsv` P-004, план `0073` S7
+  `[x]` + §6.8 результат + журнал §9, `TODO.md` S0–S7, `STATE.md`.
+- Проверки: `go test ./internal/tui` PASS; `make commands-check` PASS
+  (26); `make trace-check` PASS (230); `make tui-tmux-check` — `UI-056`
+  PASS, `UI-005` PASS; `UI-047` FAIL «observation view still shows editor
+  rules: [20]» из-за параллельных незакоммиченных правок `renderRawAt`
+  (нижний док-блок вкладок субагентов), не из S7 — не откатывались и не
+  правились; `make glossary-check` ранее FAIL от чужих Firefox-правок
+  (`бинарник`/`binary`). Push/коммит — по указанию Автора.
+
+## Сессия 2026-12-21: Firefox MCP-расширение (WE-0077, план 0075)
+
+- По запросу Автора: «создать MCP расширение для самого себя для доступа
+  к firefox». Решение `D-110`, `REQ-MCP-002`, `AC-MCP-01`, план 0075,
+  протокол `doc/ai/qa/0024.firefox-mcp.md`.
+- `internal/firefox`: stdlib WebSocket-клиент (handshake, маскирование,
+  ping/pong, фрагменты, close, лимит 32 MiB), WebDriver BiDi клиент
+  (`session.new`, `browsingContext.*`, `script.evaluate`,
+  `captureScreenshot`), запуск Firefox с профилем `0700` или attach по
+  `--port`, закрытие сессии/процесса по EOF; MCP stdio-сервер и 9
+  инструментов (`browser_status|tabs|navigate|snapshot|click|type|evaluate|
+  screenshot|wait`), refs `e1…`, errors как `isError`/JSON-RPC.
+- `internal/cmd/mcp_server.go`: `we mcp-server firefox` (`--port`,
+  `--profile`, `--binary`, `--headless`, `--visible`, `--screenshot-dir`,
+  `--timeout`); `we config mcp add ... --builtin firefox` пишет текущий
+  исполняемый файл и `mcp-server firefox`. `internal/cmd/mcp_runtime.go`:
+  расширения `runtime: mcp` читают `entry` манифеста как `mcp.Config`
+  (пользовательские → доверенные проектные → явный `mcp.yaml`;
+  `--no-extensions` отключает) в `we run`, TUI и `we doctor`.
+- Расширение `extensions/firefox` (`manifest.yaml`, `servers.yaml`,
+  README), руководства RU/EN, man, SPEC/SPEC-D/SPEC-Q/TRACE, план/решение/
+  протокол/STATE.
+- Тесты: `internal/firefox` (fake BiDi, WebSocket ping/фрагменты/маска, MCP,
+  live Firefox 153.8.0esr: навигация data:, snapshot, клик, ввод,
+  evaluate, PNG, вкладки, закрытие), `internal/cmd/mcp_server_test.go`
+  (help/usage, `--builtin`, загрузка/приоритет/отключение расширений,
+  вызов `mcp__mock__echo`). PASS: `go test ./internal/firefox ./internal/cmd
+  ./pkg/mcp ./pkg/ext -count=1`, `go test ./... -count=1`; живые:
+  `ext lint/pack/install`, `doctor --probe-mcp` (9 tools),
+  `config mcp probe/call browser_status`.
+- Гейты: `blanklines-check`, `glossary-check`, `docs-i18n-check`,
+  `arch-check`, `code-docrefs`, `commands-check`, `man-check`,
+  `confdocs-check`, `parity`, `safe-go-scan` PASS (`exec.Command` заменён
+  на `exec.CommandContext` с жизненным контекстом браузера, храповик не
+  ухудшен). Полный `make check` в момент проверки остановлен чужими
+  параллельными правками S7 (`scaffold-check`: `REQ-TUI` до 034;
+  `trace-check`: нет строки `REQ-TUI-034`), они не исправлялись.
+- Push не выполнялся (`D-07`); коммит — только файлы этой задачи;
+  чужие staged-правки (`tmp_ffx`, S7-документы) не включены.
+
+## Сессия 2026-12-21: BUG 0044 — обрыв сессии из-за DSML-конверта tool-call
+
+- По сообщению Автора: «Почему ты прервался? Это BUG! Оформи BUG — почему
+  твоя сессия рвется?». Симптом: ход агента молча заканчивался, последний
+  assistant-блок в сессии — обычный текст с DSML-разметкой
+  `<｜DSML｜ calls><｜DSML｜ invoke ...>` без `tool_use`/`tool_result`.
+- Доказательство: `~/.we/sessions/20261220-230257-b92ac82e78df.jsonl`
+  (406 строк, модель `bigpc-q4/qwen4-35b-a3b`), строки 203 и 405 — сырой
+  DSML `edit`/`bash`; `tool_result` после них нет; пользователь дважды
+  указал на обрыв.
+- Первопричина (CORE, `internal/core/text_tool_calls.go`): детектор
+  `looksLikeTextualToolCall` и парсер `parseTextualToolCallEnvelope`
+  (D-106/BUG 0041) поддерживали только XML `<tool_calls>/<tool_invoke>`;
+  DSML не распознавался → `detected=false` → `agent.go` (`len(toolUses)==0`)
+  считал текст финальным ответом и завершал ход.
+- Исправление (`acda4f4`): DSML-префиксы (полные `｜` U+FF5C и ASCII
+  `<|DSML|`), узкий парсер `parseDSMLTextualToolCallEnvelope` для
+  `calls/invoke/parameter` (сырые значения, self-closing параметры, лимиты
+  1 MiB/64/128, дубликаты/незакрытые теги/лишний текст — ошибка),
+  нормализация в `tool_use` и явная `core:`-ошибка — существующим
+  механизмом `agent.go`; XML-поведение не менялось.
+- Тесты: `TestParseDSMLTextualToolCallEnvelope`,
+  `TestParseDSMLTextualToolCallEnvelopeBoundaries`,
+  `TestRunRecoversDSMLTextualToolCalls`,
+  `TestRunMalformedDSMLTextualToolCallIsExplicitError`; `go test
+  ./internal/core -count=1`, `-race` (DSML/TextualToolCall), `go vet
+  ./internal/core` — PASS. Документ: `doc/ai/bugs/0044.dsml-textual-toolcall-session-stop.md`
+  (ИСПРАВЛЕН), `REQ-LLM-016`/`TRACE-MAP` уточнены (DSML).
+- Примечание: активная сессия продолжает использовать старый исполняемый
+  файл; исправление действует в новых/перезапущенных сессиях. `make trace`
+  не выполнялся из-за незакрытой параллельной строки `REQ-TUI-034`
+  (S7); push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: заведён дефект 0046 — обрыв streaming-ответа LLM по `http.Client.Timeout`
+
+- По сообщению Автора («we не выполнил работы с ошибкой: error: llm: read
+  stream: net/http: request canceled (Client.Timeout or context cancellation
+  while reading body)») заведён `doc/ai/bugs/0046.llm-stream-client-timeout.md`
+  (статус ОТКРЫТ, P1, ветка `fix/0046-llm-stream-client-timeout` не создана).
+- Первопричина (подтверждена кодом и воспроизведением): `llmTimeoutFromConfig`
+  (`internal/cmd/limits.go:30-38`, по умолчанию 90 с из
+  `config.DefaultLLMTimeoutSeconds`) передаётся как `ProviderSpec.Timeout`
+  (`run.go:480`, `tui.go:410,462`, `subagent.go:154`, `ext_host.go:586`,
+  `models_energy.go:184`), и `llm.NewClient` (`internal/llm/client.go:206-224`)
+  строит `&http.Client{Timeout: timeout}` — суммарный таймаут на весь обмен,
+  включая чтение тела streaming-ответа (`readSSE`/NDJSON). По истечении срока
+  stdlib `cancelTimerBody.Read` помечает ошибку суффиксом
+  ` (Client.Timeout or context cancellation while reading body)`, `readSSE`
+  оборачивает её в `llm: read stream: %w` (`internal/llm/stream.go:65`),
+  `RetryClient` не повторяет (после дельт и для timeout), TUI печатает
+  `error: ...` (`internal/tui/tui.go:1491-1492`).
+- Воспроизведение: временный unit-тест `internal/llm` (mock SSE: 400 мс
+  пауза в потоке, `HTTPClient.Timeout=150ms`) дал
+  `llm: read stream: context deadline exceeded (Client.Timeout or context
+  cancellation while reading body)`; файл после прогона удалён. Тот же корень,
+  что и в сообщении Автора (суффикс даёт только `cancelTimerBody.Read`).
+- Смежное наблюдение: `timeout.connectMs`/`timeout.idleMs` объявлены и
+  валидируются (`internal/config/pi_config.go:138-149`), но к HTTP-клиенту LLM
+  не подключены; `REQ-LLM-010` («таймаут по умолчанию 90s») не уточняет
+  семантику для потока. Фикс и регресс-тесты не начинались (план — §10
+  дефекта); `make check` не запускался (в дереве параллельные правки S7 и
+  отдельной задачи по Firefox MCP); push не выполнялся (`D-07`).
+- Примечание: из индекса удалён мой временный каталог `tmp_ffx/`
+  (тестовые артефакты прошлой сессии, случайно попавшие в индекс чужим
+  `git add`).
+
+## Сессия 2026-12-21: внешние MCP-расширения без модификации `we` (D-111, ADR-0027, план 0076 S0–S1)
+
+- По указанию Автора встроенный MCP-сервер Firefox отключён от сборки
+  `we` без удаления кода: build tag `we_firefox_mcp` на
+  `internal/firefox/*.go` и `internal/cmd/mcp_server.go`/
+  `mcp_server_test.go`; из `builtinApplets`/`help.go`/`mcp.go` удалены
+  `mcp-server`, `--builtin` и справка встроенного сервера; тесты
+  расширений `runtime: mcp` вынесены в `internal/cmd/mcp_extension_test.go`
+  и остались в сборке (добавлен регресс `TestBuiltinMCPServerNotInWe`).
+- Решение (`D-111`, ADR-0027, research `0013`): `we` — только MCP-клиент,
+  без встроенных серверов; MCP-расширение — `manifest.yaml` +
+  `entry`/`servers.yaml` с внешним сервером; подключение/замена сервера
+  не требует изменения/пересборки исполняемого файла `we`. Firefox —
+  отдельный внешний `we-mcp-firefox` (stdlib Go, отдельный модуль/релиз,
+  без импорта `we`), пакет `extensions/firefox` обновлён на `we-mcp-firefox`;
+  допустима альтернатива сторонним сервером (`@playwright/mcp --browser
+  firefox`). Как в pi/opencode (только MCP-клиент + внешний процесс).
+- Документы/реестры: ADR-0027, research 0013, план 0076 (S2–S4 открыты),
+  протокол `doc/ai/qa/0025.external-mcp-detach.md`, `D-111`, SPEC
+  (`REQ-MCP-002`, `SPEC-D` §2.3/§5.4, `SPEC-Q` `AC-MCP-01`, `SPEC-H`),
+  `TRACE-MAP/TRACE` (230 строк), `EVIDENCE`, руководства/расширения RU+EN,
+  man RU+EN, `extensions/firefox`.
+- Доказательства: `make build` → `bin/we` 15M; `./bin/we help mcp-server`
+  → unknown command (rc=2); `./bin/we config mcp add --builtin firefox` →
+  flag not defined (rc=2); `go list -deps ./cmd/we` без
+  `internal/firefox`; в `bin/we` нет строк Firefox MCP;
+  `go test -tags we_firefox_mcp ./internal/firefox` PASS; профильные
+  `go test ./internal/cmd ./pkg/mcp ./internal/config ./pkg/ext
+  ./internal/tools` PASS; `make blanklines-check/docs-i18n-check/
+  glossary-check/man-check/commands-check/trace-check/scaffold-check/
+  parity/arch-check/code-docrefs/safe-go-scan` PASS; `ext lint
+  extensions/firefox` ok. Полный `go test ./...` — PASS, кроме
+  `e2e/TestE2EMatrix/E2E-015` (`UI-047`, незавершённая параллельная
+  правка S7/BUG 0045). Push не выполнялся (`D-07`).
+- S2–S4 плана 0076 выполнены: внешний модуль `mcp/we-mcp-firefox`
+  (`github.com/azorg/we-mcp-firefox`, свой `go.mod`, stdlib-only, не
+  импортирует `we`), `make build-mcp-firefox` → `bin/we-mcp-firefox`
+  (4.9M), `make test-mcp-firefox` (fake BiDi/MCP + live Firefox PASS,
+  Windows cross-build PASS); пакет `extensions/firefox` (`servers.yaml`
+  → `we-mcp-firefox`) установлен в временный agent-dir и проверен
+  существующим `bin/we` (`ext lint/pack/install`, `doctor --probe-mcp`
+  → 9 tools, `config mcp probe`/`call browser_status` с живым Firefox
+  153.8.0esr), без пересборки `we` под сервер; протокол
+  `doc/ai/qa/0026.external-mcp-firefox-live.md`, план 0076/ADR-0027
+  обновлены (ВЫПОЛНЕНО). `internal/firefox` сохранён за
+  `we_firefox_mcp` как DEPRECATED-заготовка.

@@ -22,6 +22,7 @@ export LC_ALL = C
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
+        build-mcp-firefox test-mcp-firefox \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
         confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check
 
@@ -70,7 +71,7 @@ debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd
 
 go-check: ## Go checks (activate when .go files appear)
 	@if [ -n "$(GO_FILES)" ]; then \
-		$(MAKE) --no-print-directory fmt-check vet test; \
+		$(MAKE) --no-print-directory fmt-check vet test test-mcp-firefox; \
 	else \
 		echo "go-check: SKIP (no Go code yet: IDEA first, then SPEC)"; \
 	fi
@@ -154,6 +155,16 @@ build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 		-X $(MODULE)/version.BuildTime=$(BUILD_TIME)" \
 		-o bin/$(PROJECT) ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT) | awk '{print ">>> bin/$(PROJECT):", $$5}'
+
+build-mcp-firefox: ## build external bin/we-mcp-firefox (separate Go module)
+	@mkdir -p bin
+	@cd mcp/we-mcp-firefox && CGO_ENABLED=0 $(GO) build -trimpath \
+		-ldflags "-s -w -X main.buildVersion=$(VERSION)+$(GIT_HASH)" \
+		-o ../../bin/$(PROJECT)-mcp-firefox .
+	@ls -lh bin/$(PROJECT)-mcp-firefox | awk '{print ">>> bin/$(PROJECT)-mcp-firefox:", $$5}'
+
+test-mcp-firefox: ## unit tests of external we-mcp-firefox module
+	@cd mcp/we-mcp-firefox && $(GO) vet ./... && $(GO) test ./... -count=1
 
 idea-pdf: ## generate IDEA.pdf from IDEA.md (version from VERSION.txt, SHA-256 stamp)
 	@$(PY) tools/build_idea_pdf.py --profile idea

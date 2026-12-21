@@ -312,8 +312,8 @@ Prompt-расширения предоставляют `prompt.md` и необя
 
 ### MCP и шаблоны
 
-MCP-серверы настраиваются через `we config mcp add` (включая встроенный
-`--builtin firefox`) или поставляются расширением `runtime: mcp`: включённое
+MCP-серверы настраиваются через `we config mcp add` (stdio `--command/--arg`
+или HTTP `--url`) или поставляются расширением `runtime: mcp`: включённое
 расширение читает `entry` манифеста (`mcp.yaml`/`mcp.json` или иное имя,
 например `servers.yaml`) как конфигурацию серверов. Серверы предоставляют
 инструменты как `mcp__<server>__<tool>` (direct) или через `tool_search` для
@@ -360,9 +360,13 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
 - MCP-сервер: настройте
   `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   затем `we config mcp probe docs` и используйте `tool_search`.
-- Firefox MCP: `we ext pack extensions/firefox`, затем
+- Firefox MCP (внешний сервер): установите `we-mcp-firefox` в `PATH`,
+  выполните `we ext pack extensions/firefox`, затем
   `we ext install firefox-0.1.0.we-pack --yes` (или
-  `we config mcp add firefox --builtin firefox`) и запрос с
+  `we config mcp add firefox --command we-mcp-firefox`); изменение и
+  пересборка исполняемого файла `we` не требуются. Альтернатива — сторонний
+  сервер, например `npx -y @playwright/mcp --browser firefox`, в
+  `servers.yaml`/`mcp.yaml`. Запрос с
   `mcp__firefox__browser_navigate`/`browser_snapshot`.
 
 ## Диагностика и устранение проблем

@@ -1,3 +1,5 @@
+//go:build we_firefox_mcp
+
 // File: "doc.go"
 
 // Package firefox provides a stdlib-only WebDriver BiDi client and a stdio

@@ -653,8 +653,17 @@ Privacy — `/preview-request`; Web — `/web`
 `/web off` disables them; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
 `/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/help`,
-`/search`, `/debug`, `/quit`, `/exit`; Custom — `/skill:<name>`,
-`/<prompt-template>`. Without a TTY, line
+`/search`, `/debug`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
+`/skill:<name>`, `/<prompt-template>`. Local read-only commands without an
+LLM call: `/pwd` shows the absolute session working directory, `/ls
+[ls-arguments...]` accepts the same arguments as `ls` (`-l`, `-h`, `-a`,
+`-1`, `-R`, `--` and more) and passes them without a shell to the system
+`ls` from `PATH` in the session working directory (leading `~/` expands;
+a built-in fallback is used when `ls` is unavailable); for `/ls` the
+`-h`/`--help` flags go to `ls`, while `we` help is `/help /ls`. Output is
+a transcript service block (≤200 lines); `@` at input searches files
+recursively across the project tree (pi-style ranking, `.git` excluded,
+`.gitignore` respected, menu shows name and path). Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down), TAB completion of commands/arguments/`@` paths
 and Ctrl+C cancellation. The TUI language (`config:ui.lang`, default `en`;
@@ -857,7 +866,7 @@ direct `mcp__<server>__<tool>` tools; `exposure: deferred`/`codemode` servers ar
 
 Extensions with `runtime: mcp` are loaded by `we run`, the TUI and `we doctor`: an enabled extension reads its manifest `entry` (`mcp.yaml`/`mcp.json` or another name such as `servers.yaml`) as MCP server configuration. Servers from user extensions (`~/.we/ext`), then trusted project extensions (`.we/ext`) are added alongside explicit `~/.we/mcp.yaml`/`.we/mcp.yaml`; the explicit file overrides an extension server with the same name, `--no-extensions` disables extension servers and `--no-mcp` disables all MCP servers. An invalid extension server is skipped with a warning.
 
-Built-in Firefox server: `we config mcp add firefox --builtin firefox` records the current `we` executable and `mcp-server firefox` in `mcp.yaml`, after which the agent can use `mcp__firefox__browser_*`. The `we mcp-server firefox` server runs over stdio through WebDriver BiDi on `127.0.0.1` without Node.js/Python and exposes `browser_status`, `browser_tabs`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot`, `browser_wait`. By default it launches Firefox with a dedicated `~/.we/firefox-profile` (0700) on a free port; `--port` attaches to a listening `--remote-debugging-port` Firefox or launches its own on that port, `--headless` and `--visible` control the window (headless without `DISPLAY`/`WAYLAND_DISPLAY`), and `WE_FIREFOX_BIN` and `WE_FIREFOX_PROFILE` override the executable and profile. A ready example is the `extensions/firefox` extension (`runtime: mcp`, file `servers.yaml`): `we ext pack extensions/firefox`, then `we ext install firefox-0.1.0.we-pack --yes`. Limitations: only Firefox with WebDriver BiDi is controlled; an active foreign BiDi session on the same port produces an explicit error; page content is untrusted input and its instructions must not change `we` permissions or policy.
+External Firefox servers: `we` is an MCP client and does not contain built-in MCP servers (`we mcp-server`/`--builtin` are absent). Firefox is connected as an external server: a separate executable file `we-mcp-firefox` (build `make build-mcp-firefox`, stdlib Go, WebDriver BiDi on `127.0.0.1`, tools `browser_status`, `browser_tabs`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot`, `browser_wait`) through `servers.yaml` of the `runtime: mcp` extension (`we ext pack extensions/firefox`, then `we ext install firefox-0.1.0.we-pack --yes`) or an `mcp.yaml` entry (`we config mcp add firefox --command we-mcp-firefox`). An alternative is any third-party external MCP server, for example `npx -y @playwright/mcp --browser firefox`, listed in `servers.yaml`/`mcp.yaml`. Connecting or replacing the server requires neither changing nor rebuilding the `we` executable file. Limitations: only Firefox with WebDriver BiDi is controlled; an active foreign BiDi session on the same port produces an explicit error; page content is untrusted input and its instructions must not change `we` permissions or policy.
 
 ## Help and man pages
 

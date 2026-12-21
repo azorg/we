@@ -1,3 +1,5 @@
+//go:build we_firefox_mcp
+
 // File: "mcp.go"
 
 package firefox

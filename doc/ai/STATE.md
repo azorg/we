@@ -1944,3 +1944,86 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Техдолг: активных записей 0 (`debt-check`: active=0, findings=0);
   отложенные вопросы — `SPEC-I` (`OPEN-01/05/07/08/10/12/14/15/16/18`,
   `D-48/49/50/51`, `D-108`).
+- SPEC/реализация (2026-12-21, `D-109`, план 0073 S7 закрыт):
+  `REQ-TUI-033` — `/ls [ls-аргументы...]` (argv без shell в системную
+  `ls`, те же флаги/пути, `~/`, fallback, `-h/--help` не перехватываются,
+  `/help /ls`, лимит 200 строк) и `/pwd`; `REQ-TUI-024` — рекурсивный
+  fuzzy `@`-поиск по дереву проекта (pi-ранжирование, описание-путь,
+  `@"..."`, скрытые, `.git`/`.gitignore`, ≤20, async-отмена/fallback);
+  реестр 26 команд, golden/guide/man RU/EN, `UI-056`, тесты
+  `TestLS*`/`TestPWDCommand`/`TestAtCompletionRecursive*`; `TRACE-MAP`/
+  `EVIDENCE`/`PARITY` — PASS; `UI-047` FAIL от параллельных чужих
+  незакоммиченных правок `renderRawAt` (не S7).
+- Firefox MCP (2026-12-21, `D-110`, план 0075, `WE-0077`,
+  `REQ-MCP-002`/`AC-MCP-01`): `internal/firefox` (stdlib WebSocket/
+  WebDriver BiDi, 9 инструментов `browser_*`, запуск Firefox с профилем
+  0700 или attach по `--port`, headless/visible, закрытие по EOF);
+  `we mcp-server firefox`; `we config mcp add firefox --builtin firefox`;
+  расширения `runtime: mcp` загружают `entry` манифеста в `we run`/TUI/
+  `we doctor` (пользовательские → доверенные проектные → явный
+  `mcp.yaml`, `--no-extensions`); расширение `extensions/firefox`;
+  руководства RU/EN, man, SPEC-D/SPEC-Q/TRACE. Проверки:
+  `go test ./internal/firefox ./internal/cmd ./pkg/mcp ./pkg/ext` PASS
+  (включая live Firefox 153.8.0esr), `ext lint/pack/install`,
+  `doctor --probe-mcp` (9 tools), `config mcp probe/call browser_status`,
+  `make blanklines-check/glossary-check/docs-i18n-check/arch-check/
+  code-docrefs/commands-check/man-check/confdocs-check/parity/
+  safe-go-scan` PASS; протокол `doc/ai/qa/0024.firefox-mcp.md`. Полный
+  `make check` на момент проверки блокировался параллельными правками
+  S7 (`REQ-TUI-034` в SKILL/TRACE-MAP), не относящимися к задаче.
+- BUG 0044 (2026-12-21, `acda4f4`, P1, ИСПРАВЛЕН): обрыв хода сессии
+  `20261220-230257-b92ac82e78df` (`bigpc-q4/qwen4-35b-a3b`) из-за
+  DSML-конверта tool-call в тексте (`<｜DSML｜ calls>...`; строки 203/405
+  без `tool_use`/`tool_result`). Причина: D-106/BUG 0041 поддерживали
+  только XML `<tool_calls>`; DSML не распознавался и становился финальным
+  ответом. `internal/core/text_tool_calls.go`: детектор полных `｜` и ASCII
+  `<|DSML|`, парсер `calls/invoke/parameter` (сырые значения, self-closing,
+  лимиты, malformed → явная `core:`-ошибка без исполнения), нормализация в
+  `tool_use`; XML не изменён. Тесты DSML (парсер, `core.Run`, malformed,
+  `-race`), `REQ-LLM-016`/`TRACE-MAP`, BUG-документ; `go test
+  ./internal/core` PASS. `make trace` — ожидает параллельную строку
+  `REQ-TUI-034` (S7).
+
+## Сессия 2026-12-21: внешние MCP-расширения без модификации `we` (D-111, ADR-0027, план 0076 S0–S1)
+
+- По указаниям Автора встроенный MCP-сервер Firefox отключён от сборки
+  `we` без удаления кода: `internal/firefox/*.go`,
+  `internal/cmd/mcp_server.go`/`mcp_server_test.go` — build tag
+  `we_firefox_mcp`; из `cmd.go`/`help.go`/`mcp.go` убраны подкоманда
+  `mcp-server`, флаг `--builtin` и справка; тесты загрузки расширений
+  вынесены в `internal/cmd/mcp_extension_test.go` (плюс регресс
+  `TestBuiltinMCPServerNotInWe`).
+- Решение: `we` — только MCP-клиент; MCP-расширение = `manifest.yaml` +
+  `servers.yaml`/`entry` с внешним процессом/endpoint, без изменения и
+  пересборки исполняемого файла `we`. Firefox выносится в отдельный
+  внешний сервер `we-mcp-firefox` (stdlib Go, отдельный модуль/релиз, без
+  импорта `we`), пакет `extensions/firefox` запускает его через
+  `servers.yaml`; альтернатива — сторонний сервер (например
+  `@playwright/mcp --browser firefox`).
+- Документы: `doc/ai/research/0013.external-mcp-opencode-pi.md` (pi/opencode
+  — только клиенты; Firefox в pi — внешний Playwright MCP),
+  `doc/ai/adr/0027-external-mcp-extensions.md`, `D-111` (частично заменяет
+  `D-110`), план `0076`, протокол `doc/ai/qa/0025.external-mcp-detach.md`,
+  SPEC (`REQ-MCP-002`, `SPEC-D` §2.3/§5.4, `SPEC-Q` `AC-MCP-01`,
+  `SPEC-H`), `TRACE-MAP/TRACE`, `EVIDENCE`, руководства/man RU/EN,
+  `extensions/firefox`.
+- Проверки: `make build` (`bin/we` 15M), `./bin/we help mcp-server` и
+  `./bin/we config mcp add --builtin firefox` — ошибка (код 2), в
+  `go list -deps ./cmd/we` нет `internal/firefox`, в `bin/we` нет строк
+  Firefox MCP; `go test -tags we_firefox_mcp ./internal/firefox` PASS;
+  профильные `go test ./internal/cmd ./pkg/mcp ./internal/config ./pkg/ext
+  ./internal/tools` PASS; `make blanklines-check/docs-i18n-check/
+  glossary-check/man-check/commands-check/trace-check/scaffold-check/
+  parity/arch-check/code-docrefs/safe-go-scan` PASS. Полный
+  `go test ./...` — PASS кроме `e2e` `E2E-015/UI-047` (параллельная
+  незавершённая правка S7/BUG 0045).
+- S2–S4 плана 0076 выполнены: внешний модуль `mcp/we-mcp-firefox`
+  (`github.com/azorg/we-mcp-firefox`, свой `go.mod`, stdlib-only, без
+  импорта `we`), цели `make build-mcp-firefox` (`bin/we-mcp-firefox`,
+  4.9M) и `make test-mcp-firefox` (fake + live Firefox PASS, кросс-сборка
+  Windows PASS); пакет `extensions/firefox` установлен и проверен через
+  существующий `bin/we` без пересборки под сервер (`doctor --probe-mcp`
+  9 tools, `config mcp probe/call browser_status`, живой Firefox
+  153.8.0esr); протокол `doc/ai/qa/0026.external-mcp-firefox-live.md`.
+  `internal/firefox` остаётся DEPRECATED-заготовкой за тегом
+  `we_firefox_mcp`; push не выполнялся (`D-07`).

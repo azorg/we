@@ -306,8 +306,8 @@ registering commands. Project skills/prompts require project trust.
 
 ### MCP and templates
 
-MCP servers are configured with `we config mcp add` (including the built-in
-`--builtin firefox`) or shipped by an extension with `runtime: mcp`: an enabled
+MCP servers are configured with `we config mcp add` (stdio `--command/--arg`
+or HTTP `--url`) or shipped by an extension with `runtime: mcp`: an enabled
 extension reads its manifest `entry` (`mcp.yaml`/`mcp.json` or another name such
 as `servers.yaml`) as server configuration. Servers expose tools as
 `mcp__<server>__<tool>` (direct) or through `tool_search` for `deferred` and
@@ -353,9 +353,13 @@ rejected; untrusted signatures require explicit `--yes`. `we ext export` /
 - MCP server: configure with
   `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
   then `we config mcp probe docs` and use `tool_search`.
-- Firefox MCP: `we ext pack extensions/firefox`, then
+- Firefox MCP (external server): install `we-mcp-firefox` in `PATH`, run
+  `we ext pack extensions/firefox`, then
   `we ext install firefox-0.1.0.we-pack --yes` (or
-  `we config mcp add firefox --builtin firefox`) and a prompt using
+  `we config mcp add firefox --command we-mcp-firefox`); changing and
+  rebuilding the `we` executable file is not required. An alternative is a
+  third-party server, for example `npx -y @playwright/mcp --browser firefox`,
+  in `servers.yaml`/`mcp.yaml`. A prompt using
   `mcp__firefox__browser_navigate`/`browser_snapshot`.
 
 ## Diagnostics and troubleshooting

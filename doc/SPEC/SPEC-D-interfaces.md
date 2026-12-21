@@ -64,6 +64,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | `list` | список установленных источников/расширений |
 | `install/remove/uninstall` | алиасы управления расширениями/пакетами |
 | `doctor` | диагностика (`--json`, `--probe-local`, `--probe-api`, без секретов) |
+| `version` | вывод версии и метаданных сборки |
 | `help` | справка/`--help` |
 
 Коды возврата: `0` успех; `1` ошибка выполнения/проверки; `2` ошибка
@@ -168,8 +169,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   через `pkg/menu`, не меняет `models:default-model`; Ctrl+S-сохранение
   default и действие `app.model.save` удалены), `/thinking`,
   `/scoped-models`, `/preview-request`, `/help`, `/debug`, `/search`,
-  `/copy`, `/changelog`, `/reload`, `/quit`/`/exit` и расширения;
-  approval/trust prompt сохраняются.
+  `/ls`, `/pwd`, `/copy`, `/changelog`, `/reload`, `/quit`/`/exit` и
+  расширения; approval/trust prompt сохраняются.
 - Удалены старые slash-имена, скрытые алиасы, дублирующие подкоманды
   `config` и плоские алиасы ключей; неизвестное старое имя возвращает
   ошибку с подсказкой канонического пути/ветки без исполнения. Активная
@@ -221,7 +222,7 @@ steering/follow-up, `@`/`!`/`!!`, сессии/дерево, модели/thinki
 настройки/доверие/MCP/расширения), визуальный язык, семантические
 токены тем, возможности терминала (дифф/синхросцена, bracketed paste,
 Kitty/modifyOtherKeys, мышь/выделение/OSC 8, OSC 133/7501), UI-API
-расширений и приёмка `AC-TUI-01/02/03`. Детализация — `REQ-TUI-001..022`,
+расширений и приёмка `AC-TUI-01/02/03`. Детализация — `REQ-TUI-001..033`,
 разбор принципов pi 1.10.0 — `doc/ai/research/0005.pi-tui-deep-analysis.md`.
 Встроенные веб-инструменты `web_search`/`web_fetch` по умолчанию при
 старте/новой сессии выключены и не попадают в набор модели; TUI-команда
@@ -317,6 +318,30 @@ stdio (`command`,`args`,`env`,`cwd`)
 `direct|codemode|deferred`; инструменты `mcp__<server>__<tool>`;
 `tool_search` для deferred; ветка `we config mcp ...`/`/config mcp`; OAuth login/logout;
 ошибки подключения — в `we doctor`/`mcp list`, без секретов.
+
+Внешние MCP-серверы (ADR-0027, `D-111`): `we` — только MCP-клиент и
+MUST NOT содержать встроенных MCP-серверов/браузерной автоматизации
+(подкоманда `we mcp-server`, флаг `--builtin` и импорт `internal/firefox`
+отсутствуют в сборке; код-заготовка Firefox сохранён за build-тегом
+`we_firefox_mcp`). Firefox (как и любой другой сервер) подключается как
+внешний процесс/endpoint: например, отдельный исполняемый файл
+`we-mcp-firefox` (stdlib Go, отдельный модуль `mcp/we-mcp-firefox`, сборка
+`make build-mcp-firefox` → `bin/we-mcp-firefox`, WebDriver BiDi на
+`127.0.0.1`, инструменты `browser_*`) из `servers.yaml` расширения
+`runtime: mcp` или запись
+`mcp.yaml` (`we config mcp add firefox --command we-mcp-firefox`), либо
+сторонний сервер (например `@playwright/mcp --browser firefox`).
+Подключение/замена сервера MUST требовать только конфигурации и установки
+внешнего сервера, без изменения и пересборки исполняемого файла `we`.
+
+Расширения `runtime: mcp`: включённое расширение читает `entry` манифеста
+(`mcp.yaml`/`mcp.json` или иное имя, например `servers.yaml`) как
+`mcp.Config`; серверы из пользовательских расширений (`~/.we/ext`), затем
+из доверенных проектных (`.we/ext`) добавляются к MCP-серверам `we run`,
+TUI и `we doctor`. Явные `~/.we/mcp.yaml` и проектный `.we/mcp.yaml`
+переопределяют одноимённые серверы расширений; `--no-extensions` отключает
+серверы расширений, `--no-mcp` — все MCP-серверы. Невалидные серверы
+расширений пропускаются с предупреждением.
 
 ### 5.5. Skills и шаблоны промптов
 

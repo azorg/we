@@ -10,7 +10,7 @@ permissions:
   exec:
     - firefox
     - firefox-esr
-    - we
+    - we-mcp-firefox
   net:
     - 127.0.0.1
 provides: {}

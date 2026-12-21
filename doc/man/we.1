@@ -86,13 +86,6 @@ List or restore pre-change file snapshots saved by write/edit tools under
 Create an explicit secret-free diagnostic bundle (.tar.gz) with version,
 sanitized report and recent audit entries; prints a warning about content.
 .TP
-.B mcp-server firefox \fR[\fIoptions\fR]
-Run the built-in Firefox MCP server over stdio (WebDriver BiDi on localhost).
-Options: \fB--port\fR, \fB--profile\fR, \fB--headless\fR, \fB--visible\fR,
-\fB--binary\fR, \fB--screenshot-dir\fR, \fB--timeout\fR. Normally started from
-\fImcp.yaml\fR or a \fBruntime: mcp\fR extension; see
-\fBwe config mcp add firefox --builtin firefox\fR.
-.TP
 .B version
 Print version, git hash and build time.
 .TP
@@ -302,7 +295,9 @@ Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \
 .PP
 Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/changelog\fR.
 .PP
-General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/quit\fR, \fB/exit\fR.
+General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Local read-only commands (no LLM call): \fB/pwd\fR shows the absolute session working directory; \fB/ls [ls-arguments...]\fR accepts the same arguments as \fBls\fR (\fB-l\fR, \fB-h\fR, \fB-a\fR, \fB-1\fR, \fB-R\fR, \fB--\fR and more) and passes them without a shell to the system \fBls\fR from \fBPATH\fR in the session working directory (leading \fB~/\fR expands; built-in fallback when \fBls\fR is unavailable). For \fB/ls\fR the \fB-h\fR/\fB--help\fR flags go to \fBls\fR; \fBwe\fR help is \fB/help /ls\fR. Output is a transcript service block (at most 200 lines); \fB@\fR at input searches files recursively (pi-style ranking, \fB.git\fR excluded, \fB.gitignore\fR respected).
 .PP
 Dynamic (when enabled): \fB/skill:<name>\fR and \fB/<prompt-template>\fR.
 .PP
