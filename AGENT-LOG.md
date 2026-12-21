@@ -5756,3 +5756,48 @@
   чужой WIP (новый инструмент `idx`, `internal/perm/service.go`) и падает
   на `TestApprovalTrustMenuFlowAndManageMenu` — к этому изменению не
   относится. Push не выполнялся (`D-07`).
+
+- По замечанию Автора («Работает только Alt+Enter. Справка вводит в
+  заблуждение: `Enter submit, Shift+Enter/Ctrl+J/Ctrl+Enter newline…`»)
+  бриф стартового экрана и `/help` сокращены до терминально-независимых
+  клавиш: `Enter submit, Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit`
+  (`internal/tui/tui.go:1879-1884`, `pkg/i18n/i18n.go` `welcome.brief`,
+  `help.editor_keys` EN/RU) и `Ctrl+J=newline (\+Enter too)` в `/help`;
+  `Shift+Enter`/`Ctrl+Enter` из брифа убраны — они работают только там,
+  где терминал передаёт модификатор (Kitty keyboard protocol или
+  `modifyOtherKeys`), и остаются в `/hotkeys` (фактические привязки),
+  SPEC и руководствах RU/EN с оговоркой; `Alt+Enter` в терминалах без
+  клавиатурного протокола приходит как `ESC+CR` и даёт новую строку, а в
+  терминалах с протоколом — `app.message.followUp`. Golden-кадры
+  пересобраны (`UPDATE_GOLDEN=1 go test ./internal/tui -run TestGoldenFrames`).
+  Проверено живьём (tmux 3.5a): `Ctrl+J` даёт новую строку, `Alt+Enter`
+  (`ESC+CR`) — тоже; `Shift+Enter`/`Ctrl+Enter` в tmux с
+  `extended-keys off` неотличимы от `Enter`. Заведён вопрос Автору:
+  если `Ctrl+J` не работает и в его терминале — клавишу перехватывает
+  терминал/IDE (например, VS Code), это внешнее ограничение; проверить
+  можно `\`+Enter (работает всегда) и `/hotkeys`. Push не выполнялся
+  (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <tui-exit-banner-blank> — пустая строка перед баннером в exit-транскрипте (`D-133`)
+
+- Замечание Автора: «При завершении работы и выводе банера, перед банером
+  не хватает пустой строки». Первопричина: `filterExitTranscriptLines`
+  отбрасывает ведущие пустые строки, а `formatFullscreenExitOutputMode`
+  печатал транскрипт сразу после выхода из alternate screen — баннер
+  прилипал к строке приглашения оболочки.
+- Код: `internal/tui/tui.go` — `formatFullscreenExitOutputMode` пишет
+  ведущий `"\r\n"` перед непустым exit-транскриптом (режим `transcript`);
+  режим `resume-hint` не изменён.
+- Тест: `TestFullscreenExitOutputLeadingBlankLineBeforeBanner`
+  (`internal/tui/components_test.go`) — проверяет ровно одну ведущую
+  пустую строку и неизменность `resume-hint`; до фикса FAIL (проверено
+  временным откатом), после PASS.
+- Документы: `doc/SPEC/SPEC-T-tui-pi-parity.md` §2.2,
+  `doc/ai/quality/DECISIONS.md` `D-133`.
+- Проверки: `go test ./internal/tui -run 'TestFullscreenExitOutput' -count=1`
+  и `-run 'TestFullscreenExitOutput|TestPI' -count=1` PASS;
+  `gofmt -l` пусто; `make blanklines-check` PASS (555 файлов).
+  Полный `go test ./internal/tui -count=1` падает только на чужом WIP
+  `TestApprovalTrustMenuFlowAndManageMenu` (новый инструмент `idx`) —
+  к этому изменению не относится.
+- Push не выполнялся (`D-07`).

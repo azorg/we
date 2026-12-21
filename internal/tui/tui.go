@@ -1878,9 +1878,9 @@ func buildStartupWelcome(colors bool, sections []string) []string {
 
 func startupBrief(lang i18n.Lang) string {
 	if i18n.Resolve(string(lang)) == i18n.RU {
-		return "Введите /help для команд, /config для настроек; Enter — отправить, Shift+Enter/Ctrl+J/Ctrl+Enter — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
+		return "Введите /help для команд, /config для настроек; Enter — отправить, Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
 	}
-	return "Type /help for commands, /config for settings; Enter submit, Shift+Enter/Ctrl+J/Ctrl+Enter newline, Esc clear, Ctrl+C/Ctrl+D exit."
+	return "Type /help for commands, /config for settings; Enter submit, Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit."
 }
 
 func buildStartupWelcomeLang(colors bool, sections []string, lang i18n.Lang) []string {
@@ -2978,10 +2978,15 @@ func formatFullscreenExitOutput(lines []string, sid string) string {
 
 // formatFullscreenExitOutputMode renders transcript+resume hint (transcript)
 // or only the resume hint (resume-hint) after leaving fullscreen mode.
+// A leading blank line separates the exit transcript (banner) from the shell
+// prompt line the command was launched from.
 func formatFullscreenExitOutputMode(lines []string, sid, mode string) string {
 	var b strings.Builder
 	if !strings.EqualFold(strings.TrimSpace(mode), "resume-hint") {
 		lines = filterExitTranscriptLines(lines)
+		if len(lines) > 0 {
+			b.WriteString("\r\n")
+		}
 		for _, l := range lines {
 			b.WriteString(l)
 			b.WriteString("\r\n")

@@ -242,6 +242,23 @@ func TestFullscreenExitOutputDropsStartupHelpAndSections(t *testing.T) {
 	}
 }
 
+func TestFullscreenExitOutputLeadingBlankLineBeforeBanner(t *testing.T) {
+	lines := []string{
+		"", "", " ██╗  ██╗", " We Extend the commons", " v0.0.1+abc", "",
+		"You:", "> hi", "", "Assistant:", "done", "",
+	}
+	out := formatFullscreenExitOutput(lines, "abc")
+	if !strings.HasPrefix(out, "\r\n ██╗  ██╗\r\n") {
+		t.Errorf("exit output missing leading blank line before banner: %q", out)
+	}
+	if strings.HasPrefix(out, "\r\n\r\n") {
+		t.Errorf("exit output has duplicate leading blank lines: %q", out)
+	}
+	if got := formatFullscreenExitOutputMode(lines, "abc", "resume-hint"); got != "resume: we tui --resume abc\r\n" {
+		t.Errorf("resume-hint output changed: %q", got)
+	}
+}
+
 // EOF: "components_test.go"
 
 func TestDifferentialRenderDEC2026(t *testing.T) {
