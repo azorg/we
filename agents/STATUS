@@ -1,1 +1,1 @@
-WORKING bug0050 2026-12-21T21:58:44Z BUG 0050 fix: tabs in rows + row width guard + rule self-heal
+DONE we-tui-keys 2026-12-21T22:58:05Z BUG 0072/0073 fixed: ctrl+enter newline binding+hints+late Kitty reply, backslash-Enter per SPEC; tests+docs; no push

@@ -15,6 +15,26 @@
 
 ## Сделано
 
+- BUG 0072/0073 ИСПРАВЛЕНЫ (2026-12-22, по вопросу Автора о `Ctrl+Enter`):
+  в TUI редакторе `Ctrl+Enter` не давал новую строку (декодировался, но не
+  был привязан в `tui.input.newLine`, подсказки его не упоминали, поздний
+  ответ Kitty-протокола не включал протокол), а `\`+Enter из `REQ-TUI-012`
+  не был реализован. Фикс: дефолт `tui.input.newLine` +
+  `ctrl+enter` (`internal/config/keybindings.go:172`), подсказки/справка/
+  golden/SPEC/руководства (`internal/tui/tui.go`, `pkg/i18n/i18n.go`,
+  `doc/SPEC/SPEC.md` `REQ-TUI-012`, `SPEC-T` §2.1.4/§5.3, `SPEC-C`,
+  `doc/manual/guide.{ru,en}.md`), `enableLateKeyProtocol`
+  (`internal/tui/lifecycle.go:78-87`) + распознавание `CSI ? <flags> u`
+  (`internal/tui/editor.go:1661-1666`), `backslashLineContinuation`
+  (`internal/tui/editor.go:1066-1091`); регресс-тесты
+  `TestDefaultNewLineBindingIncludesCtrlEnter`,
+  `TestNormalizeKeyNameCtrlEnter`, `TestCtrlEnterInsertsNewline`,
+  `TestBackslashEnterContinuesLine`, `TestLateKittyReplyEnablesKeyProtocol`;
+  `doc/ai/bugs/0072.tui-ctrl-enter-newline.md`,
+  `doc/ai/bugs/0073.tui-backslash-enter-newline.md`; чек `UI-069`.
+  Внешнее ограничение: без клавиатурного протокола терминала `Ctrl+Enter`
+  неотличим от `Enter`, `Alt+Enter` приходит как `ESC+CR` (новая строка),
+  `Ctrl+J` работает всегда.
 - BUG 0071 ИСПРАВЛЕН (2026-12-22, по сообщению Автора): цвет
   разделительной линейки истории/футера на вкладке субагентов не
   совпадал с главным окном — разделитель наблюдения (`─ expand ─…`/

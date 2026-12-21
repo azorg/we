@@ -829,7 +829,13 @@ select, Esc closes the menu, Enter accepts and submits. Paste is normalized
 (CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
 inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit;
 `Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
-external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`).
+external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`). A newline in the
+editor: `Ctrl+J` (works in any terminal), `Shift+Enter`/`Ctrl+Enter` (where
+the terminal reports the modifier — Kitty keyboard protocol or
+`modifyOtherKeys`), `\`+Enter (a trailing backslash continues the line, the
+fallback for terminals without `Shift+Enter`) and `Alt+Enter` in terminals
+without the keyboard protocol (legacy ESC+CR); in terminals with the keyboard
+protocol `Alt+Enter` queues a follow-up.
 
 Hotkeys follow pi defaults: `Ctrl+L` opens the model selector (`/model`),
 `Ctrl+P` cycles scoped models forward and `Ctrl+Shift+P`/`Alt+P` backward,

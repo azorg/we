@@ -9,8 +9,8 @@
 
  Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)
 
- Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort,
- Ctrl+C=clear/exit, Ctrl+D=delete/exit,
+ Editor keys: Enter=send, Shift+Enter/Ctrl+J/Ctrl+Enter=newline,
+ Esc=clear/abort, Ctrl+C=clear/exit, Ctrl+D=delete/exit,
    arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word,
  Ctrl+U/K=delete line, Ctrl+Y=yank,
    Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll

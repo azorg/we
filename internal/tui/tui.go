@@ -1878,9 +1878,9 @@ func buildStartupWelcome(colors bool, sections []string) []string {
 
 func startupBrief(lang i18n.Lang) string {
 	if i18n.Resolve(string(lang)) == i18n.RU {
-		return "Введите /help для команд, /config для настроек; Enter — отправить, Shift+Enter/Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
+		return "Введите /help для команд, /config для настроек; Enter — отправить, Shift+Enter/Ctrl+J/Ctrl+Enter — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
 	}
-	return "Type /help for commands, /config for settings; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit."
+	return "Type /help for commands, /config for settings; Enter submit, Shift+Enter/Ctrl+J/Ctrl+Enter newline, Esc clear, Ctrl+C/Ctrl+D exit."
 }
 
 func buildStartupWelcomeLang(colors bool, sections []string, lang i18n.Lang) []string {

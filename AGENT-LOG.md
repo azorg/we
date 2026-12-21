@@ -5690,3 +5690,69 @@
   ./internal/tui -count=1` — PASS.
 - Документы: `doc/ai/bugs/0071.subagent-separator-rule-color.md`.
   Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <tui-newline-keys> — BUG 0072/0073: `Ctrl+Enter` и `\`+Enter дают новую строку в редакторе TUI
+
+- Вопрос Автора: «Почему в we не передается сочетание Ctrl+ENTER? Это
+  проблема we или эмулятора терминала?» → «У меня работает Alt+ENTER,
+  хотя в подсказке Ctrl+ENTER. Смущает только неверная подсказка».
+- BUG 0072 (`REQ-TUI-012`): `ctrl+enter` декодировался
+  (`parseEscapeKeySequence`: `13;5u`/`27;5;13~` → `ctrl+enter`), но не
+  был привязан (`defaultKeybindings["tui.input.newLine"]` =
+  `shift+enter`, `ctrl+j`) и молча терялся в `handleKeyName`; подсказки
+  не упоминали `Ctrl+Enter`; поздний ответ Kitty-протокола
+  (`CSI ? <flags> u`) отбрасывался, а `applyLatePaletteResponses` поднимал
+  `kittyKeys` без `KeyProtocolEnable`. Фикс: дефолт `tui.input.newLine`
+  дополнен `ctrl+enter`, подсказки/справка/golden/SPEC/руководства
+  обновлены (правка Автора в рабочем дереве, включена как есть),
+  добавлен `enableLateKeyProtocol` (`lifecycle.go:78-87`) и распознавание
+  позднего ответа в `dispatchEscape` (`editor.go:1661-1666`).
+- BUG 0073 (`REQ-TUI-012`): `\`+Enter (обход терминалов без
+  `Shift+Enter`) был заявлен в SPEC, но не реализован — `tui.input.submit`
+  отправлял ввод. Фикс: `backslashLineContinuation` (`editor.go:1066-1091`),
+  вызов в ветке `tui.input.submit` (`editor.go:1272-1276`): завершающая
+  обратная косая черта заменяется переносом с одним снимком undo,
+  отправки нет; `\` в середине строки сохраняет семантику `Enter`.
+- Тесты: `internal/config/keybindings_test.go` (`TestDefaultNewLineBindingIncludesCtrlEnter`,
+  `TestNormalizeKeyNameCtrlEnter`), `internal/tui/editor_semantics_test.go`
+  (`TestCtrlEnterInsertsNewline`, `TestBackslashEnterContinuesLine`),
+  `internal/tui/terminal_protocol_test.go` (`TestLateKittyReplyEnablesKeyProtocol`,
+  декодирование `13;5u`/`27;5;13~`). Падение ДО подтверждено временным
+  откатом (дефолт без `ctrl+enter`; отключённые `backslashLineContinuation`
+  и распознавание позднего ответа) — FAIL, после возврата PASS.
+- Документы: `doc/ai/bugs/0072.tui-ctrl-enter-newline.md`,
+  `doc/ai/bugs/0073.tui-backslash-enter-newline.md`;
+  `doc/SPEC/SPEC.md` (`REQ-TUI-012`), `SPEC-T` §2.1.4/§5.3,
+  `SPEC-C` (редактор) — `Ctrl+Enter` (правка Автора);
+  `doc/manual/guide.{ru,en}.md` — клавиши новой строки, `Alt+Enter`
+  (легаси ESC+CR против `app.message.followUp` в терминалах с
+  клавиатурным протоколом); `doc/ai/qa/TUI-CHECKS.tsv` (`UI-069`),
+  `.agents/skills/we-tui-testing/SKILL.md` (диапазон `UI-001..069`).
+- Проверки: `go test ./internal/config ./internal/tui -run
+  'TestDefaultNewLineBindingIncludesCtrlEnter|TestNormalizeKeyNameCtrlEnter|TestCtrlEnterInsertsNewline|TestBackslashEnterContinuesLine|TestLateKittyReplyEnablesKeyProtocol|TestParseEscapeKeySequenceKittyEventTypes'
+  -count=1` — PASS; `gofmt -l -s internal pkg cmd tools` — пусто;
+  `make blanklines-check` (563 файла), `make scaffold-check`,
+  `make docs-i18n-check`, `make glossary-check`, `make trace-check`
+  (250 строк), `make commands-check` (33 команды), `make index-test` —
+  PASS. `make index` пересобран (`doc/ai/index/*` оставлены в дереве: в
+  них попадает параллельный WIP `internal/idx`). В дереве есть чужой WIP
+  (инструмент `idx`: `internal/idx`, `internal/tools/idx.go`,
+  `internal/perm/service.go`, `internal/cmd/*`), из-за него падают
+  `make code-docrefs` (`internal/cmd/help.go` ссылается на `doc/ai/index`)
+  и `TestApprovalTrustMenuFlowAndManageMenu`/`TestPermissionOperationPickersInteractive`
+  (число правил/инструментов изменилось) — к этому изменению не относится
+  и не исправлялось. `make readme-check`: устарели `internal/core`,
+  `internal/session`, `internal/tools`, `pkg/mcp`, `internal/idx` — тоже
+  чужой WIP (`internal/tui`/`internal/config` в списке нет).
+- Внешнее ограничение (не дефект `we`): в терминале без клавиатурного
+  протокола (Kitty `CSI >7u`/`modifyOtherKeys`) `Ctrl+Enter` приходит тем
+  же байтом CR, что и `Enter`; `Alt+Enter` в таком терминале приходит как
+  `ESC+CR` и трактуется как `shift+enter` (новая строка, `editor.go:1489`),
+  а в терминале с протоколом — как `alt+enter` (`app.message.followUp`).
+  `Ctrl+J` работает всегда.
+- Остаток: живая проверка в терминале с Kitty-протоколом не выполнялась
+  (tmux 3.5 с `extended-keys off` модификатор не передаёт) — N/R,
+  unit-покрытие есть. `go test ./internal/tui -count=1` в дереве содержит
+  чужой WIP (новый инструмент `idx`, `internal/perm/service.go`) и падает
+  на `TestApprovalTrustMenuFlowAndManageMenu` — к этому изменению не
+  относится. Push не выполнялся (`D-07`).

@@ -172,7 +172,7 @@ CJK-рунами и принудительный для слов длиннее 
 (мастер `/models`, energy, trust, меню `/config`/`/model`/picker/
 approval/redaction) не записываются ни в одну ветвь и не листают их,
 undo/redo, kill-ring/yank,
-`Shift+Enter`/`Ctrl+J`
+`Shift+Enter`/`Ctrl+J`/`Ctrl+Enter`
 (новая строка), `\`+Enter (обход терминалов без Shift+Enter),
 `Ctrl+G` — внешний редактор с освобождением/восстановлением терминала
 и полной перерисовкой раскладки после выхода (сброс кеша кадра;
@@ -540,7 +540,7 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
   `Alt+Backspace` (слово назад), `Alt+D`/`Alt+Delete` (слово вперёд),
   `Ctrl+U`/`Ctrl+K` (до начала/конца), `Ctrl+Y`/`Alt+Y` (yank),
   `Ctrl+-`/`Ctrl+Z` (undo), `Ctrl+Shift+Z` (redo).
-- ввод/выбор: `Shift+Enter`/`Ctrl+J` (новая строка), `\`+Enter (новая
+- ввод/выбор: `Shift+Enter`/`Ctrl+J`/`Ctrl+Enter` (новая строка), `\`+Enter (новая
   строка), `Enter` (отправить; при открытом autocomplete — принять и
   отправить), `Tab` (autocomplete/accept), `Esc` (закрыть меню/прервать),
   `Ctrl+C` (копировать выделение/очистить; два нажатия в пределах 500 мс

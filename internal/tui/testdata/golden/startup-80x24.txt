@@ -9,8 +9,8 @@
   We Extend the commons
   v0.0.1+abc1234
 
- Type /help for commands, /config for settings; Enter submit, Shift+Enter/Ctrl+J
- newline, Esc clear, Ctrl+C/Ctrl+D exit.
+ Type /help for commands, /config for settings; Enter submit,
+ Shift+Enter/Ctrl+J/Ctrl+Enter newline, Esc clear, Ctrl+C/Ctrl+D exit.
 
  [Context] none
 

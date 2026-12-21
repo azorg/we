@@ -52,13 +52,15 @@ func (s *session) queryTerminalCapabilities() {
 	}
 }
 
+// applyLatePaletteResponses applies capability replies that arrived after the
+// startup query window.
 func (s *session) applyLatePaletteResponses(data string) {
 	if strings.TrimSpace(data) == "" {
 		return
 	}
 	pal, kitty := ParseTerminalCapabilities(data)
 	if kitty {
-		s.kittyKeys = true
+		s.enableLateKeyProtocol()
 	}
 	if pal.Detected {
 		s.terminalPalette = pal
@@ -71,6 +73,17 @@ func (s *session) applyLatePaletteResponses(data string) {
 			}
 		}
 	}
+}
+
+// enableLateKeyProtocol switches on the Kitty keyboard protocol when terminal
+// support is reported after the startup capability window, so modified keys
+// such as Ctrl+Enter still arrive.
+func (s *session) enableLateKeyProtocol() {
+	if s.kittyKeys {
+		return
+	}
+	s.kittyKeys = true
+	_ = s.writeRawOut(KeyProtocolEnable(true))
 }
 
 // suspendTerminal restores the terminal, stops the process with SIGTSTP and

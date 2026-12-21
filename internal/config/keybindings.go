@@ -169,7 +169,7 @@ var defaultKeybindings = map[string][]string{
 	"tui.editor.undo":               {"ctrl+z", "ctrl+-"},
 	"tui.editor.redo":               {"ctrl+shift+z"},
 	"tui.input.submit":              {"enter"},
-	"tui.input.newLine":             {"shift+enter", "ctrl+j"},
+	"tui.input.newLine":             {"shift+enter", "ctrl+j", "ctrl+enter"},
 	"tui.input.tab":                 {"tab"},
 	"tui.select.up":                 {"up"},
 	"tui.select.down":               {"down"},

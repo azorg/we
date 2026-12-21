@@ -53,11 +53,11 @@ func Resolve(setting string) Lang {
 
 var catalogs = map[Lang]map[string]string{
 	EN: {
-		"welcome.brief":       "Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit.",
+		"welcome.brief":       "Type /help for commands, /hotkeys for keys; Enter submit, Shift+Enter/Ctrl+J/Ctrl+Enter newline, Esc clear, Ctrl+C/Ctrl+D exit.",
 		"line.banner":         "we %s — line mode (non-TTY); type /help",
 		"regular.banner":      "we %s — regular mode (native scrollback); type /help",
 		"help.commands":       "Commands:",
-		"help.editor_keys":    "Editor keys: Enter=send, Shift+Enter/Ctrl+J=newline, Esc=clear/abort, Ctrl+C=clear/exit, Ctrl+D=delete/exit,",
+		"help.editor_keys":    "Editor keys: Enter=send, Shift+Enter/Ctrl+J/Ctrl+Enter=newline, Esc=clear/abort, Ctrl+C=clear/exit, Ctrl+D=delete/exit,",
 		"help.editor_keys_2":  "  arrows/Home/End/Ctrl+A/E/B/F=move, Ctrl+W/Alt+Backspace=delete word, Ctrl+U/K=delete line, Ctrl+Y=yank,",
 		"help.editor_keys_3":  "  Up/Down=history, Tab=complete /commands and @files, PgUp/PgDn=scroll transcript, Shift+Tab=thinking.",
 		"help.help_hint":      "Use /help <command> or /<command> --help for command details without executing it.",
@@ -74,11 +74,11 @@ var catalogs = map[Lang]map[string]string{
 		"lang.invalid":        "error: invalid language %q (auto|ru|en)",
 	},
 	RU: {
-		"welcome.brief":       "Введите /help для команд, /hotkeys для клавиш; Enter — отправить, Shift+Enter/Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход.",
+		"welcome.brief":       "Введите /help для команд, /hotkeys для клавиш; Enter — отправить, Shift+Enter/Ctrl+J/Ctrl+Enter — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход.",
 		"line.banner":         "we %s — построчный режим (без TTY); введите /help",
 		"regular.banner":      "we %s — обычный режим (нативный scrollback); введите /help",
 		"help.commands":       "Команды:",
-		"help.editor_keys":    "Клавиши редактора: Enter — отправить, Shift+Enter/Ctrl+J — новая строка, Esc — очистить/прервать, Ctrl+C — очистить/выход, Ctrl+D — удалить/выход,",
+		"help.editor_keys":    "Клавиши редактора: Enter — отправить, Shift+Enter/Ctrl+J/Ctrl+Enter — новая строка, Esc — очистить/прервать, Ctrl+C — очистить/выход, Ctrl+D — удалить/выход,",
 		"help.editor_keys_2":  "  стрелки/Home/End/Ctrl+A/E/B/F — движение, Ctrl+W/Alt+Backspace — удалить слово, Ctrl+U/K — удалить строку, Ctrl+Y — вставить,",
 		"help.editor_keys_3":  "  Up/Down — история, Tab — дополнение /команд и @файлов, PgUp/PgDn — прокрутка, Shift+Tab — thinking.",
 		"help.help_hint":      "Используйте /help <команда> или /<команда> --help для справки без выполнения.",

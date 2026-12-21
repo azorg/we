@@ -1063,6 +1063,33 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 	}
 }
 
+// backslashLineContinuation replaces a trailing backslash that ends the
+// current line with a newline and reports true. It implements the "\"+Enter
+// line continuation used by terminals that cannot report Shift+Enter.
+func (s *session) backslashLineContinuation() bool {
+	i := s.cursor
+	if i <= 0 || i > len(s.editBuffer) {
+		return false
+	}
+	if s.editBuffer[i-1] != '\\' {
+		return false
+	}
+	if i < len(s.editBuffer) && s.editBuffer[i] != '\n' {
+		return false
+	}
+	s.stopCompletionCycle()
+	s.pushUndo()
+	out := make([]rune, 0, len(s.editBuffer))
+	out = append(out, s.editBuffer[:i-1]...)
+	out = append(out, '\n')
+	out = append(out, s.editBuffer[i:]...)
+	s.editBuffer = out
+	s.cursor = i
+	s.resetYankCycle()
+	s.resetPreferredCol()
+	return true
+}
+
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
 	key = normalizeKeyName(key)
 	if s.cfgMenu != nil {
@@ -1243,6 +1270,11 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "app.scroll.bottom":
 		s.scrollBottom()
 	case "tui.input.submit":
+		// "\"+Enter continues the input on a new line instead of submitting:
+		// the fallback for terminals that cannot report Shift+Enter.
+		if s.backslashLineContinuation() {
+			return
+		}
 		line := string(s.editBuffer)
 		s.editBuffer = nil
 		s.cursor = 0
@@ -1624,6 +1656,12 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 		if b, x, y, press, ok := parseSGRMouse(seq); ok {
 			s.handleMouse(b, x, y, press, out)
 		}
+		return
+	}
+	// Late reply to the Kitty keyboard protocol query (CSI ? <flags> u):
+	// enable the protocol so modified keys such as Ctrl+Enter arrive.
+	if strings.HasPrefix(seq, "?") && kittyFlagsRe.MatchString("\x1b["+seq) {
+		s.enableLateKeyProtocol()
 		return
 	}
 	key := ""

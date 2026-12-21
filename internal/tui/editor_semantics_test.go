@@ -329,4 +329,58 @@ func TestTabClosedCompletionAndCommandArgumentCompletion(t *testing.T) {
 	}
 }
 
+// TestCtrlEnterInsertsNewline covers the Ctrl+Enter newline binding: the
+// Kitty (CSI 13;5u) and modifyOtherKeys (CSI 27;5;13~) encodings both decode
+// to "ctrl+enter" and insert a newline with the default keybindings.
+func TestCtrlEnterInsertsNewline(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	ctx := context.Background()
+	for _, seq := range []string{"13;5u", "27;5;13~"} {
+		s := editorTestSession()
+		s.editBuffer = []rune("ab")
+		s.cursor = 2
+		s.dispatchEscape(ctx, seq, 0, nil)
+		if got := string(s.editBuffer); got != "ab\n" {
+			t.Fatalf("seq %q: buffer = %q, want %q", seq, got, "ab\n")
+		}
+	}
+	s := editorTestSession()
+	s.editBuffer = []rune("ab")
+	s.cursor = 2
+	s.handleKeyName(ctx, "ctrl+enter", 0, nil)
+	if got := string(s.editBuffer); got != "ab\n" {
+		t.Fatalf("ctrl+enter key name: buffer = %q, want %q", got, "ab\n")
+	}
+}
+
+// TestBackslashEnterContinuesLine covers the "\"+Enter line continuation: a
+// backslash that ends the current line is replaced by a newline instead of
+// submitting the prompt, while an inner backslash keeps Enter semantics.
+func TestBackslashEnterContinuesLine(t *testing.T) {
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	ctx := context.Background()
+	s := editorTestSession()
+	s.editBuffer = []rune(`ab\`)
+	s.cursor = len(s.editBuffer)
+	s.handleKeyName(ctx, "enter", 0, nil)
+	if got := string(s.editBuffer); got != "ab\n" {
+		t.Fatalf("buffer = %q, want %q", got, "ab\n")
+	}
+	if s.cursor != 3 {
+		t.Errorf("cursor = %d, want 3", s.cursor)
+	}
+	s.insertText("cd")
+	s.handleKeyName(ctx, "enter", 0, nil)
+	if got := string(s.editBuffer); got != "" {
+		t.Fatalf("enter after continued line must submit, buffer = %q", got)
+	}
+	s2 := editorTestSession()
+	s2.editBuffer = []rune(`ab\cd`)
+	s2.cursor = 3
+	s2.handleKeyName(ctx, "enter", 0, nil)
+	if got := string(s2.editBuffer); got != "" {
+		t.Fatalf("inner backslash must keep Enter submit, buffer = %q", got)
+	}
+}
+
 // EOF: "editor_semantics_test.go"
