@@ -113,7 +113,8 @@ func TestRunRedactionAskMaskSendCancel(t *testing.T) {
 			WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
 			Redaction: engine,
 		}, "mail alice@example.com")
-		if err == nil || !strings.Contains(err.Error(), "redaction cancelled by user") || !strings.Contains(err.Error(), "EMAIL") {
+		if !errors.Is(err, ErrRedactionNoApprover) || !strings.Contains(err.Error(), "EMAIL") ||
+			!strings.Contains(err.Error(), "--redaction-policy") || strings.Contains(err.Error(), "cancelled by user") {
 			t.Fatalf("err = %v", err)
 		}
 		if calls != 0 {
@@ -244,6 +245,52 @@ func TestRunRedactionAskOperationalContextAndAudit(t *testing.T) {
 	}
 	if !found {
 		t.Errorf("redaction audit entry missing: %+v", entries)
+	}
+}
+
+// TestRunRedactionAskRequestPreviews is the BUG 0063 regression: the ask
+// request carries masked value previews (never raw values) so the user can
+// tell which values matched before deciding.
+func TestRunRedactionAskRequestPreviews(t *testing.T) {
+	dir := t.TempDir()
+	engine := askTestEngine()
+	var capture captureClient
+	capture.next = func(int, llm.Request) *llm.Response {
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+	}
+	var got RedactionRequest
+	approver := RedactionApproverFunc(func(_ context.Context, req RedactionRequest) (RedactionDecision, error) {
+		got = req
+		return RedactionDecision{Action: RedactionActionMask, Scope: RedactionScopeOnce}, nil
+	})
+	prompt := "password: hunter2 mail alice@example.com"
+	if _, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
+		Redaction: engine, RedactionApprover: approver,
+	}, prompt); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	byKind := map[string]RedactionCandidateSummary{}
+	for _, c := range got.Candidates {
+		byKind[c.Kind] = c
+	}
+	pw, ok := byKind["PASSWORD"]
+	if !ok || len(pw.Previews) != 1 || pw.Previews[0] != "h***2" {
+		t.Fatalf("PASSWORD summary = %+v, want preview h***2", pw)
+	}
+	mail, ok := byKind["EMAIL"]
+	if !ok || len(mail.Previews) != 1 || mail.Previews[0] != "a***m" {
+		t.Fatalf("EMAIL summary = %+v, want preview a***m", mail)
+	}
+	for _, c := range got.Candidates {
+		for _, p := range c.Previews {
+			if strings.Contains(p, "hunter2") || strings.Contains(p, "alice@example.com") {
+				t.Errorf("preview leaked raw value: %q", p)
+			}
+		}
+	}
+	if line := FormatRedactionCandidate(pw); !strings.Contains(line, `PASSWORD ("h***2")`) {
+		t.Errorf("formatted candidate = %q", line)
 	}
 }
 

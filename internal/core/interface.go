@@ -250,10 +250,12 @@ const (
 )
 
 // RedactionCandidateSummary describes one kind of redaction candidate without
-// exposing its raw value.
+// exposing its raw value. Previews holds masked hints (first/last rune with
+// "***" in the middle) so the user can tell which values matched.
 type RedactionCandidateSummary struct {
-	Kind  string
-	Count int
+	Kind     string
+	Count    int
+	Previews []string
 }
 
 // RedactionRequest asks the user to decide how to handle redaction candidates

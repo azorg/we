@@ -708,8 +708,11 @@ global; для `r`/`w` покрытие файлов `c` (только точн�
 approval-строке/футере; то же меню/области `once/session/project/
 global` используются для redaction ASK (`[redaction]`, действие `m`/`a`/
 `d`/Esc, `m`/`a`+`2/3/4` = `maskAll`/`sendAll`, `?` — справка,
-`REQ-SEC-050`, ADR-0030); при политике ≠ `ask` — индикатор в футере/
-статусе;
+`REQ-SEC-050`, ADR-0030); кандидаты в меню показываются с маскированными
+превью значений (первый/последний символ, `***`, до четырёх на тип,
+`REQ-SEC-051`); при политике ≠ `ask` — индикатор в футере/
+статусе; `/redaction status` показывает `redaction: enabled`,
+`effective-policy` и `effective-source: user|project|session`;
 команда `/permissions` (`list`/`allow`/`deny`/`revoke`/`reset`/
 `mode`/`read-all`/`all`) — список активных правил с источником,
 добавление/удаление/сброс, короткие директивы `read-all`/`all` (`all`

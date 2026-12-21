@@ -82,6 +82,24 @@ func TestProjectRedactionPolicyStore(t *testing.T) {
 	}
 }
 
+// TestEffectiveRedactionPolicySource pins the effective-policy source layer
+// reported by `we redaction status` (BUG 0061).
+func TestEffectiveRedactionPolicySource(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	cfg := Default()
+	cfg.Redaction.Policy = "send"
+	if policy, source := EffectiveRedactionPolicySource(cfg, dir, ws); policy != "send" || source != "user" {
+		t.Fatalf("no project entry = %q/%q, want send/user", policy, source)
+	}
+	if err := SetProjectRedactionPolicy(dir, ws, "mask"); err != nil {
+		t.Fatalf("SetProject: %v", err)
+	}
+	if policy, source := EffectiveRedactionPolicySource(cfg, dir, ws); policy != "mask" || source != "project" {
+		t.Fatalf("project entry = %q/%q, want mask/project", policy, source)
+	}
+}
+
 // EOF: "redaction_policy_test.go"
 
 func TestLegacyRedactionKeysRemoved(t *testing.T) {

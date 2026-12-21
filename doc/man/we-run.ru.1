@@ -76,6 +76,12 @@ we-run \- один запрос через цикл агента с инстру
 Режим прав: \fBchat\fR, \fBask\fR (алиас \fBread\-all\fR),
 \fBaccept\-edits\fR или \fBfull\-access\fR (алиас \fBall\fR).
 .TP
+.BI \-\-redaction\-policy " ПОЛИТИКА"
+Политика redaction только на этот запуск: \fBask\fR, \fBmask\fR или
+\fBsend\fR; переопределяет конфигурацию без записи в неё (\fBsend\fR
+печатает предупреждение; неверное значение — код 2). Неинтерактивный
+\fBask\fR без approver'а завершается ошибкой без вызова провайдера.
+.TP
 .B \-\-full\-access, \-\-yolo, \-\-auto
 Дать любые полномочия на этот запуск (равно
 .BR "\-\-permission\-mode full\-access" );

@@ -1,1 +1,1 @@
-DONE assistant 2026-12-21T13:56:59Z BUG 0058 fixed (REQ-TUI-041): scrollbar thumb geometry matches pi (round(view^2/total), min 2 rows, rounded offset); unit scrollbar_thumb_test.go, trace 245 rows, make check PASS (we 0.0.1+4c82bcf, 54 tmux); commit 88a9b5b; no push (D-07)
+DONE agent 2026-12-21T17:00:53Z BUG 0066 fixed: editor input history split into prompt and slash-command streams (TUI + line mode), SPEC REQ-TUI-012/SPEC-T 2.1.4, unit tests + cli/tui PTY/tmux PASS; commit dfb0604; no push (D-07)

@@ -43,6 +43,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs := flag.NewFlagSet("run", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var provider, model, baseURL, apiKey, mode, permission, systemPrompt, thinkingFlag string
+	var redactionPolicy string
 	var appendPrompts stringListFlag
 	var sessionDir, modelsPatterns, tuiMode string
 	var sessSel sessionSelection
@@ -63,6 +64,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	fs.StringVar(&thinkingFlag, "thinking", "", "thinking level: off, minimal, low, medium, high, xhigh, max")
 	fs.Var(&appendPrompts, "append-system-prompt", "append text or file path to the system prompt (repeatable)")
 	fs.StringVar(&permission, "permission-mode", "", "permission mode: chat, ask|read-all, accept-edits, full-access|all")
+	fs.StringVar(&redactionPolicy, "redaction-policy", "", "redaction policy for this run: ask, mask, send (overrides config)")
 	fs.BoolVar(&auto, "auto", false, "allow all tools (same as --permission-mode full-access)")
 	fs.BoolVar(&fullAccess, "full-access", false, "grant all powers for this run (same as --permission-mode full-access)")
 	fs.BoolVar(&yolo, "yolo", false, "alias for --full-access")
@@ -117,6 +119,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	resFlags.applyProcessFlags()
 	if tuiMode != "" && tuiMode != "fullscreen" && tuiMode != "regular" {
 		fmt.Fprintf(streams.Stderr, "we run: invalid --tui-mode %q (fullscreen|regular)\n", tuiMode)
+		return 2
+	}
+	redactionPolicy = strings.ToLower(strings.TrimSpace(redactionPolicy))
+	if redactionPolicy != "" && redactionPolicy != string(redact.PolicyAsk) &&
+		redactionPolicy != string(redact.PolicyMask) && redactionPolicy != string(redact.PolicySend) {
+		fmt.Fprintf(streams.Stderr, "we run: invalid --redaction-policy %q (ask|mask|send)\n", redactionPolicy)
 		return 2
 	}
 	modelPatterns := config.ParseModelPatterns(modelsPatterns)
@@ -182,6 +190,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 1
 	}
 	redaction := redact.New(redactionOptionsForWorkspace(cfg, workDir))
+	if redactionPolicy != "" {
+		redaction.SetPolicy(redact.Policy(redactionPolicy))
+		if redactionPolicy == string(redact.PolicySend) {
+			fmt.Fprintln(streams.Stderr, "we run: warning: redaction policy send for this run (candidates are sent to the provider unmasked)")
+		}
+	}
 	redApprover := newCLIRedactionApprover(streams)
 	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
 	if err != nil {

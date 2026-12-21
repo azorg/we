@@ -1453,14 +1453,16 @@ func (s *session) configRedactionOperation(args []string) string {
 		if style != "surrogate" {
 			style = "placeholder"
 		}
-		effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), s.opts.WorkDir)
+		effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, config.DefaultDir(), s.opts.WorkDir)
 		if s.redaction != nil && s.redaction.SessionPolicy() != "" {
 			effective = string(s.redaction.SessionPolicy())
+			effectiveSource = "session"
 		}
 		lines := []string{
-			"redaction: " + enabledWord(cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend),
+			"redaction: " + enabledWord(true),
 			"policy: " + cfg.Redaction.EffectivePolicy(),
 			"effective-policy: " + effective,
+			"effective-source: " + effectiveSource,
 			"entities: " + strings.Join(cfg.Redaction.Entities, ","),
 			fmt.Sprintf("allowlist: %d", len(cfg.Redaction.Allowlist)),
 			fmt.Sprintf("tags: %d", len(cfg.Redaction.Tags)),
@@ -1509,14 +1511,16 @@ func (s *session) configRedactionOperation(args []string) string {
 
 func (s *session) configRedactionPolicy(args []string) string {
 	cfg := s.cfg
-	effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), s.opts.WorkDir)
+	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, config.DefaultDir(), s.opts.WorkDir)
 	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
 		effective = string(s.redaction.SessionPolicy())
+		effectiveSource = "session"
 	}
 	show := func(prefix string) string {
 		lines := []string{
 			prefix + "policy: " + cfg.Redaction.EffectivePolicy(),
 			prefix + "effective-policy: " + effective,
+			prefix + "effective-source: " + effectiveSource,
 		}
 		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err == nil && proj != "" {
 			lines = append(lines, prefix+"project-policy: "+proj)

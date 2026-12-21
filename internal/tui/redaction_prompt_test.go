@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/redact"
 )
@@ -126,6 +127,47 @@ func TestConfigRedactionPolicyAndResetCommands(t *testing.T) {
 	s.redaction.SetSessionPolicy("")
 	if marker := s.redactionPolicyMarker(); marker != "" {
 		t.Fatalf("ask policy marker = %q", marker)
+	}
+}
+
+// TestRedactionStatusEnabledWithSendPolicy is the BUG 0061 regression for the
+// TUI /redaction status view: engine always enabled, effective source shown.
+func TestRedactionStatusEnabledWithSendPolicy(t *testing.T) {
+	s := setupTestSession(t)
+	s.cfg.Redaction.Policy = "send"
+	out := s.handleCommand("/redaction status")
+	if !strings.Contains(out, "redaction: enabled") || !strings.Contains(out, "policy: send") ||
+		!strings.Contains(out, "effective-source: user") || strings.Contains(out, "redaction: disabled") {
+		t.Fatalf("status with send policy = %q", out)
+	}
+	if err := config.SetProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir, "mask"); err != nil {
+		t.Fatalf("set project policy: %v", err)
+	}
+	out = s.handleCommand("/redaction status")
+	if !strings.Contains(out, "effective-policy: mask") || !strings.Contains(out, "effective-source: project") {
+		t.Fatalf("status with project policy = %q", out)
+	}
+	s.redaction.SetSessionPolicy(redact.PolicyMask)
+	out = s.handleCommand("/redaction status")
+	if !strings.Contains(out, "effective-source: session") {
+		t.Fatalf("status with session policy = %q", out)
+	}
+}
+
+// TestRedactionPromptShowsMaskedPreviews is the BUG 0063 TUI regression: the
+// ask prompt renders masked value previews and never a raw value.
+func TestRedactionPromptShowsMaskedPreviews(t *testing.T) {
+	req := core.RedactionRequest{
+		Candidates: []core.RedactionCandidateSummary{{Kind: "PASSWORD", Count: 1, Previews: []string{"h***2"}}},
+		Total:      1,
+	}
+	lines := strings.Join(redactionPromptLines(req, "action", ""), "\n")
+	if !strings.Contains(lines, `PASSWORD ("h***2")`) || strings.Contains(lines, "hunter2") {
+		t.Fatalf("prompt lines = %q", lines)
+	}
+	decision := redactionDecisionLine(core.RedactionDecision{Action: core.RedactionActionMask, Scope: core.RedactionScopeOnce}, req)
+	if !strings.Contains(decision, `PASSWORD ("h***2")`) {
+		t.Fatalf("decision line = %q", decision)
 	}
 }
 

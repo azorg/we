@@ -154,6 +154,7 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "no-mcp", Type: "bool", Desc: "do not start configured MCP servers"},
 				{Name: "no-context-files", Type: "bool", Desc: "do not load AGENTS.md/CLAUDE.md context files (alias -nc)"},
 				{Name: "preview-request", Type: "bool", Desc: "print the masked provider request and exit without sending"},
+				{Name: "redaction-policy", Type: "string", Desc: "redaction policy for this run: ask, mask, send (overrides config)"},
 				{Name: "verbose", Type: "bool", Desc: "force verbose startup diagnostics and debug logging"},
 				{Name: "log-level", Type: "string", Desc: "logger level: debug, info, warn, error"},
 				{Name: "offline", Type: "bool", Desc: "disable startup network operations (same as WE_OFFLINE=1)"},

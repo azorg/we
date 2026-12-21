@@ -129,6 +129,25 @@ func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string {
 	return base
 }
 
+// EffectiveRedactionPolicySource resolves the effective policy for workspace
+// and reports the layer it came from: "project" when the user-owned project
+// store overrides the base policy, otherwise "user".
+func EffectiveRedactionPolicySource(cfg Config, dir, workspace string) (string, string) {
+	policy := EffectiveRedactionPolicy(cfg, dir, workspace)
+	ws := canonicalRedactionWorkspace(workspace)
+	if ws == "" {
+		return policy, "user"
+	}
+	store, err := loadRedactionPolicyFile(dir)
+	if err != nil {
+		return policy, "user"
+	}
+	if entry, ok := store.Projects[ws]; ok && strings.TrimSpace(entry.Policy) != "" {
+		return policy, "project"
+	}
+	return policy, "user"
+}
+
 // ProjectRedactionPolicy returns the user-owned project policy for workspace or "".
 func ProjectRedactionPolicy(dir, workspace string) (string, error) {
 	ws := canonicalRedactionWorkspace(workspace)

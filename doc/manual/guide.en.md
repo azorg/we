@@ -564,9 +564,17 @@ more questions in that scope without globally disabling redaction.
 `project`/`global` decisions are stored on the user side
 (`~/.we/redaction.yaml`, 0600, keyed by canonical workspace); project
 `.we/config.yaml` may only narrow (`ask`/`mask`), never `send`; `session`
-lives in memory. Without an interactive approver, `ask` cancels/errors
-without calling the provider; explicit `mask`/`send` policies need no
-dialog.
+lives in memory. Without an interactive approver, `ask` fails with an
+explicit error (reason: no interactive approver, candidate kinds and the
+`--redaction-policy mask|send` hint) without calling the provider; explicit
+`mask`/`send` policies need no dialog. `we run --redaction-policy
+ask|mask|send` overrides the policy for this run only (never persisted;
+`send` warns) — convenient for CI/benchmarks without editing
+`~/.we/config.yaml`. The `ask` menu shows masked previews of matched values
+(first/last character, `***`, for example `PASSWORD ("h***2")`); raw values
+are never logged or audited. `we redaction status` prints `redaction:
+enabled`, `effective-policy` and `effective-source: user|project` (a
+project entry narrowed the user policy).
 
 Operational context is neither masked nor questioned: the workspace/cwd and
 paths inside it, relative paths, code/file names, public URLs/domains without
@@ -600,6 +608,7 @@ we config redaction.policy ask          # ask|mask|send
 we config redaction.markers.prefix "#["  # warns about Rust
 we config redaction.style surrogate
 we run --preview-request "check @README.md"   # masked provider request, no send
+we run --redaction-policy mask "check @README.md"  # redaction policy for this run
 ```
 
 Configuration keys:

@@ -20,6 +20,7 @@ on top of this core in later slices.
 - [Variables](#variables)
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
+- [func FormatRedactionCandidate](#FormatRedactionCandidate)
 - [func PreviewRequest](#PreviewRequest)
 - [type Agent](#Agent)
   - [func NewAgent](#NewAgent)
@@ -93,6 +94,15 @@ at the redaction prompt. The provider is not called.
 var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
 ```
 
+<a name="ErrRedactionNoApprover"></a>
+ErrRedactionNoApprover is returned when policy ask has candidates but no
+interactive approver is configured (headless/CI run). The provider is not
+called; the caller must choose mask/send explicitly (BUG 0060).
+
+```go
+var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive approver")
+```
+
 <a name="DirectoryCapability"></a>
 ## func [DirectoryCapability](<loop.go#L442-L451>)
 
@@ -113,6 +123,16 @@ cover write/edit. Other tools cannot receive directory grants.
 
 ```go
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
+```
+
+<a name="FormatRedactionCandidate"></a>
+## func [FormatRedactionCandidate](<redaction_gate.go#L151-L165>)
+
+FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
+kind, count when greater than one, and masked value previews (BUG 0063).
+
+```go
+func FormatRedactionCandidate(c RedactionCandidateSummary) string
 ```
 
 <a name="PreviewRequest"></a>
@@ -517,7 +537,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L500-L503>)
+## type [Loop](<interface.go#L502-L505>)
 
 Loop is the agent-loop component contract.
 
@@ -541,7 +561,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L352-L497>)
+## type [Options](<interface.go#L354-L499>)
 
 Options configures one agent loop run.
 
@@ -848,7 +868,7 @@ const (
 ```
 
 <a name="RedactionApprover"></a>
-## type [RedactionApprover](<interface.go#L273-L275>)
+## type [RedactionApprover](<interface.go#L275-L277>)
 
 RedactionApprover asks the user how to handle redaction candidates.
 
@@ -859,7 +879,7 @@ type RedactionApprover interface {
 ```
 
 <a name="RedactionApproverFunc"></a>
-## type [RedactionApproverFunc](<interface.go#L278>)
+## type [RedactionApproverFunc](<interface.go#L280>)
 
 RedactionApproverFunc adapts a function to RedactionApprover.
 
@@ -868,7 +888,7 @@ type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (Reda
 ```
 
 <a name="RedactionApproverFunc.ApproveRedaction"></a>
-### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L281-L283>)
+### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L283-L285>)
 
 ApproveRedaction implements RedactionApprover.
 
@@ -877,20 +897,22 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
 ```
 
 <a name="RedactionCandidateSummary"></a>
-## type [RedactionCandidateSummary](<interface.go#L254-L257>)
+## type [RedactionCandidateSummary](<interface.go#L255-L259>)
 
 RedactionCandidateSummary describes one kind of redaction candidate without
-exposing its raw value.
+exposing its raw value. Previews holds masked hints (first/last rune with
+"***" in the middle) so the user can tell which values matched.
 
 ```go
 type RedactionCandidateSummary struct {
-	Kind  string
-	Count int
+	Kind     string
+	Count    int
+	Previews []string
 }
 ```
 
 <a name="RedactionDecision"></a>
-## type [RedactionDecision](<interface.go#L267-L270>)
+## type [RedactionDecision](<interface.go#L269-L272>)
 
 RedactionDecision is the user's redaction menu answer.
 
@@ -902,7 +924,7 @@ type RedactionDecision struct {
 ```
 
 <a name="RedactionRequest"></a>
-## type [RedactionRequest](<interface.go#L261-L264>)
+## type [RedactionRequest](<interface.go#L263-L266>)
 
 RedactionRequest asks the user to decide how to handle redaction candidates
 before an outbound provider request.
@@ -970,7 +992,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SubagentInfo"></a>
-## type [SubagentInfo](<interface.go#L287-L318>)
+## type [SubagentInfo](<interface.go#L289-L320>)
 
 SubagentInfo is a state snapshot of one subagent run, carried by
 subagent_start and subagent_end events (REQ-AGENT-005).
@@ -1011,7 +1033,7 @@ type SubagentInfo struct {
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L321-L346>)
+## type [SubagentRequest](<interface.go#L323-L348>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -1045,7 +1067,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L349>)
+## type [SubagentRunner](<interface.go#L351>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 

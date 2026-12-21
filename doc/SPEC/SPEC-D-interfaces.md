@@ -34,7 +34,7 @@ we <command> [options] [args...]
 |---|---|
 | Режим/вывод | `-p/--print`, `--mode text|json|rpc`, `--export <file> [out]` |
 | Модель | `--provider <name>`, `--model <pattern>`, `--models <patterns>`, `--thinking <level>`, `--api-key <key>`, `--list-models [search]` |
-| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `we permissions ...` |
+| Права/режим | `--permission-mode chat|ask|accept-edits|full-access`, `--full-access`, `--yolo`, `--auto` (алиас full-access), `--redaction-policy ask|mask|send` (переопределение политики redaction на запуск, `REQ-SEC-051`, ADR-0037), `we permissions ...` |
 | Сессии | `-c/--continue`, `-r/--resume`, `--session <path|id>`, `--session-id <id>`, `--fork <path|id>`, `--session-dir <dir>`, `--agent-dir <dir>`, `--no-session`, `-n/--name <name>` |
 | Инструменты | `-t/--tools <list>`, `-xt/--exclude-tools <list>`, `-nt/--no-tools`, `-nbt/--no-builtin-tools` |
 | Ресурсы | `-e/--extension <path>`, `-ne/--no-extensions`, `--no-mcp`, `--skill <path>`, `-ns/--no-skills`, `--prompt-template <path>`, `-np/--no-prompt-templates`, `--theme <path>`, `--use-theme <name>`, `--no-themes`, `-nc/--no-context-files` |
@@ -215,7 +215,9 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   и операции команды `redaction`. Проектные политики — в пользовательском хранилище
   `~/.we/redaction.yaml` (0600, по каноническому workspace); проектный
   `.we/config.yaml` может только ужесточать (`ask`/`mask`), не `send`.
-- CLI: `we redaction status|policy|reset|preview` — статус,
+- CLI: `we redaction status|policy|reset|preview` — статус
+  (`redaction: enabled`, `policy`, `effective-policy`, `effective-source:
+  user|project`, `project-policy`; `--json` — те же поля),
   эффективная политика по областям, сброс и маскированный предпросмотр
   без отправки (provider-форма); настройки
   меняются через `we config redaction.*` / `... redaction.* <значение>` /
@@ -230,11 +232,15 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   inline-меню в едином стиле approval/trust (`[redaction]`, действие
   `m`/`a`/`d`/Esc и область `1 once`/`2 session`/`3 project`/
   `4 global`, `?` — справка; `m`/`a` + `2/3/4` = `maskAll`/`sendAll`),
+  кандидаты показываются с маскированными превью значений (первый/последний
+  символ, `***`, до четырёх на тип, без сырых значений),
   один вопрос на исходящий запрос; при политике ≠ `ask` — индикатор в
   футере/статусе; `#[...]` при `prefix: "#["` — с предупреждением о
-  Rust. В неинтерактивном режиме без approver'а `ask` — отмена/ошибка
-  без вызова провайдера; в RPC/расширениях — событие запроса решения и
-  ответ `mask|send|cancel` + `scope` без сырых значений; маскирование
+  Rust. В неинтерактивном режиме без approver'а `ask` — ошибка с
+  указанием причины/типов и `--redaction-policy mask|send` без вызова
+  провайдера; в RPC/расширениях — событие запроса решения (кандидаты:
+  `kind`, `count`, `previews`) и ответ `mask|send|cancel` + `scope` без
+  сырых значений; маскирование
   действует для всех провайдеров/режимов.
 
 ### 2.5. Совместимость флагов/расширений

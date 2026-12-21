@@ -32,6 +32,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func DeleteAPIKey](#DeleteAPIKey)
 - [func Docs](#Docs)
 - [func EffectiveRedactionPolicy](#EffectiveRedactionPolicy)
+- [func EffectiveRedactionPolicySource](#EffectiveRedactionPolicySource)
 - [func Find](#Find)
 - [func FormatIntMap](#FormatIntMap)
 - [func FormatRedactionTags](#FormatRedactionTags)
@@ -805,6 +806,17 @@ then overridden by the user-owned project-scope decision, if present.
 func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
 ```
 
+<a name="EffectiveRedactionPolicySource"></a>
+## func [EffectiveRedactionPolicySource](<redaction_policy.go#L135-L149>)
+
+EffectiveRedactionPolicySource resolves the effective policy for workspace
+and reports the layer it came from: "project" when the user-owned project
+store overrides the base policy, otherwise "user".
+
+```go
+func EffectiveRedactionPolicySource(cfg Config, dir, workspace string) (string, string)
+```
+
 <a name="Find"></a>
 ## func [Find](<config.go#L531-L539>)
 
@@ -1142,7 +1154,7 @@ func ProbeEndpoint(baseURL string) (bool, string)
 ```
 
 <a name="ProjectRedactionPolicy"></a>
-## func [ProjectRedactionPolicy](<redaction_policy.go#L133-L146>)
+## func [ProjectRedactionPolicy](<redaction_policy.go#L152-L165>)
 
 ProjectRedactionPolicy returns the user-owned project policy for workspace or "".
 
@@ -1188,7 +1200,7 @@ func Reset(dir string) ([]string, error)
 ```
 
 <a name="ResetProjectRedactionPolicy"></a>
-## func [ResetProjectRedactionPolicy](<redaction_policy.go#L170-L184>)
+## func [ResetProjectRedactionPolicy](<redaction_policy.go#L189-L203>)
 
 ResetProjectRedactionPolicy removes the project-scope decision for workspace.
 
@@ -1277,7 +1289,7 @@ func ScrollLineChoices() []string
 ```
 
 <a name="SetProjectRedactionPolicy"></a>
-## func [SetProjectRedactionPolicy](<redaction_policy.go#L149-L167>)
+## func [SetProjectRedactionPolicy](<redaction_policy.go#L168-L186>)
 
 SetProjectRedactionPolicy stores a project-scope decision for workspace.
 
@@ -2651,7 +2663,7 @@ type RedactionMarkersConfig struct {
 ```
 
 <a name="RedactionPolicy"></a>
-## type [RedactionPolicy](<redaction_policy.go#L187>)
+## type [RedactionPolicy](<redaction_policy.go#L206>)
 
 RedactionPolicy is a local alias to keep policy values typed in this file.
 

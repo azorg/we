@@ -22,15 +22,7 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 	}
 	reader := bufio.NewReader(f)
 	return core.RedactionApproverFunc(func(_ context.Context, req core.RedactionRequest) (core.RedactionDecision, error) {
-		parts := make([]string, 0, len(req.Candidates))
-		for _, c := range req.Candidates {
-			if c.Count > 1 {
-				parts = append(parts, fmt.Sprintf("%s x%d", c.Kind, c.Count))
-			} else {
-				parts = append(parts, c.Kind)
-			}
-		}
-		summary := strings.Join(parts, ", ")
+		summary := redactionCandidateSummary(req)
 		stage := "action"
 		var action core.RedactionAction
 		for {
@@ -87,6 +79,16 @@ func newCLIRedactionApprover(streams IO) core.RedactionApprover {
 			}
 		}
 	})
+}
+
+// redactionCandidateSummary renders candidate kinds, counts and masked value
+// previews for the interactive CLI redaction menu.
+func redactionCandidateSummary(req core.RedactionRequest) string {
+	parts := make([]string, 0, len(req.Candidates))
+	for _, c := range req.Candidates {
+		parts = append(parts, core.FormatRedactionCandidate(c))
+	}
+	return strings.Join(parts, ", ")
 }
 
 // EOF: "redaction_approver.go"

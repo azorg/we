@@ -80,4 +80,57 @@ func TestConfigRedactionPolicyOperations(t *testing.T) {
 	}
 }
 
+// TestRedactionStatusMatchesEffectivePolicy is the BUG 0061 regression test:
+// the status of an always-enabled engine reports the effective policy and its
+// source (project store overriding the user policy) instead of "disabled".
+func TestRedactionStatusMatchesEffectivePolicy(t *testing.T) {
+	agentDir := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	t.Setenv("WE_PROVIDER", "")
+	t.Setenv("WE_MODEL", "")
+	t.Chdir(ws)
+
+	code, out, errOut := runMainWithIO(t, "", "redaction", "status")
+	if code != 0 || !strings.Contains(out, "redaction: enabled") || !strings.Contains(out, "effective-source: user") {
+		t.Fatalf("default status: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "config", "redaction.policy", "send")
+	if code != 0 || !strings.Contains(out, "send") {
+		t.Fatalf("set user send: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "policy", "set", "mask", "--scope", "project")
+	if code != 0 || !strings.Contains(out, "effective-policy: mask") {
+		t.Fatalf("set project mask: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "status")
+	if code != 0 || strings.Contains(out, "redaction: disabled") {
+		t.Fatalf("status: code=%d out=%q err=%q", code, out, errOut)
+	}
+	for _, want := range []string{
+		"redaction: enabled",
+		"policy: send",
+		"effective-policy: mask",
+		"effective-source: project",
+		"project-policy: mask",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("status missing %q:\n%s", want, out)
+		}
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "status", "--json")
+	if code != 0 || !strings.Contains(out, `"enabled": true`) || !strings.Contains(out, `"effective-source": "project"`) {
+		t.Fatalf("status json: code=%d out=%q err=%q", code, out, errOut)
+	}
+	// The project store is the only override: reset restores the user policy.
+	code, out, errOut = runMainWithIO(t, "", "redaction", "reset", "--scope", "project")
+	if code != 0 {
+		t.Fatalf("reset project: code=%d out=%q err=%q", code, out, errOut)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "status")
+	if code != 0 || !strings.Contains(out, "effective-policy: send") || !strings.Contains(out, "effective-source: user") {
+		t.Fatalf("status after reset: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
 // EOF: "redaction_policy_test.go"

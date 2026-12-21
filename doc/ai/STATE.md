@@ -15,6 +15,45 @@
 
 ## Сделано
 
+- `BUG 0060/0061/0062/0063` ИСПРАВЛЕНЫ (2026-12-21; ADR-0037, `D-126`,
+  протокол `doc/ai/qa/0045.redaction-observability.md`): `we redaction
+  status`/`/redaction status` показывают `redaction: enabled`,
+  `effective-policy` и `effective-source: user|project|session`
+  (`config.EffectiveRedactionPolicySource`, BUG 0061); неинтерактивный
+  `ask` без approver'а — явная ошибка `core.ErrRedactionNoApprover` с
+  типами кандидатов и подсказкой `--redaction-policy mask|send` (не
+  «cancelled by user»), провайдер не вызывается; `we run
+  --redaction-policy ask|mask|send` переопределяет политику только на
+  запуск (не persist, `send` — предупреждение, неверное значение — код 2)
+  (BUG 0060); `validNumericContext` отклоняет digit-run в дробных/
+  экспоненциальных/hex-литералах до Luhn (CARD/INN/BANK, BUG 0062);
+  `RedactionCandidateSummary.Previews` + `redact.PreviewValue` +
+  `core.FormatRedactionCandidate` показывают маскированные превью
+  кандидатов в меню `ask` CLI/TUI/RPC (`redaction_ask` — `previews`) без
+  сырых значений (BUG 0063); `REQ-SEC-044/050/051`, `AC-SEC-06`,
+  `SPEC-C` §4.0a, `SPEC-D` §2.2/§2.4b, `SPEC-T` §5.3a; тесты
+  `internal/redact/{false_positive,preview}_test.go`,
+  `internal/config/redaction_policy_test.go`,
+  `internal/core/redaction_ask_test.go`,
+  `internal/cmd/{redaction_policy,redaction_run_policy,redaction_approver}_test.go`,
+  `internal/tui/redaction_prompt_test.go`; `make check` PASS (54 tmux).
+- `BUG 0066` ИСПРАВЛЕН (2026-12-21): история ввода редактора разделена на
+  две независимые ветви — запросы к LLM/агенту и `/`-команды
+  (`internal/tui/editor.go`: `historyStream`/`cmdHist`, `internal/cliui`:
+  `LineHistory`/`SplitHistory` в line-режиме); `Up/Down` листают ветвь по
+  текущему вводу редактора без смешения, модальные ответы не пишутся ни в
+  одну ветвь; `REQ-TUI-012`, `SPEC-T` §2.1.4/§3.1, `SPEC-C` §3; тесты
+  `internal/tui/input_history_split_test.go`,
+  `internal/cliui/split_history_test.go`, протокол
+  `doc/ai/qa/0044.editor-history-split.md`; `make cli-pty-check`,
+  `make tui-pty-check`, `make tui-tmux-check` PASS; `make check` — все
+  гейты PASS, кроме `internal/redact` (чужие незакоммиченные правки
+  BUG 0062).
+- `BUG 0065` ИСПРАВЛЕН (2026-12-21): схемы инструментов нормализуются на
+  границе `internal/llm` в корректный JSON Schema object во всех 4 провайдерах
+  и в обоих путях (`internal/llm/tools_schemas.go`), `REQ-LLM-017`;
+  тесты `internal/llm/tools_schemas*_test.go`, протокол
+  `doc/ai/qa/0042.tool-schema-properties.md`; `make check` PASS.
 - Инициализирован репозиторий we, подключён `origin`
   `git@github.com:azorg/we.git` поверх начального коммита `Initial commit`.
 - Взят каркас `ai-rnd` (сценарий C, greenfield): `AGENTS.md`,

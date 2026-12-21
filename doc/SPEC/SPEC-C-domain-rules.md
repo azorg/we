@@ -188,9 +188,20 @@
   `we config redaction.policy send`,
   `/config redaction.policy send`)
   с предупреждением/записью в аудит; неинтерактивный `ask` без
-  approver'а — отмена/ошибка без вызова провайдера; preview (`we redaction
+  approver'а — явная ошибка (не «cancelled by user») без вызова провайдера
+  с подсказкой `--redaction-policy mask|send`; preview (`we redaction
   preview`/`/redaction preview`, `/preview-request`) и
   список сущностей доступны без отправки.
+- Наблюдаемость и headless-управление (`REQ-SEC-051`, ADR-0037):
+  `we redaction status`/`/redaction status` показывают
+  `redaction: enabled` (движок включён всегда), `effective-policy` для
+  workspace и `effective-source: user|project|session`; `we run
+  --redaction-policy ask|mask|send` переопределяет политику только на
+  запуск (не persist; `send` — с предупреждением); меню `ask`
+  (CLI/TUI/RPC) показывает маскированные превью значений кандидатов
+  (первый/последний символ, `***`, до четырёх на тип) и никогда — сырое
+  значение. Числовые литералы (дробные/экспоненциальные/hex) не дают
+  кандидатов CARD/INN/BANK (BUG 0062).
 
 ### 4.0b. Полное управление конфигурацией и оформление TUI (D-27/план 0008, ADR-0022)
 

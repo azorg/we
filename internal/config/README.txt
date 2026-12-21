@@ -360,6 +360,11 @@ func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
     the user configuration is narrowed by the project config (already loaded)
     and then overridden by the user-owned project-scope decision, if present.
 
+func EffectiveRedactionPolicySource(cfg Config, dir, workspace string) (string, string)
+    EffectiveRedactionPolicySource resolves the effective policy for workspace
+    and reports the layer it came from: "project" when the user-owned project
+    store overrides the base policy, otherwise "user".
+
 func Find(dir string) string
     Find returns the first existing config file in dir or "".
 

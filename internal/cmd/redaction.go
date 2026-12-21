@@ -55,12 +55,23 @@ func runRedactionStatus(streams IO, args []string) int {
 	}
 	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 	wd, _ := os.Getwd()
-	effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), wd)
+	wsCfg, err := config.LoadWorkspace("", wd, projectTrusted(wd))
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we redaction status: %v\n", err)
+		return 1
+	}
+	effective, effectiveSource := config.EffectiveRedactionPolicySource(wsCfg, config.DefaultDir(), wd)
+	if effectiveSource == "user" && wsCfg.Redaction.EffectivePolicy() != cfg.Redaction.EffectivePolicy() {
+		effectiveSource = "project"
+	}
 	projPolicy, _ := config.ProjectRedactionPolicy(config.DefaultDir(), wd)
+	// The redaction engine is always enabled (explicit markers/tags are
+	// always masked); redaction.policy only selects candidate handling.
 	payload := map[string]any{
-		"enabled":          cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend,
+		"enabled":          true,
 		"policy":           cfg.Redaction.EffectivePolicy(),
 		"effective-policy": effective,
+		"effective-source": effectiveSource,
 		"project-policy":   projPolicy,
 		"entities":         cfg.Redaction.Entities,
 		"allowlist":        len(cfg.Redaction.Allowlist),
@@ -76,9 +87,10 @@ func runRedactionStatus(streams IO, args []string) int {
 	if asJSON {
 		return writeJSON(streams, payload)
 	}
-	fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend))
+	fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(true))
 	fmt.Fprintf(streams.Stdout, "policy: %s\n", cfg.Redaction.EffectivePolicy())
 	fmt.Fprintf(streams.Stdout, "effective-policy: %s\n", effective)
+	fmt.Fprintf(streams.Stdout, "effective-source: %s\n", effectiveSource)
 	if projPolicy != "" {
 		fmt.Fprintf(streams.Stdout, "project-policy: %s\n", projPolicy)
 	}
@@ -212,9 +224,11 @@ func runRedactionPolicy(streams IO, args []string) int {
 		wd, _ = os.Getwd()
 	}
 	projPolicy, _ := config.ProjectRedactionPolicy(config.DefaultDir(), wd)
+	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, config.DefaultDir(), wd)
 	payload := map[string]any{
 		"policy":           cfg.Redaction.EffectivePolicy(),
-		"effective-policy": config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), wd),
+		"effective-policy": effective,
+		"effective-source": effectiveSource,
 		"project-policy":   projPolicy,
 		"scope":            scope,
 	}
@@ -223,6 +237,7 @@ func runRedactionPolicy(streams IO, args []string) int {
 	}
 	fmt.Fprintf(streams.Stdout, "policy: %s\n", payload["policy"])
 	fmt.Fprintf(streams.Stdout, "effective-policy: %s\n", payload["effective-policy"])
+	fmt.Fprintf(streams.Stdout, "effective-source: %s\n", effectiveSource)
 	if projPolicy != "" {
 		fmt.Fprintf(streams.Stdout, "project-policy: %s\n", projPolicy)
 	}

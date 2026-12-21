@@ -30,15 +30,15 @@ var defaultPatterns = []pattern{
 	{kind: "URL", re: regexp.MustCompile(`(?i)\b(?:https?|ftp|file)://[^\s"'<>)\]]+`), group: 0},
 	{kind: "PHONE", re: regexp.MustCompile(`(?:^|[^\d])((?:\+7|8)[\s\-]*\(?\d{3}\)?[\s\-]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2})(?:[^\d]|$)`), group: 1, check: validRUIDPhone},
 	{kind: "PHONE", re: regexp.MustCompile(`(?:^|[^\d])(\+\d[\d\s().-]{7,}\d)(?:[^\d]|$)`), group: 1, check: validPhone},
-	{kind: "CARD", re: regexp.MustCompile(`(?:^|[^\d])(\d(?:[ -]?\d){12,18})(?:[^\d]|$)`), group: 1, check: validLuhn},
+	{kind: "CARD", re: regexp.MustCompile(`(?:^|[^\d])(\d(?:[ -]?\d){12,18})(?:[^\d]|$)`), group: 1, check: validLuhn, ctxCheck: validNumericContext},
 	{kind: "BANK", re: regexp.MustCompile(`\b([A-Z]{2}\d{2}[A-Z0-9]{10,30})\b`), group: 1, check: validIBAN},
 	{kind: "BANK", re: regexp.MustCompile(`(?i)(?:бик|bik)[\s:№#-]*(\d{9})(?:[^\d]|$)`), group: 1},
-	{kind: "BANK", re: regexp.MustCompile(`(?:^|[^\d])(\d{20})(?:[^\d]|$)`), group: 1},
+	{kind: "BANK", re: regexp.MustCompile(`(?:^|[^\d])(\d{20})(?:[^\d]|$)`), group: 1, ctxCheck: validNumericContext},
 	{kind: "GEO", re: regexp.MustCompile(`(?:^|[^\d])([+-]?\d{1,3}\.\d{4,}\s*[,;]\s*[+-]?\d{1,3}\.\d{4,})(?:[^\d]|$)`), group: 1, check: validGeo},
 	{kind: "PASSPORT", re: regexp.MustCompile(`(?i)паспорт[^\d\n]{0,30}(\d{2}\s?\d{2}\s*(?:№|#|N)?\s*\d{6})(?:[^\d]|$)`), group: 1, check: validPassport},
 	{kind: "PASSPORT", re: regexp.MustCompile(`(?:^|[^\d])(\d{2}\s+\d{2}\s*(?:№|#|N)?\s*\d{6}|\d{4}\s+(?:№|#|N)?\s*\d{6})(?:[^\d]|$)`), group: 1, check: validPassport},
 	{kind: "SNILS", re: regexp.MustCompile(`(?:^|[^\d])(\d{3}-\d{3}-\d{3}[ -]?\d{2})(?:[^\d]|$)`), group: 1, check: validSNILS},
-	{kind: "INN", re: regexp.MustCompile(`(?:^|[^\d])(\d{10}|\d{12})(?:[^\d]|$)`), group: 1, check: validINN},
+	{kind: "INN", re: regexp.MustCompile(`(?:^|[^\d])(\d{10}|\d{12})(?:[^\d]|$)`), group: 1, check: validINN, ctxCheck: validNumericContext},
 	{kind: "FIO", re: regexp.MustCompile(`(?:^|[^А-Яа-яЁё])([А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+)`), group: 1},
 	{kind: "ADDRESS", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d])(г\.?\s*[А-ЯЁ][а-яё-]+,\s*(?:ул|улица|пр-т|проспект|пер|переулок|ш|шоссе|бульвар|б-р|наб|набережная)\.?\s+[^,\n]{1,60},\s*(?:д\.?|дом)\s*\d+[А-Яа-яA-Za-z/-]*(?:,\s*(?:кв\.?|квартира|оф\.?|офис)\s*\d+[А-Яа-яA-Za-z/-]*)?)`), group: 1},
 	{kind: "ADDRESS", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d])((?:ул|улица|пр-т|проспект|пер|переулок|ш|шоссе|бульвар|б-р|наб|набережная)\.?\s+[А-ЯЁA-Z][^,\n]{1,50},\s*(?:д\.?|дом)\s*\d+[А-Яа-яA-Za-z/-]*(?:,\s*(?:кв\.?|квартира|оф\.?|офис)\s*\d+[А-Яа-яA-Za-z/-]*)?)`), group: 1},
@@ -220,6 +220,38 @@ func looksLikeCodeLine(line string) bool {
 	return false
 }
 
+// validNumericContext rejects digit runs that are part of a numeric literal
+// (decimal fraction, exponent digits or hexadecimal) instead of a standalone
+// number, for example the fractional part of 14/3 (4.666666666666667) whose
+// digits happen to satisfy the Luhn checksum (BUG 0062).
+func validNumericContext(text string, start, end int) bool {
+	if start > 0 {
+		switch text[start-1] {
+		case '.', 'e', 'E':
+			return false
+		}
+	}
+	if end < len(text) && text[end] == '.' {
+		return false
+	}
+	l, r := start, end
+	for l > 0 && isHexDigit(text[l-1]) {
+		l--
+	}
+	for r < len(text) && isHexDigit(text[r]) {
+		r++
+	}
+	if l >= 2 && (text[l-1] == 'x' || text[l-1] == 'X') && text[l-2] == '0' {
+		return false
+	}
+	return true
+}
+
+func isHexDigit(c byte) bool {
+	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+// validLuhn checks the Luhn checksum and digit count of a card candidate.
 func validLuhn(s string) bool {
 	digits := make([]int, 0, len(s))
 	for _, r := range s {

@@ -2,6 +2,38 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- `BUG 0065` / `REQ-LLM-017`: схемы инструментов нормализуются на границе
+  `internal/llm` в корректный JSON Schema object перед отправкой провайдеру
+  (`internal/llm/tools_schemas.go`: `convertSchemas`, `normalizeToolSchema`,
+  `normalizeSchema` — нормализация на копии, исходная карта не мутируется).
+  Подключено во всех четырёх адаптерах и в обоих путях: `openai.go`
+  (`convertOpenAITools`), `ollama.go` (`convertOllamaTools`), `google.go`,
+  `anthropic.go` (`convertAnthropicTools`).
+- Симптом: инструмент без параметров уходил провайдеру со схемой
+  `"properties": []`; llama.cpp `b13026` (barepc/backpc/midipc, `qwen4-35b-a3b`)
+  отвечал `HTTP 500 JSON schema error at #: properties must be an object` и
+  прогон падал; vLLM-шлюз (bigpc) и Anthropic-совместимый путь тот же запрос
+  принимали, поэтому дефект маскировался.
+- Проверки: unit `TestConvertSchemasNormalizesToolParameters`
+  (`internal/llm/tools_schemas_test.go`), wire-тесты
+  `TestOpenAIMessagesSendsObjectProperties`/
+  `TestOpenAIMessagesStreamSendsObjectProperties`
+  (`tools_schemas_wire_test.go`) и `TestAnthropicMessagesSendsObjectSchema`
+  (`tools_schemas_anthropic_test.go`); живой прогон на `node-epc` после
+  фикса — barepc 391, midipc 437, backpc 529, bigpc 667 (с инструментами);
+  `make check` PASS, `trace-check` ok (246 rows).
+- SPEC: `REQ-LLM-017` в `doc/SPEC/SPEC.md` §4.5, пункт в
+  `doc/SPEC/SPEC-D-interfaces.md`, строка в `SPEC-H-traceability.md` и
+  `TRACE-MAP.tsv`/`TRACE.tsv`; документация `doc/ai/bugs/0065.*`,
+  протокол `doc/ai/qa/0042.tool-schema-properties.md`; артефакты
+  `build/bugs/0065/` (вне git).
+- Прочее: `internal/redact/cmd_probe/main.go` (правка Автора в рабочем
+  дереве) отформатирован `gofmt -w` — иначе падал гейт `fmt-check` в
+  `make check`; правка Автора сохранена.
+- Push не выполнялся (`D-07`); коммит в `develop`.
+
 ## 2026-12-19 [Сб] (AI-ассистент) <agent>
 
 - `REQ-TUI-020` / SPEC: зафиксирована адаптивность TUI — 80x24+ полноценный
@@ -4715,3 +4747,118 @@
   uninstall остались только пустые системные каталоги);
   `docs-i18n-check`, `check-scaffold.sh`, `check-man.sh`,
   `glossary-check` — PASS.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — разбор redaction (серьёзная первопричина)
+
+- По указанию Автора проведён серьёзный разбор, а не «затыкание дыры».
+  Обнаружена первопричина сбоя бенчмарка и реального «redaction не
+  работает как надо»:
+  - 0062 (doc/ai/bugs/0062.redaction-card-false-positive-float.md) —
+    детектор CARD (internal/redact/patterns.go:33 + validLuhn)
+    классифицирует float 4.666666666666667 (это 14/3) как номер
+    карты: 15-значная дробная часть проходит Luhn, а у CARD нет ctxCheck
+    (в отличие от DOMAIN). Регресс-тест
+    internal/redact/false_positive_test.go добавлен и падает ДО
+    (доказательство: go test ./internal/redact/ -run
+    'Test_FloatNotMaskedAsCard|Test_CommonFloatsNotMasked' — FAIL).
+- Цепочка сбоя: float в tool-выводе → ложный CARD → политика ask +
+  неинтерактив (0060) → fail closed → run оборван. Сопутствующие:
+  - 0060 — ask в неинтерактиве без run-уровня политики
+    (internal/cmd/redaction_approver.go:18-22, redaction_gate.go:73);
+  - 0061 — we redaction status показывает redaction: disabled
+    при effective-policy: mask (internal/cmd/redaction.go:79).
+- Проверка движка напрямую (Go-пробник, удалён после проверки):
+  mask/send/ask работают; проблема — ложное срабатывание CARD и
+  UX/наблюдаемость вокруг политик.
+- Push — по указанию Автора (D-07). Исправления — отдельными задачами
+  после триажа владельцем.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — redaction PASSWORD и наблюдаемость
+
+- По запросу Автора разобран механизм детекции PASSWORD и подтверждено,
+  что ask-промпт не показывает найденные значения.
+- PASSWORD (internal/redact/patterns.go:26) — keyword-основанный:
+  password|passwd|pwd|pass|пароль + [:=] + значение 3+ симв., БЕЗ
+  контентной проверки (в отличие от CARD/Luhn, INN). Демо через
+  ScanCandidates (временный тест, удалён):
+  "password: hunter2" -> PASSWORD="hunter2";
+  "passwd = s3cret-pass" -> PASSWORD="s3cret-pass";
+  "pwd: abc123" -> PASSWORD="abc123";
+  "пароль: секрет" -> PASSWORD="секрет";
+  "pwd = getcwd()" -> PASSWORD="getcwd()" (ложное срабатывание на shell pwd);
+  "pass = 1" и "password: " -> кандидатов нет.
+- Заведён ДЕФЕКТ 0063 (doc/ai/bugs/0063.redaction-ask-prompt-hides-values.md):
+  RedactionCandidateSummary{Kind, Count} (interface.go:252-256,
+  redaction_gate.go:139-161) сознательно отбрасывает значение; CLI
+  (redaction_approver.go) и TUI (redaction_prompt.go) показывают только
+  "PASSWORD x1, CARD x2", а не что именно найдено. Требуется маскированное
+  preview (например "h***2") без отправки raw-значения в логи/провайдера;
+  изменение контракта RedactionRequest — через D-*/ADR.
+- Push — по указанию Автора (D-07). Исправление — отдельной задачей.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — BUG 0066: раздельная история ввода редактора
+
+- По сообщению Автора («в редакторе для запросов LLM/Агенты была своя
+  история, а для команд начинающихся с / - своя»): `BUG 0066`
+  (`doc/ai/bugs/0066.tui-editor-history-split.md`).
+- SPEC: `REQ-TUI-012` уточнён (две независимые ветви истории, выбор ветви
+  по текущему вводу, без смешения), `SPEC-T` §2.1.4 и §3.1, `SPEC-C` §3;
+  трассировка пересобрана (`make trace`: 246 rows), `TRACE-MAP.tsv`
+  дополнен тестами.
+- Код: `internal/tui/editor.go` — `historyStream`/`resetHistoryStream`/
+  `historyBrowsing`/`setHistoryBuffer`, поля `cmdHist`/`cmdHistIdx`/
+  `cmdDraft` (`internal/tui/tui.go`); `recordHistory` пишет в ветвь по
+  виду строки, `historyPrevious`/`historyNext` листают ветвь по текущему
+  вводу, смена ветви сбрасывает другую, при листании меню автодополнения
+  не перехватывает `Up/Down`; line-режим — `cliui.LineHistory` +
+  `cliui.SplitHistory` (`internal/cliui/history.go`), `runLineLoop`
+  передаёт `NewSplitHistory(0)`.
+- Тесты: `internal/tui/input_history_split_test.go` (4 теста),
+  `internal/cliui/split_history_test.go` (5 тестов); обновлён
+  `scripts/cli-pty-test.py` (`/` + `Up` для команды вместо пустого `Up`).
+- Проверки: `go test ./internal/tui ./internal/cliui -count=1` PASS;
+  `make cli-pty-check`, `make tui-pty-check`, `make tui-tmux-check` (54)
+  PASS; `make check` — все гейты PASS, `go test ./...` FAIL только в
+  `internal/redact` (незакоммиченный `false_positive_test.go` другого
+  агента, BUG 0062); `make readme` обновлены README `internal/cliui`,
+  `internal/tui`, `internal/llm`; протокол
+  `doc/ai/qa/0044.editor-history-split.md`, артефакты
+  `build/bugs/0066/`.
+- Документация RU/EN: `doc/manual/guide.ru.md`, `guide.en.md` (раздельная
+  история запросов и `/`-команд).
+- Push не выполнялся (`D-07`); коммит в `develop` только своих файлов
+  (STATE/TODO/AGENT-LOG и `doc/ai/index` оставлены в рабочем дереве из-за
+  незакоммиченных правок другого агента).
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — BUG 0060/0061/0062/0063: наблюдаемость redaction и headless-управление
+
+- По указанию Автора закрыты четыре открытых BUG серии redaction
+  (`doc/ai/bugs/0060..0063`): `ADR-0037`, `D-126`, протокол
+  `doc/ai/qa/0045.redaction-observability.md`.
+- BUG 0061 (статус): `config.EffectiveRedactionPolicySource`; `we redaction
+  status`/`--json` и `/redaction status` печатают `redaction: enabled`
+  (движок включён всегда), `policy`, `effective-policy`,
+  `effective-source: user|project|session`, `project-policy`; эффективная
+  политика считается по workspace-конфигурации (`LoadWorkspace`).
+- BUG 0060 (headless): `core.ErrRedactionNoApprover` — явная ошибка без
+  вызова провайдера, с типами кандидатов и подсказкой `--redaction-policy
+  mask|send` (вместо «cancelled by user»; `ErrRedactionCancelled` — только
+  явная отмена); `we run --redaction-policy ask|mask|send` —
+  запуск-локальное переопределение (`SetPolicy`), `send` с предупреждением,
+  неверное значение — код 2, конфигурация не меняется; справка `we run`.
+- BUG 0062 (float→CARD): `validNumericContext` (`ctxCheck` у CARD, INN,
+  20-значного BANK) отклоняет digit-run в дробных/экспоненциальных/hex-
+  литералах до контрольной суммы; `Test_FloatNotMaskedAsCard` ДО FAIL →
+  ПОСЛЕ PASS.
+- BUG 0063 (превью в ask): `redact.PreviewValue` (первый/последний символ,
+  `***`), `RedactionCandidateSummary.Previews` (до 4 уникальных на тип),
+  `core.FormatRedactionCandidate`, рендер в CLI/TUI (включая строку
+  решения) и `previews` в RPC `redaction_ask`; сырые значения не пишутся в
+  превью/транскрипт/аудит/логи.
+- SPEC: `REQ-SEC-044` (числовые литералы), `REQ-SEC-050` (явная ошибка +
+  превью), новый `REQ-SEC-051`, `AC-SEC-06`, `SPEC-C` §4.0a, `SPEC-D`
+  §2.2/§2.4b, `SPEC-T` §5.3a, `SPEC-Q`, `TRACE-MAP.tsv`/`TRACE.tsv`
+  (248 rows), ADR-0037 + README ADR, `D-126`.
+- Документация RU/EN: `doc/manual/guide.{ru,en}.md` (статус, флаг, превью),
+  `doc/man/we-run.{1,ru.1}`; README пакетов (`make readme`).
+- Проверки: `go test ./...` PASS; `make check` PASS (все гейты, tmux 54/54),
+  логи `build/bugs/0060-0063/`; push не выполнялся (`D-07`).

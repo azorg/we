@@ -26,6 +26,11 @@ var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
     ErrRedactionCancelled is returned when the user cancels an outbound request
     at the redaction prompt. The provider is not called.
 
+var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive approver")
+    ErrRedactionNoApprover is returned when policy ask has candidates but no
+    interactive approver is configured (headless/CI run). The provider is not
+    called; the caller must choose mask/send explicitly (BUG 0060).
+
 
 FUNCTIONS
 
@@ -38,6 +43,10 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
     pattern ("dir/**", or "*" for the workspace root) and the list of tools
     sharing that capability. Read grants cover read/grep/find/ls; write grants
     cover write/edit. Other tools cannot receive directory grants.
+
+func FormatRedactionCandidate(c RedactionCandidateSummary) string
+    FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
+    kind, count when greater than one, and masked value previews (BUG 0063).
 
 func PreviewRequest(opts Options, prompt string) (llm.Request, error)
     PreviewRequest builds the first provider request for prompt with the same
@@ -531,11 +540,13 @@ func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req Redacti
     ApproveRedaction implements RedactionApprover.
 
 type RedactionCandidateSummary struct {
-	Kind  string
-	Count int
+	Kind     string
+	Count    int
+	Previews []string
 }
     RedactionCandidateSummary describes one kind of redaction candidate without
-    exposing its raw value.
+    exposing its raw value. Previews holds masked hints (first/last rune with
+    "***" in the middle) so the user can tell which values matched.
 
 type RedactionDecision struct {
 	Action RedactionAction

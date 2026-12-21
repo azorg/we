@@ -644,8 +644,18 @@ redaction. Решения `project`/`global` хранятся на сторон�
 (`~/.we/redaction.yaml`, 0600, по каноническому workspace), проектный
 `.we/config.yaml` может только ужесточать (`ask`/`mask`), но не `send`;
 `session` — в памяти. В неинтерактивном режиме без approver'а политика
-`ask` означает отмену/ошибку без вызова провайдера; явно выбранные
-`mask`/`send` работают без диалога.
+`ask` завершается явной ошибкой без вызова провайдера (причина — нет
+интерактивного approver'а, типы кандидатов и подсказка
+`--redaction-policy mask|send`); явно выбранные `mask`/`send` работают без
+диалога. Флаг `we run --redaction-policy ask|mask|send` переопределяет
+политику только на этот запуск (не пишется в конфигурацию; `send` — с
+предупреждением) — удобно для CI/бенчмарков без правки
+`~/.we/config.yaml`. Меню `ask` показывает маскированные превью найденных
+значений (первый и последний символ, `***`, например
+`PASSWORD ("h***2")`), сырые значения не выводятся в лог/аудит.
+`we redaction status` печатает `redaction: enabled`, `effective-policy` и
+`effective-source: user|project` (проектная запись сузила пользовательскую
+политику).
 
 Рабочий контекст не маскируется и не вызывает вопрос: workspace/cwd и
 пути внутри него, относительные пути, код/имена файлов, публичные
@@ -679,6 +689,7 @@ we config redaction.policy ask         # ask|mask|send
 we config redaction.markers.prefix "#["  # с предупреждением о Rust
 we config redaction.style surrogate
 we run --preview-request "проверь @README.md"    # маскированный запрос без отправки
+we run --redaction-policy mask "проверь @README.md"  # политика redaction на запуск
 ```
 
 Настройки в файле конфигурации:
