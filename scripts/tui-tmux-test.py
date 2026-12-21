@@ -363,9 +363,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         lines = tmux.wait_until("we", lambda ls: sum(l.count("x") for l in ls) >= 100, 2, "long input")
         xrows = [i for i, l in enumerate(lines) if l.strip() and set(l.strip()) == {"x"}]
         check(len(xrows) == 2, f"expected 2 visual rows for 100 chars, got {xrows}")
-        check(lines[xrows[0]].rstrip().count("x") == 80, f"first row x count = {lines[xrows[0]].rstrip().count('x')}")
-        check(lines[xrows[1]].rstrip().count("x") == 20, f"second row x count = {lines[xrows[1]].rstrip().count('x')}")
-        check(tmux.cursor("we") == (20, xrows[1]), f"soft-wrap cursor {tmux.cursor('we')}, want (20,{xrows[1]})")
+        check(lines[xrows[0]].rstrip().count("x") == 79, f"first row x count = {lines[xrows[0]].rstrip().count('x')}")
+        check(lines[xrows[1]].rstrip().count("x") == 21, f"second row x count = {lines[xrows[1]].rstrip().count('x')}")
+        check(tmux.cursor("we") == (21, xrows[1]), f"soft-wrap cursor {tmux.cursor('we')}, want (21,{xrows[1]})")
         save_artifact("UI-003", "we")
         return "multiline and 100-char soft-wrap cursor exact"
 
@@ -989,7 +989,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 None,
             )
             check(i_end is not None, f"editor bottom rule missing after trust prompt:\n" + "\n".join(plain))
-            editor = "".join(plain[i_rule + 1:i_end])
+            editor = re.sub(r"\s+", " ", " ".join(plain[i_rule + 1:i_end])).strip()
             transcript = "\n".join(plain[:i_rule])
             check("Project resources found in " + trust_ws + ":" in editor,
                   f"trust question missing from input editor: {editor!r}")
@@ -3622,6 +3622,36 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session("we")
 
     record("UI-066", ui066)
+
+    # UI-067 editor word-aware wrap and reserved cursor column (pi parity)
+    def ui067():
+        start_we()
+        try:
+            words = ["a" * 10] * 9
+            tmux.send("we", text=" ".join(words))
+
+            def wrapped(ls):
+                rules = rule_rows(ls, 80)
+                if len(rules) != 2 or rules[1] - rules[0] - 1 != 2:
+                    return False
+                editor = [ls[i].strip() for i in range(rules[0] + 1, rules[1])]
+                return editor == [" ".join(words[:7]), words[7] + " " + words[8]]
+
+            lines = tmux.wait_until("we", wrapped, 3, "word-aware wrap rows")
+            rules = rule_rows(lines, 80)
+            editor = [lines[i].strip() for i in range(rules[0] + 1, rules[1])]
+            check(editor == [" ".join(words[:7]), words[7] + " " + words[8]],
+                  f"UI-067 word-wrap rows = {editor!r}, want break after word 7")
+            check(tmux.cursor("we") == (21, rules[1] - 1),
+                  f"UI-067 cursor {tmux.cursor('we')}, want (21,{rules[1] - 1})")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-067 row wider than 80")
+            save_artifact("UI-067", "we")
+            return "word-aware wrap breaks after word boundary and wraps at 79 columns"
+        finally:
+            if tmux.has_session("we"):
+                tmux.kill_session("we")
+
+    record("UI-067", ui067)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

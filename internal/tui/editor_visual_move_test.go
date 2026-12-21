@@ -20,8 +20,8 @@ func TestSoftWrapUpDownMovesVisualRows(t *testing.T) {
 	s.cursor = len(s.editBuffer)
 
 	s.moveUp()
-	if s.cursor != 20 {
-		t.Fatalf("Up from wrapped tail: cursor = %d, want 20", s.cursor)
+	if s.cursor != 21 {
+		t.Fatalf("Up from wrapped tail: cursor = %d, want 21", s.cursor)
 	}
 	s.moveUp()
 	if s.cursor != 0 {
@@ -32,8 +32,8 @@ func TestSoftWrapUpDownMovesVisualRows(t *testing.T) {
 		t.Fatalf("Up at top without history: cursor = %d, want 0", s.cursor)
 	}
 	s.moveDown()
-	if s.cursor != 80 {
-		t.Fatalf("Down to second visual row: cursor = %d, want 80", s.cursor)
+	if s.cursor != 79 {
+		t.Fatalf("Down to second visual row: cursor = %d, want 79", s.cursor)
 	}
 	s.moveDown()
 	if s.cursor != len(s.editBuffer) {
@@ -51,7 +51,7 @@ func TestSoftWrapStickyVisualColumn(t *testing.T) {
 	s := editorTestSession()
 	s.lastFrameCols = 20
 	s.editBuffer = []rune(strings.Repeat("a", 20) + "bb\nccccccccc")
-	// row0: [0,20) "aaaa...", row1: [20,22) "bb", row2: [23,32) "ccccccccc".
+	// Wrap width 19 (cols-1): row0 [0,19), row1 [19,22) "abb", row2 [23,32).
 	s.cursor = 5
 	s.moveDown()
 	if s.cursor != 22 {
@@ -89,7 +89,7 @@ func TestSoftWrapUpDownHistory(t *testing.T) {
 	s.cursor = len(s.editBuffer)
 
 	s.moveUp()
-	if s.cursor != 10 || string(s.editBuffer) != wrapped {
+	if s.cursor != 11 || string(s.editBuffer) != wrapped {
 		t.Fatalf("Up inside wrapped line: cursor=%d buffer=%q", s.cursor, string(s.editBuffer))
 	}
 	s.moveUp()
@@ -133,8 +133,8 @@ func TestWrapEditorInputCursorPositions(t *testing.T) {
 	}
 	exact := strings.Repeat("x", 80)
 	lines, row, col = wrapEditorInput([]rune(exact), 80, 80)
-	if len(lines) != 2 || lines[1] != "" || row != 1 || col != 0 {
-		t.Fatalf("exact-width cursor = %q row=%d col=%d", lines, row, col)
+	if len(lines) != 1 || row != 0 || col != 80 {
+		t.Fatalf("exact-width cursor = %q row=%d col=%d, want one row row=0 col=80", lines, row, col)
 	}
 }
 

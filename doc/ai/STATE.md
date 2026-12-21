@@ -15,6 +15,15 @@
 
 ## Сделано
 
+- `TD-011` ЗАКРЫТ (2026-12-21): редактор TUI приведён к pi — word-aware
+  мягкий перенос (`editorWrapLine`: разрыв по последнему пробелу перед
+  словом, между CJK-рунами, принудительный для слов длиннее ширины) и
+  ширина `cols-1` (79 на 80 колонках, колонка резервируется под курсор,
+  виртуальная пустая строка снята); unit `TestEditorVisualRowsWordWrap`
+  (сверено с pi `wordWrapLine`), `TestEditorWrapWidthReservesCursorColumn`,
+  `TestSoftWrapWordAwareUpDown`, tmux `UI-067` (обновлены `UI-003`/`UI-041`,
+  `make tui-tmux-check` — 58/58 PASS); `SPEC-T` §2.1.4, протокол
+  `doc/ai/qa/0047.editor-word-wrap.md`, журнал BUG 0037 §12.
 - `TD-012` ЗАКРЫТ (2026-12-21): tmux-чеки `UI-065` (окно прокрутки
   редактора: 25 строк через `Ctrl+J`, 19 видимых строк `line8..line25` +
   пустая строка `\n`, курсор `(0,bottom-1)`) и `UI-066` (ответ мастера

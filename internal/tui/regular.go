@@ -137,7 +137,7 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 	}
 	history := s.regularNewHistory(cols)
 
-	editorLines, cursorRow, cursorCol := wrapEditorInput(inputRunes, cur, cols)
+	editorLines, cursorRow, cursorCol := wrapEditorInput(inputRunes, cur, editorWrapWidthFor(cols))
 	maxEditor := rows - 2
 	if maxEditor < 1 {
 		maxEditor = 1

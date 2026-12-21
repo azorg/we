@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..041`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..066`; новые чеки добавляются по мере реализации без
+(`UI-001..067`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -141,7 +141,8 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   история ввода разделена на ветви prompt/`/`-команд, лимит 100 на ветвь
   (`UI-064`, `TestEditorHistoryLimit`); окно прокрутки редактора с
   завершающим `\n` (`UI-065`), ответы модальных мастеров не пишутся в
-  историю (`UI-066`).
+  историю (`UI-066`); перенос word-aware и ширина `cols-1` (79 на 80
+  колонках, как pi) — `UI-067`, `TestEditorVisualRowsWordWrap`.
 - **Типизированный вывод/политика (`REQ-TUI-038/039`, план 0086, research/0017):** thinking сохраняется в истории и раскрывается `Ctrl+T`; промежуточный текст не получает `Assistant:`; tool-элементы рендерятся per-tool (сводка/превью/ошибка/время/`Ctrl+O`), сырой JSON — не основной вывод; `regular` — append-only native scrollback (полная история в `capture-pane -S`); `output.*` уровни/override/`hide-thinking-block` совместимость, plain/`NO_COLOR` маркеры; tmux `UI-062` (normal preview/`Ctrl+O`/per-tool) и `UI-063` (regular append-only scrollback), unit `TestTranscript*`/`TestPerTool*`/`TestOutputPolicy*`/`TestRegularAppend*`.
 - **Порядок транскрипта (`REQ-TUI-023`, `UI-035`):** после запроса
   сначала идут промежуточные блоки (`Intermediate:`: tool-компоненты,

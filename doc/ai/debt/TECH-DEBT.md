@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 17 (ОТКРЫТ 12, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
-Не активный: 10 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 10, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-010, TD-011, TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
-Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 17 > 3
+Активный долг: 16 (ОТКРЫТ 11, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
+Не активный: 11 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 11, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-010, TD-014, TD-020, TD-024, TD-026, TD-027, TD-013, TD-021
+Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 16 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -173,7 +173,7 @@
 
 ### TD-011
 - Приоритет: P3
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: Остаточное отличие редактора TUI от pi: перенос по рунам вместо word-aware и ширина 80 против 79 (остаток BUG 0037)
 - Пакеты: `internal/tui` (перенос/визуальные строки/ширина редактора), `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/qa/TUI-CHECKS.tsv`
 - Источник: `doc/ai/bugs/0037.tui-editor-softwrap-arrows.md` §9; `REQ-TUI-012`
@@ -182,7 +182,8 @@
 - Решение/объём: согласовать правило переноса и ширину с pi (сравнение в tmux), реализовать при подтверждённом паритете, unit/tmux-тесты `UI-NNN`, обновить `SPEC-T`/`TUI-CHECKS.tsv`
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
-- Ссылки: `doc/ai/bugs/0037.tui-editor-softwrap-arrows.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md` §2.1.4/§3.1
+- Доказательство: `internal/tui/layout.go` (`editorWrapLine`/`editorWrapWidthFor`/`editorVisualRows` — word-aware перенос и ширина `cols-1`), `internal/tui/editor.go`/`tui.go`/`regular.go` (единая ширина, снятие виртуальной строки); unit `TestEditorVisualRowsWordWrap` (7 кейсов, сверено с pi `wordWrapLine`), `TestEditorWrapWidthReservesCursorColumn`, `TestSoftWrapWordAwareUpDown`, обновлены `TestSoftWrap*`/`TestWrapEditorInputCursorPositions`; `go test ./internal/tui -count=1` PASS; tmux `UI-067` PASS, обновлены `UI-003`/`UI-041`, `make tui-tmux-check` — 58/58 PASS (`build/tui-tmux/report.json`); протокол `doc/ai/qa/0047.editor-word-wrap.md`, `SPEC-T` §2.1.4, журнал BUG 0037 §12
+- Ссылки: `doc/ai/bugs/0037.tui-editor-softwrap-arrows.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md` §2.1.4/§3.1, `doc/ai/qa/0047.editor-word-wrap.md`
 
 ### TD-012
 - Приоритет: P4
@@ -421,3 +422,4 @@
 2026-12-21: TD-022 — ЗАКРЫТ: аудит 0076 воспроизведён (горячий поток `pkg/markdown.wrapAtoms`, ~50% CPU) и исправлен вместе с `TD-015`/BUG 0016 §9 (коммит `579dba6`); статус аудита 0076 — ЗАКРЫТ 2026-12-21 (§10), протокол `doc/ai/qa/0046.tui-transcript-cache.md`.
 2026-12-21: TD-007 — ЗАКРЫТ: валидатор `validateToolSchema` (`internal/cmd/tool_schema.go`) проверяет вложенные типы JSON Schema при загрузке инструментов расширений и MCP; невалидный инструмент пропускается с предупреждением; unit `TestValidateToolSchemaValid`/`TestValidateToolSchemaInvalid`, интеграционные `TestRegisterExtensionRejectsInvalidToolSchema`/`TestRegisterMCPRejectsInvalidToolSchema`; `PARITY.tsv` `P-015` — `match` (схемы валидируются на загрузке); `go test ./internal/cmd ./pkg/ext ./pkg/mcp ./internal/llm ./internal/tools` PASS.
 2026-12-21: TD-012 — ЗАКРЫТ: tmux `UI-065` (окно прокрутки редактора с завершающим `\n`) и `UI-066` (ответы модальных мастеров не пишутся в историю редактора), `scripts/tui-tmux-test.py` — 57/57 PASS; `doc/ai/qa/TUI-CHECKS.tsv`, SKILL (`UI-001..066`), `0001.tui-pi-parity.md`, журналы BUG 0038 §12 / BUG 0056 §12.
+2026-12-21: TD-011 — ЗАКРЫТ: word-aware перенос редактора (по последнему пробелу перед словом, CJK-границы, принудительный для длинных слов) и ширина `cols-1` (79 на 80 колонках); unit `TestEditorVisualRowsWordWrap`/`TestEditorWrapWidthReservesCursorColumn`/`TestSoftWrapWordAwareUpDown`, tmux `UI-067` (58/58 PASS), `SPEC-T` §2.1.4, журнал BUG 0037 §12.

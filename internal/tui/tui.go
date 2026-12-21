@@ -2381,7 +2381,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	cursorRow, cursorCol := 0, 0
 	var editorLines []string
 	if !editorHidden {
-		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, cols)
+		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, editorWrapWidthFor(cols))
 		rulesHeight := 2
 		if s.regularMode {
 			rulesHeight = 0

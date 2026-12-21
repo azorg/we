@@ -497,33 +497,91 @@ type editorVisualRow struct {
 	end   int
 }
 
+// editorWrapWidthFor returns the soft-wrap width for a frame of cols columns.
+// pi reserves one terminal column for the end-of-line cursor when the editor
+// has no horizontal padding, so a line of cols runes wraps into two rows.
+func editorWrapWidthFor(cols int) int {
+	if cols < 2 {
+		return 1
+	}
+	return cols - 1
+}
+
+// isCJKBreakRune reports whether adjacent runes around r may be split without
+// a whitespace boundary (matching pi cjkBreakRegex).
+func isCJKBreakRune(r rune) bool {
+	return unicode.Is(unicode.Han, r) || unicode.Is(unicode.Hiragana, r) ||
+		unicode.Is(unicode.Katakana, r) || unicode.Is(unicode.Hangul, r) ||
+		unicode.Is(unicode.Bopomofo, r)
+}
+
+// wrapEditorLine splits one logical line (input[lineStart:lineEnd], without
+// '\n') into word-aware visual rows matching pi wordWrapLine: break after the
+// last whitespace run before a word, allow breaks between CJK runes, and fall
+// back to a hard break when a word is wider than width.
+func wrapEditorLine(input []rune, lineStart, lineEnd, width int) []editorVisualRow {
+	line := input[lineStart:lineEnd]
+	if len(line) == 0 || VisibleWidthLine(string(line)) <= width {
+		return []editorVisualRow{{start: lineStart, end: lineEnd}}
+	}
+	rows := make([]editorVisualRow, 0, len(line)/width+2)
+	chunkStart := 0
+	currentWidth := 0
+	wrapOpp := -1
+	wrapOppWidth := 0
+	for i, r := range line {
+		rw := displayWidthRune(r)
+		isWS := unicode.IsSpace(r)
+		if currentWidth+rw > width {
+			if wrapOpp >= 0 && currentWidth-wrapOppWidth+rw <= width {
+				rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineStart + wrapOpp})
+				chunkStart = wrapOpp
+				currentWidth -= wrapOppWidth
+			} else if chunkStart < i {
+				rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineStart + i})
+				chunkStart = i
+				currentWidth = 0
+			}
+			wrapOpp = -1
+		}
+		currentWidth += rw
+		if i+1 < len(line) {
+			next := line[i+1]
+			nextWS := unicode.IsSpace(next)
+			if isWS && !nextWS {
+				if i+1 > chunkStart {
+					wrapOpp = i + 1
+					wrapOppWidth = currentWidth
+				}
+			} else if !isWS && !nextWS && (isCJKBreakRune(r) || isCJKBreakRune(next)) {
+				if i+1 > chunkStart {
+					wrapOpp = i + 1
+					wrapOppWidth = currentWidth
+				}
+			}
+		}
+	}
+	if chunkStart < len(line) || len(rows) == 0 {
+		rows = append(rows, editorVisualRow{start: lineStart + chunkStart, end: lineEnd})
+	}
+	return rows
+}
+
 // editorVisualRows splits the editor input into visual rows using the same
-// rules as wrapEditorInput: hard breaks on '\n' and per-rune soft wrapping at
-// width columns. A buffer that ends with '\n' keeps its trailing empty row.
+// rules as wrapEditorInput: hard breaks on '\n' and word-aware soft wrapping
+// at width columns. A buffer that ends with '\n' keeps its trailing empty row.
 func editorVisualRows(input []rune, width int) []editorVisualRow {
 	if width < 1 {
 		width = 1
 	}
 	rows := make([]editorVisualRow, 0, len(input)/width+2)
-	start := 0
-	rowW := 0
-	for i := 0; i < len(input); i++ {
-		r := input[i]
-		if r == '\n' {
-			rows = append(rows, editorVisualRow{start: start, end: i})
-			start = i + 1
-			rowW = 0
-			continue
+	lineStart := 0
+	for i := 0; i <= len(input); i++ {
+		if i == len(input) || input[i] == '\n' {
+			rows = append(rows, wrapEditorLine(input, lineStart, i, width)...)
+			lineStart = i + 1
 		}
-		rw := displayWidthRune(r)
-		if rowW+rw > width {
-			rows = append(rows, editorVisualRow{start: start, end: i})
-			start = i
-			rowW = 0
-		}
-		rowW += rw
 	}
-	rows = append(rows, editorVisualRow{start: start, end: len(input)})
 	return rows
 }
 
@@ -563,10 +621,11 @@ func editorRuneIndexAtVisualCol(rs []rune, col int) int {
 }
 
 // editorCursorLayout maps the cursor to its visual position: the visual row
-// index (0-based), the visual column on that row and whether the cursor sits
-// on the virtual wrap row after a last row that fills the whole width (that
-// row is not part of rows and its index equals len(rows)).
-func editorCursorLayout(input []rune, cursor, width int) (rows []editorVisualRow, row, col int, virtual bool) {
+// index (0-based) and the visual column on that row. The wrap width already
+// reserves the end-of-line cursor column (see editorWrapWidthFor), so a cursor
+// at the end of a full-width row stays on that row rather than creating a
+// virtual empty row.
+func editorCursorLayout(input []rune, cursor, width int) (rows []editorVisualRow, row, col int) {
 	if width < 1 {
 		width = 1
 	}
@@ -593,11 +652,7 @@ func editorCursorLayout(input []rune, cursor, width int) (rows []editorVisualRow
 		row = 0
 	}
 	col = VisibleWidthLine(string(input[rows[row].start:cursor]))
-	if cursor == len(input) && row == len(rows)-1 && col >= width {
-		// Cursor after exactly width columns ends up on a soft-wrap row.
-		return rows, len(rows), 0, true
-	}
-	return rows, row, col, false
+	return rows, row, col
 }
 
 // wrapEditorInput converts editor input into visual lines bounded by width,
@@ -612,13 +667,10 @@ func wrapEditorInput(input []rune, cursor, width int) (lines []string, cursorRow
 	if cursor > len(input) {
 		cursor = len(input)
 	}
-	rows, row, col, virtual := editorCursorLayout(input, cursor, width)
-	lines = make([]string, 0, len(rows)+1)
+	rows, row, col := editorCursorLayout(input, cursor, width)
+	lines = make([]string, 0, len(rows))
 	for _, r := range rows {
 		lines = append(lines, string(input[r.start:r.end]))
-	}
-	if virtual {
-		lines = append(lines, "")
 	}
 	return lines, row, col
 }

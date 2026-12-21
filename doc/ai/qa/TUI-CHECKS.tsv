@@ -64,3 +64,4 @@ UI-063	transcript-output	Mock Anthropic LLM runs bash seq 30 in we tui --tui-mod
 UI-064	editor-history	Mock OpenAI LLM runs two prompts and /pwd in we tui; press Up twice, then type /, Esc, Up	Up recalls only prompt history (second prompt then first prompt); slash stream recalls /pwd without mixing; layout <=80	we	auto
 UI-065	editor-scroll	Type 25 lines with Ctrl+J in we tui at 80x24	Editor window scrolls to 19 rows, shows line8..line25 plus the trailing empty newline row, cursor at (0,bottom-1), rules/footer intact, layout <=80	we	auto
 UI-066	modal-history	Run /models add wizard, type wizard-answer, Enter, Esc, then press Up in we tui	Wizard answer is not recorded in editor history; after cancel the editor stays empty on Up; layout <=80	we	auto
+UI-067	editor-wrap	Type nine 10-char words separated by spaces in we tui at 80x24	Editor wraps at 79 columns after a word boundary: first row 7 words, second row 2 words, cursor (21, second row); layout <=80	we	auto

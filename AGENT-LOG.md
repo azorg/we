@@ -5077,3 +5077,28 @@
   `build/debt/2026-12-21-check.log`.
 - Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
   bench/0087) не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-011: word-aware перенос редактора и ширина 79 (паритет pi)
+
+- Продолжение закрытия долга частями (`TD-011`, остаток BUG 0037 §9):
+  `editorWrapLine`/`editorVisualRows` в `internal/tui/layout.go` переведены
+  на word-aware перенос как в pi `wordWrapLine` (разрыв после последнего
+  пробела перед словом, CJK-границы, принудительный разрыв длинного слова);
+  ширина мягкого переноса — `cols-1` (`editorWrapWidthFor`, 79 на 80
+  колонках: колонка резервируется под курсор конца строки), виртуальная
+  пустая строка для точной ширины снята; применено в `editor.go`
+  (`editorWrapWidth`/`moveUp`/`moveDown`), `tui.go` и `regular.go`.
+- Тесты: `internal/tui/editor_word_wrap_test.go`
+  (`TestEditorVisualRowsWordWrap` — 7 кейсов, эталон получен из pi
+  `wordWrapLine`; `TestEditorWrapWidthReservesCursorColumn`;
+  `TestSoftWrapWordAwareUpDown`), обновлены `TestSoftWrap*`/
+  `TestWrapEditorInputCursorPositions`; `go test ./internal/tui -count=1`
+  PASS; tmux `UI-067` PASS, обновлены `UI-003`/`UI-041` (79+21, курсор 21),
+  `UI-030` нормализует перенесённый промпт; `make tui-tmux-check` —
+  58/58 PASS (`build/tui-tmux/report.json`).
+- Документы: `TD-011` ЗАКРЫТ (доказательство, `debt_check.py --update`),
+  `SPEC-T` §2.1.4 (ширина `cols-1`/правила переноса), журнал BUG 0037 §12,
+  протокол `doc/ai/qa/0047.editor-word-wrap.md`, `TUI-CHECKS.tsv` (`UI-067`),
+  SKILL (`UI-001..067`), `0001.tui-pi-parity.md`.
+- Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
+  bench/0087) не включались.

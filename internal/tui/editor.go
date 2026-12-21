@@ -626,19 +626,19 @@ func (s *session) resetPreferredCol() {
 // back to the live terminal size before the first frame.
 func (s *session) editorWrapWidth() int {
 	if s.lastFrameCols >= minTerminalCols {
-		return s.lastFrameCols
+		return editorWrapWidthFor(s.lastFrameCols)
 	}
 	if s.rawOut != nil {
 		if cols, _ := termSize(s.rawOut); cols >= minTerminalCols {
-			return cols
+			return editorWrapWidthFor(cols)
 		}
 	}
-	return fullTerminalCols
+	return editorWrapWidthFor(fullTerminalCols)
 }
 
 // editorVisualCursor returns the visual rows of the editor buffer together
 // with the cursor's visual position for the current wrap width.
-func (s *session) editorVisualCursor() (rows []editorVisualRow, row, col int, virtual bool) {
+func (s *session) editorVisualCursor() (rows []editorVisualRow, row, col int) {
 	return editorCursorLayout(s.editBuffer, s.cursor, s.editorWrapWidth())
 }
 
@@ -770,8 +770,8 @@ func (s *session) historyNext() {
 
 func (s *session) moveUp() {
 	s.resetYankCycle()
-	rows, row, col, virtual := s.editorVisualCursor()
-	if virtual || row > 0 {
+	rows, row, col := s.editorVisualCursor()
+	if row > 0 {
 		s.moveToVisualRow(rows, row, col, row-1)
 		return
 	}
@@ -788,11 +788,8 @@ func (s *session) moveUp() {
 
 func (s *session) moveDown() {
 	s.resetYankCycle()
-	rows, row, col, virtual := s.editorVisualCursor()
+	rows, row, col := s.editorVisualCursor()
 	lastRow := len(rows) - 1
-	if virtual {
-		lastRow = len(rows)
-	}
 	if row < lastRow {
 		s.moveToVisualRow(rows, row, col, row+1)
 		return
