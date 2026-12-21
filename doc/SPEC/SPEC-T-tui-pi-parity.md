@@ -63,7 +63,7 @@
 дифференциальный вывод + DEC 2026; событийное обновление на месте;
 pending-зона очередей у редактора; селекторы в доке; встроенные
 индикаторы в рамке; семантические токены тем и запрос цветов терминала;
-UI-API расширений. Требования — `REQ-TUI-001..039`.
+UI-API расширений. Требования — `REQ-TUI-001..040`.
 
 ## 2. Экран и композиция
 
@@ -956,7 +956,7 @@ blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
 ## 7. Приёмка TUI-паритета и автоматизированное тестирование
 
 `AC-TUI-01` (MUST): матрица «команда/клавиша/экран/поток pi → we»
-покрывает все пункты разделов 2–6 и `REQ-TUI-001..039`; PTY/tmux-тесты
+покрывает все пункты разделов 2–6 и `REQ-TUI-001..040`; PTY/tmux-тесты
 подтверждают сценарии (старт/заголовок/доверие, ввод/перенос/курсор,
 живое autocomplete + аргументные подсказки, markdown/thinking/tool/
 bash, стриминг/ошибка/retry/компакция, очереди/pending-dock/Alt+Up/Esc,
@@ -1094,6 +1094,24 @@ off|steps|steps+tools|full` (`off` — нет, `steps` — конспект,
 единый формат (`ms`/`s`/`m SSs`). Проверка — unit/golden/tmux,
 round-trip config, `commands-check`, `confdocs-check`; `ADR-0035`, план
 `0086`, `SPEC-B` §2.
+`REQ-TUI-040 (MUST)` — контрастность ВСЕХ встроенных цветовых тем:
+каждая встроенная тема (`BuiltinThemeNames`, 14 тем) MUST обеспечивать
+читаемый контраст каждого семантического токена `Theme` (`REQ-TUI-016`)
+относительно его эффективного фона: `background` темы, если задан, иначе
+фон терминала по умолчанию (проверка — тёмный `16,16,16`, WCAG 2.1).
+Контраст MUST быть ≥3.0 для всех цветовых токенов и ≥4.5 для `rule`
+(`REQ-TUI-004`), а для пар «текст/фон» — `userMessageText`/`userMessageBg`,
+`assistantMessageText`/`assistantMessageBg`,
+`intermediateText`/`intermediateBg`, `customMessageText`/`customMessageBg`,
+`toolTitle`/`toolOutput` на `toolPendingBg` и `toolSuccessBg`, `error` на
+`toolErrorBg`, `text` на `selectedBg`, а также собственных фонов
+составных токенов (`header`/`prompt`/`rule`/`footer`/`searchMatch*`) —
+≥3.0. Токены без цвета (`mdBold`/`mdItalic`/`mdStrike`) наследуют цвет
+текста; пустые значения недопустимы, кроме необязательного
+`intermediateBg`. Автотест MUST обходить все встроенные темы и все
+строковые поля `Theme` (защита от пропуска нового токена/темы) и падать
+при любом нарушении; проверка — `TestThemeContrastAllBuiltins`
+(`internal/tui/theme_contrast_test.go`), `make check`, `AC-TUI-01/02`.
 `REQ-TUI-024 (MUST)` — `@` в чате работает как в pi/opencode: живое
 рекурсивное fuzzy-автодополнение путей по дереву проекта на границе
 токена (ранжирование/описание-путь, асинхронное сканирование с fallback,

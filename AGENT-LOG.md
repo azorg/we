@@ -4559,3 +4559,29 @@
   (нормативных требований решение не создаёт, зависимостей не добавляет).
 - Проверки: `make check` PASS; коммит в `develop`; push не выполнялся
   (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) Контрастность всех встроенных тем — `REQ-TUI-040` (`D-125`)
+
+- Указание Автора: нужен тест на контрастность ВСЕХ встроенных цветовых
+  тем, чтобы исключить темы с близкими цветами фона и тона; контрастность
+  тем — требование спецификации, тест — проверка его выполнения.
+- SPEC: `REQ-TUI-040 (MUST)` (SPEC/SPEC-T, `AC-TUI-01/02` в SPEC-Q,
+  `SPEC-H`): 14 встроенных тем, каждый семантический токен `Theme` —
+  контраст ≥3.0 на эффективном фоне (`background` или тёмный `16,16,16`),
+  `rule` ≥4.5, пары «текст/фон» и составные токены с собственным фоном —
+  ≥3.0; пустые значения запрещены, кроме `intermediateBg`; автотест
+  обязан обходить все темы и все поля `Theme`.
+- Тест: `TestThemeContrastAllBuiltins` переписан (256/truecolor SGR,
+  reflect-обход всех строковых полей `Theme`, пары «текст/фон»:
+  user/assistant/intermediate/custom, toolPending/Success, toolError,
+  selectedItem).
+- Фиксы данных тем: `light` — `toolTitle` 25;1, `toolPendingBg` 253,
+  `toolSuccessBg` 194, `toolErrorBg` 224, `syntaxKeyword` 127,
+  `syntaxString` 28, `syntaxNumber` 130; gost/green-unix/one-dark —
+  `toolSuccessBg` 48;5;236.
+- Документы: SKILL `we-tui-testing` (`REQ-TUI-001..040`), протокол
+  `doc/ai/qa/0040.theme-contrast.md`, `TRACE-MAP.tsv`/`TRACE.tsv`
+  (244 rows), `EVIDENCE.tsv`, `D-125`, `STATE`.
+- Гейты: `go test ./internal/tui -count=1` PASS, `go test -race
+  ./internal/tui -run TestTheme -count=1` PASS, `make check` PASS
+  (`we 0.0.1+9edd1e2`). Push не выполнялся (`D-07`).

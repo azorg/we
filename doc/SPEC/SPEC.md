@@ -653,6 +653,24 @@ pi/opencode/codewhale.
   tool, `full` — + per-step/usage). Проверка: unit/golden/tmux для всех
   уровней/override, round-trip config, `commands-check`, `confdocs-check`;
   `ADR-0035`, план `0086`, `SPEC-B` §2.
+- `REQ-TUI-040 (MUST)` **Контрастность всех встроенных цветовых тем.**
+  Каждая встроенная тема (`BuiltinThemeNames`, 14 тем) MUST обеспечивать
+  читаемый контраст КАЖДОГО семантического токена `Theme` (`REQ-TUI-016`)
+  относительно его эффективного фона: `background` темы, если задан, иначе
+  фон терминала по умолчанию (проверка — тёмный `16,16,16`, WCAG 2.1).
+  Контраст MUST быть ≥3.0 для всех цветовых токенов и ≥4.5 для `rule`
+  (`REQ-TUI-004`), а для пар «текст/фон» — `userMessageText`/`userMessageBg`,
+  `assistantMessageText`/`assistantMessageBg`,
+  `intermediateText`/`intermediateBg`, `customMessageText`/`customMessageBg`,
+  `toolTitle`/`toolOutput` на `toolPendingBg` и `toolSuccessBg`, `error` на
+  `toolErrorBg`, `text` на `selectedBg`, а также собственных фонов
+  составных токенов (`header`/`prompt`/`rule`/`footer`/`searchMatch*`) —
+  ≥3.0. Токены без цвета (`mdBold`/`mdItalic`/`mdStrike`) наследуют цвет
+  текста; пустые значения недопустимы, кроме необязательного
+  `intermediateBg`. Автотест MUST обходить все встроенные темы и все
+  строковые поля `Theme` (защита от пропуска нового токена/темы) и падать
+  при любом нарушении. Проверка: `TestThemeContrastAllBuiltins`
+  (`internal/tui/theme_contrast_test.go`), `make check`, `AC-TUI-01/02`.
 - `REQ-TUI-024 (MUST)` **Символ `@` в чате — паритет с pi/opencode.**
   В чате TUI символ `@` MUST работать так же, как в pi 1.10.0 и opencode:
   на границе токена (в начале строки или после пробела/разделителя/

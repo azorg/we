@@ -2598,3 +2598,34 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   (`IDEA` → `SPEC` → новый ADR → план → тесты → код).
 - Записи: `D-124`, реестр `doc/ai/adr/README.md`, `AGENT-LOG.md`.
   Гейты: `make check` PASS; коммит в `develop`; push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: контрастность всех встроенных тем — `REQ-TUI-040` (`D-125`)
+
+- По указанию Автора («Нам нужен тест на контрастность ВСЕХ встроенных
+  цветовых тем… контрастность тем — это требование спецификации,
+  которое нужно зафиксировать; тест — проверка выполнения требований
+  спецификации») введено нормативное требование `REQ-TUI-040 (MUST)`:
+  все 14 встроенных тем и каждый семантический токен `Theme`
+  (`REQ-TUI-016`) MUST иметь контраст ≥3.0 (WCAG 2.1) на эффективном
+  фоне (`background` темы или тёмный фон терминала `16,16,16`), `rule` —
+  ≥4.5 (`REQ-TUI-004`), пары «текст/фон» (`userMessage*`,
+  `assistantMessage*`, `intermediate*`, `customMessage*`,
+  `toolTitle`/`toolOutput` на `toolPendingBg`/`toolSuccessBg`, `error` на
+  `toolErrorBg`, `text` на `selectedBg`) и составные токены с собственным
+  фоном — ≥3.0.
+- Тест `TestThemeContrastAllBuiltins`
+  (`internal/tui/theme_contrast_test.go`) переписан: разбор 256/truecolor
+  SGR, обход всех встроенных тем и всех строковых полей `Theme` через
+  `reflect` (пропущенный токен/тема — FAIL), проверка пар «текст/фон».
+- Исправлены выявленные нарушения: `light` (светлые `toolTitle` 25;1,
+  `toolPendingBg` 253, `toolSuccessBg` 194, `toolErrorBg` 224,
+  `syntaxKeyword` 127, `syntaxString` 28, `syntaxNumber` 130) и
+  `toolSuccessBg` 48;5;236 для gost/green-unix/one-dark.
+- Документы: SPEC/SPEC-T/SPEC-Q/SPEC-H, SKILL `we-tui-testing`
+  (диапазон `REQ-TUI-001..040`), `TRACE-MAP.tsv`/`TRACE.tsv` (244 rows),
+  `EVIDENCE.tsv`, `D-125`, протокол `doc/ai/qa/0040.theme-contrast.md`.
+- Проверки: `go test ./internal/tui -run TestThemeContrastAllBuiltins -v`
+  PASS (до фикса — FAIL по перечисленным темам), `go test ./internal/tui
+  -count=1` PASS, `go test -race ./internal/tui -run TestTheme -count=1`
+  PASS, `make check` PASS (`build/.../check.log`), push не выполнялся
+  (`D-07`).
