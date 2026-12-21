@@ -91,8 +91,8 @@ SPEC/документации/`show`; секретные листья (`auth` ke
 
 Грамматика CLI и TUI общая (общий разбор токена `pkg/menu.NormalizeToken`
 допускает необязательный ведущий `/`): `we <команда>` на TTY открывает
-интерактивный обход дерева своего файла; `we <команда> get|set|unset
-<путь> [<значение>]`, `we config show|validate|reload [<цель>]`, операции
+интерактивный обход дерева своего файла; `we <команда> <путь>` (чтение) / `<путь> <значение>` (запись) /
+`unset <путь>` (сброс), `we config show|validate|reload [<цель>]`, операции
 команд: `config` (`show|validate|reload`, файловые операции хоста
 `init|path|migrate|edit|reset` — CLI-only), `models`
 (`list|add|edit|remove|provider|model|energy|calibrate`), `keys`
@@ -102,7 +102,7 @@ SPEC/документации/`show`; секретные листья (`auth` ke
 (`status|allow|deny|reset|list`), `auth`
 (`status|set|login|logout|check|print-api-key|print-bearer-token`),
 `redaction` (`status|preview`);
-TUI `/<команда>` поддерживает корень/`get|set|unset`/операции,
+TUI `/<команда>` поддерживает корень/`<путь> [<значение>]`/`unset`/операции,
 полный цикл `TAB`/`Shift+Tab` с `(i/N)`, `Enter` —
 вход/применение, `Esc` — назад/отмена, фильтрацию вводом. Глобальные
 флаги `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`

@@ -56,7 +56,7 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | Команда | Подкоманды/назначение |
 |---|---|
 | `run` | неинтерактивный запуск (сообщение/флаги как у `we -p`) |
-| команды файлов | восемь команд верхнего уровня по файлам состояния (ADR-0034): `config`, `models`, `permissions`, `redaction`, `trust`, `auth`, `mcp`, `keys`; каждая — дерево своего файла (`pkg/menu`) и операции: `config` (`show|validate|reload`, файловые операции хоста `init|path|migrate|edit|reset` — CLI-only), `models` (`list|add|edit|remove|provider|model|energy|calibrate`), `keys` (`list|reset|--defaults|<action> <keys|default|disable>`), `mcp` (`list|add|remove|enable|disable|expose|probe|call|login|logout`), `permissions` (`list|allow|deny|revoke|reset|read-all|all|mode`), `trust` (`status|allow|deny|reset|list`), `auth` (`status|set|login|logout|check|print-api-key|print-bearer-token`), `redaction` (`status|preview`); `get|set|unset <путь> [<значение>]` — путь без префикса команды; старые формы `/config <ветка>`/`we config <ветка>`/`we config get config:<путь>` удалены без исполнения с подсказкой канонической команды (ADR-0008/ADR-0020/ADR-0022/ADR-0028, D-27/D-94/D-99/D-112/D-122) |
+| команды файлов | восемь команд верхнего уровня по файлам состояния (ADR-0034): `config`, `models`, `permissions`, `redaction`, `trust`, `auth`, `mcp`, `keys`; каждая — дерево своего файла (`pkg/menu`) и операции: `config` (`show|validate|reload`, файловые операции хоста `init|path|migrate|edit|reset` — CLI-only), `models` (`list|add|edit|remove|provider|model|energy|calibrate`), `keys` (`list|reset|--defaults|<action> <keys|default|disable>`), `mcp` (`list|add|remove|enable|disable|expose|probe|call|login|logout`), `permissions` (`list|allow|deny|revoke|reset|read-all|all|mode`), `trust` (`status|allow|deny|reset|list`), `auth` (`status|set|login|logout|check|print-api-key|print-bearer-token`), `redaction` (`status|preview`); `<путь>` (чтение) / `<путь> <значение>` (запись) / `unset <путь>` (сброс) — путь без префикса команды; старые формы `/config <ветка>`/`we config <ветка>`/`we config get config:<путь>` удалены без исполнения с подсказкой канонической команды (ADR-0008/ADR-0020/ADR-0022/ADR-0028, D-27/D-94/D-99/D-112/D-122) |
 | `session` | `list`, `show`, `export`, `import`, `delete`, `fork`, `rename` |
 | `ext` | `new`, `lint`, `test`, `pack`, `install`, `uninstall`, `export`, `import`, `list`, `enable`, `disable` |
 | `pack` | пакет/шаринг расширений (`export/import/pack`) |
@@ -134,19 +134,27 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `permissions`→`permissions.yaml`, `trust`→`trust.yaml`,
   `auth`→`auth.yaml`, `redaction`→`redaction.yaml`. Корень команды
   (`we <команда>`/`/<команда>`) открывает дерево своего файла. Пути
-  листьев даются без префикса команды: `we models get default-model`,
-  `we config get theme`, `we config get limits.bash-timeout-ms`,
-  `we config get http-proxy`, `we mcp get servers.<name>.url`,
-  `we permissions get user.rules[].effect`, `we keys get app.model.select`
+  листьев даются без префикса команды и без глаголов `get`/`set`:
+  `we config theme` (вывести), `we config lang ru` (установить),
+  `we config lang <TAB>` (подсказка/цикл `ru|en|auto`),
+  `we config unset lang` (сбросить), `we models default-model`,
+  `we config limits.bash-timeout-ms`, `we config http-proxy`,
+  `we mcp servers.<name>.url`, `we permissions user.rules[].effect`,
+  `we keys app.model.select`
   (соответствие «файл → лист» сохраняется для SPEC/документации и
   `show`). Общий разбор токена `pkg/menu.NormalizeToken` допускает
   необязательный ведущий `/`, поэтому CLI и TUI используют одну
   грамматику.
 - CLI: `we <команда>` без аргументов на TTY — интерактивный обход дерева
   файла (без TTY — понятная ошибка/usage без зависания);
-  `we <команда> get <путь>`, `set <путь> [<значение>]` (без значения на TTY —
-  интерактивный ввод с `TAB`-циклом; секретные листья — скрытый ввод),
-  `unset <путь>`; операции команд: `config` —
+  `we <команда> <путь>` (чтение значения; секретные листья — статус,
+  не значение), `we <команда> <путь> <значение>` (запись; значение
+  с пробелами — только в кавычках; пустая строка — значение, не сброс),
+  `we <команда> unset <путь>` (удалить/сбросить), `<TAB>` на пути —
+  подсказка/выбор из каталога схемы, `<TAB>` на значении — цикл
+  допустимых значений; первый токен после команды разрешается по
+  каталогу схемы (операция vs путь), коллизия/неизвестный путь — ошибка
+  fail-closed с подсказкой; операции команд: `config` —
   `we config show|validate|reload [<цель>]`; `models` —
   (`list|add|edit|remove|provider|model|energy|calibrate`), `keys`
   (`list|reset|--defaults|<action> <keys|default|disable>`), `mcp`
@@ -161,7 +169,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 - TUI: `/<команда>` — корень дерева своего файла,
   `/<команда> <операция> [аргументы]` — операция команды
   (`/config show|validate|reload`, `/models calibrate ...`,
-  `/mcp probe ...` и т.д.), `/<команда> get|set|unset <путь> [<значение>]`;
+  `/mcp probe ...` и т.д.), `/<команда> <путь> [<значение>]`
+  (чтение/запись), `/<команда> unset <путь>`;
   полный цикл `TAB`/`Shift+Tab` по детям/кандидатам с `(i/N)`, `Enter` —
   вход/применение, `Esc` — назад/отмена (на корне — закрытие меню), ввод
   символов фильтрует; работает во всех режимах
@@ -178,8 +187,9 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 - Старые формы удалены без исполнения (legacy не поддерживается,
   ADR-0034): `/config <ветка>` (`/config models`, `/config keys`,
   `/config mcp`, `/config permissions`, `/config trust`, `/config auth`),
-  `we config <ветка> ...`, `we config get|set|unset <ветка:путь>`
-  (`theme`, `default-model` и т.п.), `/config config ...` —
+  `we config <ветка> ...`, `we config <ветка>:<путь>`
+  (`config:theme`, `models:default-model` и т.п.), `/config config ...`,
+  а также формы `get`/`set` (`we config get theme`, `/config set theme ru`) —
   все возвращают ошибку с подсказкой канонической команды
   (`/models`, `/keys`, `/config get theme`, ...) без исполнения.
   Активная
@@ -208,7 +218,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 - CLI: `we redaction status|policy|reset|preview` — статус,
   эффективная политика по областям, сброс и маскированный предпросмотр
   без отправки (provider-форма); настройки
-  меняются через `we config get/set/unset redaction.*` (например,
+  меняются через `we config redaction.*` / `... redaction.* <значение>` /
+  `... unset redaction.*` (например,
   `redaction.policy`, `redaction.style`,
   `redaction.markers.*`) и `we redaction policy|reset
   [--scope ...]`. Отдельные команды переключения redaction/маркеров/

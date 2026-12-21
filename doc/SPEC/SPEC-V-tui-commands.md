@@ -46,7 +46,7 @@ man-страниц RU/EN. Единственный источник истины
   `/import`, `/tree`, `/help`, `/web` и др.) подсказываются по мере ввода.
 - Для команд файлов (`/config`, `/models`, `/keys`, `/mcp`,
   `/permissions`, `/trust`, `/auth`, `/redaction`) подсказываются действия
-  (`get`, `set`, `unset`, `show`, `validate`, `reload`) и операции
+  (`unset`, `show`, `validate`, `reload`) и операции
   команды (`models energy|calibrate`, `mcp probe|call`, `keys list`,
   `permissions allow|deny`, `trust status`, `auth login`, `redaction
   status|preview`), пути

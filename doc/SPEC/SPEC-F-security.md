@@ -372,9 +372,9 @@
   при этом продолжают работать), `\\`/`\]` — литеральные escape/close;
   незакрытая конструкция остаётся литералом. `prefix`/`close`/`escape` и
   `redaction.markers.enabled` MUST настраиваться в файле конфигурации и
-  командах `we config`/`/config` (CLI `we config get/set/unset
-  redaction.markers.*`, TUI `/config get|set|unset
-  redaction.markers.*`); конфликтующие значения отклоняются
+  командах `we config`/`/config` (CLI `we config redaction.markers.*`
+  и `... redaction.markers.prefix <значение>`, TUI `/config
+  redaction.markers.*` и `/config redaction.markers.prefix <значение>`); конфликтующие значения отклоняются
   fail-closed, `#[...]` доступно через `prefix: "#["` с предупреждением о
   Rust-атрибутах. `redaction.style` (`placeholder` по умолчанию или
   `surrogate` — формат-сохраняющая подмена) MUST настраиваться в файле
