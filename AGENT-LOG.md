@@ -4185,3 +4185,34 @@
   `bin/we` — tmux `51/51 PASS` (включая `UI-060`), `make check` PASS
   (`we 0.0.1+8a09cde`), `blanklines-check`/`scripts-check`/
   `docs-i18n-check`/`trace-check` PASS. Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- Разбор остановок в сессии `20261221-080435-44db847a186f` по сообщению
+  Автора «Опять BUG. Агент остановился. См. сессию 20261221-080»:
+  в TUI-транскрипте обнаружены `error: llm: stream error: Network
+  connection lost.` (между сообщениями 172 и 173), `error: llm: request
+  failed: stream response header timeout after 1m30s` (timeout по
+  `D-115`, без повтора), fallback `Stopped at the step limit (100)...
+  The final summary request returned an empty response.` (сообщение 374,
+  100 продуктивных шагов/125 tool_use), а также `aborting...`/`aborted`
+  (пользовательский Esc).
+- BUG 0054 (ИСПРАВЛЕН): ошибки провайдера в потоке (`event: error`/error
+  чанк) возвращались как `fmt.Errorf("llm: stream error: ...")` и не
+  классифицировались `Retryable` → `RetryClient` не повторял запрос до
+  первой дельты, агент останавливался. Введён `streamError` с
+  классификацией `transient()` и веткой в `Retryable`; Anthropic/OpenAI/
+  Google/Ollama возвращают типизированную ошибку (Ollama также разбирает
+  поле `error` NDJSON). Регресс `internal/llm/stream_error_test.go`
+  (классификация, повтор до дельты — 2 запроса, запрет после дельты,
+  нетранзиентные без повтора, 4 провайдера); до фикса тест-репро во
+  временном worktree `HEAD` падает (`requests=1`), после — PASS;
+  `go test ./internal/llm -count=1`, `-race`, `./internal/core
+  ./internal/cmd -count=1`, `blanklines-check` PASS; протокол
+  `doc/ai/qa/0035.provider-stream-error-retry.md`.
+- BUG 0055 (ОТКРЫТ, нужно решение Автора): продуктивная задача
+  (план 0082) израсходовала 100 шагов `max-steps` и получила пустой
+  финальный text-only ответ; текущее поведение соответствует
+  `D-90`/`REQ-SEC-038`, предложены варианты (авто-продолжение окнами,
+  увеличение лимита, повтор пустой финализации). Push не выполнялся
+  (`D-07`); чужие правки дерева не коммитились.

@@ -2337,3 +2337,22 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   включая `UI-060`), `go test ./internal/tui -count=1` PASS,
   `blanklines-check`/`scripts-check`/`docs-i18n-check`/`trace-check` PASS.
   Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: остановки в сессии `20261221-080` — ретрай stream error (BUG 0054), решение по max-steps (BUG 0055)
+
+- По сообщению Автора разобрана сессия `20261221-080435-44db847a186f`:
+  причины остановок — неклассифицированный `event: error` потока
+  (`Network connection lost.`), timeout заголовков (по `D-115` без
+  повтора), `max-steps: 100` на продуктивной задаче (100 шагов/125
+  tool_use) с пустым финальным ответом, пользовательский Esc-abort.
+- BUG 0054 ИСПРАВЛЕН: `internal/llm` — `streamError` с `transient()` и
+  `Retryable`, адаптеры Anthropic/OpenAI/Google/Ollama возвращают
+  типизированную ошибку (Ollama разбирает `error`-чанк); повтор до
+  первой дельты по `REQ-LLM-010`; регресс
+  `internal/llm/stream_error_test.go`; до фикса тест-репро падает
+  (`requests=1`), после — PASS; `internal/llm` (+`-race`),
+  `internal/core`/`internal/cmd`, `blanklines-check` PASS; протокол QA
+  `0035.provider-stream-error-retry.md`.
+- BUG 0055 ОТКРЫТ: поведение `max-steps`/пустой финализации
+  соответствует `D-90`/`REQ-SEC-038`; требуется решение Автора
+  (варианты A/B/C в BUG-файле). Push не выполнялся (`D-07`).

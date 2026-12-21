@@ -3,6 +3,8 @@
 Формат: `[ ]`/`[~]`/`[x]` ID, суть; ссылка. `[x]` удалять при следующей
 правке. История — git, планы, `AGENT-LOG.md`.
 
+- [ ] `WE-0085`/BUG `0054` ИСПРАВЛЕН (2026-12-21): ретрай транзиентных ошибок провайдера в потоке `event: error`/error-чанка до первой дельты (`streamError`/`Retryable`, Anthropic/OpenAI/Google/Ollama, тесты `internal/llm/stream_error_test.go`, протокол `doc/ai/qa/0035.provider-stream-error-retry.md`).
+- [ ] Открыто (BUG `0055`): решение Автора по `max-steps`/пустой финализации на продуктивной задаче (сессия `20261221-080`); текущий код соответствует `D-90`/`REQ-SEC-038`.
 - [ ] `WE-0084` (план `0082`) закрыт 2026-12-21 — второе браузерное
   MCP-расширение Chromium/Google Chrome (`mcp/we-mcp-chromium`, CDP,
   `extensions/chromium`) и условный паритет с Firefox: общий код серверов

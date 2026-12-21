@@ -410,6 +410,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	var usage map[string]any
 	var finish string
 	var streamErr string
+	var streamErrType string
 	gate := newTextualToolCallStreamGate(onDelta)
 	var gateErr error
 	handle := func(_ string, data string) error {
@@ -420,6 +421,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		var chunk struct {
 			googleResponse
 			Error *struct {
+				Status  string `json:"status"`
 				Message string `json:"message"`
 			} `json:"error"`
 		}
@@ -428,6 +430,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		}
 		if chunk.Error != nil && chunk.Error.Message != "" {
 			streamErr = chunk.Error.Message
+			streamErrType = chunk.Error.Status
 			return nil
 		}
 		if chunk.UsageMetadata != nil {
@@ -472,7 +475,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		return nil, err
 	}
 	if streamErr != "" {
-		return nil, fmt.Errorf("llm: stream error: %s", streamErr)
+		return nil, &streamError{Type: streamErrType, Message: streamErr}
 	}
 	out := &Response{Type: "message", Role: "assistant", Model: model, Usage: usage, WireBytes: wireBytes}
 	if thinking.Len() > 0 {
