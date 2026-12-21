@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 23 (ОТКРЫТ 17, В РАБОТЕ 3, ЗАБЛОКИРОВАН 3)
-Не активный: 4 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 4, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-007, TD-008, TD-009, TD-016, TD-017, TD-022, TD-023, TD-010, TD-011, TD-014, TD-020, TD-024, TD-026, TD-027, TD-012, TD-013, TD-015, TD-021, TD-025
-Красный флаг: ДА — TD-006 заблокирован; TD-022 заблокирован; TD-024 заблокирован; активный долг 23 > 3
+Активный долг: 19 (ОТКРЫТ 14, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
+Не активный: 8 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 8, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-007, TD-009, TD-016, TD-017, TD-023, TD-010, TD-011, TD-014, TD-020, TD-024, TD-026, TD-027, TD-012, TD-013, TD-021
+Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 19 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -132,15 +132,16 @@
 
 ### TD-008
 - Приоритет: P2
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: История ввода TUI не ограничена (лимит 100, как в line-режиме); нет tmux-сценария раздельной истории (остаток BUG 0066)
-- Пакеты: `internal/tui/editor.go`, `internal/tui/*_test.go`, `scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`, `doc/SPEC/SPEC-T-tui-pi-parity.md`
+- Пакеты: `internal/tui/editor.go`, `internal/tui/input_history_split_test.go`, `scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`, `doc/ai/bugs/0066.tui-editor-history-split.md`
 - Источник: `doc/ai/bugs/0066.tui-editor-history-split.md` §5.2/§7.3/§9; `REQ-TUI-012`
-- Симптом/место: `recordHistory` в `internal/tui/editor.go` добавляет записи без ограничения (`cliui.DefaultHistoryLimit = 100` применяется только в line-режиме); отдельного tmux-чека на раздельную историю prompt/`/`-команд и листание без меню нет (unit-тесты есть)
+- Симптом/место: `recordHistory` в `internal/tui/editor.go` добавлял записи без ограничения (`cliui.DefaultHistoryLimit = 100` применялся только в line-режиме); отдельного tmux-чека на раздельную историю prompt/`/`-команд и листание без меню не было (unit-тесты есть)
 - Риск: неограниченный рост памяти в длинной сессии, расхождение TUI и line-режима, регресс раздельной истории не ловится tmux-гейтом
-- Решение/объём: ограничить `hist`/`cmdHist` значением `DefaultHistoryLimit` с сохранением дедупликации/черновика и корректных индексов; unit-тест `TestEditorHistoryLimit`; tmux-чек `UI-NNN` на раздельную историю; строка в `SPEC-T` §2.1.4/§3.1
+- Решение/объём: `recordHistory` обрезает `hist`/`cmdHist` до `DefaultHistoryLimit` (дедупликация/черновик/индексы сохранены); unit-тест `TestEditorHistoryLimit`; tmux-чек `UI-064` на раздельную историю; строка лимита уже была в `SPEC-T` §2.1.4 — SPEC не менялся
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
+- Доказательство: `internal/tui/editor.go` (`recordHistory` → `cliui.DefaultHistoryLimit`), `internal/tui/input_history_split_test.go` (`TestEditorHistoryLimit`: ДО FAIL — `prompt history len = 105, want 100`; ПОСЛЕ PASS); `go test ./internal/tui ./internal/cliui -count=1` PASS; `scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` — 55/55 PASS (включая `UI-064`, `report.json`); `doc/ai/qa/TUI-CHECKS.tsv` (`UI-064`); журнал BUG 0066 §12; артефакт `build/debt/td008-before-after.log`
 - Ссылки: `doc/ai/bugs/0066.tui-editor-history-split.md`, `doc/ai/qa/0044.editor-history-split.md`, `doc/SPEC/SPEC.md` `REQ-TUI-012`
 
 ### TD-009
@@ -223,16 +224,17 @@
 
 ### TD-015
 - Приоритет: P4
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: Нет кэширования пересборки транскрипта для очень длинных диалогов (остаток BUG 0016)
-- Пакеты: `internal/tui`, `doc/ai/qa/TUI-CHECKS.tsv`
-- Источник: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md` §9
-- Симптом/место: кэширование пересборки транскрипта для очень длинных диалогов не выполнялось (вне минимального диффа); троттлинг снимает голодание ввода, нагрузочные сценарии — в `UI-031`
-- Риск: деградация отзывчивости TUI на очень длинных сессиях (CPU/лаг), незаметная без нагрузочного теста
-- Решение/объём: замер/бенчмарк пересборки длинного транскрипта, при необходимости — инкрементальный кэш/рендер; нагрузочный сценарий/`UI-031`
+- Пакеты: `internal/tui/transcript.go`, `internal/tui/tui.go`, `internal/tui/transcript_cache_test.go`, `doc/ai/qa/0046.tui-transcript-cache.md`
+- Источник: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md` §9; `doc/ai/audit/0076.we-high-cpu-observation.md`
+- Симптом/место: `buildTranscriptData` пересобирал и заново оборачивал весь транскрипт на каждом кадре спиннера/потока (до 3 раз за `renderRawAt`), вызывая высокий CPU (~50%) и GC-нагрузку на длинной сессии
+- Риск: деградация отзывчивости TUI на очень длинных сессиях (CPU/лаг)
+- Решение/объём: кэш обёрнутого транскрипта по ширине (`transcriptRenderData`/`transcriptRenderSignature`) с инвалидацией по версии мутаций элементов и параметрам вида; живые `streamSegments` оборачиваются отдельно поверх кэша; регресс-тесты `TestTranscriptRenderCacheAvoidsFullRewrap`/`TestTranscriptRenderCacheInvalidatesOnMutations`
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
-- Ссылки: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md`
+- Доказательство: `go test ./internal/tui ./pkg/markdown -count=1` PASS; синтетический замер 100 кадров (900 элементов): 2,44 с → 0,04 с wall (3,72 с → 0,03 с CPU-сэмплов); протокол `doc/ai/qa/0046.tui-transcript-cache.md`, артефакты `build/bugs/0016/`
+- Ссылки: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md` §10, `doc/ai/audit/0076.we-high-cpu-observation.md`, `doc/ai/qa/0046.tui-transcript-cache.md`
 
 ### TD-016
 - Приоритет: P2
@@ -318,19 +320,17 @@
 
 ### TD-022
 - Приоритет: P2
-- Статус: ЗАБЛОКИРОВАН 2026-12-21
-- Тема: Высокое потребление CPU процессом `we` — наблюдение без воспроизведения (аудит 0076)
-- Пакеты: `internal/tui`, `internal/core`, `internal/mcp`, `doc/ai/audit`, `doc/ai/qa`
+- Статус: ЗАКРЫТ 2026-12-21
+- Тема: Высокое потребление CPU процессом `we` — воспроизведено и исправлено (аудит 0076, остаток BUG 0016 §9)
+- Пакеты: `internal/tui` (`transcript.go`, `tui.go`, `transcript_cache_test.go`), `doc/ai/audit/0076.we-high-cpu-observation.md`, `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md`, `doc/ai/qa/0046.tui-transcript-cache.md`
 - Источник: `doc/ai/audit/0076.we-high-cpu-observation.md`; сообщение Автора 2026-12-21
-- Условие/блокер: повторное наблюдение высокого CPU и снятие дампа горутин (`kill -QUIT <pid>`/`gdb -p` с согласия Автора) + `perf`/сборка с символами; без воспроизведения диагноз не ставится
-- Владелец: Автор (воспроизведение/согласие), AI (диагностика)
-- Симптом/место: две TUI-сессии `we` 2026-12-21 потребляли 64,7% и 34–190% CPU (накоплено 121 мин / 32 мин), `top -H` — ~11 потоков с равной нагрузкой, `strace` — userspace-вычисления без syscall-шторма; audit.jsonl показывал активные tool calls, что объясняет часть нагрузки, но не подтверждает и не опровергает фоновый busy-цикл
-- Риск: реальный busy-loop/утечка горутин или неоптимальный рендер останутся незамеченными; ложный вывод «BUG» без доказательства
-- Решение/объём: при следующем проявлении снять дамп горутин/профиль, зафиксировать PID/потоки/audit.jsonl, при подтверждении завести `doc/ai/bugs/NNNN` с регресс-тестом; проверить троттлинг главного цикла (`notificationPollWait`/`inputPollTimeout`/`spinnerTickInterval`/`streamFrameInterval`) и пул воркеров
-- План/баг: `doc/ai/audit/0076.we-high-cpu-observation.md`
+- Симптом/место: две TUI-сессии `we` 2026-12-21 потребляли 64,7% и 34–190% CPU; `gdb`+`addr2line` показали горячий поток в `pkg/markdown.wrapAtoms`, первопричина — `buildTranscriptData` пересобирал и заново переносил весь транскрипт на каждом кадре спиннера/потока (до 3 раз за `renderRawAt`)
+- Риск: высокий CPU/GC-нагрузка и лаги TUI на длинных сессиях; ложный вывод «BUG» без воспроизведения
+- Решение/объём: кэш обёрнутого транскрипта по ширине (`transcriptRenderData`/`transcriptRenderSignature`, `transcriptCache`) с инвалидацией по версии мутаций элементов и параметрам вида; живые `streamSegments` оборачиваются отдельно поверх кэша; регресс-тесты `TestTranscriptRenderCacheAvoidsFullRewrap`/`TestTranscriptRenderCacheInvalidatesOnMutations`
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
-- Ссылки: `doc/ai/audit/0076.we-high-cpu-observation.md`
+- Доказательство: `doc/ai/audit/0076.we-high-cpu-observation.md` §10 (статус ЗАКРЫТ 2026-12-21), `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md` §10, `TD-015`; коммит `579dba6` (`fix(tui): cache transcript render for long sessions`); `internal/tui/transcript_cache_test.go`; синтетический замер 100 кадров × 900 элементов: 2,44 с → 0,04 с wall (3,72 с → 0,03 с CPU-сэмплов); протокол `doc/ai/qa/0046.tui-transcript-cache.md`
+- Ссылки: `doc/ai/audit/0076.we-high-cpu-observation.md`, `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md`, `doc/ai/qa/0046.tui-transcript-cache.md`, `doc/ai/debt/TECH-DEBT.md` (`TD-015`)
 
 ### TD-023
 - Приоритет: P2
@@ -363,15 +363,16 @@
 
 ### TD-025
 - Приоритет: P4
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: Статус аудита 0072 не актуализирован: «ОТКРЫТО» при закрытых пробелах (аудит 0075, план 0073)
 - Пакеты: `doc/ai/audit/0072.interim-spec-compliance-audit.md`, `doc/ai/audit/0075.final-spec-compliance-audit.md`
 - Источник: `doc/ai/audit/0072.interim-spec-compliance-audit.md` (шапка, статус); `doc/ai/audit/0075.final-spec-compliance-audit.md` (статус: MUST-пробелы 0072 закрыты)
-- Симптом/место: шапка 0072 содержит «Статус: ОТКРЫТО»; 0075 фиксирует, что MUST-пробелы 0072 закрыты, открытые вопросы классифицированы в SPEC-I; аудит 0072 не помечен как исторический/закрытый, его §11 рекомендации частично устарели
-- Риск: реестр открытых аудитов (`make brief`, ручной обзор) показывает несуществующий открытый аудит; доверие к статусам падает
-- Решение/объём: актуализировать шапку 0072 (закрыт/исторический снимок со ссылкой на 0075/0073 и датой), при необходимости — пометить устаревшие рекомендации §11; запись в журнал/AGENT-LOG
+- Симптом/место: шапка 0072 содержала «Статус: ОТКРЫТО»; 0075 фиксирует, что MUST-пробелы 0072 закрыты, открытые вопросы классифицированы в SPEC-I; аудит 0072 не был помечен как исторический/закрытый
+- Риск: реестр открытых аудитов (`make brief`, ручной обзор) показывал несуществующий открытый аудит; доверие к статусам падало
+- Решение/объём: актуализирована шапка 0072 — статус «ЗАКРЫТО 2026-12-21» и блок-пометка «ИСТОРИЧЕСКИЙ СНИМОК» со ссылками на 0075/план 0073/TRACE и `TD-025`
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
+- Доказательство: `doc/ai/audit/0072.interim-spec-compliance-audit.md` (шапка: статус ЗАКРЫТО 2026-12-21 + блок «ИСТОРИЧЕСКИЙ СНИМОК»); основание — `doc/ai/audit/0075.final-spec-compliance-audit.md` (статус: «MUST-пробелы 0072 закрыты; открытые вопросы классифицированы в SPEC-I»), `doc/ai/plans/0073.plan-catchup-spec-gaps.md`
 - Ссылки: `doc/ai/audit/0072.interim-spec-compliance-audit.md`, `doc/ai/audit/0075.final-spec-compliance-audit.md`, `doc/ai/plans/0073.plan-catchup-spec-gaps.md`
 
 ### TD-026
@@ -411,3 +412,8 @@
 2026-12-20: TD-003 — ЗАКРЫТ по указанию Автора: планы 0050/0051/0054/0057 выполнены, CLI/TUI/конфигурация/i18n/документация/UX/паритет/релиз подтверждены `make check`/протоколами, `REQ-CFG-009`/`REQ-CLI-*`/`REQ-DOC-*`/`REQ-UX-001`/`REQ-COMPAT-001`/`REQ-QA-010` PASS.
 2026-12-20: TD-004 — ЗАКРЫТ по указанию Автора: план 0066 выполнен, `CONFIG-TEST-MATRIX.tsv` (30 строк, 0 OPEN), `make fuzz-smoke` (6 целей), `UI-045` (BUG 0036), `make check` PASS; активных долгов 0.
 2026-12-21: TD-005..TD-027 — заведены по указанию Автора «Оформи ВСЕ недоделанные плана, баги, исследования, аудиты как технический долг по факту»: BUG 0067/0050 и остатки BUG 0065/0066/0046/0055/0054/0037/0038/0056/0059/0040/0016, планы 0083/0087/0088/0089 и остатки 0084 S4/0078/0079, аудиты 0076/0072 и действия внутреннего аудита (SAFE-GO ratchet 56, внешний аудит/квартальный повтор), исследования 0012 §8/0005 §6; сводка пересчитана debt_check.py --update; красный флаг — активный долг > 3 и заблокированные TD-006/TD-022/TD-024.
+
+2026-12-21: TD-025 — ЗАКРЫТ: статус аудита 0072 актуализирован («ЗАКРЫТО 2026-12-21» + блок «ИСТОРИЧЕСКИЙ СНИМОК» со ссылками на 0075/план 0073/TRACE); основание — 0075 (MUST-пробелы 0072 закрыты, открытые вопросы — SPEC-I).
+2026-12-21: TD-008 — ЗАКРЫТ: лимит 100 для TUI-истории (`recordHistory` → `cliui.DefaultHistoryLimit`), unit `TestEditorHistoryLimit` (ДО FAIL → ПОСЛЕ PASS), tmux `UI-064` (раздельная история prompt/`/`-команд без смешения), `scripts/tui-tmux-test.py` 55/55 PASS; SPEC-T §2.1.4 уже содержал лимит 100; журнал BUG 0066 §12.
+2026-12-21: TD-015 — ЗАКРЫТ: кэш обёрнутого транскрипта по ширине (`transcriptRenderData`/`transcriptRenderSignature`, `transcriptCache`) с инвалидацией по версии мутаций и параметрам вида; коммит `579dba6`; `TestTranscriptRenderCacheAvoidsFullRewrap`/`TestTranscriptRenderCacheInvalidatesOnMutations`; замер 100 кадров × 900 элементов: 2,44 с → 0,04 с wall (3,72 с → 0,03 с CPU-сэмплов); протокол `doc/ai/qa/0046.tui-transcript-cache.md`.
+2026-12-21: TD-022 — ЗАКРЫТ: аудит 0076 воспроизведён (горячий поток `pkg/markdown.wrapAtoms`, ~50% CPU) и исправлен вместе с `TD-015`/BUG 0016 §9 (коммит `579dba6`); статус аудита 0076 — ЗАКРЫТ 2026-12-21 (§10), протокол `doc/ai/qa/0046.tui-transcript-cache.md`.

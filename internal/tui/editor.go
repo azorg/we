@@ -824,6 +824,9 @@ func (s *session) recordHistory(text string) {
 	}
 	if len(*entries) == 0 || (*entries)[len(*entries)-1] != text {
 		*entries = append(*entries, text)
+		if len(*entries) > cliui.DefaultHistoryLimit {
+			*entries = (*entries)[len(*entries)-cliui.DefaultHistoryLimit:]
+		}
 	}
 	*idx = len(*entries)
 	*draft = ""

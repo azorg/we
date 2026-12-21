@@ -15,6 +15,19 @@
 
 ## Сделано
 
+- Закрыты `TD-008`, `TD-015`, `TD-022`, `TD-025` (2026-12-21): лимит 100
+  для TUI-истории (`recordHistory` → `cliui.DefaultHistoryLimit`, unit
+  `TestEditorHistoryLimit` ДО FAIL → ПОСЛЕ PASS, tmux `UI-064`, 55/55 PASS),
+  кэш обёрнутого транскрипта (TD-015, коммит `579dba6`), аудит 0076
+  воспроизведён и закрыт (TD-022, §10), статус аудита 0072 актуализирован
+  («ЗАКРЫТО 2026-12-21» + «ИСТОРИЧЕСКИЙ СНИМОК», TD-025); сводка долга:
+  активный 19 (ОТКРЫТ 14, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2), закрыто 8,
+  красный флаг `DB-04` — ДА (19 > 3; `TD-006`, `TD-024`); структура/поля/
+  сводка `debt-check` — без находок; `make scaffold-check`,
+  `blanklines-check`, `confdocs-check`, `code-docrefs`, `go test
+  ./internal/tui ./internal/cliui` PASS; `.agents/skills/we-tui-testing`
+  обновлён (`UI-001..064`); журнал — `AGENT-LOG.md`, лог гейта —
+  `build/debt/2026-12-21-check.log`.
 - `BUG 0016 §9`/`TD-015`/аудит `0076` ЗАКРЫТЫ (2026-12-21, коммит
   `fix(tui): cache transcript render for long sessions`): высокий CPU
   длинных TUI-сессий (~50%) устранён кэшем обёрнутого транскрипта по

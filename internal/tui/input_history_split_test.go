@@ -4,9 +4,11 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"reflect"
 	"testing"
 
+	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 )
@@ -201,6 +203,46 @@ func TestEditorHistoryModalSuppressesCommandStream(t *testing.T) {
 	s.recordHistory("/help")
 	if want := []string{"/help"}; !reflect.DeepEqual(s.cmdHist, want) {
 		t.Fatalf("modal recordHistory changed command history: %#v", s.cmdHist)
+	}
+}
+
+// TestEditorHistoryLimit verifies that both editor history streams keep only
+// the newest DefaultHistoryLimit entries and that browsing starts at the
+// newest entry after trimming.
+func TestEditorHistoryLimit(t *testing.T) {
+	s := setupTestSession(t)
+	s.rawMode = true
+	stubHistoryExecutor(s)
+	ctx := context.Background()
+	limit := cliui.DefaultHistoryLimit
+
+	for i := 0; i < limit+5; i++ {
+		submitHistoryLine(s, ctx, fmt.Sprintf("prompt %03d", i))
+	}
+	if len(s.hist) != limit {
+		t.Fatalf("prompt history len = %d, want %d", len(s.hist), limit)
+	}
+	if s.hist[0] != "prompt 005" || s.hist[limit-1] != fmt.Sprintf("prompt %03d", limit+4) {
+		t.Fatalf("prompt history bounds = %q..%q", s.hist[0], s.hist[limit-1])
+	}
+	if s.histIdx != len(s.hist) || s.draft != "" {
+		t.Fatalf("prompt history state = idx %d draft %q", s.histIdx, s.draft)
+	}
+	s.editBuffer = nil
+	s.cursor = 0
+	s.handleKeyName(ctx, "up", 0, nil)
+	if got, want := string(s.editBuffer), fmt.Sprintf("prompt %03d", limit+4); got != want {
+		t.Fatalf("Up after trim = %q, want %q", got, want)
+	}
+
+	for i := 0; i < limit+3; i++ {
+		s.recordHistory(fmt.Sprintf("/cmd %03d", i))
+	}
+	if len(s.cmdHist) != limit {
+		t.Fatalf("command history len = %d, want %d", len(s.cmdHist), limit)
+	}
+	if s.cmdHist[0] != "/cmd 003" || s.cmdHist[limit-1] != fmt.Sprintf("/cmd %03d", limit+2) {
+		t.Fatalf("command history bounds = %q..%q", s.cmdHist[0], s.cmdHist[limit-1])
 	}
 }
 

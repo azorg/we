@@ -4886,6 +4886,40 @@
 - Проверки: `go test ./...` PASS; `make check` PASS; артефакты
   `build/bugs/0060-0063/`; push не выполнялся (`D-07`).
 
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — аудит грамматики команд, BUG 0067, SPEC-W
+
+- По указанию Автора («Откуда set? Мы собирались это выпилить…», «Если
+  документация врёт — red flag. Стоп разработка») проведён аудит CLI+TUI
+  на глаголы get/set и заведён дефект 0067
+  (doc/ai/bugs/0067.command-grammar-set-verb-regression.md).
+- Нормативная база: ADR-0034 §2.4/§2.4b (формы get/set не вводятся),
+  D-122, SPEC-D §2.4c (путь/значение/unset).
+- Найдено: CLI we redaction policy set <v> и TUI /redaction policy set
+  принимаются и документированы; policy show тоже; TUI не принимает
+  каноническую позиционную форму /redaction policy mask; completion
+  предлагает show/set; guide RU/EN, help.go:466, SPEC.md:1052 (устаревшая
+  /config redaction policy set) — врут. Гейты: commands-check видит
+  только имена команд, config-matrix-check — структуру матрицы; тесты
+  get/set покрывают только config/models.
+- Не регресс: we auth set — операция auth по SPEC-D §2.4c/ADR-0034 §2.3.
+- Создано нормативное приложение doc/SPEC/SPEC-W-command-map.md — карта
+  команд/опций CLI+TUI в виде дерева (грамматика W-REQ-01..11, дерево CLI
+  §3, дерево TUI §4, инварианты W-INV-01..04, контроль дрейфа §6);
+  добавлено в индекс doc/SPEC/README.md, ссылки в SPEC.md (1.8, REQ-CFG-019)
+  и SPEC-D §2.4c. Индекс пересобран (weidx).
+- Проверки: commands-check, check-scaffold, check-docs-i18n, weidx check —
+  PASS. Исправление 0067 (убрать set/show из redaction policy в CLI/TUI,
+  обновить help/guide/man/тесты) — отдельной задачей после решения Автора.
+- По предложению Автора («включить параметры в файлах, к которым они
+  привязаны или имеют отношение `file:struct.attr - тип`») в SPEC-W
+  добавлен нормативный раздел `W-BIND` (§5.1): привязка листьев всех 8
+  файловых команд к Go-структурам в формате `<файл>:<Struct>.<Attr> —
+  <тип>` (config.yaml, models.yaml, keybindings.yaml, mcp.yaml,
+  permissions.yaml, trust.yaml, auth.yaml, redaction.yaml),
+  `W-REQ-12`, `W-INV-05` и сверка через `reflect` в целевом гейте (§7).
+  Проверки: commands-check PASS; таблицы выровнены (pipe-конфликты
+  устранены). Push не выполнялся (D-07).
+
 ## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — технический долг по факту: TD-005..TD-027
 
 - По указанию Автора «Оформи ВСЕ недоделанные плана, баги, исследования,
@@ -4936,3 +4970,61 @@
   (`D-07`).
 - Файлы: `doc/ai/debt/TECH-DEBT.md`, `TODO.md`, `doc/ai/STATE.md`,
   `AGENT-LOG.md`; правки других сессий не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <tui-cpu-fix> — остаток BUG 0016 §9 / TD-015: кэш пересборки транскрипта
+
+- По сообщению Автора «Процесс we утилизирует CPU довольно сильно. Разберись.
+  BUG уже заведен, найди его» найден остаток BUG 0016 §9 (`TD-015`, аудит
+  0076). Воспроизведено на живой TUI-сессии (`bin/we`, PID 638963, ~50% CPU,
+  горячий поток `pkg/markdown.wrapAtoms` по gdb/addr2line) и синтетическом
+  замере: 100 кадров транскрипта из 900 элементов — 2,44 с wall / 3,72 с
+  CPU-сэмплов до фикса.
+- Исправлено: в `internal/tui/transcript.go`/`tui.go` добавлен кэш
+  обёрнутого транскрипта по ширине (`transcriptRenderData`/
+  `transcriptRenderSignature`, `transcriptCache`), инвалидация по версии
+  мутаций `elements` и параметрам вида; живые `streamSegments` оборачиваются
+  отдельно поверх кэша. Замер после фикса — 0,04 с wall / 0,03 с CPU-сэмплов.
+- Регресс: `internal/tui/transcript_cache_test.go` (`TestTranscriptRenderCacheAvoidsFullRewrap`,
+  `TestTranscriptRenderCacheInvalidatesOnMutations`), `go test ./internal/tui
+  ./pkg/markdown -race -count=1` PASS, `make blanklines-check` PASS; полный
+  `go test ./...` — все пакеты PASS, кроме `e2e`/`E2E-015`/`UI-064`
+  (параллельная незавершённая работа BUG 0066).
+- Документы: BUG 0016 §10, аудит 0076 §10, `doc/ai/qa/0046.tui-transcript-cache.md`,
+  `TD-015` ЗАКРЫТ (сводка TECH-DEBT пересчитана; TD-025 параллельной сессии
+  оставлен как есть); артефакты `build/bugs/0016/`; коммит `b8501ef` (+STATE);
+  push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — закрытие долгов частями: TD-008, TD-022, TD-025 (+ TD-015)
+
+- Продолжение по указанию Автора «Продолжай» (закрытие долга частями,
+  от простого к сложному). Закрыты:
+  - `TD-025`: статус аудита 0072 актуализирован — «ЗАКРЫТО 2026-12-21» и
+    блок «ИСТОРИЧЕСКИЙ СНИМОК» со ссылками на 0075/план 0073/TRACE
+    (`doc/ai/audit/0072.interim-spec-compliance-audit.md`).
+  - `TD-008`: лимит 100 для TUI-истории — `recordHistory` в
+    `internal/tui/editor.go` обрезает `hist`/`cmdHist` до
+    `cliui.DefaultHistoryLimit`; unit-тест `TestEditorHistoryLimit`
+    (`internal/tui/input_history_split_test.go`, ДО FAIL — `prompt history
+    len = 105, want 100`, ПОСЛЕ PASS; лог `build/debt/td008-before-after.log`);
+    tmux-чек `UI-064` в `scripts/tui-tmux-test.py` (раздельная история
+    prompt/`/`-команд без смешения), строка в `doc/ai/qa/TUI-CHECKS.tsv`,
+    `make tui-tmux-check` — 55/55 PASS (`build/tui-tmux/report.json`);
+    `SPEC-T` §2.1.4 уже содержал лимит 100; журнал BUG 0066 §12; скил
+    `.agents/skills/we-tui-testing/SKILL.md` — диапазон `UI-001..064`.
+  - `TD-015`: закрыт параллельной сессией (`<tui-cpu-fix>`) — кэш
+    обёрнутого транскрипта, коммит `579dba6`; журнал/сводка долга дополнены
+    в этом коммите.
+  - `TD-022`: аудит 0076 воспроизведён (горячий поток
+    `pkg/markdown.wrapAtoms`, ~50% CPU) и исправлен вместе с `TD-015`
+    (коммит `579dba6`); статус аудита 0076 — ЗАКРЫТ (см. §10),
+    `TD-022` — ЗАКРЫТ с доказательством.
+- Сводка долга пересчитана `debt_check.py --update`: активный 19
+  (ОТКРЫТ 14, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2), не активный 8 (ЗАКРЫТ 8);
+  структура/поля/даты/сводка — без находок `DB-01..03/05`; красный флаг
+  `DB-04` — ДА (активный долг 19 > 3, `TD-006`/`TD-024` заблокированы);
+  лог — `build/debt/2026-12-21-check.log`.
+- Проверки: `go test ./internal/tui ./internal/cliui -count=1` PASS;
+  `make tui-tmux-check` (55 checks) PASS; `make scaffold-check`,
+  `make blanklines-check`, `make confdocs-check`, `make code-docrefs` PASS.
+  Правки других сессий (SPEC-W/BUG 0067, bench/0087) не включались;
+  push не выполнялся (`D-07`).

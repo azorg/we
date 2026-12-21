@@ -3495,6 +3495,64 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session("wereg63")
 
     record("UI-063", ui063)
+
+    # UI-064 editor input history split into prompt and slash-command streams
+    def ui064():
+        mock = MockLLM()
+        try:
+            hist_agent = os.path.join(work, "agent_hist64")
+            sessions_dir = os.path.join(work, "sessions_hist64")
+            os.makedirs(hist_agent, exist_ok=True)
+            os.makedirs(sessions_dir, exist_ok=True)
+            with open(os.path.join(hist_agent, "config.yaml"), "w") as f:
+                f.write("permission-mode: full-access\ntheme: dark\nquiet-startup: true\n")
+            with open(os.path.join(hist_agent, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: openai-completions\n"
+                    f"    base-url: http://127.0.0.1:{mock.port}/v1\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("wehist64"):
+                tmux.kill_session("wehist64")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(hist_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("wehist64", cmd, ws, 80, 24)
+            tmux.wait_text("wehist64", "dir:", 8)
+            tmux.send("wehist64", text="first prompt")
+            tmux.send("wehist64", key="Enter")
+            tmux.wait_until("wehist64", lambda ls: mock.count >= 1 and not any("Working" in l for l in ls), 8, "first prompt done")
+            tmux.send("wehist64", text="/pwd")
+            tmux.send("wehist64", key="Enter")
+            tmux.wait_until("wehist64", lambda ls: any(l.strip().rstrip("┃│ ").strip() == ws for l in ls), 4, "pwd output")
+            tmux.send("wehist64", text="second prompt")
+            tmux.send("wehist64", key="Enter")
+            tmux.wait_until("wehist64", lambda ls: mock.count >= 2 and not any("Working" in l for l in ls), 8, "second prompt done")
+            tmux.send("wehist64", key="Up")
+            lines = tmux.wait_until("wehist64", lambda ls: any(l.strip() == "second prompt" for l in ls), 3, "prompt history recall")
+            tmux.send("wehist64", key="Up")
+            tmux.wait_until("wehist64", lambda ls: any(l.strip() == "first prompt" for l in ls), 3, "second prompt history recall")
+            tmux.send("wehist64", key="C-u")
+            tmux.send("wehist64", key="C-k")
+            tmux.send("wehist64", text="/")
+            tmux.send("wehist64", key="Escape")
+            time.sleep(0.2)
+            # First Up moves the cursor to the line start, second recalls /pwd.
+            tmux.send("wehist64", key="Up")
+            tmux.send("wehist64", key="Up")
+            lines = tmux.wait_until("wehist64", lambda ls: any(l.strip() == "/pwd" for l in ls), 3, "command history recall")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-064 layout wider than 80")
+            save_artifact("UI-064", "wehist64")
+            return "Up recalls prompt history only; slash stream recalls /pwd without mixing; layout <=80"
+        finally:
+            mock.close()
+            if tmux.has_session("wehist64"):
+                tmux.kill_session("wehist64")
+
+    record("UI-064", ui064)
     shutil.rmtree(work, ignore_errors=True)
     return results
 
