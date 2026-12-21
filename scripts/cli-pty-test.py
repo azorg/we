@@ -412,8 +412,12 @@ def config_tree_tmux_check(bin_path, tmp):
             capture_output=True, text=True, env=env, timeout=10,
         )
 
-    def capture(session):
-        return tmux("capture-pane", "-p", "-J", "-t", session).stdout
+    def capture(session, scrollback=False):
+        args = ["capture-pane", "-p", "-J"]
+        if scrollback:
+            args += ["-S", "-500"]
+        args += ["-t", session]
+        return tmux(*args).stdout
 
     def wait_text(session, needle, timeout=6.0):
         deadline = time.time() + timeout
@@ -433,32 +437,67 @@ def config_tree_tmux_check(bin_path, tmp):
         if r.returncode != 0:
             print("cli-pty-check: FAIL: config tree tmux start: " + r.stderr.strip())
             return False
-        text = wait_text("tree", "root  [config]")
+        text = wait_text("tree", "selected: (1/68)")
         if not text:
             return False
-        for branch in (
-            "Configuration - config.yaml",
-            "Models - models.yaml",
-            "Keybindings - keybindings.yaml",
-            "Auth - auth.yaml",
-        ):
-            if branch not in text:
-                print(f"cli-pty-check: FAIL: config tree root missing branch {branch!r}: {text[-1200:]!r}")
-                return False
+        if "hint: TAB/arrows cycle, Enter opens, Esc goes back" not in text:
+            print(f"cli-pty-check: FAIL: config tree hint missing: {text[-1200:]!r}")
+            return False
+        full = capture("tree", scrollback=True)
         for expected in (
-            "> (1/7) Configuration",
-            "> (2/7) Models",
-            "> (3/7) Keybindings",
+            "Configuration  [config]",
+            "(1/68) Show configuration",
+            "(4/68) Theme",
+            "(68/68) Limits",
         ):
-            tmux("send-keys", "-t", "tree", "Tab")
-            text = wait_text("tree", expected)
-            if not text:
+            if expected not in full:
+                print(f"cli-pty-check: FAIL: implicit config branch tree missing {expected!r}: {full[-1600:]!r}")
                 return False
-        if text.count("root  [config]") != 1:
-            print(f"cli-pty-check: FAIL: config tree TAB flooded root blocks: {text[-1200:]!r}")
+        for old in ("root  [config]", "(1/7) Configuration", "(7/7) Auth"):
+            if old in full:
+                print(f"cli-pty-check: FAIL: deleted service root branch list still shown {old!r}: {full[-1600:]!r}")
+                return False
+
+        tmux("send-keys", "-t", "tree", "BTab")
+        text = wait_text("tree", "selected: (68/68)")
+        if not text:
+            return False
+        if "> (68/68) Limits" not in text:
+            print(f"cli-pty-check: FAIL: config branch Shift+Tab wrap missing selected item: {text[-1200:]!r}")
+            return False
+        tmux("send-keys", "-t", "tree", "Tab")
+        text = wait_text("tree", "selected: (1/68)")
+        if not text:
+            return False
+        tmux("send-keys", "-t", "tree", "Tab")
+        text = wait_text("tree", "selected: (2/68)")
+        if not text:
+            return False
+        tmux("send-keys", "-t", "tree", "BTab")
+        text = wait_text("tree", "selected: (1/68)")
+        if not text:
+            return False
+        if text.count("selected:") != 1 or text.count("hint: TAB/arrows cycle") != 1:
+            print(f"cli-pty-check: FAIL: config branch TAB flooded prompt blocks: {text[-1200:]!r}")
             return False
         if len(text.splitlines()) > 24:
             print(f"cli-pty-check: FAIL: config tree output exceeds tmux pane: {len(text.splitlines())} lines")
+            return False
+        tmux("send-keys", "-t", "tree", "Escape")
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            if tmux("has-session", "-t", "tree").returncode != 0:
+                break
+            probe = capture("tree")
+            if any(old in probe for old in ("(7/7) Auth", "(1/7) Configuration")):
+                print(f"cli-pty-check: FAIL: Esc at implicit branch root exposed service root: {probe[-1200:]!r}")
+                return False
+            time.sleep(0.08)
+        else:
+            print(f"cli-pty-check: FAIL: Esc at implicit config branch root did not close tree: {capture('tree')[-1200:]!r}")
+            return False
+        if os.path.exists(os.path.join(agent, "config.yaml")):
+            print("cli-pty-check: FAIL: cancelled config tree wrote config.yaml")
             return False
 
         r = tmux("new-session", "-d", "-s", "value", "-x", "80", "-y", "24",

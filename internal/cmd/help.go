@@ -209,7 +209,7 @@ func helpSpecs() map[string]helpSpec {
 				{"migrate", "add new keys while preserving values/comments (CLI-only file op)"},
 				{"edit", "open the configuration file in $VISUAL/$EDITOR and validate it"},
 				{"reset", "remove configuration files from the agent directory"},
-				{"config <op>", "branch operations: show, validate, reload, redaction status|preview"},
+				{"redaction <op>", "config-branch operations: status, preview (show, validate, reload are direct commands)"},
 				{"models <op>", "branch operations: list, add, edit, remove, provider, model, energy, calibrate"},
 				{"keys <op>", "branch operations: list, reset, --defaults, <action> <keys|default|disable>"},
 				{"mcp <op>", "branch operations: list, add, remove, enable, disable, expose, probe, call, login, logout"},
@@ -245,7 +245,7 @@ func helpSpecs() map[string]helpSpec {
 				`we config permissions list`,
 				`we config trust status`,
 				`we config auth status --provider anthropic`,
-				`we config config redaction preview "alice@example.com"`,
+				`we config redaction preview "alice@example.com"`,
 			},
 		},
 		"config get": {
@@ -491,21 +491,17 @@ func helpSpecs() map[string]helpSpec {
 				`we config auth logout --provider anthropic`,
 			},
 		},
-		"config config": {
-			Usage:       "we config config <show|validate|reload|redaction> [options]",
-			Summary:     "Branch operations for config.yaml and redaction preview",
-			Description: "Config.yaml settings are edited through canonical config:<path> leaves (we config set config:theme ...). This branch provides show/validate/reload and non-mutating redaction status/preview; redaction settings use config:redaction.* leaves.",
+		"config redaction": {
+			Usage:       "we config redaction <status|preview> [options]",
+			Summary:     "Non-mutating redaction status and masked preview",
+			Description: "The config branch (config.yaml) is the implicit default branch: its operations are invoked without repeating the config token. redaction status prints effective masking settings; preview masks text for the provider without sending it. Redaction settings use canonical config:redaction.* leaves (we config set config:redaction.<field> <value>).",
 			Env:         globalEnv,
 			Flags: []helpFlag{
-				{Name: "path", Type: "string", Desc: "configuration file path"},
 				{Name: "json", Type: "bool", Desc: "print JSON (redaction status/preview)"},
 			},
 			Examples: []string{
-				`we config config show`,
-				`we config config validate`,
-				`we config config reload`,
-				`we config config redaction status --json`,
-				`we config config redaction preview "alice@example.com"`,
+				`we config redaction status --json`,
+				`we config redaction preview "alice@example.com"`,
 			},
 		},
 		"version": {

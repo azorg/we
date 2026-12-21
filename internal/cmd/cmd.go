@@ -280,7 +280,7 @@ func legacyTopLevelHint(name string) (string, bool) {
 	case "mcp":
 		return "we config mcp", true
 	case "redaction":
-		return "we config config redaction <status|preview> or we config set config:redaction.*", true
+		return "we config redaction <status|preview> or we config set config:redaction.*", true
 	}
 	return "", false
 }

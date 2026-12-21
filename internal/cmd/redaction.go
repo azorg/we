@@ -16,7 +16,7 @@ import (
 // branch actions. Configuration changes use canonical config:redaction.* paths.
 func runConfigRedactionBranch(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we config config redaction <status|preview> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we config redaction <status|preview> [options]")
 		return 2
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
@@ -26,10 +26,10 @@ func runConfigRedactionBranch(streams IO, args []string) int {
 	case "preview":
 		return runRedactionPreview(streams, args[1:])
 	case "on", "off", "markers", "style":
-		fmt.Fprintf(streams.Stderr, "we config config redaction %s: command removed; use: we config set config:redaction.* (for example we config set config:redaction.disable true)\n", sub)
+		fmt.Fprintf(streams.Stderr, "we config redaction %s: command removed; use: we config set config:redaction.* (for example we config set config:redaction.disable true)\n", sub)
 		return 2
 	default:
-		fmt.Fprintf(streams.Stderr, "we config config redaction: unknown operation %q (operations: status, preview)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we config redaction: unknown operation %q (operations: status, preview)\n", args[0])
 		return 2
 	}
 }
@@ -40,12 +40,12 @@ func runRedactionStatus(streams IO, args []string) int {
 	var asJSON bool
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config config redaction status: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we config redaction status: %v\n", err)
 		return 2
 	}
 	cfg, err := config.Load("")
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config config redaction status: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we config redaction status: %v\n", err)
 		return 1
 	}
 	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
@@ -81,25 +81,25 @@ func runRedactionPreview(streams IO, args []string) int {
 	var asJSON bool
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config config redaction preview: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we config redaction preview: %v\n", err)
 		return 2
 	}
 	cfg, err := config.Load("")
 	if err != nil {
-		fmt.Fprintf(streams.Stderr, "we config config redaction preview: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we config redaction preview: %v\n", err)
 		return 1
 	}
 	text := strings.Join(fs.Args(), " ")
 	if strings.TrimSpace(text) == "" {
 		data, err := io.ReadAll(streams.Stdin)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config config redaction preview: read stdin: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config redaction preview: read stdin: %v\n", err)
 			return 1
 		}
 		text = string(data)
 	}
 	if text == "" {
-		fmt.Fprintln(streams.Stderr, "we config config redaction preview: text is required")
+		fmt.Fprintln(streams.Stderr, "we config redaction preview: text is required")
 		return 2
 	}
 	engine := redact.New(redactionOptions(cfg))

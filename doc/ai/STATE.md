@@ -2117,3 +2117,22 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `commands-check`/`docs-i18n-check`/`man-check` PASS; push не выполнялся
   (`D-07`). Правки параллельных сессий (BUG 0045/0046/0048, `D-112`) не
   затрагивались.
+
+## Сессия 2026-12-21: интеграция D-112/ADR-0028 и закрытие BUG 0045/0046/0048 (продолжение `20261221-052`)
+
+- Завершена оборванная сессия `20261221-052`: интегрированы правки
+  `D-112`/ADR-0028 (неявная ветка `config` в `we config`/`/config`),
+  закрыты BUG `0048` (тестовый дрейф, протокол
+  `doc/ai/qa/0028.config-branch-implicit.md`), BUG `0045` (`D-114`) и
+  BUG `0046` (`D-115`).
+- CLI-навигация: `Esc` на корне ветки, открытой точкой входа, закрывает
+  меню без возврата к служебному корню семи веток; регресс
+  `TestConfigImplicitBranchTreeAndEscCancelNoWrite`.
+- Обновлены `scripts/cli-pty-test.py` (неявная ветка `(1/68)`, цикл,
+  `Esc` без записи), `man` EN/RU, `FAQ.md`, `FEATURES.md`/`FEATURES.pdf`,
+  `guide.{ru,en}.md`, `SKILL.md`, `CONFIG-TEST-MATRIX.tsv`.
+- Проверки (чистый экспорт staged-дерева): `make check` PASS (49/49 tmux,
+  e2e, `go test ./...`, trace/docs/blanklines/glossary/config-matrix,
+  `tui-pty-check`/`cli-pty-check`/`fuzz-smoke`). Push не выполнялся
+  (`D-07`). Незавершённые правки параллельных сессий по планам `0079` и
+  `0080` не затрагивались.

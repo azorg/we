@@ -214,9 +214,17 @@ func TestCommandArgumentCompletions(t *testing.T) {
 		t.Errorf("/thinking h completions = %v, want only high", got)
 	}
 	hasValue(set("/model "), "list", "p1/m1", "p1/m2")
-	hasValue(set("/config "), "config", "models", "keys", "mcp", "permissions", "trust", "auth", "get", "set", "unset", "show", "validate", "reload")
+	hasValue(set("/config "), "models", "keys", "mcp", "permissions", "trust", "auth", "get", "set", "unset", "show", "validate", "reload", "redaction")
+	if got := hasValue(set("/config ")); got["config"] {
+		t.Errorf("/config completions must not offer the removed config branch token: %v", got)
+	}
 	hasValue(set("/config set config:theme "), "dark", "gost", "pi")
-	hasValue(set("/config config "), "theme", "ui", "permission-mode", "redaction")
+	if got := set("/config config "); len(got) != 0 {
+		t.Errorf("/config config completions = %v, want none (removed token)", got)
+	}
+	hasValue(set("/config redaction "), "status", "preview")
+	hasValue(set("/config redaction status "), "--json")
+	hasValue(set("/config redaction preview "), "--json")
 	hasValue(set("/config models "), "list", "add", "edit", "remove", "energy", "calibrate")
 	hasValue(set("/config keys "), "list", "reset", "app.model.select")
 	hasValue(set("/config permissions "), "list", "allow", "deny", "revoke", "reset", "read-all", "all")

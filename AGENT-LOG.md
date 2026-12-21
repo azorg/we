@@ -3942,3 +3942,31 @@
   `blanklines-check`/`commands-check`/`docs-i18n-check`/`man-check` PASS.
   Push не выполнялся (`D-07`). Правки других параллельных сессий не
   затрагивались.
+
+## Сессия 2026-12-21: интеграция D-112/ADR-0028 и закрытие BUG 0045/0046/0048 (продолжение сессии `20261221-052`)
+
+- Завершена оборванная сессия `20261221-052` (остановилась на BUG 0049 из-за
+  DSML-конверта): интеграция правок `D-112`/ADR-0028 (неявная ветка `config`),
+  закрытие BUG `0045`/`0046`/`0048` (код BUG `0045`/`0046` — коммиты `1f32f56`,
+  `c1aeb7a`), обновление руководств и сценариев под новую грамматику.
+- `D-112`: `we config`/`/config` открывают дерево `config.yaml` (неявная ветка
+  `config`, 68 детей), операции `show|validate|reload|redaction status|preview`
+  без токена `config`, `config config ...` fail-closed с подсказкой; TUI/CLI,
+  тесты `internal/cmd`/`internal/tui`, `UI-043`, PTY/tmux/corridor-сценарии,
+  `CONFIG-TEST-MATRIX.tsv`, `TUI-CHECKS.tsv`; исправлен дефект CLI-навигации:
+  `Esc` на корне ветки, открытой точкой входа, закрывает меню без служебного
+  корня семи веток (`internal/cmd/config_tree.go`,
+  `TestConfigImplicitBranchTreeAndEscCancelNoWrite`).
+- Документация: `man` (EN/RU), `FAQ.md`, `FEATURES.md` (+ `FEATURES.pdf`),
+  `doc/manual/guide.{ru,en}.md`, `.agents/skills/we-tui-testing/SKILL.md` —
+  примеры `we config config ...` заменены на `we config ...`.
+- BUG `0045`/`0046`/`0048`: закрыты в `doc/ai/bugs/`, решения `D-114`/`D-115`
+  (0046), `REQ-SEC-038`, `REQ-LLM-010`, `REQ-SEC-046`, `SPEC-D` §5.6,
+  `SPEC-T` §2.1.7/§4.2, `TRACE-MAP.tsv`/`TRACE.tsv`, `EVIDENCE.tsv`;
+  протокол `doc/ai/qa/0028.config-branch-implicit.md`.
+- Проверки (чистый экспорт staged-дерева, `make check`): PASS (49/49 tmux,
+  e2e, go test ./..., trace/arches/docs/blanklines/glossary/config-matrix/
+  tui-pty/cli-pty, `fuzz-smoke`). Push не выполнялся (`D-07`).
+- Правки параллельной сессии по плану `0079` (`internal/llm`/`internal/core`,
+  `0079`/`0049`, `ADR-0029`, `SPEC` `REQ-LLM-016`/`AC-LLM-01`, `Makefile`) и
+  plan `0080` в рабочий коммит не включались.

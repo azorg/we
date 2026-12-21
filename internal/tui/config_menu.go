@@ -17,6 +17,7 @@ type configMenuState struct {
 	tree        *menu.Tree
 	source      *tuiConfigSource
 	sess        *menu.Session
+	top         string
 	input       []rune
 	inputEdited bool
 	directEdit  bool
@@ -99,10 +100,11 @@ func isConfigBranch(name string) bool {
 	return false
 }
 
-// configBranchNames returns the canonical branch order.
+// configBranchNames returns the canonical selectable branch order; the
+// config.yaml branch is implicit (the /config root) and is not listed.
 func configBranchNames() []string {
 	return []string{
-		config.BranchConfig, config.BranchModels, config.BranchKeys,
+		config.BranchModels, config.BranchKeys,
 		config.BranchMCP, config.BranchPermissions, config.BranchTrust, config.BranchAuth,
 	}
 }
@@ -259,7 +261,7 @@ func (s *session) openConfigMenu(path string, edit bool) (string, error) {
 			return "", err
 		}
 	}
-	st := &configMenuState{tree: tree, source: src, sess: sess}
+	st := &configMenuState{tree: tree, source: src, sess: sess, top: resolved}
 	s.cfgMenu = st
 	if edit {
 		view, err = sess.Enter()
@@ -460,7 +462,7 @@ func (s *session) configMenuKey(key string) string {
 			s.closeConfigMenu()
 			return "config cancelled"
 		}
-		if !view.Editing && (view.Path == "" || st.sess.Current() == st.tree.Root()) {
+		if !view.Editing && (view.Path == "" || st.sess.Current() == st.tree.Root() || view.Path == st.top) {
 			s.closeConfigMenu()
 			return "config cancelled"
 		}
@@ -791,11 +793,13 @@ func atoiPositive(s string) int {
 	return n
 }
 
-// handleConfigCommand implements the unified /config command grammar.
+// handleConfigCommand implements the unified /config command grammar. The
+// config.yaml branch is the implicit default branch: bare /config opens its
+// tree and its operations are invoked without repeating the "config" token.
 func (s *session) handleConfigCommand(args []string) string {
 	if len(args) == 0 {
 		s.closeConfigMenu()
-		out, err := s.openConfigMenu("", false)
+		out, err := s.openConfigMenu(config.BranchConfig, false)
 		if err != nil {
 			return "error: " + err.Error()
 		}
@@ -830,6 +834,11 @@ func (s *session) handleConfigCommand(args []string) string {
 		return s.configActionDirect("config:validate", args[1:])
 	case "reload":
 		return s.configActionDirect("config:reload", args[1:])
+	case "redaction":
+		return s.configRedactionOperation(args[1:])
+	}
+	if first == config.BranchConfig {
+		return "error: /config config: the config branch is the default; use /config <operation> (show|validate|reload|redaction) or /config set <branch:path> <value>"
 	}
 	branch := first
 	if isConfigBranch(branch) {
@@ -861,9 +870,6 @@ func (s *session) handleConfigCommand(args []string) string {
 		if branch == config.BranchKeys {
 			return s.configKeysOperation(args[1:])
 		}
-		if branch == config.BranchConfig && strings.EqualFold(args[1], "redaction") {
-			return s.configRedactionOperation(args[2:])
-		}
 		if branch == config.BranchAuth {
 			if op := strings.ToLower(args[1]); op == "set" || op == "login" {
 				return s.startAuthHiddenInput(args[2:])
@@ -879,7 +885,7 @@ func (s *session) handleConfigCommand(args []string) string {
 	if hint := oldConfigAreaHint(first); hint != "" {
 		return fmt.Sprintf("error: /config %s is no longer an area; %s", args[0], hint)
 	}
-	return fmt.Sprintf("error: unknown config branch or command %q\nbranches: %s\ndirect form: /config get|set|unset <branch:path> [value]", args[0], strings.Join(configBranchNames(), ", "))
+	return fmt.Sprintf("error: unknown config branch or command %q\nbranches: %s (config is the default branch)\ndirect form: /config get|set|unset <branch:path> [value]", args[0], strings.Join(configBranchNames(), ", "))
 }
 
 func (s *session) configSource() *tuiConfigSource {
@@ -1201,12 +1207,12 @@ func (s *session) startAuthHiddenInput(args []string) string {
 	return s.configMenuText(view)
 }
 
-// configRedactionOperation implements /config config redaction status|preview
+// configRedactionOperation implements /config redaction status|preview
 // using the live session configuration and redaction engine. Settings are
 // changed only through config:redaction.* leaves.
 func (s *session) configRedactionOperation(args []string) string {
 	if len(args) == 0 {
-		return "error: usage: /config config redaction <status|preview> [text]"
+		return "error: usage: /config redaction <status|preview> [text]"
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	switch sub {
@@ -1236,14 +1242,14 @@ func (s *session) configRedactionOperation(args []string) string {
 			text = strings.Join(args[1:], " ")
 		}
 		if strings.TrimSpace(text) == "" {
-			return "error: /config config redaction preview: text is required"
+			return "error: /config redaction preview: text is required"
 		}
 		if s.redaction == nil {
 			return text
 		}
 		return s.redaction.MaskForProvider(text)
 	case "on", "off", "markers", "style":
-		return fmt.Sprintf("error: /config config redaction %s is not an operation; use /config set config:redaction.<field> <value>", sub)
+		return fmt.Sprintf("error: /config redaction %s is not an operation; use /config set config:redaction.<field> <value>", sub)
 	default:
 		return fmt.Sprintf("error: unknown redaction operation %q (operations: status, preview)", args[0])
 	}
@@ -1293,21 +1299,19 @@ func (s *session) configKeysOperation(args []string) string {
 func oldConfigAreaHint(name string) string {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "theme":
-		return "use /config set config:theme <name> (or /config config)"
+		return "use /config set config:theme <name> (or /config)"
 	case "lang":
-		return "use /config set config:ui.lang <auto|ru|en> (or /config config)"
+		return "use /config set config:ui.lang <auto|ru|en> (or /config)"
 	case "mode":
-		return "use /config set config:permission-mode <mode> (or /config config)"
+		return "use /config set config:permission-mode <mode> (or /config)"
 	case "model", "provider", "wizard":
 		return "use /config models (models/providers/credential/default/energy)"
 	case "energy":
 		return "use /config models energy (or /config models calibrate)"
-	case "redaction":
-		return "use /config set config:redaction.<field> <value> (or /config config)"
 	case "limits":
-		return "use /config set config:limits.<field> <value> (or /config config)"
+		return "use /config set config:limits.<field> <value> (or /config)"
 	case "compaction":
-		return "use /config set config:compaction.<field> <value> (or /config config)"
+		return "use /config set config:compaction.<field> <value> (or /config)"
 	case "keys":
 		return "use /config keys"
 	case "permissions", "perm":
@@ -1406,8 +1410,12 @@ func (s *session) completeConfigArgs(prior []string, _ string) []completionItem 
 			commandItem("show", "show effective configuration or a branch/path"),
 			commandItem("validate", "validate configuration files"),
 			commandItem("reload", "reload configuration from disk"),
+			commandItem("redaction", "redaction status|preview (default config branch)"),
 		}
 		for _, branch := range tree.Root().Children {
+			if branch.ID == config.BranchConfig {
+				continue // implicit default branch: opened by bare /config
+			}
 			out = append(out, commandItem(branch.ID, branch.Description))
 		}
 		return out
@@ -1434,6 +1442,22 @@ func (s *session) completeConfigArgs(prior []string, _ string) []completionItem 
 		return nil
 	case "validate", "reload":
 		return nil
+	case "redaction":
+		if len(prior) == 1 {
+			return []completionItem{
+				commandItem("status", "show redaction status"),
+				commandItem("preview", "mask text for the provider without sending it"),
+			}
+		}
+		if len(prior) == 2 && strings.EqualFold(prior[1], "status") {
+			return []completionItem{commandItem("--json", "print JSON")}
+		}
+		if len(prior) == 2 && strings.EqualFold(prior[1], "preview") {
+			return []completionItem{commandItem("--json", "print JSON")}
+		}
+		return nil
+	case config.BranchConfig:
+		return nil // the config branch token is implicit and no longer accepted
 	}
 	if !isConfigBranch(first) {
 		return nil

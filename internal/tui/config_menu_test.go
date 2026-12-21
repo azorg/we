@@ -79,14 +79,13 @@ func TestConfigCommandLineSetThemeTabCycle(t *testing.T) {
 func TestConfigTreeRootToLeafByTabAndOperation(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	if out := s.handleCommand("/config"); !strings.Contains(out, "[config]") {
+	out := s.handleCommand("/config")
+	if !strings.Contains(out, "[config] Configuration (config)") || !strings.Contains(out, "config:show") {
 		t.Fatalf("/config = %q", out)
 	}
-	// Root: first TAB selects config, Enter enters it.
-	s.handleKeyName(ctx, "tab", 0, nil)
-	s.handleKeyName(ctx, "enter", 0, nil)
+	// Bare /config opens the config.yaml branch directly (implicit default branch).
 	if got := s.configMenuView(); got.Path != "config" {
-		t.Fatalf("root->config = %+v", got)
+		t.Fatalf("bare /config path = %+v", got)
 	}
 	// Cycle children with TAB to theme (show, validate, reload, theme).
 	for i := 0; i < 4; i++ {
@@ -115,16 +114,13 @@ func TestConfigTreeRootToLeafByTabAndOperation(t *testing.T) {
 		t.Fatalf("apply theme: menu=%v theme=%q", s.cfgMenu, s.themeName)
 	}
 
-	// Models branch: TAB to add operation and Enter starts wizard.
+	// Other branches are entered by name: /config models opens the models.yaml tree.
 	s2 := setupTestSession(t)
-	if out := s2.handleCommand("/config"); !strings.Contains(out, "[config]") {
-		t.Fatalf("/config = %q", out)
+	if out := s2.handleCommand("/config models"); !strings.Contains(out, "[config] Models (models)") {
+		t.Fatalf("/config models = %q", out)
 	}
-	s2.handleKeyName(ctx, "tab", 0, nil)
-	s2.handleKeyName(ctx, "tab", 0, nil) // models
-	s2.handleKeyName(ctx, "enter", 0, nil)
 	if got := s2.configMenuView(); got.Path != "models" {
-		t.Fatalf("root->models = %+v", got)
+		t.Fatalf("/config models path = %+v", got)
 	}
 	s2.handleKeyName(ctx, "tab", 0, nil)
 	s2.handleKeyName(ctx, "tab", 0, nil)
@@ -141,12 +137,12 @@ func TestConfigTreeRootToLeafByTabAndOperation(t *testing.T) {
 func TestConfigMenuLineModeTreeAndHiddenAuth(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	if out := s.handleCommand("/config"); !strings.Contains(out, "[config]") || s.cfgMenu == nil {
+	out := s.handleCommand("/config")
+	if !strings.Contains(out, "[config] Configuration (config)") || !strings.Contains(out, "config:theme") || s.cfgMenu == nil {
 		t.Fatalf("/config = %q", out)
 	}
-	s.submit(ctx, "config")
-	if !strings.Contains(strings.Join(s.transcript, "\n"), "config:theme") {
-		t.Fatalf("line branch output missing canonical path:\n%s", strings.Join(s.transcript, "\n"))
+	if got := s.configMenuView(); got.Path != "config" {
+		t.Fatalf("bare /config path = %+v", got)
 	}
 	s.submit(ctx, "ui")
 	s.submit(ctx, "lang")
@@ -161,7 +157,7 @@ func TestConfigMenuLineModeTreeAndHiddenAuth(t *testing.T) {
 		t.Errorf("line apply output missing: %v", s.transcript)
 	}
 	// Line mode interactive direct edit with current value.
-	out := s.handleCommand("/config set config:theme")
+	out = s.handleCommand("/config set config:theme")
 	if !strings.Contains(out, "value>") {
 		t.Fatalf("interactive set view = %q", out)
 	}
@@ -176,7 +172,7 @@ func TestConfigMenuLineModeTreeAndHiddenAuth(t *testing.T) {
 
 func TestConfigRedactionStatusAndPreview(t *testing.T) {
 	s := setupTestSession(t)
-	out := s.handleCommand("/config config redaction status")
+	out := s.handleCommand("/config redaction status")
 	for _, want := range []string{
 		"redaction: enabled", "entities:", "allowlist:", "tags:", "style: placeholder",
 		`markers: enabled prefix="#hide[" close="]" escape="\\"`,
@@ -185,15 +181,68 @@ func TestConfigRedactionStatusAndPreview(t *testing.T) {
 			t.Errorf("redaction status missing %q:\n%s", want, out)
 		}
 	}
-	preview := s.handleCommand("/config config redaction preview alice@example.com")
+	preview := s.handleCommand("/config redaction preview alice@example.com")
 	if strings.Contains(preview, "alice@example.com") || !strings.Contains(preview, "__WE_") {
 		t.Errorf("redaction preview = %q", preview)
 	}
-	if out := s.handleCommand("/config config redaction preview"); !strings.Contains(out, "text is required") {
+	if out := s.handleCommand("/config redaction preview"); !strings.Contains(out, "text is required") {
 		t.Errorf("empty preview = %q", out)
 	}
-	if out := s.handleCommand("/config config redaction off"); !strings.Contains(out, "not an operation") {
+	if out := s.handleCommand("/config redaction off"); !strings.Contains(out, "not an operation") {
 		t.Errorf("removed redaction setting = %q", out)
+	}
+}
+
+func TestConfigBranchImplicitRemovedHint(t *testing.T) {
+	s := setupTestSession(t)
+	// The config branch token is removed: every old spelling fails closed with
+	// the canonical-form hint and never executes or writes.
+	for _, cmd := range []string{
+		"/config config",
+		"/config config show",
+		"/config config redaction status",
+		"/config config set config:theme gost",
+	} {
+		out := s.handleCommand(cmd)
+		if !strings.Contains(out, "error: /config config: the config branch is the default") ||
+			!strings.Contains(out, "/config <operation> (show|validate|reload|redaction)") ||
+			strings.Contains(out, "applied:") || s.cfgMenu != nil {
+			t.Errorf("%s = %q menu=%v", cmd, out, s.cfgMenu != nil)
+		}
+	}
+	if s.themeName == "gost" {
+		t.Fatalf("removed config branch token applied a theme")
+	}
+	// Positive implicit-branch forms (without the repeated config token).
+	for _, tc := range []struct{ cmd, want string }{
+		{"/config show", "theme:"},
+		{"/config validate", "valid"},
+		{"/config reload", "reloaded:"},
+		{"/config redaction status", "redaction: enabled"},
+		{"/config redaction preview contact user@example.com", "__WE_"},
+	} {
+		if out := s.handleCommand(tc.cmd); !strings.Contains(out, tc.want) {
+			t.Errorf("%s = %q, want %q", tc.cmd, out, tc.want)
+		}
+	}
+	// Other branches are entered by name.
+	for _, tc := range []struct{ cmd, want string }{
+		{"/config models", "[config] Models (models)"},
+		{"/config keys", "[config] Keybindings (keys)"},
+		{"/config permissions", "[config] Permissions (permissions)"},
+	} {
+		out := s.handleCommand(tc.cmd)
+		if !strings.Contains(out, tc.want) || s.cfgMenu == nil {
+			t.Errorf("%s = %q, want %q", tc.cmd, out, tc.want)
+		}
+		s.closeConfigMenu()
+	}
+	// Old area hints point at the implicit /config root, not /config config.
+	if out := s.handleCommand("/config theme"); !strings.Contains(out, "(or /config)") || strings.Contains(out, "/config config") {
+		t.Errorf("/config theme hint = %q", out)
+	}
+	if out := s.handleCommand("/theme"); !strings.Contains(out, "(or /config)") || strings.Contains(out, "/config config") {
+		t.Errorf("/theme hint = %q", out)
 	}
 }
 
@@ -207,7 +256,7 @@ func TestConfigMenuRender80x24PlainAndNoColor(t *testing.T) {
 	}
 	defer f.Close()
 	s.out = f
-	if out := s.handleCommand("/config"); !strings.Contains(out, "(1/7)") {
+	if out := s.handleCommand("/config"); !strings.Contains(out, "[config] Configuration (config) (1/68)") {
 		t.Fatalf("/config view = %q", out)
 	}
 	s.renderRawAt(f, nil, 80, 24)
@@ -218,7 +267,7 @@ func TestConfigMenuRender80x24PlainAndNoColor(t *testing.T) {
 	raw := string(data)
 	plain := ansiAnyRE.ReplaceAllString(raw, "")
 	plain = strings.ReplaceAll(plain, "\r\n", "\n")
-	for _, want := range []string{"[config]", "models", "permissions", "(1/7)", "TAB/Shift+Tab"} {
+	for _, want := range []string{"[config]", "Configuration", "config:show", "config:theme", "(1/68)", "TAB/Shift+Tab"} {
 		if !strings.Contains(plain, want) {
 			t.Errorf("80x24 plain config menu missing %q:\n%s", want, plain)
 		}
@@ -261,7 +310,7 @@ func TestConfigLineModeRunScriptedTree(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	ws := t.TempDir()
 	var out bytes.Buffer
-	input := "/config\nconfig\ntheme\ngost\n/quit\n"
+	input := "/config\ntheme\ngost\n/quit\n"
 	if err := New().Run(context.Background(), Options{
 		Streams: Streams{Stdin: strings.NewReader(input), Stdout: &out, Stderr: &out},
 		WorkDir: ws, Config: config.Default(), Redaction: nil,

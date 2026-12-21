@@ -826,8 +826,11 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 func TestSetupCommandAndHiddenSettingsAliasRemoved(t *testing.T) {
 	s := &session{cfg: config.Default(), bindings: LoadKeybindings("")}
 	outConfig := s.handleCommand("/config")
-	if !strings.Contains(outConfig, "[config]") || !strings.Contains(outConfig, "keys") || s.cfgMenu == nil {
+	if !strings.Contains(outConfig, "[config] Configuration (config)") || !strings.Contains(outConfig, "config:theme") || s.cfgMenu == nil {
 		t.Fatalf("/config output = %q menu=%v", outConfig, s.cfgMenu != nil)
+	}
+	if got := s.configMenuView(); got.Path != "config" {
+		t.Fatalf("bare /config path = %+v", got)
 	}
 	s.closeConfigMenu()
 	for _, alias := range []string{"/setup", "/settings", "/permissions"} {

@@ -274,7 +274,12 @@ default/энергия/калибровка), `/config keys` (таблица/п�
 ресурсов: вопрос и ответ находятся в одном месте (поле ввода), а в
 транскрипт попадает только итоговое решение (`trust: trusted`/
 `trust: denied`; `REQ-TUI-015`); поиск транскрипта — компактный оверлей
-сверху-справа.
+сверху-справа. При застое (N подряд идентичных пар `tool_use`+
+`tool_result`) ядро останавливается до `max-steps` со статусным
+сообщением о застое (`Stopped early: progress stall...`, не `error`) и
+сохраняет частичную историю/usage; при пустом/недоступном финальном
+ответе к статусному сообщению `Stopped at the step limit (N)... continue`
+добавляется наблюдаемая причина (пустой ответ/ошибка провайдера).
 
 2.1.8. **Адаптивность к размеру терминала (`REQ-TUI-020`).** 80x24 и
 больше — полноценный лейаут (полный двухстрочный футер, скроллбар,
@@ -566,11 +571,11 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 
 | Команда | Источник | Поведение/этап |
 |---|---|---|
-| `/settings` | pi | настройки: в `we` — единое дерево `/config` (корень `config`, ветки по файлам `config`/`models`/`keys`/`mcp`/`permissions`/`trust`/`auth`, путь `<ветка>:<путь>`, полный `TAB`/`Shift+Tab`/`Enter`/`Esc` на любом уровне, без `setup`/`wizard`/алиасов; `REQ-TUI-005/015/028`, `D-27`, `D-85`, ADR-0022) |
+| `/settings` | pi | настройки: в `we` — единое дерево `/config` (корень — неявная ветка `config`/`config.yaml`, остальные ветки по имени `models`/`keys`/`mcp`/`permissions`/`trust`/`auth`, путь `<ветка>:<путь>`, полный `TAB`/`Shift+Tab`/`Enter`/`Esc` на любом уровне, без `setup`/`wizard`/алиасов; `REQ-TUI-005/015/028`, `D-27`, `D-85`, ADR-0022) |
 | `/model [provider/model]` | pi | селектор активной модели сессии на общем `pkg/menu` (поиск/scope, `Enter` — выбрать на сессию, `Esc` — отмена); не меняет `models:default-model` (меняется через `/config set models:default-model`/ветку `models`), без `Ctrl+S`; аргумент-подсказки — MVP |
 | `/thinking [level]` | pi | селектор/установка уровня `off..max` в сессии (без `Ctrl+S`-сохранения default) — MVP |
 | `/scoped-models` | pi | область цикла моделей (без `Ctrl+S`-сохранения default) — MVP |
-| `/config` | we | единое дерево настроек/состояния (ветки `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`; `get/set/unset <ветка:путь>`, `show`, `validate`, `reload`, операции веток); `/config models` — мастер/CRUD/credential/default/энергия/калибровка; `/config keys` — привязки; `REQ-TUI-005/028`, `REQ-CFG-019` — MVP |
+| `/config` | we | единое дерево настроек/состояния (неявная ветка `config` — корень `/config`, остальные ветки по имени `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`; `get/set/unset <ветка:путь>`, `show`, `validate`, `reload`, `redaction status|preview`, операции веток; токен ветки `config` в вводе удалён); `/config models` — мастер/CRUD/credential/default/энергия/калибровка; `/config keys` — привязки; `REQ-TUI-005/028`, `REQ-CFG-019` — MVP |
 | `/theme [name]` | we | **удалено** (не алиас): тема — лист `config:theme` дерева `/config`; движок `pkg/menu` поддерживает явные алиасы для возможного будущего включения отдельным решением |
 | `/login [provider]`, `/logout` | pi | в `we` — ветка `/config auth` (`login`/`logout`/`set`, OAuth/API-key, скрытый ввод без эха секретов); отдельные `/login`/`/logout` удалены — MVP |
 | `/llama` | pi | llama.cpp-роутер — `OPEN-06`/адаптация |
@@ -580,7 +585,7 @@ nord/catppuccin/tokyo-night/one-dark/one-half + `pi`-вдохновлённая;
 | `/copy`, `/export [path]`, `/share`, `/bug` | pi | экспорт HTML/JSONL, копирование; `/share`,`/bug` — `OPEN-06` |
 | `/trust`, `/mcp`, `/reload`, `/changelog`, `/quit` | pi | в `we`: `/reload`, `/changelog`, `/quit` остаются командами; доверие — ветка `/config trust` (`status`/`allow`/`deny`/`reset`/`list`), MCP — ветка `/config mcp` (`list`/`add`/`remove`/`enable`/`disable`/`expose`/`probe`/`call`/`login`/`logout`), привязки — `/config keys`; отдельные `/trust`/`/mcp`/`/hotkeys` удалены — MVP |
 | `/config permissions ...` | we | ветка `permissions`: единый просмотр/корректировка прав (session/project/user), источник правил (ADR-0009/D-24); операции `list`/`allow`/`deny`/`revoke`/`reset`/`mode`/`read-all`/`all`; директивы `read-all`/`all` раскрываются в правила `**` (`REQ-SEC-048`, ADR-0015); отдельные `/perm`/`/mode`/`/full-access` удалены, режим — `/config set config:permission-mode <mode>` (warning для full-access) — MVP |
-| `/config set config:redaction.*`, `/config config redaction status|preview` | we | управление маскированием: настройки — листья `config:redaction.*` (`disable`, `entities`, `allowlist`, `tags`, `style`, `markers.*`), статус/preview — `we config config redaction status|preview` в CLI и `/config config redaction status|preview` в TUI (плюс `/preview-request`); отдельная `/redaction` удалена — MVP |
+| `/config set config:redaction.*`, `/config redaction status|preview` | we | управление маскированием: настройки — листья `config:redaction.*` (`disable`, `entities`, `allowlist`, `tags`, `style`, `markers.*`), статус/preview — `we config redaction status|preview` в CLI и `/config redaction status|preview` в TUI (плюс `/preview-request`); отдельная `/redaction` удалена — MVP |
 | `/web on|off` | we | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии; при старте/новой сессии выключены, состояние — в сессии (`REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`) |
 | `/search <text>`, `/help` | we | поиск по транскрипту/справка по командам и клавишам — MVP |
 | `/ls [ls-аргументы...]`, `/pwd` | we | локальный просмотр рабочего каталога сессии без LLM/approval: `/ls` принимает те же аргументы, что и `ls` (`-l`, `-h`, `-a`, `-1`, `-R`, `--` и др.), argv без shell — системная `ls` из `PATH` с cwd сессии (`~/` в путях раскрывается), при отсутствии `ls` — встроенный fallback (`-l`, `-h`, `-a`, `-A`, `-1`, `-F`, `-R`, `-t`, `-r`, `-S`, `-d`); `-h`/`--help` у `/ls` передаются `ls` (справка `we` — `/help /ls`); `/pwd` — абсолютный путь cwd; вывод — служебный блок транскрипта (≤200 строк + `... +N more`, ошибка `error: ls: ...`), read-only; в реестре/`/help`/автодополнении/подсказках флагов и `TAB`-путях; `REQ-TUI-033` |

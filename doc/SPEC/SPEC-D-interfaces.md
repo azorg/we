@@ -130,22 +130,32 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `internal/config`) покрывает ветки-файлы: `config`→`config.yaml`,
   `models`→`models.yaml`, `keys`→`keybindings.yaml`, `mcp`→`mcp.yaml`,
   `permissions`→`permissions.yaml`, `trust`→`trust.yaml`,
-  `auth`→`auth.yaml`. Канонический путь листа — `<ветка>:<путь-по-схеме>`
+  `auth`→`auth.yaml`. Ветка `config` (`config.yaml`) — неявная ветка по
+  умолчанию: корень `we config`/`/config` открывает её дерево, а её
+  операции вызываются без повторения токена `config` (`we config
+  redaction status|preview`, `/config redaction status|preview`,
+  `/config show|validate|reload`); остальные ветки выбираются по имени
+  (`/config models`, `we config auth ...`). Токен `config` как ветка ввода
+  удалён: `we config config ...`/`/config config ...` завершаются ошибкой
+  с подсказкой канонической формы (алиасы не вводятся). Канонический путь
+  листа — `<ветка>:<путь-по-схеме>`
   (`config:theme`, `config:ui.lang`, `config:permission-mode`,
   `config:redaction.markers.prefix`, `config:limits.bash-timeout-ms`,
   `config:http-proxy`, `models:default-model`,
   `models:providers.<name>.models.<id>.context-window`,
   `keys:app.model.select`, `mcp:servers.<name>.url`,
   `permissions:user.rules[].effect`,
-  `trust:decisions.<workspace>.decision`, `auth:entries.<provider>.type`).
+  `trust:decisions.<workspace>.decision`, `auth:entries.<provider>.type`) —
+  он сохраняется для `get/set/unset`, `show` и соответствия файлу.
   Общий разбор токена `pkg/menu.NormalizeToken` допускает необязательный
   ведущий `/`, поэтому CLI и TUI используют одну грамматику.
 - CLI: `we config` без аргументов на TTY — интерактивный обход дерева
-  (без TTY — понятная ошибка/usage без зависания); `we config get <путь>`,
-  `set <путь> [<значение>]` (без значения на TTY — интерактивный ввод с
-  `TAB`-циклом; секретные листья — скрытый ввод), `unset <путь>`,
-  `show [<цель>]`, `validate [<цель>]`, `reload`; операции веток
-  `config` (`show|validate|reload|redaction status|preview`), `models`
+  `config.yaml` (без TTY — понятная ошибка/usage без зависания);
+  `we config get <путь>`, `set <путь> [<значение>]` (без значения на TTY —
+  интерактивный ввод с `TAB`-циклом; секретные листья — скрытый ввод),
+  `unset <путь>`, `show [<цель>]`, `validate [<цель>]`, `reload`;
+  операции неявной ветки `config` — `we config show|validate|reload` и
+  `we config redaction status|preview`; операции веток `models`
   (`list|add|edit|remove|provider|model|energy|calibrate`), `keys`
   (`list|reset|--defaults|<action> <keys|default|disable>`), `mcp`
   (`list|add|remove|enable|disable|expose|probe|call|login|logout`),
@@ -155,12 +165,16 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   Файловые операции хоста (`init|path|migrate|edit|reset`) остаются
   CLI-only; `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`
   сохраняются.
-- TUI: `/config` — корень того же дерева, `/config <ветка>` — вход в
-  ветку, `/config <ветка> <операция> [аргументы]` — операция ветки,
+- TUI: `/config` — корень того же дерева (дерево `config.yaml`),
+  `/config <операция> [аргументы]` — операция неявной ветки `config`
+  (`show|validate|reload|redaction status|preview`), `/config <ветка>` —
+  вход в ветку (`models|keys|mcp|permissions|trust|auth`),
+  `/config <ветка> <операция> [аргументы]` — операция ветки,
   `/config get|set|unset <ветка:путь> [<значение>]`,
   `/config show|validate|reload [<цель>]`; полный цикл `TAB`/`Shift+Tab`
   по детям/кандидатам с `(i/N)`, `Enter` — вход/применение, `Esc` —
-  назад/отмена, ввод символов фильтрует; работает во всех режимах
+  назад/отмена (на корне открытой ветки — закрытие меню), ввод символов
+  фильтрует; работает во всех режимах
   (fullscreen/regular/plain/`NO_COLOR`). `/config models` — единый вход
   провайдеров/моделей/credential/default/энергии/калибровки и CRUD;
   `/config keys` — список/правка/defaults/захват комбинации; секретные
@@ -172,7 +186,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `/ls`, `/pwd`, `/copy`, `/changelog`, `/reload`, `/quit`/`/exit` и
   расширения; approval/trust prompt сохраняются.
 - Удалены старые slash-имена, скрытые алиасы, дублирующие подкоманды
-  `config` и плоские алиасы ключей; неизвестное старое имя возвращает
+  `config` (ветка `config` — неявная) и плоские алиасы ключей;
+  неизвестное старое имя возвращает
   ошибку с подсказкой канонического пути/ветки без исполнения. Активная
   карта алиасов `pkg/menu` пуста; движок поддерживает явные алиасы
   (`Tree.AddAlias`/`ResolveAlias`) для возможного включения отдельным
@@ -194,14 +209,15 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   (`placeholder` default | `surrogate`), `redaction.markers.{enabled,prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`); в дереве — листья
   `config:redaction.*`.
-- CLI: `we config config redaction status|preview` — статус и
+- CLI: `we config redaction status|preview` — статус и
   маскированный предпросмотр без отправки (provider-форма); настройки
   меняются через `we config get/set/unset config:redaction.*` (например,
   `config:redaction.disable`, `config:redaction.style`,
   `config:redaction.markers.*`). Отдельные команды переключения
   redaction/маркеров/стиля вне дерева удалены.
-- TUI: ветка `/config` (листья `config:redaction.*`, подсказки и
-  предупреждения) и `/preview-request`; маскирование действует для всех
+- TUI: `/config` (листья `config:redaction.*`, подсказки и
+  предупреждения), `/config redaction status|preview [<текст>]` и
+  `/preview-request`; маскирование действует для всех
   провайдеров/режимов, включая non-interactive/CI; `#[...]` при
   `prefix: "#["` — с предупреждением о Rust.
 
@@ -364,13 +380,18 @@ TUI и `we doctor`. Явные `~/.we/mcp.yaml` и проектный `.we/mcp.y
 `tool_execution_end`, `tool_call`, `tool_result`, `user_bash`, `input`,
 `context`, `context_with_system`, `before_provider_request`,
 `after_provider_response`, `provider_stream_event`, `model_select`,
-`thinking_level_select`. Обработчики получают `event` и `ctx`; могут
+`thinking_level_select`, `finalization_fallback`. Обработчики получают
+`event` и `ctx`; могут
 изменять/дополнять контекст/результат в пределах контракта; ошибки не
 роняют ядро (лог + событие). Payload-контракт: `input.prompt`;
 `session_*.session_id`/`workdir`/`model`/`reason`; `project_trust.workdir`/
 `trusted`; `resources_discover.workdir`/`tools`; `model_select.model`;
 `thinking_level_select.thinking`; `tool_*.tool`/`output`/`is_error`;
-`user_bash.command`/`send_to_model`; `flag.name`/`value`.
+`user_bash.command`/`send_to_model`; `finalization_fallback.reason`
+(`step_limit`|`progress_stall`)/`cause` (`empty_response`|`provider_error`)/
+`step`/`max_steps`/`text` (для застоя — `repeats`/`tools`, для ошибки
+провайдера — `error`; `message_end`/`turn_end` при финализации несут
+`reason` и `cause`); `flag.name`/`value`.
 
 ### 5.7. Команды управления расширениями
 
@@ -478,7 +499,8 @@ TUI и `we doctor`. Явные `~/.we/mcp.yaml` и проектный `.we/mcp.y
   (анонимный прокси); CLI `we config models add|edit --proxy`/
   `--provider-proxy`, `we config models provider add|edit ... --proxy`,
   `we config models model edit ... --proxy`, `we config set/get/unset
-  config:http-proxy`, TUI `/config` (ветки `models` и `config`) с
+  config:http-proxy`, TUI `/config` (дерево `config.yaml` и ветка
+  `models`) с
   подсказками форматов; некорректный URL/схема/порт отклоняются без
   вывода пароля.
 - Изображения (`REQ-LLM-013`, `D-63`): `@image.png` в CLI/TUI

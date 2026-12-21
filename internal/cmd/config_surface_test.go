@@ -95,6 +95,38 @@ func TestConfigTreeInteractiveSessionFilteringAndHiddenSecret(t *testing.T) {
 	}
 }
 
+func TestConfigImplicitBranchTreeAndEscCancelNoWrite(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	svc := config.NewService(dir)
+
+	// Bare `we config` enters the implicit config.yaml branch (68 children);
+	// Esc at that branch root closes the menu instead of exposing the service
+	// root with seven file branches, and writes nothing.
+	var out, errOut bytes.Buffer
+	kr := &scriptConfigKeys{keys: []string{"escape"}}
+	code := runConfigTreeWithKeys(IO{Stdout: &out, Stderr: &errOut}, svc, config.BranchConfig, kr)
+	if code != 0 {
+		t.Fatalf("implicit branch escape: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	text := out.String()
+	if !strings.Contains(text, "Configuration  [config]") || !strings.Contains(text, "(1/68) Show configuration") ||
+		!strings.Contains(text, "(68/68) Limits") {
+		t.Fatalf("implicit config branch tree missing expected children: %q", text)
+	}
+	if !strings.Contains(text, "config cancelled") {
+		t.Fatalf("Esc at implicit branch root did not cancel: %q", text)
+	}
+	for _, old := range []string{"(7/7) Auth", "root  [config]", "> (1/7) Configuration"} {
+		if strings.Contains(text, old) {
+			t.Fatalf("Esc exposed service root %q: %q", old, text)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.yaml")); !os.IsNotExist(err) {
+		t.Fatalf("Esc at branch root wrote config.yaml: %v", err)
+	}
+}
+
 func TestConfigValueInteractiveTABCycleAndCancel(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)

@@ -91,7 +91,7 @@ func runConfigBranch(ctx context.Context, streams IO, branch string, args []stri
 func runConfigConfigBranch(streams IO, args []string, path string, noComments bool) int {
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			return branchUsage(streams, config.BranchConfig, "we config config <show|validate|reload|redaction> ...")
+			return branchUsage(streams, config.BranchConfig, "we config <show|validate|reload|redaction> ...")
 		}
 		return runConfigTreeInteractive(streams, newConfigService(path, noComments), config.BranchConfig)
 	}
@@ -107,7 +107,7 @@ func runConfigConfigBranch(streams IO, args []string, path string, noComments bo
 	case "redaction":
 		return runConfigRedactionBranch(streams, rest)
 	default:
-		fmt.Fprintf(streams.Stderr, "we config config: unknown operation %q (operations: show, validate, reload, redaction)\n", args[0])
+		fmt.Fprintf(streams.Stderr, "we config: unknown operation %q (operations: show, validate, reload, redaction)\n", args[0])
 		return 2
 	}
 }

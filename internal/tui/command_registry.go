@@ -157,10 +157,10 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/config", Category: "Models/settings", Short: "open the unified configuration tree",
-			Description: "Single configuration/state tree rooted at config with branches config, models, keys, mcp, permissions, trust and auth. Bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <branch> enters a branch and /config <branch> <operation> [args] runs branch operations (config branch also provides non-mutating redaction status|preview). Direct forms: /config get|set|unset <branch:path> [value], /config show [branch|path], /config validate, /config reload. /config models covers providers, models, credentials, default-model, energy and calibration; /config keys covers keybindings.",
-			Usage:       "/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|<branch> [<operation> [args...]]]",
+			Description: "Single configuration/state tree rooted at config: bare /config opens the config.yaml branch (implicit default branch), branches models, keys, mcp, permissions, trust and auth are entered by name. Bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <operation> runs a config-branch operation (show, validate, reload, redaction status|preview), /config <branch> enters a branch and /config <branch> <operation> [args] runs branch operations. Direct forms: /config get|set|unset <branch:path> [value], /config show [branch|path], /config validate, /config reload. /config models covers providers, models, credentials, default-model, energy and calibration; /config keys covers keybindings.",
+			Usage:       "/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|redaction <status|preview> [text]|<branch> [<operation> [args...]]]",
 			Args: []commandArgHint{
-				{Name: "action|branch", Description: "get|set|unset|show|validate|reload or config|models|keys|mcp|permissions|trust|auth", Values: func(s *session, prior []string) []completionItem {
+				{Name: "action|operation|branch", Description: "get|set|unset|show|validate|reload|redaction or models|keys|mcp|permissions|trust|auth", Values: func(s *session, prior []string) []completionItem {
 					return s.completeConfigArgs(prior, "")
 				}},
 				{Name: "path|operation", Description: "canonical <branch>:<path>, optional value, or branch operation", Values: func(s *session, prior []string) []completionItem {
@@ -172,7 +172,7 @@ func builtinCommandSpecs() []commandSpec {
 				return s.completeConfigArgs(prior, prefix)
 			},
 			Examples: []string{
-				"/config", "/config config", "/config models", "/config keys",
+				"/config", "/config redaction status", "/config models", "/config keys",
 				"/config get config:theme", "/config set config:theme pi",
 				"/config show config.yaml", "/config validate", "/config reload",
 			},
@@ -577,11 +577,11 @@ func (s *session) suggestCommands(name string) []string {
 func removedCommandHint(name string) string {
 	switch strings.ToLower(strings.TrimSpace(name)) {
 	case "/theme", "theme":
-		return "use /config set config:theme <name> (or /config config)"
+		return "use /config set config:theme <name> (or /config)"
 	case "/lang", "lang":
-		return "use /config set config:ui.lang <auto|ru|en> (or /config config)"
+		return "use /config set config:ui.lang <auto|ru|en> (or /config)"
 	case "/mode", "/full-access", "mode", "full-access":
-		return "use /config set config:permission-mode <mode> (or /config config)"
+		return "use /config set config:permission-mode <mode> (or /config)"
 	case "/wizard", "/energy", "wizard", "energy":
 		return "use /config models (models/providers/credential/default/energy/calibrate)"
 	case "/hotkeys", "hotkeys":
@@ -589,7 +589,7 @@ func removedCommandHint(name string) string {
 	case "/perm", "/permissions", "perm", "permissions":
 		return "use /config permissions (allow/deny/revoke/reset/list) or /config set config:permission-mode <mode>"
 	case "/redaction", "redaction":
-		return "use /config set config:redaction.<field> <value> (or /config config)"
+		return "use /config redaction status|preview or /config set config:redaction.<field> <value>"
 	case "/trust", "trust":
 		return "use /config trust (status/allow/deny/reset/list)"
 	case "/mcp", "mcp":

@@ -76,7 +76,7 @@ func TestConfigTreeSkillCommandsAndScrollLines(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", agentDir)
 	cfg := config.Default()
 	s := &session{opts: Options{WorkDir: t.TempDir(), Config: cfg}, cfg: cfg}
-	out := s.handleCommand("/config config")
+	out := s.handleCommand("/config")
 	if !strings.Contains(out, "config:enable-skill-commands") || !strings.Contains(out, "config:scroll-lines") {
 		t.Fatalf("config branch missing skill/scroll options:\n%s", out)
 	}

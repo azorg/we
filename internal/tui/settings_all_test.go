@@ -21,11 +21,14 @@ func TestConfigTreeCoversAllConfigSections(t *testing.T) {
 		mode:      "chat",
 		redaction: redact.NewDefault(),
 	}
-	out := s.handleCommand("/config config")
-	if !strings.Contains(out, "config:theme") {
+	out := s.handleCommand("/config")
+	if !strings.Contains(out, "[config] Configuration (config)") || !strings.Contains(out, "config:theme") {
 		t.Errorf("config branch view missing visible canonical path config:theme:\n%s", out)
 	}
 	view := s.configMenuView()
+	if view.Path != "config" {
+		t.Errorf("bare /config path = %+v", view)
+	}
 	got := map[string]bool{}
 	for _, it := range view.Items {
 		got[it.Value] = true

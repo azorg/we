@@ -77,7 +77,7 @@
   (`we config set config:redaction.disable true`,
   `/config set config:redaction.disable true`, `redaction.disable: true`)
   с предупреждением и аудитом; preview
-  (`we config config redaction preview`, `/preview-request`,
+  (`we config redaction preview`, `/preview-request`,
   `we run --preview-request`) без отправки; escaping и inline-маркеры не
   отключают авто-детекторы.
 - **Отличие:** у pi/opencode/Claude Code нет встроенного обратимого
