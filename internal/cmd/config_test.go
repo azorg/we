@@ -17,8 +17,8 @@ func Test_Main_ConfigFlagsZeroConfig(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	var out, errOut bytes.Buffer
 	code := Main([]string{"we", "--genconf"}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 0 || !strings.Contains(out.String(), "provider: opencode-go") {
-		t.Fatalf("--genconf: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	if code != 0 || strings.Contains(out.String(), "opencode-go") || strings.Contains(out.String(), "deepseek") {
+		t.Fatalf("--genconf must not hardcode provider/model: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
@@ -33,8 +33,8 @@ func Test_Main_ConfigFlagsZeroConfig(t *testing.T) {
 	out.Reset()
 	errOut.Reset()
 	code = Main([]string{"we", "--showconf"}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 0 || !strings.Contains(out.String(), "provider: opencode-go") {
-		t.Fatalf("--showconf: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	if code != 0 || strings.Contains(out.String(), "opencode-go") || strings.Contains(out.String(), "deepseek") {
+		t.Fatalf("--showconf must not hardcode provider/model: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
@@ -70,7 +70,7 @@ func Test_Main_ConfigAndAuthCommands(t *testing.T) {
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "auth", "set", "--provider", "opencode-go", "--api-key-stdin"}, IO{Stdin: strings.NewReader("test-key\n"), Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "config", "auth", "set", "--provider", "anthropic", "--api-key-stdin"}, IO{Stdin: strings.NewReader("test-key\n"), Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("auth set: code=%d err=%q", code, errOut.String())
 	}
@@ -79,13 +79,13 @@ func Test_Main_ConfigAndAuthCommands(t *testing.T) {
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "auth", "status"}, IO{Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "config", "auth", "status", "--provider", "anthropic"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 || !strings.Contains(out.String(), "stored: yes") || strings.Contains(out.String(), "test-key") {
 		t.Fatalf("auth status: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "auth", "logout"}, IO{Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "config", "auth", "logout", "--provider", "anthropic"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("auth logout: code=%d err=%q", code, errOut.String())
 	}
@@ -93,101 +93,126 @@ func Test_Main_ConfigAndAuthCommands(t *testing.T) {
 
 // EOF: "config_test.go"
 
-func Test_Main_ConfigGetSetUnsetAndTheme(t *testing.T) {
+func Test_Main_ConfigGetSetUnsetCanonicalPathsAndAliasRejection(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	code, out, errOut := runMainWithIO(t, "", "config", "get", "theme")
+	code, out, errOut := runMainWithIO(t, "", "config", "get", "config:theme")
 	if code != 0 || strings.TrimSpace(out) != "dark" {
-		t.Fatalf("get theme: code=%d out=%q err=%q", code, out, errOut)
+		t.Fatalf("get config:theme: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "theme", "gost")
-	if code != 0 || !strings.Contains(out, "theme: gost") {
-		t.Fatalf("set theme: code=%d out=%q err=%q", code, out, errOut)
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:theme", "gost")
+	if code != 0 || !strings.Contains(out, "config:theme: gost") {
+		t.Fatalf("set config:theme: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "get", "theme")
+	code, out, _ = runMainWithIO(t, "", "config", "get", "/config:theme")
 	if code != 0 || strings.TrimSpace(out) != "gost" {
-		t.Errorf("get theme after set = %q", out)
+		t.Errorf("get leading slash = %q", out)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "theme", "list")
-	if code != 0 || !strings.Contains(out, "cyberpunk") || !strings.Contains(out, "gost") {
-		t.Errorf("theme list = %q err=%q", out, errOut)
-	}
-	code, out, _ = runMainWithIO(t, "", "config", "theme", "show")
+	code, out, _ = runMainWithIO(t, "", "config", "show", "config:theme")
 	if code != 0 || strings.TrimSpace(out) != "gost" {
-		t.Errorf("theme show = %q", out)
+		t.Errorf("show config:theme = %q", out)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "theme", "set", "nord")
-	if code != 0 || !strings.Contains(out, "theme: nord") {
-		t.Fatalf("theme set subcommand: code=%d out=%q err=%q", code, out, errOut)
+	// Removed flat keys and aliases are rejected with a canonical suggestion
+	// and never executed.
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"config", "get", "theme"}, "config:theme"},
+		{[]string{"config", "set", "theme", "nord"}, "config:theme"},
+		{[]string{"config", "get", "lang"}, "config:ui.lang"},
+		{[]string{"config", "get", "ui.lang"}, "config:ui.lang"},
+		{[]string{"config", "get", "model"}, "models:default-model"},
+		{[]string{"config", "get", "default-model"}, "models:default-model"},
+		{[]string{"config", "get", "scrollbar"}, "config:fullscreen-scrollbar"},
+		{[]string{"config", "get", "permission_mode"}, "config:permission-mode"},
+		{[]string{"config", "get", "config:scrollbar"}, "config:fullscreen-scrollbar"},
+	} {
+		code, _, errOut := runMainWithIO(t, "", tc.args...)
+		if code != 2 || !strings.Contains(errOut, tc.want) || !strings.Contains(errOut, "alias") {
+			t.Errorf("%v: code=%d err=%q want suggestion %s", tc.args, code, errOut, tc.want)
+		}
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "set", "theme", "bogus")
+	code, out, _ = runMainWithIO(t, "", "config", "get", "config:theme")
+	if code != 0 || strings.TrimSpace(out) != "gost" {
+		t.Errorf("alias set changed config:theme to %q", out)
+	}
+	code, _, errOut = runMainWithIO(t, "", "config", "theme", "list")
+	if code != 2 || !strings.Contains(errOut, "config:theme") {
+		t.Errorf("removed config theme: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "config:theme", "bogus")
 	if code != 1 || !strings.Contains(errOut, "unknown theme") {
 		t.Errorf("bad theme: code=%d err=%q", code, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "set", "permission-mode", "accept-edits")
-	if code != 0 || !strings.Contains(out, "permission-mode: accept-edits") {
+	code, out, _ = runMainWithIO(t, "", "config", "set", "config:permission-mode", "accept-edits")
+	if code != 0 || !strings.Contains(out, "config:permission-mode: accept-edits") {
 		t.Errorf("set permission-mode = %q", out)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "get", "permission-mode")
+	code, out, _ = runMainWithIO(t, "", "config", "get", "config:permission-mode")
 	if code != 0 || strings.TrimSpace(out) != "accept-edits" {
 		t.Errorf("get permission-mode = %q", out)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "redaction.enabled", "false")
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:redaction.disable", "true")
 	if code != 0 || !strings.Contains(errOut, "warning") {
 		t.Errorf("set redaction false: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "get", "redaction.enabled")
-	if code != 0 || strings.TrimSpace(out) != "false" {
-		t.Errorf("get redaction.enabled = %q", out)
+	code, out, _ = runMainWithIO(t, "", "config", "get", "config:redaction.disable")
+	if code != 0 || strings.TrimSpace(out) != "true" {
+		t.Errorf("get redaction.disable = %q", out)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "unset", "theme")
-	if code != 0 || !strings.Contains(out, "reset: theme") {
+	code, out, _ = runMainWithIO(t, "", "config", "unset", "config:theme")
+	if code != 0 || !strings.Contains(out, "reset: config:theme") {
 		t.Errorf("unset theme = %q", out)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "get", "theme")
+	code, out, _ = runMainWithIO(t, "", "config", "get", "config:theme")
 	if code != 0 || strings.TrimSpace(out) != "dark" {
 		t.Errorf("theme after unset = %q", out)
 	}
 	code, _, errOut = runMainWithIO(t, "", "config", "get", "bogus")
-	if code != 2 || !strings.Contains(errOut, "unknown key") {
+	if code != 2 || !strings.Contains(errOut, "canonical path") {
 		t.Errorf("get bogus: code=%d err=%q", code, errOut)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "set", "max-tokens", "nope")
+	code, _, errOut = runMainWithIO(t, "", "config", "get", "config:bogus")
+	if code != 2 || !strings.Contains(errOut, "unknown path") {
+		t.Errorf("get unknown canonical: code=%d err=%q", code, errOut)
+	}
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "config:max-tokens", "nope")
 	if code != 1 || !strings.Contains(errOut, "integer") {
 		t.Errorf("set max-tokens nope: code=%d err=%q", code, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "fullscreen-scrollbar", "hidden")
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:fullscreen-scrollbar", "hidden")
 	if code != 0 || !strings.Contains(out, "hidden") {
 		t.Fatalf("set scrollbar: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "get", "fullscreen-scrollbar")
+	code, out, _ = runMainWithIO(t, "", "config", "get", "config:fullscreen-scrollbar")
 	if code != 0 || strings.TrimSpace(out) != "hidden" {
 		t.Errorf("get scrollbar = %q", out)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "set", "fullscreen-scrollbar", "bogus")
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "config:fullscreen-scrollbar", "bogus")
 	if code != 1 || !strings.Contains(errOut, "must be auto") {
 		t.Errorf("set bad scrollbar: code=%d err=%q", code, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "unset", "fullscreen-scrollbar")
-	if code != 0 || !strings.Contains(out, "reset: fullscreen-scrollbar") {
+	code, out, _ = runMainWithIO(t, "", "config", "unset", "config:fullscreen-scrollbar")
+	if code != 0 || !strings.Contains(out, "reset: config:fullscreen-scrollbar") {
 		t.Errorf("unset scrollbar = %q", out)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "double-escape-action", "fork")
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:double-escape-action", "fork")
 	if code != 0 || !strings.Contains(out, "fork") {
 		t.Fatalf("set double-escape: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "get", "double-escape-action")
+	code, out, _ = runMainWithIO(t, "", "config", "get", "config:double-escape-action")
 	if code != 0 || strings.TrimSpace(out) != "fork" {
 		t.Errorf("get double-escape = %q", out)
 	}
-	code, _, errOut = runMainWithIO(t, "", "config", "set", "double-escape-action", "bogus")
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "config:double-escape-action", "bogus")
 	if code != 1 || !strings.Contains(errOut, "must be tree") {
 		t.Errorf("set bad double-escape: code=%d err=%q", code, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "unset", "double-escape-action")
-	if code != 0 || !strings.Contains(out, "reset: double-escape-action") {
+	code, out, _ = runMainWithIO(t, "", "config", "unset", "config:double-escape-action")
+	if code != 0 || !strings.Contains(out, "reset: config:double-escape-action") {
 		t.Errorf("unset double-escape = %q", out)
 	}
 }

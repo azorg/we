@@ -22,6 +22,8 @@
 | xlog, yconf/confdoc/genconf, YAML-пакеты, gopher-lua, SQLite, x/term/pty | зависимости по `pkg/EXTERNAL.md` | по этапам |
 | pandoc/weasyprint/libreoffice | PDF/документы | для релизных доков |
 | creack/pty + PTY | тесты CLI/TUI | для тестов |
+| python3 `tools/safe_go_scan.py`, `scripts/secdev-check.py` | гейты безопасной разработки | для гейтов |
+| Go `tools/weidx` | индекс кода/документации (`make index`) | для навигации/гейтов |
 
 ## 2. Сборка
 
@@ -33,17 +35,19 @@
 ## 3. Гейты
 
 - `make check`: скрипты/каркас/ссылки/версии/`idea-check` (SPEC/IDEA/
-  PDF), `check-external`; после кода — `fmt-check`, `vet`, `test`.
+  PDF), `check-external`; после кода — `fmt-check`, `vet`, `test`,
+  `secdev-check`, `safe-go-scan`, `index-test`.
 - `go test ./...`, `go test -race -count=1 ./...`, PTY/TUI/паритет/пилоты
   расширений, секрет-скан/SAST (по этапам), `plan_check.py`.
 - `make docs` (релизные документы), `make readme`/`readme-check` (после
-  пакетов), `make parity`/`trace-check` (после кода).
+  пакетов), `make parity`/`trace-check` (после кода), `make index`
+  (индекс `tools/weidx` и карты `doc/ai/index/`; кэш вне git).
 
 ## 4. Окружение разработки/эксплуатации
 
 Linux (любой современный дистрибутив, без списка в документации); Windows —
 кросс-сборка + Wine smoke (SKIP без wine); macOS — только планы; без Node/Python venv в
 рантайме (Python — только для Python-рантайма расширений при наличии
-системного `python3`); локальные LLM endpoint'ы — через конфиг;
+системного `python3`); локальные LLM endpoint'ы — через файл конфигурации;
 секреты — вне репозитория; закрытые пилоты/внешние пути/запрещённые
 термины не упоминаются.

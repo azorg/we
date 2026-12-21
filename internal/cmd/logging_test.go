@@ -3,7 +3,9 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -29,11 +31,11 @@ func TestLogLevelFlagAndStructuredLogs(t *testing.T) {
 
 	// Per-command --log-level debug emits xlog debug records to stderr only.
 	code, out, errOut := runMainWithIO(t, "", "run", "--log-level", "debug", "--no-mcp",
-		"--api-key", "top-secret-key", "--base-url", srv.URL, "--model", "m1", "--no-session", "SECRET-PROMPT-MARKER")
+		"--api-key", "top-secret-key", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "SECRET-PROMPT-MARKER")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("debug run: code=%d out=%q err=%q", code, out, errOut)
 	}
-	for _, want := range []string{"level=DEBUG", "run start", "run finish", "opencode-go/m1"} {
+	for _, want := range []string{"level=DEBUG", "run start", "run finish", "anthropic-messages/m1"} {
 		if !strings.Contains(errOut, want) {
 			t.Errorf("debug log missing %q: %q", want, errOut)
 		}
@@ -47,7 +49,7 @@ func TestLogLevelFlagAndStructuredLogs(t *testing.T) {
 
 	// Global --log-level works before the command and JSON stdout stays clean.
 	code, out, errOut = runMainWithIO(t, "", "--log-level", "debug", "run", "--mode", "json", "--no-mcp",
-		"--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "hi")
+		"--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "hi")
 	if code != 0 {
 		t.Fatalf("json debug run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -72,15 +74,15 @@ func TestLogLevelFlagAndStructuredLogs(t *testing.T) {
 	}
 
 	// Config validation covers log-level too.
-	code, _, errOut = runMainWithIO(t, "", "config", "set", "log-level", "bogus")
-	if code != 1 || !strings.Contains(errOut, "invalid log-level") {
+	code, _, errOut = runMainWithIO(t, "", "config", "set", "config:log-level", "bogus")
+	if code != 1 || !strings.Contains(errOut, "log-level must be") {
 		t.Errorf("config invalid log-level: code=%d err=%q", code, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "log-level", "debug")
-	if code != 0 || !strings.Contains(out, "log-level: debug") {
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:log-level", "debug")
+	if code != 0 || !strings.Contains(out, "config:log-level: debug") {
 		t.Fatalf("config set log-level: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "get", "log-level")
+	code, out, errOut = runMainWithIO(t, "", "config", "get", "config:log-level")
 	if code != 0 || strings.TrimSpace(out) != "debug" {
 		t.Errorf("config get log-level: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -115,6 +117,33 @@ func TestTUIExecutorStructuredLogs(t *testing.T) {
 	}
 	if strings.Contains(errOut, "hello") {
 		t.Errorf("tui debug log leaked prompt: %q", errOut)
+	}
+}
+
+func TestConfigureSlogSinkSuppressesTerminalLibraryLogs(t *testing.T) {
+	prev := slog.Default()
+	defer slog.SetDefault(prev)
+	var buf bytes.Buffer
+	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
+
+	restore := configureSlogSink(true)
+	slog.Info("config file updated", "fileName", "models.yaml", "changed", 6)
+	restore()
+	if buf.Len() != 0 {
+		t.Fatalf("slog leaked during quiet TUI: %q", buf.String())
+	}
+
+	// Restoring and non-quiet mode keep stderr logging active.
+	slog.Info("after restore")
+	if !strings.Contains(buf.String(), "after restore") {
+		t.Fatalf("slog not restored: %q", buf.String())
+	}
+	buf.Reset()
+	restore = configureSlogSink(false)
+	slog.Info("line mode log")
+	restore()
+	if !strings.Contains(buf.String(), "line mode log") {
+		t.Fatalf("non-quiet slog suppressed: %q", buf.String())
 	}
 }
 

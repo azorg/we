@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 )
@@ -28,20 +27,98 @@ type lineEditor struct {
 	cursor   int
 	history  *History
 	complete LineCompleter
+
+	// cols is the terminal width used for wrapped-line redraws (0 uses the
+	// safe fallback width); curRow/endRow track the rendered rows relative to
+	// the first prompt line so redraw clears the previous wrapped render.
+	cols   int
+	curRow int
+	curCol int
+	endRow int
 }
 
-func (e *lineEditor) redraw() {
-	if e.out == nil {
-		return
+func (e *lineEditor) widthCols() int {
+	if e.cols > 0 {
+		return e.cols
 	}
+	return DefaultTermCols
+}
+
+func (e *lineEditor) cellWidth(s string) int {
+	return utf8.RuneCountInString(s)
+}
+
+func (e *lineEditor) cursorCells() int {
+	cursor := e.cursor
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor > len(e.buf) {
+		cursor = len(e.buf)
+	}
+	return e.cellWidth(e.prompt) + e.cellWidth(string(e.buf[:cursor]))
+}
+
+func (e *lineEditor) totalCells() int {
+	return e.cellWidth(e.prompt) + e.cellWidth(string(e.buf))
+}
+
+func (e *lineEditor) positionFor(cells, cols int) (row, col int) {
+	if cells <= 0 {
+		return 0, 0
+	}
+	if cells%cols == 0 {
+		return cells/cols - 1, cols - 1
+	}
+	return cells / cols, cells % cols
+}
+
+func (e *lineEditor) redraw() error {
+	if e.out == nil {
+		return nil
+	}
+	cols := e.widthCols()
 	var b strings.Builder
-	b.WriteString("\r\x1b[K")
+	b.WriteString("\r")
+	if e.curRow > 0 {
+		fmt.Fprintf(&b, "\x1b[%dA", e.curRow)
+	}
+	b.WriteString("\x1b[J")
 	b.WriteString(e.prompt)
 	b.WriteString(string(e.buf))
-	if e.cursor < len(e.buf) {
-		fmt.Fprintf(&b, "\x1b[%dD", len(e.buf)-e.cursor)
+	total := e.totalCells()
+	endRow := 0
+	if total > 0 {
+		endRow = (total - 1) / cols
 	}
-	_, _ = io.WriteString(e.out, b.String())
+	cursorRow, cursorCol := e.positionFor(e.cursorCells(), cols)
+	b.WriteString("\r")
+	switch {
+	case endRow > cursorRow:
+		fmt.Fprintf(&b, "\x1b[%dA", endRow-cursorRow)
+	case endRow < cursorRow:
+		fmt.Fprintf(&b, "\x1b[%dB", cursorRow-endRow)
+	}
+	if cursorCol > 0 {
+		fmt.Fprintf(&b, "\x1b[%dC", cursorCol)
+	}
+	e.curRow, e.curCol, e.endRow = cursorRow, cursorCol, endRow
+	_, err := io.WriteString(e.out, b.String())
+	return err
+}
+
+func (e *lineEditor) finishLine() error {
+	if e.out == nil {
+		return nil
+	}
+	var b strings.Builder
+	b.WriteString("\r")
+	if e.endRow > e.curRow {
+		fmt.Fprintf(&b, "\x1b[%dB", e.endRow-e.curRow)
+	}
+	b.WriteString("\r\n")
+	_, err := io.WriteString(e.out, b.String())
+	return err
 }
 
 func (e *lineEditor) insert(r rune) {
@@ -211,17 +288,24 @@ func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt stri
 		return ReadLine(r, prompt, out)
 	}
 	defer restore()
-	ed := &lineEditor{prompt: prompt, out: out, history: history, complete: complete}
-	ed.redraw()
+	cols := DefaultTermCols
+	if w, _ := TermSize(f); w > 0 {
+		cols = w
+	}
+	ed := &lineEditor{prompt: prompt, out: out, history: history, complete: complete, cols: cols}
+	if err := ed.redraw(); err != nil {
+		return "", err
+	}
 	for {
 		key, ok, kerr := readInteractiveKey(r, f.Fd())
 		if kerr != nil {
 			if errors.Is(kerr, io.EOF) {
+				if err := ed.finishLine(); err != nil {
+					return "", err
+				}
 				if len(ed.buf) == 0 {
-					_, _ = io.WriteString(out, "\r\n")
 					return "", io.EOF
 				}
-				_, _ = io.WriteString(out, "\r\n")
 				return string(ed.buf), nil
 			}
 			return "", kerr
@@ -232,15 +316,21 @@ func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt stri
 		line, submit, herr := ed.handleKey(key)
 		if herr != nil {
 			if errors.Is(herr, ErrInterrupted) || errors.Is(herr, io.EOF) {
-				_, _ = io.WriteString(out, "\r\n")
+				if err := ed.finishLine(); err != nil {
+					return "", err
+				}
 			}
 			return "", herr
 		}
 		if submit {
-			_, _ = io.WriteString(out, "\r\n")
+			if err := ed.finishLine(); err != nil {
+				return "", err
+			}
 			return line, nil
 		}
-		ed.redraw()
+		if err := ed.redraw(); err != nil {
+			return "", err
+		}
 	}
 }
 
@@ -271,14 +361,14 @@ func readInteractiveKey(r *bufio.Reader, fd uintptr) (string, bool, error) {
 	case 0x17:
 		return "ctrl+w", true, nil
 	case 0x1b:
-		b2, ok, err := ReadByteTimeout(r, fd, 50*time.Millisecond)
+		b2, ok, err := ReadByteTimeout(r, fd, escapeSequenceTimeout)
 		if err != nil || !ok {
 			return "escape", true, nil
 		}
 		if b2 != '[' && b2 != 'O' {
 			return "escape", true, nil
 		}
-		b3, ok, err := ReadByteTimeout(r, fd, 50*time.Millisecond)
+		b3, ok, err := ReadByteTimeout(r, fd, escapeSequenceTimeout)
 		if err != nil || !ok {
 			return "escape", true, nil
 		}
@@ -296,11 +386,11 @@ func readInteractiveKey(r *bufio.Reader, fd uintptr) (string, bool, error) {
 		case 'F':
 			return "end", true, nil
 		case '3':
-			if b4, ok, _ := ReadByteTimeout(r, fd, 50*time.Millisecond); ok && b4 == '~' {
+			if b4, ok, _ := ReadByteTimeout(r, fd, escapeSequenceTimeout); ok && b4 == '~' {
 				return "delete", true, nil
 			}
 		case '1', '7':
-			if b4, ok, _ := ReadByteTimeout(r, fd, 50*time.Millisecond); ok && b4 == '~' {
+			if b4, ok, _ := ReadByteTimeout(r, fd, escapeSequenceTimeout); ok && b4 == '~' {
 				if b3 == '1' {
 					return "home", true, nil
 				}

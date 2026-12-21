@@ -6,6 +6,21 @@ The wrapper keeps logging configuration in one place: callers pass a level and
 an output writer; JSON/text formatting, levels and rotation are provided by
 github.com/azorg/xlog. The package does not log secrets.
 
+CONSTANTS
+
+const (
+	// DefaultRotateMaxSize is the default max file size in MB.
+	DefaultRotateMaxSize = 10
+	// DefaultRotateMaxAge is the default retention in days.
+	DefaultRotateMaxAge = 10
+	// DefaultRotateMaxBackups is the default number of retained backups.
+	DefaultRotateMaxBackups = 5
+	// DefaultLevel is the fallback logger level.
+	DefaultLevel = "info"
+)
+    Default file-logger rotation values.
+
+
 FUNCTIONS
 
 func New(level string, w io.Writer) *xlog.Logger

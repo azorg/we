@@ -1,6 +1,17 @@
 package tui // import "github.com/azorg/we/internal/tui"
 
 
+CONSTANTS
+
+const (
+	// DefaultContextWindow is the context-window size used for the usage
+	// indicator when the selected model does not specify one.
+	DefaultContextWindow = 128000
+)
+    Default fallback values used by the TUI when a configuration field is empty
+    or absent.
+
+
 VARIABLES
 
 var BuiltinThemeNames = []string{
@@ -13,15 +24,65 @@ var BuiltinThemeNames = []string{
 
 FUNCTIONS
 
+func ComputeOverlayRect(spec OverlaySpec, cols, rows int) (x, y, w, h int)
+    ComputeOverlayRect computes the 1-based screen rectangle (x, y, w, h) for a
+    spec on a cols x rows terminal. Coordinates are clamped to the screen.
+
+func DefaultKeybindings() map[string][]string
+    DefaultKeybindings returns a copy of the built-in default key bindings.
+
+func IsKeyAction(action string) bool
+    IsKeyAction reports whether action is a known configurable action id.
+
 func IsKnownTheme(name string) bool
     IsKnownTheme reports whether name resolves to a built-in or user theme.
 
 func IsTerminal(f *os.File) bool
     IsTerminal reports whether f is connected to a terminal.
 
+func KeyActionDesc(action string) string
+    KeyActionDesc returns the human description of a keybinding action.
+
+func KeyActions() []string
+    KeyActions returns the ordered configurable keybinding actions.
+
+func KeyProtocolDisable(kitty bool) string
+    KeyProtocolDisable restores the previous keyboard protocol state.
+
+func KeyProtocolEnable(kitty bool) string
+    KeyProtocolEnable enables the Kitty keyboard protocol with flags 1+2+4
+    (disambiguate/event types/alternate keys) or the modifyOtherKeys fallback.
+
+func KeybindingsPath() string
+    KeybindingsPath returns the effective keybindings file path.
+
 func Paint(text, code string, colors bool) string
     Paint wraps text in an SGR sequence; it returns plain text when code is
     empty or colors are disabled.
+
+func PaletteQuery() string
+    PaletteQuery returns the terminal palette query sequence: OSC 10 (fg), OSC
+    11 (bg), OSC 4 for colors 0..15, OSC 2031 scheme query, and a DA1 sentinel
+    so late/unsupported terminals terminate promptly.
+
+func ParseKeybindingList(action, raw string) ([]string, error)
+    ParseKeybindingList parses and normalizes a keybinding list for an action.
+
+func RenderOverlayBox(spec OverlaySpec, cols, rows int, colors bool, borderColor string) ([]string, int, int)
+    RenderOverlayBox draws a bordered overlay box sized w x h with content.
+
+func ResolveAutomaticTheme(name string, pal TerminalPalette) string
+    ResolveAutomaticTheme maps an automatic theme selector ("auto" or
+    "automatic") to light/dark using the queried palette; explicit theme names
+    are returned unchanged.
+
+func TerminalCapabilitiesQuery() string
+    TerminalCapabilitiesQuery asks for Kitty keyboard protocol status and the
+    terminal palette (OSC 10/11/4 + OSC 2031), terminated by a DA1 sentinel.
+
+func TerminalColorDepth() string
+    TerminalColorDepth detects the supported color depth from the environment:
+    "truecolor", "256", or "16".
 
 func ThemeNames() []string
     ThemeNames lists built-in and user theme names (sorted).
@@ -42,6 +103,33 @@ type App interface {
 func New() App
     New returns the default TUI App implementation.
 
+type CachedComponent struct {
+	// Has unexported fields.
+}
+    CachedComponent wraps a render callback with width-keyed output caching and
+    explicit invalidation. Render always returns a copy so callers cannot mutate
+    cached lines.
+
+func NewCachedComponent(render func(width int) []string) *CachedComponent
+    NewCachedComponent creates a component backed by render.
+
+func (c *CachedComponent) Invalidate()
+    Invalidate drops the cached render output.
+
+func (c *CachedComponent) Render(width int) []string
+    Render returns cached lines for width, fitting each line to width with
+    ANSI-aware truncation when needed.
+
+type Component interface {
+	// Render returns display lines fitted to width (ANSI/grapheme-aware).
+	Render(width int) []string
+
+	// Invalidate discards cached output after state changes.
+	Invalidate()
+}
+    Component is the TUI renderable contract (REQ-TUI-011): render one immutable
+    slice of display lines for the given terminal width in columns.
+
 type Executor func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, onEvent func(core.Event)) (core.Result, error)
     Executor runs one prompt through the agent core using the requested mode,
     model and approver. It is provided by cmd/we so the TUI reuses the core.
@@ -53,25 +141,12 @@ type ExtensionCommand struct {
 }
     ExtensionCommand is a dynamic slash command contributed by an extension.
 
-type Keybindings struct {
-	Bindings map[string][]string
-	Path     string
-}
+type Keybindings = config.Keybindings
     Keybindings maps action ids to key combinations.
 
 func LoadKeybindings(path string) *Keybindings
     LoadKeybindings loads keybindings.yaml (JSON keybindings.json accepted as
     the second format) merged over defaults.
-
-func (kb *Keybindings) Action(key string) string
-    Action returns the action bound to a normalized key name, or "".
-
-func (kb *Keybindings) Save() error
-    Save writes bindings to the configured path (YAML by default; JSON if path
-    ends with .json), creating parent directories with 0700/0600 permissions.
-
-func (kb *Keybindings) Set(action string, keys []string) error
-    Set replaces the key list for an action and saves the file.
 
 type Options struct {
 	Streams     Streams
@@ -84,56 +159,157 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
+	Queue       QueueController
 	Previewer   Previewer
 	Summarizer  Summarizer
+
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
+
 	// UIHost is the shared UI bridge used by extension UI API calls.
-	UIHost       *UIHost
-	SessionStore *sessionpkg.FileStore
+	UIHost *UIHost
+
+	// ExtensionEvent delivers lifecycle events (session_*, model_select,
+	// thinking_level_select, user_bash) to extension hooks.
+	ExtensionEvent func(name string, payload map[string]any)
+	SessionStore   *sessionpkg.FileStore
+
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
+
 	// SessionName sets the display name for a newly started session.
 	SessionName string
+
 	// Resume opens the interactive session picker on startup.
 	Resume bool
+
 	// ModelsPatterns limits the model picker and Ctrl+P cycling to matches.
 	ModelsPatterns []string
+
 	// ExtensionPaths loads explicit extension paths (--extension/-e).
 	ExtensionPaths []string
+
 	// NoExtensions disables extension discovery but still honors explicit paths.
 	NoExtensions bool
+
 	// SkillPaths loads explicit skill files/directories (--skill).
 	SkillPaths []string
+
 	// NoSkills disables skill discovery but still honors explicit paths.
 	NoSkills bool
+
 	// PromptPaths loads explicit prompt template files/directories.
 	PromptPaths []string
+
 	// NoPrompts disables prompt template discovery but honors explicit paths.
 	NoPrompts bool
+
 	// ThemePaths loads explicit theme files/directories (--theme).
 	ThemePaths []string
+
 	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
 	NoThemes bool
+
 	// InitialTheme overrides the initial theme for this run (--use-theme).
 	InitialTheme string
+
 	// NoMCP disables MCP startup and hides MCP from startup resource sections.
 	NoMCP bool
+
 	// NoTools disables extension/tool loading and hides tool extensions.
 	NoTools bool
+
 	// NoContextFiles excludes AGENTS.md/CLAUDE.md context instructions.
 	NoContextFiles bool
+
 	// MCPResources lists loaded MCP servers with scope for startup sections.
 	MCPResources []string
+
 	// ProjectTrusted overrides the stored project trust decision when non-nil.
 	ProjectTrusted *bool
+
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
 	SkipSetupWizard bool
 }
     Options configures one TUI session.
 
-type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
+type OverlayRegistry struct {
+	// Has unexported fields.
+}
+    OverlayRegistry stores extension overlays in z-order (last wins).
+
+func NewOverlayRegistry() *OverlayRegistry
+    NewOverlayRegistry returns an empty overlay registry.
+
+func (r *OverlayRegistry) Active() []OverlaySpec
+    Active returns visible overlays in z-order.
+
+func (r *OverlayRegistry) Blocking() bool
+    Blocking reports whether any visible overlay blocks input.
+
+func (r *OverlayRegistry) Clear()
+    Clear removes all overlays.
+
+func (r *OverlayRegistry) List() []OverlaySpec
+    List returns overlays in z-order (oldest to newest).
+
+func (r *OverlayRegistry) OverlayIDs() []string
+    OverlayIDs returns sorted overlay IDs (for deterministic diagnostics).
+
+func (r *OverlayRegistry) Remove(id string)
+    Remove deletes one overlay by ID.
+
+func (r *OverlayRegistry) Set(spec OverlaySpec)
+    Set adds or replaces an overlay (moving it to the top of the z-order).
+
+type OverlaySpec struct {
+	// ID is the unique overlay identifier.
+	ID string
+
+	// Anchor is center, top-left, top-right, bottom-left, bottom-right,
+	// top, bottom, left, right (default center).
+	Anchor string
+
+	// Width and Height are in terminal cells (0 = auto from content).
+	Width  int
+	Height int
+
+	// Margin is the distance in cells from the anchored screen edge.
+	Margin int
+
+	// Visible controls whether the overlay is rendered.
+	Visible bool
+
+	// Blocked marks the overlay as blocking input/focus for layers below.
+	Blocked bool
+
+	// Content are the raw display lines (already sanitized by the host).
+	Content []string
+}
+    OverlaySpec describes a custom component/overlay registered by an extension
+    (REQ-TUI-018): anchor, width/height, margin, visibility and whether it
+    blocks input behind it.
+
+type Previewer func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
     Previewer builds a masked provider request preview without sending it.
+
+type QueueController interface {
+	Steer(prompt string, attachments []llm.ContentBlock) error
+	FollowUp(prompt string, attachments []llm.ContentBlock) error
+	QueuedPrompts() (steering, followUps []string)
+	DequeueQueues() (steering, followUps []string)
+}
+    QueueController exposes the core Agent steering/follow-up queues to the TUI
+    without keeping a duplicate queue in the UI layer.
+
+type Renderer struct {
+	Kind        string
+	Name        string
+	Description string
+	Render      func(ctx context.Context, input any) (string, error)
+}
+    Renderer is one registered extension renderer callback (message, entry or
+    tool). The TUI renderer consumes these registrations in the visual layer.
 
 type Streams struct {
 	Stdin  io.Reader
@@ -144,6 +320,35 @@ type Streams struct {
 
 type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)
     Summarizer asks the selected model for a compaction summary.
+
+type TerminalPalette struct {
+	// Detected reports whether any palette response was parsed.
+	Detected bool
+
+	// Foreground and Background are the terminal default colors (SGR color
+	// specs like "38;2;r;g;b" or "48;2;r;g;b").
+	Foreground string
+	Background string
+
+	// ANSI holds the first 16 palette colors (foreground SGR specs).
+	ANSI [16]string
+
+	// Dark reports the terminal background is dark (luminance < 0.5).
+	Dark bool
+
+	// ReportedScheme is the optional OSC 2031 scheme ("light"/"dark"/...).
+	ReportedScheme string
+}
+    TerminalPalette holds colors reported by the terminal in response to OSC
+    10/11/4 queries (and optional OSC 2031 light/dark reports).
+
+func ParsePaletteResponses(data string) TerminalPalette
+    ParsePaletteResponses parses OSC 10/11/4/2031 and DA1 replies accumulated
+    from a terminal. Unknown or malformed sequences are ignored safely.
+
+func ParseTerminalCapabilities(data string) (TerminalPalette, bool)
+    ParseTerminalCapabilities parses capability/palette replies and reports
+    whether Kitty keyboard protocol is supported.
 
 type Theme struct {
 	Name    string `yaml:"name" json:"name"`
@@ -157,6 +362,94 @@ type Theme struct {
 	Text    string `yaml:"text" json:"text"`
 	Rule    string `yaml:"rule,omitempty" json:"rule,omitempty"`
 	Footer  string `yaml:"footer,omitempty" json:"footer,omitempty"`
+
+	// Background is the optional base screen background SGR (for example
+	// 48;5;255 for light themes); empty keeps the terminal default.
+	Background string `yaml:"background,omitempty" json:"background,omitempty"`
+
+	// Message group styles. Text is a foreground SGR code, Bg is a
+	// background SGR code. Empty values fall back to Prompt/Text/Muted
+	// (and no background) so existing user themes keep working.
+	UserMessageText      string `yaml:"userMessageText,omitempty" json:"userMessageText,omitempty"`
+	UserMessageBg        string `yaml:"userMessageBg,omitempty" json:"userMessageBg,omitempty"`
+	AssistantMessageText string `yaml:"assistantMessageText,omitempty" json:"assistantMessageText,omitempty"`
+	AssistantMessageBg   string `yaml:"assistantMessageBg,omitempty" json:"assistantMessageBg,omitempty"`
+	IntermediateText     string `yaml:"intermediateText,omitempty" json:"intermediateText,omitempty"`
+	IntermediateBg       string `yaml:"intermediateBg,omitempty" json:"intermediateBg,omitempty"`
+
+	// Dim is the subdued secondary foreground token.
+	Dim string `yaml:"dim,omitempty" json:"dim,omitempty"`
+
+	// Border, BorderAccent and BorderMuted are the frame/border tokens.
+	Border       string `yaml:"border,omitempty" json:"border,omitempty"`
+	BorderAccent string `yaml:"borderAccent,omitempty" json:"borderAccent,omitempty"`
+	BorderMuted  string `yaml:"borderMuted,omitempty" json:"borderMuted,omitempty"`
+
+	// ThinkingText colors reasoning/thinking runs.
+	ThinkingText string `yaml:"thinkingText,omitempty" json:"thinkingText,omitempty"`
+
+	// SelectedBg is the selected-list-item background.
+	SelectedBg string `yaml:"selectedBg,omitempty" json:"selectedBg,omitempty"`
+
+	// SearchMatch and SearchMatchCurrent highlight search matches.
+	SearchMatch        string `yaml:"searchMatch,omitempty" json:"searchMatch,omitempty"`
+	SearchMatchCurrent string `yaml:"searchMatchCurrent,omitempty" json:"searchMatchCurrent,omitempty"`
+
+	// ScrollbarTrack and ScrollbarThumb style the transcript scrollbar.
+	ScrollbarTrack string `yaml:"scrollbarTrack,omitempty" json:"scrollbarTrack,omitempty"`
+	ScrollbarThumb string `yaml:"scrollbarThumb,omitempty" json:"scrollbarThumb,omitempty"`
+
+	// CustomMessageText/Bg style custom extension messages.
+	CustomMessageText string `yaml:"customMessageText,omitempty" json:"customMessageText,omitempty"`
+	CustomMessageBg   string `yaml:"customMessageBg,omitempty" json:"customMessageBg,omitempty"`
+
+	// Tool component tokens for pending/success/error states, title and output.
+	ToolPendingBg string `yaml:"toolPendingBg,omitempty" json:"toolPendingBg,omitempty"`
+	ToolSuccessBg string `yaml:"toolSuccessBg,omitempty" json:"toolSuccessBg,omitempty"`
+	ToolErrorBg   string `yaml:"toolErrorBg,omitempty" json:"toolErrorBg,omitempty"`
+	ToolTitle     string `yaml:"toolTitle,omitempty" json:"toolTitle,omitempty"`
+	ToolOutput    string `yaml:"toolOutput,omitempty" json:"toolOutput,omitempty"`
+
+	// Markdown tokens.
+	MDHeading     string `yaml:"mdHeading,omitempty" json:"mdHeading,omitempty"`
+	MDBold        string `yaml:"mdBold,omitempty" json:"mdBold,omitempty"`
+	MDItalic      string `yaml:"mdItalic,omitempty" json:"mdItalic,omitempty"`
+	MDStrike      string `yaml:"mdStrike,omitempty" json:"mdStrike,omitempty"`
+	MDCode        string `yaml:"mdCode,omitempty" json:"mdCode,omitempty"`
+	MDCodeBlock   string `yaml:"mdCodeBlock,omitempty" json:"mdCodeBlock,omitempty"`
+	MDLink        string `yaml:"mdLink,omitempty" json:"mdLink,omitempty"`
+	MDQuote       string `yaml:"mdQuote,omitempty" json:"mdQuote,omitempty"`
+	MDList        string `yaml:"mdList,omitempty" json:"mdList,omitempty"`
+	MDTableBorder string `yaml:"mdTableBorder,omitempty" json:"mdTableBorder,omitempty"`
+	MDHr          string `yaml:"mdHr,omitempty" json:"mdHr,omitempty"`
+
+	// Tool diff tokens.
+	ToolDiffAdded   string `yaml:"toolDiffAdded,omitempty" json:"toolDiffAdded,omitempty"`
+	ToolDiffRemoved string `yaml:"toolDiffRemoved,omitempty" json:"toolDiffRemoved,omitempty"`
+	ToolDiffContext string `yaml:"toolDiffContext,omitempty" json:"toolDiffContext,omitempty"`
+
+	// Code syntax highlighting tokens.
+	SyntaxKeyword     string `yaml:"syntaxKeyword,omitempty" json:"syntaxKeyword,omitempty"`
+	SyntaxString      string `yaml:"syntaxString,omitempty" json:"syntaxString,omitempty"`
+	SyntaxComment     string `yaml:"syntaxComment,omitempty" json:"syntaxComment,omitempty"`
+	SyntaxNumber      string `yaml:"syntaxNumber,omitempty" json:"syntaxNumber,omitempty"`
+	SyntaxFunction    string `yaml:"syntaxFunction,omitempty" json:"syntaxFunction,omitempty"`
+	SyntaxVariable    string `yaml:"syntaxVariable,omitempty" json:"syntaxVariable,omitempty"`
+	SyntaxOperator    string `yaml:"syntaxOperator,omitempty" json:"syntaxOperator,omitempty"`
+	SyntaxType        string `yaml:"syntaxType,omitempty" json:"syntaxType,omitempty"`
+	SyntaxPunctuation string `yaml:"syntaxPunctuation,omitempty" json:"syntaxPunctuation,omitempty"`
+
+	// Thinking level tokens (off..max).
+	ThinkingOff     string `yaml:"thinkingOff,omitempty" json:"thinkingOff,omitempty"`
+	ThinkingMinimal string `yaml:"thinkingMinimal,omitempty" json:"thinkingMinimal,omitempty"`
+	ThinkingLow     string `yaml:"thinkingLow,omitempty" json:"thinkingLow,omitempty"`
+	ThinkingMedium  string `yaml:"thinkingMedium,omitempty" json:"thinkingMedium,omitempty"`
+	ThinkingHigh    string `yaml:"thinkingHigh,omitempty" json:"thinkingHigh,omitempty"`
+	ThinkingXHigh   string `yaml:"thinkingXHigh,omitempty" json:"thinkingXHigh,omitempty"`
+	ThinkingMax     string `yaml:"thinkingMax,omitempty" json:"thinkingMax,omitempty"`
+
+	// BashMode colors the editor frame in !/!! bash input mode.
+	BashMode string `yaml:"bashMode,omitempty" json:"bashMode,omitempty"`
 }
     Theme is one TUI color scheme expressed as SGR parameter strings.
 
@@ -181,14 +474,50 @@ func NewUIHost() *UIHost
 func (h *UIHost) Confirm(ctx context.Context, title string) (bool, error)
     Confirm opens a blocking yes/no dialog.
 
+func (h *UIHost) Editor(ctx context.Context, title, defaultValue string) (string, error)
+    Editor opens a multiline text editor dialog (Enter submits, Shift+Enter or
+    Ctrl+J inserts a newline, Esc cancels).
+
 func (h *UIHost) Input(ctx context.Context, title, defaultValue string) (string, error)
     Input opens a blocking text input dialog.
+
+func (h *UIHost) LookupRenderer(kind, name string) (Renderer, bool)
+    LookupRenderer returns the renderer registered for kind and name.
 
 func (h *UIHost) Notify(text string)
     Notify queues a notification line for the transcript.
 
+func (h *UIHost) OverlayBlocking() bool
+    OverlayBlocking reports whether a visible blocking overlay is active.
+
+func (h *UIHost) Overlays() []OverlaySpec
+    Overlays returns active overlays for compositing.
+
+func (h *UIHost) RegisterEntryRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error
+    RegisterEntryRenderer stores an entry renderer callback.
+
+func (h *UIHost) RegisterMessageRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error
+    RegisterMessageRenderer stores a message renderer callback.
+
+func (h *UIHost) RegisterRenderer(kind, name, description string, fn func(ctx context.Context, input any) (string, error)) error
+    RegisterRenderer stores an extension renderer callback. Unknown kinds,
+    empty names and duplicate kind/name pairs fail closed with an error.
+
+func (h *UIHost) RegisterToolRenderer(name, description string, fn func(ctx context.Context, input any) (string, error)) error
+    RegisterToolRenderer stores a tool renderer callback.
+
+func (h *UIHost) RemoveCustomOverlay(id string)
+    RemoveCustomOverlay deletes one custom overlay by ID.
+
+func (h *UIHost) Renderers() []Renderer
+    Renderers returns a copy of the registered extension renderers.
+
 func (h *UIHost) Select(ctx context.Context, title string, options []string) (string, error)
     Select opens a blocking select dialog and returns the chosen option.
+
+func (h *UIHost) SetCustomOverlay(spec map[string]any) error
+    SetCustomOverlay stores or replaces a custom extension overlay. The spec
+    accepts anchor, width, height, margin, visible, blocked and content/lines.
 
 func (h *UIHost) SetFooter(text string)
 

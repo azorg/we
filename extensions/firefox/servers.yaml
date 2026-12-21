@@ -1,0 +1,11 @@
+# Firefox MCP extension (runtime: mcp).
+#
+# No part of the server lives in the `we` executable: `we` only starts the
+# external stdio server and registers `mcp__firefox__browser_*` tools.
+# Install `we-mcp-firefox` in PATH or replace command/args with another
+# external MCP server (for example `npx -y @playwright/mcp --browser firefox`).
+servers:
+  firefox:
+    command: we-mcp-firefox
+    args: []
+    exposure: direct

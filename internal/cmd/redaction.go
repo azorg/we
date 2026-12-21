@@ -3,7 +3,6 @@
 package cmd
 
 import (
-	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -13,136 +12,115 @@ import (
 	"github.com/azorg/we/internal/redact"
 )
 
-// redactionApp implements `we redaction status|preview|on|off`.
-type redactionApp struct{}
-
-// Name implements App.
-func (redactionApp) Name() string { return "redaction" }
-
-// Description implements App.
-func (redactionApp) Description() string {
-	return "view or toggle sensitive-data masking and preview masked text"
-}
-
-// Run implements App.
-func (redactionApp) Run(_ context.Context, streams IO, args []string) int {
-	if handled, code := handleHierHelp(streams, "redaction", args); handled {
-		return code
-	}
+// runConfigRedactionBranch exposes redaction status/preview as non-mutating
+// branch actions. Configuration changes use canonical config:redaction.* paths.
+func runConfigRedactionBranch(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we redaction <status|preview|on|off> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we config redaction <status|preview> [options]")
 		return 2
 	}
-	sub := args[0]
+	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	switch sub {
 	case "status":
-		fs := flag.NewFlagSet("redaction status", flag.ContinueOnError)
-		fs.SetOutput(io.Discard)
-		var asJSON bool
-		fs.BoolVar(&asJSON, "json", false, "print JSON")
-		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we redaction status: %v\n", err)
-			return 2
-		}
-		cfg, err := config.Load("")
-		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we redaction status: %v\n", err)
-			return 1
-		}
-		payload := map[string]any{
-			"enabled":   cfg.Redaction.Enabled,
-			"entities":  cfg.Redaction.Entities,
-			"allowlist": len(cfg.Redaction.Allowlist),
-			"tags":      len(cfg.Redaction.Tags),
-		}
-		if asJSON {
-			return writeJSON(streams, payload)
-		}
-		fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(cfg.Redaction.Enabled))
-		fmt.Fprintf(streams.Stdout, "entities: %s\n", strings.Join(cfg.Redaction.Entities, ","))
-		fmt.Fprintf(streams.Stdout, "allowlist: %d\n", len(cfg.Redaction.Allowlist))
-		fmt.Fprintf(streams.Stdout, "tags: %d\n", len(cfg.Redaction.Tags))
-		return 0
+		return runRedactionStatus(streams, args[1:])
 	case "preview":
-		fs := flag.NewFlagSet("redaction preview", flag.ContinueOnError)
-		fs.SetOutput(io.Discard)
-		var asJSON bool
-		fs.BoolVar(&asJSON, "json", false, "print JSON")
-		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we redaction preview: %v\n", err)
-			return 2
-		}
-		cfg, err := config.Load("")
-		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we redaction preview: %v\n", err)
-			return 1
-		}
-		text := strings.Join(fs.Args(), " ")
-		if strings.TrimSpace(text) == "" {
-			data, err := io.ReadAll(streams.Stdin)
-			if err != nil {
-				fmt.Fprintf(streams.Stderr, "we redaction preview: read stdin: %v\n", err)
-				return 1
-			}
-			text = string(data)
-		}
-		if text == "" {
-			fmt.Fprintln(streams.Stderr, "we redaction preview: text is required")
-			return 2
-		}
-		engine := redact.New(redact.Options{
-			Enabled:   cfg.Redaction.Enabled,
-			Entities:  cfg.Redaction.Entities,
-			Allowlist: cfg.Redaction.Allowlist,
-			Tags:      cfg.Redaction.Tags,
-		})
-		masked := engine.Mask(text)
-		if asJSON {
-			return writeJSON(streams, map[string]any{
-				"enabled":  cfg.Redaction.Enabled,
-				"masked":   masked,
-				"entities": engine.Entities(),
-			})
-		}
-		fmt.Fprintln(streams.Stdout, masked)
-		return 0
-	case "on", "off":
-		fs := flag.NewFlagSet("redaction "+sub, flag.ContinueOnError)
-		fs.SetOutput(io.Discard)
-		var asJSON bool
-		fs.BoolVar(&asJSON, "json", false, "print JSON")
-		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we redaction %s: %v\n", sub, err)
-			return 2
-		}
-		svc := &config.Service{Dir: config.DefaultDir()}
-		enabled := sub == "on"
-		cfg, err := svc.Update(func(c *config.Config) error {
-			c.Redaction.Enabled = enabled
-			return nil
-		})
-		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we redaction %s: %v\n", sub, err)
-			return 1
-		}
-		if !enabled {
-			fmt.Fprintln(streams.Stderr, "we redaction: warning: masking disabled; sensitive data may be sent to the LLM provider")
-		}
-		code := "redaction_enabled"
-		if !enabled {
-			code = "redaction_disabled"
-		}
-		recordAuditEvent("redaction", "redaction.enabled", code, "info")
-		payload := map[string]any{"enabled": cfg.Redaction.Enabled}
-		if asJSON {
-			return writeJSON(streams, payload)
-		}
-		fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(cfg.Redaction.Enabled))
-		return 0
+		return runRedactionPreview(streams, args[1:])
+	case "on", "off", "markers", "style":
+		fmt.Fprintf(streams.Stderr, "we config redaction %s: command removed; use: we config set config:redaction.* (for example we config set config:redaction.disable true)\n", sub)
+		return 2
 	default:
-		fmt.Fprintf(streams.Stderr, "we redaction: unknown subcommand %q\n", sub)
+		fmt.Fprintf(streams.Stderr, "we config redaction: unknown operation %q (operations: status, preview)\n", args[0])
 		return 2
 	}
+}
+
+func runRedactionStatus(streams IO, args []string) int {
+	fs := flag.NewFlagSet("config redaction status", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var asJSON bool
+	fs.BoolVar(&asJSON, "json", false, "print JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config redaction status: %v\n", err)
+		return 2
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we config redaction status: %v\n", err)
+		return 1
+	}
+	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
+	payload := map[string]any{
+		"enabled":   !cfg.Redaction.Disable,
+		"entities":  cfg.Redaction.Entities,
+		"allowlist": len(cfg.Redaction.Allowlist),
+		"tags":      len(cfg.Redaction.Tags),
+		"style":     cfg.Redaction.Style,
+		"markers": map[string]any{
+			"enabled": markersEnabled,
+			"prefix":  prefix,
+			"close":   closeSeq,
+			"escape":  escape,
+		},
+	}
+	if asJSON {
+		return writeJSON(streams, payload)
+	}
+	fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(!cfg.Redaction.Disable))
+	fmt.Fprintf(streams.Stdout, "entities: %s\n", strings.Join(cfg.Redaction.Entities, ","))
+	fmt.Fprintf(streams.Stdout, "allowlist: %d\n", len(cfg.Redaction.Allowlist))
+	fmt.Fprintf(streams.Stdout, "tags: %d\n", len(cfg.Redaction.Tags))
+	fmt.Fprintf(streams.Stdout, "style: %s\n", effectiveStyle(cfg.Redaction.Style))
+	fmt.Fprintf(streams.Stdout, "markers: %s prefix=%q close=%q escape=%q\n",
+		enabledWord(markersEnabled), prefix, closeSeq, escape)
+	return 0
+}
+
+func runRedactionPreview(streams IO, args []string) int {
+	fs := flag.NewFlagSet("config redaction preview", flag.ContinueOnError)
+	fs.SetOutput(io.Discard)
+	var asJSON bool
+	fs.BoolVar(&asJSON, "json", false, "print JSON")
+	if err := parseInterspersed(fs, args); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config redaction preview: %v\n", err)
+		return 2
+	}
+	cfg, err := config.Load("")
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we config redaction preview: %v\n", err)
+		return 1
+	}
+	text := strings.Join(fs.Args(), " ")
+	if strings.TrimSpace(text) == "" {
+		data, err := io.ReadAll(streams.Stdin)
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "we config redaction preview: read stdin: %v\n", err)
+			return 1
+		}
+		text = string(data)
+	}
+	if text == "" {
+		fmt.Fprintln(streams.Stderr, "we config redaction preview: text is required")
+		return 2
+	}
+	engine := redact.New(redactionOptions(cfg))
+	masked := engine.MaskForProvider(text)
+	if asJSON {
+		return writeJSON(streams, map[string]any{
+			"enabled":  !cfg.Redaction.Disable,
+			"masked":   masked,
+			"entities": engine.Entities(),
+		})
+	}
+	fmt.Fprintln(streams.Stdout, masked)
+	return 0
+}
+
+func effectiveStyle(style string) string {
+	style = strings.ToLower(strings.TrimSpace(style))
+	if style == "surrogate" || style == "format" {
+		return "surrogate"
+	}
+	return "placeholder"
 }
 
 func enabledWord(v bool) string {

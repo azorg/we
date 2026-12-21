@@ -5,14 +5,19 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/azorg/we/internal/config"
-	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
 )
@@ -34,6 +39,29 @@ type extToolRuntime interface {
 	Invoke(context.Context, string, map[string]any) (json.RawMessage, error)
 	Event(context.Context, string, any) error
 	Shutdown(context.Context) error
+}
+
+type extRuntimeTarget struct {
+	name  string
+	rt    extToolRuntime
+	hooks map[string]bool
+}
+
+type extFlagDecl struct {
+	Name        string
+	Type        string
+	Description string
+	Extension   string
+	target      *extRuntimeTarget
+}
+
+type extLoadResult struct {
+	cleanup  func()
+	warnings []string
+	dispatch func(context.Context, string, any)
+	commands []extCommand
+	flags    map[string]*extFlagDecl
+	host     *extHost
 }
 
 func parseExtCommands(items []any) []extCommand {
@@ -80,27 +108,6 @@ func parseExtHookNames(items []any) map[string]bool {
 	return out
 }
 
-func dispatchCoreEvent(ctx context.Context, dispatch func(context.Context, string, any), ev core.Event) {
-	if dispatch == nil {
-		return
-	}
-	payload := map[string]any{"tool": ev.Tool, "input": ev.Input, "output": ev.Output, "is_error": ev.IsError, "delta": ev.Delta}
-	switch ev.Type {
-	case core.EventToolStart:
-		dispatch(ctx, "tool_call", payload)
-		dispatch(ctx, "tool_execution_start", payload)
-	case core.EventToolEnd:
-		dispatch(ctx, "tool_result", payload)
-		dispatch(ctx, "tool_execution_end", payload)
-	case core.EventError:
-		dispatch(ctx, "error", payload)
-	case core.EventThinkingDelta:
-		dispatch(ctx, "message_update", payload)
-	case core.EventTextDelta:
-		dispatch(ctx, "message_update", payload)
-	}
-}
-
 func parseExtTools(items []any) []extLuaTool {
 	var out []extLuaTool
 	for _, raw := range items {
@@ -127,6 +134,70 @@ func parseExtTools(items []any) []extLuaTool {
 		out = append(out, extLuaTool{Name: strings.TrimSpace(name), Description: desc, Schema: schema})
 	}
 	return out
+}
+
+var extFlagNameRe = regexp.MustCompile(`^--[a-z0-9][a-z0-9-]*$`)
+
+func parseExtFlagName(raw string) (string, bool) {
+	name := strings.TrimSpace(raw)
+	if name == "" {
+		return "", false
+	}
+	if !strings.HasPrefix(name, "--") {
+		name = "--" + strings.TrimLeft(name, "-")
+	}
+	if !extFlagNameRe.MatchString(name) {
+		return "", false
+	}
+	return name, true
+}
+
+func registerExtFlag(res *extLoadResult, host *extHost, target *extRuntimeTarget, extName, rawName, typ, desc string) {
+	name, ok := parseExtFlagName(rawName)
+	if !ok {
+		host.addWarning("extension %q: invalid flag name %q skipped", extName, rawName)
+		return
+	}
+	if existing, exists := res.flags[name]; exists {
+		if existing.Extension == extName {
+			if existing.Type == "" && typ != "" {
+				existing.Type = strings.ToLower(strings.TrimSpace(typ))
+			}
+			if existing.Description == "" && desc != "" {
+				existing.Description = strings.TrimSpace(desc)
+			}
+			return
+		}
+		host.addWarning("extension %q: flag %s conflicts with extension %q; skipped", extName, name, existing.Extension)
+		return
+	}
+	if len(res.flags) == 0 {
+		res.flags = map[string]*extFlagDecl{}
+	}
+	res.flags[name] = &extFlagDecl{
+		Name: name, Type: strings.ToLower(strings.TrimSpace(typ)),
+		Description: strings.TrimSpace(desc), Extension: extName, target: target,
+	}
+}
+
+func registerExtFlags(res *extLoadResult, host *extHost, target *extRuntimeTarget, m ext.Manifest, items []any) {
+	for _, raw := range m.Flags {
+		registerExtFlag(res, host, target, m.Name, raw, "", "")
+	}
+	for _, raw := range items {
+		switch v := raw.(type) {
+		case string:
+			registerExtFlag(res, host, target, m.Name, v, "", "")
+		case map[string]any:
+			name, _ := v["name"].(string)
+			typ, _ := v["type"].(string)
+			desc, _ := v["description"].(string)
+			if name == "" {
+				name, _ = v["flag"].(string)
+			}
+			registerExtFlag(res, host, target, m.Name, name, typ, desc)
+		}
+	}
 }
 
 // registerExtensionTools discovers enabled extensions in the user store and
@@ -194,7 +265,7 @@ func explicitExtensionInfos(paths []string) ([]ext.Info, error) {
 // advertised tools in reg. Explicit paths load even when discovery is disabled
 // or the extension is marked disabled in extensions.yaml.
 func registerExtensionToolsWithPaths(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool) (func(), []string, error) {
-	return registerExtensionToolsWithTimeout(reg, workspace, trusted, explicitPaths, noDiscovery, 5*time.Second)
+	return registerExtensionToolsWithTimeout(reg, workspace, trusted, explicitPaths, noDiscovery, DefaultExtensionTimeout)
 }
 
 func registerExtensionToolsWithTimeout(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration) (func(), []string, error) {
@@ -211,13 +282,21 @@ func registerExtensionToolsWithEvents(reg *tools.Registry, workspace string, tru
 }
 
 func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration, ui ext.UI) (func(), []string, func(context.Context, string, any), []extCommand, error) {
-	if timeout <= 0 {
-		timeout = 5 * time.Second
+	host := newExtHost(workspace, trusted, timeout, ui)
+	res, err := registerExtensionToolsFullHost(reg, workspace, trusted, explicitPaths, noDiscovery, timeout, host)
+	if err != nil {
+		return nil, nil, nil, nil, err
 	}
+	return res.cleanup, res.warnings, res.dispatch, res.commands, nil
+}
+
+// extensionDiscoveryInfos lists enabled/non-filtered extension Infos used by
+// both manifest pre-discovery and the runtime loader.
+func extensionDiscoveryInfos(workspace string, trusted bool, explicitPaths []string, noDiscovery bool) ([]ext.Info, map[string]bool, error) {
 	agentDir := config.DefaultDir()
 	explicitInfos, err := explicitExtensionInfos(explicitPaths)
 	if err != nil {
-		return nil, nil, nil, nil, err
+		return nil, nil, err
 	}
 	explicitByPath := map[string]bool{}
 	for _, it := range explicitInfos {
@@ -241,37 +320,121 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 			infoList = append(infoList, it)
 		}
 	}
+	var filtered []ext.Info
+	for _, it := range infoList {
+		if !explicitByPath[it.Path] && !ext.IsEnabled(agentDir, it.Name) {
+			continue
+		}
+		filtered = append(filtered, it)
+	}
+	return filtered, explicitByPath, nil
+}
+
+// discoverExtensionManifestProviders loads declarative providers from enabled
+// extension manifests without starting extension code, so they are available
+// to config/model resolution before the run begins.
+func discoverExtensionManifestProviders(workspace string, trusted bool, explicitPaths []string, noDiscovery bool) ([]any, []string, error) {
+	infos, _, err := extensionDiscoveryInfos(workspace, trusted, explicitPaths, noDiscovery)
+	if err != nil {
+		return nil, nil, err
+	}
+	var out []any
+	var warnings []string
+	for _, it := range infos {
+		if !it.Valid {
+			continue
+		}
+		m, err := ext.LoadManifest(ext.ManifestPath(it.Path))
+		if err != nil {
+			continue
+		}
+		for _, raw := range ext.ManifestProvides(m, "providers") {
+			out = append(out, raw)
+		}
+	}
+	return out, warnings, nil
+}
+
+// applyManifestProvidersToConfig parses declarative providers from enabled
+// extension manifests and adds them to cfg without overriding configured ones.
+func applyManifestProvidersToConfig(cfg *config.Config, workspace string, trusted bool, explicitPaths []string, noDiscovery bool) []string {
+	if cfg == nil {
+		return nil
+	}
+	raws, _, err := discoverExtensionManifestProviders(workspace, trusted, explicitPaths, noDiscovery)
+	if err != nil {
+		return []string{fmt.Sprintf("extensions providers: %v", err)}
+	}
+	var warnings []string
+	seen := map[string]bool{}
+	for _, raw := range raws {
+		name, p, ws, ok := parseExtensionProvider("manifest", raw)
+		warnings = append(warnings, ws...)
+		if !ok {
+			continue
+		}
+		if seen[name] {
+			warnings = append(warnings, fmt.Sprintf("extension provider %q duplicated in manifests; skipped", name))
+			continue
+		}
+		seen[name] = true
+		if existing, exists := cfg.Providers[name]; exists {
+			if !providerEqual(existing, p) {
+				warnings = append(warnings, fmt.Sprintf("extension provider %q conflicts with configured provider; skipped", name))
+			}
+			continue
+		}
+		cfg.ProvidersMap()[name] = p
+	}
+	return warnings
+}
+
+// registerExtensionToolsFullHost is the full extension loader with an
+// explicit host capability bridge (config/net/model/agent/session/storage/
+// events, UI and renderer registrations).
+func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trusted bool, explicitPaths []string, noDiscovery bool, timeout time.Duration, host *extHost) (*extLoadResult, error) {
+	if timeout <= 0 {
+		timeout = DefaultExtensionTimeout
+	}
+	if host == nil {
+		host = newExtHost(workspace, trusted, timeout, nil)
+	}
+	host.workspace = workspace
+	host.trusted = trusted
+	host.timeout = timeout
+	infoList, _, err := extensionDiscoveryInfos(workspace, trusted, explicitPaths, noDiscovery)
+	if err != nil {
+		return nil, err
+	}
+	res := &extLoadResult{flags: map[string]*extFlagDecl{}, host: host}
 	var warnings []string
 	var commands []extCommand
 	var runtimes []extToolRuntime
-	type hookTarget struct {
-		name  string
-		rt    extToolRuntime
-		hooks map[string]bool
-	}
-	var hookTargets []hookTarget
+	var targetOrder []*extRuntimeTarget
 	cleanup := func() {
 		for _, rt := range runtimes {
-			ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+			ctx, cancel := context.WithTimeout(context.Background(), DefaultLuaTimeout)
 			_ = rt.Shutdown(ctx)
 			cancel()
 		}
 	}
 	dispatch := func(ctx context.Context, event string, payload any) {
-		for _, ht := range hookTargets {
+		for _, ht := range targetOrder {
 			if !ht.hooks[event] {
 				continue
 			}
-			callCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-			_ = ht.rt.Event(callCtx, event, payload)
+			callCtx, cancel := context.WithTimeout(ctx, DefaultExtensionTimeout)
+			func() {
+				defer func() { _ = recover() }()
+				_ = ht.rt.Event(callCtx, event, payload)
+			}()
 			cancel()
 		}
+		host.flushEvents(ctx)
 	}
+	host.setDispatch(dispatch)
 	used := map[string]bool{}
 	for _, it := range infoList {
-		if !explicitByPath[it.Path] && !ext.IsEnabled(agentDir, it.Name) {
-			continue
-		}
 		if !it.Valid {
 			if strings.TrimSpace(it.ErrorText) != "" {
 				warnings = append(warnings, fmt.Sprintf("extension %q skipped: %s", it.Name, it.ErrorText))
@@ -287,7 +450,8 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 		var rt extToolRuntime
 		switch runtimeName {
 		case "lua":
-			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: ui})
+			caps := host.capabilities(m.Name, m, nil)
+			lr, err := ext.StartLua(it.Path, m, ext.LuaOptions{Timeout: timeout, WorkDir: workspace, UI: host.ui, Capabilities: caps})
 			if err != nil {
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
 				continue
@@ -299,6 +463,8 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 				warnings = append(warnings, fmt.Sprintf("extension %q start: %v", it.Name, err))
 				continue
 			}
+			rc.SetUI(host.ui)
+			rc.SetCapabilities(host.capabilities(m.Name, m, rc))
 			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			_, err = rc.Initialize(ctx)
 			cancel()
@@ -312,6 +478,8 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 			continue
 		}
 		runtimes = append(runtimes, rt)
+		target := &extRuntimeTarget{name: m.Name, rt: rt, hooks: map[string]bool{}}
+		targetOrder = append(targetOrder, target)
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
 		regResp, err := rt.Register(ctx)
 		cancel()
@@ -320,7 +488,14 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 			continue
 		}
 		if hooks := parseExtHookNames(regResp.Hooks); len(hooks) > 0 {
-			hookTargets = append(hookTargets, hookTarget{name: m.Name, rt: rt, hooks: hooks})
+			target.hooks = hooks
+		}
+		registerExtFlags(res, host, target, m, regResp.Flags)
+		for _, raw := range regResp.Providers {
+			_ = host.registerProvider(m.Name, raw, nil)
+		}
+		for _, raw := range regResp.Renderers {
+			host.registerRenderer(m.Name, raw, rt)
 		}
 		for _, cmd := range parseExtCommands(regResp.Commands) {
 			if cmd.Name == "" || hasExtCommand(commands, cmd.Name) {
@@ -332,6 +507,7 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 				ctx, cancel := context.WithTimeout(context.Background(), timeout)
 				defer cancel()
 				raw, err := cmdRuntime.Invoke(ctx, "command:"+cmdName, map[string]any{"args": args})
+				host.flushEvents(ctx)
 				if err != nil {
 					return "", err
 				}
@@ -355,7 +531,7 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 			toolName := t.Name
 			desc := strings.TrimSpace(t.Description)
 			if desc == "" {
-				desc = "Lua extension tool " + toolName + " from " + m.Name
+				desc = "extension tool " + toolName + " from " + m.Name
 			}
 			runtime := rt
 			reg.Register(tools.Tool{
@@ -369,7 +545,10 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 							return tools.Result{Output: "ext: invalid tool arguments: " + err.Error(), IsError: true}, nil
 						}
 					}
-					raw, err := runtime.Invoke(ctx, toolName, args)
+					callCtx, cancel := context.WithTimeout(ctx, timeout)
+					defer cancel()
+					raw, err := runtime.Invoke(callCtx, toolName, args)
+					host.flushEvents(callCtx)
 					if err != nil {
 						return tools.Result{Output: "ext: " + err.Error(), IsError: true}, nil
 					}
@@ -382,7 +561,317 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 			})
 		}
 	}
-	return cleanup, warnings, dispatch, commands, nil
+	host.flushEvents(context.Background())
+	warnings = append(warnings, host.takeWarnings()...)
+	res.cleanup = cleanup
+	res.warnings = warnings
+	res.dispatch = dispatch
+	res.commands = commands
+	return res, nil
+}
+
+// applyProvidersToConfig merges registered extension providers into cfg
+// without overriding configured providers. It returns warnings for conflicts.
+func (h *extHost) applyProvidersToConfig(cfg *config.Config) []string {
+	if h == nil || cfg == nil {
+		return nil
+	}
+	h.providersMu.Lock()
+	names := make([]string, 0, len(h.providers))
+	for name := range h.providers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	providers := make([]config.Provider, 0, len(names))
+	for _, name := range names {
+		providers = append(providers, h.providers[name])
+	}
+	h.providersMu.Unlock()
+	var warnings []string
+	for i, name := range names {
+		if existing, exists := cfg.Providers[name]; exists {
+			if !providerEqual(existing, providers[i]) {
+				warnings = append(warnings, fmt.Sprintf("extension provider %q conflicts with configured provider; skipped", name))
+			}
+			continue
+		}
+		cfg.ProvidersMap()[name] = providers[i]
+	}
+	return warnings
+}
+
+func providerEqual(a, b config.Provider) bool {
+	ja, err1 := json.Marshal(a)
+	jb, err2 := json.Marshal(b)
+	return err1 == nil && err2 == nil && string(ja) == string(jb)
+}
+
+// extFlagValue is one parsed extension flag occurrence from argv.
+type extFlagValue struct {
+	Name  string
+	Value any
+	Raw   string
+	HasEq bool
+}
+
+// extractExtensionFlags removes unknown long flags from args before the
+// built-in flag parser runs and returns them for validation after extension
+// discovery. Known flags (including `--flag=value` and non-bool values) remain
+// in order for the standard flag parser. With interspersed=false scanning
+// stops at the first positional argument (matching flag.FlagSet.Parse).
+func extractExtensionFlags(fs *flag.FlagSet, args []string, interspersed bool) (remaining []string, deferred []extFlagValue, err error) {
+	type boolFlag interface{ IsBoolFlag() bool }
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			remaining = append(remaining, args[i:]...)
+			break
+		}
+		isFlag := strings.HasPrefix(a, "-") && len(a) > 1
+		if !isFlag {
+			remaining = append(remaining, a)
+			if !interspersed {
+				remaining = append(remaining, args[i+1:]...)
+				break
+			}
+			continue
+		}
+		body := strings.TrimLeft(a, "-")
+		name, rawVal, hasEq := body, "", false
+		if idx := strings.Index(body, "="); idx >= 0 {
+			name, rawVal, hasEq = body[:idx], body[idx+1:], true
+		}
+		isLong := strings.HasPrefix(a, "--")
+		f := fs.Lookup(name)
+		if f != nil {
+			remaining = append(remaining, a)
+			if hasEq {
+				continue
+			}
+			var isBool bool
+			if bf, ok := f.Value.(boolFlag); ok && bf.IsBoolFlag() {
+				isBool = true
+			}
+			if isBool {
+				continue
+			}
+			if i+1 < len(args) {
+				i++
+				remaining = append(remaining, args[i])
+			}
+			continue
+		}
+		if !isLong {
+			err = fmt.Errorf("flag provided but not defined: -%s", name)
+			return nil, nil, err
+		}
+		if name == "" || strings.HasPrefix(name, "-") || strings.Contains(name, " ") {
+			err = fmt.Errorf("flag provided but not defined: -%s", name)
+			return nil, nil, err
+		}
+		deferred = append(deferred, extFlagValue{Name: "--" + name, Value: !hasEq, Raw: rawVal, HasEq: hasEq})
+	}
+	return remaining, deferred, nil
+}
+
+// validateExtensionFlagConflicts fails closed when an extension declares a
+// flag that collides with a built-in CLI flag.
+func validateExtensionFlagConflicts(res *extLoadResult, fs *flag.FlagSet, prog string, streams IO) (int, bool) {
+	if res == nil || fs == nil {
+		return 0, true
+	}
+	names := make([]string, 0, len(res.flags))
+	for name := range res.flags {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		if fs.Lookup(strings.TrimPrefix(name, "--")) != nil {
+			fmt.Fprintf(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; rename the extension flag or disable the extension\n", prog, name)
+			return 2, false
+		}
+	}
+	return 0, true
+}
+
+// applyExtensionFlags validates deferred flags against registered extension
+// declarations and built-in flag conflicts, then delivers each flag to its
+// owner (event "flag" when advertised, otherwise invoke "flag:<name>").
+func applyExtensionFlags(ctx context.Context, res *extLoadResult, fs *flag.FlagSet, deferred []extFlagValue, prog string, streams IO) (int, bool) {
+	if len(deferred) == 0 {
+		return 0, true
+	}
+	if res == nil {
+		res = &extLoadResult{flags: map[string]*extFlagDecl{}}
+	}
+	for _, fv := range deferred {
+		_, ok := res.flags[fv.Name]
+		if !ok {
+			fmt.Fprintf(streams.Stderr, "%s: flag provided but not defined: -%s (try --help)\n", prog, strings.TrimPrefix(fv.Name, "--"))
+			return 2, false
+		}
+		if fs != nil && fs.Lookup(strings.TrimPrefix(fv.Name, "--")) != nil {
+			fmt.Fprintf(streams.Stderr, "%s: extension flag %s conflicts with a built-in flag; use a different name or disable the extension\n", prog, fv.Name)
+			return 2, false
+		}
+	}
+	for _, fv := range deferred {
+		decl := res.flags[fv.Name]
+		value := normalizeFlagValue(decl.Type, fv.Raw, fv.Value, fv.HasEq)
+		payload := map[string]any{"name": decl.Name, "value": value}
+		callCtx, cancel := context.WithTimeout(ctx, DefaultExtensionTimeout)
+		var err error
+		if decl.target != nil && decl.target.hooks["flag"] {
+			// Hook targets receive the flag through the standard event path.
+			if res.dispatch != nil {
+				res.dispatch(callCtx, "flag", payload)
+			} else {
+				err = decl.target.rt.Event(callCtx, "flag", payload)
+			}
+		} else if decl.target != nil {
+			func() {
+				defer func() {
+					if rec := recover(); rec != nil {
+						err = fmt.Errorf("runtime panic: %v", rec)
+					}
+				}()
+				_, err = decl.target.rt.Invoke(callCtx, "flag:"+decl.Name, payload)
+			}()
+		} else {
+			err = errors.New("flag has no runtime handler")
+		}
+		if res.dispatch != nil && (decl.target == nil || !decl.target.hooks["flag"]) {
+			// Other extensions may observe flags through the standard hook.
+			res.dispatch(callCtx, "flag", payload)
+		}
+		cancel()
+		if res.host != nil {
+			res.host.flushEvents(ctx)
+		}
+		if err != nil {
+			fmt.Fprintf(streams.Stderr, "%s: extension flag %s failed: %v\n", prog, decl.Name, err)
+			return 1, false
+		}
+	}
+	return 0, true
+}
+
+func normalizeFlagValue(typ, raw string, fallback any, hasEq bool) any {
+	if !hasEq {
+		return true
+	}
+	switch typ {
+	case "bool":
+		switch strings.ToLower(strings.TrimSpace(raw)) {
+		case "", "true", "1", "yes", "on":
+			return true
+		case "false", "0", "no", "off":
+			return false
+		default:
+			return raw
+		}
+	case "int":
+		if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil {
+			return n
+		}
+		return raw
+	case "float":
+		if f, err := strconv.ParseFloat(strings.TrimSpace(raw), 64); err == nil {
+			return f
+		}
+		return raw
+	default:
+		return raw
+	}
+}
+
+// executeExtensionCommand resolves a leading `/name` extension command from
+// prompt text; it returns (output, true, err) when the command belongs to an
+// extension and (,,false) for normal prompts.
+func executeExtensionCommand(ctx context.Context, commands []extCommand, prompt string) (string, bool, error) {
+	trimmed := strings.TrimSpace(prompt)
+	if !strings.HasPrefix(trimmed, "/") {
+		return "", false, nil
+	}
+	fields := strings.Fields(trimmed)
+	if len(fields) == 0 {
+		return "", false, nil
+	}
+	name := strings.TrimPrefix(fields[0], "/")
+	for _, c := range commands {
+		if c.Name == name && c.Run != nil {
+			args := fields[1:]
+			out, err := c.Run(args)
+			return out, true, err
+		}
+	}
+	return "", false, nil
 }
 
 // EOF: "ext_runtime.go"
+
+// printExtensionManifestHelp appends manifest-declared extension flags to the
+// CLI help output without starting extension code.
+func printExtensionManifestHelp(w io.Writer, args []string) {
+	ws, err := os.Getwd()
+	if err != nil {
+		return
+	}
+	trusted := projectTrusted(ws)
+	var paths []string
+	noDiscovery := false
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--extension" || a == "-e":
+			if i+1 < len(args) {
+				i++
+				paths = append(paths, args[i])
+			}
+		case strings.HasPrefix(a, "--extension="):
+			paths = append(paths, strings.TrimPrefix(a, "--extension="))
+		case a == "--no-extensions" || a == "-ne":
+			noDiscovery = true
+		case a == "--approve" || a == "-a":
+			trusted = true
+		case a == "--no-approve" || a == "-na":
+			trusted = false
+		}
+	}
+	infos, _, err := extensionDiscoveryInfos(ws, trusted, paths, noDiscovery)
+	if err != nil {
+		return
+	}
+	var flags []helpFlag
+	for _, it := range infos {
+		if !it.Valid {
+			continue
+		}
+		m, err := ext.LoadManifest(ext.ManifestPath(it.Path))
+		if err != nil {
+			continue
+		}
+		for _, raw := range m.Flags {
+			name, ok := parseExtFlagName(raw)
+			if !ok {
+				continue
+			}
+			flags = append(flags, helpFlag{
+				Name: "-" + strings.TrimPrefix(name, "--"),
+				Desc: "extension flag from " + m.Name,
+			})
+		}
+	}
+	if len(flags) == 0 {
+		return
+	}
+	sort.Slice(flags, func(i, j int) bool {
+		if flags[i].Name == flags[j].Name {
+			return flags[i].Desc < flags[j].Desc
+		}
+		return flags[i].Name < flags[j].Name
+	})
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Extension flags:")
+	printHelpFlags(w, flags)
+}

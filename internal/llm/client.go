@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/azorg/we/pkg/proxy"
 	"github.com/azorg/we/version"
 )
 
@@ -42,11 +43,28 @@ type ProviderSpec struct {
 	HTTPClient *http.Client
 
 	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	// It bounds the total exchange for non-streaming requests and the
+	// response-header/idle budget for streaming requests.
 	Timeout time.Duration
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses Timeout
+	// or the default 90s budget).
+	IdleTimeout time.Duration
+
+	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
+	// configuration; empty uses environment proxy behavior via DefaultTransport.
+	Proxy string
 }
 
 // NewClient creates a provider adapter for spec and model.
 func newRawClient(spec ProviderSpec, model string) (MessagesClient, error) {
+	if strings.TrimSpace(model) == "" {
+		return nil, ErrMissingModel
+	}
 	api, ok := NormalizeAPI(spec.API)
 	if !ok {
 		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)
@@ -64,40 +82,48 @@ func newRawClient(spec ProviderSpec, model string) (MessagesClient, error) {
 			session = newSessionID()
 		}
 		return &AnthropicClient{
-			BaseURL:    base,
-			APIKey:     spec.APIKey,
-			Model:      model,
-			SessionID:  session,
-			UserAgent:  userAgent,
-			HTTPClient: spec.HTTPClient,
-			Headers:    headers,
+			BaseURL:        base,
+			APIKey:         spec.APIKey,
+			Model:          model,
+			SessionID:      session,
+			UserAgent:      userAgent,
+			HTTPClient:     spec.HTTPClient,
+			ConnectTimeout: spec.ConnectTimeout,
+			IdleTimeout:    spec.IdleTimeout,
+			Headers:        headers,
 		}, nil
 	case APIOpenAICompletions:
 		return &OpenAIClient{
-			BaseURL:    base,
-			APIKey:     spec.APIKey,
-			Model:      model,
-			UserAgent:  userAgent,
-			HTTPClient: spec.HTTPClient,
-			Headers:    headers,
+			BaseURL:        base,
+			APIKey:         spec.APIKey,
+			Model:          model,
+			UserAgent:      userAgent,
+			HTTPClient:     spec.HTTPClient,
+			ConnectTimeout: spec.ConnectTimeout,
+			IdleTimeout:    spec.IdleTimeout,
+			Headers:        headers,
 		}, nil
 	case APIGoogleGenerative:
 		return &GoogleClient{
-			BaseURL:    base,
-			APIKey:     spec.APIKey,
-			Model:      model,
-			UserAgent:  userAgent,
-			HTTPClient: spec.HTTPClient,
-			Headers:    headers,
+			BaseURL:        base,
+			APIKey:         spec.APIKey,
+			Model:          model,
+			UserAgent:      userAgent,
+			HTTPClient:     spec.HTTPClient,
+			ConnectTimeout: spec.ConnectTimeout,
+			IdleTimeout:    spec.IdleTimeout,
+			Headers:        headers,
 		}, nil
 	case APIOllama:
 		return &OllamaClient{
-			BaseURL:    base,
-			APIKey:     spec.APIKey,
-			Model:      model,
-			UserAgent:  userAgent,
-			HTTPClient: spec.HTTPClient,
-			Headers:    headers,
+			BaseURL:        base,
+			APIKey:         spec.APIKey,
+			Model:          model,
+			UserAgent:      userAgent,
+			HTTPClient:     spec.HTTPClient,
+			ConnectTimeout: spec.ConnectTimeout,
+			IdleTimeout:    spec.IdleTimeout,
+			Headers:        headers,
 		}, nil
 	default:
 		return nil, fmt.Errorf("llm: unsupported api %q", spec.API)
@@ -124,7 +150,7 @@ func defaultHTTPClient(c *http.Client) *http.Client {
 	// redirects are refused so credentials/custom headers never leak to a
 	// foreign domain (REQ-SEC-024). Offline mode blocks non-loopback hosts.
 	return &http.Client{
-		Timeout:       90 * time.Second,
+		Timeout:       DefaultHTTPTimeout,
 		Transport:     offlineTransport{base: http.DefaultTransport},
 		CheckRedirect: safeRedirectPolicy,
 	}
@@ -168,7 +194,7 @@ func isLoopbackHost(host string) bool {
 }
 
 func safeRedirectPolicy(req *http.Request, via []*http.Request) error {
-	if len(via) >= 10 {
+	if len(via) >= maxRedirects {
 		return errors.New("llm: too many redirects")
 	}
 	if len(via) == 0 {
@@ -195,10 +221,22 @@ var ErrEmptyResponse = errors.New("llm: empty provider response")
 // NewClient constructs the provider client and wraps it with the bounded
 // transient-retry policy (429/502/503/504 and network errors before output).
 func NewClient(spec ProviderSpec, model string) (MessagesClient, error) {
-	if spec.HTTPClient == nil && spec.Timeout > 0 {
+	if spec.HTTPClient == nil && (spec.Timeout > 0 || strings.TrimSpace(spec.Proxy) != "") {
+		timeout := spec.Timeout
+		if timeout <= 0 {
+			timeout = DefaultHTTPTimeout
+		}
+		var base http.RoundTripper = http.DefaultTransport
+		if raw := strings.TrimSpace(spec.Proxy); raw != "" {
+			transport, err := proxy.NewTransport(raw)
+			if err != nil {
+				return nil, fmt.Errorf("llm: invalid proxy: %w", err)
+			}
+			base = transport
+		}
 		spec.HTTPClient = &http.Client{
-			Timeout:       spec.Timeout,
-			Transport:     offlineTransport{base: http.DefaultTransport},
+			Timeout:       timeout,
+			Transport:     offlineTransport{base: base},
 			CheckRedirect: safeRedirectPolicy,
 		}
 	}

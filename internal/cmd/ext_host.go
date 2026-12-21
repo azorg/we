@@ -1,0 +1,1126 @@
+// File: "ext_host.go"
+
+package cmd
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"net"
+	"net/http"
+	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/azorg/we/internal/agent"
+	"github.com/azorg/we/internal/audit"
+	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/session"
+	"github.com/azorg/we/pkg/ext"
+	"github.com/azorg/we/pkg/menu"
+	"github.com/azorg/we/pkg/proxy"
+)
+
+// extHost bridges extension runtimes to host capabilities. Callbacks are
+// checked per extension by the runtime (manifest permissions), validated by
+// the host (config schema, provider resolution, roles), and isolated so an
+// extension error cannot crash the core.
+type extHost struct {
+	workspace string
+	trusted   bool
+	timeout   time.Duration
+	ui        ext.UI
+	redaction *redact.Engine
+	modelRef  string
+	session   func() *session.Session
+	subagents core.SubagentRunner
+	roles     []agent.Role
+	mode      core.PermissionMode
+	perms     *perm.Service
+	logger    extLogger
+	audit     *audit.Recorder
+
+	mu       sync.Mutex
+	dispatch func(context.Context, string, any)
+	pending  []pendingExtEvent
+	flushing bool
+	warnings []string
+
+	storageMu sync.Mutex
+	storage   map[string]map[string]any
+
+	providersMu sync.Mutex
+	providers   map[string]config.Provider
+
+	renderersMu sync.Mutex
+	renderers   []extRendererSpec
+}
+
+type extLogger interface {
+	Debug(msg string, args ...any)
+	Info(msg string, args ...any)
+	Warn(msg string, args ...any)
+	Error(msg string, args ...any)
+}
+
+type pendingExtEvent struct {
+	name    string
+	payload any
+}
+
+type extRendererSpec struct {
+	Kind        string
+	Name        string
+	Description string
+	Extension   string
+	Invoke      func(ctx context.Context, input any) (any, error)
+}
+
+func newExtHost(workspace string, trusted bool, timeout time.Duration, ui ext.UI) *extHost {
+	if timeout <= 0 {
+		timeout = DefaultExtensionTimeout
+	}
+	return &extHost{
+		workspace: workspace, trusted: trusted, timeout: timeout, ui: ui,
+		storage:   map[string]map[string]any{},
+		providers: map[string]config.Provider{},
+		mode:      core.PermissionChat,
+	}
+}
+
+func (h *extHost) addWarning(format string, args ...any) {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	h.warnings = append(h.warnings, fmt.Sprintf(format, args...))
+	h.mu.Unlock()
+}
+
+func (h *extHost) takeWarnings() []string {
+	if h == nil {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	out := h.warnings
+	h.warnings = nil
+	return out
+}
+
+func (h *extHost) setDispatch(fn func(context.Context, string, any)) {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	h.dispatch = fn
+	h.mu.Unlock()
+}
+
+// enqueueEvent records an internal event emitted by an extension. Delivery is
+// deferred until the current runtime call returns so a Lua handler never
+// recursively re-enters its own mutex-held runtime.
+func (h *extHost) enqueueEvent(name string, payload any) error {
+	if h == nil {
+		return errors.New("events.emit: unavailable")
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return errors.New("events.emit: event name is required")
+	}
+	if payload != nil {
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return fmt.Errorf("events.emit: encode payload: %w", err)
+		}
+		if len(data) > DefaultStdinReadLimit {
+			return errors.New("events.emit: payload too large")
+		}
+	}
+	h.mu.Lock()
+	if len(h.pending) >= DefaultExtensionEventQueue {
+		h.mu.Unlock()
+		return errors.New("events.emit: queue overflow")
+	}
+	h.pending = append(h.pending, pendingExtEvent{name: name, payload: payload})
+	h.mu.Unlock()
+	return nil
+}
+
+// flushEvents delivers queued extension-emitted events to hook targets. It is
+// bounded and never re-enters itself, so event loops cannot hang the host.
+func (h *extHost) flushEvents(ctx context.Context) {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	if h.flushing || h.dispatch == nil {
+		h.mu.Unlock()
+		return
+	}
+	h.flushing = true
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		h.flushing = false
+		h.mu.Unlock()
+	}()
+	for i := 0; i < DefaultExtensionEventQueue; i++ {
+		h.mu.Lock()
+		if len(h.pending) == 0 {
+			h.mu.Unlock()
+			return
+		}
+		ev := h.pending[0]
+		h.pending = h.pending[1:]
+		dispatch := h.dispatch
+		h.mu.Unlock()
+		if dispatch != nil {
+			dispatch(ctx, ev.name, ev.payload)
+		}
+	}
+}
+
+func (h *extHost) loadConfig() (config.Config, error) {
+	return config.LoadWorkspace("", h.workspace, h.trusted)
+}
+
+func (h *extHost) redactionEngine(cfg config.Config) *redact.Engine {
+	if h != nil && h.redaction != nil {
+		return h.redaction
+	}
+	return redact.New(redactionOptions(cfg))
+}
+
+// capabilities builds the host capability contract for one extension.
+func (h *extHost) capabilities(name string, man ext.Manifest, src extToolRuntime) ext.LuaCapabilities {
+	_ = man
+	_ = src
+	return ext.LuaCapabilities{
+		ConfigGet: func(key string) (any, error) {
+			canonical, _, sensitive, err := h.validateConfigCapability(key)
+			if err != nil {
+				return nil, err
+			}
+			if sensitive {
+				return config.WizardMaskedSecret, nil
+			}
+			svc := config.NewService(config.DefaultDir())
+			src := config.NewMenuSource(svc)
+			value, err := src.Get(canonical)
+			if err != nil {
+				return nil, err
+			}
+			return value, nil
+		},
+		ConfigSet: func(key string, value any) error {
+			canonical, _, _, err := h.validateConfigCapability(key)
+			if err != nil {
+				return err
+			}
+			raw, err := capabilityConfigValue(value)
+			if err != nil {
+				return err
+			}
+			svc := config.NewService(config.DefaultDir())
+			src := config.NewMenuSource(svc)
+			return src.Set(canonical, raw)
+		},
+		ConfigSchema: func() (any, error) {
+			return configSchemaValue()
+		},
+		NetRequest: func(ctx context.Context, method, rawURL string, opts map[string]any) (any, error) {
+			return h.netRequest(ctx, method, rawURL, opts)
+		},
+		ModelComplete: func(ctx context.Context, messages []any, opts map[string]any) (any, error) {
+			return h.modelComplete(ctx, messages, opts)
+		},
+		AgentSpawn: func(ctx context.Context, role, prompt string, opts map[string]any) (any, error) {
+			return h.agentSpawn(ctx, role, prompt, opts)
+		},
+		SessionMessages: func() (any, error) {
+			return h.sessionMessages()
+		},
+		StorageGet: func(key string) (any, bool, error) {
+			return h.storageGet(name, key)
+		},
+		StorageSet: func(key string, value any) error {
+			return h.storageSet(name, key, value)
+		},
+		EmitEvent: func(eventName string, payload any) error {
+			return h.enqueueEvent(eventName, payload)
+		},
+	}
+}
+
+func normalizeConfigCapabilityKey(raw string) (string, string, error) {
+	key := strings.TrimSpace(raw)
+	if key == "" {
+		return "", "", errors.New("config: key is required")
+	}
+	if !strings.Contains(key, ":") {
+		key = config.BranchConfig + ":" + key
+	}
+	key = strings.TrimPrefix(key, "/")
+	branch, rest, ok := strings.Cut(key, ":")
+	branch = strings.ToLower(strings.TrimSpace(branch))
+	rest = strings.TrimSpace(rest)
+	if !ok || branch == "" || rest == "" {
+		return "", "", fmt.Errorf("config: invalid path %q (want config:<key>)", raw)
+	}
+	if branch != config.BranchConfig {
+		return "", "", fmt.Errorf("permission denied: config path branch %q is not allowed (want config)", branch)
+	}
+	return config.BranchConfig + ":" + rest, rest, nil
+}
+
+func (h *extHost) validateConfigCapability(raw string) (canonical, leaf string, sensitive bool, err error) {
+	canonical, leaf, err = normalizeConfigCapabilityKey(raw)
+	if err != nil {
+		return "", "", false, err
+	}
+	tree := config.BuildMenuTree()
+	node, rerr := tree.Resolve(canonical)
+	if rerr != nil {
+		return "", "", false, fmt.Errorf("config: unknown configuration option %q", raw)
+	}
+	if node.Kind != menu.KindOption {
+		return "", "", false, fmt.Errorf("config: path %q is a %s, not an option", canonical, node.Kind)
+	}
+	if node.Sensitive || node.ValueKind == menu.ValueSecret {
+		sensitive = true
+	}
+	if leaf == "http-proxy" {
+		return canonical, leaf, true, nil
+	}
+	svc := config.NewService(config.DefaultDir())
+	src := config.NewMenuSource(svc)
+	canonical2, sensitive2, err := validateConfigPath(src, canonical)
+	if err != nil {
+		return "", "", false, err
+	}
+	return canonical2, leaf, sensitive || sensitive2, nil
+}
+
+func capabilityConfigValue(value any) (string, error) {
+	switch x := value.(type) {
+	case nil:
+		return "", nil
+	case string:
+		return x, nil
+	case bool:
+		return strconv.FormatBool(x), nil
+	case float64:
+		if math.IsNaN(x) || math.IsInf(x, 0) {
+			return "", errors.New("config.set: invalid numeric value")
+		}
+		if x == math.Trunc(x) {
+			return strconv.FormatInt(int64(x), 10), nil
+		}
+		return strconv.FormatFloat(x, 'f', -1, 64), nil
+	case int:
+		return strconv.Itoa(x), nil
+	case int64:
+		return strconv.FormatInt(x, 10), nil
+	case []any:
+		parts := make([]string, 0, len(x))
+		for _, item := range x {
+			part, err := capabilityConfigValue(item)
+			if err != nil {
+				return "", err
+			}
+			parts = append(parts, part)
+		}
+		return strings.Join(parts, ","), nil
+	case []string:
+		return strings.Join(x, ","), nil
+	default:
+		return "", fmt.Errorf("config.set: unsupported value type %T (want string, bool, number or list)", value)
+	}
+}
+
+func configSchemaValue() (any, error) {
+	tree := config.BuildMenuTree()
+	options := make([]map[string]any, 0, 64)
+	paths := make([]string, 0, 64)
+	for _, path := range tree.Paths() {
+		if !strings.HasPrefix(path, config.BranchConfig+":") {
+			continue
+		}
+		node, err := tree.Resolve(path)
+		if err != nil || node.Kind != menu.KindOption {
+			continue
+		}
+		paths = append(paths, path)
+		entry := map[string]any{
+			"path":        path,
+			"type":        string(node.ValueKind),
+			"title":       node.Title,
+			"description": node.Description,
+			"live":        node.Live,
+			"restart":     node.RestartRequired,
+			"sensitive":   node.Sensitive,
+		}
+		options = append(options, entry)
+	}
+	sort.Strings(paths)
+	return map[string]any{
+		"type":    "object",
+		"branch":  config.BranchConfig,
+		"paths":   paths,
+		"options": options,
+	}, nil
+}
+
+func redactedURL(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return "<invalid url>"
+	}
+	u.User = nil
+	return u.String()
+}
+
+func isLoopbackHost(host string) bool {
+	host = strings.Trim(strings.ToLower(strings.TrimSpace(host)), "[]")
+	if host == "" {
+		return false
+	}
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return true
+	}
+	return false
+}
+
+type extOfflineTransport struct {
+	base    http.RoundTripper
+	offline bool
+}
+
+func (t extOfflineTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if t.offline && !isLoopbackHost(req.URL.Hostname()) && !isLoopbackIP(req.URL.Hostname()) {
+		return nil, fmt.Errorf("net.request: offline mode blocks %s", req.URL.Host)
+	}
+	base := t.base
+	if base == nil {
+		base = http.DefaultTransport
+	}
+	return base.RoundTrip(req)
+}
+
+func isLoopbackIP(host string) bool {
+	ip := parseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func safeExtRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("net.request: too many redirects")
+	}
+	if len(via) == 0 {
+		return nil
+	}
+	orig := via[0].URL
+	if !strings.EqualFold(orig.Scheme, req.URL.Scheme) || !strings.EqualFold(orig.Host, req.URL.Host) {
+		return fmt.Errorf("net.request: cross-host redirect refused (%s -> %s)", orig.Host, req.URL.Host)
+	}
+	return nil
+}
+
+func (h *extHost) netRequest(ctx context.Context, method, rawURL string, opts map[string]any) (any, error) {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil, errors.New("net.request: invalid http/https URL")
+	}
+	method = strings.ToUpper(strings.TrimSpace(method))
+	if method == "" {
+		method = http.MethodGet
+	}
+	cfg, _ := h.loadConfig()
+	offline := offlineMode() || cfg.Offline
+	if offline && !isLoopbackHost(u.Hostname()) && !isLoopbackIP(u.Hostname()) {
+		return nil, fmt.Errorf("net.request: offline mode blocks %s", u.Host)
+	}
+	var body io.Reader
+	switch b := opts["body"].(type) {
+	case nil:
+	case string:
+		body = strings.NewReader(b)
+	case []byte:
+		body = bytes.NewReader(b)
+	default:
+		data, jerr := json.Marshal(b)
+		if jerr != nil {
+			return nil, fmt.Errorf("net.request: encode body: %w", jerr)
+		}
+		body = bytes.NewReader(data)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, rawURL, body)
+	if err != nil {
+		return nil, fmt.Errorf("net.request: %v", err)
+	}
+	headers := map[string]any{}
+	switch hv := opts["headers"].(type) {
+	case map[string]any:
+		headers = hv
+	case map[string]string:
+		for k, v := range hv {
+			headers[k] = v
+		}
+	}
+	for k, v := range headers {
+		key := strings.TrimSpace(k)
+		if key == "" {
+			continue
+		}
+		req.Header.Set(key, fmt.Sprint(v))
+	}
+	timeout := h.timeout
+	if timeout <= 0 {
+		timeout = DefaultExtensionTimeout
+	}
+	var base http.RoundTripper = http.DefaultTransport
+	if rawProxy := strings.TrimSpace(cfg.HTTPProxy); rawProxy != "" {
+		transport, perr := proxy.NewTransport(rawProxy)
+		if perr != nil {
+			return nil, fmt.Errorf("net.request: invalid proxy configuration: %w", perr)
+		}
+		base = transport
+	} else if baseTransport, ok := http.DefaultTransport.(*http.Transport); ok && baseTransport != nil {
+		base = baseTransport.Clone()
+	}
+	client := &http.Client{
+		Timeout:       timeout,
+		Transport:     extOfflineTransport{base: base, offline: offline},
+		CheckRedirect: safeExtRedirect,
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		red := h.redactionEngine(cfg)
+		msg := err.Error()
+		if red != nil {
+			msg = red.Mask(msg)
+		}
+		return nil, fmt.Errorf("net.request: %s %s: %s", method, redactedURL(rawURL), msg)
+	}
+	defer resp.Body.Close()
+	limit := int64(DefaultExtensionMaxResponseBytes)
+	data, rerr := io.ReadAll(io.LimitReader(resp.Body, limit+1))
+	if rerr != nil {
+		return nil, fmt.Errorf("net.request: read response: %w", rerr)
+	}
+	truncated := false
+	if int64(len(data)) > limit {
+		data = data[:limit]
+		truncated = true
+	}
+	text := string(data)
+	if red := h.redactionEngine(cfg); red != nil {
+		text = red.Mask(text)
+	}
+	outHeaders := map[string]string{}
+	for k, values := range resp.Header {
+		v := strings.Join(values, ", ")
+		if red := h.redactionEngine(cfg); red != nil {
+			v = red.Mask(v)
+		}
+		outHeaders[k] = v
+	}
+	return map[string]any{
+		"status":    resp.StatusCode,
+		"headers":   outHeaders,
+		"body":      text,
+		"truncated": truncated,
+	}, nil
+}
+
+func (h *extHost) modelComplete(ctx context.Context, messages []any, opts map[string]any) (any, error) {
+	if len(messages) == 0 {
+		return nil, errors.New("model.complete: messages are required")
+	}
+	data, err := json.Marshal(messages)
+	if err != nil {
+		return nil, fmt.Errorf("model.complete: encode messages: %w", err)
+	}
+	var decoded []llm.Message
+	if err := json.Unmarshal(data, &decoded); err != nil {
+		return nil, fmt.Errorf("model.complete: invalid messages: %w", err)
+	}
+	if len(decoded) == 0 {
+		return nil, errors.New("model.complete: messages are required")
+	}
+	cfg, err := h.loadConfig()
+	if err != nil {
+		return nil, fmt.Errorf("model.complete: %w", err)
+	}
+	ref := strings.TrimSpace(h.modelRef)
+	if raw := optString(opts, "model"); raw != "" {
+		ref = raw
+	}
+	resolved, err := cfg.Resolve(ref)
+	if err != nil {
+		return nil, fmt.Errorf("model.complete: %w", err)
+	}
+	key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+	if err != nil {
+		return nil, fmt.Errorf("model.complete: resolve credentials: %w", err)
+	}
+	if key == "" && llm.APIRequiresKey(resolved.API) {
+		return nil, fmt.Errorf("model.complete: missing API key for %s", resolved.Ref)
+	}
+	client, err := newProviderClient(cfg, llm.ProviderSpec{
+		API: resolved.API, BaseURL: resolved.BaseURL, APIKey: key, Headers: resolved.Headers,
+		Proxy: resolved.Proxy, Timeout: llmTimeoutFromConfig(cfg),
+	}, resolved.Model)
+	if err != nil {
+		return nil, fmt.Errorf("model.complete: %w", err)
+	}
+	maxTokens := cfg.MaxTokens
+	if resolved.MaxTokens > 0 {
+		maxTokens = resolved.MaxTokens
+	}
+	if raw, ok := opts["max_tokens"].(float64); ok && raw > 0 {
+		maxTokens = int(raw)
+	}
+	if raw, ok := opts["maxTokens"].(float64); ok && raw > 0 {
+		maxTokens = int(raw)
+	}
+	thinking := llm.NormalizeThinking(optString(opts, "thinking"))
+	if thinking == "" {
+		thinking = resolved.Thinking
+	}
+	engine := h.redactionEngine(cfg)
+	for i := range decoded {
+		if engine == nil {
+			break
+		}
+		if s, ok := decoded[i].Content.(string); ok {
+			decoded[i].Content = engine.Mask(s)
+		}
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, h.timeout)
+	defer cancel()
+	resp, err := client.Messages(reqCtx, llm.Request{
+		Model:     resolved.Model,
+		MaxTokens: maxTokens,
+		System:    optString(opts, "system"),
+		Messages:  decoded,
+		Thinking:  thinking,
+	})
+	if err != nil {
+		msg := err.Error()
+		if engine != nil {
+			msg = engine.Mask(msg)
+		}
+		return nil, errors.New(msg)
+	}
+	text := resp.Text()
+	if engine != nil {
+		text = engine.Unmask(text)
+	}
+	return map[string]any{
+		"text":        text,
+		"model":       resolved.Ref,
+		"stop_reason": resp.StopReason,
+		"usage":       resp.Usage,
+	}, nil
+}
+
+func (h *extHost) agentSpawn(ctx context.Context, role, prompt string, opts map[string]any) (any, error) {
+	role = strings.TrimSpace(role)
+	prompt = strings.TrimSpace(prompt)
+	if role == "" {
+		return nil, errors.New("agent.spawn: role is required")
+	}
+	if prompt == "" {
+		return nil, errors.New("agent.spawn: prompt is required")
+	}
+	runner := h.subagents
+	if runner == nil {
+		cfg, err := h.loadConfig()
+		if err != nil {
+			return nil, fmt.Errorf("agent.spawn: %w", err)
+		}
+		roles := loadAgentRolesWithTrust(h.workspace, h.trusted)
+		perms, err := perm.NewService(config.DefaultDir(), h.workspace)
+		if err != nil {
+			return nil, fmt.Errorf("agent.spawn: permissions: %w", err)
+		}
+		engine := h.redactionEngine(cfg)
+		logger := h.logger
+		if logger == nil {
+			logger = newStderrLogger(cfg, io.Discard)
+		}
+		runner = makeSubagentRunner(cfg, h.workspace, h.mode, perms, engine, roles, false, h.trusted, logger, h.audit)
+	}
+	model := optString(opts, "model")
+	req := core.SubagentRequest{
+		Role: role, Prompt: prompt, Model: model, ParentModel: h.modelRef,
+		ReportUsage: func(core.Usage) {},
+		Emit:        func(core.Event) {},
+	}
+	runCtx, cancel := context.WithTimeout(ctx, h.timeout)
+	defer cancel()
+	out, err := runner(runCtx, req)
+	if err != nil {
+		return nil, fmt.Errorf("agent.spawn: %w", err)
+	}
+	return map[string]any{"role": role, "result": out}, nil
+}
+
+func (h *extHost) sessionMessages() (any, error) {
+	if h == nil || h.session == nil {
+		return []any{}, nil
+	}
+	sess := h.session()
+	if sess == nil {
+		return []any{}, nil
+	}
+	data, err := json.Marshal(sess.Messages)
+	if err != nil {
+		return nil, fmt.Errorf("session.messages: %w", err)
+	}
+	var out []any
+	if err := json.Unmarshal(data, &out); err != nil {
+		return nil, fmt.Errorf("session.messages: %w", err)
+	}
+	if out == nil {
+		out = []any{}
+	}
+	return out, nil
+}
+
+func (h *extHost) storagePath(extName string) (string, error) {
+	if err := ext.ValidateName(extName); err != nil {
+		return "", err
+	}
+	return filepath.Join(config.DefaultDir(), "ext-state", extName+".json"), nil
+}
+
+func (h *extHost) loadStorage(extName string) (map[string]any, error) {
+	path, err := h.storagePath(extName)
+	if err != nil {
+		return nil, err
+	}
+	h.storageMu.Lock()
+	defer h.storageMu.Unlock()
+	if cached, ok := h.storage[extName]; ok {
+		return cached, nil
+	}
+	values := map[string]any{}
+	data, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("storage: read: %w", err)
+	}
+	if len(data) > 0 {
+		if err := json.Unmarshal(data, &values); err != nil {
+			return nil, fmt.Errorf("storage: decode: %w", err)
+		}
+		if values == nil {
+			values = map[string]any{}
+		}
+	}
+	h.storage[extName] = values
+	return values, nil
+}
+
+func (h *extHost) saveStorage(extName string, values map[string]any) error {
+	path, err := h.storagePath(extName)
+	if err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(values, "", "  ")
+	if err != nil {
+		return fmt.Errorf("storage: encode: %w", err)
+	}
+	data = append(data, '\n')
+	if len(data) > DefaultExtensionMaxResponseBytes {
+		return errors.New("storage: data too large")
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return fmt.Errorf("storage: mkdir: %w", err)
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return fmt.Errorf("storage: write: %w", err)
+	}
+	if err := os.Chmod(tmp, 0o600); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("storage: chmod: %w", err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("storage: save: %w", err)
+	}
+	return nil
+}
+
+func (h *extHost) storageGet(extName, key string) (any, bool, error) {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return nil, false, errors.New("storage.get: key is required")
+	}
+	values, err := h.loadStorage(extName)
+	if err != nil {
+		return nil, false, err
+	}
+	h.storageMu.Lock()
+	v, ok := values[key]
+	h.storageMu.Unlock()
+	return v, ok, nil
+}
+
+func (h *extHost) storageSet(extName, key string, value any) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return errors.New("storage.set: key is required")
+	}
+	values, err := h.loadStorage(extName)
+	if err != nil {
+		return err
+	}
+	h.storageMu.Lock()
+	defer h.storageMu.Unlock()
+	values[key] = value
+	return h.saveStorage(extName, values)
+}
+
+func (h *extHost) registerProvider(extensionName string, raw any, cfg *config.Config) error {
+	name, p, warnings, ok := parseExtensionProvider(extensionName, raw)
+	for _, w := range warnings {
+		h.addWarning("%s", w)
+	}
+	if !ok {
+		return nil
+	}
+	h.providersMu.Lock()
+	defer h.providersMu.Unlock()
+	if existing, exists := h.providers[name]; exists {
+		_ = existing
+		h.addWarning("extension %q: duplicate provider %q skipped", extensionName, name)
+		return nil
+	}
+	if cfg != nil {
+		if _, exists := cfg.Providers[name]; exists {
+			h.addWarning("extension %q: provider %q conflicts with configured provider; skipped", extensionName, name)
+			return nil
+		}
+		cfg.ProvidersMap()[name] = p
+	}
+	h.providers[name] = p
+	return nil
+}
+
+func (h *extHost) registerRenderer(extensionName string, raw any, rt extToolRuntime) {
+	name, kind, desc, ok, warning := parseExtensionRenderer(raw)
+	if warning != "" {
+		h.addWarning("%s", warning)
+	}
+	if !ok {
+		return
+	}
+	h.renderersMu.Lock()
+	for _, existing := range h.renderers {
+		if existing.Kind == kind && existing.Name == name {
+			h.renderersMu.Unlock()
+			h.addWarning("extension %q: duplicate %s renderer %q skipped", extensionName, kind, name)
+			return
+		}
+	}
+	spec := extRendererSpec{
+		Kind: kind, Name: name, Description: desc, Extension: extensionName,
+		Invoke: func(ctx context.Context, input any) (any, error) {
+			if rt == nil {
+				return nil, errors.New("renderer unavailable")
+			}
+			callCtx, cancel := context.WithTimeout(ctx, h.timeout)
+			defer cancel()
+			rawOut, err := rt.Invoke(callCtx, "renderer:"+kind+":"+name, map[string]any{"kind": kind, "name": name, "input": input})
+			if err != nil {
+				return nil, err
+			}
+			var s string
+			if json.Unmarshal(rawOut, &s) == nil {
+				return s, nil
+			}
+			var v any
+			if json.Unmarshal(rawOut, &v) == nil {
+				return v, nil
+			}
+			return string(rawOut), nil
+		},
+	}
+	h.renderers = append(h.renderers, spec)
+	h.renderersMu.Unlock()
+	if host, ok := h.ui.(interface {
+		RegisterRenderer(kind, name, description string, fn func(context.Context, any) (string, error)) error
+	}); ok {
+		cb := func(ctx context.Context, input any) (string, error) {
+			out, err := spec.Invoke(ctx, input)
+			if err != nil {
+				return "", err
+			}
+			switch v := out.(type) {
+			case string:
+				return v, nil
+			default:
+				data, jerr := json.Marshal(v)
+				if jerr != nil {
+					return "", jerr
+				}
+				return string(data), nil
+			}
+		}
+		if err := host.RegisterRenderer(kind, name, desc, cb); err != nil {
+			h.addWarning("extension %q: %s renderer %q skipped: %v", extensionName, kind, name, err)
+		}
+	}
+}
+
+func (h *extHost) renderersSnapshot() []extRendererSpec {
+	if h == nil {
+		return nil
+	}
+	h.renderersMu.Lock()
+	defer h.renderersMu.Unlock()
+	return append([]extRendererSpec(nil), h.renderers...)
+}
+
+func parseExtensionRenderer(raw any) (name, kind, desc string, ok bool, warning string) {
+	m, isMap := raw.(map[string]any)
+	if !isMap {
+		if s, isStr := raw.(string); isStr && strings.TrimSpace(s) != "" {
+			parts := strings.SplitN(strings.TrimSpace(s), ":", 2)
+			if len(parts) == 2 {
+				kind, name = normalizeRendererKind(parts[0]), strings.TrimSpace(parts[1])
+			} else {
+				kind, name = "message", strings.TrimPrefix(strings.TrimSpace(s), "/")
+			}
+		} else {
+			return "", "", "", false, "extension renderer entry must be a name, map or kind:name"
+		}
+	} else {
+		name, _ = m["name"].(string)
+		name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+		kindRaw, _ := m["kind"].(string)
+		if strings.TrimSpace(kindRaw) == "" {
+			switch {
+			case m["renderer"] != nil:
+				kindRaw = fmt.Sprint(m["renderer"])
+			case m["message"] != nil:
+				kindRaw = "message"
+			case m["entry"] != nil:
+				kindRaw = "entry"
+			case m["tool"] != nil:
+				kindRaw = "tool"
+			default:
+				kindRaw = "message"
+			}
+		}
+		kind = normalizeRendererKind(kindRaw)
+		desc, _ = m["description"].(string)
+	}
+	if name == "" {
+		return "", "", "", false, "extension renderer missing name"
+	}
+	if kind == "" {
+		return "", "", "", false, fmt.Sprintf("extension renderer %q has unknown kind", name)
+	}
+	return name, kind, strings.TrimSpace(desc), true, ""
+}
+
+func normalizeRendererKind(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "message", "message_renderer", "messagerenderer":
+		return "message"
+	case "entry", "entry_renderer", "entryrenderer":
+		return "entry"
+	case "tool", "tool_renderer", "toolrenderer":
+		return "tool"
+	default:
+		return ""
+	}
+}
+
+func parseExtensionProvider(extensionName string, raw any) (string, config.Provider, []string, bool) {
+	var warnings []string
+	m, ok := raw.(map[string]any)
+	if !ok {
+		if s, isStr := raw.(string); isStr && strings.TrimSpace(s) != "" {
+			m = map[string]any{"name": strings.TrimSpace(s)}
+		} else {
+			return "", config.Provider{}, []string{fmt.Sprintf("extension %q: provider entry must be a map", extensionName)}, false
+		}
+	}
+	name := strings.TrimSpace(fmt.Sprint(m["name"]))
+	if name == "" || name == "<nil>" {
+		warnings = append(warnings, fmt.Sprintf("extension %q: provider missing name skipped", extensionName))
+		return "", config.Provider{}, warnings, false
+	}
+	if strings.ContainsAny(name, "/ \t\r\n") {
+		warnings = append(warnings, fmt.Sprintf("extension %q: invalid provider name %q skipped", extensionName, name))
+		return "", config.Provider{}, warnings, false
+	}
+	allowed := map[string]bool{
+		"name": true, "api": true, "base-url": true, "baseUrl": true, "baseURL": true,
+		"api-key-env": true, "apiKeyEnv": true, "auth-ref": true, "authRef": true,
+		"proxy": true, "headers": true, "models": true,
+	}
+	for k := range m {
+		if !allowed[k] {
+			warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: unknown key %q ignored", extensionName, name, k))
+		}
+	}
+	rawAPI := firstString(m, "api")
+	if rawAPI == "" {
+		warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: api is required skipped", extensionName, name))
+		return "", config.Provider{}, warnings, false
+	}
+	api, ok := llm.NormalizeAPI(rawAPI)
+	if !ok {
+		warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: unsupported api %q skipped", extensionName, name, rawAPI))
+		return "", config.Provider{}, warnings, false
+	}
+	p := config.Provider{
+		API:       api,
+		BaseURL:   firstString(m, "base-url", "baseUrl", "baseURL"),
+		APIKeyEnv: firstString(m, "api-key-env", "apiKeyEnv"),
+		AuthRef:   firstString(m, "auth-ref", "authRef"),
+		Proxy:     firstString(m, "proxy"),
+	}
+	if raw := strings.TrimSpace(p.BaseURL); raw != "" {
+		u, err := url.Parse(raw)
+		if err != nil || u.Scheme == "" || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+			warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: invalid base-url skipped", extensionName, name))
+			return "", config.Provider{}, warnings, false
+		}
+	}
+	if raw := strings.TrimSpace(p.Proxy); raw != "" {
+		if _, err := proxy.Parse(raw); err != nil {
+			warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: invalid proxy skipped", extensionName, name))
+			return "", config.Provider{}, warnings, false
+		}
+	}
+	p.Headers = parseStringHeaders(m["headers"])
+	p.Models = map[string]config.Model{}
+	switch models := m["models"].(type) {
+	case nil:
+		warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: models missing; provider has no models", extensionName, name))
+	case []any:
+		for _, item := range models {
+			id := strings.TrimSpace(fmt.Sprint(item))
+			if id == "" || id == "<nil>" {
+				continue
+			}
+			p.Models[id] = config.Model{}
+		}
+	case []string:
+		for _, id := range models {
+			if id = strings.TrimSpace(id); id != "" {
+				p.Models[id] = config.Model{}
+			}
+		}
+	case map[string]any:
+		for id, value := range models {
+			id = strings.TrimSpace(id)
+			if id == "" {
+				continue
+			}
+			var model config.Model
+			switch mv := value.(type) {
+			case nil:
+			case map[string]any:
+				data, err := json.Marshal(mv)
+				if err == nil {
+					if err := json.Unmarshal(data, &model); err != nil {
+						warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: model %q invalid metadata ignored: %v", extensionName, name, id, err))
+						model = config.Model{}
+					}
+				}
+			default:
+				warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: model %q metadata must be a map", extensionName, name, id))
+			}
+			p.Models[id] = model
+		}
+	default:
+		warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: models must be a list or map skipped", extensionName, name))
+		return "", config.Provider{}, warnings, false
+	}
+	if len(p.Models) == 0 {
+		warnings = append(warnings, fmt.Sprintf("extension %q: provider %q: no models declared skipped", extensionName, name))
+		return "", config.Provider{}, warnings, false
+	}
+	return name, p, warnings, true
+}
+
+func optString(m map[string]any, key string) string {
+	if m == nil {
+		return ""
+	}
+	v, ok := m[key]
+	if !ok || v == nil {
+		return ""
+	}
+	s, ok := v.(string)
+	if !ok {
+		return ""
+	}
+	return strings.TrimSpace(s)
+}
+
+func firstString(m map[string]any, keys ...string) string {
+	for _, k := range keys {
+		if v, ok := m[k]; ok && v != nil {
+			if s, ok := v.(string); ok {
+				if s = strings.TrimSpace(s); s != "" {
+					return s
+				}
+			}
+		}
+	}
+	return ""
+}
+
+func parseStringHeaders(raw any) map[string]string {
+	if raw == nil {
+		return nil
+	}
+	out := map[string]string{}
+	switch hv := raw.(type) {
+	case map[string]any:
+		for k, v := range hv {
+			if k = strings.TrimSpace(k); k != "" && v != nil {
+				out[k] = fmt.Sprint(v)
+			}
+		}
+	case map[string]string:
+		for k, v := range hv {
+			if k = strings.TrimSpace(k); k != "" {
+				out[k] = v
+			}
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func parseIP(host string) net.IP {
+	return net.ParseIP(strings.Trim(host, "[]"))
+}
+
+// EOF: "ext_host.go"

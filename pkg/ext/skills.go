@@ -344,7 +344,7 @@ func itoa(n int) string {
 	if n == 0 {
 		return "0"
 	}
-	var b [20]byte
+	var b [maxDecimalDigits]byte
 	i := len(b)
 	for n > 0 {
 		i--

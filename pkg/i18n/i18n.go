@@ -15,15 +15,6 @@ import (
 // Lang is an interface language code or the auto selector.
 type Lang string
 
-const (
-	// Auto detects the language from WE_LANG/LC_ALL/LC_MESSAGES/LANG.
-	Auto Lang = "auto"
-	// RU is Russian.
-	RU Lang = "ru"
-	// EN is English.
-	EN Lang = "en"
-)
-
 // Normalize returns auto, ru or en for raw (unknown values map to auto).
 func Normalize(raw string) Lang {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
@@ -57,7 +48,7 @@ func Resolve(setting string) Lang {
 			return EN
 		}
 	}
-	return EN
+	return DefaultLang
 }
 
 var catalogs = map[Lang]map[string]string{

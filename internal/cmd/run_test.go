@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -32,7 +34,7 @@ func Test_Main_RunCommand(t *testing.T) {
 	defer srv.Close()
 
 	var out, errOut bytes.Buffer
-	code := Main([]string{"we", "run", "--api-key", "test-key", "--base-url", srv.URL, "--model", "m1", "привет"}, IO{Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "run", "--api-key", "test-key", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "привет"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, errOut.String())
 	}
@@ -49,16 +51,18 @@ func Test_Main_PrintAlias(t *testing.T) {
 		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
 	}))
 	defer srv.Close()
-	t.Setenv("OPENCODE_API_KEY", "env-key")
+	t.Setenv("ANTHROPIC_API_KEY", "env-key")
 	var out, errOut bytes.Buffer
-	code := Main([]string{"we", "-p", "--base-url", srv.URL, "привет"}, IO{Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "-p", "--provider", "anthropic-messages", "--model", "m1", "--base-url", srv.URL, "привет"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 || strings.TrimSpace(out.String()) != "ok" {
 		t.Fatalf("-p: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }
 
 func Test_Main_RunMissingKey(t *testing.T) {
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("WE_PROVIDER", "anthropic-messages")
+	t.Setenv("WE_MODEL", "m1")
 	var out, errOut bytes.Buffer
 	code := Main([]string{"we", "run", "привет"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 2 || !strings.Contains(errOut.String(), "missing API key") {
@@ -75,11 +79,57 @@ func Test_Main_RunUsageErrors(t *testing.T) {
 	out.Reset()
 	errOut.Reset()
 	code = Main([]string{"we", "run", "hi"}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 2 || !strings.Contains(errOut.String(), "missing API key") {
-		// OPENCODE_API_KEY may be set in the caller's environment; only check
-		// the usage paths that do not depend on it here.
-		if code != 2 && code != 1 {
-			t.Errorf("run hi: unexpected code=%d err=%q", code, errOut.String())
+	if code != 2 || !strings.Contains(errOut.String(), "no model configured") {
+		t.Errorf("run hi: code=%d err=%q", code, errOut.String())
+	}
+}
+
+func Test_Main_RunStepLimitFinalizesAndSavesSession(t *testing.T) {
+	agentDir := t.TempDir()
+	sessionDir := filepath.Join(agentDir, "sessions")
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	var requests int
+	var finalReq llm.Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		var req llm.Request
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		w.Header().Set("Content-Type", "application/json")
+		if requests == 1 {
+			_, _ = w.Write([]byte(`{"id":"m1","type":"message","role":"assistant","model":"m1","content":[{"type":"tool_use","id":"tool_1","name":"ls","input":{"path":"."}}],"stop_reason":"tool_use"}`))
+			return
+		}
+		finalReq = req
+		_, _ = w.Write([]byte(`{"id":"m2","type":"message","role":"assistant","model":"m1","content":[{"type":"text","text":"final status"}],"stop_reason":"end_turn"}`))
+	}))
+	defer srv.Close()
+	var out, errOut bytes.Buffer
+	code := Main([]string{
+		"we", "run", "--provider", "anthropic-messages", "--model", "m1",
+		"--api-key", "k", "--base-url", srv.URL,
+		"--full-access", "--max-steps", "1", "--session-dir", sessionDir,
+		"--session-id", "partial-step-limit", "start work",
+	}, IO{Stdout: &out, Stderr: &errOut})
+	if code != 0 || strings.Contains(errOut.String(), "step limit") {
+		t.Fatalf("run: code=%d out=%q err=%q", code, out.String(), errOut.String())
+	}
+	if strings.TrimSpace(out.String()) != "final status" {
+		t.Errorf("stdout = %q, want final status", out.String())
+	}
+	if requests != 2 {
+		t.Errorf("provider requests = %d, want 2 (tool step + finalization)", requests)
+	}
+	if len(finalReq.Tools) != 0 {
+		t.Errorf("finalization request exposed tools: %d", len(finalReq.Tools))
+	}
+	data, err := os.ReadFile(filepath.Join(sessionDir, "partial-step-limit.jsonl"))
+	if err != nil {
+		t.Fatalf("partial session not saved: %v", err)
+	}
+	text := string(data)
+	for _, want := range []string{"start work", `"type":"tool_use"`, "final status"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("serialized session missing %q:\n%s", want, text)
 		}
 	}
 }
@@ -101,13 +151,13 @@ func Test_Main_RunSessionContinue(t *testing.T) {
 	defer srv.Close()
 
 	var out, errOut bytes.Buffer
-	code := Main([]string{"we", "run", "--api-key", "k", "--base-url", srv.URL, "--session-id", "test-session-1", "hi"}, IO{Stdout: &out, Stderr: &errOut})
+	code := Main([]string{"we", "run", "--provider", "anthropic-messages", "--model", "m1", "--api-key", "k", "--base-url", srv.URL, "--session-id", "test-session-1", "hi"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 || strings.TrimSpace(out.String()) != "first" {
 		t.Fatalf("first run: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 	out.Reset()
 	errOut.Reset()
-	code = Main([]string{"we", "run", "--api-key", "k", "--base-url", srv.URL, "--continue", "again"}, IO{Stdout: &out, Stderr: &errOut})
+	code = Main([]string{"we", "run", "--provider", "anthropic-messages", "--model", "m1", "--api-key", "k", "--base-url", srv.URL, "--continue", "again"}, IO{Stdout: &out, Stderr: &errOut})
 	if code != 0 || strings.TrimSpace(out.String()) != "second" {
 		t.Fatalf("second run: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
@@ -130,8 +180,8 @@ func Test_Main_DefaultPromptCommand(t *testing.T) {
 		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"default-ok"}]}`))
 	}))
 	defer srv.Close()
-	t.Setenv("OPENCODE_API_KEY", "test-key")
-	t.Setenv("WE_PROVIDER", "opencode-go")
+	t.Setenv("ANTHROPIC_API_KEY", "test-key")
+	t.Setenv("WE_PROVIDER", "anthropic-messages")
 	t.Setenv("WE_MODEL", "m1")
 	t.Setenv("WE_BASE_URL", srv.URL)
 	var out, errOut bytes.Buffer
@@ -149,11 +199,11 @@ func Test_Main_RunListModels(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	code := Main([]string{"we", "config", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	code := Main([]string{"we", "config", "models", "provider", "add", "local", "--api", "ollama", "--base-url", "http://127.0.0.1:11434"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
 	if code != 0 {
 		t.Fatalf("provider add code=%d", code)
 	}
-	code = Main([]string{"we", "config", "model", "add", "local", "llama3.1", "--tools"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
+	code = Main([]string{"we", "config", "models", "model", "add", "local", "llama3.1", "--tools"}, IO{Stdout: &bytes.Buffer{}, Stderr: &bytes.Buffer{}})
 	if code != 0 {
 		t.Fatalf("model add code=%d", code)
 	}
@@ -173,12 +223,12 @@ func Test_Main_RunListModels(t *testing.T) {
 func Test_Main_RunMissingSetupHints(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
 	var out, errOut bytes.Buffer
 	code := Main([]string{"we", "run", "hello"}, IO{Stdout: &out, Stderr: &errOut})
-	if code != 2 || !strings.Contains(errOut.String(), "missing API key") || !strings.Contains(errOut.String(), "we config wizard") || !strings.Contains(errOut.String(), "setup wizard") {
+	if code != 2 || !strings.Contains(errOut.String(), "no model configured") || !strings.Contains(errOut.String(), "we config models") || !strings.Contains(errOut.String(), "we tui") {
 		t.Fatalf("missing setup hints: code=%d out=%q err=%q", code, out.String(), errOut.String())
 	}
 }

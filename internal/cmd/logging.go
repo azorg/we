@@ -4,6 +4,7 @@ package cmd
 
 import (
 	"io"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -25,7 +26,7 @@ func validLogLevel(level string) bool {
 func normalizeLogLevel(level string) string {
 	switch v := strings.ToLower(strings.TrimSpace(level)); v {
 	case "":
-		return "info"
+		return welog.DefaultLevel
 	case "warning":
 		return "warn"
 	default:
@@ -47,7 +48,7 @@ func effectiveLogLevel(cfg config.Config) string {
 func newStderrLogger(cfg config.Config, stderr io.Writer) welog.Logger {
 	level := effectiveLogLevel(cfg)
 	if path := strings.TrimSpace(os.Getenv("WE_LOG_FILE")); path != "" {
-		return welog.NewFile(level, path, 10, 10, 5)
+		return welog.NewFile(level, path, welog.DefaultRotateMaxSize, welog.DefaultRotateMaxAge, welog.DefaultRotateMaxBackups)
 	}
 	return welog.New(level, stderr)
 }
@@ -59,6 +60,20 @@ func tuiLogWriter(stdout, stderr io.Writer) io.Writer {
 		return io.Discard
 	}
 	return stderr
+}
+
+// configureSlogSink prevents third-party library diagnostics using the global
+// log/slog logger (for example yconf "config file updated") from writing over
+// an interactive TUI terminal. When the TUI owns the terminal (quiet=true),
+// the default logger is replaced with a discard handler for the TUI run and
+// restored afterwards; line-mode/non-TTY runs keep their stderr logs.
+func configureSlogSink(quiet bool) (restore func()) {
+	if !quiet {
+		return func() {}
+	}
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.DiscardHandler))
+	return func() { slog.SetDefault(prev) }
 }
 
 // EOF: "logging.go"

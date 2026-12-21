@@ -29,46 +29,54 @@ prints the option list in the style of the Go flag package; full
 .BR \-help /\-\-help /\fBwe help\fR
 prints description, commands, environment variables, flags and examples in
 English.
+.PP
+LLM requests can use HTTP or SOCKS5 proxies configured globally
+(\fBhttp-proxy\fR in \fIconfig.yaml\fR), per provider (\fBproxy\fR) or per
+model (\fBproxy\fR); priority is model > provider > global. Formats are
+\fIhttp://[user:password@]host[:port]\fR (default port 3128) and
+\fIsocks5://[user:password@]host[:port]\fR (default port 1080); credentials
+are optional, and proxy passwords are never logged or echoed. TUI
+\fB/config\fR (branch \fBmodels\fR and leaf \fBconfig:http-proxy\fR) shows
+format and default-port hints.
 .SH COMMANDS
 .TP
 .B run \fR[\fIflags\fR] \fIprompt\fR...
 Run one prompt through the tool-using agent loop and print the assistant text.
 .TP
-.B config \fR<subcommand> [options]
-Inspect or manage configuration. Subcommands:
-.BR init ,
-.BR show ,
-.BR validate ,
-.BR migrate ,
-.BR path ,
-.BR reset ,
-.BR edit ,
-.BR provider ,
-.BR model ,
-.BR wizard .
-.TP
-.B models \fR[search] [\-\-provider NAME] [\-\-json]
-List or search configured models.
+.B config \fR[<get|set|unset|show|validate|reload> ... | <branch> <operation> ...] [options]
+Single configuration/state tree shared with the TUI. Branches map to files:
+\fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR (\fImodels.yaml\fR),
+\fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR (\fImcp.yaml\fR),
+\fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR),
+\fBauth\fR (\fIauth.yaml\fR). Canonical leaf paths use
+\fB<branch>:<path>\fR (for example \fBconfig:theme\fR,
+\fBconfig:ui.lang\fR, \fBmodels:default-model\fR; an optional leading
+\fB/\fR is accepted). Without arguments on a TTY the interactive tree opens
+at the root (\fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR,
+typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels);
+without a TTY it prints usage. Direct forms: \fBget|set|unset <path>
+[<value>]\fR and \fBshow|validate|reload [<target>]\fR. Branch operations:
+\fBconfig show|validate|reload|redaction status|preview\fR;
+\fBmodels list|add|edit|remove|provider|model|energy|calibrate\fR;
+\fBkeys list|reset|--defaults|<action> <keys|default|disable>\fR;
+\fBmcp list|add|remove|enable|disable|expose|probe|call|login|logout\fR;
+\fBpermissions list|allow|deny|revoke|reset|read-all|all|mode\fR;
+\fBtrust status|allow|deny|reset|list\fR;
+\fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR.
+CLI-only file operations are \fBinit\fR, \fBpath\fR, \fBmigrate\fR,
+\fBedit\fR and \fBreset\fR. Removed top-level commands and aliases return
+a canonical hint without execution. Secret leaves are hidden in general
+get/show/list; only explicit \fBauth print-*\fR operations print
+credentials.
 .TP
 .B tui \fR[flags]
 Start the interactive terminal UI (also started by running we on a TTY).
 .TP
-.B permissions \fR<list|allow|deny|revoke|reset|mode> [options]
-View and manage permission rules (session/project/user) and the default
-permission mode; the same service is used by the TUI /permissions command.
-.TP
 .B audit \fR<list|export|path> [options]
 View or export the local append-only audit journal (\fI~/.we/audit/audit.jsonl\fR,
 mode 0600). Entries store normalized tool decision digests, mode, rule,
-approver and result plus subagent/config/redaction/trust/permission events;
+approver and result plus subagent/configuration/redaction/trust/permission events;
 raw arguments and secrets are never stored.
-.TP
-.B redaction \fR<status|preview|on|off> [options]
-Show or toggle sensitive-data masking (enabled by default) and preview the
-masked form of text without sending it.
-.TP
-.B auth \fR<status|set|login|logout|check|print-api-key|print-bearer-token> [options]
-Manage provider credentials in \fI~/.we/auth.yaml\fR (or \fIauth.json\fR as the second format; mode 0600).
 .TP
 .B snapshot \fR<list|restore> [options]
 List or restore pre-change file snapshots saved by write/edit tools under
@@ -136,13 +144,13 @@ Provider name; defaults to the configured default provider.
 Model identifier or \fIprovider/model[:thinking]\fR.
 .TP
 .BI \-\-api-key " KEY"
-API key override. Prefer environment variables or \fBwe auth set\fR.
+API key override. Prefer environment variables or \fBwe config auth set\fR.
 .TP
 .BI \-\-base-url " URL"
 Provider API base URL override.
 .TP
 .BI \-\-permission-mode " MODE"
-Permission mode: \fBask\fR, \fBaccept-edits\fR or \fBfull-access\fR.
+Permission mode: \fBchat\fR, \fBask\fR (alias \fBread-all\fR), \fBaccept-edits\fR or \fBfull-access\fR (alias \fBall\fR).
 .TP
 .B \-\-auto
 Allow all built-in tools (same as \fB\-\-permission-mode full-access\fR).
@@ -169,7 +177,7 @@ List configured models matching optional search text and exit.
 Maximum response tokens per model call.
 .TP
 .BI \-\-max-steps " N"
-Maximum model/tool steps.
+Maximum model/tool steps before a final text-only summary.
 .SH ENVIRONMENT
 .TP
 .B WE_AGENT_DIR
@@ -190,9 +198,6 @@ Session storage directory override.
 .B WE_LOG_LEVEL
 Logger level: debug, info, warn, error.
 .TP
-.B OPENCODE_API_KEY
-Credential for the opencode-go provider.
-.TP
 .B OPENAI_API_KEY
 Credential for OpenAI-compatible providers.
 .TP
@@ -207,21 +212,27 @@ Credential for Google Generative AI providers.
 User configuration (YAML is the default; JSON \fIconfig.json\fR is the second format).
 .TP
 .I ~/.we/auth.yaml
-Stored API credentials (mode 0600; JSON \fIauth.json\fR is supported as the second format; never stored in the configuration file).
+Stored API credentials (mode 0600; JSON \fIauth.json\fR is supported as the second format; never stored in the configuration fileuration file).
 .TP
 .I ~/.we/permissions.yaml
 Permission rules (mode 0600; JSON \fIpermissions.json\fR is supported; project grants are keyed by canonical workspace path).
-Stored API credentials (mode 0600; never stored in the configuration file).
+Stored API credentials (mode 0600; never stored in the configuration fileuration file).
 .TP
 .I ~/.we/sessions/
 Saved JSONL sessions.
 .TP
 .I ~/.we/audit/audit.jsonl
 Append-only local audit journal (mode 0600; override with WE_AUDIT_DIR).
+.TP
+.I ~/.we/lock/
+Write-lock files for configuration files (mode 0700; for example \fIconfig.yaml.lock\fR, \fImodels.yaml.lock\fR, mode 0600; project files use \fI.we/lock/\fR). Lock files are not created in configuration directories; legacy \fI*.lock\fR files are removed on the next write.
 .SH SECURITY
 we treats model output as untrusted. The zero-config default permission mode is
 chat: no tool action runs without explicit approval (once, session, project,
-or deny); --full-access/--yolo grants all powers for one run. File tools
+or deny); --full-access/--yolo grants all powers for one run. Short
+directives read-all (alias ask: read/grep/find/ls without approval) and all
+(alias full-access) are accepted by CLI, TUI and the permission-mode key;
+allow/deny/revoke read-all|all expand to rules with resource **. File tools
 resolve symlinks and reject paths outside the working directory and protected
 or secret files. Shell commands run under a guard (no su/sudo privilege
 escalation, destructive or network commands denied by default) with sanitized
@@ -238,11 +249,34 @@ work.
 we "explain internal/cmd"
 we --no-session -- "-leading dash prompt"
 we -p "explain internal/cmd"
-we run --model opencode-go/deepseek-v4.1-flash "list Go files"
-we config model default last
-we config wizard --provider local --api ollama --model llama3.1
-we config provider list --json
-we models --json
+we run --model local/llama3.1 "list Go files"
+we config
+we config get config:theme
+we config set config:theme gost
+we config set config:ui.lang ru
+we config set config:permission-mode ask
+we config set models:default-model local/llama3.1
+we config unset config:theme
+we config show
+we config show models
+we config validate
+we config reload
+we config models
+we config models list --json
+we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we config models energy local/q --power-watts 220 --energy-price-kwh 0.15
+we config models calibrate local/q --power-watts 220 --runs 3
+we config keys --defaults
+we config keys app.model.select "Ctrl+L, Alt+X"
+we config mcp list
+we config permissions read-all
+we config permissions all --scope session
+we config trust status
+we config auth status --provider anthropic
+we config redaction status --json
+we config redaction preview "alice@example.com"
+we config init
+we config edit
 we run -h
 we run --help
 .fi
@@ -251,15 +285,29 @@ The interactive TUI uses one command registry; every command below supports
 live completion and built-in help through \fB/help\fR, \fB/help <command>\fR and
 \fB/<command> \-h\fR/\fB\-\-help\fR (without executing the action):
 .PP
-Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/settings\fR, \fB/lang\fR, \fB/wizard\fR, \fB/theme\fR, \fB/hotkeys\fR.
-Permissions: \fB/permissions\fR, \fB/mode\fR, \fB/full-access\fR.
-Privacy: \fB/redaction\fR, \fB/preview-request\fR.
+Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR.
+.PP
+Privacy: \fB/preview-request\fR.
+.PP
+Web: \fB/web\fR (\fBon\fR enables built-in web_search/web_fetch in the current session, \fBoff\fR disables them; off by default at startup).
+.PP
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
-Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/trust\fR, \fB/mcp\fR, \fB/login\fR, \fB/logout\fR, \fB/copy\fR, \fB/changelog\fR.
-General: \fB/help\fR, \fB/search\fR, \fB/debug\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/changelog\fR.
+.PP
+General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Local read-only commands (no LLM call): \fB/pwd\fR shows the absolute session working directory; \fB/ls [ls-arguments...]\fR accepts the same arguments as \fBls\fR (\fB-l\fR, \fB-h\fR, \fB-a\fR, \fB-1\fR, \fB-R\fR, \fB--\fR and more) and passes them without a shell to the system \fBls\fR from \fBPATH\fR in the session working directory (leading \fB~/\fR expands; built-in fallback when \fBls\fR is unavailable). For \fB/ls\fR the \fB-h\fR/\fB--help\fR flags go to \fBls\fR; \fBwe\fR help is \fB/help /ls\fR. Output is a transcript service block (at most 200 lines); \fB@\fR at input searches files recursively (pi-style ranking, \fB.git\fR excluded, \fB.gitignore\fR respected).
+.PP
 Dynamic (when enabled): \fB/skill:<name>\fR and \fB/<prompt-template>\fR.
+.PP
+\fBauto-continue-at-usage-limit\fR (default false) waits for a provider usage-limit reset and retries the same request automatically (status line shows \fBRetrying (i/n) in Ns...\fR; Esc cancels). While output tokens stream, the status line shows \fB<rate>tok/s\fR after \fBWorking\fR (one decimal) using the \fBtps-window-seconds\fR sliding window (1..60, default 5; \fBwe config set config:tps-window-seconds 5\fR, \fB/config set config:tps-window-seconds 5\fR). \fB/config\fR opens the unified configuration/state tree shared with CLI: \fB/config <branch>\fR enters a branch, \fB/config <branch> <operation> [args]\fR runs a branch operation, and \fB/config get|set|unset <branch:path> [<value>]\fR or \fB/config show|validate|reload [<target>]\fR apply directly. Branches are \fBconfig\fR, \fBmodels\fR, \fBkeys\fR, \fBmcp\fR, \fBpermissions\fR, \fBtrust\fR and \fBauth\fR; canonical paths follow \fB<branch>:<path>\fR (for example \fBconfig:theme\fR, \fBconfig:ui.lang\fR, \fBconfig:permission-mode\fR, \fBmodels:default-model\fR). \fBTAB\fR/\fBShift+Tab\fR cycle candidates with \fB(i/N)\fR, typing filters, \fBEnter\fR opens/applies, \fBEsc\fR goes back/cancels. \fB/config models\fR covers providers, models, credentials, default-model, energy and calibration; \fB/config keys\fR lists/edits keybindings in \fB~/.we/keybindings.yaml\fR (created on first use; symbolic names or captured combinations) and \fB/config keys --defaults\fR writes defaults without a wizard. \fB/model\fR selects the active session model through the shared selection menu and does not change \fBmodels:default-model\fR (Ctrl+S default save is removed). Approval/trust prompts remain active. Subagents of the current turn are observable live: the full footer shows \fBsub:<running>/<total>\fR while working, a tab bar \fB1 main | 2 <id> <role> <glyph>\fR appears above the editor, \fBAlt+A\fR (or clicking \fBsub:\fR) opens the live subagent picker, \fBAlt+]\fR/\fBAlt+[\fR and \fBAlt+1..9\fR switch tabs, and each subagent tab is read-only (editor hidden, input ignored, \fBEsc\fR returns to main) with its own observation footer; the task prompt is shown in the editor area as one \fBexpand\fR rule (collapsed) or two \fBprompt\fR/\fBhide\fR rules with the text between them (\fBAlt+Down\fR or clicking the lower rule), and finished tabs close with \fBAlt+W\fR. JSON/RPC events include \fBsubagent_start\fR/\fBsubagent_end\fR and \fBagent_id\fR/\fBagent_role\fR. Multiple subagents may run in parallel (\fBlimits.parallel-subagents\fR); approvals are asked sequentially before launch and the tabs/badge show all concurrently running subagents.
 See \fIdoc/SPEC/SPEC-V-tui-commands.md\fR and \fIdoc/manual/guide.en.md\fR.
 .SH SEE ALSO
 .BR we-config (1),
-.BR we-auth (1),
-.BR we-run (1)
+.BR we-run (1),
+.BR we-tui (1),
+.BR we-session (1),
+.BR we-ext (1),
+.BR we-doctor (1),
+.BR we-pack (1)

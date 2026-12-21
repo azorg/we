@@ -8,8 +8,20 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/tools"
 )
+
+// effectiveToolSelection merges configured defaultTools/allow/deny with CLI
+// --tools overrides using pi-compatible rules (plain names replace the
+// inherited selection; +name/-name entries adjust it).
+func effectiveToolSelection(cfg config.Config, toolkit []string) ([]string, error) {
+	base, err := cfg.ToolSelectionSpecs()
+	if err != nil {
+		return nil, err
+	}
+	return config.MergeDefaultTools(base, toolkit), nil
+}
 
 func splitToolSpecs(values []string) []string {
 	var out []string
@@ -97,7 +109,14 @@ func filterToolRegistry(src *tools.Registry, builtins map[string]bool, toolsFlag
 			}
 		}
 	} else {
+		optional := map[string]bool{}
+		for _, n := range tools.OptionalBuiltinNames() {
+			optional[n] = true
+		}
 		for _, n := range names {
+			if optional[n] {
+				continue
+			}
 			keep[n] = true
 		}
 		for _, spec := range allow {
@@ -152,6 +171,54 @@ func builtinToolNames() map[string]bool {
 		set[n] = true
 	}
 	return set
+}
+
+func cloneToolRegistry(src *tools.Registry) *tools.Registry {
+	out := tools.NewRegistry()
+	if src == nil {
+		return out
+	}
+	for _, name := range src.Names() {
+		if tool, ok := src.Get(name); ok {
+			out.Register(tool)
+		}
+	}
+	return out
+}
+
+func optionalWebToolAllowed(name string, toolkit, exclude []string, noTools, noBuiltin bool) bool {
+	if noTools || noBuiltin {
+		return false
+	}
+	for _, spec := range splitToolSpecs(exclude) {
+		if toolNameMatches(spec, name) {
+			return false
+		}
+	}
+	for _, spec := range splitToolSpecs(toolkit) {
+		if strings.HasPrefix(spec, "-") && toolNameMatches(strings.TrimPrefix(spec, "-"), name) {
+			return false
+		}
+	}
+	return true
+}
+
+// withOptionalWebTools clones base and adds built-in web tools when enabled
+// by the session and not disabled by CLI tool flags.
+func withOptionalWebTools(base, all *tools.Registry, toolkit, exclude []string, noTools, noBuiltin bool) *tools.Registry {
+	out := cloneToolRegistry(base)
+	for _, name := range tools.OptionalBuiltinNames() {
+		if !optionalWebToolAllowed(name, toolkit, exclude, noTools, noBuiltin) {
+			continue
+		}
+		if _, ok := out.Get(name); ok {
+			continue
+		}
+		if tool, ok := all.Get(name); ok {
+			out.Register(tool)
+		}
+	}
+	return out
 }
 
 // EOF: "tools_filter.go"

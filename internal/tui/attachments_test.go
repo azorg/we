@@ -125,11 +125,16 @@ func TestLineModeCompleteLine(t *testing.T) {
 	}
 	s := &session{opts: Options{WorkDir: ws}, cfg: config.Default()}
 	line, cursor, ok := s.completeLine("/thi", 4)
-	if !ok || line != "/thinking " || cursor != len([]rune("/thinking ")) {
+	if !ok || line != "/thinking" || cursor != len([]rune("/thinking")) {
 		t.Fatalf("completeLine /thi = %q cursor=%d ok=%v", line, cursor, ok)
 	}
+	// Repeated TAB cycles through all matches and wraps without spaces.
+	line, cursor, ok = s.completeLine("/thi", 4)
+	if !ok || !strings.HasPrefix(line, "/") {
+		t.Fatalf("completeLine reset = %q cursor=%d ok=%v", line, cursor, ok)
+	}
 	line, cursor, ok = s.completeLine("@al", 3)
-	if !ok || line != "@alpha.txt " || cursor != len([]rune("@alpha.txt ")) {
+	if !ok || line != "@alpha.txt" || cursor != len([]rune("@alpha.txt")) {
 		t.Fatalf("completeLine @al = %q cursor=%d ok=%v", line, cursor, ok)
 	}
 	if _, _, ok := s.completeLine("hello", 5); ok {
@@ -170,8 +175,8 @@ func TestAtCompletionBoundaryFuzzyQuotedAndTilde(t *testing.T) {
 	s.completionDismissed = false
 	s.completionIdx = 0
 	s.handleKeyName(context.Background(), "tab", 0, nil)
-	if string(s.editBuffer) != "(@alpha.txt " {
-		t.Errorf("boundary tab accept lost wrapper: %q", string(s.editBuffer))
+	if string(s.editBuffer) != "(@alpha.txt" {
+		t.Errorf("boundary tab completion lost wrapper: %q", string(s.editBuffer))
 	}
 	if items := set("a@b"); len(items) != 0 {
 		t.Errorf("email a@b should not complete: %+v", items)

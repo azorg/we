@@ -6,12 +6,10 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -22,13 +20,6 @@ import (
 	"github.com/azorg/we/internal/tools"
 )
 
-const (
-	defaultMaxTokens = 2048
-	defaultMaxSteps  = 20
-	maxContextBytes  = 32 * 1024
-	maxToolOutput    = 16 * 1024
-)
-
 type runner struct{}
 
 // Run executes one user prompt through the tool-using agent loop.
@@ -36,232 +27,43 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error) {
 	return runner{}.Run(ctx, opts, prompt)
 }
 
-// Run implements Loop.
+// Run implements Loop using a fresh stateful Agent (compatibility wrapper).
 func (runner) Run(ctx context.Context, opts Options, prompt string) (Result, error) {
-	if opts.Client == nil {
-		return Result{}, fmt.Errorf("core: missing LLM client")
-	}
-	if strings.TrimSpace(prompt) == "" {
-		return Result{}, fmt.Errorf("core: empty prompt")
-	}
-	if opts.WorkDir == "" {
-		opts.WorkDir = "."
-	}
-	workDir, err := filepath.Abs(opts.WorkDir)
+	agent, err := NewAgent(opts)
 	if err != nil {
-		return Result{}, fmt.Errorf("core: resolve workdir: %w", err)
-	}
-	if opts.Model == "" {
-		opts.Model = llm.DefaultOpenCodeGoModel
-	}
-	if opts.MaxTokens <= 0 {
-		opts.MaxTokens = defaultMaxTokens
-	}
-	if opts.MaxSteps <= 0 {
-		opts.MaxSteps = defaultMaxSteps
-	}
-	if opts.Mode == "" {
-		opts.Mode = PermissionChat
-	}
-	if opts.ManagedPolicy != nil {
-		if opts.ManagedPolicy.RequireSandbox && tools.SandboxKind() == "none" {
-			return Result{}, fmt.Errorf("core: managed policy requires an OS sandbox, but none is available")
-		}
-		if capped := opts.ManagedPolicy.CapMode(string(opts.Mode)); capped != string(opts.Mode) {
-			opts.Mode = PermissionMode(capped)
-		}
-	}
-	if err := validateAttachments(opts); err != nil {
 		return Result{}, err
 	}
-	if opts.SessionMaxDuration > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, opts.SessionMaxDuration)
-		defer cancel()
-	}
-	reg := opts.Registry
-	if reg == nil {
-		reg = tools.NewBuiltins()
-	}
-	re := opts.Redaction
-	if re == nil {
-		re = redact.NewDefault()
-	}
+	return agent.Run(ctx, prompt, opts.Attachments)
+}
 
-	system := opts.SystemPrompt
-	if system == "" {
-		system = buildSystemPrompt(workDir, opts.NoContextFiles)
-	}
-	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
-		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
-	}
-	messages := make([]llm.Message, 0, len(opts.History)+1)
-	for _, msg := range opts.History {
-		messages = append(messages, maskMessage(re, msg))
-	}
-	var userContent any = re.Mask(prompt)
-	if len(opts.Attachments) > 0 {
-		blocks := make([]llm.ContentBlock, 0, len(opts.Attachments)+1)
-		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: re.Mask(prompt)})
-		blocks = append(blocks, opts.Attachments...)
-		userContent = blocks
-	}
-	messages = append(messages, llm.Message{Role: "user", Content: userContent})
+// stepLimitFallbackText is a normal assistant status message used when the
+// finalization response is empty or unavailable; it is not an execution error.
+func stepLimitFallbackText(maxSteps int) string {
+	return fmt.Sprintf("Stopped at the step limit (%d). Partial work is preserved in the transcript; send another message (for example \"continue\") to continue.", maxSteps)
+}
 
-	var usage Usage
-	emit := func(ev Event) {
-		if opts.OnEvent != nil {
-			opts.OnEvent(ev)
+// finalizationCauseText describes why the step-limit finalization fell back to
+// the status message (empty response or provider error) so the cause stays
+// observable in the transcript instead of being silently discarded.
+func finalizationCauseText(cause string, causeErr error) string {
+	switch cause {
+	case finalizationCauseEmptyResponse:
+		return "The final summary request returned an empty response."
+	case finalizationCauseProviderError:
+		if causeErr != nil {
+			return fmt.Sprintf("The final summary request failed: provider error: %v.", causeErr)
 		}
+		return "The final summary request failed: provider error."
 	}
-	for step := 0; step < opts.MaxSteps; step++ {
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			if opts.SessionMaxDuration > 0 {
-				return Result{Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
-			}
-			return Result{Usage: usage}, ctx.Err()
-		}
-		// Recompute tool definitions each step so tools registered dynamically
-		// (for example deferred MCP tools enabled by tool_search) are visible.
-		toolDefs := toolDefinitions(reg, opts.Subagents != nil)
-		outbound := maskRequest(re, llm.Request{
-			Model:     opts.Model,
-			MaxTokens: opts.MaxTokens,
-			System:    system,
-			Messages:  messages,
-			Tools:     toolDefs,
-			Thinking:  opts.Thinking,
-		})
-		var textDec, thinkDec *redact.StreamDecoder
-		onDelta := func(d llm.Delta) {
-			if d.Text == "" {
-				return
-			}
-			if d.Type == "thinking" {
-				if thinkDec == nil {
-					thinkDec = re.StreamDecoder()
-				}
-				if out := thinkDec.Write(d.Text); out != "" {
-					emit(Event{Type: EventThinkingDelta, Delta: out})
-				}
-				return
-			}
-			if textDec == nil {
-				textDec = re.StreamDecoder()
-			}
-			if out := textDec.Write(d.Text); out != "" {
-				emit(Event{Type: EventTextDelta, Delta: out})
-			}
-		}
-		callStart := time.Now()
-		var resp *llm.Response
-		if sc, ok := opts.Client.(llm.StreamingClient); ok {
-			resp, err = sc.MessagesStream(ctx, outbound, onDelta)
-		} else {
-			resp, err = opts.Client.Messages(ctx, outbound)
-		}
-		callDur := time.Since(callStart)
-		if err != nil {
-			if errors.Is(ctx.Err(), context.DeadlineExceeded) && opts.SessionMaxDuration > 0 {
-				return Result{Usage: usage}, fmt.Errorf("core: session duration limit exceeded (%s)", opts.SessionMaxDuration)
-			}
-			return Result{Usage: usage}, err
-		}
-		if textDec != nil {
-			if rest := textDec.Flush(); rest != "" {
-				emit(Event{Type: EventTextDelta, Delta: rest})
-			}
-		}
-		if thinkDec != nil {
-			if rest := thinkDec.Flush(); rest != "" {
-				emit(Event{Type: EventThinkingDelta, Delta: rest})
-			}
-		}
-		if reqJSON, err := json.Marshal(outbound); err == nil {
-			usage.RequestBytes += len(reqJSON)
-		}
-		usage = addUsage(usage, resp.Usage)
-		usage.ResponseBytes += resp.WireBytes
-		usage.DurationMs += callDur.Milliseconds()
-		usage = accountCost(usage, opts.Pricing, resp.Usage, callDur)
-		totalTokens := usage.TotalTokens
-		if totalTokens == 0 {
-			totalTokens = usage.InputTokens + usage.OutputTokens
-		}
-		if opts.SessionMaxTokens > 0 && totalTokens > opts.SessionMaxTokens {
-			return Result{Usage: usage}, fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, opts.SessionMaxTokens)
-		}
-		if opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > opts.SessionMaxCost {
-			return Result{Usage: usage}, fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, opts.SessionMaxCost, usage.Currency)
-		}
-		// Keep the model-visible (masked) content in history; decode only the
-		// values needed for tool execution and final user output.
-		maskedAssistant := maskMessage(re, llm.Message{Role: "assistant", Content: resp.Content})
-		messages = append(messages, maskedAssistant)
+	return ""
+}
 
-		var toolUses []llm.ContentBlock
-		for _, block := range resp.Content {
-			if block.Type == "tool_use" {
-				toolUses = append(toolUses, block)
-			}
-		}
-		if len(toolUses) == 0 {
-			text := re.Unmask(resp.Text())
-			if strings.TrimSpace(text) == "" {
-				return Result{}, fmt.Errorf("core: model returned no text content")
-			}
-			return Result{Text: text, Messages: messages, Usage: usage}, nil
-		}
-
-		results := make([]llm.ContentBlock, len(toolUses))
-		allAgents := len(toolUses) > 0
-		for _, call := range toolUses {
-			if call.Name != "agent" {
-				allAgents = false
-				break
-			}
-		}
-		if allAgents && opts.MaxParallelSubagents > 1 && len(toolUses) > 1 && opts.Approver == nil {
-			sem := make(chan struct{}, opts.MaxParallelSubagents)
-			var wg sync.WaitGroup
-			for i, call := range toolUses {
-				i, call := i, call
-				wg.Add(1)
-				go func() {
-					defer wg.Done()
-					sem <- struct{}{}
-					defer func() { <-sem }()
-					decoded := call
-					decoded.Input = unmaskJSON(re, call.Input)
-					results[i] = executeTool(ctx, opts, reg, decoded)
-				}()
-			}
-			wg.Wait()
-			for i, call := range toolUses {
-				result := results[i]
-				if result.IsError {
-					emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
-				}
-				emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
-				result.Content = re.Mask(result.Content)
-				results[i] = result
-			}
-		} else {
-			for i, call := range toolUses {
-				decoded := call
-				decoded.Input = unmaskJSON(re, call.Input)
-				result := executeTool(ctx, opts, reg, decoded)
-				if result.IsError {
-					emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true})
-				}
-				emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError})
-				result.Content = re.Mask(result.Content)
-				results[i] = result
-			}
-		}
-		messages = append(messages, llm.Message{Role: "user", Content: results})
-	}
-	return Result{}, fmt.Errorf("core: step limit (%d) exceeded", opts.MaxSteps)
+func stepLimitFallbackResult(re *redact.Engine, maxSteps int, messages []llm.Message, usage Usage) Result {
+	text := stepLimitFallbackText(maxSteps)
+	messages = append(messages, maskMessage(re, llm.Message{
+		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+	}))
+	return Result{Text: text, Messages: messages, Usage: usage}
 }
 
 // validateAttachments checks image attachments and model input capabilities.
@@ -315,11 +117,11 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	if err != nil {
 		return llm.Request{}, fmt.Errorf("core: resolve workdir: %w", err)
 	}
-	if opts.Model == "" {
-		opts.Model = llm.DefaultOpenCodeGoModel
+	if strings.TrimSpace(opts.Model) == "" {
+		return llm.Request{}, fmt.Errorf("core: missing model")
 	}
 	if opts.MaxTokens <= 0 {
-		opts.MaxTokens = defaultMaxTokens
+		opts.MaxTokens = DefaultMaxTokens
 	}
 	if opts.Mode == "" {
 		opts.Mode = PermissionChat
@@ -329,7 +131,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	}
 	reg := opts.Registry
 	if reg == nil {
-		reg = tools.NewBuiltins()
+		reg = tools.NewDefaultBuiltins()
 	}
 	re := opts.Redaction
 	if re == nil {
@@ -365,19 +167,41 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	}), nil
 }
 
-// executeTool checks permissions and runs one tool_use block.
-func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock) (result llm.ContentBlock) {
-	result = llm.ContentBlock{
-		Type:      "tool_result",
-		ToolUseID: call.ID,
-	}
+// beginToolCall emits the start events and extension hooks for one tool call
+// and returns its normalized resource string.
+func beginToolCall(opts Options, call llm.ContentBlock) string {
 	if opts.OnEvent != nil {
 		opts.OnEvent(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
 	}
 	resource := tools.CallResource(call.Name, call.Input)
+	emitExtension(opts, "tool_call", map[string]any{"tool": call.Name, "input": string(call.Input)})
+	emitExtension(opts, "tool_execution_start", map[string]any{"tool": call.Name, "input": string(call.Input)})
+	return resource
+}
+
+// executeTool checks permissions and runs one tool_use block. nextSubagent,
+// when non-nil, allocates the identifier and event sink of an "agent" tool
+// call (the parent loop owns the identifier counter).
+func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, nextSubagent func() (string, func(Event))) llm.ContentBlock {
+	resource := beginToolCall(opts, call)
 	out := authorizeToolDetailed(ctx, opts, call, resource)
+	return executeAuthorizedTool(ctx, opts, reg, call, resource, out, nextSubagent)
+}
+
+// executeAuthorizedTool runs one already-authorized tool call, recording audit
+// and extension result events. Splitting authorization from execution lets the
+// parallel subagent batch ask approvals sequentially before launching workers.
+func executeAuthorizedTool(ctx context.Context, opts Options, reg *tools.Registry, call llm.ContentBlock, resource string, out authOutcome, nextSubagent func() (string, func(Event))) (result llm.ContentBlock) {
+	result = llm.ContentBlock{
+		Type:      "tool_result",
+		ToolUseID: call.ID,
+	}
 	defer func() {
 		recordToolAudit(opts, call, resource, out, result)
+		payload := map[string]any{"tool": call.Name, "output": result.Content, "is_error": result.IsError}
+		emitExtension(opts, "tool_execution_update", payload)
+		emitExtension(opts, "tool_result", payload)
+		emitExtension(opts, "tool_execution_end", payload)
 	}()
 	if out.err != nil {
 		result.Content = truncateToolOutput("permission denied: " + out.err.Error())
@@ -400,18 +224,15 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 			result.IsError = true
 			return result
 		}
-		textOut, serr := opts.Subagents(ctx, SubagentRequest{
-			Role: in.Role, Model: in.Model, Prompt: in.Prompt, ParentModel: opts.Model,
-		})
+		textOut, serr := opts.Subagents(ctx, newSubagentRequest(opts, in.Role, in.Model, in.Prompt, nextSubagent))
 		if serr != nil {
 			result.Content = truncateToolOutput("subagent error: " + serr.Error())
 			result.IsError = true
 			return result
 		}
 		result.Content = truncateToolOutput(textOut)
-		if opts.OnEvent != nil {
-			opts.OnEvent(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content})
-		}
+		// The batch loop emits the single tool_end event with the measured
+		// duration; emitting another one here duplicated tool_result records.
 		return result
 	}
 	toolOut, err := reg.ExecuteWithPolicy(tools.WithLimits(ctx, opts.ToolLimits), opts.WorkDir, call.Name, call.Input, out.policy)
@@ -423,6 +244,20 @@ func executeTool(ctx context.Context, opts Options, reg *tools.Registry, call ll
 	result.Content = truncateToolOutput(toolOut.Output)
 	result.IsError = toolOut.IsError
 	return result
+}
+
+// newSubagentRequest builds the runner request for one "agent" tool call,
+// assigning the subagent identifier and the event sink that forwards subagent
+// events to Options.SubagentEvents.
+func newSubagentRequest(opts Options, role, model, prompt string, nextSubagent func() (string, func(Event))) SubagentRequest {
+	req := SubagentRequest{
+		Role: role, Model: model, Prompt: prompt, ParentModel: opts.Model,
+		ReportUsage: opts.SubagentUsage,
+	}
+	if nextSubagent != nil {
+		req.ID, req.Emit = nextSubagent()
+	}
+	return req
 }
 
 type authOutcome struct {
@@ -514,7 +349,7 @@ func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBloc
 	if opts.Approver == nil {
 		return authOutcome{
 			policy: tools.StrictPolicy(),
-			denial: fmt.Sprintf("permission denied: %s requires explicit approval in mode %s (use --full-access/--yolo or we permissions allow)", call.Name, opts.Mode),
+			denial: fmt.Sprintf("permission denied: %s requires explicit approval in mode %s (use --full-access/--yolo or we config permissions allow)", call.Name, opts.Mode),
 			rule:   "mode:" + string(opts.Mode),
 			code:   "approval_required",
 		}
@@ -546,6 +381,19 @@ func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBloc
 		if opts.Permissions != nil {
 			if _, err := opts.Permissions.Grant(scope, call.Name, resource, perm.Allow); err != nil {
 				return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: store rule: " + err.Error(), rule: "approval:" + label, code: "store_error"}
+			}
+		}
+		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:" + label, approver: "user"}
+	case ApprovalShellSession, ApprovalShellProject:
+		scope := perm.Session
+		label := "shell-session"
+		if decision == ApprovalShellProject {
+			scope = perm.Project
+			label = "shell-project"
+		}
+		if opts.Permissions != nil {
+			if _, err := opts.Permissions.Grant(scope, call.Name, "*", perm.Allow); err != nil {
+				return authOutcome{policy: tools.StrictPolicy(), denial: "permission denied: store shell rule: " + err.Error(), rule: "approval:" + label, code: "store_error"}
 			}
 		}
 		return authOutcome{allowed: true, policy: tools.ApprovedPolicy(), rule: "approval:" + label, approver: "user"}
@@ -829,15 +677,47 @@ func accountCost(u Usage, p Pricing, raw map[string]any, dur time.Duration) Usag
 	}
 	cost := (float64(billableIn)*p.InputCost + float64(out)*p.OutputCost +
 		float64(cached)*p.CacheReadCost + float64(cacheWrite)*p.CacheWriteCost) / 1e6
-	if p.PowerWatts > 0 && p.EnergyPriceKWh > 0 {
-		kwh := p.PowerWatts * dur.Seconds() / 3600 / 1000
-		u.EnergyKWh += kwh
-		cost += kwh * p.EnergyPriceKWh
+	var kwh float64
+	if p.EnergyJPerToken > 0 {
+		if total := energyTokenCount(raw, in, out, cached, cacheWrite); total > 0 {
+			kwh = float64(total) * p.EnergyJPerToken / 3_600_000
+		}
+	} else if p.PowerWatts > 0 && dur > 0 {
+		kwh = p.PowerWatts * dur.Seconds() / 3_600_000
 	}
-	u.Cost += cost
-	u.CostKnown = true
+	if kwh > 0 {
+		u.EnergyKWh += kwh
+		if p.EnergyPriceKWh > 0 {
+			cost += kwh * p.EnergyPriceKWh
+		}
+	}
+	if p.HasMonetaryTariff() {
+		u.Cost += cost
+		u.CostKnown = true
+	}
 	u.Currency = p.CurrencyOrDefault()
 	return u
+}
+
+// energyTokenCount returns the total processed tokens for one call: input
+// (including cached input once, without double counting) plus output.
+func energyTokenCount(raw map[string]any, in, out, cached, cacheWrite int) int {
+	if len(raw) == 0 {
+		return in + out
+	}
+	prompt := in
+	if hasUsageKey(raw, "prompt_tokens") {
+		if cached > prompt {
+			prompt = cached
+		}
+	} else {
+		prompt = in + cached + cacheWrite
+	}
+	total := prompt + out
+	if total == 0 {
+		total = findUsageInt(raw, "total_tokens", "totalTokenCount")
+	}
+	return total
 }
 
 func addUsage(dst Usage, raw map[string]any) Usage {
@@ -855,23 +735,24 @@ func addUsage(dst Usage, raw map[string]any) Usage {
 	return dst
 }
 
-// maskRequest returns a copy of req with sensitive text replaced by placeholders.
+// maskRequest returns a copy of req with sensitive text replaced by placeholders
+// in the provider-facing representation (escaped markers decoded literally).
 func maskRequest(re *redact.Engine, req llm.Request) llm.Request {
 	if re == nil || !re.Enabled() {
 		return req
 	}
 	out := req
-	out.System = re.Mask(req.System)
+	out.System = re.MaskForProvider(req.System)
 	if len(req.Messages) > 0 {
 		out.Messages = make([]llm.Message, len(req.Messages))
 		for i, msg := range req.Messages {
-			out.Messages[i] = maskMessage(re, msg)
+			out.Messages[i] = maskMessageProvider(re, msg)
 		}
 	}
 	if len(req.Tools) > 0 {
 		out.Tools = make([]llm.Tool, len(req.Tools))
 		for i, t := range req.Tools {
-			t.Description = re.Mask(t.Description)
+			t.Description = re.MaskForProvider(t.Description)
 			out.Tools[i] = t
 		}
 	}
@@ -879,24 +760,36 @@ func maskRequest(re *redact.Engine, req llm.Request) llm.Request {
 }
 
 func maskMessage(re *redact.Engine, msg llm.Message) llm.Message {
+	return maskMessageWith(re, msg, false)
+}
+
+func maskMessageProvider(re *redact.Engine, msg llm.Message) llm.Message {
+	return maskMessageWith(re, msg, true)
+}
+
+func maskMessageWith(re *redact.Engine, msg llm.Message, provider bool) llm.Message {
+	mask := re.Mask
+	if provider {
+		mask = re.MaskForProvider
+	}
 	out := msg
 	switch content := msg.Content.(type) {
 	case string:
-		out.Content = re.Mask(content)
+		out.Content = mask(content)
 	case []llm.ContentBlock:
 		blocks := make([]llm.ContentBlock, len(content))
 		for i, b := range content {
 			if b.Text != "" {
-				b.Text = re.Mask(b.Text)
+				b.Text = mask(b.Text)
 			}
 			if b.Thinking != "" {
-				b.Thinking = re.Mask(b.Thinking)
+				b.Thinking = mask(b.Thinking)
 			}
 			if b.Content != "" {
-				b.Content = re.Mask(b.Content)
+				b.Content = mask(b.Content)
 			}
 			if len(b.Input) > 0 {
-				b.Input = maskJSON(re, b.Input)
+				b.Input = maskJSONWith(re, b.Input, mask)
 			}
 			blocks[i] = b
 		}
@@ -906,14 +799,18 @@ func maskMessage(re *redact.Engine, msg llm.Message) llm.Message {
 }
 
 func maskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
+	return maskJSONWith(re, raw, re.Mask)
+}
+
+func maskJSONWith(re *redact.Engine, raw json.RawMessage, fn func(string) string) json.RawMessage {
 	if re == nil || !re.Enabled() || len(raw) == 0 {
 		return raw
 	}
 	var value any
 	if err := json.Unmarshal(raw, &value); err != nil {
-		return json.RawMessage(re.Mask(string(raw)))
+		return json.RawMessage(fn(string(raw)))
 	}
-	value = mapJSONStrings(value, re.Mask)
+	value = mapJSONStrings(value, fn)
 	data, err := json.Marshal(value)
 	if err != nil {
 		return raw
@@ -935,6 +832,16 @@ func unmaskJSON(re *redact.Engine, raw json.RawMessage) json.RawMessage {
 		return raw
 	}
 	return data
+}
+
+// decodeToolInput unmasks known placeholders in raw tool arguments and
+// returns any unresolved placeholder tokens left after decoding.
+func decodeToolInput(re *redact.Engine, raw json.RawMessage) (json.RawMessage, []string) {
+	decoded := unmaskJSON(re, raw)
+	if re == nil || !re.Enabled() || len(decoded) == 0 {
+		return decoded, nil
+	}
+	return decoded, re.Unresolved(string(decoded))
 }
 
 func mapJSONStrings(value any, fn func(string) string) any {

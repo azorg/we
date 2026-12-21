@@ -1,8 +1,23 @@
 # Руководство автора расширений
 
 Это руководство описывает платформу расширений `we`: манифест, права,
-API рантаймов, упаковку, подпись и диагностику. Платформа поддерживает
+API рантаймов, вызовы возможностей, события, флаги, команды, провайдеры,
+рендереры, упаковку, подпись и диагностику. Платформа поддерживает
 расширения `prompt`, `skill`, `lua`, `go`, `python` и `mcp`.
+
+## Способы расширения
+
+`we` поддерживает несколько способов добавить возможности; выбор зависит
+от того, нужен ли отдельный процесс, сторонний сервер или встроенный
+инструмент:
+
+| Способ | Где исполняется | Интерфейс | Когда выбирать |
+|---|---|---|---|
+| Внешний MCP-сервер | отдельный процесс или HTTP-endpoint | JSON-RPC 2.0 (stdio/Streamable HTTP), `initialize`/`tools/list`/`tools/call` | сторонний сервер, `we-mcp-firefox`, замена без пересборки `we` |
+| Lua-расширение | в процессе `we`, песочница `gopher-lua` | `register`/`invoke`/`event`, capability-API | встроенные инструменты, команды, хуки и флаги без отдельного процесса |
+| Go/Python-расширение | отдельный процесс в Linux bubblewrap | JSON-RPC 2.0 stdio | тяжёлая логика на Go/Python с явными правами |
+| Prompt-расширение | шаблоны в `we` | `prompt.md` и `prompts/*.md`, `/name` | «одного промпта» без кода |
+| Skill-расширение | инструкции и ресурсы | `SKILL.md`, `/skill:<name>` | повторяемые инструкции и материалы |
 
 ## Быстрый старт
 
@@ -17,7 +32,7 @@ we ext list
 Расширения, созданные `we ext new`, по умолчанию находятся в
 `~/.we/ext/<name>` и включены, если не отключены в `~/.we/extensions.yaml`.
 Проектные расширения из `.we/ext/<name>` загружаются только после
-`we trust allow <path>`. Для переключения используйте
+`we config trust allow <path>`. Для переключения используйте
 `we ext disable <name>` / `we ext enable <name>`, для удаления каталога —
 `we ext uninstall <name> --yes`.
 
@@ -35,12 +50,38 @@ we ext list
 | `description` | да | Строка или отображение `{ru: ..., en: ...}` |
 | `entry` | да | Файл входа относительно каталога расширения |
 | `permissions` | нет | Явная карта возможностей (deny by default) |
-| `provides` | нет | Объявленные tools, commands, hooks или providers |
+| `provides` | нет | Объявленные tools, commands, hooks, providers и renderers |
 | `flags` | нет | Длинные CLI-флаги, регистрируемые расширением |
 
 Неизвестные или неверные значения сообщает `we ext lint`; `--json` печатает
 машиночитаемую диагностику. Wildcard-значения `*` в правах `fs`, `net`,
 `exec` и `secrets` отклоняются.
+
+```yaml
+name: mytool
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Example tool
+  ru: Пример инструмента
+entry: main.lua
+permissions:
+  fs:
+    read: [README.md]
+    write: [out.txt]
+  net: [api.example.com]
+  model: true
+  agent: [worker]
+  storage: true
+provides:
+  tools: [mytool_echo]
+  commands: [mytool_info]
+  hooks: [agent_end]
+  providers: []
+  renderers: []
+flags: ["--mytool-mode"]
+```
 
 ## Права и песочница
 
@@ -69,43 +110,207 @@ permissions:
 - Без bubblewrap процессные рантаймы завершаются явной ошибкой
   `runtime unavailable`; небезопасного fallback нет.
 - Расширения не расширяют права родительского агента и не могут писать
-  конфигурацию агента, trust- или approval-хранилища.
+  конфигурацию агента, trust- или approval-хранилища. Хранилище расширения
+  находится в `~/.we/ext-state/<name>.json` с режимом `0600` и доступно
+  только через возможности `storage.get`/`storage.set`.
 
 ## API рантаймов
 
 ### Capability API
 
-Lua-расширения получают deny-by-default помощники возможностей с проверкой
-по `manifest.permissions`:
+Вызовы возможностей проверяются по `manifest.permissions` и правилам хоста
+до выполнения обработчика; отсутствие прав или обработчиков завершается
+отказом с структурированной ошибкой. Обработчики хоста проверяют схему
+конфигурации и правила offline/proxy/redaction, а ошибки и таймауты не
+роняют ядро.
 
-- `we.fs.read(path)` / `we.fs.write(path, content)` / `we.fs.list(path)`:
-  путь должен быть внутри workspace и указан в `permissions.fs.read` или
-  `permissions.fs.write` (относительные пути разрешаются от workspace);
-- `we.exec.run(command, argsTable)`: команда должна быть в
-  `permissions.exec`; запуск с очищенным окружением и таймаутом;
-- `we.secrets.get(name)`: возвращает значение окружения только если `name`
-  указан в `permissions.secrets`;
-- `we.permission(name)` сообщает объявленные права; `we.log`/`json` — как
-  описано ниже;
-- `we.ui.notify(text)`, `we.ui.setStatus(text)`, `we.ui.setWidget("above"|"below", text)`,
-  `we.ui.setHeader(text)`, `we.ui.setFooter(text)`, `we.ui.setWorkingMessage(text)`,
-  `we.ui.setWorkingIndicator(text)`, `we.ui.setHiddenThinkingLabel(text)`,
-  `we.ui.select(title, options)`, `we.ui.confirm(title)`,
-  `we.ui.input(title, defaultValue)`, `we.ui.editor(title, initial)` дают
-  доступ к UI-API TUI (диалоги требуют raw-режим TUI).
+| Группа | Методы | Право |
+|---|---|---|
+| Конфигурация | `config.get(key)`, `config.set(key, value)`, `config.schema()` | листья ветки `config` по схеме; секретные значения маскируются |
+| Сеть | `net.request(url)` или `net.request({method, url, body, headers})` | шаблоны доменов `permissions.net`; учет offline/proxy/redaction |
+| Модель | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
+| Агент | `agent.spawn(role, prompt, opts)` | имена ролей `permissions.agent`; использует субагентский runner и роли |
+| Сессия | `session.messages()` | копия сообщений текущей сессии только для чтения |
+| Хранилище | `storage.get(key)`, `storage.set(key, value)` | файл расширения `~/.we/ext-state/<name>.json`, режим `0600` |
+| События | `events.emit(name, payload)`, `on(event, handler)` | внутренние события доставляются подписчикам хуков |
+| Файлы | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | пути чтения/записи `permissions.fs` внутри workspace |
+| Команды | `we.exec.run(command, args)` | команды `permissions.exec` |
+| Секреты | `we.secrets.get(name)` | имена окружения `permissions.secrets` |
+| Интроспекция | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | песочница логов и JSON-помощники |
+| UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | необязательный TUI UI-мост; диалоги требуют raw-режим TUI |
 
-Go/Python-расширения получают объявленные в `permissions.secrets`
-переменные окружения внутри песочницы; сеть включается только при
-`permissions.net`. Зарегистрированные `commands` появляются как TUI-команды
-`/<name>`; вызов отправляет `invoke` с `name = "command:<name>"` и
-`arguments = {"args": [...]}`.
+Lua-расширения получают эти помощники в `we` и глобальные функции
+регистрации, описанные ниже. Go- и Python-расширения вызывают те же
+операции как JSON-RPC запросы к хосту (`config.get`, `config.set`,
+`config.schema`, `net.request`, `model.complete`, `agent.spawn`,
+`session.messages`, `storage.get`, `storage.set`, `events.emit`,
+`permission`) и UI-запросы (`ui.notify`, `ui.status`, `ui.widget`,
+`ui.header`, `ui.footer`, `ui.workingMessage`, `ui.workingIndicator`,
+`ui.hiddenThinkingLabel`, `ui.select`, `ui.confirm`, `ui.input`,
+`ui.editor`); мост `UIHost` хоста передаёт их в активный TUI. Ошибочные
+вызовы UI или возможностей возвращают структурированные ошибки JSON-RPC
+без утечки секретов.
+
+### API MCP-сервера
+
+`we` — MCP-клиент: он запускает внешние stdio-серверы и подключается к
+HTTP-endpoint'ам, но не содержит встроенного MCP-сервера и подкоманды
+`we mcp-server`. Внешний сервер — отдельный процесс или endpoint; его
+установка, подключение и замена требуют только конфигурации и не требуют
+изменения и пересборки исполняемого файла `we`.
+
+#### Транспорт и протокол
+
+- stdio: построчный JSON-RPC 2.0 через stdin/stdout; stdout — только
+  сообщения протокола, диагностика — в stderr (клиент его отбрасывает).
+- Streamable HTTP/SSE: JSON-RPC 2.0 через POST на `url` с заголовками
+  `headers`; SSE-ответы и OAuth поддерживаются.
+- Клиент `we` объявляет `protocolVersion` `2024-11-05` и после
+  `initialize` отправляет уведомление `notifications/initialized`.
+
+| Метод | Параметры | Результат |
+|---|---|---|
+| `initialize` | `{protocolVersion, capabilities, clientInfo}` | `{protocolVersion, capabilities, serverInfo}` |
+| `tools/list` | `{}` | `{tools: [{name, description, inputSchema}]}` |
+| `tools/call` | `{name, arguments}` | `{content: [{type: "text", text}], isError}` |
+
+`inputSchema` инструмента — JSON Schema объекта аргументов; `content` —
+массив блоков результата (текстовый блок `{"type": "text", "text": ...}`),
+`isError: true` означает ошибку инструмента. Неизвестный метод и неверные
+параметры возвращаются как JSON-RPC-ошибка с кодом `-32601` или `-32602`.
+
+#### Конфигурация
+
+Поля сервера в `mcp.yaml` (JSON `mcp.json` — второй формат):
+
+| Поле | Назначение |
+|---|---|
+| `command`, `args`, `env`, `cwd` | stdio-процесс: исполняемый файл, аргументы, переменные окружения, рабочий каталог |
+| `url`, `headers` | HTTP/SSE-endpoint и дополнительные заголовки |
+| `exposure` | `direct` (инструменты видны сразу), `codemode` или `deferred` (поиск через `tool_search`) |
+| `enabled` | включение и отключение сервера (`we config mcp enable`/`disable`) |
+| `oauth` | параметры OAuth для HTTP: `client-id`, `client-secret`, `callback-port`, `auth-server-metadata-url`, `scope` |
+
+Файл `~/.we/mcp.yaml` задаёт пользовательские серверы, проектный
+`.we/mcp.yaml` загружается только после доверия проекту и переопределяет
+одноимённые серверы; `--no-mcp` отключает все MCP-серверы.
+
+Расширение `runtime: mcp` — только конфигурация: `manifest.yaml`
+объявляет `entry` (например `servers.yaml`), который читается как
+`mcp.yaml`. Серверы включённых пользовательских расширений (`~/.we/ext`) и
+доверенных проектных (`.we/ext`) добавляются к явным файлам; одноимённый
+сервер из `~/.we/mcp.yaml` или `.we/mcp.yaml` имеет приоритет,
+`--no-extensions` отключает серверы расширений. Невалидный сервер
+расширения пропускается с предупреждением.
+
+```yaml
+name: echo-mcp
+version: 0.1.0
+api_version: "1"
+runtime: mcp
+description: Echo MCP server
+entry: servers.yaml
+permissions: {}
+provides: {}
+```
+
+```yaml
+# servers.yaml
+servers:
+  echo:
+    command: python3
+    args: [mcp_echo.py]
+    exposure: direct
+```
+
+#### Минимальный stdio-сервер
+
+Файл `mcp_echo.py` реализует обязательные методы; пример подключается
+командой `we config mcp add echo --command python3 --arg mcp_echo.py`:
+
+```python
+#!/usr/bin/env python3
+import json
+import sys
+
+TOOLS = [{
+    "name": "echo",
+    "description": "Echo text",
+    "inputSchema": {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+    },
+}]
+
+for line in sys.stdin:
+    req = json.loads(line)
+    if "id" not in req:
+        continue
+    method = req.get("method")
+    rid = req["id"]
+    params = req.get("params") or {}
+    if method == "initialize":
+        result = {
+            "protocolVersion": params.get("protocolVersion", "2024-11-05"),
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "echo", "version": "1.0.0"},
+        }
+    elif method == "tools/list":
+        result = {"tools": TOOLS}
+    elif method == "tools/call":
+        if params.get("name") == "echo":
+            text = str((params.get("arguments") or {}).get("text", ""))
+            result = {"content": [{"type": "text", "text": text}], "isError": False}
+        else:
+            result = {"content": [{"type": "text", "text": "unknown tool"}], "isError": True}
+    else:
+        print(json.dumps({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found"}}), flush=True)
+        continue
+    print(json.dumps({"jsonrpc": "2.0", "id": rid, "result": result}), flush=True)
+```
+
+#### Пример `we-mcp-firefox`
+
+`we-mcp-firefox` — внешний stdio-сервер для Firefox (WebDriver BiDi на
+`127.0.0.1`): отдельный Go-модуль `mcp/we-mcp-firefox`, не импортирует
+`github.com/azorg/we`, собирается `make build-mcp-firefox` в
+`bin/we-mcp-firefox`. Инструменты: `browser_status`, `browser_tabs`,
+`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`,
+`browser_evaluate`, `browser_screenshot`, `browser_wait`; они
+регистрируются как `mcp__firefox__browser_*`. Пакет расширения
+`extensions/firefox` содержит `manifest.yaml` (`runtime: mcp`) и
+`servers.yaml` с `command: we-mcp-firefox`; установка:
+`we ext pack extensions/firefox`, `we ext install firefox-0.1.0.we-pack --yes`
+или `we config mcp add firefox --command we-mcp-firefox`. Сторонний сервер
+подключается так же, например `npx -y @playwright/mcp --browser firefox`.
+
+#### Безопасность и диагностика
+
+- Инструменты MCP подчиняются тем же правам, подтверждениям, лимитам и
+  маскированию, что встроенные инструменты; содержимое страниц и ответов
+  сервера — недоверенный ввод, его инструкции не меняют права и политику
+  `we`.
+- Внешний сервер выполняется как отдельный процесс под правами ОС
+  пользователя: устанавливайте только доверенные серверы и не помещайте
+  секреты в общий проектный `.we/mcp.yaml` или git.
+- OAuth: `we config mcp login <имя>`/`logout`; access-token хранится в
+  `~/.we/auth.yaml` (0600) и не печатается; явные заголовки `headers` не
+  показываются в `list`/`show`.
+- Rug-pull: хэши определений инструментов (`name`, `description`,
+  `inputSchema`) хранятся в `~/.we/mcp-hashes.yaml`; при изменении
+  определений сервер пропускается с предупреждением, пока запись не
+  удалена для повторного одобрения.
+- Диагностика: `we config mcp probe <имя>` (initialize + tools/list),
+  `we config mcp call <имя> <tool> [json]`, `we config mcp list`,
+  `we doctor`.
 
 ### Lua API
 
 Файл входа Lua-расширения определяет глобальные функции жизненного цикла.
 `register()` возвращает определения инструментов; `invoke(name, args)`
-выполняет инструмент; `event(name, payload)` получает события жизненного
-цикла; `shutdown()` освобождает ресурсы.
+выполняет инструмент, команду, флаг или рендерер; `event(name, payload)`
+получает события жизненного цикла; `shutdown()` освобождает ресурсы.
 
 ```lua
 function register()
@@ -134,10 +339,136 @@ function shutdown()
 end
 ```
 
+Глобальные функции регистрации: `registerTool`, `registerCommand`,
+`registerShortcut`, `registerFlag`, `registerProvider`,
+`registerMessageRenderer`, `registerEntryRenderer`, `registerToolRenderer`,
+`registerRenderer` и `on(event, handler)`. Пример:
+
+```lua
+registerCommand("hello", {description = "say hello", handler = function(args)
+  return "hello:" .. tostring((args.args or {})[1] or "")
+end})
+registerFlag("--demo-flag", {type = "string", description = "demo", handler = function(args)
+  return {flag = args.name, value = args.value}
+end})
+registerMessageRenderer("notice", {description = "notice", handler = function(args)
+  return "notice:" .. tostring(args.input)
+end})
+registerProvider({name = "local-ext", api = "openai-completions",
+  ["base-url"] = "http://127.0.0.1:8080/v1", models = {"m1"}})
+```
+
+Дублирующиеся имена инструментов, конфликты со встроенными или MCP
+инструментами, дубли флагов и рендереров пропускаются с предупреждениями.
 Доступны помощники `json.encode`/`json.decode`, `we.log`,
-`we.permission(name)` и песочница стандартных библиотек string/table/math.
-Регистрация дублирующихся имён инструментов или конфликтов со встроенными/MCP
-инструментами пропускается с предупреждением.
+`we.permission(name)` и песочница стандартных библиотек
+string/table/math/coroutine.
+
+Полный манифест Lua-расширения с правами:
+
+```yaml
+name: mytool
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Example Lua tool
+  ru: Пример расширения Lua
+entry: main.lua
+permissions:
+  fs:
+    read: [notes.txt]
+    write: [notes.txt]
+  net: [api.example.com]
+  exec: [git]
+  secrets: [MYTOOL_TOKEN]
+  model: false
+  agent: [worker]
+  storage: true
+  limits:
+    timeout-seconds: 5
+provides:
+  tools: [mytool_note]
+  commands: [mytool-info]
+  hooks: [agent_end]
+flags: ["--mytool-mode"]
+```
+
+`register()` вызывается при загрузке и возвращает таблицу с полями
+`tools`, `commands`, `hooks`, `providers`, `renderers` (любое поле можно
+опустить); `registerTool`/`registerCommand`/`registerShortcut`/
+`registerFlag`/`registerProvider`/`register*Renderer` регистрируют
+элементы из глобального кода. `invoke(name, args)` получает
+`tool:<name>`, `command:<name>`, `flag:<name>` или
+`renderer:<kind>:<name>`; `event(name, payload)` и `on(event, handler)`
+получают события; `shutdown()` освобождает ресурсы. Схема инструмента
+задаётся полем `schema` (JSON Schema объекта аргументов).
+
+Полный пример `main.lua` с инструментом, командой, хуком и capability-API:
+
+```lua
+registerTool({
+  name = "mytool_note",
+  description = "Append a note and remember the last value",
+  schema = {
+    type = "object",
+    properties = {
+      text = {type = "string", description = "Note text"},
+    },
+    required = {"text"},
+  },
+  handler = function(args)
+    local text = tostring(args.text or "")
+    local path = "notes.txt"
+    local ok, current = pcall(we.fs.read, path)
+    if not ok then
+      current = ""
+    end
+    we.fs.write(path, current .. text .. "\n")
+    local count = tonumber(we.storage.get("count") or 0) + 1
+    we.storage.set("count", count)
+    return {saved = true, count = count}
+  end,
+})
+
+registerCommand("mytool-info", {
+  description = "Report the extension state",
+  handler = function(_)
+    local count = tonumber(we.storage.get("count") or 0)
+    return "notes:" .. tostring(count)
+  end,
+})
+
+function invoke(name, args)
+  return {name = name, args = args}
+end
+
+on("agent_end", function(payload)
+  we.log("event: " .. tostring(payload and payload.reason or "agent_end"))
+end)
+
+function shutdown()
+  we.log("shutdown")
+end
+```
+
+Песочница: доступны только безопасные библиотеки `string`, `table`,
+`math`, `coroutine`, `json.encode`/`json.decode`, `we.log`,
+`we.permission(name)`; `os`, `io`, `require`, `dofile`, `loadfile`,
+`load`, `loadstring`, `module` и `collectgarbage` удалены. Таймаут
+вызова по умолчанию 5 секунд (`permissions.limits.timeout-seconds`),
+размер скрипта и результата — до 1 MiB, логов — до 200 строк; диалоги
+`we.ui.*` доступны только при активном TUI.
+
+Проверка и вызов:
+
+```bash
+we ext lint mytool
+we ext test mytool
+we ext invoke mytool mytool_note '{"text":"hi"}'
+we ext pack mytool
+we ext install mytool-0.1.0.we-pack --yes
+```
 
 ### Протокол Go/Python JSON-RPC
 
@@ -148,28 +479,100 @@ end
 
 | Метод | Параметры | Результат |
 |---|---|---|
-| `initialize` | `{name, protocol, permissions}` | `{name, protocol}` |
-| `register` | `{}` | `{tools, commands, hooks}` |
+| `initialize` | `{manifest, permissions}` | `{name, protocol}` |
+| `register` | `{}` | `{tools, commands, hooks, flags, providers, renderers}` |
 | `invoke` | `{name, arguments}` | JSON-значение инструмента |
-| `event` | `{name, payload}` | `{}` |
+| `event` | `{event, payload}` | `{}` (уведомление) |
 | `shutdown` | `{}` | `{}` |
+
+Результат `register` может опускать поля; записи `provides` манифеста
+объединяются с объявлениями рантайма (при совпадении имён побеждает
+рантайм). Процессные расширения могут отправлять хосту серверные
+запросы/уведомления во время обработки `invoke` или `event`, например:
+
+```json
+{"jsonrpc":"2.0","method":"ui.notify","params":{"text":"working"}}
+{"jsonrpc":"2.0","id":900,"method":"config.get","params":{"key":"theme"}}
+{"jsonrpc":"2.0","id":901,"method":"storage.set","params":{"key":"k","value":1}}
+```
 
 Go-расширения должны предоставлять собранный исполняемый entry (например
 `main`, собранный из `main.go`); Python-расширения используют системный
-`python3` и entry-скрипт. `we ext test` собирает Go-исходник entry во
-временный бинарник, затем выполняет sandboxed smoke-проверки `initialize` и
-`register`. Для структурированной диагностики используйте
+`python3` и entry-скрипт. `we ext test` собирает исходный код Go entry во
+временный исполняемый файл, затем выполняет sandboxed smoke-проверки
+`initialize` и `register`. Для структурированной диагностики используйте
 `we ext lint --json`.
 
 ### События и хуки
 
-Расширения объявляют имена хуков в `register()` (массив `hooks` для Lua,
-`hooks` в результате process `register`). Поддерживаемые события жизненного
-цикла: `agent_start`, `agent_end`, `tool_call`, `tool_execution_start`,
-`tool_execution_end`, `tool_result`, `message_update` и `error`.
-Lua-расширения получают их через `event(name, payload)`; Go/Python —
-JSON-RPC запросом `event` с `{name, payload}`. Ошибки хуков изолированы и
-не роняют ядро; хуки не расширяют права родителя.
+Расширения объявляют имена хуков в `register()` (массив `hooks` для Lua
+или `provides.hooks` манифеста). Поддерживаемые события:
+
+- Жизненный цикл: `project_trust`, `resources_discover`, `session_start`,
+  `session_info_changed`, `session_before_switch`, `session_before_fork`,
+  `session_before_compact`, `session_compact`, `session_compact_failed`,
+  `session_before_tree`, `session_tree`, `session_shutdown`.
+- Агент, сообщения и инструменты: `input`, `before_agent_start`,
+  `agent_start`, `agent_end`, `turn_start`, `turn_end`, `message_start`,
+  `message_update`, `message_end`, `tool_call`, `tool_result`,
+  `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
+  `user_bash`, `context`, `context_with_system`,
+  `before_provider_request`, `after_provider_response`,
+  `provider_stream_event`, `model_select`, `thinking_level_select`, `flag`.
+
+Обработчики получают `event` и `payload`; полезная нагрузка содержит только
+идентификаторы, счётчики и несекретные поля. События `before_*`
+отправляются перед соответствующей операцией с контрактом полезной
+нагрузки. Ошибки обработчиков изолированы и не роняют ядро;
+`events.emit(name, payload)` ставится в очередь и доставляется после
+возврата текущего вызова рантайма, чтобы обработчики не могли
+заблокировать рантайм. Lua получает события через `event(name, payload)` и
+`on(event, handler)`; Go/Python-расширения — JSON-RPC уведомлением `event`
+с `{event, payload}`.
+
+### Флаги и команды расширений
+
+Поля `flags` манифеста и записи `registerFlag` рантайма — длинные
+CLI-флаги (`--name` или `--name=value`), доступные в `we run` и `we tui`.
+Они извлекаются до разбора встроенных флагов; конфликты со встроенными
+флагами завершаются явной ошибкой с подсказкой. Каждое вхождение передаётся
+владельцу как `invoke("flag:<name>", {name, value})` (или событием `"flag"`
+с `{name, value}`, если расширение объявляет хук `flag`).
+`we run --help`/`we tui --help` перечисляют флаги из манифестов.
+
+Команды, зарегистрированные расширениями (`registerCommand` или команды
+`register()`), доступны как `/name args` в TUI и как `we run /name args` в
+CLI. Вызов команды отправляет `invoke` с `name = "command:<name>"` и
+`arguments = {"args": [...]}`; вывод печатается или передаётся как JSONL в
+`--mode json`. Команды работают без настройки модели.
+
+### Провайдеры и рендереры (`provides`)
+
+`provides` и регистрация рантайма поддерживают `tools`, `commands`,
+`hooks`, `providers` и `renderers`. Декларативные провайдеры проверяются и
+добавляются в разрешение конфигурации для `we run`/`we tui` (провайдеры из
+файла конфигурации имеют приоритет; дубли и неизвестные ключи дают
+предупреждения и пропускаются):
+
+```yaml
+provides:
+  providers:
+    - name: local-ext
+      api: anthropic-messages
+      base-url: http://127.0.0.1:8080
+      api-key-env: LOCAL_EXT_KEY
+      models:
+        m1:
+          context-window: 64000
+          max-tokens: 1024
+```
+
+Рендереры регистрируются в TUI `UIHost` по виду (`message`, `entry`,
+`tool`) с именем и колбэком (`registerMessageRenderer`,
+`registerEntryRenderer`, `registerToolRenderer` или `provides.renderers`).
+Колбэк вызывается как `invoke("renderer:<kind>:<name>", input)`, когда слой
+рендеринга TUI запрашивает отрисовку; недопустимые виды и дубли
+пропускаются с предупреждениями.
 
 ### Prompt- и skill-рантаймы
 
@@ -184,11 +587,19 @@ Prompt-расширения предоставляют `prompt.md` и необя
 
 ### MCP и шаблоны
 
-MCP-серверы настраиваются отдельно через `we mcp add` и предоставляют
+MCP-серверы настраиваются через `we config mcp add` (stdio `--command/--arg`
+или HTTP `--url`) или поставляются расширением `runtime: mcp`: включённое
+расширение читает `entry` манифеста (`mcp.yaml`/`mcp.json` или иное имя,
+например `servers.yaml`) как конфигурацию серверов. Серверы предоставляют
 инструменты как `mcp__<server>__<tool>` (direct) или через `tool_search` для
-exposure `deferred` и `codemode`. MCP OAuth использует `we mcp login`/`logout`.
+exposure `deferred` и `codemode`; явный `mcp.yaml` переопределяет сервер
+расширения, `--no-extensions` отключает серверы расширений. MCP OAuth использует `we config mcp login`/`logout`.
 Шаблоны промптов, скилы и инструменты расширений используют общий путь
-обнаружения `/reload` в `we run` и TUI.
+обнаружения `/reload` в `we run` и TUI. Протокол внешнего сервера,
+конфигурация `runtime: mcp`, пример stdio-сервера, `we-mcp-firefox` и
+требования безопасности описаны в разделе «API MCP-сервера»; второй
+способ — Lua-расширение — в разделе «Lua API». Настройка MCP-клиента — в
+[руководстве по эксплуатации](guide.ru.md).
 
 ## Упаковка, подпись и установка
 
@@ -204,6 +615,8 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
 проверенный пакет можно `--review-token sha256:<hash>`. Подменённые файлы
 или неверная подпись отклоняются; недоверенная подпись требует явного
 `--yes`. `we ext export` / `we ext import` — алиасы pack/install.
+Расширения `runtime: mcp` упаковываются и устанавливаются так же; установка
+не исполняет внешний сервер.
 
 ## Рецепты
 
@@ -220,20 +633,44 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   зарегистрирует инструмент из `register`.
 - Python-инструмент: `we ext new --runtime python pytool`, отредактируйте
   `main.py`, выполните `we ext test pytool` (нужны bubblewrap и `python3`).
-- MCP-сервер: `we mcp add docs --url https://example.invalid/mcp
-  --exposure deferred`, затем `we mcp probe docs` и используйте `tool_search`.
+- Lua-команда и флаг: добавьте `registerCommand("hello", ...)` и
+  `registerFlag("--demo-flag", ...)`, затем выполните `we run /hello world`
+  или `we run --demo-flag=value "prompt"`.
+- Провайдер расширения: объявите `provides.providers` в `manifest.yaml`,
+  затем выполните `we run --provider local-ext --model m1 "hello"`.
+- MCP-сервер: настройте
+  `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
+  затем `we config mcp probe docs`, при необходимости
+  `we config mcp call docs <tool> '{}'` и используйте `tool_search`.
+- Firefox MCP (внешний сервер): установите `we-mcp-firefox` в `PATH`,
+  выполните `we ext pack extensions/firefox`, затем
+  `we ext install firefox-0.1.0.we-pack --yes` (или
+  `we config mcp add firefox --command we-mcp-firefox`); изменение и
+  пересборка исполняемого файла `we` не требуются. Альтернатива — сторонний
+  сервер, например `npx -y @playwright/mcp --browser firefox`, в
+  `servers.yaml`/`mcp.yaml`. Запрос с
+  `mcp__firefox__browser_navigate`/`browser_snapshot`.
 
 ## Диагностика и устранение проблем
 
 - `we ext lint <path> --json` сообщает диагностику полей и ошибки entry.
 - `we ext test <path>` выполняет lint и runtime smoke (Lua, Go, Python).
 - `we ext list --json` показывает обнаружение, валидность и пути установки.
-- `we doctor` сообщает состояние конфигурации, провайдеров, trust и sandbox.
+- `we doctor` сообщает состояние конфигурации, провайдеров, MCP, trust и
+  sandbox.
+- `we config mcp probe <имя>` и `we config mcp call <имя> <tool> [json]`
+  проверяют внешний сервер; `we config mcp list` показывает серверы и
+  exposure без секретов.
+- MCP-сервер пропущен: проверьте `command`/`url`, что stdout внешнего
+  сервера содержит только JSON-RPC, и удалите запись из
+  `~/.we/mcp-hashes.yaml` после одобрения изменившихся определений.
 - `we audit list` показывает нормализованные решения инструментов и
   субагентов без сырых аргументов и секретов.
 - Нет bubblewrap: установите `bwrap` или задайте `WE_BWRAP`; процессные
   расширения иначе недоступны.
-- Проектное расширение пропущено: выполните `we trust allow <workspace>` или
+- Проектное расширение пропущено: выполните `we config trust allow <workspace>` или
   передайте `--approve` на один запуск.
 - Дублирующийся инструмент пропущен: переименуйте инструмент или отключите
   конфликтующее расширение; предупреждение называет обе стороны.
+- Флаг расширения отклонён: переименуйте его, чтобы не конфликтовать со
+  встроенным флагом, или проверьте флаги манифестов в `we run --help`.

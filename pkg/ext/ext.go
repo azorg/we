@@ -27,13 +27,13 @@ func Runtimes() []string {
 
 // ManifestPath returns the manifest path in dir (YAML default, JSON second).
 func ManifestPath(dir string) string {
-	for _, name := range []string{"manifest.yaml", "manifest.yml", "manifest.json"} {
+	for _, name := range []string{ManifestFileName, manifestAltYAMLFile, manifestJSONFile} {
 		p := filepath.Join(dir, name)
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
-	return filepath.Join(dir, "manifest.yaml")
+	return filepath.Join(dir, ManifestFileName)
 }
 
 // LoadManifest reads a manifest.yaml|json file.
@@ -108,6 +108,75 @@ func Validate(m Manifest) []Diagnostic {
 			}
 		}
 	}
+	ds = append(ds, validateProvides(m.Provides)...)
+	ds = append(ds, validateFlags(m.Flags)...)
+	return ds
+}
+
+var flagNameRe = regexp.MustCompile(`^--[a-z0-9][a-z0-9-]*$`)
+
+func validateProvides(provides map[string]any) []Diagnostic {
+	if len(provides) == 0 {
+		return nil
+	}
+	allowed := map[string]bool{"tools": true, "commands": true, "hooks": true, "providers": true, "renderers": true}
+	var ds []Diagnostic
+	keys := make([]string, 0, len(provides))
+	for k := range provides {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		if !allowed[key] {
+			ds = append(ds, Diagnostic{Field: "provides." + key, Message: "unknown provides key (want tools/commands/hooks/providers/renderers)"})
+			continue
+		}
+		v := provides[key]
+		if v == nil {
+			continue
+		}
+		switch x := v.(type) {
+		case string:
+			if strings.TrimSpace(x) == "" {
+				ds = append(ds, Diagnostic{Field: "provides." + key, Message: "entry must not be empty"})
+			}
+		case []any:
+			for i, item := range x {
+				if strings.TrimSpace(DescriptionText(item)) == "" && strings.TrimSpace(fmt.Sprint(item)) == "" {
+					ds = append(ds, Diagnostic{Field: fmt.Sprintf("provides.%s[%d]", key, i), Message: "entry must not be empty"})
+				}
+			}
+		case []string:
+			for i, item := range x {
+				if strings.TrimSpace(item) == "" {
+					ds = append(ds, Diagnostic{Field: fmt.Sprintf("provides.%s[%d]", key, i), Message: "entry must not be empty"})
+				}
+			}
+		case map[string]any:
+			// Empty maps are valid (scaffold uses `provides: {}`).
+		default:
+			ds = append(ds, Diagnostic{Field: "provides." + key, Message: "must be a list, string, or map"})
+		}
+	}
+	return ds
+}
+
+func validateFlags(flags []string) []Diagnostic {
+	var ds []Diagnostic
+	seen := map[string]bool{}
+	for i, raw := range flags {
+		name := strings.TrimSpace(raw)
+		field := fmt.Sprintf("flags[%d]", i)
+		if !flagNameRe.MatchString(name) {
+			ds = append(ds, Diagnostic{Field: field, Message: "long flag must match --[a-z0-9][a-z0-9-]*"})
+			continue
+		}
+		if seen[name] {
+			ds = append(ds, Diagnostic{Field: field, Message: "duplicate flag " + name})
+			continue
+		}
+		seen[name] = true
+	}
 	return ds
 }
 
@@ -166,19 +235,19 @@ func New(baseDir, name, runtime string) (string, error) {
 	if _, err := os.Stat(dir); err == nil {
 		return "", fmt.Errorf("ext: directory already exists: %s", dir)
 	}
-	if err := os.MkdirAll(dir, 0o755); err != nil {
+	if err := os.MkdirAll(dir, extensionDirPerm); err != nil {
 		return "", err
 	}
 	entry := "prompt.md"
 	switch runtime {
 	case "prompt":
 		entry = "prompt.md"
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte("# "+name+" prompt\n\nDescribe the prompt template or instructions for we.\n"), 0o644)
-		_ = os.MkdirAll(filepath.Join(dir, "prompts"), 0o755)
-		_ = os.WriteFile(filepath.Join(dir, "prompts", "example.md"), []byte("Example prompt template for /example.\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("# "+name+" prompt\n\nDescribe the prompt template or instructions for we.\n"), extensionFilePerm)
+		_ = os.MkdirAll(filepath.Join(dir, "prompts"), extensionDirPerm)
+		_ = os.WriteFile(filepath.Join(dir, "prompts", "example.md"), []byte("Example prompt template for /example.\n"), extensionFilePerm)
 	case "skill":
 		entry = "SKILL.md"
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte("---\nname: "+name+"\ndescription: "+name+" skill\n---\n\nInstructions for the skill.\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("---\nname: "+name+"\ndescription: "+name+" skill\n---\n\nInstructions for the skill.\n"), extensionFilePerm)
 	case "lua":
 		entry = "main.lua"
 		lua := `-- we Lua extension example (in-process sandbox, D-33)
@@ -208,7 +277,7 @@ function shutdown()
   log("shutdown")
 end
 `
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte(lua), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte(lua), extensionFilePerm)
 	case "go":
 		entry = "main.go"
 		goSrc := `// Command main is a minimal we Go extension (JSON-RPC 2.0 over stdio).
@@ -273,8 +342,8 @@ func main() {
 	fmt.Fprintln(os.Stderr, "we Go extension: stdin closed")
 }
 `
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte(goSrc), 0o644)
-		_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+name+"\n\ngo 1.27\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte(goSrc), extensionFilePerm)
+		_ = os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/"+name+"\n\ngo 1.27\n"), extensionFilePerm)
 	case "python":
 		entry = "main.py"
 		py := `#!/usr/bin/env python3
@@ -323,19 +392,19 @@ def main():
 if __name__ == "__main__":
     main()
 `
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte(py), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte(py), extensionFilePerm)
 	case "mcp":
 		entry = "mcp.yaml"
-		_ = os.WriteFile(filepath.Join(dir, entry), []byte("servers: {}\n"), 0o644)
+		_ = os.WriteFile(filepath.Join(dir, entry), []byte("servers: {}\n"), extensionFilePerm)
 	default:
 		_ = os.RemoveAll(dir)
 		return "", fmt.Errorf("ext: unsupported runtime %q (supported: %s)", runtime, strings.Join(Runtimes(), ", "))
 	}
 	manifest := fmt.Sprintf("name: %s\nversion: 0.1.0\napi_version: \"1\"\nruntime: %s\ndescription:\n  en: %s extension\n  ru: расширение %s\nentry: %s\npermissions: {}\nprovides: {}\n", name, runtime, name, name, entry)
-	if err := os.WriteFile(filepath.Join(dir, "manifest.yaml"), []byte(manifest), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ManifestFileName), []byte(manifest), extensionFilePerm); err != nil {
 		return "", err
 	}
-	_ = os.WriteFile(filepath.Join(dir, "README.md"), []byte("# "+name+"\n\nRuntime: "+runtime+". Security: permissions are deny-by-default (explicit fs/net/exec/secrets only).\n"), 0o644)
+	_ = os.WriteFile(filepath.Join(dir, "README.md"), []byte("# "+name+"\n\nRuntime: "+runtime+". Security: permissions are deny-by-default (explicit fs/net/exec/secrets only).\n"), extensionFilePerm)
 	return dir, nil
 }
 

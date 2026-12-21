@@ -25,7 +25,7 @@ func DefaultDir() string {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return ".we"
+		return DefaultAgentDirName
 	}
 	return filepath.Join(home, ".we")
 }
@@ -37,13 +37,13 @@ func StorePath(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	for _, name := range []string{"permissions.yaml", "permissions.yml", "permissions.json"} {
+	for _, name := range []string{DefaultPermissionsFile, PermissionsAltYAMLFile, PermissionsJSONFile} {
 		path := filepath.Join(dir, name)
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
 			return path
 		}
 	}
-	return filepath.Join(dir, "permissions.yaml")
+	return filepath.Join(dir, DefaultPermissionsFile)
 }
 
 // File is the persistent permission store format.
@@ -84,6 +84,7 @@ func CanonicalWorkspace(path string) (string, error) {
 type Service struct {
 	// Dir is the agent directory holding the permission store (permissions.yaml, or permissions.json as the second format).
 	Dir string
+
 	// Workspace is the canonical absolute workspace root.
 	Workspace string
 
@@ -117,7 +118,7 @@ func (s *Service) loadFile() (File, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return File{Version: 1, Projects: map[string]ProjectRules{}}, nil
+			return File{Version: permissionStoreVersion, Projects: map[string]ProjectRules{}}, nil
 		}
 		return File{}, fmt.Errorf("perm: read %s: %w", path, err)
 	}
@@ -132,7 +133,7 @@ func (s *Service) loadFile() (File, error) {
 		}
 	}
 	if f.Version == 0 {
-		f.Version = 1
+		f.Version = permissionStoreVersion
 	}
 	if f.Projects == nil {
 		f.Projects = map[string]ProjectRules{}
@@ -142,10 +143,10 @@ func (s *Service) loadFile() (File, error) {
 
 func (s *Service) saveFile(f File) error {
 	path := StorePath(s.Dir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), permissionDirPerm); err != nil {
 		return fmt.Errorf("perm: mkdir: %w", err)
 	}
-	f.Version = 1
+	f.Version = permissionStoreVersion
 	if f.Projects == nil {
 		f.Projects = map[string]ProjectRules{}
 	}
@@ -167,10 +168,10 @@ func (s *Service) saveFile(f File) error {
 		}
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, permissionFilePerm); err != nil {
 		return err
 	}
-	if err := os.Chmod(tmp, 0o600); err != nil {
+	if err := os.Chmod(tmp, permissionFilePerm); err != nil {
 		_ = os.Remove(tmp)
 		return err
 	}
@@ -211,26 +212,48 @@ func ParseEffect(value string) (Effect, error) {
 	}
 }
 
-// ParseMode validates a permission mode string.
+// ParseMode validates a permission mode string. The short directives
+// "read-all" (alias ask) and "all" (alias full-access) normalize to the
+// canonical mode values.
 func ParseMode(value string) (Mode, error) {
 	switch strings.ToLower(strings.TrimSpace(value)) {
 	case "", "chat":
 		return ModeChat, nil
-	case "ask":
+	case "ask", "read-all", "read_all", "readall":
 		return ModeAsk, nil
 	case "accept-edits", "acceptedits":
 		return ModeAcceptEdits, nil
-	case "full-access", "fullaccess", "yolo", "auto":
+	case "full-access", "fullaccess", "yolo", "auto", "all":
 		return ModeFullAccess, nil
 	default:
-		return "", fmt.Errorf("perm: invalid mode %q (chat|ask|accept-edits|full-access)", value)
+		return "", fmt.Errorf("perm: invalid mode %q (chat|ask|read-all|accept-edits|full-access|all)", value)
+	}
+}
+
+// ParseDirective parses a permission directive name (read-all or all).
+func ParseDirective(value string) (Directive, bool) {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "read-all", "read_all", "readall":
+		return Directive{
+			Name:     DirectiveReadAll,
+			Tools:    []string{"read", "grep", "find", "ls"},
+			Resource: DirectiveResource,
+		}, true
+	case "all":
+		return Directive{
+			Name:     DirectiveAll,
+			Tools:    []string{"read", "write", "edit", "bash", "grep", "find", "ls"},
+			Resource: DirectiveResource,
+		}, true
+	default:
+		return Directive{}, false
 	}
 }
 
 func newRuleID() string {
-	var b [6]byte
+	var b [ruleIDBytes]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return "rule"
+		return fallbackRuleID
 	}
 	return "r-" + hex.EncodeToString(b[:])
 }
@@ -245,7 +268,7 @@ func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule
 		return Rule{}, errors.New("perm: tool is required")
 	}
 	if strings.TrimSpace(resource) == "" {
-		resource = "*"
+		resource = defaultRuleResource
 	}
 	effect = Effect(strings.ToLower(strings.TrimSpace(string(effect))))
 	switch effect {
@@ -290,6 +313,94 @@ func (s *Service) Grant(scope Scope, tool, resource string, effect Effect) (Rule
 	default:
 		return Rule{}, fmt.Errorf("perm: invalid scope %q", scope)
 	}
+}
+
+// GrantDirective adds all rules of a permission directive (read-all or all)
+// atomically to scope. An empty resource uses the directive's recursive
+// default ("**": all files and subdirectories). It returns the added rules.
+func (s *Service) GrantDirective(scope Scope, directive, resource string, effect Effect) ([]Rule, error) {
+	if s == nil {
+		return nil, errors.New("perm: nil service")
+	}
+	dir, ok := ParseDirective(directive)
+	if !ok {
+		return nil, fmt.Errorf("perm: unknown permission directive %q (read-all|all)", directive)
+	}
+	resource = strings.TrimSpace(resource)
+	if resource == "" {
+		resource = dir.Resource
+	}
+	effect = Effect(strings.ToLower(strings.TrimSpace(string(effect))))
+	switch effect {
+	case Allow, Ask, Deny:
+	default:
+		return nil, fmt.Errorf("perm: invalid effect %q", effect)
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	rules := make([]Rule, 0, len(dir.Tools))
+	for _, tool := range dir.Tools {
+		rules = append(rules, Rule{
+			ID:       newRuleID(),
+			Tool:     tool,
+			Resource: resource,
+			Effect:   effect,
+			Scope:    scope,
+			Created:  now,
+		})
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	switch scope {
+	case Once:
+		return rules, nil
+	case Session:
+		s.sessionRules = append(s.sessionRules, rules...)
+		return rules, nil
+	case Project, User:
+		f, err := s.loadFile()
+		if err != nil {
+			return nil, err
+		}
+		if scope == Project {
+			pr := f.Projects[s.Workspace]
+			pr.Rules = append(pr.Rules, rules...)
+			f.Projects[s.Workspace] = pr
+		} else {
+			f.User.Rules = append(f.User.Rules, rules...)
+		}
+		if err := s.saveFile(f); err != nil {
+			return nil, err
+		}
+		return rules, nil
+	default:
+		return nil, fmt.Errorf("perm: invalid scope %q", scope)
+	}
+}
+
+// RevokeDirective removes the rules created by a permission directive in scope
+// (empty scope searches all scopes). A custom resource pattern may be given;
+// empty uses the directive default ("**"). It returns the number removed.
+func (s *Service) RevokeDirective(scope Scope, directive, resource string) (int, error) {
+	if s == nil {
+		return 0, errors.New("perm: nil service")
+	}
+	dir, ok := ParseDirective(directive)
+	if !ok {
+		return 0, fmt.Errorf("perm: unknown permission directive %q (read-all|all)", directive)
+	}
+	resource = strings.TrimSpace(resource)
+	if resource == "" {
+		resource = dir.Resource
+	}
+	removed := 0
+	for _, tool := range dir.Tools {
+		n, err := s.Revoke(scope, "", tool, resource)
+		removed += n
+		if err != nil {
+			return removed, err
+		}
+	}
+	return removed, nil
 }
 
 // Revoke removes rules matching id or tool/resource across the given scope
@@ -424,7 +535,7 @@ func (s *Service) Reset(scope Scope) (int, error) {
 // never widen).
 func (s *Service) loadProjectLocal() []Rule {
 	var path string
-	for _, name := range []string{"permissions.yaml", "permissions.yml", "permissions.json"} {
+	for _, name := range []string{DefaultPermissionsFile, PermissionsAltYAMLFile, PermissionsJSONFile} {
 		cand := filepath.Join(s.Workspace, ".we", name)
 		if info, err := os.Stat(cand); err == nil && !info.IsDir() {
 			path = cand

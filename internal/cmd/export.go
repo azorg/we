@@ -56,6 +56,12 @@ func writeSessionJSONL(sess *session.Session, w io.Writer) error {
 			return err
 		}
 	}
+	for _, entry := range sess.Custom {
+		entry.Type = "custom"
+		if err := enc.Encode(entry); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -92,7 +98,7 @@ func runExportCommand(ctx context.Context, streams IO, args []string) int {
 	var w io.Writer = streams.Stdout
 	var file *os.File
 	if output != "-" {
-		f, err := os.OpenFile(output, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+		f, err := os.OpenFile(output, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, DefaultFilePerm)
 		if err != nil {
 			fmt.Fprintf(streams.Stderr, "we --export: %v\n", err)
 			return 1

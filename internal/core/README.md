@@ -16,14 +16,25 @@ on top of this core in later slices.
 
 ## Index
 
+- [Constants](#constants)
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func PreviewRequest](#PreviewRequest)
+- [type Agent](#Agent)
+  - [func NewAgent](#NewAgent)
+  - [func (*Agent) DequeueQueues](#Agent.DequeueQueues)
+  - [func (*Agent) FollowUp](#Agent.FollowUp)
+  - [func (*Agent) Messages](#Agent.Messages)
+  - [func (*Agent) QueuedPrompts](#Agent.QueuedPrompts)
+  - [func (*Agent) Run](#Agent.Run)
+  - [func (*Agent) Steer](#Agent.Steer)
+  - [func (*Agent) Usage](#Agent.Usage)
 - [type ApprovalDecision](#ApprovalDecision)
 - [type ApprovalRequest](#ApprovalRequest)
 - [type Approver](#Approver)
 - [type Event](#Event)
 - [type EventType](#EventType)
+- [type Hooks](#Hooks)
 - [type Loop](#Loop)
 - [type MessagesClient](#MessagesClient)
 - [type Options](#Options)
@@ -31,14 +42,37 @@ on top of this core in later slices.
 - [type Pricing](#Pricing)
   - [func (Pricing) Configured](#Pricing.Configured)
   - [func (Pricing) CurrencyOrDefault](#Pricing.CurrencyOrDefault)
+  - [func (Pricing) HasEnergyInput](#Pricing.HasEnergyInput)
+  - [func (Pricing) HasMonetaryTariff](#Pricing.HasMonetaryTariff)
+  - [func (Pricing) HasTokenPricing](#Pricing.HasTokenPricing)
 - [type Result](#Result)
   - [func Run](#Run)
+- [type SubagentInfo](#SubagentInfo)
 - [type SubagentRequest](#SubagentRequest)
 - [type SubagentRunner](#SubagentRunner)
+- [type Turn](#Turn)
+- [type TurnDecision](#TurnDecision)
 - [type Usage](#Usage)
 
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultMaxTokens"></a>
+<a name="DefaultMaxSteps"></a>
+Default agent-loop limits used when Options fields are zero.
+
+```go
+const (
+	// DefaultMaxTokens limits one model response; aligned with the
+	// new-model wizard default so long answers fit without truncation.
+	DefaultMaxTokens = 32768
+	// DefaultMaxSteps limits model/tool iterations.
+	DefaultMaxSteps = 100
+)
+```
+
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L585-L594>)
+## func [DirectoryCapability](<loop.go#L417-L426>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -48,7 +82,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L600-L637>)
+## func [DirectoryGrantPlan](<loop.go#L432-L469>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -60,7 +94,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L307-L366>)
+## func [PreviewRequest](<loop.go#L93-L152>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -69,8 +103,124 @@ system prompt, history, tools and redaction as Run, without sending it.
 func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
+<a name="Agent"></a>
+## type [Agent](<agent.go#L73-L98>)
+
+Agent is a stateful agent-loop instance. It keeps the conversation,
+cumulative usage, steering/follow-up queues and hooks across Run calls.
+One Agent must not run two prompts concurrently; Steer/FollowUp are safe to
+call from another goroutine while Run is active.
+
+```go
+type Agent struct {
+	opts     Options
+	workDir  string
+	system   string
+	reg      *tools.Registry
+	re       *redact.Engine
+	messages []llm.Message
+	usage    Usage
+
+	// subagentUsage accumulates usage reported by subagent runs during the
+	// current step; runLoop folds it into the session usage and limits.
+	subagentUsage Usage
+
+	// subagentSeq allocates unique subagent identifiers for the "agent" tool
+	// across parallel subagent batches.
+	subagentSeq atomic.Int64
+
+	// subagentEmitMu serializes SubagentEvents calls so a frontend receives
+	// events of parallel subagents one at a time.
+	subagentEmitMu sync.Mutex
+
+	mu        sync.Mutex
+	running   bool
+	steering  []queuedPrompt
+	followUps []queuedPrompt
+}
+```
+
+<a name="NewAgent"></a>
+### func [NewAgent](<agent.go#L102-L164>)
+
+NewAgent validates options and creates a stateful agent with optional
+initial History. Call Run to execute a prompt.
+
+```go
+func NewAgent(opts Options) (*Agent, error)
+```
+
+<a name="Agent.DequeueQueues"></a>
+### func (*Agent) [DequeueQueues](<agent_queue.go#L8-L20>)
+
+DequeueQueues removes and returns all pending steering and follow-up
+prompts. TUI/frontends use it for Alt+Up/Esc queue return semantics while
+keeping queue ownership in the core Agent.
+
+```go
+func (a *Agent) DequeueQueues() (steering, followUps []string)
+```
+
+<a name="Agent.FollowUp"></a>
+### func (*Agent) [FollowUp](<agent.go#L208-L210>)
+
+FollowUp queues a user message to run after the current turn would end.
+
+```go
+func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error
+```
+
+<a name="Agent.Messages"></a>
+### func (*Agent) [Messages](<agent.go#L239-L243>)
+
+Messages returns a copy of the current masked conversation history.
+
+```go
+func (a *Agent) Messages() []llm.Message
+```
+
+<a name="Agent.QueuedPrompts"></a>
+### func (*Agent) [QueuedPrompts](<agent.go#L226-L236>)
+
+QueuedPrompts returns the currently pending steering and follow-up prompts.
+
+```go
+func (a *Agent) QueuedPrompts() (steering, followUps []string)
+```
+
+<a name="Agent.Run"></a>
+### func (*Agent) [Run](<agent.go#L256-L296>)
+
+Run executes one prompt through the stateful loop. Attachments are extra
+content blocks (for example images) for this prompt. Queued steering and
+follow-up prompts are consumed inside the same Run according to pi
+semantics; Result.Usage covers this Run only.
+
+```go
+func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.ContentBlock) (Result, error)
+```
+
+<a name="Agent.Steer"></a>
+### func (*Agent) [Steer](<agent.go#L203-L205>)
+
+Steer queues a user message to be delivered before the next model request
+while a Run is active (pi steering semantics).
+
+```go
+func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error
+```
+
+<a name="Agent.Usage"></a>
+### func (*Agent) [Usage](<agent.go#L246-L250>)
+
+Usage returns the cumulative usage across all Run calls on this Agent.
+
+```go
+func (a *Agent) Usage() Usage
+```
+
 <a name="ApprovalDecision"></a>
-## type [ApprovalDecision](<interface.go#L139>)
+## type [ApprovalDecision](<interface.go#L144>)
 
 ApprovalDecision is the user's response to one approval request.
 
@@ -82,11 +232,15 @@ type ApprovalDecision string
 <a name="ApprovalSession"></a>
 <a name="ApprovalProject"></a>
 <a name="ApprovalGlobal"></a>
+<a name="ApprovalShellSession"></a>
+<a name="ApprovalShellProject"></a>
 <a name="ApprovalDeny"></a>
 <a name="ApprovalDirOnce"></a>
 <a name="ApprovalDirSession"></a>
 <a name="ApprovalDirProject"></a>
 <a name="ApprovalDirGlobal"></a>
+Approval decisions and scopes.
+
 ```go
 const (
 	// ApprovalOnce allows exactly this call once.
@@ -97,6 +251,10 @@ const (
 	ApprovalProject ApprovalDecision = "project"
 	// ApprovalGlobal allows matching calls globally for this user (persisted).
 	ApprovalGlobal ApprovalDecision = "global"
+	// ApprovalShellSession allows all shell (bash) commands for this session.
+	ApprovalShellSession ApprovalDecision = "shell-session"
+	// ApprovalShellProject allows all shell (bash) commands for this project.
+	ApprovalShellProject ApprovalDecision = "shell-project"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
 
@@ -110,7 +268,7 @@ const (
 ```
 
 <a name="ApprovalRequest"></a>
-## type [ApprovalRequest](<interface.go#L162-L169>)
+## type [ApprovalRequest](<interface.go#L147-L154>)
 
 ApprovalRequest describes an action waiting for explicit user approval.
 
@@ -126,7 +284,7 @@ type ApprovalRequest struct {
 ```
 
 <a name="Approver"></a>
-## type [Approver](<interface.go#L173-L175>)
+## type [Approver](<interface.go#L158-L160>)
 
 Approver asks the user to approve an action. Frontends (TUI/CLI REPL)
 implement it; non-interactive runs pass nil (fail-closed).
@@ -138,7 +296,7 @@ type Approver interface {
 ```
 
 <a name="Event"></a>
-## type [Event](<interface.go#L53-L76>)
+## type [Event](<interface.go#L25-L66>)
 
 Event is a UI-agnostic notification emitted by the agent loop.
 
@@ -166,16 +324,54 @@ type Event struct {
 	RetryAttempt int
 	RetryTotal   int
 	DelayMs      int64
+
+	// DurationMs is the elapsed tool execution time for tool events.
+	DurationMs int64
+
+	// Usage is the cumulative usage for the current Run on EventUsage.
+	Usage Usage
+
+	// AgentID identifies the subagent that produced the event: "s1", "s2", ...
+	// for top-level subagents and "s1.1" for nested runs. Empty for the main
+	// agent.
+	AgentID string
+
+	// AgentRole is the role name of the subagent that produced the event.
+	AgentRole string
+
+	// Subagent carries the subagent state snapshot for subagent_start and
+	// subagent_end events.
+	Subagent *SubagentInfo
 }
 ```
 
 <a name="EventType"></a>
-## type [EventType](<interface.go#L35>)
+## type [EventType](<interface.go#L22>)
 
 EventType identifies an agent-loop event for UI frontends.
 
 ```go
 type EventType string
+```
+
+<a name="EventTurnEnd"></a>
+<a name="EventUserMessage"></a>
+<a name="EventUsage"></a>
+Additional stateful-agent event types used by interactive frontends to
+commit streamed assistant turns and queued user messages in order.
+
+```go
+const (
+	// EventTurnEnd is emitted after an assistant message is finalized; Delta
+	// carries the unmasked assistant text for this turn (may be empty).
+	EventTurnEnd EventType = "turn_end"
+	// EventUserMessage is emitted when a queued steering/follow-up prompt is
+	// delivered into the conversation; Delta carries the prompt text.
+	EventUserMessage EventType = "user_message"
+	// EventUsage is emitted after each provider call with cumulative usage
+	// for the current Run so interactive frontends can update live cost/counters.
+	EventUsage EventType = "usage"
+)
 ```
 
 <a name="EventToolStart"></a>
@@ -184,6 +380,10 @@ type EventType string
 <a name="EventTextDelta"></a>
 <a name="EventThinkingDelta"></a>
 <a name="EventRetry"></a>
+<a name="EventSubagentStart"></a>
+<a name="EventSubagentEnd"></a>
+Agent-loop event types.
+
 ```go
 const (
 	// EventToolStart is emitted before a tool executes.
@@ -198,11 +398,44 @@ const (
 	EventThinkingDelta EventType = "thinking_delta"
 	// EventRetry is emitted when a provider request is scheduled for retry.
 	EventRetry EventType = "retry"
+	// EventSubagentStart is emitted when a subagent run starts; Subagent
+	// carries the initial state snapshot.
+	EventSubagentStart EventType = "subagent_start"
+	// EventSubagentEnd is emitted when a subagent run finishes; Subagent
+	// carries the final state snapshot.
+	EventSubagentEnd EventType = "subagent_end"
 )
 ```
 
+<a name="Hooks"></a>
+## type [Hooks](<agent.go#L45-L62>)
+
+Hooks are optional stateful-agent extension points. They run inside the
+core loop and may be wired by CLI/TUI/extension layers.
+
+```go
+type Hooks struct {
+	// PrepareRequest may adjust the outbound request (system, tools, model
+	// parameters) before redaction and sending.
+	PrepareRequest func(ctx context.Context, req *llm.Request) error
+
+	// TransformContext may rewrite/prune the conversation before each model
+	// request (for example custom compaction).
+	TransformContext func(ctx context.Context, messages []llm.Message) ([]llm.Message, error)
+
+	// FinishTurn runs after an assistant turn and its tool batch.
+	FinishTurn func(ctx context.Context, turn Turn) (TurnDecision, error)
+
+	// BeforeToolCall may reject a tool call before execution.
+	BeforeToolCall func(ctx context.Context, call llm.ContentBlock) error
+
+	// AfterToolCall observes a completed tool call/result pair.
+	AfterToolCall func(ctx context.Context, call, result llm.ContentBlock)
+}
+```
+
 <a name="Loop"></a>
-## type [Loop](<interface.go#L288-L291>)
+## type [Loop](<interface.go#L363-L366>)
 
 Loop is the agent-loop component contract.
 
@@ -214,7 +447,7 @@ type Loop interface {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<interface.go#L133-L136>)
+## type [MessagesClient](<interface.go#L138-L141>)
 
 MessagesClient is the LLM provider component used by the loop.
 
@@ -226,7 +459,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L193-L285>)
+## type [Options](<interface.go#L225-L360>)
 
 Options configures one agent loop run.
 
@@ -271,6 +504,11 @@ type Options struct {
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
 
+	// ExtensionEvent receives extension lifecycle/agent/tool events per
+	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
+	// context*, provider_*, tool_*); nil disables extension dispatch.
+	ExtensionEvent func(name string, payload map[string]any)
+
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
 	Permissions *perm.Service
@@ -285,6 +523,23 @@ type Options struct {
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
+
+	// SubagentUsage receives usage reported by executed subagent runs so the
+	// loop folds it into the session usage and limits; may be nil. NewAgent
+	// wires it to the agent accumulator.
+	SubagentUsage func(Usage)
+
+	// SubagentEvents receives the events subagents emit through
+	// SubagentRequest.Emit (REQ-AGENT-005); nil disables subagent event
+	// emission. Calls are serialized even when parallel subagents emit
+	// concurrently.
+	SubagentEvents func(Event)
+
+	// SubagentIDPrefix is prepended to the per-call subagent counter the loop
+	// assigns to subagent tool calls: the loop numbers calls 1, 2, ... and
+	// names them <prefix><N>. Empty names top-level subagents "s1", "s2", ...;
+	// a nested run sets "<parent id>." and gets "s1.1", "s1.2", ...
+	SubagentIDPrefix string
 
 	// Pricing configures optional token/energy cost accounting for this run.
 	Pricing Pricing
@@ -323,6 +578,27 @@ type Options struct {
 
 	// MaxParallelSubagents limits concurrent agent tool calls (<=1 sequential).
 	MaxParallelSubagents int
+
+	// Hooks configures optional stateful-agent extension points.
+	Hooks Hooks
+
+	// CompactionEnabled enables built-in deterministic context compaction
+	// between model requests when ContextWindow is set.
+	CompactionEnabled bool
+
+	// ContextWindow is the model context window in tokens used by built-in
+	// compaction (0 disables compaction).
+	ContextWindow int
+
+	// CompactionReserveTokens is reserved from ContextWindow before compaction.
+	CompactionReserveTokens int
+
+	// CompactionKeepRecentTokens is the recent-tail token budget kept verbatim.
+	CompactionKeepRecentTokens int
+
+	// AutoContinueAtUsageLimit waits for a provider usage/rate limit reset and
+	// retries the same request instead of failing the run.
+	AutoContinueAtUsageLimit bool
 }
 ```
 
@@ -339,6 +615,8 @@ type PermissionMode string
 <a name="PermissionAsk"></a>
 <a name="PermissionAcceptEdits"></a>
 <a name="PermissionFullAccess"></a>
+Permission modes and zero-config defaults.
+
 ```go
 const (
 	// PermissionChat is the zero-config default: no tool call runs without
@@ -355,26 +633,27 @@ const (
 ```
 
 <a name="Pricing"></a>
-## type [Pricing](<interface.go#L81-L89>)
+## type [Pricing](<interface.go#L71-L80>)
 
 Pricing configures optional per-model API token prices (per 1M tokens) and
-local energy-cost accounting (watts and price per kWh). Zero values leave
-cost unknown unless another pricing/energy field is configured.
+local energy accounting: calibrated joules per token, or power in watts
+multiplied by call duration, converted with price per kWh.
 
 ```go
 type Pricing struct {
-	InputCost      float64
-	OutputCost     float64
-	CacheReadCost  float64
-	CacheWriteCost float64
-	Currency       string
-	PowerWatts     float64
-	EnergyPriceKWh float64
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
 }
 ```
 
 <a name="Pricing.Configured"></a>
-### func (Pricing) [Configured](<interface.go#L92-L95>)
+### func (Pricing) [Configured](<interface.go#L98-L100>)
 
 Configured reports whether any cost or energy accounting input is present.
 
@@ -383,7 +662,7 @@ func (p Pricing) Configured() bool
 ```
 
 <a name="Pricing.CurrencyOrDefault"></a>
-### func (Pricing) [CurrencyOrDefault](<interface.go#L98-L103>)
+### func (Pricing) [CurrencyOrDefault](<interface.go#L103-L108>)
 
 CurrencyOrDefault returns the configured currency or USD.
 
@@ -391,8 +670,35 @@ CurrencyOrDefault returns the configured currency or USD.
 func (p Pricing) CurrencyOrDefault() string
 ```
 
+<a name="Pricing.HasEnergyInput"></a>
+### func (Pricing) [HasEnergyInput](<interface.go#L88-L90>)
+
+HasEnergyInput reports whether energy can be estimated from tokens or power.
+
+```go
+func (p Pricing) HasEnergyInput() bool
+```
+
+<a name="Pricing.HasMonetaryTariff"></a>
+### func (Pricing) [HasMonetaryTariff](<interface.go#L93-L95>)
+
+HasMonetaryTariff reports whether a configured tariff yields a currency cost.
+
+```go
+func (p Pricing) HasMonetaryTariff() bool
+```
+
+<a name="Pricing.HasTokenPricing"></a>
+### func (Pricing) [HasTokenPricing](<interface.go#L83-L85>)
+
+HasTokenPricing reports whether any per-token price is configured.
+
+```go
+func (p Pricing) HasTokenPricing() bool
+```
+
 <a name="Result"></a>
-## type [Result](<interface.go#L120-L130>)
+## type [Result](<interface.go#L125-L135>)
 
 Result is the outcome of one agent-loop run.
 
@@ -411,7 +717,7 @@ type Result struct {
 ```
 
 <a name="Run"></a>
-### func [Run](<loop.go#L35-L37>)
+### func [Run](<loop.go#L26-L28>)
 
 Run executes one user prompt through the tool-using agent loop.
 
@@ -419,8 +725,45 @@ Run executes one user prompt through the tool-using agent loop.
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
+<a name="SubagentInfo"></a>
+## type [SubagentInfo](<interface.go#L164-L191>)
+
+SubagentInfo is a state snapshot of one subagent run, carried by
+subagent_start and subagent_end events (REQ-AGENT-005).
+
+```go
+type SubagentInfo struct {
+	// ID is the unique subagent identifier ("s1", "s1.1", ...).
+	ID string
+
+	// ParentID is the identifier of the parent subagent; empty at top level.
+	ParentID string
+
+	// Role is the subagent role name.
+	Role string
+
+	// Model is the resolved provider/model reference of the subagent.
+	Model string
+
+	// Depth is the nesting depth (1 for top-level subagents).
+	Depth int
+
+	// Status is one of running, done, error, timeout or aborted.
+	Status string
+
+	// Step is the number of completed subagent turns.
+	Step int
+
+	// MaxSteps is the subagent step budget.
+	MaxSteps int
+
+	// Usage is the subagent usage snapshot (final for subagent_end).
+	Usage Usage
+}
+```
+
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L178-L187>)
+## type [SubagentRequest](<interface.go#L194-L219>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -428,17 +771,33 @@ SubagentRequest asks a frontend runner to execute a subagent task.
 type SubagentRequest struct {
 	// Role is the optional role name (agents/*.md).
 	Role string
+
 	// Model is the optional explicit model override provider/model[:thinking].
 	Model string
+
 	// Prompt is the task given to the subagent.
 	Prompt string
+
 	// ParentModel is the current parent model reference.
 	ParentModel string
+
+	// ReportUsage, when non-nil, is called by the runner with the subagent's
+	// own usage (including partial usage before an error) so the parent can
+	// fold it into the session usage and limits.
+	ReportUsage func(Usage)
+
+	// ID is the subagent identifier assigned by the parent loop: "s1", "s2",
+	// ... for top-level subagents and "s1.1", "s1.2", ... for nested runs.
+	ID string
+
+	// Emit forwards one subagent event to the parent event stream; the runner
+	// tags events with ID and the role name. Nil means events are not emitted.
+	Emit func(Event)
 }
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L190>)
+## type [SubagentRunner](<interface.go#L222>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
@@ -446,8 +805,53 @@ SubagentRunner executes a subagent task (frontend wiring, model resolution).
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
 ```
 
+<a name="Turn"></a>
+## type [Turn](<agent.go#L29-L41>)
+
+Turn describes one completed assistant turn for FinishTurn hooks.
+
+```go
+type Turn struct {
+	// Assistant is the masked assistant message stored in history.
+	Assistant llm.Message
+
+	// ToolResults are the masked tool results produced by this turn.
+	ToolResults []llm.ContentBlock
+
+	// Messages is the current masked conversation history.
+	Messages []llm.Message
+
+	// Usage is the cumulative usage of the current Run so far.
+	Usage Usage
+}
+```
+
+<a name="TurnDecision"></a>
+## type [TurnDecision](<agent.go#L26>)
+
+TurnDecision controls whether the stateful agent loop ends or continues
+after a completed turn.
+
+```go
+type TurnDecision string
+```
+
+<a name="TurnEnd"></a>
+<a name="TurnContinue"></a>
+TurnDecision values returned by FinishTurn hooks.
+
+```go
+const (
+	// TurnEnd stops the current Run after the completed turn.
+	TurnEnd TurnDecision = "end"
+	// TurnContinue asks the loop to make another model call even without a
+	// tool call or queued message.
+	TurnContinue TurnDecision = "continue"
+)
+```
+
 <a name="Usage"></a>
-## type [Usage](<interface.go#L106-L117>)
+## type [Usage](<interface.go#L111-L122>)
 
 Usage holds accumulated token counts, latency and computed cost for a run.
 

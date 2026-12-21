@@ -26,7 +26,7 @@ func (c *countingReader) Read(p []byte) (int, error) {
 func readSSE(r io.Reader, fn func(event, data string) error) (int, error) {
 	cr := &countingReader{r: r}
 	sc := bufio.NewScanner(cr)
-	sc.Buffer(make([]byte, 0, 64*1024), 2*1024*1024)
+	sc.Buffer(make([]byte, 0, sseInitialBuffer), sseMaxBuffer)
 	var event string
 	var dataLines []string
 	dispatch := func() error {

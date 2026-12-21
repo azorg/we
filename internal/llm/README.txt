@@ -2,9 +2,10 @@ package llm // import "github.com/azorg/we/internal/llm"
 
 Package llm implements LLM provider clients for We Extend.
 
-The initial slice provides the OpenCode Go provider using the Anthropic
-Messages-compatible endpoint at opencode.ai/inference/go/anthropic. Requests are
-plain JSON over HTTPS and require both x-api-key and x-opencode-session headers.
+Adapters cover the Anthropic Messages API, OpenAI-compatible endpoints,
+Google Generative AI and Ollama. Requests are plain JSON over HTTPS; provider
+selection, base URLs, models and credentials come from configuration, flags or
+environment.
 
 The package is transport-only: it does not read configuration files, persist
 sessions, or log secrets. Callers supply credentials and model selection and
@@ -13,19 +14,39 @@ should not include API keys in error messages or logs.
 CONSTANTS
 
 const (
-	// DefaultOpenCodeGoProvider is the built-in provider identifier.
-	DefaultOpenCodeGoProvider = "opencode-go"
-
-	// DefaultOpenCodeGoBaseURL is the Anthropic-compatible OpenCode Go API base.
-	DefaultOpenCodeGoBaseURL = "https://opencode.ai/inference/go/anthropic"
-
-	// DefaultOpenCodeGoModel is the default chat model identifier.
-	DefaultOpenCodeGoModel = "deepseek-v4.1-flash"
-
 	// AnthropicVersion is sent in the anthropic-version header.
 	AnthropicVersion = "2023-06-01"
+	// MaxImageBytes is the maximum raw image size accepted for image attachments.
+	MaxImageBytes = 5 << 20
 )
-    Default provider settings for the OpenCode Go endpoint.
+    Immutable provider protocol constants, limits and thresholds.
+
+const (
+	// DefaultMaxTokens is used when a request does not set MaxTokens.
+	DefaultMaxTokens = 512
+	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
+	DefaultMaxRetries = 2
+	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
+	DefaultRetryBaseDelay = 500 * time.Millisecond
+	// DefaultUsageLimitWait is the fallback wait when a usage-limit error has
+	// no provider reset hint.
+	DefaultUsageLimitWait = 60 * time.Second
+	// DefaultHTTPTimeout bounds provider HTTP calls when no client is supplied.
+	DefaultHTTPTimeout = 90 * time.Second
+	// DefaultThinkingBudgetMinimal is the minimal thinking budget in tokens.
+	DefaultThinkingBudgetMinimal = 1024
+	// DefaultThinkingBudgetLow is the low thinking budget in tokens.
+	DefaultThinkingBudgetLow = 2048
+	// DefaultThinkingBudgetMedium is the medium thinking budget in tokens.
+	DefaultThinkingBudgetMedium = 4096
+	// DefaultThinkingBudgetHigh is the high thinking budget in tokens.
+	DefaultThinkingBudgetHigh = 8192
+	// DefaultThinkingBudgetXHigh is the xhigh thinking budget in tokens.
+	DefaultThinkingBudgetXHigh = 16384
+	// DefaultThinkingBudgetMax is the max thinking budget in tokens.
+	DefaultThinkingBudgetMax = 32768
+)
+    Default provider and retry values used when callers leave fields zero.
 
 const (
 	// APIAnthropicMessages is the Anthropic Messages API.
@@ -39,15 +60,6 @@ const (
 )
     API identifiers supported by the built-in provider adapters.
 
-const (
-	// DefaultMaxRetries is the number of retries (total attempts = 1+this).
-	DefaultMaxRetries = 2
-	// DefaultRetryBaseDelay is the first retry delay (exponential backoff).
-	DefaultRetryBaseDelay = 500 * time.Millisecond
-)
-const MaxImageBytes = 5 << 20
-    MaxImageBytes is the maximum raw image size accepted for image attachments.
-
 
 VARIABLES
 
@@ -59,6 +71,9 @@ var ErrEmptyResponse = errors.New("llm: empty provider response")
 
 var ErrMissingAPIKey = errors.New("llm: missing API key")
     ErrMissingAPIKey is returned when no API key is supplied.
+
+var ErrMissingModel = errors.New("llm: missing model")
+    ErrMissingModel is returned when no model identifier is provided.
 
 
 FUNCTIONS
@@ -74,6 +89,10 @@ func DefaultBaseURL(api string) string
 
 func ImageMediaType(path string) (string, bool)
     ImageMediaType returns the image MIME type for a supported image extension.
+
+func IsUsageLimit(err error) bool
+    IsUsageLimit reports whether err represents a provider rate, usage or quota
+    limit that may clear after waiting for the provider reset window.
 
 func NormalizeAPI(api string) (string, bool)
     NormalizeAPI maps an API identifier or alias to its canonical form.
@@ -93,6 +112,11 @@ func SupportedAPIs() []string
 func ThinkingBudget(level string) int
     ThinkingBudget returns the provider thinking budget for a level (0 = off).
 
+func UsageLimitRetryDelay(err error, now time.Time) (time.Duration, bool)
+    UsageLimitRetryDelay returns how long to wait before retrying a usage-limit
+    error. The bool result reports whether the provider supplied an explicit
+    reset hint; callers may use DefaultUsageLimitWait when it is false.
+
 func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
     WithRetryCallback attaches a callback invoked before each retry sleep.
 
@@ -100,8 +124,7 @@ func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
 TYPES
 
 type AnthropicClient struct {
-	// BaseURL is the API base (for OpenCode Go:
-	// https://opencode.ai/inference/go/anthropic).
+	// BaseURL is the API base URL.
 	BaseURL string
 
 	// APIKey is the provider API key (sent as x-api-key).
@@ -123,9 +146,6 @@ type AnthropicClient struct {
 	Headers map[string]string
 }
     AnthropicClient calls an Anthropic Messages-compatible endpoint.
-
-func NewOpenCodeGo(apiKey, model string) *AnthropicClient
-    NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
 
 func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response, error)
     Messages sends a Messages API request and decodes the response.
@@ -230,6 +250,12 @@ type HTTPError struct {
 
 	// Body is a truncated, safe excerpt of the provider error body.
 	Body string
+
+	// RetryAfter is the server-requested retry delay parsed from response headers.
+	RetryAfter time.Duration
+
+	// ResetAt is the absolute reset time parsed from provider limit headers/body.
+	ResetAt time.Time
 }
     HTTPError describes a non-2xx provider response without exposing secrets.
 
@@ -344,6 +370,10 @@ type ProviderSpec struct {
 
 	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
 	Timeout time.Duration
+
+	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
+	// configuration; empty uses environment proxy behavior via DefaultTransport.
+	Proxy string
 }
     ProviderSpec configures one provider client created by NewClient.
 
@@ -405,8 +435,10 @@ func (r *Response) Text() string
 type RetryClient struct {
 	// Inner is the wrapped provider client.
 	Inner MessagesClient
+
 	// MaxRetries is the number of additional attempts (default 2).
 	MaxRetries int
+
 	// BaseDelay is the first backoff delay; subsequent delays double (or 3x).
 	BaseDelay time.Duration
 }

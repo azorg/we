@@ -20,7 +20,7 @@ catalogs provide localized user-facing text with English fallback.
   - [func Resolve](#Resolve)
 
 <a name="Catalog"></a>
-## func [Catalog](<i18n.go#L131-L144>)
+## func [Catalog](<i18n.go#L122-L135>)
 
 Catalog returns a copy of the catalog for lang (English fallback).
 
@@ -29,7 +29,7 @@ func Catalog(lang Lang) map[string]string
 ```
 
 <a name="Keys"></a>
-## func [Keys](<i18n.go#L147-L154>)
+## func [Keys](<i18n.go#L138-L145>)
 
 Keys returns sorted catalog keys.
 
@@ -38,7 +38,7 @@ func Keys() []string
 ```
 
 <a name="T"></a>
-## func [T](<i18n.go#L110-L128>)
+## func [T](<i18n.go#L101-L119>)
 
 T returns the localized string for key, formatting args when present.
 It falls back to English and then to the key itself.
@@ -59,6 +59,8 @@ type Lang string
 <a name="Auto"></a>
 <a name="RU"></a>
 <a name="EN"></a>
+Lang is an interface language code or the auto selector.
+
 ```go
 const (
 	// Auto detects the language from WE_LANG/LC_ALL/LC_MESSAGES/LANG.
@@ -70,8 +72,15 @@ const (
 )
 ```
 
+<a name="DefaultLang"></a>
+DefaultLang is the fallback interface language.
+
+```go
+const DefaultLang Lang = EN
+```
+
 <a name="Normalize"></a>
-### func [Normalize](<i18n.go#L28-L37>)
+### func [Normalize](<i18n.go#L19-L28>)
 
 Normalize returns auto, ru or en for raw (unknown values map to auto).
 
@@ -80,7 +89,7 @@ func Normalize(raw string) Lang
 ```
 
 <a name="Resolve"></a>
-### func [Resolve](<i18n.go#L41-L61>)
+### func [Resolve](<i18n.go#L32-L52>)
 
 Resolve resolves the configured language (auto/ru/en) using WE_LANG and
 locale environment variables. Unknown/empty settings fall back to auto.

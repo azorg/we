@@ -32,10 +32,13 @@ func helpMode(args []string) string {
 type helpFlag struct {
 	// Name is printed after a leading dash (for example "model" or "c").
 	Name string
+
 	// Type is the option type label (string, int, bool, or empty).
 	Type string
+
 	// Default is the default value text when meaningful.
 	Default string
+
 	// Desc is the English one-line description.
 	Desc string
 }
@@ -57,14 +60,13 @@ var globalEnv = [][2]string{
 	{"WE_PROVIDER", "override default provider name"},
 	{"WE_MODEL", "override default model identifier"},
 	{"WE_BASE_URL", "override provider API base URL"},
-	{"WE_PERMISSION_MODE", "tool permission mode (chat|ask|accept-edits|full-access)"},
+	{"WE_PERMISSION_MODE", "tool permission mode (chat|ask|read-all|accept-edits|full-access|all)"},
 	{"WE_MAX_TOKENS", "maximum tokens per model response"},
 	{"WE_MAX_STEPS", "maximum model/tool steps per run"},
 	{"WE_SESSION_DIR", "session storage directory override"},
 	{"WE_LOG_LEVEL", "logger level (debug|info|warn|error)"},
 	{"WE_OFFLINE", "disable startup network operations (1/true)"},
 	{"WE_VERBOSE", "force verbose startup diagnostics (1/true)"},
-	{"OPENCODE_API_KEY", "credential for the opencode-go provider"},
 	{"OPENAI_API_KEY", "credential for OpenAI-compatible providers"},
 	{"ANTHROPIC_API_KEY", "credential for Anthropic Messages providers"},
 	{"GOOGLE_API_KEY", "credential for Google Generative AI providers"},
@@ -109,9 +111,9 @@ func helpSpecs() map[string]helpSpec {
 				`we --no-session -- "-leading dash prompt"`,
 				`we --list-models local`,
 				`we -p "explain internal/cmd"`,
-				`we run --model opencode-go/deepseek-v4.1-flash "list Go files"`,
-				`we config wizard --provider local --api ollama --model llama3.1`,
-				`we models --json`,
+				`we run --model local/llama3.1 "list Go files"`,
+				`we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1`,
+				`we config models list --json`,
 				`we ls`,
 				`we --resume <session-id>`,
 				`we --export session.jsonl out.html`,
@@ -130,9 +132,9 @@ func helpSpecs() map[string]helpSpec {
 				{Name: "model", Type: "string", Desc: "model identifier or provider/model[:thinking]"},
 				{Name: "m", Type: "string", Desc: "alias for --model"},
 				{Name: "base-url", Type: "string", Desc: "provider API base URL override"},
-				{Name: "api-key", Type: "string", Desc: "API key override (prefer env or we auth set)"},
+				{Name: "api-key", Type: "string", Desc: "API key override (prefer env or we config auth set)"},
 				{Name: "mode", Type: "string", Default: "text", Desc: "output mode: text, json (JSONL events) or rpc (JSONL stdin/stdout)"},
-				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask, accept-edits, full-access"},
+				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask (alias read-all), accept-edits, full-access (alias all)"},
 				{Name: "full-access", Type: "bool", Desc: "grant all powers for this run (same as --permission-mode full-access)"},
 				{Name: "yolo", Type: "bool", Desc: "alias for --full-access"},
 				{Name: "auto", Type: "bool", Desc: "allow all tools (same as --permission-mode full-access)"},
@@ -192,194 +194,314 @@ func helpSpecs() map[string]helpSpec {
 			},
 		},
 		"config": {
-			Usage:       "we config <init|show|validate|migrate|path|reset|edit|get|set|unset|theme|provider|model|wizard> [options]",
-			Summary:     "Inspect or manage YAML/JSON configuration",
-			Description: "Reads, validates, migrates and updates the we configuration. Providers and models are stored in one schema shared by CLI commands and the future TUI wizard. The edit subcommand opens the file in $VISUAL/$EDITOR (default vi) and validates it after the editor exits.",
+			Usage:       "we config [<get|set|unset|show|validate|reload> ... | <branch> <operation> ...] [options]",
+			Summary:     "Inspect or manage configuration through one schema-addressed tree",
+			Description: "The single configuration/state tree shared with the TUI. Branches map to files: config (config.yaml), models (models.yaml), keys (keybindings.yaml), mcp (mcp.yaml), permissions (permissions.yaml), trust (trust.yaml), auth (auth.yaml). Canonical leaf paths use <branch>:<path> (for example config:theme, config:ui.lang, models:default-model). Without arguments on a TTY the interactive tree opens at the root (TAB/Shift+Tab cycle, Enter opens/applies, Esc backs up/cancels, typing filters). Without a TTY it prints usage. Old commands and key aliases are removed and return a canonical hint without executing.",
 			Commands: [][2]string{
-				{"init", "create a configuration file with defaults"},
-				{"show", "print the effective configuration (yaml or json)"},
-				{"validate", "validate the configuration file"},
-				{"migrate", "add new keys while preserving values, comments and unknown keys"},
-				{"path", "print the configuration file path"},
+				{"get <path>", "print one effective value (for example config:theme)"},
+				{"set <path> [value]", "set one value; without value uses interactive input on a TTY"},
+				{"unset <path>", "reset one optional value to its default"},
+				{"show [target]", "print effective configuration, a branch summary or branch:path value"},
+				{"validate [target]", "validate configuration files, a branch or branch:path"},
+				{"reload", "reload and validate configuration from disk"},
+				{"init", "create a configuration file with defaults (CLI-only file op)"},
+				{"path", "print the configuration file path (CLI-only file op)"},
+				{"migrate", "add new keys while preserving values/comments (CLI-only file op)"},
+				{"edit", "open the configuration file in $VISUAL/$EDITOR and validate it"},
 				{"reset", "remove configuration files from the agent directory"},
-				{"edit", "open the configuration file in $VISUAL/$EDITOR and validate the result"},
-				{"get", "print one effective configuration key"},
-				{"set", "set one configuration key (validated, applied on the fly in TUI)"},
-				{"unset", "reset an optional configuration key to its default"},
-				{"theme", "list, show or set the TUI color theme"},
-				{"provider", "add, edit, remove or list providers"},
-				{"model", "add, edit, remove, list or select the default model"},
-				{"wizard", "configure a provider, model and optional credential in one step"},
+				{"redaction <op>", "config-branch operations: status, preview (show, validate, reload are direct commands)"},
+				{"models <op>", "branch operations: list, add, edit, remove, provider, model, energy, calibrate"},
+				{"keys <op>", "branch operations: list, reset, --defaults, <action> <keys|default|disable>"},
+				{"mcp <op>", "branch operations: list, add, remove, enable, disable, expose, probe, call, login, logout"},
+				{"permissions <op>", "branch operations: list, allow, deny, revoke, reset, read-all, all, mode"},
+				{"trust <op>", "branch operations: status, allow, deny, reset, list"},
+				{"auth <op>", "branch operations: status, set, login, logout, check, print-api-key, print-bearer-token"},
 			},
 			Env: globalEnv,
 			Flags: []helpFlag{
 				{Name: "path", Type: "string", Desc: "configuration file path"},
-				{Name: "format", Type: "string", Desc: "output/init format: yaml|json"},
 				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
-				{Name: "backup", Type: "bool", Desc: "keep previous file as <file>.bak (migrate)"},
 			},
 			Examples: []string{
-				`we config init --format yaml`,
-				`we config edit`,
+				`we config`,
+				`we config get config:theme`,
+				`we config set config:theme gost`,
+				`we config set config:ui.lang ru`,
+				`we config set config:permission-mode ask`,
+				`we config set models:default-model local/llama3.1`,
+				`we config unset config:theme`,
+				`we config set keys:app.model.select "ctrl+l, alt+x"`,
 				`we config show`,
+				`we config show models`,
+				`we config show config:theme`,
 				`we config validate`,
-				`we config get theme`,
-				`we config set theme gost`,
-				`we config theme list`,
-				`we config set redaction.enabled false`,
-				`we config set quiet-startup header`,
-				`we config set tui-mode regular`,
-				`we config set compaction.keep-recent-tokens 20000`,
-				`we config provider add local --api ollama --base-url http://localhost:11434`,
-				`we config model add local llama3.1 --tools`,
-				`we config model default local/llama3.1`,
-				`we config wizard --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin`,
+				`we config validate config`,
+				`we config reload`,
+				`we config models`,
+				`we config models list --json`,
+				`we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1`,
+				`we config keys --defaults`,
+				`we config mcp list`,
+				`we config permissions list`,
+				`we config trust status`,
+				`we config auth status --provider anthropic`,
+				`we config redaction preview "alice@example.com"`,
 			},
 		},
-		"config provider": {
-			Usage:       "we config provider <add|edit|remove|list> [options]",
-			Summary:     "Manage configured LLM providers",
-			Description: "Adds, edits, removes or lists providers. Supported API types: anthropic-messages, openai-completions, google-generative-ai, ollama.",
-			Commands: [][2]string{
-				{"add", "add a provider (api and base-url options)"},
-				{"edit", "update fields of an existing provider"},
-				{"remove", "remove a provider that is not the default"},
-				{"list", "list providers (optionally --json)"},
-			},
-			Env: globalEnv,
-			Flags: []helpFlag{
-				{Name: "name", Type: "string", Desc: "provider name (positional for add/edit/remove)"},
-				{Name: "api", Type: "string", Desc: "API type: anthropic-messages, openai-completions, google-generative-ai, ollama"},
-				{Name: "base-url", Type: "string", Desc: "provider API base URL"},
-				{Name: "auth-ref", Type: "string", Desc: "auth.yaml/auth.json credential entry name"},
-				{Name: "api-key-env", Type: "string", Desc: "credential environment variable name"},
-				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
-				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
-				{Name: "path", Type: "string", Desc: "configuration file path"},
-				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
-			},
-			Examples: []string{
-				`we config provider add openai --api openai-completions --api-key-env OPENAI_API_KEY`,
-				`we config provider add local --api ollama --base-url http://localhost:11434`,
-				`we config provider edit local --auth-ref local-token`,
-				`we config provider list --json`,
-				`we config provider remove openai`,
-			},
-		},
-		"config model": {
-			Usage:       "we config model <add|edit|remove|list|default> [options]",
-			Summary:     "Manage configured models and the default model",
-			Description: "Adds, edits, removes or lists models inside a provider and selects default-model as provider/model[:thinking], last, default or auto.",
-			Commands: [][2]string{
-				{"add", "add a model to a provider"},
-				{"edit", "update fields of an existing model"},
-				{"remove", "remove a model that is not the default"},
-				{"list", "list models (optionally --provider/--json)"},
-				{"default", "set default-model as provider/model[:thinking], last, default or auto"},
-			},
-			Env: globalEnv,
-			Flags: []helpFlag{
-				{Name: "provider", Type: "string", Desc: "provider name (also positional for add/edit/remove)"},
-				{Name: "id", Type: "string", Desc: "model identifier (also positional for add/edit/remove)"},
-				{Name: "name", Type: "string", Desc: "human-readable model name"},
-				{Name: "api", Type: "string", Desc: "model-specific API override"},
-				{Name: "base-url", Type: "string", Desc: "model-specific base URL override"},
-				{Name: "auth-ref", Type: "string", Desc: "model-specific auth reference"},
-				{Name: "api-key-env", Type: "string", Desc: "model-specific credential env name"},
-				{Name: "context-window", Type: "int", Desc: "context window size in tokens"},
-				{Name: "max-tokens", Type: "int", Desc: "maximum output tokens"},
-				{Name: "thinking", Type: "bool", Desc: "model supports thinking/reasoning"},
-				{Name: "tools", Type: "bool", Desc: "model supports tool calls"},
-				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
-				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
-				{Name: "ref", Type: "string", Desc: "model reference provider/model[:thinking], last, default or auto for default"},
-				{Name: "path", Type: "string", Desc: "configuration file path"},
-				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
-			},
-			Examples: []string{
-				`we config model add local llama3.1 --tools --context-window 131072`,
-				`we config model edit local llama3.1 --max-tokens 4096`,
-				`we config model default local/llama3.1:medium`,
-				`we config model default last`,
-				`we config model list --provider local --json`,
-				`we config model remove local old-model`,
-			},
-		},
-		"config wizard": {
-			Usage:       "we config wizard --provider NAME --model ID [options]",
-			Summary:     "Configure a provider, model and optional credential in one step",
-			Description: "Creates or updates a provider and model, optionally stores the credential from stdin in auth.yaml (0600, never echoed and never written to the config file) and optionally selects default-model (provider/model[:thinking], last, default or auto).",
+		"config get": {
+			Usage:       "we config get [--path FILE] <branch:path>",
+			Summary:     "Print one effective configuration/state value by canonical path",
+			Description: "Reads a leaf address in the form <branch>:<path> (optional leading / is accepted). Removed flat keys and aliases are rejected with a canonical suggestion and are never executed. Secret leaves are masked.",
 			Env:         globalEnv,
 			Flags: []helpFlag{
-				{Name: "provider", Type: "string", Desc: "provider name (also positional)"},
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+			},
+			Examples: []string{
+				`we config get config:theme`,
+				`we config get config:ui.lang`,
+				`we config get models:default-model`,
+				`we config get keys:app.model.select`,
+			},
+		},
+		"config set": {
+			Usage:       "we config set [--path FILE] [--no-comments] <branch:path> [<value>]",
+			Summary:     "Set one configuration/state value by canonical path",
+			Description: "Applies one scalar value through config.Service/menu.Source with fail-closed validation and atomic writes preserving comments and write scope. Without a value on a TTY it opens interactive input with TAB choices (secret leaves use hidden input); non-TTY without a value is an error. Values may contain spaces.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
+			},
+			Examples: []string{
+				`we config set config:theme gost`,
+				`we config set config:limits.bash-timeout-ms 45000`,
+				`we config set config:redaction.disable true`,
+				`we config set models:default-model last`,
+				`we config set auth:entries.anthropic.key`,
+			},
+		},
+		"config unset": {
+			Usage:       "we config unset [--path FILE] [--no-comments] <branch:path>",
+			Summary:     "Reset one optional configuration/state value to its default",
+			Description: "Resets a canonical leaf path through config.Service/menu.Source; unknown paths and removed aliases are rejected with a canonical suggestion.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
+			},
+			Examples: []string{
+				`we config unset config:theme`,
+				`we config unset config:ui.lang`,
+				`we config unset config:redaction.markers.prefix`,
+			},
+		},
+		"config show": {
+			Usage:       "we config show [branch | branch:path | file] [--path FILE] [--format yaml|json]",
+			Summary:     "Show effective configuration, a branch summary or one canonical value",
+			Description: "With no target prints the effective configuration (yaml or json). A branch name prints that branch summary without secrets; branch:path prints one value (secrets masked); a file path is treated as the configuration file.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+				{Name: "format", Type: "string", Desc: "output format: yaml|json"},
+				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
+			},
+			Examples: []string{
+				`we config show`,
+				`we config show --format json`,
+				`we config show models`,
+				`we config show config:theme`,
+				`we config show /path/to/config.yaml`,
+			},
+		},
+		"config validate": {
+			Usage:       "we config validate [branch | branch:path | file] [--path FILE]",
+			Summary:     "Validate configuration files, a branch or one canonical path",
+			Description: "Validates the effective configuration and reports warnings; an optional branch, branch:path or file limits validation to that target.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "path", Type: "string", Desc: "configuration file path"},
+			},
+			Examples: []string{
+				`we config validate`,
+				`we config validate config`,
+				`we config validate models`,
+				`we config validate config:theme`,
+			},
+		},
+		"config models": {
+			Usage:       "we config models [--interactive] | we config models <list|add|edit|remove|provider|model|energy|calibrate> ...",
+			Summary:     "Manage providers, models, default-model and energy in models.yaml",
+			Description: "The single entry for model/provider management: interactive wizard on a TTY (or --interactive), list/search, add/edit with provider/model flags, remove, provider/model sub-operations, and energy show/set/clear/calibrate. Proxy URLs accept http://user:password@host:port (default port 3128) or socks5://user:password@host:port (default port 1080), anonymous proxies omit credentials; priority is model proxy > provider proxy > global http-proxy; empty inherits the next level and proxies are not needed by default. Credentials are stored only in auth.yaml (0600) via hidden input or --api-key-stdin and are never echoed or written to models.yaml; proxy passwords are never echoed.",
+			Commands: [][2]string{
+				{"list", "list or search models (--provider, --json)"},
+				{"add", "add or update a provider/model (wizard flags, --api-key-stdin, --probe)"},
+				{"edit", "edit an existing provider/model (wizard flags)"},
+				{"remove", "remove a provider/model"},
+				{"provider", "provider sub-operations: add, edit, remove, list"},
+				{"model", "model sub-operations: add, edit, remove, list, default"},
+				{"energy", "show, set or clear local energy fields for provider/model"},
+				{"calibrate", "run needle benchmark and save energy-j-per-token"},
+			},
+			Env: globalEnv,
+			Flags: []helpFlag{
+				{Name: "provider", Type: "string", Desc: "provider name"},
 				{Name: "api", Type: "string", Default: "anthropic-messages", Desc: "API type for a new provider"},
 				{Name: "base-url", Type: "string", Desc: "provider API base URL"},
-				{Name: "auth-ref", Type: "string", Desc: "auth.yaml/auth.json credential entry name"},
-				{Name: "api-key-env", Type: "string", Desc: "credential environment variable name"},
-				{Name: "header", Type: "string", Desc: "extra HTTP header key=value (repeatable)"},
-				{Name: "model", Type: "string", Desc: "model identifier (also positional)"},
+				{Name: "proxy", Type: "string", Desc: "model HTTP/SOCKS5 proxy URL (empty clears; formats http://user:password@host:port or socks5://user:password@host:port; anonymous omits credentials; default ports 3128/1080)"},
+				{Name: "provider-proxy", Type: "string", Desc: "provider HTTP/SOCKS5 proxy URL (empty clears; formats http://user:password@host:port or socks5://user:password@host:port; anonymous omits credentials; default ports 3128/1080)"},
+				{Name: "model", Type: "string", Desc: "model identifier"},
 				{Name: "name", Type: "string", Desc: "human-readable model name"},
-				{Name: "model-api", Type: "string", Desc: "model-specific API override"},
-				{Name: "context-window", Type: "int", Desc: "context window size in tokens"},
-				{Name: "max-tokens", Type: "int", Desc: "maximum output tokens"},
+				{Name: "context-window", Type: "int", Desc: "context window size in tokens (K/M suffixes accepted)"},
+				{Name: "max-tokens", Type: "int", Desc: "maximum output tokens (K/M suffixes accepted)"},
 				{Name: "thinking", Type: "bool", Desc: "model supports thinking/reasoning"},
 				{Name: "tools", Type: "bool", Desc: "model supports tool calls"},
-				{Name: "set-default", Type: "bool", Default: "true", Desc: "set the model as default-model"},
+				{Name: "input-cost", Type: "float", Desc: "API price per 1M uncached input tokens"},
+				{Name: "output-cost", Type: "float", Desc: "API price per 1M output tokens"},
+				{Name: "currency", Type: "string", Desc: "pricing currency code (default USD)"},
+				{Name: "power-watts", Type: "float", Desc: "local model power draw in watts"},
+				{Name: "energy-price-kwh", Type: "float", Desc: "electricity price per kWh for local models"},
+				{Name: "energy-j-per-token", Type: "float", Desc: "calibrated energy per token in joules"},
 				{Name: "no-default", Type: "bool", Desc: "do not change default-model"},
-				{Name: "default-model", Type: "string", Desc: "default-model value: provider/model[:thinking], last, default or auto"},
 				{Name: "api-key-stdin", Type: "bool", Desc: "read the API key from stdin (never echoed)"},
+				{Name: "probe", Type: "bool", Desc: "probe the provider base URL reachability after saving"},
+				{Name: "interactive", Type: "bool", Desc: "start the interactive model/provider wizard"},
+				{Name: "json", Type: "bool", Desc: "print JSON (list/energy)"},
 				{Name: "path", Type: "string", Desc: "configuration file path"},
 				{Name: "no-comments", Type: "bool", Desc: "do not add generated YAML comments"},
 			},
 			Examples: []string{
-				`echo "$OPENAI_API_KEY" | we config wizard --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin`,
-				`we config wizard --provider local --api ollama --base-url http://localhost:11434 --model llama3.1 --tools`,
-				`we config wizard --provider local --model llama3.1 --default-model last`,
-				`we config wizard --provider opencode-go --model deepseek-v4.1-flash --api-key-stdin`,
+				`we config models`,
+				`we config models list --json`,
+				`we config models add local llama3.1 --api ollama --base-url http://localhost:11434 --tools`,
+				`echo "$OPENAI_API_KEY" | we config models add --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin`,
+				`we config models provider add local --api ollama --base-url http://localhost:11434`,
+				`we config models provider edit local --proxy http://proxy.example:3128`,
+				`we config models model edit local llama3.1 --proxy socks5://user:password@127.0.0.1:1080`,
+				`we config models model list --provider local --json`,
+				`we config models model default local/llama3.1`,
+				`we config models remove local old-model`,
+				`we config models energy local/q --power-watts 220 --energy-price-kwh 0.15`,
+				`we config models calibrate local/q --power-watts 220 --runs 3 --json`,
 			},
 		},
-		"models": {
-			Usage:       "we models [search] [flags]",
-			Summary:     "List or search configured models",
-			Description: "Lists models from declared providers (including the implicit legacy provider) with API type, base URL and the default marker. Search matches ref, provider, model and name.",
+		"config keys": {
+			Usage:       "we config keys [<list|reset|--defaults> | <action> <keys|default|disable> | --interactive]",
+			Summary:     "View or edit keybindings.yaml action bindings",
+			Description: "Lists or edits action bindings in keybindings.yaml using internal/config keybindings. Without arguments on a TTY it opens the interactive editor (Enter keeps current, default/disable or key combinations apply, cancel aborts). --defaults resets all actions to built-in defaults; <action> <keys|default|disable> applies one binding.",
 			Env:         globalEnv,
 			Flags: []helpFlag{
-				{Name: "path", Type: "string", Desc: "configuration file path"},
-				{Name: "provider", Type: "string", Desc: "filter by provider name"},
+				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
+				{Name: "defaults", Type: "bool", Desc: "write built-in keybinding defaults"},
+				{Name: "interactive", Type: "bool", Desc: "run the interactive editor (also for piped input)"},
+			},
+			Examples: []string{
+				`we config keys`,
+				`we config keys list --json`,
+				`we config keys reset`,
+				`we config keys --defaults`,
+				`we config keys app.model.select "Ctrl+L, Alt+X"`,
+				`we config keys app.model.select default`,
+				`we config keys app.model.select disable`,
+			},
+		},
+		"config mcp": {
+			Usage:       "we config mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> [options]",
+			Summary:     "Manage MCP servers in mcp.yaml",
+			Description: "Manages external MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Supports stdio servers (command/args/env/cwd) and Streamable HTTP endpoints; runtime: mcp extensions can ship server configuration; secrets/header values are not printed by list.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "name", Type: "string", Desc: "server name (also positional)"},
+				{Name: "command", Type: "string", Desc: "stdio executable"},
+				{Name: "arg", Type: "string", Desc: "stdio argument (repeatable)"},
+				{Name: "env", Type: "string", Desc: "env KEY=VALUE (repeatable)"},
+				{Name: "url", Type: "string", Desc: "HTTP/SSE endpoint"},
+				{Name: "exposure", Type: "string", Default: "direct", Desc: "tool exposure: direct|codemode|deferred"},
+				{Name: "scope", Type: "string", Default: "global", Desc: "scope: global|project"},
+				{Name: "project", Type: "string", Desc: "workspace path for project scope"},
+				{Name: "json", Type: "bool", Desc: "print JSON (list/probe/call)"},
+			},
+			Examples: []string{
+				`we config mcp list`,
+				`we config mcp add local --command /path/to/mcp-server --arg --stdio --env API_KEY=secret`,
+				`we config mcp add docs --url https://mcp.example/v1 --exposure deferred`,
+				`we config mcp add firefox --command we-mcp-firefox --exposure direct`,
+				`we config mcp disable local`,
+				`we config mcp expose docs codemode`,
+				`we config mcp probe local --json`,
+				`we config mcp call local echo '{"text":"hi"}'`,
+				`we config mcp remove local`,
+			},
+		},
+		"config permissions": {
+			Usage:       "we config permissions <list|allow|deny|revoke|reset|mode|read-all|all> [options]",
+			Summary:     "View and manage permission rules and the default mode",
+			Description: "Single service for permission grants and revocations used by the CLI and TUI. Rules are stored by scope: session (memory), project (central ~/.we/permissions.yaml keyed by canonical workspace path), user (global). Directives read-all and all expand to allow/deny rules for all read tools or all built-in tools on every file and subdirectory (resource **); guard hard-denies and managed policy still apply.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "project", Type: "string", Desc: "workspace path (default: current directory)"},
+				{Name: "scope", Type: "string", Default: "project", Desc: "rule scope: session, project, user, all"},
+				{Name: "resource", Type: "string", Desc: "resource pattern (command, path, host; default * or directive **)"},
+				{Name: "id", Type: "string", Desc: "rule id to revoke"},
+				{Name: "tool", Type: "string", Desc: "tool/action name to revoke"},
 				{Name: "json", Type: "bool", Desc: "print JSON"},
 			},
 			Examples: []string{
-				`we models`,
-				`we models local`,
-				`we models --provider openai --json`,
+				`we config permissions list`,
+				`we config permissions allow read README.md`,
+				`we config permissions deny bash "rm -rf *"`,
+				`we config permissions revoke bash "git status *"`,
+				`we config permissions reset --scope project`,
+				`we config permissions mode full-access`,
+				`we config permissions read-all`,
+				`we config permissions all --scope session`,
 			},
 		},
-		"auth": {
-			Usage:       "we auth <status|set|login|logout|check|print-api-key|print-bearer-token> [options]",
-			Summary:     "Manage provider credentials",
-			Description: "Stores and checks provider API keys in ~/.we/auth.yaml (JSON auth.json is the second format), mode 0600. Environment variables are preferred for automation; stdin avoids exposing secrets in argv.",
-			Commands: [][2]string{
-				{"status", "show env/stored credential presence"},
-				{"set", "store an API key (prefer --api-key-stdin)"},
-				{"login", "store an API key for a provider (alias for set)"},
-				{"logout", "remove stored credentials for a provider"},
-				{"check", "verify credential presence for configured providers"},
-				{"print-api-key", "print the effective API key explicitly"},
-				{"print-bearer-token", "print the effective bearer/API-key credential explicitly (no OAuth refresh in 0.0.1)"},
-			},
-			Env: globalEnv,
+		"config trust": {
+			Usage:       "we config trust <status|allow|deny|reset|list> [workspace] [--json]",
+			Summary:     "Manage project trust decisions in trust.yaml",
+			Description: "Saves project trust decisions in ~/.we/trust.yaml keyed by canonical workspace path. Project resources (.we/ config/models/mcp/ext/skills/prompts/AGENTS.md/roles) load only after a trusted decision; --approve/-a and --no-approve/-na override it for one run without writing the trust store.",
+			Env:         globalEnv,
 			Flags: []helpFlag{
-				{Name: "provider", Type: "string", Default: "opencode-go", Desc: "provider name"},
+				{Name: "json", Type: "bool", Desc: "print JSON"},
+			},
+			Examples: []string{
+				`we config trust status`,
+				`we config trust allow /path/to/project`,
+				`we config trust deny /path/to/project`,
+				`we config trust reset /path/to/project`,
+				`we config trust list`,
+			},
+		},
+		"config auth": {
+			Usage:       "we config auth <status|set|login|logout|check|print-api-key|print-bearer-token> [options]",
+			Summary:     "Manage provider credentials in auth.yaml",
+			Description: "Stores and checks provider API keys in ~/.we/auth.yaml (JSON auth.json is the second format), mode 0600. Environment variables are preferred for automation; stdin avoids exposing secrets in argv. Secret values are never shown by status/check/list; explicit print-api-key/print-bearer-token are the only commands that print credentials.",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "provider", Type: "string", Desc: "provider name (required for single-provider subcommands)"},
 				{Name: "api-key", Type: "string", Desc: "API key (prefer --api-key-stdin or env; visible in process args)"},
 				{Name: "api-key-stdin", Type: "bool", Desc: "read API key from stdin"},
 				{Name: "json", Type: "bool", Desc: "print JSON (status/check)"},
 			},
 			Examples: []string{
-				`echo "$OPENCODE_API_KEY" | we auth set --provider opencode-go --api-key-stdin`,
-				`echo "$OPENAI_API_KEY" | we auth login --provider openai --api-key-stdin`,
-				`we auth check --json`,
-				`we auth status --provider local`,
-				`we auth logout --provider opencode-go`,
+				`echo "$ANTHROPIC_API_KEY" | we config auth set --provider anthropic --api-key-stdin`,
+				`echo "$OPENAI_API_KEY" | we config auth login --provider openai --api-key-stdin`,
+				`we config auth check --json`,
+				`we config auth status --provider local`,
+				`we config auth logout --provider anthropic`,
+			},
+		},
+		"config redaction": {
+			Usage:       "we config redaction <status|preview> [options]",
+			Summary:     "Non-mutating redaction status and masked preview",
+			Description: "The config branch (config.yaml) is the implicit default branch: its operations are invoked without repeating the config token. redaction status prints effective masking settings; preview masks text for the provider without sending it. Redaction settings use canonical config:redaction.* leaves (we config set config:redaction.<field> <value>).",
+			Env:         globalEnv,
+			Flags: []helpFlag{
+				{Name: "json", Type: "bool", Desc: "print JSON (redaction status/preview)"},
+			},
+			Examples: []string{
+				`we config redaction status --json`,
+				`we config redaction preview "alice@example.com"`,
 			},
 		},
 		"version": {
@@ -392,37 +514,15 @@ func helpSpecs() map[string]helpSpec {
 			},
 			Examples: []string{`we version`, `we --version`},
 		},
-		"redaction": {
-			Usage:       "we redaction <status|preview|on|off> [options]",
-			Summary:     "View or toggle sensitive-data masking and preview masked text",
-			Description: "Reversible masking of secrets, tokens, passwords, email, URLs, username, full names, SNILS, INN, phone numbers, absolute file paths and custom tagged values before sending data to an LLM provider. Enabled by default; secrets are restored when responses/tool calls are received. Disabling prints a warning.",
-			Commands: [][2]string{
-				{"status", "show whether masking is enabled and configured entities/tags"},
-				{"preview", "print the masked form of text without sending it"},
-				{"on", "enable masking in configuration"},
-				{"off", "disable masking in configuration (warning)"},
-			},
-			Env: globalEnv,
-			Flags: []helpFlag{
-				{Name: "json", Type: "bool", Desc: "print JSON"},
-			},
-			Examples: []string{
-				`we redaction status`,
-				`we redaction preview "email alice@example.com at /home/alice/project"`,
-				`echo "token sk-..." | we redaction preview --json`,
-				`we redaction off`,
-				`we redaction on`,
-			},
-		},
 		"tui": {
 			Usage:       "we tui [flags]",
 			Summary:     "Start the interactive terminal UI",
-			Description: "Opens the interactive TUI with transcript, editor and footer. Supports slash commands for help, permissions, mode, full-access, model and redaction; falls back to line mode when stdin/stdout is not a TTY. Running we with no arguments on a TTY also starts the TUI.",
+			Description: "Opens the interactive TUI with transcript, editor and footer. Supports slash commands for help, sessions, model selection and /config (unified configuration tree); falls back to line mode when stdin/stdout is not a TTY. Running we with no arguments on a TTY also starts the TUI.",
 			Env:         globalEnv,
 			Flags: []helpFlag{
 				{Name: "model", Type: "string", Desc: "model reference provider/model[:thinking]"},
 				{Name: "models", Type: "string", Desc: "comma-separated model patterns for /model and Ctrl+P cycling"},
-				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask, accept-edits, full-access"},
+				{Name: "permission-mode", Type: "string", Default: "chat", Desc: "permission mode: chat, ask (alias read-all), accept-edits, full-access (alias all)"},
 				{Name: "full-access", Type: "bool", Desc: "grant all powers for this TUI run (same as --permission-mode full-access)"},
 				{Name: "yolo", Type: "bool", Desc: "alias for --full-access"},
 				{Name: "auto", Type: "bool", Desc: "alias for --full-access"},
@@ -597,29 +697,6 @@ func helpSpecs() map[string]helpSpec {
 			},
 			Examples: []string{`we update`, `we update --all`},
 		},
-		"trust": {
-			Usage:       "we trust <status|allow|deny|reset|list> [workspace] [--json]",
-			Summary:     "Manage project trust decisions",
-			Description: "Saves project trust decisions in ~/.we/trust.yaml (JSON trust.json second/legacy) keyed by canonical workspace path. Project resources (.we/ config/models/mcp/ext/skills/prompts/AGENTS.md/roles) load only after a trusted decision; --approve/-a and --no-approve/-na override it for one run without writing the trust store.",
-			Commands: [][2]string{
-				{"status", "show decision for workspace (ask|trusted|denied)"},
-				{"allow", "trust the workspace"},
-				{"deny", "deny the workspace"},
-				{"reset", "remove the saved decision"},
-				{"list", "list saved decisions (--json)"},
-			},
-			Env: globalEnv,
-			Flags: []helpFlag{
-				{Name: "json", Type: "bool", Desc: "print JSON"},
-			},
-			Examples: []string{
-				`we trust status`,
-				`we trust allow /path/to/project`,
-				`we trust deny /path/to/project`,
-				`we trust reset /path/to/project`,
-				`we trust list`,
-			},
-		},
 		"ls": {
 			Usage:       "we ls [--json] [--session-dir DIR]",
 			Summary:     "List saved sessions",
@@ -690,83 +767,6 @@ func helpSpecs() map[string]helpSpec {
 				`we doctor --strict`,
 			},
 		},
-		"mcp": {
-			Usage:       "we mcp <list|add|remove|enable|disable|expose|probe|call|login|logout> [options]",
-			Summary:     "Manage MCP servers configuration",
-			Description: "Manages MCP servers in ~/.we/mcp.yaml (JSON mcp.json second/legacy) and project .we/mcp.yaml overlays (project entries override user entries). Supports stdio servers and Streamable HTTP endpoints (JSON or SSE responses with custom headers); secrets/header values are not printed by list.",
-			Commands: [][2]string{
-				{"list", "list effective servers (transport, endpoint, state, exposure; --json)"},
-				{"add", "add a stdio (--command/--arg/--env) or HTTP (--url/--header) server"},
-				{"remove", "remove a server"},
-				{"enable", "enable a server"},
-				{"disable", "disable a server"},
-				{"expose", "set tool exposure: direct|codemode|deferred"},
-				{"probe <name>", "initialize an MCP server (stdio or HTTP) and list its tools"},
-				{"call <name> <tool> [json]", "initialize the server and invoke one tool (--json)"},
-				{"login <server>", "OAuth PKCE browser login with local callback (auto-registers client when absent; token in auth store 0600)"},
-				{"logout <server>", "remove stored OAuth credentials for a server"},
-			},
-			Env: globalEnv,
-			Flags: []helpFlag{
-				{Name: "name", Type: "string", Desc: "server name (also positional)"},
-				{Name: "command", Type: "string", Desc: "stdio executable"},
-				{Name: "arg", Type: "string", Desc: "stdio argument (repeatable)"},
-				{Name: "env", Type: "string", Desc: "env KEY=VALUE (repeatable)"},
-				{Name: "cwd", Type: "string", Desc: "stdio working directory"},
-				{Name: "url", Type: "string", Desc: "HTTP/SSE endpoint"},
-				{Name: "header", Type: "string", Desc: "HTTP header KEY=VALUE (repeatable)"},
-				{Name: "exposure", Type: "string", Default: "direct", Desc: "tool exposure: direct|codemode|deferred"},
-				{Name: "oauth-client-id", Type: "string", Desc: "OAuth client id (dynamic registration when empty)"},
-				{Name: "oauth-client-secret", Type: "string", Desc: "OAuth client secret (optional)"},
-				{Name: "oauth-callback-port", Type: "int", Desc: "fixed OAuth callback port (0=free port)"},
-				{Name: "oauth-auth-server-metadata-url", Type: "string", Desc: "OAuth authorization server metadata URL"},
-				{Name: "oauth-scope", Type: "string", Desc: "OAuth scope"},
-				{Name: "disabled", Type: "bool", Desc: "add as disabled"},
-				{Name: "scope", Type: "string", Default: "global", Desc: "scope: global|project"},
-				{Name: "project", Type: "string", Desc: "workspace path for project scope"},
-				{Name: "json", Type: "bool", Desc: "print JSON (list)"},
-			},
-			Examples: []string{
-				`we mcp list`,
-				`we mcp add local --command mcp-server --arg --stdio --env API_KEY=secret`,
-				`we mcp add docs --url https://mcp.example/v1 --exposure deferred`,
-				`we mcp disable local`,
-				`we mcp expose docs codemode`,
-				`we mcp remove local`,
-			},
-		},
-		"permissions": {
-			Usage:       "we permissions <list|allow|deny|revoke|reset|mode> [options]",
-			Summary:     "View and manage permission rules and the default mode",
-			Description: "Single service for permission grants and revocations used by the CLI and TUI. Rules are stored by scope: session (memory), project (central ~/.we/permissions.yaml (JSON second format) keyed by canonical workspace path), user (global). Project files may only narrow permissions (deny/ask).",
-			Commands: [][2]string{
-				{"list", "list effective rules with source and workspace"},
-				{"allow", "add an allow rule for tool [resource]"},
-				{"deny", "add a deny rule for tool [resource]"},
-				{"revoke", "remove rules by id or tool/resource"},
-				{"reset", "remove rules in a scope (session|project|user|all)"},
-				{"mode", "show or set permission-mode (chat|ask|accept-edits|full-access)"},
-			},
-			Env: globalEnv,
-			Flags: []helpFlag{
-				{Name: "project", Type: "string", Desc: "workspace path (default: current directory)"},
-				{Name: "scope", Type: "string", Default: "project", Desc: "rule scope: session, project, user, all"},
-				{Name: "resource", Type: "string", Desc: "resource pattern (command, path, host; default *)"},
-				{Name: "id", Type: "string", Desc: "rule id to revoke"},
-				{Name: "tool", Type: "string", Desc: "tool/action name to revoke"},
-				{Name: "json", Type: "bool", Desc: "print JSON"},
-			},
-			Examples: []string{
-				`we permissions list`,
-				`we permissions list --json`,
-				`we permissions allow read README.md`,
-				`we permissions allow bash "git status *" --scope project`,
-				`we permissions deny bash "rm -rf *"`,
-				`we permissions revoke bash "git status *"`,
-				`we permissions reset --scope project`,
-				`we permissions mode full-access`,
-			},
-		},
 		"audit": {
 			Usage:       "we audit <list|export|path> [options]",
 			Summary:     "View or export the local audit journal",
@@ -829,27 +829,8 @@ func helpSpecs() map[string]helpSpec {
 			Usage:       "we help [command [subcommand...]]",
 			Summary:     "Show full help for we or a command",
 			Description: "Prints full English help. Use -h/--h on a command for the short flag list.",
-			Examples:    []string{`we help`, `we help run`, `we help config provider`, `we help config model`},
+			Examples:    []string{`we help`, `we help run`, `we help config models`, `we help config keys`},
 		},
-	}
-	for _, sub := range []string{"status", "set", "login", "logout", "check", "print-api-key", "print-bearer-token"} {
-		base := specs["auth"]
-		base.Usage = "we auth " + sub + " [options]"
-		base.Summary = "Credential command: auth " + sub
-		base.Commands = nil
-		switch sub {
-		case "status":
-			base.Description = "Shows whether env and stored credentials exist for the provider (never prints the key)."
-		case "set", "login":
-			base.Description = "Stores an API key in auth.yaml/auth.json (0600). Prefer --api-key-stdin to avoid argv exposure."
-		case "logout":
-			base.Description = "Removes stored credentials for the provider from the auth store."
-		case "check":
-			base.Description = "Checks credential presence for configured providers without printing secrets; exits 1 when a required credential is missing."
-		case "print-api-key", "print-bearer-token":
-			base.Description = "Prints the effective API-key/bearer credential for the provider explicitly. OAuth provider flows and token refresh are deferred beyond 0.0.1 (D-51); never log or share this output."
-		}
-		specs["auth "+sub] = base
 	}
 	return specs
 }
@@ -863,23 +844,47 @@ func wrapWords(text string, width int) []string {
 		return []string{""}
 	}
 	var lines []string
-	cur := words[0]
-	for _, w := range words[1:] {
+	cur := ""
+	appendWord := func(w string) {
+		if cur == "" {
+			cur = w
+			return
+		}
 		if len([]rune(cur))+1+len([]rune(w)) <= width {
 			cur += " " + w
-		} else {
+			return
+		}
+		lines = append(lines, cur)
+		cur = w
+	}
+	for _, w := range words {
+		if len([]rune(w)) <= width {
+			appendWord(w)
+			continue
+		}
+		if cur != "" {
 			lines = append(lines, cur)
-			cur = w
+			cur = ""
+		}
+		runes := []rune(w)
+		for len(runes) > width {
+			lines = append(lines, string(runes[:width]))
+			runes = runes[width:]
+		}
+		if len(runes) > 0 {
+			cur = string(runes)
 		}
 	}
-	lines = append(lines, cur)
+	if cur != "" {
+		lines = append(lines, cur)
+	}
 	return lines
 }
 
 func printWrappedRow(w io.Writer, left, text string, width int) {
 	avail := width - len([]rune(left))
-	if avail < 10 {
-		avail = 10
+	if avail < DefaultHelpMinAvail {
+		avail = DefaultHelpMinAvail
 	}
 	parts := wrapWords(text, avail)
 	fmt.Fprintf(w, "%s%s\n", left, parts[0])
@@ -912,13 +917,19 @@ func printHelp(w io.Writer, name, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	for _, l := range wrapWords(fmt.Sprintf("we %s — %s", version.BuildInfo(), spec.Summary), 80) {
+	fmt.Fprintf(w, "we %s\n", version.BuildInfo())
+	for _, l := range wrapWords(spec.Summary, DefaultHelpWidth) {
 		fmt.Fprintln(w, l)
 	}
-	fmt.Fprintf(w, "\nUsage:\n  %s\n\n", spec.Usage)
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "Usage:")
+	for _, l := range wrapWords(spec.Usage, DefaultHelpWrapWidth) {
+		fmt.Fprintf(w, "  %s\n", l)
+	}
+	fmt.Fprintln(w)
 	if spec.Description != "" {
 		fmt.Fprintln(w, "Description:")
-		for _, l := range wrapWords(spec.Description, 78) {
+		for _, l := range wrapWords(spec.Description, DefaultHelpWrapWidth) {
 			fmt.Fprintf(w, "  %s\n", l)
 		}
 		fmt.Fprintln(w)
@@ -926,14 +937,14 @@ func printHelp(w io.Writer, name, mode string) bool {
 	if len(spec.Commands) > 0 {
 		fmt.Fprintln(w, "Commands:")
 		for _, c := range spec.Commands {
-			printWrappedRow(w, fmt.Sprintf("  %-12s ", c[0]), c[1], 80)
+			printWrappedRow(w, fmt.Sprintf("  %-12s ", c[0]), c[1], DefaultHelpWidth)
 		}
 		fmt.Fprintln(w)
 	}
 	if len(spec.Env) > 0 {
 		fmt.Fprintln(w, "Environment:")
 		for _, e := range spec.Env {
-			printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], 80)
+			printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], DefaultHelpWidth)
 		}
 		fmt.Fprintln(w)
 	}
@@ -945,7 +956,7 @@ func printHelp(w io.Writer, name, mode string) bool {
 	if len(spec.Examples) > 0 {
 		fmt.Fprintln(w, "Examples:")
 		for _, ex := range spec.Examples {
-			printWrappedRow(w, "  ", ex, 80)
+			printWrappedRow(w, "  ", ex, DefaultHelpWidth)
 		}
 		fmt.Fprintln(w)
 	}
@@ -961,14 +972,20 @@ func printTopHelp(w io.Writer, mode string) bool {
 		printHelpFlags(w, spec.Flags)
 		return true
 	}
-	for _, l := range wrapWords(fmt.Sprintf("we %s — %s", version.BuildInfo(), spec.Summary), 80) {
+	for _, l := range wrapWords(spec.Summary, DefaultHelpWidth) {
 		fmt.Fprintln(w, l)
 	}
+	fmt.Fprintf(w, "version %s\n\n", version.BuildInfo())
+	fmt.Fprintln(w, "Usage:")
+	for _, l := range wrapWords(spec.Usage, DefaultHelpWrapWidth) {
+		fmt.Fprintf(w, "  %s\n", l)
+	}
+	for _, l := range wrapWords(`we [global flags] -p "<prompt>"`, DefaultHelpWrapWidth) {
+		fmt.Fprintf(w, "  %s\n", l)
+	}
 	fmt.Fprintln(w)
-	fmt.Fprintf(w, "Usage:\n  %s\n", spec.Usage)
-	fmt.Fprintf(w, "  we [global flags] -p \"<prompt>\"\n\n")
 	fmt.Fprintln(w, "Description:")
-	for _, l := range wrapWords(spec.Description, 78) {
+	for _, l := range wrapWords(spec.Description, DefaultHelpWrapWidth) {
 		fmt.Fprintf(w, "  %s\n", l)
 	}
 	fmt.Fprintln(w)
@@ -985,12 +1002,12 @@ func printTopHelp(w io.Writer, mode string) bool {
 		if app, ok := apps[n]; ok {
 			desc = app.Description()
 		}
-		printWrappedRow(w, fmt.Sprintf("  %-10s ", n), desc, 80)
+		printWrappedRow(w, fmt.Sprintf("  %-10s ", n), desc, DefaultHelpWidth)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Environment:")
 	for _, e := range spec.Env {
-		printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], 80)
+		printWrappedRow(w, fmt.Sprintf("  %-20s ", e[0]), e[1], DefaultHelpWidth)
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Flags:")
@@ -998,7 +1015,7 @@ func printTopHelp(w io.Writer, mode string) bool {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Examples:")
 	for _, ex := range spec.Examples {
-		printWrappedRow(w, "  ", ex, 80)
+		printWrappedRow(w, "  ", ex, DefaultHelpWidth)
 	}
 	fmt.Fprintln(w)
 	return true
@@ -1017,7 +1034,7 @@ func printHelpFlags(w io.Writer, flags []helpFlag) {
 		if f.Default != "" {
 			desc += " (default " + f.Default + ")"
 		}
-		for _, l := range wrapWords(desc, 72) {
+		for _, l := range wrapWords(desc, DefaultHelpDescWrapWidth) {
 			fmt.Fprintf(w, "    \t%s\n", l)
 		}
 	}

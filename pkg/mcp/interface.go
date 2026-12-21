@@ -11,22 +11,31 @@ import (
 type Server struct {
 	// Command is the stdio executable (for stdio transport).
 	Command string `yaml:"command,omitempty" json:"command,omitempty"`
+
 	// Args are stdio command arguments.
 	Args []string `yaml:"args,omitempty" json:"args,omitempty"`
+
 	// Env are extra environment variables for the stdio process.
 	Env map[string]string `yaml:"env,omitempty" json:"env,omitempty"`
+
 	// Cwd is the working directory for the stdio process.
 	Cwd string `yaml:"cwd,omitempty" json:"cwd,omitempty"`
+
 	// URL is the HTTP/SSE endpoint (for remote transport).
 	URL string `yaml:"url,omitempty" json:"url,omitempty"`
+
 	// Headers are extra HTTP headers for the remote transport.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
+
 	// Enabled controls whether the server is active (default true).
 	Enabled *bool `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+
 	// Exposure controls tool exposure: direct, codemode, or deferred.
 	Exposure string `yaml:"exposure,omitempty" json:"exposure,omitempty"`
+
 	// OAuth configures browser OAuth for an HTTP server.
 	OAuth *OAuthConfig `yaml:"oauth,omitempty" json:"oauth,omitempty"`
+
 	// AccessToken is a runtime-only bearer token resolved from auth storage.
 	AccessToken string `yaml:"-" json:"-"`
 }
@@ -86,10 +95,13 @@ func (r CallResult) Text() string {
 type Client interface {
 	// Initialize performs the initialize handshake.
 	Initialize(ctx context.Context) (ServerInfo, error)
+
 	// ListTools returns the tools advertised by the server.
 	ListTools(ctx context.Context) ([]Tool, error)
+
 	// CallTool invokes one tool by name with JSON arguments.
 	CallTool(ctx context.Context, name string, args map[string]any) (CallResult, error)
+
 	// Close releases transport resources.
 	Close() error
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""PTY test for the shared CLI UI layer: hidden secret input for `we auth set`.
+"""PTY test for the shared CLI UI layer: hidden secret input for
+`we config auth set`, the `we config models` wizard, and the unified config tree.
 
 Usage: scripts/cli-pty-test.py [--bin bin/we]
 Exit codes: 0 PASS/SKIP, 1 FAIL, 2 usage. Requires Linux + python3 pty.
@@ -48,7 +49,7 @@ def main():
     proc = None
     try:
         proc = subprocess.Popen(
-            [os.path.abspath(args.bin), "auth", "set", "--provider", "local"],
+            [os.path.abspath(args.bin), "config", "auth", "set", "--provider", "local"],
             stdin=slave, stdout=slave, stderr=slave, env=env,
             close_fds=True, preexec_fn=os.setsid,
         )
@@ -77,7 +78,7 @@ def main():
             print(f"cli-pty-check: FAIL: exit code {rc}")
             return 1
         res = subprocess.run(
-            [os.path.abspath(args.bin), "auth", "print-api-key", "--provider", "local"],
+            [os.path.abspath(args.bin), "config", "auth", "print-api-key", "--provider", "local"],
             env=env, capture_output=True, text=True,
         )
         if res.returncode != 0 or res.stdout.strip() != secret:
@@ -85,7 +86,15 @@ def main():
             return 1
         if not line_mode_interactive_check(args.bin, tmp):
             return 1
-        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel)")
+        if not models_interactive_pty_check(args.bin, tmp):
+            return 1
+        if not models_provider_tab_pty_check(args.bin, tmp):
+            return 1
+        if not models_scope_clean_check(args.bin, tmp):
+            return 1
+        if not config_tree_tmux_check(args.bin, tmp):
+            return 1
+        print("cli-pty-check: ok (hidden secret prompt, saved credential, no echo; line TAB/history/cancel; config models --interactive TTY; provider TAB; config models add write scope; config tree/value TAB wrap)")
         return 0
     finally:
         try:
@@ -142,7 +151,8 @@ def line_mode_interactive_check(bin_path, tmp):
         if b"type /help" not in pre:
             print(f"cli-pty-check: FAIL: line-mode prompt not shown: {pre[-500:]!r}")
             return False
-        # TAB completes /thi -> "/thinking ", Up recalls it, Ctrl+C cancels abc.
+        # TAB completes /thi -> "/thinking" via CompletionCycle, Up recalls it,
+        # Ctrl+C cancels abc.
         os.write(m2, b"/thi\t\r\x1b[A\rabc\x03/quit\r")
         try:
             rest, _ = p2.communicate(timeout=8)
@@ -173,6 +183,355 @@ def line_mode_interactive_check(bin_path, tmp):
                 os.close(s2)
             except OSError:
                 pass
+
+
+def models_interactive_pty_check(bin_path, tmp):
+    """Verify `we config models --interactive` runs on a TTY and hides the key."""
+    agent = os.path.join(tmp, "models-interactive-agent")
+    os.makedirs(agent, exist_ok=True)
+    config_path = os.path.join(agent, "config.yaml")
+    with open(config_path, "w") as f:
+        f.write("theme: dark\n")
+    config_before = open(config_path, "rb").read()
+    master, slave = pty.openpty()
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    secret = "pty-wizard-secret-456"
+    proc = None
+    try:
+        proc = subprocess.Popen(
+            [os.path.abspath(bin_path), "config", "models", "--interactive"],
+            stdin=slave, stdout=slave, stderr=slave, env=env,
+            close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(slave)
+        slave = -1
+        total = ""
+
+        def step(needle, send):
+            nonlocal total
+            chunk = read_until(master, needle, 6)
+            total += chunk
+            if needle not in total:
+                print(f"cli-pty-check: FAIL: config models --interactive prompt {needle!r} not shown: {total[-1200:]!r}")
+                return False
+            os.write(master, (send + "\n").encode())
+            return True
+
+        steps = [
+            ("Provider name [local]:", "local"),
+            ("API (anthropic|openai|google|ollama) [ollama]:", "ollama"),
+            ("Base URL [http://localhost:11434]:", "http://127.0.0.1:1"),
+            ("Provider proxy (optional;", ""),
+            ("Model id (e.g. llama3.1):", "m1"),
+            ("Model proxy (optional;", ""),
+            ("Model name (optional):", ""),
+            ("Context window tokens", ""),
+            ("Max output tokens", ""),
+            ("Thinking (true|false) [false]:", "true"),
+            ("Tools (true|false) [false]:", "true"),
+            ("API key (optional, hidden; empty=", secret),
+            ("Pricing (1=cloud, 2=local, 3=skip) [3]:", "3"),
+            ("Save and set default?", "Y"),
+        ]
+        for needle, send in steps:
+            if not step(needle, send):
+                return False
+        tail = read_until(master, "config written:", 8)
+        total += tail
+        if "model saved: provider=local api=ollama model=m1" not in total:
+            print(f"cli-pty-check: FAIL: config models --interactive did not save: {total[-1200:]!r}")
+            return False
+        if "auth: saved credentials for local" not in total:
+            print(f"cli-pty-check: FAIL: config models --interactive did not save credentials: {total[-1200:]!r}")
+            return False
+        if secret in total:
+            print("cli-pty-check: FAIL: config models --interactive echoed the API key")
+            return False
+        try:
+            rc = proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            print("cli-pty-check: FAIL: config models --interactive did not exit")
+            return False
+        if rc != 0:
+            print(f"cli-pty-check: FAIL: config models --interactive exit code {rc}")
+            return False
+        if not os.path.exists(os.path.join(agent, "models.yaml")):
+            print("cli-pty-check: FAIL: config models --interactive did not create models.yaml")
+            return False
+        if open(config_path, "rb").read() != config_before:
+            print("cli-pty-check: FAIL: config models --interactive modified existing config.yaml")
+            return False
+        return True
+    finally:
+        try:
+            if proc is not None and proc.poll() is None:
+                proc.kill()
+        except Exception:
+            pass
+        try:
+            os.close(master)
+        except OSError:
+            pass
+        if slave != -1:
+            try:
+                os.close(slave)
+            except OSError:
+                pass
+
+
+def models_provider_tab_pty_check(bin_path, tmp):
+    """Verify `we config models --interactive` TAB-cycles configured providers on a TTY."""
+    agent = os.path.join(tmp, "models-tab-agent")
+    os.makedirs(agent, exist_ok=True)
+    with open(os.path.join(agent, "models.yaml"), "w") as f:
+        f.write(
+            "default-model: zeta/m\n"
+            "providers:\n"
+            "  zeta:\n"
+            "    api: ollama\n"
+            "    base-url: http://127.0.0.1:1\n"
+            "    models:\n"
+            "      m: {}\n"
+            "  alpha:\n"
+            "    api: ollama\n"
+            "    base-url: http://127.0.0.1:2\n"
+            "    models:\n"
+            "      m: {}\n"
+        )
+    master, slave = pty.openpty()
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    proc = None
+    try:
+        proc = subprocess.Popen(
+            [os.path.abspath(bin_path), "config", "models", "--interactive"],
+            stdin=slave, stdout=slave, stderr=slave, env=env,
+            close_fds=True, preexec_fn=os.setsid,
+        )
+        os.close(slave)
+        slave = -1
+        total = read_until(master, "Provider name [zeta]:", 6)
+        if "Provider name [zeta]:" not in total:
+            print(f"cli-pty-check: FAIL: provider TAB prompt not shown: {total[-1200:]!r}")
+            return False
+        os.write(master, b"\t")
+        chunk = read_until(master, "Provider name [zeta]:alpha", 4)
+        total += chunk
+        if "Provider name [zeta]:alpha" not in total:
+            print(f"cli-pty-check: FAIL: provider TAB did not offer alpha: {total[-1200:]!r}")
+            return False
+        os.write(master, b"\n")
+        total += read_until(master, "API (anthropic|openai|google|ollama) [ollama]:", 4)
+        if "API (anthropic|openai|google|ollama) [ollama]:" not in total:
+            print(f"cli-pty-check: FAIL: provider TAB selection did not advance: {total[-1200:]!r}")
+            return False
+        os.write(master, b"cancel\n")
+        total += read_until(master, "models cancelled", 4)
+        if "models cancelled" not in total:
+            print(f"cli-pty-check: FAIL: provider TAB models wizard did not cancel: {total[-1200:]!r}")
+            return False
+        try:
+            rc = proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            print("cli-pty-check: FAIL: provider TAB models wizard did not exit")
+            return False
+        if rc != 0:
+            print(f"cli-pty-check: FAIL: provider TAB models wizard exit code {rc}")
+            return False
+        return True
+    finally:
+        try:
+            if proc is not None and proc.poll() is None:
+                proc.kill()
+        except Exception:
+            pass
+        try:
+            os.close(master)
+        except OSError:
+            pass
+        if slave != -1:
+            try:
+                os.close(slave)
+            except OSError:
+                pass
+
+
+def models_scope_clean_check(bin_path, tmp):
+    """Verify `we config models add` flags write only models.yaml when config.yaml is absent."""
+    agent = os.path.join(tmp, "models-clean-agent")
+    os.makedirs(agent, exist_ok=True)
+    env = os.environ.copy()
+    env.update({"WE_AGENT_DIR": agent, "TERM": "xterm-256color"})
+    res = subprocess.run(
+        [os.path.abspath(bin_path), "config", "models", "add",
+         "--provider", "local", "--api", "ollama",
+         "--base-url", "http://127.0.0.1:1", "--model", "m1",
+         "--default-model", "local/m1"],
+        env=env, capture_output=True, text=True,
+    )
+    if res.returncode != 0:
+        print(f"cli-pty-check: FAIL: config models add scope rc={res.returncode} out={res.stdout!r} err={res.stderr!r}")
+        return False
+    if os.path.exists(os.path.join(agent, "config.yaml")):
+        print("cli-pty-check: FAIL: config models add created config.yaml in clean agent dir")
+        return False
+    models_path = os.path.join(agent, "models.yaml")
+    if not os.path.exists(models_path):
+        print("cli-pty-check: FAIL: config models add did not create models.yaml in clean agent dir")
+        return False
+    if "model saved: provider=local api=ollama model=m1 default=local/m1" not in res.stdout:
+        print(f"cli-pty-check: FAIL: config models add output missing model saved line: {res.stdout!r}")
+        return False
+    if ("config written: " + models_path) not in res.stdout:
+        print(f"cli-pty-check: FAIL: config models add output must name models.yaml: {res.stdout!r}")
+        return False
+    return True
+
+
+def config_tree_tmux_check(bin_path, tmp):
+    """Verify interactive config tree/value TAB cycling, no flood and canonical paths in tmux."""
+    if shutil.which("tmux") is None:
+        print("cli-pty-check: SKIP config tree TAB wrap (tmux not installed)")
+        return True
+    tmux_dir = tempfile.mkdtemp(prefix="we-cli-tmux-", dir=tmp)
+    sock = os.path.join(tmux_dir, "sock")
+    agent = os.path.join(tmux_dir, "agent")
+    os.makedirs(agent, exist_ok=True)
+    conf = os.path.join(tmux_dir, "tmux.conf")
+    with open(conf, "w") as f:
+        f.write('set -g status off\nset -g default-terminal "xterm-256color"\nset -g escape-time 0\n')
+    env = os.environ.copy()
+    env.update({"TMUX_TMPDIR": tmux_dir, "TERM": "xterm-256color", "WE_AGENT_DIR": agent})
+
+    def tmux(*args):
+        return subprocess.run(
+            ["tmux", "-S", sock, "-f", conf, *args],
+            capture_output=True, text=True, env=env, timeout=10,
+        )
+
+    def capture(session, scrollback=False):
+        args = ["capture-pane", "-p", "-J"]
+        if scrollback:
+            args += ["-S", "-500"]
+        args += ["-t", session]
+        return tmux(*args).stdout
+
+    def wait_text(session, needle, timeout=6.0):
+        deadline = time.time() + timeout
+        last = ""
+        while time.time() < deadline:
+            out = capture(session)
+            last = out
+            if needle in out:
+                return out
+            time.sleep(0.08)
+        print(f"cli-pty-check: FAIL: config tree wrap: missing {needle!r}: {last[-1200:]!r}")
+        return ""
+
+    try:
+        r = tmux("new-session", "-d", "-s", "tree", "-x", "80", "-y", "24",
+                 "-c", tmp, f"{os.path.abspath(bin_path)} config")
+        if r.returncode != 0:
+            print("cli-pty-check: FAIL: config tree tmux start: " + r.stderr.strip())
+            return False
+        text = wait_text("tree", "selected: (1/68)")
+        if not text:
+            return False
+        if "hint: TAB/arrows cycle, Enter opens, Esc goes back" not in text:
+            print(f"cli-pty-check: FAIL: config tree hint missing: {text[-1200:]!r}")
+            return False
+        full = capture("tree", scrollback=True)
+        for expected in (
+            "Configuration  [config]",
+            "(1/68) Show configuration",
+            "(4/68) Theme",
+            "(68/68) Limits",
+        ):
+            if expected not in full:
+                print(f"cli-pty-check: FAIL: implicit config branch tree missing {expected!r}: {full[-1600:]!r}")
+                return False
+        for old in ("root  [config]", "(1/7) Configuration", "(7/7) Auth"):
+            if old in full:
+                print(f"cli-pty-check: FAIL: deleted service root branch list still shown {old!r}: {full[-1600:]!r}")
+                return False
+
+        tmux("send-keys", "-t", "tree", "BTab")
+        text = wait_text("tree", "selected: (68/68)")
+        if not text:
+            return False
+        if "> (68/68) Limits" not in text:
+            print(f"cli-pty-check: FAIL: config branch Shift+Tab wrap missing selected item: {text[-1200:]!r}")
+            return False
+        tmux("send-keys", "-t", "tree", "Tab")
+        text = wait_text("tree", "selected: (1/68)")
+        if not text:
+            return False
+        tmux("send-keys", "-t", "tree", "Tab")
+        text = wait_text("tree", "selected: (2/68)")
+        if not text:
+            return False
+        tmux("send-keys", "-t", "tree", "BTab")
+        text = wait_text("tree", "selected: (1/68)")
+        if not text:
+            return False
+        if text.count("selected:") != 1 or text.count("hint: TAB/arrows cycle") != 1:
+            print(f"cli-pty-check: FAIL: config branch TAB flooded prompt blocks: {text[-1200:]!r}")
+            return False
+        if len(text.splitlines()) > 24:
+            print(f"cli-pty-check: FAIL: config tree output exceeds tmux pane: {len(text.splitlines())} lines")
+            return False
+        tmux("send-keys", "-t", "tree", "Escape")
+        deadline = time.time() + 5.0
+        while time.time() < deadline:
+            if tmux("has-session", "-t", "tree").returncode != 0:
+                break
+            probe = capture("tree")
+            if any(old in probe for old in ("(7/7) Auth", "(1/7) Configuration")):
+                print(f"cli-pty-check: FAIL: Esc at implicit branch root exposed service root: {probe[-1200:]!r}")
+                return False
+            time.sleep(0.08)
+        else:
+            print(f"cli-pty-check: FAIL: Esc at implicit config branch root did not close tree: {capture('tree')[-1200:]!r}")
+            return False
+        if os.path.exists(os.path.join(agent, "config.yaml")):
+            print("cli-pty-check: FAIL: cancelled config tree wrote config.yaml")
+            return False
+
+        r = tmux("new-session", "-d", "-s", "value", "-x", "80", "-y", "24",
+                 "-c", tmp, f"{os.path.abspath(bin_path)} config set config:theme")
+        if r.returncode != 0:
+            print("cli-pty-check: FAIL: config value tmux start: " + r.stderr.strip())
+            return False
+        text = wait_text("value", "path: Configuration > Theme")
+        if not text:
+            return False
+        if "Theme: dark" not in text:
+            print(f"cli-pty-check: FAIL: config value prompt missing current theme: {text[-1200:]!r}")
+            return False
+        for expected_selected, expected_valid in (
+            ("selected: (4/14)", "Theme: dracula"),
+            ("selected: (5/14)", "Theme: gost"),
+            ("selected: (6/14)", "Theme: green-unix"),
+        ):
+            tmux("send-keys", "-t", "value", "Tab")
+            text = wait_text("value", expected_selected)
+            if not text:
+                return False
+            if expected_valid not in text:
+                print(f"cli-pty-check: FAIL: config value TAB cycle missing {expected_valid!r}: {text[-1200:]!r}")
+                return False
+        if text.count("path: Configuration > Theme") != 1:
+            print(f"cli-pty-check: FAIL: config value TAB flooded path lines: {text[-1200:]!r}")
+            return False
+        if text.count("selected:") != 1 or text.count("Theme:") != 1:
+            print(f"cli-pty-check: FAIL: config value TAB flooded prompt blocks: {text[-1200:]!r}")
+            return False
+        return True
+    finally:
+        tmux("kill-server")
 
 
 if __name__ == "__main__":

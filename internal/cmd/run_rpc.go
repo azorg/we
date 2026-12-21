@@ -26,36 +26,41 @@ import (
 // `we run --mode rpc`. Commands arrive on stdin; responses and prompt events
 // are written to stdout as JSONL with request correlation via `id`.
 type rpcSession struct {
-	ctx                  context.Context
-	streams              IO
-	out                  *jsonEventWriter
-	model                string
-	modelRef             string
-	workDir              string
-	maxTokens            int
-	maxSteps             int
-	mode                 core.PermissionMode
-	client               core.MessagesClient
-	registry             *tools.Registry
-	permissions          *perm.Service
-	redaction            *redact.Engine
-	subagents            core.SubagentRunner
-	sess                 *session.Session
-	store                session.Store
-	noSession            bool
-	noContext            bool
-	systemPrompt         string
-	appendSystem         string
-	pricing              core.Pricing
-	thinking             string
-	audit                *audit.Recorder
-	managed              *policy.Policy
-	extDispatch          func(context.Context, string, any)
-	maxParallelSubagents int
-	toolLimits           tools.Limits
-	maxSessionTokens     int
-	maxSessionCost       float64
-	maxSessionDuration   time.Duration
+	ctx                        context.Context
+	streams                    IO
+	out                        *jsonEventWriter
+	model                      string
+	modelRef                   string
+	workDir                    string
+	maxTokens                  int
+	maxSteps                   int
+	mode                       core.PermissionMode
+	client                     core.MessagesClient
+	registry                   *tools.Registry
+	permissions                *perm.Service
+	redaction                  *redact.Engine
+	subagents                  core.SubagentRunner
+	sess                       *session.Session
+	store                      session.Store
+	noSession                  bool
+	noContext                  bool
+	systemPrompt               string
+	appendSystem               string
+	pricing                    core.Pricing
+	thinking                   string
+	audit                      *audit.Recorder
+	managed                    *policy.Policy
+	extDispatch                func(context.Context, string, any)
+	maxParallelSubagents       int
+	toolLimits                 tools.Limits
+	maxSessionTokens           int
+	maxSessionCost             float64
+	maxSessionDuration         time.Duration
+	compactionEnabled          bool
+	contextWindow              int
+	compactionReserveTokens    int
+	compactionKeepRecentTokens int
+	autoContinueAtUsageLimit   bool
 
 	mu      sync.Mutex
 	history []llm.Message
@@ -76,7 +81,7 @@ type rpcRequest struct {
 func (s *rpcSession) run() int {
 	s.out = newJSONEventWriter(s.streams.Stdout)
 	sc := bufio.NewScanner(s.streams.Stdin)
-	sc.Buffer(make([]byte, 0, 64*1024), 4*1024*1024)
+	sc.Buffer(make([]byte, 0, DefaultRPCScannerInitialBytes), DefaultRPCScannerMaxBytes)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
@@ -178,39 +183,62 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 		}()
 		s.out.emitFor("message", map[string]any{"role": "user", "text": prompt}, reqID)
 		onEvent := func(ev core.Event) {
-			if s.extDispatch != nil {
-				dispatchCoreEvent(ctx, s.extDispatch, ev)
-			}
 			s.out.eventFor(ev, reqID)
 		}
+		extensionEvent := func(name string, payload map[string]any) {
+			if s.extDispatch != nil {
+				s.extDispatch(ctx, name, payload)
+			}
+		}
 		res, err := core.Run(ctx, core.Options{
-			WorkDir:              s.workDir,
-			Model:                s.model,
-			MaxTokens:            s.maxTokens,
-			MaxSteps:             s.maxSteps,
-			Mode:                 s.mode,
-			Registry:             s.registry,
-			Client:               s.client,
-			History:              history,
-			Permissions:          s.permissions,
-			Redaction:            s.redaction,
-			SystemPrompt:         s.systemPrompt,
-			AppendSystemPrompt:   s.appendSystem,
-			Subagents:            s.subagents,
-			NoContextFiles:       s.noContext,
-			Pricing:              s.pricing,
-			Thinking:             s.thinking,
-			OnEvent:              onEvent,
-			Audit:                s.audit,
-			AuditActor:           "main",
-			ToolLimits:           s.toolLimits,
-			SessionMaxTokens:     s.maxSessionTokens,
-			SessionMaxCost:       s.maxSessionCost,
-			SessionMaxDuration:   s.maxSessionDuration,
-			ManagedPolicy:        s.managed,
-			MaxParallelSubagents: s.maxParallelSubagents,
+			WorkDir:                    s.workDir,
+			Model:                      s.model,
+			MaxTokens:                  s.maxTokens,
+			MaxSteps:                   s.maxSteps,
+			Mode:                       s.mode,
+			Registry:                   s.registry,
+			Client:                     s.client,
+			History:                    history,
+			Permissions:                s.permissions,
+			Redaction:                  s.redaction,
+			SystemPrompt:               s.systemPrompt,
+			AppendSystemPrompt:         s.appendSystem,
+			Subagents:                  s.subagents,
+			SubagentEvents:             onEvent,
+			NoContextFiles:             s.noContext,
+			Pricing:                    s.pricing,
+			Thinking:                   s.thinking,
+			OnEvent:                    onEvent,
+			ExtensionEvent:             extensionEvent,
+			Audit:                      s.audit,
+			AuditActor:                 "main",
+			ToolLimits:                 s.toolLimits,
+			SessionMaxTokens:           s.maxSessionTokens,
+			SessionMaxCost:             s.maxSessionCost,
+			SessionMaxDuration:         s.maxSessionDuration,
+			ManagedPolicy:              s.managed,
+			MaxParallelSubagents:       s.maxParallelSubagents,
+			CompactionEnabled:          s.compactionEnabled,
+			ContextWindow:              s.contextWindow,
+			CompactionReserveTokens:    s.compactionReserveTokens,
+			CompactionKeepRecentTokens: s.compactionKeepRecentTokens,
+			AutoContinueAtUsageLimit:   s.autoContinueAtUsageLimit,
 		}, prompt)
 		if err != nil {
+			if len(res.Messages) > 0 {
+				s.mu.Lock()
+				s.history = res.Messages
+				s.mu.Unlock()
+				if !s.noSession && s.sess != nil {
+					sess := *s.sess
+					sess.Header.Cwd = s.workDir
+					sess.Header.Model = s.modelRef
+					sess.Messages = res.Messages
+					if saveErr := s.store.Save(context.Background(), &sess); saveErr != nil {
+						s.out.emitFor("error", map[string]any{"source": "session", "message": saveErr.Error()}, reqID)
+					}
+				}
+			}
 			code := "prompt_failed"
 			if errors.Is(err, context.Canceled) {
 				code = "aborted"

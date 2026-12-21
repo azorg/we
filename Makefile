@@ -22,8 +22,9 @@ export LC_ALL = C
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
-        docs hooks check-external code-docrefs readme readme-check \
-        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check
+        build-mcp-firefox test-mcp-firefox \
+        docs hooks check-external code-docrefs blanklines-check readme readme-check \
+        confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check
 
 help: ## show this help
 	@printf '%s %s (%s)\n' '$(PROJECT)' '$(VERSION_STR)' '$(MODULE)'
@@ -32,7 +33,7 @@ help: ## show this help
 brief: ## state summary for the agent's first reply
 	@bash scripts/brief.sh .
 
-check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check parity debt-check trace-check arch-check code-docrefs sast-gate go-check idea-check tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
+check: scripts-check scaffold-check man-check confdocs-check commands-check docs-i18n-check glossary-check parity debt-check trace-check arch-check code-docrefs blanklines-check sast-gate secdev-check safe-go-scan index-test go-check idea-check config-matrix-check textual-toolcall-check fuzz-smoke tui-pty-check cli-pty-check tui-tmux-check ## L0/L1 checks before commit
 	@echo "check: PASS ($(PROJECT) $(VERSION_STR))"
 
 scripts-check: ## bash syntax check for scripts
@@ -60,6 +61,9 @@ commands-check: ## TUI command registry vs SPEC-V/manual/man/help golden
 docs-i18n-check: ## RU/EN docs pairs, structure, fences/tables/keys/links
 	@bash scripts/check-docs-i18n.sh --root .
 
+glossary-check: ## RU/EN glossary: forbidden jargon gate + negative self-test
+	@$(PY) scripts/check-glossary.py --root . --self-test
+
 debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd tool)
 	@if [ -f "$(AI_RND)/tools/debt_check.py" ]; then \
 		$(PY) "$(AI_RND)/tools/debt_check.py" --check --root .; \
@@ -67,7 +71,7 @@ debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd
 
 go-check: ## Go checks (activate when .go files appear)
 	@if [ -n "$(GO_FILES)" ]; then \
-		$(MAKE) --no-print-directory fmt-check vet test; \
+		$(MAKE) --no-print-directory fmt-check vet test test-mcp-firefox; \
 	else \
 		echo "go-check: SKIP (no Go code yet: IDEA first, then SPEC)"; \
 	fi
@@ -95,6 +99,20 @@ test: ## unit tests + external modules registry check
 
 test-race: ## tests with the race detector
 	@$(GO) test -race -count=1 ./...
+
+fuzz-smoke: ## short fuzz smoke for parsers, state machines and line editor (TD-004)
+	@set -e; for spec in ./internal/config:FuzzConfigLoad ./internal/config:FuzzWizardSubmit ./internal/cliui:FuzzLineEditorHandleKey ./pkg/menu:FuzzResolve ./internal/session:FuzzSessionImport ./pkg/ext:FuzzManifestAndFrontmatter ./internal/llm:FuzzTextualToolCallNormalize; do \
+		pkg=$${spec%%:*}; fn=$${spec##*:}; \
+		echo "fuzz-smoke: $$fn"; \
+		$(GO) test -run=^$$ -fuzz=$$fn -fuzztime=1s $$pkg >/dev/null || { echo "fuzz-smoke: FAIL $$fn" >&2; exit 1; }; \
+	done; echo "fuzz-smoke: ok (7 targets)"
+
+config-matrix-check: ## verify TD-004 configuration test coverage matrix
+	@bash scripts/check-config-test-matrix.sh .
+
+textual-toolcall-check: ## verify textual tool-call class matrix and single normalizer gate
+	@bash scripts/check-textual-toolcall-matrix.sh .
+	@bash scripts/check-textual-toolcall-single-normalizer.sh .
 
 windows-check: build-windows wine-smoke ## Windows cross-build + Wine smoke (SKIP without wine)
 	@echo "windows-check: done"
@@ -142,6 +160,16 @@ build: ## build bin/we (CGO_ENABLED=0, version+hash in ldflags)
 		-o bin/$(PROJECT) ./cmd/$(PROJECT)
 	@ls -lh bin/$(PROJECT) | awk '{print ">>> bin/$(PROJECT):", $$5}'
 
+build-mcp-firefox: ## build external bin/we-mcp-firefox (separate Go module)
+	@mkdir -p bin
+	@cd mcp/we-mcp-firefox && CGO_ENABLED=0 $(GO) build -trimpath \
+		-ldflags "-s -w -X main.buildVersion=$(VERSION)+$(GIT_HASH)" \
+		-o ../../bin/$(PROJECT)-mcp-firefox .
+	@ls -lh bin/$(PROJECT)-mcp-firefox | awk '{print ">>> bin/$(PROJECT)-mcp-firefox:", $$5}'
+
+test-mcp-firefox: ## unit tests of external we-mcp-firefox module
+	@cd mcp/we-mcp-firefox && $(GO) vet ./... && $(GO) test ./... -count=1
+
 idea-pdf: ## generate IDEA.pdf from IDEA.md (version from VERSION.txt, SHA-256 stamp)
 	@$(PY) tools/build_idea_pdf.py --profile idea
 
@@ -161,11 +189,29 @@ check-external: ## check external modules registry pkg/EXTERNAL.md
 code-docrefs: ## check that product code has no doc/ai references
 	@bash scripts/code-docrefs.sh
 
+blanklines-check: ## blank line before documented top-level/struct/interface declarations
+	@$(GO) run ./tools/blanklines -root .
+
 arch-check: ## architecture boundary gate (doc/ai/quality/ARCH-RULES.tsv)
 	@bash scripts/arch-check.sh
 
 sast-gate: ## secret scan and SAST baseline gate
 	@bash scripts/sast-gate.sh
+
+# index - code and documentation index for agents (tools/weidx):
+# cache outside git, maps doc/ai/index/{PACKAGES,DOCS}.txt - in git.
+index: ## rebuild code/docs index (tools/weidx, doc/ai/index)
+	@$(GO) run ./tools/weidx index
+
+index-test: ## weidx unit tests
+	@$(GO) test ./tools/weidx
+
+secdev-check: ## secure development artifacts, checklist and skills gate
+	@$(PY) scripts/secdev-check.py --root .
+
+safe-go-scan: ## Go secure development detectors with baseline ratchet
+	@$(PY) tools/safe_go_scan.py --self-test
+	@$(PY) tools/safe_go_scan.py --root . --gate --baseline=doc/ai/quality/SAFE-GO-BASELINE.tsv
 
 itest: ## integration suite runner (SKIP when no tests/itest/<suite>.sh)
 	@bash scripts/itest.sh

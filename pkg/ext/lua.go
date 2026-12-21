@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -21,16 +22,59 @@ import (
 type LuaOptions struct {
 	// Timeout limits each initialization/invoke/event call (default 5s).
 	Timeout time.Duration
+
 	// MaxScriptBytes limits the entry script size (default 1 MiB).
 	MaxScriptBytes int
+
 	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
 	MaxResultBytes int
+
 	// MaxLogs caps retained log lines (default 200).
 	MaxLogs int
+
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
+
+	// Capabilities provides host callbacks for config/net/model/agent/
+	// session/storage/events capability APIs. Missing callbacks fail closed
+	// with a structured "unavailable" error.
+	Capabilities LuaCapabilities
+}
+
+// LuaCapabilities is the host-side capability contract exposed to Lua
+// extensions (SPEC-D 5.2). All calls are checked against manifest permissions
+// by the Lua runtime before the callback is invoked.
+type LuaCapabilities struct {
+	// ConfigGet reads one schema key (for example "theme" or "config:theme").
+	ConfigGet func(key string) (any, error)
+
+	// ConfigSet writes one schema key within the allowed configuration schema.
+	ConfigSet func(key string, value any) error
+
+	// ConfigSchema returns the allowed configuration schema description.
+	ConfigSchema func() (any, error)
+
+	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
+	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
+
+	// ModelComplete runs one LLM completion when permissions.model is granted.
+	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
+
+	// AgentSpawn starts a subagent when permissions.agent allows the role.
+	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
+
+	// SessionMessages returns the current session messages read-only.
+	SessionMessages func() (any, error)
+
+	// StorageGet/StorageSet persist per-extension storage values.
+	StorageGet func(key string) (any, bool, error)
+	StorageSet func(key string, value any) error
+
+	// EmitEvent emits an internal extension event.
+	EmitEvent func(name string, payload any) error
 }
 
 // UI is the optional UI capability contract exposed to extensions.
@@ -57,6 +101,21 @@ type LuaRuntime struct {
 	mu   sync.Mutex
 	L    *lua.LState
 	logs []string
+
+	// Registrations collected through global register* helpers and storage
+	// keeps per-runtime values when no host storage callbacks are configured.
+	registeredTools     []map[string]any
+	registeredCommands  []map[string]any
+	registeredShortcuts []map[string]any
+	registeredFlags     []map[string]any
+	registeredProviders []map[string]any
+	registeredRenderers []map[string]any
+	toolHandlers        map[string]lua.LValue
+	commandHandlers     map[string]lua.LValue
+	flagHandlers        map[string]lua.LValue
+	rendererHandlers    map[string]lua.LValue
+	eventHandlers       map[string][]lua.LValue
+	storage             map[string]any
 }
 
 // StartLua launches a Lua extension from its manifest entry.
@@ -71,16 +130,16 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 		return nil, errors.New("ext: runtime entry is required")
 	}
 	if opts.Timeout <= 0 {
-		opts.Timeout = 5 * time.Second
+		opts.Timeout = DefaultTimeout
 	}
 	if opts.MaxScriptBytes <= 0 {
-		opts.MaxScriptBytes = 1 << 20
+		opts.MaxScriptBytes = DefaultMaxScriptBytes
 	}
 	if opts.MaxResultBytes <= 0 {
-		opts.MaxResultBytes = 1 << 20
+		opts.MaxResultBytes = DefaultMaxResultBytes
 	}
 	if opts.MaxLogs <= 0 {
-		opts.MaxLogs = 200
+		opts.MaxLogs = DefaultMaxLogs
 	}
 	absDir, err := filepath.Abs(dir)
 	if err != nil {
@@ -98,7 +157,12 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 	if info.Size() > int64(opts.MaxScriptBytes) {
 		return nil, fmt.Errorf("ext: lua entry exceeds %d bytes", opts.MaxScriptBytes)
 	}
-	r := &LuaRuntime{dir: absDir, opts: opts, man: m}
+	r := &LuaRuntime{
+		dir: absDir, opts: opts, man: m,
+		toolHandlers: map[string]lua.LValue{}, commandHandlers: map[string]lua.LValue{},
+		flagHandlers: map[string]lua.LValue{}, rendererHandlers: map[string]lua.LValue{},
+		eventHandlers: map[string][]lua.LValue{}, storage: map[string]any{},
+	}
 	if err := r.init(context.Background()); err != nil {
 		return nil, err
 	}
@@ -106,7 +170,7 @@ func StartLua(dir string, m Manifest, opts LuaOptions) (*LuaRuntime, error) {
 }
 
 func (r *LuaRuntime) init(ctx context.Context) error {
-	L := lua.NewState(lua.Options{SkipOpenLibs: true, CallStackSize: 128, RegistrySize: 4096, RegistryMaxSize: 16384, RegistryGrowStep: 1024})
+	L := lua.NewState(lua.Options{SkipOpenLibs: true, CallStackSize: luaCallStackSize, RegistrySize: luaRegistrySize, RegistryMaxSize: luaRegistryMaxSize, RegistryGrowStep: luaRegistryGrowStep})
 	// Open only safe standard libraries; no os/io/debug/package.
 	for _, lib := range []struct {
 		name string
@@ -127,6 +191,17 @@ func (r *LuaRuntime) init(ctx context.Context) error {
 		L.SetGlobal(name, lua.LNil)
 	}
 	r.L = L
+	r.registeredTools = nil
+	r.registeredCommands = nil
+	r.registeredShortcuts = nil
+	r.registeredFlags = nil
+	r.registeredProviders = nil
+	r.registeredRenderers = nil
+	r.toolHandlers = map[string]lua.LValue{}
+	r.commandHandlers = map[string]lua.LValue{}
+	r.flagHandlers = map[string]lua.LValue{}
+	r.rendererHandlers = map[string]lua.LValue{}
+	r.eventHandlers = map[string][]lua.LValue{}
 	r.installAPI()
 	data, err := os.ReadFile(filepath.Join(r.dir, filepath.FromSlash(r.man.Entry)))
 	if err != nil {
@@ -182,6 +257,13 @@ func (r *LuaRuntime) installAPI() {
 			return 1
 		}),
 	})
+	configTable := L.NewTable()
+	netTable := L.NewTable()
+	modelTable := L.NewTable()
+	agentTable := L.NewTable()
+	sessionTable := L.NewTable()
+	storageTable := L.NewTable()
+	eventsTable := L.NewTable()
 	weTable := L.NewTable()
 	setLuaFields(weTable, map[string]lua.LValue{
 		"log":  L.NewFunction(logFn),
@@ -195,7 +277,417 @@ func (r *LuaRuntime) installAPI() {
 		"fs":      L.NewTable(),
 		"exec":    L.NewTable(),
 		"ui":      L.NewTable(),
+		"config":  configTable,
+		"net":     netTable,
+		"model":   modelTable,
+		"agent":   agentTable,
+		"session": sessionTable,
+		"storage": storageTable,
+		"events":  eventsTable,
 	})
+
+	// Config capability API (schema-checked operations delegated to the host).
+	setLuaFields(configTable, map[string]lua.LValue{
+		"get": L.NewFunction(func(L *lua.LState) int {
+			key := strings.TrimSpace(L.CheckString(1))
+			if r.opts.Capabilities.ConfigGet == nil {
+				L.RaiseError("config.get: unavailable")
+				return 0
+			}
+			v, err := r.opts.Capabilities.ConfigGet(key)
+			if err != nil {
+				L.RaiseError("config.get: %v", err)
+				return 0
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+		"set": L.NewFunction(func(L *lua.LState) int {
+			key := strings.TrimSpace(L.CheckString(1))
+			if r.opts.Capabilities.ConfigSet == nil {
+				L.RaiseError("config.set: unavailable")
+				return 0
+			}
+			if err := r.opts.Capabilities.ConfigSet(key, luaToGo(L.Get(2), 0)); err != nil {
+				L.RaiseError("config.set: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
+		"schema": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.Capabilities.ConfigSchema == nil {
+				L.RaiseError("config.schema: unavailable")
+				return 0
+			}
+			v, err := r.opts.Capabilities.ConfigSchema()
+			if err != nil {
+				L.RaiseError("config.schema: %v", err)
+				return 0
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+	})
+
+	// Net capability API: domains must be explicitly allowed by permissions.net.
+	setLuaFields(netTable, map[string]lua.LValue{
+		"request": L.NewFunction(func(L *lua.LState) int {
+			method, rawURL, opts, err := luaNetRequest(L)
+			if err != nil {
+				L.RaiseError("net.request: %v", err)
+				return 0
+			}
+			u, err := url.Parse(rawURL)
+			if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+				L.RaiseError("net.request: invalid http/https URL")
+				return 0
+			}
+			if !permissionAllowsHost(r.man.Permissions, "net", u.Hostname()) {
+				L.RaiseError("permission denied: net.request(%s)", u.Hostname())
+				return 0
+			}
+			if r.opts.Capabilities.NetRequest == nil {
+				L.RaiseError("net.request: unavailable")
+				return 0
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), r.opts.Timeout)
+			defer cancel()
+			v, err := r.opts.Capabilities.NetRequest(ctx, method, rawURL, opts)
+			if err != nil {
+				L.RaiseError("net.request: %v", err)
+				return 0
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+	})
+
+	// Model capability API: requires the model permission.
+	setLuaFields(modelTable, map[string]lua.LValue{
+		"complete": L.NewFunction(func(L *lua.LState) int {
+			if !permissionGranted(r.man.Permissions, "model") {
+				L.RaiseError("permission denied: model.complete")
+				return 0
+			}
+			messages, _ := luaToGo(L.Get(1), 0).([]any)
+			opts := luaTableToMap(L.Get(2))
+			if r.opts.Capabilities.ModelComplete == nil {
+				L.RaiseError("model.complete: unavailable")
+				return 0
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), r.opts.Timeout)
+			defer cancel()
+			v, err := r.opts.Capabilities.ModelComplete(ctx, messages, opts)
+			if err != nil {
+				L.RaiseError("model.complete: %v", err)
+				return 0
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+	})
+
+	// Agent capability API: role must be allowed by permissions.agent.
+	setLuaFields(agentTable, map[string]lua.LValue{
+		"spawn": L.NewFunction(func(L *lua.LState) int {
+			role := strings.TrimSpace(L.CheckString(1))
+			prompt := L.CheckString(2)
+			if !permissionAllowsName(r.man.Permissions, "agent", role) {
+				if v, ok := r.man.Permissions["agent"].(bool); !ok || !v {
+					L.RaiseError("permission denied: agent.spawn(%s)", role)
+					return 0
+				}
+			}
+			opts := luaTableToMap(L.Get(3))
+			if r.opts.Capabilities.AgentSpawn == nil {
+				L.RaiseError("agent.spawn: unavailable")
+				return 0
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), r.opts.Timeout)
+			defer cancel()
+			v, err := r.opts.Capabilities.AgentSpawn(ctx, role, prompt, opts)
+			if err != nil {
+				L.RaiseError("agent.spawn: %v", err)
+				return 0
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+	})
+
+	// Session capability API: read-only access to current session messages.
+	setLuaFields(sessionTable, map[string]lua.LValue{
+		"messages": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.Capabilities.SessionMessages == nil {
+				L.Push(goToLua(L, []any{}, 0))
+				return 1
+			}
+			v, err := r.opts.Capabilities.SessionMessages()
+			if err != nil {
+				L.RaiseError("session.messages: %v", err)
+				return 0
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+	})
+
+	// Storage capability API: per-extension key/value store.
+	setLuaFields(storageTable, map[string]lua.LValue{
+		"get": L.NewFunction(func(L *lua.LState) int {
+			key := strings.TrimSpace(L.CheckString(1))
+			if key == "" {
+				L.RaiseError("storage.get: key is required")
+				return 0
+			}
+			if r.opts.Capabilities.StorageGet != nil {
+				v, ok, err := r.opts.Capabilities.StorageGet(key)
+				if err != nil {
+					L.RaiseError("storage.get: %v", err)
+					return 0
+				}
+				if !ok {
+					L.Push(lua.LNil)
+					return 1
+				}
+				L.Push(goToLua(L, v, 0))
+				return 1
+			}
+			v, ok := r.storage[key]
+			if !ok {
+				L.Push(lua.LNil)
+				return 1
+			}
+			L.Push(goToLua(L, v, 0))
+			return 1
+		}),
+		"set": L.NewFunction(func(L *lua.LState) int {
+			key := strings.TrimSpace(L.CheckString(1))
+			if key == "" {
+				L.RaiseError("storage.set: key is required")
+				return 0
+			}
+			val := luaToGo(L.Get(2), 0)
+			if r.opts.Capabilities.StorageSet != nil {
+				if err := r.opts.Capabilities.StorageSet(key, val); err != nil {
+					L.RaiseError("storage.set: %v", err)
+					return 0
+				}
+				L.Push(lua.LTrue)
+				return 1
+			}
+			r.storage[key] = val
+			L.Push(lua.LTrue)
+			return 1
+		}),
+	})
+
+	// Events capability API: emit internal events and register handlers.
+	setLuaFields(eventsTable, map[string]lua.LValue{
+		"emit": L.NewFunction(func(L *lua.LState) int {
+			name := strings.TrimSpace(L.CheckString(1))
+			if name == "" {
+				L.RaiseError("events.emit: event name is required")
+				return 0
+			}
+			var payload any
+			if L.GetTop() >= 2 {
+				payload = luaToGo(L.Get(2), 0)
+			}
+			if r.opts.Capabilities.EmitEvent != nil {
+				if err := r.opts.Capabilities.EmitEvent(name, payload); err != nil {
+					L.RaiseError("events.emit: %v", err)
+					return 0
+				}
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
+		"on": L.NewFunction(func(L *lua.LState) int {
+			name := strings.TrimSpace(L.CheckString(1))
+			fn := L.CheckFunction(2)
+			if name == "" {
+				L.RaiseError("events.on: event name is required")
+				return 0
+			}
+			r.eventHandlers[name] = append(r.eventHandlers[name], fn)
+			L.Push(lua.LTrue)
+			return 1
+		}),
+	})
+
+	// Global registration helpers (SPEC-D 5.2): registerTool/registerCommand/
+	// registerShortcut/registerFlag plus on(event, handler).
+	L.SetGlobal("registerTool", L.NewFunction(func(L *lua.LState) int {
+		name, m, handler := r.luaNamedRegistration(L, 1, "")
+		if name == "" {
+			L.RaiseError("registerTool: name is required")
+			return 0
+		}
+		if _, exists := r.toolHandlers[name]; exists {
+			L.Push(lua.LFalse)
+			return 1
+		}
+		m["name"] = name
+		r.registeredTools = append(r.registeredTools, m)
+		if handler != nil {
+			r.toolHandlers[name] = handler
+		}
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	L.SetGlobal("registerCommand", L.NewFunction(func(L *lua.LState) int {
+		name, m, handler := r.luaNamedRegistration(L, 1, "")
+		if name == "" {
+			L.RaiseError("registerCommand: name is required")
+			return 0
+		}
+		if _, exists := r.commandHandlers[name]; exists {
+			L.Push(lua.LFalse)
+			return 1
+		}
+		m["name"] = name
+		r.registeredCommands = append(r.registeredCommands, m)
+		if handler != nil {
+			r.commandHandlers[name] = handler
+		}
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	L.SetGlobal("registerShortcut", L.NewFunction(func(L *lua.LState) int {
+		key := strings.TrimSpace(L.CheckString(1))
+		if key == "" {
+			L.RaiseError("registerShortcut: key is required")
+			return 0
+		}
+		_, m, _ := r.luaNamedRegistration(L, 2, "")
+		if m == nil {
+			m = map[string]any{}
+		}
+		m["key"] = key
+		r.registeredShortcuts = append(r.registeredShortcuts, m)
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	L.SetGlobal("registerFlag", L.NewFunction(func(L *lua.LState) int {
+		name := strings.TrimSpace(L.CheckString(1))
+		if name == "" {
+			L.RaiseError("registerFlag: name is required")
+			return 0
+		}
+		if !strings.HasPrefix(name, "--") {
+			name = "--" + strings.TrimLeft(name, "-")
+		}
+		_, m, handler := r.luaNamedRegistration(L, 2, name)
+		if m == nil {
+			m = map[string]any{}
+		}
+		if _, exists := r.flagHandlers[name]; exists {
+			L.Push(lua.LFalse)
+			return 1
+		}
+		m["name"] = name
+		r.registeredFlags = append(r.registeredFlags, m)
+		if handler != nil {
+			r.flagHandlers[name] = handler
+		}
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	L.SetGlobal("registerProvider", L.NewFunction(func(L *lua.LState) int {
+		name, m, _ := r.luaNamedRegistration(L, 1, "")
+		if name == "" {
+			L.Push(lua.LFalse)
+			return 1
+		}
+		if m == nil {
+			m = map[string]any{}
+		}
+		if _, exists := m["name"]; exists {
+			if s, ok := m["name"].(string); ok && strings.TrimSpace(s) != "" {
+				name = strings.TrimSpace(s)
+			}
+		}
+		for _, existing := range r.registeredProviders {
+			if strings.TrimSpace(fmt.Sprint(existing["name"])) == name {
+				L.Push(lua.LFalse)
+				return 1
+			}
+		}
+		m["name"] = name
+		r.registeredProviders = append(r.registeredProviders, m)
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	registerRenderer := func(kind string) *lua.LFunction {
+		return L.NewFunction(func(L *lua.LState) int {
+			name, m, handler := r.luaNamedRegistration(L, 1, "")
+			if name == "" {
+				L.RaiseError("register%sRenderer: name is required", kind)
+				return 0
+			}
+			if m == nil {
+				m = map[string]any{}
+			}
+			name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+			key := kind + ":" + name
+			if _, exists := r.rendererHandlers[key]; exists {
+				L.Push(lua.LFalse)
+				return 1
+			}
+			if handler == nil && L.GetTop() >= 2 && L.Get(2).Type() == lua.LTFunction {
+				handler = L.Get(2)
+			}
+			m["name"] = name
+			m["kind"] = kind
+			r.registeredRenderers = append(r.registeredRenderers, m)
+			if handler != nil {
+				r.rendererHandlers[key] = handler
+			}
+			L.Push(lua.LTrue)
+			return 1
+		})
+	}
+	L.SetGlobal("registerMessageRenderer", registerRenderer("message"))
+	L.SetGlobal("registerEntryRenderer", registerRenderer("entry"))
+	L.SetGlobal("registerToolRenderer", registerRenderer("tool"))
+	L.SetGlobal("registerRenderer", L.NewFunction(func(L *lua.LState) int {
+		kind := strings.ToLower(strings.TrimSpace(L.OptString(1, "message")))
+		name, m, handler := r.luaNamedRegistration(L, 2, "")
+		if name == "" {
+			L.RaiseError("registerRenderer: name is required")
+			return 0
+		}
+		if m == nil {
+			m = map[string]any{}
+		}
+		name = strings.TrimPrefix(strings.TrimSpace(name), "/")
+		key := kind + ":" + name
+		if _, exists := r.rendererHandlers[key]; exists {
+			L.Push(lua.LFalse)
+			return 1
+		}
+		m["name"] = name
+		m["kind"] = kind
+		r.registeredRenderers = append(r.registeredRenderers, m)
+		if handler != nil {
+			r.rendererHandlers[key] = handler
+		}
+		L.Push(lua.LTrue)
+		return 1
+	}))
+	L.SetGlobal("on", L.NewFunction(func(L *lua.LState) int {
+		name := strings.TrimSpace(L.CheckString(1))
+		fn := L.CheckFunction(2)
+		if name == "" {
+			L.RaiseError("on: event name is required")
+			return 0
+		}
+		r.eventHandlers[name] = append(r.eventHandlers[name], fn)
+		L.Push(lua.LTrue)
+		return 1
+	}))
 	secretsTable := weTable.RawGetString("secrets").(*lua.LTable)
 	setLuaFields(secretsTable, map[string]lua.LValue{
 		"get": L.NewFunction(func(L *lua.LState) int {
@@ -239,11 +731,11 @@ func (r *LuaRuntime) installAPI() {
 				L.RaiseError("fs.write: content exceeds %d bytes", r.opts.MaxResultBytes)
 				return 0
 			}
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			if err := os.MkdirAll(filepath.Dir(path), extensionDirPerm); err != nil {
 				L.RaiseError("fs.write: %v", err)
 				return 0
 			}
-			if err := os.WriteFile(path, []byte(data), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte(data), extensionFilePerm); err != nil {
 				L.RaiseError("fs.write: %v", err)
 				return 0
 			}
@@ -411,12 +903,63 @@ func (r *LuaRuntime) installAPI() {
 			if L.GetTop() >= 2 {
 				def = L.OptString(2, "")
 			}
-			out, err := r.opts.UI.Input(context.Background(), title, def)
+			var out string
+			var err error
+			if eu, ok := r.opts.UI.(interface {
+				Editor(context.Context, string, string) (string, error)
+			}); ok {
+				out, err = eu.Editor(context.Background(), title, def)
+			} else {
+				out, err = r.opts.UI.Input(context.Background(), title, def)
+			}
 			if err != nil {
 				L.RaiseError("ui.editor: %v", err)
 				return 0
 			}
 			L.Push(lua.LString(out))
+			return 1
+		}),
+		"custom": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.UI == nil {
+				L.RaiseError("ui unavailable")
+				return 0
+			}
+			ou, ok := r.opts.UI.(interface {
+				SetCustomOverlay(map[string]any) error
+			})
+			if !ok {
+				L.RaiseError("ui.custom: unavailable")
+				return 0
+			}
+			spec := map[string]any{}
+			if L.GetTop() >= 2 && L.Get(1).Type() != lua.LTTable {
+				spec["id"] = L.CheckString(1)
+				spec = luaTableToMap(L.Get(2))
+				spec["id"] = L.CheckString(1)
+			} else {
+				spec = luaTableToMap(L.Get(1))
+			}
+			if err := ou.SetCustomOverlay(spec); err != nil {
+				L.RaiseError("ui.custom: %v", err)
+				return 0
+			}
+			L.Push(lua.LTrue)
+			return 1
+		}),
+		"removeCustom": L.NewFunction(func(L *lua.LState) int {
+			if r.opts.UI == nil {
+				L.RaiseError("ui unavailable")
+				return 0
+			}
+			ou, ok := r.opts.UI.(interface {
+				RemoveCustomOverlay(string)
+			})
+			if !ok {
+				L.RaiseError("ui.removeCustom: unavailable")
+				return 0
+			}
+			ou.RemoveCustomOverlay(strings.TrimSpace(L.CheckString(1)))
+			L.Push(lua.LTrue)
 			return 1
 		}),
 	})
@@ -433,6 +976,155 @@ func setLuaFields(t *lua.LTable, fields map[string]lua.LValue) {
 	for k, v := range fields {
 		t.RawSetString(k, v)
 	}
+}
+
+func luaTableToMap(v lua.LValue) map[string]any {
+	if v == nil || v == lua.LNil {
+		return map[string]any{}
+	}
+	if m, ok := luaToGo(v, 0).(map[string]any); ok {
+		return m
+	}
+	return map[string]any{}
+}
+
+func (r *LuaRuntime) luaNamedRegistration(L *lua.LState, idx int, defName string) (string, map[string]any, lua.LValue) {
+	name := strings.TrimSpace(defName)
+	m := map[string]any{}
+	var handler lua.LValue
+	var tbl *lua.LTable
+	v := L.Get(idx)
+	if v.Type() == lua.LTTable {
+		tbl = v.(*lua.LTable)
+	} else {
+		name = strings.TrimSpace(L.CheckString(idx))
+		if L.GetTop() >= idx+1 && L.Get(idx+1).Type() == lua.LTTable {
+			tbl = L.Get(idx + 1).(*lua.LTable)
+		}
+	}
+	if tbl != nil {
+		tbl.ForEach(func(k, val lua.LValue) {
+			key := strings.TrimSpace(lua.LVAsString(k))
+			switch key {
+			case "handler":
+				if val.Type() == lua.LTFunction {
+					handler = val
+				}
+			case "name":
+				if s, ok := luaToGo(val, 0).(string); ok && strings.TrimSpace(s) != "" {
+					name = strings.TrimSpace(s)
+				}
+			default:
+				m[key] = luaToGo(val, 0)
+			}
+		})
+	}
+	return strings.TrimPrefix(strings.TrimSpace(name), "/"), m, handler
+}
+
+func luaNetRequest(L *lua.LState) (string, string, map[string]any, error) {
+	if L.GetTop() < 1 {
+		return "", "", nil, errors.New("request arguments are required")
+	}
+	if tbl, ok := L.Get(1).(*lua.LTable); ok {
+		m := luaTableToMap(tbl)
+		method := "GET"
+		if raw, ok := m["method"]; ok {
+			method = strings.ToUpper(strings.TrimSpace(fmt.Sprint(raw)))
+		}
+		rawURL := ""
+		if raw, ok := m["url"]; ok && raw != nil {
+			rawURL = strings.TrimSpace(fmt.Sprint(raw))
+		}
+		if rawURL == "" {
+			return "", "", nil, errors.New("url is required")
+		}
+		delete(m, "url")
+		delete(m, "method")
+		return method, rawURL, m, nil
+	}
+	method := strings.ToUpper(strings.TrimSpace(L.CheckString(1)))
+	if method == "" {
+		method = "GET"
+	}
+	rawURL := strings.TrimSpace(L.CheckString(2))
+	if rawURL == "" {
+		return "", "", nil, errors.New("url is required")
+	}
+	opts := map[string]any{}
+	if L.GetTop() >= 3 {
+		opts = luaTableToMap(L.Get(3))
+	}
+	return method, rawURL, opts, nil
+}
+
+func permissionAllowsHost(perms map[string]any, kind, host string) bool {
+	v, ok := perms[kind]
+	if !ok || v == nil {
+		return false
+	}
+	host = strings.ToLower(strings.TrimSpace(host))
+	if host == "" {
+		return false
+	}
+	switch x := v.(type) {
+	case bool:
+		return x
+	case string:
+		return hostMatchesPattern(x, host)
+	case []any:
+		for _, item := range x {
+			if hostMatchesPattern(fmt.Sprint(item), host) {
+				return true
+			}
+		}
+	case []string:
+		for _, item := range x {
+			if hostMatchesPattern(item, host) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func hostMatchesPattern(pattern, host string) bool {
+	pattern = strings.ToLower(strings.TrimSpace(pattern))
+	if pattern == "" {
+		return false
+	}
+	return host == pattern || strings.HasSuffix(host, "."+pattern)
+}
+
+func appendUniqueMaps(base []any, extra []any, key string) []any {
+	seen := map[string]bool{}
+	for _, raw := range base {
+		if m, ok := raw.(map[string]any); ok {
+			if k, _ := m[key].(string); k != "" {
+				seen[k] = true
+			}
+		}
+	}
+	for _, raw := range extra {
+		if m, ok := raw.(map[string]any); ok {
+			if k, _ := m[key].(string); k != "" {
+				if seen[k] {
+					continue
+				}
+				seen[k] = true
+			}
+		}
+		base = append(base, raw)
+	}
+	return base
+}
+
+func mapSliceToAny(in []map[string]any) []any {
+	out := make([]any, 0, len(in))
+	for _, m := range in {
+		out = append(out, m)
+	}
+	return out
 }
 
 func permissionAllowsName(perms map[string]any, kind, name string) bool {
@@ -554,7 +1246,7 @@ func permissionGranted(perms map[string]any, name string) bool {
 }
 
 func luaToGo(v lua.LValue, depth int) any {
-	if depth > 64 {
+	if depth > maxLuaDepth {
 		return nil
 	}
 	switch x := v.(type) {
@@ -603,7 +1295,7 @@ func luaToGo(v lua.LValue, depth int) any {
 }
 
 func goToLua(L *lua.LState, v any, depth int) lua.LValue {
-	if depth > 64 || v == nil {
+	if depth > maxLuaDepth || v == nil {
 		return lua.LNil
 	}
 	switch x := v.(type) {
@@ -706,15 +1398,49 @@ func (r *LuaRuntime) marshalResult(v lua.LValue) (json.RawMessage, error) {
 	return json.RawMessage(data), nil
 }
 
-// Register calls the script's register() function if present.
+func (r *LuaRuntime) callFunction(ctx context.Context, fn lua.LValue, args []lua.LValue, nret int) (lua.LValue, error) {
+	if fn == nil || fn == lua.LNil {
+		return lua.LNil, errors.New("lua: function is nil")
+	}
+	rctx, cancel := context.WithTimeout(ctx, r.opts.Timeout)
+	defer cancel()
+	r.L.SetContext(rctx)
+	defer r.L.RemoveContext()
+	r.L.SetTop(0)
+	r.L.Push(fn)
+	for _, a := range args {
+		r.L.Push(a)
+	}
+	if err := r.L.PCall(len(args), nret, nil); err != nil {
+		r.L.SetTop(0)
+		return lua.LNil, err
+	}
+	var result lua.LValue = lua.LNil
+	if nret > 0 {
+		result = r.L.Get(-1)
+	}
+	r.L.SetTop(0)
+	return result, nil
+}
+
+// Register calls the script's register() function if present and merges
+// registrations collected via global register* helpers.
 func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.L == nil {
 		return Registration{}, errors.New("lua: runtime closed")
 	}
+	reg := Registration{
+		Tools:     mapSliceToAny(r.registeredTools),
+		Commands:  mapSliceToAny(r.registeredCommands),
+		Shortcuts: mapSliceToAny(r.registeredShortcuts),
+		Flags:     mapSliceToAny(r.registeredFlags),
+		Providers: mapSliceToAny(r.registeredProviders),
+		Renderers: mapSliceToAny(r.registeredRenderers),
+	}
 	if r.L.GetGlobal("register") == lua.LNil {
-		return Registration{}, nil
+		return mergeManifestProvides(reg, r.man), nil
 	}
 	v, err := r.callGlobal(ctx, "register", nil, 1)
 	if err != nil {
@@ -724,11 +1450,18 @@ func (r *LuaRuntime) Register(ctx context.Context) (Registration, error) {
 	if err != nil {
 		return Registration{}, err
 	}
-	var reg Registration
-	if err := json.Unmarshal(data, &reg); err != nil {
+	var extra Registration
+	if err := json.Unmarshal(data, &extra); err != nil {
 		return Registration{}, fmt.Errorf("lua: register result: %w", err)
 	}
-	return reg, nil
+	reg.Tools = appendUniqueMaps(reg.Tools, extra.Tools, "name")
+	reg.Commands = appendUniqueMaps(reg.Commands, extra.Commands, "name")
+	reg.Shortcuts = appendUniqueMaps(reg.Shortcuts, extra.Shortcuts, "key")
+	reg.Flags = appendUniqueMaps(reg.Flags, extra.Flags, "name")
+	reg.Providers = appendUniqueMaps(reg.Providers, extra.Providers, "name")
+	reg.Renderers = appendUniqueMaps(reg.Renderers, extra.Renderers, "name")
+	reg.Hooks = append(reg.Hooks, extra.Hooks...)
+	return mergeManifestProvides(reg, r.man), nil
 }
 
 // Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
@@ -744,6 +1477,47 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 	if r.L == nil {
 		return nil, errors.New("lua: runtime closed")
 	}
+	if fn, ok := r.toolHandlers[name]; ok {
+		v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
+		if err != nil {
+			return nil, err
+		}
+		return r.marshalResult(v)
+	}
+	if strings.HasPrefix(name, "command:") {
+		if fn, ok := r.commandHandlers[strings.TrimPrefix(name, "command:")]; ok {
+			v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
+			if err != nil {
+				return nil, err
+			}
+			return r.marshalResult(v)
+		}
+	}
+	if strings.HasPrefix(name, "flag:") {
+		flagName := strings.TrimPrefix(name, "flag:")
+		if !strings.HasPrefix(flagName, "--") {
+			flagName = "--" + strings.TrimLeft(flagName, "-")
+		}
+		if fn, ok := r.flagHandlers[flagName]; ok {
+			v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
+			if err != nil {
+				return nil, err
+			}
+			return r.marshalResult(v)
+		}
+	}
+	if strings.HasPrefix(name, "renderer:") {
+		if fn, ok := r.rendererHandlers[strings.TrimPrefix(name, "renderer:")]; ok {
+			v, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, args, 0)}, 1)
+			if err != nil {
+				return nil, err
+			}
+			return r.marshalResult(v)
+		}
+	}
+	if r.L.GetGlobal("invoke") == lua.LNil {
+		return nil, fmt.Errorf("lua: function %q not defined", "invoke")
+	}
 	v, err := r.callGlobal(ctx, "invoke", []lua.LValue{lua.LString(name), goToLua(r.L, args, 0)}, 1)
 	if err != nil {
 		return nil, err
@@ -751,7 +1525,8 @@ func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]an
 	return r.marshalResult(v)
 }
 
-// Event calls event(name, payload) if present.
+// Event invokes registered event handlers and event(name, payload) if present.
+// Handler errors are collected without preventing remaining handlers from running.
 func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error {
 	if strings.TrimSpace(name) == "" {
 		return errors.New("lua: event name is required")
@@ -761,11 +1536,18 @@ func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error 
 	if r.L == nil {
 		return errors.New("lua: runtime closed")
 	}
-	if r.L.GetGlobal("event") == lua.LNil {
-		return nil
+	var firstErr error
+	for _, fn := range r.eventHandlers[name] {
+		if _, err := r.callFunction(ctx, fn, []lua.LValue{goToLua(r.L, payload, 0)}, 0); err != nil && firstErr == nil {
+			firstErr = err
+		}
 	}
-	_, err := r.callGlobal(ctx, "event", []lua.LValue{lua.LString(name), goToLua(r.L, payload, 0)}, 0)
-	return err
+	if r.L.GetGlobal("event") != lua.LNil {
+		if _, err := r.callGlobal(ctx, "event", []lua.LValue{lua.LString(name), goToLua(r.L, payload, 0)}, 0); err != nil && firstErr == nil {
+			firstErr = err
+		}
+	}
+	return firstErr
 }
 
 // Reload re-initializes the Lua state and re-runs the entry script.

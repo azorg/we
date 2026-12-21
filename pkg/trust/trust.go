@@ -26,9 +26,9 @@ func DefaultDir() string {
 		return dir
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		return filepath.Join(home, ".we")
+		return filepath.Join(home, DefaultAgentDirName)
 	}
-	return ".we"
+	return DefaultAgentDirName
 }
 
 // Path returns the trust store path in dir (trust.yaml default, trust.json
@@ -37,13 +37,13 @@ func Path(dir string) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	for _, name := range []string{"trust.yaml", "trust.yml", "trust.json"} {
+	for _, name := range []string{DefaultTrustFile, trustAltYAMLFile, trustJSONFile} {
 		p := filepath.Join(dir, name)
 		if info, err := os.Stat(p); err == nil && !info.IsDir() {
 			return p
 		}
 	}
-	return filepath.Join(dir, "trust.yaml")
+	return filepath.Join(dir, DefaultTrustFile)
 }
 
 // Canonical resolves a workspace path to a canonical absolute path.
@@ -72,7 +72,7 @@ func load(dir string) (file, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return file{Version: 1, Decisions: map[string]Entry{}}, nil
+			return file{Version: trustVersion, Decisions: map[string]Entry{}}, nil
 		}
 		return file{}, err
 	}
@@ -90,14 +90,14 @@ func load(dir string) (file, error) {
 		f.Decisions = map[string]Entry{}
 	}
 	if f.Version == 0 {
-		f.Version = 1
+		f.Version = trustVersion
 	}
 	return f, nil
 }
 
 func save(dir string, f file) error {
 	path := Path(dir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), trustDirPerm); err != nil {
 		return err
 	}
 	var data []byte
@@ -117,7 +117,7 @@ func save(dir string, f file) error {
 		return err
 	}
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	if err := os.WriteFile(tmp, data, trustFilePerm); err != nil {
 		return err
 	}
 	if err := os.Rename(tmp, path); err != nil {

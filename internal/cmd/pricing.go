@@ -9,13 +9,14 @@ import (
 
 func pricingFromModel(m config.Model) core.Pricing {
 	return core.Pricing{
-		InputCost:      m.InputCost,
-		OutputCost:     m.OutputCost,
-		CacheReadCost:  m.CacheReadCost,
-		CacheWriteCost: m.CacheWriteCost,
-		Currency:       m.Currency,
-		PowerWatts:     m.PowerWatts,
-		EnergyPriceKWh: m.EnergyPriceKWh,
+		InputCost:       m.InputCost,
+		OutputCost:      m.OutputCost,
+		CacheReadCost:   m.CacheReadCost,
+		CacheWriteCost:  m.CacheWriteCost,
+		Currency:        m.Currency,
+		PowerWatts:      m.PowerWatts,
+		EnergyPriceKWh:  m.EnergyPriceKWh,
+		EnergyJPerToken: m.EnergyJPerToken,
 	}
 }
 

@@ -15,7 +15,7 @@ func TestModelPricingAndEnergyConfig(t *testing.T) {
 			"m": {InputCost: 0.30, OutputCost: 1.20, CacheReadCost: 0.006, Currency: "USD"},
 		}},
 		"local": {API: "ollama", BaseURL: "http://127.0.0.1:11434", Models: map[string]Model{
-			"q": {PowerWatts: 350, EnergyPriceKWh: 0.15, Currency: "USD"},
+			"q": {PowerWatts: 350, EnergyPriceKWh: 0.15, EnergyJPerToken: 2.5, Currency: "USD"},
 		}},
 	}
 	cfg.DefaultModel = "api/m"
@@ -35,7 +35,7 @@ func TestModelPricingAndEnergyConfig(t *testing.T) {
 		t.Fatalf("api pricing roundtrip = %+v", m)
 	}
 	l := loaded.Providers["local"].Models["q"]
-	if l.PowerWatts != 350 || l.EnergyPriceKWh != 0.15 {
+	if l.PowerWatts != 350 || l.EnergyPriceKWh != 0.15 || l.EnergyJPerToken != 2.5 {
 		t.Fatalf("local energy roundtrip = %+v", l)
 	}
 	cfg.Providers["api"].Models["m"] = m
@@ -43,6 +43,14 @@ func TestModelPricingAndEnergyConfig(t *testing.T) {
 	bad.Providers = map[string]Provider{"api": {API: "openai-completions", Models: map[string]Model{"m": {InputCost: -1}}}}
 	if err := bad.Validate(); err == nil || !strings.Contains(err.Error(), "non-negative") {
 		t.Fatalf("negative pricing Validate = %v", err)
+	}
+	bad.Providers = map[string]Provider{"api": {API: "openai-completions", Models: map[string]Model{"m": {EnergyJPerToken: -1}}}}
+	if err := bad.Validate(); err == nil || !strings.Contains(err.Error(), "non-negative") {
+		t.Fatalf("negative energy-j-per-token Validate = %v", err)
+	}
+	bad.Providers = map[string]Provider{"api": {API: "openai-completions", Models: map[string]Model{"m": {Currency: "US D"}}}}
+	if err := bad.Validate(); err == nil || !strings.Contains(err.Error(), "currency") {
+		t.Fatalf("invalid currency Validate = %v", err)
 	}
 	// ListModels exposes pricing fields.
 	var found bool
@@ -53,9 +61,54 @@ func TestModelPricingAndEnergyConfig(t *testing.T) {
 				t.Errorf("ModelEntry pricing = %+v", e)
 			}
 		}
+		if e.Ref == "local/q" && e.EnergyJPerToken != 2.5 {
+			t.Errorf("ModelEntry energy-j-per-token = %+v", e)
+		}
 	}
 	if !found {
 		t.Errorf("api/m missing from ListModels")
+	}
+	// PatchModelEnergy sets, clears and validates fields while preserving comments.
+	svc := &Service{Dir: t.TempDir()}
+	if _, err := svc.Update(func(c *Config) error {
+		c.Providers = map[string]Provider{"local": {API: "ollama", BaseURL: "http://127.0.0.1:11434", Models: map[string]Model{"q": {Name: "Q"}}}}
+		c.DefaultModel = "local/q"
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	power, price, jpt, currency := 220.0, 0.15, 4.2, "usd"
+	if _, err := svc.Update(func(c *Config) error {
+		return c.PatchModelEnergy("local/q", EnergyPatch{PowerWatts: &power, EnergyPriceKWh: &price, EnergyJPerToken: &jpt, Currency: &currency})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := updated.Providers["local"].Models["q"]
+	if got.PowerWatts != 220 || got.EnergyPriceKWh != 0.15 || got.EnergyJPerToken != 4.2 || got.Currency != "USD" || got.Name != "Q" {
+		t.Fatalf("patched energy = %+v", got)
+	}
+	if _, err := svc.Update(func(c *Config) error {
+		return c.PatchModelEnergy("local/q", EnergyPatch{Clear: true})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	updated, err = svc.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got = updated.Providers["local"].Models["q"]
+	if got.PowerWatts != 0 || got.EnergyPriceKWh != 0 || got.EnergyJPerToken != 0 || got.Currency != "USD" {
+		t.Fatalf("cleared energy = %+v", got)
+	}
+	neg := -1.0
+	if _, err := svc.Update(func(c *Config) error {
+		return c.PatchModelEnergy("local/q", EnergyPatch{PowerWatts: &neg})
+	}); err == nil {
+		t.Fatalf("negative PatchModelEnergy accepted")
 	}
 }
 

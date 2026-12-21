@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/version"
@@ -44,8 +45,10 @@ func renderGoldenScreen(t *testing.T, s *session, cols, rows int) string {
 
 func goldenBaseSession() *session {
 	th, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.ShowHardwareCursor = true
 	return &session{
-		mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: th,
+		cfg: cfg, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: th,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp/we-golden-ws"},
 	}
 }

@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/markdown"
 )
 
 func renderColoredSession(t *testing.T, themeName string) string {
@@ -94,4 +96,128 @@ func TestCompactFooterColored(t *testing.T) {
 	}
 }
 
+func TestFooterHidesModelUntilSetupComplete(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	s := &session{
+		mode: core.PermissionChat, modelRef: "cloud/model",
+		setupIncomplete: true, theme: th, opts: Options{WorkDir: "/tmp/project"},
+	}
+	full := strings.Join(s.fullFooterLines(200), "\n")
+	if !strings.Contains(full, "model:not configured") || strings.Contains(full, "cloud/model") {
+		t.Errorf("incomplete setup footer must not show built-in model: %q", full)
+	}
+	compact := s.compactFooterLine(120, 24)
+	if !strings.Contains(compact, "model:not configured") || strings.Contains(compact, "cloud/model") {
+		t.Errorf("incomplete compact footer must not show built-in model: %q", compact)
+	}
+	s.setupIncomplete = false
+	full = strings.Join(s.fullFooterLines(200), "\n")
+	if !strings.Contains(full, "model:cloud/model") {
+		t.Errorf("configured footer missing model: %q", full)
+	}
+}
+
+func TestBusyFooterShowsCostAfterModelOnlyWhenItFits(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m": {InputCost: 1, OutputCost: 2, Currency: "USD", ContextWindow: 128000},
+		}},
+	}
+	cfg.DefaultModel = "p/m"
+	s := &session{
+		cfg: cfg, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: th,
+		opts: Options{WorkDir: "/tmp/project"}, busy: true,
+		usage:      core.Usage{CostKnown: true, Cost: 0.0123, Currency: "USD"},
+		iterRXToks: 1500, iterTXToks: 2000, iterRXBytes: 1048576, iterTXBytes: 1536,
+	}
+	base := "dir:/tmp/project  git:-  model:p/m"
+	costSeg := "  cost:$0.0173"
+	fitCols := markdown.VisibleWidth(base) + markdown.VisibleWidth(costSeg)
+	lines := s.fullFooterLines(200)
+	if len(lines) != 2 {
+		t.Fatalf("busy full footer lines = %d, want 2: %q", len(lines), lines)
+	}
+	if lines[0] != base+costSeg {
+		t.Errorf("busy footer line 1 = %q, want %q", lines[0], base+costSeg)
+	}
+	if !strings.Contains(lines[1], "Working") || strings.Contains(lines[1], "cost:") {
+		t.Errorf("busy footer line 2 must show Working without cost: %q", lines[1])
+	}
+	// At the exact minimal width cost still fits; one column narrower it is
+	// omitted, not wrapped or truncated.
+	lines = s.fullFooterLines(fitCols)
+	if len(lines) < 2 || lines[0] != base+costSeg {
+		t.Errorf("fit-width busy footer line 1 = %q, want %q (lines=%q)", lines[0], base+costSeg, lines)
+	}
+	lines = s.fullFooterLines(fitCols - 1)
+	if lines[0] != base {
+		t.Errorf("narrow busy footer line 1 = %q, want %q", lines[0], base)
+	}
+	if strings.Contains(strings.Join(lines, "\n"), "cost:") {
+		t.Errorf("narrow busy footer leaked cost: %q", lines)
+	}
+	// When idle, line 1 stays model-only and cost remains on footer line 2.
+	s.busy = false
+	lines = s.fullFooterLines(200)
+	if len(lines) != 2 || lines[0] != base {
+		t.Errorf("idle footer line 1 = %q, want %q (lines=%q)", lines[0], base, lines)
+	}
+	if !strings.Contains(lines[1], "cost:$0.0123") {
+		t.Errorf("idle footer line 2 missing cost: %q", lines[1])
+	}
+	// Without a configured tariff there is no cost field while busy.
+	s.busy = true
+	s.cfg = config.Default()
+	lines = s.fullFooterLines(200)
+	if strings.Contains(strings.Join(lines, "\n"), "cost:") {
+		t.Errorf("busy footer showed cost without tariff: %q", lines)
+	}
+	// Compact layout keeps its single-line Working status (no model/cost line).
+	compact := s.compactFooterLines(80, 24)[0]
+	if strings.Contains(compact, "model:") || strings.Contains(compact, "cost:") {
+		t.Errorf("compact busy footer must not append model/cost: %q", compact)
+	}
+}
+
 // EOF: "footer_test.go"
+
+func TestBusyCostUpdatesFromUsageEventsAndStreamEstimate(t *testing.T) {
+	th, _ := LookupTheme("dark")
+	cfg := config.Default()
+	cfg.Providers = map[string]config.Provider{
+		"p": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{
+			"m": {InputCost: 1, OutputCost: 2, Currency: "USD", ContextWindow: 128000},
+		}},
+	}
+	cfg.DefaultModel = "p/m"
+	s := &session{
+		cfg: cfg, mode: core.PermissionChat, modelRef: "p/m", themeName: "dark", theme: th,
+		opts: Options{WorkDir: "/tmp/project"}, busy: true,
+		usage:      core.Usage{CostKnown: true, Cost: 0.01, Currency: "USD"},
+		iterTXToks: 1000, iterRXToks: 500,
+	}
+	// Before exact usage arrives, the streaming iteration provides a live estimate.
+	if got, ok := s.costText(); !ok || got != "$0.0120" {
+		t.Fatalf("streaming estimate cost = %q ok=%v, want $0.0120", got, ok)
+	}
+	// Exact usage event from the current Run replaces the estimate.
+	s.handleStreamEvent(core.Event{Type: core.EventUsage, Usage: core.Usage{
+		CostKnown: true, Cost: 0.004, Currency: "USD",
+		InputTokens: 1000, OutputTokens: 500, TotalTokens: 1500,
+	}})
+	if got, _ := s.costText(); got != "$0.0140" {
+		t.Fatalf("usage event cost = %q, want $0.0140", got)
+	}
+	if s.liveUsage.TotalTokens != 1500 {
+		t.Fatalf("liveUsage = %+v", s.liveUsage)
+	}
+	// Idle footer after completion uses completed usage, not stale live usage.
+	s.busy = false
+	s.liveUsage = core.Usage{}
+	s.accountUsage(core.Usage{CostKnown: true, Cost: 0.004, Currency: "USD"})
+	if got, _ := s.costText(); got != "$0.0140" {
+		t.Fatalf("completed cost = %q, want $0.0140", got)
+	}
+}

@@ -31,17 +31,17 @@ func NormalizeThinking(level string) string {
 func ThinkingBudget(level string) int {
 	switch NormalizeThinking(level) {
 	case "minimal":
-		return 1024
+		return DefaultThinkingBudgetMinimal
 	case "low":
-		return 2048
+		return DefaultThinkingBudgetLow
 	case "medium":
-		return 4096
+		return DefaultThinkingBudgetMedium
 	case "high":
-		return 8192
+		return DefaultThinkingBudgetHigh
 	case "xhigh":
-		return 16384
+		return DefaultThinkingBudgetXHigh
 	case "max":
-		return 32768
+		return DefaultThinkingBudgetMax
 	default:
 		return 0
 	}
@@ -52,15 +52,15 @@ func anthropicThinking(level string, maxTokens int) map[string]any {
 	if budget <= 0 {
 		return nil
 	}
-	if maxTokens > 1024 {
-		if max := maxTokens - 1024; budget > max {
+	if maxTokens > thinkingBudgetReserve {
+		if max := maxTokens - thinkingBudgetReserve; budget > max {
 			budget = max
 		}
 	} else {
 		return nil
 	}
-	if budget < 1024 {
-		budget = 1024
+	if budget < thinkingBudgetReserve {
+		budget = thinkingBudgetReserve
 	}
 	return map[string]any{"type": "enabled", "budget_tokens": budget}
 }
@@ -85,8 +85,8 @@ func googleThinkingBudget(level string, maxTokens int) int {
 	if budget <= 0 {
 		return 0
 	}
-	if maxTokens > 512 {
-		if max := maxTokens / 2; budget > max {
+	if maxTokens > googleThinkingMinMaxTokens {
+		if max := maxTokens / googleThinkingBudgetDivisor; budget > max {
 			budget = max
 		}
 	}

@@ -29,13 +29,13 @@ func specialTestConfig() Config {
 
 func TestDefaultModelSpecialSelectors(t *testing.T) {
 	cfg := specialTestConfig()
-	if cfg.DefaultModel != "p1/m2" || cfg.Provider != "p1" || cfg.Model != "m2" {
+	if cfg.DefaultModel != "p1/m2" || cfg.DefaultRef != "" {
 		t.Fatalf("explicit default = %+v", cfg)
 	}
 	if err := cfg.SetDefaultModel("last"); err != nil {
 		t.Fatalf("set last: %v", err)
 	}
-	if cfg.DefaultModel != "last" || cfg.Provider != "p1" || cfg.Model != "m2" {
+	if cfg.DefaultModel != "last" || cfg.DefaultRef != "p1/m2" {
 		t.Errorf("last selector lost fallback: %+v", cfg)
 	}
 	if r, err := cfg.Resolve(""); err != nil || r.Ref != "p1/m2" {
@@ -64,10 +64,13 @@ func TestDefaultModelSpecialSelectors(t *testing.T) {
 		t.Errorf("auto selector resolve = %+v err=%v", r, err)
 	}
 
-	// Built-in default when no explicit provider/model reference is set.
-	builtin := Config{DefaultModel: "default"}
-	if r, err := builtin.Resolve(""); err != nil || r.Ref != "opencode-go/deepseek-v4.1-flash" {
-		t.Errorf("built-in default resolve = %+v err=%v", r, err)
+	// Empty configuration has no implicit provider/model defaults.
+	empty := Config{}
+	if _, err := empty.Resolve(""); err == nil || !strings.Contains(err.Error(), "no model configured") {
+		t.Errorf("empty resolve err = %v", err)
+	}
+	if _, err := (Config{DefaultModel: "default"}).Resolve(""); err == nil || !strings.Contains(err.Error(), "no default model") {
+		t.Errorf("empty default selector err = %v", err)
 	}
 
 	// Unknown values are rejected with a clear error listing valid forms.
@@ -77,6 +80,43 @@ func TestDefaultModelSpecialSelectors(t *testing.T) {
 	cfg.DefaultModel = "bogus"
 	if _, err := cfg.Resolve(""); err == nil || !strings.Contains(err.Error(), "last, default, or auto") {
 		t.Errorf("Resolve(bogus) err = %v", err)
+	}
+}
+
+func TestExplicitDefaultModelClearsPersistedDefaultRef(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	cfg := specialTestConfig()
+	if err := cfg.SetDefaultModel("last"); err != nil {
+		t.Fatalf("set last: %v", err)
+	}
+	if err := Save(path, cfg, false); err != nil {
+		t.Fatalf("Save selector: %v", err)
+	}
+	rawModels, err := os.ReadFile(ModelsPathFor(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rawModels), "default-ref: p1/m2") {
+		t.Fatalf("selector did not persist default-ref:\n%s", rawModels)
+	}
+	svc := &Service{Dir: dir, Path: path}
+	if _, err := svc.Update(func(c *Config) error { return c.SetDefaultModel("p1/m1") }); err != nil {
+		t.Fatalf("explicit default update: %v", err)
+	}
+	rawModels, err = os.ReadFile(ModelsPathFor(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(rawModels), "default-ref:") {
+		t.Errorf("explicit default-model kept stale default-ref:\n%s", rawModels)
+	}
+	loaded, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if loaded.DefaultModel != "p1/m1" || loaded.DefaultRef != "" {
+		t.Errorf("loaded explicit default = %q / ref %q", loaded.DefaultModel, loaded.DefaultRef)
 	}
 }
 
@@ -98,7 +138,7 @@ func TestRecordLastModelPersistenceAndRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if loaded.DefaultModel != "last" || loaded.LastModel != "p2/a" || loaded.Provider != "p1" || loaded.Model != "m2" {
+	if loaded.DefaultModel != "last" || loaded.LastModel != "p2/a" || loaded.DefaultRef != "p1/m2" {
 		t.Errorf("loaded = %+v", loaded)
 	}
 	if r, err := loaded.Resolve(""); err != nil || r.Ref != "p2/a" {
@@ -109,8 +149,8 @@ func TestRecordLastModelPersistenceAndRoundTrip(t *testing.T) {
 		t.Errorf("model keys leaked into config.yaml:\n%s", rawConfig)
 	}
 	rawModels, _ := os.ReadFile(ModelsPathFor(path))
-	if !strings.Contains(string(rawModels), "last-model: p2/a") || !strings.Contains(string(rawModels), "providers:") {
-		t.Errorf("models.yaml missing persisted last-model/providers:\n%s", rawModels)
+	if !strings.Contains(string(rawModels), "last-model: p2/a") || !strings.Contains(string(rawModels), "default-ref: p1/m2") || !strings.Contains(string(rawModels), "providers:") {
+		t.Errorf("models.yaml missing persisted last-model/default-ref/providers:\n%s", rawModels)
 	}
 }
 

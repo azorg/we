@@ -12,8 +12,6 @@ import (
 	"github.com/azorg/we/internal/llm"
 )
 
-const maxAtFileBytes = 256 * 1024
-
 func isAtBoundary(r rune) bool {
 	return unicode.IsSpace(r) || strings.ContainsRune("([{<`", r)
 }

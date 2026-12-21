@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/tui"
 )
 
@@ -78,6 +79,24 @@ func (r *resourceFlags) applyProcessFlags() {
 	}
 	if strings.TrimSpace(r.logLevel) != "" {
 		_ = os.Setenv("WE_LOG_LEVEL", normalizeLogLevel(r.logLevel))
+	}
+}
+
+// applyConfigOffline exports config offline mode to the process environment
+// for the duration of a run and returns a restore callback.
+func applyConfigOffline(cfg config.Config) func() {
+	if !cfg.Offline {
+		return func() {}
+	}
+	const key = "WE_OFFLINE"
+	prev, had := os.LookupEnv(key)
+	_ = os.Setenv(key, "1")
+	return func() {
+		if had {
+			_ = os.Setenv(key, prev)
+			return
+		}
+		_ = os.Unsetenv(key)
 	}
 }
 

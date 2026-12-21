@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/pkg/bytesize"
 	"github.com/azorg/we/pkg/markdown"
 )
 
@@ -89,16 +90,16 @@ func formatTokenCount(n int) string {
 	if n <= 0 {
 		return "0"
 	}
-	if n >= 1_000_000 {
-		v := float64(n) / 1_000_000
-		if v < 10 {
+	if n >= tokensPerMega {
+		v := float64(n) / tokensPerMega
+		if v < compactNumberThreshold {
 			return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0") + "M"
 		}
 		return fmt.Sprintf("%.0fM", v)
 	}
-	if n >= 1_000 {
-		v := float64(n) / 1_000
-		if v < 10 {
+	if n >= tokensPerKilo {
+		v := float64(n) / tokensPerKilo
+		if v < compactNumberThreshold {
 			return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0") + "K"
 		}
 		return fmt.Sprintf("%.0fK", v)
@@ -106,23 +107,29 @@ func formatTokenCount(n int) string {
 	return fmt.Sprintf("%d", n)
 }
 
+// DefaultContextWindow is the fallback model context window (tokens) used
+// when models.yaml does not set context-window. The footer always reports a
+// percentage of context fill; set context-window for an exact denominator.
 // formatContextUsage formats context usage as "used% / total human" (pi
-// style), for example "12.5%/128K"; with no configured window it falls back
-// to "~<human estimate>".
+// style), for example "12.5%/128K"; without a configured window the default
+// 128K fallback is used so the percentage is always shown.
 func formatContextUsage(used, limit int) string {
-	if limit > 0 {
-		pct := float64(used) / float64(limit) * 100
-		return fmt.Sprintf("%.1f%%/%s", pct, formatTokenCount(limit))
+	if limit <= 0 {
+		limit = DefaultContextWindow
 	}
-	return "~" + formatTokenCount(used)
+	pct := float64(used) / float64(limit) * percentScale
+	return fmt.Sprintf("%.1f%%/%s", pct, formatTokenCount(limit))
+}
+
+func (s *session) contextWindowLimit() int {
+	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil && r.ContextWindow > 0 {
+		return r.ContextWindow
+	}
+	return DefaultContextWindow
 }
 
 func (s *session) contextUsageText() string {
-	limit := 0
-	if r, err := s.cfg.Resolve(s.effectiveModelRef()); err == nil {
-		limit = r.ContextWindow
-	}
-	return formatContextUsage(s.contextEstimate(), limit)
+	return formatContextUsage(s.contextEstimate(), s.contextWindowLimit())
 }
 
 func (s *session) pricing() (core.Pricing, bool) {
@@ -135,8 +142,78 @@ func (s *session) pricing() (core.Pricing, bool) {
 		InputCost: m.InputCost, OutputCost: m.OutputCost,
 		CacheReadCost: m.CacheReadCost, CacheWriteCost: m.CacheWriteCost,
 		Currency: m.Currency, PowerWatts: m.PowerWatts, EnergyPriceKWh: m.EnergyPriceKWh,
+		EnergyJPerToken: m.EnergyJPerToken,
 	}
-	return p, p.Configured()
+	return p, p.HasMonetaryTariff()
+}
+
+// addUsageForDisplay merges completed-session usage with the current Run's
+// cumulative usage for footer display without mutating either value.
+func addUsageForDisplay(base, live core.Usage) core.Usage {
+	out := base
+	out.InputTokens += live.InputTokens
+	out.OutputTokens += live.OutputTokens
+	out.TotalTokens += live.TotalTokens
+	out.RequestBytes += live.RequestBytes
+	out.ResponseBytes += live.ResponseBytes
+	out.DurationMs += live.DurationMs
+	out.EnergyKWh += live.EnergyKWh
+	out.Cost += live.Cost
+	if live.CostKnown {
+		out.CostKnown = true
+		out.Currency = live.Currency
+	}
+	return out
+}
+
+// estimateLiveCost provides a provisional token/energy cost while a request
+// is streaming before the provider reports exact usage.
+func (s *session) estimateLiveCost(p core.Pricing) (float64, bool) {
+	in, out := s.iterTXToks, s.iterRXToks
+	if in == 0 && out == 0 {
+		return 0, false
+	}
+	cost := 0.0
+	if p.HasTokenPricing() {
+		cost += (float64(in)*p.InputCost + float64(out)*p.OutputCost) / 1e6
+	}
+	if p.EnergyPriceKWh > 0 {
+		var kwh float64
+		if p.EnergyJPerToken > 0 {
+			kwh = float64(in+out) * p.EnergyJPerToken / 3_600_000
+		} else if p.PowerWatts > 0 && !s.busyStart.IsZero() {
+			kwh = p.PowerWatts * time.Since(s.busyStart).Seconds() / 3_600_000
+		}
+		if kwh > 0 {
+			cost += kwh * p.EnergyPriceKWh
+		}
+	}
+	if cost == 0 && !p.HasTokenPricing() && p.EnergyPriceKWh == 0 {
+		return 0, false
+	}
+	return cost, true
+}
+
+// displayUsage returns cumulative session usage plus current-run usage while
+// busy (with a provisional streaming estimate until exact usage arrives).
+func (s *session) displayUsage() core.Usage {
+	u := s.usage
+	if !s.busy {
+		return u
+	}
+	u = addUsageForDisplay(u, s.liveUsage)
+	if !s.liveUsage.CostKnown {
+		if p, ok := s.pricing(); ok {
+			if est, ok := s.estimateLiveCost(p); ok {
+				u.Cost += est
+				u.CostKnown = true
+				if strings.TrimSpace(u.Currency) == "" {
+					u.Currency = p.CurrencyOrDefault()
+				}
+			}
+		}
+	}
+	return u
 }
 
 // costText returns the footer cost text only when a tariff/pricing is
@@ -146,7 +223,7 @@ func (s *session) costText() (string, bool) {
 	if !ok {
 		return "", false
 	}
-	u := s.usage
+	u := s.displayUsage()
 	if !u.CostKnown {
 		u.CostKnown = true
 		u.Cost = 0
@@ -158,7 +235,7 @@ func (s *session) costText() (string, bool) {
 }
 
 func (s *session) footerCostFG() string {
-	if s.usage.CostKnown {
+	if s.displayUsage().CostKnown {
 		return s.theme.Success
 	}
 	return s.theme.Muted
@@ -171,17 +248,63 @@ func (s *session) footerThinkingFG() string {
 	return s.theme.Prompt
 }
 
+// footerModel returns the model label shown in the footer. Until setup is
+// complete the built-in default model is not usable, so the footer must not
+// present it as the active model.
+func (s *session) footerModel() (string, string) {
+	if s.setupIncomplete {
+		return "not configured", s.theme.Warning
+	}
+	if strings.TrimSpace(s.modelRef) == "" {
+		return "not configured", s.theme.Warning
+	}
+	return s.modelRef, s.theme.Prompt
+}
+
+// footerSegmentsWidth returns the visible width of plain footer segment text.
+func footerSegmentsWidth(segs []footerSegment) int {
+	width := 0
+	for _, seg := range segs {
+		width += markdown.VisibleWidth(seg.text)
+	}
+	return width
+}
+
 // fullFooterLines builds the two-line 80x24+ footer with semantic colors from
 // the active theme (labels muted, values highlighted; status-specific colors).
 func (s *session) fullFooterLines(cols int) []string {
+	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
+	s.subBadgeFooterLine = 0
 	ctxText := s.contextUsageText()
 	path := sanitize(displayHomePath(s.opts.WorkDir))
 	branch := displayOr(s.gitBranch(), "-")
-	line1 := s.renderFooterLine([]footerSegment{
+	modelText, modelFG := s.footerModel()
+	line1Segs := []footerSegment{
 		{"dir:", s.theme.Muted}, {path, s.theme.Header},
 		{"  git:", s.theme.Muted}, {branch, s.theme.Success},
-		{"  model:", s.theme.Muted}, {s.modelRef, s.theme.Prompt},
-	})
+		{"  model:", s.theme.Muted}, {modelText, modelFG},
+	}
+	if s.busy {
+		if cost, ok := s.costText(); ok {
+			costSegs := []footerSegment{{"  cost:", s.theme.Muted}, {cost, s.footerCostFG()}}
+			if footerSegmentsWidth(line1Segs)+footerSegmentsWidth(costSegs) <= cols {
+				line1Segs = append(line1Segs, costSegs...)
+			}
+		}
+	}
+	line1 := s.renderFooterLine(line1Segs)
+	badgeCol := 0
+	badgeWidth := 0
+	subBadgeSegs := func(running, total int) []footerSegment {
+		valueFG := s.theme.Text
+		if running > 0 {
+			valueFG = s.theme.Accent
+		}
+		return []footerSegment{
+			{"  sub:", s.theme.Muted},
+			{fmt.Sprintf("%d/%d", running, total), valueFG},
+		}
+	}
 	var line2 string
 	switch {
 	case s.picker != "":
@@ -195,9 +318,28 @@ func (s *session) fullFooterLines(cols int) []string {
 		if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s... (Esc to cancel)", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
-		rest := fmt.Sprintf("  RX tokens: %d  TX tokens: %d  RX bytes: %d  TX bytes: %d  [Esc abort]",
-			s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes)
-		line2 = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
+		rest := fmt.Sprintf("  RXtok:%s  TXtok:%s  TX:%s  RX:%s",
+			formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks),
+			bytesize.Format(int64(s.iterTXBytes)), bytesize.Format(int64(s.iterRXBytes)))
+		segs := []footerSegment{{prefix, s.theme.Accent}}
+		if rate := s.tokenRateText(time.Now()); rate != "" {
+			segs = append(segs, footerSegment{"  " + rate, s.theme.Text})
+		}
+		segs = append(segs, footerSegment{rest, s.theme.Text})
+		abortSeg := footerSegment{"  [Esc abort]", s.theme.Text}
+		total := len(s.subagentOrder)
+		if total > 0 {
+			badge := subBadgeSegs(s.subagentRunningCount(), total)
+			bw := footerSegmentsWidth(badge)
+			aw := markdown.VisibleWidth(abortSeg.text)
+			if footerSegmentsWidth(segs)+bw+aw <= cols {
+				badgeCol = footerSegmentsWidth(segs) + 1
+				badgeWidth = bw
+				segs = append(segs, badge...)
+			}
+		}
+		segs = append(segs, abortSeg)
+		line2 = s.renderFooterLine(segs)
 	default:
 		rules := s.ruleCount()
 		rulesFG := s.theme.Success
@@ -207,7 +349,14 @@ func (s *session) fullFooterLines(cols int) []string {
 		segs := []footerSegment{
 			{"sess:", s.theme.Muted}, {s.sessionShort(), s.theme.Accent},
 			{"  ctx:", s.theme.Muted}, {ctxText, s.theme.Text},
-			{"  tok:", s.theme.Muted}, {formatTokenCount(s.usage.InputTokens) + "/" + formatTokenCount(s.usage.OutputTokens), s.theme.Text},
+			{"  RXtok:", s.theme.Muted}, {formatTokenCount(s.usage.OutputTokens), s.theme.Text},
+			{"  TXtok:", s.theme.Muted}, {formatTokenCount(s.usage.InputTokens), s.theme.Text},
+		}
+		if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
+			segs = append(segs,
+				footerSegment{"  TX:", s.theme.Muted}, footerSegment{bytesize.Format(int64(s.usage.RequestBytes)), s.theme.Text},
+				footerSegment{"  RX:", s.theme.Muted}, footerSegment{bytesize.Format(int64(s.usage.ResponseBytes)), s.theme.Text},
+			)
 		}
 		if cost, ok := s.costText(); ok {
 			segs = append(segs, footerSegment{"  cost:", s.theme.Muted}, footerSegment{cost, s.footerCostFG()})
@@ -217,15 +366,32 @@ func (s *session) fullFooterLines(cols int) []string {
 			footerSegment{"  think:", s.theme.Muted}, footerSegment{s.thinking, s.footerThinkingFG()},
 			footerSegment{"  rules:", s.theme.Muted}, footerSegment{fmt.Sprintf("%d", rules), rulesFG},
 		)
-		if s.usage.RequestBytes > 0 || s.usage.ResponseBytes > 0 {
-			segs = append(segs,
-				footerSegment{"  bytes:", s.theme.Muted},
-				footerSegment{fmt.Sprintf("%d/%d", s.usage.RequestBytes, s.usage.ResponseBytes), s.theme.Text},
-			)
+		total := len(s.subagentOrder)
+		if total > 0 {
+			valueFG := s.theme.Text
+			if s.subagentRunningCount() > 0 {
+				valueFG = s.theme.Accent
+			}
+			badge := []footerSegment{
+				{"  sub:", s.theme.Muted},
+				{fmt.Sprintf("%d", total), valueFG},
+			}
+			if footerSegmentsWidth(segs)+footerSegmentsWidth(badge) <= cols {
+				badgeCol = footerSegmentsWidth(segs) + 1
+				badgeWidth = footerSegmentsWidth(badge)
+				segs = append(segs, badge...)
+			}
 		}
 		line2 = s.renderFooterLine(segs)
 	}
-	lines := append(markdown.Wrap(line1, cols), markdown.Wrap(line2, cols)...)
+	line1Wrapped := markdown.Wrap(line1, cols)
+	line2Wrapped := markdown.Wrap(line2, cols)
+	if badgeWidth > 0 {
+		s.subBadgeFooterLine = len(line1Wrapped)
+		s.subBadgeCol = badgeCol
+		s.subBadgeWidth = badgeWidth
+	}
+	lines := append(line1Wrapped, line2Wrapped...)
 	return footerResetLines(lines, s.colors)
 }
 
@@ -234,6 +400,9 @@ func (s *session) compactFooterValueFG(label string) string {
 	case "dir:":
 		return s.theme.Header
 	case "model:":
+		if s.setupIncomplete {
+			return s.theme.Warning
+		}
 		return s.theme.Prompt
 	case "mode:":
 		return s.footerModeFG()
@@ -277,6 +446,8 @@ func (s *session) styleFooterCompact(line string) string {
 // compactFooterLines builds the adaptive single-line footer for small
 // terminals with semantic colors.
 func (s *session) compactFooterLines(cols, rows int) []string {
+	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
+	s.subBadgeFooterLine = 0
 	var line string
 	switch {
 	case s.picker != "":
@@ -289,8 +460,13 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 		if s.retryTotal > 0 {
 			prefix = fmt.Sprintf("%s Retrying (%d/%d) in %s...", frames[s.spinner%len(frames)], s.retryAttempt, s.retryTotal, s.retryDelay.Round(time.Second))
 		}
-		rest := fmt.Sprintf(" RX:%d TX:%d", s.iterRXToks, s.iterTXToks)
-		line = s.renderFooterLine([]footerSegment{{prefix, s.theme.Accent}, {rest, s.theme.Text}})
+		rest := fmt.Sprintf(" RXtok:%s TXtok:%s", formatTokenCount(s.iterRXToks), formatTokenCount(s.iterTXToks))
+		segs := []footerSegment{{prefix, s.theme.Accent}}
+		if rate := s.tokenRateText(time.Now()); rate != "" {
+			segs = append(segs, footerSegment{" " + rate, s.theme.Text})
+		}
+		segs = append(segs, footerSegment{rest, s.theme.Text})
+		line = s.renderFooterLine(segs)
 	default:
 		line = s.styleFooterCompact(s.compactFooterLine(cols, rows))
 	}

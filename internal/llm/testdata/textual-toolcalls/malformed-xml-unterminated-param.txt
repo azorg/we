@@ -1,0 +1,1 @@
+<tool_calls><tool_invoke name="bash"><parameter name="command">x</tool_invoke></tool_calls>

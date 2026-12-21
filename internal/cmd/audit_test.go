@@ -34,7 +34,7 @@ func TestAuditCLIListExportAndConfigEvents(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"m2","type":"message","role":"assistant","content":[{"type":"text","text":"done"}]}`))
 	}))
 	defer srv.Close()
-	code, out, errOut := runMainWithIO(t, ws, "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "--auto", "write a file")
+	code, out, errOut := runMainWithIO(t, ws, "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "--auto", "write a file")
 	if code != 0 || strings.TrimSpace(out) != "done" {
 		t.Fatalf("run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -42,10 +42,10 @@ func TestAuditCLIListExportAndConfigEvents(t *testing.T) {
 		t.Fatalf("tool did not run: %v", err)
 	}
 	// Config and redaction toggles append non-tool audit entries.
-	if code, _, errOut := runMainWithIO(t, ws, "config", "set", "theme", "dark"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, ws, "config", "set", "config:theme", "dark"); code != 0 {
 		t.Fatalf("config set: %s", errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, ws, "redaction", "off"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, ws, "config", "set", "config:redaction.disable", "true"); code != 0 {
 		t.Fatalf("redaction off: %s", errOut)
 	}
 	code, out, errOut = runMainWithIO(t, ws, "audit", "list", "--json")

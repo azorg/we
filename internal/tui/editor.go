@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -24,8 +25,6 @@ func cloneRunes(in []rune) []rune {
 	}
 	return append([]rune(nil), in...)
 }
-
-const maxKillRing = 50
 
 // normalizePastedText converts pasted line endings to LF, expands tabs to
 // spaces and strips control characters and ANSI escape sequences while keeping
@@ -88,7 +87,7 @@ func pasteLineCount(text string) int {
 }
 
 func isLargePaste(text string) bool {
-	return pasteLineCount(text) > 10 || utf8.RuneCountInString(text) > 1000
+	return pasteLineCount(text) > maxPasteLines || utf8.RuneCountInString(text) > maxPasteRunes
 }
 
 // parsePasteMarkerAt parses "[paste #<seq> <lines> lines]" at rune index i and
@@ -138,7 +137,7 @@ func pasteMarkerEndingAt(rs []rune, end int) (int, bool) {
 	if end > len(rs) {
 		end = len(rs)
 	}
-	for i := end - 1; i >= 0 && end-i <= 64; i-- {
+	for i := end - 1; i >= 0 && end-i <= maxPasteLineScan; i-- {
 		if rs[i] != '[' {
 			continue
 		}
@@ -260,15 +259,26 @@ func (s *session) yankFromRing() {
 // externalEditorCommand resolves $VISUAL/$EDITOR (fallback vi) and reports
 // whether an explicit editor was configured.
 func externalEditorCommand() (parts []string, explicit bool, err error) {
-	editor := strings.TrimSpace(os.Getenv("VISUAL"))
+	return externalEditorCommandWith("")
+}
+
+// externalEditorCommandWith resolves the configured externalEditor setting,
+// then $VISUAL/$EDITOR (fallback vi).
+func externalEditorCommandWith(override string) (parts []string, explicit bool, err error) {
+	editor := strings.TrimSpace(override)
 	if editor != "" {
 		explicit = true
 	} else {
-		editor = strings.TrimSpace(os.Getenv("EDITOR"))
+		editor = strings.TrimSpace(os.Getenv("VISUAL"))
 		if editor != "" {
 			explicit = true
 		} else {
-			editor = "vi"
+			editor = strings.TrimSpace(os.Getenv("EDITOR"))
+			if editor != "" {
+				explicit = true
+			} else {
+				editor = "vi"
+			}
 		}
 	}
 	parts = strings.Fields(editor)
@@ -282,7 +292,7 @@ func externalEditorCommand() (parts []string, explicit bool, err error) {
 // 0600 temp file, releasing the TUI terminal while the editor runs and
 // replacing the buffer/cursor only on success.
 func (s *session) editExternally() error {
-	parts, explicit, err := externalEditorCommand()
+	parts, explicit, err := externalEditorCommandWith(s.cfg.ExternalEditor)
 	if err != nil {
 		return err
 	}
@@ -295,7 +305,7 @@ func (s *session) editExternally() error {
 	}
 	path := tmp.Name()
 	defer os.Remove(path)
-	if err := tmp.Chmod(0o600); err != nil {
+	if err := tmp.Chmod(configFilePerm); err != nil {
 		_ = tmp.Close()
 		return err
 	}
@@ -322,6 +332,11 @@ func (s *session) editExternally() error {
 		if !released {
 			return
 		}
+		// The alternate screen was re-entered empty; drop the differential
+		// frame cache so the next render repaints the full layout.
+		s.lastFrame = nil
+		s.lastFrameCols = 0
+		s.lastFrameRows = 0
 		if s.rawIn != nil {
 			_, _ = makeRaw(s.rawIn)
 		}
@@ -364,8 +379,8 @@ func (s *session) editExternally() error {
 func (s *session) pushUndo() {
 	snapshot := editSnapshot{buf: cloneRunes(s.editBuffer), cursor: s.cursor}
 	s.undoStack = append(s.undoStack, snapshot)
-	if len(s.undoStack) > 100 {
-		s.undoStack = s.undoStack[len(s.undoStack)-100:]
+	if len(s.undoStack) > maxUndoStack {
+		s.undoStack = s.undoStack[len(s.undoStack)-maxUndoStack:]
 	}
 	s.redoStack = nil
 }
@@ -399,6 +414,9 @@ func (s *session) redoEdit() bool {
 }
 
 func (s *session) insertText(text string) {
+	if text != "" {
+		s.stopCompletionCycle()
+	}
 	if s.cursor < 0 {
 		s.cursor = 0
 	}
@@ -406,6 +424,7 @@ func (s *session) insertText(text string) {
 		s.cursor = len(s.editBuffer)
 	}
 	s.resetYankCycle()
+	s.resetPreferredCol()
 	if text != "" {
 		s.pushUndo()
 	}
@@ -472,6 +491,7 @@ func (s *session) deleteBack() {
 	if s.cursor <= 0 {
 		return
 	}
+	s.stopCompletionCycle()
 	if start, ok := pasteMarkerEndingAt(s.editBuffer, s.cursor); ok {
 		s.pushUndo()
 		deleted := string(s.editBuffer[start:s.cursor])
@@ -492,6 +512,7 @@ func (s *session) deleteForward() {
 	if s.cursor >= len(s.editBuffer) {
 		return
 	}
+	s.stopCompletionCycle()
 	if _, n, ok := parsePasteMarkerAt(s.editBuffer, s.cursor); ok {
 		s.pushUndo()
 		deleted := string(s.editBuffer[s.cursor : s.cursor+n])
@@ -592,27 +613,70 @@ func (s *session) deleteWordForward() {
 	s.pushKill(deleted)
 }
 
-func (s *session) moveUp() {
-	s.resetYankCycle()
-	// If multiline, move to the previous line preserving the column.
-	start := s.lineStart()
-	if start > 0 {
-		col := s.cursor - start
-		prevEnd := start - 1
-		prevStart := 0
-		for i := prevEnd - 1; i >= 0; i-- {
-			if s.editBuffer[i] == '\n' {
-				prevStart = i + 1
-				break
-			}
+// resetPreferredCol clears the sticky visual column remembered across vertical
+// cursor movement; pi resets it on every non-vertical movement.
+func (s *session) resetPreferredCol() {
+	s.preferredVisualCol = 0
+	s.preferredVisualSet = false
+}
+
+// editorWrapWidth is the terminal width used for editor soft wrapping. It
+// mirrors the width of the last rendered frame (pi uses lastWidth) and falls
+// back to the live terminal size before the first frame.
+func (s *session) editorWrapWidth() int {
+	if s.lastFrameCols >= minTerminalCols {
+		return s.lastFrameCols
+	}
+	if s.rawOut != nil {
+		if cols, _ := termSize(s.rawOut); cols >= minTerminalCols {
+			return cols
 		}
-		if prevStart+col > prevEnd {
-			col = prevEnd - prevStart
-		}
-		s.cursor = prevStart + col
+	}
+	return fullTerminalCols
+}
+
+// editorVisualCursor returns the visual rows of the editor buffer together
+// with the cursor's visual position for the current wrap width.
+func (s *session) editorVisualCursor() (rows []editorVisualRow, row, col int, virtual bool) {
+	return editorCursorLayout(s.editBuffer, s.cursor, s.editorWrapWidth())
+}
+
+// moveToVisualRow moves the cursor to targetRow preserving the sticky visual
+// column with the same decision table as pi (preferred column survives a
+// clamped move and is restored when a later row is wide enough).
+func (s *session) moveToVisualRow(rows []editorVisualRow, row, col, targetRow int) {
+	if targetRow < 0 || targetRow >= len(rows) {
 		return
 	}
-	// Browsing history at the top.
+	sourceMax := 0
+	if row >= 0 && row < len(rows) {
+		sourceMax = editorRowMaxVisualCol(s.editBuffer, rows, row)
+	}
+	targetMax := editorRowMaxVisualCol(s.editBuffer, rows, targetRow)
+	targetTooShort := targetMax < col
+	moveCol := col
+	switch {
+	case !s.preferredVisualSet || col < sourceMax:
+		if targetTooShort {
+			s.preferredVisualCol = col
+			s.preferredVisualSet = true
+			moveCol = targetMax
+		} else {
+			s.resetPreferredCol()
+			moveCol = col
+		}
+	case targetTooShort || targetMax < s.preferredVisualCol:
+		moveCol = targetMax
+	default:
+		moveCol = s.preferredVisualCol
+		s.resetPreferredCol()
+	}
+	target := rows[targetRow]
+	s.cursor = target.start + editorRuneIndexAtVisualCol(s.editBuffer[target.start:target.end], moveCol)
+}
+
+// historyPrevious loads the previous history entry into the editor.
+func (s *session) historyPrevious() {
 	if len(s.hist) == 0 {
 		return
 	}
@@ -624,39 +688,64 @@ func (s *session) moveUp() {
 		s.editBuffer = []rune(s.hist[s.histIdx])
 		s.cursor = len(s.editBuffer)
 	}
+	s.resetPreferredCol()
 }
 
-func (s *session) moveDown() {
-	s.resetYankCycle()
-	start := s.lineStart()
-	end := s.lineEnd()
-	if end < len(s.editBuffer) {
-		col := s.cursor - start
-		nextStart := end + 1
-		nextEnd := len(s.editBuffer)
-		for i := nextStart; i < len(s.editBuffer); i++ {
-			if s.editBuffer[i] == '\n' {
-				nextEnd = i
-				break
-			}
-		}
-		if nextStart+col > nextEnd {
-			col = nextEnd - nextStart
-		}
-		s.cursor = nextStart + col
-		return
-	}
+// historyNext loads the next history entry or restores the draft.
+func (s *session) historyNext() {
 	if s.histIdx < len(s.hist)-1 {
 		s.histIdx++
 		s.editBuffer = []rune(s.hist[s.histIdx])
 		s.cursor = len(s.editBuffer)
+		s.resetPreferredCol()
 		return
 	}
 	if s.histIdx < len(s.hist) {
 		s.histIdx = len(s.hist)
 		s.editBuffer = []rune(s.draft)
 		s.cursor = len(s.editBuffer)
+		s.resetPreferredCol()
 	}
+}
+
+func (s *session) moveUp() {
+	s.resetYankCycle()
+	rows, row, col, virtual := s.editorVisualCursor()
+	if virtual || row > 0 {
+		s.moveToVisualRow(rows, row, col, row-1)
+		return
+	}
+	// First visual line: browse history when the cursor has no column left to
+	// move to (or history browsing is active), otherwise jump to the start of
+	// the logical line, as pi does.
+	if col == 0 || s.histIdx < len(s.hist) {
+		s.historyPrevious()
+		return
+	}
+	s.cursor = s.lineStart()
+	s.resetPreferredCol()
+}
+
+func (s *session) moveDown() {
+	s.resetYankCycle()
+	rows, row, col, virtual := s.editorVisualCursor()
+	lastRow := len(rows) - 1
+	if virtual {
+		lastRow = len(rows)
+	}
+	if row < lastRow {
+		s.moveToVisualRow(rows, row, col, row+1)
+		return
+	}
+	if s.histIdx < len(s.hist) {
+		s.historyNext()
+		return
+	}
+	// Last visual line: move to the end of the logical line (as pi does).
+	if s.cursor != s.lineEnd() {
+		s.cursor = s.lineEnd()
+	}
+	s.resetPreferredCol()
 }
 
 func (s *session) recordHistory(text string) {
@@ -680,6 +769,9 @@ func (s *session) cycleThinking(dir int) string {
 	}
 	idx = (idx + dir + len(thinkingLevels)) % len(thinkingLevels)
 	s.thinking = thinkingLevels[idx]
+	s.emitExtension("thinking_level_select", map[string]any{
+		"thinking": s.thinking, "model": s.effectiveModelRef(),
+	})
 	return s.thinking
 }
 
@@ -694,13 +786,7 @@ func (s *session) effectiveModelRef() string {
 }
 
 func (s *session) complete() {
-	if s.completionDismissed {
-		s.completionDismissed = false
-		s.completionKey = ""
-	}
-	if items := s.syncCompletions(); len(items) > 0 {
-		s.acceptCompletion(items)
-	}
+	s.cycleCompletion(true)
 }
 
 func byteKeyName(b byte) string {
@@ -727,20 +813,32 @@ func byteKeyName(b byte) string {
 		return "ctrl+j"
 	case 11:
 		return "ctrl+k"
+	case 12:
+		return "ctrl+l"
 	case 13:
 		return "enter"
+	case 14:
+		return "ctrl+n"
 	case 15:
 		return "ctrl+o"
 	case 16:
 		return "ctrl+p"
+	case 17:
+		return "ctrl+q"
+	case 18:
+		return "ctrl+r"
 	case 19:
 		return "ctrl+s"
 	case 20:
 		return "ctrl+t"
 	case 21:
 		return "ctrl+u"
+	case 22:
+		return "ctrl+v"
 	case 23:
 		return "ctrl+w"
+	case 24:
+		return "ctrl+x"
 	case 25:
 		return "ctrl+y"
 	case 26:
@@ -751,13 +849,111 @@ func byteKeyName(b byte) string {
 	return ""
 }
 
+func decodeRawRune(s *session, b byte) (rune, bool) {
+	if b >= 32 && b < 127 {
+		return rune(b), true
+	}
+	if b >= 0xC0 {
+		n := 0
+		switch {
+		case b&0xE0 == 0xC0:
+			n = 1
+		case b&0xF0 == 0xE0:
+			n = 2
+		case b&0xF8 == 0xF0:
+			n = 3
+		}
+		buf := []byte{b}
+		for i := 0; i < n; i++ {
+			cb, err := s.rawReader.ReadByte()
+			if err != nil {
+				break
+			}
+			buf = append(buf, cb)
+		}
+		if rr, size := utf8.DecodeRune(buf); rr != utf8.RuneError || size > 1 {
+			return rr, true
+		}
+	}
+	return 0, false
+}
+
 func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.File) {
+	if s.searchOpen {
+		s.handleRawSearchByte(b)
+		return
+	}
+	if s.cfgMenu != nil {
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		if key := byteKeyName(b); key != "" {
+			s.handleKeyName(ctx, key, fd, out)
+			return
+		}
+		if r, ok := decodeRawRune(s, b); ok {
+			s.configMenuChar(r)
+		}
+		return
+	}
+	if s.modelMenu != nil {
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
+		if key := byteKeyName(b); key != "" {
+			s.handleKeyName(ctx, key, fd, out)
+			return
+		}
+		if r, ok := decodeRawRune(s, b); ok {
+			s.modelMenuChar(r)
+		}
+		return
+	}
+	if s.trustPrompt && len(s.editBuffer) == 0 {
+		switch b {
+		case 'y', 'Y':
+			s.answerTrust("y")
+			return
+		case 'n', 'N':
+			s.answerTrust("n")
+			return
+		}
+	}
+	if s.trustMenu != nil {
+		if s.trustMenu.stage == "resource" {
+			if b == 27 {
+				s.trustMenu.stage = "files"
+				s.editBuffer = nil
+				s.cursor = 0
+				return
+			}
+		} else {
+			s.handleTrustMenuRawByte(b, fd, out)
+			return
+		}
+	}
 	if s.picker != "" {
 		if b == 27 {
 			s.handleRawEscape(ctx, fd, out)
 			return
 		}
 		s.handlePickerRawKey(b)
+		return
+	}
+	if s.observing != "" {
+		// Read-only observation: navigation/scroll/toggle keys are handled by
+		// handleKeyName, but typed input never reaches the main editor or the
+		// subagent (SPEC-T §2.1.9 г).
+		if key := byteKeyName(b); key != "" {
+			s.handleKeyName(ctx, key, fd, out)
+			return
+		}
+		if b == 27 {
+			s.handleRawEscape(ctx, fd, out)
+			return
+		}
 		return
 	}
 	if key := byteKeyName(b); key != "" {
@@ -799,7 +995,22 @@ func (s *session) handleRawKey(ctx context.Context, b byte, fd uintptr, out *os.
 }
 
 func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out *os.File) {
+	key = normalizeKeyName(key)
+	if s.cfgMenu != nil {
+		s.handleConfigMenuKey(key)
+		return
+	}
+	if s.modelMenu != nil {
+		if out := s.modelMenuKey(key); out != "" {
+			s.sayService(out)
+		}
+		return
+	}
 	if s.handlePickerRawKeySeq(key) {
+		return
+	}
+	if s.observing != "" && (key == "escape" || key == "esc") {
+		s.selectSubagentTab("")
 		return
 	}
 	// Context-sensitive pi semantics: Ctrl+D exits when the editor is empty,
@@ -808,13 +1019,35 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.exited = true
 		return
 	}
+	if key == "tab" && s.wizard {
+		if s.completeWizardInput() {
+			return
+		}
+	}
+	if key == "escape" && (s.wizard || s.energyWizard) {
+		s.editBuffer = nil
+		s.cursor = 0
+		switch {
+		case s.wizard:
+			s.wizard = false
+			s.sayService("wizard cancelled")
+		case s.energyWizard:
+			s.energyWizard = false
+			s.sayService("energy cancelled")
+		}
+		return
+	}
 	// Live completion menu (pi-style): Tab accepts the selected suggestion,
 	// Up/Down moves selection, Esc dismisses without clearing the editor.
-	if comps := s.syncCompletions(); len(comps) > 0 {
+	if comps := s.syncCompletions(); s.observing == "" && len(comps) > 0 {
 		switch key {
 		case "tab":
-			s.acceptCompletion(comps)
+			s.cycleCompletion(true)
 			return
+		case "shift+tab":
+			if s.cycleCompletion(false) {
+				return
+			}
 		case "up":
 			if s.completionIdx > 0 {
 				s.completionIdx--
@@ -839,11 +1072,17 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			return
 		case "escape":
 			s.completionDismissed = true
+			s.completionCycleActive = false
+			s.completionCycle.Reset()
 			return
 		case "enter":
-			// pi accepts the selected suggestion and submits in one step.
+			// Accept the selected suggestion and submit in one step.
 			s.acceptCompletion(comps)
 		}
+	}
+	if key == "ctrl+z" && len(s.editBuffer) == 0 && !s.busy && !s.wizard && !s.energyWizard && s.cfgMenu == nil && s.modelMenu == nil && s.picker == "" && s.trustMenu == nil && s.pendingApproval == nil {
+		s.suspendTerminal()
+		return
 	}
 	action := ""
 	if s.bindings != nil {
@@ -859,8 +1098,31 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			}
 		}
 	}
+	if s.observing != "" {
+		switch action {
+		case "app.subagent.picker", "app.subagent.next", "app.subagent.prev",
+			"app.subagent.tab1", "app.subagent.tab2", "app.subagent.tab3",
+			"app.subagent.tab4", "app.subagent.tab5", "app.subagent.tab6",
+			"app.subagent.tab7", "app.subagent.tab8", "app.subagent.tab9",
+			"app.subagent.prompt", "app.subagent.close",
+			"app.tool.toggle", "app.thinking.toggle", "app.search",
+			"app.scroll.top", "app.scroll.bottom",
+			"tui.altScreen.pageUp", "tui.altScreen.pageDown",
+			"tui.altScreen.lineUp", "tui.altScreen.lineDown",
+			"app.clear", "app.exit":
+		case "app.interrupt":
+			s.selectSubagentTab("")
+			return
+		default:
+			return
+		}
+	}
 	if action != "" && action != "tui.editor.yank" {
 		s.resetYankCycle()
+	}
+	if action != "tui.editor.cursorUp" && action != "tui.editor.cursorDown" &&
+		action != "tui.select.up" && action != "tui.select.down" {
+		s.resetPreferredCol()
 	}
 	switch action {
 	case "tui.editor.cursorUp", "tui.select.up":
@@ -913,7 +1175,9 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 	case "tui.input.newLine":
 		s.insertText("\n")
 	case "tui.input.tab":
-		s.complete()
+		if !s.cycleCompletion(true) {
+			s.syncCompletions()
+		}
 	case "tui.altScreen.pageUp":
 		s.scrollUp()
 	case "tui.altScreen.pageDown":
@@ -922,34 +1186,40 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.scrollWheel(s.scrollStep())
 	case "tui.altScreen.lineDown":
 		s.scrollWheel(-s.scrollStep())
+	case "tui.altScreen.halfPageUp":
+		s.scrollHalfUp()
+	case "tui.altScreen.halfPageDown":
+		s.scrollHalfDown()
+	case "tui.altScreen.promptUp":
+		s.promptJump(-1)
+	case "tui.altScreen.promptDown":
+		s.promptJump(1)
 	case "app.interrupt":
 		if s.busy {
 			s.lastEscape = time.Time{}
 			if s.execCancel != nil {
 				s.execCancel()
 			}
-			if len(s.queued) > 0 || len(s.followUps) > 0 {
-				s.say(s.dequeueToEditor())
+			if s.hasQueued() {
+				s.sayService(s.dequeueToEditor())
 			}
-			s.say("aborting...")
+			s.sayService("aborting...")
 			return
 		}
-		if len(s.editBuffer) > 0 || s.menuStage != "" {
+		if len(s.editBuffer) > 0 {
 			s.editBuffer = nil
 			s.cursor = 0
-			s.menu = false
-			s.menuStage = ""
 			s.lastEscape = time.Time{}
 			return
 		}
 		now := time.Now()
-		if !s.lastEscape.IsZero() && now.Sub(s.lastEscape) <= 500*time.Millisecond {
+		if !s.lastEscape.IsZero() && now.Sub(s.lastEscape) <= doublePressWindow {
 			s.lastEscape = time.Time{}
 			switch normalizeDoubleEscapeAction(s.doubleEscapeAction) {
 			case "tree":
-				s.say(s.handleCommand("/tree"))
+				s.sayService(s.handleCommand("/tree"))
 			case "fork":
-				s.say(s.handleFork("fork", nil))
+				s.sayService(s.handleFork("fork", nil))
 			case "none":
 				// Double Escape intentionally does nothing.
 			}
@@ -958,17 +1228,16 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.lastEscape = now
 	case "app.clear":
 		now := time.Now()
-		if !s.lastCtrlC.IsZero() && now.Sub(s.lastCtrlC) <= 500*time.Millisecond {
+		if !s.lastCtrlC.IsZero() && now.Sub(s.lastCtrlC) <= doublePressWindow {
 			s.exited = true
 			return
 		}
 		s.lastCtrlC = now
-		if len(s.editBuffer) > 0 || s.menuStage != "" {
+		if len(s.editBuffer) > 0 {
 			s.editBuffer = nil
 			s.cursor = 0
-			s.menuStage = ""
 		} else {
-			s.say("Press Ctrl+C again or Ctrl+D to exit.")
+			s.sayService("Press Ctrl+C again or Ctrl+D to exit.")
 		}
 	case "app.exit":
 		if len(s.editBuffer) == 0 {
@@ -978,7 +1247,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		}
 	case "app.thinking.cycle":
 		s.thinking = s.cycleThinking(1)
-		s.say("thinking: " + s.thinking)
+		s.sayService("thinking: " + s.thinking)
 	case "app.message.followUp":
 		line := s.expandPastes(string(s.editBuffer))
 		s.editBuffer = nil
@@ -997,22 +1266,46 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			}
 		}
 	case "app.message.dequeue":
-		s.say(s.dequeueToEditor())
+		s.sayService(s.dequeueToEditor())
+	case "app.model.select":
+		if out := s.handleCommand("/model"); out != "" {
+			s.sayService(out)
+		}
 	case "app.model.cycle":
-		s.say(s.cycleModel(1))
+		s.sayService(s.cycleModel(1))
+	case "app.model.cycleBackward":
+		s.sayService(s.cycleModel(-1))
+	case "app.message.copy":
+		s.sayService(s.handleCopy())
+	case "app.session.new":
+		if out := s.handleCommand("/new"); out != "" {
+			s.sayService(out)
+		}
+	case "app.session.tree":
+		if out := s.handleCommand("/tree"); out != "" {
+			s.sayService(out)
+		}
+	case "app.session.fork":
+		if out := s.handleCommand("/fork"); out != "" {
+			s.sayService(out)
+		}
+	case "app.session.resume":
+		if out := s.handleCommand("/resume"); out != "" {
+			s.sayService(out)
+		}
 	case "app.editor.external":
 		if err := s.editExternally(); err != nil {
-			s.say("error: external editor: " + err.Error())
+			s.sayService("error: external editor: " + err.Error())
 		}
 	case "app.tool.toggle":
 		s.toolExpanded = !s.toolExpanded
-		s.say("tool output: " + map[bool]string{true: "expanded", false: "collapsed"}[s.toolExpanded])
+		s.sayService("tool output: " + map[bool]string{true: "expanded", false: "collapsed"}[s.toolExpanded])
 	case "app.thinking.toggle":
 		s.thinkingExpanded = !s.thinkingExpanded
 		if s.hideThinking {
 			s.hideThinking = false
 		}
-		s.say("thinking: " + map[bool]string{true: "expanded", false: "collapsed"}[s.thinkingExpanded])
+		s.sayService("thinking: " + map[bool]string{true: "expanded", false: "collapsed"}[s.thinkingExpanded])
 	case "app.search":
 		if s.rawMode {
 			s.searchOpen = true
@@ -1020,19 +1313,40 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			s.searchIdx = 0
 			s.updateSearchMatches()
 		} else {
-			s.say("usage: /search <text>")
+			s.sayService("usage: /search <text>")
 		}
-	case "app.model.save":
-		ref := s.effectiveModelRef()
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(ref) })
-		if err != nil {
-			s.say("error: " + err.Error())
-		} else {
-			s.cfg = updated
-			s.say("saved default-model: " + updated.DefaultModel)
-		}
+	case "app.subagent.picker":
+		s.openSubagentPicker()
+	case "app.subagent.next":
+		s.cycleSubagentTab(1)
+	case "app.subagent.prev":
+		s.cycleSubagentTab(-1)
+	case "app.subagent.tab1":
+		s.selectSubagentTabNumber(1)
+	case "app.subagent.tab2":
+		s.selectSubagentTabNumber(2)
+	case "app.subagent.tab3":
+		s.selectSubagentTabNumber(3)
+	case "app.subagent.tab4":
+		s.selectSubagentTabNumber(4)
+	case "app.subagent.tab5":
+		s.selectSubagentTabNumber(5)
+	case "app.subagent.tab6":
+		s.selectSubagentTabNumber(6)
+	case "app.subagent.tab7":
+		s.selectSubagentTabNumber(7)
+	case "app.subagent.tab8":
+		s.selectSubagentTabNumber(8)
+	case "app.subagent.tab9":
+		s.selectSubagentTabNumber(9)
+	case "app.subagent.prompt":
+		s.toggleSubagentPrompt()
+	case "app.subagent.close":
+		s.closeActiveSubagentTab()
 	default:
+		if key != "up" && key != "down" {
+			s.resetPreferredCol()
+		}
 		s.resetYankCycle()
 		switch key {
 		case "delete":
@@ -1058,12 +1372,30 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 }
 
 func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File) {
-	next, ok, err := readInputByte(s.rawReader, fd, 30*time.Millisecond)
+	next, ok, err := readInputByte(s.rawReader, fd, inputPollTimeout)
 	if err != nil || !ok {
 		s.handleKeyName(ctx, "escape", fd, out)
 		return
 	}
 	switch next {
+	case ']':
+		// OSC reply (for example late palette response): consume through BEL/ST.
+		buf := []byte{'\x1b', ']'}
+		for i := 0; i < 512; i++ {
+			cb, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
+			if err != nil || !ok {
+				break
+			}
+			buf = append(buf, cb)
+			if cb == 0x07 {
+				break
+			}
+			if cb == '\\' && len(buf) >= 2 && buf[len(buf)-2] == 0x1b {
+				break
+			}
+		}
+		s.applyLatePaletteResponses(string(buf))
+		return
 	case 27:
 		// Two back-to-back Escape bytes: process both presses so the
 		// doubleEscapeAction threshold sees them.
@@ -1076,41 +1408,132 @@ func (s *session) handleRawEscape(ctx context.Context, fd uintptr, out *os.File)
 	case 127, 8:
 		s.handleKeyName(ctx, "alt+backspace", fd, out)
 		return
-	case 'b', 'B':
-		s.handleKeyName(ctx, "alt+b", fd, out)
-		return
-	case 'f', 'F':
-		s.handleKeyName(ctx, "alt+f", fd, out)
-		return
-	case 'd':
-		s.handleKeyName(ctx, "alt+d", fd, out)
-		return
-	case 'y', 'Y':
-		s.handleKeyName(ctx, "alt+y", fd, out)
-		return
-	case 's', 'S':
-		s.handleKeyName(ctx, "alt+s", fd, out)
-		return
 	case '[', 'O':
-		var seq strings.Builder
-		for i := 0; i < 16; i++ {
-			cb, ok, err := readInputByte(s.rawReader, fd, 30*time.Millisecond)
-			if err != nil || !ok {
-				break
-			}
-			seq.WriteByte(cb)
-			if (cb >= 'A' && cb <= 'Z') || (cb >= 'a' && cb <= 'z') || cb == '~' || cb == 'M' || cb == 'm' {
-				break
-			}
+		s.dispatchEscape(ctx, s.readEscapeTail(fd), fd, out)
+		return
+	default:
+		if next >= 32 && next < 127 {
+			s.handleKeyName(ctx, "alt+"+strings.ToLower(string(next)), fd, out)
 		}
-		s.dispatchEscape(ctx, seq.String(), fd, out)
 		return
 	}
 }
 
+// readEscapeTail reads the remainder of a CSI/SS3 sequence up to its final
+// byte. Mouse reports and function keys are consumed as one unit so they are
+// never inserted into the editor as text.
+func (s *session) readEscapeTail(fd uintptr) string {
+	var seq strings.Builder
+	for i := 0; i < 32; i++ {
+		cb, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
+		if err != nil || !ok {
+			break
+		}
+		seq.WriteByte(cb)
+		if (cb >= 'A' && cb <= 'Z') || (cb >= 'a' && cb <= 'z') || cb == '~' || cb == 'M' || cb == 'm' {
+			break
+		}
+	}
+	return seq.String()
+}
+
+// parseEscapeKeySequence decodes CSI-u ("<codepoint>;<mod>u") and
+// modifyOtherKeys ("27;<mod>;<codepoint>~") sequences into normalized key
+// names so ctrl/alt/shift combinations can be remapped.
+func parseEscapeKeySequence(seq string) string {
+	var cp, mod int
+	if strings.HasSuffix(seq, "u") {
+		parts := strings.Split(strings.TrimSuffix(seq, "u"), ";")
+		if len(parts) < 1 || len(parts) > 2 {
+			return ""
+		}
+		if _, err := fmt.Sscanf(parts[0], "%d", &cp); err != nil {
+			return ""
+		}
+		if len(parts) == 2 {
+			modPart := parts[1]
+			eventType := 1
+			if idx := strings.IndexByte(modPart, ':'); idx >= 0 {
+				if _, err := fmt.Sscanf(modPart[idx+1:], "%d", &eventType); err != nil {
+					return ""
+				}
+				modPart = modPart[:idx]
+			}
+			if eventType == 3 {
+				return "" // key release: ignore
+			}
+			if _, err := fmt.Sscanf(modPart, "%d", &mod); err != nil {
+				return ""
+			}
+		}
+	} else if strings.HasSuffix(seq, "~") {
+		parts := strings.Split(strings.TrimSuffix(seq, "~"), ";")
+		if len(parts) != 3 || parts[0] != "27" {
+			return ""
+		}
+		if _, err := fmt.Sscanf(parts[1], "%d", &mod); err != nil {
+			return ""
+		}
+		if _, err := fmt.Sscanf(parts[2], "%d", &cp); err != nil {
+			return ""
+		}
+	} else {
+		return ""
+	}
+	if cp <= 0 {
+		return ""
+	}
+	var key string
+	switch cp {
+	case 9:
+		key = "tab"
+	case 13:
+		key = "enter"
+	case 27:
+		key = "escape"
+	case 32:
+		key = "space"
+	case 127:
+		key = "backspace"
+	default:
+		if cp >= 33 && cp <= 126 {
+			key = strings.ToLower(string(rune(cp)))
+		}
+	}
+	if key == "" {
+		return ""
+	}
+	m := mod - 1
+	if mod <= 0 || m <= 0 {
+		return normalizeKeyName(key)
+	}
+	var mods []string
+	if m&4 != 0 {
+		mods = append(mods, "ctrl")
+	}
+	if m&2 != 0 {
+		mods = append(mods, "alt")
+	}
+	if m&1 != 0 {
+		mods = append(mods, "shift")
+	}
+	if m&8 != 0 {
+		mods = append(mods, "super")
+	}
+	if len(mods) == 0 {
+		return normalizeKeyName(key)
+	}
+	return normalizeKeyName(strings.Join(append(mods, key), "+"))
+}
+
 func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, out *os.File) {
 	if seq == "200~" {
-		s.insertPaste(s.readBracketedPaste(fd))
+		paste := s.readBracketedPaste(fd)
+		// Read-only observation consumes pasted input without buffering it.
+		if s.observing != "" {
+			return
+		}
+		s.insertPaste(paste)
 		return
 	}
 	if strings.HasPrefix(seq, "<") {
@@ -1150,9 +1573,13 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 	case "1;5B":
 		key = "ctrl+down"
 	case "1;6A":
-		key = "pageup"
+		key = "ctrl+shift+up"
 	case "1;6B":
-		key = "pagedown"
+		key = "ctrl+shift+down"
+	case "5;2~":
+		key = "shift+pageup"
+	case "6;2~":
+		key = "shift+pagedown"
 	case "Z":
 		key = "shift+tab"
 	case "1;3D", "1;5D":
@@ -1174,6 +1601,9 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 	case "2~":
 		key = "insert"
 	}
+	if key == "" {
+		key = parseEscapeKeySequence(seq)
+	}
 	if key == "" && strings.HasSuffix(seq, "~") {
 		key = seq
 	}
@@ -1186,9 +1616,9 @@ func (s *session) dispatchEscape(ctx context.Context, seq string, fd uintptr, ou
 // returns the raw text.
 func (s *session) readBracketedPaste(fd uintptr) string {
 	const end = "\x1b[201~"
-	buf := make([]byte, 0, 256)
+	buf := make([]byte, 0, maxPasteSnapshotBytes)
 	for {
-		cb, ok, err := readInputByte(s.rawReader, fd, 250*time.Millisecond)
+		cb, ok, err := readInputByte(s.rawReader, fd, pasteReadTimeout)
 		if err != nil || !ok {
 			break
 		}
@@ -1223,12 +1653,9 @@ func parseSGRMouse(seq string) (button, x, y int, press bool, ok bool) {
 }
 
 func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
-	if !press {
-		return
-	}
 	// Wheel events: 64 = up, 65 = down; ignore motion bit (32). The step is
-	// configurable (scroll-lines 1..3, default 3) so chat scrolling is gentle.
-	if button&64 != 0 {
+	// configurable (scroll-lines bounds/default from config) so chat scrolling is gentle.
+	if button&scrollWheelUp != 0 {
 		switch button & 3 {
 		case 0:
 			s.scrollWheel(s.scrollStep())
@@ -1237,9 +1664,73 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 		}
 		return
 	}
+	// Drag selection motion events (bit 32).
+	if button&32 != 0 {
+		if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+			s.jumpScrollbar(y)
+			return
+		}
+		if s.selection.active && s.selection.drag {
+			s.extendSelection(x, y)
+		}
+		return
+	}
+	if !press {
+		if button&3 == 0 && s.selection.drag {
+			s.finishSelection()
+		}
+		return
+	}
+	if button&3 == 0 && button&32 != 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+		s.jumpScrollbar(y)
+		return
+	}
+	if button&3 == 0 && s.scrollbarShown && x == s.renderedCols && y >= 1 && y <= s.renderedVisible {
+		s.jumpScrollbar(y)
+		return
+	}
+	if button&3 == 2 {
+		// Right click: copy the OSC 8 URL under the cursor, or the selection.
+		if line, col, ok := s.screenToTranscriptCell(x, y); ok && line < len(s.renderedAll) {
+			if url := linkAt(s.renderedAll[line], col+1); url != "" {
+				s.copyToClipboard(url)
+				return
+			}
+		}
+		if text := s.selectedText(); text != "" {
+			s.copyToClipboard(text)
+		}
+		return
+	}
+	if button&3 == 0 {
+		// Left click on the sub: footer badge opens the subagent picker.
+		if s.subBadgeWidth > 0 && y == s.subBadgeRow && x >= s.subBadgeCol && x < s.subBadgeCol+s.subBadgeWidth {
+			s.openSubagentPicker()
+			return
+		}
+		// Click on a subagent tab switches the observed tab.
+		for _, z := range s.tabHits {
+			if y == z.Row && x >= z.Col && x < z.Col+z.Width {
+				s.selectSubagentTab(z.ID)
+				return
+			}
+		}
+	}
+	// Left click on the lower observation rule toggles the subagent task
+	// prompt panel (REQ-TUI-035).
+	if button&3 == 0 && s.observing != "" && s.subPromptRuleRow > 0 && y == s.subPromptRuleRow {
+		s.toggleSubagentPrompt()
+		return
+	}
+	// Left click on the jump-to-latest indicator returns to the live tail
+	// (pi behavior).
+	if button&3 == 0 && s.jumpWidth > 0 && y == s.jumpRow && x >= s.jumpCol && x < s.jumpCol+s.jumpWidth {
+		s.scrollBottom()
+		return
+	}
 	// Left click in the editor positions the cursor (pi-style editor has no
 	// prompt prefix, so column 1 maps to buffer index 0).
-	if button&3 == 0 && y == s.editorRow && x >= 1 {
+	if button&3 == 0 && s.observing == "" && s.editorRow > 0 && y == s.editorRow && x >= 1 {
 		idx := x - 1
 		if idx < 0 {
 			idx = 0
@@ -1248,12 +1739,17 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 			idx = len(s.editBuffer)
 		}
 		s.cursor = idx
+		return
+	}
+	// Left click/drag in the transcript starts a text selection.
+	if button&3 == 0 && y >= 1 && y <= s.renderedVisible {
+		s.startSelection(x, y)
 	}
 }
 
 func (s *session) scrollTop() {
 	s.touchScrollbar()
-	s.scroll = 1 << 30
+	s.scroll = scrollMaxOffset
 }
 
 func (s *session) scrollBottom() {
@@ -1262,12 +1758,14 @@ func (s *session) scrollBottom() {
 }
 
 func (s *session) scrollStep() int {
-	n := s.cfg.ScrollLines
-	if n < 1 {
-		n = 3
+	if raw := strings.ToLower(strings.TrimSpace(s.cfg.FullscreenWheelScrollLines)); raw != "" && raw != "auto" {
+		if n, err := strconv.Atoi(raw); err == nil && n >= 1 && n <= config.MaxFullscreenWheelScrollLines {
+			return n
+		}
 	}
-	if n > 3 {
-		n = 3
+	n := s.cfg.ScrollLines
+	if n < config.MinScrollLines || n > config.MaxScrollLines {
+		n = config.DefaultScrollLines
 	}
 	return n
 }
@@ -1285,10 +1783,10 @@ func (s *session) scrollWheel(lines int) {
 
 func (s *session) scrollUp() {
 	s.touchScrollbar()
-	page := 10
+	page := pageScrollLines
 	if f, ok := s.out.(*os.File); ok {
 		_, rows := termSize(f)
-		page = rows - 5
+		page = rows - pageScrollReserve
 		if page < 1 {
 			page = 1
 		}
@@ -1301,10 +1799,10 @@ func (s *session) scrollUp() {
 
 func (s *session) scrollDown() {
 	s.touchScrollbar()
-	page := 10
+	page := pageScrollLines
 	if f, ok := s.out.(*os.File); ok {
 		_, rows := termSize(f)
-		page = rows - 5
+		page = rows - pageScrollReserve
 		if page < 1 {
 			page = 1
 		}
@@ -1323,8 +1821,9 @@ func (s *session) filteredModels() []config.ModelEntry {
 	return rows
 }
 
-// completeLine applies the first completion for the line-mode editor at the
-// rune cursor position (TAB completion over commands, arguments and @paths).
+// completeLine cycles completions for the line-mode editor at the rune cursor
+// position using the shared CompletionCycle (commands, arguments, /config tree
+// paths/values and @paths); TAB does not append a space or close the menu.
 func (s *session) completeLine(line string, cursor int) (string, int, bool) {
 	runes := []rune(line)
 	if cursor < 0 {
@@ -1334,27 +1833,17 @@ func (s *session) completeLine(line string, cursor int) (string, int, bool) {
 		cursor = len(runes)
 	}
 	s.editBuffer = runes
-	s.cursor = len(string(runes[:cursor]))
-	s.completionKey = ""
-	s.completionDismissed = false
-	s.completionIdx = 0
-	items := s.computeCompletions()
-	if len(items) == 0 {
+	s.cursor = cursor
+	if s.wizard {
+		if s.completeWizardInput() {
+			return string(s.editBuffer), len(s.editBuffer), true
+		}
 		return line, cursor, false
 	}
-	before := string(runes[:cursor])
-	startByte := tokenStartBefore(before)
-	start := len([]rune(before[:startByte]))
-	replacement := items[0].Value
-	if !strings.HasSuffix(replacement, "/") && !strings.HasSuffix(replacement, "/\"") {
-		replacement += " "
+	if !s.cycleCompletion(true) {
+		return line, cursor, false
 	}
-	out := make([]rune, 0, len(runes)+len([]rune(replacement)))
-	out = append(out, runes[:start]...)
-	out = append(out, []rune(replacement)...)
-	out = append(out, runes[cursor:]...)
-	newCursor := start + len([]rune(replacement))
-	return string(out), newCursor, true
+	return string(s.editBuffer), s.cursor, true
 }
 
 func (s *session) selectModel(ref string) string {
@@ -1368,6 +1857,7 @@ func (s *session) selectModel(ref string) string {
 				norm += ":" + thinking
 			}
 			s.modelRef = norm
+			s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 			if rerr := config.RecordLastModel(config.DefaultDir(), s.modelRef); rerr != nil {
 				return "model: " + s.modelRef + " (warning: " + rerr.Error() + ")"
 			}
@@ -1376,6 +1866,7 @@ func (s *session) selectModel(ref string) string {
 		return "error: " + err.Error()
 	}
 	s.modelRef = resolved.Ref
+	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 	if err := config.RecordLastModel(config.DefaultDir(), resolved.Ref); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
 	}
@@ -1396,6 +1887,7 @@ func (s *session) cycleModel(dir int) string {
 	}
 	idx := (cur + dir + len(rows)) % len(rows)
 	s.modelRef = rows[idx].Ref
+	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
 	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
 	}
@@ -1408,8 +1900,10 @@ func (s *session) pickerLabel() string {
 		return "session> "
 	case "tree":
 		return "tree> "
+	case "subagents":
+		return "subagents> "
 	}
-	return "model> "
+	return "picker> "
 }
 
 func (s *session) pickerPrompt() string {
@@ -1418,21 +1912,32 @@ func (s *session) pickerPrompt() string {
 		return "select session (type number or id, 0 cancel):"
 	case "tree":
 		return "select message to fork from (type number or 0 cancel):"
+	case "subagents":
+		return "select subagent (type number or 0 cancel):"
 	}
-	return "select model (type number or ref, 0 cancel):"
+	return "select item (type number or 0 cancel):"
 }
 
 // pickerPanelLines renders a readable picker list in the editor area: the
 // header shows the prompt and position, and up to half the terminal height is
 // used for visible items so model selection shows a fuller list at once.
 func (s *session) pickerPanelLines(cols, rows int) []string {
-	if cols < 20 {
-		cols = 20
+	if cols < minPopupWidth {
+		cols = minPopupWidth
 	}
-	if rows < 6 {
-		rows = 6
+	if rows < minLayoutRows {
+		rows = minLayoutRows
 	}
 	label := s.pickerLabel()
+	if s.picker == "subagents" {
+		return s.subagentPickerPanelLines(cols, rows)
+	}
+	if s.picker == "session" {
+		return s.sessionPickerPanelLines(cols, rows)
+	}
+	if s.picker == "tree" {
+		return s.treePickerPanelLines(cols, rows)
+	}
 	if len(s.pickerItems) == 0 {
 		return []string{label}
 	}
@@ -1445,9 +1950,9 @@ func (s *session) pickerPanelLines(cols, rows int) []string {
 	}
 	header := fmt.Sprintf("%s%d/%d %s", label, idx+1, len(s.pickerItems), s.pickerItems[idx])
 	header = markdownTruncatePlain(header, cols)
-	maxHeight := rows / 2
-	if maxHeight < 2 {
-		maxHeight = 2
+	maxHeight := rows / maxPopupHeightDivisor
+	if maxHeight < minPopupHeight {
+		maxHeight = minPopupHeight
 	}
 	itemRows := maxHeight - 1
 	if itemRows > len(s.pickerItems) {
@@ -1489,106 +1994,132 @@ func (s *session) selectPickerIndex(idx int) string {
 	}
 	ref := s.pickerItems[idx]
 	kind := s.picker
+	if kind == "session" && idx < len(s.pickerRefs) {
+		ref = s.pickerRefs[idx]
+	}
 	var keep int
 	if kind == "tree" && idx < len(s.pickerTree) {
 		keep = s.pickerTree[idx]
 	}
+	subagentID := ""
+	if kind == "subagents" && idx < len(s.pickerSubagentIDs) {
+		subagentID = s.pickerSubagentIDs[idx]
+	}
 	s.picker = ""
 	s.pickerTree = nil
+	s.pickerSubagentIDs = nil
+	s.pickerItems = nil
+	s.pickerRefs = nil
+	s.pickerMode = ""
+	s.pickerConfirmID = ""
+	s.pickerRenameID = ""
+	s.pickerRenameInput = nil
 	switch kind {
 	case "session":
 		return s.loadSessionRef(ref)
 	case "tree":
 		return s.forkSessionPrefix("fork", keep)
+	case "subagents":
+		s.selectSubagentTab(subagentID)
+		return ""
 	}
-	s.modelRef = ref
-	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
-		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
+	return ""
+}
+
+// subagentPickerPanelLines renders the subagent picker dock list with its
+// header, hint and live items (REQ-TUI-031, SPEC-T §2.1.9 в).
+func (s *session) subagentPickerPanelLines(cols, rows int) []string {
+	label := "subagents> "
+	hint := s.pickerPrompt()
+	maxHeight := rows / maxPopupHeightDivisor
+	if maxHeight < minPopupHeight {
+		maxHeight = minPopupHeight
 	}
-	return "model: " + s.modelRef
+	itemRows := maxHeight - 2
+	if itemRows < 1 {
+		itemRows = 1
+	}
+	lines := []string{truncateWithEllipsis(label, cols)}
+	if len(s.pickerItems) == 0 {
+		if itemRows >= 1 {
+			lines = append(lines, truncateWithEllipsis("no subagents", cols))
+		}
+		if len(lines) < maxHeight {
+			lines = append(lines, truncateWithEllipsis(hint, cols))
+		}
+		return lines
+	}
+	idx := s.pickerIdx
+	if idx < 0 {
+		idx = 0
+	}
+	if idx >= len(s.pickerItems) {
+		idx = len(s.pickerItems) - 1
+	}
+	if len(lines) < maxHeight {
+		lines = append(lines, truncateWithEllipsis(hint, cols))
+	}
+	itemRows = maxHeight - len(lines)
+	if itemRows < 1 {
+		itemRows = 1
+	}
+	start := 0
+	if idx >= itemRows {
+		start = idx - itemRows + 1
+	}
+	end := start + itemRows
+	if end > len(s.pickerItems) {
+		end = len(s.pickerItems)
+	}
+	for i := start; i < end; i++ {
+		mark := "  "
+		if i == idx {
+			mark = "→ "
+		}
+		width := cols - 2
+		if width < 0 {
+			width = 0
+		}
+		lines = append(lines, mark+truncateWithEllipsis(s.pickerItems[i], width))
+	}
+	return lines
 }
 
 func (s *session) openSessionPicker() string {
-	if s.store == nil {
-		return "error: session store not configured"
-	}
-	infos, err := s.store.List(context.Background())
-	if err != nil {
-		return "error: " + err.Error()
-	}
-	if len(infos) == 0 {
-		s.picker = ""
-		return "sessions (use /resume <id>):\n  none"
-	}
-	s.picker = "session"
-	s.pickerItems = nil
-	s.pickerTree = nil
-	s.pickerIdx = 0
-	for i, in := range infos {
-		s.pickerItems = append(s.pickerItems, in.ID)
-		if s.sess != nil && in.ID == s.sess.Header.ID {
-			s.pickerIdx = i
-		}
-	}
-	if s.rawMode {
-		return ""
-	}
-	var lines []string
-	lines = append(lines, "sessions (use /resume <id>):")
-	for i, in := range infos {
-		mark := " "
-		if i == s.pickerIdx {
-			mark = "*"
-		}
-		name := ""
-		if in.Name != "" {
-			name = "  name=" + in.Name
-		}
-		lines = append(lines, fmt.Sprintf("  %s %d) %s  %s  model=%s  messages=%d%s",
-			mark, i+1, in.ID, in.Updated.UTC().Format("2006-01-02T15:04:05Z"), in.Model, in.Messages, name))
-	}
-	lines = append(lines, "type a number or session id (0 cancels):")
-	return strings.Join(lines, "\n")
-}
-
-func (s *session) openModelPicker() string {
-	rows := s.filteredModels()
-	s.picker = "model"
-	s.pickerItems = nil
-	s.pickerTree = nil
-	s.pickerIdx = 0
-	for i, m := range rows {
-		s.pickerItems = append(s.pickerItems, m.Ref)
-		if m.Ref == s.modelRef {
-			s.pickerIdx = i
-		}
-	}
-	if len(s.pickerItems) == 0 {
-		s.picker = ""
-		if len(s.modelPatterns) > 0 {
-			return "models: none match --models patterns (configured: " + fmt.Sprint(len(s.cfg.ListModels())) + ")"
-		}
-		return "models: none configured"
-	}
-	if s.rawMode {
-		return ""
-	}
-	var lines []string
-	lines = append(lines, s.pickerPrompt())
-	for i, ref := range s.pickerItems {
-		mark := " "
-		if i == s.pickerIdx {
-			mark = "*"
-		}
-		lines = append(lines, fmt.Sprintf("  %s %d) %s", mark, i+1, ref))
-	}
-	return strings.Join(lines, "\n")
+	return s.openSessionPickerQuery("")
 }
 
 func (s *session) handlePickerInput(line string) string {
 	line = strings.TrimSpace(line)
+	kind := s.picker
+	if kind == "subagents" {
+		if strings.EqualFold(line, "main") {
+			s.picker = ""
+			s.pickerSubagentIDs = nil
+			s.pickerItems = nil
+			s.selectSubagentTab("")
+			return ""
+		}
+		if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") || strings.EqualFold(line, "esc") || strings.EqualFold(line, "escape") {
+			s.picker = ""
+			s.pickerSubagentIDs = nil
+			s.pickerItems = nil
+			if s.observing != "" {
+				s.selectSubagentTab("")
+			}
+			return "subagent selection cancelled"
+		}
+		var idx int
+		if _, err := fmt.Sscanf(line, "%d", &idx); err == nil && idx >= 1 && idx <= len(s.pickerItems) {
+			s.selectPickerIndex(idx - 1)
+			return ""
+		}
+		s.picker = ""
+		s.pickerSubagentIDs = nil
+		s.pickerItems = nil
+		return "error: invalid subagent selection (use number or 0 cancel)"
+	}
 	if line == "" || line == "0" || strings.EqualFold(line, "q") || strings.EqualFold(line, "cancel") {
-		kind := s.picker
 		s.picker = ""
 		s.pickerTree = nil
 		switch kind {
@@ -1605,30 +2136,59 @@ func (s *session) handlePickerInput(line string) string {
 			return out
 		}
 	}
-	if s.picker == "session" {
+	if kind == "session" {
 		s.picker = ""
 		return s.loadSessionRef(line)
 	}
-	if s.picker == "tree" {
+	if kind == "tree" {
 		s.picker = ""
 		s.pickerTree = nil
 		return "error: invalid message selection (use number or 0 cancel)"
 	}
-	out := s.selectModel(line)
 	s.picker = ""
-	return out
+	return "error: unknown picker"
+}
+
+func (s *session) closePicker() {
+	kind := s.picker
+	s.picker = ""
+	s.pickerTree = nil
+	s.pickerSubagentIDs = nil
+	s.pickerItems = nil
+	s.pickerRefs = nil
+	s.pickerMode = ""
+	s.pickerConfirmID = ""
+	s.pickerRenameID = ""
+	s.pickerRenameInput = nil
+	if kind == "session" {
+		s.pickerSessionQuery = ""
+		s.pickerNotice = ""
+	}
+	if kind == "tree" {
+		s.treeQuery = ""
+	}
+	if kind == "subagents" && s.observing != "" {
+		s.selectSubagentTab("")
+	}
 }
 
 func (s *session) handlePickerRawKey(b byte) {
+	if s.picker == "session" && s.handleSessionPickerByte(b) {
+		return
+	}
+	if s.picker == "tree" && s.handleTreePickerByte(b) {
+		return
+	}
 	switch b {
 	case 27:
-		s.picker = ""
-		s.pickerTree = nil
+		s.closePicker()
 	case 13:
-		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
-			s.say(out)
+		if len(s.pickerItems) > 0 {
+			if out := s.selectPickerIndex(s.pickerIdx); out != "" {
+				s.sayService(out)
+			}
 		}
-		s.picker = ""
+		s.closePicker()
 	case 'k':
 		if s.pickerIdx > 0 {
 			s.pickerIdx--
@@ -1644,6 +2204,12 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 	if s.picker == "" {
 		return false
 	}
+	if s.picker == "session" && s.handleSessionPickerKey(key) {
+		return true
+	}
+	if s.picker == "tree" && s.handleTreePickerKey(key) {
+		return true
+	}
 	switch key {
 	case "up":
 		if s.pickerIdx > 0 {
@@ -1654,14 +2220,72 @@ func (s *session) handlePickerRawKeySeq(key string) bool {
 			s.pickerIdx++
 		}
 	case "enter":
-		if out := s.selectPickerIndex(s.pickerIdx); out != "" {
-			s.say(out)
+		if len(s.pickerItems) > 0 {
+			if out := s.selectPickerIndex(s.pickerIdx); out != "" {
+				s.sayService(out)
+			}
 		}
-		s.picker = ""
+		s.closePicker()
 	case "escape":
-		s.picker = ""
+		s.closePicker()
 	}
 	return true
+}
+
+// handleApprovalInput handles one raw input byte while an approval prompt is
+// active. Mouse reports and escape sequences are consumed as input events
+// (never as approval letters or editor text); a bare Escape denies.
+func (s *session) handleApprovalInput(b byte, fd uintptr, out *os.File) {
+	if s.trustMenu != nil {
+		s.handleTrustMenuRawByte(b, fd, out)
+		return
+	}
+	if b == 27 {
+		next, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout)
+		if err != nil || !ok {
+			s.handleApprovalKey('d')
+			return
+		}
+		switch next {
+		case '[':
+			seq := s.readEscapeTail(fd)
+			if seq == "M" {
+				// Legacy X10 mouse report: consume button/x/y bytes.
+				for i := 0; i < 3; i++ {
+					if _, ok, err := readInputByte(s.rawReader, fd, inputReadTimeout); err != nil || !ok {
+						break
+					}
+				}
+				return
+			}
+			if strings.HasPrefix(seq, "<") {
+				if btn, x, y, press, ok := parseSGRMouse(seq); ok {
+					s.handleMouse(btn, x, y, press, out)
+				}
+			}
+		case 'O':
+			_ = s.readEscapeTail(fd)
+		}
+		return
+	}
+	if b == '?' || b == 'h' || b == 'H' {
+		if s.pendingApproval != nil {
+			s.sayHighlightedTrustHelp(approvalHelpText(s.pendingApproval.req))
+		}
+		return
+	}
+	if b == '\r' || b == '\n' {
+		if s.pendingApproval != nil && s.pendingApproval.req.Tool == "bash" {
+			s.handleApprovalKey('B')
+		} else {
+			s.handleApprovalKey('P')
+		}
+		return
+	}
+	if b < 32 || b == 127 {
+		return
+	}
+	s.handleApprovalKey(b)
 }
 
 func (s *session) handleApprovalKey(b byte) {
@@ -1669,25 +2293,7 @@ func (s *session) handleApprovalKey(b byte) {
 	if call == nil {
 		return
 	}
-	d := core.ApprovalDeny
-	switch b {
-	case 'o', 'y':
-		d = core.ApprovalOnce
-	case 's':
-		d = core.ApprovalSession
-	case 'p':
-		d = core.ApprovalProject
-	case 'g', 'a':
-		d = core.ApprovalGlobal
-	case 'O':
-		d = core.ApprovalDirOnce
-	case 'S':
-		d = core.ApprovalDirSession
-	case 'P':
-		d = core.ApprovalDirProject
-	case 'G':
-		d = core.ApprovalDirGlobal
-	}
+	d := approvalDecisionFromRaw(string(b), call.req)
 	s.pendingApproval = nil
 	s.transcript = append(s.transcript, approvalDecisionLine(d, call.req))
 	select {
@@ -1697,28 +2303,51 @@ func (s *session) handleApprovalKey(b byte) {
 }
 
 // approvalDecisionFromRaw decodes the one-letter line/raw approval answer.
-func approvalDecisionFromRaw(raw string) core.ApprovalDecision {
+// Uppercase keys request a directory subtree grant only for path tools; for
+// other tools (for example bash) they act as their lowercase exact-action
+// scope instead of producing an invalid directory grant.
+func approvalDecisionFromRaw(raw string, req core.ApprovalRequest) core.ApprovalDecision {
 	if len(raw) == 0 {
 		return core.ApprovalDeny
 	}
+	dirCapable := core.DirectoryCapability(req.Tool) != ""
+	if req.Tool == "bash" {
+		switch raw[0] {
+		case 'b':
+			return core.ApprovalShellSession
+		case 'B':
+			return core.ApprovalShellProject
+		}
+	}
 	switch raw[0] {
-	case 'o', 'y', 'O', 'Y':
-		if raw[0] == 'O' || raw[0] == 'Y' {
+	case 'o', 'y':
+		return core.ApprovalOnce
+	case 'O', 'Y':
+		if dirCapable {
 			return core.ApprovalDirOnce
 		}
 		return core.ApprovalOnce
 	case 's':
 		return core.ApprovalSession
 	case 'S':
-		return core.ApprovalDirSession
+		if dirCapable {
+			return core.ApprovalDirSession
+		}
+		return core.ApprovalSession
 	case 'p':
 		return core.ApprovalProject
 	case 'P':
-		return core.ApprovalDirProject
+		if dirCapable {
+			return core.ApprovalDirProject
+		}
+		return core.ApprovalProject
 	case 'g', 'a':
 		return core.ApprovalGlobal
 	case 'G', 'A':
-		return core.ApprovalDirGlobal
+		if dirCapable {
+			return core.ApprovalDirGlobal
+		}
+		return core.ApprovalGlobal
 	default:
 		return core.ApprovalDeny
 	}

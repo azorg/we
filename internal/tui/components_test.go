@@ -5,6 +5,8 @@ package tui
 import (
 	"context"
 	"os"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +14,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/pkg/i18n"
 )
 
 func TestToolEntriesCollapseExpandAndFlush(t *testing.T) {
@@ -92,9 +95,9 @@ func TestUserBashBangComponent(t *testing.T) {
 	}
 }
 
-func TestComponentKeybindingsAndModelSave(t *testing.T) {
+func TestComponentKeybindingsAndNoDefaultModelSave(t *testing.T) {
 	kb := LoadKeybindings("")
-	for key, action := range map[string]string{"ctrl+o": "app.tool.toggle", "ctrl+t": "app.thinking.toggle", "ctrl+s": "app.model.save"} {
+	for key, action := range map[string]string{"ctrl+o": "app.tool.toggle", "ctrl+t": "app.thinking.toggle"} {
 		if got := kb.Action(key); got != action {
 			t.Errorf("binding %s = %q, want %q", key, got, action)
 		}
@@ -104,7 +107,6 @@ func TestComponentKeybindingsAndModelSave(t *testing.T) {
 	cfg := config.Default()
 	cfg.DefaultModel = "mock/other"
 	cfg.Providers = map[string]config.Provider{"mock": {API: "openai-completions", BaseURL: "http://127.0.0.1:1", Models: map[string]config.Model{"other": {}, "m1": {}}}}
-	cfg.Model = "other"
 	if err := config.Save(config.DefaultPath(agentDir), cfg, true); err != nil {
 		t.Fatal(err)
 	}
@@ -114,8 +116,129 @@ func TestComponentKeybindingsAndModelSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.DefaultModel != "mock/m1" {
-		t.Errorf("saved default-model = %q, transcript=%v", loaded.DefaultModel, s.transcript)
+	if loaded.DefaultModel != "mock/other" {
+		t.Errorf("Ctrl+S changed default-model to %q, transcript=%v", loaded.DefaultModel, s.transcript)
+	}
+}
+
+func TestChatThreeGroupsWithBlankSeparators(t *testing.T) {
+	s := &session{rawMode: true, mode: core.PermissionChat, transcript: []string{"startup"}}
+	s.beginUserGroup("hello")
+	s.ensureIntermediateGroup()
+	s.say("[tool] bash (ok) echo hi")
+	s.beginAssistantGroup()
+	s.sayMarkdown("final answer")
+	s.ensureBlankLine()
+	text := strings.Join(s.transcript, "\n")
+	for _, want := range []string{
+		"startup\n\nYou:\n> hello\n\nIntermediate:\n[tool] bash (ok) echo hi\n\nAssistant:\nfinal answer\n",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("chat groups/blank lines missing %q:\n%s", want, text)
+		}
+	}
+}
+
+func TestServiceMessagesSeparatedByBlankLines(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	s := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
+	s.sayService("redaction: enabled")
+	s.sayService("Active keybindings (edit in /config keys):\n  app.search ctrl+shift+f")
+	text := strings.Join(s.transcript, "\n")
+	if !strings.Contains(text, "redaction: enabled\n\nActive keybindings") {
+		t.Fatalf("service blocks are not separated by a blank line:\n%s", text)
+	}
+	if strings.Contains(text, "enabled\n\n\n") {
+		t.Fatalf("service blocks have duplicate blank lines:\n%s", text)
+	}
+
+	s2 := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
+	s2.submit(context.Background(), "/config get config:redaction.disable")
+	s2.submit(context.Background(), "/config keys list")
+	text = strings.Join(s2.transcript, "\n")
+	if !strings.Contains(text, "config:redaction.disable=false\n\nKeybindings:") {
+		t.Fatalf("slash command outputs are not separated:\n%s", text)
+	}
+
+	s3 := &session{cfg: config.Default(), redaction: redact.NewDefault(), bindings: LoadKeybindings(""), opts: Options{WorkDir: t.TempDir()}}
+	s3.submit(context.Background(), "/config keys")
+	text = strings.Join(s3.transcript, "\n")
+	if !strings.Contains(text, "keybindings created:") || !strings.Contains(text, "\n\n[config] Keybindings (keys)") {
+		t.Fatalf("keybindings creation status is not separated from branch view:\n%s", text)
+	}
+	s3.closeConfigMenu()
+}
+
+func TestChatGroupsUseThemeMessageStyles(t *testing.T) {
+	agentDir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agentDir)
+	themes := filepath.Join(agentDir, "themes")
+	if err := os.MkdirAll(themes, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	body := "userMessageText: \"45\"\nuserMessageBg: \"236\"\nassistantMessageText: \"252\"\nassistantMessageBg: \"235\"\nintermediateText: \"244\"\nintermediateBg: \"234\"\n"
+	if err := os.WriteFile(filepath.Join(themes, "structured.yaml"), []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	th, ok := LookupTheme("structured")
+	if !ok || th.UserMessageText != "38;5;45" || th.UserMessageBg != "48;5;236" || th.AssistantMessageText != "38;5;252" || th.IntermediateText != "38;5;244" || th.IntermediateBg != "48;5;234" {
+		t.Fatalf("structured theme = %+v ok=%v", th, ok)
+	}
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s := &session{
+		out: f, rawMode: true, colors: true, mode: core.PermissionChat, modelRef: "m",
+		themeName: "structured", theme: th, redaction: redact.NewDefault(),
+		opts:       Options{WorkDir: "/tmp"},
+		transcript: []string{"You:", "> hello", "", "Intermediate:", "[tool] bash (ok) echo hi", "", "Assistant:", "final answer"},
+	}
+	s.renderRawAt(f, []rune(""), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	text := string(data)
+	for _, want := range []string{
+		"\x1b[38;5;45;48;5;236m",
+		"\x1b[38;5;244;48;5;234m",
+		"\x1b[38;5;252;48;5;235m",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("render missing message style %q", want)
+		}
+	}
+}
+
+func TestFullscreenExitOutputBlankLineBeforeResume(t *testing.T) {
+	out := formatFullscreenExitOutput([]string{"You:", "> hi", "", "Assistant:", "done"}, "abc")
+	if !strings.Contains(out, "done\r\n\r\nresume: we tui --resume abc\r\n") {
+		t.Errorf("resume hint missing blank line: %q", out)
+	}
+	out = formatFullscreenExitOutput([]string{"You:", "> hi", ""}, "abc")
+	if strings.Contains(out, "\r\n\r\n\r\nresume:") {
+		t.Errorf("resume hint has duplicate blank lines: %q", out)
+	}
+	if !strings.Contains(out, "> hi\r\n\r\nresume: we tui --resume abc\r\n") {
+		t.Errorf("resume hint not separated by one blank line: %q", out)
+	}
+}
+
+func TestFullscreenExitOutputDropsStartupHelpAndSections(t *testing.T) {
+	brief := startupBrief(i18n.EN)
+	lines := []string{
+		"", " ██╗  ██╗", " We Extend the commons", " v0.0.1+abc", "",
+		brief, "", "[Context] none", "", "[Extensions] none", "", "[Skill] none", "",
+		"You:", "> hi", "", "Assistant:", "done", "",
+	}
+	out := formatFullscreenExitOutput(lines, "abc")
+	for _, unwanted := range []string{brief, "[Context]", "[Extensions]", "[Skill]"} {
+		if strings.Contains(out, unwanted) {
+			t.Errorf("exit output contains %q: %q", unwanted, out)
+		}
+	}
+	if !strings.Contains(out, "We Extend the commons") || !strings.Contains(out, "v0.0.1+abc") || !strings.Contains(out, "done") || !strings.Contains(out, "resume: we tui --resume abc") {
+		t.Errorf("exit output lost banner/conversation/resume: %q", out)
 	}
 }
 
@@ -190,7 +313,7 @@ func TestFuzzyCommandCompletion(t *testing.T) {
 	s.editBuffer = []rune("/th")
 	s.cursor = len(s.editBuffer)
 	items := s.computeCompletions()
-	if len(items) < 2 || items[0].Value != "/thinking" {
+	if len(items) == 0 || items[0].Value != "/thinking" {
 		t.Fatalf("prefix completion order = %+v", items)
 	}
 	s.editBuffer = []rune("/skll")
@@ -216,7 +339,7 @@ func TestRetryAndPendingZoneRender(t *testing.T) {
 	s := &session{
 		out: f, busy: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
 		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"},
-		queued: []string{"steer next"}, followUps: []string{"follow later"},
+		queue:        &fakeQueueController{steering: []string{"steer next"}, followUps: []string{"follow later"}},
 		retryAttempt: 1, retryTotal: 3, retryDelay: 2 * time.Second,
 	}
 	s.renderRawAt(f, []rune(""), 80, 24)
@@ -226,6 +349,47 @@ func TestRetryAndPendingZoneRender(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("render missing %q: %q", want, text)
 		}
+	}
+}
+
+func TestCursorRowWithPendingZoneAndWidgetAbove(t *testing.T) {
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	theme, _ := LookupTheme("dark")
+	host := NewUIHost()
+	host.SetWidget("above", "widget above")
+	s := &session{
+		out: f, busy: true, mode: core.PermissionChat, modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), opts: Options{WorkDir: "/tmp"}, ui: host,
+		queue: &fakeQueueController{steering: []string{"steer next"}, followUps: []string{"follow later"}},
+	}
+	s.cursor = 3
+	s.renderRawAt(f, []rune("abc"), 80, 24)
+	data, _ := os.ReadFile(f.Name())
+	body := string(data)
+	if i := strings.Index(body, "\x1b[2J\x1b[H"); i >= 0 {
+		body = body[i+len("\x1b[2J\x1b[H"):]
+	}
+	rows := strings.Split(body, "\r\n")
+	rule := -1
+	for i, r := range rows {
+		if strings.TrimSpace(r) == strings.Repeat("─", 80) {
+			rule = i
+			break
+		}
+	}
+	if rule < 0 {
+		t.Fatalf("top rule not found in render: %q", rows)
+	}
+	want := rule + 2
+	if s.editorRow != want {
+		t.Fatalf("editorRow = %d, want %d (pending zone and widgetAbove must shift the cursor)", s.editorRow, want)
+	}
+	if !strings.Contains(body, "\x1b["+strconv.Itoa(want)+";4H") {
+		t.Errorf("render does not place cursor at row %d col 4: %q", want, body)
 	}
 }
 

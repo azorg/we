@@ -18,36 +18,8 @@ import (
 // PermissionMode controls which tools may run non-interactively.
 type PermissionMode string
 
-const (
-	// PermissionChat is the zero-config default: no tool call runs without
-	// explicit approval; non-interactive runs fail closed.
-	PermissionChat PermissionMode = "chat"
-	// PermissionAsk allows read-only workspace tools and denies writes/shell
-	// commands in non-interactive mode.
-	PermissionAsk PermissionMode = "ask"
-	// PermissionAcceptEdits allows writes/edits but denies shell commands.
-	PermissionAcceptEdits PermissionMode = "accept-edits"
-	// PermissionFullAccess allows all built-in tools.
-	PermissionFullAccess PermissionMode = "full-access"
-)
-
 // EventType identifies an agent-loop event for UI frontends.
 type EventType string
-
-const (
-	// EventToolStart is emitted before a tool executes.
-	EventToolStart EventType = "tool_start"
-	// EventToolEnd is emitted after a tool finishes.
-	EventToolEnd EventType = "tool_end"
-	// EventError is emitted when a tool fails or is denied.
-	EventError EventType = "error"
-	// EventTextDelta is emitted for incremental assistant text during streaming.
-	EventTextDelta EventType = "text_delta"
-	// EventThinkingDelta is emitted for incremental thinking content.
-	EventThinkingDelta EventType = "thinking_delta"
-	// EventRetry is emitted when a provider request is scheduled for retry.
-	EventRetry EventType = "retry"
-)
 
 // Event is a UI-agnostic notification emitted by the agent loop.
 type Event struct {
@@ -73,25 +45,58 @@ type Event struct {
 	RetryAttempt int
 	RetryTotal   int
 	DelayMs      int64
+
+	// DurationMs is the elapsed tool execution time for tool events.
+	DurationMs int64
+
+	// Usage is the cumulative usage for the current Run on EventUsage.
+	Usage Usage
+
+	// AgentID identifies the subagent that produced the event: "s1", "s2", ...
+	// for top-level subagents and "s1.1" for nested runs. Empty for the main
+	// agent.
+	AgentID string
+
+	// AgentRole is the role name of the subagent that produced the event.
+	AgentRole string
+
+	// Subagent carries the subagent state snapshot for subagent_start and
+	// subagent_end events.
+	Subagent *SubagentInfo
 }
 
 // Pricing configures optional per-model API token prices (per 1M tokens) and
-// local energy-cost accounting (watts and price per kWh). Zero values leave
-// cost unknown unless another pricing/energy field is configured.
+// local energy accounting: calibrated joules per token, or power in watts
+// multiplied by call duration, converted with price per kWh.
 type Pricing struct {
-	InputCost      float64
-	OutputCost     float64
-	CacheReadCost  float64
-	CacheWriteCost float64
-	Currency       string
-	PowerWatts     float64
-	EnergyPriceKWh float64
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
+}
+
+// HasTokenPricing reports whether any per-token price is configured.
+func (p Pricing) HasTokenPricing() bool {
+	return p.InputCost != 0 || p.OutputCost != 0 || p.CacheReadCost != 0 || p.CacheWriteCost != 0
+}
+
+// HasEnergyInput reports whether energy can be estimated from tokens or power.
+func (p Pricing) HasEnergyInput() bool {
+	return p.EnergyJPerToken > 0 || p.PowerWatts > 0
+}
+
+// HasMonetaryTariff reports whether a configured tariff yields a currency cost.
+func (p Pricing) HasMonetaryTariff() bool {
+	return p.HasTokenPricing() || (p.EnergyPriceKWh > 0 && p.HasEnergyInput())
 }
 
 // Configured reports whether any cost or energy accounting input is present.
 func (p Pricing) Configured() bool {
-	return p.InputCost != 0 || p.OutputCost != 0 || p.CacheReadCost != 0 || p.CacheWriteCost != 0 ||
-		(p.PowerWatts > 0 && p.EnergyPriceKWh > 0)
+	return p.HasTokenPricing() || p.HasEnergyInput() || p.EnergyPriceKWh > 0
 }
 
 // CurrencyOrDefault returns the configured currency or USD.
@@ -138,26 +143,6 @@ type MessagesClient interface {
 // ApprovalDecision is the user's response to one approval request.
 type ApprovalDecision string
 
-const (
-	// ApprovalOnce allows exactly this call once.
-	ApprovalOnce ApprovalDecision = "once"
-	// ApprovalSession allows matching calls until the session ends.
-	ApprovalSession ApprovalDecision = "session"
-	// ApprovalProject allows matching calls for this project (persisted).
-	ApprovalProject ApprovalDecision = "project"
-	// ApprovalGlobal allows matching calls globally for this user (persisted).
-	ApprovalGlobal ApprovalDecision = "global"
-	// ApprovalDeny rejects the call.
-	ApprovalDeny ApprovalDecision = "deny"
-
-	// ApprovalDir* decisions grant directory-subtree capabilities (read tools
-	// or write/edit tools) on the resource's directory and all subdirectories.
-	ApprovalDirOnce    ApprovalDecision = "dir-once"
-	ApprovalDirSession ApprovalDecision = "dir-session"
-	ApprovalDirProject ApprovalDecision = "dir-project"
-	ApprovalDirGlobal  ApprovalDecision = "dir-global"
-)
-
 // ApprovalRequest describes an action waiting for explicit user approval.
 type ApprovalRequest struct {
 	Tool     string
@@ -174,16 +159,67 @@ type Approver interface {
 	Approve(ctx context.Context, req ApprovalRequest) (ApprovalDecision, error)
 }
 
+// SubagentInfo is a state snapshot of one subagent run, carried by
+// subagent_start and subagent_end events (REQ-AGENT-005).
+type SubagentInfo struct {
+	// ID is the unique subagent identifier ("s1", "s1.1", ...).
+	ID string
+
+	// ParentID is the identifier of the parent subagent; empty at top level.
+	ParentID string
+
+	// Role is the subagent role name.
+	Role string
+
+	// Prompt is the task text given to the subagent (masked by the session
+	// redaction engine before display in the observation tab).
+	Prompt string
+
+	// Model is the resolved provider/model reference of the subagent.
+	Model string
+
+	// Depth is the nesting depth (1 for top-level subagents).
+	Depth int
+
+	// Status is one of running, done, error, timeout or aborted.
+	Status string
+
+	// Step is the number of completed subagent turns.
+	Step int
+
+	// MaxSteps is the subagent step budget.
+	MaxSteps int
+
+	// Usage is the subagent usage snapshot (final for subagent_end).
+	Usage Usage
+}
+
 // SubagentRequest asks a frontend runner to execute a subagent task.
 type SubagentRequest struct {
 	// Role is the optional role name (agents/*.md).
 	Role string
+
 	// Model is the optional explicit model override provider/model[:thinking].
 	Model string
+
 	// Prompt is the task given to the subagent.
 	Prompt string
+
 	// ParentModel is the current parent model reference.
 	ParentModel string
+
+	// ReportUsage, when non-nil, is called by the runner with the subagent's
+	// own usage (including partial usage before an error) so the parent can
+	// fold it into the session usage and limits.
+	ReportUsage func(Usage)
+
+	// ID is the subagent identifier assigned by the parent loop: "s1", "s2",
+	// ... for top-level subagents and "s1.1", "s1.2", ... for nested runs.
+	ID string
+
+	// Emit forwards one subagent event to the parent event stream; the runner
+	// tags events with ID and the role name. Nil means events are not emitted.
+	Emit func(Event)
 }
 
 // SubagentRunner executes a subagent task (frontend wiring, model resolution).
@@ -230,6 +266,11 @@ type Options struct {
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
 
+	// ExtensionEvent receives extension lifecycle/agent/tool events per
+	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
+	// context*, provider_*, tool_*); nil disables extension dispatch.
+	ExtensionEvent func(name string, payload map[string]any)
+
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
 	Permissions *perm.Service
@@ -244,6 +285,23 @@ type Options struct {
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
+
+	// SubagentUsage receives usage reported by executed subagent runs so the
+	// loop folds it into the session usage and limits; may be nil. NewAgent
+	// wires it to the agent accumulator.
+	SubagentUsage func(Usage)
+
+	// SubagentEvents receives the events subagents emit through
+	// SubagentRequest.Emit (REQ-AGENT-005); nil disables subagent event
+	// emission. Calls are serialized even when parallel subagents emit
+	// concurrently.
+	SubagentEvents func(Event)
+
+	// SubagentIDPrefix is prepended to the per-call subagent counter the loop
+	// assigns to subagent tool calls: the loop numbers calls 1, 2, ... and
+	// names them <prefix><N>. Empty names top-level subagents "s1", "s2", ...;
+	// a nested run sets "<parent id>." and gets "s1.1", "s1.2", ...
+	SubagentIDPrefix string
 
 	// Pricing configures optional token/energy cost accounting for this run.
 	Pricing Pricing
@@ -282,6 +340,27 @@ type Options struct {
 
 	// MaxParallelSubagents limits concurrent agent tool calls (<=1 sequential).
 	MaxParallelSubagents int
+
+	// Hooks configures optional stateful-agent extension points.
+	Hooks Hooks
+
+	// CompactionEnabled enables built-in deterministic context compaction
+	// between model requests when ContextWindow is set.
+	CompactionEnabled bool
+
+	// ContextWindow is the model context window in tokens used by built-in
+	// compaction (0 disables compaction).
+	ContextWindow int
+
+	// CompactionReserveTokens is reserved from ContextWindow before compaction.
+	CompactionReserveTokens int
+
+	// CompactionKeepRecentTokens is the recent-tail token budget kept verbatim.
+	CompactionKeepRecentTokens int
+
+	// AutoContinueAtUsageLimit waits for a provider usage/rate limit reset and
+	// retries the same request instead of failing the run.
+	AutoContinueAtUsageLimit bool
 }
 
 // Loop is the agent-loop component contract.

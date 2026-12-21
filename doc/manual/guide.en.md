@@ -1,9 +1,50 @@
 # We Extend (`we`) 0.0.1 Operating Manual
 
+## Introduction
+
+`we` (We Extend) is a local AI agent in one static executable file: it
+reads and edits files in the working directory, runs shell commands, works
+with MCP servers and extensions, and uses cloud and local models. The
+agent acts on behalf of the user, so access to host resources is
+restricted by default (see "Agent access rights to host resources").
+
+### TUI and CLI: interface parity
+
+The primary user interface is the interactive TUI: `we` on a TTY or
+`we tui`. It provides the transcript, editor, hints, approval dialogs,
+model and settings selection, and commands entered with `/`. The CLI is an
+additional interface for scripts, batch processing, CI and automation:
+the same operations are available non-interactively through subcommands
+and flags, and `we run` supports machine-readable output.
+
+Most capabilities are equivalent in the TUI and CLI:
+
+| Task | TUI | CLI |
+|---|---|---|
+| Help | `/help`, `/help <command>` | `we --help`, `we help <command>` |
+| Configuration tree | `/config` | `we config` (interactive on a TTY), `we config get/set/unset <branch:path>`, `we config show\|validate\|reload` |
+| Model and wizard | `/model`, `/config models` | `we config models`, `we config models list`, `we config set models:default-model <ref>` |
+| Pricing and energy | `/config models energy`, `/config models calibrate` | `we config models energy`, `we config models calibrate` |
+| Task input | typing in the TUI editor | `we run "<prompt>"`, `we -p "<prompt>"` |
+| Permissions and mode | `/config permissions`, `/config set config:permission-mode <mode>` | `we config permissions ...`, `we config set config:permission-mode <mode>`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
+| Project trust | `/config trust` | `we config trust ...`, `--approve`/`--no-approve` |
+| Masking | `/config redaction`, `/preview-request` | `we config redaction ...`, `we run --preview-request` |
+| MCP | `/config mcp` | `we config mcp ...` |
+| Keys | `/config keys` | `we config keys ...` |
+| Sessions | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
+
+The differences are presentation and interactivity: the TUI shows dialogs,
+history and hints and asks for approval on each action; the
+non-interactive CLI has no approving interface and denies actions that
+require `ask`/approval (fail-closed) unless a rule or the `full-access`
+mode covers them. Sessions, history, model, permissions and configuration
+files are shared by the TUI and CLI. The full slash-command list is in the
+"TUI" section and `/help`; CLI commands are in Appendix A.
+
 ## Installation
 
-`we` is one static binary. Install = copy `bin/we` into a directory on
-`PATH` (for example `~/.local/bin`); no installer, mandatory config files or
+`we` is one static executable file. Install = copy `bin/we` into a directory on
+`PATH` (for example `~/.local/bin`); no installer, mandatory configuration files or
 external runtimes are required (zero-config).
 
 ```bash
@@ -12,20 +53,112 @@ cp bin/we ~/.local/bin/we
 we --version
 ```
 
+## Quick start
+
+The shortest path from an installed `we` to the first task in the TUI:
+
+1. Build and install the executable (see "Installation").
+2. Run `we` in the project directory:
+
+   ```bash
+   cd /path/to/project
+   we
+   ```
+
+   On a TTY with no arguments `we` opens the TUI. With an empty
+   configuration the TUI shows a setup warning and hints; run
+   `/config models` to configure a provider and model (interactive
+   wizard, the key is entered hidden). The wizard is not started
+   automatically; `/help` works first.
+3. If the project contains `.we/`, `AGENTS.md`/`CLAUDE.md` or `agents/`,
+   the TUI asks whether to trust it: type `y` or `n` (see "Project
+   trust"). Project resources are not loaded without trust.
+4. Describe the task in the editor and press Enter. When the agent needs
+   a tool, the shared trust menu appears (`[approval] allow ...?`):
+   `r` read-only / `w` read+write / `b` shell, then `1` once,
+   `2` session, `3` project, `4` global; for `r`/`w` choose `c` (this
+   resource only) or `a` (all files + subdirectories `**`). `d` denies,
+   `Esc` goes back, `?` shows help. See "Action approvals in TUI".
+5. Core TUI commands: `/help` (help), `/model` (active session model),
+   `/config` (single configuration tree: models, keys, permissions,
+   trust, MCP, credentials).
+6. For scripts or batch work use the CLI, for example:
+
+   ```bash
+   we run --mode json "run the tests and return JSONL events"
+   ```
+
 ## First run and configuration
 
-Without configuration, safe defaults apply: permission mode `chat`, provider
-`opencode-go` (requires `OPENCODE_API_KEY`), and sensitive-data masking enabled.
+Without configuration, safe defaults apply: permission mode `chat`,
+sensitive-data masking enabled, and no provider or model is preconfigured
+(configuration is empty). Run `/config models` in the TUI or
+`we config models` in the CLI to add a provider and model.
+
+All settings and state live in one `config` tree: the root opens with
+`we config` (interactive traversal on a TTY; without a TTY it prints
+usage and never hangs) and with `/config` in the TUI. Branches map to
+files: `config` (`config.yaml`), `models` (`models.yaml`), `keys`
+(`keybindings.yaml`), `mcp` (`mcp.yaml`), `permissions`
+(`permissions.yaml`), `trust` (`trust.yaml`), `auth` (`auth.yaml`). A
+canonical leaf path is `<branch>:<path>` (an optional leading `/` is
+accepted), matching the file schema exactly: `config:theme`,
+`config:ui.lang`, `config:permission-mode`,
+`config:limits.bash-timeout-ms`, `config:redaction.disable`,
+`config:http-proxy`, `models:default-model`,
+`models:providers.<name>.api`, `keys:app.model.select`,
+`mcp:servers.<name>.url`, `permissions:user.rules[].effect`,
+`trust:decisions.<workspace>.decision`, `auth:entries.<provider>.type`.
+At every level in the TUI and CLI, `TAB`/`Shift+Tab` cycle candidates
+with `(i/N)`, `Enter` opens/applies, `Esc` goes back/cancels without
+writing, and typing filters. Old commands and aliases are inactive:
+an unknown name returns an error with a hint to the canonical path
+without executing it; the engine supports explicit aliases for possible
+future activation by a separate decision.
+
+Direct CLI forms: `we config get|set|unset <branch:path>` (for `set`
+without a value on a TTY, interactive input opens with cyclic `TAB`,
+with hidden input for secret leaves; with a value it writes directly),
+`we config show [branch|branch:path|file]`, `we config validate [target]`,
+and `we config reload`. Branch operations:
+`we config show|validate|reload|redaction ...`;
+`we config models list|add|edit|remove|provider|model|energy|calibrate`;
+`we config keys list|reset|--defaults|<action> <keys|default|disable>`;
+`we config mcp list|add|edit|remove|enable|disable|expose|probe|call|login|logout`;
+`we config permissions list|allow|deny|revoke|reset|read-all|all|mode`;
+`we config trust status|allow|deny|reset|list`;
+`we config auth status|set|login|logout|check|print-api-key|print-bearer-token`.
+Secrets in `auth` and `mcp` are not shown by general `get`/`show`/`list`;
+explicit credential output is only via `print-api-key`/`print-bearer-token`.
+
+The interactive CLI mirrors the TUI master on the shared engine: on a
+TTY `we config models` without flags (or with `--interactive`) runs the
+provider/model configuration steps (prefilled values, `Enter` keeps the
+current value, `K/M` suffix sizes, hidden API-key input, pricing/energy
+steps, default selector, probe; on the `provider` step `TAB` cycles
+configured providers, and a new name can still be typed). On a TTY,
+bare `we config keys` opens the interactive keybinding editor. Without a TTY
+and without `--interactive`, commands never wait for input and return an
+error.
 
 Create configuration:
 
 ```bash
 we config init                    # ~/.we/config.yaml (YAML is the default)
 we config init --format json      # JSON is the second format
+we config path                    # configuration file path
 we --genconf                      # YAML template to stdout
+we config migrate                 # add new keys preserving values and comments
 we config validate
 we config edit                  # open $VISUAL/$EDITOR (default vi) and validate
+we config reset                   # remove configuration files from the agent directory
 ```
+
+File operations (`init`, `path`, `migrate`, `edit`, `reset`) stay in the
+CLI as file maintenance; option and branch operations are available in
+both the CLI and the TUI. Global flags (`--agent-dir`, `--tui-mode`,
+`--offline`, `--verbose`, `--log-level`, `--resume`) work before a
+command.
 
 All `we` configuration files default to YAML; JSON is supported as the
 second format (`config.json`, `auth.json`, `permissions.json`). An existing
@@ -37,33 +170,112 @@ with an error instead.
 ### Providers and models
 
 ```bash
-we config provider add local --api ollama --base-url http://localhost:11434
-we config model add local llama3.1 --name "Llama 3.1" --tools
-we config model default local/llama3.1
-we config model default last       # last selected model (persisted as last-model)
-we config model default default    # explicit default reference or built-in
-we config model default auto       # first configured model in deterministic order
-we models
-we models --json
-we --list-models local   # one-shot model search, same filters as we models
+we config models provider add local --api ollama --base-url http://localhost:11434
+we config models model add local llama3.1 --name "Llama 3.1" --tools
+we config models model default local/llama3.1
+we config set models:default-model last       # last selected model (last-model)
+we config set models:default-model default    # explicit default reference (no built-in model)
+we config set models:default-model auto       # first configured model in deterministic order
+we config models list
+we config models list --json
+we --list-models local   # one-shot model search, same filters as we config models list
 
-# Wizard (credential read from stdin, never echoed or written to config)
-we auth check --json        # verify configured provider credentials
-- In 0.0.1 `we auth` manages API-key credentials in `auth.yaml` (0600); `we auth login` stores an API key and `print-bearer-token` prints the effective key. On a TTY `we auth set/login` prompts for the key with hidden input (no echo via `internal/cliui.ReadSecret`); use `--api-key-stdin` for pipes. OAuth flows for LLM providers and refresh are deferred beyond 0.0.1 (`D-51`); MCP OAuth remains per `D-35`.
-we auth print-api-key --provider opencode-go   # explicit, never logs
-echo "$OPENAI_API_KEY" | we config wizard \
+# Wizard and credentials (secret read hidden or from stdin, never echoed or written to the configuration file)
+we config auth status --json       # provider credential status
+we config auth check --json        # verify configured provider credentials
+echo "$OPENAI_API_KEY" | we config auth set --provider openai --api-key-stdin
+we config auth print-api-key --provider anthropic   # explicit, never logs
+echo "$OPENAI_API_KEY" | we config models add \
   --provider openai --api openai-completions --model gpt-4o-mini --api-key-stdin
-we config wizard ... --probe   # optional reachability probe after save (TUI wizard probes too)
+we config models add ... --probe   # optional reachability probe after save (TUI wizard probes too)
 ```
 
+In 0.0.1 the `auth` branch manages API keys in `auth.yaml` (0600);
+`we config auth set`/`login` stores an API key, `print-bearer-token`
+prints the effective key, `print-api-key` prints the API key. On a TTY
+`set`/`login` prompts for the key with hidden input (no echo via
+`internal/cliui.ReadSecret`); use `--api-key-stdin` for pipes;
+`status`/`check` and general `show`/`list` never show secrets. In the
+TUI secrets are entered hidden via `/config auth`. OAuth flows for LLM
+providers and refresh are deferred beyond 0.0.1 (`D-51`); MCP OAuth
+remains per `D-35`.
+
 Model reference: `provider/model[:thinking]`. Credentials live in
-`~/.we/auth.yaml` (0600) or environment variables (`OPENCODE_API_KEY`,
-`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`).
+`~/.we/auth.yaml` (0600) or provider environment variables
+(`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`/`GEMINI_API_KEY`,
+or a custom `api-key-env`).
+
+### HTTP and SOCKS5 proxies
+
+Proxies can be set globally (`http-proxy` in `config.yaml`), per provider
+(`providers.<name>.proxy`) or per model
+(`providers.<name>.models.<id>.proxy`); priority: model > provider >
+global, and an empty value inherits the next level. Formats:
+`http://user:password@host:port` (default port 3128) and
+`socks5://user:password@host:port` (default port 1080); an anonymous proxy
+omits `user:password@`. Without any configured proxy,
+`HTTP_PROXY`/`HTTPS_PROXY`/`NO_PROXY` apply. TUI `/config models` and `/config`
+show the formats and default ports and never echo the password.
+
+```bash
+we config set config:http-proxy http://user:password@proxy.example:3128
+we config models provider edit cloud --proxy socks5://user:password@proxy.example:1080
+we config models model edit cloud gpt-4o-mini --proxy http://127.0.0.1:3128
+we config models add --provider cloud --model gpt-4o-mini --proxy socks5://127.0.0.1:1080
+```
+
+### Model pricing and energy
+
+Cloud model prices and local model energy parameters are stored in
+`models.yaml` (and exposed by `we config models list --json`): `input-cost`,
+`output-cost`, `cache-read-cost`, `cache-write-cost` — price per 1M tokens;
+`currency` — currency code (USD by default); `power-watts` — GPU/CPU or
+measured power; `energy-price-kwh` — electricity price per kWh;
+`energy-j-per-token` — calibrated energy in joules per token. Set fields
+with `we config models model add|edit` flags (or `we config models add|edit`),
+the interactive `/config models` wizard, or `we config models energy`
+and `/config models energy`. The `/config models` wizard also asks
+optional `context-window` (tokens), `max-tokens` (max output tokens),
+`thinking` and `tools` (boolean capabilities); sizes accept `K`/`M`
+suffixes case-insensitively (for example `130K`, `1M`, `1.5M`) in the
+wizard and in `we config models model add|edit`/`we config models add|edit`
+flags. For a new model `context-window`/`max-tokens` show defaults
+`131072`/`32768` in brackets — `Enter` accepts them, while `0`/`none`/`-`
+leaves the field unset; `thinking`/`tools` default to `false`, `Enter`
+accepts the shown value, and explicit `true`/`false` sets/clears the
+capability. Existing models are prefilled with current values (`Enter`
+keeps them). Pricing prompts explicitly mean price per 1M tokens (not the
+context window). Running `/config models` again (or `/config models edit`)
+edits the current model: prompts are prefilled with current values, `Enter`
+keeps the old value, a new value updates only that field, an empty API key
+keeps the existing credential, and a `last`/`default`/`auto` selector is
+preserved on `Enter`. Calibration `we config models calibrate`
+runs a deterministic needle benchmark, verifies the answer, computes the
+median `power-watts × duration / total_tokens`, and saves it to
+`models.yaml`. When `energy-j-per-token` is set, energy is computed from
+tokens and takes precedence over `power-watts`; with `energy-price-kwh`
+energy is converted to currency. For cloud models calibration duration
+includes network latency, so it is intended for local models.
+
+```bash
+we config models model add cloud m1 --input-cost 0.30 --output-cost 1.20 --currency USD
+we config models energy backpc-q4/qwen4-35b-a3b --power-watts 220 --energy-price-kwh 0.15 --currency USD
+we config models energy backpc-q4/qwen4-35b-a3b --energy-j-per-token 4.2
+we config models calibrate backpc-q4/qwen4-35b-a3b --power-watts 220 --runs 3
+```
+
+| Field | Purpose |
+|---|---|
+| `input-cost`, `output-cost`, `cache-read-cost`, `cache-write-cost` | price per 1M tokens (input, output, cache read/write) |
+| `currency` | currency code for cost accounting (USD by default) |
+| `power-watts` | power used to estimate energy from call duration |
+| `energy-price-kwh` | electricity price per kWh |
+| `energy-j-per-token` | calibrated energy per token (J/token) |
 
 ### Resource limits
 
 Configurable limits live under `limits` in `config.yaml` and can be changed
-with `we config get/set/unset limits.<key>`:
+with `we config get/set/unset config:limits.<key>`:
 
 ```yaml
 limits:
@@ -71,7 +283,7 @@ limits:
   bash-max-output-bytes: 65536    # captured shell output cap (streamed into a bounded buffer)
   read-max-bytes: 262144          # read tool cap
   search-max-lines: 200           # grep match cap
-  llm-timeout-seconds: 90         # provider HTTP timeout
+  llm-timeout-seconds: 90         # provider: total budget (non-streaming), header/idle budget (streaming)
   extension-timeout-seconds: 5    # extension start/register/invoke timeout
   session-max-tokens: 0           # 0 = unlimited; stops the run with a clear error
   session-max-cost: 0             # 0 = unlimited (configured currency)
@@ -81,6 +293,12 @@ limits:
   bash-process-max: 0             # 0 = unlimited; ulimit -u for shell commands
   bash-file-size-mb: 0            # 0 = unlimited; ulimit -f for shell writes
 ```
+
+`limits.llm-timeout-seconds` (or `timeout.requestMs`) sets the total budget
+for a non-streaming request and, for streaming, the connect/response-header
+and idle budget between stream events: an active stream with incoming deltas
+is not cut by total elapsed time; `timeout.connectMs` bounds connect/TLS and
+`timeout.idleMs` bounds silence between events (0 = request budget).
 
 ## Running tasks
 
@@ -99,76 +317,279 @@ we run --mode json "emit JSONL events"  # machine-readable output (JSONL only on
 # In TUI, Anthropic/OpenAI responses stream incrementally (thinking/text preview; --mode json emits message_update)
 ```
 
+Startup tools can be configured with `tools.defaultTools` (or the pi-compatible top-level `defaultTools`): plain tool names replace the built-in selection, `+name`/`-name` entries add or remove tools and cannot be mixed with plain names; `tools.allow`/`tools.deny` adjust the selection, while `--tools` overrides or adjusts it per run (`we config set config:tools.defaultTools read,bash`).
+
 By default permission mode is `chat`: no tool (read/write/shell/network/
 extensions) runs without explicit approval. In the interactive TUI
 (`we tui`) each action offers: once (`o`), until session end (`s`), for this
-project (`p`), deny (`d`). Non-interactive runs without an approver fail
+project (`p`), globally (`g`), or deny (`d`); see "Agent access rights to
+host resources" for details. Non-interactive runs without an approver fail
 closed.
 
-## Permissions and security
+## Agent access rights to host resources
+
+The agent acts on behalf of the user, so access to host resources (files,
+shell commands, the network, extensions and MCP) is restricted and requires
+approval by default. Permissions are shared by the TUI and CLI; rules and
+settings can be inspected and changed in both interfaces.
+
+### Permission modes
+
+| Mode | Allowed without approval | When to use |
+|---|---|---|
+| `chat` (default) | nothing; every tool requires an explicit rule or approval | first steps, untrusted projects |
+| `ask` | workspace reads (`read`, `grep`, `find`, `ls`) | exploring and reading code |
+| `accept-edits` | workspace reads and edits (`write`, `edit`) | active coding, commands still ask |
+| `full-access` | all tools, approvals and guardrails bypassed (except managed policy) | deliberately, in an isolated environment |
+| `all` | same as `full-access` | short directive alias for `full-access` |
+| `read-all` | same as `ask`: all reads (`read`, `grep`, `find`, `ls`) without approval, writes/commands still ask | short directive alias for `ask` |
+
+The mode can be set as follows:
+
+- in the TUI: `/config set config:permission-mode <mode>` persists and immediately applies the mode (the same setting is available in the `/config` branch);
+- in the CLI: `we config permissions mode <mode>` and `we config set config:permission-mode <mode>` persist `permission-mode`, `we run --permission-mode <mode>` and `we tui --permission-mode <mode>` set the run mode; `--full-access`, `--yolo` and `--auto` mean `full-access` for the run (with a warning);
+- mode aliases: `read-all` equals `ask`, `all` equals `full-access`; they are accepted in `--permission-mode`, `we config permissions mode`, `we config set config:permission-mode`, `WE_PERMISSION_MODE` and the `permission-mode` configuration key (normalized to `ask`/`full-access` in configuration);
+- the `WE_PERMISSION_MODE` environment variable overrides the mode for a run;
+- `we config get/set/unset config:permission-mode` accepts the same values and aliases.
+
+### Action approvals in TUI
+
+When the selected mode or a rule requires approval, the TUI opens the shared
+trust menu with `[approval] allow <tool> "<resource>"?`:
+
+- access: for `read/grep/find/ls` choose `r` read-only or `w` read+write;
+  for `write/edit` read+write is selected automatically; for `bash` shell
+  is selected automatically (no files step);
+- scope: `1` once (current call only), `2` session, `3` project
+  (`~/.we/permissions.yaml`), `4` global (all projects);
+- files (read/write only, not `1`): `c` this resource only (the exact
+  resource from the current request), `a` all files and subdirectories
+  (`**`);
+- `d` denies, `Esc` goes back, `?` shows the complete in-TUI help;
+  hotkeys in the menu itself, in that help (`r`/`w`/`b`, `1`..`4`,
+  `c`/`a`, `d`, `Esc`, `?`, `l`/`x`/`0`/`m`) and the trust prompt `y`/`n`
+  answers are highlighted with contrasting theme colors (bold `accent`
+  for menu/help keys, `success`/`error` for `y`/`n`); the colors come
+  from the active theme, and plain/`NO_COLOR` stays readable without
+  ANSI.
+
+Coverage and scope of the trust menu:
+
+- `1` once allows only the current call and is never persisted.
+- `2` session stores the rule in memory until the session ends.
+- `3` project stores the rule for the current workspace in
+  `~/.we/permissions.yaml`.
+- `4` global stores the rule for all user projects.
+- `r` read-only covers `read/grep/find/ls`; `w` read+write covers those
+  plus `write/edit`; `b` shell covers `bash`.
+- For `r`/`w` with scope `2`/`3`/`4`: `c` grants only the exact resource
+  from the request (for example `src/a.txt` or `src`), without other files
+  or subdirectories; `a` grants `**` — all files and subdirectories of the
+  workspace/project unconditionally within the selected scope (`4` global
+  covers all user projects).
+- For `bash` there is no files step: scope `2`/`3`/`4` grants `bash *`
+  (all bash commands) for session/project/global; commands run in the
+  project workspace and its subdirectories (`4` global covers all user
+  projects). `1` runs only the current command once.
+- Hard-deny guards and managed policy still apply; project
+  `.we/permissions.yaml` can only narrow permissions.
+
+`/config permissions` opens the rules branch in the `/config` tree
+(`list|allow|deny|revoke|reset|read-all|all`); approval answers show the
+chosen scheme and apply it through the same service, so the next matching
+call does not ask again.
+
+In a non-interactive run (`we run`, redirected input) there is no one to
+approve, so actions requiring `ask` are denied (fail-closed): define an
+`allow` rule, select a suitable mode, or use `--full-access`.
+
+### allow/ask/deny rules and scopes
+
+A rule specifies a tool (name or `*`/`?` wildcard), a resource (command,
+path, host; wildcards) and an effect: `allow` permits without asking, `ask`
+asks, `deny` blocks. When several rules match, precedence is `deny` > `ask`
+> `allow`. Storage scopes:
+
+- `once` — one call only (never written to disk);
+- `session` — until the end of the current session (in memory);
+- `project` — for one workspace (canonical path) in `~/.we/permissions.yaml` (`permissions.json`, 0600);
+- `user` — for all user projects (same store).
+
+Short directives for typical work:
+`we config permissions read-all` and `we config permissions all` (the same names
+work as an argument of `allow`/`deny`/`revoke` and in the TUI
+`/config permissions read-all`/`all`).
+`read-all` expands to `allow` rules for `read`, `grep`, `find`, `ls` with
+resource `**` (all workspace files and subdirectories); `all` covers all
+built-in tools (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`)
+with `**`. The scope is set by `--scope session|project|user` (default
+`project`); `revoke read-all`/`all` removes such rules, `deny` creates
+denials. Guard hard-denies (secrets, protected paths, privilege escalation)
+and managed policy still apply; use the `all`/`full-access` mode with a
+warning to bypass guards completely.
+
+The project-local `.we/permissions.yaml` (after trusting the project) may
+only narrow permissions: it accepts `deny`/`ask`, while `allow` rules are
+ignored. Managed policy has the highest priority and overrides user and
+project rules and `full-access`; project `permission-mode` and `redaction`
+can only tighten user settings.
+
+In the TUI:
+
+- `/config permissions list` (or the `/config permissions` branch) shows the workspace, mode and rules with their source;
+- `/config permissions allow read README.md` and `/config permissions deny bash "rm -rf *"` add a rule (default scope `project`);
+- `/config permissions read-all` and `/config permissions all` grant a directive (all reads or all built-in tools on files and subdirectories `**`);
+- `/config permissions revoke <id|tool> [resource]` and `/config permissions reset [scope]` remove or reset rules (`--scope session|project|user`);
+- `/config set config:permission-mode <mode>` persists and applies the mode (including `full-access`; with a warning).
+
+The CLI provides the same operations through the `we config permissions` branch:
 
 ```bash
-we permissions list                 # active rules and sources
-we permissions allow read README.md
-we permissions allow bash "git status *" --scope project
-we permissions deny bash "rm -rf *"
-we permissions revoke bash "git status *"
-we permissions reset --scope project
-we permissions mode full-access     # or chat|ask|accept-edits|full-access
+we config permissions list                 # active rules and sources
+we config permissions allow read README.md
+we config permissions allow bash "git status *" --scope project
+we config permissions deny bash "rm -rf *"
+we config permissions revoke bash "git status *"
+we config permissions reset --scope project
+we config permissions mode full-access     # or chat|ask|read-all|accept-edits|full-access|all
+we config permissions read-all             # read/grep/find/ls on all files and subdirectories
+we config permissions all --scope session  # all built-in tools on files and subdirectories
+we config permissions revoke read-all
 ```
 
-- Project grants are stored in `~/.we/permissions.yaml` (0600) keyed by the
-  canonical workspace path; project `.we/permissions.yaml` may only narrow
-  permissions (`deny`/`ask`).
-- One-step full access without editing configs: `we run --full-access` /
-  `--yolo` / `--auto` (CLI) or `/full-access` (TUI). Revoke/reset with the
-  same `we permissions` / `/permissions` commands.
-- Guardrails: no `su`/`sudo`/privilege escalation, no leaving the workspace
-  (including symlinks), no writes to protected configs/rules/hooks/Git/CI/
-  secrets, destructive (`rm -rf`, `dd`, `mkfs`, `git reset --hard`,
-  `git push --force`) and network commands denied by default; sanitized
-  child environment; time/output limits.
-- Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, skills/prompts/AGENTS.md/roles) load only after `we trust allow <path>`; use `--approve/-a` (trust for this run) or `--no-approve/-na` (do not trust) as one-time overrides without writing the trust store. Configuration precedence: flags > env > project > user > defaults; project `permission-mode` and `redaction` can only tighten effective user settings.
-- Managed policy (highest priority, ADR-0013): `/etc/we/policy.yaml` or
-  `WE_MANAGED_POLICY` can cap `permission-mode`, deny tools/resources
-  (`deny-tools`, `deny-resources`), require an OS sandbox
-  (`require-sandbox`), and run a fail-closed `tool-call-before` hook; it
-  overrides user/project rules and full-access. `we permissions list`
-  shows `managed` rules; CLI/TUI reject raising the mode above the cap.
+### Workspace boundaries and guardrails
+
+The working directory is the workspace root; file tools are confined to it
+and symlink escapes are blocked. Even with an explicit approval (except
+explicit `full-access`) the following are denied:
+
+- privilege escalation (`su`, `sudo`, `doas`, `pkexec`, setuid, etc.);
+- writes to protected paths: `.we/`, `.git/`, rules and instructions (`AGENTS.md`, `CLAUDE.md`, `*.rules`), hooks, CI (`.github/workflows`, GitLab CI), secrets (`.env`, `*.pem`, `*.key`, `id_rsa*`, `auth.yaml`);
+- reads of known secret paths (`~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.config/gcloud`, keychain);
+- destructive commands (`rm -rf`, `dd`, `mkfs`, `git reset --hard`, `git push --force`, history rewriting);
+- network and exfiltration commands (`curl`, `wget`, `nc`, `ssh`, `scp`, etc.) by default; cloud metadata, privileged sockets and SSH/credential helper access are blocked;
+- dynamic/obfuscated constructs (`base64 -d`, `| sh`, `$(...)`, backticks) require explicit approval or `full-access`.
+
+Shell commands run in a sanitized environment (secrets and `WE_*`
+removed) with time/output/memory/process limits (see "Resource limits");
+the process tree is terminated on limit exceedance or cancellation.
+
+### Project trust
+
+Project resources (`.we/`, `.we/config.yaml`, `.we/models.yaml`,
+`.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext`, `.we/skills/`,
+`.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`) are untrusted until
+the user decides and are loaded only after trust. This protects against
+instructions and rules from a foreign repository.
+
+- In the TUI, startup in a project with such files prompts for trust: `y` trusts, `n` denies; later use `/config trust status|allow|deny|reset|list` (the `/config trust` branch).
+- In the CLI: `we config trust status|allow|deny|reset|list` (the decision is stored in `~/.we/trust.yaml`/`trust.json`); one-run flags are `--approve` (`-a`) to trust and `--no-approve` (`-na`) to deny without writing the store.
+- The `default-project-trust: ask|trusted|denied` setting (default `ask`) controls behavior without a stored decision; `/config set config:default-project-trust <value>` or `we config set config:default-project-trust <value>`.
+
+### Managed policy
+
+The administrator policy has the highest priority: `/etc/we/policy.yaml`
+(JSON when the extension is `.json`) or a path from `WE_MANAGED_POLICY`.
+It overrides user and project rules and even `full-access`: it can cap
+`permission-mode`, deny tools and resources, require an OS sandbox and run
+a fail-closed hook before a tool call.
+
+```yaml
+version: 1
+permission-mode: ask          # mode cap
+deny-tools: [bash]            # deny tools completely
+deny-resources:
+  - tool: read
+    resource: "~/.ssh/**"
+require-sandbox: true         # fail closed without a sandbox
+tool-call-before:
+  command: "/usr/local/bin/we-policy-hook"
+  timeout-seconds: 5
+```
+
+`we config permissions list` and the `/config permissions` branch show
+`managed` rules; CLI and TUI reject raising the mode above the cap. An
+unreadable or invalid policy file is fail-closed.
+
+### Network, sandbox and extensions
+
+- OS sandbox: when Linux bubblewrap is available (`linux-bwrap`), shell commands run with a read-only root, write access only to the workspace, private `/tmp`, `/proc`, `/dev`, no network (unless allowed) and masking of `~/.ssh`, `~/.aws`, `~/.gnupg`, `~/.kube`, `~/.we`, `~/.config/gcloud`; `we doctor`/`we diag` report `sandbox.kind` (`linux-bwrap` or `none`).
+- Go/Python extensions run inside Linux bubblewrap with a sanitized environment and network only when the manifest explicitly permits it; without bubblewrap they are unavailable. Lua extensions run in the pure-Go `gopher-lua` sandbox without `os/io/require`; `we.fs`/`we.exec`/`we.secrets` enforce manifest permissions.
+- MCP servers and their tools follow the same permission and approval rules as built-in tools; project `.we/mcp.yaml` is loaded only after trust.
+- The network is disabled by the `--offline` flag or `WE_OFFLINE=1`: non-loopback provider HTTP requests and MCP server startup are blocked; network shell commands are denied by default (see above).
+- Subagents inherit the parent's permission mode, rules, guardrails, sandbox and workspace and cannot expand its permissions; nesting is limited by `subagent-max-depth`.
+- Resource limits from the `limits` section (time/output/memory/processes) and data masking before sending to the LLM also constrain host resources (see "Resource limits" and "Sensitive-data masking").
+
+### Audit, snapshots and diagnostics
+
+- `~/.we/audit/audit.jsonl` (0600, directory overridden by `WE_AUDIT_DIR`) — append-only journal of normalized tool decisions (argument/resource digests, mode, rule, approver, result), subagent runs and security changes; raw arguments and secrets are never stored. View/export: `we audit list [--decision ...] [--json]`, `we audit export <file> [--format json]`, `we audit path`.
+- `~/.we/snapshots/<id>/` (0600) — pre-change file snapshots for `write`/`edit`; `we snapshot list` and `we snapshot restore <id>` revert a change (or remove a created file).
+- `we diag --output FILE` creates a diagnostic bundle (version, platform, settings summary, credential presence without values, sandbox kind, recent audit entries) without secrets or session contents; `we doctor` checks configuration, providers, permissions, trust and paths.
+
+### Logs and telemetry
+
 - No telemetry: `we` collects and sends no analytics.
-- Structured logs use `xlog` on stderr only (never stdout in JSON/RPC or
-  TUI): `--verbose` enables debug diagnostics, `--log-level
-  debug|info|warn|error` (global or on `run`/`tui`), `WE_LOG_LEVEL` and
-  `config.yaml: log-level` select the level; set `WE_LOG_FILE` to write rotated
-  0600 logfmt logs to a file instead of stderr; prompts, credentials and tool
-  arguments are not logged.
+- Structured logs use `xlog` on stderr only (never stdout in JSON/RPC or TUI): `--verbose` enables debug diagnostics, `--log-level debug|info|warn|error` (global or on `run`/`tui`), `WE_LOG_LEVEL` and `config.yaml: log-level` select the level; set `WE_LOG_FILE` to write rotated 0600 logfmt logs to a file instead of stderr; prompts, credentials and tool arguments are not logged.
 
 ## Sensitive-data masking
 
-Enabled by default (`redaction.enabled: true`): secrets/tokens/passwords,
-email, URLs, full names, SNILS, INN, usernames, absolute file paths and
+Enabled by default (`redaction.disable: false`): secrets/tokens/passwords/
+keys, logins/usernames, email, URLs and domain names, phones, full names,
+addresses, GPS coordinates, passports, SNILS (checksum), INN (checksum),
+bank details (IBAN/BIK/account), bank cards (Luhn), absolute file paths and
 custom-tagged values are masked before sending to the LLM and restored on
 receive and before tool execution. The vault is kept locally in memory;
 sessions/logs/audit store masked text.
 
+The explicit inline marker `#hide[...]` force-masks a value (for example a
+login/password, token, JWT, or phone): the LLM receives a reversible
+substitution and the original value is restored in the answer. Escaping
+`\#hide[...]` sends the literal marker without interpretation
+(auto-detectors still run); `\\` is a literal `\` and `\]` is a literal
+`]`. `prefix` (`#hide[` including the opening bracket), `close` (`]`) and
+`escape` (`\`) are configurable in the configuration file, CLI and TUI;
+`#[...]` is available via `prefix: "#["` with a Rust-attribute warning.
+Substitution style is `placeholder` (default, opaque tokens) or `surrogate`
+(format-preserving reversible substitution).
+
 ```bash
-we redaction status
-we redaction preview "mail alice@example.com path /home/alice/project"
-we redaction off    # if it interferes (prints a warning)
-we redaction on
+we config redaction status
+we config redaction preview "mail alice@example.com path /home/alice/project"
+we config redaction preview "use #hide[my-login] and \#hide[literal]"
+we config set config:redaction.markers.prefix "#["   # warns about Rust
+we config set config:redaction.markers.close "]"
+we config set config:redaction.markers.escape "\"
+we config set config:redaction.style surrogate
+we config set config:redaction.disable true    # if it interferes (prints a warning)
+we config set config:redaction.disable false
 we run --preview-request "check @README.md"   # masked provider request, no send
 ```
 
-Config keys:
+Configuration keys:
 
 ```yaml
 redaction:
-  enabled: true
-  entities: []        # empty = all default entity types
-  allowlist: []       # values that are never masked
-  tags:               # arbitrary literals -> tag
+  disable: false
+  style: placeholder   # or surrogate
+  entities: []         # empty = all default entity types
+  allowlist: []        # values that are never masked
+  tags:                # arbitrary literals -> tag
     "project-codename": CUSTOM
+  markers:
+    enabled: true
+    prefix: "#hide["   # includes the opening bracket
+    close: "]"
+    escape: "\\"
 ```
+
+In TUI: `/config redaction status|preview TEXT`,
+`/config get config:redaction.disable` (or
+`/config set config:redaction.disable true|false`; all
+`config:redaction.*` leaves are available in the `/config` tree),
+`/preview-request`. The same keys are available via
+`we config get/set/unset config:redaction.markers.*` and
+`config:redaction.style`; project redaction settings can only narrow
+user settings.
 
 `we "<prompt>"` is a shortcut for `we run "<prompt>"`: when the first
 argument is not a registered command, it is treated as a prompt (use `--`
@@ -194,43 +615,134 @@ cancels the subagent and returns a clear error. With `--verbose`/debug
 logging, subagent start/finish, role, model, depth and token/duration
 metrics are logged without prompt contents.
 
+In the TUI, subagents of the current turn are observable live: the full
+footer shows `sub:<running>/<total>` on the working line (and `sub:<total>`
+on the input line when it fits), and a tab bar `1 main | 2 <id> <role> <glyph>`
+(`●` running, `✓` done, `✗` error/timeout, `○` aborted) appears above the
+editor. `Alt+A` (or clicking `sub:`) opens the "Subagents" picker with
+`step`, elapsed time, `RXtok`/`TXtok`, `TX`/`RX`, `tok/s`, `cost:`, the last
+tool and `depth:`; `Up/Down` and `Enter` open a read-only tab with the live
+subagent transcript, `Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab
+directly (`1` is main), and `Esc` returns to the main tab. On a subagent
+tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
+available); the observation footer shows `sub:`, role, model, status, step,
+time and counters/rate/cost. The subagent task prompt is shown in the editor
+area: collapsed it is a single `─ expand ─…` rule above the tab bar, expanded
+it is two rules `─ prompt ─…` and `─ hide ─…` with the task text between
+them; toggle with `Alt+Down` (`app.subagent.prompt`) or by clicking the lower
+rule (`expand`/`hide`). Finished subagent tabs can be closed with `Alt+W`
+(`app.subagent.close`): on a subagent tab it closes that tab and returns to
+main, on main it closes all finished tabs; a running subagent tab is not
+closed. Transcripts are kept in memory only (up to
+2000 lines per subagent) and cleared when the turn ends; the session keeps
+the final text and usage. Multiple subagents can run in parallel
+(`limits.parallel-subagents`): approvals for `agent` calls are requested
+sequentially before launch, and the tabs/badge then show the concurrently
+running subagents. In `--mode json`/`rpc`, subagent events carry
+`subagent_start`/`subagent_end`, `agent_id` and `agent_role`.
+
 ## TUI
 
-`we tui` (or `we` on a TTY) opens the interactive screen
-(header/transcript/editor/footer). Slash commands: `/help`, `/quit`, `/mode`,
-`/full-access`, `/model`, `/permissions`, `/redaction` and more. The full
-list is `/help` (groups Models/settings, Permissions, Privacy, Sessions,
+The TUI is the primary user interface; parity of its commands with the CLI
+is described in "Introduction". `we tui` (or `we` on a TTY) opens the interactive screen
+(header/transcript/editor/footer). Slash commands: `/help`, `/quit`,
+`/model`, `/config`, `/web` and more. The full
+list is `/help` (groups Models/settings, Privacy, Web, Sessions,
 Context, General, Custom); `/help <command>` and `/<command> -h|--help` show
 usage/description/arguments/examples without executing. Arguments and
-subcommands (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`,
-`/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import`, `/login`,
-`/logout` and more) have live completion; unknown commands suggest nearest
-ones; dynamic `/skill:<name>` and prompt templates use the same registry.
+subcommands (`/model`, `/thinking`, `/config`, `/resume`, `/export`,
+`/import`, `/tree`, `/help`, `/web` and more) have live completion;
+unknown commands suggest nearest ones; dynamic `/skill:<name>` and prompt
+templates use the same registry.
 `SKILL.md` skills are validated (`we ext lint <path>`: frontmatter
 `name`/`description`, non-empty body); invalid skills are skipped with a
 warning; `enable-skill-commands: false` (`WE_ENABLE_SKILL_COMMANDS=false`
-or `we config set enable-skill-commands false`) disables
+or `we config set config:enable-skill-commands false`) disables
 `/skill:<name>` registration/execution while keeping skills loaded as a
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):
-Models/settings — `/model`, `/thinking`, `/scoped-models`, `/settings`,
-`/lang`, `/wizard`, `/theme`, `/hotkeys`; Permissions — `/permissions`, `/mode`,
-`/full-access`; Privacy — `/redaction`, `/preview-request`; Sessions — `/new`, `/session`,
+Models/settings — `/model`, `/thinking`, `/scoped-models`, `/config`;
+Privacy — `/preview-request`; Web — `/web`
+(`/web on` enables built-in `web_search`/`web_fetch` in the current session,
+`/web off` disables them; off by default at startup); Sessions — `/new`, `/session`,
 `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import`; Context —
-`/compact`, `/tree`, `/reload`, `/trust`, `/mcp`, `/login`, `/logout`,
-`/copy`, `/changelog`; General — `/help`, `/search`, `/debug`, `/quit`,
-`/exit`; Custom — `/skill:<name>`, `/<prompt-template>`. Without a TTY, line
+`/compact`, `/tree`, `/reload`, `/copy`, `/changelog`; General — `/help`,
+`/search`, `/debug`, `/ls`, `/pwd`, `/quit`, `/exit`; Custom —
+`/skill:<name>`, `/<prompt-template>`. Local read-only commands without an
+LLM call: `/pwd` shows the absolute session working directory, `/ls
+[ls-arguments...]` accepts the same arguments as `ls` (`-l`, `-h`, `-a`,
+`-1`, `-R`, `--` and more) and passes them without a shell to the system
+`ls` from `PATH` in the session working directory (leading `~/` expands;
+a built-in fallback is used when `ls` is unavailable); for `/ls` the
+`-h`/`--help` flags go to `ls`, while `we` help is `/help /ls`. Output is
+a transcript service block (≤200 lines); `@` at input searches files
+recursively across the project tree (pi-style ranking, `.git` excluded,
+`.gitignore` respected, menu shows name and path). Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
 editing, history (Up/Down), TAB completion of commands/arguments/`@` paths
-and Ctrl+C cancellation. `/lang [auto|ru|en]` switches the TUI language (`ui.lang`, default `en`; `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`), and `/settings` item 27 edits it; `/tree [filter]` opens the session history picker
+and Ctrl+C cancellation. The TUI language (`config:ui.lang`, default `en`;
+`auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`) is set with
+`/config set config:ui.lang <auto|ru|en>` or
+`we config set config:ui.lang ru`; `/tree [filter]` opens the session history picker
 (`default|all|user|assistant|noTools|tools`); selecting a message forks the
 session from that prefix, and `/fork <index>` forks explicitly.
 
+The `/config` tree is the single way to configure: bare `/config` opens
+the root (branches `config`, `models`, `keys`, `mcp`, `permissions`,
+`trust`, `auth`), `/config <branch>` enters a branch,
+`/config get|set|unset <branch:path> [value]`,
+`/config show [branch|branch:path]`, `/config validate`, `/config reload`
+work as in the CLI. Full `TAB` at every level: `TAB`/`Shift+Tab` cycle
+children and candidates with `(i/N)` without auto-space and without
+closing, `Enter` opens/applies, `Esc` goes back/cancels without writing,
+typing filters. The `/config` command line completes actions, branches,
+canonical paths and schema values (including `config:theme`,
+`config:ui.lang`, `config:permission-mode`, `config:redaction.*`,
+`config:limits.*`, `config:http-proxy`, `models:default-model`,
+`keys:<action>`, `mcp:servers.<name>.*`). `/config models` is the single
+models branch entry: interactive wizard, provider/model CRUD,
+`energy`/`calibrate`, default-model and credentials (the secret is entered
+hidden); `/config keys` lists/edits/resets and captures combinations
+(`keybindings.yaml` is created on first use); `/config auth` provides
+status/set/login/logout/check with hidden input (explicit credential
+output only via `print-api-key`/`print-bearer-token`);
+`/config redaction status|preview ...` and
+`/config get config:redaction.disable` are non-mutating checks; secret
+`auth`/`mcp` leaves are never shown in general `get`/`show`/`list`.
+
 In raw mode, while an LLM request is running, the status line shows a spinner
-and `Working` (like pi) with current-iteration `RX tokens`, `TX tokens`,
-`RX bytes`, `TX bytes` counters (reset for every request/iteration; cumulative
-session totals stay in the footer); typing continues (Enter queues a message)
-and Esc aborts. `/model` opens an
-interactive model picker (arrows or j/k, Enter, Esc).
+and `Working` (like pi) with current-iteration `RXtok:`/`TXtok:` human
+token counters (`K`/`M`) and `TX:`/`RX:` human-readable byte counters
+(`B`/`K`/`M`, 1024-based, two decimal places, no space after `:` or before
+the suffix; reset for every request/iteration); while tokens stream, the
+current output rate is shown after `Working` as `<rate>tok/s` (one decimal,
+for example `12.3tok/s`) from a sliding window `tps-window-seconds` (1..60,
+default 5; `we config set config:tps-window-seconds 5`, `/config set config:tps-window-seconds 5`),
+in both full and compact footers; cumulative session totals
+stay in the footer using the same labels and human format; typing continues (Enter queues a message)
+and Esc aborts. In the full footer (80x24+) the first line shows
+`dir:`/`git:`/`model:`; while the model works, `cost:` is shown after
+`model:` only when a tariff is configured and the whole line with the field
+fits the terminal width (otherwise the field is omitted and not wrapped).
+The second line while working is the spinner + `Working`/`Retrying`, optional
+`tok/s`, then `RXtok:`/`TXtok:`/`TX:`/`RX:` and `[Esc abort]`; in input mode
+it is `sess:`/`ctx:`/`RXtok:`/`TXtok:`, optional `TX:`/`RX:` for traffic,
+`cost:` with a tariff, then `mode:`/`think:`/`rules:`. The compact footer is
+one line: while working `Working`/`Retrying` + `tok/s` + `RXtok:`/`TXtok:`
+(no `model:`/`cost:`), in input mode shortened `dir:`/`model:` plus extra
+fields as width allows.
+If the model returns a tool call as text in a `<tool_calls>...</tool_calls>`
+envelope instead of a structured `tool_use`, core recovers those calls and
+runs them through the normal permission/limit checks; a malformed or
+incomplete envelope produces an explicit `error:` without executing
+anything instead of silently ending the turn. For an explicitly configured model with `thinking: false` in
+`models.yaml`, the requested level is clamped to `off` and no thinking payload
+is sent (`thinking: true` enables it). `/model` opens the interactive
+active-session model picker (shared `pkg/menu` selection: `TAB`/`Shift+Tab`
+cycle options with `(i/N)`, `Enter` selects, `Esc` cancels, typing
+filters); it switches only the active session model and runtime
+`last-model` and never changes `models:default-model` (the default is set
+via `/config set models:default-model <ref>` or the `/config models`
+branch). Saving the default model via Ctrl+S has been removed.
 
 The layout matches pi: transcript with padding and word wrap, editor framed by
 two `─` rules without a `> ` prefix, long editor lines soft-wrap with the
@@ -240,23 +752,47 @@ select, Esc closes the menu, Enter accepts and submits. Paste is normalized
 (CRLF/tab/control characters); large pastes (>10 lines or >1000 runes) are
 inserted as an atomic `[paste #N <N> lines]` marker and expanded on submit;
 `Ctrl+Y`/`Alt+Y` cycle the kill-ring, and `Ctrl+G` opens the buffer in the
-external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`). `@` triggers on a
+external editor (`$VISUAL`/`$EDITOR`, falling back to `vi`).
+
+Hotkeys follow pi defaults: `Ctrl+L` opens the model selector (`/model`),
+`Ctrl+P` cycles scoped models forward and `Ctrl+Shift+P`/`Alt+P` backward,
+`Ctrl+O` expands tool
+output, `Ctrl+T` toggles thinking, `Ctrl+X` copies the last assistant
+message, `Ctrl+G` opens the external editor, `Shift+Tab` cycles thinking,
+`Alt+Enter` queues a follow-up and `Alt+Up` returns the queue to the editor.
+Session actions `app.session.new`/`tree`/`fork`/`resume` are available for
+assignment (unbound by default). `/config keys list` shows the active
+bindings; change them in `/config keys` or in
+`~/.we/keybindings.yaml` (`keybindings.json`), using keys such as `ctrl+l`,
+`ctrl+shift+p` or `alt+x`; modifier order is normalized and `/reload`
+applies changes. The first `/config keys` creates `~/.we/keybindings.yaml`
+(built-in defaults); `/config keys --defaults` creates or resets the file to
+defaults without starting the wizard. In the `/config keys` tree each
+action is edited individually: `Enter` opens the leaf, symbolic
+comma-separated names (for example `Ctrl+L, Alt+X`) or pressing a key
+combination with an empty input replace the binding, `default` resets,
+`disable`/`-` disables; `Esc` cancels without writing. In the CLI the same
+operations are `we config keys <action> <keys|default|disable>`.
+
+`@` triggers on a
 token boundary (start/space/`([{<``), supports fuzzy matching, `~/`,
 quoted `@"path with spaces"` and multiple mentions; on submit an existing
 text file's content or an image (image content block, up to 5 MiB, when
 the model supports `image` in `input`) is attached to the message/context
 (missing path is an error). When the transcript overflows, a scrollbar
 (`│`/`┃`) appears on the right; the thumb follows PageUp/PageDown/wheel, while
-Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..3, default 3;
-`we config set scroll-lines 2`), and is hidden when content fits. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the config or via `we config set fullscreen-scrollbar <mode>` / `/settings`. `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/settings` also toggles `skill commands` (`enable-skill-commands`) and the wheel step `scroll-lines` (1..3). Item 2 edits `default-model` and accepts `provider/model[:thinking]`, `last`, `default` or `auto`; the wizard save prompt also accepts `last`/`default`/`auto`, and model selection in CLI/TUI updates `last-model`. Items 14–22 cover `quiet-startup`, `tui-mode`, `log-level`, `max-tokens`, `max-steps`, `session-dir` and redaction entities/allowlist/tags; items 23–26 cover compaction (`compaction.enabled`, `reserve-tokens`, `keep-recent-tokens`, `branch-summary`); item 27 edits `ui.lang`, item 28 `subagent-max-depth`, item 29 opens the resource-limits submenu (`limits.*`), item 30 toggles `strict-config`, item 31 edits `default-project-trust` (`ask|trusted|denied`, default `ask`), item 32 toggles `hide-thinking-block`, and `search <text>` filters the settings menu by keyword. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), `Ctrl+S` saves the current model/thinking as `default-model`, and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config get/set/unset` supports the same keys and applies redaction changes live; automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
+Ctrl+Up/Down scroll smoothly by the `scroll-lines` step (1..8, default 2;
+`we config set config:scroll-lines 2`), and is hidden when content fits. When scrolled away from the tail, the `↓ Jump to latest message · Ctrl+End` indicator is shown; click it or press `Ctrl+End` to return to the latest message. Set `fullscreen-scrollbar: auto|always|hidden` (default `always`; `auto` shows it briefly on scroll) in the configuration file, via `we config set config:fullscreen-scrollbar <mode>` (in the TUI — `/config set config:fullscreen-scrollbar <mode>`). `double-escape-action: tree|fork|none` (default `tree`) controls double Escape on an empty editor; Ctrl+C exits only on two presses within 500ms. `/config` configures parameters through one tree: bare `/config` opens the root (`TAB`/`Shift+Tab` cycle branches/sections/leaves with `(i/N)`, `Enter` opens/applies, `Esc` goes back/cancels without writing, typing filters), `/config set config:<path> [value]` and `/config get|unset config:<path>` work directly, `/config show`, `/config validate`, `/config reload` check and reload settings. Tool calls/results are shown as collapsible components (`Ctrl+O` expands tool output), thinking blocks collapse/expand with `Ctrl+T` (or `hide-thinking-block: true` hides them), and `!command`/`!!command` run a bounded user shell component (`!!` also sends output to the model). `we config get/set/unset` in the CLI and `/config get/set/unset` in the TUI use canonical paths and apply redaction changes live; when `max-steps` is reached, `we` makes one final text-only model call with tools disabled and shows its summary (or a normal "continue" status) instead of an error; a `max-tokens` truncated response is recoverable: truncated visible text continues in the same run without tools (up to 8 continuations), a truncated `tool_use` is not executed — the model gets an error `tool_result` and re-issues the call in smaller parts, thinking-only truncation remains an explicit error (default `max-tokens: 32768`); automatic compaction triggers before a request when the estimated context exceeds `context-window − reserve-tokens`, and `/compact` uses an LLM summary when the model is reachable (with archive and rollback on error). Setting `auto-continue-at-usage-limit: true` (default `false`, `we config set config:auto-continue-at-usage-limit true`, `/config set config:auto-continue-at-usage-limit true`) makes `we` wait for a provider usage/rate-limit reset (parsed from `Retry-After`, rate-limit reset headers or the error text; bounded and cancellable with `Esc`) and retry the same request automatically instead of failing the run; the status line shows `Retrying (i/n) in Ns...`. Prices can be set in `models.yaml` (`input-cost`, `output-cost`,
 `cache-read-cost`, `cache-write-cost`, `currency`, per 1M tokens); for
-local models — `power-watts` and `energy-price-kwh` (kWh cost by call
-duration). The footer `cost:` field is shown **only when a tariff is
-configured in model settings** (`cost:$...`); without a tariff it is
-omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
+local models — `power-watts`, `energy-price-kwh` and
+`energy-j-per-token` (`we config models energy`, `we config models calibrate`, TUI
+`/config models energy`/`calibrate`; J/token takes precedence over power × duration). The footer
+`cost:` field is shown **only when a tariff is configured in model
+settings** (`cost:$...`); without a tariff it is omitted. JSON/RPC `usage` includes `cost`, `cost_known`, `currency`,
 `energy_kwh`, `duration_ms`. Context is shown as
-`ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`;
-without a window — `~<human>`).
+`ctx:<used>%/<total>` with `K`/`M` multipliers (for example `12.5%/128K`);
+`total` is the model `context-window`, or `128K` as a documented fallback
+when it is not configured, so the fill percentage is always shown.
 
 The startup greeting consists of five blocks separated by blank lines:
 (1) colored ASCII banner `WE` + `We Extend the commons` and version
@@ -267,8 +803,8 @@ The startup greeting consists of five blocks separated by blank lines:
 `none` (no file contents or secrets); `quiet-startup: false|true|header`
 hides the greeting (`header` keeps only the version line). The two bottom
 footer lines show directory/git/model and
-session/context/tokens/cost/mode/thinking/rules (mouse/theme live in
-`/settings` and `/hotkeys`); footer values are colored with the active
+session/context/`RXtok:`/`TXtok:`/`TX:`/`RX:`/cost/mode/thinking/rules (mode/theme live in
+`/config set config:permission-mode`/`/config set config:theme`, bindings in `/config keys list`); footer values are colored with the active
 theme's semantic colors, and the editor rules use the contrast `rule`
 color.
 
@@ -277,17 +813,33 @@ the full path is shown. The built-in `pi` theme is a pi-inspired palette
 with color and background accents (all colors come from the theme; themes
 `dark`…`pi` are available).
 
-History highlighting (`REQ-TUI-023`, `D-66`) distinguishes user prompts
-(`> `), collapsible thinking blocks, assistant markdown, tool components
-(`[tool]` accent/error) and pending queues (`Steering:`/`Follow-up:`) with
-markers and theme colors; plain/`NO_COLOR` stays readable. The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
+History is a structured human↔LLM dialogue (`REQ-TUI-023`, `D-66`):
+three groups separated by blank lines — your question (`You:` + `> `),
+intermediate output between question and answer (thinking, tools, approval,
+statuses, errors, queues) and the final assistant answer (`Assistant:` +
+markdown). The theme sets tone and background for question and answer
+(`userMessageText`/`userMessageBg`, `assistantMessageText`/`assistantMessageBg`).
+The `light` theme also sets its own light base background (`background`) and
+paints it across the whole screen so dark input text stays readable on any
+terminal background.
+Contrast hierarchy: the user question is clearly contrasting; intermediate
+output (thinking, tools, approvals, statuses, queues) is muted and less
+prominent, never contrasting; the final model answer is clearly contrasting
+and distinguishable from intermediate output (normal readable theme text, no
+forced bold). The speaker labels `You:` and `Assistant:` share one bright
+bold colored style for the "who is speaking" category on their group
+background. When a group has a background, it covers the entire row —
+including trailing spaces and the scrollbar cell;
+intermediate output is muted with a lower-contrast theme color
+(`intermediateText`/`intermediateBg`, fallback `muted`). Markers stay
+readable without color; plain/`NO_COLOR` remains readable. The layout adapts to terminal size (`REQ-TUI-020`): 80x24 and larger keep
 the full two-line footer; small terminals down to 40x10 use a compact
 one-line footer with the shortened directory and model name (extra fields
 are dropped as space shrinks), keeping the editor, cursor, transcript and
 input usable. TUI automated checks: `make tui-tmux-check` (tmux 80x24, pi comparison when
 available) and `make tui-pty-check`; methodology — SKILL
 `.agents/skills/we-tui-testing/SKILL.md`, registry
-`doc/ai/qa/TUI-CHECKS.tsv`, protocol `doc/ai/qa/tui-pi-parity.md`.
+`doc/ai/qa/TUI-CHECKS.tsv`, protocol `doc/ai/qa/0001.tui-pi-parity.md`.
 
 ## Extensions
 
@@ -313,15 +865,51 @@ reviewed package hash.
 
 Go and Python extensions are JSON-RPC 2.0 stdio processes launched by `we run`/TUI inside Linux bubblewrap with sanitized env, host secret/agent-store masking and network disabled unless declared (`D-36`); without bubblewrap they are unavailable with an explicit error. For Go, build `go build -o main main.go`; the built sibling `main` is used automatically when the manifest entry is `main.go`. `we ext test` validates manifests/entries and Lua loading; `we ext invoke <path> <tool> [json]` calls a registered Lua/Go/Python tool directly.
 
-Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/<name>`) are loaded by `we run` and the TUI: their `register()` tools are registered beside built-in/MCP tools and invoked through `invoke(name, args)` with timeout limits; registered `hooks` receive lifecycle/agent events (`agent_start/end`, `tool_call`, `tool_execution_start/end`, `tool_result`, `message_update`, `error`) with isolated errors, and registered `commands` appear as TUI `/<name>` commands; Lua capability helpers `we.fs`/`we.exec`/`we.secrets` enforce manifest permissions. Disabled extensions and conflicting tool names are skipped. Project extensions require `we trust allow`.
+Enabled Lua extensions installed under `~/.we/ext/<name>` (and trusted `.we/ext/<name>`) are loaded by `we run` and the TUI: their `register()` tools are registered beside built-in/MCP tools and invoked through `invoke(name, args)` with timeout limits; registered `hooks` receive lifecycle/agent events (`agent_start/end`, `tool_call`, `tool_execution_start/end`, `tool_result`, `message_update`, `error`) with isolated errors, and registered `commands` appear as TUI `/<name>` commands; Lua capability helpers `we.fs`/`we.exec`/`we.secrets` enforce manifest permissions. Disabled extensions and conflicting tool names are skipped. Project extensions require `we config trust allow`.
 
 ## MCP
 
-`we mcp add <name> --command ...` configures stdio servers; `--url https://...`
+`we config mcp add <name> --command ...` configures stdio servers; `--url https://...`
 configures Streamable HTTP (JSON or SSE responses, custom headers via
-`--header`). Project `.we/mcp.yaml` is loaded only after `we trust allow`.
-`we mcp probe <name>` runs initialize/tools/list and `we mcp call <name> <tool> [json]` invokes one tool; `we run` and TUI register
-direct `mcp__<server>__<tool>` tools; `exposure: deferred`/`codemode` servers are searchable through the `tool_search` meta-tool, which enables matching tools for the next model step. OAuth login/logout (D-35): `we mcp login <server>` runs an authorization-code + PKCE browser flow with a local callback, auto-registers the OAuth client when no client-id is configured, and stores the access token in `auth.yaml` (0600, never printed); `we mcp logout <server>` removes it. For servers with explicit headers use `--header` instead.
+`--header`). The `mcp` branch supports operations
+`list|add|edit|remove|enable|disable|expose|probe|call|login|logout`
+(in the TUI — `/config mcp`). Project `.we/mcp.yaml` is loaded only after `we config trust allow`.
+`we config mcp probe <name>` runs initialize/tools/list and `we config mcp call <name> <tool> [json]` invokes one tool; `we run` and TUI register
+direct `mcp__<server>__<tool>` tools; `exposure: deferred`/`codemode` servers are searchable through the `tool_search` meta-tool, which enables matching tools for the next model step. OAuth login/logout (D-35): `we config mcp login <server>` runs an authorization-code + PKCE browser flow with a local callback, auto-registers the OAuth client when no client-id is configured, and stores the access token in `auth.yaml` (0600, never printed); `we config mcp logout <server>` removes it. For servers with explicit headers use `--header` instead; secrets are not shown in general `get`/`show`/`list`.
+
+Extensions with `runtime: mcp` are loaded by `we run`, the TUI and `we doctor`: an enabled extension reads its manifest `entry` (`mcp.yaml`/`mcp.json` or another name such as `servers.yaml`) as MCP server configuration. Servers from user extensions (`~/.we/ext`), then trusted project extensions (`.we/ext`) are added alongside explicit `~/.we/mcp.yaml`/`.we/mcp.yaml`; the explicit file overrides an extension server with the same name, `--no-extensions` disables extension servers and `--no-mcp` disables all MCP servers. An invalid extension server is skipped with a warning.
+
+External Firefox servers: `we` is an MCP client and does not contain built-in MCP servers (`we mcp-server`/`--builtin` are absent). Firefox is connected as an external server: a separate executable file `we-mcp-firefox` (build `make build-mcp-firefox`, stdlib Go, WebDriver BiDi on `127.0.0.1`, tools `browser_status`, `browser_tabs`, `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`, `browser_evaluate`, `browser_screenshot`, `browser_wait`) through `servers.yaml` of the `runtime: mcp` extension (`we ext pack extensions/firefox`, then `we ext install firefox-0.1.0.we-pack --yes`) or an `mcp.yaml` entry (`we config mcp add firefox --command we-mcp-firefox`). An alternative is any third-party external MCP server, for example `npx -y @playwright/mcp --browser firefox`, listed in `servers.yaml`/`mcp.yaml`. Connecting or replacing the server requires neither changing nor rebuilding the `we` executable file. Limitations: only Firefox with WebDriver BiDi is controlled; an active foreign BiDi session on the same port produces an explicit error; page content is untrusted input and its instructions must not change `we` permissions or policy.
+
+### MCP API and extension methods
+
+The `we` MCP client is configured by `~/.we/mcp.yaml` (or `mcp.json`),
+project `.we/mcp.yaml` and the `we config mcp`/`/config mcp` branch
+(`list`, `add`, `edit`, `remove`, `enable`, `disable`, `expose`, `probe`,
+`call`, `login`, `logout`); `exposure` selects `direct`, `codemode` or
+`deferred`, OAuth tokens live in `~/.we/auth.yaml` (0600), and `we doctor`
+and `we config mcp probe` show server status without secrets.
+
+An external MCP server is a separate process or HTTP endpoint: stdio
+(line-delimited JSON-RPC 2.0, stdout carries only protocol messages, stderr
+is diagnostics) or Streamable HTTP/SSE; required methods are `initialize`,
+`tools/list`, `tools/call`; a tool is described by
+`name`/`description`/`inputSchema`, a result by `content`/`isError`.
+Tools are registered as `mcp__<server>__<tool>` (or via `tool_search` for
+`codemode` and `deferred`) and obey `we` permissions, approvals and masking.
+Example — external `we-mcp-firefox` (`browser_*`): build with
+`make build-mcp-firefox`, the `extensions/firefox` package with `runtime: mcp`
+or `we config mcp add firefox --command we-mcp-firefox`; rebuilding the `we`
+executable file is not required. `we` remains an MCP client: there is no
+built-in MCP server and no `we mcp-server` subcommand.
+
+The second extension method is a Lua extension (`runtime: lua`): the
+`manifest.yaml` with permissions (deny by default), functions `register`,
+`invoke`, `event`, `shutdown`, tools/commands/hooks/flags and the
+capability API (`we.fs`, `we.exec`, `we.secrets`, `we.config`, `we.net`,
+`we.model`, `we.agent`, `we.session`, `we.storage`, `we.events`, `we.ui`).
+Both methods, formats and examples are described in detail in the
+[extension author guide](extensions.en.md).
 
 ## Help and man pages
 
@@ -329,7 +917,7 @@ direct `mcp__<server>__<tool>` tools; `exposure: deferred`/`codemode` servers ar
 we -h            # short option list (flag style)
 we --help        # full English help (description/env/flags/examples)
 we help run
-we help config provider
+we help config models
 man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 ```
 
@@ -343,23 +931,30 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 - `~/.we/config.yaml` (`config.json`) — settings: theme, permissions,
   redaction, limits, TUI/mouse, `session-dir`;
 - `~/.we/models.yaml` (`models.json`) — providers and models
-  (`default-model`, `last-model`, `providers`, cost/energy); `default-model`
-  accepts `provider/model[:thinking]`, `last`, `default` or `auto`;
+  (`default-model`, `default-ref`, `last-model`, `providers`, cost/energy);
+  `default-model` accepts `provider/model[:thinking]`, `last`, `default`
+  or `auto` (explicit selector fallback is `default-ref`);
 - `~/.we/auth.yaml` (`auth.json`, 0600) — provider and MCP keys/tokens;
 - `~/.we/permissions.yaml` (`permissions.json`, 0600) — permission rules
   and grants (keyed by canonical workspace path);
 - `~/.we/mcp.yaml` (`mcp.json`) — MCP servers (stdio/HTTP/OAuth);
 - `~/.we/mcp-hashes.yaml` — MCP tool-definition hashes for rug-pull checks
   (remove a server entry to re-approve changed tools);
+- `~/.we/lock/` (0700) — write-lock files for configuration files
+  (`config.yaml.lock`, `models.yaml.lock`, mode 0600; project files use
+  `.we/lock/`); `*.lock` files are not created in configuration
+  directories, and legacy `*.lock` files are removed on the next write;
 - `~/.we/snapshots/<id>/` — pre-change file snapshots (0600) for write/edit
   operations; list/restore with `we snapshot list|restore`;
 - `~/.we/audit/audit.jsonl` (0600) — append-only audit journal of normalized
   tool decisions (argument/resource digests, mode, rule, approver, result),
-  subagent runs and security-sensitive config/redaction/trust/permission
+  subagent runs and security-sensitive configuration/redaction/trust/permission
   changes; raw arguments and secrets are never stored; view/export with
   `we audit list|export` (`WE_AUDIT_DIR` overrides);
 - `~/.we/trust.yaml` (`trust.json`) — project trust decisions;
-- `~/.we/keybindings.yaml` (`keybindings.json`) — TUI hotkeys;
+- `~/.we/keybindings.yaml` (`keybindings.json`) — TUI hotkeys (created
+  on the first `/config keys` or `/config keys --defaults`; built-in
+  defaults apply until then);
 - `~/.we/extensions.yaml` (`extensions.json`) — extension enabled flags;
 - `~/.we/themes/*.yaml` (`*.json`) — user TUI themes;
 - `~/.we/sessions/` — **JSONL sessions** (`<id>.jsonl`); the directory is
@@ -371,7 +966,7 @@ JSON is the second format (`*.json` file). Exact key lists: `we --genconf`
 - `~/.we/skills/`, `~/.we/prompts/`, `~/.we/agents/` — user skills,
   prompt templates and subagent roles (`agents/*.md` with `model`,
   `max-steps`, `max-tokens`, `max-duration`; plus compatible `~/.agents/skills/`);
-- project files (loaded only after `we trust allow`): `.we/config.yaml`,
+- project files (loaded only after `we config trust allow`): `.we/config.yaml`,
   `.we/models.yaml`, `.we/permissions.yaml`, `.we/mcp.yaml`, `.we/ext/`,
   `.we/skills/`, `.we/prompts/`, `agents/`, `AGENTS.md`/`CLAUDE.md`;
   project `permission-mode` and `redaction` can only narrow user settings.
@@ -389,17 +984,18 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we run [options] <prompt...>` | one tool-using agent run; `-p` — print mode |
 | `we tui` | interactive TUI (`fullscreen`/`regular`) |
 | `we version` | version, git hash and build time |
-| `we models [--json]` | list/search configured models |
-| `we config ...` | `init/show/validate/migrate/path/reset/edit/get/set/unset/theme/provider/model/wizard` |
-| `we auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` |
-| `we permissions ...` | `list/allow/deny/revoke/reset/mode` |
+| `we config ...` | single tree: `get/set/unset <branch:path>`, `show\|validate\|reload`; file ops `init/path/migrate/edit/reset`; bare on a TTY — interactive tree |
+| `we config ...` | `show\|validate\|reload/redaction status\|preview` (settings are `config:redaction.*` leaves) |
+| `we config models ...` | wizard on a TTY or with `--interactive`; `list/add/edit/remove/provider/model/energy/calibrate` |
+| `we config keys ...` | `list/reset/--defaults/<action> <keys\|default\|disable>`; interactive editor on a TTY |
+| `we config mcp ...` | `list/add/edit/remove/enable/disable/expose/probe/call/login/logout` |
+| `we config permissions ...` | `list/allow/deny/revoke/reset/mode/read-all/all` |
+| `we config trust ...` | `status/allow/deny/reset/list` |
+| `we config auth ...` | `status/set/login/logout/check/print-api-key/print-bearer-token` (secrets hidden) |
 | `we audit ...` | `list/export/path` (local audit journal) |
 | `we diag` | `--output FILE` (secret-free diagnostic bundle) |
 | `we snapshot ...` | `list/restore <id>` (pre-change file snapshots) |
-| `we redaction ...` | `status/preview TEXT/on/off` |
-| `we trust ...` | `status/allow/deny/reset/list` |
 | `we session ...` | `list/show/export/import/delete/fork/rename` |
-| `we mcp ...` | `list/add/remove/enable/disable/expose/probe/login/logout` |
 | `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
 | `we doctor` | diagnose configuration, providers, permissions and paths |
 | `we help [command]` | full help |
@@ -412,7 +1008,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `-help`, `--help`, `help` | full English help: description, env, flags, examples |
 | `-v`, `--version`, `-version`, `version` | version, git hash and build time |
 | `-p`, `--print` | print mode for one prompt |
-| `--mode text|json|rpc` | `we run` output mode (JSONL for `json`/`rpc`) |
+| `--mode text\|json\|rpc` | `we run` output mode (JSONL for `json`/`rpc`) |
 | `--provider`, `--model` | provider and model (`provider/model[:thinking]`) |
 | `-c`, `--continue`, `--session`, `--no-session` | sessions (continue/select/do not save) |
 | `--approve`, `--no-approve` | one-run project trust/deny |
@@ -421,10 +1017,16 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `--no-context-files` | do not read `AGENTS.md`/`CLAUDE.md` |
 | `--system-prompt`, `--append-system-prompt` | system prompt (text/file) |
 | `--list-models [text]` | list models matching text and exit |
-| `--agent-dir DIR` | state/configuration directory before a command |
-| `-genconf`, `-genconf-yaml`, `-genconf-json`, `-mkconf`, `-updateconf`, `-backup`, `-no-comments`, `-showconf`, `-reset` | generate/update/show/reset configuration |
+| `--agent-dir DIR` | global state/configuration directory before a command |
+| `--tui-mode fullscreen\|regular` | global TUI mode before a command |
+| `--offline` | disable startup network operations (same as `WE_OFFLINE=1`) |
+| `--verbose` | enable verbose diagnostics and debug logging |
+| `--log-level debug\|info\|warn\|error` | global logger level before a command |
+| `--resume ID` | resume a session (TUI or prompt/command) |
+| `--export FILE [out]` | export a session to HTML/JSONL and exit |
+| `--genconf`, `--genconf-yaml`, `--genconf-json`, `--mkconf`, `--updateconf`, `--backup`, `--no-comments`, `--showconf`, `--reset` | generate/update/show/reset configuration |
 | `WE_AGENT_DIR` | agent directory (default `~/.we`) |
 | `WE_PROVIDER`, `WE_MODEL`, `WE_BASE_URL` | provider/model/base URL overrides |
 | `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | permission mode and run limits |
 | `WE_SESSION_DIR`, `WE_LOG_LEVEL` | session directory and logger level |
-| `OPENCODE_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | provider keys (or `~/.we/auth.yaml`, 0600) |
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | provider keys (or `~/.we/auth.yaml`, 0600, or custom `api-key-env`) |

@@ -4,6 +4,7 @@ package tui
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/azorg/we/internal/core"
 )
@@ -13,21 +14,58 @@ import (
 // exact action vs directory subtree scopes.
 func approvalPromptLines(req core.ApprovalRequest) []string {
 	head := fmt.Sprintf("[approval] allow %s %q?", req.Tool, req.Resource)
-	if cap := core.DirectoryCapability(req.Tool); cap != "" {
+	if core.DirectoryCapability(req.Tool) != "" {
 		return []string{
 			head,
-			"exact action: o=once s=session p=project g=global | d=deny",
-			fmt.Sprintf("dir-%s (directory + subdirectories): O=once S=session P=project G=global", cap),
+			"allow exact: o=once s=session p=project g=global",
+			"allow dir+subdirs: O=once S=session P=project G=global | Enter=P",
+			"deny: d or Esc | ?=help",
 		}
 	}
-	return []string{head, "allow: o=once s=session p=project g=global | d=deny"}
+	if req.Tool == "bash" {
+		return []string{
+			head,
+			"allow exact: o=once s=session p=project g=global | P=p",
+			"allow all bash: b=session B/Enter=project | deny: d/Esc ?=help",
+		}
+	}
+	return []string{
+		head,
+		"allow exact: o=once s=session p=project g=global | P/Enter=p",
+		"deny: d or Esc | ?=help",
+	}
+}
+
+// approvalHelpText returns the complete in-TUI explanation of the shared
+// approval/trust menu for the current request.
+func approvalHelpText(req core.ApprovalRequest) string {
+	lines := []string{
+		"Approval help — " + req.Tool + " " + fmt.Sprintf("%q", req.Resource),
+		"Choose a trust scheme:",
+		"  read tools: r=read-only  w=read+write (access step)",
+		"  write/edit: w=read+write (chosen automatically)",
+		"  bash: shell (chosen automatically; no files step)",
+		"  scope: 1=once 2=session 3=project 4=global",
+		"  files (read/write, not once): c=this resource only  a=all files + subdirs (**)",
+		"  d=deny  Esc=back  ?=help",
+		"Access: r: read/grep/find/ls; w: those + write/edit; bash: all bash commands",
+		"Scopes: session=memory; project=~/.we/permissions.yaml; global=all projects",
+		"Coverage: c=exact resource only; a=all files/subdirs in scope",
+		"For bash: scope 2/3/4 = bash * (all commands; workspace+subdirs)",
+		"Manage rules in the /config permissions branch (list=allow|deny|revoke|reset).",
+		"Direct: /config set config:permission-mode <mode>; /help /config",
+		"Examples: /config permissions allow bash --scope session;",
+		"          /config permissions read-all --scope project;",
+		"          /config permissions all --scope session",
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (s *session) approvalFooterHint(req core.ApprovalRequest) string {
-	if cap := core.DirectoryCapability(req.Tool); cap != "" {
-		return fmt.Sprintf("exact: o/s/p/g | dir-%s + subdirs: O/S/P/G | d=deny", cap)
+	if req.Tool == "bash" {
+		return "menu: scope 1/2/3/4 (all bash, workspace incl. subdirs) | d=deny ?=help"
 	}
-	return "o/s/p/g=once/session/project/global | d=deny"
+	return "menu: access r/w -> scope 1/2/3/4 -> files c/a | d=deny ?=help"
 }
 
 func approvalDecisionLine(d core.ApprovalDecision, req core.ApprovalRequest) string {
@@ -51,6 +89,10 @@ func approvalDecisionLine(d core.ApprovalDecision, req core.ApprovalRequest) str
 		scope, dir = "project", true
 	case core.ApprovalDirGlobal:
 		scope, dir = "global", true
+	case core.ApprovalShellSession:
+		return fmt.Sprintf("approved: all bash commands this session — %s", what)
+	case core.ApprovalShellProject:
+		return fmt.Sprintf("approved: all bash commands this project — %s", what)
 	default:
 		return fmt.Sprintf("denied: %s", what)
 	}

@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
@@ -83,7 +84,7 @@ func parseInterspersed(fs *flag.FlagSet, args []string) error {
 
 func runConfigProvider(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we config provider <add|edit|remove|list> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we config models provider <add|edit|remove|list> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -91,7 +92,7 @@ func runConfigProvider(streams IO, args []string) int {
 	case "add", "edit":
 		return runConfigProviderSet(streams, sub, args[1:])
 	case "remove":
-		fs := flag.NewFlagSet("config provider remove", flag.ContinueOnError)
+		fs := flag.NewFlagSet("config models provider remove", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		var name, path string
 		var noComments bool
@@ -99,36 +100,36 @@ func runConfigProvider(streams IO, args []string) int {
 		fs.StringVar(&path, "path", "", "config file path")
 		fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config provider remove: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config models provider remove: %v\n", err)
 			return 2
 		}
 		if name == "" && len(fs.Args()) > 0 {
 			name = fs.Args()[0]
 		}
 		if strings.TrimSpace(name) == "" {
-			fmt.Fprintln(streams.Stderr, "we config provider remove: provider name is required")
+			fmt.Fprintln(streams.Stderr, "we config models provider remove: provider name is required")
 			return 2
 		}
 		svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
 		if _, err := svc.Update(func(cfg *config.Config) error { return cfg.RemoveProvider(name) }); err != nil {
-			return printConfigError(streams, "we config provider remove", err)
+			return printConfigError(streams, "we config models provider remove", err)
 		}
 		fmt.Fprintf(streams.Stdout, "provider removed: %s\n", name)
 		return 0
 	case "list":
-		fs := flag.NewFlagSet("config provider list", flag.ContinueOnError)
+		fs := flag.NewFlagSet("config models provider list", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		var path string
 		var asJSON bool
 		fs.StringVar(&path, "path", "", "config file path")
 		fs.BoolVar(&asJSON, "json", false, "print JSON")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config provider list: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config models provider list: %v\n", err)
 			return 2
 		}
 		cfg, err := loadConfigForCLI(path)
 		if err != nil {
-			return printConfigError(streams, "we config provider list", err)
+			return printConfigError(streams, "we config models provider list", err)
 		}
 		rows := cfg.ListProviders()
 		if asJSON {
@@ -143,15 +144,15 @@ func runConfigProvider(streams IO, args []string) int {
 		}
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we config provider: unknown subcommand %q\n", sub)
+		fmt.Fprintf(streams.Stderr, "we config models provider: unknown subcommand %q\n", sub)
 		return 2
 	}
 }
 
 func runConfigProviderSet(streams IO, sub string, args []string) int {
-	fs := flag.NewFlagSet("config provider "+sub, flag.ContinueOnError)
+	fs := flag.NewFlagSet("config models provider "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var name, api, baseURL, authRef, apiKeyEnv, path string
+	var name, api, baseURL, authRef, apiKeyEnv, proxyURL, path string
 	var noComments bool
 	headers := headerFlags{}
 	fs.StringVar(&name, "name", "", "provider name")
@@ -159,18 +160,19 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 	fs.StringVar(&baseURL, "base-url", "", "provider API base URL")
 	fs.StringVar(&authRef, "auth-ref", "", "auth.yaml/auth.json credential entry name")
 	fs.StringVar(&apiKeyEnv, "api-key-env", "", "credential environment variable name")
+	fs.StringVar(&proxyURL, "proxy", "", "provider HTTP/SOCKS5 proxy URL (http://[user:password@]host[:port] or socks5://[user:password@]host[:port]; empty clears)")
 	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config provider %s: %v\n", sub, err)
+		fmt.Fprintf(streams.Stderr, "we config models provider %s: %v\n", sub, err)
 		return 2
 	}
 	if name == "" && len(fs.Args()) > 0 {
 		name = fs.Args()[0]
 	}
 	if strings.TrimSpace(name) == "" {
-		fmt.Fprintf(streams.Stderr, "we config provider %s: provider name is required\n", sub)
+		fmt.Fprintf(streams.Stderr, "we config models provider %s: provider name is required\n", sub)
 		return 2
 	}
 	visited := map[string]bool{}
@@ -197,6 +199,9 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 		if visited["api-key-env"] {
 			p.APIKeyEnv = apiKeyEnv
 		}
+		if visited["proxy"] {
+			p.Proxy = strings.TrimSpace(proxyURL)
+		}
 		if len(headers) > 0 {
 			if p.Headers == nil {
 				p.Headers = map[string]string{}
@@ -211,7 +216,7 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 		return cfg.UpdateProvider(name, p)
 	})
 	if err != nil {
-		return printConfigError(streams, "we config provider "+sub, err)
+		return printConfigError(streams, "we config models provider "+sub, err)
 	}
 	fmt.Fprintf(streams.Stdout, "provider %s: %s\n", map[string]string{"add": "added", "edit": "updated"}[sub], name)
 	return 0
@@ -219,7 +224,7 @@ func runConfigProviderSet(streams IO, sub string, args []string) int {
 
 func runConfigModel(streams IO, args []string) int {
 	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we config model <add|edit|remove|list|default> [options]")
+		fmt.Fprintln(streams.Stderr, "usage: we config models model <add|edit|remove|list|default> [options]")
 		return 2
 	}
 	sub := args[0]
@@ -227,14 +232,14 @@ func runConfigModel(streams IO, args []string) int {
 	case "add", "edit":
 		return runConfigModelSet(streams, sub, args[1:])
 	case "remove":
-		fs := flag.NewFlagSet("config model remove", flag.ContinueOnError)
+		fs := flag.NewFlagSet("config models model remove", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		var provider, id, path string
 		fs.StringVar(&provider, "provider", "", "provider name")
 		fs.StringVar(&id, "id", "", "model identifier")
 		fs.StringVar(&path, "path", "", "config file path")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config model remove: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config models model remove: %v\n", err)
 			return 2
 		}
 		rest := fs.Args()
@@ -246,17 +251,17 @@ func runConfigModel(streams IO, args []string) int {
 			id = rest[0]
 		}
 		if provider == "" || id == "" {
-			fmt.Fprintln(streams.Stderr, "we config model remove: provider and model id are required")
+			fmt.Fprintln(streams.Stderr, "we config models model remove: provider and model id are required")
 			return 2
 		}
 		svc := &config.Service{Dir: config.DefaultDir(), Path: path}
 		if _, err := svc.Update(func(cfg *config.Config) error { return cfg.RemoveModel(provider, id) }); err != nil {
-			return printConfigError(streams, "we config model remove", err)
+			return printConfigError(streams, "we config models model remove", err)
 		}
 		fmt.Fprintf(streams.Stdout, "model removed: %s/%s\n", provider, id)
 		return 0
 	case "list":
-		fs := flag.NewFlagSet("config model list", flag.ContinueOnError)
+		fs := flag.NewFlagSet("config models model list", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		var path, provider string
 		var asJSON bool
@@ -264,12 +269,12 @@ func runConfigModel(streams IO, args []string) int {
 		fs.StringVar(&provider, "provider", "", "filter by provider")
 		fs.BoolVar(&asJSON, "json", false, "print JSON")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config model list: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config models model list: %v\n", err)
 			return 2
 		}
 		cfg, err := loadConfigForCLI(path)
 		if err != nil {
-			return printConfigError(streams, "we config model list", err)
+			return printConfigError(streams, "we config models model list", err)
 		}
 		entries := config.FilterModels(cfg.ListModels(), strings.Join(fs.Args(), " "))
 		entries = filterModelsByProvider(entries, provider)
@@ -279,41 +284,69 @@ func runConfigModel(streams IO, args []string) int {
 		printModelEntries(streams.Stdout, entries)
 		return 0
 	case "default":
-		fs := flag.NewFlagSet("config model default", flag.ContinueOnError)
+		fs := flag.NewFlagSet("config models model default", flag.ContinueOnError)
 		fs.SetOutput(io.Discard)
 		var ref, path string
 		fs.StringVar(&ref, "ref", "", "model reference provider/model[:thinking]")
 		fs.StringVar(&path, "path", "", "config file path")
 		if err := parseInterspersed(fs, args[1:]); err != nil {
-			fmt.Fprintf(streams.Stderr, "we config model default: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config models model default: %v\n", err)
 			return 2
 		}
 		if ref == "" && len(fs.Args()) > 0 {
 			ref = fs.Args()[0]
 		}
 		if strings.TrimSpace(ref) == "" {
-			fmt.Fprintln(streams.Stderr, "we config model default: model reference is required")
+			fmt.Fprintln(streams.Stderr, "we config models model default: model reference is required")
 			return 2
 		}
 		svc := &config.Service{Dir: config.DefaultDir(), Path: path}
 		cfg, err := svc.Update(func(cfg *config.Config) error { return cfg.SetDefaultModel(ref) })
 		if err != nil {
-			return printConfigError(streams, "we config model default", err)
+			return printConfigError(streams, "we config models model default", err)
 		}
 		fmt.Fprintf(streams.Stdout, "default-model: %s\n", cfg.DefaultModel)
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we config model: unknown subcommand %q\n", sub)
+		fmt.Fprintf(streams.Stderr, "we config models model: unknown subcommand %q\n", sub)
 		return 2
 	}
 }
 
+// tokenSizeFlag accepts plain token counts or human sizes like 130K/1M.
+type tokenSizeFlag struct {
+	value int
+}
+
+func (f *tokenSizeFlag) String() string {
+	if f == nil {
+		return "0"
+	}
+	return strconv.Itoa(f.value)
+}
+
+func (f *tokenSizeFlag) Set(s string) error {
+	n, err := config.ParseTokenCount(s)
+	if err != nil {
+		// Keep negative integers for the model validation error path.
+		if v, aerr := strconv.Atoi(strings.TrimSpace(s)); aerr == nil {
+			f.value = v
+			return nil
+		}
+		return err
+	}
+	f.value = n
+	return nil
+}
+
 func runConfigModelSet(streams IO, sub string, args []string) int {
-	fs := flag.NewFlagSet("config model "+sub, flag.ContinueOnError)
+	fs := flag.NewFlagSet("config models model "+sub, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
-	var provider, id, name, api, baseURL, authRef, apiKeyEnv, path string
-	var contextWindow, maxTokens int
+	var provider, id, name, api, baseURL, authRef, apiKeyEnv, proxyURL, path, currency string
+	var contextWindow, maxTokens tokenSizeFlag
 	var thinking, tools, noComments bool
+	var inputCost, outputCost, cacheReadCost, cacheWriteCost float64
+	var powerWatts, energyPriceKWh, energyJPerToken float64
 	headers := headerFlags{}
 	fs.StringVar(&provider, "provider", "", "provider name")
 	fs.StringVar(&id, "id", "", "model identifier")
@@ -322,15 +355,24 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 	fs.StringVar(&baseURL, "base-url", "", "model-specific base URL override")
 	fs.StringVar(&authRef, "auth-ref", "", "model-specific auth reference")
 	fs.StringVar(&apiKeyEnv, "api-key-env", "", "model-specific credential env name")
-	fs.IntVar(&contextWindow, "context-window", 0, "context window size in tokens")
-	fs.IntVar(&maxTokens, "max-tokens", 0, "maximum output tokens")
+	fs.StringVar(&proxyURL, "proxy", "", "model HTTP/SOCKS5 proxy URL (http://[user:password@]host[:port] or socks5://[user:password@]host[:port]; empty clears)")
+	fs.Var(&contextWindow, "context-window", "context window size in tokens (K/M suffixes accepted, e.g. 130K, 1M)")
+	fs.Var(&maxTokens, "max-tokens", "maximum output tokens (K/M suffixes accepted)")
 	fs.BoolVar(&thinking, "thinking", false, "model supports thinking/reasoning")
 	fs.BoolVar(&tools, "tools", false, "model supports tool calls")
+	fs.Float64Var(&inputCost, "input-cost", 0, "API price per 1M uncached input tokens")
+	fs.Float64Var(&outputCost, "output-cost", 0, "API price per 1M output tokens")
+	fs.Float64Var(&cacheReadCost, "cache-read-cost", 0, "API price per 1M cache-hit input tokens")
+	fs.Float64Var(&cacheWriteCost, "cache-write-cost", 0, "API price per 1M cache-write input tokens")
+	fs.StringVar(&currency, "currency", "", "pricing currency code (default USD)")
+	fs.Float64Var(&powerWatts, "power-watts", 0, "local model power draw in watts (TDP or measured)")
+	fs.Float64Var(&energyPriceKWh, "energy-price-kwh", 0, "electricity price per kWh for local models")
+	fs.Float64Var(&energyJPerToken, "energy-j-per-token", 0, "calibrated energy per token in joules (local models)")
 	fs.Var(&headers, "header", "extra HTTP header key=value (repeatable)")
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config model %s: %v\n", sub, err)
+		fmt.Fprintf(streams.Stderr, "we config models model %s: %v\n", sub, err)
 		return 2
 	}
 	rest := fs.Args()
@@ -342,7 +384,7 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 		id = rest[0]
 	}
 	if strings.TrimSpace(provider) == "" || strings.TrimSpace(id) == "" {
-		fmt.Fprintf(streams.Stderr, "we config model %s: provider and model id are required\n", sub)
+		fmt.Fprintf(streams.Stderr, "we config models model %s: provider and model id are required\n", sub)
 		return 2
 	}
 	visited := map[string]bool{}
@@ -376,17 +418,44 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 		if visited["api-key-env"] {
 			m.APIKeyEnv = apiKeyEnv
 		}
+		if visited["proxy"] {
+			m.Proxy = strings.TrimSpace(proxyURL)
+		}
 		if visited["context-window"] {
-			m.ContextWindow = contextWindow
+			m.ContextWindow = contextWindow.value
 		}
 		if visited["max-tokens"] {
-			m.MaxTokens = maxTokens
+			m.MaxTokens = maxTokens.value
 		}
 		if visited["thinking"] {
 			m.Thinking = thinking
 		}
 		if visited["tools"] {
 			m.Tools = tools
+		}
+		if visited["input-cost"] {
+			m.InputCost = inputCost
+		}
+		if visited["output-cost"] {
+			m.OutputCost = outputCost
+		}
+		if visited["cache-read-cost"] {
+			m.CacheReadCost = cacheReadCost
+		}
+		if visited["cache-write-cost"] {
+			m.CacheWriteCost = cacheWriteCost
+		}
+		if visited["currency"] {
+			m.Currency = strings.ToUpper(strings.TrimSpace(currency))
+		}
+		if visited["power-watts"] {
+			m.PowerWatts = powerWatts
+		}
+		if visited["energy-price-kwh"] {
+			m.EnergyPriceKWh = energyPriceKWh
+		}
+		if visited["energy-j-per-token"] {
+			m.EnergyJPerToken = energyJPerToken
 		}
 		if len(headers) > 0 {
 			if m.Headers == nil {
@@ -402,31 +471,43 @@ func runConfigModelSet(streams IO, sub string, args []string) int {
 		return cfg.UpdateModel(provider, id, m)
 	})
 	if err != nil {
-		return printConfigError(streams, "we config model "+sub, err)
+		return printConfigError(streams, "we config models model "+sub, err)
 	}
 	fmt.Fprintf(streams.Stdout, "model %s: %s/%s\n", map[string]string{"add": "added", "edit": "updated"}[sub], provider, id)
 	return 0
 }
 
-func runConfigWizard(streams IO, args []string) int {
-	fs := flag.NewFlagSet("config wizard", flag.ContinueOnError)
+func runConfigModelsSave(streams IO, cmd, op string, args []string) int {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var opts config.WizardOptions
+	var proxyURL, providerProxyURL string
+	var contextWindow, maxTokens tokenSizeFlag
 	var path string
-	var noComments, apiKeyStdin, noDefault, probe bool
+	var noComments, apiKeyStdin, noDefault, probe, interactive bool
 	headers := headerFlags{}
 	fs.StringVar(&opts.Provider, "provider", "", "provider name")
 	fs.StringVar(&opts.API, "api", "", "API type (default for a new provider: anthropic-messages)")
 	fs.StringVar(&opts.BaseURL, "base-url", "", "provider API base URL")
 	fs.StringVar(&opts.AuthRef, "auth-ref", "", "auth.yaml/auth.json credential entry name")
 	fs.StringVar(&opts.APIKeyEnv, "api-key-env", "", "credential environment variable name")
+	fs.StringVar(&proxyURL, "proxy", "", "model HTTP/SOCKS5 proxy URL (http://[user:password@]host[:port] or socks5://[user:password@]host[:port]; empty clears)")
+	fs.StringVar(&providerProxyURL, "provider-proxy", "", "provider HTTP/SOCKS5 proxy URL (http://[user:password@]host[:port] or socks5://[user:password@]host[:port]; empty clears)")
 	fs.StringVar(&opts.Model, "model", "", "model identifier")
 	fs.StringVar(&opts.Name, "name", "", "human-readable model name")
 	fs.StringVar(&opts.ModelAPI, "model-api", "", "model-specific API override")
-	fs.IntVar(&opts.ContextWindow, "context-window", 0, "context window size in tokens")
-	fs.IntVar(&opts.MaxTokens, "max-tokens", 0, "maximum output tokens")
+	fs.Var(&contextWindow, "context-window", "context window size in tokens (K/M suffixes accepted, e.g. 130K, 1M)")
+	fs.Var(&maxTokens, "max-tokens", "maximum output tokens (K/M suffixes accepted)")
 	fs.BoolVar(&opts.Thinking, "thinking", false, "model supports thinking/reasoning")
 	fs.BoolVar(&opts.Tools, "tools", false, "model supports tool calls")
+	fs.Float64Var(&opts.InputCost, "input-cost", 0, "API price per 1M uncached input tokens")
+	fs.Float64Var(&opts.OutputCost, "output-cost", 0, "API price per 1M output tokens")
+	fs.Float64Var(&opts.CacheReadCost, "cache-read-cost", 0, "API price per 1M cache-hit input tokens")
+	fs.Float64Var(&opts.CacheWriteCost, "cache-write-cost", 0, "API price per 1M cache-write input tokens")
+	fs.StringVar(&opts.Currency, "currency", "", "pricing currency code (default USD)")
+	fs.Float64Var(&opts.PowerWatts, "power-watts", 0, "local model power draw in watts (TDP or measured)")
+	fs.Float64Var(&opts.EnergyPriceKWh, "energy-price-kwh", 0, "electricity price per kWh for local models")
+	fs.Float64Var(&opts.EnergyJPerToken, "energy-j-per-token", 0, "calibrated energy per token in joules (local models)")
 	fs.BoolVar(&opts.SetDefault, "set-default", true, "set the model as default-model")
 	fs.BoolVar(&noDefault, "no-default", false, "do not change default-model")
 	fs.StringVar(&opts.DefaultModel, "default-model", "", "default-model value: provider/model[:thinking], last, default or auto")
@@ -435,10 +516,21 @@ func runConfigWizard(streams IO, args []string) int {
 	fs.StringVar(&path, "path", "", "config file path")
 	fs.BoolVar(&noComments, "no-comments", false, "do not add YAML comments")
 	fs.BoolVar(&probe, "probe", false, "probe the provider base URL reachability after saving")
+	fs.BoolVar(&interactive, "interactive", false, "start the interactive model/provider wizard")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we config wizard: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "%s: %v\n", cmd, err)
 		return 2
 	}
+	opts.ContextWindow = contextWindow.value
+	opts.MaxTokens = maxTokens.value
+	visited := map[string]bool{}
+	fs.Visit(func(f *flag.Flag) { visited[f.Name] = true })
+	opts.ThinkingSet = visited["thinking"]
+	opts.ToolsSet = visited["tools"]
+	opts.ProxySet = visited["proxy"]
+	opts.Proxy = strings.TrimSpace(proxyURL)
+	opts.ProviderProxySet = visited["provider-proxy"]
+	opts.ProviderProxy = strings.TrimSpace(providerProxyURL)
 	rest := fs.Args()
 	if opts.Provider == "" && len(rest) > 0 {
 		opts.Provider = rest[0]
@@ -447,8 +539,25 @@ func runConfigWizard(streams IO, args []string) int {
 	if opts.Model == "" && len(rest) > 0 {
 		opts.Model = rest[0]
 	}
+	interactiveAllowed := map[string]bool{"interactive": true, "path": true, "no-comments": true, "probe": true}
+	hasDataFlag := false
+	fs.Visit(func(f *flag.Flag) {
+		if !interactiveAllowed[f.Name] {
+			hasDataFlag = true
+		}
+	})
+	if interactive {
+		if strings.TrimSpace(opts.Provider) != "" || strings.TrimSpace(opts.Model) != "" || hasDataFlag {
+			fmt.Fprintf(streams.Stderr, "%s: --interactive cannot be combined with model value flags or positional provider/model\n", cmd)
+			return 2
+		}
+		return runConfigWizardInteractive(streams, path, noComments, true)
+	}
+	if strings.TrimSpace(opts.Provider) == "" && strings.TrimSpace(opts.Model) == "" && !hasDataFlag && streamIsTerminal(streams) {
+		return runConfigWizardInteractive(streams, path, noComments, true)
+	}
 	if strings.TrimSpace(opts.Provider) == "" || strings.TrimSpace(opts.Model) == "" {
-		fmt.Fprintln(streams.Stderr, "we config wizard: --provider and --model are required")
+		fmt.Fprintf(streams.Stderr, "%s: --provider and --model are required (or --interactive on a TTY)\n", cmd)
 		return 2
 	}
 	opts.Headers = map[string]string(headers)
@@ -458,27 +567,38 @@ func runConfigWizard(streams IO, args []string) int {
 	if opts.DefaultModel != "" {
 		opts.SetDefault = true
 	}
+	if op == "edit" {
+		cfg, lerr := loadConfigForCLI(path)
+		if lerr != nil {
+			return printConfigError(streams, cmd, lerr)
+		}
+		if _, ok := cfg.Providers[opts.Provider]; !ok {
+			return printConfigError(streams, cmd, fmt.Errorf("unknown provider %q", opts.Provider))
+		}
+		if _, ok := cfg.Providers[opts.Provider].Models[opts.Model]; !ok {
+			return printConfigError(streams, cmd, fmt.Errorf("unknown model %q in provider %q", opts.Model, opts.Provider))
+		}
+	}
 	if apiKeyStdin {
 		data, err := io.ReadAll(streams.Stdin)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we config wizard: read stdin: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "%s: read stdin: %v\n", cmd, err)
 			return 1
 		}
 		opts.APIKey = strings.TrimSpace(string(data))
 		if opts.APIKey == "" {
-			fmt.Fprintln(streams.Stderr, "we config wizard: empty API key on stdin")
+			fmt.Fprintf(streams.Stderr, "%s: empty API key on stdin\n", cmd)
 			return 2
 		}
 	}
 	svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
 	cfg, err := svc.Wizard(opts)
 	if err != nil {
-		return printConfigError(streams, "we config wizard", err)
+		return printConfigError(streams, cmd, err)
 	}
-	fmt.Fprintf(streams.Stdout, "config written: %s\n", svc.FilePath())
-	fmt.Fprintf(streams.Stdout, "provider: %s (%s)\n", opts.Provider, cfg.Providers[opts.Provider].API)
-	fmt.Fprintf(streams.Stdout, "model: %s/%s\n", opts.Provider, opts.Model)
-	fmt.Fprintf(streams.Stdout, "default-model: %s\n", cfg.DefaultModel)
+	fmt.Fprintf(streams.Stdout, "model saved: provider=%s api=%s model=%s default=%s\n",
+		opts.Provider, cfg.Providers[opts.Provider].API, opts.Model, cfg.DefaultModel)
+	fmt.Fprintf(streams.Stdout, "config written: %s\n", config.ModelsPathFor(svc.FilePath()))
 	if opts.APIKey != "" {
 		authName := opts.AuthRef
 		if authName == "" {

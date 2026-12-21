@@ -8,6 +8,7 @@ import "github.com/azorg/we/internal/audit"
 
 ## Index
 
+- [Constants](#constants)
 - [func DefaultDir](#DefaultDir)
 - [func Digest](#Digest)
 - [func FilePath](#FilePath)
@@ -23,6 +24,25 @@ import "github.com/azorg/we/internal/audit"
   - [func (*Recorder) Close](#Recorder.Close)
   - [func (*Recorder) Path](#Recorder.Path)
   - [func (*Recorder) Record](#Recorder.Record)
+
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultAgentDirName"></a>
+<a name="DefaultSubdirName"></a>
+<a name="DefaultJournalFileName"></a>
+Default audit journal locations.
+
+```go
+const (
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultSubdirName is the audit subdirectory inside the agent directory.
+	DefaultSubdirName = "audit"
+	// DefaultJournalFileName is the audit journal filename.
+	DefaultJournalFileName = "audit.jsonl"
+)
+```
 
 <a name="DefaultDir"></a>
 ## func [DefaultDir](<audit.go#L41-L53>)

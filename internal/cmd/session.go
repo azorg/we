@@ -43,7 +43,7 @@ func resolveSessionDir(flagDir string, cfg config.Config) string {
 	if env := strings.TrimSpace(os.Getenv("WE_SESSION_DIR")); env != "" {
 		return env
 	}
-	if dir := strings.TrimSpace(cfg.SessionDir); dir != "" {
+	if dir := strings.TrimSpace(cfg.EffectiveSessionDir()); dir != "" {
 		return dir
 	}
 	return session.DefaultDir()
@@ -164,7 +164,7 @@ func (sessionApp) Run(ctx context.Context, streams IO, args []string) int {
 		var w io.Writer = streams.Stdout
 		var file *os.File
 		if len(rest) > 1 {
-			f, err := os.OpenFile(rest[1], os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+			f, err := os.OpenFile(rest[1], os.O_CREATE|os.O_WRONLY|os.O_TRUNC, DefaultFilePerm)
 			if err != nil {
 				fmt.Fprintf(streams.Stderr, "we session export: %v\n", err)
 				return 1

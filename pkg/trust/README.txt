@@ -1,6 +1,17 @@
 package trust // import "github.com/azorg/we/pkg/trust"
 
 
+CONSTANTS
+
+const (
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultTrustFile is the default trust store filename.
+	DefaultTrustFile = "trust.yaml"
+)
+    Default trust store locations.
+
+
 FUNCTIONS
 
 func Canonical(workspace string) (string, error)
@@ -33,6 +44,8 @@ const (
 	// Denied blocks project resources.
 	Denied Decision = "denied"
 )
+    Decision is a saved project trust decision.
+
 func Get(dir, workspace string) (Decision, error)
     Get returns the decision for workspace (Ask when none saved).
 

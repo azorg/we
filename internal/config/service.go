@@ -3,12 +3,14 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"sort"
 	"strings"
 
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/pkg/proxy"
 )
 
 // Service is the single configuration mutation service shared by the CLI
@@ -49,12 +51,39 @@ func (s *Service) Load() (Config, error) {
 	return cfg, nil
 }
 
-// Update loads the config, applies fn, validates and saves it atomically
-// while preserving YAML comments/order/unknown keys.
+// modelsPart returns the models-file portion of cfg for change detection.
+func modelsPart(c Config) ModelsFile {
+	return ModelsFile{
+		DefaultModel: c.DefaultModel,
+		DefaultRef:   c.DefaultRef,
+		LastModel:    c.LastModel,
+		Providers:    c.Providers,
+	}
+}
+
+// settingsPart returns the settings-file portion of cfg for change detection.
+func settingsPart(c Config) Config {
+	c.DefaultModel = ""
+	c.DefaultRef = ""
+	c.LastModel = ""
+	c.Providers = nil
+	return c
+}
+
+// Update loads the config, applies fn, validates and saves only the changed
+// file scope atomically while preserving YAML comments/order/unknown keys:
+// model/provider changes rewrite only models.yaml, settings changes rewrite
+// only config.yaml.
 func (s *Service) Update(fn func(*Config) error) (Config, error) {
 	cfg, err := s.Load()
 	if err != nil {
 		return cfg, err
+	}
+	cfg.Normalize()
+	modelsBefore, merr := json.Marshal(modelsPart(cfg))
+	settingsBefore, serr := json.Marshal(settingsPart(cfg))
+	if merr != nil || serr != nil {
+		return cfg, errors.New("config: snapshot update state")
 	}
 	if fn != nil {
 		if err := fn(&cfg); err != nil {
@@ -65,8 +94,23 @@ func (s *Service) Update(fn func(*Config) error) (Config, error) {
 	if err := cfg.Validate(); err != nil {
 		return cfg, err
 	}
+	modelsAfter, merr := json.Marshal(modelsPart(cfg))
+	settingsAfter, serr := json.Marshal(settingsPart(cfg))
+	if merr != nil || serr != nil {
+		return cfg, errors.New("config: snapshot update state")
+	}
 	noComments := s.NoComments
-	if err := Save(s.FilePath(), cfg, noComments); err != nil {
+	modelsChanged := string(modelsBefore) != string(modelsAfter)
+	settingsChanged := string(settingsBefore) != string(settingsAfter)
+	switch {
+	case modelsChanged && settingsChanged:
+		err = Save(s.FilePath(), cfg, noComments)
+	case modelsChanged:
+		err = SaveModels(s.FilePath(), cfg, noComments)
+	case settingsChanged:
+		err = SaveSettings(s.FilePath(), cfg, noComments)
+	}
+	if err != nil {
 		return cfg, err
 	}
 	return cfg, nil
@@ -131,7 +175,7 @@ func (c *Config) RemoveProvider(name string) error {
 	if prov, _, _, err := ParseModelRef(c.DefaultModel); err == nil && prov == name {
 		return fmt.Errorf("config: cannot remove provider %q: it is the default model provider", name)
 	}
-	if strings.TrimSpace(c.Provider) == name && strings.TrimSpace(c.Model) != "" {
+	if prov, _, _, err := ParseModelRef(c.DefaultRef); err == nil && prov == name {
 		return fmt.Errorf("config: cannot remove provider %q: it is the default model provider", name)
 	}
 	delete(c.Providers, name)
@@ -217,6 +261,78 @@ func (c *Config) UpdateModel(provider, id string, m Model) error {
 	return nil
 }
 
+// EnergyPatch describes optional changes to a model's local energy fields.
+type EnergyPatch struct {
+	// Clear resets power-watts, energy-price-kwh and energy-j-per-token to zero.
+	Clear bool
+
+	// PowerWatts, EnergyPriceKWh and EnergyJPerToken set fields when non-nil.
+	PowerWatts      *float64
+	EnergyPriceKWh  *float64
+	EnergyJPerToken *float64
+
+	// Currency optionally updates the model currency code.
+	Currency *string
+}
+
+// PatchModelEnergy applies patch to an explicit configured model.
+func (c *Config) PatchModelEnergy(ref string, patch EnergyPatch) error {
+	currency := ""
+	if patch.Currency != nil {
+		norm, err := NormalizeCurrency(*patch.Currency)
+		if err != nil {
+			return err
+		}
+		currency = norm
+	}
+	return c.MutateModel(ref, func(m *Model) error {
+		if patch.Clear {
+			m.PowerWatts = 0
+			m.EnergyPriceKWh = 0
+			m.EnergyJPerToken = 0
+		}
+		if patch.PowerWatts != nil {
+			m.PowerWatts = *patch.PowerWatts
+		}
+		if patch.EnergyPriceKWh != nil {
+			m.EnergyPriceKWh = *patch.EnergyPriceKWh
+		}
+		if patch.EnergyJPerToken != nil {
+			m.EnergyJPerToken = *patch.EnergyJPerToken
+		}
+		if patch.Currency != nil {
+			m.Currency = currency
+		}
+		return nil
+	})
+}
+
+// MutateModel resolves ref, applies fn to the explicit provider/model entry,
+// and stores the updated model back into the configuration.
+func (c *Config) MutateModel(ref string, fn func(*Model) error) error {
+	if fn == nil {
+		return errors.New("config: mutate model: callback is required")
+	}
+	r, err := c.Resolve(ref)
+	if err != nil {
+		return err
+	}
+	p, ok := c.Providers[r.Provider]
+	if !ok {
+		return fmt.Errorf("config: model %q is not an explicit configured model", ref)
+	}
+	m, ok := p.Models[r.Model]
+	if !ok {
+		return fmt.Errorf("config: unknown model %q in provider %q", r.Model, r.Provider)
+	}
+	if err := fn(&m); err != nil {
+		return err
+	}
+	p.Models[r.Model] = m
+	c.Providers[r.Provider] = p
+	return nil
+}
+
 // RemoveModel removes a model entry that is not referenced as default.
 func (c *Config) RemoveModel(provider, id string) error {
 	p, ok := c.Providers[provider]
@@ -229,7 +345,7 @@ func (c *Config) RemoveModel(provider, id string) error {
 	if prov, mod, _, err := ParseModelRef(c.DefaultModel); err == nil && prov == provider && mod == id {
 		return fmt.Errorf("config: cannot remove model %q: it is the default model", provider+"/"+id)
 	}
-	if strings.TrimSpace(c.Provider) == provider && strings.TrimSpace(c.Model) == id {
+	if prov, mod, _, err := ParseModelRef(c.DefaultRef); err == nil && prov == provider && mod == id {
 		return fmt.Errorf("config: cannot remove model %q: it is the default model", provider+"/"+id)
 	}
 	delete(p.Models, id)
@@ -238,17 +354,16 @@ func (c *Config) RemoveModel(provider, id string) error {
 }
 
 // SetDefaultModel sets default-model (provider/model[:thinking], last,
-// default or auto) and keeps legacy provider/model fields as the explicit
-// default reference.
+// default or auto) and preserves the explicit default reference in
+// default-ref when a selector is selected.
 func (c *Config) SetDefaultModel(ref string) error {
 	if special, ok := NormalizeDefaultModelSpecial(ref); ok {
-		if prov, mod, _, err := ParseModelRef(c.DefaultModel); err == nil {
-			c.Provider = prov
-			c.Model = mod
-		}
-		if strings.TrimSpace(c.Provider) == "" || strings.TrimSpace(c.Model) == "" {
-			c.Provider = llm.DefaultOpenCodeGoProvider
-			c.Model = llm.DefaultOpenCodeGoModel
+		if prov, mod, thinking, err := ParseModelRef(c.DefaultModel); err == nil {
+			normalized := prov + "/" + mod
+			if thinking != "" {
+				normalized += ":" + thinking
+			}
+			c.DefaultRef = normalized
 		}
 		c.DefaultModel = special
 		return nil
@@ -266,8 +381,7 @@ func (c *Config) SetDefaultModel(ref string) error {
 		return err
 	}
 	c.DefaultModel = r.Ref
-	c.Provider = r.Provider
-	c.Model = r.Model
+	c.DefaultRef = ""
 	c.LastModel = r.Ref
 	return nil
 }
@@ -282,33 +396,15 @@ type ProviderInfo struct {
 	Models    []string `json:"models,omitempty"`
 }
 
-// ListProviders returns sorted provider rows (including the implicit legacy
-// provider when no explicit providers are configured).
+// ListProviders returns sorted provider rows.
 func (c Config) ListProviders() []ProviderInfo {
-	if len(c.Providers) == 0 && strings.TrimSpace(c.Provider) != "" {
-		if api, err := legacyAPI(c.Provider); err == nil {
-			base := c.BaseURL
-			if base == "" {
-				base = llm.DefaultBaseURL(api)
-			}
-			models := []string{}
-			if strings.TrimSpace(c.Model) != "" {
-				models = append(models, c.Model)
-			}
-			authRef := ""
-			apiKeyEnv := ""
-			if c.Provider == llm.DefaultOpenCodeGoProvider {
-				apiKeyEnv = "OPENCODE_API_KEY"
-			}
-			return []ProviderInfo{{
-				Name:      c.Provider,
-				API:       api,
-				BaseURL:   base,
-				AuthRef:   authRef,
-				APIKeyEnv: apiKeyEnv,
-				Models:    models,
-			}}
-		}
+	if name, api, base, modelID, ok := c.implicitProvider(); ok {
+		return []ProviderInfo{{
+			Name:    name,
+			API:     api,
+			BaseURL: base,
+			Models:  []string{modelID},
+		}}
 	}
 	names := make([]string, 0, len(c.Providers))
 	for name := range c.Providers {
@@ -340,22 +436,58 @@ func (c Config) ListProviders() []ProviderInfo {
 	return out
 }
 
+// ProviderNames returns the sorted names of configured providers.
+func (c Config) ProviderNames() []string {
+	rows := c.ListProviders()
+	if len(rows) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(rows))
+	for _, row := range rows {
+		names = append(names, row.Name)
+	}
+	return names
+}
+
 // WizardOptions describes a CLI/TUI wizard update for one provider/model.
 type WizardOptions struct {
-	Provider      string
-	API           string
-	BaseURL       string
-	AuthRef       string
-	APIKeyEnv     string
-	Headers       map[string]string
-	Model         string
-	Name          string
-	ModelAPI      string
-	ContextWindow int
-	MaxTokens     int
-	Thinking      bool
-	Tools         bool
-	SetDefault    bool
+	Provider  string
+	API       string
+	BaseURL   string
+	AuthRef   string
+	APIKeyEnv string
+	Headers   map[string]string
+
+	// ProviderProxy sets providers.<name>.proxy when ProviderProxySet is true;
+	// an empty value clears the provider proxy.
+	ProviderProxy    string
+	ProviderProxySet bool
+
+	Model string
+
+	// Proxy sets providers.<name>.models.<id>.proxy when ProxySet is true;
+	// an empty value clears the model proxy.
+	Proxy    string
+	ProxySet bool
+
+	Name            string
+	ModelAPI        string
+	ContextWindow   int
+	MaxTokens       int
+	Thinking        bool
+	ThinkingSet     bool
+	Tools           bool
+	ToolsSet        bool
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
+	SetDefault      bool
+
 	// DefaultModel optionally overrides default-model (provider/model[:thinking],
 	// last, default or auto) when SetDefault is true.
 	DefaultModel string
@@ -397,6 +529,17 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 		if opts.APIKeyEnv != "" {
 			p.APIKeyEnv = opts.APIKeyEnv
 		}
+		if opts.ProviderProxySet {
+			raw := strings.TrimSpace(opts.ProviderProxy)
+			if raw == "" {
+				p.Proxy = ""
+			} else {
+				if _, perr := proxy.Parse(raw); perr != nil {
+					return fmt.Errorf("config: provider %q: invalid proxy: %w", opts.Provider, perr)
+				}
+				p.Proxy = raw
+			}
+		}
 		if len(opts.Headers) > 0 {
 			if p.Headers == nil {
 				p.Headers = map[string]string{}
@@ -417,17 +560,56 @@ func (s *Service) Wizard(opts WizardOptions) (Config, error) {
 		if opts.ModelAPI != "" {
 			m.API = opts.ModelAPI
 		}
+		if opts.ProxySet {
+			raw := strings.TrimSpace(opts.Proxy)
+			if raw == "" {
+				m.Proxy = ""
+			} else {
+				if _, perr := proxy.Parse(raw); perr != nil {
+					return fmt.Errorf("config: provider %q model %q: invalid proxy: %w", opts.Provider, opts.Model, perr)
+				}
+				m.Proxy = raw
+			}
+		}
 		if opts.ContextWindow > 0 {
 			m.ContextWindow = opts.ContextWindow
 		}
 		if opts.MaxTokens > 0 {
 			m.MaxTokens = opts.MaxTokens
 		}
-		if opts.Thinking {
+		if opts.ThinkingSet {
+			m.Thinking = opts.Thinking
+		} else if opts.Thinking {
 			m.Thinking = true
 		}
-		if opts.Tools {
+		if opts.ToolsSet {
+			m.Tools = opts.Tools
+		} else if opts.Tools {
 			m.Tools = true
+		}
+		if opts.InputCost > 0 {
+			m.InputCost = opts.InputCost
+		}
+		if opts.OutputCost > 0 {
+			m.OutputCost = opts.OutputCost
+		}
+		if opts.CacheReadCost > 0 {
+			m.CacheReadCost = opts.CacheReadCost
+		}
+		if opts.CacheWriteCost > 0 {
+			m.CacheWriteCost = opts.CacheWriteCost
+		}
+		if strings.TrimSpace(opts.Currency) != "" {
+			m.Currency = strings.ToUpper(strings.TrimSpace(opts.Currency))
+		}
+		if opts.PowerWatts > 0 {
+			m.PowerWatts = opts.PowerWatts
+		}
+		if opts.EnergyPriceKWh > 0 {
+			m.EnergyPriceKWh = opts.EnergyPriceKWh
+		}
+		if opts.EnergyJPerToken > 0 {
+			m.EnergyJPerToken = opts.EnergyJPerToken
 		}
 		if p.Models == nil {
 			p.Models = map[string]Model{}

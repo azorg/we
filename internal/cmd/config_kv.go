@@ -6,14 +6,178 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/azorg/we/internal/config"
-	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/tui"
+	"github.com/azorg/we/pkg/menu"
 )
+
+// legacyAliasTargets maps removed flat keys and old aliases to canonical paths.
+// The map exists only for error hints; aliases are never executed.
+var legacyAliasTargets = map[string]string{
+	"theme":                               "config:theme",
+	"lang":                                "config:ui.lang",
+	"ui.lang":                             "config:ui.lang",
+	"permission-mode":                     "config:permission-mode",
+	"permission_mode":                     "config:permission-mode",
+	"model":                               "models:default-model",
+	"default-model":                       "models:default-model",
+	"default-ref":                         "models:default-ref",
+	"last-model":                          "models:last-model",
+	"scrollbar":                           "config:fullscreen-scrollbar",
+	"fullscreen-scrollbar":                "config:fullscreen-scrollbar",
+	"scrolllines":                         "config:scroll-lines",
+	"scroll-lines":                        "config:scroll-lines",
+	"tpswindowseconds":                    "config:tps-window-seconds",
+	"tps-window-seconds":                  "config:tps-window-seconds",
+	"doubleescapeaction":                  "config:double-escape-action",
+	"double-escape-action":                "config:double-escape-action",
+	"hidethinkingblock":                   "config:hide-thinking-block",
+	"hide-thinking-block":                 "config:hide-thinking-block",
+	"enableskillcommands":                 "config:enable-skill-commands",
+	"enable-skill-commands":               "config:enable-skill-commands",
+	"max-tokens":                          "config:max-tokens",
+	"max-steps":                           "config:max-steps",
+	"auto-continue-at-usage-limit":        "config:auto-continue-at-usage-limit",
+	"log-level":                           "config:log-level",
+	"tui-mode":                            "config:tui-mode",
+	"quiet-startup":                       "config:quiet-startup",
+	"mouse":                               "config:mouse",
+	"session-dir":                         "config:session-dir",
+	"subagent-max-depth":                  "config:subagent-max-depth",
+	"strict-config":                       "config:strict-config",
+	"default-project-trust":               "config:default-project-trust",
+	"redaction.disable":                   "config:redaction.disable",
+	"redaction.entities":                  "config:redaction.entities",
+	"redaction.allowlist":                 "config:redaction.allowlist",
+	"redaction.tags":                      "config:redaction.tags",
+	"redaction.style":                     "config:redaction.style",
+	"redaction.markers.enabled":           "config:redaction.markers.enabled",
+	"redaction.markers.prefix":            "config:redaction.markers.prefix",
+	"redaction.markers.close":             "config:redaction.markers.close",
+	"redaction.markers.escape":            "config:redaction.markers.escape",
+	"compaction.enabled":                  "config:compaction.enabled",
+	"compaction.reserve-tokens":           "config:compaction.reserve-tokens",
+	"compaction.keep-recent-tokens":       "config:compaction.keep-recent-tokens",
+	"compaction.branch-summary":           "config:compaction.branch-summary",
+	"limits.bash-timeout-ms":              "config:limits.bash-timeout-ms",
+	"limits.bash-max-output-bytes":        "config:limits.bash-max-output-bytes",
+	"limits.read-max-bytes":               "config:limits.read-max-bytes",
+	"limits.search-max-lines":             "config:limits.search-max-lines",
+	"limits.llm-timeout-seconds":          "config:limits.llm-timeout-seconds",
+	"limits.extension-timeout-seconds":    "config:limits.extension-timeout-seconds",
+	"limits.session-max-tokens":           "config:limits.session-max-tokens",
+	"limits.session-max-cost":             "config:limits.session-max-cost",
+	"limits.session-max-duration-seconds": "config:limits.session-max-duration-seconds",
+	"limits.parallel-subagents":           "config:limits.parallel-subagents",
+	"limits.bash-memory-mb":               "config:limits.bash-memory-mb",
+	"limits.bash-process-max":             "config:limits.bash-process-max",
+	"limits.bash-file-size-mb":            "config:limits.bash-file-size-mb",
+}
+
+// legacyBranchAliasTargets maps old keys used with a branch prefix to the
+// canonical branch:path form.
+var legacyBranchAliasTargets = map[string]string{
+	"config:lang":                "config:ui.lang",
+	"config:permission_mode":     "config:permission-mode",
+	"config:model":               "models:default-model",
+	"config:default-model":       "models:default-model",
+	"config:default-ref":         "models:default-ref",
+	"config:last-model":          "models:last-model",
+	"config:scrollbar":           "config:fullscreen-scrollbar",
+	"config:scrolllines":         "config:scroll-lines",
+	"config:tpswindowseconds":    "config:tps-window-seconds",
+	"config:doubleescapeaction":  "config:double-escape-action",
+	"config:hidethinkingblock":   "config:hide-thinking-block",
+	"config:enableskillcommands": "config:enable-skill-commands",
+	"models:model":               "models:default-model",
+	"models:default_model":       "models:default-model",
+	"config:redaction.markers":   "config:redaction.markers.prefix",
+}
+
+// canonicalPathSuggestion returns the canonical path for a removed alias.
+func canonicalPathSuggestion(raw string) (string, bool) {
+	token := menu.NormalizeToken(raw)
+	lower := strings.ToLower(token)
+	if target, ok := legacyBranchAliasTargets[lower]; ok && target != lower {
+		return target, true
+	}
+	if target, ok := legacyAliasTargets[lower]; ok && target != lower {
+		return target, true
+	}
+	return "", false
+}
+
+func isProxyConfigPath(canonical string) bool {
+	lower := strings.ToLower(strings.TrimSpace(canonical))
+	return lower == "config:http-proxy" || strings.HasSuffix(lower, ".proxy")
+}
+
+func isSensitiveConfigPath(token string) bool {
+	lower := strings.ToLower(token)
+	if strings.HasPrefix(lower, "auth:entries.") {
+		return strings.HasSuffix(lower, ".key") || strings.HasSuffix(lower, ".token")
+	}
+	if strings.HasSuffix(lower, ".headers") || strings.HasSuffix(lower, ".oauth.client-secret") || strings.HasSuffix(lower, ".proxy") {
+		return true
+	}
+	return false
+}
+
+// validateConfigPath validates a canonical branch:path token against the menu
+// tree and the dynamic schema, returning the normalized path and sensitivity.
+func validateConfigPath(src *config.MenuSource, raw string) (string, bool, error) {
+	token := menu.NormalizeToken(raw)
+	if token == "" {
+		return "", false, fmt.Errorf("canonical path is required (want <branch>:<path>)")
+	}
+	if suggestion, ok := canonicalPathSuggestion(token); ok {
+		return "", false, fmt.Errorf("old alias %q is not supported; use canonical path %q", token, suggestion)
+	}
+	branchRaw, rest, ok := strings.Cut(token, ":")
+	branch := strings.ToLower(strings.TrimSpace(branchRaw))
+	if !ok || branch == "" {
+		if strings.EqualFold(token, "http-proxy") {
+			return "config:http-proxy", true, nil
+		}
+		if isConfigBranchName(strings.ToLower(token)) {
+			return "", false, fmt.Errorf("canonical path is required (want <branch>:<path>); use: we config show %s", token)
+		}
+		return "", false, fmt.Errorf("canonical path is required (want <branch>:<path>); got %q", token)
+	}
+	if !isConfigBranchName(branch) {
+		return "", false, fmt.Errorf("unknown branch %q in path %q (branches: config, models, keys, mcp, permissions, trust, auth)", branchRaw, token)
+	}
+	if strings.TrimSpace(rest) == "" {
+		return "", false, fmt.Errorf("canonical path %q is missing a leaf after %q:", token, branch)
+	}
+	canonical := branch + ":" + rest
+	sensitive := isSensitiveConfigPath(canonical)
+	tree := config.BuildMenuTree()
+	node, err := tree.Resolve(canonical)
+	if err == nil {
+		if node.Kind != menu.KindOption {
+			return "", false, fmt.Errorf("path %q is a %s, not an option", canonical, node.Kind)
+		}
+		return canonical, sensitive || node.Sensitive || node.ValueKind == menu.ValueSecret, nil
+	}
+	// Dynamic paths such as models:providers.<name>.api are not literal tree
+	// nodes; validate them through the source without modifying anything.
+	if _, serr := src.Get(canonical); serr != nil {
+		return "", false, fmt.Errorf("unknown path %q: %v", canonical, serr)
+	}
+	return canonical, sensitive, nil
+}
+
+func emitConfigSetWarnings(streams IO, path, value string) {
+	if path == "config:redaction.disable" && strings.EqualFold(strings.TrimSpace(value), "true") {
+		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction disabled; sensitive data may be sent to the LLM provider")
+	}
+	if path == "config:redaction.markers.prefix" &&
+		(value == "#[" || value == "#" || strings.HasPrefix(value, "#[")) {
+		fmt.Fprintln(streams.Stderr, "we config set: warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\")
+	}
+}
 
 func runConfigGet(streams IO, args []string) int {
 	fs := flag.NewFlagSet("config get", flag.ContinueOnError)
@@ -26,105 +190,27 @@ func runConfigGet(streams IO, args []string) int {
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we config get: key is required")
+		fmt.Fprintln(streams.Stderr, "we config get: canonical path is required (for example config:theme)")
 		return 2
 	}
-	cfg, err := loadConfigForCLI(path)
+	if len(rest) > 1 {
+		fmt.Fprintf(streams.Stderr, "we config get: unexpected argument %q\n", rest[1])
+		return 2
+	}
+	src := config.NewMenuSource(newConfigService(path, false))
+	canonical, sensitive, err := validateConfigPath(src, rest[0])
 	if err != nil {
-		return printConfigError(streams, "we config get", err)
-	}
-	key := strings.ToLower(strings.TrimSpace(rest[0]))
-	var value string
-	switch key {
-	case "theme":
-		value = cfg.Theme
-	case "permission-mode", "permission_mode":
-		value = cfg.PermissionMode
-	case "model", "default-model":
-		value = cfg.DefaultModel
-	case "last-model":
-		value = cfg.LastModel
-	case "provider":
-		value = cfg.Provider
-	case "base-url":
-		value = cfg.BaseURL
-	case "max-tokens":
-		value = strconv.Itoa(cfg.MaxTokens)
-	case "max-steps":
-		value = strconv.Itoa(cfg.MaxSteps)
-	case "log-level":
-		value = cfg.LogLevel
-	case "tui-mode":
-		value = cfg.TuiMode
-	case "quiet-startup":
-		value = cfg.QuietStartup
-	case "mouse":
-		value = strconv.FormatBool(cfg.Mouse)
-	case "session-dir":
-		value = cfg.SessionDir
-	case "fullscreen-scrollbar", "scrollbar":
-		value = cfg.FullscreenScrollbar
-	case "scroll-lines", "scrolllines":
-		value = strconv.Itoa(cfg.ScrollLines)
-	case "double-escape-action", "doubleescapeaction":
-		value = cfg.DoubleEscapeAction
-	case "hide-thinking-block", "hidethinkingblock":
-		value = strconv.FormatBool(cfg.HideThinkingBlock)
-	case "enable-skill-commands", "enableskillcommands":
-		value = strconv.FormatBool(cfg.EnableSkillCommands)
-	case "redaction.enabled":
-		value = strconv.FormatBool(cfg.Redaction.Enabled)
-	case "redaction.entities":
-		value = strings.Join(cfg.Redaction.Entities, ",")
-	case "redaction.allowlist":
-		value = strings.Join(cfg.Redaction.Allowlist, ",")
-	case "redaction.tags":
-		value = formatRedactionTags(cfg.Redaction.Tags)
-	case "compaction.enabled":
-		value = strconv.FormatBool(cfg.Compaction.Enabled)
-	case "compaction.reserve-tokens":
-		value = strconv.Itoa(cfg.Compaction.ReserveTokens)
-	case "compaction.keep-recent-tokens":
-		value = strconv.Itoa(cfg.Compaction.KeepRecentTokens)
-	case "compaction.branch-summary":
-		value = strconv.FormatBool(cfg.Compaction.BranchSummary)
-	case "ui.lang", "lang":
-		value = cfg.UI.Lang
-	case "subagent-max-depth":
-		value = strconv.Itoa(cfg.SubagentMaxDepth)
-	case "strict-config":
-		value = strconv.FormatBool(cfg.StrictConfig)
-	case "default-project-trust":
-		value = cfg.DefaultProjectTrust
-	case "limits.bash-timeout-ms":
-		value = strconv.Itoa(cfg.Limits.BashTimeoutMS)
-	case "limits.bash-max-output-bytes":
-		value = strconv.Itoa(cfg.Limits.BashMaxOutputBytes)
-	case "limits.read-max-bytes":
-		value = strconv.Itoa(cfg.Limits.ReadMaxBytes)
-	case "limits.search-max-lines":
-		value = strconv.Itoa(cfg.Limits.SearchMaxLines)
-	case "limits.llm-timeout-seconds":
-		value = strconv.Itoa(cfg.Limits.LLMTimeoutSeconds)
-	case "limits.extension-timeout-seconds":
-		value = strconv.Itoa(cfg.Limits.ExtensionTimeoutSeconds)
-	case "limits.session-max-tokens":
-		value = strconv.Itoa(cfg.Limits.SessionMaxTokens)
-	case "limits.session-max-cost":
-		value = strconv.FormatFloat(cfg.Limits.SessionMaxCost, 'f', -1, 64)
-	case "limits.session-max-duration-seconds":
-		value = strconv.Itoa(cfg.Limits.SessionMaxDurationSeconds)
-	case "limits.parallel-subagents":
-		value = strconv.Itoa(cfg.Limits.ParallelSubagents)
-	case "limits.bash-memory-mb":
-		value = strconv.Itoa(cfg.Limits.BashMemoryMB)
-	case "limits.bash-process-max":
-		value = strconv.Itoa(cfg.Limits.BashProcessMax)
-	case "limits.bash-file-size-mb":
-		value = strconv.Itoa(cfg.Limits.BashFileSizeMB)
-	default:
-		fmt.Fprintf(streams.Stderr, "we config get: unknown key %q\n", rest[0])
+		fmt.Fprintf(streams.Stderr, "we config get: %v\n", err)
 		return 2
+	}
+	if sensitive && !isProxyConfigPath(canonical) {
+		fmt.Fprintln(streams.Stdout, config.WizardMaskedSecret)
+		return 0
+	}
+	value, err := src.Get(canonical)
+	if err != nil {
+		fmt.Fprintf(streams.Stderr, "we config get: %v\n", err)
+		return 1
 	}
 	fmt.Fprintln(streams.Stdout, value)
 	return 0
@@ -142,247 +228,64 @@ func runConfigSet(streams IO, args []string) int {
 		return 2
 	}
 	rest := fs.Args()
-	if len(rest) < 2 {
-		fmt.Fprintln(streams.Stderr, "we config set: usage: we config set <key> <value>")
+	if len(rest) == 0 {
+		fmt.Fprintln(streams.Stderr, "we config set: canonical path is required (for example config:theme)")
 		return 2
 	}
-	key := strings.ToLower(strings.TrimSpace(rest[0]))
-	value := strings.Join(rest[1:], " ")
-	svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
-	_, err := svc.Update(func(c *config.Config) error {
-		switch key {
-		case "theme":
-			if !tui.IsKnownTheme(value) {
-				return fmt.Errorf("unknown theme %q (available: %s)", value, strings.Join(tui.ThemeNames(), ", "))
-			}
-			c.Theme = value
-		case "permission-mode", "permission_mode":
-			m, err := perm.ParseMode(value)
-			if err != nil {
-				return err
-			}
-			c.PermissionMode = string(m)
-		case "model", "default-model":
-			if err := c.SetDefaultModel(value); err != nil {
-				return err
-			}
-		case "last-model":
-			raw := strings.TrimSpace(value)
-			if raw == "" {
-				c.LastModel = ""
-				break
-			}
-			prov, mod, thinking, err := config.ParseModelRef(raw)
-			if err != nil {
-				return err
-			}
-			norm := prov + "/" + mod
-			if thinking != "" {
-				norm += ":" + thinking
-			}
-			c.LastModel = norm
-		case "max-tokens":
-			n, err := strconv.Atoi(value)
-			if err != nil {
-				return fmt.Errorf("max-tokens must be an integer")
-			}
-			c.MaxTokens = n
-		case "max-steps":
-			n, err := strconv.Atoi(value)
-			if err != nil {
-				return fmt.Errorf("max-steps must be an integer")
-			}
-			c.MaxSteps = n
-		case "log-level":
-			if !validLogLevel(value) {
-				return fmt.Errorf("invalid log-level %q (debug|info|warn|error)", value)
-			}
-			c.LogLevel = normalizeLogLevel(value)
-		case "tui-mode":
-			m := strings.ToLower(strings.TrimSpace(value))
-			if m != "fullscreen" && m != "regular" {
-				return fmt.Errorf("tui-mode must be fullscreen or regular")
-			}
-			c.TuiMode = m
-		case "quiet-startup":
-			m := strings.ToLower(strings.TrimSpace(value))
-			if m != "false" && m != "true" && m != "header" {
-				return fmt.Errorf("quiet-startup must be false, true or header")
-			}
-			c.QuietStartup = m
-		case "mouse":
-			b, err := strconv.ParseBool(value)
-			if err != nil {
-				return fmt.Errorf("mouse must be true or false")
-			}
-			c.Mouse = b
-		case "session-dir":
-			c.SessionDir = value
-		case "fullscreen-scrollbar", "scrollbar":
-			m := strings.ToLower(strings.TrimSpace(value))
-			if m != "auto" && m != "always" && m != "hidden" {
-				return fmt.Errorf("fullscreen-scrollbar must be auto, always or hidden")
-			}
-			c.FullscreenScrollbar = m
-		case "scroll-lines", "scrolllines":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 1 || n > 3 {
-				return fmt.Errorf("scroll-lines must be an integer 1..3")
-			}
-			c.ScrollLines = n
-		case "double-escape-action", "doubleescapeaction":
-			m := strings.ToLower(strings.TrimSpace(value))
-			if m != "tree" && m != "fork" && m != "none" {
-				return fmt.Errorf("double-escape-action must be tree, fork or none")
-			}
-			c.DoubleEscapeAction = m
-		case "hide-thinking-block", "hidethinkingblock":
-			b, err := strconv.ParseBool(value)
-			if err != nil {
-				return fmt.Errorf("hide-thinking-block must be true or false")
-			}
-			c.HideThinkingBlock = b
-		case "enable-skill-commands", "enableskillcommands":
-			b, err := strconv.ParseBool(value)
-			if err != nil {
-				return fmt.Errorf("enable-skill-commands must be true or false")
-			}
-			c.EnableSkillCommands = b
-		case "redaction.enabled":
-			b, err := strconv.ParseBool(value)
-			if err != nil {
-				return fmt.Errorf("redaction.enabled must be true or false")
-			}
-			c.Redaction.Enabled = b
-		case "redaction.entities":
-			c.Redaction.Entities = splitCSV(value)
-		case "redaction.allowlist":
-			if strings.TrimSpace(value) == "" {
-				c.Redaction.Allowlist = nil
-			} else {
-				c.Redaction.Allowlist = splitCSV(value)
-			}
-		case "redaction.tags":
-			c.Redaction.Tags = parseRedactionTags(value)
-		case "compaction.enabled":
-			b, err := strconv.ParseBool(value)
-			if err != nil {
-				return fmt.Errorf("compaction.enabled must be true or false")
-			}
-			c.Compaction.Enabled = b
-		case "compaction.branch-summary":
-			b, err := strconv.ParseBool(value)
-			if err != nil {
-				return fmt.Errorf("compaction.branch-summary must be true or false")
-			}
-			c.Compaction.BranchSummary = b
-		case "compaction.reserve-tokens":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 0 {
-				return fmt.Errorf("compaction.reserve-tokens must be a non-negative integer")
-			}
-			c.Compaction.ReserveTokens = n
-		case "compaction.keep-recent-tokens":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 0 {
-				return fmt.Errorf("compaction.keep-recent-tokens must be a non-negative integer")
-			}
-			c.Compaction.KeepRecentTokens = n
-		case "ui.lang", "lang":
-			m := strings.ToLower(strings.TrimSpace(value))
-			if m != "auto" && m != "ru" && m != "en" {
-				return fmt.Errorf("ui.lang must be auto, ru or en")
-			}
-			c.UI.Lang = m
-		case "subagent-max-depth":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 1 {
-				return fmt.Errorf("subagent-max-depth must be an integer >= 1")
-			}
-			c.SubagentMaxDepth = n
-		case "strict-config":
-			b, err := strconv.ParseBool(value)
-			if err != nil {
-				return fmt.Errorf("strict-config must be true or false")
-			}
-			c.StrictConfig = b
-		case "default-project-trust":
-			m := strings.ToLower(strings.TrimSpace(value))
-			if m != "ask" && m != "trusted" && m != "denied" {
-				return fmt.Errorf("default-project-trust must be ask, trusted or denied")
-			}
-			c.DefaultProjectTrust = m
-		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
-			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds", "limits.parallel-subagents":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 1 {
-				return fmt.Errorf("%s must be a positive integer", key)
-			}
-			switch key {
-			case "limits.bash-timeout-ms":
-				c.Limits.BashTimeoutMS = n
-			case "limits.bash-max-output-bytes":
-				c.Limits.BashMaxOutputBytes = n
-			case "limits.read-max-bytes":
-				c.Limits.ReadMaxBytes = n
-			case "limits.search-max-lines":
-				c.Limits.SearchMaxLines = n
-			case "limits.llm-timeout-seconds":
-				c.Limits.LLMTimeoutSeconds = n
-			case "limits.extension-timeout-seconds":
-				c.Limits.ExtensionTimeoutSeconds = n
-			case "limits.parallel-subagents":
-				c.Limits.ParallelSubagents = n
-			}
-		case "limits.session-max-tokens":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 0 {
-				return fmt.Errorf("limits.session-max-tokens must be a non-negative integer")
-			}
-			c.Limits.SessionMaxTokens = n
-		case "limits.session-max-cost":
-			f, err := strconv.ParseFloat(value, 64)
-			if err != nil || f < 0 {
-				return fmt.Errorf("limits.session-max-cost must be a non-negative number")
-			}
-			c.Limits.SessionMaxCost = f
-		case "limits.session-max-duration-seconds":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 0 {
-				return fmt.Errorf("limits.session-max-duration-seconds must be a non-negative integer")
-			}
-			c.Limits.SessionMaxDurationSeconds = n
-		case "limits.bash-memory-mb":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 0 {
-				return fmt.Errorf("limits.bash-memory-mb must be a non-negative integer")
-			}
-			c.Limits.BashMemoryMB = n
-		case "limits.bash-process-max":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 0 {
-				return fmt.Errorf("limits.bash-process-max must be a non-negative integer")
-			}
-			c.Limits.BashProcessMax = n
-		case "limits.bash-file-size-mb":
-			n, err := strconv.Atoi(value)
-			if err != nil || n < 0 {
-				return fmt.Errorf("limits.bash-file-size-mb must be a non-negative integer")
-			}
-			c.Limits.BashFileSizeMB = n
-		default:
-			return fmt.Errorf("unknown or unsupported key %q", rest[0])
-		}
-		return nil
-	})
+	hasValue := len(rest) >= 2
+	value := ""
+	if hasValue {
+		value = strings.Join(rest[1:], " ")
+	}
+	svc := newConfigService(path, noComments)
+	src := config.NewMenuSource(svc)
+	canonical, sensitive, err := validateConfigPath(src, rest[0])
 	if err != nil {
-		return printConfigError(streams, "we config set", err)
+		fmt.Fprintf(streams.Stderr, "we config set: %v\n", err)
+		return 2
 	}
-	fmt.Fprintf(streams.Stdout, "%s: %s\n", key, value)
-	recordAuditEvent("config", key, "config_set", "info")
-	if key == "redaction.enabled" && strings.EqualFold(value, "false") {
-		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction disabled; sensitive data may be sent to the LLM provider")
+	if !hasValue {
+		if !streamIsTerminal(streams) {
+			fmt.Fprintf(streams.Stderr, "we config set: value is required for %s in non-interactive mode; use: we config set %s <value>\n", canonical, canonical)
+			return 2
+		}
+		if sensitive {
+			secret, rerr := readConfigSecret(streams, canonical)
+			if rerr != nil {
+				return configInputError(streams, "we config set", rerr)
+			}
+			value = secret
+		} else {
+			v, cancelled, ierr := runConfigValueInteractive(streams, src, canonical)
+			if ierr != nil {
+				return configInputError(streams, "we config set", ierr)
+			}
+			if cancelled {
+				fmt.Fprintln(streams.Stdout, "config set cancelled")
+				return 0
+			}
+			value = v
+		}
 	}
+	if err := src.Set(canonical, value); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config set: %v\n", err)
+		return 1
+	}
+	if sensitive {
+		fmt.Fprintf(streams.Stdout, "%s: %s\n", canonical, config.WizardMaskedSecret)
+	} else {
+		fmt.Fprintf(streams.Stdout, "%s: %s\n", canonical, value)
+	}
+	if canonical == "config:redaction.disable" {
+		codeEvent := "redaction_enabled"
+		if strings.EqualFold(strings.TrimSpace(value), "true") {
+			codeEvent = "redaction_disabled"
+		}
+		recordAuditEvent("redaction", "config:redaction.disable", codeEvent, "info")
+	} else {
+		recordAuditEvent("config", canonical, "config_set", "info")
+	}
+	emitConfigSetWarnings(streams, canonical, value)
 	return 0
 }
 
@@ -399,170 +302,26 @@ func runConfigUnset(streams IO, args []string) int {
 	}
 	rest := fs.Args()
 	if len(rest) == 0 {
-		fmt.Fprintln(streams.Stderr, "we config unset: key is required")
+		fmt.Fprintln(streams.Stderr, "we config unset: canonical path is required (for example config:theme)")
 		return 2
 	}
-	key := strings.ToLower(strings.TrimSpace(rest[0]))
-	svc := &config.Service{Dir: config.DefaultDir(), Path: path, NoComments: noComments}
-	_, err := svc.Update(func(c *config.Config) error {
-		switch key {
-		case "theme":
-			c.Theme = "dark"
-		case "permission-mode", "permission_mode":
-			c.PermissionMode = "chat"
-		case "model", "default-model":
-			def := config.Default()
-			c.DefaultModel = def.DefaultModel
-			c.Provider = def.Provider
-			c.Model = def.Model
-		case "last-model":
-			c.LastModel = ""
-		case "max-tokens":
-			c.MaxTokens = config.Default().MaxTokens
-		case "max-steps":
-			c.MaxSteps = config.Default().MaxSteps
-		case "log-level":
-			c.LogLevel = config.Default().LogLevel
-		case "tui-mode":
-			c.TuiMode = "fullscreen"
-		case "quiet-startup":
-			c.QuietStartup = "false"
-		case "mouse":
-			c.Mouse = true
-		case "session-dir":
-			c.SessionDir = ""
-		case "fullscreen-scrollbar", "scrollbar":
-			c.FullscreenScrollbar = "always"
-		case "scroll-lines", "scrolllines":
-			c.ScrollLines = 3
-		case "double-escape-action", "doubleescapeaction":
-			c.DoubleEscapeAction = "tree"
-		case "hide-thinking-block", "hidethinkingblock":
-			c.HideThinkingBlock = false
-		case "enable-skill-commands", "enableskillcommands":
-			c.EnableSkillCommands = true
-		case "redaction.entities":
-			c.Redaction.Entities = nil
-		case "redaction.allowlist":
-			c.Redaction.Allowlist = nil
-		case "redaction.tags":
-			c.Redaction.Tags = nil
-		case "redaction.enabled":
-			c.Redaction.Enabled = true
-		case "compaction.enabled":
-			c.Compaction.Enabled = true
-		case "compaction.reserve-tokens":
-			c.Compaction.ReserveTokens = config.Default().Compaction.ReserveTokens
-		case "compaction.keep-recent-tokens":
-			c.Compaction.KeepRecentTokens = 0
-		case "compaction.branch-summary":
-			c.Compaction.BranchSummary = false
-		case "ui.lang", "lang":
-			c.UI.Lang = config.Default().UI.Lang
-		case "subagent-max-depth":
-			c.SubagentMaxDepth = config.Default().SubagentMaxDepth
-		case "strict-config":
-			c.StrictConfig = config.Default().StrictConfig
-		case "default-project-trust":
-			c.DefaultProjectTrust = config.Default().DefaultProjectTrust
-		case "limits.bash-timeout-ms", "limits.bash-max-output-bytes", "limits.read-max-bytes",
-			"limits.search-max-lines", "limits.llm-timeout-seconds", "limits.extension-timeout-seconds", "limits.parallel-subagents",
-			"limits.session-max-tokens", "limits.session-max-cost", "limits.session-max-duration-seconds",
-			"limits.bash-memory-mb", "limits.bash-process-max", "limits.bash-file-size-mb":
-			c.Limits = config.Default().Limits
-		default:
-			return fmt.Errorf("unknown or non-resettable key %q", rest[0])
-		}
-		return nil
-	})
+	if len(rest) > 1 {
+		fmt.Fprintf(streams.Stderr, "we config unset: unexpected argument %q\n", rest[1])
+		return 2
+	}
+	src := config.NewMenuSource(newConfigService(path, noComments))
+	canonical, _, err := validateConfigPath(src, rest[0])
 	if err != nil {
-		return printConfigError(streams, "we config unset", err)
+		fmt.Fprintf(streams.Stderr, "we config unset: %v\n", err)
+		return 2
 	}
-	fmt.Fprintf(streams.Stdout, "reset: %s\n", key)
-	recordAuditEvent("config", key, "config_unset", "info")
+	if err := src.Unset(canonical); err != nil {
+		fmt.Fprintf(streams.Stderr, "we config unset: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(streams.Stdout, "reset: %s\n", canonical)
+	recordAuditEvent("config", canonical, "config_unset", "info")
 	return 0
-}
-
-func splitCSV(raw string) []string {
-	var out []string
-	for _, part := range strings.Split(raw, ",") {
-		part = strings.TrimSpace(part)
-		if part != "" {
-			out = append(out, part)
-		}
-	}
-	return out
-}
-
-func parseRedactionTags(raw string) map[string]string {
-	out := map[string]string{}
-	for _, part := range splitCSV(raw) {
-		k, v, ok := strings.Cut(part, ":")
-		if !ok {
-			k, v, ok = strings.Cut(part, "=")
-		}
-		if !ok {
-			k, v = part, "CUSTOM"
-		}
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		if k == "" {
-			continue
-		}
-		if v == "" {
-			v = "CUSTOM"
-		}
-		out[k] = strings.ToUpper(v)
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
-}
-
-func formatRedactionTags(tags map[string]string) string {
-	if len(tags) == 0 {
-		return ""
-	}
-	keys := make([]string, 0, len(tags))
-	for k := range tags {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, k+":"+tags[k])
-	}
-	return strings.Join(parts, ",")
-}
-
-func runConfigTheme(streams IO, args []string) int {
-	if len(args) == 0 {
-		fmt.Fprintln(streams.Stderr, "usage: we config theme <list|show|set <name>>")
-		return 2
-	}
-	switch args[0] {
-	case "list":
-		for _, name := range tui.ThemeNames() {
-			fmt.Fprintln(streams.Stdout, name)
-		}
-		return 0
-	case "show":
-		cfg, err := config.Load("")
-		if err != nil {
-			return printConfigError(streams, "we config theme show", err)
-		}
-		fmt.Fprintln(streams.Stdout, cfg.Theme)
-		return 0
-	case "set":
-		if len(args) < 2 {
-			fmt.Fprintln(streams.Stderr, "we config theme set: theme name is required")
-			return 2
-		}
-		return runConfigSet(streams, []string{"theme", args[1]})
-	default:
-		fmt.Fprintf(streams.Stderr, "we config theme: unknown subcommand %q\n", args[0])
-		return 2
-	}
 }
 
 // EOF: "config_kv.go"

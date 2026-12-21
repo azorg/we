@@ -250,4 +250,120 @@ func Test_MatchPatternDirectoryGlob(t *testing.T) {
 	}
 }
 
+func Test_ParseDirectivesAndModeAliases(t *testing.T) {
+	for _, tc := range []struct {
+		in   string
+		want Mode
+	}{
+		{"read-all", ModeAsk}, {"read_all", ModeAsk}, {"readall", ModeAsk},
+		{"all", ModeFullAccess}, {"READ-ALL", ModeAsk}, {"ALL", ModeFullAccess},
+	} {
+		if got, err := ParseMode(tc.in); err != nil || got != tc.want {
+			t.Errorf("ParseMode(%q) = %q err=%v, want %q", tc.in, got, err, tc.want)
+		}
+	}
+	dir, ok := ParseDirective("read-all")
+	if !ok || dir.Name != DirectiveReadAll || dir.Resource != DirectiveResource || len(dir.Tools) != 4 {
+		t.Fatalf("read-all directive = %+v ok=%v", dir, ok)
+	}
+	for _, tool := range []string{"read", "grep", "find", "ls"} {
+		found := false
+		for _, got := range dir.Tools {
+			if got == tool {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("read-all missing tool %q: %v", tool, dir.Tools)
+		}
+	}
+	allDir, ok := ParseDirective("all")
+	if !ok || allDir.Name != DirectiveAll || allDir.Resource != DirectiveResource || len(allDir.Tools) != 7 {
+		t.Fatalf("all directive = %+v ok=%v", allDir, ok)
+	}
+	if _, ok := ParseDirective("bogus"); ok {
+		t.Errorf("bogus directive accepted")
+	}
+}
+
+func Test_ServiceGrantRevokeDirectives(t *testing.T) {
+	dir := t.TempDir()
+	ws := t.TempDir()
+	svc, err := NewService(dir, ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, err := svc.GrantDirective(Project, "read-all", "", Allow)
+	if err != nil || len(rules) != 4 {
+		t.Fatalf("GrantDirective read-all = %d rules err=%v", len(rules), err)
+	}
+	for _, rule := range rules {
+		if rule.Resource != DirectiveResource || rule.Effect != Allow || rule.Scope != Project {
+			t.Errorf("read-all rule = %+v", rule)
+		}
+	}
+	for _, tool := range []string{"read", "grep", "find", "ls"} {
+		if eff, _, matched := svc.Decide(tool, "src/nested/file.txt"); !matched || eff != Allow {
+			t.Errorf("%s subtree decide = %q matched=%v", tool, eff, matched)
+		}
+	}
+	if _, _, matched := svc.Decide("read", "top.txt"); !matched {
+		t.Errorf("read-all did not match root file")
+	}
+	if _, _, matched := svc.Decide("write", "src/a.txt"); matched {
+		t.Errorf("read-all granted write")
+	}
+	if _, _, matched := svc.Decide("bash", "echo hi"); matched {
+		t.Errorf("read-all granted bash")
+	}
+	// Persisted project rules survive a restart.
+	svc2, _ := NewService(dir, ws)
+	if eff, _, matched := svc2.Decide("find", "deep/dir"); !matched || eff != Allow {
+		t.Errorf("persisted read-all decide = %q matched=%v", eff, matched)
+	}
+	// Custom resource restricts the expanded rules.
+	custom, err := svc2.GrantDirective(Session, "read-all", "src/**", Allow)
+	if err != nil || len(custom) != 4 || custom[0].Resource != "src/**" {
+		t.Fatalf("custom read-all = %+v err=%v", custom, err)
+	}
+	// Deny directive wins over allow rules and covers all built-in tools.
+	if _, err := svc2.GrantDirective(Project, "all", "", Deny); err != nil {
+		t.Fatal(err)
+	}
+	if eff, _, matched := svc2.Decide("write", "src/a.txt"); !matched || eff != Deny {
+		t.Errorf("deny all decide = %q matched=%v", eff, matched)
+	}
+	// Revoke all removes project read-all and deny-all directive rules.
+	removed, err := svc2.RevokeDirective(Project, "all", "")
+	if err != nil || removed != 11 {
+		t.Errorf("RevokeDirective project all = %d err=%v, want 11", removed, err)
+	}
+	if _, _, matched := svc2.Decide("find", "deep/dir"); matched {
+		t.Errorf("revoked read-all still matches")
+	}
+	// User all allow grants all built-in tools; project scope is now empty.
+	if _, err := svc2.GrantDirective(User, "all", "", Allow); err != nil {
+		t.Fatal(err)
+	}
+	if eff, _, matched := svc2.Decide("bash", "echo hi"); !matched || eff != Allow {
+		t.Errorf("user all bash decide = %q matched=%v", eff, matched)
+	}
+	if eff, _, matched := svc2.Decide("write", "src/a.txt"); !matched || eff != Allow {
+		t.Errorf("user all write decide = %q matched=%v", eff, matched)
+	}
+	removed, err = svc2.RevokeDirective(User, "all", "")
+	if err != nil || removed != 7 {
+		t.Errorf("RevokeDirective user all = %d err=%v", removed, err)
+	}
+	if _, _, matched := svc2.Decide("bash", "echo hi"); matched {
+		t.Errorf("revoked user all still matches")
+	}
+	if _, err := svc2.GrantDirective(Project, "bogus", "", Allow); err == nil {
+		t.Errorf("unknown directive accepted")
+	}
+	if _, err := svc2.RevokeDirective(Project, "bogus", ""); err == nil {
+		t.Errorf("unknown directive revoke accepted")
+	}
+}
+
 // EOF: "service_test.go"

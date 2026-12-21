@@ -1,0 +1,16 @@
+name: firefox
+version: 0.1.0
+api_version: "1"
+runtime: mcp
+description:
+  en: Firefox browser access through WebDriver BiDi (MCP stdio server)
+  ru: Доступ к браузеру Firefox через WebDriver BiDi (MCP-сервер stdio)
+entry: servers.yaml
+permissions:
+  exec:
+    - firefox
+    - firefox-esr
+    - we-mcp-firefox
+  net:
+    - 127.0.0.1
+provides: {}

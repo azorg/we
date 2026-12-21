@@ -226,7 +226,7 @@ func Test_GuardSymlinkAndProtectedPaths(t *testing.T) {
 
 func Test_GuardBashSanitizedEnv(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("OPENCODE_API_KEY", "super-secret-key")
+	t.Setenv("ANTHROPIC_API_KEY", "super-secret-key")
 	t.Setenv("MY_TOKEN", "token-secret")
 	t.Setenv("WE_AGENT_DIR", dir)
 	reg := NewBuiltins()

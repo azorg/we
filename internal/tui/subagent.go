@@ -1,0 +1,1054 @@
+// File: "subagent.go"
+
+package tui
+
+import (
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/pkg/bytesize"
+	"github.com/azorg/we/pkg/markdown"
+)
+
+const (
+	// maxSubagentTranscriptLines bounds the in-memory transcript buffer kept
+	// for each subagent (SPEC-T §2.1.9, ADR-0026 §3.7).
+	maxSubagentTranscriptLines = 2000
+	// maxSubagentStreamBytes bounds the live streaming tail kept before it is
+	// flushed into the bounded transcript, so a subagent cannot grow memory
+	// without limit before turn_end.
+	maxSubagentStreamBytes = 256 * 1024
+)
+
+// subagentViewLine is one logical transcript line shown on a subagent tab.
+type subagentViewLine struct {
+	text  string
+	group string
+}
+
+// subagentState holds the live observation state of one subagent run.
+type subagentState struct {
+	info           core.SubagentInfo
+	usage          core.Usage
+	lines          []string
+	toolEntries    []toolEntry
+	streamText     string
+	streamThinking string
+	lastTool       string
+	startedAt      time.Time
+	finishedAt     time.Time
+	tps            tokenRateTracker
+}
+
+// tabHitZone is one clickable tab item on the subagent tab bar.
+type tabHitZone struct {
+	Row   int
+	Col   int
+	Width int
+	ID    string
+}
+
+func (s *session) subagentByID(id string) *subagentState {
+	if s.subagents == nil || id == "" {
+		return nil
+	}
+	return s.subagents[id]
+}
+
+// resetSubagents drops all subagent observation state for the next main turn.
+func (s *session) resetSubagents() {
+	s.subagents = nil
+	s.subagentOrder = nil
+	s.observing = ""
+	s.subPromptExpanded = false
+	s.subPromptRuleRow = 0
+	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
+	s.subBadgeFooterLine = 0
+	s.tabHits = nil
+	if s.picker == "subagents" {
+		s.picker = ""
+		s.pickerSubagentIDs = nil
+		s.pickerItems = nil
+		s.pickerIdx = 0
+	}
+}
+
+func (s *session) ensureSubagent(id string) *subagentState {
+	if s.subagents == nil {
+		s.subagents = map[string]*subagentState{}
+	}
+	st := s.subagents[id]
+	if st != nil {
+		return st
+	}
+	st = &subagentState{info: core.SubagentInfo{ID: id}}
+	s.subagents[id] = st
+	for _, existing := range s.subagentOrder {
+		if existing == id {
+			return st
+		}
+	}
+	// Keep a stable order independent of parallel event arrival: ids are
+	// assigned in tool-call order (s1, s2, ...; nested s1.1).
+	pos := len(s.subagentOrder)
+	for i, existing := range s.subagentOrder {
+		if subagentIDLess(id, existing) {
+			pos = i
+			break
+		}
+	}
+	s.subagentOrder = append(s.subagentOrder, "")
+	copy(s.subagentOrder[pos+1:], s.subagentOrder[pos:])
+	s.subagentOrder[pos] = id
+	return st
+}
+
+// subagentIDLess compares identifiers numerically per dot segment so s2 sorts
+// before s10 and s1.1 sorts between s1 and s2.
+func subagentIDLess(a, b string) bool {
+	as := strings.Split(strings.TrimPrefix(a, "s"), ".")
+	bs := strings.Split(strings.TrimPrefix(b, "s"), ".")
+	for i := 0; i < len(as) && i < len(bs); i++ {
+		an, aerr := strconv.Atoi(as[i])
+		bn, berr := strconv.Atoi(bs[i])
+		if aerr == nil && berr == nil {
+			if an != bn {
+				return an < bn
+			}
+			continue
+		}
+		if as[i] != bs[i] {
+			return as[i] < bs[i]
+		}
+	}
+	return len(as) < len(bs)
+}
+
+func (st *subagentState) appendLines(lines ...string) {
+	for _, line := range lines {
+		st.lines = append(st.lines, sanitize(line))
+	}
+	if extra := len(st.lines) - maxSubagentTranscriptLines; extra > 0 {
+		st.lines = append([]string(nil), st.lines[extra:]...)
+	}
+}
+
+func (s *session) flushSubagentToolEntries(st *subagentState) {
+	for _, e := range st.toolEntries {
+		st.appendLines(s.renderToolEntry(e)...)
+	}
+	st.toolEntries = nil
+}
+
+func (s *session) flushSubagentThinking(st *subagentState) {
+	text := strings.TrimRight(st.streamThinking, "\n")
+	st.streamThinking = ""
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if i == 0 {
+			st.appendLines("thinking: " + line)
+			continue
+		}
+		st.appendLines("  " + line)
+	}
+}
+
+func (s *session) flushSubagentStreamText(st *subagentState, fallback string) {
+	text := st.streamText
+	if strings.TrimSpace(text) == "" {
+		text = fallback
+	}
+	st.streamText = ""
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	st.appendLines(strings.Split(strings.TrimRight(text, "\n"), "\n")...)
+}
+
+func (s *session) flushSubagentStreams(st *subagentState, fallback string) {
+	s.flushSubagentToolEntries(st)
+	s.flushSubagentThinking(st)
+	s.flushSubagentStreamText(st, fallback)
+}
+
+// appendSubagentStreamDelta appends a streaming delta and flushes the buffer
+// into the bounded transcript before it can grow past the live byte cap.
+func (s *session) appendSubagentStreamDelta(st *subagentState, delta string, thinking bool) {
+	if thinking {
+		st.streamThinking += delta
+		if len(st.streamThinking) > maxSubagentStreamBytes {
+			s.flushSubagentThinking(st)
+		}
+		return
+	}
+	st.streamText += delta
+	if len(st.streamText) > maxSubagentStreamBytes {
+		s.flushSubagentStreamText(st, "")
+	}
+}
+
+// subagentTranscriptLines builds the logical lines shown on a subagent tab.
+// The same sequence is used for rendering and transcript search so search
+// matches and highlighting stay consistent (REQ-TUI-032, SPEC-T §2.1.9 г).
+func (s *session) subagentTranscriptLines(st *subagentState, hiddenThinkingText string) []subagentViewLine {
+	if st == nil {
+		return nil
+	}
+	out := make([]subagentViewLine, 0, len(st.lines)+len(st.toolEntries))
+	for _, line := range st.lines {
+		out = append(out, subagentViewLine{text: line})
+	}
+	for _, e := range st.toolEntries {
+		for _, line := range s.renderToolEntry(e) {
+			out = append(out, subagentViewLine{text: line, group: "intermediate"})
+		}
+	}
+	if strings.TrimSpace(st.streamThinking) != "" && !s.hideThinking {
+		tlines := strings.Split(strings.TrimSpace(st.streamThinking), "\n")
+		if !s.thinkingExpanded && len(tlines) > 4 {
+			hidden := len(tlines) - 4
+			tlines = append(tlines[:4], fmt.Sprintf("... %d more lines (Ctrl+T to expand)", hidden))
+		}
+		label := "thinking:"
+		if hiddenThinkingText != "" {
+			label = hiddenThinkingText
+		}
+		for i, line := range tlines {
+			text := line
+			if i == 0 {
+				text = label + " " + line
+			}
+			out = append(out, subagentViewLine{text: text, group: "intermediate"})
+		}
+	}
+	if st.streamText != "" {
+		for _, line := range strings.Split(strings.TrimRight(st.streamText, "\n"), "\n") {
+			out = append(out, subagentViewLine{text: line, group: "assistant"})
+		}
+	}
+	return out
+}
+
+// searchSourceLines returns the logical lines searched by the transcript
+// search overlay for the active tab.
+func (s *session) searchSourceLines() []string {
+	if st := s.subagentByID(s.observing); st != nil {
+		view := s.subagentTranscriptLines(st, "")
+		out := make([]string, 0, len(view))
+		for _, line := range view {
+			out = append(out, line.text)
+		}
+		return out
+	}
+	return s.transcript
+}
+
+// handleSubagentEvent applies one tagged subagent event to the observation
+// state and keeps an open picker live (REQ-AGENT-005, REQ-TUI-030..032).
+func (s *session) handleSubagentEvent(ev core.Event) {
+	id := ev.AgentID
+	if ev.Subagent != nil && strings.TrimSpace(ev.Subagent.ID) != "" {
+		id = ev.Subagent.ID
+	}
+	if id == "" {
+		return
+	}
+	now := time.Now()
+	st := s.ensureSubagent(id)
+	if st.startedAt.IsZero() {
+		st.startedAt = now
+	}
+	switch ev.Type {
+	case core.EventSubagentStart:
+		if ev.Subagent != nil {
+			st.info = *ev.Subagent
+			st.info.ID = id
+			st.usage = ev.Subagent.Usage
+		}
+		if ev.AgentRole != "" && strings.TrimSpace(st.info.Role) == "" {
+			st.info.Role = ev.AgentRole
+		}
+		if strings.TrimSpace(st.info.Status) == "" {
+			st.info.Status = "running"
+		}
+		st.appendLines(fmt.Sprintf("[subagent] %s %s", id, st.info.Status))
+	case core.EventSubagentEnd:
+		s.flushSubagentStreams(st, ev.Delta)
+		if ev.Subagent != nil {
+			prevPrompt := st.info.Prompt
+			st.info = *ev.Subagent
+			st.info.ID = id
+			if st.info.Prompt == "" {
+				st.info.Prompt = prevPrompt
+			}
+			st.usage = ev.Subagent.Usage
+		}
+		if ev.AgentRole != "" && strings.TrimSpace(st.info.Role) == "" {
+			st.info.Role = ev.AgentRole
+		}
+		if strings.TrimSpace(st.info.Status) == "" {
+			st.info.Status = "done"
+		}
+		st.finishedAt = now
+		st.appendLines(fmt.Sprintf("[subagent] %s %s", id, st.info.Status))
+	case core.EventTextDelta:
+		s.appendSubagentStreamDelta(st, ev.Delta, false)
+		st.tps.AddBytes(now, len([]byte(ev.Delta)), s.tpsWindow())
+	case core.EventThinkingDelta:
+		s.appendSubagentStreamDelta(st, ev.Delta, true)
+		st.tps.AddBytes(now, len([]byte(ev.Delta)), s.tpsWindow())
+	case core.EventToolStart:
+		s.flushSubagentThinking(st)
+		s.flushSubagentStreamText(st, "")
+		st.lastTool = ev.Tool
+		st.toolEntries = append(st.toolEntries, toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: now})
+	case core.EventToolEnd:
+		updated := false
+		for i := len(st.toolEntries) - 1; i >= 0; i-- {
+			e := &st.toolEntries[i]
+			if e.Name == ev.Tool && e.Running {
+				e.Output = ev.Output
+				e.IsError = ev.IsError
+				e.Running = false
+				if ev.DurationMs > 0 {
+					e.Duration = time.Duration(ev.DurationMs) * time.Millisecond
+				} else {
+					e.Duration = time.Since(e.Start)
+				}
+				updated = true
+				break
+			}
+		}
+		if !updated {
+			e := toolEntry{Name: ev.Tool, Output: ev.Output, IsError: ev.IsError, Duration: time.Duration(ev.DurationMs) * time.Millisecond}
+			st.toolEntries = append(st.toolEntries, e)
+		}
+	case core.EventTurnEnd:
+		s.flushSubagentStreams(st, ev.Delta)
+		if st.info.Status == "" || st.info.Status == "running" {
+			st.info.Step++
+		}
+	case core.EventUsage:
+		st.usage = ev.Usage
+		st.info.Usage = ev.Usage
+	}
+	if s.picker == "subagents" {
+		s.refreshSubagentPicker("")
+	}
+}
+
+// subagentTerminalStatus reports whether a subagent has fully finished and
+// its observation tab may be closed (REQ-TUI-036).
+func subagentTerminalStatus(status string) bool {
+	switch status {
+	case "done", "error", "timeout", "aborted":
+		return true
+	}
+	return false
+}
+
+// subagentTabClosable reports whether the subagent tab and its nested
+// descendants are all in a terminal status.
+func (s *session) subagentTabClosable(id string) bool {
+	st := s.subagentByID(id)
+	if st == nil || !subagentTerminalStatus(subagentStatus(st)) {
+		return false
+	}
+	for _, other := range s.subagentOrder {
+		if !strings.HasPrefix(other, id+".") {
+			continue
+		}
+		ost := s.subagentByID(other)
+		if ost != nil && !subagentTerminalStatus(subagentStatus(ost)) {
+			return false
+		}
+	}
+	return true
+}
+
+// closeSubagentTab removes one finished subagent (and its finished nested
+// descendants) from the observation tabs and picker (REQ-TUI-036).
+func (s *session) closeSubagentTab(id string) bool {
+	if id == "" || !s.subagentTabClosable(id) {
+		return false
+	}
+	removed := false
+	kept := make([]string, 0, len(s.subagentOrder))
+	for _, existing := range s.subagentOrder {
+		if existing == id || strings.HasPrefix(existing, id+".") {
+			delete(s.subagents, existing)
+			removed = true
+			continue
+		}
+		kept = append(kept, existing)
+	}
+	if !removed {
+		return false
+	}
+	s.subagentOrder = kept
+	if s.observing == id || strings.HasPrefix(s.observing, id+".") {
+		s.observing = ""
+		s.scroll = 0
+		if s.searchOpen {
+			s.searchIdx = 0
+			s.updateSearchMatches()
+		}
+	}
+	if len(s.subagentOrder) == 0 {
+		s.subPromptExpanded = false
+	}
+	if s.picker == "subagents" {
+		s.refreshSubagentPicker("")
+	}
+	return true
+}
+
+// closeActiveSubagentTab closes the observed finished subagent tab, or (on
+// the main tab) every finished subagent tab (REQ-TUI-036).
+func (s *session) closeActiveSubagentTab() bool {
+	if s.observing != "" {
+		return s.closeSubagentTab(s.observing)
+	}
+	closed := false
+	ids := append([]string(nil), s.subagentOrder...)
+	for _, id := range ids {
+		if s.subagentByID(id) == nil {
+			continue
+		}
+		if s.closeSubagentTab(id) {
+			closed = true
+		}
+	}
+	return closed
+}
+
+// toggleSubagentPrompt expands or collapses the task prompt panel on the
+// observed subagent tab (REQ-TUI-035).
+func (s *session) toggleSubagentPrompt() {
+	if s.observing == "" {
+		return
+	}
+	s.subPromptExpanded = !s.subPromptExpanded
+}
+
+// subagentPromptRuleLine builds a full-width horizontal rule with an optional
+// left label ("expand"/"hide"/"prompt").
+func subagentPromptRuleLine(cols int, label string) string {
+	if cols < 1 {
+		return ""
+	}
+	if label == "" {
+		return strings.Repeat("─", cols)
+	}
+	prefix := "─ " + label + " "
+	if markdown.VisibleWidth(prefix) >= cols {
+		return markdown.Truncate(prefix, cols)
+	}
+	return prefix + strings.Repeat("─", cols-markdown.VisibleWidth(prefix))
+}
+
+// subagentPromptContentLines wraps the task prompt into visual lines bounded
+// by cols and maxLines (REQ-TUI-035).
+func (s *session) subagentPromptContentLines(st *subagentState, cols, maxLines int) []string {
+	prompt := ""
+	if st != nil {
+		prompt = st.info.Prompt
+	}
+	if cols < 1 {
+		cols = 1
+	}
+	var lines []string
+	for _, part := range strings.Split(strings.TrimRight(prompt, "\n"), "\n") {
+		part = sanitize(part)
+		if part == "" {
+			lines = append(lines, "")
+			continue
+		}
+		wrapped := markdown.Wrap(part, cols)
+		if len(wrapped) == 0 {
+			lines = append(lines, "")
+			continue
+		}
+		for _, wl := range wrapped {
+			lines = append(lines, markdown.Truncate(wl, cols))
+		}
+	}
+	if len(lines) == 0 || (len(lines) == 1 && strings.TrimSpace(prompt) == "") {
+		lines = []string{"(no prompt)"}
+	}
+	if maxLines > 0 && len(lines) > maxLines {
+		if maxLines == 1 {
+			return []string{fmt.Sprintf("… +%d more lines", len(lines))}
+		}
+		keep := maxLines - 1
+		out := append([]string(nil), lines[:keep]...)
+		out = append(out, fmt.Sprintf("… +%d more lines", len(lines)-keep))
+		return out
+	}
+	return lines
+}
+
+func (s *session) subagentRunningCount() int {
+	n := 0
+	for _, id := range s.subagentOrder {
+		st := s.subagentByID(id)
+		if st != nil && st.info.Status == "running" {
+			n++
+		}
+	}
+	return n
+}
+
+func subagentStatus(st *subagentState) string {
+	status := strings.TrimSpace(st.info.Status)
+	if status == "" {
+		return "running"
+	}
+	return status
+}
+
+func subagentRole(st *subagentState) string {
+	role := strings.TrimSpace(st.info.Role)
+	if role == "" {
+		return "-"
+	}
+	return role
+}
+
+func subagentGlyph(status string) string {
+	switch status {
+	case "running":
+		return "●"
+	case "done":
+		return "✓"
+	case "error", "timeout":
+		return "✗"
+	default:
+		return "○"
+	}
+}
+
+func (s *session) subagentStatusColor(status string) string {
+	switch status {
+	case "running":
+		return s.theme.Accent
+	case "done":
+		return s.theme.Success
+	case "error", "timeout":
+		return s.theme.Error
+	default:
+		return s.theme.Muted
+	}
+}
+
+func formatSubagentElapsed(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	total := int64(d / time.Second)
+	if total < 3600 {
+		return fmt.Sprintf("%d:%02d", total/60, total%60)
+	}
+	return fmt.Sprintf("%d:%02d:%02d", total/3600, (total%3600)/60, total%60)
+}
+
+func subagentElapsed(st *subagentState, now time.Time) time.Duration {
+	switch {
+	case !st.startedAt.IsZero() && !st.finishedAt.IsZero():
+		return st.finishedAt.Sub(st.startedAt)
+	case !st.startedAt.IsZero():
+		return now.Sub(st.startedAt)
+	case st.usage.DurationMs > 0:
+		return time.Duration(st.usage.DurationMs) * time.Millisecond
+	}
+	return 0
+}
+
+func (s *session) subagentRateText(st *subagentState, now time.Time) string {
+	if subagentStatus(st) != "running" {
+		return ""
+	}
+	rate, ok := st.tps.Rate(now, s.tpsWindow())
+	if !ok || rate <= 0 {
+		return ""
+	}
+	return formatTokenRate(rate)
+}
+
+// subagentPickerItem formats one fixed-order picker entry (REQ-TUI-031).
+func (s *session) subagentPickerItem(st *subagentState, now time.Time) string {
+	status := subagentStatus(st)
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s %s  %s  step:%d/%d  %s  RXtok:%s  TXtok:%s",
+		st.info.ID, subagentRole(st), status,
+		st.info.Step, st.info.MaxSteps,
+		formatSubagentElapsed(subagentElapsed(st, now)),
+		formatTokenCount(st.usage.OutputTokens),
+		formatTokenCount(st.usage.InputTokens),
+	)
+	if rate := s.subagentRateText(st, now); rate != "" {
+		b.WriteString("  " + rate)
+	}
+	if st.usage.RequestBytes > 0 || st.usage.ResponseBytes > 0 {
+		b.WriteString("  TX:" + bytesize.Format(int64(st.usage.RequestBytes)))
+		b.WriteString("  RX:" + bytesize.Format(int64(st.usage.ResponseBytes)))
+	}
+	if st.usage.CostKnown {
+		b.WriteString("  cost:" + formatCost(st.usage))
+	}
+	if tool := strings.TrimSpace(st.lastTool); tool != "" {
+		b.WriteString("  tool:" + tool)
+	}
+	if st.info.Depth > 0 {
+		fmt.Fprintf(&b, "  depth:%d", st.info.Depth)
+	}
+	return b.String()
+}
+
+// refreshSubagentPicker rebuilds picker items from the live subagent list and
+// keeps the selection on the same subagent id when possible.
+func (s *session) refreshSubagentPicker(preferredID string) {
+	if s.picker != "subagents" {
+		return
+	}
+	selectedID := preferredID
+	if selectedID == "" && s.pickerIdx >= 0 && s.pickerIdx < len(s.pickerSubagentIDs) {
+		selectedID = s.pickerSubagentIDs[s.pickerIdx]
+	}
+	if selectedID == "" && s.observing != "" {
+		selectedID = s.observing
+	}
+	now := time.Now()
+	items := make([]string, 0, len(s.subagentOrder))
+	ids := make([]string, 0, len(s.subagentOrder))
+	for _, id := range s.subagentOrder {
+		st := s.subagentByID(id)
+		if st == nil {
+			continue
+		}
+		items = append(items, s.subagentPickerItem(st, now))
+		ids = append(ids, id)
+	}
+	s.pickerItems = items
+	s.pickerSubagentIDs = ids
+	s.pickerIdx = 0
+	for i, id := range ids {
+		if id == selectedID {
+			s.pickerIdx = i
+			break
+		}
+	}
+	if s.pickerIdx >= len(s.pickerItems) {
+		s.pickerIdx = len(s.pickerItems) - 1
+	}
+	if s.pickerIdx < 0 {
+		s.pickerIdx = 0
+	}
+}
+
+func (s *session) openSubagentPicker() string {
+	s.picker = "subagents"
+	s.pickerItems = nil
+	s.pickerSubagentIDs = nil
+	s.pickerIdx = 0
+	s.refreshSubagentPicker("")
+	return ""
+}
+
+// selectSubagentTab switches the observed tab; an empty id selects main.
+func (s *session) selectSubagentTab(id string) {
+	if id != "" && s.subagentByID(id) == nil {
+		return
+	}
+	s.observing = id
+	s.scroll = 0
+	if s.searchOpen {
+		s.searchIdx = 0
+		s.updateSearchMatches()
+	}
+	if s.picker == "subagents" {
+		s.picker = ""
+		s.pickerSubagentIDs = nil
+		s.pickerItems = nil
+		s.pickerIdx = 0
+	}
+}
+
+func (s *session) cycleSubagentTab(dir int) {
+	tabs := make([]string, 0, len(s.subagentOrder)+1)
+	tabs = append(tabs, "")
+	tabs = append(tabs, s.subagentOrder...)
+	if len(tabs) <= 1 {
+		return
+	}
+	idx := 0
+	for i, id := range tabs {
+		if id == s.observing {
+			idx = i
+			break
+		}
+	}
+	idx = (idx + dir + len(tabs)) % len(tabs)
+	s.selectSubagentTab(tabs[idx])
+}
+
+func (s *session) selectSubagentTabNumber(n int) {
+	if n <= 1 {
+		s.selectSubagentTab("")
+		return
+	}
+	idx := n - 2
+	if idx < 0 || idx >= len(s.subagentOrder) {
+		return
+	}
+	s.selectSubagentTab(s.subagentOrder[idx])
+}
+
+func (s *session) openSubagentObservation() bool {
+	if s.observing == "" {
+		return false
+	}
+	if s.subagentByID(s.observing) == nil {
+		s.observing = ""
+		return false
+	}
+	return true
+}
+
+// subagentFooterStyle returns semantic colors for a status value.
+func (s *session) observationSubagent() *subagentState {
+	if !s.openSubagentObservation() {
+		return nil
+	}
+	return s.subagentByID(s.observing)
+}
+
+// observationFooterLines builds the read-only subagent footer (full or
+// compact per SPEC-T §2.1.9).
+func (s *session) observationFooterLines(cols, rows int) []string {
+	s.subBadgeWidth = 0
+	st := s.observationSubagent()
+	if st == nil {
+		return nil
+	}
+	if cols < fullTerminalCols || rows < fullTerminalRows {
+		return []string{s.compactObservationFooterLine(st, cols)}
+	}
+	return []string{s.fullObservationFooterLine1(st, cols), s.fullObservationFooterLine2(st, cols)}
+}
+
+func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string {
+	status := subagentStatus(st)
+	fields := map[string][]footerSegment{
+		"sub":    {{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header}},
+		"role":   {{"  role:", s.theme.Muted}, {subagentRole(st), s.theme.Prompt}},
+		"model":  {{"  model:", s.theme.Muted}, {displayOr(st.info.Model, "-"), s.theme.Prompt}},
+		"status": {{"  status:", s.theme.Muted}, {status, s.subagentStatusColor(status)}},
+		"step":   {{"  step:", s.theme.Muted}, {fmt.Sprintf("%d/%d", st.info.Step, st.info.MaxSteps), s.theme.Text}},
+		"time":   {{"  time:", s.theme.Muted}, {formatSubagentElapsed(subagentElapsed(st, time.Now())), s.theme.Text}},
+	}
+	order := []string{"sub", "role", "model", "status", "step", "time"}
+	dropped := map[string]bool{}
+	width := func() int {
+		n := 0
+		for _, key := range order {
+			if !dropped[key] {
+				n += footerSegmentsWidth(fields[key])
+			}
+		}
+		return n
+	}
+	for _, key := range []string{"time", "step", "role"} {
+		if width() <= cols {
+			break
+		}
+		dropped[key] = true
+	}
+	var segs []footerSegment
+	for _, key := range order {
+		if !dropped[key] {
+			segs = append(segs, fields[key]...)
+		}
+	}
+	line := s.renderFooterLine(segs)
+	if markdown.VisibleWidth(line) > cols {
+		// Keep the mandatory sub/model/status fields visible by truncating the
+		// model value first; only fall back to whole-line truncation when even
+		// the fixed labels do not fit.
+		model := displayOr(st.info.Model, "-")
+		base := []footerSegment{
+			{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header},
+			{"  model:", s.theme.Muted}, {model, s.theme.Prompt},
+			{"  status:", s.theme.Muted}, {status, s.subagentStatusColor(status)},
+		}
+		fixed := footerSegmentsWidth(base[:3]) + footerSegmentsWidth(base[4:])
+		if avail := cols - fixed; avail >= 1 {
+			base[3].text = truncateWithEllipsis(model, avail)
+			line = s.renderFooterLine(base)
+		}
+		if markdown.VisibleWidth(line) > cols {
+			line = truncateWithEllipsis(line, cols)
+		}
+	}
+	return line
+}
+
+func (s *session) fullObservationFooterLine2(st *subagentState, cols int) string {
+	now := time.Now()
+	required := []footerSegment{
+		{"RXtok:", s.theme.Muted}, {formatTokenCount(st.usage.OutputTokens), s.theme.Text},
+		{"  TXtok:", s.theme.Muted}, {formatTokenCount(st.usage.InputTokens), s.theme.Text},
+	}
+	hint := []footerSegment{{"  read-only  Esc:back  Alt+[/] tab", s.theme.Prompt}}
+	type optionalGroup []footerSegment
+	var optional []optionalGroup
+	if st.usage.RequestBytes > 0 || st.usage.ResponseBytes > 0 {
+		optional = append(optional, optionalGroup{
+			{"  TX:", s.theme.Muted}, {bytesize.Format(int64(st.usage.RequestBytes)), s.theme.Text},
+			{"  RX:", s.theme.Muted}, {bytesize.Format(int64(st.usage.ResponseBytes)), s.theme.Text},
+		})
+	}
+	if rate := s.subagentRateText(st, now); rate != "" {
+		optional = append(optional, optionalGroup{{"  " + rate, s.theme.Text}})
+	}
+	if st.usage.CostKnown {
+		optional = append(optional, optionalGroup{
+			{"  cost:", s.theme.Muted}, {formatCost(st.usage), s.theme.Success},
+		})
+	}
+	used := footerSegmentsWidth(required) + footerSegmentsWidth(hint)
+	var accepted []optionalGroup
+	for _, g := range optional {
+		gw := footerSegmentsWidth(g)
+		if used+gw <= cols {
+			accepted = append(accepted, g)
+			used += gw
+		}
+	}
+	segs := append([]footerSegment(nil), required...)
+	for _, g := range accepted {
+		segs = append(segs, g...)
+	}
+	segs = append(segs, hint...)
+	line := s.renderFooterLine(segs)
+	if markdown.VisibleWidth(line) > cols {
+		line = truncateWithEllipsis(line, cols)
+	}
+	return line
+}
+
+func (s *session) compactObservationFooterLine(st *subagentState, cols int) string {
+	status := subagentStatus(st)
+	prefix := []footerSegment{
+		{"sub:", s.theme.Muted}, {st.info.ID, s.theme.Header},
+		{" " + subagentRole(st) + " ", s.theme.Prompt},
+		{status, s.subagentStatusColor(status)},
+	}
+	rx := []footerSegment{{" RXtok:", s.theme.Muted}, {formatTokenCount(st.usage.OutputTokens), s.theme.Text}}
+	tx := []footerSegment{{" TXtok:", s.theme.Muted}, {formatTokenCount(st.usage.InputTokens), s.theme.Text}}
+	segs := append([]footerSegment(nil), prefix...)
+	if footerSegmentsWidth(segs)+footerSegmentsWidth(rx)+footerSegmentsWidth(tx) <= cols {
+		segs = append(segs, rx...)
+		segs = append(segs, tx...)
+	} else if footerSegmentsWidth(segs)+footerSegmentsWidth(rx) <= cols {
+		segs = append(segs, rx...)
+	}
+	line := s.renderFooterLine(segs)
+	if markdown.VisibleWidth(line) > cols {
+		line = truncateWithEllipsis(line, cols)
+	}
+	return line
+}
+
+func truncateWithEllipsis(s string, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	if markdown.VisibleWidth(s) <= width {
+		return s
+	}
+	if width == 1 {
+		return "…"
+	}
+	return markdown.Truncate(s, width-1) + "…"
+}
+
+// buildSubagentTabBar renders the tab bar and returns clickable item zones
+// (column relative to the line, 1-based).
+func (s *session) buildSubagentTabBar(cols int) (string, []tabHitZone) {
+	n := len(s.subagentOrder) + 1
+	if n <= 1 && s.observing == "" {
+		return "", nil
+	}
+	type tabItem struct {
+		id     string
+		prefix string
+		glyph  string
+		status string
+	}
+	items := make([]tabItem, 0, n)
+	items = append(items, tabItem{id: "", prefix: "1 main"})
+	for i, id := range s.subagentOrder {
+		st := s.subagentByID(id)
+		if st == nil {
+			continue
+		}
+		status := subagentStatus(st)
+		items = append(items, tabItem{
+			id:     id,
+			prefix: fmt.Sprintf("%d %s %s ", i+2, id, subagentRole(st)),
+			glyph:  subagentGlyph(status),
+			status: status,
+		})
+	}
+	plainItem := func(it tabItem) string {
+		if it.glyph == "" {
+			return it.prefix
+		}
+		return it.prefix + it.glyph
+	}
+	active := 0
+	for i, it := range items {
+		if it.id == s.observing {
+			active = i
+			break
+		}
+	}
+	visible := make([]bool, len(items))
+	for i := range visible {
+		visible[i] = true
+	}
+	renderPlain := func() string {
+		var parts []string
+		leadingHidden := false
+		hiddenSinceLast := false
+		trailing := 0
+		for i, it := range items {
+			if !visible[i] {
+				if len(parts) == 0 {
+					leadingHidden = true
+				} else {
+					hiddenSinceLast = true
+				}
+				trailing++
+				continue
+			}
+			if leadingHidden {
+				parts = append(parts, "…")
+				leadingHidden = false
+			}
+			if hiddenSinceLast {
+				parts = append(parts, "…")
+				hiddenSinceLast = false
+			}
+			parts = append(parts, plainItem(it))
+			trailing = 0
+		}
+		if trailing > 0 && len(parts) > 0 {
+			parts = append(parts, fmt.Sprintf("+%d", trailing))
+		}
+		return strings.Join(parts, " | ")
+	}
+	if markdown.VisibleWidth(renderPlain()) > cols {
+		for i := range visible {
+			visible[i] = false
+		}
+		visible[active] = true
+		order := []int{}
+		for d := 1; d < len(items); d++ {
+			if active-d >= 0 {
+				order = append(order, active-d)
+			}
+			if active+d < len(items) {
+				order = append(order, active+d)
+			}
+		}
+		for _, idx := range order {
+			visible[idx] = true
+			if markdown.VisibleWidth(renderPlain()) > cols {
+				visible[idx] = false
+			}
+		}
+	}
+	var segs []footerSegment
+	var zones []tabHitZone
+	col := 1
+	appendSeg := func(text, fg string) {
+		if text == "" {
+			return
+		}
+		segs = append(segs, footerSegment{text, fg})
+		col += markdown.VisibleWidth(text)
+	}
+	leadingHidden := false
+	hiddenSinceLast := false
+	trailing := 0
+	for i, it := range items {
+		if !visible[i] {
+			if len(segs) == 0 {
+				leadingHidden = true
+			} else {
+				hiddenSinceLast = true
+			}
+			trailing++
+			continue
+		}
+		if len(segs) > 0 {
+			appendSeg(" | ", s.theme.Muted)
+		}
+		if leadingHidden {
+			appendSeg("…", s.theme.Muted)
+			appendSeg(" | ", s.theme.Muted)
+			leadingHidden = false
+		}
+		if hiddenSinceLast {
+			appendSeg("…", s.theme.Muted)
+			appendSeg(" | ", s.theme.Muted)
+			hiddenSinceLast = false
+		}
+		startCol := col
+		itemPlain := plainItem(it)
+		if i == active {
+			fg := s.theme.Accent
+			appendSeg(it.prefix, joinSGR(fg, "1"))
+			if it.glyph != "" {
+				appendSeg(it.glyph, joinSGR(s.subagentStatusColor(it.status), "1"))
+			}
+		} else {
+			appendSeg(it.prefix, s.theme.Muted)
+			if it.glyph != "" {
+				appendSeg(it.glyph, s.subagentStatusColor(it.status))
+			}
+		}
+		width := markdown.VisibleWidth(itemPlain)
+		zones = append(zones, tabHitZone{Col: startCol, Width: width, ID: it.id})
+		trailing = 0
+	}
+	if trailing > 0 && len(segs) > 0 {
+		appendSeg(" | ", s.theme.Muted)
+		appendSeg(fmt.Sprintf("+%d", trailing), s.theme.Muted)
+	}
+	line := s.renderFooterLine(segs)
+	if markdown.VisibleWidth(line) > cols {
+		line = truncateWithEllipsis(line, cols)
+	}
+	var outZones []tabHitZone
+	for _, z := range zones {
+		if z.Col > cols {
+			continue
+		}
+		if z.Col+z.Width-1 > cols {
+			z.Width = cols - z.Col + 1
+		}
+		outZones = append(outZones, z)
+	}
+	return line, outZones
+}
+
+// EOF: "subagent.go"

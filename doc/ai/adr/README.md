@@ -28,8 +28,25 @@
 | ADR-0009 | `0009-permissions-and-approval.md` | права и подтверждения | ПРИНЯТО | `D-21` |
 | ADR-0010 | `0010-sensitive-data-masking.md` | обратимое маскирование на границе LLM | ПРИНЯТО | `D-25` |
 | ADR-0011 | `0011-multimodal-image-content-blocks.md` | image content blocks и вложения `@path` | ПРИНЯТО | `D-63` |
-| ADR-0012 | `0012-default-model-selectors.md` | селекторы `default-model` (`last`/`default`/`auto`) и `last-model` | ПРИНЯТО | `D-64` |
+| ADR-0012 | `0012-default-model-selectors.md` | селекторы `default-model` (`last`/`default`/`auto`) и `last-model` | ПРИНЯТО (частично заменено ADR-0016) | `D-64` |
 | ADR-0013 | `0013-managed-policy.md` | managed policy и fail-closed hooks | ПРИНЯТО | `D-65` |
+| ADR-0014 | `0014-model-cost-energy.md` | тарифы моделей и энергия локальных LLM | ПРИНЯТО | `D-68` |
+| ADR-0015 | `0015-permission-directives.md` | короткие директивы прав `read-all`/`all` | ПРИНЯТО | `D-69` |
+| ADR-0016 | `0016-empty-default-config.md` | пустая конфигурация по умолчанию (без встроенных провайдера/модели) | ПРИНЯТО | `D-70` |
+| ADR-0017 | `0017-sensitive-masking-markers.md` | inline-маркеры `#hide[...]`, escaping и стиль подстановки | ПРИНЯТО | `D-71` |
+| ADR-0018 | `0018-redaction-disable-key.md` | инверсия ключа отключения маскирования на `redaction.disable` | ПРИНЯТО | `D-72` |
+| ADR-0019 | `0019-stateful-agent-core-loop.md` | stateful turn-based агент в ядре: финализация, хуки, очереди, компакция | ПРИНЯТО (этапы 1–3 выполнены) | `D-90`, `D-93` |
+| ADR-0020 | `0020-shared-interactive-config-cli.md` | общий движок интерактивного управления конфигурацией для CLI и TUI | ПРИНЯТО | `D-94` |
+| ADR-0021 | `0021-remove-legacy-single-provider.md` | удаление legacy single-provider полей `provider`/`model`/`base-url` | ПРИНЯТО | `D-96` |
+| ADR-0022 | `0022-schema-addressed-config-command.md` | единое дерево `config` для CLI и TUI, путь по схеме файлов, `pkg/menu` | ПРИНЯТО (этапы 4.2–4.6 реализованы; 4.7 — паритет/документация/гейты — в работе) | `D-99` |
+| ADR-0023 | `0023-config-lock-directory.md` | файлы блокировки конфигурации в отдельном каталоге `lock/` | ПРИНЯТО | `D-100` |
+| ADR-0024 | `0024-http-socks5-proxy.md` | HTTP/SOCKS5 прокси глобально/провайдер/модель | ПРИНЯТО | `D-101` |
+| ADR-0025 | `0025-builtin-web-search.md` | встроенный веб-поиск/чтение страниц в базовом Go-коде, выкл. по умолчанию, `/web on|off` | ПРИНЯТО | `D-102` |
+| ADR-0026 | `0026-subagent-observation.md` | наблюдение за субагентами: события `AgentID`/`SubagentInfo`, read-only вкладки/пикер в TUI, форматы футеров, промпт задания и закрытие завершённых вкладок (`REQ-AGENT-005`, `REQ-TUI-030..036`) | ПРИНЯТО (реализовано, план 0072 ВЫПОЛНЕНО, дополнение `D-113`/план 0078, tmux `UI-047`/`UI-057`/`UI-058`) | `D-105`, `D-113` |
+| ADR-0027 | `0027-external-mcp-extensions.md` | внешние MCP-серверы и `runtime: mcp` расширения без модификации исполняемого файла `we` (пример Firefox); встроенный `mcp-server` отключён от сборки | ПРИНЯТО (реализовано, план 0076 ВЫПОЛНЕНО) | `D-111` |
+| ADR-0028 | `0028-config-branch-implicit.md` | неявная ветка `config` в дереве `we config`/`/config`: `/config redaction ...` вместо `/config config redaction ...`, токен ветки `config` в вводе удалён | ПРИНЯТО (реализовано, план 0077 ВЫПОЛНЕНО) | `D-112` |
+
+| ADR-0029 | `0029-textual-toolcall-llm-boundary.md` | нормализация текстовых tool-call конвертов на границе `internal/llm`, `ContentBlock.Textual`, streaming holdback и fail-loud guard в `core` | ПРИНЯТО (реализовано, план 0079 ВЫПОЛНЕНО) | `D-116` |
 
 ## Правила
 

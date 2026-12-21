@@ -26,17 +26,17 @@
 |---|---|
 | CLI/подкоманды/флаги | матрица `SPEC-C/D`; обратная совместимость, изменения — через SPEC/ADR |
 | JSONL-события (`json`/`rpc`) | поле `version`/`type`; новые поля аддитивно (`omitempty` осознанно) |
-| Конфиг YAML/JSON | `version`/миграции (yconf), сохранение комментариев/неизвестных ключей |
+| Файл конфигурации YAML/JSON | `version`/миграции (yconf), сохранение комментариев/неизвестных ключей |
 | Сессии JSONL | `version`/типы записей (`SPEC-B` §3), миграции/чтение старых |
 | Манифест/пакет расширения | `api_version: "1"`; несовместимое — новая версия |
 | Протокол Go/Python-рантайма | JSON-RPC 2.0 (`initialize/register/invoke/event/shutdown`), `api_version` |
-| MCP | спецификация MCP, конфиг mcp.yaml (JSON mcp.json — второй вариант; global/project) |
+| MCP | спецификация MCP, файл конфигурации mcp.yaml (JSON mcp.json — второй вариант; global/project) |
 | Внешние модули | `pkg/EXTERNAL.md` — единственный реестр; версии в `go.mod` |
 
 ## 3. Внешние модули (минимальный набор по `D-12`/`D-13`)
 
 `github.com/azorg/xlog` (логи), `github.com/azorg/cterm/pkg/{yconf,confdoc,
-genconf}` (+ `goccy/go-yaml`, `go.yaml.in/yaml/v3`) — конфиг,
+genconf}` (+ `goccy/go-yaml`, `go.yaml.in/yaml/v3`) — файл конфигурации,
 `atomicwrite`/`duration`/`expandhome`/`flagoptional` — утилиты,
 `github.com/yuin/gopher-lua` — Lua, pure-Go SQLite — при необходимости,
 `golang.org/x/term`/`github.com/creack/pty` — CLI/REPL/PTY-тесты. Локальные

@@ -5,14 +5,18 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"os"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/pkg/proxy"
 )
 
 // Provider describes one configured LLM provider endpoint and its models.
@@ -30,11 +34,49 @@ type Provider struct {
 	// APIKeyEnv names an environment variable holding the credential.
 	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
 
+	// Proxy is the optional provider-level HTTP/SOCKS5 proxy URL
+	// (http://[user:password@]host[:port] default port 3128 or
+	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
+	// credentials). Empty inherits the global http-proxy.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+
 	// Headers are extra HTTP headers sent to the provider.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 
 	// Models maps model identifiers to model metadata and overrides.
 	Models map[string]Model `yaml:"models,omitempty" json:"models,omitempty"`
+}
+
+// ParseTokenCount parses a token count or human-readable size such as
+// "1000000", "130K" or "1M". K/M suffixes are case-insensitive and may be
+// fractional (e.g. 1.5M); a zero value is allowed for clearing limits.
+func ParseTokenCount(raw string) (int, error) {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return 0, fmt.Errorf("empty token count")
+	}
+	mult := 1.0
+	switch s[len(s)-1] {
+	case 'k', 'K':
+		mult = TokenKiloMultiplier
+		s = strings.TrimSpace(s[:len(s)-1])
+	case 'm', 'M':
+		mult = TokenMillionMultiplier
+		s = strings.TrimSpace(s[:len(s)-1])
+	}
+	if s == "" {
+		return 0, fmt.Errorf("invalid token count %q", raw)
+	}
+	v, err := strconv.ParseFloat(s, 64)
+	if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
+		return 0, fmt.Errorf("invalid token count %q", raw)
+	}
+	result := math.Round(v * mult)
+	maxInt := int(^uint(0) >> 1)
+	if result > float64(maxInt) {
+		return 0, fmt.Errorf("token count %q is too large", raw)
+	}
+	return int(result), nil
 }
 
 // Model describes one model entry within a provider.
@@ -53,6 +95,12 @@ type Model struct {
 
 	// APIKeyEnv overrides the provider credential env variable name.
 	APIKeyEnv string `yaml:"api-key-env,omitempty" json:"api-key-env,omitempty"`
+
+	// Proxy is the optional model-level HTTP/SOCKS5 proxy URL
+	// (http://[user:password@]host[:port] default port 3128 or
+	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
+	// credentials). Empty inherits the provider proxy, then the global http-proxy.
+	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
 	// Headers are extra HTTP headers merged over provider headers.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
@@ -94,25 +142,29 @@ type Model struct {
 	Currency string `yaml:"currency,omitempty" json:"currency,omitempty"`
 
 	// PowerWatts is the local model power draw for kWh energy-cost accounting.
-	PowerWatts float64 `yaml:"power-watts,omitempty" json:"power-watts,omitempty"`
+	PowerWatts float64 `yaml:"power-watts" json:"power-watts"`
 
 	// EnergyPriceKWh is the electricity price per kWh for local models.
-	EnergyPriceKWh float64 `yaml:"energy-price-kwh,omitempty" json:"energy-price-kwh,omitempty"`
+	EnergyPriceKWh float64 `yaml:"energy-price-kwh" json:"energy-price-kwh"`
+
+	// EnergyJPerToken is the calibrated energy per token in joules (blended
+	// input+output tokens); when positive it takes precedence over PowerWatts.
+	EnergyJPerToken float64 `yaml:"energy-j-per-token" json:"energy-j-per-token"`
 }
 
 // ModelsFile is the persistent models.yaml models/provider configuration.
 type ModelsFile struct {
-	// Provider is the legacy single-provider identifier (compatibility).
-	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
-	// Model is the legacy single-model identifier (compatibility).
-	Model string `yaml:"model,omitempty" json:"model,omitempty"`
-	// BaseURL is the legacy provider API base URL override.
-	BaseURL string `yaml:"base-url,omitempty" json:"base-url,omitempty"`
 	// DefaultModel selects the default model as provider/model[:thinking] or
 	// one of the special selectors last, default, auto.
 	DefaultModel string `yaml:"default-model,omitempty" json:"default-model,omitempty"`
+
+	// DefaultRef stores the explicit default model reference used as a
+	// fallback when default-model is last, default or auto.
+	DefaultRef string `yaml:"default-ref,omitempty" json:"default-ref,omitempty"`
+
 	// LastModel records the last user-selected model reference for default-model: last.
 	LastModel string `yaml:"last-model,omitempty" json:"last-model,omitempty"`
+
 	// Providers maps provider names to their API endpoints and models.
 	Providers map[string]Provider `yaml:"providers,omitempty" json:"providers,omitempty"`
 }
@@ -146,6 +198,11 @@ type Resolved struct {
 	// Headers are the merged provider/model HTTP headers.
 	Headers map[string]string
 
+	// Proxy is the effective HTTP/SOCKS5 proxy URL selected with priority
+	// model > provider > global http-proxy; empty means use environment proxy
+	// behavior.
+	Proxy string
+
 	// ContextWindow and MaxTokens are effective model limits (0 = unset).
 	ContextWindow int
 	MaxTokens     int
@@ -177,9 +234,10 @@ type ModelEntry struct {
 	CacheWriteCost float64 `json:"cache-write-cost,omitempty"`
 	Currency       string  `json:"currency,omitempty"`
 
-	// PowerWatts/EnergyPriceKWh configure local energy-cost accounting.
-	PowerWatts     float64 `json:"power-watts,omitempty"`
-	EnergyPriceKWh float64 `json:"energy-price-kwh,omitempty"`
+	// PowerWatts/EnergyPriceKWh/EnergyJPerToken configure local energy accounting.
+	PowerWatts      float64 `json:"power-watts,omitempty"`
+	EnergyPriceKWh  float64 `json:"energy-price-kwh,omitempty"`
+	EnergyJPerToken float64 `json:"energy-j-per-token,omitempty"`
 }
 
 // Special default-model selectors (REQ-CFG-012).
@@ -210,17 +268,8 @@ func IsDefaultModelSpecial(ref string) bool {
 	return ok
 }
 
-func (c Config) builtinDefaultRef() string {
-	return llm.DefaultOpenCodeGoProvider + "/" + llm.DefaultOpenCodeGoModel
-}
-
 func (c Config) defaultFallbackRef() string {
-	if p := strings.TrimSpace(c.Provider); p != "" {
-		if m := strings.TrimSpace(c.Model); m != "" {
-			return p + "/" + m
-		}
-	}
-	return c.builtinDefaultRef()
+	return strings.TrimSpace(c.DefaultRef)
 }
 
 // firstAvailableModelRef returns the first configured model in deterministic
@@ -248,10 +297,7 @@ func (c Config) firstAvailableModelRef() (string, bool) {
 		}
 		return "", false
 	}
-	if p, m := strings.TrimSpace(c.Provider), strings.TrimSpace(c.Model); p != "" && m != "" {
-		return p + "/" + m, true
-	}
-	return c.builtinDefaultRef(), true
+	return "", false
 }
 
 // DefaultModelRef resolves default-model (including last/default/auto) into a
@@ -274,24 +320,29 @@ func RecordLastModel(dir, ref string) error {
 	if strings.TrimSpace(dir) == "" {
 		dir = DefaultDir()
 	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := os.MkdirAll(dir, AgentDirPerm); err != nil {
 		return fmt.Errorf("config: mkdir: %w", err)
 	}
 	path := ModelsPath(dir)
-	var mf ModelsFile
-	if _, err := os.Stat(path); err == nil {
-		if err := yconf.Read(&mf, path); err != nil {
-			return fmt.Errorf("config: read models %s: %w", path, err)
+	return withConfigLock(path, func() error {
+		var mf ModelsFile
+		if _, err := os.Stat(path); err == nil {
+			if err := yconf.Read(&mf, path); err != nil {
+				return fmt.Errorf("config: read models %s: %w", path, err)
+			}
 		}
-	}
-	if mf.LastModel == ref {
+		if mf.LastModel == ref {
+			return nil
+		}
+		mf.LastModel = ref
+		if err := updateConfigFileLocked(mf, path, false, Docs(), false); err != nil {
+			return fmt.Errorf("config: write models %s: %w", path, err)
+		}
+		if err := removeKeyPaths(path, "provider", "model", "base-url"); err != nil {
+			return fmt.Errorf("config: clean models %s: %w", path, err)
+		}
 		return nil
-	}
-	mf.LastModel = ref
-	if err := yconf.RewriteCommented(mf, path, false, Docs()); err != nil {
-		return fmt.Errorf("config: write models %s: %w", path, err)
-	}
-	return nil
+	})
 }
 
 // thinkingLevels lists the accepted thinking suffix values.
@@ -328,32 +379,29 @@ func ParseModelRef(ref string) (provider, model, thinking string, err error) {
 
 // Normalize fills compatibility fields and canonical API aliases in place.
 func (c *Config) Normalize() {
-	if strings.TrimSpace(c.DefaultModel) == "" {
-		if strings.TrimSpace(c.Provider) != "" && strings.TrimSpace(c.Model) != "" {
-			c.DefaultModel = c.Provider + "/" + c.Model
-		} else if len(c.Providers) == 1 {
-			for name, p := range c.Providers {
-				if len(p.Models) == 1 {
-					for id := range p.Models {
-						c.DefaultModel = name + "/" + id
-					}
-				} else if strings.TrimSpace(c.Model) != "" {
-					c.DefaultModel = name + "/" + c.Model
+	c.HTTPProxy = strings.TrimSpace(c.HTTPProxy)
+	c.NormalizeExtended()
+	if strings.TrimSpace(c.PermissionMode) != "" {
+		if m, err := perm.ParseMode(c.PermissionMode); err == nil {
+			c.PermissionMode = string(m)
+		}
+	}
+	if strings.TrimSpace(c.DefaultModel) == "" && len(c.Providers) == 1 {
+		for name, p := range c.Providers {
+			if len(p.Models) == 1 {
+				for id := range p.Models {
+					c.DefaultModel = name + "/" + id
 				}
 			}
 		}
 	}
-	if strings.TrimSpace(c.DefaultModel) != "" {
-		if prov, mod, _, err := ParseModelRef(c.DefaultModel); err == nil {
-			c.Provider = prov
-			c.Model = mod
-		}
-	}
 	for name, p := range c.Providers {
+		p.Proxy = strings.TrimSpace(p.Proxy)
 		if api, ok := llm.NormalizeAPI(p.API); ok {
 			p.API = api
 		}
 		for id, m := range p.Models {
+			m.Proxy = strings.TrimSpace(m.Proxy)
 			if api, ok := llm.NormalizeAPI(m.API); ok {
 				m.API = api
 			}
@@ -361,35 +409,28 @@ func (c *Config) Normalize() {
 		}
 		c.Providers[name] = p
 	}
-	if p, ok := c.Providers[c.Provider]; ok {
-		c.BaseURL = p.BaseURL
-		if m, ok := p.Models[c.Model]; ok && strings.TrimSpace(m.BaseURL) != "" {
-			c.BaseURL = m.BaseURL
-		}
-	}
 }
 
 // validateModels validates providers, models and default-model.
 func (c Config) validateModels() error {
-	if strings.TrimSpace(c.DefaultModel) == "" {
-		return errors.New("config: default-model is required")
+	defaultModel := strings.TrimSpace(c.DefaultModel)
+	if defaultModel == "" && len(c.Providers) == 0 {
+		// An empty configuration is valid; setup is completed by the wizard
+		// or by adding providers/models later.
+		return nil
 	}
-	if len(c.Providers) == 0 {
-		if strings.TrimSpace(c.Provider) == "" {
-			return errors.New("config: provider is required")
-		}
-		if strings.TrimSpace(c.Model) == "" {
-			return errors.New("config: model is required")
-		}
-		if _, err := legacyAPI(c.Provider); err != nil {
+	for name, p := range c.Providers {
+		if err := validateProvider(name, p); err != nil {
 			return err
 		}
-	} else {
-		for name, p := range c.Providers {
-			if err := validateProvider(name, p); err != nil {
-				return err
+	}
+	if defaultModel == "" {
+		for _, p := range c.Providers {
+			if len(p.Models) > 0 {
+				return errors.New("config: default-model is required")
 			}
 		}
+		return nil
 	}
 	ref, err := c.resolveRef("")
 	if err != nil {
@@ -418,9 +459,19 @@ func validateProvider(name string, p Provider) error {
 	if err := validateBaseURL(name, p.BaseURL); err != nil {
 		return err
 	}
+	if raw := strings.TrimSpace(p.Proxy); raw != "" {
+		if _, err := proxy.Parse(raw); err != nil {
+			return fmt.Errorf("config: provider %q: invalid proxy: %w", name, err)
+		}
+	}
 	for id, m := range p.Models {
 		if strings.TrimSpace(id) == "" {
 			return fmt.Errorf("config: provider %q: model id is required", name)
+		}
+		if raw := strings.TrimSpace(m.Proxy); raw != "" {
+			if _, err := proxy.Parse(raw); err != nil {
+				return fmt.Errorf("config: provider %q model %q: invalid proxy: %w", name, id, err)
+			}
 		}
 		if strings.TrimSpace(m.API) != "" {
 			if _, ok := llm.NormalizeAPI(m.API); !ok {
@@ -451,12 +502,9 @@ func validateBaseURL(owner, raw string) error {
 	return nil
 }
 
-// legacyAPI returns the canonical API for an implicit legacy provider name.
-func legacyAPI(provider string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(provider)) {
-	case llm.DefaultOpenCodeGoProvider:
-		return llm.APIAnthropicMessages, nil
-	}
+// implicitAPI returns the canonical API for a provider named by API type
+// when the provider is not explicitly configured.
+func implicitAPI(provider string) (string, error) {
 	if api, ok := llm.NormalizeAPI(provider); ok {
 		return api, nil
 	}
@@ -477,11 +525,7 @@ func (c Config) Resolve(ref string) (Resolved, error) {
 		r.BaseURL = llm.DefaultBaseURL(r.API)
 	}
 	if r.APIKeyEnv == "" {
-		if r.Provider == llm.DefaultOpenCodeGoProvider {
-			r.APIKeyEnv = "OPENCODE_API_KEY"
-		} else {
-			r.APIKeyEnv = llm.DefaultAPIKeyEnv(r.API)
-		}
+		r.APIKeyEnv = llm.DefaultAPIKeyEnv(r.API)
 	}
 	if r.Headers == nil {
 		r.Headers = map[string]string{}
@@ -499,13 +543,13 @@ func (c Config) resolveRef(ref string) (Resolved, error) {
 	if ref == "" {
 		ref = strings.TrimSpace(c.DefaultModel)
 	}
-	if ref == "" && c.Provider != "" && c.Model != "" {
-		ref = c.Provider + "/" + c.Model
-	}
 	if special, ok := NormalizeDefaultModelSpecial(ref); ok {
 		switch special {
 		case DefaultModelDefault:
 			ref = c.defaultFallbackRef()
+			if ref == "" {
+				return Resolved{}, fmt.Errorf("config: default-model default: no default model configured")
+			}
 		case DefaultModelAuto:
 			autoRef, ok := c.firstAvailableModelRef()
 			if !ok {
@@ -519,12 +563,18 @@ func (c Config) resolveRef(ref string) (Resolved, error) {
 				}
 			}
 			fallback := c.defaultFallbackRef()
+			if fallback == "" {
+				return Resolved{}, fmt.Errorf("config: default-model last: no default model configured")
+			}
 			if _, err := c.resolveConcreteRef(fallback); err == nil {
 				ref = fallback
 			} else {
-				ref = c.builtinDefaultRef()
+				return Resolved{}, fmt.Errorf("config: default-model last: no usable default model configured")
 			}
 		}
+	}
+	if strings.TrimSpace(ref) == "" {
+		return Resolved{}, fmt.Errorf("config: no model configured (set models:default-model, pass --model, or run we config models)")
 	}
 	return c.resolveConcreteRef(ref)
 }
@@ -544,16 +594,12 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 		prov, exists = c.Providers[providerName]
 	}
 	if !exists {
-		api, lerr := legacyAPI(providerName)
+		api, lerr := implicitAPI(providerName)
 		if lerr == nil {
-			// Implicit legacy provider (zero-config / old provider/model fields).
-			base := ""
-			if providerName == c.Provider {
-				base = c.BaseURL
-			}
+			// Implicit provider named by API type for flag/env-only usage.
 			prov = Provider{
 				API:       api,
-				BaseURL:   base,
+				BaseURL:   "",
 				APIKeyEnv: "",
 			}
 			dynamic = true
@@ -582,6 +628,9 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 	if strings.TrimSpace(model.BaseURL) != "" {
 		baseURL = model.BaseURL
 	}
+	if strings.TrimSpace(c.envBaseURL) != "" {
+		baseURL = c.envBaseURL
+	}
 	authRef := prov.AuthRef
 	if strings.TrimSpace(model.AuthRef) != "" {
 		authRef = model.AuthRef
@@ -597,6 +646,18 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 	for k, v := range model.Headers {
 		headers[k] = v
 	}
+	effectiveProxy := strings.TrimSpace(c.HTTPProxy)
+	if v := strings.TrimSpace(prov.Proxy); v != "" {
+		effectiveProxy = v
+	}
+	if v := strings.TrimSpace(model.Proxy); v != "" {
+		effectiveProxy = v
+	}
+	if effectiveProxy != "" {
+		if _, perr := proxy.Parse(effectiveProxy); perr != nil {
+			return Resolved{}, fmt.Errorf("config: provider %q model %q: invalid proxy: %w", providerName, modelID, perr)
+		}
+	}
 	return Resolved{
 		Provider:      providerName,
 		Model:         modelID,
@@ -606,6 +667,7 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 		AuthRef:       authRef,
 		APIKeyEnv:     apiKeyEnv,
 		Headers:       headers,
+		Proxy:         effectiveProxy,
 		ContextWindow: model.ContextWindow,
 		MaxTokens:     model.MaxTokens,
 		ModelConfig:   model,
@@ -618,11 +680,6 @@ func (c Config) resolveConcreteRef(ref string) (Resolved, error) {
 func ResolveAPIKey(r Resolved, dir string) (string, error) {
 	if r.APIKeyEnv != "" {
 		if v := strings.TrimSpace(os.Getenv(r.APIKeyEnv)); v != "" {
-			return v, nil
-		}
-	}
-	if r.Provider == llm.DefaultOpenCodeGoProvider {
-		if v := strings.TrimSpace(os.Getenv("OPENCODE_API_KEY")); v != "" {
 			return v, nil
 		}
 	}
@@ -647,30 +704,45 @@ func ResolveAPIKey(r Resolved, dir string) (string, error) {
 	return key, nil
 }
 
-// ListModels returns sorted configured models (including the implicit
-// legacy provider).
+// implicitProvider returns the ephemeral provider named by an API type when
+// default-model references it and no configured provider has that name. It
+// supports zero-config flag/env-only usage without legacy config fields.
+func (c Config) implicitProvider() (name, api, base, modelID string, ok bool) {
+	name, modelID, _, err := ParseModelRef(c.DefaultModel)
+	if err != nil {
+		return "", "", "", "", false
+	}
+	if _, exists := c.Providers[name]; exists {
+		return "", "", "", "", false
+	}
+	api, err = implicitAPI(name)
+	if err != nil {
+		return "", "", "", "", false
+	}
+	base = llm.DefaultBaseURL(api)
+	if strings.TrimSpace(c.envBaseURL) != "" {
+		base = c.envBaseURL
+	}
+	return name, api, base, modelID, true
+}
+
+// ListModels returns sorted configured models.
 func (c Config) ListModels() []ModelEntry {
 	var out []ModelEntry
 	defaultRef := ""
 	if r, err := c.Resolve(""); err == nil {
 		defaultRef = r.Provider + "/" + r.Model
 	}
-	if len(c.Providers) == 0 {
-		api, err := legacyAPI(c.Provider)
-		if err == nil {
-			base := c.BaseURL
-			if base == "" {
-				base = llm.DefaultBaseURL(api)
-			}
-			out = append(out, ModelEntry{
-				Provider: c.Provider,
-				Model:    c.Model,
-				Ref:      c.Provider + "/" + c.Model,
-				API:      api,
-				BaseURL:  base,
-				Default:  defaultRef == "" || defaultRef == c.Provider+"/"+c.Model,
-			})
-		}
+	if name, api, base, modelID, ok := c.implicitProvider(); ok {
+		ref := name + "/" + modelID
+		out = append(out, ModelEntry{
+			Provider: name,
+			Model:    modelID,
+			Ref:      ref,
+			API:      api,
+			BaseURL:  base,
+			Default:  defaultRef == ref,
+		})
 	}
 	for name, p := range c.Providers {
 		api, _ := llm.NormalizeAPI(p.API)
@@ -690,26 +762,27 @@ func (c Config) ListModels() []ModelEntry {
 				mbase = m.BaseURL
 			}
 			out = append(out, ModelEntry{
-				Provider:       name,
-				Model:          id,
-				Ref:            name + "/" + id,
-				Name:           m.Name,
-				API:            mapi,
-				BaseURL:        mbase,
-				ContextWindow:  m.ContextWindow,
-				MaxTokens:      m.MaxTokens,
-				Thinking:       m.Thinking,
-				Tools:          m.Tools,
-				Input:          m.Input,
-				Output:         m.Output,
-				Default:        defaultRef == name+"/"+id,
-				InputCost:      m.InputCost,
-				OutputCost:     m.OutputCost,
-				CacheReadCost:  m.CacheReadCost,
-				CacheWriteCost: m.CacheWriteCost,
-				Currency:       m.Currency,
-				PowerWatts:     m.PowerWatts,
-				EnergyPriceKWh: m.EnergyPriceKWh,
+				Provider:        name,
+				Model:           id,
+				Ref:             name + "/" + id,
+				Name:            m.Name,
+				API:             mapi,
+				BaseURL:         mbase,
+				ContextWindow:   m.ContextWindow,
+				MaxTokens:       m.MaxTokens,
+				Thinking:        m.Thinking,
+				Tools:           m.Tools,
+				Input:           m.Input,
+				Output:          m.Output,
+				Default:         defaultRef == name+"/"+id,
+				InputCost:       m.InputCost,
+				OutputCost:      m.OutputCost,
+				CacheReadCost:   m.CacheReadCost,
+				CacheWriteCost:  m.CacheWriteCost,
+				Currency:        m.Currency,
+				PowerWatts:      m.PowerWatts,
+				EnergyPriceKWh:  m.EnergyPriceKWh,
+				EnergyJPerToken: m.EnergyJPerToken,
 			})
 		}
 	}

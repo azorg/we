@@ -3,8 +3,11 @@
 package cmd
 
 import (
+	"bytes"
 	"strings"
 	"testing"
+
+	"github.com/azorg/we/version"
 )
 
 func Test_Main_HelpModesTopLevel(t *testing.T) {
@@ -40,6 +43,79 @@ func Test_Main_HelpModesTopLevel(t *testing.T) {
 	}
 }
 
+func Test_Main_FullHelpHeaderTwoLines(t *testing.T) {
+	for _, arg := range []string{"-help", "--help", "help"} {
+		code, out, errOut := runMain(t, arg)
+		if code != 0 || errOut != "" {
+			t.Fatalf("%s: code=%d err=%q", arg, code, errOut)
+		}
+		lines := strings.Split(out, "\n")
+		if len(lines) < 4 {
+			t.Fatalf("%s: too few lines: %q", arg, out)
+		}
+		if lines[0] != "We Extend (we) — lightweight local AI coding agent" {
+			t.Errorf("%s: product description line = %q", arg, lines[0])
+		}
+		if lines[1] != "version "+version.BuildInfo() {
+			t.Errorf("%s: version line = %q, want %q", arg, lines[1], "version "+version.BuildInfo())
+		}
+		if lines[2] != "" {
+			t.Errorf("%s: third line must be blank, got %q", arg, lines[2])
+		}
+		if lines[3] != "Usage:" {
+			t.Errorf("%s: fourth line = %q, want Usage:", arg, lines[3])
+		}
+		if strings.Contains(lines[0], "version") {
+			t.Errorf("%s: product line must not contain version: %q", arg, lines[0])
+		}
+		assertHelpLineWidth(t, arg, out, 80)
+	}
+}
+
+func assertHelpLineWidth(t *testing.T, label, out string, max int) {
+	t.Helper()
+	for i, line := range strings.Split(out, "\n") {
+		if len([]rune(line)) > max {
+			t.Errorf("%s: line %d exceeds %d columns (%d): %q", label, i+1, max, len([]rune(line)), line)
+		}
+	}
+}
+
+func Test_Main_SubcommandHelpHeaderTwoLines(t *testing.T) {
+	code, out, errOut := runMain(t, "config", "models", "--help")
+	if code != 0 || errOut != "" {
+		t.Fatalf("config model --help: code=%d err=%q", code, errOut)
+	}
+	lines := strings.Split(out, "\n")
+	if len(lines) < 4 {
+		t.Fatalf("too few lines: %q", out)
+	}
+	if lines[0] != "we "+version.BuildInfo() {
+		t.Errorf("version line = %q, want %q", lines[0], "we "+version.BuildInfo())
+	}
+	if lines[1] != "Manage providers, models, default-model and energy in models.yaml" {
+		t.Errorf("summary line = %q", lines[1])
+	}
+	if lines[2] != "" {
+		t.Errorf("third line must be blank, got %q", lines[2])
+	}
+	if lines[3] != "Usage:" {
+		t.Errorf("fourth line = %q, want Usage:", lines[3])
+	}
+	assertHelpLineWidth(t, "config models --help", out, 80)
+}
+
+func TestAllHelpLinesWithin80(t *testing.T) {
+	for name := range helpSpecs() {
+		var buf bytes.Buffer
+		if !printHelp(&buf, name, "full") {
+			t.Errorf("printHelp(%q) failed", name)
+			continue
+		}
+		assertHelpLineWidth(t, name+" --help", buf.String(), 80)
+	}
+}
+
 func Test_Main_HelpCommandAndSubcommands(t *testing.T) {
 	cases := []struct {
 		args []string
@@ -47,19 +123,18 @@ func Test_Main_HelpCommandAndSubcommands(t *testing.T) {
 	}{
 		{[]string{"run", "-h"}, []string{"Usage:", "Flags:", "-model", "-provider"}},
 		{[]string{"run", "--h"}, []string{"Usage:", "Flags:", "-session"}},
-		{[]string{"run", "-help"}, []string{"Description:", "Environment:", "Examples:", "-api-key", "OPENCODE_API_KEY"}},
+		{[]string{"run", "-help"}, []string{"Description:", "Environment:", "Examples:", "-api-key"}},
 		{[]string{"run", "--help"}, []string{"Usage:", "Description:", "Flags:", "Examples:"}},
 		{[]string{"help", "run"}, []string{"we run [flags] <prompt...>", "Description:", "Examples:"}},
-		{[]string{"config", "--help"}, []string{"we config", "Description:", "Commands:", "provider", "model", "wizard"}},
+		{[]string{"config", "--help"}, []string{"we config", "Description:", "Commands:", "get", "models", "keys"}},
 		{[]string{"config", "-h"}, []string{"Usage:", "Flags:", "-path"}},
-		{[]string{"help", "config", "provider"}, []string{"we config provider", "Description:", "-api", "Examples:"}},
-		{[]string{"config", "provider", "add", "--help"}, []string{"we config provider", "Description:", "-base-url"}},
-		{[]string{"config", "model", "-h"}, []string{"we config model", "Flags:", "-context-window"}},
-		{[]string{"config", "wizard", "--help"}, []string{"we config wizard", "Description:", "-api-key-stdin", "Examples:"}},
-		{[]string{"models", "--h"}, []string{"we models", "Usage:", "-provider"}},
-		{[]string{"models", "--help"}, []string{"we models", "Description:", "Environment:", "Examples:"}},
-		{[]string{"auth", "-h"}, []string{"we auth", "Flags:", "-api-key-stdin"}},
-		{[]string{"auth", "set", "--help"}, []string{"we auth set", "Description:", "Examples:"}},
+		{[]string{"help", "config", "models"}, []string{"we config models", "Description:", "Commands:", "add", "Examples:"}},
+		{[]string{"config", "models", "add", "--help"}, []string{"we config models", "Description:", "-base-url"}},
+		{[]string{"config", "models", "-h"}, []string{"we config models", "Usage:", "-provider"}},
+		{[]string{"config", "models", "--help"}, []string{"we config models", "Description:", "Environment:", "Examples:"}},
+		{[]string{"config", "keys", "--help"}, []string{"we config keys", "Description:", "-defaults"}},
+		{[]string{"config", "auth", "-h"}, []string{"we config auth", "Usage:", "-api-key-stdin"}},
+		{[]string{"config", "auth", "set", "--help"}, []string{"we config auth", "Description:", "Examples:"}},
 		{[]string{"version", "-h"}, []string{"we version", "Usage:", "Flags:"}},
 		{[]string{"version", "--help"}, []string{"we version", "Description:", "Examples:"}},
 	}
@@ -80,7 +155,7 @@ func Test_Main_HelpCommandAndSubcommands(t *testing.T) {
 func Test_Main_HelpWorksWithoutConfigAndKey(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
-	t.Setenv("OPENCODE_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("OPENAI_API_KEY", "")
 	t.Setenv("ANTHROPIC_API_KEY", "")
 	t.Setenv("GOOGLE_API_KEY", "")
@@ -88,8 +163,8 @@ func Test_Main_HelpWorksWithoutConfigAndKey(t *testing.T) {
 	if code != 0 || errOut != "" || !strings.Contains(out, "Examples:") {
 		t.Errorf("run --help without key: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMain(t, "config", "model", "--help")
-	if code != 0 || errOut != "" || !strings.Contains(out, "default") {
+	code, out, errOut = runMain(t, "config", "models", "--help")
+	if code != 0 || errOut != "" || !strings.Contains(out, "default-model") {
 		t.Errorf("config model --help: code=%d out=%q err=%q", code, out, errOut)
 	}
 }

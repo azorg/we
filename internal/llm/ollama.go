@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/version"
 )
@@ -31,6 +32,14 @@ type OllamaClient struct {
 
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Headers are extra request headers.
 	Headers map[string]string
@@ -93,7 +102,7 @@ func (c *OllamaClient) Send(ctx context.Context, prompt string) (*Response, erro
 	}
 	return c.Messages(ctx, Request{
 		Model:     c.Model,
-		MaxTokens: 512,
+		MaxTokens: DefaultMaxTokens,
 		Messages:  []Message{{Role: "user", Content: prompt}},
 	})
 }
@@ -139,12 +148,12 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
 		return nil, fmt.Errorf("llm: read response: %w", err)
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return nil, newHTTPError(resp, raw)
 	}
 	var out ollamaResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -152,6 +161,9 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 	}
 	respOut := convertOllamaResponse(&out, model)
 	respOut.WireBytes = len(raw)
+	if err := NormalizeTextualToolCalls(respOut); err != nil {
+		return textualToolCallErrorResponse(respOut, err)
+	}
 	return respOut, nil
 }
 
@@ -311,21 +323,22 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		ua = "we/" + version.BuildInfo()
 	}
 	httpReq.Header.Set("User-Agent", ua)
-	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
+	resp, err := doStreamRequest(ctx, defaultHTTPClient(c.HTTPClient), httpReq, c.ConnectTimeout, c.IdleTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
+		return nil, newHTTPError(resp, raw)
 	}
 	cr := &countingReader{r: resp.Body}
 	sc := bufio.NewScanner(cr)
-	sc.Buffer(make([]byte, 0, 64*1024), 2*1024*1024)
+	sc.Buffer(make([]byte, 0, sseInitialBuffer), sseMaxBuffer)
 	var text, thinking strings.Builder
 	var toolCalls []ollamaToolCall
 	var final ollamaResponse
+	gate := newTextualToolCallStreamGate(onDelta)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
@@ -337,8 +350,10 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		}
 		if chunk.Message.Content != "" {
 			text.WriteString(chunk.Message.Content)
-			if onDelta != nil {
-				onDelta(Delta{Type: "text", Text: chunk.Message.Content})
+			if werr := gate.Write(chunk.Message.Content); werr != nil {
+				return textualToolCallErrorResponse(&Response{
+					Type: "message", Role: "assistant", Model: model, WireBytes: cr.n,
+				}, werr)
 			}
 		}
 		if chunk.Message.Thinking != "" {
@@ -360,6 +375,12 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	final.Message.ToolCalls = toolCalls
 	out := convertOllamaResponse(&final, model)
 	out.WireBytes = cr.n
+	if err := gate.Flush(); err != nil {
+		return textualToolCallErrorResponse(out, err)
+	}
+	if err := NormalizeTextualToolCalls(out); err != nil {
+		return textualToolCallErrorResponse(out, err)
+	}
 	return out, nil
 }
 

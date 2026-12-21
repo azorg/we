@@ -13,6 +13,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -20,13 +21,11 @@ import (
 	"github.com/azorg/we/internal/llm"
 )
 
-const sessionVersion = 1
-
 // NewID returns a unique session identifier.
 func NewID() string {
-	var b [6]byte
+	var b [sessionIDBytes]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return fmt.Sprintf("session-%d", time.Now().UnixNano())
+		return fmt.Sprintf(fallbackIDLayout, time.Now().UnixNano())
 	}
 	return fmt.Sprintf("%s-%s", time.Now().UTC().Format("20060102-150405"), hex.EncodeToString(b[:]))
 }
@@ -38,9 +37,9 @@ func DefaultDir() string {
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
-		return filepath.Join(".we", "sessions")
+		return filepath.Join(DefaultAgentDirName, DefaultSessionsDirName)
 	}
-	return filepath.Join(home, ".we", "sessions")
+	return filepath.Join(home, DefaultAgentDirName, DefaultSessionsDirName)
 }
 
 // FileStore stores one JSONL file per session.
@@ -72,7 +71,7 @@ func (s *FileStore) Save(_ context.Context, sess *Session) error {
 	sess.Header.Updated = now
 	sess.Header.Type = "header"
 	sess.Header.Version = sessionVersion
-	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
+	if err := os.MkdirAll(s.Dir, sessionDirPerm); err != nil {
 		return fmt.Errorf("session: mkdir: %w", err)
 	}
 	var b strings.Builder
@@ -85,9 +84,15 @@ func (s *FileStore) Save(_ context.Context, sess *Session) error {
 			return fmt.Errorf("session: encode message: %w", err)
 		}
 	}
+	for _, entry := range sess.Custom {
+		entry.Type = "custom"
+		if err := enc.Encode(entry); err != nil {
+			return fmt.Errorf("session: encode custom entry: %w", err)
+		}
+	}
 	path := s.path(sess.Header.ID)
 	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(b.String()), 0o600); err != nil {
+	if err := os.WriteFile(tmp, []byte(b.String()), sessionFilePerm); err != nil {
 		return fmt.Errorf("session: write: %w", err)
 	}
 	if err := os.Rename(tmp, path); err != nil {
@@ -109,7 +114,7 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 	}
 	defer f.Close()
 	scanner := bufio.NewScanner(f)
-	scanner.Buffer(make([]byte, 64*1024), 16*1024*1024)
+	scanner.Buffer(make([]byte, scannerInitialBuffer), scannerMaxBuffer)
 	var sess *Session
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
@@ -125,6 +130,23 @@ func (s *FileStore) Load(_ context.Context, id string) (*Session, error) {
 				return nil, errors.New("session: invalid header")
 			}
 			sess = &Session{Header: h}
+			continue
+		}
+		var kind struct {
+			Type string `json:"type"`
+		}
+		if err := json.Unmarshal([]byte(line), &kind); err != nil {
+			return nil, fmt.Errorf("session: decode entry: %w", err)
+		}
+		if kind.Type == "custom" {
+			var entry CustomEntry
+			if err := json.Unmarshal([]byte(line), &entry); err != nil {
+				return nil, fmt.Errorf("session: decode custom entry: %w", err)
+			}
+			if strings.TrimSpace(entry.CustomType) == "" {
+				return nil, errors.New("session: custom entry missing customType")
+			}
+			sess.Custom = append(sess.Custom, entry)
 			continue
 		}
 		var msg llm.Message
@@ -186,13 +208,98 @@ func (s *FileStore) List(ctx context.Context) ([]Info, error) {
 			continue
 		}
 		updated, _ := time.Parse(time.RFC3339Nano, sess.Header.Updated)
+		created, _ := time.Parse(time.RFC3339Nano, sess.Header.Created)
 		out = append(out, Info{
 			ID: sess.Header.ID, Cwd: sess.Header.Cwd, Model: sess.Header.Model,
-			Name: sess.Header.Name, Messages: len(sess.Messages), Updated: updated,
+			Name: sess.Header.Name, Messages: len(sess.Messages),
+			Created: created, Updated: updated, Path: s.path(id),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Updated.After(out[j].Updated) })
 	return out, nil
+}
+
+// Search filters and sorts sessions according to opts.
+func (s *FileStore) Search(ctx context.Context, opts SearchOptions) ([]Info, error) {
+	infos, err := s.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	query := strings.TrimSpace(opts.Query)
+	var re *regexp.Regexp
+	phrase := ""
+	if strings.HasPrefix(query, "re:") {
+		pattern := strings.TrimSpace(strings.TrimPrefix(query, "re:"))
+		if pattern == "" {
+			return nil, errors.New("session: empty regexp query")
+		}
+		re, err = regexp.Compile("(?i)" + pattern)
+		if err != nil {
+			return nil, fmt.Errorf("session: invalid regexp: %w", err)
+		}
+	} else if len(query) >= 2 && strings.HasPrefix(query, `"`) && strings.HasSuffix(query, `"`) {
+		phrase = strings.ToLower(strings.Trim(query, `"`))
+	} else {
+		phrase = strings.ToLower(query)
+	}
+	curCwd := filepath.Clean(strings.TrimSpace(opts.CurrentCwd))
+	filtered := make([]Info, 0, len(infos))
+	for _, in := range infos {
+		if opts.CurrentOnly && filepath.Clean(in.Cwd) != curCwd {
+			continue
+		}
+		if opts.NamedOnly && strings.TrimSpace(in.Name) == "" {
+			continue
+		}
+		if query != "" {
+			hay := []string{in.ID, in.Name, in.Cwd, in.Model, in.Path}
+			matched := false
+			if re != nil {
+				for _, h := range hay {
+					if re.MatchString(h) {
+						matched = true
+						break
+					}
+				}
+			} else {
+				for _, h := range hay {
+					if strings.Contains(strings.ToLower(h), phrase) {
+						matched = true
+						break
+					}
+				}
+			}
+			if !matched {
+				continue
+			}
+		}
+		filtered = append(filtered, in)
+	}
+	sortKey := strings.ToLower(strings.TrimSpace(opts.Sort))
+	reverse := strings.HasPrefix(sortKey, "-")
+	sortKey = strings.TrimPrefix(sortKey, "-")
+	if sortKey == "" {
+		sortKey = "updated"
+	}
+	sort.SliceStable(filtered, func(i, j int) bool {
+		a, b := filtered[i], filtered[j]
+		var less bool
+		switch sortKey {
+		case "created":
+			less = a.Created.After(b.Created)
+		case "name":
+			less = strings.ToLower(a.Name) < strings.ToLower(b.Name)
+		case "messages":
+			less = a.Messages > b.Messages
+		default:
+			less = a.Updated.After(b.Updated)
+		}
+		if reverse {
+			return !less
+		}
+		return less
+	})
+	return filtered, nil
 }
 
 func (s *FileStore) path(id string) string {
@@ -249,6 +356,7 @@ func (s *FileStore) ForkPrefix(ctx context.Context, id, name string, keep int) (
 			Version: sessionVersion,
 		},
 		Messages: msgs,
+		Custom:   CopyCustom(sess.Custom),
 	}
 	if err := s.Save(ctx, fork); err != nil {
 		return nil, err
@@ -271,6 +379,12 @@ func (s *FileStore) Export(ctx context.Context, id string, w io.Writer) error {
 	}
 	for _, msg := range sess.Messages {
 		if err := enc.Encode(msg); err != nil {
+			return err
+		}
+	}
+	for _, entry := range sess.Custom {
+		entry.Type = "custom"
+		if err := enc.Encode(entry); err != nil {
 			return err
 		}
 	}

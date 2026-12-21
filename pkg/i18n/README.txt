@@ -30,6 +30,11 @@ const (
 	// EN is English.
 	EN Lang = "en"
 )
+    Lang is an interface language code or the auto selector.
+
+const DefaultLang Lang = EN
+    DefaultLang is the fallback interface language.
+
 func Normalize(raw string) Lang
     Normalize returns auto, ru or en for raw (unknown values map to auto).
 

@@ -4,6 +4,7 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/azorg/we/internal/llm"
@@ -36,6 +37,19 @@ type Header struct {
 	Updated string `json:"updated"`
 }
 
+// CustomEntry is an opaque session-scoped state record (for example the
+// built-in web-tools-state toggle, REQ-TOOL-004).
+type CustomEntry struct {
+	// Type is always "custom".
+	Type string `json:"type"`
+
+	// CustomType identifies the record kind.
+	CustomType string `json:"customType"`
+
+	// Data is the JSON-encoded state payload.
+	Data json.RawMessage `json:"data,omitempty"`
+}
+
 // Session is one stored conversation.
 type Session struct {
 	// Header is the session metadata.
@@ -43,6 +57,33 @@ type Session struct {
 
 	// Messages is the conversation transcript.
 	Messages []llm.Message
+
+	// Custom holds optional session-scoped custom state entries.
+	Custom []CustomEntry
+}
+
+// WebToolsState is the payload of the web-tools-state custom entry.
+type WebToolsState struct {
+	// Enabled reports whether built-in web tools are active in the session.
+	Enabled bool `json:"enabled"`
+}
+
+// CustomWebToolsState is the session custom entry type for web tool state.
+const CustomWebToolsState = "web-tools-state"
+
+// CustomLabel is the session custom entry type for tree message labels.
+const CustomLabel = "label"
+
+// Label marks one message index in the session tree.
+type Label struct {
+	// Index is the 1-based message index.
+	Index int `json:"index"`
+
+	// Label is the display marker; empty removes the label.
+	Label string `json:"label"`
+
+	// Time is the label timestamp (RFC3339).
+	Time string `json:"time,omitempty"`
 }
 
 // Info is lightweight session metadata for lists.
@@ -62,8 +103,34 @@ type Info struct {
 	// Messages is the number of stored messages.
 	Messages int `json:"messages"`
 
+	// Created is the creation timestamp.
+	Created time.Time `json:"created,omitempty"`
+
 	// Updated is the last update timestamp.
 	Updated time.Time `json:"updated"`
+
+	// Path is the session file path.
+	Path string `json:"path,omitempty"`
+}
+
+// SearchOptions filters and sorts stored sessions for session pickers.
+type SearchOptions struct {
+	// Query filters by ID/name/cwd/model. Prefix "re:" selects a Go regexp;
+	// a quoted "phrase" matches a case-insensitive substring.
+	Query string
+
+	// CurrentOnly limits results to sessions whose Cwd matches CurrentCwd.
+	CurrentOnly bool
+
+	// CurrentCwd is the workspace path for CurrentOnly.
+	CurrentCwd string
+
+	// NamedOnly keeps only sessions with a non-empty human-readable name.
+	NamedOnly bool
+
+	// Sort is updated (default, newest first), created, name, or messages;
+	// a "-" prefix reverses the order.
+	Sort string
 }
 
 // Store is the session persistence component contract.

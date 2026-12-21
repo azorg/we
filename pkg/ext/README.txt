@@ -1,6 +1,42 @@
 package ext // import "github.com/azorg/we/pkg/ext"
 
 
+CONSTANTS
+
+const (
+	// ManifestFileName is the default extension manifest filename.
+	ManifestFileName = "manifest.yaml"
+)
+    Immutable extension contract, filesystem and sandbox constants.
+
+const (
+	// DefaultTimeout bounds each Lua call.
+	DefaultTimeout = 5 * time.Second
+	// DefaultMaxScriptBytes limits Lua/process entry script size.
+	DefaultMaxScriptBytes = 1 << 20
+	// DefaultMaxResultBytes limits values returned by extensions.
+	DefaultMaxResultBytes = 1 << 20
+	// DefaultMaxLogs caps retained extension log lines.
+	DefaultMaxLogs = 200
+	// DefaultProcessTimeout bounds each process-runtime RPC call.
+	DefaultProcessTimeout = 15 * time.Second
+	// DefaultCloseTimeout bounds graceful runtime shutdown.
+	DefaultCloseTimeout = 2 * time.Second
+	// DefaultMaxPackEntryBytes caps one unpacked pack entry.
+	DefaultMaxPackEntryBytes = 64 << 20
+	// DefaultMaxPackMetaBytes caps pack metadata entries.
+	DefaultMaxPackMetaBytes = 1 << 20
+	// DefaultScannerInitialBytes and DefaultScannerMaxBytes bound line scanning.
+	DefaultScannerInitialBytes = 64 * 1024
+	DefaultScannerMaxBytes     = 1024 * 1024
+	// DefaultAgentDirName is the fallback agent directory name.
+	DefaultAgentDirName = ".we"
+	// DefaultStateFileName is the default extension state filename.
+	DefaultStateFileName = "extensions.yaml"
+)
+    Default extension runtime and manifest values.
+
+
 FUNCTIONS
 
 func DescriptionText(d any) string
@@ -33,6 +69,10 @@ func Lint(dir string) (Manifest, []Diagnostic, error)
 
 func ManifestPath(dir string) string
     ManifestPath returns the manifest path in dir (YAML default, JSON second).
+
+func ManifestProvides(m Manifest, key string) []any
+    ManifestProvides returns normalized entries for one provides key
+    (tools/commands/hooks/providers/renderers) from a manifest.
 
 func New(baseDir, name, runtime string) (string, error)
     New scaffolds a new extension directory with manifest, entry and README.
@@ -116,24 +156,68 @@ type InstallOptions struct {
 }
     InstallOptions controls pack installation.
 
+type LuaCapabilities struct {
+	// ConfigGet reads one schema key (for example "theme" or "config:theme").
+	ConfigGet func(key string) (any, error)
+
+	// ConfigSet writes one schema key within the allowed configuration schema.
+	ConfigSet func(key string, value any) error
+
+	// ConfigSchema returns the allowed configuration schema description.
+	ConfigSchema func() (any, error)
+
+	// NetRequest performs one HTTP request to a domain allowed by permissions.net.
+	NetRequest func(ctx context.Context, method, url string, opts map[string]any) (any, error)
+
+	// ModelComplete runs one LLM completion when permissions.model is granted.
+	ModelComplete func(ctx context.Context, messages []any, opts map[string]any) (any, error)
+
+	// AgentSpawn starts a subagent when permissions.agent allows the role.
+	AgentSpawn func(ctx context.Context, role, prompt string, opts map[string]any) (any, error)
+
+	// SessionMessages returns the current session messages read-only.
+	SessionMessages func() (any, error)
+
+	// StorageGet/StorageSet persist per-extension storage values.
+	StorageGet func(key string) (any, bool, error)
+	StorageSet func(key string, value any) error
+
+	// EmitEvent emits an internal extension event.
+	EmitEvent func(name string, payload any) error
+}
+    LuaCapabilities is the host-side capability contract exposed to Lua
+    extensions (SPEC-D 5.2). All calls are checked against manifest permissions
+    by the Lua runtime before the callback is invoked.
+
 type LuaOptions struct {
 	// Timeout limits each initialization/invoke/event call (default 5s).
 	Timeout time.Duration
+
 	// MaxScriptBytes limits the entry script size (default 1 MiB).
 	MaxScriptBytes int
+
 	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
 	MaxResultBytes int
+
 	// MaxLogs caps retained log lines (default 200).
 	MaxLogs int
+
 	// WorkDir is the workspace root used by capability APIs (fs/exec).
 	WorkDir string
+
 	// UI receives optional TUI/CLI UI API calls from the extension.
 	UI UI
+
+	// Capabilities provides host callbacks for config/net/model/agent/
+	// session/storage/events capability APIs. Missing callbacks fail closed
+	// with a structured "unavailable" error.
+	Capabilities LuaCapabilities
 }
     LuaOptions configures the in-process Lua runtime limits.
 
 type LuaRuntime struct {
 	L *lua.LState
+
 	// Has unexported fields.
 }
     LuaRuntime is an in-process gopher-lua extension runtime with a restricted,
@@ -146,7 +230,9 @@ func (r *LuaRuntime) Close()
     Close closes the runtime without invoking shutdown().
 
 func (r *LuaRuntime) Event(ctx context.Context, name string, payload any) error
-    Event calls event(name, payload) if present.
+    Event invokes registered event handlers and event(name, payload) if present.
+    Handler errors are collected without preventing remaining handlers from
+    running.
 
 func (r *LuaRuntime) Invoke(ctx context.Context, name string, args map[string]any) (json.RawMessage, error)
     Invoke calls invoke(name, arguments) and returns its JSON-encoded result.
@@ -155,7 +241,8 @@ func (r *LuaRuntime) Logs() []string
     Logs returns retained extension log lines.
 
 func (r *LuaRuntime) Register(ctx context.Context) (Registration, error)
-    Register calls the script's register() function if present.
+    Register calls the script's register() function if present and merges
+    registrations collected via global register* helpers.
 
 func (r *LuaRuntime) Reload(ctx context.Context) error
     Reload re-initializes the Lua state and re-runs the entry script.
@@ -166,20 +253,28 @@ func (r *LuaRuntime) Shutdown(ctx context.Context) error
 type Manifest struct {
 	// Name is the extension identifier.
 	Name string `yaml:"name" json:"name"`
+
 	// Version is the SemVer version.
 	Version string `yaml:"version" json:"version"`
+
 	// APIVersion must be "1".
 	APIVersion string `yaml:"api_version" json:"api_version"`
+
 	// Runtime is prompt, lua, go, python, mcp, or skill.
 	Runtime string `yaml:"runtime" json:"runtime"`
+
 	// Description is a string or {ru,en} mapping.
 	Description any `yaml:"description,omitempty" json:"description,omitempty"`
+
 	// Entry is the entry file relative to the extension directory.
 	Entry string `yaml:"entry,omitempty" json:"entry,omitempty"`
+
 	// Permissions lists explicit capabilities (default deny).
 	Permissions map[string]any `yaml:"permissions,omitempty" json:"permissions,omitempty"`
-	// Provides lists tools/commands/hooks/providers.
+
+	// Provides lists tools/commands/hooks/providers/renderers.
 	Provides map[string]any `yaml:"provides,omitempty" json:"provides,omitempty"`
+
 	// Flags lists registered long flags.
 	Flags []string `yaml:"flags,omitempty" json:"flags,omitempty"`
 }
@@ -220,10 +315,24 @@ func LoadPrompts(roots ...string) []Prompt
 type Registration struct {
 	// Tools are tool definitions advertised by the extension.
 	Tools []any `json:"tools,omitempty"`
+
 	// Commands are command definitions advertised by the extension.
 	Commands []any `json:"commands,omitempty"`
+
 	// Hooks are hook names advertised by the extension.
 	Hooks []any `json:"hooks,omitempty"`
+
+	// Shortcuts are shortcut registrations advertised by the extension.
+	Shortcuts []any `json:"shortcuts,omitempty"`
+
+	// Flags are long-flag registrations advertised by the extension.
+	Flags []any `json:"flags,omitempty"`
+
+	// Providers are declarative provider specifications advertised by the extension.
+	Providers []any `json:"providers,omitempty"`
+
+	// Renderers are UI renderer registrations advertised by the extension.
+	Renderers []any `json:"renderers,omitempty"`
 }
     Registration is the normalized register response from a process extension.
 
@@ -258,7 +367,15 @@ func (c *RuntimeClient) Invoke(ctx context.Context, name string, args map[string
     Invoke calls one registered tool/command by name with arguments.
 
 func (c *RuntimeClient) Register(ctx context.Context) (Registration, error)
-    Register calls register and returns advertised tools/commands/hooks.
+    Register calls register and returns advertised tools/commands/hooks plus
+    manifest declares (provided tools/commands/hooks/providers/renderers).
+
+func (c *RuntimeClient) SetCapabilities(caps LuaCapabilities)
+    SetCapabilities installs optional host capability callbacks for process
+    extensions (config/net/model/agent/session/storage/events).
+
+func (c *RuntimeClient) SetUI(ui UI)
+    SetUI installs the optional UI API bridge for process extensions.
 
 func (c *RuntimeClient) Shutdown(ctx context.Context) error
     Shutdown calls shutdown, closes the process, and waits for exit.

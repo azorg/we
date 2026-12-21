@@ -6,37 +6,71 @@ package markdown
 type Style struct {
 	// Colors enables ANSI SGR wrapping.
 	Colors bool
+
+	// Text colors plain text not matched by inline rules.
+	Text string
+
+	// Background sets a base background SGR for every rendered line.
+	Background string
+
 	// Heading colors headings (# .. ######).
 	Heading string
+
 	// Bold colors **bold** text.
 	Bold string
+
+	// Italic colors *italic* and _italic_ text.
+	Italic string
+
+	// Strike colors ~~strikethrough~~ text.
+	Strike string
+
 	// Code colors inline `code`.
 	Code string
+
 	// CodeBlock is the base style for fenced code blocks.
 	CodeBlock string
+
 	// Link colors markdown links.
 	Link string
-	// Muted colors blockquotes/rules/indent markers.
+
+	// Hyperlinks enables OSC 8 clickable links when colors are enabled.
+	Hyperlinks bool
+
+	// Muted colors blockquotes/rules/indent markers and table borders.
 	Muted string
+
 	// Plus/Minus/Hunk are diff line styles inside ```diff blocks.
 	Plus  string
 	Minus string
 	Hunk  string
+
+	// Syntax colors inside fenced code blocks.
+	SyntaxKeyword string
+	SyntaxString  string
+	SyntaxComment string
+	SyntaxNumber  string
 }
 
 // DefaultStyle returns a readable style (colors can be disabled for line mode).
 func DefaultStyle(colors bool) Style {
 	return Style{
-		Colors:    colors,
-		Heading:   "38;5;39;1",
-		Bold:      "1",
-		Code:      "38;5;214",
-		CodeBlock: "38;5;250",
-		Link:      "38;5;45",
-		Muted:     "38;5;244",
-		Plus:      "38;5;78",
-		Minus:     "38;5;203",
-		Hunk:      "38;5;51",
+		Colors:        colors,
+		Heading:       DefaultHeadingStyle,
+		Bold:          DefaultBoldStyle,
+		Italic:        DefaultItalicStyle,
+		Strike:        DefaultStrikeStyle,
+		Code:          DefaultCodeStyle,
+		CodeBlock:     DefaultCodeBlockStyle,
+		Link:          DefaultLinkStyle,
+		Muted:         DefaultMutedStyle,
+		Plus:          DefaultPlusStyle,
+		Minus:         DefaultMinusStyle,
+		Hunk:          DefaultHunkStyle,
+		SyntaxKeyword: DefaultSyntaxKeywordStyle,
+		SyntaxString:  DefaultSyntaxStringStyle,
+		SyntaxComment: DefaultSyntaxCommentStyle,
+		SyntaxNumber:  DefaultSyntaxNumberStyle,
 	}
 }
 

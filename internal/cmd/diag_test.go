@@ -15,7 +15,7 @@ import (
 func TestDiagBundleSanitized(t *testing.T) {
 	agent := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", agent)
-	t.Setenv("OPENCODE_API_KEY", "SECRET-DIAG-KEY")
+	t.Setenv("ANTHROPIC_API_KEY", "SECRET-DIAG-KEY")
 	out := filepath.Join(t.TempDir(), "diag.tar.gz")
 	code, stdout, stderr := runMainWithIO(t, "", "diag", "--output", out)
 	if code != 0 || !strings.Contains(stdout, "diagnostic bundle written") || !strings.Contains(stderr, "warning:") {

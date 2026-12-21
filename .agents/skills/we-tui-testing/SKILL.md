@@ -1,15 +1,15 @@
 ---
 name: we-tui-testing
-description: Тестирование TUI `we` в tmux 80x24 и сравнение с pi: корректность отображения, переносы, курсор, автодополнение, интерактивность и полоса прокрутки. Использовать при любой правке internal/tui, TUI-требований, перед заявлением «TUI готов» и при разборе UI-дефектов.
+description: 'Тестирование TUI `we` в tmux 80x24 и сравнение с pi: корректность отображения, переносы, курсор, автодополнение, интерактивность и полоса прокрутки. Использовать при любой правке internal/tui, TUI-требований, перед заявлением «TUI готов» и при разборе UI-дефектов.'
 ---
 
 # Тестирование TUI `we` (tmux + pi parity)
 
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
-`REQ-TUI-001..024`, `REQ-TEST-006/009`, `AC-TUI-01/02/03`, `SPEC-G` §2/§3.
+`REQ-TUI-001..036`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..UI-024`; новые чеки для `REQ-TUI-011..024` добавляются по мере
-реализации без переиспользования ID). Гейт дрейфа диапазонов
+(`UI-001..058`; новые чеки добавляются по мере реализации без
+переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
 ## Когда использовать
@@ -43,7 +43,7 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
    (правый столбец `│`/`┃`). Различия командного набора допустимы только
    документированные; визуальный лейаут и взаимодействие — нет.
 5. **Артефакты.** `build/tui-tmux/report.json` + захваты `*.txt`/`*.ansi`;
-   для этапа/релиза — протокол `doc/ai/qa/tui-pi-parity.md` с ревизией,
+   для этапа/релиза — протокол `doc/ai/qa/0001.tui-pi-parity.md` с ревизией,
    командами, результатами и остатками. PASS без артефакта запрещён.
 6. **Запись.** `AGENT-LOG.md`, план/баг, при изменении требований —
    SPEC/решение (`D-*`), затем `make check`.
@@ -81,19 +81,34 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
   динамические, аргументы) используют единый реестр и имеют
   автодополнение и справку `/help`, `/help <command>`,
   `/<command> -h|--help` без выполнения; аргументы/подкоманды
-  (`/model`, `/thinking`, `/permissions`, `/redaction`, `/theme`,
-  `/mode`, `/trust`, `/mcp`, `/resume`, `/export`, `/import` и др.)
+  (`/model`, `/thinking`, `/config`, `/config models`, `/config keys`,
+  `/config permissions`, `/config trust`, `/config mcp`, `/config auth`,
+  `/resume`, `/export`, `/import` и др.)
   подсказываются живьём; неизвестная команда предлагает ближайшие
   (`REQ-TUI-022`, `UI-022`, unit-тесты `TestCommandRegistry*`).
   **Символ `@` в чате** (`REQ-TUI-024`): на границе токена открывает
-  fuzzy-автодополнение файлов/каталогов, меню под редактором, `Tab`/`Enter`
-  принимает (`@path ` для файла, `@dir/` без пробела), `Esc` закрывает
-  без очистки; при отправке `@path` содержимое файла/изображение
-  прикрепляется к сообщению (как в pi/opencode), несколько `@`
-  поддерживаются.
-- **Интерактивность:** `/redaction status`, `/thinking low`, `/mode ask`,
-  `/model` (Esc), `/hotkeys`, `/help`; футер/транскрипт обновляются;
-  команды не ломают редактор.
+  живое fuzzy-автодополнение файлов/каталогов рекурсивно по дереву
+  рабочей папки сессии (при префиксе с путём — указанный каталог, `~/`,
+  абсолютный; скрытые включаются, `.git` исключается, `.gitignore`
+  соблюдается; ранжирование как в pi, ≤20 кандидатов, имя + описание-путь;
+  асинхронное/отменяемое сканирование с fallback на текущий каталог), меню
+  под редактором, `Tab`/`Shift+Tab` — цикл без автопробела/закрытия,
+  `Enter` принимает/отправляет, `Esc` закрывает без очистки; каталог
+  `@dir/` без пробела, файл `@path`/`@"..."`; при отправке `@path`
+  содержимое файла/изображение прикрепляется к сообщению (как в
+  pi/opencode), несколько `@` поддерживаются.
+  **Локальные команды `/ls`/`/pwd`** (`REQ-TUI-033`): `/pwd` — абсолютный
+  путь cwd; `/ls [ls-аргументы...]` принимает те же аргументы, что и `ls`
+  (`-l`, `-h`, `-a`, `-1`, `-R`, `--` и др.; argv без shell в системную
+  `ls` из `PATH` с cwd сессии, `~/` в путях раскрывается, fallback при
+  отсутствии `ls`); `-h`/`--help` у `/ls` передаются `ls`, справка `we` —
+  `/help /ls`; вывод — служебный блок транскрипта (≤200 строк + `... +N
+  more`, ошибка `error: ls: ...`), без LLM/approval.
+- **Интерактивность:** `/config get config:redaction.disable` (или
+  `/config redaction status`), `/thinking low`,
+  `/config set config:permission-mode ask`, `/model` (TAB/Enter/Esc),
+  `/config keys list`, `/help`; футер/транскрипт обновляются; команды не
+  ломают редактор.
 - **Скроллбар:** при переполнении транскрипта справа видны `│` (трек) и
   `┃` (бегунок); PageUp/PageDown/колесо двигают бегунок и содержимое;
   при помещающемся тексте полосы нет; после resize пересчитывается.
@@ -116,21 +131,110 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
   мерцания; смена fullscreen/regular сохраняет дерево и фокус.
 - **Редактор/semantics (`REQ-TUI-012`):** графемы и широкие символы,
   kill-ring/yank, история с черновиком, `\`+Enter, bracketed paste и
-  маркеры `[paste #N ...]`, аргументные подсказки `/model`/`/thinking`,
-  `Ctrl+C` дважды/Esc, двойной Esc по `doubleEscapeAction`.
+  маркеры `[paste #N ...]`, аргументные подсказки `/model`/`/thinking`/`/config`,
+  `Ctrl+C` дважды/Esc, двойной Esc по `doubleEscapeAction`; `Ctrl+G`
+  (внешний редактор) освобождает/восстанавливает терминал и полностью
+  перерисовывает раскладку после выхода (`UI-028`); `Up/Down` в поле ввода
+  ходят по визуальным строкам мягкого переноса с «липкой» колонкой и
+  историей на первой/последней визуальной строке (`UI-041`), `Ctrl+J`
+  добавляет видимую пустую визуальную строку и курсор на неё (`UI-042`).
+- **Порядок транскрипта (`REQ-TUI-023`, `UI-035`):** после запроса
+  сначала идут промежуточные блоки (`Intermediate:`: tool-компоненты,
+  thinking, ошибки/статусы), затем итоговый ответ (`Assistant:`); tool
+  entries MUST NOT попадать в транскрипт после финального ответа
+  (`TestToolEntriesPrecedeAssistantAnswer`, tmux `UI-035`).
+- **Подсветка меток и фон до края (`REQ-TUI-023`, `UI-037`):** иерархия
+  контраста «ВОПРОС (контрастно) → ПРОМЕЖУТОЧНЫЙ ВЫВОД (бледно, muted, не
+  контрастно) → ОТВЕТ (контрастно, обычный текст тела без bold)»; метки
+  `You:` и `Assistant:` — единый яркий жирный стиль категории «кто говорит»
+  на фоне своей группы; при наличии фона у группы фон MUST покрывать всю
+  строку целиком (включая хвостовые пробелы и ячейку полосы прокрутки).
+  Проверка — `TestSpeakerLabelsShareBrightStyle`,
+  `TestMessageContrastHierarchy`, `TestMessageBackgroundFillsFullWidth`,
+  tmux `UI-037`.
 - **Очереди/статусы/контент (`REQ-TUI-013/017`):** streaming/thinking/
   tool-компоненты, сворачивание `Ctrl+O`/`Ctrl+T`, pending-зона
   `Steering:`/`Follow-up:`, `Alt+Up`/`Esc`, индикаторы `Working`/
   `Retrying`/`Compacting`, `!`/`!!`; markdown/diff/таблицы/ссылки,
   незакрытый fence при стриминге, `OSC 133` без утечки в пайпы/логи,
-  санитизация ANSI/control-инъекций.
+  санитизация ANSI/control-инъекций; исчерпание `max-steps`
+  финализируется text-only вызовом без инструментов (при пустом ответе —
+  обычное статусное сообщение с подсказкой `continue`, не `error`),
+  сохраняет частичную историю/usage в сессии (`UI-026`); обрыв вывода по
+  `max-tokens` и ошибки провайдера/инструментов показывают `error:` в
+  промежуточной группе, сохраняют частичную историю/usage и позволяют
+  продолжить следующим сообщением (`UI-027`); оборванный
+  thinking-only/неполный tool-turn не сохраняется и не исполняется;
+  служебные сообщения и вывод команд (`/help`, `/config`, `/config models`,
+  `/config keys list`, статусы/подтверждения) разделяются пустыми строками
+  между блоками и между статусом/заголовком и содержимым (`UI-029`).
+  При активном запросе ввод и `Working`-спиннер не блокируются потоком
+  дельт: эхо набора появляется быстро, кадр спиннера меняется по
+  wall-clock (100 мс), потоковые перерисовки троттлятся (`UI-031`);
+  событие ядра `retry` (transient retry и ожидание сброса usage-limit при
+  `auto-continue-at-usage-limit`) показывает `Retrying (i/n) in Ns...` и
+  очищает статус при ответе/ходе/завершении (`UI-032`).
+- Горячие клавиши в меню Approval/`/config permissions` и inline-вопросе Trust
+  подсвечиваются цветами темы (`accent`/`success`/`error`), plain без ANSI
+  (`UI-033`, `TestTrustMenuAndPromptHotkeysHighlightedByTheme`).
+- **Строки футера в работе/вводе (`REQ-TUI-029`, `UI-040`):**
+  полный футер 80x24+: строка 1 — `dir:/git:/model:`; во время работы
+  (busy, включая `Retrying`) после `model:` добавляется `cost:` только
+  при настроенном тарифе и если вся строка помещается в `cols` (иначе
+  поля нет, без переноса/усечения); строка 2 в работе — спиннер
+  `Working`/`Retrying` + необязательный `tok/s` + `RXtok:/TXtok:/TX:/RX:`
+  + `[Esc abort]`, в вводе — `sess:/ctx:/RXtok:/TXtok:` + необязательные
+  `TX:/RX:`, `cost:`, затем `mode:/think:/rules:`; компактный футер —
+  одна строка (в работе без `model:`/`cost:`; в вводе сокращённые
+  `dir:/model:` и дополнительные поля по ширине).
+- **Текстовый tool-call конверт (`REQ-LLM-016`, `UI-046`):** модель
+  вернула `<tool_calls><tool_invoke name="..."><parameter ...>` текстом
+  (стримом): ядро MUST восстановить структурированный `tool_use`,
+  выполнить его через обычные права/лимиты и не коммитить сырой
+  конверт в транскрипт (пустой `EventTurnEnd.Delta` снимает стрим);
+  некорректный/неполный конверт — явный `error:` без исполнения.
+- **Наблюдение за субагентами (`REQ-TUI-030..032`, `UI-047`):**
+  бейдж `sub:<running>/<total>` в busy-строке 2 перед `[Esc abort]` и
+  `sub:<total>` в строке 2 ввода после `rules:<N>` (fit-or-drop, `muted`/
+  `accent`/`text`, без субагентов и в компактном футере отсутствует,
+  сброс на новый ход); полоса вкладок `1 main | 2 <id> <роль> <глиф>` в
+  нижнем док-блоке под редактором и над футером, закреплённая на одной
+  строке от низа на всех вкладках (main и субагент: третья снизу в полном
+  80x24+, вторая — в компактном; перенос футера main не сдвигает полосу);
+  на вкладке субагента непосредственно над полосой MUST быть разделитель —
+  полноширинная `─` (`REQ-TUI-034`), на main его нет (только линейки
+  редактора); `● ✓ ✗ ○`, активная accent+bold, `+N`/`…` по ширине;
+  пикер `subagents>` (`Alt+A`/клик по `sub:`, `no subagents`, live-
+  метрики, сохранение выбора по id, `Enter` — наблюдение, `Esc` — назад);
+  read-only вкладка субагента (редактор скрыт, ввод игнорируется,
+  `Ctrl+O`/прокрутка, `Esc` — main) с полным/компактным футером
+  наблюдения (`sub:/role:/model:/status:/step:/time:`, `RXtok:/TXtok:/
+  TX:/RX:/tok/s/cost:`, подсказка `read-only  Esc:back  Alt+[/] tab`);
+  промпт задания в области редактора (`REQ-TUI-035`): скрытый режим —
+  одна линия `─ expand ─…` над полосой вкладок, развёрнутый — две линии
+  `─ prompt ─…` и `─ hide ─…` с текстом промпта между ними; переключение
+  `Alt+Down` (`app.subagent.prompt`) или клик по нижней линии, полоса
+  вкладок остаётся на месте; закрытие завершённых вкладок `Alt+W`
+  (`app.subagent.close`, `REQ-TUI-036`, running-вкладка не закрывается);
+  клавиши `alt+]`/`alt+[`/`alt+1..9`, клики по вкладкам/бейджу;
+  tmux `UI-047`/`UI-057`/`UI-058`.
+
+- **Скорость вывода (`REQ-TUI-027`, `UI-034`):** во время стриминга после
+  `Working` показывается `<rate>tok/s` (одно десятичное) до `RXtok:` в
+  полном и компактном футере; окно `tps-window-seconds` (1..60, умолч. 5)
+  задаётся в конфиге/`/config set config:tps-window-seconds <N>`/дереве
+  `/config`.
 - **Скролл/поиск (`REQ-TUI-014`):** follow-end и `↓ Jump to latest
   message`, режимы скроллбара `auto`/`always`/`hidden` (`UI-016`), оверлей
   `Ctrl+Shift+F` с next/prev, переходы по prompt-границам.
-- **Селекторы/settings/trust (`REQ-TUI-015`):** `/settings` (все секции,
-  поиск, go doc, предпросмотр, `Ctrl+S`), `/model`/`/thinking`/
-  `/scoped-models`/`/resume`/`/tree`/`/theme`, trust-модал до загрузки
-  проектных ресурсов.
+- **Селекторы, конфигурация и trust (`REQ-TUI-015`):** `/config` (дерево всех
+  секций, поиск/фильтр, описание и предпросмотр значения, `Ctrl+S`),
+  `/config models` (провайдеры/модели/credentials/default-model/энергия),
+  `/config keys list` (фактические привязки), `/model` (pkg/menu-пикер
+  `model> `: `TAB`/`Shift+Tab`, `Enter`/`Esc`), `/thinking`,
+  `/scoped-models`, `/resume`, `/tree`, trust-вопрос при старте
+  inline в поле ввода до загрузки проектных ресурсов (вопрос и ответ в
+  одном месте, в транскрипт только итоговое решение; `UI-030`).
 - **Темы/токены (`REQ-TUI-016`):** семантические токены, запрос палитры
   (OSC 10/11/4), truecolor/256/16 fallback, auto-тема/светлая-тёмная,
   контраст ≥3.0, `NO_COLOR` — читаемый plain.
@@ -138,10 +242,38 @@ description: Тестирование TUI `we` в tmux 80x24 и сравнени
   `editor`/`custom`-оверлеи, `notify`/`setStatus`/`setWidget`, стек
   оверлеев и фокус, ошибка расширения не роняет TUI.
 - **Малый терминал (`REQ-TUI-020`):** 40x10 — строки ≤40, высота ≤10, транскрипт/редактор/курсор/футер видны, ввод сохраняется; футер адаптивно сокращается до сокращённого каталога и имени модели (без `sess:`/`cost:`/`tok:` при нехватке места), `UI-020`; 80x24+ сохраняет полный двухстрочный футер.
+- **Режимы ввода и подсказки (`REQ-TUI-025`):** при неполной конфигурации
+  предупреждение и явные команды настройки (`/config models`, CLI, `/help`), без
+  автозапуска мастера; для `/config`, `/config models`, доверия `y<ENTER>`/
+  `n<ENTER>`, picker/approval/поиска верхняя линейка содержит
+  название режима/шаг и подсказку клавиш, цвет темы меняется; команды в
+  `/help` подсвечиваются отдельным цветом темы; `UI-025`.
+- **Логи и раскладка (`REQ-TUI-011`, `UI-038`):** библиотечные
+  диагностические записи (`slog`/yconf `config file updated` и т.п.)
+  MUST NOT выводиться в терминал интерактивного TUI и нарушать раскладку;
+  значимый результат мастера (`model saved: ...`) остаётся в транскрипте
+  (`TestConfigureSlogSinkSuppressesTerminalLibraryLogs`, tmux `UI-038`).
+- **Дерево `/config` и полный `TAB` (`REQ-TUI-005`, `REQ-TUI-022`):** меню
+  конфигурации — дерево `config → ветка(файл) → секция → опция/значение`
+  с каноническими путями `<ветка>:<путь>` (заголовок `[config:theme]` и
+  т.п.; совпадает с CLI/файлом, ADR-0022/план 0067); из голого `/config`
+  `TAB`/`Shift+Tab` циклически перебирают ветки на каждом уровне с `(i/N)`
+  без записи в редактор и без заливки экрана, `Enter` открывает/применяет,
+  `Esc` возвращает/отменяет; повторный `TAB` на значении циклически
+  перебирает допустимые варианты без добавления пробела; `/config models`
+  заменяет мастер провайдера/модели/энергии, `/config keys list` показывает
+  привязки, `/config get/set/unset <branch:path>` работают как в CLI; старые
+  алиасы отсутствуют и выдают каноническую подсказку на `/config ...`.
+- **Светлая тема и читаемость ввода (`REQ-TUI-016`, `UI-039`):** тема
+  `light` задаёт собственный светлый фон (`background: 48;5;255`), который
+  MUST покрывать все строки экрана (линейки, редактор, футер, пустые
+  ячейки), чтобы тёмный текст ввода (`38;5;235`) оставался видимым и на
+  тёмном фоне терминала; при `NO_COLOR`/plain фон не применяется
+  (`TestLightThemeBackgroundAndInputVisibility`, tmux `UI-039`).
 - **Resize:** 80x24 → 100x30 → 80x24; линейки/футер/курсор/скроллбар
   пересчитываются, старых артефактов нет.
 
-Проверяй реализованные части; для каждой новой части `REQ-TUI-011..022`
+Проверяй реализованные части; для каждой новой части `REQ-TUI-011..029`
 чек `UI-NNN` заводится в том же изменении, что и реализация.
 
 ## Запрещено
@@ -167,6 +299,35 @@ go test ./internal/tui -run TestGoldenFrames
 ```
 
 Артефакты: `build/tui-tmux/` (в git не входит), протоколы: `doc/ai/qa/`
-(`tui-pi-parity.md`, `TUI-CHECKS.tsv`). Связанные:
+(`0001.tui-pi-parity.md`, `TUI-CHECKS.tsv`). Связанные:
 `scripts/tui-pty-test.py`, `internal/tui/tui_test.go`,
 `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/quality/DECISIONS.md`.
+
+## S3 unit-backed checks (UI-048..UI-055)
+
+- **UI-048** (`REQ-TUI-015`): session picker search `re:`/`"phrase"`,
+  `Tab` scope current/all, `Ctrl+P` path, `Ctrl+S` sort, `Ctrl+N` named,
+  `Ctrl+R` rename, `Ctrl+D` delete with confirmation; line commands
+  `/resume rename|delete --yes`; tests `session_picker_test.go`.
+- **UI-049** (`REQ-TUI-015`): `/tree` labels/time (`Shift+L`/`Shift+T`),
+  fold/unfold (`Ctrl+Left/Right`), filters (`Ctrl+D/T/U/L/A/O`), query
+  search; tests `session_picker_test.go`, `tree_test.go`.
+- **UI-050** (`REQ-TUI-014`): selection drag/copy-on-select (OSC 52),
+  right-click OSC 8 URL/selection, scrollbar drag; tests
+  `selection_test.go`, `scroll_nav.go`.
+- **UI-051** (`REQ-TUI-014`): OSC 133 A/B/C prompt boundaries,
+  `Ctrl+Shift+Up/Down` jumps, half-page scroll, jump-to-latest; tests
+  `selection_test.go`, `scroll_nav.go`.
+- **UI-052** (`REQ-TUI-011`): suspend/resume, SIGTERM/SIGHUP restore,
+  Kitty protocol 1+2+4 with modifyOtherKeys fallback, regular renderer
+  without alt-screen/rules/scrollbar, software cursor; tests
+  `terminal_protocol_test.go`, `selection_test.go`, tmux `UI-013`.
+- **UI-053** (`REQ-TUI-016`): full semantic tokens, OSC 10/11/4/2031
+  palette parsing, automatic light/dark theme, color depth detection;
+  tests `theme_tokens_test.go`, `palette_test.go`.
+- **UI-054** (`REQ-TUI-017`): markdown tables/italic/strike/syntax/OSC 8/
+  OSC 133/LaTeX-Mermaid fallback; tests `pkg/markdown/render_test.go`.
+- **UI-055** (`REQ-TUI-018`): multiline `ui.editor`, custom overlays
+  (anchor/width/height/margin/visible/blocked), message/entry/tool
+  renderers, Lua/Go/Python UI bridge; tests `uihost_test.go`,
+  `custom_overlay_test.go`, `pkg/ext/ui_test.go`, `runtime_test.go`.

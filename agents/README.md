@@ -56,6 +56,9 @@ bash agents/coord.sh sweep [--hours 24] [--apply]
 8. ID задач/планов резервируется до работы (запись в TODO/PLANS или
    `agents/`); перед добавлением — проверка дублей. Конфликт ID решается
    новым номером, история не переписывается.
+9. Ветка/worktree агента — от актуального `develop`; до начала правок
+   обновить дерево. В дереве обязательны `doc/CODING-STANDARD.md` §17 и
+   гейт `make blanklines-check` (входит в `make check`).
 
 ## Watcher
 

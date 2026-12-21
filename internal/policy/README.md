@@ -8,6 +8,7 @@ import "github.com/azorg/we/internal/policy"
 
 ## Index
 
+- [Constants](#constants)
 - [func DefaultPath](#DefaultPath)
 - [type DenyRule](#DenyRule)
 - [type HookConfig](#HookConfig)
@@ -18,8 +19,27 @@ import "github.com/azorg/we/internal/policy"
   - [func (*Policy) Check](#Policy.Check)
   - [func (*Policy) RunHook](#Policy.RunHook)
 
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultPolicyFileName"></a>
+<a name="DefaultPolicyDiskPath"></a>
+<a name="DefaultHookTimeout"></a>
+Default managed-policy values.
+
+```go
+const (
+	// DefaultPolicyFileName is the managed policy filename.
+	DefaultPolicyFileName = "policy.yaml"
+	// DefaultPolicyDiskPath is the system managed policy path.
+	DefaultPolicyDiskPath = "/etc/we"
+	// DefaultHookTimeout bounds a managed tool_call_before hook.
+	DefaultHookTimeout = 5 * time.Second
+)
+```
+
 <a name="DefaultPath"></a>
-## func [DefaultPath](<policy.go#L48-L53>)
+## func [DefaultPath](<policy.go#L49-L54>)
 
 DefaultPath returns the managed policy path: WE_MANAGED_POLICY when set,
 otherwise /etc/we/policy.yaml.
@@ -29,7 +49,7 @@ func DefaultPath() string
 ```
 
 <a name="DenyRule"></a>
-## type [DenyRule](<policy.go#L21-L24>)
+## type [DenyRule](<policy.go#L22-L25>)
 
 DenyRule denies one tool/resource pattern (wildcards * and ? supported).
 
@@ -41,7 +61,7 @@ type DenyRule struct {
 ```
 
 <a name="HookConfig"></a>
-## type [HookConfig](<policy.go#L27-L30>)
+## type [HookConfig](<policy.go#L28-L31>)
 
 HookConfig configures the fail-closed tool_call_before managed hook.
 
@@ -53,7 +73,7 @@ type HookConfig struct {
 ```
 
 <a name="Policy"></a>
-## type [Policy](<policy.go#L34-L44>)
+## type [Policy](<policy.go#L35-L45>)
 
 Policy is the highest-priority managed policy loaded from a system path or
 WE_MANAGED_POLICY. It can only tighten behavior, never widen it.
@@ -73,7 +93,7 @@ type Policy struct {
 ```
 
 <a name="Load"></a>
-### func [Load](<policy.go#L57-L59>)
+### func [Load](<policy.go#L58-L60>)
 
 Load reads the managed policy. A missing file returns (nil, nil); an
 invalid policy is an error (fail-closed).
@@ -83,7 +103,7 @@ func Load() (*Policy, error)
 ```
 
 <a name="LoadPath"></a>
-### func [LoadPath](<policy.go#L62-L103>)
+### func [LoadPath](<policy.go#L63-L103>)
 
 LoadPath reads a policy from path.
 
@@ -92,7 +112,7 @@ func LoadPath(path string) (*Policy, error)
 ```
 
 <a name="Policy.CapMode"></a>
-### func (*Policy) [CapMode](<policy.go#L122-L130>)
+### func (*Policy) [CapMode](<policy.go#L125-L140>)
 
 CapMode returns the stricter of current and the managed policy cap. An empty
 policy or cap leaves current unchanged.
@@ -102,7 +122,7 @@ func (p *Policy) CapMode(current string) string
 ```
 
 <a name="Policy.Check"></a>
-### func (*Policy) [Check](<policy.go#L167-L182>)
+### func (*Policy) [Check](<policy.go#L177-L192>)
 
 Check reports whether tool/resource is allowed by deny lists. The returned
 reason is a stable machine code (managed_tool_denied/managed_resource_denied).
@@ -112,7 +132,7 @@ func (p *Policy) Check(tool, resource string) (bool, string)
 ```
 
 <a name="Policy.RunHook"></a>
-### func (*Policy) [RunHook](<policy.go#L194-L235>)
+### func (*Policy) [RunHook](<policy.go#L204-L245>)
 
 RunHook executes the managed tool_call_before hook. Any error, timeout or
 non-zero exit is a denial (fail-closed, REQ-SEC-034).

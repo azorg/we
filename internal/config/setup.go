@@ -13,12 +13,16 @@ import (
 type SetupIssue struct {
 	// Kind is "models", "model", or "credential".
 	Kind string
+
 	// Reason is a short human-readable explanation without secrets.
 	Reason string
+
 	// Ref is the resolved model reference, when available.
 	Ref string
+
 	// Provider is the provider name, when available.
 	Provider string
+
 	// Env is the credential env variable name, when available.
 	Env string
 }

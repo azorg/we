@@ -1,0 +1,1100 @@
+// File: "agent.go"
+
+package core
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/perm"
+	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/compaction"
+)
+
+// TurnDecision controls whether the stateful agent loop ends or continues
+// after a completed turn.
+type TurnDecision string
+
+// Turn describes one completed assistant turn for FinishTurn hooks.
+type Turn struct {
+	// Assistant is the masked assistant message stored in history.
+	Assistant llm.Message
+
+	// ToolResults are the masked tool results produced by this turn.
+	ToolResults []llm.ContentBlock
+
+	// Messages is the current masked conversation history.
+	Messages []llm.Message
+
+	// Usage is the cumulative usage of the current Run so far.
+	Usage Usage
+}
+
+// Hooks are optional stateful-agent extension points. They run inside the
+// core loop and may be wired by CLI/TUI/extension layers.
+type Hooks struct {
+	// PrepareRequest may adjust the outbound request (system, tools, model
+	// parameters) before redaction and sending.
+	PrepareRequest func(ctx context.Context, req *llm.Request) error
+
+	// TransformContext may rewrite/prune the conversation before each model
+	// request (for example custom compaction).
+	TransformContext func(ctx context.Context, messages []llm.Message) ([]llm.Message, error)
+
+	// FinishTurn runs after an assistant turn and its tool batch.
+	FinishTurn func(ctx context.Context, turn Turn) (TurnDecision, error)
+
+	// BeforeToolCall may reject a tool call before execution.
+	BeforeToolCall func(ctx context.Context, call llm.ContentBlock) error
+
+	// AfterToolCall observes a completed tool call/result pair.
+	AfterToolCall func(ctx context.Context, call, result llm.ContentBlock)
+}
+
+type queuedPrompt struct {
+	prompt      string
+	attachments []llm.ContentBlock
+}
+
+// Agent is a stateful agent-loop instance. It keeps the conversation,
+// cumulative usage, steering/follow-up queues and hooks across Run calls.
+// One Agent must not run two prompts concurrently; Steer/FollowUp are safe to
+// call from another goroutine while Run is active.
+type Agent struct {
+	opts     Options
+	workDir  string
+	system   string
+	reg      *tools.Registry
+	re       *redact.Engine
+	messages []llm.Message
+	usage    Usage
+
+	// subagentUsage accumulates usage reported by subagent runs during the
+	// current step; runLoop folds it into the session usage and limits.
+	subagentUsage Usage
+
+	// subagentSeq allocates unique subagent identifiers for the "agent" tool
+	// across parallel subagent batches.
+	subagentSeq atomic.Int64
+
+	// subagentEmitMu serializes SubagentEvents calls so a frontend receives
+	// events of parallel subagents one at a time.
+	subagentEmitMu sync.Mutex
+
+	mu        sync.Mutex
+	running   bool
+	steering  []queuedPrompt
+	followUps []queuedPrompt
+}
+
+// NewAgent validates options and creates a stateful agent with optional
+// initial History. Call Run to execute a prompt.
+func NewAgent(opts Options) (*Agent, error) {
+	if opts.Client == nil {
+		return nil, fmt.Errorf("core: missing LLM client")
+	}
+	if opts.WorkDir == "" {
+		opts.WorkDir = "."
+	}
+	workDir, err := filepath.Abs(opts.WorkDir)
+	if err != nil {
+		return nil, fmt.Errorf("core: resolve workdir: %w", err)
+	}
+	if strings.TrimSpace(opts.Model) == "" {
+		return nil, fmt.Errorf("core: missing model")
+	}
+	if opts.MaxTokens <= 0 {
+		opts.MaxTokens = DefaultMaxTokens
+	}
+	if opts.MaxSteps <= 0 {
+		opts.MaxSteps = DefaultMaxSteps
+	}
+	if opts.Mode == "" {
+		opts.Mode = PermissionChat
+	} else if m, err := perm.ParseMode(string(opts.Mode)); err == nil {
+		opts.Mode = PermissionMode(m)
+	}
+	if opts.ManagedPolicy != nil {
+		if opts.ManagedPolicy.RequireSandbox && tools.SandboxKind() == "none" {
+			return nil, fmt.Errorf("core: managed policy requires an OS sandbox, but none is available")
+		}
+		if capped := opts.ManagedPolicy.CapMode(string(opts.Mode)); capped != string(opts.Mode) {
+			opts.Mode = PermissionMode(capped)
+		}
+	}
+	reg := opts.Registry
+	if reg == nil {
+		reg = tools.NewDefaultBuiltins()
+	}
+	re := opts.Redaction
+	if re == nil {
+		re = redact.NewDefault()
+	}
+	system := opts.SystemPrompt
+	if system == "" {
+		system = buildSystemPrompt(workDir, opts.NoContextFiles)
+	}
+	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
+		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
+	}
+	messages := make([]llm.Message, 0, len(opts.History))
+	for _, msg := range opts.History {
+		messages = append(messages, maskMessage(re, msg))
+	}
+	agent := &Agent{
+		opts:     opts,
+		workDir:  workDir,
+		system:   system,
+		reg:      reg,
+		re:       re,
+		messages: messages,
+	}
+	agent.opts.SubagentUsage = agent.addSubagentUsage
+	return agent, nil
+}
+
+// addSubagentUsage accumulates usage reported by a subagent run so the next
+// loop step folds it into the session usage and limits. Safe for concurrent
+// use (parallel subagent batches report from worker goroutines).
+func (a *Agent) addSubagentUsage(u Usage) {
+	a.mu.Lock()
+	a.subagentUsage = mergeUsage(a.subagentUsage, u)
+	a.mu.Unlock()
+}
+
+// takeSubagentUsage returns the accumulated subagent usage and resets the
+// accumulator so the same report is never counted twice.
+func (a *Agent) takeSubagentUsage() Usage {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	u := a.subagentUsage
+	a.subagentUsage = Usage{}
+	return u
+}
+
+// checkSessionLimits enforces the session token and cost limits against the
+// given accumulated usage.
+func (a *Agent) checkSessionLimits(usage Usage) error {
+	totalTokens := usage.TotalTokens
+	if totalTokens == 0 {
+		totalTokens = usage.InputTokens + usage.OutputTokens
+	}
+	if a.opts.SessionMaxTokens > 0 && totalTokens > a.opts.SessionMaxTokens {
+		return fmt.Errorf("core: session token limit exceeded (%d > %d)", totalTokens, a.opts.SessionMaxTokens)
+	}
+	if a.opts.SessionMaxCost > 0 && usage.CostKnown && usage.Cost > a.opts.SessionMaxCost {
+		return fmt.Errorf("core: session cost limit exceeded (%.6f > %.6f %s)", usage.Cost, a.opts.SessionMaxCost, usage.Currency)
+	}
+	return nil
+}
+
+// Steer queues a user message to be delivered before the next model request
+// while a Run is active (pi steering semantics).
+func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error {
+	return a.enqueue(&a.steering, prompt, attachments)
+}
+
+// FollowUp queues a user message to run after the current turn would end.
+func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error {
+	return a.enqueue(&a.followUps, prompt, attachments)
+}
+
+func (a *Agent) enqueue(dst *[]queuedPrompt, prompt string, attachments []llm.ContentBlock) error {
+	if strings.TrimSpace(prompt) == "" {
+		return fmt.Errorf("core: empty queued prompt")
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	*dst = append(*dst, queuedPrompt{
+		prompt:      prompt,
+		attachments: append([]llm.ContentBlock(nil), attachments...),
+	})
+	return nil
+}
+
+// QueuedPrompts returns the currently pending steering and follow-up prompts.
+func (a *Agent) QueuedPrompts() (steering, followUps []string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	for _, q := range a.steering {
+		steering = append(steering, q.prompt)
+	}
+	for _, q := range a.followUps {
+		followUps = append(followUps, q.prompt)
+	}
+	return steering, followUps
+}
+
+// Messages returns a copy of the current masked conversation history.
+func (a *Agent) Messages() []llm.Message {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return copyMessages(a.messages)
+}
+
+// Usage returns the cumulative usage across all Run calls on this Agent.
+func (a *Agent) Usage() Usage {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.usage
+}
+
+// Run executes one prompt through the stateful loop. Attachments are extra
+// content blocks (for example images) for this prompt. Queued steering and
+// follow-up prompts are consumed inside the same Run according to pi
+// semantics; Result.Usage covers this Run only.
+func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.ContentBlock) (Result, error) {
+	if strings.TrimSpace(prompt) == "" {
+		return Result{}, fmt.Errorf("core: empty prompt")
+	}
+	if attachments == nil {
+		attachments = a.opts.Attachments
+	}
+	validateOpts := a.opts
+	validateOpts.Attachments = attachments
+	if err := validateAttachments(validateOpts); err != nil {
+		return Result{}, err
+	}
+	a.mu.Lock()
+	if a.running {
+		a.mu.Unlock()
+		return Result{}, fmt.Errorf("core: agent is already running")
+	}
+	a.running = true
+	a.mu.Unlock()
+	defer func() {
+		a.mu.Lock()
+		a.running = false
+		a.mu.Unlock()
+	}()
+	runCtx := ctx
+	if a.opts.SessionMaxDuration > 0 {
+		var cancel context.CancelFunc
+		runCtx, cancel = context.WithTimeout(ctx, a.opts.SessionMaxDuration)
+		defer cancel()
+	}
+	a.messages = append(a.messages, a.userMessage(prompt, attachments))
+	a.emitExtension("input", map[string]any{"prompt": prompt, "attachments": len(attachments)})
+	a.emitExtension("before_agent_start", map[string]any{"prompt": prompt, "model": a.opts.Model, "workdir": a.workDir})
+	a.emitExtension("agent_start", map[string]any{"model": a.opts.Model, "workdir": a.workDir})
+	res, err := a.runLoop(runCtx)
+	a.mu.Lock()
+	a.usage = mergeUsage(a.usage, res.Usage)
+	a.mu.Unlock()
+	a.emitExtension("agent_end", map[string]any{"model": a.opts.Model, "error": err != nil})
+	return res, err
+}
+
+func mergeUsage(dst, src Usage) Usage {
+	dst.InputTokens += src.InputTokens
+	dst.OutputTokens += src.OutputTokens
+	dst.TotalTokens += src.TotalTokens
+	dst.RequestBytes += src.RequestBytes
+	dst.ResponseBytes += src.ResponseBytes
+	dst.DurationMs += src.DurationMs
+	dst.EnergyKWh += src.EnergyKWh
+	dst.Cost += src.Cost
+	if src.CostKnown {
+		dst.CostKnown = true
+		dst.Currency = src.Currency
+	}
+	return dst
+}
+
+func copyMessages(messages []llm.Message) []llm.Message {
+	return append([]llm.Message(nil), messages...)
+}
+
+func (a *Agent) userMessage(prompt string, attachments []llm.ContentBlock) llm.Message {
+	var userContent any = a.re.Mask(prompt)
+	if len(attachments) > 0 {
+		blocks := make([]llm.ContentBlock, 0, len(attachments)+1)
+		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: a.re.Mask(prompt)})
+		blocks = append(blocks, attachments...)
+		userContent = blocks
+	}
+	return llm.Message{Role: "user", Content: userContent}
+}
+
+func (a *Agent) drainQueuesIntoMessages(includeFollowUps bool, emit func(Event)) {
+	a.mu.Lock()
+	steering := a.steering
+	a.steering = nil
+	var followUps []queuedPrompt
+	if includeFollowUps {
+		followUps = a.followUps
+		a.followUps = nil
+	}
+	a.mu.Unlock()
+	for _, q := range steering {
+		if emit != nil {
+			emit(Event{Type: EventUserMessage, Delta: q.prompt})
+		}
+		a.messages = append(a.messages, a.userMessage(q.prompt, q.attachments))
+	}
+	for _, q := range followUps {
+		if emit != nil {
+			emit(Event{Type: EventUserMessage, Delta: q.prompt})
+		}
+		a.messages = append(a.messages, a.userMessage(q.prompt, q.attachments))
+	}
+}
+
+func (a *Agent) hasSteering() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.steering) > 0
+}
+
+func (a *Agent) hasFollowUps() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return len(a.followUps) > 0
+}
+
+func (a *Agent) result(text string, usage Usage) Result {
+	return Result{Text: text, Messages: copyMessages(a.messages), Usage: usage}
+}
+
+func (a *Agent) emitExtension(name string, payload map[string]any) {
+	safeExtensionEvent(a.opts.ExtensionEvent, name, payload)
+}
+
+func emitExtension(opts Options, name string, payload map[string]any) {
+	safeExtensionEvent(opts.ExtensionEvent, name, payload)
+}
+
+// safeExtensionEvent isolates extension hook failures (including panics) from
+// the agent loop; hook errors are logged/handled by the dispatcher layer.
+func safeExtensionEvent(fn func(string, map[string]any), name string, payload map[string]any) {
+	if fn == nil {
+		return
+	}
+	defer func() { _ = recover() }()
+	fn(name, payload)
+}
+
+func (a *Agent) runLoop(ctx context.Context) (Result, error) {
+	var usage Usage
+	emit := func(ev Event) {
+		if a.opts.OnEvent != nil {
+			a.opts.OnEvent(ev)
+		}
+	}
+	continuingText := false
+	var truncatedText strings.Builder
+	truncations := 0
+	lastProgressSig := ""
+	progressRepeats := 0
+	for step := 0; step <= a.opts.MaxSteps; step++ {
+		finalizing := step >= a.opts.MaxSteps
+		a.emitExtension("turn_start", map[string]any{"step": step})
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			if a.opts.SessionMaxDuration > 0 {
+				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+			}
+			return a.result("", usage), ctx.Err()
+		}
+		// Deliver steering messages queued while the previous request/tool batch
+		// was running before preparing the next model request.
+		a.drainQueuesIntoMessages(false, emit)
+		if err := a.compactIfNeeded(ctx); err != nil {
+			return a.result("", usage), err
+		}
+		if err := a.transformContext(ctx); err != nil {
+			return a.result("", usage), err
+		}
+		var toolDefs []llm.Tool
+		reqSystem := a.system
+		switch {
+		case finalizing:
+			reqSystem = strings.TrimRight(a.system, "\n") + "\n\n" + stepLimitFinalInstruction + "\n"
+		case continuingText:
+			// Continue a truncated visible answer without tools so the model
+			// finishes the text instead of starting new work.
+		default:
+			toolDefs = toolDefinitions(a.reg, a.opts.Subagents != nil)
+		}
+		req := llm.Request{
+			Model:     a.opts.Model,
+			MaxTokens: a.opts.MaxTokens,
+			System:    reqSystem,
+			Messages:  copyMessages(a.messages),
+			Tools:     toolDefs,
+			Thinking:  a.opts.Thinking,
+		}
+		if a.opts.Hooks.PrepareRequest != nil {
+			if err := a.opts.Hooks.PrepareRequest(ctx, &req); err != nil {
+				return a.result("", usage), err
+			}
+		}
+		a.emitExtension("context", map[string]any{"messages": len(req.Messages), "step": step})
+		a.emitExtension("context_with_system", map[string]any{"system": len(req.System), "tools": len(req.Tools), "step": step})
+		a.emitExtension("before_provider_request", map[string]any{
+			"model": req.Model, "messages": len(req.Messages), "tools": len(req.Tools), "max_tokens": req.MaxTokens, "thinking": req.Thinking,
+		})
+		outbound := maskRequest(a.re, req)
+		var resp *llm.Response
+		var callDur time.Duration
+		overflowRetried := false
+		usageLimitWaits := 0
+		for {
+			var emitted bool
+			var err error
+			resp, callDur, emitted, err = a.callProvider(ctx, outbound, emit)
+			if err == nil {
+				break
+			}
+			if !emitted && !overflowRetried && a.opts.CompactionEnabled && contextOverflowError(err) && a.compactForOverflow() {
+				overflowRetried = true
+				req.Messages = copyMessages(a.messages)
+				outbound = maskRequest(a.re, req)
+				continue
+			}
+			if !emitted && a.opts.AutoContinueAtUsageLimit && llm.IsUsageLimit(err) && usageLimitWaits < maxUsageLimitWaits {
+				delay, known := llm.UsageLimitRetryDelay(err, time.Now())
+				if !known || delay <= 0 {
+					delay = llm.DefaultUsageLimitWait
+				}
+				if delay <= maxUsageLimitWait {
+					usageLimitWaits++
+					emit(Event{
+						Type:         EventRetry,
+						RetryAttempt: usageLimitWaits,
+						RetryTotal:   maxUsageLimitWaits,
+						DelayMs:      delay.Milliseconds(),
+					})
+					if serr := sleepContext(ctx, delay); serr != nil {
+						if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
+							return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+						}
+						return a.result("", usage), ctx.Err()
+					}
+					continue
+				}
+			}
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
+				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+			}
+			if finalizing && ctx.Err() == nil {
+				return a.stepLimitFallback(usage, step, finalizationCauseProviderError, err, emit), nil
+			}
+			if resp != nil && resp.Usage != nil {
+				usage = addUsage(usage, resp.Usage)
+				usage.ResponseBytes += resp.WireBytes
+				usage.DurationMs += callDur.Milliseconds()
+				usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
+				emit(Event{Type: EventUsage, Usage: usage})
+			}
+			return a.result("", usage), err
+		}
+		inTok, outTok, _, _ := usageCounts(resp.Usage)
+		a.emitExtension("after_provider_response", map[string]any{
+			"model": req.Model, "stop_reason": resp.StopReason,
+			"input_tokens": inTok, "output_tokens": outTok,
+		})
+		a.emitExtension("message_start", map[string]any{"role": "assistant", "stop_reason": resp.StopReason})
+		if reqJSON, err := json.Marshal(outbound); err == nil {
+			usage.RequestBytes += len(reqJSON)
+		}
+		usage = addUsage(usage, resp.Usage)
+		usage.ResponseBytes += resp.WireBytes
+		usage.DurationMs += callDur.Milliseconds()
+		usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
+		emit(Event{Type: EventUsage, Usage: usage})
+		if err := a.checkSessionLimits(usage); err != nil {
+			return a.result("", usage), err
+		}
+		if finalizing {
+			text := a.re.Unmask(resp.Text())
+			if strings.TrimSpace(text) == "" {
+				return a.stepLimitFallback(usage, step, finalizationCauseEmptyResponse, nil, emit), nil
+			}
+			a.messages = append(a.messages, maskMessage(a.re, llm.Message{
+				Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+			}))
+			emit(Event{Type: EventTurnEnd, Delta: text})
+			a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "reason": finalizationReasonStepLimit})
+			a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
+			return a.result(text, usage), nil
+		}
+		coerced, cerr := a.coerceTextualToolCalls(resp.Content)
+		if cerr != nil {
+			return a.result("", usage), textualToolCallError(cerr)
+		}
+		resp.Content = coerced
+		maskedAssistant := maskMessage(a.re, llm.Message{Role: "assistant", Content: resp.Content})
+		var toolUses []llm.ContentBlock
+		for _, block := range resp.Content {
+			if block.Type == "tool_use" {
+				toolUses = append(toolUses, block)
+			}
+		}
+		if resp.StopReason == "max_tokens" {
+			text := a.re.Unmask(resp.Text())
+			truncations++
+			if len(toolUses) == 0 {
+				if terr := llm.TextualToolCallMarkupError(text); terr != nil {
+					return a.result("", usage), textualToolCallError(terr)
+				}
+			}
+			if len(toolUses) > 0 {
+				sanitized, calls := sanitizeTruncatedToolCalls(maskedAssistant)
+				a.messages = append(a.messages, sanitized)
+				turnText := text
+				if continuingText {
+					turnText = truncatedText.String() + text
+					truncatedText.Reset()
+					continuingText = false
+				}
+				emit(Event{Type: EventTurnEnd, Delta: turnText})
+				results := a.truncatedToolResults(calls, emit)
+				a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
+				decision, err := a.finishTurn(ctx, sanitized, results, usage)
+				if err != nil {
+					return a.result("", usage), err
+				}
+				if decision == TurnEnd {
+					return a.result("", usage), nil
+				}
+				if truncations > maxTruncatedContinuations {
+					return a.result("", usage), maxTokensContinuationError(a.opts.MaxTokens)
+				}
+				truncatedText.Reset()
+				continuingText = false
+				continue
+			}
+			if strings.TrimSpace(text) == "" {
+				partial := truncatedText.String()
+				if partial != "" {
+					emit(Event{Type: EventTurnEnd, Delta: partial})
+				} else {
+					emit(Event{Type: EventTurnEnd, Delta: ""})
+				}
+				return a.result(partial, usage), fmt.Errorf("core: model response truncated by max-tokens limit (%d); increase max-tokens", a.opts.MaxTokens)
+			}
+			a.messages = append(a.messages, maskedAssistant)
+			truncatedText.WriteString(text)
+			if truncations > maxTruncatedContinuations {
+				prefix := truncatedText.String()
+				emit(Event{Type: EventTurnEnd, Delta: prefix})
+				return a.result(prefix, usage), maxTokensContinuationError(a.opts.MaxTokens)
+			}
+			// Keep streamed deltas for one combined assistant turn and ask the
+			// model to continue without repeating text already written.
+			a.messages = append(a.messages, llm.Message{Role: "user", Content: truncatedTextContinuePrompt})
+			continuingText = true
+			continue
+		}
+		truncations = 0
+		text := a.re.Unmask(resp.Text())
+		if continuingText {
+			text = truncatedText.String() + text
+			truncatedText.Reset()
+			continuingText = false
+		}
+		assistantMessage := maskedAssistant
+		if len(toolUses) == 0 {
+			if terr := llm.TextualToolCallMarkupError(text); terr != nil {
+				return a.result("", usage), textualToolCallError(terr)
+			}
+		}
+		a.messages = append(a.messages, assistantMessage)
+		emit(Event{Type: EventTurnEnd, Delta: text})
+		a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "tool_calls": len(toolUses)})
+		if len(toolUses) == 0 {
+			if strings.TrimSpace(text) == "" {
+				return a.result("", usage), fmt.Errorf("core: model returned no text content")
+			}
+			decision, err := a.finishTurn(ctx, assistantMessage, nil, usage)
+			if err != nil {
+				return a.result("", usage), err
+			}
+			if decision == TurnEnd {
+				a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
+				return a.result(text, usage), nil
+			}
+			if decision == TurnContinue || a.hasSteering() {
+				continue
+			}
+			if a.hasFollowUps() {
+				a.drainQueuesIntoMessages(true, emit)
+				continue
+			}
+			return a.result(text, usage), nil
+		}
+		a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "tool_calls": len(toolUses)})
+		results := a.executeToolBatch(ctx, toolUses, emit)
+		// Usage reported by executed subagent runs is part of the session:
+		// fold it into the running total and enforce the session limits.
+		usage = mergeUsage(usage, a.takeSubagentUsage())
+		if err := a.checkSessionLimits(usage); err != nil {
+			return a.result("", usage), err
+		}
+		a.messages = append(a.messages, llm.Message{Role: "user", Content: results})
+		decision, err := a.finishTurn(ctx, assistantMessage, results, usage)
+		if err != nil {
+			return a.result("", usage), err
+		}
+		if decision == TurnEnd {
+			return a.result("", usage), nil
+		}
+		// Detect a non-progressing loop: consecutive tool batches with the same
+		// calls and the same results must not burn the whole max-steps budget.
+		sig := toolBatchProgressSignature(toolUses, results)
+		if sig == lastProgressSig {
+			progressRepeats++
+		} else {
+			lastProgressSig = sig
+			progressRepeats = 1
+		}
+		if progressRepeats >= progressStallRepeatLimit {
+			return a.progressStallFallback(usage, step, progressRepeats, toolBatchNames(toolUses), emit), nil
+		}
+		// Steering queued during the tool batch is drained at the top of the next iteration.
+	}
+	return a.stepLimitFallback(usage, a.opts.MaxSteps, "", nil, emit), nil
+}
+
+// sanitizeTruncatedToolCalls replaces incomplete tool_use inputs with valid
+// JSON objects and assigns missing/duplicate IDs so the truncated assistant
+// turn can be replayed with error tool_results instead of being executed.
+func sanitizeTruncatedToolCalls(msg llm.Message) (llm.Message, []llm.ContentBlock) {
+	blocks, ok := msg.Content.([]llm.ContentBlock)
+	if !ok {
+		return msg, nil
+	}
+	out := make([]llm.ContentBlock, len(blocks))
+	copy(out, blocks)
+	seen := map[string]bool{}
+	var calls []llm.ContentBlock
+	for i := range out {
+		call := &out[i]
+		if call.Type != "tool_use" {
+			continue
+		}
+		if strings.TrimSpace(call.ID) == "" || seen[call.ID] {
+			call.ID = fmt.Sprintf("call_truncated_%d", len(calls)+1)
+		}
+		seen[call.ID] = true
+		if strings.TrimSpace(call.Name) == "" {
+			call.Name = "unknown"
+		}
+		trimmed := strings.TrimSpace(string(call.Input))
+		if !strings.HasPrefix(trimmed, "{") || !json.Valid(call.Input) {
+			call.Input = json.RawMessage(`{}`)
+		}
+		calls = append(calls, *call)
+	}
+	msg.Content = out
+	return msg, calls
+}
+
+// truncatedToolResults reports each truncated tool call as an error result so
+// the model can re-issue it with complete arguments.
+func (a *Agent) truncatedToolResults(calls []llm.ContentBlock, emit func(Event)) []llm.ContentBlock {
+	results := make([]llm.ContentBlock, len(calls))
+	for i, call := range calls {
+		content := truncateToolOutput(fmt.Sprintf(truncatedToolRetryResult, call.Name))
+		emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
+		emit(Event{Type: EventError, Tool: call.Name, Output: content, IsError: true})
+		emit(Event{Type: EventToolEnd, Tool: call.Name, Output: content, IsError: true})
+		a.emitExtension("tool_call", map[string]any{"tool": call.Name, "input": string(call.Input)})
+		a.emitExtension("tool_execution_start", map[string]any{"tool": call.Name, "input": string(call.Input)})
+		payload := map[string]any{"tool": call.Name, "output": content, "is_error": true}
+		a.emitExtension("tool_execution_update", payload)
+		a.emitExtension("tool_result", payload)
+		a.emitExtension("tool_execution_end", payload)
+		results[i] = llm.ContentBlock{
+			Type:      "tool_result",
+			ToolUseID: call.ID,
+			Content:   a.re.Mask(content),
+			IsError:   true,
+		}
+	}
+	return results
+}
+
+func maxTokensContinuationError(maxTokens int) error {
+	return fmt.Errorf("core: model response truncated by max-tokens limit (%d); continuation limit (%d) reached; partial work preserved; increase max-tokens or send \"continue\"", maxTokens, maxTruncatedContinuations)
+}
+
+func unresolvedPlaceholderResult(call llm.ContentBlock, tokens []string) llm.ContentBlock {
+	message := fmt.Sprintf("error: unresolved redaction placeholder(s) in %s arguments: %s; tool not executed", call.Name, strings.Join(tokens, ", "))
+	return llm.ContentBlock{
+		Type:      "tool_result",
+		ToolUseID: call.ID,
+		Content:   truncateToolOutput(message),
+		IsError:   true,
+	}
+}
+
+func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBlock, emit func(Event)) []llm.ContentBlock {
+	results := make([]llm.ContentBlock, len(toolUses))
+	allAgents := len(toolUses) > 0
+	for _, call := range toolUses {
+		if call.Name != "agent" {
+			allAgents = false
+			break
+		}
+	}
+	if allAgents && a.opts.MaxParallelSubagents > 1 && len(toolUses) > 1 {
+		// Preflight every call sequentially: decode, hooks, authorization/
+		// approval, subagent id allocation and start events. This keeps
+		// approvals and callbacks serialized and assigns ids (s1, s2, ...) in
+		// tool-call order before any worker starts (ADR-0026 §5.1).
+		type preparedCall struct {
+			call         llm.ContentBlock
+			resource     string
+			out          authOutcome
+			nextSubagent func() (string, func(Event))
+		}
+		sem := make(chan struct{}, a.opts.MaxParallelSubagents)
+		durations := make([]int64, len(toolUses))
+		rejected := make([]bool, len(toolUses))
+		blocked := make([]bool, len(toolUses))
+		prepared := make([]preparedCall, len(toolUses))
+		for i, call := range toolUses {
+			decoded := call
+			var unresolved []string
+			if len(call.Input) > 0 {
+				decoded.Input, unresolved = decodeToolInput(a.re, call.Input)
+			}
+			if len(unresolved) > 0 {
+				rejected[i] = true
+				results[i] = unresolvedPlaceholderResult(call, unresolved)
+				continue
+			}
+			if a.opts.Hooks.BeforeToolCall != nil {
+				if err := a.opts.Hooks.BeforeToolCall(ctx, decoded); err != nil {
+					blocked[i] = true
+					results[i] = llm.ContentBlock{
+						Type:      "tool_result",
+						ToolUseID: decoded.ID,
+						Content:   truncateToolOutput("tool blocked: " + err.Error()),
+						IsError:   true,
+					}
+					continue
+				}
+			}
+			resource := beginToolCall(a.opts, decoded)
+			out := authorizeToolDetailed(ctx, a.opts, decoded, resource)
+			item := preparedCall{call: decoded, resource: resource, out: out}
+			if out.err == nil && out.allowed && decoded.Name == "agent" && a.opts.Subagents != nil {
+				id, sink := a.subagentCall()
+				item.nextSubagent = func() (string, func(Event)) { return id, sink }
+			}
+			prepared[i] = item
+		}
+		var wg sync.WaitGroup
+		for i := range toolUses {
+			if rejected[i] || blocked[i] {
+				continue
+			}
+			i := i
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				sem <- struct{}{}
+				defer func() { <-sem }()
+				start := time.Now()
+				item := prepared[i]
+				result := executeAuthorizedTool(ctx, a.opts, a.reg, item.call, item.resource, item.out, item.nextSubagent)
+				if a.opts.Hooks.AfterToolCall != nil {
+					a.opts.Hooks.AfterToolCall(ctx, item.call, result)
+				}
+				results[i] = result
+				durations[i] = time.Since(start).Milliseconds()
+			}()
+		}
+		wg.Wait()
+		for i, call := range toolUses {
+			result := results[i]
+			if rejected[i] {
+				emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
+			}
+			if result.IsError {
+				emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true, DurationMs: durations[i]})
+			}
+			emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError, DurationMs: durations[i]})
+			result.Content = a.re.Mask(result.Content)
+			results[i] = result
+		}
+		return results
+	}
+	for i, call := range toolUses {
+		decoded := call
+		var unresolved []string
+		if len(call.Input) > 0 {
+			decoded.Input, unresolved = decodeToolInput(a.re, call.Input)
+		}
+		start := time.Now()
+		var result llm.ContentBlock
+		if len(unresolved) > 0 {
+			emit(Event{Type: EventToolStart, Tool: call.Name, Input: string(call.Input)})
+			result = unresolvedPlaceholderResult(call, unresolved)
+		} else {
+			result = a.executeToolWithHooks(ctx, decoded)
+		}
+		duration := time.Since(start).Milliseconds()
+		if result.IsError {
+			emit(Event{Type: EventError, Tool: call.Name, Output: result.Content, IsError: true, DurationMs: duration})
+		}
+		emit(Event{Type: EventToolEnd, Tool: call.Name, Output: result.Content, IsError: result.IsError, DurationMs: duration})
+		result.Content = a.re.Mask(result.Content)
+		results[i] = result
+	}
+	return results
+}
+
+// subagentCall allocates the identifier and the event sink of one "agent" tool
+// call. Identifiers are unique across parallel calls: the loop numbers subagent
+// calls 1, 2, ... and names them <prefix><N>, where the prefix is
+// Options.SubagentIDPrefix or "s" when empty (top-level "s1", "s2", ...; a
+// nested run passes "<parent id>." and gets "s1.1", "s1.2", ...). The sink tags
+// each subagent event with that identifier unless the event already carries
+// one, then forwards it to Options.SubagentEvents (nil when subagent events are
+// disabled).
+func (a *Agent) subagentCall() (string, func(Event)) {
+	prefix := a.opts.SubagentIDPrefix
+	if prefix == "" {
+		prefix = "s"
+	}
+	id := prefix + strconv.FormatInt(a.subagentSeq.Add(1), 10)
+	events := a.opts.SubagentEvents
+	if events == nil {
+		return id, nil
+	}
+	return id, func(ev Event) {
+		if ev.AgentID == "" {
+			ev.AgentID = id
+		}
+		a.subagentEmitMu.Lock()
+		events(ev)
+		a.subagentEmitMu.Unlock()
+	}
+}
+
+func (a *Agent) executeToolWithHooks(ctx context.Context, call llm.ContentBlock) llm.ContentBlock {
+	if a.opts.Hooks.BeforeToolCall != nil {
+		if err := a.opts.Hooks.BeforeToolCall(ctx, call); err != nil {
+			return llm.ContentBlock{
+				Type:      "tool_result",
+				ToolUseID: call.ID,
+				Content:   truncateToolOutput("tool blocked: " + err.Error()),
+				IsError:   true,
+			}
+		}
+	}
+	result := executeTool(ctx, a.opts, a.reg, call, a.subagentCall)
+	if a.opts.Hooks.AfterToolCall != nil {
+		a.opts.Hooks.AfterToolCall(ctx, call, result)
+	}
+	return result
+}
+
+func (a *Agent) finishTurn(ctx context.Context, assistant llm.Message, toolResults []llm.ContentBlock, usage Usage) (TurnDecision, error) {
+	if a.opts.Hooks.FinishTurn == nil {
+		return "", nil
+	}
+	return a.opts.Hooks.FinishTurn(ctx, Turn{
+		Assistant:   assistant,
+		ToolResults: toolResults,
+		Messages:    copyMessages(a.messages),
+		Usage:       usage,
+	})
+}
+
+func (a *Agent) transformContext(ctx context.Context) error {
+	if a.opts.Hooks.TransformContext == nil {
+		return nil
+	}
+	msgs, err := a.opts.Hooks.TransformContext(ctx, copyMessages(a.messages))
+	if err != nil {
+		return err
+	}
+	if msgs != nil {
+		a.messages = msgs
+	}
+	return nil
+}
+
+func (a *Agent) compactIfNeeded(ctx context.Context) error {
+	if !a.opts.CompactionEnabled || a.opts.ContextWindow <= 0 || len(a.messages) == 0 {
+		return nil
+	}
+	reserve := a.opts.CompactionReserveTokens
+	if reserve < 0 {
+		reserve = 0
+	}
+	if estimateContextTokens(a.messages) <= a.opts.ContextWindow-reserve {
+		return nil
+	}
+	a.emitExtension("session_before_compact", map[string]any{
+		"messages": len(a.messages), "context_window": a.opts.ContextWindow,
+		"reserve_tokens": reserve, "keep_recent_tokens": a.opts.CompactionKeepRecentTokens,
+	})
+	res := compaction.Compact(a.messages, compaction.Options{KeepRecentTokens: a.opts.CompactionKeepRecentTokens})
+	if res.Removed > 0 {
+		a.messages = res.Messages
+		a.emitExtension("session_compact", map[string]any{
+			"removed": res.Removed, "kept": res.Kept, "messages": len(a.messages),
+		})
+	}
+	return nil
+}
+
+func estimateContextTokens(messages []llm.Message) int {
+	total := 0
+	for _, m := range messages {
+		switch c := m.Content.(type) {
+		case string:
+			total += approxTokenCount(c)
+		default:
+			total += approxTokenCount(fmt.Sprint(c))
+		}
+	}
+	return total
+}
+
+func approxTokenCount(text string) int {
+	n := len([]rune(text))
+	if n == 0 {
+		return 1
+	}
+	return (n + 3) / 4
+}
+
+// stepLimitFallback stops the run with the D-90 status message and reports the
+// observable cause (empty final response or provider error) through events and
+// extension payloads instead of silently discarding it. The Result contract
+// and session JSONL format stay unchanged.
+func (a *Agent) stepLimitFallback(usage Usage, step int, cause string, causeErr error, emit func(Event)) Result {
+	text := stepLimitFallbackText(a.opts.MaxSteps)
+	if detail := finalizationCauseText(cause, causeErr); detail != "" {
+		text += " " + detail
+	}
+	a.messages = append(a.messages, maskMessage(a.re, llm.Message{
+		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+	}))
+	emit(Event{Type: EventTurnEnd, Delta: text})
+	message := map[string]any{
+		"role": "assistant", "text": text,
+		"reason": finalizationReasonStepLimit, "cause": cause,
+		"step": step, "max_steps": a.opts.MaxSteps,
+	}
+	fallback := map[string]any{
+		"reason": finalizationReasonStepLimit, "cause": cause,
+		"step": step, "max_steps": a.opts.MaxSteps, "text": text,
+	}
+	if causeErr != nil {
+		maskedErr := a.re.Mask(causeErr.Error())
+		message["error"] = maskedErr
+		fallback["error"] = maskedErr
+	}
+	a.emitExtension("message_end", message)
+	a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "reason": finalizationReasonStepLimit})
+	a.emitExtension("finalization_fallback", fallback)
+	return a.result(text, usage)
+}
+
+// progressStallFallback stops the run before the step limit when repeated
+// identical tool calls make no progress. The partial history and usage are
+// preserved; the stall is an explicit status (not an execution error) and its
+// cause is reported through events/extension payloads.
+func (a *Agent) progressStallFallback(usage Usage, step, repeats int, toolNames []string, emit func(Event)) Result {
+	text := fmt.Sprintf(progressStallText, repeats, strings.Join(toolNames, ", "))
+	a.messages = append(a.messages, maskMessage(a.re, llm.Message{
+		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+	}))
+	emit(Event{Type: EventTurnEnd, Delta: text})
+	a.emitExtension("message_end", map[string]any{
+		"role": "assistant", "text": text, "reason": finalizationReasonProgressStall,
+	})
+	a.emitExtension("turn_end", map[string]any{
+		"step": step, "text": text, "reason": finalizationReasonProgressStall,
+	})
+	a.emitExtension("finalization_fallback", map[string]any{
+		"reason": finalizationReasonProgressStall,
+		"step":   step, "max_steps": a.opts.MaxSteps,
+		"repeats": repeats, "tools": strings.Join(toolNames, ", "), "text": text,
+	})
+	return a.result(text, usage)
+}
+
+// toolBatchProgressSignature builds a stable signature of one tool batch:
+// tool names with canonical JSON arguments plus each result's error flag and
+// normalized content. Consecutive steps with the same signature made no
+// observable progress (BUG 0045).
+func toolBatchProgressSignature(calls, results []llm.ContentBlock) string {
+	var b strings.Builder
+	for _, call := range calls {
+		b.WriteString("call:")
+		b.WriteString(progressSignaturePart(call.Name))
+		b.WriteString(progressSignaturePart(canonicalToolInput(call.Input)))
+	}
+	for _, result := range results {
+		if result.IsError {
+			b.WriteString("result:error:")
+		} else {
+			b.WriteString("result:ok:")
+		}
+		b.WriteString(progressSignaturePart(strings.TrimSpace(result.Content)))
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:])
+}
+
+// progressSignaturePart length-prefixes one signature part so boundaries
+// between adjacent parts stay unambiguous.
+func progressSignaturePart(part string) string {
+	return strconv.Itoa(len(part)) + ":" + part + ";"
+}
+
+// canonicalToolInput normalizes tool-call arguments for progress signatures:
+// valid JSON is re-encoded compactly with sorted object keys; any other input
+// is used trimmed.
+func canonicalToolInput(raw json.RawMessage) string {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" {
+		return ""
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return trimmed
+	}
+	canonical, err := json.Marshal(value)
+	if err != nil {
+		return trimmed
+	}
+	return string(canonical)
+}
+
+// toolBatchNames returns the unique tool names of a batch in call order for
+// stall diagnostics.
+func toolBatchNames(calls []llm.ContentBlock) []string {
+	seen := map[string]bool{}
+	var names []string
+	for _, call := range calls {
+		if call.Name == "" || seen[call.Name] {
+			continue
+		}
+		seen[call.Name] = true
+		names = append(names, call.Name)
+	}
+	return names
+}
+
+// EOF: "agent.go"

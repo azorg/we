@@ -34,7 +34,7 @@ func TestRunAtFilesAndStdinPrompt(t *testing.T) {
 	_ = os.Chdir(ws)
 	defer os.Chdir(old)
 
-	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "@note.txt", "please")
+	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "@note.txt", "please")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("@file run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -42,7 +42,7 @@ func TestRunAtFilesAndStdinPrompt(t *testing.T) {
 		t.Errorf("prompt = %q", prompts)
 	}
 
-	code, out, errOut = runMainWithIO(t, "stdin prompt marker\n", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session")
+	code, out, errOut = runMainWithIO(t, "stdin prompt marker\n", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("stdin run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -50,7 +50,7 @@ func TestRunAtFilesAndStdinPrompt(t *testing.T) {
 		t.Errorf("stdin prompt = %q", prompts)
 	}
 
-	code, out, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "@missing.txt")
+	code, out, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "@missing.txt")
 	if code != 0 || len(prompts) != 3 || !strings.HasSuffix(prompts[2], ".txt") || strings.Contains(prompts[2], "FILE-BODY") {
 		t.Errorf("missing @file should remain literal: code=%d out=%q err=%q prompts=%q", code, out, errOut, prompts)
 	}
@@ -70,7 +70,7 @@ func TestRunAtFilesAndStdinPrompt(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"m","type":"message","role":"assistant","content":[{"type":"text","text":"ok"}]}`))
 	}))
 	defer srvImg.Close()
-	code, out, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srvImg.URL, "--model", "m1", "--no-session", "@pic.png", "describe")
+	code, out, errOut = runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srvImg.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "@pic.png", "describe")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("@image run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -109,7 +109,7 @@ func TestRunSystemPromptFlags(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(ws, "system.txt"), []byte("BASE-FROM-FILE\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session",
+	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session",
 		"--system-prompt", "system.txt", "--append-system-prompt", "APP1", "--append-system-prompt", "append.txt", "hi")
 	if code != 0 || strings.TrimSpace(out) != "ok" {
 		t.Fatalf("run system flags: code=%d out=%q err=%q", code, out, errOut)

@@ -21,7 +21,7 @@ func (trustApp) Description() string {
 }
 
 func (trustApp) Run(_ context.Context, streams IO, args []string) int {
-	if handled, code := handleHierHelp(streams, "trust", args); handled {
+	if handled, code := handleHierHelp(streams, "config trust", args); handled {
 		return code
 	}
 	fs := flag.NewFlagSet("trust", flag.ContinueOnError)
@@ -29,22 +29,22 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 	var asJSON bool
 	fs.BoolVar(&asJSON, "json", false, "print JSON")
 	if err := parseInterspersed(fs, args); err != nil {
-		fmt.Fprintf(streams.Stderr, "we trust: %v\n", err)
+		fmt.Fprintf(streams.Stderr, "we config trust: %v\n", err)
 		return 2
 	}
 	rest := fs.Args()
 	sub := "status"
 	if len(rest) > 0 {
 		switch rest[0] {
-		case "status", "allow", "deny", "reset", "list", "ls":
+		case "status", "allow", "deny", "reset", "list":
 			sub = rest[0]
 			rest = rest[1:]
 		}
 	}
-	if sub == "list" || sub == "ls" {
+	if sub == "list" {
 		entries, err := trust.List(config.DefaultDir())
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we trust list: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config trust list: %v\n", err)
 			return 1
 		}
 		if asJSON {
@@ -70,7 +70,7 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 	case "status":
 		decision, err := trust.Get(dir, ws)
 		if err != nil {
-			fmt.Fprintf(streams.Stderr, "we trust status: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config trust status: %v\n", err)
 			return 1
 		}
 		canon, _ := trust.Canonical(ws)
@@ -85,7 +85,7 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 			d = trust.Denied
 		}
 		if err := trust.Set(dir, ws, d); err != nil {
-			fmt.Fprintf(streams.Stderr, "we trust %s: %v\n", sub, err)
+			fmt.Fprintf(streams.Stderr, "we config trust %s: %v\n", sub, err)
 			return 1
 		}
 		canon, _ := trust.Canonical(ws)
@@ -94,7 +94,7 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 		return 0
 	case "reset":
 		if err := trust.Reset(dir, ws); err != nil {
-			fmt.Fprintf(streams.Stderr, "we trust reset: %v\n", err)
+			fmt.Fprintf(streams.Stderr, "we config trust reset: %v\n", err)
 			return 1
 		}
 		canon, _ := trust.Canonical(ws)
@@ -102,7 +102,7 @@ func (trustApp) Run(_ context.Context, streams IO, args []string) int {
 		recordAuditEvent("trust", "trust.reset", "trust_reset", "info")
 		return 0
 	default:
-		fmt.Fprintf(streams.Stderr, "we trust: unknown subcommand %q\n", sub)
+		fmt.Fprintf(streams.Stderr, "we config trust: unknown subcommand %q\n", sub)
 		return 2
 	}
 }

@@ -27,7 +27,7 @@ func TestManagedPolicyCLI(t *testing.T) {
 	}
 	defer os.Chdir(old)
 	// Managed cap rejects raising the configured mode above ask.
-	if code, _, errOut := runMainWithIO(t, "", "permissions", "mode", "full-access"); code == 0 || !strings.Contains(errOut, "managed policy caps") {
+	if code, _, errOut := runMainWithIO(t, "", "config", "permissions", "mode", "full-access"); code == 0 || !strings.Contains(errOut, "managed policy caps") {
 		t.Fatalf("permissions mode full-access: code=%d err=%q", code, errOut)
 	}
 	calls := 0
@@ -44,7 +44,7 @@ func TestManagedPolicyCLI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"id":"m2","type":"message","role":"assistant","content":[{"type":"text","text":"done"}]}`))
 	}))
 	defer srv.Close()
-	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "--auto", "write x")
+	code, out, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "--auto", "write x")
 	if code != 0 || strings.TrimSpace(out) != "done" {
 		t.Fatalf("run: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -63,7 +63,7 @@ func TestManagedPolicyCLI(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("WE_MANAGED_POLICY", bad)
-	if code, _, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--model", "m1", "--no-session", "x"); code == 0 || !strings.Contains(errOut, "unsupported version") {
+	if code, _, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--provider", "anthropic-messages", "--model", "m1", "--no-session", "x"); code == 0 || !strings.Contains(errOut, "unsupported version") {
 		t.Errorf("invalid managed policy: code=%d err=%q", code, errOut)
 	}
 }

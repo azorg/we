@@ -10,21 +10,6 @@ import (
 	"strings"
 )
 
-// Default provider settings for the OpenCode Go endpoint.
-const (
-	// DefaultOpenCodeGoProvider is the built-in provider identifier.
-	DefaultOpenCodeGoProvider = "opencode-go"
-
-	// DefaultOpenCodeGoBaseURL is the Anthropic-compatible OpenCode Go API base.
-	DefaultOpenCodeGoBaseURL = "https://opencode.ai/inference/go/anthropic"
-
-	// DefaultOpenCodeGoModel is the default chat model identifier.
-	DefaultOpenCodeGoModel = "deepseek-v4.1-flash"
-
-	// AnthropicVersion is sent in the anthropic-version header.
-	AnthropicVersion = "2023-06-01"
-)
-
 // Message is one chat message in an Anthropic Messages request.
 type Message struct {
 	// Role is "user" or "assistant".
@@ -76,6 +61,9 @@ type ContentBlock struct {
 	// Input is raw JSON input for tool_use blocks.
 	Input json.RawMessage `json:"input,omitempty"`
 
+	// Textual marks a tool_use block normalized from model textual markup.
+	Textual bool `json:"-"`
+
 	// ToolUseID links a tool_result to a tool_use block.
 	ToolUseID string `json:"tool_use_id,omitempty"`
 
@@ -85,9 +73,6 @@ type ContentBlock struct {
 	// IsError marks a failed tool_result.
 	IsError bool `json:"is_error,omitempty"`
 }
-
-// MaxImageBytes is the maximum raw image size accepted for image attachments.
-const MaxImageBytes = 5 << 20
 
 // ImageMediaType returns the image MIME type for a supported image extension.
 func ImageMediaType(path string) (string, bool) {
@@ -252,7 +237,7 @@ func NormalizeAPI(api string) (string, bool) {
 func DefaultBaseURL(api string) string {
 	switch api {
 	case APIAnthropicMessages:
-		return DefaultOpenCodeGoBaseURL
+		return "https://api.anthropic.com"
 	case APIOpenAICompletions:
 		return "https://api.openai.com/v1"
 	case APIGoogleGenerative:

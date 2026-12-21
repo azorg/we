@@ -34,13 +34,22 @@
   переиспользоваться тремя фронтендами: CLI/TUI (`cmd/we`), web
   (`cmd/we-web`, позже) и GUI на Fyne (`cmd/we-gui`, позже). Ядро не
   импортирует UI-пакеты и не пишет в stdout/stderr; взаимодействие — через
-  `Result`/`Event`/`OnEvent` и общий `session`; Fyne/CGO допускается только
-  в отдельном GUI-бинаре (`ADR-0007`, `D-19`). Проверка: arch-check/ревью
-  границ, тесты ядра без UI.
+  stateful `core.Agent` (`NewAgent`/`Run`/`Steer`/`FollowUp`, хуки
+  `PrepareRequest`/`TransformContext`/`FinishTurn`/`BeforeToolCall`/
+  `AfterToolCall`, очереди steering/follow-up, встроенная компакция,
+  overflow/usage-limit recovery), совместимую обёртку `core.Run`,
+  `Result`/`Event`/`OnEvent` (`turn_end`, `user_message`, `retry`) и общий
+  `session`; TUI/CLI/RPC не дублируют очередь/компакцию/цикл агента
+  (`ADR-0019`). Fyne/CGO допускается только в отдельном GUI-исполняемом
+  файле (`ADR-0007`, `D-19`). Проверка: arch-check/ревью границ, тесты
+  ядра без UI (`TestAgentHooksAndReuse`, `TestAgentToolHooksAndSteering`,
+  `TestAgentFollowUpRunsAfterTurn`,
+  `TestAgentBuiltInCompactionBetweenRequests`,
+  `TestAgentOverflowRecovery*`, `TestAgentAutoContinue*`).
 
 ## 2. Ограничения
 
-- Go 1.27+, `CGO_ENABLED=0`, статический бинарь; Linux первично,
+- Go 1.27+, `CGO_ENABLED=0`, статический исполняемый файл; Linux первично,
   Windows — кросс-сборка/дым в Wine при наличии; macOS — только планы.
 - Запрещённые направления зависимостей и правила границ — в
   `doc/ARCHITECTURE.md` §2 и `doc/ai/quality/ARCH-RULES.tsv` (после кода).

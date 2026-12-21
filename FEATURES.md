@@ -11,14 +11,14 @@
 | Основание | `D-28`, `REQ-DOC-030`; `IDEA.md`, `doc/SPEC/` |
 
 > **Коротко.** `we` — лёгкий локальный ИИ-агент для терминала на Go:
-> один статический бинарник, zero-config, YAML-конфигурация с полным
+> один статический исполняемый файл, zero-config, конфигурация YAML с полным
 > управлением из CLI и TUI, облачные и локальные LLM, права по умолчанию
 > `chat` с единым механизмом разрешений, обратимое маскирование
 > секретов/PII/путей перед отправкой в LLM и отсутствие телеметрии.
 
 ## 1. Что такое `we`
 
-Лёгкий локальный ИИ-агент для терминала на Go: один статический бинарник
+Лёгкий локальный ИИ-агент для терминала на Go: один статический исполняемый файл
 (`CGO_ENABLED=0`), zero-config установка копированием в `PATH`, облачные и
 локальные LLM, инструменты с правами и защитными механизмами, обратимое
 маскирование чувствительных данных, полное управление конфигурацией из CLI
@@ -37,13 +37,14 @@
   каноническому пути workspace; репозиторий не может выдать себе права
   (`REQ-SEC-043`).
 - **Единый механизм выдачи и отзыва:** одна схема/сервис, CLI
-  `we permissions list|allow|deny|revoke|reset|mode` и TUI `/permissions`,
-  `/mode`, `/full-access`; просмотр источника правил.
+  `we config permissions list|allow|deny|revoke|reset|mode` и ветка TUI
+  `/config permissions`; просмотр источника правил.
 - **Простой полный доступ:** `--full-access`/`--yolo`/`--auto` (CLI) или
-  `/full-access` (TUI) — любые полномочия без ритуалов и правки конфигов;
-  отзыв/сброс — теми же командами.
+  `/config set config:permission-mode full-access` (TUI, с предупреждением) —
+  любые полномочия без ритуалов и правки файлов конфигурации; отзыв/сброс —
+  теми же командами/деревом `config`.
 - **Защитные механизмы:** запрет `su`/`sudo`/повышения привилегий, выхода
-  за workspace (с symlink-канонизацией), записи в защищённые конфиги/
+  за workspace (с symlink-канонизацией), записи в защищённые файлы конфигурации/
   правила/hooks/`Git`/CI/секреты; проверка полного shell invocation
   (деструктивные/сетевые команды, обфускация); санитизированное окружение;
   лимиты; аудит; план ОС-песочницы (`REQ-SEC-030..043`).
@@ -56,43 +57,70 @@
 ### 2.2. Обратимое маскирование чувствительных данных по умолчанию
 (`I-20`, `D-25`, ADR-0010)
 
-- **Default-on** (`redaction.enabled: true`): секреты/токены/пароли/
-  приватные ключи, email, URL, username, ФИО, СНИЛС, ИНН (checksum),
-  телефоны, абсолютные пути и произвольные значения, помеченные тегом,
-  маскируются перед отправкой в LLM и восстанавливаются при получении
-  ответа/перед исполнением tool calls (`REQ-SEC-044..047`).
+- **Default-on** (`redaction.disable: false`): секреты/токены/пароли/
+  приватные ключи, логины, username, email, URL и доменные имена, телефоны,
+  ФИО, адреса, GPS-координаты, паспорт, СНИЛС (checksum), ИНН (checksum),
+  банковские реквизиты/IBAN/БИК/счёт, банковские карты (Luhn), абсолютные
+  пути и произвольные значения, помеченные тегом, маскируются перед
+  отправкой в LLM и восстанавливаются при получении ответа/перед
+  исполнением tool calls (`REQ-SEC-044..047`).
+- **Inline-маркеры:** `#hide[любой текст]` — принудительно скрыть значение
+  (логин, пароль, токен, JWT, телефон и т.п.); `\#hide[...]` — передать
+  маркер буквально без разбора; `prefix` (`#hide[`), `close` (`]`) и
+  `escape` (`\`) настраиваются в файле конфигурации и едином дереве
+  `we config`/`/config` (пути `config:redaction.markers.*`).
+- **Подстановки:** default `placeholder` — opaque обратимые токены; опция
+  `redaction.style: surrogate` — формат-сохраняющая обратимая подмена
+  (телефон/email/путь/URL/карта и др.) с проверкой коллизий.
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
-  маскированный текст; allowlist/теги/отключение (`we redaction`).
+  маскированный текст; allowlist/теги/отключение
+  (`we config set config:redaction.disable true`,
+  `/config set config:redaction.disable true`, `redaction.disable: true`)
+  с предупреждением и аудитом; preview
+  (`we config redaction preview`, `/preview-request`,
+  `we run --preview-request`) без отправки; escaping и inline-маркеры не
+  отключают авто-детекторы.
 - **Отличие:** у pi/opencode/Claude Code нет встроенного обратимого
   pseudonymization-слоя; codewhale делает model-bound credential masking и
-  `/preview-request`; `we` расширяет это на PII/абсолютные пути/теги с
-  демаскированием на входе инструментов и ответе пользователю.
+  `/preview-request`; `we` расширяет это на PII/секреты/абсолютные пути/теги
+  с явными inline-маркерами `#hide[...]`, escaping, двумя стилями
+  подстановки и демаскированием на входе инструментов и ответе пользователю.
 
-### 2.3. Zero-config и простой один бинарник (`I-01`, `I-07`, `D-02`, `D-18`)
+### 2.3. Zero-config и простой один исполняемый файл (`I-01`, `I-07`, `D-02`, `D-18`)
 
 - Установка = копирование `we` в `PATH`; работает без `~/.we`/`.we`,
   Node/Python venv и системных библиотек.
 - YAML — формат по умолчанию для всех конфигурационных файлов; JSON —
   второй вариант (`D-26`); комментарии ключей — из go doc документации
   (`REQ-CFG-008/010`).
-- `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset`,
-  `we config ...`, мастер/wizard; атомарная запись, сохранение
-  комментариев/порядка/неизвестных ключей (yconf).
+- `--genconf*`/`--mkconf`/`--updateconf`/`--backup`/`--showconf`/`--reset` и
+  единое дерево `we config` (интерактивный обход на TTY, `get|set|unset`
+  по адресу `<ветка>:<путь>`, `show|validate|reload`, ветки `config`,
+  `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`); атомарная
+  запись, сохранение комментариев/порядка/неизвестных ключей (yconf).
 
 ### 2.4. Полное управление конфигурацией из CLI и TUI (`I-07`, `D-27`)
 
-- Любой ключ/секция управляются эквивалентно из CLI
-  (`we config get/set/unset/theme/...`, флаги, мастер) и TUI
-  (`/settings` — меню с выбором из списков, подсказками из go doc,
-  валидацией, сохранением/отменой), при сохранении ручной правки файла;
-  изменения применяются «на лету» (`REQ-CFG-009`, `REQ-TUI-005`).
+- Любой ключ/секция/операция управляются эквивалентно из CLI
+  (`we config`: интерактивное дерево, `get|set|unset <ветка:путь>`,
+  `show|validate|reload`, ветки-операции) и TUI (`/config` — то же дерево
+  с выбором из списков, подсказками из go doc, валидацией,
+  сохранением/отменой; полный цикл `TAB`/`Shift+Tab` с `(i/N)`,
+  `Enter` — вход/применение, `Esc` — назад/отмена, фильтрация вводом),
+  при сохранении ручной правки файла; изменения применяются «на лету»
+  (`REQ-CFG-009`, `REQ-TUI-005`). Общий UI-независимый движок —
+  `pkg/menu` (дерево/сессия/`TAB`/`View`/`Source`, stdlib-only).
 - Качественный TUI: Escape/SGR-цвета и атрибуты (16/256/truecolor с
   fallback), встроенные цветовые схемы/темы (по образцу `cterm`: dark,
   light, gost, green-unix, youth, cyberpunk, dracula, gruvbox, nord,
   catppuccin, tokyo-night, one-dark, one-half) и пользовательские
-  YAML-темы, `/theme` с предпросмотром (`REQ-TUI-004`, `AC-TUI-02`).
-- Отдельный этап плана 0008 «Управление конфигурацией»; `cdialog` — только
-  опыт, не прямое использование.
+  YAML-темы, `config:theme` в дереве `/config` с предпросмотром
+  (`REQ-TUI-004`, `AC-TUI-02`).
+- Вне дерева остаются действия сессий, активный выбор модели `/model`
+  (через `pkg/menu`, без сохранения `models:default-model`), `/thinking`,
+  `/scoped-models`, `/preview-request`, `/help`, `/debug`, `/search`,
+  `/quit`/`/exit`, `/copy`, `/changelog`, `/reload`, сессии и расширения;
+  `cdialog` — только опыт, не прямое использование.
 
 ### 2.5. Произвольное число провайдеров и моделей с разными API
 (`I-08`, `D-20`, ADR-0008)
@@ -102,7 +130,13 @@
 - Встроенные адаптеры: Anthropic Messages (включая OpenCode Go),
   OpenAI-compatible (облако/локальные llama.cpp/Ollama/vLLM),
   Google Generative AI, Ollama.
-- Секреты — только env/`~/.we/auth.yaml` (0600), не в конфиге.
+- Секреты — только env/`~/.we/auth.yaml` (0600), не в файле конфигурации.
+- HTTP и/или SOCKS5 прокси: глобально (`http-proxy`), для провайдера
+  (`providers.<name>.proxy`) или модели (`providers.<name>.models.<id>.proxy`);
+  приоритет модель > провайдер > глобальный; логин/пароль или анонимный
+  доступ, порты по умолчанию HTTP 3128 и SOCKS5 1080; CLI/TUI-подсказки
+  форматов; некорректные значения отклоняются без утечки пароля
+  (`REQ-CFG-020`, `REQ-LLM-015`, `AC-CFG-10`).
 - CLI и TUI-мастер эквивалентны; субагенты наследуют текущую модель или
   задают свою (`REQ-CFG-006/007`, `REQ-LLM-001`, `REQ-AGENT-003`).
 
@@ -118,11 +152,21 @@
 
 - **Телеметрии нет полностью:** не собирается и не отправляется, даже
   opt-in; нет скрытых сетевых вызовов.
-- Секреты не попадают в конфиг/логи/argv/сессии; project trust для
+- Секреты не попадают в файл конфигурации/логи/argv/сессии; project trust для
   проектных ресурсов; fail-closed.
 
 ### 2.8. Расширяемость и паритет (этапы 3–5)
 
+- **Встроенный веб-поиск и чтение страниц «из коробки»:** инструменты
+  `web_search` (заголовки/URL/сниппеты) и `web_fetch` (читаемый текст
+  http/https-страниц) входят в базовый Go-код, а не только в расширение;
+  при старте/новой сессии по умолчанию выключены и не расходуют токены,
+  включаются `/web on`, выключаются `/web off`; поиск без API-ключей
+  (DuckDuckGo HTML, опционально локальный SearXNG), SSRF-защита, только
+  http/https и текст, права/подтверждения, `--offline`, прокси/`NO_PROXY`
+  и маскирование (`REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`,
+  `ADR-0025`). У pi 1.10.0 это локальное внешнее расширение `web.ts`,
+  у opencode `websearch`/`webfetch` встроены в ядро.
 - Единая модель расширений: prompt/MCP/skill + Go/Lua/Python (Lua —
   pure-Go sandbox, Go/Python — JSON-RPC-процессы); capability/permissions,
   упаковка `.we-pack`, обмен, документация автора RU/EN (`REQ-EXT-*`).
@@ -142,13 +186,15 @@
 
 | Возможность | Требования/решения | Статус 0.0.1 |
 |---|---|---|
-| CLI-диспетчер, `--help`/`--version`, `run`/`-p` | `REQ-CLI-001..005`, `D-14`, `D-22` | реализовано (help/man, run, модели/права/redaction) |
-| Конфигурация YAML (JSON второй), комментарии go doc, zero-config | `REQ-CFG-001..010`, `D-03`, `D-18`, `D-26`, `D-27` | YAML/JSON/мастер/подкоманды реализованы; `/settings` и confdocs — этап 0008 |
-| Провайдеры/модели (≥4 API × ≥16 моделей) | `REQ-CFG-006/007`, `REQ-LLM-001`, `ADR-0008` | реализовано (4 адаптера, CLI/wizard) |
+| CLI-диспетчер, `--help`/`--version`, `run`/`-p` | `REQ-CLI-001..005`, `D-14`, `D-22` | реализовано (help/man, run, единое дерево `config`) |
+| Конфигурация YAML (JSON второй), комментарии go doc, zero-config | `REQ-CFG-001..010`, `D-03`, `D-18`, `D-26`, `D-27` | YAML/JSON, единое дерево `we config`/`/config` и ветки реализованы; confdocs — далее |
+| Провайдеры/модели (≥4 API × ≥16 моделей) | `REQ-CFG-006/007`, `REQ-LLM-001`, `ADR-0008` | реализовано (4 адаптера, CLI `config models`) |
+| HTTP/SOCKS5 прокси (глобально/провайдер/модель, авторизация/анонимно) | `REQ-CFG-020`, `REQ-LLM-015`, `AC-CFG-10`, `ADR-0024` | реализовано (`pkg/proxy`, конфигурация/CLI/TUI, тесты) |
 | Инструменты read/write/edit/bash/grep/find/ls | `REQ-TOOL-001..003` | реализовано + guardrails |
-| Права: chat default, approvals, `we permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
-| Маскирование секретов/PII/путей default-on | `REQ-SEC-044..047`, `D-25`, `ADR-0010` | реализовано ядро+CLI+TUI `/redaction`; streaming/vault — далее |
-| TUI (raw/line, `/permissions`, `/mode`, `/full-access`, `/redaction`) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi + темы/`/settings` — далее |
+| Встроенные веб-поиск/чтение страниц (`web_search`, `web_fetch`), выкл. по умолчанию, `/web on|off` | `REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`, `ADR-0025` | реализовано (`internal/tools`, сессия `web-tools-state`, CLI/TUI, тесты; не расширение, базовый Go-код) |
+| Права: chat default, approvals, `config permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
+| Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро, дерево `config:redaction.*`, маркеры/escape, CLI/TUI-настройка, streaming-декодер |
+| TUI (raw/line, `/config`, `/model`, `/preview-request`, `TAB`-дерево) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi + темы — далее |
 | Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | базовая реализация; `we session`, fork/tree/compact — далее |
 | Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | этап 3 (план/пилот) |
 | Субагенты/оркестрация, выбор модели субагентом | `REQ-AGENT-001/003`, `D-20` | этап 4 |
@@ -163,7 +209,7 @@
    права одним сервисом в CLI/TUI.
 2. **Приватность на границе LLM «из коробки»:** обратимое маскирование
    секретов/PII/абсолютных путей по умолчанию — редкость среди агентов.
-3. **Один статический Go-бинарь и zero-config:** нет Node/Python venv,
+3. **Один статический исполняемый файл Go и zero-config:** нет Node/Python venv,
    установка — копирование; YAML по умолчанию с комментариями из go doc,
    JSON — второй вариант.
 4. **Полный контроль из CLI и TUI:** меню настроек и ручная правка файла
@@ -195,3 +241,217 @@ make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA
 `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/STATE.md`,
 `doc/ai/quality/DECISIONS.md` (`D-23`..`D-28`),
 `doc/ai/research/0003.*`, `doc/ai/research/0004.*`.
+
+## 7. Сравнение с другими агентами (веб-обзор, 2026-12-20)
+
+> **Метод.** Веб-поиск и разбор публичных источников 2026-12-20: README
+> 33 открытых репозиториев (GitHub API), каталог `awesome-cli-coding-agents`
+> (bradAGI, ~1,5 тыс. звёзд) и публичные страницы документации. Звёзды —
+> GitHub API/каталог на дату обзора, тыс.
+> **Обозначения:** `да` — есть; `нет` — отсутствует; `частично` — есть с
+> оговоркой; `н/д` — нет подтверждённых публичных данных в этом обзоре.
+> Данные быстро меняются: это срез на дату, а не нормативное требование
+> (норматив — `doc/SPEC/`). Строка `we` — по состоянию 0.0.1.
+
+### 7.1. Открытый исходный код: идентификация и поставка
+
+| Агент | Язык/рантайм | Лицензия | ★ | Поставка/установка | Конфигурация | Интерфейсы |
+|---|---|---|---|---|---|---|
+| **we** | Go (`CGO_ENABLED=0`) | MIT | — | один статический исполняемый файл; копирование в `PATH` | YAML (JSON второй), `~/.we/*.yaml`, `.we/`; дерево `we config`/`/config` | CLI `run`/`-p`, TUI, headless |
+| pi | TypeScript, Node.js ≥ 22.19 | MIT | 128 | curl-установщик, npm, Nix | JSON (`settings.json`, `keybindings.json`), каталог моделей pi.dev | TUI fullscreen/regular, print/JSON, RPC, TS SDK |
+| opencode | Rust (v2; ранее TypeScript/Bun) | MIT | 235 | install-скрипт, npm, Homebrew, desktop | JSONC `opencode.jsonc` + SQLite | TUI, сервер/HTTP API, desktop, web |
+| codewhale | Rust | MIT | 41 | curl-скрипт, winget, npm-обёртка, desktop | TOML `~/.codewhale/config.toml`, `permissions.toml` | TUI (ratatui), `exec`, desktop, ACP, VS Code |
+| Codex CLI (OpenAI) | Rust | Apache-2.0 | 139 | curl-скрипт, npm/brew | TOML `~/.codex/config.toml`, `AGENTS.md` | TUI, `codex exec`, IDE, `codex app` |
+| Gemini CLI (Google) | TypeScript | Apache-2.0 | 110 | `npx`, npm | JSON `.gemini/settings.json`, `GEMINI.md` | TUI/REPL, headless `-p` |
+| Crush (Charm) | Go | FSL-1.1-MIT | 30 | brew, npm, apt/dnf/apk, Nix, `go install`, winget | `crushrc` (JSON), permissions | TUI, client/server, HTTP API |
+| Aider | Python | Apache-2.0 | 51 | pip (`aider-install`) | YAML `.aider.conf.yml`, `.env` | CLI-REPL, браузерный чат |
+| Goose (Block) | Rust (oi-kit), привязки Python/Kotlin | Apache-2.0 | 58 | скрипт, пакеты | н/д | CLI/TUI, desktop, SDK |
+| Cline CLI | TypeScript (Node) | Apache-2.0 | 72 | npm, VS Code/JetBrains, desktop | н/д | CLI/TUI, IDE, desktop |
+| Qwen Code (Alibaba) | TypeScript (Node.js) | Apache-2.0 | 32 | curl, npm | JSON `settings.json`, `QWEN.md` | TUI, headless, IDE (ACP), desktop/web |
+| OpenHands | TypeScript + Python | MIT | 96 | npm (`agent-canvas`), Docker, web | н/д | Web UI, CLI, Docker-песочница |
+| Continue CLI | TypeScript | Apache-2.0 | 37 | npm, VS Code, JetBrains | YAML `config.yaml` | CLI, IDE |
+| Open Interpreter | Rust (новая версия на базе Codex); Python-линия отдельно | Apache-2.0 | 69 | curl-скрипт | н/д | TUI, `exec`, web-чат |
+| Reasonix | Go (ветка main-v2); TypeScript-линия в архиве | MIT | 36 | сборка Go; npm (прежняя линия) | TOML/JSON | TUI, headless, desktop/web, ACP |
+| San | Go | Apache-2.0 | 0,15 | brew, curl-скрипт, `go install` | н/д | TUI, headless, pipe |
+| hax | C | MIT | 1,1 | brew, yay, готовые сборки | н/д | TUI, CLI |
+| Plandex | Go | AGPL-3.0 | 16 | скрипт, сборка | н/д | CLI (plan-first), веб-приложение |
+| SWE-agent | Python | MIT | 21 | pip | YAML | CLI (исследовательский) |
+| Kilo Code CLI | TypeScript | MIT | 28 | npm, curl-скрипт, VS Code | н/д | CLI, IDE |
+| Roo Code CLI | TypeScript | Apache-2.0 | 24 | npm, IDE-расширение | н/д | CLI, IDE |
+| Kimi Code CLI (Moonshot) | TypeScript; установка без Node.js | MIT | 8,4 | curl-скрипт, PowerShell | н/д (`~/.kimi/`) | TUI, headless |
+| Mistral Vibe | Python | Apache-2.0 | 5,6 | PyPI | TOML `config.toml` | TUI, CLI |
+| Forge | Rust | MIT | 7,6 | curl-скрипт | YAML `forge.yaml` | TUI, one-shot, ZSH-плагин |
+| Nanocoder | TypeScript | MIT | 2,6 | npm, brew | н/д | TUI, daemon |
+| Letta Code | Python (+ Node) | Apache-2.0 | 4 | npm, uv/pipx | н/д | TUI, web, always-on агенты |
+| gptme | Python | MIT | 4,5 | pip/uv | TOML `gptme.toml` | CLI, web-интерфейс |
+| Tau (Hugging Face) | Python ≥ 3.12 | MIT | 3,1 | uv/pip (`tau`) | TOML (`~/.tau/`), JSONL-сессии | CLI, Textual TUI |
+| Octomind | Rust | Apache-2.0 | 0,67 | curl-скрипт, cargo, Docker, scoop | TOML `guardrails.toml` | CLI, stdin, daemon, WebSocket, ACP |
+| Tura | Rust | AGPL-3.0-or-later | 0,67 | npm `tura-ai` | н/д | TUI, `tura exec` |
+| OpenSquilla | Python ≥ 3.12 | Apache-2.0 | 7,1 | pip, скрипт | TOML `opensquilla.toml` | CLI, one-shot, gateway, Web UI, чат-каналы |
+| Trae Agent (ByteDance) | Python ≥ 3.12 | MIT | 12 | pip | YAML `trae_config.yaml` | CLI (исследовательский) |
+| grok-cli | TypeScript (Bun) | MIT | 3,5 | curl-скрипт, npm | JSON `.grok/settings.json` | TUI, Telegram-управление |
+| jcode | Rust | н/д | 23 | curl-скрипт | н/д | TUI, swarm, параллельные сессии |
+
+### 7.2. Открытый исходный код: возможности ядра
+
+| Агент | Провайдеры/локальные модели | Расширения (MCP/skills/hooks/плагины) | Субагенты/оркестрация | Сессии/память/компакция | Веб-поиск/чтение | LSP/план-режим |
+|---|---|---|---|---|---|---|
+| **we** | 4 адаптера (Anthropic Messages, OpenAI-compatible, Google GenAI, Ollama); облако+локально, без лимита моделей | prompt/MCP/skill + Go/Lua/Python (этап 3) | этап 4 (выбор модели субагентом) | JSONL, `we session`; fork/compact — далее | встроенные `web_search`/`web_fetch`, выкл. по умолчанию, `/web on\|off`, без API-ключей | нет в 0.0.1 |
+| pi | `pi-ai`: OpenAI, Anthropic, Google, Bedrock…, локальные | extensions (TS/JS), skills, prompt templates, темы, пакеты npm/git; MCP — встроенное расширение | нет встроенных (расширениями) | JSONL-дерево, fork/clone/compact/export | внешнее расширение `web.ts`, выкл. по умолчанию | LSP нет; план-режим расширением |
+| opencode | 75+ провайдеров, локальные | plugins, MCP, skills, агенты | да (`plan`/`general`) | SQLite | встроенные `websearch`/`webfetch` | LSP да; plan-агент да |
+| codewhale | 30+ (DeepSeek по умолчанию, OpenRouter, HF, Ollama, vLLM/SGLang) | MCP, skills, hooks, plugins, workflows | да (sub-agents, Fleets) | receipts, `/undo`/`/restore`, `/goal` | веб-доступ инструментами/MCP | LSP н/д; режим Accept Edits |
+| Codex CLI | OpenAI (вход ChatGPT/API-ключ), OSS-провайдеры через конфигурацию | MCP, `AGENTS.md` | н/д | н/д | н/д | н/д |
+| Gemini CLI | Google Gemini (вход по аккаунту/API-ключ) | расширения, MCP, `GEMINI.md` | н/д | checkpointing, token caching | встроенный поиск Google | н/д |
+| Crush | Anthropic, OpenAI, Gemini, OpenRouter, Bedrock, локальные | MCP (http/stdio/sse), Claude Channels | н/д | сессии по проектам | н/д | LSP да; план н/д |
+| Aider | почти любой LLM, локальные | команды, `.aider.conf.yml`; MCP н/д | нет | git-коммиты, `/undo`, карта репозитория | `/web <url>` | LSP да |
+| Goose | много провайдеров, локальные (Ollama) | MCP (ядро), extensions, recipes | н/д | сессии, компакция | н/д | н/д |
+| Cline CLI | model-agnostic | MCP, plugins, skills | н/д | checkpoints | браузер/веб | план-режим да |
+| Qwen Code | Qwen + сторонние | MCP, Skills, hooks | да (SubAgents, Agent Teams) | Auto-Memory, сессии | веб через MCP-инструменты | LSP да; план да |
+| OpenHands | любой LLM | MCP, skills(?) | да | сессии в песочнице | браузер в песочнице | н/д |
+| Continue CLI | много провайдеров, локальные | MCP, rules, prompts | н/д | н/д | н/д | н/д |
+| Open Interpreter | low-cost модели | MCP, ACP, `.agents/skills`, `AGENTS.md` | н/д | н/д | QA-skill с браузером | н/д |
+| Reasonix | DeepSeek/OpenRouter и др. | MCP, skills (`runAs: subagent`) | да (через skills) | сессии, память | встроенный веб-поиск | план да |
+| San | model-agnostic | personas, skills, tools | да (субагенты, cross-session messaging) | resume/continue | н/д | н/д |
+| hax | llama.cpp first-class + облачные | плагинов нет (по замыслу), MCP | нет | сессии | н/д | нет |
+| Plandex | много моделей | н/д | автономные циклы | plan-first, diff-песочница, 2M-контекст | отладка через Chrome | н/д |
+| SWE-agent | любой LLM | н/д | н/д | н/д | н/д | н/д |
+| Kilo Code CLI | 100+ моделей | MCP, skills, Marketplace | orchestrator-режим | checkpointing | браузер | н/д |
+| Roo Code CLI | н/д | MCP | режимы (architect/code/debug/orchestrator) | checkpoints | н/д | н/д |
+| Kimi Code CLI | Kimi + сторонние | MCP, skills, hooks | да (`coder`, `explore`, `plan`) | сессии | н/д | н/д |
+| Mistral Vibe | Mistral | н/д | н/д | н/д | н/д | н/д |
+| Forge | 300+ моделей | MCP, skills, hooks, custom agents | н/д | resume, компакция | веб-инструменты | н/д |
+| Nanocoder | BYO: Ollama, OpenRouter, OpenAI-compatible | MCP, skills (commands, subagents, tools, triggers), hooks | да (skills) | checkpointing, `/resume` | н/д | н/д |
+| Letta Code | model-agnostic | skills, hooks, mods | да (general-purpose, forked, recall) | память/идентичность (stateful) | н/д | н/д |
+| gptme | много провайдеров, local-first | plugins, skills, lessons, MCP, ACP | субагент-планировщик | git-backed память, сжатие контекста | встроенные веб-инструменты | н/д |
+| Tau | Anthropic, Google, Mistral, OpenAI-compatible | skills, проектные инструкции | н/д | JSONL-сессии, resume/branch, компакция | н/д | н/д |
+| Octomind | hub/свои модели | MCP, sub-agents | да | сессии, daemon | веб-инструменты | н/д |
+| Tura | н/д | skills | н/д | task-scoped компакция | н/д | н/д |
+| OpenSquilla | несколько провайдеров, tier-routing | MCP, skills, memory, cron, channels | да | persistent memory | встроенный веб-поиск | н/д |
+| Trae Agent | multi-LLM | MCP | н/д | н/д | н/д | н/д |
+| grok-cli | xAI Grok | skills; MCP н/д | да (sub-agents по умолчанию) | checkpoints | X search + веб-поиск | н/д |
+| jcode | 40+ провайдеров, OAuth | MCP, skills | swarm-режим | память | браузер-автоматизация | н/д |
+
+### 7.3. Открытый исходный код: права, приватность, телеметрия
+
+| Агент | Права по умолчанию и подтверждения | Песочница/изоляция | Маскирование секретов/PII | Телеметрия |
+|---|---|---|---|---|
+| **we** | `chat` (fail-closed): без явного разрешения ничего; разово/сессия/проект; `config permissions`; `full-access` одной командой | план (ОС-песочница — далее) | да, default-on, обратимое: секреты/PII/пути, `placeholder`/`surrogate` | нет полностью |
+| pi | встроенной системы нет (trust + расширения); approvals как системы нет | нет встроенной | нет | пакет `pi-telemetry` (контракты/адаптер) |
+| opencode | permissions/policies, политика по умолчанию разрешающая (`* allow`); правила allow/ask/deny | н/д | нет | н/д |
+| codewhale | режимы + approval на мутирующие команды (`y`/`a`/`n`); `~/.codewhale/permissions.toml` (проект не выдаёт права) | да (ОС-песочница, `sandbox.kind`) | credential masking + `/preview-request` | включена по умолчанию, выключаема |
+| Codex CLI | approvals/trust modes в конфигурации | н/д | н/д | н/д |
+| Gemini CLI | sandboxing + trusted folders | да (sandboxing) | нет | usage tracking (настраиваемая) |
+| Crush | permissions в `crushrc` | н/д | secret redaction | н/д |
+| Aider | `--yes-always`; правки через git-коммиты | нет | нет | нет |
+| Goose | н/д | н/д | н/д | н/д |
+| Cline CLI | Auto Approve по категориям + YOLO | н/д | н/д | н/д |
+| Qwen Code | plan/approval modes | да (sandbox) | нет | н/д |
+| OpenHands | н/д | да (Docker) | нет | н/д |
+| Continue CLI | н/д | н/д | н/д | удалена (по README) |
+| Open Interpreter | подтверждения | да (нативная песочница) | нет | нет |
+| Reasonix | allowlist shell-команд (точный префикс) | н/д | н/д | н/д |
+| San | execution permissions в конфигурации | н/д | н/д | н/д |
+| hax | per-command prompts намеренно отсутствуют | нет | н/д | н/д |
+| Plandex | diff-песочница (изменения отдельно от файлов) | да (diff-песочница) | н/д | н/д |
+| SWE-agent | н/д | н/д | н/д | н/д |
+| Kilo Code CLI | `--auto` авто-одобрение (если правило не запрещает) | н/д | н/д | н/д |
+| Roo Code CLI | Auto Approve/YOLO в IDE | н/д | н/д | н/д |
+| Kimi Code CLI | approvals | н/д | н/д | н/д |
+| Mistral Vibe | approvals/permissions | н/д | н/д | включена по умолчанию (`enable_telemetry=false`) |
+| Forge | подтверждение на реализацию шагов | н/д | н/д | включаемая (`FORGE_TRACKER=false`) |
+| Nanocoder | н/д | н/д | н/д | нет (заявлено в README) |
+| Letta Code | permissions | да (sandbox) | н/д | н/д |
+| gptme | н/д | да (Docker, Wasmtime) | н/д | н/д |
+| Tau | н/д | н/д | н/д | н/д |
+| Octomind | guardrails TOML вместо подтверждений | да | н/д | включена по умолчанию (`OCTOMIND_TELEMETRY`) |
+| Tura | н/д | н/д | н/д | н/д |
+| OpenSquilla | permissions | да (слоёная) | н/д | аналитика/телеметрия (заявлена) |
+| Trae Agent | н/д | н/д | н/д | н/д |
+| grok-cli | permissions | да (лимиты CPU/памяти/диска) | н/д | н/д |
+| jcode | н/д | н/д | н/д | н/д |
+
+### 7.4. Проприетарные агенты
+
+| Агент (вендор) | Поставка/язык | Конфигурация | Права/подтверждения/песочница | Расширяемость | Примечания |
+|---|---|---|---|---|---|
+| Claude Code (Anthropic) | npm (`@anthropic-ai/claude-code`), curl/bash-установщик, Homebrew; Node.js | JSON-иерархия: `~/.claude/settings.json` → проектный `.claude/settings.json` → `.claude/settings.local.json` → managed; `~/.claude.json` (trust); `CLAUDE.md` | правила deny > ask > allow, `bypassPermissions`, hooks PreToolUse; trust по проекту | plugins, skills, MCP, hooks, субагенты | source-available, без OSS-лицензии; ~159 тыс. звёзд у репозитория |
+| Cursor CLI (Cursor) | терминальный агент `agent`; shell-режим, headless/CI | н/д | н/д | н/д | параллельные агенты, мультимодельность |
+| GitHub Copilot CLI (GitHub) | install-скрипт (curl/wget), npm | н/д | подтверждение перед выполнением («ничего без явного одобрения») | MCP, LSP-серверы отдельно | единый harness с Copilot coding agent, SDK-сессии |
+| Amp (Sourcegraph) | CLI | н/д | н/д | н/д | агент для реальных кодовых баз |
+| Droid (Factory) | curl-скрипт, PowerShell, npm | н/д | н/д | ACP (JetBrains/VS Code), SDK TS/Python | CLI/Web/Slack/Linear/Mobile; специализированные droid-агенты |
+| Devin (Cognition) | облачный SaaS | н/д | полный shell/браузер в облаке | н/д | автономный инженер, PR-коллаборация |
+| Warp (Warp) | терминал + агент; Rust UI (планируется открытие) | н/д | н/д | темы/расширения (частично открыты) | Oz — облачная оркестрация параллельных агентов |
+| Junie CLI (JetBrains) | CLI (EAP) | н/д | н/д | н/д | LLM-agnostic (GPT-5/Claude/Gemini/Grok), план-режим, CI/CD headless |
+| Kiro CLI (AWS) | закрытый преемник Amazon Q Developer CLI | н/д | н/д | н/д | Amazon Q CLI (Rust, MIT/Apache-2.0) больше не развивается, только критические исправления |
+| Auggie (Augment Code) | npm, Node.js 22+ | н/д | н/д | слэш-команды `.augment/commands`, GitHub Actions | headless `--print` для CI; по подписке |
+| Muse Code (Meta) | `muse`, `muse exec` | н/д | подтверждения + ОС-песочница | н/д | терминал и CI, модель Muse Spark |
+| Ante (Antigma Labs) | один исполняемый файл ~15 МБ (Rust), client-daemon; TUI + headless | `.ante/settings.json`, `.mcp.json` | `--tools` (ограничение инструментов), `--no-session-save` | MCP, skills, субагенты-терминалы | offline GGUF через llama.cpp, 12+ провайдеров; `ANTE_TELEMETRY=off` |
+| pool (Poolside) | бинарная поставка по проприетарной EULA | н/д | н/д | AGENTS.md, skills, MCP, ACP | TUI, `pool exec`, модели Laguna |
+| Tabnine CLI (Tabnine) | Docker-контейнер | н/д | н/д | н/д | корпоративная лицензия |
+| Command Code (CommandCode) | CLI | н/д | н/д | н/д | taste-1: подстройка под стиль пользователя |
+| Cortex Code CLI (Snowflake) | CLI | н/д | н/д | н/д | data-native, корпоративное управление |
+
+### 7.5. Где `we` выделяется и где уступает (по таблицам 7.1–7.4)
+
+**Выделяется (сочетание на дату обзора не найдено целиком ни у одного из
+рассмотренных агентов):**
+
+- **Приватность на границе LLM по умолчанию:** обратимое маскирование
+  секретов/PII/путей default-on (`placeholder`/`surrogate`, inline-маркеры,
+  preview запроса). У codewhale — только credential masking и
+  `/preview-request`, у Crush — secret redaction, у pi/opencode/Claude
+  Code/Codex CLI — нет.
+- **Права по умолчанию `chat` + единый пользовательский store** вне
+  репозитория (`~/.we/permissions.yaml`) и one-step `full-access`: у pi
+  встроенной системы нет, у opencode политика по умолчанию разрешающая,
+  у codewhale — пользовательский `permissions.toml` (ближайший аналог),
+  у Claude Code — иерархия настроек с `bypassPermissions`.
+- **Один статический исполняемый файл Go + zero-config:** конкуренты на
+  Go — Crush (FSL-1.1-MIT, TUI-проект Charm), San (~150 звёзд), Plandex
+  (AGPL-3.0); на Rust — codewhale, Codex CLI, Kimi Code CLI, Octomind и др.
+- **Полное управление конфигурацией** из CLI (`we config`) и TUI (`/config`)
+  по одному дереву с сохранением комментариев и ручных правок: у
+  конкурентов — правка файла вручную или IDE/меню без паритета CLI↔TUI.
+- **Встроенные `web_search`/`web_fetch` без API-ключей и без расширения**,
+  выключенные по умолчанию: у pi это внешнее расширение, у opencode и
+  Gemini CLI — встроено, у Aider — `/web <url>`.
+- **Телеметрия отсутствует полностью:** у codewhale, Mistral Vibe,
+  Octomind она включена по умолчанию, у Forge — включаемая, у pi —
+  пакет контрактов `pi-telemetry`, у Nanocoder и Continue — заявлено
+  отсутствие.
+- **Прокси HTTP/SOCKS5** глобально/провайдер/модель с приоритетом и
+  авторизацией — в таблицах 7.1–7.4 такой координаты нет ни у кого из
+  рассмотренных.
+
+**Уступает (паритет — по этапам `doc/SPEC/`):**
+
+- **Экосистема и зрелость:** у pi/opencode/codewhale/Claude Code —
+  плагины/пакеты/маркетплейсы, сотни контрибьюторов; у `we` — 0.0.1.
+- **Расширения Go/Lua/Python и субагенты** — этапы 3–4 (у opencode,
+  codewhale, Qwen Code, Kimi Code, grok-cli — уже есть).
+- **LSP и план-режим** — у `we` нет (есть у opencode, Crush, Aider,
+  Qwen Code, Cline, Reasonix, Kimi Code).
+- **ОС-песочница** — у `we` в планах (есть у codewhale, Gemini CLI,
+  OpenHands, Open Interpreter, gptme, grok-cli, Octomind, Muse Code).
+- **Desktop/web/серверные интерфейсы и IDE-интеграции** — вне замысла
+  0.0.1 (у opencode, codewhale, Qwen Code, Cline, OpenHands — есть).
+- **Компакция контекста/fork/дерево сессий** — у `we` базовая JSONL-сессия
+  (у pi, Tau, opencode, gptme, Mistral Vibe — развитые).
+
+### 7.6. Выводы
+
+1. Рынок терминальных агентов 2026-12-20 плотный: 34 открытых проекта в
+   таблицах и 16 проприетарных; язык лидеров — TypeScript и Rust, Go —
+   Crush, San, Plandex, Reasonix (переписывается на Go) и `we`.
+2. Лицензии открытых лидеров — MIT/Apache-2.0; исключения: Crush
+   (FSL-1.1-MIT), Plandex и Tura (AGPL-3.0), архивная линия Reasonix.
+3. Ниша `we` (Go + статический исполняемый файл + YAML + права `chat` +
+   обратимое маскирование PII + встроенные веб-инструменты + отсутствие
+   телеметрии) в обзоре не занята целиком; ближайшие по духу — codewhale
+   (права/маскирование, но Rust и телеметрия по умолчанию) и Crush (Go,
+   secret redaction, FSL).
+4. Основные разрывы `we` — зрелость, расширения, субагенты, LSP,
+   план-режим и ОС-песочница; закрывать по этапам SPEC, а не «попутно».
+5. Данные таблиц — срез на дату; при обновлении `FEATURES.md` сверять
+   версии/лицензии/звёзды заново (источники — README репозиториев и
+   каталог `awesome-cli-coding-agents`).

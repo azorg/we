@@ -16,8 +16,17 @@ func Test_DefaultAndLoadMissing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load empty: %v", err)
 	}
-	if cfg.Provider != "opencode-go" || cfg.Model != "deepseek-v4.1-flash" || cfg.MaxTokens != 2048 {
-		t.Errorf("defaults = %+v", cfg)
+	if cfg.DefaultModel != "" || cfg.DefaultRef != "" || cfg.LastModel != "" || cfg.MaxTokens != 32768 || cfg.MaxSteps != 100 {
+		t.Errorf("defaults must have empty model config, MaxTokens=32768, MaxSteps=100: %+v", cfg)
+	}
+	if cfg.Redaction.Disable {
+		t.Errorf("redaction must be enabled by default (disable=false): %+v", cfg.Redaction)
+	}
+}
+
+func Test_DefaultMaxTokens(t *testing.T) {
+	if DefaultMaxTokens != 32768 || Default().MaxTokens != DefaultMaxTokens {
+		t.Fatalf("default max-tokens = %d / %d, want %d aligned with wizard", DefaultMaxTokens, Default().MaxTokens, DefaultWizardMaxTokens)
 	}
 }
 
@@ -36,7 +45,7 @@ func Test_SaveLoadYAMLCommentsAndReset(t *testing.T) {
 		t.Errorf("YAML comments missing:\n%s", data)
 	}
 	cfg, err := Load(path)
-	if err != nil || cfg.Provider != "opencode-go" {
+	if err != nil || cfg.DefaultModel != "" || cfg.DefaultRef != "" {
 		t.Fatalf("Load saved = %+v err=%v", cfg, err)
 	}
 	if err := Migrate(path, true, false); err != nil {
@@ -54,23 +63,24 @@ func Test_SaveLoadYAMLCommentsAndReset(t *testing.T) {
 func Test_EnvOverrides(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_PROVIDER", "anthropic-messages")
 	t.Setenv("WE_MODEL", "custom-model")
 	t.Setenv("WE_MAX_STEPS", "7")
 	cfg, err := Load("")
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if cfg.Model != "custom-model" || cfg.MaxSteps != 7 {
+	if cfg.DefaultModel != "anthropic-messages/custom-model" || cfg.MaxSteps != 7 {
 		t.Errorf("env overrides = %+v", cfg)
 	}
 }
 
 func Test_AuthRoundTrip(t *testing.T) {
 	dir := t.TempDir()
-	if err := SaveAPIKey(dir, "opencode-go", "secret-key"); err != nil {
+	if err := SaveAPIKey(dir, "anthropic", "secret-key"); err != nil {
 		t.Fatalf("SaveAPIKey: %v", err)
 	}
-	key, err := LoadAPIKey(dir, "opencode-go")
+	key, err := LoadAPIKey(dir, "anthropic")
 	if err != nil || key != "secret-key" {
 		t.Fatalf("LoadAPIKey = %q err=%v", key, err)
 	}
@@ -78,18 +88,74 @@ func Test_AuthRoundTrip(t *testing.T) {
 	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("auth mode = %v err=%v", info.Mode().Perm(), err)
 	}
-	if err := DeleteAPIKey(dir, "opencode-go"); err != nil {
+	if err := DeleteAPIKey(dir, "anthropic"); err != nil {
 		t.Fatalf("DeleteAPIKey: %v", err)
 	}
-	if ok, err := HasAPIKey(dir, "opencode-go"); err != nil || ok {
+	if ok, err := HasAPIKey(dir, "anthropic"); err != nil || ok {
 		t.Errorf("HasAPIKey after delete = %v err=%v", ok, err)
 	}
 }
 
 func Test_RenderJSON(t *testing.T) {
 	data, err := Render(Default(), "json", true)
-	if err != nil || !strings.Contains(string(data), "\"provider\"") {
+	if err != nil || !strings.Contains(string(data), "\"permission-mode\"") {
 		t.Errorf("Render JSON = %q err=%v", data, err)
+	}
+	if strings.Contains(string(data), "anthropic") || strings.Contains(string(data), "deepseek") {
+		t.Errorf("Render JSON must not hardcode provider/model: %q", data)
+	}
+}
+
+func Test_PermissionModeDirectiveAliases(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte("theme: dark\npermission-mode: read-all\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := LoadFile(path)
+	if err != nil || cfg.PermissionMode != "ask" {
+		t.Fatalf("read-all load = %q err=%v", cfg.PermissionMode, err)
+	}
+	if err := os.WriteFile(path, []byte("theme: dark\npermission-mode: all\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err = LoadFile(path)
+	if err != nil || cfg.PermissionMode != "full-access" {
+		t.Fatalf("all load = %q err=%v", cfg.PermissionMode, err)
+	}
+	raw := Default()
+	raw.PermissionMode = "read-all"
+	if err := raw.Validate(); err != nil {
+		t.Errorf("Validate read-all: %v", err)
+	}
+	raw.PermissionMode = "all"
+	if err := raw.Validate(); err != nil {
+		t.Errorf("Validate all: %v", err)
+	}
+	// Project overlay using directives may only narrow.
+	agent := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", agent)
+	userPath := filepath.Join(agent, "config.yaml")
+	if err := os.WriteFile(userPath, []byte("theme: dark\npermission-mode: chat\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(ws, ".we"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(ws, ".we", "config.yaml"), []byte("permission-mode: read-all\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eff, err := LoadWorkspace("", ws, true)
+	if err != nil || eff.PermissionMode != "chat" {
+		t.Fatalf("project read-all escalated chat: mode=%q err=%v", eff.PermissionMode, err)
+	}
+	if err := os.WriteFile(userPath, []byte("theme: dark\npermission-mode: full-access\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	eff, err = LoadWorkspace("", ws, true)
+	if err != nil || eff.PermissionMode != "ask" {
+		t.Fatalf("project read-all narrowing = %q err=%v", eff.PermissionMode, err)
 	}
 }
 
@@ -157,20 +223,47 @@ func Test_ScrollLinesConfigValidation(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("WE_AGENT_DIR", dir)
 	cfg, err := Load("")
-	if err != nil || cfg.ScrollLines != 3 {
+	if err != nil || cfg.ScrollLines != 2 {
 		t.Fatalf("default scroll-lines=%d err=%v", cfg.ScrollLines, err)
 	}
-	for _, n := range []int{1, 2, 3} {
+	for n := 1; n <= 8; n++ {
 		cfg.ScrollLines = n
 		if err := cfg.Validate(); err != nil {
 			t.Errorf("scroll-lines %d rejected: %v", n, err)
 		}
 	}
-	for _, n := range []int{0, 4, -1} {
+	for _, n := range []int{0, 9, -1} {
 		cfg.ScrollLines = n
 		if err := cfg.Validate(); err == nil {
 			t.Errorf("scroll-lines %d accepted", n)
 		}
+	}
+}
+
+func Test_TpsWindowSecondsConfigValidation(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", dir)
+	t.Setenv("WE_TPS_WINDOW_SECONDS", "")
+	cfg, err := Load("")
+	if err != nil || cfg.TpsWindowSeconds != DefaultTpsWindowSeconds {
+		t.Fatalf("default tps-window-seconds=%d err=%v", cfg.TpsWindowSeconds, err)
+	}
+	for n := MinTpsWindowSeconds; n <= MaxTpsWindowSeconds; n++ {
+		cfg.TpsWindowSeconds = n
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("tps-window-seconds %d rejected: %v", n, err)
+		}
+	}
+	for _, n := range []int{0, MaxTpsWindowSeconds + 1, -1} {
+		cfg.TpsWindowSeconds = n
+		if err := cfg.Validate(); err == nil {
+			t.Errorf("tps-window-seconds %d accepted", n)
+		}
+	}
+	t.Setenv("WE_TPS_WINDOW_SECONDS", "12")
+	cfg, err = Load("")
+	if err != nil || cfg.TpsWindowSeconds != 12 {
+		t.Fatalf("env tps-window-seconds=%d err=%v", cfg.TpsWindowSeconds, err)
 	}
 }
 
@@ -204,7 +297,6 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	user.Theme = "dark"
 	user.MaxTokens = 1000
 	user.PermissionMode = "full-access"
-	user.Redaction.Enabled = true
 	if err := Save(userPath, user, false); err != nil {
 		t.Fatalf("save user: %v", err)
 	}
@@ -212,7 +304,7 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	if err := os.MkdirAll(projDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	proj := "theme: gost\nmax-tokens: 2000\npermission-mode: ask\nredaction:\n  enabled: false\n"
+	proj := "theme: gost\nmax-tokens: 2000\npermission-mode: ask\nredaction:\n  disable: true\n"
 	if err := os.WriteFile(filepath.Join(projDir, "config.yaml"), []byte(proj), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +317,7 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("untrusted load: %v", err)
 	}
-	if cfg.Theme != "dark" || cfg.MaxTokens != 1000 || cfg.PermissionMode != "full-access" || cfg.DefaultModel != "opencode-go/deepseek-v4.1-flash" {
+	if cfg.Theme != "dark" || cfg.MaxTokens != 1000 || cfg.PermissionMode != "full-access" || cfg.DefaultModel != "" {
 		t.Errorf("untrusted config = %+v", cfg)
 	}
 	// Trusted: non-security settings apply, permission mode narrows, redaction
@@ -234,7 +326,7 @@ func TestLoadWorkspaceProjectOverlayTrustAndNarrowing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("trusted load: %v", err)
 	}
-	if cfg.Theme != "gost" || cfg.MaxTokens != 2000 || cfg.PermissionMode != "ask" || !cfg.Redaction.Enabled || cfg.DefaultModel != "proj/m1" {
+	if cfg.Theme != "gost" || cfg.MaxTokens != 2000 || cfg.PermissionMode != "ask" || cfg.Redaction.Disable || cfg.DefaultModel != "proj/m1" {
 		t.Errorf("trusted config = %+v", cfg)
 	}
 	// Project cannot escalate a stricter user permission mode.

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/version"
 )
@@ -30,6 +31,14 @@ type OpenAIClient struct {
 
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Headers are extra request headers.
 	Headers map[string]string
@@ -105,7 +114,7 @@ func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, erro
 	}
 	return c.Messages(ctx, Request{
 		Model:     c.Model,
-		MaxTokens: 512,
+		MaxTokens: DefaultMaxTokens,
 		Messages:  []Message{{Role: "user", Content: prompt}},
 	})
 }
@@ -121,7 +130,7 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 	}
 	maxTokens := req.MaxTokens
 	if maxTokens <= 0 {
-		maxTokens = 512
+		maxTokens = DefaultMaxTokens
 	}
 	wire := openAIRequest{
 		Model:           model,
@@ -155,12 +164,12 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
 		return nil, fmt.Errorf("llm: read response: %w", err)
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return nil, newHTTPError(resp, raw)
 	}
 	var out openAIResponse
 	if err := json.Unmarshal(raw, &out); err != nil {
@@ -168,6 +177,9 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 	}
 	respOut := convertOpenAIResponse(&out, model)
 	respOut.WireBytes = len(raw)
+	if err := NormalizeTextualToolCalls(respOut); err != nil {
+		return textualToolCallErrorResponse(respOut, err)
+	}
 	return respOut, nil
 }
 
@@ -368,7 +380,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	}
 	maxTokens := req.MaxTokens
 	if maxTokens <= 0 {
-		maxTokens = 512
+		maxTokens = DefaultMaxTokens
 	}
 	wire := openAIRequest{
 		Model:           model,
@@ -397,18 +409,18 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		ua = "we/" + version.BuildInfo()
 	}
 	httpReq.Header.Set("User-Agent", ua)
-	resp, err := defaultHTTPClient(c.HTTPClient).Do(httpReq)
+	resp, err := doStreamRequest(ctx, defaultHTTPClient(c.HTTPClient), httpReq, c.ConnectTimeout, c.IdleTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	if !isEventStream(resp.Header.Get("Content-Type")) {
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 		if err != nil {
 			return nil, fmt.Errorf("llm: read response: %w", err)
 		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+			return nil, newHTTPError(resp, raw)
 		}
 		var out openAIResponse
 		if err := json.Unmarshal(raw, &out); err != nil {
@@ -416,11 +428,14 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		}
 		respOut := convertOpenAIResponse(&out, model)
 		respOut.WireBytes = len(raw)
+		if err := NormalizeTextualToolCalls(respOut); err != nil {
+			return textualToolCallErrorResponse(respOut, err)
+		}
 		return respOut, nil
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
+		return nil, newHTTPError(resp, raw)
 	}
 	type callState struct {
 		id   string
@@ -433,6 +448,8 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	var text, reasoning strings.Builder
 	var finishReason string
 	var streamErr string
+	gate := newTextualToolCallStreamGate(onDelta)
+	var gateErr error
 	handle := func(_ string, data string) error {
 		data = strings.TrimSpace(data)
 		if data == "" || data == "[DONE]" {
@@ -483,8 +500,9 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		ch := chunk.Choices[0]
 		if ch.Delta.Content != "" {
 			text.WriteString(ch.Delta.Content)
-			if onDelta != nil {
-				onDelta(Delta{Type: "text", Text: ch.Delta.Content})
+			if werr := gate.Write(ch.Delta.Content); werr != nil {
+				gateErr = werr
+				return werr
 			}
 		}
 		if ch.Delta.ReasoningContent != "" {
@@ -516,6 +534,9 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	wireBytes, err := readSSE(resp.Body, handle)
 	out.WireBytes = wireBytes
 	if err != nil {
+		if gateErr != nil {
+			return textualToolCallErrorResponse(out, err)
+		}
 		return nil, err
 	}
 	if streamErr != "" {
@@ -540,6 +561,12 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		out.Content = append(out.Content, ContentBlock{Type: "tool_use", ID: id, Name: cs.name, Input: json.RawMessage(args)})
 	}
 	out.StopReason = mapOpenAIFinish(finishReason)
+	if err := gate.Flush(); err != nil {
+		return textualToolCallErrorResponse(out, err)
+	}
+	if err := NormalizeTextualToolCalls(out); err != nil {
+		return textualToolCallErrorResponse(out, err)
+	}
 	return out, nil
 }
 

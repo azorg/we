@@ -540,7 +540,7 @@ func case011(r *runner) (string, error) {
 	if strings.Contains(m.reqs()[0].Body, "TRUST-MARKER-E2E") {
 		return "", fmt.Errorf("untrusted project AGENTS.md loaded")
 	}
-	res = r.run("", "trust", "status", r.ws, "--json")
+	res = r.run("", "config", "trust", "status", r.ws, "--json")
 	if err := mustCode(res, 0, "trust status"); err != nil {
 		return "", err
 	}
@@ -548,7 +548,7 @@ func case011(r *runner) (string, error) {
 	if err := json.Unmarshal([]byte(res.Stdout), &st); err != nil || st["decision"] != "ask" {
 		return "", fmt.Errorf("initial trust status=%q err=%v", res.Stdout, err)
 	}
-	res = r.run("", "trust", "allow", r.ws)
+	res = r.run("", "config", "trust", "allow", r.ws)
 	if err := mustCode(res, 0, "trust allow"); err != nil {
 		return "", err
 	}
@@ -564,7 +564,7 @@ func case011(r *runner) (string, error) {
 	if !strings.Contains(m.reqs()[0].Body, "TRUST-MARKER-E2E") {
 		return "", fmt.Errorf("trusted project AGENTS.md missing from request")
 	}
-	res = r.run("", "trust", "reset", r.ws)
+	res = r.run("", "config", "trust", "reset", r.ws)
 	if err := mustCode(res, 0, "trust reset"); err != nil {
 		return "", err
 	}
@@ -821,7 +821,7 @@ func case016(r *runner) (string, error) {
 	if err := os.WriteFile(filepath.Join(r.agent, "models.yaml"), []byte(yaml.String()), 0o600); err != nil {
 		return "", err
 	}
-	res := r.run("", "models", "--json")
+	res := r.run("", "config", "models", "list", "--json")
 	if err := mustCode(res, 0, "models json"); err != nil {
 		return "", err
 	}
@@ -829,11 +829,11 @@ func case016(r *runner) (string, error) {
 	if err := json.Unmarshal([]byte(res.Stdout), &entries); err != nil || len(entries) != 16 {
 		return "", fmt.Errorf("models entries=%d err=%v", len(entries), err)
 	}
-	res = r.run("", "config", "set", "theme", "gost")
+	res = r.run("", "config", "set", "config:theme", "gost")
 	if err := mustCode(res, 0, "config set theme"); err != nil {
 		return "", err
 	}
-	res = r.run("", "config", "get", "theme")
+	res = r.run("", "config", "get", "config:theme")
 	if err := mustCode(res, 0, "config get theme"); err != nil {
 		return "", err
 	}
@@ -841,7 +841,7 @@ func case016(r *runner) (string, error) {
 		return "", fmt.Errorf("theme get=%q", res.Stdout)
 	}
 	extra := map[string]string{"E2E_API_KEY": "super-secret-e2e"}
-	res = r.runRaw(r.ws, "", extra, "config", "provider", "list", "--json")
+	res = r.runRaw(r.ws, "", extra, "config", "models", "provider", "list", "--json")
 	if err := mustCode(res, 0, "provider list"); err != nil {
 		return "", err
 	}
@@ -874,7 +874,7 @@ func TestE2EMatrixRegistry(t *testing.T) {
 	caseIDs := []string{
 		"E2E-001", "E2E-002", "E2E-003", "E2E-004", "E2E-005", "E2E-006",
 		"E2E-007", "E2E-008", "E2E-009", "E2E-010", "E2E-011", "E2E-012",
-		"E2E-013", "E2E-014", "E2E-015", "E2E-016",
+		"E2E-013", "E2E-014", "E2E-015", "E2E-016", "E2E-017",
 	}
 	seen := map[string]bool{}
 	for _, id := range caseIDs {
@@ -917,6 +917,7 @@ func TestE2EMatrix(t *testing.T) {
 		{"E2E-014", case014},
 		{"E2E-015", case015},
 		{"E2E-016", case016},
+		{"E2E-017", case017},
 	}
 	for _, c := range cases {
 		c := c

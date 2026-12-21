@@ -22,24 +22,24 @@ type completionItem struct {
 }
 
 func (s *session) computeCompletions() []completionItem {
-	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.menu {
+	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
 		return nil
 	}
-	buf := string(s.editBuffer)
 	pos := s.cursor
 	if pos < 0 {
 		pos = 0
 	}
-	if pos > len(buf) {
-		pos = len(buf)
+	if pos > len(s.editBuffer) {
+		pos = len(s.editBuffer)
 	}
-	before := buf[:pos]
+	before := string(s.editBuffer[:pos])
 	start := strings.LastIndexAny(before, " \t\n") + 1
 	token := before[start:]
 	lineStart := strings.LastIndex(before, "\n") + 1
 	line := before[lineStart:]
 	trimmedLine := strings.TrimLeft(line, " \t")
 	if strings.HasPrefix(trimmedLine, "/") {
+		s.atCancelPending()
 		fields := strings.Fields(trimmedLine)
 		if len(fields) > 0 {
 			cmdToken := fields[0]
@@ -64,8 +64,9 @@ func (s *session) computeCompletions() []completionItem {
 		}
 	}
 	if prefix, quoted, ok := atCompletionContext(before); ok {
-		return s.fileCompletions(prefix, quoted)
+		return s.atCompletions(prefix, quoted, s.atForceSync)
 	}
+	s.atCancelPending()
 	if token == "" {
 		return nil
 	}
@@ -233,9 +234,198 @@ func (s *session) fileCompletions(prefix string, quoted bool) []completionItem {
 	return items
 }
 
+// stopCompletionCycle clears any active TAB cycle state.
+func (s *session) stopCompletionCycle() {
+	s.completionCycleActive = false
+	s.completionCycle.Reset()
+	s.completionCyclePrefix = ""
+	s.completionCycleBase = ""
+	s.completionCycleSuffix = ""
+	s.completionCycleStart = 0
+	s.completionCycleToken = ""
+	s.completionCycleItems = nil
+	s.completionCycleAll = nil
+	s.completionKey = ""
+	s.completionDismissed = false
+	s.completionIdx = 0
+}
+
+func (s *session) completionContext() (start int, prefix, base, suffix string) {
+	cursor := s.cursor
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor > len(s.editBuffer) {
+		cursor = len(s.editBuffer)
+	}
+	beforeRunes := s.editBuffer[:cursor]
+	beforeStr := string(beforeRunes)
+	startByte := tokenStartBefore(beforeStr)
+	start = len([]rune(beforeStr[:startByte]))
+	prefix = string(beforeRunes[start:])
+	base = string(s.editBuffer[:start])
+	suffix = string(s.editBuffer[cursor:])
+	return start, prefix, base, suffix
+}
+
+func (s *session) completionContextValid() bool {
+	if !s.completionCycleActive {
+		return false
+	}
+	cursor := s.cursor
+	if cursor < 0 || cursor > len(s.editBuffer) || cursor < s.completionCycleStart {
+		return false
+	}
+	if string(s.editBuffer[:s.completionCycleStart]) != s.completionCycleBase {
+		return false
+	}
+	if string(s.editBuffer[s.completionCycleStart:cursor]) != s.completionCycleToken {
+		return false
+	}
+	return string(s.editBuffer[cursor:]) == s.completionCycleSuffix
+}
+
+func matchedCompletionItems(items []completionItem, prefix string) []completionItem {
+	if prefix == "" {
+		return append([]completionItem(nil), items...)
+	}
+	low := strings.ToLower(prefix)
+	out := make([]completionItem, 0, len(items))
+	for _, it := range items {
+		if strings.HasPrefix(strings.ToLower(it.Value), low) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+// cycleCompletion advances the shared TAB/Shift+Tab completion cycle for the
+// token at the cursor. It replaces the token without appending a space or
+// dismissing the completion menu; repeated TAB wraps over all matches.
+func (s *session) cycleCompletion(forward bool) bool {
+	delta := 1
+	if !forward {
+		delta = -1
+	}
+	start, prefix, base, suffix := s.completionContext()
+	if s.completionCycleActive && s.completionContextValid() {
+		values := make([]string, len(s.completionCycleAll))
+		for i, it := range s.completionCycleAll {
+			values[i] = it.Value
+		}
+		candidate, pos, _, ok := s.completionCycle.Next(s.completionCyclePrefix, values, delta)
+		if !ok {
+			return false
+		}
+		s.replaceCompletionToken(start, candidate)
+		s.completionCycleToken = candidate
+		s.completionIdx = pos - 1
+		if s.completionIdx < 0 {
+			s.completionIdx = 0
+		}
+		s.completionDismissed = false
+		s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
+		s.resetYankCycle()
+		s.resetPreferredCol()
+		return true
+	}
+	prevForce := s.atForceSync
+	s.atForceSync = true
+	items := s.computeCompletions()
+	s.atForceSync = prevForce
+	if len(items) == 0 {
+		return false
+	}
+	values := make([]string, len(items))
+	for i, it := range items {
+		values[i] = it.Value
+	}
+	cyclePrefix := prefix
+	if prefix != "" {
+		anyPrefix := false
+		low := strings.ToLower(prefix)
+		for _, it := range items {
+			if strings.HasPrefix(strings.ToLower(it.Value), low) {
+				anyPrefix = true
+				break
+			}
+		}
+		if !anyPrefix {
+			cyclePrefix = ""
+		}
+	}
+	s.completionCycle.Reset()
+	s.completionCyclePrefix = cyclePrefix
+	s.completionCycleAll = append([]completionItem(nil), items...)
+	candidate, pos, total, ok := s.completionCycle.Next(cyclePrefix, values, delta)
+	if !ok {
+		return false
+	}
+	matched := matchedCompletionItems(items, cyclePrefix)
+	if len(matched) == 0 {
+		matched = append([]completionItem(nil), items...)
+	}
+	s.completionCycleItems = matched
+	s.completionCycleActive = true
+	s.completionCycleBase = base
+	s.completionCycleSuffix = suffix
+	s.completionCycleStart = start
+	s.replaceCompletionToken(start, candidate)
+	s.completionCycleToken = candidate
+	s.completionIdx = pos - 1
+	if s.completionIdx < 0 {
+		s.completionIdx = 0
+	}
+	if total > 0 && s.completionIdx >= total {
+		s.completionIdx = total - 1
+	}
+	s.completionDismissed = false
+	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
+	s.resetYankCycle()
+	s.resetPreferredCol()
+	return true
+}
+
+func (s *session) replaceCompletionToken(start int, value string) {
+	if start < 0 {
+		start = 0
+	}
+	if start > len(s.editBuffer) {
+		start = len(s.editBuffer)
+	}
+	cursor := s.cursor
+	if cursor < start {
+		cursor = start
+	}
+	if cursor > len(s.editBuffer) {
+		cursor = len(s.editBuffer)
+	}
+	out := make([]rune, 0, start+len([]rune(value))+len(s.editBuffer)-cursor)
+	out = append(out, s.editBuffer[:start]...)
+	out = append(out, []rune(value)...)
+	out = append(out, s.editBuffer[cursor:]...)
+	s.editBuffer = out
+	s.cursor = start + len([]rune(value))
+}
+
 // syncCompletions refreshes completion state for the current editor buffer,
 // resetting selection when the buffer/cursor changed.
 func (s *session) syncCompletions() []completionItem {
+	if s.completionCycleActive {
+		if !s.completionContextValid() {
+			s.completionCycleActive = false
+			s.completionCycle.Reset()
+			s.completionKey = ""
+		} else if len(s.completionCycleItems) > 0 {
+			if s.completionIdx < 0 {
+				s.completionIdx = 0
+			}
+			if s.completionIdx >= len(s.completionCycleItems) {
+				s.completionIdx = 0
+			}
+			return s.completionCycleItems
+		}
+	}
 	key := fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
 	if key != s.completionKey {
 		s.completionKey = key
@@ -278,31 +468,15 @@ func (s *session) acceptCompletion(items []completionItem) bool {
 		s.completionIdx = 0
 	}
 	item := items[s.completionIdx]
-	buf := string(s.editBuffer)
-	pos := s.cursor
-	if pos < 0 {
-		pos = 0
-	}
-	if pos > len(buf) {
-		pos = len(buf)
-	}
-	before := buf[:pos]
-	start := tokenStartBefore(before)
-	s.pushUndo()
-	replacement := item.Value
-	// pi accepts a completion with a trailing space (except directories) so
-	// the suggestion list closes and arguments can be typed directly.
-	if !strings.HasSuffix(replacement, "/") && !strings.HasSuffix(replacement, "/\"") {
-		replacement += " "
-	}
-	s.editBuffer = []rune(buf[:start] + replacement + buf[pos:])
-	s.cursor = start + len([]rune(replacement))
-	// Tab accepts and closes the popup; the next edit re-opens completion
-	// for the new buffer/argument context.
+	start, _, _, _ := s.completionContext()
+	s.replaceCompletionToken(start, item.Value)
+	s.completionCycleActive = false
+	s.completionCycle.Reset()
 	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
 	s.completionDismissed = true
 	s.completionIdx = 0
 	s.resetYankCycle()
+	s.resetPreferredCol()
 	return true
 }
 
@@ -312,6 +486,118 @@ func displayWidthRune(r rune) int {
 		return 0
 	}
 	return w
+}
+
+// editorVisualRow is one visual (soft-wrapped) row of the editor buffer.
+// start and end are rune indices into the buffer; end excludes a hard line
+// break ('\n'), so rows of the same logical line share a boundary while rows
+// split by '\n' have a gap of one rune.
+type editorVisualRow struct {
+	start int
+	end   int
+}
+
+// editorVisualRows splits the editor input into visual rows using the same
+// rules as wrapEditorInput: hard breaks on '\n' and per-rune soft wrapping at
+// width columns. A buffer that ends with '\n' keeps its trailing empty row.
+func editorVisualRows(input []rune, width int) []editorVisualRow {
+	if width < 1 {
+		width = 1
+	}
+	rows := make([]editorVisualRow, 0, len(input)/width+2)
+	start := 0
+	rowW := 0
+	for i := 0; i < len(input); i++ {
+		r := input[i]
+		if r == '\n' {
+			rows = append(rows, editorVisualRow{start: start, end: i})
+			start = i + 1
+			rowW = 0
+			continue
+		}
+		rw := displayWidthRune(r)
+		if rowW+rw > width {
+			rows = append(rows, editorVisualRow{start: start, end: i})
+			start = i
+			rowW = 0
+		}
+		rowW += rw
+	}
+	rows = append(rows, editorVisualRow{start: start, end: len(input)})
+	return rows
+}
+
+// editorRowIsLastSegment reports whether rows[i] is the last visual row of its
+// logical line.
+func editorRowIsLastSegment(rows []editorVisualRow, i int) bool {
+	return i == len(rows)-1 || rows[i+1].start != rows[i].end
+}
+
+// editorRowMaxVisualCol returns the greatest visual column the cursor may take
+// on rows[i]. On non-last segments the position after the last cell belongs to
+// the next visual row, so it is clamped to width-1 like pi.
+func editorRowMaxVisualCol(input []rune, rows []editorVisualRow, i int) int {
+	row := rows[i]
+	w := VisibleWidthLine(string(input[row.start:row.end]))
+	if !editorRowIsLastSegment(rows, i) && w > 0 {
+		w--
+	}
+	return w
+}
+
+// editorRuneIndexAtVisualCol maps a visual column to a rune offset within rs,
+// never splitting a wide rune and clamping to the end of the slice.
+func editorRuneIndexAtVisualCol(rs []rune, col int) int {
+	if col <= 0 {
+		return 0
+	}
+	w := 0
+	for i, r := range rs {
+		rw := displayWidthRune(r)
+		if w+rw > col {
+			return i
+		}
+		w += rw
+	}
+	return len(rs)
+}
+
+// editorCursorLayout maps the cursor to its visual position: the visual row
+// index (0-based), the visual column on that row and whether the cursor sits
+// on the virtual wrap row after a last row that fills the whole width (that
+// row is not part of rows and its index equals len(rows)).
+func editorCursorLayout(input []rune, cursor, width int) (rows []editorVisualRow, row, col int, virtual bool) {
+	if width < 1 {
+		width = 1
+	}
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor > len(input) {
+		cursor = len(input)
+	}
+	rows = editorVisualRows(input, width)
+	row = len(rows) - 1
+	for i, r := range rows {
+		if cursor < r.start {
+			row = i - 1
+			break
+		}
+		lineEnd := r.end == len(input) || input[r.end] == '\n'
+		if cursor < r.end || (cursor == r.end && lineEnd) {
+			row = i
+			break
+		}
+	}
+	if row < 0 {
+		row = 0
+	}
+	col = VisibleWidthLine(string(input[rows[row].start:cursor]))
+	if cursor == len(input) && row == len(rows)-1 && col >= width {
+		// Cursor after exactly width columns ends up on a soft-wrap row.
+		return rows, len(rows), 0, true
+	}
+	return rows, row, col, false
 }
 
 // wrapEditorInput converts editor input into visual lines bounded by width,
@@ -326,62 +612,15 @@ func wrapEditorInput(input []rune, cursor, width int) (lines []string, cursorRow
 	if cursor > len(input) {
 		cursor = len(input)
 	}
-	var rowRunes []rune
-	rowW := 0
-	cursorRow = -1
-	flush := func() {
-		lines = append(lines, string(rowRunes))
-		rowRunes = nil
-		rowW = 0
+	rows, row, col, virtual := editorCursorLayout(input, cursor, width)
+	lines = make([]string, 0, len(rows)+1)
+	for _, r := range rows {
+		lines = append(lines, string(input[r.start:r.end]))
 	}
-	recordCursor := func(col int) {
-		if cursorRow < 0 {
-			cursorRow = len(lines)
-			cursorCol = col
-		}
-	}
-	for i := 0; i <= len(input); i++ {
-		if i == cursor {
-			// If the cursor is at the end of a full visual row, soft-wrap it
-			// to the next row only when more content follows; otherwise keep
-			// it at the row end.
-			recordCursor(rowW)
-		}
-		if i == len(input) {
-			break
-		}
-		r := input[i]
-		if r == '\n' {
-			flush()
-			continue
-		}
-		rw := displayWidthRune(r)
-		if rowW+rw > width {
-			flush()
-		}
-		rowRunes = append(rowRunes, r)
-		rowW += rw
-	}
-	if len(rowRunes) > 0 || len(lines) == 0 {
-		lines = append(lines, string(rowRunes))
-	}
-	if cursorRow < 0 {
-		cursorRow = len(lines) - 1
-		if cursorRow < 0 {
-			cursorRow = 0
-		}
-		cursorCol = VisibleWidthLine(lines[cursorRow])
-	}
-	if cursorRow >= len(lines) {
-		cursorRow = len(lines) - 1
-	}
-	if cursor == len(input) && cursorRow == len(lines)-1 && cursorCol >= width {
-		// Cursor after exactly width columns ends up on a soft-wrap row.
+	if virtual {
 		lines = append(lines, "")
-		cursorRow = len(lines) - 1
-		cursorCol = 0
 	}
-	return lines, cursorRow, cursorCol
+	return lines, row, col
 }
 
 // VisibleWidthLine returns visible width of one line (exported wrapper used by
@@ -392,7 +631,7 @@ func (s *session) completionDisplayLines(items []completionItem, cols int) []str
 	if len(items) == 0 {
 		return nil
 	}
-	const maxVisible = 5
+	const maxVisible = maxVisibleCompletions
 	start := 0
 	if s.completionIdx >= maxVisible {
 		start = s.completionIdx - maxVisible + 1
@@ -418,9 +657,14 @@ func (s *session) completionDisplayLines(items []completionItem, cols int) []str
 	if len(out) > maxVisible {
 		out = out[:maxVisible]
 	}
-	if len(items) > maxVisible {
-		out = append(out, fmt.Sprintf("(%d/%d)", s.completionIdx+1, len(items)))
+	idx := s.completionIdx
+	if idx < 0 {
+		idx = 0
 	}
+	if idx >= len(items) {
+		idx = len(items) - 1
+	}
+	out = append(out, fmt.Sprintf("(%d/%d)", idx+1, len(items)))
 	return out
 }
 
@@ -474,7 +718,7 @@ func (s *session) scrollbarExpired() bool {
 
 func (s *session) touchScrollbar() {
 	if normalizeScrollbarMode(s.scrollbarMode) == "auto" {
-		s.scrollbarVisibleUntil = time.Now().Add(time.Second)
+		s.scrollbarVisibleUntil = time.Now().Add(scrollbarFlashDuration)
 	}
 }
 
@@ -486,7 +730,7 @@ func (s *session) compactFooterLine(cols, rows int) string {
 	if strings.TrimSpace(dir) == "" {
 		dir = "."
 	}
-	model := s.modelRef
+	model, _ := s.footerModel()
 	if i := strings.LastIndex(model, "/"); i >= 0 && i+1 < len(model) {
 		model = model[i+1:]
 	}
@@ -529,21 +773,21 @@ func (s *session) compactFooterLine(cols, rows int) string {
 	dir = shortenFooterPath(dir, dirW)
 	model = markdown.Truncate(model, modelW)
 	line := "dir:" + dir + "  model:" + model
-	if rows >= 10 {
+	if rows >= footerWidthTierRow {
 		extras := []struct {
 			minCols int
 			text    string
 		}{
-			{50, "  mode:" + string(s.mode)},
-			{58, "  think:" + s.thinking},
-			{66, "  sess:" + s.sessionShort()},
-			{74, "  ctx:" + s.contextUsageText()},
+			{footerModeCols, "  mode:" + string(s.mode)},
+			{footerThinkCols, "  think:" + s.thinking},
+			{footerSessCols, "  sess:" + s.sessionShort()},
+			{footerCtxCols, "  ctx:" + s.contextUsageText()},
 		}
 		if cost, ok := s.costText(); ok {
 			extras = append(extras, struct {
 				minCols int
 				text    string
-			}{80, "  cost:" + cost})
+			}{footerCostCols, "  cost:" + cost})
 		}
 		for _, extra := range extras {
 			if cols < extra.minCols {

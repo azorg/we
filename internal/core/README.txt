@@ -8,6 +8,18 @@ and repeats until the model returns a final text answer or the step limit is
 reached. Session persistence and TUI integration are added on top of this core
 in later slices.
 
+CONSTANTS
+
+const (
+	// DefaultMaxTokens limits one model response; aligned with the
+	// new-model wizard default so long answers fit without truncation.
+	DefaultMaxTokens = 32768
+	// DefaultMaxSteps limits model/tool iterations.
+	DefaultMaxSteps = 100
+)
+    Default agent-loop limits used when Options fields are zero.
+
+
 FUNCTIONS
 
 func DirectoryCapability(tool string) string
@@ -27,6 +39,45 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 
 TYPES
 
+type Agent struct {
+	// Has unexported fields.
+}
+    Agent is a stateful agent-loop instance. It keeps the conversation,
+    cumulative usage, steering/follow-up queues and hooks across Run calls.
+    One Agent must not run two prompts concurrently; Steer/FollowUp are safe to
+    call from another goroutine while Run is active.
+
+func NewAgent(opts Options) (*Agent, error)
+    NewAgent validates options and creates a stateful agent with optional
+    initial History. Call Run to execute a prompt.
+
+func (a *Agent) DequeueQueues() (steering, followUps []string)
+    DequeueQueues removes and returns all pending steering and follow-up
+    prompts. TUI/frontends use it for Alt+Up/Esc queue return semantics while
+    keeping queue ownership in the core Agent.
+
+func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error
+    FollowUp queues a user message to run after the current turn would end.
+
+func (a *Agent) Messages() []llm.Message
+    Messages returns a copy of the current masked conversation history.
+
+func (a *Agent) QueuedPrompts() (steering, followUps []string)
+    QueuedPrompts returns the currently pending steering and follow-up prompts.
+
+func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.ContentBlock) (Result, error)
+    Run executes one prompt through the stateful loop. Attachments are extra
+    content blocks (for example images) for this prompt. Queued steering
+    and follow-up prompts are consumed inside the same Run according to pi
+    semantics; Result.Usage covers this Run only.
+
+func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error
+    Steer queues a user message to be delivered before the next model request
+    while a Run is active (pi steering semantics).
+
+func (a *Agent) Usage() Usage
+    Usage returns the cumulative usage across all Run calls on this Agent.
+
 type ApprovalDecision string
     ApprovalDecision is the user's response to one approval request.
 
@@ -39,6 +90,10 @@ const (
 	ApprovalProject ApprovalDecision = "project"
 	// ApprovalGlobal allows matching calls globally for this user (persisted).
 	ApprovalGlobal ApprovalDecision = "global"
+	// ApprovalShellSession allows all shell (bash) commands for this session.
+	ApprovalShellSession ApprovalDecision = "shell-session"
+	// ApprovalShellProject allows all shell (bash) commands for this project.
+	ApprovalShellProject ApprovalDecision = "shell-project"
 	// ApprovalDeny rejects the call.
 	ApprovalDeny ApprovalDecision = "deny"
 
@@ -49,6 +104,8 @@ const (
 	ApprovalDirProject ApprovalDecision = "dir-project"
 	ApprovalDirGlobal  ApprovalDecision = "dir-global"
 )
+    Approval decisions and scopes.
+
 type ApprovalRequest struct {
 	Tool     string
 	Resource string
@@ -88,11 +145,43 @@ type Event struct {
 	RetryAttempt int
 	RetryTotal   int
 	DelayMs      int64
+
+	// DurationMs is the elapsed tool execution time for tool events.
+	DurationMs int64
+
+	// Usage is the cumulative usage for the current Run on EventUsage.
+	Usage Usage
+
+	// AgentID identifies the subagent that produced the event: "s1", "s2", ...
+	// for top-level subagents and "s1.1" for nested runs. Empty for the main
+	// agent.
+	AgentID string
+
+	// AgentRole is the role name of the subagent that produced the event.
+	AgentRole string
+
+	// Subagent carries the subagent state snapshot for subagent_start and
+	// subagent_end events.
+	Subagent *SubagentInfo
 }
     Event is a UI-agnostic notification emitted by the agent loop.
 
 type EventType string
     EventType identifies an agent-loop event for UI frontends.
+
+const (
+	// EventTurnEnd is emitted after an assistant message is finalized; Delta
+	// carries the unmasked assistant text for this turn (may be empty).
+	EventTurnEnd EventType = "turn_end"
+	// EventUserMessage is emitted when a queued steering/follow-up prompt is
+	// delivered into the conversation; Delta carries the prompt text.
+	EventUserMessage EventType = "user_message"
+	// EventUsage is emitted after each provider call with cumulative usage
+	// for the current Run so interactive frontends can update live cost/counters.
+	EventUsage EventType = "usage"
+)
+    Additional stateful-agent event types used by interactive frontends to
+    commit streamed assistant turns and queued user messages in order.
 
 const (
 	// EventToolStart is emitted before a tool executes.
@@ -107,7 +196,36 @@ const (
 	EventThinkingDelta EventType = "thinking_delta"
 	// EventRetry is emitted when a provider request is scheduled for retry.
 	EventRetry EventType = "retry"
+	// EventSubagentStart is emitted when a subagent run starts; Subagent
+	// carries the initial state snapshot.
+	EventSubagentStart EventType = "subagent_start"
+	// EventSubagentEnd is emitted when a subagent run finishes; Subagent
+	// carries the final state snapshot.
+	EventSubagentEnd EventType = "subagent_end"
 )
+    Agent-loop event types.
+
+type Hooks struct {
+	// PrepareRequest may adjust the outbound request (system, tools, model
+	// parameters) before redaction and sending.
+	PrepareRequest func(ctx context.Context, req *llm.Request) error
+
+	// TransformContext may rewrite/prune the conversation before each model
+	// request (for example custom compaction).
+	TransformContext func(ctx context.Context, messages []llm.Message) ([]llm.Message, error)
+
+	// FinishTurn runs after an assistant turn and its tool batch.
+	FinishTurn func(ctx context.Context, turn Turn) (TurnDecision, error)
+
+	// BeforeToolCall may reject a tool call before execution.
+	BeforeToolCall func(ctx context.Context, call llm.ContentBlock) error
+
+	// AfterToolCall observes a completed tool call/result pair.
+	AfterToolCall func(ctx context.Context, call, result llm.ContentBlock)
+}
+    Hooks are optional stateful-agent extension points. They run inside the core
+    loop and may be wired by CLI/TUI/extension layers.
+
 type Loop interface {
 	// Run executes one user prompt and returns the final result.
 	Run(ctx context.Context, opts Options, prompt string) (Result, error)
@@ -160,6 +278,11 @@ type Options struct {
 	// OnEvent receives UI-agnostic loop events; may be nil.
 	OnEvent func(Event)
 
+	// ExtensionEvent receives extension lifecycle/agent/tool events per
+	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
+	// context*, provider_*, tool_*); nil disables extension dispatch.
+	ExtensionEvent func(name string, payload map[string]any)
+
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
 	// may be nil (no rules configured).
 	Permissions *perm.Service
@@ -174,6 +297,23 @@ type Options struct {
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
+
+	// SubagentUsage receives usage reported by executed subagent runs so the
+	// loop folds it into the session usage and limits; may be nil. NewAgent
+	// wires it to the agent accumulator.
+	SubagentUsage func(Usage)
+
+	// SubagentEvents receives the events subagents emit through
+	// SubagentRequest.Emit (REQ-AGENT-005); nil disables subagent event
+	// emission. Calls are serialized even when parallel subagents emit
+	// concurrently.
+	SubagentEvents func(Event)
+
+	// SubagentIDPrefix is prepended to the per-call subagent counter the loop
+	// assigns to subagent tool calls: the loop numbers calls 1, 2, ... and
+	// names them <prefix><N>. Empty names top-level subagents "s1", "s2", ...;
+	// a nested run sets "<parent id>." and gets "s1.1", "s1.2", ...
+	SubagentIDPrefix string
 
 	// Pricing configures optional token/energy cost accounting for this run.
 	Pricing Pricing
@@ -212,6 +352,27 @@ type Options struct {
 
 	// MaxParallelSubagents limits concurrent agent tool calls (<=1 sequential).
 	MaxParallelSubagents int
+
+	// Hooks configures optional stateful-agent extension points.
+	Hooks Hooks
+
+	// CompactionEnabled enables built-in deterministic context compaction
+	// between model requests when ContextWindow is set.
+	CompactionEnabled bool
+
+	// ContextWindow is the model context window in tokens used by built-in
+	// compaction (0 disables compaction).
+	ContextWindow int
+
+	// CompactionReserveTokens is reserved from ContextWindow before compaction.
+	CompactionReserveTokens int
+
+	// CompactionKeepRecentTokens is the recent-tail token budget kept verbatim.
+	CompactionKeepRecentTokens int
+
+	// AutoContinueAtUsageLimit waits for a provider usage/rate limit reset and
+	// retries the same request instead of failing the run.
+	AutoContinueAtUsageLimit bool
 }
     Options configures one agent loop run.
 
@@ -230,24 +391,37 @@ const (
 	// PermissionFullAccess allows all built-in tools.
 	PermissionFullAccess PermissionMode = "full-access"
 )
+    Permission modes and zero-config defaults.
+
 type Pricing struct {
-	InputCost      float64
-	OutputCost     float64
-	CacheReadCost  float64
-	CacheWriteCost float64
-	Currency       string
-	PowerWatts     float64
-	EnergyPriceKWh float64
+	InputCost       float64
+	OutputCost      float64
+	CacheReadCost   float64
+	CacheWriteCost  float64
+	Currency        string
+	PowerWatts      float64
+	EnergyPriceKWh  float64
+	EnergyJPerToken float64
 }
     Pricing configures optional per-model API token prices (per 1M tokens) and
-    local energy-cost accounting (watts and price per kWh). Zero values leave
-    cost unknown unless another pricing/energy field is configured.
+    local energy accounting: calibrated joules per token, or power in watts
+    multiplied by call duration, converted with price per kWh.
 
 func (p Pricing) Configured() bool
     Configured reports whether any cost or energy accounting input is present.
 
 func (p Pricing) CurrencyOrDefault() string
     CurrencyOrDefault returns the configured currency or USD.
+
+func (p Pricing) HasEnergyInput() bool
+    HasEnergyInput reports whether energy can be estimated from tokens or power.
+
+func (p Pricing) HasMonetaryTariff() bool
+    HasMonetaryTariff reports whether a configured tariff yields a currency
+    cost.
+
+func (p Pricing) HasTokenPricing() bool
+    HasTokenPricing reports whether any per-token price is configured.
 
 type Result struct {
 	// Text is the final assistant text.
@@ -265,20 +439,95 @@ type Result struct {
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
     Run executes one user prompt through the tool-using agent loop.
 
+type SubagentInfo struct {
+	// ID is the unique subagent identifier ("s1", "s1.1", ...).
+	ID string
+
+	// ParentID is the identifier of the parent subagent; empty at top level.
+	ParentID string
+
+	// Role is the subagent role name.
+	Role string
+
+	// Model is the resolved provider/model reference of the subagent.
+	Model string
+
+	// Depth is the nesting depth (1 for top-level subagents).
+	Depth int
+
+	// Status is one of running, done, error, timeout or aborted.
+	Status string
+
+	// Step is the number of completed subagent turns.
+	Step int
+
+	// MaxSteps is the subagent step budget.
+	MaxSteps int
+
+	// Usage is the subagent usage snapshot (final for subagent_end).
+	Usage Usage
+}
+    SubagentInfo is a state snapshot of one subagent run, carried by
+    subagent_start and subagent_end events (REQ-AGENT-005).
+
 type SubagentRequest struct {
 	// Role is the optional role name (agents/*.md).
 	Role string
+
 	// Model is the optional explicit model override provider/model[:thinking].
 	Model string
+
 	// Prompt is the task given to the subagent.
 	Prompt string
+
 	// ParentModel is the current parent model reference.
 	ParentModel string
+
+	// ReportUsage, when non-nil, is called by the runner with the subagent's
+	// own usage (including partial usage before an error) so the parent can
+	// fold it into the session usage and limits.
+	ReportUsage func(Usage)
+
+	// ID is the subagent identifier assigned by the parent loop: "s1", "s2",
+	// ... for top-level subagents and "s1.1", "s1.2", ... for nested runs.
+	ID string
+
+	// Emit forwards one subagent event to the parent event stream; the runner
+	// tags events with ID and the role name. Nil means events are not emitted.
+	Emit func(Event)
 }
     SubagentRequest asks a frontend runner to execute a subagent task.
 
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
     SubagentRunner executes a subagent task (frontend wiring, model resolution).
+
+type Turn struct {
+	// Assistant is the masked assistant message stored in history.
+	Assistant llm.Message
+
+	// ToolResults are the masked tool results produced by this turn.
+	ToolResults []llm.ContentBlock
+
+	// Messages is the current masked conversation history.
+	Messages []llm.Message
+
+	// Usage is the cumulative usage of the current Run so far.
+	Usage Usage
+}
+    Turn describes one completed assistant turn for FinishTurn hooks.
+
+type TurnDecision string
+    TurnDecision controls whether the stateful agent loop ends or continues
+    after a completed turn.
+
+const (
+	// TurnEnd stops the current Run after the completed turn.
+	TurnEnd TurnDecision = "end"
+	// TurnContinue asks the loop to make another model call even without a
+	// tool call or queued message.
+	TurnContinue TurnDecision = "continue"
+)
+    TurnDecision values returned by FinishTurn hooks.
 
 type Usage struct {
 	InputTokens   int

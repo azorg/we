@@ -10,11 +10,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/azorg/cterm/pkg/yconf"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/tools"
+	"github.com/azorg/we/pkg/ext"
 	"github.com/azorg/we/pkg/mcp"
 )
 
@@ -46,7 +46,7 @@ func loadMCPHashes(dir string) (map[string]string, error) {
 
 func saveMCPHashes(dir string, hashes map[string]string) error {
 	path := mcpHashesPath(dir)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Dir(path), DefaultDirPerm); err != nil {
 		return err
 	}
 	return yconf.Write(mcpHashState{Hashes: hashes}, path)
@@ -72,18 +72,92 @@ func effectiveMCPForTools(workspace string) (mcp.Config, error) {
 }
 
 func effectiveMCPForToolsTrusted(workspace string, trusted bool) (mcp.Config, error) {
+	cfg, _, err := effectiveMCPForToolsTrustedOptions(workspace, trusted, false)
+	return cfg, err
+}
+
+// extensionMCPConfig reads mcp.yaml entries of enabled runtime=mcp
+// extensions. User extensions form the base; trusted project extensions
+// override them. Explicit mcp.yaml entries are merged later and win.
+func extensionMCPConfig(workspace string, trusted bool) (mcp.Config, []string) {
+	out := mcp.Config{Servers: map[string]mcp.Server{}}
+	var warnings []string
+	agentDir := config.DefaultDir()
+	type root struct {
+		dir   string
+		scope string
+	}
+	roots := []root{{dir: filepath.Join(agentDir, "ext"), scope: "user"}}
+	if trusted {
+		roots = append(roots, root{dir: filepath.Join(workspace, ".we", "ext"), scope: "project"})
+	}
+	for _, r := range roots {
+		for _, info := range ext.List(r.dir) {
+			if !info.Valid || strings.ToLower(strings.TrimSpace(info.Runtime)) != "mcp" {
+				continue
+			}
+			if !ext.IsEnabled(agentDir, info.Name) {
+				continue
+			}
+			m, err := ext.LoadManifest(ext.ManifestPath(info.Path))
+			if err != nil {
+				warnings = append(warnings, fmt.Sprintf("extension %q mcp manifest: %v", info.Name, err))
+				continue
+			}
+			entry := strings.TrimSpace(m.Entry)
+			if entry == "" {
+				warnings = append(warnings, fmt.Sprintf("extension %q mcp entry is empty", info.Name))
+				continue
+			}
+			path := filepath.Join(info.Path, filepath.FromSlash(entry))
+			rel, rerr := filepath.Rel(info.Path, path)
+			if rerr != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+				warnings = append(warnings, fmt.Sprintf("extension %q mcp entry escapes extension directory", info.Name))
+				continue
+			}
+			if _, err := os.Stat(path); err != nil {
+				warnings = append(warnings, fmt.Sprintf("extension %q mcp entry: %v", info.Name, err))
+				continue
+			}
+			cfg, err := mcp.Load(path)
+			if err != nil {
+				warnings = append(warnings, fmt.Sprintf("extension %q mcp config: %v", info.Name, err))
+				continue
+			}
+			for _, name := range cfg.Names() {
+				srv := cfg.Servers[name]
+				if err := mcp.Validate(name, srv); err != nil {
+					warnings = append(warnings, fmt.Sprintf("extension %q mcp server %q skipped: %v", info.Name, name, err))
+					continue
+				}
+				out.Servers[name] = srv
+			}
+		}
+	}
+	return out, warnings
+}
+
+func effectiveMCPForToolsTrustedOptions(workspace string, trusted, noExtensions bool) (mcp.Config, []string, error) {
+	var warnings []string
+	base := mcp.Config{Servers: map[string]mcp.Server{}}
+	if !noExtensions {
+		extCfg, extWarnings := extensionMCPConfig(workspace, trusted)
+		base = mcp.Merge(base, extCfg)
+		warnings = append(warnings, extWarnings...)
+	}
 	user, err := mcp.Load(mcp.GlobalPath(config.DefaultDir()))
 	if err != nil {
-		return mcp.Config{}, err
+		return mcp.Config{}, warnings, err
 	}
-	if !trusted {
-		return attachMCPTokens(user), nil
+	cfg := mcp.Merge(base, user)
+	if trusted {
+		proj, err := mcp.Load(mcp.ProjectPath(workspace))
+		if err != nil {
+			return mcp.Config{}, warnings, err
+		}
+		cfg = mcp.Merge(cfg, proj)
 	}
-	proj, err := mcp.Load(mcp.ProjectPath(workspace))
-	if err != nil {
-		return mcp.Config{}, err
-	}
-	return attachMCPTokens(mcp.Merge(user, proj)), nil
+	return attachMCPTokens(cfg), warnings, nil
 }
 
 // mcpResourceSummary lists configured enabled MCP servers with scope for the
@@ -180,11 +254,14 @@ func registerMCPToolEntry(reg *tools.Registry, e mcpToolEntry) {
 }
 
 func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bool) (func(), []string, error) {
-	cfg, err := effectiveMCPForToolsTrusted(workspace, trusted)
+	return registerMCPToolsWithOptions(reg, workspace, trusted, false)
+}
+
+func registerMCPToolsWithOptions(reg *tools.Registry, workspace string, trusted, noExtensions bool) (func(), []string, error) {
+	cfg, warnings, err := effectiveMCPForToolsTrustedOptions(workspace, trusted, noExtensions)
 	if err != nil {
-		return func() {}, nil, err
+		return func() {}, warnings, err
 	}
-	var warnings []string
 	var clients []mcp.Client
 	cleanup := func() {
 		for _, c := range clients {
@@ -223,7 +300,7 @@ func registerMCPToolsWithTrust(reg *tools.Registry, workspace string, trusted bo
 			continue
 		}
 		clients = append(clients, client)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), DefaultMCPRuntimeTimeout)
 		info, err := client.Initialize(ctx)
 		if err != nil {
 			cancel()

@@ -3,7 +3,7 @@
 | Поле | Значение |
 |---|---|
 | Файл | `doc/ai/quality/DECISIONS.md` |
-| Дата | 2026-12-19 |
+| Дата | 2026-12-20 |
 | Автор | Автор + AI-ассистент |
 | Статус | действует |
 
@@ -348,7 +348,7 @@ API (Anthropic Messages, OpenAI-completions, локальные
 Ollama/llama.cpp, Google и др.); минимальный приёмочный набор — ≥4 типа
 API и ≥16 моделей. Ссылка на модель — `provider/model[:thinking]`;
 `default-model` задаёт модель по умолчанию; секреты — только
-`auth-ref`/env (не в конфиге). Мастер изменения конфигурации доступен
+`auth-ref`/env (не в файле конфигурации). Мастер изменения конфигурации доступен
 эквивалентно через CLI-опции/подкоманды и TUI-мастер (один сервис
 конфигурации, одна валидация). Для оркестрации субагентов у каждого
 субагента может быть задана своя модель (`model` в роли/вызове); по
@@ -621,7 +621,7 @@ plain/ANSI/курсора, реестр `doc/ai/qa/TUI-CHECKS.tsv` с дрейф
 заложи в спецификацию»). Последствия: `REQ-TUI-007/008/009`,
 `REQ-TEST-009`, `AC-TUI-01/02/03`, `SPEC-T/G/Q`, `internal/tui`,
 `pkg/markdown`, `scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`, SKILL,
-`doc/ai/qa/tui-pi-parity.md`, дефекты 0004–0007. Источник: указания
+`doc/ai/qa/0001.tui-pi-parity.md`, дефекты 0004–0007. Источник: указания
 Автора 2026-12-19. Пересмотр: после стабилизации TUI/сравнения pi.
 
 
@@ -634,7 +634,7 @@ HTTP/SSE-провайдеров и mock MCP; реестр `doc/ai/qa/E2E-MATRIX.
 `go test ./...`; TUI-слой переиспользует `scripts/tui-tmux-test.py`.
 Контекст: выбор Автора A (2026-12-19) на вопрос о e2e-матрице.
 Последствия: `REQ-TEST-010`, `AC-E2E-001`, `SPEC-G/Q/H`, `e2e/`,
-`doc/ai/qa/e2e-protocol.md`, план 0042.
+`doc/ai/qa/0002.e2e-protocol.md`, план 0042.
 
 `D-44` ПРИНЯТО 2026-12-19. Отображение домашнего каталога в футере:
 если рабочая папка равна `$HOME` — `dir:~`; если внутри `$HOME` —
@@ -714,7 +714,7 @@ we-расширением; подписи футера `dir:`/`sess:` и др. �
 private bug report, `/llama` = llama.cpp router, `fullscreenScrollbar`
 default `auto`, `/help` отсутствует; opencode имеет `stats`/`pair`/провайдеров
 и не клонирует эти pi-команды. Последствия: `SPEC-T` §1.2/§6, `SPEC-I`
-(`OPEN-06/17` закрыты), `doc/ai/qa/tui-pi-parity.md`, план 0052.
+(`OPEN-06/17` закрыты), `doc/ai/qa/0001.tui-pi-parity.md`, план 0052.
 
 `D-50` ПРИНЯТО 2026-12-19 (ответ Автора на развилку `OPEN-11` для 0.0.1).
 Авто-роутинг моделей (малая локальная/большая облачная) в 0.0.1 не
@@ -904,7 +904,867 @@ Managed policy реализована как внешний `/etc/we/policy.yaml
 `internal/tui`, `components_test.go`, `SPEC-T`/`REQ-TUI-023`,
 `research/0006`, guide RU/EN.
 
+`D-67` ПРИНЯТО 2026-12-20 (требование Автора; `REQ-DOC-031`,
+`AC-DOC-03`, SPEC-P). Глоссарий RU/EN и запрет жаргонизмов: единый
+источник терминов SPEC/кода/документации; в нормативной и пользовательской
+документации запрещены разговорные формы (бинарник/бинарь, конфиг,
+исходники, дефолт, билд, визард, хардкод, config/binary), нормативные
+замены — в `doc/GLOSSARY.md` (нормативные правила — `SPEC-P`); контроль —
+`scripts/check-glossary.py`/`make glossary-check` (скан документации и
+self-test; входит в `make check`). Гейт и `REQ-DOC-031`/`AC-DOC-03`
+интегрированы в SPEC/Makefile 2026-12-20; доказательства —
+`doc/ai/qa/0010.glossary.md`. Дополнено 2026-12-20: глоссарий RU/EN ведётся в
+`doc/GLOSSARY.md` — заявленном артефакте SPEC (`SPEC-N`,
+`REQ-DOC-031`, `AC-DOC-03`), машинный блок перенесён туда; `SPEC-P`
+задаёт нормативные правила и ссылки.
+
+`D-68` ПРИНЯТО 2026-12-20 (подтверждено Автором; research 0007,
+ADR-0014; реализовано по плану 0061). Тарифы облачных моделей и энергия
+локальных моделей:
+- облачные цены/кэш/валюта задаются в `models.yaml` и управляются
+  эквивалентно из CLI (`we config model add|edit` флаги, `we config
+  wizard`, `we models energy`) и TUI (`/wizard` опциональный шаг,
+  `/energy`); статические цены — ориентир, не биллинг; peak/off-peak
+  задаются выбранной ставкой (динамика — `OPEN-18`);
+- локальная энергия: поля `power-watts` (Вт, TDP/мощность) и
+  `energy-j-per-token` (Дж/токен), плюс `energy-price-kwh`; при
+  `energy-j-per-token > 0` энергия = total_tokens × J/token, иначе
+  power-watts × duration; `energy_kwh` в usage, `cost:` в футере при
+  наличии денежного тарифа;
+- команда `we models calibrate <provider/model>` и TUI `/energy calibrate`
+  выполняют needle-benchmark (N прогонов, проверка иглы, медиана),
+  считают J/token = P × t / total_tokens и сохраняют в `models.yaml`;
+- требования `REQ-CFG-013/014`, `REQ-LLM-014`, `AC-CFG-06`; реализация —
+  план 0061 после утверждения плана 0060/0061; коридорный тест — план 0060.
+
 ## 3. Ссылки
 
 `IDEA.md`, `AGENTS.md`, `doc/CODING-STANDARD.md`, `doc/ai/STATE.md`,
 `pkg/EXTERNAL.md`, `doc/SPEC/`.
+
+`D-69` ПРИНЯТО 2026-12-20 (указание Автора: простые директивы выдачи
+прав для типовой работы). Введены директивы `read-all` (allow-правила для
+всех read-инструментов `read`/`grep`/`find`/`ls` на все файлы и
+подкаталоги, ресурс `**`) и `all` (для всех встроенных инструментов:
+`read`/`write`/`edit`/`bash`/`grep`/`find`/`ls`), с симметричными
+`deny`/`revoke` и областями `session`/`project`/`user` (по умолчанию
+`project`); режимы-алиасы `read-all`=`ask`, `all`=`full-access`
+принимаются в CLI (`we permissions read-all|all`, `allow|deny|revoke`,
+`mode`), TUI (`/permissions`, `/mode`), флагах `--permission-mode` и
+`permission-mode` файла конфигурации (нормализуются к `ask`/`full-access`),
+эквивалентно в `we config get/set/unset`; проектные настройки только
+сужают, hard-deny guard и managed policy сохраняются, выдача/отзыв
+аудируются. Последствия: `REQ-SEC-048`, `AC-SEC-04`, ADR-0015,
+`internal/perm/config/policy/core/cmd/tui`, SPEC/руководство/man RU+EN,
+план 0063, тесты round-trip/негативы.
+
+`D-70` ПРИНЯТО 2026-12-20 (указание Автора). Пустая конфигурация по
+умолчанию: `config.Default()` не задаёт провайдера, модель, base-url и
+`default-model`; встроенные `opencode-go`/`opencode.ai`/`deepseek` и
+константы `DefaultOpenCodeGo*` удалены. Пустая конфигурация валидна;
+`Resolve("")` без модели возвращает понятную ошибку; CLI без модели
+подсказывает мастер, TUI стартует с предупреждением и не запускает
+`/wizard` автоматически, футер показывает `model:not configured`;
+`we auth` требует `--provider` для одиночных подкоманд. Последствия:
+`REQ-CFG-015`, `REQ-CFG-012`, `REQ-ZERO-001`, `REQ-AGENT-003`,
+`AC-CFG-07`, ADR-0016, SPEC/руководство/man RU+EN, тесты config/cmd/
+TUI/llm.
+
+`D-71` ПРИНЯТО 2026-12-20 (решение Автора; research 0008, ADR-0017,
+план 0005 этап 2). Маскирование чувствительных данных — собственная
+функция `we`, default-on; расширены типы сущностей (телефоны, email,
+URL/домены, пути, ФИО, адреса, GPS, паспорт, СНИЛС checksum, ИНН
+checksum, карты Luhn, банковские реквизиты/IBAN/БИК/счёт, токены,
+логины, пароли) и добавлены явные inline-маркеры: default
+`prefix: "#hide["` (включая открывающую скобку), `close: "]"`,
+`escape: "\\"`, `markers.enabled: true`; `#hide[...]` принудительно
+маскирует значение, `\#hide[...]` передаёт маркер буквально без его
+разбора (авто-детекторы продолжают работать), `\\`/`\]` — литералы;
+стиль подстановки `redaction.style: placeholder|surrogate` (default
+placeholder). Всё настраивается в файле конфигурации, CLI (`we config`,
+`we redaction markers/style`) и TUI (`/redaction markers/style`);
+отключение — `we redaction off`/`/redaction off`/`redaction.enabled:
+false` с предупреждением и аудитом. `#[...]` доступно через
+`prefix: "#["` с предупреждением о Rust; Rust-код по умолчанию не
+затрагивается. Последствия: `internal/redact/config/core/cmd/tui`,
+`REQ-SEC-044..047`, `AC-SEC-03`, `IDEA.md` `I-20`, `FEATURES.md`,
+`FAQ.md`, руководство/man RU+EN, тесты, протокол `doc/ai/qa/0014.sensitive-data.md`.
+
+`D-72` ПРИНЯТО 2026-12-20 (указание Автора; ADR-0018). Ключ отключения
+маскирования инвертирован: `redaction.enabled` → `redaction.disable`
+(`RedactionConfig.Disable bool`, default `false` — маскирование
+включено). Нулевое значение Go теперь означает включённое по умолчанию
+маскирование; `config.Default()` поле явно не задаёт. `we redaction
+on|off`, `/redaction on|off`, `we config get/set/unset`, предупреждение
+при отключении и аудит используют `disable`/`!enabled`; диагностические
+поля `enabled` по-прежнему показывают эффективное состояние. Проектный
+overlay может только сужать настройки: маскирование отключено, только
+если его отключили и пользователь, и проект (`Disable &&
+project.Disable`). Старый ключ удалён (версия 0.0.1 не выпущена).
+Последствия: `internal/config/cmd/tui`, SPEC B/C/D/F, FAQ/FEATURES/
+руководство RU/EN, тесты default/round-trip/проектного сужения.
+
+`D-73` ПРИНЯТО 2026-12-20 (указания Автора). ИИ-агент — инструмент
+структурированного общения человека и LLM: история TUI делится на три
+группы, разделённые пустыми строками и помеченные маркерами: (1) исходный
+вопрос пользователя (`You:` + `> `), (2) весь промежуточный вывод между
+вопросом и ответом (thinking, tool/bash, approval/denied, статусы/ошибки,
+очереди), (3) итоговый ответ ассистента (`Assistant:` + markdown). Тон и
+фон вопроса и ответа задаются темой (`userMessageText/Bg`,
+`assistantMessageText/Bg`), промежуточный вывод приглушается менее
+контрастной раскраской (`intermediateText/Bg`, fallback `muted`). Маркеры
+и `NO_COLOR`/plain сохраняют читаемость. Последствия: `REQ-TUI-023`,
+`REQ-TUI-016`, `SPEC-T`, `SPEC-B`, `SPEC-Q` (`AC-TUI-01/02`),
+`internal/tui/theme.go`/`tui.go`, `pkg/markdown`, руководство RU/EN,
+golden/tmux/PTY и unit-тесты.
+
+`D-74` ПРИНЯТО 2026-12-20 (указание Автора; уточняет `D-60`(1)). Контекст
+в футере TUI всегда показывается процентом заполненности модели:
+`ctx:<used>%/<total>` с множителями `K`/`M`; `total` — `context-window`
+модели, при отсутствии — документированный fallback `128K` (форма
+`ctx:~<human>` не используется). Тот же fallback применяется к порогу
+авто-компакции. Последствия: `REQ-LLM-012`, `SPEC-T` §2.1.6,
+`internal/tui/footer.go`/`tui.go`, golden/тесты, руководство RU/EN.
+
+`D-75` ПРИНЯТО 2026-12-20 (указание Автора, паритет с pi). Индикатор
+`↓ Jump to latest message · <клавиша>` в нижней строке транскрипта
+обрабатывает левый клик мыши: попадание в прямоугольник текста индикатора
+возвращает к последнему сообщению (follow-end), как в pi; клик вне
+индикатора, отпускание и motion-события игнорируются. Последствия:
+`REQ-TUI-014`, `SPEC-T` §2.1.3/5.9, `internal/tui` (`jumpRow/Col/Width`,
+`handleMouse`), руководство RU/EN, тест
+`TestJumpToLatestIndicatorMouseClick`.
+
+`D-76` ПРИНЯТО 2026-12-20 (уточнение Автора по документации Approval).
+Зафиксировано и явно отмечено в руководстве RU/EN, SPEC и подсказках
+меню: для `r`/`w` выбор `c` даёт только точный ресурс из запроса (без
+других файлов/подкаталогов), выбор `a` даёт `**` — все файлы и
+подкаталоги безусловно в выбранной области (`session`/`project`/`global`);
+для `bash` шага файлов нет, область `2/3/4` даёт `bash *` (все
+bash-команды; workspace и подкаталоги, `global` — все проекты), `1` —
+только текущий вызов; guard/managed policy сохраняются. Устаревшие
+упоминания O/S/P/G и старых ключей удалены из документации и SPEC.
+Последствия: `REQ-TUI-026`, `REQ-SEC-003`, SPEC-C/D/F/Q/T,
+`internal/tui/approval.go`/`trust_menu.go`, руководство RU/EN, тесты
+подсказок.
+
+`D-77` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). TUI
+`/wizard` не спрашивал `context-window`/`max-tokens`, из-за чего поля
+оставались незаданными, а подсказки «cost per 1M tokens» могли быть
+неверно прочитаны как окно контекста. Добавлены необязательные шаги
+`context-window` и `max-tokens` (положительные целые; пустой ввод не
+задаёт поле), подсказки цен переформулированы как «price per 1M tokens»,
+значения передаются в `WizardOptions`. Последствия: `REQ-CFG-013`,
+`internal/tui/commands.go`, руководство RU/EN, план 0060, тесты
+`TestTUIWizardPricingAndLocalEnergySteps` и wizard-сценарии.
+
+`D-78` ПРИНЯТО 2026-12-20 (идея Автора в коридоре 0.0.1). TUI `/wizard`
+используется и для обновления существующей конфигурации без ручной правки
+YAML: поля предзаполняются текущими значениями provider/api/base-url/
+model/name/context-window/max-tokens/цен/энергии/валюты; `Enter` сохраняет
+старое значение, ввод нового обновляет только изменённое поле; пустой API
+key сохраняет существующий credential; при `default-model`
+`last`/`default`/`auto` шаг сохранения по `Enter` не заменяет селектор
+явной ссылкой; для не-default модели `save` по умолчанию `n`. Последствия:
+`REQ-CFG-013`, `internal/tui/commands.go` (`wizardDefaultsFromConfig`,
+`prepareWizardSteps`, `wizardPrompt`), руководство RU/EN, план 0060,
+тест `TestTUIWizardUpdatesExistingModelOnEnterAndEdit`.
+
+`D-79` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). При
+выходе из fullscreen TUI (включая Ctrl+D) перед строкой
+`resume: we tui --resume <id>` выводится ровно одна пустая строка после
+хвоста транскрипта (без дублирования, если транскрипт уже заканчивается
+пустой строкой). Последствия: `formatFullscreenExitOutput`,
+`internal/tui/tui.go`, `SPEC-T` §2.1, тест
+`TestFullscreenExitOutputBlankLineBeforeResume`.
+
+`D-80` ПРИНЯТО 2026-12-20 (предложение Автора в коридоре 0.0.1). В
+интерактивной справке Approval/`/perm` (`?`) клавиши (`r`/`w`/`b`,
+`1..4`, `c`/`a`, `d`, `Esc`, `?`, `l`/`x`/`0`/`m` и др.) и slash-команды
+выделяются контрастным семантическим акцентом темы (жирный accent);
+plain/`NO_COLOR` остаётся без ANSI и читаем. Последствия:
+`REQ-TUI-026`, `internal/tui/trust_menu.go` (`highlightTrustHelpLine`,
+`sayHighlightedTrustHelp`), руководство RU/EN, тест
+`TestApprovalHelpKeysHighlighted`.
+
+`D-81` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). При
+выходе из fullscreen TUI в exit-транскрипте не выводятся строка startup
+help и секции `[Context]`/`[Extensions]`/`[Skill]`; баннер с версией,
+диалог и строка `resume: we tui --resume <id>` сохраняются (с пустой
+строкой перед resume). Последствия: `filterExitTranscriptLines`,
+`formatFullscreenExitOutput`, `SPEC-T`, тест
+`TestFullscreenExitOutputDropsStartupHelpAndSections`.
+
+`D-82` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1).
+Редактирование существующего профиля через `/wizard` зафиксировано в
+SPEC отдельным требованием `REQ-CFG-016` (предзаполнение текущих полей,
+`Enter` сохраняет, новый ввод обновляет, пустой API key сохраняет
+credential, селекторы `last`/`default`/`auto` сохраняются). Ввод
+размеров токенов `context-window`/`max-tokens` принимает суффиксы
+`K`/`M` без учёта регистра (например `130K`, `1M`, `1.5M`) в TUI
+`/wizard`, `we config model add|edit`, `we config wizard`; подсказки
+отражают возможность; добавлен `config.ParseTokenCount`. Последствия:
+`REQ-CFG-016`, `REQ-CFG-013`, `internal/config/models.go`,
+`internal/tui/commands.go`, `internal/cmd/config_models.go`/`help.go`,
+руководство RU/EN, тесты config/TUI/CLI, `AC-CFG-03/06`.
+
+`D-83` ПРИНЯТО 2026-12-20 (запрос Автора в коридоре 0.0.1). Список
+горячих клавиш `we` дополнен pi-действиями и все они переназначаемы через
+`keybindings.yaml`/`/settings` → Keybindings: `app.model.select`
+(`ctrl+l` → `/model`), `app.model.cycle` (`ctrl+p`), `app.model.cycleBackward`
+(`ctrl+shift+p`/`alt+p`), `app.message.copy` (`ctrl+x`), `app.session.new`/
+`tree`/`fork`/`resume` (без клавиш по умолчанию). `/hotkeys` теперь
+строится из фактических привязок; имена клавиш нормализуются (порядок
+модификаторов, `esc`/`return`), добавлены CSI-u/modifyOtherKeys и общий
+`alt+<char>`. Последствия: `REQ-TUI-002`, `SPEC-T` §3.2,
+`internal/tui/keybindings.go`/`editor.go`/`commands.go`, руководство
+RU/EN, тест `TestPiHotkeysAndKeybindingRemapping`.
+
+`D-84` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1). В
+статусной строке `Working` счётчики байтов переименованы из
+`RX bytes`/`TX bytes` в `TX:<human>`/`RX:<human>`, а `RX tokens`/`TX tokens`
+в `RXtok:`/`TXtok:` (без пробела после `:` и перед суффиксом);
+human-формат вынесен
+в микропакет `pkg/bytesize` (адаптирован алгоритм `cnet/pkg/system`:
+1024-основание, суффиксы `B`/`K`/`M`/`G`/`T`/`P`/`E`, для байтов целое `B`, для
+масштабированных — 2 знака после запятой, без пробела перед суффиксом). Пакет имеет `doc.go`,
+`interface.go`, unit-тесты и сгенерированные README. Последствия:
+`REQ-TUI-013`, `internal/tui/footer.go`, `pkg/bytesize`, руководство
+RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`.
+Дополнение: `D-89`.
+
+`D-85` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1).
+Интерфейс настроек TUI `/setup` зафиксирован в SPEC как интерактивный
+по областям: `/setup` без аргументов запрашивает область (`TAB`-
+автодополнение и подсказка вариантов); `/setup <area>` запускает
+пошаговый мастер в духе `/wizard` (`Enter` принимает текущее значение
+по умолчанию, ввод нового обновляет, `Esc`/`cancel` отменяет без
+изменений, `TAB` подсказывает варианты); `/setup <area> <value>` и
+`/setup <area> <param> <value>` применяют значение сразу (эквивалент
+`we config set`); ошибки валидации fail-closed; статическое меню с
+номерами не является единственным способом настройки. `/setup keys`
+(алиас `keybindings`) — мастер настройки ВСЕХ горячих клавиш с
+просмотром текущих привязок и описаний. Горячие клавиши хранятся в
+отдельном `~/.we/keybindings.yaml` (`keybindings.json` — второй
+вариант) и не дублируются в `config.yaml` (`/setup keys`, `/hotkeys`,
+редактор работают с этим файлом). Последствия: `REQ-TUI-005`,
+`REQ-TUI-015`, `REQ-TUI-002`, `REQ-CFG-009`, `SPEC-T` §5.3b, `SPEC-V`,
+`SPEC-D`, `SPEC-C`, `AC-CFG-05`, `TRACE-MAP` (`REQ-TUI-005` — PARTIAL
+до реализации). Источник: замечания Автора 2026-12-20. Пересмотр:
+после реализации и приёмки.
+
+`D-86` ПРИНЯТО 2026-12-20 (уточнение Автора в коридоре 0.0.1).
+`~/.we/keybindings.yaml` создаётся при первом `/setup keys`
+(материализуются текущие/встроенные привязки до запуска мастера) или
+командой `/setup keys --defaults`, которая создаёт/перезаписывает файл
+встроенными значениями по умолчанию и завершается без мастера; до
+создания файла действуют встроенные значения по умолчанию. Последствия:
+`REQ-TUI-002/005`, `SPEC-B`, `SPEC-T` §5.3b, `SPEC-V`, `AC-CFG-05`,
+`internal/tui/keybindings.go`/`setup.go`.
+
+`D-87` ПРИНЯТО 2026-12-20 (уточнение Автора в коридоре 0.0.1). Мастер
+`/setup keys` поддерживает два способа ввода привязки: символические
+имена через запятую (например `Ctrl+L, Alt+X`, нормализация регистра и
+порядка модификаторов) и захват нажатой комбинации клавиш (при пустом
+поле ввода нажатие `Ctrl+L`, `Alt+X`, стрелок/функциональных клавиш
+сразу становится ответом шага; `Enter`/`Tab`/`Esc`/`Backspace`/`Ctrl+C`
+остаются управлением и задаются символически). Невалидная/пустая
+комбинация — ошибка без записи. Последствия: `REQ-TUI-005`,
+`REQ-TUI-002`, `SPEC-T` §5.3b, `SPEC-V`, `AC-CFG-05`,
+`internal/tui/setup.go`/`editor.go`, план 0064.
+
+`D-88` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). Нарушен
+паритет имён CLI/TUI: у CLI команда `we config`, у TUI была `/setup`.
+Каноническая TUI-команда настроек — `/config` (полный синтаксис
+`/config [<area> [<param>] [<value>]]`, паритет с `we config`);
+`/setup` и `/settings` остаются скрытыми алиасами без рекламы в `/help`
+и автодополнении. `REQ-TUI-005`, `SPEC-T` §4.2/§5.3b, `SPEC-V`,
+`SPEC-D`, `AC-CFG-05`, `command_registry.go`/`setup.go`, тесты
+`TestSetupCommandAndHiddenSettingsAlias`, golden `help-80x24`, tmux
+`UI-002`; план 0064/D-85–D-87 применяются с этим именем.
+
+`D-89` ПРИНЯТО 2026-12-20 (замечание Автора в коридоре 0.0.1). Счётчики
+`RX`/`TX` унифицированы в строке `Working` и в основном футере: одни и те
+же подписи `RXtok:`/`TXtok:` (human-токены `K`/`M`) и `TX:`/`RX:`
+(human-байты через `pkg/bytesize`), без пробелов после `:` и перед
+суффиксом. В основном футере вместо `tok:`/`bytes:` выводятся
+накопленные `RXtok:`/`TXtok:` и `TX:`/`RX:` (байты — при наличии
+трафика), в компактном `Working` — `RXtok:`/`TXtok:`. Последствия:
+`REQ-TUI-013`, `SPEC-T` §2.1.6, `internal/tui/footer.go`, руководство
+RU/EN, `UI-018`, `TestWorkingStatusShowsCurrentIterationCounters`,
+`TestFooterUsesUniformHumanRXAndTXCounters`, golden-файлы футера.
+
+`D-90` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1: «pi просто
+прерывает задачу. We же вываливается с ошибки, что не примлемо»).
+Исчерпание `max-steps` в ядре больше не ошибка выполнения: после
+`MaxSteps` итераций с инструментами выполняется один финальный
+text-only вызов модели без tools с инструкцией подвести итог (как
+`opencode` `steps` = forcing text-only response и `codewhale` final
+report); при пустом/недоступном финальном ответе возвращается обычное
+статусное assistant-сообщение «Stopped at the step limit (N)... send
+another message ... continue» без `error`, частичная история/usage
+сохраняются. Граница вызовов `MaxSteps+1`, `REQ-SEC-038` и лимиты
+токенов/стоимости/wall-clock не ослаблены. Последствия: `REQ-SEC-038`,
+`SPEC-T` §2.1.7, `internal/core/loop.go`, тесты
+`TestRun_MaxStepsFinalizesWithoutTools`,
+`TestRun_MaxStepsFallbackWhenFinalizationEmpty`,
+`Test_Main_RunStepLimitFinalizesAndSavesSession`, tmux `UI-026`;
+ADR-0019 этап 1.
+
+`D-91` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1). Параметры
+`scroll-lines` изменены относительно `D-62`: значение по умолчанию — 2,
+минимум — 1, максимум — 8 (`internal/config/defaults.go`,
+`internal/config/const.go`; валидация, env, CLI/TUI-мастера и подсказки
+используют эти константы). `PageUp/Down` остаются страничными.
+Последствия: `REQ-TUI-023`, `SPEC-T` §2.1.3/§3.1/§6, `SPEC-B` §2,
+руководства RU/EN, `internal/config`, `internal/tui`, `internal/cmd`,
+тесты `Test_ScrollLinesConfigValidation`/`TestMouseWheelScrollStepConfig`/
+`TestCtrlUpDownSmoothScroll`; параметры `D-62` в части 1..3/3 заменены.
+
+`D-92` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1). В
+`doc/CODING-STANDARD.md` введены разделы 3.1a–3.1b (значения по умолчанию
+в `defaults.go`, неизменяемые константы в `const.go`, запрет магических
+чисел) и раздел 17 «Пустые строки перед комментариями» (заимствован из
+`cnet/doc/CODING-STANDARD.md` §14). Код приведён в соответствие:
+добавлены `defaults.go`/`const.go` в пакетах, убраны дублирующие
+литералы и fallback-числа, исправлены пустые строки перед
+doc-комментариями; добавлен гейт `make blanklines-check`
+(`tools/blanklines`, входит в `make check`). Последствия: `AGENTS.md`
+§5/§9, `doc/CODING-STANDARD.md` §3.1a/§3.1b/§17, `Makefile`, все пакеты
+`internal/*`, `pkg/*`, `tools/blanklines`.
+
+`D-93` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1:
+«Выполни ADR-0019 ДО КОНЦА»). Завершение ADR-0019 (этапы 2–3):
+`auto-continue-at-usage-limit` (bool, по умолчанию `false`) включает
+ожидание сброса usage/quota/rate-limit провайдера и автоматический
+повтор того же запроса вместо ошибки. Классификация ошибок и
+reset-подсказок (`Retry-After`, `retry-after-ms`, `x-ratelimit-reset*`,
+`anthropic-ratelimit-*-reset`, маркеры тела) — в `internal/llm/limits.go`
+(`HTTPError.RetryAfter`/`ResetAt`, `IsUsageLimit`,
+`UsageLimitRetryDelay`); ожидание в `core.Agent` ограничено (<=3
+ожиданий на запрос, <=24h каждое, fallback `DefaultUsageLimitWait`=60s),
+отменяется `context`, не повторяется после отправленных дельт и эмитит
+`EventRetry`. `llm.WithRetryCallback` подключён к событиям ядра/TUI;
+TUI показывает `Retrying (i/n) in Ns...` и очищает статус при
+ответе/ходе/завершении; JSONL пишет `retry`. Ключ доступен в
+`we config get/set/unset`, `/config auto-continue`, пункте 33 `/config`,
+передаётся в CLI/RPC/TUI/subagent. Обновлены SPEC
+(`REQ-ARCH-006`/`REQ-LLM-010`/`REQ-SEC-038`/`REQ-TUI-013`), TRACE,
+`doc/ARCHITECTURE.md`, руководства RU/EN и man; тесты
+`TestNewHTTPErrorParsesRetryAndResetHeaders`,
+`TestUsageLimitClassificationAndBodyReset`,
+`TestAgentAutoContinueUsageLimit*`, `TestAgentRetryCallbackEmitsEventRetry`,
+`TestStreamRetryEventUpdatesAndClearsStatus`, tmux `UI-032`.
+
+`D-94` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1:
+«сразу все делаем…»). Закрыт выявленный коридорным тестированием пробел:
+CLI не имел интерактивного режима, подобного TUI `/wizard` и `/config`.
+Общий UI-независимый движок шагов/дефолтов/валидации/применения вынесен
+в `internal/config` (`WizardState`, `WizardDefaults`, `SetupState`,
+`ApplySetupKey`, `NormalizeSetupValue` и др.) и переиспользуется TUI
+(`/wizard`, `/config`) и CLI (`we config wizard` — авто на TTY или
+`--interactive`; `we config setup [<area> [<param>] [<value>]]`, включая
+`keys`/`--defaults` в `keybindings.yaml`) через тонкие адаптеры и
+`internal/cliui` (скрытый ввод секрета, `TAB`, один буфер на вложенные
+промпты). Не-TTY без `--interactive` сохраняет понятную ошибку; отмена/EOF
+не пишут файлов; валидация fail-closed; секреты не эхоятся и не попадают
+в конфиг/логи. Решение: `ADR-0020`, план 0065, `REQ-CFG-017`,
+`AC-CFG-08`; тесты `internal/config/flow_test.go`,
+`internal/cmd/config_interactive_test.go`, TUI-тесты; руководство RU/EN и
+man обновлены.
+
+
+`D-95` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1: «выделить
+горячие клавиши в меню типа approval (и Trust) ... цвет ... должен
+задаваться темой»). Горячие клавиши подсвечиваются не только в справке
+`?`, но и в строках интерактивных меню Approval/`/perm` (жирный `accent`
+темы) и в inline-вопросе доверия (`y`/`n` — `success`/`error` темы);
+обычный текст меню рисуется `text` темы, поэтому акцент контрастен любой
+теме; plain/`NO_COLOR` остаётся без ANSI. Цвета берутся только из
+активной темы (пользовательская тема меняет подсветку). Последствия:
+`REQ-TUI-025`/`REQ-TUI-026`, `SPEC-T`, `SPEC/TRACE*.tsv`,
+`internal/tui/trust_menu.go` (`styleTrustMenuLine`/`styleTrustPromptLine`),
+`internal/tui/tui.go` (рендер меню/trust), руководство RU/EN, тест
+`TestTrustMenuAndPromptHotkeysHighlightedByTheme`, tmux `UI-033`.
+
+`D-97` ПРИНЯТО 2026-12-20 (указание Автора в коридоре 0.0.1: «после
+сообщения Working ... показатель Ntok/s ... усреднение в скользящем окне
+около 5 сек ... размер окна в файле конфигурации; посмотри как это делает opencode»).
+В TUI во время работы модели после индикатора `Working` показывается
+текущая скорость вывода `<rate>tok/s` (одно десятичное, например
+`12.3tok/s`) в полном и компактном футере; скорость считается по
+скользящему окну `tps-window-seconds` (1..60, по умолчанию 5) для
+оценённых выходных токенов text+thinking дельт (1 токен ≈ 4 байта, как в
+счётчиках итерации); окно сбрасывается на новый запрос/завершение,
+показатель скрыт без токенов/при нулевом времени наблюдения. Исследование
+opencode v2.6.6 (`~/.opencode/bin/opencode`): есть опция `session.tps`
+(по умолчанию `true`) и показ `· <N.N> tok/s` после имени агента; `BRH`
+считает сумму output+reasoning токенов сообщения, делённую на время
+стриминга (с эвристикой `firstToken`/порог 3000), т.е. среднее по
+сообщению, а не скользящее окно; в pi 1.10.0 аналогичного показателя не
+найдено. По указанию Автора реализовано скользящее окно, а не среднее по
+сообщению. Ключ конфигурации `tps-window-seconds`: `we config
+get/set/unset`, `/config tps-window`, пункт 34 меню настроек, env
+`WE_TPS_WINDOW_SECONDS`; `internal/tui/tps.go` (`tokenRateTracker`),
+`internal/tui/footer.go`/`tui.go`, `internal/config/*`, `internal/cmd`.
+Последствия: `REQ-TUI-027`, `SPEC-T` §2.1.4/2.1.6/5.7/6/7, `SPEC-B` §2,
+`SPEC-Q` `AC-TUI-01`, `SPEC/TRACE-MAP.tsv`/`TRACE.tsv`, руководства RU/EN,
+man RU/EN, `TUI-CHECKS.tsv`; тесты
+`TestTokenRateTrackerSlidingWindow`,
+`TestWorkingStatusShowsTokenRateAfterWorking`,
+`TestStreamDeltasFeedTokenRateTracker`, `Test_TpsWindowSecondsConfigValidation`,
+`TestSetupFlowApplyNormalizeAndThemes`, CLI/TUI config-key тесты, tmux
+`UI-034`.
+
+`D-96` ПРИНЯТО 2026-12-20 (указание Автора: «legacy single-provider
+выпиливай из кода и всех models.yaml. Это замусоривание кода и конфигов»).
+Top-level legacy-поля `provider`/`model`/`base-url` удалены из схемы
+`Config`/`ModelsFile`, кода (`Normalize`, `Validate`, `Resolve`,
+`SetDefaultModel`, `Save`/`Migrate`, `applyEnv`, CLI/TUI) и существующих
+`models.yaml`; явный fallback селекторов `default-model: last|default|auto`
+хранится в новом необязательном поле `default-ref`; `WE_PROVIDER`/
+`WE_MODEL`/`WE_BASE_URL` работают runtime-переопределениями; эфемерный
+провайдер по имени API сохранён для flag/env-only запуска. Старые
+конфигурации только с legacy-полями требуют перехода на
+`providers`/`default-model`. Решение: `ADR-0021`, `SPEC-B` §2.0a/2.1,
+`REQ-CFG-012/015`, `SPEC-D` §6; тесты `Test_LegacySingleProviderKeysRejected`,
+`TestDefaultModelSpecialSelectors`, `TestRecordLastModelPersistenceAndRoundTrip`.
+
+`D-98` ПРИНЯТО 2026-12-20 (указание Автора: иерархия «кто говорит»/вопрос —
+промежуточный вывод — ответ; фон выделения — на всю строку; промежуточные
+сообщения не должны быть контрастными). Иерархия контраста истории TUI:
+(1) ВОПРОС пользователя — достаточно контрастный; (2) ПРОМЕЖУТОЧНЫЙ ВЫВОД
+(thinking/tool/approval/statuses/queues) — более бледный и менее заметный,
+muted/low-contrast без ярких акцентов и контрастного фона, не конкурирует с
+вопросом/ответом; (3) ОТВЕТ модели — снова достаточно контрастный и
+отличимый от промежуточного (тело — обычный читаемый текст темы без
+принудительной жирности). Метки говорящего `You:` и `Assistant:` — единый
+яркий жирный цветной стиль категории «кто говорит» на фоне своей группы.
+При наличии фона у группы фон применяется безусловно ко всей строке целиком
+(включая пробелы после текста и ячейку полосы прокрутки). Реализация:
+`internal/tui/tui.go` (`speakerLabelText`, `fillMessageBackground`,
+`renderRawAt`), `internal/tui/theme.go`; нормативно `REQ-TUI-023`, `SPEC-T`
+§2.1.3/§5.10, `TRACE*.tsv`; тесты `TestSpeakerLabelsShareBrightStyle`,
+`TestMessageContrastHierarchy`, `TestMessageBackgroundFillsFullWidth`,
+tmux `UI-037`; bug `0031`.
+
+`D-100` ПРИНЯТО 2026-12-20 (указание Автора: «lock файлы конфигов в
+отдельном каталоге»). Файлы блокировки записи файлов конфигурации `we`
+переносятся из каталога файлов конфигурации в отдельный каталог `lock/`:
+для `<dir>/<file>` — `<dir>/lock/<file>.lock` (`~/.we/lock/config.yaml.lock`,
+`~/.we/lock/models.yaml.lock`, проектные `.we/lock/<file>.lock`); каталог
+`0700`, файл `0600`, в `~/.we/` файлы `*.lock` не создаются. Реализация —
+обёртка `internal/config` (`withConfigLock` через `yconf.WithLock`,
+рабочая копия внутри `lock/` для `yconf.RewriteCommented`/
+`MigrateCommented`, атомарная замена с сохранением прав/владельца/
+симлинков и `<file>.bak` рядом с файлом конфигурации); устаревшие `<dir>/<file>.lock`/`.held` удаляются при
+следующей записи; временные `.work-*` удаляются. Решение: `ADR-0023`,
+план `0068`, `REQ-CFG-018`, `AC-CFG-09`; тесты
+`TestConfigLockFilesUseLockDir`, `TestLegacyConfigLocksRemovedOnWrite`,
+`TestConfigLockMigrationBackupStaysBesideConfig`,
+`TestConfigLockPreservesSymlinkAndMode`.
+
+`D-99` ПРИНЯТО 2026-12-20 (указание Автора: «Давай возьмём реализацию»;
+уточнение: `/theme`/`/lang` можно позже включить как алиасы к
+`/config theme`/`/config lang`, поддержку алиасов заложить в движок;
+CLI может использовать практически тот же синтаксис с `/`). Принято
+единое дерево `config` для CLI/TUI с ветками по стемам файлов
+(`config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`) и
+каноническим путём `<ветка>:<путь>`, одним путём изменения и полным
+`TAB`/`Enter`/`Esc` на каждом уровне; обобщённое UI-независимое ядро —
+публичный `pkg/menu` (дерево/сессии/`Source`/`View`/`TAB`/выбор/
+операции/явные алиасы; только stdlib, без `internal/*`, IO/ANSI/YAML).
+Дерево/валидация/запись — в `internal/config`, адаптеры/рендер — в
+`internal/cliui`/`internal/tui`/`internal/cmd`; старые дублирующие
+команды/алиасы удаляются без обратной совместимости (активная карта
+алиасов по умолчанию пуста; возможные `/theme`→`config:theme`,
+`/lang`→`config:ui.lang` — через `Tree.AddAlias` без второго
+обработчика). `NormalizeToken` допускает необязательный ведущий `/`
+для общего синтаксиса CLI/TUI. Решение: `ADR-0022`, план `0067`,
+`REQ-TUI-005/028`, `REQ-CFG-019`; этап 4.2 (`pkg/menu`) выполнен
+2026-12-20 (`pkg/menu/menu_test.go`, fuzz `FuzzResolve`).
+Реализация продолжена 2026-12-20: этапы 4.3–4.6 выполнены —
+`internal/config/tree.go` (каталог схемы `we`), `source.go`/
+`source_branches.go` (`MenuSource`/`Service`), единый CLI `we config`
+(дерево, ветки `config`/`models`/`keys`/`mcp`/`permissions`/`trust`/
+`auth`, `get|set|unset <ветка:путь>` с необязательным ведущим `/`,
+`show|validate|reload`, операции веток) и TUI `/config` (то же дерево,
+полный `TAB`/`Shift+Tab`-цикл `(i/N)`, `Enter`/`Esc`, фильтрация,
+`/config models`/`/config keys`, скрытые секретные листья); `/model`
+использует `pkg/menu` в режиме выбора активной модели сессии и не
+меняет `models:default-model`, `app.model.save`/Ctrl+S удалены; старые
+верхнеуровневые команды, slash-команды и алиасы удалены с подсказкой
+канонического пути/ветки. Этап 4.7 (паритет/документация/гейты/отчёт)
+в работе; по журналу исполнителей тесты `pkg/menu`/`internal/config`/
+`internal/tui`/`internal/cmd` и CLI/TUI PTY-тесты PASS, tmux/руководства/
+финальный `make check` финализируются.
+
+`D-101` ПРИНЯТО 2026-12-20 (указание Автора 2026-12-20: реальное
+требование — отдельные провайдеры/модели доступны только через прокси;
+нужны HTTP/SOCKS5 прокси глобально, для провайдера и модели,
+логин/пароль и анонимный доступ, подсказки TUI; код клиента взять из
+`cnet/pkg/proxy`). Поддержан HTTP/SOCKS5 прокси: глобальный `http-proxy`
+в `config.yaml`, `providers.<name>.proxy` и
+`providers.<name>.models.<id>.proxy` в `models.yaml` (JSON те же ключи),
+приоритет модель > провайдер > глобальный, пустое значение наследует
+уровень; при всех пустых — штатный env-прокси/`NO_PROXY`. Форматы
+`http://[user:password@]host[:port]` (порт по умолчанию 3128) и
+`socks5://[user:password@]host[:port]` (1080), анонимный прокси и
+авторизация логином/паролем; валидация fail-closed без пароля/URL в
+ошибках; пароль не логируется и не эхоится. Реализация: публичный
+stdlib-only `pkg/proxy` (разбор/валидация/редактирование URL, HTTP
+`Transport.Proxy` для обычных запросов и `CONNECT` с Basic
+`Proxy-Authorization`, SOCKS5 `CONNECT` RFC 1928/1929 с no-auth и
+username/password, `ATYP=domain`, `context`/таймауты; протокольная
+часть адаптирована из `cnet/pkg/proxy`, ревизия
+`ff43d2bd5d908f3ab5ea8395f32a034b3363a2ee`), `internal/config`
+(`Config.HTTPProxy`, `Provider.Proxy`, `Model.Proxy`, `Resolved.Proxy`,
+валидация; CLI `config set/get/unset http-proxy`, `provider|model
+add|edit --proxy`, `wizard --proxy/--provider-proxy`; TUI `/wizard` и
+`/config` с подсказками форматов/портов и того, что прокси по умолчанию
+не нужен), `internal/llm` (`ProviderSpec.Proxy`/`Resolved.Proxy`,
+транспорт для всех адаптеров и вызовов `NewClient`: run/субагенты/TUI/
+калибровка/компакция; явное исключение `internal/llm → pkg/proxy` в
+`ARCH-RULES`/`ARCHITECTURE`), `internal/cmd`, `internal/tui`; `WE_OFFLINE`
+блокирует не-loopback цели до прокси, TLS-проверка не отключается.
+Решение: `ADR-0024`, план `0069` (WE-0072), `REQ-CFG-020`,
+`REQ-LLM-015`, `AC-CFG-10`; тесты `pkg/proxy`, `internal/config`,
+`internal/llm`, `internal/cmd`, `internal/tui` (mock HTTP/SOCKS5-прокси
+с авторизацией/без, ошибки/офлайн, round-trip YAML/JSON, комментарии),
+`go test ./...`.
+
+`D-102` ПРИНЯТО 2026-12-20 (указание Автора 2026-12-20: веб-поиск нужен
+всем, реализовать «из коробки» в базовом Go-коде, а не только
+расширением; `/web on`/`/web off`, по умолчанию при старте выключено;
+сравнить с pi и opencode). Веб-поиск и чтение страниц встраиваются в
+ядро `we` инструментами `web_search` (заголовки/URL/сниппеты) и
+`web_fetch` (читаемый текст http/https-страниц) в базовом Go-коде без
+установки расширения. При старте/новой сессии инструменты выключены и не
+попадают в набор инструментов/системный промпт модели (ноль токенов);
+TUI `/web on` включает их в текущей сессии, `/web off` выключает;
+состояние хранится в сессии (`web-tools-state`, `enabled`), новая сессия
+выключена, глобальная конфигурация не меняется; CLI/headless — явный
+`--tools +web_search,+web_fetch`. Поиск работает без API-ключей
+(DuckDuckGo HTML; опционально локальный SearXNG), `web_fetch` — только
+http/https и текстовый контент с лимитами (таймаут 15 с, результаты
+5/10, текст 8 000/50 000 символов), SSRF-защитой (проверка DNS/редиректов,
+private/loopback/metadata запрещены по умолчанию), правами/подтверждениями,
+`--offline`, прокси/`NO_PROXY`, маскированием и недоверенным контентом.
+Сравнение: pi 1.10.0 — локальное внешнее расширение
+`~/.pi/agent/extensions/web.ts` (`defaultActive:false`, `/web on|off`,
+сессионное состояние, DuckDuckGo/SearXNG, SSRF); opencode v2.6.6 —
+встроенные `websearch`/`webfetch`. Отвергнуто: только расширение и
+включение по умолчанию. Решение: `ADR-0025`, `REQ-TOOL-004`,
+`REQ-SEC-049`, `AC-TOOL-001`, `PARITY.tsv` P-039, IDEA `I-21`,
+FEATURES/FAQ, SPEC-B/C/D/F/T/V; реализация 2026-12-20: `internal/tools`
+(`web_search`/`web_fetch`, `NewDefaultBuiltins`, SSRF/лимиты), `internal/session`
+(`custom`-запись `web-tools-state`), `internal/tui` (`/web on|off`, состояние
+сессии, реестр/автодополнение/help), `internal/cmd` (фильтр тулов по
+умолчанию, `--tools +web_search,+web_fetch`, прокси-транспорт, восстановление
+сессии), тесты `internal/tools`, `internal/session`, `internal/cmd`,
+`internal/tui`; `AC-TOOL-001` PASS.
+
+`D-103` ПРИНЯТО 2026-12-20 (указание Автора: «Возьмись за эту работу по
+варианту A»; BUG 0036). Обрыв ответа провайдера по `max-tokens` —
+восстанавливаемое состояние, а не фатальная ошибка: видимый оборванный
+текст сохраняется в истории и продолжается в том же ходе без инструментов
+(служебный user-промпт, до 8 автоматических продолжений, дельты/итог
+склеиваются в один ответ); оборванный `tool_use` не исполняется и
+получает `tool_result` с ошибкой лимита и указанием переиздать вызов
+полными аргументами/частями (инструменты остаются доступны);
+thinking-only/пустой обрыв остаётся явной ошибкой без сохранения пустого
+turn; исчерпание бюджета продолжений — явная ошибка с сохранением
+частичной истории/текста и подсказкой `continue`/`increase max-tokens`;
+default `max-tokens` поднят 8192→32768 (согласовано с мастером).
+Контракты `core.Result`/`llm.Response`/формат сессий не менялись.
+Реализация: `internal/core/agent.go` (`maxTruncatedContinuations = 8`,
+`sanitizeTruncatedToolCalls`, `truncatedToolResults`),
+`internal/config/defaults.go`/`internal/core/defaults.go`; тесты
+`TestRun_MaxTokens*`, `Test_DefaultMaxTokens`; `REQ-SEC-038`,
+`REQ-TUI-013`; `doc/ai/bugs/0036...` (ИСПРАВЛЕН), коммит `1c4ad83`.
+`D-104` ПРИНЯТО 2026-12-20 (указание Автора: «после `model:...` в первой
+строке статуса выполнения во время `Working` отображать `cost:...` при
+условии, что ширины терминала достаточно; содержание статусной строки в
+режимах работы и ввода явно зафиксировать в SPEC для избежания дрейфа»).
+В полном футере (80x24+) строка 1 — `dir:/git:/model:`; во время работы
+модели (busy, включая `Retrying`) после `model:` добавляется
+`  cost:<значение>` только при настроенном тарифе и если вся строка 1
+вместе с полем помещается в `cols` без переноса/усечения; иначе (и при
+отсутствии тарифа) `cost:` на строке 1 отсутствует. В режиме ввода
+`cost:` на строке 1 отсутствует всегда и остаётся на строке 2 вместе с
+`sess:/ctx:/RXtok:/TXtok:/TX:/RX:` и `mode:/think:/rules:`; в работе
+строка 2 — спиннер + `Working`/`Retrying`, необязательный `<rate>tok/s`
+и `RXtok:/TXtok:/TX:/RX:/[Esc abort]` без дублирования `cost:`. В
+компактном футере (<80 колонок или <24 строк) одна строка: в работе —
+`Working`/`Retrying` + необязательный `tok/s` + `RXtok:/TXtok:` (без
+`model:`/`cost:`), в вводе — сокращённые `dir:/model:` и поля
+`mode:/think:/sess:/ctx:/cost:` по порогам ширины. Состав строк явно
+зафиксирован в `REQ-TUI-029`, `SPEC-T` §2.1.6/5.7, `AC-TUI-01`,
+`TRACE*.tsv`, `TUI-CHECKS.tsv` (`UI-040`), `SKILL`, руководствах RU/EN;
+реализация — `internal/tui/footer.go` (`fullFooterLines`,
+`footerSegmentsWidth`), тест
+`TestBusyFooterShowsCostAfterModelOnlyWhenItFits`, tmux `UI-040`.
+
+
+`D-105` ПРИНЯТО 2026-12-20 (подтверждение Автора 2026-12-20 а также
+указание: «для наблюдения за субагентами нужно ввести форматы их футеров,
+проверить концептуальную целостность»). Наблюдение за субагентами в TUI:
+`I-22`, `ADR-0026`, план `0072` (`WE-0075`), `REQ-AGENT-004/005`,
+`REQ-TUI-030..032`, `AC-TUI-04`. Решения: (1) только наблюдение —
+ввод в субагента невозможен, редактор скрыт, `Esc` возвращает основную
+вкладку; `Esc` в основной вкладке прерывает весь ход, per-subagent
+`interrupt` — не в MVP; (2) live-наблюдение через события ядра
+(`AgentID`/`AgentRole`/`SubagentInfo`, `EventSubagentStart/End`,
+`SubagentRequest.ID`/`Emit`, `Options.SubagentEvents`) без персистентности
+транскриптов (child-сессии — отдельный ADR/план позже); транскрипт —
+bounded-буфер в памяти TUI (≤ 2000 строк на субагента), очищается по
+завершении хода; (3) клавиши `app.subagent.picker` (`Alt+A`),
+`app.subagent.next`/`prev` (`Alt+]`/`Alt+[`), `app.subagent.tab1..tab9`
+(`Alt+1..9`, `tab1` — main), `Esc` — назад; `Alt+←/→` заняты редактором
+(pi-паритет); мышь — клик по бейджу `sub:` (пикер) и по полосе вкладок;
+(4) расход субагентов входит в usage и лимиты сессии (`BUG 0037`), в т.ч.
+стоимость/энергия по тарифу модели субагента (`Pricing` в
+`core.Options` субагента). Форматы футеров (`SPEC-T` §2.1.9, словарь —
+как `REQ-TUI-029`: `TX/RX` — байты запроса/ответа LLM, `TXtok/RXtok` —
+входные/выходные токены, токены `K`/`M`, байты `bytesize`, `rate` —
+`%.1ftok/s`, время `M:SS`/`H:MM:SS`, статусы
+`running|done|error|timeout|aborted`): футер main — `sub:<running>/<total>`
+в busy-строке 2 перед `[Esc abort]` и `sub:<total>` в строке 2 ввода после
+`rules:<N>`, только при наличии субагентов в текущем ходу и если строка
+помещается в `cols` (fit-or-drop), в компактном футере опускается, новый
+ход сбрасывает счётчик; полоса вкладок `1 main | 2 <id> <роль> <глиф> | …`
+(глифы `● ✓ ✗ ○`, активная — `accent`, при нехватке ширины — `+N`), только
+при субагентах или в наблюдении; футер наблюдения (вкладка субагента),
+полный (80x24+): строка 1
+`sub:<id>  role:<роль>  model:<модель>  status:<статус>  step:<N>/<M>  time:<время>`
+(поля опускаются с конца `time:` → `step:` → `role:`; `sub:`, `model:`,
+`status:` — всегда), строка 2
+`RXtok:<out>  TXtok:<in>  TX:<..>  RX:<..>  <rate>tok/s  cost:<..>  read-only  Esc:back  Alt+[/] tab`
+(хвостовые необязательные поля — только если влезают; после завершения
+субагента `rate` отсутствует, статус/время/счётчики финальные; вкладка
+живёт до конца хода); компактный — одна строка
+`sub:<id> <роль> <статус>  RXtok:<out> TXtok:<in>`; пикер «Субагенты» —
+dock-список `subagents> `, элементы
+`<id> <роль>  <статус>  <step:N/M>  <время>  RXtok:  TXtok:  <rate>  TX:  RX:  cost:  tool:  depth:`
+(необязательные части опускаются), live-обновление с сохранением выбора
+по `id`, `Enter` — наблюдение, `Esc` — закрыть, пусто — `no subagents`.
+`ctx` для субагента в MVP не выводится (нет источника в `Result.Usage`).
+
+`D-106` ПРИНЯТО 2026-12-21 (указание Автора: «Я думаю нужна доработка
+ядра. "Тихая остановка" - плохой путь» после разбора сессии
+`20261220-183929-13f435cf2d3d`: модель вернула tool-call в тексте
+`<tool_calls><tool_invoke name="..."><parameter ...>` вместо
+структурированного `tool_use`, ядро приняло это за финальный ответ и
+молча завершило ход). Ядро MUST NOT считать весь текст такого
+распознаваемого конверта финальным ответом: валидные вызовы
+нормализуются в структурированные `tool_use` (XML-сущности, типы по JSON
+Schema, уникальные id), проходят обычные права/approval/redaction/лимиты
+и продолжают цикл; некорректный/неполный/неподдерживаемый конверт даёт
+явную ошибку `core: model returned textual tool-call markup ...; not
+executed: ...` без исполнения, с сохранением usage/частичной истории.
+Обычный текст с упоминанием тегов (не весь ответ — конверт) остаётся
+финальным ответом. TUI использует `EventTurnEnd.Delta` как источник
+истины: пустой Delta снимает стримленный конверт и не коммитит его в
+транскрипт. Решение: `REQ-LLM-016`, `REQ-SEC-038`, `SPEC-T` §5.7,
+`TRACE*.tsv`, `TUI-CHECKS.tsv` (`UI-046`), план `0074`, bug `0041`;
+реализация — `internal/core/text_tool_calls.go`, `internal/core/agent.go`,
+`internal/tui/tui.go`; тесты `TestParseTextualToolCallEnvelope*`,
+`TestCoerceTextualParameter`, `TestRunRecoversTextualToolCalls`,
+`TestRunMalformedTextualToolCallIsExplicitError`,
+`TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, tmux `UI-046`.
+
+`D-107` ПРИНЯТО 2026-12-21 (указание Автора выполнить догонный план 0073
+полностью). `OPEN-03` закрыт для 0.0.1: формат сессий — JSONL с
+обязательным экспортом/импортом, SQLite не входит в MVP и может быть
+добавлен после 0.0.1 при необходимости. Затрагивает `SPEC-B` §3
+(«SQLite — опционально/после MVP») и `SPEC-I`; реализация не требуется.
+
+`D-108` ПРИНЯТО 2026-12-21 (в рамках выполнения плана 0073, срез S5).
+Расширенные RPC-команды `we run --mode rpc` сверх минимального набора MVP
+(`initialize`, `prompt`, `abort`, `shutdown`, корреляция `id`) не входят
+в MUST 0.0.1 и остаются открытым направлением после 0.0.1
+(`SPEC-D` §7). Минимальный набор и JSONL-контракт полностью реализованы
+и покрыты тестами; новые команды потребуют отдельного `REQ/AC` при
+развитии RPC.
+
+`D-109` ПРИНЯТО 2026-12-21 (указание Автора: «добавить команды /ls /pwd
+для выполнения ls и pwd… Еще у нас нет обработки @ как в pi и opencode
+при вводе. Давай откорректируем спецификацию и при необходимости план
+0073»; уточнение: «Команда /ls должна принимать те же аргументы, что и
+ls (обычно -l или -h)»). Введено требование `REQ-TUI-033` (`MUST`):
+встроенные TUI slash-команды `/pwd` (абсолютный путь cwd сессии, без
+аргументов) и `/ls [ls-аргументы...]` — те же аргументы, что и `ls`
+(`-l`, `-h`, `-a`, `-1`, `-R`, `--` и др.), argv без shell в системную
+`ls` из `PATH` с cwd сессии, ведущий `~/` в путях раскрывается,
+встроенный fallback при отсутствии `ls`, `-h`/`--help` у `/ls` НЕ
+перехватываются как справка `we` (`/help /ls`), вывод — служебный блок
+транскрипта (≤200 строк + `... +N more`, ошибка `error: ls: ...`),
+read-only, без LLM/approval для явного ввода. Уточнён `REQ-TUI-024`
+(`MUST`, pi/opencode-паритет `@` при вводе): рекурсивный fuzzy-поиск по
+дереву рабочей папки сессии (при префиксе с путём — указанный каталог,
+`~/`, абсолютный; скрытые включаются, `.git` исключается, `.gitignore`
+соблюдается, ≤20 кандидатов, ранжирование как в pi: точное имя → префикс
+имени → подстрока имени → подстрока пути, каталоги выше, меньшая
+глубина/длина), элемент меню — имя + описание-путь, асинхронное/
+отменяемое сканирование с fallback на текущий каталог; цикл
+`Tab`/`Shift+Tab` без автопробела/закрытия (`REQ-TUI-012/022`), каталог
+`@dir/`, файл `@path`/`@"..."`, раскрытие при отправке (текст/изображение)
+сохраняются. Затрагивает `SPEC.md` (`REQ-TUI-012/022/024/033`,
+`§4.2`), `SPEC-T` §2.1.4/§4.2/§5.2/§6, `SPEC-V`, `SPEC-D` §3,
+`SPEC-Q` (`AC-TUI-01`), `SPEC-H`, `SPEC-G`, `TRACE-MAP.tsv`/`TRACE.tsv`
+(`REQ-TUI-024` `PARTIAL`, `REQ-TUI-033` `OPEN` — реализация не начата),
+`EVIDENCE.tsv`, `PARITY.tsv` P-004, план `0073` (новый срез S7,
+счётчики C17–C18). Реализация — отдельным срезом S7 по указанию Автора;
+наблюдение о текущем коде: `@`-автодополнение уже есть, но ищет только
+по текущему каталогу (`internal/tui/layout.go` `fileCompletions`).
+
+`D-110` ПРИНЯТО 2026-12-21 (указание Автора: «создать MCP расширение для
+самого себя для доступа к firefox»). Добавлен встроенный stdio
+MCP-сервер Firefox (`we mcp-server firefox`, WebDriver BiDi на
+`127.0.0.1`, без Node.js/Python) и расширение `extensions/firefox`
+(`runtime: mcp`, `entry: servers.yaml`). Сервер лениво запускает Firefox
+с выделенным профилем `~/.we/firefox-profile` (`0700`) на свободном порту
+или подключается к слушающему `--remote-debugging-port` по `--port`,
+поддерживает `--headless`/`--visible`, `WE_FIREFOX_BIN`/
+`WE_FIREFOX_PROFILE`, завершает сессию и запущенный им процесс по EOF;
+инструменты: `browser_status`, `browser_tabs`, `browser_navigate`,
+`browser_snapshot` (короткие refs `e1…`), `browser_click`,
+`browser_type`, `browser_evaluate`, `browser_screenshot`, `browser_wait`;
+вывод в stdout — только MCP JSON-RPC. Настройка:
+`we config mcp add firefox --builtin firefox`. Расширения `runtime: mcp`
+теперь загружают `entry` манифеста как `mcp.Config` в `we run`/TUI/
+`we doctor`: пользовательские расширения → доверенные проектные → явный
+`mcp.yaml`; `--no-extensions` отключает серверы расширений. Решения:
+`REQ-MCP-002`, `AC-MCP-01`, `SPEC-D` §2.3/§5.4, `TRACE-MAP.tsv`,
+план `0075`, `WE-0077`, протокол `doc/ai/qa/0024.firefox-mcp.md`.
+Ограничения: одна активная BiDi-сессия на Firefox; обычный Firefox без
+`--remote-debugging-port` не управляется; snapshot — top-level DOM без
+iframe/shadow DOM (остальное через `browser_evaluate`); содержимое
+страниц — недоверенный ввод.
+
+`D-111` ПРИНЯТО 2026-12-21 (указания Автора: встроенный MCP-сервер
+противоречит лёгкости `we`, такого сервера нет в исходной SPEC; код пока
+не удалять, отключить от сборки; важно понять, как делать MCP-расширения
+для `we` на примере Firefox без модификации исполняемого файла `we`).
+`D-110` в части встроенного сервера ЗАМЕНЕНО (история сохранена):
+`we` — только MCP-клиент, основной исполняемый файл MUST NOT содержать
+встроенные MCP-серверы/браузерную автоматизацию/подкоманду
+`we mcp-server`; из сборки убраны регистрация `mcp-server`, флаг
+`we config mcp add --builtin` и справка/man встроенного сервера; код
+`internal/firefox`/`internal/cmd/mcp_server.go` сохранён за build-тегом
+`we_firefox_mcp` и в сборку не входит. MCP-расширение —
+`manifest.yaml` + `entry` (`servers.yaml` с `mcp.Config`) + внешний
+процесс/endpoint; подключение/замена сервера (включая Firefox) MUST НЕ
+требовать изменения и пересборки `we`. Firefox-сервер выносится в
+отдельный внешний модуль/исполняемый файл `we-mcp-firefox` (stdlib Go,
+без импорта `we`), пакет `extensions/firefox` запускает его через
+`servers.yaml`; допустим сторонний сервер (например `@playwright/mcp
+--browser firefox`). Решения: ADR-0027, research `0013`, `REQ-MCP-002`,
+`AC-MCP-01`, `SPEC-D` §2.3/§5.4, план `0076`, `WE-0078`,
+`extensions/firefox`. См. также `doc/ai/research/0013.external-mcp-opencode-pi.md`.
+
+`D-112` ПРИНЯТО 2026-12-21 (указание Автора: «Почему я должен писать
+`/config config` — это масло масляное. Я бы хотел писать `/config
+reduction`, а не `/config config reduction`»; исправление начинается со
+SPEC). Ветка `config` (`config.yaml`) в дереве `we config`/`/config`
+становится неявной веткой по умолчанию: корень `we config`/`/config`
+открывает её дерево (в TUI и интерактивном CLI), её операции вызываются
+без повторения токена `config` — `we config redaction status|preview`,
+`/config redaction status|preview`, `/config show|validate|reload`;
+остальные ветки выбираются по имени (`/config models`, `/config keys`,
+`/config mcp`, `/config permissions`, `/config trust`, `/config auth`,
+`we config <ветка> ...`). Токен `config` как ветка ввода удалён:
+`we config config ...`/`/config config ...` завершаются ошибкой с
+подсказкой канонической формы (CLI — код 2) без исполнения, алиасы не
+вводятся; канонический путь листа `<ветка>:<путь-по-схеме>`
+(`config:theme`, `config:redaction.disable`, `models:default-model`) и
+формы `get|set|unset <ветка:путь> [<значение>]`, `show [<цель>]` не
+меняются; `Esc` на корне открытой ветки закрывает меню без записи.
+Решения: ADR-0028 (уточняет ADR-0022 §3.1/§3.2), `REQ-TUI-005`
+(уточнение), `REQ-TUI-015/028`, `SPEC-D` §2.4b/§2.4c, `SPEC-C` §4.0b,
+`SPEC-T` §4.2, `SPEC-V`, `SPEC-F` `REQ-SEC-046`, `SPEC.md` `REQ-CFG-020`
+(исправлена устаревшая форма `/config config:http-proxy` →
+`/config get config:http-proxy`), `TRACE-MAP.tsv`/`TRACE.tsv`
+(`REQ-SEC-046`), план `0077`, протокол
+`doc/ai/qa/0028.config-branch-implicit.md`.
+
+`D-113` ПРИНЯТО 2026-12-21 (указания Автора: «При наблюдении за Агентами
+хотелось бы иметь возможность посмотреть полный промпт задания ему
+выданный… выводить его в том же поле, что и на обычных вкладках
+находится поле ввода… В скрытом режиме должна отображаться одна
+разделительная линия, в развернутом — две (промпт субагента МЕЖДУ
+линиями)… скрытие/разворачивание горячей клавишей (Alt-Up/Down) или
+кликом мыши по нижней линии с надписью `hide`/`expand`»; «должна быть
+возможность закрыть вкладки тех субагентов, которые полностью
+отработали»). Вкладка наблюдения получает панель промпта задания
+(`REQ-TUI-035`): скрытый режим — одна линия `─ expand ─…` над полосой
+вкладок, развёрнутый — две линии `─ prompt ─…`/`─ hide ─…` с полным
+текстом задания между ними; переключение — `app.subagent.prompt` (умолч.
+`Alt+Down`) и клик левой кнопкой мыши по нижней линии; текст берётся из
+аддитивного `SubagentInfo.Prompt` (маскируется redaction-движком, в
+JSONL `subagent.prompt`, debug-логи/audit — без промпта), санитизируется
+и переносится по `cols` без редактирования/курсора; полоса вкладок и
+футер остаются на прежних строках от низа (`REQ-TUI-034`). Вкладки
+полностью завершившихся субагентов (`done`/`error`/`timeout`/`aborted`,
+включая завершённых вложенных) закрываются действием
+`app.subagent.close` (умолч. `Alt+W`): на вкладке субагента — закрыть и
+вернуться на main, на main — закрыть все завершённые; `running`-вкладка
+не закрывается; закрытые удаляются из полосы/пикера/состояния, бейдж и
+нумерация пересчитываются, пустой список скрывает полосу/бейдж
+(`REQ-TUI-036`); история/usage main не меняются. Решения: ADR-0026 §7,
+`REQ-AGENT-005` (уточнение), `REQ-TUI-032/034/035/036`, `SPEC-T` §2.1.9
+д/е и §3.2, `SPEC-D` §7, `AC-TUI-04`, план `0078`, протокол
+`doc/ai/qa/0029.subagent-prompt-view.md`, `UI-057`/`UI-058`.
+
+`D-114` ПРИНЯТО 2026-12-21 (устранение BUG 0045). Застой инструментов:
+подпись batch'а `tool_use` (имя + канонические аргументы) и результата
+(`is_error` + SHA-256 нормализованного контента); при
+`progressStallRepeatLimit = 3` подряд одинаковых подписях — ранняя
+остановка до `max-steps` со статусным сообщением `Stopped early:
+progress stall...` (не ошибка, D-90-стиль), частичная история/usage
+сохраняются. Причина fallback финализации (`empty_response`/
+`provider_error`) добавляется в статусный текст и эмитится событиями
+(`EventTurnEnd`, extension `message_end`/`turn_end`/`finalization_fallback`)
+без изменения контракта `core.Result` и формата JSONL; `DefaultMaxSteps`,
+граница `MaxSteps+1` и `REQ-SEC-038` не ослаблены. Решения:
+`internal/core/agent.go`, `const.go`, `loop.go`, `REQ-SEC-038`, `SPEC-T`
+§2.1.7, `SPEC-D` §5.6; тесты
+`TestRun_RepeatedIdenticalToolCallsTriggerProgressGuard`,
+`TestRun_RepeatedToolCallsWithChangingResultsDoNotStall`,
+`TestRun_FinalizationProviderErrorIsObservable`,
+`TestRun_FinalizationEmptyFallback`,
+`TestRun_ParallelSubagentRepeatedBatchTriggersProgressGuard`; BUG 0045.
+
+`D-115` ПРИНЯТО 2026-12-21 (устранение BUG 0046). Таймаут LLM для
+streaming — не суммарный `http.Client.Timeout`: бюджет подключения/TLS и
+ожидания заголовков на транспорте + idle-таймаут между событиями потока
+с классифицированной ошибкой `TimeoutError` (`IsTimeout`); активный поток
+с дельтами MUST NOT обрываться по суммарному времени ответа; для
+не-streaming — суммарный бюджет; отмена пользователем через `context`
+остаётся `context canceled`/`aborted`; `Retryable` не повторяет
+`TimeoutError`. `timeout.requestMs`/`limits.llm-timeout-seconds` задают
+бюджет, `timeout.connectMs` — подключение/TLS, `timeout.idleMs` — простой
+между событиями (0 = бюджет запроса). Решения: `internal/llm/timeout.go`,
+адаптеры Anthropic/OpenAI/Google/Ollama, `internal/cmd/limits.go`,
+`REQ-LLM-010`, `doc/manual/guide.{ru,en}.md`; тесты
+`internal/llm/stream_timeout_test.go`, `internal/cmd/limits_timeout_test.go`;
+BUG 0046.
+
+`D-117` ПРИНЯТО 2026-12-21 (указание Автора: предусмотреть в руководстве
+по эксплуатации раздел с описанием API для MCP — два подхода: внешний
+процесс, как `we-mcp-firefox`, и расширения на Lua; создать отдельный
+документ, описывающий оба способа написания расширений, в Markdown, с
+артефактом PDF по `make docs` рядом с `manual.pdf` RU/EN; записать в
+SPEC и создать план). Требования: `REQ-DOC-011` (раздел об API MCP и
+ссылке на руководство автора расширений в manual), `REQ-DOC-012`
+(отдельное руководство автора расширений `doc/manual/extensions.{ru,en}.md`
+с PDF `extensions.pdf`/`extensions.en.pdf` рядом с manual в
+`dist/docs/<version>/`), `AC-DOC-05`; контракт внешнего MCP-сервера и
+Lua-путь — `SPEC-D` §5.4; дерево/релиз — `SPEC-N`/`SPEC-M`. План —
+`doc/ai/plans/0080.plan-extensions-mcp-guide.md` (`WE-0082`, ВЫПОЛНЕНО);
+реализация документации и сборки PDF — по плану. Номер `D-115` занят
+решением по BUG 0046, `D-116` — по BUG 0049, поэтому решение 0080
+перенумеровано в `D-117`.
+
+
+`D-116` ПРИНЯТО 2026-12-21 (устранение класса BUG 0049, повтор 0041/0044; номер `D-114` из проекта плана 0079 занят BUG 0045). Текстовые tool-call конверты модели/шлюза (XML и DSML с серией `｜`/`|` любого числа, пробелами и ведущим пояснением) MUST нормализоваться в структурные `tool_use` (`ContentBlock.Textual=true`, уникальные `id=call_text_<seq>_<n>`, JSON-строки) в одном модуле `internal/llm/textual_tool_calls.go` на границе LLM-слоя — во всех 4 провайдерах и в streaming (`textualToolCallStreamGate` holdback) и полном ответе; сырая разметка не стримится и не коммитится; malformed/неполный/лимиты 1 MiB/64/128 — явная ошибка `llm:`/`core:` без исполнения; `internal/core` приводит типы по JSON Schema инструмента в обычном пути прав/approval/redaction/лимитов, содержит fail-loud guard для остаточного маркера и не имеет своего распознавателя форм; `Message`/`Request` не меняются; наблюдаемость `llm.textual_tool_call`/`llm.textual_tool_call_error` без аргументов. Решения: `REQ-LLM-016`, `AC-LLM-01`, ADR-0029, `SPEC-D` §6, `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`, корпус `internal/llm/testdata/textual-toolcalls/`, матрица `doc/ai/qa/TEXTUAL-TOOLCALL-MATRIX.tsv`, гейты `make textual-toolcall-check`, тесты `TestTextualToolCall*`/`FuzzTextualToolCallNormalize`/`TestRun*TextualToolCall*`; BUG 0049.

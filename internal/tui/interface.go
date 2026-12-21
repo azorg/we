@@ -25,8 +25,17 @@ type Streams struct {
 // model and approver. It is provided by cmd/we so the TUI reuses the core.
 type Executor func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, mode core.PermissionMode, modelRef string, approver core.Approver, onEvent func(core.Event)) (core.Result, error)
 
+// QueueController exposes the core Agent steering/follow-up queues to the
+// TUI without keeping a duplicate queue in the UI layer.
+type QueueController interface {
+	Steer(prompt string, attachments []llm.ContentBlock) error
+	FollowUp(prompt string, attachments []llm.ContentBlock) error
+	QueuedPrompts() (steering, followUps []string)
+	DequeueQueues() (steering, followUps []string)
+}
+
 // Previewer builds a masked provider request preview without sending it.
-type Previewer func(prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
+type Previewer func(ctx context.Context, prompt string, attachments []llm.ContentBlock, history []llm.Message, modelRef string) (string, error)
 
 // Summarizer asks the selected model for a compaction summary.
 type Summarizer func(ctx context.Context, modelRef, prompt string) (string, error)
@@ -50,49 +59,75 @@ type Options struct {
 	Thinking    string
 	Mode        core.PermissionMode
 	Executor    Executor
+	Queue       QueueController
 	Previewer   Previewer
 	Summarizer  Summarizer
+
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
+
 	// UIHost is the shared UI bridge used by extension UI API calls.
-	UIHost       *UIHost
-	SessionStore *sessionpkg.FileStore
+	UIHost *UIHost
+
+	// ExtensionEvent delivers lifecycle events (session_*, model_select,
+	// thinking_level_select, user_bash) to extension hooks.
+	ExtensionEvent func(name string, payload map[string]any)
+	SessionStore   *sessionpkg.FileStore
+
 	// InitialSession preloads an existing or forked session into the TUI.
 	InitialSession *sessionpkg.Session
+
 	// SessionName sets the display name for a newly started session.
 	SessionName string
+
 	// Resume opens the interactive session picker on startup.
 	Resume bool
+
 	// ModelsPatterns limits the model picker and Ctrl+P cycling to matches.
 	ModelsPatterns []string
+
 	// ExtensionPaths loads explicit extension paths (--extension/-e).
 	ExtensionPaths []string
+
 	// NoExtensions disables extension discovery but still honors explicit paths.
 	NoExtensions bool
+
 	// SkillPaths loads explicit skill files/directories (--skill).
 	SkillPaths []string
+
 	// NoSkills disables skill discovery but still honors explicit paths.
 	NoSkills bool
+
 	// PromptPaths loads explicit prompt template files/directories.
 	PromptPaths []string
+
 	// NoPrompts disables prompt template discovery but honors explicit paths.
 	NoPrompts bool
+
 	// ThemePaths loads explicit theme files/directories (--theme).
 	ThemePaths []string
+
 	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
 	NoThemes bool
+
 	// InitialTheme overrides the initial theme for this run (--use-theme).
 	InitialTheme string
+
 	// NoMCP disables MCP startup and hides MCP from startup resource sections.
 	NoMCP bool
+
 	// NoTools disables extension/tool loading and hides tool extensions.
 	NoTools bool
+
 	// NoContextFiles excludes AGENTS.md/CLAUDE.md context instructions.
 	NoContextFiles bool
+
 	// MCPResources lists loaded MCP servers with scope for startup sections.
 	MCPResources []string
+
 	// ProjectTrusted overrides the stored project trust decision when non-nil.
 	ProjectTrusted *bool
+
 	// SkipSetupWizard disables auto-opening the setup wizard on missing config.
 	SkipSetupWizard bool
 }

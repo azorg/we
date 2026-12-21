@@ -16,6 +16,7 @@ import (
 
 type captureClient struct {
 	reqs []llm.Request
+
 	// next builds responses based on captured request count.
 	next func(n int, req llm.Request) *llm.Response
 }
@@ -87,6 +88,94 @@ func TestRun_RedactionAtModelBoundaryAndDecodeOnReceive(t *testing.T) {
 	stored, _ := json.Marshal(res.Messages)
 	if strings.Contains(string(stored), "alice@example.com") {
 		t.Errorf("stored messages leaked raw email: %s", stored)
+	}
+}
+
+func TestRun_ExplicitMarkerAndEscapedMarker(t *testing.T) {
+	dir := t.TempDir()
+	e := redact.NewDefault()
+	var capture captureClient
+	capture.next = func(n int, req llm.Request) *llm.Response {
+		if n == 1 {
+			return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "use my-login and #hide[literal]"}}}
+		}
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+	}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess,
+		Client: &capture, Redaction: e,
+	}, `use #hide[my-login] and \#hide[literal]`)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	raw, _ := json.Marshal(capture.reqs[0].Messages)
+	if strings.Contains(string(raw), "my-login") {
+		t.Fatalf("explicit marked login leaked to provider: %s", raw)
+	}
+	if !strings.Contains(string(raw), "#hide[literal]") {
+		t.Fatalf("escaped literal marker not sent literally: %s", raw)
+	}
+	if !strings.Contains(res.Text, "my-login") || !strings.Contains(res.Text, "#hide[literal]") {
+		t.Fatalf("final text not restored: %q", res.Text)
+	}
+}
+
+func TestToolCallWithUnresolvedPlaceholderRejected(t *testing.T) {
+	dir := t.TempDir()
+	e := redact.NewDefault()
+	unknown := "__WE_deadbeef_PATH_99__"
+	var capture captureClient
+	capture.next = func(n int, req llm.Request) *llm.Response {
+		if n == 1 {
+			return &llm.Response{Content: []llm.ContentBlock{{
+				Type: "tool_use", ID: "c1", Name: "bash",
+				Input: json.RawMessage(`{"command":"echo ran > marker.txt; echo ` + unknown + `"}`),
+			}}}
+		}
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}}
+	}
+	var events []Event
+	_, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess,
+		Client: &capture, Redaction: e,
+		OnEvent: func(ev Event) { events = append(events, ev) },
+	}, "run the command")
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(dir, "marker.txt")); !os.IsNotExist(statErr) {
+		t.Fatalf("tool with unresolved placeholder was executed (stat err = %v)", statErr)
+	}
+	if len(capture.reqs) != 2 {
+		t.Fatalf("requests = %d, want 2", len(capture.reqs))
+	}
+	msgs := capture.reqs[1].Messages
+	results := msgs[len(msgs)-1].Content.([]llm.ContentBlock)
+	if len(results) != 1 || !results[0].IsError {
+		t.Fatalf("tool result = %+v, want IsError", results)
+	}
+	if !strings.Contains(results[0].Content, "unresolved redaction placeholder") || !strings.Contains(results[0].Content, unknown) || !strings.Contains(results[0].Content, "tool not executed") {
+		t.Errorf("error result = %q", results[0].Content)
+	}
+	var sawStart, sawEnd, sawError bool
+	for _, ev := range events {
+		switch ev.Type {
+		case EventToolStart:
+			if ev.Tool == "bash" {
+				sawStart = true
+			}
+		case EventToolEnd:
+			if ev.Tool == "bash" && ev.IsError {
+				sawEnd = true
+			}
+		case EventError:
+			if ev.Tool == "bash" && strings.Contains(ev.Output, "unresolved redaction placeholder") {
+				sawError = true
+			}
+		}
+	}
+	if !sawStart || !sawEnd || !sawError {
+		t.Errorf("events = %+v, want tool start/error/end for rejected call", events)
 	}
 }
 

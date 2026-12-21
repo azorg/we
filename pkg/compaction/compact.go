@@ -19,11 +19,11 @@ func Compact(messages []llm.Message, opts Options) Result {
 		keep = keepRecentByTokens(messages, opts.KeepRecentTokens)
 	}
 	if keep <= 0 {
-		keep = 6
+		keep = DefaultKeepRecent
 	}
 	maxSnippet := opts.MaxSnippetChars
 	if maxSnippet <= 0 {
-		maxSnippet = 160
+		maxSnippet = DefaultMaxSnippetChars
 	}
 	if len(messages) <= keep {
 		return Result{Messages: append([]llm.Message(nil), messages...), Removed: 0, Kept: len(messages)}
@@ -73,7 +73,7 @@ func estimateMessageTokens(m llm.Message) int {
 	if n == 0 {
 		return 1
 	}
-	return (n + 3) / 4
+	return (n + tokenRoundAdd) / charsPerToken
 }
 
 func keepRecentByTokens(messages []llm.Message, budget int) int {
@@ -112,8 +112,8 @@ func SummaryPrompt(removed []llm.Message, instructions string) string {
 	for _, m := range removed {
 		text := strings.Join(strings.Fields(messageText(m)), " ")
 		runes := []rune(text)
-		if len(runes) > 2000 {
-			text = string(runes[:2000]) + "…"
+		if len(runes) > DefaultSummarySnippetRunes {
+			text = string(runes[:DefaultSummarySnippetRunes]) + "…"
 		}
 		fmt.Fprintf(&b, "- %s: %s\n", m.Role, text)
 	}

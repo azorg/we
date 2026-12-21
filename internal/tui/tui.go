@@ -12,8 +12,8 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/azorg/we/internal/cliui"
@@ -21,7 +21,6 @@ import (
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
-	"github.com/azorg/we/internal/policy"
 	"github.com/azorg/we/internal/redact"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
@@ -39,6 +38,8 @@ type session struct {
 	history               []llm.Message
 	mode                  core.PermissionMode
 	modelRef              string
+	webToolsEnabled       bool
+	setupIncomplete       bool
 	lang                  i18n.Lang
 	cfg                   config.Config
 	permissions           *perm.Service
@@ -46,12 +47,14 @@ type session struct {
 	exited                bool
 	rawReader             *bufio.Reader
 	lineReader            *bufio.Reader
+	kittyKeys             bool
+	terminalPalette       TerminalPalette
 	themeName             string
 	theme                 Theme
 	colors                bool
-	menu                  bool
-	menuStage             string
 	cursor                int
+	preferredVisualCol    int
+	preferredVisualSet    bool
 	hist                  []string
 	histIdx               int
 	draft                 string
@@ -63,6 +66,7 @@ type session struct {
 	lastEscape            time.Time
 	thinking              string
 	rawMode               bool
+	regularMode           bool
 	store                 *sessionpkg.FileStore
 	sess                  *sessionpkg.Session
 	lastResp              string
@@ -83,8 +87,12 @@ type session struct {
 	mouse                 bool
 	editorRow             int
 	editorCol             int
+	jumpRow               int
+	jumpCol               int
+	jumpWidth             int
 	pendingKeyAction      string
 	usage                 core.Usage
+	liveUsage             core.Usage
 	skills                []ext.Skill
 	prompts               []ext.Prompt
 	busy                  bool
@@ -94,6 +102,7 @@ type session struct {
 	iterRXBytes           int
 	iterTXToks            int
 	iterRXToks            int
+	tps                   tokenRateTracker
 	spinner               int
 	retryAttempt          int
 	retryTotal            int
@@ -102,29 +111,87 @@ type session struct {
 	execDone              chan execOutcome
 	execCancel            context.CancelFunc
 	pendingApproval       *approvalCall
-	queued                []string
-	followUps             []string
+	trustMenu             *trustMenu
+	queue                 QueueController
 	picker                string
 	pickerItems           []string
+	pickerRefs            []string
 	pickerTree            []int
+	pickerSubagentIDs     []string
 	pickerIdx             int
+	pickerSessionQuery    string
+	pickerSessionCurrent  bool
+	pickerSessionNamed    bool
+	pickerSessionSort     string
+	pickerSessionPaths    bool
+	pickerMode            string
+	pickerConfirmID       string
+	pickerRenameID        string
+	pickerRenameInput     []rune
+	pickerNotice          string
+	treeFilterMode        string
+	treeFold              bool
+	treeShowTime          bool
+	treeQuery             string
+	treeLabels            map[int]string
+	treeLabelTimes        map[int]string
+	subagents             map[string]*subagentState
+	subagentOrder         []string
+	observing             string
+	subBadgeRow           int
+	subBadgeCol           int
+	subBadgeWidth         int
+	subBadgeFooterLine    int
+	tabHits               []tabHitZone
+	subPromptExpanded     bool
+	subPromptRuleRow      int
 	wizard                bool
 	wizardStep            int
 	wizardData            map[string]string
+	wizardSteps           []wizardStep
+	wizardDefaults        map[string]string
+	wizardTabMatches      []string
+	wizardTabIdx          int
+	wizardTabLast         string
+	energyWizard          bool
+	energyMode            string
+	energyModelRef        string
+	energyData            map[string]string
+	energySteps           []energyPrompt
+	energyStep            int
 	execEvents            chan core.Event
 	streamText            string
+	streamCommitted       bool
+	chatGroup             string
+	intermediateOpen      bool
 	streamThinking        string
 	toolEntries           []toolEntry
 	toolExpanded          bool
 	thinkingExpanded      bool
 	hideThinking          bool
+	atMu                  sync.Mutex
+	atCache               *atCache
+	atForceSync           bool
+
 	completionKey         string
 	completionIdx         int
 	completionDismissed   bool
+	completionCycle       cliui.CompletionCycle
+	completionCycleActive bool
+	completionCyclePrefix string
+	completionCycleBase   string
+	completionCycleSuffix string
+	completionCycleStart  int
+	completionCycleToken  string
+	completionCycleItems  []completionItem
+	completionCycleAll    []completionItem
+	cfgMenu               *configMenuState
+	modelMenu             *modelMenuState
 	editorTop             int
 	undoStack             []editSnapshot
 	redoStack             []editSnapshot
 	trustPrompt           bool
+	trustRetry            bool
 	ui                    *UIHost
 	searchOpen            bool
 	searchQuery           string
@@ -133,6 +200,13 @@ type session struct {
 	lastFrame             []string
 	lastFrameCols         int
 	lastFrameRows         int
+	renderedAll           []string
+	renderedStart         int
+	renderedVisible       int
+	renderedPromptLines   []int
+	renderedCols          int
+	scrollbarShown        bool
+	selection             textSelection
 	modelPatterns         []string
 	skillPaths            []string
 	noSkills              bool
@@ -189,15 +263,11 @@ func (app) Run(ctx context.Context, opts Options) error {
 		opts.Mode = core.PermissionChat
 	}
 	if opts.Redaction == nil {
-		opts.Redaction = redact.New(redact.Options{
-			Enabled:   opts.Config.Redaction.Enabled,
-			Entities:  opts.Config.Redaction.Entities,
-			Allowlist: opts.Config.Redaction.Allowlist,
-			Tags:      opts.Config.Redaction.Tags,
-		})
+		opts.Redaction = redact.New(redactionOptionsFromConfig(opts.Config))
 	}
 	s := &session{
 		opts:        opts,
+		queue:       opts.Queue,
 		out:         opts.Streams.Stdout,
 		mode:        opts.Mode,
 		modelRef:    opts.ModelRef,
@@ -230,7 +300,6 @@ func (app) Run(ctx context.Context, opts Options) error {
 		s.ui = NewUIHost()
 	}
 	s.loadResources()
-	s.maybeTrustPrompt()
 	themeName := opts.Config.Theme
 	if strings.TrimSpace(opts.InitialTheme) != "" {
 		themeName = opts.InitialTheme
@@ -238,10 +307,18 @@ func (app) Run(ctx context.Context, opts Options) error {
 	if themeName == "" {
 		themeName = "dark"
 	}
-	theme, ok := s.lookupTheme(themeName)
+	autoTheme := strings.EqualFold(themeName, "auto") || strings.EqualFold(themeName, "automatic")
+	lookupName := themeName
+	if autoTheme {
+		lookupName = "dark"
+	}
+	theme, ok := s.lookupTheme(lookupName)
 	if !ok {
-		themeName = "dark"
+		lookupName = "dark"
 		theme, _ = s.lookupTheme("dark")
+		if !autoTheme {
+			themeName = "dark"
+		}
 	}
 	s.themeName = themeName
 	s.theme = theme
@@ -258,13 +335,30 @@ func (app) Run(ctx context.Context, opts Options) error {
 		if strings.TrimSpace(opts.SessionName) != "" {
 			s.ensureSession().Header.Name = strings.TrimSpace(opts.SessionName)
 		}
+		if s.sess != nil {
+			s.webToolsEnabled = s.sess.WebToolsEnabled()
+		}
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
 		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
-			s.say("setup: " + issue.Reason)
-			s.say("No provider/model credential is configured. Opening the setup wizard; type 'cancel' to skip.")
-			s.say(s.startWizard())
+			s.setupIncomplete = true
+			s.say("warning: LLM is not configured.")
+			if issue.Kind != "models" && issue.Reason != "" {
+				for _, line := range markdown.Wrap("  Reason: "+issue.Reason+".", menuWrapWidth) {
+					s.say(line)
+				}
+			}
+			s.say("  TUI: /config models — connect a provider and model (cancel to skip)")
+			s.say("  CLI: we config models add --provider <name> --model <id> --api-key-stdin")
+			s.say("  CLI: we config auth set --provider <name> --api-key-stdin")
+			s.say("Type /config models to start, or /help for all commands.")
 		}
+	}
+	// LLM access comes first: do not mix the project trust question into
+	// first-run setup. It is asked after setup completes (for example after
+	// /config models saves a working provider/model).
+	if !s.setupIncomplete {
+		s.maybeTrustPrompt()
 	}
 	inFile, inOK := opts.Streams.Stdin.(*os.File)
 	outFile, outOK := opts.Streams.Stdout.(*os.File)
@@ -294,20 +388,451 @@ func (s *session) say(text string) {
 	}
 }
 
+// sayService writes a standalone service/status message block, separated
+// from the preceding transcript content by one blank line.
+func (s *session) sayService(text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	s.ensureBlankLine()
+	s.say(text)
+}
+
+// prependWelcome puts the startup welcome before messages collected during
+// startup and separates them with a blank line so the last welcome section
+// (for example [Skill]) does not visually run into a hint.
+func prependWelcome(welcome, existing []string) []string {
+	if len(welcome) == 0 {
+		return existing
+	}
+	out := append([]string(nil), welcome...)
+	if len(existing) > 0 {
+		out = append(out, "")
+		out = append(out, existing...)
+	}
+	return out
+}
+
+// highlightHintLine colors key actions in startup hints so they stand out
+// from surrounding text without changing the plain-text transcript.
+func (s *session) highlightHintLine(line string) string {
+	if !s.colors || strings.Contains(line, "\x1b[") {
+		return line
+	}
+	if strings.Contains(line, "Trust this project?") {
+		line = strings.ReplaceAll(line,
+			"Type y to allow, or n to deny.",
+			"Type "+Paint("y", s.theme.Success, true)+" to allow, or "+Paint("n", s.theme.Error, true)+" to deny.")
+	}
+	for _, cmd := range []string{"/config", "/help"} {
+		if strings.Contains(line, cmd) {
+			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Prompt, true))
+		}
+	}
+	for _, cmd := range []string{"we config models", "we config auth", "we config set"} {
+		if strings.Contains(line, cmd) {
+			line = strings.ReplaceAll(line, cmd, Paint(cmd, s.theme.Accent, true))
+		}
+	}
+	return line
+}
+
+func isHelpInvocation(line string) bool {
+	fields := splitCommandFields(strings.TrimSpace(line))
+	if len(fields) == 0 {
+		return false
+	}
+	if fields[0] == "/?" || fields[0] == "/help" {
+		return true
+	}
+	if fields[0] == "/ls" {
+		return false
+	}
+	return hasHelpFlag(fields[1:])
+}
+
+func isSlashCommandChar(b byte) bool {
+	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') ||
+		(b >= '0' && b <= '9') || b == '_' || b == '-' || b == ':' || b == '<' || b == '>'
+}
+
+func isSlashCommandBoundary(b byte) bool {
+	return b == ' ' || b == '\t' || b == '(' || b == '[' || b == '{' || b == ',' || b == ';'
+}
+
+// highlightSlashCommands paints /commands in help output with the theme accent
+// color so commands stand out from descriptions and editor keys.
+func (s *session) highlightSlashCommands(line string) string {
+	if !s.colors || strings.Contains(line, "\x1b[") {
+		return line
+	}
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if line[i] == '/' && (i == 0 || isSlashCommandBoundary(line[i-1])) &&
+			i+1 < len(line) && (line[i+1] == '?' || (line[i+1] >= 'a' && line[i+1] <= 'z') || (line[i+1] >= 'A' && line[i+1] <= 'Z') || line[i+1] == '<') {
+			j := i + 1
+			for j < len(line) && isSlashCommandChar(line[j]) {
+				j++
+			}
+			b.WriteString(Paint(line[i:j], s.theme.Accent, true))
+			i = j
+			continue
+		}
+		b.WriteByte(line[i])
+		i++
+	}
+	return b.String()
+}
+
+func (s *session) sayHighlightedCommands(text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	s.ensureBlankLine()
+	s.separateWelcome()
+	for _, line := range strings.Split(text, "\n") {
+		clean := sanitize(line)
+		if s.colors {
+			clean = s.highlightSlashCommands(clean)
+		}
+		s.transcript = append(s.transcript, clean)
+	}
+}
+
+// inputModeIndicator returns the mode label and theme color for the editor
+// frame so modal input modes are visibly distinct from the normal prompt.
+func (s *session) inputModeIndicator() (string, string) {
+	switch {
+	case s.cfgMenu != nil:
+		view := s.configMenuView()
+		label := "Config"
+		if view.Path != "" {
+			label += " " + view.Path
+		}
+		if view.Editing {
+			label += " · TAB cycle, Enter apply, Esc cancel"
+		} else {
+			label += " · TAB cycle, Enter open, Esc back"
+		}
+		return label, s.theme.Accent
+	case s.modelMenu != nil:
+		return "Model · TAB cycle, Enter select, Esc cancel", s.theme.Accent
+	case s.wizard:
+		key := "question"
+		total := len(s.wizardSteps)
+		step := s.wizardStep + 1
+		if total > 0 && s.wizardStep >= 0 && s.wizardStep < total {
+			if s.wizardSteps[s.wizardStep].Key != "" {
+				key = s.wizardSteps[s.wizardStep].Key
+			}
+		} else {
+			total = 1
+			step = 1
+		}
+		label := fmt.Sprintf("Setup wizard %d/%d · %s · Enter=ok, Esc=cancel", step, total, key)
+		if len(wizardChoices(key, s.wizardProviderNames()...)) > 0 {
+			label += ", Tab=complete"
+		}
+		return label, s.theme.Prompt
+	case s.energyWizard:
+		key := "question"
+		total := len(s.energySteps)
+		step := s.energyStep + 1
+		if total > 0 && s.energyStep >= 0 && s.energyStep < total {
+			if s.energySteps[s.energyStep].key != "" {
+				key = s.energySteps[s.energyStep].key
+			}
+		} else {
+			total = 1
+			step = 1
+		}
+		mode := s.energyMode
+		if mode == "" {
+			mode = "setup"
+		}
+		return fmt.Sprintf("Energy %s %d/%d · %s · Enter=ok, Esc=cancel", mode, step, total, key), s.theme.Prompt
+	case s.trustPrompt:
+		return "Trust project · type y or n", s.theme.Warning
+	case s.picker != "":
+		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
+	case s.trustMenu != nil:
+		return "Approval · " + s.trustMenu.stage + " · ?=help", s.theme.Warning
+	case s.pendingApproval != nil:
+		return "Approval · ?=help", s.theme.Warning
+	case s.searchOpen:
+		return "Search · Enter next, Esc close", s.theme.Accent
+	default:
+		return "", ""
+	}
+}
+
+// inputPromptPrefix returns the active wizard question shown before the
+// input text in the editor (and as the line-mode prompt). Questions are
+// displayed inline at the input line instead of at the top of the transcript.
+func (s *session) inputPromptPrefix() string {
+	var prompt string
+	switch {
+	case s.cfgMenu != nil:
+		view := s.configMenuView()
+		if view.Editing {
+			prompt = fmt.Sprintf("config %s value (TAB cycle, Enter=apply, Esc=cancel):", view.Path)
+		} else if view.Path != "" {
+			prompt = fmt.Sprintf("config %s>", view.Path)
+		} else {
+			prompt = "config>"
+		}
+	case s.modelMenu != nil:
+		prompt = "model>"
+	case s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps):
+		prompt = s.wizardSteps[s.wizardStep].Prompt
+	case s.energyWizard && s.energyStep >= 0 && s.energyStep < len(s.energySteps):
+		prompt = s.energySteps[s.energyStep].prompt
+	case s.trustPrompt:
+		prompt = fmt.Sprintf("Project resources found in %s: .we/, AGENTS.md/CLAUDE.md, agents/. Trust this project? Type y to allow, or n to deny. [y/n]:", s.opts.WorkDir)
+		if s.trustRetry {
+			prompt = "Please answer y (trust) or n (deny). " + prompt
+		}
+	case s.trustMenu != nil:
+		if s.trustMenu.mode == "approval" {
+			prompt = "approval>"
+		} else {
+			prompt = "perm>"
+		}
+	}
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" {
+		return ""
+	}
+	if !strings.HasSuffix(prompt, " ") {
+		prompt += " "
+	}
+	return prompt
+}
+
+func (s *session) ensureBlankLine() {
+	if len(s.transcript) > 0 && strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "" {
+		s.transcript = append(s.transcript, "")
+	}
+}
+
+func (s *session) beginUserGroup(line string) {
+	s.ensureBlankLine()
+	s.say("You:")
+	s.say("> " + line)
+	s.chatGroup = "user"
+	s.intermediateOpen = false
+}
+
+func (s *session) ensureIntermediateGroup() {
+	if s.intermediateOpen {
+		return
+	}
+	s.ensureBlankLine()
+	s.say("Intermediate:")
+	s.chatGroup = "intermediate"
+	s.intermediateOpen = true
+}
+
+func (s *session) beginAssistantGroup() {
+	s.ensureBlankLine()
+	s.say("Assistant:")
+	s.chatGroup = "assistant"
+}
+
+func (s *session) userMessageCodes() (string, string) {
+	text := s.theme.UserMessageText
+	if text == "" {
+		text = s.theme.Prompt
+	}
+	return text, s.theme.UserMessageBg
+}
+
+func (s *session) assistantMessageCodes() (string, string) {
+	text := s.theme.AssistantMessageText
+	if text == "" {
+		text = s.theme.Text
+	}
+	return text, s.theme.AssistantMessageBg
+}
+
+func (s *session) intermediateMessageCodes() (string, string) {
+	text := s.theme.IntermediateText
+	if text == "" {
+		text = s.theme.Muted
+	}
+	return text, s.theme.IntermediateBg
+}
+
+func (s *session) paintMessageLine(line, text, bg string, width int) string {
+	code := joinSGR(text, bg)
+	if code == "" {
+		return line
+	}
+	if bg != "" && width > 0 {
+		if gap := width - markdown.VisibleWidth(line); gap > 0 {
+			line += strings.Repeat(" ", gap)
+		}
+	}
+	return Paint(line, code, true)
+}
+
+func (s *session) messageGroupCodes(group string) (string, string) {
+	switch group {
+	case "user":
+		return s.userMessageCodes()
+	case "assistant":
+		return s.assistantMessageCodes()
+	case "intermediate":
+		return s.intermediateMessageCodes()
+	}
+	return "", ""
+}
+
+func boldSGR(code string) string {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return "1"
+	}
+	for _, p := range strings.Split(code, ";") {
+		if strings.TrimSpace(p) == "1" {
+			return code
+		}
+	}
+	return code + ";1"
+}
+
+// speakerLabelText returns the bright bold foreground shared by the You: and
+// Assistant: speaker labels (the same "who is speaking" category).
+func (s *session) speakerLabelText() string {
+	text, _ := s.userMessageCodes()
+	return boldSGR(text)
+}
+
+// applyBaseBackground paints the theme base background across every screen
+// row (including blank cells) when the theme defines Background, so light
+// themes stay readable even on a dark terminal background.
+func (s *session) applyBaseBackground(row string, cols int) string {
+	bg := strings.TrimSpace(s.theme.Background)
+	if !s.colors || bg == "" {
+		return row
+	}
+	seq := "\x1b[" + bg + "m"
+	row = strings.ReplaceAll(row, "\x1b[0m", "\x1b[0m"+seq)
+	if gap := cols - markdown.VisibleWidth(row); gap > 0 {
+		row += strings.Repeat(" ", gap)
+	}
+	return seq + row + "\x1b[0m"
+}
+
+// fillMessageBackground extends an already ANSI-styled line with background
+// spaces up to width so the highlight reaches the end of the row.
+func (s *session) fillMessageBackground(line, bg string, width int) string {
+	if !s.colors || bg == "" || width <= 0 {
+		return line
+	}
+	if gap := width - markdown.VisibleWidth(line); gap > 0 {
+		return line + Paint(strings.Repeat(" ", gap), bg, true)
+	}
+	return line
+}
+
+func insertSoftwareCursor(line string, col int) string {
+	rs := []rune(line)
+	if col < 0 {
+		col = 0
+	}
+	if col >= len(rs) {
+		rs = append(rs, ' ')
+		col = len(rs) - 1
+	}
+	before := string(rs[:col])
+	ch := string(rs[col])
+	after := string(rs[col+1:])
+	return before + "\x1b[7m" + ch + "\x1b[27m" + after
+}
+
 func (s *session) sayMarkdown(text string) {
 	s.separateWelcome()
+	if s.ui != nil {
+		if r, ok := s.ui.LookupRenderer("message", "assistant"); ok && r.Render != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			out, err := r.Render(ctx, map[string]any{"role": "assistant", "text": text})
+			cancel()
+			if err == nil && strings.TrimSpace(out) != "" {
+				for _, line := range strings.Split(strings.TrimRight(out, "\n"), "\n") {
+					s.transcript = append(s.transcript, sanitize(line))
+				}
+				return
+			}
+		}
+	}
 	style := markdown.DefaultStyle(s.colors && s.rawMode)
-	style.Heading = s.theme.Header
-	style.Code = s.theme.Warning
-	style.CodeBlock = s.theme.Text
-	style.Link = s.theme.Prompt
-	style.Muted = s.theme.Muted
-	style.Plus = s.theme.Success
-	style.Minus = s.theme.Error
-	style.Hunk = s.theme.Prompt
+	style.Text, style.Background = s.assistantMessageCodes()
+	style.Heading = firstNonEmpty(s.theme.MDHeading, s.theme.Header)
+	style.Bold = firstNonEmpty(s.theme.MDBold, style.Bold)
+	style.Italic = firstNonEmpty(s.theme.MDItalic, style.Italic)
+	style.Strike = firstNonEmpty(s.theme.MDStrike, style.Strike)
+	style.Code = firstNonEmpty(s.theme.MDCode, s.theme.Warning)
+	style.CodeBlock = firstNonEmpty(s.theme.MDCodeBlock, s.theme.Text)
+	style.Link = firstNonEmpty(s.theme.MDLink, s.theme.Prompt)
+	style.Muted = firstNonEmpty(s.theme.MDQuote, s.theme.Muted)
+	style.Plus = firstNonEmpty(s.theme.ToolDiffAdded, s.theme.Success)
+	style.Minus = firstNonEmpty(s.theme.ToolDiffRemoved, s.theme.Error)
+	style.Hunk = firstNonEmpty(s.theme.ToolDiffContext, s.theme.Prompt)
+	style.SyntaxKeyword = firstNonEmpty(s.theme.SyntaxKeyword, style.SyntaxKeyword)
+	style.SyntaxString = firstNonEmpty(s.theme.SyntaxString, style.SyntaxString)
+	style.SyntaxComment = firstNonEmpty(s.theme.SyntaxComment, style.SyntaxComment)
+	style.SyntaxNumber = firstNonEmpty(s.theme.SyntaxNumber, style.SyntaxNumber)
+	style.Hyperlinks = s.colors && s.rawMode
 	for _, line := range markdown.Render(text, style) {
 		s.transcript = append(s.transcript, line)
 	}
+}
+
+func stripOSCPrefix(s string) string {
+	for strings.HasPrefix(s, "\x1b]") {
+		end := -1
+		for j := 2; j < len(s); j++ {
+			if s[j] == 0x07 {
+				end = j + 1
+				break
+			}
+			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
+				end = j + 2
+				break
+			}
+		}
+		if end < 0 {
+			break
+		}
+		s = s[end:]
+	}
+	return s
+}
+
+func containsSGR(s string) bool {
+	for i := 0; i+1 < len(s); i++ {
+		if s[i] != 0x1b || s[i+1] != '[' {
+			continue
+		}
+		j := i + 2
+		for j < len(s) && !(s[j] >= 0x40 && s[j] <= 0x7e) {
+			j++
+		}
+		if j < len(s) && s[j] == 'm' {
+			return true
+		}
+	}
+	return false
+}
+
+func firstNonEmpty(vals ...string) string {
+	for _, v := range vals {
+		if strings.TrimSpace(v) != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func sanitize(s string) string {
@@ -330,7 +855,7 @@ func sanitize(s string) string {
 }
 
 func (s *session) handleCommand(line string) string {
-	fields := strings.Fields(line)
+	fields := splitCommandFields(line)
 	if len(fields) == 0 {
 		return ""
 	}
@@ -340,9 +865,9 @@ func (s *session) handleCommand(line string) string {
 	}
 	args := fields[1:]
 	if strings.HasPrefix(cmd, "/skill:") && !s.cfg.EnableSkillCommands {
-		return "error: skill commands are disabled (enable-skill-commands: false; enable with `we config set enable-skill-commands true` and /reload)"
+		return "error: skill commands are disabled (enable-skill-commands: false; enable with `we config set config:enable-skill-commands true` and /config reload)"
 	}
-	if hasHelpFlag(args) {
+	if hasHelpFlag(args) && cmd != "/ls" {
 		return s.commandHelpText(cmd)
 	}
 	spec, ok := s.lookupCommand(cmd)
@@ -355,188 +880,6 @@ func (s *session) handleCommand(line string) string {
 	return spec.Handler(s, args)
 }
 
-func managedModeError(mode string) string {
-	p, err := policy.Load()
-	if err != nil {
-		return "error: " + err.Error()
-	}
-	if p != nil {
-		if capped := p.CapMode(mode); capped != mode {
-			return fmt.Sprintf("error: managed policy caps permission mode to %s", capped)
-		}
-	}
-	return ""
-}
-
-func (s *session) handlePermissions(args []string) string {
-	if s.permissions == nil {
-		return "error: permissions service unavailable"
-	}
-	if len(args) == 0 || args[0] == "list" {
-		entries, err := s.permissions.List()
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		if mp, perr := policy.Load(); perr == nil && mp != nil {
-			for _, tool := range mp.DenyTools {
-				entries = append(entries, perm.ListEntry{Rule: perm.Rule{Tool: tool, Resource: "*", Effect: perm.Deny, Scope: perm.Scope("managed"), Source: "managed", Created: mp.Source}})
-			}
-			for _, rule := range mp.DenyResources {
-				entries = append(entries, perm.ListEntry{Rule: perm.Rule{Tool: rule.Tool, Resource: rule.Resource, Effect: perm.Deny, Scope: perm.Scope("managed"), Source: "managed", Created: mp.Source}})
-			}
-		}
-		var lines []string
-		lines = append(lines, "workspace: "+s.permissions.Workspace)
-		lines = append(lines, "mode: "+string(s.mode))
-		if len(entries) == 0 {
-			lines = append(lines, "rules: none")
-			return strings.Join(lines, "\n")
-		}
-		lines = append(lines, "rules:")
-		for _, e := range entries {
-			lines = append(lines, fmt.Sprintf("  [%s] %s %s %q id=%s", e.Source, e.Effect, e.Tool, e.Resource, e.ID))
-		}
-		return strings.Join(lines, "\n")
-	}
-	sub := args[0]
-	rest := args[1:]
-	scope := perm.Project
-	scopeSet := false
-	var filtered []string
-	for i := 0; i < len(rest); i++ {
-		if rest[i] == "--scope" && i+1 < len(rest) {
-			sc, err := perm.ParseScope(rest[i+1])
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			scope = sc
-			scopeSet = true
-			i++
-			continue
-		}
-		filtered = append(filtered, rest[i])
-	}
-	rest = filtered
-	switch sub {
-	case "allow", "deny":
-		if len(rest) == 0 {
-			return "usage: /permissions " + sub + " <tool> [resource] [--scope project|user|session]"
-		}
-		tool := rest[0]
-		resource := "*"
-		if len(rest) > 1 {
-			resource = rest[1]
-		}
-		effect := perm.Allow
-		if sub == "deny" {
-			effect = perm.Deny
-		}
-		rule, err := s.permissions.Grant(scope, tool, resource, effect)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return fmt.Sprintf("rule added: [%s] %s %s %q id=%s", rule.Scope, rule.Effect, rule.Tool, rule.Resource, rule.ID)
-	case "revoke":
-		if len(rest) == 0 {
-			return "usage: /permissions revoke <id|tool> [resource]"
-		}
-		target := rest[0]
-		resource := ""
-		if len(rest) > 1 {
-			resource = rest[1]
-		}
-		var scopeArg perm.Scope
-		if scopeSet {
-			scopeArg = scope
-		}
-		tool := target
-		if entries, err := s.permissions.List(); err == nil {
-			for _, e := range entries {
-				if e.ID == target {
-					removed, err := s.permissions.Revoke(scopeArg, target, "", "")
-					if err != nil {
-						return "error: " + err.Error()
-					}
-					return fmt.Sprintf("rules removed: %d", removed)
-				}
-			}
-		}
-		removed, err := s.permissions.Revoke(scopeArg, "", tool, resource)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return fmt.Sprintf("rules removed: %d", removed)
-	case "reset":
-		scopeArg := scope
-		if len(rest) > 0 {
-			if strings.EqualFold(rest[0], "all") {
-				scopeArg = ""
-			} else if sc, err := perm.ParseScope(rest[0]); err == nil {
-				scopeArg = sc
-			} else {
-				return "error: " + err.Error()
-			}
-		}
-		removed, err := s.permissions.Reset(scopeArg)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return fmt.Sprintf("rules reset: %d", removed)
-	case "mode":
-		if len(rest) == 0 {
-			return "mode: " + string(s.mode)
-		}
-		m, err := perm.ParseMode(rest[0])
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		if msg := managedModeError(string(m)); msg != "" {
-			return msg
-		}
-		s.mode = core.PermissionMode(m)
-		svc := &config.Service{Dir: config.DefaultDir()}
-		if _, err := svc.Update(func(c *config.Config) error {
-			c.PermissionMode = string(m)
-			return nil
-		}); err != nil {
-			return "error: " + err.Error()
-		}
-		return "permission-mode: " + string(s.mode)
-	default:
-		return fmt.Sprintf("unknown /permissions subcommand %q", sub)
-	}
-}
-
-func (s *session) handleRedaction(args []string) string {
-	if len(args) == 0 || args[0] == "status" {
-		return fmt.Sprintf("redaction: %s", enabledWord(s.redaction.Enabled()))
-	}
-	switch args[0] {
-	case "on", "off":
-		enabled := args[0] == "on"
-		s.redaction.SetEnabled(enabled)
-		svc := &config.Service{Dir: config.DefaultDir()}
-		if _, err := svc.Update(func(c *config.Config) error {
-			c.Redaction.Enabled = enabled
-			return nil
-		}); err != nil {
-			return "error: " + err.Error()
-		}
-		if !enabled {
-			return "warning: redaction disabled; sensitive data may be sent to the LLM provider\nredaction: disabled"
-		}
-		return "redaction: enabled"
-	case "preview":
-		text := strings.Join(args[1:], " ")
-		if text == "" {
-			return "usage: /redaction preview TEXT"
-		}
-		return s.redaction.Mask(text)
-	default:
-		return fmt.Sprintf("unknown /redaction subcommand %q", args[0])
-	}
-}
-
 func enabledWord(v bool) string {
 	if v {
 		return "enabled"
@@ -544,9 +887,37 @@ func enabledWord(v bool) string {
 	return "disabled"
 }
 
+// answerTrust resolves the project trust prompt from a typed line or a raw
+// y/n key press.
+func (s *session) answerTrust(line string) {
+	ans := strings.ToLower(strings.TrimSpace(line))
+	switch ans {
+	case "y", "yes", "allow", "trust":
+		if err := trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Trusted); err != nil {
+			s.sayService("error: trust: " + err.Error())
+			return
+		}
+		v := true
+		s.opts.ProjectTrusted = &v
+		s.trustPrompt = false
+		s.trustRetry = false
+		s.sayService(s.reloadConfig())
+		s.sayService("trust: trusted " + s.opts.WorkDir)
+	case "n", "no", "deny":
+		_ = trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Denied)
+		v := false
+		s.opts.ProjectTrusted = &v
+		s.trustPrompt = false
+		s.trustRetry = false
+		s.sayService("trust: denied " + s.opts.WorkDir)
+	default:
+		s.trustRetry = true
+	}
+}
+
 func (s *session) submit(ctx context.Context, line string) {
 	line = strings.TrimSpace(line)
-	if line == "" {
+	if line == "" && !s.wizard && !s.energyWizard && s.trustMenu == nil && s.cfgMenu == nil && s.modelMenu == nil {
 		return
 	}
 	line = s.expandPastes(line)
@@ -554,45 +925,46 @@ func (s *session) submit(ctx context.Context, line string) {
 		s.ui.handleDialogLine(line)
 		return
 	}
-	if s.trustPrompt {
-		ans := strings.ToLower(strings.TrimSpace(line))
-		switch ans {
-		case "y", "yes", "allow", "trust":
-			if err := trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Trusted); err != nil {
-				s.say("error: trust: " + err.Error())
-				return
-			}
-			v := true
-			s.opts.ProjectTrusted = &v
-			s.trustPrompt = false
-			s.say(s.reloadConfig())
-			s.say("trust: trusted " + s.opts.WorkDir)
-		case "n", "no", "deny":
-			_ = trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Denied)
-			v := false
-			s.opts.ProjectTrusted = &v
-			s.trustPrompt = false
-			s.say("trust: denied " + s.opts.WorkDir)
-		default:
-			s.say("Please answer y (trust) or n (deny).")
+	if s.cfgMenu != nil {
+		if out := s.handleConfigMenuLine(line); out != "" {
+			s.sayService(out)
 		}
 		return
 	}
+	if s.modelMenu != nil {
+		if out := s.handleModelMenuLine(line); out != "" {
+			s.sayService(out)
+		}
+		return
+	}
+	if s.trustMenu != nil {
+		done, decision, output, close := s.handleTrustMenuKey(line)
+		s.applyTrustMenuResult(done, decision, output, close, line)
+		return
+	}
+	if s.trustPrompt {
+		s.answerTrust(line)
+		return
+	}
 	if s.wizard {
-		if out := s.handleWizardInput(line); out != "" {
-			s.say(out)
+		out := s.handleWizardInput(line)
+		if out != "" {
+			s.sayService(out)
+		}
+		if strings.Contains(out, "wizard saved:") && !s.setupIncomplete {
+			s.maybeTrustPrompt()
+		}
+		return
+	}
+	if s.energyWizard {
+		if out := s.handleEnergyInput(line); out != "" {
+			s.sayService(out)
 		}
 		return
 	}
 	if s.picker != "" {
 		if out := s.handlePickerInput(line); out != "" {
-			s.say(out)
-		}
-		return
-	}
-	if s.menu {
-		if out := s.handleMenu(line); out != "" {
-			s.say(out)
+			s.sayService(out)
 		}
 		return
 	}
@@ -601,20 +973,24 @@ func (s *session) submit(ctx context.Context, line string) {
 		return
 	}
 	if strings.HasPrefix(line, "/") {
-		fields := strings.Fields(line)
+		fields := splitCommandFields(line)
 		if len(fields) > 0 && !isBuiltinCommand(fields[0]) {
 			if spec, ok := s.lookupCommand(fields[0]); ok && spec.Dynamic && hasHelpFlag(fields[1:]) {
-				s.say(s.commandHelpText(fields[0]))
+				s.sayService(s.commandHelpText(fields[0]))
 				return
 			}
 			if expanded, ok := s.expandCustomCommand(line); ok {
-				s.say("> " + line)
+				s.sayService("> " + line)
 				s.runPrompt(ctx, expanded)
 				return
 			}
 		}
 		if out := s.handleCommand(line); out != "" {
-			s.say(out)
+			if isHelpInvocation(line) {
+				s.sayHighlightedCommands(out)
+			} else {
+				s.sayService(out)
+			}
 		}
 		return
 	}
@@ -632,9 +1008,12 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	if cmd == "" {
 		return
 	}
+	s.emitExtension("user_bash", map[string]any{
+		"command": cmd, "send_to_model": sendToModel, "workdir": s.opts.WorkDir,
+	})
 	timeout := time.Duration(s.cfg.Limits.BashTimeoutMS) * time.Millisecond
 	if timeout <= 0 {
-		timeout = 30 * time.Second
+		timeout = shellFallbackTimeout
 	}
 	runCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
@@ -664,63 +1043,9 @@ func (s *session) runUserBash(ctx context.Context, line string) {
 	}
 }
 
-func estimateCompactTokens(text string) int {
-	n := len([]rune(text))
-	if n == 0 {
-		return 1
-	}
-	return (n + 3) / 4
-}
-
-func (s *session) estimateContextTokens(extra string) int {
-	total := estimateCompactTokens(extra)
-	for _, m := range s.history {
-		switch c := m.Content.(type) {
-		case string:
-			total += estimateCompactTokens(c)
-		default:
-			total += estimateCompactTokens(fmt.Sprint(c))
-		}
-	}
-	return total
-}
-
-func (s *session) maybeAutoCompact(prompt string) error {
-	if !s.cfg.Compaction.Enabled || len(s.history) == 0 {
-		return nil
-	}
-	resolved, err := s.cfg.Resolve(s.effectiveModelRef())
-	if err != nil || resolved.ContextWindow <= 0 {
-		return nil
-	}
-	reserve := s.cfg.Compaction.ReserveTokens
-	if reserve < 0 {
-		reserve = 0
-	}
-	if s.estimateContextTokens(prompt) <= resolved.ContextWindow-reserve {
-		return nil
-	}
-	s.say("Compacting context...")
-	out := s.handleCompact(nil)
-	if strings.HasPrefix(out, "compacted:") {
-		s.say(out)
-		return nil
-	}
-	if strings.HasPrefix(out, "compact: nothing") {
-		return nil
-	}
-	if strings.HasPrefix(out, "compact: ") {
-		return fmt.Errorf("%s", strings.TrimPrefix(out, "compact: "))
-	}
-	if out != "" {
-		s.say(out)
-	}
-	return nil
-}
-
 func (s *session) runPrompt(ctx context.Context, line string) {
 	if s.opts.Executor == nil {
-		s.say("error: no executor configured")
+		s.sayService("error: no executor configured")
 		return
 	}
 	if s.rawMode && s.approvalCh != nil {
@@ -731,25 +1056,29 @@ func (s *session) runPrompt(ctx context.Context, line string) {
 		s.startExec(ctx, line)
 		return
 	}
-	if err := s.maybeAutoCompact(line); err != nil {
-		s.say("> " + line)
-		s.say("error: " + err.Error())
-		return
-	}
+	s.resetSubagents()
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
 	if err != nil {
-		s.say("> " + line)
+		s.beginUserGroup(line)
+		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
 	}
-	s.say("> " + line)
+	s.beginUserGroup(line)
 	approver := &tuiApprover{session: s}
+	ctx = s.webContext(ctx)
 	res, err := s.opts.Executor(ctx, expanded, attachments, s.history, s.mode, s.effectiveModelRef(), approver, nil)
 	if err != nil {
+		s.applyExecPartialResult(ctx, res)
+		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
 	}
 	s.applyExecResult(ctx, res)
+}
+
+func (s *session) webContext(ctx context.Context) context.Context {
+	return tools.WithWebTools(ctx, s.webToolsEnabled)
 }
 
 func (s *session) projectTrusted() bool {
@@ -801,7 +1130,7 @@ func (s *session) maybeTrustPrompt() {
 		return
 	}
 	s.trustPrompt = true
-	s.say("Project resources found in " + s.opts.WorkDir + " (.we/, AGENTS.md/CLAUDE.md, agents/). Trust this project? Type y to allow or n to deny.")
+	s.trustRetry = false
 }
 
 func mergeSkills(base, extra []ext.Skill) []ext.Skill {
@@ -982,17 +1311,14 @@ func (s *session) expandCustomCommand(line string) (string, bool) {
 }
 
 func (s *session) startExec(ctx context.Context, line string) {
-	if err := s.maybeAutoCompact(line); err != nil {
-		s.say("> " + line)
-		s.say("error: " + err.Error())
-		return
-	}
 	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
-	s.say("> " + line)
+	s.beginUserGroup(line)
 	if err != nil {
+		s.ensureIntermediateGroup()
 		s.say("error: " + err.Error())
 		return
 	}
+	s.resetSubagents()
 	s.busy = true
 	s.busyStart = time.Now()
 	s.busySent = len([]byte(expanded))
@@ -1006,16 +1332,23 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.iterRXBytes = 0
 	s.iterTXToks = s.approxTokens(s.busySent)
 	s.iterRXToks = 0
+	s.liveUsage = core.Usage{}
+	s.tps.Reset()
 	execCtx, cancel := context.WithCancel(ctx)
+	execCtx = s.webContext(execCtx)
 	s.execCancel = cancel
 	approver := &tuiApprover{session: s}
 	history := s.history
 	mode := s.mode
 	ref := s.effectiveModelRef()
-	events := make(chan core.Event, 1024)
+	events := make(chan core.Event, streamEventBatch)
 	s.execEvents = events
 	s.streamText = ""
 	s.streamThinking = ""
+	s.streamCommitted = false
+	s.retryAttempt = 0
+	s.retryTotal = 0
+	s.retryDelay = 0
 	onEvent := func(ev core.Event) {
 		select {
 		case events <- ev:
@@ -1035,13 +1368,54 @@ func (s *session) approxTokens(bytes int) int {
 	return (bytes + 3) / 4
 }
 
+func (s *session) clearRetryStatus() {
+	s.retryAttempt = 0
+	s.retryTotal = 0
+	s.retryDelay = 0
+}
+
 func (s *session) handleStreamEvent(ev core.Event) {
+	if ev.Type == core.EventSubagentStart || ev.Type == core.EventSubagentEnd || ev.AgentID != "" {
+		s.handleSubagentEvent(ev)
+		return
+	}
 	switch ev.Type {
+	case core.EventRetry:
+		s.retryAttempt = ev.RetryAttempt
+		s.retryTotal = ev.RetryTotal
+		s.retryDelay = time.Duration(ev.DelayMs) * time.Millisecond
 	case core.EventTextDelta:
+		s.clearRetryStatus()
 		s.streamText += ev.Delta
 	case core.EventThinkingDelta:
+		s.clearRetryStatus()
+		s.ensureIntermediateGroup()
 		s.streamThinking += ev.Delta
+	case core.EventUsage:
+		s.liveUsage = ev.Usage
+	case core.EventTurnEnd:
+		s.clearRetryStatus()
+		s.flushToolEntries()
+		// EventTurnEnd.Delta is authoritative: an empty delta deliberately
+		// suppresses streamed text that the core normalized into tool calls.
+		text := ev.Delta
+		s.streamText = ""
+		s.streamThinking = ""
+		if strings.TrimSpace(text) != "" {
+			s.lastResp = text
+			s.beginAssistantGroup()
+			s.sayMarkdown(text)
+			s.ensureBlankLine()
+			s.streamCommitted = true
+		}
+	case core.EventUserMessage:
+		s.flushToolEntries()
+		if strings.TrimSpace(ev.Delta) != "" {
+			s.beginUserGroup(ev.Delta)
+		}
 	case core.EventToolStart:
+		s.clearRetryStatus()
+		s.ensureIntermediateGroup()
 		s.toolEntries = append(s.toolEntries, toolEntry{Name: ev.Tool, Input: ev.Input, Running: true, Start: time.Now()})
 	case core.EventToolEnd:
 		for i := len(s.toolEntries) - 1; i >= 0; i-- {
@@ -1050,18 +1424,37 @@ func (s *session) handleStreamEvent(ev core.Event) {
 				e.Output = ev.Output
 				e.IsError = ev.IsError
 				e.Running = false
-				e.Duration = time.Since(e.Start)
+				if ev.DurationMs > 0 {
+					e.Duration = time.Duration(ev.DurationMs) * time.Millisecond
+				} else {
+					e.Duration = time.Since(e.Start)
+				}
 				break
 			}
 		}
 	}
-	if ev.Delta != "" {
+	if ev.Delta != "" && (ev.Type == core.EventTextDelta || ev.Type == core.EventThinkingDelta) {
 		s.iterRXBytes += len([]byte(ev.Delta))
 		s.iterRXToks = s.approxTokens(len([]byte(s.streamText + s.streamThinking)))
+		s.tps.AddBytes(time.Now(), len([]byte(ev.Delta)), s.tpsWindow())
+	}
+}
+
+func (s *session) drainExecEvents() {
+	for s.execEvents != nil {
+		select {
+		case ev := <-s.execEvents:
+			s.handleStreamEvent(ev)
+		default:
+			return
+		}
 	}
 }
 
 func (s *session) finishExec(ctx context.Context, out execOutcome) {
+	// All executor events are sent before execDone; drain any queued events
+	// first so tool entries and streamed text keep their chronological order.
+	s.drainExecEvents()
 	if out.err == nil {
 		if out.res.Usage.RequestBytes > 0 {
 			s.iterTXBytes = out.res.Usage.RequestBytes
@@ -1079,9 +1472,12 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		}
 	}
 	s.busy = false
+	s.liveUsage = core.Usage{}
 	s.execEvents = nil
 	s.streamText = ""
 	s.streamThinking = ""
+	s.tps.Reset()
+	s.clearRetryStatus()
 	if s.execCancel != nil {
 		s.execCancel()
 		s.execCancel = nil
@@ -1089,26 +1485,19 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 	s.pendingApproval = nil
 	s.flushToolEntries()
 	if out.err != nil {
+		s.applyExecPartialResult(ctx, out.res)
+		s.ensureIntermediateGroup()
 		if strings.Contains(out.err.Error(), "context canceled") {
 			s.say("aborted")
 		} else {
 			s.say("error: " + out.err.Error())
 		}
+		s.ensureBlankLine()
 	} else {
 		s.applyExecResult(ctx, out.res)
 	}
+	s.resetSubagents()
 	s.scroll = 0
-	if len(s.queued) > 0 {
-		next := s.queued[0]
-		s.queued = s.queued[1:]
-		s.say("steering: " + next)
-		s.startExec(ctx, next)
-	} else if len(s.followUps) > 0 {
-		next := s.followUps[0]
-		s.followUps = s.followUps[1:]
-		s.say("follow-up: " + next)
-		s.startExec(ctx, next)
-	}
 }
 
 func (s *session) queueInput(line string, followUp bool) {
@@ -1116,13 +1505,36 @@ func (s *session) queueInput(line string, followUp bool) {
 	if line == "" {
 		return
 	}
+	if s.queue == nil {
+		s.sayService("error: queue unavailable")
+		return
+	}
+	expanded, attachments, err := expandAtMentions(line, s.opts.WorkDir)
+	if err != nil {
+		s.sayService("error: " + err.Error())
+		return
+	}
 	if followUp {
-		s.followUps = append(s.followUps, line)
+		if err := s.queue.FollowUp(expanded, attachments); err != nil {
+			s.sayService("error: " + err.Error())
+			return
+		}
 		s.say("queued follow-up: " + line)
 		return
 	}
-	s.queued = append(s.queued, line)
+	if err := s.queue.Steer(expanded, attachments); err != nil {
+		s.sayService("error: " + err.Error())
+		return
+	}
 	s.say("queued steering: " + line)
+}
+
+func (s *session) hasQueued() bool {
+	if s.queue == nil {
+		return false
+	}
+	steering, followUps := s.queue.QueuedPrompts()
+	return len(steering) > 0 || len(followUps) > 0
 }
 
 func (s *session) dequeueToEditor() string {
@@ -1131,19 +1543,20 @@ func (s *session) dequeueToEditor() string {
 	if len(s.editBuffer) > 0 {
 		parts = append(parts, string(s.editBuffer))
 	}
-	for _, q := range s.queued {
-		parts = append(parts, q)
-		n++
-	}
-	for _, q := range s.followUps {
-		parts = append(parts, q)
-		n++
+	if s.queue != nil {
+		steering, followUps := s.queue.DequeueQueues()
+		for _, q := range steering {
+			parts = append(parts, q)
+			n++
+		}
+		for _, q := range followUps {
+			parts = append(parts, q)
+			n++
+		}
 	}
 	if n == 0 {
 		return "queue: empty"
 	}
-	s.queued = nil
-	s.followUps = nil
 	text := strings.Join(parts, "\n")
 	s.editBuffer = []rune(text)
 	s.cursor = len(s.editBuffer)
@@ -1152,11 +1565,14 @@ func (s *session) dequeueToEditor() string {
 
 func (s *session) pendingZoneLines() []string {
 	var lines []string
-	if len(s.queued) > 0 {
-		lines = append(lines, fmt.Sprintf("Steering: %s", s.queued[0]))
-	}
-	if len(s.followUps) > 0 {
-		lines = append(lines, fmt.Sprintf("Follow-up: %s", s.followUps[0]))
+	if s.queue != nil {
+		steering, followUps := s.queue.QueuedPrompts()
+		if len(steering) > 0 {
+			lines = append(lines, fmt.Sprintf("Steering: %s", steering[0]))
+		}
+		if len(followUps) > 0 {
+			lines = append(lines, fmt.Sprintf("Follow-up: %s", followUps[0]))
+		}
 	}
 	if len(lines) > 0 {
 		lines = append(lines, "Alt+Up return queue · Esc abort")
@@ -1173,6 +1589,19 @@ func truncateLine(s string, max int) string {
 }
 
 func (s *session) renderToolEntry(e toolEntry) []string {
+	if s.ui != nil {
+		if r, ok := s.ui.LookupRenderer("tool", e.Name); ok && r.Render != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			out, err := r.Render(ctx, map[string]any{
+				"tool": e.Name, "input": e.Input, "output": e.Output,
+				"is_error": e.IsError, "running": e.Running,
+			})
+			cancel()
+			if err == nil && strings.TrimSpace(out) != "" {
+				return strings.Split(strings.TrimRight(out, "\n"), "\n")
+			}
+		}
+	}
 	status := "running"
 	if !e.Running {
 		if e.IsError {
@@ -1186,7 +1615,7 @@ func (s *session) renderToolEntry(e toolEntry) []string {
 		head += fmt.Sprintf(" %dms", e.Duration.Milliseconds())
 	}
 	if strings.TrimSpace(e.Input) != "" {
-		head += " " + truncateLine(sanitize(e.Input), 100)
+		head += " " + truncateLine(sanitize(e.Input), maxDebugInputRunes)
 	}
 	lines := []string{head}
 	if strings.TrimSpace(e.Output) == "" {
@@ -1210,6 +1639,7 @@ func (s *session) flushToolEntries() {
 	if len(s.toolEntries) == 0 {
 		return
 	}
+	s.ensureIntermediateGroup()
 	for _, e := range s.toolEntries {
 		for _, line := range s.renderToolEntry(e) {
 			s.transcript = append(s.transcript, line)
@@ -1218,47 +1648,45 @@ func (s *session) flushToolEntries() {
 	s.toolEntries = nil
 }
 
+func (s *session) accountUsage(u core.Usage) {
+	s.usage.InputTokens += u.InputTokens
+	s.usage.OutputTokens += u.OutputTokens
+	s.usage.TotalTokens += u.TotalTokens
+	s.usage.RequestBytes += u.RequestBytes
+	s.usage.ResponseBytes += u.ResponseBytes
+	s.usage.DurationMs += u.DurationMs
+	s.usage.EnergyKWh += u.EnergyKWh
+	s.usage.Cost += u.Cost
+	if u.CostKnown {
+		s.usage.CostKnown = true
+		s.usage.Currency = u.Currency
+	}
+}
+
+func (s *session) applyExecPartialResult(ctx context.Context, res core.Result) {
+	if len(res.Messages) > 0 {
+		s.history = res.Messages
+	}
+	s.accountUsage(res.Usage)
+	if len(res.Messages) > 0 {
+		s.scroll = 0
+		s.saveCurrentSession(ctx)
+	}
+}
+
 func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.history = res.Messages
-	s.usage.InputTokens += res.Usage.InputTokens
-	s.usage.OutputTokens += res.Usage.OutputTokens
-	s.usage.TotalTokens += res.Usage.TotalTokens
-	s.usage.RequestBytes += res.Usage.RequestBytes
-	s.usage.ResponseBytes += res.Usage.ResponseBytes
-	s.usage.DurationMs += res.Usage.DurationMs
-	s.usage.EnergyKWh += res.Usage.EnergyKWh
-	s.usage.Cost += res.Usage.Cost
-	if res.Usage.CostKnown {
-		s.usage.CostKnown = true
-		s.usage.Currency = res.Usage.Currency
-	}
+	s.accountUsage(res.Usage)
 	if res.Text != "" {
 		s.lastResp = res.Text
-		s.sayMarkdown(res.Text)
+		if !s.streamCommitted {
+			s.beginAssistantGroup()
+			s.sayMarkdown(res.Text)
+			s.ensureBlankLine()
+		}
 	}
 	s.scroll = 0
 	s.saveCurrentSession(ctx)
-}
-
-func (s *session) handleTheme(args []string) string {
-	if len(args) == 0 {
-		return "theme: " + s.themeName + "\navailable: " + strings.Join(s.themeNames(), ", ")
-	}
-	name := strings.TrimSpace(args[0])
-	t, ok := s.lookupTheme(name)
-	if !ok {
-		return fmt.Sprintf("error: unknown theme %q (available: %s)", name, strings.Join(s.themeNames(), ", "))
-	}
-	s.themeName = name
-	s.theme = t
-	svc := &config.Service{Dir: config.DefaultDir()}
-	if _, err := svc.Update(func(c *config.Config) error {
-		c.Theme = name
-		return nil
-	}); err != nil {
-		return "error: " + err.Error()
-	}
-	return "theme: " + name
 }
 
 func (s *session) language() i18n.Lang {
@@ -1291,6 +1719,7 @@ func (s *session) reloadConfig() string {
 	} else if cfg.DefaultModel != "" {
 		s.modelRef = cfg.DefaultModel
 	}
+	s.setupIncomplete = config.MissingSetup(cfg, config.DefaultDir()) != nil
 	if m, err := perm.ParseMode(cfg.PermissionMode); err == nil {
 		s.mode = core.PermissionMode(m)
 	}
@@ -1303,717 +1732,23 @@ func (s *session) reloadConfig() string {
 	return fmt.Sprintf("reloaded: theme=%s mode=%s redaction=%s model=%s skills=%d prompts=%d", s.themeName, s.mode, enabledWord(s.redaction.Enabled()), s.modelRef, len(s.skills), len(s.prompts))
 }
 
-func (s *session) settingsMenuText() string {
-	redactState := "disabled"
-	if s.redaction != nil {
-		redactState = enabledWord(s.redaction.Enabled())
-	}
-	selector := s.cfg.DefaultModel
-	if selector == "" {
-		selector = s.modelRef
-	}
-	return strings.Join([]string{
-		s.tr("settings.title"),
-		"  1  Permission mode  [" + string(s.mode) + "]   chat|ask|accept-edits|full-access",
-		"  2  Default model    [" + selector + "]   provider/model[:thinking]|last|default|auto",
-		"  3  Theme            [" + s.themeName + "]   built-in and user YAML themes",
-		"  4  Toggle redaction [" + redactState + "]",
-		"  5  Show effective configuration (YAML)",
-		"  6  Reload configuration from disk",
-		"  7  Keybindings      hotkeys/menu editor",
-		"  8  Mouse capture    [" + enabledWord(s.mouse) + "] click/wheel in TUI",
-		"  9  Provider wizard  add provider/model and credential (no echo in raw mode)",
-		"  10 Scrollbar mode   [" + s.scrollbarMode + "]   auto|always|hidden",
-		"  11 Double Esc       [" + s.doubleEscapeAction + "]   tree|fork|none",
-		"  12 Skill commands   [" + enabledWord(s.cfg.EnableSkillCommands) + "]   /skill:<name>",
-		"  13 Scroll lines     [" + fmt.Sprintf("%d", s.scrollStep()) + "]   wheel step 1..3",
-		"  14 Quiet startup    [" + s.cfg.QuietStartup + "]   false|true|header",
-		"  15 TUI mode         [" + s.cfg.TuiMode + "]   fullscreen|regular",
-		"  16 Log level        [" + s.cfg.LogLevel + "]   debug|info|warn|error",
-		"  17 Max tokens       [" + fmt.Sprintf("%d", s.cfg.MaxTokens) + "]",
-		"  18 Max steps        [" + fmt.Sprintf("%d", s.cfg.MaxSteps) + "]",
-		"  19 Session dir      [" + s.cfg.SessionDir + "]",
-		"  20 Redaction entities  [" + strings.Join(s.cfg.Redaction.Entities, ",") + "]",
-		"  21 Redaction allowlist [" + strings.Join(s.cfg.Redaction.Allowlist, ",") + "]",
-		"  22 Redaction tags      [" + formatRedactionTags(s.cfg.Redaction.Tags) + "]",
-		"  23 Compaction         [" + enabledWord(s.cfg.Compaction.Enabled) + "]   auto context compaction",
-		"  24 Compaction reserve [" + fmt.Sprintf("%d", s.cfg.Compaction.ReserveTokens) + "]   tokens",
-		"  25 Compaction keep    [" + fmt.Sprintf("%d", s.cfg.Compaction.KeepRecentTokens) + "]   recent tokens (0=6 msgs)",
-		"  26 Branch summary     [" + enabledWord(s.cfg.Compaction.BranchSummary) + "]   on fork",
-		"  27 Language           [" + s.cfg.UI.Lang + "]   auto|ru|en",
-		"  28 Subagent max depth [" + fmt.Sprintf("%d", s.cfg.SubagentMaxDepth) + "]",
-		"  29 Resource limits    [bash=" + fmt.Sprintf("%d", s.cfg.Limits.BashTimeoutMS) + "ms, llm=" + fmt.Sprintf("%d", s.cfg.Limits.LLMTimeoutSeconds) + "s, session-tokens=" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
-		"  30 Strict config     [" + enabledWord(s.cfg.StrictConfig) + "]   unknown keys fail closed",
-		"  31 Project trust     [" + s.cfg.DefaultProjectTrust + "]   ask|trusted|denied",
-		"  32 Hide thinking     [" + enabledWord(s.cfg.HideThinkingBlock) + "]   hide streaming thinking blocks",
-		"  search <text>       filter settings by keyword",
-		"  0  Back",
-	}, "\n")
-}
-
-func (s *session) handleMenu(line string) string {
-	line = strings.TrimSpace(line)
-	if line == "" {
-		return s.settingsMenuText()
-	}
-	if strings.HasPrefix(strings.ToLower(line), "search ") {
-		q := strings.ToLower(strings.TrimSpace(line[len("search "):]))
-		if q == "" {
-			return "usage: search <keyword>"
-		}
-		var matches []string
-		for _, l := range strings.Split(s.settingsMenuText(), "\n") {
-			if strings.Contains(strings.ToLower(l), q) {
-				matches = append(matches, l)
-			}
-		}
-		if len(matches) == 0 {
-			return "settings search: no matches"
-		}
-		return "settings matches:\n" + strings.Join(matches, "\n")
-	}
-	if s.menuStage == "keys" || s.menuStage == "keyaction" || s.menuStage == "keyedit" {
-		return s.handleKeybindingsMenu(line)
-	}
-	if s.menuStage == "limits" {
-		s.menuStage = ""
-		switch line {
-		case "0", "q", "back":
-			return s.settingsMenuText()
-		case "1":
-			s.menuStage = "limit_bash_timeout"
-			return "enter limits.bash-timeout-ms (positive integer):"
-		case "2":
-			s.menuStage = "limit_bash_output"
-			return "enter limits.bash-max-output-bytes (positive integer):"
-		case "3":
-			s.menuStage = "limit_read_bytes"
-			return "enter limits.read-max-bytes (positive integer):"
-		case "4":
-			s.menuStage = "limit_search_lines"
-			return "enter limits.search-max-lines (positive integer):"
-		case "5":
-			s.menuStage = "limit_llm_timeout"
-			return "enter limits.llm-timeout-seconds (positive integer):"
-		case "6":
-			s.menuStage = "limit_ext_timeout"
-			return "enter limits.extension-timeout-seconds (positive integer):"
-		case "7":
-			s.menuStage = "limit_session_tokens"
-			return "enter limits.session-max-tokens (0 = unlimited):"
-		case "8":
-			s.menuStage = "limit_session_cost"
-			return "enter limits.session-max-cost (0 = unlimited):"
-		case "9":
-			s.menuStage = "limit_session_duration"
-			return "enter limits.session-max-duration-seconds (0 = unlimited):"
-		case "10":
-			s.menuStage = "limit_parallel_subagents"
-			return "enter limits.parallel-subagents (positive integer):"
-		case "11":
-			s.menuStage = "limit_bash_memory"
-			return "enter limits.bash-memory-mb (0 = unlimited):"
-		case "12":
-			s.menuStage = "limit_bash_processes"
-			return "enter limits.bash-process-max (0 = unlimited):"
-		case "13":
-			s.menuStage = "limit_bash_file_size"
-			return "enter limits.bash-file-size-mb (0 = unlimited):"
-		default:
-			return "unknown limit item " + line
-		}
-	}
-	if strings.HasPrefix(s.menuStage, "limit_") {
-		stage := s.menuStage
-		s.menuStage = ""
-		if out, ok := s.applyLimitSetting(stage, line); ok {
-			return out
-		}
-	}
-	if s.menuStage != "" {
-		stage := s.menuStage
-		s.menuStage = ""
-		switch stage {
-		case "mode":
-			m, err := perm.ParseMode(line)
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			if msg := managedModeError(string(m)); msg != "" {
-				return msg
-			}
-			s.mode = core.PermissionMode(m)
-			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { c.PermissionMode = string(m); return nil }); err != nil {
-				return "error: " + err.Error()
-			}
-			return "applied: mode=" + string(s.mode)
-		case "model":
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { return c.SetDefaultModel(line) })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			if ref, err := updated.DefaultModelRef(); err == nil {
-				s.modelRef = ref
-			}
-			return "applied: model=" + s.modelRef
-		case "theme":
-			return s.handleTheme([]string{line})
-		case "scrollbar":
-			m := normalizeScrollbarMode(line)
-			if m != "auto" && m != "always" && m != "hidden" {
-				return "error: invalid scrollbar mode (auto|always|hidden)"
-			}
-			s.scrollbarMode = m
-			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { c.FullscreenScrollbar = m; return nil }); err != nil {
-				return "error: " + err.Error()
-			}
-			return "applied: scrollbar=" + m
-		case "doubleescape":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "tree" && m != "fork" && m != "none" {
-				return "error: invalid double-escape-action (tree|fork|none)"
-			}
-			s.doubleEscapeAction = m
-			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { c.DoubleEscapeAction = m; return nil }); err != nil {
-				return "error: " + err.Error()
-			}
-			return "applied: double-escape-action=" + m
-		case "scrolllines":
-			n := 0
-			if _, err := fmt.Sscanf(line, "%d", &n); err != nil || n < 1 || n > 3 {
-				return "error: invalid scroll-lines (1|2|3)"
-			}
-			s.cfg.ScrollLines = n
-			svc := &config.Service{Dir: config.DefaultDir()}
-			if _, err := svc.Update(func(c *config.Config) error { c.ScrollLines = n; return nil }); err != nil {
-				return "error: " + err.Error()
-			}
-			return fmt.Sprintf("applied: scroll-lines=%d", n)
-		case "quietstartup":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "false" && m != "true" && m != "header" {
-				return "error: invalid quiet-startup (false|true|header)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.QuietStartup = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return "applied: quiet-startup=" + m
-		case "tuimode":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "fullscreen" && m != "regular" {
-				return "error: invalid tui-mode (fullscreen|regular)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.TuiMode = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return "applied: tui-mode=" + m + " (next start)"
-		case "loglevel":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "debug" && m != "info" && m != "warn" && m != "error" {
-				return "error: invalid log-level (debug|info|warn|error)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.LogLevel = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return "applied: log-level=" + m
-		case "maxtokens":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n <= 0 {
-				return "error: max-tokens must be a positive integer"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.MaxTokens = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: max-tokens=%d", n)
-		case "maxsteps":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n <= 0 {
-				return "error: max-steps must be a positive integer"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.MaxSteps = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: max-steps=%d", n)
-		case "sessiondir":
-			dir := strings.TrimSpace(line)
-			if strings.EqualFold(dir, "default") || dir == "-" {
-				dir = ""
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.SessionDir = dir; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			if dir == "" {
-				dir = "default"
-			}
-			return "applied: session-dir=" + dir + " (next start)"
-		case "redentities":
-			list := splitSettingList(line)
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Entities = list; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			s.applyRedactionOptions(updated)
-			return "applied: redaction.entities=" + strings.Join(list, ",")
-		case "redallowlist":
-			list := splitSettingList(line)
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Allowlist = list; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			s.applyRedactionOptions(updated)
-			return "applied: redaction.allowlist=" + strings.Join(list, ",")
-		case "redtags":
-			tags := parseRedactionTags(line)
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Redaction.Tags = tags; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			s.applyRedactionOptions(updated)
-			return "applied: redaction.tags=" + formatRedactionTags(tags)
-		case "compactionreserve":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n < 0 {
-				return "error: compaction reserve-tokens must be a non-negative integer"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Compaction.ReserveTokens = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: compaction.reserve-tokens=%d", n)
-		case "compactionkeep":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n < 0 {
-				return "error: compaction keep-recent-tokens must be a non-negative integer"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.Compaction.KeepRecentTokens = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: compaction.keep-recent-tokens=%d", n)
-		case "lang":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "auto" && m != "ru" && m != "en" {
-				return "error: invalid language (auto|ru|en)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.UI.Lang = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			s.lang = i18n.Resolve(m)
-			return s.tr("lang.applied", m)
-		case "projecttrust":
-			m := strings.ToLower(strings.TrimSpace(line))
-			if m != "ask" && m != "trusted" && m != "denied" {
-				return "error: invalid default-project-trust (ask|trusted|denied)"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.DefaultProjectTrust = m; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return "applied: default-project-trust=" + m
-		case "subagentdepth":
-			n, err := strconv.Atoi(strings.TrimSpace(line))
-			if err != nil || n < 1 {
-				return "error: subagent-max-depth must be >= 1"
-			}
-			svc := &config.Service{Dir: config.DefaultDir()}
-			updated, err := svc.Update(func(c *config.Config) error { c.SubagentMaxDepth = n; return nil })
-			if err != nil {
-				return "error: " + err.Error()
-			}
-			s.cfg = updated
-			return fmt.Sprintf("applied: subagent-max-depth=%d", n)
-		}
-	}
-	switch line {
-	case "0", "q", "back", "/settings":
-		s.menu = false
-		return ""
-	case "1":
-		s.menuStage = "mode"
-		return "select mode [chat|ask|accept-edits|full-access]:"
-	case "2":
-		s.menuStage = "model"
-		return "enter default-model (provider/model[:thinking]|last|default|auto):"
-	case "3":
-		s.menuStage = "theme"
-		return "select theme (" + strings.Join(s.themeNames(), ", ") + "):"
-	case "4":
-		if s.redaction != nil && s.redaction.Enabled() {
-			return s.handleRedaction([]string{"off"})
-		}
-		return s.handleRedaction([]string{"on"})
-	case "5":
-		cfg, err := config.LoadWorkspace("", s.opts.WorkDir, s.projectTrusted())
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		data, err := config.Render(cfg, "yaml", false)
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		return string(data)
-	case "6":
-		return s.reloadConfig()
-	case "7":
-		s.menuStage = "keys"
-		return s.keybindingsMenuText()
-	case "9":
-		s.menu = false
-		return s.startWizard()
-	case "10", "s":
-		s.menuStage = "scrollbar"
-		return "select scrollbar mode [auto|always|hidden]:"
-	case "11":
-		s.menuStage = "doubleescape"
-		return "select double Escape action [tree|fork|none]:"
-	case "12":
-		s.cfg.EnableSkillCommands = !s.cfg.EnableSkillCommands
-		svc := &config.Service{Dir: config.DefaultDir()}
-		if _, err := svc.Update(func(c *config.Config) error {
-			c.EnableSkillCommands = s.cfg.EnableSkillCommands
-			return nil
-		}); err != nil {
-			return "error: " + err.Error()
-		}
-		return "skill commands: " + enabledWord(s.cfg.EnableSkillCommands)
-	case "13":
-		s.menuStage = "scrolllines"
-		return "select scroll-lines [1|2|3]:"
-	case "14":
-		s.menuStage = "quietstartup"
-		return "select quiet-startup [false|true|header]:"
-	case "15":
-		s.menuStage = "tuimode"
-		return "select tui-mode [fullscreen|regular]:"
-	case "16":
-		s.menuStage = "loglevel"
-		return "select log-level [debug|info|warn|error]:"
-	case "17":
-		s.menuStage = "maxtokens"
-		return "enter max-tokens (positive integer):"
-	case "18":
-		s.menuStage = "maxsteps"
-		return "enter max-steps (positive integer):"
-	case "19":
-		s.menuStage = "sessiondir"
-		return "enter session directory (or 'default' to clear):"
-	case "20":
-		s.menuStage = "redentities"
-		return "enter redaction entities (comma-separated, 'none' to clear):"
-	case "21":
-		s.menuStage = "redallowlist"
-		return "enter redaction allowlist (comma-separated, 'none' to clear):"
-	case "22":
-		s.menuStage = "redtags"
-		return "enter redaction tags (literal:TAG, comma-separated, 'none' to clear):"
-	case "23":
-		s.cfg.Compaction.Enabled = !s.cfg.Compaction.Enabled
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.Compaction.Enabled = s.cfg.Compaction.Enabled; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "compaction: " + enabledWord(s.cfg.Compaction.Enabled)
-	case "24":
-		s.menuStage = "compactionreserve"
-		return "enter compaction reserve-tokens (non-negative integer):"
-	case "25":
-		s.menuStage = "compactionkeep"
-		return "enter compaction keep-recent-tokens (0 = keep 6 messages):"
-	case "26":
-		s.cfg.Compaction.BranchSummary = !s.cfg.Compaction.BranchSummary
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.Compaction.BranchSummary = s.cfg.Compaction.BranchSummary; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "branch summary: " + enabledWord(s.cfg.Compaction.BranchSummary)
-	case "27":
-		s.menuStage = "lang"
-		return "select language [auto|ru|en]:"
-	case "28":
-		s.menuStage = "subagentdepth"
-		return "enter subagent-max-depth (>= 1):"
-	case "29":
-		s.menuStage = "limits"
-		return s.limitsMenuText()
-	case "31":
-		s.menuStage = "projecttrust"
-		return "select default-project-trust [ask|trusted|denied]:"
-	case "32":
-		s.hideThinking = !s.hideThinking
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.HideThinkingBlock = s.hideThinking; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "hide-thinking-block: " + enabledWord(s.hideThinking)
-	case "30":
-		s.cfg.StrictConfig = !s.cfg.StrictConfig
-		svc := &config.Service{Dir: config.DefaultDir()}
-		updated, err := svc.Update(func(c *config.Config) error { c.StrictConfig = s.cfg.StrictConfig; return nil })
-		if err != nil {
-			return "error: " + err.Error()
-		}
-		s.cfg = updated
-		return "strict-config: " + enabledWord(s.cfg.StrictConfig)
-	case "8":
-		s.mouse = !s.mouse
-		svc := &config.Service{Dir: config.DefaultDir()}
-		if _, err := svc.Update(func(c *config.Config) error { c.Mouse = s.mouse; return nil }); err != nil {
-			return "error: " + err.Error()
-		}
-		if s.rawMode {
-			if s.mouse {
-				_, _ = fmt.Fprint(s.out, "\x1b[?1000h\x1b[?1006h")
-			} else {
-				_, _ = fmt.Fprint(s.out, "\x1b[?1006l\x1b[?1000l")
-			}
-		}
-		return "mouse: " + enabledWord(s.mouse)
-	default:
-		return "unknown menu item " + line + "\n" + s.settingsMenuText()
-	}
-}
-
-func (s *session) limitsMenuText() string {
-	return strings.Join([]string{
-		"Resource limits:",
-		"  1  bash-timeout-ms              [" + fmt.Sprintf("%d", s.cfg.Limits.BashTimeoutMS) + "]",
-		"  2  bash-max-output-bytes        [" + fmt.Sprintf("%d", s.cfg.Limits.BashMaxOutputBytes) + "]",
-		"  3  read-max-bytes               [" + fmt.Sprintf("%d", s.cfg.Limits.ReadMaxBytes) + "]",
-		"  4  search-max-lines             [" + fmt.Sprintf("%d", s.cfg.Limits.SearchMaxLines) + "]",
-		"  5  llm-timeout-seconds          [" + fmt.Sprintf("%d", s.cfg.Limits.LLMTimeoutSeconds) + "]",
-		"  6  extension-timeout-seconds    [" + fmt.Sprintf("%d", s.cfg.Limits.ExtensionTimeoutSeconds) + "]",
-		"  7  session-max-tokens           [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxTokens) + "]",
-		"  8  session-max-cost             [" + fmt.Sprintf("%g", s.cfg.Limits.SessionMaxCost) + "]",
-		"  9  session-max-duration-seconds [" + fmt.Sprintf("%d", s.cfg.Limits.SessionMaxDurationSeconds) + "]",
-		"  10 parallel-subagents          [" + fmt.Sprintf("%d", s.cfg.Limits.ParallelSubagents) + "]",
-		"  11 bash-memory-mb              [" + fmt.Sprintf("%d", s.cfg.Limits.BashMemoryMB) + "]",
-		"  12 bash-process-max            [" + fmt.Sprintf("%d", s.cfg.Limits.BashProcessMax) + "]",
-		"  13 bash-file-size-mb           [" + fmt.Sprintf("%d", s.cfg.Limits.BashFileSizeMB) + "]",
-		"  0  Back",
-	}, "\n")
-}
-
-func (s *session) applyLimitSetting(stage, line string) (string, bool) {
-	line = strings.TrimSpace(line)
-	svc := &config.Service{Dir: config.DefaultDir()}
-	var updated config.Config
-	var err error
-	key := ""
-	switch stage {
-	case "limit_bash_timeout":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.bash-timeout-ms must be a positive integer", true
-		}
-		key = "limits.bash-timeout-ms"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashTimeoutMS = n; return nil })
-	case "limit_bash_output":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.bash-max-output-bytes must be a positive integer", true
-		}
-		key = "limits.bash-max-output-bytes"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashMaxOutputBytes = n; return nil })
-	case "limit_read_bytes":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.read-max-bytes must be a positive integer", true
-		}
-		key = "limits.read-max-bytes"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ReadMaxBytes = n; return nil })
-	case "limit_search_lines":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.search-max-lines must be a positive integer", true
-		}
-		key = "limits.search-max-lines"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SearchMaxLines = n; return nil })
-	case "limit_llm_timeout":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.llm-timeout-seconds must be a positive integer", true
-		}
-		key = "limits.llm-timeout-seconds"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.LLMTimeoutSeconds = n; return nil })
-	case "limit_ext_timeout":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.extension-timeout-seconds must be a positive integer", true
-		}
-		key = "limits.extension-timeout-seconds"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ExtensionTimeoutSeconds = n; return nil })
-	case "limit_session_tokens":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.session-max-tokens must be a non-negative integer", true
-		}
-		key = "limits.session-max-tokens"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxTokens = n; return nil })
-	case "limit_session_cost":
-		f, perr := strconv.ParseFloat(line, 64)
-		if perr != nil || f < 0 {
-			return "error: limits.session-max-cost must be a non-negative number", true
-		}
-		key = "limits.session-max-cost"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxCost = f; return nil })
-	case "limit_session_duration":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.session-max-duration-seconds must be a non-negative integer", true
-		}
-		key = "limits.session-max-duration-seconds"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.SessionMaxDurationSeconds = n; return nil })
-	case "limit_parallel_subagents":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 1 {
-			return "error: limits.parallel-subagents must be a positive integer", true
-		}
-		key = "limits.parallel-subagents"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.ParallelSubagents = n; return nil })
-	case "limit_bash_memory":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.bash-memory-mb must be a non-negative integer", true
-		}
-		key = "limits.bash-memory-mb"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashMemoryMB = n; return nil })
-	case "limit_bash_processes":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.bash-process-max must be a non-negative integer", true
-		}
-		key = "limits.bash-process-max"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashProcessMax = n; return nil })
-	case "limit_bash_file_size":
-		n, perr := strconv.Atoi(line)
-		if perr != nil || n < 0 {
-			return "error: limits.bash-file-size-mb must be a non-negative integer", true
-		}
-		key = "limits.bash-file-size-mb"
-		updated, err = svc.Update(func(c *config.Config) error { c.Limits.BashFileSizeMB = n; return nil })
-	default:
-		return "", false
-	}
-	if err != nil {
-		return "error: " + err.Error(), true
-	}
-	s.cfg = updated
-	return "applied: " + key + "=" + line, true
-}
-
 func (s *session) applyRedactionOptions(cfg config.Config) {
 	if s.redaction == nil {
 		return
 	}
-	s.redaction.SetOptions(redact.Options{
-		Enabled:   cfg.Redaction.Enabled,
-		Entities:  cfg.Redaction.Entities,
-		Allowlist: cfg.Redaction.Allowlist,
-		Tags:      cfg.Redaction.Tags,
-	})
+	s.redaction.SetOptions(redactionOptionsFromConfig(cfg))
 }
 
 func splitSettingList(raw string) []string {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" || strings.EqualFold(trimmed, "none") || trimmed == "-" {
-		return nil
-	}
-	var out []string
-	for _, part := range strings.Split(trimmed, ",") {
-		if p := strings.TrimSpace(part); p != "" {
-			out = append(out, p)
-		}
-	}
-	return out
+	return config.SplitList(raw)
 }
 
 func parseRedactionTags(raw string) map[string]string {
-	items := splitSettingList(raw)
-	if len(items) == 0 {
-		return nil
-	}
-	out := map[string]string{}
-	for _, part := range items {
-		k, v, ok := strings.Cut(part, ":")
-		if !ok {
-			k, v, ok = strings.Cut(part, "=")
-		}
-		if !ok {
-			k, v = part, "CUSTOM"
-		}
-		k, v = strings.TrimSpace(k), strings.TrimSpace(v)
-		if k == "" {
-			continue
-		}
-		if v == "" {
-			v = "CUSTOM"
-		}
-		out[k] = strings.ToUpper(v)
-	}
-	if len(out) == 0 {
-		return nil
-	}
-	return out
+	return config.ParseRedactionTags(raw)
 }
 
 func formatRedactionTags(tags map[string]string) string {
-	if len(tags) == 0 {
-		return ""
-	}
-	keys := make([]string, 0, len(tags))
-	for k := range tags {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, k := range keys {
-		parts = append(parts, k+":"+tags[k])
-	}
-	return strings.Join(parts, ",")
+	return config.FormatRedactionTags(tags)
 }
 
 // tuiApprover implements core.Approver using the session input.
@@ -2022,7 +1757,7 @@ type tuiApprover struct {
 }
 
 // Approve implements core.Approver. In raw mode it reads one key; in line
-// mode it asks for a one-letter answer on stdin.
+// mode it prints the shared trust menu and reads one answer line at a time.
 func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core.ApprovalDecision, error) {
 	if a.session.approvalCh != nil {
 		resp := make(chan core.ApprovalDecision, 1)
@@ -2033,50 +1768,27 @@ func (a *tuiApprover) Approve(_ context.Context, req core.ApprovalRequest) (core
 		}
 		return d, nil
 	}
-	lines := approvalPromptLines(req)
-	fmt.Fprintln(a.session.out, lines[0])
-	fmt.Fprint(a.session.out, lines[1]+": ")
-	var answer string
-	if a.session.rawReader != nil {
-		b, err := a.session.rawReader.ReadByte()
-		if err != nil {
-			return core.ApprovalDeny, err
-		}
-		answer = string(b)
-	} else {
-		line, err := a.session.lineReader.ReadString('\n')
+	s := a.session
+	s.trustMenu = newApprovalTrustMenu(req)
+	defer func() { s.trustMenu = nil }()
+	for {
+		fmt.Fprintln(s.out, strings.Join(s.trustMenuLines(), "\n"))
+		fmt.Fprint(s.out, "approval> ")
+		line, err := s.lineReader.ReadString('\n')
 		if err != nil && line == "" {
 			return core.ApprovalDeny, err
 		}
-		answer = strings.TrimSpace(line)
-	}
-	raw := strings.TrimSpace(answer)
-	decoded := approvalDecisionFromRaw(raw)
-	a.session.say(approvalDecisionLine(decoded, req))
-	answer = strings.ToLower(raw)
-	fmt.Fprintln(a.session.out)
-	// Uppercase scope keys grant the directory subtree (read tools or write/edit).
-	switch raw {
-	case "O":
-		return core.ApprovalDirOnce, nil
-	case "S":
-		return core.ApprovalDirSession, nil
-	case "P":
-		return core.ApprovalDirProject, nil
-	case "G":
-		return core.ApprovalDirGlobal, nil
-	}
-	switch answer {
-	case "o", "once", "y", "yes":
-		return core.ApprovalOnce, nil
-	case "s", "session":
-		return core.ApprovalSession, nil
-	case "p", "project":
-		return core.ApprovalProject, nil
-	case "g", "global", "a", "always":
-		return core.ApprovalGlobal, nil
-	default:
-		return core.ApprovalDeny, nil
+		line = strings.TrimSpace(line)
+		done, decision, output, close := s.handleTrustMenuKey(line)
+		if output != "" {
+			fmt.Fprintln(s.out, output)
+		}
+		if done {
+			return decision, nil
+		}
+		if close {
+			return core.ApprovalDeny, nil
+		}
 	}
 }
 
@@ -2087,15 +1799,7 @@ func (s *session) runRegular(ctx context.Context, in, out *os.File) error {
 	if out != nil {
 		s.out = out
 	}
-	s.lineReader = bufio.NewReader(in)
-	s.colors = false
-	s.say(s.tr("regular.banner", version.BuildInfo()))
-	if s.opts.Resume {
-		if msg := s.openSessionPicker(); msg != "" {
-			s.say(msg)
-		}
-	}
-	return s.runLineLoop(ctx, in)
+	return s.runRawMode(ctx, in, out, true)
 }
 
 // runLine runs the degraded/scriptable line mode (no TTY).
@@ -2128,10 +1832,14 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 			line string
 			err  error
 		)
+		prompt := "> "
+		if p := s.inputPromptPrefix(); p != "" {
+			prompt = p
+		}
 		if inFile != nil {
-			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, "> ", history, s.completeLine)
+			line, err = cliui.ReadInteractiveLine(inFile, s.lineReader, s.out, prompt, history, s.completeLine)
 		} else {
-			line, err = cliui.ReadLine(s.lineReader, "> ", s.out)
+			line, err = cliui.ReadLine(s.lineReader, prompt, s.out)
 		}
 		if err != nil {
 			if errors.Is(err, cliui.ErrInterrupted) {
@@ -2180,9 +1888,16 @@ func buildStartupWelcome(colors bool, sections []string) []string {
 	return buildStartupWelcomeLang(colors, sections, i18n.EN)
 }
 
+func startupBrief(lang i18n.Lang) string {
+	if i18n.Resolve(string(lang)) == i18n.RU {
+		return "Введите /help для команд, /config для настроек; Enter — отправить, Shift+Enter/Ctrl+J — новая строка, Esc — очистить, Ctrl+C/Ctrl+D — выход."
+	}
+	return "Type /help for commands, /config for settings; Enter submit, Shift+Enter/Ctrl+J newline, Esc clear, Ctrl+C/Ctrl+D exit."
+}
+
 func buildStartupWelcomeLang(colors bool, sections []string, lang i18n.Lang) []string {
 	lines := append([]string{""}, version.Banner(colors)...)
-	lines = append(lines, " "+welcomeVersionLine(), "", i18n.T(lang, "welcome.brief"))
+	lines = append(lines, " "+welcomeVersionLine(), "", startupBrief(lang))
 	for _, section := range sections {
 		lines = append(lines, "", section)
 	}
@@ -2202,37 +1917,62 @@ func (s *session) startupWelcomeLines(colors bool) []string {
 	}
 }
 
+// advanceWorkingSpinner advances the Working braille spinner when
+// spinnerTickInterval elapsed since lastTick and a working indicator is
+// active. Ticks are wall-clock based, not tied to input poll timeouts, so the
+// spinner keeps moving while stream events or keystrokes arrive continuously.
+func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, bool) {
+	if now.Sub(lastTick) < spinnerTickInterval {
+		return lastTick, false
+	}
+	if !s.busy && s.pendingApproval == nil && !s.scrollbarExpired() {
+		return now, false
+	}
+	s.spinner++
+	return now, true
+}
+
 // runRaw runs the full-screen-ish raw mode (alternate screen, simple render).
 func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
+	return s.runRawMode(ctx, in, out, false)
+}
+
+func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool) error {
 	restore, err := makeRaw(in)
 	if err != nil {
 		return err
 	}
 	defer restore()
-	_, _ = out.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
-	if s.mouse {
-		_, _ = out.WriteString("\x1b[?1000h\x1b[?1006h")
+	s.regularMode = regular
+	if !regular {
+		_, _ = out.WriteString("\x1b[?1049h\x1b[?25h\x1b[?2004h")
+		if s.mouse {
+			_, _ = out.WriteString("\x1b[?1000h\x1b[?1006h")
+		}
+	} else {
+		_, _ = out.WriteString("\x1b[?25h\x1b[?2004h")
 	}
 	defer func() {
+		_, _ = out.WriteString(KeyProtocolDisable(s.kittyKeys))
 		_, _ = out.WriteString("\x1b[?2004l")
-		if s.mouse {
+		if s.mouse && !regular {
 			_, _ = out.WriteString("\x1b[?1006l\x1b[?1000l")
 		}
-		_, _ = out.WriteString("\x1b[?25h\x1b[?1049l")
-		// fullscreenExitOutput: leave a compact transcript tail and resume hint
-		// on the normal screen after leaving the alternate screen.
-		lines := s.transcript
-		if len(lines) > 20 {
-			lines = lines[len(lines)-20:]
+		_, _ = out.WriteString("\x1b[?25h")
+		if !regular {
+			_, _ = out.WriteString("\x1b[?1049l")
+			// fullscreenExitOutput: leave a compact transcript tail and resume hint
+			// on the normal screen after leaving the alternate screen.
+			lines := s.transcript
+			if len(lines) > maxResourceLines {
+				lines = lines[len(lines)-maxResourceLines:]
+			}
+			sid := "memory"
+			if s.sess != nil && s.sess.Header.ID != "" {
+				sid = s.sess.Header.ID
+			}
+			_, _ = out.WriteString(formatFullscreenExitOutputMode(lines, sid, s.cfg.FullscreenExitOutput))
 		}
-		for _, l := range lines {
-			_, _ = out.WriteString(l + "\r\n")
-		}
-		sid := "memory"
-		if s.sess != nil && s.sess.Header.ID != "" {
-			sid = s.sess.Header.ID
-		}
-		_, _ = fmt.Fprintf(out, "resume: we tui --resume %s\r\n", sid)
 	}()
 	s.colors = os.Getenv("NO_COLOR") == "" && os.Getenv("TERM") != "dumb"
 	s.rawMode = true
@@ -2240,6 +1980,7 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	s.rawIn = in
 	s.rawOut = out
 	s.restoreTerminal = restore
+	s.queryTerminalCapabilities()
 	if s.ui != nil {
 		s.ui.SetInteractive(true)
 		defer s.ui.SetInteractive(false)
@@ -2254,8 +1995,11 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	// Welcome window: colored ASCII-art banner, build version and brief help.
 	// The banner itself lives in the version package; the fixed footer keeps
 	// working directory, model, mode, theme and redaction.
+	if regular {
+		s.say(s.tr("regular.banner", welcomeVersionLine()))
+	}
 	welcome := s.startupWelcomeLines(s.colors)
-	s.transcript = append(welcome, s.transcript...)
+	s.transcript = prependWelcome(welcome, s.transcript)
 	s.welcomeSeparator = len(welcome) > 0
 	if s.opts.Resume {
 		if msg := s.openSessionPicker(); msg != "" {
@@ -2264,51 +2008,118 @@ func (s *session) runRaw(ctx context.Context, in, out *os.File) error {
 	}
 	resizeCh, stopResize := notifyResize()
 	defer stopResize()
+	termCh, stopTerm := notifyTerminate()
+	defer stopTerm()
 	s.cursor = 0
 	s.renderRaw(out, nil)
-	for !s.exited {
-		select {
-		case <-resizeCh:
-			s.renderRaw(out, s.editBuffer)
-			continue
-		case call := <-s.approvalCh:
-			s.pendingApproval = &call
-			s.renderRaw(out, s.editBuffer)
-			continue
-		case ev := <-s.execEvents:
-			s.handleStreamEvent(ev)
-			if !s.exited {
-				s.renderRaw(out, s.editBuffer)
-			}
-			continue
-		case done := <-s.execDone:
-			s.finishExec(ctx, done)
-			if !s.exited {
-				s.renderRaw(out, s.editBuffer)
-			}
-			continue
-		default:
+	lastTick := time.Now()
+	lastRender := lastTick
+	dirty := false
+	renderFrame := func() {
+		s.renderRaw(out, s.editBuffer)
+		lastRender = time.Now()
+		dirty = false
+	}
+	renderDue := func(force bool) {
+		if s.exited {
+			return
 		}
-		b, ok, err := readInputByte(s.rawReader, in.Fd(), 100*time.Millisecond)
+		if !force && !dirty {
+			return
+		}
+		if !force && time.Since(lastRender) < streamFrameInterval {
+			return
+		}
+		renderFrame()
+	}
+	workActive := func() bool {
+		return s.busy || s.pendingApproval != nil || s.scrollbarExpired()
+	}
+	for !s.exited {
+		tick, advanced := s.advanceWorkingSpinner(time.Now(), lastTick)
+		lastTick = tick
+		if advanced {
+			dirty = true
+		}
+		events := 0
+		backlog := false
+	drain:
+		for {
+			select {
+			case <-ctx.Done():
+				s.exited = true
+				break drain
+			case <-termCh:
+				s.exited = true
+				break drain
+			case <-resizeCh:
+				renderDue(true)
+			case call := <-s.approvalCh:
+				s.pendingApproval = &call
+				s.trustMenu = newApprovalTrustMenu(call.req)
+				renderDue(true)
+			case ev := <-s.execEvents:
+				s.handleStreamEvent(ev)
+				events++
+				dirty = true
+				if events >= streamEventBatch {
+					backlog = true
+					break drain
+				}
+			case done := <-s.execDone:
+				s.finishExec(ctx, done)
+				renderDue(true)
+			default:
+				break drain
+			}
+		}
+		if s.atNotifyPending() {
+			dirty = true
+		}
+		renderDue(false)
+		wait := notificationPollWait
+		if backlog {
+			wait = 0
+		} else if workActive() {
+			wait = inputPollTimeout
+		}
+		if dirty {
+			if remaining := streamFrameInterval - time.Since(lastRender); remaining < wait {
+				if remaining < 0 {
+					remaining = 0
+				}
+				wait = remaining
+			}
+		}
+		if workActive() {
+			if remaining := spinnerTickInterval - time.Since(lastTick); remaining < wait {
+				if remaining < 0 {
+					remaining = 0
+				}
+				wait = remaining
+			}
+		}
+		if ctx.Err() != nil {
+			break
+		}
+		b, ok, err := readInputByte(s.rawReader, in.Fd(), wait)
 		if err != nil {
 			return nil
 		}
 		if !ok {
-			if s.busy || s.pendingApproval != nil || s.scrollbarExpired() {
-				s.spinner++
-				s.renderRaw(out, s.editBuffer)
-			}
 			continue
 		}
 		if s.pendingApproval != nil {
-			s.handleApprovalKey(b)
-			s.renderRaw(out, s.editBuffer)
+			s.handleApprovalInput(b, in.Fd(), out)
+			renderDue(true)
+			continue
+		}
+		if s.ui != nil && s.ui.OverlayBlocking() && s.pendingApproval == nil && s.trustMenu == nil && s.picker == "" && !s.ui.hasDialog() && s.cfgMenu == nil && s.modelMenu == nil {
+			renderDue(true)
 			continue
 		}
 		s.handleRawKey(ctx, b, in.Fd(), out)
-		if !s.exited {
-			s.renderRaw(out, s.editBuffer)
-		}
+		renderDue(true)
 	}
 	return nil
 }
@@ -2319,7 +2130,7 @@ func (s *session) updateSearchMatches() {
 	if q == "" {
 		return
 	}
-	for i, l := range s.transcript {
+	for i, l := range s.searchSourceLines() {
 		if strings.Contains(strings.ToLower(l), q) {
 			s.searchMatches = append(s.searchMatches, i)
 		}
@@ -2363,15 +2174,16 @@ func (s *session) handleRawSearchByte(b byte) {
 }
 
 func (s *session) scrollToTranscriptLine(idx int) {
+	sourceLen := len(s.searchSourceLines())
 	if idx < 0 {
 		idx = 0
 	}
-	if idx >= len(s.transcript) {
-		idx = len(s.transcript) - 1
+	if idx >= sourceLen {
+		idx = sourceLen - 1
 	}
 	// Approximate scroll offset from the bottom; exact wrapping is applied on
 	// the next render, so keep a conservative offset.
-	linesFromBottom := len(s.transcript) - 1 - idx
+	linesFromBottom := sourceLen - 1 - idx
 	if linesFromBottom > 0 {
 		s.scroll = linesFromBottom
 	} else {
@@ -2385,15 +2197,29 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 }
 
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
-	if cols < 20 {
-		cols = 20
+	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
+	s.tabHits = nil
+	s.subPromptRuleRow = 0
+	if s.picker == "subagents" {
+		s.refreshSubagentPicker("")
+	}
+	if cols < minTerminalCols {
+		cols = minTerminalCols
 	}
 	if rows < 6 {
 		rows = 6
 	}
 	// Overlays replace the editor display without mutating the edit buffer.
 	displayCursor := -1
-	if s.picker != "" {
+	if s.cfgMenu != nil {
+		lines := s.configMenuPanelLines(s.configMenuView(), cols, rows)
+		input = []rune(strings.Join(lines, "\n"))
+		displayCursor = len(input)
+	} else if s.modelMenu != nil {
+		lines := s.modelMenuPanelLines(s.modelMenuView(), cols, rows)
+		input = []rune(strings.Join(lines, "\n"))
+		displayCursor = len(input)
+	} else if s.picker != "" {
 		lines := s.pickerPanelLines(cols, rows)
 		input = []rune(strings.Join(lines, "\n"))
 		if len(lines) > 0 {
@@ -2402,12 +2228,19 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			displayCursor = 0
 		}
 	}
-	if s.pendingApproval != nil {
+	menuOverlay := false
+	if s.trustMenu != nil && s.trustMenu.stage != "resource" {
+		label := strings.Join(s.trustMenuLines(), "\n")
+		input = []rune(label)
+		displayCursor = len(input)
+		menuOverlay = true
+	} else if s.pendingApproval != nil {
 		label := strings.Join(approvalPromptLines(s.pendingApproval.req), "\n")
 		input = []rune(label)
 		displayCursor = len(input)
+		menuOverlay = true
 	}
-	if s.wizard && s.wizardStep == wizardKeyStep {
+	if s.wizard && s.wizardStep >= 0 && s.wizardStep < len(s.wizardSteps) && wizardStepIsSecret(s.wizardSteps[s.wizardStep].Key) {
 		masked := strings.Repeat("*", len([]rune(string(input))))
 		input = []rune(masked)
 		displayCursor = len(input)
@@ -2434,10 +2267,19 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		input = []rune(strings.Join(lines, "\n"))
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
+	prefix := ""
+	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
+		prefix = s.inputPromptPrefix()
+	}
+	prefixRunes := []rune(prefix)
 	inputRunes := []rune(string(input))
 	cur := s.cursor
 	if displayCursor >= 0 {
 		cur = displayCursor
+	}
+	if len(prefixRunes) > 0 {
+		inputRunes = append(append([]rune(nil), prefixRunes...), inputRunes...)
+		cur += len(prefixRunes)
 	}
 	if cur < 0 {
 		cur = 0
@@ -2446,35 +2288,95 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cur = len(inputRunes)
 	}
 
+	obsState := s.observationSubagent()
+	observing := obsState != nil
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.menu {
+	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing {
 		compItems = nil
 	}
-	fullLayout := cols >= 80 && rows >= 24
+	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
+
+	// Subagent tab bar. When subagents exist, the tab bar is part of the
+	// bottom-docked block (tab bar + footer, plus the observation separator
+	// on a subagent tab) at a fixed row from the bottom on every tab
+	// (SPEC-T §2.1.9); it is rendered inside footerLines, so tabHeight
+	// stays 0 (the block is already accounted for by footerHeight).
+	tabLine := ""
+	var tabZones []tabHitZone
+	if len(s.subagentOrder) > 0 || s.observing != "" {
+		tabLine, tabZones = s.buildSubagentTabBar(cols)
+	}
+	tabHeight := 0
 
 	// Footer: 80x24+ keeps the two-line pi-style footer; smaller terminals
 	// adaptively reduce extra info down to a shortened dir + model name.
 	var footerLines []string
-	if fullLayout {
+	hasSubagents := len(s.subagentOrder) > 0 || s.observing != ""
+	if observing {
+		footerLines = s.observationFooterLines(cols, rows)
+	} else if fullLayout {
 		footerLines = s.fullFooterLines(cols)
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
 	}
-	if uiSnap.footer != "" {
+	if uiSnap.footer != "" && !hasSubagents {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {
 		footerLines = append(footerLines, " "+uiSnap.status)
 	}
-	if s.busy && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
+	if s.busy && !observing && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
 		line := strings.TrimSpace(uiSnap.workingIndicator + " " + uiSnap.workingMessage)
 		footerLines = append(footerLines, " "+line)
+	}
+	// Bottom-docked subagent block (SPEC-T §2.1.9): the tab bar sits at the
+	// same row from the bottom on every tab, so exactly dockBelow footer
+	// rows (the height of the observation footer: 2 in the full layout, 1
+	// in the compact one) stay below it and any wrapped footer overflow goes
+	// above it. The observation tab separates the transcript from the tab
+	// bar with a full-width rule directly above it (REQ-TUI-034); the main
+	// tab has no such rule.
+	tabOffset := -1
+	sepOffset := -1
+	badgeShift := 0
+	if hasSubagents {
+		dockBelow := 2
+		if !fullLayout {
+			dockBelow = 1
+		}
+		if dockBelow > len(footerLines) {
+			dockBelow = len(footerLines)
+		}
+		split := len(footerLines) - dockBelow
+		dock := make([]string, 0, len(footerLines)+2)
+		dock = append(dock, footerLines[:split]...)
+		inserted := 0
+		if observing {
+			label := "expand"
+			if s.subPromptExpanded {
+				label = "hide"
+			}
+			sepOffset = len(dock)
+			dock = append(dock, subagentPromptRuleLine(cols, label))
+			inserted++
+		}
+		if tabLine != "" {
+			tabOffset = len(dock)
+			dock = append(dock, tabLine)
+			inserted++
+		}
+		dock = append(dock, footerLines[split:]...)
+		footerLines = dock
+		tabLine = "" // rendered as part of the bottom-docked block
+		if s.subBadgeFooterLine >= split {
+			badgeShift = inserted
+		}
 	}
 	footerHeight := len(footerLines)
 
 	compLines := s.completionDisplayLines(compItems, cols)
-	maxComp := rows - (2 + 1 + footerHeight)
+	maxComp := rows - (2 + 1 + footerHeight + tabHeight + len(compLines))
 	if maxComp < 0 {
 		maxComp = 0
 	}
@@ -2483,83 +2385,155 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	// Editor visual lines (soft-wrap, correct visual cursor position).
-	editorLines, cursorRow, cursorCol := wrapEditorInput(inputRunes, cur, cols)
-	baseFixed := 2 + len(compLines) + footerHeight + 1 // rules + completion + footer + transcript min
-	maxEditor := rows - baseFixed
-	if maxEditor < 1 {
-		maxEditor = 1
-	}
-	editorHeight := len(editorLines)
-	if editorHeight > maxEditor {
-		editorHeight = maxEditor
-	}
-	if editorHeight < 1 {
-		editorHeight = 1
-	}
-	if cursorRow >= editorHeight {
-		// windowed vertical scroll inside editor
+	editorHidden := observing && s.picker == "" && !menuOverlay && s.cfgMenu == nil && s.modelMenu == nil &&
+		!s.trustPrompt && !s.wizard && !s.energyWizard && !s.searchOpen && uiSnap.dialog == nil
+	var promptBlock []string
+	if editorHidden && observing && s.subPromptExpanded {
+		maxPromptLines := rows - footerHeight - 3
+		if maxPromptLines < 1 {
+			maxPromptLines = 1
+		}
+		promptBlock = append(promptBlock, subagentPromptRuleLine(cols, "prompt"))
+		promptBlock = append(promptBlock, s.subagentPromptContentLines(obsState, cols, maxPromptLines)...)
 	}
 	editorWinStart := 0
-	if cursorRow >= editorHeight {
-		editorWinStart = cursorRow - editorHeight + 1
-	}
-	if editorWinStart+editorHeight > len(editorLines) {
-		editorWinStart = len(editorLines) - editorHeight
-	}
-	if editorWinStart < 0 {
-		editorWinStart = 0
+	editorHeight := 0
+	cursorRow, cursorCol := 0, 0
+	var editorLines []string
+	if !editorHidden {
+		editorLines, cursorRow, cursorCol = wrapEditorInput(inputRunes, cur, cols)
+		rulesHeight := 2
+		if s.regularMode {
+			rulesHeight = 0
+		}
+		baseFixed := rulesHeight + len(compLines) + footerHeight + tabHeight + 1 // rules + completion + footer + transcript min
+		maxEditor := rows - baseFixed
+		if maxEditor < 1 {
+			maxEditor = 1
+		}
+		editorHeight = len(editorLines)
+		if editorHeight > maxEditor {
+			editorHeight = maxEditor
+		}
+		if editorHeight < 1 {
+			editorHeight = 1
+		}
+		if cursorRow >= editorHeight {
+			editorWinStart = cursorRow - editorHeight + 1
+		}
+		if editorWinStart+editorHeight > len(editorLines) {
+			editorWinStart = len(editorLines) - editorHeight
+		}
+		if editorWinStart < 0 {
+			editorWinStart = 0
+		}
 	}
 	pendingLines := s.pendingZoneLines()
+	if observing {
+		pendingLines = nil
+	}
 	pendingHeight := len(pendingLines)
 	widgetHeight := 0
-	if uiSnap.widgetAbove != "" {
-		widgetHeight += len(strings.Split(uiSnap.widgetAbove, "\n"))
+	widgetAboveHeight := 0
+	showWidgets := !editorHidden
+	if showWidgets {
+		if uiSnap.widgetAbove != "" {
+			widgetAboveHeight = len(strings.Split(uiSnap.widgetAbove, "\n"))
+			widgetHeight += widgetAboveHeight
+		}
+		if uiSnap.widgetBelow != "" {
+			widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
+		}
 	}
-	if uiSnap.widgetBelow != "" {
-		widgetHeight += len(strings.Split(uiSnap.widgetBelow, "\n"))
+	editorBlock := 0
+	if !editorHidden {
+		if s.regularMode {
+			editorBlock = editorHeight
+		} else {
+			editorBlock = 2 + editorHeight
+		}
+	} else if len(promptBlock) > 0 {
+		editorBlock = len(promptBlock)
 	}
-	visible := rows - (2 + editorHeight + len(compLines) + footerHeight + widgetHeight + pendingHeight)
+	visible := rows - (editorBlock + len(compLines) + footerHeight + widgetHeight + pendingHeight + tabHeight)
 	if visible < 1 {
 		visible = 1
 	}
 
 	// Transcript wrapping with output padding 1 and optional scrollbar column.
-	buildTranscript := func(width int) []string {
+	var promptStarts []int
+	buildTranscript := func(width int) ([]string, []string) {
 		if width < 1 {
 			width = 1
 		}
+		promptStarts = nil
 		var all []string
-		appendLines := func(text string) {
+		var groups []string
+		appendLines := func(text, group string) {
 			for _, part := range strings.Split(text, "\n") {
 				if part == "" {
 					all = append(all, "")
+					groups = append(groups, "")
 					continue
 				}
 				for _, wl := range markdown.Wrap(part, width) {
 					if wl == "" {
 						all = append(all, "")
+						groups = append(groups, "")
 					} else {
 						all = append(all, " "+wl)
+						groups = append(groups, group)
 					}
 				}
 			}
 		}
 		if uiSnap.header != "" {
-			appendLines(uiSnap.header)
+			appendLines(uiSnap.header, "")
 		}
+		if observing && obsState != nil {
+			for i, item := range s.subagentTranscriptLines(obsState, uiSnap.hiddenThinkingText) {
+				line := item.text
+				if s.searchOpen && strings.TrimSpace(s.searchQuery) != "" && strings.Contains(strings.ToLower(line), strings.ToLower(s.searchQuery)) {
+					line = Paint(line, s.theme.Warning, s.colors)
+				}
+				if s.searchOpen && len(s.searchMatches) > 0 && i == s.searchMatches[s.searchIdx] {
+					line = Paint(line, s.theme.Prompt, s.colors)
+				}
+				appendLines(line, item.group)
+			}
+			return all, groups
+		}
+		group := ""
 		for i, l := range s.transcript {
-			line := l
+			switch strings.TrimSpace(l) {
+			case "You:":
+				group = "user"
+			case "Intermediate:":
+				group = "intermediate"
+			case "Assistant:":
+				group = "assistant"
+			}
+			line := s.highlightHintLine(l)
 			if s.searchOpen && strings.TrimSpace(s.searchQuery) != "" && strings.Contains(strings.ToLower(line), strings.ToLower(s.searchQuery)) {
 				line = Paint(line, s.theme.Warning, s.colors)
 			}
 			if s.searchOpen && len(s.searchMatches) > 0 && i == s.searchMatches[s.searchIdx] {
 				line = Paint(line, s.theme.Prompt, s.colors)
 			}
-			appendLines(line)
+			if s.colors {
+				switch strings.TrimSpace(l) {
+				case "You:":
+					promptStarts = append(promptStarts, len(all))
+					line = markdown.OSC133A + markdown.OSC133B + line
+				case "Assistant:", "Intermediate:":
+					line = markdown.OSC133C + line
+				}
+			}
+			appendLines(line, group)
 		}
 		for _, e := range s.toolEntries {
 			for _, l := range s.renderToolEntry(e) {
-				appendLines(l)
+				appendLines(l, "intermediate")
 			}
 		}
 		if strings.TrimSpace(s.streamThinking) != "" && !s.hideThinking {
@@ -2572,17 +2546,26 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if uiSnap.hiddenThinkingText != "" {
 				label = uiSnap.hiddenThinkingText
 			}
-			appendLines(label + " " + strings.Join(tlines, "\n"))
+			appendLines(label+" "+strings.Join(tlines, "\n"), "intermediate")
 		}
 		if s.streamText != "" {
-			appendLines(s.streamText)
+			if len(s.transcript) == 0 || strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "Assistant:" {
+				if len(s.transcript) > 0 && strings.TrimSpace(s.transcript[len(s.transcript)-1]) != "" {
+					appendLines("", "")
+				}
+				appendLines("Assistant:", "assistant")
+			}
+			appendLines(s.streamText, "assistant")
 		}
-		return all
+		return all, groups
 	}
 	mode := normalizeScrollbarMode(s.scrollbarMode)
-	all := buildTranscript(cols - 1)
+	all, allGroups := buildTranscript(cols - 1)
 	overflow := len(all) > visible || s.scroll > 0
 	showScroll := overflow && mode != "hidden"
+	if s.regularMode {
+		showScroll = false
+	}
 	if showScroll && mode == "auto" {
 		showScroll = !s.scrollbarVisibleUntil.IsZero() && time.Now().Before(s.scrollbarVisibleUntil)
 		if !showScroll {
@@ -2590,11 +2573,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	if showScroll {
-		all = buildTranscript(cols - 2)
+		all, allGroups = buildTranscript(cols - 2)
 		showScroll = len(all) > visible || s.scroll > 0
 	} else if overflow {
 		// Without a visible scrollbar use the full transcript width.
-		all = buildTranscript(cols)
+		all, allGroups = buildTranscript(cols)
 	}
 	maxScroll := len(all) - visible
 	if maxScroll < 0 {
@@ -2617,7 +2600,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if start < 0 {
 		start = 0
 	}
+	s.renderedAll = all
+	s.renderedStart = start
+	s.renderedVisible = visible
+	s.renderedCols = cols
+	s.scrollbarShown = showScroll
+	s.renderedPromptLines = append([]int(nil), promptStarts...)
 	lines := all[start:end]
+	lineGroups := allGroups[start:end]
 
 	var outRows []string
 	showJump := s.scroll > 0 && visible >= 2
@@ -2639,12 +2629,92 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if s.colors {
 				line = Paint(line, s.theme.Muted, true)
 			}
+			s.jumpRow = visible
+			s.jumpCol = pad + 1
+			s.jumpWidth = markdown.VisibleWidth(jump)
 			outRows = append(outRows, line)
 			continue
 		}
 		line := ""
+		group := ""
 		if i < len(lines) {
 			line = lines[i]
+		}
+		if i < len(lineGroups) {
+			group = lineGroups[i]
+		}
+		// Style transcript text before appending scrollbar escapes: the
+		// scrollbar SGR must not hide plain lines from the styling switch.
+		rowBG := ""
+		if line != "" && s.colors {
+			availWidth := cols
+			if _, bg := s.messageGroupCodes(group); bg != "" {
+				rowBG = bg
+			}
+			if containsSGR(line) {
+				if rowBG != "" {
+					line = s.fillMessageBackground(line, rowBG, availWidth)
+				}
+			} else {
+				plainLine := stripOSCPrefix(strings.TrimLeft(line, " "))
+				trimmed := strings.TrimLeft(plainLine, " ")
+				label := strings.TrimSpace(plainLine)
+				switch {
+				case label == "You:" || label == "Assistant:":
+					if _, bg := s.messageGroupCodes(group); bg != "" {
+						line = s.paintMessageLine(line, s.speakerLabelText(), bg, availWidth)
+					} else {
+						line = Paint(line, s.speakerLabelText(), true)
+					}
+				case group == "user" || group == "assistant" || group == "intermediate":
+					text, bg := s.messageGroupCodes(group)
+					line = s.paintMessageLine(line, text, bg, availWidth)
+				default:
+					switch {
+					case strings.HasPrefix(trimmed, "we "), isWelcomeVersionLine(trimmed):
+						line = Paint(line, s.theme.Header, true)
+					case trimmed == "You:":
+						line = Paint(line, s.theme.Prompt, true)
+					case trimmed == "Intermediate:":
+						line = Paint(line, s.theme.Warning, true)
+					case trimmed == "Assistant:":
+						line = Paint(line, s.theme.Success, true)
+					case strings.HasPrefix(trimmed, "error:"):
+						line = Paint(line, s.theme.Error, true)
+					case strings.HasPrefix(trimmed, "warning:"):
+						line = Paint(line, s.theme.Warning, true)
+					case strings.HasPrefix(trimmed, "> "):
+						line = Paint(line, s.theme.Prompt, true)
+					case strings.HasPrefix(trimmed, "thinking:"):
+						line = Paint(line, firstNonEmpty(s.theme.ThinkingText, s.theme.Muted), true)
+					case strings.HasPrefix(trimmed, "approved:"):
+						line = Paint(line, s.theme.Success, true)
+					case strings.HasPrefix(trimmed, "denied:"):
+						line = Paint(line, s.theme.Error, true)
+					case strings.HasPrefix(trimmed, "[tool]"):
+						fg := firstNonEmpty(s.theme.ToolTitle, s.theme.Accent)
+						bg := ""
+						if strings.Contains(trimmed, "(error)") {
+							fg = s.theme.Error
+							bg = s.theme.ToolErrorBg
+						} else if strings.Contains(trimmed, "(running)") {
+							bg = s.theme.ToolPendingBg
+						} else if strings.Contains(trimmed, "(ok)") {
+							bg = s.theme.ToolSuccessBg
+						}
+						line = Paint(line, joinSGR(fg, bg), true)
+					case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
+						line = Paint(line, s.theme.Warning, true)
+					case strings.HasPrefix(trimmed, "Alt+Up"):
+						line = Paint(line, s.theme.Muted, true)
+					case strings.HasPrefix(trimmed, "[subagent]"):
+						line = Paint(line, s.theme.Muted, true)
+					}
+				}
+			}
+		}
+		if s.selection.active && line != "" {
+			line = s.highlightSelectionLine(line, start+i)
 		}
 		if showScroll {
 			barView := visible
@@ -2663,66 +2733,104 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if glyph == "┃" {
 				color = s.theme.Accent
 			}
-			line = markdown.Truncate(line, cols-1) + Paint(glyph, color, s.colors)
+			glyphCode := color
+			if rowBG != "" {
+				glyphCode = joinSGR(color, rowBG)
+			}
+			line = markdown.Truncate(line, cols-1) + Paint(glyph, glyphCode, s.colors)
 		} else if markdown.VisibleWidth(line) > cols {
 			line = markdown.Truncate(line, cols)
-		}
-		if line != "" && !strings.Contains(line, "\x1b[") && s.colors {
-			trimmed := strings.TrimLeft(line, " ")
-			switch {
-			case strings.HasPrefix(trimmed, "we "), isWelcomeVersionLine(trimmed):
-				line = Paint(line, s.theme.Header, true)
-			case strings.HasPrefix(trimmed, "error:"):
-				line = Paint(line, s.theme.Error, true)
-			case strings.HasPrefix(trimmed, "warning:"):
-				line = Paint(line, s.theme.Warning, true)
-			case strings.HasPrefix(trimmed, "> "):
-				line = Paint(line, s.theme.Prompt, true)
-			case strings.HasPrefix(trimmed, "thinking:"):
-				line = Paint(line, s.theme.Muted, true)
-			case strings.HasPrefix(trimmed, "approved:"):
-				line = Paint(line, s.theme.Success, true)
-			case strings.HasPrefix(trimmed, "denied:"):
-				line = Paint(line, s.theme.Error, true)
-			case strings.HasPrefix(trimmed, "[tool]"):
-				if strings.Contains(trimmed, "(error)") {
-					line = Paint(line, s.theme.Error, true)
-				} else {
-					line = Paint(line, s.theme.Accent, true)
-				}
-			case strings.HasPrefix(trimmed, "Steering:") || strings.HasPrefix(trimmed, "Follow-up:"):
-				line = Paint(line, s.theme.Warning, true)
-			case strings.HasPrefix(trimmed, "Alt+Up"):
-				line = Paint(line, s.theme.Muted, true)
-			}
 		}
 		outRows = append(outRows, line)
 	}
 	for _, pl := range pendingLines {
 		outRows = append(outRows, pl)
 	}
-	if uiSnap.widgetAbove != "" {
+	if showWidgets && uiSnap.widgetAbove != "" {
 		for _, wl := range strings.Split(uiSnap.widgetAbove, "\n") {
 			outRows = append(outRows, wl)
 		}
 	}
-	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.ruleCode(), s.colors))
-	for i := 0; i < editorHeight; i++ {
-		idx := editorWinStart + i
-		text := ""
-		if idx < len(editorLines) {
-			text = editorLines[idx]
+	if len(promptBlock) > 0 {
+		for i, pl := range promptBlock {
+			if markdown.VisibleWidth(pl) > cols {
+				pl = markdown.Truncate(pl, cols)
+			}
+			if i == 0 {
+				outRows = append(outRows, Paint(pl, s.footerCode(), s.colors))
+				continue
+			}
+			if s.colors && pl != "" {
+				pl = Paint(pl, s.theme.Text, true)
+			}
+			outRows = append(outRows, pl)
 		}
-		if markdown.VisibleWidth(text) > cols {
-			text = markdown.Truncate(text, cols)
-		}
-		if text != "" {
-			text = Paint(text, s.theme.Text, s.colors)
-		}
-		outRows = append(outRows, text)
 	}
-	outRows = append(outRows, Paint(strings.Repeat("─", cols), s.ruleCode(), s.colors))
-	if uiSnap.widgetBelow != "" {
+	if tabLine != "" {
+		outRows = append(outRows, tabLine)
+		row := len(outRows)
+		hits := make([]tabHitZone, 0, len(tabZones))
+		for _, z := range tabZones {
+			z.Row = row
+			hits = append(hits, z)
+		}
+		s.tabHits = hits
+	}
+	if !editorHidden {
+		modeLabel, modeColor := s.inputModeIndicator()
+		ruleColor := s.ruleCode()
+		topRule := strings.Repeat("─", cols)
+		if modeLabel != "" {
+			prefix := "─ " + modeLabel + " "
+			if markdown.VisibleWidth(prefix) >= cols {
+				topRule = markdown.Truncate(prefix, cols)
+			} else {
+				topRule = prefix + strings.Repeat("─", cols-markdown.VisibleWidth(prefix))
+			}
+			if modeColor != "" {
+				ruleColor = modeColor
+			}
+		}
+		if strings.HasPrefix(strings.TrimSpace(string(inputRunes)), "!") && s.theme.BashMode != "" {
+			ruleColor = s.theme.BashMode
+			modeColor = s.theme.BashMode
+		}
+		editorColor := s.theme.Text
+		if modeColor != "" && !menuOverlay {
+			editorColor = modeColor
+		}
+		if !s.regularMode {
+			outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
+		}
+		for i := 0; i < editorHeight; i++ {
+			idx := editorWinStart + i
+			text := ""
+			if idx < len(editorLines) {
+				text = editorLines[idx]
+			}
+			if markdown.VisibleWidth(text) > cols {
+				text = markdown.Truncate(text, cols)
+			}
+			if idx == cursorRow && !s.cfg.ShowHardwareCursor && !menuOverlay && s.colors {
+				text = insertSoftwareCursor(text, cursorCol)
+			}
+			if text != "" {
+				switch {
+				case menuOverlay:
+					text = s.styleTrustMenuLine(text, editorColor)
+				case s.trustPrompt:
+					text = s.styleTrustPromptLine(text, editorColor)
+				default:
+					text = Paint(text, editorColor, s.colors)
+				}
+			}
+			outRows = append(outRows, text)
+		}
+		if !s.regularMode {
+			outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
+		}
+	}
+	if showWidgets && uiSnap.widgetBelow != "" {
 		for _, wl := range strings.Split(uiSnap.widgetBelow, "\n") {
 			outRows = append(outRows, wl)
 		}
@@ -2743,14 +2851,54 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		outRows = append(outRows, cl)
 	}
+	footerStartRow := len(outRows) + 1
+	if observing && sepOffset >= 0 {
+		s.subPromptRuleRow = footerStartRow + sepOffset
+	}
+	if uiSnap.footer != "" && !observing {
+		s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
+	}
 	for _, fl := range footerLines {
 		if s.colors && !strings.Contains(fl, "\x1b[") {
 			fl = Paint(fl, s.footerCode(), true)
 		}
 		outRows = append(outRows, fl)
 	}
+	// The subagent tab bar is part of the bottom-docked footer block;
+	// compute its hit-zone row from the rendered footer grid.
+	if hasSubagents && tabOffset >= 0 {
+		row := footerStartRow + tabOffset
+		hits := make([]tabHitZone, 0, len(tabZones))
+		for _, z := range tabZones {
+			z.Row = row
+			hits = append(hits, z)
+		}
+		s.tabHits = hits
+	}
+	if s.subBadgeWidth > 0 {
+		s.subBadgeRow = footerStartRow + s.subBadgeFooterLine + badgeShift
+	}
 	if len(outRows) > rows {
 		outRows = outRows[:rows]
+	}
+	for _, ov := range uiSnap.overlays {
+		if !ov.Visible {
+			continue
+		}
+		boxLines, x, y := RenderOverlayBox(ov, cols, rows, false, "")
+		for i, bl := range boxLines {
+			row := y - 1 + i
+			if row < 0 || row >= rows {
+				continue
+			}
+			for len(outRows) <= row {
+				outRows = append(outRows, "")
+			}
+			outRows[row] = composeOverlayLine(outRows[row], bl, x-1, cols)
+		}
+	}
+	for i := range outRows {
+		outRows[i] = s.applyBaseBackground(outRows[i], cols)
 	}
 	var b strings.Builder
 	// Differential line renderer with DEC 2026 synchronized output when the
@@ -2772,14 +2920,28 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		b.WriteString("\x1b[?2026l")
 	} else {
-		b.WriteString("\x1b[?2026h\x1b[2J\x1b[H")
-		b.WriteString(strings.Join(outRows, "\r\n"))
+		b.WriteString("\x1b[?2026h")
+		if s.regularMode {
+			b.WriteString(strings.Join(outRows, "\r\n"))
+		} else {
+			b.WriteString("\x1b[2J\x1b[H")
+			b.WriteString(strings.Join(outRows, "\r\n"))
+		}
 		b.WriteString("\x1b[?2026l")
 	}
 	s.lastFrame = append([]string(nil), outRows...)
 	s.lastFrameCols = cols
 	s.lastFrameRows = rows
-	cursorRowAbs := visible + 2 + (cursorRow - editorWinStart)
+	// The editor sits below the visible transcript, the pending queue zone,
+	// extension widgetAbove lines, the subagent tab bar and the top rule.
+	editorTop := visible + pendingHeight + widgetAboveHeight + tabHeight + 2
+	if s.regularMode {
+		editorTop = visible + pendingHeight + widgetAboveHeight + tabHeight + 1
+	}
+	cursorRowAbs := editorTop + (cursorRow - editorWinStart)
+	if editorHidden {
+		cursorRowAbs = rows
+	}
 	if cursorRowAbs < 1 {
 		cursorRowAbs = 1
 	}
@@ -2787,17 +2949,84 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		cursorRowAbs = rows
 	}
 	cursorColAbs := 1 + cursorCol
+	if editorHidden {
+		cursorColAbs = 1
+	}
 	if cursorColAbs < 1 {
 		cursorColAbs = 1
 	}
 	if cursorColAbs > cols {
 		cursorColAbs = cols
 	}
-	s.editorRow = cursorRowAbs
-	s.editorCol = cursorColAbs
-	s.editorTop = visible + 2
-	fmt.Fprintf(&b, "\x1b[%d;%dH\x1b[?25h", cursorRowAbs, cursorColAbs)
+	if editorHidden {
+		s.editorRow = 0
+		s.editorCol = 0
+		s.editorTop = 0
+	} else {
+		s.editorRow = cursorRowAbs
+		s.editorCol = cursorColAbs
+		s.editorTop = editorTop
+	}
+	cursorShow := "\x1b[?25h"
+	if editorHidden || s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") || (!s.cfg.ShowHardwareCursor && s.colors) {
+		cursorShow = "\x1b[?25l"
+	}
+	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)
 	_, _ = out.WriteString(b.String())
+}
+
+// filterExitTranscriptLines drops startup help/resource sections from the
+// exit transcript while keeping the banner/version and conversation.
+func filterExitTranscriptLines(lines []string) []string {
+	briefEN := startupBrief(i18n.EN)
+	briefRU := startupBrief(i18n.RU)
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		t := strings.TrimSpace(l)
+		if t == briefEN || t == briefRU {
+			continue
+		}
+		if strings.HasPrefix(t, "[Context]") || strings.HasPrefix(t, "[Extensions]") || strings.HasPrefix(t, "[Skill]") {
+			continue
+		}
+		if t == "" && len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+			continue
+		}
+		out = append(out, l)
+	}
+	for len(out) > 0 && strings.TrimSpace(out[0]) == "" {
+		out = out[1:]
+	}
+	for len(out) > 0 && strings.TrimSpace(out[len(out)-1]) == "" {
+		out = out[:len(out)-1]
+	}
+	return out
+}
+
+// formatFullscreenExitOutput renders the transcript tail and resume hint
+// shown on the normal screen after leaving the alternate screen. Startup
+// help and resource sections are omitted; a blank line separates the
+// transcript from the resume hint.
+func formatFullscreenExitOutput(lines []string, sid string) string {
+	return formatFullscreenExitOutputMode(lines, sid, "transcript")
+}
+
+// formatFullscreenExitOutputMode renders transcript+resume hint (transcript)
+// or only the resume hint (resume-hint) after leaving fullscreen mode.
+func formatFullscreenExitOutputMode(lines []string, sid, mode string) string {
+	var b strings.Builder
+	if !strings.EqualFold(strings.TrimSpace(mode), "resume-hint") {
+		lines = filterExitTranscriptLines(lines)
+		for _, l := range lines {
+			b.WriteString(l)
+			b.WriteString("\r\n")
+		}
+		if len(lines) > 0 {
+			b.WriteString("\r\n")
+		}
+	}
+	fmt.Fprintf(&b, "resume: we tui --resume %s\r\n", sid)
+	return b.String()
 }
 
 func formatCost(u core.Usage) string {

@@ -1,0 +1,179 @@
+.TH WE-EXT 1 "2026-12-21" "we 0.0.1" "Руководство We Extend (we)"
+.SH НАЗВАНИЕ
+we-ext \- создание, проверка, просмотр, упаковка и установка расширений
+.SH СИНТАКСИС
+.B we
+[\fIглобальные флаги\fR] \fBext\fR \fIоперация\fR [\fIопции\fR] [\fIаргументы\fR...]
+.SH ОПИСАНИЕ
+.B we ext
+создаёт, проверяет, верифицирует, устанавливает и обслуживает каталоги
+расширений с манифестом (\fImanifest.yaml\fR или \fImanifest.json\fR), средой
+выполнения \fBprompt\fR, \fBskill\fR, \fBlua\fR, \fBgo\fR, \fBpython\fR или
+\fBmcp\fR и правами по принципу запрета по умолчанию. Lua-расширения
+исполняются в процессе в pure-Go песочнице gopher-lua без
+\fBos/io/require\fR; Go- и Python-расширения работают как JSON-RPC 2.0
+stdio-процессы внутри Linux bubblewrap и недоступны без него.
+.PP
+Архив \fB.we-pack\fR — это tar.gz-пакет с \fIMANIFEST.sha256\fR и review
+hash, опционально с detached Ed25519 подписью \fIMANIFEST.sig\fR. Установка
+проверяет review hash, подпись и права, требует явного \fB--yes\fR после
+ознакомления и никогда не исполняет код расширения. Доверенные публичные
+ключи лежат в \fI~/.we/trusted-keys\fR (или \fB--trusted-keys\fR). Флаг
+включения хранится в \fI~/.we/extensions.yaml\fR (JSON
+\fIextensions.json\fR — второй формат, режим 0600, по умолчанию включено).
+Проектные расширения требуют доверия проекту.
+.PP
+Верхнеуровневые алиасы — \fBwe pack\fR, \fBwe list\fR, \fBwe install\fR,
+\fBwe remove\fR и \fBwe uninstall\fR. Полная английская справка —
+.B we ext --help
+(она же \fB\-help\fR/\fB\-\-help\fR), краткий список опций —
+.B we ext -h
+(\fB\-\-h\fR). Обе формы завершаются с кодом 0.
+.SH КОМАНДЫ
+.TP
+.B new \fR<имя>
+Создать заготовку расширения (\fB--runtime\fR, \fB--dir\fR). Заготовки —
+рабочие минимальные примеры для всех сред выполнения.
+.TP
+.B lint \fR<путь>
+Проверить манифест, точку входа и права; \fB--json\fR печатает диагностику,
+\fB--test\fR дополнительно выполняет базовые smoke-проверки точки входа.
+.TP
+.B list
+Показать обнаруженные расширения из пользовательского, проектного каталогов и
+\fB--dir\fR с именем, версией, средой выполнения, состоянием и путём.
+.TP
+.B test \fR<путь>
+Выполнить lint и runtime smoke: Lua init/register, Go/Python
+initialize/register в песочнице. Исходный код Go нужно сначала собрать
+(например, \fBgo build -o main main.go\fR).
+.TP
+.B invoke \fR<путь> <tool> [<json>]
+Напрямую вызвать зарегистрированный инструмент Lua, Go или Python для
+диагностики; \fB--timeout\fR ограничивает вызов.
+.TP
+.B pack \fR<путь> [<out>]
+Создать архив \fB.we-pack\fR (tar.gz и \fIMANIFEST.sha256\fR) из каталога
+расширения; опциональная подпись Ed25519 через \fB--sign\fR или
+\fB--sign-key\fR.
+.TP
+.B install \fR<пакет> --yes
+Проверить review hash, подпись и права, затем верифицировать и распаковать
+пакет без исполнения. Поддерживаются \fB--overwrite\fR, \fB--trusted-keys\fR
+и \fB--review-token\fR.
+.TP
+.B keygen \fR[\-\-out \fIПРЕФИКС\fR]
+Создать пару ключей подписи Ed25519 для \fB.we-pack\fR:
+\fI<prefix>.key\fR (0600) и \fI<prefix>.pub\fR (0644).
+.TP
+.B export, import
+Алиасы для \fBpack\fR и \fBinstall\fR.
+.TP
+.B enable \fR<имя>, \fBdisable \fR<имя>
+Сохранить флаг включения в \fI~/.we/extensions.yaml\fR.
+.TP
+.B uninstall \fR<имя> --yes
+Удалить каталог установленного расширения после проверки манифеста
+(символические ссылки и несовпадение имени отклоняются); \fB--dir\fR
+переопределяет корень.
+.SH ОПЦИИ
+.TP
+.BI \-\-runtime " RUNTIME"
+Среда выполнения для \fBnew\fR: \fBprompt\fR (по умолчанию), \fBskill\fR,
+\fBlua\fR, \fBgo\fR, \fBpython\fR или \fBmcp\fR.
+.TP
+.BI \-\-dir " DIR"
+Корень расширений (по умолчанию \fI~/.we/ext\fR) для \fBnew\fR,
+\fBlist\fR, \fBinstall\fR и \fBuninstall\fR.
+.TP
+.B \-\-json
+Печатать JSON (диагностика lint, list и test).
+.TP
+.B \-\-test
+Дополнительно выполнить базовые smoke-проверки точки входа в \fBlint\fR.
+.TP
+.BI \-\-out " PATH"
+Путь выходного \fB.we-pack\fR для \fBpack\fR или префикс ключей для
+\fBkeygen\fR.
+.TP
+.B \-\-sign
+Подписать пакет ключом Ed25519 по умолчанию; пара ключей создаётся
+автоматически при отсутствии (префикс по умолчанию
+\fI~/.we/keys/we-signing.key\fR, пользователю сообщаются пути и отпечаток).
+.TP
+.BI \-\-sign\-key " FILE"
+Закрытый ключ Ed25519 в PEM для detached \fIMANIFEST.sig\fR; создаётся
+автоматически при отсутствии.
+.TP
+.B \-\-yes
+Подтвердить установку после проверки пакета и прав либо удаление каталога
+расширения.
+.TP
+.B \-\-overwrite
+Перезаписать существующее расширение при \fBinstall\fR.
+.TP
+.BI \-\-trusted\-keys " DIR"
+Каталог доверенных публичных ключей Ed25519 \fI.pub\fR для \fBinstall\fR
+(по умолчанию \fI~/.we/trusted-keys\fR).
+.TP
+.BI \-\-review\-token " HASH"
+Ожидаемый review hash пакета для \fBinstall\fR:
+\fBsha256:<hex>\fR или \fB<hex>\fR.
+.TP
+.BI \-\-timeout " DURATION"
+Таймаут вызова для \fBinvoke\fR (по умолчанию \fB5s\fR).
+.TP
+.BI \-h ", " \-\-h
+Краткий список опций.
+.TP
+.BI \-help ", " \-\-help
+Полная справка: описание, команды, переменные окружения, флаги и примеры.
+.SH ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
+.TP
+.B WE_AGENT_DIR
+Каталог агента (по умолчанию \fI~/.we\fR).
+.TP
+.B WE_LOG_LEVEL, WE_LOG_FILE
+Уровень логов и необязательный путь файла логов.
+.TP
+.B WE_OFFLINE
+Отключить сетевые операции запуска.
+.SH ФАЙЛЫ
+.TP
+.I ~/.we/ext/<name>/
+Установленные расширения.
+.TP
+.I ~/.we/extensions.yaml
+Флаги включения расширений (JSON \fIextensions.json\fR — второй формат;
+режим 0600).
+.TP
+.I ~/.we/keys/we-signing.key
+Ключ подписи Ed25519 по умолчанию (режим 0600; публичный ключ рядом).
+.TP
+.I ~/.we/trusted-keys/*.pub
+Доверенные ключи проверки архивов \fB.we-pack\fR.
+.TP
+.I .we/ext/
+Проектный каталог расширений (загружается только после решения о доверии).
+.SH ПРИМЕРЫ
+.PP
+.nf
+we ext new hello --runtime prompt
+we ext new calc --runtime lua --dir ~/.we/ext
+we ext lint ~/.we/ext/hello --json
+we ext test ~/.we/ext/hello
+we ext invoke ~/.we/ext/calc calc_echo '{"text":"hi"}'
+we ext list
+we ext pack ~/.we/ext/hello
+we ext keygen --out ./signer
+we ext pack ~/.we/ext/hello --sign-key ./signer.key
+we ext install hello-0.1.0.we-pack --yes --trusted-keys ~/.we/trusted-keys
+we ext enable hello
+we ext disable hello
+we ext uninstall hello --yes
+we ext --help
+.fi
+.SH СМ. ТАКЖЕ
+.BR we (1),
+.BR we-pack (1),
+.BR we-config (1)

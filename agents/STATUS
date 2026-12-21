@@ -1,2 +1,1 @@
-DONE agent 2026-12-20 release-0.0.1 prepared; make check/test-race/e2e/ext-pilot/windows-check PASS; tag v0.0.1; push/merge by Author
-DONE agent 2026-12-20T00:33:39Z preview-request CLI/TUI slice; make check PASS (tmux 23/23, 34 commands)
+DONE assistant 2026-12-20T22:53:56Z Перепроверка develop@db3628e (clean detached worktree): AI_RND=... make check PASS (46 tmux checks, e2e PASS, safe-go-scan PASS); UI-037 PASS (регрессия закрыта), UI-004/UI-041 PASS; E2E-015 -count=3 PASS (96 c). Субагентские правки закрыты, флейки не воспроизводятся.

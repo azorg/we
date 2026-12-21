@@ -29,41 +29,57 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .BR \-help / \-\-help / \fBwe help\fR
 выводит описание, команды, переменные окружения, флаги и примеры (на
 английском языке).
+.PP
+Для запросов к LLM можно использовать HTTP или SOCKS5 прокси: глобально
+(\fBhttp-proxy\fR в \fIconfig.yaml\fR), для провайдера (\fBproxy\fR) или
+для модели (\fBproxy\fR); приоритет — модель > провайдер > глобальный.
+Форматы: \fIhttp://[user:password@]host[:port]\fR (порт по умолчанию 3128)
+и \fIsocks5://[user:password@]host[:port]\fR (порт по умолчанию 1080);
+логин/пароль необязательны, пароль прокси не попадает в логи и не
+эхоится. TUI \fB/config\fR (ветка \fBmodels\fR и лист \fBconfig:http-proxy\fR)
+показывает подсказки форматов и портов по умолчанию.
 .SH КОМАНДЫ
 .TP
 .B run \fR[\fIфлаги\fR] \fIзапрос\fR...
 Одноразовый запуск запроса через цикл агента с инструментами; в stdout
 печатается итоговый текст ассистента.
 .TP
-.B config \fR<подкоманда> [опции]
-Просмотр и изменение конфигурации: \fBinit\fR, \fBshow\fR,
-\fBvalidate\fR, \fBmigrate\fR, \fBpath\fR, \fBreset\fR, \fBedit\fR, \fBprovider\fR,
-\fBmodel\fR, \fBwizard\fR.
-.TP
-.B models \fR[поиск] [\-\-provider ИМЯ] [\-\-json]
-Список или поиск настроенных моделей.
+.B config \fR[<get|set|unset|show|validate|reload> ... | <ветка> <операция> ...] [опции]
+Единое дерево конфигурации/состояния, общее с TUI. Ветки отображаются на
+файлы: \fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR (\fImodels.yaml\fR),
+\fBkeys\fR (\fIkeybindings.yaml\fR), \fBmcp\fR (\fImcp.yaml\fR),
+\fBpermissions\fR (\fIpermissions.yaml\fR), \fBtrust\fR (\fItrust.yaml\fR),
+\fBauth\fR (\fIauth.yaml\fR). Канонические пути листьев —
+\fB<ветка>:<путь>\fR (например \fBconfig:theme\fR, \fBconfig:ui.lang\fR,
+\fBmodels:default-model\fR; необязательный ведущий \fB/\fR допускается).
+Без аргументов на TTY открывается интерактивный обход дерева
+(\fBTAB\fR/\fBShift+Tab\fR циклически перебирают кандидатов с \fB(i/N)\fR,
+ввод фильтрует, \fBEnter\fR входит/применяет, \fBEsc\fR назад/отмена); вне
+TTY печатается usage. Прямые формы: \fBget|set|unset <путь>
+[<значение>]\fR и \fBshow|validate|reload [<цель>]\fR. Операции веток:
+\fBconfig show|validate|reload|redaction status|preview\fR;
+\fBmodels list|add|edit|remove|provider|model|energy|calibrate\fR;
+\fBkeys list|reset|--defaults|<action> <keys|default|disable>\fR;
+\fBmcp list|add|remove|enable|disable|expose|probe|call|login|logout\fR;
+\fBpermissions list|allow|deny|revoke|reset|read-all|all|mode\fR;
+\fBtrust status|allow|deny|reset|list\fR;
+\fBauth status|set|login|logout|check|print-api-key|print-bearer-token\fR.
+Файловые операции хоста остаются CLI-only: \fBinit\fR, \fBpath\fR,
+\fBmigrate\fR, \fBedit\fR, \fBreset\fR. Удалённые верхнеуровневые команды и
+алиасы возвращают подсказку канонического пути без исполнения. Секретные
+листья скрыты в общем get/show/list; только явные операции
+\fBauth print-*\fR печатают credential.
 .TP
 .B tui \fR[флаги]
 Запустить интерактивный терминальный интерфейс (также запускается при
 вызове we на TTY).
 .TP
-.B permissions \fR<list|allow|deny|revoke|reset|mode> [опции]
-Просмотр и управление правилами прав (session/project/user) и режимом прав
-по умолчанию; тот же сервис используется TUI-командой /permissions.
-.TP
 .B audit \fR<list|export|path> [options]
 Просмотр или экспорт локального append-only журнала аудита
 (\fI~/.we/audit/audit.jsonl\fR, режим 0600). Записи содержат digest
 нормализованных решений инструментов, режим, правило, подтвердившего и
-результат, а также события субагентов/config/redaction/trust/permission;
+результат, а также события субагентов/configuration/redaction/trust/permission;
 сырые аргументы и секреты не хранятся.
-.TP
-.B redaction \fR<status|preview|on|off> [опции]
-Просмотр/переключение маскирования чувствительных данных (включено по
-умолчанию) и предпросмотр маскированного текста без отправки.
-.TP
-.B auth \fR<status|set|login|logout|check|print-api-key|print-bearer-token> [опции]
-Управление учётными данными провайдеров в \fI~/.we/auth.yaml\fR (или \fIauth.json\fR как второй формат; права 0600).
 .TP
 .B snapshot \fR<list|restore> [опции]
 Просмотр или откат снимков файлов до изменения (write/edit) из
@@ -93,7 +109,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 Одноразовый запрос с выводом текста (алиас \fBwe run\fR).
 .TP
 .B \-\-genconf
-Печать шаблона YAML-конфигурации с комментариями в stdout.
+Печать шаблона конфигурации YAML с комментариями в stdout.
 .TP
 .B \-\-genconf\-yaml[=FILE], \-\-genconf\-json[=FILE]
 Запись шаблона конфигурации в FILE (или вывод в stdout).
@@ -128,13 +144,13 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .TP
 .BI \-\-api-key " КЛЮЧ"
 Переопределить API-ключ. Предпочтительно использовать переменные
-окружения или \fBwe auth set\fR.
+окружения или \fBwe config auth set\fR.
 .TP
 .BI \-\-base-url " URL"
 Переопределить базовый URL API провайдера.
 .TP
 .BI \-\-permission-mode " РЕЖИМ"
-Режим прав: \fBask\fR, \fBaccept-edits\fR или \fBfull-access\fR.
+Режим прав: \fBchat\fR, \fBask\fR (алиас \fBread-all\fR), \fBaccept-edits\fR или \fBfull-access\fR (алиас \fBall\fR).
 .TP
 .B \-\-auto
 Разрешить все встроенные инструменты (равно \fB\-\-permission-mode full-access\fR).
@@ -159,7 +175,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 Не доверять проектным ресурсам на этот запуск, даже при сохранённом решении.
 .TP
 .BI \-\-max-tokens " N", " \-\-max-steps " N
-Лимиты токенов ответа и шагов модели/инструментов.
+Лимиты токенов ответа и шагов модели/инструментов (при исчерпании шагов — финальный text-only итог).
 .SH ПЕРЕМЕННЫЕ ОКРУЖЕНИЯ
 .TP
 .B WE_AGENT_DIR
@@ -180,7 +196,7 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .B WE_LOG_LEVEL
 Уровень логов: debug, info, warn, error.
 .TP
-.B OPENCODE_API_KEY, OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY
+.B OPENAI_API_KEY, ANTHROPIC_API_KEY, GOOGLE_API_KEY, GEMINI_API_KEY
 Учётные данные соответствующих провайдеров.
 .SH ФАЙЛЫ
 .TP
@@ -197,13 +213,18 @@ LLM-провайдерами через конфигурацию YAML/JSON, за
 .I ~/.we/audit/audit.jsonl
 Append-only журнал аудита (режим 0600; переопределяется WE_AUDIT_DIR).
 .TP
+.I ~/.we/lock/
+Файлы блокировки записи файлов конфигурации (режим 0700; например \fIconfig.yaml.lock\fR, \fImodels.yaml.lock\fR, режим 0600; для проектных файлов — \fI.we/lock/\fR). В каталогах файлов конфигурации \fI*.lock\fR не создаются; устаревшие \fI*.lock\fR удаляются при следующей записи.
+.TP
 .I ~/.we/sessions/
 Сохранённые сессии JSONL.
 .SH БЕЗОПАСНОСТЬ
 we считает вывод модели недоверенным. Режим прав по умолчанию (zero-config) —
 chat: ни одно действие не выполняется без явного разрешения (разово, сессия,
 проект или отказ); --full-access/--yolo даёт любые полномочия на запуск.
-Файловые инструменты раскрывают symlink и отклоняют выход за пределы
+Короткие директивы read-all (алиас ask: read/grep/find/ls без подтверждения)
+и all (алиас full-access) принимаются CLI, TUI и ключом permission-mode;
+allow/deny/revoke read-all|all раскрываются в правила с ресурсом **. Файловые инструменты раскрывают symlink и отклоняют выход за пределы
 рабочего каталога, защищённые и секретные файлы. Команды оболочки проходят
 guard (запрет su/sudo/повышения прав, деструктивных и сетевых команд по
 умолчанию), получают санитизированное окружение, таймаут и лимит вывода.
@@ -221,11 +242,34 @@ we "объясни internal/cmd"
 we --list-models local
 we --no-session -- "-промпт с дефиса"
 we -p "объясни internal/cmd"
-we run --model opencode-go/deepseek-v4.1-flash "перечисли Go-файлы"
-we config model default last
-we config wizard --provider local --api ollama --model llama3.1
-we config provider list --json
-we models --json
+we run --model local/llama3.1 "перечисли Go-файлы"
+we config
+we config get config:theme
+we config set config:theme gost
+we config set config:ui.lang ru
+we config set config:permission-mode ask
+we config set models:default-model local/llama3.1
+we config unset config:theme
+we config show
+we config show models
+we config validate
+we config reload
+we config models
+we config models list --json
+we config models add --provider local --api ollama --base-url http://localhost:11434 --model llama3.1
+we config models energy local/q --power-watts 220 --energy-price-kwh 0.15
+we config models calibrate local/q --power-watts 220 --runs 3
+we config keys --defaults
+we config keys app.model.select "Ctrl+L, Alt+X"
+we config mcp list
+we config permissions read-all
+we config permissions all --scope session
+we config trust status
+we config auth status --provider anthropic
+we config redaction status --json
+we config redaction preview "alice@example.com"
+we config init
+we config edit
 we run -h
 we run --help
 .fi
@@ -234,15 +278,29 @@ we run --help
 поддерживаются живое автодополнение и справка через \fB/help\fR,
 \fB/help <команда>\fR и \fB/<команда> \-h\fR/\fB\-\-help\fR (без выполнения):
 .PP
-Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/settings\fR, \fB/lang\fR, \fB/wizard\fR, \fB/theme\fR, \fB/hotkeys\fR.
-Permissions: \fB/permissions\fR, \fB/mode\fR, \fB/full-access\fR.
-Privacy: \fB/redaction\fR, \fB/preview-request\fR.
+Models/settings: \fB/model\fR, \fB/thinking\fR, \fB/scoped-models\fR, \fB/config\fR.
+.PP
+Privacy: \fB/preview-request\fR.
+.PP
+Web: \fB/web\fR (\fBon\fR включает встроенные web_search/web_fetch в текущей сессии, \fBoff\fR выключает их; по умолчанию при старте выключено).
+.PP
 Sessions: \fB/new\fR, \fB/session\fR, \fB/name\fR, \fB/resume\fR, \fB/fork\fR, \fB/clone\fR, \fB/export\fR, \fB/import\fR.
-Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/trust\fR, \fB/mcp\fR, \fB/login\fR, \fB/logout\fR, \fB/copy\fR, \fB/changelog\fR.
-General: \fB/help\fR, \fB/search\fR, \fB/debug\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Context: \fB/compact\fR, \fB/tree\fR, \fB/reload\fR, \fB/copy\fR, \fB/changelog\fR.
+.PP
+General: \fB/help\fR, \fB/debug\fR, \fB/search\fR, \fB/ls\fR, \fB/pwd\fR, \fB/quit\fR, \fB/exit\fR.
+.PP
+Локальные read-only команды (без обращения к LLM): \fB/pwd\fR выводит абсолютный путь рабочей папки сессии; \fB/ls [аргументы ls...]\fR принимает те же аргументы, что и \fBls\fR (\fB-l\fR, \fB-h\fR, \fB-a\fR, \fB-1\fR, \fB-R\fR, \fB--\fR и др.) и передаёт их без shell системной \fBls\fR из \fBPATH\fR в рабочем каталоге сессии (ведущий \fB~/\fR раскрывается; при отсутствии \fBls\fR — встроенный fallback). Для \fB/ls\fR флаги \fB-h\fR/\fB--help\fR передаются \fBls\fR; справка \fBwe\fR — \fB/help /ls\fR. Вывод — служебный блок транскрипта (не более 200 строк); \fB@\fR при вводе ищет файлы рекурсивно (ранжирование как в pi, \fB.git\fR исключён, \fB.gitignore\fR соблюдается).
+.PP
 Динамические (при включении): \fB/skill:<name>\fR и \fB/<prompt-template>\fR.
+.PP
+\fBauto-continue-at-usage-limit\fR (по умолчанию false) ожидает сброс лимита провайдера и автоматически повторяет тот же запрос (статусная строка показывает \fBRetrying (i/n) in Ns...\fR; Esc отменяет). Пока идут выходные токены, статусная строка показывает после \fBWorking\fR скорость \fB<rate>tok/s\fR (одно десятичное) по скользящему окну \fBtps-window-seconds\fR (1..60, по умолчанию 5; \fBwe config set config:tps-window-seconds 5\fR, \fB/config set config:tps-window-seconds 5\fR). \fB/config\fR открывает единое дерево конфигурации/состояния, общее с CLI: \fB/config <ветка>\fR входит в ветку, \fB/config <ветка> <операция> [аргументы]\fR выполняет операцию ветки, а \fB/config get|set|unset <ветка:путь> [<значение>]\fR или \fB/config show|validate|reload [<цель>]\fR применяют напрямую. Ветки — \fBconfig\fR, \fBmodels\fR, \fBkeys\fR, \fBmcp\fR, \fBpermissions\fR, \fBtrust\fR и \fBauth\fR; канонические пути — \fB<ветка>:<путь>\fR (например \fBconfig:theme\fR, \fBconfig:ui.lang\fR, \fBconfig:permission-mode\fR, \fBmodels:default-model\fR). \fBTAB\fR/\fBShift+Tab\fR циклически перебирают кандидатов с \fB(i/N)\fR, ввод фильтрует, \fBEnter\fR входит/применяет, \fBEsc\fR назад/отмена. \fB/config models\fR покрывает провайдеров, модели, credential, default-model, энергию и калибровку; \fB/config keys\fR показывает/правит привязки в \fB~/.we/keybindings.yaml\fR (создаётся при первом вызове; символические имена или захват комбинации), \fB/config keys --defaults\fR записывает умолчания без мастера. \fB/model\fR выбирает активную модель сессии через общее меню выбора и не меняет \fBmodels:default-model\fR (сохранение через Ctrl+S удалено). Approval/trust-запросы сохраняются. Работа субагентов текущего хода видна в реальном времени: полный футер показывает \fBsub:<running>/<total>\fR в строке работы, над редактором появляется полоса вкладок \fB1 main | 2 <id> <role> <glyph>\fR, \fBAlt+A\fR (или клик по \fBsub:\fR) открывает живой пикер субагентов, \fBAlt+]\fR/\fBAlt+[\fR и \fBAlt+1..9\fR переключают вкладки, а вкладка субагента — read-only (редактор скрыт, ввод игнорируется, \fBEsc\fR возвращает в main) со своим футером наблюдения; промпт задания показывается в области редактора одной линией \fBexpand\fR (свёрнуто) или двумя линиями \fBprompt\fR/\fBhide\fR с текстом между ними (\fBAlt+Down\fR или клик по нижней линии), завершённые вкладки закрываются \fBAlt+W\fR. События JSON/RPC включают \fBsubagent_start\fR/\fBsubagent_end\fR и \fBagent_id\fR/\fBagent_role\fR. Несколько субагентов могут выполняться параллельно (\fBlimits.parallel-subagents\fR); подтверждения запрашиваются последовательно до запуска, а вкладки/бейдж показывают всех работающих субагентов.
 См. \fIdoc/SPEC/SPEC-V-tui-commands.md\fR и \fIdoc/manual/guide.ru.md\fR.
 .SH СМ. ТАКЖЕ
 .BR we-config (1),
-.BR we-auth (1),
-.BR we-run (1)
+.BR we-run (1),
+.BR we-tui (1),
+.BR we-session (1),
+.BR we-ext (1),
+.BR we-doctor (1),
+.BR we-pack (1)

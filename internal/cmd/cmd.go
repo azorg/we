@@ -174,6 +174,10 @@ func Main(args []string, streams IO) int {
 			fmt.Fprintf(streams.Stderr, "we: --resume cannot be combined with %s\n", first)
 			return 2
 		}
+		if hint, ok := legacyTopLevelHint(first); ok {
+			fmt.Fprintf(streams.Stderr, "we %s: command removed (ADR-0022); use: %s\n", first, hint)
+			return 2
+		}
 		// Default action: one-shot prompt on the resumed session.
 		return runApp{}.Run(context.Background(), streams, append([]string{"--session", globalResumeID}, rest...))
 	}
@@ -204,6 +208,10 @@ func Main(args []string, streams IO) int {
 			appArgs = append(append([]string(nil), globalTUIArgs...), appArgs...)
 		}
 		return app.Run(ctx, streams, appArgs)
+	}
+	if hint, ok := legacyTopLevelHint(first); ok {
+		fmt.Fprintf(streams.Stderr, "we %s: command removed (ADR-0022); use: %s\n", first, hint)
+		return 2
 	}
 
 	// Default command: a first token that is not a registered command is a
@@ -239,7 +247,7 @@ func runHelpApplet(streams IO, args []string) int {
 	name := strings.Join(args, " ")
 	if _, ok := lookupHelp(name); !ok {
 		// Fall back to the longest known prefix (for example
-		// "help config provider add" -> "config provider").
+		// "help config models add" -> "config models").
 		name = ""
 		for i := len(args); i > 0; i-- {
 			cand := strings.Join(args[:i], " ")
@@ -257,32 +265,46 @@ func runHelpApplet(streams IO, args []string) int {
 	return 0
 }
 
+// legacyTopLevelHint maps removed top-level commands to canonical config
+// branches; removed commands never execute.
+func legacyTopLevelHint(name string) (string, bool) {
+	switch name {
+	case "models":
+		return "we config models", true
+	case "perm", "permissions":
+		return "we config permissions", true
+	case "trust":
+		return "we config trust", true
+	case "auth":
+		return "we config auth", true
+	case "mcp":
+		return "we config mcp", true
+	case "redaction":
+		return "we config redaction <status|preview> or we config set config:redaction.*", true
+	}
+	return "", false
+}
+
 // builtinApplets returns the currently registered built-in applets.
 func builtinApplets() map[string]App {
 	return map[string]App{
-		"version":     versionApp{},
-		"run":         runApp{},
-		"config":      configApp{},
-		"models":      modelsApp{},
-		"permissions": permissionsApp{},
-		"redaction":   redactionApp{},
-		"tui":         tuiApp{},
-		"session":     sessionApp{},
-		"ls":          lsApp{},
-		"doctor":      doctorApp{},
-		"mcp":         mcpApp{},
-		"ext":         extApp{},
-		"pack":        packApp{},
-		"list":        listApp{},
-		"install":     installApp{},
-		"remove":      removeApp{},
-		"uninstall":   uninstallApp{},
-		"update":      updateApp{},
-		"trust":       trustApp{},
-		"auth":        authApp{},
-		"audit":       auditApp{},
-		"diag":        diagApp{},
-		"snapshot":    snapshotApp{},
+		"version":   versionApp{},
+		"run":       runApp{},
+		"config":    configApp{},
+		"tui":       tuiApp{},
+		"session":   sessionApp{},
+		"ls":        lsApp{},
+		"doctor":    doctorApp{},
+		"ext":       extApp{},
+		"pack":      packApp{},
+		"list":      listApp{},
+		"install":   installApp{},
+		"remove":    removeApp{},
+		"uninstall": uninstallApp{},
+		"update":    updateApp{},
+		"audit":     auditApp{},
+		"diag":      diagApp{},
+		"snapshot":  snapshotApp{},
 	}
 }
 

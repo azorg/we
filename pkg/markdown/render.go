@@ -4,6 +4,7 @@ package markdown
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -11,40 +12,79 @@ import (
 )
 
 var (
-	headingRe = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
-	listRe    = regexp.MustCompile(`^(\s*)([-*+]|\d+\.)\s+(.*)$`)
-	linkRe    = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
-	codeRe    = regexp.MustCompile("`([^`]+)`")
-	boldRe    = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	headingRe       = regexp.MustCompile(`^(#{1,6})\s+(.*)$`)
+	listRe          = regexp.MustCompile(`^(\s*)([-*+]|\d+\.)\s+(.*)$`)
+	linkRe          = regexp.MustCompile(`\[([^\]]+)\]\(([^)]+)\)`)
+	codeRe          = regexp.MustCompile("`([^`]+)`")
+	boldRe          = regexp.MustCompile(`\*\*([^*]+)\*\*`)
+	strikeRe        = regexp.MustCompile(`~~([^~\n]+)~~`)
+	italicStarRe    = regexp.MustCompile(`\*([^*\n]+)\*`)
+	italicUnderRe   = regexp.MustCompile(`(^|[^A-Za-z0-9_])_([^_\n]+)_([^A-Za-z0-9_]|$)`)
+	tableSepCellRe  = regexp.MustCompile(`^:?-{3,}:?$`)
+	highlightWordRe = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
+	numberRe        = regexp.MustCompile(`^[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?|^0x[0-9A-Fa-f]+`)
 )
 
+var syntaxKeywords = map[string]bool{
+	"func": true, "package": true, "import": true, "return": true, "if": true,
+	"else": true, "for": true, "range": true, "var": true, "const": true,
+	"type": true, "struct": true, "interface": true, "go": true, "defer": true,
+	"select": true, "case": true, "switch": true, "default": true, "break": true,
+	"continue": true, "map": true, "chan": true, "nil": true, "true": true,
+	"false": true, "def": true, "class": true, "from": true, "as": true,
+	"with": true, "try": true, "except": true, "finally": true, "lambda": true,
+	"in": true, "is": true, "not": true, "and": true, "or": true, "pass": true,
+	"raise": true, "yield": true, "async": true, "await": true, "let": true,
+	"function": true, "export": true, "new": true, "this": true, "null": true,
+	"undefined": true, "echo": true, "then": true, "fi": true, "do": true,
+	"done": true, "elif": true, "local": true, "until": true, "while": true,
+}
+
 // Render converts markdown text into sanitized display lines, applying ANSI
-// styling when style.Colors is enabled. Fenced code blocks, diff blocks,
-// headings, lists, blockquotes, links, inline code and bold are supported.
+// styling when style.Colors is enabled. Fenced code blocks (including syntax
+// highlighting and LaTeX/Mermaid text fallback), diff blocks, headings, lists,
+// blockquotes, tables, links/OSC 8, hr, inline code and bold/italic/strike are
+// supported.
 func Render(text string, style Style) []string {
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
 	var out []string
+	base := joinSGR(style.Text, style.Background)
+	emit := func(line string) {
+		if line != "" && style.Colors && base != "" {
+			line = strings.ReplaceAll(line, "\x1b[0m", "\x1b[0m\x1b["+base+"m")
+			line = "\x1b[" + base + "m" + line + "\x1b[0m"
+		}
+		out = append(out, line)
+	}
 	inFence := false
 	fenceLang := ""
 	var fenceLines []string
 	flushFence := func() {
-		if !strings.HasPrefix(strings.ToLower(strings.TrimSpace(fenceLang)), "diff") {
-			base := style.CodeBlock
-			for _, fl := range fenceLines {
-				out = append(out, wrap("  "+sanitize(fl), base, style.Colors))
+		lang := strings.ToLower(strings.TrimSpace(fenceLang))
+		if strings.HasPrefix(lang, "diff") {
+			ds := diff.Style{Colors: style.Colors, Plus: style.Plus, Minus: style.Minus, Hunk: style.Hunk}
+			for _, dl := range diff.Render(strings.Join(fenceLines, "\n"), ds) {
+				emit("  " + dl)
 			}
 			fenceLines = nil
 			return
 		}
-		ds := diff.Style{Colors: style.Colors, Plus: style.Plus, Minus: style.Minus, Hunk: style.Hunk}
-		for _, dl := range diff.Render(strings.Join(fenceLines, "\n"), ds) {
-			out = append(out, "  "+dl)
+		if lang == "mermaid" || lang == "latex" || lang == "math" || lang == "tex" {
+			emit(wrapStyled("  ["+lang+" text fallback]", style.Muted, style))
+		}
+		for _, fl := range fenceLines {
+			line := sanitize(fl)
+			if style.Colors && lang != "" {
+				line = highlightCode(line, lang, style)
+			}
+			emit(wrapStyled("  "+line, style.CodeBlock, style))
 		}
 		fenceLines = nil
 	}
-	for _, raw := range lines {
+	for i := 0; i < len(lines); i++ {
+		raw := lines[i]
 		clean := sanitize(raw)
 		trim := strings.TrimSpace(clean)
 		if strings.HasPrefix(trim, "```") {
@@ -63,19 +103,26 @@ func Render(text string, style Style) []string {
 			continue
 		}
 		if trim == "" {
-			out = append(out, "")
+			emit("")
+			continue
+		}
+		if header, rows, consumed, ok := parseTable(lines, i); ok {
+			for _, tl := range renderTable(header, rows, style) {
+				emit(tl)
+			}
+			i += consumed - 1
 			continue
 		}
 		if strings.HasPrefix(trim, "---") || strings.HasPrefix(trim, "***") {
-			out = append(out, wrap("────────────────", style.Muted, style.Colors))
+			emit(wrapStyled("────────────────", style.Muted, style))
 			continue
 		}
 		if m := headingRe.FindStringSubmatch(trim); m != nil {
-			out = append(out, wrap(inline(m[2], style), style.Heading, style.Colors))
+			emit(wrapStyled(inline(m[2], style), style.Heading, style))
 			continue
 		}
 		if strings.HasPrefix(trim, "> ") || trim == ">" {
-			out = append(out, wrap("│ "+inline(strings.TrimSpace(strings.TrimPrefix(trim, ">")), style), style.Muted, style.Colors))
+			emit(wrapStyled("│ "+inline(strings.TrimSpace(strings.TrimPrefix(trim, ">")), style), style.Muted, style))
 			continue
 		}
 		if m := listRe.FindStringSubmatch(clean); m != nil {
@@ -84,10 +131,10 @@ func Render(text string, style Style) []string {
 			if strings.HasSuffix(m[2], ".") {
 				bullet = m[2]
 			}
-			out = append(out, wrap(indent+bullet+" "+inline(m[3], style), style.Muted, style.Colors))
+			emit(wrapStyled(indent+bullet+" "+inline(m[3], style), style.Muted, style))
 			continue
 		}
-		out = append(out, inline(clean, style))
+		emit(inline(clean, style))
 	}
 	if inFence {
 		flushFence()
@@ -96,21 +143,43 @@ func Render(text string, style Style) []string {
 }
 
 func inline(text string, style Style) string {
-	// Protect code spans first by masking markers so bold/link rules do not
-	// touch them.
+	var codes []string
 	text = codeRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := codeRe.FindStringSubmatch(m)
 		if len(sub) < 2 {
 			return m
 		}
-		return wrap(sub[1], style.Code, style.Colors)
+		idx := len(codes)
+		codes = append(codes, sub[1])
+		return "\x00" + strconv.Itoa(idx) + "\x00"
 	})
 	text = boldRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := boldRe.FindStringSubmatch(m)
 		if len(sub) < 2 {
 			return m
 		}
-		return wrap(sub[1], style.Bold, style.Colors)
+		return wrapStyled(sub[1], style.Bold, style)
+	})
+	text = strikeRe.ReplaceAllStringFunc(text, func(m string) string {
+		sub := strikeRe.FindStringSubmatch(m)
+		if len(sub) < 2 {
+			return m
+		}
+		return wrapStyled(sub[1], style.Strike, style)
+	})
+	text = italicStarRe.ReplaceAllStringFunc(text, func(m string) string {
+		sub := italicStarRe.FindStringSubmatch(m)
+		if len(sub) < 2 {
+			return m
+		}
+		return wrapStyled(sub[1], style.Italic, style)
+	})
+	text = italicUnderRe.ReplaceAllStringFunc(text, func(m string) string {
+		sub := italicUnderRe.FindStringSubmatch(m)
+		if len(sub) < 4 {
+			return m
+		}
+		return sub[1] + wrapStyled(sub[2], style.Italic, style) + sub[3]
 	})
 	text = linkRe.ReplaceAllStringFunc(text, func(m string) string {
 		sub := linkRe.FindStringSubmatch(m)
@@ -120,11 +189,210 @@ func inline(text string, style Style) string {
 		label := sub[1]
 		url := sub[2]
 		if url == "" || url == label {
-			return wrap(label, style.Link, style.Colors)
+			return wrapStyled(label, style.Link, style)
 		}
-		return wrap(label+" ("+url+")", style.Link, style.Colors)
+		if style.Hyperlinks && style.Colors {
+			return wrapStyled(osc8Link(label, url), style.Link, style)
+		}
+		return wrapStyled(label+" ("+url+")", style.Link, style)
 	})
+	for i, code := range codes {
+		text = strings.ReplaceAll(text, "\x00"+strconv.Itoa(i)+"\x00", wrapStyled(code, style.Code, style))
+	}
 	return text
+}
+
+func osc8Link(label, url string) string {
+	url = sanitize(url)
+	return "\x1b]8;;" + url + "\x1b\\" + label + "\x1b]8;;\x1b\\"
+}
+
+func highlightCode(line, lang string, style Style) string {
+	commentPrefix := "//"
+	switch lang {
+	case "python", "py", "sh", "shell", "bash", "yaml", "yml", "ruby", "rb", "toml":
+		commentPrefix = "#"
+	}
+	var b strings.Builder
+	for i := 0; i < len(line); {
+		if strings.HasPrefix(line[i:], commentPrefix) {
+			b.WriteString(wrapStyled(line[i:], style.SyntaxComment, style))
+			break
+		}
+		c := line[i]
+		if c == '"' || c == '\'' || c == '`' {
+			j := i + 1
+			for j < len(line) {
+				if line[j] == '\\' && c != '`' && j+1 < len(line) {
+					j += 2
+					continue
+				}
+				if line[j] == c {
+					j++
+					break
+				}
+				j++
+			}
+			b.WriteString(wrapStyled(line[i:j], style.SyntaxString, style))
+			i = j
+			continue
+		}
+		if (c >= '0' && c <= '9') && (i == 0 || !isIdentByte(line[i-1])) {
+			if loc := numberRe.FindStringIndex(line[i:]); loc != nil && loc[0] == 0 {
+				b.WriteString(wrapStyled(line[i:i+loc[1]], style.SyntaxNumber, style))
+				i += loc[1]
+				continue
+			}
+		}
+		if isIdentStart(c) {
+			loc := highlightWordRe.FindStringIndex(line[i:])
+			if loc != nil && loc[0] == 0 {
+				word := line[i : i+loc[1]]
+				if syntaxKeywords[strings.ToLower(word)] {
+					b.WriteString(wrapStyled(word, style.SyntaxKeyword, style))
+				} else {
+					b.WriteString(word)
+				}
+				i += loc[1]
+				continue
+			}
+		}
+		b.WriteByte(c)
+		i++
+	}
+	return b.String()
+}
+
+func isIdentStart(c byte) bool {
+	return c == '_' || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+}
+
+func isIdentByte(c byte) bool {
+	return isIdentStart(c) || (c >= '0' && c <= '9')
+}
+
+func isTableSeparator(trim string) bool {
+	cells := splitTableRow(trim)
+	if len(cells) < 2 {
+		return false
+	}
+	for _, cell := range cells {
+		if !tableSepCellRe.MatchString(strings.TrimSpace(cell)) {
+			return false
+		}
+	}
+	return true
+}
+
+func splitTableRow(trim string) []string {
+	trim = strings.TrimSpace(trim)
+	trim = strings.TrimPrefix(trim, "|")
+	trim = strings.TrimSuffix(trim, "|")
+	parts := strings.Split(trim, "|")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		out = append(out, strings.TrimSpace(p))
+	}
+	return out
+}
+
+func parseTable(lines []string, i int) ([]string, [][]string, int, bool) {
+	if i+1 >= len(lines) {
+		return nil, nil, 0, false
+	}
+	headerLine := strings.TrimSpace(sanitize(lines[i]))
+	sepLine := strings.TrimSpace(sanitize(lines[i+1]))
+	if !strings.Contains(headerLine, "|") || !isTableSeparator(sepLine) {
+		return nil, nil, 0, false
+	}
+	header := splitTableRow(headerLine)
+	sep := splitTableRow(sepLine)
+	if len(header) < 2 || len(header) != len(sep) {
+		return nil, nil, 0, false
+	}
+	rows := [][]string{}
+	consumed := 2
+	for j := i + 2; j < len(lines); j++ {
+		trim := strings.TrimSpace(sanitize(lines[j]))
+		if trim == "" || !strings.Contains(trim, "|") || strings.HasPrefix(trim, "```") {
+			break
+		}
+		cells := splitTableRow(trim)
+		for len(cells) < len(header) {
+			cells = append(cells, "")
+		}
+		if len(cells) > len(header) {
+			cells = cells[:len(header)]
+		}
+		rows = append(rows, cells)
+		consumed++
+	}
+	return header, rows, consumed, true
+}
+
+func renderTable(header []string, rows [][]string, style Style) []string {
+	cols := len(header)
+	widths := make([]int, cols)
+	for c, cell := range header {
+		widths[c] = maxInt(1, VisibleWidth(inline(cell, style)))
+	}
+	for _, row := range rows {
+		for c := 0; c < cols && c < len(row); c++ {
+			widths[c] = maxInt(widths[c], VisibleWidth(inline(row[c], style)))
+		}
+	}
+	border := func(left, mid, right string) string {
+		var b strings.Builder
+		b.WriteString(left)
+		for c, w := range widths {
+			b.WriteString(strings.Repeat("─", w+2))
+			if c < cols-1 {
+				b.WriteString(mid)
+			}
+		}
+		b.WriteString(right)
+		return wrapStyled(b.String(), style.Muted, style)
+	}
+	renderRow := func(cells []string, headerRow bool) string {
+		var b strings.Builder
+		for c := 0; c < cols; c++ {
+			cell := ""
+			if c < len(cells) {
+				cell = cells[c]
+			}
+			styled := inline(cell, style)
+			if headerRow && style.Colors && style.Bold != "" {
+				styled = wrapStyled(styled, style.Bold, style)
+			}
+			w := VisibleWidth(styled)
+			pad := widths[c] - w
+			if pad < 0 {
+				pad = 0
+			}
+			b.WriteString("│ ")
+			b.WriteString(styled)
+			b.WriteString(strings.Repeat(" ", pad))
+			b.WriteString(" ")
+		}
+		b.WriteString("│")
+		return b.String()
+	}
+	out := []string{border("┌", "┬", "┐"), renderRow(header, true)}
+	if len(rows) > 0 {
+		out = append(out, border("├", "┼", "┤"))
+		for _, row := range rows {
+			out = append(out, renderRow(row, false))
+		}
+	}
+	out = append(out, border("└", "┴", "┘"))
+	return out
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func sanitize(line string) string {
@@ -134,7 +402,7 @@ func sanitize(line string) string {
 			b.WriteByte(' ')
 			continue
 		}
-		if r < 0x20 || r == 0x7f || HiddenRune(r) {
+		if r < minPrintableRune || r == maxASCIIRune || HiddenRune(r) {
 			continue
 		}
 		b.WriteRune(r)
@@ -142,26 +410,64 @@ func sanitize(line string) string {
 	return b.String()
 }
 
-func wrap(text, sgr string, colors bool) string {
-	if !colors || sgr == "" || text == "" {
-		return text
+func joinSGR(parts ...string) string {
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.Trim(strings.TrimSpace(p), ";")
+		if p != "" {
+			out = append(out, p)
+		}
 	}
-	return "\x1b[" + sgr + "m" + text + "\x1b[0m"
+	return strings.Join(out, ";")
 }
 
-// VisibleWidth returns the display width of a line ignoring ANSI SGR escapes.
+func wrapStyled(text, sgr string, style Style) string {
+	if !style.Colors || text == "" {
+		return text
+	}
+	code := joinSGR(sgr, style.Text, style.Background)
+	if code == "" {
+		return text
+	}
+	return "\x1b[" + code + "m" + text + "\x1b[0m"
+}
+
+// escapeLen returns the byte length of a CSI or OSC escape sequence starting
+// at i, or zero when no complete sequence starts there.
+func escapeLen(s string, i int) int {
+	if i+1 >= len(s) || s[i] != 0x1b {
+		return 0
+	}
+	switch s[i+1] {
+	case '[':
+		j := i + 2
+		for j < len(s) {
+			if s[j] >= 0x40 && s[j] <= 0x7e {
+				return j - i + 1
+			}
+			j++
+		}
+	case ']':
+		for j := i + 2; j < len(s); j++ {
+			if s[j] == 0x07 {
+				return j - i + 1
+			}
+			if s[j] == 0x1b && j+1 < len(s) && s[j+1] == '\\' {
+				return j - i + 2
+			}
+		}
+	}
+	return 0
+}
+
+// VisibleWidth returns the display width of a line ignoring ANSI SGR and OSC
+// escape sequences.
 func VisibleWidth(s string) int {
 	n := 0
 	for i := 0; i < len(s); {
-		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
-			j := i + 2
-			for j < len(s) && s[j] != 'm' {
-				j++
-			}
-			if j < len(s) {
-				i = j + 1
-				continue
-			}
+		if skip := escapeLen(s, i); skip > 0 {
+			i += skip
+			continue
 		}
 		r, size := utf8.DecodeRuneInString(s[i:])
 		if size == 0 {
@@ -174,26 +480,23 @@ func VisibleWidth(s string) int {
 }
 
 // Truncate cuts a styled line to at most width visible runes, preserving
-// ANSI SGR sequences and appending a reset if any escape was emitted.
+// ANSI SGR/OSC sequences and appending a reset if any SGR escape was emitted.
 func Truncate(s string, width int) string {
 	if width <= 0 || VisibleWidth(s) <= width {
 		return s
 	}
 	var b strings.Builder
 	visible := 0
-	sawANSI := false
+	sawSGR := false
 	for i := 0; i < len(s); {
-		if s[i] == 0x1b && i+1 < len(s) && s[i+1] == '[' {
-			j := i + 2
-			for j < len(s) && s[j] != 'm' {
-				j++
+		if skip := escapeLen(s, i); skip > 0 {
+			seq := s[i : i+skip]
+			b.WriteString(seq)
+			if strings.HasPrefix(seq, "\x1b[") {
+				sawSGR = true
 			}
-			if j < len(s) {
-				b.WriteString(s[i : j+1])
-				sawANSI = true
-				i = j + 1
-				continue
-			}
+			i += skip
+			continue
 		}
 		r, size := utf8.DecodeRuneInString(s[i:])
 		if size == 0 {
@@ -207,7 +510,7 @@ func Truncate(s string, width int) string {
 		visible += rw
 		i += size
 	}
-	if sawANSI {
+	if sawSGR {
 		b.WriteString("\x1b[0m")
 	}
 	return b.String()
@@ -246,16 +549,10 @@ type wrapAtom struct {
 func wrapAtoms(line string) []wrapAtom {
 	var atoms []wrapAtom
 	for i := 0; i < len(line); {
-		if line[i] == 0x1b && i+1 < len(line) && line[i+1] == '[' {
-			j := i + 2
-			for j < len(line) && line[j] != 'm' {
-				j++
-			}
-			if j < len(line) {
-				atoms = append(atoms, wrapAtom{text: line[i : j+1], ansi: true})
-				i = j + 1
-				continue
-			}
+		if skip := escapeLen(line, i); skip > 0 {
+			atoms = append(atoms, wrapAtom{text: line[i : i+skip], ansi: true})
+			i += skip
+			continue
 		}
 		r, size := utf8.DecodeRuneInString(line[i:])
 		if size == 0 {
@@ -305,7 +602,7 @@ func lastBreak(atoms []wrapAtom) int {
 	return -1
 }
 
-// wrapLine word-wraps one logical line at width, respecting ANSI SGR
+// wrapLine word-wraps one logical line at width, respecting ANSI SGR/OSC
 // sequences (width zero) and breaking long words only when unavoidable.
 func wrapLine(line string, width int) []string {
 	if VisibleWidth(line) <= width {

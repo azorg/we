@@ -11,80 +11,59 @@ import (
 	"sync"
 )
 
+// unresolvedPlaceholderRE matches the default placeholder token shape
+// __WE_<nonce>_<KIND>_<seq>__ produced by tokenFor.
+var unresolvedPlaceholderRE = regexp.MustCompile(`__WE_[0-9a-fA-F]+_[A-Za-z0-9_.-]+_[0-9]+__`)
+
+// markerSettings is the resolved marker configuration.
+type markerSettings struct {
+	Enabled bool
+	Prefix  string
+	Close   string
+	Escape  string
+}
+
 // Engine performs reversible masking of sensitive data at the model boundary.
 // The vault mapping never leaves the process unless explicitly exported by the
-// caller; masked text contains only format-safe placeholder tokens.
+// caller; masked text contains only format-safe reversible substitutions.
 type Engine struct {
 	mu        sync.Mutex
 	enabled   bool
+	style     string
+	markers   markerSettings
 	nonce     string
 	valueTo   map[string]string
 	tokenTo   map[string]string
+	kindFor   map[string]string
 	counter   map[string]int
 	allowlist map[string]bool
 	tags      map[string]string
 	entities  map[string]bool
-}
-
-type pattern struct {
-	kind  string
-	re    *regexp.Regexp
-	group int
-	check func(string) bool
-}
-
-var defaultPatterns = []pattern{
-	{kind: "PRIVATE_KEY", re: regexp.MustCompile(`(?s)-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----`), group: 0},
-	{kind: "SECRET", re: regexp.MustCompile(`\b(?:sk-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[baprs]-[A-Za-z0-9-]{10,})\b`), group: 0},
-	{kind: "SECRET", re: regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`), group: 0},
-	{kind: "SECRET", re: regexp.MustCompile(`(?i)\b(?:password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)\s*[:=]\s*["']?([^\s"',;]{4,})`), group: 1},
-	{kind: "EMAIL", re: regexp.MustCompile(`\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b`), group: 0},
-	{kind: "URL", re: regexp.MustCompile(`\bhttps?://[^\s"'<>)\]]+`), group: 0},
-	{kind: "SNILS", re: regexp.MustCompile(`\b\d{3}-\d{3}-\d{3}[ -]?\d{2}\b`), group: 0},
-	{kind: "INN", re: regexp.MustCompile(`\b\d{10}\b|\b\d{12}\b`), group: 0, check: validINN},
-	{kind: "FIO", re: regexp.MustCompile(`(?:^|[^А-Яа-яЁё])([А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+\s+[А-ЯЁ][а-яё]+)`), group: 1},
-	{kind: "USER", re: regexp.MustCompile(`(?m)(?:^|\s)@[A-Za-z0-9_]{3,}\b`), group: 0},
-	{kind: "PATH", re: regexp.MustCompile(`(?:^|[\s"'(\[=,:;])(/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*)`), group: 1},
-	{kind: "PATH", re: regexp.MustCompile(`(?:^|[\s"'(\[=,:;])(~/[A-Za-z0-9._/-]+)`), group: 1},
-	{kind: "PATH", re: regexp.MustCompile(`\b[A-Za-z]:\\(?:[A-Za-z0-9._-]+\\)+[A-Za-z0-9._-]+\b`), group: 0},
+	active    string
 }
 
 // New creates an Engine with options.
 func New(opts Options) *Engine {
 	e := &Engine{
 		enabled:   opts.Enabled,
+		style:     normalizeStyle(opts.Style),
+		markers:   resolveMarkers(opts.Markers),
 		nonce:     randomNonce(),
 		valueTo:   map[string]string{},
 		tokenTo:   map[string]string{},
+		kindFor:   map[string]string{},
 		counter:   map[string]int{},
 		allowlist: map[string]bool{},
 		tags:      map[string]string{},
 		entities:  map[string]bool{},
 	}
-	for _, a := range opts.Allowlist {
-		if a != "" {
-			e.allowlist[a] = true
-		}
-	}
-	for value, tag := range opts.Tags {
-		if value != "" {
-			if tag == "" {
-				tag = "CUSTOM"
-			}
-			e.tags[value] = strings.ToUpper(tag)
-		}
-	}
-	for _, ent := range opts.Entities {
-		if ent != "" {
-			e.entities[strings.ToUpper(ent)] = true
-		}
-	}
+	e.setOptionsLocked(opts)
 	return e
 }
 
 // NewDefault returns a default enabled redaction engine.
 func NewDefault() *Engine {
-	return New(Options{Enabled: true})
+	return New(Options{Enabled: DefaultEnabled})
 }
 
 // Enabled reports whether masking is active.
@@ -116,6 +95,12 @@ func (e *Engine) SetOptions(opts Options) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.enabled = opts.Enabled
+	e.style = normalizeStyle(opts.Style)
+	e.markers = resolveMarkers(opts.Markers)
+	e.setOptionsLocked(opts)
+}
+
+func (e *Engine) setOptionsLocked(opts Options) {
 	e.allowlist = map[string]bool{}
 	for _, a := range opts.Allowlist {
 		if a != "" {
@@ -139,7 +124,41 @@ func (e *Engine) SetOptions(opts Options) {
 	}
 }
 
-// Mask replaces sensitive values with stable, format-safe placeholders.
+func resolveMarkers(m *Markers) markerSettings {
+	out := markerSettings{Enabled: DefaultEnabled, Prefix: DefaultMarkerPrefix, Close: DefaultMarkerClose, Escape: DefaultMarkerEscape}
+	if m == nil {
+		return out
+	}
+	out.Enabled = m.Enabled
+	if m.Prefix != "" {
+		out.Prefix = m.Prefix
+	}
+	if m.Close != "" {
+		out.Close = m.Close
+	}
+	if m.Escape != "" {
+		out.Escape = m.Escape
+	}
+	return out
+}
+
+func normalizeStyle(style string) string {
+	switch strings.ToLower(strings.TrimSpace(style)) {
+	case "surrogate", "format":
+		return "surrogate"
+	default:
+		return "placeholder"
+	}
+}
+
+// DefaultMarkers returns the default marker settings.
+func DefaultMarkers() Markers {
+	return Markers{Enabled: DefaultEnabled, Prefix: DefaultMarkerPrefix, Close: DefaultMarkerClose, Escape: DefaultMarkerEscape}
+}
+
+// Mask replaces sensitive values with stable reversible substitutions. It
+// preserves escape syntax so repeated masking is idempotent. Use
+// MaskForProvider for the outbound representation sent to an LLM.
 func (e *Engine) Mask(text string) string {
 	if e == nil || text == "" {
 		return text
@@ -149,6 +168,30 @@ func (e *Engine) Mask(text string) string {
 	if !e.enabled {
 		return text
 	}
+	return e.maskLocked(text)
+}
+
+// MaskForProvider returns the masked representation sent to the LLM, decoding
+// escaped markers to their literal form without interpreting them as markers.
+func (e *Engine) MaskForProvider(text string) string {
+	if e == nil || text == "" {
+		return text
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.enabled {
+		return text
+	}
+	masked := e.maskLocked(text)
+	return decodeEscapes(masked, e.markers)
+}
+
+func (e *Engine) maskLocked(text string) string {
+	if text == "" {
+		return text
+	}
+	e.active = text
+	text = e.applyMarkers(text)
 	// Custom literal tags first (longest values first).
 	custom := make([]string, 0, len(e.tags))
 	for value := range e.tags {
@@ -161,6 +204,7 @@ func (e *Engine) Mask(text string) string {
 		}
 		text = strings.ReplaceAll(text, value, e.tokenFor(value, e.tags[value]))
 	}
+	protected := e.protectedIntervals(text)
 	type span struct {
 		start, end int
 		value      string
@@ -181,6 +225,12 @@ func (e *Engine) Mask(text string) string {
 				continue
 			}
 			if p.check != nil && !p.check(value) {
+				continue
+			}
+			if p.ctxCheck != nil && !p.ctxCheck(text, start, end) {
+				continue
+			}
+			if overlapsAny(start, end, protected) {
 				continue
 			}
 			spans = append(spans, span{start: start, end: end, value: value, kind: p.kind})
@@ -210,6 +260,158 @@ func (e *Engine) Mask(text string) string {
 	return b.String()
 }
 
+type interval struct{ start, end int }
+
+func (e *Engine) protectedIntervals(text string) []interval {
+	if len(e.tokenTo) == 0 || text == "" {
+		return nil
+	}
+	var out []interval
+	for token := range e.tokenTo {
+		if token == "" {
+			continue
+		}
+		search := text
+		offset := 0
+		for {
+			idx := strings.Index(search, token)
+			if idx < 0 {
+				break
+			}
+			out = append(out, interval{offset + idx, offset + idx + len(token)})
+			offset += idx + len(token)
+			search = text[offset:]
+		}
+	}
+	return out
+}
+
+func overlapsAny(start, end int, ivs []interval) bool {
+	for _, iv := range ivs {
+		if start < iv.end && end > iv.start {
+			return true
+		}
+	}
+	return false
+}
+
+// applyMarkers processes explicit markers and preserves escape sequences in
+// the internal (storage) representation.
+func (e *Engine) applyMarkers(text string) string {
+	m := e.markers
+	if !m.Enabled || m.Prefix == "" || m.Close == "" {
+		return text
+	}
+	var b strings.Builder
+	i := 0
+	for i < len(text) {
+		if m.Escape != "" {
+			if strings.HasPrefix(text[i:], m.Escape+m.Prefix) {
+				b.WriteString(text[i : i+len(m.Escape)+len(m.Prefix)])
+				i += len(m.Escape) + len(m.Prefix)
+				continue
+			}
+			if strings.HasPrefix(text[i:], m.Escape+m.Close) {
+				b.WriteString(text[i : i+len(m.Escape)+len(m.Close)])
+				i += len(m.Escape) + len(m.Close)
+				continue
+			}
+			if strings.HasPrefix(text[i:], m.Escape+m.Escape) {
+				b.WriteString(text[i : i+2*len(m.Escape)])
+				i += 2 * len(m.Escape)
+				continue
+			}
+		}
+		if strings.HasPrefix(text[i:], m.Prefix) {
+			start := i + len(m.Prefix)
+			if end, raw, ok := findMarkerClose(text, start, m); ok {
+				value := decodeContentEscapes(raw, m)
+				if value != "" {
+					b.WriteString(e.tokenFor(value, detectKind(value)))
+					i = end
+					continue
+				}
+			}
+			b.WriteString(m.Prefix)
+			i += len(m.Prefix)
+			continue
+		}
+		b.WriteByte(text[i])
+		i++
+	}
+	return b.String()
+}
+
+func findMarkerClose(text string, start int, m markerSettings) (end int, raw string, ok bool) {
+	j := start
+	for j < len(text) {
+		if m.Escape != "" {
+			if strings.HasPrefix(text[j:], m.Escape+m.Close) {
+				j += len(m.Escape) + len(m.Close)
+				continue
+			}
+			if strings.HasPrefix(text[j:], m.Escape+m.Escape) {
+				j += 2 * len(m.Escape)
+				continue
+			}
+		}
+		if strings.HasPrefix(text[j:], m.Close) {
+			return j + len(m.Close), text[start:j], true
+		}
+		j++
+	}
+	return 0, "", false
+}
+
+func decodeContentEscapes(raw string, m markerSettings) string {
+	if m.Escape == "" || raw == "" {
+		return raw
+	}
+	var b strings.Builder
+	for i := 0; i < len(raw); {
+		if strings.HasPrefix(raw[i:], m.Escape+m.Close) {
+			b.WriteString(m.Close)
+			i += len(m.Escape) + len(m.Close)
+			continue
+		}
+		if strings.HasPrefix(raw[i:], m.Escape+m.Escape) {
+			b.WriteString(m.Escape)
+			i += 2 * len(m.Escape)
+			continue
+		}
+		b.WriteByte(raw[i])
+		i++
+	}
+	return b.String()
+}
+
+func decodeEscapes(text string, m markerSettings) string {
+	if m.Escape == "" || text == "" || !m.Enabled {
+		return text
+	}
+	var b strings.Builder
+	for i := 0; i < len(text); {
+		if m.Prefix != "" && strings.HasPrefix(text[i:], m.Escape+m.Prefix) {
+			b.WriteString(m.Prefix)
+			i += len(m.Escape) + len(m.Prefix)
+			continue
+		}
+		if m.Close != "" && strings.HasPrefix(text[i:], m.Escape+m.Close) {
+			b.WriteString(m.Close)
+			i += len(m.Escape) + len(m.Close)
+			continue
+		}
+		if strings.HasPrefix(text[i:], m.Escape+m.Escape) {
+			b.WriteString(m.Escape)
+			i += 2 * len(m.Escape)
+			continue
+		}
+		b.WriteByte(text[i])
+		i++
+	}
+	return b.String()
+}
+
 // Unmask restores placeholders back to their original values.
 func (e *Engine) Unmask(text string) string {
 	if e == nil || text == "" {
@@ -220,10 +422,49 @@ func (e *Engine) Unmask(text string) string {
 	if !e.enabled {
 		return text
 	}
-	for token, value := range e.tokenTo {
-		text = strings.ReplaceAll(text, token, value)
+	tokens := make([]string, 0, len(e.tokenTo))
+	for token := range e.tokenTo {
+		tokens = append(tokens, token)
+	}
+	sort.Slice(tokens, func(i, j int) bool {
+		if len(tokens[i]) != len(tokens[j]) {
+			return len(tokens[i]) > len(tokens[j])
+		}
+		return tokens[i] < tokens[j]
+	})
+	for _, token := range tokens {
+		text = strings.ReplaceAll(text, token, e.tokenTo[token])
 	}
 	return text
+}
+
+// Unresolved returns placeholder-shaped tokens in text that are not present in
+// the vault, in order of first appearance. Known tokens are ignored, so callers
+// can check for leftovers after Unmask (for example placeholders from a resumed
+// session whose in-memory vault was not persisted, or invented by the model).
+func (e *Engine) Unresolved(text string) []string {
+	if e == nil || text == "" {
+		return nil
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if !e.enabled {
+		return nil
+	}
+	matches := unresolvedPlaceholderRE.FindAllString(text, -1)
+	if len(matches) == 0 {
+		return nil
+	}
+	seen := make(map[string]bool, len(matches))
+	var out []string
+	for _, token := range matches {
+		if _, known := e.tokenTo[token]; known || seen[token] {
+			continue
+		}
+		seen[token] = true
+		out = append(out, token)
+	}
+	return out
 }
 
 // Entities returns the masked values seen so far (type + token, no raw values).
@@ -234,13 +475,11 @@ func (e *Engine) Entities() []Entity {
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	byKind := map[string][]string{}
-	for value, token := range e.valueTo {
-		kind := "CUSTOM"
-		parts := strings.Split(token, "_")
-		if len(parts) >= 4 {
-			kind = parts[2]
+	for token := range e.tokenTo {
+		kind := e.kindFor[token]
+		if kind == "" {
+			kind = "MARKED"
 		}
-		_ = value
 		byKind[kind] = append(byKind[kind], token)
 	}
 	var out []Entity
@@ -263,29 +502,40 @@ func (e *Engine) tokenFor(value, kind string) string {
 	if tok, ok := e.valueTo[value]; ok {
 		return tok
 	}
-	kind = strings.ToUpper(kind)
+	kind = strings.ToUpper(strings.TrimSpace(kind))
 	if kind == "" {
-		kind = "CUSTOM"
+		kind = "MARKED"
 	}
 	if e.nonce == "" {
 		e.nonce = randomNonce()
 	}
 	for {
 		e.counter[kind]++
-		token := "__WE_" + e.nonce + "_" + kind + "_" + itoa(e.counter[kind]) + "__"
+		seq := e.counter[kind]
+		token := ""
+		if e.style == "surrogate" {
+			token = surrogateFor(value, kind, seq)
+		}
+		if token == "" {
+			token = "__WE_" + e.nonce + "_" + kind + "_" + itoa(seq) + "__"
+		}
 		if _, exists := e.tokenTo[token]; exists || strings.Contains(value, token) {
+			continue
+		}
+		if e.active != "" && strings.Contains(e.active, token) {
 			continue
 		}
 		e.valueTo[value] = token
 		e.tokenTo[token] = value
+		e.kindFor[token] = kind
 		return token
 	}
 }
 
 func randomNonce() string {
-	var b [3]byte
+	var b [nonceBytes]byte
 	if _, err := rand.Read(b[:]); err != nil {
-		return "000000"
+		return nonceFallback
 	}
 	return hex.EncodeToString(b[:])
 }
@@ -294,7 +544,7 @@ func itoa(n int) string {
 	if n == 0 {
 		return "0"
 	}
-	var buf [20]byte
+	var buf [maxDecimalDigits]byte
 	i := len(buf)
 	for n > 0 {
 		i--
@@ -304,41 +554,9 @@ func itoa(n int) string {
 	return string(buf[i:])
 }
 
-// validINN verifies the Russian INN checksum for 10- and 12-digit numbers.
-func validINN(s string) bool {
-	if len(s) != 10 && len(s) != 12 {
-		return false
-	}
-	d := make([]int, len(s))
-	for i := range s {
-		if s[i] < '0' || s[i] > '9' {
-			return false
-		}
-		d[i] = int(s[i] - '0')
-	}
-	if len(d) == 10 {
-		c11 := []int{7, 2, 4, 10, 3, 5, 9, 4, 6, 8}
-		sum := 0
-		for i := 0; i < 9; i++ {
-			sum += d[i] * c11[i]
-		}
-		return sum%11%10 == d[9]
-	}
-	c11 := []int{7, 2, 4, 10, 3, 5, 9, 4, 6, 8}
-	c12 := []int{3, 7, 2, 4, 10, 3, 5, 9, 4, 6, 8}
-	s1, s2 := 0, 0
-	for i := 0; i < 10; i++ {
-		s1 += d[i] * c11[i]
-	}
-	for i := 0; i < 11; i++ {
-		s2 += d[i] * c12[i]
-	}
-	return s1%11%10 == d[10] && s2%11%10 == d[11]
-}
-
 // StreamDecoder restores placeholders incrementally across split chunks while
-// never emitting partial "__WE_" marker prefixes. One decoder should be used
-// per streamed text or thinking channel.
+// never emitting partial substitutions. One decoder should be used per
+// streamed text or thinking channel.
 type StreamDecoder struct {
 	engine  *Engine
 	pending string
@@ -349,9 +567,9 @@ func (e *Engine) StreamDecoder() *StreamDecoder {
 	return &StreamDecoder{engine: e}
 }
 
-// Write consumes an incremental chunk and returns safe restored text. Any
-// trailing potential placeholder prefix is buffered until the next Write or
-// Flush.
+// Write consumes an incremental chunk and returns safe restored text. A
+// trailing prefix of any known substitution is buffered until the next Write
+// or Flush.
 func (d *StreamDecoder) Write(chunk string) string {
 	if d == nil || d.engine == nil {
 		return chunk
@@ -364,30 +582,53 @@ func (d *StreamDecoder) Write(chunk string) string {
 	}
 	s := d.pending + chunk
 	d.pending = ""
-	for token, value := range e.tokenTo {
-		if strings.Contains(s, token) {
-			s = strings.ReplaceAll(s, token, value)
+	var out strings.Builder
+	for {
+		bestIdx := -1
+		bestTok := ""
+		for token := range e.tokenTo {
+			idx := strings.Index(s, token)
+			if idx < 0 {
+				continue
+			}
+			if bestIdx < 0 || idx < bestIdx || (idx == bestIdx && len(token) > len(bestTok)) {
+				bestIdx = idx
+				bestTok = token
+			}
 		}
-	}
-	const marker = "__WE_"
-	if idx := strings.LastIndex(s, marker); idx >= 0 {
-		tail := s[idx:]
-		if potentialTokenPrefix(tail) {
-			d.pending = tail
-			s = s[:idx]
-		}
-		return s
-	}
-	// Buffer a trailing prefix of the marker ("_", "__", "__W", "__WE") so a
-	// token split at the marker boundary is never emitted partially.
-	for i := len(marker) - 1; i >= 1; i-- {
-		if strings.HasSuffix(s, marker[:i]) {
-			d.pending = s[len(s)-i:]
-			s = s[:len(s)-i]
+		if bestIdx < 0 {
 			break
 		}
+		out.WriteString(s[:bestIdx])
+		out.WriteString(e.tokenTo[bestTok])
+		s = s[bestIdx+len(bestTok):]
 	}
-	return s
+	// Buffer a trailing prefix of any token across chunks.
+	maxLen := 0
+	for token := range e.tokenTo {
+		if len(token) > maxLen {
+			maxLen = len(token)
+		}
+	}
+	if maxLen > maxStreamTokenLen {
+		maxLen = maxStreamTokenLen
+	}
+	keep := 0
+	for l := 1; l <= len(s) && l <= maxLen; l++ {
+		suffix := s[len(s)-l:]
+		for token := range e.tokenTo {
+			if len(token) >= l && strings.HasPrefix(token, suffix) {
+				keep = l
+				break
+			}
+		}
+	}
+	if keep > 0 {
+		d.pending = s[len(s)-keep:]
+		s = s[:len(s)-keep]
+	}
+	out.WriteString(s)
+	return out.String()
 }
 
 // Flush returns any buffered remainder and resets the decoder.
@@ -398,21 +639,6 @@ func (d *StreamDecoder) Flush() string {
 	out := d.pending
 	d.pending = ""
 	return out
-}
-
-func potentialTokenPrefix(s string) bool {
-	if !strings.HasPrefix(s, "__WE_") || len(s) > 128 {
-		return false
-	}
-	for _, r := range s {
-		if !((r >= 'A' && r <= 'Z') || (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '_') {
-			return false
-		}
-	}
-	if len(s) > len("__WE_") && strings.HasSuffix(s, "__") {
-		return false
-	}
-	return true
 }
 
 // EOF: "engine.go"

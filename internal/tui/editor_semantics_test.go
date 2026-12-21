@@ -13,6 +13,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/redact"
 )
 
 func editorTestSession() *session {
@@ -221,6 +222,53 @@ func TestCtrlGExternalEditorSuccessAndFailure(t *testing.T) {
 	}
 }
 
+func TestCtrlGExternalEditorRestoresFullFrame(t *testing.T) {
+	dir := t.TempDir()
+	editor := filepath.Join(dir, "editor.sh")
+	if err := os.WriteFile(editor, []byte("#!/bin/sh\nprintf 'updated' > \"$1\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VISUAL", "")
+	t.Setenv("EDITOR", editor)
+	out, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer out.Close()
+	theme, _ := LookupTheme("dark")
+	s := &session{
+		out: out, rawMode: true, rawOut: out, mode: core.PermissionChat,
+		modelRef: "m", themeName: "dark", theme: theme,
+		redaction: redact.NewDefault(), bindings: LoadKeybindings(""),
+		opts: Options{WorkDir: "/tmp"}, transcript: []string{"prior frame content"},
+	}
+	s.renderRawAt(out, []rune("old"), 80, 24)
+	if err := out.Truncate(0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := out.Seek(0, 0); err != nil {
+		t.Fatal(err)
+	}
+	s.editBuffer = []rune("old")
+	s.cursor = len(s.editBuffer)
+	s.handleKeyName(context.Background(), "ctrl+g", 0, nil)
+	if got := string(s.editBuffer); got != "updated" {
+		t.Fatalf("external editor buffer = %q, want updated", got)
+	}
+	s.renderRawAt(out, s.editBuffer, 80, 24)
+	data, err := os.ReadFile(out.Name())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := string(data)
+	if !strings.Contains(got, "\x1b[2J") {
+		t.Errorf("next frame after external editor did not redraw full screen: %q", got)
+	}
+	if !strings.Contains(got, "prior frame content") {
+		t.Errorf("next frame after external editor lost prior layout: %q", got)
+	}
+}
+
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "'\"'\"'") + "'"
 }
@@ -234,10 +282,10 @@ func TestTabClosedCompletionAndCommandArgumentCompletion(t *testing.T) {
 		expect string
 		values []string
 	}{
-		{name: "model", input: "/model ", expect: "/model list ", values: []string{"list", "p1/m1", "p1/m2"}},
-		{name: "model prefix", input: "/model p1/m", expect: "/model p1/m1 ", values: []string{"p1/m1", "p1/m2"}},
-		{name: "thinking", input: "/thinking hi", expect: "/thinking high ", values: []string{"high"}},
-		{name: "login", input: "/login ", expect: "/login p1 ", values: []string{"p1"}},
+		{name: "model", input: "/model ", expect: "/model list", values: []string{"list", "p1/m1", "p1/m2"}},
+		{name: "model prefix", input: "/model p1/m", expect: "/model p1/m1", values: []string{"p1/m1", "p1/m2"}},
+		{name: "thinking", input: "/thinking hi", expect: "/thinking high", values: []string{"high"}},
+		{name: "config values", input: "/config set config:theme ", expect: "/config set config:theme catppuccin", values: []string{"dark", "gost", "pi"}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -271,8 +319,11 @@ func TestTabClosedCompletionAndCommandArgumentCompletion(t *testing.T) {
 			if s.cursor != len([]rune(tc.expect)) {
 				t.Errorf("cursor = %d, want %d", s.cursor, len([]rune(tc.expect)))
 			}
-			if !s.completionDismissed {
-				t.Errorf("menu should close after tab accept")
+			if s.completionDismissed {
+				t.Errorf("tab must keep the completion menu open for cycling")
+			}
+			if strings.HasSuffix(string(s.editBuffer), " ") {
+				t.Errorf("tab must not force a trailing space: %q", string(s.editBuffer))
 			}
 		})
 	}

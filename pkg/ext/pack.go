@@ -180,7 +180,7 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 		return "", Manifest{}, err
 	}
 	sort.Strings(files)
-	if err := os.MkdirAll(filepath.Dir(outPath), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(outPath), extensionDirPerm); err != nil {
 		return "", Manifest{}, err
 	}
 	tmp := outPath + ".tmp"
@@ -215,7 +215,7 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 		sum := sha256.Sum256(data)
 		fmt.Fprintf(&manifestLines, "%s  %s\n", hex.EncodeToString(sum[:]), rel)
 		info, _ := os.Stat(path)
-		mode := int64(0o644)
+		mode := int64(extensionFilePerm)
 		if info != nil {
 			mode = int64(info.Mode().Perm())
 		}
@@ -224,7 +224,7 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 		}
 	}
 	manifestBytes := []byte(manifestLines.String())
-	if err := writeFile("MANIFEST.sha256", manifestBytes, 0o644); err != nil {
+	if err := writeFile("MANIFEST.sha256", manifestBytes, extensionFilePerm); err != nil {
 		return cleanupErr(err)
 	}
 	if priv != nil {
@@ -240,7 +240,7 @@ func packInternal(dir, outPath, signKeyPath string) (string, Manifest, error) {
 			return cleanupErr(err)
 		}
 		data = append(data, '\n')
-		if err := writeFile("MANIFEST.sig", data, 0o644); err != nil {
+		if err := writeFile("MANIFEST.sig", data, extensionFilePerm); err != nil {
 			return cleanupErr(err)
 		}
 	}
@@ -306,9 +306,9 @@ func readPackEntries(packPath string) (map[string][]byte, map[string]int64, erro
 		if hdr.Typeflag != tar.TypeReg && hdr.Typeflag != tar.TypeRegA {
 			return nil, nil, fmt.Errorf("ext: unsupported entry type in pack: %s", hdr.Name)
 		}
-		limit := int64(64 << 20)
+		limit := int64(DefaultMaxPackEntryBytes)
 		if name == "MANIFEST.sha256" || name == "MANIFEST.sig" {
-			limit = 1 << 20
+			limit = maxPackMetaBytes
 		}
 		data, err := io.ReadAll(io.LimitReader(tr, limit+1))
 		if err != nil {
@@ -320,7 +320,7 @@ func readPackEntries(packPath string) (map[string][]byte, map[string]int64, erro
 		entries[name] = data
 		mode := hdr.Mode & 0o777
 		if mode == 0 {
-			mode = 0o644
+			mode = extensionFilePerm
 		}
 		modes[name] = mode
 	}
@@ -463,7 +463,7 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 	if err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
-	if err := os.MkdirAll(destRoot, 0o755); err != nil {
+	if err := os.MkdirAll(destRoot, extensionDirPerm); err != nil {
 		return Info{}, Manifest{}, PackMeta{}, err
 	}
 	tmpDir, err := os.MkdirTemp(destRoot, ".we-install-*")
@@ -479,12 +479,12 @@ func InstallWithOptions(packPath, destRoot string, opts InstallOptions) (Info, M
 			return Info{}, Manifest{}, PackMeta{}, err
 		}
 		dest := filepath.Join(tmpDir, filepath.FromSlash(name))
-		if err := os.MkdirAll(filepath.Dir(dest), 0o755); err != nil {
+		if err := os.MkdirAll(filepath.Dir(dest), extensionDirPerm); err != nil {
 			return Info{}, Manifest{}, PackMeta{}, err
 		}
 		mode := os.FileMode(modes[name])
 		if mode == 0 {
-			mode = 0o644
+			mode = extensionFilePerm
 		}
 		if err := os.WriteFile(dest, data, mode); err != nil {
 			return Info{}, Manifest{}, PackMeta{}, err

@@ -8,7 +8,8 @@
 #     variables, config/state files, .we paths, TUI slash commands);
 #   * local Markdown links in the checked documents resolve to files;
 #   * man pages RU/EN have the same roff section structure;
-#   * doc/release/release-docs.tsv sources exist and declare the guide pair.
+#   * doc/release/release-docs.tsv sources exist and declare the guide and
+#     extensions pairs.
 #
 # Usage: scripts/check-docs-i18n.sh [--root DIR] [--self-test]
 # Exit codes: 0 — ok, 1 — findings, 2 — usage/environment error.
@@ -317,7 +318,10 @@ else:
             resolved = os.path.normpath(os.path.join(mdir, src))
             if not os.path.isfile(resolved) or os.path.getsize(resolved) == 0:
                 err(f"release manifest source missing or empty: {src}")
-    for required in ("../manual/guide.ru.md", "../manual/guide.en.md"):
+    for required in (
+        "../manual/guide.ru.md", "../manual/guide.en.md",
+        "../manual/extensions.ru.md", "../manual/extensions.en.md",
+    ):
         if os.path.normpath(required) not in sources:
             err(f"{manifest_rel} must declare {required}")
 
@@ -435,7 +439,7 @@ we - tool
 .SH SYNOPSIS
 we --help
 EOF
-    printf '../manual/guide.ru.md\tmanual\tRU\n../manual/guide.en.md\tmanual.en\tEN\n' \
+    printf '../manual/guide.ru.md\tmanual\tRU\n../manual/guide.en.md\tmanual.en\tEN\n../manual/extensions.ru.md\textensions\tRU\tpdf\n../manual/extensions.en.md\textensions.en\tEN\tpdf\n' \
       >"$dir/doc/release/release-docs.tsv"
   }
 
@@ -487,6 +491,10 @@ EOF
   d="$tmp/manifest"; make_fixture "$d"
   sed -i '/guide.en.md/d' "$d/doc/release/release-docs.tsv"
   expect_case 1 "$d" "manifest pair" "must declare ../manual/guide.en.md"
+
+  d="$tmp/manifest-ext"; make_fixture "$d"
+  sed -i '/extensions.en.md/d' "$d/doc/release/release-docs.tsv"
+  expect_case 1 "$d" "manifest extensions pair" "must declare ../manual/extensions.en.md"
 
   if [ "$fails" -eq 0 ]; then
     echo "docs-i18n-check: self-test ok ($cases cases)"

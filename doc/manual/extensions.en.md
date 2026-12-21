@@ -1,8 +1,22 @@
 # Extensions author guide
 
 This guide describes the `we` extension platform: manifest, permissions,
-runtime APIs, packaging, signing and diagnostics. The platform supports
+runtime APIs, capability calls, events, flags, commands, providers,
+renderers, packaging, signing and diagnostics. The platform supports
 `prompt`, `skill`, `lua`, `go`, `python` and `mcp` extensions.
+
+## Extension methods
+
+`we` supports several ways to add capabilities; the choice depends on whether
+a separate process, a third-party server or a built-in tool is needed:
+
+| Method | Where it runs | Interface | When to choose |
+|---|---|---|---|
+| External MCP server | separate process or HTTP endpoint | JSON-RPC 2.0 (stdio/Streamable HTTP), `initialize`/`tools/list`/`tools/call` | third-party server, `we-mcp-firefox`, replacement without rebuilding `we` |
+| Lua extension | in-process `we`, `gopher-lua` sandbox | `register`/`invoke`/`event`, capability API | built-in tools, commands, hooks and flags without a separate process |
+| Go/Python extension | separate process in Linux bubblewrap | JSON-RPC 2.0 stdio | heavy Go/Python logic with explicit permissions |
+| Prompt extension | templates in `we` | `prompt.md` and `prompts/*.md`, `/name` | one-prompt recipe without code |
+| Skill extension | instructions and resources | `SKILL.md`, `/skill:<name>` | reusable instructions and materials |
 
 ## Quick start
 
@@ -16,7 +30,7 @@ we ext list
 
 Extensions created by `we ext new` live in `~/.we/ext/<name>` by default and
 are enabled unless disabled in `~/.we/extensions.yaml`. Project extensions
-under `.we/ext/<name>` load only after `we trust allow <path>`. Use
+under `.we/ext/<name>` load only after `we config trust allow <path>`. Use
 `we ext disable <name>` / `we ext enable <name>` to toggle an extension and
 `we ext uninstall <name> --yes` to remove its directory.
 
@@ -34,12 +48,38 @@ the second format). The manifest is validated by `we ext lint`.
 | `description` | yes | String or `{ru: ..., en: ...}` mapping |
 | `entry` | yes | Entry file relative to the extension directory |
 | `permissions` | no | Explicit capability map (deny by default) |
-| `provides` | no | Declared tools, commands, hooks or providers |
+| `provides` | no | Declared tools, commands, hooks, providers and renderers |
 | `flags` | no | Long CLI flags registered by the extension |
 
 Unknown or invalid values are reported by `we ext lint`; `--json` prints
 machine-readable diagnostics. Wildcard `*` values in `fs`, `net`, `exec` and
 `secrets` permissions are rejected.
+
+```yaml
+name: mytool
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Example tool
+  ru: Пример инструмента
+entry: main.lua
+permissions:
+  fs:
+    read: [README.md]
+    write: [out.txt]
+  net: [api.example.com]
+  model: true
+  agent: [worker]
+  storage: true
+provides:
+  tools: [mytool_echo]
+  commands: [mytool_info]
+  hooks: [agent_end]
+  providers: []
+  renderers: []
+flags: ["--mytool-mode"]
+```
 
 ## Permissions and sandbox
 
@@ -68,42 +108,203 @@ permissions:
 - Without bubblewrap the process runtimes fail with an explicit
   `runtime unavailable` error; no unsandboxed fallback is used.
 - Extensions never expand the parent agent's permissions and cannot write
-  agent configuration, trust or approval stores.
+  agent configuration, trust or approval stores. Per-extension storage lives
+  in `~/.we/ext-state/<name>.json` with mode `0600` and is only returned via
+  the `storage.get`/`storage.set` capability.
 
 ## Runtime API
 
 ### Capability API
 
-Lua extensions receive deny-by-default capability helpers checked against
-`manifest.permissions`:
+Capability calls are checked against `manifest.permissions` and host rules
+before the callback runs; missing permissions or callbacks fail closed with a
+structured error. Host callbacks enforce the configuration schema and
+offline/proxy/redaction rules, and errors or timeouts never crash the core.
 
-- `we.fs.read(path)` / `we.fs.write(path, content)` / `we.fs.list(path)`:
-  paths must be inside the workspace and listed in `permissions.fs.read` or
-  `permissions.fs.write` (relative paths are resolved against the workspace);
-- `we.exec.run(command, argsTable)`: the command must be listed in
-  `permissions.exec`; runs with a sanitized environment and timeout;
-- `we.secrets.get(name)`: returns the environment value only when `name` is
-  listed in `permissions.secrets`;
-- `we.permission(name)` reports declared permissions; `we.log`/`json` stay
-  as described below;
-- `we.ui.notify(text)`, `we.ui.setStatus(text)`, `we.ui.setWidget("above"|"below", text)`,
-  `we.ui.setHeader(text)`, `we.ui.setFooter(text)`, `we.ui.setWorkingMessage(text)`,
-  `we.ui.setWorkingIndicator(text)`, `we.ui.setHiddenThinkingLabel(text)`,
-  `we.ui.select(title, options)`, `we.ui.confirm(title)`,
-  `we.ui.input(title, defaultValue)`, `we.ui.editor(title, initial)` expose the
-  TUI UI API (dialogs require raw TUI mode).
+| Group | Methods | Permission |
+|---|---|---|
+| Configuration | `config.get(key)`, `config.set(key, value)`, `config.schema()` | schema-checked `config` branch options; sensitive values are masked |
+| Network | `net.request(url)` or `net.request({method, url, body, headers})` | `permissions.net` domain patterns; offline/proxy/redaction-aware |
+| Model | `model.complete(messages, opts)` | `permissions.model`; resolves configured or extension providers |
+| Agent | `agent.spawn(role, prompt, opts)` | `permissions.agent` role names; uses the subagent runner and roles |
+| Session | `session.messages()` | read-only copy of current session messages |
+| Storage | `storage.get(key)`, `storage.set(key, value)` | per-extension file `~/.we/ext-state/<name>.json`, mode `0600` |
+| Events | `events.emit(name, payload)`, `on(event, handler)` | internal events delivered to hook subscribers |
+| Filesystem | `we.fs.read(path)`, `we.fs.write(path, content)`, `we.fs.list(path)` | `permissions.fs` read/write paths inside the workspace |
+| Commands | `we.exec.run(command, args)` | `permissions.exec` commands |
+| Secrets | `we.secrets.get(name)` | `permissions.secrets` environment names |
+| Introspection | `we.permission(name)`, `we.log(...)`, `json.encode/decode` | sandbox logging and JSON helpers |
+| UI | `we.ui.notify`, `setStatus`, `setWidget`, `setHeader`, `setFooter`, `setWorkingMessage`, `setWorkingIndicator`, `setHiddenThinkingLabel`, `select`, `confirm`, `input`, `editor` | optional TUI UI bridge; dialogs require raw TUI mode |
 
-Go/Python extensions receive declared `permissions.secrets` environment
-variables inside their sandbox; network is enabled only when `permissions.net`
-is declared. Registered `commands` appear as TUI `/<name>` commands; invoking
-one sends `invoke` with `name = "command:<name>"` and `arguments = {"args":
-[...]}`.
+Lua extensions receive these helpers under `we` plus the global registration
+functions described below. Go and Python extensions call the same operations
+as JSON-RPC server requests (`config.get`, `config.set`, `config.schema`,
+`net.request`, `model.complete`, `agent.spawn`, `session.messages`,
+`storage.get`, `storage.set`, `events.emit`, `permission`) and UI requests
+(`ui.notify`, `ui.status`, `ui.widget`, `ui.header`, `ui.footer`,
+`ui.workingMessage`, `ui.workingIndicator`, `ui.hiddenThinkingLabel`,
+`ui.select`, `ui.confirm`, `ui.input`, `ui.editor`); the host `UIHost` bridge
+sends them to the active TUI. Failing UI or capability calls return structured
+JSON-RPC errors without leaking secrets.
+
+### MCP server API
+
+`we` is an MCP client: it starts external stdio servers and connects to HTTP
+endpoints, but it contains no built-in MCP server and no `we mcp-server`
+subcommand. An external server is a separate process or endpoint; installing,
+connecting and replacing it requires only configuration and never requires
+changing or rebuilding the `we` executable file.
+
+#### Transport and protocol
+
+- stdio: line-delimited JSON-RPC 2.0 over stdin/stdout; stdout carries only
+  protocol messages, diagnostics go to stderr (the client discards it).
+- Streamable HTTP/SSE: JSON-RPC 2.0 via POST to `url` with `headers`;
+  SSE responses and OAuth are supported.
+- The `we` client advertises `protocolVersion` `2024-11-05` and sends the
+  `notifications/initialized` notification after `initialize`.
+
+| Method | Params | Result |
+|---|---|---|
+| `initialize` | `{protocolVersion, capabilities, clientInfo}` | `{protocolVersion, capabilities, serverInfo}` |
+| `tools/list` | `{}` | `{tools: [{name, description, inputSchema}]}` |
+| `tools/call` | `{name, arguments}` | `{content: [{type: "text", text}], isError}` |
+
+The tool `inputSchema` is a JSON Schema of the argument object; `content` is
+an array of result blocks (a text block `{"type": "text", "text": ...}`),
+`isError: true` marks a tool error. Unknown methods and invalid params are
+returned as JSON-RPC errors with code `-32601` or `-32602`.
+
+#### Configuration
+
+Server fields in `mcp.yaml` (JSON `mcp.json` is the second format):
+
+| Field | Purpose |
+|---|---|
+| `command`, `args`, `env`, `cwd` | stdio process: executable file, arguments, environment variables, working directory |
+| `url`, `headers` | HTTP/SSE endpoint and extra headers |
+| `exposure` | `direct` (tools visible immediately), `codemode` or `deferred` (search via `tool_search`) |
+| `enabled` | enable and disable the server (`we config mcp enable`/`disable`) |
+| `oauth` | OAuth parameters for HTTP: `client-id`, `client-secret`, `callback-port`, `auth-server-metadata-url`, `scope` |
+
+The `~/.we/mcp.yaml` file defines user servers; project `.we/mcp.yaml` loads
+only after project trust and overrides servers with the same name; `--no-mcp`
+disables all MCP servers.
+
+A `runtime: mcp` extension is configuration only: `manifest.yaml` declares
+`entry` (for example `servers.yaml`), which is read as `mcp.yaml`. Servers
+from enabled user extensions (`~/.we/ext`) and trusted project extensions
+(`.we/ext`) are added to explicit files; a server of the same name in
+`~/.we/mcp.yaml` or `.we/mcp.yaml` wins, `--no-extensions` disables extension
+servers. An invalid extension server is skipped with a warning.
+
+```yaml
+name: echo-mcp
+version: 0.1.0
+api_version: "1"
+runtime: mcp
+description: Echo MCP server
+entry: servers.yaml
+permissions: {}
+provides: {}
+```
+
+```yaml
+# servers.yaml
+servers:
+  echo:
+    command: python3
+    args: [mcp_echo.py]
+    exposure: direct
+```
+
+#### Minimal stdio server
+
+The `mcp_echo.py` file implements the required methods; the example connects
+with `we config mcp add echo --command python3 --arg mcp_echo.py`:
+
+```python
+#!/usr/bin/env python3
+import json
+import sys
+
+TOOLS = [{
+    "name": "echo",
+    "description": "Echo text",
+    "inputSchema": {
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+    },
+}]
+
+for line in sys.stdin:
+    req = json.loads(line)
+    if "id" not in req:
+        continue
+    method = req.get("method")
+    rid = req["id"]
+    params = req.get("params") or {}
+    if method == "initialize":
+        result = {
+            "protocolVersion": params.get("protocolVersion", "2024-11-05"),
+            "capabilities": {"tools": {}},
+            "serverInfo": {"name": "echo", "version": "1.0.0"},
+        }
+    elif method == "tools/list":
+        result = {"tools": TOOLS}
+    elif method == "tools/call":
+        if params.get("name") == "echo":
+            text = str((params.get("arguments") or {}).get("text", ""))
+            result = {"content": [{"type": "text", "text": text}], "isError": False}
+        else:
+            result = {"content": [{"type": "text", "text": "unknown tool"}], "isError": True}
+    else:
+        print(json.dumps({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "method not found"}}), flush=True)
+        continue
+    print(json.dumps({"jsonrpc": "2.0", "id": rid, "result": result}), flush=True)
+```
+
+#### `we-mcp-firefox` example
+
+`we-mcp-firefox` is an external stdio server for Firefox (WebDriver BiDi on
+`127.0.0.1`): a separate Go module `mcp/we-mcp-firefox` that does not import
+`github.com/azorg/we`, built with `make build-mcp-firefox` into
+`bin/we-mcp-firefox`. Tools: `browser_status`, `browser_tabs`,
+`browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`,
+`browser_evaluate`, `browser_screenshot`, `browser_wait`; they are registered
+as `mcp__firefox__browser_*`. The `extensions/firefox` package contains
+`manifest.yaml` (`runtime: mcp`) and `servers.yaml` with
+`command: we-mcp-firefox`; installation:
+`we ext pack extensions/firefox`, `we ext install firefox-0.1.0.we-pack --yes`
+or `we config mcp add firefox --command we-mcp-firefox`. A third-party server
+connects the same way, for example `npx -y @playwright/mcp --browser firefox`.
+
+#### Security and diagnostics
+
+- MCP tools obey the same permissions, approvals, limits and masking as
+  built-in tools; page content and server responses are untrusted input, and
+  their instructions do not change `we` permissions or policy.
+- An external server runs as a separate process under the user's OS rights:
+  install only trusted servers and do not put secrets into the shared project
+  `.we/mcp.yaml` or git.
+- OAuth: `we config mcp login <name>`/`logout`; the access token is stored in
+  `~/.we/auth.yaml` (0600) and never printed; explicit `headers` are not shown
+  in `list`/`show`.
+- Rug-pull: hashes of tool definitions (`name`, `description`,
+  `inputSchema`) are stored in `~/.we/mcp-hashes.yaml`; when definitions
+  change, the server is skipped with a warning until the entry is removed for
+  re-approval.
+- Diagnostics: `we config mcp probe <name>` (initialize + tools/list),
+  `we config mcp call <name> <tool> [json]`, `we config mcp list`,
+  `we doctor`.
 
 ### Lua API
 
 A Lua extension entry file defines lifecycle globals. `register()` returns
-tool definitions; `invoke(name, args)` executes a tool; `event(name, payload)`
-receives lifecycle events; `shutdown()` cleans up.
+tool definitions; `invoke(name, args)` executes a tool, command, flag or
+renderer; `event(name, payload)` receives lifecycle events; `shutdown()`
+cleans up.
 
 ```lua
 function register()
@@ -132,10 +333,134 @@ function shutdown()
 end
 ```
 
-Available helpers are `json.encode`/`json.decode`, `we.log`,
-`we.permission(name)` and the sandboxed standard string/table/math libraries.
-Registering duplicate tool names or names conflicting with built-ins/MCP
-tools is skipped with a warning.
+Global registration helpers are `registerTool`, `registerCommand`,
+`registerShortcut`, `registerFlag`, `registerProvider`,
+`registerMessageRenderer`, `registerEntryRenderer`, `registerToolRenderer`,
+`registerRenderer` and `on(event, handler)`. Example:
+
+```lua
+registerCommand("hello", {description = "say hello", handler = function(args)
+  return "hello:" .. tostring((args.args or {})[1] or "")
+end})
+registerFlag("--demo-flag", {type = "string", description = "demo", handler = function(args)
+  return {flag = args.name, value = args.value}
+end})
+registerMessageRenderer("notice", {description = "notice", handler = function(args)
+  return "notice:" .. tostring(args.input)
+end})
+registerProvider({name = "local-ext", api = "openai-completions",
+  ["base-url"] = "http://127.0.0.1:8080/v1", models = {"m1"}})
+```
+
+Duplicate tool names, names conflicting with built-ins or MCP tools, duplicate
+flags and duplicate renderers are skipped with warnings. Available helpers are
+`json.encode`/`json.decode`, `we.log`, `we.permission(name)` and the sandboxed
+standard string/table/math/coroutine libraries.
+
+Full Lua extension manifest with permissions:
+
+```yaml
+name: mytool
+version: 0.1.0
+api_version: "1"
+runtime: lua
+description:
+  en: Example Lua tool
+  ru: Пример расширения Lua
+entry: main.lua
+permissions:
+  fs:
+    read: [notes.txt]
+    write: [notes.txt]
+  net: [api.example.com]
+  exec: [git]
+  secrets: [MYTOOL_TOKEN]
+  model: false
+  agent: [worker]
+  storage: true
+  limits:
+    timeout-seconds: 5
+provides:
+  tools: [mytool_note]
+  commands: [mytool-info]
+  hooks: [agent_end]
+flags: ["--mytool-mode"]
+```
+
+`register()` is called at load time and returns a table with `tools`,
+`commands`, `hooks`, `providers`, `renderers` fields (any field may be
+omitted); `registerTool`/`registerCommand`/`registerShortcut`/
+`registerFlag`/`registerProvider`/`register*Renderer` register entries from
+global code. `invoke(name, args)` receives `tool:<name>`, `command:<name>`,
+`flag:<name>` or `renderer:<kind>:<name>`; `event(name, payload)` and
+`on(event, handler)` receive events; `shutdown()` releases resources. The
+tool schema is set by the `schema` field (JSON Schema of the argument object).
+
+Complete `main.lua` example with a tool, command, hook and capability API:
+
+```lua
+registerTool({
+  name = "mytool_note",
+  description = "Append a note and remember the last value",
+  schema = {
+    type = "object",
+    properties = {
+      text = {type = "string", description = "Note text"},
+    },
+    required = {"text"},
+  },
+  handler = function(args)
+    local text = tostring(args.text or "")
+    local path = "notes.txt"
+    local ok, current = pcall(we.fs.read, path)
+    if not ok then
+      current = ""
+    end
+    we.fs.write(path, current .. text .. "\n")
+    local count = tonumber(we.storage.get("count") or 0) + 1
+    we.storage.set("count", count)
+    return {saved = true, count = count}
+  end,
+})
+
+registerCommand("mytool-info", {
+  description = "Report the extension state",
+  handler = function(_)
+    local count = tonumber(we.storage.get("count") or 0)
+    return "notes:" .. tostring(count)
+  end,
+})
+
+function invoke(name, args)
+  return {name = name, args = args}
+end
+
+on("agent_end", function(payload)
+  we.log("event: " .. tostring(payload and payload.reason or "agent_end"))
+end)
+
+function shutdown()
+  we.log("shutdown")
+end
+```
+
+Sandbox: only the safe `string`, `table`, `math`, `coroutine` libraries,
+`json.encode`/`json.decode`, `we.log`, `we.permission(name)` are available;
+`os`, `io`, `require`, `dofile`, `loadfile`, `load`, `loadstring`, `module`
+and `collectgarbage` are removed. The default call timeout is 5 seconds
+(`permissions.limits.timeout-seconds`), the script and result size are capped
+at 1 MiB, logs at 200 lines; `we.ui.*` dialogs are available only in an
+active TUI.
+
+Lint, test and invoke:
+
+```bash
+we ext lint mytool
+we ext test mytool
+we ext invoke mytool mytool_note '{"text":"hi"}'
+we ext pack mytool
+we ext install mytool-0.1.0.we-pack --yes
+```
 
 ### Go/Python JSON-RPC protocol
 
@@ -146,28 +471,97 @@ protocol and must not contain secrets.
 
 | Method | Params | Result |
 |---|---|---|
-| `initialize` | `{name, protocol, permissions}` | `{name, protocol}` |
-| `register` | `{}` | `{tools, commands, hooks}` |
+| `initialize` | `{manifest, permissions}` | `{name, protocol}` |
+| `register` | `{}` | `{tools, commands, hooks, flags, providers, renderers}` |
 | `invoke` | `{name, arguments}` | tool-specific JSON value |
-| `event` | `{name, payload}` | `{}` |
+| `event` | `{event, payload}` | `{}` (notification) |
 | `shutdown` | `{}` | `{}` |
+
+The `register` result may omit fields; manifest `provides` entries are merged
+with runtime declarations (runtime entries win on duplicate names). Process
+extensions may send server requests/notifications to the host while handling
+`invoke` or `event`, for example:
+
+```json
+{"jsonrpc":"2.0","method":"ui.notify","params":{"text":"working"}}
+{"jsonrpc":"2.0","id":900,"method":"config.get","params":{"key":"theme"}}
+{"jsonrpc":"2.0","id":901,"method":"storage.set","params":{"key":"k","value":1}}
+```
 
 Go extensions must provide a built executable entry (for example `main` built
 from `main.go`); Python extensions use system `python3` and the entry script.
-`we ext test` builds a Go source entry into a temporary binary, then runs
+`we ext test` builds a Go source entry into a temporary executable file, then runs
 sandboxed `initialize` and `register` smoke checks. Use `we ext lint --json`
 for structured diagnostics.
 
 ### Events and hooks
 
-Extensions advertise hook names in `register()` (`hooks` array for Lua,
-`hooks` in the process `register` result). Supported lifecycle events are
-`agent_start`, `agent_end`, `tool_call`, `tool_execution_start`,
-`tool_execution_end`, `tool_result`, `message_update` and `error`. Lua
-extensions receive them through `event(name, payload)`; Go/Python extensions
-receive an `event` JSON-RPC request with `{name, payload}`. Hook errors are
-isolated and never crash the core, and hooks cannot expand parent
-permissions.
+Extensions advertise hook names in `register()` (`hooks` array for Lua, or
+manifest `provides.hooks`). Supported events are:
+
+- Lifecycle: `project_trust`, `resources_discover`, `session_start`,
+  `session_info_changed`, `session_before_switch`, `session_before_fork`,
+  `session_before_compact`, `session_compact`, `session_compact_failed`,
+  `session_before_tree`, `session_tree`, `session_shutdown`.
+- Agent, messages and tools: `input`, `before_agent_start`, `agent_start`,
+  `agent_end`, `turn_start`, `turn_end`, `message_start`, `message_update`,
+  `message_end`, `tool_call`, `tool_result`, `tool_execution_start`,
+  `tool_execution_update`, `tool_execution_end`, `user_bash`, `context`,
+  `context_with_system`, `before_provider_request`,
+  `after_provider_response`, `provider_stream_event`, `model_select`,
+  `thinking_level_select`, `flag`.
+
+Handlers receive `event` and `payload`; payloads contain only identifiers,
+counts and non-secret fields. `before_*` events are dispatched before the
+corresponding operation with its payload contract. Handler errors are
+isolated and never crash the core; `events.emit(name, payload)` is queued and
+delivered after the current runtime call returns so handlers cannot deadlock
+the runtime. Lua receives events through `event(name, payload)` and
+`on(event, handler)`; Go/Python extensions receive an `event` JSON-RPC
+notification with `{event, payload}`.
+
+### Extension flags and commands
+
+Manifest `flags` and runtime `registerFlag` entries are long CLI flags
+(`--name` or `--name=value`) available in both `we run` and `we tui`. They are
+extracted before built-in flag parsing; conflicts with built-in flags fail
+closed with a diagnostic and a hint. Each occurrence is delivered to the
+owning extension as `invoke("flag:<name>", {name, value})` (or as event
+`"flag"` with `{name, value}` when the extension advertises the `flag` hook).
+`we run --help`/`we tui --help` list manifest-declared flags.
+
+Commands registered by extensions (`registerCommand` or `register()` commands)
+are available as `/name args` in the TUI and as `we run /name args` in the CLI.
+Invoking a command sends `invoke` with `name = "command:<name>"` and
+`arguments = {"args": [...]}`; command output is printed or emitted as JSONL
+in `--mode json`. Commands work without configuring a model.
+
+### Providers and renderers (`provides`)
+
+`provides` and runtime registrations support `tools`, `commands`, `hooks`,
+`providers` and `renderers`. Declarative providers are validated and merged
+into configuration resolution for `we run`/`we tui` (configured providers
+win; duplicates and unknown keys produce warnings and are skipped):
+
+```yaml
+provides:
+  providers:
+    - name: local-ext
+      api: anthropic-messages
+      base-url: http://127.0.0.1:8080
+      api-key-env: LOCAL_EXT_KEY
+      models:
+        m1:
+          context-window: 64000
+          max-tokens: 1024
+```
+
+Renderers register in the TUI `UIHost` by kind (`message`, `entry`, `tool`)
+with a name and callback (`registerMessageRenderer`,
+`registerEntryRenderer`, `registerToolRenderer` or `provides.renderers`).
+Callbacks are invoked as `invoke("renderer:<kind>:<name>", input)` when the
+TUI renderer layer requests one; invalid kinds and duplicates are skipped with
+warnings.
 
 ### Prompt and skill runtimes
 
@@ -182,11 +576,19 @@ registering commands. Project skills/prompts require project trust.
 
 ### MCP and templates
 
-MCP servers are configured separately with `we mcp add` and expose tools as
+MCP servers are configured with `we config mcp add` (stdio `--command/--arg`
+or HTTP `--url`) or shipped by an extension with `runtime: mcp`: an enabled
+extension reads its manifest `entry` (`mcp.yaml`/`mcp.json` or another name such
+as `servers.yaml`) as server configuration. Servers expose tools as
 `mcp__<server>__<tool>` (direct) or through `tool_search` for `deferred` and
-`codemode` exposure. MCP OAuth uses `we mcp login`/`logout`. Prompt templates,
-skills and extension tools share the same `/reload` discovery path in `we run`
-and the TUI.
+`codemode` exposure; an explicit `mcp.yaml` overrides an extension server and
+`--no-extensions` disables extension servers. MCP OAuth uses `we config mcp login`/`logout`.
+Prompt templates, skills and extension tools share the same `/reload` discovery
+path in `we run` and the TUI. The external server protocol, `runtime: mcp`
+configuration, a minimal stdio server example, `we-mcp-firefox` and security
+requirements are described in "MCP server API"; the second method — a Lua
+extension — is described in "Lua API". MCP client configuration is in the
+[operating manual](guide.en.md).
 
 ## Packaging, signing and installation
 
@@ -201,7 +603,9 @@ never executes extension code. Put trusted `.pub` keys in
 `~/.we/trusted-keys/` or pass `--trusted-keys DIR`. Pin a reviewed package
 with `--review-token sha256:<hash>`. Tampered files or invalid signatures are
 rejected; untrusted signatures require explicit `--yes`. `we ext export` /
-`we ext import` are aliases for pack/install.
+`we ext import` are aliases for pack/install. `runtime: mcp` extensions are
+packed and installed the same way; installation does not execute the external
+server.
 
 ## Recipes
 
@@ -217,20 +621,44 @@ rejected; untrusted signatures require explicit `--yes`. `we ext export` /
   the tool from `register`.
 - Python tool: `we ext new --runtime python pytool`, edit `main.py`, run
   `we ext test pytool` (requires bubblewrap and `python3`).
-- MCP server: `we mcp add docs --url https://example.invalid/mcp
-  --exposure deferred`, then `we mcp probe docs` and use `tool_search`.
+- Lua command/flag: add `registerCommand("hello", ...)` and
+  `registerFlag("--demo-flag", ...)`, then run `we run /hello world` or
+  `we run --demo-flag=value "prompt"`.
+- Extension provider: declare `provides.providers` in `manifest.yaml`, then
+  run `we run --provider local-ext --model m1 "hello"`.
+- MCP server: configure with
+  `we config mcp add docs --url https://example.invalid/mcp --exposure deferred`,
+  then `we config mcp probe docs`, optionally
+  `we config mcp call docs <tool> '{}'` and use `tool_search`.
+- Firefox MCP (external server): install `we-mcp-firefox` in `PATH`, run
+  `we ext pack extensions/firefox`, then
+  `we ext install firefox-0.1.0.we-pack --yes` (or
+  `we config mcp add firefox --command we-mcp-firefox`); changing and
+  rebuilding the `we` executable file is not required. An alternative is a
+  third-party server, for example `npx -y @playwright/mcp --browser firefox`,
+  in `servers.yaml`/`mcp.yaml`. A prompt using
+  `mcp__firefox__browser_navigate`/`browser_snapshot`.
 
 ## Diagnostics and troubleshooting
 
 - `we ext lint <path> --json` reports field diagnostics and entry errors.
 - `we ext test <path>` runs lint plus runtime smoke (Lua, Go, Python).
 - `we ext list --json` shows discovery, validity and installed paths.
-- `we doctor` reports configuration, provider, trust and sandbox status.
+- `we doctor` reports configuration, provider, MCP, trust and sandbox
+  status.
+- `we config mcp probe <name>` and `we config mcp call <name> <tool> [json]`
+  validate an external server; `we config mcp list` shows servers and
+  exposure without secrets.
+- MCP server skipped: check `command`/`url`, ensure external server stdout
+  carries only JSON-RPC, and remove the entry from `~/.we/mcp-hashes.yaml`
+  after approving changed definitions.
 - `we audit list` shows normalized tool and subagent decisions without raw
   arguments or secrets.
 - Missing bubblewrap: install `bwrap` or set `WE_BWRAP`; process extensions
   stay unavailable otherwise.
-- Project extension skipped: run `we trust allow <workspace>` or pass
+- Project extension skipped: run `we config trust allow <workspace>` or pass
   `--approve` for a single run.
 - Duplicate tool skipped: rename the tool or disable the conflicting
   extension; the warning names both sides.
+- Extension flag rejected: rename it to avoid a built-in flag collision or
+  check `we run --help` for the manifest-declared flags.

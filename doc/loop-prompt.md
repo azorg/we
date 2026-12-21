@@ -1,11 +1,18 @@
 Работай над проектом в этом дереве без остановки,
 пока не появится развилка или вопрос к человеку.
 
-Прочитай AGENTS.md, PLAN.md, TODO.md, agents/chat.log, doc/SPEC/SPEC.md.
+Прочитай AGENTS.md, doc/CODING-STANDARD.md (§17 обязателен), PLAN.md,
+TODO.md, agents/chat.log, doc/SPEC/SPEC.md.
 
 Бери следующий незавершённый пункт плана или не реализованное требование
 спецификации и доводи его до конца: код, тесты, go build, gofmt, go vet,
-обнови AGENT-LOG.md.
+make check (включая blanklines-check), обнови AGENT-LOG.md.
+
+Пустая строка перед doc-комментарием объявления верхнего уровня, поля
+структуры и метода интерфейса — обязательна (CODING-STANDARD §17);
+перед коммитом `make blanklines-check` (входит в `make check`) должен
+быть PASS. Работай на актуальном `develop` (в worktree обнови ветку):
+если в дереве нет `tools/blanklines` — ветка устарела.
 
 После каждого законченного блока помечай agents/STATUS через
 bash agents/coord.sh status DONE и сразу переходи к следующему пункту.

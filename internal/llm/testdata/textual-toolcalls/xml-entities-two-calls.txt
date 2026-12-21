@@ -1,0 +1,9 @@
+
+
+<tool_calls>
+<tool_invoke name="write">
+<parameter name="path">out.txt</parameter>
+<parameter name="content">hello &amp; &lt;world&gt; &quot;x&quot; &apos;y&apos;</parameter>
+</tool_invoke>
+<tool_invoke name="bash"><parameter name="command">echo ok</parameter></tool_invoke>
+</tool_calls>

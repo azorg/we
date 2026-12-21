@@ -103,7 +103,7 @@ func TermSize(f *os.File) (int, int) {
 			return int(ws.Col), int(ws.Row)
 		}
 	}
-	return 80, 24
+	return DefaultTermCols, DefaultTermRows
 }
 
 // EOF: "terminal_linux.go"

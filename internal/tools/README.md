@@ -14,10 +14,16 @@ under the active permission mode before calling Execute.
 
 ## Index
 
+- [Constants](#constants)
 - [func CallResource](#CallResource)
 - [func ContainsSecretContent](#ContainsSecretContent)
+- [func OptionalBuiltinNames](#OptionalBuiltinNames)
 - [func SandboxKind](#SandboxKind)
+- [func WebToolsEnabled](#WebToolsEnabled)
 - [func WithLimits](#WithLimits)
+- [func WithWebAllowPrivate](#WithWebAllowPrivate)
+- [func WithWebTools](#WithWebTools)
+- [func WithWebTransport](#WithWebTransport)
 - [type Handler](#Handler)
 - [type Limits](#Limits)
 - [type Policy](#Policy)
@@ -26,6 +32,7 @@ under the active permission mode before calling Execute.
   - [func StrictPolicy](#StrictPolicy)
 - [type Registry](#Registry)
   - [func NewBuiltins](#NewBuiltins)
+  - [func NewDefaultBuiltins](#NewDefaultBuiltins)
   - [func NewRegistry](#NewRegistry)
   - [func (*Registry) Execute](#Registry.Execute)
   - [func (*Registry) ExecuteWithPolicy](#Registry.ExecuteWithPolicy)
@@ -39,8 +46,62 @@ under the active permission mode before calling Execute.
   - [func RestoreSnapshot](#RestoreSnapshot)
 - [type Tool](#Tool)
 
+<a name="constants"></a>
+## Constants
+
+<a name="DefaultBashTimeout"></a>
+<a name="DefaultMaxReadBytes"></a>
+<a name="DefaultMaxOutputBytes"></a>
+<a name="DefaultMaxSearchLines"></a>
+Default runtime limits used when Limits leaves a field zero.
+
+```go
+const (
+	// DefaultBashTimeout is the default shell command timeout.
+	DefaultBashTimeout = 30 * time.Second
+	// DefaultMaxReadBytes caps read tool output by default.
+	DefaultMaxReadBytes = 256 * 1024
+	// DefaultMaxOutputBytes caps captured shell output by default.
+	DefaultMaxOutputBytes = 64 * 1024
+	// DefaultMaxSearchLines caps grep matches by default.
+	DefaultMaxSearchLines = 200
+)
+```
+
+<a name="WebSearchToolName"></a>
+<a name="WebFetchToolName"></a>
+```go
+const (
+	// WebSearchToolName is the built-in web search tool name.
+	WebSearchToolName = "web_search"
+
+	// WebFetchToolName is the built-in web fetch tool name.
+	WebFetchToolName = "web_fetch"
+
+	// defaultWebTimeout is the default timeout for one web request.
+	defaultWebTimeout = 15 * time.Second
+
+	// defaultWebMaxResults and maxWebResults bound web_search output.
+	defaultWebMaxResults = 5
+	maxWebResults        = 10
+
+	// defaultWebFetchChars and maxWebFetchChars bound web_fetch output.
+	defaultWebFetchChars = 8000
+	maxWebFetchChars     = 50000
+
+	// maxWebResponseBytes bounds a fetched response body before parsing.
+	maxWebResponseBytes = 2 * 1024 * 1024
+
+	// maxWebRedirects bounds redirect chains for web_fetch.
+	maxWebRedirects = 10
+
+	// webUserAgent identifies we web requests.
+	webUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36 we-web/1.0"
+)
+```
+
 <a name="CallResource"></a>
-## func [CallResource](<guard.go#L66-L85>)
+## func [CallResource](<guard.go#L71-L96>)
 
 CallResource extracts the permission resource (command or path) from a
 tool call's JSON input.
@@ -60,6 +121,16 @@ even when the file name looks harmless (REQ-SEC-035).
 func ContainsSecretContent(data []byte) bool
 ```
 
+<a name="OptionalBuiltinNames"></a>
+## func [OptionalBuiltinNames](<web.go#L52-L54>)
+
+OptionalBuiltinNames lists built-in tools that are registered but inactive
+by default until explicitly enabled (for example via /web on or --tools).
+
+```go
+func OptionalBuiltinNames() []string
+```
+
 <a name="SandboxKind"></a>
 ## func [SandboxKind](<sandbox.go#L20-L26>)
 
@@ -69,13 +140,51 @@ SandboxKind reports the active OS sandbox backend ("linux-bwrap" or "none").
 func SandboxKind() string
 ```
 
+<a name="WebToolsEnabled"></a>
+## func [WebToolsEnabled](<web.go#L78-L84>)
+
+WebToolsEnabled reports whether built-in web tools are enabled in ctx.
+
+```go
+func WebToolsEnabled(ctx context.Context) bool
+```
+
 <a name="WithLimits"></a>
-## func [WithLimits](<limits.go#L34-L36>)
+## func [WithLimits](<limits.go#L41-L43>)
 
 WithLimits attaches tool limits to ctx.
 
 ```go
 func WithLimits(ctx context.Context, l Limits) context.Context
+```
+
+<a name="WithWebAllowPrivate"></a>
+## func [WithWebAllowPrivate](<web.go#L88-L93>)
+
+WithWebAllowPrivate permits private/local web_fetch targets for this call.
+By default private, loopback and metadata addresses are refused (SSRF).
+
+```go
+func WithWebAllowPrivate(ctx context.Context, allow bool) context.Context
+```
+
+<a name="WithWebTools"></a>
+## func [WithWebTools](<web.go#L68-L73>)
+
+WithWebTools marks whether built-in web tools are enabled for this call/session.
+
+```go
+func WithWebTools(ctx context.Context, enabled bool) context.Context
+```
+
+<a name="WithWebTransport"></a>
+## func [WithWebTransport](<web.go#L58-L63>)
+
+WithWebTransport attaches an HTTP transport (for example a configured proxy
+transport) for web tools. Nil keeps http.DefaultTransport.
+
+```go
+func WithWebTransport(ctx context.Context, rt http.RoundTripper) context.Context
 ```
 
 <a name="Handler"></a>
@@ -88,7 +197,7 @@ type Handler func(ctx context.Context, workDir string, input json.RawMessage, po
 ```
 
 <a name="Limits"></a>
-## type [Limits](<limits.go#L12-L29>)
+## type [Limits](<limits.go#L12-L36>)
 
 Limits configures runtime limits for built-in tools. Zero values use the
 package defaults.
@@ -97,25 +206,32 @@ package defaults.
 type Limits struct {
 	// BashTimeout is the default shell command timeout.
 	BashTimeout time.Duration
+
 	// MaxOutputBytes caps captured shell output.
 	MaxOutputBytes int
+
 	// MaxReadBytes caps read tool output.
 	MaxReadBytes int
+
 	// MaxSearchLines caps grep matches.
 	MaxSearchLines int
+
 	// SnapshotDir stores pre-change file snapshots (empty disables snapshots).
 	SnapshotDir string
+
 	// MemoryMB caps shell virtual memory (0: unlimited).
 	MemoryMB int
+
 	// ProcessMax caps shell process count (0: unlimited).
 	ProcessMax int
+
 	// FileSizeMB caps shell file writes in MB (0: unlimited).
 	FileSizeMB int
 }
 ```
 
 <a name="Policy"></a>
-## type [Policy](<guard.go#L17-L30>)
+## type [Policy](<guard.go#L17-L35>)
 
 Policy controls the application-level safety guard for one tool call.
 The zero value is the strict default deny policy.
@@ -124,21 +240,26 @@ The zero value is the strict default deny policy.
 type Policy struct {
 	// AllowOutsideWorkspace permits paths outside the workspace root.
 	AllowOutsideWorkspace bool
+
 	// AllowProtectedWrites permits writes to agent config/rules/Git/CI paths.
 	AllowProtectedWrites bool
+
 	// AllowPrivilegeEscalation permits su/sudo/doas/pkexec/setuid actions.
 	AllowPrivilegeEscalation bool
+
 	// AllowDestructive permits destructive commands (rm -rf, dd, reset --hard).
 	AllowDestructive bool
+
 	// AllowNetwork permits network/exfiltration commands.
 	AllowNetwork bool
+
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
 }
 ```
 
 <a name="AllowAllPolicy"></a>
-### func [AllowAllPolicy](<guard.go#L36-L45>)
+### func [AllowAllPolicy](<guard.go#L41-L50>)
 
 AllowAllPolicy returns the full-access policy (explicit --full-access/--yolo).
 
@@ -147,7 +268,7 @@ func AllowAllPolicy() Policy
 ```
 
 <a name="ApprovedPolicy"></a>
-### func [ApprovedPolicy](<guard.go#L50-L56>)
+### func [ApprovedPolicy](<guard.go#L55-L61>)
 
 ApprovedPolicy returns the policy for an explicitly approved action: paths,
 network, and destructive commands are allowed, while privilege escalation,
@@ -158,7 +279,7 @@ func ApprovedPolicy() Policy
 ```
 
 <a name="StrictPolicy"></a>
-### func [StrictPolicy](<guard.go#L33>)
+### func [StrictPolicy](<guard.go#L38>)
 
 StrictPolicy returns the default guard policy (everything restricted).
 
@@ -179,12 +300,24 @@ type Registry struct {
 ```
 
 <a name="NewBuiltins"></a>
-### func [NewBuiltins](<builtins.go#L29-L124>)
+### func [NewBuiltins](<builtins.go#L24-L120>)
 
-NewBuiltins returns a registry with read, write, edit, bash, grep, find, ls.
+NewBuiltins returns a registry with read, write, edit, bash, grep, find,
+ls, web_search and web_fetch. Web tools are optional and inactive by
+default; use NewDefaultBuiltins when only default-active tools are wanted.
 
 ```go
 func NewBuiltins() *Registry
+```
+
+<a name="NewDefaultBuiltins"></a>
+### func [NewDefaultBuiltins](<builtins.go#L124-L140>)
+
+NewDefaultBuiltins returns the default-active built-in tools without
+optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).
+
+```go
+func NewDefaultBuiltins() *Registry
 ```
 
 <a name="NewRegistry"></a>

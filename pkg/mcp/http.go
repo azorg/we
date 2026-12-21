@@ -51,8 +51,8 @@ func StartHTTP(server Server) (*HTTPClient, error) {
 		endpoint:    raw,
 		headers:     headers,
 		accessToken: strings.TrimSpace(server.AccessToken),
-		http:        &http.Client{Timeout: 15 * time.Second},
-		timeout:     15 * time.Second,
+		http:        &http.Client{Timeout: DefaultTimeout},
+		timeout:     DefaultTimeout,
 	}, nil
 }
 
@@ -87,7 +87,7 @@ func (c *HTTPClient) do(ctx context.Context, payload any, wantID int, expectResp
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "application/json, text/event-stream")
-	req.Header.Set("MCP-Protocol-Version", "2024-11-05")
+	req.Header.Set("MCP-Protocol-Version", protocolVersion)
 	for k, v := range c.headers {
 		req.Header.Set(k, v)
 	}
@@ -109,19 +109,19 @@ func (c *HTTPClient) do(ctx context.Context, payload any, wantID int, expectResp
 		}
 		c.mu.Unlock()
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHTTPErrorDrainBytes))
 		return nil, fmt.Errorf("mcp: http status %d", resp.StatusCode)
 	}
 	if !expectResponse {
-		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxHTTPErrorDrainBytes))
 		return nil, nil
 	}
 	ctype := strings.ToLower(resp.Header.Get("Content-Type"))
 	if strings.Contains(ctype, "text/event-stream") {
 		return readSSEResponse(resp.Body, wantID)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxHTTPBodyBytes))
 	if err != nil {
 		return nil, err
 	}
@@ -150,8 +150,8 @@ func responseResult(rpc rpcResponse, wantID int) (json.RawMessage, error) {
 }
 
 func readSSEResponse(r io.Reader, wantID int) (json.RawMessage, error) {
-	sc := bufio.NewScanner(io.LimitReader(r, 8<<20))
-	sc.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	sc := bufio.NewScanner(io.LimitReader(r, maxHTTPBodyBytes))
+	sc.Buffer(make([]byte, 0, sseInitialBuffer), sseMaxBuffer)
 	var dataLines []string
 	flush := func() (json.RawMessage, bool, error) {
 		if len(dataLines) == 0 {
@@ -227,7 +227,7 @@ func (c *HTTPClient) notify(ctx context.Context, method string, params any) erro
 // Initialize performs the MCP initialize handshake and returns server info.
 func (c *HTTPClient) Initialize(ctx context.Context) (ServerInfo, error) {
 	params := map[string]any{
-		"protocolVersion": "2024-11-05",
+		"protocolVersion": protocolVersion,
 		"capabilities":    map[string]any{},
 		"clientInfo": map[string]any{
 			"name":    "we",

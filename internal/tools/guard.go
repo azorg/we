@@ -17,14 +17,19 @@ import (
 type Policy struct {
 	// AllowOutsideWorkspace permits paths outside the workspace root.
 	AllowOutsideWorkspace bool
+
 	// AllowProtectedWrites permits writes to agent config/rules/Git/CI paths.
 	AllowProtectedWrites bool
+
 	// AllowPrivilegeEscalation permits su/sudo/doas/pkexec/setuid actions.
 	AllowPrivilegeEscalation bool
+
 	// AllowDestructive permits destructive commands (rm -rf, dd, reset --hard).
 	AllowDestructive bool
+
 	// AllowNetwork permits network/exfiltration commands.
 	AllowNetwork bool
+
 	// AllowSecretReads permits reading known secret paths (.env, ~/.ssh, ...).
 	AllowSecretReads bool
 }
@@ -67,6 +72,8 @@ func CallResource(tool string, input json.RawMessage) string {
 	var in struct {
 		Path    string `json:"path"`
 		Command string `json:"command"`
+		Query   string `json:"query"`
+		URL     string `json:"url"`
 	}
 	_ = json.Unmarshal(input, &in)
 	switch tool {
@@ -79,6 +86,10 @@ func CallResource(tool string, input json.RawMessage) string {
 			return "."
 		}
 		return strings.TrimSpace(in.Path)
+	case WebSearchToolName:
+		return strings.TrimSpace(in.Query)
+	case WebFetchToolName:
+		return strings.TrimSpace(in.URL)
 	default:
 		return ""
 	}

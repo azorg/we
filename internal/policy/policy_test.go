@@ -63,4 +63,31 @@ func TestHookAllowDenyAndTimeout(t *testing.T) {
 	}
 }
 
+func TestLoadDirectiveModeAliases(t *testing.T) {
+	for _, tc := range []struct {
+		raw  string
+		want string
+	}{
+		{"version: 1\npermission-mode: read-all\n", "ask"},
+		{"version: 1\npermission-mode: all\n", "full-access"},
+	} {
+		path := filepath.Join(t.TempDir(), "policy.yaml")
+		if err := os.WriteFile(path, []byte(tc.raw), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		p, err := LoadPath(path)
+		if err != nil || p.PermissionMode != tc.want {
+			t.Fatalf("LoadPath(%q) mode=%q err=%v, want %q", tc.raw, p.PermissionMode, err, tc.want)
+		}
+	}
+	p := &Policy{PermissionMode: "ask"}
+	if got := p.CapMode("all"); got != "ask" {
+		t.Errorf("CapMode(all) = %q, want ask", got)
+	}
+	p.PermissionMode = "all"
+	if got := p.CapMode("read-all"); got != "ask" {
+		t.Errorf("CapMode(read-all) with cap all = %q, want ask", got)
+	}
+}
+
 // EOF: "policy_test.go"

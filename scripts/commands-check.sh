@@ -2,7 +2,8 @@
 # File: "commands-check.sh"
 #
 # Verify that the TUI command registry matches the normative command list
-# (SPEC-V), user guide RU/EN, man pages RU/EN and the /help golden screen.
+# (SPEC-V), user guide RU/EN, man pages RU/EN and the /help golden screen,
+# and that removed legacy TUI commands are not documented anywhere.
 # Exit codes: 0 — PASS, 1 — drift/findings, 2 — usage/environment error.
 
 set -uo pipefail
@@ -45,6 +46,24 @@ while IFS= read -r cmd; do
     fi
   done
 done <<< "$cmds"
+
+removed_cmds=(
+  /theme /lang /wizard /energy /hotkeys /perm /mode /full-access /redaction
+  /trust /mcp /login /logout /setup /settings
+)
+for cmd in "${removed_cmds[@]}"; do
+  # Match slash-command tokens only: exclude path prefixes/suffixes, keep
+  # roff \fB...\fR formatting, and stop /mode from matching /model.
+  rex='(^|[^A-Za-z0-9_./-]|\\f[A-Za-z])'"$cmd"'([^A-Za-z0-9_-]|$)'
+  for f in "${files[@]}"; do
+    [ -s "$ROOT/$f" ] || continue
+    matches=$(grep -nE -- "$rex" "$ROOT/$f" || true)
+    if [ -n "$matches" ]; then
+      lines=$(printf '%s\n' "$matches" | cut -d: -f1 | paste -sd, -)
+      err "$f contains removed TUI command $cmd (lines: $lines)"
+    fi
+  done
+done
 
 if [ "$fail" -eq 0 ]; then
   echo "commands-check: ok ($count commands)"

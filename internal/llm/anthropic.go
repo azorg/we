@@ -13,17 +13,19 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/azorg/we/version"
 )
-
-const maxErrorBody = 512
 
 // ErrMissingAPIKey is returned when no API key is supplied.
 var ErrMissingAPIKey = errors.New("llm: missing API key")
 
 // ErrEmptyPrompt is returned when a prompt is empty.
 var ErrEmptyPrompt = errors.New("llm: empty prompt")
+
+// ErrMissingModel is returned when no model identifier is provided.
+var ErrMissingModel = errors.New("llm: missing model")
 
 // HTTPError describes a non-2xx provider response without exposing secrets.
 type HTTPError struct {
@@ -32,6 +34,12 @@ type HTTPError struct {
 
 	// Body is a truncated, safe excerpt of the provider error body.
 	Body string
+
+	// RetryAfter is the server-requested retry delay parsed from response headers.
+	RetryAfter time.Duration
+
+	// ResetAt is the absolute reset time parsed from provider limit headers/body.
+	ResetAt time.Time
 }
 
 // Error implements error.
@@ -44,8 +52,7 @@ func (e *HTTPError) Error() string {
 
 // AnthropicClient calls an Anthropic Messages-compatible endpoint.
 type AnthropicClient struct {
-	// BaseURL is the API base (for OpenCode Go:
-	// https://opencode.ai/inference/go/anthropic).
+	// BaseURL is the API base URL.
 	BaseURL string
 
 	// APIKey is the provider API key (sent as x-api-key).
@@ -63,22 +70,16 @@ type AnthropicClient struct {
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
 
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
+
 	// Headers are extra request headers (provider/model overrides).
 	Headers map[string]string
-}
-
-// NewOpenCodeGo constructs an OpenCode Go client with a random session ID.
-func NewOpenCodeGo(apiKey, model string) *AnthropicClient {
-	if model == "" {
-		model = DefaultOpenCodeGoModel
-	}
-	return &AnthropicClient{
-		BaseURL:   DefaultOpenCodeGoBaseURL,
-		APIKey:    apiKey,
-		Model:     model,
-		SessionID: newSessionID(),
-		UserAgent: "we/" + version.BuildInfo(),
-	}
 }
 
 // Send sends one user prompt to the provider.
@@ -87,12 +88,12 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
 		return nil, ErrEmptyPrompt
 	}
 	model := c.Model
-	if model == "" {
-		model = DefaultOpenCodeGoModel
+	if strings.TrimSpace(model) == "" {
+		return nil, ErrMissingModel
 	}
 	return c.Messages(ctx, Request{
 		Model:     model,
-		MaxTokens: 512,
+		MaxTokens: DefaultMaxTokens,
 		Messages:  []Message{{Role: "user", Content: prompt}},
 	})
 }
@@ -104,13 +105,13 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 	}
 	base := strings.TrimRight(c.BaseURL, "/")
 	if base == "" {
-		base = DefaultOpenCodeGoBaseURL
+		base = DefaultBaseURL(APIAnthropicMessages)
 	}
-	if req.Model == "" {
-		req.Model = DefaultOpenCodeGoModel
+	if strings.TrimSpace(req.Model) == "" {
+		return nil, ErrMissingModel
 	}
 	if req.MaxTokens <= 0 {
-		req.MaxTokens = 512
+		req.MaxTokens = DefaultMaxTokens
 	}
 	wire := struct {
 		Model     string         `json:"model"`
@@ -157,18 +158,21 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 	if err != nil {
 		return nil, fmt.Errorf("llm: read response: %w", err)
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		return nil, newHTTPError(resp, raw)
 	}
 	var out Response
 	if err := json.Unmarshal(raw, &out); err != nil {
 		return nil, fmt.Errorf("llm: decode response: %w", err)
 	}
 	out.WireBytes = len(raw)
+	if err := NormalizeTextualToolCalls(&out); err != nil {
+		return textualToolCallErrorResponse(&out, err)
+	}
 	return &out, nil
 }
 
@@ -204,7 +208,7 @@ func convertAnthropicMessages(messages []Message) []Message {
 
 // newSessionID returns a random 128-bit hex session identifier.
 func newSessionID() string {
-	var b [16]byte
+	var b [sessionIDBytes]byte
 	if _, err := rand.Read(b[:]); err != nil {
 		return "we-session"
 	}
@@ -229,13 +233,13 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	}
 	base := strings.TrimRight(c.BaseURL, "/")
 	if base == "" {
-		base = DefaultOpenCodeGoBaseURL
+		base = DefaultBaseURL(APIAnthropicMessages)
 	}
-	if req.Model == "" {
-		req.Model = DefaultOpenCodeGoModel
+	if strings.TrimSpace(req.Model) == "" {
+		return nil, ErrMissingModel
 	}
 	if req.MaxTokens <= 0 {
-		req.MaxTokens = 512
+		req.MaxTokens = DefaultMaxTokens
 	}
 	req.Stream = true
 	reqWire := struct {
@@ -276,30 +280,32 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 		ua = "we/" + version.BuildInfo()
 	}
 	httpReq.Header.Set("User-Agent", ua)
-	client := defaultHTTPClient(c.HTTPClient)
-	resp, err := client.Do(httpReq)
+	resp, err := doStreamRequest(ctx, defaultHTTPClient(c.HTTPClient), httpReq, c.ConnectTimeout, c.IdleTimeout)
 	if err != nil {
 		return nil, fmt.Errorf("llm: request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	if !isEventStream(resp.Header.Get("Content-Type")) {
-		raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
+		raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBody))
 		if err != nil {
 			return nil, fmt.Errorf("llm: read response: %w", err)
 		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+		if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+			return nil, newHTTPError(resp, raw)
 		}
 		var out Response
 		if err := json.Unmarshal(raw, &out); err != nil {
 			return nil, fmt.Errorf("llm: decode response: %w", err)
 		}
 		out.WireBytes = len(raw)
+		if err := NormalizeTextualToolCalls(&out); err != nil {
+			return textualToolCallErrorResponse(&out, err)
+		}
 		return &out, nil
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		return nil, &HTTPError{StatusCode: resp.StatusCode, Body: truncateBody(raw)}
+	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
+		raw, _ := io.ReadAll(io.LimitReader(resp.Body, maxErrorResponseBody))
+		return nil, newHTTPError(resp, raw)
 	}
 	type blockState struct {
 		kind      string
@@ -313,6 +319,8 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	blocks := map[int]*blockState{}
 	var order []int
 	var errorMessage string
+	gate := newTextualToolCallStreamGate(onDelta)
+	var gateErr error
 	handle := func(_ string, data string) error {
 		data = strings.TrimSpace(data)
 		if data == "" {
@@ -376,8 +384,11 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 			switch env.Delta.Type {
 			case "text_delta":
 				bs.text.WriteString(env.Delta.Text)
-				if onDelta != nil && env.Delta.Text != "" {
-					onDelta(Delta{Type: "text", Text: env.Delta.Text})
+				if env.Delta.Text != "" {
+					if werr := gate.Write(env.Delta.Text); werr != nil {
+						gateErr = werr
+						return werr
+					}
 				}
 			case "thinking_delta":
 				bs.thinking.WriteString(env.Delta.Thinking)
@@ -407,6 +418,9 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	wire, err := readSSE(resp.Body, handle)
 	out.WireBytes = wire
 	if err != nil {
+		if gateErr != nil {
+			return textualToolCallErrorResponse(out, err)
+		}
 		return nil, err
 	}
 	if errorMessage != "" {
@@ -432,6 +446,12 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 				Type: "tool_use", ID: bs.id, Name: bs.name, Input: json.RawMessage(args),
 			})
 		}
+	}
+	if err := gate.Flush(); err != nil {
+		return textualToolCallErrorResponse(out, err)
+	}
+	if err := NormalizeTextualToolCalls(out); err != nil {
+		return textualToolCallErrorResponse(out, err)
 	}
 	return out, nil
 }

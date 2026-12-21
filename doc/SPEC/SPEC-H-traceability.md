@@ -34,26 +34,30 @@
 | `REQ-PROC-010`, `REQ-QA-010` | ревью/артефакты/гейты | `doc/ai/qa`, `doc/ai/plans`, EVIDENCE |
 | `REQ-PROC-020`, `AC-PROC-020` | ревью/запись в `AGENT-LOG`/плане | отчёт/ссылка на ai-rnd |
 | `REQ-COMPAT-001`, `AC-COMPAT-001` | `make parity`, матрица SPEC-C §5 | отчёт паритета |
-| `REQ-TEST-001..010`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, tmux/PTY | `build/e2e/report.json`, `E2E-MATRIX.tsv`, `e2e-protocol.md` |
-| `REQ-CFG-001/002/003/005/006/007/008/009/010` | тесты config/yconf/auth/permissions YAML/JSON/меню/тем/confdocs, `AC-CFG-01/02/03/04/05` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей |
-| `REQ-LLM-001/010/011` | mock+smoke тесты провайдеров | протоколы |
+| `REQ-TEST-001..010`, `AC-E2E-001` | `make check`, `go test ./e2e`, `make e2e-matrix-check`, tmux/PTY | `build/e2e/report.json`, `E2E-MATRIX.tsv`, `0002.e2e-protocol.md` |
+| `REQ-CFG-001/002/003/005/006/007/008/009/010/017/018/019` | тесты config/yconf/auth/perm YAML/JSON/меню/тем/confdocs, единое дерево `config`/`<ветка>:<путь>`, `pkg/menu`/`TAB`/алиасы, lock-каталог, `AC-CFG-01/02/03/04/05/08/09` | тесты/протокол CLI↔TUI, ≥4 API × ≥16 моделей, `CONFIG-SURFACE.tsv` |
+| `REQ-LLM-001/010/011/015` | mock+smoke тесты провайдеров, `we config auth`, прокси-транспорт `pkg/proxy`/`internal/llm` | протоколы, `AC-CFG-10` |
 | `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
-| `REQ-TUI-001..022`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI | `doc/ai/qa`/`TUI-CHECKS.tsv`/`tui-pi-parity.md`/`research/0005` |
-| `REQ-CFG-011`, `REQ-LLM-012` | тесты pricing/energy/usage/футер | `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*` |
-| `REQ-EXT-001/010/020/030`, `REQ-MCP-001`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01` | тесты/отчёт пилота |
-| `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..047` | негативные тесты guard/прав/песочницы/маскирования/скан/ревью | `AC-SEC-01/02/03`, отчёты |
+| `REQ-TUI-001..033`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, единое дерево `/config` и полный `TAB`/`Shift+Tab`/`Enter`/`Esc` (`REQ-TUI-005/028`), ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI, `/ls`/`/pwd` и рекурсивный `@`-поиск (`REQ-TUI-024/033`, план 0073 S7), явное содержимое строк футера в работе/вводе и `cost:` после `model:` при `Working` | `doc/ai/qa`/`TUI-CHECKS.tsv`/`0001.tui-pi-parity.md`/`research/0005` |
+| `REQ-CFG-011/013/014`, `REQ-LLM-012/014` | тесты pricing/energy/usage/футер, CLI/TUI настройка и калибровка | `AC-CFG-06`, `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*`, `TestEnergy*`, `TestCalibrate*` |
+| `REQ-EXT-001/010/020/030`, `REQ-MCP-001/002`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01`, `AC-MCP-01` | тесты/отчёт пилота, `mcp_extension_test.go` |
+| `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..049` | негативные тесты guard/прав/песочницы/маскирования/директив/SSRF-веб-инструментов/скан/ревью | `AC-SEC-01/02/03/04`, `AC-TOOL-001`, отчёты |
+| `REQ-TOOL-001..004`, `AC-TOOL-001` | unit/CLI/TUI/интеграционные тесты встроенных веб-инструментов (mock поиск/HTTP/DNS, выкл. по умолчанию, `/web on|off`, SSRF/лимиты/прокси/redaction) | тесты, протокол приёмки |
 | `REQ-OBS-001` | тесты `--version`/doctor/лог | `AC-OBS-01` |
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |
-| `REQ-DOC-001/005/010/020/030` | линк-чекер/ревью/пилот/`FEATURES` fingerprint | отчёт, `AC-DOC-02` |
+| `REQ-DOC-001/005/010/011/012/020/030/031/032` | линк-чекер/`glossary-check`/ревью/пилот/`FEATURES` fingerprint/FAQ/сборка PDF расширений | отчёт, `AC-DOC-02/03/04/05`, `doc/ai/qa/0010.glossary.md`, `doc/ai/qa/0013.faq.md` |
 | `REQ-TERM-001/002` | ревью/PTY/тесты диспетчера | ADR-0004/тесты |
 | `REQ-ARCH-001..005` | arch-check/ревью ADR | ADR/ARCHITECTURE |
 
 ## 3. Статусы
 
 `PLANNED` (требование есть, проверки впереди), `PASS` (команда+артефакт+
-ревизия), `FAIL` (дефект), `SKIP` (с причиной), `OPEN`. На этапе SPEC
-(кода нет) допустимы `PLANNED`; после реализации — `PASS`/`FAIL`.
+ревизия), `FAIL` (дефект), `PARTIAL` (часть MUST закрыта, незакрытый
+остаток указан с ID плана/`OPEN`/датой), `SKIP` (с причиной), `OPEN`
+(не реализовано или отложено решением `D-*`/`OPEN` с ID и причиной).
+На этапе SPEC (кода нет) допустимы `PLANNED`; после реализации —
+`PASS`/`FAIL`/`PARTIAL`/`OPEN` (`REQ-QA-010`).
 
 ## 4. Инструменты
 

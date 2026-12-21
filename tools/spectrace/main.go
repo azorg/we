@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-var idRe = regexp.MustCompile(`\b(?:REQ|INV|AC)-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{3}\b`)
+var idRe = regexp.MustCompile(`\b(?:REQ|INV|AC)-[A-Z0-9]+(?:-[A-Z0-9]+)*-[0-9]{2,3}\b`)
 
 var validStatus = map[string]bool{
 	"PASS": true, "FAIL": true, "PARTIAL": true, "PLANNED": true,

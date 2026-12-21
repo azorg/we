@@ -25,7 +25,7 @@ func Test_Main_SessionLifecycle(t *testing.T) {
 		_, _ = w.Write([]byte(`{"content":[{"type":"text","text":"ok"}]}`))
 	}))
 	defer srv.Close()
-	code, _, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--session-id", "s-one", "--model", "m1", "hello")
+	code, _, errOut := runMainWithIO(t, "", "run", "--api-key", "k", "--base-url", srv.URL, "--session-id", "s-one", "--provider", "anthropic-messages", "--model", "m1", "hello")
 	if code != 0 {
 		t.Fatalf("run create: code=%d err=%q", code, errOut)
 	}
@@ -94,18 +94,18 @@ func Test_Main_DoctorReportAndProbe(t *testing.T) {
 	t.Setenv("WE_SESSION_DIR", filepath.Join(dir, "sessions"))
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	t.Setenv("OPENCODE_API_KEY", "super-secret-doctor-key")
+	t.Setenv("ANTHROPIC_API_KEY", "super-secret-doctor-key")
 	probe := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer probe.Close()
-	code, out, errOut := runMainWithIO(t, "", "config", "wizard",
+	code, out, errOut := runMainWithIO(t, "", "config", "models", "add",
 		"--provider", "local", "--api", "ollama", "--base-url", probe.URL,
 		"--model", "llama3.1", "--tools", "--project", ws)
 	// wizard has no --project flag; just use normal wizard (cwd is repo).
 	if code != 0 {
 		// retry without --project
-		code, out, errOut = runMainWithIO(t, "", "config", "wizard",
+		code, out, errOut = runMainWithIO(t, "", "config", "models", "add",
 			"--provider", "local", "--api", "ollama", "--base-url", probe.URL,
 			"--model", "llama3.1", "--tools")
 	}

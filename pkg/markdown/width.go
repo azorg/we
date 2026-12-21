@@ -25,7 +25,7 @@ func RuneWidth(r rune) int {
 		return 0
 	}
 	if r == '\t' {
-		return 4
+		return tabWidth
 	}
 	if r < 32 || (r >= 0x7f && r < 0xa0) {
 		return 0
@@ -45,7 +45,7 @@ func RuneWidth(r rune) int {
 		r >= 0xffe0 && r <= 0xffe6,
 		r >= 0x1f300 && r <= 0x1faff,
 		r >= 0x20000 && r <= 0x3fffd:
-		return 2
+		return wideRuneWidth
 	}
 	return 1
 }

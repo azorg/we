@@ -42,18 +42,18 @@ func NewFile(level, path string, maxSizeMB, maxAgeDays, maxBackups int) *xlog.Lo
 	cfg.Format = "logfmt"
 	cfg.Pipe = ""
 	cfg.File = path
-	cfg.FileMode = "0600"
+	cfg.FileMode = fileMode
 	cfg.Src = false
 	cfg.SrcPkg = false
 	cfg.ColorOff = true
 	if maxSizeMB <= 0 {
-		maxSizeMB = 10
+		maxSizeMB = DefaultRotateMaxSize
 	}
 	if maxAgeDays <= 0 {
-		maxAgeDays = 10
+		maxAgeDays = DefaultRotateMaxAge
 	}
 	if maxBackups <= 0 {
-		maxBackups = 5
+		maxBackups = DefaultRotateMaxBackups
 	}
 	cfg.Rotate.Enable = true
 	cfg.Rotate.MaxSize = maxSizeMB
