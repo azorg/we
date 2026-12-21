@@ -289,7 +289,7 @@ func ThemeNames() []string
 ```
 
 <a name="VisibleWidthLine"></a>
-## func [VisibleWidthLine](<layout.go#L628>)
+## func [VisibleWidthLine](<layout.go#L680>)
 
 VisibleWidthLine returns visible width of one line (exported wrapper used by
 tests via markdown).
@@ -311,7 +311,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L267>)
+### func [New](<tui.go#L270>)
 
 New returns the default TUI App implementation.
 
