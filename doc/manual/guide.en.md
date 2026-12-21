@@ -600,11 +600,16 @@ redaction:
     escape: "\\"
 ```
 
-In TUI: `/config redaction status|policy|reset|preview TEXT`,
+In TUI: `/config redaction status|policy|reset|preview [TEXT]`,
 `/config set config:redaction.policy ask|mask|send`,
 `/config set config:redaction.markers.*` (all `config:redaction.*` leaves
-are in the `/config` tree), `/preview-request`. When the effective policy is
-not `ask`, the footer shows `redaction:mask(session)` /
+are in the `/config` tree), `/preview-request`.
+`/config redaction policy set` without a value opens the `ask|mask|send`
+picker (`TAB`/`Shift+Tab`/arrows, `Enter`), then the
+`session|project|global` scope picker (`Esc` — back/cancel without
+writing); `/config redaction preview` without text opens a text input;
+explicit forms with arguments remain. When the effective policy is not
+`ask`, the footer shows `redaction:mask(session)` /
 `redaction:send(project)`; reset with `/config redaction reset`. Project
 redaction settings can only narrow user settings.
 

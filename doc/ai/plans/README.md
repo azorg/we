@@ -51,5 +51,6 @@
 | 0080 | `0080.plan-extensions-mcp-guide.md` | Руководство автора расширений и API MCP в документации: раздел в manual, отдельное руководство (внешний MCP-процесс и Lua), PDF рядом с manual (WE-0082) | ВЫПОЛНЕНО | 2026-12-21 |
 | 0081 | `0081.plan-redaction-ask-policy.md` | Политика redaction ASK: безопасные кандидаты, меню `m/a/d` + области, `maskAll`/`sendAll`, контракт placeholder-ов, SPEC/ADR-0030 (WE-0083) | ВЫПОЛНЕНО | 2026-12-21 |
 | 0082 | `0082.plan-external-mcp-chromium-parity.md` | Второе браузерное MCP-расширение Chromium (CDP) и общий `pkg/mcpbrowser`, условный паритет с Firefox (WE-0084) | ВЫПОЛНЕНО | 2026-12-21 |
+| 0083 | `0083.plan-tui-discoverability.md` | Интерактивная обнаруживаемость TUI: «знаю только `/` + TAB», меню ведёт к допустимым значениям; BUG 0053 исправлен, остаток `DISC-12..17` (WE-0086) | В РАБОТЕ | 2026-12-21 |
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).

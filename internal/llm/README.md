@@ -24,12 +24,16 @@ selection and should not include API keys in error messages or logs.
 - [func APIRequiresKey](#APIRequiresKey)
 - [func DefaultAPIKeyEnv](#DefaultAPIKeyEnv)
 - [func DefaultBaseURL](#DefaultBaseURL)
+- [func HasTextualToolCallMarker](#HasTextualToolCallMarker)
 - [func ImageMediaType](#ImageMediaType)
+- [func IsTimeout](#IsTimeout)
 - [func IsUsageLimit](#IsUsageLimit)
 - [func NormalizeAPI](#NormalizeAPI)
+- [func NormalizeTextualToolCalls](#NormalizeTextualToolCalls)
 - [func NormalizeThinking](#NormalizeThinking)
 - [func Retryable](#Retryable)
 - [func SupportedAPIs](#SupportedAPIs)
+- [func TextualToolCallMarkupError](#TextualToolCallMarkupError)
 - [func ThinkingBudget](#ThinkingBudget)
 - [func UsageLimitRetryDelay](#UsageLimitRetryDelay)
 - [func WithRetryCallback](#WithRetryCallback)
@@ -69,6 +73,13 @@ selection and should not include API keys in error messages or logs.
   - [func (*RetryClient) MessagesStream](#RetryClient.MessagesStream)
 - [type RetryInfo](#RetryInfo)
 - [type StreamingClient](#StreamingClient)
+- [type TextualToolCall](#TextualToolCall)
+  - [func ParseTextualToolCallEnvelope](#ParseTextualToolCallEnvelope)
+- [type TextualToolCallEnvelope](#TextualToolCallEnvelope)
+- [type TimeoutError](#TimeoutError)
+  - [func (*TimeoutError) Error](#TimeoutError.Error)
+  - [func (*TimeoutError) Timeout](#TimeoutError.Timeout)
+  - [func (*TimeoutError) Unwrap](#TimeoutError.Unwrap)
 - [type Tool](#Tool)
 
 <a name="constants"></a>
@@ -218,7 +229,7 @@ var ErrMissingModel = errors.New("llm: missing model")
 ```
 
 <a name="APIRequiresKey"></a>
-## func [APIRequiresKey](<interface.go#L250-L257>)
+## func [APIRequiresKey](<interface.go#L253-L260>)
 
 APIRequiresKey reports whether api requires a non-empty credential.
 
@@ -227,7 +238,7 @@ func APIRequiresKey(api string) bool
 ```
 
 <a name="DefaultAPIKeyEnv"></a>
-## func [DefaultAPIKeyEnv](<interface.go#L260-L271>)
+## func [DefaultAPIKeyEnv](<interface.go#L263-L274>)
 
 DefaultAPIKeyEnv returns a conventional environment variable name for api.
 
@@ -236,7 +247,7 @@ func DefaultAPIKeyEnv(api string) string
 ```
 
 <a name="DefaultBaseURL"></a>
-## func [DefaultBaseURL](<interface.go#L234-L247>)
+## func [DefaultBaseURL](<interface.go#L237-L250>)
 
 DefaultBaseURL returns the built-in API base URL for canonical api.
 
@@ -244,13 +255,33 @@ DefaultBaseURL returns the built-in API base URL for canonical api.
 func DefaultBaseURL(api string) string
 ```
 
+<a name="HasTextualToolCallMarker"></a>
+## func [HasTextualToolCallMarker](<textual_tool_calls.go#L62-L65>)
+
+HasTextualToolCallMarker reports whether text contains a textual tool-call
+envelope or malformed envelope candidate that must fail loud if unnormalized.
+
+```go
+func HasTextualToolCallMarker(text string) bool
+```
+
 <a name="ImageMediaType"></a>
-## func [ImageMediaType](<interface.go#L75-L90>)
+## func [ImageMediaType](<interface.go#L78-L93>)
 
 ImageMediaType returns the image MIME type for a supported image extension.
 
 ```go
 func ImageMediaType(path string) (string, bool)
+```
+
+<a name="IsTimeout"></a>
+## func [IsTimeout](<timeout.go#L48-L61>)
+
+IsTimeout reports whether err is a classified timeout. User context
+cancellation (context.Canceled) is not a timeout.
+
+```go
+func IsTimeout(err error) bool
 ```
 
 <a name="IsUsageLimit"></a>
@@ -264,12 +295,23 @@ func IsUsageLimit(err error) bool
 ```
 
 <a name="NormalizeAPI"></a>
-## func [NormalizeAPI](<interface.go#L218-L231>)
+## func [NormalizeAPI](<interface.go#L221-L234>)
 
 NormalizeAPI maps an API identifier or alias to its canonical form.
 
 ```go
 func NormalizeAPI(api string) (string, bool)
+```
+
+<a name="NormalizeTextualToolCalls"></a>
+## func [NormalizeTextualToolCalls](<textual_tool_calls.go#L102-L184>)
+
+NormalizeTextualToolCalls converts textual tool-call envelopes in response
+text blocks into structured tool_use blocks marked Textual. The response is
+modified only when all text blocks parse cleanly.
+
+```go
+func NormalizeTextualToolCalls(resp *Response) error
 ```
 
 <a name="NormalizeThinking"></a>
@@ -283,7 +325,7 @@ func NormalizeThinking(level string) string
 ```
 
 <a name="Retryable"></a>
-## func [Retryable](<retry.go#L87-L115>)
+## func [Retryable](<retry.go#L131-L167>)
 
 Retryable reports whether err is a transient provider/network failure that
 may be retried before response bytes are received.
@@ -293,12 +335,22 @@ func Retryable(err error) bool
 ```
 
 <a name="SupportedAPIs"></a>
-## func [SupportedAPIs](<interface.go#L213-L215>)
+## func [SupportedAPIs](<interface.go#L216-L218>)
 
 SupportedAPIs returns the canonical API identifiers in stable order.
 
 ```go
 func SupportedAPIs() []string
+```
+
+<a name="TextualToolCallMarkupError"></a>
+## func [TextualToolCallMarkupError](<textual_tool_calls.go#L69-L78>)
+
+TextualToolCallMarkupError returns an explicit error when text still carries
+a textual tool-call envelope or malformed envelope candidate.
+
+```go
+func TextualToolCallMarkupError(text string) error
 ```
 
 <a name="ThinkingBudget"></a>
@@ -322,7 +374,7 @@ func UsageLimitRetryDelay(err error, now time.Time) (time.Duration, bool)
 ```
 
 <a name="WithRetryCallback"></a>
-## func [WithRetryCallback](<retry.go#L23-L28>)
+## func [WithRetryCallback](<retry.go#L67-L72>)
 
 WithRetryCallback attaches a callback invoked before each retry sleep.
 
@@ -331,7 +383,7 @@ func WithRetryCallback(ctx context.Context, fn func(RetryInfo)) context.Context
 ```
 
 <a name="AnthropicClient"></a>
-## type [AnthropicClient](<anthropic.go#L54-L75>)
+## type [AnthropicClient](<anthropic.go#L54-L83>)
 
 AnthropicClient calls an Anthropic Messages-compatible endpoint.
 
@@ -355,13 +407,21 @@ type AnthropicClient struct {
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
 
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
+
 	// Headers are extra request headers (provider/model overrides).
 	Headers map[string]string
 }
 ```
 
 <a name="AnthropicClient.Messages"></a>
-### func (*AnthropicClient) [Messages](<anthropic.go#L94-L166>)
+### func (*AnthropicClient) [Messages](<anthropic.go#L102-L177>)
 
 Messages sends a Messages API request and decodes the response.
 
@@ -370,7 +430,7 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 ```
 
 <a name="AnthropicClient.MessagesStream"></a>
-### func (*AnthropicClient) [MessagesStream](<anthropic.go#L219-L430>)
+### func (*AnthropicClient) [MessagesStream](<anthropic.go#L230-L459>)
 
 MessagesStream sends a streaming Messages API request and invokes onDelta
 for incremental text/thinking updates, returning the finalized response.
@@ -381,7 +441,7 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 ```
 
 <a name="AnthropicClient.Send"></a>
-### func (*AnthropicClient) [Send](<anthropic.go#L78-L91>)
+### func (*AnthropicClient) [Send](<anthropic.go#L86-L99>)
 
 Send sends one user prompt to the provider.
 
@@ -390,7 +450,7 @@ func (c *AnthropicClient) Send(ctx context.Context, prompt string) (*Response, e
 ```
 
 <a name="ContentBlock"></a>
-## type [ContentBlock](<interface.go#L36-L72>)
+## type [ContentBlock](<interface.go#L36-L75>)
 
 ContentBlock is one block in user/assistant/tool content. Image blocks
 carry base64 data and a media type (for example "image/png").
@@ -424,6 +484,9 @@ type ContentBlock struct {
 	// Input is raw JSON input for tool_use blocks.
 	Input json.RawMessage `json:"input,omitempty"`
 
+	// Textual marks a tool_use block normalized from model textual markup.
+	Textual bool `json:"-"`
+
 	// ToolUseID links a tool_result to a tool_use block.
 	ToolUseID string `json:"tool_use_id,omitempty"`
 
@@ -436,7 +499,7 @@ type ContentBlock struct {
 ```
 
 <a name="ImageBlock"></a>
-### func [ImageBlock](<interface.go#L93-L99>)
+### func [ImageBlock](<interface.go#L96-L102>)
 
 ImageBlock returns an image ContentBlock with base64-encoded data.
 
@@ -445,7 +508,7 @@ func ImageBlock(mediaType string, data []byte) ContentBlock
 ```
 
 <a name="Delta"></a>
-## type [Delta](<interface.go#L127-L133>)
+## type [Delta](<interface.go#L130-L136>)
 
 Delta is one incremental streaming update from a provider.
 
@@ -460,7 +523,7 @@ type Delta struct {
 ```
 
 <a name="DeltaHandler"></a>
-## type [DeltaHandler](<interface.go#L136>)
+## type [DeltaHandler](<interface.go#L139>)
 
 DeltaHandler receives incremental streaming updates.
 
@@ -469,7 +532,7 @@ type DeltaHandler func(Delta)
 ```
 
 <a name="GoogleClient"></a>
-## type [GoogleClient](<google.go#L19-L37>)
+## type [GoogleClient](<google.go#L20-L46>)
 
 GoogleClient calls the Google Generative Language generateContent API.
 
@@ -490,13 +553,21 @@ type GoogleClient struct {
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
 
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
+
 	// Headers are extra request headers.
 	Headers map[string]string
 }
 ```
 
 <a name="GoogleClient.Messages"></a>
-### func (*GoogleClient) [Messages](<google.go#L117-L185>)
+### func (*GoogleClient) [Messages](<google.go#L126-L197>)
 
 Messages sends a generateContent request and decodes the response.
 
@@ -505,7 +576,7 @@ func (c *GoogleClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="GoogleClient.MessagesStream"></a>
-### func (*GoogleClient) [MessagesStream](<google.go#L319-L473>)
+### func (*GoogleClient) [MessagesStream](<google.go#L331-L506>)
 
 MessagesStream sends a streaming generateContent request (SSE) and invokes
 onDelta for incremental text/thinking updates.
@@ -515,7 +586,7 @@ func (c *GoogleClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="GoogleClient.Send"></a>
-### func (*GoogleClient) [Send](<google.go#L105-L114>)
+### func (*GoogleClient) [Send](<google.go#L114-L123>)
 
 Send sends one user prompt to the provider.
 
@@ -581,7 +652,7 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L205-L230>)
+### func [NewClient](<client.go#L223-L248>)
 
 NewClient constructs the provider client and wraps it with the bounded
 transient-retry policy (429/502/503/504 and network errors before output).
@@ -591,7 +662,7 @@ func NewClient(spec ProviderSpec, model string) (MessagesClient, error)
 ```
 
 <a name="OllamaClient"></a>
-## type [OllamaClient](<ollama.go#L19-L37>)
+## type [OllamaClient](<ollama.go#L20-L46>)
 
 OllamaClient calls the native Ollama /api/chat endpoint.
 
@@ -612,13 +683,21 @@ type OllamaClient struct {
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
 
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
+
 	// Headers are extra request headers.
 	Headers map[string]string
 }
 ```
 
 <a name="OllamaClient.Messages"></a>
-### func (*OllamaClient) [Messages](<ollama.go#L102-L156>)
+### func (*OllamaClient) [Messages](<ollama.go#L112-L169>)
 
 Messages sends an Ollama chat request and decodes the response.
 
@@ -627,7 +706,7 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OllamaClient.MessagesStream"></a>
-### func (*OllamaClient) [MessagesStream](<ollama.go#L280-L364>)
+### func (*OllamaClient) [MessagesStream](<ollama.go#L293-L389>)
 
 MessagesStream sends a streaming Ollama /api/chat request (NDJSON) and
 invokes onDelta for incremental content/thinking updates.
@@ -637,7 +716,7 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OllamaClient.Send"></a>
-### func (*OllamaClient) [Send](<ollama.go#L90-L99>)
+### func (*OllamaClient) [Send](<ollama.go#L100-L109>)
 
 Send sends one user prompt to the provider.
 
@@ -646,7 +725,7 @@ func (c *OllamaClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="OpenAIClient"></a>
-## type [OpenAIClient](<openai.go#L18-L36>)
+## type [OpenAIClient](<openai.go#L19-L45>)
 
 OpenAIClient calls an OpenAI-compatible chat completions endpoint.
 
@@ -667,13 +746,21 @@ type OpenAIClient struct {
 	// HTTPClient performs the request; nil uses a default 90s client.
 	HTTPClient *http.Client
 
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses HTTPClient.Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses
+	// HTTPClient.Timeout or the default 90s budget).
+	IdleTimeout time.Duration
+
 	// Headers are extra request headers.
 	Headers map[string]string
 }
 ```
 
 <a name="OpenAIClient.Messages"></a>
-### func (*OpenAIClient) [Messages](<openai.go#L114-L172>)
+### func (*OpenAIClient) [Messages](<openai.go#L123-L184>)
 
 Messages sends an OpenAI chat completions request and decodes the response.
 
@@ -682,7 +769,7 @@ func (c *OpenAIClient) Messages(ctx context.Context, req Request) (*Response, er
 ```
 
 <a name="OpenAIClient.MessagesStream"></a>
-### func (*OpenAIClient) [MessagesStream](<openai.go#L361-L544>)
+### func (*OpenAIClient) [MessagesStream](<openai.go#L373-L574>)
 
 MessagesStream sends a streaming OpenAI chat completions request and
 invokes onDelta for incremental text/thinking updates.
@@ -692,7 +779,7 @@ func (c *OpenAIClient) MessagesStream(ctx context.Context, req Request, onDelta 
 ```
 
 <a name="OpenAIClient.Send"></a>
-### func (*OpenAIClient) [Send](<openai.go#L102-L111>)
+### func (*OpenAIClient) [Send](<openai.go#L111-L120>)
 
 Send sends one user prompt to the provider.
 
@@ -701,7 +788,7 @@ func (c *OpenAIClient) Send(ctx context.Context, prompt string) (*Response, erro
 ```
 
 <a name="Provider"></a>
-## type [Provider](<interface.go#L190-L193>)
+## type [Provider](<interface.go#L193-L196>)
 
 Provider is the chat completion component contract.
 
@@ -713,7 +800,7 @@ type Provider interface {
 ```
 
 <a name="ProviderSpec"></a>
-## type [ProviderSpec](<client.go#L26-L51>)
+## type [ProviderSpec](<client.go#L26-L61>)
 
 ProviderSpec configures one provider client created by NewClient.
 
@@ -738,7 +825,17 @@ type ProviderSpec struct {
 	HTTPClient *http.Client
 
 	// Timeout overrides the default 90s HTTP timeout when HTTPClient is nil.
+	// It bounds the total exchange for non-streaming requests and the
+	// response-header/idle budget for streaming requests.
 	Timeout time.Duration
+
+	// ConnectTimeout bounds TCP/TLS connection setup for streaming requests
+	// (zero uses Timeout or the default 90s budget).
+	ConnectTimeout time.Duration
+
+	// IdleTimeout bounds silence between streaming events (zero uses Timeout
+	// or the default 90s budget).
+	IdleTimeout time.Duration
 
 	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
 	// configuration; empty uses environment proxy behavior via DefaultTransport.
@@ -747,7 +844,7 @@ type ProviderSpec struct {
 ```
 
 <a name="Request"></a>
-## type [Request](<interface.go#L102-L124>)
+## type [Request](<interface.go#L105-L127>)
 
 Request is a provider-neutral Messages request.
 
@@ -778,7 +875,7 @@ type Request struct {
 ```
 
 <a name="Response"></a>
-## type [Response](<interface.go#L145-L169>)
+## type [Response](<interface.go#L148-L172>)
 
 Response is a provider-neutral Messages response.
 
@@ -811,7 +908,7 @@ type Response struct {
 ```
 
 <a name="Response.Text"></a>
-### func (*Response) [Text](<interface.go#L172-L187>)
+### func (*Response) [Text](<interface.go#L175-L190>)
 
 Text returns all visible text blocks joined with newlines.
 
@@ -820,7 +917,7 @@ func (r *Response) Text() string
 ```
 
 <a name="RetryClient"></a>
-## type [RetryClient](<retry.go#L38-L47>)
+## type [RetryClient](<retry.go#L82-L91>)
 
 RetryClient wraps a MessagesClient/StreamingClient with bounded retries for
 transient failures before any response bytes are emitted.
@@ -839,7 +936,7 @@ type RetryClient struct {
 ```
 
 <a name="NewRetryClient"></a>
-### func [NewRetryClient](<retry.go#L50-L52>)
+### func [NewRetryClient](<retry.go#L94-L96>)
 
 NewRetryClient wraps inner with the default retry policy.
 
@@ -848,7 +945,7 @@ func NewRetryClient(inner MessagesClient) *RetryClient
 ```
 
 <a name="RetryClient.Messages"></a>
-### func (*RetryClient) [Messages](<retry.go#L118-L136>)
+### func (*RetryClient) [Messages](<retry.go#L170-L188>)
 
 Messages sends req with retries for transient errors.
 
@@ -857,7 +954,7 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
 ```
 
 <a name="RetryClient.MessagesStream"></a>
-### func (*RetryClient) [MessagesStream](<retry.go#L141-L170>)
+### func (*RetryClient) [MessagesStream](<retry.go#L193-L222>)
 
 MessagesStream streams req with retries only while no delta has been
 emitted. Once any text/thinking delta was delivered, errors are returned
@@ -868,7 +965,7 @@ func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta D
 ```
 
 <a name="RetryInfo"></a>
-## type [RetryInfo](<retry.go#L14-L18>)
+## type [RetryInfo](<retry.go#L58-L62>)
 
 RetryInfo describes one scheduled retry (for UI status indicators).
 
@@ -881,7 +978,7 @@ type RetryInfo struct {
 ```
 
 <a name="StreamingClient"></a>
-## type [StreamingClient](<interface.go#L140-L142>)
+## type [StreamingClient](<interface.go#L143-L145>)
 
 StreamingClient is implemented by providers that support streaming while
 returning the same finalized Response shape as Messages.
@@ -890,6 +987,96 @@ returning the same finalized Response shape as Messages.
 type StreamingClient interface {
 	MessagesStream(ctx context.Context, req Request, onDelta DeltaHandler) (*Response, error)
 }
+```
+
+<a name="TextualToolCall"></a>
+## type [TextualToolCall](<textual_tool_calls.go#L52-L58>)
+
+TextualToolCall is one parsed textual tool invocation.
+
+```go
+type TextualToolCall struct {
+	// Name is the requested tool name.
+	Name string
+
+	// Params holds raw string parameter values (XML-decoded for XML).
+	Params map[string]string
+}
+```
+
+<a name="ParseTextualToolCallEnvelope"></a>
+### func [ParseTextualToolCallEnvelope](<textual_tool_calls.go#L83-L97>)
+
+ParseTextualToolCallEnvelope parses the textual tool-call envelope at the
+end of text. detected=false means ordinary assistant text; detected=true
+with err!=nil means a malformed or unsupported envelope.
+
+```go
+func ParseTextualToolCallEnvelope(text string) (prefix string, calls []TextualToolCall, detected bool, err error)
+```
+
+<a name="TextualToolCallEnvelope"></a>
+## type [TextualToolCallEnvelope](<textual_tool_calls.go#L39-L49>)
+
+TextualToolCallEnvelope is one canonical textual envelope occurrence.
+
+```go
+type TextualToolCallEnvelope struct {
+	// Prefix is the visible assistant text before the envelope.
+	Prefix string
+
+	// Calls contains the parsed invoke entries in order.
+	Calls []TextualToolCall
+
+	// Start and End are byte offsets of the envelope in the source text.
+	Start int
+	End   int
+}
+```
+
+<a name="TimeoutError"></a>
+## type [TimeoutError](<timeout.go#L17-L26>)
+
+TimeoutError classifies a timeout of a bounded request/stream phase.
+
+```go
+type TimeoutError struct {
+	// Op describes the timed-out phase (for example "stream idle").
+	Op string
+
+	// Budget is the configured timeout for the phase.
+	Budget time.Duration
+
+	// Err is the underlying timeout cause.
+	Err error
+}
+```
+
+<a name="TimeoutError.Error"></a>
+### func (*TimeoutError) [Error](<timeout.go#L29-L34>)
+
+Error implements error.
+
+```go
+func (e *TimeoutError) Error() string
+```
+
+<a name="TimeoutError.Timeout"></a>
+### func (*TimeoutError) [Timeout](<timeout.go#L42-L44>)
+
+Timeout reports that the error is a timeout.
+
+```go
+func (e *TimeoutError) Timeout() bool
+```
+
+<a name="TimeoutError.Unwrap"></a>
+### func (*TimeoutError) [Unwrap](<timeout.go#L37-L39>)
+
+Unwrap returns the underlying cause for errors.Is/errors.As.
+
+```go
+func (e *TimeoutError) Unwrap() error
 ```
 
 <a name="Tool"></a>

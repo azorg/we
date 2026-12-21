@@ -185,8 +185,11 @@ func TestConfigRedactionStatusAndPreview(t *testing.T) {
 	if strings.Contains(preview, "alice@example.com") || !strings.Contains(preview, "__WE_") {
 		t.Errorf("redaction preview = %q", preview)
 	}
-	if out := s.handleCommand("/config redaction preview"); !strings.Contains(out, "text is required") {
-		t.Errorf("empty preview = %q", out)
+	if out := s.handleCommand("/config redaction preview"); !strings.Contains(out, "Preview") || s.cfgMenu == nil {
+		t.Errorf("interactive preview = %q menu=%v", out, s.cfgMenu != nil)
+	}
+	if out := s.handleConfigMenuLine("contact user@example.com"); strings.Contains(out, "user@example.com") || !strings.Contains(out, "__WE_") {
+		t.Errorf("interactive preview result = %q", out)
 	}
 	if out := s.handleCommand("/config redaction off"); !strings.Contains(out, "not an operation") {
 		t.Errorf("removed redaction setting = %q", out)

@@ -222,9 +222,16 @@ func TestCommandArgumentCompletions(t *testing.T) {
 	if got := set("/config config "); len(got) != 0 {
 		t.Errorf("/config config completions = %v, want none (removed token)", got)
 	}
-	hasValue(set("/config redaction "), "status", "preview")
-	hasValue(set("/config redaction status "), "--json")
-	hasValue(set("/config redaction preview "), "--json")
+	hasValue(set("/config redaction "), "status", "policy", "reset", "preview")
+	hasValue(set("/config redaction policy "), "show", "set")
+	hasValue(set("/config redaction policy set "), "ask", "mask", "send")
+	hasValue(set("/config redaction reset "), "session", "project", "global", "all")
+	if got := set("/config redaction status "); len(got) != 0 {
+		t.Errorf("/config redaction status TUI completions = %v, want none (no --json in TUI)", got)
+	}
+	if got := set("/config redaction preview "); len(got) != 0 {
+		t.Errorf("/config redaction preview TUI completions = %v, want none (no --json in TUI)", got)
+	}
 	hasValue(set("/config models "), "list", "add", "edit", "remove", "energy", "calibrate")
 	hasValue(set("/config keys "), "list", "reset", "app.model.select")
 	hasValue(set("/config permissions "), "list", "allow", "deny", "revoke", "reset", "read-all", "all")

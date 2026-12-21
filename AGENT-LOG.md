@@ -4219,27 +4219,30 @@
 
 ## 2026-12-21 [Пн] (AI-ассистент) <agent>
 
-- По указанию Автора «Удали все legacy. Они только путают» (ADR-0032,
-  `D-120`) удалены legacy-механизмы redaction: ключ/поле/дерево/алиас
-  `redaction.disable` (единственный конфиг — `redaction.policy:
-  ask|mask|send`, default `ask`; старый ключ — unknown-key warning,
-  в strict-config ошибка); алиас стиля `format` (только
-  `placeholder|surrogate`); двойное поведение `Mask`/`MaskForProvider`
-  (единый безопасный explicit+кандидаты с исключениями рабочего
-  контекста; безусловный legacy-`maskLocked` и неиспользуемые
-  `maskRequest`/`maskMessageProvider`/`maskJSON` удалены); preview при
-  `send` показывает только explicit-маскировку.
-- Обновлены `internal/redact`, `internal/core`, `internal/config`
-  (валидация/дерево/`docs_gen`), CLI/TUI (`status|policy|reset|preview`,
-  предупреждения/аудит, `doctor`/`diag`), руководства RU/EN, FAQ,
-  FEATURES (+PDF), man/help, скрипты tmux/PTY, реестры
-  (`CONFIG-SURFACE`, `TUI-CHECKS`, SKILL), SPEC-F/C/B/D/Q/T и трассировка,
-  тесты (`TestLegacyRedactionKeysRemoved`, обновление конфиг/CLI/TUI/e2e).
-- Проверки: `make check` (в чистом worktree без чужих артефактов),
-  `make test-race`, `make trace-check`, `make confdocs-check`,
-  `make config-matrix-check`, `make commands-check`, `make man-check`,
-  `make docs-i18n-check`, `make glossary-check`, tmux/PTY PASS. Push не
-  выполнялся (`D-07`).
+- По сообщению Автора о повторяющемся классе «меню предлагает шаг, а
+  обработчик требует угадать значение» (`/config redaction policy set`
+  без выбора значения, BUG `0053`) оформлены:
+  - исследование `doc/ai/research/0014.tui-discoverability-standards.md`
+    (WCAG 2.2 SC 3.3.2/3.3.3/2.1.1/4.1.2, WAI-ARIA APG
+    Combobox/Listbox/Menu Button, ISO 9241-110:2020, clig.dev, эвристики
+    Нильсена; формула «пользователь знает только `/` + TAB, дальше меню
+    ведёт через `TAB`/стрелки/`Enter`/`Esc`»);
+  - план `doc/ai/plans/0083.plan-tui-discoverability.md` (`WE-0086`,
+    НА СОГЛАСОВАНИИ): аудит completion-путей, исправление BUG `0053`,
+    принцип «подсказка = продолжение», unit/tmux-регресс, документация;
+  - SPEC: `REQ-TUI-037` в `SPEC.md`, `SPEC-T`/`SPEC-V`, `AC-TUI-01`,
+    `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (`PARTIAL`, 241 строка).
+- Документ дефекта `doc/ai/bugs/0053.tui-redaction-policy-set-no-value.md`
+  дополнен ссылками на `REQ-TUI-037`, исследование `0014` и план `0083`;
+  обновлены `TODO.md`, `doc/ai/plans/README.md`, индекс.
+- Воспроизведение BUG `0053` (unit overlay, лог
+  `build/bugs/0053/repro.log`): bare `set` возвращает `value is required`,
+  completion после `policy set ` пуст; лист
+  `config:redaction.policy` и `pkg/menu` работают.
+- Проверки: `make trace-check` PASS (241 rows: PASS=233, PARTIAL=1,
+  PROC=7); `git diff --check` PASS; `make index` обновлён. Реализация
+  фикса не начата (ждёт утверждения плана 0083). Push не выполнялся
+  (`D-07`); чужие правки дерева не затрагивались.
 
 ## 2026-12-21 [Пн] (AI-ассистент) <agent>
 
@@ -4259,3 +4262,33 @@
 - Проверка: `./bin/we ext lint .agents/skills/we-browser-mcp` —
   `skill ok: we-browser-mcp`; запись в план 0082 (журнал) и STATE.
   Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По указанию Автора «приступай» выполнен план 0083 (S0–S2, S4, S5 для
+  BUG 0053; остаток класса — `DISC-12..17`).
+- BUG 0053 ИСПРАВЛЕН в `internal/tui/config_menu.go`: `/config redaction
+  policy set` без значения открывает интерактивный выбор `ask|mask|send`
+  (`pkg/menu`, TAB/Shift+Tab/Up/Down/Enter/Esc), затем выбор области
+  `session|project|global`; запись только после подтверждения области;
+  явные формы `policy set <value> [scope]` сохранены; completion после
+  `policy set ` предлагает значения, после значения — области; preview
+  без текста открывает ввод; в line-режиме работают `tab`/`shift+tab`/
+  `enter` при редактировании; ложные TUI-подсказки `--json` у
+  redaction status/preview удалены (CLI `--json` сохранён).
+- Тесты: `internal/tui/discoverability_test.go`
+  (`TestConfigRedactionPolicySetInteractive`, `...CancelNoWrite`,
+  `...Completion`, `...LineMode`, `TestTUICompletionPathsNoDeadEnds`);
+  обновлены `config_menu_test.go`, `command_registry_test.go`,
+  `setup_test.go`; tmux `UI-061` (`scripts/tui-tmux-test.py`,
+  `TUI-CHECKS.tsv`), SKILL `we-tui-testing` (`REQ-TUI-001..037`,
+  `UI-001..061`); протокол `doc/ai/qa/0036.tui-discoverability.md`;
+  матрица `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` (redaction PASS,
+  `DISC-12..17` OPEN); документация guide RU/EN и FAQ.
+- Проверки: `make check` PASS (`we 0.0.1+45f690e`, tmux 52/52 с `UI-061`,
+  лог `build/bugs/0053/check.log`), `go test ./internal/tui
+  ./internal/config ./internal/cmd -count=1` PASS, `make trace-check`
+  PASS (241 rows: PASS=233, PARTIAL=1, PROC=7), `make index` обновлён.
+  BUG 0053 — ИСПРАВЛЕН; `REQ-TUI-037` — `PARTIAL` из-за остатка
+  `DISC-12..17`; план 0083 — В РАБОТЕ. Push не выполнялся (`D-07`);
+  чужие правки дерева не включались.

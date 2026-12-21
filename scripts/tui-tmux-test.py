@@ -3216,6 +3216,106 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-060", ui060)
 
+    # UI-061 discoverable /config redaction policy set picker (TAB/arrows)
+    def ui061():
+        session = "wediscover"
+        agent_dir = os.path.join(work, "agent_discover")
+        os.makedirs(agent_dir, exist_ok=True)
+        cfg_path = os.path.join(agent_dir, "config.yaml")
+        with open(cfg_path, "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\n")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/config redaction policy set")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("config:redaction.policy" in l for l in ls)
+                and any("value> ask" in l for l in ls)
+                and any("2) mask" in l for l in ls)
+                and any("3) send" in l for l in ls),
+                5,
+                "interactive redaction policy picker",
+            )
+            check(not any("value is required" in l for l in lines),
+                  "policy set without value returned error instead of picker")
+            tmux.send(session, key="Tab")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> mask" in l for l in ls),
+                3,
+                "TAB selects mask in policy picker",
+            )
+            tmux.send(session, key="Up")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> ask" in l for l in ls),
+                3,
+                "Up selects ask in policy picker",
+            )
+            tmux.send(session, key="Down")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> mask" in l for l in ls),
+                3,
+                "Down selects mask in policy picker",
+            )
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("config:redaction.scope" in l for l in ls)
+                and any("1) session" in l for l in ls)
+                and any("2) project" in l for l in ls)
+                and any("3) global" in l for l in ls),
+                4,
+                "redaction policy scope picker",
+            )
+            tmux.send(session, key="Tab")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> session" in l for l in ls),
+                3,
+                "TAB selects session scope",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("redaction policy mask set (session)" in l for l in ls),
+                5,
+                "redaction policy mask session applied",
+            )
+            tmux.wait_until(
+                session,
+                lambda ls: any("redaction:mask(session)" in l for l in ls),
+                4,
+                "redaction mask session footer indicator",
+            )
+            with open(cfg_path) as f:
+                cfg_text = f.read()
+            check("policy:" not in cfg_text, "session redaction picker wrote config.yaml")
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-061 layout wider than 80")
+            save_artifact("UI-061", session)
+            return "menu-only /config redaction policy set picker: TAB/Up/Down choose ask/mask/send, Enter opens scope picker, session apply and footer indicator without config write"
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-061", ui061)
+
     # UI-056 /pwd, /ls with ls arguments and recursive @ completion
     def ui056():
         extra_file = os.path.join(ws, "lscheck.dat")

@@ -1,1 +1,1 @@
-DONE assistant 2026-12-21T09:36:22Z BUG 0052 fixed: follow-end pauses on manual scroll and resumes at end; SPEC REQ-TUI-014 strengthened; unit TestFollowEnd* and tmux UI-060 PASS; make check PASS 0.0.1+8a09cde; commit 5e968c4; no push (D-07)
+DONE bug0053 2026-12-21T09:49:26Z BUG 0054 fixed: transient provider stream error retried before delta (commit c8d4a69); BUG 0055 open: max-steps productive stop needs Author decision

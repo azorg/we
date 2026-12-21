@@ -2357,24 +2357,27 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   соответствует `D-90`/`REQ-SEC-038`; требуется решение Автора
   (варианты A/B/C в BUG-файле). Push не выполнялся (`D-07`).
 
-## Сессия 2026-12-21: удаление legacy redaction — `redaction.policy` и единый безопасный `Mask` (ADR-0032, D-120)
+## Сессия 2026-12-21: интерактивная обнаруживаемость TUI — исследование 0014, план 0083, `REQ-TUI-037` (BUG 0053)
 
-- По указанию Автора «Удали все legacy. Они только путают»: удалён
-  `redaction.disable` (поле/лист/алиас/подсказки/предупреждения/аудит;
-  старый ключ — unknown-key warning/ошибка в strict-config), алиас стиля
-  `format`; `Engine.Mask`/`MaskForProvider` переведены на единый
-  безопасный explicit+candidates путь (legacy `maskLocked` и
-  `maskRequest`/`maskMessageProvider`/`maskJSON` удалены); preview при
-  `send` — explicit-only.
-- Обновлены код/CLI/TUI/RPC-совместимость, guide RU/EN, FAQ, FEATURES
-  (+PDF), man/help, SPEC-F/C/B/D/Q/T, `TRACE-MAP`/`TRACE`, `EVIDENCE`,
-  `CONFIG-SURFACE`, `TUI-CHECKS`/SKILL, скрипты tmux/PTY и тесты
-  (`TestLegacyRedactionKeysRemoved`, `TestConfigRedactionPolicyOperations`,
-  e2e/UI-059/US-060).
-- Решения: ADR-0032 (ПРИНЯТО), `D-120`; протокол `0033` дополнен.
-  Проверки: `make check` PASS, `make test-race` PASS, `make trace-check`
-  PASS (240 rows), гейты документации/конфигурации PASS. Push не
-  выполнялся (`D-07`).
+- По сообщению Автора о повторяющемся классе «пользователь не знает
+  допустимые значения, идёт по меню TAB/стрелки/Enter, но после выбора
+  `set` получает `value is required`» оформлены:
+  - `doc/ai/research/0014.tui-discoverability-standards.md` — обзор
+    WCAG 2.2 (SC 3.3.2/3.3.3/2.1.1/4.1.2), WAI-ARIA APG
+    (Combobox/Listbox/Menu Button), ISO 9241-110:2020, clig.dev,
+    эвристик Нильсена; принцип «знаю только `/` + TAB (и `/config` +
+    TAB), дальше меню ведёт через `TAB`/стрелки/`Enter`/`Esc`»;
+  - `doc/ai/plans/0083.plan-tui-discoverability.md` (`WE-0086`,
+    НА СОГЛАСОВАНИИ) — S0–S5: аудит completion-путей, фикс BUG `0053`,
+    «подсказка = продолжение», unit/tmux-регресс, документация;
+  - BUG `0053.tui-redaction-policy-set-no-value.md` (ОТКРЫТ) —
+    воспроизведён unit-путём (`build/bugs/0053/repro.log`), ссылки на
+    `REQ-TUI-037`/0014/0083.
+- SPEC: добавлен `REQ-TUI-037` (`SPEC.md`, `SPEC-T`, `SPEC-V`,
+  `SPEC-Q` `AC-TUI-01`, `SPEC-H`); `TRACE-MAP.tsv`/`TRACE.tsv` —
+  `PARTIAL` (241 строка: PASS=233, PARTIAL=1, PROC=7);
+  `make trace-check` PASS. Реализация не начата (ждёт утверждения плана);
+  push не выполнялся (`D-07`).
 
 ## Сессия 2026-12-21: скил работы с браузерами через MCP (`.agents/skills/we-browser-mcp`)
 
@@ -2393,3 +2396,27 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   `skill ok: we-browser-mcp (.agents/skills/we-browser-mcp/SKILL.md)`;
   запись в журнал плана 0082 и `AGENT-LOG.md`. Push не выполнялся
   (`D-07`).
+
+## Сессия 2026-12-21: TUI discoverability — BUG 0053 исправлен, `REQ-TUI-037` PARTIAL, план 0083 В РАБОТЕ
+
+- По указанию Автора «приступай» реализован срез плана 0083 по BUG
+  `0053`: `/config redaction policy set` без значения открывает
+  интерактивный выбор `ask|mask|send`, затем область
+  `session|project|global` (TAB/Shift+Tab/Up/Down/Enter/Esc, запись
+  только после области); completion после `policy set ` даёт значения,
+  после значения — области; preview без текста открывает ввод;
+  line-режим поддерживает `tab`/`shift+tab`/`enter` в редакторе; ложные
+  TUI `--json` подсказки удалены.
+- Тесты: `internal/tui/discoverability_test.go`,
+  `config_menu_test.go`/`command_registry_test.go`/`setup_test.go`;
+  tmux `UI-061` (52/52 PASS), протокол `doc/ai/qa/0036.tui-discoverability.md`;
+  матрица `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` — redaction PASS,
+  `DISC-12..17` OPEN (голые `/config get|set|unset`, `auth set|login`,
+  `mcp add|edit|remove`, `permissions allow|deny|revoke`).
+- Доки: guide RU/EN, FAQ, TUI-CHECKS, SKILL (`REQ-TUI-001..037`,
+  `UI-001..061`), BUG 0053 — ИСПРАВЛЕН; `REQ-TUI-037` — `PARTIAL`;
+  план 0083 — В РАБОТЕ; обновлены EVIDENCE/TRACE/индекс.
+- Проверки: `make check` PASS (`we 0.0.1+45f690e`, tmux 52/52, лог
+  `build/bugs/0053/check.log`); `go test ./internal/tui
+  ./internal/config ./internal/cmd -count=1` PASS; `make index` обновлён.
+  Push не выполнялся (`D-07`).

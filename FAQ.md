@@ -145,6 +145,9 @@ tool call подставляется исходное значение. `#hide[.
 - Политика: `we config set config:redaction.policy ask|mask|send` (при
   `send` — предупреждение и запись в аудит);
   `we config redaction reset --scope project|user` сбрасывает решение.
+  В TUI `/config redaction policy set` без значения открывает выбор
+  `ask|mask|send` (`TAB`/стрелки/`Enter`), затем область
+  `session|project|global` (`Esc` — отмена без записи).
 - Предпросмотр: `we config redaction preview "..."`,
   `we run --preview-request ...` (в TUI — `/preview-request ...`) — без
   отправки запроса провайдеру.
@@ -349,7 +352,10 @@ recognized sensitive types.
   `we config set config:redaction.style placeholder|surrogate`.
 - Policy: `we config set config:redaction.policy ask|mask|send` (`send`
   prints a warning and records an audit entry);
-  `we config redaction reset --scope project|user` clears a decision.
+  `we config redaction reset --scope project|user` clears a decision. In
+  the TUI, `/config redaction policy set` without a value opens the
+  `ask|mask|send` picker (`TAB`/arrows/`Enter`), then the
+  `session|project|global` scope picker (`Esc` cancels without writing).
 - Preview: `we config redaction preview "..."`,
   `we run --preview-request ...` (in the TUI: `/preview-request ...`) —
   without sending to the provider.

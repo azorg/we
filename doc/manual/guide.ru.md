@@ -674,11 +674,16 @@ redaction:
     escape: "\\"
 ```
 
-В TUI: `/config redaction status|policy|reset|preview TEXT`,
+В TUI: `/config redaction status|policy|reset|preview [TEXT]`,
 `/config set config:redaction.policy ask|mask|send`,
 `/config set config:redaction.markers.*` (все листья `config:redaction.*`
-доступны в дереве `/config`), `/preview-request`. При политике, отличной
-от `ask`, футер показывает индикатор `redaction:mask(session)` /
+доступны в дереве `/config`), `/preview-request`.
+`/config redaction policy set` без значения открывает выбор
+`ask|mask|send` (`TAB`/`Shift+Tab`/стрелки, `Enter`), затем область
+`session|project|global` (`Esc` — назад/отмена без записи);
+`/config redaction preview` без текста открывает ввод текста; явные формы
+с аргументами сохранены. При политике, отличной от `ask`, футер
+показывает индикатор `redaction:mask(session)` /
 `redaction:send(project)`; сброс — `/config redaction reset`. Проектные
 настройки redaction только сужают пользовательские.
 
