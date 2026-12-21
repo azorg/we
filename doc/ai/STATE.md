@@ -2027,3 +2027,41 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   153.8.0esr); протокол `doc/ai/qa/0026.external-mcp-firefox-live.md`.
   `internal/firefox` остаётся DEPRECATED-заготовкой за тегом
   `we_firefox_mcp`; push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: закрытие начатых и незакрытых планов 0008, 0055, 0056
+
+- По указанию Автора закрыты планы, остававшиеся не в финальном статусе
+  (`scripts/brief.sh`: 1 «в работе» + 2 черновика):
+  - `0008.plan-config-management-tui.md` → ВЫПОЛНЕНО 2026-12-21: остаток
+    (полное меню `/settings`, предпросмотр тем/снимки/PTY, `--theme` CLI,
+    RU/EN i18n, live-применение) закрыт планами 0051/0052/0064/0065/0067/
+    0073; `/settings` заменён единым деревом `/config` (`ADR-0022`),
+    `--theme`/`--use-theme`/`--no-themes` в CLI, `pkg/i18n`/`config:ui.lang`,
+    14 встроенных тем; `TRACE-MAP.tsv`: `AC-CFG-05`, `AC-TUI-02`,
+    `REQ-CFG-009/010/017`, `REQ-TUI-004/005` — PASS.
+  - `0055.plan-security-observability-nfr.md` → ВЫПОЛНЕНО 2026-12-21:
+    срезы 3.1–3.8 закрыты (managed policy ADR-0013, `internal/audit`,
+    снапшоты, guard/лимиты/ulimit/kill process group, redaction/secret
+    scan, bwrap, `internal/log` + `WE_LOG_FILE`, `we diag`, NFR-протокол);
+    `TRACE-MAP.tsv`: `REQ-SEC-001..004/020/024/026/027/030..047`,
+    `REQ-TOOL-002/003`, `REQ-OBS-001`, `REQ-E-001..004/010..012/040/041` —
+    PASS; вне объёма — `OPEN-01/14`, шифрованный vault (`D-25`).
+  - `0056.plan-subagents-sessions-compaction.md` → ВЫПОЛНЕНО 2026-12-21:
+    параллельные субагенты (`limits.parallel-subagents`), аудит/debug-логи,
+    depth/duration-лимиты, JSONL-сессии (`OPEN-03` → `D-107`), compaction/
+    LLM-summary/архив/откат, branch summary, `/tree`/`/fork`, наблюдение в
+    TUI (`UI-047`); `TRACE-MAP.tsv`: `AC-AGENT-01/02`,
+    `REQ-AGENT-001..005`, `REQ-SES-001/002`, `REQ-SEC-042` — PASS; 3.2 —
+    `D-50`; `OPEN-12` остаётся вопросом `SPEC-I`.
+- Обновлены `doc/ai/plans/{0008,0055,0056}`, `doc/ai/plans/README.md`,
+  создан протокол `doc/ai/qa/0027.close-open-plans.md`, пересобран
+  `doc/ai/index/*` (`make index`).
+- Гейт ссылок: обнаружен ложный отказ `scaffold-check` на
+  сгенерированных `README.md` (угловые скобки вокруг цели ссылки
+  `<file.go#L..>`, CommonMark) —
+  исправлен `ai-rnd/tools/check-links.py` (снятие `<`/`>`), коммит
+  `16ca728` в `ai-rnd` (вторичная миссия `D-06`).
+- Проверки: `make check` PASS (tmux 46/46, scaffold-check 0 broken),
+  `make test-race` PASS, `make readme-check` PASS, `make brief` —
+  `TODO: 0 | debt: 0`, планов в работе/черновиков 0. Push не выполнялся
+  (`D-07`).

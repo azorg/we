@@ -3857,3 +3857,33 @@
   `doc/ai/qa/0026.external-mcp-firefox-live.md`, план 0076/ADR-0027
   обновлены (ВЫПОЛНЕНО). `internal/firefox` сохранён за
   `we_firefox_mcp` как DEPRECATED-заготовка.
+## Сессия 2026-12-21: закрытие начатых и незакрытых планов 0008/0055/0056
+
+- По указанию Автора «Давай закроем начатые и не закрытые планы» закрыты
+  три плана, числившиеся не в финальном статусе (`scripts/brief.sh`:
+  1 «в работе» + 2 черновика):
+  - `0008` → ВЫПОЛНЕНО 2026-12-21 (остаток закрыт планами 0051/0052/0064/
+    0065/0067/0073: дерево `/config` вместо `/settings`, `--theme`/
+    `--use-theme`, `pkg/i18n`/`config:ui.lang`, 14 тем, live-применение;
+    `AC-CFG-05`, `AC-TUI-02`, `REQ-CFG-009/010/017`, `REQ-TUI-004/005` —
+    PASS в `TRACE-MAP.tsv`).
+  - `0055` → ВЫПОЛНЕНО 2026-12-21 (срезы 3.1–3.8: managed policy
+    ADR-0013, `internal/audit`, снапшоты, guard/лимиты/ulimit/kill
+    process group, redaction/secret scan, bwrap, `WE_LOG_FILE`, `we diag`,
+    NFR; `REQ-SEC-001..004/020/024/026/027/030..047`, `REQ-TOOL-002/003`,
+    `REQ-OBS-001`, `REQ-E-001..004/010..012/040/041` — PASS; вне объёма —
+    `OPEN-01/14`, vault `D-25`).
+  - `0056` → ВЫПОЛНЕНО 2026-12-21 (параллельные субагенты, аудит/debug-логи,
+    depth/duration-лимиты, JSONL-сессии `D-107`, compaction/LLM-summary/
+    архив/откат, branch summary, `/tree`/`/fork`, `UI-047`; `AC-AGENT-01/02`,
+    `REQ-AGENT-001..005`, `REQ-SES-001/002`, `REQ-SEC-042` — PASS; 3.2 —
+    `D-50`, `OPEN-12` — вопрос `SPEC-I`).
+- Документы: `doc/ai/plans/{0008,0055,0056}` (статус + записи закрытия с
+  доказательствами), `doc/ai/plans/README.md`, протокол
+  `doc/ai/qa/0027.close-open-plans.md`, `doc/ai/STATE.md`; `make index`.
+- Побочная находка: `scaffold-check` падал на сгенерированных README
+  (угловые скобки вокруг цели `<file.go#L..>`, CommonMark) из-за `ai-rnd/tools/check-links.py` —
+  инструмент исправлен и закоммичен в `ai-rnd` (`16ca728`, `D-06`).
+- Проверки: `make check` PASS (tmux 46/46), `make test-race` PASS,
+  `make readme-check` PASS, `make brief` — `TODO: 0 | debt: 0`, планов
+  в работе/черновиков 0. Push не выполнялся (`D-07`).

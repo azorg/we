@@ -9,7 +9,7 @@
 | 0005 | `0005.plan-sensitive-data-masking.md` | Маскирование/демаскирование чувствительных данных (WE-0011) | ВЫПОЛНЕНО (ядро + этап 2) | 2026-12-20 |
 | 0006 | `0006.plan-tui-first-slice.md` | Первый вертикальный срез TUI (WE-0007) | ВЫПОЛНЕНО (срез) | 2026-12-19 |
 | 0007 | `0007.plan-yaml-default-configs.md` | YAML по умолчанию для всех файлов конфигурации (WE-0012) | ВЫПОЛНЕНО | 2026-12-19 |
-| 0008 | `0008.plan-config-management-tui.md` | Управление конфигурацией CLI/TUI, go doc комментарии и темы (WE-0013) | В РАБОТЕ (срез) | 2026-12-19 |
+| 0008 | `0008.plan-config-management-tui.md` | Управление конфигурацией CLI/TUI, go doc комментарии и темы (WE-0013) | ВЫПОЛНЕНО (срез + остаток 0051/0052/0067/0073) | 2026-12-21 |
 | 0009 | `0009.plan-session-doctor.md` | Сессии (`we session`) и диагностика (`we doctor`) (WE-0014) | ВЫПОЛНЕНО | 2026-12-19 |
 | 0010 | `0010.plan-os-sandbox.md` | ОС-песочница Linux bubblewrap для shell (WE-0015) | ВЫПОЛНЕНО | 2026-12-19 |
 | 0011 | `0011.plan-platform-windows.md` | Платформы: Linux/Windows(Wine smoke)/macOS(планы) (WE-0016) | ВЫПОЛНЕНО | 2026-12-19 |
@@ -26,8 +26,8 @@
 | 0052 | `0052.plan-tui-engine-pi-parity.md` | Движок TUI pi, редактор/контент, селекторы, токены, UI-API (WE-0055) | ВЫПОЛНЕНО | 2026-12-20 |
 | 0053 | `0053.plan-extensions-capabilities-mcp.md` | Расширения, capability-API, рантаймы, MCP, пилот (WE-0056) | ВЫПОЛНЕНО | 2026-12-20 |
 | 0054 | `0054.plan-cli-surface.md` | Полная CLI-поверхность, вывод, man и `internal/cliui` (WE-0057) | ВЫПОЛНЕНО | 2026-12-20 |
-| 0055 | `0055.plan-security-observability-nfr.md` | Безопасность, receipts/managed policy, наблюдаемость, NFR (WE-0058) | ЧЕРНОВИК | 2026-12-19 |
-| 0056 | `0056.plan-subagents-sessions-compaction.md` | Субагенты/оркестрация, сессии, compaction и дерево (WE-0059) | ЧЕРНОВИК | 2026-12-19 |
+| 0055 | `0055.plan-security-observability-nfr.md` | Безопасность, receipts/managed policy, наблюдаемость, NFR (WE-0058) | ВЫПОЛНЕНО (OPEN-01/14 и vault — SPEC-I/D-25) | 2026-12-21 |
+| 0056 | `0056.plan-subagents-sessions-compaction.md` | Субагенты/оркестрация, сессии, compaction и дерево (WE-0059) | ВЫПОЛНЕНО (OPEN-12 — SPEC-I, D-50) | 2026-12-21 |
 | 0057 | `0057.plan-docs-ux-parity-release.md` | Документация RU/EN, UX, паритет, релиз 0.0.1 и ai-rnd (WE-0060) | ВЫПОЛНЕНО | 2026-12-20 |
 | 0060 | `0060.plan-corridor-testing-0.0.1.md` | Автоматический коридорный прогон развёртывания 0.0.1 (WE-0063) | ВЫПОЛНЕНО (автопрогон PASS, протокол 0016) | 2026-12-21 |
 | 0061 | `0061.plan-model-cost-energy.md` | Тарифы моделей, энергия локальных LLM и калибровка (WE-0064) | ВЫПОЛНЕНО (ожидает утверждения Автором) | 2026-12-20 |
