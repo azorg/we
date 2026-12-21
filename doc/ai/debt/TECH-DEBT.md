@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 15 (ОТКРЫТ 11, В РАБОТЕ 2, ЗАБЛОКИРОВАН 2)
-Не активный: 14 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 14, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-018, TD-019, TD-006, TD-016, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
-Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 15 > 3
+Активный долг: 14 (ОТКРЫТ 11, В РАБОТЕ 2, ЗАБЛОКИРОВАН 1)
+Не активный: 15 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 15, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-018, TD-019, TD-016, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 14 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -104,19 +104,18 @@
 
 ### TD-006
 - Приоритет: P2
-- Статус: ЗАБЛОКИРОВАН 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-22
 - Тема: Артефакт на строке верхней линейки редактора TUI (левый край) — BUG 0050
-- Пакеты: `internal/tui` (`renderRawAt`, `topRule`/`modeLabel`, `widgetAbove`), `scripts/tui-tmux-test.py`, `doc/ai/qa`
-- Источник: `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md`; скриншоты Автора 2026-12-21 09:20/09:25
-- Условие/блокер: нет воспроизведения в tmux 190×48; нужно репро в терминале Автора (~190×48, прозрачный фон, состояние `Working`/очередь) и бисекция `renderRawAt`/остаточных ячеек кадра
-- Владелец: Автор (репро на стенде), AI (бисекция/фикс)
-- Симптом/место: на левом краю строки верхней линейки редактора в `Working` виден «чип» из темы вместо `─` на всю ширину (`REQ-TUI-008`), самовосстанавливается при следующей перерисовке
+- Пакеты: `internal/tui` (`renderRawAt`, `transcript.go` `thinkingViewRows`, `regular.go`, `fitTerminalRow`), `internal/tui/thinking_tab_width_test.go`, `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md`
+- Источник: `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md`; скриншоты Автора 2026-12-21 09:20/09:25 и 2026-12-22 00:01
+- Симптом/место: на левом краю строки верхней линейки редактора в `Working` виден «чип» из темы / `┃` вместо `─` на всю ширину (`REQ-TUI-008`), держится до перерисовки строки линейки
 - Риск: визуальный дефект TUI, класс «строка редактора/дока рисуется не там/не так» (BUG 0040/0047); инвариант `REQ-TUI-008` не подтверждён в реальном терминале
-- Решение/объём: получить репро на стенде Автора; бисекция `renderRawAt` (`topRule`, `modeLabel`, `tabLine`, `pendingLines`, `widgetAbove`) и полной перерисовки; минимальный фикс + unit/tmux-чек на форму линейки во всех состояниях
+- Решение/объём: выполнено (по указанию Автора «Сделай исправление вне очереди тех.долга»): literal `\t` в thinking-строках (модель ширины `we` 4 ≠ tab stop терминала 8) давали фактическую ширину строки `cols+Δ`; терминальный auto-wrap переносил хвост (`┃`) на строку линейки, а differential-рендер пропускал неизменённую строку; фикс — `sanitize` thinking, `fitTerminalRow` (`\t`→4 пробела + кламп `VisibleWidth` до `cols`) для всех строк fullscreen/regular, принудительная перерисовка строк линейок; репро в эмуляторе `pkg/vt` (cterm, 121×30, Δ=1/5/7)
 - План/баг: `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md`
 - Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
-- Ссылки: `doc/SPEC/SPEC.md` `REQ-TUI-008`, `doc/SPEC/SPEC-T-tui-pi-parity.md` §2.1.4, `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, `doc/ai/bugs/0047.ui047-separator-check.md`
+- Обновлено: 2026-12-22
+- Доказательство: регресс-тесты `TestThinkingTabRowDoesNotSpillOntoRuleRow` (ДО фикса FAIL: `clean rule rows = 1, want 2`; ПОСЛЕ PASS) и `TestFitTerminalRowExpandsTabsAndClamps` (`internal/tui/thinking_tab_width_test.go`, мини-эмулятор tab stop 8); `go test ./internal/tui ./pkg/markdown -count=1` PASS; `make blanklines-check` PASS (547 files); BUG 0050 — ИСПРАВЛЕН (2026-12-22); коммит-фикс вошёл в `9aa6044` (параллельная сессия включила правку по D-08)
+- Ссылки: `doc/SPEC/SPEC.md` `REQ-TUI-008`, `doc/SPEC/SPEC-T-tui-pi-parity.md` §2.1.4, `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, `doc/ai/bugs/0047.ui047-separator-check.md`, `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md`
 
 ### TD-007
 - Приоритет: P2
@@ -460,3 +459,4 @@
 2026-12-21: TD-005 — ЗАКРЫТ: канон грамматики `redaction policy` восстановлен (CLI `we redaction policy [ask|mask|send] [--scope user|project]`, TUI `/redaction policy [ask|mask|send] [session|project|global]`, без аргументов — показать, глаголы `get`/`set`/`show` — код 2 с подсказкой канона без записи); справка, реестр TUI, guide RU+EN, FAQ, man, SPEC-D/SPEC, TRACE и матрицы обновлены; введён гейт `make command-map-check` (`internal/cmd/command_map_test.go`: деревья `W-TREE-CLI`/`W-TREE-TUI`, операции, `W-BIND` по Go-структурам, запрет форм, отказ `get`/`set` для 8 файловых команд; цель в `make check`); тесты CLI/TUI и tmux `UI-061` обновлены (58/58 PASS); протокол `doc/ai/qa/0049.command-grammar-canonical.md`, BUG 0067 — ИСПРАВЛЕН; активный долг 16, красный флаг `DB-04` остаётся (`TD-006`, `TD-024` заблокированы, 16 > 3).
 2026-12-21: TD-029 — заведён по указанию Автора («Заоди BUG с подтверждением, запишем пока в техдолг»): BUG 0069 — автоподсветка команд в рендере транскрипта TUI (`transcript.go:1052` + `tui.go:424-444`) красит любой текст (LLM/инструменты/пользователь/сервис), включая `foo/config/bar`; подтверждено репро `TestRepro0069` (артефакт `build/bugs/0069/repro-before.txt`); `REQ-TUI-025`; активный долг +1.
 2026-12-21: TD-009 — ЗАКРЫТ: выполнен S4 плана 0084 — (1) sweep вспомогательных HTTP-клиентов: `pkg/mcp/http.go` больше не применяет суммарный `http.Client.Timeout` к SSE (заголовки — `ResponseHeaderTimeout`, JSON-тело — суммарный таймер, поток — idle-таймаут `idleTimeoutReader`), тесты `pkg/mcp/http_timeout_test.go`; probe/doctor/ext — короткие запросы, без изменений; (2) частичный текст при обрыве сохраняется в истории (маскированно), печатается `we run` и остаётся в транскрипте TUI (`internal/core/{agent,agent_model}.go`, `internal/cmd/run.go`, `internal/tui/tui.go`), регрессы в core/cmd/tui; (3) `Outcome` в HTML-экспорте сессии (`internal/session/html.go`), `we doctor` — без изменений; (4) живой длинный прогон TUI с реальным провайдером `bigpc-q4/qwen4-35b-a3b`: 3 хода, `Esc`-обрыв на потоке — частичный текст 920 символов остался на экране и в JSONL, `run-outcome` `user_aborted`, следующий ход `DONE`; протокол `doc/ai/qa/0051.http-partial-outcome-live.md`, артефакты `build/debt/td009-live/`.
+2026-12-22: TD-006 — ЗАКРЫТ: BUG 0050 (артефакт на строке верхней линейки редактора TUI) исправлен вне очереди по указанию Автора: первопричина — literal `\t` в thinking-строках модели (модель ширины `we` 4 клетки против 8-колоночных tab stop терминала) давала фактическую ширину строки `cols+Δ` (Δ=1/5/7 на скриншотах 00:01/09:25/09:20), auto-wrap переносил хвост (`┃`) на строку линейки, а differential-рендерер пропускал неизменённую строку линейки; фикс — `sanitize` в `thinkingViewRows` (`internal/tui/transcript.go`), `fitTerminalRow` (`\t`→4 пробела + кламп `VisibleWidth` до `cols`) для всех строк кадра fullscreen (`internal/tui/tui.go`) и regular (`internal/tui/regular.go`), принудительная перерисовка строк верхней/нижней линеек в differential-кадрах; регресс-тесты `TestThinkingTabRowDoesNotSpillOntoRuleRow` (ДО FAIL → ПОСЛЕ PASS) и `TestFitTerminalRowExpandsTabsAndClamps` (`internal/tui/thinking_tab_width_test.go`, эмулятор tab stop 8); `go test ./internal/tui ./pkg/markdown -count=1` PASS, `make blanklines-check` PASS (547 files); репро в `pkg/vt` (cterm, 121×30); BUG 0050 — ИСПРАВЛЕН; фикс вошёл в коммит `9aa6044` (параллельная сессия включила правку по D-08); активный долг 14, красный флаг `DB-04` остаётся (`TD-024` заблокирован, 14 > 3).

@@ -2,7 +2,7 @@
 
 | Поле | Значение |
 |---|---|
-| Дата | 2026-12-21 |
+| Дата | 2026-12-22 |
 | Версия | 0.0.1 (из `VERSION.txt`) |
 | Стадия | SPEC 0.0.1 DRAFT готова; впереди реализация (TUI по SPEC-T) |
 | Роль | публичный пилот каркаса `ai-rnd` (`D-06`) |
@@ -15,6 +15,25 @@
 
 ## Сделано
 
+- `BUG 0050` / `TD-006` ЗАКРЫТЫ (2026-12-22, по указанию Автора «Сделай
+  исправление вне очереди тех.долга, пока знаешь как это сделать»):
+  артефакт на строке верхней линейки редактора TUI (`─` заменялся на `┃`
+  или старые ячейки) — первопричина: literal `\t` в thinking-строках
+  модели (`thinkingViewRows` не санитизировал; `markdown.RuneWidth('\t')=4`
+  против 8-колоночных tab stop терминала → фактическая ширина строки
+  `cols+Δ`, Δ=1/5/7 на скриншотах 00:01/09:25/09:20), терминальный
+  auto-wrap переносил хвост (`┃`) на строку линейки, differential-рендер
+  пропускал неизменённую строку; фикс — `sanitize` в `thinkingViewRows`
+  (`internal/tui/transcript.go`), `fitTerminalRow` (`\t`→4 пробела + кламп
+  `VisibleWidth` до `cols`) для всех строк кадра fullscreen/regular
+  (`internal/tui/tui.go`, `regular.go`), принудительная перерисовка строк
+  верхней/нижней линеек; регресс-тесты
+  `TestThinkingTabRowDoesNotSpillOntoRuleRow` (ДО FAIL → ПОСЛЕ PASS) и
+  `TestFitTerminalRowExpandsTabsAndClamps`
+  (`internal/tui/thinking_tab_width_test.go`, эмулятор tab stop 8);
+  `go test ./internal/tui ./pkg/markdown -count=1` PASS;
+  `debt_check.py --update/--check` — структурных находок нет, ожидаемый
+  красный флаг `DB-04` (`TD-024` заблокирован, active=14 > 3).
 - `TD-009` ЗАКРЫТ (2026-12-21, S4 плана 0084; протокол
   `doc/ai/qa/0051.http-partial-outcome-live.md`): (1) `pkg/mcp/http.go`
   без суммарного `http.Client.Timeout` для SSE — заголовки
