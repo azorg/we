@@ -675,6 +675,15 @@ pi/opencode/codewhale.
   строковые поля `Theme` (защита от пропуска нового токена/темы) и падать
   при любом нарушении. Проверка: `TestThemeContrastAllBuiltins`
   (`internal/tui/theme_contrast_test.go`), `make check`, `AC-TUI-01/02`.
+- `REQ-TUI-041 (MUST)` **Геометрия бегунка полосы прокрутки (паритет с pi).**
+  Размер бегунка MUST вычисляться как `round(view²/total)` (к ближайшему,
+  half up, как `Math.round` в pi) и быть не меньше `min(2, view)` строк —
+  длинный транскрипт сохраняет видимый и пригодный для перетаскивания
+  бегунок; смещение бегунка MUST вычисляться как
+  `round(start·(view-thumb)/(total-view))` и не выходить за пределы трека
+  (`0..view-thumb`). Проверка:
+  `TestScrollbarThumbGeometryPiParity`, `TestScrollbarThumbContiguous`,
+  golden `scrolled-80x24`, `UI-007`.
 - `REQ-TUI-024 (MUST)` **Символ `@` в чате — паритет с pi/opencode.**
   В чате TUI символ `@` MUST работать так же, как в pi 1.10.0 и opencode:
   на границе токена (в начале строки или после пробела/разделителя/

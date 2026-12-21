@@ -4627,3 +4627,39 @@
 - Гейты: `go test ./internal/tui -count=1` PASS, `go test -race
   ./internal/tui -run TestTheme -count=1` PASS, `make check` PASS
   (`we 0.0.1+9edd1e2`). Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По указанию Автора «Реализуй план совершенствования бегунка. Оформи
+  как BUG и как короткое требование спецификации» заведён и исправлен
+  BUG 0058 (P3, `internal/tui`): размер бегунка полосы прокрутки
+  считался `view*view/total` целочисленным делением (floor) с минимумом 1
+  строка, смещение — тоже floor. На длинном транскрипте бегунок
+  вырождался в одну клетку (плохо видно, трудно попасть мышью) и
+  систематически стоял на строку выше реальной пропорции. Эталон pi
+  1.10.0 (`getScrollbarGeometry`): `round(view²/total)` с минимумом
+  `min(2, view)` строк и `round` для смещения.
+- Код: `internal/tui/layout.go` — `roundDiv` (half up, как `Math.round`
+  для неотрицательных) и `scrollbarGlyph` (минимум `min(2, view)`,
+  размер/смещение через `roundDiv`). `jumpScrollbar`, режимы
+  `auto/always/hidden`, follow-end (BUG 0052) и строка индикатора
+  перехода (BUG 0057) не менялись.
+- SPEC: добавлено короткое требование `REQ-TUI-041 (MUST)` в `SPEC.md`
+  и формула бегунка в `SPEC-T` §2.1.3; диапазоны `REQ-TUI-001..041`
+  синхронизированы (`SPEC-T`, `SPEC-Q` `AC-TUI-01`, `SPEC-H`,
+  SKILL `we-tui-testing`), `TRACE-MAP.tsv`/`TRACE.tsv` пересобраны
+  (`make trace`, 245 rows, `REQ-TUI-041` — PASS).
+- Регресс: `internal/tui/scrollbar_thumb_test.go`
+  (`TestScrollbarThumbGeometryPiParity` — 11 кейсов,
+  `TestScrollbarThumbContiguous`, `TestScrollbarThumbGlyphWidth`); до
+  фикса FAIL (`build/bugs/0058/repro.log`), после PASS
+  (`build/bugs/0058/after.log`); golden `scrolled-80x24` не изменился
+  (view=19, total=30 → 12 строк в обеих формулах).
+- Документы: `doc/ai/bugs/0058.tui-scrollbar-thumb-geometry.md`, протокол
+  `doc/ai/qa/0041.tui-scrollbar-thumb-geometry.md`; в BUG 0057 закрыт
+  остаток §7.3/§9; `TUI-CHECKS.tsv` `UI-007` дополнен ожиданием
+  геометрии бегунка; `STATE`.
+- Проверки: `go test ./internal/tui -count=1` PASS; tmux
+  `ok (54 checks)` (`build/tui-tmux/`); `make check` PASS
+  (`we 0.0.1+4c82bcf`, лог `build/bugs/0058/check.log`). Push не
+  выполнялся (`D-07`).
