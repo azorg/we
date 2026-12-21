@@ -3913,3 +3913,32 @@
   scripts-check`/`blanklines-check` PASS, `make trace` 230 rows PASS.
   Правки других параллельных сессий (BUG 0045/0046/0048, `D-112`) не
   откатывались и в коммит не включаются. Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: промпт задания субагента и закрытие завершённых вкладок (`D-113`, ADR-0026 §7, `REQ-TUI-035/036`)
+
+- По указаниям Автора: в наблюдении за субагентом показывать полный промпт
+  задания в области редактора (`expand` — одна линия, `prompt`/`hide` —
+  две линии с текстом между ними; переключение `Alt+Down` или клик по
+  нижней линии) и дать возможность закрывать вкладки полностью
+  отработавших субагентов (`Alt+W`, вкладка `running` не закрывается).
+- Реализовано: `core.SubagentInfo.Prompt` (redaction-маска) + JSONL
+  `subagent.prompt`; TUI-панель промпта (`subagentPromptRuleLine`,
+  `subagentPromptContentLines`, `toggleSubagentPrompt`, hit-зона нижней
+  линии), `app.subagent.prompt` (alt+down) и `app.subagent.close` (alt+w),
+  закрытие вкладок/вложенных с пересчётом бейджа/нумерации
+  (`closeSubagentTab`/`closeActiveSubagentTab`); скрытый/развёрнутый режим
+  не сдвигает полосу вкладок/футер (`REQ-TUI-034`).
+- Документы/тесты: `SPEC.md` (`REQ-AGENT-005`, `REQ-TUI-032/034/035/036`),
+  `SPEC-T` §2.1.9 д/е и §3.2, `SPEC-D` §7, `SPEC-Q` `AC-TUI-04`,
+  `TRACE-MAP/TRACE` (232 rows), `TUI-CHECKS.tsv` (`UI-057`/`UI-058`),
+  `SKILL.md`, ADR-0026 §7, `D-113`, план `0078`, руководства RU/EN, man
+  RU/EN, протокол `doc/ai/qa/0029.subagent-prompt-view.md`; unit
+  `TestSubagentPromptPanelToggleMouseAndLayout`,
+  `TestSubagentCloseFinishedTabs`, `TestSubagentRunnerEmitsEvents`
+  (redaction промпта), `TestJSONSubagentEventsAndIdentity`; tmux `UI-057`,
+  `UI-058`.
+- Проверки: `go test ./... -count=1` PASS; tmux 49/49 PASS (`UI-047`,
+  `UI-057`, `UI-058`; pi-SKIP); `make trace-check`/`scripts-check`/
+  `blanklines-check`/`commands-check`/`docs-i18n-check`/`man-check` PASS.
+  Push не выполнялся (`D-07`). Правки других параллельных сессий не
+  затрагивались.

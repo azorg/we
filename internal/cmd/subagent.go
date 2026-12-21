@@ -197,9 +197,13 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 		if req.ID != "" {
 			idPrefix = req.ID + "."
 		}
+		promptText := req.Prompt
+		if red != nil {
+			promptText = red.Mask(req.Prompt)
+		}
 		info := func(status string, step int, usage core.Usage) *core.SubagentInfo {
 			return &core.SubagentInfo{
-				ID: req.ID, ParentID: parentID, Role: role.Name, Model: resolved.Ref,
+				ID: req.ID, ParentID: parentID, Role: role.Name, Prompt: promptText, Model: resolved.Ref,
 				Depth: depth + 1, Status: status, Step: step, MaxSteps: maxSteps, Usage: usage,
 			}
 		}

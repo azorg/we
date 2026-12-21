@@ -143,6 +143,8 @@ type session struct {
 	subBadgeWidth         int
 	subBadgeFooterLine    int
 	tabHits               []tabHitZone
+	subPromptExpanded     bool
+	subPromptRuleRow      int
 	wizard                bool
 	wizardStep            int
 	wizardData            map[string]string
@@ -2197,6 +2199,7 @@ func (s *session) renderRaw(out *os.File, input []rune) {
 func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	s.tabHits = nil
+	s.subPromptRuleRow = 0
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
 	}
@@ -2335,6 +2338,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// bar with a full-width rule directly above it (REQ-TUI-034); the main
 	// tab has no such rule.
 	tabOffset := -1
+	sepOffset := -1
 	badgeShift := 0
 	if hasSubagents {
 		dockBelow := 2
@@ -2349,7 +2353,12 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		dock = append(dock, footerLines[:split]...)
 		inserted := 0
 		if observing {
-			dock = append(dock, strings.Repeat("─", cols))
+			label := "expand"
+			if s.subPromptExpanded {
+				label = "hide"
+			}
+			sepOffset = len(dock)
+			dock = append(dock, subagentPromptRuleLine(cols, label))
 			inserted++
 		}
 		if tabLine != "" {
@@ -2378,6 +2387,15 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// Editor visual lines (soft-wrap, correct visual cursor position).
 	editorHidden := observing && s.picker == "" && !menuOverlay && s.cfgMenu == nil && s.modelMenu == nil &&
 		!s.trustPrompt && !s.wizard && !s.energyWizard && !s.searchOpen && uiSnap.dialog == nil
+	var promptBlock []string
+	if editorHidden && observing && s.subPromptExpanded {
+		maxPromptLines := rows - footerHeight - 3
+		if maxPromptLines < 1 {
+			maxPromptLines = 1
+		}
+		promptBlock = append(promptBlock, subagentPromptRuleLine(cols, "prompt"))
+		promptBlock = append(promptBlock, s.subagentPromptContentLines(obsState, cols, maxPromptLines)...)
+	}
 	editorWinStart := 0
 	editorHeight := 0
 	cursorRow, cursorCol := 0, 0
@@ -2434,6 +2452,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		} else {
 			editorBlock = 2 + editorHeight
 		}
+	} else if len(promptBlock) > 0 {
+		editorBlock = len(promptBlock)
 	}
 	visible := rows - (editorBlock + len(compLines) + footerHeight + widgetHeight + pendingHeight + tabHeight)
 	if visible < 1 {
@@ -2731,6 +2751,21 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			outRows = append(outRows, wl)
 		}
 	}
+	if len(promptBlock) > 0 {
+		for i, pl := range promptBlock {
+			if markdown.VisibleWidth(pl) > cols {
+				pl = markdown.Truncate(pl, cols)
+			}
+			if i == 0 {
+				outRows = append(outRows, Paint(pl, s.footerCode(), s.colors))
+				continue
+			}
+			if s.colors && pl != "" {
+				pl = Paint(pl, s.theme.Text, true)
+			}
+			outRows = append(outRows, pl)
+		}
+	}
 	if tabLine != "" {
 		outRows = append(outRows, tabLine)
 		row := len(outRows)
@@ -2817,6 +2852,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		outRows = append(outRows, cl)
 	}
 	footerStartRow := len(outRows) + 1
+	if observing && sepOffset >= 0 {
+		s.subPromptRuleRow = footerStartRow + sepOffset
+	}
 	if uiSnap.footer != "" && !observing {
 		s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	}

@@ -19,6 +19,7 @@ import (
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 	welog "github.com/azorg/we/internal/log"
+	"github.com/azorg/we/internal/redact"
 )
 
 func TestSubagentRunnerBudgetsDepthAndLogs(t *testing.T) {
@@ -239,10 +240,12 @@ func TestSubagentRunnerEmitsEvents(t *testing.T) {
 	cfg.DefaultModel = "mock/m1"
 	cfg.SubagentMaxDepth = 1
 	roles := []agent.Role{{Name: "helper"}}
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	red := redact.NewDefault()
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, red, roles, true, true, nil, nil)
 	var events []core.Event
+	rawPrompt := "check alice@example.com"
 	if _, err := runner(context.Background(), core.SubagentRequest{
-		Role: "helper", Prompt: "x", ParentModel: "mock/m1", ID: "s1",
+		Role: "helper", Prompt: rawPrompt, ParentModel: "mock/m1", ID: "s1",
 		Emit: func(ev core.Event) { events = append(events, ev) },
 	}); err != nil {
 		t.Fatalf("subagent error: %v", err)
@@ -274,8 +277,9 @@ func TestSubagentRunnerEmitsEvents(t *testing.T) {
 	if turnEnds == 0 {
 		t.Errorf("no transcript events tagged with the subagent identity: %+v", events)
 	}
-	if start.ID != "s1" || start.ParentID != "" || start.Role != "helper" || start.Model != "mock/m1" {
-		t.Errorf("subagent_start = %+v", start)
+	if start.ID != "s1" || start.ParentID != "" || start.Role != "helper" || start.Prompt == rawPrompt ||
+		start.Prompt == "" || strings.Contains(start.Prompt, "alice@example.com") || start.Model != "mock/m1" {
+		t.Errorf("subagent_start = %+v, want redacted prompt task", start)
 	}
 	if start.Status != "running" || start.Depth != 1 || start.Step != 0 || start.MaxSteps <= 0 {
 		t.Errorf("subagent_start state = %+v, want running/depth 1/step 0/max-steps > 0", start)

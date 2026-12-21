@@ -498,12 +498,14 @@ func TestSubagentKeybindingDefaults(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	kb := LoadKeybindings("")
 	for key, action := range map[string]string{
-		"alt+a": "app.subagent.picker",
-		"alt+]": "app.subagent.next",
-		"alt+[": "app.subagent.prev",
-		"alt+1": "app.subagent.tab1",
-		"alt+2": "app.subagent.tab2",
-		"alt+9": "app.subagent.tab9",
+		"alt+a":    "app.subagent.picker",
+		"alt+]":    "app.subagent.next",
+		"alt+[":    "app.subagent.prev",
+		"alt+1":    "app.subagent.tab1",
+		"alt+2":    "app.subagent.tab2",
+		"alt+9":    "app.subagent.tab9",
+		"alt+down": "app.subagent.prompt",
+		"alt+w":    "app.subagent.close",
 	} {
 		if got := kb.Action(key); got != action {
 			t.Errorf("%s = %q, want %q", key, got, action)
@@ -552,7 +554,6 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 	// Check the logical frame grid (s.lastFrame), not the differential
 	// escape-code stream: the bottom-docked block must be identical on
 	// every tab, with the tab bar at a fixed row from the bottom.
-	rule := strings.Repeat("─", 80)
 	prevTabRow := -1
 	for _, tab := range []string{"", "s1", "s2"} {
 		s.selectSubagentTab(tab)
@@ -579,7 +580,7 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 		// SEPARATOR: full-width rule directly above the tab bar on a
 		// subagent observation tab only (REQ-TUI-034). Main has exactly the
 		// two editor rules (SPEC-T §2.1.4) and no extra separator rule.
-		rules := ruleIndexes(frame, rule)
+		rules := subagentRuleRows(frame, 80)
 		if tab == "" {
 			if len(rules) != 2 {
 				t.Errorf("main tab: want only the two editor rules, got rows %v: %q", rules, frame)
@@ -600,12 +601,31 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 	}
 }
 
-// ruleIndexes returns the frame rows holding exactly the given horizontal
-// rule (the editor rules and the observation separator have the same shape).
-func ruleIndexes(lines []string, rule string) []int {
+// subagentRuleRows returns frame rows that are full-width rules: plain editor
+// rules or the labeled observation rules ("─ expand ─…", "─ hide ─…",
+// "─ prompt ─…").
+func subagentRuleRows(lines []string, cols int) []int {
 	var rows []int
+	plain := strings.Repeat("─", cols)
 	for i, ln := range lines {
-		if ln == rule {
+		if markdown.VisibleWidth(ln) != cols {
+			continue
+		}
+		if ln == plain {
+			rows = append(rows, i)
+			continue
+		}
+		if !strings.HasPrefix(ln, "─ ") {
+			continue
+		}
+		rest := ln[len("─ "):]
+		idx := strings.IndexByte(rest, ' ')
+		if idx < 0 {
+			continue
+		}
+		label := rest[:idx]
+		tail := rest[idx+1:]
+		if (label == "expand" || label == "hide" || label == "prompt") && strings.Trim(tail, "─") == "" {
 			rows = append(rows, i)
 		}
 	}
@@ -658,7 +678,6 @@ func TestSubagentTabBarDockedInCompactLayout(t *testing.T) {
 	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Step: 1, MaxSteps: 3})
 	s.colors = false
 	const cols, rows = 60, 20
-	rule := strings.Repeat("─", cols)
 	prevTabRow := -1
 	for _, tab := range []string{"", "s1"} {
 		s.selectSubagentTab(tab)
@@ -687,7 +706,7 @@ func TestSubagentTabBarDockedInCompactLayout(t *testing.T) {
 			t.Errorf("tab %q: tab bar moved (row %d, was %d) in compact layout", tab, tabIdx, prevTabRow)
 		}
 		prevTabRow = tabIdx
-		rules := ruleIndexes(frame, rule)
+		rules := subagentRuleRows(frame, cols)
 		if tab == "" {
 			if len(rules) != 2 {
 				t.Errorf("main compact tab: want only the two editor rules, got rows %v: %q", rules, frame)
@@ -695,6 +714,167 @@ func TestSubagentTabBarDockedInCompactLayout(t *testing.T) {
 		} else if len(rules) != 1 || rules[0] != tabIdx-1 {
 			t.Errorf("compact tab %q: observation tab must show the separator rule directly above the tab bar (rules=%v, tab=%d)", tab, rules, tabIdx)
 		}
+	}
+}
+
+func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "inspect the repository\nand report findings"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer", Prompt: "second task prompt"})
+	s.colors = false
+	render := func(tab string, cols, rows int) []string {
+		t.Helper()
+		s.selectSubagentTab(tab)
+		f, err := os.CreateTemp(t.TempDir(), "prompt-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		s.renderRawAt(f, s.editBuffer, cols, rows)
+		return append([]string(nil), s.lastFrame...)
+	}
+	findTab := func(frame []string) int {
+		for i, ln := range frame {
+			if strings.Contains(ln, "1 main") && strings.Contains(ln, "s1") {
+				return i
+			}
+		}
+		t.Fatalf("tab bar missing in frame: %q", frame)
+		return -1
+	}
+
+	frame := render("s1", 80, 24)
+	tabIdx := findTab(frame)
+	if tabIdx != 21 {
+		t.Fatalf("tab bar row = %d, want 21", tabIdx)
+	}
+	if !strings.HasPrefix(frame[tabIdx-1], "─ expand ") {
+		t.Errorf("collapsed prompt rule = %q, want labeled expand rule directly above tab bar", frame[tabIdx-1])
+	}
+	if s.subPromptRuleRow != tabIdx {
+		t.Errorf("prompt rule hit row = %d, want %d", s.subPromptRuleRow, tabIdx)
+	}
+	if joined := strings.Join(frame, "\n"); strings.Contains(joined, "inspect the repository") {
+		t.Errorf("collapsed prompt panel rendered prompt text: %q", frame)
+	}
+
+	s.handleKeyName(context.Background(), "alt+down", 0, nil)
+	if !s.subPromptExpanded {
+		t.Fatal("Alt+Down did not expand the prompt panel")
+	}
+	frame = render("s1", 80, 24)
+	tabIdx = findTab(frame)
+	if tabIdx != 21 {
+		t.Errorf("expanded prompt moved tab bar to row %d, want 21", tabIdx)
+	}
+	if !strings.HasPrefix(frame[tabIdx-1], "─ hide ") {
+		t.Errorf("expanded bottom rule = %q, want labeled hide rule directly above tab bar", frame[tabIdx-1])
+	}
+	topIdx := -1
+	for i := tabIdx - 2; i >= 0; i-- {
+		if strings.HasPrefix(frame[i], "─ prompt ") {
+			topIdx = i
+			break
+		}
+	}
+	if topIdx < 0 {
+		t.Fatalf("expanded prompt top rule missing above tab bar: %q", frame)
+	}
+	rules := subagentRuleRows(frame, 80)
+	if len(rules) != 2 || rules[0] != topIdx || rules[1] != tabIdx-1 {
+		t.Errorf("expanded prompt rules = %v, want [%d %d]", rules, topIdx, tabIdx-1)
+	}
+	between := strings.Join(frame[topIdx+1:tabIdx-1], "\n")
+	for _, want := range []string{"inspect the repository", "and report findings"} {
+		if !strings.Contains(between, want) {
+			t.Errorf("expanded prompt missing %q between rules: %q", want, between)
+		}
+	}
+	if s.subPromptRuleRow != tabIdx {
+		t.Errorf("expanded prompt rule hit row = %d, want %d", s.subPromptRuleRow, tabIdx)
+	}
+
+	// Mouse click on the lower rule collapses the prompt.
+	s.handleMouse(0, 1, s.subPromptRuleRow, true, nil)
+	if s.subPromptExpanded {
+		t.Errorf("mouse click on lower rule did not collapse prompt")
+	}
+	frame = render("s1", 80, 24)
+	if !strings.HasPrefix(frame[findTab(frame)-1], "─ expand ") {
+		t.Errorf("collapsed after click rule = %q", frame[findTab(frame)-1])
+	}
+
+	// Expanded state persists across subagent tabs and shows each prompt.
+	s.handleKeyName(context.Background(), "alt+down", 0, nil)
+	frame = render("s2", 80, 24)
+	if strings.Join(frame, "\n") == "" || !strings.Contains(strings.Join(frame, "\n"), "second task prompt") {
+		t.Errorf("expanded prompt on s2 missing task text: %q", frame)
+	}
+	if !strings.HasPrefix(frame[findTab(frame)-1], "─ hide ") {
+		t.Errorf("s2 expanded bottom rule = %q", frame[findTab(frame)-1])
+	}
+
+	s.resetSubagents()
+	if s.subPromptExpanded {
+		t.Errorf("resetSubagents did not collapse prompt panel")
+	}
+}
+
+func TestSubagentCloseFinishedTabs(t *testing.T) {
+	s := newSubagentTestSession(t)
+	finish := func(id, role, status string) {
+		s.handleStreamEvent(core.Event{
+			Type: core.EventSubagentEnd, AgentID: id, AgentRole: role,
+			Subagent: &core.SubagentInfo{ID: id, Role: role, Model: "p/m", Depth: 1, Status: status, MaxSteps: 5},
+		})
+	}
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "one"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer", Prompt: "two"})
+	finish("s1", "helper", "done")
+
+	// Active finished tab closes and returns to main.
+	s.selectSubagentTab("s1")
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if s.observing != "" {
+		t.Errorf("closing observed finished tab left observing=%q", s.observing)
+	}
+	if s.subagentByID("s1") != nil {
+		t.Errorf("closed subagent s1 still in state")
+	}
+	if len(s.subagentOrder) != 1 || s.subagentOrder[0] != "s2" {
+		t.Errorf("subagent order after closing s1 = %v, want [s2]", s.subagentOrder)
+	}
+
+	// A running subagent tab cannot be closed.
+	s.selectSubagentTab("s2")
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if s.observing != "s2" || s.subagentByID("s2") == nil {
+		t.Errorf("running subagent tab was closed: observing=%q order=%v", s.observing, s.subagentOrder)
+	}
+
+	// On main, the action closes all finished subagent tabs.
+	finish("s2", "reviewer", "error")
+	s.selectSubagentTab("")
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if len(s.subagentOrder) != 0 || s.subagentByID("s2") != nil {
+		t.Errorf("main close finished left order=%v", s.subagentOrder)
+	}
+	if s.subPromptExpanded {
+		t.Errorf("closing all tabs did not collapse prompt panel")
+	}
+
+	// A parent with a running nested child is not fully finished and stays.
+	startSubagent(t, s, core.SubagentInfo{ID: "s3", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s3.1", Role: "reviewer"})
+	finish("s3", "helper", "done")
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if len(s.subagentOrder) != 2 {
+		t.Errorf("parent with running child was closed: order=%v", s.subagentOrder)
+	}
+	finish("s3.1", "reviewer", "done")
+	s.handleKeyName(context.Background(), "alt+w", 0, nil)
+	if len(s.subagentOrder) != 0 {
+		t.Errorf("finished nested tabs not closed: order=%v", s.subagentOrder)
 	}
 }
 

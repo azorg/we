@@ -79,6 +79,8 @@ var keyActions = []string{
 	"app.subagent.tab7",
 	"app.subagent.tab8",
 	"app.subagent.tab9",
+	"app.subagent.prompt",
+	"app.subagent.close",
 }
 
 var keyActionDesc = map[string]string{
@@ -144,6 +146,8 @@ var keyActionDesc = map[string]string{
 	"app.subagent.tab7":             "switch to subagent tab 7 (alt+7)",
 	"app.subagent.tab8":             "switch to subagent tab 8 (alt+8)",
 	"app.subagent.tab9":             "switch to subagent tab 9 (alt+9)",
+	"app.subagent.prompt":           "toggle subagent task prompt (alt+down)",
+	"app.subagent.close":            "close finished subagent tab(s) (alt+w)",
 }
 
 var defaultKeybindings = map[string][]string{
@@ -209,6 +213,8 @@ var defaultKeybindings = map[string][]string{
 	"app.subagent.tab7":             {"alt+7"},
 	"app.subagent.tab8":             {"alt+8"},
 	"app.subagent.tab9":             {"alt+9"},
+	"app.subagent.prompt":           {"alt+down"},
+	"app.subagent.close":            {"alt+w"},
 }
 
 // Keybindings maps action ids to key combinations.

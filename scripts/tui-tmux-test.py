@@ -153,19 +153,41 @@ def rule_rows(lines, width):
     return rows
 
 
+def is_rule_line(line, width):
+    """Return True for a full-width rule, plain or labeled (expand/hide/prompt)."""
+    if visible_len(line) != width:
+        return False
+    if line == "─" * width:
+        return True
+    for label in ("expand", "hide", "prompt"):
+        prefix = f"─ {label} "
+        if line.startswith(prefix) and set(line[len(prefix):]) <= {"─"}:
+            return True
+    return False
+
+
+def subagent_rule_rows(lines, width):
+    """Return rows of full-width rules including labeled observation rules."""
+    rows = []
+    for i, l in enumerate(lines):
+        if is_rule_line(strip_ansi(l), width):
+            rows.append(i)
+    return rows
+
+
 def dock_separator_row(lines, width):
     """Return the row of the bottom-docked subagent separator rule, or -1.
 
     A subagent observation tab separates the subagent transcript from the
     bottom-docked block (tab bar + observation footer) with a full-width rule
-    placed directly above the tab bar (REQ-TUI-034). The main tab has no such
-    rule: the tab bar is docked at the same row there, but the line above it
-    is the editor rule / transcript.
+    placed directly above the tab bar (REQ-TUI-034). The lower rule carries an
+    `expand` or `hide` label toggling the task prompt panel (REQ-TUI-035).
+    The main tab has no such rule: the tab bar is docked at the same row
+    there, but the line above it is the editor rule / transcript.
     """
     plain = [strip_ansi(l) for l in lines]
-    rule = "─" * width
     for i, l in enumerate(plain):
-        if l != rule:
+        if not is_rule_line(l, width):
             continue
         if i + 1 < len(plain) and plain[i + 1].lstrip().startswith("1 main |"):
             return i
@@ -2726,12 +2748,14 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "read-only subagent tab footer",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-047 observation layout wider than 80")
-            rules = rule_rows(lines, 80)
+            rules = subagent_rule_rows(lines, 80)
             sep = dock_separator_row(lines, 80)
             tab_row = subagent_tab_row(lines)
             check(sep >= 0, f"UI-047 observation view missing the REQ-TUI-034 separator above the tab bar: rules={rules}")
             check(rules == [sep],
                   f"UI-047 observation view must show only the REQ-TUI-034 footer rule, no editor rules: {rules}")
+            check(strip_ansi(lines[sep]).startswith("─ expand "),
+                  f"UI-047 collapsed prompt rule must be labeled expand: {strip_ansi(lines[sep])!r}")
             check(tab_row == sep + 1,
                   f"UI-047 observation separator must sit directly above the tab bar: sep={sep}, tab={tab_row}")
             check(tab_row == len(lines) - 3,
@@ -2788,6 +2812,215 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session(session)
             mock.close()
     record("UI-047", ui047)
+
+    # UI-057 subagent task prompt panel: expand/collapse above the tab bar
+    def ui057():
+        mock = MockSubagentLLM()
+        session = "wesub57"
+        sub_agent = os.path.join(work, "agent_sub57")
+        sessions_dir = os.path.join(work, "sessions_sub57")
+        os.makedirs(os.path.join(sub_agent, "agents"), exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(sub_agent, "agents", "helper.md"), "w") as f:
+            f.write("---\nname: helper\ndescription: helper role\n---\nBe brief.\n")
+        with open(os.path.join(sub_agent, "agents", "reviewer.md"), "w") as f:
+            f.write("---\nname: reviewer\ndescription: reviewer role\n---\nReview.\n")
+        with open(os.path.join(sub_agent, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 5\n")
+        with open(os.path.join(sub_agent, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(sub_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="delegate work")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:2/2" in l for l in ls)
+                and any("1 main | 2 s1 helper ● | 3 s2 reviewer ●" in l for l in ls),
+                10,
+                "subagents start for prompt check",
+            )
+            tmux.send(session, key="M-a")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
+                and any("s2 reviewer" in l for l in ls),
+                5,
+                "subagent picker for prompt check",
+            )
+            tmux.send(session, key="Down")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("sub:s2  role:reviewer" in l for l in ls)
+                and any("─ expand " in l for l in ls),
+                5,
+                "collapsed subagent prompt rule",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-057 collapsed layout wider than 80")
+            sep = dock_separator_row(lines, 80)
+            tab_row = subagent_tab_row(lines)
+            check(sep >= 0 and tab_row == sep + 1, f"UI-057 collapsed separator/tab rows wrong: sep={sep} tab={tab_row}")
+            check(tab_row == len(lines) - 3, f"UI-057 tab bar must stay third from bottom: {tab_row}/{len(lines)}")
+            check("second task" not in "\n".join(lines), "UI-057 collapsed prompt leaked task text")
+            tmux.send(session, text="\x1b[1;3B")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("─ prompt " in l for l in ls)
+                and any("─ hide " in l for l in ls)
+                and any("second task" in l for l in ls),
+                5,
+                "expanded subagent prompt panel",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-057 expanded layout wider than 80")
+            rules = subagent_rule_rows(lines, 80)
+            check(len(rules) == 2, f"UI-057 expanded prompt must show two rules, got {rules}")
+            check(strip_ansi(lines[rules[0]]).startswith("─ prompt "), f"UI-057 top rule label wrong: {strip_ansi(lines[rules[0]])!r}")
+            check(strip_ansi(lines[rules[1]]).startswith("─ hide "), f"UI-057 bottom rule label wrong: {strip_ansi(lines[rules[1]])!r}")
+            tab_row2 = subagent_tab_row(lines)
+            check(tab_row2 == rules[1] + 1, f"UI-057 bottom rule must sit directly above tab bar: rule={rules[1]} tab={tab_row2}")
+            check(tab_row2 == tab_row, f"UI-057 expanded prompt moved tab bar: {tab_row} -> {tab_row2}")
+            between = "\n".join(strip_ansi(l) for l in lines[rules[0] + 1:rules[1]])
+            check("second task" in between, f"UI-057 prompt text is not between the two rules: {between!r}")
+            tmux.send(session, text="\x1b[1;3B")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("─ expand " in l for l in ls)
+                and not any("─ prompt " in l for l in ls)
+                and not any("second task" in l for l in ls),
+                5,
+                "collapsed subagent prompt panel",
+            )
+            check(subagent_tab_row(lines) == tab_row, "UI-057 tab bar moved after collapse")
+            save_artifact("UI-057", session)
+            return "subagent task prompt: collapsed expand rule -> Alt+Down expanded two rules (prompt between) -> collapsed, tab bar fixed third from bottom"
+        finally:
+            mock.release_first.set()
+            mock.release_second.set()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+    record("UI-057", ui057)
+
+    # UI-058 close finished subagent tabs; running tabs stay
+    def ui058():
+        mock = MockSubagentLLM()
+        session = "wesub58"
+        sub_agent = os.path.join(work, "agent_sub58")
+        sessions_dir = os.path.join(work, "sessions_sub58")
+        os.makedirs(os.path.join(sub_agent, "agents"), exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(sub_agent, "agents", "helper.md"), "w") as f:
+            f.write("---\nname: helper\ndescription: helper role\n---\nBe brief.\n")
+        with open(os.path.join(sub_agent, "agents", "reviewer.md"), "w") as f:
+            f.write("---\nname: reviewer\ndescription: reviewer role\n---\nReview.\n")
+        with open(os.path.join(sub_agent, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 5\n")
+        with open(os.path.join(sub_agent, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        try:
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(sub_agent)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="delegate work")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:2/2" in l for l in ls)
+                and any("1 main | 2 s1 helper ● | 3 s2 reviewer ●" in l for l in ls),
+                10,
+                "subagents start for close check",
+            )
+            mock.release_first.set()
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:1/2" in l for l in ls)
+                and any("1 main | 2 s1 helper ✓ | 3 s2 reviewer ●" in l for l in ls),
+                10,
+                "first subagent finished for close check",
+            )
+            tmux.send(session, key="M-a")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
+                and any("s1 helper" in l for l in ls),
+                5,
+                "picker for close check",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:s1  role:helper" in l for l in ls),
+                5,
+                "observed finished subagent s1",
+            )
+            tmux.send(session, key="M-w")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any(l.startswith("dir:") for l in ls)
+                and not any("s1 helper" in l for l in ls)
+                and any("1 main | 2 s2 reviewer ●" in l for l in ls),
+                5,
+                "finished s1 tab closed and main restored",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-058 closed layout wider than 80")
+            # A running tab must not close.
+            tmux.send(session, key="M-a")
+            tmux.wait_until(
+                session,
+                lambda ls: any(l.strip().startswith("subagents>") for l in ls)
+                and any("s2 reviewer" in l for l in ls),
+                5,
+                "picker for running subagent",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("sub:s2  role:reviewer" in l for l in ls),
+                5,
+                "observed running subagent s2",
+            )
+            tmux.send(session, key="M-w")
+            time.sleep(0.3)
+            lines = tmux.capture(session)
+            check(any("sub:s2  role:reviewer" in l for l in lines)
+                  and any("1 main | 2 s2 reviewer ●" in l for l in lines),
+                  "UI-058 running subagent tab was closed")
+            save_artifact("UI-058", session)
+            return "finished s1 tab closed via Alt+W (returns main, s2 stays); running s2 tab refused"
+        finally:
+            mock.release_first.set()
+            mock.release_second.set()
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+    record("UI-058", ui058)
 
     # UI-056 /pwd, /ls with ls arguments and recursive @ completion
     def ui056():

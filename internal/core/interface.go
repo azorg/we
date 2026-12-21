@@ -171,6 +171,10 @@ type SubagentInfo struct {
 	// Role is the subagent role name.
 	Role string
 
+	// Prompt is the task text given to the subagent (masked by the session
+	// redaction engine before display in the observation tab).
+	Prompt string
+
 	// Model is the resolved provider/model reference of the subagent.
 	Model string
 

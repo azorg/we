@@ -63,6 +63,8 @@ func (s *session) resetSubagents() {
 	s.subagents = nil
 	s.subagentOrder = nil
 	s.observing = ""
+	s.subPromptExpanded = false
+	s.subPromptRuleRow = 0
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	s.subBadgeFooterLine = 0
 	s.tabHits = nil
@@ -279,8 +281,12 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 	case core.EventSubagentEnd:
 		s.flushSubagentStreams(st, ev.Delta)
 		if ev.Subagent != nil {
+			prevPrompt := st.info.Prompt
 			st.info = *ev.Subagent
 			st.info.ID = id
+			if st.info.Prompt == "" {
+				st.info.Prompt = prevPrompt
+			}
 			st.usage = ev.Subagent.Usage
 		}
 		if ev.AgentRole != "" && strings.TrimSpace(st.info.Role) == "" {
@@ -335,6 +341,157 @@ func (s *session) handleSubagentEvent(ev core.Event) {
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
 	}
+}
+
+// subagentTerminalStatus reports whether a subagent has fully finished and
+// its observation tab may be closed (REQ-TUI-036).
+func subagentTerminalStatus(status string) bool {
+	switch status {
+	case "done", "error", "timeout", "aborted":
+		return true
+	}
+	return false
+}
+
+// subagentTabClosable reports whether the subagent tab and its nested
+// descendants are all in a terminal status.
+func (s *session) subagentTabClosable(id string) bool {
+	st := s.subagentByID(id)
+	if st == nil || !subagentTerminalStatus(subagentStatus(st)) {
+		return false
+	}
+	for _, other := range s.subagentOrder {
+		if !strings.HasPrefix(other, id+".") {
+			continue
+		}
+		ost := s.subagentByID(other)
+		if ost != nil && !subagentTerminalStatus(subagentStatus(ost)) {
+			return false
+		}
+	}
+	return true
+}
+
+// closeSubagentTab removes one finished subagent (and its finished nested
+// descendants) from the observation tabs and picker (REQ-TUI-036).
+func (s *session) closeSubagentTab(id string) bool {
+	if id == "" || !s.subagentTabClosable(id) {
+		return false
+	}
+	removed := false
+	kept := make([]string, 0, len(s.subagentOrder))
+	for _, existing := range s.subagentOrder {
+		if existing == id || strings.HasPrefix(existing, id+".") {
+			delete(s.subagents, existing)
+			removed = true
+			continue
+		}
+		kept = append(kept, existing)
+	}
+	if !removed {
+		return false
+	}
+	s.subagentOrder = kept
+	if s.observing == id || strings.HasPrefix(s.observing, id+".") {
+		s.observing = ""
+		s.scroll = 0
+		if s.searchOpen {
+			s.searchIdx = 0
+			s.updateSearchMatches()
+		}
+	}
+	if len(s.subagentOrder) == 0 {
+		s.subPromptExpanded = false
+	}
+	if s.picker == "subagents" {
+		s.refreshSubagentPicker("")
+	}
+	return true
+}
+
+// closeActiveSubagentTab closes the observed finished subagent tab, or (on
+// the main tab) every finished subagent tab (REQ-TUI-036).
+func (s *session) closeActiveSubagentTab() bool {
+	if s.observing != "" {
+		return s.closeSubagentTab(s.observing)
+	}
+	closed := false
+	ids := append([]string(nil), s.subagentOrder...)
+	for _, id := range ids {
+		if s.subagentByID(id) == nil {
+			continue
+		}
+		if s.closeSubagentTab(id) {
+			closed = true
+		}
+	}
+	return closed
+}
+
+// toggleSubagentPrompt expands or collapses the task prompt panel on the
+// observed subagent tab (REQ-TUI-035).
+func (s *session) toggleSubagentPrompt() {
+	if s.observing == "" {
+		return
+	}
+	s.subPromptExpanded = !s.subPromptExpanded
+}
+
+// subagentPromptRuleLine builds a full-width horizontal rule with an optional
+// left label ("expand"/"hide"/"prompt").
+func subagentPromptRuleLine(cols int, label string) string {
+	if cols < 1 {
+		return ""
+	}
+	if label == "" {
+		return strings.Repeat("─", cols)
+	}
+	prefix := "─ " + label + " "
+	if markdown.VisibleWidth(prefix) >= cols {
+		return markdown.Truncate(prefix, cols)
+	}
+	return prefix + strings.Repeat("─", cols-markdown.VisibleWidth(prefix))
+}
+
+// subagentPromptContentLines wraps the task prompt into visual lines bounded
+// by cols and maxLines (REQ-TUI-035).
+func (s *session) subagentPromptContentLines(st *subagentState, cols, maxLines int) []string {
+	prompt := ""
+	if st != nil {
+		prompt = st.info.Prompt
+	}
+	if cols < 1 {
+		cols = 1
+	}
+	var lines []string
+	for _, part := range strings.Split(strings.TrimRight(prompt, "\n"), "\n") {
+		part = sanitize(part)
+		if part == "" {
+			lines = append(lines, "")
+			continue
+		}
+		wrapped := markdown.Wrap(part, cols)
+		if len(wrapped) == 0 {
+			lines = append(lines, "")
+			continue
+		}
+		for _, wl := range wrapped {
+			lines = append(lines, markdown.Truncate(wl, cols))
+		}
+	}
+	if len(lines) == 0 || (len(lines) == 1 && strings.TrimSpace(prompt) == "") {
+		lines = []string{"(no prompt)"}
+	}
+	if maxLines > 0 && len(lines) > maxLines {
+		if maxLines == 1 {
+			return []string{fmt.Sprintf("… +%d more lines", len(lines))}
+		}
+		keep := maxLines - 1
+		out := append([]string(nil), lines[:keep]...)
+		out = append(out, fmt.Sprintf("… +%d more lines", len(lines)-keep))
+		return out
+	}
+	return lines
 }
 
 func (s *session) subagentRunningCount() int {

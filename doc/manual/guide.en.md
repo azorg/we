@@ -620,7 +620,14 @@ subagent transcript, `Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab
 directly (`1` is main), and `Esc` returns to the main tab. On a subagent
 tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
 available); the observation footer shows `sub:`, role, model, status, step,
-time and counters/rate/cost. Transcripts are kept in memory only (up to
+time and counters/rate/cost. The subagent task prompt is shown in the editor
+area: collapsed it is a single `─ expand ─…` rule above the tab bar, expanded
+it is two rules `─ prompt ─…` and `─ hide ─…` with the task text between
+them; toggle with `Alt+Down` (`app.subagent.prompt`) or by clicking the lower
+rule (`expand`/`hide`). Finished subagent tabs can be closed with `Alt+W`
+(`app.subagent.close`): on a subagent tab it closes that tab and returns to
+main, on main it closes all finished tabs; a running subagent tab is not
+closed. Transcripts are kept in memory only (up to
 2000 lines per subagent) and cleared when the turn ends; the session keeps
 the final text and usage. Multiple subagents can run in parallel
 (`limits.parallel-subagents`): approvals for `agent` calls are requested

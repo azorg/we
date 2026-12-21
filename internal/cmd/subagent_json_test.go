@@ -14,7 +14,7 @@ import (
 func TestJSONSubagentEventsAndIdentity(t *testing.T) {
 	var buf bytes.Buffer
 	w := newJSONEventWriter(&buf)
-	start := &core.SubagentInfo{ID: "s1", Role: "helper", Model: "mock/m1", Depth: 1, Status: "running", MaxSteps: 4}
+	start := &core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "do work", Model: "mock/m1", Depth: 1, Status: "running", MaxSteps: 4}
 	end := &core.SubagentInfo{
 		ID: "s1", Role: "helper", Model: "mock/m1", Depth: 1, Status: "done", Step: 2, MaxSteps: 4,
 		Usage: core.Usage{InputTokens: 11, OutputTokens: 7, TotalTokens: 18, RequestBytes: 10, ResponseBytes: 20, Cost: 0.25, CostKnown: true, Currency: "USD"},
@@ -45,7 +45,7 @@ func TestJSONSubagentEventsAndIdentity(t *testing.T) {
 		}
 	}
 	startInfo, _ := records[0]["subagent"].(map[string]any)
-	if startInfo["id"] != "s1" || startInfo["role"] != "helper" || startInfo["model"] != "mock/m1" || startInfo["status"] != "running" {
+	if startInfo["id"] != "s1" || startInfo["role"] != "helper" || startInfo["prompt"] != "do work" || startInfo["model"] != "mock/m1" || startInfo["status"] != "running" {
 		t.Errorf("subagent_start snapshot = %v", startInfo)
 	}
 	endInfo, _ := records[3]["subagent"].(map[string]any)

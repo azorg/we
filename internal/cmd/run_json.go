@@ -61,6 +61,7 @@ func subagentJSON(info *core.SubagentInfo) map[string]any {
 		"id":        info.ID,
 		"parent_id": info.ParentID,
 		"role":      info.Role,
+		"prompt":    info.Prompt,
 		"model":     info.Model,
 		"depth":     info.Depth,
 		"status":    info.Status,

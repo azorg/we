@@ -1104,6 +1104,7 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			"app.subagent.tab1", "app.subagent.tab2", "app.subagent.tab3",
 			"app.subagent.tab4", "app.subagent.tab5", "app.subagent.tab6",
 			"app.subagent.tab7", "app.subagent.tab8", "app.subagent.tab9",
+			"app.subagent.prompt", "app.subagent.close",
 			"app.tool.toggle", "app.thinking.toggle", "app.search",
 			"app.scroll.top", "app.scroll.bottom",
 			"tui.altScreen.pageUp", "tui.altScreen.pageDown",
@@ -1338,6 +1339,10 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.selectSubagentTabNumber(8)
 	case "app.subagent.tab9":
 		s.selectSubagentTabNumber(9)
+	case "app.subagent.prompt":
+		s.toggleSubagentPrompt()
+	case "app.subagent.close":
+		s.closeActiveSubagentTab()
 	default:
 		if key != "up" && key != "down" {
 			s.resetPreferredCol()
@@ -1710,6 +1715,12 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 				return
 			}
 		}
+	}
+	// Left click on the lower observation rule toggles the subagent task
+	// prompt panel (REQ-TUI-035).
+	if button&3 == 0 && s.observing != "" && s.subPromptRuleRow > 0 && y == s.subPromptRuleRow {
+		s.toggleSubagentPrompt()
+		return
 	}
 	// Left click on the jump-to-latest indicator returns to the live tail
 	// (pi behavior).
