@@ -685,7 +685,8 @@ subagent transcript, `Tab`/`Shift+Tab` (while observing) and
 main), and `Esc` returns to the main tab. On a subagent
 tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
 available); the observation footer shows `sub:`, role, model, status, step,
-time and counters/rate/cost. The subagent task prompt is shown in the editor
+time and metrics in the uniform order `tok/s`, `RXtok:`, `TXtok:`, `TX:`,
+`RX:`, `cost:`. The subagent task prompt is shown in the editor
 area: collapsed it is a single `─ expand ─…` rule above the tab bar, expanded
 it is two rules `─ prompt ─…` and `─ hide ─…` with the task text between
 them; toggle with `Alt+Down` (`app.subagent.prompt`) or by clicking the lower

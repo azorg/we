@@ -2,6 +2,44 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <tui-metric-order> — единый порядок метрик в футерах и пикере (`D-132`)
+
+- Замечание Автора: `tok/s` в футере main и субагента стоял на разных
+  позициях; решение — «Главное однообразие. Давай по варианту 1. Поправь
+  спецификацию/ADR. Остальные метрики выведи тоже однообразно, насколько
+  это возможно». Первопричина — несогласованность `SPEC-T` §2.1.9 /
+  `ADR-0026` §3.5 / `D-105` (main — `Working  <rate>  RXtok:…`, футер
+  наблюдения — `RXtok:…  TX/RX  <rate>  cost:`, пикер —
+  `RXtok:  TXtok:  <rate>  TX/RX`).
+- Единый порядок метрик во всех поверхностях (`D-132`): `<rate>tok/s` →
+  `RXtok:<out>` → `TXtok:<in>` → `TX:<..>` → `RX:<..>` → `cost:<..>`;
+  `tok/s` — непосредственно перед `RXtok:`, поля опускаются без
+  изменения порядка (fit-or-drop).
+- Код: `internal/tui/subagent.go` — `subagentPickerItem` (rate перед
+  RXtok/TXtok), `fullObservationFooterLine2` (rate первым перед RXtok;
+  TX/RX и cost — хвостовые; hit-зона `Alt+W:close` пересчитана),
+  `compactObservationFooterLine` (rate + RXtok + TXtok, хвостовой дроп
+  `TXtok:` → `RXtok:` → `<rate>`).
+- Тесты: новый `TestMetricOrderUniformAcrossFootersAndPicker`
+  (`internal/tui/subagent_test.go`) сверяет порядок в main busy/input,
+  компактном main, полном/компактном футере наблюдения и пикере;
+  обновлены ожидания порядка/компактного футера в
+  `TestSubagentTabBarAndObservationFooter`;
+  `TestSubagentObservationFooterMandatoryFieldsAndOptionalFit` прошёл без
+  изменений ожиданий.
+- Документы: `SPEC.md` (`REQ-TUI-027/031/032`), `SPEC-T` §2.1.9 (общий
+  словарь форматов, б/в), `ADR-0026` (§3.4/§3.5 отметки, §8),
+  `DECISIONS.md` `D-132`, `guide.{ru,en}.md`,
+  `.agents/skills/we-tui-testing/SKILL.md`.
+- Проверки: `go test ./... -count=1` PASS; `make tui-tmux-check` PASS
+  (59/59, `build/tui-tmux/report.json`); `make trace-check arch-check
+  code-docrefs blanklines-check sast-gate go-check idea-check` PASS;
+  `make docs-i18n-check` PASS; полный `make check` остановлен на
+  `glossary-check` из-за параллельного WIP в `guide.en.md:777,790`
+  (дублированный абзац не из этого изменения).
+- Push не выполнялся (`D-07`).
+
+
 ## 2026-12-22 [Вт] (AI-ассистент) <tui-subagent-hint> — наблюдение субагента: `Tab`/`Shift+Tab` и кликабельная подсказка `Alt+W:close`
 
 - `REQ-TUI-032`/`REQ-TUI-036` (SPEC-T §2.1.9): в read-only наблюдении

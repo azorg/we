@@ -214,8 +214,10 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   метрики, сохранение выбора по id, `Enter` — наблюдение, `Esc` — назад);
   read-only вкладка субагента (редактор скрыт, ввод игнорируется,
   `Ctrl+O`/прокрутка, `Esc` — main) с полным/компактным футером
-  наблюдения (`sub:/role:/model:/status:/step:/time:`, `RXtok:/TXtok:/
-  TX:/RX:/tok/s/cost:`, подсказка `read-only  Esc:back  Tab:next
+  наблюдения (`sub:/role:/model:/status:/step:/time:`; метрики в едином
+  порядке `<rate>tok/s` → `RXtok:` → `TXtok:` → `TX:` → `RX:` → `cost:`,
+  `tok/s` перед `RXtok:` также в компактном футере наблюдения и пикере;
+  подсказка `read-only  Esc:back  Tab:next
   Alt+W:close`); переключение вкладок `Tab`/`Shift+Tab` (в наблюдении,
   включая main); промпт задания в области редактора (`REQ-TUI-035`):
   скрытый режим —
@@ -232,7 +234,9 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 
 - **Скорость вывода (`REQ-TUI-027`, `UI-034`):** во время стриминга после
   `Working` показывается `<rate>tok/s` (одно десятичное) до `RXtok:` в
-  полном и компактном футере; окно `tps-window-seconds` (1..60, умолч. 5)
+  полном и компактном футере (во всех поверхностях — футер main, футер
+  наблюдения, пикер — `tok/s` идёт перед `RXtok:`; `D-132`); окно
+  `tps-window-seconds` (1..60, умолч. 5)
   задаётся в конфиге/`/config tps-window-seconds <N>`/дереве `/config`.
 - **Скролл/поиск (`REQ-TUI-014`):** follow-end и `↓ Jump to latest
   message`; ручная прокрутка от хвоста прекращает follow-end и закрепляет

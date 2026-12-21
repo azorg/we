@@ -220,8 +220,11 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 		}
 	}
 	idx := func(sub string) int { return strings.Index(line2, sub) }
-	if !(idx("RXtok:") < idx("TXtok:") && idx("TXtok:") < idx("TX:") && idx("TX:") < idx("RX:") &&
-		idx("RX:") < idx("tok/s") && idx("tok/s") < idx("cost:") && idx("cost:") < idx("read-only")) {
+	// Metric order matches the main footer and picker (SPEC-T §2.1.9):
+	// tok/s first, then RXtok, TXtok, TX, RX, cost.
+	if !(idx("tok/s") < idx("RXtok:") && idx("RXtok:") < idx("TXtok:") &&
+		idx("TXtok:") < idx("TX:") && idx("TX:") < idx("RX:") &&
+		idx("RX:") < idx("cost:") && idx("cost:") < idx("read-only")) {
 		t.Errorf("observation footer line2 field order wrong: %q", line2)
 	}
 	// Narrow full footer drops optional tail fields but keeps the hint.
@@ -230,21 +233,23 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	if got := s.fullObservationFooterLine2(st1, markdown.VisibleWidth(minWithTokens)); got != minWithTokens {
 		t.Errorf("narrow observation line2 = %q, want %q", got, minWithTokens)
 	}
-	// Compact footer keeps identity and tokens, drops TXtok then RXtok, no hint.
+	// Compact footer keeps identity and the ordered metrics (tok/s, RXtok,
+	// TXtok), drops from the tail by width, never shows the hint.
 	compact := s.observationFooterLines(60, 20)
 	if len(compact) != 1 || !strings.Contains(compact[0], "sub:s1 helper running") {
 		t.Errorf("compact observation footer = %q", compact)
 	}
-	if strings.Contains(compact[0], "read-only") || !strings.Contains(compact[0], "RXtok:567") || !strings.Contains(compact[0], "TXtok:1.2K") {
+	if strings.Contains(compact[0], "read-only") || !strings.Contains(compact[0], "tok/s") ||
+		!strings.Contains(compact[0], "RXtok:567") || !strings.Contains(compact[0], "TXtok:1.2K") {
 		t.Errorf("compact observation footer content wrong: %q", compact[0])
 	}
 	compactNarrow := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running RXtok:567"))
-	if compactNarrow != "sub:s1 helper running RXtok:567" {
-		t.Errorf("compact drop TXtok = %q", compactNarrow)
+	if compactNarrow != "sub:s1 helper running 10.0tok/s" {
+		t.Errorf("compact drop TXtok and RXtok = %q", compactNarrow)
 	}
 	compactTiny := s.compactObservationFooterLine(st1, markdown.VisibleWidth("sub:s1 helper running"))
 	if compactTiny != "sub:s1 helper running" {
-		t.Errorf("compact drop both tokens = %q", compactTiny)
+		t.Errorf("compact drop all metrics = %q", compactTiny)
 	}
 	// Finished subagent: status/time final and no rate.
 	s.handleStreamEvent(core.Event{
@@ -260,6 +265,54 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	if strings.Contains(line2, "tok/s") {
 		t.Errorf("finished observation line2 still shows rate: %q", line2)
 	}
+}
+
+func TestMetricOrderUniformAcrossFootersAndPicker(t *testing.T) {
+	s := newSubagentTestSession(t)
+	now := time.Now()
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Step: 1, MaxSteps: 5, Depth: 1})
+	st := s.subagentByID("s1")
+	st.usage = core.Usage{InputTokens: 1234, OutputTokens: 567, RequestBytes: 2048, ResponseBytes: 1024, Cost: 0.0012, CostKnown: true, Currency: "USD"}
+	st.tps.samples = []tokenRateSample{{at: now.Add(-2 * time.Second), tokens: 20}}
+
+	assertOrder := func(name, text string, fields []string) {
+		t.Helper()
+		prev := -1
+		for _, f := range fields {
+			at := strings.Index(text, f)
+			if at < 0 {
+				t.Fatalf("%s missing %q: %q", name, f, text)
+			}
+			if at <= prev {
+				t.Fatalf("%s order wrong at %q: %q", name, f, text)
+			}
+			prev = at
+		}
+	}
+
+	// Main busy footer (full and compact): rate precedes the counters.
+	s.busy = true
+	s.tps.AddBytes(now.Add(-2*time.Second), 16, s.tpsWindow())
+	s.tps.AddBytes(now.Add(-time.Second), 16, s.tpsWindow())
+	s.iterRXToks, s.iterTXToks, s.iterRXBytes, s.iterTXBytes = 1500, 2000, 1048576, 1536
+	fullMain := s.fullFooterLines(240)[1]
+	assertOrder("main busy full", fullMain, []string{"Working", "tok/s", "RXtok:", "TXtok:", "TX:", "RX:"})
+	compactMain := s.compactFooterLines(40, 10)[0]
+	assertOrder("main busy compact", compactMain, []string{"Working", "tok/s", "RXtok:", "TXtok:"})
+
+	// Subagent surfaces share the same metric order.
+	obsFull := s.fullObservationFooterLine2(st, 240)
+	assertOrder("observation full", obsFull, []string{"tok/s", "RXtok:", "TXtok:", "TX:", "RX:", "cost:", "read-only"})
+	obsCompact := s.compactObservationFooterLine(st, 200)
+	assertOrder("observation compact", obsCompact, []string{"sub:s1", "tok/s", "RXtok:", "TXtok:"})
+	picker := s.subagentPickerItem(st, time.Now())
+	assertOrder("picker", picker, []string{"s1 helper", "tok/s", "RXtok:", "TXtok:", "TX:", "RX:", "cost:", "depth:"})
+
+	// Main input footer uses the same counter order (without a rate).
+	s.busy = false
+	s.usage = core.Usage{InputTokens: 1234, OutputTokens: 567, RequestBytes: 2048, ResponseBytes: 1024}
+	inputFull := s.fullFooterLines(240)[1]
+	assertOrder("main input full", inputFull, []string{"RXtok:", "TXtok:", "TX:", "RX:", "mode:", "think:", "rules:"})
 }
 
 func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {

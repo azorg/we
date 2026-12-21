@@ -15,6 +15,13 @@
 
 ## Сделано
 
+- Единый порядок метрик в футере/пикере (2026-12-22, `D-132`,
+  `REQ-TUI-027/031/032`, `SPEC-T` §2.1.9, `ADR-0026` §8): `<rate>tok/s` →
+  `RXtok:` → `TXtok:` → `TX:` → `RX:` → `cost:` во всех поверхностях
+  (`tok/s` перед `RXtok:`); переупорядочены полный/компактный футер
+  наблюдения и пикер субагентов (`internal/tui/subagent.go`); тест
+  `TestMetricOrderUniformAcrossFootersAndPicker`; `go test ./...` PASS,
+  tmux 59/59 PASS.
 - Наблюдение за субагентом (TUI): `Tab`/`Shift+Tab` в read-only вкладке
   переключают вкладки (включая `main`), полный футер показывает подсказку
   `read-only  Esc:back  Tab:next  Alt+W:close`, клик по `Alt+W:close`

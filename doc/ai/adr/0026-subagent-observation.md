@@ -7,7 +7,7 @@
 | Дата | 2026-12-20 |
 | Автор | AI-ассистент |
 | Статус | ПРИНЯТО (подтверждение Автора 2026-12-20: ответы на вопросы о наблюдаемости субагентов признаны верными) |
-| Решение | `D-105` |
+| Решение | `D-105`, дополнения `D-113`, `D-132` |
 | Область | `internal/core`, `internal/cmd`, `internal/tui`, `internal/config` (keybindings), SPEC, руководства, `doc/ai` |
 | Заменяет | — (дополняет ADR-0019/ADR-0008 в части субагентов) |
 | Заменён | — |
@@ -82,7 +82,8 @@ MVP не делается. Approval-запросы субагентов сейч
 пользователя (у субагента `Approver == nil`, fail-closed) — это
 сохраняется; статус `waiting-approval` зарезервирован.
 
-3.4. **Метрики — в терминологии футера `we`**: `TX`/`RX` — байты
+3.4. **Метрики — в терминологии футера `we`** (порядок метрик уточнён
+в §8, `D-132`): `TX`/`RX` — байты
 запроса/ответа LLM, `TXtok`/`RXtok` — входные/выходные токены, `tok/s` —
 существующий `tokenRateTracker` (`internal/tui/tps.go`), `cost` — при
 наличии тарифа модели субагента (раннер передаёт `Pricing` в
@@ -94,7 +95,8 @@ MVP не делается. Approval-запросы субагентов сейч
 MVP не выводится (нет источников: `Result.Usage` не содержит
 последнего размера запроса).
 
-3.5. **UI (три слоя); точные форматы — `SPEC-T` §2.1.9.**
+3.5. **UI (три слоя); точные форматы — `SPEC-T` §2.1.9; порядок
+метрик во всех слоях уточнён в §8 (`D-132`).**
 1) Футер main: бейдж `sub:<running>/<total>` (busy-строка 2, перед
 `[Esc abort]`) или `sub:<total>` (строка 2 ввода, после `rules:<N>`) —
 только когда в текущем ходу есть субагенты и строка с ним помещается в
@@ -237,3 +239,33 @@ main закрывает все завершившиеся вкладки; на �
 руководства RU/EN/man; тесты `TestSubagentPromptPanelToggleMouseAndLayout`,
 `TestSubagentCloseFinishedTabs`, `TestSubagentRunnerEmitsEvents`,
 `TestJSONSubagentEventsAndIdentity`, tmux `UI-057`/`UI-058`.
+
+## 8. Дополнение 2026-12-22: единый порядок метрик (`D-132`)
+
+По замечанию Автора (`tok/s` в футере main и субагента стоял на разных
+позициях; указание «Главное однообразие. Давай по варианту 1. Поправь
+спецификацию/ADR. Остальные метрики выведи тоже однообразно, насколько
+это возможно») порядок метрик в форматах §3.4/§3.5 и `SPEC-T` §2.1.9
+приведён к единому во всех поверхностях:
+`<rate>tok/s` → `RXtok:<out>` → `TXtok:<in>` → `TX:<..>` → `RX:<..>` →
+`cost:<..>`. `<rate>tok/s` ставится непосредственно перед `RXtok:` (как
+в busy-строке 2 футера main после `Working`); отсутствующие или не
+помещающиеся поля опускаются без изменения порядка (fit-or-drop):
+
+- футер наблюдения (полный), строка 2:
+  `<rate>tok/s  RXtok:<out>  TXtok:<in>  TX:<..>  RX:<..>  cost:<..>  read-only  Esc:back  Tab:next  Alt+W:close`;
+- футер наблюдения (компактный):
+  `sub:<id> <роль> <статус> <rate>tok/s RXtok:<out> TXtok:<in>`; поля
+  опускаются по ширине с конца (`TXtok:` → `RXtok:` → `<rate>`);
+- пикер:
+  `<id> <роль>  <статус>  <step:N/M>  <время>  <rate>tok/s  RXtok:<out>  TXtok:<in>  TX:<..>  RX:<..>  cost:<..>  tool:<имя>  depth:<d>`.
+
+Футер main (`Working  <rate>tok/s  RXtok:…  TXtok:…  TX:…  RX:…`) и
+строка ввода (`RXtok: TXtok: TX: RX: cost:`) не меняются — они уже
+соответствуют порядку; `cost:` в busy-строке 1 футера main остаётся по
+`REQ-TUI-029`. Затрагивает `REQ-TUI-027/031/032`, `SPEC-T` §2.1.9,
+`SPEC.md`, `D-132`, `internal/tui/subagent.go` (`subagentPickerItem`,
+`fullObservationFooterLine2`, `compactObservationFooterLine`), тесты
+`TestMetricOrderUniformAcrossFootersAndPicker`,
+`TestSubagentTabBarAndObservationFooter`,
+`TestSubagentObservationFooterMandatoryFieldsAndOptionalFit`.
