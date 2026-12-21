@@ -23,9 +23,9 @@ var defaultPatterns = []pattern{
 	{kind: "SECRET", re: regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`), group: 0},
 	{kind: "SECRET", re: regexp.MustCompile(`(?i)\bBearer\s+([A-Za-z0-9._~+/=-]{8,})`), group: 1},
 	{kind: "SECRET", re: regexp.MustCompile(`(?i)\bBasic\s+([A-Za-z0-9+/=]{8,})`), group: 1},
-	{kind: "PASSWORD", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d_])(?:password|passwd|pwd|pass|пароль)\s*[:=]\s*["']?([^\s"',;]{3,})`), group: 1},
-	{kind: "SECRET", re: regexp.MustCompile(`(?i)\b(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token)\s*[:=]\s*["']?([^\s"',;]{4,})`), group: 1},
-	{kind: "LOGIN", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d_])(?:login|username|логин|имя пользователя)\s*[:=]\s*["']?([^\s"',;]{2,})`), group: 1},
+	{kind: "PASSWORD", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d_])(?:password|passwd|pwd|pass|пароль)\s*(?::=|[:=])\s*["']?([^\s"',;]{3,})`), group: 1, ctxCheck: validCodeExpressionContext},
+	{kind: "SECRET", re: regexp.MustCompile(`(?i)\b(?:secret|token|api[_-]?key|access[_-]?key|private[_-]?key|client[_-]?secret|auth[_-]?token)\s*(?::=|[:=])\s*["']?([^\s"',;]{4,})`), group: 1, ctxCheck: validCodeExpressionContext},
+	{kind: "LOGIN", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d_])(?:login|username|логин|имя пользователя)\s*(?::=|[:=])\s*["']?([^\s"',;]{2,})`), group: 1, ctxCheck: validCodeExpressionContext},
 	{kind: "EMAIL", re: regexp.MustCompile(`\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b`), group: 0},
 	{kind: "URL", re: regexp.MustCompile(`(?i)\b(?:https?|ftp|file)://[^\s"'<>)\]]+`), group: 0},
 	{kind: "PHONE", re: regexp.MustCompile(`(?:^|[^\d])((?:\+7|8)[\s\-]*\(?\d{3}\)?[\s\-]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2})(?:[^\d]|$)`), group: 1, check: validRUIDPhone},
@@ -249,6 +249,23 @@ func validNumericContext(text string, start, end int) bool {
 
 func isHexDigit(c byte) bool {
 	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+// validCodeExpressionContext rejects keyword-assignment candidates whose
+// captured value is a code expression rather than a literal credential, for
+// example "pwd = getcwd()", "password = os.environ[\"X\"]" or "pwd=$PWD"
+// (BUG 0063). Quoted literals are accepted as-is.
+func validCodeExpressionContext(text string, start, end int) bool {
+	if start > 0 && (text[start-1] == '"' || text[start-1] == '\'') {
+		return true
+	}
+	for i := start; i < end; i++ {
+		switch text[i] {
+		case '(', ')', '[', ']', '{', '}', '$', '`':
+			return false
+		}
+	}
+	return true
 }
 
 // validLuhn checks the Luhn checksum and digit count of a card candidate.

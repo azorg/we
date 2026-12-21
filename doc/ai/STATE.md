@@ -15,6 +15,16 @@
 
 ## Сделано
 
+- `BUG 0063` (остаток, 2026-12-21): keyword-присваивания `PASSWORD`/`SECRET`/
+  `LOGIN` не срабатывают на выражениях кода (`pwd = getcwd()`,
+  `password = os.environ["X"]`, `pwd=$PWD`, `:=` Go) —
+  `validCodeExpressionContext` (`internal/redact/patterns.go`); кавычки-
+  литералы и обычные литералы остаются кандидатами; `REQ-SEC-044`,
+  `SPEC-C` §4.0a, ADR-0037 §2.6; тесты
+  `internal/redact/false_positive_test.go`
+  (`Test_CodeAssignmentNotPassword`/`Test_PasswordLiteralStillDetected`),
+  `internal/core/redaction_ask_test.go`
+  (`TestRunRedactionAskIgnoresCodeAssignment`); `make check` PASS.
 - `BUG 0060/0061/0062/0063` ИСПРАВЛЕНЫ (2026-12-21; ADR-0037, `D-126`,
   протокол `doc/ai/qa/0045.redaction-observability.md`): `we redaction
   status`/`/redaction status` показывают `redaction: enabled`,

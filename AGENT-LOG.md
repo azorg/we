@@ -4862,3 +4862,26 @@
   `doc/man/we-run.{1,ru.1}`; README пакетов (`make readme`).
 - Проверки: `go test ./...` PASS; `make check` PASS (все гейты, tmux 54/54),
   логи `build/bugs/0060-0063/`; push не выполнялся (`D-07`).
+## 2026-12-21 [Пн] (AI-ассистент) <agent> — BUG 0063: остаток PASSWORD на выражениях кода
+
+- По указанию Автора («закрой BUG 0063 (устрани, проверь, покрой регресс
+  тестом)») закрыт остаток `BUG 0063` — ложное срабатывание PASSWORD на
+  `pwd = getcwd()`.
+- Воспроизведение (ДО, FAIL): `ScanCandidates("pwd = getcwd()")` →
+  `PASSWORD="getcwd()"`; также `password = os.environ["APP_PASSWORD"]` →
+  `PASSWORD="os.environ["`, `pwd=$PWD`, `password: ${DB_PASSWORD}`,
+  `login = current_user()` и др.
+- Исправление: `internal/redact/patterns.go` — `validCodeExpressionContext`
+  (`ctxCheck` у `PASSWORD`/`SECRET`/`LOGIN`): отклоняет значения-выражения
+  кода (скобки `()[]{}`, `$`, backtick) вне кавычек; regex понимает `:=`
+  наравне с `:`/`=`; кавычки-литералы (`password: "p@ss(word)"`) и обычные
+  литералы (`password: hunter2`) остаются кандидатами.
+- Регресс-тесты: `internal/redact/false_positive_test.go`
+  (`Test_CodeAssignmentNotPassword` — ДО FAIL/ПОСЛЕ PASS,
+  `Test_PasswordLiteralStillDetected`), `internal/core/redaction_ask_test.go`
+  (`TestRunRedactionAskIgnoresCodeAssignment` — ask не вызывается, запрос
+  уходит провайдеру).
+- Документы: BUG 0063 §5/§6/§9, ADR-0037 §2.6, `REQ-SEC-044`, `SPEC-C`
+  §4.0a, `TRACE-MAP.tsv`/`TRACE.tsv` (248 rows), протокол 0045 §5.
+- Проверки: `go test ./...` PASS; `make check` PASS; артефакты
+  `build/bugs/0060-0063/`; push не выполнялся (`D-07`).

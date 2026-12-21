@@ -294,4 +294,34 @@ func TestRunRedactionAskRequestPreviews(t *testing.T) {
 	}
 }
 
+// TestRunRedactionAskIgnoresCodeAssignment is the BUG 0063 end-to-end
+// regression: a code assignment such as "pwd = getcwd()" is not a credential,
+// so policy ask neither prompts nor blocks the run.
+func TestRunRedactionAskIgnoresCodeAssignment(t *testing.T) {
+	dir := t.TempDir()
+	engine := askTestEngine()
+	asked := 0
+	var capture captureClient
+	capture.next = func(int, llm.Request) *llm.Response {
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+	}
+	approver := RedactionApproverFunc(func(_ context.Context, _ RedactionRequest) (RedactionDecision, error) {
+		asked++
+		return RedactionDecision{Action: RedactionActionCancel, Scope: RedactionScopeOnce}, nil
+	})
+	prompt := "pwd = getcwd()\npassword = os.environ[\"PW\"]\nprint(pwd)"
+	if _, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
+		Redaction: engine, RedactionApprover: approver,
+	}, prompt); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if asked != 0 {
+		t.Fatalf("redaction ask invoked %d times for code expressions", asked)
+	}
+	if len(capture.reqs) != 1 {
+		t.Fatalf("provider requests = %d, want 1", len(capture.reqs))
+	}
+}
+
 // EOF: "redaction_ask_test.go"
