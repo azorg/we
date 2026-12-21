@@ -2690,3 +2690,23 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - Проверки: `go test ./internal/tui -count=1` PASS; tmux `ok (54 checks)`;
   `make check` PASS (`we 0.0.1+4c82bcf`, лог `build/bugs/0058/check.log`);
   push не выполнялся (`D-07`).
+
+- По сообщению Автора («BUG: FEATRURES.pdf - обрезана таблица, не влезает
+  на страницу») исправлен BUG 0059: широкие таблицы `FEATURES.pdf`
+  (7.1–7.4, раздел 8) выходили за правый край страницы — WeasyPrint 62.3
+  не ужимал колонки с неразрывными `<code>`-токенами при процентных
+  `<col width>`. `tools/build_idea_pdf.py`: `mark_wide_tables()` помечает
+  широкие таблицы классом `wide` (>=5 колонок или 4 колонки с
+  `<code>`-токеном > 24 символов), CSS `table.wide` — кегль 8pt,
+  компактные паддинги, `overflow-wrap: anywhere` в ячейках,
+  `word-break: break-all` для `<code>` ячеек. `FEATURES.pdf` пересобран
+  (19 страниц, `FEATURES-SHA256` совпадает, `max xMax = 547.09pt` =
+  полоса набора); `IDEA.pdf` не затронут (таблицы не `wide`, текст и
+  раскладка совпадают).
+- Гейт: `scripts/check-scaffold.sh` — `pdf_layout_check()` (слова за
+  правым полем A4/17 мм в `FEATURES.pdf` и `IDEA.pdf` через
+  `pdftotext -bbox`; FAIL на старом PDF 52.6pt, SKIP без утилиты).
+- Документы: `doc/ai/bugs/0059.pdf-features-table-overflow.md`, протокол
+  `doc/ai/qa/0042.pdf-features-table-overflow.md`.
+- Проверки: `make features-pdf`, `scripts/check-scaffold.sh` (layout ok),
+  `make check` PASS (лог `build/bugs/0059/check.log`).
