@@ -63,7 +63,7 @@
 дифференциальный вывод + DEC 2026; событийное обновление на месте;
 pending-зона очередей у редактора; селекторы в доке; встроенные
 индикаторы в рамке; семантические токены тем и запрос цветов терминала;
-UI-API расширений. Требования — `REQ-TUI-001..033`.
+UI-API расширений. Требования — `REQ-TUI-001..039`.
 
 ## 2. Экран и композиция
 
@@ -79,7 +79,11 @@ UI-API расширений. Требования — `REQ-TUI-001..033`.
 хода, отправка сообщения и изменение высоты дока/статуса MUST NOT
 сдвигать видимую область; возврат к концу MUST возобновлять follow-end.
 В `regular` — та же логика без alternate screen: нативный scrollback
-терминала, заголовок/футер/редактор без закреплённой полосы прокрутки.
+терминала, заголовок/футер/редактор без закреплённой полосы прокрутки;
+транскрипт MUST выводиться append-only в основной экран (новые строки
+дописываются один раз, история не перерисовывается дифференциально и не
+стирается; после завершения хода весь транскрипт доступен в scrollback,
+`REQ-TUI-038`).
 
 2.1.2. **Заголовок/стартовый блок** (startup header): пять блоков,
 разделённых пустыми строками (перед баннером допускается ведущая пустая
@@ -104,10 +108,18 @@ full startup help and loaded resources.`, онбординг; по `Ctrl+O` —
 предупреждение с подсказкой входа/конфигурации (до загрузки
 ресурсов/сообщений). Проверка: `UI-001`, `UI-019`, `AC-TUI-01/02`.
 
-2.1.3. **Транскрипт**: поток сообщений пользователя/ассистента,
-thinking-блоки (сворачиваемые `Ctrl+T`), tool calls/результаты
-(сворачиваемые `Ctrl+O`, с подсветкой и превью), `!`/`!!` bash-блоки,
-ошибки/предупреждения/статусы, markdown/код/диффы/таблицы/ссылки; левый
+2.1.3. **Транскрипт**: упорядоченные типизированные элементы
+(`user`/`thinking`/`tool`/`assistant` с классом `intermediate|final`/
+`service`, `REQ-TUI-038`), визуально разделённые на группы `You:` /
+`Intermediate:` / `Assistant:`; thinking-блоки сохраняются в истории и
+сворачиваются `Ctrl+T` (`thinking:`, подсказка `... N more lines (Ctrl+T
+to expand)`; `hide-thinking-block`/`output.thinking: hidden` оставляют
+однострочный маркер), tool calls/результаты — отдельные блоки с
+per-tool рендерером (сводка вызова, превью результата/ошибки/времени,
+`Ctrl+O`, подсветка/diff/код), промежуточный текст ассистента — muted
+markdown в `Intermediate:` без заголовка `Assistant:`, `Assistant:` —
+только финальный ответ; `!`/`!!` bash-блоки, ошибки/предупреждения/
+статусы (`service`), markdown/код/диффы/таблицы/ссылки; левый
 отступ `outputPad` (по умолчанию 1); follow-tail (ручная прокрутка
 вверх прекращает автопрокрутку и закрепляет видимую область; возврат к
 концу возобновляет follow-end) и переход к метке
@@ -118,8 +130,9 @@ thinking-блоки (сворачиваемые `Ctrl+T`), tool calls/резул
 `auto`/`always`/`hidden`; трек `│`, бегунок `┃`, активный — инверсный/
 акцент; `REQ-TUI-007/014`), поиск-оверлей `Ctrl+Shift+F` сверху-справа
 (`REQ-TUI-014`); переходы по prompt-границам (`OSC 133`,
-`Ctrl+Shift+Up/Down`); в regular — нативный scrollback (поиск/прокрутка
-терминала или эквивалентный fallback).
+`Ctrl+Shift+Up/Down`); в regular — append-only вывод в нативный
+scrollback (полная история не стирается; поиск/прокрутка терминала или
+эквивалентный fallback, `REQ-TUI-038`).
 
 2.1.4. **Редактор pi-стиля**: две горизонтальные линейки `─` на всю
 ширину вокруг многострочного ввода (без префикса `> `, `editorPaddingX`
@@ -849,20 +862,38 @@ fallback; ручная прокрутка от хвоста прекращает
 <key>` при отходе от хвоста, левый клик по нему возвращает к хвосту
 (как в pi). Проверка: unit `TestFollowEnd*`, tmux `UI-060`.
 
-5.10. Контент: Markdown пользователя/ассистента (заголовки, списки с
+5.10. Контент: типизированные элементы транскрипта (`REQ-TUI-038`) —
+ВОПРОС (`You:` + `> `), МЫСЛИ (`thinking:`-блоки, сохраняются в истории
+после `turn_end`, сворачиваются `Ctrl+T`: голова `output.thinking-lines`
+(умолч. 4) + `... N more lines (Ctrl+T to expand)`, скрытый режим —
+маркер `thinking: hidden (Ctrl+T to show)` без тела), ЗАПУСК УТИЛИТ
+(per-tool рендерер: шапка `[tool] <name> (<status>) [<duration>]
+<краткая сводка>`, превью результата `output.preview-lines` (умолч. 8) +
+`... N more lines (Ctrl+O to expand)`, diff/код/ошибка/`exit code`,
+человекочитаемое время; сырой JSON аргументов — не основной вывод),
+ОТВЕТ (`Assistant:` + markdown только для финального текста;
+промежуточный текст ассистента — muted markdown в `Intermediate:` без
+`Assistant:`). Markdown пользователя/ассистента (заголовки, списки с
 маркерами, таблицы, цитаты, inline/fenced код с подсветкой, ссылки/OSC
 8, hr, bold/italic/strike, LaTeX/Mermaid — опционально с текстовым
 fallback); diff — added/removed/context; thinking-раны — сворачиваемый
-блок (`Thinking...`, italic/dim, клик/`Ctrl+T`); user/assistant/tool/
-bash/compaction/branch/custom-сообщения — отдельные компоненты;
-tool-блоки — заголовок/аргументы/результат/ошибка/длительность/фоновые
-состояния pending/success/error, превью и раскрытие (`Ctrl+O`/клик);
-`!`/`!!` — команда/вывод/статус/отмена/лимиты; ошибки/предупреждения/
-уведомления различимы цветом и префиксом; границы prompt/ответа
-помечаются `OSC 133` (A/B/C) для навигации/поиска и не утекают в
-пайпы/логи; control/ANSI-инъекции санитизируются; fenced code при
-стриминге не сжимается/не мигает на незакрытом fence; изображения —
-по возможностям терминала.
+блок с маркером; user/assistant/tool/bash/compaction/branch/custom/
+service-сообщения — отдельные компоненты; tool-блоки —
+заголовок/аргументы/результат/ошибка/длительность/фоновые состояния
+pending/success/error, превью и раскрытие (`Ctrl+O`/клик); `!`/`!!` —
+команда/вывод/статус/отмена/лимиты; ошибки/предупреждения/уведомления
+различимы цветом и префиксом; границы prompt/ответа помечаются `OSC 133`
+(A/B/C) для навигации/поиска и не утекают в пайпы/логи;
+control/ANSI-инъекции санитизируются; fenced code при стриминге не
+сжимается/не мигает на незакрытом fence; изображения — по возможностям
+терминала. Шумность управляется `output.*` (`REQ-TUI-039`,
+`SPEC-B` §2): `level` `quiet|normal|verbose|debug`, overrides
+`thinking/tools` `inherit|hidden|head|full`, `timings`
+`off|steps|steps+tools|full`, `preview-lines`/`thinking-lines`/
+`expand-all`; значение по умолчанию `normal` (головы 4/8, `timings: steps+tools`,
+ошибки всегда видны), `hide-thinking-block` — совместимый ключ
+(`output.thinking: hidden` при `inherit`); смена применяется «на лету»;
+в plain/`NO_COLOR` маркеры категорий сохраняются.
 
 5.11. UI-API расширений: `ui.select`/`confirm`/`input`/`editor`/
 `custom` (компонент/оверлей с anchor/width/height/margin/visible/
@@ -892,6 +923,12 @@ blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
 `fullscreenWheelScrollLines` (`auto`/1..100), `editorPaddingX` (0..3),
 `outputPad` (0/1), `autocompleteMaxVisible` (3..20, умолч. 5),
 `showHardwareCursor`, `clearOnShrink`, `showTerminalProgress`,
+`output` (`level` `quiet|normal|verbose|debug` умолч. `normal`,
+`thinking`/`tools` `inherit|hidden|head|full` умолч. `inherit`,
+`timings` `off|steps|steps+tools|full` умолч. `steps+tools`,
+`preview-lines` 1..100 умолч. 8, `thinking-lines` 1..100 умолч. 4,
+`expand-all` bool умолч. `false`; `hide-thinking-block` — совместимый
+ключ, `REQ-TUI-039`),
 `terminal.showImages/imageWidthCells/hyperlinks/images/trueColor`,
 `images.*`, `markdown.codeBlockIndent/mermaid`, `retry.*`, `httpProxy`
 (в we — `http-proxy`, глобальный HTTP/SOCKS5 прокси; у провайдера/модели —
@@ -906,7 +943,7 @@ blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
 ## 7. Приёмка TUI-паритета и автоматизированное тестирование
 
 `AC-TUI-01` (MUST): матрица «команда/клавиша/экран/поток pi → we»
-покрывает все пункты разделов 2–6 и `REQ-TUI-001..033`; PTY/tmux-тесты
+покрывает все пункты разделов 2–6 и `REQ-TUI-001..039`; PTY/tmux-тесты
 подтверждают сценарии (старт/заголовок/доверие, ввод/перенос/курсор,
 живое autocomplete + аргументные подсказки, markdown/thinking/tool/
 bash, стриминг/ошибка/retry/компакция, очереди/pending-dock/Alt+Up/Esc,
@@ -954,18 +991,24 @@ unit-тесты реестра, golden/PTY/tmux `UI-004/006/022`,
 `AC-TUI-01/02/03`; реализация — план 0058.
 `REQ-TUI-023 (MUST)` — история TUI разделяет три группы, отделённые
 пустыми строками: запрос пользователя (`You:` + `> ` prompt),
-промежуточный вывод (thinking/reasoning `thinking:`-блок, `Ctrl+T`,
-`hide-thinking-block`, tool-компоненты `[tool]`, approval/denied,
-статусы/ошибки, очереди `Steering:`/`Follow-up:`) и итог ассистента
-(`Assistant:` + markdown основного потока); тон/фон запроса и ответа
-задаются темой (`userMessageText/Bg`, `assistantMessageText/Bg`); при
-наличии фона у группы фон MUST применяться безусловно ко всей строке
-целиком — включая пробелы после текста, пустые участки до правого края
-терминала и ячейку полосы прокрутки, — а не только под символами. Метки
-говорящего `You:` и `Assistant:` MUST быть яркими (жирными) и цветными на
-фоне своей группы (единый стиль категории «кто говорит»); текст сообщения
-пользователя MUST быть достаточно контрастным. Промежуточный вывод
-(`Intermediate:`: thinking/reasoning, tool/bash-компоненты,
+промежуточный вывод (типизированные блоки: thinking/reasoning
+`thinking:`-блок, tool-компоненты `[tool]` с per-tool рендерером,
+промежуточный текст ассистента, approval/denied, статусы/ошибки, очереди
+`Steering:`/`Follow-up:`) и итог ассистента (`Assistant:` + markdown
+основного потока). Заголовок `Assistant:` MUST относиться только к
+финальному ответу хода; промежуточный текст ассистента MUST оставаться в
+`Intermediate:` (muted markdown) и MUST NOT получать `Assistant:`.
+Thinking-блоки MUST сохраняться в истории после `turn_end`, иметь маркер
+`thinking:` в plain/`NO_COLOR` и сворачиваться/раскрываться `Ctrl+T`
+(`REQ-TUI-038/039`). Тон/фон запроса и ответа задаются темой
+(`userMessageText/Bg`, `assistantMessageText/Bg`); при наличии фона у
+группы фон MUST применяться безусловно ко всей строке целиком — включая
+пробелы после текста, пустые участки до правого края терминала и ячейку
+полосы прокрутки, — а не только под символами. Метки говорящего `You:` и
+`Assistant:` MUST быть яркими (жирными) и цветными на фоне своей группы
+(единый стиль категории «кто говорит»); текст сообщения пользователя
+MUST быть достаточно контрастным. Промежуточный вывод (`Intermediate:`:
+thinking/reasoning, tool/bash-компоненты, промежуточный текст,
 approval/denied, статусы/ошибки, очереди) MUST быть более бледным и менее
 заметным, чем вопрос и ответ: приглушённая низкоконтрастная раскраска темы
 (`intermediateText/Bg`, fallback `muted`), без ярких акцентов и
@@ -990,7 +1033,45 @@ golden/PTY/tmux, `TestChatThreeGroupsWithBlankSeparators`,
 `TestFinishExecDrainsQueuedEventsInOrder`,
 `TestSpeakerLabelsShareBrightStyle`, `TestMessageContrastHierarchy`,
 `TestMessageBackgroundFillsFullWidth`, `UI-029`, `UI-035`, `UI-037`,
-`research/0006`, `D-66`, `D-98`.
+`research/0006`, `research/0017`, `ADR-0035`, `D-66`, `D-98`, `D-123`.
+`REQ-TUI-038 (MUST)` — типизированный упорядоченный транскрипт и
+рендеринг инструментов: история TUI хранится как упорядоченные элементы
+(`user`/`thinking`/`tool`/`assistant` с классом `intermediate|final`/
+`service`), выводимые в хронологическом порядке событий (без
+классификации строк по префиксам); thinking и tool сохраняются/обновляются
+в истории на своих местах (thinking не теряется после `turn_end`, tool
+`running` → `ok`/`error` остаётся в порядке вызова). Tool-элемент
+использует per-tool рендерер: шапка `[tool] <name> (<status>)
+[<duration>] <краткая сводка вызова>` (путь/команда/шаблон/роль; сырой
+JSON аргументов — не основной вывод и не ломает шапку), тело — превью
+результата (`output.preview-lines`, умолч. 8) + `... N more lines (Ctrl+O
+to expand)` и раскрытие; `write`/`edit` — путь + превью содержимого/diff
+(`pkg/diff`), `bash` — команда + превью вывода, ошибки MUST быть явно
+видны (`(error)`/`error:` + причина/`exit code`) и не скрываться обычным
+уровнем; длительность человекочитаемо (`Nms`/`N.Ns`/`Nm SSs`).
+`regular`-режим MUST выводить транскрипт append-only в основной экран
+(полная история в нативном scrollback; без дифференциальной
+перерисовки/стирания истории). В plain/`NO_COLOR` маркеры `You:`,
+`thinking:`, `[tool]`, `Assistant:` сохраняются; проверка —
+unit/golden/PTY/tmux, `SPEC-T` §2.1.1/2.1.3/5.10, `AC-TUI-01/03`,
+`research/0017`, план `0086`.
+`REQ-TUI-039 (MUST)` — политика вывода/уровни шумности: в
+`config.yaml`/`config.json` секция `output`: `level`
+(`quiet|normal|verbose|debug`, умолч. `normal`), `thinking`/`tools`
+(`inherit|hidden|head|full`, умолч. `inherit`), `timings`
+(`off|steps|steps+tools|full`, умолч. `steps+tools`), `preview-lines`
+(1..100, умолч. 8), `thinking-lines` (1..100, умолч. 4), `expand-all`
+(bool, умолч. `false`); валидация fail-closed, override важнее уровня,
+изменение применяется «на лету» (`REQ-CFG-009`), настройка — через
+`/config output.*`/`we config output.*` (ADR-0034: путь/значение/`unset`,
+без `get/set`); `hide-thinking-block` — pi-совместимый ключ (`true` =
+`output.thinking: hidden` при `inherit`, явный `output.thinking`
+приоритетнее). `quiet` сохраняет ВОПРОС/ОТВЕТ/маркеры/ошибки, скрывая
+тела с маркером и раскрытием; `normal` — головы 4/8 + `timings:
+steps+tools`; `verbose` — увеличенные головы; `debug` — полные тела и
+сырые аргументы; тайминги шага/итога — единый формат
+(`ms`/`s`/`m SSs`). Проверка — unit/golden/tmux, round-trip config,
+`commands-check`, `confdocs-check`; `ADR-0035`, план `0086`, `SPEC-B` §2.
 `REQ-TUI-024 (MUST)` — `@` в чате работает как в pi/opencode: живое
 рекурсивное fuzzy-автодополнение путей по дереву проекта на границе
 токена (ранжирование/описание-путь, асинхронное сканирование с fallback,

@@ -4389,3 +4389,39 @@
   `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md`; часть диффа
   (`tui.go`, `SPEC-T`) вошла в параллельный коммит `e5557c8`. Push не
   выполнялся (`D-07`).
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По указанию Автора проведено исследование вывода `pi` 1.8.0 и `we`
+  0.0.1+f1042a9 на одинаковых агентских задачах в tmux 80x24/100x60
+  (`fullscreen`/`regular`, plain/ANSI/`NO_COLOR`, error-сценарий,
+  mock-LLM, CLI `-p`/`--mode json`). Артефакты —
+  `build/research/0017-output-tmux/`; результаты —
+  `doc/ai/research/0017.pi-we-output-tmux.md` (вместе с концептуальной
+  основой `doc/ai/research/0016.tui-output-verbosity.md`, включённой
+  как есть).
+- Ключевые находки: `we` теряет thinking после `EventTurnEnd`
+  (`streamThinking` очищается, в истории блока нет; `Ctrl+T` нечего
+  раскрывать), промежуточный текст ассистента получает `Assistant:` как
+  финальный ответ, tool-шапка печатает сырой JSON (включая весь
+  `write.content` с `\n`), `regular`-режим перерисовывает кадр в пределах
+  экрана (24 строки финального захвата против 57 строк полного
+  scrollback у `pi`). Сильная сторона `we` — явные маркеры категорий в
+  plain/`NO_COLOR` — сохранена.
+- Оформлены ADR-0035 (`D-123`, статус ПРЕДЛОЖЕНО), план 0086 (`WE-0088`,
+  черновик; S0 выполнен), обновлены реестры ADR/планов/решений и
+  `.agents/skills/we-tui-testing/SKILL.md` (`REQ-TUI-001..039`).
+- SPEC: уточнены `REQ-TUI-023` (типизированные блоки/постоянный
+  thinking/`Assistant:` только финал/маркеры), добавлены `REQ-TUI-038`
+  (типизированный упорядоченный транскрипт, per-tool рендерер,
+  append-only `regular`) и `REQ-TUI-039` (политика `output.*`,
+  уровни/override, `hide-thinking-block`), обновлены `SPEC-T`
+  §2.1.1/2.1.3/5.10/6, `SPEC-B` §2, `SPEC-Q` `AC-TUI-01`, `SPEC-H`,
+  `TRACE-MAP.tsv`/`TRACE.tsv` (243 rows: `REQ-TUI-023` PARTIAL,
+  `REQ-TUI-038/039` PLANNED), `EVIDENCE.tsv`.
+- Проверки: `make trace-check` PASS, `make blanklines-check` PASS,
+  `make glossary-check` PASS, `make docs-i18n-check` PASS,
+  `make commands-check` PASS, `make confdocs-check` PASS,
+  `bash scripts/check-scaffold.sh .` PASS, `make parity` PASS,
+  `make debt-check` PASS. Реализация S1–S5 плана 0086 не начата (ждёт
+  утверждения ADR-0035); push не выполнялся (`D-07`); чужие правки
+  дерева не включались.

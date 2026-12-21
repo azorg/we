@@ -172,6 +172,15 @@ defaults. Неизвестные ключи — предупреждение (и
   умолч. 2) — шаг плавной прокрутки колесом и `Ctrl+Up/Down`;
   `tps-window-seconds` (1..60, умолч. 5) — окно скользящего среднего
   для показателя `<rate>tok/s` в статусе `Working` (`REQ-TUI-027`);
+- `output`: `level` (`quiet|normal|verbose|debug`, умолч. `normal`),
+  `thinking`/`tools` (`inherit|hidden|head|full`, умолч. `inherit`),
+  `timings` (`off|steps|steps+tools|full`, умолч. `steps+tools`),
+  `preview-lines` (1..100, умолч. 8), `thinking-lines` (1..100, умолч. 4),
+  `expand-all` (bool, умолч. `false`) — политика вывода TUI
+  (`REQ-TUI-039`, `SPEC-T` §5.10); pi-совместимый `hide-thinking-block`
+  эквивалентен `output.thinking: hidden` при `inherit`/незаданном,
+  явный `output.thinking` приоритетнее; значения валидируются
+  fail-closed и применяются «на лету»;
 - `extensions`: источники/пакеты/каталоги, включение/отключение
   (`~/.we/extensions.yaml`, JSON второй, enabled по имени), permissions по
   умолчанию;

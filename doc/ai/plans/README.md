@@ -53,5 +53,6 @@
 | 0082 | `0082.plan-external-mcp-chromium-parity.md` | Второе браузерное MCP-расширение Chromium (CDP) и общий `pkg/mcpbrowser`, условный паритет с Firefox (WE-0084) | ВЫПОЛНЕНО | 2026-12-21 |
 | 0083 | `0083.plan-tui-discoverability.md` | Интерактивная обнаруживаемость TUI: «знаю только `/` + TAB», меню ведёт к допустимым значениям; BUG 0053 исправлен, остаток `DISC-12..17` (WE-0086) | В РАБОТЕ | 2026-12-21 |
 | 0084 | `0084.plan-agent-run-controller.md` | Устранение класса «агент остановился»: мягкий `max-steps` checkpoint, `Outcome`/`FinishReason`, `run-outcome`, ресурсные бюджеты и события (WE-0087) | ВЫПОЛНЕНО | 2026-12-21 |
+| 0086 | `0086.plan-transcript-output.md` | Упорядоченный типизированный вывод TUI: элементы транскрипта, thinking/`Ctrl+T`, per-tool рендерер, `Assistant:` только финал, append-only `regular`, политика `output.*` (WE-0088) | ЧЕРНОВИК (ADR-0035/D-123 на утверждении; S0 выполнен) | 2026-12-21 |
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).

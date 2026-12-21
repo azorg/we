@@ -2485,3 +2485,40 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   артефакты в `build/bugs/0056/`. Документ
   `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md`. Push не
   выполнялся (`D-07`).
+
+## Сессия 2026-12-21: исследование вывода pi vs we в tmux; ADR-0035, план 0086, SPEC (`REQ-TUI-038/039`)
+
+- Проведено эмпирическое сравнение `we` 0.0.1+f1042a9 и `pi` 1.8.0 в
+  изолированном tmux 80x24/100x60 (`fullscreen`/`regular`, plain/ANSI/
+  `NO_COLOR`, стандартный и error сценарии, mock-LLM, CLI `-p`/`--mode
+  json`). Артефакты: `build/research/0017-output-tmux/`; документ
+  `doc/ai/research/0017.pi-we-output-tmux.md`. Зафиксированы факты:
+  `we` теряет thinking после `turn_end` (не сохраняет в истории,
+  `Ctrl+T` в готовом транскрипте нечего раскрывать), маркирует
+  промежуточный текст `Assistant:` (как финальный ответ), печатает сырой
+  JSON аргументов в шапке `[tool]`, а `regular`-режим перерисовывает кадр
+  в пределах экрана вместо append-only native scrollback (24 строки
+  против 57 у `pi`). Сильные стороны `we` — явные маркеры категорий в
+  plain/`NO_COLOR` — сохранены в решениях.
+- Оформлены: `doc/ai/adr/0035-transcript-output-architecture.md`
+  (ПРЕДЛОЖЕНО, `D-123`), план
+  `doc/ai/plans/0086.plan-transcript-output.md` (`WE-0088`, черновик,
+  S0 выполнен), `doc/ai/research/0016.tui-output-verbosity.md` (включён
+  как концептуальная основа), обновлены реестры ADR/планов/решений и
+  `.agents/skills/we-tui-testing/SKILL.md` (`REQ-TUI-001..039`).
+- SPEC: уточнён `REQ-TUI-023` (типизированные блоки, постоянный
+  thinking/`Ctrl+T`, `Assistant:` только финал, `NO_COLOR`-маркеры),
+  добавлены `REQ-TUI-038` (типизированный упорядоченный транскрипт,
+  per-tool рендерер, append-only `regular`) и `REQ-TUI-039` (`output.*`
+  уровни/override/`hide-thinking-block`/live), обновлены
+  `SPEC-T` §2.1.1/2.1.3/5.10/6, `SPEC-B` §2, `SPEC-Q` `AC-TUI-01`,
+  `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (243 rows: `REQ-TUI-023`
+  PARTIAL, `REQ-TUI-038/039` PLANNED), `EVIDENCE.tsv`.
+- Проверки: `make trace-check` PASS (243 rows), `make blanklines-check`
+  PASS, `make glossary-check` PASS, `make docs-i18n-check` PASS,
+  `make commands-check` PASS, `make confdocs-check` PASS,
+  `bash scripts/check-scaffold.sh .` PASS, `make parity` PASS,
+  `make debt-check` PASS. Требования `REQ-TUI-038/039` — `PLANNED`
+  (реализация S1–S5 плана 0086 не начата, ждёт утверждения ADR-0035).
+  Коммит: docs/ADR-0035; push не выполнялся (`D-07`); чужие правки
+  дерева не включались.
