@@ -1,1 +1,1 @@
-DONE we-tui-keys 2026-12-21T22:58:05Z BUG 0072/0073 fixed: ctrl+enter newline binding+hints+late Kitty reply, backslash-Enter per SPEC; tests+docs; no push
+DONE we-tui-keys2 2026-12-21T23:06:46Z hint fix: brief/help list only protocol-independent newline keys (Ctrl+J, backslash-Enter); Shift+Enter/Ctrl+Enter moved out of brief; goldens rebuilt; no push
