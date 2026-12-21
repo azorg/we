@@ -22,11 +22,28 @@ func TestConfigRedactionPolicyOperations(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "policy: ask") || !strings.Contains(out, "effective-policy: ask") {
 		t.Fatalf("status: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "redaction", "policy", "show", "--json")
+	code, out, errOut = runMainWithIO(t, "", "redaction", "policy", "--json")
 	if code != 0 || !strings.Contains(out, `"policy": "ask"`) || !strings.Contains(out, `"effective-policy": "ask"`) {
-		t.Fatalf("policy show json: code=%d out=%q err=%q", code, out, errOut)
+		t.Fatalf("policy json: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "redaction", "policy", "set", "mask", "--scope", "project")
+	// BUG 0067 regression: get/set/show verbs are not part of the grammar
+	// (SPEC-W W-REQ-07); they fail with code 2 and a canonical hint without
+	// writing the policy.
+	for _, verb := range [][]string{
+		{"policy", "set", "mask", "--scope", "project"},
+		{"policy", "show"},
+		{"policy", "get"},
+		{"policy", "bogus"},
+	} {
+		code, _, errOut = runMainWithIO(t, "", append([]string{"redaction"}, verb...)...)
+		if code != 2 || !strings.Contains(errOut, "use: we redaction policy [ask|mask|send]") {
+			t.Fatalf("verb form %v: code=%d err=%q", verb, code, errOut)
+		}
+	}
+	if _, err := os.Stat(config.RedactionPolicyPath(agentDir)); !os.IsNotExist(err) {
+		t.Fatalf("rejected verb form wrote the project policy store: %v", err)
+	}
+	code, out, errOut = runMainWithIO(t, "", "redaction", "policy", "mask", "--scope", "project")
 	if code != 0 || !strings.Contains(out, "effective-policy: mask") {
 		t.Fatalf("project policy set: code=%d out=%q err=%q", code, out, errOut)
 	}
@@ -74,7 +91,7 @@ func TestConfigRedactionPolicyOperations(t *testing.T) {
 			t.Errorf("legacy command %v unexpectedly succeeded", legacy)
 		}
 	}
-	code, _, errOut = runMainWithIO(t, "", "redaction", "policy", "set", "mask", "--scope", "session")
+	code, _, errOut = runMainWithIO(t, "", "redaction", "policy", "mask", "--scope", "session")
 	if code != 2 || !strings.Contains(errOut, "interactive") {
 		t.Fatalf("session scope CLI: code=%d err=%q", code, errOut)
 	}
@@ -99,7 +116,7 @@ func TestRedactionStatusMatchesEffectivePolicy(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "send") {
 		t.Fatalf("set user send: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "redaction", "policy", "set", "mask", "--scope", "project")
+	code, out, errOut = runMainWithIO(t, "", "redaction", "policy", "mask", "--scope", "project")
 	if code != 0 || !strings.Contains(out, "effective-policy: mask") {
 		t.Fatalf("set project mask: code=%d out=%q err=%q", code, out, errOut)
 	}

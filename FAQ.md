@@ -106,7 +106,7 @@ TUI — `/config permission-mode full-access` (с предупреждением
 параметрами, абсолютные пути вне workspace/домашнего каталога и значения,
 помеченные тегом. Политику можно задать заранее:
 `we config redaction.policy ask|mask|send` или
-`we redaction policy set ... --scope project|user`; в
+`we redaction policy ask|mask|send --scope project|user`; в
 неинтерактивном режиме `ask` без approver'а отменяет отправку (fail-closed).
 
 Чтобы явно скрыть значение в конкретном промпте (например, номер
@@ -141,9 +141,10 @@ tool call подставляется исходное значение. `#hide[.
 - Политика: `we config redaction.policy ask|mask|send` (при
   `send` — предупреждение и запись в аудит);
   `we redaction reset --scope project|user` сбрасывает решение.
-  В TUI `/redaction policy set` без значения открывает выбор
-  `ask|mask|send` (`TAB`/стрелки/`Enter`), затем область
-  `session|project|global` (`Esc` — отмена без записи).
+  В TUI `/redaction policy` печатает эффективную политику,
+  `/redaction policy ask|mask|send` открывает выбор области
+  `session|project|global` (`TAB`/стрелки/`Enter`; `Esc` — отмена
+  без записи), явная форма с областью применяется сразу.
 - Предпросмотр: `we redaction preview "..."`,
   `we run --preview-request ...` (в TUI — `/preview-request ...`) — без
   отправки запроса провайдеру.
@@ -314,7 +315,7 @@ coordinates, passports, SNILS (checksum), INN (checksum), bank details
 parameters, absolute paths outside the workspace/home directory, and
 custom-tagged values. Set the policy in advance with
 `we config redaction.policy ask|mask|send` or
-`we redaction policy set ... --scope project|user`; non-interactive
+`we redaction policy ask|mask|send --scope project|user`; non-interactive
 `ask` without an approver cancels sending (fail-closed).
 
 To explicitly hide a value in a particular prompt (for example a phone
@@ -350,9 +351,10 @@ recognized sensitive types.
 - Policy: `we config redaction.policy ask|mask|send` (`send`
   prints a warning and records an audit entry);
   `we redaction reset --scope project|user` clears a decision. In
-  the TUI, `/redaction policy set` without a value opens the
-  `ask|mask|send` picker (`TAB`/arrows/`Enter`), then the
-  `session|project|global` scope picker (`Esc` cancels without writing).
+  the TUI, `/redaction policy` prints the effective policy and
+  `/redaction policy ask|mask|send` opens the
+  `session|project|global` scope picker (`TAB`/arrows/`Enter`; `Esc`
+  cancels without writing); the explicit scoped form applies at once.
 - Preview: `we redaction preview "..."`,
   `we run --preview-request ...` (in the TUI: `/preview-request ...`) —
   without sending to the provider.

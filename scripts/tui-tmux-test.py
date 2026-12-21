@@ -3224,7 +3224,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-060", ui060)
 
-    # UI-061 discoverable /redaction policy set picker (TAB/arrows)
+    # UI-061 discoverable /redaction policy grammar (BUG 0067): bare policy
+    # prints, a value opens the scope picker (TAB/arrows), verbs are rejected.
     def ui061():
         session = "wediscover"
         agent_dir = os.path.join(work, "agent_discover")
@@ -3247,56 +3248,61 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.new_session(session, cmd, ws, 80, 24)
         try:
             tmux.wait_text(session, "dir:", 8)
-            tmux.send(session, text="/redaction policy set")
+            tmux.send(session, text="/redaction policy set mask")
             tmux.send(session, key="Enter")
-            lines = tmux.wait_until(
+            tmux.wait_until(
                 session,
-                lambda ls: any("config:redaction.policy" in l for l in ls)
-                and any("value> ask" in l for l in ls)
-                and any("2) mask" in l for l in ls)
-                and any("3) send" in l for l in ls),
+                lambda ls: any("/redaction policy set: the set verb is not supported" in l for l in ls)
+                and any("/redaction policy [ask|mask|send] [session|project|global]" in l for l in ls),
                 5,
-                "interactive redaction policy picker",
+                "redaction policy set verb rejected with canonical hint",
             )
-            check(not any("value is required" in l for l in lines),
-                  "policy set without value returned error instead of picker")
-            tmux.send(session, key="Tab")
+            lines = tmux.capture(session)
+            check(not any("redaction policy mask set" in l for l in lines),
+                  "rejected /redaction policy set verb executed")
+            tmux.send(session, text="/redaction policy")
+            tmux.send(session, key="Enter")
             tmux.wait_until(
                 session,
-                lambda ls: any("value> mask" in l for l in ls),
-                3,
-                "TAB selects mask in policy picker",
+                lambda ls: any("policy: ask" in l for l in ls)
+                and any("effective-policy: ask" in l for l in ls),
+                5,
+                "bare /redaction policy prints the effective policy",
             )
-            tmux.send(session, key="Up")
-            tmux.wait_until(
-                session,
-                lambda ls: any("value> ask" in l for l in ls),
-                3,
-                "Up selects ask in policy picker",
-            )
-            tmux.send(session, key="Down")
-            tmux.wait_until(
-                session,
-                lambda ls: any("value> mask" in l for l in ls),
-                3,
-                "Down selects mask in policy picker",
-            )
+            tmux.send(session, text="/redaction policy mask")
             tmux.send(session, key="Enter")
             lines = tmux.wait_until(
                 session,
                 lambda ls: any("config:redaction.scope" in l for l in ls)
+                and any("value> global" in l for l in ls)
                 and any("1) session" in l for l in ls)
                 and any("2) project" in l for l in ls)
                 and any("3) global" in l for l in ls),
-                4,
-                "redaction policy scope picker",
+                5,
+                "interactive redaction policy scope picker",
             )
+            check(not any("value is required" in l for l in lines),
+                  "policy value without scope returned error instead of scope picker")
             tmux.send(session, key="Tab")
             tmux.wait_until(
                 session,
                 lambda ls: any("value> session" in l for l in ls),
                 3,
                 "TAB selects session scope",
+            )
+            tmux.send(session, key="Up")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> global" in l for l in ls),
+                3,
+                "Up selects global scope",
+            )
+            tmux.send(session, key="Down")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> session" in l for l in ls),
+                3,
+                "Down selects session scope",
             )
             tmux.send(session, key="Enter")
             tmux.wait_until(
@@ -3317,7 +3323,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.capture(session)
             check(all(visible_len(l) <= 80 for l in lines), "UI-061 layout wider than 80")
             save_artifact("UI-061", session)
-            return "menu-only /redaction policy set picker: TAB/Up/Down choose ask/mask/send, Enter opens scope picker, session apply and footer indicator without config write"
+            return "canonical /redaction policy grammar: bare policy prints the policy, /redaction policy mask opens the scope picker (TAB/Up/Down, default global, TAB to session) and applies session without config write; /redaction policy set mask rejected with canonical hint"
         finally:
             if tmux.has_session(session):
                 tmux.kill_session(session)

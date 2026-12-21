@@ -22,46 +22,34 @@ func completionValues(s *session, text string) map[string]bool {
 	return out
 }
 
-func TestConfigRedactionPolicySetInteractive(t *testing.T) {
+// TestConfigRedactionPolicyScopePickerInteractive covers the canonical TUI
+// grammar (BUG 0067): bare `/redaction policy` prints the policy and
+// `/redaction policy <ask|mask|send>` opens the interactive scope picker.
+func TestConfigRedactionPolicyScopePickerInteractive(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	out := s.handleCommand("/redaction policy set")
-	if strings.Contains(out, "value is required") {
-		t.Fatalf("interactive set still errors: %q", out)
+	if out := s.handleCommand("/redaction policy"); !strings.Contains(out, "policy: ask") || s.cfgMenu != nil {
+		t.Fatalf("bare /redaction policy = %q menu=%v", out, s.cfgMenu != nil)
 	}
-	if !strings.Contains(out, "[config] Configuration / Redaction / Policy") ||
+	out := s.handleCommand("/redaction policy mask")
+	if strings.Contains(out, "error:") {
+		t.Fatalf("policy scope picker errored: %q", out)
+	}
+	if !strings.Contains(out, "[config] Configuration / Redaction / Scope") ||
 		!strings.Contains(out, "value>") || !strings.Contains(out, "(1/3)") {
-		t.Fatalf("policy picker output = %q", out)
+		t.Fatalf("scope picker output = %q", out)
 	}
 	view := s.configMenuView()
-	if view.Path != "config:redaction.policy" || !view.Editing || len(view.Items) != 3 {
-		t.Fatalf("policy picker view = %+v", view)
-	}
-	// TAB/arrows cycle ask|mask|send without writing yet.
-	s.handleKeyName(ctx, "tab", 0, nil)
-	if got := s.configMenuView().Input; got != "mask" {
-		t.Fatalf("TAB policy = %q, want mask", got)
-	}
-	s.handleKeyName(ctx, "up", 0, nil)
-	if got := s.configMenuView().Input; got != "ask" {
-		t.Fatalf("Up policy = %q, want ask", got)
-	}
-	s.handleKeyName(ctx, "down", 0, nil)
-	if got := s.configMenuView().Input; got != "mask" {
-		t.Fatalf("Down policy = %q, want mask", got)
-	}
-	if s.redaction.SessionPolicy() != "" || s.cfg.Redaction.EffectivePolicy() != "ask" {
-		t.Fatalf("policy applied before scope: session=%q cfg=%q", s.redaction.SessionPolicy(), s.cfg.Redaction.EffectivePolicy())
-	}
-	s.handleKeyName(ctx, "enter", 0, nil)
-	view = s.configMenuView()
 	if view.Path != "config:redaction.scope" || !view.Editing || len(view.Items) != 3 {
-		t.Fatalf("scope picker view after policy Enter = %+v", view)
+		t.Fatalf("scope picker view = %+v", view)
 	}
-	// Default scope is global; TAB wraps to session.
+	// TAB/arrows cycle session|project|global without writing yet.
 	s.handleKeyName(ctx, "tab", 0, nil)
 	if got := s.configMenuView().Input; got != "session" {
 		t.Fatalf("TAB scope = %q, want session", got)
+	}
+	if s.redaction.SessionPolicy() != "" || s.cfg.Redaction.EffectivePolicy() != "ask" {
+		t.Fatalf("policy applied before Enter: session=%q cfg=%q", s.redaction.SessionPolicy(), s.cfg.Redaction.EffectivePolicy())
 	}
 	s.handleKeyName(ctx, "enter", 0, nil)
 	if s.cfgMenu != nil {
@@ -72,18 +60,16 @@ func TestConfigRedactionPolicySetInteractive(t *testing.T) {
 	}
 }
 
-func TestConfigRedactionPolicySetInteractiveCancelNoWrite(t *testing.T) {
+func TestConfigRedactionPolicyScopePickerCancelNoWrite(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	s.handleCommand("/redaction policy set")
-	s.handleKeyName(ctx, "tab", 0, nil)
-	s.handleKeyName(ctx, "enter", 0, nil)
+	s.handleCommand("/redaction policy send")
 	if got := s.configMenuView().Path; got != "config:redaction.scope" {
 		t.Fatalf("scope path = %q", got)
 	}
 	s.handleKeyName(ctx, "escape", 0, nil)
 	if s.cfgMenu != nil {
-		t.Fatalf("Esc did not close redaction picker")
+		t.Fatalf("Esc did not close redaction scope picker")
 	}
 	if s.redaction.SessionPolicy() != "" || s.cfg.Redaction.EffectivePolicy() != "ask" {
 		t.Fatalf("cancel wrote policy: session=%q cfg=%q", s.redaction.SessionPolicy(), s.cfg.Redaction.EffectivePolicy())
@@ -93,35 +79,27 @@ func TestConfigRedactionPolicySetInteractiveCancelNoWrite(t *testing.T) {
 func TestConfigRedactionPolicySetCompletion(t *testing.T) {
 	s := setupTestSession(t)
 	for _, want := range []string{"ask", "mask", "send"} {
-		if !completionValues(s, "/redaction policy set ")[want] {
-			t.Errorf("missing policy completion %q: %v", want, completionValues(s, "/redaction policy set "))
+		if !completionValues(s, "/redaction policy ")[want] {
+			t.Errorf("missing policy completion %q: %v", want, completionValues(s, "/redaction policy "))
 		}
 	}
 	for _, want := range []string{"session", "project", "global"} {
-		if !completionValues(s, "/redaction policy set mask ")[want] {
-			t.Errorf("missing scope completion %q: %v", want, completionValues(s, "/redaction policy set mask "))
+		if !completionValues(s, "/redaction policy mask ")[want] {
+			t.Errorf("missing scope completion %q: %v", want, completionValues(s, "/redaction policy mask "))
 		}
 	}
 	has := completionValues(s, "/redaction policy ")
-	if !has["show"] || !has["set"] {
-		t.Errorf("policy completions = %v", has)
+	if has["show"] || has["set"] {
+		t.Errorf("policy completions must not offer show/set verbs: %v", has)
 	}
 }
 
-func TestConfigRedactionPolicySetInteractiveLineMode(t *testing.T) {
+func TestConfigRedactionPolicyScopePickerInteractiveLineMode(t *testing.T) {
 	s := setupTestSession(t)
 	ctx := context.Background()
-	out := s.handleCommand("/redaction policy set")
+	out := s.handleCommand("/redaction policy mask")
 	if !strings.Contains(out, "value>") {
-		t.Fatalf("line-mode policy picker = %q", out)
-	}
-	s.submit(ctx, "tab")
-	if got := s.configMenuView().Input; got != "mask" {
-		t.Fatalf("line-mode TAB policy = %q, want mask", got)
-	}
-	s.submit(ctx, "enter")
-	if got := s.configMenuView().Path; got != "config:redaction.scope" {
-		t.Fatalf("line-mode scope path = %q", got)
+		t.Fatalf("line-mode scope picker = %q", out)
 	}
 	s.submit(ctx, "tab")
 	if got := s.configMenuView().Input; got != "session" {
@@ -133,6 +111,31 @@ func TestConfigRedactionPolicySetInteractiveLineMode(t *testing.T) {
 	}
 }
 
+// TestRedactionPolicyGrammarRejectsVerbs is the BUG 0067 regression: the
+// get/set/show verbs MUST NOT be part of the command grammar (SPEC-W
+// W-REQ-07, ADR-0034) and are rejected with a canonical hint.
+func TestRedactionPolicyGrammarRejectsVerbs(t *testing.T) {
+	for _, line := range []string{
+		"/redaction policy set",
+		"/redaction policy set mask",
+		"/redaction policy set mask session",
+		"/redaction policy show",
+		"/redaction policy get",
+	} {
+		s := setupTestSession(t)
+		out := s.handleCommand(line)
+		if !strings.Contains(out, "error:") || !strings.Contains(out, "use: /redaction policy") {
+			t.Errorf("%q = %q, want verb rejection with canonical hint", line, out)
+		}
+		if s.cfgMenu != nil {
+			t.Errorf("%q opened a menu instead of failing closed", line)
+		}
+		if s.redaction.SessionPolicy() != "" || s.cfg.Redaction.EffectivePolicy() != "ask" {
+			t.Errorf("%q changed the policy: session=%q cfg=%q", line, s.redaction.SessionPolicy(), s.cfg.Redaction.EffectivePolicy())
+		}
+	}
+}
+
 func TestTUICompletionPathsNoDeadEnds(t *testing.T) {
 	// Every token offered by the redaction completion path must either apply
 	// immediately or open the next interactive picker (REQ-TUI-037).
@@ -140,38 +143,30 @@ func TestTUICompletionPathsNoDeadEnds(t *testing.T) {
 		s := setupTestSession(t)
 		out := s.handleCommand("/redaction " + token)
 		if strings.Contains(out, "error:") {
-			t.Errorf("offered /config redaction %s dead-ended: %q", token, out)
+			t.Errorf("offered /redaction %s dead-ended: %q", token, out)
+		}
+		if token == "policy" && s.cfgMenu != nil {
+			t.Errorf("bare /redaction policy opened a menu instead of printing: %q", out)
 		}
 		if token == "preview" && s.cfgMenu == nil {
 			t.Errorf("preview did not open text input: %q", out)
 		}
 	}
-	for _, token := range []string{"show", "set"} {
-		s := setupTestSession(t)
-		out := s.handleCommand("/redaction policy " + token)
-		if strings.Contains(out, "error:") {
-			t.Errorf("offered policy %s dead-ended: %q", token, out)
-		}
-		if token == "set" && (s.cfgMenu == nil || s.configMenuView().Path != "config:redaction.policy") {
-			t.Errorf("policy set did not open picker: %q", out)
-		}
-	}
 	for _, value := range []string{"ask", "mask", "send"} {
 		s := setupTestSession(t)
-		out := s.handleCommand("/redaction policy set " + value)
+		out := s.handleCommand("/redaction policy " + value)
 		if strings.Contains(out, "error:") {
 			t.Errorf("offered policy value %s dead-ended: %q", value, out)
 			continue
 		}
-		// An explicit value with omitted scope applies to global directly;
-		// when scoped interactively, the next screen is the scope picker.
-		if s.cfgMenu != nil && s.configMenuView().Path != "config:redaction.scope" {
+		// An explicit value without a scope opens the scope picker.
+		if s.cfgMenu == nil || s.configMenuView().Path != "config:redaction.scope" {
 			t.Errorf("policy value %s opened unexpected menu: %+v", value, s.configMenuView())
 		}
 	}
 	for _, scope := range []string{"session", "project", "global"} {
 		s := setupTestSession(t)
-		out := s.handleCommand("/redaction policy set mask " + scope)
+		out := s.handleCommand("/redaction policy mask " + scope)
 		if strings.Contains(out, "error:") || !strings.Contains(out, "redaction policy mask set ("+scope+")") {
 			t.Errorf("offered scope %s dead-ended: %q", scope, out)
 		}
@@ -181,6 +176,35 @@ func TestTUICompletionPathsNoDeadEnds(t *testing.T) {
 		out := s.handleCommand("/redaction reset " + scope)
 		if strings.Contains(out, "error:") {
 			t.Errorf("offered reset scope %s dead-ended: %q", scope, out)
+		}
+	}
+}
+
+// TestFileCommandsRejectGetSetVerbs is the BUG 0067 regression for the TUI
+// file commands: get/set verbs are rejected without executing (W-REQ-07).
+func TestFileCommandsRejectGetSetVerbs(t *testing.T) {
+	for _, cmd := range []string{"/config", "/models", "/keys", "/mcp", "/permissions", "/trust", "/auth"} {
+		s := setupTestSession(t)
+		for _, line := range []string{cmd + " get theme"} {
+			out := s.handleCommand(line)
+			if !strings.Contains(out, "verb is not supported") {
+				t.Errorf("%q = %q, want verb rejection", line, out)
+			}
+		}
+		if cmd == "/auth" {
+			// /auth set is a canonical operation (SPEC-D 2.4c).
+			continue
+		}
+		out := s.handleCommand(cmd + " set theme dark")
+		if !strings.Contains(out, "verb is not supported") {
+			t.Errorf("%q set = %q, want verb rejection", cmd, out)
+		}
+	}
+	s := setupTestSession(t)
+	for _, line := range []string{"/redaction get theme", "/redaction set theme dark"} {
+		out := s.handleCommand(line)
+		if !strings.Contains(out, "error:") || !strings.Contains(out, "operations: status, policy, reset, preview") {
+			t.Errorf("%q = %q, want fail-closed error", line, out)
 		}
 	}
 }

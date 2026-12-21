@@ -1,15 +1,15 @@
 ID	Path / offered token	Actual behavior	Expected continuation	Status	Evidence
-DISC-01	/config redaction status	shows status block	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
-DISC-02	/config redaction policy	shows policy	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
-DISC-03	/config redaction reset	clears all scopes	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
-DISC-04	/config redaction preview	opens text input (Enter applies preview, Esc cancels)	prompt text	PASS	TestConfigRedactionStatusAndPreview
-DISC-05	/config redaction policy show	shows policy	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
-DISC-06	/config redaction policy set	opens policy picker ask|mask|send -> scope picker session|project|global; Esc cancels no write	picker value -> scope	PASS	TestConfigRedactionPolicySetInteractive, TestConfigRedactionPolicySetInteractiveCancelNoWrite, TestConfigRedactionPolicySetInteractiveLineMode, UI-061
-DISC-07	/config redaction policy set <ask|mask|send>	applies to global (explicit value default scope) or with scope	same	PASS	TestTUICompletionPathsNoDeadEnds
-DISC-08	/config redaction policy set <value> <session|project|global>	applies chosen scope	immediate action	PASS	TestConfigRedactionPolicyAndResetCommands, TestTUICompletionPathsNoDeadEnds
-DISC-09	/config redaction reset <session|project|global|all>	applies reset	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
-DISC-10	/config redaction status|preview --json	not offered in TUI completion (CLI only)	no dead token	PASS	TestConfigCommandArgsCompletion, TestCommandRegistryCompleteAndSingleSource
-DISC-11	/config set config:redaction.policy	opens enum leaf picker ask|mask|send	value picker	PASS	TestConfigRedactionPolicyAndResetCommands, config tree tests
+DISC-01	/redaction status	shows status block	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-02	/redaction policy	shows policy	immediate action	PASS	TestTUICompletionPathsNoDeadEnds, TestConfigRedactionPolicyScopePickerInteractive
+DISC-03	/redaction reset	clears all scopes	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-04	/redaction preview	opens text input (Enter applies preview, Esc cancels)	prompt text	PASS	TestConfigRedactionStatusAndPreview
+DISC-05	/redaction policy set	verb rejected with error and canonical hint, no execution	no dead token (not offered)	PASS	TestRedactionPolicyGrammarRejectsVerbs, UI-061
+DISC-06	/redaction policy <ask|mask|send>	opens scope picker session|project|global (default global); Esc cancels no write	picker scope	PASS	TestConfigRedactionPolicyScopePickerInteractive, TestConfigRedactionPolicyScopePickerCancelNoWrite, TestConfigRedactionPolicyScopePickerInteractiveLineMode, UI-061
+DISC-07	/redaction policy <value> <session|project|global>	applies chosen scope	immediate action	PASS	TestConfigRedactionPolicyAndResetCommands, TestTUICompletionPathsNoDeadEnds
+DISC-08	/redaction policy (completion)	offers ask|mask|send (never show|set); after a value — session|project|global	no dead token	PASS	TestConfigRedactionPolicySetCompletion, TestCommandRegistryCompleteAndSingleSource
+DISC-09	/redaction reset <session|project|global|all>	applies reset	immediate action	PASS	TestTUICompletionPathsNoDeadEnds
+DISC-10	/redaction status|preview --json	not offered in TUI completion (CLI only)	no dead token	PASS	TestConfigCommandArgsCompletion, TestCommandRegistryCompleteAndSingleSource
+DISC-11	/config redaction.policy <ask|mask|send>	sets the leaf (interactive /config tree leaf opens the enum picker ask|mask|send)	immediate action	PASS	TestConfigRedactionPolicyAndResetCommands, config tree tests
 DISC-12	/config get <branch:path>	path completion offered; bare get without path returns usage error	open path picker or explicit error before token?	OPEN	completion offers get in /config top; handler usage
 DISC-13	/config set <branch:path>	path completion offered; bare set without path returns usage error	open config tree/path picker	OPEN	completion offers set in /config top; handler usage
 DISC-14	/config unset <branch:path>	path completion offered; bare unset without path returns usage error	open path picker	OPEN	completion offers unset in /config top; handler usage

@@ -602,10 +602,10 @@ or `surrogate`.
 
 ```bash
 we redaction status
-we redaction policy show
-we redaction policy set mask --scope project
-we redaction policy set send --scope user    # warns
-we redaction policy set ask --scope session  # interactive session
+we redaction policy
+we redaction policy mask --scope project
+we redaction policy send --scope user    # warns
+we redaction policy ask --scope session  # interactive session
 we redaction reset --scope project
 we redaction preview "mail alice@example.com"
 we redaction preview "use #hide[my-login] and \#hide[literal]"
@@ -637,11 +637,14 @@ In TUI: `/redaction status|policy|reset|preview [TEXT]`,
 `/config redaction.policy ask|mask|send`,
 `/config redaction.markers.*` (all `redaction.*` leaves
 are in the `/config` tree), `/preview-request`.
-`/redaction policy set` without a value opens the `ask|mask|send`
-picker (`TAB`/`Shift+Tab`/arrows, `Enter`), then the
-`session|project|global` scope picker (`Esc` — back/cancel without
-writing); `/redaction preview` without text opens a text input;
-explicit forms with arguments remain. When the effective policy is not
+`/redaction policy` prints the effective policy;
+`/redaction policy <ask|mask|send>` opens the
+`session|project|global` scope picker (`TAB`/`Shift+Tab`/arrows,
+`Enter`; `Esc` — back/cancel without writing) and the explicit
+`/redaction policy <ask|mask|send> <session|project|global>` form
+applies immediately; `/redaction preview` without text opens a text
+input; the `set`/`show` verbs are rejected with a canonical hint
+(`ADR-0034`). When the effective policy is not
 `ask`, the footer shows `redaction:mask(session)` /
 `redaction:send(project)`; reset with `/redaction reset`. Project
 redaction settings can only narrow user settings.

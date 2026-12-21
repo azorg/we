@@ -5157,6 +5157,181 @@
 - Push не выполнялся (`D-07`); правки других сессий (bench/0087,
   SPEC-W/BUG 0067) не включались и не коммитились.
 
+## 2026-12-21 [Пн] (AI-ассистент) <config-invariant> — инвариант `INV-CFG-002`, TD-028, план 0090
+
+- По указанию Автора: «Все опции конфигурационных файлов для просмотра и
+  редактирования ДОЛЖНЫ быть доступны через команду TUI и CLI.
+  Доказательство от противного: markers раздела redaction не доступны.
+  Зафиксируй в спецификации. Запиши в тех.долг. Открой план устранения
+  замечания».
+- Зафиксировано в SPEC: `INV-CFG-002` (`doc/SPEC/SPEC.md` §3) — полная
+  достижимость каждого листа схемы каждого конфигурационного файла для
+  чтения/записи/сброса через CLI и TUI (путь/дерево/эквивалентная
+  операция), без тупиков автодополнения; ссылка в `REQ-CFG-009`; в
+  `SPEC-W` — `W-REQ-13` (точечная форма вложенных путей, дерево/`TAB` до
+  листа) и `W-INV-06`. `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv`:
+  `INV-CFG-002` — `FAIL` с контрпримером.
+- Воспроизведённый контрпример: `we redaction markers`/`/redaction markers`
+  → ошибка (`unknown operation`); `/config redaction ` + TAB предлагает
+  `markers` → `prefix`, но `/config redaction markers prefix` падает
+  (нужен `redaction.markers.prefix`); тот же класс у `limits.*`/`output.*`/
+  `ui.*`; `redaction.yaml` (`projects.<workspace>.policy`) не адресуем
+  путём; ручные `we config redaction.markers.prefix` и дерево `/config`
+  работают; `CONFIG-SURFACE.tsv` устарела.
+- Заведены `TD-028` (ОТКРЫТ, P2; `debt_check.py --update`: активный 16,
+  красный флаг — существующие TD-006/TD-024 и >3) и план
+  `doc/ai/plans/0090.plan-config-option-accessibility.md` (ЧЕРНОВИК:
+  S0 — SPEC, S1 — TUI-автодополнение вложенных путей, S2 — доступ к
+  листьям `redaction.*`/`redaction.yaml` через команду `redaction`
+  (вариант A/B — решение Автора), S3 — гейт покрытия листьев, S4 —
+  тесты/QA, S5 — документация); обновлены `doc/ai/plans/README.md`,
+  `doc/ai/STATE.md`.
+- Проверки: `go run ./tools/spectrace -root . -check` PASS (249 строк,
+  FAIL=1 — `INV-CFG-002`); `debt_check.py --check` — только `DB-04`
+  (красный флаг существующего долга); `make blanklines-check` PASS.
+- Push не выполнялся (`D-07`); правки других сессий (bench/0087,
+  SPEC-W/BUG 0067, TD-005) не включались и не коммитились.
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-005: канон грамматики `redaction policy`, гейт SPEC-W (BUG 0067)
+
+- Закрыт `TD-005` (P1, BUG 0067): восстановлена нормативная грамматика
+  без глаголов `get`/`set`/`show` (ADR-0034 §2.4/§2.4b, `D-122`,
+  `SPEC-W` `W-REQ-07`/`W-INV-01`):
+  - CLI `we redaction policy [ask|mask|send] [--scope user|project]`
+    (`internal/cmd/redaction.go`): без аргументов — показать; `set`/
+    `show`/`get`/`bogus` — код 2 с подсказкой
+    `use: we redaction policy [ask|mask|send] [--scope user|project]`,
+    без записи; лишний аргумент — код 2.
+  - TUI `/redaction policy [ask|mask|send] [session|project|global]`
+    (`internal/tui/config_menu.go`): без аргументов — показать; значение
+    без области открывает picker области (`session|project|global`, по
+    умолчанию `global`, `TAB`/стрелки/`Enter`, `Esc` — без записи); явная
+    область применяется сразу; глаголы отклоняются с подсказкой канона;
+    мёртвая ветка picker значения удалена; completion
+    `/redaction policy ` → `ask|mask|send`, после значения — области.
+  - Справка/реестр TUI/guide RU+EN/FAQ (RU+EN)/man/SPEC-D §2.4b/SPEC.md
+    `REQ-TUI-037`/TRACE/`UI-061`/`TUI-DISCOVERABILITY-MATRIX.tsv` —
+    приведены к канону.
+- Введён гейт дрейфа `make command-map-check` (`internal/cmd/command_map_test.go`,
+  цель добавлена в `make check`): сверка `W-TREE-CLI`/`W-TREE-TUI` с
+  `builtinApplets()`/`fileCommandSpecs` и `command_registry.go`, операции
+  файловых команд в дереве, `W-BIND` §5.1 с Go-структурами (`go/ast`:
+  поле/тип, динамические ключи как тип значения map), запрет форм с
+  глаголами у `redaction policy` в справке/реестре/руководствах/man/
+  SPEC-D/V/W, отказ `get`/`set` для 8 файловых команд (CLI код 2, TUI
+  отказ без исполнения; `auth set` — каноническая операция).
+- Проверки: `go test ./internal/cmd ./internal/tui -count=1` PASS;
+  `make command-map-check` PASS; `make tui-tmux-check` 58/58 PASS
+  (обновлённый `UI-061`); `make go-check` PASS (включая `e2e`/`E2E-015`);
+  `commands-check`/`confdocs-check`/`man-check`/`docs-i18n-check`/
+  `glossary-check`/`trace-check`/`arch-check`/`code-docrefs`/
+  `blanklines-check`/`scaffold-check`/`sast-gate`/`secdev-check`/
+  `safe-go-scan` (53/271 без ухудшения)/`fuzz-smoke`/`tui-pty-check`/
+  `cli-pty-check` PASS; `debt_check.py --update` — активный долг 15
+  (ОТКРЫТ 11, В РАБОТЕ 2, ЗАБЛОКИРОВАН 2) на момент закрытия, 16 после
+  регистрации `TD-029`; `DB-04` красный флаг остаётся
+  (`TD-006`, `TD-024` заблокированы, 16 > 3).
+- Протокол `doc/ai/qa/0049.command-grammar-canonical.md`; BUG 0067 —
+  ИСПРАВЛЕН; артефакты `build/debt/td005-go-test.log`,
+  `build/debt/td005-command-map.log`, `build/debt/td005-tui-tmux-report.json`.
+- Правки параллельной сессии `<config-invariant>` (`INV-CFG-002`, `TD-028`,
+  план 0090) включены в рабочий итог как есть (`D-08`), не откатывались.
+- Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <config-invariant> — аудит `INV-CFG-002` по всем параметрам
+
+- По указанию Автора: «Замечание. ПРоверить инвариант для ВСЕХ
+  параметров».
+- Проверены все 267 листьев-опций `config.BuildMenuTree()` (config 136,
+  keys 64, models 31, mcp 13, permissions 17, trust 3, auth 3; из них 62
+  шаблонных) + `redaction.yaml` + проектные аналоги: `MenuSource.Get/Set/
+  Unset`, CLI `we <branch> <path>[/<value>]/unset`, TUI `/branch ...`,
+  цепочка TUI-автодополнения `TAB`, интерактивное дерево, проектные
+  `--path`/`--scope project`, операции redaction/mcp.
+- Результаты (артефакты: протокол `doc/ai/qa/0050.config-invariant-audit.md`,
+  матрица `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv`, 274 строки):
+  - прямой путь CLI/TUI — 266/267 (отказ `config:models` — коллизия с
+    retired branch `models`; `unset`/`show config:models` работают),
+    `MenuSource.Get` 267/267, полная запись/сброс 240, `OP_ONLY` 19,
+    `SET_RESTRICTED` 5, `UNSET_RESTRICTED` 2;
+  - TUI-автодополнение: достижимы 119/267, тупики 148/267 — 85 вложенных
+    листьев config (сегменты через пробел vs точечный путь: `redaction.*`
+    9, `limits.*` 13, `sessions.*` 8, `retry.*` 8, `compaction.*` 7,
+    `extensions.*` 7, `output.*` 7, `terminal.*` 7, `timeout.*` 4,
+    `branchSummary.*` 4, `paths.*` 3, `tools.*` 3, `images.*` 2,
+    `markdown.*` 2, `ui.*` 1), 62 шаблонных (`models` 28, `permissions`
+    16, `mcp` 13, `auth` 3, `trust` 2; литеральные `<name>`/`<id>`/
+    `<provider>`/`<workspace>`/`rules[]`, дерево тоже не раскрывает
+    экземпляры), 1 коллизия;
+  - `redaction.*` (9 листьев) недоступны через `we redaction`/`/redaction`;
+    корень команды не открывает дерево; `redaction.yaml`
+    (`projects.<workspace>.policy`) не адресуем; операции покрывают только
+    текущий workspace; `Usage` TUI содержит неподдерживаемый `<path>`;
+  - проектные аналоги: `.we/config.yaml`/`.we/models.yaml` — CLI `--path`
+    работает, TUI не адресует; `.we/mcp.yaml` — CLI add/remove/enable/
+    disable/expose с `--scope project` работают, `edit` не знает `--scope`,
+    пути только глобальные; `.we/permissions.yaml` — только чтение
+    (`loadProjectLocal`), команды записи нет;
+  - сопутствующее: TUI `/mcp enable|disable|expose|probe|call|login|logout`
+    и `/permissions mode` отклоняются (нет узлов в дереве при наличии в
+    CLI/`W-TREE`); `CONFIG-SURFACE.tsv` устарела.
+- Документы: план `0090` обновлён (аудит §2, решения §5 — коллизия
+  `config:models`, вариант A/B redaction, статус проектных аналогов,
+  whitelist производных листьев; S1–S6 расширены), `TD-028` дополнен,
+  `TRACE-MAP.tsv`/`TRACE.tsv`/`EVIDENCE.tsv` (`INV-CFG-002` FAIL с
+  аудитом), `STATE.md`, `doc/ai/plans/README.md`.
+- Проверки: `go run ./tools/spectrace -root . -check`; `debt_check.py
+  --check`; `make blanklines-check`, `make scaffold-check`,
+  `make docs-i18n-check`, `make glossary-check` — см. ниже/прогон.
+- Push не выполнялся (`D-07`); правки параллельной сессии (TD-005/BUG 0067,
+  bench/0087) не откатывались и не смешивались с этим отчётом.
+
+## 2026-12-21 [Пн] (AI-ассистент) <config-invariant> — решения `D-130`, план 0090 готов
+
+- По указанию Автора: «Какие нужны решения автора? Давай решим, чтобы
+  план был готов».
+- Приняты решения `D-130` (`doc/ai/quality/DECISIONS.md`):
+  1) `config:models` — pi-алиас `enabledModels`: канонический путь
+     `config:enabledModels`/`/config enabledModels`, `models` — только
+     входной YAML-алиас (сливается в эффективный список, нормализуется
+     при записи), из дерева/`configScalarKeys`/листа `W-BIND`
+     удаляется; `we config models`/`/config models` сохраняют
+     retired-branch hint без исполнения;
+  2) `redaction` — вариант A (ADR-0034 без изменений): 9 листьев
+     `config.yaml:redaction.*` адресуются командой `config`
+     (`/config redaction.markers.prefix` с рабочим `TAB`), команда
+     `redaction` владеет `redaction.yaml`: путь
+     `projects.<workspace>.policy`, дерево файла (корень TTY/TUI,
+     `W-REQ-02`) и операции `status|policy|reset|preview`; `we redaction
+     markers` — ошибка с подсказкой `use: we config redaction.markers.*`;
+  3) проектные аналоги: `.we/config.yaml`/`.we/models.yaml`/`.we/mcp.yaml`
+     — общие опции `--path FILE` (`config`/`models`/`mcp`, включая
+     корень/дерево) и `--scope project [--project <ws>]` (`mcp`, включая
+     `edit`) в CLI и TUI; `.we/permissions.yaml` — read-only исключение
+     (`W-REQ-14`);
+  4) whitelist `W-REQ-14`: operation-only/read-only (`models:last-model`,
+     `models:default-ref`, 16 полей правил permissions, `trust...updated`,
+     `auth...type`, `permissions:version`, `trust:version`),
+     `config:telemetry` (только false/сброс), обязательные поля
+     (`providers.<name>.api`, `mcp...url|command` — валидация, не пробел);
+  5) TUI/CLI паритет операций: в дерево/TUI — `mcp:enable|disable|expose|
+     probe|call|login|logout`, `permissions:mode`; `command-map-check`
+     сверяет операции; `CONFIG-SURFACE.tsv` — историческая, живая матрица
+     `CONFIG-INVARIANT-AUDIT.tsv`. Новый ADR не требуется.
+- Документы: `SPEC.md` `INV-CFG-002` (исключения/`W-REQ-14/15`);
+  `SPEC-W` `W-REQ-13` (алиас `models`, шаблоны), `W-REQ-14` (whitelist),
+  `W-REQ-15` (проектные `--path`/`--scope`), W-INV-06, W-TREE `redaction`
+  путь, W-BIND-примечание `models`; `DECISIONS.md` `D-130`; план `0090`
+  — ГОТОВ К ИСПОЛНЕНИЮ (§5 решения, §6 S0–S6 без вариантов, критерий);
+  `TD-028` (решение/журнал), `doc/ai/plans/README.md`, протокол `0050`
+  (§5.2 решения), `STATE.md`, `EVIDENCE.tsv`/`TRACE-MAP.tsv`/`TRACE.tsv`.
+- Проверки: `go run ./tools/spectrace -root . -write/-check`;
+  `debt_check.py --update/--check`; `make blanklines-check`,
+  `scaffold-check`, `docs-i18n-check`, `glossary-check`, `commands-check`,
+  `command-map-check`, `idea-check`, `man-check`, `code-docrefs` — PASS
+  (см. прогон).
+- Push не выполнялся (`D-07`).
+
 ## 2026-12-21 [Пн] (AI-ассистент) <bug0069> — BUG 0069: автоподсветка команд в транскрипте TUI, отложено в `TD-029`
 
 - По указанию Автора 2026-12-21 («При отображении текста в окне журнала

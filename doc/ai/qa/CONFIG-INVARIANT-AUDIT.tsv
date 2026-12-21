@@ -1,0 +1,275 @@
+Файл	Путь	Тип	CLI_путь	TUI_путь	TUI_автодополнение	Статус	Примечание
+auth.yaml	entries.<provider>.key	secret	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+auth.yaml	entries.<provider>.token	secret	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+auth.yaml	entries.<provider>.type	enum	OK	SET_RESTRICTED	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: auth credential type is managed by set/login with a secret
+config.yaml	auto-continue-at-usage-limit	bool	OK	FULL	OK	PASS	
+config.yaml	autocompleteMaxVisible	int	OK	FULL	OK	PASS	
+config.yaml	branchSummary.enabled	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	branchSummary.keepRecentTokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	branchSummary.reserveTokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	branchSummary.skipPrompt	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	clearOnShrink	bool	OK	FULL	OK	PASS	
+config.yaml	compaction.branch-summary	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	compaction.branchSummary	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	compaction.enabled	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	compaction.keep-recent-tokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	compaction.keepRecentTokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	compaction.reserve-tokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	compaction.reserveTokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	default-project-trust	enum	OK	FULL	OK	PASS	
+config.yaml	defaultProvider	string	OK	FULL	OK	PASS	
+config.yaml	defaultThinkingLevel	enum	OK	FULL	OK	PASS	
+config.yaml	defaultTools	list	OK	FULL	OK	PASS	
+config.yaml	double-escape-action	enum	OK	FULL	OK	PASS	
+config.yaml	editorPaddingX	int	OK	FULL	OK	PASS	
+config.yaml	enable-skill-commands	bool	OK	FULL	OK	PASS	
+config.yaml	enabledModels	list	OK	FULL	OK	PASS	
+config.yaml	extensions.catalogs	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	extensions.defaultPermissions	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	extensions.dir	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	extensions.disabled	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	extensions.enabled	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	extensions.paths	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	extensions.sources	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	externalEditor	string	OK	FULL	OK	PASS	
+config.yaml	followUpMode	enum	OK	FULL	OK	PASS	
+config.yaml	fullscreen-scrollbar	enum	OK	FULL	OK	PASS	
+config.yaml	fullscreenCopyOnSelect	bool	OK	FULL	OK	PASS	
+config.yaml	fullscreenExitOutput	enum	OK	FULL	OK	PASS	
+config.yaml	fullscreenWheelScrollLines	string	OK	FULL	OK	PASS	
+config.yaml	hide-thinking-block	bool	OK	FULL	OK	PASS	
+config.yaml	http-proxy	string	OK	FULL	OK	PASS	
+config.yaml	httpIdleTimeoutMs	string	OK	FULL	OK	PASS	
+config.yaml	images.autoResize	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	images.blockImages	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.bash-file-size-mb	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.bash-max-output-bytes	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.bash-memory-mb	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.bash-process-max	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.bash-timeout-ms	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.extension-timeout-seconds	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.llm-timeout-seconds	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.parallel-subagents	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.read-max-bytes	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.search-max-lines	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.session-max-cost	float	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.session-max-duration-seconds	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	limits.session-max-tokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	log-level	enum	OK	FULL	OK	PASS	
+config.yaml	markdown.codeBlockIndent	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	markdown.mermaid	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	max-steps	int	OK	FULL	OK	PASS	
+config.yaml	max-tokens	int	OK	FULL	OK	PASS	
+config.yaml	modelThinkingLevels	map	OK	FULL	OK	PASS	
+config.yaml	models	list	NAME_COLLISION	GET_ERR	DEAD_COLLISION	FAIL	we config models / /config models перехвачены подсказкой retired branch; unset и show config:models работают
+config.yaml	mouse	bool	OK	FULL	OK	PASS	
+config.yaml	offline	bool	OK	FULL	OK	PASS	
+config.yaml	output.expand-all	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	output.level	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	output.preview-lines	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	output.thinking	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	output.thinking-lines	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	output.timings	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	output.tools	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	outputPad	int	OK	FULL	OK	PASS	
+config.yaml	packages	list	OK	FULL	OK	PASS	
+config.yaml	paths.agentDir	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	paths.extensionDir	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	paths.sessionDir	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	permission-mode	enum	OK	FULL	OK	PASS	
+config.yaml	prompts	list	OK	FULL	OK	PASS	
+config.yaml	quiet-startup	enum	OK	FULL	OK	PASS	
+config.yaml	redaction.allowlist	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	redaction.entities	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	redaction.markers.close	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	redaction.markers.enabled	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	redaction.markers.escape	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	redaction.markers.prefix	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	redaction.policy	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	redaction.style	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	redaction.tags	map	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	retry.baseDelayMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	retry.enabled	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	retry.maxAgentDelayMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	retry.maxDelayMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	retry.maxRetries	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	retry.provider.maxRetries	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	retry.provider.maxRetryDelayMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	retry.provider.timeoutMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	scroll-lines	int	OK	FULL	OK	PASS	
+config.yaml	session-dir	string	OK	FULL	OK	PASS	
+config.yaml	sessionDir	string	OK	FULL	OK	PASS	
+config.yaml	sessions.branchSummary.enabled	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	sessions.branchSummary.keepRecentTokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	sessions.branchSummary.reserveTokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	sessions.branchSummary.skipPrompt	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	sessions.compaction.enabled	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	sessions.compaction.keepRecentTokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	sessions.compaction.reserveTokens	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	sessions.dir	string	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	shellCommandPrefix	string	OK	FULL	OK	PASS	
+config.yaml	shellPath	string	OK	FULL	OK	PASS	
+config.yaml	showHardwareCursor	bool	OK	FULL	OK	PASS	
+config.yaml	showImages	bool	OK	FULL	OK	PASS	
+config.yaml	showTerminalProgress	bool	OK	FULL	OK	PASS	
+config.yaml	skills	list	OK	FULL	OK	PASS	
+config.yaml	steeringMode	enum	OK	FULL	OK	PASS	
+config.yaml	strict-config	bool	OK	FULL	OK	PASS	
+config.yaml	subagent-max-depth	int	OK	FULL	OK	PASS	
+config.yaml	telemetry	bool	OK	SET_RESTRICTED	OK	PASS-OP	set: telemetry must remain disabled (telemetry is not supported)
+config.yaml	terminal.clearOnShrink	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	terminal.hyperlinks	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	terminal.imageWidthCells	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	terminal.images	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	terminal.showImages	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	terminal.showTerminalProgress	bool	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	terminal.trueColor	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	theme	enum	OK	FULL	OK	PASS	
+config.yaml	themes	list	OK	FULL	OK	PASS	
+config.yaml	thinkingBudgets	map	OK	FULL	OK	PASS	
+config.yaml	timeout.connectMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	timeout.headerMaxMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	timeout.idleMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	timeout.requestMs	int	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	tools.allow	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	tools.defaultTools	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	tools.deny	list	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+config.yaml	tps-window-seconds	int	OK	FULL	OK	PASS	
+config.yaml	treeFilterMode	enum	OK	FULL	OK	PASS	
+config.yaml	tui-mode	enum	OK	FULL	OK	PASS	
+config.yaml	ui.lang	enum	OK	FULL	DEAD_SPACESEG	FAIL	TUI TAB: сегменты через пробел (напр. /config redaction markers prefix) → ошибка; нужен точечный путь
+keybindings.yaml	app.clear	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.editor.external	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.exit	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.interrupt	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.message.copy	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.message.dequeue	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.message.followUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.model.cycle	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.model.cycleBackward	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.model.select	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.scroll.bottom	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.scroll.top	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.search	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.session.fork	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.session.new	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.session.resume	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.session.tree	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.close	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.next	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.picker	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.prev	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.prompt	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab1	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab2	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab3	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab4	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab5	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab6	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab7	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab8	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.subagent.tab9	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.thinking.cycle	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.thinking.toggle	list	OK	FULL	OK	PASS	
+keybindings.yaml	app.tool.toggle	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.halfPageDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.halfPageUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.lineDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.lineUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.pageDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.pageUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.promptDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.altScreen.promptUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorDown	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorLeft	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorLineEnd	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorLineStart	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorRight	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorUp	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorWordLeft	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.cursorWordRight	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteCharBackward	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteCharForward	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteToLineEnd	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteToLineStart	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteWordBackward	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.deleteWordForward	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.redo	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.undo	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.editor.yank	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.input.newLine	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.input.submit	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.input.tab	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.select.down	list	OK	FULL	OK	PASS	
+keybindings.yaml	tui.select.up	list	OK	FULL	OK	PASS	
+mcp.yaml	servers.<name>.args	list	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.command	string	OK	SET_RESTRICTED	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: server ""srv1"": specify either command or url, not both"
+mcp.yaml	servers.<name>.cwd	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.enabled	bool	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.env	map	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.exposure	enum	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.headers	map	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.oauth.auth-server-metadata-url	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.oauth.callback-port	int	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.oauth.client-id	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.oauth.client-secret	secret	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.oauth.scope	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+mcp.yaml	servers.<name>.url	string	OK	UNSET_RESTRICTED	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; unset: server ""srv1"": command (stdio) or url (http) is required"
+models.yaml	default-model	string	OK	FULL	OK	PASS	
+models.yaml	default-ref	string	OK	SET_RESTRICTED	OK	PASS-OP	set: config: default-ref is managed by default-model and model operations
+models.yaml	last-model	string	OK	OP_ONLY	OK	PASS-OP	set: config: last-model is managed by /model selection; unset: config: last-model is managed by /model selection
+models.yaml	providers.<name>.api	enum	OK	UNSET_RESTRICTED	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; unset: config: provider ""p1"": api is required"
+models.yaml	providers.<name>.api-key-env	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.auth-ref	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.base-url	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.headers	map	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.api	enum	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.api-key-env	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.auth-ref	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.base-url	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.cache-read-cost	float	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.cache-write-cost	float	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.compat	map	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.context-window	int	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.currency	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.energy-j-per-token	float	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.energy-price-kwh	float	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.headers	map	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.input	list	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.input-cost	float	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.max-tokens	int	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.name	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.output	list	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.output-cost	float	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.power-watts	float	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.proxy	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.thinking	bool	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.models.<id>.tools	bool	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+models.yaml	providers.<name>.proxy	string	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+permissions.yaml	projects.<workspace>.rules[].created	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""projects./tmp/TestZZTUIAllLeaves3490832371/002.rules[0].created"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""p"
+permissions.yaml	projects.<workspace>.rules[].effect	enum	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""projects./tmp/TestZZTUIAllLeaves3490832371/002.rules[0].effect"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""pr"
+permissions.yaml	projects.<workspace>.rules[].id	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""projects./tmp/TestZZTUIAllLeaves3490832371/002.rules[0].id"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""projec"
+permissions.yaml	projects.<workspace>.rules[].resource	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""projects./tmp/TestZZTUIAllLeaves3490832371/002.rules[0].resource"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path """
+permissions.yaml	projects.<workspace>.rules[].scope	enum	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""projects./tmp/TestZZTUIAllLeaves3490832371/002.rules[0].scope"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""pro"
+permissions.yaml	projects.<workspace>.rules[].source	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""projects./tmp/TestZZTUIAllLeaves3490832371/002.rules[0].source"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""pr"
+permissions.yaml	projects.<workspace>.rules[].tool	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""projects./tmp/TestZZTUIAllLeaves3490832371/002.rules[0].tool"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""proj"
+permissions.yaml	projects.<workspace>.rules[].workspace	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""projects./tmp/TestZZTUIAllLeaves3490832371/002.rules[0].workspace"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path "
+permissions.yaml	user.rules[].created	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""user.rules[0].created"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].created"" is managed by allow/"
+permissions.yaml	user.rules[].effect	enum	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""user.rules[0].effect"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].effect"" is managed by allow/de"
+permissions.yaml	user.rules[].id	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""user.rules[0].id"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].id"" is managed by allow/deny/revok"
+permissions.yaml	user.rules[].resource	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""user.rules[0].resource"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].resource"" is managed by allo"
+permissions.yaml	user.rules[].scope	enum	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""user.rules[0].scope"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].scope"" is managed by allow/deny"
+permissions.yaml	user.rules[].source	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""user.rules[0].source"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].source"" is managed by allow/de"
+permissions.yaml	user.rules[].tool	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""user.rules[0].tool"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].tool"" is managed by allow/deny/r"
+permissions.yaml	user.rules[].workspace	string	OK	OP_ONLY	DEAD_TEMPLATE	FAIL	"TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: permissions path ""user.rules[0].workspace"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""user.rules[0].workspace"" is managed by al"
+permissions.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"set: config: permissions path ""version"" is managed by allow/deny/revoke/reset operations; unset: config: permissions path ""version"" is managed by allow/deny/revoke/reset operations"
+trust.yaml	decisions.<workspace>.decision	enum	OK	FULL	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает
+trust.yaml	decisions.<workspace>.updated	string	OK	SET_RESTRICTED	DEAD_TEMPLATE	FAIL	TUI TAB/дерево: литеральный шаблон <name>/<id>/<provider>/<workspace>/rules[] не исполним; точечный путь с конкретным именем работает; set: config: trust updated timestamp is managed by allow/deny/reset
+trust.yaml	version	int	OK	OP_ONLY	OK	PASS-OP	"set: config: unknown or non-editable trust path ""version""; unset: config: unknown or non-editable trust path ""version"""
+redaction.yaml	projects.<workspace>.policy	string	UNSUPPORTED	UNSUPPORTED	UNSUPPORTED	FAIL	лист не адресуем путём: команда redaction имеет только операции status/policy/reset/preview, дерева нет; операции покрывают только текущий workspace
+config.yaml (project .we/config.yaml)	<все 136 листьев config.yaml>	-	CLI --path OK	UNSUPPORTED	-	FAIL	CLI: we config --path <ws>/.we/config.yaml <path>; TUI не адресует проектный файл
+models.yaml (project .we/models.yaml)	<31 лист models.yaml>	-	CLI --path OK	UNSUPPORTED	-	FAIL	CLI: we models --path <ws>/.we/models.yaml (или --path .we/config.yaml); TUI не адресует проектный файл
+mcp.yaml (project .we/mcp.yaml)	servers.<name>.* (13)	-	PARTIAL	UNSUPPORTED	DEAD_TEMPLATE	FAIL	CLI mcp add/remove/enable/disable/expose --scope project; edit не знает --scope; пути только global ~/.we/mcp.yaml; TUI без project scope
+permissions.yaml (project .we/permissions.yaml)	projects.<ws>.rules[] (8)	-	READ-ONLY	READ-ONLY	-	FAIL	файл только читается loadProjectLocal; команды записи нет; allow/deny пишут пользовательский permissions.yaml
+keybindings.yaml	<64 действия keyActions>	-	FULL	FULL	OK	PASS	we keys <action> / unset; /keys <action> / unset; операции list/reset/defaults
+redaction.yaml (операции)	policy (операции policy/reset/status/preview)	-	FULL	FULL	OK	PASS	операции работают в CLI и TUI; листья файла не адресуемы (строка выше)

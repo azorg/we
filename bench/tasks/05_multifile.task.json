@@ -1,0 +1,14 @@
+{
+  "id": "05_multifile",
+  "level": "high",
+  "title": "multi-step: find and fix duplicated logic across files (large context)",
+  "prompt": "The Python package `shoplib/` in the current directory contains several modules with duplicated price-formatting logic: the same buggy currency formatter is copy-pasted in `cart.py`, `invoice.py` and `discount.py` (rounding differs per copy, causing inconsistent totals). Refactor: create a single shared implementation in `shoplib/money.py` (function `format_money(amount, currency)` that rounds HALF_UP to 2 decimals and formats as `<symbol><amount>` e.g. `$12.35`, `€0.90`), make all three modules use it, and fix the inconsistency so that cart total + discount + invoice total always agree. Run `python3 -m shoplib.selftest` and `python3 -m unittest discover -s tests -v` (if tests exist) to verify. Reply with a short summary.",
+  "hidden_tests": "tests/test_hidden.py",
+  "starter_files": ["shoplib/__init__.py", "shoplib/cart.py", "shoplib/invoice.py", "shoplib/discount.py", "shoplib/selftest.py"],
+  "entry": "shoplib",
+  "checks": [
+    "single shared implementation exists (money.py) and is used by all three modules (grep check)",
+    "hidden tests: formatting (HALF_UP, symbols), consistency cart/discount/invoice, edge cases",
+    "selftest passes"
+  ]
+}

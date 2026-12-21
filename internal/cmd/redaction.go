@@ -162,37 +162,33 @@ func runRedactionPolicy(streams IO, args []string) int {
 		return 2
 	}
 	rest := fs.Args()
+	const usage = "use: we redaction policy [ask|mask|send] [--scope user|project]"
 	action := "show"
 	value := ""
 	if len(rest) > 0 {
-		action = strings.ToLower(strings.TrimSpace(rest[0]))
-	}
-	if len(rest) > 1 {
-		value = strings.TrimSpace(rest[1])
-	}
-	if action == "set" && value == "" && len(rest) == 1 {
-		// allow: policy set <value>
-	}
-	if action != "show" && action != "set" {
-		// shorthand: policy mask|ask|send
-		if action == "ask" || action == "mask" || action == "send" {
-			value = action
+		token := strings.ToLower(strings.TrimSpace(rest[0]))
+		switch token {
+		case "get", "set", "show":
+			fmt.Fprintf(streams.Stderr, "we redaction policy %s: the %s verb is not supported (ADR-0034); %s\n", rest[0], token, usage)
+			return 2
+		case "ask", "mask", "send":
 			action = "set"
-		} else {
-			fmt.Fprintf(streams.Stderr, "we redaction policy: unknown action %q (show|set <ask|mask|send>)\n", action)
+			value = token
+		default:
+			fmt.Fprintf(streams.Stderr, "we redaction policy: invalid policy %q\n%s\n", rest[0], usage)
+			return 2
+		}
+		if len(rest) > 1 {
+			fmt.Fprintf(streams.Stderr, "we redaction policy: unexpected argument %q\n%s\n", rest[1], usage)
 			return 2
 		}
 	}
 	if action == "set" {
-		if value == "" {
-			fmt.Fprintln(streams.Stderr, "we redaction policy: value is required (ask|mask|send)")
-			return 2
-		}
 		switch strings.ToLower(strings.TrimSpace(scope)) {
 		case "", "user", "global":
 			svc := newConfigService(path, false)
 			if _, err := svc.Update(func(c *config.Config) error {
-				return config.ApplySetupKey(c, "redaction.policy", strings.ToLower(value), config.DefaultThemeChoices())
+				return config.ApplySetupKey(c, "redaction.policy", value, config.DefaultThemeChoices())
 			}); err != nil {
 				fmt.Fprintf(streams.Stderr, "we redaction policy: %v\n", err)
 				return 1
@@ -202,7 +198,7 @@ func runRedactionPolicy(streams IO, args []string) int {
 			if ws == "" {
 				ws, _ = os.Getwd()
 			}
-			if err := config.SetProjectRedactionPolicy(config.DefaultDir(), ws, strings.ToLower(value)); err != nil {
+			if err := config.SetProjectRedactionPolicy(config.DefaultDir(), ws, value); err != nil {
 				fmt.Fprintf(streams.Stderr, "we redaction policy: %v\n", err)
 				return 1
 			}

@@ -463,14 +463,15 @@ func helpSpecs() map[string]helpSpec {
 		"redaction": {
 			Usage:       "we redaction <status|policy|reset|preview> [options]",
 			Summary:     "Redaction status, policy, reset and masked preview",
-			Description: "Redaction policy operations on config.yaml leaves: redaction status prints effective masking settings and policy; policy show|set manages ask|mask|send for user/project scope; reset clears project/user policy; preview masks text for the provider without sending it. Redaction settings use redaction.* leaves (we config redaction.policy",
+			Description: "Redaction policy operations on config.yaml leaves: redaction status prints effective masking settings and policy; policy prints the effective policy, policy <ask|mask|send> [--scope user|project] sets it (verbs like show/set are rejected with a hint); reset clears project/user policy; preview masks text for the provider without sending it. Redaction settings use redaction.* leaves (we config redaction.policy",
 			Env:         globalEnv,
 			Flags: []helpFlag{
 				{Name: "json", Type: "bool", Desc: "print JSON (redaction status/preview)"},
 			},
 			Examples: []string{
 				`we redaction status --json`,
-				`we redaction policy set mask --scope project`,
+				`we redaction policy`,
+				`we redaction policy mask --scope project`,
 				`we redaction reset --scope project`,
 				`we redaction preview "alice@example.com"`,
 			},

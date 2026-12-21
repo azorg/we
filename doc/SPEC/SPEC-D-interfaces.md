@@ -191,7 +191,9 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   (`config:theme`, `models:default-model` и т.п.), `/config config ...`,
   а также формы `get`/`set` (`we config get theme`, `/config set theme ru`) —
   все возвращают ошибку с подсказкой канонической команды
-  (`/models`, `/keys`, `/config get theme`, ...) без исполнения.
+  (`/models`, `/keys`, `we config theme`, ...) без исполнения.
+  Полное нормативное дерево команд/опций CLI+TUI — приложение `W`
+  (`SPEC-W-command-map.md`); расхождение с ним — дефект (`W-INV-02`).
   Активная
   карта алиасов `pkg/menu` пуста; движок поддерживает явные алиасы
   (`Tree.AddAlias`/`ResolveAlias`) для возможного включения отдельным
@@ -223,12 +225,19 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   меняются через `we config redaction.*` / `... redaction.* <значение>` /
   `... unset redaction.*` (например,
   `redaction.policy`, `redaction.style`,
-  `redaction.markers.*`) и `we redaction policy|reset
-  [--scope ...]`. Отдельные команды переключения redaction/маркеров/
+  `redaction.markers.*`) и `we redaction policy [ask|mask|send]
+  [--scope user|project]` (без аргументов — показать; глаголы
+  `get`/`set`/`show` — ошибка код 2 с подсказкой канона, `SPEC-W`
+  `W-REQ-07`), `we redaction reset [--scope ...]`. Отдельные команды
+  переключения redaction/маркеров/
   стиля вне дерева удалены.
 - TUI: `/config` (листья `redaction.*`, подсказки и
   предупреждения), `/redaction status|policy|reset|preview
-  [<текст>]` и `/preview-request`; при `ask` и кандидатах показывается
+  [<текст>]` и `/preview-request`; `/redaction policy
+  [ask|mask|send] [session|project|global]` (без аргументов —
+  показать; значение без области открывает выбор области; явная
+  область применяется сразу; глаголы `set`/`show` отклоняются с
+  подсказкой); при `ask` и кандидатах показывается
   inline-меню в едином стиле approval/trust (`[redaction]`, действие
   `m`/`a`/`d`/Esc и область `1 once`/`2 session`/`3 project`/
   `4 global`, `?` — справка; `m`/`a` + `2/3/4` = `maskAll`/`sendAll`),

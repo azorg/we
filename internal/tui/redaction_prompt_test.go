@@ -87,11 +87,11 @@ func TestRedactionPromptMenuActionsAndScopes(t *testing.T) {
 
 func TestConfigRedactionPolicyAndResetCommands(t *testing.T) {
 	s := setupTestSession(t)
-	out := s.handleCommand("/redaction policy show")
+	out := s.handleCommand("/redaction policy")
 	if !strings.Contains(out, "policy: ask") || !strings.Contains(out, "effective-policy: ask") {
-		t.Fatalf("policy show = %q", out)
+		t.Fatalf("policy = %q", out)
 	}
-	out = s.handleCommand("/redaction policy set mask session")
+	out = s.handleCommand("/redaction policy mask session")
 	if !strings.Contains(out, "set (session)") || s.redaction.SessionPolicy() != redact.PolicyMask {
 		t.Fatalf("set session = %q policy=%q", out, s.redaction.SessionPolicy())
 	}
@@ -103,7 +103,7 @@ func TestConfigRedactionPolicyAndResetCommands(t *testing.T) {
 	if !strings.Contains(out, "reset: session") || s.redaction.SessionPolicy() != "" {
 		t.Fatalf("reset session = %q policy=%q", out, s.redaction.SessionPolicy())
 	}
-	out = s.handleCommand("/redaction policy set send project")
+	out = s.handleCommand("/redaction policy send project")
 	if !strings.Contains(out, "set (project)") {
 		t.Fatalf("set project = %q", out)
 	}
@@ -115,7 +115,7 @@ func TestConfigRedactionPolicyAndResetCommands(t *testing.T) {
 	if !strings.Contains(out, "reset: project") {
 		t.Fatalf("reset project = %q", out)
 	}
-	out = s.handleCommand("/redaction policy set bogus session")
+	out = s.handleCommand("/redaction policy bogus session")
 	if !strings.Contains(out, "invalid redaction policy") {
 		t.Fatalf("invalid policy = %q", out)
 	}

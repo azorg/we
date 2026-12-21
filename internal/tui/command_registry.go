@@ -270,7 +270,7 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/redaction", Category: "Models/settings", Short: "redaction policy",
-			Description: "Redaction policy: operations status, policy, reset, preview. Settings live in config.yaml as redaction.* (reachable with /config redaction.policy etc.).",
+			Description: "Redaction policy: operations status, policy, reset, preview. Grammar: /redaction policy [<ask|mask|send> [session|project|global]]; bare policy prints the effective policy, a value without a scope opens the scope picker, verbs show/set are rejected with a hint. Settings live in config.yaml as redaction.* (reachable with /config redaction.policy etc.).",
 			Usage:       "/redaction [<path> [<value>]|unset <path>|<operations>]",
 			Args: []commandArgHint{
 				{Name: "path|operation", Description: "option path, unset, or an operation (TAB completes)", Values: func(s *session, prior []string) []completionItem {

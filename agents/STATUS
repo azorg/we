@@ -1,1 +1,1 @@
-DONE agent 2026-12-21T17:39:11Z BUG 0063 residual closed: validCodeExpressionContext rejects code expressions (pwd = getcwd()) in PASSWORD/SECRET/LOGIN; regression tests + make check PASS; no push (D-07)
+WORKING bug0069 2026-12-21T21:45:09Z BUG 0069: автоподсветка команд в транскрипте TUI

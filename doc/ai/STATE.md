@@ -29,6 +29,52 @@
   `8a1d653`; активный долг 16 (ОТКРЫТ 12, В РАБОТЕ 2, ЗАБЛОКИРОВАН 2),
   `debt_check.py --update/--check` — только существующие `DB-04`
   (16 > 3, `TD-006`/`TD-024` заблокированы).
+- `TD-005`/BUG 0067 ЗАКРЫТЫ (2026-12-21): восстановлена каноническая
+  грамматика `we redaction policy [ask|mask|send] [--scope user|project]`
+  и `/redaction policy [ask|mask|send] [session|project|global]` (без
+  аргументов — показать; глаголы `get`/`set`/`show` — код 2 с подсказкой
+  канона без записи; `internal/cmd/redaction.go`,
+  `internal/tui/config_menu.go`); справка, реестр TUI, guide RU+EN, FAQ,
+  SPEC-D §2.4b, `REQ-TUI-037`, TRACE, `UI-061` и матрица
+  обнаруживаемости приведены к канону; введён гейт `make command-map-check`
+  (`internal/cmd/command_map_test.go`: деревья `W-TREE-CLI`/`W-TREE-TUI`,
+  операции, `W-BIND` по Go-структурам, запрет форм, отказ `get`/`set`
+  для 8 файловых команд; цель в `make check`); `go test
+  ./internal/cmd ./internal/tui -count=1`, `make command-map-check`,
+  `make tui-tmux-check` (58/58, обновлённый `UI-061`), `make go-check`
+  (включая `e2e`/`E2E-015`) — PASS; протокол
+  `doc/ai/qa/0049.command-grammar-canonical.md`; сводка долга: активный
+  15 (ОТКРЫТ 11, В РАБОТЕ 2, ЗАБЛОКИРОВАН 2) на момент закрытия, 16 после
+  регистрации `TD-029`; красный флаг `DB-04` — ДА
+  (`TD-006`, `TD-024` заблокированы, 16 > 3).
+- Зафиксирован инвариант `INV-CFG-002` (2026-12-21, `SPEC.md` §3,
+  `SPEC-W` `W-REQ-13`/`W-INV-06`): все опции конфигурационных файлов MUST
+  быть доступны для просмотра, записи и сброса через команды CLI и TUI
+  (путь/дерево/операция) без тупиков автодополнения. Контрпример —
+  `redaction.markers.*`: `/redaction markers` и `we redaction markers`
+  отклоняются, TUI-автодополнение `/config redaction markers prefix`
+  падает (нужен точечный путь); ручной `we config redaction.markers.prefix`
+  и дерево `/config` работают. Заведены `TD-028` (ОТКРЫТ) и план
+  `0090` (ЧЕРНОВИК); `INV-CFG-002` в `TRACE-MAP.tsv`/`TRACE.tsv`/
+  `EVIDENCE.tsv` — `FAIL` до исправления. Аудит всех параметров
+  (2026-12-21, протокол `doc/ai/qa/0050.config-invariant-audit.md`,
+  матрица `doc/ai/qa/CONFIG-INVARIANT-AUDIT.tsv`, 274 строки):
+  267 листьев дерева + `redaction.yaml` + проектные аналоги; прямой путь
+  CLI/TUI 266/267 (`config:models`), `MenuSource.Get` 267/267, полная
+  запись/сброс 240; TUI-автодополнение — тупики 148/267 (85 вложенных
+  config, 62 шаблонных, 1 коллизия); `redaction.*` (9) недоступны через
+  команду redaction; лист `redaction.yaml` не адресуем; проектные
+  `.we/*` — CLI частично/TUI нет; TUI `/mcp` (7 операций) и
+  `/permissions mode` отклоняются. Решения приняты `D-130` (2026-12-21):
+  `config:models` → pi-алиас `enabledModels` (retired-hint сохранён);
+  `redaction` — вариант A (ADR-0034): `redaction.*` в `config`,
+  `redaction.yaml` путь/дерево/операции команды `redaction`; проектные
+  `.we/config.yaml`/`.we/models.yaml`/`.we/mcp.yaml` — `--path FILE`/
+  `--scope project [--project <ws>]` в CLI+TUI, `.we/permissions.yaml` —
+  read-only `W-REQ-14`; TUI-операции `mcp` (7) и `permissions mode`;
+  `CONFIG-SURFACE.tsv` — историческая, живая матрица
+  `CONFIG-INVARIANT-AUDIT.tsv`; `SPEC-W` `W-REQ-13/14/15`; план `0090`
+  — ГОТОВ К ИСПОЛНЕНИЮ.
 - `BUG 0068` ИСПРАВЛЕН и `TD-010` ЗАКРЫТ (2026-12-21, ADR-0040/`D-129`):
   `TimeoutError{Op:"stream response header"}` ретраится до первых дельт
   в пределах `retry.maxRetries`/backoff/context с эскалацией бюджета

@@ -101,15 +101,6 @@ type redactionMenuSource struct {
 	value string
 }
 
-func (r *redactionMenuSource) currentPolicy() string {
-	if r != nil && r.s != nil {
-		if p := r.s.cfg.Redaction.EffectivePolicy(); p != "" {
-			return p
-		}
-	}
-	return config.RedactionPolicyAsk
-}
-
 func (r *redactionMenuSource) currentScope() string {
 	if r != nil && r.s != nil {
 		if r.s.redaction != nil && r.s.redaction.SessionPolicy() != "" {
@@ -125,8 +116,6 @@ func (r *redactionMenuSource) currentScope() string {
 func (r *redactionMenuSource) Get(path string) (string, error) {
 	path = menu.NormalizeToken(path)
 	switch path {
-	case "config:redaction.policy":
-		return r.currentPolicy(), nil
 	case "config:redaction.scope":
 		return r.currentScope(), nil
 	case "config:redaction.preview":
@@ -140,17 +129,6 @@ func (r *redactionMenuSource) Set(path, value string) error {
 	path = menu.NormalizeToken(path)
 	value = strings.ToLower(strings.TrimSpace(value))
 	switch path {
-	case "config:redaction.policy":
-		if r.stage != "policy" {
-			return errors.New("config: redaction policy stage mismatch")
-		}
-		switch value {
-		case "ask", "mask", "send":
-			r.value = value
-			return nil
-		default:
-			return fmt.Errorf("config: invalid redaction policy %q (ask|mask|send)", value)
-		}
 	case "config:redaction.scope":
 		if r.stage != "scope" {
 			return errors.New("config: redaction scope stage mismatch")
@@ -181,9 +159,6 @@ func (r *redactionMenuSource) Choices(path string) ([]menu.Choice, error) {
 	var values []string
 	current := ""
 	switch path {
-	case "config:redaction.policy":
-		values = []string{"ask", "mask", "send"}
-		current = r.currentPolicy()
 	case "config:redaction.scope":
 		values = []string{"session", "project", "global"}
 		current = r.currentScope()
@@ -208,11 +183,6 @@ func redactionMenuTree(stage string) (*menu.Tree, string, error) {
 		return nil, "", err
 	}
 	switch stage {
-	case "policy":
-		if _, err := tr.AddOption("config:redaction", "policy", "Policy", "redaction policy: ask, mask or send", menu.ValueEnum); err != nil {
-			return nil, "", err
-		}
-		return tr, "config:redaction.policy", nil
 	case "scope":
 		if _, err := tr.AddOption("config:redaction", "scope", "Scope", "apply redaction policy to this session, workspace (project) or all workspaces (global)", menu.ValueEnum); err != nil {
 			return nil, "", err
@@ -420,8 +390,9 @@ func (s *session) openConfigMenu(path string, edit bool) (string, error) {
 	return s.configMenuText(view), nil
 }
 
-// openRedactionPicker opens the interactive policy or scope selector used by
-// ubiquitous /redaction policy set without a value.
+// openRedactionPicker opens the interactive scope or preview selector used by
+// /redaction policy <ask|mask|send> without a scope and /redaction preview
+// without text.
 func (s *session) openRedactionPicker(stage, value string) (string, error) {
 	tree, path, err := redactionMenuTree(stage)
 	if err != nil {
@@ -763,16 +734,10 @@ func (s *session) configMenuInputValue(st *configMenuState, view menu.View) stri
 			chosen = strings.ToLower(strings.TrimSpace(string(st.input)))
 		}
 		switch st.redactionFlow {
-		case "policy":
-			out, oerr := s.openRedactionPicker("scope", chosen)
-			if oerr != nil {
-				return "error: " + oerr.Error()
-			}
-			return out
 		case "scope":
 			value := st.redactionValue
 			s.closeConfigMenu()
-			return s.configRedactionPolicy([]string{"set", value, chosen})
+			return s.configRedactionPolicy([]string{value, chosen})
 		case "preview":
 			text := strings.TrimSpace(string(st.input))
 			if strings.TrimSpace(view.Input) != "" {
@@ -1509,7 +1474,11 @@ func (s *session) configRedactionOperation(args []string) string {
 	}
 }
 
+// configRedactionPolicy implements /redaction policy [<ask|mask|send> [<scope>]].
+// Without arguments it prints the effective policy; a value without a scope
+// opens the interactive scope picker; an explicit scope applies immediately.
 func (s *session) configRedactionPolicy(args []string) string {
+	const usage = "use: /redaction policy [ask|mask|send] [session|project|global]"
 	cfg := s.cfg
 	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, config.DefaultDir(), s.opts.WorkDir)
 	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
@@ -1532,29 +1501,28 @@ func (s *session) configRedactionPolicy(args []string) string {
 		}
 		return strings.Join(lines, "\n")
 	}
-	if len(args) == 0 || strings.EqualFold(args[0], "show") {
+	if len(args) == 0 {
 		return show("")
 	}
-	if !strings.EqualFold(args[0], "set") {
-		return "error: usage: /redaction policy [show|set <ask|mask|send> [session|project|global]]"
+	first := strings.ToLower(strings.TrimSpace(args[0]))
+	switch first {
+	case "get", "set", "show":
+		return fmt.Sprintf("error: /redaction policy %s: the %s verb is not supported (ADR-0034); %s", args[0], first, usage)
 	}
-	if len(args) < 2 {
-		out, err := s.openRedactionPicker("policy", "")
+	value := first
+	switch value {
+	case "ask", "mask", "send":
+	default:
+		return fmt.Sprintf("error: invalid redaction policy %q (ask|mask|send); %s", args[0], usage)
+	}
+	if len(args) == 1 {
+		out, err := s.openRedactionPicker("scope", value)
 		if err != nil {
 			return "error: " + err.Error()
 		}
 		return out
 	}
-	value := strings.ToLower(strings.TrimSpace(args[1]))
-	switch value {
-	case "ask", "mask", "send":
-	default:
-		return fmt.Sprintf("error: invalid redaction policy %q (ask|mask|send)", args[1])
-	}
-	scope := "global"
-	if len(args) >= 3 {
-		scope = strings.ToLower(strings.TrimSpace(args[2]))
-	}
+	scope := strings.ToLower(strings.TrimSpace(args[1]))
 	switch scope {
 	case "session":
 		if s.redaction != nil {
@@ -1853,24 +1821,15 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 		switch len(prior) {
 		case 1:
 			return []completionItem{
-				commandItem("show", "show effective redaction policy"),
-				commandItem("set", "set redaction policy ask|mask|send"),
+				commandItem("ask", "ask before sending redaction candidates"),
+				commandItem("mask", "mask redaction candidates silently"),
+				commandItem("send", "send redaction candidates as is"),
 			}
 		case 2:
-			if strings.EqualFold(prior[1], "set") {
-				return []completionItem{
-					commandItem("ask", "ask before sending redaction candidates"),
-					commandItem("mask", "mask redaction candidates silently"),
-					commandItem("send", "send redaction candidates as is"),
-				}
-			}
-		case 3:
-			if strings.EqualFold(prior[1], "set") {
-				return []completionItem{
-					commandItem("session", "for this session"),
-					commandItem("project", "for this workspace"),
-					commandItem("global", "for all workspaces"),
-				}
+			return []completionItem{
+				commandItem("session", "for this session"),
+				commandItem("project", "for this workspace"),
+				commandItem("global", "for all workspaces"),
 			}
 		}
 	case "reset":

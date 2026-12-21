@@ -684,10 +684,10 @@ URL/домены без секретов, имена инструментов, J
 
 ```bash
 we redaction status
-we redaction policy show
-we redaction policy set mask --scope project
-we redaction policy set send --scope user   # с предупреждением
-we redaction policy set ask --scope session # в интерактивной сессии
+we redaction policy
+we redaction policy mask --scope project
+we redaction policy send --scope user   # с предупреждением
+we redaction policy ask --scope session # в интерактивной сессии
 we redaction reset --scope project
 we redaction preview "mail alice@example.com"
 we redaction preview "use #hide[my-login] and \#hide[literal]"
@@ -719,11 +719,14 @@ redaction:
 `/config redaction.policy ask|mask|send`,
 `/config redaction.markers.*` (все листья `redaction.*`
 доступны в дереве `/config`), `/preview-request`.
-`/redaction policy set` без значения открывает выбор
-`ask|mask|send` (`TAB`/`Shift+Tab`/стрелки, `Enter`), затем область
-`session|project|global` (`Esc` — назад/отмена без записи);
-`/redaction preview` без текста открывает ввод текста; явные формы
-с аргументами сохранены. При политике, отличной от `ask`, футер
+`/redaction policy` печатает эффективную политику;
+`/redaction policy <ask|mask|send>` открывает выбор области
+`session|project|global` (`TAB`/`Shift+Tab`/стрелки, `Enter`;
+`Esc` — назад/отмена без записи), а явная форма
+`/redaction policy <ask|mask|send> <session|project|global>`
+применяется сразу; `/redaction preview` без текста открывает ввод
+текста; глаголы `set`/`show` отклоняются с подсказкой канона
+(`ADR-0034`). При политике, отличной от `ask`, футер
 показывает индикатор `redaction:mask(session)` /
 `redaction:send(project)`; сброс — `/redaction reset`. Проектные
 настройки redaction только сужают пользовательские.
