@@ -53,6 +53,7 @@
 | ADR-0033 | `0033-run-controller-outcome-architecture.md` | `RunController`/мягкий `max-steps` checkpoint, типизированный `Outcome`/`FinishReason`, ресурсно-прогрессные бюджеты, персистентный исход (`run-outcome`), события `step_checkpoint`/`agent_settled` | ПРИНЯТО (реализовано, план 0084 ВЫПОЛНЕНО) | `D-121` |
 | ADR-0034 | `0034-top-level-config-file-commands.md` | команды верхнего уровня по файлам конфигурации (`config|models|permissions|redaction|trust|auth|mcp|keys`) вместо единого ствола `config`; пути листьев без префикса команды; legacy не поддерживается | ПРИНЯТО (план 0085 — впереди) | `D-122` |
 | ADR-0035 | `0035-transcript-output-architecture.md` | упорядоченный типизированный вывод TUI: элементы `user/thinking/tool/assistant/service`, маркеры категорий, per-tool рендерер, постоянный thinking/`Ctrl+T`, финальный `Assistant:` только у ответа, append-only `regular`, политика `output.*` | ПРИНЯТО (2026-12-21; план 0086 — S1–S5 впереди) | `D-123` |
+| ADR-0036 | `0036-lsp-deferred.md` | LSP в `we` отложен: языковые серверы — внешние процессы, встроенного LSP-клиента/сервера нет; разрыв в `FEATURES.md` осознанный | ПРИНЯТО 2026-12-21 (реализации нет, отложено) | `D-124` |
 
 ## Правила
 
