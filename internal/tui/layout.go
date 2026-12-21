@@ -25,21 +25,21 @@ func (s *session) computeCompletions() []completionItem {
 	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
 		return nil
 	}
-	buf := string(s.editBuffer)
 	pos := s.cursor
 	if pos < 0 {
 		pos = 0
 	}
-	if pos > len(buf) {
-		pos = len(buf)
+	if pos > len(s.editBuffer) {
+		pos = len(s.editBuffer)
 	}
-	before := buf[:pos]
+	before := string(s.editBuffer[:pos])
 	start := strings.LastIndexAny(before, " \t\n") + 1
 	token := before[start:]
 	lineStart := strings.LastIndex(before, "\n") + 1
 	line := before[lineStart:]
 	trimmedLine := strings.TrimLeft(line, " \t")
 	if strings.HasPrefix(trimmedLine, "/") {
+		s.atCancelPending()
 		fields := strings.Fields(trimmedLine)
 		if len(fields) > 0 {
 			cmdToken := fields[0]
@@ -64,8 +64,9 @@ func (s *session) computeCompletions() []completionItem {
 		}
 	}
 	if prefix, quoted, ok := atCompletionContext(before); ok {
-		return s.fileCompletions(prefix, quoted)
+		return s.atCompletions(prefix, quoted, s.atForceSync)
 	}
+	s.atCancelPending()
 	if token == "" {
 		return nil
 	}
@@ -328,7 +329,10 @@ func (s *session) cycleCompletion(forward bool) bool {
 		s.resetPreferredCol()
 		return true
 	}
+	prevForce := s.atForceSync
+	s.atForceSync = true
 	items := s.computeCompletions()
+	s.atForceSync = prevForce
 	if len(items) == 0 {
 		return false
 	}

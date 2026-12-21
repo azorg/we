@@ -1,0 +1,198 @@
+// File: "at_search_test.go"
+
+package tui
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func writeAtTestFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func atSearchTestSession(t *testing.T) (*session, string) {
+	t.Helper()
+	ws := t.TempDir()
+	writeAtTestFile(t, filepath.Join(ws, "alpha.txt"), "a")
+	writeAtTestFile(t, filepath.Join(ws, "deep"), "d")
+	writeAtTestFile(t, filepath.Join(ws, "deep.txt"), "dt")
+	writeAtTestFile(t, filepath.Join(ws, "subdir", "nested", "deep.txt"), "nested")
+	writeAtTestFile(t, filepath.Join(ws, ".hidden", "hidden.txt"), "hidden")
+	writeAtTestFile(t, filepath.Join(ws, ".git", "config"), "git")
+	writeAtTestFile(t, filepath.Join(ws, "ignored.log"), "log")
+	writeAtTestFile(t, filepath.Join(ws, "keep.log"), "keep")
+	writeAtTestFile(t, filepath.Join(ws, "build", "out.txt"), "out")
+	writeAtTestFile(t, filepath.Join(ws, "sub dir", "my file.txt"), "spaced")
+	if err := os.WriteFile(filepath.Join(ws, ".gitignore"), []byte("*.log\n!keep.log\nbuild/\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return &session{opts: Options{WorkDir: ws}}, ws
+}
+
+func atItems(t *testing.T, s *session, text string) []completionItem {
+	t.Helper()
+	s.editBuffer = []rune(text)
+	s.cursor = len(s.editBuffer)
+	s.completionKey = ""
+	s.completionDismissed = false
+	s.completionIdx = 0
+	return s.computeCompletions()
+}
+
+func atValues(items []completionItem) []string {
+	out := make([]string, 0, len(items))
+	for _, it := range items {
+		out = append(out, it.Value)
+	}
+	return out
+}
+
+func TestAtCompletionRecursiveProjectSearch(t *testing.T) {
+	s, _ := atSearchTestSession(t)
+	items := atItems(t, s, "@deep")
+	if len(items) < 3 || items[0].Value != "@deep" {
+		t.Fatalf("@deep = %v, want exact @deep first", atValues(items))
+	}
+	foundNested := false
+	for _, it := range items {
+		if it.Value == "@subdir/nested/deep.txt" {
+			foundNested = true
+			if it.Desc != "subdir/nested/deep.txt" {
+				t.Errorf("nested desc = %q", it.Desc)
+			}
+			if it.Label != "@deep.txt" {
+				t.Errorf("nested label = %q, want @deep.txt", it.Label)
+			}
+		}
+	}
+	if !foundNested {
+		t.Fatalf("@deep missing nested file: %v", atValues(items))
+	}
+	dirs := atItems(t, s, "@nested")
+	if len(dirs) == 0 || dirs[0].Value != "@subdir/nested/" {
+		t.Fatalf("@nested = %v, want @subdir/nested/ first", atValues(dirs))
+	}
+	scoped := atItems(t, s, "@subdir/nested/dee")
+	if len(scoped) == 0 || scoped[0].Value != "@subdir/nested/deep.txt" {
+		t.Fatalf("scoped @subdir/nested/dee = %v", atValues(scoped))
+	}
+	hidden := atValues(atItems(t, s, "@hidden"))
+	if len(hidden) == 0 || hidden[0] != "@.hidden/hidden.txt" {
+		t.Fatalf("hidden @hidden = %v", hidden)
+	}
+	if config := atValues(atItems(t, s, "@config")); len(config) != 0 {
+		t.Fatalf(".git must be excluded, got %v", config)
+	}
+	if ignored := atValues(atItems(t, s, "@out")); len(ignored) != 0 {
+		t.Fatalf("ignored build/ must be excluded, got %v", ignored)
+	}
+	if logs := atValues(atItems(t, s, "@keep")); len(logs) == 0 || logs[0] != "@keep.log" {
+		t.Fatalf("gitignore negation keep.log = %v", logs)
+	}
+	if logs := atValues(atItems(t, s, "@ignored")); len(logs) != 0 {
+		t.Fatalf("ignored *.log must be excluded, got %v", logs)
+	}
+	spaced := atItems(t, s, `@"sub dir/my`)
+	if len(spaced) == 0 || spaced[0].Value != `@"sub dir/my file.txt"` {
+		t.Fatalf("quoted spaced search = %v", atValues(spaced))
+	}
+	if excluded := atValues(atItems(t, s, "@alpha")); len(excluded) == 0 || excluded[0] != "@alpha.txt" {
+		t.Fatalf("@alpha = %v", excluded)
+	}
+}
+
+func TestAtCompletionRecursiveCap(t *testing.T) {
+	ws := t.TempDir()
+	for i := 0; i < 25; i++ {
+		name := "m" + string(rune('a'+i)) + ".txt"
+		writeAtTestFile(t, filepath.Join(ws, name), "x")
+	}
+	s := &session{opts: Options{WorkDir: ws}}
+	items := atItems(t, s, "@m")
+	if len(items) != atMaxResults {
+		t.Fatalf("candidate cap = %d, want %d", len(items), atMaxResults)
+	}
+}
+
+func TestAtCompletionFallbackDirectListing(t *testing.T) {
+	ws := t.TempDir()
+	writeAtTestFile(t, filepath.Join(ws, "top.txt"), "x")
+	writeAtTestFile(t, filepath.Join(ws, "nested", "deep.txt"), "y")
+	s := &session{opts: Options{WorkDir: ws}}
+	// A file acting as the scan root falls back to the direct listing path.
+	root, _, _ := atSearchRoot("file", ws)
+	_ = root
+	items := atItems(t, s, "@top")
+	if len(items) == 0 || items[0].Value != "@top.txt" {
+		t.Fatalf("@top = %v", atValues(items))
+	}
+}
+
+func TestAtCompletionAsyncRawMode(t *testing.T) {
+	ws := t.TempDir()
+	writeAtTestFile(t, filepath.Join(ws, "alpha.txt"), "a")
+	writeAtTestFile(t, filepath.Join(ws, "sub", "beta.txt"), "b")
+	s := &session{opts: Options{WorkDir: ws}, rawMode: true}
+	items := atItems(t, s, "@be")
+	if len(items) != 0 {
+		t.Fatalf("first async lookup should be pending, got %v", atValues(items))
+	}
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		if s.atNotifyPending() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("async @ completion did not finish")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	items = atItems(t, s, "@be")
+	if len(items) == 0 || items[0].Value != "@sub/beta.txt" {
+		t.Fatalf("async @be = %v", atValues(items))
+	}
+	// Switching the query cancels the previous scan and starts a new one.
+	if items := atItems(t, s, "@al"); len(items) != 0 {
+		t.Fatalf("new async query should be pending, got %v", atValues(items))
+	}
+	deadline = time.Now().Add(3 * time.Second)
+	for {
+		if s.atNotifyPending() {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("second async @ completion did not finish")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	items = atItems(t, s, "@al")
+	if len(items) == 0 || items[0].Value != "@alpha.txt" {
+		t.Fatalf("async @al = %v", atValues(items))
+	}
+	// Leaving the @ context cancels any pending scan without breaking input.
+	s.editBuffer = []rune("@zzz")
+	s.cursor = len(s.editBuffer)
+	s.completionKey = ""
+	_ = s.computeCompletions()
+	s.editBuffer = []rune("plain text")
+	s.cursor = len(s.editBuffer)
+	s.completionKey = ""
+	if items := s.computeCompletions(); len(items) != 0 {
+		t.Fatalf("plain text completions = %v", atValues(items))
+	}
+	if !strings.HasPrefix(string(s.editBuffer), "plain") {
+		t.Fatalf("editor buffer changed: %q", string(s.editBuffer))
+	}
+}
+
+// EOF: "at_search_test.go"

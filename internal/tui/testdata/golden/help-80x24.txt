@@ -4,7 +4,7 @@
    Web: /web
    Sessions: /new /session /name /resume /fork /clone /export /import
    Context: /compact /tree /reload /copy /changelog
-   General: /help /debug /search /quit /exit
+   General: /help /debug /search /ls /pwd /quit /exit
 
  Custom commands: none discovered (check ~/.we/skills, ~/.we/prompts, .we/)
 

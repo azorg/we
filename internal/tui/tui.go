@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/azorg/we/internal/cliui"
@@ -166,6 +167,10 @@ type session struct {
 	toolExpanded          bool
 	thinkingExpanded      bool
 	hideThinking          bool
+	atMu                  sync.Mutex
+	atCache               *atCache
+	atForceSync           bool
+
 	completionKey         string
 	completionIdx         int
 	completionDismissed   bool
@@ -437,6 +442,9 @@ func isHelpInvocation(line string) bool {
 	}
 	if fields[0] == "/?" || fields[0] == "/help" {
 		return true
+	}
+	if fields[0] == "/ls" {
+		return false
 	}
 	return hasHelpFlag(fields[1:])
 }
@@ -857,7 +865,7 @@ func (s *session) handleCommand(line string) string {
 	if strings.HasPrefix(cmd, "/skill:") && !s.cfg.EnableSkillCommands {
 		return "error: skill commands are disabled (enable-skill-commands: false; enable with `we config set config:enable-skill-commands true` and /config reload)"
 	}
-	if hasHelpFlag(args) {
+	if hasHelpFlag(args) && cmd != "/ls" {
 		return s.commandHelpText(cmd)
 	}
 	spec, ok := s.lookupCommand(cmd)
@@ -2063,6 +2071,9 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 				break drain
 			}
 		}
+		if s.atNotifyPending() {
+			dirty = true
+		}
 		renderDue(false)
 		wait := notificationPollWait
 		if backlog {
@@ -2283,28 +2294,45 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
 
-	// Subagent tab bar (dock row above the editor; SPEC-T §2.1.9 а).
+	// Subagent tab bar. When subagents exist, the bottom-docked block is
+	// rule + tab bar + footer at a fixed position from the bottom on every
+	// tab (SPEC-T §2.1.9); the tab bar is rendered inside footerLines, so
+	// tabHeight stays 0 (the block is already accounted for by footerHeight).
 	tabLine := ""
 	var tabZones []tabHitZone
 	if len(s.subagentOrder) > 0 || s.observing != "" {
 		tabLine, tabZones = s.buildSubagentTabBar(cols)
 	}
 	tabHeight := 0
-	if tabLine != "" {
-		tabHeight = 1
-	}
 
 	// Footer: 80x24+ keeps the two-line pi-style footer; smaller terminals
 	// adaptively reduce extra info down to a shortened dir + model name.
 	var footerLines []string
-	if observing {
-		footerLines = s.observationFooterLines(cols, rows)
+	hasSubagents := len(s.subagentOrder) > 0 || s.observing != ""
+	if hasSubagents {
+		// Bottom-docked block: full-width rule, then the tab bar, then the
+		// footer lines. The rule+tab stack keeps the tab bar at the same
+		// row from the bottom on every tab (main and subagent tabs alike).
+		if observing {
+			footerLines = s.observationFooterLines(cols, rows)
+		} else if fullLayout {
+			footerLines = s.fullFooterLines(cols)
+		} else {
+			footerLines = s.compactFooterLines(cols, rows)
+		}
+		rule := strings.Repeat("─", cols)
+		if tabLine != "" {
+			footerLines = append([]string{rule, tabLine}, footerLines...)
+		} else {
+			footerLines = append([]string{rule}, footerLines...)
+		}
+		tabLine = "" // rendered as part of the bottom-docked block
 	} else if fullLayout {
 		footerLines = s.fullFooterLines(cols)
 	} else {
 		footerLines = s.compactFooterLines(cols, rows)
 	}
-	if uiSnap.footer != "" && !observing {
+	if uiSnap.footer != "" && !hasSubagents {
 		footerLines = strings.Split(uiSnap.footer, "\n")
 	}
 	if uiSnap.status != "" {
@@ -2775,6 +2803,18 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			fl = Paint(fl, s.footerCode(), true)
 		}
 		outRows = append(outRows, fl)
+	}
+	// The subagent tab bar is part of the bottom-docked footer block
+	// (rule, tab bar, footer lines); compute its hit-zone row from the
+	// rendered footer grid.
+	if hasSubagents && len(footerLines) >= 2 {
+		row := footerStartRow + 1 // rule at footerStartRow-1+0, tab at +1
+		hits := make([]tabHitZone, 0, len(tabZones))
+		for _, z := range tabZones {
+			z.Row = row
+			hits = append(hits, z)
+		}
+		s.tabHits = hits
 	}
 	if s.subBadgeWidth > 0 {
 		s.subBadgeRow = footerStartRow + s.subBadgeFooterLine

@@ -79,7 +79,17 @@ func (s *session) completePathArg(prefix string) []completionItem {
 		dirPrefix = prefix[:idx+1]
 		filePrefix = prefix[idx+1:]
 	}
-	entries, err := os.ReadDir(filepath.Join(baseDir, filepath.FromSlash(dirPrefix)))
+	searchDir := dirPrefix
+	if strings.HasPrefix(dirPrefix, "~/") {
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			searchDir = filepath.Join(home, filepath.FromSlash(strings.TrimPrefix(dirPrefix, "~/")))
+		}
+	}
+	fsDir := filepath.FromSlash(searchDir)
+	if !filepath.IsAbs(fsDir) {
+		fsDir = filepath.Join(baseDir, fsDir)
+	}
+	entries, err := os.ReadDir(fsDir)
 	if err != nil {
 		return nil
 	}
@@ -321,6 +331,23 @@ func builtinCommandSpecs() []commandSpec {
 			Args:        []commandArgHint{{Name: "text", Description: "search query"}},
 			Examples:    []string{"/search model"},
 			Handler:     func(s *session, args []string) string { return s.handleSearch(args) },
+		},
+		{
+			Name: "/ls", Category: "General", Short: "list directory contents with ls arguments",
+			Description: "Run ls with the given arguments in the session working directory: the same flags and paths as ls (-l, -h, -a, -A, -1, -F, -R, -t, -r, -S, -d, --) are passed as argv without a shell to the system ls from PATH (leading ~/ expands), with a built-in fallback when ls is unavailable. -h/--help go to ls; use /help /ls for we help. Output is a read-only transcript block (max 200 lines); no model call and no approval.",
+			Usage:       "/ls [ls-arguments...]",
+			Args:        []commandArgHint{{Name: "ls-arguments", Description: "ls flags and paths (for example -l, -h, -a, -1, -R, --)"}},
+			Complete: func(s *session, prior []string, prefix string) []completionItem {
+				return s.completeLSArgs(prior, prefix)
+			},
+			Examples: []string{"/ls", "/ls -la", "/ls -lh subdir"},
+			Handler:  func(s *session, args []string) string { return s.handleLS(args) },
+		},
+		{
+			Name: "/pwd", Category: "General", Short: "show session working directory",
+			Description: "Show the absolute path of the session working directory without LLM or tool calls; arguments are not accepted.",
+			Usage:       "/pwd", Examples: []string{"/pwd"},
+			Handler: func(s *session, args []string) string { return s.handlePWD(args) },
 		},
 		{
 			Name: "/quit", Category: "General", Short: "exit the TUI",

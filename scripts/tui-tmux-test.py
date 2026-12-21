@@ -455,7 +455,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         lines = tmux.wait_until(
             "we",
             lambda ls: all(name in "\n".join(ls) for name in ("@alpha.txt", "@beta.md", "@subdir/"))
-            and any("(1/3)" in l for l in ls),
+            and any("(1/4)" in l for l in ls),
             2,
             "@ root suggestions",
         )
@@ -464,27 +464,27 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             "we",
             lambda ls: any(l.strip() == "@alpha.txt" for l in ls)
             and tmux.cursor("we")[0] == len("@alpha.txt")
-            and any("(1/3)" in l for l in ls),
+            and any("(1/4)" in l for l in ls),
             2,
-            "@ Tab 1/3",
+            "@ Tab 1/4",
         )
         tmux.send("we", key="Tab")
         tmux.wait_until(
             "we",
             lambda ls: any(l.strip() == "@beta.md" for l in ls)
             and tmux.cursor("we")[0] == len("@beta.md")
-            and any("(2/3)" in l for l in ls),
+            and any("(2/4)" in l for l in ls),
             2,
-            "@ Tab 2/3",
+            "@ Tab 2/4",
         )
         tmux.send("we", key="BTab")
         tmux.wait_until(
             "we",
-            lambda ls: any(l.strip() == "@alpha.txt" for l in ls) and any("(1/3)" in l for l in ls),
+            lambda ls: any(l.strip() == "@alpha.txt" for l in ls) and any("(1/4)" in l for l in ls),
             2,
-            "@ Shift+Tab 1/3",
+            "@ Shift+Tab 1/4",
         )
-        check(any("(1/3)" in l for l in tmux.capture("we")), "@ completion menu closed after Tab cycle")
+        check(any("(1/4)" in l for l in tmux.capture("we")), "@ completion menu closed after Tab cycle")
 
         clear_editor()
         tmux.send("we", text="@sub")
@@ -2726,6 +2726,71 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session(session)
             mock.close()
     record("UI-047", ui047)
+
+    # UI-056 /pwd, /ls with ls arguments and recursive @ completion
+    def ui056():
+        extra_file = os.path.join(ws, "lscheck.dat")
+        deep_file = os.path.join(ws, "subdir", "deep.txt")
+        with open(extra_file, "wb") as f:
+            f.write(b"x" * 10240)
+        with open(deep_file, "w") as f:
+            f.write("deep\n")
+        try:
+            start_we()
+            tmux.send("we", text="/pwd")
+            tmux.send("we", key="Enter")
+            tmux.wait_until(
+                "we",
+                lambda ls: any(l.strip().rstrip("┃│ ").strip() == ws for l in ls),
+                3,
+                "/pwd output",
+            )
+            clear_editor()
+            tmux.send("we", text="/ls -lh lscheck.dat")
+            tmux.send("we", key="Enter")
+            tmux.wait_until(
+                "we",
+                lambda ls: any("lscheck.dat" in l and "10K" in l for l in ls),
+                3,
+                "/ls -lh output",
+            )
+            clear_editor()
+            tmux.send("we", text="/ls -d subdir")
+            tmux.send("we", key="Enter")
+            tmux.wait_until(
+                "we",
+                lambda ls: any(l.strip().rstrip("┃│ ").strip() in ("subdir", "subdir/") for l in ls),
+                3,
+                "/ls -d output",
+            )
+            clear_editor()
+            tmux.send("we", text="@dee")
+            lines = tmux.wait_until(
+                "we",
+                lambda ls: any("subdir/deep.txt" in l for l in ls) and any("(1/" in l for l in ls),
+                3,
+                "recursive @ completion",
+            )
+            check(any("@deep.txt" in l for l in lines), "recursive @ label missing")
+            tmux.send("we", key="Tab")
+            tmux.wait_until(
+                "we",
+                lambda ls: any(l.strip().rstrip("┃│ ").strip() == "@subdir/deep.txt" for l in ls),
+                2,
+                "recursive @ accept",
+            )
+            for l in tmux.capture("we"):
+                check(visible_len(l) <= 80, f"UI-056 row wider than 80: {l!r}")
+            save_artifact("UI-056", "we")
+            return "/pwd, /ls -lh/-d ls arguments, recursive @ search"
+        finally:
+            for path in (extra_file, deep_file):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+
+    record("UI-056", ui056)
     shutil.rmtree(work, ignore_errors=True)
     return results
 

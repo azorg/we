@@ -1,1 +1,1 @@
-DONE lockdir 2026-12-20T19:57:59Z ADR-0022 implemented end-to-end: pkg/menu, config tree/Source, CLI/TUI unified config tree, full TAB, docs/tests; make check PASS (tmux 43/43, e2e 17/17); no push
+DONE assistant 2026-12-20T22:53:56Z Перепроверка develop@db3628e (clean detached worktree): AI_RND=... make check PASS (46 tmux checks, e2e PASS, safe-go-scan PASS); UI-037 PASS (регрессия закрыта), UI-004/UI-041 PASS; E2E-015 -count=3 PASS (96 c). Субагентские правки закрыты, флейки не воспроизводятся.
