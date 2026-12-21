@@ -215,15 +215,20 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   read-only вкладка субагента (редактор скрыт, ввод игнорируется,
   `Ctrl+O`/прокрутка, `Esc` — main) с полным/компактным футером
   наблюдения (`sub:/role:/model:/status:/step:/time:`, `RXtok:/TXtok:/
-  TX:/RX:/tok/s/cost:`, подсказка `read-only  Esc:back  Alt+[/] tab`);
-  промпт задания в области редактора (`REQ-TUI-035`): скрытый режим —
+  TX:/RX:/tok/s/cost:`, подсказка `read-only  Esc:back  Tab:next
+  Alt+W:close`); переключение вкладок `Tab`/`Shift+Tab` (в наблюдении,
+  включая main); промпт задания в области редактора (`REQ-TUI-035`):
+  скрытый режим —
   одна линия `─ expand ─…` над полосой вкладок, развёрнутый — две линии
   `─ prompt ─…` и `─ hide ─…` с текстом промпта между ними; переключение
   `Alt+Down` (`app.subagent.prompt`) или клик по нижней линии, полоса
   вкладок остаётся на месте; закрытие завершённых вкладок `Alt+W`
-  (`app.subagent.close`, `REQ-TUI-036`, running-вкладка не закрывается);
-  клавиши `alt+]`/`alt+[`/`alt+1..9`, клики по вкладкам/бейджу;
-  tmux `UI-047`/`UI-057`/`UI-058`.
+  (`app.subagent.close`, `REQ-TUI-036`, running-вкладка не закрывается)
+  или кликом по подсказке `Alt+W:close` в полном футере наблюдения;
+  клавиши `alt+]`/`alt+[`/`alt+1..9`, `Tab`/`Shift+Tab` в наблюдении,
+  клики по вкладкам/бейджу; unit
+  `TestSubagentObservationTabKeyHintAndMouseClose`, tmux
+  `UI-047`/`UI-057`/`UI-058`.
 
 - **Скорость вывода (`REQ-TUI-027`, `UI-034`):** во время стриминга после
   `Working` показывается `<rate>tok/s` (одно десятичное) до `RXtok:` в

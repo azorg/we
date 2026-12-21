@@ -2,6 +2,31 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <tui-subagent-hint> — наблюдение субагента: `Tab`/`Shift+Tab` и кликабельная подсказка `Alt+W:close`
+
+- `REQ-TUI-032`/`REQ-TUI-036` (SPEC-T §2.1.9): в read-only наблюдении
+  `Tab`/`Shift+Tab` циклически переключают вкладки (включая `main`);
+  полный футер показывает `read-only  Esc:back  Tab:next  Alt+W:close`;
+  клик левой кнопкой мыши по `Alt+W:close` закрывает завершённую вкладку
+  и возвращает на main (на `running` — no-op). Hit-зона
+  (`subCloseHintRow/Col/Width`) считается по фактической строке 2 полного
+  футера и сбрасывается на кадре/смене вкладки.
+- Код: `internal/tui/editor.go` (`handleKeyName`, `handleMouse`),
+  `internal/tui/subagent.go` (`fullObservationFooterLine2`),
+  `internal/tui/tui.go` (`renderRawAt`); тесты
+  `TestSubagentObservationTabKeyHintAndMouseClose` и обновлённые ожидания
+  подсказки в `subagent_test.go`; tmux-ожидания `UI-047`/`UI-057`/`UI-058`
+  (`scripts/tui-tmux-test.py`).
+- Документы: `SPEC.md`, `SPEC-T`, `SPEC-Q` (`AC-TUI-04`), `TRACE-MAP.tsv`,
+  `TRACE.tsv`, `guide.{ru,en}.md`, `man/we{,.ru}.1`,
+  `.agents/skills/we-tui-testing/SKILL.md`, протокол
+  `doc/ai/qa/0053.tui-subagent-tab-cycle-hint-close.md`.
+- Проверки: `go test ./internal/tui -run
+  'TestSubagentObservationTabKeyHintAndMouseClose|TestSubagentTabBarAndObservationFooter|TestSubagentTranscriptViewReadOnlyAndMouse|TestSubagentCloseFinishedTabs|TestSubagentObservationFooterMandatoryFieldsAndOptionalFit|TestSubagentKeybindingDefaults'`
+  PASS; `make tui-tmux-check` 58/58 PASS (`build/tui-tmux/report.json`,
+  01:28:53 MSK); `make man-check docs-i18n-check blanklines-check` PASS.
+- Push не выполнялся (`D-07`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) BUG 0070
 
 - `BUG 0070` / `REQ-EXT-040`: инструмент Lua-расширения без параметров

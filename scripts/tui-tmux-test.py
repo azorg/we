@@ -2784,7 +2784,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 session,
                 lambda ls: any("sub:s2  role:reviewer" in l for l in ls)
                 and any("status:running" in l for l in ls)
-                and any("read-only  Esc:back  Alt+[/] tab" in l for l in ls),
+                and any("read-only  Esc:back  Tab:next  Alt+W:close" in l for l in ls),
                 5,
                 "read-only subagent tab footer",
             )
@@ -2803,7 +2803,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                   f"UI-047 observation tab bar must be the third row from the bottom: tab={tab_row}, rows={len(lines)}")
             check("sub:s2  role:reviewer" in strip_ansi(lines[tab_row + 1]),
                   f"UI-047 observation footer line 1 must directly follow the tab bar: {strip_ansi(lines[tab_row + 1])!r}")
-            check("read-only  Esc:back  Alt+[/] tab" in strip_ansi(lines[tab_row + 2]),
+            check("read-only  Esc:back  Tab:next  Alt+W:close" in strip_ansi(lines[tab_row + 2]),
                   f"UI-047 observation footer line 2 must be the last row: {strip_ansi(lines[tab_row + 2])!r}")
             obs_tab_row = tab_row
             tmux.send(session, text="READONLY-INPUT")
@@ -2812,7 +2812,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             screen = "\n".join(lines)
             check("READONLY-INPUT" not in screen, "observation view accepted typed input")
             check(any("sub:s2  role:reviewer" in l for l in lines)
-                  and any("read-only  Esc:back  Alt+[/] tab" in l for l in lines),
+                  and any("read-only  Esc:back  Tab:next  Alt+W:close" in l for l in lines),
                   "observation footer missing while typing")
             tmux.send(session, key="Escape")
             lines = tmux.wait_until(

@@ -15,6 +15,14 @@
 
 ## Сделано
 
+- Наблюдение за субагентом (TUI): `Tab`/`Shift+Tab` в read-only вкладке
+  переключают вкладки (включая `main`), полный футер показывает подсказку
+  `read-only  Esc:back  Tab:next  Alt+W:close`, клик по `Alt+W:close`
+  закрывает завершённую вкладку (`REQ-TUI-032`/`REQ-TUI-036`, `SPEC-T`
+  §2.1.9; `internal/tui/{editor,subagent,tui}.go`; тесты
+  `TestSubagentObservationTabKeyHintAndMouseClose`, tmux `UI-047`/`UI-057`/
+  `UI-058` 58/58 PASS; протокол `doc/ai/qa/0053`, руководство RU/EN, man,
+  скил `we-tui-testing`).
 - Хуки расширений `subagent_start`/`subagent_end` и короткий «пип»
   расширения `beep` (2026-12-22, `D-131`, план `0091`, `WE-0095`,
   `SPEC-D` §5.6): `Agent.subagentCall` (`internal/core/agent.go`) создаёт

@@ -680,8 +680,9 @@ on the input line when it fits), and a tab bar `1 main | 2 <id> <role> <glyph>`
 editor. `Alt+A` (or clicking `sub:`) opens the "Subagents" picker with
 `step`, elapsed time, `RXtok`/`TXtok`, `TX`/`RX`, `tok/s`, `cost:`, the last
 tool and `depth:`; `Up/Down` and `Enter` open a read-only tab with the live
-subagent transcript, `Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab
-directly (`1` is main), and `Esc` returns to the main tab. On a subagent
+subagent transcript, `Tab`/`Shift+Tab` (while observing) and
+`Alt+]`/`Alt+[` cycle tabs, `Alt+1..9` select a tab directly (`1` is
+main), and `Esc` returns to the main tab. On a subagent
 tab the editor is hidden and input is ignored (scrolling and `Ctrl+O` stay
 available); the observation footer shows `sub:`, role, model, status, step,
 time and counters/rate/cost. The subagent task prompt is shown in the editor
@@ -691,7 +692,9 @@ them; toggle with `Alt+Down` (`app.subagent.prompt`) or by clicking the lower
 rule (`expand`/`hide`). Finished subagent tabs can be closed with `Alt+W`
 (`app.subagent.close`): on a subagent tab it closes that tab and returns to
 main, on main it closes all finished tabs; a running subagent tab is not
-closed. Transcripts are kept in memory only (up to
+closed. The full observation footer shows the `Alt+W:close` hint; clicking
+that hint with the left mouse button closes the tab like `Alt+W`. Transcripts
+are kept in memory only (up to
 2000 lines per subagent) and cleared when the turn ends; the session keeps
 the final text and usage. Multiple subagents can run in parallel
 (`limits.parallel-subagents`): approvals for `agent` calls are requested

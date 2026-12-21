@@ -68,6 +68,7 @@ func (s *session) resetSubagents() {
 	s.observing = ""
 	s.subPromptExpanded = false
 	s.subPromptRuleRow = 0
+	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0
 	s.subBadgeFooterLine = 0
 	s.tabHits = nil
@@ -670,6 +671,7 @@ func (s *session) selectSubagentTab(id string) {
 		return
 	}
 	s.observing = id
+	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	s.resetScrollFollow()
 	if s.searchOpen {
 		s.searchIdx = 0
@@ -736,6 +738,7 @@ func (s *session) observationSubagent() *subagentState {
 // compact per SPEC-T §2.1.9).
 func (s *session) observationFooterLines(cols, rows int) []string {
 	s.subBadgeWidth = 0
+	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	st := s.observationSubagent()
 	if st == nil {
 		return nil
@@ -804,11 +807,14 @@ func (s *session) fullObservationFooterLine1(st *subagentState, cols int) string
 
 func (s *session) fullObservationFooterLine2(st *subagentState, cols int) string {
 	now := time.Now()
+	s.subCloseHintCol, s.subCloseHintWidth = 0, 0
 	required := []footerSegment{
 		{"RXtok:", s.theme.Muted}, {formatTokenCount(st.usage.OutputTokens), s.theme.Text},
 		{"  TXtok:", s.theme.Muted}, {formatTokenCount(st.usage.InputTokens), s.theme.Text},
 	}
-	hint := []footerSegment{{"  read-only  Esc:back  Alt+[/] tab", s.theme.Prompt}}
+	hintPrefix := []footerSegment{{"  read-only  Esc:back  Tab:next  ", s.theme.Prompt}}
+	hintLabel := []footerSegment{{"Alt+W:close", s.theme.Prompt}}
+	hint := append(append([]footerSegment(nil), hintPrefix...), hintLabel...)
 	type optionalGroup []footerSegment
 	var optional []optionalGroup
 	if st.usage.RequestBytes > 0 || st.usage.ResponseBytes > 0 {
@@ -825,13 +831,17 @@ func (s *session) fullObservationFooterLine2(st *subagentState, cols int) string
 			{"  cost:", s.theme.Muted}, {formatCost(st.usage), s.theme.Success},
 		})
 	}
-	used := footerSegmentsWidth(required) + footerSegmentsWidth(hint)
+	requiredWidth := footerSegmentsWidth(required)
+	hintWidth := footerSegmentsWidth(hint)
+	used := requiredWidth + hintWidth
 	var accepted []optionalGroup
+	acceptedWidth := 0
 	for _, g := range optional {
 		gw := footerSegmentsWidth(g)
 		if used+gw <= cols {
 			accepted = append(accepted, g)
 			used += gw
+			acceptedWidth += gw
 		}
 	}
 	segs := append([]footerSegment(nil), required...)
@@ -839,6 +849,17 @@ func (s *session) fullObservationFooterLine2(st *subagentState, cols int) string
 		segs = append(segs, g...)
 	}
 	segs = append(segs, hint...)
+	closeCol := requiredWidth + acceptedWidth + footerSegmentsWidth(hintPrefix) + 1
+	if closeCol <= cols {
+		width := footerSegmentsWidth(hintLabel)
+		if avail := cols - closeCol + 1; width > avail {
+			width = avail
+		}
+		if width > 0 {
+			s.subCloseHintCol = closeCol
+			s.subCloseHintWidth = width
+		}
+	}
 	line := s.renderFooterLine(segs)
 	if markdown.VisibleWidth(line) > cols {
 		line = truncateWithEllipsis(line, cols)

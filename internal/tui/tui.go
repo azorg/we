@@ -165,6 +165,9 @@ type session struct {
 	tabHits               []tabHitZone
 	subPromptExpanded     bool
 	subPromptRuleRow      int
+	subCloseHintRow       int
+	subCloseHintCol       int
+	subCloseHintWidth     int
 	wizard                bool
 	wizardStep            int
 	wizardData            map[string]string
@@ -2203,6 +2206,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	s.jumpRow, s.jumpCol, s.jumpWidth = 0, 0, 0
 	s.tabHits = nil
 	s.subPromptRuleRow = 0
+	s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth = 0, 0, 0
 	if s.picker == "subagents" {
 		s.refreshSubagentPicker("")
 	}
@@ -2351,6 +2355,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// tab has no such rule.
 	tabOffset := -1
 	sepOffset := -1
+	obsLine2Offset := -1
 	badgeShift := 0
 	if hasSubagents {
 		dockBelow := 2
@@ -2381,6 +2386,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		dock = append(dock, footerLines[split:]...)
 		footerLines = dock
 		tabLine = "" // rendered as part of the bottom-docked block
+		if observing && len(footerLines) > 0 && fullLayout {
+			obsLine2Offset = inserted + 1
+		}
 		if s.subBadgeFooterLine >= split {
 			badgeShift = inserted
 		}
@@ -2798,6 +2806,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	footerStartRow := len(outRows) + 1
 	if observing && sepOffset >= 0 {
 		s.subPromptRuleRow = footerStartRow + sepOffset
+	}
+	if observing && obsLine2Offset >= 0 && s.subCloseHintWidth > 0 {
+		s.subCloseHintRow = footerStartRow + obsLine2Offset
 	}
 	if uiSnap.footer != "" && !observing {
 		s.subBadgeRow, s.subBadgeCol, s.subBadgeWidth = 0, 0, 0

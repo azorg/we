@@ -213,7 +213,7 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 	line2 := s.fullObservationFooterLine2(st1, 200)
 	for _, want := range []string{
 		"RXtok:567", "TXtok:1.2K", "TX:" + bytesize.Format(2048), "RX:" + bytesize.Format(1024),
-		"tok/s", "cost:$0.0012", "read-only  Esc:back  Alt+[/] tab",
+		"tok/s", "cost:$0.0012", "read-only  Esc:back  Tab:next  Alt+W:close",
 	} {
 		if !strings.Contains(line2, want) {
 			t.Errorf("observation footer line2 missing %q: %q", want, line2)
@@ -225,7 +225,7 @@ func TestSubagentTabBarAndObservationFooter(t *testing.T) {
 		t.Errorf("observation footer line2 field order wrong: %q", line2)
 	}
 	// Narrow full footer drops optional tail fields but keeps the hint.
-	hint := "  read-only  Esc:back  Alt+[/] tab"
+	hint := "  read-only  Esc:back  Tab:next  Alt+W:close"
 	minWithTokens := "RXtok:567  TXtok:1.2K" + hint
 	if got := s.fullObservationFooterLine2(st1, markdown.VisibleWidth(minWithTokens)); got != minWithTokens {
 		t.Errorf("narrow observation line2 = %q, want %q", got, minWithTokens)
@@ -299,7 +299,7 @@ func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
 		t.Fatal(err)
 	}
 	screen := string(data)
-	for _, want := range []string{"1 main | 2 s1 helper", "sub:s1  role:helper", "read-only  Esc:back  Alt+[/] tab", "sub text"} {
+	for _, want := range []string{"1 main | 2 s1 helper", "sub:s1  role:helper", "read-only  Esc:back  Tab:next  Alt+W:close", "sub text"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("observation render missing %q: %q", want, screen)
 		}
@@ -397,6 +397,15 @@ func TestSubagentTranscriptViewReadOnlyAndMouse(t *testing.T) {
 	s.handleKeyName(context.Background(), "alt+[", 0, nil)
 	if s.observing != "s1" {
 		t.Errorf("alt+[ observing=%q, want s1", s.observing)
+	}
+	// In read-only observation plain Tab/Shift+Tab cycle tabs (REQ-TUI-032).
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if s.observing != "s2" {
+		t.Errorf("tab observing=%q, want s2", s.observing)
+	}
+	s.handleKeyName(context.Background(), "shift+tab", 0, nil)
+	if s.observing != "s1" {
+		t.Errorf("shift+tab observing=%q, want s1", s.observing)
 	}
 	s.handleKeyName(context.Background(), "escape", 0, nil)
 	if s.observing != "" {
@@ -878,6 +887,61 @@ func TestSubagentCloseFinishedTabs(t *testing.T) {
 	}
 }
 
+func TestSubagentObservationTabKeyHintAndMouseClose(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper"})
+	startSubagent(t, s, core.SubagentInfo{ID: "s2", Role: "reviewer"})
+	s.handleStreamEvent(core.Event{
+		Type: core.EventSubagentEnd, AgentID: "s1", AgentRole: "helper",
+		Subagent: &core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Depth: 1, Status: "done", MaxSteps: 5},
+	})
+	s.selectSubagentTab("s1")
+
+	f, err := os.CreateTemp(t.TempDir(), "render-*")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	if s.subCloseHintRow <= 0 || s.subCloseHintCol <= 0 || s.subCloseHintWidth <= 0 {
+		t.Fatalf("close hint hit zone not recorded: row=%d col=%d w=%d", s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth)
+	}
+	if !strings.Contains(s.lastFrame[s.subCloseHintRow-1], "Alt+W:close") {
+		t.Errorf("close hint row %d missing Alt+W:close: %q", s.subCloseHintRow, s.lastFrame[s.subCloseHintRow-1])
+	}
+
+	// Plain Tab/Shift+Tab cycle subagent tabs while observing.
+	s.handleKeyName(context.Background(), "tab", 0, nil)
+	if s.observing != "s2" {
+		t.Errorf("tab observing=%q, want s2", s.observing)
+	}
+	s.handleKeyName(context.Background(), "shift+tab", 0, nil)
+	if s.observing != "s1" {
+		t.Errorf("shift+tab observing=%q, want s1", s.observing)
+	}
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+
+	// Clicking the Alt+W hint closes a finished tab and returns to main.
+	s.handleMouse(0, s.subCloseHintCol+s.subCloseHintWidth-1, s.subCloseHintRow, true, nil)
+	if s.observing != "" || s.subagentByID("s1") != nil {
+		t.Errorf("hint click did not close finished s1: observing=%q order=%v hit=(%d,%d,%d) frame=%q", s.observing, s.subagentOrder, s.subCloseHintRow, s.subCloseHintCol, s.subCloseHintWidth, s.lastFrame)
+	}
+	if len(s.subagentOrder) != 1 || s.subagentOrder[0] != "s2" {
+		t.Errorf("order after hint close = %v, want [s2]", s.subagentOrder)
+	}
+
+	// Clicking the hint on a running tab is a no-op, like Alt+W.
+	s.selectSubagentTab("s2")
+	s.renderRawAt(f, s.editBuffer, 80, 24)
+	if s.subCloseHintWidth <= 0 {
+		t.Fatalf("close hint hit zone missing on running tab")
+	}
+	s.handleMouse(0, s.subCloseHintCol, s.subCloseHintRow, true, nil)
+	if s.observing != "s2" || s.subagentByID("s2") == nil {
+		t.Errorf("running tab closed by hint click: observing=%q order=%v", s.observing, s.subagentOrder)
+	}
+}
+
 func TestSubagentObservationFooterMandatoryFieldsAndOptionalFit(t *testing.T) {
 	s := newSubagentTestSession(t)
 	longModel := "provider-with-a-very-long-name/model-with-a-very-long-name"
@@ -896,13 +960,13 @@ func TestSubagentObservationFooterMandatoryFieldsAndOptionalFit(t *testing.T) {
 	// Optional tail fields drop first, while the read-only hint stays.
 	st.usage = core.Usage{InputTokens: 1200, OutputTokens: 800, RequestBytes: 2048, ResponseBytes: 4096, Cost: 0.01, CostKnown: true, Currency: "USD"}
 	st.tps.samples = []tokenRateSample{{at: time.Now().Add(-time.Second), tokens: 20}}
-	requiredHint := "RXtok:800  TXtok:1.2K  read-only  Esc:back  Alt+[/] tab"
+	requiredHint := "RXtok:800  TXtok:1.2K  read-only  Esc:back  Tab:next  Alt+W:close"
 	minLine := s.fullObservationFooterLine2(st, markdown.VisibleWidth(requiredHint))
 	if minLine != requiredHint {
 		t.Errorf("minimal observation line2 = %q, want %q", minLine, requiredHint)
 	}
 	fullLine := s.fullObservationFooterLine2(st, 240)
-	for _, want := range []string{"  TX:", "  RX:", "tok/s", "  cost:$0.0100", "read-only  Esc:back  Alt+[/] tab"} {
+	for _, want := range []string{"  TX:", "  RX:", "tok/s", "  cost:$0.0100", "read-only  Esc:back  Tab:next  Alt+W:close"} {
 		if !strings.Contains(fullLine, want) {
 			t.Errorf("full observation line2 missing %q: %q", want, fullLine)
 		}

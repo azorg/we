@@ -1082,6 +1082,16 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		s.selectSubagentTab("")
 		return
 	}
+	if s.observing != "" {
+		switch key {
+		case "tab":
+			s.cycleSubagentTab(1)
+			return
+		case "shift+tab":
+			s.cycleSubagentTab(-1)
+			return
+		}
+	}
 	// Context-sensitive pi semantics: Ctrl+D exits when the editor is empty,
 	// otherwise deletes the character under the cursor (deleteCharForward).
 	if key == "ctrl+d" && len(s.editBuffer) == 0 {
@@ -1794,6 +1804,12 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 	// prompt panel (REQ-TUI-035).
 	if button&3 == 0 && s.observing != "" && s.subPromptRuleRow > 0 && y == s.subPromptRuleRow {
 		s.toggleSubagentPrompt()
+		return
+	}
+	// Left click on the Alt+W hint closes a finished observed subagent tab
+	// (REQ-TUI-036).
+	if button&3 == 0 && s.observing != "" && s.subCloseHintWidth > 0 && y == s.subCloseHintRow && x >= s.subCloseHintCol && x < s.subCloseHintCol+s.subCloseHintWidth {
+		s.closeActiveSubagentTab()
 		return
 	}
 	// Left click on the jump-to-latest indicator returns to the live tail
