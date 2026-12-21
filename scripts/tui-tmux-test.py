@@ -153,6 +153,43 @@ def rule_rows(lines, width):
     return rows
 
 
+def dock_separator_row(lines, width):
+    """Return the row of the bottom-docked subagent separator rule, or -1.
+
+    A subagent observation tab separates the subagent transcript from the
+    bottom-docked block (tab bar + observation footer) with a full-width rule
+    placed directly above the tab bar (REQ-TUI-034). The main tab has no such
+    rule: the tab bar is docked at the same row there, but the line above it
+    is the editor rule / transcript.
+    """
+    plain = [strip_ansi(l) for l in lines]
+    rule = "─" * width
+    for i, l in enumerate(plain):
+        if l != rule:
+            continue
+        if i + 1 < len(plain) and plain[i + 1].lstrip().startswith("1 main |"):
+            return i
+    return -1
+
+
+def subagent_tab_row(lines):
+    """Return the row of the subagent tab bar (``1 main | ...``), or -1."""
+    for i, l in enumerate(lines):
+        if strip_ansi(l).lstrip().startswith("1 main |"):
+            return i
+    return -1
+
+
+def editor_rules_only(lines, width):
+    """Return True when the screen shows only the two editor rules.
+
+    Main mode without subagents: the editor is bracketed by the top and the
+    bottom rule and there is no bottom-docked subagent separator (REQ-TUI-034).
+    """
+    rules = rule_rows(lines, width)
+    return len(rules) == 2 and rules[1] == rules[0] + 2 and dock_separator_row(lines, width) == -1
+
+
 def check(cond, msg):
     if not cond:
         raise CheckFail(msg)
@@ -2688,7 +2725,22 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 5,
                 "read-only subagent tab footer",
             )
-            check(rule_rows(lines, 80) == [], f"UI-047 observation view still shows editor rules: {rule_rows(lines, 80)}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-047 observation layout wider than 80")
+            rules = rule_rows(lines, 80)
+            sep = dock_separator_row(lines, 80)
+            tab_row = subagent_tab_row(lines)
+            check(sep >= 0, f"UI-047 observation view missing the REQ-TUI-034 separator above the tab bar: rules={rules}")
+            check(rules == [sep],
+                  f"UI-047 observation view must show only the REQ-TUI-034 footer rule, no editor rules: {rules}")
+            check(tab_row == sep + 1,
+                  f"UI-047 observation separator must sit directly above the tab bar: sep={sep}, tab={tab_row}")
+            check(tab_row == len(lines) - 3,
+                  f"UI-047 observation tab bar must be the third row from the bottom: tab={tab_row}, rows={len(lines)}")
+            check("sub:s2  role:reviewer" in strip_ansi(lines[tab_row + 1]),
+                  f"UI-047 observation footer line 1 must directly follow the tab bar: {strip_ansi(lines[tab_row + 1])!r}")
+            check("read-only  Esc:back  Alt+[/] tab" in strip_ansi(lines[tab_row + 2]),
+                  f"UI-047 observation footer line 2 must be the last row: {strip_ansi(lines[tab_row + 2])!r}")
+            obs_tab_row = tab_row
             tmux.send(session, text="READONLY-INPUT")
             time.sleep(0.4)
             lines = tmux.capture(session)
@@ -2701,24 +2753,34 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             lines = tmux.wait_until(
                 session,
                 lambda ls: any(l.startswith("dir:") for l in ls)
-                and rule_rows(ls, 80) == [19, 21]
+                and rule_rows(ls, 80) == [18, 20]
                 and any("1 main | 2 s1 helper ✓ | 3 s2 reviewer ●" in l for l in ls),
                 5,
                 "Esc returns to main tab with editor restored",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-047 main layout wider than 80")
+            check(rule_rows(lines, 80) == [18, 20],
+                  f"UI-047 main with subagent tabs must show only the two editor rules, no dock separator: rules={rule_rows(lines, 80)}")
+            main_tab_row = subagent_tab_row(lines)
+            check(main_tab_row == obs_tab_row,
+                  f"UI-047 tab bar must stay at the same row on every tab: main={main_tab_row}, observation={obs_tab_row}")
+            check(main_tab_row == len(lines) - 3,
+                  f"UI-047 main tab bar must be the third row from the bottom: tab={main_tab_row}, rows={len(lines)}")
             mock.release_second.set()
             lines = tmux.wait_until(
                 session,
                 lambda ls: any("ALL-DONE" in l for l in ls)
                 and not any("sub:1/2" in l for l in ls)
-                and not any("1 main |" in l for l in ls),
+                and not any("1 main |" in l for l in ls)
+                and editor_rules_only(ls, 80),
                 10,
                 "main answer and cleared subagent badge/tabs",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-047 final layout wider than 80")
+            check(editor_rules_only(lines, 80),
+                  f"UI-047 main without subagents must show only the editor rules, no REQ-TUI-034 separator: rules={rule_rows(lines, 80)}")
             save_artifact("UI-047", session)
-            return "parallel badge sub:2/2 -> sub:1/2 -> picker -> read-only s2 tab (input blocked) -> Esc main -> tabs cleared"
+            return "parallel badge sub:2/2 -> sub:1/2 -> picker -> read-only s2 tab (REQ-TUI-034 separator directly above the tab bar, tab bar 3rd row from bottom, no editor rules, input blocked) -> Esc main (tab bar on the same row, editor rules only) -> tabs cleared (editor rules only)"
         finally:
             mock.release_first.set()
             mock.release_second.set()

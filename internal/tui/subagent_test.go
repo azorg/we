@@ -566,21 +566,26 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 		if len(frame) == 0 {
 			t.Fatalf("tab %q: empty frame", tab)
 		}
-		var ruleIdx, tabIdx int = -1, -1
+		var tabIdx int = -1
 		for i, ln := range frame {
-			if ln == rule {
-				ruleIdx = i
-			}
 			if strings.Contains(ln, "1 main") && strings.Contains(ln, "s1") {
 				tabIdx = i
 			}
 		}
-		if ruleIdx < 0 {
-			t.Errorf("tab %q: missing separator rule in frame: %q", tab, frame)
+		if tabIdx < 0 {
+			t.Errorf("tab %q: missing tab bar in frame: %q", tab, frame)
 			continue
 		}
-		if tabIdx != ruleIdx+1 {
-			t.Errorf("tab %q: tab bar must directly follow the rule (rule=%d, tab=%d)", tab, ruleIdx, tabIdx)
+		// SEPARATOR: full-width rule directly above the tab bar on a
+		// subagent observation tab only (REQ-TUI-034). Main has exactly the
+		// two editor rules (SPEC-T §2.1.4) and no extra separator rule.
+		rules := ruleIndexes(frame, rule)
+		if tab == "" {
+			if len(rules) != 2 {
+				t.Errorf("main tab: want only the two editor rules, got rows %v: %q", rules, frame)
+			}
+		} else if len(rules) != 1 || rules[0] != tabIdx-1 {
+			t.Errorf("tab %q: observation tab must show the separator rule directly above the tab bar (rules=%v, tab=%d)", tab, rules, tabIdx)
 		}
 		// Fixed position from the bottom: tab bar is third from the last
 		// row (two footer lines below it in the full 80x24 layout).
@@ -592,6 +597,104 @@ func TestSubagentObservationFooterSeparatorLine(t *testing.T) {
 			t.Errorf("tab %q: tab bar moved (row %d, was %d): position must be fixed across tabs", tab, tabIdx, prevTabRow)
 		}
 		prevTabRow = tabIdx
+	}
+}
+
+// ruleIndexes returns the frame rows holding exactly the given horizontal
+// rule (the editor rules and the observation separator have the same shape).
+func ruleIndexes(lines []string, rule string) []int {
+	var rows []int
+	for i, ln := range lines {
+		if ln == rule {
+			rows = append(rows, i)
+		}
+	}
+	return rows
+}
+
+func TestSubagentTabBarStaysDockedWhenFooterWraps(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Step: 1, MaxSteps: 3})
+	s.colors = false
+	s.busy = true
+	// A wrapped main footer (long counters + rate + cost) must not push the
+	// tab bar up: it stays the third row from the bottom on main and on the
+	// subagent tab alike (SPEC-T §2.1.9).
+	s.usage = core.Usage{InputTokens: 1200000, OutputTokens: 900000, RequestBytes: 4 << 20, ResponseBytes: 3 << 20}
+	s.iterRXToks, s.iterTXToks = 900000, 1200000
+	s.iterTXBytes, s.iterRXBytes = 4<<20, 3<<20
+	s.tps.samples = []tokenRateSample{{at: time.Now().Add(-time.Second), tokens: 40}}
+	rows := []int{}
+	for _, tab := range []string{"", "s1"} {
+		s.selectSubagentTab(tab)
+		f, err := os.CreateTemp(t.TempDir(), "dock-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		s.renderRawAt(f, s.editBuffer, 80, 24)
+		frame := s.lastFrame
+		tabIdx := -1
+		for i, ln := range frame {
+			if strings.Contains(ln, "1 main") && strings.Contains(ln, "s1") {
+				tabIdx = i
+			}
+		}
+		if tabIdx < 0 {
+			t.Fatalf("tab %q: missing tab bar in frame: %q", tab, frame)
+		}
+		rows = append(rows, tabIdx)
+	}
+	if rows[0] != rows[1] {
+		t.Errorf("tab bar row differs between main (%d) and subagent tab (%d)", rows[0], rows[1])
+	}
+	if rows[0] != 21 {
+		t.Errorf("tab bar row = %d, want 21 (3rd from bottom of 24 rows)", rows[0])
+	}
+}
+
+func TestSubagentTabBarDockedInCompactLayout(t *testing.T) {
+	s := newSubagentTestSession(t)
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Model: "p/m", Step: 1, MaxSteps: 3})
+	s.colors = false
+	const cols, rows = 60, 20
+	rule := strings.Repeat("─", cols)
+	prevTabRow := -1
+	for _, tab := range []string{"", "s1"} {
+		s.selectSubagentTab(tab)
+		f, err := os.CreateTemp(t.TempDir(), "compact-dock-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		s.renderRawAt(f, s.editBuffer, cols, rows)
+		frame := s.lastFrame
+		tabIdx := -1
+		for i, ln := range frame {
+			if strings.Contains(ln, "1 main") && strings.Contains(ln, "s1") {
+				tabIdx = i
+			}
+		}
+		if tabIdx < 0 {
+			t.Fatalf("tab %q: missing tab bar in compact frame: %q", tab, frame)
+		}
+		// Compact footer has one row below the docked tab bar, so the tab
+		// bar is the second row from the bottom on every tab.
+		if tabIdx != rows-2 {
+			t.Errorf("tab %q: tab bar row = %d, want %d (2nd from bottom of %d rows)", tab, tabIdx, rows-2, rows)
+		}
+		if prevTabRow >= 0 && tabIdx != prevTabRow {
+			t.Errorf("tab %q: tab bar moved (row %d, was %d) in compact layout", tab, tabIdx, prevTabRow)
+		}
+		prevTabRow = tabIdx
+		rules := ruleIndexes(frame, rule)
+		if tab == "" {
+			if len(rules) != 2 {
+				t.Errorf("main compact tab: want only the two editor rules, got rows %v: %q", rules, frame)
+			}
+		} else if len(rules) != 1 || rules[0] != tabIdx-1 {
+			t.Errorf("compact tab %q: observation tab must show the separator rule directly above the tab bar (rules=%v, tab=%d)", tab, rules, tabIdx)
+		}
 	}
 }
 
@@ -839,13 +942,14 @@ func TestSubagentTabBarKeepsMainCursorInEditor(t *testing.T) {
 	s.renderRawAt(f, s.editBuffer, 80, 24)
 	data, _ := os.ReadFile(f.Name())
 	screen := string(data)
-	// The tab bar is bottom-docked (rule + tab bar + footer), so the editor
-	// sits one row higher than with a docked tab bar above it.
-	if s.editorRow != 19 || s.editorCol != 4 {
-		t.Errorf("main tab with subagent tab bar cursor row/col = %d/%d, want 19/4", s.editorRow, s.editorCol)
+	// The tab bar is bottom-docked under the editor (tab bar + footer, no
+	// separator rule on main), so the editor sits one row higher than with a
+	// docked tab bar above it.
+	if s.editorRow != 20 || s.editorCol != 4 {
+		t.Errorf("main tab with subagent tab bar cursor row/col = %d/%d, want 20/4", s.editorRow, s.editorCol)
 	}
-	if !strings.Contains(screen, "\x1b[19;4H") {
-		t.Errorf("rendered cursor not on editor row 19 col 4 with tab bar: %q", screen)
+	if !strings.Contains(screen, "\x1b[20;4H") {
+		t.Errorf("rendered cursor not on editor row 20 col 4 with tab bar: %q", screen)
 	}
 	// Observing hides the cursor and removes the editor row entirely.
 	s.selectSubagentTab("s1")

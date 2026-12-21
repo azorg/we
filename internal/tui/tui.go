@@ -2294,10 +2294,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
 
-	// Subagent tab bar. When subagents exist, the bottom-docked block is
-	// rule + tab bar + footer at a fixed position from the bottom on every
-	// tab (SPEC-T §2.1.9); the tab bar is rendered inside footerLines, so
-	// tabHeight stays 0 (the block is already accounted for by footerHeight).
+	// Subagent tab bar. When subagents exist, the tab bar is part of the
+	// bottom-docked block (tab bar + footer, plus the observation separator
+	// on a subagent tab) at a fixed row from the bottom on every tab
+	// (SPEC-T §2.1.9); it is rendered inside footerLines, so tabHeight
+	// stays 0 (the block is already accounted for by footerHeight).
 	tabLine := ""
 	var tabZones []tabHitZone
 	if len(s.subagentOrder) > 0 || s.observing != "" {
@@ -2309,24 +2310,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	// adaptively reduce extra info down to a shortened dir + model name.
 	var footerLines []string
 	hasSubagents := len(s.subagentOrder) > 0 || s.observing != ""
-	if hasSubagents {
-		// Bottom-docked block: full-width rule, then the tab bar, then the
-		// footer lines. The rule+tab stack keeps the tab bar at the same
-		// row from the bottom on every tab (main and subagent tabs alike).
-		if observing {
-			footerLines = s.observationFooterLines(cols, rows)
-		} else if fullLayout {
-			footerLines = s.fullFooterLines(cols)
-		} else {
-			footerLines = s.compactFooterLines(cols, rows)
-		}
-		rule := strings.Repeat("─", cols)
-		if tabLine != "" {
-			footerLines = append([]string{rule, tabLine}, footerLines...)
-		} else {
-			footerLines = append([]string{rule}, footerLines...)
-		}
-		tabLine = "" // rendered as part of the bottom-docked block
+	if observing {
+		footerLines = s.observationFooterLines(cols, rows)
 	} else if fullLayout {
 		footerLines = s.fullFooterLines(cols)
 	} else {
@@ -2341,6 +2326,43 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	if s.busy && !observing && (uiSnap.workingMessage != "" || uiSnap.workingIndicator != "") {
 		line := strings.TrimSpace(uiSnap.workingIndicator + " " + uiSnap.workingMessage)
 		footerLines = append(footerLines, " "+line)
+	}
+	// Bottom-docked subagent block (SPEC-T §2.1.9): the tab bar sits at the
+	// same row from the bottom on every tab, so exactly dockBelow footer
+	// rows (the height of the observation footer: 2 in the full layout, 1
+	// in the compact one) stay below it and any wrapped footer overflow goes
+	// above it. The observation tab separates the transcript from the tab
+	// bar with a full-width rule directly above it (REQ-TUI-034); the main
+	// tab has no such rule.
+	tabOffset := -1
+	badgeShift := 0
+	if hasSubagents {
+		dockBelow := 2
+		if !fullLayout {
+			dockBelow = 1
+		}
+		if dockBelow > len(footerLines) {
+			dockBelow = len(footerLines)
+		}
+		split := len(footerLines) - dockBelow
+		dock := make([]string, 0, len(footerLines)+2)
+		dock = append(dock, footerLines[:split]...)
+		inserted := 0
+		if observing {
+			dock = append(dock, strings.Repeat("─", cols))
+			inserted++
+		}
+		if tabLine != "" {
+			tabOffset = len(dock)
+			dock = append(dock, tabLine)
+			inserted++
+		}
+		dock = append(dock, footerLines[split:]...)
+		footerLines = dock
+		tabLine = "" // rendered as part of the bottom-docked block
+		if s.subBadgeFooterLine >= split {
+			badgeShift = inserted
+		}
 	}
 	footerHeight := len(footerLines)
 
@@ -2804,11 +2826,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 		outRows = append(outRows, fl)
 	}
-	// The subagent tab bar is part of the bottom-docked footer block
-	// (rule, tab bar, footer lines); compute its hit-zone row from the
-	// rendered footer grid.
-	if hasSubagents && len(footerLines) >= 2 {
-		row := footerStartRow + 1 // rule at footerStartRow-1+0, tab at +1
+	// The subagent tab bar is part of the bottom-docked footer block;
+	// compute its hit-zone row from the rendered footer grid.
+	if hasSubagents && tabOffset >= 0 {
+		row := footerStartRow + tabOffset
 		hits := make([]tabHitZone, 0, len(tabZones))
 		for _, z := range tabZones {
 			z.Row = row
@@ -2817,7 +2838,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		s.tabHits = hits
 	}
 	if s.subBadgeWidth > 0 {
-		s.subBadgeRow = footerStartRow + s.subBadgeFooterLine
+		s.subBadgeRow = footerStartRow + s.subBadgeFooterLine + badgeShift
 	}
 	if len(outRows) > rows {
 		outRows = outRows[:rows]
