@@ -43,7 +43,7 @@
   правила, один сервис, CLI+TUI) и просмотр активных правил/источников.
   Простой одношаговый способ предоставить агенту любые полномочия без
   ритуалов/правки файлов конфигурации (`--full-access`/`--yolo`/`--auto` в
-  CLI; в TUI — `/config set config:permission-mode full-access` с
+  CLI; в TUI — `/config set permission-mode full-access` с
   предупреждением) с предупреждением и записью в сессию; отзыв/сброс —
   теми же командами/сервисом. Проверка: `AC-SEC-02`, round-trip CLI↔TUI.
 - `REQ-SEC-004 (MUST)` **Least privilege и явная регуляция
@@ -62,7 +62,7 @@
   редактирование credential-подобных значений до отправки модели.
 - `REQ-SEC-021 (MUST)` Project trust: проектные `.we/`-ресурсы
   (config/ext/mcp/AGENTS.md) загружаются только после trust
-  (`--approve`, `/config trust`, настройка); нет тихой загрузки. Проектные
+  (`--approve`, `/trust`, настройка); нет тихой загрузки. Проектные
   настройки безопасности могут только ужесточать (deny/ask), но не
   расширять allow/режим/full-access; `defaultProjectTrust` по умолчанию
   `ask`.
@@ -270,8 +270,8 @@
   второй; после trust) только deny/ask (allow игнорируется/ошибка);
   managed policy — высший приоритет. Единый сервис/команды: CLI `we config
   permissions list|allow|deny|revoke|reset|mode` и ветка TUI
-  `/config permissions` (просмотр, добавление, удаление, сброс), режим —
-  лист `config:permission-mode`; выдача и отзыв используют одну
+  `/permissions` (просмотр, добавление, удаление, сброс), режим —
+  лист `permission-mode`; выдача и отзыв используют одну
   схему/операции; `list` показывает источник (session/project/user/
   managed), дату и эффект; изменения атомарны с блокировкой; секреты в
   правила не попадают. Проверка: round-trip/негативы/`AC-SEC-02`.
@@ -294,10 +294,10 @@
     (полный доступ с предупреждением и ограничением managed policy).
   Директивы MUST поддерживаться в CLI (`we config permissions
   read-all|all`, `allow|deny|revoke read-all|all`, `mode read-all|all`,
-  `--permission-mode read-all|all`), TUI (ветка `/config permissions`,
-  `/config set config:permission-mode read-all|all`) и конфигурации
+  `--permission-mode read-all|all`), TUI (команда `/permissions`sions`,
+  `/config set permission-mode read-all|all`) и конфигурации
   (`permission-mode: read-all|all` принимается и нормализуется к
-  каноническим `ask`/`full-access`, лист `config:permission-mode`,
+  каноническим `ask`/`full-access`, лист `permission-mode`,
   проектные настройки только сужают); `we config permissions list`
   показывает развёрнутые правила, выдача и отзыв аудируются. Проверка:
   `AC-SEC-04`, round-trip CLI↔TUI↔файл конфигурации, негативные тесты
@@ -342,7 +342,7 @@
   UNC). Рабочий контекст MUST NOT маскироваться и MUST NOT вызывать
   вопрос: workspace/cwd и пути внутри него, относительные пути, имена
   файлов/символы/код (BUG 0017), публичные URL/домены без секретных
-  компонентов, имена инструментов, JSON-ключи, `config:*`, существующие
+  компонентов, имена инструментов, JSON-ключи, `permission-mode`, существующие
   токены `__WE_*__`. Явные `#hide[...]` и `redaction.tags` маскируются
   безусловно и сильнее `send`; значения заменяются обратимыми
   подстановками; при получении ответа, выводе пользователю и перед
@@ -372,17 +372,17 @@
   при этом продолжают работать), `\\`/`\]` — литеральные escape/close;
   незакрытая конструкция остаётся литералом. `prefix`/`close`/`escape` и
   `redaction.markers.enabled` MUST настраиваться в файле конфигурации и
-  едином дереве `we config`/`/config` (CLI `we config get/set/unset
-  config:redaction.markers.*`, TUI `/config get|set|unset
-  config:redaction.markers.*`); конфликтующие значения отклоняются
+  командах `we config`/`/config` (CLI `we config get/set/unset
+  redaction.markers.*`, TUI `/config get|set|unset
+  redaction.markers.*`); конфликтующие значения отклоняются
   fail-closed, `#[...]` доступно через `prefix: "#["` с предупреждением о
   Rust-атрибутах. `redaction.style` (`placeholder` по умолчанию или
   `surrogate` — формат-сохраняющая подмена) MUST настраиваться в файле
-  конфигурации/CLI/TUI (`config:redaction.style`). Настройки
+  конфигурации/CLI/TUI (`config get redaction.style`). Настройки
   `redaction.policy/entities/allowlist/tags/style/markers.*` — в файле
-  конфигурации, дереве `we config`/`/config` (`config:redaction.*`) и
-  ветке операций `we config redaction status|policy|reset|preview`/
-  `/config redaction ...`. preview/список сущностей доступен без
+  конфигурации, команде `we config`/`/config` (`redaction.*`) и
+  операции команды `we redaction status|policy|reset|preview`/
+  `/redaction ...`. preview/список сущностей доступен без
   отправки.
 - `REQ-SEC-047 (MUST)` **Границы и совместимость.** Маскирование не ломает
   JSON/структуру запросов, имена инструментов, Rust-код (`#[...]`),
