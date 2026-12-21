@@ -2,6 +2,34 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) BUG 0070
+
+- `BUG 0070` / `REQ-EXT-040`: инструмент Lua-расширения без параметров
+  (`schema = {type="object", properties={}}`, так в `extensions/beep`)
+  пропускался с warning `has invalid schema: schema.properties: must be
+  an object`. Первопричина: `luaToGo` (`pkg/ext/lua.go:1261-1269`)
+  кодирует пустую Lua-таблицу как `[]` (отдельного «пустого объекта» в
+  Lua нет), `parseExtTools` брал схему как есть, `validateToolSchema`
+  отклонял `properties: []`.
+- Фикс: `normalizeToolSchema`/`normalizeSchemaChildren`/`normalizeSchemaNode`
+  (`internal/cmd/tool_schema.go`) — пустой массив в позициях
+  schema-объекта (`properties`, `$defs`/`definitions`, значения схем,
+  `items`, `additionalProperties`, `not`, ветви `anyOf`/`allOf`/`oneOf`)
+  трактуется как пустой объект, нормализация на копии; вызовы в
+  `parseExtTools` (`internal/cmd/ext_runtime.go`) и при регистрации
+  MCP-инструментов (`internal/cmd/mcp_runtime.go`); `validateToolSchema`
+  и `luaToGo` не менялись.
+- Регресс: `TestRegisterExtensionEmptyTableProperties`,
+  `TestRegisterMCPNormalizesEmptyArrayProperties`
+  (`internal/cmd/tool_schema_load_test.go`) — ДО FAIL, ПОСЛЕ PASS; unit
+  `TestNormalizeToolSchemaEmptyTableArrays` (`tool_schema_test.go`);
+  `we run --preview-request` с `extensions/beep` — предупреждения нет,
+  `beep_test` в `tools` с `{"properties":{},"type":"object"}`.
+- Документы: `doc/ai/bugs/0070.lua-empty-table-tool-schema.md`,
+  `doc/ai/qa/0052.lua-empty-table-tool-schema.md`, `REQ-EXT-040`
+  (`SPEC.md` §4.8, `SPEC-D` §5.2, `SPEC-H`, `TRACE-MAP`, `TRACE.tsv`).
+  Push не выполнялся (`D-07`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <agent>
 
 - `BUG 0050` (артефакт на строке верхней линейки редактора TUI) —

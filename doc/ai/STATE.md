@@ -15,6 +15,19 @@
 
 ## Сделано
 
+- `BUG 0070` ИСПРАВЛЕН (2026-12-22): инструмент Lua-расширения без
+  параметров (`schema = {type="object", properties={}}`, как в
+  `extensions/beep`) пропускался с warning `has invalid schema:
+  schema.properties: must be an object` — мост Lua кодирует пустую
+  таблицу как `[]` (`pkg/ext/lua.go`), а схема валидировалась без
+  приведения. Фикс: `normalizeToolSchema` (`internal/cmd/tool_schema.go`)
+  — пустой массив в позициях schema-объекта трактуется как пустой
+  объект; вызовы в `parseExtTools` и в регистрации MCP-инструментов;
+  `REQ-EXT-040`; регресс-тесты
+  `TestRegisterExtensionEmptyTableProperties`,
+  `TestRegisterMCPNormalizesEmptyArrayProperties`,
+  `TestNormalizeToolSchemaEmptyTableArrays`; протокол
+  `doc/ai/qa/0052.lua-empty-table-tool-schema.md`.
 - `BUG 0050` / `TD-006` ЗАКРЫТЫ (2026-12-22, по указанию Автора «Сделай
   исправление вне очереди тех.долга, пока знаешь как это сделать»):
   артефакт на строке верхней линейки редактора TUI (`─` заменялся на `┃`

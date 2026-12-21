@@ -422,6 +422,12 @@ flags: ["--mytool-mode"]
 `renderer:<kind>:<name>`; `event(name, payload)` и `on(event, handler)`
 получают события; `shutdown()` освобождает ресурсы. Схема инструмента
 задаётся полем `schema` (JSON Schema объекта аргументов).
+Инструмент без аргументов объявляет `schema = {type = "object", properties = {}}`:
+пустая таблица Lua в позициях schema-объекта (`properties`, `$defs`,
+`definitions`, `items`, `additionalProperties`, ветви `anyOf`/`allOf`/`oneOf`)
+читается как пустой объект. Схема, остающаяся некорректной (например,
+значение свойства — строка), отклоняется — инструмент пропускается с
+предупреждением `has invalid schema`.
 
 Полный пример `main.lua` с инструментом, командой, хуком и capability-API:
 

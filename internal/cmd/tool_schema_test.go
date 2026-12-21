@@ -80,3 +80,92 @@ func TestValidateToolSchemaInvalid(t *testing.T) {
 		})
 	}
 }
+
+// TestNormalizeToolSchemaEmptyTableArrays checks that empty arrays standing for
+// empty Lua tables in schema-object positions become empty objects, that the
+// caller's map is not modified, and that non-schema values stay as they are
+// (BUG 0070).
+func TestNormalizeToolSchemaEmptyTableArrays(t *testing.T) {
+	t.Run("root properties", func(t *testing.T) {
+		original := map[string]any{"type": "object", "properties": []any{}}
+		out := normalizeToolSchema(original)
+		if props, ok := out["properties"].(map[string]any); !ok || len(props) != 0 {
+			t.Fatalf("properties = %#v, want empty object", out["properties"])
+		}
+		if _, ok := original["properties"].([]any); !ok {
+			t.Fatalf("caller schema modified: %#v", original["properties"])
+		}
+		if err := validateToolSchema(out); err != nil {
+			t.Fatalf("validateToolSchema(normalized) = %v, want nil", err)
+		}
+		if err := validateToolSchema(original); err == nil {
+			t.Fatalf("validateToolSchema(original) = nil, want error")
+		}
+	})
+	t.Run("nested nodes", func(t *testing.T) {
+		schema := map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"free":  []any{},
+				"obj":   map[string]any{"type": "object", "properties": []any{}},
+				"list":  map[string]any{"type": "array", "items": []any{}},
+				"union": map[string]any{"anyOf": []any{[]any{}, map[string]any{"properties": []any{}}}},
+			},
+			"$defs": map[string]any{"d": []any{}},
+		}
+		out := normalizeToolSchema(schema)
+		if err := validateToolSchema(out); err != nil {
+			t.Fatalf("validateToolSchema(normalized) = %v, want nil", err)
+		}
+		props := out["properties"].(map[string]any)
+		for _, name := range []string{"free", "obj", "list"} {
+			if _, ok := props[name].(map[string]any); !ok {
+				t.Fatalf("properties.%s = %#v, want object", name, props[name])
+			}
+		}
+		if _, ok := props["obj"].(map[string]any)["properties"].(map[string]any); !ok {
+			t.Fatalf("properties.obj.properties = %#v, want object", props["obj"])
+		}
+		union := props["union"].(map[string]any)["anyOf"].([]any)
+		if _, ok := union[0].(map[string]any); !ok {
+			t.Fatalf("anyOf[0] = %#v, want object", union[0])
+		}
+		if sub, ok := union[1].(map[string]any)["properties"].(map[string]any); !ok || len(sub) != 0 {
+			t.Fatalf("anyOf[1].properties = %#v, want empty object", union[1])
+		}
+		if defs, ok := out["$defs"].(map[string]any); !ok || len(defs["d"].(map[string]any)) != 0 {
+			t.Fatalf("$defs = %#v, want object with empty schema", out["$defs"])
+		}
+		if _, ok := schema["properties"].(map[string]any); !ok {
+			t.Fatalf("caller schema modified: %#v", schema["properties"])
+		}
+	})
+	t.Run("non-schema values kept", func(t *testing.T) {
+		schema := map[string]any{
+			"type":                 "object",
+			"properties":           map[string]any{"a": map[string]any{"type": "string", "enum": []any{}}},
+			"required":             []any{},
+			"additionalProperties": false,
+			"enum":                 []any{},
+		}
+		out := normalizeToolSchema(schema)
+		if _, ok := out["additionalProperties"].(bool); !ok {
+			t.Fatalf("additionalProperties = %#v, want bool", out["additionalProperties"])
+		}
+		if req, ok := out["required"].([]any); !ok || len(req) != 0 {
+			t.Fatalf("required = %#v, want empty array", out["required"])
+		}
+		if items, ok := out["enum"].([]any); !ok || len(items) != 0 {
+			t.Fatalf("enum = %#v, want empty array", out["enum"])
+		}
+		prop := out["properties"].(map[string]any)["a"].(map[string]any)
+		if items, ok := prop["enum"].([]any); !ok || len(items) != 0 {
+			t.Fatalf("properties.a.enum = %#v, want empty array", prop["enum"])
+		}
+	})
+	t.Run("empty schema unchanged", func(t *testing.T) {
+		if out := normalizeToolSchema(nil); out != nil {
+			t.Fatalf("normalizeToolSchema(nil) = %#v, want nil", out)
+		}
+	})
+}

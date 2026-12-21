@@ -1763,6 +1763,28 @@ pi/opencode/codewhale.
   процесс по JSON-RPC/stdio (без CGO-плагинов и без обязательного venv),
   деградация «рантайм недоступен» явная; контракт — `SPEC-D` §5.9.
   Проверка: интеграционные тесты трёх рантаймов.
+- `REQ-EXT-040 (MUST)` **Схема инструмента расширения/MCP MUST
+  нормализоваться до валидации.** Пустой JSON-массив в позициях
+  schema-объекта (`properties`, `$defs`, `definitions`, значения этих
+  карт, `items`, `additionalProperties`, `not`, элементы
+  `anyOf`/`allOf`/`oneOf`) MUST трактоваться как пустой объект: у Lua нет
+  отдельной пустой таблицы для массива и объекта, мост кодирует `{}` как
+  `[]`, поэтому инструмент без параметров
+  (`schema = {type="object", properties={}}`) приходил как
+  `"properties": []` и пропускался с warning `has invalid schema`; у
+  MCP-сервера `"properties": []` — тот же класс. Нормализация MUST
+  выполняться на копии (исходная карта не изменяется); не-schema значения
+  (`required`, `enum`, boolean `additionalProperties`) MUST NOT меняться.
+  Схема, остающаяся некорректной после нормализации (значение свойства —
+  строка/`nil`, неизвестный `type` и т. п.), MUST отклоняться: инструмент
+  пропускается с warning `has invalid schema`. Проверка: unit
+  `TestNormalizeToolSchemaEmptyTableArrays`
+  (`internal/cmd/tool_schema_test.go`), регресс
+  `TestRegisterExtensionEmptyTableProperties`,
+  `TestRegisterMCPNormalizesEmptyArrayProperties`
+  (`internal/cmd/tool_schema_load_test.go`), `TestValidateToolSchemaInvalid`,
+  `TestRegisterExtensionRejectsInvalidToolSchema`,
+  `TestRegisterMCPRejectsInvalidToolSchema`; `REQ-LLM-017`, BUG 0070.
 
 ### 4.9. Субагенты и оркестрация
 

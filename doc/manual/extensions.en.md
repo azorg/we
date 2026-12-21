@@ -415,6 +415,12 @@ global code. `invoke(name, args)` receives `tool:<name>`, `command:<name>`,
 `flag:<name>` or `renderer:<kind>:<name>`; `event(name, payload)` and
 `on(event, handler)` receive events; `shutdown()` releases resources. The
 tool schema is set by the `schema` field (JSON Schema of the argument object).
+A tool without arguments declares `schema = {type = "object", properties = {}}`:
+an empty Lua table in schema-object positions (`properties`, `$defs`,
+`definitions`, `items`, `additionalProperties`, `anyOf`/`allOf`/`oneOf`
+branches) is read as an empty object. A schema that stays invalid (for example
+a property whose value is a string) is rejected — the tool is skipped with a
+`has invalid schema` warning.
 
 Complete `main.lua` example with a tool, command, hook and capability API:
 

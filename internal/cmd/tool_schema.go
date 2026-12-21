@@ -18,6 +18,100 @@ var jsonSchemaTypes = map[string]bool{
 	"null":    true,
 }
 
+// normalizeToolSchema returns the tool input schema with empty JSON arrays in
+// schema-object positions replaced by empty objects. Lua has no distinct empty
+// table for arrays and objects: the bridge encodes an empty table as an empty
+// JSON array, so an extension declaring a parameterless tool as
+// `schema = {type="object", properties={}}` arrives with "properties": [] and
+// `validateToolSchema` would skip the tool as invalid. Only schema nodes are
+// corrected; the caller's map is never modified and other values are kept.
+func normalizeToolSchema(schema map[string]any) map[string]any {
+	if len(schema) == 0 {
+		return schema
+	}
+	out := make(map[string]any, len(schema))
+	for key, value := range schema {
+		out[key] = value
+	}
+	for _, key := range []string{"properties", "$defs", "definitions"} {
+		raw, ok := out[key]
+		if !ok {
+			continue
+		}
+		out[key] = normalizeSchemaChildren(raw)
+	}
+	for _, key := range []string{"additionalProperties", "not", "items"} {
+		raw, ok := out[key]
+		if !ok {
+			continue
+		}
+		if sub, ok := normalizeSchemaNode(raw); ok {
+			out[key] = sub
+		}
+	}
+	for _, key := range []string{"anyOf", "allOf", "oneOf"} {
+		raw, ok := out[key]
+		if !ok {
+			continue
+		}
+		items, ok := raw.([]any)
+		if !ok {
+			continue
+		}
+		cp := make([]any, len(items))
+		for i, item := range items {
+			if sub, ok := normalizeSchemaNode(item); ok {
+				cp[i] = sub
+				continue
+			}
+			cp[i] = item
+		}
+		out[key] = cp
+	}
+	return out
+}
+
+// normalizeSchemaChildren normalizes a map of named schemas (properties,
+// $defs, definitions); an empty array stands for the empty Lua table.
+func normalizeSchemaChildren(raw any) any {
+	switch v := raw.(type) {
+	case []any:
+		if len(v) == 0 {
+			return map[string]any{}
+		}
+		return raw
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for name, item := range v {
+			if sub, ok := normalizeSchemaNode(item); ok {
+				out[name] = sub
+				continue
+			}
+			out[name] = item
+		}
+		return out
+	default:
+		return raw
+	}
+}
+
+// normalizeSchemaNode normalizes one schema node; the second result is false
+// when the value is not a schema object shape and is left unchanged (for
+// example a boolean additionalProperties).
+func normalizeSchemaNode(raw any) (map[string]any, bool) {
+	switch v := raw.(type) {
+	case []any:
+		if len(v) == 0 {
+			return map[string]any{}, true
+		}
+		return nil, false
+	case map[string]any:
+		return normalizeToolSchema(v), true
+	default:
+		return nil, false
+	}
+}
+
 // validateToolSchema checks that an extension or MCP tool input schema is a
 // valid JSON Schema object. It rejects malformed nested types such as a
 // property whose value is a string instead of a schema object. Unknown

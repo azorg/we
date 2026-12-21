@@ -131,6 +131,7 @@ func parseExtTools(items []any) []extLuaTool {
 		if schema == nil {
 			schema = map[string]any{"type": "object", "properties": map[string]any{}}
 		}
+		schema = normalizeToolSchema(schema)
 		out = append(out, extLuaTool{Name: strings.TrimSpace(name), Description: desc, Schema: schema})
 	}
 	return out

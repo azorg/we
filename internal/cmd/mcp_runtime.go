@@ -336,6 +336,7 @@ func registerMCPToolsWithOptions(reg *tools.Registry, workspace string, trusted,
 			if schema == nil {
 				schema = map[string]any{"type": "object", "properties": map[string]any{}}
 			}
+			schema = normalizeToolSchema(schema)
 			if err := validateToolSchema(schema); err != nil {
 				warnings = append(warnings, fmt.Sprintf("mcp server %q: tool %q has invalid schema: %v; skipped", name, mt.Name, err))
 				continue

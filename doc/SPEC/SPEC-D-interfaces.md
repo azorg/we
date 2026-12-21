@@ -350,6 +350,17 @@ UIHost по виду (`message|entry|tool`) с именем и колбэком
 warning/пропуск. UI-API (`ui.*`) доступен Lua, Go и Python рантаймам через
 общий мост UIHost.
 
+Схемы инструментов расширений и MCP-серверов нормализуются до валидации
+(`REQ-EXT-040`): пустой массив в позициях schema-объекта (`properties`,
+`$defs`/`definitions`, значения схем, `items`, `additionalProperties`,
+ветви `anyOf`/`allOf`/`oneOf`) трактуется как пустой объект — у Lua нет
+отдельной пустой таблицы, и `schema = {type="object", properties={}}`
+приходит как `"properties": []`; нормализация идёт на копии
+(`internal/cmd/tool_schema.go`: `normalizeToolSchema`), вызывается в
+`parseExtTools` и при регистрации MCP-инструментов; остающаяся
+некорректной схема отклоняется с warning `has invalid schema`
+(BUG 0070).
+
 ### 5.3. Prompt-расширения (декларативные)
 
 Манифест + `prompts/` (Markdown/JSON): системные инструкции/дополнения,
