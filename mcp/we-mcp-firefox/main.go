@@ -17,6 +17,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/azorg/we/pkg/mcpbrowser"
 )
 
 var buildVersion = "dev"
@@ -127,7 +129,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 	serveCtx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	cfg := Config{
+	cfg := mcpbrowser.Config{
 		Port:          port,
 		ProfileDir:    profile,
 		Binary:        binary,
@@ -135,7 +137,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		Timeout:       timeout,
 		ScreenshotDir: screenshotDir,
 	}
-	if err := ServeMCP(serveCtx, cfg, stdin, stdout); err != nil {
+	if err := mcpbrowser.ServeMCP(serveCtx, cfg, NewDriver(), buildVersion, stdin, stdout); err != nil {
 		fmt.Fprintf(stderr, "we-mcp-firefox: %v\n", err)
 		return 1
 	}

@@ -13,7 +13,7 @@ API рантаймов, вызовы возможностей, события, �
 
 | Способ | Где исполняется | Интерфейс | Когда выбирать |
 |---|---|---|---|
-| Внешний MCP-сервер | отдельный процесс или HTTP-endpoint | JSON-RPC 2.0 (stdio/Streamable HTTP), `initialize`/`tools/list`/`tools/call` | сторонний сервер, `we-mcp-firefox`, замена без пересборки `we` |
+| Внешний MCP-сервер | отдельный процесс или HTTP-endpoint | JSON-RPC 2.0 (stdio/Streamable HTTP), `initialize`/`tools/list`/`tools/call` | сторонний сервер, `we-mcp-firefox`, `we-mcp-chromium`, замена без пересборки `we` |
 | Lua-расширение | в процессе `we`, песочница `gopher-lua` | `register`/`invoke`/`event`, capability-API | встроенные инструменты, команды, хуки и флаги без отдельного процесса |
 | Go/Python-расширение | отдельный процесс в Linux bubblewrap | JSON-RPC 2.0 stdio | тяжёлая логика на Go/Python с явными правами |
 | Prompt-расширение | шаблоны в `we` | `prompt.md` и `prompts/*.md`, `/name` | «одного промпта» без кода |
@@ -270,20 +270,39 @@ for line in sys.stdin:
     print(json.dumps({"jsonrpc": "2.0", "id": rid, "result": result}), flush=True)
 ```
 
-#### Пример `we-mcp-firefox`
+#### Примеры `we-mcp-firefox` и `we-mcp-chromium`
 
-`we-mcp-firefox` — внешний stdio-сервер для Firefox (WebDriver BiDi на
-`127.0.0.1`): отдельный Go-модуль `mcp/we-mcp-firefox`, не импортирует
-`github.com/azorg/we`, собирается `make build-mcp-firefox` в
-`bin/we-mcp-firefox`. Инструменты: `browser_status`, `browser_tabs`,
+Два браузерных расширения — два внешних stdio-сервера с условным
+паритетом: одинаковые девять инструментов `browser_status`, `browser_tabs`,
 `browser_navigate`, `browser_snapshot`, `browser_click`, `browser_type`,
-`browser_evaluate`, `browser_screenshot`, `browser_wait`; они
-регистрируются как `mcp__firefox__browser_*`. Пакет расширения
-`extensions/firefox` содержит `manifest.yaml` (`runtime: mcp`) и
-`servers.yaml` с `command: we-mcp-firefox`; установка:
-`we ext pack extensions/firefox`, `we ext install firefox-0.1.0.we-pack --yes`
-или `we config mcp add firefox --command we-mcp-firefox`. Сторонний сервер
-подключается так же, например `npx -y @playwright/mcp --browser firefox`.
+`browser_evaluate`, `browser_screenshot`, `browser_wait`, одинаковые схемы
+аргументов и формат вывода. Общий код (WebSocket, stdio MCP-сервер,
+жизненный цикл браузера, snapshot/click/type/evaluate/screenshot/wait)
+вынесен в `pkg/mcpbrowser` и в сборку `we` не входит; протокол браузера
+живёт в драйвере модуля сервера. Пакеты расширений — `extensions/firefox`
+и `extensions/chromium`.
+
+- `we-mcp-firefox` — Firefox через WebDriver BiDi на `127.0.0.1`:
+  отдельный Go-модуль `mcp/we-mcp-firefox` (свой `go.mod`, импортирует
+  только `pkg/mcpbrowser`, не ядро `we`), сборка `make build-mcp-firefox`
+  → `bin/we-mcp-firefox`; `servers.yaml` с `command: we-mcp-firefox`;
+  инструменты регистрируются как `mcp__firefox__browser_*`.
+- `we-mcp-chromium` — Chromium и Google Chrome через DevTools Protocol
+  (CDP на `127.0.0.1`): отдельный Go-модуль `mcp/we-mcp-chromium`, сборка
+  `make build-mcp-chromium` → `bin/we-mcp-chromium`; запускает `chromium`,
+  `chromium-browser`, `google-chrome`, `google-chrome-stable` или `chrome`
+  с `--remote-debugging-port` и выделенным `--user-data-dir` (требуется
+  Google Chrome 136+), `servers.yaml` с `command: we-mcp-chromium`;
+  инструменты регистрируются как `mcp__chromium__browser_*`.
+
+Установка: `we ext pack extensions/firefox`,
+`we ext install firefox-0.1.0.we-pack --yes` (или
+`we config mcp add firefox --command we-mcp-firefox`); для Chromium —
+`we ext pack extensions/chromium`,
+`we ext install chromium-0.1.0.we-pack --yes` (или
+`we config mcp add chromium --command we-mcp-chromium`); пересборка `we` не
+требуется. Сторонний сервер подключается так же, например
+`npx -y @playwright/mcp --browser firefox` или `--browser chromium`.
 
 #### Безопасность и диагностика
 
@@ -650,6 +669,13 @@ detached Ed25519 `MANIFEST.sig`; `we ext keygen --out ./signer` генериру
   сервер, например `npx -y @playwright/mcp --browser firefox`, в
   `servers.yaml`/`mcp.yaml`. Запрос с
   `mcp__firefox__browser_navigate`/`browser_snapshot`.
+- Chromium MCP (внешний сервер): установите `we-mcp-chromium` в `PATH`,
+  выполните `we ext pack extensions/chromium`, затем
+  `we ext install chromium-0.1.0.we-pack --yes` (или
+  `we config mcp add chromium --command we-mcp-chromium`); пересборка
+  исполняемого файла `we` не требуется. Работает с `chromium`,
+  `google-chrome` и другими Chromium-браузерами (CDP); запрос с
+  `mcp__chromium__browser_navigate`/`browser_snapshot`.
 
 ## Диагностика и устранение проблем
 

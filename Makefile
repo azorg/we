@@ -22,7 +22,7 @@ export LC_ALL = C
 .PHONY: help brief check scripts-check scaffold-check man-check go-check fmt-check fmt \
         simplify vet lint test test-race build build-windows windows-check wine-smoke \
         clean idea-pdf idea-check features-pdf \
-        build-mcp-firefox test-mcp-firefox \
+        build-mcp-firefox test-mcp-firefox build-mcp-chromium test-mcp-chromium \
         docs hooks check-external code-docrefs blanklines-check readme readme-check \
         confdocs confdocs-check parity debt-check trace trace-check arch-check code-docrefs sast-gate itest tui-pty-check cli-pty-check tui-tmux-check e2e-matrix-check commands-check docs-i18n-check glossary-check index index-test secdev-check safe-go-scan fuzz-smoke config-matrix-check textual-toolcall-check
 
@@ -71,7 +71,7 @@ debt-check: ## technical debt registry gate (REGULATION 5.7; SKIP without ai-rnd
 
 go-check: ## Go checks (activate when .go files appear)
 	@if [ -n "$(GO_FILES)" ]; then \
-		$(MAKE) --no-print-directory fmt-check vet test test-mcp-firefox; \
+		$(MAKE) --no-print-directory fmt-check vet test test-mcp-firefox test-mcp-chromium; \
 	else \
 		echo "go-check: SKIP (no Go code yet: IDEA first, then SPEC)"; \
 	fi
@@ -169,6 +169,16 @@ build-mcp-firefox: ## build external bin/we-mcp-firefox (separate Go module)
 
 test-mcp-firefox: ## unit tests of external we-mcp-firefox module
 	@cd mcp/we-mcp-firefox && $(GO) vet ./... && $(GO) test ./... -count=1
+
+build-mcp-chromium: ## build external bin/we-mcp-chromium (separate Go module)
+	@mkdir -p bin
+	@cd mcp/we-mcp-chromium && CGO_ENABLED=0 $(GO) build -trimpath \
+		-ldflags "-s -w -X main.buildVersion=$(VERSION)+$(GIT_HASH)" \
+		-o ../../bin/$(PROJECT)-mcp-chromium .
+	@ls -lh bin/$(PROJECT)-mcp-chromium | awk '{print ">>> bin/$(PROJECT)-mcp-chromium:", $$5}'
+
+test-mcp-chromium: ## unit tests of external we-mcp-chromium module
+	@cd mcp/we-mcp-chromium && $(GO) vet ./... && $(GO) test ./... -count=1
 
 idea-pdf: ## generate IDEA.pdf from IDEA.md (version from VERSION.txt, SHA-256 stamp)
 	@$(PY) tools/build_idea_pdf.py --profile idea

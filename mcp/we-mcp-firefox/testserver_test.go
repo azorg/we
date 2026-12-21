@@ -17,6 +17,8 @@ import (
 	"testing"
 )
 
+const fakeWSGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
+
 type fakeBiDi struct {
 	ln net.Listener
 	mu sync.Mutex
@@ -68,7 +70,7 @@ func (f *fakeBiDi) serve(conn net.Conn) {
 		return
 	}
 	key := req.Header.Get("Sec-WebSocket-Key")
-	sum := sha1.Sum([]byte(key + wsGUID))
+	sum := sha1.Sum([]byte(key + fakeWSGUID))
 	accept := base64.StdEncoding.EncodeToString(sum[:])
 	if _, err := fmt.Fprintf(conn, "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: %s\r\n\r\n", accept); err != nil {
 		return

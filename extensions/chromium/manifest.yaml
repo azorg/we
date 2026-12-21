@@ -1,0 +1,19 @@
+name: chromium
+version: 0.1.0
+api_version: "1"
+runtime: mcp
+description:
+  en: Chromium and Google Chrome browser access through CDP (MCP stdio server)
+  ru: Доступ к браузеру Chromium и Google Chrome через CDP (MCP-сервер stdio)
+entry: servers.yaml
+permissions:
+  exec:
+    - chromium
+    - chromium-browser
+    - google-chrome
+    - google-chrome-stable
+    - chrome
+    - we-mcp-chromium
+  net:
+    - 127.0.0.1
+provides: {}

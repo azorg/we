@@ -1,6 +1,6 @@
 // File: "ws_test.go"
 
-package main
+package mcpbrowser
 
 import (
 	"bufio"
@@ -123,9 +123,49 @@ func TestWSReadMessageRejectsMaskedServerFrame(t *testing.T) {
 		t.Fatalf("dialWS: %v", err)
 	}
 	defer c.close()
-	if _, err := c.readMessage(ctx, time.Second); err == nil || !errors.Is(err, errWSClosed) && !containsText(err.Error(), "must not be masked") {
+	if _, err := c.readMessage(ctx, time.Second); err == nil || !errors.Is(err, ErrWSClosed) && !containsText(err.Error(), "must not be masked") {
 		t.Fatalf("readMessage error = %v", err)
 	}
+}
+
+func readClientFrame(br *bufio.Reader) ([]byte, byte, error) {
+	var head [2]byte
+	if _, err := io.ReadFull(br, head[:]); err != nil {
+		return nil, 0, err
+	}
+	opcode := head[0] & 0x0f
+	masked := head[1]&0x80 != 0
+	n := uint64(head[1] & 0x7f)
+	switch n {
+	case 126:
+		var b [2]byte
+		if _, err := io.ReadFull(br, b[:]); err != nil {
+			return nil, 0, err
+		}
+		n = uint64(binary.BigEndian.Uint16(b[:]))
+	case 127:
+		var b [8]byte
+		if _, err := io.ReadFull(br, b[:]); err != nil {
+			return nil, 0, err
+		}
+		n = binary.BigEndian.Uint64(b[:])
+	}
+	var mask [4]byte
+	if masked {
+		if _, err := io.ReadFull(br, mask[:]); err != nil {
+			return nil, 0, err
+		}
+	}
+	payload := make([]byte, int(n))
+	if _, err := io.ReadFull(br, payload); err != nil {
+		return nil, 0, err
+	}
+	if masked {
+		for i := range payload {
+			payload[i] ^= mask[i%4]
+		}
+	}
+	return payload, opcode, nil
 }
 
 func writeWSFrame(w io.Writer, fin bool, opcode byte, payload []byte) error {

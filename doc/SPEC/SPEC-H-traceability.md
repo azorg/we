@@ -40,7 +40,7 @@
 | `REQ-CLI-001..005` | тесты парсера/JSONL/RPC/подкоманд/справки | `AC-CLI-01..04`, man RU+EN |
 | `REQ-TUI-001..033`, `AC-TUI-01/02/03` | SPEC-T матрица, tmux/PTY, снимки, темы/контраст/pi/`~`/рендер/очереди/селекторы/жизненный цикл терминала, единое дерево `/config` и полный `TAB`/`Shift+Tab`/`Enter`/`Esc` (`REQ-TUI-005/028`), ASCII-арт приветствие/секции [Context]/[Extensions]/[Skill]/версия/краткая справка, автодополнение/справка всех команд TUI, `/ls`/`/pwd` и рекурсивный `@`-поиск (`REQ-TUI-024/033`, план 0073 S7), явное содержимое строк футера в работе/вводе и `cost:` после `model:` при `Working` | `doc/ai/qa`/`TUI-CHECKS.tsv`/`0001.tui-pi-parity.md`/`research/0005` |
 | `REQ-CFG-011/013/014`, `REQ-LLM-012/014` | тесты pricing/energy/usage/футер, CLI/TUI настройка и калибровка | `AC-CFG-06`, `AC-E2E-001`, `TestModelPricing*`, `TestCostAccounting*`, `TestEnergy*`, `TestCalibrate*` |
-| `REQ-EXT-001/010/020/030`, `REQ-MCP-001/002`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01`, `AC-MCP-01` | тесты/отчёт пилота, `mcp_extension_test.go` |
+| `REQ-EXT-001/010/020/030`, `REQ-MCP-001/002/003`, `REQ-SKILL-001` | conformance, пилот, `AC-EXT-01`, `AC-MCP-01`, `AC-MCP-02` | тесты/отчёт пилота, `mcp_extension_test.go`, `mcp/we-mcp-*`, `pkg/mcpbrowser` |
 | `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..050` | негативные тесты guard/прав/песочницы/маскирования/директив/ASK-меню/SSRF-веб-инструментов/скан/ревью | `AC-SEC-01/02/03/04/05`, `AC-TOOL-001`, отчёты |
 | `REQ-TOOL-001..004`, `AC-TOOL-001` | unit/CLI/TUI/интеграционные тесты встроенных веб-инструментов (mock поиск/HTTP/DNS, выкл. по умолчанию, `/web on|off`, SSRF/лимиты/прокси/redaction) | тесты, протокол приёмки |
 | `REQ-OBS-001` | тесты `--version`/doctor/лог | `AC-OBS-01` |

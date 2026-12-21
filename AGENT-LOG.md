@@ -4089,3 +4089,38 @@
 - Проверки: `make trace-check`/`blanklines-check`/`scaffold-check`/
   `glossary-check` (после обновления индексов); реализация не начата,
   коммит/пуш — по решению Автора.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- План 0082 (`WE-0084`, ВЫПОЛНЕНО) по указаниям Автора: второе браузерное
+  MCP-расширение (Chromium/Google Chrome, CDP) с условным паритетом с
+  Firefox; общий код серверов вынесен в `pkg/mcpbrowser` (указание Автора
+  «вынес в pkg»), оба сервера — внешние процессы вне сборки `we`
+  (`REQ-MCP-003`, `AC-MCP-02`, ADR-0031, `D-119`).
+- SPEC: `REQ-MCP-003`, уточнение `REQ-MCP-002`/`SPEC-D` §5.4, `AC-MCP-02`,
+  `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (240 rows); ADR-0031, `D-119`,
+  план 0082, протокол `doc/ai/qa/0032.external-mcp-chromium-parity.md`,
+  руководство `doc/manual/extensions.{ru,en}.md` (оба сервера, паритет,
+  `pkg/mcpbrowser`), README модулей/расширений.
+- Код: `pkg/mcpbrowser` (WebSocket, `ServeMCP`, `Browser`, `Driver`/
+  `Session`, eval/page-хелперы, тест границы `TestNotLinkedIntoWeBinary`);
+  `mcp/we-mcp-firefox` → тонкий драйвер BiDi (`bidi.go`, `main.go`,
+  `go.mod` с `require we` + `replace ../..`); новый `mcp/we-mcp-chromium`
+  (CDP-драйвер, fake CDP HTTP+WS тесты, живой Chromium, MCP-протокол);
+  `extensions/chromium` (`manifest.yaml`, `servers.yaml`, README); Makefile
+  `build-mcp-chromium`/`test-mcp-chromium` (+ в `go-check`).
+- Конфигурация пользователя: `~/.we/mcp/we-mcp-firefox`,
+  `~/.we/mcp/we-mcp-chromium`; `~/.we/mcp.yaml` — `firefox` и `chromium`
+  (абсолютные пути); `~/.bashrc` — `PATH="$HOME/.we/mcp:$PATH"`; README
+  каталога MCP-серверов.
+- Проверки: `make build-mcp-firefox` (4.9M), `make build-mcp-chromium`
+  (6.7M), `make test-mcp-firefox` PASS (fake BiDi/MCP + live Firefox
+  153.7.0), `make test-mcp-chromium` PASS (fake CDP/MCP + live Chromium
+  156.0.8078.79), `go test ./pkg/mcpbrowser` PASS,
+  `we config mcp probe/call chromium|firefox` PASS, `we doctor --probe-mcp
+  --json` — оба сервера `ok`, 9 tools; гейты: `blanklines-check`,
+  `trace-check`, `docs-i18n-check`, `glossary-check`, `check-external`,
+  `arch-check`, `fmt-check`, `vet`, `code-docrefs` — PASS; `bin/we` не
+  пересобирался. Параллельные незавершённые правки дерева (план 0081:
+  `internal/redact`, `internal/core`, `internal/config`) в коммит не
+  включены. Push не выполнялся (`D-07`).

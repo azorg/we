@@ -6,6 +6,10 @@ registers its browser tools as `mcp__firefox__browser_*`. **No changes to the
 `we` executable are required**: any language or distribution of the server
 works as long as it speaks MCP over stdio.
 
+This is the first browser extension; `extensions/chromium` exposes the same
+nine `browser_*` tools for Chromium-based browsers (conditional parity of the
+two browser extensions).
+
 ## Requirements
 
 - An external Firefox MCP server in `PATH`, by default `we-mcp-firefox`

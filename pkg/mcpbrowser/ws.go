@@ -1,6 +1,6 @@
 // File: "ws.go"
 
-package main
+package mcpbrowser
 
 import (
 	"bufio"
@@ -26,7 +26,8 @@ const (
 	wsDefaultTimeout = 30 * time.Second
 )
 
-var errWSClosed = errors.New("firefox: websocket closed")
+// ErrWSClosed reports a closed WebSocket connection.
+var ErrWSClosed = errors.New("mcpbrowser: websocket closed")
 
 type wsConn struct {
 	conn net.Conn
@@ -38,10 +39,10 @@ type wsConn struct {
 func dialWS(ctx context.Context, rawURL string, timeout time.Duration) (*wsConn, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
-		return nil, fmt.Errorf("firefox: websocket url: %w", err)
+		return nil, fmt.Errorf("mcpbrowser: websocket url: %w", err)
 	}
 	if u.Scheme != "ws" {
-		return nil, fmt.Errorf("firefox: unsupported websocket scheme %q", u.Scheme)
+		return nil, fmt.Errorf("mcpbrowser: unsupported websocket scheme %q", u.Scheme)
 	}
 	host := u.Host
 	if _, _, err := net.SplitHostPort(host); err != nil {
@@ -84,17 +85,17 @@ func dialWS(ctx context.Context, rawURL string, timeout time.Duration) (*wsConn,
 	resp, err := http.ReadResponse(br, &http.Request{Method: http.MethodGet})
 	if err != nil {
 		_ = conn.Close()
-		return nil, fmt.Errorf("firefox: websocket handshake: %w", err)
+		return nil, fmt.Errorf("mcpbrowser: websocket handshake: %w", err)
 	}
 	if resp.StatusCode != http.StatusSwitchingProtocols {
 		_ = conn.Close()
-		return nil, fmt.Errorf("firefox: websocket handshake HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("mcpbrowser: websocket handshake HTTP %d", resp.StatusCode)
 	}
 	sum := sha1.Sum([]byte(key + wsGUID))
 	wantAccept := base64.StdEncoding.EncodeToString(sum[:])
 	if strings.TrimSpace(resp.Header.Get("Sec-WebSocket-Accept")) != wantAccept {
 		_ = conn.Close()
-		return nil, errors.New("firefox: websocket handshake accept mismatch")
+		return nil, errors.New("mcpbrowser: websocket handshake accept mismatch")
 	}
 	_ = conn.SetDeadline(time.Time{})
 	return &wsConn{conn: conn, br: br}, nil
@@ -113,7 +114,7 @@ func (c *wsConn) writeFrame(opcode byte, payload []byte) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.conn == nil {
-		return errWSClosed
+		return ErrWSClosed
 	}
 	var mask [4]byte
 	if _, err := io.ReadFull(rand.Reader, mask[:]); err != nil {
@@ -147,7 +148,7 @@ func (c *wsConn) writeFrame(opcode byte, payload []byte) error {
 // writeText sends one text message.
 func (c *wsConn) writeText(payload []byte) error {
 	if len(payload) > wsMaxMessage {
-		return fmt.Errorf("firefox: websocket message too large (%d bytes)", len(payload))
+		return fmt.Errorf("mcpbrowser: websocket message too large (%d bytes)", len(payload))
 	}
 	return c.writeFrame(0x1, payload)
 }
@@ -157,13 +158,13 @@ func (c *wsConn) readFrame() (fin bool, opcode byte, payload []byte, err error) 
 	var head [2]byte
 	if _, err = io.ReadFull(c.br, head[:]); err != nil {
 		if errors.Is(err, io.EOF) {
-			return false, 0, nil, errWSClosed
+			return false, 0, nil, ErrWSClosed
 		}
 		return false, 0, nil, err
 	}
 	fin = head[0]&0x80 != 0
 	if head[0]&0x70 != 0 {
-		return false, 0, nil, errors.New("firefox: websocket reserved bits set")
+		return false, 0, nil, errors.New("mcpbrowser: websocket reserved bits set")
 	}
 	opcode = head[0] & 0x0f
 	masked := head[1]&0x80 != 0
@@ -183,13 +184,13 @@ func (c *wsConn) readFrame() (fin bool, opcode byte, payload []byte, err error) 
 		n = binary.BigEndian.Uint64(b[:])
 	}
 	if masked {
-		return false, 0, nil, errors.New("firefox: websocket server frame must not be masked")
+		return false, 0, nil, errors.New("mcpbrowser: websocket server frame must not be masked")
 	}
 	if n > wsMaxMessage {
-		return false, 0, nil, fmt.Errorf("firefox: websocket frame too large (%d bytes)", n)
+		return false, 0, nil, fmt.Errorf("mcpbrowser: websocket frame too large (%d bytes)", n)
 	}
 	if opcode >= 0x8 && (n > 125 || !fin) {
-		return false, 0, nil, errors.New("firefox: invalid websocket control frame")
+		return false, 0, nil, errors.New("mcpbrowser: invalid websocket control frame")
 	}
 	payload = make([]byte, int(n))
 	if _, err = io.ReadFull(c.br, payload); err != nil {
@@ -228,23 +229,23 @@ func (c *wsConn) readMessage(ctx context.Context, timeout time.Duration) ([]byte
 			continue
 		case 0x8: // close
 			_ = c.writeFrame(0x8, payload)
-			return nil, errWSClosed
+			return nil, ErrWSClosed
 		case 0x0: // continuation
 			if !started {
-				return nil, errors.New("firefox: unexpected websocket continuation frame")
+				return nil, errors.New("mcpbrowser: unexpected websocket continuation frame")
 			}
 			if len(data)+len(payload) > wsMaxMessage {
-				return nil, errors.New("firefox: websocket message too large")
+				return nil, errors.New("mcpbrowser: websocket message too large")
 			}
 			data = append(data, payload...)
 		case 0x1, 0x2:
 			if started {
-				return nil, errors.New("firefox: nested websocket data frame")
+				return nil, errors.New("mcpbrowser: nested websocket data frame")
 			}
 			started = true
 			data = append(data, payload...)
 		default:
-			return nil, fmt.Errorf("firefox: unsupported websocket opcode %d", opcode)
+			return nil, fmt.Errorf("mcpbrowser: unsupported websocket opcode %d", opcode)
 		}
 		if fin && started {
 			return data, nil

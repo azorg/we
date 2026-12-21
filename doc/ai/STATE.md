@@ -2241,3 +2241,47 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   системном промпте и декодирование tool args.
 - Реализация кода/тестов не начата (план 0081 ожидает утверждения
   Автором); после утверждения — волны S0–S6, протокол QA `0032`.
+
+## Сессия 2026-12-21: браузерные MCP-расширения Firefox и Chromium, общий `pkg/mcpbrowser` (план 0082, `D-119`, ADR-0031)
+
+- По указаниям Автора (`WE-0084`, план
+  `doc/ai/plans/0082.plan-external-mcp-chromium-parity.md`, ВЫПОЛНЕНО)
+  разработано второе браузерное MCP-расширение — Chromium/Google Chrome
+  (DevTools Protocol) — с условным паритетом с Firefox; общий код обоих
+  серверов вынесен в `pkg/mcpbrowser`; оба сервера остаются внешними
+  процессами и в сборку `we` не входят.
+- `pkg/mcpbrowser` (модуль `we`, stdlib): WebSocket (`DialWS`/`WSConn`),
+  stdio MCP-сервер (`ServeMCP`, 9 инструментов `browser_*`), жизненный
+  цикл браузера (`Browser`), page-хелперы (snapshot JS, click/type/
+  evaluate/wait, нормализация URL), интерфейсы `Driver`/`Session`; тест
+  границы `TestNotLinkedIntoWeBinary` (`go list -deps ./cmd/we` не содержит
+  пакет). `mcp/we-mcp-firefox` переведён на общий пакет (остался драйвер
+  WebDriver BiDi, `go.mod` с `require we` + `replace ../..`); новый
+  `mcp/we-mcp-chromium` — драйвер CDP (discovery `/json/version`,
+  `Target.*`/`Page.*`/`Runtime.*`, flatten-сессии, `Page.loadEventFired` +
+  `document.readyState`), запуск `chromium`/`chromium-browser`/
+  `google-chrome`/`google-chrome-stable`/`chrome` с `--remote-debugging-port`
+  и выделенным `--user-data-dir` (Chrome 136+), `--headless=new` без
+  дисплея; `extensions/chromium` (`runtime: mcp`); Makefile
+  `build-mcp-chromium`/`test-mcp-chromium` (+ в `go-check`).
+- SPEC: `REQ-MCP-003`, уточнение `REQ-MCP-002`/`SPEC-D` §5.4, `AC-MCP-02`,
+  `SPEC-H`, `TRACE-MAP.tsv`/`TRACE.tsv` (240 rows); ADR-0031, `D-119`,
+  план 0082, `plans/README.md`, `TODO.md`, протокол
+  `doc/ai/qa/0032.external-mcp-chromium-parity.md`, руководство
+  `doc/manual/extensions.{ru,en}.md` (оба сервера, паритет, `pkg/mcpbrowser`),
+  README модулей/расширений.
+- Конфигурация пользователя: `~/.we/mcp/{we-mcp-firefox,we-mcp-chromium}`
+  (0700), `~/.we/mcp.yaml` — серверы `firefox` и `chromium` (абсолютные
+  пути, `exposure: direct`), `~/.bashrc` — `PATH="$HOME/.we/mcp:$PATH"`,
+  README каталога MCP-серверов.
+- Проверки: `make build-mcp-firefox` (4.9M), `make build-mcp-chromium`
+  (6.7M), `make test-mcp-firefox` PASS (fake BiDi/MCP + live Firefox
+  153.7.0), `make test-mcp-chromium` PASS (fake CDP HTTP+WS/MCP + live
+  Chromium 156.0.8078.79), `go test ./pkg/mcpbrowser` PASS,
+  `we config mcp probe/call chromium|firefox` PASS (9 tools),
+  `we doctor --probe-mcp --json` — оба `ok`, 9 tools; гейты:
+  `blanklines-check`, `trace-check`, `docs-i18n-check`, `glossary-check`,
+  `check-external`, `arch-check`, `fmt-check`, `vet`, `code-docrefs` —
+  PASS; `bin/we` не пересобирался. Параллельные незавершённые правки
+  дерева (план 0081: `internal/redact`, `internal/core`, `internal/config`)
+  в коммит не включены; push не выполнялся (`D-07`).

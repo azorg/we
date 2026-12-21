@@ -1534,11 +1534,31 @@ pi/opencode/codewhale.
   явные `mcp.yaml` переопределяют; `--no-extensions` отключает).
   Подключение внешнего MCP-сервера, включая Firefox, MUST требовать только
   конфигурации `mcp.yaml` или установки такого расширения, без
-  модификации и пересборки исполняемого файла `we`. Проверка: `AC-MCP-01`,
-  тесты загрузки расширений `internal/cmd/mcp_extension_test.go`/
-  `mcp_runtime_test.go`, проверка отсутствия `we mcp-server`/`--builtin`
-  в сборке; для внешнего сервера — его собственные тесты и
-  `we config mcp probe/call`.
+  модификации и пересборки исполняемого файла `we`. Общий код внешних
+  браузерных серверов MAY находиться в `pkg/` основного модуля (например
+  `pkg/mcpbrowser`), но MUST NOT линковаться в исполняемый файл `we` и не
+  даёт встроенного MCP-сервера. Проверка: `AC-MCP-01`, тесты загрузки
+  расширений `internal/cmd/mcp_extension_test.go`/`mcp_runtime_test.go`,
+  проверка отсутствия `we mcp-server`/`--builtin` в сборке; для внешнего
+  сервера — его собственные тесты и `we config mcp probe/call`.
+- `REQ-MCP-003 (MUST)` Браузерные MCP-расширения MUST поставляться как
+  внешние серверы/расширения `runtime: mcp` для двух популярных браузеров
+  Debian — Firefox (WebDriver BiDi, `we-mcp-firefox`, `extensions/firefox`)
+  и Chromium/Google Chrome (DevTools Protocol, `we-mcp-chromium`,
+  `extensions/chromium`) — с условным паритетом: одинаковый набор
+  инструментов `browser_status`, `browser_tabs`, `browser_navigate`,
+  `browser_snapshot`, `browser_click`, `browser_type`, `browser_evaluate`,
+  `browser_screenshot`, `browser_wait`, одинаковые схемы аргументов и
+  формат вывода общих операций (расхождения только в движке и явно
+  документированы). Каждый сервер — отдельный Go-модуль/исполняемый файл
+  (stdlib-only либо только общий `pkg/`-пакет, без импорта ядра `we`), в
+  сборку `we` не входит; общий код серверов (WebSocket, MCP-сервер,
+  жизненный цикл браузера, snapshot/click/type/wait) MUST быть вынесен в
+  `pkg/` (`pkg/mcpbrowser`), а протокол конкретного браузера — в модуль
+  сервера. Подключение — `mcp.yaml` или установка расширения, без
+  пересборки `we`. Проверка: `AC-MCP-02`, тесты `mcp/we-mcp-firefox`,
+  `mcp/we-mcp-chromium`, `pkg/mcpbrowser`, смоук `we config mcp probe/call`
+  для обоих серверов, `we doctor --probe-mcp`.
 - `REQ-SKILL-001 (MUST)` Skills MUST поддерживать `SKILL.md` с frontmatter,
   обнаружение, `/skill:<name>`, включение/отключение, валидацию и
   документацию; шаблоны промптов — `SPEC-D` §5.6. Проверка: фикстуры/

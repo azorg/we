@@ -14,17 +14,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/azorg/we/pkg/mcpbrowser"
 )
 
 func TestBrowserAttachAndActions(t *testing.T) {
 	fake := startFakeBiDi(t)
-	b := NewBrowser(Config{
+	b := mcpbrowser.NewBrowser(mcpbrowser.Config{
 		Port:          fake.port(),
 		ProfileDir:    t.TempDir(),
 		Headless:      true,
 		Timeout:       5 * time.Second,
 		ScreenshotDir: t.TempDir(),
-	})
+	}, NewDriver())
 	defer b.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -127,35 +129,10 @@ func TestBrowserAttachAndActions(t *testing.T) {
 func TestBrowserAttachActiveSessionError(t *testing.T) {
 	fake := startFakeBiDi(t)
 	fake.sessionErr = "Maximum number of active sessions"
-	b := NewBrowser(Config{Port: fake.port(), Timeout: 2 * time.Second, Headless: true})
+	b := mcpbrowser.NewBrowser(mcpbrowser.Config{Port: fake.port(), Timeout: 2 * time.Second, Headless: true}, NewDriver())
 	err := b.Ensure(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "another WebDriver BiDi session") {
 		t.Fatalf("Ensure error = %v", err)
-	}
-}
-
-func TestNormalizeURL(t *testing.T) {
-	for _, u := range []string{"https://example.test", "http://127.0.0.1:8080/x", "about:blank", "data:text/html,hi", "file:///tmp/x.html"} {
-		if _, err := normalizeURL(u); err != nil {
-			t.Errorf("normalizeURL(%q) = %v", u, err)
-		}
-	}
-	for _, u := range []string{"", "javascript:alert(1)", "chrome://settings", "https://", "ftp://example.test"} {
-		if _, err := normalizeURL(u); err == nil {
-			t.Errorf("normalizeURL(%q) unexpectedly succeeded", u)
-		}
-	}
-}
-
-func TestFormatEvalValue(t *testing.T) {
-	if got := formatEvalValue(json.RawMessage(`"hello"`)); got != "hello" {
-		t.Errorf("string = %q", got)
-	}
-	if got := formatEvalValue(json.RawMessage(`{"a":1}`)); got != `{"a":1}` {
-		t.Errorf("object = %q", got)
-	}
-	if got := formatEvalValue(nil); got != "null" {
-		t.Errorf("nil = %q", got)
 	}
 }
 
@@ -169,12 +146,12 @@ func TestLiveFirefoxNavigateAndInteract(t *testing.T) {
 		}
 	}
 	profile := filepath.Join(t.TempDir(), "profile")
-	b := NewBrowser(Config{
+	b := mcpbrowser.NewBrowser(mcpbrowser.Config{
 		ProfileDir:    profile,
 		Headless:      true,
 		Timeout:       45 * time.Second,
 		ScreenshotDir: t.TempDir(),
-	})
+	}, NewDriver())
 	defer b.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
@@ -270,7 +247,7 @@ func decodeMCPLines(t *testing.T, data []byte) []map[string]any {
 
 func TestServeMCPProtocol(t *testing.T) {
 	fake := startFakeBiDi(t)
-	cfg := Config{
+	cfg := mcpbrowser.Config{
 		Port:          fake.port(),
 		ProfileDir:    t.TempDir(),
 		Headless:      true,
@@ -292,7 +269,7 @@ func TestServeMCPProtocol(t *testing.T) {
 		`{"jsonrpc":"2.0","id":11,"method":"ping"}`,
 	}, "\n") + "\n"
 	var out bytes.Buffer
-	if err := ServeMCP(context.Background(), cfg, strings.NewReader(reqs), &out); err != nil {
+	if err := mcpbrowser.ServeMCP(context.Background(), cfg, NewDriver(), "test", strings.NewReader(reqs), &out); err != nil {
 		t.Fatalf("ServeMCP: %v", err)
 	}
 	msgs := decodeMCPLines(t, out.Bytes())
@@ -302,6 +279,9 @@ func TestServeMCPProtocol(t *testing.T) {
 	initRes := msgs[0]["result"].(map[string]any)
 	if initRes["protocolVersion"] != "2024-11-05" {
 		t.Fatalf("initialize protocolVersion = %v", initRes["protocolVersion"])
+	}
+	if info, ok := initRes["serverInfo"].(map[string]any); !ok || info["name"] != "we-mcp-firefox" {
+		t.Fatalf("initialize serverInfo = %v", initRes["serverInfo"])
 	}
 	tools := msgs[1]["result"].(map[string]any)["tools"].([]any)
 	if len(tools) != 9 {

@@ -3,6 +3,16 @@
 Формат: `[ ]`/`[~]`/`[x]` ID, суть; ссылка. `[x]` удалять при следующей
 правке. История — git, планы, `AGENT-LOG.md`.
 
+- [ ] `WE-0084` (план `0082`) закрыт 2026-12-21 — второе браузерное
+  MCP-расширение Chromium/Google Chrome (`mcp/we-mcp-chromium`, CDP,
+  `extensions/chromium`) и условный паритет с Firefox: общий код серверов
+  вынесен в `pkg/mcpbrowser` (в сборку `we` не входит,
+  `TestNotLinkedIntoWeBinary`), `mcp/we-mcp-firefox` переведён на общий
+  пакет; `REQ-MCP-003`, `AC-MCP-02`, ADR-0031, `D-119`, протокол
+  `doc/ai/qa/0032.external-mcp-chromium-parity.md`; `bin/we` не
+  пересобирался; `make test-mcp-firefox`/`make test-mcp-chromium` (fake +
+  live Firefox 153.7.0 / Chromium 156.0.8078.79) PASS, `we config mcp
+  probe/call chromium|firefox`, `we doctor --probe-mcp` — ok.
 - [ ] `WE-0083` (план `0081`, статус НА СОГЛАСОВАНИИ) — политика redaction `ASK` по умолчанию: безопасные кандидаты и исключения рабочего контекста, единое меню `m/a/d` + области `once/session/project/global` (`maskAll`/`sendAll`), контракт placeholder-ов; ADR-0030, `D-118`, BUG `0051`, `REQ-SEC-044..047/050`, `AC-SEC-03/05`; SPEC/трассировка обновлены, реализация — по плану 0081.
 - [ ] Ранее: `WE-0082` (план `0080`) закрыт 2026-12-21 — руководство
   автора расширений (внешний MCP-сервер и Lua), раздел API MCP в manual,

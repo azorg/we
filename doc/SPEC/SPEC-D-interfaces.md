@@ -354,7 +354,7 @@ MUST NOT содержать встроенных MCP-серверов/брауз
 отсутствуют в сборке; код-заготовка Firefox сохранён за build-тегом
 `we_firefox_mcp`). Firefox (как и любой другой сервер) подключается как
 внешний процесс/endpoint: например, отдельный исполняемый файл
-`we-mcp-firefox` (stdlib Go, отдельный модуль `mcp/we-mcp-firefox`, сборка
+`we-mcp-firefox` (отдельный модуль `mcp/we-mcp-firefox`, сборка
 `make build-mcp-firefox` → `bin/we-mcp-firefox`, WebDriver BiDi на
 `127.0.0.1`, инструменты `browser_*`) из `servers.yaml` расширения
 `runtime: mcp` или запись
@@ -362,6 +362,20 @@ MUST NOT содержать встроенных MCP-серверов/брауз
 сторонний сервер (например `@playwright/mcp --browser firefox`).
 Подключение/замена сервера MUST требовать только конфигурации и установки
 внешнего сервера, без изменения и пересборки исполняемого файла `we`.
+
+Два браузерных MCP-расширения (`REQ-MCP-003`): `we-mcp-firefox`
+(`extensions/firefox`, WebDriver BiDi) и `we-mcp-chromium`
+(`extensions/chromium`, DevTools Protocol; запускает `chromium`,
+`chromium-browser`, `google-chrome`, `google-chrome-stable` или `chrome` с
+`--remote-debugging-port` и выделенным `--user-data-dir`, что требуется
+Google Chrome 136+) имеют общий контракт из девяти инструментов
+`browser_*` и общий код в `pkg/mcpbrowser` (WebSocket, stdio MCP-сервер,
+жизненный цикл браузера, snapshot/click/type/evaluate/screenshot/wait,
+refs); протокол браузера (BiDi/CDP) реализуют драйверы модулей
+`mcp/we-mcp-firefox` и `mcp/we-mcp-chromium`. Оба сервера — отдельные
+исполняемые файлы вне сборки `we` (общий `pkg/mcpbrowser` в исполняемый
+файл `we` не линкуется); подключение — `mcp.yaml` или установка
+расширения.
 
 Расширения `runtime: mcp`: включённое расширение читает `entry` манифеста
 (`mcp.yaml`/`mcp.json` или иное имя, например `servers.yaml`) как
