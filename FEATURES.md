@@ -118,9 +118,11 @@
 - Качественный TUI: Escape/SGR-цвета и атрибуты (16/256/truecolor с
   fallback), встроенные цветовые схемы/темы (по образцу `cterm`: dark,
   light, gost, green-unix, youth, cyberpunk, dracula, gruvbox, nord,
-  catppuccin, tokyo-night, one-dark, one-half) и пользовательские
-  YAML-темы, `theme` в дереве `/config` с предпросмотром
-  (`REQ-TUI-004`, `AC-TUI-02`).
+  catppuccin, tokyo-night, one-dark, one-half, pi) и пользовательские
+  YAML/JSON-темы, `theme` в дереве `/config` с предпросмотром; контроль
+  контрастности всех встроенных тем — автотест семантических токенов
+  (WCAG ≥3.0, для `rule`/линеек ≥4.5; `REQ-TUI-004/016/040`,
+  `AC-TUI-02`).
 - Вне дерева остаются действия сессий, активный выбор модели `/model`
   (через `pkg/menu`, без сохранения `default-model`), `/thinking`,
   `/scoped-models`, `/preview-request`, `/help`, `/debug`, `/search`,
@@ -199,7 +201,8 @@
 | Встроенные веб-поиск/чтение страниц (`web_search`, `web_fetch`), выкл. по умолчанию, `/web on|off` | `REQ-TOOL-004`, `REQ-SEC-049`, `AC-TOOL-001`, `ADR-0025` | реализовано (`internal/tools`, сессия `web-tools-state`, CLI/TUI, тесты; не расширение, базовый Go-код) |
 | Права: chat default, approvals, `we permissions`, full-access | `REQ-SEC-003/004/030..043`, `D-24`, `ADR-0009` | MVP реализован; ОС-песочница/managed — далее |
 | Маскирование секретов/PII/путей default-on (все типы, `#hide[...]`, escaping, placeholder/surrogate) | `REQ-SEC-044..047`, `D-25`, `D-71`, `ADR-0010/0017` | реализовано: ядро, дерево `redaction.*`, маркеры/escape, CLI/TUI-настройка, streaming-декодер |
-| TUI (raw/line, `/config` и команды файлов, `/model`, `/preview-request`, `TAB`-дерево) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi + темы — далее |
+| TUI (raw/line, `/config` и команды файлов, `/model`, `/preview-request`, `TAB`-дерево) | `REQ-TUI-001..005`, `SPEC-T` | первый срез; полный паритет pi — далее |
+| Встроенные темы TUI (14, включая `pi`) и контроль контрастности токенов | `REQ-TUI-004/016/040`, `AC-TUI-02` | реализовано: YAML/JSON-темы, автотест контраста ≥3.0 (`rule` ≥4.5) |
 | Сессии JSONL (`-c`, `--session`, `--no-session`) | `REQ-SES-001` | базовая реализация; `we session`, fork/tree/compact — далее |
 | Расширения prompt/MCP/skill/Go/Lua/Python | `REQ-EXT-*`, `REQ-MCP-001`, `REQ-SKILL-001` | этап 3 (план/пилот) |
 | Субагенты/оркестрация, выбор модели субагентом | `REQ-AGENT-001/003`, `D-20` | этап 4 |
@@ -460,3 +463,43 @@ make features-pdf # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES-SHA
 5. Данные таблиц — срез на дату; при обновлении `FEATURES.md` сверять
    версии/лицензии/звёзды заново (источники — README репозиториев и
    каталог `awesome-cli-coding-agents`).
+
+## 8. Справочно: сравнение цветовых тем `we`, pi и opencode (срез 2026-12-21)
+
+Раздел информативный (норматив — `REQ-TUI-004/016`). Источники: код `we`
+(`internal/tui/theme.go`, `palette.go`), `doc/SPEC/`; docs pi 1.10
+(`themes.md`); документация opencode v2.2.7 (`docs/themes`).
+
+| Критерий | `we` | pi 1.10 | opencode v2.2 |
+|---|---|---|---|
+| Встроенные темы | 14: `dark`, `light`, `gost`, `green-unix`, `youth`, `cyberpunk`, `dracula`, `gruvbox`, `nord`, `catppuccin`, `tokyo-night`, `one-dark`, `one-half`, `pi` (палитра по мотивам pi, не копия) | 3: `system`, `dark`, `light` | 34+ в docs/themes: `opencode`, `tokyonight`, `catppuccin*`, `dracula`, `gruvbox`, `nord`, `monokai`, `solarized`, `one-dark`, `everforest`, `kanagawa`, `rosepine`, `zenburn` и др. |
+| Тема по умолчанию | `dark` | `system` | `opencode` |
+| Следование за терминалом | `auto`/`automatic` выбирает `light` или `dark` по палитре терминала; пустое значение токена = цвет терминала | тема `system` строит всю палитру из цветов терминала; пара `"theme": "light/dark"` для авторежима | `theme.mode: "system"` + тема `system`, если палитра терминала читается |
+| Где выбирается | `config.yaml` (`theme`, дерево `/config theme`), `--use-theme`; список тем доступен в `/config` | `~/.pi/agent/settings.json` (`theme`), `/settings` → Theme, `--use-theme` | `~/.config/opencode/cli.json`: `theme.name` + `theme.mode`; `Ctrl+P` → Settings → Theme / Color mode |
+| Свои темы (глобально) | `~/.we/themes/*.yaml` (JSON — второй формат), плюс `themes` в файле конфигурации и `--theme` | `~/.pi/agent/themes/<name>.json`, настройка `themes`, пакеты | `~/.config/opencode/themes/<name>.json` |
+| Свои темы (проект) | нет | `.pi/themes/` после доверия проекту | `.opencode/themes/*.json`; тема ближе к каталогу перекрывает глобальную |
+| Формат | плоская YAML/JSON-карта токенов; частичная тема добирает пустые поля из `dark` | строгая JSON-схема: `vars`, `colors`, `export`; лишние поля отклоняются | JSON-схема: полное дерево `base` + палитры `light`/`dark` (`hue`); режимы наследуют только из `base` своего файла |
+| Значения цветов | 256-индекс, `#rrggbb` → truecolor SGR, либо готовые SGR-параметры | hex, OKLCH, OKHSL, 256-индекс, ссылка на `vars`, пусто = цвет терминала | hex 3/4/6/8, `transparent`, ссылки `$hue.<name>.<step>` |
+| Варианты light/dark в одном файле | одна палитра на файл; светлая тема задаёт `background` | одна тема; авторежим — парой тем `light/dark` | одна тема может содержать `light` и/или `dark` hue-палитры |
+| Контраст | автотесты встроенных тем: семантические токены ≥ 3.0, `rule`/линейки ≥ 4.5; светлая тема покрывает экран своим фоном | для `system` заявлен WCAG ≥ 4.5:1 для основного текста на фоне и каждой панели | явная гарантия контраста в docs/themes не заявлена |
+| Глубина цвета | встроенные используют 256-цветные индексы; есть определение truecolor/256/16 и `NO_COLOR` → plain | truecolor, гамма-мэппинг OKLCH, приближение для 256 | в docs/themes не детализировано |
+| Экспорт/HTML | нет токенов экспорта | отдельные токены `export` для HTML | тема только для терминального клиента |
+| Горячая смена | да, смена темы применяется на лету | активная пользовательская тема из каталога агента перечитывается на лету; иначе `/reload` | в docs не описано |
+| Пакеты/расширения | темы подключаются `themes`/`--theme`; `--no-themes` отключает поиск | темы поставляются в Pi-пакетах и через `themes` | тема в `cli.json` и каталоге тем |
+
+Выводы:
+
+- **Богатство формата и движка** — pi: строгая схема, `vars`,
+  OKLCH/OKHSL, терминальная `system`-тема с перестройкой под палитру
+  терминала и гарантией контраста 4.5:1, проектные темы и HTML-экспорт.
+- **Количество готовых тем** — opencode v2: 34+ тем и дизайн-система
+  `base` + `light`/`dark` hue-палитры в одном файле, переопределение темой
+  проекта; выбор вынесен в `cli.json` (`theme.name`/`theme.mode`).
+- **`we`** — середина: 14 встроенных тем в стиле `cterm` (включая
+  `pi`-вдохновлённую), простые YAML/JSON-темы с наследованием `dark`,
+  запрос палитры терминала (OSC 10/11/4/2031 + DA1) и `auto`; контроль
+  контрастности всех встроенных тем закреплён автотестом (≥3.0,
+  `rule`/линейки ≥4.5); уступает pi по выразительности формата
+  (`vars`/OKLCH, строгая схема) и opencode по числу готовых тем;
+  проектных тем нет.
+
