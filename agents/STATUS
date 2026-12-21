@@ -1,1 +1,1 @@
-DONE proofread 2026-12-21T16:00:00Z ADR-0034 docs proofreading completed: guides RU/EN, FAQ, FEATURES+PDF, README, man (we-config/we-tui/we/we-run), extensions, ARCHITECTURE, skills, SPEC/TRACE synced, CLI help/messages canonical; make check PASS (54 tmux), test-race PASS, index updated; no push (D-07)
+DONE assistant 2026-12-21T13:00:07Z ADR-0036 (LSP deferred) recorded: ADR + D-124 + registry + STATE/AGENT-LOG; make check PASS; commit 8aab730; no push (D-07)
