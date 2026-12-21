@@ -4354,6 +4354,7 @@
   BUG 0055 (ИСПРАВЛЕН), протокол QA `0037.agent-run-controller.md`.
 - Проверки: `go test ./internal/core ./internal/llm ./internal/session
   ./internal/cmd ./internal/tui -count=1` PASS; `-race` core/llm/session
-  PASS; `make check` PASS (см. `build/bugs/0055/check.log`);
-  `make index`/`trace-check`/`blanklines-check` PASS. Push не выполнялся
+  PASS; `make check` PASS (`we 0.0.1+9ebfa10`, tmux 52/52, лог
+  `build/bugs/0055/check.log`); `make index`/`trace-check`/
+  `blanklines-check` PASS. Коммит `e5557c8`; push не выполнялся
   (`D-07`); чужие правки дерева не включались.

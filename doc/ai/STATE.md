@@ -2464,5 +2464,6 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   протокол QA `0037.agent-run-controller.md`.
 - Проверки: `go test ./internal/core ./internal/llm ./internal/session
   ./internal/cmd ./internal/tui -count=1` PASS; `-race` core/llm/session
-  PASS; `make check` PASS (`build/bugs/0055/check.log`). Push не
-  выполнялся (`D-07`).
+  PASS; `make check` PASS (`we 0.0.1+9ebfa10`, tmux 52/52,
+  `build/bugs/0055/check.log`). Коммит `e5557c8`; push не выполнялся
+  (`D-07`).
