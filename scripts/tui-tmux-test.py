@@ -625,7 +625,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.send("we", key="PageUp")
         lines2 = tmux.wait_until("we", lambda ls: "\n".join(ls) != first, 2, "PageUp scroll")
         check(any("↓ Jump to latest message · Ctrl+End" in l for l in lines2[:19]), "jump-to-latest indicator missing")
-        check(all(("│" in l or "┃" in l) for l in lines2[:18]), "scrollbar missing on scrolled rows")
+        check(all(("│" in l or "┃" in l) for l in lines2[:19]), "scrollbar missing on scrolled rows")
         thumb_after = [i for i, l in enumerate(lines2[:18]) if "┃" in l]
         check(thumb_before != thumb_after, f"scrollbar thumb did not move: {thumb_before} -> {thumb_after}")
         tmux.send("we", key="C-End")

@@ -4560,6 +4560,48 @@
 - Проверки: `make check` PASS; коммит в `develop`; push не выполнялся
   (`D-07`).
 
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По сообщению Автора «Нашел BUG. Если во время работы Агента я
+  прокручиваю область вывода (колесом мыши), то вижу сбои на полосе
+  прокрутки» заведён и исправлен BUG 0057 (P2, `internal/tui`).
+  Первопричина: в `renderRawAt` строка индикатора
+  `↓ Jump to latest message · Ctrl+End` печаталась с ранним `continue`
+  и не получала ячейку полосы (`│`/`┃`), а геометрия бегунка считалась
+  по `visible-1` строкам (`viewForBar`) — при первой прокрутке вверх
+  бегунок терял строку и сдвигался, трек обрывался на строку выше, а
+  drag по треку (`jumpScrollbar`) был смещён на строку.
+- Эталон pi 1.10.0 (`pi-tui/dist/layout.js` `paintScrollbar`,
+  `tui-alt-screen.js` `compositeScrollToEndIndicator`): полоса красится
+  по всей высоте области транскрипта, включая строку индикатора, метка
+  центрируется левее столбца полосы. Подтверждено кадром
+  `build/bugs/0057/pi-scrolled-80x24.txt`.
+- Код: `internal/tui/tui.go` (`renderRawAt`) — строка индикатора
+  проходит общий путь добавления ячейки полосы, метка центрируется в
+  `cols-1` ячейках (иначе `cols`) и обрезается по этой ширине,
+  `barView = visible`, `viewForBar` удалён.
+- Регресс: `internal/tui/scrollbar_jump_test.go`
+  (`TestScrollbarKeepsJumpIndicatorRow`,
+  `TestScrollbarJumpIndicatorNarrowColumn`) — до фикса FAIL
+  (`build/bugs/0057/repro.log`), после PASS
+  (`build/bugs/0057/after.log`); golden
+  `internal/tui/testdata/golden/scrolled-80x24.txt` перегенерирован
+  (`UPDATE_GOLDEN=1`): старая запись кодировала дефект, диф — 2 строки
+  бегунка и ячейка полосы в строке индикатора; tmux `UI-007` расширен
+  на все 19 строк при прокрутке (`scripts/tui-tmux-test.py`,
+  `doc/ai/qa/TUI-CHECKS.tsv`).
+- SPEC: `REQ-TUI-007` (`SPEC.md`) и `SPEC-T` §2.1.3 — полоса охватывает
+  всю высоту области транскрипта, включая строку индикатора; метка не
+  вытесняет столбец полосы. Документы:
+  `doc/ai/bugs/0057.tui-scrollbar-jump-row-gap.md`,
+  `doc/ai/qa/0039.tui-scrollbar-jump-row.md`, `doc/ai/STATE.md`.
+- Проверки: `go test ./internal/tui -count=1` PASS; tmux
+  `ok (54 checks)` (`build/tui-tmux/`, `UI-007` PASS); `make check` PASS
+  (`build/bugs/0057/check.log`); `blanklines-check` PASS. Остаток:
+  формула бегунка отличается от pi (минимум 1 строка/floor vs минимум
+  2/`round`) — отдельной задачей по решению Автора. Push не выполнялся
+  (`D-07`).
+
 ## 2026-12-21 [Пн] (AI-ассистент) Контрастность всех встроенных тем — `REQ-TUI-040` (`D-125`)
 
 - Указание Автора: нужен тест на контрастность ВСЕХ встроенных цветовых

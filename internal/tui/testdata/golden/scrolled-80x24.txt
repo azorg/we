@@ -8,15 +8,15 @@
  transcript line 008                                                           ┃
  transcript line 009                                                           ┃
  transcript line 010                                                           ┃
- transcript line 011                                                           │
- transcript line 012                                                           │
+ transcript line 011                                                           ┃
+ transcript line 012                                                           ┃
  transcript line 013                                                           │
  transcript line 014                                                           │
  transcript line 015                                                           │
  transcript line 016                                                           │
  transcript line 017                                                           │
  transcript line 018                                                           │
-                      ↓ Jump to latest message · Ctrl+End
+                      ↓ Jump to latest message · Ctrl+End                      │
 ────────────────────────────────────────────────────────────────────────────────
 
 ────────────────────────────────────────────────────────────────────────────────

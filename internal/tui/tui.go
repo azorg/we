@@ -2567,59 +2567,59 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 
 	var outRows []string
 	showJump := s.scroll > 0 && visible >= 2
-	viewForBar := visible
-	if showJump {
-		viewForBar = visible - 1
+	// The scrollbar track spans the whole transcript viewport, including the
+	// jump-to-latest row, so its geometry never depends on the indicator.
+	barView := visible
+	if barView < 1 {
+		barView = 1
 	}
 	for i := 0; i < visible; i++ {
+		line := ""
+		group := ""
+		rowBG := ""
 		if showJump && i == visible-1 {
+			// The jump indicator is centred within the cells left of the
+			// scrollbar column so the track/thumb cell stays on the row.
 			jump := "↓ Jump to latest message · Ctrl+End"
-			if markdown.VisibleWidth(jump) > cols {
-				jump = markdown.Truncate(jump, cols)
+			avail := cols
+			if showScroll {
+				avail = cols - 1
 			}
-			pad := (cols - markdown.VisibleWidth(jump)) / 2
+			if markdown.VisibleWidth(jump) > avail {
+				jump = markdown.Truncate(jump, avail)
+			}
+			pad := (avail - markdown.VisibleWidth(jump)) / 2
 			if pad < 0 {
 				pad = 0
 			}
-			line := strings.Repeat(" ", pad) + jump
+			line = strings.Repeat(" ", pad) + jump
 			if s.colors {
 				line = Paint(line, s.theme.Muted, true)
 			}
 			s.jumpRow = visible
 			s.jumpCol = pad + 1
 			s.jumpWidth = markdown.VisibleWidth(jump)
-			outRows = append(outRows, line)
-			continue
-		}
-		line := ""
-		group := ""
-		if i < len(lines) {
-			line = lines[i]
-		}
-		if i < len(lineGroups) {
-			group = lineGroups[i]
-		}
-		// Style transcript text from typed view metadata before appending
-		// scrollbar escapes so the glyph carries the row background.
-		rowBG := ""
-		if line != "" && s.colors {
-			var vr viewRow
-			if i < len(lineViews) {
-				vr = lineViews[i]
+		} else {
+			if i < len(lines) {
+				line = lines[i]
 			}
-			line, rowBG = s.styleTranscriptLine(line, vr, group, cols)
-		}
-		if s.selection.active && line != "" {
-			line = s.highlightSelectionLine(line, start+i)
+			if i < len(lineGroups) {
+				group = lineGroups[i]
+			}
+			// Style transcript text from typed view metadata before appending
+			// scrollbar escapes so the glyph carries the row background.
+			if line != "" && s.colors {
+				var vr viewRow
+				if i < len(lineViews) {
+					vr = lineViews[i]
+				}
+				line, rowBG = s.styleTranscriptLine(line, vr, group, cols)
+			}
+			if s.selection.active && line != "" {
+				line = s.highlightSelectionLine(line, start+i)
+			}
 		}
 		if showScroll {
-			barView := visible
-			if showJump {
-				barView = viewForBar
-			}
-			if barView < 1 {
-				barView = 1
-			}
 			gap := cols - 1 - markdown.VisibleWidth(line)
 			if gap > 0 {
 				line += strings.Repeat(" ", gap)
