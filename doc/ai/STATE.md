@@ -22,6 +22,19 @@
   наблюдения и пикер субагентов (`internal/tui/subagent.go`); тест
   `TestMetricOrderUniformAcrossFootersAndPicker`; `go test ./...` PASS,
   tmux 59/59 PASS.
+- Интерактивная обнаруживаемость TUI: остаток `DISC-12..17` закрыт
+  (`TD-016`, план `0083` S1/S3, `REQ-TUI-037` — PASS): глаголы `get`/`set`
+  не в грамматике и не предлагаются completion (`W-REQ-07`/`W-INV-01`),
+  голые формы открывают выбор/ввод — `/config unset` (дерево сбрасываемых
+  листьев, completion только листья `config.ConfigOptionKeys`), `/auth
+  set|login` (выбор провайдера + скрытый ввод), `/mcp add` (имя + endpoint),
+  `/mcp edit|remove` (выбор сервера), `/permissions allow|deny` (выбор
+  инструмента), `/permissions revoke` (выбор правила); `Esc` отменяет без
+  записи; `internal/tui/command_picker.go`, `internal/tui/config_menu.go`,
+  `internal/config/source.go`; unit-тесты `discoverability_test.go`
+  (падают ДО, проходят ПОСЛЕ), tmux `UI-068` 59/59 PASS; матрица
+  `TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-01..18` PASS; guide RU/EN, FAQ,
+  SPEC-T §5.3b, TRACE/EVIDENCE; протокол `doc/ai/qa/0054`.
 - Наблюдение за субагентом (TUI): `Tab`/`Shift+Tab` в read-only вкладке
   переключают вкладки (включая `main`), полный футер показывает подсказку
   `read-only  Esc:back  Tab:next  Alt+W:close`, клик по `Alt+W:close`

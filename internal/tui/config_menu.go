@@ -24,6 +24,10 @@ type configMenuState struct {
 	directEdit     bool
 	redactionFlow  string
 	redactionValue string
+	unsetMode      bool
+	pickApply      func(value string) string
+	pickCancel     string
+	pickHeader     string
 }
 
 // tuiConfigSource adapts config.MenuSource to the TUI session so mutations
@@ -490,8 +494,12 @@ func (s *session) configMenuPanelLines(view menu.View, cols, rows int) []string 
 	if len(view.Items) > 0 && pos == "" {
 		pos = "(1/" + fmt.Sprintf("%d)", len(view.Items))
 	}
-	header := "[config] " + strings.Join(view.Breadcrumb, " / ")
-	if view.Path != "" {
+	prefix := "[config]"
+	if s.cfgMenu != nil && strings.TrimSpace(s.cfgMenu.pickHeader) != "" {
+		prefix = s.cfgMenu.pickHeader
+	}
+	header := prefix + " " + strings.Join(view.Breadcrumb, " / ")
+	if view.Path != "" && (s.cfgMenu == nil || s.cfgMenu.pickApply == nil) {
 		header += " (" + view.Path + ")"
 	}
 	if pos != "" {
@@ -577,6 +585,9 @@ func (s *session) configMenuPanelLines(view menu.View, cols, rows int) []string 
 		}
 	}
 	hint := "TAB/Shift+Tab cycle, Enter open, Esc back"
+	if s.cfgMenu != nil && s.cfgMenu.unsetMode && !view.Editing {
+		hint = "TAB/Shift+Tab cycle, Enter unset, Esc cancel"
+	}
 	if view.Editing {
 		if len(view.Items) > 0 {
 			hint = "TAB/Shift+Tab cycle, Enter apply, Esc cancel"
@@ -586,6 +597,15 @@ func (s *session) configMenuPanelLines(view menu.View, cols, rows int) []string 
 	}
 	lines = append(lines, configMenuClip("  "+hint, cols))
 	return lines
+}
+
+// cancelMessage returns the transcript message reported when the menu or
+// picker is cancelled with Esc or Ctrl+C.
+func (st *configMenuState) cancelMessage() string {
+	if st != nil && strings.TrimSpace(st.pickCancel) != "" {
+		return st.pickCancel
+	}
+	return "config cancelled"
 }
 
 // configMenuKey handles one special key in the interactive config tree. It
@@ -601,15 +621,15 @@ func (s *session) configMenuKey(key string) string {
 	switch key {
 	case "ctrl+c":
 		s.closeConfigMenu()
-		return "config cancelled"
+		return st.cancelMessage()
 	case "escape":
 		if st.directEdit {
 			s.closeConfigMenu()
-			return "config cancelled"
+			return st.cancelMessage()
 		}
 		if !view.Editing && (view.Path == "" || st.sess.Current() == st.tree.Root() || view.Path == st.top) {
 			s.closeConfigMenu()
-			return "config cancelled"
+			return st.cancelMessage()
 		}
 		v := st.sess.Back()
 		st.syncInput(v, true)
@@ -675,6 +695,9 @@ func (s *session) configMenuEnter() string {
 		return ""
 	}
 	view := st.sess.View()
+	if st.unsetMode && view.Kind == menu.KindOption {
+		return s.configMenuUnset(view.Path)
+	}
 	if view.Editing {
 		return s.configMenuInputValue(st, view)
 	}
@@ -699,6 +722,9 @@ func (s *session) configMenuEnter() string {
 	if v.Error != "" {
 		return "error: " + v.Error
 	}
+	if st.unsetMode && v.Editing && v.Kind == menu.KindOption {
+		return s.configMenuUnset(v.Path)
+	}
 	if v.Kind == menu.KindOperation && !v.Done {
 		v2, err2 := st.sess.Enter()
 		if err2 != nil && v2.Error == "" {
@@ -719,6 +745,16 @@ func (s *session) configMenuEnter() string {
 	return ""
 }
 
+// configMenuUnset applies the unset of the selected leaf and closes the menu.
+func (s *session) configMenuUnset(path string) string {
+	realPath := path
+	if s.cfgMenu != nil && s.cfgMenu.source != nil {
+		realPath = s.cfgMenu.source.mapPath(path)
+	}
+	s.closeConfigMenu()
+	return s.configUnset(realPath)
+}
+
 func (s *session) configMenuInputValue(st *configMenuState, view menu.View) string {
 	view, err := st.sess.Submit()
 	if err != nil || view.Error != "" {
@@ -727,6 +763,15 @@ func (s *session) configMenuInputValue(st *configMenuState, view menu.View) stri
 			msg = err.Error()
 		}
 		return "error: " + msg
+	}
+	if st.pickApply != nil {
+		value := strings.TrimSpace(view.Input)
+		if value == "" {
+			value = strings.TrimSpace(string(st.input))
+		}
+		apply := st.pickApply
+		s.closeConfigMenu()
+		return apply(value)
 	}
 	if st.redactionFlow != "" {
 		chosen := strings.ToLower(strings.TrimSpace(view.Input))
@@ -1039,6 +1084,9 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 	}
 	if first == "unset" {
 		if len(args) < 2 {
+			if branch == config.BranchConfig {
+				return s.openUnsetMenu()
+			}
 			return "error: usage: /" + name + " unset <path>"
 		}
 		return s.configUnset(branch + ":" + strings.TrimSpace(args[1]))
@@ -1067,7 +1115,15 @@ func (s *session) handleFileCommand(branch string, args []string) string {
 			return s.configKeysOperation(args)
 		}
 		if branch == config.BranchAuth && (first == "set" || first == "login") {
+			if len(args) == 1 {
+				return s.openAuthProviderPicker(first)
+			}
 			return s.startAuthHiddenInput(args[1:])
+		}
+		if len(args) == 1 {
+			if out, handled := s.openOperationPicker(branch, first); handled {
+				return out
+			}
 		}
 		return s.configActionDirect(op, args[1:])
 	}
@@ -1727,7 +1783,7 @@ func (s *session) completeFileArgs(branch string, prior []string) []completionIt
 	first := strings.ToLower(strings.TrimSpace(prior[0]))
 	if first == "unset" {
 		if len(prior) == 1 {
-			return configChildItems(node)
+			return unsetLeafItems(branch)
 		}
 		return nil
 	}
@@ -1845,6 +1901,51 @@ func (s *session) completeRedactionArgs(prior []string) []completionItem {
 	return nil
 }
 
+// unsetLeafItems returns the leaves that /<branch> unset accepts: the flat
+// config.yaml option keys for /config and the concrete option leaves of the
+// branch for the other per-file commands. Operations, sections and template
+// paths (<name>, <workspace>, rules[]) are never offered.
+func unsetLeafItems(branch string) []completionItem {
+	tree := config.BuildMenuTree()
+	if branch == config.BranchConfig {
+		keys := config.ConfigOptionKeys()
+		out := make([]completionItem, 0, len(keys))
+		for _, key := range keys {
+			desc := "reset to default"
+			if node := nodeForConfigPath(tree, config.BranchConfig+":"+key); node != nil {
+				switch {
+				case node.Description != "":
+					desc = node.Description
+				case node.Title != "":
+					desc = node.Title
+				}
+			}
+			out = append(out, commandItem(key, desc))
+		}
+		return out
+	}
+	node, err := tree.Find(branch)
+	if err != nil || node == nil {
+		return nil
+	}
+	var out []completionItem
+	for _, path := range tree.Paths() {
+		if !strings.HasPrefix(path, branch+":") || strings.ContainsAny(path, "<>[]") {
+			continue
+		}
+		leaf, lerr := tree.Find(path)
+		if lerr != nil || leaf == nil || leaf.Kind != menu.KindOption {
+			continue
+		}
+		desc := leaf.Description
+		if desc == "" {
+			desc = leaf.Title
+		}
+		out = append(out, commandItem(strings.TrimPrefix(path, branch+":"), desc))
+	}
+	return out
+}
+
 func configPathItems(tree *menu.Tree, optionsOnly bool) []completionItem {
 	var out []completionItem
 	for _, path := range tree.Paths() {
@@ -1917,7 +2018,7 @@ func configOperationArgItems(branch, op string, priorLen int) []completionItem {
 	case config.BranchPermissions:
 		if priorLen <= 2 {
 			var out []completionItem
-			for _, tool := range []string{"read", "write", "edit", "bash", "grep", "find", "ls", "read-all", "all"} {
+			for _, tool := range permissionToolChoices() {
 				out = append(out, commandItem(tool, "tool or directive"))
 			}
 			return out

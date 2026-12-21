@@ -39,7 +39,6 @@
   (дублированный абзац не из этого изменения).
 - Push не выполнялся (`D-07`).
 
-
 ## 2026-12-22 [Вт] (AI-ассистент) <tui-subagent-hint> — наблюдение субагента: `Tab`/`Shift+Tab` и кликабельная подсказка `Alt+W:close`
 
 - `REQ-TUI-032`/`REQ-TUI-036` (SPEC-T §2.1.9): в read-only наблюдении
@@ -5586,3 +5585,81 @@
 - Остаток: коалесценции одновременных параллельных субагентов нет (в Lua
   нет часов) — по одному «пипу» на субагента; звук для
   `error`/`timeout` отдельно не выделен. Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-016: остаток `DISC-12..17` интерактивной обнаруживаемости TUI (план 0083 S1/S3, `REQ-TUI-037`)
+
+- Закрыт `TD-016` (P2, план 0083 S1/S3). Аудит до фикса: `DISC-12/13`
+  (`get`/`set`) уже отклоняются канонической подсказкой (`ADR-0034`,
+  `W-REQ-07`/`W-INV-01`) и в completion не предлагаются — строки матрицы
+  были просрочены; `DISC-14` голый `/config unset` давал
+  `error: usage: /config unset <path>`, а completion после `/config unset `
+  предлагал 69 токенов детей ветки (операции `show/validate/reload` и
+  секции) вместо 136 сбрасываемых листьев `configScalarKeys`; `DISC-15`
+  голый `/auth set|login` — usage-ошибку; `DISC-16` `/mcp add|edit|remove`
+  и `DISC-17` `/permissions allow|deny|revoke` — ошибки ядра
+  (`server name is required`, `tool name is required`, `rule id or tool name
+  is required`).
+- Код (TUI-слой, без изменений DTO/ядра/архитектуры, CLI не менялся):
+  `internal/tui/command_picker.go` — `pickerSource`/`openValuePicker` на
+  машинерии `configMenuState`/`pkg/menu` (`TAB`/`Shift+Tab` — цикл, ввод —
+  фильтр/свободное значение, `Enter` — применить, `Esc` — отмена без
+  записи), `openAuthProviderPicker` (провайдеры из `configProviderItems` +
+  свободное имя → существующий `startAuthHiddenInput`),
+  `openOperationPicker` (`/mcp add` — имя + endpoint → `mcp:add`;
+  `/mcp edit|remove` — выбор сервера из `Choices("mcp:servers")`;
+  `/permissions allow|deny` — `permissionToolChoices`; `/permissions
+  revoke` — правила из `perm.Service.List`, project-file исключены),
+  `unsetMenuTree`/`openUnsetMenu` — дерево `config.yaml`, обрезанное до
+  сбрасываемых листьев (`Enter` — сброс). `internal/tui/config_menu.go` —
+  поля `unsetMode`/`pickApply`/`pickCancel`/`pickHeader`, `configMenuEnter`
+  (сброс вместо редактирования в `unsetMode`), `configMenuInputValue`
+  (`pickApply`), `cancelMessage` (сообщения отмены picker'ов),
+  `configMenuPanelLines` (префикс/скрытие пути/подсказка `Enter unset`),
+  `handleFileCommand` (голые формы), `completeFileArgs`/`unsetLeafItems`
+  (после `<команда> unset ` — только сбрасываемые листья, без
+  операций/секций/шаблонов). `internal/config/source.go` — экспортирован
+  `ConfigOptionKeys()` (отсортированные ключи `configScalarKeys`).
+- Тесты (`internal/tui/discoverability_test.go`):
+  `TestFileCommandCompletionNeverOffersGetSetVerbs` (DISC-12/13: completion
+  всех файловых команд не предлагает `get`/`set`, голые глаголы падают
+  fail-closed с каноном без записи), `TestConfigUnsetPickerInteractive`,
+  `TestConfigUnsetPickerLineMode`,
+  `TestConfigUnsetCompletionOnlyUnsettableLeaves`,
+  `TestAuthProviderPickerInteractive`, `TestMCPOperationPickersInteractive`,
+  `TestPermissionOperationPickersInteractive`; 6 из 7 падают ДО фикса
+  (проверено временным откатом `config_menu.go` к `be24f03` и удалением
+  `command_picker.go`, затем файлы восстановлены) и проходят ПОСЛЕ.
+- tmux: `scripts/tui-tmux-test.py` — новый `UI-068` (следующий свободный
+  ID; существующие не перенумерованы): голые `/config unset` (фильтр +
+  `Enter`, `Esc` без записи), `/auth set` (`Esc`; `/auth set local` —
+  скрытый ввод, секрет не на экране), `/permissions allow` (9 инструментов,
+  `Tab`+`Enter`), `/permissions revoke` (существующее правило), `/mcp add`
+  (имя + endpoint), `/mcp remove` (выбор сервера); `doc/ai/qa/TUI-CHECKS.tsv`
+  (`UI-068`, `auto`), `.agents/skills/we-tui-testing/SKILL.md`
+  (`UI-001..068` + раздел «Интерактивная обнаруживаемость»);
+  `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux
+  --no-compare-pi` — 59/59 PASS.
+- Документы: `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv` (`DISC-01..18` —
+  PASS, канонические команды, реальные тесты/чеки), `doc/SPEC/SPEC.md`
+  (`REQ-TUI-037` — строка «Проверка»), `SPEC-T` §5.3b (голые формы →
+  выбор/ввод), `TRACE-MAP.tsv`/`TRACE.tsv` (`REQ-TUI-037` — PASS,
+  `make trace`), `doc/ai/quality/EVIDENCE.tsv` (`REQ-TUI-037` — PASS),
+  `doc/manual/guide.{ru,en}.md` + `FAQ.md`, план 0083 (ВЫПОЛНЕНО, S1/S3,
+  §5.3), `TECH-DEBT` (TD-016 ЗАКРЫТ + журнал), `STATE`, протокол
+  `doc/ai/qa/0054.tui-discoverability-disc12-17.md`.
+- Проверки: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `make blanklines-check commands-check command-map-check docs-i18n-check
+  trace-check confdocs-check code-docrefs` — PASS; `go test ./internal/tui
+  ./internal/config ./internal/cmd -count=1` — PASS; `make scaffold-check`
+  — PASS (`UI-001..068`); `make index` — индекс обновлён (1037 файлов);
+  `debt_check.py --check` — только `DB-04` (`TD-024` заблокирован;
+  активный долг 13 > 3), `DB-01/02/03` нет; `make glossary-check`
+  (RU/EN-абзац без разрыва код-спанов), `make arch-check`, `make sast-gate`,
+  `make secdev-check`, `make safe-go-scan` (храповик не ухудшен) — PASS;
+  README пакетов `internal/config`/`internal/tui` перегенерированы
+  (`make readme-check` — 3 чужих пакета `core/session/mcp` остаются
+  устаревшими из коммита `be24f03`, к TD-016 не относятся).
+- Остаток: `DISC-18` (`/trust`) без изменений; голые `/mcp unset`,
+  `/permissions unset`, `/models unset` по-прежнему требуют путь (листья
+  шаблонные — `INV-CFG-002`/TD-028, план 0090); `/mcp add` ведёт имя и
+  endpoint, остальные поля — явной формой. Push не выполнялся (`D-07`).

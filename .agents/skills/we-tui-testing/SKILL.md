@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..041`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..067`; новые чеки добавляются по мере реализации без
+(`UI-001..068`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -109,6 +109,22 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   `/config permission-mode ask`, `/model` (TAB/Enter/Esc),
   `/keys list`, `/help`; футер/транскрипт обновляются; команды не
   ломают редактор.
+- **Интерактивная обнаруживаемость (`REQ-TUI-037`):** голая форма
+  операции, требующей значение, MUST открывать выбор/ввод, а не ошибку
+  usage: `/config unset` — дерево листьев, сбрасываемых в
+  `config.yaml` (`Enter` — сброс, `Esc` — отмена без записи);
+  `/auth set|login` — выбор провайдера + скрытый ввод секрета;
+  `/mcp add` — ввод имени и endpoint, `/mcp edit|remove` — выбор
+  существующего сервера; `/permissions allow|deny` — выбор инструмента
+  (`read..all`), `/permissions revoke` — выбор существующего правила;
+  `TAB`/`Shift+Tab` — цикл, `Enter` — применить, `Esc` — отмена без
+  записи; completion не предлагает глаголы `get`/`set` и операции в
+  позиции пути/листа. tmux `UI-068`, unit
+  `TestConfigUnsetPicker*`, `TestAuthProviderPickerInteractive`,
+  `TestMCPOperationPickersInteractive`,
+  `TestPermissionOperationPickersInteractive`,
+  `TestFileCommandCompletionNeverOffersGetSetVerbs`,
+  `TestConfigUnsetCompletionOnlyUnsettableLeaves`.
 - **Скроллбар:** при переполнении транскрипта справа видны `│` (трек) и
   `┃` (бегунок); PageUp/PageDown/колесо двигают бегунок и содержимое;
   при помещающемся тексте полосы нет; после resize пересчитывается.

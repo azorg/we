@@ -339,6 +339,11 @@ func BranchFile(branch string) (string, bool)
 func BuildMenuTree() *menu.Tree
     BuildMenuTree constructs the schema-addressed configuration menu tree.
 
+func ConfigOptionKeys() []string
+    ConfigOptionKeys returns the sorted list of config.yaml option keys the
+    menu source can read, set and unset. Keys are branch-relative (for example
+    "theme" or "ui.lang"), matching the "<path>" of /config and we config.
+
 func DefaultDir() string
     DefaultDir returns the agent directory (WE_AGENT_DIR or ~/.we).
 

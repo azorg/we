@@ -339,6 +339,18 @@ var configScalarKeys = map[string]bool{
 	"packages": true, "skills": true, "prompts": true, "themes": true,
 }
 
+// ConfigOptionKeys returns the sorted list of config.yaml option keys the
+// menu source can read, set and unset. Keys are branch-relative (for example
+// "theme" or "ui.lang"), matching the "<path>" of /config and we config.
+func ConfigOptionKeys() []string {
+	out := make([]string, 0, len(configScalarKeys))
+	for key := range configScalarKeys {
+		out = append(out, key)
+	}
+	sort.Strings(out)
+	return out
+}
+
 func (s *MenuSource) getConfig(key string) (string, error) {
 	if !configScalarKeys[key] {
 		return "", fmt.Errorf("config: unknown configuration option %q", key)

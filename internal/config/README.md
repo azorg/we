@@ -25,6 +25,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func AuthPath](#AuthPath)
 - [func BranchFile](#BranchFile)
 - [func BuildMenuTree](#BuildMenuTree)
+- [func ConfigOptionKeys](#ConfigOptionKeys)
 - [func DefaultDir](#DefaultDir)
 - [func DefaultKeybindings](#DefaultKeybindings)
 - [func DefaultPath](#DefaultPath)
@@ -742,6 +743,17 @@ BuildMenuTree constructs the schema-addressed configuration menu tree.
 
 ```go
 func BuildMenuTree() *menu.Tree
+```
+
+<a name="ConfigOptionKeys"></a>
+## func [ConfigOptionKeys](<source.go#L345-L352>)
+
+ConfigOptionKeys returns the sorted list of config.yaml option keys the
+menu source can read, set and unset. Keys are branch-relative (for example
+"theme" or "ui.lang"), matching the "<path>" of /config and we config.
+
+```go
+func ConfigOptionKeys() []string
 ```
 
 <a name="DefaultDir"></a>

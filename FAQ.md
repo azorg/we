@@ -52,6 +52,12 @@ we tui
 ### 4. Как управлять конфигурацией без ручной правки?
 
 CLI: команды по файлам `we config|models|keys|mcp|permissions|trust|auth|redaction` — на TTY открывают дерево своего файла; `we <команда> <путь>` читает, `we <команда> <путь> <значение>` пишет, `we <команда> unset <путь>` сбрасывает; `we config show|validate|reload` (например, `we models add|edit|remove|list|energy|calibrate`). TUI: `/config`, `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction`;
+в TUI операции, требующие значение, не заводят в тупик: без аргументов
+`/config unset` открывает выбор сбрасываемых листьев, `/auth set` и
+`/auth login` — выбор провайдера, `/mcp add` спрашивает имя и endpoint,
+`/mcp edit`/`/mcp remove` показывают существующие серверы,
+`/permissions allow`/`/permissions deny` предлагают инструменты, а
+`/permissions revoke` — существующие правила; `Esc` отменяет без записи;
 `/model` переключает активную модель сессии (не значение по умолчанию).
 Ручная правка файла конфигурации также поддерживается; изменения
 применяются командами или перезагрузкой (`/reload`).
@@ -263,6 +269,12 @@ CLI: per-file commands `we config|models|keys|mcp|permissions|trust|auth|redacti
 `we config show|validate|reload` (for example,
 `we models add|edit|remove|list|energy|calibrate`). TUI: `/config`,
 `/models`, `/keys`, `/mcp`, `/permissions`, `/trust`, `/auth`, `/redaction`;
+in the TUI operations that need a value never dead-end: a bare `/config
+unset` opens the picker of resettable leaves, `/auth set` and `/auth login`
+open the provider picker, `/mcp add` asks for the name and endpoint,
+`/mcp edit`/`/mcp remove` list the existing servers, `/permissions allow`/
+`/permissions deny` offer the tools, and `/permissions revoke` lists the
+existing rules; `Esc` cancels without writing;
 `/model` switches the active session model (not the default). Manual edits
 of the configuration file are also supported; changes apply via commands or
 `/reload`.

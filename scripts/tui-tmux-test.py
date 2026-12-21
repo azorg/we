@@ -157,6 +157,14 @@ def rule_rows(lines, width):
     return rows
 
 
+def rule_style(line):
+    """Return the SGR prefix painted on a rule line (before the first glyph)."""
+    idx = line.find("\u2500")
+    if idx <= 0:
+        return ""
+    return line[:idx]
+
+
 def is_rule_line(line, width):
     """Return True for a full-width rule, plain or labeled (expand/hide/prompt)."""
     if visible_len(line) != width:
@@ -2765,6 +2773,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 "subagent badge and tab bar after first parallel subagent finishes",
             )
             check(all(visible_len(l) <= 80 for l in lines), "UI-047 main subagent layout wider than 80")
+            ansi_lines = tmux.capture(session, ansi=True)
+            main_rules = rule_rows(ansi_lines, 80)
+            main_rule_style = rule_style(ansi_lines[main_rules[0]]) if main_rules else ""
+            check(len(main_rules) == 2 and main_rule_style != "",
+                  f"UI-047 main editor rules must be painted with the rule color: rows={main_rules}, style={main_rule_style!r}")
             tmux.send(session, key="M-a")
             lines = tmux.wait_until(
                 session,
@@ -2797,6 +2810,10 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                   f"UI-047 observation view must show only the REQ-TUI-034 footer rule, no editor rules: {rules}")
             check(strip_ansi(lines[sep]).startswith("─ expand "),
                   f"UI-047 collapsed prompt rule must be labeled expand: {strip_ansi(lines[sep])!r}")
+            ansi_lines = tmux.capture(session, ansi=True)
+            obs_sep_style = rule_style(ansi_lines[sep]) if sep < len(ansi_lines) else ""
+            check(obs_sep_style == main_rule_style,
+                  f"UI-047 observation separator color must match the main editor rule: sep={obs_sep_style!r}, main={main_rule_style!r}")
             check(tab_row == sep + 1,
                   f"UI-047 observation separator must sit directly above the tab bar: sep={sep}, tab={tab_row}")
             check(tab_row == len(lines) - 3,
@@ -3329,6 +3346,229 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 tmux.kill_session(session)
 
     record("UI-061", ui061)
+
+    # UI-068 interactive pickers for bare value-taking operations
+    # (REQ-TUI-037, DISC-14..17): /config unset, /auth set, /mcp add|remove,
+    # /permissions allow|revoke open a picker/prompt; Esc cancels without
+    # writing.
+    def ui068():
+        session = "wepick"
+        agent_dir = os.path.join(work, "agent_pick")
+        os.makedirs(agent_dir, exist_ok=True)
+        cfg_path = os.path.join(agent_dir, "config.yaml")
+        auth_path = os.path.join(agent_dir, "auth.yaml")
+        with open(cfg_path, "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nscroll-lines: 4\n")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                "default-model: local/m\nproviders:\n  local:\n"
+                "    api: ollama\n    base-url: http://127.0.0.1:1\n"
+                "    models:\n      m: {}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            # DISC-14: bare /config unset opens the unsettable-leaf picker.
+            tmux.send(session, text="/config unset")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("[config] Configuration (config)" in l for l in ls)
+                and any("Enter unset" in l for l in ls)
+                and any("config:theme" in l for l in ls),
+                5,
+                "bare /config unset opens the unsettable leaf picker",
+            )
+            check(not any("usage: /config unset" in l for l in lines),
+                  "bare /config unset returned a usage error")
+            tmux.send(session, key="Escape")
+            tmux.wait_until(
+                session,
+                lambda ls: any("/config unset cancelled" in l for l in ls),
+                5,
+                "Esc cancels /config unset",
+            )
+            with open(cfg_path) as f:
+                check("scroll-lines: 4" in f.read(), "Esc /config unset wrote config.yaml")
+            tmux.send(session, text="/config unset")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("Enter unset" in l for l in ls),
+                5,
+                "unset picker reopened",
+            )
+            tmux.send(session, text="scroll-lines")
+            tmux.wait_until(
+                session,
+                lambda ls: any("1) config:scroll-lines" in l for l in ls),
+                5,
+                "unset picker filter",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("unset: config:scroll-lines" in l for l in ls),
+                5,
+                "Enter unsets the filtered leaf",
+            )
+            with open(cfg_path) as f:
+                check("scroll-lines: 4" not in f.read(), "unset picker did not reset scroll-lines")
+            # DISC-15: bare /auth set opens the provider picker; Esc cancels;
+            # an explicit provider keeps the hidden secret input.
+            tmux.send(session, text="/auth set")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("[auth] Auth / Provider" in l for l in ls)
+                and any("1) local" in l for l in ls),
+                5,
+                "bare /auth set opens the provider picker",
+            )
+            tmux.send(session, key="Escape")
+            tmux.wait_until(
+                session,
+                lambda ls: any("/auth set cancelled" in l for l in ls),
+                5,
+                "Esc cancels /auth set",
+            )
+            check(not os.path.exists(auth_path), "Esc /auth set wrote auth.yaml")
+            tmux.send(session, text="/auth set local")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> ******** (hidden)" in l for l in ls),
+                5,
+                "explicit /auth set keeps the hidden secret input",
+            )
+            tmux.send(session, text="sk-tmux-pick-secret")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("applied: auth:entries.local.key" in l for l in ls),
+                5,
+                "hidden secret input completes",
+            )
+            lines = tmux.capture_scrollback(session)
+            check(not any("sk-tmux-pick-secret" in l for l in lines),
+                  "auth hidden input echoed the secret")
+            # DISC-17: bare /permissions allow opens the tool picker; bare
+            # /permissions revoke opens the existing-rule picker.
+            tmux.send(session, text="/permissions allow")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("[permissions] Permissions / Allow tool" in l for l in ls)
+                and any("(1/9)" in l for l in ls),
+                5,
+                "bare /permissions allow opens the tool picker",
+            )
+            tmux.send(session, key="Tab")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> read" in l for l in ls),
+                5,
+                "TAB selects the read tool",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("rule added:" in l and "read" in l for l in ls),
+                5,
+                "tool picker grants the rule",
+            )
+            tmux.send(session, text="/permissions revoke")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("[permissions] Permissions / Revoke rule" in l for l in ls)
+                and any("id=r-" in l for l in ls),
+                5,
+                "bare /permissions revoke opens the rule picker",
+            )
+            tmux.send(session, key="Tab")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> r-" in l for l in ls),
+                5,
+                "TAB selects the existing rule",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("rules removed: 1" in l for l in ls),
+                5,
+                "rule picker revokes the rule",
+            )
+            # DISC-16: bare /mcp add prompts for name and endpoint; bare
+            # /mcp remove opens the existing-server picker.
+            tmux.send(session, text="/mcp add")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("New server name" in l for l in ls),
+                5,
+                "bare /mcp add asks for the server name",
+            )
+            tmux.send(session, text="demo")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("Server endpoint" in l for l in ls),
+                5,
+                "mcp add asks for the endpoint",
+            )
+            tmux.send(session, text="https://example.com/mcp")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("mcp server added: demo" in l for l in ls),
+                5,
+                "mcp add prompt adds the server",
+            )
+            tmux.send(session, text="/mcp remove")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("[mcp] MCP / Server" in l for l in ls)
+                and any("1) demo" in l for l in ls),
+                5,
+                "bare /mcp remove opens the server picker",
+            )
+            tmux.send(session, key="Tab")
+            tmux.wait_until(
+                session,
+                lambda ls: any("value> demo" in l for l in ls),
+                5,
+                "TAB selects the MCP server",
+            )
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: any("mcp server removed: demo" in l for l in ls),
+                5,
+                "server picker removes the server",
+            )
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-068 layout wider than 80")
+            save_artifact("UI-068", session)
+            return (
+                "interactive pickers for bare value-taking operations: /config unset lists the "
+                "unsettable leaves and unsets the filtered leaf, /auth set opens the provider picker "
+                "and Esc cancels without writing, /permissions allow|revoke pick the tool and the "
+                "existing rule, /mcp add prompts for name and endpoint, /mcp remove picks the server"
+            )
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+
+    record("UI-068", ui068)
 
     # UI-056 /pwd, /ls with ls arguments and recursive @ completion
     def ui056():

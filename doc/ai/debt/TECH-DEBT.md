@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 14 (ОТКРЫТ 11, В РАБОТЕ 2, ЗАБЛОКИРОВАН 1)
-Не активный: 15 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 15, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-018, TD-019, TD-016, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 14 > 3
+Активный долг: 13 (ОТКРЫТ 11, В РАБОТЕ 1, ЗАБЛОКИРОВАН 1)
+Не активный: 16 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 16, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-018, TD-019, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 13 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -243,9 +243,9 @@
 
 ### TD-016
 - Приоритет: P2
-- Статус: В РАБОТЕ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: Не завершена интерактивная обнаруживаемость TUI: остаток `DISC-12..17` (`REQ-TUI-037` PARTIAL, план 0083)
-- Пакеты: `internal/tui/config_menu.go`, `internal/tui/discoverability_test.go`, `internal/tui/command_registry_test.go`, `scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv`, `doc/SPEC/SPEC.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/manual`
+- Пакеты: `internal/tui/command_picker.go`, `internal/tui/config_menu.go`, `internal/tui/discoverability_test.go`, `internal/tui/command_registry_test.go`, `internal/config/source.go`, `scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv`, `doc/SPEC/SPEC.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/manual`
 - Источник: `doc/ai/plans/0083.plan-tui-discoverability.md` §5.3; `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv`; `REQ-TUI-037`
 - Симптом/место: голые формы `/config get|set|unset`, `/config auth set|login`, `/config mcp add|edit|remove`, `/config permissions allow|deny|revoke` дают usage-ошибку вместо интерактивного выбора/подсказки; `DISC-12..17` — OPEN; `REQ-TUI-037` — PARTIAL
 - Риск: пользователь, знающий только `/` + `TAB`, упирается в тупик; регрессы обнаруживаемости; неполное соответствие `REQ-TUI-037`
@@ -253,7 +253,8 @@
 - План/баг: `doc/ai/plans/0083.plan-tui-discoverability.md`
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
-- Ссылки: `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv`, `doc/ai/qa/0036.tui-discoverability.md`, `doc/ai/research/0014.tui-discoverability-standards.md`, `TODO.md` (`WE-0086`)
+- Доказательство: остаток `DISC-12..17` закрыт (S1/S3 плана 0083) — `DISC-12/13` (глаголы `get`/`set` не в грамматике, `ADR-0034`/`W-REQ-07`/`W-INV-01`: отклоняются fail-closed с канонической подсказкой и не предлагаются completion) подтверждены `TestFileCommandCompletionNeverOffersGetSetVerbs`/`TestFileCommandsRejectGetSetVerbs`; `DISC-14` — голый `/config unset` открывает выбор сбрасываемых листьев `config.yaml` (`Enter` — сброс, `Esc` — отмена без записи), completion после `/config unset ` предлагает только листья (`config.ConfigOptionKeys`, 136), никогда операции/секции: `TestConfigUnsetPickerInteractive`, `TestConfigUnsetPickerLineMode`, `TestConfigUnsetCompletionOnlyUnsettableLeaves`; `DISC-15` — голый `/auth set|login` открывает выбор провайдера и продолжает скрытым вводом секрета: `TestAuthProviderPickerInteractive`; `DISC-16` — `/mcp add` спрашивает имя и endpoint, `/mcp edit|remove` — выбор сервера: `TestMCPOperationPickersInteractive`; `DISC-17` — `/permissions allow|deny` — выбор инструмента, `/permissions revoke` — выбор существующего правила: `TestPermissionOperationPickersInteractive`; все новые тесты падают ДО фикса (проверено временным откатом `config_menu.go`/`command_picker.go`) и проходят ПОСЛЕ; tmux `UI-068` (59/59 PASS, `build/tui-tmux/report.json`); матрица `TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-01..18` — PASS; `REQ-TUI-037` — PASS в `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv` и `doc/ai/quality/EVIDENCE.tsv` (`make trace`); `guide.{ru,en}.md`, `FAQ.md`, `SPEC-T` §5.3b обновлены; CLI-поведение не менялось; протокол `doc/ai/qa/0054.tui-discoverability-disc12-17.md`; гейты: `gofmt -l -s`, `make blanklines-check commands-check command-map-check docs-i18n-check trace-check confdocs-check code-docrefs` — PASS, `go test ./internal/tui ./internal/config ./internal/cmd -count=1` — PASS
+- Ссылки: `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv`, `doc/ai/qa/0036.tui-discoverability.md`, `doc/ai/qa/0054.tui-discoverability-disc12-17.md`, `doc/ai/research/0014.tui-discoverability-standards.md`, `TODO.md` (`WE-0086`)
 
 ### TD-017
 - Приоритет: P2
@@ -460,3 +461,5 @@
 2026-12-21: TD-029 — заведён по указанию Автора («Заоди BUG с подтверждением, запишем пока в техдолг»): BUG 0069 — автоподсветка команд в рендере транскрипта TUI (`transcript.go:1052` + `tui.go:424-444`) красит любой текст (LLM/инструменты/пользователь/сервис), включая `foo/config/bar`; подтверждено репро `TestRepro0069` (артефакт `build/bugs/0069/repro-before.txt`); `REQ-TUI-025`; активный долг +1.
 2026-12-21: TD-009 — ЗАКРЫТ: выполнен S4 плана 0084 — (1) sweep вспомогательных HTTP-клиентов: `pkg/mcp/http.go` больше не применяет суммарный `http.Client.Timeout` к SSE (заголовки — `ResponseHeaderTimeout`, JSON-тело — суммарный таймер, поток — idle-таймаут `idleTimeoutReader`), тесты `pkg/mcp/http_timeout_test.go`; probe/doctor/ext — короткие запросы, без изменений; (2) частичный текст при обрыве сохраняется в истории (маскированно), печатается `we run` и остаётся в транскрипте TUI (`internal/core/{agent,agent_model}.go`, `internal/cmd/run.go`, `internal/tui/tui.go`), регрессы в core/cmd/tui; (3) `Outcome` в HTML-экспорте сессии (`internal/session/html.go`), `we doctor` — без изменений; (4) живой длинный прогон TUI с реальным провайдером `bigpc-q4/qwen4-35b-a3b`: 3 хода, `Esc`-обрыв на потоке — частичный текст 920 символов остался на экране и в JSONL, `run-outcome` `user_aborted`, следующий ход `DONE`; протокол `doc/ai/qa/0051.http-partial-outcome-live.md`, артефакты `build/debt/td009-live/`.
 2026-12-22: TD-006 — ЗАКРЫТ: BUG 0050 (артефакт на строке верхней линейки редактора TUI) исправлен вне очереди по указанию Автора: первопричина — literal `\t` в thinking-строках модели (модель ширины `we` 4 клетки против 8-колоночных tab stop терминала) давала фактическую ширину строки `cols+Δ` (Δ=1/5/7 на скриншотах 00:01/09:25/09:20), auto-wrap переносил хвост (`┃`) на строку линейки, а differential-рендерер пропускал неизменённую строку линейки; фикс — `sanitize` в `thinkingViewRows` (`internal/tui/transcript.go`), `fitTerminalRow` (`\t`→4 пробела + кламп `VisibleWidth` до `cols`) для всех строк кадра fullscreen (`internal/tui/tui.go`) и regular (`internal/tui/regular.go`), принудительная перерисовка строк верхней/нижней линеек в differential-кадрах; регресс-тесты `TestThinkingTabRowDoesNotSpillOntoRuleRow` (ДО FAIL → ПОСЛЕ PASS) и `TestFitTerminalRowExpandsTabsAndClamps` (`internal/tui/thinking_tab_width_test.go`, эмулятор tab stop 8); `go test ./internal/tui ./pkg/markdown -count=1` PASS, `make blanklines-check` PASS (547 files); репро в `pkg/vt` (cterm, 121×30); BUG 0050 — ИСПРАВЛЕН; фикс вошёл в коммит `9aa6044` (параллельная сессия включила правку по D-08); активный долг 14, красный флаг `DB-04` остаётся (`TD-024` заблокирован, 14 > 3).
+
+2026-12-21: TD-016 — ЗАКРЫТ: остаток `DISC-12..17` (план 0083, S1/S3) закрыт — глаголы `get`/`set` не в грамматике и не предлагаются completion (`W-REQ-07`/`W-INV-01`; `DISC-12/13` — PASS с регресс-тестами), голые формы открывают выбор/ввод: `/config unset` — выбор сбрасываемых листьев `config.yaml` (completion только листья, `config.ConfigOptionKeys`), `/auth set|login` — выбор провайдера + скрытый ввод, `/mcp add` — ввод имени и endpoint, `/mcp edit|remove` — выбор сервера, `/permissions allow|deny` — выбор инструмента, `/permissions revoke` — выбор существующего правила; `Esc` отменяет без записи; `internal/tui/command_picker.go`, `internal/tui/config_menu.go`, `internal/config/source.go`; unit `TestFileCommandCompletionNeverOffersGetSetVerbs`, `TestConfigUnsetPickerInteractive`, `TestConfigUnsetPickerLineMode`, `TestConfigUnsetCompletionOnlyUnsettableLeaves`, `TestAuthProviderPickerInteractive`, `TestMCPOperationPickersInteractive`, `TestPermissionOperationPickersInteractive` (падают ДО, проходят ПОСЛЕ); tmux `UI-068` (59/59 PASS); матрица `TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-01..18` PASS; `REQ-TUI-037` — PASS (TRACE/EVIDENCE); guide RU/EN, FAQ, SPEC-T §5.3b; протокол `doc/ai/qa/0054.tui-discoverability-disc12-17.md`.

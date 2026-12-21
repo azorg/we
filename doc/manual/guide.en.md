@@ -774,6 +774,19 @@ output only via `print-api-key`/`print-bearer-token`);
 `/config redaction.policy` are non-mutating checks; secret
 `auth`/`mcp` leaves are never shown in general `get`/`show`/`list`.
 
+Operations that need a value never dead-end in the TUI: a bare `/config unset`
+opens the picker of `config.yaml` leaves that can be reset (typing filters,
+`Enter` resets the leaf, `Esc` cancels without writing), `/auth set` and
+`/auth login` open the provider picker (configured providers, or type any
+name) and continue to the hidden secret input, `/mcp add` asks for the server
+name and then for its endpoint (http(s) URL or stdio executable) and continues
+to the regular `add` flow, `/mcp edit` and `/mcp remove` list the existing
+servers, `/permissions allow` and `/permissions deny` offer the tools (`read`,
+`write`, `edit`, `bash`, `grep`, `find`, `ls`, `read-all`, `all`), and
+`/permissions revoke` lists the existing rules; `Esc` always cancels without
+writing, and `TAB` completion lists the same values (never the verbs `get`
+and `set`).
+
 In raw mode, while an LLM request is running, the status line shows a spinner
 and `Working` (like pi) with current-iteration `RXtok:`/`TXtok:` human
 token counters (`K`/`M`) and `TX:`/`RX:` human-readable byte counters
