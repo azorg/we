@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 0 (ОТКРЫТ 0, В РАБОТЕ 0, ЗАБЛОКИРОВАН 0)
+Активный долг: 23 (ОТКРЫТ 17, В РАБОТЕ 3, ЗАБЛОКИРОВАН 3)
 Не активный: 4 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 4, ОТМЕНЁН 0)
-Очередь возврата (FIFO): нет
-Красный флаг: НЕТ
+Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-007, TD-008, TD-009, TD-016, TD-017, TD-022, TD-023, TD-010, TD-011, TD-014, TD-020, TD-024, TD-026, TD-027, TD-012, TD-013, TD-015, TD-021, TD-025
+Красный флаг: ДА — TD-006 заблокирован; TD-022 заблокирован; TD-024 заблокирован; активный долг 23 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -87,6 +87,319 @@
 - Доказательство: план `0066` выполнен; матрица `doc/ai/qa/CONFIG-TEST-MATRIX.tsv` (30 строк, 0 OPEN) и гейт `make config-matrix-check` PASS; `make fuzz-smoke` PASS (6 целей, включая `FuzzWizardSubmit`/`FuzzLineEditorHandleKey`); tmux-чек `UI-045` (BUG 0036: продолжение текста, неисполнение оборванного `tool_use`, лимит 8) PASS; протокол `doc/ai/qa/0021.config-test-automation.md`; `make tui-tmux-check` 44/44 PASS, `make e2e-matrix-check` 17/17 PASS, `make check` PASS; основание — указание Автора 2026-12-20 о закрытии открытого техдолга
 - Ссылки: `doc/ai/plans/0066.plan-config-cli-tui-test-automation.md`, `doc/ai/qa/CONFIG-TEST-MATRIX.tsv`, `doc/ai/qa/0021.config-test-automation.md`, `doc/ai/bugs/0018.config-setup-wrapped-prompt-flood.md`, `doc/ai/bugs/0036.max-tokens-continuation-aborts-run.md`, `doc/ai/qa/0016.corridor-0.0.1.md`
 
+### TD-005
+- Приоритет: P1
+- Статус: В РАБОТЕ 2026-12-21
+- Тема: Нарушена грамматика команд `redaction policy` (`get`/`set`/`show`) в CLI/TUI, справке и руководствах (BUG 0067)
+- Пакеты: `internal/cmd/redaction.go`, `internal/cmd/help.go`, `internal/tui/config_menu.go`, `internal/tui/command_registry.go`, `doc/manual/guide.{ru,en}.md`, `doc/man/we*.1`, `doc/SPEC/SPEC.md`, `doc/SPEC/SPEC-D-interfaces.md`, `doc/SPEC/SPEC-W-command-map.md`, тесты `internal/cmd/*redaction*`, `internal/tui/{command_registry,discoverability}_test.go`
+- Источник: `doc/ai/bugs/0067.command-grammar-set-verb-regression.md`; указание Автора 2026-12-21 («Стоп разработка, пока все не починим»); ADR-0034 §2.4/§2.4b, `D-122`, `SPEC-D` §2.4c
+- Симптом/место: CLI `we redaction policy set <ask|mask|send>` и `... policy show` принимаются как канон, TUI `/redaction policy set` — единственная форма (позиционная `/redaction policy mask` отклоняется), completion предлагает `show`/`set`; справка `help.go:466`, `command_registry.go:273`, guide RU/EN, `SPEC.md:1052` воспроизводят неверную грамматику, тесты закрепляют `set`
+- Риск: нарушение нормативной грамматики (`W-REQ-07`, `W-INV-02`), документация и справка расходятся со SPEC (red flag Автора), пользователь закрепляет неверную привычку, гейты не ловят дрейф подграмматики операций
+- Решение/объём: канон `we redaction policy [ask|mask|send] [--scope user|project]` и `/redaction policy [ask|mask|send] [session|project|global]`, без аргументов — показать; `set`/`show` — код 2 с подсказкой; обновить help/man/guide RU+EN/SPEC/тесты; ввести гейт дрейфа по `SPEC-W` (`command-map-check`/расширение `commands-check`); регресс-тесты CLI/TUI, протокол QA, `make check`
+- План/баг: `doc/ai/bugs/0067.command-grammar-set-verb-regression.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/adr/0034-top-level-config-file-commands.md`, `doc/SPEC/SPEC-W-command-map.md`, `doc/ai/quality/DECISIONS.md` (`D-122`)
+
+### TD-006
+- Приоритет: P2
+- Статус: ЗАБЛОКИРОВАН 2026-12-21
+- Тема: Артефакт на строке верхней линейки редактора TUI (левый край) — BUG 0050
+- Пакеты: `internal/tui` (`renderRawAt`, `topRule`/`modeLabel`, `widgetAbove`), `scripts/tui-tmux-test.py`, `doc/ai/qa`
+- Источник: `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md`; скриншоты Автора 2026-12-21 09:20/09:25
+- Условие/блокер: нет воспроизведения в tmux 190×48; нужно репро в терминале Автора (~190×48, прозрачный фон, состояние `Working`/очередь) и бисекция `renderRawAt`/остаточных ячеек кадра
+- Владелец: Автор (репро на стенде), AI (бисекция/фикс)
+- Симптом/место: на левом краю строки верхней линейки редактора в `Working` виден «чип» из темы вместо `─` на всю ширину (`REQ-TUI-008`), самовосстанавливается при следующей перерисовке
+- Риск: визуальный дефект TUI, класс «строка редактора/дока рисуется не там/не так» (BUG 0040/0047); инвариант `REQ-TUI-008` не подтверждён в реальном терминале
+- Решение/объём: получить репро на стенде Автора; бисекция `renderRawAt` (`topRule`, `modeLabel`, `tabLine`, `pendingLines`, `widgetAbove`) и полной перерисовки; минимальный фикс + unit/tmux-чек на форму линейки во всех состояниях
+- План/баг: `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/SPEC/SPEC.md` `REQ-TUI-008`, `doc/SPEC/SPEC-T-tui-pi-parity.md` §2.1.4, `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, `doc/ai/bugs/0047.ui047-separator-check.md`
+
+### TD-007
+- Приоритет: P2
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Нет валидации вложенных типов JSON Schema инструментов расширений/MCP при загрузке (остаток BUG 0065)
+- Пакеты: `pkg/ext`, `pkg/mcp`, `internal/llm`, `internal/core`, `doc/SPEC/SPEC-D-interfaces.md`, `doc/SPEC/SPEC-C-domain-rules.md`
+- Источник: `doc/ai/bugs/0065.tool-schema-properties.md` §9.1/§10.2; `REQ-LLM-017`
+- Симптом/место: `internal/llm` нормализует только `properties`/`required` верхнего уровня; схема расширения/MCP с некорректными вложенными типами (например `properties.type: string`) загружается без ошибки; паритетная проверка класса «схемы инструментов» на матрице `SPEC-C` §5 не выполнялась
+- Риск: невалидная схема расширения/MCP доходит до провайдера (HTTP 4xx/500, отказ инструмента) или тихо искажается; дефект класса BUG 0065 повторится
+- Решение/объём: валидатор вложенных типов JSON Schema при загрузке расширений/MCP (fail-closed с понятной ошибкой), тесты на валидные/невалидные фикстуры, при необходимости — нормализация; паритетная проверка класса схем с pi/opencode на `SPEC-C` §5; `REQ`/`TRACE` при изменении контракта
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0065.tool-schema-properties.md`, `doc/SPEC/SPEC.md` `REQ-LLM-017`
+
+### TD-008
+- Приоритет: P2
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: История ввода TUI не ограничена (лимит 100, как в line-режиме); нет tmux-сценария раздельной истории (остаток BUG 0066)
+- Пакеты: `internal/tui/editor.go`, `internal/tui/*_test.go`, `scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`, `doc/SPEC/SPEC-T-tui-pi-parity.md`
+- Источник: `doc/ai/bugs/0066.tui-editor-history-split.md` §5.2/§7.3/§9; `REQ-TUI-012`
+- Симптом/место: `recordHistory` в `internal/tui/editor.go` добавляет записи без ограничения (`cliui.DefaultHistoryLimit = 100` применяется только в line-режиме); отдельного tmux-чека на раздельную историю prompt/`/`-команд и листание без меню нет (unit-тесты есть)
+- Риск: неограниченный рост памяти в длинной сессии, расхождение TUI и line-режима, регресс раздельной истории не ловится tmux-гейтом
+- Решение/объём: ограничить `hist`/`cmdHist` значением `DefaultHistoryLimit` с сохранением дедупликации/черновика и корректных индексов; unit-тест `TestEditorHistoryLimit`; tmux-чек `UI-NNN` на раздельную историю; строка в `SPEC-T` §2.1.4/§3.1
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0066.tui-editor-history-split.md`, `doc/ai/qa/0044.editor-history-split.md`, `doc/SPEC/SPEC.md` `REQ-TUI-012`
+
+### TD-009
+- Приоритет: P2
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Не выполнен S4 плана 0084: sweep таймаутов/повторов вспомогательных HTTP-клиентов, живой длинный прогон, частичный текст в `we run`, `Outcome` в HTML/докторе (остатки BUG 0046/0055)
+- Пакеты: `pkg/mcp/http.go`, `internal/cmd` (probe/doctor/ext hosts), `internal/core`, `internal/llm`, `internal/session` (HTML-экспорт/доктор), `doc/ai/qa`, `doc/SPEC`
+- Источник: `doc/ai/plans/0084.plan-agent-run-controller.md` §S4; `doc/ai/bugs/0046.llm-stream-client-timeout.md` §9; `doc/ai/bugs/0055.step-limit-productive-stop.md` §9
+- Симптом/место: вспомогательные HTTP-клиенты (`pkg/mcp/http.go`, probe/doctor/расширения) не проверены на суммарный `http.Client.Timeout` для SSE/длинных ответов и политику ретраев; нет живого длинного прогона TUI с реальным провайдером; `we run` не сохраняет частичный текст при обрыве; `Outcome` не выводится в HTML-экспорте/докторе (по необходимости)
+- Риск: SSE/длинный ответ вспомогательного клиента обрезается по суммарному таймауту; регрессы класса BUG 0046 (таймаут потока) и BUG 0055 (остановка агента) не покрыты живым прогоном; потеря выполненной работы при обрыве
+- Решение/объём: sweep `DefaultTimeout`/idle/retry по `pkg/mcp/http.go` и probe/doctor/ext с тестами (httptest SSE дольше таймаута, idle-таймаут); живой длинный прогон TUI с реальным провайдером и протокол; сохранение частичного текста в `we run` (`internal/core`); при необходимости — `Outcome` в HTML/доктор; `make check`/`-race`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/plans/0084.plan-agent-run-controller.md`, `doc/ai/bugs/0046.llm-stream-client-timeout.md`, `doc/ai/bugs/0055.step-limit-productive-stop.md`, `doc/ai/qa/0037.agent-run-controller.md`
+
+### TD-010
+- Приоритет: P3
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Остаток BUG 0054: решение о ретрае `TimeoutError` фазы заголовков; ошибки хода не сохраняются в JSONL сессии
+- Пакеты: `internal/llm` (`streamError`/`Retryable`/`TimeoutError`), `internal/session`, `internal/core`, `internal/tui`, `doc/SPEC/SPEC.md`, `doc/ai/quality/DECISIONS.md`
+- Источник: `doc/ai/bugs/0054.provider-stream-error-stop.md` §9; `D-115`
+- Симптом/место: `TimeoutError` (`stream response header timeout`) не ретраится по `D-115` — вопрос о ретрае фазы заголовков не решён Автором; ошибки выполнения хода (`error: ...`) остаются только в транскрипте TUI/логах и не пишутся в JSONL сессии (наблюдаемость причин остановки)
+- Риск: неопределённость политики ретраев для header-фазы; после перезапуска/экспорта сессии причина остановки не видна в JSONL, диагностика затруднена
+- Решение/объём: получить решение Автора по ретраю `TimeoutError` header-фазы (обновить `D-115`/`REQ-LLM-010` и тесты при изменении); записывать `error: ...`/ошибки `Outcome` в JSONL сессии аддитивным событием без секретов; тесты round-trip/экспорта
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0054.provider-stream-error-stop.md`, `doc/ai/bugs/0046.llm-stream-client-timeout.md`, `doc/ai/quality/DECISIONS.md` (`D-115`)
+
+### TD-011
+- Приоритет: P3
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Остаточное отличие редактора TUI от pi: перенос по рунам вместо word-aware и ширина 80 против 79 (остаток BUG 0037)
+- Пакеты: `internal/tui` (перенос/визуальные строки/ширина редактора), `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/ai/qa/TUI-CHECKS.tsv`
+- Источник: `doc/ai/bugs/0037.tui-editor-softwrap-arrows.md` §9; `REQ-TUI-012`
+- Симптом/место: мягкий перенос в `we` режется по рунам, а не по словам (как в pi); ширина редактора `we` — 80 колонок против 79 у pi; в рамках минимального фикса BUG 0037 не менялось
+- Риск: визуальные отличия от pi на узких ширинах/длинных словах, расхождение паритета `SPEC-T`; возможные расхождения курсора/листания на границах слов
+- Решение/объём: согласовать правило переноса и ширину с pi (сравнение в tmux), реализовать при подтверждённом паритете, unit/tmux-тесты `UI-NNN`, обновить `SPEC-T`/`TUI-CHECKS.tsv`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0037.tui-editor-softwrap-arrows.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md` §2.1.4/§3.1
+
+### TD-012
+- Приоритет: P4
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Недостающие tmux/PTY-сценарии закрытых TUI-багов: окно прокрутки редактора с `\n` (BUG 0038) и модальная история (BUG 0056)
+- Пакеты: `scripts/tui-tmux-test.py`, `scripts/cli-pty-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`, `doc/ai/qa/0001.tui-pi-parity.md`
+- Источник: `doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md` §9; `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md` §9
+- Симптом/место: отдельного tmux-чека на окно прокрутки редактора с завершающим `\n` (высота редактора > доступной) нет — только общие проверки layout; сценарий модальной истории (мастер/`energy`/`trust` не пишут в историю) проверен unit/ручным PTY, но не добавлен в `cli-pty-test.py`/tmux-реестр
+- Риск: регрессы класса редактора/истории не ловятся автоматическим tmux/PTY-гейтом
+- Решение/объём: добавить `UI-NNN` на окно прокрутки редактора с `\n` и сценарий модальной истории в `cli-pty-test.py`/`tui-tmux-test.py`, обновить `TUI-CHECKS.tsv`/`0001.tui-pi-parity.md`, прогнать `make tui-tmux-check`/`make cli-pty-check`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0038.tui-editor-ctrl-j-newline.md`, `doc/ai/bugs/0056.tui-wizard-answers-in-chat-history.md`
+
+### TD-013
+- Приоритет: P4
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Типографика переносов длинных слов в PDF-таблицах не автоматизирована; ручная приёмка PDF (остаток BUG 0059)
+- Пакеты: `tools/build_idea_pdf.py`, `scripts/check-scaffold.sh`, `dist/`, `doc/ai/qa`
+- Источник: `doc/ai/bugs/0059.pdf-features-table-overflow.md` §9
+- Симптом/место: автоматическая типографика переносов длинных русских слов в узких колонках PDF (`hyphens` требует словарей) не реализована; ручная приёмка PDF Автором не зафиксирована протоколом
+- Риск: переполнение ячеек на новых длинных терминах/таблицах, отсутствие автоматического гейта переносов
+- Решение/объём: оценить поддержку переносов в генераторе PDF (словари/ручные мягкие переносы), при возможности — тест `pdftotext -bbox`; зафиксировать ручную приёмку PDF протоколом
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0059.pdf-features-table-overflow.md`
+
+### TD-014
+- Приоритет: P3
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: `/web on`, выполненный во время `Working`, не применяется к уже запущенному `Run` (наблюдение BUG 0040)
+- Пакеты: `internal/tui` (`execCtx`/`startExec`), `doc/SPEC/SPEC-T-tui-pi-parity.md`
+- Источник: `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md` §9; `build/bugs/0040/check_web.py`
+- Симптом/место: `execCtx` фиксирует флаг web tools в `startExec`; включение `/web on` во время `Working` (включая последующий steering-ход) не добавляет `web_search`/`web_fetch` второму запросу к LLM
+- Риск: пользователь ожидает немедленного действия `/web on`, но поведение расходится с ожиданием; возможна потеря веб-инструментов в активном ходе
+- Решение/объём: решение Автора о семантике (применять к следующему ходу или к текущему `Run`); при необходимости — пересчёт `execCtx`/`toolDefinitions` на шаге и тест `UI-NNN`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0040.tui-cursor-outside-editor-pending-zone.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md`
+
+### TD-015
+- Приоритет: P4
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Нет кэширования пересборки транскрипта для очень длинных диалогов (остаток BUG 0016)
+- Пакеты: `internal/tui`, `doc/ai/qa/TUI-CHECKS.tsv`
+- Источник: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md` §9
+- Симптом/место: кэширование пересборки транскрипта для очень длинных диалогов не выполнялось (вне минимального диффа); троттлинг снимает голодание ввода, нагрузочные сценарии — в `UI-031`
+- Риск: деградация отзывчивости TUI на очень длинных сессиях (CPU/лаг), незаметная без нагрузочного теста
+- Решение/объём: замер/бенчмарк пересборки длинного транскрипта, при необходимости — инкрементальный кэш/рендер; нагрузочный сценарий/`UI-031`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/bugs/0016.tui-stream-input-spinner-freeze.md`
+
+### TD-016
+- Приоритет: P2
+- Статус: В РАБОТЕ 2026-12-21
+- Тема: Не завершена интерактивная обнаруживаемость TUI: остаток `DISC-12..17` (`REQ-TUI-037` PARTIAL, план 0083)
+- Пакеты: `internal/tui/config_menu.go`, `internal/tui/discoverability_test.go`, `internal/tui/command_registry_test.go`, `scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv`, `doc/SPEC/SPEC.md`, `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/manual`
+- Источник: `doc/ai/plans/0083.plan-tui-discoverability.md` §5.3; `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv`; `REQ-TUI-037`
+- Симптом/место: голые формы `/config get|set|unset`, `/config auth set|login`, `/config mcp add|edit|remove`, `/config permissions allow|deny|revoke` дают usage-ошибку вместо интерактивного выбора/подсказки; `DISC-12..17` — OPEN; `REQ-TUI-037` — PARTIAL
+- Риск: пользователь, знающий только `/` + `TAB`, упирается в тупик; регрессы обнаруживаемости; неполное соответствие `REQ-TUI-037`
+- Решение/объём: S1/S3 плана 0083 — общий helper/picker для операций с ограниченным набором значений (`pkg/menu`), исправить/скрыть completion-токены без аргументов, unit/tmux-чеки и обновление матрицы/`REQ-TUI-037` до PASS
+- План/баг: `doc/ai/plans/0083.plan-tui-discoverability.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/qa/TUI-DISCOVERABILITY-MATRIX.tsv`, `doc/ai/qa/0036.tui-discoverability.md`, `doc/ai/research/0014.tui-discoverability-standards.md`, `TODO.md` (`WE-0086`)
+
+### TD-017
+- Приоритет: P2
+- Статус: В РАБОТЕ 2026-12-21
+- Тема: Не завершён бенчмарк-протокол агентов `we`/`pi`/`opencode`/`codewhale` (план 0087, фазы 2–4)
+- Пакеты: `bench/`, `scripts/bench-agents-suite.py`, `doc/ai/qa/0043.agent-benchmark-protocol.md`, `doc/ai/plans/0087.plan-agent-benchmark-protocol.md`
+- Источник: `doc/ai/plans/0087.plan-agent-benchmark-protocol.md`; `doc/ai/research/0018.agent-benchmark-dataset-survey.md`; `doc/ai/qa/0043.agent-benchmark-protocol.md`
+- Симптом/место: фаза 1 (окружение/обзор) завершена; не готовы задачи `bench/01..05` со скрытыми тестами, харнесс (изолированный workspace, прокси-счётчик, парсинг JSONL, метрики), финальный протокол 0043; не проведены пилот, основная серия 3×5×4=60 прогонов, разбор аномалий; не выполнена redaction-сессия (Фаза 3b) и отчёт (Фаза 4)
+- Риск: нет инженерного сравнения зрелости `we` с аналогами со СКО; невозможно подтвердить готовность к реальной работе; незавершённая серия остаётся в рабочем дереве
+- Решение/объём: завершить фазы 2–4 плана 0087: задачи/харнесс/протокол, пилот, 60 прогонов, redaction-сессия, сводные таблицы mean±СКО, выводы, `AGENT-LOG`/`STATE`, коммит; артефакты в `build/`/протокол
+- План/баг: `doc/ai/plans/0087.plan-agent-benchmark-protocol.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/qa/0043.agent-benchmark-protocol.md`, `doc/ai/research/0018.agent-benchmark-dataset-survey.md`
+
+### TD-018
+- Приоритет: P1
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Не реализован индекс рабочего пространства `we` (`internal/idx`, `we idx`, инструмент `idx`, замена `tools/weidx`; план 0088 S1–S5)
+- Пакеты: `internal/idx`, `internal/cmd`, `internal/tools`, `tools/weidx`, `doc/SPEC`, `doc/manual`, `.agents/skills/context-index`, пилоты (вне `we`)
+- Источник: `doc/ai/plans/0088.plan-workspace-index.md`; `doc/ai/adr/0038-workspace-index-in-we.md`; `D-127`; `doc/ai/research/0019.code-index-tools-retrospective.md`
+- Симптом/место: `internal/idx` и CLI `we idx build|check|stats|search|sym|refs|file|map|docs` не реализованы; встроенного инструмента `idx` и MCP-моста `we idx mcp` нет; `tools/weidx` ещё используется; S1–S5 (SPEC/TRACE, реализация, инструмент/MCP, замеры, пилоты/ai-rnd) не выполнены; S0 (ADR-0038/D-127) принят
+- Риск: навигация агента по репозиторию остаётся на `grep`/`find` и локальных индексаторах; нет единого кэша 0600 и автосвежести; критерии ADR-0038 §6 (≤2 с сборка, ≤5 МБ кэш, p95 ≤50 мс, A/B) не подтверждаются
+- Решение/объём: выполнить S1–S5 плана 0088: `REQ`/`AC` и `TRACE`; `internal/idx` (stdlib, JSON-кэш `schema_version` 0600 вне git, `mtime`+размер+`git HEAD`, `O_NOFOLLOW`, редакция секретов), `we idx …`; инструмент `idx` в наборе агента и `we idx mcp`; замеры до/после и A/B (S4); удаление `tools/weidx`, переписывание скила `context-index`; пилоты и отчёт в `ai-rnd`
+- План/баг: `doc/ai/plans/0088.plan-workspace-index.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/adr/0038-workspace-index-in-we.md`, `doc/ai/research/0019.code-index-tools-retrospective.md`, `doc/ai/quality/DECISIONS.md` (`D-127`), `TODO.md` (`WE-0092`)
+
+### TD-019
+- Приоритет: P1
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Не реализован доступ других агентов (opencode/pi/codewhale) к индексу `we`: MCP-мост `we idx mcp`, CLI-baseline, инструкции, замеры (план 0089 S1–S5)
+- Пакеты: `internal/cmd`, `doc/SPEC`, `doc/manual`, `AGENTS.md`/скилы пилотов (вне `we`), `doc/ai/qa`
+- Источник: `doc/ai/plans/0089.plan-index-other-agents.md`; `doc/ai/adr/0039-index-for-other-agents.md`; `D-128`; `doc/ai/research/0019.code-index-tools-retrospective.md`
+- Симптом/место: `we idx mcp` (stdio JSON-RPC 2.0: `initialize`/`tools/list`/`tools/call`/`ping`, инструменты `search|symbol|refs|file|map|docs|stats`) не реализован; контракт в SPEC, документация RU/EN и примеры подключения opencode/pi/codewhale не готовы; adoption-замер (≥1 вызов на навигационную сессию у каждого агента) не проведён
+- Риск: другие агенты не получают индекс `we` и продолжают строить свои индексаторы; урок research 0019 (подключённый MCP игнорируется) не проверён на практике
+- Решение/объём: выполнить S1–S5 плана 0089 после S2–S3 плана 0088: контракт `we idx mcp` в SPEC/TRACE, реализация и тесты (`pkg/mcp`-клиент как проверка), раздел manual RU/EN и примеры конфигураций, инструкции «Навигация по репозиторию», замеры adoption и A/B по протоколу 0087
+- План/баг: `doc/ai/plans/0089.plan-index-other-agents.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/adr/0039-index-for-other-agents.md`, `doc/ai/plans/0088.plan-workspace-index.md`, `doc/ai/quality/DECISIONS.md` (`D-128`), `TODO.md` (`WE-0093`)
+
+### TD-020
+- Приоритет: P3
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Не реализованы остаточные возможности представления субагентов: редактирование/копирование промпта, история закрытых вкладок, закрытие running-вкладок (остаток плана 0078)
+- Пакеты: `internal/tui` (subagent view/вкладки), `doc/SPEC/SPEC-T-tui-pi-parity.md`, `doc/manual`
+- Источник: `doc/ai/plans/0078.plan-subagent-prompt-view.md` §4; `D-113`, ADR-0026 §7
+- Симптом/место: план 0078 выполнен (S0–S4), но §4 фиксирует вне объёма: редактирование/копирование промпта субагента, закрытие `running`-вкладок (прерывание субагента не в MVP), история закрытых вкладок
+- Риск: неполный UX наблюдения за субагентами; функциональность «вне объёма» без решения `D-*` может потеряться (нарушение §5.7.7)
+- Решение/объём: решение Автора по объёму (включить/принять `D-*`); при включении — реализовать копирование/редактирование промпта, историю закрытых вкладок, безопасное закрытие running-вкладок с подтверждением/отменой; unit/tmux-тесты, SPEC/руководства
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/plans/0078.plan-subagent-prompt-view.md`, `doc/ai/adr/0026-subagent-observation.md`
+
+### TD-021
+- Приоритет: P4
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Остаток плана 0079: живой повтор на модели инцидента и внешний отчёт провайдеру о текстовых tool-call конвертах
+- Пакеты: `internal/llm` (textual tool calls), `doc/ai/qa`, внешние коммуникации
+- Источник: `doc/ai/plans/0079.plan-textual-toolcall-class.md` §10/§12
+- Симптом/место: S0–S7 и гейты класса выполнены, но живой повтор на модели инцидента (диалект/шлюз) и внешний отчёт провайдеру остаются эксплуатационными действиями (R9)
+- Риск: регресс на реальной модели/шлюзе не подтверждён после закрытия; провайдер не уведомлён о дефекте протокола
+- Решение/объём: выполнить живой повтор на модели инцидента с фиксацией артефакта/протокола; подготовить и отправить внешний отчёт провайдеру (по согласованию с Автором)
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/plans/0079.plan-textual-toolcall-class.md`, `doc/ai/qa/0030.textual-toolcall-class.md`, `doc/ai/adr/0029-textual-toolcall-llm-boundary.md`
+
+### TD-022
+- Приоритет: P2
+- Статус: ЗАБЛОКИРОВАН 2026-12-21
+- Тема: Высокое потребление CPU процессом `we` — наблюдение без воспроизведения (аудит 0076)
+- Пакеты: `internal/tui`, `internal/core`, `internal/mcp`, `doc/ai/audit`, `doc/ai/qa`
+- Источник: `doc/ai/audit/0076.we-high-cpu-observation.md`; сообщение Автора 2026-12-21
+- Условие/блокер: повторное наблюдение высокого CPU и снятие дампа горутин (`kill -QUIT <pid>`/`gdb -p` с согласия Автора) + `perf`/сборка с символами; без воспроизведения диагноз не ставится
+- Владелец: Автор (воспроизведение/согласие), AI (диагностика)
+- Симптом/место: две TUI-сессии `we` 2026-12-21 потребляли 64,7% и 34–190% CPU (накоплено 121 мин / 32 мин), `top -H` — ~11 потоков с равной нагрузкой, `strace` — userspace-вычисления без syscall-шторма; audit.jsonl показывал активные tool calls, что объясняет часть нагрузки, но не подтверждает и не опровергает фоновый busy-цикл
+- Риск: реальный busy-loop/утечка горутин или неоптимальный рендер останутся незамеченными; ложный вывод «BUG» без доказательства
+- Решение/объём: при следующем проявлении снять дамп горутин/профиль, зафиксировать PID/потоки/audit.jsonl, при подтверждении завести `doc/ai/bugs/NNNN` с регресс-тестом; проверить троттлинг главного цикла (`notificationPollWait`/`inputPollTimeout`/`spinnerTickInterval`/`streamFrameInterval`) и пул воркеров
+- План/баг: `doc/ai/audit/0076.we-high-cpu-observation.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/audit/0076.we-high-cpu-observation.md`
+
+### TD-023
+- Приоритет: P2
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: 56 известных error-находок `safe-go-scan` в храповике `SAFE-GO-BASELINE.tsv` (внутренний аудит 2026-12, срок 0.0.2)
+- Пакеты: `doc/ai/quality/SAFE-GO-BASELINE.tsv`, `tools/safe_go_scan.py`, `Makefile` (`make safe-go-scan`), Go-код по правилам `D-001`/`D-014`/`D-022`
+- Источник: `doc/ai/audit/2026-12-internal-audit.md` §4; `doc/ai/quality/SAFE-GO-BASELINE.tsv`
+- Симптом/место: базовый храповик содержит 56 error-находок: `D-001` 7 (создание/открытие файлов без `O_NOFOLLOW`/ревью), `D-014` 10 (shell-команды/`sh -c`), `D-022` 39 (игнорирование error `_ = err`); на 2026-12-21 сканирование даёт 53 error (улучшение на 3) и 271 warning; разбор отложен «плановыми дефектами» до 0.0.2
+- Риск: fail-open/проглатывание ошибок, shell-инъекции и небезопасные файловые операции остаются в коде; храповик маскирует риск, пока не разобран
+- Решение/объём: разобрать каждую находку (исправить или обосновать исключение с `D-*`/записью в `SAST-EXCEPTIONS.tsv`), снизить `SAFE-GO-BASELINE.tsv` до нуля, не ослабляя гейт `make safe-go-scan`; тесты/ревью и отчёт
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/audit/2026-12-internal-audit.md`, `doc/ai/quality/SAFE-GO-BASELINE.tsv`, `checklists/secure-development.md`
+
+### TD-024
+- Приоритет: P3
+- Статус: ЗАБЛОКИРОВАН 2026-12-21
+- Тема: Внешний аудит 0.0.1 не проводился; дата следующего квартального прохода внутреннего аудита не зафиксирована (внутренний аудит 2026-12)
+- Пакеты: `doc/ai/audit`, `doc/ai/qa`, процесс
+- Источник: `doc/ai/audit/2026-12-internal-audit.md` §4/§6
+- Условие/блокер: решение Автора о проведении, сроках и объёме внешнего аудита
+- Владелец: Автор (решение), AI (подготовка/проведение)
+- Симптом/место: внешний аудит 0.0.1 не проводился (в таблице пробелов: «Запланировать по решению Автора», срок «по решению»); повтор внутреннего аудита — ежеквартально, дата следующего прохода не зафиксирована
+- Риск: независимая проверка безопасности/качества не выполнена; внутренний аудит остаётся открытым без владельца и срока
+- Решение/объём: получить решение Автора (проводить/срок/объём внешнего аудита); зафиксировать дату следующего квартального прохода внутреннего аудита; по итогам — отчёт/протокол и обновление классов ошибок
+- План/баг: `doc/ai/audit/2026-12-internal-audit.md`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/audit/2026-12-internal-audit.md`
+
+### TD-025
+- Приоритет: P4
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Статус аудита 0072 не актуализирован: «ОТКРЫТО» при закрытых пробелах (аудит 0075, план 0073)
+- Пакеты: `doc/ai/audit/0072.interim-spec-compliance-audit.md`, `doc/ai/audit/0075.final-spec-compliance-audit.md`
+- Источник: `doc/ai/audit/0072.interim-spec-compliance-audit.md` (шапка, статус); `doc/ai/audit/0075.final-spec-compliance-audit.md` (статус: MUST-пробелы 0072 закрыты)
+- Симптом/место: шапка 0072 содержит «Статус: ОТКРЫТО»; 0075 фиксирует, что MUST-пробелы 0072 закрыты, открытые вопросы классифицированы в SPEC-I; аудит 0072 не помечен как исторический/закрытый, его §11 рекомендации частично устарели
+- Риск: реестр открытых аудитов (`make brief`, ручной обзор) показывает несуществующий открытый аудит; доверие к статусам падает
+- Решение/объём: актуализировать шапку 0072 (закрыт/исторический снимок со ссылкой на 0075/0073 и датой), при необходимости — пометить устаревшие рекомендации §11; запись в журнал/AGENT-LOG
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/audit/0072.interim-spec-compliance-audit.md`, `doc/ai/audit/0075.final-spec-compliance-audit.md`, `doc/ai/plans/0073.plan-catchup-spec-gaps.md`
+
+### TD-026
+- Приоритет: P3
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Остаток исследования 0012: TUI-путь звукового уведомления не проверен tmux/PTY; не исследованы громкость/приёмник PulseAudio, звуки error/субагентов; API-кандидаты не оформлены
+- Пакеты: `internal/cmd/tui.go`/`run.go`, `internal/tui`, `pkg/ext` (Lua API), `doc/manual/extensions.{ru,en}.md`, `doc/ai/research/0012.ext-sound-lua-pulseaudio.md`
+- Источник: `doc/ai/research/0012.ext-sound-lua-pulseaudio.md` §8
+- Симптом/место: TUI-путь расширения `beep` проверен по коду, не в tmux/PTY (нужен e2e-тест с mock-LLM + stub `paplay`); не исследованы громкость/выбор приёмника (`--volume`, `PULSE_SINK`), звуки для `error`/субагентов, WAV-ассеты; API-кандидаты (`XDG_RUNTIME_DIR`/`PULSE_SERVER` в `we.exec.run` или `we.env.get`, `we.dir` в Lua, `we.exec.spawn`, hook `question`/`permission`, capability «звук/бип») не имеют `REQ`/`D-*`/плана
+- Риск: TUI-путь звука не защищён от регресса; API расширений остаётся неполным без решения
+- Решение/объём: добавить tmux/PTY-e2e звука (stub `paplay`); исследовать/зафиксировать громкость/приёмник; по API-кандидатам — решение Автора (`REQ`/`D-*`/план) и реализация либо явный `ОТМЕНЁН`/`ПРИНЯТ`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/research/0012.ext-sound-lua-pulseaudio.md`, `doc/ai/bugs/0064.beep-wrong-event-agent-end.md`, `.agents/skills/we-ext-sound-notify/SKILL.md`
+
+### TD-027
+- Приоритет: P3
+- Статус: ОТКРЫТ 2026-12-21
+- Тема: Остаток исследования 0005: не проверены живьём терминальные возможности TUI и производительность на длинных сессиях
+- Пакеты: `internal/tui`, `scripts/tui-tmux-test.py`, `scripts/tui-pty-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`, `doc/SPEC/SPEC-I-open-issues.md`
+- Источник: `doc/ai/research/0005.pi-tui-deep-analysis.md` §6
+- Симптом/место: не проверялись живьём inline-изображения (Kitty/iTerm2), LaTeX/Mermaid, OAuth-диалоги, extension-диалоги/виджеты/оверлеи, Windows/WSL-раскладка, медленные SSH-терминалы; не измерялась производительность на очень длинных сессиях; часть вопросов вынесена в `SPEC-I` (`OPEN-16`, `OPEN-17`)
+- Риск: заявленные терминальные возможности и поведение на медленных линиях не подтверждены; производительность длинных сессий неизвестна
+- Решение/объём: составить план проверок (что достижимо на стендах) и выполнить живые прогоны/замеры; недостижимое оформить через `D-*`/`OPEN-*` с датой пересмотра; результаты — в `doc/ai/qa`/`research`
+- Пересмотр: 2027-01-20
+- Обновлено: 2026-12-21
+- Ссылки: `doc/ai/research/0005.pi-tui-deep-analysis.md`, `doc/SPEC/SPEC-I-open-issues.md` (`OPEN-16`/`OPEN-17`)
+
 ## Журнал изменений состояний (append-only)
 
 2026-12-19: TD-001, TD-002, TD-003 — реестр заведён по аудиту 0049 и запросу Автора; статус В РАБОТЕ, планы 0050–0057 заведены.
@@ -97,3 +410,4 @@
 2026-12-20: TD-002 — ЗАКРЫТ по указанию Автора: план 0053 выполнен, расширения/рантаймы/MCP/пилот `make ext-pilot-check` 12/12 PASS, `REQ-EXT-*`/`REQ-MCP-001`/`REQ-SKILL-001`/`REQ-SEC-*` PASS.
 2026-12-20: TD-003 — ЗАКРЫТ по указанию Автора: планы 0050/0051/0054/0057 выполнены, CLI/TUI/конфигурация/i18n/документация/UX/паритет/релиз подтверждены `make check`/протоколами, `REQ-CFG-009`/`REQ-CLI-*`/`REQ-DOC-*`/`REQ-UX-001`/`REQ-COMPAT-001`/`REQ-QA-010` PASS.
 2026-12-20: TD-004 — ЗАКРЫТ по указанию Автора: план 0066 выполнен, `CONFIG-TEST-MATRIX.tsv` (30 строк, 0 OPEN), `make fuzz-smoke` (6 целей), `UI-045` (BUG 0036), `make check` PASS; активных долгов 0.
+2026-12-21: TD-005..TD-027 — заведены по указанию Автора «Оформи ВСЕ недоделанные плана, баги, исследования, аудиты как технический долг по факту»: BUG 0067/0050 и остатки BUG 0065/0066/0046/0055/0054/0037/0038/0056/0059/0040/0016, планы 0083/0087/0088/0089 и остатки 0084 S4/0078/0079, аудиты 0076/0072 и действия внутреннего аудита (SAFE-GO ratchet 56, внешний аудит/квартальный повтор), исследования 0012 §8/0005 §6; сводка пересчитана debt_check.py --update; красный флаг — активный долг > 3 и заблокированные TD-006/TD-022/TD-024.
