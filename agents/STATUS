@@ -1,1 +1,1 @@
-DONE assistant 2026-12-20T22:53:56Z Перепроверка develop@db3628e (clean detached worktree): AI_RND=... make check PASS (46 tmux checks, e2e PASS, safe-go-scan PASS); UI-037 PASS (регрессия закрыта), UI-004/UI-041 PASS; E2E-015 -count=3 PASS (96 c). Субагентские правки закрыты, флейки не воспроизводятся.
+DONE assistant 2026-12-21T09:36:22Z BUG 0052 fixed: follow-end pauses on manual scroll and resumes at end; SPEC REQ-TUI-014 strengthened; unit TestFollowEnd* and tmux UI-060 PASS; make check PASS 0.0.1+8a09cde; commit 5e968c4; no push (D-07)
