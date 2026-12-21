@@ -4246,6 +4246,30 @@
 
 ## 2026-12-21 [Пн] (AI-ассистент) <agent>
 
+- По указанию Автора «Удали все legacy. Они только путают» (ADR-0032,
+  `D-120`) удалены legacy-механизмы redaction: ключ/поле/дерево/алиас
+  `redaction.disable` (единственный конфиг — `redaction.policy:
+  ask|mask|send`, default `ask`; старый ключ — unknown-key warning,
+  в strict-config ошибка); алиас стиля `format` (только
+  `placeholder|surrogate`); двойное поведение `Mask`/`MaskForProvider`
+  (единый безопасный explicit+кандидаты с исключениями рабочего
+  контекста; безусловный legacy-`maskLocked` и неиспользуемые
+  `maskRequest`/`maskMessageProvider`/`maskJSON` удалены); preview при
+  `send` показывает только explicit-маскировку.
+- Обновлены `internal/redact`, `internal/core`, `internal/config`
+  (валидация/дерево/`docs_gen`), CLI/TUI (`status|policy|reset|preview`,
+  предупреждения/аудит, `doctor`/`diag`), руководства RU/EN, FAQ,
+  FEATURES (+PDF), man/help, скрипты tmux/PTY, реестры
+  (`CONFIG-SURFACE`, `TUI-CHECKS`, SKILL), SPEC-F/C/B/D/Q/T и трассировка,
+  тесты (`TestLegacyRedactionKeysRemoved`, обновление конфиг/CLI/TUI/e2e).
+- Проверки: `make check` (в чистом worktree без чужих артефактов),
+  `make test-race`, `make trace-check`, `make confdocs-check`,
+  `make config-matrix-check`, `make commands-check`, `make man-check`,
+  `make docs-i18n-check`, `make glossary-check`, tmux/PTY PASS. Push не
+  выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
 - По предложению Автора оформлен проектный скил работы с браузерами через
   MCP: `.agents/skills/we-browser-mcp/SKILL.md` — когда применять,
   предусловия и быстрая проверка (`we config mcp list/probe`,
