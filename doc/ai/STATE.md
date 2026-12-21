@@ -15,6 +15,27 @@
 
 ## Сделано
 
+- Хуки расширений `subagent_start`/`subagent_end` и короткий «пип»
+  расширения `beep` (2026-12-22, `D-131`, план `0091`, `WE-0095`,
+  `SPEC-D` §5.6): `Agent.subagentCall` (`internal/core/agent.go`) создаёт
+  sink при `SubagentEvents != nil || ExtensionEvent != nil` и эмитит
+  `subagent_start`/`subagent_end` в `Options.ExtensionEvent` (включая
+  `we run` без JSON-потока; payload `agent_id`/`agent_role`/`id`/
+  `parent_id`/`role`/`model`/`depth`/`status`/`step`/`max_steps`, у
+  `subagent_end` — `usage`) вне `subagentEmitMu`; расширение
+  `extensions/beep` 0.2.0 подписано на `agent_settled` (двойной тон,
+  `beep.wav`) и `subagent_end` (один короткий тон 880 Гц 0,16 с,
+  `pip.wav`, `pip_relpath`, `beep_test` `{"sound":"subagent"}`);
+  установленная копия `~/.we/ext/beep` обновлена; тесты
+  `TestBeepExtensionSubagentEndEvent`/`TestBeepExtensionInvokeSubagentPip`
+  (`pkg/ext/beep_extension_test.go`), `TestRun_SubagentExtensionHooks`
+  (`internal/core/subagent_events_test.go`),
+  `TestRunSubagentExtensionEvents` (`internal/cmd/ext_events_test.go`),
+  `TestAgentSettledSoundExtensionInvokesPaplay` (`internal/cmd/ext_sound_test.go`),
+  `E2E-017` (`e2e/sound_test.go`, фикстура `e2e/testdata/sound-notify`:
+  `subagent_end` → `pip.wav`, затем `agent_settled` → `beep.wav`);
+  живой прогон с двумя субагентами и реальным `paplay` (артефакт
+  `build/ext-beep-pip/`).
 - `BUG 0070` ИСПРАВЛЕН (2026-12-22): инструмент Lua-расширения без
   параметров (`schema = {type="object", properties={}}`, как в
   `extensions/beep`) пропускался с warning `has invalid schema:

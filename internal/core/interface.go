@@ -395,7 +395,8 @@ type Options struct {
 
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
-	// context*, provider_*, tool_*); nil disables extension dispatch.
+	// context*, provider_*, tool_*, subagent_start/end); nil disables
+	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;

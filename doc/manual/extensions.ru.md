@@ -541,6 +541,7 @@ Go-расширения должны предоставлять собранны
   `agent_start`, `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
   `message_update`, `message_end`, `tool_call`, `tool_result`,
   `tool_execution_start`, `tool_execution_update`, `tool_execution_end`,
+  `subagent_start`, `subagent_end`,
   `user_bash`, `context`, `context_with_system`,
   `before_provider_request`, `after_provider_response`,
   `provider_stream_event`, `model_select`, `thinking_level_select`,
@@ -550,6 +551,11 @@ Go-расширения должны предоставлять собранны
 — работа полностью завершена (после повторов, компакции и продолжений).
 Уведомления о завершении (звук, системные сообщения) подписывайте на
 `agent_settled` и используйте его `payload.reason`/`payload.error`.
+`subagent_start`/`subagent_end` приходят при запуске и завершении каждого
+субагента (`agent` tool), в том числе в `we run` без JSON-потока; payload
+содержит `agent_id`/`agent_role`/`id`/`parent_id`/`role`/`model`/`depth`/
+`status`/`step`/`max_steps`, у `subagent_end` также `usage`; короткий
+сигнал на завершение субагента подписывайте на `subagent_end`.
 
 Обработчики получают `event` и `payload`; полезная нагрузка содержит только
 идентификаторы, счётчики и несекретные поля. События `before_*`

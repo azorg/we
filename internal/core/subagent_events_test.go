@@ -117,6 +117,66 @@ func TestRun_SubagentEventsTagged(t *testing.T) {
 	}
 }
 
+// TestRun_SubagentExtensionHooks checks that subagent lifecycle events reach
+// Options.ExtensionEvent as subagent_start/subagent_end hooks (SPEC-D 5.6)
+// even when Options.SubagentEvents is disabled, carrying the subagent identity
+// and snapshot in the payload.
+func TestRun_SubagentExtensionHooks(t *testing.T) {
+	dir := t.TempDir()
+	fc := subagentEventsClient("one")
+	var hooks []struct {
+		name    string
+		payload map[string]any
+	}
+	runner := func(_ context.Context, req SubagentRequest) (string, error) {
+		if req.Emit == nil {
+			t.Fatalf("subagent %q has no event sink with ExtensionEvent set", req.ID)
+		}
+		req.Emit(Event{Type: EventTextDelta, Delta: "x", AgentRole: "helper"})
+		req.Emit(Event{Type: EventSubagentStart, AgentRole: "helper", Subagent: &SubagentInfo{ID: req.ID, Role: "helper", Status: "running"}})
+		req.Emit(Event{Type: EventSubagentEnd, AgentRole: "helper", Subagent: &SubagentInfo{
+			ID: req.ID, Role: "helper", Status: "done", Step: 2, MaxSteps: 10,
+			Usage: Usage{InputTokens: 3, OutputTokens: 4},
+		}})
+		return "sub result", nil
+	}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "parent/model", Mode: PermissionFullAccess, Client: fc, Subagents: runner,
+		ExtensionEvent: func(name string, payload map[string]any) {
+			if name != "subagent_start" && name != "subagent_end" {
+				return
+			}
+			hooks = append(hooks, struct {
+				name    string
+				payload map[string]any
+			}{name, payload})
+		},
+	}, "go")
+	if err != nil || res.Text != "done" {
+		t.Fatalf("Run = %q err=%v", res.Text, err)
+	}
+	if len(hooks) != 2 {
+		t.Fatalf("extension hooks = %+v, want subagent_start and subagent_end", hooks)
+	}
+	if hooks[0].name != "subagent_start" || hooks[1].name != "subagent_end" {
+		t.Fatalf("hook names = %q/%q, want subagent_start/subagent_end", hooks[0].name, hooks[1].name)
+	}
+	for i, hk := range hooks {
+		if hk.payload["id"] != "s1" || hk.payload["agent_id"] != "s1" || hk.payload["role"] != "helper" || hk.payload["agent_role"] != "helper" {
+			t.Errorf("hook %d payload identity = %+v", i, hk.payload)
+		}
+		if _, ok := hk.payload["usage"]; ok != (i == 1) {
+			t.Errorf("hook %d payload usage presence = %v, want %v: %+v", i, ok, i == 1, hk.payload)
+		}
+	}
+	if hooks[0].payload["status"] != "running" || hooks[1].payload["status"] != "done" {
+		t.Errorf("hook statuses = %v/%v, want running/done", hooks[0].payload["status"], hooks[1].payload["status"])
+	}
+	if usage, _ := hooks[1].payload["usage"].(map[string]any); usage["input_tokens"] != 3 || usage["output_tokens"] != 4 {
+		t.Errorf("subagent_end usage = %#v, want input_tokens=3 output_tokens=4", hooks[1].payload["usage"])
+	}
+}
+
 // TestRun_SubagentEventsDisabled checks that without Options.SubagentEvents the
 // subagent request carries no event sink and the run is unchanged.
 func TestRun_SubagentEventsDisabled(t *testing.T) {

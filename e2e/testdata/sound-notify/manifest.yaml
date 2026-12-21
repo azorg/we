@@ -1,13 +1,13 @@
 name: beep
-version: 0.1.0
+version: 0.2.0
 api_version: "1"
 runtime: lua
 description:
-  en: Two short beeps when the agent finishes
-  ru: Два коротких сигнала при завершении работы агента
+  en: Two short beeps when the agent finishes and one short pip when a subagent finishes
+  ru: Два коротких сигнала при завершении работы агента и один короткий «пип» при завершении субагента
 entry: main.lua
 permissions:
   exec: [paplay]
   secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]
 provides:
-  hooks: [agent_settled]
+  hooks: [agent_settled, subagent_end]

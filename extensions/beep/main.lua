@@ -1,16 +1,19 @@
--- Two short beeps when the agent settles after finishing its work
--- (agent_settled hook; agent_end only ends a low-level run).
+-- Completion and subagent notification beeps: two short tones when the agent
+-- settles after finishing its work (agent_settled hook; agent_end only ends a
+-- low-level run) and one short tone when a subagent finishes (subagent_end
+-- hook).
 -- Permissions: exec [paplay], secrets [XDG_RUNTIME_DIR, PULSE_SERVER],
 -- fs read/write [/run/user], storage true.
--- beep.wav is not committed: the extension generates it on first use in the
--- user runtime directory (see runtime_dir/sound_path below).
+-- beep.wav/pip.wav are not committed: the extension generates them on first
+-- use in the user runtime directory (see runtime_dir/sound_path below).
 
 ---Tunable extension parameters stored in ~/.we/ext-state/beep.json.
 ---@class BeepParams
 ---@field volume integer PulseAudio linear volume, 0 (silent) .. 65536 (100%)
 ---@field client_name string PulseAudio client name passed as --client-name
 ---@field fallback_runtime_dir string Runtime dir when XDG_RUNTIME_DIR is empty
----@field sound_relpath string Generated WAV path relative to the runtime dir
+---@field sound_relpath string Generated completion WAV path relative to the runtime dir
+---@field pip_relpath string Generated subagent pip WAV path relative to the runtime dir
 
 ---Default parameters seeded into we.storage on the first run.
 ---@type BeepParams
@@ -21,11 +24,14 @@ local DEFAULTS = {
   client_name = "we-beep",
   -- Runtime directory used when XDG_RUNTIME_DIR is not exported.
   fallback_runtime_dir = "/run/user/1000",
-  -- Generated sound file path relative to the runtime directory.
+  -- Generated completion sound file path relative to the runtime directory.
   sound_relpath = "beep.wav",
+  -- Generated subagent pip file path relative to the runtime directory.
+  pip_relpath = "pip.wav",
 }
 
----WAV generator constants: two 880 Hz tones, 0.16 s each, 0.18 s gap.
+---WAV generator constants: 880 Hz tones; the completion beep is two 0.16 s
+---tones with a 0.18 s gap, the subagent pip is one 0.16 s tone.
 ---@type integer
 local SAMPLE_RATE = 44100
 ---@type integer
@@ -39,9 +45,9 @@ local GAP_SECONDS = 0.18
 ---@type number
 local FADE_SECONDS = 0.005
 
----Cached path of the ensured beep.wav (nil until first play).
----@type string|nil
-local sound_cached = nil
+---Cached paths of the ensured sound files keyed by kind.
+---@type table<string, string>
+local sound_cached = {}
 
 ---Read one parameter from extension storage, falling back to DEFAULTS.
 ---@param name string
@@ -75,10 +81,11 @@ local function runtime_dir()
   return runtime
 end
 
----Resolve the generated WAV path from sound_relpath.
+---Resolve a generated WAV path from a path parameter name.
+---@param param string
 ---@return string
-local function sound_path()
-  return runtime_dir() .. "/" .. tostring(read_param("sound_relpath"))
+local function sound_path(param)
+  return runtime_dir() .. "/" .. tostring(read_param(param))
 end
 
 ---Return the PulseAudio server address for paplay --server.
@@ -124,31 +131,47 @@ local function tone(seconds)
   return table.concat(chunks)
 end
 
----Build a complete WAV file: two tones with a gap, 44.1 kHz mono 16-bit.
+---Wrap PCM frames into a complete 44.1 kHz mono 16-bit WAV file.
+---@param frames string
 ---@return string
-local function wav_bytes()
-  local frames = tone(TONE_SECONDS) .. string.rep("\000", math.floor(SAMPLE_RATE * GAP_SECONDS) * 2) .. tone(TONE_SECONDS)
+local function wav_file(frames)
   local data_size = #frames
   return "RIFF" .. u32(36 + data_size) .. "WAVEfmt " .. u32(16)
     .. u16(1) .. u16(1) .. u32(SAMPLE_RATE) .. u32(SAMPLE_RATE * 2) .. u16(2) .. u16(16)
     .. "data" .. u32(data_size) .. frames
 end
 
----Ensure beep.wav exists in the runtime dir, generating it on first use.
+---Build the completion WAV file: two tones with a gap.
 ---@return string
-local function ensure_sound()
-  if sound_cached ~= nil then
-    return sound_cached
+local function wav_bytes()
+  local frames = tone(TONE_SECONDS) .. string.rep("\000", math.floor(SAMPLE_RATE * GAP_SECONDS) * 2) .. tone(TONE_SECONDS)
+  return wav_file(frames)
+end
+
+---Build the subagent pip WAV file: one short tone.
+---@return string
+local function pip_bytes()
+  return wav_file(tone(TONE_SECONDS))
+end
+
+---Ensure a generated WAV exists in the runtime dir, creating it on first use.
+---@param kind string
+---@param param string
+---@param generator fun(): string
+---@return string
+local function ensure_sound(kind, param, generator)
+  if sound_cached[kind] ~= nil then
+    return sound_cached[kind]
   end
-  local path = sound_path()
+  local path = sound_path(param)
   local ok, existing = pcall(we.fs.read, path)
   if not ok or #existing < 44 then
-    local written, err = pcall(we.fs.write, path, wav_bytes())
+    local written, err = pcall(we.fs.write, path, generator())
     if not written then
       error("beep: cannot create " .. path .. ": " .. tostring(err))
     end
   end
-  sound_cached = path
+  sound_cached[kind] = path
   return path
 end
 
@@ -165,51 +188,69 @@ local function volume_arg()
   return "--volume=" .. tostring(volume)
 end
 
----Play the completion beep through paplay.
+---Play one sound kind ("completion" or "subagent") through paplay.
+---@param kind string
 ---@return table
-local function play()
+local function play(kind)
+  local path
+  if kind == "subagent" then
+    path = ensure_sound("subagent", "pip_relpath", pip_bytes)
+  else
+    kind = "completion"
+    path = ensure_sound("completion", "sound_relpath", wav_bytes)
+  end
   we.exec.run("paplay", {
     "--server=" .. server_addr(),
     "--client-name=" .. tostring(read_param("client_name")),
     volume_arg(),
-    ensure_sound(),
+    path,
   })
-  return {beeped = true}
+  return {beeped = true, sound = kind}
 end
 
----Register the beep_test smoke tool and the agent_settled hook.
+---Register the beep_test smoke tool and the notification hooks.
 ---@return table
 function register()
   seed_params()
   return {
     tools = {{
       name = "beep_test",
-      description = "Play the completion beep now (smoke test)",
+      description = "Play a beep now (smoke test; args.sound='subagent' plays the short pip)",
       schema = {type = "object", properties = {}},
     }},
     commands = {},
-    hooks = {"agent_settled"},
+    hooks = {"agent_settled", "subagent_end"},
   }
 end
 
----Dispatch tool/command invocations; beep_test plays the beep now.
+---Dispatch tool/command invocations; beep_test plays a beep now.
 ---@param name string
 ---@param args table
 ---@return table
 function invoke(name, args)
   if name == "beep_test" then
-    return play()
+    local sound = nil
+    if type(args) == "table" then
+      sound = args.sound
+    end
+    if sound == "subagent" then
+      return play("subagent")
+    end
+    return play("completion")
   end
   return {}
 end
 
----Handle lifecycle events; agent_settled plays the completion beep.
+---Handle lifecycle events; agent_settled plays the completion beep and
+---subagent_end plays one short pip for the finished subagent.
 ---@param name string
 ---@param payload any
 ---@return nil
 function event(name, payload)
   if name == "agent_settled" then
-    play()
+    play("completion")
+  elseif name == "subagent_end" then
+    play("subagent")
   end
 end
 

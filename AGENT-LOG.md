@@ -5469,3 +5469,57 @@
   `thinking_tab_width_test.go`, к TD-009 не относится); `make build`
   PASS; живой прогон PASS.
 - Push не выполнялся (`D-07`).
+
+## 2026-12-22 [Вт] (AI-ассистент) <ext-beep-pip> — хуки `subagent_start`/`subagent_end` и «пип» расширения `beep` (D-131, план 0091)
+
+- Указания Автора: «Да, хочу один короткий сигнал при завершении работы
+  субагента. Реализуй данное расширение (в репозитории проекта и в
+  домашнем каталоге we). Проведи тест, запусти пару субагентов и я хочу
+  услышать одиночные "пип"». До этого проверено (временный пробный тест,
+  удалён; артефакт `build/beep-probe/probe.log`): при 2 последовательных
+  и 2 параллельных субагентах `paplay` вызывался ровно один раз — на
+  `agent_settled` главного агента (события субагентов в расширения не
+  доставлялись), «два тона» — это один двойной `beep.wav`.
+- Контракт (`SPEC-D` §5.6, `D-131`): `Agent.subagentCall`
+  (`internal/core/agent.go`) возвращает sink субагента при
+  `SubagentEvents != nil || ExtensionEvent != nil` и эмитит
+  `subagent_start`/`subagent_end` в `Options.ExtensionEvent` вне
+  `subagentEmitMu`; payload `agent_id`/`agent_role`/`id`/`parent_id`/
+  `role`/`model`/`depth`/`status`/`step`/`max_steps`, у `subagent_end` —
+  `usage`; работает и в `we run` без JSON-потока (`SubagentEvents == nil`),
+  и для вложенных субагентов через основной sink; `Options.ExtensionEvent`
+  doc обновлён.
+- Расширение `extensions/beep` 0.2.0 (`main.lua`, `manifest.yaml`,
+  `README.md`): хуки `agent_settled` (прежний двойной тон, `beep.wav`) и
+  `subagent_end` (один тон 880 Гц 0,16 с — `pip.wav`, 14 156 байт, параметр
+  `pip_relpath`); `play(kind)`, `ensure_sound(kind, param, generator)`,
+  `beep_test` `{"sound":"subagent"}`; копия установлена в
+  `~/.we/ext/beep` (`we ext lint`/`test` PASS); `~/.we/ext-state/beep.json`
+  дополняется `pip_relpath` при следующем старте (fallback уже в defaults).
+- Тесты: `pkg/ext/beep_extension_test.go` (`TestBeepExtensionSubagentEndEvent`,
+  `TestBeepExtensionInvokeSubagentPip`, `pip.wav` размер/SHA-256
+  `7eb89e76…`, манифест/register/defaults с `subagent_end`/`pip_relpath`),
+  `internal/core/subagent_events_test.go` (`TestRun_SubagentExtensionHooks`),
+  `internal/cmd/ext_events_test.go` (`TestRunSubagentExtensionEvents` —
+  полный `we run` с mock-провайдером, ролью и субагентом; `testEventHookList`
+  дополнен), `internal/cmd/ext_sound_test.go` (`subagent_end` → `pip.wav`),
+  `e2e/sound_test.go` + фикстура `e2e/testdata/sound-notify` (`subagent_end`
+  → `pip.wav`, `E2E-017`: субагентный прогон — 2 вызова `paplay`:
+  `pip.wav` до `beep.wav`), `doc/ai/qa/E2E-MATRIX.tsv` (`E2E-017`).
+- Живой прогон: `build/ext-beep-pip/run_demo.sh` — `we run` (mock-провайдер,
+  роль `helper`, два последовательных субагента `agent`, расширение —
+  установленная копия `~/.we/ext/beep` через symlink, реальный `paplay`,
+  PulseAudio): вывод `[tool] agent` ×2 + `all done`, создан
+  `/run/user/1000/pip.wav` (14 156 байт); слышны два одиночных «пип» и
+  финальный двойной сигнал; лог `build/ext-beep-pip/live.log`.
+- Документы: `SPEC-D` §5.6 (события/payload/semantics), `doc/manual/extensions.{ru,en}.md`,
+  `.agents/skills/we-ext-sound-notify/SKILL.md`, `TRACE-MAP.tsv`/`TRACE.tsv`
+  (`REQ-EXT-001`, `REQ-AGENT-005`), `DECISIONS.md` `D-131`, план
+  `0091.plan-subagent-ext-events-beep.md`, `plans/README.md`, `STATE.md`.
+- Проверки: `go test ./pkg/ext ./internal/core ./internal/cmd ./e2e`
+  профильные PASS; `make blanklines-check` PASS; `spectrace -write`
+  (250 строк; FAIL=1/PARTIAL=1 — чужие WIP `INV-CFG-002`/`REQ-TUI-037`,
+  не наши); полный `make check` — см. ниже.
+- Остаток: коалесценции одновременных параллельных субагентов нет (в Lua
+  нет часов) — по одному «пипу» на субагента; звук для
+  `error`/`timeout` отдельно не выделен. Push не выполнялся (`D-07`).

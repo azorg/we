@@ -918,7 +918,9 @@ func (a *Agent) executeToolBatch(ctx context.Context, toolUses []llm.ContentBloc
 // nested run passes "<parent id>." and gets "s1.1", "s1.2", ...). The sink tags
 // each subagent event with that identifier unless the event already carries
 // one, then forwards it to Options.SubagentEvents (nil when subagent events are
-// disabled).
+// disabled) and emits the subagent_start/subagent_end extension hooks for
+// Options.ExtensionEvent (SPEC-D 5.6). The sink is nil only when both consumers
+// are disabled.
 func (a *Agent) subagentCall() (string, func(Event)) {
 	prefix := a.opts.SubagentIDPrefix
 	if prefix == "" {
@@ -926,17 +928,68 @@ func (a *Agent) subagentCall() (string, func(Event)) {
 	}
 	id := prefix + strconv.FormatInt(a.subagentSeq.Add(1), 10)
 	events := a.opts.SubagentEvents
-	if events == nil {
+	hooks := a.opts.ExtensionEvent
+	if events == nil && hooks == nil {
 		return id, nil
 	}
 	return id, func(ev Event) {
 		if ev.AgentID == "" {
 			ev.AgentID = id
 		}
-		a.subagentEmitMu.Lock()
-		events(ev)
-		a.subagentEmitMu.Unlock()
+		if events != nil {
+			a.subagentEmitMu.Lock()
+			events(ev)
+			a.subagentEmitMu.Unlock()
+		}
+		if hooks == nil {
+			return
+		}
+		switch ev.Type {
+		case EventSubagentStart:
+			a.emitExtension("subagent_start", subagentHookPayload(ev))
+		case EventSubagentEnd:
+			a.emitExtension("subagent_end", subagentHookPayload(ev))
+		}
 	}
+}
+
+// subagentHookPayload converts a subagent lifecycle event into the flat
+// payload of the subagent_start/subagent_end extension hooks (SPEC-D 5.6).
+func subagentHookPayload(ev Event) map[string]any {
+	payload := map[string]any{}
+	if ev.AgentID != "" {
+		payload["agent_id"] = ev.AgentID
+	}
+	if ev.AgentRole != "" {
+		payload["agent_role"] = ev.AgentRole
+	}
+	info := ev.Subagent
+	if info == nil {
+		return payload
+	}
+	payload["id"] = info.ID
+	payload["parent_id"] = info.ParentID
+	payload["role"] = info.Role
+	payload["model"] = info.Model
+	payload["depth"] = info.Depth
+	payload["status"] = info.Status
+	payload["step"] = info.Step
+	payload["max_steps"] = info.MaxSteps
+	if ev.Type == EventSubagentEnd {
+		payload["usage"] = map[string]any{
+			"input_tokens":   info.Usage.InputTokens,
+			"output_tokens":  info.Usage.OutputTokens,
+			"total_tokens":   info.Usage.TotalTokens,
+			"request_bytes":  info.Usage.RequestBytes,
+			"response_bytes": info.Usage.ResponseBytes,
+			"duration_ms":    info.Usage.DurationMs,
+			"energy_kwh":     info.Usage.EnergyKWh,
+			"cost":           info.Usage.Cost,
+			"cost_known":     info.Usage.CostKnown,
+			"currency":       info.Usage.Currency,
+		}
+	}
+	return payload
 }
 
 func (a *Agent) executeToolWithHooks(ctx context.Context, call llm.ContentBlock) llm.ContentBlock {

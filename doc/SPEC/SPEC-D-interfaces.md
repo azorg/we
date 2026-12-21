@@ -449,6 +449,7 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `agent_end`, `agent_settled`, `turn_start`, `turn_end`, `message_start`,
 `message_update`, `message_end`, `tool_execution_start`,
 `tool_execution_update`, `tool_execution_end`, `tool_call`, `tool_result`,
+`subagent_start`, `subagent_end`,
 `user_bash`, `input`, `context`, `context_with_system`,
 `before_provider_request`, `after_provider_response`,
 `provider_stream_event`, `model_select`, `thinking_level_select`,
@@ -456,7 +457,12 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 одного низкоуровневого запуска агента; `agent_settled` — работа полностью
 завершена (после повторов, компакции, продолжений и очередей), и только по
 нему расширения-уведомления о завершении MUST подавать сигнал (например,
-звук). Обработчики получают `event` и `ctx`; могут
+звук). `subagent_start`/`subagent_end` — запуск и завершение одного
+субагента (`agent` tool, включая вложенных; `status` —
+`running`/`done`/`error`/`timeout`/`aborted`), доставляются расширениям и
+без JSON-потока событий (`Options.SubagentEvents`); уведомления о
+завершении субагента (например, короткий сигнал) подписываются на
+`subagent_end`. Обработчики получают `event` и `ctx`; могут
 изменять/дополнять контекст/результат в пределах контракта; ошибки не
 роняют ядро (лог + событие). Payload-контракт: `input.prompt`;
 `session_*.session_id`/`workdir`/`model`/`reason`; `project_trust.workdir`/
@@ -466,7 +472,10 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `checkpoint_steps`/`steps`/`tool_calls`/`text`;
 `agent_end.model`/`error`; `agent_settled.model`/`reason`/`error`/`steps`/`windows`/`tool_calls`/
 `retries`/`compactions`/`token_continuations`/`duration_ms` (расширение
-`core.Outcome`); `finalization_fallback.reason`
+`core.Outcome`); `subagent_start`/`subagent_end.agent_id`/`agent_role`/`id`/
+`parent_id`/`role`/`model`/`depth`/`status`/`step`/`max_steps` (`subagent_end`
+дополнительно несёт `usage` — снимок расхода субагента);
+`finalization_fallback.reason`
 (`step_limit`|`progress_stall`)/`step`/`max_steps`/`text` (для застоя —
 `repeats`/`tools`; `message_end`/`turn_end` при финализации несут
 `reason`); `flag.name`/`value`.

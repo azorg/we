@@ -1,11 +1,17 @@
 -- Two short beeps when the agent settles after finishing its work
--- (agent_settled hook; agent_end only ends a low-level run).
+-- (agent_settled hook; agent_end only ends a low-level run) and one short pip
+-- when a subagent finishes (subagent_end hook).
 -- Permissions: exec [paplay], secrets [HOME, XDG_RUNTIME_DIR, PULSE_SERVER].
 
----Resolve the fixture WAV path under $HOME/.we/ext/beep.
+---Resolve the fixture WAV path under $HOME/.we/ext/beep for one sound kind.
+---@param kind string
 ---@return string
-local function sound_path()
-  return we.secrets.get("HOME") .. "/.we/ext/beep/beep.wav"
+local function sound_path(kind)
+  local name = "beep.wav"
+  if kind == "subagent" then
+    name = "pip.wav"
+  end
+  return we.secrets.get("HOME") .. "/.we/ext/beep/" .. name
 end
 
 ---Return the PulseAudio server address for paplay --server.
@@ -20,14 +26,19 @@ local function server_addr()
   return "unix:" .. we.secrets.get("XDG_RUNTIME_DIR") .. "/pulse/native"
 end
 
----Play the completion beep through paplay.
+---Play one fixture sound through paplay.
+---@param kind string
 ---@return table
-local function play()
-  we.exec.run("paplay", {"--server=" .. server_addr(), "--client-name=we-beep", sound_path()})
-  return {beeped = true}
+local function play(kind)
+  if kind == "subagent" then
+    we.exec.run("paplay", {"--server=" .. server_addr(), "--client-name=we-beep", sound_path("subagent")})
+    return {beeped = true, sound = "subagent"}
+  end
+  we.exec.run("paplay", {"--server=" .. server_addr(), "--client-name=we-beep", sound_path("completion")})
+  return {beeped = true, sound = "completion"}
 end
 
----Register the beep_test smoke tool and the agent_settled hook.
+---Register the beep_test smoke tool and the notification hooks.
 ---@return table
 function register()
   return {
@@ -37,7 +48,7 @@ function register()
       schema = {type = "object", properties = {}},
     }},
     commands = {},
-    hooks = {"agent_settled"},
+    hooks = {"agent_settled", "subagent_end"},
   }
 end
 
@@ -47,18 +58,24 @@ end
 ---@return table
 function invoke(name, args)
   if name == "beep_test" then
-    return play()
+    if type(args) == "table" and args.sound == "subagent" then
+      return play("subagent")
+    end
+    return play("completion")
   end
   return {}
 end
 
----Handle lifecycle events; agent_settled plays the completion beep.
+---Handle lifecycle events; agent_settled plays the completion beep and
+---subagent_end plays the short subagent pip.
 ---@param name string
 ---@param payload any
 ---@return nil
 function event(name, payload)
   if name == "agent_settled" then
-    play()
+    play("completion")
+  elseif name == "subagent_end" then
+    play("subagent")
   end
 end
 

@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -110,6 +111,10 @@ func case017(r *runner) (string, error) {
 	if err := writeSoundBeepWAV(beepWAV); err != nil {
 		return "", err
 	}
+	pipWAV := filepath.Join(extDir, "pip.wav")
+	if err := writeSoundBeepWAV(pipWAV); err != nil {
+		return "", err
+	}
 	runtimeDir := filepath.Join(r.root, "runtime")
 	if err := os.MkdirAll(runtimeDir, 0o755); err != nil {
 		return "", err
@@ -186,7 +191,67 @@ func case017(r *runner) (string, error) {
 	if !strings.Contains(string(runLog), "CWD="+r.ws) {
 		return "", fmt.Errorf("run stub CWD = %s", runLog)
 	}
-	return "Lua agent_settled extension played beep via stubbed paplay with explicit PulseAudio server", nil
+	if err := os.Remove(logPath); err != nil {
+		return "", err
+	}
+
+	// A subagent run plays one short pip when the subagent finishes and the
+	// completion beep when the main agent settles (subagent_end hook).
+	roleDir := filepath.Join(agentDir, "agents")
+	if err := os.MkdirAll(roleDir, 0o755); err != nil {
+		return "", err
+	}
+	role := "---\nname: helper\ndescription: child helper role\nmodel: mock/child\n---\nCHILD-ROLE-PROMPT\n"
+	if err := os.WriteFile(filepath.Join(roleDir, "helper.md"), []byte(role), 0o644); err != nil {
+		return "", err
+	}
+	var mu sync.Mutex
+	parentCalls := 0
+	sub := newMockHTTP(r.t, func(req mockRequest, w http.ResponseWriter, _ *http.Request) {
+		if strings.Contains(req.Body, "CHILD-ROLE-PROMPT") {
+			anthropicText(w, "child-ok")
+			return
+		}
+		mu.Lock()
+		parentCalls++
+		n := parentCalls
+		mu.Unlock()
+		if n == 1 {
+			anthropicTool(w, "agent", `{"prompt":"nested task","role":"helper"}`)
+			return
+		}
+		anthropicText(w, "parent-final")
+	})
+	models := modelsYAML("mock/m1", anthropicProviderYAML("mock", sub.srv.URL, "E2E_KEY", "m1", "child"))
+	if err := os.WriteFile(filepath.Join(agentDir, "models.yaml"), []byte(models), 0o600); err != nil {
+		return "", err
+	}
+	res = r.runRaw(r.ws, "", extra, "run", "--full-access", "--no-session", "--model", "mock/m1", "parent task")
+	if err := mustCode(res, 0, "subagent run"); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(res.Stdout) != "parent-final" {
+		return "", fmt.Errorf("subagent run stdout = %q", res.Stdout)
+	}
+	subLog, err := os.ReadFile(logPath)
+	if err != nil {
+		return "", fmt.Errorf("paplay stub log after subagent run: %w", err)
+	}
+	if got := strings.Count(string(subLog), "ARGS:"); got != 2 {
+		return "", fmt.Errorf("paplay invoked %d times on subagent run, want 2: %s", got, subLog)
+	}
+	pipIdx := strings.Index(string(subLog), "["+pipWAV+"]")
+	beepIdx := strings.Index(string(subLog), "["+beepWAV+"]")
+	if pipIdx < 0 {
+		return "", fmt.Errorf("subagent run did not play pip.wav on subagent_end: %s", subLog)
+	}
+	if beepIdx < 0 {
+		return "", fmt.Errorf("subagent run did not play beep.wav on agent_settled: %s", subLog)
+	}
+	if pipIdx > beepIdx {
+		return "", fmt.Errorf("subagent pip played after completion beep: %s", subLog)
+	}
+	return "Lua agent_settled/subagent_end extension played completion beep and subagent pip via stubbed paplay with explicit PulseAudio server", nil
 }
 
 // EOF: "sound_test.go"
