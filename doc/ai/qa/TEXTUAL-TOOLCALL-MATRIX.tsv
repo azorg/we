@@ -1,0 +1,33 @@
+ID	Семейство	Бар	Размещение	Параметры	Дефектность	Тип ответа	Статус	Примечание
+TC-001	XML	нет	весь ответ	строки	валидный	text	PASS	<tool_calls> канонический, 2 вызова
+TC-002	XML	нет	пояснение перед конвертом	строки	валидный	text	PASS	префикс сохраняется
+TC-003	XML	нет	весь ответ	XML-сущности	валидный	text	PASS	&lt;/&gt;/&amp;/&quot;/&apos; декодируются
+TC-004	XML	нет	весь ответ	пустой self-closing	валидный	text	PASS	<parameter .../>
+TC-005	XML	нет	весь ответ	дубликат	невалидный	text	PASS	duplicate parameter → ошибка
+TC-006	XML	нет	весь ответ	нет закрытия конверта	невалидный	text	PASS	unterminated envelope
+TC-007	XML	нет	весь ответ	нет закрытия parameter	невалидный	text	PASS	unterminated parameter
+TC-008	XML	нет	весь ответ	текст после конверта	невалидный	text	PASS	trailing text → ошибка
+TC-009	XML	нет	весь ответ	неизвестный корень	невалидный	text	PASS	function_call → unknown root
+TC-010	XML	нет	в прозе	обычный текст	обычный текст	text	PASS	упоминание тегов остаётся текстом
+TC-011	XML	нет	fenced code	обычный текст	обычный текст	text	PASS	пример в ``` не конверт
+TC-012	DSML	1 fullwidth	весь ответ	строки	валидный	text	PASS	<｜DSML｜ calls>
+TC-013	DSML	2 fullwidth	весь ответ	строки	валидный	text	PASS	061637/062029 форма
+TC-014	DSML	3 fullwidth	весь ответ	строки	валидный	text	PASS	серия любого числа
+TC-015	DSML	1 ASCII |	весь ответ	строки	валидный	text	PASS	<|DSML|
+TC-016	DSML	2 ASCII ||	весь ответ	строки	валидный	text	PASS	<||DSML||>
+TC-017	DSML	смешанные + пробелы	весь ответ	строки	валидный	text	PASS	пробелы вокруг маркера
+TC-018	DSML	2 fullwidth	пояснение перед конвертом	строки	валидный	text	PASS	061637: пояснение + двойной бар
+TC-019	DSML	2 fullwidth	пояснение в той же строке	строки	валидный	text	PASS	префикс до маркера
+TC-020	DSML	1 fullwidth	весь ответ	raw <, >, &	валидный	text	PASS	сырые значения без XML-декодирования
+TC-021	DSML	1 fullwidth	весь ответ	self-closing пустой	валидный	text	PASS	пустой параметр
+TC-022	DSML	2 fullwidth	весь ответ	несколько invoke	валидный	text	PASS	edit + bash подряд
+TC-023	DSML	2 fullwidth	весь ответ	нет закрытия конверта	невалидный	text	PASS	unterminated envelope → ошибка
+TC-024	DSML	1 fullwidth	весь ответ	дубликат параметра	невалидный	text	PASS	duplicate parameter → ошибка
+TC-025	DSML	1 fullwidth	весь ответ	нет name у invoke	невалидный	text	PASS	missing name → ошибка
+TC-026	DSML	1 fullwidth	весь ответ	пустой конверт	невалидный	text	PASS	envelope contains no calls → ошибка
+TC-027	DSML	2 fullwidth	весь ответ	текст после конверта	невалидный	text	PASS	trailing text → ошибка
+TC-028	DSML	2 fullwidth	streaming text_delta	строки	валидный	stream	PASS	разбиение на любые чанки эквивалентно целому
+TC-029	DSML	2 fullwidth	streaming text_delta	нет закрытия	невалидный	stream	PASS	ошибка без стрима сырой разметки
+TC-030	XML	нет	streaming text_delta	строки	валидный	stream	PASS	streaming эквивалентен полному ответу
+TC-031	DSML	2 fullwidth	все 4 провайдера	строки	валидный	text+stream	PASS	Anthropic/OpenAI/Google/Ollama нормализуют на границе
+TC-032	DSML	2 fullwidth	core guard	строки	остаточный маркер	text	PASS	core fail-loud без повторного исполнения

@@ -1,0 +1,1 @@
+Plan ready: <tool_calls><tool_invoke name="ls"><parameter name="path">.</parameter></tool_invoke></tool_calls>

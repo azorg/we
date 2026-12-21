@@ -1,0 +1,1 @@
+<｜DSML｜ calls><｜DSML｜ invoke name="bash"><｜DSML｜ parameter name="command" string="true">a</｜DSML｜ parameter><｜DSML｜ parameter name="command" string="true">b</｜DSML｜ parameter></｜DSML｜ invoke></｜DSML｜ calls>

@@ -491,6 +491,13 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			if finalizing && ctx.Err() == nil {
 				return a.stepLimitFallback(usage, step, finalizationCauseProviderError, err, emit), nil
 			}
+			if resp != nil && resp.Usage != nil {
+				usage = addUsage(usage, resp.Usage)
+				usage.ResponseBytes += resp.WireBytes
+				usage.DurationMs += callDur.Milliseconds()
+				usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
+				emit(Event{Type: EventUsage, Usage: usage})
+			}
 			return a.result("", usage), err
 		}
 		inTok, outTok, _, _ := usageCounts(resp.Usage)
@@ -523,6 +530,11 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 			a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
 			return a.result(text, usage), nil
 		}
+		coerced, cerr := a.coerceTextualToolCalls(resp.Content)
+		if cerr != nil {
+			return a.result("", usage), textualToolCallError(cerr)
+		}
+		resp.Content = coerced
 		maskedAssistant := maskMessage(a.re, llm.Message{Role: "assistant", Content: resp.Content})
 		var toolUses []llm.ContentBlock
 		for _, block := range resp.Content {
@@ -533,6 +545,11 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		if resp.StopReason == "max_tokens" {
 			text := a.re.Unmask(resp.Text())
 			truncations++
+			if len(toolUses) == 0 {
+				if terr := llm.TextualToolCallMarkupError(text); terr != nil {
+					return a.result("", usage), textualToolCallError(terr)
+				}
+			}
 			if len(toolUses) > 0 {
 				sanitized, calls := sanitizeTruncatedToolCalls(maskedAssistant)
 				a.messages = append(a.messages, sanitized)
@@ -590,14 +607,8 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		}
 		assistantMessage := maskedAssistant
 		if len(toolUses) == 0 {
-			recovered, detected, recoverErr := a.parseRecoveredTextualToolCalls(text)
-			if detected {
-				if recoverErr != nil {
-					return a.result("", usage), fmt.Errorf("core: model returned textual tool-call markup instead of structured tool_use; not executed: %w", recoverErr)
-				}
-				toolUses = recovered
-				assistantMessage = a.assistantMessageWithTextualToolCalls(resp.Content, recovered)
-				text = ""
+			if terr := llm.TextualToolCallMarkupError(text); terr != nil {
+				return a.result("", usage), textualToolCallError(terr)
 			}
 		}
 		a.messages = append(a.messages, assistantMessage)

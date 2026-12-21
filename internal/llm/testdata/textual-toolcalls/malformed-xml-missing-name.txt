@@ -1,0 +1,1 @@
+<tool_calls><tool_invoke><parameter name="x">1</parameter></tool_invoke></tool_calls>

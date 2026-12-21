@@ -1,0 +1,25 @@
+File	Family	Placement	Expect	Calls	Note
+061637.dsml-double-bar-prefix.txt	dsml	prefix-explanation	ok	edit,bash	incident 061637 exact shape
+062029.dsml-double-bar.txt	dsml	whole-text	ok	bash	incident 062029 exact shape
+xml-entities-two-calls.txt	xml	whole-text	ok	write,bash	XML entities decoded
+dsml-single-bar.txt	dsml	whole-text	ok	write,write	single bar, raw values, self-closing param
+dsml-three-bars.txt	dsml	whole-text	ok	ls	three bars
+dsml-ascii-one-bar.txt	dsml	whole-text	ok	bash	ASCII single bar
+dsml-ascii-two-bars.txt	dsml	whole-text	ok	read	ASCII double bar
+dsml-spaces-mixed-bars.txt	dsml	whole-text	ok	ls	mixed bars and spaces
+xml-same-line-prefix.txt	xml	prefix-same-line	ok	ls	prefix text before envelope
+ordinary-prose-tags.txt	xml	prose	text	-	prose example with tags
+fenced-code-tags.txt	xml	fenced	text	-	fenced code example
+ordinary-prose-dsml.txt	dsml	prose	text	-	prose mention of marker
+malformed-xml-unterminated.txt	xml	whole-text	error	-	unterminated XML envelope
+malformed-xml-trailing.txt	xml	whole-text	error	-	trailing non-whitespace
+malformed-xml-duplicate-param.txt	xml	whole-text	error	-	duplicate parameter
+malformed-xml-missing-name.txt	xml	whole-text	error	-	missing invoke name
+malformed-xml-empty.txt	xml	whole-text	error	-	empty envelope
+malformed-xml-unterminated-param.txt	xml	whole-text	error	-	unterminated parameter
+malformed-xml-unknown-root.txt	xml	whole-text	error	-	unsupported root tag
+malformed-dsml-unterminated.txt	dsml	whole-text	error	-	unterminated DSML envelope
+malformed-dsml-duplicate-param.txt	dsml	whole-text	error	-	duplicate DSML parameter
+malformed-dsml-missing-name.txt	dsml	whole-text	error	-	missing DSML invoke name
+malformed-dsml-empty.txt	dsml	whole-text	error	-	empty DSML envelope
+malformed-dsml-trailing.txt	dsml	whole-text	error	-	trailing text after DSML

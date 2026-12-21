@@ -1395,42 +1395,53 @@ pi/opencode/codewhale.
   `WE_OFFLINE` MUST по-прежнему блокировать не-loopback цели до прокси.
   Проверка: `TestConfigResolveProxyPriority`, mock HTTP- и SOCKS5-прокси
   (авторизация/анонимно/ошибки), `AC-CFG-10`.
-- `REQ-LLM-016 (MUST)` **Текстовые tool-call конверты не завершают ход
-  молча.** Если ответ модели не содержит структурированных `tool_use`
-  блоков, но весь его текст (без учёта ведущих/замыкающих пробелов)
-  представляет собой распознаваемый текстовый конверт вызова
-  инструментов — XML `<tool_calls><tool_invoke name="..."><parameter
-  name="...">...</parameter></tool_invoke></tool_calls>` или DSML
-  `<｜DSML｜ calls><｜DSML｜ invoke name="..."><｜DSML｜ parameter
-  name="..." string="true">...</｜DSML｜ parameter></｜DSML｜ invoke>
-  </｜DSML｜ calls>` (полные `｜` U+FF5C; ASCII `<|DSML|` допускается), —
-  ядро MUST NOT принимать этот текст за финальный ответ и завершать ход:
-  валидные вызовы MUST нормализоваться в структурированные `tool_use`
-  блоки с уникальными `id`, JSON-аргументами (для XML — значения
-  параметров с XML-сущностями `&lt;`/`&gt;`/`&amp;`/`&quot;`/`&apos;`;
-  для DSML — сырые значения без XML-декодирования; типы по JSON Schema
-  инструмента) и проходить обычные permission/approval,
-  redaction и лимиты; сырой конверт MUST NOT попадать в историю как
-  финальный текст (в `EventTurnEnd.Delta` для такого хода пусто), а
-  TUI MUST NOT сохранять уже стримленный текст конверта как ответ.
-  Если конверт распознан, но неполон/некорректен/неподдерживается
-  (нет закрывающего тега, нет `name`, дубли параметров, неизвестный
-  корневой тег, превышение лимитов размера/числа вызовов/параметров),
-  ядро MUST вернуть явную ошибку (`error: core: model returned textual
-  tool-call markup ...; not executed: ...`) без исполнения вызовов,
-  сохраняя usage и частичную историю. Текст, где такие теги являются
-  обычным примером/фрагментом (не весь ответ — конверт), MUST
-  обрабатываться как обычный финальный ответ. Проверка:
-  `TestParseTextualToolCallEnvelope`,
-  `TestParseTextualToolCallEnvelopeBoundaries`,
-  `TestCoerceTextualParameter`, `TestRunRecoversTextualToolCalls`,
+- `REQ-LLM-016 (MUST)` **Текстовые tool-call конверты нормализуются на
+  границе LLM-слоя и не завершают ход молча.** Текстовая разметка
+  tool-call, полученная от модели/шлюза в `text`-блоке ответа (XML
+  `<tool_calls><tool_invoke name="..."><parameter name="...">...</parameter>
+  </tool_invoke></tool_calls>` или DSML-конверт с маркером `<` + серия
+  `｜` (U+FF5C) / `|` любого числа вокруг `DSML` + ` calls>`/` invoke>`/
+  `parameter>` с пробелами вокруг маркера, включая повторы `<｜｜DSML｜｜` и
+  ASCII `<||DSML||>`), MUST нормализоваться в структурные `tool_use`-блоки
+  (`ContentBlock.Textual=true`) на границе `internal/llm` до попадания в
+  `internal/core`/TUI/историю — во всех 4 провайдерах (`anthropic`,
+  `openai-completions`, `google`, `ollama`) и в обоих путях (полный ответ и
+  streaming `text_delta`). Распознавание MUST быть структурным (разбор
+  тегов/серии баров), а не перечислением литералов наблюдавшихся форм:
+  конверт — последний блок текста (ведущее пояснение сохраняется как
+  обычный текст; после закрывающего тега допускаются только пробелы);
+  XML-сущности декодируются, DSML-значения сырые, пустой параметр
+  (`/>`/`</parameter>`) допустим, дубли параметров — ошибка; значения
+  параметров передаются JSON-строками, типы по JSON Schema инструмента
+  приводит `internal/core` на обычном пути `tool_use` с теми же
+  permission/approval/redaction/лимитами. Уникальные `id`
+  (`call_text_<seq>_<n>`) не пересекаются с существующими; повторное
+  исполнение исключено (узкий восстановитель в `core` удалён, остался
+  fail-loud guard). Лимиты (1 MiB на конверт, 64 вызова, 128 параметров) и
+  некорректный/неполный/неподдерживаемый конверт (нет закрытия, нет
+  `name`, неизвестный тег/корень, обрыв по `max-tokens`, превышение
+  лимитов) MUST давать явную ошибку `llm:`/`core:` без исполнения и без
+  коммита сырого конверта; остаточный маркер в тексте ассистента в `core`
+  — явная ошибка (fail-loud), а не финальный ответ. Сырая разметка MUST
+  NOT стримиться (holdback-гейт со сбросом при опровержении кандидата) и
+  MUST NOT попадать в транскрипт/историю; результат streaming при любом
+  разбиении на чанки эквивалентен не-streaming ответу (блоки, id,
+  параметры). Обычный текст с примером тегов (проза, fenced code) MUST
+  оставаться финальным ответом. Наблюдаемость: события/лог
+  `llm.textual_tool_call`/`llm.textual_tool_call_error` без значений
+  аргументов. Проверка: корпус `internal/llm/testdata/textual-toolcalls/`
+  (`TestTextualToolCallCorpus*`), матрица
+  `doc/ai/qa/TEXTUAL-TOOLCALL-MATRIX.tsv`, гейты
+  `make textual-toolcall-check`, `FuzzTextualToolCallNormalize`,
+  `TestTextualToolCallStreamEquivalence`,
+  `TestTextualToolCallProviderNormalization`,
+  `TestTextualToolCallLimits`, `TestRunRecoversTextualToolCalls`,
+  `TestRunCoercesTextualToolCallParameters`,
+  `TestRunRawTextualToolCallIsNotSilentlyFinal`,
   `TestRunMalformedTextualToolCallIsExplicitError`,
-  `TestParseDSMLTextualToolCallEnvelope`,
-  `TestParseDSMLTextualToolCallEnvelopeBoundaries`,
-  `TestRunRecoversDSMLTextualToolCalls`,
   `TestRunMalformedDSMLTextualToolCallIsExplicitError`,
-  `TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, `UI-046`,
-  `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`.
+  `TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, `AC-LLM-01`,
+  `UI-046`, `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`, ADR-0029.
 
 ### 4.6. Сессии и контекст
 
@@ -1624,6 +1635,26 @@ pi/opencode/codewhale.
   двуязычной (RU/EN): API-справочник, манифест, примеры для prompt/MCP/
   skill/Go/Lua/Python, рецепты «одного промпта», диагностика ошибок.
   Проверка: входит в пилот `REQ-EXT-010`.
+- `REQ-DOC-011 (MUST)` Руководство по эксплуатации MUST содержать раздел
+  об API MCP и способах расширения `we`: конфигурация MCP-клиента
+  (`mcp.yaml`, `we config mcp`/`/config mcp`, `exposure`), контракт
+  внешнего MCP-сервера как отдельного процесса/endpoint (stdio/HTTP,
+  `initialize`/`tools/list`/`tools/call`, инструменты, права/
+  подтверждения/маскирование) и Lua-расширения как второго способа
+  добавления инструментов (`manifest.yaml`, permissions,
+  `register`/`invoke`, capability-API), со ссылкой на руководство автора
+  расширений; раздел MUST соответствовать `SPEC-D` §5.4 и
+  `REQ-DOC-005`. Проверка: `make docs-i18n-check`, ревью, `AC-DOC-05`.
+- `REQ-DOC-012 (MUST)` Руководство автора расширений MUST быть отдельным
+  Markdown-документом `doc/manual/extensions.ru.md` и
+  `doc/manual/extensions.en.md` (RU/EN), описывающим оба способа
+  написания расширений — внешний MCP-сервер (протокол, конфигурация,
+  пример `we-mcp-firefox`) и Lua-расширение (API, манифест, права,
+  инструменты/команды/хуки), а также Go/Python/prompt/skill, упаковку и
+  диагностику. По `make docs` для него MUST собираться PDF-артефакты
+  `extensions.pdf` и `extensions.en.pdf` в `dist/docs/<version>/` рядом с
+  `manual.pdf`/`manual.en.pdf` (запись в `doc/release/release-docs.tsv`).
+  Проверка: `make docs`, `make docs-i18n-check`, `AC-DOC-05`.
 - `REQ-DOC-020 (MUST)` Заимствованные источники/компоненты MUST иметь
   реестр происхождения (проект, путь/модуль, версия/ревизия, лицензия,
   что взято/адаптировано); закрытые пилоты — обезличенно. Проверка:

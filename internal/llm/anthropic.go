@@ -170,6 +170,9 @@ func (c *AnthropicClient) Messages(ctx context.Context, req Request) (*Response,
 		return nil, fmt.Errorf("llm: decode response: %w", err)
 	}
 	out.WireBytes = len(raw)
+	if err := NormalizeTextualToolCalls(&out); err != nil {
+		return textualToolCallErrorResponse(&out, err)
+	}
 	return &out, nil
 }
 
@@ -295,6 +298,9 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 			return nil, fmt.Errorf("llm: decode response: %w", err)
 		}
 		out.WireBytes = len(raw)
+		if err := NormalizeTextualToolCalls(&out); err != nil {
+			return textualToolCallErrorResponse(&out, err)
+		}
 		return &out, nil
 	}
 	if resp.StatusCode < httpStatusMin || resp.StatusCode >= httpStatusMax {
@@ -313,6 +319,8 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	blocks := map[int]*blockState{}
 	var order []int
 	var errorMessage string
+	gate := newTextualToolCallStreamGate(onDelta)
+	var gateErr error
 	handle := func(_ string, data string) error {
 		data = strings.TrimSpace(data)
 		if data == "" {
@@ -376,8 +384,11 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 			switch env.Delta.Type {
 			case "text_delta":
 				bs.text.WriteString(env.Delta.Text)
-				if onDelta != nil && env.Delta.Text != "" {
-					onDelta(Delta{Type: "text", Text: env.Delta.Text})
+				if env.Delta.Text != "" {
+					if werr := gate.Write(env.Delta.Text); werr != nil {
+						gateErr = werr
+						return werr
+					}
 				}
 			case "thinking_delta":
 				bs.thinking.WriteString(env.Delta.Thinking)
@@ -407,6 +418,9 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 	wire, err := readSSE(resp.Body, handle)
 	out.WireBytes = wire
 	if err != nil {
+		if gateErr != nil {
+			return textualToolCallErrorResponse(out, err)
+		}
 		return nil, err
 	}
 	if errorMessage != "" {
@@ -432,6 +446,12 @@ func (c *AnthropicClient) MessagesStream(ctx context.Context, req Request, onDel
 				Type: "tool_use", ID: bs.id, Name: bs.name, Input: json.RawMessage(args),
 			})
 		}
+	}
+	if err := gate.Flush(); err != nil {
+		return textualToolCallErrorResponse(out, err)
+	}
+	if err := NormalizeTextualToolCalls(out); err != nil {
+		return textualToolCallErrorResponse(out, err)
 	}
 	return out, nil
 }

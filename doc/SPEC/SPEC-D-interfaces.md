@@ -359,6 +359,21 @@ TUI и `we doctor`. Явные `~/.we/mcp.yaml` и проектный `.we/mcp.y
 серверы расширений, `--no-mcp` — все MCP-серверы. Невалидные серверы
 расширений пропускаются с предупреждением.
 
+Контракт внешнего MCP-сервера (для руководства автора расширений,
+`REQ-DOC-011/012`): транспорт stdio (построчный JSON-RPC 2.0; stdout —
+только протокол, stderr — диагностика) или Streamable HTTP/SSE;
+обязательные методы `initialize`, `tools/list`, `tools/call`; инструмент
+описывается `name`/`description`/`inputSchema` (JSON Schema), результат —
+`content`/`isError`; сервер не получает прав `we` сверх permissions/
+подтверждений инструмента, его вывод — недоверенный ввод (маскируется,
+аудируется). Регистрация — `mcp.yaml` (`command`/`args`/`env`/`cwd` или
+`url`/`headers`, `exposure`) либо расширение `runtime: mcp` с `entry`
+(`servers.yaml`); пример — внешний `we-mcp-firefox` (`browser_*`).
+Второй способ расширения — Lua-расширение (`runtime: lua`: `manifest.yaml`,
+permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
+добавляет инструменты/команды/хуки/флаги напрямую, без MCP-сервера;
+`we` остаётся MCP-клиентом и встроенного MCP-сервера не запускает.
+
 ### 5.5. Skills и шаблоны промптов
 
 - Skill: каталог/файл `SKILL.md` с frontmatter (`name`, `description`,
@@ -514,6 +529,16 @@ TUI и `we doctor`. Явные `~/.we/mcp.yaml` и проектный `.we/mcp.y
   overflow-компакция и опциональное `auto-continue-at-usage-limit`
   ожидание сброса с повтором запроса и событием `retry` — в `core.Agent`
   (`REQ-LLM-010`).
+
+- Текстовая разметка tool-call (`REQ-LLM-016`, ADR-0029): граница
+  `internal/llm` нормализует `text`-блок/`text_delta` с XML/DSML-конвертом
+  в структурные `tool_use` (`ContentBlock.Textual=true`,
+  `ID=call_text_<seq>_<n>`, `Input` — JSON-объект строковых значений),
+  streaming-holdback не выпускает сырую разметку и даёт эквивалентный
+  результат при любом разбиении; ошибки `llm: textual tool-call envelope:
+  ...`; `Message`/`Request` не меняются. `internal/core` приводит типы по
+  JSON Schema инструмента, сохраняет fail-loud guard для остаточного
+  маркера и не содержит собственного распознавателя форм.
 
 ## 7. Форматы вывода
 

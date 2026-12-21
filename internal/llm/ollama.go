@@ -161,6 +161,9 @@ func (c *OllamaClient) Messages(ctx context.Context, req Request) (*Response, er
 	}
 	respOut := convertOllamaResponse(&out, model)
 	respOut.WireBytes = len(raw)
+	if err := NormalizeTextualToolCalls(respOut); err != nil {
+		return textualToolCallErrorResponse(respOut, err)
+	}
 	return respOut, nil
 }
 
@@ -335,6 +338,7 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	var text, thinking strings.Builder
 	var toolCalls []ollamaToolCall
 	var final ollamaResponse
+	gate := newTextualToolCallStreamGate(onDelta)
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
@@ -346,8 +350,10 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 		}
 		if chunk.Message.Content != "" {
 			text.WriteString(chunk.Message.Content)
-			if onDelta != nil {
-				onDelta(Delta{Type: "text", Text: chunk.Message.Content})
+			if werr := gate.Write(chunk.Message.Content); werr != nil {
+				return textualToolCallErrorResponse(&Response{
+					Type: "message", Role: "assistant", Model: model, WireBytes: cr.n,
+				}, werr)
 			}
 		}
 		if chunk.Message.Thinking != "" {
@@ -369,6 +375,12 @@ func (c *OllamaClient) MessagesStream(ctx context.Context, req Request, onDelta 
 	final.Message.ToolCalls = toolCalls
 	out := convertOllamaResponse(&final, model)
 	out.WireBytes = cr.n
+	if err := gate.Flush(); err != nil {
+		return textualToolCallErrorResponse(out, err)
+	}
+	if err := NormalizeTextualToolCalls(out); err != nil {
+		return textualToolCallErrorResponse(out, err)
+	}
 	return out, nil
 }
 

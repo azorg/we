@@ -3943,6 +3943,60 @@
   Push не выполнялся (`D-07`). Правки других параллельных сессий не
   затрагивались.
 
+## Сессия 2026-12-21: руководство автора расширений и API MCP (`D-115`, план 0080)
+
+- По указанию Автора в SPEC внесены требования к разделу об API MCP в
+  руководстве по эксплуатации (`REQ-DOC-011`: внешний MCP-процесс как
+  `we-mcp-firefox` и Lua-расширения со ссылкой на руководство автора
+  расширений) и к отдельному руководству автора расширений в Markdown с
+  PDF-артефактами рядом с `manual.pdf` RU/EN (`REQ-DOC-012`),
+  приёмка `AC-DOC-05`; уточнены `SPEC-D` §5.4 (контракт внешнего
+  MCP-сервера и Lua-путь), `SPEC-N`, `SPEC-M`, `SPEC-H`,
+  `TRACE-MAP.tsv`/`TRACE.tsv` (`PLANNED`).
+- Созданы решение `D-115`, план `doc/ai/plans/0080.plan-extensions-mcp-guide.md`
+  (`WE-0082`, ПРОЕКТ) и находки `0080.findings.md`; обновлены
+  `doc/ai/plans/README.md`, `TODO.md`.
+- Проверки: `make trace-check` PASS (235 rows), `make docs-i18n-check`
+  PASS, `make glossary-check` PASS, `plan_check.py` по плану 0080 без
+  замечаний. Документация и `doc/release/release-docs.tsv` пока не
+  изменялись — по плану 0080 после утверждения. Push не выполнялся
+  (`D-07`).
+
+
+## Сессия 2026-12-21: класс текстовых tool-call конвертов (план 0079, `D-116`, BUG 0049)
+
+- Реализован план 0079 (S0–S7) по указанию Автора «BUG 0049 имеет
+  повторяемость… лечим следствие, а не причину»: нормализация класса
+  перенесена на границу `internal/llm`.
+- `internal/llm/textual_tool_calls.go`: структурный парсер XML/DSML
+  (серия `｜`/`|` любого числа, пробелы, ведущее пояснение; XML-сущности,
+  сырые DSML-значения, пустой параметр; лимиты 1 MiB/64/128; явные
+  ошибки), `NormalizeTextualToolCalls` (`ContentBlock.Textual=true`,
+  уникальные `id`, JSON-строки), `textualToolCallStreamGate` (holdback,
+  сброс при опровержении, streaming-эквивалентность).
+- Все 4 адаптера (`anthropic`/`openai`/`google`/`ollama`) нормализуют
+  non-stream и streaming ответы, без собственных перечислений форм;
+  `RetryClient`/`callProvider` сохраняют `usage` при ошибке нормализации.
+- `internal/core/text_tool_calls.go`/`agent.go`: coercion `Textual`-блоков
+  по JSON Schema в общем пути прав/лимитов, fail-loud guard остаточного
+  маркера `llm.TextualToolCallMarkupError`, удалён узкий восстановитель
+  (нет повторного исполнения).
+- Артефакты: корпус `internal/llm/testdata/textual-toolcalls/` (24 файла
+  + manifest), матрица `doc/ai/qa/TEXTUAL-TOOLCALL-MATRIX.tsv` (32 PASS),
+  скрипты `scripts/check-textual-toolcall-{matrix,single-normalizer}.sh`,
+  цель `make textual-toolcall-check` в `make check`, fuzz-smoke 7 целей,
+  ADR-0029, `D-116`, `REQ-LLM-016`/`AC-LLM-01`/`SPEC-D` §6/`SPEC-T`
+  §5.7/`SPEC-F`, `TRACE` (236 rows), протокол
+  `doc/ai/qa/0030.textual-toolcall-class.md`, план 0079 (ВЫПОЛНЕНО),
+  BUG 0049 (ИСПРАВЛЕН), `STATE`/`TODO`/`EVIDENCE`.
+- Проверки: `go test ./... -count=1` PASS; `make check` PASS
+  (`we 0.0.1+beb932d`, tui-tmux 49/49 PASS, `UI-046` PASS, fuzz-smoke 7);
+  `make test-race` PASS; `FuzzTextualToolCallNormalize` 2s PASS.
+  Живой повтор на `opencode-go/deepseek-v4.1-flash` и отчёт провайдеру —
+  SKIP/внешний остаток (нет доступа к ключу/сети в среде агента). Push не
+  выполнялся (`D-07`); правки Автора/параллельных сессий (0077/0080,
+  BUG 0045/0046/0048, `D-112`..`D-115`) не откатывались и не переписывались.
+
 ## Сессия 2026-12-21: интеграция D-112/ADR-0028 и закрытие BUG 0045/0046/0048 (продолжение сессии `20261221-052`)
 
 - Завершена оборванная сессия `20261221-052` (остановилась на BUG 0049 из-за

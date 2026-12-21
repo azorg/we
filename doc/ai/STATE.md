@@ -2118,6 +2118,51 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   (`D-07`). Правки параллельных сессий (BUG 0045/0046/0048, `D-112`) не
   затрагивались.
 
+## Сессия 2026-12-21: SPEC/план — руководство автора расширений и API MCP (`D-115`, план 0080)
+
+- По указанию Автора внесены `REQ-DOC-011` (раздел об API MCP в manual:
+  внешний MCP-процесс и Lua-расширения), `REQ-DOC-012` (отдельное
+  руководство автора расширений `doc/manual/extensions.{ru,en}.md`, PDF
+  `extensions.pdf`/`extensions.en.pdf` по `make docs` рядом с manual),
+  `AC-DOC-05`; `SPEC-D` §5.4 дополнен контрактом внешнего MCP-сервера и
+  Lua-путём; `SPEC-N`/`SPEC-M`/`SPEC-H`/`TRACE` согласованы.
+- Созданы `D-115`, план `doc/ai/plans/0080.plan-extensions-mcp-guide.md`
+  (`WE-0082`, ПРОЕКТ) и находки `0080.findings.md`; обновлены
+  `doc/ai/plans/README.md`, `TODO.md`. Реализация документации/PDF — по
+  плану 0080 после утверждения Автором.
+- Проверки: `make trace-check`, `make docs-i18n-check`,
+  `make glossary-check`, `plan_check.py` (0080) — PASS. Push не
+  выполнялся (`D-07`); параллельные правки дерева не затрагивались.
+
+
+## Сессия 2026-12-21: класс текстовых tool-call конвертов (план 0079, `D-116`)
+
+- Закрыт класс BUG `0049`/`0044`/`0041` по плану 0079 (S0–S7):
+  `internal/llm/textual_tool_calls.go` — единственный канонический
+  нормализатор XML/DSML (серия `｜`/`|` любого числа, пробелы, ведущее
+  пояснение; XML-сущности/сырые DSML-значения; пустой параметр; лимиты
+  1 MiB/64/128; fail-loud), `NormalizeTextualToolCalls` и
+  `textualToolCallStreamGate` (holdback).
+- Все 4 адаптера (`anthropic`/`openai`/`google`/`ollama`) нормализуют
+  `Response` в non-stream и streaming; `ContentBlock.Textual=true`
+  (`json:"-"`), `Message`/`Request` не изменены. `internal/core`:
+  coercion строковых аргументов по JSON Schema в общем пути `tool_use`,
+  fail-loud guard `llm.TextualToolCallMarkupError`, узкий восстановитель
+  удалён (нет повторного исполнения); usage сохраняется при ошибке.
+- Артефакты: корпус `internal/llm/testdata/textual-toolcalls/` (24 файла
+  + `manifest.tsv`), матрица `doc/ai/qa/TEXTUAL-TOOLCALL-MATRIX.tsv`
+  (32 PASS), гейт `make textual-toolcall-check` (matrix +
+  single-normalizer), `FuzzTextualToolCallNormalize` в fuzz-smoke,
+  протокол `doc/ai/qa/0030.textual-toolcall-class.md`, ADR-0029,
+  `D-116` (номер `D-114` занят BUG 0045), `REQ-LLM-016`/`AC-LLM-01`/
+  `SPEC-D`/`SPEC-T`/`SPEC-F`/`TRACE` (236 rows), `README` планов,
+  `TODO`, BUG 0049 (ИСПРАВЛЕН), `EVIDENCE`.
+- Проверки: `go test ./... -count=1` PASS; `make check` PASS
+  (`we 0.0.1+beb932d`, tmux 49/49, `UI-046`, fuzz-smoke 7, matrix 32);
+  `make test-race` PASS. Живой повтор на модели инцидента и отчёт
+  провайдеру — внешний остаток (нет ключа/сети); push не выполнялся
+  (`D-07`), правки Автора/параллельных сессий не откатывались.
+
 ## Сессия 2026-12-21: интеграция D-112/ADR-0028 и закрытие BUG 0045/0046/0048 (продолжение `20261221-052`)
 
 - Завершена оборванная сессия `20261221-052`: интегрированы правки

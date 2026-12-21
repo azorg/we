@@ -128,7 +128,7 @@ func (c *RetryClient) Messages(ctx context.Context, req Request) (*Response, err
 		}
 		lastErr = err
 		if !Retryable(err) || attempt == c.retries() {
-			return nil, err
+			return resp, err
 		}
 		delay := c.delay(attempt)
 		notifyRetry(ctx, RetryInfo{Attempt: attempt + 1, Total: c.retries() + 1, Delay: delay})
@@ -162,7 +162,7 @@ func (c *RetryClient) MessagesStream(ctx context.Context, req Request, onDelta D
 		}
 		lastErr = err
 		if emitted || !Retryable(err) || attempt == c.retries() {
-			return nil, err
+			return resp, err
 		}
 		delay := c.delay(attempt)
 		notifyRetry(ctx, RetryInfo{Attempt: attempt + 1, Total: c.retries() + 1, Delay: delay})
