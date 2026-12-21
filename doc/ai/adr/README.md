@@ -47,8 +47,9 @@
 | ADR-0028 | `0028-config-branch-implicit.md` | неявная ветка `config` в дереве `we config`/`/config`: `/config redaction ...` вместо `/config config redaction ...`, токен ветки `config` в вводе удалён | ПРИНЯТО (реализовано, план 0077 ВЫПОЛНЕНО) | `D-112` |
 
 | ADR-0029 | `0029-textual-toolcall-llm-boundary.md` | нормализация текстовых tool-call конвертов на границе `internal/llm`, `ContentBlock.Textual`, streaming holdback и fail-loud guard в `core` | ПРИНЯТО (реализовано, план 0079 ВЫПОЛНЕНО) | `D-116` |
-| ADR-0030 | `0030-redaction-ask-policy.md` | политика redaction `ASK` по умолчанию, безопасные кандидаты/исключения рабочего контекста, меню `m/a/d` в стиле approval с областями `once/session/project/global` (`maskAll`/`sendAll`), контракт placeholder-ов | ПРИНЯТО (реализовано, план 0081 ВЫПОЛНЕНО; протокол `0032`) | `D-118` |
+| ADR-0030 | `0030-redaction-ask-policy.md` | политика redaction `ASK` по умолчанию, безопасные кандидаты/исключения рабочего контекста, меню `m/a/d` в стиле approval с областями `once/session/project/global` (`maskAll`/`sendAll`), контракт placeholder-ов | ПРИНЯТО (реализовано, план 0081 ВЫПОЛНЕНО; протокол `0033`; дополнено ADR-0032) | `D-118` |
 | ADR-0031 | `0031-mcp-browser-shared-pkg.md` | общий пакет `pkg/mcpbrowser` (WebSocket, stdio MCP-сервер, жизненный цикл браузера, page-хелперы, `Driver`/`Session`) и второе браузерное MCP-расширение Chromium (CDP, `we-mcp-chromium`, `extensions/chromium`), условный паритет Firefox/Chromium, вне сборки `we` | ПРИНЯТО (реализовано, план 0082 ВЫПОЛНЕНО) | `D-119` |
+| ADR-0032 | `0032-remove-redaction-legacy.md` | удаление legacy redaction: единственный ключ `redaction.policy`, стиль `placeholder|surrogate`, единый безопасный `Mask`/`MaskForProvider` без безусловного маскирования | ПРИНЯТО (реализовано) | `D-120` |
 
 ## Правила
 

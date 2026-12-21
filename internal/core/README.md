@@ -17,6 +17,7 @@ on top of this core in later slices.
 ## Index
 
 - [Constants](#constants)
+- [Variables](#variables)
 - [func DirectoryCapability](#DirectoryCapability)
 - [func DirectoryGrantPlan](#DirectoryGrantPlan)
 - [func PreviewRequest](#PreviewRequest)
@@ -45,6 +46,14 @@ on top of this core in later slices.
   - [func (Pricing) HasEnergyInput](#Pricing.HasEnergyInput)
   - [func (Pricing) HasMonetaryTariff](#Pricing.HasMonetaryTariff)
   - [func (Pricing) HasTokenPricing](#Pricing.HasTokenPricing)
+- [type RedactionAction](#RedactionAction)
+- [type RedactionApprover](#RedactionApprover)
+- [type RedactionApproverFunc](#RedactionApproverFunc)
+  - [func (RedactionApproverFunc) ApproveRedaction](#RedactionApproverFunc.ApproveRedaction)
+- [type RedactionCandidateSummary](#RedactionCandidateSummary)
+- [type RedactionDecision](#RedactionDecision)
+- [type RedactionRequest](#RedactionRequest)
+- [type RedactionScope](#RedactionScope)
 - [type Result](#Result)
   - [func Run](#Run)
 - [type SubagentInfo](#SubagentInfo)
@@ -71,8 +80,19 @@ const (
 )
 ```
 
+<a name="variables"></a>
+## Variables
+
+<a name="ErrRedactionCancelled"></a>
+ErrRedactionCancelled is returned when the user cancels an outbound request
+at the redaction prompt. The provider is not called.
+
+```go
+var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
+```
+
 <a name="DirectoryCapability"></a>
-## func [DirectoryCapability](<loop.go#L417-L426>)
+## func [DirectoryCapability](<loop.go#L442-L451>)
 
 DirectoryCapability reports the directory-subtree capability for a tool:
 "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
@@ -82,7 +102,7 @@ func DirectoryCapability(tool string) string
 ```
 
 <a name="DirectoryGrantPlan"></a>
-## func [DirectoryGrantPlan](<loop.go#L432-L469>)
+## func [DirectoryGrantPlan](<loop.go#L457-L494>)
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
@@ -94,7 +114,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="PreviewRequest"></a>
-## func [PreviewRequest](<loop.go#L93-L152>)
+## func [PreviewRequest](<loop.go#L109-L177>)
 
 PreviewRequest builds the first provider request for prompt with the same
 system prompt, history, tools and redaction as Run, without sending it.
@@ -104,7 +124,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error)
 ```
 
 <a name="Agent"></a>
-## type [Agent](<agent.go#L73-L98>)
+## type [Agent](<agent.go#L75-L100>)
 
 Agent is a stateful agent-loop instance. It keeps the conversation,
 cumulative usage, steering/follow-up queues and hooks across Run calls.
@@ -141,7 +161,7 @@ type Agent struct {
 ```
 
 <a name="NewAgent"></a>
-### func [NewAgent](<agent.go#L102-L164>)
+### func [NewAgent](<agent.go#L104-L170>)
 
 NewAgent validates options and creates a stateful agent with optional
 initial History. Call Run to execute a prompt.
@@ -162,7 +182,7 @@ func (a *Agent) DequeueQueues() (steering, followUps []string)
 ```
 
 <a name="Agent.FollowUp"></a>
-### func (*Agent) [FollowUp](<agent.go#L208-L210>)
+### func (*Agent) [FollowUp](<agent.go#L214-L216>)
 
 FollowUp queues a user message to run after the current turn would end.
 
@@ -171,7 +191,7 @@ func (a *Agent) FollowUp(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Messages"></a>
-### func (*Agent) [Messages](<agent.go#L239-L243>)
+### func (*Agent) [Messages](<agent.go#L245-L249>)
 
 Messages returns a copy of the current masked conversation history.
 
@@ -180,7 +200,7 @@ func (a *Agent) Messages() []llm.Message
 ```
 
 <a name="Agent.QueuedPrompts"></a>
-### func (*Agent) [QueuedPrompts](<agent.go#L226-L236>)
+### func (*Agent) [QueuedPrompts](<agent.go#L232-L242>)
 
 QueuedPrompts returns the currently pending steering and follow-up prompts.
 
@@ -189,7 +209,7 @@ func (a *Agent) QueuedPrompts() (steering, followUps []string)
 ```
 
 <a name="Agent.Run"></a>
-### func (*Agent) [Run](<agent.go#L256-L296>)
+### func (*Agent) [Run](<agent.go#L262-L302>)
 
 Run executes one prompt through the stateful loop. Attachments are extra
 content blocks (for example images) for this prompt. Queued steering and
@@ -201,7 +221,7 @@ func (a *Agent) Run(ctx context.Context, prompt string, attachments []llm.Conten
 ```
 
 <a name="Agent.Steer"></a>
-### func (*Agent) [Steer](<agent.go#L203-L205>)
+### func (*Agent) [Steer](<agent.go#L209-L211>)
 
 Steer queues a user message to be delivered before the next model request
 while a Run is active (pi steering semantics).
@@ -211,7 +231,7 @@ func (a *Agent) Steer(prompt string, attachments []llm.ContentBlock) error
 ```
 
 <a name="Agent.Usage"></a>
-### func (*Agent) [Usage](<agent.go#L246-L250>)
+### func (*Agent) [Usage](<agent.go#L252-L256>)
 
 Usage returns the cumulative usage across all Run calls on this Agent.
 
@@ -408,7 +428,7 @@ const (
 ```
 
 <a name="Hooks"></a>
-## type [Hooks](<agent.go#L45-L62>)
+## type [Hooks](<agent.go#L47-L64>)
 
 Hooks are optional stateful-agent extension points. They run inside the
 core loop and may be wired by CLI/TUI/extension layers.
@@ -435,7 +455,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L363-L366>)
+## type [Loop](<interface.go#L429-L432>)
 
 Loop is the agent-loop component contract.
 
@@ -459,7 +479,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L225-L360>)
+## type [Options](<interface.go#L283-L426>)
 
 Options configures one agent loop run.
 
@@ -519,6 +539,14 @@ type Options struct {
 	// Redaction masks sensitive data before sending to the LLM and restores it
 	// on receive; nil uses the default enabled engine.
 	Redaction *redact.Engine
+
+	// RedactionApprover handles ASK decisions before sending a provider request;
+	// nil means fail-closed (request not sent).
+	RedactionApprover RedactionApprover
+
+	// RedactionPolicyUpdate persists project/global maskAll/sendAll decisions.
+	// Nil means the decision only applies in memory for the current run.
+	RedactionPolicyUpdate func(scope RedactionScope, policy redact.Policy) error
 
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
@@ -697,6 +725,119 @@ HasTokenPricing reports whether any per-token price is configured.
 func (p Pricing) HasTokenPricing() bool
 ```
 
+<a name="RedactionAction"></a>
+## type [RedactionAction](<interface.go#L163>)
+
+RedactionAction is the user's decision for redaction candidates.
+
+```go
+type RedactionAction string
+```
+
+<a name="RedactionActionMask"></a>
+<a name="RedactionActionSend"></a>
+<a name="RedactionActionCancel"></a>
+Redaction actions.
+
+```go
+const (
+	RedactionActionMask   RedactionAction = "mask"
+	RedactionActionSend   RedactionAction = "send"
+	RedactionActionCancel RedactionAction = "cancel"
+)
+```
+
+<a name="RedactionApprover"></a>
+## type [RedactionApprover](<interface.go#L204-L206>)
+
+RedactionApprover asks the user how to handle redaction candidates.
+
+```go
+type RedactionApprover interface {
+	ApproveRedaction(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+}
+```
+
+<a name="RedactionApproverFunc"></a>
+## type [RedactionApproverFunc](<interface.go#L209>)
+
+RedactionApproverFunc adapts a function to RedactionApprover.
+
+```go
+type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+```
+
+<a name="RedactionApproverFunc.ApproveRedaction"></a>
+### func (RedactionApproverFunc) [ApproveRedaction](<interface.go#L212-L214>)
+
+ApproveRedaction implements RedactionApprover.
+
+```go
+func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+```
+
+<a name="RedactionCandidateSummary"></a>
+## type [RedactionCandidateSummary](<interface.go#L185-L188>)
+
+RedactionCandidateSummary describes one kind of redaction candidate without
+exposing its raw value.
+
+```go
+type RedactionCandidateSummary struct {
+	Kind  string
+	Count int
+}
+```
+
+<a name="RedactionDecision"></a>
+## type [RedactionDecision](<interface.go#L198-L201>)
+
+RedactionDecision is the user's redaction menu answer.
+
+```go
+type RedactionDecision struct {
+	Action RedactionAction
+	Scope  RedactionScope
+}
+```
+
+<a name="RedactionRequest"></a>
+## type [RedactionRequest](<interface.go#L192-L195>)
+
+RedactionRequest asks the user to decide how to handle redaction candidates
+before an outbound provider request.
+
+```go
+type RedactionRequest struct {
+	Candidates []RedactionCandidateSummary
+	Total      int
+}
+```
+
+<a name="RedactionScope"></a>
+## type [RedactionScope](<interface.go#L173>)
+
+RedactionScope selects how long a redaction decision applies.
+
+```go
+type RedactionScope string
+```
+
+<a name="RedactionScopeOnce"></a>
+<a name="RedactionScopeSession"></a>
+<a name="RedactionScopeProject"></a>
+<a name="RedactionScopeGlobal"></a>
+Redaction decision scopes (mirroring permission scopes).
+
+```go
+const (
+	RedactionScopeOnce    RedactionScope = "once"
+	RedactionScopeSession RedactionScope = "session"
+	RedactionScopeProject RedactionScope = "project"
+	RedactionScopeGlobal  RedactionScope = "global"
+)
+```
+
 <a name="Result"></a>
 ## type [Result](<interface.go#L125-L135>)
 
@@ -726,7 +867,7 @@ func Run(ctx context.Context, opts Options, prompt string) (Result, error)
 ```
 
 <a name="SubagentInfo"></a>
-## type [SubagentInfo](<interface.go#L164-L191>)
+## type [SubagentInfo](<interface.go#L218-L249>)
 
 SubagentInfo is a state snapshot of one subagent run, carried by
 subagent_start and subagent_end events (REQ-AGENT-005).
@@ -741,6 +882,10 @@ type SubagentInfo struct {
 
 	// Role is the subagent role name.
 	Role string
+
+	// Prompt is the task text given to the subagent (masked by the session
+	// redaction engine before display in the observation tab).
+	Prompt string
 
 	// Model is the resolved provider/model reference of the subagent.
 	Model string
@@ -763,7 +908,7 @@ type SubagentInfo struct {
 ```
 
 <a name="SubagentRequest"></a>
-## type [SubagentRequest](<interface.go#L194-L219>)
+## type [SubagentRequest](<interface.go#L252-L277>)
 
 SubagentRequest asks a frontend runner to execute a subagent task.
 
@@ -797,7 +942,7 @@ type SubagentRequest struct {
 ```
 
 <a name="SubagentRunner"></a>
-## type [SubagentRunner](<interface.go#L222>)
+## type [SubagentRunner](<interface.go#L280>)
 
 SubagentRunner executes a subagent task (frontend wiring, model resolution).
 
@@ -806,7 +951,7 @@ type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, erro
 ```
 
 <a name="Turn"></a>
-## type [Turn](<agent.go#L29-L41>)
+## type [Turn](<agent.go#L31-L43>)
 
 Turn describes one completed assistant turn for FinishTurn hooks.
 
@@ -827,7 +972,7 @@ type Turn struct {
 ```
 
 <a name="TurnDecision"></a>
-## type [TurnDecision](<agent.go#L26>)
+## type [TurnDecision](<agent.go#L28>)
 
 TurnDecision controls whether the stateful agent loop ends or continues
 after a completed turn.

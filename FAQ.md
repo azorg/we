@@ -142,8 +142,8 @@ tool call подставляется исходное значение. `#hide[.
   обратимые токены) или `surrogate` (формат-сохраняющая обратимая подмена);
   переключается в файле конфигурации или
   `we config set config:redaction.style placeholder|surrogate`.
-- Отключение/политика: `we config set config:redaction.policy send` (или
-  legacy `redaction.disable: true`) с предупреждением и записью в аудит;
+- Политика: `we config set config:redaction.policy ask|mask|send` (при
+  `send` — предупреждение и запись в аудит);
   `we config redaction reset --scope project|user` сбрасывает решение.
 - Предпросмотр: `we config redaction preview "..."`,
   `we run --preview-request ...` (в TUI — `/preview-request ...`) — без
@@ -347,8 +347,8 @@ recognized sensitive types.
   reversible tokens) or `surrogate` (format-preserving reversible
   substitution); switch in the configuration file or with
   `we config set config:redaction.style placeholder|surrogate`.
-- Disable/policy: `we config set config:redaction.policy send` (or the
-  legacy `redaction.disable: true`) with a warning and an audit record;
+- Policy: `we config set config:redaction.policy ask|mask|send` (`send`
+  prints a warning and records an audit entry);
   `we config redaction reset --scope project|user` clears a decision.
 - Preview: `we config redaction preview "..."`,
   `we run --preview-request ...` (in the TUI: `/preview-request ...`) —

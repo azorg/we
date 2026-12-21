@@ -25,7 +25,7 @@ we-config \- просмотр и управление конфигурацией
 (\fItrust.yaml\fR) и \fBauth\fR (\fIauth.yaml\fR). Канонические пути
 листьев — \fB<ветка>:<путь>\fR; необязательный ведущий \fB/\fR допускается.
 Примеры: \fBconfig:theme\fR, \fBconfig:ui.lang\fR,
-\fBconfig:permission-mode\fR, \fBconfig:redaction.disable\fR,
+\fBconfig:permission-mode\fR, \fBconfig:redaction.policy\fR,
 \fBconfig:limits.bash-timeout-ms\fR, \fBconfig:http-proxy\fR,
 \fBmodels:default-model\fR, \fBkeys:app.model.select\fR,
 \fBmcp:servers.<name>.url\fR, \fBtrust:decisions.<workspace>.decision\fR и
@@ -99,7 +99,7 @@ fail-closed ошибкой.
 .TP
 .B config \fR<операция>
 Операции ветки: \fBshow\fR, \fBvalidate\fR, \fBreload\fR и
-\fBredaction status|preview\fR.
+\fBredaction status|policy|reset|preview\fR.
 .TP
 .B models \fR<операция>
 Операции ветки: \fBlist\fR, \fBadd\fR, \fBedit\fR, \fBremove\fR,

@@ -44,15 +44,15 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 		"/config permissions list",
 		"/config set config:permission-mode full-access",
 		"/config set config:permission-mode ask",
-		"/config get config:redaction.disable",
+		"/config get config:redaction.policy",
 		"/config set config:redaction.markers.enabled true",
 		"/config set config:redaction.markers.prefix #mask[",
 		"/config set config:redaction.markers.close ]",
 		"/config set config:redaction.markers.escape \\",
 		"/config set config:redaction.style surrogate",
 		"/config set config:redaction.style placeholder",
-		"/config set config:redaction.disable true",
-		"/config set config:redaction.disable false",
+		"/config set config:redaction.policy send",
+		"/config set config:redaction.policy ask",
 		"/model local/llama3.1",
 		"/quit",
 	}, "\n") + "\n"
@@ -74,10 +74,10 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 		"Commands:", "rule added: [project] allow read \"README.md\"",
 		"rules removed:", "warning: full-access granted",
 		"applied: config:permission-mode=ask",
-		"config:redaction.disable=",
+		"config:redaction.policy=",
 		"applied: config:redaction.markers.prefix=#mask[",
 		"applied: config:redaction.style=surrogate",
-		"warning: redaction disabled", "model: local/llama3.1",
+		"warning: redaction policy send", "model: local/llama3.1",
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output missing %q:\n%s", want, text)
@@ -87,7 +87,7 @@ func TestLineModeConfigPermissionsRedactionAndModelCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if loaded.PermissionMode != "ask" || loaded.Redaction.Disable || loaded.Redaction.Style != "placeholder" {
+	if loaded.PermissionMode != "ask" || loaded.Redaction.EffectivePolicy() != config.RedactionPolicyAsk || loaded.Redaction.Style != "placeholder" {
 		t.Errorf("persisted config = %+v", loaded)
 	}
 	if loaded.Redaction.Markers == nil || loaded.Redaction.Markers.Enabled == nil || !*loaded.Redaction.Markers.Enabled || loaded.Redaction.Markers.Prefix != "#mask[" || loaded.Redaction.Markers.Close != "]" || loaded.Redaction.Markers.Escape != "\\" {
@@ -791,7 +791,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 	// Settings areas and live changes.
 	input := strings.Join([]string{
 		"/config set config:theme gost", "/config set config:permission-mode accept-edits",
-		"/config set config:redaction.disable true", "/config set config:fullscreen-scrollbar hidden",
+		"/config set config:redaction.policy send", "/config set config:fullscreen-scrollbar hidden",
 		"/config set config:double-escape-action fork", "/config set config:theme cyberpunk",
 		"/reload", "/quit",
 	}, "\n") + "\n"
@@ -809,7 +809,7 @@ func TestThemesAndSettingsMenu(t *testing.T) {
 		t.Fatalf("Run: %v", err)
 	}
 	text := out.String()
-	for _, want := range []string{"applied: config:theme=gost", "applied: config:permission-mode=accept-edits", "applied: config:fullscreen-scrollbar=hidden", "applied: config:double-escape-action=fork", "warning: redaction disabled", "applied: config:redaction.disable=true", "reloaded:", "applied: config:theme=cyberpunk"} {
+	for _, want := range []string{"applied: config:theme=gost", "applied: config:permission-mode=accept-edits", "applied: config:fullscreen-scrollbar=hidden", "applied: config:double-escape-action=fork", "warning: redaction policy send", "applied: config:redaction.policy=send", "reloaded:", "applied: config:theme=cyberpunk"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("settings output missing %q:\n%s", want, text)
 		}

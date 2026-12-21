@@ -123,7 +123,6 @@ func BuildMenuTree() *menu.Tree {
 
 	addSection(BranchConfig, "redaction", "Redaction", "reversible masking of sensitive data", true, false)
 	addOption("config:redaction", "policy", "Policy", "redaction policy: ask, mask or send", menu.ValueEnum, true, false, false)
-	addOption("config:redaction", "disable", "Disable redaction", "legacy alias for policy send", menu.ValueBool, true, false, false)
 	addOption("config:redaction", "entities", "Entities", "auto-detected entity types (comma-separated)", menu.ValueList, true, false, false)
 	addOption("config:redaction", "allowlist", "Allowlist", "literal values never masked", menu.ValueList, true, false, false)
 	addOption("config:redaction", "tags", "Tags", "literal:TAG mapping", menu.ValueMap, true, false, false)

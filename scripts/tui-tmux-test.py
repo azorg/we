@@ -566,9 +566,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         cfg_path = os.path.join(agent, "config.yaml")
         cfg_existed = os.path.exists(cfg_path)
         try:
-            tmux.send("we", text="/config get config:redaction.disable")
+            tmux.send("we", text="/config get config:redaction.policy")
             tmux.send("we", key="Enter")
-            tmux.wait_text("we", "config:redaction.disable=")
+            tmux.wait_text("we", "config:redaction.policy=")
             clear_editor()
             tmux.send("we", text="/thinking low")
             tmux.send("we", key="Enter")
@@ -700,9 +700,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.new_session("wereg", cmd, ws, 80, 24)
         lines = tmux.wait_until("wereg", lambda ls: any("regular mode (native scrollback)" in l for l in ls), 6, "regular banner")
         check(not any(l.strip() == "─" * 80 for l in lines), "regular mode should not draw fullscreen rules")
-        tmux.send("wereg", text="/config get config:redaction.disable")
+        tmux.send("wereg", text="/config get config:redaction.policy")
         tmux.send("wereg", key="Enter")
-        tmux.wait_text("wereg", "config:redaction.disable=", 4)
+        tmux.wait_text("wereg", "config:redaction.policy=", 4)
         tmux.send("wereg", text="/quit")
         tmux.send("wereg", key="Enter")
         deadline = time.monotonic() + 4
@@ -919,9 +919,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
     # UI-029 service/status message blocks separated by blank lines
     def ui029():
         start_we()
-        tmux.send("we", text="/config get config:redaction.disable")
+        tmux.send("we", text="/config get config:redaction.policy")
         tmux.send("we", key="Enter")
-        tmux.wait_text("we", "config:redaction.disable=")
+        tmux.wait_text("we", "config:redaction.policy=")
         clear_editor()
         tmux.send("we", text="/config set config:theme dark")
         tmux.send("we", key="Enter")
@@ -929,7 +929,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         clear_editor()
         lines = tmux.capture("we")
         plain = [strip_ansi(l).rstrip(" │┃").rstrip() for l in lines]
-        i_red = next((i for i, l in enumerate(plain) if l.strip().endswith("config:redaction.disable=false")), None)
+        i_red = next((i for i, l in enumerate(plain) if l.strip().endswith("config:redaction.policy=ask")), None)
         check(i_red is not None, f"redaction config output missing:\n{lines}")
         nxt = next((i for i in range(i_red + 1, len(plain)) if plain[i].strip()), None)
         check(nxt == i_red + 2 and plain[i_red + 1] == "",

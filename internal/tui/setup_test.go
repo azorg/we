@@ -251,9 +251,9 @@ func TestConfigDirectValuesAndLiveApply(t *testing.T) {
 	if !strings.HasPrefix(masked, "__WE_") {
 		t.Errorf("live redaction tag not applied: %q", masked)
 	}
-	out := s.handleCommand("/config set config:redaction.disable true")
-	if !strings.Contains(out, "warning: redaction disabled") || !strings.Contains(out, "applied: config:redaction.disable=true") {
-		t.Errorf("redaction disable output = %q", out)
+	out := s.handleCommand("/config set config:redaction.policy send")
+	if !strings.Contains(out, "warning: redaction policy send") || !strings.Contains(out, "applied: config:redaction.policy=send") {
+		t.Errorf("redaction policy send output = %q", out)
 	}
 	loaded, err := config.Load("")
 	if err != nil {
@@ -278,7 +278,7 @@ func TestConfigDirectValuesAndLiveApply(t *testing.T) {
 		loaded.Limits.ParallelSubagents != 3 || loaded.Limits.BashMemoryMB != 256 ||
 		loaded.Limits.BashProcessMax != 64 || loaded.Limits.BashFileSizeMB != 10 ||
 		!loaded.StrictConfig || loaded.DefaultProjectTrust != "trusted" ||
-		!loaded.HideThinkingBlock || loaded.Mouse || !loaded.Redaction.Disable {
+		!loaded.HideThinkingBlock || loaded.Mouse || loaded.Redaction.EffectivePolicy() != config.RedactionPolicySend {
 		t.Errorf("persisted config values = %+v", loaded)
 	}
 	if s.themeName != "gost" || s.lang != i18n.RU || string(s.mode) != "ask" ||

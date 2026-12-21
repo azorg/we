@@ -76,10 +76,10 @@
   `redaction.style: surrogate` — формат-сохраняющая обратимая подмена
   (телефон/email/путь/URL/карта и др.) с проверкой коллизий.
 - **Vault только локально/в памяти**; сессии/логи/аудит хранят
-  маскированный текст; allowlist/теги/отключение
-  (`we config set config:redaction.disable true`,
-  `/config set config:redaction.disable true`, `redaction.disable: true`)
-  с предупреждением и аудитом; preview
+  маскированный текст; allowlist/теги/политика (`redaction.policy:
+  ask|mask|send`, `we config set config:redaction.policy send`,
+  `/config set config:redaction.policy send`) с предупреждением и аудитом;
+  preview
   (`we config redaction preview`, `/preview-request`,
   `we run --preview-request`) без отправки; escaping и inline-маркеры не
   отключают авто-детекторы.

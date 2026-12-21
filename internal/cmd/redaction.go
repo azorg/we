@@ -58,7 +58,7 @@ func runRedactionStatus(streams IO, args []string) int {
 	effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), wd)
 	projPolicy, _ := config.ProjectRedactionPolicy(config.DefaultDir(), wd)
 	payload := map[string]any{
-		"enabled":          !cfg.Redaction.Disable,
+		"enabled":          cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend,
 		"policy":           cfg.Redaction.EffectivePolicy(),
 		"effective-policy": effective,
 		"project-policy":   projPolicy,
@@ -76,7 +76,7 @@ func runRedactionStatus(streams IO, args []string) int {
 	if asJSON {
 		return writeJSON(streams, payload)
 	}
-	fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(!cfg.Redaction.Disable))
+	fmt.Fprintf(streams.Stdout, "redaction: %s\n", enabledWord(cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend))
 	fmt.Fprintf(streams.Stdout, "policy: %s\n", cfg.Redaction.EffectivePolicy())
 	fmt.Fprintf(streams.Stdout, "effective-policy: %s\n", effective)
 	if projPolicy != "" {
@@ -119,10 +119,15 @@ func runRedactionPreview(streams IO, args []string) int {
 		return 2
 	}
 	engine := redact.New(redactionOptions(cfg))
-	masked := engine.MaskForProvider(text)
+	var masked string
+	if cfg.Redaction.EffectivePolicy() == config.RedactionPolicySend {
+		masked = engine.MaskExplicitForProvider(text)
+	} else {
+		masked = engine.MaskForProvider(text)
+	}
 	if asJSON {
 		return writeJSON(streams, map[string]any{
-			"enabled":  !cfg.Redaction.Disable,
+			"enabled":  cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend,
 			"masked":   masked,
 			"entities": engine.Entities(),
 		})
@@ -249,7 +254,6 @@ func runRedactionReset(streams IO, args []string) int {
 		svc := newConfigService(path, false)
 		if _, err := svc.Update(func(c *config.Config) error {
 			c.Redaction.Policy = ""
-			c.Redaction.Disable = false
 			return nil
 		}); err != nil {
 			fmt.Fprintf(streams.Stderr, "we config redaction reset: %v\n", err)
@@ -264,7 +268,6 @@ func runRedactionReset(streams IO, args []string) int {
 		svc := newConfigService(path, false)
 		if _, err := svc.Update(func(c *config.Config) error {
 			c.Redaction.Policy = ""
-			c.Redaction.Disable = false
 			return nil
 		}); err != nil {
 			fmt.Fprintf(streams.Stderr, "we config redaction reset: %v\n", err)
@@ -279,8 +282,7 @@ func runRedactionReset(streams IO, args []string) int {
 }
 
 func effectiveStyle(style string) string {
-	style = strings.ToLower(strings.TrimSpace(style))
-	if style == "surrogate" || style == "format" {
+	if strings.EqualFold(strings.TrimSpace(style), "surrogate") {
 		return "surrogate"
 	}
 	return "placeholder"

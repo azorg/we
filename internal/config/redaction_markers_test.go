@@ -55,13 +55,13 @@ func TestProjectRedactionCannotOverrideMarkers(t *testing.T) {
 	user.Redaction.Markers = &RedactionMarkersConfig{Enabled: boolPtr(true), Prefix: "#user[", Close: "]", Escape: "\\"}
 	user.Redaction.Style = "surrogate"
 	proj := RedactionConfig{
-		Disable: true,
+		Policy:  "send",
 		Markers: &RedactionMarkersConfig{Enabled: boolPtr(false), Prefix: "#proj[", Close: "]", Escape: "\\"},
 		Style:   "placeholder",
 	}
 	got := narrowerRedaction(user.Redaction, proj)
-	if got.Disable || got.Markers != user.Redaction.Markers || got.Style != "surrogate" {
-		t.Errorf("project overrode markers/style: %+v", got)
+	if got.EffectivePolicy() != RedactionPolicyAsk || got.Markers != user.Redaction.Markers || got.Style != "surrogate" {
+		t.Errorf("project overrode markers/style/policy: %+v", got)
 	}
 }
 

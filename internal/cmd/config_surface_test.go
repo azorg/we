@@ -319,7 +319,7 @@ func TestConfigOldSurfaceAndAliasesRejected(t *testing.T) {
 	t.Setenv("WE_AGENT_DIR", dir)
 	t.Setenv("WE_PROVIDER", "")
 	t.Setenv("WE_MODEL", "")
-	if code, _, errOut := runMainWithIO(t, "", "config", "set", "config:redaction.disable", "false"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, "", "config", "set", "config:redaction.policy", "ask"); code != 0 {
 		t.Fatalf("setup config: %s", errOut)
 	}
 	// Old top-level applets return a canonical hint and do not execute.
@@ -384,7 +384,7 @@ func TestConfigOldSurfaceAndAliasesRejected(t *testing.T) {
 		}
 	}
 	// redaction off via old surface did not modify config.yaml.
-	if cfg, err := config.LoadFile(filepath.Join(dir, "config.yaml")); err == nil && cfg.Redaction.Disable {
+	if cfg, err := config.LoadFile(filepath.Join(dir, "config.yaml")); err == nil && cfg.Redaction.EffectivePolicy() == config.RedactionPolicySend {
 		t.Errorf("removed redaction command modified config")
 	}
 }

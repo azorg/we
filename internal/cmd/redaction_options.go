@@ -13,7 +13,7 @@ import (
 func redactionOptions(cfg config.Config) redact.Options {
 	markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 	return redact.Options{
-		Enabled:   !cfg.Redaction.Disable,
+		Enabled:   true,
 		Entities:  cfg.Redaction.Entities,
 		Allowlist: cfg.Redaction.Allowlist,
 		Tags:      cfg.Redaction.Tags,
@@ -39,9 +39,6 @@ func redactionPolicyUpdate(workDir string) func(core.RedactionScope, redact.Poli
 			svc := newConfigService("", false)
 			_, err := svc.Update(func(c *config.Config) error {
 				c.Redaction.Policy = string(policy)
-				if policy != redact.PolicySend {
-					c.Redaction.Disable = false
-				}
 				return nil
 			})
 			return err

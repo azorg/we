@@ -36,17 +36,17 @@ func TestConfigRedactionStatusPreviewAndLeaves(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &payload); err != nil || !payload.Enabled || strings.Contains(payload.Masked, "alice@example.com") {
 		t.Errorf("preview json = %q err=%v", out, err)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:redaction.disable", "true")
-	if code != 0 || !strings.Contains(out, "true") || !strings.Contains(errOut, "warning") {
-		t.Fatalf("disable leaf: code=%d out=%q err=%q", code, out, errOut)
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:redaction.policy", "send")
+	if code != 0 || !strings.Contains(out, "send") || !strings.Contains(errOut, "warning") {
+		t.Fatalf("policy send leaf: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, out, errOut = runMainWithIO(t, "", "config", "redaction", "preview", "alice@example.com")
 	if code != 0 || !strings.Contains(out, "alice@example.com") {
-		t.Errorf("preview while disabled = %q err=%q", out, errOut)
+		t.Errorf("preview under policy send = %q err=%q", out, errOut)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:redaction.disable", "false")
-	if code != 0 || !strings.Contains(out, "false") {
-		t.Errorf("enable leaf: code=%d out=%q err=%q", code, out, errOut)
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:redaction.policy", "ask")
+	if code != 0 || !strings.Contains(out, "ask") {
+		t.Errorf("policy ask leaf: code=%d out=%q err=%q", code, out, errOut)
 	}
 	code, _, errOut = runMainWithIO(t, "", "config", "redaction", "preview")
 	if code != 2 || !strings.Contains(errOut, "text is required") {

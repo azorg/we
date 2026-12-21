@@ -205,8 +205,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 
 ### 2.4b. Маскирование данных (D-25/ADR-0010, ADR-0030)
 
-- Файл конфигурации: `redaction.policy` (`ask` default | `mask` | `send`;
-  `disable` — legacy-алиас), `redaction.entities`,
+- Файл конфигурации: `redaction.policy` (`ask` default | `mask` | `send`),
+  `redaction.entities`,
   `redaction.allowlist`, `redaction.tags`, `redaction.style`
   (`placeholder` default | `surrogate`), `redaction.markers.{enabled,prefix,close,escape}`
   (default `true`, `#hide[`, `]`, `\`); в дереве — листья

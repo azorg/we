@@ -181,13 +181,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: append-system-prompt: %v\n", err)
 		return 1
 	}
-	redactionOpts := redactionOptionsForWorkspace(cfg, workDir)
-	var redaction *redact.Engine
-	if !cfg.Redaction.Disable {
-		redaction = redact.New(redactionOpts)
-	} else {
-		redaction = redact.New(redact.Options{Enabled: false})
-	}
+	redaction := redact.New(redactionOptionsForWorkspace(cfg, workDir))
 	redApprover := newCLIRedactionApprover(streams)
 	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
 	if err != nil {

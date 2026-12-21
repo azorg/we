@@ -2,7 +2,10 @@
 
 package redact
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 // Test_DomainDetectorSkipsCodeIdentifiers verifies that lowercase dotted code
 // identifiers and method calls are not mistaken for domain names. Masking
@@ -46,44 +49,37 @@ func Test_DomainDetectorSkipsCodeIdentifiers(t *testing.T) {
 	}
 }
 
-// Test_DomainDetectorStillMasksRealDomains keeps real domains protected after
-// narrowing the detector for code identifiers.
-func Test_DomainDetectorStillMasksRealDomains(t *testing.T) {
+// Test_DomainDetectorKeepsPublicDomainsAsOperationalContext verifies that
+// public domains/URLs without secrets are not automatic redaction candidates;
+// explicit #hide[...] still masks them and restores on Unmask.
+func Test_DomainDetectorKeepsPublicDomainsAsOperationalContext(t *testing.T) {
 	e := NewDefault()
-	cases := []struct {
-		input string
-		raw   string
-	}{
-		{"domain: sub.example.com", "sub.example.com"},
-		{"visit example.com today", "example.com"},
-		{"site https://example.org/path", "https://example.org/path"},
-		{"mail alice@example.com", "alice@example.com"},
-		{"host example.ru", "example.ru"},
-		{"host example.net", "example.net"},
-		{"api example.dev", "example.dev"},
-		{"api example.app", "example.app"},
-		{"cdn example.xyz", "example.xyz"},
-		{"site example.io", "example.io"},
-		{`module "github.com/azorg/we"`, "github.com"},
+	cases := []string{
+		"domain: sub.example.com",
+		"visit example.com today",
+		"site https://example.org/path",
+		"host example.ru",
+		"host example.net",
+		"api example.dev",
+		"api example.app",
+		"cdn example.xyz",
+		"site example.io",
+		`module "github.com/azorg/we"`,
 	}
-	for _, tc := range cases {
-		masked := e.Mask(tc.input)
-		if masked == tc.input || containsRaw(masked, tc.raw) {
-			t.Errorf("real domain was not masked: %q -> %q", tc.input, masked)
-		}
-		if got := e.Unmask(masked); got != tc.input {
-			t.Errorf("round-trip failed for %q: %q", tc.input, got)
+	for _, input := range cases {
+		if got := e.Mask(input); got != input {
+			t.Errorf("public domain/URL (%q) must stay operational context: got %q", input, got)
 		}
 	}
-}
-
-func containsRaw(s, raw string) bool {
-	for i := 0; i+len(raw) <= len(s); i++ {
-		if s[i:i+len(raw)] == raw {
-			return true
+	for _, raw := range []string{"sub.example.com", "https://example.org/path", "github.com/azorg/we"} {
+		masked := e.Mask("#hide[" + raw + "]")
+		if masked == "#hide["+raw+"]" || strings.Contains(masked, raw) {
+			t.Errorf("explicit #hide[%s] was not masked: %q", raw, masked)
+		}
+		if got := e.Unmask(masked); got != raw {
+			t.Errorf("round-trip explicit domain %q = %q", raw, got)
 		}
 	}
-	return false
 }
 
 // EOF: "domain_test.go"

@@ -132,7 +132,7 @@ func TestConfigTreeCoversAllConfigSections(t *testing.T) {
 	if !strings.HasPrefix(masked, "__WE_") {
 		t.Errorf("live redaction tag not applied: %q", masked)
 	}
-	if out := s.handleCommand("/config set config:redaction.disable true"); !strings.Contains(out, "warning: redaction disabled") {
+	if out := s.handleCommand("/config set config:redaction.policy send"); !strings.Contains(out, "warning: redaction policy send") {
 		t.Errorf("redaction warning missing: %q", out)
 	}
 }

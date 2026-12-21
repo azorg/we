@@ -30,8 +30,8 @@ func Test_DefaultMaskingRoundTripAllSensitiveTypes(t *testing.T) {
 		"phone2: 8 926 123 45 67",
 		"intl: +44 20 7946 0958",
 		"email: alice@example.com",
-		"url: https://example.com/path?token=abc",
 		"domain: sub.example.com",
+		"url: https://example.com/path?token=abc",
 		"path: /home/alice/project/internal/main.go",
 		"home: ~/.ssh/id_ed25519",
 		"win: C:\\Users\\alice\\secret.txt",
@@ -56,7 +56,7 @@ func Test_DefaultMaskingRoundTripAllSensitiveTypes(t *testing.T) {
 	raws := []string{
 		"+7 (926) 123-45-67", "8 926 123 45 67", "+44 20 7946 0958",
 		"alice@example.com", "https://example.com/path?token=abc",
-		"sub.example.com", "/home/alice/project/internal/main.go",
+		"/home/alice/project/internal/main.go",
 		"~/.ssh/id_ed25519", `C:\Users\alice\secret.txt`,
 		"Иванов Иван Иванович", "г. Москва, ул. Тверская, д. 1, кв. 2",
 		"ул. Ленина, д. 5", "55.7558, 37.6173", "45 06 123456",
@@ -72,6 +72,9 @@ func Test_DefaultMaskingRoundTripAllSensitiveTypes(t *testing.T) {
 	}
 	if !strings.Contains(masked, "__WE_") {
 		t.Errorf("masked text has no placeholders:\n%s", masked)
+	}
+	if !strings.Contains(masked, "sub.example.com") {
+		t.Errorf("public domain must stay operational context:\n%s", masked)
 	}
 	if got := e.Unmask(masked); got != input {
 		t.Errorf("Unmask(Mask(x)) != x:\n got: %q\nwant: %q", got, input)
@@ -94,7 +97,7 @@ func Test_DefaultMaskingRoundTripAllSensitiveTypes(t *testing.T) {
 			t.Errorf("entity token leaks raw value: %+v", ent)
 		}
 	}
-	for _, kind := range []string{"PHONE", "EMAIL", "URL", "DOMAIN", "PATH", "FIO", "ADDRESS", "GEO", "PASSPORT", "SNILS", "INN", "CARD", "BANK", "SECRET", "PASSWORD", "LOGIN", "USER"} {
+	for _, kind := range []string{"PHONE", "EMAIL", "URL", "PATH", "FIO", "ADDRESS", "GEO", "PASSPORT", "SNILS", "INN", "CARD", "BANK", "SECRET", "PASSWORD", "LOGIN", "USER"} {
 		if !seen[kind] {
 			t.Errorf("missing entity type %s in %+v", kind, ents)
 		}

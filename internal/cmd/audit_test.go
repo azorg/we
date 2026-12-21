@@ -45,14 +45,14 @@ func TestAuditCLIListExportAndConfigEvents(t *testing.T) {
 	if code, _, errOut := runMainWithIO(t, ws, "config", "set", "config:theme", "dark"); code != 0 {
 		t.Fatalf("config set: %s", errOut)
 	}
-	if code, _, errOut := runMainWithIO(t, ws, "config", "set", "config:redaction.disable", "true"); code != 0 {
+	if code, _, errOut := runMainWithIO(t, ws, "config", "set", "config:redaction.policy", "send"); code != 0 {
 		t.Fatalf("redaction off: %s", errOut)
 	}
 	code, out, errOut = runMainWithIO(t, ws, "audit", "list", "--json")
 	if code != 0 {
 		t.Fatalf("audit list: code=%d err=%q", code, errOut)
 	}
-	for _, want := range []string{`"kind": "tool_call"`, `"tool": "write"`, `"decision": "ok"`, `"kind": "redaction"`, `"code": "redaction_disabled"`} {
+	for _, want := range []string{`"kind": "tool_call"`, `"tool": "write"`, `"decision": "ok"`, `"kind": "redaction"`, `"code": "redaction_policy_send"`} {
 		if !strings.Contains(out, want) {
 			t.Errorf("audit list missing %s: %s", want, out)
 		}

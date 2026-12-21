@@ -9,15 +9,28 @@ import "github.com/azorg/we/internal/redact"
 ## Index
 
 - [Constants](#constants)
+- [type Candidate](#Candidate)
 - [type Engine](#Engine)
   - [func New](#New)
   - [func NewDefault](#NewDefault)
+  - [func (*Engine) Decision](#Engine.Decision)
+  - [func (*Engine) EffectivePolicy](#Engine.EffectivePolicy)
   - [func (*Engine) Enabled](#Engine.Enabled)
   - [func (*Engine) Entities](#Engine.Entities)
   - [func (*Engine) Mask](#Engine.Mask)
+  - [func (*Engine) MaskCandidates](#Engine.MaskCandidates)
+  - [func (*Engine) MaskCandidatesWhere](#Engine.MaskCandidatesWhere)
+  - [func (*Engine) MaskExplicitForProvider](#Engine.MaskExplicitForProvider)
   - [func (*Engine) MaskForProvider](#Engine.MaskForProvider)
+  - [func (*Engine) Policy](#Engine.Policy)
+  - [func (*Engine) RememberDecision](#Engine.RememberDecision)
+  - [func (*Engine) ScanCandidates](#Engine.ScanCandidates)
+  - [func (*Engine) SessionPolicy](#Engine.SessionPolicy)
   - [func (*Engine) SetEnabled](#Engine.SetEnabled)
   - [func (*Engine) SetOptions](#Engine.SetOptions)
+  - [func (*Engine) SetPolicy](#Engine.SetPolicy)
+  - [func (*Engine) SetSessionPolicy](#Engine.SetSessionPolicy)
+  - [func (*Engine) SetWorkspace](#Engine.SetWorkspace)
   - [func (*Engine) StreamDecoder](#Engine.StreamDecoder)
   - [func (*Engine) Unmask](#Engine.Unmask)
   - [func (*Engine) Unresolved](#Engine.Unresolved)
@@ -25,6 +38,8 @@ import "github.com/azorg/we/internal/redact"
 - [type Markers](#Markers)
   - [func DefaultMarkers](#DefaultMarkers)
 - [type Options](#Options)
+- [type Policy](#Policy)
+  - [func NormalizePolicy](#NormalizePolicy)
 - [type StreamDecoder](#StreamDecoder)
   - [func (*StreamDecoder) Flush](#StreamDecoder.Flush)
   - [func (*StreamDecoder) Write](#StreamDecoder.Write)
@@ -51,8 +66,30 @@ const (
 )
 ```
 
+<a name="Candidate"></a>
+## type [Candidate](<interface.go#L87-L100>)
+
+Candidate describes one unmasked automatic redaction candidate span.
+
+```go
+type Candidate struct {
+	// Kind is the entity kind (EMAIL, SECRET, PATH, ...).
+	Kind string `json:"kind"`
+
+	// Value is the raw candidate value (never logged or sent to the provider
+	// without an explicit user decision).
+	Value string `json:"-"`
+
+	// Start and End are byte offsets of the candidate in the scanned text.
+	Start int `json:"-"`
+
+	// End is the exclusive byte offset of the candidate in the scanned text.
+	End int `json:"-"`
+}
+```
+
 <a name="Engine"></a>
-## type [Engine](<engine.go#L29-L43>)
+## type [Engine](<engine.go#L29-L47>)
 
 Engine performs reversible masking of sensitive data at the model boundary.
 The vault mapping never leaves the process unless explicitly exported by the
@@ -60,24 +97,28 @@ caller; masked text contains only format-safe reversible substitutions.
 
 ```go
 type Engine struct {
-	mu        sync.Mutex
-	enabled   bool
-	style     string
-	markers   markerSettings
-	nonce     string
-	valueTo   map[string]string
-	tokenTo   map[string]string
-	kindFor   map[string]string
-	counter   map[string]int
-	allowlist map[string]bool
-	tags      map[string]string
-	entities  map[string]bool
-	active    string
+	mu            sync.Mutex
+	enabled       bool
+	style         string
+	markers       markerSettings
+	nonce         string
+	valueTo       map[string]string
+	tokenTo       map[string]string
+	kindFor       map[string]string
+	counter       map[string]int
+	allowlist     map[string]bool
+	tags          map[string]string
+	entities      map[string]bool
+	active        string
+	policy        Policy
+	sessionPolicy Policy
+	workspace     string
+	decisions     map[string]string
 }
 ```
 
 <a name="New"></a>
-### func [New](<engine.go#L46-L62>)
+### func [New](<engine.go#L50-L69>)
 
 New creates an Engine with options.
 
@@ -86,7 +127,7 @@ func New(opts Options) *Engine
 ```
 
 <a name="NewDefault"></a>
-### func [NewDefault](<engine.go#L65-L67>)
+### func [NewDefault](<engine.go#L72-L74>)
 
 NewDefault returns a default enabled redaction engine.
 
@@ -94,8 +135,26 @@ NewDefault returns a default enabled redaction engine.
 func NewDefault() *Engine
 ```
 
+<a name="Engine.Decision"></a>
+### func (*Engine) [Decision](<policy.go#L90-L100>)
+
+Decision returns the remembered session decision for value or "".
+
+```go
+func (e *Engine) Decision(value string) string
+```
+
+<a name="Engine.EffectivePolicy"></a>
+### func (*Engine) [EffectivePolicy](<policy.go#L35-L45>)
+
+EffectivePolicy returns the active session override or the base policy.
+
+```go
+func (e *Engine) EffectivePolicy() Policy
+```
+
 <a name="Engine.Enabled"></a>
-### func (*Engine) [Enabled](<engine.go#L70-L77>)
+### func (*Engine) [Enabled](<engine.go#L77-L84>)
 
 Enabled reports whether masking is active.
 
@@ -104,7 +163,7 @@ func (e *Engine) Enabled() bool
 ```
 
 <a name="Engine.Entities"></a>
-### func (*Engine) [Entities](<engine.go#L471-L499>)
+### func (*Engine) [Entities](<engine.go#L411-L439>)
 
 Entities returns the masked values seen so far (type + token, no raw values).
 
@@ -113,18 +172,49 @@ func (e *Engine) Entities() []Entity
 ```
 
 <a name="Engine.Mask"></a>
-### func (*Engine) [Mask](<engine.go#L162-L172>)
+### func (*Engine) [Mask](<engine.go#L174-L185>)
 
-Mask replaces sensitive values with stable reversible substitutions. It
-preserves escape syntax so repeated masking is idempotent. Use
-MaskForProvider for the outbound representation sent to an LLM.
+Mask replaces explicit marked/tagged values and safe automatic candidates
+with stable reversible substitutions. It preserves escape syntax so
+repeated masking is idempotent. Workspace-relative context, public URLs and
+domains remain untouched per the safe candidate policy.
 
 ```go
 func (e *Engine) Mask(text string) string
 ```
 
+<a name="Engine.MaskCandidates"></a>
+### func (*Engine) [MaskCandidates](<policy.go#L165-L167>)
+
+MaskCandidates masks all automatic candidates in text, leaving explicit
+markers untouched (they are handled by MaskExplicitForProvider).
+
+```go
+func (e *Engine) MaskCandidates(text string) string
+```
+
+<a name="Engine.MaskCandidatesWhere"></a>
+### func (*Engine) [MaskCandidatesWhere](<policy.go#L171-L212>)
+
+MaskCandidatesWhere masks automatic candidates for which include returns
+true (nil include masks all candidates). Explicit markers are untouched.
+
+```go
+func (e *Engine) MaskCandidatesWhere(text string, include func(Candidate) bool) string
+```
+
+<a name="Engine.MaskExplicitForProvider"></a>
+### func (*Engine) [MaskExplicitForProvider](<policy.go#L109-L120>)
+
+MaskExplicitForProvider masks only explicit inline markers and configured
+tags, decodes escaped markers, and leaves automatic candidates untouched.
+
+```go
+func (e *Engine) MaskExplicitForProvider(text string) string
+```
+
 <a name="Engine.MaskForProvider"></a>
-### func (*Engine) [MaskForProvider](<engine.go#L176-L187>)
+### func (*Engine) [MaskForProvider](<engine.go#L189-L201>)
 
 MaskForProvider returns the masked representation sent to the LLM, decoding
 escaped markers to their literal form without interpreting them as markers.
@@ -133,8 +223,48 @@ escaped markers to their literal form without interpreting them as markers.
 func (e *Engine) MaskForProvider(text string) string
 ```
 
+<a name="Engine.Policy"></a>
+### func (*Engine) [Policy](<policy.go#L15-L22>)
+
+Policy returns the configured base redaction policy.
+
+```go
+func (e *Engine) Policy() Policy
+```
+
+<a name="Engine.RememberDecision"></a>
+### func (*Engine) [RememberDecision](<policy.go#L77-L87>)
+
+RememberDecision records a per-value mask/send decision for the session so
+the same value is not asked about repeatedly. Only a digest is stored.
+
+```go
+func (e *Engine) RememberDecision(value, decision string)
+```
+
+<a name="Engine.ScanCandidates"></a>
+### func (*Engine) [ScanCandidates](<policy.go#L146-L161>)
+
+ScanCandidates returns automatic redaction candidates found in text using
+the safe candidate policy (workspace paths, public URLs/domains and code
+identifiers are not candidates). Explicit markers/tags are expected to have
+been processed separately.
+
+```go
+func (e *Engine) ScanCandidates(text string) []Candidate
+```
+
+<a name="Engine.SessionPolicy"></a>
+### func (*Engine) [SessionPolicy](<policy.go#L48-L58>)
+
+SessionPolicy returns the active session override policy or "".
+
+```go
+func (e *Engine) SessionPolicy() Policy
+```
+
 <a name="Engine.SetEnabled"></a>
-### func (*Engine) [SetEnabled](<engine.go#L80-L87>)
+### func (*Engine) [SetEnabled](<engine.go#L87-L94>)
 
 SetEnabled toggles masking for subsequent calls.
 
@@ -143,7 +273,7 @@ func (e *Engine) SetEnabled(enabled bool)
 ```
 
 <a name="Engine.SetOptions"></a>
-### func (*Engine) [SetOptions](<engine.go#L91-L101>)
+### func (*Engine) [SetOptions](<engine.go#L98-L112>)
 
 SetOptions replaces masking options for subsequent calls while preserving
 the in-memory token vault.
@@ -152,8 +282,37 @@ the in-memory token vault.
 func (e *Engine) SetOptions(opts Options)
 ```
 
+<a name="Engine.SetPolicy"></a>
+### func (*Engine) [SetPolicy](<policy.go#L25-L32>)
+
+SetPolicy updates the configured base redaction policy.
+
+```go
+func (e *Engine) SetPolicy(p Policy)
+```
+
+<a name="Engine.SetSessionPolicy"></a>
+### func (*Engine) [SetSessionPolicy](<policy.go#L62-L73>)
+
+SetSessionPolicy overrides the effective policy for the current session.
+An empty value clears the override and restores the base policy.
+
+```go
+func (e *Engine) SetSessionPolicy(p Policy)
+```
+
+<a name="Engine.SetWorkspace"></a>
+### func (*Engine) [SetWorkspace](<policy.go#L216-L223>)
+
+SetWorkspace updates the canonical session workspace used to exempt
+operational paths from redaction candidates.
+
+```go
+func (e *Engine) SetWorkspace(workspace string)
+```
+
 <a name="Engine.StreamDecoder"></a>
-### func (*Engine) [StreamDecoder](<engine.go#L566-L568>)
+### func (*Engine) [StreamDecoder](<engine.go#L506-L508>)
 
 StreamDecoder returns a decoder bound to this engine's placeholder vault.
 
@@ -162,7 +321,7 @@ func (e *Engine) StreamDecoder() *StreamDecoder
 ```
 
 <a name="Engine.Unmask"></a>
-### func (*Engine) [Unmask](<engine.go#L416-L439>)
+### func (*Engine) [Unmask](<engine.go#L356-L379>)
 
 Unmask restores placeholders back to their original values.
 
@@ -171,7 +330,7 @@ func (e *Engine) Unmask(text string) string
 ```
 
 <a name="Engine.Unresolved"></a>
-### func (*Engine) [Unresolved](<engine.go#L445-L468>)
+### func (*Engine) [Unresolved](<engine.go#L385-L408>)
 
 Unresolved returns placeholder-shaped tokens in text that are not present in
 the vault, in order of first appearance. Known tokens are ignored, so callers
@@ -183,7 +342,7 @@ func (e *Engine) Unresolved(text string) []string
 ```
 
 <a name="Entity"></a>
-## type [Entity](<interface.go#L45-L48>)
+## type [Entity](<interface.go#L81-L84>)
 
 Entity describes one masked occurrence.
 
@@ -195,7 +354,7 @@ type Entity struct {
 ```
 
 <a name="Markers"></a>
-## type [Markers](<interface.go#L6-L20>)
+## type [Markers](<interface.go#L35-L49>)
 
 Markers configures explicit inline sensitive-data markers.
 
@@ -218,7 +377,7 @@ type Markers struct {
 ```
 
 <a name="DefaultMarkers"></a>
-### func [DefaultMarkers](<engine.go#L155-L157>)
+### func [DefaultMarkers](<engine.go#L166-L168>)
 
 DefaultMarkers returns the default marker settings.
 
@@ -227,7 +386,7 @@ func DefaultMarkers() Markers
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L23-L42>)
+## type [Options](<interface.go#L52-L78>)
 
 Options configures the sensitive-data masking engine.
 
@@ -251,11 +410,54 @@ type Options struct {
 	// Style selects the replacement style: "placeholder" (default opaque
 	// reversible tokens) or "surrogate" (format-preserving reversible values).
 	Style string
+
+	// Policy selects the automatic redaction policy: ask (default), mask or send.
+	Policy Policy
+
+	// Workspace is the canonical session workspace; absolute paths inside it
+	// are operational context and are not redaction candidates.
+	Workspace string
 }
 ```
 
+<a name="Policy"></a>
+## type [Policy](<interface.go#L9>)
+
+Policy selects how automatic redaction candidates are handled before an
+outbound LLM request: ask the user, mask silently, or send without masking.
+
+```go
+type Policy string
+```
+
+<a name="PolicyAsk"></a>
+<a name="PolicyMask"></a>
+<a name="PolicySend"></a>
+Supported redaction policies.
+
+```go
+const (
+	// PolicyAsk requires an explicit user decision when candidates are found.
+	PolicyAsk Policy = "ask"
+	// PolicyMask masks all detected candidates without prompting.
+	PolicyMask Policy = "mask"
+	// PolicySend sends detected candidates without masking or prompting.
+	PolicySend Policy = "send"
+)
+```
+
+<a name="NormalizePolicy"></a>
+### func [NormalizePolicy](<interface.go#L23-L32>)
+
+NormalizePolicy maps configuration values to a supported redaction policy.
+Empty or unknown values fall back to PolicyAsk (the safe default).
+
+```go
+func NormalizePolicy(value string) Policy
+```
+
 <a name="StreamDecoder"></a>
-## type [StreamDecoder](<engine.go#L560-L563>)
+## type [StreamDecoder](<engine.go#L500-L503>)
 
 StreamDecoder restores placeholders incrementally across split chunks while
 never emitting partial substitutions. One decoder should be used per
@@ -269,7 +471,7 @@ type StreamDecoder struct {
 ```
 
 <a name="StreamDecoder.Flush"></a>
-### func (*StreamDecoder) [Flush](<engine.go#L635-L642>)
+### func (*StreamDecoder) [Flush](<engine.go#L575-L582>)
 
 Flush returns any buffered remainder and resets the decoder.
 
@@ -278,7 +480,7 @@ func (d *StreamDecoder) Flush() string
 ```
 
 <a name="StreamDecoder.Write"></a>
-### func (*StreamDecoder) [Write](<engine.go#L573-L632>)
+### func (*StreamDecoder) [Write](<engine.go#L513-L572>)
 
 Write consumes an incremental chunk and returns safe restored text. A
 trailing prefix of any known substitution is buffered until the next Write

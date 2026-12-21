@@ -25,7 +25,7 @@ Branches map to files: \fBconfig\fR (\fIconfig.yaml\fR), \fBmodels\fR
 (\fItrust.yaml\fR) and \fBauth\fR (\fIauth.yaml\fR). Canonical leaf paths use
 \fB<branch>:<path>\fR; an optional leading \fB/\fR is accepted. Examples are
 \fBconfig:theme\fR, \fBconfig:ui.lang\fR, \fBconfig:permission-mode\fR,
-\fBconfig:redaction.disable\fR, \fBconfig:limits.bash-timeout-ms\fR,
+\fBconfig:redaction.policy\fR, \fBconfig:limits.bash-timeout-ms\fR,
 \fBconfig:http-proxy\fR, \fBmodels:default-model\fR,
 \fBkeys:app.model.select\fR, \fBmcp:servers.<name>.url\fR,
 \fBtrust:decisions.<workspace>.decision\fR and
@@ -99,7 +99,7 @@ Remove configuration files from the agent directory.
 .TP
 .B config \fR<operation>
 Branch operations: \fBshow\fR, \fBvalidate\fR, \fBreload\fR and
-\fBredaction status|preview\fR.
+\fBredaction status|policy|reset|preview\fR.
 .TP
 .B models \fR<operation>
 Branch operations: \fBlist\fR, \fBadd\fR, \fBedit\fR, \fBremove\fR,

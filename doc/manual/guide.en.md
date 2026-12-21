@@ -104,7 +104,7 @@ files: `config` (`config.yaml`), `models` (`models.yaml`), `keys`
 canonical leaf path is `<branch>:<path>` (an optional leading `/` is
 accepted), matching the file schema exactly: `config:theme`,
 `config:ui.lang`, `config:permission-mode`,
-`config:limits.bash-timeout-ms`, `config:redaction.disable`,
+`config:limits.bash-timeout-ms`, `config:redaction.policy`,
 `config:http-proxy`, `models:default-model`,
 `models:providers.<name>.api`, `keys:app.model.select`,
 `mcp:servers.<name>.url`, `permissions:user.rules[].effect`,
@@ -588,7 +588,6 @@ Configuration keys:
 ```yaml
 redaction:
   policy: ask          # ask (default) | mask | send
-  disable: false       # legacy alias for policy send
   style: placeholder   # or surrogate
   entities: []         # empty = all default candidate types
   allowlist: []        # values that are never masked
@@ -724,7 +723,7 @@ hidden); `/config keys` lists/edits/resets and captures combinations
 status/set/login/logout/check with hidden input (explicit credential
 output only via `print-api-key`/`print-bearer-token`);
 `/config redaction status|preview ...` and
-`/config get config:redaction.disable` are non-mutating checks; secret
+`/config get config:redaction.policy` are non-mutating checks; secret
 `auth`/`mcp` leaves are never shown in general `get`/`show`/`list`.
 
 In raw mode, while an LLM request is running, the status line shows a spinner

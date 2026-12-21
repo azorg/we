@@ -18,7 +18,7 @@ func TestRecorderReadFilterAndNoRawSecrets(t *testing.T) {
 	entries := []Entry{
 		{Kind: "tool_call", Tool: "bash", ResourceDigest: Digest("echo SECRET"), ArgsDigest: NormalizeArgs([]byte(`{"b":2,"a":1}`)), Mode: "chat", Decision: "deny", Code: "approval_required"},
 		{Kind: "tool_call", Tool: "read", ResourceDigest: Digest("a.txt"), ArgsDigest: NormalizeArgs([]byte(`{"path":"a.txt"}`)), Mode: "chat", Decision: "ok"},
-		{Kind: "redaction", Decision: "info", Code: "redaction_disabled"},
+		{Kind: "redaction", Decision: "info", Code: "redaction_decision"},
 	}
 	for _, e := range entries {
 		if err := rec.Record(e); err != nil {

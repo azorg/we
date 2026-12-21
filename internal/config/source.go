@@ -281,7 +281,7 @@ func (s *MenuSource) choiceList(values []string, current string) []menu.Choice {
 
 var configScalarKeys = map[string]bool{
 	"ui.lang": true, "permission-mode": true, "theme": true,
-	"redaction.policy": true, "redaction.disable": true, "redaction.entities": true, "redaction.allowlist": true,
+	"redaction.policy": true, "redaction.entities": true, "redaction.allowlist": true,
 	"redaction.tags": true, "redaction.style": true,
 	"redaction.markers.enabled": true, "redaction.markers.prefix": true,
 	"redaction.markers.close": true, "redaction.markers.escape": true,
@@ -451,7 +451,7 @@ func (s *MenuSource) configChoiceValues(key string) ([]string, error) {
 }
 
 var configBoolKeys = map[string]bool{
-	"redaction.policy": true, "redaction.disable": true, "redaction.markers.enabled": true, "mouse": true,
+	"redaction.policy": true, "redaction.markers.enabled": true, "mouse": true,
 	"enable-skill-commands": true, "auto-continue-at-usage-limit": true,
 	"compaction.enabled": true, "compaction.branch-summary": true, "compaction.branchSummary": true,
 	"sessions.compaction.enabled":    true,

@@ -312,9 +312,6 @@ type RedactionConfig struct {
 	// Policy selects how redaction candidates are handled: ask (default), mask or send.
 	Policy string `yaml:"policy,omitempty" json:"policy,omitempty"`
 
-	// Disable disables reversible masking of sensitive data (legacy alias for policy send; default: false).
-	Disable bool `yaml:"disable" json:"disable"`
-
 	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
 
@@ -370,12 +367,9 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 	return
 }
 
-// EffectivePolicy returns the normalized redaction policy. The legacy Disable
-// flag maps to send; empty Policy defaults to ask.
+// EffectivePolicy returns the normalized redaction policy (empty defaults to
+// ask).
 func (r RedactionConfig) EffectivePolicy() string {
-	if r.Disable {
-		return string(RedactionPolicySend)
-	}
 	switch strings.ToLower(strings.TrimSpace(r.Policy)) {
 	case string(RedactionPolicyMask):
 		return string(RedactionPolicyMask)
@@ -414,9 +408,7 @@ func Default() Config {
 		DoubleEscapeAction:  DefaultDoubleEscapeAction,
 		HideThinkingBlock:   DefaultHideThinkingBlock,
 		Mouse:               DefaultMouse,
-		Redaction: RedactionConfig{
-			Disable: DefaultRedactionDisable,
-		},
+		Redaction:           RedactionConfig{},
 		Compaction: CompactionConfig{
 			Enabled:          DefaultCompactionEnabled,
 			ReserveTokens:    DefaultCompactionReserveTokens,
@@ -602,27 +594,14 @@ func redactionPolicyStrictness(policy string) int {
 
 func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
 	out := project
-	// Project settings may only narrow user settings: masking stays disabled
-	// only when both the user and the project disable it.
-	out.Disable = current.Disable && project.Disable
 	out.Markers = current.Markers
 	out.Style = current.Style
-	// A project policy may only strengthen (or keep) the user policy; it may
-	// not switch a stricter user policy to send.
-	curPol := current.EffectivePolicy()
-	projPol := project.EffectivePolicy()
-	if redactionPolicyStrictness(projPol) < redactionPolicyStrictness(curPol) {
+	// A project policy may only strengthen the user policy; an omitted project
+	// policy inherits the user policy and never weakens it.
+	if strings.TrimSpace(project.Policy) == "" {
 		out.Policy = current.Policy
-	} else if strings.TrimSpace(project.Policy) == "" && strings.TrimSpace(current.Policy) != "" {
+	} else if redactionPolicyStrictness(project.EffectivePolicy()) < redactionPolicyStrictness(current.EffectivePolicy()) {
 		out.Policy = current.Policy
-	}
-	if redactionPolicyStrictness(projPol) <= redactionPolicyStrictness(curPol) && strings.TrimSpace(project.Policy) == "" {
-		out.Disable = current.Disable
-	}
-	if redactionPolicyStrictness(projPol) > redactionPolicyStrictness(curPol) {
-		if strings.TrimSpace(out.Policy) == "" {
-			out.Policy = projPol
-		}
 	}
 	// Empty entities means all defaults (strongest). A project may only keep
 	// or widen the effective entity set, never narrow it.
@@ -879,7 +858,7 @@ func (c Config) Validate() error {
 		return fmt.Errorf("config: invalid double-escape-action %q (tree|fork|none)", c.DoubleEscapeAction)
 	}
 	switch strings.ToLower(strings.TrimSpace(c.Redaction.Style)) {
-	case "", "placeholder", "surrogate", "format":
+	case "", "placeholder", "surrogate":
 	default:
 		return fmt.Errorf("config: invalid redaction.style %q (placeholder|surrogate)", c.Redaction.Style)
 	}

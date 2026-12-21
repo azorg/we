@@ -10,6 +10,17 @@ env > config file > defaults. API keys are stored separately in ~/.we/auth.yaml
 CONSTANTS
 
 const (
+	// RedactionPolicyAsk asks the user before sending suspicious candidates.
+	RedactionPolicyAsk = "ask"
+	// RedactionPolicyMask masks suspicious candidates silently.
+	RedactionPolicyMask = "mask"
+	// RedactionPolicySend sends suspicious candidates without masking.
+	RedactionPolicySend = "send"
+)
+    RedactionConfig controls sensitive-data masking sent to LLM providers.
+    Redaction policy values.
+
+const (
 	// MinScrollLines is the minimum transcript scroll step.
 	MinScrollLines = 1
 	// MaxScrollLines is the maximum transcript scroll step.
@@ -166,8 +177,8 @@ const (
 	DefaultBashProcessMax = 0
 	// DefaultBashFileSizeMB means no shell file size cap.
 	DefaultBashFileSizeMB = 0
-	// DefaultRedactionDisable keeps reversible masking enabled.
-	DefaultRedactionDisable = false
+	// DefaultRedactionPolicy is the default redaction handling policy.
+	DefaultRedactionPolicy = "ask"
 	// DefaultRedactionMarkersEnabled enables explicit inline masking markers.
 	DefaultRedactionMarkersEnabled = true
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.
@@ -259,6 +270,9 @@ const (
 )
     Branch names are the seven top-level configuration/state files.
 
+const RedactionPolicyFileName = "redaction.yaml"
+    RedactionPolicyFileName stores user-owned project-scope redaction policies.
+
 
 VARIABLES
 
@@ -322,6 +336,11 @@ func DeleteAPIKey(dir, provider string) error
 
 func Docs() yconf.DocComments
     Docs returns English YAML key comments generated from Go doc comments.
+
+func EffectiveRedactionPolicy(cfg Config, dir, workspace string) string
+    EffectiveRedactionPolicy resolves the effective policy for workspace:
+    the user configuration is narrowed by the project config (already loaded)
+    and then overridden by the user-owned project-scope decision, if present.
 
 func Find(dir string) string
     Find returns the first existing config file in dir or "".
@@ -443,15 +462,26 @@ func ProbeEndpoint(baseURL string) (bool, string)
     reports reachability without sending credentials. It is used by the setup
     wizard connection check (REQ-CFG-007).
 
+func ProjectRedactionPolicy(dir, workspace string) (string, error)
+    ProjectRedactionPolicy returns the user-owned project policy for workspace
+    or "".
+
 func RecordLastModel(dir, ref string) error
     RecordLastModel persists ref as the last user-selected model in the models
     file under dir. default-model: last resolves it on later launches.
+
+func RedactionPolicyPath(dir string) string
+    RedactionPolicyPath returns the user-owned project policy store path.
 
 func Render(cfg Config, format string, noComments bool) ([]byte, error)
     Render returns cfg as YAML (commented) or JSON bytes.
 
 func Reset(dir string) ([]string, error)
     Reset removes config files from dir and returns removed paths.
+
+func ResetProjectRedactionPolicy(dir, workspace string) error
+    ResetProjectRedactionPolicy removes the project-scope decision for
+    workspace.
 
 func ResolveAPIKey(r Resolved, dir string) (string, error)
     ResolveAPIKey returns the credential for a resolved model using the order:
@@ -485,6 +515,9 @@ func SaveSettings(path string, cfg Config, noComments bool) error
 
 func ScrollLineChoices() []string
     ScrollLineChoices returns the allowed scroll-lines values as strings.
+
+func SetProjectRedactionPolicy(dir, workspace, policy string) error
+    SetProjectRedactionPolicy stores a project-scope decision for workspace.
 
 func SetupChoices(param SetupParamDef, st SetupState) []string
     SetupChoices returns completion choices for one parameter.
@@ -1270,8 +1303,8 @@ type ProviderInfo struct {
     ProviderInfo is a provider listing row.
 
 type RedactionConfig struct {
-	// Disable disables reversible masking of sensitive data (default: false).
-	Disable bool `yaml:"disable" json:"disable"`
+	// Policy selects how redaction candidates are handled: ask (default), mask or send.
+	Policy string `yaml:"policy,omitempty" json:"policy,omitempty"`
 
 	// Entities limits auto-detected entity types (empty: all defaults).
 	Entities []string `yaml:"entities,omitempty" json:"entities,omitempty"`
@@ -1288,7 +1321,10 @@ type RedactionConfig struct {
 	// Style selects replacement style: placeholder (default) or surrogate.
 	Style string `yaml:"style,omitempty" json:"style,omitempty"`
 }
-    RedactionConfig controls sensitive-data masking sent to LLM providers.
+
+func (r RedactionConfig) EffectivePolicy() string
+    EffectivePolicy returns the normalized redaction policy (empty defaults to
+    ask).
 
 func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, closeSeq, escape string)
     EffectiveRedactionMarkers returns effective inline marker settings.
@@ -1307,6 +1343,9 @@ type RedactionMarkersConfig struct {
 	Escape string `yaml:"escape,omitempty" json:"escape,omitempty"`
 }
     RedactionMarkersConfig configures explicit inline masking markers.
+
+type RedactionPolicy = string
+    RedactionPolicy is a local alias to keep policy values typed in this file.
 
 type Resolved struct {
 	// Ref is the normalized provider/model[:thinking] reference.

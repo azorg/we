@@ -5,6 +5,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -82,3 +83,26 @@ func TestProjectRedactionPolicyStore(t *testing.T) {
 }
 
 // EOF: "redaction_policy_test.go"
+
+func TestLegacyRedactionKeysRemoved(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	if err := os.WriteFile(path, []byte("redaction:\n  disable: true\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load legacy disable: %v", err)
+	}
+	if len(cfg.Warnings) == 0 || !strings.Contains(strings.Join(cfg.Warnings, "\n"), "redaction.disable") {
+		t.Fatalf("legacy redaction.disable was not reported as unknown: %v", cfg.Warnings)
+	}
+	if got := cfg.Redaction.EffectivePolicy(); got != RedactionPolicyAsk {
+		t.Fatalf("legacy disable changed policy to %q, want safe ask", got)
+	}
+	badStyle := Default()
+	badStyle.Redaction.Style = "format"
+	if err := badStyle.Validate(); err == nil || !strings.Contains(err.Error(), "redaction.style") {
+		t.Fatalf("legacy style format accepted: %v", err)
+	}
+}

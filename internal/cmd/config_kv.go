@@ -48,7 +48,6 @@ var legacyAliasTargets = map[string]string{
 	"strict-config":                       "config:strict-config",
 	"default-project-trust":               "config:default-project-trust",
 	"redaction.policy":                    "config:redaction.policy",
-	"redaction.disable":                   "config:redaction.disable",
 	"redaction.entities":                  "config:redaction.entities",
 	"redaction.allowlist":                 "config:redaction.allowlist",
 	"redaction.tags":                      "config:redaction.tags",
@@ -171,9 +170,6 @@ func validateConfigPath(src *config.MenuSource, raw string) (string, bool, error
 }
 
 func emitConfigSetWarnings(streams IO, path, value string) {
-	if path == "config:redaction.disable" && strings.EqualFold(strings.TrimSpace(value), "true") {
-		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction disabled; sensitive data may be sent to the LLM provider")
-	}
 	if path == "config:redaction.policy" && strings.EqualFold(strings.TrimSpace(value), "send") {
 		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting")
 	}
@@ -280,13 +276,7 @@ func runConfigSet(streams IO, args []string) int {
 	} else {
 		fmt.Fprintf(streams.Stdout, "%s: %s\n", canonical, value)
 	}
-	if canonical == "config:redaction.disable" {
-		codeEvent := "redaction_enabled"
-		if strings.EqualFold(strings.TrimSpace(value), "true") {
-			codeEvent = "redaction_disabled"
-		}
-		recordAuditEvent("redaction", "config:redaction.disable", codeEvent, "info")
-	} else if canonical == "config:redaction.policy" {
+	if canonical == "config:redaction.policy" {
 		recordAuditEvent("redaction", "config:redaction.policy", "redaction_policy_"+strings.ToLower(strings.TrimSpace(value)), "info")
 	} else {
 		recordAuditEvent("config", canonical, "config_set", "info")

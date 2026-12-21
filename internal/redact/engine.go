@@ -155,7 +155,7 @@ func resolveMarkers(m *Markers) markerSettings {
 
 func normalizeStyle(style string) string {
 	switch strings.ToLower(strings.TrimSpace(style)) {
-	case "surrogate", "format":
+	case "surrogate":
 		return "surrogate"
 	default:
 		return "placeholder"
@@ -167,9 +167,10 @@ func DefaultMarkers() Markers {
 	return Markers{Enabled: DefaultEnabled, Prefix: DefaultMarkerPrefix, Close: DefaultMarkerClose, Escape: DefaultMarkerEscape}
 }
 
-// Mask replaces sensitive values with stable reversible substitutions. It
-// preserves escape syntax so repeated masking is idempotent. Use
-// MaskForProvider for the outbound representation sent to an LLM.
+// Mask replaces explicit marked/tagged values and safe automatic candidates
+// with stable reversible substitutions. It preserves escape syntax so
+// repeated masking is idempotent. Workspace-relative context, public URLs and
+// domains remain untouched per the safe candidate policy.
 func (e *Engine) Mask(text string) string {
 	if e == nil || text == "" {
 		return text
@@ -179,7 +180,8 @@ func (e *Engine) Mask(text string) string {
 	if !e.enabled {
 		return text
 	}
-	return e.maskLocked(text)
+	masked := e.maskExplicitLocked(text)
+	return e.maskCandidatesLocked(masked)
 }
 
 // MaskForProvider returns the masked representation sent to the LLM, decoding
@@ -193,82 +195,9 @@ func (e *Engine) MaskForProvider(text string) string {
 	if !e.enabled {
 		return text
 	}
-	masked := e.maskLocked(text)
+	masked := e.maskExplicitLocked(text)
+	masked = e.maskCandidatesLocked(masked)
 	return decodeEscapes(masked, e.markers)
-}
-
-func (e *Engine) maskLocked(text string) string {
-	if text == "" {
-		return text
-	}
-	e.active = text
-	text = e.applyMarkers(text)
-	// Custom literal tags first (longest values first).
-	custom := make([]string, 0, len(e.tags))
-	for value := range e.tags {
-		custom = append(custom, value)
-	}
-	sort.Slice(custom, func(i, j int) bool { return len(custom[i]) > len(custom[j]) })
-	for _, value := range custom {
-		if e.allowlist[value] {
-			continue
-		}
-		text = strings.ReplaceAll(text, value, e.tokenFor(value, e.tags[value]))
-	}
-	protected := e.protectedIntervals(text)
-	type span struct {
-		start, end int
-		value      string
-		kind       string
-	}
-	var spans []span
-	for _, p := range defaultPatterns {
-		if len(e.entities) > 0 && !e.entities[p.kind] {
-			continue
-		}
-		for _, loc := range p.re.FindAllStringSubmatchIndex(text, -1) {
-			if p.group*2+1 >= len(loc) || loc[p.group*2] < 0 || loc[p.group*2+1] < 0 {
-				continue
-			}
-			start, end := loc[p.group*2], loc[p.group*2+1]
-			value := text[start:end]
-			if value == "" || e.allowlist[value] || strings.Contains(value, "__WE_") {
-				continue
-			}
-			if p.check != nil && !p.check(value) {
-				continue
-			}
-			if p.ctxCheck != nil && !p.ctxCheck(text, start, end) {
-				continue
-			}
-			if overlapsAny(start, end, protected) {
-				continue
-			}
-			spans = append(spans, span{start: start, end: end, value: value, kind: p.kind})
-		}
-	}
-	if len(spans) == 0 {
-		return text
-	}
-	// Resolve overlaps: prefer longer span, then earlier start.
-	sort.Slice(spans, func(i, j int) bool {
-		if spans[i].start != spans[j].start {
-			return spans[i].start < spans[j].start
-		}
-		return spans[i].end > spans[j].end
-	})
-	var b strings.Builder
-	pos := 0
-	for _, sp := range spans {
-		if sp.start < pos {
-			continue
-		}
-		b.WriteString(text[pos:sp.start])
-		b.WriteString(e.tokenFor(sp.value, sp.kind))
-		pos = sp.end
-	}
-	b.WriteString(text[pos:])
-	return b.String()
 }
 
 type interval struct{ start, end int }

@@ -182,9 +182,9 @@
   (`REQ-SEC-045/047`, `REQ-SEC-050`, `REQ-OBS-001`, `REQ-E-040`).
 - Пользователь может помечать произвольные значения тегами, задавать
   allowlist/типы, `redaction.style`, маркеры (файл конфигурации/CLI/TUI),
-  выбирать политику/области и отключать маскирование (`redaction.policy:
-  send` или legacy `redaction.disable: true`, `we config set
-  config:redaction.policy send`, `/config set config:redaction.policy send`)
+  выбирать политику/области (`redaction.policy: ask|mask|send`,
+  `we config set config:redaction.policy send`,
+  `/config set config:redaction.policy send`)
   с предупреждением/записью в аудит; неинтерактивный `ask` без
   approver'а — отмена/ошибка без вызова провайдера; preview (`we config
   redaction preview`/`/config redaction preview`, `/preview-request`) и

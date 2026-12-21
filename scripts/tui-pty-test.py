@@ -142,10 +142,10 @@ def main():
             print("tui-pty-check: FAIL: model picker Enter did not select model")
             print(out[-2500:])
             return 1
-        os.write(master, b"/config get config:redaction.disable\r")
-        out += read_until(master, "config:redaction.disable=", 5)
-        if "config:redaction.disable=false" not in out:
-            print("tui-pty-check: FAIL: /config get config:redaction.disable not rendered")
+        os.write(master, b"/config get config:redaction.policy\r")
+        out += read_until(master, "config:redaction.policy=", 5)
+        if "config:redaction.policy=ask" not in out:
+            print("tui-pty-check: FAIL: /config get config:redaction.policy not rendered")
             print(out[-2500:])
             return 1
         # Resize 80x24 -> 40x20 triggers SIGWINCH redraw.

@@ -155,13 +155,13 @@ func Test_Main_ConfigGetSetUnsetCanonicalPathsAndAliasRejection(t *testing.T) {
 	if code != 0 || strings.TrimSpace(out) != "accept-edits" {
 		t.Errorf("get permission-mode = %q", out)
 	}
-	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:redaction.disable", "true")
+	code, out, errOut = runMainWithIO(t, "", "config", "set", "config:redaction.policy", "send")
 	if code != 0 || !strings.Contains(errOut, "warning") {
 		t.Errorf("set redaction false: code=%d out=%q err=%q", code, out, errOut)
 	}
-	code, out, _ = runMainWithIO(t, "", "config", "get", "config:redaction.disable")
-	if code != 0 || strings.TrimSpace(out) != "true" {
-		t.Errorf("get redaction.disable = %q", out)
+	code, out, _ = runMainWithIO(t, "", "config", "get", "config:redaction.policy")
+	if code != 0 || strings.TrimSpace(out) != "send" {
+		t.Errorf("get redaction.policy = %q", out)
 	}
 	code, out, _ = runMainWithIO(t, "", "config", "unset", "config:theme")
 	if code != 0 || !strings.Contains(out, "reset: config:theme") {

@@ -2356,3 +2356,22 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
 - BUG 0055 ОТКРЫТ: поведение `max-steps`/пустой финализации
   соответствует `D-90`/`REQ-SEC-038`; требуется решение Автора
   (варианты A/B/C в BUG-файле). Push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: удаление legacy redaction — `redaction.policy` и единый безопасный `Mask` (ADR-0032, D-120)
+
+- По указанию Автора «Удали все legacy. Они только путают»: удалён
+  `redaction.disable` (поле/лист/алиас/подсказки/предупреждения/аудит;
+  старый ключ — unknown-key warning/ошибка в strict-config), алиас стиля
+  `format`; `Engine.Mask`/`MaskForProvider` переведены на единый
+  безопасный explicit+candidates путь (legacy `maskLocked` и
+  `maskRequest`/`maskMessageProvider`/`maskJSON` удалены); preview при
+  `send` — explicit-only.
+- Обновлены код/CLI/TUI/RPC-совместимость, guide RU/EN, FAQ, FEATURES
+  (+PDF), man/help, SPEC-F/C/B/D/Q/T, `TRACE-MAP`/`TRACE`, `EVIDENCE`,
+  `CONFIG-SURFACE`, `TUI-CHECKS`/SKILL, скрипты tmux/PTY и тесты
+  (`TestLegacyRedactionKeysRemoved`, `TestConfigRedactionPolicyOperations`,
+  e2e/UI-059/US-060).
+- Решения: ADR-0032 (ПРИНЯТО), `D-120`; протокол `0033` дополнен.
+  Проверки: `make check` PASS, `make test-race` PASS, `make trace-check`
+  PASS (240 rows), гейты документации/конфигурации PASS. Push не
+  выполнялся (`D-07`).

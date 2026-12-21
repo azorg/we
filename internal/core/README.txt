@@ -20,6 +20,13 @@ const (
     Default agent-loop limits used when Options fields are zero.
 
 
+VARIABLES
+
+var ErrRedactionCancelled = errors.New("core: redaction cancelled by user")
+    ErrRedactionCancelled is returned when the user cancels an outbound request
+    at the redaction prompt. The provider is not called.
+
+
 FUNCTIONS
 
 func DirectoryCapability(tool string) string
@@ -294,6 +301,14 @@ type Options struct {
 	// on receive; nil uses the default enabled engine.
 	Redaction *redact.Engine
 
+	// RedactionApprover handles ASK decisions before sending a provider request;
+	// nil means fail-closed (request not sent).
+	RedactionApprover RedactionApprover
+
+	// RedactionPolicyUpdate persists project/global maskAll/sendAll decisions.
+	// Nil means the decision only applies in memory for the current run.
+	RedactionPolicyUpdate func(scope RedactionScope, policy redact.Policy) error
+
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.
 	Subagents SubagentRunner
@@ -423,6 +438,58 @@ func (p Pricing) HasMonetaryTariff() bool
 func (p Pricing) HasTokenPricing() bool
     HasTokenPricing reports whether any per-token price is configured.
 
+type RedactionAction string
+    RedactionAction is the user's decision for redaction candidates.
+
+const (
+	RedactionActionMask   RedactionAction = "mask"
+	RedactionActionSend   RedactionAction = "send"
+	RedactionActionCancel RedactionAction = "cancel"
+)
+    Redaction actions.
+
+type RedactionApprover interface {
+	ApproveRedaction(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+}
+    RedactionApprover asks the user how to handle redaction candidates.
+
+type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+    RedactionApproverFunc adapts a function to RedactionApprover.
+
+func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+    ApproveRedaction implements RedactionApprover.
+
+type RedactionCandidateSummary struct {
+	Kind  string
+	Count int
+}
+    RedactionCandidateSummary describes one kind of redaction candidate without
+    exposing its raw value.
+
+type RedactionDecision struct {
+	Action RedactionAction
+	Scope  RedactionScope
+}
+    RedactionDecision is the user's redaction menu answer.
+
+type RedactionRequest struct {
+	Candidates []RedactionCandidateSummary
+	Total      int
+}
+    RedactionRequest asks the user to decide how to handle redaction candidates
+    before an outbound provider request.
+
+type RedactionScope string
+    RedactionScope selects how long a redaction decision applies.
+
+const (
+	RedactionScopeOnce    RedactionScope = "once"
+	RedactionScopeSession RedactionScope = "session"
+	RedactionScopeProject RedactionScope = "project"
+	RedactionScopeGlobal  RedactionScope = "global"
+)
+    Redaction decision scopes (mirroring permission scopes).
+
 type Result struct {
 	// Text is the final assistant text.
 	Text string
@@ -448,6 +515,10 @@ type SubagentInfo struct {
 
 	// Role is the subagent role name.
 	Role string
+
+	// Prompt is the task text given to the subagent (masked by the session
+	// redaction engine before display in the observation tab).
+	Prompt string
 
 	// Model is the resolved provider/model reference of the subagent.
 	Model string

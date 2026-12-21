@@ -64,6 +64,16 @@ func TestConfigRedactionPolicyOperations(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "policy: ask") {
 		t.Fatalf("status after reset: code=%d out=%q", code, out)
 	}
+	for _, legacy := range [][]string{
+		{"config", "set", "config:redaction.disable", "true"},
+		{"config", "get", "config:redaction.disable"},
+		{"config", "set", "config:redaction.style", "format"},
+	} {
+		code, _, errOut = runMainWithIO(t, "", legacy...)
+		if code == 0 {
+			t.Errorf("legacy command %v unexpectedly succeeded", legacy)
+		}
+	}
 	code, _, errOut = runMainWithIO(t, "", "config", "redaction", "policy", "set", "mask", "--scope", "session")
 	if code != 2 || !strings.Contains(errOut, "interactive") {
 		t.Fatalf("session scope CLI: code=%d err=%q", code, errOut)

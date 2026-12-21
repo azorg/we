@@ -238,7 +238,7 @@ or secret files. Shell commands run under a guard (no su/sudo privilege
 escalation, destructive or network commands denied by default) with sanitized
 environment, timeouts and bounded output. Sensitive data (secrets, email,
 URLs, PII, absolute paths) is reversibly masked before sending to LLM
-providers and restored on receive (redaction.enabled default true). Secrets
+providers and restored on receive (redaction.policy default ask). Secrets
 are read from environment variables or \fIauth.yaml\fR/\fIauth.json\fR and are not printed.
 Project resources require trust. OS-level sandboxing is planned; until then use
 a container, virtual machine or dedicated user for untrusted or unattended

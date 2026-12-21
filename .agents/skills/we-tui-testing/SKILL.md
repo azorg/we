@@ -104,7 +104,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   отсутствии `ls`); `-h`/`--help` у `/ls` передаются `ls`, справка `we` —
   `/help /ls`; вывод — служебный блок транскрипта (≤200 строк + `... +N
   more`, ошибка `error: ls: ...`), без LLM/approval.
-- **Интерактивность:** `/config get config:redaction.disable` (или
+- **Интерактивность:** `/config get config:redaction.policy` (или
   `/config redaction status`), `/thinking low`,
   `/config set config:permission-mode ask`, `/model` (TAB/Enter/Esc),
   `/config keys list`, `/help`; футер/транскрипт обновляются; команды не

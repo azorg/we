@@ -106,7 +106,7 @@ we --version
 Канонический путь листа — `<ветка>:<путь>` (необязательный ведущий `/`
 допускается), ровно по схеме файла: `config:theme`, `config:ui.lang`,
 `config:permission-mode`, `config:limits.bash-timeout-ms`,
-`config:redaction.disable`, `config:http-proxy`, `models:default-model`,
+`config:redaction.policy`, `config:http-proxy`, `models:default-model`,
 `models:providers.<name>.api`, `keys:app.model.select`,
 `mcp:servers.<name>.url`, `permissions:user.rules[].effect`,
 `trust:decisions.<workspace>.decision`, `auth:entries.<provider>.type`.
@@ -662,7 +662,6 @@ we run --preview-request "проверь @README.md"    # маскированн
 ```yaml
 redaction:
   policy: ask          # ask (default) | mask | send
-  disable: false       # legacy-алиас policy send
   style: placeholder   # или surrogate
   entities: []         # пусто = все типы кандидатов
   allowlist: []        # значения, которые не маскировать
@@ -801,7 +800,7 @@ stdin построчный/regular-редактор поддерживает п�
 `/config auth` — статус/set/login/logout/check со скрытым вводом
 (явный вывод credential — только операциями `print-api-key`/
 `print-bearer-token`); `/config redaction status|preview ...` и
-`/config get config:redaction.disable` — не меняющие настройку проверки;
+`/config get config:redaction.policy` — не меняющие настройку проверки;
 секретные листья `auth`/`mcp` в общем `get`/`show`/`list` не показываются.
 
 В raw-режиме во время запроса к LLM строка статуса показывает спиннер и

@@ -30,7 +30,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config:max-steps", "12", "12"},
 		{"config:auto-continue-at-usage-limit", "true", "true"},
 		{"config:session-dir", "/tmp/we-sessions", "/tmp/we-sessions"},
-		{"config:redaction.disable", "true", "true"},
+		{"config:redaction.policy", "send", "send"},
 		{"config:redaction.entities", "EMAIL,URL", "EMAIL,URL"},
 		{"config:redaction.allowlist", "alice@example.com,example.org", "alice@example.com,example.org"},
 		{"config:redaction.tags", "SECRETWORD:CUSTOM,other:tag", "SECRETWORD:CUSTOM,other:TAG"},
@@ -82,7 +82,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	}
 	if cfg.TuiMode != "regular" || cfg.QuietStartup != "header" || !cfg.HideThinkingBlock || cfg.TpsWindowSeconds != 7 || cfg.Mouse || cfg.LogLevel != "warn" ||
 		cfg.MaxTokens != 4096 || cfg.MaxSteps != 12 || !cfg.AutoContinueAtUsageLimit || cfg.SessionDir != "/tmp/we-sessions" ||
-		cfg.LastModel != "" || !cfg.Redaction.Disable || cfg.Redaction.Tags["SECRETWORD"] != "CUSTOM" ||
+		cfg.LastModel != "" || cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend || cfg.Redaction.Tags["SECRETWORD"] != "CUSTOM" ||
 		cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != 4096 || cfg.Compaction.KeepRecentTokens != 1000 || !cfg.Compaction.BranchSummary ||
 		cfg.UI.Lang != "ru" || cfg.SubagentMaxDepth != 3 || !cfg.StrictConfig || cfg.DefaultProjectTrust != "trusted" ||
 		cfg.Limits.BashTimeoutMS != 45000 || cfg.Limits.BashMaxOutputBytes != 32768 ||
@@ -94,7 +94,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		t.Errorf("persisted config = %+v", cfg)
 	}
 	for _, key := range []string{"config:tui-mode", "config:quiet-startup", "config:mouse", "config:log-level", "config:max-tokens", "config:max-steps", "config:auto-continue-at-usage-limit",
-		"config:session-dir", "config:redaction.disable", "config:redaction.entities", "config:redaction.allowlist", "config:redaction.tags", "config:redaction.style",
+		"config:session-dir", "config:redaction.policy", "config:redaction.entities", "config:redaction.allowlist", "config:redaction.tags", "config:redaction.style",
 		"config:redaction.markers.enabled", "config:redaction.markers.prefix", "config:redaction.markers.close", "config:redaction.markers.escape",
 		"config:compaction.enabled", "config:compaction.reserve-tokens", "config:compaction.keep-recent-tokens", "config:compaction.branch-summary",
 		"config:ui.lang", "config:subagent-max-depth", "config:strict-config", "config:default-project-trust", "config:hide-thinking-block", "config:tps-window-seconds",
@@ -113,7 +113,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 	}
 	if cfg.TuiMode != "fullscreen" || cfg.QuietStartup != "false" || cfg.HideThinkingBlock || cfg.TpsWindowSeconds != config.DefaultTpsWindowSeconds || !cfg.Mouse || cfg.LogLevel != "info" ||
 		cfg.MaxTokens != config.Default().MaxTokens || cfg.MaxSteps != config.Default().MaxSteps ||
-		cfg.AutoContinueAtUsageLimit || cfg.SessionDir != "" || cfg.LastModel != "" || cfg.Redaction.Disable || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 ||
+		cfg.AutoContinueAtUsageLimit || cfg.SessionDir != "" || cfg.LastModel != "" || cfg.Redaction.EffectivePolicy() != config.RedactionPolicyAsk || len(cfg.Redaction.Tags) != 0 || len(cfg.Redaction.Entities) != 0 ||
 		!cfg.Compaction.Enabled || cfg.Compaction.ReserveTokens != config.Default().Compaction.ReserveTokens ||
 		cfg.Compaction.KeepRecentTokens != 0 || cfg.Compaction.BranchSummary || cfg.UI.Lang != config.Default().UI.Lang ||
 		cfg.SubagentMaxDepth != config.Default().SubagentMaxDepth || cfg.StrictConfig || cfg.DefaultProjectTrust != config.Default().DefaultProjectTrust ||
@@ -147,7 +147,7 @@ func TestConfigCLIFullKeysRoundTrip(t *testing.T) {
 		{"config", "set", "config:limits.bash-timeout-ms", "0"},
 		{"config", "set", "config:limits.session-max-tokens", "-1"},
 		{"config", "set", "config:limits.session-max-cost", "-0.1"},
-		{"config", "set", "config:redaction.disable", "maybe"},
+		{"config", "set", "config:redaction.policy", "maybe"},
 		{"config", "set", "config:redaction.enabled", "false"},
 		{"config", "set", "config:redaction.style", "bogus"},
 		{"config", "set", "config:redaction.markers.enabled", "maybe"},

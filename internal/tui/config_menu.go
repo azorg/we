@@ -1133,8 +1133,6 @@ func (s *session) configAppliedOutput(realPath string, base *config.MenuSource) 
 	switch {
 	case path == "config:permission-mode" && (value == "full-access" || value == "all"):
 		warning = "warning: full-access granted (all approvals and guardrails bypassed)"
-	case path == "config:redaction.disable" && strings.EqualFold(value, "true"):
-		warning = "warning: redaction disabled; sensitive data may be sent to the LLM provider"
 	case path == "config:redaction.policy" && strings.EqualFold(value, "send"):
 		warning = "warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting"
 	case path == "config:redaction.markers.prefix" && (value == "#" || value == "#["):
@@ -1222,9 +1220,6 @@ func (s *session) configRedactionOperation(args []string) string {
 		cfg := s.cfg
 		markersEnabled, prefix, closeSeq, escape := cfg.Redaction.EffectiveRedactionMarkers()
 		style := strings.ToLower(strings.TrimSpace(cfg.Redaction.Style))
-		if style == "format" {
-			style = "surrogate"
-		}
 		if style != "surrogate" {
 			style = "placeholder"
 		}
@@ -1233,7 +1228,7 @@ func (s *session) configRedactionOperation(args []string) string {
 			effective = string(s.redaction.SessionPolicy())
 		}
 		lines := []string{
-			"redaction: " + enabledWord(!cfg.Redaction.Disable),
+			"redaction: " + enabledWord(cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend),
 			"policy: " + cfg.Redaction.EffectivePolicy(),
 			"effective-policy: " + effective,
 			"entities: " + strings.Join(cfg.Redaction.Entities, ","),
@@ -1266,6 +1261,9 @@ func (s *session) configRedactionOperation(args []string) string {
 		}
 		if s.redaction == nil {
 			return text
+		}
+		if s.cfg.Redaction.EffectivePolicy() == config.RedactionPolicySend {
+			return s.redaction.MaskExplicitForProvider(text)
 		}
 		return s.redaction.MaskForProvider(text)
 	case "on", "off", "markers", "style":
@@ -1335,9 +1333,6 @@ func (s *session) configRedactionPolicy(args []string) string {
 		svc := config.NewService(config.DefaultDir())
 		newCfg, err := svc.Update(func(c *config.Config) error {
 			c.Redaction.Policy = value
-			if value != "send" {
-				c.Redaction.Disable = false
-			}
 			return nil
 		})
 		if err != nil {
@@ -1375,7 +1370,6 @@ func (s *session) configRedactionReset(args []string) string {
 		svc := config.NewService(config.DefaultDir())
 		newCfg, err := svc.Update(func(c *config.Config) error {
 			c.Redaction.Policy = ""
-			c.Redaction.Disable = false
 			return nil
 		})
 		if err != nil {

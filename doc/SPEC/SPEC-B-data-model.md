@@ -141,8 +141,8 @@ defaults. Неизвестные ключи — предупреждение (и
   `rule`/`footer` SGR с фоном, а также `userMessageText/Bg`,
   `assistantMessageText/Bg`, `intermediateText/Bg` для групп диалога
   вопрос/промежуточно/ответ); смена темы применяется «на лету»;
-- `redaction`: `policy` (`ask` default | `mask` | `send`; `disable` —
-  legacy-алиас), `entities`, `allowlist`, `tags`, `style` (`placeholder`
+- `redaction`: `policy` (`ask` default | `mask` | `send`), `entities`,
+  `allowlist`, `tags`, `style` (`placeholder`
   default | `surrogate`), `markers.{enabled,prefix,close,escape}` (default
   `true`/`#hide[`/`]`/`\`) — обратимое маскирование секретов/PII/путей и
   inline-маркеры на границе LLM с политикой `ASK`/решениями
