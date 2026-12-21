@@ -719,8 +719,10 @@ a transcript service block (≤200 lines); `@` at input searches files
 recursively across the project tree (pi-style ranking, `.git` excluded,
 `.gitignore` respected, menu shows name and path). Without a TTY, line
 mode is used; with a TTY stdin the line/regular editor supports cursor
-editing, history (Up/Down), TAB completion of commands/arguments/`@` paths
-and Ctrl+C cancellation. The TUI language (`ui.lang`, default `en`;
+editing, history (Up/Down; two independent histories — LLM/agent prompts
+and `/` commands — selected by the current input: a `/` prefix browses
+commands, anything else browses prompts), TAB completion of
+commands/arguments/`@` paths and Ctrl+C cancellation. The TUI language (`ui.lang`, default `en`;
 `auto` detects `WE_LANG`/`LC_ALL`/`LC_MESSAGES`/`LANG`) is set with
 `/config ui.lang <auto|ru|en>` or
 `we config ui.lang ru`; `/tree [filter]` opens the session history picker

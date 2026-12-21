@@ -19,6 +19,7 @@ standard library is used so the static binary stays self-contained.
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func IsCommandLine](#IsCommandLine)
 - [func IsTerminal](#IsTerminal)
 - [func MakeRaw](#MakeRaw)
 - [func NotifyResize](#NotifyResize)
@@ -39,6 +40,15 @@ standard library is used so the static binary stays self-contained.
   - [func (*History) Prev](#History.Prev)
   - [func (*History) Reset](#History.Reset)
 - [type LineCompleter](#LineCompleter)
+- [type LineHistory](#LineHistory)
+- [type SplitHistory](#SplitHistory)
+  - [func NewSplitHistory](#NewSplitHistory)
+  - [func (*SplitHistory) Add](#SplitHistory.Add)
+  - [func (*SplitHistory) Command](#SplitHistory.Command)
+  - [func (*SplitHistory) Next](#SplitHistory.Next)
+  - [func (*SplitHistory) Prev](#SplitHistory.Prev)
+  - [func (*SplitHistory) Prompt](#SplitHistory.Prompt)
+  - [func (*SplitHistory) Reset](#SplitHistory.Reset)
 
 <a name="constants"></a>
 ## Constants
@@ -67,6 +77,16 @@ ErrInterrupted is returned when line input is cancelled with Ctrl+C.
 
 ```go
 var ErrInterrupted = errors.New("cliui: input interrupted")
+```
+
+<a name="IsCommandLine"></a>
+## func [IsCommandLine](<history.go#L113-L115>)
+
+IsCommandLine reports whether line is a slash-command input: its first
+non-space rune is "/".
+
+```go
+func IsCommandLine(line string) bool
 ```
 
 <a name="IsTerminal"></a>
@@ -113,7 +133,7 @@ cursor movement, history, TAB completion and Ctrl+C cancellation. On
 non-terminal or unsupported input it falls back to ReadLine.
 
 ```go
-func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history *History, complete LineCompleter) (string, error)
+func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history LineHistory, complete LineCompleter) (string, error)
 ```
 
 <a name="ReadLine"></a>
@@ -192,7 +212,7 @@ func (c *CompletionCycle) Reset()
 ```
 
 <a name="History"></a>
-## type [History](<history.go#L8-L14>)
+## type [History](<history.go#L25-L31>)
 
 History is a bounded line-input history with draft preservation.
 
@@ -207,7 +227,7 @@ type History struct {
 ```
 
 <a name="NewHistory"></a>
-### func [NewHistory](<history.go#L17-L22>)
+### func [NewHistory](<history.go#L34-L39>)
 
 NewHistory returns a history bounded to limit entries (default 100).
 
@@ -216,7 +236,7 @@ func NewHistory(limit int) *History
 ```
 
 <a name="History.Add"></a>
-### func (*History) [Add](<history.go#L25-L42>)
+### func (*History) [Add](<history.go#L42-L59>)
 
 Add appends line to the history, skipping empty/duplicate consecutive lines.
 
@@ -225,7 +245,7 @@ func (h *History) Add(line string)
 ```
 
 <a name="History.Entries"></a>
-### func (*History) [Entries](<history.go#L87-L92>)
+### func (*History) [Entries](<history.go#L104-L109>)
 
 Entries returns a copy of stored history entries (oldest first).
 
@@ -234,7 +254,7 @@ func (h *History) Entries() []string
 ```
 
 <a name="History.Next"></a>
-### func (*History) [Next](<history.go#L63-L74>)
+### func (*History) [Next](<history.go#L80-L91>)
 
 Next moves forward in history; past the newest entry it restores the draft.
 
@@ -243,7 +263,7 @@ func (h *History) Next() (string, bool)
 ```
 
 <a name="History.Prev"></a>
-### func (*History) [Prev](<history.go#L46-L60>)
+### func (*History) [Prev](<history.go#L63-L77>)
 
 Prev moves to the previous history entry, preserving current as the draft
 when starting navigation.
@@ -253,7 +273,7 @@ func (h *History) Prev(current string) (string, bool)
 ```
 
 <a name="History.Reset"></a>
-### func (*History) [Reset](<history.go#L77-L84>)
+### func (*History) [Reset](<history.go#L94-L101>)
 
 Reset leaves history browsing and clears the draft.
 
@@ -269,5 +289,109 @@ It returns the updated line, cursor and whether a completion was applied.
 
 ```go
 type LineCompleter func(line string, cursor int) (string, int, bool)
+```
+
+<a name="LineHistory"></a>
+## type [LineHistory](<history.go#L9-L22>)
+
+LineHistory is the input history contract used by the interactive line
+editor.
+
+```go
+type LineHistory interface {
+	// Add records a submitted line.
+	Add(line string)
+
+	// Prev returns the previous entry for the current line, preserving it as
+	// the draft when navigation starts.
+	Prev(current string) (string, bool)
+
+	// Next returns the next entry or restores the draft past the newest entry.
+	Next() (string, bool)
+
+	// Reset leaves history browsing and clears the draft.
+	Reset()
+}
+```
+
+<a name="SplitHistory"></a>
+## type [SplitHistory](<history.go#L121-L125>)
+
+SplitHistory routes input between two independent histories: slash commands
+(first non-space rune "/") and all other lines (LLM/agent prompts).
+Navigation follows the stream selected by the current line so the two
+histories never mix; each stream keeps its own cursor and draft.
+
+```go
+type SplitHistory struct {
+	prompt  *History
+	command *History
+	active  *History
+}
+```
+
+<a name="NewSplitHistory"></a>
+### func [NewSplitHistory](<history.go#L129-L131>)
+
+NewSplitHistory returns a split history bounded to limit entries per stream
+(default 100).
+
+```go
+func NewSplitHistory(limit int) *SplitHistory
+```
+
+<a name="SplitHistory.Add"></a>
+### func (*SplitHistory) [Add](<history.go#L151-L166>)
+
+Add records line in the stream selected by its kind and ends browsing in
+the other stream.
+
+```go
+func (h *SplitHistory) Add(line string)
+```
+
+<a name="SplitHistory.Command"></a>
+### func (*SplitHistory) [Command](<history.go#L142-L147>)
+
+Command returns the history stream for slash commands.
+
+```go
+func (h *SplitHistory) Command() *History
+```
+
+<a name="SplitHistory.Next"></a>
+### func (*SplitHistory) [Next](<history.go#L185-L190>)
+
+Next returns the next entry of the stream being browsed, if any.
+
+```go
+func (h *SplitHistory) Next() (string, bool)
+```
+
+<a name="SplitHistory.Prev"></a>
+### func (*SplitHistory) [Prev](<history.go#L169-L182>)
+
+Prev returns the previous entry of the stream selected by current.
+
+```go
+func (h *SplitHistory) Prev(current string) (string, bool)
+```
+
+<a name="SplitHistory.Prompt"></a>
+### func (*SplitHistory) [Prompt](<history.go#L134-L139>)
+
+Prompt returns the history stream for non-command prompts.
+
+```go
+func (h *SplitHistory) Prompt() *History
+```
+
+<a name="SplitHistory.Reset"></a>
+### func (*SplitHistory) [Reset](<history.go#L193-L200>)
+
+Reset leaves history browsing in both streams.
+
+```go
+func (h *SplitHistory) Reset()
 ```
 

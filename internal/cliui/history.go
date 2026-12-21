@@ -4,6 +4,23 @@ package cliui
 
 import "strings"
 
+// LineHistory is the input history contract used by the interactive line
+// editor.
+type LineHistory interface {
+	// Add records a submitted line.
+	Add(line string)
+
+	// Prev returns the previous entry for the current line, preserving it as
+	// the draft when navigation starts.
+	Prev(current string) (string, bool)
+
+	// Next returns the next entry or restores the draft past the newest entry.
+	Next() (string, bool)
+
+	// Reset leaves history browsing and clears the draft.
+	Reset()
+}
+
 // History is a bounded line-input history with draft preservation.
 type History struct {
 	entries  []string
@@ -89,6 +106,97 @@ func (h *History) Entries() []string {
 		return nil
 	}
 	return append([]string(nil), h.entries...)
+}
+
+// IsCommandLine reports whether line is a slash-command input: its first
+// non-space rune is "/".
+func IsCommandLine(line string) bool {
+	return strings.HasPrefix(strings.TrimSpace(line), "/")
+}
+
+// SplitHistory routes input between two independent histories: slash commands
+// (first non-space rune "/") and all other lines (LLM/agent prompts).
+// Navigation follows the stream selected by the current line so the two
+// histories never mix; each stream keeps its own cursor and draft.
+type SplitHistory struct {
+	prompt  *History
+	command *History
+	active  *History
+}
+
+// NewSplitHistory returns a split history bounded to limit entries per stream
+// (default 100).
+func NewSplitHistory(limit int) *SplitHistory {
+	return &SplitHistory{prompt: NewHistory(limit), command: NewHistory(limit)}
+}
+
+// Prompt returns the history stream for non-command prompts.
+func (h *SplitHistory) Prompt() *History {
+	if h == nil {
+		return nil
+	}
+	return h.prompt
+}
+
+// Command returns the history stream for slash commands.
+func (h *SplitHistory) Command() *History {
+	if h == nil {
+		return nil
+	}
+	return h.command
+}
+
+// Add records line in the stream selected by its kind and ends browsing in
+// the other stream.
+func (h *SplitHistory) Add(line string) {
+	if h == nil {
+		return
+	}
+	if strings.TrimSpace(strings.TrimRight(line, "\r\n")) == "" {
+		return
+	}
+	target := h.prompt
+	other := h.command
+	if IsCommandLine(line) {
+		target, other = h.command, h.prompt
+	}
+	other.Reset()
+	target.Add(line)
+	h.active = nil
+}
+
+// Prev returns the previous entry of the stream selected by current.
+func (h *SplitHistory) Prev(current string) (string, bool) {
+	if h == nil {
+		return "", false
+	}
+	target := h.prompt
+	if IsCommandLine(current) {
+		target = h.command
+	}
+	if h.active != nil && h.active != target {
+		h.active.Reset()
+	}
+	h.active = target
+	return target.Prev(current)
+}
+
+// Next returns the next entry of the stream being browsed, if any.
+func (h *SplitHistory) Next() (string, bool) {
+	if h == nil || h.active == nil {
+		return "", false
+	}
+	return h.active.Next()
+}
+
+// Reset leaves history browsing in both streams.
+func (h *SplitHistory) Reset() {
+	if h == nil {
+		return
+	}
+	h.prompt.Reset()
+	h.command.Reset()
+	h.active = nil
 }
 
 // EOF: "history.go"

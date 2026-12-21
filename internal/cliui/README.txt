@@ -30,6 +30,10 @@ var ErrInterrupted = errors.New("cliui: input interrupted")
 
 FUNCTIONS
 
+func IsCommandLine(line string) bool
+    IsCommandLine reports whether line is a slash-command input: its first
+    non-space rune is "/".
+
 func IsTerminal(f *os.File) bool
     IsTerminal reports whether f is connected to a terminal.
 
@@ -43,7 +47,7 @@ func ReadByteTimeout(in *bufio.Reader, fd uintptr, timeout time.Duration) (byte,
     ReadByteTimeout waits up to timeout for one input byte; ok=false means
     timeout.
 
-func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history *History, complete LineCompleter) (string, error)
+func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history LineHistory, complete LineCompleter) (string, error)
     ReadInteractiveLine reads one line using a raw terminal line editor
     with cursor movement, history, TAB completion and Ctrl+C cancellation.
     On non-terminal or unsupported input it falls back to ReadLine.
@@ -109,4 +113,52 @@ func (h *History) Reset()
 type LineCompleter func(line string, cursor int) (string, int, bool)
     LineCompleter completes the current input line at the rune cursor position.
     It returns the updated line, cursor and whether a completion was applied.
+
+type LineHistory interface {
+	// Add records a submitted line.
+	Add(line string)
+
+	// Prev returns the previous entry for the current line, preserving it as
+	// the draft when navigation starts.
+	Prev(current string) (string, bool)
+
+	// Next returns the next entry or restores the draft past the newest entry.
+	Next() (string, bool)
+
+	// Reset leaves history browsing and clears the draft.
+	Reset()
+}
+    LineHistory is the input history contract used by the interactive line
+    editor.
+
+type SplitHistory struct {
+	// Has unexported fields.
+}
+    SplitHistory routes input between two independent histories: slash commands
+    (first non-space rune "/") and all other lines (LLM/agent prompts).
+    Navigation follows the stream selected by the current line so the two
+    histories never mix; each stream keeps its own cursor and draft.
+
+func NewSplitHistory(limit int) *SplitHistory
+    NewSplitHistory returns a split history bounded to limit entries per stream
+    (default 100).
+
+func (h *SplitHistory) Add(line string)
+    Add records line in the stream selected by its kind and ends browsing in the
+    other stream.
+
+func (h *SplitHistory) Command() *History
+    Command returns the history stream for slash commands.
+
+func (h *SplitHistory) Next() (string, bool)
+    Next returns the next entry of the stream being browsed, if any.
+
+func (h *SplitHistory) Prev(current string) (string, bool)
+    Prev returns the previous entry of the stream selected by current.
+
+func (h *SplitHistory) Prompt() *History
+    Prompt returns the history stream for non-command prompts.
+
+func (h *SplitHistory) Reset()
+    Reset leaves history browsing in both streams.
 

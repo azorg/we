@@ -13,6 +13,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/azorg/we/internal/cliui"
 	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/core"
 )
@@ -688,39 +689,82 @@ func (s *session) inputHistoryDisabled() bool {
 	return s.ui != nil && s.ui.hasDialog()
 }
 
-// historyPrevious loads the previous history entry into the editor.
+// historyStream returns the history entries, cursor and draft of the stream
+// selected by the editor content: slash commands (first non-space rune "/")
+// have their own history, all other lines share the LLM/agent prompt history.
+func (s *session) historyStream(text string) (*[]string, *int, *string) {
+	if cliui.IsCommandLine(text) {
+		return &s.cmdHist, &s.cmdHistIdx, &s.cmdDraft
+	}
+	return &s.hist, &s.histIdx, &s.draft
+}
+
+// resetHistoryStream ends browsing in one history stream.
+func resetHistoryStream(entries *[]string, idx *int, draft *string) {
+	*idx = len(*entries)
+	*draft = ""
+}
+
+// historyBrowsing reports whether the stream selected by the editor content
+// is currently being browsed.
+func (s *session) historyBrowsing() bool {
+	entries, idx, _ := s.historyStream(string(s.editBuffer))
+	return *idx < len(*entries)
+}
+
+// setHistoryBuffer replaces the editor content with a recalled history entry
+// and keeps the live completion menu closed so repeated Up/Down keep browsing
+// the history instead of moving the menu selection.
+func (s *session) setHistoryBuffer(text string) {
+	s.editBuffer = []rune(text)
+	s.cursor = len(s.editBuffer)
+	s.completionKey = fmt.Sprintf("%d:%s", s.cursor, string(s.editBuffer))
+	s.completionIdx = 0
+	s.completionDismissed = true
+	s.resetPreferredCol()
+}
+
+// historyPrevious loads the previous entry of the history stream selected by
+// the current editor content; the other stream is left and reset.
 func (s *session) historyPrevious() {
-	if s.inputHistoryDisabled() || len(s.hist) == 0 {
+	if s.inputHistoryDisabled() {
 		return
 	}
-	if s.histIdx == len(s.hist) {
-		s.draft = string(s.editBuffer)
+	text := string(s.editBuffer)
+	entries, idx, draft := s.historyStream(text)
+	if cliui.IsCommandLine(text) {
+		resetHistoryStream(&s.hist, &s.histIdx, &s.draft)
+	} else {
+		resetHistoryStream(&s.cmdHist, &s.cmdHistIdx, &s.cmdDraft)
 	}
-	if s.histIdx > 0 {
-		s.histIdx--
-		s.editBuffer = []rune(s.hist[s.histIdx])
-		s.cursor = len(s.editBuffer)
+	if len(*entries) == 0 {
+		return
+	}
+	if *idx == len(*entries) {
+		*draft = text
+	}
+	if *idx > 0 {
+		*idx--
+		s.setHistoryBuffer((*entries)[*idx])
 	}
 	s.resetPreferredCol()
 }
 
-// historyNext loads the next history entry or restores the draft.
+// historyNext loads the next entry of the history stream selected by the
+// current editor content or restores its draft.
 func (s *session) historyNext() {
 	if s.inputHistoryDisabled() {
 		return
 	}
-	if s.histIdx < len(s.hist)-1 {
-		s.histIdx++
-		s.editBuffer = []rune(s.hist[s.histIdx])
-		s.cursor = len(s.editBuffer)
-		s.resetPreferredCol()
+	entries, idx, draft := s.historyStream(string(s.editBuffer))
+	if *idx < len(*entries)-1 {
+		*idx++
+		s.setHistoryBuffer((*entries)[*idx])
 		return
 	}
-	if s.histIdx < len(s.hist) {
-		s.histIdx = len(s.hist)
-		s.editBuffer = []rune(s.draft)
-		s.cursor = len(s.editBuffer)
-		s.resetPreferredCol()
+	if *idx < len(*entries) {
+		*idx = len(*entries)
+		s.setHistoryBuffer(*draft)
 	}
 }
 
@@ -734,7 +778,7 @@ func (s *session) moveUp() {
 	// First visual line: browse history when the cursor has no column left to
 	// move to (or history browsing is active), otherwise jump to the start of
 	// the logical line, as pi does.
-	if col == 0 || s.histIdx < len(s.hist) {
+	if col == 0 || s.historyBrowsing() {
 		s.historyPrevious()
 		return
 	}
@@ -753,7 +797,7 @@ func (s *session) moveDown() {
 		s.moveToVisualRow(rows, row, col, row+1)
 		return
 	}
-	if s.histIdx < len(s.hist) {
+	if s.historyBrowsing() {
 		s.historyNext()
 		return
 	}
@@ -772,11 +816,17 @@ func (s *session) recordHistory(text string) {
 	if text == "" {
 		return
 	}
-	if len(s.hist) == 0 || s.hist[len(s.hist)-1] != text {
-		s.hist = append(s.hist, text)
+	entries, idx, draft := s.historyStream(text)
+	if cliui.IsCommandLine(text) {
+		resetHistoryStream(&s.hist, &s.histIdx, &s.draft)
+	} else {
+		resetHistoryStream(&s.cmdHist, &s.cmdHistIdx, &s.cmdDraft)
 	}
-	s.histIdx = len(s.hist)
-	s.draft = ""
+	if len(*entries) == 0 || (*entries)[len(*entries)-1] != text {
+		*entries = append(*entries, text)
+	}
+	*idx = len(*entries)
+	*draft = ""
 }
 
 func (s *session) cycleThinking(dir int) string {

@@ -151,9 +151,10 @@ def line_mode_interactive_check(bin_path, tmp):
         if b"type /help" not in pre:
             print(f"cli-pty-check: FAIL: line-mode prompt not shown: {pre[-500:]!r}")
             return False
-        # TAB completes /thi -> "/thinking" via CompletionCycle, Up recalls it,
-        # Ctrl+C cancels abc.
-        os.write(m2, b"/thi\t\r\x1b[A\rabc\x03/quit\r")
+        # TAB completes /thi -> "/thinking" via CompletionCycle; "/" + Up
+        # recalls the command from the slash-command history (empty Up browses
+        # prompts only); Ctrl+C cancels abc.
+        os.write(m2, b"/thi\t\r/\x1b[A\rabc\x03/quit\r")
         try:
             rest, _ = p2.communicate(timeout=8)
         except subprocess.TimeoutExpired:

@@ -25,7 +25,7 @@ type lineEditor struct {
 	out      io.Writer
 	buf      []rune
 	cursor   int
-	history  *History
+	history  LineHistory
 	complete LineCompleter
 
 	// cols is the terminal width used for wrapped-line redraws (0 uses the
@@ -270,7 +270,7 @@ func (e *lineEditor) handleKey(key string) (line string, submit bool, err error)
 // ReadInteractiveLine reads one line using a raw terminal line editor with
 // cursor movement, history, TAB completion and Ctrl+C cancellation. On
 // non-terminal or unsupported input it falls back to ReadLine.
-func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history *History, complete LineCompleter) (string, error) {
+func ReadInteractiveLine(f *os.File, r *bufio.Reader, out io.Writer, prompt string, history LineHistory, complete LineCompleter) (string, error) {
 	if f == nil {
 		return "", errors.New("cliui: nil input")
 	}

@@ -69,6 +69,9 @@ type session struct {
 	hist                  []string
 	histIdx               int
 	draft                 string
+	cmdHist               []string
+	cmdHistIdx            int
+	cmdDraft              string
 	scroll                int
 	followPaused          bool
 	scrollAnchor          int
@@ -1768,7 +1771,7 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 		s.flatMirror = nil
 	}
 	flush()
-	history := cliui.NewHistory(0)
+	history := cliui.NewSplitHistory(0)
 	for !s.exited {
 		var (
 			line string
@@ -1779,7 +1782,7 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 			prompt = p
 		}
 		if inFile != nil {
-			hist := history
+			var hist cliui.LineHistory = history
 			if s.inputHistoryDisabled() {
 				hist = nil
 			}

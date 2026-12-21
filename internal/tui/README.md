@@ -311,7 +311,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L264>)
+### func [New](<tui.go#L267>)
 
 New returns the default TUI App implementation.
 
