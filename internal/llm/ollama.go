@@ -239,7 +239,7 @@ func convertOllamaTools(tools []Tool) []ollamaTool {
 			Function: ollamaFnSpec{
 				Name:        t.Name,
 				Description: t.Description,
-				Parameters:  t.InputSchema,
+				Parameters:  normalizeToolSchema(t),
 			},
 		})
 	}

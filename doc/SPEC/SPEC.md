@@ -1593,6 +1593,31 @@ pi/opencode/codewhale.
   `TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, `AC-LLM-01`,
   `UI-046`, `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`, ADR-0029.
 
+- `REQ-LLM-017 (MUST)` **Схемы инструментов MUST отправляться провайдеру
+  как корректный JSON Schema object.** `Tool.InputSchema` каждого
+  инструмента MUST преобразовываться на границе `internal/llm` в объект
+  (`type: object`, `properties` — объект, `required` — массив) перед
+  отправкой во всех 4 провайдерах (`anthropic-messages`,
+  `openai-completions`, `google-generative-ai`, `ollama`) и в обоих путях
+  (полный ответ и streaming). Пустая схема инструмента (инструмент без
+  параметров), схема от расширения/MCP-сервера без `properties`/`required`,
+  а также схема с некорректным типом этих полей (например `"properties": []`
+  — массив вместо объекта) MUST нормализоваться: отсутствующие или
+  некорректные `properties`/`required` заменяются на `{}`/`[]`, `type`
+  выставляется в `object`. Исходная карта вызывающего кода MUST NOT
+  изменяться (нормализация на копии). Причина: строгие парсеры JSON Schema
+  отвергают такой запрос — llama.cpp `b13026` отвечает `HTTP 500 JSON schema
+  error at #: properties must be an object` и весь прогон падает, тогда как
+  vLLM и Anthropic-совместимый шлюз его принимают (расхождение поведения
+  провайдеров). Проверка: unit `TestConvertSchemasNormalizesToolParameters`
+  (`internal/llm/tools_schemas_test.go`), wire-тесты
+  `TestOpenAIMessagesSendsObjectProperties` и
+  `TestOpenAIMessagesStreamSendsObjectProperties`
+  (`internal/llm/tools_schemas_wire_test.go`),
+  `TestAnthropicMessagesSendsObjectSchema`
+  (`internal/llm/tools_schemas_anthropic_test.go`), живой прогон на
+  llama.cpp (BUG 0065); `SPEC-D` §LLM-провайдеры, `SPEC-H` `REQ-LLM-017`.
+
 ### 4.6. Сессии и контекст
 
 - `REQ-SES-001 (MUST)` **Сессии MUST сохраняться локально в

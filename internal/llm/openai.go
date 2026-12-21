@@ -307,7 +307,7 @@ func convertOpenAITools(tools []Tool) []openAITool {
 			Function: openAIFunction{
 				Name:        t.Name,
 				Description: t.Description,
-				Parameters:  t.InputSchema,
+				Parameters:  normalizeToolSchema(t),
 			},
 		})
 	}

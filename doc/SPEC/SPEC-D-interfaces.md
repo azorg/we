@@ -426,8 +426,11 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `user_bash`, `input`, `context`, `context_with_system`,
 `before_provider_request`, `after_provider_response`,
 `provider_stream_event`, `model_select`, `thinking_level_select`,
-`step_checkpoint`, `finalization_fallback`. Обработчики получают
-`event` и `ctx`; могут
+`step_checkpoint`, `finalization_fallback`. Семантика: `agent_end` — конец
+одного низкоуровневого запуска агента; `agent_settled` — работа полностью
+завершена (после повторов, компакции, продолжений и очередей), и только по
+нему расширения-уведомления о завершении MUST подавать сигнал (например,
+звук). Обработчики получают `event` и `ctx`; могут
 изменять/дополнять контекст/результат в пределах контракта; ошибки не
 роняют ядро (лог + событие). Payload-контракт: `input.prompt`;
 `session_*.session_id`/`workdir`/`model`/`reason`; `project_trust.workdir`/
@@ -435,7 +438,7 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
 `thinking_level_select.thinking`; `tool_*.tool`/`output`/`is_error`;
 `user_bash.command`/`send_to_model`; `step_checkpoint.window`/
 `checkpoint_steps`/`steps`/`tool_calls`/`text`;
-`agent_settled.model`/`reason`/`error`/`steps`/`windows`/`tool_calls`/
+`agent_end.model`/`error`; `agent_settled.model`/`reason`/`error`/`steps`/`windows`/`tool_calls`/
 `retries`/`compactions`/`token_continuations`/`duration_ms` (расширение
 `core.Outcome`); `finalization_fallback.reason`
 (`step_limit`|`progress_stall`)/`step`/`max_steps`/`text` (для застоя —
@@ -564,6 +567,14 @@ permissions, `register`/`invoke`/`event`, capability-API §5.2): оно
   ожидание сброса с повтором запроса и событием `retry` — в `core.Agent`
   (`REQ-LLM-010`).
 
+- Схемы инструментов (`REQ-LLM-017`): граница `internal/llm` нормализует
+  `Tool.InputSchema` в JSON Schema object (`type: object`, `properties` —
+  объект, `required` — массив) перед отправкой во всех 4 провайдерах и в
+  обоих путях (`internal/llm/tools_schemas.go`: `convertSchemas`,
+  `normalizeToolSchema`); пустая/некорректная схема (например
+  `"properties": []`) заменяется на корректную, исходная карта не
+  изменяется; llama.cpp `b13026` на некорректной схеме отвечает `HTTP 500
+  JSON schema error at #: properties must be an object` (BUG 0065).
 - Текстовая разметка tool-call (`REQ-LLM-016`, ADR-0029): граница
   `internal/llm` нормализует `text`-блок/`text_delta` с XML/DSML-конвертом
   в структурные `tool_use` (`ContentBlock.Textual=true`,
