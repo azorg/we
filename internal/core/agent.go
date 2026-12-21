@@ -4,6 +4,8 @@ package core
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -394,6 +396,8 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 	continuingText := false
 	var truncatedText strings.Builder
 	truncations := 0
+	lastProgressSig := ""
+	progressRepeats := 0
 	for step := 0; step <= a.opts.MaxSteps; step++ {
 		finalizing := step >= a.opts.MaxSteps
 		a.emitExtension("turn_start", map[string]any{"step": step})
@@ -485,7 +489,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
 			}
 			if finalizing && ctx.Err() == nil {
-				return a.stepLimitFallback(usage), nil
+				return a.stepLimitFallback(usage, step, finalizationCauseProviderError, err, emit), nil
 			}
 			return a.result("", usage), err
 		}
@@ -509,13 +513,13 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		if finalizing {
 			text := a.re.Unmask(resp.Text())
 			if strings.TrimSpace(text) == "" {
-				text = stepLimitFallbackText(a.opts.MaxSteps)
+				return a.stepLimitFallback(usage, step, finalizationCauseEmptyResponse, nil, emit), nil
 			}
 			a.messages = append(a.messages, maskMessage(a.re, llm.Message{
 				Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
 			}))
 			emit(Event{Type: EventTurnEnd, Delta: text})
-			a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "reason": "step_limit"})
+			a.emitExtension("message_end", map[string]any{"role": "assistant", "text": text, "reason": finalizationReasonStepLimit})
 			a.emitExtension("turn_end", map[string]any{"step": step, "text": text})
 			return a.result(text, usage), nil
 		}
@@ -636,9 +640,21 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		if decision == TurnEnd {
 			return a.result("", usage), nil
 		}
+		// Detect a non-progressing loop: consecutive tool batches with the same
+		// calls and the same results must not burn the whole max-steps budget.
+		sig := toolBatchProgressSignature(toolUses, results)
+		if sig == lastProgressSig {
+			progressRepeats++
+		} else {
+			lastProgressSig = sig
+			progressRepeats = 1
+		}
+		if progressRepeats >= progressStallRepeatLimit {
+			return a.progressStallFallback(usage, step, progressRepeats, toolBatchNames(toolUses), emit), nil
+		}
 		// Steering queued during the tool batch is drained at the top of the next iteration.
 	}
-	return a.stepLimitFallback(usage), nil
+	return a.stepLimitFallback(usage, a.opts.MaxSteps, "", nil, emit), nil
 }
 
 // sanitizeTruncatedToolCalls replaces incomplete tool_use inputs with valid
@@ -950,12 +966,124 @@ func approxTokenCount(text string) int {
 	return (n + 3) / 4
 }
 
-func (a *Agent) stepLimitFallback(usage Usage) Result {
+// stepLimitFallback stops the run with the D-90 status message and reports the
+// observable cause (empty final response or provider error) through events and
+// extension payloads instead of silently discarding it. The Result contract
+// and session JSONL format stay unchanged.
+func (a *Agent) stepLimitFallback(usage Usage, step int, cause string, causeErr error, emit func(Event)) Result {
 	text := stepLimitFallbackText(a.opts.MaxSteps)
+	if detail := finalizationCauseText(cause, causeErr); detail != "" {
+		text += " " + detail
+	}
 	a.messages = append(a.messages, maskMessage(a.re, llm.Message{
 		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
 	}))
+	emit(Event{Type: EventTurnEnd, Delta: text})
+	message := map[string]any{
+		"role": "assistant", "text": text,
+		"reason": finalizationReasonStepLimit, "cause": cause,
+		"step": step, "max_steps": a.opts.MaxSteps,
+	}
+	fallback := map[string]any{
+		"reason": finalizationReasonStepLimit, "cause": cause,
+		"step": step, "max_steps": a.opts.MaxSteps, "text": text,
+	}
+	if causeErr != nil {
+		maskedErr := a.re.Mask(causeErr.Error())
+		message["error"] = maskedErr
+		fallback["error"] = maskedErr
+	}
+	a.emitExtension("message_end", message)
+	a.emitExtension("turn_end", map[string]any{"step": step, "text": text, "reason": finalizationReasonStepLimit})
+	a.emitExtension("finalization_fallback", fallback)
 	return a.result(text, usage)
+}
+
+// progressStallFallback stops the run before the step limit when repeated
+// identical tool calls make no progress. The partial history and usage are
+// preserved; the stall is an explicit status (not an execution error) and its
+// cause is reported through events/extension payloads.
+func (a *Agent) progressStallFallback(usage Usage, step, repeats int, toolNames []string, emit func(Event)) Result {
+	text := fmt.Sprintf(progressStallText, repeats, strings.Join(toolNames, ", "))
+	a.messages = append(a.messages, maskMessage(a.re, llm.Message{
+		Role: "assistant", Content: []llm.ContentBlock{{Type: "text", Text: text}},
+	}))
+	emit(Event{Type: EventTurnEnd, Delta: text})
+	a.emitExtension("message_end", map[string]any{
+		"role": "assistant", "text": text, "reason": finalizationReasonProgressStall,
+	})
+	a.emitExtension("turn_end", map[string]any{
+		"step": step, "text": text, "reason": finalizationReasonProgressStall,
+	})
+	a.emitExtension("finalization_fallback", map[string]any{
+		"reason": finalizationReasonProgressStall,
+		"step":   step, "max_steps": a.opts.MaxSteps,
+		"repeats": repeats, "tools": strings.Join(toolNames, ", "), "text": text,
+	})
+	return a.result(text, usage)
+}
+
+// toolBatchProgressSignature builds a stable signature of one tool batch:
+// tool names with canonical JSON arguments plus each result's error flag and
+// normalized content. Consecutive steps with the same signature made no
+// observable progress (BUG 0045).
+func toolBatchProgressSignature(calls, results []llm.ContentBlock) string {
+	var b strings.Builder
+	for _, call := range calls {
+		b.WriteString("call:")
+		b.WriteString(progressSignaturePart(call.Name))
+		b.WriteString(progressSignaturePart(canonicalToolInput(call.Input)))
+	}
+	for _, result := range results {
+		if result.IsError {
+			b.WriteString("result:error:")
+		} else {
+			b.WriteString("result:ok:")
+		}
+		b.WriteString(progressSignaturePart(strings.TrimSpace(result.Content)))
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return hex.EncodeToString(sum[:])
+}
+
+// progressSignaturePart length-prefixes one signature part so boundaries
+// between adjacent parts stay unambiguous.
+func progressSignaturePart(part string) string {
+	return strconv.Itoa(len(part)) + ":" + part + ";"
+}
+
+// canonicalToolInput normalizes tool-call arguments for progress signatures:
+// valid JSON is re-encoded compactly with sorted object keys; any other input
+// is used trimmed.
+func canonicalToolInput(raw json.RawMessage) string {
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" {
+		return ""
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return trimmed
+	}
+	canonical, err := json.Marshal(value)
+	if err != nil {
+		return trimmed
+	}
+	return string(canonical)
+}
+
+// toolBatchNames returns the unique tool names of a batch in call order for
+// stall diagnostics.
+func toolBatchNames(calls []llm.ContentBlock) []string {
+	seen := map[string]bool{}
+	var names []string
+	for _, call := range calls {
+		if call.Name == "" || seen[call.Name] {
+			continue
+		}
+		seen[call.Name] = true
+		names = append(names, call.Name)
+	}
+	return names
 }
 
 // EOF: "agent.go"

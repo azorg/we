@@ -84,6 +84,23 @@ const (
 	// call after the tool/step budget is exhausted (opencode/codewhale
 	// finalization semantics).
 	stepLimitFinalInstruction = "The tool and step budget is exhausted. Do not call any tools. Give the user a concise final status: what was done, what remains, and the next step. If work is incomplete, say so clearly."
+	// progressStallRepeatLimit is the number of consecutive identical tool
+	// batches (same tool calls with canonical arguments and the same results)
+	// treated as a non-progressing loop; the loop stops early instead of
+	// spending the whole max-steps budget (BUG 0045).
+	progressStallRepeatLimit = 3
+	// progressStallText is a normal assistant status message used when the
+	// loop stops early because identical tool calls repeat with unchanged
+	// results; it is not an execution error (D-90 style status).
+	progressStallText = "Stopped early: progress stall, the same tool call(s) repeated %d times in a row with identical results (%s). Partial work is preserved in the transcript; send another message (for example \"continue\") to continue."
+	// finalizationReason* label why the step budget was finalized in
+	// message_end/turn_end/finalization_fallback event payloads.
+	finalizationReasonStepLimit     = "step_limit"
+	finalizationReasonProgressStall = "progress_stall"
+	// finalizationCause* explain why the step-limit finalization produced a
+	// fallback status instead of a model answer.
+	finalizationCauseEmptyResponse = "empty_response"
+	finalizationCauseProviderError = "provider_error"
 	// maxUsageLimitWaits bounds automatic waits for provider usage-limit resets
 	// per request so a stale or repeated reset hint cannot loop forever.
 	maxUsageLimitWaits = 3

@@ -5,13 +5,16 @@ package core
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/tools"
 )
 
 type fakeClient struct {
@@ -25,6 +28,26 @@ func (f *fakeClient) Messages(_ context.Context, req llm.Request) (*llm.Response
 		return nil, context.Canceled
 	}
 	return f.responses[len(f.reqs)-1], nil
+}
+
+// erroredClient answers scripted requests and returns scripted errors by
+// request index (used for finalization failure regressions).
+type erroredClient struct {
+	responses []*llm.Response
+	errs      map[int]error
+	reqs      []llm.Request
+}
+
+func (c *erroredClient) Messages(_ context.Context, req llm.Request) (*llm.Response, error) {
+	c.reqs = append(c.reqs, req)
+	i := len(c.reqs) - 1
+	if err := c.errs[i]; err != nil {
+		return nil, err
+	}
+	if i < len(c.responses) {
+		return c.responses[i], nil
+	}
+	return nil, context.Canceled
 }
 
 func TestRun_ToolLoopWrite(t *testing.T) {
@@ -187,6 +210,212 @@ func TestRun_MaxStepsFallbackWhenFinalizationEmpty(t *testing.T) {
 	}
 	if len(res.Messages) != 4 {
 		t.Errorf("messages = %d, want 4 including fallback status", len(res.Messages))
+	}
+}
+
+func TestRun_RepeatedIdenticalToolCallsTriggerProgressGuard(t *testing.T) {
+	dir := t.TempDir()
+	const maxSteps = 10
+	responses := make([]*llm.Response, 0, maxSteps+1)
+	for i := 0; i <= maxSteps; i++ {
+		responses = append(responses, &llm.Response{
+			Content: []llm.ContentBlock{{
+				Type: "tool_use", ID: fmt.Sprintf("call_%d", i), Name: "ls",
+				Input: json.RawMessage(`{"path":"."}`),
+			}},
+			Usage: map[string]any{"input_tokens": 3, "output_tokens": 1, "total_tokens": 4},
+		})
+	}
+	fc := &fakeClient{responses: responses}
+	var fallbacks []map[string]any
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: maxSteps, Client: fc,
+		ExtensionEvent: func(name string, payload map[string]any) {
+			if name == "finalization_fallback" {
+				fallbacks = append(fallbacks, payload)
+			}
+		},
+	}, "loop")
+	if err != nil {
+		t.Fatalf("err = %v, want explicit stall status (no execution error)", err)
+	}
+	if len(fc.reqs) != progressStallRepeatLimit {
+		t.Fatalf("provider requests = %d, want %d (progress guard stops before max-steps=%d)", len(fc.reqs), progressStallRepeatLimit, maxSteps)
+	}
+	for _, want := range []string{"Stopped early", "progress stall", "ls", "continue"} {
+		if !strings.Contains(res.Text, want) {
+			t.Errorf("stall status = %q, want substring %q", res.Text, want)
+		}
+	}
+	if res.Usage.TotalTokens != progressStallRepeatLimit*4 {
+		t.Errorf("usage total tokens = %d, want %d", res.Usage.TotalTokens, progressStallRepeatLimit*4)
+	}
+	if want := progressStallRepeatLimit*2 + 2; len(res.Messages) != want {
+		t.Errorf("messages = %d, want %d (partial tool history plus stall status)", len(res.Messages), want)
+	}
+	if last := res.Messages[len(res.Messages)-1]; last.Role != "assistant" {
+		t.Errorf("last message role = %q, want assistant stall status", last.Role)
+	}
+	if len(fallbacks) != 1 || fallbacks[0]["reason"] != finalizationReasonProgressStall {
+		t.Errorf("finalization_fallback payloads = %+v, want one progress_stall", fallbacks)
+	}
+}
+
+func TestRun_RepeatedToolCallsWithChangingResultsDoNotStall(t *testing.T) {
+	dir := t.TempDir()
+	var calls int32
+	reg := tools.NewRegistry()
+	reg.Register(tools.Tool{
+		Name: "poll", Description: "returns a fresh value on each call",
+		Schema: map[string]any{"type": "object"},
+		Handler: func(context.Context, string, json.RawMessage, tools.Policy) (tools.Result, error) {
+			return tools.Result{Output: fmt.Sprintf("value-%d", atomic.AddInt32(&calls, 1))}, nil
+		},
+	})
+	const toolSteps = 5
+	fc := &fakeClient{}
+	for i := 0; i < toolSteps; i++ {
+		fc.responses = append(fc.responses, &llm.Response{Content: []llm.ContentBlock{{
+			Type: "tool_use", ID: fmt.Sprintf("call_%d", i), Name: "poll", Input: json.RawMessage(`{}`),
+		}}})
+	}
+	fc.responses = append(fc.responses, &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}})
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 10, Client: fc, Registry: reg,
+	}, "poll")
+	if err != nil || res.Text != "done" {
+		t.Fatalf("Run = %q err=%v, want done without a false stall", res.Text, err)
+	}
+	if len(fc.reqs) != toolSteps+1 {
+		t.Errorf("provider requests = %d, want %d (identical calls with changing results are legitimate)", len(fc.reqs), toolSteps+1)
+	}
+}
+
+func TestRun_FinalizationProviderErrorIsObservable(t *testing.T) {
+	dir := t.TempDir()
+	client := &erroredClient{
+		responses: []*llm.Response{
+			{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}}},
+		},
+		errs: map[int]error{1: errors.New("provider unavailable")},
+	}
+	var fallbacks []map[string]any
+	var turnEnds []Event
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: client,
+		OnEvent: func(ev Event) {
+			if ev.Type == EventTurnEnd {
+				turnEnds = append(turnEnds, ev)
+			}
+		},
+		ExtensionEvent: func(name string, payload map[string]any) {
+			if name == "finalization_fallback" {
+				fallbacks = append(fallbacks, payload)
+			}
+		},
+	}, "loop")
+	if err != nil {
+		t.Fatalf("err = %v, want graceful D-90 fallback status", err)
+	}
+	if !strings.Contains(res.Text, "Stopped at the step limit (1)") || !strings.Contains(res.Text, "continue") {
+		t.Errorf("fallback text = %q, want D-90 status", res.Text)
+	}
+	if !strings.Contains(res.Text, "provider unavailable") {
+		t.Errorf("fallback text lost the provider error cause: %q", res.Text)
+	}
+	if len(client.reqs) != 2 || len(client.reqs[1].Tools) != 0 {
+		t.Fatalf("requests = %d, final tools = %d, want 2 requests and text-only finalization", len(client.reqs), len(client.reqs[1].Tools))
+	}
+	if len(fallbacks) != 1 {
+		t.Fatalf("finalization_fallback events = %d, want 1", len(fallbacks))
+	}
+	if fallbacks[0]["reason"] != finalizationReasonStepLimit || fallbacks[0]["cause"] != finalizationCauseProviderError {
+		t.Errorf("fallback payload = %+v, want reason=step_limit cause=provider_error", fallbacks[0])
+	}
+	if got := fmt.Sprint(fallbacks[0]["error"]); !strings.Contains(got, "provider unavailable") {
+		t.Errorf("fallback error detail = %q, want provider error text", got)
+	}
+	if len(res.Messages) != 4 {
+		t.Errorf("messages = %d, want 4 including fallback status", len(res.Messages))
+	}
+	if len(turnEnds) == 0 || !strings.Contains(turnEnds[len(turnEnds)-1].Delta, "provider unavailable") {
+		t.Errorf("turn_end events = %+v, want observable fallback status", turnEnds)
+	}
+}
+
+func TestRun_FinalizationEmptyFallback(t *testing.T) {
+	dir := t.TempDir()
+	fc := &fakeClient{responses: []*llm.Response{
+		{Content: []llm.ContentBlock{{Type: "tool_use", ID: "1", Name: "ls", Input: json.RawMessage(`{"path":"."}`)}}},
+		{Content: []llm.ContentBlock{{Type: "thinking", Thinking: "no text"}}},
+	}}
+	var fallbacks []map[string]any
+	var turnEnds []Event
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, MaxSteps: 1, Client: fc,
+		OnEvent: func(ev Event) {
+			if ev.Type == EventTurnEnd {
+				turnEnds = append(turnEnds, ev)
+			}
+		},
+		ExtensionEvent: func(name string, payload map[string]any) {
+			if name == "finalization_fallback" {
+				fallbacks = append(fallbacks, payload)
+			}
+		},
+	}, "loop")
+	if err != nil {
+		t.Fatalf("err = %v, want graceful fallback status", err)
+	}
+	if !strings.Contains(res.Text, "Stopped at the step limit (1)") || !strings.Contains(res.Text, "continue") {
+		t.Errorf("fallback text = %q, want D-90 status with continue hint", res.Text)
+	}
+	if !strings.Contains(res.Text, "empty response") {
+		t.Errorf("fallback text = %q, want observable empty-response cause", res.Text)
+	}
+	if len(fc.reqs) != 2 || len(fc.reqs[1].Tools) != 0 {
+		t.Errorf("finalization requests = %d tools=%d, want 2 requests and no tools", len(fc.reqs), len(fc.reqs[1].Tools))
+	}
+	if len(fallbacks) != 1 || fallbacks[0]["reason"] != finalizationReasonStepLimit || fallbacks[0]["cause"] != finalizationCauseEmptyResponse {
+		t.Errorf("finalization_fallback payloads = %+v, want reason=step_limit cause=empty_response", fallbacks)
+	}
+	if len(turnEnds) == 0 || !strings.Contains(turnEnds[len(turnEnds)-1].Delta, "Stopped at the step limit (1)") {
+		t.Errorf("turn_end events = %+v, want fallback status turn", turnEnds)
+	}
+	if len(res.Messages) != 4 {
+		t.Errorf("messages = %d, want 4 including fallback status", len(res.Messages))
+	}
+}
+
+func TestRun_ParallelSubagentRepeatedBatchTriggersProgressGuard(t *testing.T) {
+	dir := t.TempDir()
+	const maxSteps = 8
+	responses := make([]*llm.Response, 0, maxSteps+1)
+	for i := 0; i <= maxSteps; i++ {
+		responses = append(responses, &llm.Response{Content: []llm.ContentBlock{
+			{Type: "tool_use", ID: fmt.Sprintf("a%d", i), Name: "agent", Input: json.RawMessage(`{"prompt":"one"}`)},
+			{Type: "tool_use", ID: fmt.Sprintf("b%d", i), Name: "agent", Input: json.RawMessage(`{"prompt":"two"}`)},
+		}})
+	}
+	fc := &fakeClient{responses: responses}
+	runner := func(_ context.Context, req SubagentRequest) (string, error) {
+		return "res:" + req.Prompt, nil
+	}
+	res, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "parent/m", Mode: PermissionFullAccess, MaxSteps: maxSteps,
+		Client: fc, Subagents: runner, MaxParallelSubagents: 2,
+	}, "go")
+	if err != nil {
+		t.Fatalf("err = %v, want stall status", err)
+	}
+	if len(fc.reqs) != progressStallRepeatLimit {
+		t.Fatalf("provider requests = %d, want %d (parallel batch guard)", len(fc.reqs), progressStallRepeatLimit)
+	}
+	if !strings.Contains(res.Text, "progress stall") || !strings.Contains(res.Text, "agent") {
+		t.Errorf("stall status = %q, want progress stall for agent tool", res.Text)
+	}
+	if want := progressStallRepeatLimit*2 + 2; len(res.Messages) != want {
+		t.Errorf("messages = %d, want %d", len(res.Messages), want)
 	}
 }
 

@@ -42,6 +42,22 @@ func stepLimitFallbackText(maxSteps int) string {
 	return fmt.Sprintf("Stopped at the step limit (%d). Partial work is preserved in the transcript; send another message (for example \"continue\") to continue.", maxSteps)
 }
 
+// finalizationCauseText describes why the step-limit finalization fell back to
+// the status message (empty response or provider error) so the cause stays
+// observable in the transcript instead of being silently discarded.
+func finalizationCauseText(cause string, causeErr error) string {
+	switch cause {
+	case finalizationCauseEmptyResponse:
+		return "The final summary request returned an empty response."
+	case finalizationCauseProviderError:
+		if causeErr != nil {
+			return fmt.Sprintf("The final summary request failed: provider error: %v.", causeErr)
+		}
+		return "The final summary request failed: provider error."
+	}
+	return ""
+}
+
 func stepLimitFallbackResult(re *redact.Engine, maxSteps int, messages []llm.Message, usage Usage) Result {
 	text := stepLimitFallbackText(maxSteps)
 	messages = append(messages, maskMessage(re, llm.Message{
