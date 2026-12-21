@@ -47,6 +47,22 @@ func ExportHTML(sess *Session, w io.Writer) error {
 	writeMeta("model", sess.Header.Model)
 	writeMeta("created", sess.Header.Created)
 	writeMeta("updated", sess.Header.Updated)
+	if raw, ok := sess.RunOutcome(); ok {
+		var oc struct {
+			Reason    string `json:"reason"`
+			Error     string `json:"error"`
+			Steps     int    `json:"steps"`
+			ToolCalls int    `json:"tool_calls"`
+			Retries   int    `json:"retries"`
+		}
+		if err := json.Unmarshal(raw, &oc); err == nil && strings.TrimSpace(oc.Reason) != "" {
+			line := fmt.Sprintf("%s (steps=%d, tool_calls=%d, retries=%d)", oc.Reason, oc.Steps, oc.ToolCalls, oc.Retries)
+			if strings.TrimSpace(oc.Error) != "" {
+				line += ": " + oc.Error
+			}
+			writeMeta("outcome", line)
+		}
+	}
 	b.WriteString("</div>\n")
 	for _, msg := range sess.Messages {
 		class := "assistant"

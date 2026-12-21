@@ -986,6 +986,36 @@ func TestFinishExecErrorKeepsPartialHistoryAndSession(t *testing.T) {
 	}
 }
 
+// TestAbortCommitsPartialAssistantText is the TD-009 TUI regression: streamed
+// text of an aborted turn stays in the transcript and in the saved history.
+func TestAbortCommitsPartialAssistantText(t *testing.T) {
+	s := setupTestSession(t)
+	ctx := context.Background()
+	s.handleStreamEvent(core.Event{Type: core.EventTextDelta, Delta: "Part"})
+	s.handleStreamEvent(core.Event{Type: core.EventTurnEnd, Delta: "Partial", Final: true})
+	s.finishExec(ctx, execOutcome{
+		err: context.Canceled,
+		res: core.Result{
+			Text: "Partial",
+			Messages: []llm.Message{
+				{Role: "user", Content: "hi"},
+				{Role: "assistant", Content: "Partial"},
+			},
+			Outcome: core.Outcome{Reason: core.FinishUserAborted},
+		},
+	})
+	joined := strings.Join(s.transcript, "\n")
+	if !strings.Contains(joined, "Partial") {
+		t.Errorf("transcript lost partial assistant text after abort:\n%s", joined)
+	}
+	if !strings.Contains(joined, "aborted") {
+		t.Errorf("transcript missing abort notice:\n%s", joined)
+	}
+	if len(s.history) != 2 {
+		t.Errorf("history = %d messages, want user + partial assistant", len(s.history))
+	}
+}
+
 func TestLineModeErrorKeepsPartialHistory(t *testing.T) {
 	agentDir := t.TempDir()
 	ws := t.TempDir()

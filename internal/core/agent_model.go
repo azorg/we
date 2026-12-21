@@ -4,6 +4,7 @@ package core
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/azorg/we/internal/llm"
@@ -12,9 +13,25 @@ import (
 )
 
 // callProvider performs one streaming or non-streaming provider call and
-// returns whether any delta was emitted (used to decide overflow recovery).
-func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit func(Event)) (resp *llm.Response, callDur time.Duration, emitted bool, err error) {
+// returns whether any delta was emitted (used to decide overflow recovery)
+// plus the streamed assistant text: masked raw text (as stored in history)
+// and the decoded text shown to the user.
+func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit func(Event)) (resp *llm.Response, callDur time.Duration, emitted bool, rawText, shownText string, err error) {
 	var textDec, thinkDec *redact.StreamDecoder
+	var raw, shown strings.Builder
+	flushText := func() {
+		if textDec == nil {
+			return
+		}
+		rest := textDec.Flush()
+		if rest == "" {
+			return
+		}
+		shown.WriteString(rest)
+		emit(Event{Type: EventTextDelta, Delta: rest})
+		a.emitExtension("message_update", map[string]any{"type": "text", "delta": rest})
+		a.emitExtension("provider_stream_event", map[string]any{"type": "text", "delta": rest})
+	}
 	onDelta := func(d llm.Delta) {
 		if d.Text == "" {
 			return
@@ -31,10 +48,12 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 			}
 			return
 		}
+		raw.WriteString(d.Text)
 		if textDec == nil {
 			textDec = a.re.StreamDecoder()
 		}
 		if out := textDec.Write(d.Text); out != "" {
+			shown.WriteString(out)
 			emit(Event{Type: EventTextDelta, Delta: out})
 			a.emitExtension("message_update", map[string]any{"type": "text", "delta": out})
 			a.emitExtension("provider_stream_event", map[string]any{"type": "text", "delta": out})
@@ -56,15 +75,10 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 	}
 	callDur = time.Since(start)
 	if err != nil {
-		return resp, callDur, emitted, err
+		flushText()
+		return resp, callDur, emitted, raw.String(), shown.String(), err
 	}
-	if textDec != nil {
-		if rest := textDec.Flush(); rest != "" {
-			emit(Event{Type: EventTextDelta, Delta: rest})
-			a.emitExtension("message_update", map[string]any{"type": "text", "delta": rest})
-			a.emitExtension("provider_stream_event", map[string]any{"type": "text", "delta": rest})
-		}
-	}
+	flushText()
 	if thinkDec != nil {
 		if rest := thinkDec.Flush(); rest != "" {
 			emit(Event{Type: EventThinkingDelta, Delta: rest})
@@ -72,7 +86,7 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 			a.emitExtension("provider_stream_event", map[string]any{"type": "thinking", "delta": rest})
 		}
 	}
-	return resp, callDur, emitted, nil
+	return resp, callDur, emitted, raw.String(), shown.String(), nil
 }
 
 // contextOverflowError delegates provider overflow classification to the

@@ -2,6 +2,34 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <agent>
+
+- `BUG 0050` (артефакт на строке верхней линейки редактора TUI) —
+  первопричина найдена и исправлена вне очереди техдолга по указанию
+  Автора. Механизм: `thinkingViewRows` (`internal/tui/transcript.go`)
+  не санитизировал thinking-текст модели (literal `\t`), а
+  `markdown.RuneWidth('\t')=4` против 8-колоночных tab stop терминала
+  давали фактическую ширину строки `cols+Δ` (Δ=1/5/7 на скриншотах
+  00:01/09:25/09:20); терминальный auto-wrap переносил хвост (`┃`) на
+  строку линейки, а differential-рендерер (`renderRawAt`) не переписывал
+  неизменённую строку линейки — артефакт оставался до полной
+  перерисовки. Репро подтверждено в эмуляторе `pkg/vt` (cterm, 121×30).
+- Фикс: `sanitize` строк в `thinkingViewRows`; `fitTerminalRow`
+  (`internal/tui/tui.go`: `\t`→4 пробела + кламп `VisibleWidth` до
+  `cols`) для всех строк кадра в `renderRawAt` и в `regular.go`
+  (history/нижний блок); принудительная перерисовка строк верхней и
+  нижней линеек в differential-кадрах. Регресс-тесты
+  `TestThinkingTabRowDoesNotSpillOntoRuleRow` (падал ДО: clean rule
+  rows=1; после PASS) и `TestFitTerminalRowExpandsTabsAndClamps`
+  (`internal/tui/thinking_tab_width_test.go`, мини-эмулятор tab stop 8).
+- Проверки: `go test ./internal/tui ./pkg/markdown -count=1` PASS;
+  `make blanklines-check` PASS (547 files); `gofmt` чистый. Документы:
+  `doc/ai/bugs/0050.tui-editor-rule-left-artifact.md` (первопричина,
+  фикс, регресс, журнал, статус ИСПРАВЛЕН). `TECH-DEBT.md`/`STATE.md`
+  не правились — в них незакоммиченные правки параллельных сессий;
+  закрытие TD-006/STATE — следующим коммитом владельца (или Автором).
+- Push не выполнялся (`D-07`); коммит в `develop`.
+
 ## 2026-12-21 [Пн] (AI-ассистент) <agent>
 
 - `BUG 0065` / `REQ-LLM-017`: схемы инструментов нормализуются на границе
@@ -5359,4 +5387,57 @@
   обновлены `doc/ai/STATE.md`, `doc/ai/debt/TECH-DEBT.md` (запись +
   журнал, сводка пересчитана `debt_check.py --update`: активно 16,
   только существующие `DB-04`).
+- Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-009: S4 плана 0084 (HTTP-таймауты MCP, частичный текст, Outcome в HTML, живой прогон TUI)
+
+- Закрыт `TD-009` (P2, S4 плана 0084; остатки BUG 0046/0055). Короткие
+  подзадачи делегированы субагенту на модели `bigpc-q4/qwen4-35b-a3b`
+  (инвентаризация HTTP-клиентов/таймаутов, путей частичного текста и
+  `Outcome`); выводы проверены по коду и подтверждены тестами.
+- HTTP-клиенты: `pkg/mcp/http.go` — убран суммарный
+  `http.Client.Timeout` (резал SSE): заголовки ограничены
+  `Transport.ResponseHeaderTimeout`, JSON-тело — суммарным таймером,
+  поток — idle-таймаутом (`idleTimeoutReader`, сброс на каждый `Read`,
+  `mcp: http stream idle timeout after …`); внутренний конструктор
+  `startHTTPWithTimeout` для тестов; тесты `pkg/mcp/http_timeout_test.go`
+  (`TestHTTPClientSSELongerThanTimeout` — SSE с heartbeat дольше бюджета
+  клиента доставляется целиком; `TestHTTPClientSSEIdleTimeout`;
+  `TestHTTPClientJSONResponseTimeout`; `TestHTTPClientHeaderTimeout`).
+  probe/doctor/ext hosts — короткие запросы, без изменений; `pkg/mcp`
+  без ретраев (fail-closed).
+- Частичный текст при обрыве: `internal/core/agent_model.go`
+  (`callProvider` возвращает маскированный `rawText` и показанный
+  `shownText`, при ошибке декодер сбрасывается), `internal/core/agent.go`
+  (`partialResult` — маскированное сообщение ассистента в историю,
+  финальный `EventTurnEnd`, `Result.Text` = частичный текст, ошибка
+  возвращается), `internal/cmd/run.go` (stdout/JSON `message: partial`
+  перед ошибкой), `internal/tui/tui.go` (`onEvent` не теряет
+  `EventTurnEnd` после отмены контекста); регрессы
+  `TestRun_ProviderErrorKeepsPartialText`,
+  `TestMainRunStreamAbortKeepsPartialText`,
+  `TestAbortCommitsPartialAssistantText`.
+- `Outcome` в HTML-экспорте: `internal/session/html.go` (`outcome: <reason>
+  (steps=…, tool_calls=…, retries=…)[: error]`, без импорта `core`);
+  `we doctor` — намеренно без изменений; тест
+  `TestSessionExportHTMLIncludesOutcome`.
+- Живой длинный прогон TUI: tmux 100x30, реальный провайдер
+  `bigpc-q4/qwen4-35b-a3b`, 3 хода; на 2-м ходе `Esc` во время потока
+  (`Working 271.1tok/s`) — частичный текст (920 символов) остался в
+  транскрипте, в JSONL маскированное сообщение ассистента (запись 4) и
+  `run-outcome` `{"reason":"user_aborted","error":"llm: read stream:
+  context canceled"}` (запись 8), следующий ход `DONE` (запись 6/9);
+  HTML-экспорт содержит `outcome: completed (…)`; артефакты
+  `build/debt/td009-live/`.
+- Документация: `doc/manual/guide.{ru,en}.md` (частичный текст и `outcome`
+  в HTML), план 0084 (S4 ВЫПОЛНЕНО, статус ВЫПОЛНЕНО), BUG 0046/0055 §9,
+  протокол `doc/ai/qa/0051.http-partial-outcome-live.md`, `STATE`,
+  `TECH-DEBT` (сводка пересчитана: активный долг 15, `DB-04` — только
+  `TD-024` + 15 > 3).
+- Проверки: `go test ./internal/core ./internal/cmd ./internal/session
+  ./pkg/mcp -count=1` PASS; `go test ./internal/tui -run
+  'TestAbortCommitsPartialAssistantText|TestFinishExecError…'` PASS (в
+  общем дереве параллельная сессия ведёт WIP-тест
+  `thinking_tab_width_test.go`, к TD-009 не относится); `make build`
+  PASS; живой прогон PASS.
 - Push не выполнялся (`D-07`).

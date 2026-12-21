@@ -65,6 +65,34 @@ func TestSessionExportHTML(t *testing.T) {
 	}
 }
 
+// TestSessionExportHTMLIncludesOutcome is the TD-009 regression: the run
+// outcome recorded in the session is visible in the HTML export.
+func TestSessionExportHTMLIncludesOutcome(t *testing.T) {
+	type outcome struct {
+		Reason    string `json:"reason"`
+		Error     string `json:"error,omitempty"`
+		Steps     int    `json:"steps"`
+		ToolCalls int    `json:"tool_calls,omitempty"`
+		Retries   int    `json:"retries,omitempty"`
+	}
+	sess := &session.Session{
+		Header:   session.Header{ID: "html-outcome", Cwd: "/tmp", Model: "m1"},
+		Messages: []llm.Message{{Role: "user", Content: "hi"}},
+	}
+	if err := sess.SetRunOutcome(outcome{Reason: "failed", Error: "<boom>", Steps: 2, ToolCalls: 1}); err != nil {
+		t.Fatalf("SetRunOutcome: %v", err)
+	}
+	var b strings.Builder
+	if err := session.ExportHTML(sess, &b); err != nil {
+		t.Fatalf("ExportHTML: %v", err)
+	}
+	text := b.String()
+	want := "outcome: failed (steps=2, tool_calls=1, retries=0): &lt;boom&gt;"
+	if !strings.Contains(text, want) {
+		t.Errorf("html export missing escaped outcome %q:\n%s", want, text)
+	}
+}
+
 func min(a, b int) int {
 	if a < b {
 		return a

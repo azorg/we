@@ -611,7 +611,9 @@ func (s *session) thinkingViewRows(text string, expanded bool, mode string, regu
 	}
 	rows := make([]viewRow, 0, head+1)
 	for i := 0; i < head; i++ {
-		line := lines[i]
+		// Thinking text is model output: sanitize it like tool output and
+		// markdown rows so literal tabs never reach terminal rows (BUG 0050).
+		line := sanitize(lines[i])
 		if i == 0 {
 			line = "thinking: " + line
 		} else {

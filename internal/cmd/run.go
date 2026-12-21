@@ -615,7 +615,13 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			}
 		}
 		if jsonOut != nil {
+			if strings.TrimSpace(res.Text) != "" {
+				jsonOut.emit("message", map[string]any{"role": "assistant", "text": res.Text, "partial": true})
+			}
 			jsonOut.emit("error", map[string]any{"source": "run", "message": err.Error(), "outcome": res.Outcome})
+		} else if strings.TrimSpace(res.Text) != "" {
+			// Keep the streamed partial answer visible before the error (TD-009).
+			fmt.Fprintln(streams.Stdout, res.Text)
 		}
 		fmt.Fprintf(streams.Stderr, "we run: %v\n", err)
 		return 1

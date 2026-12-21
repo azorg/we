@@ -385,6 +385,27 @@ func (a *Agent) result(text string, usage Usage) Result {
 	return Result{Text: text, Messages: maskMessagesForOutput(a.re, a.messages), Usage: usage}
 }
 
+// partialResult keeps the streamed assistant text of an aborted provider call
+// (TD-009): the masked text is appended to the session history so `we run` and
+// the TUI persist completed work on abort, and the decoded text becomes
+// Result.Text (the caller still reports the error).
+func (a *Agent) partialResult(shown, raw string, usage Usage, emit func(Event)) Result {
+	if strings.TrimSpace(shown) == "" {
+		return a.result("", usage)
+	}
+	if strings.TrimSpace(raw) != "" && len(a.messages) > 0 {
+		a.messages = append(a.messages, llm.Message{
+			Role:    "assistant",
+			Content: []llm.ContentBlock{{Type: "text", Text: raw}},
+		})
+	}
+	if emit != nil {
+		emit(Event{Type: EventTurnEnd, Delta: shown, Final: true})
+	}
+	a.emitExtension("message_end", map[string]any{"role": "assistant", "text": shown, "tool_calls": 0, "partial": true})
+	return a.result(shown, usage)
+}
+
 func (a *Agent) emitExtension(name string, payload map[string]any) {
 	safeExtensionEvent(a.opts.ExtensionEvent, name, payload)
 }
@@ -493,8 +514,9 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 		usageLimitWaits := 0
 		for {
 			var emitted bool
+			var rawText, shownText string
 			var err error
-			resp, callDur, emitted, err = a.callProvider(ctx, outbound, emit)
+			resp, callDur, emitted, rawText, shownText, err = a.callProvider(ctx, outbound, emit)
 			if err == nil {
 				break
 			}
@@ -530,7 +552,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				}
 			}
 			if errors.Is(ctx.Err(), context.DeadlineExceeded) && a.opts.SessionMaxDuration > 0 {
-				return a.result("", usage), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
+				return a.partialResult(shownText, rawText, usage, emit), fmt.Errorf("core: session duration limit exceeded (%s)", a.opts.SessionMaxDuration)
 			}
 			if resp != nil && resp.Usage != nil {
 				usage = addUsage(usage, resp.Usage)
@@ -539,7 +561,7 @@ func (a *Agent) runLoop(ctx context.Context) (Result, error) {
 				usage = accountCost(usage, a.opts.Pricing, resp.Usage, callDur)
 				emit(Event{Type: EventUsage, Usage: usage})
 			}
-			return a.result("", usage), err
+			return a.partialResult(shownText, rawText, usage, emit), err
 		}
 		inTok, outTok, _, _ := usageCounts(resp.Usage)
 		a.emitExtension("after_provider_response", map[string]any{

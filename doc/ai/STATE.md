@@ -15,6 +15,26 @@
 
 ## Сделано
 
+- `TD-009` ЗАКРЫТ (2026-12-21, S4 плана 0084; протокол
+  `doc/ai/qa/0051.http-partial-outcome-live.md`): (1) `pkg/mcp/http.go`
+  без суммарного `http.Client.Timeout` для SSE — заголовки
+  `ResponseHeaderTimeout`, JSON-тело суммарным таймером, поток
+  idle-таймаутом (`idleTimeoutReader`), тесты
+  `pkg/mcp/http_timeout_test.go`; probe/doctor/ext — короткие запросы,
+  без изменений; (2) частичный текст оборванного потокового хода
+  сохраняется в истории (маскированно), печатается `we run` (stdout /
+  JSON `message: partial`) и остаётся в транскрипте TUI (`internal/core`,
+  `internal/cmd/run.go`, `internal/tui/tui.go`), регрессы
+  `TestRun_ProviderErrorKeepsPartialText`,
+  `TestMainRunStreamAbortKeepsPartialText`,
+  `TestAbortCommitsPartialAssistantText`; (3) `Outcome` в HTML-экспорте
+  (`internal/session/html.go`, `TestSessionExportHTMLIncludesOutcome`),
+  `we doctor` — без изменений; (4) живой длинный прогон TUI с реальным
+  провайдером `bigpc-q4/qwen4-35b-a3b`: 3 хода, `Esc`-обрыв на потоке —
+  частичный текст 920 символов остался на экране и в JSONL, `run-outcome`
+  `user_aborted`, следующий ход `DONE`; артефакты
+  `build/debt/td009-live/`; `go test ./internal/core ./internal/cmd
+  ./internal/session ./pkg/mcp -count=1` PASS.
 - `BUG 0069` заведён и отложен в `TD-029` (2026-12-21, по указанию
   Автора): автоподсветка команд в рендере транскрипта TUI
   (`internal/tui/transcript.go:1052` безусловно вызывает

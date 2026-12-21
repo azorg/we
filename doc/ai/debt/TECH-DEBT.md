@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 16 (ОТКРЫТ 12, В РАБОТЕ 2, ЗАБЛОКИРОВАН 2)
-Не активный: 13 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 13, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
-Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 16 > 3
+Активный долг: 15 (ОТКРЫТ 11, В РАБОТЕ 2, ЗАБЛОКИРОВАН 2)
+Не активный: 14 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 14, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-018, TD-019, TD-006, TD-016, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
+Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 15 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -148,7 +148,7 @@
 
 ### TD-009
 - Приоритет: P2
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: Не выполнен S4 плана 0084: sweep таймаутов/повторов вспомогательных HTTP-клиентов, живой длинный прогон, частичный текст в `we run`, `Outcome` в HTML/докторе (остатки BUG 0046/0055)
 - Пакеты: `pkg/mcp/http.go`, `internal/cmd` (probe/doctor/ext hosts), `internal/core`, `internal/llm`, `internal/session` (HTML-экспорт/доктор), `doc/ai/qa`, `doc/SPEC`
 - Источник: `doc/ai/plans/0084.plan-agent-run-controller.md` §S4; `doc/ai/bugs/0046.llm-stream-client-timeout.md` §9; `doc/ai/bugs/0055.step-limit-productive-stop.md` §9
@@ -157,7 +157,8 @@
 - Решение/объём: sweep `DefaultTimeout`/idle/retry по `pkg/mcp/http.go` и probe/doctor/ext с тестами (httptest SSE дольше таймаута, idle-таймаут); живой длинный прогон TUI с реальным провайдером и протокол; сохранение частичного текста в `we run` (`internal/core`); при необходимости — `Outcome` в HTML/доктор; `make check`/`-race`
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
-- Ссылки: `doc/ai/plans/0084.plan-agent-run-controller.md`, `doc/ai/bugs/0046.llm-stream-client-timeout.md`, `doc/ai/bugs/0055.step-limit-productive-stop.md`, `doc/ai/qa/0037.agent-run-controller.md`
+- Доказательство: sweep выполнен — `pkg/mcp/http.go` без суммарного `http.Client.Timeout` (SSE не режется: `ResponseHeaderTimeout` на заголовки, суммарный таймер на JSON-тело, idle-таймаут `idleTimeoutReader` на поток), тесты `pkg/mcp/http_timeout_test.go` (`TestHTTPClientSSELongerThanTimeout`, `TestHTTPClientSSEIdleTimeout`, `TestHTTPClientJSONResponseTimeout`, `TestHTTPClientHeaderTimeout`); частичный текст при обрыве сохраняется — `internal/core/{agent,agent_model}.go` (`callProvider` → `partialResult`, маскированное сообщение в истории + финальный `EventTurnEnd`), `internal/cmd/run.go` (stdout/JSON `message: partial`), `internal/tui/tui.go` (гарантированная доставка `EventTurnEnd` при отмене), тесты `TestRun_ProviderErrorKeepsPartialText`, `TestMainRunStreamAbortKeepsPartialText`, `TestAbortCommitsPartialAssistantText`; `Outcome` в HTML-экспорте (`internal/session/html.go`, `TestSessionExportHTMLIncludesOutcome`), `we doctor` — намеренно без изменений; живой длинный прогон TUI с реальным провайдером `bigpc-q4/qwen4-35b-a3b` (3 хода, `Esc`-обрыв на потоке: частичный текст 920 символов остался в транскрипте и в JSONL, `run-outcome` `user_aborted`, следующий ход `DONE`), артефакты `build/debt/td009-live/`, протокол `doc/ai/qa/0051.http-partial-outcome-live.md`; `go test ./internal/core ./internal/cmd ./internal/session ./pkg/mcp` PASS
+- Ссылки: `doc/ai/plans/0084.plan-agent-run-controller.md`, `doc/ai/bugs/0046.llm-stream-client-timeout.md`, `doc/ai/bugs/0055.step-limit-productive-stop.md`, `doc/ai/qa/0037.agent-run-controller.md`, `doc/ai/qa/0051.http-partial-outcome-live.md`
 
 ### TD-010
 - Приоритет: P3
@@ -458,3 +459,4 @@
 2026-12-21: TD-028 — приняты решения Автора `D-130` (указание «Какие нужны решения автора? Давай решим, чтобы план был готов»): `config:models` — pi-алиас `enabledModels` (канонический путь `config:enabledModels`, retired-hint сохранён); `redaction` — вариант A (ADR-0034: `redaction.*` в `config`, `redaction.yaml` путь/дерево/операции команды `redaction`); проектные `.we/config.yaml`/`.we/models.yaml`/`.we/mcp.yaml` — `--path FILE`/`--scope project [--project <ws>]` в CLI+TUI, `.we/permissions.yaml` — read-only (`W-REQ-14`); утверждён whitelist `W-REQ-13/14/15`; TUI-операции `mcp` (7) и `permissions mode` добавляются, `command-map-check` сверяет операции; `CONFIG-SURFACE.tsv` — историческая, живая матрица `CONFIG-INVARIANT-AUDIT.tsv`; план 0090 — ГОТОВ К ИСПОЛНЕНИЮ; `SPEC.md` `INV-CFG-002`, `SPEC-W` `W-REQ-14/15`, W-TREE `redaction` путь обновлены; новый ADR не требуется.
 2026-12-21: TD-005 — ЗАКРЫТ: канон грамматики `redaction policy` восстановлен (CLI `we redaction policy [ask|mask|send] [--scope user|project]`, TUI `/redaction policy [ask|mask|send] [session|project|global]`, без аргументов — показать, глаголы `get`/`set`/`show` — код 2 с подсказкой канона без записи); справка, реестр TUI, guide RU+EN, FAQ, man, SPEC-D/SPEC, TRACE и матрицы обновлены; введён гейт `make command-map-check` (`internal/cmd/command_map_test.go`: деревья `W-TREE-CLI`/`W-TREE-TUI`, операции, `W-BIND` по Go-структурам, запрет форм, отказ `get`/`set` для 8 файловых команд; цель в `make check`); тесты CLI/TUI и tmux `UI-061` обновлены (58/58 PASS); протокол `doc/ai/qa/0049.command-grammar-canonical.md`, BUG 0067 — ИСПРАВЛЕН; активный долг 16, красный флаг `DB-04` остаётся (`TD-006`, `TD-024` заблокированы, 16 > 3).
 2026-12-21: TD-029 — заведён по указанию Автора («Заоди BUG с подтверждением, запишем пока в техдолг»): BUG 0069 — автоподсветка команд в рендере транскрипта TUI (`transcript.go:1052` + `tui.go:424-444`) красит любой текст (LLM/инструменты/пользователь/сервис), включая `foo/config/bar`; подтверждено репро `TestRepro0069` (артефакт `build/bugs/0069/repro-before.txt`); `REQ-TUI-025`; активный долг +1.
+2026-12-21: TD-009 — ЗАКРЫТ: выполнен S4 плана 0084 — (1) sweep вспомогательных HTTP-клиентов: `pkg/mcp/http.go` больше не применяет суммарный `http.Client.Timeout` к SSE (заголовки — `ResponseHeaderTimeout`, JSON-тело — суммарный таймер, поток — idle-таймаут `idleTimeoutReader`), тесты `pkg/mcp/http_timeout_test.go`; probe/doctor/ext — короткие запросы, без изменений; (2) частичный текст при обрыве сохраняется в истории (маскированно), печатается `we run` и остаётся в транскрипте TUI (`internal/core/{agent,agent_model}.go`, `internal/cmd/run.go`, `internal/tui/tui.go`), регрессы в core/cmd/tui; (3) `Outcome` в HTML-экспорте сессии (`internal/session/html.go`), `we doctor` — без изменений; (4) живой длинный прогон TUI с реальным провайдером `bigpc-q4/qwen4-35b-a3b`: 3 хода, `Esc`-обрыв на потоке — частичный текст 920 символов остался на экране и в JSONL, `run-outcome` `user_aborted`, следующий ход `DONE`; протокол `doc/ai/qa/0051.http-partial-outcome-live.md`, артефакты `build/debt/td009-live/`.

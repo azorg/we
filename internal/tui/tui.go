@@ -719,6 +719,23 @@ func (s *session) fillMessageBackground(line, bg string, width int) string {
 	return line
 }
 
+// terminalTabWidth matches markdown.RuneWidth's tab cell width so expanding a
+// literal tab keeps the row width the transcript wrapper computed.
+const terminalTabWidth = 4
+
+// fitTerminalRow expands literal tabs and clamps a rendered row to cols
+// visible cells so the terminal cannot auto-wrap the row onto the next line
+// (BUG 0050).
+func fitTerminalRow(row string, cols int) string {
+	if strings.ContainsRune(row, '\t') {
+		row = strings.ReplaceAll(row, "\t", strings.Repeat(" ", terminalTabWidth))
+	}
+	if cols > 0 && markdown.VisibleWidth(row) > cols {
+		row = markdown.Truncate(row, cols)
+	}
+	return row
+}
+
 func insertSoftwareCursor(line string, col int) string {
 	rs := []rune(line)
 	if col < 0 {
@@ -1299,6 +1316,21 @@ func (s *session) startExec(ctx context.Context, line string) {
 	s.retryTotal = 0
 	s.retryDelay = 0
 	onEvent := func(ev core.Event) {
+		// Fast path: never drop an event while the channel has room.
+		select {
+		case events <- ev:
+			return
+		default:
+		}
+		if ev.Type == core.EventTurnEnd {
+			// The partial turn_end of an aborted run must reach the transcript
+			// (TD-009); the main loop keeps draining execEvents until execDone.
+			select {
+			case events <- ev:
+			case <-time.After(2 * time.Second):
+			}
+			return
+		}
 		select {
 		case events <- ev:
 		case <-execCtx.Done():
@@ -2574,6 +2606,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 
 	var outRows []string
+	// Rule rows are always rewritten in differential frames so a stale cell
+	// left there can never persist (BUG 0050).
+	var ruleRows [2]int
+	ruleCount := 0
 	showJump := s.scroll > 0 && visible >= 2
 	// The scrollbar track spans the whole transcript viewport, including the
 	// jump-to-latest row, so its geometry never depends on the indicator.
@@ -2704,6 +2740,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			editorColor = modeColor
 		}
 		if !s.regularMode {
+			ruleRows[ruleCount] = len(outRows)
+			ruleCount++
 			outRows = append(outRows, Paint(topRule, ruleColor, s.colors))
 		}
 		for i := 0; i < editorHeight; i++ {
@@ -2731,6 +2769,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			outRows = append(outRows, text)
 		}
 		if !s.regularMode {
+			ruleRows[ruleCount] = len(outRows)
+			ruleCount++
 			outRows = append(outRows, Paint(strings.Repeat("─", cols), ruleColor, s.colors))
 		}
 	}
@@ -2802,7 +2842,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		}
 	}
 	for i := range outRows {
-		outRows[i] = s.applyBaseBackground(outRows[i], cols)
+		outRows[i] = fitTerminalRow(s.applyBaseBackground(outRows[i], cols), cols)
 	}
 	var b strings.Builder
 	// Differential line renderer with DEC 2026 synchronized output when the
@@ -2814,7 +2854,14 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 			if i < len(s.lastFrame) {
 				prev = s.lastFrame[i]
 			}
-			if row == prev {
+			forced := false
+			for r := 0; r < ruleCount; r++ {
+				if ruleRows[r] == i {
+					forced = true
+					break
+				}
+			}
+			if row == prev && !forced {
 				continue
 			}
 			fmt.Fprintf(&b, "\x1b[%d;1H\x1b[2K%s", i+1, row)

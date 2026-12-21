@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/azorg/we/version"
@@ -35,6 +36,12 @@ type HTTPClient struct {
 
 // StartHTTP creates an HTTP MCP client for server.
 func StartHTTP(server Server) (*HTTPClient, error) {
+	return startHTTPWithTimeout(server, DefaultTimeout)
+}
+
+// startHTTPWithTimeout creates an HTTP MCP client with an explicit header/idle
+// budget (tests use a short value).
+func startHTTPWithTimeout(server Server, timeout time.Duration) (*HTTPClient, error) {
 	raw := strings.TrimSpace(server.URL)
 	if raw == "" {
 		return nil, errors.New("mcp: http server requires url")
@@ -47,13 +54,88 @@ func StartHTTP(server Server) (*HTTPClient, error) {
 	for k, v := range server.Headers {
 		headers[k] = v
 	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	if timeout > 0 {
+		tr.ResponseHeaderTimeout = timeout
+	}
+	// No total client timeout: responses may be text/event-stream and stay
+	// open longer than DefaultTimeout. The header phase is bounded by
+	// ResponseHeaderTimeout; JSON bodies by a total timer and SSE streams by
+	// an idle timeout (see do).
 	return &HTTPClient{
 		endpoint:    raw,
 		headers:     headers,
 		accessToken: strings.TrimSpace(server.AccessToken),
-		http:        &http.Client{Timeout: DefaultTimeout},
-		timeout:     DefaultTimeout,
+		http:        &http.Client{Transport: tr},
+		timeout:     timeout,
 	}, nil
+}
+
+// requestTimeout traps a timer that cancels the request context after the
+// total response budget (JSON bodies) and records whether it fired.
+type requestTimeout struct {
+	timer *time.Timer
+	fired atomic.Bool
+}
+
+func armRequestTimeout(timeout time.Duration, cancel context.CancelFunc) *requestTimeout {
+	rt := &requestTimeout{}
+	if timeout > 0 {
+		rt.timer = time.AfterFunc(timeout, func() {
+			rt.fired.Store(true)
+			cancel()
+		})
+	}
+	return rt
+}
+
+func (rt *requestTimeout) stop() {
+	if rt != nil && rt.timer != nil {
+		rt.timer.Stop()
+	}
+}
+
+func (rt *requestTimeout) expired() bool {
+	return rt != nil && rt.fired.Load()
+}
+
+// idleTimeoutReader cancels the request context when no bytes arrive within
+// timeout, so a long SSE stream is never cut by a total timeout while a
+// stalled stream fails fast.
+type idleTimeoutReader struct {
+	r       io.Reader
+	timeout time.Duration
+	cancel  context.CancelFunc
+	timer   *time.Timer
+	fired   atomic.Bool
+}
+
+func newIdleTimeoutReader(r io.Reader, timeout time.Duration, cancel context.CancelFunc) *idleTimeoutReader {
+	it := &idleTimeoutReader{r: r, timeout: timeout, cancel: cancel}
+	if timeout > 0 {
+		it.timer = time.AfterFunc(timeout, func() {
+			it.fired.Store(true)
+			cancel()
+		})
+	}
+	return it
+}
+
+func (it *idleTimeoutReader) Read(p []byte) (int, error) {
+	n, err := it.r.Read(p)
+	if it.timer != nil {
+		it.timer.Reset(it.timeout)
+	}
+	if err != nil && it.fired.Load() {
+		return n, fmt.Errorf("mcp: http stream idle timeout after %s", it.timeout)
+	}
+	return n, err
+}
+
+func (it *idleTimeoutReader) Close() {
+	if it.timer != nil {
+		it.timer.Stop()
+	}
 }
 
 // Close marks the client closed. Streamable HTTP servers keep no local process.
@@ -76,12 +158,9 @@ func (c *HTTPClient) do(ctx context.Context, payload any, wantID int, expectResp
 	if err != nil {
 		return nil, err
 	}
-	if _, ok := ctx.Deadline(); !ok && c.timeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, c.timeout)
-		defer cancel()
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint, bytes.NewReader(data))
+	reqCtx, cancelReq := context.WithCancel(ctx)
+	defer cancelReq()
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, c.endpoint, bytes.NewReader(data))
 	if err != nil {
 		return nil, err
 	}
@@ -119,10 +198,17 @@ func (c *HTTPClient) do(ctx context.Context, payload any, wantID int, expectResp
 	}
 	ctype := strings.ToLower(resp.Header.Get("Content-Type"))
 	if strings.Contains(ctype, "text/event-stream") {
-		return readSSEResponse(resp.Body, wantID)
+		idle := newIdleTimeoutReader(resp.Body, c.timeout, cancelReq)
+		defer idle.Close()
+		return readSSEResponse(idle, wantID)
 	}
+	guard := armRequestTimeout(c.timeout, cancelReq)
+	defer guard.stop()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxHTTPBodyBytes))
 	if err != nil {
+		if guard.expired() {
+			return nil, fmt.Errorf("mcp: http response timeout after %s", c.timeout)
+		}
 		return nil, err
 	}
 	if len(bytes.TrimSpace(body)) == 0 {

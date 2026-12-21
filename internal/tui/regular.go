@@ -112,9 +112,7 @@ func (s *session) regularNewHistory(cols int) []string {
 					if s.colors {
 						line, _ = s.styleTranscriptLine(line, vr, vr.group, cols)
 					}
-					if markdown.VisibleWidth(line) > cols {
-						line = markdown.Truncate(line, cols)
-					}
+					line = fitTerminalRow(line, cols)
 					out = append(out, line)
 				}
 			}
@@ -236,6 +234,9 @@ func (s *session) renderRegularRawAt(out *os.File, inputRunes []rune, cur, cols,
 		if editorIndex >= len(bottom) {
 			editorIndex = len(bottom) - 1
 		}
+	}
+	for i := range bottom {
+		bottom[i] = fitTerminalRow(bottom[i], cols)
 	}
 	var b strings.Builder
 	b.WriteString("\x1b[?2026h")
