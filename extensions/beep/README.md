@@ -1,0 +1,116 @@
+# Beep completion notification extension
+
+Runtime: `lua`. The extension is a working Linux notification extension: on
+the `agent_end` hook it plays two short 880 Hz tones through PulseAudio
+(`paplay`), signalling that the agent has finished its run. The same action
+is exposed as the `beep_test` tool for a manual smoke test.
+
+## Files
+
+| File | Purpose |
+|---|---|
+| `manifest.yaml` | Extension manifest: name, runtime `lua`, `agent_end` hook, permissions |
+| `main.lua` | Lua entry point: `register()`/`invoke()`/`event()` hooks and the `beep_test` tool |
+| `beep.wav` | Two 880 Hz tones, 0.16 s each with a 0.18 s gap (0.500 s total, 44.1 kHz mono 16-bit PCM) |
+
+## Requirements
+
+- Linux with a running PulseAudio server and the `paplay` client
+  (`pulseaudio-utils`) available in `PATH`.
+- `XDG_RUNTIME_DIR` pointing to the user runtime directory
+  (`/run/user/<uid>`) or an explicit `PULSE_SERVER` value. When neither is
+  set, `main.lua` falls back to `/run/user/1000`; edit
+  `FALLBACK_RUNTIME_DIR` in `main.lua` if the account uses another uid.
+- The extension is installed as `~/.we/ext/beep` because `main.lua` resolves
+  the sound file as `$HOME/.we/ext/beep/beep.wav`.
+
+## Install and use
+
+```sh
+# Pack and install from the repository (review-hash is shown by pack/install).
+we ext pack extensions/beep
+we ext install beep-0.1.0.we-pack --yes
+
+# Or copy the directory directly:
+cp -r extensions/beep ~/.we/ext/beep
+```
+
+Verify the installed extension and play the completion tone once by hand:
+
+```sh
+we ext lint ~/.we/ext/beep
+we ext test ~/.we/ext/beep
+we ext invoke ~/.we/ext/beep beep_test '{}'
+we ext list
+```
+
+After that, the two-tone signal is played automatically at the end of an
+agent run in both `we run` and the TUI (`agent_end`).
+
+## Parameters
+
+The tunable constants live in a separate per-extension JSON file:
+
+`~/.we/ext-state/beep.json`
+
+The extension seeds it with the defaults below on the first `we run` or TUI
+start (the file is mode `0600`, like other extension storage). Edit the file
+to change the sound without touching `main.lua`:
+
+```json
+{
+  "volume": 65536,
+  "client_name": "we-beep",
+  "fallback_runtime_dir": "/run/user/1000",
+  "sound_relpath": ".we/ext/beep/beep.wav"
+}
+```
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `volume` | `65536` | PulseAudio linear volume, `0` (silent) to `65536` (100%); passed to `paplay` as `--volume` |
+| `client_name` | `we-beep` | Client name shown by PulseAudio tools (`--client-name`) |
+| `fallback_runtime_dir` | `/run/user/1000` | Runtime directory used when `XDG_RUNTIME_DIR` is empty; change it if the account uses another uid |
+| `sound_relpath` | `.we/ext/beep/beep.wav` | Sound file path relative to `HOME` |
+
+The defaults are also the built-in fallback in `main.lua`, so the extension
+keeps working if the file is absent or a key is missing. Values are read when
+the extension starts: restart `we` after editing the file. `we ext test` and
+`we ext invoke` use the built-in defaults (they do not persist extension
+storage); the file is written by `we run` and the TUI.
+
+## Permissions and security
+
+The manifest is deny-by-default and requests only what the sound playback
+needs:
+
+- `exec: [paplay]` - the only executable the extension may run (no shell).
+- `secrets: [HOME, XDG_RUNTIME_DIR, PULSE_SERVER]` - environment variable
+  names, not secret values; used to locate `beep.wav` and the PulseAudio
+  socket.
+- `storage: true` - per-extension parameter file `~/.we/ext-state/beep.json`.
+
+`we.exec.run` sanitises the child environment, so the extension passes
+`--server=unix:<XDG_RUNTIME_DIR>/pulse/native` (or the `PULSE_SERVER` value)
+explicitly to `paplay`. Hook errors are isolated by the host: if `paplay` or
+PulseAudio is unavailable, the run still completes without sound. The sound
+is short on purpose: `we.exec.run` is synchronous and `agent_end` waits for
+`paplay` (about 0.5 s) before the run returns.
+
+## Limitations
+
+- Linux only: the extension depends on PulseAudio and `paplay`; direct ALSA
+  (`aplay`) is not used because it conflicts with a running PulseAudio server.
+- No sound is played when PulseAudio is not running or `paplay` is missing;
+  there is no fallback terminal bell.
+- Hook invocation is synchronous, so a longer replacement WAV delays the end
+  of the run (up to the extension timeout).
+
+## Automated checks
+
+The repository already covers this extension's behaviour without requiring
+real audio: `internal/cmd/ext_sound_test.go`
+(`TestAgentEndSoundExtensionInvokesPaplay`) and the `E2E-017` sound case in
+`e2e/sound_test.go` (fixture `e2e/testdata/sound-notify/`) use a stubbed
+`paplay` and verify the `agent_end` event, the explicit `--server` argument
+and the sanitised child environment.
