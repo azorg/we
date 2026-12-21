@@ -59,6 +59,8 @@ type session struct {
 	histIdx               int
 	draft                 string
 	scroll                int
+	followPaused          bool
+	scrollAnchor          int
 	scrollbarMode         string
 	scrollbarVisibleUntil time.Time
 	welcomeSeparator      bool
@@ -1511,7 +1513,6 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		s.applyExecResult(ctx, out.res)
 	}
 	s.resetSubagents()
-	s.scroll = 0
 }
 
 func (s *session) queueInput(line string, followUp bool) {
@@ -1683,7 +1684,6 @@ func (s *session) applyExecPartialResult(ctx context.Context, res core.Result) {
 	}
 	s.accountUsage(res.Usage)
 	if len(res.Messages) > 0 {
-		s.scroll = 0
 		s.saveCurrentSession(ctx)
 	}
 }
@@ -2209,9 +2209,9 @@ func (s *session) scrollToTranscriptLine(idx int) {
 	// the next render, so keep a conservative offset.
 	linesFromBottom := sourceLen - 1 - idx
 	if linesFromBottom > 0 {
-		s.scroll = linesFromBottom
+		s.setScrollOffset(linesFromBottom)
 	} else {
-		s.scroll = 0
+		s.setScrollOffset(0)
 	}
 }
 
@@ -2608,6 +2608,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		// Without a visible scrollbar use the full transcript width.
 		all, allGroups = buildTranscript(cols)
 	}
+	if s.followPaused && len(s.renderedAll) > 0 {
+		// Manual scroll pins the top transcript line while new output or dock
+		// changes alter the visible height (pi ScrollView semantics).
+		s.scroll = len(all) - s.scrollAnchor - visible
+	}
 	maxScroll := len(all) - visible
 	if maxScroll < 0 {
 		maxScroll = 0
@@ -2617,6 +2622,10 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	}
 	if s.scroll > maxScroll {
 		s.scroll = maxScroll
+	}
+	if s.scroll == 0 {
+		// Reaching the end restores follow-end (pi ScrollView semantics).
+		s.followPaused = false
 	}
 	end := len(all) - s.scroll
 	if end > len(all) {

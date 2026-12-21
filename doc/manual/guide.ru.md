@@ -833,9 +833,12 @@ config:tps-window-seconds 5`, `/config set config:tps-window-seconds 5`) в по
 без исполнения, а не тихим окончанием хода.
 `--tui-mode regular` запускает TUI без alternate screen (нативный scrollback,
 построчный ввод/prompt); Ctrl+Z отменяет правку редактора, Ctrl+Shift+Z
-повторяет; Ctrl+Home/End — в начало/конец транскрипта; при прокрутке внизу
-виден индикатор `↓ Jump to latest message · Ctrl+End`; клик мыши по нему
-(или Ctrl+End) возвращает к последнему сообщению.
+повторяет; Ctrl+Home/End — в начало/конец транскрипта; ручная прокрутка вверх
+(`PageUp`/колесо/`Ctrl+Up`/полоса) отключает автопрокрутку и закрепляет
+видимую область (новые строки потока и завершение хода её не сдвигают), пока
+вы не вернётесь к концу (`PageDown`/Ctrl+End/клик по индикатору/низ полосы);
+при прокрутке внизу виден индикатор `↓ Jump to latest message · Ctrl+End`;
+клик мыши по нему (или Ctrl+End) возвращает к последнему сообщению.
 `--thinking high` (или суффикс модели `provider/model:high`) включает
 reasoning/thinking payload провайдера; уровни `off|minimal|low|medium|high|xhigh|max`.
 Для явно настроенной модели с `thinking: false` в `models.yaml` запрошенный

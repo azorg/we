@@ -2,7 +2,7 @@
 
 | Поле | Значение |
 |---|---|
-| Дата | 2026-12-20 |
+| Дата | 2026-12-21 |
 | Версия | 0.0.1 (из `VERSION.txt`) |
 | Стадия | SPEC 0.0.1 DRAFT готова; впереди реализация (TUI по SPEC-T) |
 | Роль | публичный пилот каркаса `ai-rnd` (`D-06`) |
@@ -2314,3 +2314,26 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   ADR-0030/`D-118` — ПРИНЯТО; план 0081 — ВЫПОЛНЕНО; BUG 0051 — ИСПРАВЛЕН;
   обновлены `EVIDENCE`, `DECISIONS`, `TODO`, `plans/README`, `adr/README`,
   руководства RU/EN, FAQ, FEATURES, man/help, `STATE`/`AGENT-LOG`.
+
+## Сессия 2026-12-21: TUI follow-end — пауза при ручной прокрутке, возобновление у конца (BUG 0052, план не требовался)
+
+- По сообщению Автора «это BUG»: во время работы агента ручная прокрутка
+  истории отключает автопрокрутку и закрепляет верхнюю видимую строку;
+  новые/стримящиеся строки, завершение хода, отправка сообщения и
+  изменение высоты дока не сдвигают вид; follow-end возобновляется только
+  при возврате к концу (вниз до конца/`PageDown`/`Ctrl+End`/клик по
+  индикатору/низ полосы). Поведение соответствует pi `ScrollView`.
+- Код: `internal/tui/tui.go` (`followPaused`/`scrollAnchor` и снятие
+  безусловных сбросов), `editor.go`, `scroll_nav.go` (`setScrollOffset`,
+  `resetScrollFollow`), `commands.go`, `subagent.go`; unit
+  `internal/tui/follow_end_test.go` (`TestFollowEnd*`).
+- SPEC/доки: уточнены `REQ-TUI-014`, `SPEC-T` §2.1.1/2.1.3/5.9,
+  `SPEC-Q` (`AC-TUI-01/03`), `guide.{ru,en}.md`; добавлен tmux `UI-060`
+  (`scripts/tui-tmux-test.py`, `TUI-CHECKS.tsv`), SKILL
+  `we-tui-testing` (`UI-001..060`), BUG 0052, протокол QA 0034,
+  обновлены `TRACE-MAP`/`TRACE` и `EVIDENCE`.
+- Проверки: старый бинарник `39ef8e3` воспроизвёл дефект (`UI-060` FAIL);
+  новый `bin/we` — `make check` PASS (`we 0.0.1+8a09cde`, tmux 51/51
+  включая `UI-060`), `go test ./internal/tui -count=1` PASS,
+  `blanklines-check`/`scripts-check`/`docs-i18n-check`/`trace-check` PASS.
+  Push не выполнялся (`D-07`).

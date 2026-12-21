@@ -151,7 +151,7 @@ func (s *session) handleScopedModels() string {
 
 func (s *session) handleNewSession() string {
 	s.history = nil
-	s.scroll = 0
+	s.resetScrollFollow()
 	s.webToolsEnabled = false
 	if s.store != nil {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
@@ -746,7 +746,7 @@ func (s *session) handleCompact(args []string) (result string) {
 		res = compaction.Compact(s.history, opts)
 	}
 	s.history = res.Messages
-	s.scroll = 0
+	s.resetScrollFollow()
 	s.saveCurrentSession(context.Background())
 	if archive != "" {
 		return fmt.Sprintf("compacted: removed=%d kept=%d archived=%s", res.Removed, res.Kept, archive)

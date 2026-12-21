@@ -379,11 +379,18 @@ pi/opencode/codewhale.
   футере MUST выводиться теми же подписями и в том же human-формате.
   Проверка: `UI-015`, `UI-018`, mock-LLM сценарии, `AC-TUI-01/02`.
 - `REQ-TUI-014 (MUST)` **Прокрутка транскрипта, поиск и навигация.**
-  Fullscreen MUST следовать за хвостом (follow-end), прекращать follow
-  при ручной прокрутке и показывать в нижней строке транскрипта по
-  центру индикатор `↓ Jump to latest message · <клавиша>`; левый клик
-  мыши по индикатору MUST возвращать к последнему сообщению (follow-end,
-  как в pi); полоса
+  Fullscreen MUST следовать за хвостом (follow-end). Любая ручная
+  прокрутка от хвоста (клавиши/колесо/полоса: `PageUp/Down`,
+  `halfPageUp/Down`, `lineUp/Down`, `Ctrl+Up/Down`, `Ctrl+Home`, drag
+  полосы) MUST прекращать follow-end и закреплять верхнюю видимую строку
+  транскрипта: новые и стримящиеся строки, завершение хода, отправка
+  сообщения и изменение высоты дока/статуса MUST NOT сдвигать видимую
+  область. Follow-end MUST возобновляться только при возврате к концу
+  (прокрутка вниз до конца/`PageDown`/`Ctrl+End`/клик по индикатору/
+  нижний край полосы); в нижней строке транскрипта по центру MUST
+  показываться индикатор `↓ Jump to latest message · <клавиша>`, а
+  левый клик мыши по нему MUST возвращать к последнему сообщению
+  (follow-end, как в pi); полоса
   прокрутки MUST поддерживать режимы `auto` (транзиентно при прокрутке,
   скрытие по таймауту ~1с, как pi), `always` (по `D-42` при
   переполнении), `hidden`, трек `│`/бегунок `┃`, пересчёт при resize;
@@ -395,7 +402,10 @@ pi/opencode/codewhale.
   скролл к совпадению; мышь/колесо (ускорение, drag полосы), выделение/
   copy-on-select, OSC 8 ссылки и правый клик — при поддержке терминала;
   в `regular` — нативный scrollback/fallback; 80x24 без потери строк.
-  Проверка: `UI-007`, `UI-009`, tmux/PTY-сценарии, `AC-TUI-01/02`.
+  Проверка: `UI-007`, `UI-009`, `UI-060`, unit
+  `TestFollowEndPausesOnScrollAndAnchorsNewContent`,
+  `TestFollowEndResumesOnlyAtEndForAllScrollInputs`, tmux/PTY-сценарии,
+  `AC-TUI-01/02`.
 - `REQ-TUI-015 (MUST)` **Селекторы, настройки и доверие.** Селекторы
   (`/config` и его ветки `/config models|keys|permissions|trust|auth|mcp`,
   `/model`, `/thinking`, `/scoped-models`, `/resume`, `/tree`, `/web` и

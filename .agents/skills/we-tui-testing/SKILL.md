@@ -8,7 +8,7 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
 Нормативные требования: `doc/SPEC/SPEC-T-tui-pi-parity.md`,
 `REQ-TUI-001..036`, `REQ-LLM-016`, `REQ-TEST-006/009`, `AC-TUI-01/02/03/04`, `SPEC-G` §2/§3.
 Реестр проверок и дрейф-гейт: `doc/ai/qa/TUI-CHECKS.tsv`
-(`UI-001..059`; новые чеки добавляются по мере реализации без
+(`UI-001..060`; новые чеки добавляются по мере реализации без
 переиспользования ID). Гейт дрейфа диапазонов
 `REQ-TUI`/`UI` — `make check` (`scripts/check-scaffold.sh`).
 
@@ -225,8 +225,12 @@ description: 'Тестирование TUI `we` в tmux 80x24 и сравнен�
   задаётся в конфиге/`/config set config:tps-window-seconds <N>`/дереве
   `/config`.
 - **Скролл/поиск (`REQ-TUI-014`):** follow-end и `↓ Jump to latest
-  message`, режимы скроллбара `auto`/`always`/`hidden` (`UI-016`), оверлей
-  `Ctrl+Shift+F` с next/prev, переходы по prompt-границам.
+  message`; ручная прокрутка от хвоста прекращает follow-end и закрепляет
+  верхнюю видимую строку (стриминг/завершение/отправка/высота дока не
+  сдвигают вид), возврат к концу (вниз/`PageDown`/`Ctrl+End`/клик по
+  индикатору/низ полосы) возобновляет follow-end (`UI-060`, unit
+  `TestFollowEnd*`); режимы скроллбара `auto`/`always`/`hidden` (`UI-016`),
+  оверлей `Ctrl+Shift+F` с next/prev, переходы по prompt-границам.
 - **Селекторы, конфигурация и trust (`REQ-TUI-015`):** `/config` (дерево всех
   секций, поиск/фильтр, описание и предпросмотр значения, `Ctrl+S`),
   `/config models` (провайдеры/модели/credentials/default-model/энергия),

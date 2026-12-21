@@ -1167,7 +1167,6 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 		line := string(s.editBuffer)
 		s.editBuffer = nil
 		s.cursor = 0
-		s.scroll = 0
 		if strings.TrimSpace(line) != "" {
 			s.recordHistory(line)
 		}
@@ -1749,12 +1748,12 @@ func (s *session) handleMouse(button, x, y int, press bool, out *os.File) {
 
 func (s *session) scrollTop() {
 	s.touchScrollbar()
-	s.scroll = scrollMaxOffset
+	s.setScrollOffset(scrollMaxOffset)
 }
 
 func (s *session) scrollBottom() {
 	s.touchScrollbar()
-	s.scroll = 0
+	s.setScrollOffset(0)
 }
 
 func (s *session) scrollStep() int {
@@ -1775,10 +1774,7 @@ func (s *session) scrollWheel(lines int) {
 		return
 	}
 	s.touchScrollbar()
-	s.scroll += lines
-	if s.scroll < 0 {
-		s.scroll = 0
-	}
+	s.setScrollOffset(s.scroll + lines)
 }
 
 func (s *session) scrollUp() {
@@ -1791,10 +1787,11 @@ func (s *session) scrollUp() {
 			page = 1
 		}
 	}
-	s.scroll += page
-	if max := len(s.transcript); s.scroll > max {
-		s.scroll = max
+	next := s.scroll + page
+	if max := len(s.transcript); next > max {
+		next = max
 	}
+	s.setScrollOffset(next)
 }
 
 func (s *session) scrollDown() {
@@ -1807,10 +1804,7 @@ func (s *session) scrollDown() {
 			page = 1
 		}
 	}
-	s.scroll -= page
-	if s.scroll < 0 {
-		s.scroll = 0
-	}
+	s.setScrollOffset(s.scroll - page)
 }
 
 func (s *session) filteredModels() []config.ModelEntry {

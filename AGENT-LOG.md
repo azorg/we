@@ -4159,3 +4159,29 @@
   `commands-check`/`man-check`/`docs-i18n-check`/`glossary-check` PASS.
   Push не выполнялся (`D-07`). Правки параллельной сессии по TUI
   follow-end auto-scroll в коммит не включались.
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- BUG 0052 (TUI follow-end): ручная прокрутка от хвоста (`PageUp/PageDown`,
+  колесо, `Ctrl+Up/Down`, `Ctrl+Home/End`, drag полосы, поиск) прекращает
+  автопрокрутку и закрепляет верхнюю видимую строку; новые/стримящиеся
+  строки, завершение хода, отправка сообщения и изменение высоты дока не
+  сдвигают вид; follow-end возобновляется только при возврате к концу
+  (прокрутка вниз до конца/`PageDown`/`Ctrl+End`/клик по индикатору/низ
+  полосы).
+- Код: `internal/tui/tui.go` (`followPaused`/`scrollAnchor`, рендер,
+  снятие безусловных `scroll=0` в `finishExec`/`applyExecResult`/
+  `applyExecPartialResult`), `editor.go` (`scrollTop/Bottom/Wheel/Up/Down`,
+  submit), `scroll_nav.go` (`setScrollOffset`, `resetScrollFollow`,
+  `scrollHalf*`, `promptJump`, `jumpScrollbar`), `commands.go` (`/new`,
+  `/compact`), `subagent.go` (вкладки/наблюдение).
+- SPEC/доки: `REQ-TUI-014`, `SPEC-T` §2.1.1/2.1.3/5.9, `SPEC-Q`
+  (`AC-TUI-01/03`), `guide.{ru,en}.md`, `TRACE-MAP`/`TRACE`, `EVIDENCE`;
+  новый `UI-060` (`TUI-CHECKS.tsv`, `scripts/tui-tmux-test.py`), SKILL
+  `we-tui-testing` (диапазон `UI-001..060`), BUG 0052, протокол QA 0034.
+- Проверки: unit `go test ./internal/tui -count=1` PASS
+  (`TestFollowEnd*`), старый `bin/we` (`39ef8e3`) — `UI-060` FAIL
+  («turn completion moved the manually scrolled viewport»), новый
+  `bin/we` — tmux `51/51 PASS` (включая `UI-060`), `make check` PASS
+  (`we 0.0.1+8a09cde`), `blanklines-check`/`scripts-check`/
+  `docs-i18n-check`/`trace-check` PASS. Push не выполнялся (`D-07`).
