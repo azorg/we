@@ -51,6 +51,7 @@
 | ADR-0031 | `0031-mcp-browser-shared-pkg.md` | общий пакет `pkg/mcpbrowser` (WebSocket, stdio MCP-сервер, жизненный цикл браузера, page-хелперы, `Driver`/`Session`) и второе браузерное MCP-расширение Chromium (CDP, `we-mcp-chromium`, `extensions/chromium`), условный паритет Firefox/Chromium, вне сборки `we` | ПРИНЯТО (реализовано, план 0082 ВЫПОЛНЕНО) | `D-119` |
 | ADR-0032 | `0032-remove-redaction-legacy.md` | удаление legacy redaction: единственный ключ `redaction.policy`, стиль `placeholder|surrogate`, единый безопасный `Mask`/`MaskForProvider` без безусловного маскирования | ПРИНЯТО (реализовано) | `D-120` |
 | ADR-0033 | `0033-run-controller-outcome-architecture.md` | `RunController`/мягкий `max-steps` checkpoint, типизированный `Outcome`/`FinishReason`, ресурсно-прогрессные бюджеты, персистентный исход (`run-outcome`), события `step_checkpoint`/`agent_settled` | ПРИНЯТО (реализовано, план 0084 ВЫПОЛНЕНО) | `D-121` |
+| ADR-0034 | `0034-top-level-config-file-commands.md` | команды верхнего уровня по файлам конфигурации (`config|models|permissions|redaction|trust|auth|mcp|keys`) вместо единого ствола `config`; пути листьев без префикса команды; legacy не поддерживается | ПРИНЯТО (план 0085 — впереди) | `D-122` |
 
 ## Правила
 
