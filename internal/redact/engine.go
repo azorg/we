@@ -27,19 +27,23 @@ type markerSettings struct {
 // The vault mapping never leaves the process unless explicitly exported by the
 // caller; masked text contains only format-safe reversible substitutions.
 type Engine struct {
-	mu        sync.Mutex
-	enabled   bool
-	style     string
-	markers   markerSettings
-	nonce     string
-	valueTo   map[string]string
-	tokenTo   map[string]string
-	kindFor   map[string]string
-	counter   map[string]int
-	allowlist map[string]bool
-	tags      map[string]string
-	entities  map[string]bool
-	active    string
+	mu            sync.Mutex
+	enabled       bool
+	style         string
+	markers       markerSettings
+	nonce         string
+	valueTo       map[string]string
+	tokenTo       map[string]string
+	kindFor       map[string]string
+	counter       map[string]int
+	allowlist     map[string]bool
+	tags          map[string]string
+	entities      map[string]bool
+	active        string
+	policy        Policy
+	sessionPolicy Policy
+	workspace     string
+	decisions     map[string]string
 }
 
 // New creates an Engine with options.
@@ -56,6 +60,9 @@ func New(opts Options) *Engine {
 		allowlist: map[string]bool{},
 		tags:      map[string]string{},
 		entities:  map[string]bool{},
+		policy:    NormalizePolicy(string(opts.Policy)),
+		workspace: strings.TrimSpace(opts.Workspace),
+		decisions: map[string]string{},
 	}
 	e.setOptionsLocked(opts)
 	return e
@@ -97,6 +104,10 @@ func (e *Engine) SetOptions(opts Options) {
 	e.enabled = opts.Enabled
 	e.style = normalizeStyle(opts.Style)
 	e.markers = resolveMarkers(opts.Markers)
+	e.policy = NormalizePolicy(string(opts.Policy))
+	if strings.TrimSpace(opts.Workspace) != "" || e.workspace == "" {
+		e.workspace = strings.TrimSpace(opts.Workspace)
+	}
 	e.setOptionsLocked(opts)
 }
 

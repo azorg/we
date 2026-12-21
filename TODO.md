@@ -13,7 +13,7 @@
   пересобирался; `make test-mcp-firefox`/`make test-mcp-chromium` (fake +
   live Firefox 153.7.0 / Chromium 156.0.8078.79) PASS, `we config mcp
   probe/call chromium|firefox`, `we doctor --probe-mcp` — ok.
-- [ ] `WE-0083` (план `0081`, статус НА СОГЛАСОВАНИИ) — политика redaction `ASK` по умолчанию: безопасные кандидаты и исключения рабочего контекста, единое меню `m/a/d` + области `once/session/project/global` (`maskAll`/`sendAll`), контракт placeholder-ов; ADR-0030, `D-118`, BUG `0051`, `REQ-SEC-044..047/050`, `AC-SEC-03/05`; SPEC/трассировка обновлены, реализация — по плану 0081.
+- [ ] Ранее: `WE-0083` (план `0081`) закрыт 2026-12-21 — политика redaction `ASK` по умолчанию, безопасные кандидаты и исключения рабочего контекста, меню `m/a/d` + области (`maskAll`/`sendAll`), контракт placeholder-ов; ADR-0030, `D-118`, BUG `0051`, `REQ-SEC-044..047/050`, `AC-SEC-03/05`, протокол `doc/ai/qa/0033.redaction-ask-policy.md`.
 - [ ] Ранее: `WE-0082` (план `0080`) закрыт 2026-12-21 — руководство
   автора расширений (внешний MCP-сервер и Lua), раздел API MCP в manual,
   PDF `extensions.pdf`/`extensions.en.pdf` по `make docs` рядом с

@@ -62,11 +62,12 @@ type rpcSession struct {
 	compactionKeepRecentTokens int
 	autoContinueAtUsageLimit   bool
 
-	mu      sync.Mutex
-	history []llm.Message
-	active  bool
-	cancel  context.CancelFunc
-	wg      sync.WaitGroup
+	mu            sync.Mutex
+	history       []llm.Message
+	active        bool
+	cancel        context.CancelFunc
+	wg            sync.WaitGroup
+	redactionWait chan core.RedactionDecision
 }
 
 type rpcRequest struct {
@@ -75,6 +76,8 @@ type rpcRequest struct {
 	Command string          `json:"command"`
 	Params  json.RawMessage `json:"params"`
 	Prompt  string          `json:"prompt"`
+	Action  string          `json:"action"`
+	Scope   string          `json:"scope"`
 }
 
 // runRPC processes JSONL commands from stdin until EOF or shutdown.
@@ -106,6 +109,8 @@ func (s *rpcSession) run() int {
 			})
 		case "prompt":
 			s.handlePrompt(req)
+		case "redaction":
+			s.handleRedactionResponse(req)
 		case "abort":
 			s.mu.Lock()
 			cancel := s.cancel
@@ -201,6 +206,8 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 			History:                    history,
 			Permissions:                s.permissions,
 			Redaction:                  s.redaction,
+			RedactionApprover:          core.RedactionApproverFunc(s.approveRedaction),
+			RedactionPolicyUpdate:      redactionPolicyUpdate(s.workDir),
 			SystemPrompt:               s.systemPrompt,
 			AppendSystemPrompt:         s.appendSystem,
 			Subagents:                  s.subagents,
@@ -267,6 +274,81 @@ func (s *rpcSession) handlePrompt(req rpcRequest) {
 		s.out.emitFor("done", map[string]any{"text": res.Text}, reqID)
 		s.respond(req.ID, map[string]any{"text": res.Text, "usage": usage})
 	}()
+}
+
+func (s *rpcSession) approveRedaction(ctx context.Context, req core.RedactionRequest) (core.RedactionDecision, error) {
+	cands := make([]map[string]any, 0, len(req.Candidates))
+	for _, c := range req.Candidates {
+		cands = append(cands, map[string]any{"kind": c.Kind, "count": c.Count})
+	}
+	ch := make(chan core.RedactionDecision, 1)
+	s.mu.Lock()
+	s.redactionWait = ch
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		if s.redactionWait == ch {
+			s.redactionWait = nil
+		}
+		s.mu.Unlock()
+	}()
+	s.out.emit("redaction_ask", map[string]any{"total": req.Total, "candidates": cands})
+	select {
+	case d := <-ch:
+		if d.Action == "" {
+			d.Action = core.RedactionActionCancel
+		}
+		if d.Scope == "" {
+			d.Scope = core.RedactionScopeOnce
+		}
+		return d, nil
+	case <-ctx.Done():
+		return core.RedactionDecision{Action: core.RedactionActionCancel, Scope: core.RedactionScopeOnce}, nil
+	}
+}
+
+func (s *rpcSession) handleRedactionResponse(req rpcRequest) {
+	action := strings.ToLower(strings.TrimSpace(req.Action))
+	scope := strings.ToLower(strings.TrimSpace(req.Scope))
+	if len(req.Params) > 0 {
+		var p struct {
+			Action string `json:"action"`
+			Scope  string `json:"scope"`
+		}
+		if json.Unmarshal(req.Params, &p) == nil {
+			if p.Action != "" {
+				action = strings.ToLower(strings.TrimSpace(p.Action))
+			}
+			if p.Scope != "" {
+				scope = strings.ToLower(strings.TrimSpace(p.Scope))
+			}
+		}
+	}
+	var dec core.RedactionDecision
+	switch action {
+	case "mask":
+		dec.Action = core.RedactionActionMask
+	case "send", "allow":
+		dec.Action = core.RedactionActionSend
+	default:
+		dec.Action = core.RedactionActionCancel
+	}
+	switch scope {
+	case "session", "project", "global":
+		dec.Scope = core.RedactionScope(scope)
+	default:
+		dec.Scope = core.RedactionScopeOnce
+	}
+	s.mu.Lock()
+	ch := s.redactionWait
+	s.redactionWait = nil
+	s.mu.Unlock()
+	if ch == nil {
+		s.respondError(req.ID, "no_pending_redaction", "no pending redaction request")
+		return
+	}
+	ch <- dec
+	s.respond(req.ID, map[string]any{"accepted": true})
 }
 
 func (s *rpcSession) respond(id json.RawMessage, result map[string]any) {

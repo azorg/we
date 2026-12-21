@@ -292,6 +292,12 @@ func (s *session) fullFooterLines(cols int) []string {
 			}
 		}
 	}
+	if marker := s.redactionPolicyMarker(); marker != "" {
+		markerSegs := []footerSegment{{"  " + marker, s.theme.Warning}}
+		if footerSegmentsWidth(line1Segs)+footerSegmentsWidth(markerSegs) <= cols {
+			line1Segs = append(line1Segs, markerSegs...)
+		}
+	}
 	line1 := s.renderFooterLine(line1Segs)
 	badgeCol := 0
 	badgeWidth := 0
@@ -309,6 +315,8 @@ func (s *session) fullFooterLines(cols int) []string {
 	switch {
 	case s.picker != "":
 		line2 = s.renderFooterLine([]footerSegment{{"Up/Down select, Enter confirm, Esc cancel", s.theme.Prompt}})
+	case s.pendingRedaction != nil:
+		line2 = s.renderFooterLine([]footerSegment{{redactionFooterHint(s.redactionStage), s.theme.Warning}})
 	case s.pendingApproval != nil:
 		text := s.approvalFooterHint(s.pendingApproval.req)
 		line2 = s.renderFooterLine([]footerSegment{{text, s.theme.Warning}})
@@ -452,6 +460,8 @@ func (s *session) compactFooterLines(cols, rows int) []string {
 	switch {
 	case s.picker != "":
 		line = s.renderFooterLine([]footerSegment{{"Up/Down Enter Esc", s.theme.Prompt}})
+	case s.pendingRedaction != nil:
+		line = s.renderFooterLine([]footerSegment{{redactionFooterHint(s.redactionStage), s.theme.Warning}})
 	case s.pendingApproval != nil:
 		line = s.renderFooterLine([]footerSegment{{s.approvalFooterHint(s.pendingApproval.req), s.theme.Warning}})
 	case s.busy:

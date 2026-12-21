@@ -605,48 +605,68 @@ TUI. Ошибка чтения или неверный файл политики
 
 ## Маскирование чувствительных данных
 
-По умолчанию включено (`redaction.disable: false`): перед отправкой в LLM
-маскируются секреты/токены/пароли/ключи, логины/username, email, URL и
-доменные имена, телефоны, ФИО, адреса, GPS-координаты, паспорт, СНИЛС
-(контрольное число), ИНН (checksum), банковские реквизиты (IBAN/БИК/счёт),
-банковские карты (Luhn), абсолютные пути и значения, помеченные тегом;
-при получении ответа и перед исполнением инструментов значения
-восстанавливаются. Vault хранится только локально в памяти;
-сессии/логи/аудит — маскированы.
+По умолчанию действует политика `redaction.policy: ask`: перед отправкой
+запроса провайдеру проверяются кандидаты (секреты/токены/пароли/ключи,
+email, телефоны, ФИО, адреса, GPS, паспорт/СНИЛС/ИНН, карты и банковские
+реквизиты, логины/username, URL с credentials или секретными параметрами,
+абсолютные пути вне workspace). Если кандидаты найдены, запрос **не
+отправляется** до решения пользователя в едином меню в стиле approval:
+`m` — замаскировать и отправить, `a` — отправить как есть, `d`/`Esc` —
+отменить отправку; затем область `1 once` (текущий запрос) / `2 session`
+(до конца сессии) / `3 project` (данный workspace) / `4 global` (все
+проекты). Выбор `m`/`a` с областью `2/3/4` задаёт `maskAll`/`sendAll`:
+вопросы в области больше не задаются, без глобального отключения
+redaction. Решения `project`/`global` хранятся на стороне пользователя
+(`~/.we/redaction.yaml`, 0600, по каноническому workspace), проектный
+`.we/config.yaml` может только ужесточать (`ask`/`mask`), но не `send`;
+`session` — в памяти. В неинтерактивном режиме без approver'а политика
+`ask` означает отмену/ошибку без вызова провайдера; явно выбранные
+`mask`/`send` работают без диалога.
 
-Явный inline-маркер `#hide[...]` принудительно скрывает значение
-(например, логин/пароль, токен, JWT, телефон): в LLM уходит обратимая
-подмена, в ответе восстанавливается исходное. Экранирование
+Рабочий контекст не маскируется и не вызывает вопрос: workspace/cwd и
+пути внутри него, относительные пути, код/имена файлов, публичные
+URL/домены без секретов, имена инструментов, JSON-ключи, `config:*` и уже
+существующие токены. Подстановки обратимы (`placeholder` по умолчанию или
+`surrogate`), восстанавливаются в ответе и перед исполнением tool calls;
+в системном промпте задан контракт: токен передаётся дословно в аргументы
+инструментов, искать/угадывать его нельзя, неразрешённый токен — явная
+ошибка. Vault хранится только локально в памяти; сессии/логи/аудит
+маскированы.
+
+Явный inline-маркер `#hide[...]` (и теги `redaction.tags`) маскирует
+значение безусловно, даже при политике `send`; экранирование
 `\#hide[...]` передаёт маркер буквально без разбора (авто-детекторы
 продолжают работать); `\\` — литеральный `\`, `\]` — литеральная `]`.
 `prefix` (`#hide[` включая открывающую скобку), `close` (`]`) и `escape`
-(`\`) настраиваются в файле конфигурации, CLI и TUI; `#[...]` доступно через
-`prefix: "#["` с предупреждением о Rust-атрибутах. Стиль подстановки —
-`placeholder` (по умолчанию, opaque-токены) или `surrogate`
-(формат-сохраняющая подмена).
+(`\`) настраиваются в файле конфигурации, CLI и TUI; `#[...]` доступно
+через `prefix: "#["` с предупреждением о Rust-атрибутах. Стиль подстановки
+— `placeholder` (по умолчанию) или `surrogate`.
 
 ```bash
 we config redaction status
-we config redaction preview "mail alice@example.com path /home/alice/project"
+we config redaction policy show
+we config redaction policy set mask --scope project
+we config redaction policy set send --scope user   # с предупреждением
+we config redaction policy set ask --scope session # в интерактивной сессии
+we config redaction reset --scope project
+we config redaction preview "mail alice@example.com"
 we config redaction preview "use #hide[my-login] and \#hide[literal]"
-we config set config:redaction.markers.prefix "#["   # с предупреждением о Rust
-we config set config:redaction.markers.close "]"
-we config set config:redaction.markers.escape "\"
+we config set config:redaction.policy ask         # ask|mask|send
+we config set config:redaction.markers.prefix "#["  # с предупреждением о Rust
 we config set config:redaction.style surrogate
-we config set config:redaction.disable true    # если мешает (с предупреждением)
-we config set config:redaction.disable false
-we run --preview-request "проверь @README.md"   # маскированный запрос без отправки
+we run --preview-request "проверь @README.md"    # маскированный запрос без отправки
 ```
 
 Настройки в файле конфигурации:
 
 ```yaml
 redaction:
-  disable: false
+  policy: ask          # ask (default) | mask | send
+  disable: false       # legacy-алиас policy send
   style: placeholder   # или surrogate
-  entities: []         # пусто = все типы по умолчанию
+  entities: []         # пусто = все типы кандидатов
   allowlist: []        # значения, которые не маскировать
-  tags:                # произвольные значения -> тег
+  tags:                # произвольные значения -> тег (маскируются всегда)
     "кодовое-имя": CUSTOM
   markers:
     enabled: true
@@ -655,13 +675,13 @@ redaction:
     escape: "\\"
 ```
 
-В TUI: `/config redaction status|preview TEXT`,
-`/config get config:redaction.disable` (или `/config set
-config:redaction.disable true|false`; все листья `config:redaction.*`
-доступны в дереве `/config`), `/preview-request`. Те же ключи
-доступны через `we config get/set/unset config:redaction.markers.*` и
-`config:redaction.style`; проектные настройки redaction только сужают
-пользовательские.
+В TUI: `/config redaction status|policy|reset|preview TEXT`,
+`/config set config:redaction.policy ask|mask|send`,
+`/config set config:redaction.markers.*` (все листья `config:redaction.*`
+доступны в дереве `/config`), `/preview-request`. При политике, отличной
+от `ask`, футер показывает индикатор `redaction:mask(session)` /
+`redaction:send(project)`; сброс — `/config redaction reset`. Проектные
+настройки redaction только сужают пользовательские.
 
 `we "<промпт>"` — сокращение для `we run "<промпт>"`: если первый аргумент
 не является зарегистрированной командой, он считается промптом (для

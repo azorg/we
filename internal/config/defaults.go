@@ -101,8 +101,10 @@ const (
 	DefaultBashProcessMax = 0
 	// DefaultBashFileSizeMB means no shell file size cap.
 	DefaultBashFileSizeMB = 0
-	// DefaultRedactionDisable keeps reversible masking enabled.
+	// DefaultRedactionDisable keeps reversible masking enabled (legacy alias).
 	DefaultRedactionDisable = false
+	// DefaultRedactionPolicy is the default redaction handling policy.
+	DefaultRedactionPolicy = "ask"
 	// DefaultRedactionMarkersEnabled enables explicit inline masking markers.
 	DefaultRedactionMarkersEnabled = true
 	// DefaultRedactionMarkerPrefix opens an inline masking marker.

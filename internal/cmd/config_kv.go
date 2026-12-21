@@ -47,6 +47,7 @@ var legacyAliasTargets = map[string]string{
 	"subagent-max-depth":                  "config:subagent-max-depth",
 	"strict-config":                       "config:strict-config",
 	"default-project-trust":               "config:default-project-trust",
+	"redaction.policy":                    "config:redaction.policy",
 	"redaction.disable":                   "config:redaction.disable",
 	"redaction.entities":                  "config:redaction.entities",
 	"redaction.allowlist":                 "config:redaction.allowlist",
@@ -173,6 +174,9 @@ func emitConfigSetWarnings(streams IO, path, value string) {
 	if path == "config:redaction.disable" && strings.EqualFold(strings.TrimSpace(value), "true") {
 		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction disabled; sensitive data may be sent to the LLM provider")
 	}
+	if path == "config:redaction.policy" && strings.EqualFold(strings.TrimSpace(value), "send") {
+		fmt.Fprintln(streams.Stderr, "we config set: warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting")
+	}
 	if path == "config:redaction.markers.prefix" &&
 		(value == "#[" || value == "#" || strings.HasPrefix(value, "#[")) {
 		fmt.Fprintln(streams.Stderr, "we config set: warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\")
@@ -282,6 +286,8 @@ func runConfigSet(streams IO, args []string) int {
 			codeEvent = "redaction_disabled"
 		}
 		recordAuditEvent("redaction", "config:redaction.disable", codeEvent, "info")
+	} else if canonical == "config:redaction.policy" {
+		recordAuditEvent("redaction", "config:redaction.policy", "redaction_policy_"+strings.ToLower(strings.TrimSpace(value)), "info")
 	} else {
 		recordAuditEvent("config", canonical, "config_set", "info")
 	}

@@ -108,6 +108,10 @@ type session struct {
 	retryTotal            int
 	retryDelay            time.Duration
 	approvalCh            chan approvalCall
+	redactionCh           chan redactionCall
+	pendingRedaction      *redactionCall
+	redactionStage        string
+	redactionAction       core.RedactionAction
 	execDone              chan execOutcome
 	execCancel            context.CancelFunc
 	pendingApproval       *approvalCall
@@ -263,7 +267,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		opts.Mode = core.PermissionChat
 	}
 	if opts.Redaction == nil {
-		opts.Redaction = redact.New(redactionOptionsFromConfig(opts.Config))
+		opts.Redaction = redact.New(redactionOptionsForWorkspace(opts.Config, opts.WorkDir))
 	}
 	s := &session{
 		opts:        opts,
@@ -557,6 +561,8 @@ func (s *session) inputModeIndicator() (string, string) {
 		return "Picker · arrows/Enter select, Esc cancel", s.theme.Accent
 	case s.trustMenu != nil:
 		return "Approval · " + s.trustMenu.stage + " · ?=help", s.theme.Warning
+	case s.pendingRedaction != nil:
+		return "Redaction · " + s.redactionStage + " · ?=help", s.theme.Warning
 	case s.pendingApproval != nil:
 		return "Approval · ?=help", s.theme.Warning
 	case s.searchOpen:
@@ -592,6 +598,8 @@ func (s *session) inputPromptPrefix() string {
 		if s.trustRetry {
 			prompt = "Please answer y (trust) or n (deny). " + prompt
 		}
+	case s.pendingRedaction != nil:
+		prompt = "redaction>"
 	case s.trustMenu != nil:
 		if s.trustMenu.mode == "approval" {
 			prompt = "approval>"
@@ -1483,13 +1491,19 @@ func (s *session) finishExec(ctx context.Context, out execOutcome) {
 		s.execCancel = nil
 	}
 	s.pendingApproval = nil
+	s.pendingRedaction = nil
+	s.redactionStage = ""
+	s.redactionAction = ""
 	s.flushToolEntries()
 	if out.err != nil {
 		s.applyExecPartialResult(ctx, out.res)
 		s.ensureIntermediateGroup()
-		if strings.Contains(out.err.Error(), "context canceled") {
+		switch {
+		case strings.Contains(out.err.Error(), "redaction cancelled by user"):
+			s.say("redaction cancelled: request not sent")
+		case strings.Contains(out.err.Error(), "context canceled"):
 			s.say("aborted")
-		} else {
+		default:
 			s.say("error: " + out.err.Error())
 		}
 		s.ensureBlankLine()
@@ -1685,7 +1699,6 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 			s.ensureBlankLine()
 		}
 	}
-	s.scroll = 0
 	s.saveCurrentSession(ctx)
 }
 
@@ -1736,7 +1749,7 @@ func (s *session) applyRedactionOptions(cfg config.Config) {
 	if s.redaction == nil {
 		return
 	}
-	s.redaction.SetOptions(redactionOptionsFromConfig(cfg))
+	s.redaction.SetOptions(redactionOptionsForWorkspace(cfg, s.opts.WorkDir))
 }
 
 func splitSettingList(raw string) []string {
@@ -1925,7 +1938,7 @@ func (s *session) advanceWorkingSpinner(now, lastTick time.Time) (time.Time, boo
 	if now.Sub(lastTick) < spinnerTickInterval {
 		return lastTick, false
 	}
-	if !s.busy && s.pendingApproval == nil && !s.scrollbarExpired() {
+	if !s.busy && s.pendingApproval == nil && s.pendingRedaction == nil && !s.scrollbarExpired() {
 		return now, false
 	}
 	s.spinner++
@@ -1986,6 +1999,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		defer s.ui.SetInteractive(false)
 	}
 	s.approvalCh = make(chan approvalCall, 1)
+	s.redactionCh = make(chan redactionCall, 1)
 	s.execDone = make(chan execOutcome, 1)
 	defer func() {
 		if s.execCancel != nil {
@@ -2033,7 +2047,7 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		renderFrame()
 	}
 	workActive := func() bool {
-		return s.busy || s.pendingApproval != nil || s.scrollbarExpired()
+		return s.busy || s.pendingApproval != nil || s.pendingRedaction != nil || s.scrollbarExpired()
 	}
 	for !s.exited {
 		tick, advanced := s.advanceWorkingSpinner(time.Now(), lastTick)
@@ -2057,6 +2071,11 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 			case call := <-s.approvalCh:
 				s.pendingApproval = &call
 				s.trustMenu = newApprovalTrustMenu(call.req)
+				renderDue(true)
+			case call := <-s.redactionCh:
+				s.pendingRedaction = &call
+				s.redactionStage = "action"
+				s.redactionAction = ""
 				renderDue(true)
 			case ev := <-s.execEvents:
 				s.handleStreamEvent(ev)
@@ -2109,12 +2128,17 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		if !ok {
 			continue
 		}
+		if s.pendingRedaction != nil {
+			s.handleRedactionInput(b, in.Fd(), out)
+			renderDue(true)
+			continue
+		}
 		if s.pendingApproval != nil {
 			s.handleApprovalInput(b, in.Fd(), out)
 			renderDue(true)
 			continue
 		}
-		if s.ui != nil && s.ui.OverlayBlocking() && s.pendingApproval == nil && s.trustMenu == nil && s.picker == "" && !s.ui.hasDialog() && s.cfgMenu == nil && s.modelMenu == nil {
+		if s.ui != nil && s.ui.OverlayBlocking() && s.pendingApproval == nil && s.pendingRedaction == nil && s.trustMenu == nil && s.picker == "" && !s.ui.hasDialog() && s.cfgMenu == nil && s.modelMenu == nil {
 			renderDue(true)
 			continue
 		}
@@ -2234,6 +2258,11 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		input = []rune(label)
 		displayCursor = len(input)
 		menuOverlay = true
+	} else if s.pendingRedaction != nil {
+		label := strings.Join(redactionPromptLines(s.pendingRedaction.req, s.redactionStage, s.redactionAction), "\n")
+		input = []rune(label)
+		displayCursor = len(input)
+		menuOverlay = true
 	} else if s.pendingApproval != nil {
 		label := strings.Join(approvalPromptLines(s.pendingApproval.req), "\n")
 		input = []rune(label)
@@ -2268,7 +2297,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		displayCursor = len([]rune(lines[len(lines)-1]))
 	}
 	prefix := ""
-	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && !s.searchOpen && uiSnap.dialog == nil {
+	if (s.trustPrompt || s.wizard || s.energyWizard || (s.trustMenu != nil && s.trustMenu.stage == "resource")) && s.picker == "" && s.pendingApproval == nil && s.pendingRedaction == nil && !s.searchOpen && uiSnap.dialog == nil {
 		prefix = s.inputPromptPrefix()
 	}
 	prefixRunes := []rune(prefix)
@@ -2292,7 +2321,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 	observing := obsState != nil
 	// Completion popup (pi-style live suggestions below the editor box).
 	compItems := s.syncCompletions()
-	if s.picker != "" || s.pendingApproval != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.trustMenu != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil || observing {
 		compItems = nil
 	}
 	fullLayout := cols >= fullTerminalCols && rows >= fullTerminalRows
@@ -2968,7 +2997,7 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 		s.editorTop = editorTop
 	}
 	cursorShow := "\x1b[?25h"
-	if editorHidden || s.pendingApproval != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") || (!s.cfg.ShowHardwareCursor && s.colors) {
+	if editorHidden || s.pendingApproval != nil || s.pendingRedaction != nil || (s.trustMenu != nil && s.trustMenu.stage != "resource") || (!s.cfg.ShowHardwareCursor && s.colors) {
 		cursorShow = "\x1b[?25l"
 	}
 	fmt.Fprintf(&b, "\x1b[%d;%dH%s", cursorRowAbs, cursorColAbs, cursorShow)

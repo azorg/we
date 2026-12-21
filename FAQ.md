@@ -93,17 +93,25 @@ TUI — `/config set config:permission-mode full-access` (с предупреж�
 
 ### 8. Как замаскировать чувствительную информацию (телефон, логин, пароль, токен)?
 
-Маскирование включено по умолчанию (`redaction.disable: false`) и
-работает на границе LLM: провайдер видит обратимую подмену, а в ответе
-пользователю и перед вызовами инструментов восстанавливается исходное
-значение. Vault хранится только локально в памяти; сессии/логи/аудит
-содержат маскированный текст.
+По умолчанию действует политика `redaction.policy: ask`: перед отправкой
+запроса в LLM проверяются кандидаты, и если они найдены, запрос не
+отправляется до решения пользователя в меню в стиле approval (`m` —
+замаскировать, `a` — отправить как есть, `d`/`Esc` — отменить; область
+`1 once`/`2 session`/`3 project`/`4 global`; выбор `2/3/4` отключает
+вопросы в области как `maskAll`/`sendAll`). Рабочий контекст (workspace и
+пути внутри, публичные URL/домены, код, имена инструментов) не
+маскируется и не спрашивается. Vault хранится только локально в памяти;
+сессии/логи/аудит содержат маскированный текст.
 
-Автоматически распознаются и маскируются: секреты/токены/пароли/ключи
-(включая JWT, Bearer/Basic, PEM), логины/username, email, URL и доменные
-имена, телефоны, ФИО, адреса, GPS-координаты, паспорт, СНИЛС (контрольное
-число), ИНН (checksum), банковские реквизиты (IBAN/БИК/счёт), банковские
-карты (Luhn), абсолютные файловые пути и значения, помеченные тегом.
+Кандидаты: секреты/токены/пароли/ключи (включая JWT, Bearer/Basic, PEM),
+логины/username, email, телефоны, ФИО, адреса, GPS-координаты, паспорт,
+СНИЛС (контрольное число), ИНН (checksum), банковские реквизиты
+(IBAN/БИК/счёт), банковские карты (Luhn), URL с credentials/секретными
+параметрами, абсолютные пути вне workspace/домашнего каталога и значения,
+помеченные тегом. Политику можно задать заранее:
+`we config set config:redaction.policy ask|mask|send` или
+`we config redaction policy set ... --scope project|user`; в
+неинтерактивном режиме `ask` без approver'а отменяет отправку (fail-closed).
 
 Чтобы явно скрыть значение в конкретном промпте (например, номер
 телефона, логин/пароль прокси, токен или JWT), используйте inline-маркер
@@ -134,8 +142,9 @@ tool call подставляется исходное значение. `#hide[.
   обратимые токены) или `surrogate` (формат-сохраняющая обратимая подмена);
   переключается в файле конфигурации или
   `we config set config:redaction.style placeholder|surrogate`.
-- Отключение: `we config set config:redaction.disable true` (или
-  `redaction.disable: true` в файле) с предупреждением и записью в аудит.
+- Отключение/политика: `we config set config:redaction.policy send` (или
+  legacy `redaction.disable: true`) с предупреждением и записью в аудит;
+  `we config redaction reset --scope project|user` сбрасывает решение.
 - Предпросмотр: `we config redaction preview "..."`,
   `we run --preview-request ...` (в TUI — `/preview-request ...`) — без
   отправки запроса провайдеру.
@@ -289,16 +298,24 @@ revoke with the same commands. Mode aliases: `read-all` → `ask`, `all` →
 
 ### 8. How do I mask sensitive information (phone, login, password, token)?
 
-Masking is enabled by default (`redaction.disable: false`) and works at the
-LLM boundary: the provider sees a reversible substitution, while the
-original value is restored in the response and before tool calls. The
+The default policy is `redaction.policy: ask`: before an LLM request,
+candidates are checked, and when any are found the request is not sent until
+the user decides in the approval-style menu (`m` — mask, `a` — send as is,
+`d`/`Esc` — cancel; scope `1 once`/`2 session`/`3 project`/`4 global`;
+choosing `2/3/4` disables further questions in that scope as
+`maskAll`/`sendAll`). Operational context (workspace and paths inside it,
+public URLs/domains, code, tool names) is neither masked nor questioned. The
 vault stays local in memory; sessions/logs/audit keep masked text.
 
-Automatically detected and masked: secrets/tokens/passwords/keys
-(including JWT, Bearer/Basic, PEM), logins/usernames, email, URLs and
-domain names, phones, full names, addresses, GPS coordinates, passports,
-SNILS (checksum), INN (checksum), bank details (IBAN/BIK/account), bank
-cards (Luhn), absolute file paths, and custom-tagged values.
+Candidates: secrets/tokens/passwords/keys (including JWT, Bearer/Basic,
+PEM), logins/usernames, email, phones, full names, addresses, GPS
+coordinates, passports, SNILS (checksum), INN (checksum), bank details
+(IBAN/BIK/account), bank cards (Luhn), URLs with credentials/secret
+parameters, absolute paths outside the workspace/home directory, and
+custom-tagged values. Set the policy in advance with
+`we config set config:redaction.policy ask|mask|send` or
+`we config redaction policy set ... --scope project|user`; non-interactive
+`ask` without an approver cancels sending (fail-closed).
 
 To explicitly hide a value in a particular prompt (for example a phone
 number, proxy login/password, token, or JWT), use the inline marker
@@ -330,8 +347,9 @@ recognized sensitive types.
   reversible tokens) or `surrogate` (format-preserving reversible
   substitution); switch in the configuration file or with
   `we config set config:redaction.style placeholder|surrogate`.
-- Disable: `we config set config:redaction.disable true` (or
-  `redaction.disable: true` in the file) with a warning and an audit record.
+- Disable/policy: `we config set config:redaction.policy send` (or the
+  legacy `redaction.disable: true`) with a warning and an audit record;
+  `we config redaction reset --scope project|user` clears a decision.
 - Preview: `we config redaction preview "..."`,
   `we run --preview-request ...` (in the TUI: `/preview-request ...`) —
   without sending to the provider.

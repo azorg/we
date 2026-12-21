@@ -498,6 +498,11 @@ func case010(r *runner) (string, error) {
 	if err := setupModels(r, modelsYAML("mock/m1", anthropicProviderYAML("mock", m.srv.URL, "E2E_KEY", "m1"))); err != nil {
 		return "", err
 	}
+	// Non-interactive ASK without an approver fails closed (REQ-SEC-050);
+	// explicitly opt into mask policy for this run.
+	if res := r.run("", "config", "set", "config:redaction.policy", "mask"); res.Code != 0 {
+		return "", fmt.Errorf("set redaction policy: %s", res.Stderr)
+	}
 	res := r.run("", "run", "--session-id", "red-e2e", "--model", "mock/m1", "email alice@example.com and /home/alice/project/file")
 	if err := mustCode(res, 0, "redaction run"); err != nil {
 		return "", err

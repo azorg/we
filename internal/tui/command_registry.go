@@ -157,8 +157,8 @@ func builtinCommandSpecs() []commandSpec {
 		},
 		{
 			Name: "/config", Category: "Models/settings", Short: "open the unified configuration tree",
-			Description: "Single configuration/state tree rooted at config: bare /config opens the config.yaml branch (implicit default branch), branches models, keys, mcp, permissions, trust and auth are entered by name. Bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <operation> runs a config-branch operation (show, validate, reload, redaction status|preview), /config <branch> enters a branch and /config <branch> <operation> [args] runs branch operations. Direct forms: /config get|set|unset <branch:path> [value], /config show [branch|path], /config validate, /config reload. /config models covers providers, models, credentials, default-model, energy and calibration; /config keys covers keybindings.",
-			Usage:       "/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|redaction <status|preview> [text]|<branch> [<operation> [args...]]]",
+			Description: "Single configuration/state tree rooted at config: bare /config opens the config.yaml branch (implicit default branch), branches models, keys, mcp, permissions, trust and auth are entered by name. Bare /config opens the interactive tree (TAB/Shift+Tab cycles, Enter opens/applies, Esc goes back/cancels); /config <operation> runs a config-branch operation (show, validate, reload, redaction status|policy|reset|preview), /config <branch> enters a branch and /config <branch> <operation> [args] runs branch operations. Direct forms: /config get|set|unset <branch:path> [value], /config show [branch|path], /config validate, /config reload. /config models covers providers, models, credentials, default-model, energy and calibration; /config keys covers keybindings.",
+			Usage:       "/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|redaction <status|policy|reset|preview> [args]|<branch> [<operation> [args...]]]",
 			Args: []commandArgHint{
 				{Name: "action|operation|branch", Description: "get|set|unset|show|validate|reload|redaction or models|keys|mcp|permissions|trust|auth", Values: func(s *session, prior []string) []completionItem {
 					return s.completeConfigArgs(prior, "")
@@ -589,7 +589,7 @@ func removedCommandHint(name string) string {
 	case "/perm", "/permissions", "perm", "permissions":
 		return "use /config permissions (allow/deny/revoke/reset/list) or /config set config:permission-mode <mode>"
 	case "/redaction", "redaction":
-		return "use /config redaction status|preview or /config set config:redaction.<field> <value>"
+		return "use /config redaction status|policy|reset|preview or /config set config:redaction.<field> <value>"
 	case "/trust", "trust":
 		return "use /config trust (status/allow/deny/reset/list)"
 	case "/mcp", "mcp":

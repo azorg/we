@@ -40,7 +40,7 @@ var configTopKeys = map[string]bool{
 }
 
 var configChildKeys = map[string]map[string]bool{
-	"redaction":         {"disable": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true},
+	"redaction":         {"policy": true, "disable": true, "entities": true, "allowlist": true, "tags": true, "markers": true, "style": true},
 	"redaction.markers": {"enabled": true, "prefix": true, "close": true, "escape": true},
 	"compaction": {"enabled": true, "reserve-tokens": true, "keep-recent-tokens": true, "branch-summary": true,
 		"reserveTokens": true, "keepRecentTokens": true, "branchSummary": true},

@@ -196,7 +196,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
-	engine := redact.New(redactionOptions(cfg))
+	engine := redact.New(redactionOptionsForWorkspace(cfg, workDir))
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
 	auditRec, auditErr := audit.Open("")
 	if auditErr != nil {
@@ -217,14 +217,14 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			fmt.Fprintf(streams.Stderr, "we tui: %s\n", w)
 		}
 	}
-	newSubagents := func(runMode core.PermissionMode) core.SubagentRunner {
+	newSubagents := func(runMode core.PermissionMode, redApprover core.RedactionApprover) core.SubagentRunner {
 		if noTools {
 			return nil
 		}
-		return makeSubagentRunner(cfg, workDir, runMode, permSvc, engine, roles, noContext, trustedProject, logger, auditRec)
+		return makeSubagentRunner(cfg, workDir, runMode, permSvc, engine, redApprover, roles, noContext, trustedProject, logger, auditRec)
 	}
 	host.redaction = engine
-	host.subagents = newSubagents(mode)
+	host.subagents = newSubagents(mode, nil)
 	host.roles = roles
 	host.mode = mode
 	host.perms = permSvc
@@ -369,7 +369,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:          engine,
 			SystemPrompt:       systemText,
 			AppendSystemPrompt: appendText,
-			Subagents:          newSubagents(core.PermissionChat),
+			Subagents:          newSubagents(core.PermissionChat, nil),
 			NoContextFiles:     noContext,
 			Thinking:           clampThinking(curCfg, resolved, resolved.Thinking),
 			Attachments:        attachments,
@@ -501,6 +501,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		extensionEvent := func(name string, payload map[string]any) {
 			extDispatch(ctx, name, payload)
 		}
+		var redApprover core.RedactionApprover
+		if ra, ok := approver.(core.RedactionApprover); ok {
+			redApprover = ra
+		}
+		runSubagents := newSubagents(runMode, redApprover)
 		agent, agentErr := core.NewAgent(core.Options{
 			WorkDir:                    workDir,
 			Model:                      resolved.Model,
@@ -513,9 +518,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Permissions:                permSvc,
 			Approver:                   approver,
 			Redaction:                  engine,
+			RedactionPolicyUpdate:      redactionPolicyUpdate(workDir),
 			SystemPrompt:               systemText,
 			AppendSystemPrompt:         appendText,
-			Subagents:                  newSubagents(runMode),
+			Subagents:                  runSubagents,
+			RedactionApprover:          redApprover,
 			SubagentEvents:             subagentEvent,
 			NoContextFiles:             noContext,
 			Pricing:                    pricingFromModel(resolved.ModelConfig),

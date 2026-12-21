@@ -159,6 +159,60 @@ type Approver interface {
 	Approve(ctx context.Context, req ApprovalRequest) (ApprovalDecision, error)
 }
 
+// RedactionAction is the user's decision for redaction candidates.
+type RedactionAction string
+
+// Redaction actions.
+const (
+	RedactionActionMask   RedactionAction = "mask"
+	RedactionActionSend   RedactionAction = "send"
+	RedactionActionCancel RedactionAction = "cancel"
+)
+
+// RedactionScope selects how long a redaction decision applies.
+type RedactionScope string
+
+// Redaction decision scopes (mirroring permission scopes).
+const (
+	RedactionScopeOnce    RedactionScope = "once"
+	RedactionScopeSession RedactionScope = "session"
+	RedactionScopeProject RedactionScope = "project"
+	RedactionScopeGlobal  RedactionScope = "global"
+)
+
+// RedactionCandidateSummary describes one kind of redaction candidate without
+// exposing its raw value.
+type RedactionCandidateSummary struct {
+	Kind  string
+	Count int
+}
+
+// RedactionRequest asks the user to decide how to handle redaction candidates
+// before an outbound provider request.
+type RedactionRequest struct {
+	Candidates []RedactionCandidateSummary
+	Total      int
+}
+
+// RedactionDecision is the user's redaction menu answer.
+type RedactionDecision struct {
+	Action RedactionAction
+	Scope  RedactionScope
+}
+
+// RedactionApprover asks the user how to handle redaction candidates.
+type RedactionApprover interface {
+	ApproveRedaction(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+}
+
+// RedactionApproverFunc adapts a function to RedactionApprover.
+type RedactionApproverFunc func(ctx context.Context, req RedactionRequest) (RedactionDecision, error)
+
+// ApproveRedaction implements RedactionApprover.
+func (f RedactionApproverFunc) ApproveRedaction(ctx context.Context, req RedactionRequest) (RedactionDecision, error) {
+	return f(ctx, req)
+}
+
 // SubagentInfo is a state snapshot of one subagent run, carried by
 // subagent_start and subagent_end events (REQ-AGENT-005).
 type SubagentInfo struct {
@@ -281,6 +335,14 @@ type Options struct {
 	// Redaction masks sensitive data before sending to the LLM and restores it
 	// on receive; nil uses the default enabled engine.
 	Redaction *redact.Engine
+
+	// RedactionApprover handles ASK decisions before sending a provider request;
+	// nil means fail-closed (request not sent).
+	RedactionApprover RedactionApprover
+
+	// RedactionPolicyUpdate persists project/global maskAll/sendAll decisions.
+	// Nil means the decision only applies in memory for the current run.
+	RedactionPolicyUpdate func(scope RedactionScope, policy redact.Policy) error
 
 	// Subagents executes the optional "agent" tool for subagents; nil disables
 	// the tool definition.

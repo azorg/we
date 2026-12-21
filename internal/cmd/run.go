@@ -181,12 +181,14 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we run: append-system-prompt: %v\n", err)
 		return 1
 	}
+	redactionOpts := redactionOptionsForWorkspace(cfg, workDir)
 	var redaction *redact.Engine
 	if !cfg.Redaction.Disable {
-		redaction = redact.New(redactionOptions(cfg))
+		redaction = redact.New(redactionOpts)
 	} else {
 		redaction = redact.New(redact.Options{Enabled: false})
 	}
+	redApprover := newCLIRedactionApprover(streams)
 	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: permissions: %v\n", err)
@@ -204,7 +206,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	roles := loadAgentRolesWithTrust(workDir, trustedProject)
 	noContext := noContextFiles || !trustedProject
 	logger := newStderrLogger(cfg, streams.Stderr)
-	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, roles, noContext, trustedProject, logger, auditRec)
+	subagents := makeSubagentRunner(cfg, workDir, permMode, permSvc, redaction, redApprover, roles, noContext, trustedProject, logger, auditRec)
 	registry := tools.NewBuiltins()
 	mcpCleanup := func() {}
 	if !noMCP && !noTools {
@@ -548,19 +550,21 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		jsonOut.emit("message", map[string]any{"role": "user", "text": prompt})
 	}
 	res, err := core.Run(sigCtx, core.Options{
-		WorkDir:            workDir,
-		Model:              resolved.Model,
-		MaxTokens:          maxTokens,
-		MaxSteps:           maxSteps,
-		Mode:               permMode,
-		Registry:           registry,
-		Client:             client,
-		History:            history,
-		Permissions:        permSvc,
-		Redaction:          redaction,
-		SystemPrompt:       systemText,
-		AppendSystemPrompt: appendText,
-		Subagents:          subagents,
+		WorkDir:               workDir,
+		Model:                 resolved.Model,
+		MaxTokens:             maxTokens,
+		MaxSteps:              maxSteps,
+		Mode:                  permMode,
+		Registry:              registry,
+		Client:                client,
+		History:               history,
+		Permissions:           permSvc,
+		Redaction:             redaction,
+		RedactionApprover:     redApprover,
+		RedactionPolicyUpdate: redactionPolicyUpdate(workDir),
+		SystemPrompt:          systemText,
+		AppendSystemPrompt:    appendText,
+		Subagents:             subagents,
 		SubagentEvents: func() func(core.Event) {
 			if jsonOut != nil {
 				return onEvent

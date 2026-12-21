@@ -4124,3 +4124,38 @@
   пересобирался. Параллельные незавершённые правки дерева (план 0081:
   `internal/redact`, `internal/core`, `internal/config`) в коммит не
   включены. Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- Реализован план 0081 (WE-0083) по утверждённым ADR-0030/`D-118`:
+  политика `redaction.policy: ask` по умолчанию (ask|mask|send, legacy
+  disable), безопасные кандидаты и исключения рабочего контекста,
+  двухфазный outbound-gate с меню `[redaction]` (`m/a/d`, область
+  `1 once/2 session/3 project/4 global`, `maskAll`/`sendAll`), память
+  значения/сессии, `~/.we/redaction.yaml` (0600) для проектных решений,
+  контракт placeholder-ов в системном промпте, декодирование tool
+  args/MCP/URL, fail-loud unresolved, отмена без провайдера и
+  fail-closed ask без approver'а, RPC `redaction_ask`/`redaction`.
+- Код/CLI/TUI: `internal/redact/policy.go`,
+  `internal/core/redaction_gate.go` (raw-история агента + маскированный
+  `Result.Messages`), `internal/config/redaction_policy.go`,
+  `internal/cmd/redaction*.go` (`we config redaction status|policy|reset|preview`,
+  интерактивный CLI-approver), `internal/tui/redaction_prompt.go`,
+  `/config redaction policy|reset`, индикатор политики в футере,
+  субагенты с inherited approver.
+- Тесты: `internal/redact/policy_test.go`,
+  `internal/core/redaction_ask_test.go`,
+  `internal/config/redaction_policy_test.go`,
+  `internal/cmd/redaction_policy_test.go`,
+  `internal/tui/redaction_prompt_test.go`, tmux `UI-059`, E2E-010
+  (явная политика mask для non-interactive); протокол
+  `doc/ai/qa/0033.redaction-ask-policy.md` (0032 занят Chromium MCP).
+- Документация/SPEC: обновлены `guide.{ru,en}.md`, `FAQ.md`,
+  `FEATURES.md` (+ `FEATURES.pdf`), man/help, `SPEC-F/C/B/D/Q/H/T`,
+  `TRACE-MAP`/`TRACE` (240 rows, PASS=233), `EVIDENCE`; ADR-0030/`D-118`
+  — ПРИНЯТО, план 0081 — ВЫПОЛНЕНО, BUG 0051 — ИСПРАВЛЕН.
+- Проверки: `make check` PASS (tmux 50/50), `make test-race` PASS,
+  `make trace-check` PASS, `make confdocs-check`/`config-matrix-check`/
+  `commands-check`/`man-check`/`docs-i18n-check`/`glossary-check` PASS.
+  Push не выполнялся (`D-07`). Правки параллельной сессии по TUI
+  follow-end auto-scroll в коммит не включались.

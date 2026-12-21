@@ -3055,6 +3055,167 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             mock.close()
     record("UI-058", ui058)
 
+    # UI-059 redaction ASK menu, sendAll session scope and footer indicator
+    def ui059():
+        mock = MockRedactionLLM()
+        session = "weredact59"
+        agent_dir = os.path.join(work, "agent_redact59")
+        sessions_dir = os.path.join(work, "sessions_redact59")
+        os.makedirs(agent_dir, exist_ok=True)
+        os.makedirs(sessions_dir, exist_ok=True)
+        with open(os.path.join(agent_dir, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\n")
+        with open(os.path.join(agent_dir, "models.yaml"), "w") as f:
+            f.write(
+                f"default-model: mock/m1\nproviders:\n  mock:\n"
+                f"    api: anthropic-messages\n"
+                f"    base-url: http://127.0.0.1:{mock.port}\n"
+                f"    api-key-env: MOCK_KEY\n"
+                f"    models:\n      m1: {{}}\n"
+            )
+        if tmux.has_session(session):
+            tmux.kill_session(session)
+        cmd = (
+            f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent_dir)} "
+            f"WE_SESSION_DIR={shlex.quote(sessions_dir)} MOCK_KEY=test-key "
+            f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+        )
+        tmux.new_session(session, cmd, ws, 80, 24)
+        try:
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="mail alice@example.com")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("[redaction] found 1 candidate(s): EMAIL" in l for l in ls)
+                and any("action: m=mask  a=send as is  d/Esc=cancel" in l for l in ls),
+                5,
+                "redaction ASK action prompt",
+            )
+            check(len(mock.request_bodies()) == 0, "provider called before redaction decision")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-059 action prompt wider than 80")
+            tmux.send(session, text="a")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("scope: 1=once 2=session 3=project 4=global" in l for l in ls),
+                3,
+                "redaction scope prompt after send action",
+            )
+            tmux.send(session, text="2")
+            tmux.wait_until(
+                session,
+                lambda ls: any("redaction: sent as is (session)" in l for l in ls),
+                5,
+                "redaction sendAll session decision line",
+            )
+            tmux.wait_until(
+                session,
+                lambda ls: any("redaction:send(session)" in l for l in ls),
+                5,
+                "redaction send policy footer indicator",
+            )
+            tmux.wait_until(
+                session,
+                lambda ls: len(mock.request_bodies()) >= 1,
+                5,
+                "provider request after send decision",
+            )
+            check("alice@example.com" in mock.request_bodies()[0], "send decision did not send raw candidate")
+            clear_editor(session)
+            tmux.send(session, text="mail bob@example.com")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: len(mock.request_bodies()) >= 2
+                and "bob@example.com" in mock.request_bodies()[1]
+                and not any("[redaction]" in l for l in ls),
+                5,
+                "sendAll session suppresses later redaction prompt",
+            )
+            lines = tmux.capture(session)
+            check(all(visible_len(l) <= 80 for l in lines), "UI-059 layout wider than 80")
+            save_artifact("UI-059", session)
+            return "ASK prompt m/a/d and 1..4 scope; sendAll session sends raw and suppresses later prompts; footer indicator redaction:send(session)"
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            mock.close()
+
+    record("UI-059", ui059)
+
+    # UI-060 manual scroll pauses follow-end and end scroll resumes it
+    def ui060():
+        mock = MockFollowStreamLLM()
+        try:
+            follow_agent = os.path.join(work, "agent_follow")
+            os.makedirs(follow_agent, exist_ok=True)
+            with open(os.path.join(follow_agent, "config.yaml"), "w") as fhd:
+                fhd.write("permission-mode: chat\ntheme: dark\n")
+            with open(os.path.join(follow_agent, "models.yaml"), "w") as fhd:
+                fhd.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: openai-completions\n    base-url: http://127.0.0.1:{mock.port}/v1\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session("wefollow"):
+                tmux.kill_session("wefollow")
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(follow_agent)} "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session("wefollow", cmd, ws, 80, 24)
+            tmux.wait_text("wefollow", "dir:", 8)
+            tmux.send("wefollow", text="follow-start")
+            tmux.send("wefollow", key="Enter")
+            tmux.wait_until(
+                "wefollow",
+                lambda ls: any("Working" in l for l in ls) and any("┃" in l for l in ls[:19]),
+                6,
+                "overflowing stream",
+            )
+            tmux.wait_text("wefollow", "stream-line-030", 6)
+            tmux.send("wefollow", key="PageUp")
+            scrolled = tmux.wait_until(
+                "wefollow",
+                lambda ls: any("↓ Jump to latest message" in l for l in ls[:19]),
+                3,
+                "PageUp pauses follow-end",
+            )
+
+            def transcript_rows(ls):
+                return [re.sub(r"[┃│]\s*$", "", l) for l in ls[:18]]
+
+            pinned = transcript_rows(scrolled)[:4]
+            time.sleep(0.4)
+            mid = tmux.capture("wefollow")
+            check(transcript_rows(mid)[:4] == pinned, "new streamed lines moved the manually scrolled viewport")
+            check(any("Working" in l for l in mid), "stream finished before mid-stream check")
+            check(any("↓ Jump to latest message" in l for l in mid[:19]), "jump-to-latest marker vanished mid-stream")
+            tmux.wait_until("wefollow", lambda ls: not any("Working" in l for l in ls), 10, "first turn finished")
+            done = tmux.capture("wefollow")
+            check(transcript_rows(done)[:4] == pinned, "turn completion moved the manually scrolled viewport")
+            check(any("↓ Jump to latest message" in l for l in done[:19]),
+                  "turn completion snapped back to bottom while manually scrolled")
+            tmux.send("wefollow", key="C-End")
+            tmux.wait_until("wefollow", lambda ls: not any("↓ Jump to latest message" in l for l in ls[:19]),
+                            3, "Ctrl+End resumes follow-end")
+            tmux.send("wefollow", text="resume-follow")
+            tmux.send("wefollow", key="Enter")
+            lines = tmux.wait_until("wefollow", lambda ls: any("FOLLOW-RESUMED-DONE" in l for l in ls), 8,
+                                    "follow-up tail visible after Ctrl+End")
+            check(not any("↓ Jump to latest message" in l for l in lines[:19]),
+                  "follow-up did not keep auto-follow after Ctrl+End")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-060 row wider than 80")
+            save_artifact("UI-060", "wefollow")
+            tmux.kill_session("wefollow")
+            return "PageUp pins viewport through stream/completion; Ctrl+End restores follow-end for next turn"
+        finally:
+            mock.close()
+            if tmux.has_session("wefollow"):
+                tmux.kill_session("wefollow")
+
+    record("UI-060", ui060)
+
     # UI-056 /pwd, /ls with ls arguments and recursive @ completion
     def ui056():
         extra_file = os.path.join(ws, "lscheck.dat")
@@ -3175,6 +3336,49 @@ class MockBurstStreamLLM:
         self.server.server_close()
 
 
+class MockRedactionLLM:
+    """Anthropic JSON mock capturing request bodies (no delta streaming)."""
+
+    def __init__(self):
+        self.requests = []
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                body = self.rfile.read(n).decode("utf-8", "replace")
+                with outer.lock:
+                    outer.requests.append(body)
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                payload = (
+                    '{"id":"msg_r","type":"message","role":"assistant","model":"m1",'
+                    '"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}'
+                )
+                self.wfile.write(payload.encode())
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    @property
+    def port(self):
+        return self.server.server_address[1]
+
+    def request_bodies(self):
+        with self.lock:
+            return list(self.requests)
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
 class MockLLM:
     """Minimal OpenAI-compatible SSE server with slow streaming for TUI tests."""
 
@@ -3217,6 +3421,74 @@ class MockLLM:
     @property
     def port(self):
         return self.server.server_address[1]
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class MockFollowStreamLLM:
+    """OpenAI-compatible SSE mock: slow multi-line turn, then a follow-up turn."""
+
+    def __init__(self):
+        self.requests = 0
+        self.lock = threading.Lock()
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                if n:
+                    self.rfile.read(n)
+                with outer.lock:
+                    outer.requests += 1
+                    request_no = outer.requests
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Connection", "close")
+                self.end_headers()
+                try:
+                    if request_no == 1:
+                        for i in range(48):
+                            payload = {
+                                "id": f"c{i}", "model": "m1",
+                                "choices": [{"delta": {"content": f"stream-line-{i:03d}\n"}}],
+                            }
+                            self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
+                            self.wfile.flush()
+                            time.sleep(0.04)
+                    else:
+                        for i in range(30):
+                            payload = {
+                                "id": f"f{i}", "model": "m1",
+                                "choices": [{"delta": {"content": f"follow-line-{i:03d}\n"}}],
+                            }
+                            self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
+                            self.wfile.flush()
+                            time.sleep(0.015)
+                        payload = {
+                            "id": "f-done", "model": "m1",
+                            "choices": [{"delta": {"content": "FOLLOW-RESUMED-DONE\n"}}],
+                        }
+                        self.wfile.write(("data: " + json.dumps(payload) + "\n\n").encode())
+                    self.wfile.write(b'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\n')
+                    self.wfile.write(b"data: [DONE]\n\n")
+                    self.wfile.flush()
+                except OSError:
+                    pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.port_value = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    @property
+    def port(self):
+        return self.port_value
 
     def close(self):
         self.server.shutdown()

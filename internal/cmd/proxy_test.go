@@ -298,7 +298,7 @@ func TestRunAndSubagentUseProviderProxy(t *testing.T) {
 	}
 	cfg.SubagentMaxDepth = 1
 	roles := []agent.Role{{Name: "helper"}}
-	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, roles, true, true, nil, nil)
+	runner := makeSubagentRunner(cfg, ws, core.PermissionChat, nil, nil, nil, roles, true, true, nil, nil)
 	hmu.Lock()
 	*headers = nil
 	*gotPaths = nil

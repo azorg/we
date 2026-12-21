@@ -81,12 +81,12 @@ func generatedDocs() yconf.DocComments {
 			},
 		},
 		"github.com/azorg/we/internal/config.RedactionConfig": {
-			Doc: []string{"RedactionConfig controls sensitive-data masking sent to LLM providers."},
 			Fields: map[string][]string{
 				"Allowlist": {"Allowlist lists literal values that must never be masked."},
-				"Disable":   {"Disable disables reversible masking of sensitive data (default: false)."},
+				"Disable":   {"Disable disables reversible masking of sensitive data (legacy alias for policy send; default: false)."},
 				"Entities":  {"Entities limits auto-detected entity types (empty: all defaults)."},
 				"Markers":   {"Markers configures explicit inline masking markers."},
+				"Policy":    {"Policy selects how redaction candidates are handled: ask (default), mask or send."},
 				"Style":     {"Style selects replacement style: placeholder (default) or surrogate."},
 				"Tags":      {"Tags maps literal values to custom entity tags."},
 			},

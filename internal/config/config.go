@@ -298,8 +298,21 @@ type LimitsConfig struct {
 }
 
 // RedactionConfig controls sensitive-data masking sent to LLM providers.
+// Redaction policy values.
+const (
+	// RedactionPolicyAsk asks the user before sending suspicious candidates.
+	RedactionPolicyAsk = "ask"
+	// RedactionPolicyMask masks suspicious candidates silently.
+	RedactionPolicyMask = "mask"
+	// RedactionPolicySend sends suspicious candidates without masking.
+	RedactionPolicySend = "send"
+)
+
 type RedactionConfig struct {
-	// Disable disables reversible masking of sensitive data (default: false).
+	// Policy selects how redaction candidates are handled: ask (default), mask or send.
+	Policy string `yaml:"policy,omitempty" json:"policy,omitempty"`
+
+	// Disable disables reversible masking of sensitive data (legacy alias for policy send; default: false).
 	Disable bool `yaml:"disable" json:"disable"`
 
 	// Entities limits auto-detected entity types (empty: all defaults).
@@ -355,6 +368,22 @@ func (r RedactionConfig) EffectiveRedactionMarkers() (enabled bool, prefix, clos
 		escape = r.Markers.Escape
 	}
 	return
+}
+
+// EffectivePolicy returns the normalized redaction policy. The legacy Disable
+// flag maps to send; empty Policy defaults to ask.
+func (r RedactionConfig) EffectivePolicy() string {
+	if r.Disable {
+		return string(RedactionPolicySend)
+	}
+	switch strings.ToLower(strings.TrimSpace(r.Policy)) {
+	case string(RedactionPolicyMask):
+		return string(RedactionPolicyMask)
+	case string(RedactionPolicySend):
+		return string(RedactionPolicySend)
+	default:
+		return string(RedactionPolicyAsk)
+	}
 }
 
 // Store is a file-backed configuration helper bound to an agent directory.
@@ -560,6 +589,17 @@ func containsString(list []string, v string) bool {
 	return false
 }
 
+func redactionPolicyStrictness(policy string) int {
+	switch strings.ToLower(strings.TrimSpace(policy)) {
+	case string(RedactionPolicyMask):
+		return 2
+	case string(RedactionPolicyAsk):
+		return 1
+	default:
+		return 0
+	}
+}
+
 func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
 	out := project
 	// Project settings may only narrow user settings: masking stays disabled
@@ -567,6 +607,23 @@ func narrowerRedaction(current, project RedactionConfig) RedactionConfig {
 	out.Disable = current.Disable && project.Disable
 	out.Markers = current.Markers
 	out.Style = current.Style
+	// A project policy may only strengthen (or keep) the user policy; it may
+	// not switch a stricter user policy to send.
+	curPol := current.EffectivePolicy()
+	projPol := project.EffectivePolicy()
+	if redactionPolicyStrictness(projPol) < redactionPolicyStrictness(curPol) {
+		out.Policy = current.Policy
+	} else if strings.TrimSpace(project.Policy) == "" && strings.TrimSpace(current.Policy) != "" {
+		out.Policy = current.Policy
+	}
+	if redactionPolicyStrictness(projPol) <= redactionPolicyStrictness(curPol) && strings.TrimSpace(project.Policy) == "" {
+		out.Disable = current.Disable
+	}
+	if redactionPolicyStrictness(projPol) > redactionPolicyStrictness(curPol) {
+		if strings.TrimSpace(out.Policy) == "" {
+			out.Policy = projPol
+		}
+	}
 	// Empty entities means all defaults (strongest). A project may only keep
 	// or widen the effective entity set, never narrow it.
 	if current.Entities == nil || len(current.Entities) == 0 {
@@ -826,6 +883,11 @@ func (c Config) Validate() error {
 	default:
 		return fmt.Errorf("config: invalid redaction.style %q (placeholder|surrogate)", c.Redaction.Style)
 	}
+	switch strings.ToLower(strings.TrimSpace(c.Redaction.Policy)) {
+	case "", string(RedactionPolicyAsk), string(RedactionPolicyMask), string(RedactionPolicySend):
+	default:
+		return fmt.Errorf("config: invalid redaction.policy %q (ask|mask|send)", c.Redaction.Policy)
+	}
 	if c.Redaction.Markers != nil {
 		_, prefix, closeSeq, escape := c.Redaction.EffectiveRedactionMarkers()
 		if prefix == "" || closeSeq == "" || escape == "" {
@@ -999,6 +1061,9 @@ func saveSettingsFile(path string, cfg Config, noComments bool) error {
 			return fmt.Errorf("config: migrate %s: %w", path, err)
 		}
 		var clearPaths []string
+		if strings.TrimSpace(cfg.Redaction.Policy) == "" {
+			clearPaths = append(clearPaths, "redaction.policy")
+		}
 		if len(cfg.Redaction.Entities) == 0 {
 			clearPaths = append(clearPaths, "redaction.entities")
 		}

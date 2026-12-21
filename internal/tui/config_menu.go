@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/redact"
 	"github.com/azorg/we/pkg/menu"
 )
 
@@ -1134,6 +1135,8 @@ func (s *session) configAppliedOutput(realPath string, base *config.MenuSource) 
 		warning = "warning: full-access granted (all approvals and guardrails bypassed)"
 	case path == "config:redaction.disable" && strings.EqualFold(value, "true"):
 		warning = "warning: redaction disabled; sensitive data may be sent to the LLM provider"
+	case path == "config:redaction.policy" && strings.EqualFold(value, "send"):
+		warning = "warning: redaction policy send; sensitive data may be sent to the LLM provider without prompting"
 	case path == "config:redaction.markers.prefix" && (value == "#" || value == "#["):
 		warning = "warning: prefix conflicts with Rust attributes (#[...]); escape literal markers with \\\\"
 	}
@@ -1207,12 +1210,11 @@ func (s *session) startAuthHiddenInput(args []string) string {
 	return s.configMenuText(view)
 }
 
-// configRedactionOperation implements /config redaction status|preview
-// using the live session configuration and redaction engine. Settings are
-// changed only through config:redaction.* leaves.
+// configRedactionOperation implements /config redaction status|policy|reset|preview
+// using the live session configuration and redaction engine.
 func (s *session) configRedactionOperation(args []string) string {
 	if len(args) == 0 {
-		return "error: usage: /config redaction <status|preview> [text]"
+		return "error: usage: /config redaction <status|policy|reset|preview> [args]"
 	}
 	sub := strings.ToLower(strings.TrimSpace(args[0]))
 	switch sub {
@@ -1226,8 +1228,14 @@ func (s *session) configRedactionOperation(args []string) string {
 		if style != "surrogate" {
 			style = "placeholder"
 		}
+		effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), s.opts.WorkDir)
+		if s.redaction != nil && s.redaction.SessionPolicy() != "" {
+			effective = string(s.redaction.SessionPolicy())
+		}
 		lines := []string{
 			"redaction: " + enabledWord(!cfg.Redaction.Disable),
+			"policy: " + cfg.Redaction.EffectivePolicy(),
+			"effective-policy: " + effective,
 			"entities: " + strings.Join(cfg.Redaction.Entities, ","),
 			fmt.Sprintf("allowlist: %d", len(cfg.Redaction.Allowlist)),
 			fmt.Sprintf("tags: %d", len(cfg.Redaction.Tags)),
@@ -1235,7 +1243,19 @@ func (s *session) configRedactionOperation(args []string) string {
 			fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q",
 				enabledWord(markersEnabled), prefix, closeSeq, escape),
 		}
+		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err == nil && proj != "" {
+			lines = append(lines, "project-policy: "+proj)
+		}
+		if s.redaction != nil {
+			if sp := string(s.redaction.SessionPolicy()); sp != "" {
+				lines = append(lines, "session-policy: "+sp)
+			}
+		}
 		return strings.Join(lines, "\n")
+	case "policy":
+		return s.configRedactionPolicy(args[1:])
+	case "reset":
+		return s.configRedactionReset(args[1:])
 	case "preview":
 		text := ""
 		if len(args) >= 2 {
@@ -1251,8 +1271,122 @@ func (s *session) configRedactionOperation(args []string) string {
 	case "on", "off", "markers", "style":
 		return fmt.Sprintf("error: /config redaction %s is not an operation; use /config set config:redaction.<field> <value>", sub)
 	default:
-		return fmt.Sprintf("error: unknown redaction operation %q (operations: status, preview)", args[0])
+		return fmt.Sprintf("error: unknown redaction operation %q (operations: status, policy, reset, preview)", args[0])
 	}
+}
+
+func (s *session) configRedactionPolicy(args []string) string {
+	cfg := s.cfg
+	effective := config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), s.opts.WorkDir)
+	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
+		effective = string(s.redaction.SessionPolicy())
+	}
+	show := func(prefix string) string {
+		lines := []string{
+			prefix + "policy: " + cfg.Redaction.EffectivePolicy(),
+			prefix + "effective-policy: " + effective,
+		}
+		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err == nil && proj != "" {
+			lines = append(lines, prefix+"project-policy: "+proj)
+		}
+		if s.redaction != nil {
+			if sp := string(s.redaction.SessionPolicy()); sp != "" {
+				lines = append(lines, prefix+"session-policy: "+sp)
+			}
+		}
+		return strings.Join(lines, "\n")
+	}
+	if len(args) == 0 || strings.EqualFold(args[0], "show") {
+		return show("")
+	}
+	if !strings.EqualFold(args[0], "set") {
+		return "error: usage: /config redaction policy [show|set <ask|mask|send> [session|project|global]]"
+	}
+	if len(args) < 2 {
+		return "error: /config redaction policy set: value is required (ask|mask|send)"
+	}
+	value := strings.ToLower(strings.TrimSpace(args[1]))
+	switch value {
+	case "ask", "mask", "send":
+	default:
+		return fmt.Sprintf("error: invalid redaction policy %q (ask|mask|send)", args[1])
+	}
+	scope := "global"
+	if len(args) >= 3 {
+		scope = strings.ToLower(strings.TrimSpace(args[2]))
+	}
+	switch scope {
+	case "session":
+		if s.redaction != nil {
+			if value == "ask" {
+				s.redaction.SetSessionPolicy("")
+			} else {
+				s.redaction.SetSessionPolicy(redact.Policy(value))
+			}
+		}
+	case "project":
+		if err := config.SetProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir, value); err != nil {
+			return "error: " + err.Error()
+		}
+		if s.redaction != nil {
+			s.redaction.SetOptions(redactionOptionsForWorkspace(cfg, s.opts.WorkDir))
+		}
+	case "global", "user":
+		svc := config.NewService(config.DefaultDir())
+		newCfg, err := svc.Update(func(c *config.Config) error {
+			c.Redaction.Policy = value
+			if value != "send" {
+				c.Redaction.Disable = false
+			}
+			return nil
+		})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		s.cfg = newCfg
+		if s.redaction != nil {
+			s.applyRedactionOptions(newCfg)
+		}
+	default:
+		return fmt.Sprintf("error: invalid redaction policy scope %q (session|project|global)", scope)
+	}
+	return fmt.Sprintf("redaction policy %s set (%s)", value, scope)
+}
+
+func (s *session) configRedactionReset(args []string) string {
+	scope := "all"
+	if len(args) > 0 && strings.TrimSpace(args[0]) != "" {
+		scope = strings.ToLower(strings.TrimSpace(args[0]))
+	}
+	switch scope {
+	case "all", "session", "project", "global", "user":
+	default:
+		return fmt.Sprintf("error: invalid redaction reset scope %q (session|project|global|all)", scope)
+	}
+	if (scope == "all" || scope == "session") && s.redaction != nil {
+		s.redaction.SetSessionPolicy("")
+	}
+	if scope == "all" || scope == "project" {
+		if err := config.ResetProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err != nil {
+			return "error: " + err.Error()
+		}
+	}
+	if scope == "all" || scope == "global" || scope == "user" {
+		svc := config.NewService(config.DefaultDir())
+		newCfg, err := svc.Update(func(c *config.Config) error {
+			c.Redaction.Policy = ""
+			c.Redaction.Disable = false
+			return nil
+		})
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		s.cfg = newCfg
+	}
+	if s.redaction != nil {
+		s.applyRedactionOptions(s.cfg)
+	}
+	return "redaction policy reset: " + scope
 }
 
 func (s *session) configKeysOperation(args []string) string {
@@ -1410,7 +1544,7 @@ func (s *session) completeConfigArgs(prior []string, _ string) []completionItem 
 			commandItem("show", "show effective configuration or a branch/path"),
 			commandItem("validate", "validate configuration files"),
 			commandItem("reload", "reload configuration from disk"),
-			commandItem("redaction", "redaction status|preview (default config branch)"),
+			commandItem("redaction", "redaction status|policy|reset|preview (default config branch)"),
 		}
 		for _, branch := range tree.Root().Children {
 			if branch.ID == config.BranchConfig {
@@ -1446,7 +1580,30 @@ func (s *session) completeConfigArgs(prior []string, _ string) []completionItem 
 		if len(prior) == 1 {
 			return []completionItem{
 				commandItem("status", "show redaction status"),
+				commandItem("policy", "show or set redaction policy"),
+				commandItem("reset", "reset redaction policy in a scope"),
 				commandItem("preview", "mask text for the provider without sending it"),
+			}
+		}
+		if len(prior) == 2 && strings.EqualFold(prior[1], "policy") {
+			return []completionItem{
+				commandItem("show", "show effective redaction policy"),
+				commandItem("set", "set redaction policy ask|mask|send"),
+			}
+		}
+		if len(prior) == 4 && strings.EqualFold(prior[1], "policy") && strings.EqualFold(prior[2], "set") {
+			return []completionItem{
+				commandItem("session", "for this session"),
+				commandItem("project", "for this workspace"),
+				commandItem("global", "for all workspaces"),
+			}
+		}
+		if len(prior) == 2 && strings.EqualFold(prior[1], "reset") {
+			return []completionItem{
+				commandItem("session", "clear session override"),
+				commandItem("project", "clear project policy"),
+				commandItem("global", "clear user policy"),
+				commandItem("all", "clear all scopes"),
 			}
 		}
 		if len(prior) == 2 && strings.EqualFold(prior[1], "status") {

@@ -118,7 +118,7 @@ func subagentParentRef(cfg config.Config, raw string) (string, error) {
 	return "", fmt.Errorf("subagent: parent model %q is neither a configured provider/model reference nor a configured model identifier (pass a model override)", raw)
 }
 
-func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, roles []agent.Role, noContext, trusted bool, logger welog.Logger, auditRec *audit.Recorder) core.SubagentRunner {
+func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionMode, perms *perm.Service, red *redact.Engine, redApprover core.RedactionApprover, roles []agent.Role, noContext, trusted bool, logger welog.Logger, auditRec *audit.Recorder) core.SubagentRunner {
 	maxDepth := cfg.SubagentMaxDepth
 	if maxDepth < 1 {
 		maxDepth = 1
@@ -273,6 +273,8 @@ func makeSubagentRunner(cfg config.Config, workDir string, mode core.PermissionM
 			Client:                     client,
 			Permissions:                perms,
 			Redaction:                  red,
+			RedactionApprover:          redApprover,
+			RedactionPolicyUpdate:      redactionPolicyUpdate(workDir),
 			Subagents:                  nested,
 			SubagentEvents:             forward,
 			SubagentIDPrefix:           idPrefix,

@@ -2240,7 +2240,7 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   неинтерактивный `ask` — отмена/ошибка; контракт placeholder-ов в
   системном промпте и декодирование tool args.
 - Реализация кода/тестов не начата (план 0081 ожидает утверждения
-  Автором); после утверждения — волны S0–S6, протокол QA `0032`.
+  Автором); после утверждения — волны S0–S6, протокол QA `0033`.
 
 ## Сессия 2026-12-21: браузерные MCP-расширения Firefox и Chromium, общий `pkg/mcpbrowser` (план 0082, `D-119`, ADR-0031)
 
@@ -2285,3 +2285,32 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   PASS; `bin/we` не пересобирался. Параллельные незавершённые правки
   дерева (план 0081: `internal/redact`, `internal/core`, `internal/config`)
   в коммит не включены; push не выполнялся (`D-07`).
+
+## Сессия 2026-12-21: реализация плана 0081 — политика redaction ASK, меню решений и контракт placeholder-ов (`D-118`, ADR-0030, BUG 0051)
+
+- План 0081 (`WE-0083`) утверждён Автором и выполнен S0–S6: политика
+  `redaction.policy: ask|mask|send` (default `ask`, legacy `disable`),
+  безопасные кандидаты и исключения рабочего контекста, единое меню
+  `[redaction]` (`m/a/d` + область `1 once/2 session/3 project/4 global`,
+  `maskAll`/`sendAll`), scoped-хранилище `~/.we/redaction.yaml` (0600),
+  контракт placeholder-ов в системном промпте, fail-loud unresolved,
+  аудит решений без сырых значений.
+- Код: `internal/redact/policy.go`, `internal/core/redaction_gate.go`,
+  `internal/config/redaction_policy.go`, CLI `we config redaction
+  status|policy|reset|preview`, TUI `/config redaction ...` и inline-меню,
+  интерактивный CLI-approver, RPC `redaction_ask`/`redaction`, субагенты;
+  Raw/masked разделение истории (`Result.Messages` маскированы для
+  сессий/UI).
+- Тесты/протокол: `internal/redact/policy_test.go`,
+  `internal/core/redaction_ask_test.go`, `internal/config/redaction_policy_test.go`,
+  `internal/cmd/redaction_policy_test.go`, `internal/tui/redaction_prompt_test.go`,
+  tmux `UI-059`, `e2e` E2E-010; протокол `doc/ai/qa/0033.redaction-ask-policy.md`
+  (номер `0032` занят Chromium MCP-планом 0082).
+- Гейты: `make check` PASS (tmux 50/50, e2e, confdocs, config-matrix,
+  commands, man, docs-i18n, glossary, blanklines, secdev, safe-go-scan,
+  fuzz-smoke); `make test-race` PASS; `make trace-check` PASS (240 rows:
+  PASS=233, PROC=7); `docs-i18n` keys=326; `FEATURES.pdf` пересобран.
+- Трассировка/реестры: `REQ-SEC-044/046/047/050`, `AC-SEC-03/05` — PASS;
+  ADR-0030/`D-118` — ПРИНЯТО; план 0081 — ВЫПОЛНЕНО; BUG 0051 — ИСПРАВЛЕН;
+  обновлены `EVIDENCE`, `DECISIONS`, `TODO`, `plans/README`, `adr/README`,
+  руководства RU/EN, FAQ, FEATURES, man/help, `STATE`/`AGENT-LOG`.

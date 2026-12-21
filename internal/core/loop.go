@@ -137,6 +137,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	if re == nil {
 		re = redact.NewDefault()
 	}
+	re.SetWorkspace(workDir)
 	system := opts.SystemPrompt
 	if system == "" {
 		system = buildSystemPrompt(workDir, opts.NoContextFiles)
@@ -144,27 +145,35 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
 		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
 	}
+	if re != nil && re.Enabled() {
+		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
+	}
 	toolDefs := toolDefinitions(reg, opts.Subagents != nil)
 	messages := make([]llm.Message, 0, len(opts.History)+1)
 	for _, msg := range opts.History {
-		messages = append(messages, maskMessage(re, msg))
+		messages = append(messages, unmaskMessage(re, msg))
 	}
-	var userContent any = re.Mask(prompt)
+	var userContent any = prompt
 	if len(opts.Attachments) > 0 {
 		blocks := make([]llm.ContentBlock, 0, len(opts.Attachments)+1)
-		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: re.Mask(prompt)})
+		blocks = append(blocks, llm.ContentBlock{Type: "text", Text: prompt})
 		blocks = append(blocks, opts.Attachments...)
 		userContent = blocks
 	}
 	messages = append(messages, llm.Message{Role: "user", Content: userContent})
-	return maskRequest(re, llm.Request{
+	req := llm.Request{
 		Model:     opts.Model,
 		MaxTokens: opts.MaxTokens,
 		System:    system,
 		Messages:  messages,
 		Tools:     toolDefs,
 		Thinking:  opts.Thinking,
-	}), nil
+	}
+	if re == nil || !re.Enabled() {
+		return req, nil
+	}
+	req = maskExplicitRequest(re, req)
+	return maskRequestCandidates(re, req, nil), nil
 }
 
 // beginToolCall emits the start events and extension hooks for one tool call

@@ -1,0 +1,250 @@
+// File: "redaction_ask_test.go"
+
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/azorg/we/internal/audit"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/redact"
+)
+
+func askTestEngine() *redact.Engine {
+	return redact.New(redact.Options{Enabled: true, Policy: redact.PolicyAsk})
+}
+
+func TestRunRedactionAskMaskSendCancel(t *testing.T) {
+	dir := t.TempDir()
+	t.Run("mask once", func(t *testing.T) {
+		engine := askTestEngine()
+		asked := 0
+		var capture captureClient
+		capture.next = func(n int, req llm.Request) *llm.Response {
+			return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+		}
+		approver := RedactionApproverFunc(func(_ context.Context, req RedactionRequest) (RedactionDecision, error) {
+			asked++
+			if req.Total != 1 || len(req.Candidates) != 1 || req.Candidates[0].Kind != "EMAIL" || req.Candidates[0].Count != 1 {
+				t.Errorf("redaction request = %+v", req)
+			}
+			return RedactionDecision{Action: RedactionActionMask, Scope: RedactionScopeOnce}, nil
+		})
+		_, err := Run(context.Background(), Options{
+			WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
+			Redaction: engine, RedactionApprover: approver,
+		}, "mail alice@example.com please")
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if asked != 1 {
+			t.Fatalf("ask count = %d, want 1", asked)
+		}
+		raw, _ := json.Marshal(capture.reqs[0].Messages)
+		if strings.Contains(string(raw), "alice@example.com") {
+			t.Fatalf("mask decision leaked raw email: %s", raw)
+		}
+		if !strings.Contains(capture.reqs[0].System, "Redaction placeholders") {
+			t.Errorf("system prompt missing placeholder contract")
+		}
+		if engine.Decision("alice@example.com") != "mask" {
+			t.Errorf("value decision not remembered")
+		}
+	})
+	t.Run("send as is", func(t *testing.T) {
+		engine := askTestEngine()
+		var capture captureClient
+		capture.next = func(n int, req llm.Request) *llm.Response {
+			return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+		}
+		approver := RedactionApproverFunc(func(_ context.Context, _ RedactionRequest) (RedactionDecision, error) {
+			return RedactionDecision{Action: RedactionActionSend, Scope: RedactionScopeOnce}, nil
+		})
+		_, err := Run(context.Background(), Options{
+			WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
+			Redaction: engine, RedactionApprover: approver,
+		}, "mail alice@example.com and #hide[my-login]")
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		raw, _ := json.Marshal(capture.reqs[0].Messages)
+		if !strings.Contains(string(raw), "alice@example.com") {
+			t.Fatalf("send decision did not send raw candidate: %s", raw)
+		}
+		if strings.Contains(string(raw), "my-login") {
+			t.Fatalf("explicit #hide was not masked under send: %s", raw)
+		}
+	})
+	t.Run("cancel", func(t *testing.T) {
+		engine := askTestEngine()
+		calls := 0
+		capture := captureClient{next: func(int, llm.Request) *llm.Response {
+			calls++
+			return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+		}}
+		approver := RedactionApproverFunc(func(_ context.Context, _ RedactionRequest) (RedactionDecision, error) {
+			return RedactionDecision{Action: RedactionActionCancel, Scope: RedactionScopeOnce}, nil
+		})
+		_, err := Run(context.Background(), Options{
+			WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
+			Redaction: engine, RedactionApprover: approver,
+		}, "mail alice@example.com")
+		if !errors.Is(err, ErrRedactionCancelled) {
+			t.Fatalf("err = %v, want ErrRedactionCancelled", err)
+		}
+		if calls != 0 {
+			t.Fatalf("provider called %d times after cancel", calls)
+		}
+	})
+	t.Run("no approver fails closed", func(t *testing.T) {
+		engine := askTestEngine()
+		calls := 0
+		capture := captureClient{next: func(int, llm.Request) *llm.Response {
+			calls++
+			return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+		}}
+		_, err := Run(context.Background(), Options{
+			WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
+			Redaction: engine,
+		}, "mail alice@example.com")
+		if err == nil || !strings.Contains(err.Error(), "redaction cancelled by user") || !strings.Contains(err.Error(), "EMAIL") {
+			t.Fatalf("err = %v", err)
+		}
+		if calls != 0 {
+			t.Fatalf("provider called %d times without approver", calls)
+		}
+	})
+}
+
+func TestRunRedactionAskScopesAndDedup(t *testing.T) {
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		name  string
+		act   RedactionAction
+		scope RedactionScope
+	}{
+		{"mask session", RedactionActionMask, RedactionScopeSession},
+		{"send session", RedactionActionSend, RedactionScopeSession},
+		{"mask project", RedactionActionMask, RedactionScopeProject},
+		{"send global", RedactionActionSend, RedactionScopeGlobal},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			engine := askTestEngine()
+			asked := 0
+			persisted := 0
+			approver := RedactionApproverFunc(func(_ context.Context, _ RedactionRequest) (RedactionDecision, error) {
+				asked++
+				return RedactionDecision{Action: tc.act, Scope: tc.scope}, nil
+			})
+			capture := captureClient{next: func(int, llm.Request) *llm.Response {
+				return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+			}}
+			opts := Options{
+				WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
+				Redaction: engine, RedactionApprover: approver,
+				RedactionPolicyUpdate: func(scope RedactionScope, policy redact.Policy) error {
+					persisted++
+					if scope != tc.scope {
+						t.Errorf("persist scope = %q, want %q", scope, tc.scope)
+					}
+					return nil
+				},
+			}
+			if _, err := Run(context.Background(), opts, "mail alice@example.com"); err != nil {
+				t.Fatalf("first Run: %v", err)
+			}
+			if asked != 1 {
+				t.Fatalf("asks = %d, want 1", asked)
+			}
+			// A different value in the same scope must not ask again.
+			capture.next = func(int, llm.Request) *llm.Response {
+				return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+			}
+			if _, err := Run(context.Background(), opts, "mail bob@example.com"); err != nil {
+				t.Fatalf("second Run: %v", err)
+			}
+			if asked != 1 {
+				t.Fatalf("scope decision did not disable asks: %d", asked)
+			}
+			if (tc.scope == RedactionScopeProject || tc.scope == RedactionScopeGlobal) && persisted != 1 {
+				t.Fatalf("persist calls = %d, want 1", persisted)
+			}
+			if tc.act == RedactionActionMask {
+				raw, _ := json.Marshal(capture.reqs[len(capture.reqs)-1].Messages)
+				if strings.Contains(string(raw), "bob@example.com") {
+					t.Errorf("maskAll leaked email: %s", raw)
+				}
+			}
+		})
+	}
+}
+
+func TestRunRedactionAskOperationalContextAndAudit(t *testing.T) {
+	dir := t.TempDir()
+	engine := askTestEngine()
+	var capture captureClient
+	capture.next = func(int, llm.Request) *llm.Response {
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+	}
+	approver := RedactionApproverFunc(func(_ context.Context, _ RedactionRequest) (RedactionDecision, error) {
+		t.Fatalf("operational context must not trigger ask")
+		return RedactionDecision{Action: RedactionActionSend}, nil
+	})
+	prompt := "open https://yandex.ru/pogoda/moscow and read " + filepath.Join(dir, "note.txt")
+	if _, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture,
+		Redaction: engine, RedactionApprover: approver,
+	}, prompt); err != nil {
+		t.Fatalf("Run operational context: %v", err)
+	}
+	raw, _ := json.Marshal(capture.reqs[0].Messages)
+	if !strings.Contains(string(raw), "https://yandex.ru/pogoda/moscow") || !strings.Contains(string(raw), filepath.Join(dir, "note.txt")) {
+		t.Errorf("operational context was altered: %s", raw)
+	}
+
+	// Audit records decision metadata without raw values.
+	auditDir := t.TempDir()
+	rec, err := audit.Open(auditDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rec.Close()
+	engine2 := askTestEngine()
+	capture2 := captureClient{next: func(int, llm.Request) *llm.Response {
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "ok"}}}
+	}}
+	approver2 := RedactionApproverFunc(func(_ context.Context, _ RedactionRequest) (RedactionDecision, error) {
+		return RedactionDecision{Action: RedactionActionMask, Scope: RedactionScopeOnce}, nil
+	})
+	if _, err := Run(context.Background(), Options{
+		WorkDir: dir, Model: "m1", Mode: PermissionFullAccess, Client: &capture2,
+		Redaction: engine2, RedactionApprover: approver2, Audit: rec, AuditActor: "main", SessionID: "s1",
+	}, "secret alice@example.com"); err != nil {
+		t.Fatalf("Run audit: %v", err)
+	}
+	entries, err := audit.Read(auditDir)
+	if err != nil || len(entries) == 0 {
+		t.Fatalf("audit entries = %v err=%v", entries, err)
+	}
+	found := false
+	data, _ := os.ReadFile(filepath.Join(auditDir, "audit.jsonl"))
+	if strings.Contains(string(data), "alice@example.com") {
+		t.Errorf("audit leaked raw value: %s", data)
+	}
+	for _, e := range entries {
+		if e.Kind == "redaction" && e.Decision == "mask" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("redaction audit entry missing: %+v", entries)
+	}
+}
+
+// EOF: "redaction_ask_test.go"

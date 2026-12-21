@@ -22,7 +22,7 @@ type completionItem struct {
 }
 
 func (s *session) computeCompletions() []completionItem {
-	if s.picker != "" || s.pendingApproval != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
+	if s.picker != "" || s.pendingApproval != nil || s.pendingRedaction != nil || s.wizard || s.cfgMenu != nil || s.modelMenu != nil {
 		return nil
 	}
 	pos := s.cursor

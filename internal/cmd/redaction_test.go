@@ -55,7 +55,7 @@ func TestConfigRedactionStatusPreviewAndLeaves(t *testing.T) {
 	// Old top-level and mutating redaction operations are rejected with hints
 	// pointing at the canonical implicit-branch form (no repeated config token).
 	code, _, errOut = runMainWithIO(t, "", "redaction", "status")
-	if code != 2 || !strings.Contains(errOut, "we config redaction <status|preview>") || strings.Contains(errOut, "config config") {
+	if code != 2 || !strings.Contains(errOut, "we config redaction <status|policy|reset|preview>") || strings.Contains(errOut, "config config") {
 		t.Errorf("top-level redaction status: code=%d err=%q", code, errOut)
 	}
 	code, _, errOut = runMainWithIO(t, "", "config", "redaction", "off")
@@ -113,7 +113,7 @@ func TestConfigBranchImplicitRemovedHint(t *testing.T) {
 	}
 	// Branch usage names the canonical form only.
 	code, _, errOut = runMainWithIO(t, "", "config", "redaction")
-	if code != 2 || !strings.Contains(errOut, "usage: we config redaction <status|preview>") || strings.Contains(errOut, "config config") {
+	if code != 2 || !strings.Contains(errOut, "usage: we config redaction <status|policy|reset|preview>") || strings.Contains(errOut, "config config") {
 		t.Errorf("we config redaction usage: code=%d err=%q", code, errOut)
 	}
 }

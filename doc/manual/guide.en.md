@@ -533,35 +533,53 @@ unreadable or invalid policy file is fail-closed.
 
 ## Sensitive-data masking
 
-Enabled by default (`redaction.disable: false`): secrets/tokens/passwords/
-keys, logins/usernames, email, URLs and domain names, phones, full names,
-addresses, GPS coordinates, passports, SNILS (checksum), INN (checksum),
-bank details (IBAN/BIK/account), bank cards (Luhn), absolute file paths and
-custom-tagged values are masked before sending to the LLM and restored on
-receive and before tool execution. The vault is kept locally in memory;
+The default policy is `redaction.policy: ask`: before every provider request
+candidates are checked (secrets/tokens/passwords/keys, email, phones, full
+names, addresses, GPS, passports/SNILS/INN, cards and bank details,
+logins/usernames, URLs with credentials or secret parameters, absolute paths
+outside the workspace). When candidates are found the request is **not
+sent** until the user decides in the shared approval-style menu: `m` — mask
+and send, `a` — send as is, `d`/`Esc` — cancel sending; then scope `1 once`
+(this request) / `2 session` / `3 project` (this workspace) / `4 global`
+(all projects). `m`/`a` with scope `2/3/4` sets `maskAll`/`sendAll`: no
+more questions in that scope without globally disabling redaction.
+`project`/`global` decisions are stored on the user side
+(`~/.we/redaction.yaml`, 0600, keyed by canonical workspace); project
+`.we/config.yaml` may only narrow (`ask`/`mask`), never `send`; `session`
+lives in memory. Without an interactive approver, `ask` cancels/errors
+without calling the provider; explicit `mask`/`send` policies need no
+dialog.
+
+Operational context is neither masked nor questioned: the workspace/cwd and
+paths inside it, relative paths, code/file names, public URLs/domains without
+secrets, tool names, JSON keys, `config:*` and existing tokens. Substitutions
+are reversible (`placeholder` default or `surrogate`) and restored in
+answers and before tool calls; the system prompt contains the placeholder
+contract (pass tokens verbatim in tool arguments, never guess/search them;
+unresolved tokens fail loudly). The vault stays local in memory;
 sessions/logs/audit store masked text.
 
-The explicit inline marker `#hide[...]` force-masks a value (for example a
-login/password, token, JWT, or phone): the LLM receives a reversible
-substitution and the original value is restored in the answer. Escaping
-`\#hide[...]` sends the literal marker without interpretation
-(auto-detectors still run); `\\` is a literal `\` and `\]` is a literal
-`]`. `prefix` (`#hide[` including the opening bracket), `close` (`]`) and
-`escape` (`\`) are configurable in the configuration file, CLI and TUI;
-`#[...]` is available via `prefix: "#["` with a Rust-attribute warning.
-Substitution style is `placeholder` (default, opaque tokens) or `surrogate`
-(format-preserving reversible substitution).
+The explicit inline marker `#hide[...]` (and `redaction.tags`) always masks
+the value, even under the `send` policy; escaping `\#hide[...]` sends the
+literal marker without interpretation (auto-detectors still run); `\\` is
+a literal `\` and `\]` is a literal `]`. `prefix` (`#hide[` including the
+opening bracket), `close` (`]`) and `escape` (`\`) are configurable in the
+configuration file, CLI and TUI; `#[...]` is available via `prefix: "#["`
+with a Rust-attribute warning. Substitution style is `placeholder` (default)
+or `surrogate`.
 
 ```bash
 we config redaction status
-we config redaction preview "mail alice@example.com path /home/alice/project"
+we config redaction policy show
+we config redaction policy set mask --scope project
+we config redaction policy set send --scope user    # warns
+we config redaction policy set ask --scope session  # interactive session
+we config redaction reset --scope project
+we config redaction preview "mail alice@example.com"
 we config redaction preview "use #hide[my-login] and \#hide[literal]"
-we config set config:redaction.markers.prefix "#["   # warns about Rust
-we config set config:redaction.markers.close "]"
-we config set config:redaction.markers.escape "\"
+we config set config:redaction.policy ask          # ask|mask|send
+we config set config:redaction.markers.prefix "#["  # warns about Rust
 we config set config:redaction.style surrogate
-we config set config:redaction.disable true    # if it interferes (prints a warning)
-we config set config:redaction.disable false
 we run --preview-request "check @README.md"   # masked provider request, no send
 ```
 
@@ -569,11 +587,12 @@ Configuration keys:
 
 ```yaml
 redaction:
-  disable: false
+  policy: ask          # ask (default) | mask | send
+  disable: false       # legacy alias for policy send
   style: placeholder   # or surrogate
-  entities: []         # empty = all default entity types
+  entities: []         # empty = all default candidate types
   allowlist: []        # values that are never masked
-  tags:                # arbitrary literals -> tag
+  tags:                # arbitrary literals -> tag (always masked)
     "project-codename": CUSTOM
   markers:
     enabled: true
@@ -582,14 +601,13 @@ redaction:
     escape: "\\"
 ```
 
-In TUI: `/config redaction status|preview TEXT`,
-`/config get config:redaction.disable` (or
-`/config set config:redaction.disable true|false`; all
-`config:redaction.*` leaves are available in the `/config` tree),
-`/preview-request`. The same keys are available via
-`we config get/set/unset config:redaction.markers.*` and
-`config:redaction.style`; project redaction settings can only narrow
-user settings.
+In TUI: `/config redaction status|policy|reset|preview TEXT`,
+`/config set config:redaction.policy ask|mask|send`,
+`/config set config:redaction.markers.*` (all `config:redaction.*` leaves
+are in the `/config` tree), `/preview-request`. When the effective policy is
+not `ask`, the footer shows `redaction:mask(session)` /
+`redaction:send(project)`; reset with `/config redaction reset`. Project
+redaction settings can only narrow user settings.
 
 `we "<prompt>"` is a shortcut for `we run "<prompt>"`: when the first
 argument is not a registered command, it is treated as a prompt (use `--`

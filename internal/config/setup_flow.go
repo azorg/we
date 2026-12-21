@@ -76,6 +76,7 @@ var setupAreaDefs = []SetupAreaDef{
 	{
 		Name: "redaction", Aliases: []string{"redact"}, Desc: "sensitive data masking",
 		Params: []SetupParamDef{
+			{Name: "policy", Key: "redaction.policy", Label: "Redaction policy", Choices: []string{"ask", "mask", "send"}, Kind: "enum"},
 			{Name: "disable", Key: "redaction.disable", Label: "Disable redaction", Choices: []string{"true", "false"}, Kind: "bool"},
 			{Name: "entities", Key: "redaction.entities", Label: "Redaction entities (comma-separated, none to clear)", Kind: "list"},
 			{Name: "allowlist", Key: "redaction.allowlist", Label: "Redaction allowlist (comma-separated, none to clear)", Kind: "list"},
@@ -483,12 +484,26 @@ func ApplySetupKey(c *Config, key, raw string, themes []string) error {
 			return fmt.Errorf("unknown theme %q (available: %s)", raw, strings.Join(themes, ", "))
 		}
 		c.Theme = raw
+	case "redaction.policy":
+		v, err := ParseEnum(key, raw, []string{"ask", "mask", "send"})
+		if err != nil {
+			return err
+		}
+		c.Redaction.Policy = v
+		if v != "send" {
+			c.Redaction.Disable = false
+		}
 	case "redaction.disable":
 		b, err := ParseBool(key, raw)
 		if err != nil {
 			return err
 		}
 		c.Redaction.Disable = b
+		if b {
+			c.Redaction.Policy = "send"
+		} else if strings.EqualFold(c.Redaction.Policy, "send") {
+			c.Redaction.Policy = "ask"
+		}
 	case "redaction.entities":
 		c.Redaction.Entities = SplitList(raw)
 	case "redaction.allowlist":
@@ -767,6 +782,8 @@ func SetupConfigValue(cfg Config, key string) string {
 		return cfg.DefaultModel
 	case "theme":
 		return cfg.Theme
+	case "redaction.policy":
+		return cfg.Redaction.EffectivePolicy()
 	case "redaction.disable":
 		return strconv.FormatBool(cfg.Redaction.Disable)
 	case "redaction.entities":
@@ -889,6 +906,9 @@ func UnsetSetupKey(c *Config, key string) error {
 		c.DefaultRef = def.DefaultRef
 	case "theme":
 		c.Theme = def.Theme
+	case "redaction.policy":
+		c.Redaction.Policy = def.Redaction.Policy
+		c.Redaction.Disable = def.Redaction.Disable
 	case "redaction.disable":
 		c.Redaction.Disable = def.Redaction.Disable
 	case "redaction.entities":
