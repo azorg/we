@@ -1,0 +1,229 @@
+package idx // import "github.com/azorg/we/internal/idx"
+
+Package idx implements the built-in workspace index of We Extend.
+
+The package parses Go declarations through go/parser and go/ast, collects
+document headings and sections for Markdown/text/man files, and stores a
+compact JSON cache outside the repository with mode 0600 and schema_version.
+Cache freshness is verified from file size, mtime and the git HEAD commit before
+queries; stale caches are refreshed incrementally without a manual build step.
+
+Queries (search, sym, refs, file, map, docs, stats) answer navigation questions
+with compact path:range output. Symlinks, binaries and secret-like files are
+not indexed; secret-like values are redacted from query output. The same package
+backs the CLI `we idx`, the built-in agent tool `idx` and the stdio MCP bridge
+`we idx mcp`.
+
+CONSTANTS
+
+const (
+	// SchemaVersion is the cache JSON format version.
+	SchemaVersion = 1
+	// DefaultLimit is the default maximum number of result hits.
+	DefaultLimit = 200
+	// MaxLimit caps an explicit result limit.
+	MaxLimit = 500
+	// MaxSourceBytes caps one indexed source file.
+	MaxSourceBytes = 4 << 20
+	// MaxDocBytes caps one indexed document file.
+	MaxDocBytes = 4 << 20
+	// MaxCacheBytes caps the JSON cache size.
+	MaxCacheBytes = 64 << 20
+	// MaxOutputBytes caps formatted query output.
+	MaxOutputBytes = 64 << 10
+)
+    Workspace index limits, versions and defaults.
+
+
+FUNCTIONS
+
+func CachePath(root string) (string, error)
+    CachePath returns the index cache path for root. The cache lives outside the
+    repository: $WEIDX_CACHE, $XDG_CACHE_HOME/we-idx or ~/.cache/we-idx.
+
+func Check(root string) (bool, string, error)
+    Check reports whether the cache exists and is fresh without rebuilding.
+
+func FindRoot(start string) (string, error)
+    FindRoot returns the workspace root for start: the nearest directory
+    containing go.mod or .git, or the absolute start directory itself.
+
+func FormatHits(hits []Hit) string
+    FormatHits renders hits as compact text lines.
+
+func FormatMCPError(code int, message string) string
+    FormatMCPError is a small helper for protocol error messages.
+
+func NormalizeAction(action string) (string, error)
+    NormalizeAction maps user/MCP action aliases to canonical actions.
+
+func RedactLine(line string) string
+    RedactLine hides secret-like values in one output line.
+
+func ServeMCP(ctx context.Context, root, serverVersion string, in io.Reader, out io.Writer) error
+    ServeMCP runs a stdio JSON-RPC 2.0 MCP server over in/out until EOF.
+
+    Supported methods: initialize (echoes the client protocol version),
+    notifications/initialized, ping, tools/list and tools/call. Tool errors are
+    returned as tool results with isError=true; protocol errors use JSON-RPC
+    error codes.
+
+func TruncateOutput(text string, max int) string
+    TruncateOutput caps text at max bytes with an explicit marker.
+
+func WriteMaps(root string, idx *Index) error
+    WriteMaps regenerates the static package/document maps of the workspace.
+
+
+TYPES
+
+type Decl struct {
+	Name string `json:"name"`
+	Kind string `json:"kind"` // func|method|type|const|var
+	Recv string `json:"recv,omitempty"`
+	File string `json:"file"`
+	Line int    `json:"line"`
+	End  int    `json:"end,omitempty"`
+	Doc  string `json:"doc,omitempty"`
+}
+    Decl is one Go declaration.
+
+type Doc struct {
+	Path  string `json:"path"`
+	Lines int    `json:"lines"`
+	Title string `json:"title"`
+}
+    Doc is one indexed document with a title and line count.
+
+type FileMeta struct {
+	Path    string   `json:"path"`
+	Size    int64    `json:"size"`
+	ModTime int64    `json:"mtime_ns"`
+	Kind    string   `json:"kind,omitempty"` // go|doc|binary|skipped
+	Lines   int      `json:"lines,omitempty"`
+	Pkg     string   `json:"pkg,omitempty"`
+	Imports []string `json:"imports,omitempty"`
+}
+    FileMeta is one indexed file snapshot used for freshness checks.
+
+type Hit struct {
+	Path    string `json:"path"`
+	Start   int    `json:"start,omitempty"`
+	End     int    `json:"end,omitempty"`
+	Line    int    `json:"line,omitempty"`
+	Kind    string `json:"kind,omitempty"`
+	Name    string `json:"name,omitempty"`
+	Recv    string `json:"recv,omitempty"`
+	Doc     string `json:"doc,omitempty"`
+	Text    string `json:"text,omitempty"`
+	Title   string `json:"title,omitempty"`
+	Package string `json:"package,omitempty"`
+	Files   int    `json:"files,omitempty"`
+	Tests   int    `json:"tests,omitempty"`
+	Lines   int    `json:"lines,omitempty"`
+}
+    Hit is one query result with compact range information.
+
+func Docs(idx *Index, filter string, limit int) []Hit
+    Docs returns the document list filtered by path or title substring.
+
+func File(idx *Index, filter string, limit int) []Hit
+    File returns declarations, sections and the document entry of matching
+    files.
+
+func Map(idx *Index, filter string, limit int) []Hit
+    Map returns the package map, optionally filtered by a package substring.
+
+func Refs(root string, idx *Index, name string, limit int) ([]Hit, error)
+    Refs scans indexed files for lines mentioning name.
+
+func Search(idx *Index, query string, limit int) []Hit
+    Search matches declarations and documents by case-insensitive substring.
+
+func Sym(idx *Index, name string, limit int) []Hit
+    Sym returns declarations of a symbol (exact name, else substring).
+
+type Index struct {
+	SchemaVersion int        `json:"schema_version"`
+	Module        string     `json:"module,omitempty"`
+	Commit        string     `json:"commit"`
+	Built         time.Time  `json:"built"`
+	Root          string     `json:"root"`
+	Decls         []Decl     `json:"decls"`
+	Sections      []Section  `json:"sections,omitempty"`
+	Docs          []Doc      `json:"docs"`
+	Pkgs          []Package  `json:"pkgs"`
+	Files         []FileMeta `json:"files,omitempty"`
+}
+    Index is the persisted workspace index.
+
+func Build(root string) (*Index, error)
+    Build performs a full index rebuild and saves the cache.
+
+func Load(root string) (*Index, error)
+    Load reads the cached index without refreshing it.
+
+func LoadFresh(root string) (*Index, error)
+    LoadFresh returns a fresh index, rebuilding and saving it transparently when
+    the cache is missing, stale or has another schema version.
+
+type Package struct {
+	Path    string   `json:"path"`
+	Dir     string   `json:"dir"`
+	Files   int      `json:"files"`
+	Lines   int      `json:"lines"`
+	Tests   int      `json:"tests"`
+	Imports []string `json:"imports,omitempty"`
+}
+    Package is one Go package summary.
+
+type Response struct {
+	Action string  `json:"action"`
+	Query  string  `json:"query,omitempty"`
+	Count  int     `json:"count"`
+	Hits   []Hit   `json:"hits,omitempty"`
+	Stats  *Status `json:"stats,omitempty"`
+}
+    Response is the structured result of one index query.
+
+func Run(root, action, query string, limit int) (Response, error)
+    Run executes one index query against a fresh index.
+
+func (r Response) Text() string
+    Text formats a response for CLI/tool/MCP output.
+
+type Section struct {
+	Path  string `json:"path"`
+	Title string `json:"title"`
+	Level int    `json:"level,omitempty"`
+	Start int    `json:"start"`
+	End   int    `json:"end"`
+}
+    Section is one document heading/section range.
+
+type Status struct {
+	Root          string    `json:"root"`
+	Module        string    `json:"module,omitempty"`
+	Cache         string    `json:"cache"`
+	State         string    `json:"state"` // fresh|stale|missing|error
+	SchemaVersion int       `json:"schema_version,omitempty"`
+	Commit        string    `json:"commit,omitempty"`
+	Built         time.Time `json:"built,omitempty"`
+	CacheBytes    int64     `json:"cache_bytes,omitempty"`
+	Files         int       `json:"files"`
+	Decls         int       `json:"decls"`
+	Sections      int       `json:"sections"`
+	Docs          int       `json:"docs"`
+	Packages      int       `json:"packages"`
+}
+    Status describes the index cache state for stats and diagnostics.
+
+func Inspect(root string) Status
+    Inspect returns the cache state without building the index.
+
+func Stats(root string) Status
+    Stats returns the cache status for root.
+
+func (s Status) Text() string
+    Text formats a status for CLI/tool/MCP output.
+

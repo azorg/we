@@ -81,7 +81,7 @@ func CallResource(tool string, input json.RawMessage) string {
 		return strings.TrimSpace(in.Command)
 	case "read", "write", "edit":
 		return strings.TrimSpace(in.Path)
-	case "grep", "find", "ls":
+	case "grep", "find", "ls", "idx":
 		if strings.TrimSpace(in.Path) == "" {
 			return "."
 		}

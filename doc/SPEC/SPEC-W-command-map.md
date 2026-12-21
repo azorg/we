@@ -261,6 +261,14 @@ we
 │         [--decision D] [--format json] [--output FILE]
 ├── diag [--output FILE]
 ├── snapshot <list|restore> [--json]        # restore <id>
+├── idx [<build|check|stats|search|sym|refs|file|map|docs|mcp>] [options]
+│   ├── build [--maps] [--root DIR] [--json]
+│   ├── check [--root DIR] [--json]
+│   ├── stats [--root DIR] [--json]
+│   ├── search <text> | sym <name> | refs <name> | file <path>
+│   │   опции: --root DIR, --json, --limit N
+│   ├── map [filter] | docs [filter] [--root DIR] [--json] [--limit N]
+│   └── mcp [--root DIR]                    # stdio JSON-RPC 2.0 MCP-мост
 └── ls [--json] [--session-dir DIR]         # shortcut: we session list
 ```
 

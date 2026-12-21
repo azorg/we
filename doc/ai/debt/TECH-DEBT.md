@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 13 (ОТКРЫТ 11, В РАБОТЕ 1, ЗАБЛОКИРОВАН 1)
-Не активный: 16 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 16, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-018, TD-019, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 13 > 3
+Активный долг: 12 (ОТКРЫТ 9, В РАБОТЕ 2, ЗАБЛОКИРОВАН 1)
+Не активный: 17 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 17, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-019, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 12 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -269,10 +269,11 @@
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
 - Ссылки: `doc/ai/qa/0043.agent-benchmark-protocol.md`, `doc/ai/research/0018.agent-benchmark-dataset-survey.md`
+- Остаток TD-018/S4 (2026-12-21): A/B-замер агента с встроенным индексом `idx`/`we idx` против grep-базы (меньше шагов/токенов при том же PASS) не выполнялся — ждёт готовности харнесса/серии плана 0087; замеры индекса без агента — `doc/ai/qa/0055.workspace-index.md`
 
 ### TD-018
 - Приоритет: P1
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: Не реализован индекс рабочего пространства `we` (`internal/idx`, `we idx`, инструмент `idx`, замена `tools/weidx`; план 0088 S1–S5)
 - Пакеты: `internal/idx`, `internal/cmd`, `internal/tools`, `tools/weidx`, `doc/SPEC`, `doc/manual`, `.agents/skills/context-index`, пилоты (вне `we`)
 - Источник: `doc/ai/plans/0088.plan-workspace-index.md`; `doc/ai/adr/0038-workspace-index-in-we.md`; `D-127`; `doc/ai/research/0019.code-index-tools-retrospective.md`
@@ -283,20 +284,23 @@
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
 - Ссылки: `doc/ai/adr/0038-workspace-index-in-we.md`, `doc/ai/research/0019.code-index-tools-retrospective.md`, `doc/ai/quality/DECISIONS.md` (`D-127`), `TODO.md` (`WE-0092`)
+- Доказательство: план `0088` выполнен в объёме `we` (S0–S3, S5 в части `we`; S4 — замеры P1/стенд/полнота, протокол `doc/ai/qa/0055.workspace-index.md`); `internal/idx` (stdlib, Go AST + md/txt секции, кэш `schema_version` 0600/0700 вне git, `O_NOFOLLOW`, автосвежесть по размеру+`mtime`+git HEAD, редакция секретов), CLI `we idx build|check|stats|search|sym|refs|file|map|docs|mcp`, read-only инструмент агента `idx`, stdio MCP `we idx mcp` (7 инструментов, эхо `protocolVersion`, `isError`), `we doctor`-строка; `tools/weidx` удалён, `make index` → `we idx build --maps`, скилы/`AGENTS.md`/SPEC/руководства RU+EN/man обновлены; `REQ-IDX-001..006`, `REQ-SEC-052`, `AC-IDX-001` — PASS в `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv`, `doc/ai/quality/EVIDENCE.tsv`; тесты `go test ./internal/idx ./internal/cmd ./internal/tools ./internal/perm ./internal/core ./internal/config ./pkg/mcp -count=1` PASS, `go test -race ./internal/idx -count=1` PASS; гейты `make blanklines-check trace-check confdocs-check docs-i18n-check glossary-check man-check commands-check command-map-check code-docrefs secdev-check sast-gate safe-go-scan readme-check index-test` PASS; замеры ADR-0038 §6: сборка 0,178 с (P1)/35 мс (стенд 200 тыс. строк), кэш 1,53 МиБ (P1)/126 КБ, p95 in-process 45,45 мс (P1)/7,96 мс, свежесть 100%, полнота 5/5; остаток — A/B агента (`TD-017`) и пилоты P2…P5/`ai-rnd` (`TD-019`)
 
 ### TD-019
 - Приоритет: P1
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: В РАБОТЕ 2026-12-21
 - Тема: Не реализован доступ других агентов (opencode/pi/codewhale) к индексу `we`: MCP-мост `we idx mcp`, CLI-baseline, инструкции, замеры (план 0089 S1–S5)
 - Пакеты: `internal/cmd`, `doc/SPEC`, `doc/manual`, `AGENTS.md`/скилы пилотов (вне `we`), `doc/ai/qa`
 - Источник: `doc/ai/plans/0089.plan-index-other-agents.md`; `doc/ai/adr/0039-index-for-other-agents.md`; `D-128`; `doc/ai/research/0019.code-index-tools-retrospective.md`
-- Симптом/место: `we idx mcp` (stdio JSON-RPC 2.0: `initialize`/`tools/list`/`tools/call`/`ping`, инструменты `search|symbol|refs|file|map|docs|stats`) не реализован; контракт в SPEC, документация RU/EN и примеры подключения opencode/pi/codewhale не готовы; adoption-замер (≥1 вызов на навигационную сессию у каждого агента) не проведён
+- Симптом/место: в рамках `TD-018`/плана 0088 `we idx mcp` реализован (stdio JSON-RPC 2.0: `initialize`/`tools/list`/`tools/call`/`ping`, инструменты `search|symbol|refs|file|map|docs|stats`), контракт закреплён в `SPEC-D` §2.4d/`REQ-IDX-005`, раздел руководства RU/EN добавлен; остаётся: примеры конфигураций opencode/pi/codewhale и инструкции «Навигация» в `AGENTS.md`/скилах пилотов (вне `we`), adoption-замер (≥1 вызов на навигационную сессию у каждого агента), отчёт `doc/ai/qa/NNNN.index-other-agents.md`
 - Риск: другие агенты не получают индекс `we` и продолжают строить свои индексаторы; урок research 0019 (подключённый MCP игнорируется) не проверён на практике
 - Решение/объём: выполнить S1–S5 плана 0089 после S2–S3 плана 0088: контракт `we idx mcp` в SPEC/TRACE, реализация и тесты (`pkg/mcp`-клиент как проверка), раздел manual RU/EN и примеры конфигураций, инструкции «Навигация по репозиторию», замеры adoption и A/B по протоколу 0087
 - План/баг: `doc/ai/plans/0089.plan-index-other-agents.md`
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
 - Ссылки: `doc/ai/adr/0039-index-for-other-agents.md`, `doc/ai/plans/0088.plan-workspace-index.md`, `doc/ai/quality/DECISIONS.md` (`D-128`), `TODO.md` (`WE-0093`)
+- Сделано (2026-12-21, в рамках TD-018): `we idx mcp` (`internal/idx/mcp.go`, `internal/cmd/idx.go`) + тесты `TestServeMCPProtocol`/`TestMCPWithClient`/`TestMain_IdxMCP`; контракт `SPEC-D` §2.4d, `REQ-IDX-005`; раздел «Индекс рабочего пространства» в `doc/manual/guide.{ru,en}.md`
+- Остаток: инструкции «Навигация» в `AGENTS.md`/скилах пилотов и шаблон `ai-rnd` (вне `we`), примеры конфигураций opencode/pi/codewhale в внешних проектах, adoption-замер ≥1 вызова на навигационную сессию у каждого агента, A/B по протоколу 0087, протокол `doc/ai/qa/NNNN.index-other-agents.md`
 
 ### TD-020
 - Приоритет: P3

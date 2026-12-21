@@ -229,13 +229,13 @@ arch-check: ## architecture boundary gate (doc/ai/quality/ARCH-RULES.tsv)
 sast-gate: ## secret scan and SAST baseline gate
 	@bash scripts/sast-gate.sh
 
-# index - code and documentation index for agents (tools/weidx):
+# index - code and documentation index for agents (internal/idx, we idx):
 # cache outside git, maps doc/ai/index/{PACKAGES,DOCS}.txt - in git.
-index: ## rebuild code/docs index (tools/weidx, doc/ai/index)
-	@$(GO) run ./tools/weidx index
+index: ## rebuild code/docs index (we idx build --maps, doc/ai/index)
+	@$(GO) run ./cmd/we idx build --maps
 
-index-test: ## weidx unit tests
-	@$(GO) test ./tools/weidx
+index-test: ## internal/idx unit tests
+	@$(GO) test ./internal/idx
 
 secdev-check: ## secure development artifacts, checklist and skills gate
 	@$(PY) scripts/secdev-check.py --root .

@@ -222,7 +222,7 @@ func (s *session) openMCPAddPrompt(step int, name string) string {
 // permissionToolChoices lists the tools and directives accepted by
 // /permissions allow|deny (the same source as completion).
 func permissionToolChoices() []string {
-	return []string{"read", "write", "edit", "bash", "grep", "find", "ls", "read-all", "all"}
+	return []string{"read", "write", "edit", "bash", "grep", "find", "ls", "idx", "read-all", "all"}
 }
 
 // openPermissionToolPicker opens the tool picker for bare /permissions

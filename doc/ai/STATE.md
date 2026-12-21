@@ -15,6 +15,26 @@
 
 ## Сделано
 
+- Индекс рабочего пространства в `we` (2026-12-21, `TD-018` ЗАКРЫТ,
+  план `0088`, `ADR-0038`/`D-127`, `REQ-IDX-001..006`/`REQ-SEC-052`/
+  `AC-IDX-001` — PASS): `internal/idx` (stdlib: Go AST-объявления,
+  md/txt секции, карта пакетов; JSON-кэш `schema_version` 0600/0700 вне
+  git `<hash>.json`, `O_NOFOLLOW`, атомарная запись, автосвежесть по
+  размеру+`mtime`+git HEAD, инкрементальная пересборка, редакция
+  секретов), CLI `we idx build|check|stats|search|sym|refs|file|map|docs|mcp`
+  (`--root`/`--json`/`--limit`, `--maps` → `doc/ai/index`), read-only
+  инструмент агента `idx`, stdio MCP `we idx mcp` (7 инструментов, эхо
+  `protocolVersion`, `isError`), строка `we doctor`; `tools/weidx`
+  удалён, `make index` → `we idx build --maps`, скилы `context-index`/
+  `index-search` и `AGENTS.md` переписаны, руководства RU/EN + man + FAQ;
+  тесты `internal/idx` (Go+md, симлинки, секреты, права кэша, свежесть,
+  git HEAD, 200 тыс. строк, MCP raw+`pkg/mcp`), `internal/cmd`,
+  `internal/tools`, `internal/perm`, `internal/core`; замеры P1: сборка
+  0,178 с, кэш 1,53 МиБ, p95 in-process 45,45 мс (CLI p95 51,5 мс),
+  стенд 200 тыс. строк: 35 мс/126 КБ/7,96 мс, полнота 5/5; протокол
+  `doc/ai/qa/0055.workspace-index.md`; остаток: A/B агента (`TD-017`),
+  пилоты P2…P5 и `ai-rnd` (`TD-019`).
+
 - BUG 0072/0073 ИСПРАВЛЕНЫ (2026-12-22, по вопросу Автора о `Ctrl+Enter`):
   в TUI редакторе `Ctrl+Enter` не давал новую строку (декодировался, но не
   был привязан в `tui.input.newLine`, подсказки его не упоминали, поздний

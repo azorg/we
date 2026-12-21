@@ -86,7 +86,7 @@ TUI — `/config permission-mode full-access` (с предупреждением
 ### 7. Что такое директивы `read-all` и `all`?
 
 Короткие имена для выдачи прав: `read-all` разрешает чтение
-(`read`/`grep`/`find`/`ls`) на файлы и подкаталоги `**`, `all` — все
+(`read`/`grep`/`find`/`ls`/`idx`) на файлы и подкаталоги `**`, `all` — все
 встроенные инструменты на `**`. Используются в
 `we permissions read-all|all`,
 `allow|deny|revoke read-all|all` и команде `/permissions`; отзыв —
@@ -227,6 +227,17 @@ tool call подставляется исходное значение. `#hide[.
 приватные и служебные адреса запрещены по умолчанию. В CLI инструменты
 можно явно включить флагом `--tools +web_search,+web_fetch`.
 
+### 16. Как искать по репозиторию без grep?
+
+Используйте встроенный индекс рабочего пространства: `we idx search <текст>`,
+`we idx sym <имя>`, `we idx refs <имя>`, `we idx file <путь>`, `we idx map`,
+`we idx docs`; агенту доступен read-only инструмент `idx`, а другие агенты
+подключаются через stdio MCP-мост `we idx mcp`. JSON-кэш лежит вне git
+(режим 0600) и сам обновляется по размеру/mtime файлов и git HEAD перед
+каждым запросом — шаг `make index` не нужен, он пересобирает только
+статические карты `doc/ai/index/`. Симлинки, двоичные файлы и секретные файлы не
+индексируются; секретоподобные значения редактируются в выводе.
+
 ## English
 
 ### 1. What is `we`?
@@ -302,7 +313,7 @@ while guardrails and managed policy still apply.
 ### 7. What are the `read-all` and `all` directives?
 
 Short permission names: `read-all` grants read tools
-(`read`/`grep`/`find`/`ls`) on files and subdirectories `**`, `all`
+(`read`/`grep`/`find`/`ls`/`idx`) on files and subdirectories `**`, `all`
 grants all built-in tools on `**`. Use them in
 `we permissions read-all|all`,
 `allow|deny|revoke read-all|all` and the `/permissions` command;
@@ -439,3 +450,14 @@ default), `--offline`, proxy/`NO_PROXY`, and masking. `web_fetch` accepts
 only http/https and textual content; private and service addresses are
 refused by default. In the CLI you can enable the tools explicitly with
 `--tools +web_search,+web_fetch`.
+
+### 16. How do I search the repository without grep?
+
+Use the built-in workspace index: `we idx search <text>`, `we idx sym <name>`,
+`we idx refs <name>`, `we idx file <path>`, `we idx map`, `we idx docs`; the
+agent also has the read-only `idx` tool and other agents can connect through
+the stdio MCP bridge `we idx mcp`. The JSON cache lives outside git (mode
+0600) and refreshes automatically from file size/mtime and git HEAD before
+every query — no `make index` step is needed, and `make index` only rebuilds
+the static `doc/ai/index/` maps. Symlinks, non-text files and secret files are not
+indexed; secret-like values are redacted in output.

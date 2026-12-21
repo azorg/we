@@ -1851,8 +1851,17 @@ func TestApprovalTrustMenuFlowAndManageMenu(t *testing.T) {
 		t.Errorf("decision = %q", got)
 	}
 	entries, err := svc.List()
-	if err != nil || len(entries) != 6 {
+	if err != nil || len(entries) != 7 {
 		t.Fatalf("rules after grant = %+v err=%v", entries, err)
+	}
+	hasIdx := false
+	for _, e := range entries {
+		if e.Rule.Tool == "idx" {
+			hasIdx = true
+		}
+	}
+	if !hasIdx {
+		t.Errorf("read+write grant missing idx rule: %+v", entries)
 	}
 }
 

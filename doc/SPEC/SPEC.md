@@ -1707,6 +1707,69 @@ pi/opencode/codewhale.
   `REQ-SEC-003/024/044`). В CLI/headless они по умолчанию выключены;
   явное включение — `--tools +web_search,+web_fetch` (или allowlist).
   Проверка: `AC-TOOL-001`, unit/CLI/TUI/mock HTTP/DNS-тесты.
+- `REQ-IDX-001 (MUST)` **Встроенный индекс рабочего пространства.**
+  В базовом Go-коде (только стандартная библиотека) MUST быть подсистема
+  `internal/idx`: индекс исходного кода Go через `go/parser`/`go/ast`
+  (объявления `func|method|type|const|var` с именем/получателем/
+  диапазоном строк и doc-строкой) и документов `md`/`txt`/`man`
+  (заголовок, секции/диапазоны строк, счётчики строк), а также карта
+  пакетов (файлы/тесты/строки/импорты). Симлинки, двоичные файлы
+  (NUL-байты) и секретные файлы (`.env*`, `*.pem`, `*.key`, `id_rsa*` и
+  др.) MUST NOT индексироваться. Кэш — открытый JSON с `schema_version`
+  вне репозитория (`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json`,
+  `WEIDX_CACHE` — переопределение каталога), файл 0600, каталог 0700,
+  атомарная запись, чтение через `O_NOFOLLOW`, лимиты размера файлов и
+  кэша. Проверка: тесты `internal/idx` (фикстуры Go+md, симлинки,
+  секреты, права кэша).
+- `REQ-IDX-002 (MUST)` **Автосвежесть индекса.** Перед запросом MUST
+  сверяться снимок файлов (размер+`mtime`) и git `HEAD` с кэшем;
+  устаревший/отсутствующий кэш или другой `schema_version` MUST
+  пересобираться автоматически (инкрементально по изменённым файлам) без
+  ручного шага `make index`; удалённые/новые файлы MUST учитываться.
+  `we idx check` MUST сообщать состояние (0 — свежий, 1 — устарел/нет) без
+  пересборки; `we doctor` и `we idx stats` MUST показывать состояние кэша.
+  Проверка: тесты свежести (правка, добавление, удаление, смена `git HEAD`).
+- `REQ-IDX-003 (MUST)` **CLI `we idx`.** Подкоманды
+  `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`
+  MUST работать из одного кода `internal/idx`; опции `--root DIR`,
+  `--json`, `--limit N` (по умолчанию 200, максимум 500), у `build` —
+  `--maps` (пересборка `doc/ai/index/{PACKAGES,DOCS,README}.txt`);
+  коды возврата 0/1/2 (2 — ошибка использования/аргументов, 1 — нет
+  попаданий/кэш устарел/ошибка выполнения); вывод объявлений/секций —
+  компактный `path:start-end`, упоминаний — `path:line`; `search` и
+  `sym` ищут по объявлениям и документам. Справка (`we idx --help`,
+  `we help idx`) и нормативная карта команд (`SPEC-W`) MUST включать
+  `idx`. Проверка: тесты `internal/cmd`, `AC-IDX-001`.
+- `REQ-IDX-004 (MUST)` **Встроенный инструмент агента `idx`.** Набор
+  инструментов по умолчанию MUST включать read-only инструмент `idx`
+  (рядом с `read`/`grep`/`find`): действия
+  `search|sym|refs|file|map|docs|stats`, вход `action`, `query`, `limit`;
+  вывод — компактный `path:start-end`/`path:line`, лимит попаданий и
+  размера вывода, редакция секретов; неверное действие/запрос — `IsError`;
+  нулевые попадания — `no matches` без ошибки. Класс прав — read-only:
+  `idx` входит в `read-all`/`all`-директивы, read-гранты каталога и
+  разрешается в режимах `ask`/`accept-edits`/`full-access`; `grep`/`find`
+  остаются самодостаточными. Проверка: тесты `internal/tools`,
+  `internal/core`, `internal/perm`, `AC-IDX-001`.
+- `REQ-IDX-005 (MUST)` **MCP-мост `we idx mcp`.** Команда MUST запускать
+  stdio JSON-RPC 2.0 сервер (без сетевых портов) с методами `initialize`
+  (эхо `protocolVersion` клиента, `serverInfo.name=we-idx`,
+  `serverInfo.version` — версия сборки), `notifications/initialized`,
+  `ping`, `tools/list` и `tools/call`; инструменты —
+  `search|symbol|refs|file|map|docs|stats` с JSON-схемами и компактным
+  текстовым выводом `path:start-end`; ошибки инструментов возвращаются
+  как результат с `isError=true`, ошибки протокола — коды JSON-RPC
+  (`-32700`, `-32600`, `-32601`, `-32602`). Формат кэша
+  (`schema_version`) — открытый и документированный. Проверка: тесты
+  `internal/idx` (raw stdio и через `pkg/mcp` клиент), `internal/cmd`,
+  `AC-IDX-001`.
+- `REQ-IDX-006 (MUST)` **Критерии производительности и полноты индекса.**
+  Сборка индекса MUST укладываться в ≤2 с на ≤200 тыс. строк; кэш
+  MUST быть ≤5 МБ на 100 тыс. строк; p95 запроса (in-process, набор из 20
+  запросов `search`/`sym`/`refs`/`file`/`map`/`docs`) MUST быть ≤50 мс;
+  свежесть — 100% без ручного шага; полнота — не ниже grep-базы. Проверка:
+  `AC-IDX-001`, тесты `TestPerformanceGuards`, протокол
+  `doc/ai/qa/0055.workspace-index.md` (замеры «до/после»).
 
 ### 4.8. Расширения (API — обязательно)
 

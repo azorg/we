@@ -3467,7 +3467,7 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.wait_until(
                 session,
                 lambda ls: any("[permissions] Permissions / Allow tool" in l for l in ls)
-                and any("(1/9)" in l for l in ls),
+                and any("(1/10)" in l for l in ls),
                 5,
                 "bare /permissions allow opens the tool picker",
             )

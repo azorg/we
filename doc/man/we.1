@@ -90,6 +90,15 @@ List or restore pre-change file snapshots saved by write/edit tools under
 Create an explicit secret-free diagnostic bundle (.tar.gz) with version,
 sanitized report and recent audit entries; prints a warning about content.
 .TP
+.B idx \fR<build|check|stats|search|sym|refs|file|map|docs|mcp> [options]
+Build and query the workspace index (Go declarations and Markdown/text
+documents). The JSON cache (schema_version, mode 0600) lives outside git in
+\fI${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json\fR and refreshes
+itself from file size/mtime and git HEAD before queries. Results use compact
+\fBpath:start\-end\fR ranges; symlinks, non-text files and secret files are not
+indexed and secret-like values are redacted. \fBwe idx mcp\fR runs a stdio
+JSON-RPC 2.0 MCP server for other agents.
+.TP
 .B version
 Print version, git hash and build time.
 .TP
@@ -234,7 +243,7 @@ Write-lock files for configuration files (mode 0700; for example \fIconfig.yaml.
 we treats model output as untrusted. The zero-config default permission mode is
 chat: no tool action runs without explicit approval (once, session, project,
 or deny); --full-access/--yolo grants all powers for one run. Short
-directives read-all (alias ask: read/grep/find/ls without approval) and all
+directives read-all (alias ask: read/grep/find/ls/idx without approval) and all
 (alias full-access) are accepted by CLI, TUI and the permission-mode key;
 allow/deny/revoke read-all|all expand to rules with resource **. File tools
 resolve symlinks and reject paths outside the working directory and protected

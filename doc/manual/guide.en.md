@@ -361,11 +361,11 @@ settings can be inspected and changed in both interfaces.
 | Mode | Allowed without approval | When to use |
 |---|---|---|
 | `chat` (default) | nothing; every tool requires an explicit rule or approval | first steps, untrusted projects |
-| `ask` | workspace reads (`read`, `grep`, `find`, `ls`) | exploring and reading code |
+| `ask` | workspace reads (`read`, `grep`, `find`, `ls`, `idx`) | exploring and reading code |
 | `accept-edits` | workspace reads and edits (`write`, `edit`) | active coding, commands still ask |
 | `full-access` | all tools, approvals and guardrails bypassed (except managed policy) | deliberately, in an isolated environment |
 | `all` | same as `full-access` | short directive alias for `full-access` |
-| `read-all` | same as `ask`: all reads (`read`, `grep`, `find`, `ls`) without approval, writes/commands still ask | short directive alias for `ask` |
+| `read-all` | same as `ask`: all reads (`read`, `grep`, `find`, `ls`, `idx`) without approval, writes/commands still ask | short directive alias for `ask` |
 
 The mode can be set as follows:
 
@@ -380,7 +380,7 @@ The mode can be set as follows:
 When the selected mode or a rule requires approval, the TUI opens the shared
 trust menu with `[approval] allow <tool> "<resource>"?`:
 
-- access: for `read/grep/find/ls` choose `r` read-only or `w` read+write;
+- access: for `read/grep/find/ls/idx` choose `r` read-only or `w` read+write;
   for `write/edit` read+write is selected automatically; for `bash` shell
   is selected automatically (no files step);
 - scope: `1` once (current call only), `2` session, `3` project
@@ -403,7 +403,7 @@ Coverage and scope of the trust menu:
 - `3` project stores the rule for the current workspace in
   `~/.we/permissions.yaml`.
 - `4` global stores the rule for all user projects.
-- `r` read-only covers `read/grep/find/ls`; `w` read+write covers those
+- `r` read-only covers `read/grep/find/ls/idx`; `w` read+write covers those
   plus `write/edit`; `b` shell covers `bash`.
 - For `r`/`w` with scope `2`/`3`/`4`: `c` grants only the exact resource
   from the request (for example `src/a.txt` or `src`), without other files
@@ -442,9 +442,9 @@ Short directives for typical work:
 `we permissions read-all` and `we permissions all` (the same names
 work as an argument of `allow`/`deny`/`revoke` and in the TUI
 `/permissions read-all`/`all`).
-`read-all` expands to `allow` rules for `read`, `grep`, `find`, `ls` with
+`read-all` expands to `allow` rules for `read`, `grep`, `find`, `ls`, `idx` with
 resource `**` (all workspace files and subdirectories); `all` covers all
-built-in tools (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`)
+built-in tools (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`, `idx`)
 with `**`. The scope is set by `--scope session|project|user` (default
 `project`); `revoke read-all`/`all` removes such rules, `deny` creates
 denials. Guard hard-denies (secrets, protected paths, privilege escalation)
@@ -475,7 +475,7 @@ we permissions deny bash "rm -rf *"
 we permissions revoke bash "git status *"
 we permissions reset --scope project
 we permissions mode full-access     # or chat|ask|read-all|accept-edits|full-access|all
-we permissions read-all             # read/grep/find/ls on all files and subdirectories
+we permissions read-all             # read/grep/find/ls/idx on all files and subdirectories
 we permissions all --scope session  # all built-in tools on files and subdirectories
 we permissions revoke read-all
 ```
@@ -782,7 +782,7 @@ name) and continue to the hidden secret input, `/mcp add` asks for the server
 name and then for its endpoint (http(s) URL or stdio executable) and continues
 to the regular `add` flow, `/mcp edit` and `/mcp remove` list the existing
 servers, `/permissions allow` and `/permissions deny` offer the tools (`read`,
-`write`, `edit`, `bash`, `grep`, `find`, `ls`, `read-all`, `all`), and
+`write`, `edit`, `bash`, `grep`, `find`, `ls`, `idx`, `read-all`, `all`), and
 `/permissions revoke` lists the existing rules; `Esc` always cancels without
 writing, and `TAB` completion lists the same values (never the verbs `get`
 and `set`).
@@ -996,6 +996,32 @@ capability API (`we.fs`, `we.exec`, `we.secrets`, `we.config`, `we.net`,
 Both methods, formats and examples are described in detail in the
 [extension author guide](extensions.en.md).
 
+## Workspace index
+
+`we` builds a local index of the workspace (Go declarations via go/parser
+and go/ast; Markdown/text/man headings and sections; package map) without
+external dependencies. The JSON cache lives outside git in
+`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` (mode 0600,
+schema_version) and refreshes itself from file size/mtime and git HEAD
+before every query — no manual `make index` step is required.
+
+- CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`; options `--root DIR`, `--json`, `--limit N` (default 200, max 500), `build --maps` regenerates `doc/ai/index/{PACKAGES,DOCS,README}.txt`.
+- Output: declarations and sections use compact `path:start-end` ranges, references `path:line`; `we idx check` exits 1 when the cache is missing or stale, usage errors exit 2.
+- Built-in agent tool `idx` (read-only): actions `search|sym|refs|file|map|docs|stats`, input `action`/`query`/`limit`; it belongs to the read-only permission class (`ask`/`accept-edits`/`full-access`, `read-all`/`all` directives, read directory grants).
+- Other agents: `we idx mcp` runs a stdio JSON-RPC 2.0 MCP server (`initialize` echoing protocolVersion, `ping`, `tools/list`, `tools/call`) with tools `search|symbol|refs|file|map|docs|stats` and no network ports; the open cache JSON can also be read directly.
+- Security: symlinks, non-text files and secret files are not indexed; secret-like values are redacted in CLI/JSON/tool/MCP output; the cache is 0600/0700, written atomically and read with O_NOFOLLOW.
+- `we doctor` and `we idx stats` show cache state, schema version and counts.
+- Limits and criteria: build ≤2 s for ≤200k lines, cache ≤5 MB per 100k lines, in-process query p95 ≤50 ms; output and request sizes are capped.
+
+```bash
+we idx build
+we idx search "workspace index"
+we idx sym ServeMCP
+we idx refs ParseDirective
+we idx check
+we idx mcp
+```
+
 ## Help and man pages
 
 ```bash
@@ -1083,6 +1109,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we session ...` | `list/show/export/import/delete/fork/rename` |
 | `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
 | `we doctor` | diagnose configuration, providers, permissions and paths |
+| `we idx ...` | workspace index: `build/check/stats/search/sym/refs/file/map/docs/mcp` (auto-refreshed cache outside git) |
 | `we help [command]` | full help |
 
 ### Main options

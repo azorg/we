@@ -19,7 +19,7 @@ import (
 )
 
 // NewBuiltins returns a registry with read, write, edit, bash, grep, find,
-// ls, web_search and web_fetch. Web tools are optional and inactive by
+// ls, idx, web_search and web_fetch. Web tools are optional and inactive by
 // default; use NewDefaultBuiltins when only default-active tools are wanted.
 func NewBuiltins() *Registry {
 	r := NewRegistry()
@@ -114,6 +114,20 @@ func NewBuiltins() *Registry {
 			},
 		},
 		Handler: handleLS,
+	})
+	r.Register(Tool{
+		Name:        "idx",
+		Description: "Query the workspace index of Go declarations and documents (read-only, auto-refreshed). Actions: search, sym, refs, file, map, docs, stats. Results use compact path:start-end ranges so only the needed lines are read afterwards.",
+		Schema: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"action": map[string]any{"type": "string", "enum": []any{"search", "sym", "refs", "file", "map", "docs", "stats"}, "description": "Query action."},
+				"query":  map[string]any{"type": "string", "description": "Search text, symbol name, refs name, path substring or filter (required except map/docs/stats)."},
+				"limit":  map[string]any{"type": "integer", "description": "Maximum number of hits (default 200, max 500)."},
+			},
+			"required": []any{"action"},
+		},
+		Handler: handleIdx,
 	})
 	registerWebTools(r)
 	return r

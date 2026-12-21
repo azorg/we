@@ -2,7 +2,7 @@
 
 //go:build !unix
 
-package main
+package idx
 
 import "os"
 
@@ -11,3 +11,5 @@ import "os"
 func openNoFollow(path string) (*os.File, error) {
 	return os.Open(path)
 }
+
+// EOF: "nofollow_other.go"

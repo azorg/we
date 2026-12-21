@@ -99,7 +99,7 @@ func DefaultDir() string
 ```
 
 <a name="ExportHTML"></a>
-## func [ExportHTML](<html.go#L17-L68>)
+## func [ExportHTML](<html.go#L17-L84>)
 
 ExportHTML writes a self-contained HTML transcript of sess. All content is
 HTML-escaped (no scripts or remote assets) so it can be opened offline.

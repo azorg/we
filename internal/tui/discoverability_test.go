@@ -575,11 +575,11 @@ func TestPermissionOperationPickersInteractive(t *testing.T) {
 		t.Fatalf("bare /permissions revoke without rules = %q", out)
 	}
 	out := s.handleCommand("/permissions allow")
-	if strings.Contains(out, "error:") || s.cfgMenu == nil || !strings.Contains(out, "(1/9)") {
+	if strings.Contains(out, "error:") || s.cfgMenu == nil || !strings.Contains(out, "(1/10)") {
 		t.Fatalf("bare /permissions allow = %q", out)
 	}
 	view := s.configMenuView()
-	if len(view.Items) != 9 || view.Items[0].Value != "read" || view.Items[8].Value != "all" {
+	if len(view.Items) != 10 || view.Items[0].Value != "read" || view.Items[7].Value != "idx" || view.Items[9].Value != "all" {
 		t.Fatalf("permission tool picker items = %+v", view.Items)
 	}
 	s.handleKeyName(ctx, "tab", 0, nil)

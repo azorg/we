@@ -760,7 +760,7 @@ func (s *MenuSource) permissionChoices(rest string) ([]menu.Choice, error) {
 	case strings.HasSuffix(rest, ".scope"):
 		return choiceValues([]string{"project", "user", "session"}), nil
 	case strings.HasSuffix(rest, ".tool"):
-		return choiceValues([]string{"read", "write", "edit", "bash", "grep", "find", "ls", "directive"}), nil
+		return choiceValues([]string{"read", "write", "edit", "bash", "grep", "find", "ls", "idx", "directive"}), nil
 	default:
 		return nil, nil
 	}

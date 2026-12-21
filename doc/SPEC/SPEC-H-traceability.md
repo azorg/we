@@ -45,6 +45,7 @@
 | `REQ-EXT-040` | unit `TestNormalizeToolSchemaEmptyTableArrays` (`internal/cmd/tool_schema_test.go`), регресс `TestRegisterExtensionEmptyTableProperties`/`TestRegisterMCPNormalizesEmptyArrayProperties` (`internal/cmd/tool_schema_load_test.go`), `TestValidateToolSchemaInvalid`, `TestRegisterExtensionRejectsInvalidToolSchema`, `TestRegisterMCPRejectsInvalidToolSchema`, `we run --preview-request` с `extensions/beep` | `doc/ai/bugs/0070.lua-empty-table-tool-schema.md`, `doc/ai/qa/0052.lua-empty-table-tool-schema.md` |
 | `REQ-SEC-001/002/003/004/010`, `REQ-SEC-020..050` | негативные тесты guard/прав/песочницы/маскирования/директив/ASK-меню/SSRF-веб-инструментов/скан/ревью | `AC-SEC-01/02/03/04/05`, `AC-TOOL-001`, отчёты |
 | `REQ-TOOL-001..004`, `AC-TOOL-001` | unit/CLI/TUI/интеграционные тесты встроенных веб-инструментов (mock поиск/HTTP/DNS, выкл. по умолчанию, `/web on|off`, SSRF/лимиты/прокси/redaction) | тесты, протокол приёмки |
+| `REQ-IDX-001..006`, `REQ-SEC-052`, `AC-IDX-001` | unit/CLI/интеграционные тесты `internal/idx`/`internal/cmd`/`internal/tools`/`internal/perm`/`internal/core` (AST/секции, симлинки/секреты, права кэша, автосвежесть, 200 тыс. строк, MCP stdio + `pkg/mcp`) | тесты, протокол `0055.workspace-index.md` |
 | `REQ-OBS-001` | тесты `--version`/doctor/лог | `AC-OBS-01` |
 | `REQ-AGENT-001/003` | mock-LLM сценарий/лимиты, выбор модели субагента | `AC-AGENT-01`, протокол |
 | `REQ-UX-001`, `AC-UX-001` | чек-лист/протокол UX | `SPEC-Q` |

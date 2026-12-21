@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/azorg/we/internal/config"
+	"github.com/azorg/we/internal/idx"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
@@ -70,6 +71,7 @@ type doctorReport struct {
 	} `json:"redaction"`
 	SessionDir string      `json:"session-dir"`
 	Sandbox    string      `json:"sandbox"`
+	Idx        idx.Status  `json:"idx"`
 	MCP        []doctorMCP `json:"mcp,omitempty"`
 	Warnings   []string    `json:"warnings,omitempty"`
 }
@@ -190,6 +192,12 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 			rep.MCP = append(rep.MCP, entry)
 		}
 	}
+	// Workspace index cache state (no rebuild).
+	idxRoot := wd
+	if resolved, rerr := idx.FindRoot(wd); rerr == nil {
+		idxRoot = resolved
+	}
+	rep.Idx = idx.Inspect(idxRoot)
 	// Redaction.
 	rep.Redaction.Enabled = cfg.Redaction.EffectivePolicy() != config.RedactionPolicySend
 	rep.Redaction.Entities = len(cfg.Redaction.Entities)
@@ -223,6 +231,8 @@ func (doctorApp) Run(ctx context.Context, streams IO, args []string) int {
 		rep.Redaction.Enabled, rep.Redaction.Entities, rep.Redaction.Allowlist, rep.Redaction.Tags)
 	fmt.Fprintf(streams.Stdout, "permissions: path=%s rules=%d\n", rep.Permissions.Path, rep.Permissions.Rules)
 	fmt.Fprintf(streams.Stdout, "sandbox: %s\n", rep.Sandbox)
+	fmt.Fprintf(streams.Stdout, "idx: cache=%s state=%s files=%d decls=%d docs=%d packages=%d\n",
+		rep.Idx.Cache, rep.Idx.State, rep.Idx.Files, rep.Idx.Decls, rep.Idx.Docs, rep.Idx.Packages)
 	if len(rep.MCP) > 0 {
 		fmt.Fprintln(streams.Stdout, "mcp:")
 		for _, m := range rep.MCP {

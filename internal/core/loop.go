@@ -441,7 +441,7 @@ func askApprovalDetailed(ctx context.Context, opts Options, call llm.ContentBloc
 // "read" for read/grep/find/ls, "write" for write/edit, or "" otherwise.
 func DirectoryCapability(tool string) string {
 	switch tool {
-	case "read", "grep", "find", "ls":
+	case "read", "grep", "find", "ls", "idx":
 		return "read"
 	case "write", "edit":
 		return "write"
@@ -452,12 +452,12 @@ func DirectoryCapability(tool string) string {
 
 // DirectoryGrantPlan normalizes a tool call resource into a directory glob
 // pattern ("dir/**", or "*" for the workspace root) and the list of tools
-// sharing that capability. Read grants cover read/grep/find/ls; write grants
-// cover write/edit. Other tools cannot receive directory grants.
+// sharing that capability. Read grants cover read/grep/find/ls/idx; write
+// grants cover write/edit. Other tools cannot receive directory grants.
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool) {
 	switch DirectoryCapability(tool) {
 	case "read":
-		allowTools = []string{"read", "grep", "find", "ls"}
+		allowTools = []string{"read", "grep", "find", "ls", "idx"}
 	case "write":
 		allowTools = []string{"write", "edit"}
 	default:
@@ -496,7 +496,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 // modeAllows enforces non-interactive mode policy when no rule matches.
 func modeAllows(mode PermissionMode, name string) bool {
 	switch name {
-	case "read", "grep", "find", "ls":
+	case "read", "grep", "find", "ls", "idx":
 		return mode == PermissionAsk || mode == PermissionAcceptEdits || mode == PermissionFullAccess
 	case "write", "edit":
 		return mode == PermissionAcceptEdits || mode == PermissionFullAccess

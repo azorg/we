@@ -229,7 +229,7 @@ type ContentItem struct {
 ```
 
 <a name="HTTPClient"></a>
-## type [HTTPClient](<http.go#L24-L34>)
+## type [HTTPClient](<http.go#L25-L35>)
 
 HTTPClient is a Streamable HTTP MCP client using JSON-RPC 2.0 over POST
 with application/json or text/event-stream responses.
@@ -249,7 +249,7 @@ type HTTPClient struct {
 ```
 
 <a name="StartHTTP"></a>
-### func [StartHTTP](<http.go#L37-L57>)
+### func [StartHTTP](<http.go#L38-L40>)
 
 StartHTTP creates an HTTP MCP client for server.
 
@@ -258,7 +258,7 @@ func StartHTTP(server Server) (*HTTPClient, error)
 ```
 
 <a name="HTTPClient.CallTool"></a>
-### func (*HTTPClient) [CallTool](<http.go#L267-L279>)
+### func (*HTTPClient) [CallTool](<http.go#L353-L365>)
 
 CallTool calls tools/call with arguments.
 
@@ -267,7 +267,7 @@ func (c *HTTPClient) CallTool(ctx context.Context, name string, args map[string]
 ```
 
 <a name="HTTPClient.Close"></a>
-### func (*HTTPClient) [Close](<http.go#L60-L65>)
+### func (*HTTPClient) [Close](<http.go#L142-L147>)
 
 Close marks the client closed. Streamable HTTP servers keep no local process.
 
@@ -276,7 +276,7 @@ func (c *HTTPClient) Close() error
 ```
 
 <a name="HTTPClient.Initialize"></a>
-### func (*HTTPClient) [Initialize](<http.go#L228-L253>)
+### func (*HTTPClient) [Initialize](<http.go#L314-L339>)
 
 Initialize performs the MCP initialize handshake and returns server info.
 
@@ -285,7 +285,7 @@ func (c *HTTPClient) Initialize(ctx context.Context) (ServerInfo, error)
 ```
 
 <a name="HTTPClient.ListTools"></a>
-### func (*HTTPClient) [ListTools](<http.go#L256-L264>)
+### func (*HTTPClient) [ListTools](<http.go#L342-L350>)
 
 ListTools calls tools/list.
 

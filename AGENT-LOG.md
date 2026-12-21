@@ -5801,3 +5801,64 @@
   `TestApprovalTrustMenuFlowAndManageMenu` (новый инструмент `idx`) —
   к этому изменению не относится.
 - Push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-018: индекс рабочего пространства `we` (`internal/idx`, `we idx`, инструмент `idx`, `we idx mcp`; план 0088)
+
+- Закрыт `TD-018` (P1, план `0088` S1–S5 в объёме `we`). Сделано:
+  `internal/idx` (stdlib: Go AST-объявления `go/parser`/`go/ast`,
+  md/txt/man заголовки/секции, карта пакетов; JSON-кэш `schema_version=1`
+  вне git `${XDG_CACHE_HOME:-~/.cache}/we-idx/<hash>.json`, файл 0600,
+  каталог 0700, атомарная запись, `O_NOFOLLOW`, лимиты; симлинки,
+  двоичные файлы и секретные файлы не индексируются, редакция
+  PEM/токенов/`password|secret|token|api_key|authorization`/`Bearer`);
+  автосвежесть `LoadFresh` по размеру+`mtime`+git HEAD с инкрементальной
+  пересборкой; CLI `we idx build|check|stats|search|sym|refs|file|map|docs|mcp`
+  (`--root`/`--json`/`--limit`, `--maps` → `doc/ai/index`), справка и
+  дерево `SPEC-W`; read-only инструмент агента `idx` (схема, лимиты,
+  `IsError`, `no matches`, `read-all`/`all`/dir-гранты в `internal/perm`,
+  `internal/core`, TUI/config choices); stdio MCP `we idx mcp`
+  (JSON-RPC 2.0: `initialize` с эхом `protocolVersion`,
+  `notifications/initialized`, `ping`, `tools/list`, `tools/call`,
+  7 инструментов, `isError`, коды `-32700/-32600/-32601/-32602`); строка
+  и JSON-поле `we doctor` состояния кэша; удалён `tools/weidx`,
+  `make index` → `we idx build --maps`, `make index-test` →
+  `go test ./internal/idx`; скилы `context-index`/`index-search` и
+  `AGENTS.md` переписаны на `we idx`.
+- Спецификация: `REQ-IDX-001..006`, `REQ-SEC-052`, `AC-IDX-001`;
+  `SPEC.md` §4.7, `SPEC-D` §2.3/§2.4d, `SPEC-F` §2.3/§3, `SPEC-H`,
+  `SPEC-Q`, `SPEC-R`, `SPEC-W`, `TRACE-MAP.tsv`/`TRACE.tsv` (PASS),
+  `doc/ai/quality/EVIDENCE.tsv`; руководства RU/EN, FAQ, man `we.1`/
+  `we.ru.1`.
+- Тесты: `internal/idx` (фикстуры Go+md, симлинки, секреты, права кэша
+  0600/0700, `O_NOFOLLOW`, свежесть правка/добавление/удаление, git HEAD,
+  `TestPerformanceGuards` 201 080 строк, `TestServeMCPProtocol`,
+  `TestMCPWithClient` через `pkg/mcp`, `TestInspectStates`),
+  `internal/cmd` (`TestMain_IdxCLI/Help/MCP`, `TestMain_DoctorIdxState`),
+  `internal/tools` (`TestBuiltinIdxTool*`), `internal/perm`/`internal/core`
+  (read-only класс, обновлены счётчики read-all/all).
+- Замеры (протокол `doc/ai/qa/0055.workspace-index.md`): «до» (`weidx`)
+  0,257 с/826 903 Б/5100 decls/490 docs/34 pkgs, CLI p95 37,7 мс; «после»
+  (P1 `we`) 0,178 с/1 602 028 Б/1045 files/5172 decls/4632 sections/490
+  docs/36 pkgs, CLI медиана 23,7 мс p95 51,5 мс, in-process медиана
+  17,8 мс p95 45,45 мс (≤50 мс — PASS); стенд 200 тыс. строк: сборка
+  35 мс, кэш 125 881 Б, p95 7,96 мс; полнота `refs` ≥ grep-базы 5/5.
+- Гейты: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./internal/idx ./internal/tools ./internal/perm ./internal/core
+  ./internal/config ./pkg/mcp -count=1` PASS;
+  `go test ./internal/cmd -run 'TestMain_Idx|TestMain_DoctorIdx'` PASS;
+  `go test -race ./internal/idx -count=1` PASS; `make blanklines-check`
+  (555 файлов), `trace-check`, `confdocs-check`, `docs-i18n-check`,
+  `glossary-check`, `man-check`, `commands-check`, `command-map-check`,
+  `code-docrefs`, `secdev-check`, `sast-gate`, `safe-go-scan`,
+  `readme-check`, `index-test` — PASS; `debt_check.py --check` — только
+  существующие DB-04 (TD-024, активный долг 12 > 3); `make check` доходит
+  до `debt-check` и останавливается на этих DB-04; `go vet`/`go test ./...`
+  по всему дереву упирается только в чужой WIP-артефакт другой сессии
+  `build/metric-order/stage` (`undefined: session`) — к TD-018 не
+  относится; `internal/tui`, `e2e`, `pkg/mcp`, `internal/idx`,
+  `internal/cmd`, `tui-tmux-check` (59/59) — PASS.
+- Остаток: S4/S5 вне репозитория `we` — A/B агента с индексом/без
+  (протокол плана 0087, `TD-017`), пилоты P2…P5 (удаление локальных
+  индексаторов, замеры, `AGENTS.md`/скилы, отчёт `ai-rnd`) и adoption
+  opencode/pi/codewhale — `TD-019` (в работе; честно, не выполнялось в
+  этом репозитории). Push не выполнялся (`D-07`).

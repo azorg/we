@@ -41,8 +41,8 @@ func DirectoryCapability(tool string) string
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
     DirectoryGrantPlan normalizes a tool call resource into a directory glob
     pattern ("dir/**", or "*" for the workspace root) and the list of tools
-    sharing that capability. Read grants cover read/grep/find/ls; write grants
-    cover write/edit. Other tools cannot receive directory grants.
+    sharing that capability. Read grants cover read/grep/find/ls/idx; write
+    grants cover write/edit. Other tools cannot receive directory grants.
 
 func FormatRedactionCandidate(c RedactionCandidateSummary) string
     FormatRedactionCandidate renders one candidate summary for CLI/TUI prompts:
@@ -337,7 +337,8 @@ type Options struct {
 
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
-	// context*, provider_*, tool_*); nil disables extension dispatch.
+	// context*, provider_*, tool_*, subagent_start/end); nil disables
+	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;

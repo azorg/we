@@ -371,11 +371,11 @@ CLI; настройки и правила можно смотреть и мен�
 | Режим | Что разрешено без подтверждения | Когда использовать |
 |---|---|---|
 | `chat` (по умолчанию) | ничего; каждый инструмент требует явного правила или подтверждения | первое знакомство, недоверенные проекты |
-| `ask` | чтение в workspace (`read`, `grep`, `find`, `ls`) | исследование и чтение кода |
+| `ask` | чтение в workspace (`read`, `grep`, `find`, `ls`, `idx`) | исследование и чтение кода |
 | `accept-edits` | чтение и правка файлов (`write`, `edit`) в workspace | активная работа с кодом, команды под подтверждением |
 | `full-access` | все инструменты, подтверждения и guardrails обходятся (кроме managed policy) | только осознанно, в изолированном окружении |
 | `all` | то же, что `full-access` | краткая директива-алиас `full-access` |
-| `read-all` | то же, что `ask`: все операции чтения (`read`, `grep`, `find`, `ls`) без подтверждения, запись/команды требуют подтверждения | краткая директива-алиас `ask` |
+| `read-all` | то же, что `ask`: все операции чтения (`read`, `grep`, `find`, `ls`, `idx`) без подтверждения, запись/команды требуют подтверждения | краткая директива-алиас `ask` |
 
 Режим задаётся так:
 
@@ -401,7 +401,7 @@ CLI; настройки и правила можно смотреть и мен�
 Когда выбранный режим или правило требует подтверждения, TUI открывает
 общее меню доверия с `[approval] allow <инструмент> "<ресурс>"?`:
 
-- доступ: для `read/grep/find/ls` выберите `r` только чтение или `w`
+- доступ: для `read/grep/find/ls/idx` выберите `r` только чтение или `w`
   чтение+запись; для `write/edit` чтение+запись выбирается автоматически;
   для `bash` shell выбирается автоматически (шага файлов нет);
 - область: `1` разово (только текущий вызов), `2` сессия,
@@ -421,7 +421,7 @@ CLI; настройки и правила можно смотреть и мен�
 - `2` сессия — правило в памяти до конца сессии.
 - `3` проект — правило для текущего workspace в `~/.we/permissions.yaml`.
 - `4` глобально — правило для всех проектов пользователя.
-- `r` только чтение — `read/grep/find/ls`; `w` чтение+запись — они же
+- `r` только чтение — `read/grep/find/ls/idx`; `w` чтение+запись — они же
   плюс `write/edit`; `b` shell — `bash`.
 - Для `r`/`w` с областью `2`/`3`/`4`: `c` разрешает только точный ресурс
   из запроса (например, `src/a.txt` или `src`), без других файлов и
@@ -462,10 +462,10 @@ CLI; настройки и правила можно смотреть и мен�
 `we permissions read-all` и `we permissions all` (те же имена
 работают как аргумент `allow`/`deny`/`revoke` и в TUI
 `/permissions read-all`/`all`).
-`read-all` раскрывается в `allow`-правила для `read`, `grep`, `find`, `ls`
+`read-all` раскрывается в `allow`-правила для `read`, `grep`, `find`, `ls`, `idx`
 с ресурсом `**` (все файлы и подкаталоги workspace); `all` — для всех
 встроенных инструментов (`read`, `write`, `edit`, `bash`, `grep`, `find`,
-`ls`) с `**`. Область задаётся `--scope session|project|user` (по
+`ls`, `idx`) с `**`. Область задаётся `--scope session|project|user` (по
 умолчанию `project`); `revoke read-all`/`all` удаляет такие правила,
 `deny` создаёт запреты. Guard hard-deny (секреты, защищённые пути,
 повышение привилегий) и managed policy продолжают действовать; для
@@ -503,7 +503,7 @@ we permissions deny bash "rm -rf *"
 we permissions revoke bash "git status *"
 we permissions reset --scope project
 we permissions mode full-access     # или chat|ask|read-all|accept-edits|full-access|all
-we permissions read-all             # read/grep/find/ls на все файлы и подкаталоги
+we permissions read-all             # read/grep/find/ls/idx на все файлы и подкаталоги
 we permissions all --scope session  # все встроенные инструменты на файлы и подкаталоги
 we permissions revoke read-all
 ```
@@ -868,7 +868,7 @@ stdin построчный/regular-редактор поддерживает п�
 (http(s) URL или исполняемый файл stdio) и продолжает обычным потоком
 `add`, `/mcp edit` и `/mcp remove` показывают список существующих
 серверов, `/permissions allow` и `/permissions deny` предлагают
-инструменты (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`,
+инструменты (`read`, `write`, `edit`, `bash`, `grep`, `find`, `ls`, `idx`,
 `read-all`, `all`), а `/permissions revoke` показывает существующие
 правила; `Esc` всегда отменяет без записи, а `TAB`-дополнение предлагает
 те же значения (никогда — глаголы `get`/`set`).
@@ -1106,6 +1106,32 @@ capability-API (`we.fs`, `we.exec`, `we.secrets`, `we.config`, `we.net`,
 Подробное описание обоих способов, форматов и примеров — в
 [руководстве автора расширений](extensions.ru.md).
 
+## Индекс рабочего пространства
+
+`we` строит локальный индекс рабочего пространства (объявления Go через
+go/parser и go/ast; заголовки и секции Markdown/текст/man; карта
+пакетов) без внешних зависимостей. JSON-кэш лежит вне git в
+`${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json` (режим 0600,
+schema_version) и обновляется сам по размеру/`mtime` файлов и git HEAD
+перед каждым запросом — ручной шаг `make index` не требуется.
+
+- CLI: `we idx build|check|stats|search <text>|sym <name>|refs <name>|file <path>|map [filter]|docs [filter]|mcp`; опции `--root DIR`, `--json`, `--limit N` (по умолчанию 200, максимум 500), `build --maps` пересобирает `doc/ai/index/{PACKAGES,DOCS,README}.txt`.
+- Вывод: объявления и секции — компактные диапазоны `path:start-end`, упоминания — `path:line`; `we idx check` возвращает 1 при отсутствии/устаревании кэша, ошибки использования — 2.
+- Встроенный инструмент агента `idx` (только чтение): действия `search|sym|refs|file|map|docs|stats`, вход `action`/`query`/`limit`; входит в read-only класс прав (`ask`/`accept-edits`/`full-access`, директивы `read-all`/`all`, read-гранты каталогов).
+- Другие агенты: `we idx mcp` запускает stdio JSON-RPC 2.0 MCP-сервер (`initialize` с эхом protocolVersion, `ping`, `tools/list`, `tools/call`) с инструментами `search|symbol|refs|file|map|docs|stats` и без сетевых портов; открытый JSON-кэш можно читать и напрямую.
+- Безопасность: симлинки, двоичные файлы и секретные файлы не индексируются; секретоподобные значения редактируются в выводе CLI/JSON/инструмента/MCP; кэш 0600/0700, записывается атомарно и читается с O_NOFOLLOW.
+- `we doctor` и `we idx stats` показывают состояние кэша, schema_version и счётчики.
+- Лимиты и критерии: сборка ≤2 с на ≤200 тыс. строк, кэш ≤5 МБ на 100 тыс. строк, p95 запроса in-process ≤50 мс; размеры вывода и запроса ограничены.
+
+```bash
+we idx build
+we idx search "workspace index"
+we idx sym ServeMCP
+we idx refs ParseDirective
+we idx check
+we idx mcp
+```
+
 ## Справка и man
 
 ```bash
@@ -1198,6 +1224,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we session ...` | `list/show/export/import/delete/fork/rename` |
 | `we ext ...` | `new/lint/test/pack/install/export/import/list/enable/disable/uninstall/keygen` |
 | `we doctor` | диагностика конфигурации, провайдеров, прав и путей |
+| `we idx ...` | индекс рабочего пространства: `build/check/stats/search/sym/refs/file/map/docs/mcp` (автообновляемый кэш вне git) |
 | `we help [команда]` | полная справка |
 
 ### Основные опции

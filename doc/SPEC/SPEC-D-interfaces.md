@@ -63,7 +63,8 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
 | `update` | обновление `we`/расширений/каталога моделей (`--extensions`, `--models`, `--all`, `--force`, `--self`) |
 | `list` | список установленных источников/расширений |
 | `install/remove/uninstall` | алиасы управления расширениями/пакетами |
-| `doctor` | диагностика (`--json`, `--probe-local`, `--probe-api`, без секретов) |
+| `doctor` | диагностика (`--json`, `--probe-local`, `--probe-api`, без секретов; строка/поле `idx` — состояние кэша индекса) |
+| `idx` | индекс рабочего пространства: `build [--maps]`, `check`, `stats`, `search <text>`, `sym <name>`, `refs <name>`, `file <path>`, `map [filter]`, `docs [filter]`, `mcp` (stdio MCP-мост) |
 | `version` | вывод версии и метаданных сборки |
 | `help` | справка/`--help` |
 
@@ -251,6 +252,57 @@ glob/`*`, `:thinking`. `--tools`: allowlist или только `+name/-name`
   `kind`, `count`, `previews`) и ответ `mask|send|cancel` + `scope` без
   сырых значений; маскирование
   действует для всех провайдеров/режимов.
+
+### 2.4d. Индекс рабочего пространства и MCP-мост (`we idx`, D-127/D-128)
+
+- **Хранилище.** Кэш индекса — JSON `schema_version` (1) вне
+  репозитория: `${XDG_CACHE_HOME:-~/.cache}/we-idx/<workspace-hash>.json`
+  (`WEIDX_CACHE` переопределяет каталог), файл 0600, каталог 0700,
+  атомарная запись через временный файл, чтение с `O_NOFOLLOW`.
+  Содержимое: `root`, `module`, `commit` (git HEAD), `built`, `files`
+  (путь/размер/`mtime_ns`/kind/строки/пакет/импорты), `decls`
+  (имя/вид `func|method|type|const|var`/получатель/файл/строка/конец/doc),
+  `sections` (путь/заголовок/уровень/начало/конец), `docs`
+  (путь/строки/заголовок), `pkgs` (импорт-путь/файлы/тесты/строки/импорты).
+  Формат открытый: другие агенты MAY читать кэш самостоятельно.
+- **Свежесть.** Перед запросом сверяются снимок файлов (размер+`mtime`)
+  и git `HEAD`; отсутствие/устаревание/другой `schema_version`
+  пересобирает индекс инкрементально автоматически (ручной `make index`
+  нужен только для статических карт `doc/ai/index/`).
+- **CLI.** `we idx build [--maps] | check | stats | search <text> | sym
+  <name> | refs <name> | file <path> | map [filter] | docs [filter] | mcp`;
+  общие опции `--root DIR`, `--json`, `--limit N` (по умолчанию 200,
+  максимум 500); коды возврата: `0` — успех, `1` — нет попаданий /
+  кэш устарел/отсутствует / ошибка выполнения, `2` — ошибка
+  использования/аргументов. `build` печатает сводку (`files/decls/docs/
+  packages`, путь кэша), `--maps` пересобирает
+  `doc/ai/index/{PACKAGES,DOCS,README}.txt`. `check` проверяет без
+  пересборки; `stats` печатает состояние/`schema_version`/размеры.
+  Вывод попаданий: объявления/секции/документы — компактный
+  `path:start-end`, упоминания (`refs`) — `path:line` с текстом строки;
+  `map` — строка пакета (`files=`, `tests=`, `lines=`); `docs` — документ.
+  Секретоподобные значения редактируются; симлинки/двоичные файлы/секретные
+  файлы не индексируются; `we doctor` показывает состояние кэша.
+- **Инструмент агента `idx`.** Read-only инструмент по умолчанию (набор
+  `read`/`grep`/`find`/`ls`/`idx`/...), вход: `action`
+  (`search|sym|refs|file|map|docs|stats`), `query`, `limit`; вывод —
+  компактный текст `path:start-end`/`path:line` с лимитом размера;
+  ошибки валидации/действия — результат с `IsError=true`; нет
+  попаданий — `no matches`; права: `read-all`/`all`-директивы,
+  read-гранты каталогов, режимы `ask|accept-edits|full-access`.
+- **MCP-мост `we idx mcp`.** stdio, JSON-RPC 2.0, по одному JSON-объекту
+  на строку, без сетевых портов. Методы: `initialize` (результат:
+  `protocolVersion` — эхо версии протокола клиента или `2024-11-05`,
+  `capabilities.tools`, `serverInfo` `{name: "we-idx", version}`),
+  `notifications/initialized` (без ответа), `ping` (`{}`), `tools/list`,
+  `tools/call`. Инструменты: `search {query, limit?}`, `symbol {name,
+  limit?}`, `refs {name, limit?}`, `file {path, limit?}`, `map {filter?}`,
+  `docs {filter?}`, `stats {}`. Результат `tools/call`:
+  `{content:[{type:"text",text}], isError}`; неизвестный инструмент /
+  неверные аргументы — `isError=true`; ошибки протокола — JSON-RPC коды
+  (`-32700` разбор, `-32600` запрос, `-32601` метод, `-32602` параметры).
+  Ограничения: `limit` ≤500, размер текста ≤64 KiB (`...[truncated]`),
+  размер запроса ≤1 MiB.
 
 ### 2.5. Совместимость флагов/расширений
 

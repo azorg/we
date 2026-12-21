@@ -118,8 +118,8 @@ func DirectoryCapability(tool string) string
 
 DirectoryGrantPlan normalizes a tool call resource into a directory glob
 pattern ("dir/**", or "*" for the workspace root) and the list of tools
-sharing that capability. Read grants cover read/grep/find/ls; write grants
-cover write/edit. Other tools cannot receive directory grants.
+sharing that capability. Read grants cover read/grep/find/ls/idx; write
+grants cover write/edit. Other tools cannot receive directory grants.
 
 ```go
 func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTools []string, ok bool)
@@ -537,7 +537,7 @@ type Hooks struct {
 ```
 
 <a name="Loop"></a>
-## type [Loop](<interface.go#L502-L505>)
+## type [Loop](<interface.go#L503-L506>)
 
 Loop is the agent-loop component contract.
 
@@ -561,7 +561,7 @@ type MessagesClient interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L354-L499>)
+## type [Options](<interface.go#L354-L500>)
 
 Options configures one agent loop run.
 
@@ -610,7 +610,8 @@ type Options struct {
 
 	// ExtensionEvent receives extension lifecycle/agent/tool events per
 	// SPEC-D 5.6 (before_agent_start, agent_start/end, turn_*, message_*,
-	// context*, provider_*, tool_*); nil disables extension dispatch.
+	// context*, provider_*, tool_*, subagent_start/end); nil disables
+	// extension dispatch.
 	ExtensionEvent func(name string, payload map[string]any)
 
 	// Permissions evaluates explicit allow/ask/deny rules for the workspace;
