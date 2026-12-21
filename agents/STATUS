@@ -1,1 +1,1 @@
-DONE agent 2026-12-21T17:00:53Z BUG 0066 fixed: editor input history split into prompt and slash-command streams (TUI + line mode), SPEC REQ-TUI-012/SPEC-T 2.1.4, unit tests + cli/tui PTY/tmux PASS; commit dfb0604; no push (D-07)
+DONE agent 2026-12-21T17:20:32Z BUG 0060/0061/0062/0063 fixed (ADR-0037, D-126): status effective-source, --redaction-policy run override, explicit headless ask error, numeric literal ctxCheck, ask previews; tests + make check PASS; commit c06c54f; no push (D-07)
