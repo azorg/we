@@ -157,12 +157,12 @@ def rule_rows(lines, width):
     return rows
 
 
-def rule_style(line):
-    """Return the SGR prefix painted on a rule line (before the first glyph)."""
-    idx = line.find("\u2500")
-    if idx <= 0:
-        return ""
-    return line[:idx]
+FG_SGR_RE = re.compile(r"(?:38;5;\d+|38;2;\d+;\d+;\d+|3[0-7]|9[0-7])")
+
+
+def rule_fg_codes(line):
+    """Return foreground SGR codes found on a rendered rule line."""
+    return set(FG_SGR_RE.findall(line))
 
 
 def is_rule_line(line, width):
@@ -2775,9 +2775,11 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(all(visible_len(l) <= 80 for l in lines), "UI-047 main subagent layout wider than 80")
             ansi_lines = tmux.capture(session, ansi=True)
             main_rules = rule_rows(ansi_lines, 80)
-            main_rule_style = rule_style(ansi_lines[main_rules[0]]) if main_rules else ""
-            check(len(main_rules) == 2 and main_rule_style != "",
-                  f"UI-047 main editor rules must be painted with the rule color: rows={main_rules}, style={main_rule_style!r}")
+            main_rule_fg = set()
+            for row in main_rules:
+                main_rule_fg |= rule_fg_codes(ansi_lines[row])
+            check(len(main_rules) == 2 and main_rule_fg != set(),
+                  f"UI-047 main editor rules must be painted with the rule color: rows={main_rules}, fg={main_rule_fg!r}")
             tmux.send(session, key="M-a")
             lines = tmux.wait_until(
                 session,
@@ -2811,9 +2813,9 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             check(strip_ansi(lines[sep]).startswith("─ expand "),
                   f"UI-047 collapsed prompt rule must be labeled expand: {strip_ansi(lines[sep])!r}")
             ansi_lines = tmux.capture(session, ansi=True)
-            obs_sep_style = rule_style(ansi_lines[sep]) if sep < len(ansi_lines) else ""
-            check(obs_sep_style == main_rule_style,
-                  f"UI-047 observation separator color must match the main editor rule: sep={obs_sep_style!r}, main={main_rule_style!r}")
+            obs_sep_fg = rule_fg_codes(ansi_lines[sep]) if sep < len(ansi_lines) else set()
+            check(obs_sep_fg == main_rule_fg,
+                  f"UI-047 observation separator color must match the main editor rule: sep={obs_sep_fg!r}, main={main_rule_fg!r}")
             check(tab_row == sep + 1,
                   f"UI-047 observation separator must sit directly above the tab bar: sep={sep}, tab={tab_row}")
             check(tab_row == len(lines) - 3,

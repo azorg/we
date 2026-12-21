@@ -882,6 +882,68 @@ func TestSubagentPromptPanelToggleMouseAndLayout(t *testing.T) {
 	}
 }
 
+// TestSubagentSeparatorRuleUsesEditorRuleColor pins REQ-TUI-004: the
+// observation separator and prompt panel rules use the same rule theme token
+// as the main window editor rules, not the footer token.
+func TestSubagentSeparatorRuleUsesEditorRuleColor(t *testing.T) {
+	s := newSubagentTestSession(t)
+	th, _ := LookupTheme("dark")
+	th.Rule = "38;5;214;1"
+	th.Footer = "38;5;250;48;5;235"
+	th.Muted = "38;5;244"
+	s.theme = th
+	s.colors = true
+	startSubagent(t, s, core.SubagentInfo{ID: "s1", Role: "helper", Prompt: "inspect the repository"})
+	render := func(tab string) []string {
+		t.Helper()
+		s.selectSubagentTab(tab)
+		f, err := os.CreateTemp(t.TempDir(), "rule-color-*")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		s.renderRawAt(f, s.editBuffer, 80, 24)
+		return append([]string(nil), s.lastFrame...)
+	}
+	findRow := func(frame []string, want string) string {
+		t.Helper()
+		for _, ln := range frame {
+			if strings.Contains(ln, want) {
+				return ln
+			}
+		}
+		t.Fatalf("row containing %q missing in frame: %q", want, frame)
+		return ""
+	}
+	rulePaint := "\x1b[" + th.Rule + "m"
+	footerPaint := "\x1b[" + th.Footer + "m"
+	mainRule := findRow(render(""), "────")
+	if !strings.Contains(mainRule, rulePaint) {
+		t.Errorf("main editor rule is not painted with rule color %q: %q", th.Rule, mainRule)
+	}
+	collapsed := findRow(render("s1"), "─ expand ")
+	if !strings.Contains(collapsed, rulePaint) {
+		t.Errorf("observation separator does not use rule color %q: %q", th.Rule, collapsed)
+	}
+	if strings.Contains(collapsed, footerPaint) {
+		t.Errorf("observation separator still uses footer color %q: %q", th.Footer, collapsed)
+	}
+	s.handleKeyName(context.Background(), "alt+down", 0, nil)
+	if !s.subPromptExpanded {
+		t.Fatal("Alt+Down did not expand the prompt panel")
+	}
+	expanded := render("s1")
+	for _, label := range []string{"─ prompt ", "─ hide "} {
+		row := findRow(expanded, label)
+		if !strings.Contains(row, rulePaint) {
+			t.Errorf("prompt panel rule %q does not use rule color %q: %q", label, th.Rule, row)
+		}
+		if strings.Contains(row, footerPaint) {
+			t.Errorf("prompt panel rule %q still uses footer color %q: %q", label, th.Footer, row)
+		}
+	}
+}
+
 func TestSubagentCloseFinishedTabs(t *testing.T) {
 	s := newSubagentTestSession(t)
 	finish := func(id, role, status string) {

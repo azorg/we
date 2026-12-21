@@ -5663,3 +5663,30 @@
   `/permissions unset`, `/models unset` по-прежнему требуют путь (листья
   шаблонные — `INV-CFG-002`/TD-028, план 0090); `/mcp add` ведёт имя и
   endpoint, остальные поля — явной формой. Push не выполнялся (`D-07`).
+
+- По сообщению Автора («BUG. Цвет вертикальных линий разделения истории и
+  футера (промпта) на вкладке субагентов не совпадает с цветом на главном
+  окне. Нужно выровнять.») исправлен BUG 0071: разделительная линейка
+  наблюдения (`─ expand ─…`/`─ hide ─…`) и верхняя линейка панели промпта
+  (`─ prompt ─…`) красились `footer`-токеном (общий цикл покраски
+  `footerLines` и явный `Paint(..., s.footerCode(), ...)`), тогда как
+  линейки редактора main красятся `rule`-токеном (`SPEC-T` §2.1.4,
+  `REQ-TUI-004`).
+- Код: `internal/tui/tui.go` (`renderRawAt`) — разделитель наблюдения
+  пакуется в `Paint(..., s.ruleCode(), s.colors)`, верхняя линейка панели
+  промпта красится `s.ruleCode()`; формат/позиция/hit-зоны/plain не
+  менялись.
+- SPEC/ADR: `doc/SPEC/SPEC.md` (`REQ-TUI-034`, `REQ-TUI-035`) и
+  `doc/SPEC/SPEC-T-tui-pi-parity.md` (§2.1.9 б/д) — цвет линеек `rule`
+  темы (как линейки редактора §2.1.4); `doc/ai/adr/0026-subagent-observation.md`
+  синхронизирован; `doc/ai/qa/TUI-CHECKS.tsv` (`UI-047`) дополнен
+  ожиданием цвета; `scripts/tui-tmux-test.py` (`UI-047`) сверяет
+  SGR разделителя с линейкой редактора main (`rule_fg_codes`,
+  `capture-pane -e`).
+- Регресс: `internal/tui/subagent_test.go`
+  `TestSubagentSeparatorRuleUsesEditorRuleColor` (main-линейка,
+  `expand`, `prompt`, `hide` на теме с `rule != footer`); до фикса FAIL
+  (проверено временным откатом `tui.go`), после PASS; `go test
+  ./internal/tui -count=1` — PASS.
+- Документы: `doc/ai/bugs/0071.subagent-separator-rule-color.md`.
+  Push не выполнялся (`D-07`).

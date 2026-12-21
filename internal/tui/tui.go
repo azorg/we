@@ -2375,7 +2375,9 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				label = "hide"
 			}
 			sepOffset = len(dock)
-			dock = append(dock, subagentPromptRuleLine(cols, label))
+			// The observation separator uses the editor rule color so the
+			// line above the footer matches the main window (REQ-TUI-004).
+			dock = append(dock, Paint(subagentPromptRuleLine(cols, label), s.ruleCode(), s.colors))
 			inserted++
 		}
 		if tabLine != "" {
@@ -2705,7 +2707,8 @@ func (s *session) renderRawAt(out *os.File, input []rune, cols, rows int) {
 				pl = markdown.Truncate(pl, cols)
 			}
 			if i == 0 {
-				outRows = append(outRows, Paint(pl, s.footerCode(), s.colors))
+				// Prompt panel rules share the editor rule color (REQ-TUI-004).
+				outRows = append(outRows, Paint(pl, s.ruleCode(), s.colors))
 				continue
 			}
 			if s.colors && pl != "" {
