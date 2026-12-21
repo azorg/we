@@ -29,7 +29,7 @@ CLI — дополнительный интерфейс для сценарие�
 | Постановка задачи | ввод в редакторе TUI | `we run "<промпт>"`, `we -p "<промпт>"` |
 | Права и режим | `/config permissions`, `/config set config:permission-mode <режим>` | `we config permissions ...`, `we config set config:permission-mode <режим>`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
 | Доверие проекту | `/config trust` | `we config trust ...`, `--approve`/`--no-approve` |
-| Маскирование | `/config config redaction`, `/preview-request` | `we config config redaction ...`, `we run --preview-request` |
+| Маскирование | `/config redaction`, `/preview-request` | `we config redaction ...`, `we run --preview-request` |
 | MCP | `/config mcp` | `we config mcp ...` |
 | Ключи | `/config keys` | `we config keys ...` |
 | Сессии | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
@@ -121,7 +121,7 @@ we --version
 значения на TTY открывается интерактивный ввод с циклическим `TAB`, для
 секретных листьев — скрытый ввод; со значением — прямая запись),
 `we config show [ветка|ветка:путь|файл]`, `we config validate [цель]`,
-`we config reload`. Операции веток: `we config config
+`we config reload`. Операции неявной ветки `config`: `we config
 show|validate|reload|redaction ...`; `we config models
 list|add|edit|remove|provider|model|energy|calibrate`; `we config keys
 list|reset|--defaults|<action> <keys|default|disable>`; `we config mcp
@@ -285,7 +285,7 @@ limits:
   bash-max-output-bytes: 65536    # лимит вывода shell (буферизация с ограничением)
   read-max-bytes: 262144          # лимит инструмента read
   search-max-lines: 200           # лимит совпадений grep
-  llm-timeout-seconds: 90         # HTTP-таймаут провайдера
+  llm-timeout-seconds: 90         # провайдер: суммарный бюджет (не-streaming), ожидание заголовков/idle потока (streaming)
   extension-timeout-seconds: 5    # таймаут start/register/invoke расширений
   session-max-tokens: 0           # 0 = без лимита; остановка с явной ошибкой
   session-max-cost: 0             # 0 = без лимита (в настроенной валюте)
@@ -295,6 +295,13 @@ limits:
   bash-process-max: 0             # 0 = без лимита; ulimit -u для shell-команд
   bash-file-size-mb: 0            # 0 = без лимита; ulimit -f для записи shell
 ```
+
+`limits.llm-timeout-seconds` (или `timeout.requestMs`) задаёт суммарный
+бюджет не-streaming запроса, а для streaming — бюджет ожидания
+подключения/заголовков и простоя между событиями потока: активный поток с
+идущими дельтами не обрывается по суммарному времени; `timeout.connectMs`
+ограничивает подключение/TLS, `timeout.idleMs` — простой между событиями
+(0 = бюджет запроса).
 
 ## Запуск задач
 
@@ -343,7 +350,7 @@ CLI; настройки и правила можно смотреть и мен�
 Режим задаётся так:
 
 - в TUI: `/config set config:permission-mode <режим>` сохраняет и сразу
-  применяет режим (та же настройка доступна в ветке `/config config`);
+  применяет режим (та же настройка доступна в ветке `/config`);
 - в CLI: `we config permissions mode <режим>` и
   `we config set config:permission-mode <режим>` сохраняют
   `permission-mode`, `we run --permission-mode <режим>` и
@@ -619,9 +626,9 @@ TUI. Ошибка чтения или неверный файл политики
 (формат-сохраняющая подмена).
 
 ```bash
-we config config redaction status
-we config config redaction preview "mail alice@example.com path /home/alice/project"
-we config config redaction preview "use #hide[my-login] and \#hide[literal]"
+we config redaction status
+we config redaction preview "mail alice@example.com path /home/alice/project"
+we config redaction preview "use #hide[my-login] and \#hide[literal]"
 we config set config:redaction.markers.prefix "#["   # с предупреждением о Rust
 we config set config:redaction.markers.close "]"
 we config set config:redaction.markers.escape "\"
@@ -648,10 +655,10 @@ redaction:
     escape: "\\"
 ```
 
-В TUI: `/config config redaction status|preview TEXT`,
+В TUI: `/config redaction status|preview TEXT`,
 `/config get config:redaction.disable` (или `/config set
 config:redaction.disable true|false`; все листья `config:redaction.*`
-доступны в дереве `/config config`), `/preview-request`. Те же ключи
+доступны в дереве `/config`), `/preview-request`. Те же ключи
 доступны через `we config get/set/unset config:redaction.markers.*` и
 `config:redaction.style`; проектные настройки redaction только сужают
 пользовательские.
@@ -773,7 +780,7 @@ stdin построчный/regular-редактор поддерживает п�
 захват комбинации (`keybindings.yaml` создаётся при первом вызове);
 `/config auth` — статус/set/login/logout/check со скрытым вводом
 (явный вывод credential — только операциями `print-api-key`/
-`print-bearer-token`); `/config config redaction status|preview ...` и
+`print-bearer-token`); `/config redaction status|preview ...` и
 `/config get config:redaction.disable` — не меняющие настройку проверки;
 секретные листья `auth`/`mcp` в общем `get`/`show`/`list` не показываются.
 
@@ -1048,7 +1055,7 @@ man we           # doc/man/we.1 (EN), doc/man/we.ru.1 (RU)
 | `we tui` | интерактивный TUI (`fullscreen`/`regular`) |
 | `we version` | версия, git-хеш и время сборки |
 | `we config ...` | единое дерево: `get/set/unset <ветка:путь>`, `show\|validate\|reload`; файловые `init/path/migrate/edit/reset`; без аргументов на TTY — интерактивное дерево |
-| `we config config ...` | `show\|validate\|reload/redaction status\|preview` (настройки — листья `config:redaction.*`) |
+| `we config ...` | `show\|validate\|reload/redaction status\|preview` (настройки — листья `config:redaction.*`) |
 | `we config models ...` | мастер на TTY или с `--interactive`; `list/add/edit/remove/provider/model/energy/calibrate` |
 | `we config keys ...` | `list/reset/--defaults/<action> <keys\|default\|disable>`; на TTY — интерактивный редактор |
 | `we config mcp ...` | `list/add/edit/remove/enable/disable/expose/probe/call/login/logout` |

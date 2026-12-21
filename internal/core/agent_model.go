@@ -58,7 +58,7 @@ func (a *Agent) callProvider(ctx context.Context, outbound llm.Request, emit fun
 	}
 	callDur = time.Since(start)
 	if err != nil {
-		return nil, callDur, emitted, err
+		return resp, callDur, emitted, err
 	}
 	if textDec != nil {
 		if rest := textDec.Flush(); rest != "" {

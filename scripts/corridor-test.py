@@ -360,7 +360,7 @@ class Corridor:
             t.wait_text("Arguments:")
             self.append_artifact("TUI /help /config:\n" + "\n".join(t.capture()))
             t.send_line("/config")
-            t.wait_text("[config] config")
+            t.wait_text("[config] Configuration (config)")
             t.send_key("Tab")
             t.wait_text("→ 1)")
             self.append_artifact("TUI /config root after TAB:\n" + "\n".join(t.capture()))

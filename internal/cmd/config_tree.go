@@ -269,6 +269,7 @@ func runConfigTreeWithKeys(streams IO, svc *config.Service, startToken string, k
 	if out == nil {
 		out = io.Discard
 	}
+	top := session.Current().Path
 	filter := ""
 	view := session.View()
 	renderConfigView(out, view, kr.Interactive())
@@ -297,6 +298,13 @@ func runConfigTreeWithKeys(streams IO, svc *config.Service, startToken string, k
 			return 0
 		case "escape":
 			filter = ""
+			// Esc at the entry branch root closes the menu without exposing the
+			// service root with all branches (D-112/ADR-0028).
+			if !view.Editing && (view.Path == "" || session.Current() == tree.Root() || view.Path == top) {
+				session.Cancel()
+				fmt.Fprintln(out, "config cancelled")
+				return 0
+			}
 			view = session.Back()
 		case "enter":
 			filter = ""

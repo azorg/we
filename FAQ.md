@@ -127,7 +127,7 @@ tool call подставляется исходное значение. `#hide[.
   (`redaction.markers.{enabled,prefix,close,escape}`) или через дерево
   `we config set config:redaction.markers.<поле> <значение>` (в TUI —
   `/config set config:redaction.markers.<поле> <значение>`); статус и
-  предпросмотр — `we config config redaction status|preview ...`.
+  предпросмотр — `we config redaction status|preview ...`.
   `#[...]` доступно через `prefix: "#["`, но конфликтует с атрибутами
   Rust — по умолчанию не используется.
 - Стиль подмены: `redaction.style: placeholder` (по умолчанию — opaque
@@ -136,12 +136,12 @@ tool call подставляется исходное значение. `#hide[.
   `we config set config:redaction.style placeholder|surrogate`.
 - Отключение: `we config set config:redaction.disable true` (или
   `redaction.disable: true` в файле) с предупреждением и записью в аудит.
-- Предпросмотр: `we config config redaction preview "..."`,
+- Предпросмотр: `we config redaction preview "..."`,
   `we run --preview-request ...` (в TUI — `/preview-request ...`) — без
   отправки запроса провайдеру.
 - Управление тегами/типами/исключениями: `redaction.tags`,
   `redaction.entities`, `redaction.allowlist` (в дереве —
-  `config:redaction.*`); `we config config redaction status`.
+  `config:redaction.*`); `we config redaction status`.
 
 ### 9. Как сохраняются и продолжаются сессии?
 
@@ -323,7 +323,7 @@ recognized sensitive types.
   through the tree with
   `we config set config:redaction.markers.<field> <value>` (in the TUI:
   `/config set config:redaction.markers.<field> <value>`); status and
-  preview are available via `we config config redaction status|preview ...`.
+  preview are available via `we config redaction status|preview ...`.
   `#[...]` is available via `prefix: "#["` but conflicts with Rust
   attributes, so it is not the default.
 - Substitution style: `redaction.style: placeholder` (default — opaque
@@ -332,12 +332,12 @@ recognized sensitive types.
   `we config set config:redaction.style placeholder|surrogate`.
 - Disable: `we config set config:redaction.disable true` (or
   `redaction.disable: true` in the file) with a warning and an audit record.
-- Preview: `we config config redaction preview "..."`,
+- Preview: `we config redaction preview "..."`,
   `we run --preview-request ...` (in the TUI: `/preview-request ...`) —
   without sending to the provider.
 - Tags/types/exclusions: `redaction.tags`, `redaction.entities`,
   `redaction.allowlist` (tree leaves `config:redaction.*`);
-  `we config config redaction status`.
+  `we config redaction status`.
 
 ### 9. How are sessions saved and continued?
 

@@ -61,6 +61,9 @@ type ContentBlock struct {
 	// Input is raw JSON input for tool_use blocks.
 	Input json.RawMessage `json:"input,omitempty"`
 
+	// Textual marks a tool_use block normalized from model textual markup.
+	Textual bool `json:"-"`
+
 	// ToolUseID links a tool_result to a tool_use block.
 	ToolUseID string `json:"tool_use_id,omitempty"`
 

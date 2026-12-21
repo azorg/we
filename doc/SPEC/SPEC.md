@@ -193,6 +193,14 @@ pi/opencode/codewhale.
   `models`→`models.yaml`, `keys`→`keybindings.yaml`, `mcp`→`mcp.yaml`,
   `permissions`→`permissions.yaml`, `trust`→`trust.yaml`,
   `auth`→`auth.yaml`), далее секции → опции/элементы/операции → значения.
+  Ветка `config` (`config.yaml`) MUST быть неявной веткой по умолчанию:
+  корень `/config`/`we config` открывает её дерево, её операции и листья
+  адресуются без повторения токена `config` (`/config redaction
+  status|preview`, `we config redaction status`, `/config show`); токен
+  `config` как ветка ввода MUST быть удалён (`/config config ...`,
+  `we config config ...` — ошибка с подсказкой канонической формы без
+  исполнения); остальные ветки выбираются по имени (`/config models`,
+  `/config keys`, `/config auth` и т.п.).
   Путь к любому листу идёт только через ствол и ветку и совпадает в TUI,
   CLI и файле: `<ветка>:<путь-по-схеме>` (например `config:theme`,
   `config:limits.bash-timeout-ms`, `models:default-model`,
@@ -200,14 +208,18 @@ pi/opencode/codewhale.
   `keys:app.model.select`, `mcp:servers.<name>.url`,
   `permissions:user.rules[].effect`,
   `trust:decisions.<workspace>.decision`, `auth:entries.<provider>.type`).
-  - `/config`/`we config` без аргументов MUST открывать корень дерева;
-    пользователь, знающий только `/config` (или `we config`), MUST иметь
-    возможность с помощью `TAB`/`Enter`/`Esc` дойти до любой ветки,
-    секции, опции, элемента или значения без знания путей. На каждом
+  - `/config`/`we config` без аргументов MUST открывать корень дерева
+    (дерево `config.yaml`); пользователь, знающий только `/config` (или
+    `we config`), MUST иметь возможность с помощью `TAB`/`Enter`/`Esc`
+    дойти до любой секции, опции, элемента или значения ветки `config`
+    без знания путей; остальные ветки — по имени (`/config models`,
+    `/config keys`, `/config permissions`, `/config trust`,
+    `/config auth`, `/config mcp`). На каждом
     уровне дерева (ветка, секция, опция, элемент, значение) `TAB` (и
     `Shift+Tab` назад, где поддерживается) MUST циклически перебирать
     кандидатов с описанием и `(i/N)`, `Enter` — входить/применять,
-    `Esc` — возвращаться/отменять без записи; `TAB` также MUST работать
+    `Esc` — возвращаться/отменять без записи (на корне открытой ветки —
+    закрытие меню); `TAB` также MUST работать
     в строке команды по сегментам пути/значениям, не закрывая меню после
     первого кандидата и не добавляя принудительный пробел; отсутствие
     подсказок на любом уровне — дефект. Поведение `TAB`/`Enter`/`Esc`
@@ -1214,7 +1226,7 @@ pi/opencode/codewhale.
   (`we config set/get/unset config:http-proxy`, `we config models
   provider|model add|edit --proxy`, `we config models`
   (`--proxy`/`--provider-proxy`) и `/config`) и TUI (`/config`,
-  `/config config:http-proxy`, `/config set config:http-proxy`,
+  `/config get config:http-proxy`, `/config set config:http-proxy`,
   ветка `/config models`); TUI MUST показывать подсказку
   форматов `http://user:password@host:port` /
   `socks5://user:password@host:port`, анонимного варианта, портов по
@@ -1285,7 +1297,16 @@ pi/opencode/codewhale.
   только до получения первых байт/дельт ответа для HTTP 429/502/503/504 и
   сетевых ошибок: не более 2 повторов с экспоненциальным backoff и
   уважением `context`; после первой streaming-delta повтора нет; таймаут
-  по умолчанию 90s. Для usage/quota/rate-limit ошибок (`429`/`402`,
+  по умолчанию 90s: для не-streaming запроса — суммарный бюджет; для
+  streaming — бюджет подключения/TLS и ожидания заголовков, а также
+  idle-таймаут между событиями потока (активный streaming-ответ с идущими
+  дельтами MUST NOT обрываться по суммарному времени ответа; простой
+  дольше idle-бюджета MUST завершаться классифицированной ошибкой
+  timeout; отмена пользователем через `context` остаётся `context
+  canceled`/`aborted`). `timeout.requestMs`/`limits.llm-timeout-seconds`
+  задают этот бюджет, `timeout.connectMs` — подключение/TLS,
+  `timeout.idleMs` — простой между событиями (0 = бюджет запроса). Для
+  usage/quota/rate-limit ошибок (`429`/`402`,
   маркеры `usage limit`/`quota`/`billing` и др.) ядро MUST извлекать
   подсказку сброса (`Retry-After`, `retry-after-ms`, `x-ratelimit-reset*`,
   `anthropic-ratelimit-*-reset`, временные/длительностные маркеры в теле)
@@ -1374,42 +1395,53 @@ pi/opencode/codewhale.
   `WE_OFFLINE` MUST по-прежнему блокировать не-loopback цели до прокси.
   Проверка: `TestConfigResolveProxyPriority`, mock HTTP- и SOCKS5-прокси
   (авторизация/анонимно/ошибки), `AC-CFG-10`.
-- `REQ-LLM-016 (MUST)` **Текстовые tool-call конверты не завершают ход
-  молча.** Если ответ модели не содержит структурированных `tool_use`
-  блоков, но весь его текст (без учёта ведущих/замыкающих пробелов)
-  представляет собой распознаваемый текстовый конверт вызова
-  инструментов — XML `<tool_calls><tool_invoke name="..."><parameter
-  name="...">...</parameter></tool_invoke></tool_calls>` или DSML
-  `<｜DSML｜ calls><｜DSML｜ invoke name="..."><｜DSML｜ parameter
-  name="..." string="true">...</｜DSML｜ parameter></｜DSML｜ invoke>
-  </｜DSML｜ calls>` (полные `｜` U+FF5C; ASCII `<|DSML|` допускается), —
-  ядро MUST NOT принимать этот текст за финальный ответ и завершать ход:
-  валидные вызовы MUST нормализоваться в структурированные `tool_use`
-  блоки с уникальными `id`, JSON-аргументами (для XML — значения
-  параметров с XML-сущностями `&lt;`/`&gt;`/`&amp;`/`&quot;`/`&apos;`;
-  для DSML — сырые значения без XML-декодирования; типы по JSON Schema
-  инструмента) и проходить обычные permission/approval,
-  redaction и лимиты; сырой конверт MUST NOT попадать в историю как
-  финальный текст (в `EventTurnEnd.Delta` для такого хода пусто), а
-  TUI MUST NOT сохранять уже стримленный текст конверта как ответ.
-  Если конверт распознан, но неполон/некорректен/неподдерживается
-  (нет закрывающего тега, нет `name`, дубли параметров, неизвестный
-  корневой тег, превышение лимитов размера/числа вызовов/параметров),
-  ядро MUST вернуть явную ошибку (`error: core: model returned textual
-  tool-call markup ...; not executed: ...`) без исполнения вызовов,
-  сохраняя usage и частичную историю. Текст, где такие теги являются
-  обычным примером/фрагментом (не весь ответ — конверт), MUST
-  обрабатываться как обычный финальный ответ. Проверка:
-  `TestParseTextualToolCallEnvelope`,
-  `TestParseTextualToolCallEnvelopeBoundaries`,
-  `TestCoerceTextualParameter`, `TestRunRecoversTextualToolCalls`,
+- `REQ-LLM-016 (MUST)` **Текстовые tool-call конверты нормализуются на
+  границе LLM-слоя и не завершают ход молча.** Текстовая разметка
+  tool-call, полученная от модели/шлюза в `text`-блоке ответа (XML
+  `<tool_calls><tool_invoke name="..."><parameter name="...">...</parameter>
+  </tool_invoke></tool_calls>` или DSML-конверт с маркером `<` + серия
+  `｜` (U+FF5C) / `|` любого числа вокруг `DSML` + ` calls>`/` invoke>`/
+  `parameter>` с пробелами вокруг маркера, включая повторы `<｜｜DSML｜｜` и
+  ASCII `<||DSML||>`), MUST нормализоваться в структурные `tool_use`-блоки
+  (`ContentBlock.Textual=true`) на границе `internal/llm` до попадания в
+  `internal/core`/TUI/историю — во всех 4 провайдерах (`anthropic`,
+  `openai-completions`, `google`, `ollama`) и в обоих путях (полный ответ и
+  streaming `text_delta`). Распознавание MUST быть структурным (разбор
+  тегов/серии баров), а не перечислением литералов наблюдавшихся форм:
+  конверт — последний блок текста (ведущее пояснение сохраняется как
+  обычный текст; после закрывающего тега допускаются только пробелы);
+  XML-сущности декодируются, DSML-значения сырые, пустой параметр
+  (`/>`/`</parameter>`) допустим, дубли параметров — ошибка; значения
+  параметров передаются JSON-строками, типы по JSON Schema инструмента
+  приводит `internal/core` на обычном пути `tool_use` с теми же
+  permission/approval/redaction/лимитами. Уникальные `id`
+  (`call_text_<seq>_<n>`) не пересекаются с существующими; повторное
+  исполнение исключено (узкий восстановитель в `core` удалён, остался
+  fail-loud guard). Лимиты (1 MiB на конверт, 64 вызова, 128 параметров) и
+  некорректный/неполный/неподдерживаемый конверт (нет закрытия, нет
+  `name`, неизвестный тег/корень, обрыв по `max-tokens`, превышение
+  лимитов) MUST давать явную ошибку `llm:`/`core:` без исполнения и без
+  коммита сырого конверта; остаточный маркер в тексте ассистента в `core`
+  — явная ошибка (fail-loud), а не финальный ответ. Сырая разметка MUST
+  NOT стримиться (holdback-гейт со сбросом при опровержении кандидата) и
+  MUST NOT попадать в транскрипт/историю; результат streaming при любом
+  разбиении на чанки эквивалентен не-streaming ответу (блоки, id,
+  параметры). Обычный текст с примером тегов (проза, fenced code) MUST
+  оставаться финальным ответом. Наблюдаемость: события/лог
+  `llm.textual_tool_call`/`llm.textual_tool_call_error` без значений
+  аргументов. Проверка: корпус `internal/llm/testdata/textual-toolcalls/`
+  (`TestTextualToolCallCorpus*`), матрица
+  `doc/ai/qa/TEXTUAL-TOOLCALL-MATRIX.tsv`, гейты
+  `make textual-toolcall-check`, `FuzzTextualToolCallNormalize`,
+  `TestTextualToolCallStreamEquivalence`,
+  `TestTextualToolCallProviderNormalization`,
+  `TestTextualToolCallLimits`, `TestRunRecoversTextualToolCalls`,
+  `TestRunCoercesTextualToolCallParameters`,
+  `TestRunRawTextualToolCallIsNotSilentlyFinal`,
   `TestRunMalformedTextualToolCallIsExplicitError`,
-  `TestParseDSMLTextualToolCallEnvelope`,
-  `TestParseDSMLTextualToolCallEnvelopeBoundaries`,
-  `TestRunRecoversDSMLTextualToolCalls`,
   `TestRunMalformedDSMLTextualToolCallIsExplicitError`,
-  `TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, `UI-046`,
-  `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`.
+  `TestTurnEndEmptyDeltaDiscardsStreamedToolCallMarkup`, `AC-LLM-01`,
+  `UI-046`, `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`, ADR-0029.
 
 ### 4.6. Сессии и контекст
 
@@ -1603,6 +1635,26 @@ pi/opencode/codewhale.
   двуязычной (RU/EN): API-справочник, манифест, примеры для prompt/MCP/
   skill/Go/Lua/Python, рецепты «одного промпта», диагностика ошибок.
   Проверка: входит в пилот `REQ-EXT-010`.
+- `REQ-DOC-011 (MUST)` Руководство по эксплуатации MUST содержать раздел
+  об API MCP и способах расширения `we`: конфигурация MCP-клиента
+  (`mcp.yaml`, `we config mcp`/`/config mcp`, `exposure`), контракт
+  внешнего MCP-сервера как отдельного процесса/endpoint (stdio/HTTP,
+  `initialize`/`tools/list`/`tools/call`, инструменты, права/
+  подтверждения/маскирование) и Lua-расширения как второго способа
+  добавления инструментов (`manifest.yaml`, permissions,
+  `register`/`invoke`, capability-API), со ссылкой на руководство автора
+  расширений; раздел MUST соответствовать `SPEC-D` §5.4 и
+  `REQ-DOC-005`. Проверка: `make docs-i18n-check`, ревью, `AC-DOC-05`.
+- `REQ-DOC-012 (MUST)` Руководство автора расширений MUST быть отдельным
+  Markdown-документом `doc/manual/extensions.ru.md` и
+  `doc/manual/extensions.en.md` (RU/EN), описывающим оба способа
+  написания расширений — внешний MCP-сервер (протокол, конфигурация,
+  пример `we-mcp-firefox`) и Lua-расширение (API, манифест, права,
+  инструменты/команды/хуки), а также Go/Python/prompt/skill, упаковку и
+  диагностику. По `make docs` для него MUST собираться PDF-артефакты
+  `extensions.pdf` и `extensions.en.pdf` в `dist/docs/<version>/` рядом с
+  `manual.pdf`/`manual.en.pdf` (запись в `doc/release/release-docs.tsv`).
+  Проверка: `make docs`, `make docs-i18n-check`, `AC-DOC-05`.
 - `REQ-DOC-020 (MUST)` Заимствованные источники/компоненты MUST иметь
   реестр происхождения (проект, путь/модуль, версия/ревизия, лицензия,
   что взято/адаптировано); закрытые пилоты — обезличенно. Проверка:

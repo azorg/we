@@ -28,12 +28,11 @@ func (configApp) Description() string {
 }
 
 var legacyConfigSubcommands = map[string]string{
-	"theme":     "we config set config:theme <value> (or: we config get config:theme)",
-	"provider":  "we config models provider <add|edit|remove|list> ...",
-	"model":     "we config models model <add|edit|remove|list|default> ... (or: we config set models:default-model <ref>)",
-	"wizard":    "we config models (or: we config models add ...)",
-	"setup":     "we config (interactive tree) or we config set <branch:path> <value>",
-	"redaction": "we config config redaction <status|preview> (settings: we config set config:redaction.*)",
+	"theme":    "we config set config:theme <value> (or: we config get config:theme)",
+	"provider": "we config models provider <add|edit|remove|list> ...",
+	"model":    "we config models model <add|edit|remove|list|default> ... (or: we config set models:default-model <ref>)",
+	"wizard":   "we config models (or: we config models add ...)",
+	"setup":    "we config (interactive tree) or we config set <branch:path> <value>",
 }
 
 // Run implements App.
@@ -44,10 +43,10 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	if len(args) == 0 {
 		if !streamIsTerminal(streams) {
-			fmt.Fprintln(streams.Stderr, "we config: interactive tree requires a TTY; use: we config <get|set|unset|show|validate> <branch:path> [value] or we config <branch> <operation>")
+			fmt.Fprintln(streams.Stderr, "we config: interactive tree requires a TTY; use: we config <get|set|unset|show|validate> <branch:path> [value], we config redaction status|preview, or we config <branch> <operation>")
 			return 2
 		}
-		return runConfigTreeInteractive(streams, config.NewService(dir), "")
+		return runConfigTreeInteractive(streams, config.NewService(dir), config.BranchConfig)
 	}
 	sub := menu.NormalizeToken(args[0])
 	if hint, ok := legacyConfigSubcommands[strings.ToLower(sub)]; ok {
@@ -91,7 +90,12 @@ func (configApp) Run(ctx context.Context, streams IO, args []string) int {
 		return runConfigReload(streams, args[1:])
 	case "edit":
 		return runConfigEdit(streams, args[1:])
-	case config.BranchConfig, config.BranchModels, config.BranchKeys,
+	case "redaction":
+		return runConfigRedactionBranch(streams, args[1:])
+	case config.BranchConfig:
+		fmt.Fprintln(streams.Stderr, "we config config: the config branch is the default; use: we config <show|validate|reload|redaction> ... or we config set config:<path> <value>")
+		return 2
+	case config.BranchModels, config.BranchKeys,
 		config.BranchMCP, config.BranchPermissions, config.BranchTrust, config.BranchAuth:
 		if ctx == nil {
 			ctx = context.Background()

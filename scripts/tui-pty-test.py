@@ -94,8 +94,8 @@ def main():
             print(out[-3000:])
             return 1
         os.write(master, b"/config\r")
-        out += read_until(master, "[config] config", 5)
-        if "[config] config" not in out:
+        out += read_until(master, "[config] Configuration (config)", 5)
+        if "[config] Configuration (config)" not in out:
             print("tui-pty-check: FAIL: /config tree root not opened")
             print(out[-3000:])
             return 1
@@ -106,8 +106,8 @@ def main():
             print(out[-3000:])
             return 1
         os.write(master, b"\t")
-        out += read_until(master, "(2/7)", 5)
-        if "(2/7)" not in out:
+        out += read_until(master, "(2/68)", 5)
+        if "(2/68)" not in out:
             print("tui-pty-check: FAIL: /config root TAB did not cycle branches")
             print(out[-3000:])
             return 1

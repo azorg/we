@@ -44,6 +44,9 @@
 | ADR-0025 | `0025-builtin-web-search.md` | встроенный веб-поиск/чтение страниц в базовом Go-коде, выкл. по умолчанию, `/web on|off` | ПРИНЯТО | `D-102` |
 | ADR-0026 | `0026-subagent-observation.md` | наблюдение за субагентами: события `AgentID`/`SubagentInfo`, read-only вкладки/пикер в TUI, форматы футеров, промпт задания и закрытие завершённых вкладок (`REQ-AGENT-005`, `REQ-TUI-030..036`) | ПРИНЯТО (реализовано, план 0072 ВЫПОЛНЕНО, дополнение `D-113`/план 0078, tmux `UI-047`/`UI-057`/`UI-058`) | `D-105`, `D-113` |
 | ADR-0027 | `0027-external-mcp-extensions.md` | внешние MCP-серверы и `runtime: mcp` расширения без модификации исполняемого файла `we` (пример Firefox); встроенный `mcp-server` отключён от сборки | ПРИНЯТО (реализовано, план 0076 ВЫПОЛНЕНО) | `D-111` |
+| ADR-0028 | `0028-config-branch-implicit.md` | неявная ветка `config` в дереве `we config`/`/config`: `/config redaction ...` вместо `/config config redaction ...`, токен ветки `config` в вводе удалён | ПРИНЯТО (реализовано, план 0077 ВЫПОЛНЕНО) | `D-112` |
+
+| ADR-0029 | `0029-textual-toolcall-llm-boundary.md` | нормализация текстовых tool-call конвертов на границе `internal/llm`, `ContentBlock.Textual`, streaming holdback и fail-loud guard в `core` | ПРИНЯТО (реализовано, план 0079 ВЫПОЛНЕНО) | `D-116` |
 
 ## Правила
 

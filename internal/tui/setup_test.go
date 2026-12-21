@@ -40,11 +40,15 @@ func TestConfigBareOpensTreeAndTabNavigation(t *testing.T) {
 	ctx := context.Background()
 
 	out := s.handleCommand("/config")
-	if !strings.Contains(out, "[config]") || !strings.Contains(out, "models") || !strings.Contains(out, "permissions") || !strings.Contains(out, "auth") {
+	if !strings.Contains(out, "[config] Configuration (config)") || !strings.Contains(out, "config:show") ||
+		!strings.Contains(out, "config:validate") || !strings.Contains(out, "config:theme") {
 		t.Fatalf("/config root output = %q", out)
 	}
 	if s.cfgMenu == nil {
 		t.Fatalf("/config did not activate config tree menu")
+	}
+	if got := s.configMenuView(); got.Path != "config" {
+		t.Fatalf("bare /config path = %+v", got)
 	}
 	if got := s.inputPromptPrefix(); !strings.Contains(got, "config") {
 		t.Errorf("config prompt prefix = %q", got)
@@ -52,40 +56,35 @@ func TestConfigBareOpensTreeAndTabNavigation(t *testing.T) {
 	if label, _ := s.inputModeIndicator(); !strings.Contains(label, "Config") || !strings.Contains(label, "TAB") {
 		t.Errorf("config mode indicator = %q", label)
 	}
-	if !strings.Contains(out, "(1/7)") {
+	if !strings.Contains(out, "(1/68)") {
 		t.Errorf("root view missing position counter: %q", out)
 	}
-	// Repeated TAB cycles root branches and wraps; it never writes editor text.
+	// Repeated TAB cycles config branch children and wraps; it never writes editor text.
 	s.handleKeyName(ctx, "tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 0 || got.Position != "(1/7)" {
+	if got := s.configMenuView(); got.Selected != 0 || got.Position != "(1/68)" {
 		t.Fatalf("first TAB selected=%d pos=%q", got.Selected, got.Position)
 	}
 	if len(s.editBuffer) != 0 {
 		t.Errorf("TAB in config tree changed editor buffer: %q", string(s.editBuffer))
 	}
 	s.handleKeyName(ctx, "tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 1 || got.Position != "(2/7)" {
+	if got := s.configMenuView(); got.Selected != 1 || got.Position != "(2/68)" {
 		t.Errorf("second TAB selected=%d pos=%q", got.Selected, got.Position)
 	}
 	s.handleKeyName(ctx, "shift+tab", 0, nil)
 	if got := s.configMenuView(); got.Selected != 0 {
 		t.Errorf("Shift+Tab did not go backwards: selected=%d", got.Selected)
 	}
-	// Wrap backwards from the first branch to the last.
+	// Wrap backwards from the first child to the last.
 	s.handleKeyName(ctx, "shift+tab", 0, nil)
-	if got := s.configMenuView(); got.Selected != 6 || got.Position != "(7/7)" {
+	if got := s.configMenuView(); got.Selected != 67 || got.Position != "(68/68)" {
 		t.Errorf("Shift+Tab wrap selected=%d pos=%q", got.Selected, got.Position)
 	}
 	s.handleKeyName(ctx, "tab", 0, nil)
 	if got := s.configMenuView(); got.Selected != 0 {
 		t.Errorf("TAB wrap selected=%d", got.Selected)
 	}
-	// Enter enters the selected branch (config).
-	s.handleKeyName(ctx, "enter", 0, nil)
-	if got := s.configMenuView(); got.Path != "config" {
-		t.Fatalf("Enter did not enter config branch: %+v", got)
-	}
-	// Typing filters and resets the cycle; filter "ui" finds section ui.
+	// Typing filters and resets the cycle; filter "interface" finds section ui.
 	for _, r := range "interface" {
 		s.configMenuChar(r)
 	}
@@ -166,19 +165,32 @@ func TestConfigTreeEscCancelNoWriteAndLiveApply(t *testing.T) {
 	if !strings.Contains(strings.Join(s.transcript, "\n"), "applied: config:theme=gost") {
 		t.Errorf("theme apply output missing: %v", s.transcript)
 	}
-	// Esc in navigation returns up levels and eventually closes without write.
+	// Esc in navigation returns one level up; at the root of the opened config
+	// branch it closes the menu without writing config.yaml.
 	s.handleCommand("/config")
-	s.handleKeyName(ctx, "enter", 0, nil)
 	if got := s.configMenuView(); got.Path != "config" {
+		t.Fatalf("bare /config path = %+v", got)
+	}
+	for _, r := range "interface" {
+		s.configMenuChar(r)
+	}
+	s.handleKeyName(ctx, "tab", 0, nil)
+	s.handleKeyName(ctx, "enter", 0, nil)
+	if got := s.configMenuView(); got.Path != "config:ui" {
 		t.Fatalf("branch enter = %+v", got)
 	}
 	s.handleKeyName(ctx, "escape", 0, nil)
-	if got := s.configMenuView(); got.Path != "" {
-		t.Fatalf("Esc did not return to root: %+v", got)
+	if got := s.configMenuView(); got.Path != "config" {
+		t.Fatalf("Esc did not return to config branch root: %+v", got)
 	}
+	before, _ = os.ReadFile(cfgPath)
 	s.handleKeyName(ctx, "escape", 0, nil)
 	if s.cfgMenu != nil {
-		t.Fatalf("Esc at root did not close config menu")
+		t.Fatalf("Esc at config branch root did not close config menu")
+	}
+	after, _ = os.ReadFile(cfgPath)
+	if string(before) != string(after) {
+		t.Fatalf("Esc at config branch root changed config.yaml")
 	}
 }
 
@@ -520,14 +532,25 @@ func TestConfigCommandArgsCompletion(t *testing.T) {
 			}
 		}
 	}
-	has(set("/config "), "config", "models", "keys", "mcp", "permissions", "trust", "auth", "get", "set", "unset", "show", "validate", "reload")
+	top := set("/config ")
+	has(top, "models", "keys", "mcp", "permissions", "trust", "auth", "get", "set", "unset", "show", "validate", "reload", "redaction")
+	for _, it := range top {
+		if it.Value == "config" {
+			t.Errorf("/config completions must not offer the removed config branch token: %v", top)
+		}
+	}
 	has(set("/config set config:theme "), "dark", "gost", "pi")
-	has(set("/config config "), "theme", "ui", "permission-mode", "redaction", "limits")
+	if got := set("/config config "); len(got) != 0 {
+		t.Errorf("/config config completions = %v, want none (removed token)", got)
+	}
+	has(set("/config redaction "), "status", "preview")
+	has(set("/config redaction status "), "--json")
+	has(set("/config redaction preview "), "--json")
 	has(set("/config models "), "list", "add", "edit", "remove", "energy", "calibrate", "default-model")
 	has(set("/config keys "), "list", "reset", "app.model.select")
 	has(set("/config permissions "), "allow", "deny", "revoke", "reset", "read-all", "all", "list")
 	help := s.commandHelpText("/config")
-	for _, want := range []string{"Usage: /config", "Arguments:", "/config set config:theme pi", "/config models"} {
+	for _, want := range []string{"Usage: /config", "Arguments:", "/config set config:theme pi", "/config redaction status", "/config models"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("/config help missing %q:\n%s", want, help)
 		}

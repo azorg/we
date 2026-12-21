@@ -1663,6 +1663,31 @@ iframe/shadow DOM (остальное через `browser_evaluate`); содер
 `AC-MCP-01`, `SPEC-D` §2.3/§5.4, план `0076`, `WE-0078`,
 `extensions/firefox`. См. также `doc/ai/research/0013.external-mcp-opencode-pi.md`.
 
+`D-112` ПРИНЯТО 2026-12-21 (указание Автора: «Почему я должен писать
+`/config config` — это масло масляное. Я бы хотел писать `/config
+reduction`, а не `/config config reduction`»; исправление начинается со
+SPEC). Ветка `config` (`config.yaml`) в дереве `we config`/`/config`
+становится неявной веткой по умолчанию: корень `we config`/`/config`
+открывает её дерево (в TUI и интерактивном CLI), её операции вызываются
+без повторения токена `config` — `we config redaction status|preview`,
+`/config redaction status|preview`, `/config show|validate|reload`;
+остальные ветки выбираются по имени (`/config models`, `/config keys`,
+`/config mcp`, `/config permissions`, `/config trust`, `/config auth`,
+`we config <ветка> ...`). Токен `config` как ветка ввода удалён:
+`we config config ...`/`/config config ...` завершаются ошибкой с
+подсказкой канонической формы (CLI — код 2) без исполнения, алиасы не
+вводятся; канонический путь листа `<ветка>:<путь-по-схеме>`
+(`config:theme`, `config:redaction.disable`, `models:default-model`) и
+формы `get|set|unset <ветка:путь> [<значение>]`, `show [<цель>]` не
+меняются; `Esc` на корне открытой ветки закрывает меню без записи.
+Решения: ADR-0028 (уточняет ADR-0022 §3.1/§3.2), `REQ-TUI-005`
+(уточнение), `REQ-TUI-015/028`, `SPEC-D` §2.4b/§2.4c, `SPEC-C` §4.0b,
+`SPEC-T` §4.2, `SPEC-V`, `SPEC-F` `REQ-SEC-046`, `SPEC.md` `REQ-CFG-020`
+(исправлена устаревшая форма `/config config:http-proxy` →
+`/config get config:http-proxy`), `TRACE-MAP.tsv`/`TRACE.tsv`
+(`REQ-SEC-046`), план `0077`, протокол
+`doc/ai/qa/0028.config-branch-implicit.md`.
+
 `D-113` ПРИНЯТО 2026-12-21 (указания Автора: «При наблюдении за Агентами
 хотелось бы иметь возможность посмотреть полный промпт задания ему
 выданный… выводить его в том же поле, что и на обычных вкладках
@@ -1690,3 +1715,55 @@ JSONL `subagent.prompt`, debug-логи/audit — без промпта), сан
 `REQ-AGENT-005` (уточнение), `REQ-TUI-032/034/035/036`, `SPEC-T` §2.1.9
 д/е и §3.2, `SPEC-D` §7, `AC-TUI-04`, план `0078`, протокол
 `doc/ai/qa/0029.subagent-prompt-view.md`, `UI-057`/`UI-058`.
+
+`D-114` ПРИНЯТО 2026-12-21 (устранение BUG 0045). Застой инструментов:
+подпись batch'а `tool_use` (имя + канонические аргументы) и результата
+(`is_error` + SHA-256 нормализованного контента); при
+`progressStallRepeatLimit = 3` подряд одинаковых подписях — ранняя
+остановка до `max-steps` со статусным сообщением `Stopped early:
+progress stall...` (не ошибка, D-90-стиль), частичная история/usage
+сохраняются. Причина fallback финализации (`empty_response`/
+`provider_error`) добавляется в статусный текст и эмитится событиями
+(`EventTurnEnd`, extension `message_end`/`turn_end`/`finalization_fallback`)
+без изменения контракта `core.Result` и формата JSONL; `DefaultMaxSteps`,
+граница `MaxSteps+1` и `REQ-SEC-038` не ослаблены. Решения:
+`internal/core/agent.go`, `const.go`, `loop.go`, `REQ-SEC-038`, `SPEC-T`
+§2.1.7, `SPEC-D` §5.6; тесты
+`TestRun_RepeatedIdenticalToolCallsTriggerProgressGuard`,
+`TestRun_RepeatedToolCallsWithChangingResultsDoNotStall`,
+`TestRun_FinalizationProviderErrorIsObservable`,
+`TestRun_FinalizationEmptyFallback`,
+`TestRun_ParallelSubagentRepeatedBatchTriggersProgressGuard`; BUG 0045.
+
+`D-115` ПРИНЯТО 2026-12-21 (устранение BUG 0046). Таймаут LLM для
+streaming — не суммарный `http.Client.Timeout`: бюджет подключения/TLS и
+ожидания заголовков на транспорте + idle-таймаут между событиями потока
+с классифицированной ошибкой `TimeoutError` (`IsTimeout`); активный поток
+с дельтами MUST NOT обрываться по суммарному времени ответа; для
+не-streaming — суммарный бюджет; отмена пользователем через `context`
+остаётся `context canceled`/`aborted`; `Retryable` не повторяет
+`TimeoutError`. `timeout.requestMs`/`limits.llm-timeout-seconds` задают
+бюджет, `timeout.connectMs` — подключение/TLS, `timeout.idleMs` — простой
+между событиями (0 = бюджет запроса). Решения: `internal/llm/timeout.go`,
+адаптеры Anthropic/OpenAI/Google/Ollama, `internal/cmd/limits.go`,
+`REQ-LLM-010`, `doc/manual/guide.{ru,en}.md`; тесты
+`internal/llm/stream_timeout_test.go`, `internal/cmd/limits_timeout_test.go`;
+BUG 0046.
+
+`D-115` ПРИНЯТО 2026-12-21 (указание Автора: предусмотреть в руководстве
+по эксплуатации раздел с описанием API для MCP — два подхода: внешний
+процесс, как `we-mcp-firefox`, и расширения на Lua; создать отдельный
+документ, описывающий оба способа написания расширений, в Markdown, с
+артефактом PDF по `make docs` рядом с `manual.pdf` RU/EN; записать в
+SPEC и создать план). Требования: `REQ-DOC-011` (раздел об API MCP и
+ссылке на руководство автора расширений в manual), `REQ-DOC-012`
+(отдельное руководство автора расширений `doc/manual/extensions.{ru,en}.md`
+с PDF `extensions.pdf`/`extensions.en.pdf` рядом с manual в
+`dist/docs/<version>/`), `AC-DOC-05`; контракт внешнего MCP-сервера и
+Lua-путь — `SPEC-D` §5.4; дерево/релиз — `SPEC-N`/`SPEC-M`. План —
+`doc/ai/plans/0080.plan-extensions-mcp-guide.md` (`WE-0082`, ПРОЕКТ);
+реализация документации и сборки PDF — по плану. Перед реализацией
+руководство и `doc/release/release-docs.tsv` не изменялись.
+
+
+`D-116` ПРИНЯТО 2026-12-21 (устранение класса BUG 0049, повтор 0041/0044; номер `D-114` из проекта плана 0079 занят BUG 0045). Текстовые tool-call конверты модели/шлюза (XML и DSML с серией `｜`/`|` любого числа, пробелами и ведущим пояснением) MUST нормализоваться в структурные `tool_use` (`ContentBlock.Textual=true`, уникальные `id=call_text_<seq>_<n>`, JSON-строки) в одном модуле `internal/llm/textual_tool_calls.go` на границе LLM-слоя — во всех 4 провайдерах и в streaming (`textualToolCallStreamGate` holdback) и полном ответе; сырая разметка не стримится и не коммитится; malformed/неполный/лимиты 1 MiB/64/128 — явная ошибка `llm:`/`core:` без исполнения; `internal/core` приводит типы по JSON Schema инструмента в обычном пути прав/approval/redaction/лимитов, содержит fail-loud guard для остаточного маркера и не имеет своего распознавателя форм; `Message`/`Request` не меняются; наблюдаемость `llm.textual_tool_call`/`llm.textual_tool_call_error` без аргументов. Решения: `REQ-LLM-016`, `AC-LLM-01`, ADR-0029, `SPEC-D` §6, `SPEC-T` §5.7, `SPEC-F` `REQ-SEC-038`, корпус `internal/llm/testdata/textual-toolcalls/`, матрица `doc/ai/qa/TEXTUAL-TOOLCALL-MATRIX.tsv`, гейты `make textual-toolcall-check`, тесты `TestTextualToolCall*`/`FuzzTextualToolCallNormalize`/`TestRun*TextualToolCall*`; BUG 0049.

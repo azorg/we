@@ -2108,7 +2108,8 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
         tmux.kill_session("pi042")
         return "Ctrl+J inserts a visible empty visual row and cursor moves to it (row 20), like pi"
 
-    # UI-043 unified /config tree navigation, value TAB cycle and Esc no-write
+    # UI-043 unified /config tree navigation (implicit config branch), value
+    # TAB cycle, removed config token hint, and config-branch redaction status/preview
     def ui043():
         tree_agent = os.path.join(work, "agent_cfg_tree")
         os.makedirs(tree_agent, exist_ok=True)
@@ -2137,72 +2138,65 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
             tmux.send("we", key="Enter")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] config (1/7)" in l for l in ls),
+                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls),
                 3,
-                "/config root tree",
+                "bare /config opens the implicit config branch tree",
             )
             text = "\n".join(lines)
-            for branch in ("1) config", "2) models", "3) keys", "4) mcp", "5) permissions", "6) trust", "7) auth"):
-                check(branch in text, f"root branch missing {branch!r}:\n{text}")
-            check("TAB/Shift+Tab cycle, Enter open, Esc back" in text, "config tree navigation hint missing")
+            for item in ("1) config:show", "2) config:validate", "3) config:reload",
+                         "4) config:theme", "10) config:tps-window-seconds"):
+                check(item in text, f"config branch tree missing {item!r}:\n{text}")
+            for old in ("1) config ", "2) models", "7) auth"):
+                check(old not in text, f"removed config root branch list still shown {old!r}:\n{text}")
+            check("TAB/Shift+Tab cycle, Enter open, Esc back" in text,
+                  "config tree navigation hint missing")
 
             tmux.send("we", key="Tab")
-            lines = tmux.wait_until(
-                "we",
-                lambda ls: any("[config] config (1/7)" in l for l in ls)
-                and any(l.strip().startswith("→ 1) config") for l in ls),
-                2,
-                "root TAB selects config",
-            )
-            tmux.send("we", key="Tab")
-            lines = tmux.wait_until(
-                "we",
-                lambda ls: any("[config] config (2/7)" in l for l in ls)
-                and any(l.strip().startswith("→ 2) models") for l in ls),
-                2,
-                "root TAB selects models",
-            )
-            tmux.send("we", key="BTab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] config (1/7)" in l for l in ls)
-                and any(l.strip().startswith("→ 1) config") for l in ls),
+                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                and any(l.strip().startswith("→ 1) config:show") for l in ls),
                 2,
-                "root Shift+Tab selects config",
-            )
-            tmux.send("we", key="BTab")
-            lines = tmux.wait_until(
-                "we",
-                lambda ls: any("[config] config (7/7)" in l for l in ls)
-                and any(l.strip().startswith("→ 7) auth") for l in ls),
-                2,
-                "root Shift+Tab wraps to auth",
+                "config branch TAB selects first child",
             )
             tmux.send("we", key="Tab")
             tmux.wait_until(
                 "we",
-                lambda ls: any("[config] config (1/7)" in l for l in ls)
-                and any(l.strip().startswith("→ 1) config") for l in ls),
+                lambda ls: any("[config] Configuration (config) (2/68)" in l for l in ls)
+                and any(l.strip().startswith("→ 2) config:validate") for l in ls),
                 2,
-                "root TAB wraps to config",
+                "config branch TAB selects second child",
             )
-
-            tmux.send("we", key="Enter")
+            tmux.send("we", key="BTab")
+            tmux.wait_until(
+                "we",
+                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                and any(l.strip().startswith("→ 1) config:show") for l in ls),
+                2,
+                "config branch Shift+Tab selects first child",
+            )
+            tmux.send("we", key="BTab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config)" in l for l in ls)
-                and any("config:theme" in l for l in ls),
-                3,
-                "Enter config branch",
+                lambda ls: any("[config] Configuration (config) (68/68)" in l for l in ls)
+                and any(l.strip().startswith("→ 68) config:limits") for l in ls),
+                2,
+                "config branch Shift+Tab wraps to limits",
             )
-            text = "\n".join(lines)
-            check("config:show" in text and "config:validate" in text and "config:reload" in text,
-                  f"config branch operations missing:\n{text}")
-            for _ in range(4):
+            tmux.send("we", key="Tab")
+            tmux.wait_until(
+                "we",
+                lambda ls: any("[config] Configuration (config) (1/68)" in l for l in ls)
+                and any(l.strip().startswith("→ 1) config:show") for l in ls),
+                2,
+                "config branch TAB wraps to first child",
+            )
+
+            for _ in range(3):
                 tmux.send("we", key="Tab")
             lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] Configuration (config) (4/" in l for l in ls)
+                lambda ls: any("[config] Configuration (config) (4/68)" in l for l in ls)
                 and any(l.strip().startswith("→ 4) config:theme") for l in ls),
                 2,
                 "config branch TAB to theme",
@@ -2242,21 +2236,60 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
                 2,
                 "Esc returns to config branch",
             )
-            check(not any("applied:" in l for l in lines), f"Esc edit wrote/applied theme:\n" + "\n".join(lines))
+            check(not any("applied:" in l for l in lines), "Esc edit wrote/applied theme:\n" + "\n".join(lines))
             check(not os.path.exists(cfg_path), "Esc tree navigation unexpectedly wrote config.yaml")
             tmux.send("we", key="Escape")
-            tmux.wait_until(
+            lines = tmux.wait_until(
                 "we",
-                lambda ls: any("[config] config (1/7)" in l for l in ls),
+                lambda ls: any("config cancelled" in l for l in ls),
                 2,
-                "Esc returns to root",
+                "Esc at implicit config branch root closes tree",
             )
-            tmux.send("we", key="Escape")
-            lines = tmux.wait_until("we", lambda ls: any("config cancelled" in l for l in ls), 2, "Esc closes tree")
             check(not os.path.exists(cfg_path), "cancelled config tree wrote config.yaml")
+
+            # The removed config branch token fails closed with the canonical hint.
+            clear_editor()
+            tmux.send("we", text="/config config redaction status")
+            tmux.send("we", key="Enter")
+            lines = tmux.wait_until(
+                "we",
+                lambda ls: any("the config branch is the default" in l for l in ls)
+                and any("(show|validate|reload|redaction)" in l for l in ls),
+                3,
+                "/config config removed-token hint",
+            )
+            text = "\n".join(lines)
+            check("redaction: enabled" not in text, f"/config config executed redaction status:\n{text}")
+
+            # Implicit config-branch redaction operations require no config token.
+            clear_editor()
+            tmux.send("we", text="/config redaction status")
+            tmux.send("we", key="Enter")
+            lines = tmux.wait_until(
+                "we",
+                lambda ls: any("redaction: enabled" in l for l in ls)
+                and any("style: placeholder" in l for l in ls)
+                and any("markers: enabled" in l for l in ls),
+                3,
+                "/config redaction status",
+            )
+            check(not os.path.exists(cfg_path), "/config redaction status wrote config.yaml")
+            clear_editor()
+            tmux.send("we", text="/config redaction preview contact user@example.com")
+            tmux.send("we", key="Enter")
+            lines = tmux.wait_until(
+                "we",
+                lambda ls: any("EMAIL_" in l for l in ls),
+                3,
+                "/config redaction preview",
+            )
+            text = "\n".join(lines)
+            check("user@example.com" not in text, f"/config redaction preview leaked raw email:\n{text}")
+            check("redaction: enabled" in text, "redaction status block replaced unexpectedly")
+            check(not os.path.exists(cfg_path), "/config redaction preview wrote config.yaml")
             check(all(visible_len(l) <= 80 for l in lines), "UI-043 row wider than 80")
             save_artifact("UI-043", "we")
-            return "bare /config tree: branches, TAB/Shift+Tab (i/7), Enter config/theme, TAB value cycle, Esc no-write"
+            return "bare /config opens config.yaml branch (1/68); TAB/Shift+Tab cycles children and wraps; Enter theme/TAB values; Esc cancels no-write; /config config hint fails closed; /config redaction status|preview mask without write"
         finally:
             if tmux.has_session("we"):
                 tmux.kill_session("we")

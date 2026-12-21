@@ -28,7 +28,7 @@ Most capabilities are equivalent in the TUI and CLI:
 | Task input | typing in the TUI editor | `we run "<prompt>"`, `we -p "<prompt>"` |
 | Permissions and mode | `/config permissions`, `/config set config:permission-mode <mode>` | `we config permissions ...`, `we config set config:permission-mode <mode>`, `we run --permission-mode ...`, `--full-access`/`--auto`/`--yolo` |
 | Project trust | `/config trust` | `we config trust ...`, `--approve`/`--no-approve` |
-| Masking | `/config config redaction`, `/preview-request` | `we config config redaction ...`, `we run --preview-request` |
+| Masking | `/config redaction`, `/preview-request` | `we config redaction ...`, `we run --preview-request` |
 | MCP | `/config mcp` | `we config mcp ...` |
 | Keys | `/config keys` | `we config keys ...` |
 | Sessions | `/session`, `/resume`, `/export`, `/import` | `we --resume`, `we session ...` |
@@ -121,7 +121,7 @@ without a value on a TTY, interactive input opens with cyclic `TAB`,
 with hidden input for secret leaves; with a value it writes directly),
 `we config show [branch|branch:path|file]`, `we config validate [target]`,
 and `we config reload`. Branch operations:
-`we config config show|validate|reload|redaction ...`;
+`we config show|validate|reload|redaction ...`;
 `we config models list|add|edit|remove|provider|model|energy|calibrate`;
 `we config keys list|reset|--defaults|<action> <keys|default|disable>`;
 `we config mcp list|add|edit|remove|enable|disable|expose|probe|call|login|logout`;
@@ -283,7 +283,7 @@ limits:
   bash-max-output-bytes: 65536    # captured shell output cap (streamed into a bounded buffer)
   read-max-bytes: 262144          # read tool cap
   search-max-lines: 200           # grep match cap
-  llm-timeout-seconds: 90         # provider HTTP timeout
+  llm-timeout-seconds: 90         # provider: total budget (non-streaming), header/idle budget (streaming)
   extension-timeout-seconds: 5    # extension start/register/invoke timeout
   session-max-tokens: 0           # 0 = unlimited; stops the run with a clear error
   session-max-cost: 0             # 0 = unlimited (configured currency)
@@ -293,6 +293,12 @@ limits:
   bash-process-max: 0             # 0 = unlimited; ulimit -u for shell commands
   bash-file-size-mb: 0            # 0 = unlimited; ulimit -f for shell writes
 ```
+
+`limits.llm-timeout-seconds` (or `timeout.requestMs`) sets the total budget
+for a non-streaming request and, for streaming, the connect/response-header
+and idle budget between stream events: an active stream with incoming deltas
+is not cut by total elapsed time; `timeout.connectMs` bounds connect/TLS and
+`timeout.idleMs` bounds silence between events (0 = request budget).
 
 ## Running tasks
 
@@ -340,7 +346,7 @@ settings can be inspected and changed in both interfaces.
 
 The mode can be set as follows:
 
-- in the TUI: `/config set config:permission-mode <mode>` persists and immediately applies the mode (the same setting is available in the `/config config` branch);
+- in the TUI: `/config set config:permission-mode <mode>` persists and immediately applies the mode (the same setting is available in the `/config` branch);
 - in the CLI: `we config permissions mode <mode>` and `we config set config:permission-mode <mode>` persist `permission-mode`, `we run --permission-mode <mode>` and `we tui --permission-mode <mode>` set the run mode; `--full-access`, `--yolo` and `--auto` mean `full-access` for the run (with a warning);
 - mode aliases: `read-all` equals `ask`, `all` equals `full-access`; they are accepted in `--permission-mode`, `we config permissions mode`, `we config set config:permission-mode`, `WE_PERMISSION_MODE` and the `permission-mode` configuration key (normalized to `ask`/`full-access` in configuration);
 - the `WE_PERMISSION_MODE` environment variable overrides the mode for a run;
@@ -547,9 +553,9 @@ Substitution style is `placeholder` (default, opaque tokens) or `surrogate`
 (format-preserving reversible substitution).
 
 ```bash
-we config config redaction status
-we config config redaction preview "mail alice@example.com path /home/alice/project"
-we config config redaction preview "use #hide[my-login] and \#hide[literal]"
+we config redaction status
+we config redaction preview "mail alice@example.com path /home/alice/project"
+we config redaction preview "use #hide[my-login] and \#hide[literal]"
 we config set config:redaction.markers.prefix "#["   # warns about Rust
 we config set config:redaction.markers.close "]"
 we config set config:redaction.markers.escape "\"
@@ -576,10 +582,10 @@ redaction:
     escape: "\\"
 ```
 
-In TUI: `/config config redaction status|preview TEXT`,
+In TUI: `/config redaction status|preview TEXT`,
 `/config get config:redaction.disable` (or
 `/config set config:redaction.disable true|false`; all
-`config:redaction.*` leaves are available in the `/config config` tree),
+`config:redaction.*` leaves are available in the `/config` tree),
 `/preview-request`. The same keys are available via
 `we config get/set/unset config:redaction.markers.*` and
 `config:redaction.style`; project redaction settings can only narrow
@@ -699,7 +705,7 @@ hidden); `/config keys` lists/edits/resets and captures combinations
 (`keybindings.yaml` is created on first use); `/config auth` provides
 status/set/login/logout/check with hidden input (explicit credential
 output only via `print-api-key`/`print-bearer-token`);
-`/config config redaction status|preview ...` and
+`/config redaction status|preview ...` and
 `/config get config:redaction.disable` are non-mutating checks; secret
 `auth`/`mcp` leaves are never shown in general `get`/`show`/`list`.
 
@@ -949,7 +955,7 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `we tui` | interactive TUI (`fullscreen`/`regular`) |
 | `we version` | version, git hash and build time |
 | `we config ...` | single tree: `get/set/unset <branch:path>`, `show\|validate\|reload`; file ops `init/path/migrate/edit/reset`; bare on a TTY — interactive tree |
-| `we config config ...` | `show\|validate\|reload/redaction status\|preview` (settings are `config:redaction.*` leaves) |
+| `we config ...` | `show\|validate\|reload/redaction status\|preview` (settings are `config:redaction.*` leaves) |
 | `we config models ...` | wizard on a TTY or with `--interactive`; `list/add/edit/remove/provider/model/energy/calibrate` |
 | `we config keys ...` | `list/reset/--defaults/<action> <keys\|default\|disable>`; interactive editor on a TTY |
 | `we config mcp ...` | `list/add/edit/remove/enable/disable/expose/probe/call/login/logout` |

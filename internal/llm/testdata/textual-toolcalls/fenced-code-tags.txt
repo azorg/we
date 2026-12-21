@@ -1,0 +1,3 @@
+```xml
+<tool_calls><tool_invoke name="bash"></tool_invoke></tool_calls>
+```

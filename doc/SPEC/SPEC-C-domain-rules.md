@@ -171,8 +171,9 @@
   allowlist/типы, `redaction.style`, маркеры (файл конфигурации/CLI/TUI) и отключать
   маскирование (`redaction.disable: true`, `we config set
   config:redaction.disable true`, `/config set config:redaction.disable true`)
-  с предупреждением; preview (`we config config redaction preview`/
-  `/preview-request`) и список сущностей доступны без отправки.
+  с предупреждением; preview (`we config redaction preview`/
+  `/config redaction preview`, `/preview-request`) и список сущностей
+  доступны без отправки.
 
 ### 4.0b. Полное управление конфигурацией и оформление TUI (D-27/план 0008, ADR-0022)
 
@@ -180,13 +181,19 @@
   одно дерево `config` и общий `config.Service` (`internal/config`,
   ADR-0020/ADR-0022; UI-независимый движок дерева/сессий/`TAB`/`View` —
   `pkg/menu`, stdlib-only): корень `we config`/`/config`, ветки-файлы
-  `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`,
-  канонический путь `<ветка>:<путь-по-схеме>` (например, `config:theme`,
+  `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth`;
+  ветка `config` (`config.yaml`) — неявная (корень открывает её дерево,
+  её операции вызываются без повторения токена `config`: `we config
+  redaction status`, `/config redaction status|preview`), остальные ветки
+  выбираются по имени (`/config models`); канонический путь
+  `<ветка>:<путь-по-схеме>` (например, `config:theme`,
   `config:ui.lang`, `config:permission-mode`, `config:redaction.*`,
   `config:limits.*`, `models:default-model`). CLI: `we config` (на TTY —
-  интерактивный обход), `get|set|unset <ветка:путь> [<значение>]`,
-  `show|validate|reload [<цель>]`, операции веток; TUI: та же грамматика
-  после `/config`; общий токен допускает необязательный ведущий `/`.
+  интерактивный обход дерева `config.yaml`), `get|set|unset
+  <ветка:путь> [<значение>]`, `show|validate|reload [<цель>]`, `redaction
+  status|preview`, операции веток; TUI: та же грамматика после `/config`;
+  общий токен допускает необязательный ведущий `/`; `we config config ...`/
+  `/config config ...` удалены (ошибка с подсказкой канонической формы).
 - Полный `TAB` на любом уровне: `TAB`/`Shift+Tab` циклически перебирают
   детей/кандидатов с `(i/N)` без автопробела/закрытия после первого
   кандидата, ввод символов фильтрует, `Enter` открывает/применяет, `Esc`
@@ -200,7 +207,8 @@
   не сохраняет). Файловые операции `we config init|path|migrate|edit|reset`
   и глобальные `--genconf*`/`--mkconf`/`--updateconf`/`--showconf`/`--reset`
   остаются CLI-обслуживанием.
-- Старые slash-имена, области/алиасы `config`, скрытые алиасы и плоские
+- Старые slash-имена, области/алиасы `config` (включая токен ветки
+  `config` в вводе), скрытые алиасы и плоские
   алиасы ключей удалены из кода, реестра, справки, SPEC, руководств и man;
   неизвестное имя возвращает ошибку с подсказкой канонического пути/ветки
   без исполнения. Активная

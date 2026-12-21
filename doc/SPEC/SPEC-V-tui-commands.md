@@ -22,7 +22,7 @@ man-страниц RU/EN. Единственный источник истины
 
 | Группа | Команды | Назначение |
 |---|---|---|
-| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/config` | активная модель сессии (выбор через `pkg/menu`, без сохранения `models:default-model`), thinking, область моделей, единое дерево конфигурации/состояния (`/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|<branch> [<operation> [args...]]]`): ветки `config`, `models`, `keys`, `mcp`, `permissions`, `trust`, `auth` |
+| Models/settings | `/model`, `/thinking`, `/scoped-models`, `/config` | активная модель сессии (выбор через `pkg/menu`, без сохранения `models:default-model`), thinking, область моделей, единое дерево конфигурации/состояния (`/config [get|set|unset <branch:path> [<value>]|show [branch|path]|validate|reload|redaction status|preview [text]|<branch> [<operation> [args...]]]`): неявная ветка `config` (`config.yaml`, корень `/config`) и ветки по имени `models`, `keys`, `mcp`, `permissions`, `trust`, `auth` |
 | Privacy | `/preview-request` | предпросмотр маскированного запроса провайдеру без отправки |
 | Web | `/web` | встроенные `web_search`/`web_fetch`: `/web on` включает, `/web off` выключает в текущей сессии (по умолчанию при старте выключено; `REQ-TOOL-004`) |
 | Sessions | `/new`, `/session`, `/name`, `/resume`, `/fork`, `/clone`, `/export`, `/import` | жизненный цикл сессии, выбор/импорт/экспорт |
@@ -45,8 +45,10 @@ man-страниц RU/EN. Единственный источник истины
   и подкоманды (`/model`, `/thinking`, `/config`, `/resume`, `/export`,
   `/import`, `/tree`, `/help`, `/web` и др.) подсказываются по мере ввода.
 - Для `/config` подсказываются действия (`get`, `set`, `unset`, `show`,
-  `validate`, `reload`), ветки (`config`, `models`, `keys`, `mcp`,
-  `permissions`, `trust`, `auth`), канонические пути
+  `validate`, `reload`), операции неявной ветки `config` (`redaction`
+  `status|preview`), ветки (`models`, `keys`, `mcp`,
+  `permissions`, `trust`, `auth`; ветка `config` неявная и токеном не
+  вводится), канонические пути
   `<branch>:<path>` (например, `config:theme`, `config:ui.lang`,
   `config:permission-mode`, `config:redaction.*`, `config:limits.*`,
   `config:http-proxy`, `models:default-model`,
