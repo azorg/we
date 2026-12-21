@@ -2375,3 +2375,21 @@ python3 ../ai-rnd/tools/plan_check.py --check --since 1 --root .  # PASS
   Проверки: `make check` PASS, `make test-race` PASS, `make trace-check`
   PASS (240 rows), гейты документации/конфигурации PASS. Push не
   выполнялся (`D-07`).
+
+## Сессия 2026-12-21: скил работы с браузерами через MCP (`.agents/skills/we-browser-mcp`)
+
+- По предложению Автора оформлен проектный скил
+  `.agents/skills/we-browser-mcp/SKILL.md`: работа с Firefox/Chromium через
+  внешние MCP-серверы `we-mcp-firefox`/`we-mcp-chromium` — предусловия и
+  быстрая проверка (`we config mcp list/probe`, `we doctor --probe-mcp`),
+  дисплеи (`DISPLAY=:0` — видимый сеанс; Xvfb `:77…:168` — невидимые
+  окна), сценарии A (вкладка в запущенном браузере), B (attach по
+  `--port` к видимому окну с remote debugging), C (headless через
+  `we config mcp call`/JSON-RPC-драйвер), 9 инструментов и лимиты,
+  грабли (EOF закрывает браузер, занятый профиль, Chrome 136+
+  `--user-data-dir`, placeholder-ы redaction в аргументах, опечатка
+  домена, недоверенный контент), безопасность, чек-лист, ссылки.
+- Проверка: `./bin/we ext lint .agents/skills/we-browser-mcp` —
+  `skill ok: we-browser-mcp (.agents/skills/we-browser-mcp/SKILL.md)`;
+  запись в журнал плана 0082 и `AGENT-LOG.md`. Push не выполнялся
+  (`D-07`).

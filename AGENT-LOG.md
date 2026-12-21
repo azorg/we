@@ -4240,3 +4240,22 @@
   `make config-matrix-check`, `make commands-check`, `make man-check`,
   `make docs-i18n-check`, `make glossary-check`, tmux/PTY PASS. Push не
   выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- По предложению Автора оформлен проектный скил работы с браузерами через
+  MCP: `.agents/skills/we-browser-mcp/SKILL.md` — когда применять,
+  предусловия и быстрая проверка (`we config mcp list/probe`,
+  `we doctor --probe-mcp`), дисплеи (`DISPLAY=:0` — видимый сеанс
+  пользователя, `:77…:168`/Xvfb — невидимые окна автотестов), три
+  сценария (A: `DISPLAY=:0 chromium "<url>"` в запущенный экземпляр —
+  «Opening in existing browser session»; B: запуск с
+  `--remote-debugging-port=<порт>` + attach `we-mcp-chromium --port`;
+  C: headless через `we config mcp call`), 9 инструментов и лимиты,
+  грабли (EOF закрывает запущенный сервером браузер, занятый профиль,
+  Chrome 136+ `--user-data-dir`, placeholder-ы redaction в аргументах,
+  домен-опечатка, недоверенный контент страниц), безопасность, чек-лист,
+  ссылки на руководство/README/план 0082/ADR-0031.
+- Проверка: `./bin/we ext lint .agents/skills/we-browser-mcp` —
+  `skill ok: we-browser-mcp`; запись в план 0082 (журнал) и STATE.
+  Push не выполнялся (`D-07`).
