@@ -54,5 +54,7 @@
 | 0083 | `0083.plan-tui-discoverability.md` | Интерактивная обнаруживаемость TUI: «знаю только `/` + TAB», меню ведёт к допустимым значениям; BUG 0053 исправлен, остаток `DISC-12..17` (WE-0086) | В РАБОТЕ | 2026-12-21 |
 | 0084 | `0084.plan-agent-run-controller.md` | Устранение класса «агент остановился»: мягкий `max-steps` checkpoint, `Outcome`/`FinishReason`, `run-outcome`, ресурсные бюджеты и события (WE-0087) | ВЫПОЛНЕНО | 2026-12-21 |
 | 0086 | `0086.plan-transcript-output.md` | Упорядоченный типизированный вывод TUI: элементы транскрипта, thinking/`Ctrl+T`, per-tool рендерер, `Assistant:` только финал, append-only `regular`, политика `output.*` (WE-0088) | ВЫПОЛНЕНО | 2026-12-21 |
+| 0088 | `0088.plan-workspace-index.md` | Индекс рабочего пространства в `we` (`internal/idx`, `we idx`, инструмент `idx`, `we idx mcp`), вывод пилотов из локальных индексаторов, статические карты — во все пилоты (WE-0092) | ЗАПЛАНИРОВАНО | 2026-12-21 |
+| 0089 | `0089.plan-index-other-agents.md` | Доступ opencode/pi/codewhale к индексу `we`: MCP-мост `we idx mcp`, CLI-baseline, инструкция «Навигация», документация RU/EN и замеры adoption (WE-0093) | ЗАПЛАНИРОВАНО | 2026-12-21 |
 
 Файлы 0016–0048 заведены в каталоге `doc/ai/plans/` (история — git и `AGENT-LOG.md`).
