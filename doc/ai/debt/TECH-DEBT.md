@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 19 (ОТКРЫТ 14, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
-Не активный: 8 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 8, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-007, TD-009, TD-016, TD-017, TD-023, TD-010, TD-011, TD-014, TD-020, TD-024, TD-026, TD-027, TD-012, TD-013, TD-021
-Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 19 > 3
+Активный долг: 18 (ОТКРЫТ 13, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2)
+Не активный: 9 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 9, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-005, TD-018, TD-019, TD-006, TD-009, TD-016, TD-017, TD-023, TD-010, TD-011, TD-014, TD-020, TD-024, TD-026, TD-027, TD-012, TD-013, TD-021
+Красный флаг: ДА — TD-006 заблокирован; TD-024 заблокирован; активный долг 18 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -119,16 +119,17 @@
 
 ### TD-007
 - Приоритет: P2
-- Статус: ОТКРЫТ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-21
 - Тема: Нет валидации вложенных типов JSON Schema инструментов расширений/MCP при загрузке (остаток BUG 0065)
-- Пакеты: `pkg/ext`, `pkg/mcp`, `internal/llm`, `internal/core`, `doc/SPEC/SPEC-D-interfaces.md`, `doc/SPEC/SPEC-C-domain-rules.md`
+- Пакеты: `internal/cmd/tool_schema.go`, `internal/cmd/ext_runtime.go`, `internal/cmd/mcp_runtime.go`, `internal/cmd/tool_schema_test.go`, `internal/cmd/tool_schema_load_test.go`, `doc/ai/quality/PARITY.tsv`
 - Источник: `doc/ai/bugs/0065.tool-schema-properties.md` §9.1/§10.2; `REQ-LLM-017`
-- Симптом/место: `internal/llm` нормализует только `properties`/`required` верхнего уровня; схема расширения/MCP с некорректными вложенными типами (например `properties.type: string`) загружается без ошибки; паритетная проверка класса «схемы инструментов» на матрице `SPEC-C` §5 не выполнялась
-- Риск: невалидная схема расширения/MCP доходит до провайдера (HTTP 4xx/500, отказ инструмента) или тихо искажается; дефект класса BUG 0065 повторится
-- Решение/объём: валидатор вложенных типов JSON Schema при загрузке расширений/MCP (fail-closed с понятной ошибкой), тесты на валидные/невалидные фикстуры, при необходимости — нормализация; паритетная проверка класса схем с pi/opencode на `SPEC-C` §5; `REQ`/`TRACE` при изменении контракта
+- Симптом/место: `internal/llm` нормализовал только `properties`/`required` верхнего уровня; схема расширения/MCP с некорректными вложенными типами (например `properties.name: string` вместо schema-объекта) загружалась без ошибки и доходила до провайдера
+- Риск: невалидная схема расширения/MCP доходит до провайдера (HTTP 4xx/500, отказ инструмента) или тихо искажается; дефект класса BUG 0065 повторяется
+- Решение/объём: валидатор `validateToolSchema` (`internal/cmd/tool_schema.go`) проверяет корневой `type: object`, `properties`/`required`/`items`/`additionalProperties`/`anyOf`/`allOf`/`oneOf`/`not`/`$defs`/`definitions`/`enum` рекурсивно; невалидный инструмент расширения/MCP пропускается с предупреждением (fail-closed на уровне инструмента), валидные инструменты того же расширения/сервера регистрируются; паритет класса — `PARITY.tsv` `P-015` (`match`)
 - Пересмотр: 2027-01-20
 - Обновлено: 2026-12-21
-- Ссылки: `doc/ai/bugs/0065.tool-schema-properties.md`, `doc/SPEC/SPEC.md` `REQ-LLM-017`
+- Доказательство: `internal/cmd/tool_schema.go` (`validateToolSchema`), вызовы в `internal/cmd/ext_runtime.go` (`parseExtTools` loop) и `internal/cmd/mcp_runtime.go` (MCP tools loop); unit `TestValidateToolSchemaValid`/`TestValidateToolSchemaInvalid` (`internal/cmd/tool_schema_test.go`), интеграционные `TestRegisterExtensionRejectsInvalidToolSchema`/`TestRegisterMCPRejectsInvalidToolSchema` (`internal/cmd/tool_schema_load_test.go`); `go test ./internal/cmd ./pkg/ext ./pkg/mcp ./internal/llm ./internal/tools -count=1` PASS; `make blanklines-check` PASS; `doc/ai/quality/PARITY.tsv` `P-015` — `match` с пометкой о валидации схем
+- Ссылки: `doc/ai/bugs/0065.tool-schema-properties.md`, `doc/SPEC/SPEC.md` `REQ-LLM-017`, `doc/ai/quality/PARITY.tsv`
 
 ### TD-008
 - Приоритет: P2
@@ -417,3 +418,4 @@
 2026-12-21: TD-008 — ЗАКРЫТ: лимит 100 для TUI-истории (`recordHistory` → `cliui.DefaultHistoryLimit`), unit `TestEditorHistoryLimit` (ДО FAIL → ПОСЛЕ PASS), tmux `UI-064` (раздельная история prompt/`/`-команд без смешения), `scripts/tui-tmux-test.py` 55/55 PASS; SPEC-T §2.1.4 уже содержал лимит 100; журнал BUG 0066 §12.
 2026-12-21: TD-015 — ЗАКРЫТ: кэш обёрнутого транскрипта по ширине (`transcriptRenderData`/`transcriptRenderSignature`, `transcriptCache`) с инвалидацией по версии мутаций и параметрам вида; коммит `579dba6`; `TestTranscriptRenderCacheAvoidsFullRewrap`/`TestTranscriptRenderCacheInvalidatesOnMutations`; замер 100 кадров × 900 элементов: 2,44 с → 0,04 с wall (3,72 с → 0,03 с CPU-сэмплов); протокол `doc/ai/qa/0046.tui-transcript-cache.md`.
 2026-12-21: TD-022 — ЗАКРЫТ: аудит 0076 воспроизведён (горячий поток `pkg/markdown.wrapAtoms`, ~50% CPU) и исправлен вместе с `TD-015`/BUG 0016 §9 (коммит `579dba6`); статус аудита 0076 — ЗАКРЫТ 2026-12-21 (§10), протокол `doc/ai/qa/0046.tui-transcript-cache.md`.
+2026-12-21: TD-007 — ЗАКРЫТ: валидатор `validateToolSchema` (`internal/cmd/tool_schema.go`) проверяет вложенные типы JSON Schema при загрузке инструментов расширений и MCP; невалидный инструмент пропускается с предупреждением; unit `TestValidateToolSchemaValid`/`TestValidateToolSchemaInvalid`, интеграционные `TestRegisterExtensionRejectsInvalidToolSchema`/`TestRegisterMCPRejectsInvalidToolSchema`; `PARITY.tsv` `P-015` — `match` (схемы валидируются на загрузке); `go test ./internal/cmd ./pkg/ext ./pkg/mcp ./internal/llm ./internal/tools` PASS.

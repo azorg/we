@@ -332,11 +332,15 @@ func registerMCPToolsWithOptions(reg *tools.Registry, workspace string, trusted,
 				warnings = append(warnings, fmt.Sprintf("mcp server %q: duplicate tool name %q skipped", name, mt.Name))
 				continue
 			}
-			used[toolName] = true
 			schema := mt.InputSchema
 			if schema == nil {
 				schema = map[string]any{"type": "object", "properties": map[string]any{}}
 			}
+			if err := validateToolSchema(schema); err != nil {
+				warnings = append(warnings, fmt.Sprintf("mcp server %q: tool %q has invalid schema: %v; skipped", name, mt.Name, err))
+				continue
+			}
+			used[toolName] = true
 			desc := strings.TrimSpace(mt.Description)
 			if desc == "" {
 				desc = "MCP tool " + mt.Name + " from server " + name

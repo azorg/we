@@ -5028,3 +5028,32 @@
   `make blanklines-check`, `make confdocs-check`, `make code-docrefs` PASS.
   Правки других сессий (SPEC-W/BUG 0067, bench/0087) не включались;
   push не выполнялся (`D-07`).
+
+## 2026-12-21 [Пн] (AI-ассистент) <debt-agent> — TD-007: валидация вложенных JSON Schema расширений/MCP
+
+- Продолжение закрытия долга частями (`TD-007`, остаток BUG 0065 §9.1/§10.2):
+  добавлен `validateToolSchema` (`internal/cmd/tool_schema.go`) — рекурсивная
+  проверка корневого `type: object`, `properties` (каждое значение —
+  schema-объект), `required` (массив непустых строк), `items`,
+  `additionalProperties`, `anyOf`/`allOf`/`oneOf`, `not`, `$defs`/
+  `definitions`, `enum`, допустимых типов JSON Schema; неизвестные
+  ключи игнорируются (совместимость с расширениями провайдеров).
+- Подключено при загрузке: `internal/cmd/ext_runtime.go` (инструменты
+  Lua/Go/Python-расширений) и `internal/cmd/mcp_runtime.go` (инструменты
+  MCP-серверов, включая deferred/tool_search) — невалидный инструмент
+  пропускается с предупреждением `invalid schema: ...; skipped`, валидные
+  инструменты того же расширения/сервера регистрируются.
+- Тесты: unit `TestValidateToolSchemaValid`/`TestValidateToolSchemaInvalid`
+  (`internal/cmd/tool_schema_test.go`), интеграционные
+  `TestRegisterExtensionRejectsInvalidToolSchema` (Lua: good_tool +
+  bad_tool) и `TestRegisterMCPRejectsInvalidToolSchema` (python mock MCP:
+  echo + broken) — PASS; `go test ./internal/cmd ./pkg/ext ./pkg/mcp
+  ./internal/llm ./internal/tools -count=1` PASS; `make blanklines-check`
+  PASS; `gofmt` чистый.
+- Документы: `TD-007` ЗАКРЫТ (доказательство, `debt_check.py --update`),
+  `doc/ai/quality/PARITY.tsv` `P-015` — `match` с пометкой о валидации
+  схем на загрузке; журнал `TECH-DEBT.md`; сводка долга: активный 18
+  (ОТКРЫТ 13, В РАБОТЕ 3, ЗАБЛОКИРОВАН 2), закрыто 9; лог гейта —
+  `build/debt/2026-12-21-check.log` (только `DB-04` красного флага).
+- Push не выполнялся (`D-07`); правки других сессий (SPEC-W/BUG 0067,
+  bench/0087) не включались.

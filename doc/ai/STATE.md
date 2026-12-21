@@ -15,6 +15,21 @@
 
 ## Сделано
 
+- `TD-007` ЗАКРЫТ (2026-12-21): валидация вложенных типов JSON Schema
+  инструментов расширений/MCP при загрузке — `validateToolSchema`
+  (`internal/cmd/tool_schema.go`; корневой `type: object`, рекурсивные
+  `properties`/`required`/`items`/`additionalProperties`/`anyOf`/`allOf`/
+  `oneOf`/`not`/`$defs`/`definitions`/`enum`), вызовы в
+  `internal/cmd/ext_runtime.go` и `internal/cmd/mcp_runtime.go`; невалидный
+  инструмент пропускается с предупреждением, валидные инструменты того же
+  расширения/сервера регистрируются; unit `TestValidateToolSchemaValid`/
+  `TestValidateToolSchemaInvalid`, интеграционные
+  `TestRegisterExtensionRejectsInvalidToolSchema`/
+  `TestRegisterMCPRejectsInvalidToolSchema`; `PARITY.tsv` `P-015` — `match`;
+  `go test ./internal/cmd ./pkg/ext ./pkg/mcp ./internal/llm ./internal/tools`
+  и `make blanklines-check` PASS; сводка долга: активный 18 (ОТКРЫТ 13,
+  В РАБОТЕ 3, ЗАБЛОКИРОВАН 2), закрыто 9, красный флаг `DB-04` — ДА
+  (18 > 3; `TD-006`, `TD-024`).
 - Закрыты `TD-008`, `TD-015`, `TD-022`, `TD-025` (2026-12-21): лимит 100
   для TUI-истории (`recordHistory` → `cliui.DefaultHistoryLimit`, unit
   `TestEditorHistoryLimit` ДО FAIL → ПОСЛЕ PASS, tmux `UI-064`, 55/55 PASS),

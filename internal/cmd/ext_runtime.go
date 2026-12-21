@@ -527,6 +527,10 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 				warnings = append(warnings, fmt.Sprintf("extension %q: tool %q conflicts with an existing tool; skipped", it.Name, t.Name))
 				continue
 			}
+			if err := validateToolSchema(t.Schema); err != nil {
+				warnings = append(warnings, fmt.Sprintf("extension %q: tool %q has invalid schema: %v; skipped", it.Name, t.Name, err))
+				continue
+			}
 			used[t.Name] = true
 			toolName := t.Name
 			desc := strings.TrimSpace(t.Description)
