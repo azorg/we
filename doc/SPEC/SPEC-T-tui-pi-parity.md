@@ -83,7 +83,10 @@ UI-API расширений. Требования — `REQ-TUI-001..039`.
 транскрипт MUST выводиться append-only в основной экран (новые строки
 дописываются один раз, история не перерисовывается дифференциально и не
 стирается; после завершения хода весь транскрипт доступен в scrollback,
-`REQ-TUI-038`).
+`REQ-TUI-038`); thinking/tool-элементы печатаются полными телами в
+пределах лимитов без preview-обрезки (`quiet`/`hidden` скрывают тело с
+маркером), `Ctrl+T`/`Ctrl+O` не перерисовывают напечатанное (только
+`fullscreen`/стрим), напечатанная история неизменяема.
 
 2.1.2. **Заголовок/стартовый блок** (startup header): пять блоков,
 разделённых пустыми строками (перед баннером допускается ведущая пустая
@@ -131,7 +134,9 @@ markdown в `Intermediate:` без заголовка `Assistant:`, `Assistant:`
 акцент; `REQ-TUI-007/014`), поиск-оверлей `Ctrl+Shift+F` сверху-справа
 (`REQ-TUI-014`); переходы по prompt-границам (`OSC 133`,
 `Ctrl+Shift+Up/Down`); в regular — append-only вывод в нативный
-scrollback (полная история не стирается; поиск/прокрутка терминала или
+scrollback (полная история не стирается; thinking/tool — полными телами
+без preview-обрезки, `quiet`/`hidden` — маркер; раскрытие/сворачивание
+не перерисовывает напечатанное; поиск/прокрутка терминала или
 эквивалентный fallback, `REQ-TUI-038`).
 
 2.1.4. **Редактор pi-стиля**: две горизонтальные линейки `─` на всю
@@ -890,10 +895,15 @@ control/ANSI-инъекции санитизируются; fenced code при �
 `SPEC-B` §2): `level` `quiet|normal|verbose|debug`, overrides
 `thinking/tools` `inherit|hidden|head|full`, `timings`
 `off|steps|steps+tools|full`, `preview-lines`/`thinking-lines`/
-`expand-all`; значение по умолчанию `normal` (головы 4/8, `timings: steps+tools`,
-ошибки всегда видны), `hide-thinking-block` — совместимый ключ
-(`output.thinking: hidden` при `inherit`); смена применяется «на лету»;
-в plain/`NO_COLOR` маркеры категорий сохраняются.
+`expand-all`; значение по умолчанию `normal` (головы 4/8, итоговая
+строка-конспект `steps: N · time: Xs` + длительности tool, ошибки всегда
+видны; per-step строки — в `verbose`/`debug`/`timings: full`),
+`hide-thinking-block` — совместимый ключ (`output.thinking: hidden` при
+`inherit`, маркер `thinking: hidden (Ctrl+T to show)`); в `regular`
+thinking/tool печатаются полными телами в пределах лимитов (без
+preview-обрезки, `quiet`/`hidden` — маркер), `Ctrl+T`/`Ctrl+O` не
+перерисовывают напечатанное; смена применяется «на лету»; в
+plain/`NO_COLOR` маркеры категорий сохраняются.
 
 5.11. UI-API расширений: `ui.select`/`confirm`/`input`/`editor`/
 `custom` (компонент/оверлей с anchor/width/height/margin/visible/
@@ -1051,7 +1061,11 @@ to expand)` и раскрытие; `write`/`edit` — путь + превью с
 уровнем; длительность человекочитаемо (`Nms`/`N.Ns`/`Nm SSs`).
 `regular`-режим MUST выводить транскрипт append-only в основной экран
 (полная история в нативном scrollback; без дифференциальной
-перерисовки/стирания истории). В plain/`NO_COLOR` маркеры `You:`,
+перерисовки/стирания истории); thinking/tool печатаются полными телами в
+пределах лимитов без preview-обрезки (`quiet`/`hidden` скрывают тело с
+маркером), `Ctrl+T`/`Ctrl+O` не перерисовывают уже напечатанное
+(раскрытие — `fullscreen`/стрим), напечатанное неизменяемо. В
+plain/`NO_COLOR` маркеры `You:`,
 `thinking:`, `[tool]`, `Assistant:` сохраняются; проверка —
 unit/golden/PTY/tmux, `SPEC-T` §2.1.1/2.1.3/5.10, `AC-TUI-01/03`,
 `research/0017`, план `0086`.
@@ -1067,11 +1081,16 @@ unit/golden/PTY/tmux, `SPEC-T` §2.1.1/2.1.3/5.10, `AC-TUI-01/03`,
 без `get/set`); `hide-thinking-block` — pi-совместимый ключ (`true` =
 `output.thinking: hidden` при `inherit`, явный `output.thinking`
 приоритетнее). `quiet` сохраняет ВОПРОС/ОТВЕТ/маркеры/ошибки, скрывая
-тела с маркером и раскрытием; `normal` — головы 4/8 + `timings:
-steps+tools`; `verbose` — увеличенные головы; `debug` — полные тела и
-сырые аргументы; тайминги шага/итога — единый формат
-(`ms`/`s`/`m SSs`). Проверка — unit/golden/tmux, round-trip config,
-`commands-check`, `confdocs-check`; `ADR-0035`, план `0086`, `SPEC-B` §2.
+тела с маркером `thinking: hidden (Ctrl+T to show)` и возможностью
+раскрытия; `normal` — головы 4/8, итоговая строка-конспект (`steps: N ·
+time: Xs`) + длительности tool (`timings: steps+tools`), без per-step
+строк; `verbose` — увеличенные головы + per-step muted-строки;
+`debug` — полные тела, per-step и сырые аргументы; `timings:
+off|steps|steps+tools|full` (`off` — нет, `steps` — конспект,
+`steps+tools` — конспект + tool, `full` — + per-step/usage); тайминги —
+единый формат (`ms`/`s`/`m SSs`). Проверка — unit/golden/tmux,
+round-trip config, `commands-check`, `confdocs-check`; `ADR-0035`, план
+`0086`, `SPEC-B` §2.
 `REQ-TUI-024 (MUST)` — `@` в чате работает как в pi/opencode: живое
 рекурсивное fuzzy-автодополнение путей по дереву проекта на границе
 токена (ранжирование/описание-путь, асинхронное сканирование с fallback,

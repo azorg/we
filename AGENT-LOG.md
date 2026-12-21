@@ -4425,3 +4425,23 @@
   `make debt-check` PASS. Реализация S1–S5 плана 0086 не начата (ждёт
   утверждения ADR-0035); push не выполнялся (`D-07`); чужие правки
   дерева не включались.
+## 2026-12-21 [Пн] (AI-ассистент) <agent>
+
+- Автор утвердил заключения по всем открытым вопросам плана 0086
+  («Заключения принимаются!»): ADR-0035/`D-123` и план 0086 переведены в
+  статус ПРИНЯТО/УТВЕРЖДЁН.
+- Зафиксированы решения Автора: дефолты `output.level: normal`,
+  `timings` `steps+tools`, `preview-lines: 8`, `thinking-lines: 4`,
+  `expand-all: false`; секция/ключи `output.*`; `hide-thinking-block`
+  остаётся pi-совместимым ключом с маркером `thinking: hidden (Ctrl+T to
+  show)`; S1 — глобальные `Ctrl+T`/`Ctrl+O` + `expand-all`, per-block
+  раскрытие — S2; тайминги: `normal` — итоговая строка-конспект + tool,
+  per-step — `verbose`/`debug`/`timings: full`; `regular` — append-only
+  полные тела thinking/tool без preview-обрезки (кроме `quiet`/`hidden`),
+  `Ctrl+T`/`Ctrl+O` не перерисовывают напечатанное; приоритет S1–S3 до
+  S4/плана 0085; tool-детализация read/write/edit/bash с превью и
+  `Ctrl+O`; промежуточный текст — muted markdown без отдельной метки.
+- Обновлены ADR-0035 (§3.2.2, §3.3, §3.5), план 0086 (§4, §6),
+  `DECISIONS.md` (`D-123`), реестры ADR/планов, `SPEC.md`/`SPEC-T`/
+  `SPEC-B` под утверждённую семантику. S1–S5 не начаты; старт S1 — по
+  команде Автора. Push не выполнялся (`D-07`).

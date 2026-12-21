@@ -618,9 +618,13 @@ pi/opencode/codewhale.
   содержимого/diff (`pkg/diff`), для `bash` — команда + превью вывода.
   В `regular`-режиме транскрипт MUST выводиться append-only в основной
   экран (полная история остаётся в нативном scrollback, без
-  дифференциальной перерисовки/стирания истории; `REQ-TUI-014`). В
-  plain/`NO_COLOR` видовые маркеры (`You:`, `thinking:`, `[tool]`,
-  `Assistant:`) MUST сохраняться. Проверка: unit/golden/PTY/tmux
+  дифференциальной перерисовки/стирания истории; `REQ-TUI-014`);
+  thinking/tool-элементы в `regular` печатаются полными телами в пределах
+  существующих лимитов (без preview-обрезки; `quiet`/`hidden` скрывают
+  тело, оставляя маркер), `Ctrl+T`/`Ctrl+O` не перерисовывают уже
+  напечатанную историю (раскрытие — `fullscreen`/стрим), напечатанное
+  неизменяемо. В plain/`NO_COLOR` видовые маркеры (`You:`, `thinking:`,
+  `[tool]`, `Assistant:`) MUST сохраняться. Проверка: unit/golden/PTY/tmux
   (`research/0017`, `ADR-0035`), `REQ-TUI-023`, `SPEC-T` §2.1.1/2.1.3/
   5.10, `AC-TUI-01/03`; реализация — план `0086`.
 - `REQ-TUI-039 (MUST)` **Политика вывода и уровни шумности.** В
@@ -635,13 +639,18 @@ pi/opencode/codewhale.
   доступна через `/config output.*` и `we config output.*` (грамматика
   ADR-0034: путь/значение/`unset`, без `get/set`). Уровень `quiet`
   сохраняет ВОПРОС/ОТВЕТ, маркеры и ошибки, но скрывает тела thinking/tool
-  с видимым маркером и возможностью раскрытия; `normal` показывает головы
-  (4/8 строк) и тайминги `steps+tools`; `verbose` — увеличенные головы;
-  `debug` — полные тела и сырые аргументы. `hide-thinking-block`
-  остаётся pi-совместимым ключом: `true` эквивалентен
-  `output.thinking: hidden` при `inherit`/незаданном, явный
+  с видимым маркером `thinking: hidden (Ctrl+T to show)` и возможностью
+  раскрытия; `normal` показывает головы (4/8 строк), итоговую
+  muted-строку-конспект (`steps: N · time: Xs`) и длительности tool
+  (`timings: steps+tools`), без per-step строк; per-step muted-строки —
+  в `verbose`/`debug` или при явном `timings: full`; `verbose` —
+  увеличенные головы; `debug` — полные тела и сырые аргументы.
+  `hide-thinking-block` остаётся pi-совместимым ключом: `true`
+  эквивалентен `output.thinking: hidden` при `inherit`/незаданном, явный
   `output.thinking` приоритетнее. Тайминги шага/итога форматируются единым
-  хелпером (`ms`/`s`/`m SSs`). Проверка: unit/golden/tmux для всех
+  хелпером (`ms`/`s`/`m SSs`); `timings: off|steps|steps+tools|full`
+  (`off` — нет, `steps` — только конспект, `steps+tools` — конспект +
+  tool, `full` — + per-step/usage). Проверка: unit/golden/tmux для всех
   уровней/override, round-trip config, `commands-check`, `confdocs-check`;
   `ADR-0035`, план `0086`, `SPEC-B` §2.
 - `REQ-TUI-024 (MUST)` **Символ `@` в чате — паритет с pi/opencode.**

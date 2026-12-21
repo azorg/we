@@ -179,8 +179,13 @@ defaults. Неизвестные ключи — предупреждение (и
   `expand-all` (bool, умолч. `false`) — политика вывода TUI
   (`REQ-TUI-039`, `SPEC-T` §5.10); pi-совместимый `hide-thinking-block`
   эквивалентен `output.thinking: hidden` при `inherit`/незаданном,
-  явный `output.thinking` приоритетнее; значения валидируются
-  fail-closed и применяются «на лету»;
+  явный `output.thinking` приоритетнее; при скрытии в TUI остаётся
+  маркер `thinking: hidden (Ctrl+T to show)`; `timings`:
+  `off|steps|steps+tools|full` (`normal` — итоговая строка-конспект +
+  tool-длительности, per-step — `verbose`/`debug`/`full`); в `regular`
+  thinking/tool печатаются полными телами без preview-обрезки (кроме
+  `quiet`/`hidden`); значения валидируются fail-closed и применяются «на
+  лету»;
 - `extensions`: источники/пакеты/каталоги, включение/отключение
   (`~/.we/extensions.yaml`, JSON второй, enabled по имени), permissions по
   умолчанию;

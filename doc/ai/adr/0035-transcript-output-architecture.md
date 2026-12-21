@@ -6,8 +6,8 @@
 | Файл | `doc/ai/adr/0035-transcript-output-architecture.md` |
 | Дата | 2026-12-21 |
 | Автор | AI-ассистент |
-| Статус | ПРЕДЛОЖЕНО — на утверждении Автора (план 0086 — черновик; требования SPEC добавлены как `PLANNED`) |
-| Решение | `D-123` (ПРЕДЛОЖЕНО) |
+| Статус | ПРИНЯТО 2026-12-21 (утверждение Автора: «Заключения принимаются!»; решения по открытым вопросам — §3.5; план 0086 утверждён, S1–S5 впереди) |
+| Решение | `D-123` (ПРИНЯТО) |
 | Область | `internal/tui`, `internal/core` (аддитивные поля событий), `internal/config` (секция `output`), SPEC (`SPEC`, `SPEC-T`, `SPEC-B`, `SPEC-Q`, `SPEC-H`), golden/PTY/tmux-тесты, документация RU/EN |
 | Основание | `doc/ai/research/0017.pi-we-output-tmux.md` (tmux-прогоны `we` 0.0.1+f1042a9 и `pi` 1.8.0 на одинаковых mock-задачах), `doc/ai/research/0016.tui-output-verbosity.md` (концептуальные категории/шумность), `doc/ai/research/0005.pi-tui-deep-analysis.md`, `doc/ai/research/0006.tui-message-highlighting.md` |
 | Заменяет | — (уточняет `REQ-TUI-023`, «три группы» и `D-66`/`D-98` в части состава/маркировки промежуточной группы; `REQ-TUI-017` в части рендера блоков) |
@@ -151,7 +151,8 @@ tool-call или не последний текст хода) MUST остава�
   только в раскрытом виде/fallback; перенос строк JSON не должен
   ломать шапку;
 - `Ctrl+O` переключает свёрнуто/полностью для tool-элементов
-  (сессионно; per-block раскрытие — по плану S2);
+  (сессионно; состояние раскрытия хранится в элементе; UI per-block
+  раскрытия кликом/Enter — этап S2 после стабилизации S1);
 - длительность форматируется единым хелпером: `<1000ms` — `Nms`,
   `>=1000ms` — `N.Ns`/`Nm SSs`; время шага/итога — по `output.timings`.
 
@@ -180,6 +181,15 @@ italic/dim vs `toolTitle`/`toolOutput`/статус); ошибки — стат�
 `REQ-TUI-014`/`SPEC-T` §2.1.1–2.1.3 и проверяется tmux-захватом
 scrollback (`history-limit`), а не только видимым экраном.
 
+3.2.2. В `regular`-режиме thinking/tool-элементы печатаются полными
+телами в пределах существующих лимитов (без preview-обрезки
+`... N more lines`); `output.thinking/tools: hidden` и `output.level:
+quiet` скрывают тело, но оставляют однострочный маркер. `Ctrl+T`/
+`Ctrl+O` в `regular` не перерисовывают уже напечатанную историю
+(раскрытие/сворачивание — прерогатива `fullscreen` и live-стрима);
+напечатанное в scrollback неизменяемо. Для компактного просмотра
+используются `quiet`/`hidden` или `fullscreen`.
+
 ### 3.3. Политика вывода и «шумность» (`output.*`)
 
 3.3.1. В `config.yaml` (и JSON-варианте) вводится необязательная секция
@@ -192,7 +202,7 @@ scrollback (`history-limit`), а не только видимым экраном
 | `output.level` | `quiet|normal|verbose|debug` | `normal` | общий уровень шумности |
 | `output.thinking` | `inherit|hidden|head|full` | `inherit` | МЫСЛИ: наследовать уровень, скрыть тело (маркер остаётся), голова `thinking-lines`, полностью |
 | `output.tools` | `inherit|hidden|head|full` | `inherit` | УТИЛИТЫ: наследовать уровень, только шапка/статус, голова `preview-lines`, полностью |
-| `output.timings` | `off|steps|steps+tools|full` | `steps+tools` | тайминги шага/инструмента/итога |
+| `output.timings` | `off|steps|steps+tools|full` | `steps+tools` | тайминги: `off` — нет; `steps` — итоговая строка-конспект (`steps: N · time: Xs`); `steps+tools` — конспект + длительности tool; `full` — + per-step строки и usage-детали |
 | `output.preview-lines` | int `1..100` | `8` | голова результата инструмента |
 | `output.thinking-lines` | int `1..100` | `4` | голова thinking-блока |
 | `output.expand-all` | bool | `false` | старт с раскрытыми блоками (эквивалент прежнего поведения pi) |
@@ -201,10 +211,10 @@ scrollback (`history-limit`), а не только видимым экраном
 
 | Уровень | ВОПРОС/ОТВЕТ | МЫСЛИ | УТИЛИТЫ | Тайминги/служебное |
 |---|---|---|---|---|
-| `quiet` | полностью | маркер `thinking: hidden (Ctrl+T)` без тела | шапка `[tool] name status duration` без тела (ошибка/причина — видна) | только итог шага/ошибки; без лишних статусов |
-| `normal` (дефолт) | полностью | голова 4 строки + `… N more (Ctrl+T)` | шапка + голова 8 строк + `… N more (Ctrl+O)`; ошибки видны | шаг + инструменты (`steps+tools`) |
-| `verbose` | полностью | голова 12 строк | голова 20 строк | `steps+tools`/`full` по `timings` |
-| `debug` | полностью | полностью | полностью + сырой JSON аргументов | `full` (включая duration/usage) |
+| `quiet` | полностью | маркер `thinking: hidden (Ctrl+T)` без тела | шапка `[tool] name status duration` без тела (ошибка/причина — видна) | только итоговая строка-конспект/ошибки; без лишних статусов |
+| `normal` (дефолт) | полностью | голова 4 строки + `… N more (Ctrl+T)` | шапка + голова 8 строк + `… N more (Ctrl+O)`; ошибки видны | итоговая строка-конспект (`steps: N · time: Xs`) + длительности tool (`steps+tools`); per-step строки — нет |
+| `verbose` | полностью | голова 12 строк | голова 20 строк | конспект + tool + per-step muted-строки (`step N · …`), если `timings` не `off` |
+| `debug` | полностью | полностью | полностью + сырой JSON аргументов | `full` + per-step + duration/usage |
 
 3.3.3. Совместимость: существующий `hide-thinking-block: true`
 работает как `output.thinking: hidden`, если `output.thinking` не задан
@@ -226,6 +236,44 @@ stdout, прогресс/служебное — в stderr; JSONL-события 
 существующие типы (`message_update` с `kind`, `tool_call`/`tool_result`,
 `message`, `done`) и получают лишь аддитивные поля при необходимости.
 Секреты/redaction-маскирование не ослабляются.
+
+### 3.5. Решения по открытым вопросам (утверждены Автором 2026-12-21)
+
+1. **Утверждение и дефолты:** ADR-0035/`D-123` приняты целиком;
+   `output.level: normal`, `thinking/tools: inherit`, `timings:
+   steps+tools`, `preview-lines: 8`, `thinking-lines: 4`, `expand-all:
+   false`; ошибки видны всегда.
+2. **Имена:** секция `output` в `config.yaml`/`config.json`; ключи
+   `level/thinking/tools/timings/preview-lines/thinking-lines/
+   expand-all`; override `inherit|hidden|head|full`; команда
+   `/config output.level ...` / `we config output.level ...`.
+3. **`hide-thinking-block`:** остаётся pi-совместимым ключом (`true` =
+   `output.thinking: hidden` при `inherit`/незаданном; явный
+   `output.thinking` приоритетнее); при скрытии в TUI остаётся строка
+   `thinking: hidden (Ctrl+T to show)`.
+4. **Раскрытие:** в первом срезе (S1) — глобальные `Ctrl+T`/`Ctrl+O` +
+   `output.expand-all`; состояние раскрытия хранится в элементе;
+   per-block раскрытие кликом/Enter — отдельный этап S2 (не блокирует
+   S1).
+5. **Тайминги:** в `normal` — итоговая строка-конспект (`steps: N ·
+   time: Xs`) + длительности tool; per-step muted-строки — только в
+   `verbose`/`debug` (или при явном `timings: full`); `quiet` — только
+   конспект/ошибки; `off` — без таймингов.
+6. **`regular`:** append-only полные тела thinking/tool в пределах
+   существующих лимитов без preview-обрезки; `quiet`/`hidden` скрывают
+   тело с маркером; `Ctrl+T`/`Ctrl+O` не перерисовывают уже
+   напечатанную историю (только `fullscreen`/стрим); напечатанное
+   неизменяемо (§3.2.2).
+7. **Приоритет:** S1–S3 выполняются первыми и не зависят от плана 0085;
+   S4 (`output.*`/команды) — после или вместе с планом 0085 (ADR-0034),
+   чтобы не делать двойную грамматику.
+8. **Tool-детализация:** `read` — путь + превью содержимого, `write` —
+   путь + превью содержимого/объём, `edit` — путь + diff, `bash` —
+   команда + превью вывода; голова `preview-lines` (8) + `Ctrl+O`;
+   сырой JSON — только раскрытие/fallback.
+9. **Промежуточный текст:** muted markdown в `Intermediate:` без
+   отдельной метки (`note:`/`(intermediate)` не вводятся); `Assistant:`
+   — только финальный ответ хода.
 
 ## 4. Последствия и риски
 
