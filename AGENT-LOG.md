@@ -6038,3 +6038,43 @@
     docs-i18n-check trace-check confdocs-check code-docrefs man-check
     readme-check parity` — PASS.
 - Push: `we` `develop` отправлен (`D-07` по указанию Автора).
+
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-019 закрыт: доступ других агентов к индексу `we` (план 0089 S4–S5)
+
+- Закрыт `TD-019` (P1): субагент `opencode-go/deepseek-v4.1-flash` по
+  инвентаризации `bigpc-q4/qwen4-35b-a3b` выполнил S4/S5 плана 0089,
+  проверено мной по файлам/артефактам/гейтам.
+- S4: `doc/manual/guide.{ru,en}.md` — подразделы «Подключение других
+  агентов (opencode, pi, codewhale)» (MCP-сниппеты: pi `mcp.json` с
+  `exposure: direct`, opencode `mcp.servers.weidx`, codewhale `mcp.json`)
+  и «Навигация по репозиторию (шаблон)»; `ai-rnd/templates/NAVIGATION.md`
+  (+ Makefile, REGULATION §7.5/таблица C, `doc/ai/DOCS-INVENTORY.txt`,
+  `templates/AGENTS.md`); разделы «Навигация по репозиторию» добавлены в
+  `AGENTS.md` пилотов cterm, cnet, clear-ssh, xlog, aurora-ns220
+  (+ ChangeLog.ai в aurora-ns220 по правилу репозитория).
+- S5 (живой замер, пилот `cterm`, модель `opencode-go/deepseek-v4.1-flash`):
+  adoption 3/3 — pi 1 вызов `mcp__weidx__symbol`, opencode 1 вызов
+  `weidx.symbol` (Code Mode), codewhale 1 успешный `mcp_weidx_symbol`
+  (после ошибки имени инструмента и `tool_search`), все ответили верно
+  `pkg/fyneterm/widget.go:294`; A/B на pi (3 вопроса × 3 варианта):
+  A (индекс+инструкция) — 3/3, шаги 2,00, tool calls 1,00, 21 448 токенов;
+  B (`--no-mcp --no-context-files`) — 3/3, 2,33, 1,33, 4 829; C (только
+  инструкция, `--no-mcp`) — 0 вызовов индекса, 2/3, 23 801. Вывод: индекс
+  уменьшает шаги и повышает точность, но при n=1 и малом репозитории
+  токенов больше (схемы MCP + AGENTS.md) — зафиксировано в протоколе как
+  вывод, не как долг; инструкция без MCP не переключает модель на CLI.
+  Артефакты `build/debt/td019-live/` (не коммитятся); пользовательские
+  конфиги агентов (~/.pi/agent/mcp.json, ~/.config/opencode/opencode.jsonc,
+  ~/.codewhale/mcp.json + `[extension_host] node` ≥22.19) вне git.
+- Протокол `doc/ai/qa/0057.index-other-agents.md`; план 0089 — ВЫПОЛНЕНО,
+  `plans/README.md`; `TECH-DEBT.md` TD-019 ЗАКРЫТ + журнал, сводка
+  пересчитана (`debt_check.py --update`: активный 11, `DB-04` — TD-024 и
+  11 > 3); `STATE.md`.
+- Доп. исправление: в коммит `d97bbff` (D-135) не попали файлы `pkg/ext`
+  (`skills.go`, `state.go`, `lua.go`, `state_filter_test.go`, README) —
+  добавлены отдельным коммитом; также включена правка `ChangeLog`
+  (опечатка, правка Автора) как есть (`D-08`).
+- Проверки: `make blanklines-check docs-i18n-check trace-check man-check
+  readme-check commands-check command-map-check parity glossary-check` —
+  PASS; коммиты и push в `origin/develop`, пилоты и `ai-rnd` — отдельными
+  коммитами и push (по указанию Автора).

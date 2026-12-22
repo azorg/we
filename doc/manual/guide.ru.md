@@ -1180,10 +1180,11 @@ we idx mcp
 ```
 
 - **pi** — `~/.pi/agent/mcp.json` (глобально) или `.pi/mcp.json` в доверенном
-  проекте; инструменты видны как `mcp__weidx__<tool>`, проверка — `pi mcp list`:
+  проекте; `"exposure":"direct"` даёт инструменты `mcp__weidx__<tool>`
+  (по умолчанию `codemode`), проверка — `pi mcp list`:
 
 ```json
-{"mcpServers":{"weidx":{"command":"/path/to/we","args":["idx","mcp"]}}}
+{"mcpServers":{"weidx":{"command":"/path/to/we","args":["idx","mcp"],"exposure":"direct"}}}
 ```
 
 - **codewhale** — `~/.codewhale/mcp.json` (глобально) или `.codewhale/mcp.json`
@@ -1210,8 +1211,9 @@ we idx mcp
   3. `we idx file <путь>`, `we idx map [фильтр]`, `we idx docs [фильтр]`,
      `we idx stats` — файл, карта пакетов, документы, состояние кэша.
 - MCP `weidx` подключён — те же действия инструментами `search`, `symbol`,
-  `refs`, `file`, `map`, `docs`, `stats` (например `mcp__weidx__symbol`):
-  вызывать их, а не только CLI.
+  `refs`, `file`, `map`, `docs`, `stats` (имена зависят от агента:
+  `mcp__weidx__symbol`, `weidx.symbol`, `mcp_weidx_symbol`): вызывать их,
+  а не только CLI.
 - `we idx check` — свежесть кэша; сам кэш обновляется перед запросом.
   В ответе указывать `файл:строка`; `grep`/`find`/чтение целиком — запасной
   путь.

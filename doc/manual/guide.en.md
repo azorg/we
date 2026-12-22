@@ -1068,10 +1068,11 @@ There is one bridge — `we idx mcp`; it lives in the agent configuration
 ```
 
 - **pi** — `~/.pi/agent/mcp.json` (global) or `.pi/mcp.json` in a trusted
-  project; tools appear as `mcp__weidx__<tool>`, check with `pi mcp list`:
+  project; `"exposure":"direct"` gives `mcp__weidx__<tool>` tools (default is
+  `codemode`), check with `pi mcp list`:
 
 ```json
-{"mcpServers":{"weidx":{"command":"/path/to/we","args":["idx","mcp"]}}}
+{"mcpServers":{"weidx":{"command":"/path/to/we","args":["idx","mcp"],"exposure":"direct"}}}
 ```
 
 - **codewhale** — `~/.codewhale/mcp.json` (global) or `.codewhale/mcp.json` in
@@ -1098,8 +1099,9 @@ There is one bridge — `we idx mcp`; it lives in the agent configuration
   3. `we idx file <path>`, `we idx map [filter]`, `we idx docs [filter]`,
      `we idx stats` — file, package map, documents, cache state.
 - MCP `weidx` is connected — the same actions as tools `search`, `symbol`,
-  `refs`, `file`, `map`, `docs`, `stats` (for example `mcp__weidx__symbol`):
-  call them, not only the CLI.
+  `refs`, `file`, `map`, `docs`, `stats` (names depend on the agent:
+  `mcp__weidx__symbol`, `weidx.symbol`, `mcp_weidx_symbol`): call them,
+  not only the CLI.
 - `we idx check` — cache freshness; the cache refreshes itself before a query.
   Cite `file:line` in the answer; `grep`/`find`/full reads are the fallback.
 ```

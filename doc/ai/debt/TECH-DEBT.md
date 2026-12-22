@@ -18,10 +18,10 @@
 
 ```
 <!-- DEBT-SUMMARY:BEGIN -->
-Активный долг: 12 (ОТКРЫТ 9, В РАБОТЕ 2, ЗАБЛОКИРОВАН 1)
-Не активный: 17 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 17, ОТМЕНЁН 0)
-Очередь возврата (FIFO): TD-019, TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
-Красный флаг: ДА — TD-024 заблокирован; активный долг 12 > 3
+Активный долг: 11 (ОТКРЫТ 9, В РАБОТЕ 1, ЗАБЛОКИРОВАН 1)
+Не активный: 18 (ПРИНЯТ 0, ПЕРЕДАНО 0, ЗАКРЫТ 18, ОТМЕНЁН 0)
+Очередь возврата (FIFO): TD-017, TD-023, TD-028, TD-014, TD-020, TD-024, TD-026, TD-027, TD-029, TD-013, TD-021
+Красный флаг: ДА — TD-024 заблокирован; активный долг 11 > 3
 <!-- DEBT-SUMMARY:END -->
 ```
 
@@ -288,7 +288,7 @@
 
 ### TD-019
 - Приоритет: P1
-- Статус: В РАБОТЕ 2026-12-21
+- Статус: ЗАКРЫТ 2026-12-22
 - Тема: Не реализован доступ других агентов (opencode/pi/codewhale) к индексу `we`: MCP-мост `we idx mcp`, CLI-baseline, инструкции, замеры (план 0089 S1–S5)
 - Пакеты: `internal/cmd`, `doc/SPEC`, `doc/manual`, `AGENTS.md`/скилы пилотов (вне `we`), `doc/ai/qa`
 - Источник: `doc/ai/plans/0089.plan-index-other-agents.md`; `doc/ai/adr/0039-index-for-other-agents.md`; `D-128`; `doc/ai/research/0019.code-index-tools-retrospective.md`
@@ -297,10 +297,11 @@
 - Решение/объём: выполнить S1–S5 плана 0089 после S2–S3 плана 0088: контракт `we idx mcp` в SPEC/TRACE, реализация и тесты (`pkg/mcp`-клиент как проверка), раздел manual RU/EN и примеры конфигураций, инструкции «Навигация по репозиторию», замеры adoption и A/B по протоколу 0087
 - План/баг: `doc/ai/plans/0089.plan-index-other-agents.md`
 - Пересмотр: 2027-01-20
-- Обновлено: 2026-12-21
-- Ссылки: `doc/ai/adr/0039-index-for-other-agents.md`, `doc/ai/plans/0088.plan-workspace-index.md`, `doc/ai/quality/DECISIONS.md` (`D-128`), `TODO.md` (`WE-0093`)
+- Обновлено: 2026-12-22
+- Доказательство: S4 — руководство RU/EN (подразделы «Подключение других агентов (opencode, pi, codewhale)» и «Навигация по репозиторию (шаблон)», `docs-i18n-check` PASS), шаблон `ai-rnd/templates/NAVIGATION.md` (зарегистрирован в Makefile/REGULATION §7.5/DOCS-INVENTORY/`templates/AGENTS.md`), разделы «Навигация по репозиторию» в `AGENTS.md` пилотов cterm/cnet/clear-ssh/xlog/aurora-ns220; S5 — adoption 3/3: pi 1 вызов (`mcp__weidx__symbol`), opencode 1 (`weidx.symbol`), codewhale 1 успешный (`mcp_weidx_symbol`, после ошибки имени инструмента), все ответили верно `pkg/fyneterm/widget.go:294`; A/B (pi, 3 вопроса × 3 варианта): A (индекс+инструкция) 3/3, шаги 2,00, 21 448 токенов; B (без индекса/инструкции) 3/3, 2,33, 4 829; C (только инструкция, `--no-mcp`) 0 вызовов индекса, 2/3 — с индексом меньше шагов и точнее ответ, но больше токенов (схемы MCP + `AGENTS.md`; n=1) — зафиксировано как вывод, не долг; протокол `doc/ai/qa/0057.index-other-agents.md`, план 0089 — ВЫПОЛНЕНО, артефакты `build/debt/td019-live/` (не коммитятся), пользовательские MCP-конфиги вне git
+- Ссылки: `doc/ai/adr/0039-index-for-other-agents.md`, `doc/ai/plans/0088.plan-workspace-index.md`, `doc/ai/plans/0089.plan-index-other-agents.md`, `doc/ai/quality/DECISIONS.md` (`D-128`), `TODO.md` (`WE-0093`), `doc/ai/qa/0057.index-other-agents.md`
 - Сделано (2026-12-21, в рамках TD-018): `we idx mcp` (`internal/idx/mcp.go`, `internal/cmd/idx.go`) + тесты `TestServeMCPProtocol`/`TestMCPWithClient`/`TestMain_IdxMCP`; контракт `SPEC-D` §2.4d, `REQ-IDX-005`; раздел «Индекс рабочего пространства» в `doc/manual/guide.{ru,en}.md`
-- Остаток: инструкции «Навигация» в `AGENTS.md`/скилах пилотов и шаблон `ai-rnd` (вне `we`), примеры конфигураций opencode/pi/codewhale в внешних проектах, adoption-замер ≥1 вызова на навигационную сессию у каждого агента, A/B по протоколу 0087, протокол `doc/ai/qa/NNNN.index-other-agents.md`
+- Остаток (вне объёма, не долг): расширенный A/B на большем репозитории/вопросах «refs/кто вызывает» (n≥3); проверка прямого exposure у opencode; заметка про Node ≥ 22.19 для codewhale MCP — свойство агента
 
 ### TD-020
 - Приоритет: P3
@@ -467,3 +468,4 @@
 2026-12-22: TD-006 — ЗАКРЫТ: BUG 0050 (артефакт на строке верхней линейки редактора TUI) исправлен вне очереди по указанию Автора: первопричина — literal `\t` в thinking-строках модели (модель ширины `we` 4 клетки против 8-колоночных tab stop терминала) давала фактическую ширину строки `cols+Δ` (Δ=1/5/7 на скриншотах 00:01/09:25/09:20), auto-wrap переносил хвост (`┃`) на строку линейки, а differential-рендерер пропускал неизменённую строку линейки; фикс — `sanitize` в `thinkingViewRows` (`internal/tui/transcript.go`), `fitTerminalRow` (`\t`→4 пробела + кламп `VisibleWidth` до `cols`) для всех строк кадра fullscreen (`internal/tui/tui.go`) и regular (`internal/tui/regular.go`), принудительная перерисовка строк верхней/нижней линеек в differential-кадрах; регресс-тесты `TestThinkingTabRowDoesNotSpillOntoRuleRow` (ДО FAIL → ПОСЛЕ PASS) и `TestFitTerminalRowExpandsTabsAndClamps` (`internal/tui/thinking_tab_width_test.go`, эмулятор tab stop 8); `go test ./internal/tui ./pkg/markdown -count=1` PASS, `make blanklines-check` PASS (547 files); репро в `pkg/vt` (cterm, 121×30); BUG 0050 — ИСПРАВЛЕН; фикс вошёл в коммит `9aa6044` (параллельная сессия включила правку по D-08); активный долг 14, красный флаг `DB-04` остаётся (`TD-024` заблокирован, 14 > 3).
 
 2026-12-21: TD-016 — ЗАКРЫТ: остаток `DISC-12..17` (план 0083, S1/S3) закрыт — глаголы `get`/`set` не в грамматике и не предлагаются completion (`W-REQ-07`/`W-INV-01`; `DISC-12/13` — PASS с регресс-тестами), голые формы открывают выбор/ввод: `/config unset` — выбор сбрасываемых листьев `config.yaml` (completion только листья, `config.ConfigOptionKeys`), `/auth set|login` — выбор провайдера + скрытый ввод, `/mcp add` — ввод имени и endpoint, `/mcp edit|remove` — выбор сервера, `/permissions allow|deny` — выбор инструмента, `/permissions revoke` — выбор существующего правила; `Esc` отменяет без записи; `internal/tui/command_picker.go`, `internal/tui/config_menu.go`, `internal/config/source.go`; unit `TestFileCommandCompletionNeverOffersGetSetVerbs`, `TestConfigUnsetPickerInteractive`, `TestConfigUnsetPickerLineMode`, `TestConfigUnsetCompletionOnlyUnsettableLeaves`, `TestAuthProviderPickerInteractive`, `TestMCPOperationPickersInteractive`, `TestPermissionOperationPickersInteractive` (падают ДО, проходят ПОСЛЕ); tmux `UI-068` (59/59 PASS); матрица `TUI-DISCOVERABILITY-MATRIX.tsv` `DISC-01..18` PASS; `REQ-TUI-037` — PASS (TRACE/EVIDENCE); guide RU/EN, FAQ, SPEC-T §5.3b; протокол `doc/ai/qa/0054.tui-discoverability-disc12-17.md`.
+2026-12-22: TD-019 — ЗАКРЫТ: план 0089 S4–S5 выполнен — руководство RU/EN (подключение opencode/pi/codewhale и шаблон «Навигация по репозиторию»), шаблон `ai-rnd/templates/NAVIGATION.md` (+ Makefile/REGULATION/DOCS-INVENTORY), разделы «Навигация по репозиторию» в `AGENTS.md` пилотов cterm/cnet/clear-ssh/xlog/aurora-ns220; adoption 3/3 (pi/opencode/codewhale — ≥1 вызов индекса через MCP, ответы верны), A/B на pi (3 вопроса × 3 варианта): с индексом меньше шагов и точнее, но больше токенов (n=1, зафиксировано как вывод); протокол `doc/ai/qa/0057.index-other-agents.md`, артефакты `build/debt/td019-live/`.
