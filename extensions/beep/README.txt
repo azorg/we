@@ -14,10 +14,14 @@ smoke test ({"sound":"subagent"} plays the single pip).
 
 Files
 
-| File | Purpose |
-|---|---|
-| manifest.yaml | Extension manifest: name, runtime lua, agent_settled/subagent_end hooks, permissions |
-| main.lua | Lua entry point: register()/invoke()/event() hooks, beep_test tool, and the WAV generator |
++---------------+--------------------------------------------------------------+
+| File          | Purpose                                                      |
++---------------+--------------------------------------------------------------+
+| manifest.yaml | Extension manifest: name, runtime lua,                       |
+|               | agent_settled/subagent_end hooks, permissions                |
+| main.lua      | Lua entry point: register()/invoke()/event() hooks,          |
+|               | beep_test tool, and the WAV generator                        |
++---------------+--------------------------------------------------------------+
 
 beep.wav and pip.wav are not stored in git (a binary blob is not
 reviewable). The extension generates them on the first launch in the user
@@ -84,13 +88,22 @@ to change the sound without touching main.lua:
 }
 
 
-| Parameter | Default | Meaning |
-|---|---|---|
-| volume | 65536 | PulseAudio linear volume, 0 (silent) to 65536 (100%); passed to paplay as --volume |
-| client_name | we-beep | Client name shown by PulseAudio tools (--client-name) |
-| fallback_runtime_dir | /run/user/1000 | Runtime directory used when XDG_RUNTIME_DIR is empty; change it if the account uses another uid |
-| sound_relpath | beep.wav | Generated completion sound file path relative to the runtime directory |
-| pip_relpath | pip.wav | Generated subagent pip file path relative to the runtime directory |
++----------------------+----------------+--------------------------------------+
+| Parameter            | Default        | Meaning                              |
++----------------------+----------------+--------------------------------------+
+| volume               | 65536          | PulseAudio linear volume, 0 (silent) |
+|                      |                | to 65536 (100%); passed to paplay as |
+|                      |                | --volume                             |
+| client_name          | we-beep        | Client name shown by PulseAudio      |
+|                      |                | tools (--client-name)                |
+| fallback_runtime_dir | /run/user/1000 | Runtime directory used when          |
+|                      |                | XDG_RUNTIME_DIR is empty; change it  |
+|                      |                | if the account uses another uid      |
+| sound_relpath        | beep.wav       | Generated completion sound file path |
+|                      |                | relative to the runtime directory    |
+| pip_relpath          | pip.wav        | Generated subagent pip file path     |
+|                      |                | relative to the runtime directory    |
++----------------------+----------------+--------------------------------------+
 
 The defaults are also the built-in fallback in main.lua, so the extension
 keeps working if the file is absent or a key is missing. Values are read when

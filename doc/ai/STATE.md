@@ -16,7 +16,7 @@
 
 ## Текущий контекст (передача сессии 2026-12-22, перед пересборкой/перезапуском `we`)
 
-- [Стандарт Lua](../CODING-STANDARD-LUA.md) (D-150): luadoc, luatest, шаблон Lua и beep; проверка make lua-check.
+- [Стандарт Lua](../CODING-STANDARD-LUA.md) (D-150): luadoc, luatest, шаблон Lua и beep; таблицы TXT до 80 позиций, проверка make lua-check.
 
 ### Где мы
 - Ветка `develop`, `origin/develop` синхронизирован (последние коммиты
