@@ -13,7 +13,7 @@
   `Доказательство` (`D-177`, словарь `tools/hyphen/hyph_ru_RU.dic`,
   гейт `scripts/check-scaffold.sh`, протокол `0071`, приёмка Автора);
   сводка перегенерирована (`debt_check.py --update`): активно 1
-  (`TD-274` ждёт решения Автора), красного флага нет, очередь `TD-274`.
+  (`TD-021` ждёт решения Автора), красного флага нет, очередь `TD-021`.
 - `TODO.md`, `doc/ai/STATE.md` (Стадия, «Техдолг сейчас», «Сделано»),
   `AGENT-LOG.md` — актуализированы.
 - Проверки: `make index`, `make debt-check` (`active=1, findings=0`),
@@ -71,7 +71,7 @@
   - остаток: ручная визуальная приёмка `FEATURES.pdf`/`IDEA.pdf` Автором.
 - Техдолг: `TD-024`, `TD-026` ЗАКРЫТЫ, `TD-013` В РАБОТЕ; сводка
   перегенерирована (`debt_check.py --update`): активно 2, красного флага
-  нет; очередь `TD-013, TD-274`.
+  нет; очередь `TD-013, TD-021`.
 - Проверки: `go test ./cmd/... ./internal/... ./pkg/... ./tools/... ./e2e/...`
   PASS; `make scaffold-check` (PDF layout + hyphenation) PASS;
   `python3 scripts/tui-tmux-test.py --bin bin/we --out build/tui-tmux` —
