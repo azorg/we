@@ -1,0 +1,313 @@
+package redact // import "github.com/azorg/we/pkg/redact"
+
+Package redact performs reversible format-preserving masking of sensitive data
+at a trust boundary (for example before sending text to an LLM).
+
+The package is a public, standard-library-only library with no imports from the
+we internal tree. It combines:
+
+  - pkg/redact/detect: a zero-config embedded template library plus loaders for
+    external YAML, JSON and TXT template libraries. Templates match a complex
+    expression and mark the sensitive span inside it (for example a Russian
+    passport keeps the word "паспорт" and masks only the series and number);
+  - pkg/redact/transform: declarative replacement rules. A rule maps character
+    classes to allowed replacement classes (digits to digits, letters to the
+    same script and case, separators preserved), repairs checksums (INN,
+    SNILS, OGRN, OGRNIP, Luhn, IBAN, Russian bank account) or runs a structured
+    generator (path, URL, email, domain, UUID, IP, MAC, access token, password,
+    PEM key, coordinates, address, phone);
+  - pkg/redact/dict: optional user-supplied dictionaries. No name, surname,
+    city or brand lists are built in; dictionaries are loaded from external
+    libraries and can be attached through options.
+
+By default the engine uses the format-preserving "surrogate" style:
+substitutions keep the shape and category of the original value and remain
+reversible through an in-memory vault. The "placeholder" style (opaque
+__WE_<nonce>_<KIND>_<seq>__ tokens) and Enabled=false are emergency fallbacks.
+Unmask, StreamDecoder and Unresolved support both styles.
+
+The package preserves the existing redaction contract: explicit inline markers,
+tags, allowlists, entity filters, per-value decisions, policy (ask/mask/send),
+workspace path exemptions and unique stable substitutions for the same source
+value within one engine.
+
+CONSTANTS
+
+const (
+	// DefaultMarkerPrefix opens an inline masking marker.
+	DefaultMarkerPrefix = "#" + "hide["
+	// DefaultMarkerClose closes an inline masking marker.
+	DefaultMarkerClose = "]"
+	// DefaultMarkerEscape escapes a literal marker sequence.
+	DefaultMarkerEscape = `\`
+	// DefaultEnabled keeps masking enabled when Options is zero.
+	DefaultEnabled = true
+	// DefaultStyle is the default substitution style (format-preserving).
+	DefaultStyle = "surrogate"
+	// PlaceholderStyle is the opaque-token fallback style.
+	PlaceholderStyle = "placeholder"
+	// SurrogateStyle is the format-preserving style.
+	SurrogateStyle = "surrogate"
+)
+    Default values used when Options omits a field.
+
+
+FUNCTIONS
+
+func PreviewValue(value string) string
+    PreviewValue returns a masked hint for value: the first and last rune
+    with the middle replaced by "***"; short values keep only the first rune.
+    The result never contains the full raw value and is meant for interactive
+    redaction prompts.
+
+
+TYPES
+
+type Candidate struct {
+	// Kind is the entity kind (EMAIL, SECRET, PATH, ...).
+	Kind string `json:"kind"`
+
+	// Value is the raw candidate value (never logged or sent to the provider
+	// without an explicit user decision).
+	Value string `json:"-"`
+
+	// Start and End are byte offsets of the candidate in the scanned text.
+	Start int `json:"-"`
+
+	// End is the exclusive byte offset of the candidate in the scanned text.
+	End int `json:"-"`
+}
+    Candidate describes one unmasked automatic redaction candidate span.
+
+type Engine struct {
+	// Has unexported fields.
+}
+    Engine performs reversible masking of sensitive data at the model boundary.
+    The vault mapping never leaves the process unless explicitly exported by the
+    caller; masked text contains only reversible substitutions.
+
+func New(opts Options) *Engine
+    New creates an Engine with options. External library load errors do not
+    disable the embedded zero-config library; use NewChecked to fail closed on
+    them and Err to inspect a stored error.
+
+func NewChecked(opts Options) (*Engine, error)
+    NewChecked creates an Engine and returns any external library, dictionary or
+    template compilation error.
+
+func NewDefault() *Engine
+    NewDefault returns a default enabled redaction engine.
+
+func (e *Engine) Decision(value string) string
+    Decision returns the remembered session decision for value or "".
+
+func (e *Engine) EffectivePolicy() Policy
+    EffectivePolicy returns the active session override or the base policy.
+
+func (e *Engine) Enabled() bool
+    Enabled reports whether masking is active.
+
+func (e *Engine) Entities() []Entity
+    Entities returns the masked values seen so far (type + token, no raw
+    values).
+
+func (e *Engine) Err() error
+    Err returns the external library load/compile error stored by New, if any.
+
+func (e *Engine) LoadLibrary(extra detect.Library) error
+    LoadLibrary merges an extra template library and recompiles the matcher.
+
+func (e *Engine) LoadLibraryFile(path string) error
+    LoadLibraryFile loads and merges an external YAML, JSON or TXT template
+    library file.
+
+func (e *Engine) Mask(text string) string
+    Mask replaces explicit marked/tagged values and safe automatic candidates
+    with stable reversible substitutions. It preserves escape syntax so repeated
+    masking is idempotent. Workspace-relative context, public URLs and domains
+    remain untouched per the safe candidate policy.
+
+func (e *Engine) MaskCandidates(text string) string
+    MaskCandidates masks all automatic candidates in text, leaving explicit
+    markers untouched (they are handled by MaskExplicitForProvider).
+
+func (e *Engine) MaskCandidatesWhere(text string, include func(Candidate) bool) string
+    MaskCandidatesWhere masks automatic candidates for which include returns
+    true (nil include masks all candidates). Explicit markers are untouched.
+
+func (e *Engine) MaskExplicitForProvider(text string) string
+    MaskExplicitForProvider masks only explicit inline markers and configured
+    tags, decodes escaped markers, and leaves automatic candidates untouched.
+
+func (e *Engine) MaskForProvider(text string) string
+    MaskForProvider returns the masked representation sent to the LLM, decoding
+    escaped markers to their literal form without interpreting them as markers.
+
+func (e *Engine) MaskFragments(text string, fragments map[string]string) string
+    MaskFragments masks occurrences of literal user-supplied fragments in text.
+    The fragments map contains value to kind; empty kind defaults to CUSTOM.
+
+func (e *Engine) MaskValue(value, kind string) string
+    MaskValue substitutes an arbitrary user-supplied value and stores it in the
+    vault. An empty kind defaults to CUSTOM. It returns the value unchanged when
+    masking is disabled.
+
+func (e *Engine) Policy() Policy
+    Policy returns the configured base redaction policy.
+
+func (e *Engine) RememberDecision(value, decision string)
+    RememberDecision records a per-value mask/send decision for the session so
+    the same value is not asked about repeatedly. Only a digest is stored.
+
+func (e *Engine) ScanCandidates(text string) []Candidate
+    ScanCandidates returns automatic redaction candidates found in text using
+    the safe candidate policy (workspace paths, public URLs/domains and code
+    identifiers are not candidates). Explicit markers/tags are expected to have
+    been processed separately.
+
+func (e *Engine) SessionPolicy() Policy
+    SessionPolicy returns the active session override policy or "".
+
+func (e *Engine) SetEnabled(enabled bool)
+    SetEnabled toggles masking for subsequent calls.
+
+func (e *Engine) SetOptions(opts Options)
+    SetOptions replaces masking options for subsequent calls while preserving
+    the in-memory token vault. External libraries are not reloaded; use
+    LoadLibrary or LoadLibraryFile for that.
+
+func (e *Engine) SetPolicy(p Policy)
+    SetPolicy updates the configured base redaction policy.
+
+func (e *Engine) SetSessionPolicy(p Policy)
+    SetSessionPolicy overrides the effective policy for the current session.
+    An empty value clears the override and restores the base policy.
+
+func (e *Engine) SetWorkspace(workspace string)
+    SetWorkspace updates the canonical session workspace used to exempt
+    operational paths from redaction candidates.
+
+func (e *Engine) StreamDecoder() *StreamDecoder
+    StreamDecoder returns a decoder bound to this engine's substitution vault.
+
+func (e *Engine) Style() string
+    Style returns the configured substitution style.
+
+func (e *Engine) Unmask(text string) string
+    Unmask restores substitutions back to their original values.
+
+func (e *Engine) UnmaskValue(token string) (string, bool)
+    UnmaskValue restores one known substitution to its original value.
+
+func (e *Engine) Unresolved(text string) []string
+    Unresolved returns placeholder-shaped tokens in text that are not present
+    in the vault, in order of first appearance. Known tokens are ignored,
+    so callers can check for leftovers after Unmask (for example placeholders
+    from a resumed session whose in-memory vault was not persisted, or invented
+    by the model).
+
+type Entity struct {
+	Type  string `json:"type"`
+	Token string `json:"token"`
+}
+    Entity describes one masked occurrence.
+
+type Markers struct {
+	// Enabled toggles inline markers (default true when Markers is nil).
+	Enabled bool
+
+	// Prefix is the opening marker sequence including any opening bracket
+	// (default "#hide[").
+	Prefix string
+
+	// Close is the closing marker sequence (default "]").
+	Close string
+
+	// Escape is the escape sequence for a literal prefix/close/escape
+	// (default "\").
+	Escape string
+}
+    Markers configures explicit inline sensitive-data markers.
+
+func DefaultMarkers() Markers
+    DefaultMarkers returns the default marker settings.
+
+type Options struct {
+	// Enabled toggles masking; default configuration enables it.
+	Enabled bool
+
+	// Entities limits auto-detected entity types (empty means all defaults).
+	Entities []string
+
+	// Allowlist lists literal values that must never be masked.
+	Allowlist []string
+
+	// Tags maps literal values to a custom entity tag (masked with that tag).
+	Tags map[string]string
+
+	// Markers configures explicit inline markers; nil enables defaults.
+	Markers *Markers
+
+	// Style selects the replacement style: "surrogate" (default,
+	// format-preserving reversible values) or "placeholder" (opaque reversible
+	// tokens, emergency fallback for old sessions).
+	Style string
+
+	// Policy selects the automatic redaction policy: ask (default), mask or send.
+	Policy Policy
+
+	// Workspace is the canonical session workspace; absolute paths inside it
+	// are operational context and are not redaction candidates.
+	Workspace string
+
+	// Library is an optional extra template library merged over the embedded
+	// library (later templates override earlier ones by ID).
+	Library *detect.Library
+
+	// Libraries lists paths to external YAML, JSON or TXT template libraries
+	// loaded in order and merged over the embedded library.
+	Libraries []string
+
+	// Dictionaries adds or replaces user-supplied word dictionaries; no word
+	// lists are built into the package.
+	Dictionaries map[string][]string
+
+	// DisableEmbedded disables the built-in zero-config template library
+	// (useful for tests and fully external configurations).
+	DisableEmbedded bool
+}
+    Options configures the sensitive-data masking engine.
+
+type Policy string
+    Policy selects how automatic redaction candidates are handled before an
+    outbound LLM request: ask the user, mask silently, or send without masking.
+
+const (
+	// PolicyAsk requires an explicit user decision when candidates are found.
+	PolicyAsk Policy = "ask"
+	// PolicyMask masks all detected candidates without prompting.
+	PolicyMask Policy = "mask"
+	// PolicySend sends detected candidates without masking or prompting.
+	PolicySend Policy = "send"
+)
+    Supported redaction policies.
+
+func NormalizePolicy(value string) Policy
+    NormalizePolicy maps configuration values to a supported redaction policy.
+    Empty or unknown values fall back to PolicyAsk (the safe default).
+
+type StreamDecoder struct {
+	// Has unexported fields.
+}
+    StreamDecoder restores substitutions incrementally across split chunks
+    while never emitting partial substitutions. One decoder should be used per
+    streamed text or thinking channel.
+
+func (d *StreamDecoder) Flush() string
+    Flush returns any buffered remainder and resets the decoder.
+
+func (d *StreamDecoder) Write(chunk string) string
+    Write consumes an incremental chunk and returns safe restored text.
+    A trailing prefix of any known substitution is buffered until the next Write
+    or Flush.
+

@@ -9,3 +9,4 @@
 ./internal/tools	github\.com/azorg/we/(internal/(tui|cmd|config|core|llm)|pkg/)	tools are leaf builtins with policy passed in
 ./pkg/ext	github\.com/azorg/we/internal/(tui|cmd|core|config)	pkg/ext has no UI/core/config imports
 ./pkg/mcp	github\.com/azorg/we/internal/(tui|cmd|core|config)	pkg/mcp is transport/client config only
+./pkg/redact ./pkg/redact/detect ./pkg/redact/transform ./pkg/redact/dict	github\.com/azorg/we/internal/	pkg/redact is a public stdlib-only library with no internal imports

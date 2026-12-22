@@ -8,6 +8,159 @@
 - X11, Wayland data-control и WinAPI, резервные утилиты и OSC 52;
   проверка и ограничения — doc/ai/qa/0066.native-clipboard.md.
 
+## 2026-12-22 [Вт] (AI-ассистент) <redaction-s1> — redaction S1: шаблонная библиотека и `pkg/redact` (`D-151`, ADR-0043/0045)
+
+- Основание — указания Автора 2026-12-22 (формат-сохраняющий surrogate
+  по умолчанию; сохранять контрольные суммы; шаблон = сложное выражение +
+  чувствительный capture + правило замены; zero-config встроенная
+  библиотека без словарей; внешние YAML/JSON/TXT библиотеки; формат — в
+  руководстве как приложение и требование SPEC); исследования `0022`,
+  `0023`; BUG 0083.
+- Сделано (S0–S1 плана `0098`):
+  - исследование `doc/ai/research/0023.redaction-template-library.md`
+    (prior art 2026-12-22: Presidio, Google DLP, LLM Guard, Gitleaks,
+    axonops/mask, NIST 800-188; российские и международные форматы,
+    контрольные суммы, модель шаблона/правила замены, риски);
+  - `ADR-0043` — ПРИНЯТО (default `surrogate`, контрольные суммы,
+    аварийное отключение опциями), новый `ADR-0045` — ПРИНЯТО (шаблонная
+    библиотека, правила замены, внешние библиотеки, словари только
+    пользовательские, документированность формата); `D-151`,
+    `plans/README.md`, `adr/README.md`, план `0098` (S0–S1 выполнены,
+    S2 — интеграция в `we` — впереди);
+  - `pkg/redact/detect`: `Template`/`Library`/`Capture`/`ContextSpec`,
+    `Load`/`LoadFile`/`Merge` (строгий JSON, ограниченный YAML-парсер,
+    TXT TSV; лимиты, fail-closed, запрет симлинков), `Compile`/`Scan`,
+    валидаторы (ИНН, СНИЛС, ОГРН/ОГРНИП, Луна, IBAN, БИК, счёт, КПП,
+    SWIFT, паспорт/свидетельство, координаты, UUID, IPv4/IPv6, MAC, URL,
+    индексы, контекст/ложные срабатывания), встроенная `embedded.json`
+    (53 шаблона, без словарей);
+  - `pkg/redact/transform`: `Rule`/`Compile`/`Apply`/`DefaultRule`, классы
+    символов и `preserve`, пересчёт контрольных сумм (ИНН 10/12, СНИЛС,
+    ОГРН/ОГРНИП, Луна, IBAN, контрольный ключ счёта по БИК), структурные
+    генераторы (path/url/email/domain/uuid/ip/mac/secret/password/pem/
+    geo/address/phone/bik/iban/account/card), словарная подмена,
+    SHA-256 PRNG;
+  - `pkg/redact/dict`: пользовательские словари (`Set`, `Add`,
+    `AddWordsFile`, `Pick`), лимиты, запрет симлинков; по умолчанию пусто;
+  - `pkg/redact`: движок (`Engine`, `Options`, `Mask`/`MaskForProvider`/
+    `MaskCandidates`/`ScanCandidates`/`MaskValue`/`MaskFragments`/`Unmask`/
+    `UnmaskValue`/`StreamDecoder`/`Unresolved`/`Entities`), vault, маркеры/
+    теги/allowlist/entities/workspace, `Options.Libraries`/`Library`/
+    `Dictionaries`/`DisableEmbedded`, `NewChecked`/`Err`, `LoadLibrary*`,
+    default surrogate; placeholder — аварийный fallback; UNC-пути не
+    портятся декодированием escape-маркеров;
+  - тесты: `go test ./pkg/redact/... -count=1` и `-race` PASS (4 пакета:
+    формат/контрольные суммы/обратимость/идемпотентность/ложные
+    срабатывания/внешние библиотеки/примеры приложения/конкурентность);
+  - документация: `doc.go`/`interface.go`/README (`make readme`), приложение
+    B в `doc/manual/manual.ru.md` и `manual.en.md` (формат шаблонов, поля,
+    правила замены, YAML/JSON/TXT, встроенная библиотека, словари, стиль и
+    отключение), обновлён раздел redaction (default surrogate);
+    `REQ-SEC-053/054/055`, `REQ-ARCH-007`, `SPEC-A/D/F`, `TRACE-MAP.tsv`/
+    `TRACE.tsv` (266 строк), `ARCH-RULES.tsv` (запрет `internal/*` для
+    `pkg/redact*`), `pkg/EXTERNAL.md`, `doc/ARCHITECTURE.md`;
+  - проверки: `make arch-check`, `make blanklines-check`,
+    `make docs-i18n-check`, `make trace-check`, `go vet ./pkg/redact/...`
+    PASS; `make readme-check` — единственный FAIL по чужому
+    `tools/luatest/README.md` (параллельная сессия); S2 (интеграция в `we`,
+    `internal/redact`→`pkg/redact`, default в конфигурации, контракт
+    промпта, CLI/TUI/manual) — следующий шаг.
+- Локальный субагент `bigpc-q4/qwen4-35b-a3b` (мелкая задача генерации
+  тест-векторов) — таймаут 120 с; облачная сессия продолжила сама.
+
+## 2026-12-22 [Вт] (AI-ассистент) <open16-s2> — `OPEN-16` S2 / `D-148`: Unicode-рендер LaTeX в TUI (`pkg/latex`, `pkg/markdown`)
+
+- Основание — `OPEN-16` (`doc/SPEC/SPEC-I-open-issues.md`), план
+  `doc/ai/plans/0099.plan-open16-terminal-rich.md` §3.2 (S2), решение
+  Автора A (`D-148`); эталон паритета — pi 1.10.0
+  (`pi-tui/dist/latex.js`, `components/markdown.js`,
+  `pi-coding-agent/dist/bundle/chunks/chunk-WBFRACXY.js`).
+- Уточнение паритета по исходникам pi: математика задаётся делителями
+  (inline `$...$`/`\(...\)` и `$$`/`\[`; block `$$...$$`/`\[...]`),
+  fenced-блоки — код, не математика; ключа `markdown.latex` в схеме pi
+  1.10.0 нет (`markdown.*` — только `codeBlockIndent`/`mermaid`), рендер
+  включён всегда как `renderLatex !== false`; поэтому новый ключ
+  конфигурации не заводился, существующий fallback
+  `[<lang> text fallback]` + исходник для fenced `latex|math|tex`
+  сохранён (регресс `UI-079` PASS).
+- Сделано:
+  - `pkg/latex` (новый, stdlib-only, публичный): полный порт
+    `pi-tui/dist/latex.js` — таблицы символов/операторов/акцентов
+    (`symbols.go`), парсер (`parser.go`: группы, `^`/`_`, `\frac`,
+    `\sqrt`, `\sum`/`\prod`/`\int`/`\lim`, `\left`/`\right`, матрицы и
+    `cases`/`aligned`, `\text`, `\mathbb`, `\not`, `\overset`/`\underset`,
+    `\operatorname`, `\pmod`), 2D-раскладка (`layout.go`: дроби, корни,
+    пределы, скрипты, матрицы, выравнивание по baseline), нормализация
+    вывода (`text.go`), ширина (`width.go`), `Options{Display}` и
+    `Render(source string, opts Options) (string, bool)` (`interface.go`);
+    `ok=false` при неподдерживаемом/ошибочном синтаксисе и при
+    превышении границ (`maxSourceBytes` 16 KiB, `maxDepth` 64,
+    `maxNodes` 512, `maxOutputLines` 256, `maxOutputBytes` 32 KiB);
+    MIT-атрибуция pi-tui 1.10.0 в `doc.go`/README и строка в
+    `doc/ai/quality/PROVENANCE.md`;
+  - `pkg/markdown`: `Style.Width` (доступная ширина для math-раскладки,
+    0 — без проверки), `math.go` — block-токенизатор `$$...$$`/`\[...]`
+    (`matchBlockMath`, запрет таблиц внутри display math), inline
+    токенизатор pi (`tokenizeInlineMath`: `$...$`/`\(...\)`/`$$`/`\[`,
+    currency/identifier-эвристики, незакрытая формула во время
+    стриминга `pending` → сырой текст, закрытая невалидная/слишком
+    широкая → исходный LaTeX), `RenderInlineMath(text, width)` для
+    пользовательского ввода; fenced-блоки не парсятся как математика;
+    inline-код защищён;
+  - `internal/tui`: рендер math в тексте пользователя
+    (`beginUserGroup` → `markdown.RenderInlineMath`) и ассистента
+    (`sayMarkdown`/`renderMarkdownLinesWidth`), перерендер markdown под
+    ширину транскрипта (`transcriptElement.Markdown`,
+    `elementViewRowsAt`, `s.viewCols`/`markdownWidth`, fullscreen и
+    regular), thinking остаётся сырым, plain/`NO_COLOR` без ANSI,
+    строки не шире терминала;
+  - тесты: `pkg/latex/latex_test.go` (символы/операторы, скрипты,
+    дроби/корни, матрицы/`cases`/`aligned`, пределы, `\text`/обёртки,
+    неподдерживаемое → `ok=false`, границы/отсутствие паники) +
+    `FuzzRender` (`make fuzz-smoke` — 8 целей); `pkg/markdown/math_test.go`
+    (inline/block, fallback при ошибке/ширине, pending/незакрытые,
+    plain, fenced-код, `RenderInlineMath`); `internal/tui/latex_test.go`
+    (user/assistant math, thinking сырой, fallback по ширине,
+    plain/NO_COLOR, ширина ≤80); tmux `UI-084` (`scripts/tui-tmux-test.py`,
+    `doc/ai/qa/TUI-CHECKS.tsv`): промпт `solve $E = mc^2$` и ответ с
+    inline `$E = mc^2$` + display `$$\frac{a}{b}$$` рендерятся Unicode
+    (`> solve E = mc²`, `Inline E = mc² solved.`, `─`), сырого LaTeX нет,
+    layout ≤80; сверка парсера/раскладки с pi на 3000+ сгенерированных
+    выражениях (совпадение вывода/`ok`); «ДО» (worktree `738c7f0`):
+    `pkg/latex` отсутствует, новые тесты `pkg/markdown`/`internal/tui` не
+    компилируются, tmux `72 passed, 1 failed` (`UI-084` — сырой LaTeX);
+    «ПОСЛЕ»: tmux `73 checks` PASS;
+  - документы: план `0099` (S2 ВЫПОЛНЕНО, S3 запланирован, §3.2.4 факт,
+    §4.1/4.2 решены по паритету), `doc/ai/plans/README.md`, `D-148`
+    (пометка S2), `doc/SPEC/SPEC-T-tui-pi-parity.md` (§5.13 —
+    нормативный LaTeX, §5.10/§6/§8), `doc/SPEC/SPEC.md` (`REQ-TUI-011`),
+    `doc/SPEC/SPEC-I-open-issues.md` (`OPEN-16` — S1+S2 выполнены,
+    остаётся S3), `doc/SPEC/TRACE-MAP.tsv`/`TRACE.tsv` (265 строк),
+    `doc/manual/manual.{ru,en}.md`, `doc/ai/quality/PROVENANCE.md`,
+    `doc/ai/quality/DECISIONS.md` (`D-148`), `doc/ai/qa/TUI-CHECKS.tsv`
+    (`UI-084`), `.agents/skills/we-tui-testing/SKILL.md` (`UI-001..084`),
+    README пакетов (`pkg/latex`, `pkg/markdown`, `internal/tui`),
+    `doc/ai/index/*` (`make index`).
+- Доказательства: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./pkg/latex ./pkg/markdown ./internal/tui ./internal/cmd
+  -count=1` — PASS; `make safe-go-scan` — `findings=300 errors=0
+  warnings=300`; `make tui-tmux-check` — `ok (73 checks)`; гейты
+  `make blanklines-check commands-check command-map-check docs-i18n-check
+  trace-check confdocs-check code-docrefs man-check firefly` — PASS
+  (кроме `readme-check`: устарели только README untracked `pkg/redact`
+  другой сессии — не трогались; `debt_check.py --check` — ожидаемый
+  `DB-04`, не заглушался).
+- Остаток: S3 (Mermaid, `pkg/mermaid`, порт `lovely-mermaid`) — план
+  `0099` §3.3, протокол `0066` (S3); ключ `markdown.latex` не вводится
+  (нет в pi); реальные терминалы Kitty/iTerm2 — `D-143` (пересмотр
+  2027-01-22).
+
+## 2026-12-22 — проект стандарта Lua
+
+- `doc/CODING-STANDARD-LUA.md`, ссылка в SPEC-N. Реализация инструментов и миграция расширений не начаты.
+- `738c7f0` + рабочее дерево: примеры `main.lua` и `main_test.lua` из документа загружены отдельными блоками через `luajit -` в новом процессе для каждого теста: `Test_Invoke_Note` и `Test_Invoke_EmptyText` прошли; проверено отсутствие кода в примере `doc.lua`.
+- `make check` остановился на `glossary-check` (SPEC-I:29, SPEC-T:1253, manual.en.md:1235; `/tmp/we-lua-profile-check.log`). Карты индекса меняет параллельная сессия; обновление после объединения правок.
+
 ## 2026-12-22 [Вт] (AI-ассистент) <open16-s1> — `OPEN-16` S1 / `D-148`: inline-изображения в TUI (Kitty graphics / iTerm2)
 
 - Основание — `OPEN-16` (`doc/SPEC/SPEC-I-open-issues.md`), аудит `TD-027`

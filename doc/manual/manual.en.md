@@ -754,7 +754,8 @@ Operational context is neither masked nor questioned: the workspace/cwd and
 paths inside it, relative paths, code/file names, public URLs/domains without
 secrets, tool names, JSON keys, `permission-mode`/`redaction.*` and
 existing tokens. Substitutions
-are reversible (`placeholder` default or `surrogate`) and restored in
+are reversible (`surrogate` default — format-preserving substitution;
+`placeholder` — emergency fallback/compatibility) and restored in
 answers and before tool calls; the system prompt contains the placeholder
 contract (pass tokens verbatim in tool arguments, never guess/search them;
 unresolved tokens fail loudly). The vault stays local in memory;
@@ -766,8 +767,10 @@ literal marker without interpretation (auto-detectors still run); `\\` is
 a literal `\` and `\]` is a literal `]`. `prefix` (`#hide[` including the
 opening bracket), `close` (`]`) and `escape` (`\`) are configurable in the
 configuration file, CLI and TUI; `#[...]` is available via `prefix: "#["`
-with a Rust-attribute warning. Substitution style is `placeholder` (default)
-or `surrogate`.
+with a Rust-attribute warning. Substitution style is `surrogate` (default,
+format-preserving substitution; checksums are preserved) or `placeholder`
+(emergency fallback/compatibility); the template library format and masking
+methods are described in Appendix B.
 
 ```bash
 we redaction status
@@ -791,7 +794,7 @@ Configuration keys:
 ```yaml
 redaction:
   policy: ask          # ask (default) | mask | send
-  style: placeholder   # or surrogate
+  style: surrogate     # or placeholder (emergency fallback)
   entities: []         # empty = all default candidate types
   allowlist: []        # values that are never masked
   tags:                # arbitrary literals -> tag (always masked)
@@ -1234,6 +1237,17 @@ with color and background accents (all colors come from the theme; themes
 
 TUI output is an ordered typed transcript (REQ-TUI-038): `user`/`thinking`/`tool`/`assistant`/`service` elements are rendered in event chronology, thinking persists after `turn_end` and collapses/expands with `Ctrl+T` (a `thinking:` marker in plain/`NO_COLOR`; hidden mode keeps `thinking: hidden (Ctrl+T to show)`), intermediate assistant text stays in the intermediate group without `Assistant:`, and `Assistant:` labels only the final answer. Tools use per-tool renderers (`read` — path/range, `write` — path and content preview, `edit` — diff, `bash` — command and output, `grep`/`find`/`ls`/MCP/`agent`, generic fallback): header `[tool] <name> (<status>) [<duration>] <summary>`, result preview `output.preview-lines` (default 8) with `... N more lines (Ctrl+O to expand)`, errors always visible with cause/`exit code`; raw JSON is never the primary output. In `regular` mode the transcript is printed append-only into native scrollback with the full history and no preview truncation (`quiet`/`hidden` keep a marker without a body), and `Ctrl+T`/`Ctrl+O` never redraw already printed history. Verbosity policy lives in the `output` section of `config.yaml`/`config.json`: `output.level` (`quiet|normal|verbose|debug`, default `normal`), `output.thinking`/`output.tools` (`inherit|hidden|head|full`, default `inherit`), `output.timings` (`off|steps|steps+tools|full`, default `steps+tools`), `output.preview-lines` (1..100, default 8), `output.thinking-lines` (1..100, default 4), `output.expand-all` (bool, default `false`); settings apply live via `/config output.level <value>` / `we config output.level <value>` (and `unset`) and the `output` section of the `/config` tree; pi-compatible `hide-thinking-block: true` equals `output.thinking: hidden` when `inherit`/unset, and explicit `output.thinking` takes precedence. `quiet` keeps question/answer/markers/errors plus the `steps: N · time: Xs` summary, `normal` uses 4/8-line heads and tool durations, `verbose` uses 12/20-line heads and per-step lines, and `debug` shows full bodies and raw arguments.
 
+LaTeX math in the transcript (`SPEC-T` §5.13, `D-148`): inline
+`$...$`/`\(...\)` and display `$$...$$`/`\[...]` in user and assistant
+messages render as Unicode (Greek letters, operators, fractions, roots,
+matrices/`cases`, limits, `\text`) with no external dependencies and no
+separate setting (pi 1.10.0 has no `markdown.latex`; rendering is on by
+default like pi). Unsupported or malformed formulas, layouts wider than
+the available width, and unterminated formulas while streaming stay as
+raw LaTeX; fenced code blocks stay code (for `latex|math|tex` the
+`[<lang> text fallback]` + source text fallback is kept); thinking stays
+raw; plain/`NO_COLOR` is safe and rows never exceed the terminal width.
+
 History is a structured human↔LLM dialogue (`REQ-TUI-023`, `D-66`):
 three groups separated by blank lines — your question (`You:` + `> `),
 intermediate output between question and answer (thinking, tools, approval,
@@ -1544,3 +1558,140 @@ Quick reference. Full descriptions: `we --help`, `we help <command>`,
 | `WE_PERMISSION_MODE`, `WE_MAX_TOKENS`, `WE_MAX_STEPS` | permission mode and run limits |
 | `WE_SESSION_DIR`, `WE_LOG_LEVEL` | session directory and logger level |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GOOGLE_API_KEY`, `GEMINI_API_KEY` | provider keys (or `~/.we/auth.yaml`, 0600, or custom `api-key-env`) |
+
+## Appendix B. Redaction template library format
+
+The template library describes what counts as a sensitive fragment and how
+to replace it. A template defines a complex expression, the sensitive part
+inside it (one or more captures), validators and a replacement rule. The
+embedded library (`pkg/redact/detect/embedded.json`, 53 templates) works
+without configuration; external YAML, JSON or TXT libraries are merged over
+it by template `id`.
+
+### B.1. Template
+
+| Field | Purpose |
+|---|---|
+| `id` | Unique template identifier; an external template with the same `id` overrides the embedded one |
+| `kind` | Entity kind (`INN`, `PASSPORT`, `PATH`, `EMAIL`, ...) |
+| `description` | Diagnostic description |
+| `pattern` | RE2 expression of the complex context (for example, `паспорт ... (серия) ... (номер)`) |
+| `capture` | Group number or name to replace; the `secret` group is used by default, otherwise the whole match |
+| `captures` | List of groups (numbers/names) for several sensitive parts of one expression |
+| `validators` | Named value/context validators (checksums, format, false-positive rejection) |
+| `validate_full` | Run `validators` on the full match (needed for expressions with several `capture` items) |
+| `context` | Declarative context checks: `window`, `before_any`, `after_any`, `reject_before`, `reject_after` |
+| `replace` | Replacement rule (`transform.Rule`, see B.2) |
+| `priority` | Priority for equal spans (higher wins) |
+| `disabled` | Disable a template (including an embedded one) |
+| `dictionary` | Dictionary name for a word-list template (when `pattern` is empty) |
+| `ignore_case` | Case-insensitive matching for a word-list template |
+| `words` | Inline word list for a word-list template (external templates; not used by the embedded library) |
+
+Example of a template with a sensitive part inside a complex expression:
+
+```yaml
+- id: ru-passport
+  kind: PASSPORT
+  description: Russian internal passport series and number
+  pattern: '(?i)паспорт[^\n]{0,60}?(?P<series>\d{2}\s?\d{2})\D{0,20}?(?P<number>\d{6})(?:[^\d]|$)'
+  captures: ["series", "number"]
+  validate_full: true
+  validators: ["passport_rf"]
+  replace:
+    kind: chars
+    classes:
+      "0-9": "0-9"
+```
+
+### B.2. Replacement rule (transform.Rule)
+
+| Field | Purpose |
+|---|---|
+| `kind` | Generator: `auto`, `chars`, `digits`, `letters`, `path`, `url`, `email`, `domain`, `uuid`, `ip`, `ipv4`, `ipv6`, `mac`, `secret`, `password`, `pem`, `geo`, `address`, `phone`, `person`, `login`, `bik`, `iban`, `account`, `bank`, `inn`, `snils`, `card`, `ogrn`, `ogrnip`, `dictionary`, `keep` |
+| `classes` | Mapping "source class -> target class" (for example, `"0-9": "0-9"`, `"A-Z": "A-Z"`, `"А-Я": "А-Я"`); characters outside classes are preserved |
+| `preserve` | Literal characters that are always preserved |
+| `checksum` | Which checksum to recalculate: `inn`, `inn10`, `inn12`, `snils`, `luhn`, `iban`, `ogrn`, `ogrnip`, `account` |
+| `dictionary` | Dictionary name for the `dictionary` rule |
+| `bik` | Explicit BIK for the bank account control key (otherwise the BIK is searched in the surrounding text) |
+
+Named character classes: `digit`/`digits`, `latin_lower`, `latin_upper`,
+`latin`, `cyrillic_lower`, `cyrillic_upper`, `cyrillic`, `greek_lower`,
+`greek_upper`, `hex_lower`, `hex_upper`, `alnum`, `alpha`, `word`; ranges
+and literals (`0-9`, `a-z`, `А-Я`, `0-9A-F`) are also accepted. Case,
+script and punctuation are preserved; digits become digits, Cyrillic stays
+Cyrillic and Latin stays Latin. When no structural substitution applies, a
+same-script/same-length/same-case/same-punctuation gibberish substitute is
+used; a placeholder token `__WE_<nonce>_<KIND>_<n>__` is only the last-resort
+fallback. Checksums (INN 10/12, SNILS, OGRN/OGRNIP, Luhn, IBAN, the Russian
+bank account control key derived from the BIK) remain valid; the BIK
+substitute keeps its last three digits so the account pair stays valid.
+
+### B.3. External YAML/JSON/TXT libraries
+
+An external library provides `version`, `name`, `templates`, `dictionaries`
+and is loaded through `pkg/redact/detect.Load`/`LoadFile`/`Merge`,
+`Options.Libraries`/`Options.Library`, `Engine.LoadLibraryFile` or
+`Engine.LoadLibrary`; unknown fields, duplicate `id` values, invalid templates,
+rules and exceeded limits are rejected (fail-closed), and the file is read as
+a regular non-symlink file only. YAML supports a restricted subset: block
+mappings and sequences, plain and quoted scalars, comments, empty `[]`/`{}`;
+anchors, aliases, tags and block scalars are not supported.
+
+```yaml
+version: 1
+name: my-templates
+dictionaries:
+  names: ["Иван", "Пётр", "Сергей"]
+templates:
+  - id: my-name
+    kind: FIO
+    dictionary: names
+    replace:
+      kind: dictionary
+      dictionary: names
+  - id: my-number
+    kind: CUSTOM
+    pattern: 'ID-(\d{6})'
+    capture: 1
+    replace:
+      kind: digits
+```
+
+```json
+{"version":1,"templates":[{"id":"my-email","kind":"EMAIL","pattern":"[a-z]+@example\.org","replace":{"kind":"email"}}]}
+```
+
+```text
+SECRET	my-literal-token
+CUSTOM	ID-([0-9]{6})	1	digits
+```
+
+TXT format: one line per template; fields are tab-separated; `#` starts a
+comment; form 1: `KIND<TAB>literal` (exact value with word boundaries);
+form 2: `KIND<TAB>regex<TAB>[capture][<TAB>rule][<TAB>validators]`.
+
+### B.4. Embedded library, dictionaries, style and disabling
+
+- The embedded library (`embedded.json`) covers Russian documents and
+  requisites (INN, SNILS, Russian passports, birth/marriage certificates,
+  BIK, bank account, KPP, OGRN/OGRNIP, IBAN, postal index), international
+  identifiers and contacts (cards, email, URLs and URL passwords, phones,
+  addresses, postal codes, GPS, UUID, IP, MAC), Linux/macOS/Windows/UNC
+  paths, secrets/tokens/JWT/Bearer/Basic, passwords and PEM keys.
+- No dictionaries of names, surnames, cities, languages or car brands are
+  embedded; dictionaries are supplied by an external library
+  (`dictionaries`) or configuration (`Options.Dictionaries`) and used by the
+  `dictionary` rule; the substitute picks another dictionary word and keeps
+  the original case pattern.
+- The default style is `surrogate` (format-preserving reversible
+  substitution); `placeholder` is the emergency fallback and legacy session
+  compatibility mode; emergency disabling/rollback is `redaction.style:
+  placeholder`, `redaction.policy: send`, `Enabled: false`.
+- The vault (`value <-> substitution`) stays in process memory only;
+  `Unmask`, `StreamDecoder` and `Unresolved` support both styles; a
+  substitution is deterministic within the engine, unique, never equal to the
+  source, and repeated masking is idempotent.
+- Arbitrary user fragments are masked by the inline marker
+  (`prefix`/`close`/`escape`), `redaction.tags`, and in the API by
+  `MaskValue`/`MaskFragments`; `UnmaskValue` restores one substitution.

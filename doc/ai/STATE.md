@@ -16,6 +16,8 @@
 
 ## Текущий контекст (передача сессии 2026-12-22, перед пересборкой/перезапуском `we`)
 
+- На рассмотрении Автора: [проект стандарта Lua](../CODING-STANDARD-LUA.md). Генератор README и исполнитель `*_test.lua` пока не реализованы.
+
 ### Где мы
 - Ветка `develop`, `origin/develop` синхронизирован (последние коммиты
   `23ec1ab`, `047b4d4`, `d97bbff`, `baa5863`, `284d72d`, `475b3b0`,
@@ -29,6 +31,32 @@
   stage` (чужая заготовка) ломает `go build ./...` — не наш дефект.
 
 ### Что сделано в этой сессии (2026-12-21…22)
+- Redaction S1 ВЫПОЛНЕНО (2026-12-22; `D-151`, ADR-0043/0045, план
+  `0098` S0–S1): исследование `0023` (prior art 2026-12-22 + российские/
+  международные сценарии), `pkg/redact` — публичная stdlib-only
+  библиотека (`detect` с `embedded.json` на 53 шаблона без словарей и
+  внешними YAML/JSON/TXT, `transform` с правилами классов символов,
+  контрольными суммами ИНН/СНИЛС/ОГРН/ОГРНИП/Луна/IBAN/счёт и
+  структурными генераторами, `dict` только пользовательские словари,
+  движок с vault/маркерами/политикой/`StreamDecoder`, default `surrogate`),
+  приложение B в `doc/manual/manual.ru.md`/`manual.en.md`, `REQ-SEC-055`,
+  `TRACE-MAP.tsv`/`TRACE.tsv`, `ARCH-RULES.tsv`, `pkg/EXTERNAL.md`,
+  `doc/ARCHITECTURE.md`; проверки `go test ./pkg/redact/... -race`,
+  `make arch-check`/`blanklines-check`/`docs-i18n-check`/`trace-check` PASS;
+  S2 — интеграция в `we` (`internal/redact`→`pkg/redact`, default в
+  конфигурации, контракт промпта, CLI/TUI/manual) — впереди.
+- `OPEN-16` S2 ВЫПОЛНЕНО (2026-12-22; `D-148`, план `0099`): Unicode-рендер
+  LaTeX — `pkg/latex` (полный порт `pi-tui/dist/latex.js`, MIT-атрибуция,
+  `Render(source, Options) (string, bool)`, границы входа/вывода/глубины/
+  узлов, `FuzzRender`), интеграция `pkg/markdown` по семантике
+  токенизатора pi (`$...$`/`\(...\)` inline, `$$...$$`/`\[...]` block,
+  pending/незакрытые → сырой текст, fallback исходником при ошибке/
+  ширине, `Style.Width`, `RenderInlineMath`, fenced-блоки — код,
+  `markdown.latex` не вводится — в pi 1.10.0 его нет); TUI рендерит math
+  в user/assistant (thinking — сырой, plain/`NO_COLOR`, перерендер под
+  ширину транскрипта), `SPEC-T` §5.13, tmux `UI-084` (73 checks PASS; ДО
+  в worktree `738c7f0`: `72 passed, 1 failed`), `PROVENANCE.md`;
+  остаётся S3 (Mermaid, `pkg/mermaid`, протокол `0066`).
 - `OPEN-16` S1 ВЫПОЛНЕНО (2026-12-22; `D-148`, план `0099`): терминальные
   inline-изображения в TUI — детект возможностей по окружению (pi-матрица,
   tmux/screen → выключено), Kitty graphics (`ESC _G`, чанки 4096, `c=`/`r=`/
@@ -107,14 +135,13 @@
   tmux/PTY-скрипты и `CONFIG-INVARIANT-AUDIT.tsv` (276 строк) обновлены;
   протокол `doc/ai/qa/0065.tls-insecure.md`; `make check` — PASS, кроме
   предсуществующего красного флага `DB-04` (`debt-check`).
-- Redaction-направление (2026-12-22, `D-146`, ADR-0043 — ПРЕДЛОЖЕНО):
-  исследование `doc/ai/research/0022.format-preserving-redaction.md`
-  (формат-сохраняющая маскировка: путь — вложенность, URL — аргументы,
-  Петя → Боб, UUID той же версии, форма токена; библиотека `pkg/redact` с
-  `detect`/`transform`/`dict`, fallback «аналогичная белеберда»),
-  план `0098` (ЗАПЛАНИРОВАН), `REQ-SEC-053/054`, `REQ-ARCH-007` (PLANNED),
-  `SPEC-A/D/F`, `TRACE-MAP.tsv`; BUG `0083` (массовые отказы
-  «unresolved redaction placeholder», 73/76 токенов придуманы моделью).
+- Redaction-направление (2026-12-22, `D-146`/`D-151`, ADR-0043/0045 —
+  ПРИНЯТО): исследования `0022`/`0023`, `pkg/redact` (`detect` с
+  `embedded.json` без словарей и внешними YAML/JSON/TXT, `transform` с
+  контрольными суммами, `dict` только пользовательские словари, движок с
+  default `surrogate`), приложение B в руководстве RU/EN, `REQ-SEC-053..055`,
+  `REQ-ARCH-007` (PARTIAL), план `0098` (S1 выполнен, S2 — интеграция в
+  `we`), BUG `0083` (массовые отказы «unresolved redaction placeholder»).
 - `BUG 0080` (2026-12-22): разбор сессии `20261222-094` — **не дефект**;
   ход 2 (3 ч 21 мин, 76 шагов, 7 субагентских прогонов) отменён локально
   (`Esc` → `app.interrupt` → `execCancel()`,

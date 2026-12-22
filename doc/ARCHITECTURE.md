@@ -75,6 +75,13 @@ pkg/proxy/               HTTP/SOCKS5 прокси-клиент: разбор/в�
                          порты 3128/1080, HTTP Transport.Proxy и SOCKS5
                          CONNECT (RFC 1928/1929, ATYP=domain); stdlib-only,
                          без internal/* (адаптация cnet/pkg/proxy, ADR-0024)
+pkg/redact/              публичная библиотека redaction: движок (Mask/
+                         Unmask/vault/маркеры/политика), `detect` (шаблоны
+                         и валидаторы; встроенная `embedded.json` +
+                         внешние YAML/JSON/TXT, `transform` (правила замены,
+                         контрольные суммы, структурные генераторы),
+                         `dict` (пользовательские словари); stdlib-only, без
+                         internal/* (ADR-0043/ADR-0045)
 pkg/                     прочие публичные контракты (при необходимости)
 ```
 
@@ -183,6 +190,7 @@ internal/diag -> config, ext, llm, secrets (read-only)
 | `internal/config` | YAML/JSON/precedence, каталог схемы `we` и `Source` для `pkg/menu` | хранение секретов, рендер |
 | `pkg/menu` | UI-независимые дерево/меню/сессия/`TAB`/`View`/формы/явные алиасы | предметная область/IO/ANSI/YAML/секреты |
 | `pkg/proxy` | HTTP/SOCKS5 прокси-клиент (stdlib-only): разбор/валидация URL, транспорт, SOCKS5 `CONNECT` | конфигурация/LLM-политику/UI/секреты в логах |
+| `pkg/redact` (+`detect`/`transform`/`dict`) | публичная библиотека redaction (stdlib-only): шаблоны, правила замены, vault, пользовательские словари | UI/config-интеграция (в `internal/core`/`internal/config`) |
 | `internal/secrets` | credentials/0600 | вывод в логи |
 | `internal/compaction`/`internal/session` | история/сжатие/дерево | UI |
 
