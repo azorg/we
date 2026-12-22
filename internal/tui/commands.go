@@ -74,7 +74,7 @@ func (s *session) debugText() string {
 	if s.projectTrusted() {
 		trustState = "trusted"
 	} else if s.opts.WorkDir != "" {
-		if d, err := trust.Get(config.DefaultDir(), s.opts.WorkDir); err == nil && d == trust.Denied {
+		if d, err := trust.Get(s.agentDir(), s.opts.WorkDir); err == nil && d == trust.Denied {
 			trustState = "denied"
 		}
 	}

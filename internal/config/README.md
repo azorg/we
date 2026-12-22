@@ -17,6 +17,7 @@ flags > env > config file > defaults. API keys are stored separately in
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func ApplyDefaultPermissions](#ApplyDefaultPermissions)
 - [func ApplySetupKey](#ApplySetupKey)
 - [func AreaNames](#AreaNames)
 - [func AreaOverview](#AreaOverview)
@@ -25,6 +26,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func AuthPath](#AuthPath)
 - [func BranchFile](#BranchFile)
 - [func BuildMenuTree](#BuildMenuTree)
+- [func CapabilityPermissionNames](#CapabilityPermissionNames)
 - [func ConfigOptionKeys](#ConfigOptionKeys)
 - [func DefaultDir](#DefaultDir)
 - [func DefaultKeybindings](#DefaultKeybindings)
@@ -34,6 +36,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func Docs](#Docs)
 - [func EffectiveRedactionPolicy](#EffectiveRedactionPolicy)
 - [func EffectiveRedactionPolicySource](#EffectiveRedactionPolicySource)
+- [func ExpandUserPath](#ExpandUserPath)
 - [func Find](#Find)
 - [func FormatIntMap](#FormatIntMap)
 - [func FormatRedactionTags](#FormatRedactionTags)
@@ -55,6 +58,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [func ModelsPathFor](#ModelsPathFor)
 - [func NormalizeCurrency](#NormalizeCurrency)
 - [func NormalizeDefaultModelSpecial](#NormalizeDefaultModelSpecial)
+- [func NormalizeDefaultPermissions](#NormalizeDefaultPermissions)
 - [func NormalizeKeyName](#NormalizeKeyName)
 - [func NormalizeSetupValue](#NormalizeSetupValue)
 - [func ParamMatches](#ParamMatches)
@@ -111,7 +115,9 @@ flags > env > config file > defaults. API keys are stored separately in
   - [func (*Config) AddModel](#Config.AddModel)
   - [func (*Config) AddProvider](#Config.AddProvider)
   - [func (Config) DefaultModelRef](#Config.DefaultModelRef)
+  - [func (Config) EffectiveAgentDir](#Config.EffectiveAgentDir)
   - [func (Config) EffectiveDefaultThinkingLevel](#Config.EffectiveDefaultThinkingLevel)
+  - [func (Config) EffectiveExtensionDir](#Config.EffectiveExtensionDir)
   - [func (Config) EffectiveModelPatterns](#Config.EffectiveModelPatterns)
   - [func (Config) EffectiveSessionDir](#Config.EffectiveSessionDir)
   - [func (Config) EffectiveThinkingMode](#Config.EffectiveThinkingMode)
@@ -127,6 +133,7 @@ flags > env > config file > defaults. API keys are stored separately in
   - [func (*Config) RemoveModel](#Config.RemoveModel)
   - [func (*Config) RemoveProvider](#Config.RemoveProvider)
   - [func (Config) Resolve](#Config.Resolve)
+  - [func (Config) ResolveResources](#Config.ResolveResources)
   - [func (Config) RetryClientPolicy](#Config.RetryClientPolicy)
   - [func (*Config) SetDefaultModel](#Config.SetDefaultModel)
   - [func (Config) ToolSelectionSpecs](#Config.ToolSelectionSpecs)
@@ -172,6 +179,7 @@ flags > env > config file > defaults. API keys are stored separately in
 - [type RedactionMarkersConfig](#RedactionMarkersConfig)
 - [type RedactionPolicy](#RedactionPolicy)
 - [type Resolved](#Resolved)
+- [type ResolvedResources](#ResolvedResources)
 - [type RetryConfig](#RetryConfig)
 - [type RetryProviderConfig](#RetryProviderConfig)
 - [type Service](#Service)
@@ -672,6 +680,17 @@ cancelled by the user without applying changes.
 var ErrFlowCancelled = errors.New("cancelled")
 ```
 
+<a name="ApplyDefaultPermissions"></a>
+## func [ApplyDefaultPermissions](<resources.go#L104-L121>)
+
+ApplyDefaultPermissions merges configured default capability names into
+manifest permissions. Manifest entries win; defaults only add absent
+recognized capability keys and never widen to unknown names.
+
+```go
+func ApplyDefaultPermissions(perms map[string]any, defaults []string) map[string]any
+```
+
 <a name="ApplySetupKey"></a>
 ## func [ApplySetupKey](<setup_flow.go#L461-L757>)
 
@@ -743,6 +762,16 @@ BuildMenuTree constructs the schema-addressed configuration menu tree.
 
 ```go
 func BuildMenuTree() *menu.Tree
+```
+
+<a name="CapabilityPermissionNames"></a>
+## func [CapabilityPermissionNames](<resources.go#L64-L66>)
+
+CapabilityPermissionNames lists the capability names recognized by the
+extension runtimes and host capability bridge.
+
+```go
+func CapabilityPermissionNames() []string
 ```
 
 <a name="ConfigOptionKeys"></a>
@@ -830,6 +859,16 @@ store overrides the base policy, otherwise "user".
 
 ```go
 func EffectiveRedactionPolicySource(cfg Config, dir, workspace string) (string, string)
+```
+
+<a name="ExpandUserPath"></a>
+## func [ExpandUserPath](<resources.go#L19-L35>)
+
+ExpandUserPath expands a leading ~ or ~/ component to the user home
+directory and trims surrounding whitespace.
+
+```go
+func ExpandUserPath(raw string) string
 ```
 
 <a name="Find"></a>
@@ -1026,6 +1065,17 @@ NormalizeDefaultModelSpecial returns the canonical special selector value.
 
 ```go
 func NormalizeDefaultModelSpecial(ref string) (string, bool)
+```
+
+<a name="NormalizeDefaultPermissions"></a>
+## func [NormalizeDefaultPermissions](<resources.go#L79-L99>)
+
+NormalizeDefaultPermissions validates configured default capability names,
+returning the recognized lowercase names and a warning for each unknown
+entry (unknown names are never granted).
+
+```go
+func NormalizeDefaultPermissions(raw []string) ([]string, []string)
 ```
 
 <a name="NormalizeKeyName"></a>
@@ -1808,6 +1858,18 @@ concrete provider/model[:thinking] reference.
 func (c Config) DefaultModelRef() (string, error)
 ```
 
+<a name="Config.EffectiveAgentDir"></a>
+### func (Config) [EffectiveAgentDir](<resources.go#L41-L49>)
+
+EffectiveAgentDir returns the effective agent directory: WE_AGENT_DIR
+(also set by --agent-dir) wins, then paths.agentDir, then the default
+~/.we. The configuration file location itself is unchanged by
+paths.agentDir.
+
+```go
+func (c Config) EffectiveAgentDir() string
+```
+
 <a name="Config.EffectiveDefaultThinkingLevel"></a>
 ### func (Config) [EffectiveDefaultThinkingLevel](<pi_config.go#L329-L341>)
 
@@ -1816,6 +1878,16 @@ thinking level for provider/model, normalized to a canonical value.
 
 ```go
 func (c Config) EffectiveDefaultThinkingLevel(provider, model string) string
+```
+
+<a name="Config.EffectiveExtensionDir"></a>
+### func (Config) [EffectiveExtensionDir](<resources.go#L53-L60>)
+
+EffectiveExtensionDir returns the effective user extension discovery
+directory: extensions.dir > paths.extensionDir > <agentDir>/ext.
+
+```go
+func (c Config) EffectiveExtensionDir() string
 ```
 
 <a name="Config.EffectiveModelPatterns"></a>
@@ -1955,6 +2027,16 @@ provider/model/API selection.
 
 ```go
 func (c Config) Resolve(ref string) (Resolved, error)
+```
+
+<a name="Config.ResolveResources"></a>
+### func (Config) [ResolveResources](<resources.go#L230-L324>)
+
+ResolveResources resolves the effective local resource locations from the
+configuration. Non-local package/source specs are skipped with warnings.
+
+```go
+func (c Config) ResolveResources() ResolvedResources
 ```
 
 <a name="Config.RetryClientPolicy"></a>
@@ -2731,6 +2813,55 @@ type Resolved struct {
 
 	// ModelConfig is the model metadata (zero value for dynamic models).
 	ModelConfig Model
+}
+```
+
+<a name="ResolvedResources"></a>
+## type [ResolvedResources](<resources.go#L126-L164>)
+
+ResolvedResources holds local resource locations derived from the
+pi-compatible configuration keys (extensions, paths, packages and the
+skills/prompts/themes lists).
+
+```go
+type ResolvedResources struct {
+	// AgentDir is the effective agent directory for state, sessions and resources.
+	AgentDir string
+
+	// ExtensionDir is the effective user extension discovery directory.
+	ExtensionDir string
+
+	// ExtensionRoots are additional local container directories scanned for extensions.
+	ExtensionRoots []string
+
+	// ExtensionPaths are additional local extension directories/manifests discovered from config sources, catalogs and packages.
+	ExtensionPaths []string
+
+	// DeclaredExtensionPaths are extensions.paths entries with explicit -e semantics.
+	DeclaredExtensionPaths []string
+
+	// Enabled and Disabled are the config-level extension enable/disable lists.
+	Enabled  []string
+	Disabled []string
+
+	// DefaultPermissions are the validated default capability names.
+	DefaultPermissions []string
+
+	// SkillPaths, PromptPaths and ThemePaths are explicit config resource paths.
+	SkillPaths  []string
+	PromptPaths []string
+	ThemePaths  []string
+
+	// PackageSkills, PackagePrompts and PackageThemes are package-discovered resource paths.
+	PackageSkills  []string
+	PackagePrompts []string
+	PackageThemes  []string
+
+	// PackageCount is the number of resolved local package directories.
+	PackageCount int
+
+	// Warnings lists skipped non-local sources, missing paths and unknown permissions.
+	Warnings []string
 }
 ```
 

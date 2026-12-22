@@ -317,6 +317,10 @@ type Options struct {
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
 
+	// Skills lists skills advertised in the system prompt catalog when a
+	// read tool is available.
+	Skills []SkillCatalogEntry
+
 	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
 	NoContextFiles bool
 
@@ -591,6 +595,19 @@ type Result struct {
 
 func Run(ctx context.Context, opts Options, prompt string) (Result, error)
     Run executes one user prompt through the tool-using agent loop.
+
+type SkillCatalogEntry struct {
+	// Name is the skill name.
+	Name string
+
+	// Description is the skill description.
+	Description string
+
+	// Location is the path to the skill file the model can read.
+	Location string
+}
+    SkillCatalogEntry describes one skill advertised to the model in the system
+    prompt <available_skills> catalog.
 
 type SubagentInfo struct {
 	// ID is the unique subagent identifier ("s1", "s1.1", ...).

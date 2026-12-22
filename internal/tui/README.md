@@ -299,7 +299,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L136-L139>)
+## type [App](<interface.go#L140-L143>)
 
 App is the TUI component contract.
 
@@ -311,7 +311,7 @@ type App interface {
 ```
 
 <a name="New"></a>
-### func [New](<tui.go#L273>)
+### func [New](<tui.go#L275>)
 
 New returns the default TUI App implementation.
 
@@ -423,7 +423,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L51-L133>)
+## type [Options](<interface.go#L51-L137>)
 
 Options configures one TUI session.
 
@@ -489,6 +489,10 @@ type Options struct {
 
 	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
 	NoThemes bool
+
+	// SkillsChanged is called after resources load with the current model
+	// skill catalog entries for subsequent requests.
+	SkillsChanged func([]core.SkillCatalogEntry)
 
 	// InitialTheme overrides the initial theme for this run (--use-theme).
 	InitialTheme string

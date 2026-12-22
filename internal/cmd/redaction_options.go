@@ -26,7 +26,7 @@ func redactionOptions(cfg config.Config) redact.Options {
 func redactionOptionsForWorkspace(cfg config.Config, workDir string) redact.Options {
 	opts := redactionOptions(cfg)
 	opts.Workspace = workDir
-	opts.Policy = redact.NormalizePolicy(config.EffectiveRedactionPolicy(cfg, config.DefaultDir(), workDir))
+	opts.Policy = redact.NormalizePolicy(config.EffectiveRedactionPolicy(cfg, cfg.EffectiveAgentDir(), workDir))
 	return opts
 }
 
@@ -34,7 +34,7 @@ func redactionPolicyUpdate(workDir string) func(core.RedactionScope, redact.Poli
 	return func(scope core.RedactionScope, policy redact.Policy) error {
 		switch scope {
 		case core.RedactionScopeProject:
-			return config.SetProjectRedactionPolicy(config.DefaultDir(), workDir, string(policy))
+			return config.SetProjectRedactionPolicy(loadDefaultConfig().EffectiveAgentDir(), workDir, string(policy))
 		case core.RedactionScopeGlobal:
 			svc := newConfigService("", false)
 			_, err := svc.Update(func(c *config.Config) error {

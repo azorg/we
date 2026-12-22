@@ -350,6 +350,19 @@ type SubagentRequest struct {
 // SubagentRunner executes a subagent task (frontend wiring, model resolution).
 type SubagentRunner func(ctx context.Context, req SubagentRequest) (string, error)
 
+// SkillCatalogEntry describes one skill advertised to the model in the
+// system prompt <available_skills> catalog.
+type SkillCatalogEntry struct {
+	// Name is the skill name.
+	Name string
+
+	// Description is the skill description.
+	Description string
+
+	// Location is the path to the skill file the model can read.
+	Location string
+}
+
 // Options configures one agent loop run.
 type Options struct {
 	// WorkDir is the working directory for tools and context files.
@@ -374,6 +387,10 @@ type Options struct {
 
 	// AppendSystemPrompt is appended to the effective system prompt.
 	AppendSystemPrompt string
+
+	// Skills lists skills advertised in the system prompt catalog when a
+	// read tool is available.
+	Skills []SkillCatalogEntry
 
 	// NoContextFiles disables loading AGENTS.md/CLAUDE.md context files.
 	NoContextFiles bool

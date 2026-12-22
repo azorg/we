@@ -9,7 +9,6 @@ import (
 	"io"
 	"path/filepath"
 
-	"github.com/azorg/we/internal/config"
 	"github.com/azorg/we/internal/tools"
 )
 
@@ -21,7 +20,7 @@ func (snapshotApp) Description() string {
 	return "list or restore pre-change file snapshots"
 }
 
-func snapshotDir() string { return filepath.Join(config.DefaultDir(), "snapshots") }
+func snapshotDir() string { return filepath.Join(loadDefaultConfig().EffectiveAgentDir(), "snapshots") }
 
 func (snapshotApp) Run(_ context.Context, streams IO, args []string) int {
 	if handled, code := handleHierHelp(streams, "snapshot", args); handled {

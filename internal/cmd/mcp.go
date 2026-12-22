@@ -106,7 +106,7 @@ func runMCPList(streams IO, args []string) int {
 	if project == "" {
 		project, _ = os.Getwd()
 	}
-	cfg, err := mcp.Effective("", project)
+	cfg, err := mcp.Effective(loadDefaultConfig().EffectiveAgentDir(), project)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp list: %v\n", err)
 		return 1
@@ -365,12 +365,12 @@ func runMCPProbe(streams IO, args []string) int {
 	if project == "" {
 		project, _ = os.Getwd()
 	}
-	cfg, err := mcp.Effective("", project)
+	cfg, err := mcp.Effective(loadDefaultConfig().EffectiveAgentDir(), project)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp probe: %v\n", err)
 		return 1
 	}
-	cfg = attachMCPTokens(cfg)
+	cfg = attachMCPTokensFor(loadDefaultConfig().EffectiveAgentDir(), cfg)
 	srv, ok := cfg.Servers[name]
 	if !ok {
 		fmt.Fprintf(streams.Stderr, "we mcp probe: unknown server %q\n", name)
@@ -438,12 +438,12 @@ func runMCPCall(streams IO, args []string) int {
 	if project == "" {
 		project, _ = os.Getwd()
 	}
-	cfg, err := mcp.Effective("", project)
+	cfg, err := mcp.Effective(loadDefaultConfig().EffectiveAgentDir(), project)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp call: %v\n", err)
 		return 1
 	}
-	cfg = attachMCPTokens(cfg)
+	cfg = attachMCPTokensFor(loadDefaultConfig().EffectiveAgentDir(), cfg)
 	srv, ok := cfg.Servers[name]
 	if !ok {
 		fmt.Fprintf(streams.Stderr, "we mcp call: unknown server %q\n", name)
@@ -520,7 +520,7 @@ func runMCPLogin(streams IO, args []string) int {
 	if project == "" {
 		project, _ = os.Getwd()
 	}
-	cfg, err := mcp.Effective("", project)
+	cfg, err := mcp.Effective(loadDefaultConfig().EffectiveAgentDir(), project)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
 		return 1
@@ -545,7 +545,7 @@ func runMCPLogin(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we mcp login: %v\n", err)
 		return 1
 	}
-	if err := config.SaveOAuthToken(config.DefaultDir(), "mcp:"+name, tok.AccessToken); err != nil {
+	if err := config.SaveOAuthToken(loadDefaultConfig().EffectiveAgentDir(), "mcp:"+name, tok.AccessToken); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp login: store token: %v\n", err)
 		return 1
 	}
@@ -566,7 +566,7 @@ func runMCPLogout(streams IO, args []string) int {
 		return 2
 	}
 	name := rest[0]
-	_, ok, err := config.LoadOAuthToken(config.DefaultDir(), "mcp:"+name)
+	_, ok, err := config.LoadOAuthToken(loadDefaultConfig().EffectiveAgentDir(), "mcp:"+name)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
 		return 1
@@ -575,7 +575,7 @@ func runMCPLogout(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stdout, "mcp logout: no stored OAuth tokens for %s (nothing to remove)\n", name)
 		return 0
 	}
-	if err := config.DeleteAPIKey(config.DefaultDir(), "mcp:"+name); err != nil {
+	if err := config.DeleteAPIKey(loadDefaultConfig().EffectiveAgentDir(), "mcp:"+name); err != nil {
 		fmt.Fprintf(streams.Stderr, "we mcp logout: %v\n", err)
 		return 1
 	}

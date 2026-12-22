@@ -129,6 +129,9 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	restoreOffline := applyConfigOffline(cfg)
 	defer restoreOffline()
+	agentDir := cfg.EffectiveAgentDir()
+	var skillCatalogMu sync.RWMutex
+	var skillCatalog []core.SkillCatalogEntry
 	if strings.TrimSpace(modelsPatterns) == "" {
 		modelPatterns = cfg.EffectiveModelPatterns()
 	}
@@ -179,7 +182,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			mode = core.PermissionMode(capped)
 		}
 	}
-	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
+	permSvc, err := perm.NewService(agentDir, workDir)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: permissions: %v\n", err)
 		return 1
@@ -198,7 +201,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	noContext := noContextFiles || !trustedProject
 	engine := redact.New(redactionOptionsForWorkspace(cfg, workDir))
 	logger := newStderrLogger(cfg, tuiLogWriter(streams.Stdout, streams.Stderr))
-	auditRec, auditErr := audit.Open("")
+	auditRec, auditErr := audit.Open(auditDirFor(agentDir))
 	if auditErr != nil {
 		fmt.Fprintf(streams.Stderr, "we tui: audit: %v\n", auditErr)
 	} else {
@@ -304,7 +307,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 		modelRef = resolvedModel.Ref
 		if explicitModel {
-			_ = config.RecordLastModel(config.DefaultDir(), modelRef)
+			_ = config.RecordLastModel(agentDir, modelRef)
 		}
 	}
 	host.modelRef = modelRef
@@ -359,6 +362,9 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if resolved.MaxTokens > 0 {
 			maxTokens = resolved.MaxTokens
 		}
+		skillCatalogMu.RLock()
+		catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
+		skillCatalogMu.RUnlock()
 		req, err := core.PreviewRequest(core.Options{
 			WorkDir:            workDir,
 			Model:              resolved.Model,
@@ -369,6 +375,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:          engine,
 			SystemPrompt:       systemText,
 			AppendSystemPrompt: appendText,
+			Skills:             catalog,
 			Subagents:          newSubagents(core.PermissionChat, nil),
 			NoContextFiles:     noContext,
 			Thinking:           clampThinking(curCfg, resolved, resolved.Thinking),
@@ -394,7 +401,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if err != nil {
 			return "", err
 		}
-		key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+		key, err := config.ResolveAPIKey(resolved, curCfg.EffectiveAgentDir())
 		if err != nil {
 			return "", err
 		}
@@ -441,7 +448,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if err != nil {
 			return core.Result{}, err
 		}
-		key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+		key, err := config.ResolveAPIKey(resolved, curCfg.EffectiveAgentDir())
 		if err != nil {
 			return core.Result{}, err
 		}
@@ -506,6 +513,9 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			redApprover = ra
 		}
 		runSubagents := newSubagents(runMode, redApprover)
+		skillCatalogMu.RLock()
+		catalog := append([]core.SkillCatalogEntry(nil), skillCatalog...)
+		skillCatalogMu.RUnlock()
 		agent, agentErr := core.NewAgent(core.Options{
 			WorkDir:                    workDir,
 			Model:                      resolved.Model,
@@ -521,6 +531,7 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 			RedactionPolicyUpdate:      redactionPolicyUpdate(workDir),
 			SystemPrompt:               systemText,
 			AppendSystemPrompt:         appendText,
+			Skills:                     catalog,
 			Subagents:                  runSubagents,
 			RedactionApprover:          redApprover,
 			SubagentEvents:             subagentEvent,
@@ -604,11 +615,8 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	restoreSlog := configureSlogSink(tuiLogWriter(streams.Stdout, streams.Stderr) == io.Discard)
 	defer restoreSlog()
 	skillPaths := append([]string(nil), resFlags.skillPaths...)
-	skillPaths = append(skillPaths, cfg.Skills...)
 	promptPaths := append([]string(nil), resFlags.promptPaths...)
-	promptPaths = append(promptPaths, cfg.Prompts...)
 	themePaths := append([]string(nil), resFlags.themePaths...)
-	themePaths = append(themePaths, cfg.Themes...)
 	err = tui.New().Run(ctx, tui.Options{
 		Streams:     tui.Streams{Stdin: streams.Stdin, Stdout: streams.Stdout, Stderr: streams.Stderr},
 		WorkDir:     workDir,
@@ -648,6 +656,11 @@ func (tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		ThemePaths:     themePaths,
 		NoThemes:       resFlags.noThemes,
 		InitialTheme:   resFlags.useTheme,
+		SkillsChanged: func(entries []core.SkillCatalogEntry) {
+			skillCatalogMu.Lock()
+			skillCatalog = append([]core.SkillCatalogEntry(nil), entries...)
+			skillCatalogMu.Unlock()
+		},
 		NoMCP:          noMCP,
 		NoTools:        noTools,
 		NoContextFiles: noContextFiles,

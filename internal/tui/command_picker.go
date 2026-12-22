@@ -259,7 +259,7 @@ func (s *session) permissionService() (*perm.Service, error) {
 			ws = wd
 		}
 	}
-	return perm.NewService(config.DefaultDir(), ws)
+	return perm.NewService(s.agentDir(), ws)
 }
 
 // permissionRuleChoices lists the revocable rules (rule id, or tool name when

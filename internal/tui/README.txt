@@ -210,6 +210,10 @@ type Options struct {
 	// NoThemes disables user theme discovery but still honors built-ins/explicit paths.
 	NoThemes bool
 
+	// SkillsChanged is called after resources load with the current model
+	// skill catalog entries for subsequent requests.
+	SkillsChanged func([]core.SkillCatalogEntry)
+
 	// InitialTheme overrides the initial theme for this run (--use-theme).
 	InitialTheme string
 

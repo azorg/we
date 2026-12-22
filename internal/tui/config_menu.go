@@ -110,7 +110,7 @@ func (r *redactionMenuSource) currentScope() string {
 		if r.s.redaction != nil && r.s.redaction.SessionPolicy() != "" {
 			return "session"
 		}
-		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), r.s.opts.WorkDir); err == nil && proj != "" {
+		if proj, err := config.ProjectRedactionPolicy(r.s.agentDir(), r.s.opts.WorkDir); err == nil && proj != "" {
 			return "project"
 		}
 	}
@@ -1474,7 +1474,7 @@ func (s *session) configRedactionOperation(args []string) string {
 		if style != "surrogate" {
 			style = "placeholder"
 		}
-		effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, config.DefaultDir(), s.opts.WorkDir)
+		effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
 		if s.redaction != nil && s.redaction.SessionPolicy() != "" {
 			effective = string(s.redaction.SessionPolicy())
 			effectiveSource = "session"
@@ -1491,7 +1491,7 @@ func (s *session) configRedactionOperation(args []string) string {
 			fmt.Sprintf("markers: %s prefix=%q close=%q escape=%q",
 				enabledWord(markersEnabled), prefix, closeSeq, escape),
 		}
-		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err == nil && proj != "" {
+		if proj, err := config.ProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir); err == nil && proj != "" {
 			lines = append(lines, "project-policy: "+proj)
 		}
 		if s.redaction != nil {
@@ -1536,7 +1536,7 @@ func (s *session) configRedactionOperation(args []string) string {
 func (s *session) configRedactionPolicy(args []string) string {
 	const usage = "use: /redaction policy [ask|mask|send] [session|project|global]"
 	cfg := s.cfg
-	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, config.DefaultDir(), s.opts.WorkDir)
+	effective, effectiveSource := config.EffectiveRedactionPolicySource(cfg, s.agentDir(), s.opts.WorkDir)
 	if s.redaction != nil && s.redaction.SessionPolicy() != "" {
 		effective = string(s.redaction.SessionPolicy())
 		effectiveSource = "session"
@@ -1547,7 +1547,7 @@ func (s *session) configRedactionPolicy(args []string) string {
 			prefix + "effective-policy: " + effective,
 			prefix + "effective-source: " + effectiveSource,
 		}
-		if proj, err := config.ProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err == nil && proj != "" {
+		if proj, err := config.ProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir); err == nil && proj != "" {
 			lines = append(lines, prefix+"project-policy: "+proj)
 		}
 		if s.redaction != nil {
@@ -1589,7 +1589,7 @@ func (s *session) configRedactionPolicy(args []string) string {
 			}
 		}
 	case "project":
-		if err := config.SetProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir, value); err != nil {
+		if err := config.SetProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir, value); err != nil {
 			return "error: " + err.Error()
 		}
 		if s.redaction != nil {
@@ -1628,7 +1628,7 @@ func (s *session) configRedactionReset(args []string) string {
 		s.redaction.SetSessionPolicy("")
 	}
 	if scope == "all" || scope == "project" {
-		if err := config.ResetProjectRedactionPolicy(config.DefaultDir(), s.opts.WorkDir); err != nil {
+		if err := config.ResetProjectRedactionPolicy(s.agentDir(), s.opts.WorkDir); err != nil {
 			return "error: " + err.Error()
 		}
 	}

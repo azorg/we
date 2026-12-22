@@ -1014,6 +1014,25 @@ blocked), `notify` (info/warning/error), `setStatus`, `setWidget`
 сохраняем pi-совместимыми; we-дополнения — `ui.lang`, `redaction.*`,
 `permissions.*` и т.п.)
 
+pi-совместимые ключи ресурсов подключены к рантайму (не «форма без
+возможности», `D-134`, SPEC-D §4.1): `extensions.dir`/`paths.extensionDir`/
+`extensions.paths`/`extensions.sources`/`extensions.catalogs`/
+`extensions.enabled`/`extensions.disabled`/`extensions.defaultPermissions`,
+`paths.agentDir` (`--agent-dir`/`WE_AGENT_DIR` приоритетнее; файл
+конфигурации остаётся на месте загрузки) и локальные `packages` (со
+стандартными `extensions/`/`skills/`/`prompts/`/`themes/`, `package.json`
+`pi`-манифестом, `autoload` и фильтрами пакета) участвуют в обнаружении
+расширений, MCP, загрузке skills/prompts/themes, `we ext list` и `we doctor`;
+нелокальные источники пропускаются с предупреждением (`D-48`).
+`skills`/`prompts`/`themes` и флаги `--skill`/`--prompt-template`/`--theme`
+работают и в `we run` (темы влияют только на интерактивный TUI и в `we run`
+валидируются); ведущие `/name args` и `/skill:<name> args` раскрываются в
+`we run` (text/json/rpc) и TUI. Валидные скилы анонсируются модели блоком
+`<available_skills>` в системном промпте (`name`, `description`, `location`,
+инструкция загрузить файл через `read`; `disable-model-invocation: true`
+исключает скил; без `read` или скилов блока нет), обновляемым после
+`/reload`.
+
 ## 7. Приёмка TUI-паритета и автоматизированное тестирование
 
 `AC-TUI-01` (MUST): матрица «команда/клавиша/экран/поток pi → we»

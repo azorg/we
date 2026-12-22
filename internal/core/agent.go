@@ -146,16 +146,7 @@ func NewAgent(opts Options) (*Agent, error) {
 		re = redact.NewDefault()
 	}
 	re.SetWorkspace(workDir)
-	system := opts.SystemPrompt
-	if system == "" {
-		system = buildSystemPrompt(workDir, opts.NoContextFiles)
-	}
-	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
-		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
-	}
-	if re != nil && re.Enabled() {
-		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
-	}
+	system := buildAgentSystemPrompt(workDir, opts, re, reg)
 	messages := make([]llm.Message, 0, len(opts.History))
 	for _, msg := range opts.History {
 		messages = append(messages, unmaskMessage(re, msg))

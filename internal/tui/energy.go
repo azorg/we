@@ -282,7 +282,7 @@ func (s *session) applyEnergyCalibrate(ref string, flags map[string]string) stri
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	key, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+	key, err := config.ResolveAPIKey(resolved, curCfg.EffectiveAgentDir())
 	if err != nil {
 		return "error: " + err.Error()
 	}
@@ -291,7 +291,7 @@ func (s *session) applyEnergyCalibrate(ref string, flags map[string]string) stri
 	}
 	opts := calibrate.Options{
 		Cfg: curCfg, Resolved: resolved, APIKey: key,
-		Dir:           config.DefaultDir(),
+		Dir:           curCfg.EffectiveAgentDir(),
 		Benchmark:     "needle",
 		ContextTokens: calibrate.DefaultContextTokens,
 		Runs:          calibrate.DefaultRuns,

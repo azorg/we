@@ -314,6 +314,11 @@ var ErrFlowCancelled = errors.New("cancelled")
 
 FUNCTIONS
 
+func ApplyDefaultPermissions(perms map[string]any, defaults []string) map[string]any
+    ApplyDefaultPermissions merges configured default capability names into
+    manifest permissions. Manifest entries win; defaults only add absent
+    recognized capability keys and never widen to unknown names.
+
 func ApplySetupKey(c *Config, key, raw string, themes []string) error
     ApplySetupKey validates and applies one canonical configuration key.
 
@@ -338,6 +343,10 @@ func BranchFile(branch string) (string, bool)
 
 func BuildMenuTree() *menu.Tree
     BuildMenuTree constructs the schema-addressed configuration menu tree.
+
+func CapabilityPermissionNames() []string
+    CapabilityPermissionNames lists the capability names recognized by the
+    extension runtimes and host capability bridge.
 
 func ConfigOptionKeys() []string
     ConfigOptionKeys returns the sorted list of config.yaml option keys the
@@ -371,6 +380,10 @@ func EffectiveRedactionPolicySource(cfg Config, dir, workspace string) (string, 
     EffectiveRedactionPolicySource resolves the effective policy for workspace
     and reports the layer it came from: "project" when the user-owned project
     store overrides the base policy, otherwise "user".
+
+func ExpandUserPath(raw string) string
+    ExpandUserPath expands a leading ~ or ~/ component to the user home
+    directory and trims surrounding whitespace.
 
 func Find(dir string) string
     Find returns the first existing config file in dir or "".
@@ -441,6 +454,11 @@ func NormalizeCurrency(raw string) (string, error)
 
 func NormalizeDefaultModelSpecial(ref string) (string, bool)
     NormalizeDefaultModelSpecial returns the canonical special selector value.
+
+func NormalizeDefaultPermissions(raw []string) ([]string, []string)
+    NormalizeDefaultPermissions validates configured default capability names,
+    returning the recognized lowercase names and a warning for each unknown
+    entry (unknown names are never granted).
 
 func NormalizeKeyName(key string) string
     NormalizeKeyName canonicalizes a key combo: lowercase, aliases (esc/return)
@@ -891,9 +909,18 @@ func (c Config) DefaultModelRef() (string, error)
     DefaultModelRef resolves default-model (including last/default/auto) into a
     concrete provider/model[:thinking] reference.
 
+func (c Config) EffectiveAgentDir() string
+    EffectiveAgentDir returns the effective agent directory: WE_AGENT_DIR (also
+    set by --agent-dir) wins, then paths.agentDir, then the default ~/.we.
+    The configuration file location itself is unchanged by paths.agentDir.
+
 func (c Config) EffectiveDefaultThinkingLevel(provider, model string) string
     EffectiveDefaultThinkingLevel returns the configured default or per-model
     thinking level for provider/model, normalized to a canonical value.
+
+func (c Config) EffectiveExtensionDir() string
+    EffectiveExtensionDir returns the effective user extension discovery
+    directory: extensions.dir > paths.extensionDir > <agentDir>/ext.
 
 func (c Config) EffectiveModelPatterns() []string
     EffectiveModelPatterns returns the configured model cycling patterns.
@@ -943,6 +970,10 @@ func (c *Config) RemoveProvider(name string) error
 func (c Config) Resolve(ref string) (Resolved, error)
     Resolve resolves a model reference (empty uses default-model) into a full
     provider/model/API selection.
+
+func (c Config) ResolveResources() ResolvedResources
+    ResolveResources resolves the effective local resource locations from the
+    configuration. Non-local package/source specs are skipped with warnings.
 
 func (c Config) RetryClientPolicy() (enabled bool, maxRetries int, baseDelay time.Duration)
     RetryClientPolicy returns the configured provider retry policy.
@@ -1452,6 +1483,49 @@ type Resolved struct {
 	ModelConfig Model
 }
     Resolved is a fully resolved model selection.
+
+type ResolvedResources struct {
+	// AgentDir is the effective agent directory for state, sessions and resources.
+	AgentDir string
+
+	// ExtensionDir is the effective user extension discovery directory.
+	ExtensionDir string
+
+	// ExtensionRoots are additional local container directories scanned for extensions.
+	ExtensionRoots []string
+
+	// ExtensionPaths are additional local extension directories/manifests discovered from config sources, catalogs and packages.
+	ExtensionPaths []string
+
+	// DeclaredExtensionPaths are extensions.paths entries with explicit -e semantics.
+	DeclaredExtensionPaths []string
+
+	// Enabled and Disabled are the config-level extension enable/disable lists.
+	Enabled  []string
+	Disabled []string
+
+	// DefaultPermissions are the validated default capability names.
+	DefaultPermissions []string
+
+	// SkillPaths, PromptPaths and ThemePaths are explicit config resource paths.
+	SkillPaths  []string
+	PromptPaths []string
+	ThemePaths  []string
+
+	// PackageSkills, PackagePrompts and PackageThemes are package-discovered resource paths.
+	PackageSkills  []string
+	PackagePrompts []string
+	PackageThemes  []string
+
+	// PackageCount is the number of resolved local package directories.
+	PackageCount int
+
+	// Warnings lists skipped non-local sources, missing paths and unknown permissions.
+	Warnings []string
+}
+    ResolvedResources holds local resource locations derived from the
+    pi-compatible configuration keys (extensions, paths, packages and the
+    skills/prompts/themes lists).
 
 type RetryConfig struct {
 	// Enabled toggles automatic provider retries.

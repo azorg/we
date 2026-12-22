@@ -175,6 +175,34 @@ keys produce a warning (shown by `we config validate/show`) and are preserved
 on save; set `strict-config: true` or `WE_STRICT_CONFIG=true` to fail closed
 with an error instead.
 
+### pi-compatible resource settings
+
+`config.yaml` accepts pi-compatible resource keys and applies them at runtime
+in `we run`, `we tui`, `we ext ...`, `we mcp ...` and `we doctor`:
+`extensions.dir` and `paths.extensionDir` override the user extension
+discovery directory (`extensions.dir` wins), `extensions.paths` adds explicit
+local extension files/directories with `-e/--extension` semantics,
+`extensions.sources` and `extensions.catalogs` add local discovery roots,
+`extensions.enabled`/`extensions.disabled` filter enabled extensions together
+with `extensions.yaml` (`disabled` wins; a non-empty `enabled` list enables
+only those extensions), and `extensions.defaultPermissions` grants the listed
+capability names (`fs`, `net`, `exec`, `secrets`, `model`, `agent`, `session`,
+`storage`, `events`, `ui`, `config`) in addition to manifest permissions
+(manifest entries win; unknown names warn and are ignored). Non-local sources
+(`npm:`, `git:`, `http(s)://`, `ssh://`) are skipped with a warning because
+`we` never fetches packages or runs Node (`D-48`). `paths.agentDir` sets the
+effective agent directory for resources, state, sessions and diagnostics when
+`--agent-dir`/`WE_AGENT_DIR` is unset; the configuration file location itself
+stays where it was loaded.
+
+`packages` lists local package directories resolved relative to the agent
+directory (with `~` and absolute paths supported): conventional `extensions/`,
+`skills/`, `prompts/` and `themes/` subdirectories are discovered, a
+`package.json` `pi` object (with simple `*` globs) is honored, `autoload: false`
+skips automatic loading, and the per-package `extensions`, `skills`, `prompts`
+and `themes` lists filter that package's resources. `skills`, `prompts` and
+`themes` add explicit local resource paths for both `we run` and `we tui`.
+
 ### Providers and models
 
 ```bash
@@ -718,7 +746,12 @@ unknown commands suggest nearest ones; dynamic `/skill:<name>` and prompt
 templates use the same registry.
 `SKILL.md` skills are validated (`we ext lint <path>`: frontmatter
 `name`/`description`, non-empty body); invalid skills are skipped with a
-warning; `enable-skill-commands: false` (`WE_ENABLE_SKILL_COMMANDS=false`
+warning; valid skills are advertised to the model in the system prompt
+`<available_skills>` catalog (name, description and file path; skills with
+frontmatter `disable-model-invocation: true` are omitted) whenever a
+file-reading tool is available, and leading `/skill:<name> args` and
+`/<prompt-template> args` commands are expanded in `we run` (text, json and
+rpc modes) as well as in the TUI; `enable-skill-commands: false` (`WE_ENABLE_SKILL_COMMANDS=false`
 or `we config enable-skill-commands false`) disables
 `/skill:<name>` registration/execution while keeping skills loaded as a
 resource. Full TUI command list (`/help`, `SPEC-V-tui-commands.md`):

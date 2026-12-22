@@ -27,14 +27,21 @@ func (extApp) Description() string {
 }
 
 func extRoots(extra string) []string {
+	cfg := loadDefaultConfig()
+	return extRootsWithConfig(cfg, extra)
+}
+
+func extRootsWithConfig(cfg config.Config, extra string) []string {
 	var roots []string
 	if strings.TrimSpace(extra) != "" {
 		roots = append(roots, extra)
-	} else {
-		roots = append(roots, filepath.Join(config.DefaultDir(), "ext"))
-		if wd, err := os.Getwd(); err == nil {
-			roots = append(roots, filepath.Join(wd, ".we", "ext"))
-		}
+		return roots
+	}
+	res := cfg.ResolveResources()
+	roots = append(roots, res.ExtensionDir)
+	roots = append(roots, res.ExtensionRoots...)
+	if wd, err := os.Getwd(); err == nil {
+		roots = append(roots, filepath.Join(wd, ".we", "ext"))
 	}
 	return roots
 }
@@ -92,7 +99,7 @@ func runExtNew(streams IO, args []string) int {
 	}
 	base := dir
 	if base == "" {
-		base = filepath.Join(config.DefaultDir(), "ext")
+		base = loadDefaultConfig().EffectiveExtensionDir()
 	}
 	path, err := ext.New(base, rest[0], runtime)
 	if err != nil {
@@ -161,6 +168,7 @@ func runExtLint(streams IO, args []string) int {
 		if info, err := os.Stat(entry); err == nil && info.Size() == 0 {
 			ds = append(ds, ext.Diagnostic{Field: "entry", Message: "entry file is empty"})
 		} else {
+			m.Permissions = config.ApplyDefaultPermissions(m.Permissions, loadDefaultConfig().ResolveResources().DefaultPermissions)
 			switch strings.ToLower(strings.TrimSpace(m.Runtime)) {
 			case "lua":
 				rt, lerr := ext.StartLua(dir, m, ext.LuaOptions{Timeout: DefaultLuaTimeout})
@@ -276,6 +284,7 @@ func runExtInvoke(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we ext invoke: %s: %s\n", ds[0].Field, ds[0].Message)
 		return 1
 	}
+	m.Permissions = config.ApplyDefaultPermissions(m.Permissions, loadDefaultConfig().ResolveResources().DefaultPermissions)
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	runtimeName := strings.ToLower(strings.TrimSpace(m.Runtime))
@@ -359,8 +368,31 @@ func runExtList(streams IO, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we ext list: %v\n", err)
 		return 2
 	}
-	items := ext.List(extRoots(dir)...)
-	state, _ := ext.LoadState(config.DefaultDir())
+	cfg := loadDefaultConfig()
+	cfgRes := cfg.ResolveResources()
+	items := ext.List(extRootsWithConfig(cfg, dir)...)
+	seenInfo := map[string]bool{}
+	for _, it := range items {
+		seenInfo[it.Path] = true
+	}
+	var warnings []string
+	warnings = append(warnings, cfgRes.Warnings...)
+	configPaths := append(append([]string(nil), cfgRes.ExtensionPaths...), cfgRes.DeclaredExtensionPaths...)
+	for _, p := range configPaths {
+		infos, perr := explicitExtensionInfos([]string{p})
+		if perr != nil {
+			warnings = append(warnings, fmt.Sprintf("extension path %q skipped: %v", p, perr))
+			continue
+		}
+		for _, it := range infos {
+			if !seenInfo[it.Path] {
+				seenInfo[it.Path] = true
+				items = append(items, it)
+			}
+		}
+	}
+	sort.Slice(items, func(i, j int) bool { return items[i].Name < items[j].Name })
+	printWarnings(streams, "we ext list", warnings)
 	if asJSON {
 		return writeJSON(streams, items)
 	}
@@ -373,7 +405,7 @@ func runExtList(streams IO, args []string) int {
 		if !it.Valid {
 			status = "invalid: " + it.ErrorText
 		}
-		if en, ok := state.Extensions[it.Name]; ok && !en {
+		if !ext.ExtensionEnabled(cfgRes.AgentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
 			status = "disabled"
 		}
 		fmt.Fprintf(streams.Stdout, "%s\t%s\t%s\t%s\t%s\n", it.Name, it.Version, it.Runtime, status, it.Path)
@@ -382,7 +414,7 @@ func runExtList(streams IO, args []string) int {
 }
 
 func defaultSigningKeyPath() string {
-	return filepath.Join(config.DefaultDir(), "keys", "we-signing.key")
+	return filepath.Join(loadDefaultConfig().EffectiveAgentDir(), "keys", "we-signing.key")
 }
 
 func publicKeyForPrivate(keyPath string) string {
@@ -493,12 +525,13 @@ func runExtInstall(streams IO, sub string, args []string) int {
 		fmt.Fprintf(streams.Stderr, "we ext %s: .we-pack path is required\n", sub)
 		return 2
 	}
+	cfg := loadDefaultConfig()
 	root := dir
 	if root == "" {
-		root = filepath.Join(config.DefaultDir(), "ext")
+		root = cfg.EffectiveExtensionDir()
 	}
 	if trustedKeysDir == "" {
-		trustedKeysDir = filepath.Join(config.DefaultDir(), "trusted-keys")
+		trustedKeysDir = filepath.Join(cfg.EffectiveAgentDir(), "trusted-keys")
 	}
 	m, meta, err := ext.InspectPack(rest[0], trustedKeysDir)
 	if err != nil {
@@ -556,7 +589,7 @@ func runExtKeygen(streams IO, args []string) int {
 	fs := flag.NewFlagSet("ext keygen", flag.ContinueOnError)
 	fs.SetOutput(io.Discard)
 	var out string
-	fs.StringVar(&out, "out", filepath.Join(config.DefaultDir(), "keys", "we-signing"), "output key prefix (creates <out>.key and <out>.pub)")
+	fs.StringVar(&out, "out", filepath.Join(loadDefaultConfig().EffectiveAgentDir(), "keys", "we-signing"), "output key prefix (creates <out>.key and <out>.pub)")
 	if err := parseInterspersed(fs, args); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext keygen: %v\n", err)
 		return 2
@@ -599,7 +632,7 @@ func runExtToggle(streams IO, sub string, args []string) int {
 	}
 	name := strings.TrimSpace(rest[0])
 	enable := sub == "enable"
-	if err := ext.SetEnabled(config.DefaultDir(), name, enable); err != nil {
+	if err := ext.SetEnabled(loadDefaultConfig().EffectiveAgentDir(), name, enable); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext %s: %v\n", sub, err)
 		return 1
 	}
@@ -632,19 +665,21 @@ func runExtUninstall(streams IO, args []string) int {
 		fmt.Fprintln(streams.Stderr, "we ext uninstall: pass --yes to remove the installed extension directory")
 		return 2
 	}
+	cfg := loadDefaultConfig()
+	agentDir := cfg.EffectiveAgentDir()
 	root := dir
 	if root == "" {
-		root = filepath.Join(config.DefaultDir(), "ext")
+		root = cfg.EffectiveExtensionDir()
 	}
 	if err := ext.Uninstall(root, name); err != nil {
 		fmt.Fprintf(streams.Stderr, "we ext uninstall: %v\n", err)
 		return 1
 	}
 	// Drop any leftover enabled/disabled state for a removed extension.
-	if st, err := ext.LoadState(config.DefaultDir()); err == nil {
+	if st, err := ext.LoadState(agentDir); err == nil {
 		if _, ok := st.Extensions[name]; ok {
 			delete(st.Extensions, name)
-			_ = ext.SaveState(config.DefaultDir(), st)
+			_ = ext.SaveState(agentDir, st)
 		}
 	}
 	fmt.Fprintf(streams.Stdout, "extension uninstalled: %s\n", name)

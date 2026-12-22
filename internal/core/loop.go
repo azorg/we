@@ -138,16 +138,7 @@ func PreviewRequest(opts Options, prompt string) (llm.Request, error) {
 		re = redact.NewDefault()
 	}
 	re.SetWorkspace(workDir)
-	system := opts.SystemPrompt
-	if system == "" {
-		system = buildSystemPrompt(workDir, opts.NoContextFiles)
-	}
-	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
-		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
-	}
-	if re != nil && re.Enabled() {
-		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
-	}
+	system := buildAgentSystemPrompt(workDir, opts, re, reg)
 	toolDefs := toolDefinitions(reg, opts.Subagents != nil)
 	messages := make([]llm.Message, 0, len(opts.History)+1)
 	for _, msg := range opts.History {
@@ -539,6 +530,63 @@ func toolDefinitions(reg *tools.Registry, includeAgent bool) []llm.Tool {
 		})
 	}
 	return out
+}
+
+// buildAgentSystemPrompt assembles the system prompt from explicit/default
+// instructions, appended text, the skill catalog and the redaction contract.
+func buildAgentSystemPrompt(workDir string, opts Options, re *redact.Engine, reg *tools.Registry) string {
+	system := opts.SystemPrompt
+	if system == "" {
+		system = buildSystemPrompt(workDir, opts.NoContextFiles)
+	}
+	if strings.TrimSpace(opts.AppendSystemPrompt) != "" {
+		system = strings.TrimRight(system, "\n") + "\n\n" + opts.AppendSystemPrompt + "\n"
+	}
+	if block := skillCatalogBlock(reg, opts.Skills); block != "" {
+		system = strings.TrimRight(system, "\n") + block
+	}
+	if re != nil && re.Enabled() {
+		system = strings.TrimRight(system, "\n") + "\n" + redactionSystemContract
+	}
+	return system
+}
+
+// skillCatalogBlock renders the <available_skills> system prompt catalog
+// when the registry exposes a read tool; it returns "" with no skills.
+func skillCatalogBlock(reg *tools.Registry, skills []SkillCatalogEntry) string {
+	if reg == nil {
+		return ""
+	}
+	if _, ok := reg.Get("read"); !ok {
+		return ""
+	}
+	var b strings.Builder
+	count := 0
+	for _, sk := range skills {
+		name := strings.TrimSpace(sk.Name)
+		if name == "" {
+			continue
+		}
+		if count == 0 {
+			b.WriteString("\n# Skills\n<available_skills>\n")
+			b.WriteString("Use the read tool to load a skill file when its description matches the task.\n")
+		}
+		count++
+		b.WriteString("<skill>\n")
+		b.WriteString("<name>" + skillCatalogEscape(name) + "</name>\n")
+		b.WriteString("<description>" + skillCatalogEscape(strings.TrimSpace(sk.Description)) + "</description>\n")
+		b.WriteString("<location>" + skillCatalogEscape(strings.TrimSpace(sk.Location)) + "</location>\n")
+		b.WriteString("</skill>\n")
+	}
+	if count == 0 {
+		return ""
+	}
+	b.WriteString("</available_skills>\n")
+	return b.String()
+}
+
+func skillCatalogEscape(s string) string {
+	return strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;").Replace(s)
 }
 
 // buildSystemPrompt returns the default coding-agent instructions plus any

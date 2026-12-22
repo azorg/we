@@ -22,6 +22,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/resources"
 	sessionpkg "github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/pkg/ext"
@@ -241,6 +242,7 @@ type session struct {
 	themePaths            []string
 	noThemes              bool
 	extraThemes           map[string]Theme
+	skillsChanged         func([]core.SkillCatalogEntry)
 }
 
 type toolEntry struct {
@@ -321,6 +323,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		noPrompts:          opts.NoPrompts,
 		themePaths:         append([]string(nil), opts.ThemePaths...),
 		noThemes:           opts.NoThemes,
+		skillsChanged:      opts.SkillsChanged,
 	}
 	if s.ui == nil {
 		s.ui = NewUIHost()
@@ -366,7 +369,7 @@ func (app) Run(ctx context.Context, opts Options) error {
 		}
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
-		if issue := config.MissingSetup(s.cfg, config.DefaultDir()); issue != nil {
+		if issue := config.MissingSetup(s.cfg, s.agentDir()); issue != nil {
 			s.setupIncomplete = true
 			s.say("warning: LLM is not configured.")
 			if issue.Kind != "models" && issue.Reason != "" {
@@ -858,7 +861,7 @@ func (s *session) answerTrust(line string) {
 	ans := strings.ToLower(strings.TrimSpace(line))
 	switch ans {
 	case "y", "yes", "allow", "trust":
-		if err := trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Trusted); err != nil {
+		if err := trust.Set(s.agentDir(), s.opts.WorkDir, trust.Trusted); err != nil {
 			s.sayService("error: trust: " + err.Error())
 			return
 		}
@@ -869,7 +872,7 @@ func (s *session) answerTrust(line string) {
 		s.sayService(s.reloadConfig())
 		s.sayService("trust: trusted " + s.opts.WorkDir)
 	case "n", "no", "deny":
-		_ = trust.Set(config.DefaultDir(), s.opts.WorkDir, trust.Denied)
+		_ = trust.Set(s.agentDir(), s.opts.WorkDir, trust.Denied)
 		v := false
 		s.opts.ProjectTrusted = &v
 		s.trustPrompt = false
@@ -1055,7 +1058,7 @@ func (s *session) projectTrusted() bool {
 	if s.opts.ProjectTrusted != nil {
 		return *s.opts.ProjectTrusted
 	}
-	decision, err := trust.Get(config.DefaultDir(), ws)
+	decision, err := trust.Get(s.agentDir(), ws)
 	if err == nil && decision == trust.Trusted {
 		return true
 	}
@@ -1088,7 +1091,7 @@ func (s *session) maybeTrustPrompt() {
 	if s.opts.ProjectTrusted != nil || !projectHasResources(s.opts.WorkDir) {
 		return
 	}
-	decision, err := trust.Get(config.DefaultDir(), s.opts.WorkDir)
+	decision, err := trust.Get(s.agentDir(), s.opts.WorkDir)
 	if err != nil || decision != trust.Ask {
 		return
 	}
@@ -1097,38 +1100,6 @@ func (s *session) maybeTrustPrompt() {
 	}
 	s.trustPrompt = true
 	s.trustRetry = false
-}
-
-func mergeSkills(base, extra []ext.Skill) []ext.Skill {
-	byName := map[string]ext.Skill{}
-	for _, sk := range base {
-		byName[sk.Name] = sk
-	}
-	for _, sk := range extra {
-		byName[sk.Name] = sk
-	}
-	out := make([]ext.Skill, 0, len(byName))
-	for _, sk := range byName {
-		out = append(out, sk)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
-}
-
-func mergePrompts(base, extra []ext.Prompt) []ext.Prompt {
-	byName := map[string]ext.Prompt{}
-	for _, pr := range base {
-		byName[pr.Name] = pr
-	}
-	for _, pr := range extra {
-		byName[pr.Name] = pr
-	}
-	out := make([]ext.Prompt, 0, len(byName))
-	for _, pr := range byName {
-		out = append(out, pr)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out
 }
 
 func (s *session) loadExtraThemes() {
@@ -1176,61 +1147,22 @@ func (s *session) themeNames() []string {
 }
 
 func (s *session) loadResources() {
-	agentDir := config.DefaultDir()
-	ws := s.opts.WorkDir
-	if ws == "" {
-		ws = "."
+	res := resources.Resolve(resources.Options{
+		Config:      s.cfg,
+		WorkDir:     s.opts.WorkDir,
+		Trusted:     s.projectTrusted(),
+		SkillPaths:  s.skillPaths,
+		NoSkills:    s.noSkills,
+		PromptPaths: s.promptPaths,
+		NoPrompts:   s.noPrompts,
+		ThemePaths:  s.opts.ThemePaths,
+		NoThemes:    s.noThemes,
+	})
+	for _, w := range res.Warnings {
+		s.say("warning: " + w)
 	}
-	var skillRoots []string
-	var promptRoots []string
-	if !s.noSkills {
-		skillRoots = append(skillRoots,
-			filepath.Join(agentDir, "skills"),
-			filepath.Join(agentDir, "ext"),
-		)
-		// Agent Skills (.agents/skills) are compatible with pi. User-level
-		// skills are always available; project-level only for trusted workspaces.
-		if home, err := os.UserHomeDir(); err == nil && home != "" {
-			skillRoots = append(skillRoots, filepath.Join(home, ".agents", "skills"))
-		}
-	}
-	if !s.noPrompts {
-		promptRoots = append(promptRoots, filepath.Join(agentDir, "prompts"))
-	}
-	if s.projectTrusted() {
-		if !s.noSkills {
-			skillRoots = append(skillRoots,
-				filepath.Join(ws, ".agents", "skills"),
-				filepath.Join(ws, ".we", "skills"),
-				filepath.Join(ws, ".we", "ext"),
-			)
-		}
-		if !s.noPrompts {
-			promptRoots = append(promptRoots, filepath.Join(ws, ".we", "prompts"))
-		}
-	}
-	baseSkills := ext.LoadSkills(skillRoots...)
-	basePrompts := ext.LoadPrompts(promptRoots...)
-	s.skills = mergeSkills(baseSkills, ext.LoadSkillPaths(s.skillPaths...))
-	s.prompts = mergePrompts(basePrompts, ext.LoadPromptPaths(s.promptPaths...))
-	validSkills := make([]ext.Skill, 0, len(s.skills))
-	for _, sk := range s.skills {
-		if strings.TrimSpace(sk.Path) != "" {
-			_, ds, err := ext.ValidateSkill(sk.Path)
-			if err != nil || len(ds) > 0 {
-				reason := ""
-				if err != nil {
-					reason = err.Error()
-				} else {
-					reason = ds[0].Field + ": " + ds[0].Message
-				}
-				s.say(fmt.Sprintf("warning: skill %q skipped: %s", sk.Name, reason))
-				continue
-			}
-		}
-		validSkills = append(validSkills, sk)
-	}
-	s.skills = validSkills
+	s.skills = res.Skills
+	s.prompts = res.Prompts
 	for _, sk := range s.skills {
 		if isBuiltinCommand("/skill:" + sk.Name) {
 			s.say("warning: custom command /skill:" + sk.Name + " conflicts with a built-in command; built-in wins")
@@ -1241,39 +1173,15 @@ func (s *session) loadResources() {
 			s.say("warning: custom command /" + pr.Name + " conflicts with a built-in command; built-in wins")
 		}
 	}
+	s.themePaths = res.ThemePaths
 	s.loadExtraThemes()
+	if s.skillsChanged != nil {
+		s.skillsChanged(resources.SkillCatalog(s.skills))
+	}
 }
 
 func (s *session) expandCustomCommand(line string) (string, bool) {
-	fields := strings.Fields(line)
-	if len(fields) == 0 {
-		return "", false
-	}
-	cmd := fields[0]
-	args := strings.TrimSpace(strings.TrimPrefix(line, cmd))
-	if strings.HasPrefix(cmd, "/skill:") {
-		if !s.cfg.EnableSkillCommands {
-			return "", false
-		}
-		name := strings.TrimPrefix(cmd, "/skill:")
-		for _, sk := range s.skills {
-			if sk.Name == name {
-				text := sk.Content
-				if args != "" {
-					text += "\n\n" + args
-				}
-				return text, true
-			}
-		}
-		return "", false
-	}
-	name := strings.TrimPrefix(cmd, "/")
-	for _, pr := range s.prompts {
-		if pr.Name == name {
-			return ext.ExpandPrompt(pr.Content, args), true
-		}
-	}
-	return "", false
+	return resources.ExpandCommand(line, s.skills, s.prompts, s.cfg.EnableSkillCommands)
 }
 
 func (s *session) startExec(ctx context.Context, line string) {
@@ -1670,6 +1578,11 @@ func (s *session) applyExecResult(ctx context.Context, res core.Result) {
 	s.saveCurrentSession(ctx)
 }
 
+// agentDir returns the effective agent directory for state, sessions and resources.
+func (s *session) agentDir() string {
+	return s.cfg.EffectiveAgentDir()
+}
+
 func (s *session) language() i18n.Lang {
 	if s.lang == "" {
 		return i18n.EN
@@ -1700,7 +1613,7 @@ func (s *session) reloadConfig() string {
 	} else if cfg.DefaultModel != "" {
 		s.modelRef = cfg.DefaultModel
 	}
-	s.setupIncomplete = config.MissingSetup(cfg, config.DefaultDir()) != nil
+	s.setupIncomplete = config.MissingSetup(cfg, cfg.EffectiveAgentDir()) != nil
 	if m, err := perm.ParseMode(cfg.PermissionMode); err == nil {
 		s.mode = core.PermissionMode(m)
 	}

@@ -294,22 +294,47 @@ func registerExtensionToolsFull(reg *tools.Registry, workspace string, trusted b
 // extensionDiscoveryInfos lists enabled/non-filtered extension Infos used by
 // both manifest pre-discovery and the runtime loader.
 func extensionDiscoveryInfos(workspace string, trusted bool, explicitPaths []string, noDiscovery bool) ([]ext.Info, map[string]bool, error) {
-	agentDir := config.DefaultDir()
-	explicitInfos, err := explicitExtensionInfos(explicitPaths)
+	cfg, err := config.LoadWorkspace("", workspace, trusted)
 	if err != nil {
-		return nil, nil, err
+		cfg = config.Default()
+	}
+	infos, explicit, _, err := extensionDiscoveryInfosWithConfig(cfg, workspace, trusted, explicitPaths, noDiscovery)
+	return infos, explicit, err
+}
+
+// extensionDiscoveryInfosWithConfig lists enabled/non-filtered extension Infos
+// using configuration-scoped discovery inputs (effective extension dir,
+// extensions.paths, sources/catalogs, packages and enabled/disabled filters).
+func extensionDiscoveryInfosWithConfig(cfg config.Config, workspace string, trusted bool, explicitPaths []string, noDiscovery bool) ([]ext.Info, map[string]bool, []string, error) {
+	cfgRes := cfg.ResolveResources()
+	agentDir := cfgRes.AgentDir
+	// extensions.paths merges with explicit CLI paths (explicit CLI first).
+	allExplicit := append(append([]string(nil), explicitPaths...), cfgRes.DeclaredExtensionPaths...)
+	explicitInfos, err := explicitExtensionInfos(allExplicit)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	explicitByPath := map[string]bool{}
 	for _, it := range explicitInfos {
 		explicitByPath[it.Path] = true
 	}
 	var infoList []ext.Info
+	var warnings []string
 	if !noDiscovery {
-		roots := []string{filepath.Join(agentDir, "ext")}
+		roots := []string{cfgRes.ExtensionDir}
+		roots = append(roots, cfgRes.ExtensionRoots...)
 		if strings.TrimSpace(workspace) != "" && trusted {
 			roots = append(roots, filepath.Join(workspace, ".we", "ext"))
 		}
 		infoList = ext.List(roots...)
+		for _, p := range cfgRes.ExtensionPaths {
+			infos, perr := explicitExtensionInfos([]string{p})
+			if perr != nil {
+				warnings = append(warnings, fmt.Sprintf("extension path %q skipped: %v", p, perr))
+				continue
+			}
+			infoList = append(infoList, infos...)
+		}
 	}
 	seenPath := map[string]bool{}
 	for _, it := range infoList {
@@ -322,13 +347,18 @@ func extensionDiscoveryInfos(workspace string, trusted bool, explicitPaths []str
 		}
 	}
 	var filtered []ext.Info
+	seenFiltered := map[string]bool{}
 	for _, it := range infoList {
-		if !explicitByPath[it.Path] && !ext.IsEnabled(agentDir, it.Name) {
+		if seenFiltered[it.Path] {
+			continue
+		}
+		seenFiltered[it.Path] = true
+		if !explicitByPath[it.Path] && !ext.ExtensionEnabled(agentDir, it.Name, cfgRes.Enabled, cfgRes.Disabled) {
 			continue
 		}
 		filtered = append(filtered, it)
 	}
-	return filtered, explicitByPath, nil
+	return filtered, explicitByPath, warnings, nil
 }
 
 // discoverExtensionManifestProviders loads declarative providers from enabled
@@ -403,12 +433,17 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 	host.workspace = workspace
 	host.trusted = trusted
 	host.timeout = timeout
-	infoList, _, err := extensionDiscoveryInfos(workspace, trusted, explicitPaths, noDiscovery)
+	cfg, cfgErr := config.LoadWorkspace("", workspace, trusted)
+	if cfgErr != nil {
+		cfg = config.Default()
+	}
+	cfgRes := cfg.ResolveResources()
+	infoList, _, discoveryWarnings, err := extensionDiscoveryInfosWithConfig(cfg, workspace, trusted, explicitPaths, noDiscovery)
 	if err != nil {
 		return nil, err
 	}
 	res := &extLoadResult{flags: map[string]*extFlagDecl{}, host: host}
-	var warnings []string
+	warnings := append([]string(nil), discoveryWarnings...)
 	var commands []extCommand
 	var runtimes []extToolRuntime
 	var targetOrder []*extRuntimeTarget
@@ -447,6 +482,7 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 			warnings = append(warnings, fmt.Sprintf("extension %q manifest: %v", it.Name, err))
 			continue
 		}
+		m.Permissions = config.ApplyDefaultPermissions(m.Permissions, cfgRes.DefaultPermissions)
 		runtimeName := strings.ToLower(strings.TrimSpace(m.Runtime))
 		var rt extToolRuntime
 		switch runtimeName {

@@ -15,6 +15,31 @@
 
 ## Сделано
 
+- Паритет с pi 1.10.0: класс C реализован, класс B закрыт как
+  `out-of-scope` (`D-135`, протокол
+  `doc/ai/qa/0056.parity-gaps-class-c.md`): pi-совместимые ключи
+  `config.yaml` подключены к рантайму (`packages` — локальные
+  пакеты-ресурсы с `package.json` `pi`-манифестом/глобами/фильтрами/
+  `autoload`, нелокальные источники пропускаются с предупреждением;
+  `extensions.dir`/`paths`/`sources`/`catalogs`;
+  `extensions.enabled`/`disabled` вместе с `~/.we/extensions.yaml`;
+  `extensions.defaultPermissions`; `paths.agentDir`/`paths.extensionDir`),
+  `skills`/`prompts`/`themes` и флаги `--skill/--prompt-template/--theme/
+  --no-*` работают в `we run` (общий резолвер ресурсов; ведущие
+  `/template args` и `/skill:<name> args` разворачиваются в text/json/rpc;
+  тема — только интерактивный TUI), skills анонсируются модели блоком
+  `<available_skills>` во всех режимах при наличии `read`-инструмента
+  (`disable-model-invocation` исключает), `we doctor` показывает
+  разрешённые каталоги/пакеты/счётчики; `PARITY.tsv` P-038 →
+  `out-of-scope`, новые P-040..P-049 (`match` 42, `out-of-scope` 7, без
+  `planned`/долга); тесты `internal/config/resources_test.go`,
+  `internal/resources/resources_test.go`, `internal/core/skills_catalog_test.go`,
+  `internal/cmd/parity_config_resources_test.go`,
+  `internal/tui/parity_resources_test.go`, `pkg/ext/state_filter_test.go`;
+  гейты `go test` (config/resources/cmd/tui/core/ext), `blanklines-check`,
+  `commands-check`, `command-map-check`, `docs-i18n-check`, `trace-check`,
+  `confdocs-check`, `code-docrefs`, `man-check`, `readme-check`, `parity` —
+  PASS.
 - Зафиксирован критерий паритета с аналогами (`D-134`, 2026-12-22, ответ
   Автора на вопрос об объёме паритета): паритет — паритет возможностей
   (capability parity), а не имён команд; возможность pi, обеспеченная в

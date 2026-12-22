@@ -24,7 +24,7 @@ func (s *session) applyConfigLive(path string, updated config.Config) {
 	prevMouse := s.mouse
 	s.cfg = updated
 	s.lang = i18n.Resolve(updated.UI.Lang)
-	s.setupIncomplete = config.MissingSetup(updated, config.DefaultDir()) != nil
+	s.setupIncomplete = config.MissingSetup(updated, updated.EffectiveAgentDir()) != nil
 	if strings.TrimSpace(updated.Theme) != "" {
 		if t, ok := s.lookupTheme(updated.Theme); ok {
 			s.themeName = updated.Theme

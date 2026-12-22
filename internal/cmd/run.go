@@ -20,6 +20,7 @@ import (
 	"github.com/azorg/we/internal/llm"
 	"github.com/azorg/we/internal/perm"
 	"github.com/azorg/we/internal/redact"
+	"github.com/azorg/we/internal/resources"
 	"github.com/azorg/we/internal/session"
 	"github.com/azorg/we/internal/tools"
 	"github.com/azorg/we/version"
@@ -144,6 +145,19 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	restoreOffline := applyConfigOffline(cfg)
 	defer restoreOffline()
+	agentDir := cfg.EffectiveAgentDir()
+	cmdRes := resources.Resolve(resources.Options{
+		Config:      cfg,
+		WorkDir:     workDir,
+		Trusted:     trustedProject,
+		SkillPaths:  []string(resFlags.skillPaths),
+		NoSkills:    resFlags.noSkills,
+		PromptPaths: []string(resFlags.promptPaths),
+		NoPrompts:   resFlags.noPrompts,
+		ThemePaths:  []string(resFlags.themePaths),
+		NoThemes:    resFlags.noThemes,
+	})
+	printWarnings(streams, "we run", cmdRes.Warnings)
 	if strings.TrimSpace(modelsPatterns) == "" {
 		modelPatterns = cfg.EffectiveModelPatterns()
 	}
@@ -197,12 +211,12 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		}
 	}
 	redApprover := newCLIRedactionApprover(streams)
-	permSvc, err := perm.NewService(config.DefaultDir(), workDir)
+	permSvc, err := perm.NewService(agentDir, workDir)
 	if err != nil {
 		fmt.Fprintf(streams.Stderr, "we run: permissions: %v\n", err)
 		return 1
 	}
-	auditRec, auditErr := audit.Open("")
+	auditRec, auditErr := audit.Open(auditDirFor(agentDir))
 	if auditErr != nil {
 		fmt.Fprintf(streams.Stderr, "we run: audit: %v\n", auditErr)
 	} else {
@@ -309,6 +323,11 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			return 0
 		}
 	}
+	if mode != "rpc" {
+		if expanded, ok := resources.ExpandCommand(prompt, cmdRes.Skills, cmdRes.Prompts, cfg.EnableSkillCommands); ok {
+			prompt = expanded
+		}
+	}
 	if mode != "rpc" && strings.TrimSpace(prompt) == "" {
 		fmt.Fprintln(streams.Stderr, "we run: missing prompt (usage: we run [flags] <prompt...>)")
 		return 2
@@ -327,7 +346,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		return 2
 	}
 	if strings.TrimSpace(model) != "" || strings.TrimSpace(provider) != "" {
-		_ = config.RecordLastModel(config.DefaultDir(), resolved.Ref)
+		_ = config.RecordLastModel(agentDir, resolved.Ref)
 	}
 	if baseURL != "" {
 		resolved.BaseURL = baseURL
@@ -359,7 +378,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 	key := apiKey
 	if !previewRequest {
 		if key == "" {
-			resolvedKey, err := config.ResolveAPIKey(resolved, config.DefaultDir())
+			resolvedKey, err := config.ResolveAPIKey(resolved, agentDir)
 			if err != nil {
 				fmt.Fprintf(streams.Stderr, "we run: resolve credentials: %v\n", err)
 				return 1
@@ -463,6 +482,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			Redaction:          redaction,
 			SystemPrompt:       systemText,
 			AppendSystemPrompt: appendText,
+			Skills:             resources.SkillCatalog(cmdRes.Skills),
 			Subagents:          subagents,
 			NoContextFiles:     noContext,
 			Thinking:           thinking,
@@ -520,6 +540,9 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 			compactionEnabled: cfg.Compaction.Enabled, contextWindow: resolved.ContextWindow,
 			compactionReserveTokens: cfg.Compaction.ReserveTokens, compactionKeepRecentTokens: cfg.Compaction.KeepRecentTokens,
 			autoContinueAtUsageLimit: cfg.AutoContinueAtUsageLimit,
+			skills:                   cmdRes.Skills, prompts: cmdRes.Prompts,
+			enableSkillCommands: cfg.EnableSkillCommands,
+			skillCatalog:        resources.SkillCatalog(cmdRes.Skills),
 		}
 		return rs.run()
 	}
@@ -572,6 +595,7 @@ func (runApp) Run(ctx context.Context, streams IO, args []string) int {
 		RedactionPolicyUpdate: redactionPolicyUpdate(workDir),
 		SystemPrompt:          systemText,
 		AppendSystemPrompt:    appendText,
+		Skills:                resources.SkillCatalog(cmdRes.Skills),
 		Subagents:             subagents,
 		SubagentEvents: func() func(core.Event) {
 			if jsonOut != nil {

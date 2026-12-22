@@ -1981,7 +1981,7 @@ func (s *session) selectModel(ref string) string {
 			}
 			s.modelRef = norm
 			s.emitExtension("model_select", map[string]any{"model": s.modelRef})
-			if rerr := config.RecordLastModel(config.DefaultDir(), s.modelRef); rerr != nil {
+			if rerr := config.RecordLastModel(s.agentDir(), s.modelRef); rerr != nil {
 				return "model: " + s.modelRef + " (warning: " + rerr.Error() + ")"
 			}
 			return "model: " + s.modelRef
@@ -1990,7 +1990,7 @@ func (s *session) selectModel(ref string) string {
 	}
 	s.modelRef = resolved.Ref
 	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
-	if err := config.RecordLastModel(config.DefaultDir(), resolved.Ref); err != nil {
+	if err := config.RecordLastModel(s.agentDir(), resolved.Ref); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
 	}
 	return "model: " + s.modelRef
@@ -2011,7 +2011,7 @@ func (s *session) cycleModel(dir int) string {
 	idx := (cur + dir + len(rows)) % len(rows)
 	s.modelRef = rows[idx].Ref
 	s.emitExtension("model_select", map[string]any{"model": s.modelRef})
-	if err := config.RecordLastModel(config.DefaultDir(), s.modelRef); err != nil {
+	if err := config.RecordLastModel(s.agentDir(), s.modelRef); err != nil {
 		return "model: " + s.modelRef + " (warning: " + err.Error() + ")"
 	}
 	return "model: " + s.modelRef

@@ -20,7 +20,7 @@ func toolLimitsFromConfig(cfg config.Config) tools.Limits {
 		MaxOutputBytes: l.BashMaxOutputBytes,
 		MaxReadBytes:   l.ReadMaxBytes,
 		MaxSearchLines: l.SearchMaxLines,
-		SnapshotDir:    filepath.Join(config.DefaultDir(), "snapshots"),
+		SnapshotDir:    filepath.Join(cfg.EffectiveAgentDir(), "snapshots"),
 		MemoryMB:       l.BashMemoryMB,
 		ProcessMax:     l.BashProcessMax,
 		FileSizeMB:     l.BashFileSizeMB,
