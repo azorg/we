@@ -38,6 +38,10 @@ type session struct {
 	transcript            []string
 	elements              []transcriptElement
 	flatMirror            []string
+	flatElemCount         int
+	flatElemRows          int
+	flatElemRowCount      []int
+	flatView              flatMirrorView
 	streamSegments        []streamSegment
 	turnSteps             int
 	turnStart             time.Time
@@ -1786,6 +1790,7 @@ func (s *session) runLineLoop(ctx context.Context, inFile *os.File) error {
 		s.transcript = nil
 		s.elements = nil
 		s.flatMirror = nil
+		s.resetFlatMirror()
 		s.invalidateTranscriptRender()
 	}
 	flush()
@@ -1987,7 +1992,8 @@ func (s *session) runRawMode(ctx context.Context, in, out *os.File, regular bool
 		s.ensureElements()
 		s.transcript = prependWelcome(welcome, s.transcript)
 		s.elements = elementsFromLegacyLines(s.transcript)
-		s.flatMirror = append([]string(nil), s.transcript...)
+		s.flatMirror = s.transcript
+		s.resetFlatMirror()
 		s.regularElementIdx = 0
 		s.invalidateTranscriptRender()
 	}

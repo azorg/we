@@ -2,6 +2,77 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <bug-0082> — BUG 0082 / D-147: инкрементальный плоский mirror (`appendElement` без O(N) перестроения)
+
+- Основание — `BUG 0082`
+  (`doc/ai/bugs/0082.long-session-append-quadratic.md`), замеры протокола
+  `doc/ai/qa/0064.terminal-stand-checks.md` §4; решение Автора — «опция
+  B» (`D-147`): инкрементальный плоский mirror для `appendElement`, без
+  перестроения всего плоского транскрипта на каждый append.
+- Сделано:
+  - `internal/tui/transcript.go`: плоский слой разделён на префикс
+    строк зафиксированных элементов и хвост живых сегментов потока;
+    учёт префикса — `flatElemCount`/`flatElemRows`/`flatElemRowCount` и
+    `flatView` (настройки вида, влияющие на плоские строки:
+    `outputLevel`, `thinkingMode`, `toolsMode`, `thinkingHead`,
+    `previewHead`, `outputTimings`, `thinkingExpanded`, `toolExpanded`,
+    `expandAll`); `flatMirror` — алиас `transcript` после каждой
+    внутренней синхронизации, проверка внешней правки `mirrorMatches`
+    стоит O(1) (длина + указатель на первый элемент; `equalLines`
+    удалена); `mirrorBase`/`resetFlatMirror`; `syncMirror` —
+    инкрементальный (отбрасывает живой хвост, дописывает строки только
+    не отражённых элементов через `elementFlatRows`, заново дописывает
+    живой хвост через `liveFlatRows`, алиасит `flatMirror`);
+    `rebuildMirror` — полное перестроение для legacy-правок
+    `s.transcript`, смены настроек вида, welcome и сброса транскрипта;
+    `refreshElementMirror` — обновление строк одного элемента при
+    правке на месте (`updateToolElement`); `flatElementRows`/
+    `elementFlatRows`/`liveFlatRows`; `renderElementsFlat()` сохранён
+    как эталонный полный рендер с тем же содержимым;
+  - `internal/tui/tui.go`: поля `flatElemCount`/`flatElemRows`/
+    `flatElemRowCount`/`flatView`; сброс учёта mirror в `runLineLoop`
+    (после вывода транскрипта) и при welcome-вставке (`flatMirror` —
+    алиас `transcript`);
+  - тесты: `internal/tui/transcript_mirror_test.go`
+    (`TestFlatMirrorFollowsIncrementalAppends` — эквивалентность
+    mirror и `renderElementsFlat()` на последовательностях
+    append/tool/живые сегменты/смена настроек вида/внешние
+    правки `s.transcript` (append/insert/delete/замена)/пустая
+    строка; неизменность обёрнутого рендера и ролей после
+    `rebuildMirror`), `internal/tui/long_session_perf_test.go`
+    (`TestLongSessionAppendScaling` — постоянство аллокаций ≤ 24 и
+    отношение времён append 3202/402 ≤ 4; бюджет
+    `longSessionAppendBudget` ужесточён 60 с → 1 с);
+  - `internal/tui/README.md` перегенерирован (`make readme`: сдвиг
+    номера строки `New`).
+- Замеры (Linux, Go 1.27.4, AMD Ryzen 7 7730U; ДО — worktree
+  `/tmp/we-before` @ `ef55f82`, ПОСЛЕ — рабочее дерево `develop`):
+  `BenchmarkLongSessionAppend -benchtime=200x` 8 828 889 нс/op →
+  401,9 нс/op; `TestLongSessionAppendScaling` 402 элемента
+  821,337 µs → 203 нс/append, 3202 элемента 7,231522 мс → 206 нс/append
+  (ratio 8,80 → 1,01; аллокаций 10 398/83 184 → 4/4);
+  `TestLongSessionRenderBudget` append 600 ходов 2,374 с → 5 мс
+  (кадр 133 → 106 µs, прокрутка 123 → 89 µs, аллокаций/кадр 115 → 115);
+  разовое масштабирование «добавить N элементов в сессию из N»:
+  353 мс/1,514 с/6,001 с/24,418 с → 151 µs/323 µs/709 µs/2,522 мс.
+- Проверки: `gofmt -l -s internal pkg cmd tools` — пусто;
+  `go test ./internal/tui -count=1` — PASS; `go test -race
+  ./internal/tui -count=1` — PASS; `go test ./...` — PASS;
+  `go test ./internal/tui -run TestLongSession -count=1 -v` — PASS;
+  `make safe-go-scan` — `findings=281 errors=0 warnings=281`;
+  `make blanklines-check commands-check command-map-check
+  docs-i18n-check trace-check confdocs-check code-docrefs man-check
+  readme-check index-check config-coverage-check parity` — PASS;
+  `debt_check --check` — `active=6`, `findings=2` (`DB-04` RED FLAG —
+  известный, не заглушался).
+- Документы: `BUG 0082` ИСПРАВЛЕН (§5/§6/§9/§12), `D-147` в
+  `doc/ai/quality/DECISIONS.md`, протокол `0064` §13 и §10/§4,
+  `doc/ai/STATE.md`, `TODO.md` (строка `BUG 0082` убрана).
+- Остаток: правка элемента по индексу `s.transcript[i] = …` как
+  внешняя legacy-правка не детектируется (в коде/тестах не
+  используется); сессии >100 тыс. строк вне стенда.
+- Коммит/пуш — за оркестратором (`D-07`).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <bug-0081> — BUG 0081 / D-144: буфер обмена в TUI с паритетом pi 1.10.0 (`Ctrl+V`/`Alt+V`, копирование)
 
 - Основание — `BUG 0081` (`doc/ai/bugs/0081.clipboard-paste-ctrl-v-missing.md`)

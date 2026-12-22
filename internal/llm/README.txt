@@ -444,6 +444,11 @@ type ProviderSpec struct {
 	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
 	// configuration; empty uses environment proxy behavior via DefaultTransport.
 	Proxy string
+
+	// TLSInsecure disables TLS certificate verification for this provider
+	// client (explicit opt-in from models.yaml tls-insecure, REQ-CFG-021);
+	// false keeps the default certificate verification.
+	TLSInsecure bool
 }
     ProviderSpec configures one provider client created by NewClient.
 

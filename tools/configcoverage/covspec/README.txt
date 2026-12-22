@@ -28,13 +28,13 @@ const (
     one model, one stdio MCP server, one HTTP MCP server and one credential
     provider. The gate tests seed exactly these names.
 
-const LeafCount = 268
+const LeafCount = 270
     LeafCount is the number of option leaves of the live matrix:
-    267 leaves of config.BuildMenuTree() (config 135, models 31, keys 65,
+    269 leaves of config.BuildMenuTree() (config 135, models 33, keys 65,
     mcp 13, permissions 17, trust 3, auth 3) plus the redaction.yaml leaf
     projects.<workspace>.policy.
 
-const TemplateLeafCount = 62
+const TemplateLeafCount = 64
     TemplateLeafCount is the number of schema leaves with template segments
     (<name>, <id>, <provider>, <workspace>, rules[]).
 

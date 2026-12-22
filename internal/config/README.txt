@@ -1229,6 +1229,11 @@ type Model struct {
 	// credentials). Empty inherits the provider proxy, then the global http-proxy.
 	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
+	// TLSInsecure disables TLS certificate verification for LLM requests of
+	// this model (explicit opt-in for a self-signed gateway; default false).
+	// The effective value is the provider OR model flag.
+	TLSInsecure bool `yaml:"tls-insecure,omitempty" json:"tls-insecure,omitempty"`
+
 	// Headers are extra HTTP headers merged over provider headers.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 
@@ -1291,6 +1296,7 @@ type ModelEntry struct {
 	MaxTokens     int      `json:"max-tokens,omitempty"`
 	Thinking      bool     `json:"thinking,omitempty"`
 	Tools         bool     `json:"tools,omitempty"`
+	TLSInsecure   bool     `json:"tls-insecure,omitempty"`
 	Input         []string `json:"input,omitempty"`
 	Output        []string `json:"output,omitempty"`
 	Default       bool     `json:"default,omitempty"`
@@ -1411,6 +1417,12 @@ type Provider struct {
 	// credentials). Empty inherits the global http-proxy.
 	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 
+	// TLSInsecure disables TLS certificate verification for LLM requests of
+	// this provider (explicit opt-in for a self-signed gateway; default
+	// false). Inherited by the provider models; no global or environment
+	// switch exists.
+	TLSInsecure bool `yaml:"tls-insecure,omitempty" json:"tls-insecure,omitempty"`
+
 	// Headers are extra HTTP headers sent to the provider.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
 
@@ -1506,6 +1518,10 @@ type Resolved struct {
 	// model > provider > global http-proxy; empty means use environment proxy
 	// behavior.
 	Proxy string
+
+	// TLSInsecure reports whether TLS certificate verification is disabled
+	// for this selection (provider OR model tls-insecure opt-in).
+	TLSInsecure bool
 
 	// ContextWindow and MaxTokens are effective model limits (0 = unset).
 	ContextWindow int
@@ -1810,12 +1826,22 @@ type WizardOptions struct {
 	ProviderProxy    string
 	ProviderProxySet bool
 
+	// ProviderTLSInsecure sets providers.<name>.tls-insecure when
+	// ProviderTLSInsecureSet is true.
+	ProviderTLSInsecure    bool
+	ProviderTLSInsecureSet bool
+
 	Model string
 
 	// Proxy sets providers.<name>.models.<id>.proxy when ProxySet is true;
 	// an empty value clears the model proxy.
 	Proxy    string
 	ProxySet bool
+
+	// TLSInsecure sets providers.<name>.models.<id>.tls-insecure when
+	// TLSInsecureSet is true.
+	TLSInsecure    bool
+	TLSInsecureSet bool
 
 	Name            string
 	ModelAPI        string

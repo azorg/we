@@ -767,7 +767,7 @@ func BranchFile(branch string) (string, bool)
 ```
 
 <a name="BuildMenuTree"></a>
-## func [BuildMenuTree](<tree.go#L65-L408>)
+## func [BuildMenuTree](<tree.go#L65-L409>)
 
 BuildMenuTree constructs the schema-addressed configuration menu tree.
 
@@ -776,7 +776,7 @@ func BuildMenuTree() *menu.Tree
 ```
 
 <a name="BuildRedactionMenuTree"></a>
-## func [BuildRedactionMenuTree](<tree.go#L413-L448>)
+## func [BuildRedactionMenuTree](<tree.go#L414-L449>)
 
 BuildRedactionMenuTree constructs the schema-addressed menu tree of
 redaction.yaml: the command operations plus one projects.<workspace>.policy
@@ -931,7 +931,7 @@ func HasAPIKey(dir, provider string) (bool, error)
 ```
 
 <a name="IsDefaultModelSpecial"></a>
-## func [IsDefaultModelSpecial](<models.go#L266-L269>)
+## func [IsDefaultModelSpecial](<models.go#L282-L285>)
 
 IsDefaultModelSpecial reports whether ref is last, default or auto.
 
@@ -1056,7 +1056,7 @@ func ManagedModeError(mode string) string
 ```
 
 <a name="MatchModelPattern"></a>
-## func [MatchModelPattern](<models.go#L850-L887>)
+## func [MatchModelPattern](<models.go#L869-L906>)
 
 MatchModelPattern reports whether one --models pattern matches entry.
 Patterns accept provider/model or model globs (*, ?), exact or fuzzy
@@ -1117,7 +1117,7 @@ func NormalizeCurrency(raw string) (string, error)
 ```
 
 <a name="NormalizeDefaultModelSpecial"></a>
-## func [NormalizeDefaultModelSpecial](<models.go#L256-L263>)
+## func [NormalizeDefaultModelSpecial](<models.go#L272-L279>)
 
 NormalizeDefaultModelSpecial returns the canonical special selector value.
 
@@ -1227,7 +1227,7 @@ func ParseKeybindingList(action, raw string) ([]string, error)
 ```
 
 <a name="ParseModelPatterns"></a>
-## func [ParseModelPatterns](<models.go#L835-L844>)
+## func [ParseModelPatterns](<models.go#L854-L863>)
 
 ParseModelPatterns splits a comma-separated --models pattern list and
 trims empty entries.
@@ -1237,7 +1237,7 @@ func ParseModelPatterns(raw string) []string
 ```
 
 <a name="ParseModelRef"></a>
-## func [ParseModelRef](<models.go#L355-L378>)
+## func [ParseModelRef](<models.go#L371-L394>)
 
 ParseModelRef parses provider/model[:thinking].
 
@@ -1255,7 +1255,7 @@ func ParseRedactionTags(raw string) map[string]string
 ```
 
 <a name="ParseTokenCount"></a>
-## func [ParseTokenCount](<models.go#L53-L80>)
+## func [ParseTokenCount](<models.go#L59-L86>)
 
 ParseTokenCount parses a token count or human-readable size such as
 "1000000", "130K" or "1M". K/M suffixes are case-insensitive and may be
@@ -1286,7 +1286,7 @@ func ProjectRedactionPolicy(dir, workspace string) (string, error)
 ```
 
 <a name="RecordLastModel"></a>
-## func [RecordLastModel](<models.go#L315-L346>)
+## func [RecordLastModel](<models.go#L331-L362>)
 
 RecordLastModel persists ref as the last user-selected model in the models
 file under dir. default-model: last resolves it on later launches.
@@ -1332,7 +1332,7 @@ func ResetProjectRedactionPolicy(dir, workspace string) error
 ```
 
 <a name="ResolveAPIKey"></a>
-## func [ResolveAPIKey](<models.go#L698-L723>)
+## func [ResolveAPIKey](<models.go#L716-L741>)
 
 ResolveAPIKey returns the credential for a resolved model using the order:
 explicit env var (APIKeyEnv), conventional env var, auth.json entry.
@@ -1512,7 +1512,7 @@ func ValidateKeybindingCombo(norm string) error
 ```
 
 <a name="WizardChoices"></a>
-## func [WizardChoices](<wizard_flow.go#L301-L332>)
+## func [WizardChoices](<wizard_flow.go#L317-L348>)
 
 WizardChoices returns Tab-completion candidates for one wizard step. The
 provider step returns the supplied configured provider names (deduplicated
@@ -1523,7 +1523,7 @@ func WizardChoices(key string, providers ...string) []string
 ```
 
 <a name="WizardDefaults"></a>
-## func [WizardDefaults](<wizard_flow.go#L106-L171>)
+## func [WizardDefaults](<wizard_flow.go#L110-L177>)
 
 WizardDefaults builds the default wizard answers for the supplied
 configuration and current model reference so Enter keeps existing values
@@ -1534,7 +1534,7 @@ func WizardDefaults(cfg Config, modelRef string) map[string]string
 ```
 
 <a name="WizardEcho"></a>
-## func [WizardEcho](<wizard_flow.go#L336-L353>)
+## func [WizardEcho](<wizard_flow.go#L352-L369>)
 
 WizardEcho formats one answered wizard line; API keys, proxy passwords and
 other secret values are never echoed.
@@ -1544,7 +1544,7 @@ func WizardEcho(prompt, key, val string) string
 ```
 
 <a name="WizardPrompt"></a>
-## func [WizardPrompt](<wizard_flow.go#L182-L296>)
+## func [WizardPrompt](<wizard_flow.go#L188-L312>)
 
 WizardPrompt renders the prompt for one wizard step, showing the effective
 default/current value when one exists.
@@ -1917,7 +1917,7 @@ func (c *Config) AddProvider(name string, p Provider) error
 ```
 
 <a name="Config.DefaultModelRef"></a>
-### func (Config) [DefaultModelRef](<models.go#L305-L311>)
+### func (Config) [DefaultModelRef](<models.go#L321-L327>)
 
 DefaultModelRef resolves default-model (including last/default/auto) into a
 concrete provider/model[:thinking] reference.
@@ -1997,7 +1997,7 @@ func (c Config) EffectiveToolsMode() string
 ```
 
 <a name="Config.ListModels"></a>
-### func (Config) [ListModels](<models.go#L748-L814>)
+### func (Config) [ListModels](<models.go#L766-L833>)
 
 ListModels returns sorted configured models.
 
@@ -2025,7 +2025,7 @@ func (c *Config) MutateModel(ref string, fn func(*Model) error) error
 ```
 
 <a name="Config.Normalize"></a>
-### func (*Config) [Normalize](<models.go#L381-L430>)
+### func (*Config) [Normalize](<models.go#L397-L446>)
 
 Normalize fills compatibility fields and canonical API aliases in place.
 
@@ -2088,7 +2088,7 @@ func (c *Config) RemoveProvider(name string) error
 ```
 
 <a name="Config.Resolve"></a>
-### func (Config) [Resolve](<models.go#L534-L557>)
+### func (Config) [Resolve](<models.go#L550-L573>)
 
 Resolve resolves a model reference (empty uses default-model) into a full
 provider/model/API selection.
@@ -2481,7 +2481,7 @@ func (s *MenuSource) Unset(path string) error
 ```
 
 <a name="Model"></a>
-## type [Model](<models.go#L83-L153>)
+## type [Model](<models.go#L89-L164>)
 
 Model describes one model entry within a provider.
 
@@ -2507,6 +2507,11 @@ type Model struct {
 	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
 	// credentials). Empty inherits the provider proxy, then the global http-proxy.
 	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+
+	// TLSInsecure disables TLS certificate verification for LLM requests of
+	// this model (explicit opt-in for a self-signed gateway; default false).
+	// The effective value is the provider OR model flag.
+	TLSInsecure bool `yaml:"tls-insecure,omitempty" json:"tls-insecure,omitempty"`
 
 	// Headers are extra HTTP headers merged over provider headers.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
@@ -2560,7 +2565,7 @@ type Model struct {
 ```
 
 <a name="ModelEntry"></a>
-## type [ModelEntry](<models.go#L215-L241>)
+## type [ModelEntry](<models.go#L230-L257>)
 
 ModelEntry is one row for model listing and selection UIs.
 
@@ -2576,6 +2581,7 @@ type ModelEntry struct {
 	MaxTokens     int      `json:"max-tokens,omitempty"`
 	Thinking      bool     `json:"thinking,omitempty"`
 	Tools         bool     `json:"tools,omitempty"`
+	TLSInsecure   bool     `json:"tls-insecure,omitempty"`
 	Input         []string `json:"input,omitempty"`
 	Output        []string `json:"output,omitempty"`
 	Default       bool     `json:"default,omitempty"`
@@ -2595,7 +2601,7 @@ type ModelEntry struct {
 ```
 
 <a name="FilterModels"></a>
-### func [FilterModels](<models.go#L818-L831>)
+### func [FilterModels](<models.go#L837-L850>)
 
 FilterModels returns entries whose ref/provider/model/name contains query
 (case-insensitive). An empty query returns all entries.
@@ -2605,7 +2611,7 @@ func FilterModels(entries []ModelEntry, query string) []ModelEntry
 ```
 
 <a name="FilterModelsByPatterns"></a>
-### func [FilterModelsByPatterns](<models.go#L891-L905>)
+### func [FilterModelsByPatterns](<models.go#L910-L924>)
 
 FilterModelsByPatterns keeps entries matching any --models pattern. An
 empty pattern list returns all entries.
@@ -2615,7 +2621,7 @@ func FilterModelsByPatterns(entries []ModelEntry, patterns []string) []ModelEntr
 ```
 
 <a name="ModelsFile"></a>
-## type [ModelsFile](<models.go#L156-L170>)
+## type [ModelsFile](<models.go#L167-L181>)
 
 ModelsFile is the persistent models.yaml models/provider configuration.
 
@@ -2713,7 +2719,7 @@ type PathsConfig struct {
 ```
 
 <a name="Provider"></a>
-## type [Provider](<models.go#L23-L48>)
+## type [Provider](<models.go#L23-L54>)
 
 Provider describes one configured LLM provider endpoint and its models.
 
@@ -2737,6 +2743,12 @@ type Provider struct {
 	// socks5://[user:password@]host[:port] default port 1080; anonymous omits
 	// credentials). Empty inherits the global http-proxy.
 	Proxy string `yaml:"proxy,omitempty" json:"proxy,omitempty"`
+
+	// TLSInsecure disables TLS certificate verification for LLM requests of
+	// this provider (explicit opt-in for a self-signed gateway; default
+	// false). Inherited by the provider models; no global or environment
+	// switch exists.
+	TLSInsecure bool `yaml:"tls-insecure,omitempty" json:"tls-insecure,omitempty"`
 
 	// Headers are extra HTTP headers sent to the provider.
 	Headers map[string]string `yaml:"headers,omitempty" json:"headers,omitempty"`
@@ -2837,7 +2849,7 @@ type RedactionPolicy = string
 ```
 
 <a name="Resolved"></a>
-## type [Resolved](<models.go#L173-L212>)
+## type [Resolved](<models.go#L184-L227>)
 
 Resolved is a fully resolved model selection.
 
@@ -2874,6 +2886,10 @@ type Resolved struct {
 	// model > provider > global http-proxy; empty means use environment proxy
 	// behavior.
 	Proxy string
+
+	// TLSInsecure reports whether TLS certificate verification is disabled
+	// for this selection (provider OR model tls-insecure opt-in).
+	TLSInsecure bool
 
 	// ContextWindow and MaxTokens are effective model limits (0 = unset).
 	ContextWindow int
@@ -3037,7 +3053,7 @@ func (s *Service) Update(fn func(*Config) error) (Config, error)
 ```
 
 <a name="Service.Wizard"></a>
-### func (*Service) [Wizard](<service.go#L499-L659>)
+### func (*Service) [Wizard](<service.go#L509-L675>)
 
 Wizard creates or updates a provider and a model, optionally stores the
 credential in auth.yaml/auth.json (never in the config) and selects default-model.
@@ -3338,7 +3354,7 @@ type UIConfig struct {
 ```
 
 <a name="WizardOptions"></a>
-## type [WizardOptions](<service.go#L453-L495>)
+## type [WizardOptions](<service.go#L453-L505>)
 
 WizardOptions describes a CLI/TUI wizard update for one provider/model.
 
@@ -3356,12 +3372,22 @@ type WizardOptions struct {
 	ProviderProxy    string
 	ProviderProxySet bool
 
+	// ProviderTLSInsecure sets providers.<name>.tls-insecure when
+	// ProviderTLSInsecureSet is true.
+	ProviderTLSInsecure    bool
+	ProviderTLSInsecureSet bool
+
 	Model string
 
 	// Proxy sets providers.<name>.models.<id>.proxy when ProxySet is true;
 	// an empty value clears the model proxy.
 	Proxy    string
 	ProxySet bool
+
+	// TLSInsecure sets providers.<name>.models.<id>.tls-insecure when
+	// TLSInsecureSet is true.
+	TLSInsecure    bool
+	TLSInsecureSet bool
 
 	Name            string
 	ModelAPI        string
@@ -3389,7 +3415,7 @@ type WizardOptions struct {
 ```
 
 <a name="WizardState"></a>
-## type [WizardState](<wizard_flow.go#L371-L386>)
+## type [WizardState](<wizard_flow.go#L387-L402>)
 
 WizardState holds the shared step state for the interactive wizard used by
 both the TUI and the CLI.
@@ -3414,7 +3440,7 @@ type WizardState struct {
 ```
 
 <a name="NewWizardState"></a>
-### func [NewWizardState](<wizard_flow.go#L389-L398>)
+### func [NewWizardState](<wizard_flow.go#L405-L414>)
 
 NewWizardState creates a wizard state pre-filled from defaults.
 
@@ -3423,7 +3449,7 @@ func NewWizardState(defaults map[string]string) *WizardState
 ```
 
 <a name="NewWizardStateForConfig"></a>
-### func [NewWizardStateForConfig](<wizard_flow.go#L402-L406>)
+### func [NewWizardStateForConfig](<wizard_flow.go#L418-L422>)
 
 NewWizardStateForConfig creates a wizard state pre-filled from cfg and the
 current model reference, including configured provider completion choices.
@@ -3433,7 +3459,7 @@ func NewWizardStateForConfig(cfg Config, modelRef string) *WizardState
 ```
 
 <a name="WizardState.Choices"></a>
-### func (*WizardState) [Choices](<wizard_flow.go#L417-L423>)
+### func (*WizardState) [Choices](<wizard_flow.go#L433-L439>)
 
 Choices returns completion candidates for the active step.
 
@@ -3442,7 +3468,7 @@ func (st *WizardState) Choices() []string
 ```
 
 <a name="WizardState.Current"></a>
-### func (*WizardState) [Current](<wizard_flow.go#L409-L414>)
+### func (*WizardState) [Current](<wizard_flow.go#L425-L430>)
 
 Current returns the active step.
 
@@ -3451,7 +3477,7 @@ func (st *WizardState) Current() (WizardStep, bool)
 ```
 
 <a name="WizardState.Options"></a>
-### func (*WizardState) [Options](<wizard_flow.go#L545-L615>)
+### func (*WizardState) [Options](<wizard_flow.go#L561-L643>)
 
 Options builds the service options from collected answers.
 
@@ -3460,7 +3486,7 @@ func (st *WizardState) Options() WizardOptions
 ```
 
 <a name="WizardState.Submit"></a>
-### func (*WizardState) [Submit](<wizard_flow.go#L428-L501>)
+### func (*WizardState) [Submit](<wizard_flow.go#L444-L517>)
 
 Submit applies one line answer, inserts conditional pricing steps when
 needed and reports the TUI-style echo. Empty answers keep the step default.
@@ -3492,7 +3518,7 @@ type WizardStep struct {
 ```
 
 <a name="BaseWizardSteps"></a>
-### func [BaseWizardSteps](<wizard_flow.go#L36-L53>)
+### func [BaseWizardSteps](<wizard_flow.go#L36-L55>)
 
 BaseWizardSteps returns the base provider/model wizard steps shared by the
 TUI and the interactive CLI.
@@ -3502,7 +3528,7 @@ func BaseWizardSteps() []WizardStep
 ```
 
 <a name="CloudPricingSteps"></a>
-### func [CloudPricingSteps](<wizard_flow.go#L56-L64>)
+### func [CloudPricingSteps](<wizard_flow.go#L58-L66>)
 
 CloudPricingSteps returns the optional cloud pricing wizard steps.
 
@@ -3511,7 +3537,7 @@ func CloudPricingSteps() []WizardStep
 ```
 
 <a name="LocalEnergySteps"></a>
-### func [LocalEnergySteps](<wizard_flow.go#L67-L74>)
+### func [LocalEnergySteps](<wizard_flow.go#L69-L76>)
 
 LocalEnergySteps returns the optional local energy wizard steps.
 
@@ -3520,7 +3546,7 @@ func LocalEnergySteps() []WizardStep
 ```
 
 <a name="PrepareWizardSteps"></a>
-### func [PrepareWizardSteps](<wizard_flow.go#L357-L367>)
+### func [PrepareWizardSteps](<wizard_flow.go#L373-L383>)
 
 PrepareWizardSteps copies base steps with defaults and prompts filled from
 the current configuration.

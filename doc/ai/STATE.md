@@ -28,6 +28,20 @@
   stage` (чужая заготовка) ломает `go build ./...` — не наш дефект.
 
 ### Что сделано в этой сессии (2026-12-21…22)
+- `BUG 0082` ИСПРАВЛЕН (2026-12-22; `D-147`, решение Автора «опция B»):
+  `appendElement` больше не перестраивает весь плоский транскрипт —
+  инкрементальный flat mirror (`flatElemCount`/`flatElemRows`/
+  `flatElemRowCount`/`flatView`; префикс элементов + отдельный живой
+  хвост сегментов потока; `flatMirror` — алиас `transcript`, проверка
+  внешней правки O(1) вместо `equalLines`; полное перестроение —
+  `rebuildMirror` для legacy-правок, смены настроек вида, welcome и
+  сброса; `updateToolElement` → `refreshElementMirror`) в
+  `internal/tui/{transcript,tui}.go`; тесты
+  `TestFlatMirrorFollowsIncrementalAppends`,
+  `TestLongSessionAppendScaling` (+ бюджет append 60 с → 1 с);
+  `BenchmarkLongSessionAppend` 8,83 мс → 402 нс/op, отношение
+  масштабирования 8,80 → 1,01, append 600 ходов 2,374 с → 5 мс;
+  протокол `0064` §13, `doc/ai/bugs/0082...` §5/§6.
 - `BUG 0081` ИСПРАВЛЕН (2026-12-22; `D-144`; указание Автора «Паритет
   функций с pi нарушать нельзя. Наш девиз: we - лучше pi»): буфер обмена
   в TUI с полным паритетом pi 1.10.0 — `app.input.paste` (`Ctrl+V`;

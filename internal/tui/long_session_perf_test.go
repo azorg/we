@@ -4,6 +4,7 @@ package tui
 
 import (
 	"fmt"
+	"math"
 	"os"
 	"runtime"
 	"strings"
@@ -35,7 +36,9 @@ const (
 	// longSessionFrameBudget bounds the mean cost of one cached 80x24 frame.
 	longSessionFrameBudget = 250 * time.Millisecond
 	// longSessionAppendBudget bounds the whole append pass of the session.
-	longSessionAppendBudget = 60 * time.Second
+	// It was tightened after BUG 0082 (from 60s): appends are incremental
+	// per element, so 600 turns stay in the low milliseconds.
+	longSessionAppendBudget = 1 * time.Second
 	// longSessionFrameAllocs bounds allocations of one cached frame.
 	longSessionFrameAllocs = 4000
 )
@@ -65,6 +68,96 @@ func newLongSession(turns int) *session {
 		})
 	}
 	return s
+}
+
+// newLongSessionElements builds a session with exactly n elements shaped like
+// newLongSession (user, assistant and tool elements per turn).
+func newLongSessionElements(n int) *session {
+	s := newLongSession(0)
+	for i := 0; len(s.elements) < n; i++ {
+		s.appendElement(transcriptElement{
+			Kind: entryUser, Group: "user",
+			Lines: []string{"You:", fmt.Sprintf("> prompt %d: %s", i, strings.Repeat("detail ", 12))},
+			Roles: []string{roleLabelUser, rolePlain},
+		})
+		if len(s.elements) >= n {
+			break
+		}
+		s.appendElement(transcriptElement{
+			Kind:  entryAssistant,
+			Group: "assistant",
+			Lines: []string{fmt.Sprintf("answer %d with **bold**, `code` and a list:\n- item one\n- item two\n%s", i, strings.Repeat("wrapped text ", 10))},
+		})
+		if len(s.elements) >= n {
+			break
+		}
+		s.appendToolElement(toolEntry{
+			Name: "bash", Input: `{"command":"ls -la"}`,
+			Output: strings.Repeat("output line\n", 20), Duration: 1234567,
+		})
+	}
+	return s
+}
+
+// longSessionAppendAllocs returns the allocation count of one appendElement.
+// It is O(element length) when appends are incremental and O(session length)
+// when the flat mirror is rebuilt per append, which makes it a deterministic
+// scaling probe (BUG 0082).
+func longSessionAppendAllocs(elements int) float64 {
+	s := newLongSessionElements(elements)
+	return testing.AllocsPerRun(10, func() {
+		s.appendElement(transcriptElement{
+			Kind: entryService, Lines: []string{"service line"},
+			Roles: []string{rolePlain},
+		})
+	})
+}
+
+// longSessionAppendCost returns the best mean appendElement duration over
+// three rounds of appends appends.
+func longSessionAppendCost(elements, appends int) time.Duration {
+	s := newLongSessionElements(elements)
+	best := time.Duration(math.MaxInt64)
+	for round := 0; round < 3; round++ {
+		start := time.Now()
+		for i := 0; i < appends; i++ {
+			s.appendElement(transcriptElement{
+				Kind: entryService, Lines: []string{"service line"},
+				Roles: []string{rolePlain},
+			})
+		}
+		if mean := time.Since(start) / time.Duration(appends); mean < best {
+			best = mean
+		}
+	}
+	return best
+}
+
+// TestLongSessionAppendScaling pins BUG 0082: appending one element must not
+// cost work proportional to the session length. The allocation check is exact
+// and deterministic; the timing ratio is a generous order-of-magnitude guard
+// (a quadratic mirror grows ~9x between 402 and 3202 elements).
+func TestLongSessionAppendScaling(t *testing.T) {
+	const (
+		smallElements = 402
+		largeElements = 3202
+		appends       = 200
+	)
+	allocSmall := longSessionAppendAllocs(smallElements)
+	allocLarge := longSessionAppendAllocs(largeElements)
+	if allocSmall > 24 || allocLarge > 24 || allocLarge > allocSmall+8 {
+		t.Fatalf("append allocations grow with session size: %d elements=%.0f %d elements=%.0f, want both <=24 and constant",
+			smallElements, allocSmall, largeElements, allocLarge)
+	}
+	small := longSessionAppendCost(smallElements, appends)
+	large := longSessionAppendCost(largeElements, appends)
+	ratio := float64(large) / float64(small)
+	t.Logf("append scaling: %d elements=%s/append %d elements=%s/append ratio=%.2f allocs=%0.f/%0.f",
+		smallElements, small.Round(time.Nanosecond), largeElements, large.Round(time.Nanosecond), ratio, allocSmall, allocLarge)
+	if ratio > 4 {
+		t.Fatalf("append cost grows with session size: %d elements=%s %d elements=%s ratio=%.2f, want <=4",
+			smallElements, small, largeElements, large, ratio)
+	}
 }
 
 // longSessionDevNull returns a discard file for frame renders that measures

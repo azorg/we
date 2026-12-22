@@ -660,7 +660,7 @@ type Message struct {
 ```
 
 <a name="MessagesClient"></a>
-## type [MessagesClient](<client.go#L20-L23>)
+## type [MessagesClient](<client.go#L23-L26>)
 
 MessagesClient is the provider-neutral messages client contract.
 
@@ -672,7 +672,7 @@ type MessagesClient interface {
 ```
 
 <a name="NewClient"></a>
-### func [NewClient](<client.go#L223-L248>)
+### func [NewClient](<client.go#L231-L260>)
 
 NewClient constructs the provider client and wraps it with the bounded
 transient-retry policy (429/502/503/504 and network errors before output).
@@ -820,7 +820,7 @@ type Provider interface {
 ```
 
 <a name="ProviderSpec"></a>
-## type [ProviderSpec](<client.go#L26-L61>)
+## type [ProviderSpec](<client.go#L29-L69>)
 
 ProviderSpec configures one provider client created by NewClient.
 
@@ -860,6 +860,11 @@ type ProviderSpec struct {
 	// Proxy is the effective HTTP/SOCKS5 proxy URL (http:// or socks5://) from
 	// configuration; empty uses environment proxy behavior via DefaultTransport.
 	Proxy string
+
+	// TLSInsecure disables TLS certificate verification for this provider
+	// client (explicit opt-in from models.yaml tls-insecure, REQ-CFG-021);
+	// false keeps the default certificate verification.
+	TLSInsecure bool
 }
 ```
 
