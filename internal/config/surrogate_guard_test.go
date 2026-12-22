@@ -3,6 +3,8 @@
 package config
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -19,5 +21,17 @@ func TestRedactionSurrogateGuardValidation(t *testing.T) {
 	cfg.Redaction.SurrogateGuard = "bogus"
 	if err := cfg.Validate(); err == nil || !strings.Contains(err.Error(), "redaction.surrogate-guard") {
 		t.Errorf("bogus surrogate-guard accepted: %v", err)
+	}
+}
+
+func TestStrictConfigAcceptsRedactionLibrariesDictionariesGuard(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "config.yaml")
+	data := "strict-config: true\nredaction:\n  surrogate-guard: reject\n  libraries: [lib.yaml]\n  dictionaries:\n    names: [Ivan]\n"
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Load(path); err != nil {
+		t.Fatalf("strict config rejected redaction fields: %v", err)
 	}
 }
