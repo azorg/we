@@ -118,8 +118,13 @@ OAuth-провайдеры).
 
 - [x] **DONE 2026-12-22 `todo`** — `extensions/todo`: `todo_write`, `/todo`,
   виджет, хранение по сессии; 9 Lua-тестов (`D-155`).
-- [ ] **NEXT `plan-mode`** — режим планирования на Lua (после этапа 1):
-  план/шаги, команда и инструменты, виджет, состояние сессии.
+- [x] **DONE 2026-12-23 `plan-mode`** — `extensions/plan-mode`: режим
+  только для чтения (`tool_call_before` блокирует `write`/`edit`/`bash`/
+  `agent`/MCP/неизвестные инструменты fail-closed), `/plan`
+  (`on|off|execute|clear|status|done N|undone N`), инструмент `plan_write`,
+  виджет над редактором, branch-aware `we.session.state`, флаг `--plan`,
+  `[DONE:n]`; 13 Lua-тестов, Go-интеграция `TestRunPlanModeBlocksWriteTools`,
+  tmux `UI-092`.
 
 ## Потом — популярные расширения сообщества (LATER, ROADMAP — не техдолг)
 

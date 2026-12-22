@@ -8642,3 +8642,35 @@
   `safe-go-scan` из-за 3 предсуществующих D-001 в `internal/log/rotating.go`
   (baseline=0, коммит `3e4a6c8`, к BUG 0096 не относится; лог
   `build/bugs/0096/gates.txt`). Push не выполнялся (`D-07`).
+
+## 2026-12-23 (AI-ассистент) <plan-mode> — `extensions/plan-mode`: read-only режим планирования (ROADMAP NEXT)
+
+- Основание: `D-157` (`ROADMAP.md` NEXT обязательный `plan-mode`), план
+  `0101` §5; API этапа 1 (`tool_call_before`, `request_append`,
+  `we.session.state`, `we.ui`) уже реализованы.
+- Сделано: `extensions/plan-mode` 0.1.0 (`manifest.yaml`, `main.lua`,
+  `doc.lua`, `main_test.lua`, сгенерированные README): read-only фильтр
+  `tool_call_before` (разрешены только `read`, `grep`, `find`, `ls`, `idx`,
+  `web_search`, `web_fetch`, `plan_write`; заблокированы `write`, `edit`,
+  `bash`, `agent`, `mcp__*`, неизвестные — fail-closed), команда `/plan`
+  (`on|off|execute|clear|status|done N|undone N`, bare toggle), инструмент
+  `plan_write`, контекст плана/исполнения через `request_append("input")`,
+  `[DONE:n]` в `message_end`, виджет над редактором, branch-aware состояние
+  в `we.session.state`, флаг `--plan`.
+- Тесты: 13 Lua-тестов (`go run ./tools/luatest extensions/plan-mode`),
+  Go-интеграция `TestRunPlanModeBlocksWriteTools`
+  (`internal/cmd/ext_plan_mode_test.go`: под `--plan` вызовы `write` и
+  `bash` не создают файлы, без флага создают), tmux `UI-092`
+  (`scripts/tui-tmux-test.py`, `doc/ai/qa/TUI-CHECKS.tsv`: виджет,
+  блокировка записи, `/plan off`, успешная запись).
+- Документация: `ROADMAP.md` (plan-mode DONE), `doc/ai/plans/0101`,
+  `doc/ai/research/0024`, `STATE.md`, `.agents/skills/we-tui-testing`
+  диапазон `UI-001..092`; README расширения перегенерированы `luadoc`.
+- Проверки: `./bin/we ext lint extensions/plan-mode` — ok;
+  `go run ./tools/luadoc -check extensions/plan-mode` — ok;
+  `go run ./tools/luatest extensions/plan-mode` — 13/13 PASS;
+  `go test ./internal/cmd -run TestRunPlanModeBlocksWriteTools` — PASS;
+  tmux `UI-092` — PASS (изолированный прогон, артефакт
+  `build/tui-tmux92/UI-092.txt`); `make blanklines-check` — PASS.
+- Остаток: полный `make check` — до коммита; общие SPEC/журналы ведутся
+  параллельной сессией (см. `agents/coord.sh`).

@@ -1,1 +1,1 @@
-DONE lua-exec 2026-12-22T22:18:31Z ADR-0052 реализован, ADR-0053 уточнён для согласования. Без push.
+DONE plan-mode 2026-12-22T23:39:31Z plan-mode extension implemented; 13 Lua tests, Go integration, UI-092 PASS

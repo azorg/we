@@ -6320,6 +6320,137 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-091", ui091)
 
+    # UI-092 plan-mode: /plan on shows the widget above the editor and blocks
+    # write tools; /plan off restores write and clears the widget.
+    def ui092():
+        session = "weplan92"
+        agent92 = os.path.join(work, "agent_plan92")
+        sessions92 = os.path.join(work, "sessions_plan92")
+        ws92 = os.path.join(work, "ws_plan92")
+        for d in (agent92, sessions92, ws92):
+            os.makedirs(d, exist_ok=True)
+        shutil.copytree(os.path.join(ROOT, "extensions", "plan-mode"),
+                        os.path.join(agent92, "ext", "plan-mode"))
+        with open(os.path.join(agent92, "config.yaml"), "w") as f:
+            f.write("permission-mode: full-access\ntheme: dark\nmax-steps: 5\n")
+        calls92 = []
+        lock92 = threading.Lock()
+
+        class PlanHandler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                return
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length", "0"))
+                self.rfile.read(n)
+                with lock92:
+                    calls92.append(1)
+                    num = len(calls92)
+                if num in (1, 3):
+                    body = "x" if num == 1 else "good"
+                    content = [{"type": "tool_use", "id": f"call_w{num}", "name": "write",
+                                "input": {"path": "note.txt", "content": body}}]
+                    stop = "tool_use"
+                else:
+                    text = "PLAN-BLOCKED" if num == 2 else "WRITE-DONE"
+                    content = [{"type": "text", "text": text}]
+                    stop = "end_turn"
+                payload = json.dumps({
+                    "id": f"msg_plan_{num}", "type": "message", "role": "assistant",
+                    "model": "m1", "content": content, "stop_reason": stop,
+                    "usage": {"input_tokens": 5, "output_tokens": 2},
+                })
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(payload)))
+                self.end_headers()
+                self.wfile.write(payload.encode())
+
+        srv92 = http.server.ThreadingHTTPServer(("127.0.0.1", 0), PlanHandler)
+        th92 = threading.Thread(target=srv92.serve_forever, daemon=True)
+        th92.start()
+        try:
+            with open(os.path.join(agent92, "models.yaml"), "w") as f:
+                f.write(
+                    f"default-model: mock/m1\nproviders:\n  mock:\n"
+                    f"    api: anthropic-messages\n"
+                    f"    base-url: http://127.0.0.1:{srv92.server_address[1]}\n"
+                    f"    api-key-env: MOCK_KEY\n"
+                    f"    models:\n      m1: {{}}\n"
+                )
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            cmd = (
+                f"env HOME={shlex.quote(home)} WE_AGENT_DIR={shlex.quote(agent92)} "
+                f"WE_SESSION_DIR={shlex.quote(sessions92)} MOCK_KEY=test-key "
+                f"TERM=xterm-256color NO_COLOR= LANG=C.UTF-8 {shlex.quote(bin_path)} tui"
+            )
+            tmux.new_session(session, cmd, ws92, 80, 24)
+            tmux.wait_text(session, "dir:", 8)
+            tmux.send(session, text="/plan on")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("Plan mode: planning (no steps yet)" in strip_ansi(l) for l in ls),
+                6,
+                "plan mode widget above the editor",
+            )
+            widget_rows = [i for i, l in enumerate(lines)
+                           if "Plan mode: planning (no steps yet)" in strip_ansi(l)]
+            check(widget_rows and widget_rows[0] < 19,
+                  f"UI-092 plan widget not above the editor: rows={widget_rows}")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-092 layout wider than 80")
+            tmux.send(session, text="change it")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: len(calls92) >= 2 and any("PLAN-BLOCKED" in strip_ansi(l) for l in ls)
+                and not any("Working" in l for l in ls),
+                8,
+                "plan mode turn finished",
+            )
+            check(not os.path.exists(os.path.join(ws92, "note.txt")),
+                  "UI-092 plan mode allowed write tool to create note.txt")
+            check(len(calls92) == 2, f"UI-092 model calls in plan turn = {len(calls92)}, want 2")
+            tmux.send(session, text="/plan off")
+            tmux.send(session, key="Enter")
+            lines = tmux.wait_until(
+                session,
+                lambda ls: any("Plan mode off. Full tool access restored." in strip_ansi(l) for l in ls)
+                and not any("Plan mode: planning" in strip_ansi(l) for l in ls),
+                6,
+                "plan mode off clears the widget",
+            )
+            check(all(visible_len(l) <= 80 for l in lines), "UI-092 layout wider than 80 after off")
+            tmux.send(session, text="write it")
+            tmux.send(session, key="Enter")
+            tmux.wait_until(
+                session,
+                lambda ls: len(calls92) >= 4 and any("WRITE-DONE" in strip_ansi(l) for l in ls)
+                and not any("Working" in l for l in ls),
+                8,
+                "normal mode write turn finished",
+            )
+            note = os.path.join(ws92, "note.txt")
+            if not os.path.exists(note):
+                raise CheckFail("UI-092 write after /plan off did not create note.txt")
+            with open(note) as f:
+                data = f.read()
+            check(data == "good", f"UI-092 note.txt = {data!r}, want 'good'")
+            check(all(visible_len(l) <= 80 for l in tmux.capture(session)),
+                  "UI-092 final layout wider than 80")
+            save_artifact("UI-092", session)
+            return ("/plan on shows the plan widget above the editor and blocks write "
+                    "in the TUI (note.txt absent); /plan off clears the widget and the "
+                    "next write succeeds; layout <=80")
+        finally:
+            if tmux.has_session(session):
+                tmux.kill_session(session)
+            srv92.shutdown()
+            srv92.server_close()
+
+    record("UI-092", ui092)
+
     shutil.rmtree(work, ignore_errors=True)
     return results
 
