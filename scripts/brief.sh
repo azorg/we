@@ -3,8 +3,8 @@
 #
 # REGULATION §5.1: at session start the agent reads AGENTS.md and gives a
 # brief summary of open work instead of starting edits. Summary contents:
-# TODO, tech debt, plans, open audits, unimplemented ADR; priority order —
-# §5.14b.
+# TODO, tech debt, plans, open audits, open bugs, unimplemented ADR;
+# priority order — §5.14b.
 #
 #   scripts/brief.sh [path]        # defaults to the current directory
 #
@@ -91,6 +91,36 @@ for f in doc/ai/audit/*.md doc/ai/audit/*.txt; do
 	fi
 done
 
+bugs=0; bugs_ids=""
+for f in doc/ai/bugs/*.md doc/ai/bugs/*.txt; do
+	[ -f "$f" ] || continue
+	case "$(basename "$f")" in README*) continue ;; esac
+	# Status is in the report header: a table row "| Статус | ... |" or a
+	# prose line "ИСПРАВЛЕНО, P2, ..."; closed markers are Russian (D-11).
+	# A header without a closed marker counts as an unclosed bug.
+	hdr=$(head -20 "$f" 2>/dev/null || true)
+	st=$(printf '%s\n' "$hdr" | grep -m1 -E 'Статус[[:space:]]*[:|]' || true)
+	# Patterns spell out case variants because LC_ALL=C does not fold
+	# Cyrillic in grep -i.
+	closed_re='ИСПРАВЛЕН|исправлен|Исправлен|ЗАКРЫТ|закрыт|Закрыт|РЕШЕН|решен|Решен|РЕШЁН|решён|ОТМЕН|отмен|Отмен'
+	open_re='ОТКРЫТ|открыт|Открыт|В РАБОТЕ|в работе|В работе|АКТИВ|актив|Актив|NEW|ВОСПРОИЗВ|воспроизвед|Воспроизвед|НЕ ЗАКРЫТ|не закрыт|Не закрыт'
+	neg_re='(НЕ|не|Не)[[:space:]]+'
+	if [ -n "$st" ]; then
+		if printf '%s' "$st" | grep -qE "$open_re"; then
+			bugs=$((bugs + 1)); bugs_ids="$bugs_ids$(basename "$f" | grep -oE '^[0-9]+' || true) "
+			continue
+		fi
+		printf '%s' "$st" | grep -qE "$closed_re" && continue
+	else
+		if printf '%s' "$hdr" | grep -qE "$neg_re($closed_re)"; then
+			bugs=$((bugs + 1)); bugs_ids="$bugs_ids$(basename "$f" | grep -oE '^[0-9]+' || true) "
+			continue
+		fi
+		printf '%s' "$hdr" | grep -qE "$closed_re" && continue
+	fi
+	bugs=$((bugs + 1)); bugs_ids="$bugs_ids$(basename "$f" | grep -oE '^[0-9]+' || true) "
+done
+
 adr=0; adr_ids=""
 for f in doc/ai/adr/*.md; do
 	[ -f "$f" ] || continue
@@ -112,12 +142,12 @@ case "$debt_flag" in
 	*) debt_flag_disp="$debt_flag" ;;
 esac
 echo "[BRIEF] TODO: $todo${todo_top:+ (${todo_top% })} | debt: $debt${debt_ids:+ [$debt_ids]}${debt_flag_disp:+ | red flag: $debt_flag_disp}"
-echo "Plans: $plans${plans_ids:+ [${plans_ids% }]}${drafts:+ +${drafts} draft} | audits: $audits | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
+echo "Plans: $plans${plans_ids:+ [${plans_ids% }]}${drafts:+ +${drafts} draft} | audits: $audits | bugs: $bugs${bugs_ids:+ [${bugs_ids% }]} | ADR: $adr${adr_ids:+ [${adr_ids% }]}"
 if [ "$todo" -gt 6 ]; then
 	echo "Warning: more than 6 open items — §5.14a (the list became storage)"
 fi
 if [ "$debt_flag" = "ДА" ]; then
 	echo "DEBT RED FLAG: do not take new features until the owner decides (§5.7.5)."
 fi
-echo "Order: class I (no decisions) -> II (§5.14b): TODO, debt, audit, plans, leftovers."
+echo "Order: class I (no decisions) -> II (§5.14b): TODO, bugs, debt, audit, plans, leftovers."
 # EOF: "brief.sh"
