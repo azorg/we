@@ -214,13 +214,16 @@ def run_with_proxy(cmd, cwd, timeout, extra_env=None):
     }
 
 
-def command_for(agent, prompt, model, we_bin):
+def command_for(agent, prompt, model, we_bin, we_redaction_policy=""):
     if agent == "we":
-        return [
+        cmd = [
             we_bin, "run", "--model", model, "--mode", "json", "--no-session",
             "--no-mcp", "--no-extensions", "--no-skills", "--no-prompt-templates",
-            "--no-context-files", "--thinking", "off", "--auto", prompt,
+            "--no-context-files", "--thinking", "off", "--auto",
         ]
+        if we_redaction_policy:
+            cmd += ["--redaction-policy", we_redaction_policy]
+        return cmd + [prompt]
     if agent == "pi":
         return [
             "pi", "-p", "--mode", "json", "--no-session", "--no-mcp",
@@ -338,6 +341,10 @@ def main():
     ap.add_argument("--label", default="session")
     ap.add_argument("--timeout", type=int, default=900)
     ap.add_argument("--we-bin", default=str(ROOT / "bin" / "we"))
+    ap.add_argument("--we-agent-dir", default="",
+                    help="isolated WE_AGENT_DIR for we runs (redaction session)")
+    ap.add_argument("--we-redaction-policy", default="",
+                    help="pass --redaction-policy ask|mask|send to we run")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
 
@@ -356,6 +363,8 @@ def main():
             capture_output=True, text=True,
         ).stdout.strip(),
         "agents": {},
+        "we_agent_dir": args.we_agent_dir,
+        "we_redaction_policy": args.we_redaction_policy,
     }
     for agent in args.agents.split(","):
         try:
@@ -387,8 +396,13 @@ def main():
                 for run in range(1, args.runs + 1):
                     done += 1
                     ws = prepare_workspace(task_id, work_root / f"{task_id}-{agent}-r{run}")
-                    cmd = command_for(agent, task["prompt"], args.model, args.we_bin)
+                    cmd = command_for(
+                        agent, task["prompt"], args.model, args.we_bin,
+                        args.we_redaction_policy,
+                    )
                     extra_env = {"CODEWHALE_TELEMETRY": "0"} if agent == "codewhale" else None
+                    if agent == "we" and args.we_agent_dir:
+                        extra_env = dict(extra_env or {}, WE_AGENT_DIR=args.we_agent_dir)
                     print(f"[{done}/{total}] {task_id} {agent} run{run} ...", flush=True)
                     res = run_with_proxy(cmd, ws, args.timeout, extra_env)
                     metrics = parse_metrics(agent, res["stdout"])
