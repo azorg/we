@@ -111,6 +111,21 @@ TD-027, TD-029, TD-013, TD-021`. Красный флаг `DB-04` — ДА (`TD-0
 
 ## Сделано
 
+- BUG 0075 ИСПРАВЛЕН (2026-12-22, по итогам redaction-сессии 3b):
+  контекстные проверки `internal/redact/patterns.go` — `validUserContext`
+  (`@dataclass`/декораторы, в т.ч. в нумерованных строках `read`/`grep`),
+  `validGeoContext` (пары дробей с >8 знаками после запятой),
+  `validNumericContext` (digit-run, примыкающий к hex-букве — hex-дамп
+  `.pyc`), `validBackslashPathContext` (`\n`/`\r`/`\t`/`\xNN`/`\uNNNN`
+  escape-сегменты в экранированном коде), `geoMaxFractionDigits` в
+  `const.go`; регресс-тесты `Test_DecoratorNotMaskedAsUser`,
+  `Test_DecimalPairsNotMaskedAsGeo`, `Test_HexDumpNotMaskedAsCard`,
+  `Test_EscapedCodeNotMaskedAsPath` (падали ДО — worktree `460dca7`);
+  инвентаризация артефактов сессии 3b после фикса: остались только
+  `PATH` (абсолютные пути вне workspace); повторный прогон задачи 04:
+  `ask` 2/2 PASS (до фикса 0/3), `mask` 7.0 шага / 7 386 токенов (n=2;
+  до фикса 13.7±6.4 / 14 520±11 755); `doc/ai/bugs/0075` — ИСПРАВЛЕН,
+  протокол `doc/ai/qa/0043` §9.3/§9.4 обновлены.
 - `TD-017` ЗАКРЫТ (2026-12-22, план 0087 Фазы 3b–4; протокол
   `doc/ai/qa/0043` §9): redaction-сессия 3b — 45 прогонов `we` (5 задач ×
   3 повтора × 3 политики `send`/`mask`/`ask`) в изолированных

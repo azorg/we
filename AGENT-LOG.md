@@ -2,6 +2,39 @@
 
 Ведётся агентом по каждому законченному изменению; не нормативный.
 
+## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — BUG 0075 исправлен: контекстные проверки USER/GEO/CARD/PATH в redaction
+
+- Найдено redaction-сессией 3b (`TD-017`, протокол `qa/0043` §9.3):
+  детекторы `internal/redact` давали ложных кандидатов на типовых
+  Python-задачах — `USER` (`@dataclass`), `GEO` (пары дробей в числовых
+  списках), `CARD` (digit-run в hex-дампе `.pyc`), backslash-`PATH`
+  (`\tb\nc\r\nd` в экранированном коде).
+- Фикс (`internal/redact/patterns.go`, `const.go`, минимальный дифф):
+  `validUserContext` (декоратор в начале строки, с нумерацией `read`
+  `  15\t...` и `grep` `path:15:...`), `validGeoContext` (дробная часть
+  > 8 знаков — не координата), `validNumericContext` (digit-run у
+  hex-буквы `a-fA-F` — не карта), `validBackslashPathContext`
+  (escape-сегменты `\n`/`\r`/`\t`/`\xNN`/`\uNNNN`/regex-классы —
+  не windows-путь); легитимные `@alice_handle`, `55.7558, 37.6173`,
+  `4111 1111 1111 1111`, `\Users\alice\secret.txt` остаются кандидатами.
+- Регресс-тесты `internal/redact/false_positive_test.go`:
+  `Test_DecoratorNotMaskedAsUser`, `Test_DecimalPairsNotMaskedAsGeo`,
+  `Test_HexDumpNotMaskedAsCard`, `Test_EscapedCodeNotMaskedAsPath` —
+  падали ДО (проверено в worktree `460dca7`), проходят ПОСЛЕ.
+- Проверка: `go test ./internal/redact ./internal/core ./internal/cmd
+  ./internal/tui ./internal/perm ./pkg/ext -count=1` — PASS; `gofmt -l -s
+  internal pkg cmd tools` — пусто; `go vet ./internal/redact/` — ok;
+  `make blanklines-check` — ok (564 файла); `make build` —
+  `bin/we 0.0.1+460dca7`; инвентаризация артефактов сессии 3b после
+  фикса — только `PATH` (абсолютные пути вне workspace); повторный
+  прогон задачи 04: `ask` 2/2 PASS (`rc=0`; до фикса 0/3), `mask`
+  5 и 9 шагов / 7 765 и 7 007 токенов (до фикса 13.7±6.4 шага /
+  14 520±11 755 токенов).
+- Документы: `doc/ai/bugs/0075` — ИСПРАВЛЕН (§5), протокол `qa/0043`
+  §9.3/§9.4, `doc/ai/STATE.md`, `TODO.md`; артефакты повторных прогонов
+  `build/bench-suite/20261222T09*-after-fix-04/` (не коммитятся).
+- Push: не выполнялся (оркестратор, D-07).
+
 ## 2026-12-22 [Вт] (AI-ассистент) <debt-agent> — TD-017 закрыт: redaction-сессия 3b и отчёт бенчмарк-протокола (план 0087)
 
 - Запрос/задача: закрыть `TD-017` (план `0087`, Фаза 3b redaction-сессия и

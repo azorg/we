@@ -34,7 +34,7 @@ var defaultPatterns = []pattern{
 	{kind: "BANK", re: regexp.MustCompile(`\b([A-Z]{2}\d{2}[A-Z0-9]{10,30})\b`), group: 1, check: validIBAN},
 	{kind: "BANK", re: regexp.MustCompile(`(?i)(?:бик|bik)[\s:№#-]*(\d{9})(?:[^\d]|$)`), group: 1},
 	{kind: "BANK", re: regexp.MustCompile(`(?:^|[^\d])(\d{20})(?:[^\d]|$)`), group: 1, ctxCheck: validNumericContext},
-	{kind: "GEO", re: regexp.MustCompile(`(?:^|[^\d])([+-]?\d{1,3}\.\d{4,}\s*[,;]\s*[+-]?\d{1,3}\.\d{4,})(?:[^\d]|$)`), group: 1, check: validGeo},
+	{kind: "GEO", re: regexp.MustCompile(`(?:^|[^\d])([+-]?\d{1,3}\.\d{4,}\s*[,;]\s*[+-]?\d{1,3}\.\d{4,})(?:[^\d]|$)`), group: 1, check: validGeo, ctxCheck: validGeoContext},
 	{kind: "PASSPORT", re: regexp.MustCompile(`(?i)паспорт[^\d\n]{0,30}(\d{2}\s?\d{2}\s*(?:№|#|N)?\s*\d{6})(?:[^\d]|$)`), group: 1, check: validPassport},
 	{kind: "PASSPORT", re: regexp.MustCompile(`(?:^|[^\d])(\d{2}\s+\d{2}\s*(?:№|#|N)?\s*\d{6}|\d{4}\s+(?:№|#|N)?\s*\d{6})(?:[^\d]|$)`), group: 1, check: validPassport},
 	{kind: "SNILS", re: regexp.MustCompile(`(?:^|[^\d])(\d{3}-\d{3}-\d{3}[ -]?\d{2})(?:[^\d]|$)`), group: 1, check: validSNILS},
@@ -42,11 +42,11 @@ var defaultPatterns = []pattern{
 	{kind: "FIO", re: regexp.MustCompile(`(?:^|[^А-Яа-яЁё])([А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+\s+[А-ЯЁ][а-яё-]+)`), group: 1},
 	{kind: "ADDRESS", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d])(г\.?\s*[А-ЯЁ][а-яё-]+,\s*(?:ул|улица|пр-т|проспект|пер|переулок|ш|шоссе|бульвар|б-р|наб|набережная)\.?\s+[^,\n]{1,60},\s*(?:д\.?|дом)\s*\d+[А-Яа-яA-Za-z/-]*(?:,\s*(?:кв\.?|квартира|оф\.?|офис)\s*\d+[А-Яа-яA-Za-z/-]*)?)`), group: 1},
 	{kind: "ADDRESS", re: regexp.MustCompile(`(?i)(?:^|[^\p{L}\d])((?:ул|улица|пр-т|проспект|пер|переулок|ш|шоссе|бульвар|б-р|наб|набережная)\.?\s+[А-ЯЁA-Z][^,\n]{1,50},\s*(?:д\.?|дом)\s*\d+[А-Яа-яA-Za-z/-]*(?:,\s*(?:кв\.?|квартира|оф\.?|офис)\s*\d+[А-Яа-яA-Za-z/-]*)?)`), group: 1},
-	{kind: "USER", re: regexp.MustCompile(`(?m)(?:^|\s)(@[A-Za-z0-9_]{3,}\b)`), group: 1},
+	{kind: "USER", re: regexp.MustCompile(`(?m)(?:^|\s)(@[A-Za-z0-9_]{3,}\b)`), group: 1, ctxCheck: validUserContext},
 	{kind: "PATH", re: regexp.MustCompile(`(?:^|[\s"'(\[=,:;])(/(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._-]*)`), group: 1},
 	{kind: "PATH", re: regexp.MustCompile(`(?:^|[\s"'(\[=,:;])(~/[A-Za-z0-9._/-]+)`), group: 1},
 	{kind: "PATH", re: regexp.MustCompile(`\b[A-Za-z]:\\(?:[A-Za-z0-9._-]+\\)+[A-Za-z0-9._-]+\b`), group: 0},
-	{kind: "PATH", re: regexp.MustCompile(`\\\\[A-Za-z0-9._$-]+\\[^\s"'<>|]+`), group: 0},
+	{kind: "PATH", re: regexp.MustCompile(`\\\\[A-Za-z0-9._$-]+\\[^\s"'<>|]+`), group: 0, ctxCheck: validBackslashPathContext},
 	{kind: "DOMAIN", re: regexp.MustCompile(`(?:^|[^\w./@-])((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24})`), group: 1, check: validDomain, ctxCheck: validDomainContext},
 }
 
@@ -234,6 +234,12 @@ func validNumericContext(text string, start, end int) bool {
 	if end < len(text) && text[end] == '.' {
 		return false
 	}
+	if start > 0 && isHexLetter(text[start-1]) {
+		return false
+	}
+	if end < len(text) && isHexLetter(text[end]) {
+		return false
+	}
 	l, r := start, end
 	for l > 0 && isHexDigit(text[l-1]) {
 		l--
@@ -249,6 +255,119 @@ func validNumericContext(text string, start, end int) bool {
 
 func isHexDigit(c byte) bool {
 	return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+func isHexLetter(c byte) bool {
+	return (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')
+}
+
+// validGeoContext rejects coordinate-like pairs whose fractional parts are
+// too long for a geographic coordinate, for example float64 artifacts in
+// numeric list output (0.8571428571428571, -1.7142857142857142) — BUG 0075.
+func validGeoContext(text string, start, end int) bool {
+	value := strings.ReplaceAll(text[start:end], ";", ",")
+	left, right, ok := strings.Cut(value, ",")
+	if !ok {
+		return true
+	}
+	return fractionDigits(strings.TrimSpace(left)) <= geoMaxFractionDigits &&
+		fractionDigits(strings.TrimSpace(right)) <= geoMaxFractionDigits
+}
+
+func fractionDigits(number string) int {
+	if i := strings.IndexByte(number, '.'); i >= 0 {
+		return len(number) - i - 1
+	}
+	return 0
+}
+
+// validUserContext rejects @name tokens that are Python/JS decorators at the
+// start of a line ("@dataclass(frozen=True)", "@property" before def/class)
+// instead of @username mentions — BUG 0075.
+func validUserContext(text string, start, end int) bool {
+	lineStart := strings.LastIndexByte(text[:start], '\n') + 1
+	if strings.TrimSpace(stripLineNumberPrefix(text[lineStart:start])) != "" {
+		return true
+	}
+	if end < len(text) && text[end] == '(' {
+		return false
+	}
+	rest := text[end:]
+	if i := strings.IndexByte(rest, '\n'); i >= 0 {
+		rest = rest[:i]
+	}
+	if strings.TrimSpace(rest) != "" {
+		return true
+	}
+	next := strings.TrimSpace(text[end:])
+	if next == "" {
+		return true
+	}
+	if i := strings.IndexByte(next, '\n'); i >= 0 {
+		next = strings.TrimSpace(next[:i])
+	}
+	return !(strings.HasPrefix(next, "@") ||
+		strings.HasPrefix(next, "def ") ||
+		strings.HasPrefix(next, "class ") ||
+		strings.HasPrefix(next, "async def "))
+}
+
+// stripLineNumberPrefix removes a line-number gutter from the text before a
+// token on the same line (read tool "  15\t...", grep -n "path:15:...") so
+// decorator detection works on numbered source listings.
+func stripLineNumberPrefix(prefix string) string {
+	p := strings.TrimRight(prefix, " \t")
+	if strings.HasSuffix(p, ":") {
+		q := strings.TrimSuffix(p, ":")
+		if i := strings.LastIndexByte(q, ':'); i >= 0 && isDigits(q[i+1:]) {
+			return ""
+		}
+	}
+	if i := strings.LastIndexAny(p, " \t"); i >= 0 {
+		tail := strings.TrimSpace(p[i+1:])
+		if isDigits(tail) || tail == "|" || tail == ">" || tail == "→" {
+			return ""
+		}
+	}
+	return prefix
+}
+
+func isDigits(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if s[i] < '0' || s[i] > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// validBackslashPathContext rejects doubled-backslash sequences produced by
+// escaped code strings ("\tb\nc\r\nd") while keeping escaped Windows or UNC
+// paths ("\Users\alice\file.txt", "\server\share") — BUG 0075.
+func validBackslashPathContext(text string, start, end int) bool {
+	for _, seg := range strings.Split(text[start:end], `\`) {
+		if seg == "" {
+			continue
+		}
+		if len(seg) == 1 && strings.ContainsRune("abfnrtv0dDwWsSbBAzZ", rune(seg[0])) {
+			return false
+		}
+		if len(seg) >= 3 && (seg[0] == 'x' || seg[0] == 'X' || seg[0] == 'u' || seg[0] == 'U') && hexPrefixLen(seg[1:]) >= 2 {
+			return false
+		}
+	}
+	return true
+}
+
+func hexPrefixLen(s string) int {
+	n := 0
+	for n < len(s) && isHexDigit(s[n]) {
+		n++
+	}
+	return n
 }
 
 // validCodeExpressionContext rejects keyword-assignment candidates whose

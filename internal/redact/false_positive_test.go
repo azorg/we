@@ -128,4 +128,76 @@ func Test_PasswordLiteralStillDetected(t *testing.T) {
 	}
 }
 
+// Test_DecoratorNotMaskedAsUser guards BUG 0075: a Python decorator at the
+// start of a line must not be classified as a @username mention.
+func Test_DecoratorNotMaskedAsUser(t *testing.T) {
+	e := NewDefault()
+	for _, text := range []string{
+		"@dataclass(frozen=True)\nclass Record:\n    id: int",
+		"@property\ndef value(self):\n    return 1",
+		"    @staticmethod\n    def helper():\n        pass",
+		"@functools.cache\ndef f():\n    pass",
+		"@pytest.mark.parametrize(\"x\", [1])\ndef test_x(x):\n    pass",
+		"    15\t@dataclass(frozen=True)\n    16\tclass Record:\n    17\t    id: int",
+		"reportlib/data.py:15:@dataclass(frozen=True)",
+	} {
+		if got := e.Mask(text); strings.Contains(got, "USER") {
+			t.Fatalf("decorator masked as USER: %q -> %q", text, got)
+		}
+	}
+	if got := e.Mask("contact @alice_handle please"); !strings.Contains(got, "USER") {
+		t.Fatalf("@username mention was not masked: %q", got)
+	}
+	if got := e.Mask("@alice_handle wrote this"); !strings.Contains(got, "USER") {
+		t.Fatalf("@username at line start was not masked: %q", got)
+	}
+}
+
+// Test_DecimalPairsNotMaskedAsGeo guards BUG 0075: pairs of long decimals in
+// numeric list output are not geographic coordinates.
+func Test_DecimalPairsNotMaskedAsGeo(t *testing.T) {
+	e := NewDefault()
+	texts := []string{
+		"AssertionError: ([0.8571428571428571, -1.7142857142857142, 1.0])",
+		"[-2.2857142857142856, -0.5714285714285714]",
+		"values [5.333333333333333, 7.833333333333333]",
+		"pair 12.3449999, 0.8999999999999999",
+	}
+	for _, text := range texts {
+		if got := e.Mask(text); strings.Contains(got, "GEO") {
+			t.Fatalf("decimal pair masked as GEO: %q -> %q", text, got)
+		}
+	}
+	if got := e.Mask("geo: 55.7558, 37.6173"); !strings.Contains(got, "GEO") {
+		t.Fatalf("coordinates were not masked: %q", got)
+	}
+}
+
+// Test_HexDumpNotMaskedAsCard guards BUG 0075: a digit run inside a hex token
+// (for example a .pyc header hex dump) is not a card number.
+func Test_HexDumpNotMaskedAsCard(t *testing.T) {
+	e := NewDefault()
+	text := "pyc header: f30d0d0a000000000445296b20080000"
+	if got := e.Mask(text); strings.Contains(got, "CARD") {
+		t.Fatalf("hex dump digit run masked as CARD: %q", got)
+	}
+	if got := e.Mask("card: 4111 1111 1111 1111"); !strings.Contains(got, "CARD") {
+		t.Fatalf("card number was not masked: %q", got)
+	}
+}
+
+// Test_EscapedCodeNotMaskedAsPath guards BUG 0075: doubled backslashes of an
+// escaped code string are not a Windows/UNC path, while escaped paths stay.
+func Test_EscapedCodeNotMaskedAsPath(t *testing.T) {
+	e := NewDefault()
+	if got := e.Mask(`count("  a\\tb\\nc\\r\\nd  ")`); strings.Contains(got, "PATH") {
+		t.Fatalf("escaped code masked as PATH: %q", got)
+	}
+	for _, text := range []string{`\\Users\\alice\\secret.txt`, `\\server\\share`} {
+		if got := e.Mask(text); !strings.Contains(got, "PATH") {
+			t.Fatalf("escaped path was not masked: %q -> %q", text, got)
+		}
+	}
+}
+
 // EOF: "false_positive_test.go"

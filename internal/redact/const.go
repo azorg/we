@@ -49,6 +49,9 @@ const (
 	geoLatMax = 90
 	geoLonMin = -180
 	geoLonMax = 180
+	// geoMaxFractionDigits bounds the fractional digits of a coordinate pair
+	// (float64 artifacts have 15-17 digits and are not coordinates).
+	geoMaxFractionDigits = 8
 	// checksumDivisor is the decimal radix used by checksum validators.
 	checksumDivisor = 10
 	// luhnDoubleThreshold is the subtract-nine threshold in Luhn.
